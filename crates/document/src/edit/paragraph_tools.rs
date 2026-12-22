@@ -1,0 +1,300 @@
+//! Whole paragraphs: moving them up and down, sorting them, more or less space around them, and
+//! a line across the page.
+use super::*;
+
+/// How paragraphs are sorted.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SortParagraphs {
+    pub descending: bool,
+    /// By the number they start with; the ones without it go last.
+    pub numeric: bool,
+    pub match_case: bool,
+}
+
+/// What each press adds to or takes from the space before and after, in points.
+const SPACE_STEP: f32 = 6.;
+
+/// The number at the start of a text, as the current locale writes it.
+fn leading_number(t: &str) -> Option<f64> {
+    let l = ooxml::regional::current();
+    let mut s = String::new();
+    for c in t.trim_start().chars() {
+        if c.is_ascii_digit() || c == '-' && s.is_empty() {
+            s.push(c);
+        } else if c == l.decimal && !s.contains('.') {
+            s.push('.');
+        } else if c != l.thousands {
+            break;
+        }
+    }
+    s.parse().ok()
+}
+/// Letters without their accents, so that those of a word go next to it.
+fn plain(t: &str) -> String {
+    let mut o = String::with_capacity(t.len());
+    for c in t.chars() {
+        let c = match c {
+            'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'ö' | 'õ' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            // A letter of its own, after every n and before the o.
+            'ñ' => {
+                o.push('n');
+                char::MAX
+            }
+            c => c,
+        };
+        o.push(c);
+    }
+    o
+}
+fn ends_section(h: &Child) -> bool {
+    matches!(h, Child::E(e) if e.is("sectPr") || e.is("p") && e.child("pPr").is_some_and(|q| q.child("sectPr").is_some()))
+}
+
+impl Editor {
+    /// The paragraphs of a selection that are one after another: their parent and the places of
+    /// the first and the last one.
+    fn siblings(&self, sel: Selection) -> R<(u32, usize, usize)> {
+        let (a, b) = self.normalized(sel);
+        let ((pa, ia, _), (pb, ib, _)) = (self.place(a.p)?, self.place(b.p)?);
+        if pa != pb {
+            return Err("elige párrafos seguidos, sin salir de una celda ni de un cuadro".into());
+        }
+        Ok((pa, ia, ib))
+    }
+    /// Moves the chosen paragraphs over the one before, or under the one after.
+    pub fn move_paragraphs(&mut self, sel: Selection, up: bool) -> R<Selection> {
+        let (parent, a, b) = self.siblings(sel)?;
+        let p = self.root(parent).find(parent).ok_or("no se encuentra el párrafo")?;
+        let block = |h: &Child| matches!(h, Child::E(x) if matches!(x.local(), "p" | "tbl" | "sdt" | "sectPr"));
+        let other = if up { (0..a).rev().find(|k| block(&p.children[*k])) } else { (b + 1..p.children.len()).find(|k| block(&p.children[*k])) };
+        // Already the first or the last one.
+        let Some(k) = other.filter(|k| !matches!(&p.children[*k], Child::E(x) if x.is("sectPr"))) else { return Ok(sel) };
+        let (from, mid, to) = if up { (k, a, b + 1) } else { (a, b + 1, k + 1) };
+        if p.children[from..to].iter().any(ends_section) {
+            return Err("ahí cambia la sección: no se puede mover al otro lado".into());
+        }
+        let mut v: Vec<Child> = p.children[mid..to].to_vec();
+        v.extend(p.children[from..mid].iter().cloned());
+        // A cell ends in a paragraph.
+        let last = p.children[to..].iter().all(|h| !block(h) || matches!(h, Child::E(x) if x.is("sectPr")));
+        if last && !matches!(v.iter().rev().find(|h| block(h)), Some(Child::E(x)) if x.is("p")) {
+            return Err("tras una tabla tiene que quedar un párrafo".into());
+        }
+        self.step(sel, false, |e| {
+            e.pending.all = true;
+            e.subst(parent, from, to - from, v);
+            Ok(sel)
+        })
+    }
+    /// Puts the chosen paragraphs in order.
+    pub fn sort_paragraphs(&mut self, sel: Selection, how: SortParagraphs) -> R<Selection> {
+        let (parent, a, b) = self.siblings(sel)?;
+        let p = self.root(parent).find(parent).ok_or("no se encuentra el párrafo")?;
+        let range = &p.children[a..=b];
+        if range.iter().any(|h| matches!(h, Child::E(x) if matches!(x.local(), "tbl" | "sdt"))) {
+            return Err("elige solo párrafos, sin tablas".into());
+        }
+        if range.iter().any(ends_section) {
+            return Err("ahí cambia la sección: no se puede mover al otro lado".into());
+        }
+        let places: Vec<usize> = (a..=b).filter(|k| matches!(&p.children[*k], Child::E(x) if x.is("p"))).collect();
+        if places.len() < 2 {
+            return Err("elige los párrafos que quieres ordenar".into());
+        }
+        struct Key {
+            number: Option<f64>,
+            text: String,
+            exact: String,
+        }
+        let mut v: Vec<(Key, Child)> = places
+            .iter()
+            .filter_map(|k| if let Child::E(x) = &p.children[*k] { Some((self.logical(x.id).trim().to_string(), p.children[*k].clone())) } else { None })
+            .map(|(t, h)| {
+                let low = t.to_lowercase();
+                (Key { number: how.numeric.then(|| leading_number(&t)).flatten(), text: if how.match_case { t.clone() } else { plain(&low) }, exact: if how.match_case { t } else { low } }, h)
+            })
+            .collect();
+        v.sort_by(|(a, _), (b, _)| {
+            use std::cmp::Ordering::*;
+            let text = || a.text.cmp(&b.text).then_with(|| a.exact.cmp(&b.exact));
+            let o = match (a.number, b.number) {
+                (Some(x), Some(y)) => x.total_cmp(&y).then_with(text),
+                // The ones without a number stay last either way.
+                (Some(_), None) => return Less,
+                (None, Some(_)) => return Greater,
+                _ => text(),
+            };
+            if how.descending { o.reverse() } else { o }
+        });
+        let mut new = range.to_vec();
+        for (k, (_, h)) in places.iter().zip(v) {
+            new[k - a] = h;
+        }
+        let ends = |v: &[Child]| {
+            let mut ids = v.iter().filter_map(|h| if let Child::E(x) = h { x.is("p").then_some(x.id) } else { None });
+            let first = ids.next()?;
+            Some((first, ids.last().unwrap_or(first)))
+        };
+        let (first, last) = ends(&new).ok_or("elige los párrafos que quieres ordenar")?;
+        self.step(sel, false, |e| {
+            e.pending.all = true;
+            e.subst(parent, a, b + 1 - a, new);
+            e.reread()?;
+            Ok((TextPos { p: first, i: 0 }, TextPos { p: last, i: e.len(last) }))
+        })
+    }
+    /// More space before and after the chosen paragraphs, or less.
+    pub fn more_spacing(&mut self, sel: Selection, more: bool) -> R<Selection> {
+        let v = self.spans(self.reach(sel));
+        let d = if more { SPACE_STEP } else { -SPACE_STEP };
+        self.step(sel, false, |e| {
+            for p in v {
+                let Some(now) = e.paragraph(p).map(|x| x.prop.clone()) else { continue };
+                let change = ParaChange { before: Some((now.before + d).max(0.)), after: Some((now.after + d).max(0.)), ..Default::default() };
+                let (pp, i, mut x) = e.place(p)?;
+                if x.child("pPr").is_none() {
+                    let q = e.e("pPr", &[]);
+                    x.children.insert(0, Child::E(q));
+                }
+                if let Some(q) = x.child_mut("pPr") {
+                    e.change_ppr(q, &change, &now);
+                }
+                e.set_paragraph(pp, i, x);
+            }
+            Ok(sel)
+        })
+    }
+    /// A line across the text, in a paragraph of its own. The cursor goes on under it.
+    pub fn insert_line(&mut self, sel: Selection) -> R<Selection> {
+        let at = self.normalized(sel).1;
+        self.step(sel, false, |e| {
+            let (pp, i, x) = e.place(at.p)?;
+            let line = e.xml(&format!(
+                "<w:p xmlns:w=\"{W}\"><w:pPr><w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"1\" w:color=\"808080\"/></w:pBdr><w:spacing w:before=\"0\" w:after=\"140\"/></w:pPr></w:p>"
+            ));
+            if e.len(at.p) == 0 && !x.child("pPr").is_some_and(|q| q.child("sectPr").is_some()) {
+                e.subst(pp, i, 0, vec![Child::E(line)]);
+                return Ok((at, at));
+            }
+            let next = e.root(pp).find(pp).and_then(|x| x.children[i + 1..].iter().find_map(|h| if let Child::E(y) = h { Some((y.is("p"), y.id)) } else { None }));
+            let mut v = vec![Child::E(line)];
+            let target = match next {
+                Some((true, id)) => id,
+                _ => {
+                    let p = e.e("p", &[]);
+                    let id = p.id;
+                    v.push(Child::E(p));
+                    id
+                }
+            };
+            e.subst(pp, i + 1, 0, v);
+            e.near(at, Some(target))
+        })
+    }
+    /// Three dashes and Enter: the line takes their place.
+    pub fn dashes_to_line(&mut self, sel: Selection) -> R<Selection> {
+        let p = sel.1.p;
+        self.as_one(|e| {
+            let s = e.delete((TextPos { p, i: 0 }, TextPos { p, i: e.len(p) }))?;
+            e.insert_line(s)
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn with(v: &[&str]) -> Editor {
+        let mut e = Editor::blank();
+        let mut s = (e.start(), e.start());
+        for (i, t) in v.iter().enumerate() {
+            if i > 0 {
+                s = e.split(s).unwrap();
+            }
+            s = e.write(s, t, &[]).unwrap();
+        }
+        e
+    }
+    fn texts(e: &Editor) -> Vec<String> {
+        let mut v = vec![];
+        crate::paragraphs(&e.doc.sections[0].blocks, &mut |p| v.push(p.logical()));
+        v
+    }
+    fn nth(e: &Editor, n: usize) -> TextPos {
+        TextPos { p: (0..n).fold(e.start().p, |p, _| e.neighbor(p, 1).unwrap()), i: 0 }
+    }
+    #[test]
+    fn up_and_down() {
+        let mut e = with(&["uno", "dos", "tres", "cuatro"]);
+        let s = (nth(&e, 1), nth(&e, 2));
+        let s = e.move_paragraphs(s, true).unwrap();
+        assert_eq!(texts(&e), ["dos", "tres", "uno", "cuatro"]);
+        // At the top it stays, and there is nothing to undo.
+        let v = e.version();
+        e.move_paragraphs(s, true).unwrap();
+        assert_eq!(e.version(), v);
+        let s = e.move_paragraphs(s, false).unwrap();
+        e.move_paragraphs(s, false).unwrap();
+        assert_eq!(texts(&e), ["uno", "cuatro", "dos", "tres"]);
+        e.move_paragraphs(s, false).unwrap();
+        assert_eq!(texts(&e), ["uno", "cuatro", "dos", "tres"]);
+        for _ in 0..3 {
+            e.undo(false).unwrap();
+        }
+        assert_eq!(texts(&e), ["uno", "dos", "tres", "cuatro"]);
+    }
+    #[test]
+    fn a_table_is_jumped_over_but_a_cell_is_not_left() {
+        let mut e = with(&["uno", "dos"]);
+        let at = nth(&e, 0);
+        let (cell, _) = e.insert_table((at, at), 1, 1).unwrap();
+        assert_eq!(texts(&e), ["uno", "", "dos"]);
+        e.move_paragraphs((cell, cell), true).unwrap();
+        assert_eq!(texts(&e), ["uno", "", "dos"]);
+        let two = nth(&e, 2);
+        assert!(e.move_paragraphs((two, two), true).is_err(), "a table is not left last");
+        let one = nth(&e, 0);
+        e.move_paragraphs((one, one), false).unwrap();
+        assert_eq!(texts(&e), ["", "uno", "dos"]);
+        assert!(e.move_paragraphs((one, cell), false).is_err());
+    }
+    #[test]
+    fn sorts() {
+        let mut e = with(&["título", "10 peras", "Ñu", "nube", "9 higos", "África", "zorro", "fin"]);
+        let s = (nth(&e, 1), nth(&e, 6));
+        e.sort_paragraphs(s, SortParagraphs::default()).unwrap();
+        assert_eq!(texts(&e), ["título", "10 peras", "9 higos", "África", "nube", "Ñu", "zorro", "fin"]);
+        e.undo(false).unwrap();
+        e.sort_paragraphs(s, SortParagraphs { numeric: true, descending: true, ..Default::default() }).unwrap();
+        assert_eq!(texts(&e), ["título", "10 peras", "9 higos", "zorro", "Ñu", "nube", "África", "fin"]);
+        let one = nth(&e, 0);
+        assert!(e.sort_paragraphs((one, one), SortParagraphs::default()).is_err());
+    }
+    #[test]
+    fn space_and_a_line() {
+        let mut e = with(&["uno", "---"]);
+        let s = (nth(&e, 0), nth(&e, 1));
+        let before = e.paragraph(s.0.p).unwrap().prop.after;
+        e.more_spacing(s, true).unwrap();
+        assert_eq!(e.paragraph(s.1.p).unwrap().prop.after, before + 6.);
+        for _ in 0..9 {
+            e.more_spacing(s, false).unwrap();
+        }
+        assert_eq!((e.paragraph(s.0.p).unwrap().prop.before, e.paragraph(s.0.p).unwrap().prop.after), (0., 0.));
+        let end = e.final_();
+        let s = e.dashes_to_line((end, end)).unwrap();
+        assert_eq!(texts(&e), ["uno", "", ""]);
+        assert!(e.paragraph(nth(&e, 1).p).unwrap().prop.borders[2].is_some() && s.1 == nth(&e, 2));
+        e.undo(false).unwrap();
+        assert_eq!(texts(&e), ["uno", "---"]);
+        let one = nth(&e, 0);
+        assert_eq!(e.insert_line((one, one)).unwrap().1, nth(&e, 2));
+        assert_eq!(texts(&e), ["uno", "", "---"]);
+    }
+}

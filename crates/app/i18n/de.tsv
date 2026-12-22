@@ -1427,7 +1427,7 @@ Opciones	Optionen
 Idioma	Sprache
 Añadir o cambiar	Hinzufügen oder ändern
 Restaurar la tabla	Tabelle zurücksetzen
-Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Links und Wortergänzung: nur RustyWriter. Fett und Unterstrichen: Writer und Impress.
+Las direcciones, el completado y las listas son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Links, Wortergänzung und Listen: nur RustyWriter. Fett und Unterstrichen: Writer und Impress.
 Poner en mayúscula la primera letra de cada frase	Jeden Satz mit einem Großbuchstaben beginnen
 Corregir DOs MAyúsculas iniciales	ZWei GRoßbuchstaben am WOrtanfang korrigieren
 Usar la tabla de reemplazo	Ersetzungstabelle verwenden
@@ -3430,6 +3430,92 @@ Pon el cursor dentro de una tabla	Setzen Sie den Cursor in eine Tabelle
 Rango	Bereich
 Total de «{}»	Summe von „{}“
 Gráfico dinámico	PivotChart
+Bajar el párrafo	Absatz nach unten verschieben
+Ir a la página	Gehe zu Seite
+Subir el párrafo	Absatz nach oben verschieben
+Formato del texto reemplazado	Format des ersetzten Textes
+Actualizar desde la selección	Aus Auswahl aktualisieren
+Aceptar y pasar al siguiente	Annehmen und zum nächsten
+Rechazar y pasar al siguiente	Ablehnen und zum nächsten
+Ancho óptimo de las columnas	Optimale Spaltenbreite
+Caracteres	Zeichen
+Caracteres sin espacios	Zeichen ohne Leerzeichen
+Contar palabras	Wörter zählen
+Contar palabras…	Wörter zählen…
+Distinguir mayúsculas	Groß-/Kleinschreibung beachten
+Dónde	Wo
+El del documento	Die des Dokuments
+Eliminar todos los comentarios	Alle Kommentare löschen
+Escribe un número de 1 a {}	Geben Sie eine Zahl von 1 bis {} ein
+Esta imagen no se puede guardar	Dieses Bild kann nicht gespeichert werden
+Esta imagen no se puede voltear	Dieses Bild kann nicht gespiegelt werden
+Fila	Zeile
+Guardado en {}	Gespeichert unter {}
+Guardar imagen…	Bild speichern…
+Idioma del texto elegido…	Sprache des ausgewählten Textes…
+Insertar filas o columnas	Zeilen oder Spalten einfügen
+Insertar varias filas o columnas…	Mehrere Zeilen oder Spalten einfügen…
+Ir a la página (de 1 a {})	Gehe zu Seite (1 bis {})
+Ir a la página…	Gehe zu Seite…
+Línea horizontal	Horizontale Linie
+Menos espacio entre párrafos	Absatzabstand verringern
+Más espacio entre párrafos	Absatzabstand vergrößern
+Ninguno (no revisar)	Keine (nicht prüfen)
+Orden ▸	Anordnen ▸
+Ordenar párrafos	Absätze sortieren
+Ordenar párrafos…	Absätze sortieren…
+Palabras	Wörter
+Por los números del principio	Nach führenden Zahlen
+Párrafos	Absätze
+Reemplazar imagen…	Bild ersetzen…
+Seleccionar ▸	Auswählen ▸
+Ver los comentarios	Kommentare anzeigen
+imagen	Bild
+tecla::Arriba	Nach oben
+tecla::Abajo	Nach unten
+Línea…	Linie…
+Calidad (1 a 100)	Qualität (1 bis 100)
+Esta página	Diese Seite
+Exportada la imagen {}	Bild {} exportiert
+Exportadas {} páginas junto a {}	{} Seiten neben {} exportiert
+Exportar como imagen	Als Bild exportieren
+Exportar como imagen…	Als Bild exportieren…
+Fondo transparente	Transparenter Hintergrund
+JPG, para fotos	JPG, für Fotos
+PNG, sin pérdidas	PNG, verlustfrei
+Por el alto (píxeles)	Nach Höhe (Pixel)
+Por el ancho (píxeles)	Nach Breite (Pixel)
+Por la resolución (ppp)	Nach Auflösung (dpi)
+Qué	Was
+SVG, vectorial	SVG, Vektorgrafik
+no se puede exportar	Export nicht möglich
+{} × {} píxeles	{} × {} Pixel
+Cambiar nombre	Umbenennen
+Las formas de una capa eliminada pasan a la capa por defecto	Die Formen einer gelöschten Ebene kommen auf die Standardebene
+Las formas nuevas van a	Neue Formen kommen auf
+La descripción es lo que oye quien usa un lector de pantalla	Die Beschreibung wird von Bildschirmlesern vorgelesen
+Nombre y descripción	Name und Beschreibung
+Nombre y descripción…	Name und Beschreibung…
+Rellenar con una imagen…	Mit einem Bild füllen…
+Área…	Fläche…
+Color de las líneas	Linienfarbe
+Color del borde	Randfarbe
+Color del centro	Farbe der Mitte
+Con línea	Mit Linie
+Degradado	Farbverlauf
+Elige antes una forma con relleno	Wählen Sie zuerst eine Form mit Füllung
+Esta forma no tiene una línea propia	Diese Form hat keine eigene Linie
+Final	Ende
+Líneas cruzadas	Gekreuzte Linien
+No se ha puesto la imagen: {}	Das Bild wurde nicht eingesetzt: {}
+Primer color	Erste Farbe
+Principio	Anfang
+Segundo color	Zweite Farbe
+Trama	Schraffur
+Área	Fläche
+Invertir el orden	Reihenfolge umkehren
+Ver de cerca lo elegido	Auswahl heranzoomen
+Imagen JPG	JPG-Bild
 OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument kennt keine Datenschnitte: Der Filter wird gespeichert, seine Schaltflächen nicht
 Segmentación de datos…	Datenschnitt…
 Tipo de gráfico dinámico	PivotChart-Typ

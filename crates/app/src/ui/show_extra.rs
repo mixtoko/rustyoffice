@@ -210,7 +210,7 @@ impl App {
     }
     /// A window order the show decided while painting or from a dialog.
     pub fn show_command(&mut self) -> Option<WindowCommand> {
-        if let Some(o) = self.ask_sound() {
+        if let Some(o) = self.ask_sound().or_else(|| self.ask_image()) {
             return Some(o);
         }
         match self.show.as_mut()?.extra.pending.take()? {

@@ -63,6 +63,12 @@ pub(in crate::ui) struct Extra {
     pub notes_rows: super::wrap::Rows,
     /// The picture being cropped with the mouse.
     pub crop: Option<u32>,
+    /// Shift, Alt and Ctrl during a drag.
+    pub mods: Mods,
+    /// A picture to export, chosen in its dialog.
+    pub export: Option<super::stroke::draw_image::Job>,
+    /// Shapes the next picture chosen will fill.
+    pub fill_picture: Vec<u32>,
     pub last_copy: Option<super::arrange::LastCopy>,
     /// Cells of a table chosen by dragging.
     pub cells: Option<super::cells::ChosenCells>,
@@ -99,6 +105,17 @@ impl SlidesView {
         if self.extra.fitting > 0. && sw > 0. {
             self.set_zoom((self.position.canvas[2] - 40.) / (sw * self.extra.fitting));
         }
+    }
+    /// The zoom and the scroll that show that part of the page, whole and centred.
+    pub(super) fn zoom_to(&mut self, [x0, y0, x1, y1]: [f32; 4]) {
+        let (kfit, l) = (self.extra.fitting, self.position.canvas);
+        if kfit <= 0. {
+            return;
+        }
+        self.set_zoom(((l[2] - 60.) / (x1 - x0).max(1.)).min((l[3] - 60.) / (y1 - y0).max(1.)) / kfit);
+        let k = kfit * self.zoom();
+        self.extra.scroll_off = (20. + (x0 + x1) / 2. * k - l[2] / 2., 18. + (y0 + y1) / 2. * k - l[3] / 2.);
+        self.place(kfit);
     }
     /// Zoom that keeps the point under the mouse (if it is over the slide) where it is.
     pub(in crate::ui) fn set_zoom_at(&mut self, z: f32, mouse: (f32, f32)) {
@@ -518,7 +535,7 @@ impl App {
     /// Draws the slide or page in view and writes it as PNG, or as SVG if the name says so.
     /// A copy: the document stays as it was.
     pub(in crate::ui) fn export_image(&mut self, path: PathBuf) -> Option<WindowCommand> {
-        if self.export_all(&path) || self.export_selection(&path) {
+        if self.export_job(&path) || self.export_all(&path) || self.export_selection(&path) {
             return None;
         }
         let svg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
@@ -546,13 +563,5 @@ impl App {
 pub(super) const REMOVE: u8 = 255;
 
 pub(super) fn save_png(m: &Map, path: &Path) -> Result<(), String> {
-    let b = render::canvas::rgb8(&m.px);
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let tmp = PathBuf::from(tmp);
-    image::save_buffer_with_format(&tmp, &b, m.w as u32, m.h as u32, image::ExtendedColorType::Rgb8, image::ImageFormat::Png).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        e.to_string()
-    })
+    super::stroke::draw_image::save(m, path, 90)
 }

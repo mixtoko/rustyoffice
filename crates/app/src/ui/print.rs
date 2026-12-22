@@ -628,6 +628,8 @@ impl App {
             self.notify("Espera a que termine de leerse");
             return;
         }
+        self.load_drawing();
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
         let (mut topics, mut drawing, mut author) = (vec![], false, String::new());
         let (class, font, notes, current, selected_doc, workbook) = match &mut p.view {
             // Slides being edited are drawn now (they are cached), with the notes being typed.

@@ -1429,7 +1429,7 @@ Opciones	Options
 Idioma	Language
 Añadir o cambiar	Add or change
 Restaurar la tabla	Restore the table
-Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Links and completion: RustyWriter only. Bold and underline: Writer and Impress.
+Las direcciones, el completado y las listas son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Links, completion and lists: RustyWriter only. Bold and underline: Writer and Impress.
 Poner en mayúscula la primera letra de cada frase	Capitalize the first letter of every sentence
 Corregir DOs MAyúsculas iniciales	Correct TWo INitial CApitals
 Usar la tabla de reemplazo	Use the replacement table
@@ -3430,6 +3430,92 @@ Pon el cursor dentro de una tabla	Put the cursor inside a table
 Rango	Range
 Total de «{}»	Total of “{}”
 Gráfico dinámico	Pivot chart
+Bajar el párrafo	Move Paragraph Down
+Ir a la página	Go to Page
+Subir el párrafo	Move Paragraph Up
+Formato del texto reemplazado	Format of the replaced text
+Actualizar desde la selección	Update from Selection
+Aceptar y pasar al siguiente	Accept and Move to Next
+Rechazar y pasar al siguiente	Reject and Move to Next
+Ancho óptimo de las columnas	Optimal Column Width
+Caracteres	Characters
+Caracteres sin espacios	Characters excluding spaces
+Contar palabras	Word Count
+Contar palabras…	Word Count…
+Distinguir mayúsculas	Match case
+Dónde	Where
+El del documento	The document’s
+Eliminar todos los comentarios	Delete All Comments
+Escribe un número de 1 a {}	Enter a number from 1 to {}
+Esta imagen no se puede guardar	This image cannot be saved
+Esta imagen no se puede voltear	This image cannot be flipped
+Fila	Row
+Guardado en {}	Saved to {}
+Guardar imagen…	Save Image…
+Idioma del texto elegido…	Language of Selected Text…
+Insertar filas o columnas	Insert Rows or Columns
+Insertar varias filas o columnas…	Insert Several Rows or Columns…
+Ir a la página (de 1 a {})	Go to page (1 to {})
+Ir a la página…	Go to Page…
+Línea horizontal	Horizontal Line
+Menos espacio entre párrafos	Decrease Paragraph Spacing
+Más espacio entre párrafos	Increase Paragraph Spacing
+Ninguno (no revisar)	None (do not check)
+Orden ▸	Arrange ▸
+Ordenar párrafos	Sort Paragraphs
+Ordenar párrafos…	Sort Paragraphs…
+Palabras	Words
+Por los números del principio	By leading numbers
+Párrafos	Paragraphs
+Reemplazar imagen…	Replace Image…
+Seleccionar ▸	Select ▸
+Ver los comentarios	Show Comments
+imagen	image
+tecla::Arriba	Up
+tecla::Abajo	Down
+Línea…	Line…
+Calidad (1 a 100)	Quality (1 to 100)
+Esta página	This page
+Exportada la imagen {}	Image {} exported
+Exportadas {} páginas junto a {}	{} pages exported next to {}
+Exportar como imagen	Export as Image
+Exportar como imagen…	Export as Image…
+Fondo transparente	Transparent background
+JPG, para fotos	JPG, for photos
+PNG, sin pérdidas	PNG, lossless
+Por el alto (píxeles)	By height (pixels)
+Por el ancho (píxeles)	By width (pixels)
+Por la resolución (ppp)	By resolution (dpi)
+Qué	What
+SVG, vectorial	SVG, vector
+no se puede exportar	it cannot be exported
+{} × {} píxeles	{} × {} pixels
+Cambiar nombre	Rename
+Las formas de una capa eliminada pasan a la capa por defecto	The shapes of a deleted layer go to the default layer
+Las formas nuevas van a	New shapes go to
+La descripción es lo que oye quien usa un lector de pantalla	The description is what people using a screen reader hear
+Nombre y descripción	Name and Description
+Nombre y descripción…	Name and Description…
+Rellenar con una imagen…	Fill with an Image…
+Área…	Area…
+Color de las líneas	Line color
+Color del borde	Edge color
+Color del centro	Center color
+Con línea	With line
+Degradado	Gradient
+Elige antes una forma con relleno	First choose a shape with a fill
+Esta forma no tiene una línea propia	This shape has no line of its own
+Final	End
+Líneas cruzadas	Crossed lines
+No se ha puesto la imagen: {}	The image was not placed: {}
+Primer color	First color
+Principio	Start
+Segundo color	Second color
+Trama	Hatching
+Área	Area
+Invertir el orden	Reverse Order
+Ver de cerca lo elegido	Zoom to Selection
+Imagen JPG	JPG image
 OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument has no slicers: the filter is saved, its buttons are not
 Segmentación de datos…	Slicer…
 Tipo de gráfico dinámico	Pivot chart type

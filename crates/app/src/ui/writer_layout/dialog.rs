@@ -94,6 +94,9 @@ pub(super) enum Target {
     AutoText,
     TableAutoFormat,
     FramePosition(u32),
+    InsertMany,
+    SortText,
+    GoToPage,
     /// What can be pointed at, and the kind listed.
     Reference(Vec<document::edit::RefTarget>, usize),
     Contents(Box<document::edit::TocOptions>),
@@ -448,6 +451,7 @@ impl App {
             Target::TableBorders => self.accept_table_borders(&d),
             Target::TableAutoFormat => self.accept_autoformat(&d),
             Target::FramePosition(id) => self.accept_frame_position(&d, *id),
+            Target::InsertMany | Target::SortText | Target::GoToPage => self.accept_tool(&d),
             Target::IndexEntry | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
             Target::Reference(..) => self.accept_reference(&d),
             Target::Contents(_) => self.accept_contents(&d),

@@ -72,7 +72,7 @@ impl Editor {
     /// Gives the picked format to the selection. Without one, to the whole paragraph if the
     /// brush carries it, or to the word at the cursor.
     pub fn brush(&mut self, sel: Selection, f: &Brush) -> R<Selection> {
-        let (a, b) = self.normalized(sel);
+        let (a, b) = self.reach(sel);
         let whole = a == b || a.p != b.p || a.i == 0 && b.i >= self.len(b.p);
         let Some((ppr, rpr)) = f.paragraph.as_ref().filter(|_| whole) else {
             let s = self.selection_or_word(sel);

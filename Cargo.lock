@@ -2794,6 +2794,7 @@ dependencies = [
 name = "spreadsheet"
 version = "0.3.0"
 dependencies = [
+ "flate2",
  "ooxml",
  "search",
  "testdir",
