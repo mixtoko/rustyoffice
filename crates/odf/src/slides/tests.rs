@@ -128,7 +128,7 @@ pub(super) fn pptx_model(b: &[u8]) -> Pres {
 }
 
 #[test]
-fn native_odp_to_pptx() {
+pub(super) fn native_odp_to_pptx() {
     let odp = native_odp();
     if let Ok(d) = std::env::var("RUSTYOFFICE_ODF_DUMP") {
         let _ = std::fs::write(PathBuf::from(d).join("nativo.odp"), &odp);

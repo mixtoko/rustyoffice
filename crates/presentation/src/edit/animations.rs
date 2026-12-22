@@ -72,7 +72,7 @@ impl Editor {
     pub fn set_animation_trigger(&mut self, i: usize, k: usize, trigger: Option<u32>) -> R<()> {
         self.make(None, |ed| pane::set_trigger(&mut ed.touch(i)?.0, k, trigger))
     }
-    /// Top-level shapes of slide `i` with their names.
+    /// Shapes of slide `i` with their names, those of a group after it.
     pub fn shape_names(&mut self, i: usize) -> Vec<(u32, String)> {
         self.xml(i).map(|x| pane::shape_names(&x.0.root)).unwrap_or_default()
     }

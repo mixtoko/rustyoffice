@@ -1,4 +1,6 @@
 //! Outlines of Office shapes, preset or custom.
+use crate::figure::{shaded, Paint};
+use crate::Color;
 use ooxml::xml::Node;
 use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
@@ -13,6 +15,19 @@ pub struct GeomPath {
     /// Only from `preset_curves` and `custom_curves`: contour and position of the first of the
     /// three points (two controls and the end) of each cubic curve. The rest are straight.
     pub curves: Vec<(usize, usize)>,
+    /// How much lighter (above 0) or darker (below) than the fill of the shape it is: the faces
+    /// of a cube, the lid of a can.
+    pub shade: f32,
+}
+impl GeomPath {
+    /// The paint `p` for this path.
+    pub fn shaded(&self, p: Paint) -> Paint {
+        if self.shade == 0. { p } else { p.shaded(self.shade) }
+    }
+    /// A solid colour for this path.
+    pub fn tint(&self, c: Color) -> Color {
+        if self.shade == 0. { c } else { shaded(c, self.shade) }
+    }
 }
 const MAX_POINTS: usize = 60_000;
 
@@ -135,9 +150,18 @@ impl Pen {
         self.close();
     }
     fn end(self, fill: bool, line: bool) -> GeomPath {
-        GeomPath { contours: self.v, fill, line, curves: self.curves }
+        GeomPath { contours: self.v, fill, line, curves: self.curves, shade: 0. }
+    }
+    /// A face of the shape, over its fill. Not when its points are edited: they are those of the outline.
+    fn face(self, shade: f32) -> Option<GeomPath> {
+        (!self.exact && shade != 0.).then(|| GeomPath { shade, ..self.end(true, false) })
     }
 }
+/// The shades Office gives to the faces of its shapes (`lighten`, `lightenLess`, `darkenLess` and `darken`).
+const LIGHTER: f32 = 0.4;
+const LESS_LIGHT: f32 = 0.2;
+const LESS_DARK: f32 = -0.2;
+const DARKER: f32 = -0.4;
 
 fn regular(p: &mut Pen, w: f32, h: f32, n: usize, depth: Option<f32>) {
     let k = if depth.is_some() { n * 2 } else { n };
@@ -530,7 +554,7 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
                 let (line, curves) = (q.v.clone(), q.curves.clone());
                 q.line(cx, cy);
                 q.close();
-                return Some(vec![q.end(true, false), GeomPath { contours: line, fill: false, line: true, curves }]);
+                return Some(vec![q.end(true, false), GeomPath { contours: line, fill: false, line: true, curves, shade: 0. }]);
             }
             p.move_to(begin.0, begin.1);
             p.arc(cx, cy, i, g);
@@ -641,7 +665,10 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
             let mut q = Pen::new(exact);
             q.move_to(0., d);
             q.arc(cx, d, PI, -PI);
-            return Some(vec![p.end(true, true), q.end(false, true)]);
+            let mut lid = Pen::new(exact);
+            lid.ellipse(cx, d, cx, d);
+            let lid = lid.face(if name == "can" { LIGHTER } else { 0. });
+            return Some([p.end(true, true)].into_iter().chain(lid).chain([q.end(false, true)]).collect());
         }
         "cube" => {
             let d = s * a1(25000.).clamp(0., 1.);
@@ -652,11 +679,23 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
             q.line(w, 0.);
             q.move_to(w - d, d);
             q.line(w - d, h);
-            return Some(vec![p.end(true, true), q.end(false, true)]);
+            let face = |v: &[Point], k: f32| {
+                let mut f = Pen::new(exact);
+                f.poly(v);
+                f.face(k)
+            };
+            let faces = [face(&[(0., d), (d, 0.), (w, 0.), (w - d, d)], LESS_LIGHT), face(&[(w - d, d), (w, 0.), (w, h - d), (w - d, h)], LESS_DARK)];
+            return Some([p.end(true, true)].into_iter().chain(faces.into_iter().flatten()).chain([q.end(false, true)]).collect());
         }
         "bevel" | "foldedCorner" | "flowChartPredefinedProcess" | "flowChartInternalStorage" => {
             p.poly(&[(0., 0.), (w, 0.), (w, h), (0., h)]);
             let mut q = Pen::new(exact);
+            let mut faces = vec![];
+            let mut face = |v: &[Point], k: f32| {
+                let mut f = Pen::new(exact);
+                f.poly(v);
+                faces.extend(f.face(k));
+            };
             match name {
                 "bevel" => {
                     let d = s * a1(12500.).clamp(0., 0.5);
@@ -665,6 +704,11 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
                         q.move_to(x, y);
                         q.line(i, j);
                     }
+                    let (r, b) = (w - d, h - d);
+                    face(&[(0., 0.), (w, 0.), (r, d), (d, d)], LESS_LIGHT);
+                    face(&[(0., h), (d, b), (r, b), (w, h)], LESS_DARK);
+                    face(&[(0., 0.), (d, d), (d, b), (0., h)], LIGHTER);
+                    face(&[(w, 0.), (w, h), (r, b), (r, d)], DARKER);
                 }
                 "foldedCorner" => {
                     let d = s * a1(16667.).clamp(0., 0.5);
@@ -672,6 +716,7 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
                     q.move_to(w - d, h);
                     q.line(w - d * 0.8, h - d * 0.8);
                     q.line(w, h - d);
+                    face(&[(w - d, h), (w - d * 0.8, h - d * 0.8), (w, h - d)], LESS_DARK);
                 }
                 "flowChartPredefinedProcess" => {
                     for x in [w / 8., w * 7. / 8.] {
@@ -686,17 +731,20 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
                     q.line(w, h / 8.);
                 }
             }
-            return Some(vec![p.end(true, true), q.end(false, true)]);
+            return Some([p.end(true, true)].into_iter().chain(faces).chain([q.end(false, true)]).collect());
         }
         "smileyFace" => {
             p.ellipse(cx, cy, cx, cy);
             let mut q = Pen::new(exact);
             q.ellipse(w * 0.35, h * 0.35, w * 0.05, h * 0.05);
             q.ellipse(w * 0.65, h * 0.35, w * 0.05, h * 0.05);
+            let mut eyes = Pen::new(exact);
+            eyes.ellipse(w * 0.35, h * 0.35, w * 0.05, h * 0.05);
+            eyes.ellipse(w * 0.65, h * 0.35, w * 0.05, h * 0.05);
             let k = h * a1(4653.);
             q.move_to(w * 0.24, h * 0.72 - k);
             q.cubic((w * 0.35, h * 0.72 + k * 1.7), (w * 0.65, h * 0.72 + k * 1.7), (w * 0.76, h * 0.72 - k));
-            return Some(vec![p.end(true, true), q.end(false, true)]);
+            return Some([p.end(true, true)].into_iter().chain(eyes.face(LESS_DARK)).chain([q.end(false, true)]).collect());
         }
         "leftBracket" | "rightBracket" | "leftBrace" | "rightBrace" | "bracketPair" | "bracePair" => {
             // The right half is the left one mirrored.
@@ -729,7 +777,17 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
                 p.curves.extend(left.curves.iter().map(|c| (p.v.len(), c.1)));
                 p.v.push((right, false));
             }
-            return Some(vec![p.end(false, true)]);
+            // What they enclose has the fill, without a line.
+            let inside = (!exact).then(|| {
+                let mut f = Pen::new(false);
+                if para {
+                    f.poly(&p.v[0].0.iter().chain(p.v[1].0.iter().rev()).copied().collect::<Vec<_>>());
+                } else {
+                    f.poly(&p.v[0].0);
+                }
+                f.end(true, false)
+            });
+            return Some(inside.into_iter().chain([p.end(false, true)]).collect());
         }
         "line" | "straightConnector1" => {
             p.move_to(0., 0.);
@@ -875,7 +933,14 @@ pub(crate) fn paths(g: &Node, v: &HashMap<String, f64>, w: f32, h: f32, exact: b
                 _ => {}
             }
         }
-        o.push(p.end(c.attr("fill") != Some("none"), !matches!(c.attr("stroke"), Some("0" | "false"))));
+        let shade = match c.attr("fill") {
+            Some("lighten") => LIGHTER,
+            Some("lightenLess") => LESS_LIGHT,
+            Some("darkenLess") => LESS_DARK,
+            Some("darken") => DARKER,
+            _ => 0.,
+        };
+        o.push(GeomPath { shade, ..p.end(c.attr("fill") != Some("none"), !matches!(c.attr("stroke"), Some("0" | "false"))) });
     }
     o
 }
@@ -899,12 +964,25 @@ mod tests {
             }
         }
     }
+    /// The lid of a cylinder is lighter, and a brace is filled without joining its ends.
+    #[test]
+    fn faces_have_their_shade() {
+        let shades = |n: &str| preset(n, &|_| None, 200., 100.).unwrap().iter().filter(|g| g.fill && g.shade != 0.).map(|g| g.shade > 0.).collect::<Vec<_>>();
+        assert_eq!(shades("can"), [true]);
+        assert_eq!(shades("cube"), [true, false]);
+        assert!(shades("rect").is_empty() && preset_curves("can", &|_| None, 200., 100.).unwrap().iter().all(|g| g.shade == 0.));
+        assert!(preset("leftBrace", &|_| None, 20., 100.).unwrap().iter().any(|g| g.fill && !g.line));
+        let x = b"<a:custGeom><a:pathLst><a:path w='1' h='1' fill='darkenLess'><a:moveTo><a:pt x='0' y='0'/></a:moveTo><a:lnTo><a:pt x='1' y='1'/></a:lnTo></a:path></a:pathLst></a:custGeom>";
+        assert_eq!(custom(&Node::read(x).unwrap(), 10., 10.)[0].shade, LESS_DARK);
+    }
     #[test]
     fn curves_of_presets() {
         let flat = |g: &GeomPath| -> f32 { g.contours.iter().map(|c| (0..c.0.len()).map(|i| { let (a, b) = (c.0[i], c.0[(i + 1) % c.0.len()]); a.0 * b.1 - b.0 * a.1 }).sum::<f32>().abs()).sum() };
         for n in ["rect", "roundRect", "ellipse", "pie", "chord", "arc", "blockArc", "can", "leftBrace", "bracePair", "heart", "cloud", "wedgeRoundRectCallout", "wedgeEllipseCallout", "smileyFace", "wave", "noSmoking", "curvedConnector3"] {
             let (a, b) = (preset(n, &|_| None, 200., 100.).unwrap(), preset_curves(n, &|_| None, 200., 100.).unwrap());
-            assert_eq!(a.len(), b.len());
+            // The faces and the inside of a brace are only painted: they have no points to edit.
+            let a: Vec<_> = a.into_iter().filter(|g| g.shade == 0. && (g.line || !n.contains("brace") && !n.contains("Brace"))).collect();
+            assert_eq!(a.len(), b.len(), "{n}");
             for (a, b) in a.iter().zip(&b) {
                 assert!(a.curves.is_empty());
                 // Flattened again, both enclose the same.

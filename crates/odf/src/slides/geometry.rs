@@ -276,7 +276,7 @@ fn angle(cx: f64, cy: f64, rx: f64, ry: f64, x: f64, y: f64) -> f64 {
 pub fn odf_path(path: &str, c: &mut Calc, w: f64, h: f64) -> Vec<Path> {
     let tokens: Vec<&str> = path.split(|ch: char| ch.is_ascii_whitespace() || ch == ',').filter(|t| !t.is_empty()).collect();
     let mut paths = vec![];
-    let mut current = Path { w, h, cmds: vec![], fill: true, line: true };
+    let mut current = Path { w, h, cmds: vec![], fill: true, line: true, shade: 0. };
     let mut i = 0;
     let mut order = 'M';
     let mut pos = (0., 0.);
@@ -304,7 +304,7 @@ pub fn odf_path(path: &str, c: &mut Calc, w: f64, h: f64) -> Vec<Path> {
                 }
                 'N' => {
                     if !current.cmds.is_empty() {
-                        paths.push(std::mem::replace(&mut current, Path { w, h, cmds: vec![], fill: true, line: true }));
+                        paths.push(std::mem::replace(&mut current, Path { w, h, cmds: vec![], fill: true, line: true, shade: 0. }));
                     }
                     continue;
                 }
@@ -314,6 +314,11 @@ pub fn odf_path(path: &str, c: &mut Calc, w: f64, h: f64) -> Vec<Path> {
                 }
                 'S' => {
                     current.line = false;
+                    continue;
+                }
+                // Extensions of LibreOffice: the faces of a shape, darker or lighter.
+                'H'..='K' => {
+                    current.shade = SHADES[order as usize - 'H' as usize];
                     continue;
                 }
                 _ => {}
@@ -426,6 +431,13 @@ pub fn odf_path(path: &str, c: &mut Calc, w: f64, h: f64) -> Vec<Path> {
     paths
 }
 
+/// What `H`, `I`, `J` and `K` mean in a path for LibreOffice.
+const SHADES: [f32; 4] = [-0.4, -0.2, 0.4, 0.2];
+/// The command of a path for its shade.
+pub(super) fn odf_shade(k: f32) -> &'static str {
+    SHADES.iter().position(|s| (s - k).abs() < 0.05).map_or("", |i| ["H ", "I ", "J ", "K "][i])
+}
+
 /// ODF path (`draw:enhanced-path` without equations) for a model path.
 pub fn odf_path_str(c: &Path, sx: f64, sy: f64) -> String {
     use std::fmt::Write;
@@ -446,6 +458,7 @@ pub fn odf_path_str(c: &Path, sx: f64, sy: f64) -> String {
     if !c.line {
         o.push_str("S ");
     }
+    o.push_str(odf_shade(c.shade));
     o.push('N');
     o
 }
@@ -459,7 +472,7 @@ pub fn svg_path(d: &str, w: f64, h: f64) -> Path {
         Sec::C(a, b, c, d, x, y) => Cmd::C([a, b, c, d, x, y]),
         Sec::Z => Cmd::Z,
     });
-    Path { w, h, cmds: cmds.collect(), fill: true, line: true }
+    Path { w, h, cmds: cmds.collect(), fill: true, line: true, shade: 0. }
 }
 
 #[cfg(test)]

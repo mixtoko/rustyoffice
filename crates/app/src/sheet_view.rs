@@ -13,7 +13,7 @@ mod decorations;
 mod shapes;
 pub mod overlay;
 pub mod spelling;
-mod slicers;
+pub mod slicers;
 mod split;
 mod multi;
 mod mirror;
@@ -332,6 +332,7 @@ impl SheetView {
     pub fn autofit_width(&self, c: u32, f: &mut Fonts) -> f32 {
         let Some(h) = self.sheet() else { return 64. };
         let (mut w, l) = (0f32, &self.workbook);
+        let titles: Vec<u32> = filters(&h).filter(|(_, g)| c >= g.range.c0 && c <= g.range.c1).map(|x| x.1.range.f0).collect();
         for (fi, x) in h.in_range(Range { f0: 0, c0: c, f1: MAX_ROWS - 1, c1: c }).filter(|x| x.1.kind != Kind::Blank).take(20_000) {
             if h.merged_at(fi, c).is_some_and(|m| m.c1 > m.c0) {
                 continue;
@@ -341,7 +342,8 @@ impl SheetView {
             let face = f.find(&fu.name, fu.bold, fu.italic);
             let t = l.text(&h, x).formatted.text;
             let a = t.lines().take(50).map(|s| f.width(&face, s)).fold(0f32, f32::max);
-            w = w.max(a * fu.size * 96. / 72. + 7. + e.indent as f32 * 9.);
+            let button = if titles.contains(&fi) { FILTER_ROOM } else { 0. };
+            w = w.max(a * fu.size * 96. / 72. + 7. + e.indent as f32 * 9. + button);
         }
         if w == 0. { 64. } else { w.ceil().clamp(16., 1000.) }
     }
@@ -670,6 +672,9 @@ impl SheetView {
             paint_fill(r.f0, r.c0, b, o, true);
         }
         self.paint_under(h, &vis, xd, yd, z, f, o);
+        // The titles of filtered columns leave room for the button.
+        let headers: Vec<Range> = if paper { vec![] } else { filters(h).map(|x| x.1.range).filter(|r| r.f0 >= vis.f0 && r.f0 <= vis.f1).collect() };
+        let button = |f: u32, c: u32, b: Rect| if headers.iter().any(|r| r.f0 == f && c >= r.c0 && c <= r.c1) { button_side(b, z).map_or(0., |k| k + 2.) } else { 0. };
         // Texts. Also those of neighbouring cells outside the view that overflow into it.
         for (fi, p, q) in vf {
             let (y, y2) = (yd(*p), yd(p + q));
@@ -692,13 +697,15 @@ impl SheetView {
                 let i = v.partition_point(|y| (y.col as u32) < c);
                 let next = v[i + 1..].iter().find(full).map_or(f32::INFINITY, |n| xd(h.width.pos(n.col as u32)));
                 let ant = v[..i].iter().rev().find(full).map_or(f32::NEG_INFINITY, |n| xd(h.width.pos(n.col as u32 + 1)));
-                self.cell(h, *fi, x, [bx, y, bx2 - bx, y2 - y], (ant, next), z, effect(*fi, c), f, o);
+                let b = [bx, y, bx2 - bx, y2 - y];
+                self.cell(h, *fi, x, b, (ant, next), button(*fi, c, b), z, effect(*fi, c), f, o);
             }
         }
         for r in &comb {
             if let Some(x) = h.cell(r.f0, r.c0).filter(|x| x.kind != Kind::Blank) {
                 let b = bbox(r);
-                self.cell(h, r.f0, x, b, (b[0], b[0] + b[2]), z, effect(r.f0, r.c0), f, o);
+                let room = if r.c0 == r.c1 { button(r.f0, r.c0, b) } else { 0. };
+                self.cell(h, r.f0, x, b, (b[0], b[0] + b[2]), room, z, effect(r.f0, r.c0), f, o);
             }
         }
         // Borders.
@@ -790,14 +797,10 @@ impl SheetView {
             let (x, y, k) = (b[0] + b[2] - px, b[1], (7. * z).min(b[2]).min(b[3]));
             o.push(Command::Polygon { points: vec![(x - k, y), (x, y), (x, y + k)], color: 0xE02B20 });
         }
-        let tables = h.tables.iter().enumerate().filter_map(|(k, t)| t.filter.as_ref().map(|g| ((k as u32 + 1) << 16, g)));
-        for (tag, g) in h.filter.iter().map(|g| (0, g)).chain(tables).filter(|(_, g)| g.range.f0 >= vis.f0 && g.range.f0 <= vis.f1) {
+        for (tag, g) in filters(h).filter(|(_, g)| g.range.f0 >= vis.f0 && g.range.f0 <= vis.f1) {
             for c in g.range.c0.max(vis.c0)..=g.range.c1.min(vis.c1) {
                 let b = bbox(&in_merge(g.range.f0, c).unwrap_or(Range::single(g.range.f0, c)));
-                let k = (16. * z.max(0.8)).min(b[3] - 2.).min(b[2] - 2.);
-                if k < 7. || h.width.size(c) == 0. {
-                    continue;
-                }
+                let Some(k) = button_side(b, z).filter(|_| h.width.size(c) > 0.) else { continue };
                 let q = [b[0] + b[2] - k - 2., b[1] + b[3] - k - 2., k, k];
                 let active = g.criteria.contains_key(&c);
                 o.push(Command::Rect { x: q[0], y: q[1], w: k, h: k, color: if active { t.accent } else { 0xF3F4F6 } });
@@ -848,7 +851,7 @@ impl SheetView {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn cell(&self, h: &Sheet, fi: u32, c: &Cell, b: Rect, lim: (f32, f32), z: f32, ef: Option<spreadsheet::conditional::Effect>, f: &mut Fonts, o: &mut Vec<Command>) {
+    fn cell(&self, h: &Sheet, fi: u32, c: &Cell, b: Rect, mut lim: (f32, f32), button: f32, z: f32, ef: Option<spreadsheet::conditional::Effect>, f: &mut Fonts, o: &mut Vec<Command>) {
         let l = &self.workbook;
         let est = l.styles.style(c.style);
         let fu = l.styles.font(est);
@@ -893,7 +896,15 @@ impl SheetView {
         }
         let pad = 2.5 * z;
         let indent = est.indent as f32 * 9. * z;
-        let width = (b[2] - 2. * pad - indent).max(1.);
+        // The text stops where the button of the filter begins, unless a number would not fit.
+        let whole = b;
+        let mut b = b;
+        let room = b[2] - button;
+        if button > 0. && est.rotation == 0 && room > 2. * button.min(12.) && (tc.number.is_none() || f.width(&base.face, &text) * base.size <= room - pad - indent) {
+            b[2] = room;
+            lim.1 = lim.1.min(b[0] + room);
+        }
+        let mut width = (b[2] - 2. * pad - indent).max(1.);
         // As it is seen: numbers on the right, and text on the side where it begins.
         let align = match est.h {
             HAlign::General if est.rotation != 0 && tc.number.is_none() => HAlign::Left,
@@ -994,6 +1005,12 @@ impl SheetView {
         }
         let wraps = tc.number.is_none() && (est.wrap_text || align == HAlign::Justify);
         let mut ls = compose(&runs, wraps.then_some(width), b[3], f);
+        if wraps && b[2] < whole[2] && ls.iter().map(|l| l.height()).sum::<f32>() > b[3] {
+            // Better below the button than with a line less.
+            b = whole;
+            width = (b[2] - 2. * pad - indent).max(1.);
+            ls = compose(&runs, Some(width), b[3], f);
+        }
         let more = |ls: &[crate::text::Line]| ls.iter().map(|l| l.width).fold(0f32, f32::max);
         if est.shrink && !wraps && more(&ls) > width {
             let k = (width / more(&ls)).max(0.1);
@@ -1012,6 +1029,10 @@ impl SheetView {
         }
         let total: f32 = ls.iter().map(|l| l.height()).sum();
         let w = more(&ls);
+        if align == HAlign::Center && w + 2. * (button + pad) <= whole[2] {
+            // It does not reach the button: in the middle of the cell.
+            bw = whole[2];
+        }
         let mut y = match est.v {
             VAlign::Top => b[1] + 0.5 * z,
             VAlign::Center => b[1] + (b[3] - total) / 2.,
@@ -1117,6 +1138,7 @@ impl SheetView {
                 }
             }
             Content::Shape(s) => shapes::draw(s, b, z, f, o),
+            Content::Group(v) => v.iter().for_each(|(p, c)| self.object(i, c, [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h], z, f, o)),
             Content::Slicer(s) => self.draw_slicer(i, s, b, z, f, o),
             Content::Other(n) => render::stub(o, f, x, y, w, h, n),
         }
@@ -1446,6 +1468,18 @@ fn stroke(o: &mut Vec<Command>, l: &Side, a: (f32, f32), b: (f32, f32), px: f32)
     } else {
         put(0.);
     }
+}
+
+/// The filters with buttons of a sheet: its own, and those of its tables with their mark.
+fn filters(h: &Sheet) -> impl Iterator<Item = (u32, &spreadsheet::filter::Filter)> {
+    let tables = h.tables.iter().enumerate().filter_map(|(k, t)| t.filter.as_ref().map(|g| ((k as u32 + 1) << 16, g)));
+    h.filter.iter().map(|g| (0, g)).chain(tables)
+}
+/// What the filter button takes of a title, at 100%.
+const FILTER_ROOM: f32 = 18.;
+/// Side of the filter button of a cell, if there is room for one.
+fn button_side(b: Rect, z: f32) -> Option<f32> {
+    Some((16. * z.max(0.8)).min(b[3] - 2.).min(b[2] - 2.)).filter(|k| *k >= 7.)
 }
 
 /// How a cell of a table looks with the table's style.

@@ -495,7 +495,7 @@ impl Plus {
         };
         for l in lines {
             let at = apply(&m, (x, y));
-            p.letters(l.trim_end(), &font, &face, em, at, angle, None, align, (c, a), None);
+            p.letters(l.trim_end(), &font, &face, em, at, (angle, 1.), None, align, (c, a), None);
             y += line;
         }
     }
@@ -517,12 +517,12 @@ impl Plus {
         let step = options & 4 != 0;
         if step {
             if let Some(q) = v.first() {
-                p.letters(&t, &font, &face, em, apply(&m, *q), angle, None, 24, (c, a), None);
+                p.letters(&t, &font, &face, em, apply(&m, *q), (angle, 1.), None, 24, (c, a), None);
             }
             return;
         }
         for (l, q) in t.chars().zip(v) {
-            p.letters(l.encode_utf8(&mut [0; 4]), &font, &face, em, apply(&m, q), angle, None, 24, (c, a), None);
+            p.letters(l.encode_utf8(&mut [0; 4]), &font, &face, em, apply(&m, q), (angle, 1.), None, 24, (c, a), None);
         }
     }
 }

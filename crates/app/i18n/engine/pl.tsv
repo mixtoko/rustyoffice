@@ -275,7 +275,7 @@ alguna imagen enlazada o dañada no se convierte	niektóre połączone lub uszko
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	wideo i dźwięki połączone spoza pliku są zastępowane nieruchomym obrazem
 los objetos incrustados se convierten en imágenes	osadzone obiekty są przekształcane w obrazy
 algún gráfico no se puede convertir	jednego z wykresów nie można przekształcić
-los diagramas SmartArt no se convierten	diagramy SmartArt nie są przekształcane
+los diagramas SmartArt se convierten en grupos de formas	diagramy SmartArt są przekształcane w grupy kształtów
 algún objeto incrustado no se convierte	niektóre osadzone obiekty nie są przekształcane
 los estilos de tabla se aproximan	style tabel są przybliżone
 el SVG define entidades propias	plik SVG definiuje własne encje
@@ -294,7 +294,7 @@ Hay contenido incrustado de otro formato que no se ve.	Dokument zawiera osadzon�
 Las ecuaciones se convierten en texto sencillo.	Formuły są przekształcane w zwykły tekst.
 Las formas de dibujo no se guardan en ODT.	Kształty rysunkowe nie są zapisywane w ODT.
 Algún gráfico no se pudo guardar en ODT.	Nie udało się zapisać w ODT jednego z wykresów.
-Los diagramas SmartArt no se guardan en ODT.	Diagramy SmartArt nie są zapisywane w ODT.
+Los diagramas SmartArt se guardan como grupos de formas.	Diagramy SmartArt są zapisywane jako grupy kształtów.
 El documento está anidado demasiado hondo.	Dokument jest zbyt głęboko zagnieżdżony.
 El documento es demasiado grande.	Dokument jest za duży.
 No es un documento de texto ODF.	To nie jest dokument tekstowy ODF.
@@ -370,7 +370,7 @@ las formas copiadas usan algo que no se puede pegar aquí	skopiowane kształty u
 formas demasiado anidadas, no visibles	zbyt głęboko zagnieżdżone kształty, niewidoczne
 hay demasiadas formas: no se ven todas	jest za dużo kształtów: nie wszystkie są wyświetlane
 trazos a mano, no visibles	pociągnięcia odręczne, niewidoczne
-SmartArt: se ven sus textos, no su forma	SmartArt: widoczny jest tekst, a nie kształt
+algún diagrama SmartArt no se puede convertir	nie można przekształcić niektórych diagramów SmartArt
 objeto incrustado, no visible	osadzony obiekt, niewidoczny
 la forma {} se ve como un rectángulo	kształt {} jest wyświetlany jako prostokąt
 lo que se escribe debe ser una sola palabra, sin espacios	wpisywany tekst musi być jednym słowem, bez spacji
@@ -562,7 +562,6 @@ Grupo de formas	Grupa kształtów
 {} no visible	{}: niewidoczne
 Rango no válido	Nieprawidłowy zakres
 Esta hoja tiene notas que RustyOffice no sabe mover	Ten arkusz ma notatki, których RustyOffice nie potrafi przenieść
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Za dużo osobnych grup wierszy: najpierw posortuj według tej kolumny lub usuń filtr
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	W pliku CSV nie można jeszcze wstawiać ani usuwać wierszy: zapisz go jako Excel
 Son demasiadas de una vez	Za dużo naraz
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Arkusz jest chroniony: w usuwanym obszarze są zablokowane komórki
@@ -726,7 +725,7 @@ Alguna forma de dibujo no se ve.	Niektóre kształty rysunkowe nie są wyświetl
 El documento tiene demasiadas formas: algunas no se ven.	Dokument ma za dużo kształtów: niektóre nie są wyświetlane.
 Algún dibujo de LibreOffice no se ve.	Niektóre rysunki LibreOffice nie są wyświetlane.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Niektórych operacji wielokrotnych nie można przekształcić: zachowano ich ostatnią wartość.
-Los grupos de formas de Excel no se guardan en ODS.	Grupy kształtów programu Excel nie są zapisywane w ODS.
+Los grupos de formas se guardan en ODS como formas sueltas.	Grupy kształtów są zapisywane w ODS jako osobne kształty.
 El número de intervalos va de 1 a 1000	Liczba przedziałów może wynosić od 1 do 1000
 El periodo va de 2 a la cantidad de números	Okres może wynosić od 2 do liczby wartości
 Hacen falta al menos dos columnas con varios números	Potrzebne są co najmniej dwie kolumny z kilkoma liczbami
@@ -829,7 +828,6 @@ no es un archivo PDF	to nie jest plik PDF
 una parte del contenido del PDF no se ha podido leer	nie udało się odczytać części zawartości pliku PDF
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	strona pliku PDF ma za dużo obiektów: niektóre pominięto
 algunas imágenes del PDF no se han podido leer	nie udało się odczytać niektórych obrazów pliku PDF
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	obrazy JPEG 2000, JBIG2 i faksowe z pliku PDF nie są importowane
 falta el catálogo del documento	brakuje katalogu dokumentu
 no tiene páginas	brak stron
 un cifrado distinto del estándar	szyfrowanie inne niż standardowe
@@ -925,7 +923,7 @@ ese idioma no vale	ten język jest nieprawidłowy
 La alineación vertical de la página no se guarda en RTF.	Wyrównanie strony w pionie nie jest zapisywane w RTF.
 Las formas de dibujo no se guardan en RTF.	Kształty rysunkowe nie są zapisywane w RTF.
 Algún gráfico no se pudo guardar en RTF.	Nie udało się zapisać w RTF jednego z wykresów.
-Los diagramas SmartArt no se guardan en RTF.	Diagramy SmartArt nie są zapisywane w RTF.
+Algún diagrama SmartArt no se pudo guardar.	Nie udało się zapisać niektórych diagramów SmartArt.
 El formato de los campos de combinación no se guarda en RTF.	Format pól korespondencji seryjnej nie jest zapisywany w RTF.
 Alguna forma de dibujo no se guarda en RTF.	Niektóre kształty rysunkowe nie są zapisywane w RTF.
 Alguna forma de un grupo no se guarda en RTF.	Niektóre kształty z grupy nie są zapisywane w RTF.
@@ -955,4 +953,8 @@ ese texto no está en el documento	tego tekstu nie ma w dokumencie
 selecciona lo que hay que censurar	zaznacz to, co ma zostać ocenzurowane
 no hay nada marcado para censurar	nic nie oznaczono do ocenzurowania
 escribe el texto que hay que censurar	wpisz tekst do ocenzurowania
+El número de columnas va de 1 a 100	Liczba kolumn może wynosić od 1 do 100
+Ese alto no vale para los botones	Ta wysokość nie jest dozwolona dla przycisków
+La tabla no tiene subtotales	Tabela nie ma sum częściowych
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Tabela nie może mieć sum częściowych: dodaj wiersz sumy lub najpierw przekształć ją w zakres
 ese título no puede cambiar más de nivel	ten nagłówek nie może już zmienić poziomu

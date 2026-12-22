@@ -51,7 +51,13 @@ impl SlidesView {
                     return String::new();
                 }
                 let sel: std::collections::HashSet<u32> = self.sel.iter().copied().collect();
-                let all = self.shapes().iter().filter(|f| sel.contains(&f.id)).map(|f| f.bbox);
+                let all = self.shapes().iter().filter(|f| sel.contains(&f.id)).map(|f| {
+                    // A line says no turn: it is where it is seen.
+                    let (sin, cos) = if f.line { f.rotation.to_radians().sin_cos() } else { (0., 1.) };
+                    let [x, y, w, h] = f.bbox;
+                    let (w2, h2) = ((w * cos).abs() + (h * sin).abs(), (w * sin).abs() + (h * cos).abs());
+                    [x + (w - w2) / 2., y + (h - h2) / 2., w2, h2]
+                });
                 let Some(b) = all.map(|c| [c[0], c[1], c[0] + c[2], c[1] + c[3]]).reduce(|a, c| [a[0].min(c[0]), a[1].min(c[1]), a[2].max(c[2]), a[3].max(c[3])]) else { return String::new() };
                 let d = match self.gesture {
                     Gesture::Move { d, .. } => d,

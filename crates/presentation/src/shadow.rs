@@ -103,7 +103,9 @@ impl Shadow {
         // Layers on top of each other add up to the opacity in the middle.
         let alpha = 1. - (1. - self.opacity.min(0.999)).powf(1. / n as f32);
         for k in 0..n {
-            let grow = if n == 1 { 0. } else { self.blur * (0.5 - k as f32 / (n - 1) as f32) };
+            let soft = if n == 1 { 0. } else { self.blur * (0.5 - k as f32 / (n - 1) as f32) };
+            // The border of a filled shape makes its shadow wider too.
+            let grow = soft + if filled { stroke.as_ref().map_or(0., |s| s.thickness / 2.) } else { 0. };
             let scale = |side: f32| if side > 0.1 { ((side + 2. * grow) / side).max(0.) } else { 1. };
             let (ex, ey) = if filled { (scale(w), scale(h)) } else { (1., 1.) };
             let contours = paths.iter().map(|(p, closed)| (p.iter().map(|p| (cx + (p.0 - cx) * ex + dx, cy + (p.1 - cy) * ey + dy)).collect(), *closed)).collect();

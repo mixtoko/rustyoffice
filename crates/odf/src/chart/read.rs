@@ -740,12 +740,12 @@ impl<'a> R<'a> {
                 _ => "",
             },
             Kind::Line | Kind::Scatter | Kind::Bubble | Kind::Stock => match at {
-                "top" => "t",
                 "bottom" => "b",
                 "left" => "l",
                 "right" => "r",
                 "center" => "ctr",
-                _ => "",
+                // Where LibreOffice puts them if nothing says it.
+                _ => "t",
             },
             _ => "",
         };

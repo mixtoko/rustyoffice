@@ -1,6 +1,7 @@
 //! ODP (and OTP) to the model.
 use super::dom::{self, El, Node};
 use super::geometry::{self, Calc};
+use super::language::Lang;
 use super::model::*;
 use super::{transition_from_smil, Zip};
 use std::cell::RefCell;
@@ -283,6 +284,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     }
     let names: Vec<Option<&str>> = pres_el.all_items("draw:page").map(|pg| pg.attr("draw:name")).collect();
     p.show = super::show::from_odp(pres_el, &names);
+    // What the placeholders do not say is in the styles of their master, which take it from here.
+    p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country")));
+    super::language::settle(&mut p);
     Ok(p)
 }
 
@@ -697,6 +701,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 }
             }),
             link: None,
+            lang: Lang::from_odf(a("fo:language"), a("fo:country")),
         }
     }
 
@@ -937,7 +942,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     if e.is("draw:polygon") {
                         cmds.push(Cmd::Z);
                     }
-                    Path { w: vw, h: vh, cmds, fill: true, line: true }
+                    Path { w: vw, h: vh, cmds, fill: true, line: true, shade: 0. }
                 };
                 // As in LibreOffice, only what is closed has an inside.
                 if e.is("draw:polyline") || !closed(&c.cmds) {
@@ -961,7 +966,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     cmds.push(if i == 0 { Cmd::M(x, y) } else { Cmd::L(x, y) });
                 }
                 cmds.push(Cmd::Z);
-                f.kind = Kind::Custom(vec![Path { w, h, cmds, fill: true, line: true }]);
+                f.kind = Kind::Custom(vec![Path { w, h, cmds, fill: true, line: true, shade: 0. }]);
             }
             _ => return None,
         }

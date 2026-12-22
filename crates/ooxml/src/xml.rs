@@ -283,6 +283,47 @@ impl<R: Read> Reader<R> {
         }
     }
 
+    /// Whether what follows starts with `b`.
+    pub fn is_next(&mut self, b: &[u8]) -> Result<bool, Error> {
+        self.bring(b.len())?;
+        Ok(self.buf[self.pos..].starts_with(b))
+    }
+    fn bring(&mut self, n: usize) -> Result<(), Error> {
+        while self.buf.len() - self.pos < n && !self.eof {
+            self.read_more()?;
+        }
+        Ok(())
+    }
+    /// After an `Open`, the XML up to its end tag, `end`, if it is at most `max` long and nothing
+    /// inside it (another one of the same name, a comment, a CDATA) could take that tag.
+    pub fn until(&mut self, end: &[u8], max: usize) -> Result<Option<&[u8]>, Error> {
+        if self.pending_end {
+            return Ok(None);
+        }
+        // Nearly always it is already here.
+        let mut at = memmem::find(&self.buf[self.pos..self.buf.len().min(self.pos + max)], end);
+        if at.is_none() {
+            self.bring(max)?;
+            at = memmem::find(&self.buf[self.pos..self.buf.len().min(self.pos + max)], end);
+        }
+        let Some(n) = at else { return Ok(None) };
+        let inside = &self.buf[self.pos..self.pos + n];
+        let another = [b"<", &end[2..end.len() - 1]].concat();
+        if [b"<!", b"<?", &another[..]].iter().any(|x| memmem::find(inside, x).is_some()) {
+            return Ok(None);
+        }
+        Ok(Some(&self.buf[self.pos..self.pos + n + end.len()]))
+    }
+    /// After an `Open`: if `b`, which goes up to its end tag, comes next, it is skipped and the element is over.
+    pub fn skip_if(&mut self, b: &[u8]) -> Result<bool, Error> {
+        let same = !self.pending_end && self.is_next(b)?;
+        if same {
+            self.pos += b.len();
+            self.depth -= 1;
+        }
+        Ok(same)
+    }
+
     /// Name without prefix.
     pub fn name(&self) -> &[u8] {
         &self.buf[self.name.clone()]
@@ -424,6 +465,10 @@ impl Node {
             .or_else(|| self.attributes.iter().find(|(k, _)| local(k.as_bytes()) == n.as_bytes()))
             .map(|(_, v)| &**v)
     }
+    pub fn set_attr(&mut self, n: &str, v: &str) {
+        self.attributes.retain(|a| &*a.0 != n);
+        self.attributes.push((n.into(), v.into()));
+    }
     /// Attribute written exactly so, without prefix (`Id` does not find `x:Id`).
     pub fn plain_attr(&self, n: &str) -> Option<&str> {
         self.attributes.iter().find(|(k, _)| &**k == n).map(|(_, v)| &**v)
@@ -437,6 +482,25 @@ impl Node {
     }
     pub fn num<T: std::str::FromStr>(&self, n: &str) -> Option<T> {
         self.attr(n)?.trim().parse().ok()
+    }
+    /// Writes it again, with the prefix `own` for its name and `a:` for those inside, which are
+    /// taken as DrawingML.
+    pub fn write_as(&self, own: &str, o: &mut String) {
+        use std::fmt::Write;
+        let _ = write!(o, "<{own}:{}", self.name);
+        for (k, v) in self.attributes.iter().filter(|a| !a.0.starts_with("xmlns")) {
+            let name = local(k.as_bytes());
+            let of_rel = k.contains(':') && matches!(name, b"embed" | b"link" | b"id");
+            let _ = write!(o, " {}{}=\"{}\"", if of_rel { "r:" } else { "" }, String::from_utf8_lossy(name), crate::tree::escape(v));
+        }
+        if self.children.is_empty() && self.text.is_empty() {
+            *o += "/>";
+            return;
+        }
+        *o += ">";
+        *o += &crate::tree::escape(&self.text);
+        self.children.iter().for_each(|c| c.write_as("a", o));
+        let _ = write!(o, "</{own}:{}>", self.name);
     }
     /// OOXML-style boolean: an element present without `val` is true.
     pub fn active(&self) -> bool {

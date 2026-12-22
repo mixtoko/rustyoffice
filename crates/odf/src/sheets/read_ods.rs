@@ -12,6 +12,7 @@ use std::io::{Cursor, Read, Write};
 
 mod cell_styles;
 mod pivots;
+mod repeats;
 
 const MAX_COLS: u32 = 16_384;
 const MAX_ROWS: u32 = 1_048_576;
@@ -25,6 +26,8 @@ const MAX_CELLS: u64 = 40_000_000;
 const MAX_REPEATED_CELLS: u64 = if cfg!(debug_assertions) { 1_500_000 } else { 12_000_000 };
 /// Empty formatted rows that are written one by one before we stop doing so.
 const MAX_FORMATTED_ROWS: u64 = 200_000;
+/// How each row starts.
+const ROW: &str = "<row r=\"";
 const MAX_WARNINGS: usize = 40;
 /// Height of a row of LibreOffice, in points, where the file says nothing.
 const DEFAULT_HEIGHT: f64 = 12.8;
@@ -280,7 +283,9 @@ struct Sheet {
     keys: String,
     permissions: Option<Node>,
     cols: Vec<Col>,
+    /// The rows, without the copies of those that repeat.
     data: String,
+    repeats: Vec<repeats::Repeat>,
     used: Option<(u32, u32)>,
     merged: Vec<(u32, u32, u32, u32)>,
     links: Vec<(u32, u32, String)>,
@@ -1527,16 +1532,21 @@ impl Ods {
             }
         } else {
             self.flush_pending(h, st, false);
-            for k in 0..rep {
-                self.cells += st.n as u64;
-                if k > 0 {
-                    self.repeated += st.n as u64;
-                }
-                if self.cells > MAX_CELLS || self.repeated > MAX_REPEATED_CELLS {
-                    self.warning("La hoja es demasiado grande: faltan filas.");
-                    break;
-                }
-                self.write_row(h, st, st.row + k, fmt);
+            // How many fit. The first one is not a repetition.
+            let n = st.n as u64;
+            let left = (MAX_CELLS.saturating_sub(self.cells) / n).min(MAX_REPEATED_CELLS.saturating_sub(self.repeated) / n + 1).min(rep as u64) as u32;
+            self.cells += n * left as u64;
+            self.repeated += n * left.saturating_sub(1) as u64;
+            if left < rep {
+                self.warning("La hoja es demasiado grande: faltan filas.");
+            }
+            let tail = if left > repeats::MANY || left > 1 && st.n >= repeats::WIDE { Self::copy(h, st, fmt) } else { None };
+            for k in 0..if tail.is_some() { 1 } else { left } {
+                Self::write_row(h, st, st.row + k, fmt);
+            }
+            if let Some(tail) = tail {
+                h.repeats.push(repeats::Repeat { at: h.data.len(), first: st.row + 1, n: left - 1, tail });
+                h.used = h.used.map(|u| (u.0.max(st.row + left - 1), u.1));
             }
         }
         let height = if fmt.hidden { 0. } else { height };
@@ -1576,16 +1586,37 @@ impl Ods {
             let saved_n = st.n;
             st.n = 0;
             for k in 0..n {
-                self.write_row(h, st, f + k, fmt);
+                Self::write_row(h, st, f + k, fmt);
             }
             st.n = saved_n;
         }
     }
 
-    fn write_row(&mut self, h: &mut Sheet, st: &ReadState, f: u32, fmt: RowFormat) {
-        let o = &mut h.data;
-        o.push_str("<row r=\"");
-        push_num(o, f + 1);
+    /// What all the copies of a row say after its number, if they can say the same.
+    fn copy(h: &Sheet, st: &ReadState, fmt: RowFormat) -> Option<String> {
+        if !h.multiple.is_empty() {
+            return None;
+        }
+        let mut o = String::new();
+        Self::row_start(&mut o, fmt);
+        o.push('>');
+        let mut next = 0;
+        for c in &st.cells[..st.n] {
+            // An empty cell without a format says that it has none: not where the column has one.
+            if c.matrix.is_some() || c.col - next > repeats::MAX_GAP || (next..c.col).any(|k| Self::column_xf(h, k) != 0) {
+                return None;
+            }
+            (next..c.col).for_each(|_| o.push_str("<c/>"));
+            next = c.col + 1;
+            o.push_str("<c");
+            Self::write_cell(&mut o, c, "");
+        }
+        o.push_str("</row>");
+        Some(o)
+    }
+
+    /// From the quote after the number of the row to the end of its attributes.
+    fn row_start(o: &mut String, fmt: RowFormat) {
         o.push('"');
         if let Some(x) = fmt.xf {
             o.push_str(" s=\"");
@@ -1603,6 +1634,13 @@ impl Ods {
         if fmt.hidden {
             o.push_str(" hidden=\"1\"");
         }
+    }
+
+    fn write_row(h: &mut Sheet, st: &ReadState, f: u32, fmt: RowFormat) {
+        let o = &mut h.data;
+        o.push_str(ROW);
+        push_num(o, f + 1);
+        Self::row_start(o, fmt);
         if st.n == 0 {
             o.push_str("/>");
             return;
@@ -1612,57 +1650,67 @@ impl Ods {
             o.push_str("<c r=\"");
             cell(o, f, c.col);
             o.push('"');
-            if c.s != 0 {
-                o.push_str(" s=\"");
-                push_num(o, c.s);
-                o.push('"');
+            let mut range = String::new();
+            if let Some((fs, cs)) = c.matrix {
+                cell(&mut range, f, c.col);
+                range.push(':');
+                cell(&mut range, f.saturating_add(fs - 1).min(MAX_ROWS - 1), c.col.saturating_add(cs - 1).min(MAX_COLS - 1));
             }
-            match c.kind {
-                Kind::Text => o.push_str(" t=\"s\""),
-                Kind::Str => o.push_str(" t=\"str\""),
-                Kind::Bool => o.push_str(" t=\"b\""),
-                Kind::Error => o.push_str(" t=\"e\""),
-                _ => {}
-            }
-            if c.dynamic {
-                o.push_str(" cm=\"1\"");
-            }
-            if c.kind == Kind::Blank && c.f.is_empty() {
-                o.push_str("/>");
-                continue;
-            }
-            o.push('>');
+            let Some(inside) = Self::write_cell(o, c, &range) else { continue };
             if !h.multiple.is_empty() {
-                h.multiple.at((f, c.col), o.len());
+                h.multiple.at((f, c.col), inside);
             }
-            if !c.f.is_empty() {
-                match c.matrix {
-                    Some((fs, cs)) => {
-                        o.push_str("<f t=\"array\" ref=\"");
-                        cell(o, f, c.col);
-                        o.push(':');
-                        cell(o, f.saturating_add(fs - 1).min(MAX_ROWS - 1), c.col.saturating_add(cs - 1).min(MAX_COLS - 1));
-                        o.push_str("\">");
-                    }
-                    None => o.push_str("<f>"),
-                }
-                xml_escape(o, &c.f);
-                o.push_str("</f>");
-            }
-            if c.kind != Kind::Blank {
-                o.push_str("<v>");
-                if c.kind == Kind::Str {
-                    xml_escape(o, &c.v);
-                } else {
-                    o.push_str(&c.v);
-                }
-                o.push_str("</v>");
-            }
-            o.push_str("</c>");
             let u = h.used.get_or_insert((f, c.col));
             *u = (u.0.max(f), u.1.max(c.col));
         }
         o.push_str("</row>");
+    }
+    /// The rest of a cell after its reference: where what it has inside starts, if it has anything.
+    /// `range` is that of its array.
+    fn write_cell(o: &mut String, c: &CellX, range: &str) -> Option<usize> {
+        if c.s != 0 {
+            o.push_str(" s=\"");
+            push_num(o, c.s);
+            o.push('"');
+        }
+        match c.kind {
+            Kind::Text => o.push_str(" t=\"s\""),
+            Kind::Str => o.push_str(" t=\"str\""),
+            Kind::Bool => o.push_str(" t=\"b\""),
+            Kind::Error => o.push_str(" t=\"e\""),
+            _ => {}
+        }
+        if c.dynamic {
+            o.push_str(" cm=\"1\"");
+        }
+        if c.kind == Kind::Blank && c.f.is_empty() {
+            o.push_str("/>");
+            return None;
+        }
+        o.push('>');
+        let inside = o.len();
+        if !c.f.is_empty() {
+            if range.is_empty() {
+                o.push_str("<f>");
+            } else {
+                o.push_str("<f t=\"array\" ref=\"");
+                o.push_str(range);
+                o.push_str("\">");
+            }
+            xml_escape(o, &c.f);
+            o.push_str("</f>");
+        }
+        if c.kind != Kind::Blank {
+            o.push_str("<v>");
+            if c.kind == Kind::Str {
+                xml_escape(o, &c.v);
+            } else {
+                o.push_str(&c.v);
+            }
+            o.push_str("</v>");
+        }
+        o.push_str("</c>");
+        Some(inside)
     }
 
     /// Walks what is inside a cell.
@@ -1778,6 +1826,10 @@ impl Ods {
             }
             "string" | "" => {
                 let t = a.string.as_deref().unwrap_or(&c.text);
+                // Without a type or a text it was never computed: whoever wrote it leaves it to the reader.
+                if formula && a.kind.is_empty() && t.is_empty() && a.string.is_none() {
+                    return true;
+                }
                 if formula {
                     x.kind = Kind::Str;
                     x.v.push_str(t);
@@ -2112,7 +2164,10 @@ impl Ods {
                     let d = &self.sheets[h].data;
                     // A few tables look for their row; many, in a list made once.
                     let at = if self.sheets[h].tables.len() < 8 { super::tables::row_start(d, f0) } else { starts.entry(h).or_insert_with(|| super::tables::row_starts(d)).get(&f0).copied() };
-                    super::tables::row_texts(d, at, c0, c1, &shared)
+                    match self.sheets[h].copy_of_row(f0) {
+                        Some(row) => super::tables::row_texts(&row, Some(0), c0, c1, &shared),
+                        None => super::tables::row_texts(d, at, c0, c1, &shared),
+                    }
                 } else {
                     vec![]
                 };
@@ -2289,7 +2344,7 @@ impl Ods {
             xml.push_str("<sheetData>");
             z.start_file(format!("xl/worksheets/sheet{k}.xml"), fast).map_err(|e| bad(&e))?;
             z.write_all(xml.as_bytes()).map_err(|e| bad(&e))?;
-            z.write_all(h.data.as_bytes()).map_err(|e| bad(&e))?;
+            std::io::copy(&mut h.rows(), &mut z).map_err(|e| bad(&e))?;
             z.write_all(format!("</sheetData>{queue}{extra}{}</worksheet>", super::data_bars::ext_list(&std::mem::take(&mut self.x.twins), &h.sparklines)).as_bytes()).map_err(|e| bad(&e))?;
             if !rels.is_empty() {
                 set(&mut z, &format!("xl/worksheets/_rels/sheet{k}.xml.rels"), format!("{X}<Relationships xmlns=\"{P}\">{rels}</Relationships>").as_bytes(), true)?;
@@ -2711,15 +2766,21 @@ impl Ods {
             }
             let first_line = sqref[0].split(':').next().unwrap_or("A1").to_string();
             let mut rules = String::new();
-            for c in &f.children {
+            let conditions = |n: &Node| matches!(&*n.name, "condition" | "date-is");
+            // From there on there are only conditions.
+            let only = f.children.iter().rposition(|n| !conditions(n)).unwrap_or(0);
+            for (k, c) in f.children.iter().enumerate() {
                 let mut r = String::new();
+                // Of the conditions of a format only the first that is met counts; its scales, bars
+                // and icons are drawn all the same.
+                let stop = if k >= only && k + 1 < f.children.len() { " stopIfTrue=\"1\"" } else { "" };
                 match &*c.name {
                     "condition" => {
                         let Some(v) = c.attr("value") else { continue };
                         let dxf = c.attr("apply-style-name").map(|s| self.dxf(s));
                         let dxf = dxf.map(|d| format!(" dxfId=\"{d}\"")).unwrap_or_default();
                         match condition_xml(v, &first_line) {
-                            Some((attr, inside)) => r = format!("<cfRule{attr}{dxf} priority=\"{priority}\">{inside}</cfRule>"),
+                            Some((attr, inside)) => r = format!("<cfRule{attr}{stop}{dxf} priority=\"{priority}\">{inside}</cfRule>"),
                             None => self.warning("Algún formato condicional no se pudo traducir."),
                         }
                     }
@@ -2741,7 +2802,7 @@ impl Ods {
                                 continue;
                             }
                         };
-                        r = format!("<cfRule type=\"timePeriod\"{dxf} priority=\"{priority}\" timePeriod=\"{p}\"/>");
+                        r = format!("<cfRule type=\"timePeriod\"{stop}{dxf} priority=\"{priority}\" timePeriod=\"{p}\"/>");
                     }
                     "color-scale" => {
                         let (mut cfvo, mut colors) = (String::new(), String::new());

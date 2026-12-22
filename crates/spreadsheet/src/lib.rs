@@ -38,6 +38,8 @@ mod csv_values;
 pub mod clip_table;
 pub mod pivot;
 pub mod outline;
+pub mod subtotals;
+pub mod merging;
 pub mod goal;
 mod pivot_edit;
 mod pivot_layout;
@@ -49,6 +51,8 @@ pub mod styles;
 pub mod eval;
 pub mod functions;
 mod reader;
+mod row;
+pub(crate) use row::Row;
 pub mod arrays;
 mod arrays_edit;
 mod metadata;
@@ -124,13 +128,6 @@ pub struct Cell {
     pub formula: bool,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Row {
-    pub num: u32,
-    pub begin: u32,
-    pub style: Option<u16>,
-}
-
 /// Range with both ends included.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Range {
@@ -202,6 +199,11 @@ pub struct Axis {
     /// (start, end excluded, size, start position)
     runs: Vec<(u32, u32, f32, f64)>,
 }
+/// Whether an axis of a chart leaves its format to its cells.
+fn is_linked(a: &ooxml::chart::Axis) -> bool {
+    a.format.as_deref().is_none_or(|f| f == "General")
+}
+
 impl Axis {
     pub fn new(default: f64, mut t: Vec<(u32, u32, f32)>) -> Axis {
         t.sort_by_key(|x| x.0);
@@ -284,6 +286,8 @@ pub enum Content {
     Image(Arc<Vec<u8>>),
     Chart(Arc<Chart>),
     Shape(Box<shapes::Shape>),
+    /// Shapes and pictures of a group or of a SmartArt, each with its box as parts of the whole.
+    Group(Arc<Vec<([f32; 4], Content)>>),
     Slicer(Arc<slicers::Slicer>),
     Other(String),
 }
@@ -476,10 +480,6 @@ impl Default for Sheet {
 }
 
 impl Sheet {
-    fn row_range(&self, i: usize) -> &[Cell] {
-        let end = self.rows.get(i + 1).map_or(self.cells.len(), |f| f.begin as usize);
-        &self.cells[self.rows[i].begin as usize..end]
-    }
     pub fn row(&self, f: u32) -> &[Cell] {
         self.row_index(f).map_or(&[], |i| self.row_range(i))
     }
@@ -516,7 +516,7 @@ impl Sheet {
             return x.style;
         }
         if let Some(i) = self.row_index(f) {
-            if let Some(e) = self.rows[i].style {
+            if let Some(e) = self.rows[i].style() {
                 return e;
             }
         }
@@ -540,8 +540,9 @@ impl Sheet {
     pub fn link(&self, f: u32, c: u32) -> Option<&str> {
         self.links.iter().find(|e| e.range.contains(f, c)).map(|e| e.target.as_str())
     }
+    /// Counting every row, also those that share their cells: it goes through the rows.
     pub fn num_cells(&self) -> usize {
-        self.cells.len()
+        self.rows.iter().map(|r| r.len()).sum()
     }
 }
 
@@ -744,23 +745,32 @@ impl Workbook {
     /// The chart as it is drawn: the axes that say nothing write their numbers as their cells do.
     pub fn drawn_chart(&self, g: &Chart, sheet: usize) -> Chart {
         let mut g = self.refreshed_chart(g, sheet);
+        self.axes_as_cells(&mut g, sheet);
+        g
+    }
+    /// The axes without a format of their own take that of their cells.
+    pub fn axes_as_cells(&self, g: &mut Chart, sheet: usize) {
         for second in [false, true] {
-            let axis = if second { &g.y2 } else { &g.y };
-            if axis.format.as_deref().is_some_and(|f| f != "General") {
-                continue;
-            }
             let of = g.groups.iter().filter(|q| q.secondary == second && q.grouping != ooxml::chart::Grouping::Pct);
-            let code = of.flat_map(|q| &q.series).find_map(|s| {
-                let r = s.refs[2].as_deref()?;
-                let h = r.rsplit_once('!').map_or(Some(sheet), |(n, _)| self.sheet_index(&parse::sheet_name(&format!("{n}!"))))?;
-                let r = Range::read(r)?;
-                self.sheets[h].cell(r.f0, r.c0).map(|c| self.styles.format(c.style).code().to_string())
-            });
-            if let Some(code) = code.filter(|c| c != "General" && c != "@") {
-                (if second { &mut g.y2 } else { &mut g.y }).format = Some(code);
+            let code = self.source_format(of.flat_map(|q| &q.series).filter_map(|s| s.refs[2].as_deref()), sheet);
+            let axis = if second { &mut g.y2 } else { &mut g.y };
+            if let Some(code) = code.filter(|_| is_linked(axis)) {
+                axis.format = Some(code);
             }
         }
-        g
+        if g.groups.iter().any(|q| q.kind.is_xy()) && is_linked(&g.x) {
+            let code = self.source_format(g.series().filter_map(|s| s.refs[1].as_deref()), sheet);
+            g.x.format = code.or(g.x.format.take());
+        }
+    }
+    /// The format of the first cell of the first of those references that has a cell there.
+    fn source_format<'a>(&self, mut refs: impl Iterator<Item = &'a str>, sheet: usize) -> Option<String> {
+        let code = refs.find_map(|r| {
+            let h = r.rsplit_once('!').map_or(Some(sheet), |(n, _)| self.sheet_index(&parse::sheet_name(&format!("{n}!"))))?;
+            let r = Range::read(r)?;
+            self.sheets[h].cell(r.f0, r.c0).map(|c| self.styles.format(c.style).code().to_string())
+        });
+        code.filter(|c| c != "General" && c != "@")
     }
     pub fn sheet_index(&self, n: &str) -> Option<usize> {
         self.sheets.iter().position(|h| h.name == n).or_else(|| {

@@ -784,7 +784,7 @@ impl OdtWriter<'_> {
         let top = if header { p.header_dist.min(m[0]) } else { m[0] };
         let bottom = if footer { p.footer_dist.min(m[2]) } else { m[2] };
         // A border sits between the margin and the text: ODF's margin ends where it starts.
-        let stub = |k: usize| p.borders[k].as_ref().map_or(0., |b| b.space + b.width);
+        let stub = |k: usize| p.borders[k].as_ref().map_or(0., |b| b.space + b.whole());
         let mg = [(top - stub(0)).max(0.), (bottom - stub(1)).max(0.), (m[3] - stub(2)).max(0.), (m[1] - stub(3)).max(0.)];
         let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"><style:page-layout-properties fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", pt(p.width), pt(p.height), if p.horizontal { "landscape" } else { "portrait" }, pt(mg[0]), pt(mg[1]), pt(mg[2]), pt(mg[3]));
         if let Some(f) = &p.background {
@@ -1702,7 +1702,7 @@ pub(super) fn odf_format(f: &str) -> Option<&'static str> {
     })
 }
 
-fn roman(mut n: u32) -> String {
+pub(crate) fn roman(mut n: u32) -> String {
     let mut o = String::new();
     for (v, s) in [(1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")] {
         while n >= v {

@@ -124,12 +124,12 @@ pub fn fit(p: (f32, f32), c: [f32; 4]) -> (f32, f32, f32) {
     (k, c[0] + (c[2] - p.0 * k) / 2., c[1] + (c[3] - p.1 * k) / 2.)
 }
 
-/// Header, date, footer and number of the notes page `i`, on A4.
+/// Header, date, footer and number of the notes of slide `i` of those in `page`, on A4.
 pub fn notes_edges(page: &NotesPage, i: usize, f: &mut Fonts) -> Vec<Command> {
     let (w, h) = A4;
     let (size, face) = (11., f.find(page.font.as_deref().unwrap_or("Carlito"), false, false));
     let date = page.date.then(presentation::edit::today_date).unwrap_or_default();
-    let number = if page.number { (i + 1).to_string() } else { String::new() };
+    let number = if page.number { (page.numbers.get(i).copied().unwrap_or(i) as i64 + page.first).to_string() } else { String::new() };
     let mut o = vec![];
     for (t, right, y) in [(&page.header, false, 34.), (&date, true, 34.), (&page.footer, false, h - 26.), (&number, true, h - 26.)] {
         if !t.is_empty() {
@@ -173,7 +173,7 @@ pub fn output(font: &dyn PageList, notes: &[Notes], page: &NotesPage, selected: 
                 let room = b[3].max(h - 54. - b[1]);
                 r.paint(&mut p.commands, b[0], b[1], 0x202020, 0..((room / r.step) as usize).min(r.len()));
             }
-            p.commands.extend(notes_edges(page, i, f));
+            p.commands.extend(notes_edges(page, selected[i], f));
         }
         Content::Booklet(_) => {
             // Three: one column with lines beside to write on. Four or six: two columns.
@@ -465,6 +465,13 @@ mod tests {
         assert!((p.links[0].bbox[2] - look.slide[2] * A4.0 / look.size.0).abs() < 0.1);
         let texts = p.commands.iter().filter(|o| matches!(o, Command::Text { .. })).count();
         assert!(texts > 3, "las notas van debajo, en varias líneas");
+        // The number is that of the slide, whatever else is printed.
+        let number = |look: &NotesPage, selected: &[usize], i: usize, f: &mut Fonts| {
+            let p = output(&d, &notes, look, selected, Content::Notes, i, f).unwrap();
+            p.commands.iter().rev().find_map(|o| if let Command::Text { shape, .. } = o { Some(shape.text.to_string()) } else { None }).unwrap()
+        };
+        assert_eq!(number(&look, &[2, 5], 1, &mut f), "6");
+        assert_eq!(number(&NotesPage { first: 10, numbers: vec![0, 3, 4], ..look.clone() }, &[1, 2], 0, &mut f), "13");
         // Six per page: 7 give 2 pages, the second with a single slide.
         let c = Content::Booklet(6);
         assert_eq!((c.how_many(7), c.place(6)), (2, 1));

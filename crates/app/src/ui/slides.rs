@@ -7,7 +7,7 @@ use super::*;
 use presentation::anim::play::Timeline;
 use presentation::animation::{self, Animation, Steps};
 use presentation::transition::{Direction, Kind, Transition};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 #[path = "show_effects.rs"]
@@ -121,6 +121,8 @@ struct Anim {
     k: usize,
     page: Page,
     ranges: HashMap<Part, ((usize, usize), [f32; 4])>,
+    /// Animated shapes that are inside a group: the closest one that is in `ranges`.
+    within: HashMap<u32, u32>,
     /// The slide's clicks, then the trigger clicks not yet played.
     steps: Steps,
     /// The trigger shape of each of the last clicks of `steps`.
@@ -273,7 +275,13 @@ impl App {
         if steps.is_empty() && triggers.is_empty() {
             return 0;
         }
-        let Ok((page, shapes)) = e.draw(k, f) else { return 0 };
+        let Ok((page, shapes)) = e.draw_every(k, f) else { return 0 };
+        // Of the shapes inside groups, only those that do something.
+        let acts: HashSet<u32> = steps.iter().flatten().map(|a| a.id).chain(triggers.iter().flat_map(|(t, v)| v.iter().flatten().map(|a| a.id).chain([*t]))).collect();
+        let parents: HashMap<u32, u32> = shapes.iter().filter_map(|f| Some((f.id, f.within?))).collect();
+        let shapes: Vec<_> = shapes.into_iter().filter(|f| f.within.is_none() || acts.contains(&f.id)).collect();
+        let kept: HashSet<u32> = shapes.iter().map(|f| f.id).collect();
+        let within = shapes.iter().filter(|f| f.within.is_some()).filter_map(|f| Some((f.id, std::iter::successors(f.within, |g| parents.get(g).copied()).find(|g| kept.contains(g))?))).collect();
         let mut ranges: HashMap<Part, ((usize, usize), [f32; 4])> = shapes.iter().map(|f| ((f.id, None), (f.commands, f.bbox))).collect();
         ranges.extend(shapes.iter().flat_map(|f| f.paragraphs.iter().map(|p| ((f.id, Some(p.0)), (p.1, p.2)))));
         let mut trig = vec![];
@@ -282,7 +290,7 @@ impl App {
             steps.extend(clicks);
         }
         let timelines = e.timelines(k, f).into_iter().map(|(n, t)| (n, Arc::new(t))).collect();
-        let mut a = Anim { k, page, ranges, steps, trig, fired: fired.len(), timelines };
+        let mut a = Anim { k, page, ranges, within, steps, trig, fired: fired.len(), timelines };
         triggers::replay(&mut a, &fired);
         let n = a.main();
         if let Some(p) = self.show.as_mut() {

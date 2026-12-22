@@ -126,6 +126,34 @@ fn pictures_are_cut() {
 }
 
 #[test]
+fn jpeg_2000() {
+    let (color, grey) = (include_bytes!("../tests/fixtures/color.jp2"), include_bytes!("../tests/fixtures/grey.j2k"));
+    // Without a colour space, and with a size and bits that are not those of its data.
+    let mut o = sample_objects();
+    o[3] = stream("", b"q 100 0 0 100 300 100 cm /Im2 Do Q");
+    let head = "/Type/XObject/Subtype/Image/Width 8/Height 8/BitsPerComponent 1/Filter/JPXDecode";
+    let of = |o: &[Vec<u8>]| {
+        let (c, x, _) = read(assemble(o, "/Root 1 0 R"));
+        assert!(c.warnings.is_empty() && x.contains(".png\""), "{:?} {x}", c.warnings);
+        let b = bytes(&c.odg, "Pictures/1.png");
+        // Width, height and colour type.
+        (b[19], b[23], b[25])
+    };
+    o[8] = stream(head, color);
+    assert_eq!(of(&o), (60, 44, 2));
+    // With another one as its mask.
+    o[7] = stream("/Type/XObject/Subtype/Image/Width 60/Height 44/ColorSpace/DeviceGray/Filter/JPXDecode", grey);
+    o[8] = stream(&format!("{head}/ColorSpace/DeviceRGB/SMask 8 0 R"), color);
+    assert_eq!(of(&o), (60, 44, 6));
+    // The numbers of a palette.
+    o[8] = stream(&format!("{head}/ColorSpace[/Indexed/DeviceRGB 1<FF00000000FF>]"), grey);
+    assert_eq!(of(&o), (60, 44, 2));
+    // More colours than it has.
+    o[8] = stream(&format!("{head}/ColorSpace/DeviceRGB"), grey);
+    assert_eq!(read(assemble(&o, "/Root 1 0 R")).0.warnings.len(), 1);
+}
+
+#[test]
 fn hostile_looks_are_bounded() {
     for (name, b, seconds) in [
         ("fonts", hostile::many_fonts(400), 5.),

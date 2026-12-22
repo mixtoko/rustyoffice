@@ -8,6 +8,7 @@ use ooxml::tree::Tree;
 const MAGIC: &[u8] = b"RUSTYOFFICE-SHAPES\x01";
 const MAX_TOTAL: usize = 64 << 20;
 const MAX_RECORDS: usize = 4096;
+const MAX_THEME: usize = 4 << 20;
 /// Relationships whose target travels with the shapes.
 const CARRIED: [&str; 4] = ["image", "media", "video", "audio"];
 /// Extensions a carried part may have, with the content type it is saved with: neither comes
@@ -39,6 +40,20 @@ fn record(o: &mut Vec<u8>, kind: u8, b: &[u8]) {
     o.push(kind);
     o.extend((b.len() as u32).to_le_bytes());
     o.extend_from_slice(b);
+}
+
+/// The first record of a kind.
+fn find(b: &[u8], kind: u8) -> Option<&[u8]> {
+    let mut r = b.strip_prefix(MAGIC)?;
+    for _ in 0..MAX_RECORDS {
+        let len = u32::from_le_bytes(r.get(1..5)?.try_into().ok()?) as usize;
+        let body = r.get(5..5usize.checked_add(len)?)?;
+        if r[0] == kind {
+            return Some(body);
+        }
+        r = &r[5 + len..];
+    }
+    None
 }
 
 /// Renames element and attribute prefixes inside the tags of some XML.
@@ -139,12 +154,59 @@ impl Editor {
                 return Err("son demasiados datos para copiar".into());
             }
         }
+        // The colours and fonts its shapes name, for whoever has to know them.
+        if let Some((theme, map)) = self.theme_and_map(i).filter(|t| t.0.len() <= MAX_THEME) {
+            record(&mut o, 4, &theme);
+            record(&mut o, 5, map.as_bytes());
+        }
         Ok(o)
+    }
+    /// Theme of a slide, and the attributes of the colour map of its master.
+    fn theme_and_map(&mut self, i: usize) -> Option<(Vec<u8>, String)> {
+        // With what was changed in them.
+        self.synchronize();
+        let layout = self.layout_of(i).and_then(|k| self.layouts.get(k))?.part.clone();
+        let master = Self::master_of_layout(&mut self.q, &layout)?;
+        let theme = self.q.relationships(&master).into_values().find(|r| r.kind == "theme" && !r.external)?.target;
+        let t = Tree::read(&self.q.part(&master).ok()?).ok()?;
+        let map: Vec<String> = t.root.child("clrMap")?.list().iter().filter(|(k, _)| !k.contains(':')).map(|(k, v)| format!("{k}={v}")).collect();
+        Some((self.q.part(&theme).ok()?, map.join(" ")))
+    }
+    /// Copied shapes (by `clip_bytes`) as a drawing with nothing else, with the colours and fonts
+    /// they had. An error if any of them cannot go.
+    pub fn clip_as_drawing(b: &[u8]) -> R<Vec<u8>> {
+        let mut q = template::drawing();
+        let master = "ppt/slideMasters/slideMaster1.xml";
+        if let Some(theme) = find(b, 4) {
+            let to = q.relationships(master).into_values().find(|r| r.kind == "theme").map(|r| r.target).ok_or("plantilla propia")?;
+            q.set(&to, theme.to_vec());
+        }
+        if let Some(map) = find(b, 5) {
+            let mut t = Tree::read(&q.part(master).map_err(err)?).map_err(err)?;
+            if let Some(m) = t.root.child_mut("clrMap") {
+                for (k, v) in String::from_utf8_lossy(map).split(' ').filter_map(|p| p.split_once('=')) {
+                    if m.attr(k).is_some() && v.len() < 12 && v.bytes().all(|b| b.is_ascii_alphanumeric()) {
+                        m.set_attr(k, v);
+                    }
+                }
+            }
+            q.set(master, t.write());
+        }
+        let mut e = Editor::from_package(q)?;
+        let (ids, all) = e.paste_counting(0, b)?;
+        if ids.len() < all {
+            return Err("las formas copiadas usan algo que no se puede pegar aquí".into());
+        }
+        e.bytes()
     }
 
     /// Pastes shapes copied as bytes (by `clip_bytes`, maybe in another window) on slide `i`.
     /// Returns the new shapes.
     pub fn paste_bytes(&mut self, i: usize, b: &[u8]) -> R<Vec<u32>> {
+        self.paste_counting(i, b).map(|r| r.0)
+    }
+    /// The same, and how many there were.
+    fn paste_counting(&mut self, i: usize, b: &[u8]) -> R<(Vec<u32>, usize)> {
         let bad = || "no se entienden las formas copiadas".to_string();
         let mut r = b.strip_prefix(MAGIC).ok_or_else(bad)?;
         if b.len() > MAX_TOTAL {
@@ -225,11 +287,12 @@ impl Editor {
             });
             ok
         };
+        let all = t.root.elems().filter(|e| !e.is("extLst")).count();
         let shapes: Vec<Elem> = t.root.elems().filter(|e| SHAPE_ELEMENTS.iter().any(|n| e.is(n)) && refers(e)).cloned().collect();
         if shapes.is_empty() {
             return Err("las formas copiadas usan algo que no se puede pegar aquí".into());
         }
-        self.paste(i, &Clip { shapes, rels: relationships, text })
+        Ok((self.paste(i, &Clip { shapes, rels: relationships, text })?, all))
     }
 }
 
@@ -289,6 +352,31 @@ mod tests {
         assert!(!part(&b.bytes().unwrap(), "ppt/slides/slide1.xml").contains("00FF00"));
     }
 
+    #[test]
+    fn a_copy_as_a_drawing_keeps_the_colours_of_its_theme() {
+        let mut a = Editor::blank();
+        a.set_theme(3).unwrap();
+        let r = a.insert_shape(0, 0, [100., 100., 200., 100.]).unwrap();
+        let clip = a.copy(0, &[(r, [100., 100., 200., 100.])]).unwrap();
+        let bytes = a.clip_bytes(0, &clip).unwrap();
+        let d = Editor::clip_as_drawing(&bytes).unwrap();
+        let theme = |b: &[u8]| {
+            let mut q = Package::from_bytes(b.to_vec()).unwrap();
+            let to = q.relationships("ppt/slideMasters/slideMaster1.xml").into_values().find(|r| r.kind == "theme").unwrap().target;
+            q.part(&to).unwrap()
+        };
+        assert_eq!(theme(&d), theme(&a.bytes().unwrap()));
+        assert!(part(&d, "ppt/slides/slide1.xml").contains("<p:sp>"));
+        // What comes from the clipboard may say anything.
+        let mut bad = bytes.clone();
+        record(&mut bad, 5, b"bg1=\"/><x/> tx1=lt1 nothing");
+        record(&mut bad, 4, b"<not a theme");
+        let _ = Editor::clip_as_drawing(&bad);
+        for n in 0..bytes.len().min(400) {
+            let _ = Editor::clip_as_drawing(&bytes[..n]);
+        }
+        assert!(Editor::clip_as_drawing(b"").is_err());
+    }
     #[test]
     fn broken_bytes_are_refused() {
         let mut b = Editor::blank();

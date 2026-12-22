@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "accessibility"
-version = "0.4.0"
+version = "0.4.2"
 
 [[package]]
 name = "accesskit"
@@ -200,7 +200,7 @@ dependencies = [
 
 [[package]]
 name = "app"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -450,7 +450,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "binary"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "document",
  "flate2",
@@ -881,7 +881,7 @@ dependencies = [
 
 [[package]]
 name = "document"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "accessibility",
  "equations",
@@ -944,7 +944,7 @@ dependencies = [
 
 [[package]]
 name = "encryption"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -994,7 +994,7 @@ dependencies = [
 
 [[package]]
 name = "equations"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "image",
  "ooxml",
@@ -1118,7 +1118,7 @@ dependencies = [
 
 [[package]]
 name = "fontfile"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "swash",
 ]
@@ -1207,7 +1207,7 @@ dependencies = [
 
 [[package]]
 name = "fuzz"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "binary",
  "document",
@@ -1312,6 +1312,12 @@ checksum = "6401fb0161ebf988b07b23e5b65589f130b3aa4cc812d474af5792729f468af6"
 dependencies = [
  "hayro-ccitt",
 ]
+
+[[package]]
+name = "hayro-jpeg2000"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a290bb5f51468fc428edf8099674e85ce10fdf5257d9b3cc144a3b7eb94f1776"
 
 [[package]]
 name = "hermit-abi"
@@ -1473,7 +1479,7 @@ dependencies = [
 
 [[package]]
 name = "layout"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "document",
  "image",
@@ -1960,7 +1966,7 @@ dependencies = [
 
 [[package]]
 name = "odf"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "document",
  "equations",
@@ -1982,7 +1988,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "ooxml"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "flate2",
  "image",
@@ -2066,7 +2072,7 @@ dependencies = [
 
 [[package]]
 name = "pdf"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "document",
  "encryption",
@@ -2081,7 +2087,7 @@ dependencies = [
 
 [[package]]
 name = "pdf_import"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "document",
  "encryption",
@@ -2089,6 +2095,7 @@ dependencies = [
  "fontfile",
  "hayro-ccitt",
  "hayro-jbig2",
+ "hayro-jpeg2000",
  "image",
  "layout",
  "memchr",
@@ -2257,7 +2264,7 @@ dependencies = [
 
 [[package]]
 name = "presentation"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "document",
  "fontfile",
@@ -2417,7 +2424,7 @@ dependencies = [
 
 [[package]]
 name = "render"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "flate2",
  "fontconfig",
@@ -2526,7 +2533,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rustyoffice"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "app",
 ]
@@ -2539,7 +2546,7 @@ checksum = "e1cf6437eb19a8f4a6cc0f7dca544973b0b78843adbfeb3683d1a94a0024a294"
 
 [[package]]
 name = "search"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "testdir",
 ]
@@ -2665,7 +2672,7 @@ dependencies = [
 
 [[package]]
 name = "signatures"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "aes",
  "des",
@@ -2817,7 +2824,7 @@ dependencies = [
 
 [[package]]
 name = "spellcheck"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "sha2",
  "spellbook",
@@ -2827,7 +2834,7 @@ dependencies = [
 
 [[package]]
 name = "spreadsheet"
-version = "0.4.0"
+version = "0.4.2"
 dependencies = [
  "flate2",
  "ooxml",
@@ -2922,7 +2929,7 @@ dependencies = [
 
 [[package]]
 name = "testdir"
-version = "0.4.0"
+version = "0.4.2"
 
 [[package]]
 name = "thiserror"

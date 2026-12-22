@@ -547,6 +547,13 @@ impl Editor {
         let (p, v, _) = self.reader.draw(&mut self.q, f, &n, rels, number(i), true, None);
         Ok((p, v))
     }
+    /// The same with the shapes inside groups too, each with the group it is in.
+    pub fn draw_every(&mut self, i: usize, f: &mut Fonts) -> R<(Page, Vec<ShapeView>)> {
+        self.reader.every = true;
+        let r = self.draw(i, f);
+        self.reader.every = false;
+        r
+    }
     /// Only one shape, with what surrounds it: to type without laying out the slide again.
     pub fn draw_shape(&mut self, i: usize, id: u32, f: &mut Fonts) -> R<(Vec<Command>, ShapeView)> {
         self.draw_shape_and_texts(i, id, f).map(|(o, fv, _)| (o, fv))

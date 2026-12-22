@@ -2,6 +2,8 @@
 use super::data_tools::Tool;
 use super::*;
 use crate::ui::dialog::{Act, Content, Control, Dialog};
+use crate::ui::dialog::paragraph::{measure, read_measure};
+use ::spreadsheet::slicers::{styles, Cross, Settings, DEFAULT_STYLE, MAX_COLUMNS};
 use ::spreadsheet::Of;
 
 const FIELDS: u8 = 1;
@@ -44,7 +46,110 @@ impl Content for NewSlicers {
     }
 }
 
+const CAPTION: u8 = 2;
+const SHOW: u8 = 3;
+const COLUMNS: u8 = 4;
+const HEIGHT: u8 = 5;
+const ORDER: u8 = 6;
+const EMPTY: u8 = 7;
+const STYLE: u8 = 8;
+const KINDS: [&str; 3] = ["Claro", "Oscuro", "Otro"];
+const ORDERS: [&str; 2] = ["De menor a mayor", "De mayor a menor"];
+/// What is done with the values the other filters leave without data.
+const EMPTIES: [(&str, Cross); 3] = [("Al final y atenuados", Cross::AtBottom), ("En su sitio y atenuados", Cross::InPlace), ("Como los demás", Cross::None)];
+
+/// The title, columns, buttons, order and style of a slicer.
+struct SlicerDialog {
+    object: usize,
+    now: Settings,
+    /// The style of the file when it is not a built-in one: it can be kept.
+    own: Option<String>,
+}
+impl SlicerDialog {
+    /// The names of the list, and what each one is in the file.
+    fn styles(&self) -> Vec<(String, String)> {
+        let own = self.own.iter().map(|n| (n.clone(), n.clone()));
+        own.chain(styles().map(|(n, k, i)| (format!("{} {i}", crate::lang::tr(KINDS[k])), n))).collect()
+    }
+    fn read(&self, d: &Dialog) -> Result<Settings, String> {
+        let columns = d.text(COLUMNS).trim().parse().ok().filter(|n| (1..=MAX_COLUMNS).contains(n)).ok_or("El número de columnas va de 1 a 100")?;
+        let points = read_measure(d.text(HEIGHT), crate::settings::units()).ok_or("El tamaño tiene que ser un número")?;
+        let row = points as f64 * 96. / 72.;
+        // What was not touched stays exactly as it was.
+        let row = if d.text(HEIGHT) == height(self.now.row) { self.now.row } else { row };
+        Ok(Settings { caption: d.text(CAPTION).trim().into(), columns, row, ..self.now.clone() })
+    }
+}
+fn height(px: f64) -> String {
+    measure((px * 72. / 96.) as f32, crate::settings::units())
+}
+impl Content for SlicerDialog {
+    fn title(&self) -> String {
+        "Ajustes de la segmentación".into()
+    }
+    fn width(&self) -> f32 {
+        470.
+    }
+    fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        let drop = |id, options: Vec<String>, selected| Control::Dropdown { id, width: 220., options, selected };
+        let names = |v: &[&str]| v.iter().map(|s| crate::lang::tr(s).to_string()).collect::<Vec<_>>();
+        let list = self.styles();
+        let style = self.now.style.as_deref().unwrap_or(DEFAULT_STYLE);
+        let selected = list.iter().position(|x| x.1 == style).unwrap_or(0);
+        let columns = d.text(COLUMNS).trim().parse().unwrap_or(1);
+        vec![
+            vec![Control::Label("Título".into()), Control::TextField { id: CAPTION, width: 220. }],
+            vec![Control::Checkbox { id: SHOW, text: "Mostrar el título".into(), on: self.now.show_caption }],
+            vec![Control::Label("Columnas".into()), Control::TextField { id: COLUMNS, width: 60. }, Control::Label("Alto de los botones".into()), Control::TextField { id: HEIGHT, width: 70. }, Control::Label(crate::settings::units().symbol().into())],
+            vec![Control::Label("Orden".into()), drop(ORDER, names(&ORDERS), self.now.descending as usize)],
+            vec![Control::Label("Valores sin datos".into()), drop(EMPTY, names(&EMPTIES.map(|x| x.0)), EMPTIES.iter().position(|x| x.1 == self.now.cross).unwrap_or(0))],
+            vec![Control::Label("Estilo".into())],
+            vec![Control::List { id: STYLE, width: 200., rows: 9, options: list.into_iter().map(|x| x.0).collect(), selected }, Control::SlicerStyle(self.now.style.clone(), columns)],
+        ]
+    }
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+        match a {
+            Act::Toggle(SHOW) => self.now.show_caption = !self.now.show_caption,
+            Act::Choose(ORDER, i) => self.now.descending = i == 1,
+            Act::Choose(EMPTY, i) => self.now.cross = EMPTIES[(i as usize).min(2)].1,
+            Act::Choose(STYLE, i) => {
+                if let Some((_, n)) = self.styles().into_iter().nth(i as usize) {
+                    self.now.style = Some(n);
+                }
+            }
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let new = self.read(d)?;
+        let o = self.object;
+        app.dialog_edit(|e, v| e.change_slicer(&mut v.workbook, v.idx, o, &new))?;
+        if let Some(v) = app.sheet_view() {
+            v.selected = Some(o);
+        }
+        Ok(())
+    }
+}
+pub(super) fn settings_entry() -> bar::Choice {
+    op("Ajustes de la segmentación…", "", Action::Data(data::DataAction::Tool(Tool::SlicerSettings)))
+}
+
 impl App {
+    /// The slicer that is chosen in the sheet.
+    pub(super) fn chosen_slicer(&mut self) -> Option<usize> {
+        let v = self.sheet_view()?;
+        v.selected.filter(|o| v.workbook.slicer(v.idx, *o).is_some())
+    }
+    pub(super) fn open_slicer_settings(&mut self) {
+        let Some(object) = self.chosen_slicer() else { return self.notify("Elige antes una segmentación pulsando en su título") };
+        if !self.can_edit() {
+            return;
+        }
+        let Some(now) = self.sheet_view().and_then(|v| v.workbook.slicer(v.idx, object).map(|s| Settings::of(s))) else { return };
+        let own = now.style.clone().filter(|n| styles().all(|x| x.0 != *n));
+        let fields = vec![(CAPTION, now.caption.clone()), (COLUMNS, now.columns.to_string()), (HEIGHT, height(now.row))];
+        self.open_dialog(Box::new(SlicerDialog { object, now, own }), fields, CAPTION);
+    }
     /// The columns to choose from, of the table or the pivot table under the cursor.
     pub(super) fn open_slicers(&mut self) {
         let Some((i, _, (f, c))) = self.active() else { return };

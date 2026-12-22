@@ -152,6 +152,8 @@ struct ReadState<'a> {
     #[allow(clippy::type_complexity)]
     rich: std::cell::RefCell<Vec<(u32, u32, String, Vec<Run>)>>,
     fonts: std::cell::RefCell<crate::rich::Fonts>,
+    /// What is left of the diagrams of the file, for all its sheets.
+    diagrams: &'a std::cell::RefCell<ooxml::smartart::Budget>,
 }
 
 impl ReadState<'_> {
@@ -159,6 +161,7 @@ impl ReadState<'_> {
         // A second `sheetData` (only in a broken file) adds rows after the first one's.
         let mut in_order = h.rows.is_empty();
         let r = self.unsorted_cells(l, h, heights, autos, &mut in_order);
+        h.end_row();
         // Also on error: what was read until then is shown.
         if !in_order {
             reorder(h);
@@ -214,7 +217,10 @@ impl ReadState<'_> {
         let mut value: Vec<u8> = vec![];
         // Cells of the arrays: too many are only in a file made to be slow.
         let mut filled = 0u64;
-                loop {
+        // The XML of the last row, if the next one may say the same, the height of its letters and
+        // whether it shows anything.
+        let (mut same, mut look, mut auto, mut shown) = (vec![], true, 0f32, false);
+        loop {
             match l.next()? {
                 Ev::Open if l.name() == b"row" => {
                     let n = match l.attr_num::<u32>("r") {
@@ -237,14 +243,31 @@ impl ReadState<'_> {
                             h.outline.collapsed_rows.insert(n);
                         }
                     }
-                    let row = Row { num: n, begin: h.cells.len() as u32, style };
+                    let row = Row::new(n, h.cells.len() as u32, style);
                     let valid = n < MAX_ROWS;
                     let mut col = 0u32;
-                    let mut auto = 0f32;
-                    if valid {
-                        h.rows.push(row);
+                    let repeated = valid && !same.is_empty() && l.skip_if(&same)?;
+                    if repeated {
+                        h.repeat_row(n, style);
+                        if shown {
+                            h.used.0 = h.used.0.max(n + 1);
+                        }
+                    } else {
+                        (auto, shown) = (0., false);
+                        same.clear();
+                        // Only rows whose cells do not say where they are can be equal.
+                        if valid && look && l.is_next(b"<c")? && !l.is_next(b"<c r=")? {
+                            match l.until(b"</row>", 1 << 16)? {
+                                Some(x) => same.extend_from_slice(x),
+                                None => look = false,
+                            }
+                        }
+                        if valid {
+                            h.rows.push(row);
+                        }
                     }
-                    loop {
+                    let (formulas, rich) = (h.formulas.len(), self.rich.borrow().len());
+                    while !repeated {
                         match l.next()? {
                             Ev::Open if l.name() == b"c" => {
                                 let c = l
@@ -399,6 +422,7 @@ impl ReadState<'_> {
                                 }
                                 let cell = Cell { datum, col: c as u16, style, kind, formula: with_formula };
                                 if kind != Kind::Blank {
+                                    shown = true;
                                     h.used = (h.used.0.max(n + 1), h.used.1.max(c + 1));
                                     if ht.is_none() {
                                         auto = auto.max(self.auto_height(h, &cell, h.width.size(c)));
@@ -413,6 +437,13 @@ impl ReadState<'_> {
                             Ev::End => return Err(Error::Corrupt("fila incompleta".into())),
                             Ev::Text => {}
                         }
+                    }
+                    if h.formulas.len() > formulas || self.rich.borrow().len() > rich {
+                        same.clear();
+                    }
+                    if valid && !repeated {
+                        h.end_row();
+                        h.share_row();
                     }
                     if valid && ht.is_some() && fixed_height {
                         h.fixed_heights.push(n);
@@ -736,7 +767,7 @@ impl ReadState<'_> {
             }
         }
         if let Some(r) = drawing.and_then(|d| self.rels.get(&d)) {
-            if drawings(p, &r.target, &self.e.theme, h).is_err() {
+            if drawings(p, &r.target, &self.e.theme, &mut self.diagrams.borrow_mut(), h).is_err() {
                 h.warnings.push("no se pudieron leer las imágenes y gráficos".into());
             }
         }
@@ -843,31 +874,48 @@ pub(crate) fn parts(q: &mut Package, workbook: &str) -> Result<Vec<String>, Erro
 }
 
 fn reorder(h: &mut Sheet) {
-    let mut v: Vec<(Row, Vec<Cell>)> = (0..h.rows.len()).map(|i| (h.rows[i], h.row_range(i).to_vec())).collect();
-    v.sort_by_key(|x| x.0.num);
-    h.rows.clear();
-    h.cells.clear();
-    let mut i = 0;
-    while i < v.len() {
-        let (mut f, mut c) = (v[i].0, std::mem::take(&mut v[i].1));
-        i += 1;
-        while i < v.len() && v[i].0.num == f.num {
-            c.append(&mut v[i].1);
-            i += 1;
-        }
+    let (mut rows, cells) = (std::mem::take(&mut h.rows), std::mem::take(&mut h.cells));
+    rows.sort_by_key(|x| x.num);
+    let mut c: Vec<Cell> = vec![];
+    for same in rows.chunk_by(|a, b| a.num == b.num) {
+        c.clear();
+        same.iter().for_each(|r| c.extend_from_slice(&cells[r.range()]));
         c.sort_by_key(|x| x.col);
         c.dedup_by_key(|x| x.col);
-        f.begin = h.cells.len() as u32;
-        h.rows.push(f);
-        h.cells.append(&mut c);
+        h.rows.push(Row::new(same[0].num, h.cells.len() as u32, same[0].style()));
+        h.cells.extend_from_slice(&c);
+        h.end_row();
+        h.share_row();
     }
     h.formulas.sort_by_key(|x| (x.0, x.1));
 }
 
-fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sheet) -> Result<(), Error> {
+type Pictures = std::collections::HashMap<String, Arc<Vec<u8>>>;
+fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures) -> Content {
+    // Without its PNG, the SVG it was made from.
+    match x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b))).and_then(|i| rels.get(i)) {
+        Some(r) if !r.external => {
+            let d = match cache.get(&r.target) {
+                Some(d) => Some(d.clone()),
+                None => p.part(&r.target).ok().map(|b| {
+                    let b = Arc::new(b);
+                    cache.insert(r.target.clone(), b.clone());
+                    b
+                }),
+            };
+            d.map_or(Content::Other("Imagen dañada".into()), Content::Image)
+        }
+        _ => Content::Other("Imagen externa".into()),
+    }
+}
+/// What a group has inside.
+fn member(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme) -> Content {
+    if x.is("pic") { picture(x, p, rels, cache) } else { Content::Shape(crate::shapes::Shape::read(x, theme).into()) }
+}
+fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, diagrams: &mut ooxml::smartart::Budget, h: &mut Sheet) -> Result<(), Error> {
     let n = p.xml(part)?;
     let rels = p.relationships(part);
-    let mut cache: std::collections::HashMap<String, Arc<Vec<u8>>> = Default::default();
+    let mut cache = Pictures::default();
     for (i, a) in n.children.iter().take(5000).enumerate() {
         let point = |k: &str| {
             let q = a.child(k)?;
@@ -903,21 +951,7 @@ fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sh
             continue;
         }
         let content = if let Some(x) = a.child("pic") {
-            // Without its PNG, the SVG it was made from.
-            match x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b))).and_then(|i| rels.get(i)) {
-                Some(r) if !r.external => {
-                    let d = match cache.get(&r.target) {
-                        Some(d) => Some(d.clone()),
-                        None => p.part(&r.target).ok().map(|b| {
-                            let b = Arc::new(b);
-                            cache.insert(r.target.clone(), b.clone());
-                            b
-                        }),
-                    };
-                    d.map_or(Content::Other("Imagen dañada".into()), Content::Image)
-                }
-                _ => Content::Other("Imagen externa".into()),
-            }
+            picture(x, p, &rels, &mut cache)
         } else if let Some(x) = a.child("graphicFrame") {
             let g = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i));
             match g.and_then(|r| p.xml(&r.target).ok()) {
@@ -926,12 +960,22 @@ fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sh
                     h.warnings.extend(g.warnings.iter().cloned());
                     Content::Chart(g.into())
                 }
-                None => Content::Other("Objeto no compatible".into()),
+                None => {
+                    let [_, _, w, al] = crate::objects::bbox(h, &anchor);
+                    let art = x.find("relIds").filter(|_| w >= 1. && al >= 1.).and_then(|r| ooxml::smartart::shapes(r, diagrams, p, &rels, (w as f32 * 0.75, al as f32 * 0.75)));
+                    match art {
+                        Some((v, part)) => {
+                            let own = part.map(|d| p.relationships(&d)).unwrap_or_default();
+                            Content::Group(Arc::new(v.iter().map(|(at, x)| (*at, member(x, p, &own, &mut cache, theme))).collect()))
+                        }
+                        None => Content::Other("Objeto no compatible".into()),
+                    }
+                }
             }
         } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
             Content::Shape(crate::shapes::Shape::read(x, theme).into())
-        } else if a.child("grpSp").is_some() {
-            Content::Other("Grupo de formas".into())
+        } else if let Some(g) = a.child("grpSp") {
+            Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| (*at, member(x, p, &rels, &mut cache, theme))).collect()))
         } else {
             Content::Other("Objeto no compatible".into())
         };
@@ -1014,11 +1058,12 @@ impl Workbook {
         let mut order: Vec<usize> = (0..parts.len()).collect();
         order.swap(0, l.active);
         let mut repeats = ooxml::Repeats::default();
+        let diagrams = Default::default();
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default() };
+            let rd = ReadState { e: &l.styles, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams };
             let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h) };
             h.truncated = r.is_err();
             match r {

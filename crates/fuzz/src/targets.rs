@@ -768,6 +768,9 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
     }
 }
 
+/// Cells of a workbook that is only read.
+const MAX_CELLS: usize = 1 << 19;
+
 fn sheets(b: &[u8]) -> bool {
     let xlsx = match odf::kind(b) {
         Some(odf::Kind::Sheet) => match odf::sheets::to_xlsx(b) {
@@ -784,6 +787,11 @@ fn sheets(b: &[u8]) -> bool {
                 let _ = l.visible(h, f, c);
             }
         }
+    }
+    // A million rows with a formula take a second for each of the things done below: it is not
+    // what is looked for here.
+    if l.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > MAX_CELLS {
+        return true;
     }
     // Saving: styles and panes are written back from what was read.
     if let Ok(q) = Package::from_bytes(xlsx.clone()) {

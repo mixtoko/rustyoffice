@@ -281,7 +281,7 @@ alguna imagen enlazada o dañada no se convierte	une image liée ou endommagée 
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	les vidéos et sons liés en dehors du fichier restent une image fixe
 los objetos incrustados se convierten en imágenes	les objets incorporés sont convertis en images
 algún gráfico no se puede convertir	un diagramme ne peut pas être converti
-los diagramas SmartArt no se convierten	les diagrammes SmartArt ne sont pas convertis
+los diagramas SmartArt se convierten en grupos de formas	les diagrammes SmartArt sont convertis en groupes de formes
 algún objeto incrustado no se convierte	un objet incorporé n'est pas converti
 los estilos de tabla se aproximan	les styles de tableau sont approchés
 el SVG define entidades propias	le SVG définit ses propres entités
@@ -301,7 +301,7 @@ Hay contenido incrustado de otro formato que no se ve.	Du contenu incorporé d'u
 Las ecuaciones se convierten en texto sencillo.	Les équations sont converties en texte simple.
 Las formas de dibujo no se guardan en ODT.	Les formes de dessin ne sont pas enregistrées en ODT.
 Algún gráfico no se pudo guardar en ODT.	Un diagramme n'a pas pu être enregistré en ODT.
-Los diagramas SmartArt no se guardan en ODT.	Les diagrammes SmartArt ne sont pas enregistrés en ODT.
+Los diagramas SmartArt se guardan como grupos de formas.	Les diagrammes SmartArt sont enregistrés comme groupes de formes.
 El documento está anidado demasiado hondo.	Le document est trop profondément imbriqué.
 El documento es demasiado grande.	Le document est trop volumineux.
 No es un documento de texto ODF.	Ce n'est pas un document texte ODF.
@@ -379,7 +379,7 @@ las formas copiadas usan algo que no se puede pegar aquí	les formes copiées ut
 formas demasiado anidadas, no visibles	formes trop imbriquées, non affichées
 hay demasiadas formas: no se ven todas	il y a trop de formes : elles ne s'affichent pas toutes
 trazos a mano, no visibles	tracés à main levée, non affichés
-SmartArt: se ven sus textos, no su forma	SmartArt : son texte s'affiche, pas sa forme
+algún diagrama SmartArt no se puede convertir	un diagramme SmartArt ne peut pas être converti
 objeto incrustado, no visible	objet incorporé, non affiché
 la forma {} se ve como un rectángulo	la forme {} s'affiche sous forme de rectangle
 # Spelling and dictionaries
@@ -573,7 +573,6 @@ Grupo de formas	Groupe de formes
 {} no visible	{} non affiché
 Rango no válido	Plage non valide
 Esta hoja tiene notas que RustyOffice no sabe mover	Cette feuille contient des notes que RustyOffice ne sait pas déplacer
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Trop de groupes de lignes séparés : triez d'abord selon cette colonne, ou supprimez le filtre
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	Dans un CSV, on ne peut pas encore insérer ni supprimer de lignes : enregistrez-le au format Excel
 Son demasiadas de una vez	Trop à la fois
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	La feuille est protégée : des cellules verrouillées se trouvent dans ce qui serait supprimé
@@ -743,7 +742,7 @@ El documento tiene demasiadas formas: algunas no se ven.	Le document contient tr
 # Calc: data tools
 Algún dibujo de LibreOffice no se ve.	Un dessin de LibreOffice n’est pas affiché.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Des opérations multiples ne peuvent pas être traduites : leur dernière valeur reste.
-Los grupos de formas de Excel no se guardan en ODS.	Les groupes de formes d’Excel ne sont pas enregistrés en ODS.
+Los grupos de formas se guardan en ODS como formas sueltas.	Les groupes de formes sont enregistrés en ODS comme formes séparées.
 El número de intervalos va de 1 a 1000	Le nombre d’intervalles va de 1 à 1000
 El periodo va de 2 a la cantidad de números	La période va de 2 à la quantité de nombres
 Hacen falta al menos dos columnas con varios números	Il faut au moins deux colonnes avec plusieurs nombres
@@ -847,7 +846,6 @@ no es un archivo PDF	ce n’est pas un fichier PDF
 una parte del contenido del PDF no se ha podido leer	une partie du contenu du PDF n’a pas pu être lue
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	une page du PDF contient trop d’objets : certains ont été laissés de côté
 algunas imágenes del PDF no se han podido leer	certaines images du PDF n’ont pas pu être lues
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	les images JPEG 2000, JBIG2 et fax du PDF ne sont pas importées
 falta el catálogo del documento	le catalogue du document est absent
 no tiene páginas	il n’a aucune page
 un cifrado distinto del estándar	un chiffrement autre que le standard
@@ -948,7 +946,7 @@ ese idioma no vale	cette langue n’est pas valable
 La alineación vertical de la página no se guarda en RTF.	L'alignement vertical de la page n'est pas enregistré en RTF.
 Las formas de dibujo no se guardan en RTF.	Les formes de dessin ne sont pas enregistrées en RTF.
 Algún gráfico no se pudo guardar en RTF.	Un graphique n'a pas pu être enregistré en RTF.
-Los diagramas SmartArt no se guardan en RTF.	Les diagrammes SmartArt ne sont pas enregistrés en RTF.
+Algún diagrama SmartArt no se pudo guardar.	Un diagramme SmartArt n'a pas pu être enregistré.
 El formato de los campos de combinación no se guarda en RTF.	Le format des champs de fusion n'est pas enregistré en RTF.
 Alguna forma de dibujo no se guarda en RTF.	Une forme de dessin n'est pas enregistrée en RTF.
 Alguna forma de un grupo no se guarda en RTF.	Une forme d'un groupe n'est pas enregistrée en RTF.
@@ -975,4 +973,8 @@ la tabla no cabe en una diapositiva	le tableau ne tient pas sur une diapositive
 un CSV solo guarda valores: guárdalo como libro (.xlsx)	un CSV ne garde que des valeurs : enregistrez-le comme classeur (.xlsx)
 Debajo de la lista hay otras cosas: no cabe otro registro	il y a autre chose sous la liste : pas de place pour un autre enregistrement
 la fila ya no está	la ligne n’est plus là
+El número de columnas va de 1 a 100	Le nombre de colonnes va de 1 à 100
+Ese alto no vale para los botones	Cette hauteur ne convient pas aux boutons
+La tabla no tiene subtotales	Le tableau n'a pas de sous-totaux
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Un tableau ne peut pas avoir de sous-totaux : ajoutez-lui une ligne de totaux ou convertissez-le d'abord en plage
 ese título no puede cambiar más de nivel	ce titre ne peut plus changer de niveau

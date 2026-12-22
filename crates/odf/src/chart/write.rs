@@ -280,7 +280,7 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     if base == Kind::Stock && first.child("upDownBars").is_some() {
         p += " chart:japanese-candle-stick=\"true\"";
     }
-    if series.iter().any(|s| s.kind.is_line() && flag(s.n, "smooth").unwrap_or(false)) {
+    if series.iter().any(|s| s.kind.is_line() && flag(s.n, "smooth").unwrap_or(part.child("roundedCorners").is_some())) {
         p += " chart:interpolation=\"cubic-spline\"";
     }
     if base.is_round() {

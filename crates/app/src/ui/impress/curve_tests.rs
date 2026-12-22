@@ -98,6 +98,24 @@ fn drawing_curves_polygons_and_polylines() {
 }
 
 #[test]
+fn a_curve_is_not_taken_to_another_slide() {
+    let mut b = bench(false);
+    order(&mut b, CurveCmd::Pen(0));
+    b.app.make(Action::Impress(super::Op::Duplicate));
+    assert_eq!((v(&mut b).extra.curves.pen.is_none(), v(&mut b).current, b.app.tabs[0].note.clone()), (true, 2, None));
+    // Going to another slide keeps the tool, without the points.
+    order(&mut b, CurveCmd::Pen(2));
+    click(&mut b, (100., 100.), 1);
+    v(&mut b).go_to(0).unwrap();
+    b.paint();
+    for p in [(300., 100.), (400., 100.)] {
+        click(&mut b, p, 1);
+    }
+    b.app.key(Key::Enter, Mods::default(), None);
+    assert_eq!(shape(&mut b).len(), 2);
+}
+
+#[test]
 fn points_of_a_shape() {
     let mut b = bench(true);
     insert(&mut b, "rect", [100., 100., 200., 100.]);
