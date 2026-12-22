@@ -291,16 +291,3 @@ fn password_from_libreoffice() {
     let c = to_odg(fixture("libreoffice-password.pdf"), Some("clave"), &Options::default()).unwrap();
     assert!(content_of(&c.odg).contains("Título de la carta"));
 }
-#[test]
-#[ignore]
-fn debug_dump() {
-    let d = Document::open(fixture("libreoffice-draw.pdf"), None).unwrap();
-    let (items, _) = d.items(0);
-    for i in items {
-        match i {
-            Item::Text(r) => eprintln!("T {:.2} {:.2} w{:.2} s{:.2} fw{:.2} {:?}", r.x, r.y, r.width, r.size, r.first_word, r.text),
-            Item::Path(p) => eprintln!("P {:?}", p.segs.len()),
-            Item::Image(_) => eprintln!("I"),
-        }
-    }
-}

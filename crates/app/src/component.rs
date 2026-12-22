@@ -413,6 +413,8 @@ mod tests {
         assert!(l.contains("Actions=new-rustywriter;new-rustycalc;new-rustyimpress;new-rustydraw;\n"));
         let d = desktop_entry(Component::Draw, "/o/rustydraw");
         assert!(d.contains("\nStartupWMClass=rustydraw\n") && d.contains("MimeType=application/vnd.oasis.opendocument.graphics;"));
+        // PDF opens in RustyDraw, but the desktop file does not claim it: it must never become the default.
+        assert!(!d.contains("pdf"));
         assert!(d.contains("[Desktop Action new-rustydraw]\nName=New Drawing\nName[es]=Nuevo dibujo\n"));
         assert!(desktop_entry(Component::Impress, "/p").contains("Actions=new-rustyimpress;\n"));
         assert_eq!(quotes("a\"$`\\b"), "\"a\\\\\"\\\\$\\\\`\\\\\\\\b\"");

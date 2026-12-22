@@ -306,6 +306,8 @@ mod tests {
     fn msi() {
         let s = wix();
         assert!(s.contains("Key=\"Software\\Classes\\.xlsx\\OpenWithProgids\" Name=\"RustyOffice.rustycalc\" Value=\"\" Type=\"string\""));
+        // PDF only in "Open with", under RustyDraw.
+        assert!(s.contains("Key=\"Software\\Classes\\.pdf\\OpenWithProgids\" Name=\"RustyOffice.rustydraw\""));
         assert!(s.contains("Value=\"&quot;[INSTALLFOLDER]rustyoffice.exe&quot; --component rustyimpress &quot;%1&quot;\""));
         // Nothing writes the extension's own default value.
         assert!(!s.lines().any(|l| l.contains("Classes\\.") && !l.contains("OpenWithProgids")));
