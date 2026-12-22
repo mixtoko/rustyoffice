@@ -104,6 +104,43 @@ fn photo(d: &mut Dice, areas: &[Area], hidden: &mut Rng) -> Command {
     Command::Image { x, y, w: iw as f32 * 2., h: ih as f32 * 2., data: Arc::new(o), clip: [0.; 4] }
 }
 
+/// A justified line, a word for each text: the same words, with the spaces and the letters as far
+/// apart as the word that is covered at its end asks. Turned or not, and underlined or not.
+fn justified(d: &mut Dice, hidden: &mut Rng, fonts: &mut Fonts) -> (Vec<Command>, Area) {
+    let words: Vec<&str> = (0..2 + d.below(6)).map(|_| WORDS[d.below(WORDS.len())]).collect();
+    let (upright, under, own_space, size) = (d.below(3) == 0, d.below(2) == 0, d.below(2) == 0, 6. + d.below(6) as f32);
+    let (space, apart) = (hidden.below(300) as f32 / 100., (hidden.below(40) as f32 - 20.) / 100. / size);
+    let f = fonts.find("Carlito", false, false);
+    let mut o = vec![];
+    let mut u = 10.;
+    let at = |u: f32| if upright { (60., 290. - u) } else { (u, 60.) };
+    let mut put = |u: &mut f32, w: &str| {
+        let shape = layout::letter_space(&fonts.shape_text(&f, w), apart);
+        let (from, end) = (*u, *u + shape.width * size);
+        let (x, y) = at(from);
+        // That of a word read from the right would be on its left.
+        let text = if own_space && w != "שלום" { layout::letter_space(&fonts.shape_text(&f, &format!("{w} ")), apart) } else { shape };
+        o.push(Command::Text { x, y, size, color: 7, shape: text, rotation: if upright { 90. } else { 0. } });
+        *u = end + 0.25 * size + space;
+        if under {
+            let line = |a: f32, b: f32| {
+                let down = if upright { (1., 0.) } else { (0., 1.) };
+                let (a, b) = (at(a), at(b));
+                Command::Line { x0: a.0 + down.0, y0: a.1 + down.1, x1: b.0 + down.0, y1: b.1 + down.1, thickness: 0.5, color: 7, dash: Dash::Solid }
+            };
+            o.extend([line(from, end), line(end, *u)]);
+        }
+    };
+    for w in words {
+        put(&mut u, w);
+    }
+    // Further than the line gets with any space.
+    u = 285.;
+    put(&mut u, ["ill", "Zoraida", "W@j ñ"][hidden.below(3)]);
+    let (from, until) = (284., 395.);
+    (o, if upright { [30., 290. - until, 90., 290. - from] } else { [from, 30., until, 90.] })
+}
+
 pub fn run(b: &[u8], fonts: &mut Fonts) -> bool {
     let seed = b.iter().fold(b.len() as u64, |s, b| s.wrapping_mul(31).wrapping_add(*b as u64));
     let mut d = Dice(b, Rng::new(seed));
@@ -140,10 +177,12 @@ pub fn run(b: &[u8], fonts: &mut Fonts) -> bool {
         }
         let a = areas[0];
         p.links.push(PageLink { bbox: [a[0], a[1], 5., 5.], target: format!("https://{secret}.example/").into() });
+        let (line, end) = justified(&mut Dice(&rest, Rng::new(seed)), &mut hidden, fonts);
+        let q = Page { width: W, height: H, commands: line, ..Default::default() };
         let op = pdf::Options { only_seen: true, created: Some(1), ..pdf::Options::with_title("x") };
-        let mut v = [p];
+        let mut v = [p, q];
         let before = pdf::create_with(&v, &op, &AtomicBool::new(false)).expect("not cancelled");
-        let o = redact(&mut v, &[areas.clone()], whole, &AtomicBool::new(false)).expect("not cancelled");
+        let o = redact(&mut v, &[areas.clone(), vec![end]], whole, &AtomicBool::new(false)).expect("not cancelled");
         assert!(o.doubtful.is_empty(), "nothing here is hard to cut, and page {:?} was not", o.doubtful);
         (before, pdf::create_with(&v, &op, &AtomicBool::new(false)).expect("not cancelled"))
     };

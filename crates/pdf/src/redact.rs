@@ -7,11 +7,13 @@
 //! picture of what is left of it.
 //!
 //! What is written depends only on the areas and on what is outside them: two pages that only
-//! differ under a mark give the same file. The exception cannot be hidden without laying out the
-//! page again: where the text that follows on the same line begins, which is rounded to points.
+//! differ under a mark give the same file. The lines of text that go by an area are laid out again
+//! (`line`), so that their spaces do not measure what is gone. What cannot be hidden is where the
+//! text that follows on the same line begins, which is rounded to points, and where the lines break.
 mod check;
 mod cut;
 mod letters;
+mod line;
 mod pictures;
 #[cfg(test)]
 mod tests;
@@ -41,6 +43,8 @@ const MAX_POINTS: usize = 3_000_000;
 const MAX_AREAS: usize = 5_000;
 /// Pieces of something opaque overlap this much, so that no line is seen between them.
 const OVERLAP: f32 = 0.3;
+/// Out of the page by more than this, nothing is kept: a background may go a little over the edge.
+const OUTSIDE: f32 = 2.;
 
 /// What was done.
 #[derive(Default)]
@@ -55,6 +59,15 @@ pub struct Outcome {
     pub still: usize,
     /// What was covered, to look for it in the title and in the name of the file.
     pub secrets: Secrets,
+}
+
+impl Outcome {
+    /// Leaves in the options only what says nothing of what was covered: what is not on the pages
+    /// is not looked at area by area, so it does not go, and nor do a title or an author that say it.
+    pub fn only_pages(&self, o: &mut crate::Options) {
+        let safe = |s: &str| if self.secrets.touch(s) { String::new() } else { s.to_string() };
+        *o = crate::Options { title: safe(&o.title), author: safe(&o.author), links: o.links, images: o.images, created: o.created, grey: o.grey, archive: o.archive, lock: o.lock.take(), only_seen: true, ..Default::default() };
+    }
 }
 
 /// Something on the page that cannot be cut for certain.
@@ -96,6 +109,9 @@ pub fn redact(pages: &mut [Page], areas: &[Vec<Area>], whole: bool, cancel: &Ato
         // Only what is drawn: no texts apart, comments, notes, names or tables.
         *p = Page { width: p.width, height: p.height, links, ..Default::default() };
         let mut done = clean(p, commands.clone(), &areas, &mut ink, &mut fonts);
+        if done.is_ok() && !areas.is_empty() {
+            line::settle(&mut p.commands, &mut p.links, &areas);
+        }
         if done.is_ok() && !areas.is_empty() && check::leaks(p, &areas) {
             done = Err(Doubt);
         }
@@ -161,11 +177,18 @@ fn meets(a: Area, b: Area) -> bool {
 fn clean(p: &mut Page, commands: Vec<Command>, areas: &[Area], ink: &mut Ink, fonts: &mut Option<Box<Fonts>>) -> Result<(), Doubt> {
     let mut o: Vec<Command> = Vec::with_capacity(commands.len() + 8);
     let page = [0., 0., p.width, p.height];
+    // What is drawn out of the page is not seen either, and it would be in the file.
+    let out = |k: f32| [[-FAR, -FAR, FAR, -k], [-FAR, p.height + k, FAR, FAR], [-FAR, -FAR, -k, FAR], [p.width + k, -FAR, FAR, FAR]];
+    let wide: Vec<Area> = areas.iter().map(|a| beyond(*a, page)).collect();
+    let cut_at: Vec<Area> = if areas.is_empty() { vec![] } else { wide.iter().copied().chain(out(OUTSIDE)).collect() };
     let mut clips: Vec<Area> = vec![];
     for mut c in commands {
         let clip = clips.last().copied().unwrap_or(page);
         if !sane(&c) {
             return Err(Doubt);
+        }
+        if !areas.is_empty() && drawn_in(&c).is_some_and(|b| !meets(b, page)) {
+            continue;
         }
         match &mut c {
             Command::Clip { x, y, w, h } => {
@@ -184,22 +207,22 @@ fn clean(p: &mut Page, commands: Vec<Command>, areas: &[Area], ink: &mut Ink, fo
                 }
             }
             Command::ScreenOnly(_) => {}
-            Command::Text { .. } => text(&c, clip, areas, ink, &mut o),
+            Command::Text { .. } => text(&c, clip, &wide, ink, &mut o),
             Command::Image { x, y, w, h, data, clip: crop } => {
                 if *w <= 0. || *h <= 0. {
                     continue;
                 }
                 let r = [*x, *y, *x + *w, *y + *h];
-                if inside(r, areas) {
+                if inside(r, &cut_at) {
                     continue;
                 }
                 pictures::black_out(data, crop, [*w, 0., 0., *h, *x, *y], areas, fonts);
                 o.push(c);
             }
-            Command::Rect { x, y, w, h, color } => rect([*x, *y, *w, *h], areas, true, &mut o, &|[x, y, w, h]| Command::Rect { x, y, w, h, color: *color }),
-            Command::Overlay { x, y, w, h, color, alpha } => rect([*x, *y, *w, *h], areas, *alpha >= 1., &mut o, &|[x, y, w, h]| Command::Overlay { x, y, w, h, color: *color, alpha: *alpha }),
+            Command::Rect { x, y, w, h, color } => rect([*x, *y, *w, *h], &cut_at, true, &mut o, &|[x, y, w, h]| Command::Rect { x, y, w, h, color: *color }),
+            Command::Overlay { x, y, w, h, color, alpha } => rect([*x, *y, *w, *h], &cut_at, *alpha >= 1., &mut o, &|[x, y, w, h]| Command::Overlay { x, y, w, h, color: *color, alpha: *alpha }),
             Command::Line { x0, y0, x1, y1, thickness, color, dash } => {
-                for v in cut::strokes(&[(vec![(*x0, *y0), (*x1, *y1)], false)], areas, thickness.max(0.25) / 2.) {
+                for v in cut::strokes(&[(vec![(*x0, *y0), (*x1, *y1)], false)], &cut_at, thickness.max(0.25) / 2.) {
                     if let [a, b] = v.0[..] {
                         o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: *thickness, color: *color, dash: *dash });
                     }
@@ -207,17 +230,17 @@ fn clean(p: &mut Page, commands: Vec<Command>, areas: &[Area], ink: &mut Ink, fo
             }
             Command::Polygon { points, color } => {
                 let whole = [(std::mem::take(points), true)];
-                if !cut::fill_meets(&whole, areas) {
+                if !cut::fill_meets(&whole, &cut_at) {
                     let [(points, _)] = whole;
                     o.push(Command::Polygon { points, color: *color });
                     continue;
                 }
                 // Several outlines in one piece cannot be plain polygons.
-                for contours in cut::fills(&whole, areas, OVERLAP) {
+                for contours in cut::fills(&whole, &cut_at, OVERLAP) {
                     o.push(Command::Figure(Box::new(Figure { contours, fill: Some(Paint::Solid(*color, 1.)), stroke: None })));
                 }
             }
-            Command::Figure(g) => figure(g, page, areas, fonts, &mut o),
+            Command::Figure(g) => figure(g, page, areas, &cut_at, fonts, &mut o),
         }
         if o.len() > MAX_POINTS {
             return Err(Doubt);
@@ -230,6 +253,24 @@ fn clean(p: &mut Page, commands: Vec<Command>, areas: &[Area], ink: &mut Ink, fo
     }
     p.commands = o;
     Ok(())
+}
+/// An area at the edge of the page, also over what goes out of it there.
+fn beyond(a: Area, page: Area) -> Area {
+    [if a[0] <= page[0] { -FAR } else { a[0] }, if a[1] <= page[1] { -FAR } else { a[1] }, if a[2] >= page[2] { FAR } else { a[2] }, if a[3] >= page[3] { FAR } else { a[3] }]
+}
+/// The box of a drawing, a little wider than none.
+fn drawn_in(c: &Command) -> Option<Area> {
+    let around = |v: &mut dyn Iterator<Item = (f32, f32)>, half: f32| {
+        let b = v.fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
+        [b[0] - half, b[1] - half, b[2] + half, b[3] + half]
+    };
+    Some(match c {
+        Command::Rect { x, y, w, h, .. } | Command::Overlay { x, y, w, h, .. } => around(&mut [(*x, *y), (x + w, y + h)].into_iter(), 0.01),
+        Command::Line { x0, y0, x1, y1, thickness, .. } => around(&mut [(*x0, *y0), (*x1, *y1)].into_iter(), thickness.max(0.25) / 2.),
+        Command::Polygon { points, .. } => around(&mut points.iter().copied(), 0.01),
+        Command::Figure(g) => around(&mut g.contours.iter().flat_map(|c| c.0.iter().copied()), g.stroke.as_ref().map_or(0.01, |s| s.thickness.max(0.25) / 2.)),
+        _ => return None,
+    })
 }
 /// Whether everything it says is a number that the PDF writes as it is.
 fn sane(c: &Command) -> bool {
@@ -284,10 +325,10 @@ fn rect([x, y, w, h]: [f32; 4], areas: &[Area], opaque: bool, o: &mut Vec<Comman
     }
     o.extend(v.into_iter().map(|r| make([r[0], r[1], r[2] - r[0], r[3] - r[1]])));
 }
-fn figure(g: &mut Figure, page: Area, areas: &[Area], fonts: &mut Option<Box<Fonts>>, o: &mut Vec<Command>) {
+fn figure(g: &mut Figure, page: Area, areas: &[Area], cut_at: &[Area], fonts: &mut Option<Box<Fonts>>, o: &mut Vec<Command>) {
     let half = g.stroke.as_ref().map(|s| s.thickness.max(0.25) / 2.);
-    let filled = g.fill.is_some() && cut::fill_meets(&g.contours, areas);
-    let stroked = half.is_some_and(|h| cut::stroke_meets(&g.contours, areas, h));
+    let filled = g.fill.is_some() && cut::fill_meets(&g.contours, cut_at);
+    let stroked = half.is_some_and(|h| cut::stroke_meets(&g.contours, cut_at, h));
     let picture = |fill: &mut Option<Paint>, fonts: &mut Option<Box<Fonts>>| {
         if let Some(Paint::Image { data, clip, m, .. }) = fill {
             pictures::black_out(data, clip, *m, areas, fonts);
@@ -304,7 +345,7 @@ fn figure(g: &mut Figure, page: Area, areas: &[Area], fonts: &mut Option<Box<Fon
             Paint::Linear { stops, .. } | Paint::Radial { stops, .. } => stops.iter().all(|s| s.2 >= 1.),
             Paint::Image { .. } => false,
         };
-        let pieces = if filled { cut::fills(&g.contours, areas, if opaque { OVERLAP } else { 0. }) } else { vec![g.contours.clone()] };
+        let pieces = if filled { cut::fills(&g.contours, cut_at, if opaque { OVERLAP } else { 0. }) } else { vec![g.contours.clone()] };
         if filled && matches!(fill, Paint::Linear { .. } | Paint::Radial { .. }) {
             // Its colours, and where they end, may be under the area.
             match gradient(&fill, &pieces, page, areas) {
@@ -319,7 +360,7 @@ fn figure(g: &mut Figure, page: Area, areas: &[Area], fonts: &mut Option<Box<Fon
         }
     }
     if let (Some(s), Some(h)) = (g.stroke, half) {
-        let contours = if stroked { cut::strokes(&g.contours, areas, h) } else { std::mem::take(&mut g.contours) };
+        let contours = if stroked { cut::strokes(&g.contours, cut_at, h) } else { std::mem::take(&mut g.contours) };
         if !contours.is_empty() {
             o.push(Command::Figure(Box::new(Figure { contours, fill: None, stroke: Some(s) })));
         }
@@ -389,7 +430,8 @@ fn text(c: &Command, clip: Area, areas: &[Area], ink: &mut Ink, o: &mut Vec<Comm
         }
         let from = run[0].x;
         // To thousandths, as they are written: what they were counted from does not show.
-        let glyphs: Vec<Glyph> = run.iter().map(|g| Glyph { x: ((g.x - from) * 1000.).round() / 1000., byte: at[&g.byte], ..*g }).collect();
+        let place = |x: f32| if same_line { x } else { (x * 1000.).round() / 1000. };
+        let glyphs: Vec<Glyph> = run.iter().map(|g| Glyph { x: place(g.x - from), byte: at[&g.byte], ..*g }).collect();
         let width = glyphs.last().map_or(0., |g| g.x + g.advance);
         // Only the fonts it uses.
         let mut faces: Vec<Arc<render::Face>> = vec![];
@@ -401,16 +443,8 @@ fn text(c: &Command, clip: Area, areas: &[Area], ink: &mut Ink, o: &mut Vec<Comm
             });
             Glyph { face: k as u8, ..g }
         }).collect();
-        let (mut px, mut py) = (x + from * size * cs, y - from * size * sn);
-        if same_line {
-            // Along the line, to whole points.
-            let along = px * cs - py * sn;
-            let d = along.round() - along;
-            (px, py) = (px + d * cs, py - d * sn);
-            if *rotation == 0. {
-                px = px.round();
-            }
-        }
+        // Where it goes in the end is for `line` to say.
+        let (px, py) = (x + from * size * cs, y - from * size * sn);
         o.push(Command::Text { x: px, y: py, size: *size, color: *color, rotation: *rotation, shape: Arc::new(Shape { text: text.into(), faces, glyphs, width, rtl: shape.rtl }) });
     }
 }

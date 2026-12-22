@@ -62,6 +62,13 @@ impl Place {
     pub fn page(&self) -> Area {
         around([(0, 1), (2, 1), (0, 3), (2, 3)].map(|(i, j)| self.point(self.own[i], self.own[j])))
     }
+    /// An area as a line that goes by `at` sees it: along it, from the corner of the page.
+    pub fn seen_from(a: Area, at: (f32, f32), rotation: f32) -> Area {
+        let (sin, cos) = if rotation == 0. { (0., 1.) } else { rotation.to_radians().sin_cos() };
+        let b = on(&Place { own: a, at, sin, cos, size: 1. }, a);
+        let zero = at.0 * cos - at.1 * sin;
+        [b[0] + zero, b[1], b[2] + zero, b[3]]
+    }
     /// Whether an area has more of it than a sliver.
     pub fn is_in(&self, a: Area) -> bool {
         let deep = |b: Area, a: Area| {
@@ -288,23 +295,25 @@ fn mark(v: &[Letter], line: &[usize], others: &[&Letter]) -> Area {
     if first.turn % 90 != 0 {
         return b;
     }
-    let wide = b[k + 2] - b[k];
-    let mut left = (wide / STEP).ceil() * STEP - wide;
-    // Half at each side; what does not fit at one, at the other.
-    for (side, share) in [(k + 2, 0.5), (k, 1.), (k + 2, 1.)] {
-        let mut d = left * share;
-        while d > 0.05 {
-            let mut a = b;
-            a[side] += if side < 2 { -d } else { d };
-            if free(a) {
-                b = a;
-                left -= d;
-                break;
+    // In whole points, so that its edges do not say exactly where the word began.
+    let mut a = b;
+    (a[k], a[k + 2]) = (b[k].floor(), b[k + 2].ceil());
+    if !free(a) {
+        return b;
+    }
+    // And a little at each side, while it steps on nothing.
+    let mut stuck = [false; 2];
+    while (a[k + 2] - a[k]) % STEP > 0.01 && stuck != [true; 2] {
+        for (s, side) in [k + 2, k].into_iter().enumerate() {
+            let mut c = a;
+            c[side] += if s == 0 { 1. } else { -1. };
+            stuck[s] = !free(c);
+            if !stuck[s] && (a[k + 2] - a[k]) % STEP > 0.01 {
+                a = c;
             }
-            d -= 0.5;
         }
     }
-    b
+    a
 }
 
 /// What the areas have, by lines.

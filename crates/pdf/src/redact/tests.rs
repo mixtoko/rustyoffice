@@ -409,3 +409,65 @@ fn other_programs_find_nothing_either() {
         assert!(seen > 0);
     }
 }
+/// Words from one margin to the other: the spaces are as wide as the width of all of them asks.
+/// `how`: one text for each word, for each word with its space, or all in one with its letters
+/// set apart; `underlined`, each with its line.
+fn justified(p: &mut Pen, y: f32, words: &[&str], how: usize, underlined: bool) -> Vec<Command> {
+    let (left, right) = (20., 380.);
+    let end = |c: &Command| if let Command::Text { shape, size, .. } = c { shape.width * size } else { 0. };
+    let mut o = vec![];
+    if how == 2 {
+        let Command::Text { x, y, size, color, shape, rotation } = p.text(left, y, &words.join(" ")) else { unreachable!() };
+        let e = ((right - left) / size - shape.width) / shape.glyphs.len() as f32;
+        o.push(Command::Text { x, y, size, color, rotation, shape: layout::letter_space(&shape, e) });
+    } else {
+        let v: Vec<Command> = words.iter().map(|w| p.text(0., y, w)).collect();
+        let space = (right - left - v.iter().map(end).sum::<f32>()) / (words.len() - 1) as f32;
+        let mut at = left;
+        for (w, c) in words.iter().zip(v) {
+            o.push(p.text(at, y, &if how == 1 { format!("{w} ") } else { w.to_string() }));
+            if underlined {
+                o.push(Command::Line { x0: at, y0: y + 2., x1: at + end(&c), y1: y + 2., thickness: 0.7, color: 0, dash: Dash::Solid });
+                o.push(Command::Line { x0: at + end(&c), y0: y + 2., x1: at + end(&c) + space, y1: y + 2., thickness: 0.7, color: 0, dash: Dash::Solid });
+            }
+            at += end(&c) + space;
+        }
+    }
+    o
+}
+#[test]
+fn a_justified_line_does_not_measure_the_word() {
+    let mut p = pen();
+    // At the end of the line there is no gap to measure; in the middle, both are round the same point.
+    for (how, underlined) in [(0, false), (1, false), (2, false), (0, true)] {
+        for (a, b) in [("Marina", "Marisa"), ("Marina", "Marine"), ("Marina", "Marino")] {
+            let widest = [a, b].map(|w| if let Command::Text { shape, .. } = p.text(0., 0., w) { shape.width * 12. } else { 0. }).into_iter().fold(0., f32::max);
+            let mut line = |w: &str| justified(&mut p, 120., &["El", "contrato", "del", "despacho", "lo", "firmó", "ayer", "por", "la", "tarde", "otra", "vez", "doña", w], how, underlined);
+            let (a, b) = (line(a), line(b));
+            // From before the word in both, which begins where its width says.
+            let area = [380. - widest - 1.5, 105., 390., 126.];
+            let (x, y) = (done(a, &[area], false), done(b, &[area], false));
+            assert!(x.1.doubtful.is_empty() && y.1.doubtful.is_empty());
+            assert!(x.2 == y.2, "{how} {underlined}:\n{}\n----\n{}", read(&x.2).1.join("\n"), read(&y.2).1.join("\n"));
+            let left = |p: &Page| p.commands.iter().filter_map(|c| if let Command::Text { shape, .. } = c { Some(shape.text.to_string()) } else { None }).collect::<String>().replace(' ', "");
+            assert!(left(&x.0).ends_with("vezdoña"), "{}", left(&x.0));
+        }
+    }
+    let area = [150., 105., 236., 126.];
+    let mut line = |w: &str| {
+        let v = justified(&mut p, 120., &["El", "contrato", "lo", "firma", w, "de", "parte", "del", "dueño"], 0, true);
+        let after = v.iter().filter_map(|c| if let Command::Text { x, .. } = c { Some(*x) } else { None }).nth(5).unwrap();
+        (after, done(v, &[area], false).2)
+    };
+    let (a, b) = (line("Marinai"), line("Marinaj"));
+    assert!(a.0 != b.0 && a.0.round() == b.0.round(), "{} {}", a.0, b.0);
+    assert!(a.1 == b.1, "the middle of a line:\n{}\n----\n{}", read(&a.1).1.join("\n"), read(&b.1).1.join("\n"));
+}
+#[test]
+fn nothing_out_of_the_page() {
+    let line = |y: f32| Command::Line { x0: 150., y0: 5., x1: 150., y1: y, thickness: 1., color: 9, dash: Dash::Solid };
+    let v = |y: f32, c: u32| vec![line(y), Command::Rect { x: 500., y: 10., w: 20., h: 20., color: c }, Command::Rect { x: -1., y: -1., w: 402., h: 302., color: 0xEEEEEE }];
+    let top = [100., 0., 200., 30.];
+    let (a, b) = (done(v(8., 1), &[top], false), done(v(-40., 2), &[top], false));
+    assert!(a.2 == b.2 && a.0.commands.iter().any(|c| matches!(c, Command::Rect { color: 0xEEEEEE, .. } | Command::Figure(_))));
+}
