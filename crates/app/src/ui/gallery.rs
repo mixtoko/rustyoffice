@@ -346,7 +346,10 @@ impl App {
         }
         if exts.is_empty() {
             let yy = area[1] + 6. + cards.len().div_ceil(cols) as f32 * (CARD.1 + FIGURE_SPACE) - from;
-            self.label(o, "Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla", area[0] + margin, yy + 12., 13., t.muted, false);
+            let hint = crate::lang::tr("Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla");
+            for (i, l) in self.lines(hint, area[2] - margin - 12., 13., 3).iter().enumerate() {
+                self.raw_label(o, l, area[0] + margin, yy + 12. + i as f32 * 17., 13., t.muted, false);
+            }
         }
         o.push(Command::EndClip);
         let folder = templates::folder().map(|d| trf!("Tus plantillas: {}", d.display())).unwrap_or_default();

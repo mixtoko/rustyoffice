@@ -177,6 +177,8 @@ impl Launcher {
         let shape = self.fonts.shape_text(&c, s);
         let w = shape.width * size;
         crate::ui::access::text(s, x, y, w, size, self.areas.len());
+        #[cfg(test)]
+        crate::ui::sweep::text(s, x, y, w, size, self.areas.len());
         o.push(Command::Text { x, y: y + c.x_height * size * 0.62, size, color, shape, rotation: 0. });
         w
     }
@@ -261,6 +263,10 @@ impl Launcher {
     /// Version and, if there is one, the donate link: small, at the bottom, never in the way.
     fn footer(&mut self, o: &mut Vec<Command>, ah: f32, t: &Theme) {
         let y = ah - 22.;
+        // Not over the buttons, in a low window.
+        if self.areas.iter().any(|z| z.0[1] + z.0[3] > y - 11.) {
+            return;
+        }
         let v = trf!("Versión {}", support::VERSION);
         self.label(o, &v, 22., y, 12.5, t.muted, false);
         let Some(_) = self.donate else { return };
@@ -286,8 +292,10 @@ impl Launcher {
         self.clamp_scroll();
         if self.list.is_empty() {
             let s = "Aquí saldrán los documentos que abras";
+            // Smaller if it does not fit, in the narrowest window.
             let a = self.width(s, 15.);
-            self.label(o, s, x0 + (w - a) / 2., LIST_TOP + self.list_height / 2. - 10., 15., t.muted, false);
+            let size = 15. * ((w - 24.) / a).min(1.);
+            self.label(o, s, x0 + (w - a * size / 15.) / 2., LIST_TOP + self.list_height / 2. - 10., size, t.muted, false);
             return;
         }
         o.push(Command::Clip { x: x0, y: LIST_TOP, w, h: self.list_height });
@@ -338,7 +346,15 @@ impl Launcher {
         }
         o.push(Command::EndClip);
         // What sticks out of the list cannot be clicked.
-        self.areas.retain(|z| !matches!(z.1, Button::Row(_) | Button::Remove(_)) || (z.0[1] + z.0[3] > LIST_TOP && z.0[1] < LIST_TOP + self.list_height));
+        let end = LIST_TOP + self.list_height;
+        self.areas.retain_mut(|(c, b)| {
+            if matches!(b, Button::Row(_) | Button::Remove(_)) {
+                let low = (c[1] + c[3]).min(end);
+                c[1] = c[1].max(LIST_TOP);
+                c[3] = low - c[1];
+            }
+            c[3] > 0.
+        });
         let total = self.list.len() as f32 * ROW_H;
         if total > self.list_height {
             let g = (self.list_height / total * self.list_height).max(24.);
@@ -440,7 +456,7 @@ impl crate::window::Screen for Launcher {
         Component::Office.id()
     }
     fn size(&self) -> ((f64, f64), (f64, f64)) {
-        ((760., 480.), (560., 340.))
+        ((760., 480.), (560., 440.))
     }
     fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
         let t = self.theme();
@@ -470,6 +486,8 @@ impl crate::window::Screen for Launcher {
         }
         let mut l = Canvas::new(px, w, h);
         l.rect(0., 0., w as f32, h as f32, t.background);
+        #[cfg(test)]
+        crate::ui::sweep::painted(&o);
         self.painter.paint(&mut l, &o, e, 0., 0.);
     }
     fn partial(&self) -> bool {
@@ -664,6 +682,28 @@ mod tests {
         assert_eq!(cut("short.docx").0, "short.docx");
         cut(&"é漢".repeat(60));
         cut(&"שלום עולם ".repeat(12));
+    }
+    /// Nothing cut, over something else or out of the window, in any language, at its smallest too.
+    #[test]
+    fn everything_whole() {
+        use crate::lang::{set_global, Lang};
+        let mut bad = vec![];
+        for (n, banner, dark) in [(0, false, false), (3, true, true), (30, true, false)] {
+            let (mut l, _rx) = launcher(list(n));
+            (l.warning, l.dark) = (banner, dark);
+            for (w, h) in [(760, 480), (560, 440), (1500, 1000)] {
+                for lang in Lang::ALL {
+                    set_global(lang);
+                    let f = crate::ui::sweep::look_at(w as f32, h as f32, || {
+                        l.paint(&mut vec![0; w * h], w, h, 1.);
+                        (l.areas.clone(), l.theme().line)
+                    });
+                    bad.extend(f.into_iter().map(|(k, d)| format!("{k} [{n} {lang:?} {w}x{h}] {d}")));
+                }
+            }
+        }
+        set_global(Lang::Es);
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
     }
     #[test]
     fn new_and_open() {
