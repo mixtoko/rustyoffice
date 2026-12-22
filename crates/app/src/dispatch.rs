@@ -63,7 +63,8 @@ fn launch(c: Component, files: &[PathBuf]) -> Result<(), String> {
         }))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        // When measuring (tools/measure.sh), the component's timings go where the launcher's would.
+        .stderr(if std::env::var_os("RUSTYOFFICE_MEASURE").is_some() { Stdio::inherit() } else { Stdio::null() })
         .spawn()
         .map_err(|e| trf!("no se puede abrir {}: {}", c.name(), e))?;
     // Collects its exit status so it is not left as a zombie while this window stays open.
