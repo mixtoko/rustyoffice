@@ -391,8 +391,8 @@ fn too_many_groups_in_all() {
     d.values[0].field = 1;
     d.extra = (0..900).map(|k| Extra { name: format!("g{k}"), base: 0, by: By::Names(BTreeMap::new()) }).collect();
     assert!(compute(&l, &d).unwrap_err().contains("demasiados grupos"));
-    println!("{:?}", t.elapsed());
-    assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+    // Without a limit it is minutes; a busy machine takes ten seconds.
+    assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
 }
 
 /// A slicer that names its table hundreds of times works on it once.

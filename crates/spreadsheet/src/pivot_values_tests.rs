@@ -69,6 +69,20 @@ fn the_same_value_twice_and_its_own_title() {
     assert_eq!(shown(&l)[2], "Este|60|30,00%|30%");
 }
 
+/// The columns that only the rows taken away had go with them, in whatever order they come.
+#[test]
+fn the_largest_row_leaves_only_its_columns() {
+    let mut d = def();
+    d.columns = vec![1];
+    d.top.insert(0, Top { count: 1, smallest: false, by: 0 });
+    for by in [None, Some(0)] {
+        d.order.insert(1, Order { descending: true, by });
+        let (mut l, mut e) = workbook(&["Zona;Fruta;Uds", "Norte;Pera;10", "Norte;Uva;30", "Sur;Pera;40", "Sur;Kiwi;20", "Sur;Pera;5", "Este;Mora;90"]);
+        e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
+        assert_eq!(shown(&l)[2..], ["Este|90|90", "Total general|90|90"]);
+    }
+}
+
 #[test]
 fn sorted_by_value_and_backwards() {
     let mut d = def();

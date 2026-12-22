@@ -571,8 +571,10 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
         let mut v: Vec<(Box<[u32]>, u32)> = m.into_iter().collect();
         v.sort_unstable();
         let all = v.len();
+        // Numbers may be missing, of the leaves already taken away.
+        let ids = v.iter().map(|x| x.1 as usize + 1).max().unwrap_or(0);
         if axis.iter().any(|f| d.order.contains_key(f) || d.top.contains_key(f)) {
-            let mut sums = vec![ACC; all * kn];
+            let mut sums = vec![ACC; ids * kn];
             for (p, k) in pages.iter() {
                 for j in 0..kn {
                     sums[of(p) as usize * kn + j].join(&accs[k + j]);
@@ -581,7 +583,7 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
             let leaves = v.into_iter().map(|(p, i)| (p, i, sums[i as usize * kn..(i as usize + 1) * kn].to_vec())).collect();
             v = pivot_values::arrange(d, axis, leaves).into_iter().map(|x| (x.0, x.1)).collect();
         }
-        let mut new = vec![u32::MAX; all];
+        let mut new = vec![u32::MAX; ids];
         for (p, x) in v.iter().enumerate() {
             new[x.1 as usize] = p as u32;
         }
