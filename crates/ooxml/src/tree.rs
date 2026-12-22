@@ -320,8 +320,13 @@ impl Elem {
     }
     /// The same tree in the form the readers use, with the identifiers.
     pub fn to_node(&self) -> Node {
-        let a = self.list().into_iter().map(|(k, v)| (k.into(), unescape(v.as_bytes()).into())).collect();
-        Node::from_parts(local(self.name.as_bytes()), a, self.elems().map(Elem::to_node).collect(), self.text(), self.id)
+        let list = self.list();
+        // Each list with the room it needs: a tree has thousands of them.
+        let mut a = Vec::with_capacity(list.len());
+        a.extend(list.into_iter().map(|(k, v)| (k.into(), unescape(v.as_bytes()).into())));
+        let mut children = Vec::with_capacity(self.elems().count());
+        children.extend(self.elems().map(Elem::to_node));
+        Node::from_parts(local(self.name.as_bytes()), a, children, self.text(), self.id)
     }
 }
 
@@ -389,7 +394,13 @@ impl Tree {
                 };
                 if let Some(e) = closed {
                     match stack.last_mut() {
-                        Some(p) => p.children.push(Child::E(e)),
+                        Some(p) => {
+                            // Most have only one, and a vector starts with room for four.
+                            if p.children.is_empty() {
+                                p.children.reserve_exact(1);
+                            }
+                            p.children.push(Child::E(e));
+                        }
                         None => return Ok(Tree { before: before.into(), root: e, next, scope: vec![] }),
                     }
                 }
