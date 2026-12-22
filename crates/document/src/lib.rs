@@ -368,6 +368,26 @@ impl RunContent {
     }
 }
 impl Paragraph {
+    /// The place itself in `logical`, or the nearest one before it that is not inside a letter nor
+    /// past the end.
+    pub fn whole_letters(&self, i: usize) -> usize {
+        let mut begin = 0;
+        for t in &self.chunks {
+            let RunContent::Text(s) = &t.content else {
+                begin += 1;
+                continue;
+            };
+            if i < begin + s.len() {
+                let mut k = i.saturating_sub(begin);
+                while !s.is_char_boundary(k) {
+                    k -= 1;
+                }
+                return begin + k;
+            }
+            begin += s.len();
+        }
+        i.min(begin)
+    }
     /// All the content: what is not text takes one control character.
     pub fn logical(&self) -> String {
         self.chunks
