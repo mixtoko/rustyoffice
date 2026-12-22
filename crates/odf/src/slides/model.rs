@@ -24,8 +24,23 @@ pub enum Fill {
     Nothing,
     Solid(Color),
     Gradient(Gradient),
-    Image { middle: usize, tile: bool },
+    /// Stretched, or as `tile` says; `alpha` is how much of it is seen.
+    Image { middle: usize, tile: Option<Tile>, alpha: f32 },
     Trama(Hatch),
+}
+
+/// How a picture is repeated inside a shape.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tile {
+    /// Of each one, if it is known.
+    pub size: Option<[Emu; 2]>,
+    /// That of the picture itself.
+    pub own: Option<[Emu; 2]>,
+    /// The place it starts from, by rows: 0 top left, 4 the centre, 8 bottom right.
+    pub corner: u8,
+    pub offset: [Emu; 2],
+    /// Only one, without repeating it.
+    pub once: bool,
 }
 
 /// Lines of `color` over `background` (none: see-through), `angle` degrees counterclockwise from
@@ -295,6 +310,8 @@ pub enum Space {
 pub enum Bullet {
     Nothing,
     CharProps { c: String, font: Option<String>, color: Option<Color>, size: Option<f32> },
+    /// A picture, `height` tall or `size` times its usual size next to the letters.
+    Image { middle: usize, height: Option<Emu>, size: Option<f32> },
     /// OOXML `buAutoNum` type (`arabicPeriod`, `alphaLcParenR`...).
     Num { kind: String, start: u32 },
 }

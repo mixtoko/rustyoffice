@@ -11,6 +11,7 @@ mod model;
 mod named_sections;
 mod odt_write;
 mod references;
+mod rtf_write;
 mod odt_read;
 mod typography;
 #[cfg(test)]
@@ -56,6 +57,30 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
         return Err("La conversión a ODT perdería texto: no se ha guardado.".into());
     }
     Ok(Converted { bytes, warnings: doc.warnings })
+}
+
+pub use rtf_write::language_of;
+
+/// Paints a chart, at that size in points, as a PNG.
+pub type PaintChart<'a> = &'a mut dyn FnMut(&ooxml::chart::Chart, (f32, f32)) -> Option<Vec<u8>>;
+
+/// DOCX to RTF. Its charts go as pictures, which `paint` makes.
+pub fn to_rtf(ooxml: &[u8], paint: PaintChart) -> ConvResult {
+    let doc = docx_read::read_painting(ooxml, Some(paint))?;
+    let (text, more) = rtf_write::write(&doc);
+    // What the reader says is about where it was thought to go.
+    let mut warnings: Vec<String> = doc.warnings.iter().filter(|w| !w.contains("bibliográficas")).map(|w| w.replace("ODT", "RTF")).collect();
+    warnings.extend(more.into_iter().map(String::from));
+    Ok(Converted { bytes: text.into_bytes(), warnings })
+}
+/// Whether two DOCX have the same text, paragraph by paragraph and leaving out the empty ones.
+pub fn same_text(a: &[u8], b: &[u8]) -> bool {
+    let read = |x: &[u8]| {
+        let d = docx_read::read(x).ok()?;
+        let clean = |v: Vec<String>| v.into_iter().map(|t| t.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|t| !t.is_empty()).collect::<Vec<_>>();
+        Some((clean(d.texts()), clean(d.shapes().1).len()))
+    };
+    matches!((read(a), read(b)), (Some(x), Some(y)) if x.0 == y.0)
 }
 
 /// Packs the parts. `mimetype` always goes first and uncompressed, as ODF requires.

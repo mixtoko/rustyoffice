@@ -384,7 +384,13 @@ impl Engine<'_> {
         if let Some(p) = self.parts.get(n) {
             return p.clone();
         }
-        let p = self.q.xml(n).ok().map(|node| Arc::new(Part { node, rels: Arc::new(self.q.relationships(n)) }));
+        let p = self.q.xml(n).ok().map(|mut node| {
+            let rels = self.q.relationships(n);
+            if save {
+                name_bullets(&mut node, &rels);
+            }
+            Arc::new(Part { node, rels: Arc::new(rels) })
+        });
         if save {
             self.parts.insert(n.into(), p.clone());
         }
@@ -400,16 +406,29 @@ impl Engine<'_> {
             self.warnings.insert("imagen externa no descargada".into());
             return None;
         }
-        if !self.images.contains_key(&r.target) {
-            let b = self.q.part(&r.target).ok().filter(|b| render::canvas::is_supported_image(b) && b.len() <= self.remaining).map(Arc::new);
+        self.image_part(&r.target)
+    }
+    fn image_part(&mut self, target: &str) -> Option<Arc<Vec<u8>>> {
+        if !self.images.contains_key(target) {
+            let b = self.q.part(target).ok().filter(|b| render::canvas::is_supported_image(b) && b.len() <= self.remaining).map(Arc::new);
             self.remaining -= b.as_ref().map_or(0, |b| b.len());
             if b.is_none() {
-                let ext = r.target.rsplit('.').next().unwrap_or("").to_uppercase();
+                let ext = target.rsplit('.').next().unwrap_or("").to_uppercase();
                 self.warnings.insert(format!("imagen {ext} no compatible"));
             }
-            self.images.insert(r.target.clone(), b);
+            self.images.insert(target.into(), b);
         }
-        self.images[&r.target].clone()
+        self.images[target].clone()
+    }
+}
+
+/// Leaves in the picture bullets of a layout or a master the part of their picture: the slide
+/// that inherits them has other relationships.
+fn name_bullets(n: &mut Node, rels: &Relationships) {
+    if n.is("buBlip") {
+        n.text = n.child("blip").and_then(|b| b.rel("embed")).and_then(|i| rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone()).unwrap_or_default();
+    } else {
+        n.children.iter_mut().for_each(|h| name_bullets(h, rels));
     }
 }
 
@@ -1338,7 +1357,7 @@ fn tiles(tile: &Node, fill: &Paint, [x, y, w, h]: [f32; 4]) -> Option<Vec<Paint>
     if tw < 1. || th < 1. || (w / tw + 2.) * (h / th + 2.) > MAX_TILES {
         return None;
     }
-    let corner = tile.attr("algn").unwrap_or("tl");
+    let corner = tile.attr("algn").map_or("tl", |c| if c == "ctr" { "" } else { c });
     let at = |start: char, end: char, room: f32| if corner.contains(end) { room } else if corner.contains(start) { 0. } else { room / 2. };
     let (ox, oy) = (at('l', 'r', w - tw) + n("tx", 0.) / 12700., at('t', 'b', h - th) + n("ty", 0.) / 12700.);
     let (ox, oy) = (x + ox - (ox / tw).ceil() * tw, y + oy - (oy / th).ceil() * th);
@@ -1367,6 +1386,9 @@ mod tile_tests {
         // From the other corner, the ones cut are on the left.
         let v = places("<tile sx='100000' sy='100000' algn='br'/>", [0., 0., 40., 15.]).unwrap();
         assert_eq!(v, [[-20., 0., 30., 15.], [10., 0., 30., 15.]]);
+        // From the centre, half of what is left at each side.
+        let v = places("<tile sx='100000' sy='100000' algn='ctr'/>", [0., 0., 40., 15.]).unwrap();
+        assert_eq!(v, [[-25., 0., 30., 15.], [5., 0., 30., 15.], [35., 0., 30., 15.]]);
         // Too many.
         assert!(places("<tile sx='1000' sy='1000'/>", [0., 0., 500., 500.]).is_none());
     }
