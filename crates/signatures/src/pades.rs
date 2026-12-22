@@ -25,7 +25,15 @@ pub fn is_pdf(b: &[u8]) -> bool {
 /// Whether a PDF may have signatures: a signature dictionary always has a `/ByteRange` in
 /// plain text (it is filled in after the file is written). One pass over the bytes.
 pub fn is_signed(b: &[u8]) -> bool {
-    is_pdf(b) && memchr::memmem::find(b, b"/ByteRange").is_some()
+    is_pdf(b) && has_mark(b)
+}
+
+/// What every signature dictionary has in plain text.
+pub const MARK: &[u8] = b"/ByteRange";
+
+/// Whether this piece of a PDF has the mark of a signature.
+pub fn has_mark(piece: &[u8]) -> bool {
+    memchr::memmem::find(piece, MARK).is_some()
 }
 
 /// `D:YYYYMMDDHHmmSSOHH'mm'`, every part after the year optional; UTC when there is no zone.

@@ -677,6 +677,16 @@ fn tampered_pdfs(id: &signatures::pkcs12::Identity, o: &signatures::odf::Options
         ]));
     }
     v.push(updated(&b, &[(50, content("", "900"))]));
+    // Objects with a second role that is drawn or run, and the one that may change.
+    let courier = "<</Type/Font/Subtype/Type1/BaseFont/Courier>>";
+    let b = doc(cat, page, "", "/Root 1 0 R/Info 7 0 R");
+    v.push(updated(&b, &[(7, courier.into())]));
+    let b = doc("<</Type/Catalog/Pages 2 0 R/AcroForm 6 0 R>>", page, "", "/Root 1 0 R");
+    v.push(updated(&b, &[(6, "<</Font<</F1 50 0 R>>/Fields[9 0 R]/SigFlags 3>>".into()), (50, courier.into())]));
+    let b = doc("<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[7 0 R]>>>>", page, "", "/Root 1 0 R");
+    v.push(updated(&b, &[(7, "<</Type/Font/Subtype/Type1/BaseFont/Courier/FT/Sig>>".into())]));
+    let b = doc("<</Type/Catalog/Pages 2 0 R/OpenAction 5 0 R/DSS 5 0 R>>", page, "", "/Root 1 0 R");
+    v.push(updated(&b, &[(5, "<</S/JavaScript/JS(1)>>".into())]));
     v
 }
 
