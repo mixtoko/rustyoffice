@@ -109,7 +109,7 @@ pub struct SpellService {
 /// Tests never touch the real configuration.
 fn personal_dict_path() -> Option<std::path::PathBuf> {
     #[cfg(test)]
-    let path = Some(testdir::shared().join("spelling/personal-dictionary.txt"));
+    let path = tests::OWN_PATH.with(|p| Some(p.clone()));
     #[cfg(not(test))]
     let path = Personal::default_path();
     path
@@ -169,12 +169,13 @@ impl SpellService {
         self.dicts.insert(key.to_string(), State::Loading);
         let (inbox, em, c, epoch) = (self.inbox.clone(), self.sender.clone(), key.to_string(), self.epoch);
         let personal = !std::mem::replace(&mut self.personal_requested, true);
+        let personal = personal.then(personal_dict_path);
         std::thread::spawn(move || {
             let t = Instant::now();
             let d = std::panic::catch_unwind(|| Dictionary::load(&c)).unwrap_or_else(|_| Err("diccionario dañado".into()));
             let mut v = vec![Arrival::Dict(c, d.map(Arc::new), t.elapsed(), epoch)];
-            if personal {
-                v.push(Arrival::Personal(Personal::load(personal_dict_path())));
+            if let Some(path) = personal {
+                v.push(Arrival::Personal(Personal::load(path)));
             }
             if let Ok(mut b) = inbox.lock() {
                 b.extend(v);
@@ -748,6 +749,10 @@ impl WordView {
 pub mod tests {
     use super::*;
 
+    thread_local! {
+        /// Each test has its own personal dictionary: some take the file away when they end.
+        pub static OWN_PATH: std::path::PathBuf = testdir::shared_file("spelling").join("personal-dictionary.txt");
+    }
     /// Small test dictionary, standing in for the Spanish one.
     pub fn dictionary() -> Dictionary {
         let aff = "SET UTF-8\nTRY aeoinsrtlcdmpuh\nREP 1\nREP on ón\nSFX S Y 1\nSFX S 0 s [aeiou]\n";
