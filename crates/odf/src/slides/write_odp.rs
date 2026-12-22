@@ -666,6 +666,9 @@ fn para_attrs(p: &Paragraph, with_margin: bool) -> String {
             Align::Just => " fo:text-align=\"justify\"",
         };
     }
+    if let Some(r) = p.rtl {
+        s += if r { " style:writing-mode=\"rl-tb\"" } else { " style:writing-mode=\"lr-tb\"" };
+    }
     if with_margin {
         if let Some(m) = p.margin_left {
             let _ = write!(s, " fo:margin-left=\"{}\"", cm(m));

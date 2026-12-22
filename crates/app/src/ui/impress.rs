@@ -573,7 +573,9 @@ impl SlidesView {
             }
         }
         if let Some(q) = tv.paragraphs.get(p) {
-            (a.align, a.list) = (q.align, q.bullet);
+            // As seen: the start of a right-to-left paragraph is its right.
+            let align = if q.rtl && q.align % 2 == 0 && q.align < 3 { 2 - q.align } else { q.align };
+            (a.align, a.list, a.rtl) = (align, q.bullet, Some(q.rtl));
         }
         a
     }
@@ -780,7 +782,7 @@ impl App {
             Ok(())
         });
     }
-    fn paragraph_format(&mut self, x: impl Fn(&[(usize, u8)]) -> ParaFormat) {
+    pub(super) fn paragraph_format(&mut self, x: impl Fn(&[(usize, u8)]) -> ParaFormat) {
         self.paragraph_formats(|act| vec![x(act)]);
     }
     /// Several changes of the same paragraphs, as one step to undo.
@@ -1105,7 +1107,10 @@ impl App {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_color(v.current, &ids, false, c));
             }
             Action::Backspace => return self.impress_op(Op::DeleteShapes),
-            Action::HAlign(k) => self.paragraph_format(|_| ParaFormat::Align(k)),
+            Action::HAlign(k) => {
+                let rtl = self.slides().is_some_and(|v| v.appearance().rtl == Some(true));
+                self.paragraph_format(|_| ParaFormat::Align(if rtl && k % 2 == 0 && k < 3 { 2 - k } else { k }))
+            }
             Action::Indent(d) => self.paragraph_format(|_| ParaFormat::Level(d as i32)),
             Action::ListText(n) => self.paragraph_format(|act| {
                 let wants = 1 + n as u8;

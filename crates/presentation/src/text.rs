@@ -78,6 +78,10 @@ struct Paragraph {
     info: Option<ParaInfo>,
     /// The font of what is typed in an empty paragraph.
     is_blank: Option<Char>,
+    /// Right to left (`rtl="1"`): it starts on the right, and `align` speaks of start and end.
+    rtl: bool,
+    /// Its pieces have to be put in visual order: right to left, or with Arabic, Hebrew...
+    bidi: bool,
 }
 
 /// What the text inherits, from the most specific to the most general.
@@ -406,6 +410,7 @@ impl Slide<'_, '_> {
             Some("just" | "dist") => 3,
             _ => 0,
         };
+        let rtl = crate::is_true(all_items.iter().find_map(|d| d.attr("rtl")));
         let info = edit.then(|| {
             let space = |k: &str, d: f32| match child(k).and_then(ratio) {
                 Some(Ok(p)) => Spacing::Lines(p),
@@ -414,9 +419,10 @@ impl Slide<'_, '_> {
             };
             let sign = bullet_node.and_then(|b| b.attr(if bullet_kind == 2 { "type" } else { "char" })).unwrap_or("").to_string();
             let start = bullet_node.and_then(|b| b.num::<u32>("startAt")).unwrap_or(1);
-            ParaInfo { align, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start }
+            ParaInfo { align, rtl, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start }
         });
-        let mut q = Paragraph { letters, pieces, lines: vec![], bullet, left, indent, before, after, align, inter, para: 0, logical, info, is_blank: None };
+        let bidi = rtl || pieces.iter().any(|p| matches!(p, Piece::Word { text, .. } if render::bidi::has_rtl(text)));
+        let mut q = Paragraph { letters, pieces, lines: vec![], bullet, left, indent, before, after, align, inter, para: 0, logical, info, is_blank: None, rtl, bidi };
         q.distribute(width, &tabs, tab);
         for l in &mut q.lines {
             let mut measure = |x: &Char| {
@@ -683,9 +689,12 @@ impl Paragraph {
             1 => excess / 2.,
             2 => excess,
             _ => 0.,
-        };
+        } * if self.rtl { -1. } else { 1. };
+        let visual = self.bidi.then(|| self.visual(l, w));
+        let pieces = visual.as_deref().unwrap_or(&l.pieces);
         if let (true, Some((b, shape))) = (first_line, &self.bullet) {
-            let bx = dx + (self.left + self.indent).max(0.).min(begin);
+            let at = (self.left + self.indent).max(0.).min(begin);
+            let bx = dx + if self.rtl { w - at - shape.width * b.size } else { at };
             o.cmds.push(Command::Text { x: bx, y: base, size: b.size, color: b.color, shape: shape.clone(), rotation: 0. });
             // Copied with the text, but without getting in the way when searching.
             o.texts.push(PageText { turn: 0, x: bx, y, w: shape.width * b.size, h: al, size: b.size, shape: shape.clone(), following: After::Tab, source: Default::default() });
@@ -701,11 +710,11 @@ impl Paragraph {
             o.checkpoints.push(Checkpoint { para: self.para, begin, end: begin, line: nl, x: px, y, h: al, size, shape: f.shape_text(&face, ""), log: String::new(), letter: info });
         }
         let gaps = l.pieces.iter().rev().skip(1).filter(|q| matches!(&self.pieces[q.1], Piece::Word { text, .. } if text.ends_with(' '))).count();
-        let stretch = if self.align == 3 && !l.end && gaps > 0 && excess > 0. { excess / gaps as f32 } else { 0. };
+        let stretch = if self.align == 3 && !self.bidi && !l.end && gaps > 0 && excess > 0. { excess / gaps as f32 } else { 0. };
         let mut more = 0.;
         let mut i = 0;
-        while i < l.pieces.len() {
-            let (px, k, w0) = l.pieces[i];
+        while i < pieces.len() {
+            let (px, k, w0) = pieces[i];
             i += 1;
             let Piece::Word { letter, text, .. } = &self.pieces[k] else {
                 if let Some(t) = o.texts.last_mut() {
@@ -716,7 +725,7 @@ impl Paragraph {
             let (mut t, mut an) = (text.clone(), w0);
             let Piece::Word { begin, mut end, .. } = self.pieces[k] else { continue };
             // Consecutive text of the same run is drawn at once.
-            while stretch == 0. && i < l.pieces.len() {
+            while stretch == 0. && !self.bidi && i < l.pieces.len() {
                 match &self.pieces[l.pieces[i].1] {
                     Piece::Word { letter: q, text, end: f2, .. } if q == letter => {
                         t.push_str(text);
@@ -732,8 +741,11 @@ impl Paragraph {
             if stretch > 0. && t.ends_with(' ') {
                 more += stretch;
             }
-            let shape = letter_space(&f.shape_text(&e.face, &t), e.spacing / e.size);
-            let visible = if i == l.pieces.len() { shape.x_of(t.trim_end_matches(' ').len()) * e.size } else { an };
+            let shaped = if self.bidi && render::bidi::has_rtl(&t) { f.shape_line(&e.face, &t, Some(self.rtl)) } else { f.shape_text(&e.face, &t) };
+            let shape = letter_space(&shaped, e.spacing / e.size);
+            let visible = if self.bidi {
+                if t.ends_with(' ') { f.width(&e.face, t.trim_end_matches(' ')) * e.size } else { an }
+            } else if i == l.pieces.len() { shape.x_of(t.trim_end_matches(' ').len()) * e.size } else { an };
             if let Some(c) = e.background {
                 o.cmds.push(Command::Rect { x: px, y, w: an, h: al, color: c });
             }
@@ -773,6 +785,35 @@ impl Paragraph {
             }
             o.texts.push(PageText { turn: 0, x: px, y, w: an, h: al, size: e.size, shape, following: After::Nothing, source: Default::default() });
         }
+    }
+    /// The pieces of a line in visual order (UAX #9), each with its place.
+    fn visual(&self, l: &Line, w: f32) -> Vec<(f32, usize, f32)> {
+        let mut s = String::new();
+        let mut at = Vec::with_capacity(l.pieces.len());
+        for (_, k, _) in &l.pieces {
+            let text = match &self.pieces[*k] {
+                Piece::Word { text, .. } => text.as_str(),
+                Piece::Tab => "\t",
+                Piece::Break => " ",
+            };
+            at.push(s.len() + text.find(|c: char| c != ' ').unwrap_or(0));
+            s.push_str(text);
+        }
+        let base = self.rtl as u8;
+        let (_, mut levels) = render::bidi::levels(&s, Some(self.rtl));
+        render::bidi::reset_trailing(&s, &mut levels, base);
+        let of: Vec<u8> = at.iter().map(|a| levels.get(*a).copied().unwrap_or(base)).collect();
+        // A right-to-left line ends at the right margin, as far from it as a left-to-right one
+        // starts from the left.
+        let mut x = if self.rtl { w - l.width } else { start_x(l) };
+        render::bidi::visual(&of)
+            .into_iter()
+            .map(|i| {
+                let (_, k, pw) = l.pieces[i];
+                x += pw;
+                (x - pw, k, pw)
+            })
+            .collect()
     }
 }
 

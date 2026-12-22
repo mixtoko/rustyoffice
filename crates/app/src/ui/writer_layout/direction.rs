@@ -4,6 +4,9 @@ use document::edit::{ParaChange, ParaFormat};
 
 impl App {
     pub(in super::super) fn paragraph_direction(&mut self, rtl: bool) {
+        if self.is_presentation() {
+            return self.paragraph_format(|_| presentation::edit::ParaFormat::Direction(rtl));
+        }
         let change = ParaFormat::Change(Box::new(ParaChange { rtl: Some(rtl), ..Default::default() }));
         self.in_word(|v, f| v.edit(f, |e, s| e.paragraphs_with(s, &change)));
     }

@@ -115,3 +115,17 @@ fn fontwork_is_drawn_bent_with_its_run_paint() {
     let p = make(&warp("textNoShape", "<a:rPr sz='3600'/>"), "");
     assert!(p.pages[0].commands.iter().any(|c| matches!(c, Command::Text { .. })));
 }
+#[test]
+fn right_to_left_paragraphs_start_on_the_right() {
+    // The box goes from x = 100 to 300.
+    let p = make(&shape("", &xf(""), "<a:p><a:pPr rtl='1'/><a:r><a:t>שלום עולם</a:t></a:r></a:p><a:p><a:r><a:t>abc שלום עולם</a:t></a:r></a:p>"), "");
+    let t = &p.pages[0].texts;
+    let x = |s: &str, from: usize| t[from..].iter().find(|x| x.shape.text.contains(s)).map(|x| (x.x, x.x + x.w)).unwrap();
+    // Right to left: the first word against the right edge, the second to its left.
+    let (a, b) = (x("שלום", 0), x("עולם", 0));
+    assert!(a.1 > 280. && b.1 <= a.0 + 0.5, "{a:?} {b:?}");
+    // Left to right with Hebrew inside: abc first, then the Hebrew words from right to left.
+    let k = t.iter().position(|x| x.shape.text.contains("abc")).unwrap();
+    let (c, d, e) = (x("abc", k), x("שלום", k), x("עולם", k));
+    assert!(c.0 < 120. && e.1 <= d.0 + 0.5 && c.1 <= e.0 + 0.5, "{c:?} {d:?} {e:?}");
+}
