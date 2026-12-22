@@ -1,0 +1,77 @@
+//! Sheets read from right to left: column A on the right. The sheet is laid out as always and
+//! mirrored on screen; the mouse is mirrored back before it reaches the sheet.
+use super::SheetView;
+use layout::Page;
+use crate::Rect;
+use render::Command;
+
+impl SheetView {
+    /// The sheet on screen runs from right to left.
+    pub fn rtl(&self) -> bool {
+        self.workbook.sheets.get(self.idx).is_some_and(|h| h.rtl)
+    }
+    pub fn view_area(&self) -> Rect {
+        self.area
+    }
+    /// The same place on the other side of the view.
+    pub fn mirror_x(&self, x: f32) -> f32 {
+        2. * self.area[0] + self.area[2] - x
+    }
+    /// The buttons drawn on the sheet, for the window, are where they are seen.
+    pub(super) fn mirror_buttons(&mut self) {
+        let m = 2. * self.area[0] + self.area[2];
+        let rects = self.buttons.iter_mut().map(|b| &mut b.0).chain(self.outline_buttons.iter_mut().map(|b| &mut b.0));
+        rects.for_each(|r| r[0] = m - r[0] - r[2]);
+    }
+    /// Where a rectangle of the sheet is seen.
+    pub fn seen(&self, r: Rect) -> Rect {
+        if self.rtl() { [self.mirror_x(r[0] + r[2]), r[1], r[2], r[3]] } else { r }
+    }
+}
+
+/// A printed page of a right-to-left sheet: from the right margin.
+pub(super) fn page(p: &mut Page, margin: (f32, f32)) {
+    let area = [margin.0, 0., p.width - margin.0 - margin.1, 0.];
+    commands(&mut p.commands, area);
+    for l in &mut p.links {
+        l.bbox[0] = 2. * area[0] + area[2] - l.bbox[0] - l.bbox[2];
+    }
+}
+
+/// Mirrors what was drawn across the vertical axis of `area`; text keeps reading its way.
+pub(super) fn commands(o: &mut [Command], area: Rect) {
+    let m = 2. * area[0] + area[2];
+    for c in o {
+        match c {
+            Command::Rect { x, w, .. } | Command::Overlay { x, w, .. } | Command::Image { x, w, .. } | Command::Clip { x, w, .. } => *x = m - *x - *w,
+            Command::Line { x0, x1, .. } => (*x0, *x1) = (m - *x0, m - *x1),
+            Command::Polygon { points, .. } => points.iter_mut().for_each(|p| p.0 = m - p.0),
+            Command::Figure(f) => f.transform(&|(x, y)| (m - x, y)),
+            Command::Text { x, y, size, shape, rotation, .. } => {
+                // It starts where it used to end.
+                let (sn, cs) = rotation.to_radians().sin_cos();
+                let w = shape.width * *size;
+                *x = m - (*x + cs * w);
+                *y -= sn * w;
+            }
+            Command::EndClip => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn mirrored_across_the_view() {
+        let mut f = render::Fonts::default();
+        let face = f.find("Carlito", false, false);
+        let shape = f.shape_text(&face, "A");
+        let w = shape.width * 10.;
+        let mut o = vec![Command::Rect { x: 10., y: 0., w: 20., h: 5., color: 0 }, Command::Text { x: 10., y: 9., size: 10., color: 0, shape, rotation: 0. }, Command::Line { x0: 0., y0: 0., x1: 10., y1: 0., thickness: 1., color: 0, dash: render::Dash::Solid }];
+        commands(&mut o, [0., 0., 100., 50.]);
+        assert!(matches!(o[0], Command::Rect { x, .. } if x == 70.));
+        assert!(matches!(o[1], Command::Text { x, .. } if (x - (90. - w)).abs() < 1e-3));
+        assert!(matches!(o[2], Command::Line { x0, x1, .. } if x0 == 100. && x1 == 90.));
+    }
+}

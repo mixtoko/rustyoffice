@@ -189,6 +189,8 @@ impl Default for TextFrame {
 pub struct ParaInfo {
     /// 0 left, 1 centre, 2 right, 3 justified.
     pub align: u8,
+    /// Right to left: `align` 0 is then the right.
+    pub rtl: bool,
     pub level: usize,
     /// 0 no bullet, 1 bullet, 2 number.
     pub bullet: u8,

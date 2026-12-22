@@ -580,6 +580,19 @@ impl Editor {
         })
     }
 
+    /// Column A on the right, and the sheet read from right to left.
+    pub fn right_to_left(&mut self, l: &mut Workbook, i: usize, on: bool) -> R<()> {
+        if self.is_csv() {
+            Arc::make_mut(&mut l.sheets[i]).rtl = on;
+            return Ok(());
+        }
+        self.whole(l, (i, Range::single(0, 0)), |s, l| {
+            Arc::make_mut(&mut l.sheets[i]).rtl = on;
+            s.k[i].rtl = true;
+            Ok(())
+        })
+    }
+
     // ---------- Fill ----------
 
     /// Copies the first row (or the last, or the first or last column) over the rest of the range.
@@ -882,6 +895,12 @@ mod tests {
         assert!(reread(&mut e, &l).sheets[0].show_formulas);
         e.undo(&mut l, false).unwrap();
         assert!(!l.sheets[0].show_formulas && !reread(&mut e, &l).sheets[0].show_formulas);
+        e.right_to_left(&mut l, 0, true).unwrap();
+        assert!(reread(&mut e, &l).sheets[0].rtl);
+        e.right_to_left(&mut l, 0, false).unwrap();
+        assert!(!reread(&mut e, &l).sheets[0].rtl);
+        e.undo(&mut l, false).unwrap();
+        assert!(l.sheets[0].rtl && reread(&mut e, &l).sheets[0].rtl);
     }
 
     #[test]

@@ -219,7 +219,7 @@ Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se voc�
 Solo la selección	Somente a seleção atual
 Tachado	Tachado
 Oficio	Ofício
- (solo las primeras 3000 páginas)	 (somente as primeiras 3000 páginas)
+ (solo las primeras 20000 páginas)	 (somente as primeiras 20000 páginas)
  (predeterminada)	 (padrão)
 Buscando impresoras…	Procurando impressoras…
 Caras	Lados
@@ -928,3 +928,5 @@ No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta 
 Para firmarlo: Archivo > Firmar digitalmente…	Para assiná-lo: Arquivo > Assinar digitalmente…
 Un documento con contraseña no se puede firmar todavía	Um documento com senha ainda não pode ser assinado
 Ya se está firmando un documento	Um documento já está sendo assinado
+Hoja de derecha a izquierda	Planilha da direita para a esquerda
+Hoja de izquierda a derecha	Planilha da esquerda para a direita

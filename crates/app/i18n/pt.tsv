@@ -794,7 +794,7 @@ CUPS no está instalado	O CUPS não está instalado
 Carta	Carta
 Oficio	Legal
 error desconocido	erro desconhecido
- (solo las primeras 3000 páginas)	 (apenas as primeiras 3000 páginas)
+ (solo las primeras 20000 páginas)	 (apenas as primeiras 20000 páginas)
  (predeterminada)	 (predefinida)
 1 hoja de papel	1 folha de papel
 {} hojas de papel	{} folhas de papel
@@ -3406,3 +3406,8 @@ Pon el cursor dentro de una tabla	Coloque o cursor dentro de uma tabela
 Rango	Intervalo
 Total de «{}»	Total de «{}»
 Gráfico dinámico	Gráfico dinâmico
+De izquierda a derecha	Da esquerda para a direita
+De derecha a izquierda	Da direita para a esquerda
+Hoja de derecha a izquierda	Folha da direita para a esquerda
+Hoja de izquierda a derecha	Folha da esquerda para a direita
+Dirección del texto	Direção do texto
