@@ -77,6 +77,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Importing a CSV with options takes a third of the time and half the memory, and one of more than 1 MB is read without holding up the window. Accents that first appear far into a file that is not UTF-8 are no longer lost, and a date that does not exist stays as the file has it. A last line ending in a separator, with no line break after it, was left out.
 - Saving a CSV with no rows or columns moved takes less than half the time, and about a third less after moving them.
 - A workbook with a character that XML does not allow (U+FFFE or U+FFFF) in a cell can be saved.
+- A workbook with the same picture in many sheets, such as a logo, keeps it in memory once and can be saved as ODS, where it is one file.
 - `_xlfn.IFERROR`, `_xlfn.SUMIFS` and the other functions of Excel 2007 that some files bring with a prefix they should not have are read as what they are, and written in ODS and XLSX as Excel and LibreOffice know them.
 - Pictures in a sheet can be cropped, replaced by another in the same place, made brighter, greyer or more transparent, and given an alternative text (right-click > Format Picture); the crop and colours of the file are now drawn.
 - A CSV or TSV with a single column keeps the commas, semicolons and tabs of its texts: they were read as more columns.
