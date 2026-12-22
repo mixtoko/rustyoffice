@@ -141,7 +141,7 @@ mod tests {
         // The size is in the header: one that could not be drawn is refused, and said.
         let mut b2 = Bench::new();
         let huge = dir.join("enorme.png");
-        std::fs::write(&huge, b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\xea\x60\0\0\xea\x60\x08\x02\0\0\0").unwrap();
+        std::fs::write(&huge, HUGE).unwrap();
         b2.app.open(huge);
         assert!(matches!(&b2.app.tabs[0].view, View::Error(e) if e.contains("demasiado grande")));
         // An SVG comes as its shapes, not as one picture.
@@ -168,6 +168,8 @@ mod tests {
         assert_eq!(page_for((4000., 2000.)).1[..2], [0., 0.]);
     }
 
+    /// A PNG that says it has 60000 × 60000 pixels.
+    const HUGE: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\xea\x60\x00\x00\xea\x60\x08\x02\x00\x00\x00\x0f\xb0\xe2\x15\x00\x00\x00\x0c\x49\x44\x41\x54\x78\x9c\x63\x60\xa0\x3d\x00\x00\x00\x64\x00\x01\x86\x64\x3c\x35\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
     const SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40" viewBox="0 0 40 20"><rect x="10" y="5" width="20" height="10" fill="#ff0000"/><unknown/></svg>"##;
 
     #[test]
