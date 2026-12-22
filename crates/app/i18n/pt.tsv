@@ -3820,6 +3820,32 @@ Meses	Meses
 Días	Dias
 Unidad de las cotas	Unidade das cotas
 la escala son dos números enteros, como 1 : 100	a escala são dois números inteiros, como 1 : 100
+Anteriores	Anteriores
+Siguientes	Seguintes
+Campo sin nombre	Campo sem nome
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Anule as alterações antes de preencher o formulário: é guardado no PDF tal como está
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	O PDF está assinado e as assinaturas podem deixar de ser válidas. Guarde outra vez para o alterar mesmo assim.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	O PDF está assinado: ao alterá-lo, as assinaturas podem deixar de ser válidas.
+El PDF no tiene campos que rellenar	O PDF não tem campos para preencher
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	O ficheiro mudou: volte a abri-lo antes de o preencher
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	O formulário do PDF é XFA, que o RustyOffice não sabe preencher
+El formulario tiene algo que RustyOffice no sabe leer	O formulário tem algo que o RustyOffice não sabe ler
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Este PDF é um formulário: preenche-se em Ficheiro > Preencher o formulário do PDF…
+Rellenar el formulario del PDF…	Preencher o formulário do PDF…
+Formulario guardado en el PDF	Formulário guardado no PDF
+Guardando el formulario…	A guardar o formulário…
+Guardar en el PDF	Guardar no PDF
+Marcar	Marcar
+No se puede rellenar: {}	Não é possível preencher: {}
+Quien firmó el PDF no permite cambiarlo	Quem assinou o PDF não permite alterá-lo
+Rellenar «{}»	Preencher «{}»
+Un PDF con contraseña no se puede rellenar todavía	Um PDF com palavra-passe ainda não pode ser preenchido
+el archivo ha cambiado mientras se rellenaba	o ficheiro mudou enquanto era preenchido
+«{}» admite {} caracteres como mucho	«{}» aceita no máximo {} caracteres
+* Hay que rellenarlo	* Obrigatório
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Este formulário calcula ou verifica alguns campos com scripts, que o RustyOffice não executa: verifique esses valores.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Tem campos que não podem ser preenchidos aqui: ficam como estão.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Tem também um formulário XFA, que é removido ao guardar porque ficaria com os valores anteriores.
 menú::Hoja	Folha
 menú::Columnas	Colunas
 menú::Conector	Conector
@@ -3874,3 +3900,16 @@ Que se actualice sola	Atualizar automaticamente
 Texto en horizontal	Texto na horizontal
 Texto girado hacia arriba	Texto rodado para cima
 Texto girado hacia abajo	Texto rodado para baixo
+Insertar páginas de un archivo…	Inserir páginas de um ficheiro…
+Insertar páginas de un archivo	Inserir páginas de um ficheiro
+Insertar páginas	Inserir páginas
+Dibujos y PDF	Desenhos e PDF
+Ese archivo no tiene páginas	Esse ficheiro não tem páginas
+Elige alguna página	Escolha uma página
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	O ficheiro já foi lido, mas há outra coisa aberta: volte a pedir as páginas
+Leyendo el archivo…	A ler o ficheiro…
+Espera a que acabe de guardarse el formulario	Aguarde até o formulário ser guardado
+El formulario de «{}» se está guardando	O formulário de «{}» está a ser guardado
+Si se cierra ahora, se pierde lo que has rellenado.	Se fechar agora, perde o que preencheu.
+Se cerrará cuando acabe de guardarse el formulario	Será fechado quando o formulário for guardado
+El formulario no se ha guardado	O formulário não foi guardado

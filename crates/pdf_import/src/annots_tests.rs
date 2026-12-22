@@ -73,7 +73,7 @@ fn what_is_hidden_is_not_shown_and_what_is_not_known_is_told() {
         ("<</Subtype/New/F 1/Rect[0 0 50 20]/AP<</N 6 0 R>>>>", false, None),
         ("<</Subtype/New/Rect[0 0 50 20]/AP<</N 6 0 R>>>>", true, None),
         ("<</Subtype/New/Rect[0 0 50 20]>>", false, Some(UNKNOWN)),
-        ("<</Subtype/Link/Rect[0 0 50 20]/A<</S/URI/URI(http://a.b)>>>>", false, None),
+        ("<</Subtype/Link/Rect[0 0 50 20]/A<</S/URI/URI(http://a.b)>>>>", false, Some(LINKS)),
         ("<</Subtype/FileAttachment/Rect[0 0 50 20]/AP<</N 6 0 R>>>>", true, Some(ATTACHED)),
         // A box not ticked, whose state has nothing to draw.
         ("<</Subtype/Widget/FT/Btn/AS/Off/Rect[0 0 50 20]/AP<</N<</Yes 6 0 R>>>>>>", false, None),

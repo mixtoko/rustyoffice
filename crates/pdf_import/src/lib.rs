@@ -12,9 +12,11 @@ mod cmap;
 mod color;
 mod content;
 mod embed;
+pub mod field_look;
 mod file;
 mod filters;
 mod font;
+pub mod forms;
 mod image;
 mod jpx;
 mod object;
@@ -25,6 +27,9 @@ pub mod signed;
 mod tables;
 mod text;
 mod update;
+mod write;
+#[doc(hidden)]
+pub use write::check_kept;
 
 use content::{Interp, Item, M};
 use object::{Dict, Obj};
@@ -308,7 +313,7 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
                 "clipping is not exact" => "algunos recortes del PDF son aproximados",
                 "too many objects" => "una página del PDF tiene demasiados objetos: se han dejado algunos fuera",
                 "too much work" => TOO_MUCH,
-                n @ (annots::ATTACHED | annots::UNKNOWN | annots::VALUES | annots::MANY) => n,
+                n @ (annots::ATTACHED | annots::UNKNOWN | annots::VALUES | annots::MANY | annots::LINKS) => n,
                 _ => "una parte del contenido del PDF no se ha podido leer",
             });
         }

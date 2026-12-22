@@ -988,6 +988,13 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	some 
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	the PDF has too many annotations: some have been left out
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	the PDF has an XFA form, which is not understood: what it carries for other programs is shown
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	files, sounds, videos and 3D objects attached to the pages of the PDF are not kept
+los enlaces del PDF no se conservan	the links of the PDF are not kept
+el formulario no queda como se ha rellenado	the form does not end up as it was filled in
+ese valor no es para ese campo	that value is not for that field
+no hay letras para escribir ese texto en el formulario	there are no letters to write that text in the form
+quien firmó el PDF no permite cambiarlo	whoever signed the PDF does not allow changing it
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	a field of the form is not fully understood and cannot be changed without losing something
+un formulario cifrado no se puede rellenar todavía	an encrypted form cannot be filled in yet
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Timelines need a workbook that counts dates from 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	A timeline needs a field with only dates
 Todos los periodos	All Periods
