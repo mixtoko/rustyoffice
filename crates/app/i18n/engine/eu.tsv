@@ -950,3 +950,7 @@ las fórmulas se guardan como valores	formulak balio gisa gordetzen dira
 los formatos y los gráficos no se guardan	formatuak eta diagramak ez dira gordetzen
 un CSV solo guarda una hoja	CSV batek orri bakarra gordetzen du
 no hay nada que borrar	ez dago ezer ezabatzeko
+ese texto no está en el documento	testu hori ez dago dokumentuan
+selecciona lo que hay que censurar	hautatu zentsuratu beharrekoa
+no hay nada marcado para censurar	ez dago ezer zentsuratzeko markatuta
+escribe el texto que hay que censurar	idatzi zentsuratu beharreko testua

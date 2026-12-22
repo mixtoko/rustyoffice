@@ -3656,3 +3656,24 @@ Hojas elegidas	Hautatutako orriak
 Elegir todas las hojas	Hautatu orri guztiak
 Dejar de elegir varias hojas	Desautatu orriak
 {} hojas a la vez  ×	{} orri aldi berean  ×
+En un PDF normal se ve y se puede copiar.	PDF arrunt batean ikusi eta kopiatu egin daiteke.
+Exportar un PDF censurado…	Esportatu PDF zentsuratua…
+escribe el texto que hay que censurar	idatzi zentsuratu beharreko testua
+Censurar…	Zentsuratu…
+Marcar o desmarcar la selección	Markatu edo desmarkatu hautapena
+Ir a la marca siguiente	Joan hurrengo markara
+Exportar censurado	Esportatu zentsuratuta
+No se ha exportado: queda texto censurado que no se ha podido tapar	Ez da esportatu: estali ezin izan den testu zentsuratua geratzen da
+censurado	zentsuratua
+No hay nada marcado para censurar	Ez dago ezer zentsuratzeko markatuta
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Markatu gabeko irudiak: {}; inork ez du begiratu zer ikusten den haietan
+Censurar un texto	Zentsuratu testu bat
+Marcados: {}	Markatuta: {}
+Marcados: {}; puede quedar alguno más sin marcar	Markatuta: {}; baliteke gehiago geratzea markatu gabe
+Marcar un texto en todo el documento…	Markatu testu bat dokumentu osoan…
+Quitar todas las marcas	Kendu marka guztiak
+Documento censurado	Dokumentu zentsuratua
+no hay nada que exportar	ez dago ezer esportatzeko
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Abisua: dokumentuak zentsuratzeko markatutako testua du, eta PDF honetan ez da estaltzen
+Hay texto marcado para censurar	Zentsuratzeko markatutako testua dago
+Sitios tapados: {}	Estalitako tokiak: {}
