@@ -230,7 +230,7 @@ impl Editor {
             p.children.push(Child::E(r));
             return vec![p];
         }
-        let mut t = self.xml("<w:p><w:pPr><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr></w:p>");
+        let mut t = self.xml("<w:p><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr></w:p>");
         let mut r = self.xml(&format!("<w:r><w:rPr><w:b/><w:sz w:val=\"{size}\"/></w:rPr></w:r>"));
         r.children.extend(self.content(title.trim()));
         t.children.push(Child::E(r));

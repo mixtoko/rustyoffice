@@ -179,3 +179,18 @@ fn citations_and_bibliography() {
     assert_eq!(texts(&e)[0], "Según [1] y [2]");
     assert!(e.set_source((s, s), &Source::default()).is_err());
 }
+
+/// A citation goes apart from the word before it, and the heading above is the title of the list.
+#[test]
+fn a_citation_after_a_word_and_a_bibliography_under_its_heading() {
+    let heading = "<w:p><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr><w:r><w:t>Obras citadas</w:t></w:r></w:p>";
+    let mut e = editor_with(&format!("{}{heading}{}", p("Según (él"), p("Fin")));
+    let (a, b) = (nth(&e, 0), nth(&e, 2));
+    e.set_source(at(a, 0), &source("Ruiz", "Ruiz, Luis", "Zeta", "2001")).unwrap();
+    e.insert_citation(at(a, 8), &cite("Ruiz")).unwrap();
+    assert_eq!(texts(&e)[0], "Según ((Ruiz, 2001)él");
+    e.insert_citation(at(a, e.len(a)), &cite("Ruiz")).unwrap();
+    assert_eq!(texts(&e)[0], "Según ((Ruiz, 2001)él (Ruiz, 2001)");
+    e.insert_bibliography(at(b, 0), "Bibliografía").unwrap();
+    assert_eq!(texts(&e)[1..], ["Obras citadas", "Ruiz, L. (2001). Zeta.", "Fin"]);
+}

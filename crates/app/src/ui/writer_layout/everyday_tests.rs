@@ -394,3 +394,75 @@ fn an_empty_footer_offers_the_page_number() {
     b.app.key(Key::Enter, ctrl, None);
     assert_eq!(vw(&mut b).version(), v);
 }
+
+#[test]
+fn an_opened_document_has_its_cursor_at_the_start() {
+    let d = std::env::temp_dir().join(format!("rustyoffice-cursor-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let r = d.join("c.docx");
+    std::fs::write(&r, vw(&mut bench("Hola")).with_editor_mut(|e| e.bytes()).unwrap().unwrap()).unwrap();
+    let mut b = Bench::new();
+    b.app.open(r.clone());
+    b.wait();
+    // Nothing has been clicked: the menu of the page needs to know its section.
+    b.app.make(Action::FileMenu);
+    b.app.make(Action::PageMenu);
+    assert!(matches!(&b.app.menu, Some(bar::Menu { what: bar::List::Options(v), .. }) if v.len() > 10));
+    b.app.menu = None;
+    assert_eq!(vw(&mut b).editor().unwrap().author, crate::settings::user_name());
+    vw(&mut b).sign_as(" Eva ");
+    vw(&mut b).sign_as("");
+    assert_eq!(vw(&mut b).editor().unwrap().author, "Eva");
+    // And what is typed goes to the start.
+    write(&mut b, "a");
+    assert_eq!(letters(&mut b), "aHola");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn page_down_leaves_a_page_with_little_text() {
+    let mut b = bench("uno");
+    let ctrl = Mods { ctrl: true, ..Default::default() };
+    for t in ["dos", "tres"] {
+        b.app.key(Key::Enter, ctrl, None);
+        write(&mut b, t);
+    }
+    b.app.key(Key::Home, ctrl, None);
+    let ids: Vec<u32> = vw(&mut b).pages.iter().map(|g| g.texts[0].source.p).collect();
+    let mut pages = vec![];
+    for k in [Key::PageDown, Key::PageDown, Key::PageDown, Key::PageUp, Key::PageUp, Key::PageUp] {
+        b.key(k, false);
+        let p = vw(&mut b).cursor_pos().unwrap().p;
+        pages.push(ids.iter().position(|i| *i == p).unwrap());
+    }
+    assert_eq!(pages, [1, 2, 2, 1, 0, 0]);
+}
+
+#[test]
+fn a_page_format_accepted_as_it_was_changes_nothing() {
+    let mut b = bench("uno");
+    let v = vw(&mut b).version();
+    b.app.writer_layout_cmd(Am::PageFormat);
+    accept(&mut b);
+    assert_eq!(vw(&mut b).version(), v);
+    b.app.writer_layout_cmd(Am::PageFormat);
+    set(&mut b, 4, "3");
+    accept(&mut b);
+    let m = vw(&mut b).document().unwrap().sections[0].margin;
+    assert!((m[0] - 85.05).abs() < 0.1 && m[1] == 85.05, "{m:?}");
+}
+
+#[test]
+fn the_cursor_after_a_column_break_is_in_the_next_column() {
+    let mut b = bench("uno");
+    b.app.edit_word(|e, s| e.columns(s, 3));
+    for column in 1..3 {
+        b.app.edit_word(|e, s| e.column_break(s));
+        let s = vw(&mut b).document().unwrap().sections[0].clone();
+        let w = (s.width - s.margin[1] - s.margin[3] - 2. * s.column_gap) / 3.;
+        let x = vw(&mut b).cursor_point().unwrap().0;
+        assert!((x - s.margin[3] - column as f32 * (w + s.column_gap)).abs() < 1., "{x}");
+        write(&mut b, "a");
+        assert!((vw(&mut b).cursor_point().unwrap().0 - x).abs() < 12.);
+    }
+}

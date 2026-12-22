@@ -150,7 +150,7 @@ pub(super) fn generate(id: u64, p: Template, d: Arc<Data>, rows: Vec<usize>, tar
 /// Window dialogs, on their own thread.
 pub(crate) fn dialog(p: Request, em: EventSender) {
     std::thread::spawn(move || {
-        let mut d = rfd::FileDialog::new();
+        let mut d = crate::outside::FileDialog::new();
         if let Some(c) = &p.folder {
             d = d.set_directory(c);
         }

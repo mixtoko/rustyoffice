@@ -182,13 +182,15 @@ impl App {
         let num = |i: usize, what: &str| number(&d.text(i)).ok_or(trf!("{}: escribe un número", crate::lang::tr(what)));
         match &d.para {
             Target::Page(before) => {
-                use ooxml::paper::PAPERS;
+                use ooxml::paper::{paper, PAPERS};
                 let mut p = (**before).clone();
-                let (w, h) = (num(1, "Ancho")? * CM, num(2, "Alto")? * CM);
+                // What is shown is rounded: what was not touched stays exactly as it was.
+                let size = |i: usize, before: f32, what: &str| if d.text(i).trim() == cm(before) { Ok(before) } else { num(i, what).map(|v| v * CM) };
+                let (w, h) = (size(1, before.width, "Ancho")?, size(2, before.height, "Alto")?);
                 // A paper from the list wins unless the sizes were typed.
                 let typed = (w - before.width).abs() > 0.5 || (h - before.height).abs() > 0.5;
                 (p.width, p.height) = match PAPERS.get(d.selected(0)) {
-                    Some(x) if !typed => (x.1 as f32 / 20., x.2 as f32 / 20.),
+                    Some(x) if !typed && paper(before.width, before.height) != Some(d.selected(0) as u8) => (x.1 as f32 / 20., x.2 as f32 / 20.),
                     _ => (w, h),
                 };
                 let landscape = d.selected(3) == 1;
@@ -196,10 +198,10 @@ impl App {
                     (p.width, p.height) = (p.height, p.width);
                 }
                 for (k, (i, what)) in [(4, "Margen superior"), (7, "Margen derecho"), (5, "Margen inferior"), (6, "Margen izquierdo")].into_iter().enumerate() {
-                    p.margin[k] = num(i, what)? * CM;
+                    p.margin[k] = size(i, before.margin[k], what)?;
                 }
-                p.header_dist = num(8, "Encabezado")? * CM;
-                p.footer_dist = num(9, "Pie")? * CM;
+                p.header_dist = size(8, before.header_dist, "Encabezado")?;
+                p.footer_dist = size(9, before.footer_dist, "Pie")?;
                 p.page_num_format = NUMBER_FORMATS[d.selected(10).min(NUMBER_FORMATS.len() - 1)].1.to_string();
                 p.page_num_start = match d.text(11).trim() {
                     "" => None,
