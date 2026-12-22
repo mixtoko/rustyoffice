@@ -53,6 +53,86 @@ pub fn insert(parent: &mut Elem, e: Elem, order: &[&str]) {
     parent.children.insert(i, Child::E(e));
 }
 
+/// `&` that start nothing, written as they should be; `None` if there are none.
+fn loose_amps(s: &str) -> Option<String> {
+    let mut o = String::new();
+    let mut done = 0;
+    for (i, _) in s.match_indices('&') {
+        let r = &s[i + 1..];
+        let name = r.bytes().take(12).position(|c| c == b';').map_or("", |f| &r[..f]);
+        let valid = match name.strip_prefix('#') {
+            Some(n) => match n.strip_prefix('x') {
+                Some(h) => !h.is_empty() && h.bytes().all(|c| c.is_ascii_hexdigit()),
+                None => !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()),
+            },
+            None => matches!(name, "amp" | "lt" | "gt" | "quot" | "apos"),
+        };
+        if !valid {
+            o.push_str(&s[done..i]);
+            o.push_str("&amp;");
+            done = i + 1;
+        }
+    }
+    (done > 0).then(|| o + &s[done..])
+}
+
+/// What [`Tree::mend`] knows on its way down.
+struct Mender<'a> {
+    known: &'a [(&'a str, &'a str)],
+    /// Prefix of the root, that of nearly everything.
+    main: String,
+    bound: Vec<String>,
+    changed: bool,
+}
+impl Mender<'_> {
+    fn missing(&self, p: &str) -> Option<usize> {
+        if p == self.main || p == "xml" || p == "xmlns" || self.bound.iter().any(|b| b == p) {
+            return None;
+        }
+        self.known.iter().position(|k| k.0 == p)
+    }
+    fn element(&mut self, e: &mut Elem) {
+        let had = self.bound.len();
+        if e.attrs.contains("xmlns:") {
+            self.bound.extend(e.pairs().filter_map(|a| a.0.strip_prefix("xmlns:")).map(String::from));
+        }
+        let mut lacks: Vec<usize> = self.missing(e.prefix()).filter(|_| e.name.contains(':')).into_iter().collect();
+        if !e.attrs.is_empty() {
+            for (k, v) in e.pairs() {
+                lacks.extend(k.split_once(':').and_then(|k| self.missing(k.0)));
+                // Prefixes named in a value: they have to be declared too.
+                if k == "Requires" || k.ends_with(":Ignorable") {
+                    lacks.extend(v.split_ascii_whitespace().filter_map(|p| self.missing(p)));
+                }
+            }
+            if let Some(a) = loose_amps(&e.attrs) {
+                (e.attrs, self.changed) = (a.into(), true);
+            }
+        }
+        if !lacks.is_empty() {
+            let mut a = e.attrs.to_string();
+            for (_, k) in lacks.iter().enumerate().filter(|(i, k)| !lacks[..*i].contains(k)) {
+                let (p, uri) = self.known[*k];
+                a += &format!(" xmlns:{p}=\"{uri}\"");
+                self.bound.push(p.into());
+            }
+            (e.attrs, self.changed) = (a.into(), true);
+        }
+        for h in &mut e.children {
+            match h {
+                Child::E(x) => self.element(x),
+                Child::T(t) if t.starts_with("<") => {}
+                Child::T(t) => {
+                    if let Some(x) = loose_amps(t) {
+                        (*t, self.changed) = (x.into(), true);
+                    }
+                }
+            }
+        }
+        self.bound.truncate(had);
+    }
+}
+
 impl Elem {
     /// Empty element. The caller answers for the identifier not being repeated.
     pub fn new(id: u32, name: &str) -> Elem {
@@ -98,17 +178,23 @@ impl Elem {
     }
     /// Attributes as written: names with their prefix, values still escaped.
     pub fn list(&self) -> Vec<(&str, &str)> {
-        let mut v = vec![];
+        self.pairs().collect()
+    }
+    /// Whether some attribute may have this prefix; quick, to look for them in a whole document.
+    pub fn has_attrs_of(&self, prefix: &str) -> bool {
+        self.attrs.match_indices(prefix).any(|(i, p)| self.attrs[..i].ends_with(|c: char| c.is_ascii_whitespace()) && self.attrs[i + p.len()..].starts_with(':'))
+    }
+    fn pairs(&self) -> impl Iterator<Item = (&str, &str)> {
         let mut r: &str = &self.attrs;
-        while let Some(i) = r.find('=') {
+        std::iter::from_fn(move || {
+            let i = r.find('=')?;
             let k = r[..i].trim();
-            let Some(q) = r[i + 1..].find(['"', '\'']) else { break };
-            let begin = i + 1 + q + 1;
-            let Some(f) = r[begin..].find(r.as_bytes()[begin - 1] as char) else { break };
-            v.push((k, &r[begin..begin + f]));
+            let begin = i + 1 + r[i + 1..].find(['"', '\''])? + 1;
+            let f = r[begin..].find(r.as_bytes()[begin - 1] as char)?;
+            let v = &r[begin..begin + f];
             r = &r[begin + f + 1..];
-        }
-        v
+            Some((k, v))
+        })
     }
     /// By full name or, if not found, without prefix.
     pub fn attr(&self, n: &str) -> Option<String> {
@@ -321,6 +407,16 @@ impl Tree {
         self.next += 1;
         self.next - 1
     }
+    /// Makes valid what this reader forgives and others do not: prefixes used without being declared,
+    /// if they are among `known` (prefix and namespace), and `&` that start nothing. `true` if there
+    /// was something to mend.
+    pub fn mend(&mut self, known: &[(&str, &str)]) -> bool {
+        let main = self.root.prefix().to_string();
+        let declared = main.is_empty() || self.root.pairs().any(|a| a.0.strip_prefix("xmlns:") == Some(&main));
+        let mut m = Mender { known, main: if declared { main } else { String::new() }, bound: vec![], changed: false };
+        m.element(&mut self.root);
+        m.changed
+    }
     /// Identifiers from this one on are free.
     pub fn next_id(&self) -> u32 {
         self.next
@@ -385,6 +481,25 @@ mod tests {
         let c = a.root.child("c").unwrap().clone();
         let d = a.copy(&c);
         assert!(d.id != c.id && a.root.path(c.id).map(|p| a.root.at_path(&p).unwrap().id) == Some(c.id));
+    }
+    #[test]
+    fn mending() {
+        const K: &[(&str, &str)] = &[("p", "up"), ("q", "uq"), ("z", "uz")];
+        let mended = |s: &str| {
+            let mut a = Tree::read(s.as_bytes()).unwrap();
+            let r = a.mend(K);
+            assert!(!a.mend(K), "{s}");
+            (r, String::from_utf8(a.write()).unwrap())
+        };
+        // What is fine stays as it was, and so does what is not known.
+        for s in [X, "<p:a xmlns:p=\"1\"><p:b/><c q:d=\"1\" xmlns:q=\"2\"><q:e/></c></p:a>", "<a><n:b n:c=\"\"/>&#38;&#x26;&amp;<![CDATA[a & b]]><!-- & --></a>"] {
+            assert_eq!(mended(s), (false, s.to_string()));
+        }
+        // Each where it is used, and not again inside.
+        assert_eq!(mended("<a><p:b><p:c/></p:b><p:b/><d q:e=\"1\"/></a>").1, "<a><p:b xmlns:p=\"up\"><p:c/></p:b><p:b xmlns:p=\"up\"/><d q:e=\"1\" xmlns:q=\"uq\"/></a>");
+        assert_eq!(mended("<p:a><p:b/></p:a>").1, "<p:a xmlns:p=\"up\"><p:b/></p:a>");
+        assert_eq!(mended("<a xmlns:q=\"uq\" q:Ignorable=\"p q\"><b Requires=\"z\"/></a>").1, "<a xmlns:q=\"uq\" q:Ignorable=\"p q\" xmlns:p=\"up\"><b Requires=\"z\" xmlns:z=\"uz\"/></a>");
+        assert_eq!(mended("<a b='&x'>R&D &amp; &nbsp; & &#; ñ&</a>").1, "<a b='&amp;x'>R&amp;D &amp; &amp;nbsp; &amp; &amp;#; ñ&amp;</a>");
     }
     #[test]
     fn garbage() {

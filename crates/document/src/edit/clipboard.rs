@@ -179,7 +179,8 @@ impl Editor {
             let p = self.e("p", &[]);
             elems.push(p);
         }
-        self.paste(sel, &Clip(elems))
+        // The links have been written as those of the document.
+        self.paste(sel, &Clip(elems, self.part.clone()))
     }
     /// The selection as HTML, to paste it with format in other applications.
     pub fn html_of(&self, sel: Selection) -> String {

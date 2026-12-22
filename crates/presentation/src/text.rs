@@ -288,6 +288,8 @@ impl Slide<'_, '_> {
             }
             let mut l = self.letter(rpr, h, &lvl, own_items, scale.0);
             l.run = ri as u32;
+            // How many are drawn for each letter: `ß` in capitals is two.
+            let many: Vec<usize> = if edit && l.caps > 0 { t.chars().map(|c| c.to_uppercase().count()).collect() } else { vec![] };
             // Which letters are drawn as small capitals.
             let mut low: Vec<bool> = vec![];
             if l.caps == 2 {
@@ -299,8 +301,9 @@ impl Slide<'_, '_> {
             t = t.chars().map(document::symbol).collect();
             let small = (l.caps == 2).then(|| Char { size: l.size * SMALL, small: true, ..l.clone() });
             let k = letters.len();
-            // Byte of each letter of the original, in case its length changes when drawn.
-            let offs: Vec<usize> = if edit { original.char_indices().map(|c| c.0).chain([original.len()]).collect() } else { vec![] };
+            // Byte of the original for each letter drawn: its length may change.
+            let each = original.char_indices().enumerate().flat_map(|(n, (b, _))| std::iter::repeat_n(b, many.get(n).copied().unwrap_or(1)));
+            let offs: Vec<usize> = if edit { each.chain([original.len()]).collect() } else { vec![] };
             let en = |c: usize| base + offs.get(c).or(offs.last()).copied().unwrap_or(0);
             let mut c = 0;
             for (i, q) in t.split('\t').enumerate() {
@@ -755,9 +758,11 @@ impl Paragraph {
             let Piece::Word { mut begin, mut end, .. } = self.pieces[k] else { continue };
             if let Some(p) = seen {
                 t = text[p.part.0..p.part.1].to_string();
-                // In capitals the text may not measure the same: then it is all one place.
-                if text.len() == end - begin {
-                    (begin, end) = (begin + p.part.0, begin + p.part.1);
+                // In capitals there may not be as many letters: then it is all one place.
+                let whole = self.logical.get(begin..end).unwrap_or("");
+                if text.chars().count() == whole.chars().count() {
+                    let at = |b: usize| begin + whole.char_indices().nth(text[..b].chars().count()).map_or(whole.len(), |c| c.0);
+                    (begin, end) = (at(p.part.0), at(p.part.1));
                 }
             }
             // Consecutive text of the same run is drawn at once.
