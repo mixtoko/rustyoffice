@@ -312,7 +312,7 @@ const FEATURES: &[Feature] = &[
         e.title_page(s, true)?;
         e.even_and_odd_headers(s, true).map(drop)
     }),
-    ("header-picture", &[("<draw:image", 1)], &["Logotipo"], |e| {
+    ("header-picture", &[("<draw:image", 1)], &["Cabecera con logotipo"], |e| {
         let s = line(e, "Con logotipo")?;
         e.set_header_text(s, false, &HeaderText { zones: ["Cabecera con logotipo".into(), String::new(), String::new()], more: false })?;
         let mut p = 0;
