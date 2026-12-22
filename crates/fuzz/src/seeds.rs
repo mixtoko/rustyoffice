@@ -623,7 +623,7 @@ pub fn links() -> Vec<Vec<u8>> {
     if let Ok(t) = l.asked_of(0).take(&other) {
         let _ = e.update_books(&mut l, vec![(0, None, t)]);
     }
-    if let Ok(b) = render::image_write::png(&[90; 4 * 2 * 3], 4, 2, image::ExtendedColorType::Rgb8) {
+    if let Some(b) = render::image_write::png(&[90; 4 * 2 * 3], 4, 2, image::ExtendedColorType::Rgb8) {
         let logo = |w| spreadsheet::logos::Logo { data: b.clone().into(), size: (w, w / 2.) };
         let _ = e.headers_with_logos(&mut l, 0, ("&L&G Casa".into(), "&P&R&G".into()), None, None, vec![(0, logo(40.)), (5, logo(20.))]);
     }
