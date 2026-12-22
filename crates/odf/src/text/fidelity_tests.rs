@@ -251,3 +251,116 @@ fn frames_on_the_page_stay_apart() {
     // Neither box holds the other.
     assert!(boxes.iter().all(|b| b[..b.find("</w:txbxContent>").unwrap()].matches("Primero").count() + b[..b.find("</w:txbxContent>").unwrap()].matches("Segundo").count() == 1));
 }
+
+/// LibreOffice shows the text of a placeholder on screen and leaves its gap when it prints.
+#[test]
+fn placeholders_are_for_the_screen_and_survive() {
+    let b = odt("", "", r#"<text:p>Dear <text:placeholder text:placeholder-type="text" text:description="Who &amp; co">&lt;name&gt;</text:placeholder>, hello</text:p>"#, "");
+    let docx = to_docx(&b).unwrap().bytes;
+    let d = open(&docx);
+    let mut v = vec![];
+    document::paragraphs(&d.sections[0].blocks, &mut |p| v.extend(p.chunks.iter().map(|c| (c.prop.screen_only, format!("{:?}", c.content)))));
+    assert_eq!(v.iter().filter(|c| c.0).count(), 1, "{v:?}");
+    assert!(v.iter().any(|c| c.0 && c.1.contains("<name>")), "{v:?}");
+    let back = part(&from_docx(&docx).unwrap().bytes, "content.xml");
+    assert!(back.contains(r#"<text:placeholder text:placeholder-type="text" text:description="Who &amp; co">&lt;name&gt;</text:placeholder>"#), "{back}");
+}
+
+/// The "click here" of Word's templates has its text in the instruction, without a result.
+#[test]
+fn macro_buttons_show_their_text() {
+    let mut q = ooxml::Package::from_bytes(to_docx(&odt("", "", "<text:p>x</text:p>", "")).unwrap().bytes).unwrap();
+    let x = part(&q.write().unwrap(), "word/document.xml");
+    let i = x.find("<w:p>").or_else(|| x.find("<w:p ")).unwrap();
+    let extra = r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> MACROBUTTON NoMacro [Click here] </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;
+    q.set("word/document.xml", format!("{}{extra}{}", &x[..i], &x[i..]).into_bytes());
+    let b = q.write().unwrap();
+    let mut s = String::new();
+    document::paragraphs(&open(&b).sections[0].blocks, &mut |p| s += &p.text());
+    assert!(s.starts_with("[Click here]"), "{s}");
+    assert!(part(&from_docx(&b).unwrap().bytes, "content.xml").contains("[Click here]"));
+}
+
+/// Three equal columns were written adding up to 65536, which closes LibreOffice.
+#[test]
+fn relative_column_widths_add_up_to_what_libreoffice_can_hold() {
+    for n in 2..9usize {
+        for w in [100f32, 163.4, 241.93, 77.7] {
+            let p = super::model::Page { col_widths: (0..n).map(|i| (w, if i + 1 == n { 0. } else { 22.7 })).collect(), ..Default::default() };
+            let x = typography::odt_columns_xml(&p);
+            let v: Vec<u32> = x.split("rel-width=\"").skip(1).map(|r| r.split('*').next().unwrap().parse().unwrap()).collect();
+            assert!(v.len() == n && v.iter().sum::<u32>() == 65535 && v.iter().all(|r| *r > 0), "{v:?}");
+        }
+    }
+}
+
+/// A table as wide as a share of the text, whose columns only say their proportion.
+#[test]
+fn columns_with_only_a_proportion_keep_it() {
+    let auto = r#"<style:style style:name="T" style:family="table"><style:table-properties style:rel-width="50%"/></style:style><style:style style:name="T.A" style:family="table-column"><style:table-column-properties style:rel-column-width="100*"/></style:style><style:style style:name="T.B" style:family="table-column"><style:table-column-properties style:rel-column-width="300*"/></style:style>"#;
+    let body = r#"<table:table table:style-name="T"><table:table-column table:style-name="T.A"/><table:table-column table:style-name="T.B"/><table:table-row><table:table-cell><text:p>a</text:p></table:table-cell><table:table-cell><text:p>b</text:p></table:table-cell></table:table-row></table:table>"#;
+    let d = open(&to_docx(&odt(auto, "", body, "")).unwrap().bytes);
+    let s = &d.sections[0];
+    let t = s.blocks.iter().find_map(|b| if let document::Block::Table(t) = b { Some(t) } else { None }).unwrap();
+    let text = s.width - s.margin[1] - s.margin[3];
+    assert!((t.grid[1] / t.grid[0] - 3.).abs() < 0.02 && (t.grid.iter().sum::<f32>() - text / 2.).abs() < 2., "{:?} {text}", t.grid);
+}
+
+/// The heading of the page in a header, there and back.
+#[test]
+fn chapter_fields_survive() {
+    let p = r#"<text:p>x<text:chapter text:display="name" text:outline-level="1">One</text:chapter></text:p>"#;
+    let x = to_docx(&odt("", "", p, "")).unwrap().bytes;
+    let d = open(&x);
+    assert!(d.shows_headings);
+    let back = from_docx(&x).unwrap().bytes;
+    let mut q = ooxml::Package::from_bytes(back).unwrap();
+    let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    assert!(c.contains(r#"<text:chapter text:display="name" text:outline-level="1">One</text:chapter>"#), "{c}");
+}
+
+/// A contract: the clauses under each heading are in the list of the headings, whose numbers have
+/// their own format. The list was written only as the numbering of the outline, so the clauses
+/// were left with bullets, and the numbers with the format of the text.
+#[test]
+fn clauses_numbered_with_their_headings_stay_so() {
+    let label = r#"<style:style style:name="L" style:family="text"><style:text-properties fo:font-weight="bold" fo:text-transform="uppercase"/></style:style>"#;
+    let levels = r#"<text:list-level-style-number text:level="1" text:style-name="L" style:num-prefix="Clause " style:num-suffix="." style:num-format="1"/><text:list-level-style-number text:level="2" style:num-format="1" text:display-levels="2"/>"#;
+    let styles = format!(r#"{label}<text:list-style style:name="N">{levels}</text:list-style><style:style style:name="H1" style:family="paragraph" style:default-outline-level="1" style:list-style-name="N"/><style:style style:name="C2" style:family="paragraph" style:parent-style-name="Standard" style:list-style-name="N" style:list-level="2"/>"#);
+    let body = r#"<text:list text:style-name="N"><text:list-item><text:h text:style-name="H1" text:outline-level="1">One</text:h><text:list><text:list-item><text:p text:style-name="C2">a</text:p></text:list-item></text:list></text:list-item></text:list>"#;
+    let mut b = to_docx(&odt(&styles, "", body, "")).unwrap().bytes;
+    for _ in 0..2 {
+        let d = open(&b);
+        let v: Vec<_> = d.sections[0].blocks.iter().filter_map(|b| if let document::Block::Paragraph(p) = b { p.mark.as_ref() } else { None }).collect();
+        assert_eq!(v.iter().map(|m| (m.text.as_str(), m.prop.bold, m.prop.caps)).collect::<Vec<_>>(), [("Clause 1.", true, true), ("1.1", false, false)]);
+        let o = from_docx(&b).unwrap().bytes;
+        let s = part(&o, "styles.xml");
+        let c = part(&o, "content.xml");
+        let list = c.split("<text:list ").nth(1).unwrap().split("text:style-name=\"").nth(1).unwrap().split('"').next().unwrap();
+        assert!(s.contains(&format!("<text:list-style style:name=\"{list}\">")) && s.contains("style:list-level=\"2\""), "{s}");
+        assert_eq!(s.matches("style:name=\"Number_5f_label_5f_").count(), 1, "{s}");
+        b = to_docx(&o).unwrap().bytes;
+    }
+}
+
+/// The room above and below a table, there and back.
+#[test]
+fn the_room_around_a_table_survives() {
+    let auto = r#"<style:style style:name="T" style:family="table"><style:table-properties style:width="8cm" table:align="center" fo:margin-top="6pt" fo:margin-bottom="9pt"/></style:style>"#;
+    let body = r#"<text:p>x</text:p><table:table table:style-name="T"><table:table-column/><table:table-row><table:table-cell><text:p>a</text:p></table:table-cell></table:table-row></table:table>"#;
+    let b = to_docx(&odt("", auto, body, "")).unwrap().bytes;
+    let space = open(&b).sections[0].blocks.iter().find_map(|b| if let document::Block::Table(t) = b { Some(t.space) } else { None });
+    assert_eq!(space, Some([6., 9.]));
+    let c = part(&from_docx(&b).unwrap().bytes, "content.xml");
+    assert!(c.contains("fo:margin-top=\"6pt\" fo:margin-bottom=\"9pt\""), "{c}");
+}
+
+/// A flat file that says nothing of kerning has it, and one in a package does not.
+#[test]
+fn flat_documents_kern_their_letters() {
+    let ns = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0""#;
+    let flat = |more: &str| format!(r#"<office:document {ns} office:mimetype="application/vnd.oasis.opendocument.text"><office:styles><style:default-style style:family="paragraph"><style:text-properties fo:font-size="12pt"{more}/></style:default-style></office:styles><office:body><office:text><text:p>AVA</text:p></office:text></office:body></office:document>"#);
+    let kerned = |b: &[u8]| part(&from_docx(&to_docx(b).unwrap().bytes).unwrap().bytes, "styles.xml").contains("style:letter-kerning=\"true\"");
+    assert!(kerned(flat("").as_bytes()) && !kerned(flat(" style:letter-kerning=\"false\"").as_bytes()));
+    assert!(!kerned(&odt("", "", "<text:p>AVA</text:p>", "")));
+}

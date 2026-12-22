@@ -46,7 +46,43 @@ pub(crate) fn write_breaks(a: &mut Tree, pre: &str, (rows, cols): &(Vec<u32>, Ve
     }
 }
 
+/// How the pages of a sheet look, besides their size.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct PageLook {
+    pub gridlines: bool,
+    pub headings: bool,
+    /// Across and down the page.
+    pub centered: (bool, bool),
+    /// Pages go to the right first, and then down.
+    pub across: bool,
+    pub first_page: Option<u32>,
+}
+/// Size and repeated rows and columns, as [`Editor::fit_to_pages`] and [`Editor::print_titles`] take them.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct PageSize {
+    pub fit: Option<(u32, u32)>,
+    pub scale: f32,
+    pub rows: Option<(u32, u32)>,
+    pub cols: Option<(u32, u32)>,
+}
+
 impl Editor {
+    /// All that the sheet printing dialog changes, in one step.
+    pub fn set_pages(&mut self, l: &mut Workbook, i: usize, size: PageSize, look: PageLook) -> R<()> {
+        if look.first_page.is_some_and(|n| n == 0 || n > 9_999) {
+            return Err("El número de la primera página va de 1 a 9999".into());
+        }
+        self.whole(l, (i, crate::Range::single(0, 0)), |s, l| {
+            s.unrecorded(|s| {
+                s.fit_to_pages(l, i, size.fit, size.scale)?;
+                s.print_titles(l, i, size.rows, size.cols)
+            })?;
+            let p = &mut Arc::make_mut(&mut l.sheets[i]).print;
+            (p.gridlines, p.headings, p.centered, p.across, p.first_page) = (look.gridlines, look.headings, look.centered, look.across, look.first_page);
+            s.k[i].print = true;
+            Ok(())
+        })
+    }
     /// Fits the printout in `fit` pages wide and tall (zero is any number), or prints it
     /// at `scale` (1 is actual size).
     pub fn fit_to_pages(&mut self, l: &mut Workbook, i: usize, fit: Option<(u32, u32)>, scale: f32) -> R<()> {

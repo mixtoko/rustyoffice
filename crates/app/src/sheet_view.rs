@@ -37,6 +37,8 @@ pub struct SheetView {
     pub idx: usize,
     est: Vec<State>,
     pub matches: Vec<(u32, u32)>,
+    /// Texts, numbers and formulas each in a colour of its own.
+    pub colors: bool,
     pub which: usize,
     area: Rect,
     e: f32,
@@ -45,6 +47,8 @@ pub struct SheetView {
     slicers: slicers::Slicers,
     /// Conditional formatting already computed for the current sheet.
     effects: CondFormats,
+    /// What the formulas of that formatting look up, for as long as the workbook is the same.
+    lookups: spreadsheet::eval::Cache,
     /// Some conditional formatting is still to be computed: a repaint is needed.
     pub partial: bool,
     /// Ranges marked with a dashed outline: what was copied and the reference being typed.
@@ -79,6 +83,7 @@ pub struct SheetView {
 /// Side of an object's resize handle.
 const HANDLE_SIZE: f32 = 9.;
 mod paper;
+pub mod pages;
 mod outline;
 mod zoom;
 pub use outline::OutlineButton;
@@ -139,7 +144,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, est, matches: vec![], which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), effects: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, est, matches: vec![], colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -179,7 +184,7 @@ impl SheetView {
         self.edited = false;
         self.selected = None;
         self.marks.clear();
-        self.effects.clear();
+        self.forget_effects();
         for (i, a) in before.into_iter().enumerate() {
             if !a {
                 self.restore_position(i);
@@ -187,6 +192,11 @@ impl SheetView {
         }
         self.charts.clear();
         self.slicers.changed();
+    }
+    /// The cells have changed, or are those of another sheet.
+    fn forget_effects(&mut self) {
+        self.effects.clear();
+        self.lookups = Default::default();
     }
     /// Sheet names, for `after_edit`.
     pub fn names(&self) -> Vec<String> {
@@ -198,7 +208,7 @@ impl SheetView {
         self.selected = None;
         self.overlay.invalidate();
         self.overlay.arrows.clear();
-        self.effects.clear();
+        self.forget_effects();
         self.charts.clear();
         self.slicers.changed();
         let now = self.names();
@@ -331,6 +341,18 @@ impl SheetView {
             s.others.clear();
         }
     }
+    /// Several ranges at once, from the first one.
+    pub fn choose_all(&mut self, mut v: Vec<Range>) {
+        if v.is_empty() {
+            return;
+        }
+        let first = v.remove(0);
+        self.choose(first);
+        if let Some(s) = self.est.get_mut(self.idx) {
+            s.others = v;
+        }
+        self.focus();
+    }
     pub fn sheet(&self) -> Option<Arc<Sheet>> {
         self.workbook.sheets.get(self.idx).cloned()
     }
@@ -339,7 +361,7 @@ impl SheetView {
             self.idx = i;
             self.selected = None;
             self.overlay.invalidate();
-            self.effects.clear();
+            self.forget_effects();
             self.charts.clear();
             self.slicers.changed();
         }
@@ -368,7 +390,10 @@ impl SheetView {
         let z = self.zoom();
         let digits = (h.height.index(self.est[self.idx].y + self.area[3] as f64 / z as f64 + h.height.pos(h.frozen.0), MAX_ROWS) + 1).to_string().len().max(3);
         let margin = outline::margin(h, z);
-        let header = ((digits as f32 * 7.5 + 12.) * z.max(0.7) + margin.0, 20. * z.max(0.7) + margin.1);
+        let mut header = ((digits as f32 * 7.5 + 12.) * z.max(0.7) + margin.0, 20. * z.max(0.7) + margin.1);
+        if !h.headers {
+            header = margin;
+        }
         let mut frozen = h.frozen;
         let mut fixed = ((h.width.pos(frozen.1) * z as f64) as f32, (h.height.pos(frozen.0) * z as f64) as f32);
         // Frozen panes that fill the window would make the rest impossible to see.
@@ -481,7 +506,9 @@ impl SheetView {
             let y = oy + g.fixed.1;
             o.push(Command::Rect { x: ax, y: y - 1. / e, w: aw, h: 1. / e, color: 0x9AA0A6 });
         }
-        self.headers(&g, &s, [&ff, &mf], [&fc, &mc], &x_of, &y_of, f, &mut o, t);
+        if h.headers {
+            self.headers(&g, &s, [&ff, &mf], [&fc, &mc], &x_of, &y_of, f, &mut o, t);
+        }
         self.paint_outline(&h, &g, [&ff, &mf], [&fc, &mc], &x_of, &y_of, f, &mut o, t);
         o.push(Command::EndClip);
         self.partial |= self.spell.is_missing();
@@ -569,6 +596,7 @@ impl SheetView {
         // A rule may look at thousands of cells: what is computed is kept, and what there is no time
         // to compute in this frame is left for the next one.
         let (done, is_missing) = (RefCell::new(std::mem::take(&mut self.effects)), StdCell::new(false));
+        let lookups = std::mem::take(&mut self.lookups);
         let start = Instant::now();
         let effect = |f: u32, c: u32| {
             if h.conditional.is_empty() {
@@ -581,7 +609,7 @@ impl SheetView {
                 is_missing.set(true);
                 return None;
             }
-            let e = spreadsheet::conditional::effect(&l, h, f, c);
+            let e = spreadsheet::conditional::effect_with(&l, h, f, c, Some(&lookups));
             done.borrow_mut().insert((f, c), e.clone());
             e
         };
@@ -705,6 +733,7 @@ impl SheetView {
             }
         }
         self.effects = done.into_inner();
+        self.lookups = lookups;
         self.partial |= is_missing.get();
         // Search results.
         let a = self.matches.partition_point(|x| x.0 < vis.f0);
@@ -817,7 +846,7 @@ impl SheetView {
             tc = spreadsheet::CellText { formatted: ooxml::format::Formatted { text: l.edit_text(h, fi, c.col as u32), ..Default::default() }, align: HAlign::Left, number: None };
         }
         let mut text = tc.formatted.text;
-        if text.is_empty() {
+        if text.is_empty() || !h.zeros && tc.number == Some(0.) {
             return;
         }
         if ef.as_ref().is_some_and(|e| e.no_value) {
@@ -826,6 +855,13 @@ impl SheetView {
         let dxf = ef.map(|e| e.dxf);
         let tab = table(l, h, fi, c.col as u32);
         let color = tc.formatted.color.or(dxf.as_ref().and_then(|d| d.color)).or(fu.color.filter(|c| *c != 0 || tab.is_none())).or(tab.as_ref().and_then(|t| t.color)).unwrap_or(0);
+        // As LibreOffice does: formulas in green, numbers in blue and the rest in black.
+        let color = match () {
+            _ if !self.colors || self.paper => color,
+            _ if c.formula => 0x006400,
+            _ if tc.number.is_some() => 0x0000FF,
+            _ => 0,
+        };
         let pt = |p: f32| p * 96. / 72. * z;
         let bold = dxf.as_ref().and_then(|d| d.bold).unwrap_or(fu.bold || tab.is_some_and(|t| t.bold));
         let italic = dxf.as_ref().and_then(|d| d.italic).unwrap_or(fu.italic);

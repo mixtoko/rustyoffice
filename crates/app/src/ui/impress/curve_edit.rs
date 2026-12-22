@@ -33,6 +33,9 @@ pub(in crate::ui) enum CurveCmd {
     Combine(u8),
     /// The width, the height or both of the first shape chosen.
     SameSize(bool, bool),
+    /// Each segment a line of its own, and lines joined end to end.
+    Apart,
+    Together,
 }
 pub(super) const PENS: [&str; 3] = ["Curva", "Polígono", "Polilínea"];
 const COMBINE: [(&str, BoolOp); 4] = [("Unir", BoolOp::Merge), ("Restar", BoolOp::Subtract), ("Intersecar", BoolOp::Intersect), ("Combinar", BoolOp::Combine)];
@@ -336,6 +339,17 @@ impl App {
                     Ok(())
                 });
             }
+            CurveCmd::Apart | CurveCmd::Together => {
+                if ids.is_empty() {
+                    return self.notify("Elige antes una forma");
+                }
+                self.with_slides(|v, _| {
+                    v.leave_text();
+                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
+                    v.sel = if c == CurveCmd::Apart { e.split_lines(v.current, &ids)? } else { vec![e.join_lines(v.current, &ids)?] };
+                    Ok(())
+                });
+            }
             CurveCmd::SameSize(w, h) => {
                 if ids.len() < 2 {
                     return self.notify("Elige dos formas o más");
@@ -389,7 +403,7 @@ impl App {
     fn curve_items(&mut self) -> Vec<bar::Choice> {
         let on = self.slides().is_some_and(|v| v.editing_points());
         let mut v: Vec<bar::Choice> = PENS.iter().enumerate().map(|(k, n)| op(*n, "", curve(CurveCmd::Pen(k as u8)))).collect();
-        v.extend([rule(), op(if on { "Terminar de editar puntos" } else { "Editar puntos" }, "F8", curve(CurveCmd::Points)), op("Convertir en curva", "", curve(CurveCmd::ToCurve)), rule()]);
+        v.extend([rule(), op(if on { "Terminar de editar puntos" } else { "Editar puntos" }, "F8", curve(CurveCmd::Points)), op("Convertir en curva", "", curve(CurveCmd::ToCurve)), op("Dividir en líneas", "", curve(CurveCmd::Apart)), op("Conectar líneas", "", curve(CurveCmd::Together)), rule()]);
         v.extend(COMBINE.iter().enumerate().map(|(k, n)| op(n.0, "", curve(CurveCmd::Combine(k as u8)))));
         v
     }
@@ -623,7 +637,7 @@ impl App {
         v.sync_points();
         let grid = v.grid();
         let Some(p) = &mut v.extra.curves.points else { return false };
-        let step = if m.alt || m.ctrl { 1. } else if grid { stroke::GRID as f64 } else { 7.2 };
+        let step = if m.alt || m.ctrl { 1. } else if grid { units::grid_step() as f64 } else { 7.2 };
         let d = match k {
             Key::Left => (-step, 0.),
             Key::Right => (step, 0.),

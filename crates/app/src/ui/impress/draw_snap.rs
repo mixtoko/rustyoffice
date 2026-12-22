@@ -1,5 +1,5 @@
 //! While moving shapes their edges and centres snap to the grid, to the guides, or to those of
-//! the other shapes and of the page, with a line where they meet; and, in RustyDraw, rulers in centimetres along the top and
+//! the other shapes and of the page, with a line where they meet; and, in RustyDraw, rulers (centimetres or inches) along the top and
 //! the left of the canvas, marking the extent of the chosen shapes.
 use super::*;
 use presentation::edit::Guide;
@@ -36,6 +36,8 @@ pub(in crate::ui) enum SnapCmd {
     /// A new guide in the middle of the page; vertical or not.
     Add(bool),
     Clear,
+    /// How far apart the dots of the grid are.
+    Step,
 }
 fn order(c: SnapCmd) -> Action {
     obj(OpO::Snap(c))
@@ -58,6 +60,7 @@ pub(in crate::ui) fn items(v: &SlidesView) -> Vec<bar::Choice> {
     let check = |on: bool, n: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(n));
     let mut o = vec![
         op(check(s.grid, "Ajustar a la rejilla"), "", order(SnapCmd::Grid)),
+        op("Distancia de la rejilla…", "", order(SnapCmd::Step)),
         op(check(s.shapes, "Ajustar a las formas"), "", order(SnapCmd::Shapes)),
         op(check(!s.hide_guides, "Guías"), "", order(SnapCmd::Guides)),
         op("Guía vertical nueva", "", order(SnapCmd::Add(true))),
@@ -98,6 +101,7 @@ impl App {
                 self.put_guides(g);
             }
             SnapCmd::Clear => self.put_guides(vec![]),
+            SnapCmd::Step => self.open_grid_step(),
         }
     }
     fn put_guides(&mut self, g: Vec<Guide>) {
@@ -198,7 +202,8 @@ impl SlidesView {
         }
         let s = self.position;
         let (sw, sh) = self.sizes();
-        let step = stroke::GRID * (8. / (stroke::GRID * s.k)).max(1.).ceil();
+        let step = units::grid_step();
+        let step = step * (8. / (step * s.k)).max(1.).ceil();
         let l = s.canvas;
         let (i0, i1) = (((l[0] - s.ox) / s.k / step).floor().max(0.) as i32, ((l[0] + l[2] - s.ox) / s.k / step).ceil().min(sw / step) as i32);
         let (j0, j1) = (((l[1] - s.oy) / s.k / step).floor().max(0.) as i32, ((l[1] + l[3] - s.oy) / s.k / step).ceil().min(sh / step) as i32);
@@ -267,9 +272,9 @@ impl SlidesView {
         }
         o.push(Command::Rect { x: lx, y: ly + RULER - 1., w: lw, h: 1., color: t.line });
         o.push(Command::Rect { x: lx + RULER - 1., y: ly, w: 1., h: lh, color: t.line });
-        // Numbers every 1, 2, 5 or 10 cm, never closer than 36 pixels; ticks every centimetre
+        // Numbers every 1, 2, 5 or 10 cm, never closer than 36 pixels; ticks every one
         // (or every number) if they are at least 5 pixels apart.
-        let cm = PT_CM * s.k;
+        let cm = units::unit().points() * s.k;
         let step = [1., 2., 5., 10., 20., 50.].into_iter().find(|p| p * cm >= 36.).unwrap_or(100.);
         let minor = if cm >= 5. { 1. } else { step };
         let face = f.find("Carlito", false, false);

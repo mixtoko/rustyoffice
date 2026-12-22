@@ -43,6 +43,7 @@ pub(super) fn transform(cmds: &[Command], f: &dyn Fn((f32, f32)) -> (f32, f32), 
                 Command::Clip { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs() }
             }
             Command::EndClip => Command::EndClip,
+            Command::ScreenOnly(on) => Command::ScreenOnly(*on),
         })
         .collect()
 }

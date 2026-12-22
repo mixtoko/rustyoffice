@@ -362,7 +362,6 @@ Hoja desprotegida	Tabelle ungeschützt
 Hoja protegida: las celdas bloqueadas no se pueden cambiar	Tabelle geschützt: Gesperrte Zellen können nicht geändert werden
 Incremento  	Schrittweite  
 Juntar los separadores seguidos	Feldtrennzeichen zusammenfassen
-La copia no lleva gráficos, imágenes, comentarios ni tablas	Die Kopie enthält keine Diagramme, Bilder, Kommentare oder Tabellen
 La primera fila es el encabezado	Bereich enthält Spaltenbeschriftungen
 Lineal	Linear
 Lo de la derecha de la columna se sobrescribe.	Was rechts von der Spalte steht, wird überschrieben.
@@ -3406,6 +3405,74 @@ Pon el cursor dentro de una tabla	Setzen Sie den Cursor in eine Tabelle
 Rango	Bereich
 Total de «{}»	Summe von „{}“
 Gráfico dinámico	PivotChart
+Más órdenes de celdas	Weitere Zellbefehle
+1 celda no cumple su validación: está seleccionada	1 Zelle erfüllt ihre Gültigkeit nicht: Sie ist ausgewählt
+1 fórmula convertida en valor	1 Formel in einen Wert umgewandelt
+Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Etwas ist nicht mit den Tabellen gekommen: Diagramme, Bilder, Tabellenbereiche oder Formeln, die andere Tabellen dieser Mappe verwenden (ihr Ergebnis ist da)
+Borrar parte del contenido…	Teil des Inhalts löschen…
+Con decimales	Mit Dezimalstellen
+Con la columna de la derecha	Aus der rechten Spalte
+Con la columna de la izquierda	Aus der linken Spalte
+Con la fila de abajo	Aus der unteren Zeile
+Con la fila de arriba	Aus der oberen Zeile
+Con sus fórmulas y formatos, detrás de la hoja actual.	Mit ihren Formeln und Formaten, hinter der aktuellen Tabelle.
+Convertir fórmulas en valores	Formeln in Werte umwandeln
+Crear nombres con los títulos	Namen aus Beschriftungen erstellen
+Crear nombres con los títulos…	Namen aus Beschriftungen erstellen…
+Desordenar las filas	Zeilen mischen
+Destacar valores	Werte hervorheben
+Distribución normal	Normalverteilung
+Eliminar todos los comentarios	Alle Kommentare löschen
+Encabezados de filas y columnas	Zeilen- und Spaltenköpfe
+Enteros	Ganze Zahlen
+Fechas y horas	Datum und Uhrzeit
+Formatos	Formate
+Fórmulas	Formeln
+La hoja no tiene validación de datos	Die Tabelle hat keine Datengültigkeit
+Las primeras {} celdas que no cumplen su validación están seleccionadas	Die ersten {} Zellen, die ihre Gültigkeit nicht erfüllen, sind ausgewählt
+Líneas de la cuadrícula	Gitterlinien
+Mostrar todos los comentarios	Alle Kommentare anzeigen
+No hay fórmulas en la selección	Die Auswahl enthält keine Formeln
+Nombres creados: {}	Erstellte Namen: {}
+Números al azar	Zufallszahlen
+Números al azar…	Zufallszahlen…
+Ocultar todos los comentarios	Alle Kommentare ausblenden
+Se escriben como valores: no cambian al recalcular.	Sie werden als Werte geschrieben und ändern sich beim Neuberechnen nicht.
+Selecciona varias filas con datos	Wählen Sie mehrere Zeilen mit Daten aus
+Seleccionar los datos no válidos	Ungültige Daten auswählen
+Son demasiadas celdas: no se han podido mirar todas	Es sind zu viele Zellen: Nicht alle konnten geprüft werden
+Todas las hojas	Alle Tabellen
+Todos los datos cumplen su validación	Alle Daten erfüllen ihre Gültigkeit
+Vacío: todos	Leer: alle
+Valores cero	Nullwerte
+{} celdas no cumplen su validación: están seleccionadas	{} Zellen erfüllen ihre Gültigkeit nicht: Sie sind ausgewählt
+{} fórmulas convertidas en valores	{} Formeln in Werte umgewandelt
+Cuántas	Anzahl
+De 0 a 1	Von 0 bis 1
+Factor de suavizado	Glättungsfaktor
+Muestra de las filas	Stichprobe der Zeilen
+Prueba ji cuadrado de independencia	Chi-Quadrat-Unabhängigkeitstest
+Prueba z de dos medias	z-Test zweier Mittelwerte
+Se toma	Auswählen
+Suavizado exponencial	Exponentielle Glättung
+Una cantidad al azar	Eine zufällige Anzahl
+Una de cada tantas	Jede soundsovielte
+Vacío: la de los datos	Leer: die der Daten
+Varianza de la primera	Varianz der ersten
+Varianza de la segunda	Varianz der zweiten
+Insertar hojas de un archivo…	Tabellen aus Datei einfügen…
+La copia no lleva las tablas, las segmentaciones ni los controles	Die Kopie enthält keine Tabellenbereiche, Datenschnitte oder Steuerelemente
+Centrar en la página a lo alto	Vertikal auf der Seite zentrieren
+Centrar en la página a lo ancho	Horizontal auf der Seite zentrieren
+Hacia abajo y luego a la derecha	Nach unten, dann nach rechts
+Hacia la derecha y luego abajo	Nach rechts, dann nach unten
+Imprimir los encabezados de filas y columnas	Zeilen- und Spaltenköpfe drucken
+Número de la primera página	Nummer der ersten Seite
+Orden de las páginas	Seitenreihenfolge
+vacío: la que siga	leer: die folgende
+Insertar hojas de un archivo	Tabellen aus Datei einfügen
+Insertar un nombre…	Einen Namen einfügen…
+El libro no tiene nombres	Die Mappe hat keine Namen
 Bajar el párrafo	Absatz nach unten verschieben
 Ir a la página	Gehe zu Seite
 Subir el párrafo	Absatz nach oben verschieben
@@ -3421,7 +3488,6 @@ Contar palabras…	Wörter zählen…
 Distinguir mayúsculas	Groß-/Kleinschreibung beachten
 Dónde	Wo
 El del documento	Die des Dokuments
-Eliminar todos los comentarios	Alle Kommentare löschen
 Escribe un número de 1 a {}	Geben Sie eine Zahl von 1 bis {} ein
 Esta imagen no se puede guardar	Dieses Bild kann nicht gespeichert werden
 Esta imagen no se puede voltear	Dieses Bild kann nicht gespiegelt werden
@@ -3538,3 +3604,14 @@ De derecha a izquierda	Von rechts nach links
 Hoja de derecha a izquierda	Tabelle von rechts nach links
 Hoja de izquierda a derecha	Tabelle von links nach rechts
 Dirección del texto	Textrichtung
+Entrar en el grupo	Gruppe betreten
+Salir del grupo	Gruppe verlassen
+Delante de un objeto…	Vor ein Objekt…
+Detrás de un objeto…	Hinter ein Objekt…
+Pulsa el otro objeto; Esc para dejarlo	Klicken Sie auf das andere Objekt; Esc bricht ab
+Distancia de la rejilla…	Rasterabstand…
+Rejilla	Raster
+Distancia entre puntos (cm)	Abstand zwischen den Punkten (cm)
+Dividir en líneas	In Linien aufteilen
+Conectar líneas	Linien verbinden
+Imagen	Bild

@@ -472,7 +472,7 @@ impl<'a> Ctx<'a> {
             "GESTEP" => o((num(0)? >= if has(1) { num(1)? } else { 0. }) as u8 as f64),
             "ERF" => {
                 let a = erf(num(0)?);
-                if !has(1) {
+                if v.len() < 2 {
                     return o(a);
                 }
                 let (x, y) = (num(0)?, num(1)?);

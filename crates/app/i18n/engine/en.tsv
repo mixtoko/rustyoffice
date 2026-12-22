@@ -278,7 +278,6 @@ El archivo no es una presentación de PowerPoint.	The file is not a PowerPoint p
 alguna diapositiva está dañada y sale vacía	some slide is damaged and comes out empty
 las tramas de relleno se ven como color liso	pattern fills are shown as a solid colour
 hay demasiadas formas	there are too many shapes
-los grupos girados salen sin girar	rotated groups come out unrotated
 la tinta dibujada a mano no se convierte	hand-drawn ink is not converted
 alguna imagen enlazada o dañada no se convierte	some linked or damaged picture is not converted
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	videos and sounds linked outside the file become a still picture
@@ -875,6 +874,27 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	A table cannot h
 Ya hay una tabla o un nombre que se llama así	There is already a table or a name with that name
 La tabla dinámica no tiene ningún valor que dibujar	The pivot table has no value to plot
 La tabla dinámica no tiene nombre	The pivot table has no name
+El factor va de 0 a 1	The factor goes from 0 to 1
+El periodo va de 1 a la cantidad de filas	The period goes from 1 to the number of rows
+Estadístico z	z statistic
+Ji cuadrado crítico al 5 %	Critical chi-square at 5%
+La muestra tiene que ser más pequeña que los datos	The sample has to be smaller than the data
+Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	The counts cannot be negative, and every row and column needs some
+Prueba ji cuadrado de independencia	Chi-square test of independence
+Prueba z de dos medias	z-test of two means
+z crítico de dos colas al 5 %	Two-tailed critical z at 5%
+z crítico de una cola al 5 %	One-tailed critical z at 5%
+El número de la primera página va de 1 a 9999	The number of the first page goes from 1 to 9999
+Hay celdas con letras de varios formatos: no se cambian aquí	There are cells with letters in several formats: they are not changed here
+Hay fórmulas que no se han podido calcular	Some formulas could not be calculated
+La hoja no tiene comentarios	The sheet has no comments
+No hay títulos que sirvan de nombre	There are no titles that can be used as names
+Selecciona los datos junto con sus títulos	Select the data together with their titles
+Son demasiados comentarios de una vez	There are too many comments at once
+Son demasiados nombres de una vez	There are too many names at once
+Esa hoja no se ha podido leer entera	That sheet could not be read entirely
+Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	The two workbooks count dates from different days: they cannot be joined
+La hoja tiene una tabla dinámica: no se puede duplicar	The sheet has a pivot table: it cannot be duplicated
 las celdas elegidas no forman un rectángulo	the selected cells do not form a rectangle
 lo copiado tiene más columnas de las que quedan en la tabla	what was copied has more columns than are left in the table
 un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	an object in line with the text does not cover others: change its wrapping first
@@ -903,3 +923,8 @@ La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	The table ha
 el número va de 0 a 9999	the number goes from 0 to 9999
 Número total de diapositivas	Total number of slides
 eso no es un archivo	that is not a file
+las formas de un grupo no se animan por separado	the shapes of a group cannot be animated separately
+la forma tiene texto: quítalo antes de dividirla	the shape has text: remove it before splitting it
+no hay nada que dividir: elige una línea o una forma con varios lados	nothing to split: choose a line or a shape with several sides
+elige dos líneas abiertas o más	choose two or more open lines
+elige otro objeto	choose another object

@@ -158,6 +158,16 @@ fn shapes_in_a_group_have_their_namespace() {
     }
 }
 
+/// The lists of handles and formulas of a custom shape leave their header out of their size, and
+/// what comes after them, such as the name, was read six bytes too soon for each.
+#[test]
+fn names_of_custom_shapes_are_text() {
+    let b = binary::doc::to_docx(FLOATING).unwrap().bytes;
+    let x = String::from_utf8(part(&b, "word/document.xml")).unwrap();
+    let names: Vec<&str> = x.match_indices("<wp:docPr ").filter_map(|(i, _)| x[i..].split("name=\"").nth(1)?.split('"').next()).collect();
+    assert!(names.len() > 5 && names.iter().all(|n| !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || " -_".contains(c))), "{names:?}");
+}
+
 #[test]
 fn comments_with_their_range() {
     let (d, warnings) = open(FLOATING);

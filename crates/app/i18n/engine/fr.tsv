@@ -277,7 +277,6 @@ El archivo no es una presentación de PowerPoint.	Le fichier n'est pas une prés
 alguna diapositiva está dañada y sale vacía	une diapositive est endommagée et s'affiche vide
 las tramas de relleno se ven como color liso	les motifs de remplissage s'affichent en couleur unie
 hay demasiadas formas	il y a trop de formes
-los grupos girados salen sin girar	les groupes pivotés s'affichent sans rotation
 la tinta dibujada a mano no se convierte	l'encre dessinée à la main n'est pas convertie
 alguna imagen enlazada o dañada no se convierte	une image liée ou endommagée n'est pas convertie
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	les vidéos et sons liés en dehors du fichier restent une image fixe
@@ -874,6 +873,27 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	Un tableau ne pe
 Ya hay una tabla o un nombre que se llama así	Il existe déjà un tableau ou un nom portant ce nom
 La tabla dinámica no tiene ningún valor que dibujar	Le tableau croisé dynamique n'a aucune valeur à représenter
 La tabla dinámica no tiene nombre	Le tableau croisé dynamique n'a pas de nom
+El factor va de 0 a 1	Le facteur va de 0 à 1
+El periodo va de 1 a la cantidad de filas	La période va de 1 au nombre de lignes
+Estadístico z	Statistique z
+Ji cuadrado crítico al 5 %	Khi-deux critique à 5 %
+La muestra tiene que ser más pequeña que los datos	L’échantillon doit être plus petit que les données
+Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	Les effectifs ne peuvent pas être négatifs, et chaque ligne et colonne doit en avoir
+Prueba ji cuadrado de independencia	Test du khi-deux d’indépendance
+Prueba z de dos medias	Test z de deux moyennes
+z crítico de dos colas al 5 %	z critique bilatéral à 5 %
+z crítico de una cola al 5 %	z critique unilatéral à 5 %
+El número de la primera página va de 1 a 9999	Le numéro de la première page va de 1 à 9999
+Hay celdas con letras de varios formatos: no se cambian aquí	Certaines cellules ont des lettres de plusieurs formats : elles ne sont pas modifiées ici
+Hay fórmulas que no se han podido calcular	Certaines formules n’ont pas pu être calculées
+La hoja no tiene comentarios	La feuille n’a pas de commentaires
+No hay títulos que sirvan de nombre	Aucun titre ne peut servir de nom
+Selecciona los datos junto con sus títulos	Sélectionnez les données avec leurs titres
+Son demasiados comentarios de una vez	Il y a trop de commentaires à la fois
+Son demasiados nombres de una vez	Il y a trop de noms à la fois
+Esa hoja no se ha podido leer entera	Cette feuille n’a pas pu être lue entièrement
+Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	Les deux classeurs comptent les dates depuis des jours différents : on ne peut pas les réunir
+La hoja tiene una tabla dinámica: no se puede duplicar	La feuille contient un tableau dynamique : elle ne peut pas être dupliquée
 las celdas elegidas no forman un rectángulo	les cellules sélectionnées ne forment pas un rectangle
 lo copiado tiene más columnas de las que quedan en la tabla	le contenu copié a plus de colonnes qu’il n’en reste dans le tableau
 un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	un objet aligné sur le texte n’en recouvre pas d’autres : modifiez d’abord son habillage
@@ -902,3 +922,8 @@ La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	Le tableau a
 el número va de 0 a 9999	le numéro va de 0 à 9999
 Número total de diapositivas	Nombre total de diapositives
 eso no es un archivo	ce n'est pas un fichier
+las formas de un grupo no se animan por separado	les formes d'un groupe ne s'animent pas séparément
+la forma tiene texto: quítalo antes de dividirla	la forme contient du texte : supprimez-le avant de la diviser
+no hay nada que dividir: elige una línea o una forma con varios lados	rien à diviser : choisissez une ligne ou une forme à plusieurs côtés
+elige dos líneas abiertas o más	choisissez au moins deux lignes ouvertes
+elige otro objeto	choisissez un autre objet

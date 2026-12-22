@@ -150,7 +150,7 @@ fn replaces_for_preview() {
     assert_eq!(n.logical(), "Hola a\nb\tc\t«C»!");
     // Inside a table, by paragraph id.
     let cell = Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(Paragraph { id: 7, ..p.clone() })], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
-    let mut b = vec![Block::Table(Table { grid: vec![], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false })];
+    let mut b = vec![Block::Table(Table { grid: vec![], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] })];
     replace_blocks(&mut b, &[(7, vec![(5, 15, "Eva".to_string())])].into_iter().collect());
     let mut v = vec![];
     paragraphs(&b, &mut |p| v.push(p.logical()));

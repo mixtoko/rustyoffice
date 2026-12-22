@@ -29,7 +29,7 @@ impl App {
                     t.origin = Origin::Pages(Arc::new(v.pages.clone()), vec![]);
                 }
                 let pages: &[Page] = match &t.origin {
-                    Origin::Pages(p, _) => p,
+                    Origin::Pages(p, _) => p.ready().unwrap_or(&[]),
                     Origin::Workbook { .. } => return,
                 };
                 if tagged {

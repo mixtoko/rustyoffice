@@ -324,3 +324,101 @@ fn names_order_and_zoom() {
     let (x, y) = (p.ox + (c[0] + c[2] / 2.) * p.k, p.oy + (c[1] + c[3] / 2.) * p.k);
     assert!((x - p.canvas[0] - p.canvas[2] / 2.).abs() < 3. && (y - p.canvas[1] - p.canvas[3] / 2.).abs() < 3., "{x} {y} {:?}", p.canvas);
 }
+
+#[test]
+fn in_front_of_the_one_clicked() {
+    let mut b = drawing();
+    let v: Vec<u32> = (0..3).map(|k| draw_stroke(&mut b, 5, (100. + 150. * k as f32, 100.), (200. + 150. * k as f32, 200.))).collect();
+    let order = |b: &mut Bench| {
+        b.paint();
+        vd(b).shapes().iter().map(|f| f.id).collect::<Vec<_>>()
+    };
+    let point = |b: &mut Bench| {
+        let p = pant(b, (300., 150.));
+        b.app.move_to(p.0, p.1);
+        b.app.press(p.0, p.1, Mods::default(), 1);
+        b.app.release(p.0, p.1);
+    };
+    vd(&mut b).sel = vec![v[0]];
+    b.app.pick_beside(true);
+    point(&mut b);
+    assert_eq!(order(&mut b), [v[1], v[0], v[2]]);
+    assert_eq!(vd(&mut b).sel, [v[0]]);
+    vd(&mut b).sel = vec![v[2]];
+    b.app.pick_beside(false);
+    b.key(Key::Esc, false);
+    assert!(vd(&mut b).extra.beside.is_none() && !vd(&mut b).sel.is_empty());
+    b.app.pick_beside(false);
+    point(&mut b);
+    assert_eq!(order(&mut b), [v[2], v[1], v[0]]);
+}
+
+#[test]
+fn lines_apart_and_joined_from_the_menu() {
+    use crate::ui::impress::curve_edit::CurveCmd;
+    let mut b = drawing();
+    draw_stroke(&mut b, 5, (100., 100.), (300., 200.));
+    b.app.curve_cmd(CurveCmd::Apart);
+    assert_eq!((how_many(&mut b), vd(&mut b).sel.len()), (4, 4));
+    b.app.curve_cmd(CurveCmd::Together);
+    assert_eq!((how_many(&mut b), vd(&mut b).sel.len()), (1, 1));
+}
+
+#[test]
+fn place_and_size_in_the_status_bar_and_the_step_of_the_grid() {
+    use crate::settings::Units;
+    let mut b = drawing();
+    assert_eq!(vd(&mut b).place_status(), "");
+    let r = vd(&mut b).editor.as_mut().unwrap().insert_geometry(0, "x", "rect", [72., 144., 36., 72.]).unwrap();
+    vd(&mut b).sel = vec![r];
+    b.paint();
+    assert_eq!(vd(&mut b).place_status(), "     X 2,54  Y 5,08 cm     1,27 × 2,54 cm");
+    vd(&mut b).gesture = Gesture::Move { from: (0., 0.), d: (72., 0.), shift: false, write: None };
+    assert!(vd(&mut b).place_status().starts_with("     X 5,08"));
+    vd(&mut b).gesture = Gesture::Nothing;
+    {
+        let _inches = units::pretend(Units::Inches);
+        assert_eq!(vd(&mut b).place_status(), "     X 1  Y 2 in     0,5 × 1 in");
+        assert_eq!((objects::cm(36.), objects::from_cm(0.5)), ("0,5".to_string(), 36.));
+        assert!(units::label("Ancho (cm)").ends_with("(in)"));
+    }
+    // A grid of a centimetre: what is drawn falls on it.
+    b.app.open_grid_step();
+    b.app.dialog.as_mut().unwrap().set(10, "1");
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none() && vd(&mut b).grid());
+    let cm = 72. / 2.54;
+    assert!((units::grid_step() - cm).abs() < 0.01);
+    let r = draw_stroke(&mut b, 5, (100., 100.), (300., 200.));
+    let c = shape(&mut b, r).bbox;
+    assert!(c.iter().all(|v| (v / cm - (v / cm).round()).abs() < 0.01), "{c:?}");
+    units::forget();
+}
+
+#[test]
+fn dashes_are_drawn_as_they_are() {
+    use render::Dash;
+    let mut b = drawing();
+    let r = vd(&mut b).editor.as_mut().unwrap().insert_line(0, (50., 50.), (400., 60.), ["none"; 2], [None, None]).unwrap();
+    for (name, dash) in [("dashDot", Dash::Pattern(&[4, 3, 1, 3])), ("lgDash", Dash::Pattern(&[8, 3])), ("dash", Dash::Dashed), ("sysDot", Dash::Points)] {
+        vd(&mut b).editor.as_mut().unwrap().set_line(0, &[r], Some(2.), Some(name)).unwrap();
+        b.paint();
+        let page = vd(&mut b).editor.as_mut().unwrap().page(0, &mut Fonts::default()).unwrap();
+        assert!(page.commands.iter().any(|c| matches!(c, Command::Figure(f) if f.stroke.as_ref().is_some_and(|s| s.dash == dash))), "{name}");
+    }
+}
+
+#[test]
+fn the_area_dialog_leaves_a_picture_as_it_is() {
+    let mut b = drawing();
+    let r = draw_stroke(&mut b, 5, (100., 100.), (300., 200.));
+    let png = crate::clip::encode_png(&image::RgbaImage::new(2, 2)).unwrap();
+    vd(&mut b).editor.as_mut().unwrap().set_picture_fill(0, &[r], png, "png".into()).unwrap();
+    b.paint();
+    vd(&mut b).sel = vec![r];
+    b.app.drawing_op(OpD::Tool(DrawCmd::AreaDialog));
+    b.paint();
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    assert!(slide(&mut b).contains("blipFill"));
+}
