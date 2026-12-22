@@ -1223,3 +1223,29 @@ fn a_picture_fits_in_its_cell() {
     let cx: f32 = x.split("cx=\"").nth(1).and_then(|t| t.split('"').next()).unwrap().parse().unwrap();
     assert!((cx / 12700. - photo).abs() < 0.1, "{cx}");
 }
+
+/// A table in a cell of another, forty times: the width is found in one go down.
+#[test]
+fn the_width_of_a_cell_inside_many() {
+    let mut e = editor_with("<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"3000\"/><w:gridCol w:w=\"1000\"/></w:tblGrid><w:tr><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr></w:tbl><w:p/>");
+    let s = std::mem::take(&mut e.doc.sections[0].blocks);
+    let Block::Table(outer) = s[0].clone() else { panic!() };
+    let Block::Paragraph(q) = &outer.rows[0].cells[0].blocks[0] else { panic!() };
+    // Every table takes the whole width: each level loses the margins of its cell.
+    let nested = |levels: usize| {
+        let mut b = vec![Block::Paragraph(Paragraph { id: 9999, ..q.clone() })];
+        for _ in 0..levels {
+            let mut t = outer.clone();
+            t.rows[0].cells[0].blocks = b;
+            b = vec![s[1].clone(), Block::Table(t)];
+        }
+        b
+    };
+    let one = |w: f32| (w * 0.75 - 10.8).max(4.);
+    let t = std::time::Instant::now();
+    for levels in [1, 2, 40] {
+        let w = (0..levels).fold(450., |w, _| one(w));
+        assert!((super::edit::room_in_cell(&nested(levels), 9999, 450.) - w).abs() < 0.1, "{levels}");
+    }
+    assert!(t.elapsed().as_secs() < 40);
+}

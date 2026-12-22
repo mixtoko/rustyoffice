@@ -258,32 +258,30 @@ pub enum Change {
     Comments,
     All,
 }
-/// Width for the text of the table cell a paragraph is in, when the table has `w`.
-fn room_in_cell(blocks: &[Block], p: u32, w: f32) -> Option<f32> {
-    blocks.iter().find_map(|b| {
-        let Block::Table(t) = b else { return None };
-        let mut widths = None;
-        t.rows.iter().find_map(|r| {
+/// The cells a paragraph is in, the innermost first: its table, its first column and itself.
+/// Each block is looked at once, however many tables are inside others.
+fn cells_around<'a>(blocks: &'a [Block], p: u32, out: &mut Vec<(&'a Table, usize, &'a Cell)>) -> bool {
+    blocks.iter().any(|b| match b {
+        Block::Paragraph(q) => q.id == p,
+        Block::Table(t) => t.rows.iter().any(|r| {
             let mut at = r.before;
-            r.cells.iter().find_map(|c| {
+            r.cells.iter().any(|c| {
                 let from = at;
                 at += c.columns;
-                let mut has = false;
-                for b in &c.blocks {
-                    match b {
-                        Block::Paragraph(q) => has |= q.id == p,
-                        b => has |= room_in_cell(std::slice::from_ref(b), p, w).is_some(),
-                    }
+                let has = cells_around(&c.blocks, p, out);
+                if has {
+                    out.push((t, from, c));
                 }
-                if !has {
-                    return None;
-                }
-                let v: &Vec<f32> = widths.get_or_insert_with(|| t.column_widths(w));
-                let inner = (v.iter().skip(from).take(c.columns).sum::<f32>() - c.margin[1] - c.margin[3]).max(4.);
-                Some(room_in_cell(&c.blocks, p, inner).unwrap_or(inner))
+                has
             })
-        })
+        }),
     })
+}
+/// Width for the text of the table cell a paragraph is in, when the outermost table has `w`.
+pub(crate) fn room_in_cell(blocks: &[Block], p: u32, w: f32) -> f32 {
+    let mut cells = vec![];
+    cells_around(blocks, p, &mut cells);
+    cells.iter().rev().fold(w, |w, (t, from, c)| (t.column_widths(w).iter().skip(*from).take(c.columns).sum::<f32>() - c.margin[1] - c.margin[3]).max(4.))
 }
 /// The paragraphs of a table without drawings, nested tables included, in reading order.
 fn cell_paragraphs(b: &mut Block, f: &mut dyn FnMut(&mut Paragraph)) {
@@ -2524,7 +2522,7 @@ impl Editor {
         let Some(s) = self.doc.sections.get(self.section_of(p)) else { return 451. };
         let (w, n) = (s.width - s.margin[1] - s.margin[3], s.columns.max(1) as f32);
         let w = if n <= 1. { w } else { s.column_widths.iter().map(|c| c.0).reduce(f32::min).unwrap_or((w - s.column_gap * (n - 1.)) / n).min(w) };
-        if self.in_table(p) { room_in_cell(&s.blocks, p, w).unwrap_or(w) } else { w }
+        if self.in_table(p) { room_in_cell(&s.blocks, p, w) } else { w }
     }
     pub fn insert_table(&mut self, sel: Selection, rows: usize, cols: usize) -> R<Selection> {
         let cur = sel.1;
