@@ -169,35 +169,6 @@ impl App {
         o.push(Command::Overlay { x: 20., y: th - 64., w, h: 40., color: 0, alpha: 0.7 });
         self.label(o, &s, 36., th - 44., 18., 0xFFFFFF, false);
     }
-    /// Clips of the slide shown and their place on screen (centre and size).
-    fn clips_shown(&mut self) -> Vec<(presentation::edit::MediaClip, f32, f32, f32, f32)> {
-        let Some(p) = self.show.as_ref() else { return vec![] };
-        let (Some(k), (tw, th)) = (p.order.get(p.i).copied(), p.size) else { return vec![] };
-        let Some(v) = self.show_view() else { return vec![] };
-        let (sw, sh) = v.size_of(k);
-        let s = (tw / sw.max(1.)).min(th / sh.max(1.));
-        let (ox, oy) = ((tw - sw * s) / 2., (th - sh * s) / 2.);
-        v.clips(k).iter().map(|c| (c.clone(), ox + (c.bbox[0] + c.bbox[2] / 2.) * s, oy + (c.bbox[1] + c.bbox[3] / 2.) * s, c.bbox[2] * s, c.bbox[3] * s)).collect()
-    }
-    /// The play marks over the clips in the show.
-    pub(super) fn media_overlay(&mut self, o: &mut Vec<Command>) {
-        for (c, x, y, w, h) in self.clips_shown() {
-            crate::ui::impress::media_view::play_mark(o, x, y, crate::ui::impress::media_view::mark_radius(w, h), c.video);
-        }
-    }
-    /// A click on a clip in the show plays it with the system's player instead of going on.
-    pub(super) fn media_click(&mut self, x: f32, y: f32) -> Option<Option<WindowCommand>> {
-        let (c, ..) = self.clips_shown().into_iter().find(|(_, cx, cy, w, h)| (x - cx).abs() <= w / 2. && (y - cy).abs() <= h / 2.)?;
-        let v = self.show_view()?;
-        let r = v.editor.as_mut().and_then(|e| e.media_bytes(&c.part)).ok_or_else(|| "no se puede leer el vídeo o sonido".to_string()).and_then(|b| crate::ui::impress::media_file::write_clip(&c.part, &b));
-        Some(match r {
-            Ok(f) => Some(WindowCommand::OpenExternal(f)),
-            Err(e) => {
-                self.notify(e);
-                None
-            }
-        })
-    }
     /// In a preview, whether its slide has played all its effects (and so the show ends).
     pub(super) fn preview_over(&mut self) -> bool {
         let Some(p) = self.show.as_ref().filter(|p| p.extra.preview) else { return false };
@@ -216,7 +187,11 @@ impl App {
         if let Some(o) = self.ask_sound().or_else(|| self.ask_image()) {
             return Some(o);
         }
-        match self.show.as_mut()?.extra.pending.take()? {
+        let p = self.show.as_mut()?;
+        if !p.media.open.is_empty() {
+            return Some(WindowCommand::OpenExternal(p.media.open.remove(0)));
+        }
+        match p.extra.pending.take()? {
             true => Some(WindowCommand::Fullscreen(true)),
             false => self.end_show(),
         }

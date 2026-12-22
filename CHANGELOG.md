@@ -6,6 +6,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### RustyImpress and RustyDraw
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
+- Videos and sounds can start by themselves, on a click, with or after the effect before them, or from another shape; sounds loop, go on over the next slides and stop when told, and the clip can be hidden in the show (Audio or Video Playback… in its menu and in Format). Kept in PPTX and ODP.
 - PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in the PDF itself, which is still a form. Opening one tells it. Scripts of the PDF are not run.
 - RustyDraw inserts pages of another drawing or of a PDF (Page > Insert Pages from File…), so PDFs can be joined. The fonts embedded in a PDF go with its pages, also when they are copied to another window.
 - Comments carry the local time, as in PowerPoint.

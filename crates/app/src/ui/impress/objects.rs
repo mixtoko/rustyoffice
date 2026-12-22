@@ -160,6 +160,9 @@ impl App {
             o.push(op("Recortar", "", obj(OpO::Crop)));
             o.push(op("Cambiar imagen…", "", super::deck::deck(DeckCmd::ChangePicture)));
         }
+        if v.is_clip(id) {
+            o.push(op("Reproducción del audio o vídeo…", "", Action::Impress(Op::Extra(OpX::MediaOptions))));
+        }
         if v.text.is_some() {
             o.push(op("Párrafo…", "", obj(OpO::Paragraph)));
         }
