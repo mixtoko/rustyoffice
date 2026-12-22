@@ -3880,4 +3880,3 @@ Parte que se oculta por cada lado, en % de la imagen:	Partie masquée de chaque 
 de -100 a 100	de -100 à 100
 eso no es una imagen	ce n’est pas une image
 no puede quedar sin nada que ver	il doit en rester une partie visible
-La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La formule dépend de sa propre cellule (référence circulaire) et ne peut pas être calculée
