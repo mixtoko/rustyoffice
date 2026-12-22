@@ -13,6 +13,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
   automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
 
+### RustyImpress
+- Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
+- Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.
+
 ### RustyDraw
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as
   shapes, images, encrypted PDFs with their password; saved as ODG, never over the PDF.

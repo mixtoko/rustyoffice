@@ -876,3 +876,6 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	A table cannot h
 Ya hay una tabla o un nombre que se llama así	There is already a table or a name with that name
 La tabla dinámica no tiene ningún valor que dibujar	The pivot table has no value to plot
 La tabla dinámica no tiene nombre	The pivot table has no name
+el número va de 0 a 9999	the number goes from 0 to 9999
+Número total de diapositivas	Total number of slides
+eso no es un archivo	that is not a file
