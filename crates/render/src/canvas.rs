@@ -419,6 +419,23 @@ pub fn rotate_image(b: &[u8], right_side: bool) -> Option<(Vec<u8>, &'static str
     }
 }
 
+/// The pixels (0xRRGGBB) as RGB bytes, to encode them. Here and not inlined where it is used:
+/// the interface is built for size, and this loop wants vector instructions.
+#[inline(never)]
+pub fn rgb8(px: &[u32]) -> Vec<u8> {
+    let mut o = vec![0u8; px.len() * 3];
+    for (d, p) in o.chunks_exact_mut(3).zip(px) {
+        d.copy_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, *p as u8]);
+    }
+    o
+}
+
+/// The pixels in shades of grey, with the weights of the eye.
+#[inline(never)]
+pub fn greyscale(px: &mut [u32]) {
+    px.iter_mut().for_each(|c| *c = ((*c >> 16 & 255) * 299 + (*c >> 8 & 255) * 587 + (*c & 255) * 114) / 1000 * 0x010101);
+}
+
 pub fn image_dims(b: &[u8]) -> Option<(u32, u32)> {
     crate::image_read::dimensions(b)
 }
@@ -703,6 +720,13 @@ impl Painter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rgb_bytes_and_grey() {
+        assert_eq!(rgb8(&[0x112233, 0xFFA0B0C0]), [0x11, 0x22, 0x33, 0xA0, 0xB0, 0xC0]);
+        let mut p = [0xFF0000, 0xFFFFFF, 0];
+        greyscale(&mut p);
+        assert_eq!(p, [76 * 0x010101, 0xFFFFFF, 0]);
+    }
     #[test]
     fn clip_respected() {
         let mut px = vec![0u32; 100];

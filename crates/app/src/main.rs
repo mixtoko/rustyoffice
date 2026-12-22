@@ -413,7 +413,7 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
 }
 
 fn save_png(px: &[u32], w: usize, h: usize, output: &str) -> Result<(), String> {
-    let b: Vec<u8> = px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
+    let b = render::canvas::rgb8(px);
     image::save_buffer(output, &b, w as u32, h as u32, image::ExtendedColorType::Rgb8).map_err(|e| e.to_string())
 }
 
