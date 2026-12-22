@@ -1051,3 +1051,6 @@ Los campos que el formato no tiene se guardan como el texto que enseñan.	I camp
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Le formule che non sono sole in una cella vengono salvate in ODT come il loro risultato.
 El espacio entre las celdas de una tabla no se guarda en RTF.	Lo spazio tra le celle di una tabella non viene salvato in RTF.
 hay imágenes que no se muestran: entre todas ocupan demasiado	alcune immagini non vengono mostrate: insieme occupano troppo
+Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	I motivi e le sfumature delle celle vengono salvati in ODS come un colore uniforme.
+Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Le icone scelte una per una in una formattazione condizionale vengono salvate in ODS come quelle del loro insieme.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Ciò che si può fare in un foglio protetto viene salvato in ODS solo in parte: non l'ordinamento, la formattazione né gli intervalli autorizzati.

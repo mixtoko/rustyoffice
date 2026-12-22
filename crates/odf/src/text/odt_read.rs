@@ -369,10 +369,7 @@ impl<'a> Reader<'a> {
         }
         self.read_styles(styles);
         let meta = self.meta.child("office:meta").unwrap_or(self.meta);
-        self.doc.title = meta.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
-        self.doc.author = meta.child("meta:initial-creator").or_else(|| meta.child("dc:creator")).map(|t| t.text()).filter(|t| !t.is_empty());
-        super::user_fields::read_declared(self.content, meta, &mut self.doc);
-        super::properties::read_odt(meta, &mut self.doc);
+        super::properties::read_meta(self.content, meta, &mut self.doc);
         // Starting page: the one of the first paragraph, the standard one or the first there is.
         let first_line = self.master_pages.iter().find(|m| m.attr("style:name") == Some("Standard")).or(self.master_pages.first()).and_then(|m| m.attr("style:name")).unwrap_or("Standard").to_string();
         self.doc.mirrored = self.master_page(&first_line).and_then(|m| self.usage(m)) == Some("mirrored");

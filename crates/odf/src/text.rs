@@ -11,7 +11,7 @@ mod forms;
 mod indents;
 mod looks;
 mod marks;
-mod properties;
+pub(crate) mod properties;
 mod model;
 mod named_sections;
 pub(crate) mod odt_write;

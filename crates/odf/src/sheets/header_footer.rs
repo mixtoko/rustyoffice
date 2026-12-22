@@ -1,8 +1,9 @@
 //! Headers and footers of printed sheets that differ on the first page and on even pages.
 //! ODF keeps them as `header-left` and `header-first`, each switched on by itself; Excel has one
 //! switch for the header and the footer together.
-use super::escaped;
+use super::{escaped, points, xml_escape};
 use ooxml::xml::Node;
+use std::fmt::Write;
 
 /// The six texts of an Excel `headerFooter`: usual, even and first, header and footer.
 /// `None` is the same as the usual one.
@@ -26,7 +27,7 @@ impl Texts {
         !self.usual[k].is_empty() || [&self.even, &self.first].iter().any(|p| p.as_ref().is_some_and(|p| !p[k].is_empty()))
     }
     /// The content of the master page.
-    pub fn odf(&self, regions: &dyn Fn(&str) -> String) -> String {
+    pub fn odf(&self, regions: &mut dyn FnMut(&str) -> String) -> String {
         let mut o = String::new();
         for (k, name) in ["header", "footer"].iter().enumerate() {
             let on = self.any(k);
@@ -79,4 +80,269 @@ pub fn xlsx(master: &Node, text: &dyn Fn(&Node) -> String, logos: &[Option<super
         }
     }
     o + "</headerFooter>"
+}
+
+/// How a piece of a header looks, where it is not the usual way.
+#[derive(Default, Clone, PartialEq, Debug)]
+pub struct Look {
+    font: Option<String>,
+    size: Option<u32>,
+    bold: bool,
+    italic: bool,
+    strike: bool,
+    /// 1 simple, 2 double.
+    underline: u8,
+    /// 1 superscript, 2 subscript.
+    position: u8,
+    color: Option<u32>,
+}
+/// Excel does not take longer headers than 255 letters: no file needs more than these.
+const MAX_LOOKS: usize = 2000;
+
+impl Look {
+    /// `get`: the properties of its style in ODF.
+    pub fn read<'a>(get: &dyn Fn(&str) -> Option<&'a str>, font: Option<String>) -> Look {
+        let is = |k: &str, v: &str| get(k) == Some(v);
+        Look {
+            font: font.map(|f| f.replace(['"', ',', '&'], " ").trim().chars().take(100).collect::<String>()).filter(|f| !f.is_empty()),
+            size: get("font-size").and_then(points).map(|t| t.round() as u32).filter(|t| (1..=409).contains(t)),
+            bold: get("font-weight").is_some_and(|w| w == "bold" || w.parse::<u32>().is_ok_and(|w| w >= 600)),
+            italic: is("font-style", "italic") || is("font-style", "oblique"),
+            strike: get("text-line-through-style").is_some_and(|s| s != "none"),
+            underline: get("text-underline-style").is_some_and(|s| s != "none") as u8 * (1 + is("text-underline-type", "double") as u8),
+            position: match get("text-position") {
+                Some(p) if p.starts_with("super") => 1,
+                Some(p) if p.starts_with("sub") => 2,
+                _ => 0,
+            },
+            color: get("color").and_then(super::color_hex).and_then(|c| u32::from_str_radix(&c, 16).ok()).filter(|c| *c != 0),
+        }
+    }
+    fn odf(&self) -> String {
+        let mut o = String::new();
+        if let Some(f) = &self.font {
+            let _ = write!(o, " fo:font-family=\"{}\"", escaped(&format!("'{f}'")));
+        }
+        if let Some(t) = self.size {
+            let _ = write!(o, " fo:font-size=\"{t}pt\"");
+        }
+        for (on, k) in [
+            (self.bold, " fo:font-weight=\"bold\""),
+            (self.italic, " fo:font-style=\"italic\""),
+            (self.strike, " style:text-line-through-style=\"solid\" style:text-line-through-type=\"single\""),
+            (self.underline > 0, " style:text-underline-style=\"solid\" style:text-underline-width=\"auto\" style:text-underline-color=\"font-color\""),
+            (self.underline > 1, " style:text-underline-type=\"double\""),
+            (self.position == 1, " style:text-position=\"super 58%\""),
+            (self.position == 2, " style:text-position=\"sub 58%\""),
+        ] {
+            o.push_str(if on { k } else { "" });
+        }
+        if let Some(c) = self.color {
+            let _ = write!(o, " fo:color=\"#{c:06x}\"");
+        }
+        o
+    }
+    /// Excel's codes to go from this look to another.
+    fn codes(&self, to: &Look, o: &mut String) {
+        let style = |l: &Look| (l.bold, l.italic);
+        if self.font != to.font {
+            let kind = match style(to) {
+                (false, false) => "Regular",
+                (true, false) => "Bold",
+                (false, true) => "Italic",
+                _ => "Bold Italic",
+            };
+            let _ = write!(o, "&\"{},{kind}\"", to.font.as_deref().unwrap_or("-"));
+        } else {
+            o.push_str(if self.bold != to.bold { "&B" } else { "" });
+            o.push_str(if self.italic != to.italic { "&I" } else { "" });
+        }
+        // Each code turns its own on and off.
+        for (a, b, one, two) in [(self.underline, to.underline, "&U", "&E"), (self.position, to.position, "&X", "&Y"), (self.strike as u8, to.strike as u8, "&S", "")] {
+            if a != b {
+                for k in [a, b] {
+                    o.push_str(["", one, two][k.min(2) as usize]);
+                }
+            }
+        }
+        if self.size != to.size {
+            let _ = write!(o, "&{}", to.size.unwrap_or(10));
+        }
+        // After the size, a figure of the text would be taken as part of it.
+        if self.color != to.color || self.size != to.size {
+            let _ = write!(o, "&K{:06X}", to.color.unwrap_or(0));
+        }
+    }
+}
+/// The styles of the looks that `regions` found.
+pub fn styles(looks: &[Look]) -> String {
+    looks.iter().enumerate().map(|(i, l)| format!("<style:style style:name=\"HF{}\" style:family=\"text\"><style:text-properties{}/></style:style>", i + 1, l.odf())).collect()
+}
+
+/// Excel header or footer (`&L…&C…&R…`) to ODF regions. Its looks go to `looks`.
+pub fn regions(s: &str, looks: &mut Vec<Look>) -> String {
+    /// A region: its paragraphs, the last one open, and the look of what is open in it.
+    #[derive(Default)]
+    struct Region {
+        text: String,
+        open: Look,
+        used: bool,
+    }
+    impl Region {
+        fn close(&mut self) {
+            if self.open != Look::default() {
+                self.text.push_str("</text:span>");
+                self.open = Look::default();
+            }
+        }
+        fn put(&mut self, x: &str, look: &Look, looks: &mut Vec<Look>) {
+            if self.open != *look {
+                self.close();
+                let i = looks.iter().position(|l| l == look).or_else(|| {
+                    (*look != Look::default() && looks.len() < MAX_LOOKS).then(|| {
+                        looks.push(look.clone());
+                        looks.len() - 1
+                    })
+                });
+                if let Some(i) = i {
+                    let _ = write!(self.text, "<text:span text:style-name=\"HF{}\">", i + 1);
+                    self.open = look.clone();
+                }
+            }
+            self.used = true;
+            self.text.push_str(x);
+        }
+    }
+    let mut all: [Region; 3] = Default::default();
+    let mut r = 1;
+    let mut look = Look::default();
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        if c == '\n' {
+            all[r].close();
+            all[r].text.push_str("</text:p><text:p>");
+            continue;
+        }
+        let Some(k) = (if c == '&' { it.next() } else { None }) else {
+            let (mut x, mut b) = (String::new(), [0u8; 4]);
+            xml_escape(&mut x, c.encode_utf8(&mut b));
+            all[r].put(&x, &look, looks);
+            continue;
+        };
+        let field = match k {
+            'L' | 'C' | 'R' => {
+                (r, look) = (match k { 'L' => 0, 'C' => 1, _ => 2 }, Look::default());
+                continue;
+            }
+            'P' => "<text:page-number>1</text:page-number>",
+            'N' => "<text:page-count>1</text:page-count>",
+            'A' => "<text:sheet-name>???</text:sheet-name>",
+            'D' => "<text:date>00/00/0000</text:date>",
+            'T' => "<text:time>00:00:00</text:time>",
+            'F' => "<text:file-name text:display=\"name-and-extension\">???</text:file-name>",
+            'Z' => {
+                // The folder; with the name behind, the whole path.
+                let mut after = it.clone();
+                if after.next() == Some('&') && after.next() == Some('F') {
+                    it = after;
+                    "<text:file-name text:display=\"full\">???</text:file-name>"
+                } else {
+                    "<text:file-name text:display=\"path\">???</text:file-name>"
+                }
+            }
+            '&' => "&amp;",
+            '"' => {
+                let t: String = it.by_ref().take_while(|c| *c != '"').collect();
+                let (name, style) = t.split_once(',').unwrap_or((&t, ""));
+                look.font = (!matches!(name, "" | "-")).then(|| name.chars().take(100).collect());
+                let style = style.to_lowercase();
+                look.bold = ["bold", "negrita"].iter().any(|x| style.contains(x));
+                look.italic = ["italic", "oblique", "cursiva"].iter().any(|x| style.contains(x));
+                continue;
+            }
+            '0'..='9' => {
+                let mut n = k as u32 - '0' as u32;
+                while let Some(d) = it.next_if(char::is_ascii_digit) {
+                    n = n.saturating_mul(10).saturating_add(d as u32 - '0' as u32);
+                }
+                look.size = Some(n).filter(|n| (1..=409).contains(n));
+                continue;
+            }
+            'K' => {
+                let t: String = it.by_ref().take(6).collect();
+                look.color = u32::from_str_radix(&t, 16).ok().filter(|c| *c != 0);
+                continue;
+            }
+            _ => {
+                let turn = |v: &mut u8, k: u8| *v = if *v == k { 0 } else { k };
+                match k {
+                    'B' => look.bold = !look.bold,
+                    'I' => look.italic = !look.italic,
+                    'S' => look.strike = !look.strike,
+                    'U' => turn(&mut look.underline, 1),
+                    'E' => turn(&mut look.underline, 2),
+                    'X' => turn(&mut look.position, 1),
+                    'Y' => turn(&mut look.position, 2),
+                    _ => {}
+                }
+                continue;
+            }
+        };
+        all[r].put(field, &look, looks);
+    }
+    all.iter_mut().for_each(Region::close);
+    let sides = all[0].used || all[2].used;
+    ["left", "center", "right"].iter().zip(&all).filter(|x| sides || *x.0 == "center").map(|(n, r)| format!("<style:region-{n}><text:p>{}</text:p></style:region-{n}>", r.text)).collect()
+}
+
+/// A `style:header` or `style:footer` in Excel's codes. `look`: how a text style looks.
+pub fn text(c: &Node, look: &dyn Fn(&str) -> Option<Look>) -> String {
+    let region = |n: &Node| {
+        let (mut o, mut now) = (String::new(), Look::default());
+        for (i, p) in n.all_items("p").enumerate() {
+            if i > 0 {
+                o.push('\n');
+            }
+            fields(p, &Look::default(), look, &mut now, &mut o);
+        }
+        o
+    };
+    let sides = [("&L", c.child("region-left")), ("&C", c.child("region-center")), ("&R", c.child("region-right"))];
+    if sides.iter().all(|s| s.1.is_none()) {
+        let t = region(c);
+        return if t.is_empty() { t } else { format!("&C{t}") };
+    }
+    sides.iter().filter_map(|(k, r)| r.map(region).filter(|t| !t.is_empty()).map(|t| format!("{k}{t}"))).collect()
+}
+/// `now`: the look that the codes written so far leave.
+fn fields(n: &Node, own: &Look, look: &dyn Fn(&str) -> Option<Look>, now: &mut Look, o: &mut String) {
+    for h in &n.children {
+        let t: std::borrow::Cow<str> = match &*h.name {
+            "#" if h.text.is_empty() => continue,
+            "#" => h.text.replace('&', "&&").into(),
+            "sheet-name" => "&A".into(),
+            "page-number" => "&P".into(),
+            "page-count" => "&N".into(),
+            "date" => "&D".into(),
+            "time" => "&T".into(),
+            "file-name" if h.attr("display") == Some("full") => "&Z&F".into(),
+            "file-name" if h.attr("display") == Some("path") => "&Z".into(),
+            "title" | "file-name" => "&F".into(),
+            "s" => " ".repeat(h.num::<usize>("c").unwrap_or(1).min(100)).into(),
+            "tab" => " ".into(),
+            "line-break" => "\n".into(),
+            "span" => {
+                let l = h.attr("style-name").and_then(look);
+                fields(h, l.as_ref().unwrap_or(own), look, now, o);
+                continue;
+            }
+            _ => {
+                fields(h, own, look, now, o);
+                continue;
+            }
+        };
+        now.codes(own, o);
+        *now = own.clone();
+        o.push_str(&t);
+    }
 }

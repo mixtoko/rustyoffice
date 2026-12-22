@@ -301,9 +301,7 @@ impl L<'_, '_> {
         self.doc.properties = ooxml::custom::read(&mut self.q);
         let core = self.q.relationships("").values().find(|r| r.kind == "core-properties").map(|r| r.target.clone());
         if let Some(c) = core.and_then(|p| self.xml(&p)) {
-            self.doc.title = c.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
-            self.doc.author = c.child("dc:creator").map(|t| t.text()).filter(|t| !t.is_empty());
-            super::properties::read_docx(&c, &mut self.doc);
+            super::properties::read_core(&c, &mut self.doc);
         }
     }
 

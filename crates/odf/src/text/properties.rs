@@ -38,14 +38,14 @@ fn date(v: &str) -> Option<&str> {
     });
     if ok { v.get(..v.len().min(19)).filter(|v| matches!(v.len(), 10 | 19)) } else { None }
 }
-pub fn read_docx(core: &E, d: &mut Doc) {
+fn read_docx(core: &E, d: &mut Doc) {
     for k in CORE.iter().map(|x| x.0).chain([CATEGORY]) {
         if let Some(x) = core.child(k) {
             put(d, k, &x.text());
         }
     }
 }
-pub fn docx(d: &Doc) -> String {
+fn docx(d: &Doc) -> String {
     let mut o = String::new();
     for (k, v) in &d.core {
         if !is_date(k) {
@@ -57,7 +57,7 @@ pub fn docx(d: &Doc) -> String {
     }
     o
 }
-pub fn read_odt(meta: &E, d: &mut Doc) {
+fn read_odt(meta: &E, d: &mut Doc) {
     for (k, odf) in CORE {
         let v: Vec<String> = meta.children(odf).take(200).map(|x| x.text()).filter(|t| !t.trim().is_empty()).collect();
         put(d, k, &v.join(", "));
@@ -67,7 +67,7 @@ pub fn read_odt(meta: &E, d: &mut Doc) {
         put(d, CATEGORY, &v);
     }
 }
-pub fn odt(d: &Doc) -> String {
+fn odt(d: &Doc) -> String {
     let mut o = String::new();
     for (k, v) in &d.core {
         let Some(odf) = CORE.iter().find(|x| x.0 == *k).map(|x| x.1) else {
@@ -83,6 +83,85 @@ pub fn odt(d: &Doc) -> String {
         }
     }
     o
+}
+/// The data of a workbook, which are those of a text document.
+#[derive(Default)]
+pub(crate) struct Data(Doc);
+const CORE_TYPE: &str = "application/vnd.openxmlformats-package.core-properties+xml";
+const CORE_REL: &str = "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
+impl Data {
+    pub fn of_package(q: &mut ooxml::Package) -> Data {
+        let mut d = Doc { properties: ooxml::custom::read(q), ..Default::default() };
+        if let Some(c) = q.part("docProps/core.xml").ok().and_then(|b| super::dom::read(&b).ok()) {
+            read_core(&c, &mut d);
+        }
+        Data(d)
+    }
+    /// From a `meta.xml`.
+    pub fn of_meta(b: &[u8]) -> Data {
+        let mut d = Doc::default();
+        if let Ok(m) = super::dom::read(b) {
+            read_meta(&m, m.child("office:meta").unwrap_or(&m), &mut d);
+        }
+        Data(d)
+    }
+    /// From a document in only one file: they go at its start.
+    pub fn of_flat(b: &[u8]) -> Data {
+        const HEAD: usize = 1 << 20;
+        let find = |b: &[u8], x: &[u8]| b.windows(x.len()).position(|w| w == x);
+        let head = &b[..b.len().min(HEAD)];
+        const END: &[u8] = b"</office:meta>";
+        let part = find(head, b"<office:meta>").and_then(|i| Some(&head[i..i + find(&head[i..], END)? + END.len()]));
+        part.map(Data::of_meta).unwrap_or_default()
+    }
+    /// What goes in `office:meta`.
+    pub fn odf(&self) -> String {
+        meta(&self.0)
+    }
+    /// Path, content type, relationship and content of each part of an OOXML.
+    pub fn parts(&self) -> Vec<(&'static str, &'static str, &'static str, String)> {
+        use ooxml::custom;
+        let d = &self.0;
+        let mut v = vec![];
+        if d.title.is_some() || d.author.is_some() || !d.core.is_empty() {
+            v.push(("docProps/core.xml", CORE_TYPE, CORE_REL, core(d)));
+        }
+        if !d.properties.is_empty() {
+            v.push((custom::PART, custom::CONTENT_TYPE, custom::REL, custom::to_xml(&d.properties)));
+        }
+        v
+    }
+}
+/// `docProps/core.xml`, read and written whole.
+pub fn read_core(c: &E, d: &mut Doc) {
+    d.title = c.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
+    d.author = c.child("dc:creator").map(|t| t.text()).filter(|t| !t.is_empty());
+    read_docx(c, d);
+}
+pub fn core(d: &Doc) -> String {
+    let mut o = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">");
+    for (k, v) in [("dc:title", &d.title), ("dc:creator", &d.author)] {
+        if let Some(t) = v {
+            let _ = write!(o, "<{k}>{}</{k}>", xml_escape(t));
+        }
+    }
+    o + &docx(d) + "</cp:coreProperties>"
+}
+/// `office:meta`, read and written whole. `content`: where the variables are declared.
+pub fn read_meta(content: &E, meta: &E, d: &mut Doc) {
+    d.title = meta.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
+    d.author = meta.child("meta:initial-creator").or_else(|| meta.child("dc:creator")).map(|t| t.text()).filter(|t| !t.is_empty());
+    super::user_fields::read_declared(content, meta, d);
+    read_odt(meta, d);
+}
+pub fn meta(d: &Doc) -> String {
+    let mut o = String::new();
+    for (k, v) in [("dc:title", &d.title), ("meta:initial-creator", &d.author)] {
+        if let Some(t) = v {
+            let _ = write!(o, "<{k}>{}</{k}>", xml_escape(t));
+        }
+    }
+    o + &odt(d) + &super::user_fields::odf_properties(d)
 }
 /// The rest of RTF's `\\info`. `text` escapes it.
 pub fn rtf(d: &Doc, text: &dyn Fn(&str) -> String) -> String {

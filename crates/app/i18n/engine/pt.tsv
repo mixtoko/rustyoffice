@@ -1051,3 +1051,6 @@ Los campos que el formato no tiene se guardan como el texto que enseñan.	Os cam
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	As fórmulas que não estão sozinhas numa célula são guardadas em ODT como o seu resultado.
 El espacio entre las celdas de una tabla no se guarda en RTF.	O espaço entre as células de uma tabela não é guardado em RTF.
 hay imágenes que no se muestran: entre todas ocupan demasiado	há imagens que não são mostradas: em conjunto ocupam demasiado
+Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	As tramas e os gradientes das células são guardados em ODS como uma cor lisa.
+Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Os ícones escolhidos um a um num formato condicional são guardados em ODS como os do seu conjunto.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode fazer numa folha protegida é guardado em ODS só em parte: ordenar, formatar e os intervalos com permissão não.

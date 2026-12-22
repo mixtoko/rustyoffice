@@ -286,16 +286,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     parts.push(("word/_rels/document.xml.rels".into(), rels.xml().into_bytes()));
     parts.push(("word/document.xml".into(), document.into_bytes()));
-    let mut core = format!("{X}<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">");
-    if let Some(t) = &d.title {
-        let _ = write!(core, "<dc:title>{}</dc:title>", xml_escape(t));
-    }
-    if let Some(t) = &d.author {
-        let _ = write!(core, "<dc:creator>{}</dc:creator>", xml_escape(t));
-    }
-    core.push_str(&super::properties::docx(d));
-    core.push_str("</cp:coreProperties>");
-    parts.push(("docProps/core.xml".into(), core.into_bytes()));
+    parts.push(("docProps/core.xml".into(), super::properties::core(d).into_bytes()));
     if !d.properties.is_empty() {
         use ooxml::custom;
         parts.push((custom::PART.into(), custom::to_xml(&d.properties).into_bytes()));

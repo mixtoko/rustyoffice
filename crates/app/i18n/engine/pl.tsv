@@ -1031,3 +1031,6 @@ Los campos que el formato no tiene se guardan como el texto que enseñan.	Pola, 
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formuły, które nie są same w komórce, są zapisywane w ODT jako ich wynik.
 El espacio entre las celdas de una tabla no se guarda en RTF.	Odstęp między komórkami tabeli nie jest zapisywany w RTF.
 hay imágenes que no se muestran: entre todas ocupan demasiado	niektóre obrazy nie są pokazywane: razem zajmują zbyt dużo miejsca
+Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Desenie i gradienty komórek są zapisywane w ODS jako jednolity kolor.
+Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Ikony wybrane pojedynczo w formatowaniu warunkowym są zapisywane w ODS jako ikony z ich zestawu.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	To, co wolno robić w chronionym arkuszu, jest zapisywane w ODS tylko częściowo: bez sortowania, formatowania i zakresów z uprawnieniami.

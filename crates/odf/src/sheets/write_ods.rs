@@ -32,6 +32,7 @@ pub fn convert(b: &[u8]) -> ConvResult {
     let mut q = Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
     let mut x = Xlsx::default();
     x.read(&mut q).map_err(|e| e.to_string())?;
+    x.data = crate::text::properties::Data::of_package(&mut q);
     x.write()
 }
 
@@ -77,6 +78,10 @@ struct Xlsx {
     formats: HashMap<u32, String>,
     fonts: Vec<Font>,
     fills: Vec<Option<Color>>,
+    /// Looks of the texts of the headers and footers, each one a style.
+    header_looks: Vec<super::header_footer::Look>,
+    /// The data of the document.
+    data: crate::text::properties::Data,
     borders: Vec<Node>,
     xfs: Vec<Xf>,
     dxfs: Vec<Node>,
@@ -520,8 +525,13 @@ impl Xlsx {
         }
         for f in n.child("fills").iter().flat_map(|x| x.all_items("fill")) {
             let c = f.child("patternFill").and_then(|p| {
-                if matches!(p.attr("patternType"), None | Some("none")) {
+                let kind = p.attr("patternType").unwrap_or("none");
+                if kind == "none" {
                     return None;
+                }
+                if let Some(k) = coverage(kind) {
+                    let c = |k: &str, d: Color| p.child(k).and_then(|c| self.color(c)).unwrap_or(d);
+                    return Some(mixed(c("fgColor", 0), c("bgColor", 0xFFFFFF), k));
                 }
                 p.child("fgColor").and_then(|c| self.color(c)).or_else(|| p.child("bgColor").and_then(|c| self.color(c)))
             });
@@ -541,6 +551,11 @@ impl Xlsx {
                 protect: x.child("protection").cloned(),
                 style: x.num("xfId").unwrap_or(0),
             });
+        }
+        // The first two are always there: none and one of dots.
+        let plain = |f: &Node| f.child("patternFill").and_then(|p| p.attr("patternType")).is_none_or(|k| coverage(k).is_none()) && f.child("gradientFill").is_none();
+        if n.child("fills").iter().flat_map(|x| x.all_items("fill")).enumerate().any(|(i, f)| i > 1 && !plain(f) && self.xfs.iter().any(|x| x.fill == i)) {
+            self.warning("Las tramas y los degradados de las celdas se guardan en ODS como un color liso.");
         }
         self.read_cell_styles(n);
         self.dxfs = n.child("dxfs").iter().flat_map(|x| x.all_items("dxf")).cloned().collect();
@@ -767,11 +782,13 @@ impl Xlsx {
                 "left" => Some("start"),
                 "center" | "centerContinuous" => Some("center"),
                 "right" => Some("end"),
-                "justify" | "distributed" | "fill" => Some("justify"),
+                "justify" | "distributed" => Some("justify"),
+                "fill" => Some("start"),
                 _ => None,
             };
             if let Some(x) = al {
-                c.push_str(" style:text-align-source=\"fix\" style:repeat-content=\"false\"");
+                c.push_str(" style:text-align-source=\"fix\" style:repeat-content=\"");
+                c.push_str(if h == "fill" { "true\"" } else { "false\"" });
                 p.push_str(&format!(" fo:text-align=\"{x}\""));
             }
             if let Some(i) = a.num::<f64>("indent").filter(|i| *i > 0.) {
@@ -1912,19 +1929,27 @@ impl Xlsx {
     fn conditional(&mut self, w: &Node, sheet: &str) -> String {
         let mut o = String::new();
         let odf = |f: &str| formulas::to_odf(f, 0, 0).ok().map(|x| x.trim_start_matches("of:=").to_string());
-        for cf in w.all_items("conditionalFormatting") {
-            let ranges: Vec<_> = cf.attr("sqref").unwrap_or("").split_whitespace().filter_map(range).collect();
+        // Those that Excel 2007 did not have, as the ones that look at another sheet, go in the extension.
+        let more = w.child("extLst").into_iter().flat_map(|e| e.all_items("ext")).filter_map(|e| e.child("conditionalFormattings")).flat_map(|x| x.all_items("conditionalFormatting"));
+        for (cf, new) in w.all_items("conditionalFormatting").map(|x| (x, false)).chain(more.map(|x| (x, true))) {
+            let sqref = if new { cf.child("sqref").map(|x| &*x.text) } else { cf.attr("sqref") };
+            let ranges: Vec<_> = sqref.unwrap_or("").split_whitespace().filter_map(range).collect();
             if ranges.is_empty() {
                 continue;
             }
             let base = dir(sheet, ranges[0].0, ranges[0].1);
             let target: Vec<String> = ranges.iter().map(|r| range_address(sheet, r)).collect();
-            let mut rules: Vec<&Node> = cf.all_items("cfRule").collect();
+            // The bars there are the twins of others.
+            let mut rules: Vec<&Node> = cf.all_items("cfRule").filter(|r| !new || r.attr("type") != Some("dataBar")).collect();
             rules.light_sort_by_key(|r| r.num::<i64>("priority").unwrap_or(0));
             let mut inside = String::new();
             for r in rules {
-                let fs: Vec<String> = r.all_items("formula").map(|f| f.text.clone()).collect();
-                let style = r.num::<usize>("dxfId").filter(|i| *i < self.dxfs.len()).map(|i| {
+                let fs: Vec<String> = r.all_items(if new { "f" } else { "formula" }).map(|f| f.text.clone()).collect();
+                let own = r.child("dxf").filter(|_| new).map(|d| {
+                    self.dxfs.push(d.clone());
+                    self.dxfs.len() - 1
+                });
+                let style = own.or_else(|| r.num::<usize>("dxfId")).filter(|i| *i < self.dxfs.len()).map(|i| {
                     if !self.used_dxfs.contains(&i) {
                         self.used_dxfs.push(i);
                     }
@@ -2016,10 +2041,23 @@ impl Xlsx {
                     }),
                     "dataBar" => r.child("dataBar").map(|b| super::data_bars::odf(r, b, w.child("extLst"), &|c| self.color(c), &threshold)),
                     "iconSet" => r.child("iconSet").map(|b| {
-                        let mut x = format!("<calcext:icon-set calcext:icon-set-type=\"{}\">", escaped(b.attr("iconSet").unwrap_or("3TrafficLights1")));
+                        let mut x = format!("<calcext:icon-set calcext:icon-set-type=\"{}\"", escaped(b.attr("iconSet").unwrap_or("3TrafficLights1")));
+                        let is = |k: &str, v: [&str; 2]| b.attr(k).is_some_and(|x| v.contains(&x));
+                        if is("showValue", ["0", "false"]) {
+                            x.push_str(" calcext:show-value=\"false\"");
+                        }
+                        // ODF has no place for these two.
+                        if is("reverse", ["1", "true"]) {
+                            x.push_str(" ro:reverse=\"true\"");
+                        }
+                        x.push('>');
+                        if is("custom", ["1", "true"]) {
+                            self.warning("Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.");
+                        }
                         for v in b.all_items("cfvo") {
                             let (val, kind) = threshold(v);
-                            x.push_str(&format!("<calcext:formatting-entry calcext:value=\"{}\" calcext:type=\"{kind}\"/>", escaped(&val)));
+                            let over = if v.attr("gte").is_some_and(|x| x == "0" || x == "false") { " ro:gte=\"false\"" } else { "" };
+                            x.push_str(&format!("<calcext:formatting-entry calcext:value=\"{}\" calcext:type=\"{kind}\"{over}/>", escaped(&val)));
                         }
                         x.push_str("</calcext:icon-set>");
                         x
@@ -2214,6 +2252,7 @@ impl Xlsx {
         let m = w.child("pageMargins");
         let inches = |k: &str, d: f64| m.and_then(|m| m.num::<f64>(k)).filter(|v| (0.0..10.).contains(v)).unwrap_or(d) * 72.;
         let (left, right, up, bottom, header, footer) = (inches("left", 0.7), inches("right", 0.7), inches("top", 0.75), inches("bottom", 0.75), inches("header", 0.3), inches("footer", 0.3));
+        let texts = super::header_footer::Texts::read(w.child("headerFooter"));
         let p = w.child("pageSetup");
         let (an, al) = match p.and_then(|p| p.num::<u32>("paperSize")) {
             Some(1 | 2) => (612., 792.),
@@ -2230,8 +2269,9 @@ impl Xlsx {
             cm(an),
             cm(al),
             if landscape { "landscape" } else { "portrait" },
-            cm(header),
-            cm(footer),
+            // Without a header the margin goes to the sheet itself.
+            cm(if texts.any(0) { header } else { up }),
+            cm(if texts.any(1) { footer } else { bottom }),
             cm(left),
             cm(right)
         );
@@ -2264,8 +2304,7 @@ impl Xlsx {
             (false, true) => props.push_str(" style:table-centering=\"vertical\""),
             _ => {}
         }
-        let hf = w.child("headerFooter");
-        let hf = super::header_footer::Texts::read(hf);
+        let hf = texts;
         // Header height: the distance from the header margin to the body margin.
         let header_height = (up - header).max(0.);
         let footer_height = (bottom - footer).max(0.);
@@ -2295,7 +2334,7 @@ impl Xlsx {
             if hf.any(0) { hf_style(header_height, true) } else { String::new() },
             if hf.any(1) { hf_style(footer_height, false) } else { String::new() }
         );
-        let master_page = hf.odf(&odf_header_footer);
+        let master_page = hf.odf(&mut |t| super::header_footer::regions(t, &mut self.header_looks));
         let key = format!("{layout}{master_page}");
         if let Some(i) = self.pages.iter().position(|p| p.0 == key) {
             return if i == 0 { "Default".into() } else { format!("Pagina{}", i + 1) };
@@ -2372,6 +2411,7 @@ impl Xlsx {
             auto_est.push_str("<style:page-layout style:name=\"Mpm1\"/>");
             master_pages.push_str("<style:master-page style:name=\"Default\" style:page-layout-name=\"Mpm1\"><style:header style:display=\"false\"/><style:footer style:display=\"false\"/></style:master-page>");
         }
+        auto_est.push_str(&super::header_footer::styles(&self.header_looks));
         // Conditional formatting styles.
         let base = Some(&f0);
         for i in std::mem::take(&mut self.used_dxfs) {
@@ -2454,7 +2494,7 @@ impl Xlsx {
             manifest.push_str(&crate::chart::manifest(n));
         }
         manifest.push_str("</manifest:manifest>");
-        let meta = format!("{X}<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" office:version=\"1.3\"><office:meta><meta:generator>RustyOffice</meta:generator></office:meta></office:document-meta>");
+        let meta = format!("{X}<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" office:version=\"1.3\"><office:meta><meta:generator>RustyOffice</meta:generator>{}</office:meta></office:document-meta>", self.data.odf());
 
         let mut z = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(tables.len() / 6 + (1 << 16))));
         let bad = |e: &dyn std::fmt::Display| format!("No se pudo crear el ODS: {e}");
@@ -2572,6 +2612,24 @@ fn find_sheet_data(b: &[u8]) -> (usize, usize) {
     (b.len(), b.len())
 }
 
+/// How much of a cell the lines or dots of a pattern cover. `None` for those without a pattern.
+fn coverage(pattern: &str) -> Option<f64> {
+    Some(match pattern {
+        "darkGray" | "darkTrellis" => 0.75,
+        "mediumGray" | "darkHorizontal" | "darkVertical" | "darkDown" | "darkUp" | "darkGrid" => 0.5,
+        "lightGrid" | "lightTrellis" => 0.4,
+        "lightGray" | "lightHorizontal" | "lightVertical" | "lightDown" | "lightUp" => 0.25,
+        "gray125" => 0.125,
+        "gray0625" => 0.0625,
+        _ => return None,
+    })
+}
+/// The colour that `k` of one over another looks like from afar.
+fn mixed(over: Color, under: Color, k: f64) -> Color {
+    let one = |s: u32| ((over >> s & 255) as f64 * k + (under >> s & 255) as f64 * (1. - k)).round() as Color;
+    one(16) << 16 | one(8) << 8 | one(0)
+}
+
 fn threshold(v: &Node) -> (String, &'static str) {
     let val = v.attr("val").or(v.child("f").map(|f| f.text.trim())).unwrap_or("0").to_string();
     let t = match v.attr("type").unwrap_or("num") {
@@ -2676,54 +2734,6 @@ fn database(base: &str, extra: &str, sheet: &str, r: (u32, u32, u32, u32), a: &N
     o
 }
 
-/// Excel header or footer (`&L…&C…&R…`) to ODF regions.
-fn odf_header_footer(s: &str) -> String {
-    let mut regions: [String; 3] = Default::default();
-    let mut r = 1;
-    let c: Vec<char> = s.chars().collect();
-    let mut i = 0;
-    while i < c.len() {
-        if c[i] == '&' && i + 1 < c.len() {
-            let k = c[i + 1];
-            i += 2;
-            match k {
-                'L' => r = 0,
-                'C' => r = 1,
-                'R' => r = 2,
-                'P' => regions[r].push_str("<text:page-number>1</text:page-number>"),
-                'N' => regions[r].push_str("<text:page-count>1</text:page-count>"),
-                'A' => regions[r].push_str("<text:sheet-name>???</text:sheet-name>"),
-                'D' => regions[r].push_str("<text:date>00/00/0000</text:date>"),
-                'T' => regions[r].push_str("<text:time>00:00:00</text:time>"),
-                'F' => regions[r].push_str("<text:title>???</text:title>"),
-                '&' => regions[r].push_str("&amp;"),
-                '"' => {
-                    // Font: up to the closing quote.
-                    while i < c.len() && c[i] != '"' {
-                        i += 1;
-                    }
-                    i += 1;
-                }
-                '0'..='9' => {
-                    while i < c.len() && c[i].is_ascii_digit() {
-                        i += 1;
-                    }
-                }
-                _ => {}
-            }
-            continue;
-        }
-        let mut b = [0u8; 4];
-        xml_escape(&mut regions[r], c[i].encode_utf8(&mut b));
-        i += 1;
-    }
-    let p = |t: &str| t.split("&#10;").map(|l| format!("<text:p>{l}</text:p>")).collect::<String>();
-    if regions[0].is_empty() && regions[2].is_empty() {
-        return format!("<style:region-center>{}</style:region-center>", p(&regions[1]));
-    }
-    format!("<style:region-left>{}</style:region-left><style:region-center>{}</style:region-center><style:region-right>{}</style:region-right>", p(&regions[0]), p(&regions[1]), p(&regions[2]))
-}
-
 /// Excel serial number of the day after 9999-12-31, its last date.
 const MAX_DATE: f64 = 2_958_466.;
 
@@ -2766,8 +2776,8 @@ mod tests {
     }
     #[test]
     fn headers() {
-        assert_eq!(odf_header_footer("&CPágina &P"), "<style:region-center><text:p>Página <text:page-number>1</text:page-number></text:p></style:region-center>");
-        assert!(odf_header_footer("&L&A&R&D").contains("<style:region-left><text:p><text:sheet-name>"));
+        assert_eq!(super::super::header_footer::regions("&CPágina &P", &mut vec![]), "<style:region-center><text:p>Página <text:page-number>1</text:page-number></text:p></style:region-center>");
+        assert!(super::super::header_footer::regions("&L&A&R&D", &mut vec![]).contains("<style:region-left><text:p><text:sheet-name>"));
     }
     #[test]
     fn finds_sheetdata() {

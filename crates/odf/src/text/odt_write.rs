@@ -332,14 +332,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         e.autos_s.xml
     );
     let mut meta = format!("{X}<office:document-meta {NAMESPACES}><office:meta><meta:generator>RustyOffice</meta:generator>");
-    if let Some(t) = &d.title {
-        let _ = write!(meta, "<dc:title>{}</dc:title>", xml_escape(t));
-    }
-    if let Some(t) = &d.author {
-        let _ = write!(meta, "<meta:initial-creator>{}</meta:initial-creator>", xml_escape(t));
-    }
-    meta.push_str(&super::properties::odt(d));
-    meta.push_str(&super::user_fields::odf_properties(d));
+    meta.push_str(&super::properties::meta(d));
     meta.push_str("</office:meta></office:document-meta>");
     let protect = if d.forms_only { "<config:config-item config:name=\"ProtectForm\" config:type=\"boolean\">true</config:config-item>" } else { "" };
     // LibreOffice passes over it; opened here again, the citations are still left as they are.
