@@ -461,3 +461,27 @@ fn criteria_with_nothing_to_compare_with() {
     // Wildcards are only for what is equal or different.
     assert_eq!((c("COUNTIF(A1:A4,\">pe*\")"), c("COUNTIF(A1:A4,\">=pe*\")")), (n(1.), n(2.)));
 }
+
+/// The order that decides at the first different letter is that of the whole texts.
+#[test]
+fn texts_in_dictionary_order() {
+    let whole = |x: &str, y: &str| {
+        let (x, y) = (x.to_lowercase(), y.to_lowercase());
+        alphabetical(x.chars()).cmp(alphabetical(y.chars())).then_with(|| x.cmp(&y))
+    };
+    let letters: Vec<char> = "aAbBzZ019 -_.ñÑnNáÁäeéßsSσςΣİıK京ø😀".chars().collect();
+    let mut seed = 7u64;
+    let mut next = |n: usize| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) as usize % n
+    };
+    for _ in 0..60_000 {
+        let start: String = (0..next(4)).map(|_| letters[next(letters.len())]).collect();
+        let mut text = || start.chars().chain((0..next(4)).map(|_| letters[next(letters.len())])).collect::<String>();
+        let (x, y) = (text(), text());
+        assert_eq!(compare_texts(&x, &y), whole(&x, &y), "{x:?} and {y:?}");
+    }
+    let mut v = vec!["zeta", "ñu", "nube", "Ángel", "angel", "2", "-1", "10", "a", "Nz", ""];
+    v.sort_by(|a, b| compare_texts(a, b));
+    assert_eq!(v, ["", "-1", "10", "2", "a", "angel", "Ángel", "nube", "Nz", "ñu", "zeta"]);
+}
