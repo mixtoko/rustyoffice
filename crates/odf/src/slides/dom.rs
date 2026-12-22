@@ -3,7 +3,6 @@
 //! Prefixes are normalised by their namespace: `draw:frame` is always `draw:frame`
 //! even if the file declares it with another prefix.
 use ooxml::xml::unescape;
-use std::collections::HashSet;
 use std::sync::Arc;
 
 const MAX_DEPTH: usize = 200;
@@ -212,16 +211,24 @@ fn normal(n: &str, prefixes: &[(String, String)], element: bool) -> String {
     }
 }
 
-#[derive(Default)]
-struct Names(HashSet<Name>);
+/// The last names seen, each in the place its length and some of its letters give it. Two that
+/// share a place only take more memory.
+struct Names([Option<Name>; 256]);
+impl Default for Names {
+    fn default() -> Self {
+        Names([const { None }; 256])
+    }
+}
 impl Names {
     fn get(&mut self, n: &str) -> Name {
-        if let Some(x) = self.0.get(n) {
-            return x.clone();
+        let b = n.as_bytes();
+        let at = |i: usize| b.get(i).map_or(0, |c| *c as usize);
+        let half = b.len() / 2;
+        let place = &mut self.0[(b.len() + at(b.len().wrapping_sub(1)) * 7 + at(half) * 31 + at(half + half / 2) * 101) % 256];
+        match place {
+            Some(x) if **x == *n => x.clone(),
+            _ => place.insert(n.into()).clone(),
         }
-        let x: Name = n.into();
-        self.0.insert(x.clone());
-        x
     }
 }
 /// With no room to spare: there may be millions of them. `v` is only to gather them.
