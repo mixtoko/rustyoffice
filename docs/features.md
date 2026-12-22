@@ -109,7 +109,7 @@ The complete list, app by app. The [README](../README.md) has the short version,
 
 ## RustyDraw
 
-- Pages with a thumbnail panel (add, duplicate, delete, reorder); File > Page for name, size (A3, A4, A5, Letter, Legal, 16:9 or custom) and orientation.
+- Pages with a thumbnail panel (add, duplicate, delete, reorder); File > Page for name, size (A3, A4, A5, Letter, Legal, 16:9 or custom) and orientation, of one page or of all: each page can have its own size, kept in ODG, on paper, in PDF and in pictures.
 - Tools for lines, arrows, connectors (standard elbow, straight and curved) that stay glued to their shapes when these move, freehand lines (closed when they end where they began), dimension lines, text boxes and images.
 - Curves, polygons, point editing and combining shapes, as in RustyImpress; own glue points on any shape for the connectors (right click).
 - A shape gallery with about 120 shapes: basic shapes, symbols, block arrows, flowchart, callouts and stars.
@@ -121,7 +121,7 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - Yellow handles to adjust any preset shape; Shift for squares and straight lines, Alt to draw or size from the centre, Ctrl+drag to leave a copy, and a double click on a tool to draw several shapes.
 - Zoom with Ctrl+wheel and scrolling, undo and redo for everything.
 - Saves ODG; exports PDF (all pages), and the current page, every page or the selection as PNG, JPG or SVG, at a resolution or size and with a transparent background if wanted; Insert > Image also takes SVG files as editable shapes.
-- **Opens PDF files to edit them**, like LibreOffice Draw: each page becomes a drawing page, with the text in editable boxes (lines of a paragraph joined in one box, drawn with the fonts embedded in the PDF, which are saved in the drawing and never installed), the vector paths as shapes with their clipping and gradients, and the images as pictures, scans in fax and JBIG2 included. Pages of different sizes all get the largest one, each with its content at the top left and at its own scale. Encrypted PDFs ask for their password. The PDF is never overwritten: saving offers ODG, and it exports to PDF again. It is never the default program for PDF.
+- **Opens PDF files to edit them**, like LibreOffice Draw: each page becomes a drawing page, with the text in editable boxes (lines of a paragraph joined in one box, drawn with the fonts embedded in the PDF, which are saved in the drawing and never installed), the vector paths as shapes with their clipping and gradients, and the images as pictures, scans in fax and JBIG2 included. Each page keeps its own size. Encrypted PDFs ask for their password. The PDF is never overwritten: saving offers ODG, and it exports to PDF again. It is never the default program for PDF.
 
 ## In every app
 

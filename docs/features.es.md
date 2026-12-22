@@ -109,7 +109,7 @@ La lista completa, programa por programa. El [README](../README.es.md) tiene la 
 
 ## RustyDraw
 
-- Páginas con panel de miniaturas (añadir, duplicar, borrar, reordenar); Archivo > Página para nombre, tamaño (A3, A4, A5, Carta, Legal, 16:9 o a medida) y orientación.
+- Páginas con panel de miniaturas (añadir, duplicar, borrar, reordenar); Archivo > Página para nombre, tamaño (A3, A4, A5, Carta, Legal, 16:9 o a medida) y orientación, de una página o de todas: cada página puede tener su tamaño, que se conserva en ODG, al imprimir, en PDF y en las imágenes.
 - Herramientas de líneas, flechas, conectores (estándar en codo, rectos y curvos) que siguen pegados a sus formas cuando se mueven, mano alzada (que se cierra si termina donde empezó), líneas de cota, cuadros de texto e imágenes.
 - Curvas, polígonos, edición de puntos y combinación de formas, como en RustyImpress; puntos de adhesión propios en cualquier forma para los conectores (botón derecho).
 - Una galería con unas 120 formas: básicas, símbolos, flechas, diagrama de flujo, llamadas y estrellas.
@@ -121,7 +121,7 @@ La lista completa, programa por programa. El [README](../README.es.md) tiene la 
 - Tiradores amarillos para ajustar cualquier forma predefinida; Mayús para cuadrados y líneas rectas, Alt para dibujar o cambiar el tamaño desde el centro, Ctrl al arrastrar para dejar una copia, y doble clic en una herramienta para dibujar varias formas.
 - Zoom con Ctrl+rueda y desplazamiento, deshacer y rehacer para todo.
 - Guarda ODG; exporta a PDF (todas las páginas), y la página actual, todas o la selección a PNG, JPG o SVG, con la resolución o el tamaño que quieras y fondo transparente si se quiere; Insertar > Imagen también acepta SVG como formas editables.
-- **Abre archivos PDF para editarlos**, como LibreOffice Draw: cada página pasa a ser una página de dibujo, con el texto en cuadros editables (las líneas de un párrafo unidas en un cuadro, dibujado con las fuentes incrustadas en el PDF, que se guardan en el dibujo y nunca se instalan), los trazados vectoriales como formas con sus recortes y degradados, y las imágenes como imágenes, también los escaneados en fax y JBIG2. Las páginas de distinto tamaño se ponen todas en el mayor, cada una con su contenido arriba a la izquierda y a su escala. Los PDF cifrados piden su contraseña. El PDF nunca se sobrescribe: al guardar se ofrece ODG, y se puede volver a exportar a PDF. Nunca es el programa predeterminado para PDF.
+- **Abre archivos PDF para editarlos**, como LibreOffice Draw: cada página pasa a ser una página de dibujo, con el texto en cuadros editables (las líneas de un párrafo unidas en un cuadro, dibujado con las fuentes incrustadas en el PDF, que se guardan en el dibujo y nunca se instalan), los trazados vectoriales como formas con sus recortes y degradados, y las imágenes como imágenes, también los escaneados en fax y JBIG2. Cada página conserva su tamaño. Los PDF cifrados piden su contraseña. El PDF nunca se sobrescribe: al guardar se ofrece ODG, y se puede volver a exportar a PDF. Nunca es el programa predeterminado para PDF.
 
 ## En todos los programas
 

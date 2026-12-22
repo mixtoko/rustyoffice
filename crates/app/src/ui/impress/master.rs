@@ -261,13 +261,12 @@ impl App {
         let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
         let fonts = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return true };
-        let (sw, sh) = v.sizes();
-        let h = ((super::more::PNG_WIDTH as f32 * sh / sw.max(1.)).round() as usize).clamp(1, 8000);
         let n = v.num();
         let mut finished = 0;
         let mut failure = None;
         for i in 0..n {
             let Some(p) = v.page(i, fonts) else { continue };
+            let h = ((super::more::PNG_WIDTH as f32 * p.height / p.width.max(1.)).round() as usize).clamp(1, 8000);
             let target = dir.join(format!("{base}-{}.png", i + 1));
             match super::more::save_png(&Map::from_page(&p, super::more::PNG_WIDTH, h, 0xFFFFFF, &mut self.painter), &target) {
                 Ok(()) => finished += 1,
