@@ -11,7 +11,7 @@ pub enum Paint {
     Linear { a: (f32, f32), b: (f32, f32), stops: Vec<GradientStop> },
     Radial { center: (f32, f32), radio: f32, stops: Vec<GradientStop> },
     /// The matrix takes the unit square to its place: x = m0·u + m2·v + m4, y = m1·u + m3·v + m5.
-    Image { data: Arc<Vec<u8>>, clip: [f32; 4], m: [f32; 6], alpha: f32 },
+    Image { data: Arc<Vec<u8>>, clip: [f32; 4], m: [f32; 6], alpha: f32, look: crate::look::Filter },
 }
 impl Paint {
     /// Lighter (`k` above 0) or darker (below). A picture stays as it is.
@@ -48,6 +48,12 @@ pub struct Figure {
 }
 
 impl Figure {
+    /// Only a picture, not turned nor cut by its outline.
+    pub fn is_upright_picture(&self) -> bool {
+        let (Some(Paint::Image { m: [w, a, b, h, x, y], .. }), [(c, true)]) = (&self.fill, &self.contours[..]) else { return false };
+        let near = |p: (f32, f32), q: (f32, f32)| (p.0 - q.0).abs() < 0.05 && (p.1 - q.1).abs() < 0.05;
+        *a == 0. && *b == 0. && *w > 0. && *h > 0. && c.len() == 4 && c.iter().zip([(*x, *y), (x + w, *y), (x + w, y + h), (*x, y + h)]).all(|(p, q)| near(*p, q))
+    }
     /// Moves all the points.
     pub fn transform(&mut self, f: &dyn Fn((f32, f32)) -> (f32, f32)) {
         self.contours.iter_mut().flat_map(|c| &mut c.0).for_each(|p| *p = f(*p));

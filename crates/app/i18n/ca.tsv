@@ -3834,7 +3834,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Emplena el formulari del PDF…
 Formulario guardado en el PDF	Formulari desat al PDF
 Guardando el formulario…	S'està desant el formulari…
-Guardar en el PDF	Desa al PDF
+Guardar en este PDF	Desa en aquest PDF
+Copia guardada en «{}»	Còpia desada a «{}»
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Aquest PDF és només de lectura o és en una carpeta on no podeu escriure: es desa en una còpia.
+Está en {}	És a {}
+El PDF abierto sigue como estaba.	El PDF obert continua com estava.
+No hay nada que guardar: los campos están como en el PDF	No hi ha res per desar: els camps són com al PDF
+Se ha guardado «{}»	S'ha desat «{}»
+ese archivo está abierto en otra pestaña	aquest fitxer és obert en una altra pestanya
+una copia va en otro archivo	una còpia va en un altre fitxer
+ya existe {}	{} ja existeix
+{} relleno	{} emplenat
 Marcar	Marca
 No se puede rellenar: {}	No es pot emplenar: {}
 Quien firmó el PDF no permite cambiarlo	Qui va signar el PDF no permet canviar-lo
@@ -3893,6 +3903,19 @@ Se dan por buenas en todos los idiomas	Es donen per bones en tots els idiomes
 Datos del gráfico	Dades del gràfic
 Los datos del gráfico están en la hoja «{}»	Les dades del gràfic són al full «{}»
 el gráfico copiado no se entiende	el gràfic copiat no es pot llegir
+Blanco y negro	Blanc i negre
+Brillo (%)	Brillantor (%)
+Colores	Colors
+Contraste (%)	Contrast (%)
+Esa imagen ya no está	Aquesta imatge ja no hi és
+Escribe un número de {0} a {1}	Escriu un número de {0} a {1}
+Formato de imagen	Format de la imatge
+Formato de imagen…	Format de la imatge…
+Los de la imagen	Els de la imatge
+Parte que se oculta por cada lado, en % de la imagen:	Part que s’amaga per cada costat, en % de la imatge:
+de -100 a 100	de -100 a 100
+eso no es una imagen	això no és una imatge
+no puede quedar sin nada que ver	n’ha de quedar alguna part visible
 Agrupar el campo…	Agrupa el camp…
 Desagrupar el campo	Desagrupa el camp
 Agrupar un campo	Agrupa un camp
@@ -3951,3 +3974,9 @@ Texto si no	Text si no
 Texto si se cumple	Text si es compleix
 Valor (nada: vacío)	Valor (res: buit)
 es distinto de	és diferent de
+Eje vertical	Eix vertical
+Etiquetas de datos	Etiquetes de dades
+Todo el gráfico	Tot el gràfic
+Título del eje horizontal	Títol de l’eix horitzontal
+Título del eje secundario	Títol de l’eix secundari
+Título del eje vertical	Títol de l’eix vertical

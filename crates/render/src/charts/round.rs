@@ -18,10 +18,12 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
     }
     let outside = |s: &Series| !stub && s.labels.any() && s.labels.pos == Some(LabelPos::Outside);
     let mut r = a.w.min(a.h) / 2. * 0.92;
+    let inks: Vec<Inks> = shown.iter().map(|s| Inks::new(d, s, &g.font)).collect();
     let texts: Vec<Vec<String>> = shown.iter().map(|s| texts(s)).collect();
     if shown.iter().any(|s| outside(s)) {
-        let wide = texts[0].iter().map(|t| d.width(t, d.t)).fold(0., f32::max).min(a.w * 0.25);
-        r = (a.h / 2. - d.t * 1.6).min(a.w / 2. - wide - d.t * 0.6).max(r * 0.3).min(r);
+        let ink = inks[0].of(usize::MAX);
+        let wide = texts[0].iter().map(|t| d.width(t, ink)).fold(0., f32::max).min(a.w * 0.25);
+        r = (a.h / 2. - ink.t * 1.6).min(a.w / 2. - wide - ink.t * 0.6).max(r * 0.3).min(r);
     }
     // Those that are pulled out need room.
     let away = |s: &Series, i: usize| s.point_explosion.iter().find(|p| p.0 == i).map_or(s.explosion, |p| p.1) as f32 / 100.;
@@ -60,11 +62,12 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
             d.line(b2.0, b2.1, b1.0, b1.1, 1., 0xFFFFFF);
             let l = s.point_labels.iter().find(|p| p.0 == i).map_or(Some(&s.labels), |p| p.1.as_ref());
             if let (Some(l), Some(t)) = (l.filter(|l| l.any()), texts[nth].get(i).filter(|t| !t.is_empty())) {
+                let ink = inks[nth].of(i);
                 let out = !stub && l.pos == Some(LabelPos::Outside);
                 if out {
-                    let m = point(mid, r + d.t * 0.7);
+                    let m = point(mid, r + ink.t * 0.7);
                     let side = (0.5 - mid.cos() * 0.9).clamp(0., 1.);
-                    d.text(t, m.0, m.1 + d.t * 0.35, d.t, side, GRAY, false);
+                    d.text(t, m.0, m.1 + ink.t * 0.35, ink, side);
                 } else if k > 0.02 {
                     let at = if stub { (r + ri) / 2. } else { r * match l.pos {
                         Some(LabelPos::Center) => 0.5,
@@ -72,7 +75,8 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
                         _ => 0.68,
                     } };
                     let m = point(mid, at);
-                    d.text(t, m.0, m.1 + d.t * 0.35, d.t, 0.5, contrast(c), true);
+                    let ink = inks[nth].inside(i, c);
+                    d.text(t, m.0, m.1 + ink.t * 0.35, &ink, 0.5);
                 }
             }
             begin += turn * angle;

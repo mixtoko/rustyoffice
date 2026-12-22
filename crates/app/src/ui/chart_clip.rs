@@ -69,7 +69,7 @@ impl App {
         let ::spreadsheet::Content::Chart(g) = &o.content else { return None };
         let [_, _, w, hh] = ::spreadsheet::objects::bbox(&h, &o.anchor).map(|v| v as f32);
         let chart = v.workbook.drawn_chart(g, v.idx);
-        let commands = render::charts::draw(&chart, 0., 0., w, hh, fonts);
+        let commands = render::charts::draw_at(&chart, [0., 0., w, hh], 96. / 72., fonts);
         let (name, part) = p.editor.as_mut().and_then(|e| e.chart_source(&v.workbook, v.idx, k)).unzip();
         let out = Arc::new(ChartOut { part, book: None, chart, theme: v.workbook.styles.theme.clone(), size: (w * 0.75, hh * 0.75), description: None, picture: Picture { commands, area: [0., 0., w, hh], ppi: 96. }, made: OnceLock::new() });
         self.chart_copy = Some(Copied { tab: p.id, part: name, out: out.clone() });

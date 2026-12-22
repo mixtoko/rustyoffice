@@ -3834,7 +3834,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Remplir le formulaire du PDF…
 Formulario guardado en el PDF	Formulaire enregistré dans le PDF
 Guardando el formulario…	Enregistrement du formulaire…
-Guardar en el PDF	Enregistrer dans le PDF
+Guardar en este PDF	Enregistrer dans ce PDF
+Copia guardada en «{}»	Copie enregistrée dans « {} »
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Ce PDF est en lecture seule ou se trouve dans un dossier où vous ne pouvez pas écrire : il est enregistré dans une copie.
+Está en {}	Dans {}
+El PDF abierto sigue como estaba.	Le PDF ouvert reste tel qu'il était.
+No hay nada que guardar: los campos están como en el PDF	Il n'y a rien à enregistrer : les champs sont comme dans le PDF
+Se ha guardado «{}»	« {} » a été enregistré
+ese archivo está abierto en otra pestaña	ce fichier est ouvert dans un autre onglet
+una copia va en otro archivo	une copie va dans un autre fichier
+ya existe {}	{} existe déjà
+{} relleno	{} rempli
 Marcar	Sélectionner
 No se puede rellenar: {}	Impossible de remplir : {}
 Quien firmó el PDF no permite cambiarlo	Le signataire du PDF ne permet pas de le modifier
@@ -3893,6 +3903,19 @@ Se dan por buenas en todos los idiomas	Acceptés dans toutes les langues
 Datos del gráfico	Données du graphique
 Los datos del gráfico están en la hoja «{}»	Les données du graphique sont dans la feuille « {} »
 el gráfico copiado no se entiende	le graphique copié est illisible
+Blanco y negro	Noir et blanc
+Brillo (%)	Luminosité (%)
+Colores	Couleurs
+Contraste (%)	Contraste (%)
+Esa imagen ya no está	Cette image n’est plus là
+Escribe un número de {0} a {1}	Saisissez un nombre de {0} à {1}
+Formato de imagen	Format de l’image
+Formato de imagen…	Format de l’image…
+Los de la imagen	Celles de l’image
+Parte que se oculta por cada lado, en % de la imagen:	Partie masquée de chaque côté, en % de l’image :
+de -100 a 100	de -100 à 100
+eso no es una imagen	ce n’est pas une image
+no puede quedar sin nada que ver	il doit en rester une partie visible
 Agrupar el campo…	Grouper le champ…
 Desagrupar el campo	Dissocier le champ
 Agrupar un campo	Grouper un champ
@@ -3951,3 +3974,9 @@ Texto si no	Texte sinon
 Texto si se cumple	Texte si c'est vrai
 Valor (nada: vacío)	Valeur (rien : vide)
 es distinto de	est différent de
+Eje vertical	Axe vertical
+Etiquetas de datos	Étiquettes de données
+Todo el gráfico	Tout le graphique
+Título del eje horizontal	Titre de l’axe horizontal
+Título del eje secundario	Titre de l’axe secondaire
+Título del eje vertical	Titre de l’axe vertical

@@ -16,5 +16,5 @@ pub fn washed_vml(_shape: &Node, data: &Node, d: Drawing) -> Drawing {
 }
 /// A DrawingML picture made lighter and with less contrast (`a:lum bright` up, `contrast` down).
 pub fn washed_dml(blip: &Node) -> bool {
-    blip.child("lum").is_some_and(|l| l.num::<i64>("bright").unwrap_or(0) > 0 && l.num::<i64>("contrast").unwrap_or(0) < 0)
+    ooxml::picture::Look::of(blip).washed()
 }

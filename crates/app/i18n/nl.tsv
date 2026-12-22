@@ -3770,7 +3770,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	PDF-formulier invullen…
 Formulario guardado en el PDF	Formulier opgeslagen in de PDF
 Guardando el formulario…	Formulier opslaan…
-Guardar en el PDF	Opslaan in de PDF
+Guardar en este PDF	Opslaan in deze PDF
+Copia guardada en «{}»	Kopie opgeslagen in ‘{}’
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Deze PDF is alleen-lezen of staat in een map waarin u niet kunt schrijven: hij wordt opgeslagen in een kopie.
+Está en {}	In {}
+El PDF abierto sigue como estaba.	De geopende PDF blijft zoals hij was.
+No hay nada que guardar: los campos están como en el PDF	Er is niets om op te slaan: de velden zijn zoals in de PDF
+Se ha guardado «{}»	‘{}’ is opgeslagen
+ese archivo está abierto en otra pestaña	dat bestand is geopend in een ander tabblad
+una copia va en otro archivo	een kopie hoort in een ander bestand
+ya existe {}	{} bestaat al
+{} relleno	{} ingevuld
 Marcar	Selecteren
 No se puede rellenar: {}	Kan niet worden ingevuld: {}
 Quien firmó el PDF no permite cambiarlo	Degene die de PDF heeft ondertekend, staat geen wijzigingen toe
@@ -3829,6 +3839,19 @@ Se dan por buenas en todos los idiomas	In alle talen goedgekeurd
 Datos del gráfico	Grafiekgegevens
 Los datos del gráfico están en la hoja «{}»	De gegevens van de grafiek staan op het blad ‘{}’
 el gráfico copiado no se entiende	de gekopieerde grafiek kan niet worden gelezen
+Blanco y negro	Zwart-wit
+Brillo (%)	Helderheid (%)
+Colores	Kleuren
+Contraste (%)	Contrast (%)
+Esa imagen ya no está	Die afbeelding is er niet meer
+Escribe un número de {0} a {1}	Typ een getal van {0} tot {1}
+Formato de imagen	Afbeelding opmaken
+Formato de imagen…	Afbeelding opmaken…
+Los de la imagen	Die van de afbeelding
+Parte que se oculta por cada lado, en % de la imagen:	Verborgen deel aan elke kant, in % van de afbeelding:
+de -100 a 100	van -100 tot 100
+eso no es una imagen	dat is geen afbeelding
+no puede quedar sin nada que ver	er moet iets van zichtbaar blijven
 Agrupar el campo…	Veld groeperen…
 Desagrupar el campo	Groepering van veld opheffen
 Agrupar un campo	Een veld groeperen
@@ -3887,3 +3910,9 @@ Texto si no	Tekst anders
 Texto si se cumple	Tekst indien waar
 Valor (nada: vacío)	Waarde (niets: leeg)
 es distinto de	is niet gelijk aan
+Eje vertical	Verticale as
+Etiquetas de datos	Gegevenslabels
+Todo el gráfico	Hele diagram
+Título del eje horizontal	Titel van horizontale as
+Título del eje secundario	Titel van secundaire as
+Título del eje vertical	Titel van verticale as
