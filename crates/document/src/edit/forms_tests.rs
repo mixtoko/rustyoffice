@@ -95,6 +95,21 @@ fn types_inside_a_field() {
     let l = e.next_form((c.start, c.end), false).unwrap();
     assert!(e.write((TextPos { i: l.start.i + 1, ..l.start }, l.end), "x", &[]).is_err());
 }
+/// The letter of the box is not for the paragraph after it.
+#[test]
+fn a_box_keeps_its_letter() {
+    for before in ["<w:r><w:rPr><w:b/></w:rPr><w:t>Sí</w:t></w:r>", ""] {
+        let mut e = editor(&format!("<w:p>{before}</w:p>"), None);
+        let end = TextPos { i: text(&e).len() as u32, ..e.start() };
+        let s = e.insert_form((end, end), "", &FormKind::Check(false)).unwrap();
+        let s = e.split((s.1, s.1)).unwrap();
+        let s = e.write(s, "otro", &[]).unwrap();
+        e.write((s.1, s.1), " más", &[]).unwrap();
+        let x = xml(&mut e);
+        assert_eq!(x.matches("w:ascii=\"MS Gothic\"").count(), 1, "{x}");
+        assert_eq!(x.matches("<w:b/>").count() > 1, !before.is_empty(), "{x}");
+    }
+}
 #[test]
 fn old_fields() {
     let body = format!(

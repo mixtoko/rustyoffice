@@ -628,6 +628,18 @@ fn format_at(p: &Elem, f: &[Font], i: u32) -> Option<Elem> {
     });
     if let Some((a, x)) = near {
         let c = path(p, x.id)?;
+        // The box of a form has a letter of its own, which is not for its label.
+        let boxed = x.form != 0 && (0..c.len()).any(|n| p.at_path(&c[..n]).is_some_and(|e| e.is("sdt") && e.child("sdtPr").is_some_and(|q| q.child("checkbox").is_some())));
+        if boxed {
+            if i > a && a > 0 {
+                return format_at(p, f, a);
+            }
+            return p.at_path(&c)?.child("rPr").map(|r| {
+                let mut r = clean_rpr(r);
+                r.remove("rFonts");
+                r
+            });
+        }
         // What goes after a note mark looks like the text before it, not like the mark.
         if i > a && p.at_path(&c).is_some_and(|e| matches!(e.local(), "footnoteReference" | "endnoteReference")) {
             if a > 0 {
