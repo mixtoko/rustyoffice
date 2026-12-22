@@ -1,6 +1,5 @@
 //! RustyOffice: a fast document suite. A single program for RustyWriter, RustyCalc, RustyImpress and the launcher.
-// On Windows it is a window program: no console opens with it.
-#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+//! Built as a library (optimised for size) that crates/rustyoffice links into the program.
 #[macro_use]
 mod lang;
 mod activation;
@@ -606,7 +605,7 @@ fn listen(p: instance::Paper, em: EventSender) {
     }
 }
 
-fn main() {
+pub fn main() {
     let start = std::time::Instant::now();
     platform::at_start();
     let _ = presentation::TRANSLATE.set(lang::tr);

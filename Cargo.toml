@@ -26,14 +26,19 @@ zip={version="9",default-features=false,features=["deflate-flate2-zlib-rs"]}
 lto="fat"
 codegen-units=1
 # 2 and not 3: it vectorises the same loops and inlines a little less, 0.8 MB less code for the
-# same times. With fat LTO the level of `app` is the one the whole program is optimised with.
+# same times. With fat LTO the level of the `rustyoffice` package (the program) is the one the
+# whole program is optimised with.
 opt-level=2
 panic="unwind"
 strip=true
 # Compiled for size: code that runs once per file or per event, where the loops that take time
 # are in other crates. About 3 MB less, with the same startup, memory and typing times.
-# `app` cannot be "s": at that level nothing uses vector instructions (painting got 20 to 40 %
-# slower). Measure with tools/binary_size.py and tools/bench.py --against.
+# The `rustyoffice` package cannot be "s": at that level nothing uses vector instructions
+# (painting got 20 to 40 % slower). Measure with tools/binary_size.py and tools/bench.py --against.
+# The interface (see crates/rustyoffice/build.rs): it runs once per event, and the program, which
+# sets the level of the whole link, stays at 2. About 1.5 MB less with the same times.
+[profile.release.package."app"]
+opt-level="s"
 [profile.release.package."binary"]
 opt-level="s"
 [profile.release.package."document"]
