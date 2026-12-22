@@ -1018,3 +1018,4 @@ escribe el texto que tiene que salir	geben Sie den anzuzeigenden Text ein
 no hay nada con ese nombre	es gibt nichts mit diesem Namen
 no se pueden leer las propiedades	die Eigenschaften können nicht gelesen werden
 Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Bedingte Texte, die andere Felder enthalten, werden in ODT zu einfachem Text.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Benutzerfelder mit Zahlen- oder Datumsformat werden in ODT zu Text.

@@ -42,6 +42,14 @@ impl Editor {
             return Err("el campo no tiene nombre".into());
         }
         let had = self.custom_data();
+        // The one it had: it keeps its type, and its fields how they show it.
+        let now = match what {
+            Named::Field => custom::find(&had.variables, &name).map(|v| &v.value),
+            Named::Property => had.properties.iter().find(|p| custom::same(&p.name, &name)).map(|p| &p.value),
+        };
+        if value.is_some() && now.map(String::as_str) == value {
+            return Ok(sel);
+        }
         let k = match what {
             Named::Field => self.settings_part()?,
             Named::Property => self.properties_part()?,
@@ -148,8 +156,8 @@ impl Editor {
     fn show_named(&mut self, sel: Selection, what: Named, name: &str) -> R<()> {
         let d = FieldData { custom: self.custom_data().into(), ..self.doc.field_data.clone() };
         let ours = |i: &str| match crate::fields::parse(i) {
-            Some(LiveField::Variable(n)) => what == Named::Field && n.to_lowercase() == name.to_lowercase(),
-            Some(LiveField::Property(n)) => what == Named::Property && n.to_lowercase() == name.to_lowercase(),
+            Some(LiveField::Variable { name: n, .. }) => what == Named::Field && custom::same(&n, name),
+            Some(LiveField::Property(n)) => what == Named::Property && custom::same(&n, name),
             _ => false,
         };
         let mut v: Vec<u32> = vec![];

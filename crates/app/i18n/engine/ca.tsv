@@ -1018,3 +1018,4 @@ escribe el texto que tiene que salir	escriu el text que ha de sortir
 no hay nada con ese nombre	no hi ha res amb aquest nom
 no se pueden leer las propiedades	no es poden llegir les propietats
 Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Els textos segons una condició que porten altres camps a dins queden com a text en ODT.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Els camps d’usuari amb format de nombre o de data es queden com a text en ODT.

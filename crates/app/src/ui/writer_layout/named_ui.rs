@@ -33,7 +33,7 @@ impl App {
             return self.notify(e);
         }
         let Some(c) = self.vw_layout().and_then(|v| v.editor_mut()).map(|e| e.custom_data()) else { return self.notify("Pon el cursor en el texto del documento") };
-        let fields = c.variables.into_iter().map(|(n, v)| (Named::Field, n, v));
+        let fields = c.variables.into_iter().map(|v| (Named::Field, v.name, v.value));
         let v: Vec<Kept> = fields.chain(c.properties.into_iter().map(|p| (Named::Property, p.name, p.value))).collect();
         let line = |(what, n, x): &Kept| {
             let what = crate::lang::tr(if *what == Named::Field { "Campo de usuario" } else { "Propiedad" });
@@ -110,7 +110,7 @@ impl App {
         }
         let field = |instr: String, text: String| vec![Part::Field { instr, text }];
         let mut operands: Vec<(String, Vec<Part>)> = names.into_iter().map(|n| (n.clone(), field(document::merge::instruction(&n), document::merge::label(&n)))).collect();
-        operands.extend(vars.into_iter().map(|(n, _)| (format!("{}: {n}", crate::lang::tr("Campo de usuario")), field(format!(" DOCVARIABLE \"{}\" ", n.replace('\\', "\\\\").replace('"', "\\\"")), String::new()))));
+        operands.extend(vars.into_iter().map(|v| v.name).map(|n| (format!("{}: {n}", crate::lang::tr("Campo de usuario")), field(format!(" DOCVARIABLE \"{}\" ", n.replace('\\', "\\\\").replace('"', "\\\"")), String::new()))));
         let name = |v: &[Part]| -> Vec<String> {
             match v {
                 [Part::Field { instr, .. }] => ooxml::word_fields::words(instr).into_iter().take(2).collect(),
@@ -174,7 +174,7 @@ mod tests {
         set(&mut b, NAME, "Expediente");
         set(&mut b, VALUE, "E-1");
         accept(&mut b);
-        let kept = |b: &mut super::super::super::tests::Bench| vw(b).editor_mut().unwrap().custom_data().variables;
+        let kept = |b: &mut super::super::super::tests::Bench| vw(b).editor_mut().unwrap().custom_data().variables.into_iter().map(|v| (v.name, v.value)).collect::<Vec<_>>();
         assert_eq!(kept(&mut b), [("Expediente".to_string(), "E-1".to_string())]);
         // Chosen in the list, its value is there to be changed.
         b.app.writer_layout_cmd(Am::Named);

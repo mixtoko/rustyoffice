@@ -1629,7 +1629,7 @@ impl Document {
             if let RunContent::Field(f) = &t.content {
                 alive = true;
                 of_headings |= matches!(f.kind, crate::fields::LiveField::StyleRef(_));
-                own |= matches!(f.kind, crate::fields::LiveField::Property(_) | crate::fields::LiveField::Variable(_));
+                own |= matches!(f.kind, crate::fields::LiveField::Property(_) | crate::fields::LiveField::Variable { .. });
             }
         }));
         d.shows_headings = of_headings;

@@ -998,3 +998,4 @@ escribe el texto que tiene que salir	wpisz tekst do wyświetlenia
 no hay nada con ese nombre	nie ma nic o tej nazwie
 no se pueden leer las propiedades	nie można odczytać właściwości
 Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Teksty warunkowe zawierające inne pola stają się w ODT zwykłym tekstem.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Pola użytkownika z formatem liczby lub daty stają się tekstem w ODT.

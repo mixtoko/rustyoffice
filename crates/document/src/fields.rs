@@ -1,6 +1,6 @@
 //! Fields whose value is worked out when the document is shown or printed, not taken from what
 //! was saved: date, time, author, title, subject and file name.
-use ooxml::custom::{self, Kind, Property};
+use ooxml::custom::{self, Kind, Property, Variable};
 use ooxml::regional::{Conventions, Language, Regional};
 use std::sync::Arc;
 
@@ -18,8 +18,9 @@ pub enum LiveField {
     StyleRef(StyleRef),
     /// `DOCPROPERTY`: a property the document makes up for itself, or one of the usual ones.
     Property(String),
-    /// `DOCVARIABLE`: a variable of the document, OpenDocument's user field.
-    Variable(String),
+    /// `DOCVARIABLE`: a variable of the document, OpenDocument's user field. `formatted` with a
+    /// picture (`\#`, `\@`).
+    Variable { name: String, formatted: bool },
 }
 
 /// The paragraphs a `STYLEREF` looks for.
@@ -81,7 +82,7 @@ pub struct FieldData {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Custom {
     pub properties: Vec<Property>,
-    pub variables: Vec<(String, String)>,
+    pub variables: Vec<Variable>,
 }
 impl Custom {
     /// From the package of a document whose main part is `part`.
@@ -94,9 +95,8 @@ impl Custom {
 impl FieldData {
     /// The text a property shows; `cached` is the one the file had.
     fn property(&self, name: &str, cached: &str, language: &str) -> Option<String> {
-        let n = name.to_lowercase();
-        let Some(p) = self.custom.properties.iter().find(|p| p.name.to_lowercase() == n) else {
-            let v = match n.as_str() {
+        let Some(p) = self.custom.properties.iter().find(|p| custom::same(&p.name, name)) else {
+            let v = match name.to_lowercase().as_str() {
                 "title" => &self.title,
                 "subject" => &self.subject,
                 "author" => &self.author,
@@ -128,7 +128,7 @@ impl FieldData {
     pub fn of(&self, instr: &str, language: &str) -> Option<String> {
         match parse(instr)? {
             LiveField::Property(n) => self.property(&n, "", language),
-            LiveField::Variable(n) => custom::find(&self.custom.variables, &n).map(String::from),
+            LiveField::Variable { name, .. } => custom::find(&self.custom.variables, &name).map(|v| v.compared().into()),
             _ => None,
         }
     }
@@ -156,7 +156,7 @@ pub fn parse(instr: &str) -> Option<LiveField> {
             if n.is_empty() {
                 return None;
             }
-            if name == "DOCPROPERTY" { LiveField::Property(n) } else { LiveField::Variable(n) }
+            if name == "DOCPROPERTY" { LiveField::Property(n) } else { LiveField::Variable { name: n, formatted: t.contains("\\#") || t.contains("\\@") } }
         }
         "STYLEREF" => LiveField::StyleRef(StyleRef::parse(t)?),
         "FILENAME" => LiveField::FileName { path: t.split_whitespace().any(|s| s.eq_ignore_ascii_case("\\p")) },
@@ -203,7 +203,12 @@ impl Field {
             },
             LiveField::StyleRef(_) => return self.cached.clone(),
             LiveField::Property(n) => d.property(n, &self.cached, language).unwrap_or_else(|| self.cached.clone()),
-            LiveField::Variable(n) => custom::find(&d.custom.variables, n).map_or_else(|| self.cached.clone(), String::from),
+            LiveField::Variable { name, formatted } => match custom::find(&d.custom.variables, name) {
+                // Written in its format, which changing the value takes away.
+                Some(v) if (*formatted || v.typed.is_some()) && !self.cached.trim().is_empty() => self.cached.clone(),
+                Some(v) => v.value.clone(),
+                None => self.cached.clone(),
+            },
         };
         self.with_case(s)
     }

@@ -998,3 +998,4 @@ escribe el texto que tiene que salir	idatzi agertu behar den testua
 no hay nada con ese nombre	ez dago ezer izen horrekin
 no se pueden leer las propiedades	ezin dira propietateak irakurri
 Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Barruan beste eremu batzuk dituzten baldintzapeko testuak testu soil bihurtzen dira ODTn.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Zenbaki- edo data-formatua duten erabiltzaile-eremuak testu gisa geratzen dira ODTn.

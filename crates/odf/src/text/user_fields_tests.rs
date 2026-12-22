@@ -144,3 +144,77 @@ fn hostile_user_fields() {
     let e = open(&odt(&body, &format!("<meta:user-defined/><meta:user-defined meta:name=\"{long}\" meta:value-type=\"float\">{long}</meta:user-defined>")));
     assert_eq!(shown(&e)[0], "12345");
 }
+
+/// Numbers, money, dates and the like are seen as they were, and go back with their type.
+#[test]
+fn user_fields_with_a_type() {
+    let decls = [
+        ("Total", r#"office:value-type="float" office:value="1234.5""#, "N1", "1.234,50"),
+        ("Precio", r#"office:value-type="currency" office:currency="EUR" office:value="1234.5""#, "N2", "1.234,50 €"),
+        ("IVA", r#"office:value-type="percentage" office:value="0.21""#, "N3", "21 %"),
+        ("Fecha", r#"office:value-type="date" office:date-value="2026-12-22""#, "N4", "22/12/26"),
+        ("Hora", r#"office:value-type="time" office:time-value="PT09H30M00S""#, "N5", "09:30"),
+        ("Pagado", r#"office:value-type="boolean" office:boolean-value="true""#, "N6", "VERDADERO"),
+    ];
+    let styles = r##"<office:automatic-styles><number:number-style style:name="N1"><number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1" number:grouping="true"/></number:number-style><number:currency-style style:name="N2P0"><number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1" number:grouping="true"/><number:text> </number:text><number:currency-symbol>€</number:currency-symbol></number:currency-style><number:currency-style style:name="N2"><style:text-properties fo:color="#ff0000"/><number:text>-</number:text><number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1" number:grouping="true"/><number:text> </number:text><number:currency-symbol>€</number:currency-symbol><style:map style:condition="value()&gt;=0" style:apply-style-name="N2P0"/></number:currency-style><number:percentage-style style:name="N3"><number:number number:decimal-places="0" number:min-integer-digits="1"/><number:text> %</number:text></number:percentage-style><number:date-style style:name="N4"><number:day number:style="long"/><number:text>/</number:text><number:month number:style="long"/><number:text>/</number:text><number:year/></number:date-style><number:time-style style:name="N5"><number:hours number:style="long"/><number:text>:</number:text><number:minutes number:style="long"/></number:time-style><number:boolean-style style:name="N6"><number:boolean/></number:boolean-style></office:automatic-styles>"##;
+    let d: String = decls.iter().map(|x| format!("<text:user-field-decl {} text:name=\"{}\"/>", x.1, x.0)).collect();
+    let uses: String = decls.iter().map(|x| format!("<text:user-field-get style:data-style-name=\"{}\" text:name=\"{}\">{}</text:user-field-get>;", x.2, x.0, x.3)).collect();
+    let more = r#"xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0""#;
+    // Those of LibreOffice go with the common styles.
+    let (own, shared) = styles.split_at(styles.find("<number:currency").unwrap());
+    let (shared, rest) = shared.split_at(shared.find("<number:date").unwrap());
+    let styles = format!("{own}{rest}");
+    let common = format!("<office:document-styles {NS} {more}><office:styles>{shared}</office:styles></office:document-styles>");
+    let content = format!("<office:document-content {NS} {more}>{styles}<office:body><office:text><text:user-field-decls>{d}</text:user-field-decls><text:p>{uses}</text:p></office:text></office:body></office:document-content>");
+    let mut e = open(&zip(vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec()), ("content.xml".into(), content.into_bytes()), ("styles.xml".into(), common.into_bytes())], true).unwrap());
+    let text: String = decls.iter().map(|x| format!("{};", x.3)).collect();
+    for _ in 0..2 {
+        assert_eq!(shown(&e)[0], text);
+        let b = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+        let x = part(&b, "content.xml");
+        for (n, decl, _, t) in &decls {
+            assert!(x.contains(&format!("<text:user-field-decl {decl} text:name=\"{n}\"/>")), "{n}: {x}");
+            assert!(x.contains(&format!(" text:name=\"{n}\" style:data-style-name=")) && x.contains(&format!(">{t}</text:user-field-get>")), "{n}: {x}");
+        }
+        e = open(&b);
+    }
+    // The same value changes nothing; another one, only its field.
+    let s = end(&e);
+    e.set_named(s, Named::Field, "precio", Some("1.234,50 €")).unwrap();
+    assert_eq!(e.custom_data().variables[3].value, "22/12/26");
+    assert_eq!(shown(&e)[0], text);
+    e.set_named(s, Named::Field, "Precio", Some("99,90 €")).unwrap();
+    let text = text.replace("1.234,50 €", "99,90 €");
+    let b = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    assert!(part(&b, "content.xml").contains("office:value-type=\"string\" office:string-value=\"99,90 €\" text:name=\"Precio\""));
+    assert_eq!((shown(&e)[0].clone(), shown(&open(&b))[0].clone()), (text.clone(), text));
+}
+
+fn docx(body: &str, vars: &str) -> Vec<u8> {
+    let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+    let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+    q.set("word/document.xml", format!("<w:document {ns}><w:body>{body}</w:body></w:document>").into_bytes());
+    q.set("word/settings.xml", format!("<w:settings {ns}><w:docVars>{vars}</w:docVars></w:settings>").into_bytes());
+    q.write().unwrap()
+}
+#[test]
+fn hostile_user_fields_of_word() {
+    // Fifty thousand names are declared at once.
+    let many: String = (0..50_000).map(|i| format!("<w:fldSimple w:instr=\"DOCVARIABLE Nombre{i}\"><w:r><w:t>{i}</w:t></w:r></w:fldSimple>")).collect();
+    let t = std::time::Instant::now();
+    let b = from_docx(&docx(&format!("<w:p>{many}</w:p>"), "")).unwrap().bytes;
+    assert_eq!(part(&b, "content.xml").matches("<text:user-field-decl ").count(), 50_000);
+    assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+    // A condition with a nested field that does not fit is not read without it.
+    let c = |k: &str| format!("<w:r><w:fldChar w:fldCharType=\"{k}\"/></w:r>");
+    let i = |t: &str| format!("<w:r><w:instrText xml:space=\"preserve\">{t}</w:instrText></w:r>");
+    let inside = format!("{}{}{}<w:r><w:t>x</w:t></w:r>{}", c("begin"), i(&format!("MERGEFIELD {}", "n".repeat(19_990))), c("separate"), c("end"));
+    let long = format!("{}{}{inside}{}{}<w:r><w:t>visto</w:t></w:r>{}", c("begin"), i(" IF \""), i("\" = \"\" \"sí\" \"no\" "), c("separate"), c("end"));
+    let x = part(&from_docx(&docx(&format!("<w:p>{long}</w:p>"), "")).unwrap().bytes, "content.xml");
+    assert!(x.contains("visto") && !x.contains("conditional-text"), "{x}");
+    // Word's picture is not something OpenDocument has: it stays as it is seen.
+    let b = docx("<w:p><w:fldSimple w:instr=\"DOCVARIABLE Total \\# &quot;#.##0,00 €&quot;\"><w:r><w:t>1.234,50 €</w:t></w:r></w:fldSimple></w:p>", "<w:docVar w:name=\"Total\" w:val=\"1234.5\"/>");
+    assert_eq!(shown(&Editor::new(b.clone()).unwrap())[0], "1.234,50 €");
+    let c = from_docx(&b).unwrap();
+    assert_eq!((shown(&open(&c.bytes))[0].as_str(), c.warnings.len()), ("1.234,50 €", 1));
+}

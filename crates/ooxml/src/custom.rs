@@ -33,6 +33,54 @@ pub struct Property {
     pub value: String,
 }
 
+/// A variable of the document: a `w:docVar`, or a user field of OpenDocument.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct Variable {
+    pub name: String,
+    /// What it shows.
+    pub value: String,
+    /// What OpenDocument keeps if it is not text, until it gets another value.
+    pub typed: Option<Typed>,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct Typed {
+    /// `office:value-type`.
+    pub kind: String,
+    /// `office:currency`, or empty.
+    pub currency: String,
+    /// The value itself: `1234.5` for one that shows «1.234,50 €».
+    pub value: String,
+}
+impl Variable {
+    /// Cleans what comes from a file. `None` if it has no name.
+    pub fn new(n: &str, value: &str) -> Option<Variable> {
+        let v = Variable { name: name(n), value: cut(value, MAX_VALUE), typed: None };
+        (!v.name.is_empty()).then_some(v)
+    }
+    /// With its value in OpenDocument, if it is one of that type.
+    pub fn of_type(mut self, kind: &str, currency: &str, value: &str) -> Variable {
+        let v = value;
+        let ok = match kind {
+            "float" | "percentage" | "currency" => v.parse::<f64>().is_ok_and(f64::is_finite),
+            "boolean" => matches!(v, "true" | "false"),
+            "date" => date(v).is_some() && v.len() <= 40,
+            "time" => v.trim_start_matches('-').starts_with('P') && v.len() <= 40,
+            _ => false,
+        };
+        self.typed = ok.then(|| Typed { kind: kind.into(), currency: cut(if kind == "currency" { currency } else { "" }, 20), value: cut(v, MAX_VALUE) });
+        self
+    }
+    /// What a condition compares: the number, if what it shows would be read as another one
+    /// («1.234»).
+    pub fn compared(&self) -> &str {
+        let shown = crate::word_fields::parse_number(&self.value);
+        match &self.typed {
+            Some(t) if shown.is_some() && shown != t.value.parse().ok() => &t.value,
+            _ => &self.value,
+        }
+    }
+}
+
 fn cut(s: &str, n: usize) -> String {
     s.chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).take(n).collect()
 }
@@ -122,14 +170,17 @@ pub fn read(q: &mut Package) -> Vec<Property> {
     path(q).and_then(|p| q.xml(&p).ok()).map(|n| from_node(&n)).unwrap_or_default()
 }
 /// The variables in the settings of a document: names, which ignore the case, and values.
-pub fn variables(settings: &Node) -> Vec<(String, String)> {
+pub fn variables(settings: &Node) -> Vec<Variable> {
     let Some(v) = settings.child("docVars") else { return vec![] };
-    v.all_items("docVar").filter_map(|x| Some((name(x.attr("name")?), cut(x.attr("val").unwrap_or_default(), MAX_VALUE)))).filter(|x| !x.0.is_empty()).take(MAX).collect()
+    v.all_items("docVar").filter_map(|x| Some(Variable::new(x.attr("name")?, x.attr("val").unwrap_or_default())?.of_type(x.attr("type").unwrap_or_default(), x.attr("currency").unwrap_or_default(), x.attr("value").unwrap_or_default()))).take(MAX).collect()
 }
-/// The value of a name, without looking at the case.
-pub fn find<'a>(v: &'a [(String, String)], n: &str) -> Option<&'a str> {
-    let n = n.to_lowercase();
-    v.iter().find(|x| x.0.to_lowercase() == n).map(|x| x.1.as_str())
+/// Whether two names are the same, without looking at the case.
+pub fn same(a: &str, b: &str) -> bool {
+    a.chars().flat_map(char::to_lowercase).eq(b.chars().flat_map(char::to_lowercase))
+}
+/// The variable with a name.
+pub fn find<'a>(v: &'a [Variable], n: &str) -> Option<&'a Variable> {
+    v.iter().find(|x| same(&x.name, n))
 }
 
 #[cfg(test)]
@@ -162,6 +213,10 @@ mod tests {
         let long = "x".repeat(100_000);
         let n = Node::read(format!("<w:settings xmlns:w=\"w\"><w:docVars><w:docVar w:name=\"{long}\" w:val=\"{long}\"/><w:docVar/></w:docVars></w:settings>").as_bytes()).unwrap();
         let v = variables(&n);
-        assert_eq!((v.len(), v[0].0.len(), v[0].1.len()), (1, MAX_NAME, MAX_VALUE));
+        assert_eq!((v.len(), v[0].name.len(), v[0].value.len()), (1, MAX_NAME, MAX_VALUE));
+        // A type its value is not of is not one.
+        for (kind, value) in [("float", "NaN"), ("float", "1e999"), ("boolean", "x"), ("date", "2026-99-99"), ("time", ""), ("<x>", "1")] {
+            assert_eq!(Variable::new("a", value).unwrap().of_type(kind, "EUR", value).typed, None, "{kind} {value}");
+        }
     }
 }

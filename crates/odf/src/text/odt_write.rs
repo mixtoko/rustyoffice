@@ -34,6 +34,19 @@ impl Pool {
         self.keys.insert(key, n.clone());
         n
     }
+    /// The data style of one of Excel's codes.
+    fn number(&mut self, code: &str) -> Option<String> {
+        let key = format!("number|{code}");
+        if let Some(n) = self.keys.get(&key) {
+            return Some(n.clone());
+        }
+        let n = format!("N{}", self.n + 1);
+        let xml = if code == super::user_fields::BOOLEAN { format!("<number:boolean-style style:name=\"{n}\"><number:boolean/></number:boolean-style>") } else { crate::sheets::numbers::to_odf(&n, code)? };
+        self.xml.push_str(&xml);
+        self.n += 1;
+        self.keys.insert(key, n.clone());
+        Some(n)
+    }
     /// The ODF date or time style of Word's picture (`MMMM d, yyyy`).
     fn data(&mut self, picture: &str, time: bool) -> String {
         let key = format!("data|{time}|{picture}");
@@ -1193,12 +1206,16 @@ impl OdtWriter<'_> {
                     }
                     spacing = false;
                 }
-                Ins::Field { field: field @ (Field::Property(_) | Field::Variable(_) | Field::If(_) | Field::OdfCondition(_)), text: t, pc } => {
+                Ins::Field { field: field @ (Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_)), text: t, pc } => {
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
                         let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
                     }
-                    o.push_str(&self.used_fields.odf(field, t, self.d).unwrap_or_else(|| xml_escape(t)));
+                    let style = match field {
+                        Field::Property(_, Some(c)) | Field::Variable(_, Some(c)) => self.pool().number(c),
+                        _ => None,
+                    };
+                    o.push_str(&self.used_fields.odf(field, t, style.as_deref(), self.d).unwrap_or_else(|| xml_escape(t)));
                     if s.is_some() {
                         o.push_str("</text:span>");
                     }
@@ -1229,7 +1246,7 @@ impl OdtWriter<'_> {
                         Field::Author => ("text:initial-creator", ""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
-                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) | Field::Property(_) | Field::Variable(_) | Field::If(_) | Field::OdfCondition(_) => unreachable!(),
+                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) | Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_) => unreachable!(),
                     };
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {

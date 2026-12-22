@@ -1018,3 +1018,4 @@ escribe el texto que tiene que salir	scrivi il testo da mostrare
 no hay nada con ese nombre	non c'è nulla con questo nome
 no se pueden leer las propiedades	impossibile leggere le proprietà
 Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	I testi condizionali con altri campi all'interno diventano testo semplice in ODT.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	I campi utente con un formato numerico o di data diventano testo in ODT.

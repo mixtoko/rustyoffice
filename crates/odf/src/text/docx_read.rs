@@ -769,7 +769,10 @@ impl L<'_, '_> {
                     }
                     self.warn_merge(instr);
                     match field_kind(instr).filter(|k| !self.in_index(k)) {
-                        Some(c) => {
+                        Some(mut c) => {
+                            if let Field::Property(_, f) | Field::Variable(_, f) = &mut c {
+                                *f = x.attr("ro:format").filter(|f| f.len() <= 1000).map(String::from);
+                            }
                             let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
                             o.push(Ins::Field { field: c, text: texts(&v), pc });
                         }
@@ -1005,6 +1008,9 @@ impl L<'_, '_> {
             let t = ooxml::condition::nested(instr, &super::user_fields::shown(v));
             if c.instr.len() + t.len() < ooxml::condition::MAX_INSTRUCTION {
                 c.instr.push_str(&t);
+            } else {
+                // Without a part it would say another thing: none of it is read.
+                c.instr = "?".repeat(ooxml::condition::MAX_INSTRUCTION + 1);
             }
         }
     }
@@ -1015,6 +1021,9 @@ impl L<'_, '_> {
             }
         }
         let v = ooxml::word_fields::words(instr);
+        if v.first().is_some_and(|f| f.eq_ignore_ascii_case("DOCVARIABLE")) && super::user_fields::with_picture(&v) {
+            self.doc.warn("Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.");
+        }
         if v.first().is_some_and(|f| f.eq_ignore_ascii_case("MERGEFIELD")) && v.iter().skip(2).any(|w| !w.eq_ignore_ascii_case("\\*") && !w.eq_ignore_ascii_case("MERGEFORMAT") && !w.eq_ignore_ascii_case("\\m")) {
             self.doc.warn("El formato de los campos de combinación no se guarda en ODT.");
         }

@@ -216,9 +216,9 @@ pub fn redact(d: &Document) -> Redacted {
                 (p.kind, p.value) = (Default::default(), BLOCK.into());
             }
         }
-        for (_, v) in &mut c.variables {
-            if w.secrets.touch(v) {
-                *v = BLOCK.into();
+        for v in &mut c.variables {
+            if w.secrets.touch(&v.value) {
+                (v.typed, v.value) = (None, BLOCK.into());
             }
         }
     }

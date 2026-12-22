@@ -60,7 +60,7 @@ fn a_value_shown_in_several_places() {
     let mut r = again(&mut e);
     assert_eq!(text(&r), "E-13 / Cía / E-13");
     let c = r.custom_data();
-    assert_eq!((c.properties.len(), c.variables), (1, vec![("Nº de expediente".to_string(), "E-13".to_string())]));
+    assert_eq!((c.properties.len(), c.variables), (1, vec![ooxml::custom::Variable::new("Nº de expediente", "E-13").unwrap()]));
     e.undo(false).unwrap();
     e.undo(false).unwrap();
     assert_eq!(text(&e), "E-12/3 «a» & \"b\" / Ñandú / E-12/3 «a» & \"b\"");

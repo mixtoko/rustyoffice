@@ -1019,3 +1019,4 @@ escribe el texto que tiene que salir	type the text to show
 no hay nada con ese nombre	there is nothing with that name
 no se pueden leer las propiedades	the properties cannot be read
 Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Conditional texts with other fields inside become plain text in ODT.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	User fields with a number or date format become plain text in ODT.

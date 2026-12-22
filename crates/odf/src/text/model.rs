@@ -295,10 +295,11 @@ pub enum Field {
     Merge(String),
     /// The next record of the mail merge: `NEXT`, `text:database-next`.
     Next,
-    /// A property the document makes up: `DOCPROPERTY`, `text:user-defined`.
-    Property(String),
+    /// A property the document makes up: `DOCPROPERTY`, `text:user-defined`. Like the next one, with
+    /// the format its value is shown in, as Excel's code.
+    Property(String, Option<String>),
     /// A user field: `DOCVARIABLE`, `text:user-field-get`.
-    Variable(String),
+    Variable(String, Option<String>),
     /// Text that depends on a condition: `IF`, `text:conditional-text`.
     If(Box<ooxml::condition::Condition>),
     /// One of OpenDocument that `IF` does not have, with its two texts.
@@ -735,7 +736,7 @@ pub struct Doc {
     pub hyphen: HyphenSettings,
     pub merge_source: Option<MergeSource>,
     /// The user fields, and the properties the document makes up.
-    pub variables: Vec<(String, String)>,
+    pub variables: Vec<ooxml::custom::Variable>,
     pub properties: Vec<ooxml::custom::Property>,
     /// Only its form fields can be changed.
     pub forms_only: bool,

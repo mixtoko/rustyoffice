@@ -128,7 +128,7 @@ pub enum Case {
 fn parse_condition(instr: &str) -> Option<Field> {
     let c = condition::parse(instr)?;
     let mut alive = false;
-    c.each_field(&mut |i| alive |= parse_field(i).is_some_and(|f| !f.next) || matches!(crate::fields::parse(i), Some(crate::fields::LiveField::Property(_) | crate::fields::LiveField::Variable(_))));
+    c.each_field(&mut |i| alive |= parse_field(i).is_some_and(|f| !f.next) || matches!(crate::fields::parse(i), Some(crate::fields::LiveField::Property(_) | crate::fields::LiveField::Variable { .. })));
     alive.then(|| Field { condition: Some(Box::new(c)), ..Default::default() })
 }
 /// Reads `MERGEFIELD Name \b "Sr. " \* Upper`, or `NEXT`. `None` if it is another field.
@@ -282,7 +282,7 @@ pub(crate) fn xml_fields(p: &Elem) -> Vec<XmlField> {
                 o.instr.push_str(&condition::nested(&a.instr, &a.shown));
             } else {
                 // Too long to be read: it stays as it is.
-                o.instr = "?".repeat(condition::MAX_INSTRUCTION);
+                o.instr = "?".repeat(condition::MAX_INSTRUCTION + 1);
             }
         } else if let (Some(mut x), Some(c)) = (a.xml, parse_condition(&a.instr).or_else(|| parse_field(&condition::without_nested(&a.instr)))) {
             x.field = c;

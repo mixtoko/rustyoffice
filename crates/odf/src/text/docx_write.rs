@@ -797,14 +797,18 @@ impl DocxWriter<'_> {
                         Field::Author => " AUTHOR ",
                         Field::File => " FILENAME ",
                         Field::Words => " NUMWORDS ",
-                        Field::Property(_) | Field::Variable(_) | Field::OdfCondition(_) => {
+                        Field::Property(..) | Field::Variable(..) | Field::OdfCondition(_) => {
                             seq = xml_escape(&super::user_fields::instruction(field).unwrap_or_default());
                             seq.as_str()
                         }
                         Field::IndexEntry { .. } | Field::Formula(_) | Field::If(_) => unreachable!(),
                     };
                     let r = rpr(pc, None);
-                    let _ = write!(o, "<w:fldSimple w:instr=\"{instr}\">");
+                    let format = match field {
+                        Field::Property(_, Some(f)) | Field::Variable(_, Some(f)) => format!(" ro:format=\"{}\"", xml_escape(f)),
+                        _ => String::new(),
+                    };
+                    let _ = write!(o, "<w:fldSimple w:instr=\"{instr}\"{format}>");
                     self.run(o, &r, &format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(text)));
                     o.push_str("</w:fldSimple>");
                 }

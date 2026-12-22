@@ -193,6 +193,8 @@ struct Reader<'a> {
     open: Vec<(String, usize)>,
     /// Open index marks that span text: identifier, where the text starts and the keys.
     index_marks: Vec<(String, usize, Option<String>, Option<String>)>,
+    /// Data styles already read, as Excel's codes.
+    codes: HashMap<String, Option<String>>,
     pointed: super::references::Pointed,
     /// The database and the table of the merge fields, once looked for.
     source: Option<Option<String>>,
@@ -200,7 +202,7 @@ struct Reader<'a> {
 
 fn family_and_name(e: &E) -> Option<(&str, &str)> {
     // Date and time styles have no family: they go under their own.
-    let family = if matches!(e.n.as_str(), "number:date-style" | "number:time-style") { Some("data") } else { e.attr("style:family") };
+    let family = if e.n.starts_with("number:") && e.n.ends_with("-style") { Some("data") } else { e.attr("style:family") };
     Some((family?, e.attr("style:name")?))
 }
 
@@ -290,6 +292,7 @@ impl<'a> Reader<'a> {
             auto_c: content.child("office:automatic-styles"),
             open: vec![],
             index_marks: vec![],
+            codes: HashMap::new(),
             pointed: super::references::Pointed::read(content),
             source: None,
         };
@@ -315,7 +318,7 @@ impl<'a> Reader<'a> {
                             l.common.insert(k, x);
                         }
                     }
-                    "number:date-style" | "number:time-style" => {
+                    n if n.starts_with("number:") => {
                         if let Some(k) = family_and_name(x) {
                             l.common.insert(k, x);
                         }
@@ -394,6 +397,15 @@ impl<'a> Reader<'a> {
         self.auto(family, n).or_else(|| self.common.get(&(family, n)).copied())
     }
 
+    /// The format a data style says, as Excel's code.
+    fn number_code(&mut self, n: &str) -> Option<String> {
+        if let Some(c) = self.codes.get(n) {
+            return c.clone();
+        }
+        let c = self.style_el("data", n).and_then(|e| super::user_fields::number_code(e, &|n| self.style_el("data", n)));
+        self.codes.insert(n.into(), c.clone());
+        c
+    }
     fn read_styles(&mut self, styles: &'a E) {
         if let Some(d) = self.default_style_el {
             if let Some(t) = d.child("style:text-properties") {
@@ -1481,7 +1493,13 @@ impl<'a> Reader<'a> {
             "text:user-field-get" | "text:user-field-input" | "text:user-defined" | "text:conditional-text" => {
                 let table = if x.is("text:conditional-text") { self.source_table() } else { None };
                 match super::user_fields::odf_field(x, &self.doc, table.as_deref()) {
-                    Some(f) => field(o, f, x, ctx),
+                    Some(mut f) => {
+                        if let (Field::Property(_, c) | Field::Variable(_, c), Some(n)) = (&mut f, x.attr("style:data-style-name")) {
+                            *c = self.number_code(n);
+                        }
+                        super::user_fields::first_shown(&mut self.doc, &f, &x.text());
+                        field(o, f, x, ctx)
+                    }
                     None => self.inline(x, ctx, o, spacing),
                 }
             }
