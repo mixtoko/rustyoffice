@@ -1,0 +1,526 @@
+# Polish arguments and help of the functions: ENGLISH|arguments|help, in the order of en.txt.
+SUM|liczba1;[liczba2];…|Dodaje wszystkie liczby.
+SUMIF|zakres;kryterium;[suma_zakres]|Dodaje komórki spełniające kryterium.
+SUMIFS|suma_zakres;kryteria_zakres1;kryterium1;…|Dodaje komórki spełniające wszystkie kryteria.
+SUMPRODUCT|tablica1;[tablica2];…|Mnoży tablice element po elemencie i dodaje iloczyny.
+SUMSQ|liczba1;[liczba2];…|Dodaje kwadraty argumentów.
+SUMX2MY2|tablica_x;tablica_y|Dodaje różnice kwadratów.
+SUMX2PY2|tablica_x;tablica_y|Dodaje sumy kwadratów.
+SUMXMY2|tablica_x;tablica_y|Dodaje kwadraty różnic.
+PRODUCT|liczba1;[liczba2];…|Mnoży wszystkie liczby.
+ROUND|liczba;liczba_cyfr|Zaokrągla do podanej liczby cyfr.
+ROUNDUP|liczba;liczba_cyfr|Zaokrągla w kierunku od zera.
+ROUNDDOWN|liczba;liczba_cyfr|Zaokrągla w kierunku zera.
+MROUND|liczba;wielokrotność|Zaokrągla do najbliższej wielokrotności.
+CEILING|liczba;istotność|Zaokrągla w górę do podanej wielokrotności.
+FLOOR|liczba;istotność|Zaokrągla w dół do podanej wielokrotności.
+CEILING.MATH|liczba;[istotność];[tryb]|Zaokrągla w górę do najbliższej wielokrotności.
+FLOOR.MATH|liczba;[istotność];[tryb]|Zaokrągla w dół do najbliższej wielokrotności.
+CEILING.PRECISE|liczba;[istotność]|Zaokrągla w górę, niezależnie od znaku.
+FLOOR.PRECISE|liczba;[istotność]|Zaokrągla w dół, niezależnie od znaku.
+ISO.CEILING|liczba;[istotność]|Zaokrągla w górę, niezależnie od znaku.
+INT|liczba|Zaokrągla w dół do najbliższej liczby całkowitej.
+TRUNC|liczba;[liczba_cyfr]|Usuwa zbędne miejsca dziesiętne bez zaokrąglania.
+EVEN|liczba|Zaokrągla w górę do najbliższej parzystej liczby całkowitej.
+ODD|liczba|Zaokrągla w górę do najbliższej nieparzystej liczby całkowitej.
+MOD|liczba;dzielnik|Reszta z dzielenia, ze znakiem dzielnika.
+QUOTIENT|licznik;mianownik|Część całkowita ilorazu.
+POWER|liczba;potęga|Podnosi liczbę do potęgi.
+SQRT|liczba|Pierwiastek kwadratowy.
+SQRTPI|liczba|Pierwiastek kwadratowy z liczby pomnożonej przez pi.
+EXP|liczba|e podniesione do potęgi podanej liczby.
+LN|liczba|Logarytm naturalny.
+LOG|liczba;[podstawa]|Logarytm przy podanej podstawie (10, jeśli pominięto).
+LOG10|liczba|Logarytm dziesiętny.
+PI||Liczba pi.
+ABS|liczba|Wartość bezwzględna.
+SIGN|liczba|1, jeśli liczba jest dodatnia, -1, jeśli ujemna, 0, jeśli zero.
+FACT|liczba|Silnia.
+FACTDOUBLE|liczba|Silnia podwójna.
+COMBIN|liczba;liczba_wybranych|Kombinacje bez powtórzeń.
+COMBINA|liczba;liczba_wybranych|Kombinacje z powtórzeniami.
+PERMUT|liczba;liczba_wybranych|Permutacje bez powtórzeń.
+PERMUTATIONA|liczba;liczba_wybranych|Permutacje z powtórzeniami.
+MULTINOMIAL|liczba1;[liczba2];…|Silnia sumy podzielona przez iloczyn silni.
+GCD|liczba1;[liczba2];…|Największy wspólny dzielnik.
+LCM|liczba1;[liczba2];…|Najmniejsza wspólna wielokrotność.
+RAND||Liczba losowa między 0 a 1.
+RANDBETWEEN|dół;góra|Losowa liczba całkowita między dwiema liczbami.
+RANDARRAY|[wiersze];[kolumny];[min];[maks];[całkowita]|Tablica liczb losowych.
+SIN|liczba|Sinus kąta w radianach.
+COS|liczba|Cosinus kąta w radianach.
+TAN|liczba|Tangens kąta w radianach.
+ASIN|liczba|Arcus sinus, w radianach.
+ACOS|liczba|Arcus cosinus, w radianach.
+ATAN|liczba|Arcus tangens, w radianach.
+ATAN2|x_liczba;y_liczba|Arcus tangens współrzędnych, w radianach.
+SINH|liczba|Sinus hiperboliczny.
+COSH|liczba|Cosinus hiperboliczny.
+TANH|liczba|Tangens hiperboliczny.
+ASINH|liczba|Odwrotny sinus hiperboliczny.
+ACOSH|liczba|Odwrotny cosinus hiperboliczny.
+ATANH|liczba|Odwrotny tangens hiperboliczny.
+COT|liczba|Cotangens.
+COTH|liczba|Cotangens hiperboliczny.
+ACOT|liczba|Arcus cotangens, w radianach.
+CSC|liczba|Cosecans.
+SEC|liczba|Secans.
+RADIANS|kąt|Zamienia stopnie na radiany.
+DEGREES|kąt|Zamienia radiany na stopnie.
+ROMAN|liczba;[forma]|Liczba zapisana cyframi rzymskimi.
+ARABIC|tekst|Zamienia liczbę rzymską na cyfry arabskie.
+BASE|liczba;podstawa;[długość_min]|Liczba zapisana w innym systemie liczbowym.
+DECIMAL|tekst;podstawa|Liczba z innego systemu zamieniona na dziesiętną.
+SUBTOTAL|funkcja_nr;odwołanie1;[odwołanie2];…|Suma częściowa pomijająca inne sumy częściowe i odfiltrowane wiersze.
+AGGREGATE|funkcja_nr;opcje;odwołanie1;[odwołanie2];…|Jak SUMY.CZĘŚCIOWE, ale może pomijać błędy i ukryte wiersze.
+AVERAGE|liczba1;[liczba2];…|Średnia arytmetyczna.
+AVERAGEA|wartość1;[wartość2];…|Średnia, w której tekst liczy się jako 0, a PRAWDA jako 1.
+AVERAGEIF|zakres;kryterium;[średnia_zakres]|Średnia komórek spełniających kryterium.
+AVERAGEIFS|średnia_zakres;kryteria_zakres1;kryterium1;…|Średnia komórek spełniających wszystkie kryteria.
+COUNT|wartość1;[wartość2];…|Zlicza liczby.
+COUNTA|wartość1;[wartość2];…|Zlicza niepuste komórki.
+COUNTBLANK|zakres|Zlicza puste komórki.
+COUNTIF|zakres;kryterium|Zlicza komórki spełniające kryterium.
+COUNTIFS|kryteria_zakres1;kryterium1;…|Zlicza komórki spełniające wszystkie kryteria.
+MAX|liczba1;[liczba2];…|Największa z liczb.
+MIN|liczba1;[liczba2];…|Najmniejsza z liczb.
+MAXA|wartość1;[wartość2];…|Największa, przy czym tekst liczy się jako 0, a PRAWDA jako 1.
+MINA|wartość1;[wartość2];…|Najmniejsza, przy czym tekst liczy się jako 0, a PRAWDA jako 1.
+MAXIFS|maks_zakres;kryteria_zakres1;kryterium1;…|Największa z komórek spełniających wszystkie kryteria.
+MINIFS|min_zakres;kryteria_zakres1;kryterium1;…|Najmniejsza z komórek spełniających wszystkie kryteria.
+MEDIAN|liczba1;[liczba2];…|Wartość środkowa.
+MODE|liczba1;[liczba2];…|Najczęściej występująca wartość.
+MODE.SNGL|liczba1;[liczba2];…|Najczęściej występująca wartość.
+MODE.MULT|liczba1;[liczba2];…|Najczęściej występujące wartości, w kolumnie.
+STDEV|liczba1;[liczba2];…|Odchylenie standardowe próbki.
+STDEV.S|liczba1;[liczba2];…|Odchylenie standardowe próbki.
+STDEV.P|liczba1;[liczba2];…|Odchylenie standardowe całej populacji.
+STDEVP|liczba1;[liczba2];…|Odchylenie standardowe całej populacji.
+STDEVA|wartość1;[wartość2];…|Odchylenie standardowe próbki, z tekstem i wartościami logicznymi.
+STDEVPA|wartość1;[wartość2];…|Odchylenie standardowe populacji, z tekstem i wartościami logicznymi.
+VAR|liczba1;[liczba2];…|Wariancja próbki.
+VAR.S|liczba1;[liczba2];…|Wariancja próbki.
+VAR.P|liczba1;[liczba2];…|Wariancja całej populacji.
+VARP|liczba1;[liczba2];…|Wariancja całej populacji.
+VARA|wartość1;[wartość2];…|Wariancja próbki, z tekstem i wartościami logicznymi.
+VARPA|wartość1;[wartość2];…|Wariancja populacji, z tekstem i wartościami logicznymi.
+AVEDEV|liczba1;[liczba2];…|Średnia bezwzględnych odchyleń od średniej.
+DEVSQ|liczba1;[liczba2];…|Suma kwadratów odchyleń.
+GEOMEAN|liczba1;[liczba2];…|Średnia geometryczna.
+HARMEAN|liczba1;[liczba2];…|Średnia harmoniczna.
+TRIMMEAN|tablica;procent|Średnia z pominięciem wartości skrajnych.
+KURT|liczba1;[liczba2];…|Kurtoza.
+SKEW|liczba1;[liczba2];…|Skośność.
+LARGE|tablica;k|K-ta największa wartość.
+SMALL|tablica;k|K-ta najmniejsza wartość.
+RANK|liczba;odwołanie;[kolejność]|Pozycja liczby na liście.
+RANK.EQ|liczba;odwołanie;[kolejność]|Pozycja liczby na liście; równe wartości mają wspólną najwyższą pozycję.
+RANK.AVG|liczba;odwołanie;[kolejność]|Pozycja liczby na liście; równe wartości mają pozycję średnią.
+PERCENTILE|tablica;k|K-ty percentyl, między 0 a 1.
+PERCENTILE.INC|tablica;k|K-ty percentyl, od 0 do 1 włącznie.
+PERCENTILE.EXC|tablica;k|K-ty percentyl, między 0 a 1 z wyłączeniem krańców.
+QUARTILE|tablica;kwartyl|Kwartyl, od 0 do 4.
+QUARTILE.INC|tablica;kwartyl|Kwartyl, od 0 do 4.
+QUARTILE.EXC|tablica;kwartyl|Kwartyl, od 1 do 3, bez wartości skrajnych.
+PERCENTRANK|tablica;x;[istotność]|Względna pozycja x na liście.
+PERCENTRANK.INC|tablica;x;[istotność]|Względna pozycja x na liście, od 0 do 1.
+PERCENTRANK.EXC|tablica;x;[istotność]|Względna pozycja x na liście, bez 0 i 1.
+CORREL|tablica1;tablica2|Współczynnik korelacji.
+PEARSON|tablica1;tablica2|Współczynnik korelacji Pearsona.
+RSQ|znane_y;znane_x|Kwadrat współczynnika korelacji.
+SLOPE|znane_y;znane_x|Nachylenie linii regresji.
+INTERCEPT|znane_y;znane_x|Punkt przecięcia linii regresji z osią y.
+STEYX|znane_y;znane_x|Błąd standardowy regresji.
+COVAR|tablica1;tablica2|Kowariancja populacji.
+COVARIANCE.P|tablica1;tablica2|Kowariancja populacji.
+COVARIANCE.S|tablica1;tablica2|Kowariancja próbki.
+FORECAST|x;znane_y;znane_x|Wartość linii regresji w punkcie x.
+FORECAST.LINEAR|x;znane_y;znane_x|Wartość linii regresji w punkcie x.
+TREND|znane_y;[znane_x];[nowe_x];[stała]|Wartości na linii regresji.
+FREQUENCY|tablica_dane;tablica_przedziały|Ile wartości mieści się w każdym przedziale.
+STANDARDIZE|x;średnia;odchylenie_std|Wartość znormalizowana.
+NORM.DIST|x;średnia;odchylenie_std;skumulowany|Rozkład normalny.
+NORM.S.DIST|z;skumulowany|Standardowy rozkład normalny.
+NORM.INV|prawdopodobieństwo;średnia;odchylenie_std|Odwrotność rozkładu normalnego.
+NORM.S.INV|prawdopodobieństwo|Odwrotność standardowego rozkładu normalnego.
+NORMDIST|x;średnia;odchylenie_std;skumulowany|Rozkład normalny.
+NORMSDIST|z|Skumulowany standardowy rozkład normalny.
+NORMINV|prawdopodobieństwo;średnia;odchylenie_std|Odwrotność rozkładu normalnego.
+NORMSINV|prawdopodobieństwo|Odwrotność standardowego rozkładu normalnego.
+BINOM.DIST|liczba_s;próby;prawdopodob_s;skumulowany|Rozkład dwumianowy.
+BINOMDIST|liczba_s;próby;prawdopodob_s;skumulowany|Rozkład dwumianowy.
+POISSON.DIST|x;średnia;skumulowany|Rozkład Poissona.
+POISSON|x;średnia;skumulowany|Rozkład Poissona.
+EXPON.DIST|x;lambda;skumulowany|Rozkład wykładniczy.
+EXPONDIST|x;lambda;skumulowany|Rozkład wykładniczy.
+CONFIDENCE.NORM|alfa;odchylenie_std;rozmiar|Margines przedziału ufności dla średniej.
+CONFIDENCE|alfa;odchylenie_std;rozmiar|Margines przedziału ufności dla średniej.
+VLOOKUP|szukana_wartość;tabela_tablica;nr_indeksu_kolumny;[przeszukiwany_zakres]|Szuka w pierwszej kolumnie i zwraca wartość z tego samego wiersza (FAŁSZ: dokładne dopasowanie).
+HLOOKUP|szukana_wartość;tabela_tablica;nr_indeksu_wiersza;[przeszukiwany_zakres]|Szuka w pierwszym wierszu i zwraca wartość z tej samej kolumny (FAŁSZ: dokładne dopasowanie).
+XLOOKUP|szukana_wartość;szukana_tablica;zwracana_tablica;[jeżeli_nie_znaleziono];[tryb_dopasowywania];[tryb_wyszukiwania]|Szuka w jednym zakresie i zwraca odpowiadający element z innego.
+LOOKUP|szukana_wartość;przeszukiwany_wektor;[wektor_wynikowy]|Szuka na posortowanej liście.
+MATCH|szukana_wartość;szukana_tablica;[typ_porównania]|Pozycja wartości na liście (0: dokładne dopasowanie).
+XMATCH|szukana_wartość;szukana_tablica;[tryb_dopasowywania];[tryb_wyszukiwania]|Pozycja wartości na liście.
+INDEX|tablica;nr_wiersza;[nr_kolumny];[nr_obszaru]|Wartość w podanym wierszu i kolumnie.
+OFFSET|odwołanie;wiersze;kolumny;[wysokość];[szerokość]|Odwołanie przesunięte względem innego.
+INDIRECT|adres_tekst;[a1]|Odwołanie zapisane jako tekst.
+CHOOSE|nr_arg;wartość1;[wartość2];…|Wybiera wartość z listy.
+ROW|[odwołanie]|Numer wiersza.
+ROWS|tablica|Liczba wierszy.
+COLUMN|[odwołanie]|Numer kolumny.
+COLUMNS|tablica|Liczba kolumn.
+ADDRESS|nr_wiersza;nr_kolumny;[typ_adresu];[a1];[tekst_arkusz]|Odwołanie jako tekst.
+AREAS|odwołanie|Liczba obszarów w odwołaniu.
+HYPERLINK|łącze_lokalizacja;[przyjazna_nazwa]|Łącze do adresu.
+FORMULATEXT|odwołanie|Formuła komórki jako tekst.
+TRANSPOSE|tablica|Zamienia wiersze z kolumnami.
+FILTER|tablica;uwzględnij;[jeżeli_puste]|Wiersze spełniające warunek.
+SORT|tablica;[indeks_sortowania];[kolejność_sortowania];[według_kolumn]|Sortuje tablicę.
+SORTBY|tablica;według_tablicy1;[kolejność_sortowania1];…|Sortuje tablicę według wartości innej tablicy.
+UNIQUE|tablica;[według_kolumn];[dokładnie_raz]|Wartości bez powtórzeń.
+SEQUENCE|wiersze;[kolumny];[początek];[krok]|Lista kolejnych liczb.
+VSTACK|tablica1;[tablica2];…|Układa tablice jedna pod drugą.
+HSTACK|tablica1;[tablica2];…|Układa tablice obok siebie.
+TOCOL|tablica;[ignoruj];[skanuj_według_kolumn]|Zamienia tablicę w jedną kolumnę.
+TOROW|tablica;[ignoruj];[skanuj_według_kolumn]|Zamienia tablicę w jeden wiersz.
+TAKE|tablica;wiersze;[kolumny]|Pierwsze (lub ostatnie) wiersze i kolumny.
+DROP|tablica;wiersze;[kolumny]|Usuwa pierwsze (lub ostatnie) wiersze i kolumny.
+CHOOSECOLS|tablica;nr_kolumny1;[nr_kolumny2];…|Podane kolumny.
+CHOOSEROWS|tablica;nr_wiersza1;[nr_wiersza2];…|Podane wiersze.
+GETPIVOTDATA|pole_danych;tabela_przestawna;[pole1];[element1];…|Dane z tabeli przestawnej.
+LEFT|tekst;[liczba_znaków]|Pierwsze znaki.
+RIGHT|tekst;[liczba_znaków]|Ostatnie znaki.
+MID|tekst;liczba_początkowa;liczba_znaków|Znaki od podanej pozycji.
+LEN|tekst|Liczba znaków.
+FIND|szukany_tekst;w_tekście;[liczba_początkowa]|Pozycja tekstu w innym tekście (rozróżnia wielkość liter).
+SEARCH|szukany_tekst;w_tekście;[liczba_początkowa]|Pozycja tekstu w innym tekście (dopuszcza * i ?).
+REPLACE|stary_tekst;liczba_początkowa;liczba_znaków;nowy_tekst|Zastępuje część znaków innymi.
+SUBSTITUTE|tekst;stary_tekst;nowy_tekst;[wystąpienie_liczba]|Zastępuje jeden tekst innym.
+UPPER|tekst|Zamienia wszystko na wielkie litery.
+LOWER|tekst|Zamienia wszystko na małe litery.
+PROPER|tekst|Zamienia pierwszą literę każdego słowa na wielką.
+TRIM|tekst|Usuwa zbędne spacje.
+CLEAN|tekst|Usuwa znaki, których nie można wydrukować.
+CONCATENATE|tekst1;[tekst2];…|Łączy kilka tekstów.
+CONCAT|tekst1;[tekst2];…|Łączy teksty i zakresy.
+TEXTJOIN|ogranicznik;ignoruj_puste;tekst1;[tekst2];…|Łączy teksty z separatorem.
+TEXT|wartość;format_tekst|Liczba jako tekst w podanym formacie.
+VALUE|tekst|Tekst jako liczba.
+NUMBERVALUE|tekst;[separator_dziesiętny];[separator_grup]|Tekst jako liczba, z podanymi separatorami.
+REPT|tekst;ile_razy|Powtarza tekst.
+CHAR|liczba|Znak o podanym kodzie.
+CODE|tekst|Kod pierwszego znaku.
+UNICHAR|liczba|Znak Unicode o podanym numerze.
+UNICODE|tekst|Numer Unicode pierwszego znaku.
+EXACT|tekst1;tekst2|PRAWDA, jeśli teksty są identyczne.
+FIXED|liczba;[miejsca_dziesiętne];[bez_separatorów]|Liczba zaokrąglona i sformatowana jako tekst.
+DOLLAR|liczba;[miejsca_dziesiętne]|Liczba jako tekst w formacie walutowym.
+T|wartość|Tekst albo nic, jeśli to nie tekst.
+TEXTBEFORE|tekst;ogranicznik;[wystąpienie_liczba];[tryb_dopasowywania];[dopasuj_koniec];[jeżeli_nie_znaleziono]|Tekst przed ogranicznikiem.
+TEXTAFTER|tekst;ogranicznik;[wystąpienie_liczba];[tryb_dopasowywania];[dopasuj_koniec];[jeżeli_nie_znaleziono]|Tekst po ograniczniku.
+TEXTSPLIT|tekst;ogranicznik_kolumn;[ogranicznik_wierszy];[ignoruj_puste];[tryb_dopasowywania];[wypełnij_wartością]|Dzieli tekst na komórki.
+VALUETOTEXT|wartość;[format]|Wartość jako tekst.
+DATE|rok;miesiąc;dzień|Data z roku, miesiąca i dnia.
+DATEVALUE|data_tekst|Tekst jako data.
+DAY|liczba_kolejna|Dzień miesiąca.
+MONTH|liczba_kolejna|Miesiąc, od 1 do 12.
+YEAR|liczba_kolejna|Rok.
+DAYS|data_końcowa;data_początkowa|Liczba dni między dwiema datami.
+DAYS360|data_początkowa;data_końcowa;[metoda]|Liczba dni między dwiema datami przy roku 360-dniowym.
+TODAY||Dzisiejsza data.
+NOW||Bieżąca data i godzina.
+TIME|godzina;minuta;sekunda|Godzina z godzin, minut i sekund.
+TIMEVALUE|godzina_tekst|Tekst jako godzina.
+HOUR|liczba_kolejna|Godzina, od 0 do 23.
+MINUTE|liczba_kolejna|Minuta, od 0 do 59.
+SECOND|liczba_kolejna|Sekunda, od 0 do 59.
+WEEKDAY|liczba_kolejna;[zwracany_typ]|Dzień tygodnia (1: niedziela = 1; 2: poniedziałek = 1).
+WEEKNUM|liczba_kolejna;[zwracany_typ]|Numer tygodnia w roku.
+ISOWEEKNUM|data|Numer tygodnia ISO.
+EDATE|data_początkowa;miesiące|Ta sama data kilka miesięcy później lub wcześniej.
+EOMONTH|data_początkowa;miesiące|Ostatni dzień miesiąca, kilka miesięcy później lub wcześniej.
+NETWORKDAYS|data_początkowa;data_końcowa;[święta]|Dni robocze między dwiema datami.
+NETWORKDAYS.INTL|data_początkowa;data_końcowa;[weekend];[święta]|Dni robocze z wybranym weekendem.
+WORKDAY|data_początkowa;dni;[święta]|Data po podanej liczbie dni roboczych.
+WORKDAY.INTL|data_początkowa;dni;[weekend];[święta]|Data po podanej liczbie dni roboczych z wybranym weekendem.
+DATEDIF|data_początkowa;data_końcowa;jednostka|Różnica między datami w dniach ("d"), miesiącach ("m") lub latach ("y").
+YEARFRAC|data_początkowa;data_końcowa;[podstawa]|Ułamek roku między dwiema datami.
+IF|test_logiczny;wartość_jeżeli_prawda;[wartość_jeżeli_fałsz]|Jedna wartość, jeśli warunek jest spełniony, a inna, jeśli nie.
+IFS|test_logiczny1;wartość_jeżeli_prawda1;…|Wartość pierwszego spełnionego warunku.
+IFERROR|wartość;wartość_jeżeli_błąd|Inna wartość, jeśli wystąpi błąd.
+IFNA|wartość;wartość_jeżeli_brak|Inna wartość, jeśli wynikiem jest #N/D.
+AND|logiczna1;[logiczna2];…|PRAWDA, jeśli wszystkie są spełnione.
+OR|logiczna1;[logiczna2];…|PRAWDA, jeśli którykolwiek jest spełniony.
+XOR|logiczna1;[logiczna2];…|PRAWDA, jeśli spełniona jest nieparzysta liczba.
+NOT|logiczna|Wartość przeciwna.
+TRUE||Wartość PRAWDA.
+FALSE||Wartość FAŁSZ.
+SWITCH|wyrażenie;wartość1;wynik1;…;[domyślnie]|Wynik pierwszej pasującej wartości.
+LET|nazwa1;wartość_nazwy1;…;obliczenie|Nadaje wartościom nazwy do użycia w obliczeniu.
+LAMBDA|[parametr1];…;obliczenie|Własna funkcja z parametrami i tym, co oblicza.
+ISBLANK|wartość|PRAWDA, jeśli komórka jest pusta.
+ISERROR|wartość|PRAWDA, jeśli to błąd.
+ISERR|wartość|PRAWDA, jeśli to błąd inny niż #N/D.
+ISNA|wartość|PRAWDA, jeśli to #N/D.
+ISNUMBER|wartość|PRAWDA, jeśli to liczba.
+ISTEXT|wartość|PRAWDA, jeśli to tekst.
+ISNONTEXT|wartość|PRAWDA, jeśli to nie tekst.
+ISLOGICAL|wartość|PRAWDA, jeśli to PRAWDA lub FAŁSZ.
+ISREF|wartość|PRAWDA, jeśli to odwołanie.
+ISFORMULA|odwołanie|PRAWDA, jeśli komórka zawiera formułę.
+ISEVEN|liczba|PRAWDA, jeśli liczba jest parzysta.
+ISODD|liczba|PRAWDA, jeśli liczba jest nieparzysta.
+NA||Błąd #N/D.
+N|wartość|Wartość jako liczba.
+TYPE|wartość|Typ wartości: 1 liczba, 2 tekst, 4 logiczna, 16 błąd, 64 tablica.
+ERROR.TYPE|wartość_błędu|Numer błędu.
+CELL|typ_info;[odwołanie]|Informacje o komórce: "row", "col", "address", "contents"…
+SHEET|[wartość]|Numer arkusza.
+SHEETS|[odwołanie]|Liczba arkuszy.
+PMT|stopa;liczba_okresów;wa;[wp];[typ]|Rata pożyczki.
+IPMT|stopa;okres;liczba_okresów;wa;[wp];[typ]|Część odsetkowa raty.
+PPMT|stopa;okres;liczba_okresów;wa;[wp];[typ]|Część kapitałowa raty.
+CUMIPMT|stopa;liczba_okresów;wa;okres_początkowy;okres_końcowy;typ|Odsetki zapłacone między dwoma okresami.
+CUMPRINC|stopa;liczba_okresów;wa;okres_początkowy;okres_końcowy;typ|Kapitał spłacony między dwoma okresami.
+ISPMT|stopa;okres;liczba_okresów;wa|Odsetki za okres przy stałej spłacie kapitału.
+FV|stopa;liczba_okresów;rata;[wa];[typ]|Przyszła wartość inwestycji.
+PV|stopa;liczba_okresów;rata;[wp];[typ]|Bieżąca wartość inwestycji.
+NPER|stopa;rata;wa;[wp];[typ]|Liczba płatności.
+RATE|liczba_okresów;rata;wa;[wp];[typ];[wynik]|Stopa procentowa za okres.
+NPV|stopa;wartość1;[wartość2];…|Wartość bieżąca netto serii okresowych płatności.
+IRR|wartości;[wynik]|Wewnętrzna stopa zwrotu.
+MIRR|wartości;stopa_finansowa;stopa_reinwestycji|Zmodyfikowana wewnętrzna stopa zwrotu.
+XNPV|stopa;wartości;daty|Wartość bieżąca netto płatności w dowolnych terminach.
+XIRR|wartości;daty;[wynik]|Wewnętrzna stopa zwrotu płatności w dowolnych terminach.
+EFFECT|stopa_nominalna;okresy_w_roku|Efektywna roczna stopa procentowa.
+NOMINAL|stopa_efektywna;okresy_w_roku|Nominalna roczna stopa procentowa.
+PDURATION|stopa;wa;wp|Liczba okresów potrzebnych do osiągnięcia wartości.
+RRI|liczba_okresów;wa;wp|Stopa procentowa odpowiadająca wzrostowi inwestycji.
+FVSCHEDULE|kapitał;stopy|Przyszła wartość przy zmiennych stopach procentowych.
+SLN|koszt;odzysk;czas_życia|Amortyzacja liniowa.
+SYD|koszt;odzysk;czas_życia;okres|Amortyzacja metodą sumy cyfr rocznych.
+DB|koszt;odzysk;czas_życia;okres;[miesiąc]|Amortyzacja metodą stale malejącego salda.
+DDB|koszt;odzysk;czas_życia;okres;[współczynnik]|Amortyzacja metodą podwójnie malejącego salda.
+VDB|koszt;odzysk;czas_życia;okres_początkowy;okres_końcowy;[współczynnik];[bez_przełączenia]|Amortyzacja metodą malejącego salda między dwoma okresami.
+DSUM|baza;pole;kryterium|Suma pola w wierszach spełniających kryteria.
+DCOUNT|baza;pole;kryterium|Zlicza liczby pola w wierszach spełniających kryteria.
+DCOUNTA|baza;pole;kryterium|Zlicza niepuste komórki w wierszach spełniających kryteria.
+DAVERAGE|baza;pole;kryterium|Średnia pola w wierszach spełniających kryteria.
+DMAX|baza;pole;kryterium|Największa wartość pola w wierszach spełniających kryteria.
+DMIN|baza;pole;kryterium|Najmniejsza wartość pola w wierszach spełniających kryteria.
+DGET|baza;pole;kryterium|Jedyna wartość pola spełniająca kryteria.
+CONVERT|liczba;z_jednostki;na_jednostkę|Przelicza jednostki miary.
+DEC2BIN|liczba;[miejsca]|Z dziesiętnego na dwójkowy.
+BIN2DEC|liczba|Z dwójkowego na dziesiętny.
+DEC2HEX|liczba;[miejsca]|Z dziesiętnego na szesnastkowy.
+HEX2DEC|liczba|Z szesnastkowego na dziesiętny.
+DEC2OCT|liczba;[miejsca]|Z dziesiętnego na ósemkowy.
+OCT2DEC|liczba|Z ósemkowego na dziesiętny.
+ACOTH|liczba|Odwrotny cotangens hiperboliczny.
+CSCH|liczba|Cosecans hiperboliczny.
+SECH|liczba|Secans hiperboliczny.
+ROUNDSIG|liczba;cyfry|Zaokrągla do podanej liczby cyfr znaczących.
+SERIESSUM|x;n;m;współczynniki|Suma szeregu potęgowego.
+MDETERM|tablica|Wyznacznik macierzy.
+MINVERSE|tablica|Macierz odwrotna.
+MMULT|tablica1;tablica2|Iloczyn dwóch macierzy.
+MUNIT|wymiar|Macierz jednostkowa o podanym rozmiarze.
+RAND.NV||Liczba losowa między 0 a 1, która nie zmienia się przy przeliczaniu.
+RANDBETWEEN.NV|dół;góra|Losowa liczba całkowita między dwiema liczbami, która nie zmienia się przy przeliczaniu.
+RAWSUBTRACT|odjemna;odjemnik1;[odjemnik2];…|Odejmuje bez usuwania szumu zaokrągleń.
+PERCENTOF|podzbiór_danych;wszystkie_dane|Jaką część całości stanowi podzbiór.
+COLOR|czerwony;zielony;niebieski;[alfa]|Numer koloru z jego składowych.
+BETA.DIST|x;alfa;beta;skumulowany;[A];[B]|Rozkład beta.
+BETA.INV|prawdopodobieństwo;alfa;beta;[A];[B]|Odwrotność skumulowanego rozkładu beta.
+BETADIST|x;alfa;beta;[A];[B];[skumulowany]|Skumulowany rozkład beta.
+BETAINV|prawdopodobieństwo;alfa;beta;[A];[B]|Odwrotność skumulowanego rozkładu beta.
+BINOM.DIST.RANGE|próby;prawdopodob_s;liczba_s;[liczba_s2]|Prawdopodobieństwo, że liczba sukcesów mieści się w przedziale.
+BINOM.INV|próby;prawdopodob_s;alfa|Najmniejsza liczba sukcesów, dla której skumulowane prawdopodobieństwo osiąga kryterium.
+CRITBINOM|próby;prawdopodob_s;alfa|Najmniejsza liczba sukcesów, dla której skumulowane prawdopodobieństwo osiąga kryterium.
+CHIDIST|x;stopnie_swobody|Prawy ogon rozkładu chi-kwadrat.
+CHIINV|prawdopodobieństwo;stopnie_swobody|Odwrotność prawego ogona rozkładu chi-kwadrat.
+CHISQ.DIST|x;stopnie_swobody;skumulowany|Rozkład chi-kwadrat.
+CHISQ.DIST.RT|x;stopnie_swobody|Prawy ogon rozkładu chi-kwadrat.
+CHISQ.INV|prawdopodobieństwo;stopnie_swobody|Odwrotność rozkładu chi-kwadrat.
+CHISQ.INV.RT|prawdopodobieństwo;stopnie_swobody|Odwrotność prawego ogona rozkładu chi-kwadrat.
+CHISQ.TEST|zakres_bieżący;zakres_przewidywany|Test niezależności chi-kwadrat.
+CHISQDIST|x;stopnie_swobody;[skumulowany]|Rozkład chi-kwadrat.
+CHISQINV|prawdopodobieństwo;stopnie_swobody|Odwrotność rozkładu chi-kwadrat.
+CHITEST|zakres_bieżący;zakres_przewidywany|Test niezależności chi-kwadrat.
+CONFIDENCE.T|alfa;odchylenie_std;rozmiar|Przedział ufności średniej z rozkładem t.
+F.DIST|x;stopnie_swobody1;stopnie_swobody2;[skumulowany]|Rozkład F.
+F.DIST.RT|x;stopnie_swobody1;stopnie_swobody2|Prawy ogon rozkładu F.
+F.INV|prawdopodobieństwo;stopnie_swobody1;stopnie_swobody2|Odwrotność rozkładu F.
+F.INV.RT|prawdopodobieństwo;stopnie_swobody1;stopnie_swobody2|Odwrotność prawego ogona rozkładu F.
+F.TEST|tablica1;tablica2|Prawdopodobieństwo, że dwie próbki mają tę samą wariancję.
+FDIST|x;stopnie_swobody1;stopnie_swobody2|Prawy ogon rozkładu F.
+FINV|prawdopodobieństwo;stopnie_swobody1;stopnie_swobody2|Odwrotność prawego ogona rozkładu F.
+FTEST|tablica1;tablica2|Prawdopodobieństwo, że dwie próbki mają tę samą wariancję.
+FISHER|x|Transformacja Fishera.
+FISHERINV|y|Odwrotność transformacji Fishera.
+FORECAST.ETS|data_docelowa;wartości;oś_czasu;[sezonowość];[uzupełnianie_danych];[agregacja]|Przyszła wartość metodą wygładzania wykładniczego, z trendem i sezonami.
+FORECAST.ETS.CONFINT|data_docelowa;wartości;oś_czasu;[poziom_ufności];[sezonowość];[uzupełnianie_danych];[agregacja]|Margines ufności przyszłej wartości metodą wygładzania wykładniczego.
+FORECAST.ETS.SEASONALITY|wartości;oś_czasu;[uzupełnianie_danych];[agregacja]|Długość wzorca powtarzającego się w danych.
+FORECAST.ETS.STAT|wartości;oś_czasu;typ_statystyki;[sezonowość];[uzupełnianie_danych];[agregacja]|Stałe i błędy wygładzania wykładniczego.
+FORECAST.ETS.MULT|data_docelowa;wartości;oś_czasu;[sezonowość];[uzupełnianie_danych];[agregacja]|Jak FORECAST.ETS, z sezonami, które mnożą zamiast dodawać.
+FORECAST.ETS.PI.MULT|data_docelowa;wartości;oś_czasu;[poziom_ufności];[sezonowość];[uzupełnianie_danych];[agregacja]|Margines ufności z sezonami, które mnożą.
+FORECAST.ETS.STAT.MULT|wartości;oś_czasu;typ_statystyki;[sezonowość];[uzupełnianie_danych];[agregacja]|Stałe i błędy z sezonami, które mnożą.
+FOURIER|tablica;pogrupowane_według_kolumn;[odwrotna];[biegunowa];[minimalna_wielkość]|Dyskretna transformata Fouriera.
+GAMMA|liczba|Funkcja gamma.
+GAMMA.DIST|x;alfa;beta;skumulowany|Rozkład gamma.
+GAMMA.INV|prawdopodobieństwo;alfa;beta|Odwrotność skumulowanego rozkładu gamma.
+GAMMADIST|x;alfa;beta;[skumulowany]|Rozkład gamma.
+GAMMAINV|prawdopodobieństwo;alfa;beta|Odwrotność skumulowanego rozkładu gamma.
+GAMMALN|x|Logarytm naturalny funkcji gamma.
+GAMMALN.PRECISE|x|Logarytm naturalny funkcji gamma.
+GAUSS|z|Prawdopodobieństwo znalezienia się między średnią a z odchyleniami.
+GROWTH|znane_y;[znane_x];[nowe_x];[stała]|Wartości na trendzie wykładniczym.
+HYPGEOM.DIST|próbka_s;wielkość_próbki;populacja_s;wielkość_populacji;skumulowany|Rozkład hipergeometryczny.
+HYPGEOMDIST|próbka_s;wielkość_próbki;populacja_s;wielkość_populacji;[skumulowany]|Rozkład hipergeometryczny.
+LINEST|znane_y;[znane_x];[stała];[statystyka]|Prosta lub płaszczyzna najlepiej dopasowana do danych.
+LOGEST|znane_y;[znane_x];[stała];[statystyka]|Krzywa wykładnicza najlepiej dopasowana do danych.
+LOGINV|prawdopodobieństwo;[średnia];[odchylenie_std]|Odwrotność rozkładu logarytmiczno-normalnego.
+LOGNORM.DIST|x;średnia;odchylenie_std;skumulowany|Rozkład logarytmiczno-normalny.
+LOGNORM.INV|prawdopodobieństwo;średnia;odchylenie_std|Odwrotność rozkładu logarytmiczno-normalnego.
+LOGNORMDIST|x;[średnia];[odchylenie_std];[skumulowany]|Skumulowany rozkład logarytmiczno-normalny.
+NEGBINOM.DIST|liczba_p;liczba_s;prawdopodob_s;skumulowany|Ujemny rozkład dwumianowy.
+NEGBINOMDIST|liczba_p;liczba_s;prawdopodob_s|Ujemny rozkład dwumianowy.
+PHI|x|Gęstość standardowego rozkładu normalnego.
+PROB|zakres_x;zakres_prawdopodobieństwa;dolna_granica;[górna_granica]|Prawdopodobieństwo, że wartość leży między dwiema granicami.
+SKEW.P|liczba1;[liczba2];…|Skośność całej populacji.
+T.DIST|x;stopnie_swobody;skumulowany|Rozkład t-Studenta.
+T.DIST.2T|x;stopnie_swobody|Oba ogony rozkładu t-Studenta.
+T.DIST.RT|x;stopnie_swobody|Prawy ogon rozkładu t-Studenta.
+T.INV|prawdopodobieństwo;stopnie_swobody|Odwrotność rozkładu t-Studenta.
+T.INV.2T|prawdopodobieństwo;stopnie_swobody|Odwrotność obu ogonów rozkładu t-Studenta.
+T.TEST|tablica1;tablica2;ślady;typ|Prawdopodobieństwo, że dwie próbki mają tę samą średnią.
+TDIST|x;stopnie_swobody;ślady|Jeden lub oba ogony rozkładu t-Studenta.
+TINV|prawdopodobieństwo;stopnie_swobody|Odwrotność obu ogonów rozkładu t-Studenta.
+TTEST|tablica1;tablica2;ślady;typ|Prawdopodobieństwo, że dwie próbki mają tę samą średnią.
+WEIBULL|x;alfa;beta;skumulowany|Rozkład Weibulla.
+WEIBULL.DIST|x;alfa;beta;skumulowany|Rozkład Weibulla.
+Z.TEST|tablica;x;[sigma]|Prawdopodobieństwo średniej większej niż średnia próbki.
+ZTEST|tablica;x;[sigma]|Prawdopodobieństwo średniej większej niż średnia próbki.
+EXPAND|tablica;[wiersze];[kolumny];[wypełnij_wartością]|Rozszerza tablicę do podanego rozmiaru.
+WRAPCOLS|wektor;liczba_zawijania;[wypełnij_wartością]|Dzieli wiersz lub kolumnę na kilka kolumn.
+WRAPROWS|wektor;liczba_zawijania;[wypełnij_wartością]|Dzieli wiersz lub kolumnę na kilka wierszy.
+TRIMRANGE|zakres;[przytnij_wiersze];[przytnij_kolumny]|Usuwa puste wiersze i kolumny na krawędziach.
+ASC|tekst|Zamienia azjatyckie znaki o pełnej szerokości na znaki o połowie szerokości.
+JIS|tekst|Zamienia znaki na azjatyckie o pełnej szerokości.
+ARRAYTOTEXT|tablica;[format]|Wartości tablicy w jednym tekście.
+BAHTTEXT|liczba|Kwota w bahtach zapisana po tajsku.
+ENCODEURL|tekst|Tekst gotowy do użycia w adresie internetowym.
+FINDB|szukany_tekst;w_tekście;[liczba_początkowa]|Jak ZNAJDŹ, licząc znaki azjatyckie jako dwa.
+SEARCHB|szukany_tekst;w_tekście;[liczba_początkowa]|Jak SZUKAJ.TEKST, licząc znaki azjatyckie jako dwa.
+LEFTB|tekst;[liczba_bajtów]|Jak LEWY, licząc znaki azjatyckie jako dwa.
+RIGHTB|tekst;[liczba_bajtów]|Jak PRAWY, licząc znaki azjatyckie jako dwa.
+MIDB|tekst;liczba_początkowa;liczba_bajtów|Jak FRAGMENT.TEKSTU, licząc znaki azjatyckie jako dwa.
+LENB|tekst|Jak DŁ, licząc znaki azjatyckie jako dwa.
+REPLACEB|stary_tekst;liczba_początkowa;liczba_bajtów;nowy_tekst|Jak ZASTĄP, licząc znaki azjatyckie jako dwa.
+REGEX|tekst;wyrażenie;[zamiana];[flagi_lub_wystąpienie]|Znajduje lub zamienia za pomocą wyrażenia regularnego.
+REGEXTEST|tekst;wzorzec;[wielkość_liter]|Czy tekst zawiera wyrażenie regularne.
+REGEXEXTRACT|tekst;wzorzec;[tryb_zwracania];[wielkość_liter]|To, co pasuje do wyrażenia regularnego.
+REGEXREPLACE|tekst;wzorzec;zamiana;[wystąpienie];[wielkość_liter]|Zamienia to, co pasuje do wyrażenia regularnego.
+ROT13|tekst|Przesuwa każdą literę o trzynaście miejsc.
+DAYSINMONTH|data|Liczba dni w miesiącu daty.
+DAYSINYEAR|data|Liczba dni w roku daty.
+EASTERSUNDAY|rok|Data Niedzieli Wielkanocnej.
+ISLEAPYEAR|data|1, jeśli rok daty jest przestępny, 0, jeśli nie.
+MONTHS|data_początkowa;data_końcowa;typ|Liczba miesięcy między dwiema datami.
+WEEKS|data_początkowa;data_końcowa;typ|Liczba tygodni między dwiema datami.
+YEARS|data_początkowa;data_końcowa;typ|Liczba lat między dwiema datami.
+WEEKSINYEAR|data|Liczba tygodni w roku daty.
+MAP|tablica1;[tablica2];…;lambda|Stosuje funkcję do każdej wartości.
+REDUCE|wartość_początkowa;tablica;lambda|Sprowadza tablicę do jednej wartości, kumulując funkcją.
+SCAN|wartość_początkowa;tablica;lambda|Jak REDUCE, ze wszystkimi wartościami pośrednimi.
+BYROW|tablica;lambda|Stosuje funkcję do każdego wiersza.
+BYCOL|tablica;lambda|Stosuje funkcję do każdej kolumny.
+MAKEARRAY|wiersze;kolumny;lambda|Tablica obliczona funkcją wiersza i kolumny.
+ISOMITTED|argument|Czy pominięto opcjonalny argument funkcji LAMBDA.
+ERRORTYPE|odwołanie|Wewnętrzny numer błędu komórki.
+INFO|typ_tekst|Informacje o programie i systemie.
+WEBSERVICE|url|Dane z adresu internetowego.
+FILTERXML|xml;xpath|Dane z tekstu XML.
+ACCRINT|emisja;pierwsze_odsetki;rozliczenie;stopa;cena_nominalna;częstotliwość;[podstawa];[metoda_obliczeń]|Odsetki naliczone od papieru wartościowego z okresowymi wypłatami.
+ACCRINTM|emisja;rozliczenie;stopa;[cena_nominalna];[podstawa]|Odsetki naliczone od papieru wartościowego wypłacane w dniu spłaty.
+AMORDEGRC|koszt;data_zakupu;pierwszy_okres;odzysk;okres;stopa;[podstawa]|Amortyzacja degresywna w systemie francuskim.
+AMORLINC|koszt;data_zakupu;pierwszy_okres;odzysk;okres;stopa;[podstawa]|Amortyzacja liniowa w systemie francuskim.
+COUPDAYBS|rozliczenie;data_spłaty;częstotliwość;[podstawa]|Dni okresu kuponowego przed rozliczeniem.
+COUPDAYS|rozliczenie;data_spłaty;częstotliwość;[podstawa]|Dni okresu kuponowego zawierającego rozliczenie.
+COUPDAYSNC|rozliczenie;data_spłaty;częstotliwość;[podstawa]|Dni od rozliczenia do następnego kuponu.
+COUPNCD|rozliczenie;data_spłaty;częstotliwość;[podstawa]|Data następnego kuponu po rozliczeniu.
+COUPNUM|rozliczenie;data_spłaty;częstotliwość;[podstawa]|Kupony pozostałe do wypłaty.
+COUPPCD|rozliczenie;data_spłaty;częstotliwość;[podstawa]|Data kuponu przed rozliczeniem.
+DISC|rozliczenie;data_spłaty;kwota;wykup;[podstawa]|Stopa dyskontowa papieru wartościowego.
+DOLLARDE|wartość_ułamkowa;ułamek|Cena w ułamkach jako liczba dziesiętna.
+DOLLARFR|wartość_dziesiętna;ułamek|Cena dziesiętna w ułamkach.
+DURATION|rozliczenie;data_spłaty;kupon;rentowność;częstotliwość;[podstawa]|Okres Macaulaya obligacji, w latach.
+MDURATION|rozliczenie;data_spłaty;kupon;rentowność;częstotliwość;[podstawa]|Zmodyfikowany okres obligacji.
+INTRATE|rozliczenie;data_spłaty;lokata;wykup;[podstawa]|Stopa procentowa w pełni ulokowanego papieru wartościowego.
+ODDFPRICE|rozliczenie;data_spłaty;emisja;pierwszy_kupon;stopa;rentowność;wykup;częstotliwość;[podstawa]|Cena obligacji z nieregularnym pierwszym okresem.
+ODDFYIELD|rozliczenie;data_spłaty;emisja;pierwszy_kupon;stopa;kwota;wykup;częstotliwość;[podstawa]|Rentowność obligacji z nieregularnym pierwszym okresem.
+ODDLPRICE|rozliczenie;data_spłaty;ostatnie_odsetki;stopa;rentowność;wykup;częstotliwość;[podstawa]|Cena obligacji z nieregularnym ostatnim okresem.
+ODDLYIELD|rozliczenie;data_spłaty;ostatnie_odsetki;stopa;kwota;wykup;częstotliwość;[podstawa]|Rentowność obligacji z nieregularnym ostatnim okresem.
+PRICE|rozliczenie;data_spłaty;stopa;rentowność;wykup;częstotliwość;[podstawa]|Cena obligacji za 100 wartości nominalnej.
+PRICEDISC|rozliczenie;data_spłaty;dyskonto;wykup;[podstawa]|Cena zdyskontowanego papieru wartościowego.
+PRICEMAT|rozliczenie;data_spłaty;emisja;stopa;rentowność;[podstawa]|Cena papieru wartościowego z odsetkami wypłacanymi w dniu spłaty.
+RECEIVED|rozliczenie;data_spłaty;lokata;dyskonto;[podstawa]|Kwota wypłacana w dniu spłaty w pełni ulokowanego papieru wartościowego.
+TBILLEQ|rozliczenie;data_spłaty;dyskonto|Rentowność bonu skarbowego liczona jak dla obligacji.
+TBILLPRICE|rozliczenie;data_spłaty;dyskonto|Cena bonu skarbowego.
+TBILLYIELD|rozliczenie;data_spłaty;kwota|Rentowność bonu skarbowego.
+YIELD|rozliczenie;data_spłaty;stopa;kwota;wykup;częstotliwość;[podstawa]|Rentowność obligacji z okresowymi wypłatami.
+YIELDDISC|rozliczenie;data_spłaty;kwota;wykup;[podstawa]|Roczna rentowność zdyskontowanego papieru wartościowego.
+YIELDMAT|rozliczenie;data_spłaty;emisja;stopa;kwota;[podstawa]|Roczna rentowność papieru wartościowego z odsetkami wypłacanymi w dniu spłaty.
+DPRODUCT|baza;pole;kryterium|Mnoży wartości wierszy spełniających kryteria.
+DSTDEV|baza;pole;kryterium|Odchylenie standardowe próbki z wierszy spełniających kryteria.
+DSTDEVP|baza;pole;kryterium|Odchylenie standardowe wszystkich wierszy spełniających kryteria.
+DVAR|baza;pole;kryterium|Wariancja próbki z wierszy spełniających kryteria.
+DVARP|baza;pole;kryterium|Wariancja wszystkich wierszy spełniających kryteria.
+BESSELI|x;n|Zmodyfikowana funkcja Bessela In(x).
+BESSELJ|x;n|Funkcja Bessela Jn(x).
+BESSELK|x;n|Zmodyfikowana funkcja Bessela Kn(x).
+BESSELY|x;n|Funkcja Bessela Yn(x).
+BIN2HEX|liczba;[miejsca]|Z dwójkowego na szesnastkowy.
+BIN2OCT|liczba;[miejsca]|Z dwójkowego na ósemkowy.
+HEX2BIN|liczba;[miejsca]|Z szesnastkowego na dwójkowy.
+HEX2OCT|liczba;[miejsca]|Z szesnastkowego na ósemkowy.
+OCT2BIN|liczba;[miejsca]|Z ósemkowego na dwójkowy.
+OCT2HEX|liczba;[miejsca]|Z ósemkowego na szesnastkowy.
+BITAND|liczba1;liczba2|Iloczyn bitowy.
+BITOR|liczba1;liczba2|Suma bitowa.
+BITXOR|liczba1;liczba2|Bitowa różnica symetryczna.
+BITLSHIFT|liczba;przesunięcie|Przesuwa bity w lewo.
+BITRSHIFT|liczba;przesunięcie|Przesuwa bity w prawo.
+COMPLEX|część_rzecz;część_urojona;[jednostka_urojona]|Liczba zespolona z dwóch części.
+DELTA|liczba1;[liczba2]|1, jeśli obie liczby są równe, 0, jeśli nie.
+GESTEP|liczba;[krok]|1, jeśli liczba osiąga próg, 0, jeśli nie.
+ERF|dolna_granica;[górna_granica]|Funkcja błędu między dwiema granicami.
+ERF.PRECISE|x|Funkcja błędu między zerem a granicą.
+ERFC|x|Komplementarna funkcja błędu.
+ERFC.PRECISE|x|Komplementarna funkcja błędu.
+EUROCONVERT|liczba;źródło;cel;[pełna_dokładność];[dokładność_triangulacji]|Przelicza między euro a walutami, które zastąpiło.
+IMABS|liczba_zespolona|Moduł liczby zespolonej.
+IMAGINARY|liczba_zespolona|Część urojona liczby zespolonej.
+IMARGUMENT|liczba_zespolona|Kąt liczby zespolonej, w radianach.
+IMCONJUGATE|liczba_zespolona|Sprzężenie liczby zespolonej.
+IMCOS|liczba_zespolona|Cosinus liczby zespolonej.
+IMCOSH|liczba_zespolona|Cosinus hiperboliczny liczby zespolonej.
+IMCOT|liczba_zespolona|Cotangens liczby zespolonej.
+IMCSC|liczba_zespolona|Cosecans liczby zespolonej.
+IMCSCH|liczba_zespolona|Cosecans hiperboliczny liczby zespolonej.
+IMDIV|liczba_zespolona1;liczba_zespolona2|Iloraz dwóch liczb zespolonych.
+IMEXP|liczba_zespolona|e podniesione do potęgi zespolonej.
+IMLN|liczba_zespolona|Logarytm naturalny liczby zespolonej.
+IMLOG10|liczba_zespolona|Logarytm dziesiętny liczby zespolonej.
+IMLOG2|liczba_zespolona|Logarytm przy podstawie 2 liczby zespolonej.
+IMPOWER|liczba_zespolona;liczba|Liczba zespolona podniesiona do potęgi rzeczywistej.
+IMPRODUCT|liczba_zespolona1;[liczba_zespolona2];…|Iloczyn liczb zespolonych.
+IMREAL|liczba_zespolona|Część rzeczywista liczby zespolonej.
+IMSEC|liczba_zespolona|Secans liczby zespolonej.
+IMSECH|liczba_zespolona|Secans hiperboliczny liczby zespolonej.
+IMSIN|liczba_zespolona|Sinus liczby zespolonej.
+IMSINH|liczba_zespolona|Sinus hiperboliczny liczby zespolonej.
+IMSQRT|liczba_zespolona|Pierwiastek kwadratowy liczby zespolonej.
+IMSUB|liczba_zespolona1;liczba_zespolona2|Różnica dwóch liczb zespolonych.
+IMSUM|liczba_zespolona1;[liczba_zespolona2];…|Suma liczb zespolonych.
+IMTAN|liczba_zespolona|Tangens liczby zespolonej.

@@ -22,22 +22,25 @@ fn unpack(code: &str) -> Option<Texts> {
 }
 
 fn table(k: usize) -> &'static Texts {
-    const CODES: [&str; 7] = ["en", "fr", "de", "it", "pt", "pt-BR", "ca"];
-    static T: [OnceLock<Texts>; 7] = [const { OnceLock::new() }; 7];
+    const CODES: [&str; 11] = ["en", "fr", "de", "it", "pt", "pt-BR", "ca", "gl", "eu", "nl", "pl"];
+    static T: [OnceLock<Texts>; 11] = [const { OnceLock::new() }; 11];
     T[k].get_or_init(|| unpack(CODES[k]).unwrap_or(Texts(vec![])))
 }
 
 /// Arguments and help of the function in place `id`, in a language that is not Spanish.
 pub(crate) fn texts(id: usize, l: Language) -> (&'static str, &'static str) {
     let layers: &[usize] = match l {
-        // Dutch and Polish have no help of their own yet.
-        Language::En | Language::Es | Language::Gl | Language::Eu | Language::Nl | Language::Pl => &[0],
+        Language::En | Language::Es => &[0],
         Language::Fr => &[1, 0],
         Language::De => &[2, 0],
         Language::It => &[3, 0],
         Language::Pt => &[4, 0],
         Language::PtBr => &[5, 4, 0],
         Language::Ca => &[6, 0],
+        Language::Gl => &[7, 0],
+        Language::Eu => &[8, 0],
+        Language::Nl => &[9, 0],
+        Language::Pl => &[10, 0],
     };
     // The help is never empty in a line that exists; the arguments are, in PI().
     layers.iter().filter_map(|k| table(*k).0.get(id).copied()).find(|t| !t.1.is_empty()).unwrap_or_default()
@@ -49,7 +52,7 @@ mod tests {
     use ooxml::regional::{Language, Regional};
     use std::collections::{HashMap, HashSet};
 
-    const TABLES: [(&str, Language, Regional, &str); 7] = [
+    const TABLES: [(&str, Language, Regional, &str); 11] = [
         ("en", Language::En, Regional::EnUs, include_str!("help/en.txt")),
         ("fr", Language::Fr, Regional::FrFr, include_str!("help/fr.txt")),
         ("de", Language::De, Regional::DeDe, include_str!("help/de.txt")),
@@ -57,6 +60,10 @@ mod tests {
         ("pt", Language::Pt, Regional::PtPt, include_str!("help/pt.txt")),
         ("pt-BR", Language::PtBr, Regional::PtBr, include_str!("help/pt-BR.txt")),
         ("ca", Language::Ca, Regional::CaEs, include_str!("help/ca.txt")),
+        ("gl", Language::Gl, Regional::GlEs, include_str!("help/gl.txt")),
+        ("eu", Language::Eu, Regional::EuEs, include_str!("help/eu.txt")),
+        ("nl", Language::Nl, Regional::NlNl, include_str!("help/nl.txt")),
+        ("pl", Language::Pl, Regional::PlPl, include_str!("help/pl.txt")),
     ];
     fn lines(s: &'static str) -> Vec<Vec<&'static str>> {
         s.lines().filter(|l| !l.starts_with('#')).map(|l| l.split('|').collect()).collect()
