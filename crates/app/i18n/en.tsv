@@ -2593,6 +2593,7 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Del
 tecla::AvPág	PgDn
+tecla::RePág	PgUp
 # Charts
 Actualizar	Update
 Agujero (%)	Hole (%)
@@ -3615,3 +3616,21 @@ Distancia entre puntos (cm)	Distance between dots (cm)
 Dividir en líneas	Split into lines
 Conectar líneas	Connect lines
 Imagen	Picture
+# List of tracked changes
+Aceptar {}	Accept {}
+Autor: todos ▾	Author: all ▾
+Autor: {} ▾	Author: {} ▾
+Cambios registrados	Tracked changes
+Eliminado	Deleted
+Insertado	Inserted
+Lista de cambios	List of changes
+Movido	Moved
+Ningún cambio es de esos	No change matches
+Rechazar {}	Reject {}
+Sin autor	No author
+Tipo: todos ▾	Kind: all ▾
+Tipo: {} ▾	Kind: {} ▾
+Todos los autores	All authors
+Todos los tipos	All kinds
+{} (fila): {}	{} (row): {}
+{} de {} cambios	{} of {} changes
