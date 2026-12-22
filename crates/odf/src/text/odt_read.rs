@@ -169,7 +169,8 @@ fn date_picture(e: &E) -> Option<String> {
             "number:seconds" => o.push_str(if long { "ss" } else { "s" }),
             "number:am-pm" => o.push_str("AM/PM"),
             "number:text" => {
-                let t = x.text();
+                // Empty between two parts, LibreOffice shows them apart.
+                let t = Some(x.text()).filter(|t| !t.is_empty()).unwrap_or_else(|| " ".into());
                 // Letters would be read as parts of the date.
                 if t.chars().any(|c| c.is_alphabetic() || c == '\'') {
                     o.push('\'');

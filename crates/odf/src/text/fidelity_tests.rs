@@ -207,7 +207,7 @@ fn a_page_break_before_a_table_survives_both_ways() {
 /// A date field keeps the format of its ODF style, in Word's picture and back.
 #[test]
 fn date_fields_keep_their_format() {
-    let autos = r#"<number:date-style style:name="N9"><number:month number:textual="true" number:style="long"/><number:text> </number:text><number:day/><number:text>, </number:text><number:year number:style="long"/></number:date-style>"#;
+    let autos = r#"<number:date-style style:name="N9"><number:month number:textual="true" number:style="long"/><number:text/><number:day/><number:text>, </number:text><number:year number:style="long"/></number:date-style>"#;
     let body = r#"<text:p><text:date style:data-style-name="N9">December 22, 2026</text:date></text:p>"#;
     let x = to_docx(&odt("", autos, body, "")).unwrap().bytes;
     assert!(part(&x, "word/document.xml").contains(r#"DATE \@ &quot;MMMM d, yyyy&quot;"#), "{}", part(&x, "word/document.xml"));
