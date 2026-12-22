@@ -91,6 +91,10 @@ impl Ruler {
         let on = !self.on();
         self.on = Some(on);
         (self.para, self.drag) = (None, None);
+        // The settings are of the whole process: a test that hides the rulers would hide them from the others.
+        if cfg!(test) {
+            return;
+        }
         // Not being able to remember it is no reason to bother.
         let _ = crate::settings::change(|a| a.set(KEY, if on { "si" } else { "no" }));
     }
