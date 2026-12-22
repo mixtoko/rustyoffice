@@ -35,6 +35,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
 
 ### In every app
+- Autocorrect no longer puts a capital after an ellipsis, where the sentence may go on.
 - Emoji are drawn in colours, with their skin tones, if the system has a font for them: some came out as an odd black sign.
 - Closing while a PDF is being exported, a mail merge is under way or a document is being signed asks first, and can wait for it to finish; if it fails, the document stays open and says why.
 - Several windows of the same program (Window > New Window), without starting it again: the Window menu lists them and goes from one to another. A document can be moved to another window, or to a new one, from that menu or from its tab. A file is open in one window only; opening it again shows that window. Quitting asks about the changes of all of them first, and cancelling leaves every window as it was.
@@ -68,6 +69,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- Dates and amounts filled with Fill > Series, Ctrl+D, Ctrl+J or Ctrl and the handle widen their column, as those of the handle did, and do not come out as ####.
 - Charts of columns that are not together, chosen with Ctrl, as long as they have the same rows; the box with the name of the cell also takes several ranges («A1:A9;D1:D9»).
 - Insert > Chart on a pivot table makes a pivot chart, and those with several fields in columns name their series and leave out subtotals.
 - `_xlfn.IFERROR`, `_xlfn.SUMIFS` and the other functions of Excel 2007 that some files bring with a prefix they should not have are read as what they are, and written in ODS and XLSX as Excel and LibreOffice know them.

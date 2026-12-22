@@ -535,7 +535,7 @@ impl App {
         }
     }
     /// Numbers that no longer fit widen their column, if nobody gave it a width, in the chosen sheets.
-    fn grow_columns(&mut self, r: &[Range]) {
+    pub(super) fn grow_columns(&mut self, r: &[Range]) {
         let mut f = std::mem::take(&mut self.fonts);
         let v: Vec<_> = self.sheet_view().map(|v| v.chosen_sheets().into_iter().map(|i| (i, v.grow_columns(i, r, &mut f))).collect()).unwrap_or_default();
         self.fonts = f;
