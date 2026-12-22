@@ -571,7 +571,9 @@ impl Editor {
             // An old field ends in a run of its own; a control is already an item of the paragraph.
             let cut = c.len() - f.legacy as usize;
             let (i, parent) = c[..cut].split_last().ok_or("aquí no se puede escribir")?;
-            let run = e.run(s, None);
+            // The label of a box is as big as the box; the text of other fields may be a prompt in grey.
+            let look = matches!(f.kind, FormKind::Check(_)).then(|| format_at(&x, &e.fonts(at.p), at.i)).flatten();
+            let run = e.run(s, look.as_ref());
             x.at_path_mut(parent).ok_or("aquí no se puede escribir")?.children.insert(i + 1, Child::E(run));
             e.set_paragraph(pp, k, x);
             let d = TextPos { p: at.p, i: at.i + s.len() as u32 };

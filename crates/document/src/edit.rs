@@ -621,38 +621,33 @@ fn clean_rpr(e: &Elem) -> Elem {
     e
 }
 /// Format of what is typed at that position.
-fn format_at(p: &Elem, f: &[Font], i: u32) -> Option<Elem> {
-    let near = runs(f).filter(|(_, x)| x.id != 0).min_by_key(|(a, x)| {
-        // Preferably the one on the left.
-        if i > *a && i <= a + x.len { 0 } else if i <= *a { (a - i) * 2 + 1 } else { (i - a - x.len) * 2 }
-    });
-    if let Some((a, x)) = near {
+fn format_at(p: &Elem, f: &[Font], mut i: u32) -> Option<Elem> {
+    // Past the boxes and note marks before it, but not past thousands of them.
+    for _ in 0..50 {
+        let near = runs(f).filter(|(_, x)| x.id != 0).min_by_key(|(a, x)| {
+            // Preferably the one on the left.
+            if i > *a && i <= a + x.len { 0 } else if i <= *a { (a - i) * 2 + 1 } else { (i - a - x.len) * 2 }
+        });
+        let Some((a, x)) = near else { break };
         let c = path(p, x.id)?;
+        let run = &c[..c.len() - 1];
         // The box of a form has a letter of its own, which is not for its label.
         let boxed = x.form != 0 && (0..c.len()).any(|n| p.at_path(&c[..n]).is_some_and(|e| e.is("sdt") && e.child("sdtPr").is_some_and(|q| q.child("checkbox").is_some())));
-        if boxed {
-            if i > a && a > 0 {
-                return format_at(p, f, a);
-            }
-            return p.at_path(&c)?.child("rPr").map(|r| {
-                let mut r = clean_rpr(r);
-                r.remove("rFonts");
-                r
-            });
-        }
         // What goes after a note mark looks like the text before it, not like the mark.
-        if i > a && p.at_path(&c).is_some_and(|e| matches!(e.local(), "footnoteReference" | "endnoteReference")) {
-            if a > 0 {
-                return format_at(p, f, a);
-            }
-            return p.at_path(&c[..c.len() - 1])?.child("rPr").map(|r| {
-                let mut r = clean_rpr(r);
-                r.remove("vertAlign");
-                r.remove("rStyle");
-                r
-            });
+        let mark = i > a && p.at_path(&c).is_some_and(|e| matches!(e.local(), "footnoteReference" | "endnoteReference"));
+        if (boxed || mark) && i > a && a > 0 {
+            i = a;
+            continue;
         }
-        return p.at_path(&c[..c.len() - 1])?.child("rPr").map(clean_rpr);
+        let mut r = p.at_path(run)?.child("rPr").map(clean_rpr)?;
+        if boxed {
+            r.remove("rFonts");
+        }
+        if mark {
+            r.remove("vertAlign");
+            r.remove("rStyle");
+        }
+        return Some(r);
     }
     p.child("pPr")?.child("rPr").map(clean_rpr)
 }
