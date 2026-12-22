@@ -1113,7 +1113,6 @@ Las hojas se guardarán así como CSV	Sheets will be saved as CSV like this
 No hay nada que leer con estas opciones	There is nothing to read with these options
 Opciones al guardar como CSV	CSV Save Options
 Otro	Other
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Click a column heading, or press Space, to change its type. ← → select a column.
 Separador:	Separator:
 Simples '	Single '
 Tabulador	Tab
@@ -4081,6 +4080,22 @@ Título del eje secundario	Secondary axis title
 Título del eje vertical	Vertical axis title
 1 fórmula	1 formula
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	The presentation starts too many videos or sounds by itself: click on the ones left out
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	Dragging a cell with one of them writes the ones that follow.
+Ancho fijo	Fixed width
+Buscar en todas las hojas (Alt+S)	Search all sheets (Alt+S)
+Columnas en las letras:	Columns at letters:
+Editar las listas…	Edit Lists…
+Hojas	Sheets
+Listas para rellenar	Fill lists
+Los días y los meses ya están. También sirven para ordenar.	Days and months are already there. They also serve for sorting.
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Click a column title to choose its type. With the keyboard, ← → and Space.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Click between two letters to add or remove a column, and its title to choose the type.
+Una lista en cada línea, con sus textos separados por comas:	One list per line, with its texts separated by commas:
+Una lista necesita al menos dos textos: {}	A list needs at least two texts: {}
+Estándar	Standard
+Fecha (AMD)	Date (YMD)
+Fecha (DMA)	Date (DMY)
+Fecha (MDA)	Date (MDY)
 ese archivo está abierto en otra ventana	that file is open in another window
 Láser	Laser
 ✓ Láser	✓ Laser

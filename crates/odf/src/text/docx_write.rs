@@ -1216,7 +1216,10 @@ impl DocxWriter<'_> {
 
     fn sect(&mut self, s: &Section, first_line: bool, rels: &mut Rels) -> String {
         let p = &s.page;
-        let mut o = String::from("<w:sectPr>");
+        let mut o = match &p.style_name {
+            Some(n) => format!("<w:sectPr ro:page=\"{}\">", xml_escape(n)),
+            None => String::from("<w:sectPr>"),
+        };
         let has_header = self.d.sections.iter().any(|s| s.page.header.normal.is_some() || s.page.header.first_line.is_some());
         let has_footer = self.d.sections.iter().any(|s| s.page.footer.normal.is_some() || s.page.footer.first_line.is_some());
         for (footer, c, any) in [(false, &p.header, has_header), (true, &p.footer, has_footer)] {

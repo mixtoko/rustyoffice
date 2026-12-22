@@ -1087,7 +1087,6 @@ Las hojas se guardarán así como CSV	W ten sposób arkusze będą zapisywane ja
 No hay nada que leer con estas opciones	Przy tych opcjach nie ma nic do odczytania
 Opciones al guardar como CSV	Opcje zapisu CSV
 Otro	Inny
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Kliknij nagłówek kolumny lub naciśnij spację, aby zmienić jej typ. ← → wybierają kolumnę.
 Separador:	Separator:
 Simples '	Pojedynczy '
 Tabulador	Tabulator
@@ -4017,6 +4016,22 @@ Título del eje secundario	Tytuł osi pomocniczej
 Título del eje vertical	Tytuł osi pionowej
 1 fórmula	1 formuła
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Prezentacja sama uruchamia zbyt wiele filmów lub dźwięków: kliknij te, których brakuje
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	Przeciągnięcie komórki z jednym z nich wpisuje następne.
+Ancho fijo	Stała szerokość
+Buscar en todas las hojas (Alt+S)	Szukaj we wszystkich arkuszach (Alt+S)
+Columnas en las letras:	Kolumny od znaków:
+Editar las listas…	Edytuj listy…
+Hojas	Arkusze
+Listas para rellenar	Listy wypełniania
+Los días y los meses ya están. También sirven para ordenar.	Dni i miesiące już są. Służą też do sortowania.
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Kliknij tytuł kolumny, aby wybrać jej typ. Z klawiatury: ← → i spacja.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Kliknij między dwoma znakami, aby dodać lub usunąć kolumnę, a tytuł, aby wybrać typ.
+Una lista en cada línea, con sus textos separados por comas:	Jedna lista w wierszu, teksty rozdzielone przecinkami:
+Una lista necesita al menos dos textos: {}	Lista wymaga co najmniej dwóch tekstów: {}
+Estándar	Standardowy
+Fecha (AMD)	Data (RMD)
+Fecha (DMA)	Data (DMR)
+Fecha (MDA)	Data (MDR)
 ese archivo está abierto en otra ventana	ten plik jest otwarty w innym oknie
 Láser	Laser
 ✓ Láser	✓ Laser

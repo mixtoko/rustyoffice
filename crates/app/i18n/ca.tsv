@@ -1111,7 +1111,6 @@ Las hojas se guardarán así como CSV	Els fulls es desaran així com a CSV
 No hay nada que leer con estas opciones	No hi ha res per llegir amb aquestes opcions
 Opciones al guardar como CSV	Opcions per a desar com a CSV
 Otro	Altre
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Feu clic a la capçalera d'una columna, o premeu Espai, per a canviar-ne el tipus. ← → seleccionen una columna.
 Separador:	Separador:
 Simples '	Simples '
 Tabulador	Tabulació
@@ -4081,6 +4080,22 @@ Título del eje secundario	Títol de l’eix secundari
 Título del eje vertical	Títol de l’eix vertical
 1 fórmula	1 fórmula
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La presentació posa en marxa massa vídeos o sons pel seu compte: fes clic als que faltin
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	En arrossegar una cel·la amb un d'ells s'escriuen els següents.
+Ancho fijo	Amplada fixa
+Buscar en todas las hojas (Alt+S)	Cerca a tots els fulls (Alt+S)
+Columnas en las letras:	Columnes a les lletres:
+Editar las listas…	Edita les llistes…
+Hojas	Fulls
+Listas para rellenar	Llistes per emplenar
+Los días y los meses ya están. También sirven para ordenar.	Els dies i els mesos ja hi són. També serveixen per ordenar.
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Fes clic al títol d'una columna per triar-ne el tipus. Amb el teclat, ← → i Espai.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Fes clic entre dues lletres per posar o treure una columna, i al títol per triar-ne el tipus.
+Una lista en cada línea, con sus textos separados por comas:	Una llista a cada línia, amb els textos separats per comes:
+Una lista necesita al menos dos textos: {}	Una llista necessita almenys dos textos: {}
+Estándar	Estàndard
+Fecha (AMD)	Data (AMD)
+Fecha (DMA)	Data (DMA)
+Fecha (MDA)	Data (MDA)
 ese archivo está abierto en otra ventana	aquest fitxer està obert en una altra finestra
 Láser	Làser
 ✓ Láser	✓ Làser

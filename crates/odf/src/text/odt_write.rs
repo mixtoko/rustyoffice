@@ -857,7 +857,15 @@ impl OdtWriter<'_> {
             return n.clone();
         }
         let i = self.master_pages.len() + 1;
-        let name = if i == 1 { "Standard".to_string() } else { format!("Pagina{i}") };
+        // The name it had. Two that are no longer alike cannot share it.
+        let wanted = p.style_name.clone().unwrap_or_else(|| if i == 1 { "Standard".into() } else { format!("Pagina{i}") });
+        let free = |n: &str| {
+            let n = encode(n);
+            !self.master_pages.iter().any(|(_, x)| *x == n)
+        };
+        let shown = if free(&wanted) { wanted } else { (i.max(2)..).map(|k| format!("{wanted} {k}")).find(|n| free(n)).unwrap_or_default() };
+        let name = encode(&shown);
+        let label = if shown == name { String::new() } else { format!(" style:display-name=\"{}\"", xml_escape(&shown)) };
         let any = |c: &HeaderSet| c.normal.is_some() || c.first_line.as_ref().is_some_and(|b| !b.is_empty());
         let (header, footer) = (any(&p.header), any(&p.footer));
         let m = p.margin;
@@ -902,7 +910,7 @@ impl OdtWriter<'_> {
             let _ = write!(pages, "<style:footer-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-top=\"0pt\" style:dynamic-spacing=\"true\"/></style:footer-style>", pt((m[2] - bottom).max(0.)));
         }
         pages.push_str("</style:page-layout>");
-        let _ = write!(master_pages, "<style:master-page style:name=\"{name}\" style:page-layout-name=\"pm{i}\">");
+        let _ = write!(master_pages, "<style:master-page style:name=\"{}\"{label} style:page-layout-name=\"pm{i}\">", xml_escape(&name));
         let before = self.in_styles;
         self.in_styles = true;
         self.area = ((p.width - m[1] - m[3]).max(1.), (p.height - m[0] - m[2]).max(1.));
