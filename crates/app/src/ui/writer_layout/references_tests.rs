@@ -183,6 +183,17 @@ fn table_size_borders_and_sharing_out() {
     b.paint();
     b.app.writer_layout_cmd(Am::Color(3, Some(0xC00000)));
     accept(&mut b);
+    let bare = |b: &mut Bench| {
+        b.paint();
+        vw(b).pages.iter().flat_map(|g| &g.tables).flat_map(|t| &t.cells).flat_map(|c| c.bare).filter(|x| *x).count()
+    };
+    assert_eq!(bare(&mut b), 0);
+    // With only a cursor it is for the whole table, and every edge is hinted once.
+    b.app.writer_layout_cmd(Am::TableBorders);
+    b.paint();
+    b.app.writer_layout_cmd(Am::Change(1, -1));
+    accept(&mut b);
+    assert_eq!(bare(&mut b), 4 * 2 + 3 * 3);
     // Out of a table it says so.
     b.app.edit_word(|e, s| e.remove_table(s.1));
     b.app.writer_layout_cmd(Am::TableBorders);
@@ -334,4 +345,39 @@ fn autotext_kept_and_written() {
     accept(&mut b);
     ctrl_f3(&mut b);
     assert!(b.app.writer_layout.dialog.is_none());
+}
+#[test]
+fn a_click_in_the_empty_part_of_a_cell_stays_in_it() {
+    let mut b = bench("");
+    b.app.edit_word(|e, s| e.insert_table(s, 2, 2));
+    // The first cell has five lines; the one beside, none.
+    b.app.edit_word(|e, s| e.paste_text(s, "a\nb\nc\nd\ne"));
+    b.paint();
+    let v = vw(&mut b);
+    let cells: Vec<_> = v.pages[0].tables[0].cells.iter().map(|c| c.bbox).collect();
+    let texts: Vec<_> = v.pages[0].texts.iter().map(|t| (t.x, t.y, t.source.p)).collect();
+    let [x, y, w, h] = cells[1];
+    let own = texts.iter().find(|t| t.0 >= x && t.1 < y + h).unwrap().2;
+    let ((ox, oy), k) = (v.origin(0), v.k());
+    v.press(ox + (x + w / 2.) * k, oy + (y + h - 3.) * k, false, 1);
+    assert_eq!(v.current_selection().unwrap().1.p, own);
+}
+#[test]
+fn moving_a_chapter_brings_the_references_up_to_date() {
+    use document::edit::{chapter_library, RefShow};
+    let mut b = headings();
+    b.app.edit_word(|e, s| {
+        let s = e.set_chapters(s, Some(&chapter_library("Capítulo")[0]))?;
+        let one = e.reference_targets().into_iter().find(|t| t.text == "Uno").ok_or("")?;
+        e.insert_cross_reference(s, &one, RefShow::Number, true, &|_| None)
+    });
+    assert_eq!(texts(&mut b), ["Uno", "Dos", "Ver 1"]);
+    let one = vw(&mut b).editor().unwrap().start();
+    vw(&mut b).go_to(one);
+    b.app.writer_layout_cmd(Am::Navigator);
+    b.paint();
+    b.app.writer_layout_cmd(Am::Chapter(false));
+    assert_eq!(texts(&mut b), ["Dos", "Ver 2", "Uno"]);
+    b.app.make(Action::Undo);
+    assert_eq!(texts(&mut b), ["Uno", "Dos", "Ver 1"]);
 }

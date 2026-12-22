@@ -301,9 +301,13 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     meta.push_str("</office:meta></office:document-meta>");
     let protect = if d.forms_only { "<config:config-item config:name=\"ProtectForm\" config:type=\"boolean\">true</config:config-item>" } else { "" };
+    // LibreOffice passes over it; opened here again, the citations are still left as they are.
+    let cited = d.foreign_citations.as_ref().filter(|_| !d.sources.is_empty()).map_or(String::new(), |f| {
+        format!("<config:config-item config:name=\"{}\" config:type=\"string\">{}</config:config-item>", super::odt_read::FOREIGN_CITATIONS, xml_escape(&format!("{}|{}", f.0.replace('|', " "), f.1)))
+    });
     let settings = format!(
         "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">{}</config:config-item-set></office:settings></office:document-settings>",
-        settings(d) + protect
+        settings(d) + protect + &cited
     );
     let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>");
     let mut parts: Vec<(String, Vec<u8>)> = vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec())];

@@ -2444,6 +2444,11 @@ impl Editor {
         let base = base.map_or(String::new(), |b| format!("<w:basedOn w:val=\"{0}\"/><w:next w:val=\"{0}\"/>", ooxml::tree::escape(&b)));
         let in_use = |a: &Tree, id: &str| a.root.elems().any(|s| s.attr("styleId").is_some_and(|x| x.eq_ignore_ascii_case(id)));
         let mut id = own_id(n);
+        // Given already, to someone who still asks for it by its first key.
+        let named = |s: &Elem| s.child("name").and_then(|x| x.attr("val")).is_some_and(|x| x.eq_ignore_ascii_case(n));
+        if a.root.elems().any(|s| s.attr("styleId").is_some_and(|x| x == id) && named(s)) {
+            return Ok(id);
+        }
         while in_use(a, &id) {
             id.push('x');
         }
@@ -2544,14 +2549,16 @@ impl Editor {
                 }
             });
             let (pp, i, _) = e.place(cur.p)?;
+            // At the start of a paragraph it goes before it, as in Word and LibreOffice.
+            let before = cur.i == 0 && e.len(cur.p) > 0;
             let empty = e.len(cur.p) == 0;
             let continues = e.root(pp).find(pp).is_some_and(|x| x.children[i + 1..].iter().find_map(|h| if let Child::E(y) = h { Some(y.is("p")) } else { None }).unwrap_or(false));
             let mut v = vec![Child::E(t)];
-            if !empty && !continues {
+            if !empty && !before && !continues {
                 let p = e.e("p", &[]);
                 v.push(Child::E(p));
             }
-            e.subst(pp, if empty { i } else { i + 1 }, 0, v);
+            e.subst(pp, if empty || before { i } else { i + 1 }, 0, v);
             let s = TextPos { p: first, i: 0 };
             Ok((s, s))
         })

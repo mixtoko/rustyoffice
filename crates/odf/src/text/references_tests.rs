@@ -101,6 +101,22 @@ fn numbered_citations_both_ways() {
     let mut e = Editor::new(to_docx(&o.bytes).unwrap().bytes).unwrap();
     assert_eq!(e.citation_style(), CitationStyle::Ieee);
 }
+/// A style of Word that is not written here is still that one in an ODT.
+#[test]
+fn citations_in_another_style_both_ways() {
+    let mut q = ooxml::Package::from_bytes(all_kinds().bytes().unwrap()).unwrap();
+    let name = "customXml/item1.xml";
+    let x = String::from_utf8(q.part(name).unwrap()).unwrap().replace("StyleName=\"APA\"", "StyleName=\"ISO 690 &amp; más\"");
+    q.set(name, x.into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    assert_eq!(e.foreign_citation_style().as_deref(), Some("ISO 690 & más"));
+    let before = texts(&e);
+    let mut e = Editor::new(to_docx(&from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes).unwrap();
+    assert_eq!(e.foreign_citation_style().as_deref(), Some("ISO 690 & más"));
+    let s = e.start();
+    e.update_citations((s, s)).unwrap();
+    assert_eq!(texts(&e), before);
+}
 #[test]
 fn references_and_indexes_of_libreoffice() {
     let body = r##"<text:table-of-content text:name="T1"><text:table-of-content-source text:outline-level="4"><text:index-title-template>Índice</text:index-title-template><text:table-of-content-entry-template text:outline-level="1" text:style-name="Contents_20_1"><text:index-entry-text/><text:index-entry-page-number/></text:table-of-content-entry-template></text:table-of-content-source><text:index-body><text:index-title text:name="x"><text:p>Índice</text:p></text:index-title><text:p>Uno<text:tab/>1</text:p></text:index-body></text:table-of-content><text:h text:outline-level="1"><text:bookmark-start text:name="mi marca"/>Uno<text:bookmark-end text:name="mi marca"/></text:h><text:p>Figura <text:sequence text:ref-name="refF0" text:name="Figura">1</text:sequence>: Un mapa</text:p><text:p>Nota<text:note text:id="ftn7" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>pie</text:p></text:note-body></text:note></text:p><text:p>Ver <text:bookmark-ref text:reference-format="text" text:ref-name="mi marca">Uno</text:bookmark-ref>, <text:sequence-ref text:reference-format="category-and-value" text:ref-name="refF0">Figura 1</text:sequence-ref>, <text:sequence-ref text:reference-format="caption" text:ref-name="refF0">Un mapa</text:sequence-ref>, <text:sequence-ref text:reference-format="value" text:ref-name="refF0">1</text:sequence-ref>, <text:note-ref text:note-class="footnote" text:reference-format="text" text:ref-name="ftn7">1</text:note-ref>, <text:bookmark-ref text:reference-format="chapter" text:ref-name="mi marca">Uno</text:bookmark-ref> y <text:sequence-ref text:reference-format="text" text:ref-name="refF0">Figura 1: Un mapa</text:sequence-ref></text:p>"##;

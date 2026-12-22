@@ -62,6 +62,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     compatibility(&mut l.doc, &settings);
     l.page_zero = page_zero(&content);
     l.template = template;
+    l.doc.foreign_citations = foreign_citations(&settings);
     l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
     l.read_all(&styles)?;
     if macros {
@@ -76,11 +77,26 @@ fn absolute_tabs(settings: &[u8]) -> bool {
     setting(settings, "TabsRelativeToIndent") == Some(false)
 }
 
+/// Our own item of the settings: name and style sheet of the style of the citations.
+pub(super) const FOREIGN_CITATIONS: &str = "CitationStyleName";
+
 /// A yes or no item of the settings.
 fn setting(settings: &[u8], name: &str) -> Option<bool> {
+    item(settings, name)?.trim().parse().ok()
+}
+/// An item of the settings, as it is written.
+fn item(settings: &[u8], name: &str) -> Option<String> {
     let s = String::from_utf8_lossy(settings);
     let i = s.find(&format!("\"{name}\""))?;
-    s[i..].split('<').next()?.rsplit('>').next()?.trim().parse().ok()
+    Some(s[i..].split('<').next()?.rsplit('>').next()?.to_string())
+}
+/// The style of Word the citations were written with, if it is not one of ours.
+fn foreign_citations(settings: &[u8]) -> Option<(String, String)> {
+    let x = item(settings, FOREIGN_CITATIONS)?;
+    let x = ooxml::xml::Node::read(format!("<x>{x}</x>").as_bytes()).ok()?.text;
+    let (name, sheet) = x.split_once('|').unwrap_or((&x, ""));
+    let short = |s: &str| s.chars().take(200).collect::<String>();
+    ooxml::bibliography::foreign_style(Some(&short(name)), Some(&short(sheet)))
 }
 
 fn compatibility(d: &mut Doc, settings: &[u8]) {

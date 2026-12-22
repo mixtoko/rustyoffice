@@ -200,7 +200,8 @@ impl L<'_, '_> {
         for p in custom.iter().take(200) {
             if let Some(x) = self.q.xml(p).ok().filter(|x| x.is("Sources")) {
                 self.doc.sources = ooxml::bibliography::read(&x);
-                self.doc.numbered_citations = x.attr("StyleName").is_some_and(|n| ooxml::bibliography::Style::read(n) == ooxml::bibliography::Style::Ieee);
+                self.doc.numbered_citations = x.attr("StyleName").is_some_and(|n| ooxml::bibliography::Style::read(n) == Some(ooxml::bibliography::Style::Ieee));
+                self.doc.foreign_citations = ooxml::bibliography::foreign_style(x.attr("StyleName"), x.attr("SelectedStyle"));
                 break;
             }
         }

@@ -54,13 +54,15 @@ pub enum RefShow {
     CaptionText,
 }
 /// What updating the document did.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Updated {
     /// Fields whose text changed.
     pub fields: usize,
     /// References to something that is no longer there: they keep their text.
     pub broken: usize,
     pub indexes: usize,
+    /// The style of the citations, when it is not one written here: they are left as they are.
+    pub foreign_style: Option<String>,
 }
 
 /// The instruction of a field of a paragraph.
@@ -291,6 +293,12 @@ impl Editor {
         })
     }
 
+    /// The text between the ends of a bookmark, if there is any.
+    pub(super) fn bookmark_text(&self, name: &str) -> Option<String> {
+        let n = name.to_lowercase();
+        let z = self.pointed(&HashSet::from([n.clone()])).remove(&n)?;
+        Some(z.text.chars().take(MAX_TEXT).collect::<String>()).filter(|t| !t.trim().is_empty())
+    }
     /// The bookmarks asked for (in lower case), with their text and what they hold.
     fn pointed(&self, wanted: &HashSet<String>) -> HashMap<String, Pointed> {
         let mut m: HashMap<String, Pointed> = HashMap::new();
@@ -552,6 +560,7 @@ impl Editor {
             let (z, n) = e.update_citations(s)?;
             s = e.valid(z);
             done.fields += n;
+            done.foreign_style = e.foreign_citation_style();
             if e.has_toc() {
                 let o = e.toc_options().unwrap_or_default();
                 s = e.put_toc(s, &o, page)?;

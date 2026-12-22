@@ -202,12 +202,13 @@ impl App {
         let area = self.content;
         // Only inside the document.
         let short = |x: f32, y: f32| inside(area, x, y);
+        o.push(Command::Clip { x: area[0], y: area[1], w: area[2], h: area[3] });
         let accent = t.accent;
         for ov in self.more_chosen() {
             let Some(c) = self.vw_layout().map(|v| v.to_screen(ov.page_idx, ov.bbox)) else { continue };
-            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., accent).into_iter().filter(|_| short(c[0] + c[2] / 2., c[1] + c[3] / 2.) || short(c[0], c[1])));
+            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., accent));
         }
-        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., accent).into_iter().filter(|_| short(c[0] + c[2] / 2., c[1] + c[3] / 2.) || short(c[0], c[1])));
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., accent));
         for (x, y) in handles(c) {
             if short(x, y) {
                 o.push(Command::Rect { x: x - T, y: y - T, w: 2. * T, h: 2. * T, color: 0xFFFFFF });
@@ -229,6 +230,7 @@ impl App {
                 o.extend(render::frame(n[0], n[1], n[2], n[3], 1., accent));
             }
         }
+        o.push(Command::EndClip);
     }
     /// Right click on an object: its menu. `true` if there was one.
     pub(in crate::ui) fn object_menu(&mut self, x: f32, y: f32) -> bool {

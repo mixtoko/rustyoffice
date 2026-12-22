@@ -40,6 +40,27 @@ pub(crate) struct LaidTable {
     pub rtl: bool,
 }
 
+impl LaidTable {
+    /// The cells of a row, with the row at the top.
+    pub fn page_cells(&self, i: usize) -> Vec<crate::PageCell> {
+        let f = &self.rows[i];
+        let above = i.checked_sub(1).map_or(&[][..], |k| &self.rows[k].cells);
+        let ruled = |x: f32| f.cells.iter().any(|q| q.borders[3].is_some() && (q.x - x).abs() < 0.5 || q.borders[1].is_some() && (q.x + q.w - x).abs() < 0.5);
+        let cell = |(j, c): (usize, &LaidCell)| {
+            let height = self.rows[i..].iter().take(c.spans.max(1)).map(|f| f.height).sum();
+            let over = || above.iter().any(|q| q.borders[2].is_some() && q.x < c.x + c.w - 0.5 && c.x < q.x + q.w - 0.5);
+            let bare = if c.union == UnionV::Continue {
+                [false; 4]
+            } else {
+                let last = i + c.spans.max(1) >= self.rows.len();
+                [c.borders[0].is_none() && !over(), j + 1 == f.cells.len() && !ruled(c.x + c.w), last && c.borders[2].is_none(), !ruled(c.x)]
+            };
+            crate::PageCell { bbox: [self.x + c.x, 0., c.w, height], bare }
+        };
+        f.cells.iter().enumerate().map(cell).collect()
+    }
+}
+
 /// Longest line of the text of a turned cell that decides the height of its row.
 const LONGEST: f32 = 250.;
 

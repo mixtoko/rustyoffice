@@ -238,7 +238,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         rels.set("customXml", "../customXml/item1.xml", false);
         let mut r = Rels::default();
         r.set("customXmlProps", "itemProps1.xml", false);
-        parts.push(("customXml/item1.xml".into(), bib::sources_xml(&d.sources, if d.numbered_citations { bib::Style::Ieee } else { bib::Style::Apa }).into_bytes()));
+        let own = if d.numbered_citations { bib::Style::Ieee } else { bib::Style::Apa };
+        let sources = d.foreign_citations.as_ref().map_or_else(|| bib::sources_xml(&d.sources, own), |f| bib::foreign_sources_xml(&d.sources, f));
+        parts.push(("customXml/item1.xml".into(), sources.into_bytes()));
         parts.push(("customXml/itemProps1.xml".into(), bib::properties_xml().into_bytes()));
         parts.push(("customXml/_rels/item1.xml.rels".into(), r.xml().into_bytes()));
         let _ = write!(kinds, "<Override PartName=\"/customXml/itemProps1.xml\" ContentType=\"{}\"/>", bib::PROPERTIES_TYPE);

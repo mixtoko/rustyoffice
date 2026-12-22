@@ -725,6 +725,8 @@ pub struct Doc {
     /// Bibliographic sources, and whether they are cited by number.
     pub sources: Vec<ooxml::bibliography::Source>,
     pub numbered_citations: bool,
+    /// Name and style sheet of a style of Word that is not written here.
+    pub foreign_citations: Option<(String, String)>,
 }
 /// Data file of the mail merge.
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -635,7 +635,7 @@ fn links_bookmarks_and_references() {
     assert_eq!(e.bookmarks().iter().map(|m| m.0.as_str()).collect::<Vec<_>>(), ["inicio_del_texto"]);
     assert!(e.set_bookmark((pos_at(&e, 0, 0), pos_at(&e, 0, 0)), "inicio del texto").is_err());
     e.insert_reference((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), "inicio_del_texto", None).unwrap();
-    assert!(texts(&e)[1].starts_with("Ver la web de antes"));
+    assert!(texts(&e)[1].starts_with("VerAquí"), "{:?}", texts(&e));
     e.insert_reference((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), "inicio_del_texto", Some(7)).unwrap();
     assert!(texts(&e)[1].starts_with("7Ver"));
     let x = xml(&mut e);
@@ -1248,4 +1248,17 @@ fn the_width_of_a_cell_inside_many() {
         assert!((super::edit::room_in_cell(&nested(levels), 9999, 450.) - w).abs() < 0.1, "{levels}");
     }
     assert!(t.elapsed().as_secs() < 40);
+}
+
+/// At the start of a paragraph a table goes before it, so one can be put above a title.
+#[test]
+fn a_table_goes_before_the_paragraph_that_starts_there() {
+    let shape = |i: u32| {
+        let mut e = editor_with(&format!("{}{}", p("Uno"), p("Dos")));
+        let at = pos_at(&e, 0, i);
+        e.insert_table((at, at), 1, 1).unwrap();
+        e.doc.sections[0].blocks.iter().map(|b| if let Block::Paragraph(p) = b { p.text() } else { "tabla".into() }).collect::<Vec<_>>()
+    };
+    assert_eq!(shape(0), ["tabla", "Uno", "Dos"]);
+    assert_eq!(shape(3), ["Uno", "tabla", "Dos"]);
 }
