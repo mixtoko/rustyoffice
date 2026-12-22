@@ -56,6 +56,7 @@ pub struct NewShape {
     pub shape_outline: Option<(f32, u32)>,
     pub text: String,
     pub width: f32,
+    /// Of a line that goes up, negative.
     pub height: f32,
     /// Where: from the left edge of the page (or the column, if none) and from the top of the
     /// paragraph.
@@ -485,7 +486,8 @@ impl Editor {
     /// Inserts a floating shape or text box next to the cursor.
     pub fn insert_shape(&mut self, sel: Selection, f: &NewShape) -> R<Selection> {
         let n = self.max_docpr() + 1;
-        let (w, h) = (f.width.clamp(4., 2000.), f.height.clamp(if f.kind == ShapeKind::Line { 0. } else { 4. }, 2000.));
+        let (w, h) = (f.width.clamp(4., 2000.), if f.kind == ShapeKind::Line { f.height.abs().min(2000.) } else { f.height.clamp(4., 2000.) });
+        let flip = if f.kind == ShapeKind::Line && f.height < 0. { " flipV=\"1\"" } else { "" };
         let geo = match f.kind {
             ShapeKind::Rectangle | ShapeKind::TextBox => "rect",
             ShapeKind::Rounded => "roundRect",
@@ -517,7 +519,7 @@ impl Editor {
             _ => "Forma",
         };
         let xml = format!(
-            "<w:drawing xmlns:wp=\"{WP}\" xmlns:a=\"{A}\" xmlns:wps=\"{WPS}\"><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{behind}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rel_x}\"><wp:posOffset>{pos_x}</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>{pos_y}</wp:posOffset></wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}<wp:docPr id=\"{n}\" name=\"{name} {n}\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"{WPS}\"><wps:wsp>{}<wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"{geo}\"><a:avLst/></a:prstGeom>{fill}{ln}</wps:spPr>{paragraphs}{body}</wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>",
+            "<w:drawing xmlns:wp=\"{WP}\" xmlns:a=\"{A}\" xmlns:wps=\"{WPS}\"><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{behind}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rel_x}\"><wp:posOffset>{pos_x}</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>{pos_y}</wp:posOffset></wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}<wp:docPr id=\"{n}\" name=\"{name} {n}\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"{WPS}\"><wps:wsp>{}<wps:spPr><a:xfrm{flip}><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"{geo}\"><a:avLst/></a:prstGeom>{fill}{ln}</wps:spPr>{paragraphs}{body}</wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>",
             251_658_240 + n,
             if f.kind == ShapeKind::Line { "<wps:cNvCnPr/>" } else { "<wps:cNvSpPr/>" },
             cx = emu(w),

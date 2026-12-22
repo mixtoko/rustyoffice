@@ -122,6 +122,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Conditional text in letters: one text or another depending on the data of each record (Insert > Fields > Conditional Text…). Word's `IF` fields, also one inside another, are now followed when merging; in ODT they are LibreOffice's conditional text. Conditions that Word does not have are kept as they are.
 - Deleting a field that has others in its instruction no longer leaves their text behind.
 - Citations and bibliography in ISO 690 (first element and date), MLA (9th edition), Chicago (author-date, 18th edition) and Harvard (Anglia), besides APA and IEEE. Documents of Word that use them are now updated instead of left as they were, and ODT keeps the style.
+- Shapes, lines and text boxes are drawn on the page by dragging (Insert > Shape… and Text Box), or put with their usual size with a click; Enter gives their measures instead.
 - Frames of Word (`w:framePr`: the address of a letter or an envelope, the page number of a header) are drawn where they say, with the text around them, instead of among the paragraphs, and are saved in ODT as text boxes.
 - The page styles of an ODT keep their names when it is saved, instead of becoming «Standard».
 - Works of the same author and year are told apart with a letter (2021a, 2021b), also in APA.
