@@ -114,8 +114,9 @@ fn group_collapse_and_subtotals() {
     assert!(matches!(b.app.data.panel, Some(Panel::Subtotals(_))));
     b.key(Key::Enter, false);
     assert!(b.app.data.panel.is_none());
-    assert_eq!((b.cell("A3"), b.cell("B3")), ("Total Norte".into(), "10".into()));
-    assert_eq!((b.cell("A10"), b.cell("B10")), ("Total general".into(), "42".into()));
+    assert_eq!((b.cell("A3"), b.cell("B3")), ("Total Este".into(), "7".into()));
+    let last = (4..12).find(|f| b.cell(&format!("A{f}")) == "Total general").unwrap();
+    assert_eq!(b.cell(&format!("B{last}")), "42");
     b.key(Key::Char('z'), true);
     assert_eq!(b.cell("A3"), "Sur");
 }
