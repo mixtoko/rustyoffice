@@ -435,7 +435,9 @@ impl App {
         let i = self.tabs.iter().position(|p| p.id == id)?;
         let p = &self.tabs[i];
         let ext = |x: &Path| x.extension().map(|e| e.to_string_lossy().to_lowercase());
-        if !self.signing.reports.get(&id).is_some_and(Report::is_signed) || p.is_modified() || p.password.is_some() || ext(path) != ext(&p.path) || path == p.path || stamp(&p.path) != p.stamp {
+        // A PDF export or a file open in another tab go the usual way.
+        let busy = self.wants_pdf || self.tabs.iter().any(|q| q.path == path);
+        if busy || !self.signing.reports.get(&id).is_some_and(Report::is_signed) || p.is_modified() || p.password.is_some() || ext(path) != ext(&p.path) || stamp(&p.path) != p.stamp {
             return None;
         }
         let copying = self.shared.files.copying;
@@ -590,6 +592,31 @@ mod tests {
         let saved = std::fs::read(&copy).unwrap();
         assert!(saved != SIGNED && !::signatures::is_signed(&saved), "{:?}", b.app.tabs[0].note);
         assert!(report(&b).is_none() && !b.app.tabs[0].is_modified());
+    }
+
+    #[test]
+    fn a_signed_docx_is_saved_without_its_signatures() {
+        let mut e = document::edit::Editor::blank();
+        let s = e.start();
+        e.write((s, s), "Hola", &[]).unwrap();
+        let id = ::signatures::pkcs12::open(P12, "prueba").unwrap();
+        let o = ::signatures::odf::Options { now: ::signatures::date::now(), ..Default::default() };
+        let signed = ::signatures::sign(&e.bytes().unwrap(), &id, &o).unwrap();
+        let d = testdir::TempDir::new("docx-firmado");
+        let p = d.path().join("carta.docx");
+        std::fs::write(&p, &signed).unwrap();
+        let mut b = Bench::new();
+        open(&mut b, &p);
+        assert_eq!(report(&b).and_then(Report::worst), Some(Status::Valid), "{:?}", report(&b));
+        let c = b.app.content;
+        b.click(c[0] + c[2] / 2., c[1] + 200.);
+        b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+        b.app.make(Action::Save);
+        assert!(b.app.prompt.take().is_some());
+        b.app.make(Action::Signing(Op::SaveAnyway));
+        let saved = std::fs::read(&p).unwrap();
+        assert!(saved != signed && !::signatures::is_signed(&saved), "{:?}", b.app.tabs[0].note);
+        assert!(ooxml::Package::from_bytes(saved).is_ok());
     }
 
     #[test]
