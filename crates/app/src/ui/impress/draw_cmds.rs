@@ -25,6 +25,13 @@ pub(in crate::ui) enum DrawCmd {
     /// The line tool, drawing a dimension line.
     MeasureTool,
     LineDialog,
+    /// Name, title and description of a shape.
+    NamesDialog,
+    /// The chosen shapes in the opposite order.
+    Reverse,
+    /// The zoom that shows what is chosen.
+    ZoomSelection,
+    ImageDialog,
     AreaDialog,
     PictureFill,
     /// The chosen shapes as an image: PNG, or SVG if true.
@@ -132,6 +139,16 @@ impl App {
             DrawCmd::Rulers => {
                 let d = self.slides()?.drawing.as_mut()?;
                 d.hide_rulers = !d.hide_rulers;
+            }
+            DrawCmd::ImageDialog => self.open_image_dialog(),
+            DrawCmd::NamesDialog => self.open_names_dialog(),
+            DrawCmd::Reverse => {
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.reverse_order(v.current, &ids));
+            }
+            DrawCmd::ZoomSelection => {
+                let v = self.slides()?;
+                let b = v.sel.iter().filter_map(|id| v.shape(*id)).map(draw_export::extent).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
+                v.zoom_to(b);
             }
             DrawCmd::LineDialog => self.open_line_dialog(),
             DrawCmd::AreaDialog => self.open_area_dialog(),

@@ -655,9 +655,10 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let id = ctx.id_of(f);
     let name = if f.name.is_empty() { format!("Forma {id}") } else { f.name.clone() };
     let description = f.description.as_ref().map(|d| format!(" descr=\"{}\"", super::dom::xml_escape(d))).unwrap_or_default();
+    let title = super::extras::get(&f.extras, "title").map(|t| format!(" title=\"{}\"", super::dom::xml_escape(t))).unwrap_or_default();
     let slides = ctx.slides;
     let click = f.click.as_ref().filter(|_| f.clip.is_none()).and_then(|c| super::links::to_pptx(c, slides, |k, t, e| ctx.rels.set(k, t, e)));
-    let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{description}{}", super::dom::xml_escape(&name), click.map_or("/>".into(), |c| format!(">{c}</p:cNvPr>")));
+    let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{description}{title}{}", super::dom::xml_escape(&name), click.map_or("/>".into(), |c| format!(">{c}</p:cNvPr>")));
     let ext = super::extras::shape_ext(&super::glue::to_extras(f));
     let mut nvpr = match f.placeholder {
         Some(m) => format!("<p:nvPr>{}{ext}</p:nvPr>", ph(m.class, m.idx)),

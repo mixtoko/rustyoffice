@@ -854,7 +854,8 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
     if let Some(k) = f.id.filter(|k| ctx.alive.contains(k)) {
         let _ = write!(name, " draw:id=\"{}\"", ctx.id_odf(k));
     }
-    let description = f.description.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", xml_escape(d))).unwrap_or_default();
+    let title = super::extras::get(&f.extras, "title").map(|t| format!("<svg:title>{}</svg:title>", xml_escape(t))).unwrap_or_default();
+    let description = title + &f.description.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", xml_escape(d))).unwrap_or_default();
     name += &super::look::odf_own(&f.look);
     let click = f.click.as_ref().filter(|_| f.clip.is_none());
     // A drawing has no show: there a click only follows links.

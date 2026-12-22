@@ -188,3 +188,139 @@ fn line_and_area_dialogs() {
     run(&mut b, T::AreaDialog);
     assert!(b.app.dialog.is_none());
 }
+
+#[test]
+fn export_as_a_picture() {
+    use crate::ui::dialog::Act;
+    use crate::ui::impress::stroke::DrawCmd as T;
+    let mut b = drawing();
+    let r = draw_stroke(&mut b, 5, (100., 100.), (200., 200.));
+    let id = b.app.tabs[0].id;
+    let d = testdir::TempDir::new("drawing-picture");
+    std::fs::create_dir_all(&d).unwrap();
+    let open = |b: &mut Bench| b.app.make(Action::Impress(Op::Drawing(OpD::Tool(T::ImageDialog))));
+    let ask = |b: &mut Bench| {
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none());
+        let Some(WindowCommand::SaveAs { name, .. }) = b.app.show_command() else { panic!("asks where") };
+        assert!(b.app.show_command().is_none());
+        name
+    };
+    // The page as JPG, 400 pixels wide.
+    vd(&mut b).sel.clear();
+    open(&mut b);
+    b.paint();
+    b.app.dialog_action(Act::Choose(11, 1));
+    b.app.dialog_action(Act::Choose(12, 1));
+    b.app.dialog.as_mut().unwrap().set(13, "0");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_some());
+    b.app.dialog.as_mut().unwrap().set(13, "400");
+    b.paint();
+    assert_eq!(ask(&mut b), "Dibujo 1-1.jpg");
+    b.app.save_to(id, d.join("a.jpg"));
+    let jpg = std::fs::read(d.join("a.jpg")).unwrap();
+    assert!(jpg.starts_with(&[0xFF, 0xD8, 0xFF]));
+    assert!(image::load_from_memory(&jpg).unwrap().width() == 400);
+    // What is chosen, without the paper.
+    vd(&mut b).sel = vec![r];
+    open(&mut b);
+    b.app.dialog_action(Act::Choose(10, 1));
+    b.app.dialog_action(Act::Toggle(15));
+    assert_eq!(ask(&mut b), "Dibujo 1-seleccion.png");
+    b.app.save_to(id, d.join("b.png"));
+    let im = image::open(d.join("b.png")).unwrap();
+    assert!(im.color().has_alpha());
+    let im = im.to_rgba8();
+    assert_eq!(im.get_pixel(0, 0).0[3], 0);
+    assert_eq!(im.get_pixel(im.width() / 2, im.height() / 2).0[3], 255);
+    // An export given up is not used by the next save.
+    open(&mut b);
+    ask(&mut b);
+    b.app.export_image(d.join("c.png"));
+    assert!(vd(&mut b).extra.export.is_none());
+    // All the pages.
+    b.app.with_slides(|v, _| v.editor.as_mut().unwrap().duplicate_slides(&[0]).map(|_| ())).unwrap();
+    open(&mut b);
+    b.app.dialog_action(Act::Choose(10, 1));
+    assert_eq!(ask(&mut b), "Dibujo 1.png");
+    b.app.save_to(id, d.join("d.png"));
+    assert!(d.join("d-1.png").exists() && d.join("d-2.png").exists() && !d.join("d.png").exists());
+}
+
+#[test]
+fn layers_are_renamed_removed_and_drawn_on() {
+    use crate::ui::dialog::Act;
+    use crate::ui::impress::stroke::DrawCmd as T;
+    let mut b = drawing();
+    let open = |b: &mut Bench| b.app.make(Action::Impress(Op::Drawing(OpD::Tool(T::LayersDialog))));
+    open(&mut b);
+    for n in ["Uno", "Dos"] {
+        b.app.dialog.as_mut().unwrap().set(10, n);
+        b.app.dialog_action(Act::Button(11));
+    }
+    b.app.dialog_action(Act::Choose(13, 2));
+    b.paint();
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().unwrap().note);
+    b.paint();
+    let r = draw_stroke(&mut b, 5, (100., 100.), (200., 200.));
+    let of = |b: &mut Bench| vd(b).editor.as_mut().unwrap().capa_de(0, r);
+    assert_eq!(of(&mut b).as_deref(), Some("Dos"));
+    // Renamed: its shapes and the layer being drawn on go with it. A repeated name does not go in.
+    open(&mut b);
+    b.app.dialog_action(Act::Choose(14, 1));
+    b.app.dialog.as_mut().unwrap().set(15, "Uno");
+    b.app.dialog_action(Act::Button(16));
+    assert!(b.app.dialog.as_ref().unwrap().note.is_some());
+    b.app.dialog.as_mut().unwrap().set(15, "Tres");
+    b.app.dialog_action(Act::Button(16));
+    b.app.dialog_action(Act::Accept);
+    assert_eq!(of(&mut b).as_deref(), Some("Tres"));
+    assert_eq!(vd(&mut b).editor.as_ref().unwrap().active_layer.as_deref(), Some("Tres"));
+    // Not printed: not in what goes to the PDF.
+    open(&mut b);
+    b.app.dialog_action(Act::Toggle(20 + 4 + 1));
+    b.app.dialog_action(Act::Accept);
+    let app = &mut b.app;
+    let View::Slides(v) = &mut app.tabs[0].view else { panic!() };
+    let (seen, printed) = (v.page(0, &mut app.fonts).unwrap().commands.len(), v.every(&mut app.fonts)[0].commands.len());
+    assert!(printed < seen, "{printed} {seen}");
+    // Taken away: the shape stays, on the default one. One step.
+    open(&mut b);
+    b.app.dialog_action(Act::Choose(14, 1));
+    b.app.dialog_action(Act::Button(17));
+    b.app.dialog_action(Act::Accept);
+    assert_eq!(of(&mut b), None);
+    b.key(Key::Char('z'), true);
+    assert_eq!(of(&mut b).as_deref(), Some("Tres"));
+}
+
+#[test]
+fn names_order_and_zoom() {
+    use crate::ui::dialog::Act;
+    use crate::ui::impress::stroke::DrawCmd as T;
+    let mut b = drawing();
+    let run = |b: &mut Bench, c: T| b.app.make(Action::Impress(Op::Drawing(OpD::Tool(c))));
+    let r = draw_stroke(&mut b, 5, (100., 100.), (200., 200.));
+    let s = draw_stroke(&mut b, 6, (150., 100.), (250., 200.));
+    vd(&mut b).sel = vec![r];
+    run(&mut b, T::NamesDialog);
+    b.paint();
+    b.app.dialog.as_mut().unwrap().set(12, "Una caja");
+    b.app.dialog_action(Act::Accept);
+    assert!(slide(&mut b).contains("descr=\"Una caja\""));
+    vd(&mut b).sel = vec![r, s];
+    run(&mut b, T::Reverse);
+    b.paint();
+    let ids: Vec<u32> = vd(&mut b).sheet.as_ref().unwrap().shapes.iter().map(|f| f.id).collect();
+    assert_eq!(ids, [s, r]);
+    vd(&mut b).sel = vec![r];
+    run(&mut b, T::ZoomSelection);
+    b.paint();
+    let v = vd(&mut b);
+    assert!(v.zoom() > 2.);
+    let (p, c) = (v.position, v.shape(r).unwrap().bbox);
+    let (x, y) = (p.ox + (c[0] + c[2] / 2.) * p.k, p.oy + (c[1] + c[3] / 2.) * p.k);
+    assert!((x - p.canvas[0] - p.canvas[2] / 2.).abs() < 3. && (y - p.canvas[1] - p.canvas[3] / 2.).abs() < 3., "{x} {y} {:?}", p.canvas);
+}

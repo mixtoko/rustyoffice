@@ -744,7 +744,11 @@ impl<'a, 'b> Odp<'a, 'b> {
         f.glue = super::glue::read(e);
         self.paragraph_ids(e, &mut f);
         f.placeholder = placeholder;
-        f.description = e.child("svg:desc").or(e.child("svg:title")).map(|d| d.text()).filter(|d| !d.is_empty());
+        let label = |k: &str| e.child(k).map(|d| d.text()).filter(|d| !d.is_empty());
+        f.description = label("svg:desc");
+        if let Some(t) = label("svg:title") {
+            f.extras.push(("title".into(), t));
+        }
         f.fill = self.fill(&custom, "style:graphic-properties", p);
         if let Some(Fill::Trama(h)) = &f.fill {
             f.extras.push(("hatch".into(), super::hatch::spec(h)));

@@ -148,6 +148,7 @@ impl App {
             o.push(op("Párrafo…", "", obj(OpO::Paragraph)));
         }
         o.push(op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(PLACE))));
+        o.push(super::stroke::draw_names::entry());
         // The menu of a table is long enough.
         if !f.cells.is_empty() {
             return o;

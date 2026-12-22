@@ -112,6 +112,7 @@ pub(in crate::ui) fn drawing_file_menu() -> Vec<bar::Choice> {
         op("Guardar", "Ctrl+S", Action::Save),
         op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs),
         op("Exportar a PDF…", "", Action::ExportPdf),
+        draw_image::entry(),
         op("Exportar la página como PNG…", "", od(OpD::Export(false))),
         op("Exportar la página como SVG…", "", od(OpD::Export(true))),
         op("Exportar la selección como PNG…", "", od(OpD::Tool(draw_cmds::DrawCmd::ExportSelection(false)))),
@@ -690,6 +691,10 @@ impl App {
                     o.push(if multiline { op("Agrupar", "", Action::Impress(Op::Group)) } else { op("Desagrupar", "", Action::Impress(Op::Ungroup)) });
                     o.extend([op("Girar 90° a la derecha", "", Action::Impress(Op::Rotate(90))), op("Voltear horizontalmente", "", od(OpD::Flip(true))), op("Alinear…", "", od(OpD::AlignMenu)), rule()]);
                     o.extend(self.shape_options(id));
+                    if multiline {
+                        o.push(op("Invertir el orden", "", od(OpD::Tool(draw_cmds::DrawCmd::Reverse))));
+                    }
+                    o.push(op("Ver de cerca lo elegido", "", od(OpD::Tool(draw_cmds::DrawCmd::ZoomSelection))));
                     o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Adelante un puesto", "Ctrl+Mayús+RePág", objects::obj(objects::OpO::Step(true))), op("Atrás un puesto", "Ctrl+Mayús+AvPág", objects::obj(objects::OpO::Step(false))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
                 }
                 None => {
@@ -936,6 +941,10 @@ mod draw_export;
 mod draw_layers;
 #[path = "draw_page.rs"]
 mod draw_page;
+#[path = "draw_image.rs"]
+pub(super) mod draw_image;
+#[path = "draw_names.rs"]
+pub(super) mod draw_names;
 #[path = "draw_style.rs"]
 pub(super) mod draw_style;
 #[path = "draw_cmds.rs"]

@@ -552,6 +552,9 @@ impl<'z, 'b> Reader<'z, 'b> {
         f.description = cnv.and_then(|c| c.attr("descr")).filter(|d| !d.is_empty()).map(String::from);
         f.id = cnv.and_then(|c| c.num::<u32>("id"));
         f.extras = super::extras::read_shape(nv);
+        if let Some(t) = cnv.and_then(|c| c.attr("title")).filter(|t| !t.trim().is_empty()) {
+            f.extras.push(("title".into(), t.to_string()));
+        }
         f.look = super::look::from_pptx(s, nv, &c.theme);
         f.click = cnv.and_then(|n| n.child("hlinkClick")).and_then(|h| self.link(&part.rels, h));
         self.hatch_actual = super::extras::get(&f.extras, "hatch").map(String::from);
