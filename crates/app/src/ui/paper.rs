@@ -199,7 +199,7 @@ impl App {
                 if signed {
                     trf!("Exportado y firmado en {}{}", f.file_name().unwrap_or_default().to_string_lossy(), rest)
                 } else if prints {
-                    match libreoffice::open_external(f.as_os_str()) {
+                    match crate::outside::open(f.as_os_str()) {
                         Ok(()) => trf!("Abierto en el visor de PDF: imprime desde ahí{}", rest),
                         Err(e) => e,
                     }
@@ -321,7 +321,7 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
     if let Target::Printer(e, prog) = &t.target {
         use super::printer::Failure;
         // Where the program prints by itself, there is no PDF to make.
-        match crate::platform::own_print(e, pages, &|| c.load(Relaxed)) {
+        match prog.allowed().then(|| crate::platform::own_print(e, pages, &|| c.load(Relaxed))).flatten() {
             Some(Ok(job)) => return Ok((PathBuf::new(), cut, Sent::Printer(e.printer.clone(), job))),
             Some(Err(Failure::Before(m))) if prog.falls_back() => refused = Some(m),
             Some(Err(Failure::Before(m) | Failure::Midway(m))) => return Err(m),

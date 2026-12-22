@@ -155,6 +155,7 @@ fn with_map(t: &Theme, m: Option<&Node>) -> Theme {
             }
         }
     }
+    r.unmapped = t.colors.first_chunk().copied();
     r
 }
 

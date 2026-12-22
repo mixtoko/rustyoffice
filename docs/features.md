@@ -81,7 +81,7 @@ The complete list, app by app. The [README](../README.md) has the short version,
 
 - Slides with shapes, tables, charts, SmartArt (saved in ODP as groups of shapes), gradients and images. Charts are inserted and edited with the same dialog as in RustyWriter and RustyCalc, with their data in a workbook inside the PPTX.
 - A thumbnail panel: new slide from a master layout, change a slide's layout, duplicate, delete, hide, reorder by dragging. A slide sorter (grid of thumbnails, drag to reorder); Ctrl and Shift pick several slides to drag, duplicate, delete or hide together, and hidden slides are greyed and skipped in the show.
-- View > Master edits masters and layouts on the canvas, with undo. Design > Background (colour, picture or none, for one slide or all) and Design > Colours and Fonts (eight built-in designs written to the theme).
+- View > Master edits masters and layouts on the canvas, with undo. Design > Background (colour, picture or none, for one slide or all) Design > Slide Designs (eight built-in designs, your templates or the design of another presentation, for all the slides or the chosen ones) and Design > Colours and Fonts (sets, or each of the twelve colours and the two fonts of the theme).
 - Several masters: add, duplicate, rename and delete masters and layouts (right click on the master panel).
 - Import slides from another presentation (all or some, with their design or with yours), copy slides between windows with Ctrl+C and Ctrl+V, a photo album from a set of pictures, a summary slide with the titles, and a slide expanded into one for each of its topics.
 - Insert > Header and Footer: automatic or fixed date, slide number and footer text, optionally not on the title slide.

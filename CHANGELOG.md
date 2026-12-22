@@ -6,6 +6,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### RustyImpress and RustyDraw
 - Comments carry the local time, as in PowerPoint.
+- Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
+- Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
+- Slides copied from another window can be pasted with the design of the presentation (Ctrl+Shift+V).
+- Text that does not fit its placeholder gets smaller in new presentations, new charts follow the colours of the theme, and typing on the Data page of a chart goes to its cells.
 - ODP, ODG and PPT files keep the language of their text when they are opened and saved, and new text is marked with that of the program.
 - The date and the footer of new presentations have the right font in LibreOffice.
 - Shapes copied in RustyImpress or RustyDraw paste into RustyWriter as shapes, with their text, instead of as a picture (tables, charts and media still go as a picture).
@@ -16,6 +20,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
 
 ### In every app
+- Without a window (`--screenshot`, `--convert`…) nothing outside the program is touched: no file dialogs, downloads, printing, mail or other programs.
 - SmartArt is drawn in RustyWriter and RustyCalc as in RustyImpress, also when the file does not carry its drawing, and is saved in ODT, ODP and ODS as shapes; groups of shapes are drawn in RustyCalc.
 - Closer to Office and LibreOffice when opening: lighter and darker faces of 3D-looking shapes, smooth lines and labels of charts, brackets of formulas in old documents, page borders, inline shapes and raised pictures of DOC, and conditional formats of XLS and ODS.
 - Large CSV files open in a third less time, and slides with many big shapes over each other are painted five times faster.

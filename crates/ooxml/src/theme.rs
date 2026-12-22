@@ -8,6 +8,9 @@ pub type Color = u32;
 pub struct Theme {
     /// dk1 lt1 dk2 lt2 accent1..6 hlink folHlink
     pub colors: [Color; 12],
+    /// dk1 lt1 dk2 lt2 as the theme has them, when `colors` starts with those a map puts in the
+    /// place of the text and the background.
+    pub unmapped: Option<[Color; 4]>,
     pub major: String,
     pub minor: String,
 }
@@ -19,6 +22,7 @@ impl Default for Theme {
                 0, 0xFFFFFF, 0x44546A, 0xE7E6E6, 0x4472C4, 0xED7D31, 0xA5A5A5, 0xFFC000, 0x5B9BD5,
                 0x70AD47, 0x0563C1, 0x954F72,
             ],
+            unmapped: None,
             major: "Calibri Light".into(),
             minor: "Calibri".into(),
         }
@@ -78,7 +82,10 @@ impl Theme {
             "followedHyperlink" => 11,
             _ => NAMES.iter().position(|x| *x == n)?,
         };
-        Some(self.colors[i])
+        match self.unmapped {
+            Some(c) if i < 4 && n == NAMES[i] => Some(c[i]),
+            _ => Some(self.colors[i]),
+        }
     }
 
     /// Excel index, where light and dark are swapped.
