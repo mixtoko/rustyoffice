@@ -713,7 +713,7 @@ impl App {
             if let Some(i) = v.thumb_at(x, y) {
                 let _ = v.go_to(i);
                 v.panel_focus = true;
-                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide)), rule(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu)))]);
+                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide)), op("Insertar páginas de un archivo…", "", deck::deck(deck::DeckCmd::Pages)), rule(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu)))]);
             }
         } else {
             v.panel_focus = false;

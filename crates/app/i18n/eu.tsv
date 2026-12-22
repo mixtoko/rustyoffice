@@ -3756,6 +3756,32 @@ Meses	Hilabeteak
 Días	Egunak
 Unidad de las cotas	Kota-lerroen unitatea
 la escala son dos números enteros, como 1 : 100	eskala bi zenbaki oso dira, 1 : 100 adibidez
+Anteriores	Aurrekoak
+Siguientes	Hurrengoak
+Campo sin nombre	Izenik gabeko eremua
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Desegin aldaketak inprimakia bete aurretik: PDFan dagoen bezala gordetzen da
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	PDFa sinatuta dago eta baliteke sinadurek balioa galtzea. Gorde berriro hala ere aldatzeko.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	PDFa sinatuta dago: aldatzean, baliteke sinadurek balioa galtzea.
+El PDF no tiene campos que rellenar	PDFak ez du betetzeko eremurik
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	Fitxategia aldatu egin da: ireki berriro bete aurretik
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	PDFaren inprimakia XFA da, eta RustyOfficek ez daki halakorik betetzen
+El formulario tiene algo que RustyOffice no sabe leer	Inprimakiak RustyOfficek irakurtzen ez dakien zerbait du
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	PDF hau inprimaki bat da: Fitxategia > Bete PDFaren inprimakia… erabiliz betetzen da
+Rellenar el formulario del PDF…	Bete PDFaren inprimakia…
+Formulario guardado en el PDF	Inprimakia PDFan gorde da
+Guardando el formulario…	Inprimakia gordetzen…
+Guardar en el PDF	Gorde PDFan
+Marcar	Markatu
+No se puede rellenar: {}	Ezin da bete: {}
+Quien firmó el PDF no permite cambiarlo	PDFa sinatu zuenak ez du aldatzen uzten
+Rellenar «{}»	Bete “{}”
+Un PDF con contraseña no se puede rellenar todavía	Pasahitza duen PDF bat ezin da oraindik bete
+el archivo ha cambiado mientras se rellenaba	fitxategia aldatu egin da betetzen ari zinela
+«{}» admite {} caracteres como mucho	“{}” eremuak {} karaktere onartzen ditu gehienez
+* Hay que rellenarlo	* Nahitaezkoa
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Inprimaki honek script bidez kalkulatzen edo egiaztatzen ditu eremu batzuk, eta RustyOfficek ez ditu exekutatzen: egiaztatu zuk balio horiek.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Hemen bete ezin diren eremuak ditu: dauden bezala geratzen dira.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	XFA inprimaki bat ere badu, gordetzean kentzen dena, lehengo balioekin geratuko litzatekeelako.
 menú::Hoja	Orria
 menú::Columnas	Zutabeak
 menú::Conector	Konektorea
@@ -3803,3 +3829,16 @@ Se dan por buenas en todos los idiomas	Hizkuntza guztietan ontzat ematen dira
 Datos del gráfico	Grafikoaren datuak
 Los datos del gráfico están en la hoja «{}»	Grafikoaren datuak «{}» orrian daude
 el gráfico copiado no se entiende	kopiatutako grafikoa ezin da irakurri
+Insertar páginas de un archivo…	Txertatu orriak fitxategi batetik…
+Insertar páginas de un archivo	Txertatu orriak fitxategi batetik
+Insertar páginas	Txertatu orriak
+Dibujos y PDF	Marrazkiak eta PDF
+Ese archivo no tiene páginas	Fitxategi horrek ez du orririk
+Elige alguna página	Aukeratu orriren bat
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	Fitxategia irakurrita dago, baina beste zerbait irekita dago: eskatu orriak berriro
+Leyendo el archivo…	Fitxategia irakurtzen…
+Espera a que acabe de guardarse el formulario	Itxaron formularioa gorde arte
+El formulario de «{}» se está guardando	«{}»(r)en formularioa gordetzen ari da
+Si se cierra ahora, se pierde lo que has rellenado.	Orain ixten bada, betetakoa galduko da.
+Se cerrará cuando acabe de guardarse el formulario	Formularioa gordetzean itxiko da
+El formulario no se ha guardado	Formularioa ez da gorde
