@@ -329,4 +329,4 @@ Si RustyOffice te ahorra tiempo, puedes apoyarlo en Ko-fi.
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/mixtoko)
 
 ## Licencia
-[Mozilla Public License 2.0](LICENSE), la misma licencia que LibreOffice. Las fuentes Carlito y Caladea incluidas conservan sus propias licencias (en `crates/render/fuentes`).
+[Mozilla Public License 2.0](LICENSE), la misma licencia que LibreOffice. Las fuentes Carlito y Caladea incluidas conservan sus propias licencias (en `crates/render/fonts`), igual que las bibliotecas que lleva el programa ([lista y textos](THIRD-PARTY-LICENSES.txt)).

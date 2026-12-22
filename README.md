@@ -340,4 +340,4 @@ If RustyOffice saves you time, you can support it on Ko-fi.
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/mixtoko)
 
 ## License
-[Mozilla Public License 2.0](LICENSE), the same license as LibreOffice. The bundled Carlito and Caladea fonts keep their own licenses (in `crates/render/fuentes`).
+[Mozilla Public License 2.0](LICENSE), the same license as LibreOffice. The bundled Carlito and Caladea fonts keep their own licenses (in `crates/render/fonts`), and so do the libraries inside the program ([list and texts](THIRD-PARTY-LICENSES.txt)).
