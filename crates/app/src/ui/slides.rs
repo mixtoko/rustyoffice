@@ -105,7 +105,7 @@ pub(super) struct SlideShow {
     /// The show has its own window on another screen; the main window shows the console.
     pub(super) separate: bool,
     /// Logical size of the show screen, for the menu.
-    size: (f32, f32),
+    pub(super) size: (f32, f32),
     /// Since when the current step is shown, and after how long it goes on by itself.
     pub(super) arrival: Option<((usize, usize), Instant, Option<Duration>)>,
     change: bool,
@@ -159,6 +159,15 @@ impl SlideShow {
             Some(Run::Effects { scene: Some(s), .. }) => !(s.endless && s.settled()),
             Some(_) => true,
         }
+    }
+    /// The show waits for an answer: its menu or a question is open.
+    pub(super) fn asks(&self) -> bool {
+        self.menu.is_some() || self.extra.question.is_some()
+    }
+    /// Sounds playing and where the pointer is, for the tests of the console.
+    #[cfg(test)]
+    pub(super) fn now(&self) -> (usize, (f32, f32)) {
+        (self.sound.voices.len(), self.mouse)
     }
     pub(super) fn at_end(&self) -> bool {
         self.i >= self.order.len()
@@ -930,7 +939,13 @@ impl App {
             let before = self.area(self.mouse.0, self.mouse.1);
             self.mouse = (x, y);
             let c = if self.area(x, y).is_some() { Cursor::Hand } else { self.pen_cursor(x, y) };
-            return (self.ink_move(x, y) || before != self.area(x, y), c);
+            // The laser pointer of the show follows the pointer over the slide.
+            let laser = self.show.as_ref().is_some_and(|p| p.laser);
+            let at = if laser { self.console_to_show(x, y) } else { None };
+            if let (true, Some(p)) = (laser, self.show.as_mut()) {
+                p.mouse = at.unwrap_or((-1., -1.));
+            }
+            return (self.ink_move(x, y) || laser || before != self.area(x, y), c);
         }
         let redraw = self.show_mouse_move(x, y);
         if self.show.as_ref().is_some_and(|p| p.extra.ink.tool.is_some() && p.menu.is_none()) {
