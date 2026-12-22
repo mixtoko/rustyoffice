@@ -72,7 +72,7 @@ pub(super) fn context_items(v: &mut SlidesView, id: u32) -> Vec<bar::Choice> {
 }
 
 /// Right-click entries of the empty page: snapping to shapes and the rulers.
-pub(super) fn view_items(v: &SlidesView) -> Vec<bar::Choice> {
+pub(in crate::ui) fn view_items(v: &SlidesView) -> Vec<bar::Choice> {
     let Some(d) = &v.drawing else { return vec![] };
     let mut o = draw_snap::items(v);
     o.push(op(check(!d.hide_rulers, "Reglas"), "", cmd(DrawCmd::Rulers)));

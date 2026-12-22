@@ -131,6 +131,10 @@ mod tests {
         quick(Target::Picture, 300);
     }
     #[test]
+    fn clipboard() {
+        quick(Target::Clipboard, 100);
+    }
+    #[test]
     fn pdf() {
         quick(Target::Pdf, 300);
     }

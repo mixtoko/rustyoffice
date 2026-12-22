@@ -1042,8 +1042,20 @@ Guardar en el PDF	Salvar no PDF
 Un PDF con contraseña no se puede rellenar todavía	Um PDF com senha ainda não pode ser preenchido
 el archivo ha cambiado mientras se rellenaba	o arquivo mudou enquanto era preenchido
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Tem também um formulário XFA, que é removido ao salvar porque ficaria com os valores anteriores.
+menú::Hoja	Planilha
+Agrupar y esquema	Agrupar e estrutura de tópicos
+Aumentar la sangría	Aumentar recuo
+Autosuma	AutoSoma
+Diseño de esta página	Layout desta página
+Formato de página…	Formatar página…
+Girar y voltear	Girar ou inverter
+Línea de cota	Linha de dimensão
+Reducir la sangría	Diminuir recuo
 Escala de tiempo…	Linha do Tempo…
 Ajustes de la escala de tiempo	Configurações da Linha do Tempo
 Estilo nuevo con el color	Novo estilo com a cor
 Insertar escala de tiempo	Inserir Linha do Tempo
 OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	O OpenDocument não tem segmentações de dados nem linhas do tempo: o filtro é salvo, os botões não
+Datos del gráfico	Dados do gráfico
+Los datos del gráfico están en la hoja «{}»	Os dados do gráfico estão na planilha “{}”
+el gráfico copiado no se entiende	não é possível ler o gráfico copiado

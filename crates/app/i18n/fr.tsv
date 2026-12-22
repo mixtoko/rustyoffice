@@ -3841,4 +3841,32 @@ el archivo ha cambiado mientras se rellenaba	le fichier a changé pendant le rem
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Ce formulaire calcule ou vérifie certains champs avec des scripts, que RustyOffice n'exécute pas : vérifiez vous-même ces valeurs.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Il a des champs qui ne peuvent pas être remplis ici : ils restent tels quels.
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Il a aussi un formulaire XFA, supprimé à l'enregistrement car il garderait les anciennes valeurs.
+menú::Hoja	Feuille
+menú::Columnas	Colonnes
+menú::Conector	Connecteur
+Agrupar y esquema	Groupe et plan
+Asistente de funciones…	Assistant Fonctions…
+Aumentar la sangría	Augmenter le retrait
+Autosuma	Somme automatique
+Conector con flecha	Connecteur avec flèche
+Diseño de esta página	Mise en page de cette page
+Formato de página…	Style de page…
+Girar y voltear	Pivoter ou retourner
+Grupo	Groupe
+Gráfico	Diagramme
+Lista de varios niveles y otros estilos	Liste à plusieurs niveaux et autres styles
+Listas	Listes
+Línea de cota	Ligne de cote
+Marca de agua…	Filigrane…
+Mostrar u ocultar	Afficher ou masquer
+Propiedades de celda	Propriétés de la cellule
+Reducir la sangría	Diminuer le retrait
+Rellenar celdas	Remplir les cellules
+Seleccionar	Sélectionner
+Series con opciones…	Séries avec options…
+Tipo de conector	Type de connecteur
+Insertar tabla	Insérer un tableau
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La formule dépend de sa propre cellule (référence circulaire) et ne peut pas être calculée
+Datos del gráfico	Données du graphique
+Los datos del gráfico están en la hoja «{}»	Les données du graphique sont dans la feuille « {} »
+el gráfico copiado no se entiende	le graphique copié est illisible

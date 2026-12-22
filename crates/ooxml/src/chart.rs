@@ -5,6 +5,7 @@ use crate::theme::{tint, Color, Theme};
 use crate::xml::Node;
 
 pub mod book;
+pub mod carry;
 pub mod data;
 pub mod edit;
 pub mod parts;

@@ -3841,4 +3841,32 @@ el archivo ha cambiado mientras se rellenaba	il file è cambiato durante la comp
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Questo modulo calcola o controlla alcuni campi con script, che RustyOffice non esegue: controlla tu quei valori.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Ha campi che non si possono compilare qui: restano come sono.
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Ha anche un modulo XFA, che viene rimosso al salvataggio perché manterrebbe i valori di prima.
+menú::Hoja	Foglio
+menú::Columnas	Colonne
+menú::Conector	Connettore
+Agrupar y esquema	Raggruppa e struttura
+Asistente de funciones…	Creazione guidata funzione…
+Aumentar la sangría	Aumenta rientro
+Autosuma	Somma automatica
+Conector con flecha	Connettore con freccia
+Diseño de esta página	Layout di questa pagina
+Formato de página…	Stile di pagina…
+Girar y voltear	Ruota o rifletti
+Grupo	Gruppo
+Gráfico	Grafico
+Lista de varios niveles y otros estilos	Elenco a più livelli e altri stili
+Listas	Elenchi
+Línea de cota	Linea di quotatura
+Marca de agua…	Filigrana…
+Mostrar u ocultar	Mostra o nascondi
+Propiedades de celda	Proprietà cella
+Reducir la sangría	Riduci rientro
+Rellenar celdas	Riempi celle
+Seleccionar	Seleziona
+Series con opciones…	Serie con opzioni…
+Tipo de conector	Tipo di connettore
+Insertar tabla	Inserisci tabella
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La formula dipende dalla propria cella (riferimento circolare) e non può essere calcolata
+Datos del gráfico	Dati del grafico
+Los datos del gráfico están en la hoja «{}»	I dati del grafico sono nel foglio «{}»
+el gráfico copiado no se entiende	il grafico copiato non è leggibile

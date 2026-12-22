@@ -3777,4 +3777,32 @@ el archivo ha cambiado mientras se rellenaba	fitxategia aldatu egin da betetzen 
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Inprimaki honek script bidez kalkulatzen edo egiaztatzen ditu eremu batzuk, eta RustyOfficek ez ditu exekutatzen: egiaztatu zuk balio horiek.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Hemen bete ezin diren eremuak ditu: dauden bezala geratzen dira.
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	XFA inprimaki bat ere badu, gordetzean kentzen dena, lehengo balioekin geratuko litzatekeelako.
+menú::Hoja	Orria
+menú::Columnas	Zutabeak
+menú::Conector	Konektorea
+Agrupar y esquema	Taldekatu eta eskema
+Asistente de funciones…	Funtzioen morroia…
+Aumentar la sangría	Handitu koska
+Autosuma	Batura automatikoa
+Conector con flecha	Geziadun konektorea
+Diseño de esta página	Orri honen diseinua
+Formato de página…	Orriaren formatua…
+Girar y voltear	Biratu edo irauli
+Grupo	Taldea
+Gráfico	Diagrama
+Lista de varios niveles y otros estilos	Maila anitzeko zerrenda eta beste estilo batzuk
+Listas	Zerrendak
+Línea de cota	Kota-lerroa
+Marca de agua…	Ur-marka…
+Mostrar u ocultar	Erakutsi edo ezkutatu
+Propiedades de celda	Gelaxkaren propietateak
+Reducir la sangría	Txikitu koska
+Rellenar celdas	Bete gelaxkak
+Seleccionar	Hautatu
+Series con opciones…	Serieak aukerekin…
+Tipo de conector	Konektore mota
+Insertar tabla	Txertatu taula
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formula bere gelaxkaren mende dago (erreferentzia zirkularra) eta ezin da kalkulatu
+Datos del gráfico	Grafikoaren datuak
+Los datos del gráfico están en la hoja «{}»	Grafikoaren datuak «{}» orrian daude
+el gráfico copiado no se entiende	kopiatutako grafikoa ezin da irakurri

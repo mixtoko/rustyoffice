@@ -3777,4 +3777,32 @@ el archivo ha cambiado mientras se rellenaba	plik zmienił się podczas wypełni
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Ten formularz oblicza lub sprawdza niektóre pola skryptami, których RustyOffice nie uruchamia: sprawdź te wartości samodzielnie.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Ma pola, których nie można tu wypełnić: pozostaną bez zmian.
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Ma też formularz XFA, usuwany przy zapisie, bo zachowałby poprzednie wartości.
+menú::Hoja	Arkusz
+menú::Columnas	Kolumny
+menú::Conector	Łącznik
+Agrupar y esquema	Grupowanie i konspekt
+Asistente de funciones…	Kreator funkcji…
+Aumentar la sangría	Zwiększ wcięcie
+Autosuma	Autosuma
+Conector con flecha	Łącznik ze strzałką
+Diseño de esta página	Układ tej strony
+Formato de página…	Format strony…
+Girar y voltear	Obróć lub odbij
+Grupo	Grupa
+Gráfico	Wykres
+Lista de varios niveles y otros estilos	Lista wielopoziomowa i inne style
+Listas	Listy
+Línea de cota	Linia wymiarowa
+Marca de agua…	Znak wodny…
+Mostrar u ocultar	Pokaż lub ukryj
+Propiedades de celda	Właściwości komórki
+Reducir la sangría	Zmniejsz wcięcie
+Rellenar celdas	Wypełnij komórki
+Seleccionar	Zaznacz
+Series con opciones…	Serie z opcjami…
+Tipo de conector	Typ łącznika
+Insertar tabla	Wstaw tabelę
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formuła zależy od własnej komórki (odwołanie cykliczne) i nie można jej obliczyć
+Datos del gráfico	Dane wykresu
+Los datos del gráfico están en la hoja «{}»	Dane wykresu są w arkuszu „{}”
+el gráfico copiado no se entiende	nie można odczytać skopiowanego wykresu

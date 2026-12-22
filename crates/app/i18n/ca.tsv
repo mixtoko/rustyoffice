@@ -3841,4 +3841,32 @@ el archivo ha cambiado mientras se rellenaba	el fitxer ha canviat mentre s'emple
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Aquest formulari calcula o revisa alguns camps amb scripts, que RustyOffice no executa: comproveu aquests valors.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Té camps que no es poden emplenar aquí: es queden com estan.
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	També té un formulari XFA, que es treu en desar perquè es quedaria amb els valors d'abans.
+menú::Hoja	Full
+menú::Columnas	Columnes
+menú::Conector	Connector
+Agrupar y esquema	Agrupa i esquema
+Asistente de funciones…	Assistent de funcions…
+Aumentar la sangría	Augmenta el sagnat
+Autosuma	Suma automàtica
+Conector con flecha	Connector amb fletxa
+Diseño de esta página	Disposició d'aquesta pàgina
+Formato de página…	Format de pàgina…
+Girar y voltear	Gira i inverteix
+Grupo	Grup
+Gráfico	Diagrama
+Lista de varios niveles y otros estilos	Llista de diversos nivells i altres estils
+Listas	Llistes
+Línea de cota	Línia de dimensió
+Marca de agua…	Filigrana…
+Mostrar u ocultar	Mostra o amaga
+Propiedades de celda	Propietats de la cel·la
+Reducir la sangría	Redueix el sagnat
+Rellenar celdas	Emplena les cel·les
+Seleccionar	Selecciona
+Series con opciones…	Sèries amb opcions…
+Tipo de conector	Tipus de connector
+Insertar tabla	Insereix una taula
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La fórmula depèn de la seva pròpia cel·la (referència circular) i no es pot calcular
+Datos del gráfico	Dades del gràfic
+Los datos del gráfico están en la hoja «{}»	Les dades del gràfic són al full «{}»
+el gráfico copiado no se entiende	el gràfic copiat no es pot llegir

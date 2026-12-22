@@ -3777,4 +3777,32 @@ el archivo ha cambiado mientras se rellenaba	het bestand is gewijzigd tijdens he
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Dit formulier berekent of controleert sommige velden met scripts, die RustyOffice niet uitvoert: controleer die waarden zelf.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Er zijn velden die hier niet kunnen worden ingevuld: die blijven zoals ze zijn.
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Er is ook een XFA-formulier, dat bij het opslaan wordt verwijderd omdat het de oude waarden zou houden.
+menú::Hoja	Blad
+menú::Columnas	Kolommen
+menú::Conector	Verbinding
+Agrupar y esquema	Groeperen en overzicht
+Asistente de funciones…	Functie-assistent…
+Aumentar la sangría	Inspringing vergroten
+Autosuma	AutoSom
+Conector con flecha	Verbinding met pijl
+Diseño de esta página	Indeling van deze pagina
+Formato de página…	Pagina-opmaak…
+Girar y voltear	Draaien of spiegelen
+Grupo	Groep
+Gráfico	Diagram
+Lista de varios niveles y otros estilos	Lijst met meerdere niveaus en andere stijlen
+Listas	Lijsten
+Línea de cota	Maatlijn
+Marca de agua…	Watermerk…
+Mostrar u ocultar	Tonen of verbergen
+Propiedades de celda	Celeigenschappen
+Reducir la sangría	Inspringing verkleinen
+Rellenar celdas	Cellen vullen
+Seleccionar	Selecteren
+Series con opciones…	Reeksen met opties…
+Tipo de conector	Type verbinding
+Insertar tabla	Tabel invoegen
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	De formule hangt af van haar eigen cel (kringverwijzing) en kan niet worden berekend
+Datos del gráfico	Grafiekgegevens
+Los datos del gráfico están en la hoja «{}»	De gegevens van de grafiek staan op het blad ‘{}’
+el gráfico copiado no se entiende	de gekopieerde grafiek kan niet worden gelezen

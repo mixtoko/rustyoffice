@@ -3841,4 +3841,32 @@ el archivo ha cambiado mientras se rellenaba	the file has changed while it was b
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	This form calculates or checks some fields with scripts, which RustyOffice does not run: check those values yourself.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	It has fields that cannot be filled in here: they stay as they are.
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	It also has an XFA form, which is removed on saving because it would keep the old values.
+menú::Hoja	Sheet
+menú::Columnas	Columns
+menú::Conector	Connector
+Agrupar y esquema	Group and Outline
+Asistente de funciones…	Function Wizard…
+Aumentar la sangría	Increase Indent
+Autosuma	AutoSum
+Conector con flecha	Connector with Arrow
+Diseño de esta página	Layout of This Page
+Formato de página…	Page Style…
+Girar y voltear	Rotate or Flip
+Grupo	Group
+Gráfico	Chart
+Lista de varios niveles y otros estilos	Multilevel List and Other Styles
+Listas	Lists
+Línea de cota	Dimension Line
+Marca de agua…	Watermark…
+Mostrar u ocultar	Show or Hide
+Propiedades de celda	Cell Properties
+Reducir la sangría	Decrease Indent
+Rellenar celdas	Fill Cells
+Seleccionar	Select
+Series con opciones…	Series with Options…
+Tipo de conector	Connector Type
+Insertar tabla	Insert Table
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	The formula depends on its own cell (circular reference) and cannot be calculated
+Datos del gráfico	Chart data
+Los datos del gráfico están en la hoja «{}»	The data of the chart is in the sheet “{}”
+el gráfico copiado no se entiende	the copied chart cannot be read
