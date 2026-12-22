@@ -29,6 +29,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Everything the programs can put in a document, saved in each of their formats, is now checked as strictly as other programs read it, and opened with LibreOffice.
 - `--convert` says what the new format could not keep.
 - Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without losing quality or growing. The pictures of other people's documents are still drawn as Word and LibreOffice do.
+- Pictures with their brightness, contrast, greys, black and white or transparency changed in Word, PowerPoint, Excel or LibreOffice are drawn so, and keep it when saved in the other family of formats. Right-click > Format Picture changes it.
 - A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
 - In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
 - Buttons that only show a sign (close a tab, zoom, new sheet, tab stops of the ruler, name box) say what they do under the mouse.

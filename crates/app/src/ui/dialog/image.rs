@@ -85,12 +85,39 @@ impl App {
         self.old_picture = Some(Old { tab, sheet, k, data: p.data });
         Some(WindowCommand::Image(tab))
     }
+    /// The same for a document or a slide, where the rest has its own dialogs.
+    fn open_look_form(&mut self) {
+        let id = self.selected_object_id();
+        let now = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Word(v)) if v.slides.is_none() => id.and_then(|id| Some((id, v.with_editor(|e| e.object_info(id))?.filter(|i| i.image)?.look))),
+            Some(View::Slides(v)) if v.sel.len() == 1 => {
+                let (i, id) = (v.current, v.sel[0]);
+                v.editor.as_mut().and_then(|e| e.picture_look(i, id)).map(|l| (id, l))
+            }
+            _ => None,
+        };
+        let Some((id, now)) = now else { return self.warn("Elige antes una imagen") };
+        let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
+            let new = look_of(v, &now)?.tidy();
+            if new == now {
+            } else if matches!(app.view(), Some(View::Slides(_))) {
+                app.with_slides(|v, _| {
+                    let i = v.current;
+                    v.editor.as_mut().ok_or("no se puede editar")?.set_picture_look(i, &[id], new)
+                });
+            } else {
+                app.edit_word(|e, s| e.set_picture_look(s, id, new));
+            }
+            Ok(())
+        };
+        self.open_form(Form::new("Formato de imagen", look_items(&now), Box::new(apply)), look_texts(&now));
+    }
     /// Crop, colours and description of the chosen picture.
     pub(in super::super) fn open_picture_form(&mut self) {
         if !self.can_edit() {
             return;
         }
-        let Some((i, k, now)) = self.sheet_picture() else { return self.warn("Elige antes una imagen") };
+        let Some((i, k, now)) = self.sheet_picture() else { return self.open_look_form() };
         let mut items = look_items(&now.look);
         items.push(Item::Note("Parte que se oculta por cada lado, en % de la imagen:"));
         items.extend([(5, "Izquierda"), (6, "Arriba"), (7, "Derecha"), (8, "Abajo")].map(|(id, s)| Item::Text(id, s, 80., "")));
@@ -196,5 +223,47 @@ mod tests {
         b.app.make(Action::Image);
         b.app.handle_event(Event::Image(id, one));
         assert_eq!(b.app.sheet_view().unwrap().sheet().unwrap().objects.len(), 1);
+    }
+    /// Opens the dialog, asks for half brightness and greys, and accepts.
+    fn half_and_grey(b: &mut Bench) {
+        b.app.make(Action::Dialog(Act::Open(Open::Picture)));
+        b.paint();
+        b.app.dialog.as_mut().expect("the dialog").set(1, "50");
+        b.app.dialog_action(Act::Choose(3, 1));
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none());
+        b.paint();
+    }
+    #[test]
+    fn looks_in_documents_and_slides() {
+        let d = testdir::TempDir::new("picture-look");
+        let one = png(&d, "a.png", 80, 40, [200, 100, 50]);
+        let want = Look { bright: 0.5, tone: Tone::Grey, ..Look::default() };
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        let id = b.app.tabs[b.app.current].id;
+        b.app.make(Action::Dialog(Act::Open(Open::Picture)));
+        assert!(b.app.dialog.is_none(), "nothing is chosen");
+        b.app.handle_event(Event::Image(id, one.clone()));
+        b.paint();
+        half_and_grey(&mut b);
+        let v = b.app.slides().unwrap();
+        let (i, s) = (v.current, v.sel[0]);
+        assert_eq!(v.editor.as_mut().unwrap().picture_look(i, s), Some(want));
+        let mut b = Bench::new();
+        b.app.new_document();
+        let id = b.app.tabs[b.app.current].id;
+        b.app.handle_event(Event::Image(id, one));
+        b.paint();
+        let Some(View::Word(v)) = b.app.tabs.get_mut(0).map(|p| &mut p.view) else { panic!() };
+        let r = v.pages[0].objects[0].bbox;
+        let r = v.to_screen(0, r);
+        assert!(b.app.object_menu(r[0] + r[2] / 2., r[1] + r[3] / 2.));
+        let x = b.app.selected_object_id().unwrap();
+        half_and_grey(&mut b);
+        let Some(View::Word(v)) = b.app.tabs.get_mut(0).map(|p| &mut p.view) else { panic!() };
+        assert_eq!(v.with_editor(|e| e.object_info(x)).flatten().map(|i| i.look), Some(want));
+        let seen = v.pages[0].commands.iter().any(|c| matches!(c, render::Command::Image { data, .. } if render::image_read::decode(data).is_some_and(|i| { let p = i.into_rgba8(); let p = p.get_pixel(0, 0).0; p[0] == p[1] && p[1] > 200 })));
+        assert!(seen, "what is drawn is lighter and grey");
     }
 }

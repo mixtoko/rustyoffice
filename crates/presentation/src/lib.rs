@@ -573,13 +573,22 @@ impl Slide<'_, '_> {
                         }).map(|c| c.0).collect();
                         (v.len() == 2).then(|| (v[0], v[1]))
                     }
-                    None => b.child("grayscl").map(|_| (0, 0xFFFFFF)),
+                    None => None,
                 };
                 if let Some((c0, c1)) = duotone {
                     let k = format!("{:p} {c0:06x} {c1:06x}", Arc::as_ptr(&data));
                     let original = data.clone();
                     let r = self.m.images.entry(k).or_insert_with(|| render::canvas::recolor(&original, &std::array::from_fn(|i| mix(c0, c1, i as f64 / 255.))).map(Arc::new));
                     if let Some(n) = r {
+                        data = n.clone();
+                    }
+                }
+                // Its transparency is that of the whole fill: no need to change the pixels.
+                let look = ooxml::picture::Look { alpha: 1., ..ooxml::picture::Look::of(b) };
+                if !look.is_plain() {
+                    let k = format!("{:p} {look:?}", Arc::as_ptr(&data));
+                    let original = data.clone();
+                    if let Some(n) = self.m.images.entry(k).or_insert_with(|| Some(render::look::adjusted(&original, &look))) {
                         data = n.clone();
                     }
                 }
