@@ -2166,8 +2166,6 @@ Zona de separación (cm)	Zona di sillabazione (cm)
 Opciones de separación silábica…	Opzioni di sillabazione…
 Actualizar fórmulas	Aggiorna formule
 Ancho (cm; vacío: automático)	Larghezza (cm; vuoto: automatica)
-Autoformato de tabla	Formattazione automatica tabella
-Autoformato de tabla…	Formattazione automatica tabella…
 Dividir tabla	Dividi tabella
 Formato del número	Formato numerico
 Fórmula…	Formula…
@@ -4099,6 +4097,33 @@ Fecha (MDA)	Data (MGA)
 ese archivo está abierto en otra ventana	il file è aperto in un'altra finestra
 Láser	Laser
 ✓ Láser	✓ Laser
+Cambiar…	Cambia…
+Asignar	Assegna
+Cambiar los atajos de teclado	Cambia le scorciatoie da tastiera
+Cambiar los atajos de teclado…	Cambia le scorciatoie da tastiera…
+Como de fábrica	Ripristina
+Todos como de fábrica	Ripristina tutto
+Esa tecla no puede ser un atajo	Questo tasto non può essere una scorciatoia
+Ese atajo no se puede quitar	Questa scorciatoia non si può togliere
+No caben más atajos propios	Non c’è spazio per altre scorciatoie personali
+Pulsa la combinación, o Esc para dejarlo	Premi la combinazione, o Esc per annullare
+Pulsar otro atajo	Premi un’altra scorciatoia
+{}: ahora es de «{}», que se quedará sin él	{}: ora è di «{}», che la perderà
+{}: está libre	{}: libera
+Alt y una letra abre los menús: añade Ctrl	Alt e una lettera apre i menu: aggiungi Ctrl
+Con esa tecla hacen falta Ctrl y Alt	Con questo tasto servono Ctrl e Alt
+Hace falta Ctrl o una tecla de función	Serve Ctrl o un tasto funzione
+Bandas	Bande
+Cuadrícula clara	Griglia chiara
+Cuadrícula y encabezado	Griglia e intestazione
+Estilo de tabla	Stile di tabella
+en el documento	nel documento
+tecla::Izquierda	Sinistra
+tecla::Derecha	Destra
+tecla::Inicio	Home
+tecla::Fin	Fine
+tecla::Retroceso	Backspace
+tecla::Espacio	Spazio
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Trascina sulla pagina per disegnarla. Un clic la inserisce con le dimensioni consuete; Invio permette di scriverle; Esc annulla.
 Aquí no se puede dibujar: empieza dentro de la página	Qui non si può disegnare: inizia dentro la pagina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Per un grafico, scegli colonne con le stesse righe o righe con le stesse colonne

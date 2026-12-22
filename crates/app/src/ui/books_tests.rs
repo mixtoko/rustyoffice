@@ -165,3 +165,29 @@ fn a_copy_does_not_move_the_link() {
         assert_eq!(see(&mut b, 0, 0), "5");
     }
 }
+/// All of them at once are undone at once.
+#[test]
+fn all_at_once() {
+    let dir = testdir::TempDir::new("books-ui-all");
+    let mut b = Bench::new();
+    b.action(Action::New);
+    saved(&mut b, dir.join("uno.xlsx"));
+    for (i, n) in ["a", "b", "c"].iter().enumerate() {
+        csv(&dir, &format!("{n}.csv"), "5\n");
+        write(&mut b, i as u32, &format!("=[{n}.csv]{n}!A1"));
+        done(&mut b);
+    }
+    for n in ["a", "b"] {
+        csv(&dir, &format!("{n}.csv"), "6\n");
+    }
+    std::fs::remove_file(dir.join("c.csv")).unwrap();
+    act(&mut b, Act::Open(Open::Books));
+    act(&mut b, Act::Button(3));
+    done(&mut b);
+    b.key(Key::Esc, false);
+    let all = |b: &mut Bench| (0..3).map(|f| see(b, f, 0)).collect::<Vec<_>>().join("/");
+    assert_eq!(all(&mut b), "6/6/5");
+    assert!(note(&b).contains("c.csv"), "{}", note(&b));
+    b.key(Key::Char('z'), true);
+    assert_eq!(all(&mut b), "5/5/5");
+}

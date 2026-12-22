@@ -159,6 +159,7 @@ impl Editor {
                 e.keep_in_page(&mut table, width);
             }
             e.fit_cells(&mut table);
+            table_styles::forget_places(&mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             e.near(cur, target)
         })
@@ -240,6 +241,7 @@ impl Editor {
                 _ => None,
             };
             e.fit_cells(&mut table);
+            table_styles::forget_places(&mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             e.near(cur, target)
         })

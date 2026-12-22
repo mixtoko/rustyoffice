@@ -158,6 +158,8 @@ struct ReadState<'a> {
     diagrams: &'a std::cell::RefCell<ooxml::smartart::Budget>,
     /// The pictures of the headers, for all its sheets.
     logos: &'a std::cell::RefCell<ooxml::header_pictures::Known>,
+    /// And the other ones.
+    pictures: &'a std::cell::RefCell<Pictures>,
 }
 
 impl ReadState<'_> {
@@ -785,7 +787,7 @@ impl ReadState<'_> {
             }
         }
         if let Some(r) = drawing.and_then(|d| self.rels.get(&d)) {
-            if drawings(p, &r.target, &self.e.theme, &mut self.diagrams.borrow_mut(), h).is_err() {
+            if drawings(p, &r.target, &self.e.theme, &mut self.diagrams.borrow_mut(), &mut self.pictures.borrow_mut(), h).is_err() {
                 h.warnings.push("no se pudieron leer las imágenes y gráficos".into());
             }
         }
@@ -908,20 +910,14 @@ fn reorder(h: &mut Sheet) {
     h.formulas.sort_by_key(|x| (x.0, x.1));
 }
 
-type Pictures = std::collections::HashMap<String, Arc<Vec<u8>>>;
+use ooxml::shared_parts::SharedParts as Pictures;
+/// Bytes of all the pictures of a workbook, each one once.
+const MAX_PICTURES: usize = 1 << 30;
 fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures) -> Content {
     // Without its PNG, the SVG it was made from.
     match x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b))).and_then(|i| rels.get(i)) {
         Some(r) if !r.external => {
-            let d = match cache.get(&r.target) {
-                Some(d) => Some(d.clone()),
-                None => p.part(&r.target).ok().map(|b| {
-                    let b = Arc::new(b);
-                    cache.insert(r.target.clone(), b.clone());
-                    b
-                }),
-            };
-            let Some(data) = d else { return Content::Other("Imagen dañada".into()) };
+            let Some(data) = cache.get(p, &r.target) else { return Content::Other("Imagen dañada".into()) };
             let fill = x.child("blipFill");
             Content::Image(crate::Picture {
                 data,
@@ -937,10 +933,9 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
 fn member(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme) -> Content {
     if x.is("pic") { picture(x, p, rels, cache) } else { Content::Shape(crate::shapes::Shape::read(x, theme).into()) }
 }
-fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, diagrams: &mut ooxml::smartart::Budget, h: &mut Sheet) -> Result<(), Error> {
+fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, diagrams: &mut ooxml::smartart::Budget, cache: &mut Pictures, h: &mut Sheet) -> Result<(), Error> {
     let n = p.xml(part)?;
     let rels = p.relationships(part);
-    let mut cache = Pictures::default();
     for (i, a) in n.children.iter().take(5000).enumerate() {
         let point = |k: &str| {
             let q = a.child(k)?;
@@ -979,7 +974,7 @@ fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, diagrams: 
             continue;
         }
         let content = if let Some(x) = a.child("pic") {
-            picture(x, p, &rels, &mut cache)
+            picture(x, p, &rels, cache)
         } else if let Some(x) = a.child("graphicFrame") {
             let g = x.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i));
             match g.and_then(|r| p.xml(&r.target).ok()) {
@@ -994,7 +989,7 @@ fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, diagrams: 
                     match art {
                         Some((v, part)) => {
                             let own = part.map(|d| p.relationships(&d)).unwrap_or_default();
-                            Content::Group(Arc::new(v.iter().map(|(at, x)| (*at, member(x, p, &own, &mut cache, theme))).collect()))
+                            Content::Group(Arc::new(v.iter().map(|(at, x)| (*at, member(x, p, &own, cache, theme))).collect()))
                         }
                         None => Content::Other("Objeto no compatible".into()),
                     }
@@ -1003,7 +998,7 @@ fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, diagrams: 
         } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
             Content::Shape(crate::shapes::Shape::read(x, theme).into())
         } else if let Some(g) = a.child("grpSp") {
-            Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| (*at, member(x, p, &rels, &mut cache, theme))).collect()))
+            Content::Group(Arc::new(ooxml::smartart::members(g).iter().map(|(at, x)| (*at, member(x, p, &rels, cache, theme))).collect()))
         } else {
             Content::Other("Objeto no compatible".into())
         };
@@ -1087,12 +1082,13 @@ impl Workbook {
         let mut order: Vec<usize> = (0..parts.len()).collect();
         order.swap(0, l.active);
         let mut repeats = ooxml::Repeats::default();
-        let (diagrams, logos) = Default::default();
+        let (diagrams, logos) = <(_, std::cell::RefCell<ooxml::header_pictures::Known>)>::default();
+        let pictures = std::cell::RefCell::new(Pictures::new(MAX_PICTURES));
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos };
+            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos, pictures: &pictures };
             let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h) };
             h.truncated = r.is_err();
             match r {
@@ -1117,6 +1113,9 @@ impl Workbook {
             if k == 0 && parts.len() > 1 {
                 advance(&l);
             }
+        }
+        if pictures.borrow().full || logos.borrow().full() {
+            l.warnings.push("hay imágenes que no se muestran: entre todas ocupan demasiado".into());
         }
         crate::slicers::resolve(q, &part, &mut l, &parts);
         let mut sin: Vec<_> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.no_value.iter().map(move |p| (i, p.0, p.1))).collect();

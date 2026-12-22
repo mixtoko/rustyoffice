@@ -963,7 +963,8 @@ mod tests {
         assert!(g.faces[1].family.to_lowercase().contains("emoji"));
         let of = |s: &str| g.glyphs.iter().filter(|q| s.contains(&g.text[q.byte as usize..].chars().next().unwrap().to_string())).all(|q| q.face == 1);
         assert!(of("🙂👍🏽❤"));
-        assert!(!f.shape_text(&c, "❤").faces.last().unwrap().family.to_lowercase().contains("emoji"));
+        // In macOS only the font of emoji has it.
+        assert!(cfg!(target_os = "macos") || !f.shape_text(&c, "❤").faces.last().unwrap().family.to_lowercase().contains("emoji"));
     }
     #[test]
     fn positions() {

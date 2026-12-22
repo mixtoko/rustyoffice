@@ -135,6 +135,9 @@ pub(crate) struct Place {
     sheet: String,
     ranges: Index,
 }
+fn place_key(book: usize, sheet: &str) -> String {
+    format!("{book}]{}", sheet.to_lowercase())
+}
 /// Those of many formulas.
 #[derive(Default)]
 struct Places {
@@ -448,6 +451,8 @@ impl Workbook {
     pub(crate) fn uncovered<'a>(&self, formulas: impl Iterator<Item = &'a str>) -> Vec<Place> {
         let mut new = Places::default();
         let mut left = MAX_LOOKED;
+        // Only looked for if something is not kept.
+        let read: OnceLock<HashMap<String, Index>> = OnceLock::new();
         for f in formulas {
             places(f, |k, sheet, r| {
                 let kept = self.books.find(k, sheet).is_some_and(|h| {
@@ -457,21 +462,13 @@ impl Workbook {
                         h.cells.in_range(r).count() as u64 == all
                     }
                 });
-                if !kept {
+                let read = || read.get_or_init(|| self.far_places().done().into_iter().map(|p| (place_key(p.book, &p.sheet), p.ranges)).collect());
+                if !kept && !read().get(&place_key(k, sheet)).is_some_and(|x| x.covers(r)) {
                     new.add(k, sheet, r);
                 }
             });
         }
-        let mut new = new.done();
-        if !new.is_empty() {
-            let read: HashMap<_, _> = self.far_places().done().into_iter().map(|p| ((p.book, p.sheet.to_lowercase()), p.ranges)).collect();
-            for p in &mut new {
-                let Some(read) = read.get(&(p.book, p.sheet.to_lowercase())) else { continue };
-                p.ranges.without(read);
-            }
-            new.retain(|p| !p.ranges.is_empty());
-        }
-        new
+        new.done()
     }
     /// The workbooks with cells that some formula reads and nobody has read yet.
     pub fn far_waiting(&self) -> Vec<usize> {
@@ -524,7 +521,7 @@ impl Workbook {
 
 /// The workbooks that a file says it reads, with what it keeps of them.
 pub(crate) fn read(q: &mut Package, workbook: &ooxml::xml::Node, rels: &ooxml::Relationships) -> Books {
-    let folder = q.path.as_deref().map(Path::new).filter(|p| p.is_absolute()).and_then(Path::parent).map(Path::to_path_buf);
+    let folder = q.path.as_deref().map(Path::new).filter(|p| paths::from_root(p)).and_then(Path::parent).map(Path::to_path_buf);
     let mut books = Books { folder, ..Default::default() };
     let Some(refs) = workbook.child("externalReferences") else { return books };
     let (mut cells, mut bytes) = (MAX_KEPT, MAX_TEXT);
@@ -633,7 +630,7 @@ impl Asked {
             return Err("no se pudo leer entero".into());
         }
         let (mut cells, mut bytes, mut work) = (MAX_KEPT, MAX_TEXT, crate::recalc::MAX_WORK);
-        let mut t = Taken { sheets: vec![], lost: vec![], names: l.sheets.iter().map(|h| h.name.clone()).collect() };
+        let mut t = Taken { sheets: vec![], lost: vec![], names: l.sheets.iter().map(|h| h.name.clone()).collect(), asked: self.0.iter().map(|p| (p.sheet.to_lowercase(), p.ranges.clone())).collect() };
         if self.0.iter().any(|p| p.ranges.full) {
             return Err("son demasiadas celdas".into());
         }

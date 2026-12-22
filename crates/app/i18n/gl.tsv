@@ -2116,8 +2116,6 @@ Zona de separación (cm)	Zona de guionización (cm)
 Opciones de separación silábica…	Opcións de guionización…
 Actualizar fórmulas	Actualizar fórmulas
 Ancho (cm; vacío: automático)	Largura (cm; baleiro: automática)
-Autoformato de tabla	Formato automático de táboa
-Autoformato de tabla…	Formato automático de táboa…
 Dividir tabla	Dividir táboa
 Formato del número	Formato numérico
 Fórmula…	Fórmula…
@@ -4035,6 +4033,33 @@ Fecha (MDA)	Data (MDA)
 ese archivo está abierto en otra ventana	ese ficheiro está aberto noutra xanela
 Láser	Láser
 ✓ Láser	✓ Láser
+Cambiar…	Cambiar…
+Asignar	Asignar
+Cambiar los atajos de teclado	Cambiar os atallos de teclado
+Cambiar los atajos de teclado…	Cambiar os atallos de teclado…
+Como de fábrica	Restablecer
+Todos como de fábrica	Restablecer todos
+Esa tecla no puede ser un atajo	Esa tecla non pode ser un atallo
+Ese atajo no se puede quitar	Ese atallo non se pode quitar
+No caben más atajos propios	Non caben máis atallos propios
+Pulsa la combinación, o Esc para dejarlo	Preme a combinación, ou Esc para deixalo
+Pulsar otro atajo	Premer outro atallo
+{}: ahora es de «{}», que se quedará sin él	{}: agora é de «{}», que quedará sen el
+{}: está libre	{}: está libre
+Alt y una letra abre los menús: añade Ctrl	Alt e unha letra abre os menús: engade Ctrl
+Con esa tecla hacen falta Ctrl y Alt	Con esa tecla fan falta Ctrl e Alt
+Hace falta Ctrl o una tecla de función	Fai falta Ctrl ou unha tecla de función
+Bandas	Bandas
+Cuadrícula clara	Grella clara
+Cuadrícula y encabezado	Grella e cabeceira
+Estilo de tabla	Estilo de táboa
+en el documento	no documento
+tecla::Izquierda	Esquerda
+tecla::Derecha	Dereita
+tecla::Inicio	Inicio
+tecla::Fin	Fin
+tecla::Retroceso	Retroceso
+tecla::Espacio	Espazo
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastra na páxina para debuxala. Un clic pona co tamaño normal; Intro, co que escribas; Esc déixao.
 Aquí no se puede dibujar: empieza dentro de la página	Aquí non se pode debuxar: comeza dentro da páxina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Para unha gráfica, escolla columnas coas mesmas filas, ou filas coas mesmas columnas
