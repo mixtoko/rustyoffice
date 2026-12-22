@@ -2818,6 +2818,15 @@ Cambiar el nombre	Canvia el nom
 Cambiar el nombre…	Canvia el nom…
 Conservar su diseño	Conserva’n el disseny
 Diapositiva resumen	Diapositiva de resum
+Expandir la diapositiva	Expandeix la diapositiva
+Patrón de notas…	Patró de notes…
+Patrón de notas	Patró de notes
+Como está	Com està
+Pequeña	Petita
+Mediana	Mitjana
+Grande	Gran
+A todo el ancho	A tota l’amplada
+escribe un tamaño entre 4 y 96	escriviu una mida entre 4 i 96
 Duplicar este diseño	Duplica aquest disseny
 Duplicar este patrón	Duplica aquest patró
 Elige alguna diapositiva	Tria alguna diapositiva
@@ -3629,6 +3638,11 @@ De derecha a izquierda	De dreta a esquerra
 Hoja de derecha a izquierda	Full de dreta a esquerra
 Hoja de izquierda a derecha	Full d'esquerra a dreta
 Dirección del texto	Direcció del text
+Diapositivas ocultas	Diapositives ocultes
+Título de la diapositiva	Títol de la diapositiva
+Pausa: la presentación vuelve a empezar enseguida	Pausa: la presentació torna a començar de seguida
+Pausa entre repeticiones (s)	Pausa entre repeticions (s)
+escribe una pausa entre 0 y {} segundos	escriu una pausa entre 0 i {} segons
 Entrar en el grupo	Entra al grup
 Salir del grupo	Surt del grup
 Delante de un objeto…	Davant d'un objecte…

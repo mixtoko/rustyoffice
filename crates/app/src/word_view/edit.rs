@@ -58,8 +58,31 @@ pub(super) fn rtl_byte_at(t: &PageText, d: f32) -> usize {
 
 impl WordView {
     /// It can be edited. The pages are the same, and now each text knows where it comes from.
-    pub fn set_editor(&mut self, mut ed: Editor, f: &mut Fonts) {
+    pub fn set_editor(&mut self, ed: Editor, f: &mut Fonts) {
         let (p, checkpoints) = layout::layout_editable(&ed.doc, f);
+        self.put_editor(ed, p, checkpoints);
+    }
+    /// The same after a click on the text: in a long document only the pages up to those that can
+    /// be seen are laid out now, if they are among the first, and the rest in another thread.
+    pub fn set_editor_here<F: Fn() + Send + Sync + 'static>(&mut self, ed: Editor, f: &mut Fonts, wake: F) {
+        /// Going through more would take as long as all of it seems to.
+        const NEAR: usize = 24;
+        let n = self.page_at(self.y) + self.pages_seen() + 1;
+        let mut p = std::mem::take(&mut self.pages);
+        let first = if n <= NEAR && p.len() >= writer_layout::BACKGROUND_LAYOUT_FROM { layout::layout_first(&ed.doc, f, n, &mut p) } else { None };
+        self.pages = p;
+        match first {
+            Some(checkpoints) => {
+                let (p, sel) = (std::mem::take(&mut self.pages), self.sel);
+                self.put_editor(ed, p, checkpoints);
+                self.sel = sel.filter(|s| [s.0, s.1].iter().all(|q| q.page_idx < n && self.pages.get(q.page_idx).is_some_and(|g| q.txt < g.texts.len())));
+                self.wake_with(|| wake);
+                self.rest_in_background();
+            }
+            None => self.set_editor(ed, f),
+        }
+    }
+    fn put_editor(&mut self, mut ed: Editor, p: Vec<Page>, checkpoints: layout::Checkpoints) {
         ed.take_change();
         ed.form_hint = crate::lang::tr("Escribe aquí").into();
         let equal = p.len() == self.pages.len() && p.iter().zip(&self.pages).all(|(a, b)| a.texts.len() == b.texts.len());

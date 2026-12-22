@@ -113,3 +113,35 @@ fn several_selections_with_the_rest_on_its_way() {
     assert!(shown(&v.pages) == shown(&w.pages));
     assert!(v.bytes().unwrap() == w.bytes().unwrap());
 }
+
+/// The first click only lays out what can be seen.
+#[test]
+fn a_click_does_not_wait_for_the_rest() {
+    let b = long();
+    let mut f = Fonts::default();
+    let whole = view(&b, &mut f);
+    for page in [0, 6, 60] {
+        let mut v = WordView::fresh(layout::layout(&Editor::new(b.clone()).unwrap().doc, &mut f));
+        v.area = whole.area;
+        v.scroll_to(true, v.top(page));
+        let y = v.y;
+        v.press(450., 350., false, 1);
+        let at = v.sel;
+        let (tx, rx) = mpsc::channel();
+        v.set_editor_here(Editor::new(b.clone()).unwrap(), &mut f, move || tx.send(()).unwrap_or_default());
+        // Far from the beginning it is all done at once.
+        assert_eq!(v.in_background(), page < 24, "{page}");
+        assert!(v.sel == at && at.is_some() && v.y == y, "{page}");
+        let s = v.selection().unwrap();
+        // Selecting further than what is ready.
+        for _ in 0..40 {
+            v.drag(450., 9000.);
+        }
+        assert!(v.selection().unwrap().1.p > s.1.p && v.selection().unwrap().0 == s.0, "{page}");
+        if v.in_background() {
+            rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
+            assert!(v.receive_background());
+        }
+        assert!(shown(&v.pages) == shown(&whole.pages), "{page}");
+    }
+}

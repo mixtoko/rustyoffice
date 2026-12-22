@@ -345,6 +345,9 @@ en esta forma no se puede escribir	you cannot type in this shape
 no existe esa diapositiva	that slide does not exist
 la forma ya no está	the shape is no longer there
 la presentación no tiene diseños	the presentation has no layouts
+esta diapositiva no tiene un texto que repartir	this slide has no text to split
+las notas están dañadas	the notes are damaged
+el patrón de notas está dañado	the notes master is damaged
 falta el patrón de notas	the notes master is missing
 diapositiva dañada	damaged slide
 el título ya no está	the title is no longer there

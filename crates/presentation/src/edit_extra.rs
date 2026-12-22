@@ -241,31 +241,52 @@ impl Editor {
     }
     /// Replaces found text, last first so that the earlier places stay valid. Returns how many.
     pub fn replace(&mut self, h: &[Match], by: &str) -> R<usize> {
-        let v: Vec<(Match, String)> = h.iter().map(|x| (x.clone(), by.to_string())).collect();
-        self.replace_each(v)
+        self.replace_each(h.iter().map(|x| (x, by.to_string())).collect(), false, &[])
     }
     /// The same with what the pattern makes of `by` at each place (`$1`, `&`).
     pub fn replace_pattern(&mut self, h: &[Match], pattern: &search::Pattern, by: &str) -> R<usize> {
-        let v: Vec<(Match, String)> = h
-            .iter()
-            .map(|x| {
-                let t = self.logical(x.slide, x.body, x.from.p);
-                (x.clone(), pattern.substitute(&t, (x.from.i, x.until.i), by))
-            })
-            .collect();
-        self.replace_each(v)
+        self.replace_look(h, pattern, by, &Default::default())
     }
-    fn replace_each(&mut self, mut v: Vec<(Match, String)>) -> R<usize> {
+    /// The same, and what is found takes a look. With a look and no text, only the look changes.
+    pub fn replace_look(&mut self, h: &[Match], pattern: &search::Pattern, by: &str, look: &search::Format) -> R<usize> {
+        let format = look_changes(look);
+        let keep = by.is_empty() && !format.is_empty();
+        let mut v: Vec<(&Match, String)> = vec![];
+        for x in h {
+            let t = if keep { String::new() } else { pattern.substitute(&self.logical(x.slide, x.body, x.from.p), (x.from.i, x.until.i), by) };
+            v.push((x, t));
+        }
+        self.replace_each(v, keep, &format)
+    }
+    fn replace_each(&mut self, mut v: Vec<(&Match, String)>, keep: bool, format: &[TextFormat]) -> R<usize> {
         // From the last to the first, so earlier places stay where they were.
         v.sort_by_key(|(a, _)| std::cmp::Reverse((a.slide, a.body, a.from.p, a.from.i)));
         self.group(|e| {
             for (x, by) in &v {
-                e.write(x.slide, x.shape, x.body, x.from, x.until, by, &[])?;
+                let (mut body, mut until) = (x.body, x.until);
+                if !keep {
+                    (body, until) = e.write(x.slide, x.shape, x.body, x.from, x.until, by, &[])?;
+                }
+                if !format.is_empty() && x.from != until {
+                    e.format_values(x.slide, x.shape, body, x.from, until, format)?;
+                }
                 e.close_group();
             }
             Ok(v.len())
         })
     }
+}
+
+fn look_changes(f: &search::Format) -> Vec<TextFormat> {
+    let mut v = vec![];
+    v.extend(f.font.clone().map(TextFormat::Font));
+    v.extend(f.size.map(TextFormat::Size));
+    v.extend(f.bold.map(TextFormat::Bold));
+    v.extend(f.italic.map(TextFormat::Italic));
+    v.extend(f.underline.map(TextFormat::Underline));
+    v.extend(f.strike.map(TextFormat::Strike));
+    v.extend(f.color.map(|c| TextFormat::Color(Some(c))));
+    v
 }
 
 /// What to do with a table row or column.
@@ -390,5 +411,31 @@ mod tests {
         assert_eq!(e.find("gata", false).len(), 3);
         // "GATO" keeps its capital G.
         assert_eq!(e.find("Gata", true).len(), 2);
+    }
+
+    #[test]
+    fn replaces_the_look() {
+        let mut e = Editor::blank();
+        let mut f = Fonts::default();
+        let (_, v) = e.draw(0, &mut f).unwrap();
+        let (id, body) = (v[0].id, v[0].text.as_ref().unwrap().body);
+        e.write(0, id, body, BodyPos::default(), BodyPos::default(), "gato y gato", &[]).unwrap();
+        let p = search::Pattern::new("gato", Default::default()).unwrap();
+        let look = search::Format { bold: Some(true), color: Some(0xC00000), size: Some(33.), ..Default::default() };
+        let h = e.find_pattern(&p);
+        let looks = |e: &mut Editor, f: &mut Fonts| {
+            let (_, v) = e.draw(0, f).unwrap();
+            v[0].text.as_ref().unwrap().checkpoints.iter().filter(|c| c.letter.bold && c.letter.color == 0xC00000 && c.letter.size == 33.).map(|c| c.log.clone()).collect::<Vec<_>>()
+        };
+        // Only the look of the second one, then text and look of both, each in one step.
+        e.replace_look(&h[1..], &p, "", &look).unwrap();
+        assert_eq!(looks(&mut e, &mut f), ["gato"]);
+        assert_eq!(e.replace_look(&h, &p, "un pez", &look).unwrap(), 2);
+        assert_eq!(e.logical(0, body, 0), "un pez y un pez");
+        assert_eq!(looks(&mut e, &mut f).concat().matches("pez").count(), 2);
+        e.undo(false);
+        assert_eq!(e.logical(0, body, 0), "gato y gato");
+        e.undo(false);
+        assert!(looks(&mut e, &mut f).is_empty());
     }
 }

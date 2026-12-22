@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{mpsc, Arc};
 
 /// Documents shorter than this are laid out again at once: it takes less than a frame.
-const BACKGROUND_LAYOUT_FROM: usize = 40;
+pub(super) const BACKGROUND_LAYOUT_FROM: usize = 40;
 /// Changes kept for the navigator; with more, it is rebuilt.
 const MAX_CHANGES: usize = 64;
 
@@ -361,6 +361,10 @@ impl WordView {
         self.keep_ranges(more);
         self.scroll_to(true, y);
         self.shift(0., 0.);
+    }
+    /// The right one of that page is still being made.
+    pub fn is_stale(&self, page: usize) -> bool {
+        self.in_background() && self.editing.as_ref().is_some_and(|e| e.checkpoints.stale().is_some_and(|n| page >= n))
     }
     /// A layout is being made in another thread.
     pub fn in_background(&self) -> bool {

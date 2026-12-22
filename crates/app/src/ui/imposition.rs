@@ -2,6 +2,7 @@
 //! How they go on the paper is in `sheets`.
 use render::{Fonts, Command};
 use layout::{Page, PageLink, PageList};
+use presentation::{Notes, NotesPage};
 use std::sync::Arc;
 
 /// Pages shared between threads; those of a workbook are drawn as they are asked for.
@@ -124,7 +125,7 @@ pub fn fit(p: (f32, f32), c: [f32; 4]) -> (f32, f32, f32) {
 }
 
 /// Output page `i` for the `selected` slides.
-pub fn output(font: &dyn PageList, notes: &[String], selected: &[usize], c: Content, i: usize, f: &mut Fonts) -> Option<Page> {
+pub fn output(font: &dyn PageList, notes: &[Notes], page: &NotesPage, selected: &[usize], c: Content, i: usize, f: &mut Fonts) -> Option<Page> {
     let n = c.per_page();
     let mut chunk: Vec<_> = selected.iter().skip(i * n).take(n).filter_map(|j| font.page(*j)).collect();
     if chunk.is_empty() {
@@ -141,22 +142,28 @@ pub fn output(font: &dyn PageList, notes: &[String], selected: &[usize], c: Cont
     match c {
         Content::Notes => {
             let d = &*chunk[0];
-            let (k, x, _) = fit((d.width, d.height), [54., 54., w - 108., h * 0.42]);
-            put(&mut p, d, k, x, 54.);
-            frame(&mut p, k, x, 54., d);
-            let text = notes.get(selected[i]).map(String::as_str).unwrap_or("").trim();
-            if !text.is_empty() {
-                let face = f.find("Carlito", false, false);
-                let tr = [crate::text::Run { text: text.chars().take(20_000).collect(), face, size: 12., color: 0x202020, underline: false, strike: false, rise: 0. }];
-                let top = 54. + d.height * k + 28.;
-                let ls = crate::text::compose(&tr, Some(w - 108.), h - top - 54., f);
-                let mut yy = top;
-                for l in ls {
-                    if yy + l.height() > h - 40. {
-                        break;
-                    }
-                    l.paint(&tr, 54., yy + l.asc, &mut p.commands);
-                    yy += l.height();
+            // The page of the notes master, on A4.
+            let (kp, px, py) = fit(page.size, [0., 0., w, h]);
+            let at = |b: [f32; 4]| [px + b[0] * kp, py + b[1] * kp, b[2] * kp, b[3] * kp];
+            let (k, x, y) = fit((d.width, d.height), at(page.slide));
+            put(&mut p, d, k, x, y);
+            frame(&mut p, k, x, y, d);
+            let font = page.font.as_deref().unwrap_or("Carlito");
+            if let Some(n) = notes.get(selected[i]).filter(|n| !n.text.trim().is_empty()) {
+                let b = at(page.body);
+                let r = super::impress::rich::layout(f, n, font, b[2], page.letters * kp);
+                // Down to the foot of the page if they do not fit in their box.
+                let room = b[3].max(h - 54. - b[1]);
+                r.paint(&mut p.commands, b[0], b[1], 0x202020, 0..((room / r.step) as usize).min(r.len()));
+            }
+            let (size, face) = (11., f.find(font, false, false));
+            let date = page.date.then(presentation::edit::today_date).unwrap_or_default();
+            let number = if page.number { (i + 1).to_string() } else { String::new() };
+            for (t, right, y) in [(&page.header, false, 34.), (&date, true, 34.), (&page.footer, false, h - 26.), (&number, true, h - 26.)] {
+                if !t.is_empty() {
+                    let shape = f.shape_text(&face, t);
+                    let x = if right { w - 40. - shape.width * size } else { 40. };
+                    p.commands.push(Command::Text { x, y, size, color: 0x404040, shape, rotation: 0. });
                 }
             }
         }
@@ -220,7 +227,8 @@ pub type Topic = (String, Vec<(u8, String)>);
 /// The pages that come out, before they go on the paper.
 pub struct Source {
     pub font: Pages,
-    pub notes: Arc<Vec<String>>,
+    pub notes: Arc<Vec<Notes>>,
+    pub page: NotesPage,
     pub selected: Vec<usize>,
     pub content: Content,
     pub comments: Comments,
@@ -228,13 +236,13 @@ pub struct Source {
     extra: Vec<Page>,
 }
 impl Source {
-    pub fn new(font: Pages, notes: Arc<Vec<String>>, topics: &[Topic], selected: Vec<usize>, content: Content, comments: Comments, f: &mut Fonts) -> Source {
+    pub fn new(font: Pages, notes: Arc<Vec<Notes>>, page: NotesPage, topics: &[Topic], selected: Vec<usize>, content: Content, comments: Comments, f: &mut Fonts) -> Source {
         let extra = match (content, comments) {
             (Content::Outline, _) => outline(topics, &selected, f),
             (_, Comments::End | Comments::Only) => comment_pages(font.ready().unwrap_or(&[]), &selected, f),
             _ => vec![],
         };
-        Source { font, notes, selected, content, comments, extra }
+        Source { font, notes, page, selected, content, comments, extra }
     }
     fn own(&self) -> usize {
         if self.content == Content::Outline || self.comments == Comments::Only { 0 } else { self.content.how_many(self.selected.len()) }
@@ -267,7 +275,7 @@ impl Source {
         if i >= n {
             return self.extra.get(i - n).cloned();
         }
-        let p = output(&*self.font, &self.notes, &self.selected, self.content, i, f)?;
+        let p = output(&*self.font, &self.notes, &self.page, &self.selected, self.content, i, f)?;
         Some(if self.comments == Comments::Margin && self.content == Content::Pages { beside(&p, f) } else { p })
     }
 }
@@ -436,29 +444,30 @@ mod tests {
     #[test]
     fn notes_and_handouts() {
         let d: Vec<Page> = (0..7).map(slide).collect();
-        let notes: Vec<String> = (0..7).map(|i| format!("Nota {i} ").repeat(40)).collect();
+        let notes: Vec<Notes> = (0..7).map(|i| Notes::from(format!("Nota {i} ").repeat(40).trim())).collect();
+        let look = NotesPage { header: "Course".into(), number: true, ..Default::default() };
         let mut f = Fonts::default();
         let selected: Vec<usize> = (0..7).collect();
-        assert_eq!(output(&d, &notes, &selected, Content::Pages, 2, &mut f).unwrap().commands.len(), 1);
-        let p = output(&d, &notes, &selected, Content::Notes, 3, &mut f).unwrap();
+        assert_eq!(output(&d, &notes, &look, &selected, Content::Pages, 2, &mut f).unwrap().commands.len(), 1);
+        let p = output(&d, &notes, &look, &selected, Content::Notes, 3, &mut f).unwrap();
         assert_eq!((p.width, p.height), A4);
         // The slide fits on top, whole and scaled, with its link in place.
         let Some(Command::Rect { w, color: 3, .. }) = p.commands.iter().find(|o| matches!(o, Command::Rect { .. })) else { panic!() };
-        assert!((w - 100. * (A4.0 - 108.) / 720.).abs() < 0.1);
-        assert!((p.links[0].bbox[2] - (A4.0 - 108.)).abs() < 0.1);
+        assert!((w - p.links[0].bbox[2] * 100. / 720.).abs() < 0.1);
+        assert!((p.links[0].bbox[2] - look.slide[2] * A4.0 / look.size.0).abs() < 0.1);
         let texts = p.commands.iter().filter(|o| matches!(o, Command::Text { .. })).count();
         assert!(texts > 3, "las notas van debajo, en varias líneas");
         // Six per page: 7 give 2 pages, the second with a single slide.
         let c = Content::Booklet(6);
         assert_eq!((c.how_many(7), c.place(6)), (2, 1));
         // Nine: three columns.
-        let q = output(&d, &notes, &selected, Content::Booklet(9), 0, &mut f).unwrap();
+        let q = output(&d, &notes, &look, &selected, Content::Booklet(9), 0, &mut f).unwrap();
         assert_eq!(q.commands.iter().filter(|o| matches!(o, Command::Rect { w, .. } if (*w - q.links[0].bbox[2] * 100. / 720.).abs() < 0.1)).count(), 7);
-        let p = output(&d, &notes, &selected, c, 1, &mut f).unwrap();
+        let p = output(&d, &notes, &look, &selected, c, 1, &mut f).unwrap();
         assert_eq!(p.commands.iter().filter(|o| matches!(o, Command::Rect { .. })).count(), 1);
-        assert!(output(&d, &notes, &selected, c, 2, &mut f).is_none());
+        assert!(output(&d, &notes, &look, &selected, c, 2, &mut f).is_none());
         // Three per page come with lines to write on.
-        let p = output(&d, &notes, &selected, Content::Booklet(3), 0, &mut f).unwrap();
+        let p = output(&d, &notes, &look, &selected, Content::Booklet(3), 0, &mut f).unwrap();
         assert!(p.commands.iter().filter(|o| matches!(o, Command::Line { thickness, .. } if *thickness == 0.5)).count() > 12);
     }
 
@@ -496,11 +505,11 @@ mod tests {
     fn comments_and_outline_on_their_own_pages() {
         let mut f = Fonts::default();
         let font = Arc::new(vec![commented(0, ""), commented(2, "Texto")]);
-        let s = |c, f: &mut Fonts| Source::new(font.clone(), Arc::default(), &[], vec![0, 1], Content::Pages, c, f);
+        let s = |c, f: &mut Fonts| Source::new(font.clone(), Arc::default(), Default::default(), &[], vec![0, 1], Content::Pages, c, f);
         assert_eq!((s(Comments::No, &mut f).count(), s(Comments::End, &mut f).count(), s(Comments::Only, &mut f).count()), (2, 3, 1));
         assert!(s(Comments::No, &mut f).as_is() && !s(Comments::End, &mut f).as_is() && !s(Comments::Margin, &mut f).as_is());
         let topics: Vec<Topic> = (0..60).map(|i| (format!("Título {i}"), vec![(0, "Uno".into()), (1, "Dos".into())])).collect();
-        let o = Source::new(Arc::new(vec![Page::default(); 60]), Arc::default(), &topics, (0..60).collect(), Content::Outline, Comments::No, &mut f);
+        let o = Source::new(Arc::new(vec![Page::default(); 60]), Arc::default(), Default::default(), &topics, (0..60).collect(), Content::Outline, Comments::No, &mut f);
         assert!(o.count() > 2 && o.page(0, &mut f).unwrap().commands.len() > 20 && o.page(o.count(), &mut f).is_none());
     }
     #[test]

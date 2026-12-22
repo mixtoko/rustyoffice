@@ -365,7 +365,11 @@ impl WordView {
             self.shift(0., (y - a[1] - a[3]) as f64 * 0.6);
         }
         let several = self.multi.is_of(self.sel);
-        if let (Some(p), Some(s)) = (self.page_pos_at(x, y), &mut self.sel) {
+        let mut to = self.page_pos_at(x, y);
+        if to.is_some_and(|p| self.is_stale(p.page_idx)) && self.finish_layout() {
+            to = self.page_pos_at(x, y);
+        }
+        if let (Some(p), Some(s)) = (to, &mut self.sel) {
             s.1 = p;
         }
         if several {

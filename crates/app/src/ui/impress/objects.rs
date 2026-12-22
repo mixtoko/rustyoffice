@@ -128,6 +128,8 @@ impl App {
                 return None;
             }
             "resumen" => OpO::Deck(DeckCmd::Summary),
+            "expandir" => OpO::Deck(DeckCmd::Expand),
+            "patron-notas" => OpO::Deck(DeckCmd::NotesMaster),
             "campo" => OpO::Deck(DeckCmd::Field(n())),
             "formas" => OpO::Deck(DeckCmd::Shapes),
             "propiedades" => OpO::Deck(DeckCmd::Properties),

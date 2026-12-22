@@ -8,10 +8,12 @@ const DATE: u8 = 10;
 const AUTO: u8 = 11;
 const FIXED: u8 = 12;
 const NUMBER: u8 = 13;
-const PIE: u8 = 14;
+pub(super) const PIE: u8 = 14;
 const TEXT: u8 = 15;
 const TITLE_SLIDE: u8 = 16;
-const THIS_ONE: u8 = 17;
+pub(super) const THIS_ONE: u8 = 17;
+/// The first button that puts a field in the text.
+pub(super) const INSERT: u8 = 20;
 
 struct FooterDialog {
     date: bool,
@@ -27,6 +29,9 @@ impl App {
             self.notify(e);
             return;
         }
+        if let Some(p) = self.tabs.get_mut(self.current) {
+            names::tell(p);
+        }
         let Some(v) = self.slides() else { return };
         let i = v.current;
         let Some(e) = v.editor.as_mut() else { return };
@@ -37,14 +42,14 @@ impl App {
             _ => today_date(),
         };
         let d = FooterDialog { date: p.date.is_some(), auto: !matches!(p.date, Some(FooterDate::Fixed(_))), number: p.number, footer: p.text.is_some(), skip_title_slide: !title_slide };
-        self.open_dialog(Box::new(d), vec![(FIXED, fixed_layout), (TEXT, p.text.unwrap_or_default())], DATE);
+        self.open_dialog(Box::new(d), vec![(FIXED, fixed_layout), (TEXT, names::shown(&p.text.unwrap_or_default()))], DATE);
     }
 }
 
 impl FooterDialog {
     fn footer(&self, d: &Dialog) -> Footer {
         let date = self.date.then(|| if self.auto { FooterDate::Auto } else { FooterDate::Fixed(d.text(FIXED).to_string()) });
-        let text = Some(d.text(TEXT).trim().to_string()).filter(|s| self.footer && !s.is_empty());
+        let text = Some(names::typed(d.text(TEXT).trim())).filter(|s| self.footer && !s.is_empty());
         Footer { date, number: self.number, text }
     }
     /// Puts it on the slide in view or on every slide.
@@ -79,6 +84,9 @@ impl Content for FooterDialog {
         v.push(vec![checkbox(PIE, "Pie de página", self.footer)]);
         if self.footer {
             v.push(vec![Control::Label("    ".into()), Control::TextField { id: TEXT, width: 360. }]);
+            let mut fields = vec![Control::Label("    ".into())];
+            fields.extend(names::NAMES.iter().enumerate().map(|(k, n)| Control::Button { id: INSERT + k as u8, text: crate::lang::tr(n).into() }));
+            v.push(fields);
         }
         v.push(vec![checkbox(TITLE_SLIDE, "No mostrar en la diapositiva de título", self.skip_title_slide)]);
         v.push(vec![Control::Button { id: THIS_ONE, text: "Aplicar solo a esta".into() }]);
@@ -97,6 +105,12 @@ impl Content for FooterDialog {
                 d.focus = if self.footer { TEXT } else { PIE };
             }
             Act::Toggle(TITLE_SLIDE) => self.skip_title_slide = !self.skip_title_slide,
+            Act::Button(b) if b >= INSERT => {
+                if let Some(n) = names::NAMES.get((b - INSERT) as usize) {
+                    d.fields.entry(TEXT).or_default().insert(&names::token(n));
+                    d.focus = TEXT;
+                }
+            }
             Act::Button(THIS_ONE) => match self.set(app, d, false) {
                 Ok(()) => d.close = true,
                 Err(e) => d.note = Some(e),
