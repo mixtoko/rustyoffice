@@ -1,7 +1,6 @@
 //! Comments of the slides, in their classic form (a list of authors for the presentation and a
 //! list of notes for each slide). PowerPoint's newer conversations are read, but not changed.
 use ooxml::light_sort::LightSort as _;
-use super::footer::civil;
 use super::*;
 
 const CT_COMMENTS: &str = "application/vnd.openxmlformats-officedocument.presentationml.comments+xml";
