@@ -68,6 +68,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   count, typing at the end of a long text document, and the first change and every save of an ODF file.
 - Neither a key nor the first click waits for a whole text document: Enter, Backspace and undo lay out the pages in view and the rest follows in another thread. Documents that
   say "page X of Y" were laid out whole, twice, with every key.
+- `COUNTIF` with `<` or `>` over a column of texts keeps them in order, and fonts asked for again and again are found sooner: sheets export with 3 % less work.
 - RustyCalc compares two texts without copying them: sorting, lookups and criteria over columns of text take less time.
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
 
