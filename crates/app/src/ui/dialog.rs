@@ -152,8 +152,8 @@ pub(super) enum Control {
     Sample(Box<super::letters::Letters>),
     /// Marks of the levels of a list: where each starts and its text does, and if it is the one chosen.
     Marks(Vec<(f32, f32, String, bool)>),
-    /// How a chart looks, in that size.
-    Chart(Box<ooxml::chart::Chart>, f32, f32),
+    /// How a chart looks, in that size; the last one is its width in the document, in points.
+    Chart(Box<ooxml::chart::Chart>, f32, f32, f32),
     /// Cells to type in.
     Grid(Box<grid::Grid>),
     /// Rows inside a column of that width, next to the rest.
@@ -649,7 +649,7 @@ impl App {
             Control::Paper(s) => s.height,
             Control::Muted(s) => 20. + s.matches('\n').count() as f32 * MUTED_LINE,
             Control::Tabs { .. } => 30.,
-            Control::Chart(_, _, h) => *h,
+            Control::Chart(_, _, h, _) => *h,
             Control::Grid(g) => g.height(),
             Control::Column(_, v) => v.iter().map(Self::row_height).sum::<f32>() - 8.,
             _ => HEIGHT,
@@ -766,7 +766,7 @@ impl App {
             Control::Fontwork(_) => 308.,
             Control::TableStyle(..) => 268.,
             Control::SlicerStyle(..) => 198.,
-            Control::Chart(_, w, _) => w + 8.,
+            Control::Chart(_, w, ..) => w + 8.,
             Control::Grid(g) => g.width() + 8.,
             Control::Column(a, _) => *a,
         }
@@ -788,7 +788,7 @@ impl App {
         // A sample gives way in a narrow window.
         for row in rows.iter_mut() {
             let over = self.row_width(row) - (w - 32.);
-            if let Some(Control::Chart(_, cw, _)) = row.iter_mut().find(|c| matches!(c, Control::Chart(..))).filter(|_| over > 0.) {
+            if let Some(Control::Chart(_, cw, ..)) = row.iter_mut().find(|c| matches!(c, Control::Chart(..))).filter(|_| over > 0.) {
                 *cw = (*cw - over).max(120.);
             }
         }
@@ -1072,8 +1072,8 @@ impl App {
                 lists::paint_marks(self, o, [xx, yy, x + w - 16. - xx, ch], &v, t);
                 x + w - 16. - xx
             }
-            Control::Chart(g, cw, ch) => {
-                self.paint_chart_sample(o, &g, [xx, yy, cw, ch], t);
+            Control::Chart(g, cw, ch, real) => {
+                self.paint_chart_sample(o, &g, [xx, yy, cw, ch], real, t);
                 cw + 8.
             }
             Control::Grid(g) => {
