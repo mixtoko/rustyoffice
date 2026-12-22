@@ -155,6 +155,8 @@ pub struct PropP {
     pub outline: Option<u8>,
     pub rtl: Option<bool>,
     pub drop_cap: Option<DropCap>,
+    /// The frame of Word it is in, until they are joined.
+    pub frame: Option<Box<super::frames::Frame>>,
     pub hyphenate: Option<bool>,
     pub line_numbers: Option<bool>,
 }

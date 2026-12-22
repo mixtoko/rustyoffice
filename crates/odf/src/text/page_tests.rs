@@ -191,6 +191,8 @@ fn names_of_page_styles() {
     let mut e = Editor::new(crate::text::to_docx(&b).unwrap().bytes).unwrap();
     let s = e.start();
     e.write((s, s), "x", &[]).unwrap();
+    let d = PageSetup::from_section(&e.doc.sections[0]);
+    e.page_format((s, s), &PageSetup { margin: [70., 60., 50., 40.], ..d }).unwrap();
     assert_eq!(names(&crate::text::from_docx(&e.bytes().unwrap()).unwrap().bytes), same);
     // Two of the same name that are not alike.
     let mut q = ooxml::Package::from_bytes(docx).unwrap();
