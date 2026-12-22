@@ -109,8 +109,8 @@ The complete list, app by app. The [README](../README.md) has the short version,
 
 ## RustyDraw
 
-- Pages with a thumbnail panel (add, duplicate, delete, reorder); File > Page for name, size (A3, A4, A5, Letter, Legal, 16:9 or custom) and orientation, of one page or of all: each page can have its own size, kept in ODG, on paper, in PDF and in pictures.
-- Tools for lines, arrows, connectors (standard elbow, straight and curved) that stay glued to their shapes when these move, freehand lines (closed when they end where they began), dimension lines, text boxes and images.
+- Pages with a thumbnail panel (add, duplicate, delete, reorder); File > Page for name, size (A0 to A6, Letter, Legal, 16:9 or custom) and orientation, of one page or of all: each page can have its own size, kept in ODG, on paper, in PDF and in pictures.
+- Tools for lines, arrows, connectors (standard elbow, straight and curved) that stay glued to their shapes when these move and can carry a label, freehand lines (closed when they end where they began), dimension lines (to the scale of the drawing and in its unit), text boxes and images.
 - Curves, polygons, point editing and combining shapes, as in RustyImpress; own glue points on any shape for the connectors (right click).
 - A shape gallery with about 120 shapes: basic shapes, symbols, block arrows, flowchart, callouts and stars.
 - Fills: plain colour, linear and radial gradients, hatches and transparency.

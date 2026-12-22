@@ -453,3 +453,43 @@ fn arrange_offers_only_what_can_be_done() {
     };
     assert_eq!(off(vec![r]), ["Agrupar", "Desagrupar", "Entrar en el grupo", "Salir del grupo"]);
 }
+
+#[test]
+fn a_connector_is_written_on_and_the_drawing_has_a_scale() {
+    let mut b = drawing();
+    let r = draw_stroke(&mut b, 5, (100., 100.), (200., 150.));
+    let s = draw_stroke(&mut b, 5, (100., 300.), (200., 350.));
+    let u = |shape, position| Some(presentation::edit::Union { shape, position });
+    let c = vd(&mut b).editor.as_mut().unwrap().insertar_conector(0, (150., 150.), (150., 300.), ["none", "triangle"], [u(r, 2), u(s, 0)], Default::default()).unwrap();
+    vd(&mut b).touched();
+    b.paint();
+    vd(&mut b).sel = vec![c];
+    b.type_text("Sí");
+    b.key(Key::Esc, false);
+    b.paint();
+    let f = shape(&mut b, c);
+    assert!(f.line && f.text.is_some() && slide(&mut b).contains(">Sí<"), "written on it");
+    assert_eq!(vd(&mut b).editor.as_mut().unwrap().joins(0, c), [u(r, 2), u(s, 0)]);
+    // One click on the line only chooses it.
+    let p = pant(&mut b, (150., 200.));
+    for _ in 0..2 {
+        b.app.press(p.0, p.1, Mods::default(), 1);
+        b.app.release(p.0, p.1);
+        b.paint();
+        assert!(vd(&mut b).text.is_none() && vd(&mut b).sel == [c]);
+    }
+    // The scale is in the page dialog, and undone with it.
+    b.app.make(Action::Impress(Op::Drawing(OpD::Tool(super::super::stroke::DrawCmd::PageDialog))));
+    b.app.dialog.as_mut().unwrap().set(17, "x");
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_some());
+    b.app.dialog.as_mut().unwrap().set(17, "100");
+    b.app.dialog_action(super::super::dialog::Act::Choose(18, 2));
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    b.paint();
+    vd(&mut b).sel = vec![r];
+    assert_eq!(vd(&mut b).place_status(), "     X 3,53  Y 3,53 m     3,53 × 1,76 m     1:100");
+    b.key(Key::Char('z'), true);
+    assert!(vd(&mut b).place_status().ends_with("cm"));
+}

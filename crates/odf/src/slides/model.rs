@@ -563,6 +563,8 @@ pub struct Pres {
     /// Layers of a drawing that are not the standard ones with their usual settings.
     pub layers: Vec<Layer>,
     pub guides: Vec<Guide>,
+    /// Scale of a drawing and unit of its dimension lines.
+    pub scale: ooxml::drawing_scale::Scale,
     /// Number of the first slide, when it is not 1.
     pub first: Option<i64>,
     /// Slide show settings and custom shows.

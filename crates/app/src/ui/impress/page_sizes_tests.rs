@@ -38,7 +38,7 @@ fn the_dialog_changes_this_page_or_all() {
     let mut b = drawing();
     b.app.slides().unwrap().current = 1;
     let k = b.app.slides().unwrap().position.k;
-    dialog(&mut b, &[(SIZE, 0)]);
+    dialog(&mut b, &[(SIZE, 3)]);
     assert_eq!(widths(&mut b), [842, 1191, 842]);
     // The page in view is fitted by its own size.
     assert!(b.app.slides().unwrap().position.k < k * 0.75);

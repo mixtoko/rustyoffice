@@ -204,18 +204,12 @@ impl SlidesView {
         painter.paint(l, &o, e, 0., 0.);
         l.pop_clip();
     }
-    /// A master or layout drawn, for its thumbnail.
-    fn master_page(&mut self, i: usize, f: &mut Fonts) -> Option<Arc<Page>> {
-        let show = self.show(i);
-        if let Some(h) = self.sheet.as_ref().filter(|h| h.i == i && h.show == show) {
-            return Some(h.page.clone());
-        }
-        if let Some(p) = self.finished.get(&show) {
-            return Some(p.clone());
-        }
+    /// A master or layout drawn, for its thumbnail, with the prompts of its placeholders: without
+    /// them those of a plain design are all blank.
+    fn master_page(&mut self, i: usize, f: &mut Fonts) -> Option<Page> {
         let e = self.editor.as_mut()?;
-        let p = Arc::new(catch_unwind(AssertUnwindSafe(|| e.draw(i, f))).ok()?.ok()?.0);
-        self.store_done(show, p.clone());
+        let (mut p, shapes) = catch_unwind(AssertUnwindSafe(|| e.draw(i, f))).ok()?.ok()?;
+        p.commands.extend(shapes.into_iter().flat_map(|s| s.track));
         Some(p)
     }
     /// The master or layout under a point of the panel.

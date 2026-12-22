@@ -109,8 +109,8 @@ La lista completa, programa por programa. El [README](../README.es.md) tiene la 
 
 ## RustyDraw
 
-- Páginas con panel de miniaturas (añadir, duplicar, borrar, reordenar); Archivo > Página para nombre, tamaño (A3, A4, A5, Carta, Legal, 16:9 o a medida) y orientación, de una página o de todas: cada página puede tener su tamaño, que se conserva en ODG, al imprimir, en PDF y en las imágenes.
-- Herramientas de líneas, flechas, conectores (estándar en codo, rectos y curvos) que siguen pegados a sus formas cuando se mueven, mano alzada (que se cierra si termina donde empezó), líneas de cota, cuadros de texto e imágenes.
+- Páginas con panel de miniaturas (añadir, duplicar, borrar, reordenar); Archivo > Página para nombre, tamaño (A0 a A6, Carta, Legal, 16:9 o a medida) y orientación, de una página o de todas: cada página puede tener su tamaño, que se conserva en ODG, al imprimir, en PDF y en las imágenes.
+- Herramientas de líneas, flechas, conectores (estándar en codo, rectos y curvos) que siguen pegados a sus formas cuando se mueven y admiten un rótulo, mano alzada (que se cierra si termina donde empezó), líneas de cota (a la escala del dibujo y en su unidad), cuadros de texto e imágenes.
 - Curvas, polígonos, edición de puntos y combinación de formas, como en RustyImpress; puntos de adhesión propios en cualquier forma para los conectores (botón derecho).
 - Una galería con unas 120 formas: básicas, símbolos, flechas, diagrama de flujo, llamadas y estrellas.
 - Rellenos: color liso, degradados lineales y radiales, tramas y transparencia.

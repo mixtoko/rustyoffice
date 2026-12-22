@@ -7,6 +7,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyImpress and RustyDraw
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
+- Connectors can be written on: choose one and type its label, which stays beside it. Glued to the same side of two shapes, they go round them.
+- Drawing scale (File > Page): dimension lines and the status bar give the real measures, in the unit chosen. It is kept in ODG and read from the drawings of LibreOffice. Pages from A0 to A6.
+- The masters and layouts of the master view show their placeholders in the panel.
 - Slides copied from another window can be pasted with the design of the presentation (Ctrl+Shift+V).
 - Text that does not fit its placeholder gets smaller in new presentations, new charts follow the colours of the theme, and typing on the Data page of a chart goes to its cells.
 - ODP, ODG and PPT files keep the language of their text when they are opened and saved, and new text is marked with that of the program.
