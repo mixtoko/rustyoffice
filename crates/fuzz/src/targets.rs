@@ -491,7 +491,8 @@ fn table(b: &[u8]) {
         for cuts in [None, Some(cuts), Some((0..9).map(|i| at(i) as u32).collect())] {
             o.cuts = cuts;
             if let Ok((l, mut e)) = csv::import(b, &o, "t") {
-                assert!(e.bytes(&l).is_ok(), "an imported CSV is not saved");
+                let r = e.bytes(&l).map(|_| ());
+                assert!(r.is_ok(), "an imported CSV is not saved: {r:?} {:?} {:?} {:?}", o.cuts, o.kinds, String::from_utf8_lossy(&b[..b.len().min(300)]));
             }
         }
     }

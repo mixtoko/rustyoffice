@@ -761,7 +761,10 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
 /// only a text: a date that does not exist, as the file has it.
 fn put(e: &mut crate::edit::Editor, l: &mut Workbook, h: &mut Sheet, looks: &mut Vec<(Cow<'static, str>, u16)>, (f, c): (u32, u32), t: &str, raw: Option<&str>) -> Result<(), String> {
     use crate::eval::Value;
-    let (x, format) = e.read(l, 0, f, c, t)?;
+    let (mut x, format) = e.read(l, 0, f, c, t)?;
+    if let (Value::Txt(_), Some(raw)) = (&x.value, raw) {
+        x = e.read(l, 0, f, c, &format!("'{raw}"))?.0;
+    }
     let style = match format {
         None => 0,
         Some(k) => match looks.iter().find(|x| x.0 == k) {
@@ -778,9 +781,8 @@ fn put(e: &mut crate::edit::Editor, l: &mut Workbook, h: &mut Sheet, looks: &mut
         Value::Log(b) => (Kind::Bool, b as u64),
         Value::Error(n) => (Kind::Error, n as u64),
         Value::Txt(t) => {
-            let t = raw.unwrap_or(&t);
             let begin = h.texts.len();
-            h.texts.push_str(t);
+            h.texts.push_str(&t);
             (Kind::Inline, (begin as u64) << 24 | t.len() as u64)
         }
         _ => return Ok(()),
@@ -954,6 +956,10 @@ mod tests {
         // Days and times that do not exist stay as they came.
         let (l, _) = import("2026-02-31;1\n2026-01-05 77:80;1\n".as_bytes(), &o, "n").unwrap();
         assert_eq!([v(&l, 0, 0), v(&l, 1, 0)], ["2026-02-31", "2026-01-05 77:80"]);
+        // With the line breaks of any other text, or it could not be saved.
+        let (l, mut e) = import(b"\"2026-02-31\r\";1\n\"a\rb\";1\n", &o, "n").unwrap();
+        assert_eq!([v(&l, 0, 0), v(&l, 1, 0)], ["2026-02-31\n", "a\nb"]);
+        assert!(e.bytes(&l).is_ok());
     }
     /// The encoding is guessed by the start of the file, that may have no accents.
     #[test]
