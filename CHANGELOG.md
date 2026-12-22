@@ -24,6 +24,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   lists and tables, cursor and arrows in visual order in RustyWriter; right-to-left sheets in RustyCalc and paragraphs in RustyImpress and RustyDraw; kept in DOCX, ODF, XLSX and PPTX, and searchable in PDF.
 - RustyCalc: insert sheets from another file, duplicated sheets keep their charts, images and notes, show or hide grid lines, headers and zeros,
   value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
+- RustyCalc: format part of the text of a cell (font, size, color, bold, italic, underline, strikethrough, superscript, subscript) while editing it,
+  in the cell or in the input line; kept in XLSX, ODS and HTML copy and paste, and by find and replace.
 
 ### RustyWriter
 - RTF export keeps headers and footers (first and even pages too), inline and floating pictures, shapes and text boxes,

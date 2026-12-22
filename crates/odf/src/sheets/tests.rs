@@ -1010,3 +1010,38 @@ fn right_to_left_sheet_survives_ods() {
     let back = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
     assert!(back.sheets[0].rtl && !back.sheets[1].rtl);
 }
+
+#[test]
+fn letters_of_a_part_survive_ods() {
+    use spreadsheet::rich::{Rich, Typed};
+    use spreadsheet::Restyle as Rs;
+    let b = spreadsheet::blank::template("Hoja1").write().unwrap();
+    let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::new(b, false).unwrap();
+    e.style(&mut l, 0, spreadsheet::Range::single(0, 0), &|_, _| vec![Rs::Bold(true), Rs::Font("Arial".into()), Rs::Size(12.)]).unwrap();
+    let base = e.cell_letters(&l, 0, 0, 0).unwrap();
+    let mut r = Rich::new("H2O  <a> & ñ\nm2", base);
+    r.format(1, 2, &[Rs::Position(-1)]);
+    r.format(5, 8, &[Rs::Bold(false), Rs::Italic(true), Rs::Color(Some(0x00AA00)), Rs::Size(18.), Rs::Font("Times New Roman".into())]);
+    r.format(11, 13, &[Rs::Underline(true), Rs::Strike(true)]);
+    r.format(15, 16, &[Rs::Position(1)]);
+    e.write_rich(&mut l, 0, vec![(0, 0, Typed::Rich(r))]).unwrap();
+    let seen = |l: &Workbook| -> Vec<(String, String, f32, [bool; 4], Option<u32>, i8)> {
+        let x = l.sheets[0].cell(0, 0).unwrap();
+        let (t, r) = (l.raw(&l.sheets[0], x), l.rich_runs(x).unwrap());
+        r.iter()
+            .enumerate()
+            .map(|(i, k)| {
+                // Without its own letters, those of the cell.
+                let f = if k.font.is_own() { l.styles.font(l.styles.style(x.style)) } else { &k.font };
+                let s = &t[k.begin..r.get(i + 1).map_or(t.len(), |x| x.begin)];
+                (s.to_string(), f.name.clone(), f.size, [f.bold, f.italic, f.underline, f.strike], f.color, f.position)
+            })
+            .collect()
+    };
+    let want = seen(&l);
+    assert_eq!(want.len(), 8, "{want:?}");
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let back = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    assert_eq!(seen(&back), want);
+}

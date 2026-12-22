@@ -25,6 +25,8 @@ pub(in super::super) const UNDERLINE: u8 = 12;
 struct Character {
     now: Letters,
     before: Letters,
+    /// Letters of a cell, which have fewer formats.
+    cell: bool,
 }
 
 fn points(v: f32) -> String {
@@ -35,7 +37,7 @@ impl App {
     pub(super) fn open_letters(&mut self) {
         let Some(l) = self.letters_now() else { return self.notify("Pon el cursor en el texto del documento") };
         let fields = vec![(FONT, l.font.clone()), (SIZE, picker::size_text(l.size)), (SPACING, points(l.spacing)), (RAISE, points(l.raise.unwrap_or(0.)))];
-        self.open_dialog(Box::new(Character { now: l.clone(), before: l }), fields, FONT);
+        self.open_dialog(Box::new(Character { now: l.clone(), before: l, cell: matches!(self.view(), Some(View::Sheet(_))) }), fields, FONT);
     }
 }
 
@@ -77,6 +79,15 @@ impl Content for Character {
         if l.raise.is_some() {
             position.extend([tag("Elevar (pt)"), Control::TextField { id: RAISE, width: 60. }]);
         }
+        if self.cell {
+            return vec![
+                vec![tag("Fuente"), Control::Combo { id: FONT, width: 250., kind: picker::Kind::Font }, tag("Tamaño"), Control::Combo { id: SIZE, width: 76., kind: picker::Kind::Size }],
+                vec![check(10, "Negrita", l.bold), check(11, "Cursiva", l.italic), check(20, "Subrayado", l.underline.is_some()), check(21, "Tachado", l.strike > 0)],
+                vec![tag("Color"), Control::Color { id: 18, color: l.color }],
+                position,
+                vec![Control::Sample(Box::new(self.result(d)))],
+            ];
+        }
         let mut style = vec![check(10, "Negrita", l.bold), check(11, "Cursiva", l.italic)];
         if let Some(h) = l.hidden {
             style.push(check(17, "Oculto", h));
@@ -97,6 +108,8 @@ impl Content for Character {
         match a {
             Act::Toggle(10) => l.bold = !l.bold,
             Act::Toggle(11) => l.italic = !l.italic,
+            Act::Toggle(20) => l.underline = if l.underline.is_some() { None } else { Some(Underline::Simple) },
+            Act::Toggle(21) => l.strike = (l.strike == 0) as u8,
             Act::Toggle(17) => l.hidden = l.hidden.map(|h| !h),
             Act::Choose(UNDERLINE, i) => l.underline = UNDERLINES[i as usize % UNDERLINES.len()].1,
             Act::Choose(14, i) => l.strike = i.min(2) as u8,
