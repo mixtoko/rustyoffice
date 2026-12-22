@@ -34,6 +34,8 @@ struct Char {
     bold: bool,
     italic: bool,
     scale: f32,
+    /// Position of its run among the paragraph's children.
+    run: u32,
 }
 impl Char {
     fn info(&self) -> GlyphInfo {
@@ -220,6 +222,7 @@ impl Slide<'_, '_> {
             spacing: attr("spc").and_then(|s| s.parse::<f32>().ok()).filter(|s| s.is_finite()).map_or(0., |s| (s / 100.).clamp(-200., 200.)) * scale,
             background: r.and_then(|r| r.child("highlight")).and_then(|h| self.theme.color_dml(h)),
             link,
+            run: 0,
         }
     }
 
@@ -235,7 +238,7 @@ impl Slide<'_, '_> {
         let mut pieces = vec![];
         let edit = self.m.edit;
         let mut logical = String::new();
-        for r in &p.children {
+        for (ri, r) in p.children.iter().enumerate() {
             let rpr = r.child("rPr");
             // What counts for the cursor, which is not always what is shown.
             let base = logical.len();
@@ -269,7 +272,8 @@ impl Slide<'_, '_> {
             if t.is_empty() {
                 continue;
             }
-            let l = self.letter(rpr, h, &lvl, own_items, scale.0);
+            let mut l = self.letter(rpr, h, &lvl, own_items, scale.0);
+            l.run = ri as u32;
             // Which letters are drawn as small capitals.
             let mut low: Vec<bool> = vec![];
             if l.caps == 2 {
@@ -434,6 +438,45 @@ impl Slide<'_, '_> {
             q.is_blank = Some(final_);
         }
         q
+    }
+
+    /// The text of a fontwork shape, line by line, without wrapping: each piece shaped, with its
+    /// size, colour and where it comes from (paragraph and run), and the alignment of the first
+    /// paragraph (0 left, 0.5 centre, 1 right).
+    pub(crate) fn fontwork_lines(&mut self, tx: &Node, h: &Inheritance) -> (Vec<Vec<crate::fontwork::Piece>>, f32) {
+        let mut counts = [0; 9];
+        let mut o: Vec<Vec<crate::fontwork::Piece>> = vec![];
+        let mut align = None;
+        let mut chars = 0;
+        for (k, p) in tx.all_items("p").enumerate().take(render::fontwork::MAX_LINES) {
+            let q = self.paragraph(p, h, &mut counts, fit_scale(&h.bodies).0, 1e6);
+            align.get_or_insert(match q.align {
+                0 => 0.,
+                2 => 1.,
+                _ => 0.5,
+            });
+            let mut line = vec![];
+            for x in &q.pieces {
+                match x {
+                    Piece::Word { letter, text, .. } if chars < render::fontwork::MAX_CHARS => {
+                        chars += text.len();
+                        let l = &q.letters[*letter];
+                        let shape = self.m.fonts.shape_text(&l.face, text);
+                        line.push(crate::fontwork::Piece { shape, size: l.size, color: l.color, para: k, run: l.run });
+                    }
+                    Piece::Tab => {
+                        if let Some(l) = q.letters.first() {
+                            let shape = self.m.fonts.shape_text(&l.face, " ");
+                            line.push(crate::fontwork::Piece { shape, size: l.size, color: l.color, para: k, run: l.run });
+                        }
+                    }
+                    Piece::Break => o.push(std::mem::take(&mut line)),
+                    _ => {}
+                }
+            }
+            o.push(line);
+        }
+        (o, align.unwrap_or(0.5))
     }
 
     /// Places the text in its box. Returns the height it takes.
