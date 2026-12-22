@@ -35,6 +35,9 @@ mod print_win;
 #[cfg(any(windows, clip_check))]
 #[path = "platform/shell_win.rs"]
 mod shell_win;
+#[cfg(any(windows, clip_check, test))]
+#[path = "platform/sound_win.rs"]
+pub mod sound_win;
 #[cfg(any(target_os = "macos", clip_check))]
 #[path = "platform/app_mac.rs"]
 mod app_mac;

@@ -176,6 +176,7 @@ fn hostile(slides: usize, prepare: impl Fn(&mut Editor, usize)) -> (Bench, Arc<s
 fn put(e: &mut Editor, i: usize, n: usize, ext: &str, play: &MediaPlay) {
     let (mut data, mime) = match ext {
         "mid" => (b"MThd".to_vec(), "audio/midi"),
+        "mp3" => (b"ID3\x04".to_vec(), "audio/mpeg"),
         "wav" => (b"RIFF\x24\x00\x00\x00WAVEfmt ".to_vec(), "audio/wav"),
         _ => (FILM.to_vec(), "video/mp4"),
     };
@@ -188,10 +189,13 @@ fn run(b: &mut Bench, d: Duration) -> usize {
     let t = Instant::now();
     let mut n = 0;
     let mut px = vec![0; 160 * 90];
-    while t.elapsed() < d {
+    let mut frames = 0;
+    // Also some frames, however slow the machine is.
+    while t.elapsed() < d || frames < 20 {
+        frames += 1;
         b.app.paint_show(&mut Canvas::new(&mut px, 160, 90), 160, 90, 1.);
         n += opened(b).len();
-        std::thread::sleep(Duration::from_millis(1));
+        std::thread::sleep(Duration::from_millis(5));
     }
     n
 }
@@ -251,4 +255,17 @@ fn the_same_sound_many_times_at_once_is_once() {
     let a = Animation { id: 7, effect: Effect::Media(Call::Play), output: false, start: Start::AfterPrevious, phase: 0, ini_ms: 0, dur_ms: 1, para: None, node: 0 };
     m.ask(0, &vec![a; 500]);
     assert_eq!((m.due.len(), m.excess), (1, false));
+}
+/// Windows only lets the thread that started a sound close it.
+#[test]
+fn a_sound_is_closed_by_its_own_thread() {
+    let (mut b, fake) = hostile(1, |e, i| ["wav", "mid", "mp3"].iter().enumerate().for_each(|(n, x)| put(e, i, n, x, &AUTO)));
+    run(&mut b, Duration::from_millis(300));
+    // The first two have ended; the last one is stopped with the show.
+    b.app.show = None;
+    let t = Instant::now();
+    while fake.closed.load(Relaxed) < 3 && t.elapsed().as_secs() < 20 {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!((fake.started.load(Relaxed), fake.closed.load(Relaxed)), (3, 3));
 }
