@@ -15,6 +15,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - An index takes the place of the empty paragraph it is asked for in.
 - After a page break at the end of a paragraph, the cursor is shown on the page where typing goes.
 - The handles of a selected object are no longer drawn over dialogs.
+### RustyDraw
+- Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
+  with the real size of every page instead of the largest one for all.
 
 ## [0.4.0-alpha] - 2026-12-22
 

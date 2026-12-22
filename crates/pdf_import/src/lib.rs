@@ -34,8 +34,6 @@ pub use file::MAX_FILE;
 const MAX_PAGES: usize = 20_000;
 /// Longest side of a page of a drawing, in points (56 inches, what the slide engine takes).
 const MAX_SIDE: f64 = 4032.;
-/// Pages that differ by less than this are of the same size: 1 mm.
-const SAME_SIZE: f64 = 72. / 25.4;
 
 #[derive(Debug, PartialEq)]
 pub enum Error {
@@ -189,21 +187,6 @@ impl Document {
         Some(if p.rotate % 180 == 0 { (w, h) } else { (h, w) })
     }
 
-    /// The size of the drawing, which has only one for all its pages: the largest width and the
-    /// largest height of the document, so that no page is cut or scaled. Pages longer than a
-    /// drawing can be do not count, unless there are no others. Also whether some page is of
-    /// another size, and whether some page does not fit.
-    fn sheet(&self) -> ((f64, f64), bool, bool) {
-        let sizes = || (0..self.pages.len()).filter_map(|i| self.page_size(i));
-        let fits = |s: &(f64, f64)| s.0 <= MAX_SIDE && s.1 <= MAX_SIDE;
-        let Some(size) = sizes().filter(fits).reduce(|a, b| (a.0.max(b.0), a.1.max(b.1))) else {
-            let first = self.page_size(0);
-            return (first.map_or((612., 792.), |s| (s.0.min(MAX_SIDE), s.1.min(MAX_SIDE))), false, first.is_some());
-        };
-        let differ = sizes().filter(fits).any(|s| size.0 - s.0 > SAME_SIZE || size.1 - s.1 > SAME_SIZE);
-        (size, differ, !sizes().all(|s| fits(&s)))
-    }
-
     /// The items of page `i`, in points from its top left corner, and what was left out.
     fn items(&self, i: usize, embed: &std::cell::RefCell<embed::Embed>) -> (Vec<Item>, Vec<&'static str>) {
         let Some(p) = self.pages.get(i) else { return (vec![], vec![]) };
@@ -288,14 +271,6 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
     if doc.file.rebuilt {
         warn("el PDF estaba dañado y se ha leído como se ha podido");
     }
-    // Of the whole document: its first page, shown before the others are read, does not change.
-    let (sheet, differ, oversize) = doc.sheet();
-    if differ {
-        warn("las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor");
-    }
-    if oversize {
-        warn("alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera");
-    }
     let end = pages.end.min(doc.page_count());
     if doc.pages_cut {
         warn(TOO_MUCH);
@@ -309,7 +284,10 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
             warn(TOO_MUCH);
             break;
         }
-        let size = doc.page_size(i).unwrap_or(sheet);
+        let size = doc.page_size(i).unwrap_or((612., 792.));
+        if size.0 > MAX_SIDE || size.1 > MAX_SIDE {
+            warn("alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera");
+        }
         let (items, notes) = doc.items(i, &embed);
         for n in notes {
             warn(match n {
@@ -337,7 +315,7 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         // Nobody will read it.
         return Converted { odg: vec![], warnings };
     }
-    Converted { odg: w.finish(sheet, embed.into_inner().finish(&doc.file)), warnings }
+    Converted { odg: w.finish(embed.into_inner().finish(&doc.file)), warnings }
 }
 
 /// A whole PDF file as an ODG drawing.

@@ -260,7 +260,6 @@ no es una presentación ni un dibujo	to nie jest prezentacja ani rysunek
 la forma «{}» se ve como un rectángulo	kształt „{}” jest wyświetlany jako prostokąt
 el tamaño de la página no cabe en el motor y se ha ajustado	rozmiar strony wykracza poza zakres i został dostosowany
 solo se convierten las primeras 5000 diapositivas	przekształcanych jest tylko pierwsze 5000 slajdów
-las páginas con otro tamaño usan el de la primera	strony o innym rozmiarze używają rozmiaru pierwszej
 algunas animaciones se cambian por la más parecida	niektóre animacje są zastępowane najbardziej podobnymi
 hay demasiadas formas en una diapositiva	na slajdzie jest za dużo kształtów
 los objetos 3D no se convierten	obiekty 3D nie są przekształcane
@@ -822,7 +821,6 @@ el PDF estaba dañado y se ha leído como se ha podido	plik PDF był uszkodzony 
 el PDF está dañado: {}	plik PDF jest uszkodzony: {}
 el PDF está protegido con contraseña	plik PDF jest chroniony hasłem
 el PDF usa algo que no se puede leer: {}	plik PDF używa czegoś, czego nie można odczytać: {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	strony pliku PDF mają różne rozmiary i wszystkim nadano największy z nich
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	niektóre strony pliku PDF są większe, niż dopuszcza rysunek, i nie mieszczą się w całości
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	niektóre litery pliku PDF są wyświetlane zainstalowaną czcionką zamiast własnej
 algunos degradados y tramas del PDF se convierten en colores lisos	niektóre gradienty i desenie pliku PDF są zamieniane na jednolite kolory

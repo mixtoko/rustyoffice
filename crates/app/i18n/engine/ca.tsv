@@ -266,7 +266,6 @@ no es una presentación ni un dibujo	no és una presentació ni un dibuix
 la forma «{}» se ve como un rectángulo	la forma «{}» es veu com un rectangle
 el tamaño de la página no cabe en el motor y se ha ajustado	la mida de la pàgina està fora de límits i s'ha ajustat
 solo se convierten las primeras 5000 diapositivas	només es converteixen les primeres 5000 diapositives
-las páginas con otro tamaño usan el de la primera	les pàgines amb una altra mida fan servir la de la primera
 algunas animaciones se cambian por la más parecida	algunes animacions es canvien per la més semblant
 hay demasiadas formas en una diapositiva	hi ha massa formes en una diapositiva
 los objetos 3D no se convierten	els objectes 3D no es converteixen
@@ -840,7 +839,6 @@ el PDF estaba dañado y se ha leído como se ha podido	el PDF estava malmès i s
 el PDF está dañado: {}	el PDF està malmès: {}
 el PDF está protegido con contraseña	el PDF està protegit amb contrasenya
 el PDF usa algo que no se puede leer: {}	el PDF fa servir una cosa que no es pot llegir: {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	les pàgines del PDF són de mides diferents i s’han posat totes en la més gran
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	alguna pàgina del PDF és més gran del que admet un dibuix i no hi cap sencera
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	algunes lletres del PDF es veuen amb un tipus de lletra instal·lat en lloc del seu
 algunos degradados y tramas del PDF se convierten en colores lisos	alguns degradats i trames del PDF es converteixen en colors llisos
