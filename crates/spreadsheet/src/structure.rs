@@ -29,11 +29,13 @@ pub(crate) enum Op {
     /// Inserts one row before each of these rows, in one pass: the same as one insertion
     /// per position from the bottom up. Sorted; a repeated position inserts that many rows.
     Rows(Vec<u32>),
+    /// Removes these rows, in one pass. Sorted, each one once.
+    Gone(Vec<u32>),
 }
 impl Op {
     /// Moves rows or columns of its own sheet.
     fn moves(&self) -> bool {
-        matches!(self, Op::Shift { .. } | Op::Rows(_))
+        matches!(self, Op::Shift { .. } | Op::Rows(_) | Op::Gone(_))
     }
     /// Moves some cells of its own sheet and what hangs from them.
     pub(crate) fn areas(&self) -> bool {
@@ -101,6 +103,11 @@ fn after_rows(v: &[u32], x: u32) -> u32 {
     x.saturating_add(v.partition_point(|p| *p <= x) as u32).min(MAX_ROWS - 1)
 }
 
+/// How many rows above `x` stay when those of `v` go: where it ends up, or what is after it.
+fn without_rows(v: &[u32], x: u32) -> u32 {
+    x - v.partition_point(|p| *p < x) as u32
+}
+
 /// Where a span ends up after inserting or removing. `None` if it disappears.
 fn run(a: u32, b: u32, en: u32, n: i64, max: u32) -> Option<(u32, u32)> {
     if n > 0 {
@@ -129,7 +136,11 @@ pub(crate) fn move_range(r: Range, op: &Op) -> Option<Range> {
         Op::Shift { axis: Axis2::Rows, en, n } => run(r.f0, r.f1, *en, *n, MAX_ROWS).map(|(f0, f1)| Range { f0, f1, ..r }),
         Op::Shift { en, n, .. } => run(r.c0, r.c1, *en, *n, MAX_COLS).map(|(c0, c1)| Range { c0, c1, ..r }),
         // A whole column stays whole.
-        Op::Rows(_) if r.f0 == 0 && r.f1 == MAX_ROWS - 1 => Some(r),
+        Op::Rows(_) | Op::Gone(_) if r.f0 == 0 && r.f1 == MAX_ROWS - 1 => Some(r),
+        Op::Gone(v) => {
+            let (a, b) = (without_rows(v, r.f0), without_rows(v, r.f1 + 1));
+            (a < b).then(|| Range { f0: a, f1: b - 1, ..r })
+        }
         Op::Rows(v) => Some(Range { f0: after_rows(v, r.f0), f1: after_rows(v, r.f1), ..r }),
         Op::Move { de, df, dc, .. } if inside(r, *de) => Some(moved(r, *df, *dc)),
         Op::Cells { axis, band, en, n } if inside(r, Op::strip(*axis, *band)) => move_range(r, &Op::Shift { axis: *axis, en: *en, n: *n }),
@@ -270,6 +281,19 @@ pub(crate) fn request_calc(q: &mut Package, workbook: &str) -> Result<(), Error>
     })
 }
 
+/// Formulas whose result depends on where the cells are.
+fn looks_at_places(l: &Workbook) -> Vec<Pos> {
+    let mut v = vec![];
+    for (j, h) in l.sheets.iter().enumerate() {
+        for (f, c, _) in &h.formulas {
+            let t = h.formula(*f, *c as u32).unwrap_or_default().to_uppercase();
+            if ["ROW", "COLUMN", "OFFSET", "INDIRECT", "COUNTBLANK", "CELL(", "ADDRESS", "COUNTIF"].iter().any(|x| t.contains(x)) {
+                v.push((j, *f, *c as u32));
+            }
+        }
+    }
+    v
+}
 fn has_formula(e: &Elem) -> bool {
     matches!(e.local(), "f" | "formula" | "formula1" | "formula2" | "definedName" | "calculatedColumnFormula" | "totalsRowFormula") && e.elems().next().is_none()
 }
@@ -291,12 +315,19 @@ fn fix_rule(e: &mut Elem, sheet: &str, op: &Op) {
         Op::Shift { en, n, .. } | Op::Cells { en, n, .. } if *n < 0 => Some((*en as i64 - n) as u32),
         _ => None,
     };
+    let stays = |f: u32| match op {
+        Op::Gone(v) => {
+            let k = v.partition_point(|p| *p < f);
+            Some(f + v[k..].iter().enumerate().take_while(|(n, p)| **p == f + *n as u32).count() as u32)
+        }
+        _ => None,
+    };
     let from: Vec<((u32, u32), (u32, u32))> = old
         .iter()
         .take(100)
         .flat_map(|r| {
             let r = *r;
-            let rows = [Some(r.f0), after, Some(r.f1)];
+            let rows = [Some(r.f0), after.or_else(|| stays(r.f0)), Some(r.f1)];
             let cols = [Some(r.c0), after, Some(r.c1)];
             rows.into_iter().flatten().flat_map(move |f| cols.into_iter().flatten().map(move |c| (f, c))).filter(move |p| r.contains(p.0, p.1))
         })
@@ -408,6 +439,12 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
                 let Some(i) = b.attr("id").and_then(|i| i.parse::<u32>().ok()) else { continue };
                 b.set_attr("id", &after_rows(v, i).to_string());
             }
+        }
+    }
+    if let (true, Op::Gone(v), true) = (custom, op, e.is("rowBreaks")) {
+        for b in e.elems_mut() {
+            let Some(i) = b.attr("id").and_then(|i| i.parse::<u32>().ok()) else { continue };
+            b.set_attr("id", &without_rows(v, i).to_string());
         }
     }
     for h in e.elems_mut() {
@@ -672,7 +709,10 @@ impl Editor {
             let rows = *axis == Axis2::Rows;
             let move_to = |x: u32| {
                 let r = if rows { Range { f0: x, f1: x, c0: 0, c1: 0 } } else { Range { f0: 0, f1: 0, c0: x, c1: x } };
-                move_range(r, op).map(|r| if rows { r.f0 } else { r.c0 })
+                match (move_range(r, op), op) {
+                    (None, Op::Gone(v)) => Some(without_rows(v, x)),
+                    (r, _) => r.map(|r| if rows { r.f0 } else { r.c0 }),
+                }
             };
             let en = match op {
                 Op::Shift { en, .. } => en,
@@ -737,20 +777,65 @@ impl Editor {
         if !h.has_filtered(f0, f0 + n - 1) {
             return self.insert(l, i, Axis2::Rows, f0, -(n as i64));
         }
-        let mut v: Vec<(u32, u32)> = vec![];
-        for f in (f0..f0 + n).filter(|f| !h.filtered(*f)) {
-            match v.last_mut() {
-                Some(t) if t.0 + t.1 == f => t.1 += 1,
-                _ => v.push((f, 1)),
+        self.remove_rows_at(l, i, (f0..f0 + n).filter(|f| !h.filtered(*f)).collect())
+    }
+    /// Removes these rows (sorted) as one step and in a single pass over the book.
+    pub(crate) fn remove_rows_at(&mut self, l: &mut Workbook, i: usize, gone: Vec<u32>) -> R<()> {
+        if self.is_csv() {
+            return Err("En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel".into());
+        }
+        let (Some(&first), Some(&last)) = (gone.first(), gone.last()) else { return Ok(()) };
+        if (last - first) as usize + 1 == gone.len() {
+            return self.insert(l, i, Axis2::Rows, first, -(gone.len() as i64));
+        }
+        let h = l.sheets[i].clone();
+        crate::protection::allowed(&h, crate::protection::Permission::DeleteRows)?;
+        let is_gone = |f: u32| gone.binary_search(&f).is_ok();
+        let focus = Range { f0: first, c0: 0, f1: last, c1: MAX_COLS - 1 };
+        if h.protected && h.in_range(focus).any(|(f, c)| is_gone(f) && (c.kind != crate::Kind::Blank || c.formula) && !l.styles.style(c.style).unlocked) {
+            return Err("La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría".into());
+        }
+        let another = |what: &str| Err(format!("{what}: esta operación no se puede hacer aquí"));
+        if h.pivots.iter().any(|r| r.f1 >= first) {
+            return another("Movería una tabla dinámica");
+        }
+        // How many of the rows from `a` to `b` go.
+        let count = |a: u32, b: u32| gone.partition_point(|p| *p <= b).saturating_sub(gone.partition_point(|p| *p < a)) as u32;
+        let cut = |r: &Range| (1..=r.f1 - r.f0).contains(&count(r.f0, r.f1));
+        if h.arrays.wide().any(|a| !a.is_dynamic() && cut(&a.range)) {
+            return another("Cortaría una fórmula matricial");
+        }
+        for t in h.tables.iter() {
+            let r = &t.range;
+            let data = (r.f0 + t.header as u32, r.f1.saturating_sub(t.totals as u32));
+            if t.header && is_gone(r.f0) || t.totals && is_gone(r.f1) || cut(r) && data.0 <= data.1 && count(data.0, data.1) > data.1 - data.0 {
+                return another("Rompería una tabla");
             }
         }
-        if v.len() > 50 {
-            return Err("Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro".into());
+        if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "ctrlProp" | "queryTable")) {
+            return another("La hoja tiene controles u objetos incrustados");
         }
-        let (Some(a), Some(b)) = (v.first().copied(), v.last().copied()) else { return Ok(()) };
-        self.whole(l, (i, Range { f0: a.0, c0: 0, f1: b.0 + b.1 - 1, c1: MAX_COLS - 1 }), |s, l| {
-            // All together is a single step.
-            s.unrecorded(|s| v.iter().rev().try_for_each(|(f, n)| s.insert(l, i, Axis2::Rows, *f, -(*n as i64))))
+        self.whole(l, (i, focus), |s, l| {
+            let g = s.take_graph(l);
+            let mut start: Vec<Pos> = s.fold_arrays(l, i, &cut);
+            let mut what: BTreeSet<Pos> = start.iter().copied().collect();
+            start.extend(h.in_range(focus).filter(|x| is_gone(x.0)).map(|(f, c)| (i, f, c.col as u32)));
+            for p in looks_at_places(l) {
+                start.push(p);
+                what.insert(p);
+            }
+            what.extend(g.affected(l, &start));
+            let op = Op::Gone(gone.clone());
+            s.operate(l, i, &op)?;
+            s.write_cut()?;
+            s.reread(l)?;
+            let what: Vec<Pos> = what
+                .into_iter()
+                .filter_map(|(j, f, c)| if j == i { move_range(Range::single(f, c), &op).map(|r| (j, r.f0, r.c0)) } else { Some((j, f, c)) })
+                .filter(|p| l.sheets[p.0].cell(p.1, p.2).is_some_and(|c| c.formula))
+                .collect();
+            s.recompute(l, &what, &mut vec![]);
+            Ok(())
         })
     }
     /// Inserts (positive `n`) or deletes rows or columns.
@@ -820,14 +905,9 @@ impl Editor {
             if n < 0 {
                 start.extend(h.in_range(focus).map(|(f, c)| (i, f, c.col as u32)));
             }
-            for (j, h) in l.sheets.iter().enumerate() {
-                for (f, c, _) in &h.formulas {
-                    let t = h.formula(*f, *c as u32).unwrap_or_default().to_uppercase();
-                    if ["ROW", "COLUMN", "OFFSET", "INDIRECT", "COUNTBLANK", "CELL(", "ADDRESS", "COUNTIF"].iter().any(|x| t.contains(x)) {
-                        start.push((j, *f, *c as u32));
-                        what.insert((j, *f, *c as u32));
-                    }
-                }
+            for p in looks_at_places(l) {
+                start.push(p);
+                what.insert(p);
             }
             what.extend(g.affected(l, &start));
             let run = |s: &mut Editor, l: &mut Workbook| {
@@ -878,14 +958,7 @@ impl Editor {
         let op = Op::Rows(pos);
         // Formulas that look at positions get a new result, and so does whatever uses them.
         let mut start: Vec<Pos> = folded;
-        for (j, h) in l.sheets.iter().enumerate() {
-            for (f, c, _) in &h.formulas {
-                let t = h.formula(*f, *c as u32).unwrap_or_default().to_uppercase();
-                if ["ROW", "COLUMN", "OFFSET", "INDIRECT", "COUNTBLANK", "CELL(", "ADDRESS", "COUNTIF"].iter().any(|x| t.contains(x)) {
-                    start.push((j, *f, *c as u32));
-                }
-            }
-        }
+        start.extend(looks_at_places(l));
         let mut what: BTreeSet<Pos> = start.iter().copied().collect();
         if !start.is_empty() {
             let g = self.take_graph(l);
@@ -1125,6 +1198,12 @@ mod tests {
             }
             let together = fix(f, true, "Hoja 1", &Op::Rows(pos.clone())).unwrap_or_else(|| f.into());
             assert_eq!(together, one, "{f}");
+        }
+        // The same when they go.
+        let gone = vec![1, 3, 4, 7, 12];
+        for f in ["A1+A2+$B$4+C8:D13", "SUM(A2:A12)+SUM($A$4:A7)+A14", "SUM(A:A)+SUM(2:9)+Otra!A5", "'Hoja 1'!A11*SUM(A4:A5)", "SUM(A1:A3)+SUM(A6:A13)"] {
+            let one = gone.iter().rev().fold(f.to_string(), |t, p| row(&t, *p, -1));
+            assert_eq!(fix(f, true, "Hoja 1", &Op::Gone(gone.clone())).unwrap_or_else(|| f.into()), one, "{f}");
         }
         assert_eq!(after_rows(&pos, 0), 0);
         assert_eq!((after_rows(&pos, 2), after_rows(&pos, 3)), (3, 6));

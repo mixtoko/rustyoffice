@@ -393,6 +393,8 @@ enum Action {
     Sort(bool),
     /// Already answered: the whole table or only the selection.
     SortNow(bool, bool),
+    /// Already answered: merges with all the texts together, or only with the first.
+    MergeNow(bool),
     /// Turns the filter on or off.
     Filter,
     FilterMenu(u32),

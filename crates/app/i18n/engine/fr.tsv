@@ -573,7 +573,6 @@ Grupo de formas	Groupe de formes
 {} no visible	{} non affiché
 Rango no válido	Plage non valide
 Esta hoja tiene notas que RustyOffice no sabe mover	Cette feuille contient des notes que RustyOffice ne sait pas déplacer
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Trop de groupes de lignes séparés : triez d'abord selon cette colonne, ou supprimez le filtre
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	Dans un CSV, on ne peut pas encore insérer ni supprimer de lignes : enregistrez-le au format Excel
 Son demasiadas de una vez	Trop à la fois
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	La feuille est protégée : des cellules verrouillées se trouvent dans ce qui serait supprimé
@@ -976,4 +975,6 @@ Debajo de la lista hay otras cosas: no cabe otro registro	il y a autre chose sou
 la fila ya no está	la ligne n’est plus là
 El número de columnas va de 1 a 100	Le nombre de colonnes va de 1 à 100
 Ese alto no vale para los botones	Cette hauteur ne convient pas aux boutons
+La tabla no tiene subtotales	Le tableau n'a pas de sous-totaux
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Un tableau ne peut pas avoir de sous-totaux : ajoutez-lui une ligne de totaux ou convertissez-le d'abord en plage
 ese título no puede cambiar más de nivel	ce titre ne peut plus changer de niveau

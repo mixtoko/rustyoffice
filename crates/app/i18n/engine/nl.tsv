@@ -562,7 +562,6 @@ Grupo de formas	Groep vormen
 {} no visible	{} niet weergegeven
 Rango no válido	Ongeldig bereik
 Esta hoja tiene notas que RustyOffice no sabe mover	Dit werkblad heeft notities die RustyOffice niet kan verplaatsen
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Te veel losse groepen rijen: sorteer eerst op die kolom, of verwijder het filter
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	In een CSV kunnen nog geen rijen worden ingevoegd of verwijderd: sla het op als Excel
 Son demasiadas de una vez	Te veel tegelijk
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Het werkblad is beveiligd: er zijn beveiligde cellen in wat zou worden verwijderd
@@ -956,4 +955,6 @@ no hay nada marcado para censurar	er is niets gemarkeerd om te censureren
 escribe el texto que hay que censurar	typ de tekst die moet worden gecensureerd
 El número de columnas va de 1 a 100	Het aantal kolommen ligt tussen 1 en 100
 Ese alto no vale para los botones	Die hoogte is niet geldig voor de knoppen
+La tabla no tiene subtotales	De tabel heeft geen subtotalen
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Een tabel kan geen subtotalen hebben: voeg een totaalrij toe of converteer hem eerst naar een bereik
 ese título no puede cambiar más de nivel	die kop kan niet verder van niveau veranderen

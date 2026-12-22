@@ -27,6 +27,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Filter buttons no longer cover the titles of their columns, undo also takes back the column that widened by itself, and
   both axes of scatter and bubble charts write their numbers with the format of the cells.
 
+- Subtotals sort the table first when it needs it, replace the ones there are, can be taken out, and look like their data;
+  any number of filtered rows can be deleted at once, and the columns of a pivot table fit their totals.
+- The print and PDF dialogs fit a sheet to the width of a page or to one page, and turning the paper shares the cells out again.
+- Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
+  columns at once and never writes over something.
 ### RustyWriter
 - F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
 - The header and footer dialogs have three zones of several lines, with fields, and keep the letters there were.
