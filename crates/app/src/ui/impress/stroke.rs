@@ -2,6 +2,7 @@
 //! freehand lines, shapes and text; line style, flips, alignment and snap to grid. Zoom,
 //! rotation and groups are the editor's own (`more`), shared with RustyImpress. A drawing is a presentation-like document whose pages are slides without
 //! placeholders, so pages, undo, saving and printing are the ones RustyImpress has.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use render::Dash;
 use presentation::edit::{Union, DASHES};
@@ -224,7 +225,7 @@ pub(in crate::ui) fn distribute(bboxes: &[(u32, [f32; 4])], horizontal: bool) ->
     }
     let (a, l) = if horizontal { (0, 2) } else { (1, 3) };
     let mut v = bboxes.to_vec();
-    v.sort_by(|p, q| (p.1[a] + p.1[l] / 2.).total_cmp(&(q.1[a] + q.1[l] / 2.)));
+    v.light_sort_by(|p, q| (p.1[a] + p.1[l] / 2.).total_cmp(&(q.1[a] + q.1[l] / 2.)));
     let begin = v[0].1[a];
     let end = v[v.len() - 1].1[a] + v[v.len() - 1].1[l];
     let busy: f32 = v.iter().map(|c| c.1[l]).sum();

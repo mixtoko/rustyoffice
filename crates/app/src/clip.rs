@@ -183,9 +183,7 @@ pub fn to_png(b: &[u8]) -> Option<Vec<u8>> {
     encode_png(&render::image_read::decode(b)?.into_rgba8())
 }
 pub fn encode_png(im: &image::RgbaImage) -> Option<Vec<u8>> {
-    let mut o = vec![];
-    im.write_to(&mut std::io::Cursor::new(&mut o), image::ImageFormat::Png).ok()?;
-    Some(o)
+    render::image_write::png(im, im.width(), im.height(), image::ExtendedColorType::Rgba8)
 }
 
 /// Position right after the size of a PNG, where the resolution goes.

@@ -7,6 +7,10 @@ use winit::keyboard::ModifiersState;
 use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 use winit::window::{Window, WindowAttributes};
 
+#[cfg(all(target_os = "linux", target_env = "gnu", target_pointer_width = "64"))]
+#[path = "relocations.rs"]
+mod relocations;
+
 fn xdg(var: &str, default: &str) -> Option<PathBuf> {
     let d = std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute());
     d.or_else(|| std::env::var_os("HOME").filter(|h| !h.is_empty()).map(|h| PathBuf::from(h).join(default)))
@@ -35,6 +39,8 @@ pub fn at_start() {
     unsafe {
         libc::mallopt(libc::M_ARENA_MAX, 2)
     };
+    #[cfg(all(target_os = "linux", target_env = "gnu", target_pointer_width = "64"))]
+    relocations::let_go();
 }
 /// Before the process ends. Inside an AppImage the files live in a mount that disappears
 /// when the first process ends: the windows it opened must end first.

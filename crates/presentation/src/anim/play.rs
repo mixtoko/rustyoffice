@@ -1,6 +1,7 @@
 //! An effect over time: its behaviours (`p:set`, `p:anim`, `p:animEffect`, `p:animScale`,
 //! `p:animRot`, `p:animMotion`, `p:animClr`) as the state of the shape at a moment. The slide show
 //! plays any effect made of these, also those the editor does not offer.
+use ooxml::light_sort::LightSort as _;
 use super::filter::Filter;
 use super::formula::{Formula, Vars};
 use super::options::{fraction, iterate_of, repeat_of, yes, Repeat, TextBy};
@@ -183,7 +184,7 @@ impl Timeline {
                 t.behaviour(b, color);
             }
         }
-        t.parts.sort_by(|a, b| a.begin.total_cmp(&b.begin));
+        t.parts.light_sort_by(|a, b| a.begin.total_cmp(&b.begin));
         t.sound = c.child("subTnLst").and_then(sound_of);
         t
     }

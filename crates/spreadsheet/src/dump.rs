@@ -1,4 +1,5 @@
 //! Carries the changes of a sheet into its XML, leaving everything else as it was.
+use ooxml::light_sort::LightSort as _;
 use crate::chunks::{attributes, with_attrs, children, split, next, Chunk};
 use crate::{letters, cell_ref, Formula, Sheet, Workbook, Kind, ERRORS, MAX_COLS, MAX_ROWS};
 use ooxml::tree::{escape, Tree, Elem, Child};
@@ -337,7 +338,7 @@ pub(crate) fn columns(a: &mut Tree, pre: &str, c0: u32, c1: u32, width: Option<f
         .elems()
         .filter_map(|c| Some((c.attr("min")?.parse::<u32>().ok()?.checked_sub(1)?, c.attr("max")?.parse::<u32>().ok()?.checked_sub(1)?, c.clone())))
         .collect();
-    v.sort_by_key(|c| c.0);
+    v.light_sort_by_key(|c| c.0);
     let change = |e: &mut Elem| {
         if let Some(w) = width {
             if w > 0. {
@@ -382,7 +383,7 @@ pub(crate) fn columns(a: &mut Tree, pre: &str, c0: u32, c1: u32, width: Option<f
         change(&mut fresh);
         r.push((free, c1, fresh));
     }
-    r.sort_by_key(|c| c.0);
+    r.light_sort_by_key(|c| c.0);
     let default = a.root.child("sheetFormatPr").and_then(|f| f.attr("defaultColWidth")).unwrap_or_else(|| "9.140625".into());
     let children: Vec<Child> = r
         .into_iter()

@@ -8,6 +8,7 @@ pub(crate) mod drawing;
 mod prop;
 mod output;
 
+use ooxml::light_sort::LightSort as _;
 use crate::cfb::Cfb;
 use crate::reading::{u16_, u32_, utf16};
 use crate::ConvResult;
@@ -275,7 +276,7 @@ impl<'a> Doc<'a> {
             }
             self.pieces.push(Piece { cp, end, fc, width, prm: u16_(x, 6) });
         }
-        self.pieces.sort_by_key(|p| p.cp);
+        self.pieces.light_sort_by_key(|p| p.cp);
         let end = self.pieces.last().map_or(0, |p| p.end) as usize;
         // The pieces cover the text from the start; gaps (only in damaged files) cannot make it
         // much longer than the pieces themselves.
@@ -336,8 +337,8 @@ impl<'a> Doc<'a> {
                 }
             }
         }
-        self.chpx.sort_by_key(|x| x.0);
-        self.papx.sort_by_key(|x| x.0);
+        self.chpx.light_sort_by_key(|x| x.0);
+        self.papx.light_sort_by_key(|x| x.0);
     }
 
     fn styles(&mut self, s: &[u8]) {

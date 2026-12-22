@@ -190,17 +190,13 @@ pub(in crate::ui) fn save(m: &Map, path: &Path, quality: u8) -> Result<(), Strin
     write(path, &render::canvas::rgb8(&m.px), m.w, m.h, image::ExtendedColorType::Rgb8, quality)
 }
 fn write(path: &Path, px: &[u8], w: usize, h: usize, kind: image::ExtendedColorType, quality: u8) -> Result<(), String> {
-    use image::ImageEncoder;
     let jpg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg"));
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
-    let r = std::fs::File::create(&tmp).map_err(|e| e.to_string()).and_then(|f| {
-        let mut f = std::io::BufWriter::new(f);
-        let r = if jpg { image::codecs::jpeg::JpegEncoder::new_with_quality(&mut f, quality.clamp(1, 100)).write_image(px, w as u32, h as u32, kind) } else { image::codecs::png::PngEncoder::new(&mut f).write_image(px, w as u32, h as u32, kind) };
-        r.map_err(|e| e.to_string())?;
-        std::io::Write::flush(&mut f).map_err(|e| e.to_string())
-    });
+    let (w, h) = (w as u32, h as u32);
+    let b = if jpg { render::image_write::jpeg(px, w, h, kind, quality.clamp(1, 100)) } else { render::image_write::png(px, w, h, kind) };
+    let r = b.ok_or_else(|| "no se ha podido hacer".to_string()).and_then(|b| std::fs::write(&tmp, b).map_err(|e| e.to_string()));
     r.and_then(|_| std::fs::rename(&tmp, path).map_err(|e| e.to_string())).inspect_err(|_| {
         let _ = std::fs::remove_file(&tmp);
     })

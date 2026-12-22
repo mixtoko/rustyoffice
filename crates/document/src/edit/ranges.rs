@@ -27,7 +27,7 @@ impl Editor {
     fn in_order(&self, v: impl Iterator<Item = Selection>) -> Vec<Selection> {
         let k = |x: TextPos| (self.order.get(&x.p).copied().unwrap_or(0), x.i);
         let mut v: Vec<Selection> = v.filter(|s| s.0 != s.1 && self.exists(s.0) && self.exists(s.1)).map(|s| self.normalized(s)).collect();
-        v.sort_by_key(|s| k(s.0));
+        v.light_sort_by_key(|s| k(s.0));
         let mut o: Vec<Selection> = vec![];
         for s in v {
             match o.last_mut() {

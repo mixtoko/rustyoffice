@@ -1,5 +1,6 @@
 //! More editing on the slide trees: rotation, groups, layouts, table rows and columns, and
 //! finding text. Kept apart from `edit` so each change stays small and on its own.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::text_edit;
 
@@ -261,7 +262,7 @@ impl Editor {
     }
     fn replace_each(&mut self, mut v: Vec<(&Match, String)>, keep: bool, format: &[TextFormat]) -> R<usize> {
         // From the last to the first, so earlier places stay where they were.
-        v.sort_by_key(|(a, _)| std::cmp::Reverse((a.slide, a.body, a.from.p, a.from.i)));
+        v.light_sort_by_key(|(a, _)| std::cmp::Reverse((a.slide, a.body, a.from.p, a.from.i)));
         self.group(|e| {
             for (x, by) in &v {
                 let (mut body, mut until) = (x.body, x.until);

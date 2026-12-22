@@ -55,6 +55,16 @@ impl App {
     }
     /// Runs a change on the workbook and refreshes what is shown.
     pub(super) fn edit<T>(&mut self, f: impl FnOnce(&mut Editor, &mut SheetView) -> Result<T, String>) -> Option<T> {
+        let mut out = None;
+        self.edit_boxed(Box::new(|e, v| {
+            out = Some(f(e, v)?);
+            Ok(())
+        }));
+        out
+    }
+    /// One copy of the code for the many changes there are.
+    #[allow(clippy::type_complexity)]
+    fn edit_boxed(&mut self, f: Box<dyn FnOnce(&mut Editor, &mut SheetView) -> Result<(), String> + '_>) -> Option<()> {
         if !self.can_edit() {
             return None;
         }

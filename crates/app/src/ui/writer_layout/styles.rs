@@ -1,4 +1,5 @@
 //! Styles panel (F11): the document's paragraph and character styles, the ones in use first.
+use ooxml::light_sort::LightSort as _;
 use super::dialog::{chosen_color, pick_color, Dialog, Target, Value};
 use super::*;
 use document::edit::{display_name, StyleProps, ParaFormat, StyleInfo};
@@ -35,7 +36,7 @@ impl App {
         let id = self.layout_tab();
         let mut l = self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.list_styles())).unwrap_or_default();
         // In use first; paragraphs before characters, and then by name.
-        l.sort_by_key(|x| (x.uses == 0 && !x.default, x.character, x.data.name.to_lowercase()));
+        l.light_sort_by_key(|x| (x.uses == 0 && !x.default, x.character, x.data.name.to_lowercase()));
         if let Some(p) = &mut self.writer_layout.styles {
             (p.list, p.tab) = (l, id);
         }

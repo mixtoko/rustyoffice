@@ -7,6 +7,8 @@ use document::edit::{Change, Editor, CharFormat, Clip, Selection, TextPos};
 use document::{Align, RunContent, PropC};
 mod writer_layout;
 pub use writer_layout::{ColumnBorder, NavChanges, ObjectView};
+/// A change of the document: it is given the selection and says the new one.
+pub type Operation<'a> = Box<dyn FnOnce(&mut Editor, Selection) -> Result<Selection, String> + 'a>;
 pub(super) mod merge;
 
 mod equation;
@@ -326,6 +328,10 @@ impl WordView {
 
     /// Makes a change and lays out the pages again.
     pub fn edit(&mut self, f: &mut Fonts, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> Result<(), String> {
+        self.edit_boxed(f, Box::new(op))
+    }
+    /// One copy of the code for the many operations there are.
+    pub fn edit_boxed(&mut self, f: &mut Fonts, op: Operation) -> Result<(), String> {
         let s = self.selection()?;
         let more = self.more_texts();
         let e = self.editing.as_mut().ok_or("sin editor")?;

@@ -119,7 +119,7 @@ impl Editor {
                 (Key { number: how.numeric.then(|| leading_number(&t)).flatten(), text: if how.match_case { t.clone() } else { plain(&low) }, exact: if how.match_case { t } else { low } }, h)
             })
             .collect();
-        v.sort_by(|(a, _), (b, _)| {
+        v.light_sort_by(|(a, _), (b, _)| {
             use std::cmp::Ordering::*;
             let text = || a.text.cmp(&b.text).then_with(|| a.exact.cmp(&b.exact));
             let o = match (a.number, b.number) {

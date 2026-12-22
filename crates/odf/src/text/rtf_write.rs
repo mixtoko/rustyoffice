@@ -2,6 +2,7 @@
 //!
 //! In RTF a paragraph and its text say all their properties, whatever their style is: they are
 //! worked out here from the defaults, the style and what is their own.
+use ooxml::light_sort::LightSort as _;
 use super::model::*;
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -111,7 +112,7 @@ fn over(p: &mut PropP, o: &PropP) {
         (Some(mut a), Some(b)) => {
             a.retain(|x| !b.iter().any(|y| (x.pos - y.pos).abs() < 0.03));
             a.extend(b.iter().cloned());
-            a.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+            a.light_sort_by(|a, b| a.pos.total_cmp(&b.pos));
             Some(a)
         }
         (a, b) => b.clone().or(a),
@@ -560,7 +561,7 @@ impl<'a> RtfWriter<'a> {
         let d = self.d;
         let mut o = String::from("{\\*\\listtable");
         let mut ids: Vec<usize> = self.nums.iter().map(|n| n.list).collect();
-        ids.sort_unstable();
+        ids.light_sort();
         ids.dedup();
         for id in ids {
             let _ = write!(o, "\n{{\\list\\listtemplateid{}", id + 1);

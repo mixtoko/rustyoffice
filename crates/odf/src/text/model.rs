@@ -3,6 +3,7 @@
 //! Each format is read into this model and written from it: that way each format's rules live in
 //! a single place and the round trip can be checked. Measurements in points; colours as `RRGGBB`.
 //! Tab positions count from the page margin, as in Word.
+use ooxml::light_sort::LightSort as _;
 pub use super::typography::{DropCap, LineNumbering};
 
 /// Language of a text that is not checked, in an ODT (`w:noProof` in a DOCX).
@@ -789,7 +790,7 @@ impl Doc {
         let (mut n, mut v) = (0, vec![]);
         self.sections.iter().for_each(|s| walk(&s.blocks, &mut n, &mut v));
         v.retain(|t| !t.is_empty());
-        v.sort_unstable();
+        v.light_sort();
         (n, v)
     }
 }
