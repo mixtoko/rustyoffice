@@ -1033,7 +1033,7 @@ impl App {
                 let p = &mut self.tabs[i];
                 p.conversion = None;
                 p.note = match r {
-                    Ok(f) => match libreoffice::open_external(f.as_os_str()) {
+                    Ok(f) => match crate::outside::open(f.as_os_str()) {
                         Ok(()) => Some("Abierto en el visor de PDF".into()),
                         Err(e) => Some(e),
                     },
