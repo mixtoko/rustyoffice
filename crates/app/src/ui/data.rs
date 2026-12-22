@@ -41,7 +41,11 @@ pub(super) enum DataAction {
     CsvSep(u8),
     CsvOption(u8),
     CsvEncoding,
+    /// The types a column may have, and the one chosen (its place in `ColumnKind::ALL`).
     CsvKind(u16),
+    CsvKindIs(u16, u8),
+    /// Fixed width: a column starts, or no longer does, at that letter of the line.
+    CsvCut(u16),
     CsvOutput,
     // Tools.
     GoalSeek,
@@ -100,7 +104,7 @@ impl App {
             DataAction::Subtotals => self.open_subtotals(),
             DataAction::SFunction | DataAction::SColumn(_) | DataAction::SBy | DataAction::SOption(_) => self.subtotals_action(a),
             DataAction::ImportCsv => return self.request_csv(),
-            DataAction::CsvSep(_) | DataAction::CsvOption(_) | DataAction::CsvEncoding | DataAction::CsvKind(_) => self.csv_action(a),
+            DataAction::CsvSep(_) | DataAction::CsvOption(_) | DataAction::CsvEncoding | DataAction::CsvKind(_) | DataAction::CsvKindIs(..) | DataAction::CsvCut(_) => self.csv_action(a),
             DataAction::CsvOutput => self.output_options(),
             DataAction::GoalSeek => self.open_goal_seek(),
             DataAction::Statistics => self.statistics(),
@@ -186,7 +190,7 @@ impl App {
             }
             Panel::Csv(p) => {
                 p.focus = Some(i);
-                Some(if i == 0 { &mut p.other } else { &mut p.row })
+                Some(p.field(i))
             }
             Panel::GoalSeek(p) => {
                 p.focus = i;

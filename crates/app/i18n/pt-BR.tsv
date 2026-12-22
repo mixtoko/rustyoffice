@@ -306,7 +306,6 @@ Escribe el separador, un solo carácter	Digite o separador, um único caractere
 Juntar separadores	Mesclar delimitadores
 Las hojas se guardarán así como CSV	As planilhas serão salvas assim como CSV
 Opciones al guardar como CSV	Opções ao salvar como CSV
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Clique no título de uma coluna, ou pressione Espaço, para alterar seu tipo. ← → selecionam a coluna.
 Combinar correspondencia	Mala direta
 Combinar correspondencia es para documentos de texto	A mala direta é para documentos de texto
 Combinar correspondencia…	Mala direta…
@@ -1177,4 +1176,21 @@ Solo se han pasado las primeras {} diapositivas	Só foram criados os primeiros {
 no hay dónde dejar el archivo	não há onde colocar o arquivo
 Etiquetas de datos	Rótulos de dados
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A apresentação inicia sozinha vídeos ou sons demais: clique nos que faltarem
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	Ao arrastar uma célula com um deles, os seguintes são escritos.
+Ancho fijo	Largura fixa
+Buscar en todas las hojas (Alt+S)	Procurar em todas as planilhas (Alt+S)
+Columnas en las letras:	Colunas nas letras:
+Editar las listas…	Editar as listas…
+Hojas	Planilhas
+Listas para rellenar	Listas de preenchimento
+Los días y los meses ya están. También sirven para ordenar.	Os dias e os meses já existem. Também servem para classificar.
+Número	Número
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Clique no título de uma coluna para escolher o tipo. Com o teclado, ← → e Espaço.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Clique entre duas letras para pôr ou tirar uma coluna, e no título para escolher o tipo.
+Una lista en cada línea, con sus textos separados por comas:	Uma lista em cada linha, com os textos separados por vírgulas:
+Una lista necesita al menos dos textos: {}	Uma lista precisa de pelo menos dois textos: {}
+Estándar	Padrão
+Fecha (AMD)	Data (AMD)
+Fecha (DMA)	Data (DMA)
+Fecha (MDA)	Data (MDA)
 ese archivo está abierto en otra ventana	esse arquivo está aberto em outra janela

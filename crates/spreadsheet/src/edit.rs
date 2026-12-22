@@ -1435,6 +1435,11 @@ impl Editor {
         }
         v
     }
+    /// The first sheet was filled in from outside: it is written whole when saving.
+    pub(crate) fn made_anew(&mut self) {
+        self.fresh = true;
+        self.fresh_part = self.parts[0].clone();
+    }
     /// Turns what was a CSV into a workbook, with everything that can be done in one. It counts as the same state:
     /// with no changes before, it has none now.
     pub fn to_excel(&mut self, l: &mut Workbook) -> R<()> {
