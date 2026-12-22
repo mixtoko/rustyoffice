@@ -12,6 +12,7 @@ mod brush;
 mod clipboard;
 pub(crate) mod clip_io;
 pub(crate) mod pictures;
+mod drop_files;
 mod common;
 mod gallery;
 mod measures;
@@ -97,6 +98,8 @@ use bar::{op, rule};
 
 pub enum Event {
     Open(Vec<PathBuf>),
+    /// Files dropped on the window, and where, if the system says.
+    Dropped(Vec<PathBuf>, Option<(f32, f32)>),
     Workbook(u64, Workbook),
     Word(u64, Vec<Page>),
     Slides(u64, presentation::Presentation),
@@ -980,6 +983,7 @@ impl App {
                 self.dropping = false;
                 v.into_iter().for_each(|p| self.open(p))
             }
+            Event::Dropped(v, at) => self.dropped(v, at),
             Event::Workbook(id, l) => {
                 let Some(i) = de(&mut self.tabs, id) else { return None };
                 if std::mem::take(&mut self.tabs[i].reloading) {
@@ -1213,7 +1217,7 @@ impl App {
         if self.dropping {
             o.push(Command::Overlay { x: 0., y, w: aw, h: ah - y, color: t.accent, alpha: 0.25 });
             o.extend(render::frame(0., y, aw, ah - y, 3., t.accent));
-            self.label(&mut o, "Suelta para abrir", aw / 2., y + (ah - y) / 2., 20., t.text, true);
+            self.label(&mut o, self.drop_hint(), aw / 2., y + (ah - y) / 2., 20., t.text, true);
         }
         self.paint_pinned_comments(&mut o, t);
         self.paint_validation(&mut o, aw, ah, t);

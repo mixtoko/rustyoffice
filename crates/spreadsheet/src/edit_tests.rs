@@ -595,3 +595,19 @@ fn nothing_comes_out_of_a_wrong_file() {
     std::sync::Arc::make_mut(&mut other.sheets[0]).set_value(3, 3, Value::Num(1.5));
     assert!(e.bytes_and(&other, |_| ()).unwrap_err().contains("D4"));
 }
+
+/// A number too big for a cell was infinite, and then the workbook could not be saved.
+#[test]
+fn a_number_too_big_does_not_stop_saving() {
+    let mut q = crate::blank::template("Hoja1");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let v = ["=1E399", "=-1E399", "={1E399;2}", "=1E300*1E300", "=2*3", "=SUM(A1:A2)", "1E399"];
+    e.write(&mut l, 0, v.iter().enumerate().map(|(f, t)| (f as u32, 0, t.to_string())).collect()).unwrap();
+    let shown = |l: &Workbook| (0..v.len()).map(|f| l.visible(&l.sheets[0], f as u32, 0)).collect::<Vec<_>>();
+    let before = shown(&l);
+    assert_eq!((&before[0], &before[1], &before[4]), (&"#¡NUM!".to_string(), &"#¡NUM!".to_string(), &"6".to_string()));
+    let b = e.bytes(&l).unwrap();
+    let m = Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+    assert_eq!(shown(&m), before);
+}

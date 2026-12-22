@@ -5,6 +5,10 @@ use super::*;
 impl App {
     /// Imports `path` if it is an SVG. Says whether it was one.
     pub(in crate::ui) fn import_svg(&mut self, path: &Path) -> bool {
+        self.import_svg_at(path, None)
+    }
+    /// The same, centred on a point of the slide if it is given.
+    pub(in crate::ui) fn import_svg_at(&mut self, path: &Path, at: Option<(f32, f32)>) -> bool {
         if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg")) {
             return false;
         }
@@ -31,7 +35,7 @@ impl App {
                 let b = shapes.iter().map(|x| x.1).fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, c| [b[0].min(c[0]), b[1].min(c[1]), b[2].max(c[0] + c[2]), b[3].max(c[1] + c[3])]);
                 let (w, h) = ((b[2] - b[0]).max(1.), (b[3] - b[1]).max(1.));
                 let k = (sw * 0.9 / w).min(sh * 0.9 / h).min(1.);
-                let (ox, oy) = ((sw - w * k) / 2., (sh - h * k) / 2.);
+                let [ox, oy, ..] = super::placing::centred([0., 0., w * k, h * k], at.unwrap_or((sw / 2., sh / 2.)), (sw, sh));
                 let bboxes: Vec<(u32, [f32; 4])> = ids.iter().zip(&shapes).map(|(id, (_, c))| (*id, [ox + (c[0] - b[0]) * k, oy + (c[1] - b[1]) * k, c[2] * k, c[3] * k])).collect();
                 e.set_boxes(i, &bboxes)?;
                 Ok(ids)

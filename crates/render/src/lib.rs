@@ -16,6 +16,8 @@ pub mod charts;
 pub mod canvas;
 pub mod image_read;
 pub mod image_write;
+mod jpeg_turn;
+pub mod orientation;
 pub mod sprite;
 
 pub use figure::{Figure, Paint, Stroke};
