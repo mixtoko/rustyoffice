@@ -3709,9 +3709,34 @@ Elige antes una segmentación pulsando en su título	Kies eerst een slicer door 
 El número de columnas va de 1 a 100	Het aantal kolommen ligt tussen 1 en 100
 en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	in PPTX hebben alle dia's dezelfde grootte: andere programma's tonen afwijkende dia's met de grootte van de rest
 Aplicar a	Toepassen op
+En todas las secciones del documento	In alle secties van het document
 Ordenar antes por esa columna	Eerst op die kolom sorteren
 Quitar los subtotales	Subtotalen verwijderen
 Varias de esas celdas tienen datos	Meerdere van die cellen bevatten gegevens
 Al combinarlas queda una sola celda.	Na het samenvoegen blijft er één cel over.
 Dejar solo el primero	Alleen de eerste behouden
 Juntar los textos	Teksten samenvoegen
+Pegar con el diseño de aquí	Plakken met het ontwerp van hier
+Claro 1	Licht 1
+Claro 2	Licht 2
+Oscuro 1	Donker 1
+Oscuro 2	Donker 2
+Énfasis 4	Accent 4
+Énfasis 5	Accent 5
+Énfasis 6	Accent 6
+Hipervínculo visitado	Gevolgde hyperlink
+Colores y fuentes	Kleuren en lettertypen
+Conjunto	Set
+De otra presentación…	Uit een andere presentatie…
+Escribe el nombre de una fuente	Typ de naam van een lettertype
+Fuente de los títulos	Lettertype van titels
+Fuente del texto	Lettertype van tekst
+No se ha aplicado el diseño: {}	Het ontwerp is niet toegepast: {}
+Solo en las {} diapositivas elegidas	Alleen op de {} gekozen dia's
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Ontwerp van de hele presentatie, met kleuren, lettertypen en model
+Diseños de diapositiva…	Diaontwerpen…
+Diseños de diapositiva	Diaontwerpen
+Banda	Band
+Lateral	Zijkant
+Esquina	Hoek
+Noche	Nacht

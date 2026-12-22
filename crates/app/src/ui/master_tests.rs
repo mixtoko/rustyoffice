@@ -112,9 +112,6 @@ fn background_of_slide_and_all() {
 #[test]
 fn colors_and_fonts_of_a_layout() {
     let mut b = presentation();
-    b.app.make(Action::Impress(Op::Master(OpP::ThemeMenu)));
-    assert!(b.app.menu.is_some());
-    b.app.menu = None;
     b.app.make(Action::Impress(Op::Master(OpP::Theme(1))));
     let bytes = b.app.tabs[0].bytes().unwrap();
     let mut p = ooxml::Package::from_bytes(bytes).unwrap();

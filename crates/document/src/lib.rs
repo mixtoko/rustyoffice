@@ -377,6 +377,7 @@ impl Paragraph {
                 RunContent::Tab => "\t",
                 RunContent::LineBreak => "\n",
                 RunContent::PageBreak => "\u{c}",
+                RunContent::ColumnBreak => "\u{b}",
                 _ => "\u{1}",
             })
             .collect()

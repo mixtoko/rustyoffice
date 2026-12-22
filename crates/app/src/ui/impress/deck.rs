@@ -60,6 +60,8 @@ pub(super) fn slide_menu() -> [bar::Choice; 5] {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum FilesFor {
     Slides,
+    /// The design of another presentation.
+    Design,
     Album,
     /// Sheets of another workbook.
     Sheets,
@@ -298,6 +300,7 @@ impl App {
             FilesFor::Link => self.give_dialog(id, Box::new(files[0].clone())),
             FilesFor::Styles => {}
             FilesFor::Slides => self.open_import(&files[0]),
+            FilesFor::Design => self.design_from(&files[0]),
             FilesFor::Album => {
                 let mut pictures = files;
                 pictures.truncate(MAX_PICTURES);
@@ -342,13 +345,15 @@ impl App {
     /// Slides copied here or in another window, after the one in view. `None` if it is not that.
     pub(super) fn paste_slides_from(&mut self, b: &[u8]) -> Option<bool> {
         let b = b.strip_prefix(MAGIC)?;
+        // "Without format": with the design of this presentation.
+        let design = !std::mem::take(&mut self.values_only);
         let r = self.with_slides(|v, _| {
             let at = if v.in_master() { v.num() } else { v.current + 1 };
             let e = v.editor_for_import().ok_or("no se puede editar")?;
             let made = catch_unwind(AssertUnwindSafe(|| {
                 let mut from = Editor::new(b.to_vec())?;
                 let all: Vec<usize> = (0..from.num()).collect();
-                e.import_slides(&mut from, &all, at, true)
+                e.import_slides(&mut from, &all, at, design)
             }))
             .unwrap_or_else(|_| Err("no se ha podido hacer".into()))?;
             v.show_new(made);

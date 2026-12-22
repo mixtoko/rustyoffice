@@ -2,6 +2,7 @@
 use ooxml::light_sort::LightSort as _;
 use super::docx_write::KNOWN;
 use super::dom::xml_escape;
+use super::indents::{Indents, To};
 use super::model::*;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write;
@@ -140,6 +141,9 @@ struct OdtWriter<'a> {
     insertion: Option<u32>,
     /// Width and height of the text area of the page whose headers are being written.
     area: (f32, f32),
+    indents: Indents,
+    /// The style of the paragraphs that name none.
+    standard: Option<String>,
 }
 
 /// How the styles of the numbers of the lists are called, which are not of the document.
@@ -202,8 +206,11 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         labels: 0,
         insertion: None,
         area: (481.9, 728.5),
+        indents: Indents::new(d, To::Odf),
+        standard: None,
     };
     e.assign_names();
+    e.standard = d.styles.iter().find(|s| e.name(&s.id) == "Standard").map(|s| s.id.clone());
     e.find_outline();
     // Pages first: their headers use the automatic styles of styles.xml.
     let mut pages = String::new();
@@ -590,7 +597,13 @@ impl OdtWriter<'_> {
             let _ = write!(o, " fo:background-color=\"#{f}\"");
         }
         if let Some(b) = &p.borders {
-            o.push_str(&borders(b, true));
+            let seen = b.clone().map(|b| b.map(|b| b.filter(|b| !super::typography::unseen(b, p.background.as_deref()))));
+            o.push_str(&borders(&seen, true));
+            for (b, k) in b.iter().zip(["top", "bottom", "left", "right"]) {
+                if let Some(Some(b)) = b.as_ref().map(|b| b.as_ref().filter(|b| super::typography::unseen(b, p.background.as_deref()))) {
+                    let _ = write!(o, " fo:padding-{k}=\"{}\"", pt(b.space));
+                }
+            }
         }
         if let Some(v) = p.rtl {
             let _ = write!(o, " style:writing-mode=\"{}\"", if v { "rl-tb" } else { "lr-tb" });
@@ -634,6 +647,7 @@ impl OdtWriter<'_> {
         if dp.rtl.is_none() && d.sections.iter().any(|s| s.page.rtl) {
             dp.rtl = Some(false);
         }
+        self.indents.base(d, &mut dp);
         let (pa, ph) = self.para_props(&dp, None);
         let tab = d.default_tab.map(|t| format!(" style:tab-stop-distance=\"{}\"", pt(t))).unwrap_or_default();
         let (hp, ht) = super::typography::odt_hyphen_attrs(d);
@@ -672,7 +686,7 @@ impl OdtWriter<'_> {
             }
             o.push('>');
             if s.kind == StyleKind::Paragraph {
-                let (a, h) = self.para_props(&s.pp, None);
+                let (a, h) = self.para_props(&self.indents.style(d, s), None);
                 if !a.is_empty() || !h.is_empty() {
                     let _ = write!(o, "<style:paragraph-properties{a}>{h}</style:paragraph-properties>");
                 }
@@ -976,7 +990,12 @@ impl OdtWriter<'_> {
         let master_page = self.master_page.take();
         let empty = !ins.iter().any(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Field { .. }));
         // A column break takes the place of the page break: the attribute can only appear once.
-        let pp = &if column { PropP { page_break_before: None, ..pp.clone() } } else { pp.clone() };
+        let mut pp = pp.clone();
+        if column {
+            pp.page_break_before = None;
+        }
+        self.indents.paragraph(self.d, &mut pp, p.style.as_deref().or(self.standard.as_deref()), p.list.as_ref());
+        let pp = &pp;
         let (mut a, h) = self.para_props(pp, master_page.as_ref().and_then(|m| m.1));
         if column {
             a.push_str(" fo:break-before=\"column\"");

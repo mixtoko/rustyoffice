@@ -3773,9 +3773,34 @@ Elige antes una segmentación pulsando en su título	Wählen Sie zuerst einen Da
 El número de columnas va de 1 a 100	Die Anzahl der Spalten geht von 1 bis 100
 en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	in PPTX haben alle Folien dieselbe Größe: Andere Programme zeigen abweichende Folien in der Größe der übrigen
 Aplicar a	Anwenden auf
+En todas las secciones del documento	In allen Abschnitten des Dokuments
 Ordenar antes por esa columna	Zuerst nach dieser Spalte sortieren
 Quitar los subtotales	Teilergebnisse entfernen
 Varias de esas celdas tienen datos	Mehrere dieser Zellen enthalten Daten
 Al combinarlas queda una sola celda.	Beim Verbinden bleibt nur eine Zelle übrig.
 Dejar solo el primero	Nur den ersten Wert behalten
 Juntar los textos	Texte zusammenfügen
+Pegar con el diseño de aquí	Mit dem hiesigen Design einfügen
+Claro 1	Hell 1
+Claro 2	Hell 2
+Oscuro 1	Dunkel 1
+Oscuro 2	Dunkel 2
+Énfasis 4	Akzent 4
+Énfasis 5	Akzent 5
+Énfasis 6	Akzent 6
+Hipervínculo visitado	Besuchter Hyperlink
+Colores y fuentes	Farben und Schriftarten
+Conjunto	Satz
+De otra presentación…	Aus einer anderen Präsentation…
+Escribe el nombre de una fuente	Geben Sie den Namen einer Schriftart ein
+Fuente de los títulos	Schriftart für Titel
+Fuente del texto	Schriftart für Text
+No se ha aplicado el diseño: {}	Das Design wurde nicht angewendet: {}
+Solo en las {} diapositivas elegidas	Nur auf den {} ausgewählten Folien
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Design der ganzen Präsentation mit Farben, Schriftarten und Master
+Diseños de diapositiva…	Foliendesigns…
+Diseños de diapositiva	Foliendesigns
+Banda	Band
+Lateral	Seitenleiste
+Esquina	Ecke
+Noche	Nacht

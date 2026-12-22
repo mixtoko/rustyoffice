@@ -103,6 +103,11 @@ impl Editor {
     /// Another layout for a slide: what has content stays; empty placeholders the new layout
     /// does not have go, and those it has that are missing are added empty.
     pub fn change_layout(&mut self, i: usize, k: usize) -> R<()> {
+        self.put_layout(i, k, true)
+    }
+    /// The same; without `complete`, what the slide does not have stays out: a picture may have
+    /// taken the place of its text.
+    pub(super) fn put_layout(&mut self, i: usize, k: usize, complete: bool) -> R<()> {
         let lang = crate::text_language();
         let d = self.layouts.get(k).cloned().ok_or("no existe ese diseño")?;
         let part = self.state.slides.get(i).ok_or("no existe esa diapositiva")?.part.clone();
@@ -144,7 +149,8 @@ impl Editor {
                         used.push(m.0);
                         changes.push((m.0, tp.clone(), idx.clone()));
                     }
-                    None => new_ones.push((tp.clone(), idx.clone())),
+                    None if complete => new_ones.push((tp.clone(), idx.clone())),
+                    None => {}
                 }
             }
             let outside: Vec<u32> = has.iter().filter(|m| !used.contains(&m.0) && !m.3).map(|m| m.0).collect();

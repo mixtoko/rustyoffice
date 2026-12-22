@@ -3773,9 +3773,34 @@ Elige antes una segmentación pulsando en su título	Choisissez d'abord un segme
 El número de columnas va de 1 a 100	Le nombre de colonnes va de 1 à 100
 en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	en PPTX, toutes les diapositives ont la même taille : les autres programmes afficheront celles qui en avaient une autre avec la taille des autres
 Aplicar a	Appliquer à
+En todas las secciones del documento	Dans toutes les sections du document
 Ordenar antes por esa columna	Trier d'abord selon cette colonne
 Quitar los subtotales	Supprimer les sous-totaux
 Varias de esas celdas tienen datos	Plusieurs de ces cellules contiennent des données
 Al combinarlas queda una sola celda.	La fusion ne laisse qu'une seule cellule.
 Dejar solo el primero	Garder seulement la première
 Juntar los textos	Réunir les textes
+Pegar con el diseño de aquí	Coller avec le design d'ici
+Claro 1	Clair 1
+Claro 2	Clair 2
+Oscuro 1	Foncé 1
+Oscuro 2	Foncé 2
+Énfasis 4	Accent 4
+Énfasis 5	Accent 5
+Énfasis 6	Accent 6
+Hipervínculo visitado	Lien hypertexte visité
+Colores y fuentes	Couleurs et polices
+Conjunto	Jeu
+De otra presentación…	D'une autre présentation…
+Escribe el nombre de una fuente	Saisissez le nom d'une police
+Fuente de los títulos	Police des titres
+Fuente del texto	Police du texte
+No se ha aplicado el diseño: {}	Le design n'a pas été appliqué : {}
+Solo en las {} diapositivas elegidas	Uniquement sur les {} diapositives choisies
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Design de toute la présentation, avec ses couleurs, polices et masque
+Diseños de diapositiva…	Designs de diapositive…
+Diseños de diapositiva	Designs de diapositive
+Banda	Bande
+Lateral	Latéral
+Esquina	Coin
+Noche	Nuit

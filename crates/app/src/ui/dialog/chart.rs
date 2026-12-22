@@ -401,7 +401,16 @@ impl App {
             Some(View::Slides(v)) => Place::Slide(v.current, None),
             _ => return,
         };
-        self.chart_dialog(place, sample(preset::COLUMNS), None, 0);
+        // In the colours of the presentation.
+        let fonts = &mut self.fonts;
+        let theme = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Slides(v)) => {
+                let i = v.current;
+                v.editor.as_mut().and_then(|e| e.chart_theme(i, fonts).ok())
+            }
+            _ => None,
+        };
+        self.chart_dialog(place, sample(preset::COLUMNS, &theme.unwrap_or_default().colors[4..10]), None, 0);
     }
     fn chart_dialog(&mut self, place: Place, g: Chart, typed: Option<Typed>, tab: usize) {
         let new = matches!(place, Place::Word(None) | Place::Slide(_, None));
@@ -421,10 +430,15 @@ impl App {
     }
 }
 
-fn sample(kind: usize) -> Chart {
+fn sample(kind: usize, colors: &[u32]) -> Chart {
     let series = [1, 2, 3].map(|i| trf!("Serie {}", i));
     let categories = [1, 2, 3, 4].map(|i| trf!("Categoría {}", i));
-    preset::sample(kind, &[&series[0], &series[1], &series[2]], &[&categories[0], &categories[1], &categories[2], &categories[3]], &Default::default())
+    preset::sample(kind, &[&series[0], &series[1], &series[2]], &[&categories[0], &categories[1], &categories[2], &categories[3]], &theme_of(colors))
+}
+fn theme_of(colors: &[u32]) -> ooxml::theme::Theme {
+    let mut t = ooxml::theme::Theme::default();
+    t.colors.iter_mut().skip(4).zip(colors).for_each(|(a, b)| *a = *b);
+    t
 }
 
 impl ChartDialog {
@@ -800,7 +814,7 @@ impl ChartDialog {
                 let kind = i as usize % CHARTS.len();
                 // A new one that is as it came shows the best example for each kind.
                 if self.is_new() && self.g == self.was {
-                    self.g = sample(kind);
+                    self.g = sample(kind, &self.g.colors);
                     self.was = self.g.clone();
                     self.typed = Typed::new(&self.g, None);
                 } else {

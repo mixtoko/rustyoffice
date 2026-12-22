@@ -578,7 +578,7 @@ impl<P: Screen> Frame<P> {
                 std::thread::spawn(move || {
                     let d = crate::outside::FileDialog::new();
                     let r = match what {
-                        crate::ui::FilesFor::Slides => d.set_title(crate::lang::tr("Importar diapositivas")).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Slides | crate::ui::FilesFor::Design => d.set_title(crate::lang::tr(if what == crate::ui::FilesFor::Slides { "Importar diapositivas" } else { "Diseños de diapositiva" })).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Sheets => d.set_title(crate::lang::tr("Insertar hojas de un archivo")).add_filter(crate::lang::tr(crate::component::Component::Calc.token().kinds), crate::component::Component::Calc.token().extensions).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Styles => {
                             let t = crate::component::Component::Writer.token();

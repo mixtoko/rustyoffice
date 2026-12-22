@@ -133,7 +133,7 @@ impl Editor {
                 }
                 HtmlBlock::Table(rows) => {
                     let cols = rows.iter().map(|f| f.len()).max().unwrap_or(1).clamp(1, 64);
-                    let width = self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(72.);
+                    let width = self.text_width(a.p).max(72.);
                     let w = (width * 20. / cols as f32) as i32;
                     let sides: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
                     let mut t = self.xml(&format!(
