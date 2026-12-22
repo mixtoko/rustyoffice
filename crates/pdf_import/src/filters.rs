@@ -106,7 +106,8 @@ fn flate(b: &[u8], cap: usize) -> Result<Vec<u8>, Error> {
             if out.len() >= cap {
                 return Err(Error::TooLarge);
             }
-            out.reserve((out.len().max(4096)).min(cap - out.len()));
+            // Doubling, but never past the cap (`reserve` alone may go beyond it).
+            out.reserve_exact((out.len().max(4096)).min(cap - out.len()));
         }
         let (i0, o0) = (d.total_in(), d.total_out());
         let r = d.decompress_vec(inp, &mut out, flate2::FlushDecompress::None);
