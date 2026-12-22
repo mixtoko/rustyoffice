@@ -243,7 +243,7 @@ impl Editor {
     }
     /// Deletes a selection, leaving it marked as deleted.
     pub(super) fn delete_tracked(&mut self, s: Selection) -> R<TextPos> {
-        let (a, b) = self.normalized(s);
+        let (a, b) = self.reach(s);
         if a == b {
             return Ok(a);
         }

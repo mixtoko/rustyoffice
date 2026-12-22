@@ -1,3 +1,4 @@
+# English arguments and help of the functions: ENGLISH|arguments|help, in the order of the catalogue. Every other table follows it.
 SUM|number1;[number2];…|Adds all the numbers.
 SUMIF|range;criteria;[sum_range]|Adds the cells that meet a criterion.
 SUMIFS|sum_range;criteria_range1;criteria1;…|Adds the cells that meet all the criteria.

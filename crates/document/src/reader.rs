@@ -816,6 +816,7 @@ impl DocReader<'_> {
                 fitting: aj,
                 side: ["wrapSquare", "wrapTight", "wrapThrough"].iter().find_map(|k| a.child(k)).map_or(WrapSide::Both, |w| crate::wrap_side(w.attr("wrapText"))),
                 behind: matches!(a.attr("behindDoc"), Some("1" | "true")),
+                depth: a.num("relativeHeight").unwrap_or(0),
                 distance: [d("distT"), d("distR"), d("distB"), d("distL")],
             }
         });
@@ -873,6 +874,7 @@ impl DocReader<'_> {
                 },
                 side: crate::wrap_side(s.child("wrap").and_then(|w| w.attr("side"))),
                 behind: style.0.get("z-index").is_some_and(|z| z.starts_with('-')),
+                depth: style.0.get("z-index").and_then(|z| z.trim().parse::<i32>().ok()).map_or(0, |z| z as u32 & 0x7FFF_FFFF),
                 distance: [0., 9., 0., 9.],
             }
         });

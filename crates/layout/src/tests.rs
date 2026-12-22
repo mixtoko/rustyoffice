@@ -163,7 +163,7 @@ fn huge_and_floating_object() {
     push_run(&mut a, o(None));
     assert!(build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("b"))])).len() == 2);
     for fitting in [Wrap::Square, Wrap::TopAndBottom, Wrap::Nothing] {
-        let an = Anchor { h: (RelativeTo::Text, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, distance: [0.; 4] };
+        let an = Anchor { h: (RelativeTo::Text, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
         let mut a = para(&"texto alrededor ".repeat(30));
         push_run(&mut a, o(Some(an)));
         let p = build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("fin"))]));
@@ -193,7 +193,7 @@ fn vertical_merge_across_pages() {
 #[test]
 fn floating_does_not_cover_footer() {
     let bbox = |fitting| {
-        let an = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(100.)), fitting, side: WrapSide::Both, behind: false, distance: [0.; 4] };
+        let an = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(100.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
         let mut a = para("a");
         push_run(&mut a, RunContent::Object(Arc::new(Object { alt: String::new(), width: 50., height: 100., anchor: Some(an), drawing: Drawing::Stub("IMG".into()) })));
         let d = doc(vec![Block::Paragraph(a)]);

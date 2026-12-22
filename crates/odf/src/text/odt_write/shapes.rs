@@ -115,7 +115,7 @@ impl OdtWriter<'_> {
         if let Some(k) = attrs.find(" svg:x=") {
             attrs.truncate(k);
         }
-        let _ = write!(attrs, " draw:z-index=\"{}\"", self.next_frame);
+        let _ = write!(attrs, " draw:z-index=\"{}\"", self.z_index(f.anchor.as_ref(), self.next_frame));
         self.next_frame += 1;
         in_text::shape(o, &shape, &attrs, &mut all.definitions, &all.media, &mut Host { w: self, texts: &f.texts, around });
         self.drawings = all;

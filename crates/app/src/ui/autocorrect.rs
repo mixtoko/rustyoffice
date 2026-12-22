@@ -79,7 +79,7 @@ impl App {
         };
         selected.unwrap_or_else(|| crate::word_view::spelling::default_lang().to_string())
     }
-    fn auto_rules(&self, text: bool) -> Option<Options> {
+    pub(super) fn auto_rules(&self, text: bool) -> Option<Options> {
         if !self.spell.autocorrect {
             return None;
         }
@@ -321,7 +321,7 @@ impl Content for AutocorrectDialog {
             for (i, (k, text)) in ac::KEYS.iter().enumerate() {
                 f.push(vec![Control::Checkbox { id: CHECKBOXES + i as u8, text: format!("     {}", crate::lang::tr(text)), on: self.rules.value(k) }]);
             }
-            f.push(vec![Control::Muted("Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.".into())]);
+            f.push(vec![Control::Muted("Las direcciones, el completado y las listas son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.".into())]);
             return f;
         }
         let names = LANGUAGES.iter().map(|x| x.1.to_string()).collect();

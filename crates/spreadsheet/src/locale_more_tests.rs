@@ -78,10 +78,9 @@ fn completion_in_new_locales() {
         assert_eq!(n("som"), ["SOMME", "SOMME.SI", "SOMME.SI.ENS"]);
         assert_eq!(n("rech")[0], "RECHERCHEV");
         assert_eq!(open_call("=SI(A1>0;SOMME(B1:B3);").map(|(f, i)| (f.name(), i)), Some(("SI", 2)));
-        // Help text: English for languages without their own (noted in the gaps list).
         let f = by_locale_name("somme").unwrap();
         assert_eq!(f.english, "SUM");
-        assert!(f.local_help().is_ascii());
+        assert_eq!((f.arguments()[0], f.local_help()), ("nombre1", "Additionne tous les nombres."));
     });
     with_regional(DeDe, || {
         assert_eq!(suggestions("sum", 1)[0].name(), "SUMME");

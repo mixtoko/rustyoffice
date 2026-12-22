@@ -193,7 +193,7 @@ impl Editor {
     }
     /// Removes the links from the selection or from the cursor, keeping their text.
     pub fn remove_link(&mut self, sel: Selection) -> R<Selection> {
-        let (a, b) = self.normalized(sel);
+        let (a, b) = self.reach(sel);
         let ps = self.spans((a, b));
         let mut any = false;
         let r = self.step(sel, false, |e| {

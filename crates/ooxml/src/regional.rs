@@ -45,6 +45,8 @@ pub struct Conventions {
     pub code: &'static str,
     pub decimal: char,
     pub thousands: char,
+    /// Thousands grouped as in India: the last three digits, then by pairs (`12,34,567`).
+    pub indian: bool,
     /// Between function arguments.
     pub separator: char,
     /// Between the columns of an inline array; rows always use `;`.
@@ -87,6 +89,7 @@ pub static ES_ES: Conventions = Conventions {
     code: "es-ES",
     decimal: ',',
     thousands: '.',
+    indian: false,
     separator: ';',
     column: '\\',
     day_first: true,
@@ -110,6 +113,7 @@ pub static EN_US: Conventions = Conventions {
     code: "en-US",
     decimal: '.',
     thousands: ',',
+    indian: false,
     separator: ',',
     column: ',',
     day_first: false,
@@ -140,8 +144,8 @@ pub static EN_GB: Conventions = Conventions {
 pub static EN_AU: Conventions = Conventions { regional: Regional::EnAu, code: "en-AU", currency: "$", ..EN_GB };
 /// Canada writes ISO dates; typed numeric dates are read month first, as in the US.
 pub static EN_CA: Conventions = Conventions { regional: Regional::EnCa, code: "en-CA", short_date: "yyyy-mm-dd", long_date: "mmmm d, yyyy", ..EN_US };
-/// India: the rupee before the number. Thousands are grouped by three (not lakhs).
-pub static EN_IN: Conventions = Conventions { regional: Regional::EnIn, code: "en-IN", currency: "₹", ..EN_GB };
+/// India: the rupee before the number, and lakhs and crores.
+pub static EN_IN: Conventions = Conventions { regional: Regional::EnIn, code: "en-IN", indian: true, currency: "₹", ..EN_GB };
 /// Mexico: Spanish names with a decimal point, so arguments are separated by commas.
 pub static ES_MX: Conventions = Conventions {
     regional: Regional::EsMx,
@@ -239,6 +243,17 @@ pub static CA_ES: Conventions = Conventions {
     language: Language::Ca,
     ..ES_ES
 };
+
+impl Conventions {
+    /// Whether a thousands separator goes after the digit with `right` digits to its right.
+    pub fn separates(&self, right: usize) -> bool {
+        separates(right, self.indian)
+    }
+}
+/// As [`Conventions::separates`], in threes or as in India.
+pub fn separates(right: usize, indian: bool) -> bool {
+    if indian { right >= 3 && right % 2 == 1 } else { right > 0 && right.is_multiple_of(3) }
+}
 
 impl Regional {
     pub const ALL: [Regional; 13] = [

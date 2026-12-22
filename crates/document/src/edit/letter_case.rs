@@ -119,7 +119,7 @@ impl Editor {
     /// Changes the case of the selection, or of the word at the cursor. Without one, the
     /// next one in the round. Returns the text that changed, still selected.
     pub fn letter_case(&mut self, sel: Selection, case: Option<LetterCase>) -> R<Selection> {
-        let (a, b) = self.normalized(self.selection_or_word(sel));
+        let (a, b) = self.reach(self.selection_or_word(sel));
         if a == b {
             return Ok(sel);
         }
