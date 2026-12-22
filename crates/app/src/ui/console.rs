@@ -37,6 +37,8 @@ pub(super) struct Console {
     /// Where the strip and the notes were last drawn, for the wheel.
     pub(super) strip: Rect,
     pub(super) notes: Rect,
+    /// Where the slide in view was last drawn, to draw on it.
+    pub(super) slide: Rect,
     /// Position in the show last scrolled into view.
     seen: usize,
 }
@@ -56,6 +58,7 @@ impl Console {
             next: None,
             strip: [0.; 4],
             notes: [0.; 4],
+            slide: [0.; 4],
             seen: usize::MAX,
         }
     }
@@ -67,6 +70,10 @@ impl Console {
             Some(t) => self.start += t.elapsed(),
             None => self.is_paused = Some(Instant::now()),
         }
+    }
+    /// What was drawn on the slide has changed.
+    pub(super) fn forget_slide(&mut self) {
+        self.current = None;
     }
     pub(super) fn is_paused(&self) -> bool {
         self.is_paused.is_some()
@@ -132,6 +139,7 @@ impl App {
         let next = p.order.get(i + 1).copied();
         let (is_paused, elapsed) = (p.console.is_paused(), p.console.elapsed());
         let notes_size = p.console.size;
+        let pen = p.extra.ink.tool.is_some();
         let Some((sw, sh)) = self.show_view().map(|v| v.sizes()) else { return false };
         let steps = k.map_or(0, |k| self.show_steps(k));
         let mut o = vec![];
@@ -166,7 +174,7 @@ impl App {
         o.push(Command::Rect { x: 0., y: strip[1], w: aw, h: 1., color: t.line });
         let mut x = 12.;
         let black = screen == Some(0);
-        let mut v: Vec<(&str, ShowCmd)> = vec![("◀  Anterior", ShowCmd::Previous), ("Siguiente  ▶", ShowCmd::Next), (if black { "Volver de negro" } else { "Pantalla negra" }, ShowCmd::Black), ("A−", ShowCmd::Char(-1)), ("A+", ShowCmd::Char(1))];
+        let mut v: Vec<(&str, ShowCmd)> = vec![("◀  Anterior", ShowCmd::Previous), ("Siguiente  ▶", ShowCmd::Next), (if black { "Volver de negro" } else { "Pantalla negra" }, ShowCmd::Black), (if pen { "✓ Pluma" } else { "Pluma" }, ShowCmd::Pen(super::slides::ink::PenCmd::Tool(super::slides::ink::Tool::Pen))), ("A−", ShowCmd::Char(-1)), ("A+", ShowCmd::Char(1))];
         v.push(if separate { ("Cambiar pantallas", ShowCmd::Change) } else { ("Ver la presentación (C)", ShowCmd::Console) });
         v.push(("Terminar", ShowCmd::Finish));
         for (s, m) in v {
@@ -197,13 +205,22 @@ impl App {
             let (wp, hp) = px(current_box);
             let key = (k, click, show, wp, hp);
             if self.show.as_ref().and_then(|p| p.console.current.as_ref()).is_none_or(|c| c.0 != key) {
-                let m = self.show_page(k, click).map(|g| Map::from_page(&g, wp, hp, 0xFFFFFF, &mut self.painter));
+                let mut m = self.show_page(k, click).map(|g| Map::from_page(&g, wp, hp, 0xFFFFFF, &mut self.painter));
+                if let Some(m) = &mut m {
+                    self.ink_on_map(k, m);
+                }
                 if let (Some(p), Some(m)) = (self.show.as_mut(), m) {
                     p.console.current = Some((key, m));
                 }
             }
             if let Some((_, m)) = self.show.as_ref().and_then(|p| p.console.current.as_ref()) {
                 l.dump((current_box[0] * e).round() as i32, (current_box[1] * e).round() as i32, m.w, m.h, &m.px);
+            }
+            if let Some(p) = self.show.as_mut() {
+                p.console.slide = current_box;
+            }
+            if let Some(t) = self.show.as_ref().and_then(|p| p.extra.ink.current(true)) {
+                o.push(super::slides::ink::figure(t, current_box[2] / sw.max(1.), current_box[0], current_box[1]));
             }
             if screen.is_some() {
                 l.overlay(current_box[0] * e, current_box[1] * e, current_box[2] * e, current_box[3] * e, screen.unwrap_or(0), 0.75);
@@ -338,6 +355,9 @@ impl App {
     /// A click in the console: its buttons and thumbnails.
     pub(super) fn console_click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
         self.mouse = (x, y);
+        if self.ink_press(x, y, true) {
+            return None;
+        }
         match self.area(x, y) {
             Some(Action::Impress(o @ Op::SlideShow(_))) => self.show_op(o),
             _ => None,

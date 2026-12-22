@@ -164,8 +164,8 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         level_style(&mut default, "a:lvl1pPr", &master_def.other);
     }
     let x = format!(
-        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/>{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
-        p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, super::guides::with_ext(super::extras::layers_ext(&p.layers), &p.guides)
+        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/>{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
+        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, super::guides::with_ext(super::extras::layers_ext(&p.layers), &p.guides)
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.part("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
@@ -1029,6 +1029,7 @@ fn paragraph(x: &mut Xml, p: &Paragraph, ctx: &mut Ctx) {
             Run::Field(c, s, l) => {
                 let (kind, id) = match c {
                     Field::Number => ("slidenum", "{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}"),
+                    Field::Count => ("slidecount", "{5D2C7A56-0C5B-4B0C-8E43-7B1C5E0F9D21}"),
                     Field::Date => ("datetime1", "{1D8BD707-D9CF-40AE-B4C6-C98DA3205C09}"),
                     Field::Hour => ("datetime10", "{2A0A8A44-6E6B-4F7D-9C43-2B1E0E5E1A3B}"),
                 };

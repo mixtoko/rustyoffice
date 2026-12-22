@@ -2290,6 +2290,9 @@ impl App {
         None
     }
     pub fn release(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
+        if self.ink_release() {
+            return None;
+        }
         if self.data_release(x, y) {
             return None;
         }
@@ -2520,7 +2523,7 @@ impl App {
 
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         if self.show.is_some() {
-            return self.show_key(k);
+            return self.show_key(k, m);
         }
         if let Some(r) = self.shared_panel_key(k, m, text) {
             return r;
@@ -2891,6 +2894,9 @@ mod tests {
         }
         pub fn paint(&mut self) {
             self.app.paint(&mut self.px, 900, 600, 1.);
+        }
+        pub fn pixel(&self, x: usize, y: usize) -> u32 {
+            self.px[y * 900 + x]
         }
         pub fn click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
             self.paint();

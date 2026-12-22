@@ -890,3 +890,6 @@ La tabla necesita su fila de encabezado para filtrarse	The table needs its heade
 Un CSV no guarda segmentaciones: guárdalo como Excel	A CSV cannot hold slicers: save it as Excel
 La primera fila de la tabla tiene que seguir en su sitio	The first row of the table has to stay where it is
 La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	The table has a filter that cannot be moved here: remove it first
+el número va de 0 a 9999	the number goes from 0 to 9999
+Número total de diapositivas	Total number of slides
+eso no es un archivo	that is not a file

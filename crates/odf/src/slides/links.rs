@@ -29,7 +29,8 @@ pub fn from_pptx(h: &Node, rel: impl Fn(&str) -> Option<(String, bool)>, place: 
     if a.starts_with("ppaction://hlinksldjump") {
         return place(&target).filter(|_| !external).map(|k| format!("{SLIDE}{k}"));
     }
-    (external && a.is_empty() && ooxml::is_safe_link(&target)).then_some(target)
+    let known = a.is_empty() || a.starts_with("ppaction://hlinkfile") || a.starts_with("ppaction://hlinkpres");
+    (external && known && (ooxml::is_safe_link(&target) || ooxml::is_file_link(&target))).then_some(target)
 }
 /// `a:hlinkClick` for a link; `rel` adds a relationship (type, target, external) and gives its id.
 pub fn to_pptx(link: &str, slides: usize, mut rel: impl FnMut(&str, &str, bool) -> String) -> Option<String> {
@@ -39,7 +40,25 @@ pub fn to_pptx(link: &str, slides: usize, mut rel: impl FnMut(&str, &str, bool) 
     if let Some(k) = slide(link) {
         return (k < slides).then(|| format!("<a:hlinkClick r:id=\"{}\" action=\"ppaction://hlinksldjump\"/>", rel("slide", &format!("../slides/slide{}.xml", k + 1), false)));
     }
-    ooxml::is_safe_link(link).then(|| format!("<a:hlinkClick r:id=\"{}\"/>", rel("hyperlink", link, true)))
+    if ooxml::is_safe_link(link) {
+        return Some(format!("<a:hlinkClick r:id=\"{}\"/>", rel("hyperlink", link, true)));
+    }
+    ooxml::is_file_link(link).then(|| format!("<a:hlinkClick r:id=\"{}\" action=\"ppaction://hlinkfile\"/>", rel("hyperlink", link, true)))
+}
+/// Whether it says the whole way to a file, not from the folder of the document.
+fn whole(file: &str) -> bool {
+    file.starts_with(['/', '\\']) || file.as_bytes().get(1) == Some(&b':') || file.get(..5).is_some_and(|s| s.eq_ignore_ascii_case("file:"))
+}
+/// The address of a file in ODF, where the document counts as a folder: what is beside it is
+/// one step up.
+fn odf_file(file: &str) -> String {
+    let f = file.trim().replace('\\', "/").replace(' ', "%20");
+    match (whole(&f), f.as_bytes().get(1) == Some(&b':')) {
+        (_, true) => format!("file:///{f}"),
+        (true, _) if f.starts_with('/') => format!("file://{f}"),
+        (true, _) => f,
+        _ => format!("../{f}"),
+    }
 }
 
 /// Name of a page in the file.
@@ -55,7 +74,10 @@ pub fn odf_href(link: &str, p: &Pres) -> Option<String> {
     if let Some(j) = jump(link) {
         return Some(format!("{ACTION}{}", j.0));
     }
-    ooxml::is_safe_link(link).then(|| link.to_string())
+    if ooxml::is_safe_link(link) {
+        return Some(link.to_string());
+    }
+    ooxml::is_file_link(link).then(|| odf_file(link))
 }
 /// What goes inside a shape that is clicked.
 pub fn odf_listener(link: Option<&String>, p: &Pres) -> String {
@@ -68,7 +90,14 @@ pub fn odf_listener(link: Option<&String>, p: &Pres) -> String {
 }
 /// An address of an ODF: a page of the document by its name, or a safe one of the web.
 pub fn from_href(h: &str, pages: &[String]) -> Option<String> {
-    let Some(name) = h.strip_prefix('#') else { return ooxml::is_safe_link(h).then(|| h.to_string()) };
+    let Some(name) = h.strip_prefix('#') else {
+        if ooxml::is_safe_link(h) {
+            return Some(h.to_string());
+        }
+        // Without a step up it would be something inside the document.
+        let f = if whole(h) { h } else { h.strip_prefix("../")? };
+        return ooxml::is_file_link(f).then(|| f.to_string());
+    };
     if let Some((_, j)) = h.split_once(ACTION) {
         return MOVES.iter().find(|m| m.0 == j).map(|m| format!("{SHOW}{}", m.0));
     }

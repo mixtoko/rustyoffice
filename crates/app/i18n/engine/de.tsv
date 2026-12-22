@@ -889,3 +889,6 @@ La tabla necesita su fila de encabezado para filtrarse	Die Tabelle braucht ihre 
 Un CSV no guarda segmentaciones: guárdalo como Excel	Eine CSV-Datei speichert keine Datenschnitte: Speichern Sie sie als Excel
 La primera fila de la tabla tiene que seguir en su sitio	Die erste Zeile der Tabelle muss an ihrem Platz bleiben
 La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	Die Tabelle hat einen Filter, der hier nicht verschoben werden kann: Entfernen Sie ihn zuerst
+el número va de 0 a 9999	die Nummer geht von 0 bis 9999
+Número total de diapositivas	Gesamtzahl der Folien
+eso no es un archivo	das ist keine Datei

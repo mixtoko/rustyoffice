@@ -889,3 +889,6 @@ La tabla necesita su fila de encabezado para filtrarse	Le tableau a besoin de sa
 Un CSV no guarda segmentaciones: guárdalo como Excel	Un CSV ne conserve pas les segments : enregistrez-le au format Excel
 La primera fila de la tabla tiene que seguir en su sitio	La première ligne du tableau doit rester à sa place
 La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	Le tableau a un filtre qui ne peut pas être déplacé ici : supprimez-le d'abord
+el número va de 0 a 9999	le numéro va de 0 à 9999
+Número total de diapositivas	Nombre total de diapositives
+eso no es un archivo	ce n'est pas un fichier
