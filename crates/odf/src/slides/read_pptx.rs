@@ -615,6 +615,10 @@ impl<'z, 'b> Reader<'z, 'b> {
                         let prst = g.attr("prst").unwrap_or("rect").to_string();
                         let aj = g.child("avLst").into_iter().flat_map(|l| l.all_items("gd")).filter_map(|d| Some((d.attr("name")?.to_string(), d.attr("fmla")?.strip_prefix("val ")?.trim().parse::<i64>().ok()?))).collect();
                         if s.is("cxnSp") || matches!(prst.as_str(), "line" | "straightConnector1" | "bentConnector2" | "bentConnector3" | "bentConnector4" | "bentConnector5" | "curvedConnector2" | "curvedConnector3" | "curvedConnector4" | "curvedConnector5") {
+                            let aj: Vec<(String, i64)> = aj;
+                            if let Some(a) = aj.first().filter(|a| prst.ends_with("Connector3") && matches!(a.0.as_str(), "adj" | "adj1")) {
+                                f.extras.push(("bend".into(), a.1.to_string()));
+                            }
                             Kind::Connector(prst)
                         } else {
                             Kind::Geom { prst, aj }

@@ -27,7 +27,7 @@ pub enum FillLook {
 }
 
 pub(crate) fn line(s: Option<Stroke>) -> Option<LineLook> {
-    s.map(|s| LineLook { width: s.thickness, color: s.color, transparency: 1. - s.alpha })
+    s.map(|s| LineLook { width: (s.thickness * 100.).round() / 100., color: s.color, transparency: 1. - s.alpha })
 }
 pub(crate) fn fill(f: Option<&Paint>, own: Option<&Node>, hatch: Option<&hatch::Hatch>) -> FillLook {
     if let Some(h) = hatch {

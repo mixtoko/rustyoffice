@@ -296,7 +296,10 @@ fn resolve_links(shapes: &mut [Shape]) {
             if let Kind::Group(h) = &mut f.kind {
                 continues(h, m);
             }
-            let Some(en) = f.link else { continue };
+            let Some(en) = f.link else {
+                super::connectors::bend(f);
+                continue;
+            };
             let (a, b) = f.bbox.ends();
             let fix_end = |l: Option<(u32, u32)>, p: (f64, f64)| -> Option<(u32, u32)> {
                 let (id, idx) = l?;
@@ -313,9 +316,10 @@ fn resolve_links(shapes: &mut [Shape]) {
             let new = Link { begin: fix_end(en.begin, a), end: fix_end(en.end, b) };
             f.link = (new.begin.is_some() || new.end.is_some()).then_some(new);
             super::connectors::orient(f);
+            super::connectors::bend(f);
         }
     }
-    if !shapes.iter().any(|f| f.link.is_some() || matches!(f.kind, Kind::Group(_))) {
+    if !shapes.iter().any(|f| f.link.is_some() || !f.extras.is_empty() || matches!(f.kind, Kind::Group(_))) {
         return;
     }
     let mut m = HashMap::new();
@@ -863,6 +867,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 f.kind = Kind::Connector(prst.into());
                 f.fill = None;
                 if e.is("draw:connector") {
+                    if let Some(k) = e.attr("draw:line-skew").and_then(|v| length(v.split_whitespace().next()?)) {
+                        f.extras.push(("skew".into(), k.to_string()));
+                    }
                     // ODF connection point (0 top, 1 right, 2 bottom, 3 left) to the OOXML one
                     // (0 top, 1 left, 2 bottom, 3 right). Without a point of its own, the nearest
                     // side is chosen later (`NO_POINT`).

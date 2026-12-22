@@ -726,10 +726,13 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             }
             x.raw("</p:grpSp>");
         }
-        Kind::Connector(_) if f.text.is_none() => {
+        Kind::Connector(p) if f.text.is_none() => {
             let _ = write!(x.0, "<p:cxnSp><p:nvCxnSpPr>{cnv}{}{nvpr}</p:nvCxnSpPr><p:spPr>", cxn(f, ctx));
             position(x);
-            geometry(x, &f.kind);
+            match super::extras::get(&f.extras, "bend") {
+                Some(v) => geometry(x, &Kind::Geom { prst: p.clone(), aj: vec![("adj1".into(), v.parse().unwrap_or(50_000))] }),
+                None => geometry(x, &f.kind),
+            }
             if let Some(l) = &f.line {
                 line(x, l, "a:ln");
             }
