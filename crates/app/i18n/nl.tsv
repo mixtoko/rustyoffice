@@ -3770,7 +3770,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	PDF-formulier invullen…
 Formulario guardado en el PDF	Formulier opgeslagen in de PDF
 Guardando el formulario…	Formulier opslaan…
-Guardar en el PDF	Opslaan in de PDF
+Guardar en este PDF	Opslaan in deze PDF
+Copia guardada en «{}»	Kopie opgeslagen in ‘{}’
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Deze PDF is alleen-lezen of staat in een map waarin u niet kunt schrijven: hij wordt opgeslagen in een kopie.
+Está en {}	In {}
+El PDF abierto sigue como estaba.	De geopende PDF blijft zoals hij was.
+No hay nada que guardar: los campos están como en el PDF	Er is niets om op te slaan: de velden zijn zoals in de PDF
+Se ha guardado «{}»	‘{}’ is opgeslagen
+ese archivo está abierto en otra pestaña	dat bestand is geopend in een ander tabblad
+una copia va en otro archivo	een kopie hoort in een ander bestand
+ya existe {}	{} bestaat al
+{} relleno	{} ingevuld
 Marcar	Selecteren
 No se puede rellenar: {}	Kan niet worden ingevuld: {}
 Quien firmó el PDF no permite cambiarlo	Degene die de PDF heeft ondertekend, staat geen wijzigingen toe

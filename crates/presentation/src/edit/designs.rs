@@ -133,6 +133,7 @@ impl Editor {
     fn drop_carried(&mut self, c: &Carried) {
         let gone: HashSet<&String> = c.map.values().collect();
         self.added.retain(|a| !gone.contains(&a.0));
+        self.font_parts.retain(|p| !gone.contains(p));
         for p in gone {
             self.q.changes.remove(&key(p));
             self.q.changes.remove(&key(&rels_path(p)));
@@ -240,11 +241,8 @@ impl Editor {
         let mut c = Carried::default();
         let at = at.min(self.num());
         let new = at..at + picked.len();
-        let fonts = (self.pres.clone(), self.pres_rels.clone());
-        let mut r = Ok(());
         let done = self.all_or_nothing(|e| {
-            r = e.make(None, |e| e.import(from, &picked, at, design, fit, &mut c));
-            r.clone()?;
+            e.make(None, |e| e.import(from, &picked, at, design, fit, &mut c))?;
             // The places of its texts, by the numbers they have in the layouts here.
             for i in new.clone().filter(|_| !design) {
                 if let Some(k) = e.layout_of(i) {
@@ -253,9 +251,8 @@ impl Editor {
             }
             Ok(())
         });
-        if r.is_err() {
+        if done.is_err() {
             self.drop_carried(&c);
-            (self.pres, self.pres_rels) = fonts;
             self.reread_fonts();
         }
         self.designs_changed();
