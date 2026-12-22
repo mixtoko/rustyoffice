@@ -190,6 +190,19 @@ fn user_fields_with_a_type() {
     assert_eq!((shown(&e)[0].clone(), shown(&open(&b))[0].clone()), (text.clone(), text));
 }
 
+/// The headers have data styles of their own, with the same names as those of the text.
+#[test]
+fn formats_of_headers_are_theirs() {
+    let more = r#"xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0""#;
+    let field = |t: &str| format!("<text:p><text:user-field-get style:data-style-name=\"N1\" text:name=\"IVA\">{t}</text:user-field-get></text:p>");
+    let content = format!("<office:document-content {NS} {more}><office:automatic-styles><number:number-style style:name=\"N1\"><number:number number:decimal-places=\"2\" number:min-decimal-places=\"2\" number:min-integer-digits=\"1\"/></number:number-style></office:automatic-styles><office:body><office:text><text:user-field-decls><text:user-field-decl office:value-type=\"float\" office:value=\"0.21\" text:name=\"IVA\"/></text:user-field-decls>{}</office:text></office:body></office:document-content>", field("0,21"));
+    let styles = format!("<office:document-styles {NS} {more}><office:automatic-styles><number:percentage-style style:name=\"N1\"><number:number number:decimal-places=\"0\" number:min-integer-digits=\"1\"/><number:text>%</number:text></number:percentage-style><style:page-layout style:name=\"L\"><style:page-layout-properties fo:page-width=\"21cm\" fo:page-height=\"29.7cm\"/><style:header-style/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name=\"Standard\" style:page-layout-name=\"L\"><style:header>{}</style:header></style:master-page></office:master-styles></office:document-styles>", field("21%"));
+    let b = to_docx(&zip(vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec()), ("content.xml".into(), content.into_bytes()), ("styles.xml".into(), styles.into_bytes())], true).unwrap()).unwrap().bytes;
+    let header = ooxml::Package::from_bytes(b.clone()).unwrap().names().find(|n| n.starts_with("word/header")).unwrap().to_string();
+    let (text, header) = (part(&b, "word/document.xml"), part(&b, &header));
+    assert!(text.contains("ro:format=\"0.00\"") && header.contains("ro:format=\"0%\""), "{text}\n{header}");
+}
+
 fn docx(body: &str, vars: &str) -> Vec<u8> {
     let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
     let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";

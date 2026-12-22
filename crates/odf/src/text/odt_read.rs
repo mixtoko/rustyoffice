@@ -199,8 +199,8 @@ struct Reader<'a> {
     open: Vec<(String, usize)>,
     /// Open index marks that span text: identifier, where the text starts and the keys.
     index_marks: Vec<(String, usize, Option<String>, Option<String>)>,
-    /// Data styles already read, as Excel's codes.
-    codes: HashMap<String, Option<String>>,
+    /// Data styles already read, as Excel's codes. Headers have their own under the same names.
+    codes: HashMap<(bool, String), Option<String>>,
     pointed: super::references::Pointed,
     /// The database and the table of the merge fields, once looked for.
     source: Option<Option<String>>,
@@ -405,11 +405,12 @@ impl<'a> Reader<'a> {
 
     /// The format a data style says, as Excel's code.
     fn number_code(&mut self, n: &str) -> Option<String> {
-        if let Some(c) = self.codes.get(n) {
+        let k = (self.in_styles, n.to_string());
+        if let Some(c) = self.codes.get(&k) {
             return c.clone();
         }
         let c = self.style_el("data", n).and_then(|e| super::user_fields::number_code(e, &|n| self.style_el("data", n)));
-        self.codes.insert(n.into(), c.clone());
+        self.codes.insert(k, c.clone());
         c
     }
     fn read_styles(&mut self, styles: &'a E) {
