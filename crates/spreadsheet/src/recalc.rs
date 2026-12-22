@@ -679,7 +679,7 @@ impl Graph {
             g.always.extend(p.always);
         }
         // Sorted runs, one per thread: a stable sort merges them quickly.
-        loose.sort();
+        loose.sort_unstable();
         (g.read_cells, g.readers) = loose.into_iter().unzip();
         g
     }

@@ -81,7 +81,7 @@ pub fn languages() -> &'static [String] {
     LANGUAGES.get_or_init(|| {
         let mut v = std::panic::catch_unwind(native::languages).unwrap_or_default();
         v.retain(|t| crate::dictionaries::plain_code(t));
-        v.sort();
+        v.sort_unstable();
         v.dedup();
         v.truncate(300);
         v

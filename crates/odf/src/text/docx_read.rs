@@ -180,7 +180,7 @@ impl L<'_> {
             self.doc.forms_only = s.child("w:documentProtection").is_some_and(|p| p.attr("w:edit") == Some("forms") && matches!(p.attr("w:enforcement"), Some("1" | "true" | "on")));
         }
         let mut custom: Vec<String> = self.rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.clone()).collect();
-        custom.sort();
+        custom.sort_unstable();
         for p in custom.iter().take(200) {
             if let Some(x) = self.q.xml(p).ok().filter(|x| x.is("Sources")) {
                 self.doc.sources = ooxml::bibliography::read(&x);

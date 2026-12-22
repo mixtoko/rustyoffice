@@ -182,7 +182,7 @@ pub(super) mod tests {
         .unwrap();
         let n = levels(Some(&x));
         let mut v: Vec<_> = n.into_iter().collect();
-        v.sort();
+        v.sort_unstable();
         assert_eq!(v, [("Heading4".into(), 4), ("Hijo".into(), 3), ("Mio".into(), 3), ("Ttulo1".into(), 1)]);
         assert_eq!([level_of_id("Título2"), level_of_id("berschrift3"), level_of_id("Normal"), level_of_id("Heading0")], [Some(2), Some(3), None, None]);
     }

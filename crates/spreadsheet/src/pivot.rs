@@ -425,7 +425,7 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     // The leaves, in order.
     let sort = |m: HashMap<Box<[u32]>, u32>| {
         let mut v: Vec<(Box<[u32]>, u32)> = m.into_iter().collect();
-        v.sort();
+        v.sort_unstable();
         let mut new = vec![0u32; v.len()];
         for (p, x) in v.iter().enumerate() {
             new[x.1 as usize] = p as u32;

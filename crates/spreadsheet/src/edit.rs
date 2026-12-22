@@ -962,7 +962,7 @@ impl Editor {
                     s.k[i].cols.push((t.0, t.1, None, Some(t.2)));
                     rest.push(t);
                 }
-                rest.sort();
+                rest.sort_unstable();
                 hm.col_styles = rest;
             } else {
                 if r.f1 - r.f0 > 20_000 {

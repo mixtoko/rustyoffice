@@ -137,7 +137,7 @@ impl App {
         let View::Slides(v) = &mut x.view else { return };
         let Some(e) = v.editor.as_mut() else { return };
         let mut list: Vec<(usize, u64)> = times.into_iter().collect();
-        list.sort();
+        list.sort_unstable();
         // Whole seconds, at least one.
         let r = e.group(|e| {
             for (k, ms) in &list {

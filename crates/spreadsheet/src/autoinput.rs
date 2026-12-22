@@ -64,7 +64,7 @@ impl ColumnIndex {
 }
 
 fn dedup(v: &mut Vec<(String, String)>) {
-    v.sort();
+    v.sort_unstable();
     v.dedup_by(|a, b| a.0 == b.0);
 }
 

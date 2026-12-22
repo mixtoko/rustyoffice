@@ -171,7 +171,7 @@ pub fn write_files(dir: &Path, name: &str, entries: &[(&str, &[(&str, &[&str])])
             dat.push_str(&format!("{kind}|{}\n", syn.join("|")));
         }
     }
-    idx.sort();
+    idx.sort_unstable();
     let mut i = format!("UTF-8\n{}\n", idx.len());
     for (w, o) in idx {
         i.push_str(&format!("{w}|{o}\n"));

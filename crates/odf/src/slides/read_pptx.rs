@@ -87,7 +87,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         let c = l.layers(Some(s.clone()), &layout);
         let mut lam = l.slide(&c, master);
         let mut parts: Vec<String> = s.rels.values().filter(|r| r.kind == "comments" && !r.external).map(|r| r.target.clone()).collect();
-        parts.sort();
+        parts.sort_unstable();
         for d in parts {
             let who: Vec<_> = ["commentAuthors", "authors"].into_iter().filter_map(|k| l.of_kind(&pres, k)).flat_map(|a| super::comments::authors(&a.node)).collect();
             if let Some(c) = l.part(&d) {

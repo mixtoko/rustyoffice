@@ -71,7 +71,7 @@ impl Ods {
     /// Also the named styles no cell uses, so that they are not lost.
     pub(super) fn import_named_styles(&mut self) {
         let mut v: Vec<String> = self.common.keys().filter_map(|k| k.strip_prefix("table-cell/").map(String::from)).collect();
-        v.sort();
+        v.sort_unstable();
         for n in v.into_iter().filter(|n| n != "Default" && !n.starts_with("Excel_Condicional_")) {
             self.style_id(&n);
         }

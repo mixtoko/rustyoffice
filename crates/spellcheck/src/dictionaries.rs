@@ -70,7 +70,7 @@ pub fn user_dirs_in(root: &Path) -> Vec<PathBuf> {
         .map(|e| e.path())
         .take(500)
         .collect();
-    v.sort();
+    v.sort_unstable();
     v
 }
 /// The user's language folders, or none in tests that give their own folders.
@@ -104,7 +104,7 @@ pub fn folders() -> Vec<PathBuf> {
     for base in ["/usr/lib/libreoffice/share/extensions", "/usr/lib64/libreoffice/share/extensions", "/opt/libreoffice/share/extensions"] {
         let Ok(l) = std::fs::read_dir(base) else { continue };
         let mut d: Vec<PathBuf> = l.flatten().map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("dict-"))).collect();
-        d.sort();
+        d.sort_unstable();
         v.extend(d);
     }
     let mut seen = std::collections::HashSet::new();
@@ -149,7 +149,7 @@ pub fn find_in(folders: &[PathBuf], prefix: &str, language: &str, ext: &str) -> 
             found.push((rank * 64 + k.min(63) as u8, p));
         }
     }
-    found.sort();
+    found.sort_unstable();
     found.into_iter().map(|x| x.1).collect()
 }
 

@@ -734,7 +734,7 @@ impl ReadState<'_> {
             };
             h.used = (h.used.0.max(q.row + 1), h.used.1.max(q.col + 1));
         }
-        h.warnings.sort();
+        h.warnings.sort_unstable();
         h.warnings.dedup();
         Ok(())
     }

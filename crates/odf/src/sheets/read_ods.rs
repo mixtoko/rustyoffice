@@ -2895,7 +2895,7 @@ fn filter_xml(f: &Node, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
             for r in &branches {
                 let cs: Vec<&Node> = r.iter().copied().filter(|c| c.num::<u32>("field-number") == Some(*k)).collect();
                 let mut ks: Vec<String> = cs.iter().map(|c| key(c)).collect();
-                ks.sort();
+                ks.sort_unstable();
                 if !v.iter().any(|x| x.0 == ks) {
                     v.push((ks, cs));
                 }

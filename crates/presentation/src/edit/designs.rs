@@ -544,7 +544,7 @@ impl Editor {
             let used: HashSet<String> = others.iter().flat_map(|p| self.q.relationships(p).into_values().map(|r| key(&r.target)).chain([key(p)]).collect::<Vec<_>>()).collect();
             gone.retain(|p| !used.contains(&key(p)));
         }
-        gone.sort();
+        gone.sort_unstable();
         gone
     }
 }

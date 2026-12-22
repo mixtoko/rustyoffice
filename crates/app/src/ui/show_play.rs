@@ -282,7 +282,7 @@ impl Scene {
         }
         let fit = Fit::of(&a.page, w, h);
         let mut moving: Vec<Part> = plays.iter().map(|p| (p.a.id, p.a.para)).collect();
-        moving.sort();
+        moving.sort_unstable();
         moving.dedup();
         // Where something passes, in pixels: what is over it there cannot be in the base.
         let mut reach: Vec<[f32; 4]> = vec![];
