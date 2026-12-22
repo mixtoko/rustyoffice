@@ -113,7 +113,7 @@ impl App {
                 _ => match k {
                     Shape::Basic(k) => e.insert_shape(i, k as usize, bbox)?,
                     Shape::Library(g, k) => {
-                        let (name, geometry) = super::stroke::draw_shapes::entry(g, k).ok_or("esa forma no vale")?;
+                        let (name, geometry) = super::stroke::draw_shapes::entry(g, k).ok_or("no se puede editar")?;
                         e.insert_geometry(i, crate::lang::tr(name), geometry, bbox)?
                     }
                 },
