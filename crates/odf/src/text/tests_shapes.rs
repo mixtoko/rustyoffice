@@ -290,3 +290,17 @@ fn depth_and_unchecked_text() {
     let back = Editor::new(to_docx(&o).unwrap().bytes).unwrap();
     assert_eq!((order(&back), unchecked(&back).as_str()), (vec![2, 3, 1], "ls -la"));
 }
+
+#[test]
+fn the_alternative_text_of_a_group_stays() {
+    let rect = r#"<draw:rect draw:style-name="g1" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="1cm"/>"#;
+    let body = format!(r#"<text:p>uno<draw:g text:anchor-type="paragraph" draw:style-name="g1"><svg:title>Plan</svg:title><svg:desc>Two &amp; more</svg:desc>{rect}<draw:g draw:style-name="g1"><svg:desc>Inside</svg:desc>{rect}{rect}</draw:g></draw:g><draw:g text:anchor-type="paragraph" draw:style-name="g1"><svg:title>Only a title</svg:title>{rect}</draw:g></text:p>"#);
+    let docx = to_docx(&odt("", AUTOS, &body, "")).unwrap().bytes;
+    let back = from_docx(&docx).unwrap().bytes;
+    let part = |b: &[u8], n: &str| String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap().to_vec()).unwrap();
+    let (x, c) = (part(&docx, "word/document.xml"), part(&back, "content.xml"));
+    for t in ["Two &amp; more", "Inside", "Only a title"] {
+        assert!(x.contains(&format!("descr=\"{t}\"")), "{t}: {x}");
+        assert!(c.contains(&format!("<svg:desc>{t}</svg:desc>")), "{t}: {c}");
+    }
+}

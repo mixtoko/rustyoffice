@@ -222,6 +222,8 @@ impl Definition {
         for m in [&mut self.hidden, &mut self.collapsed] {
             *m = std::mem::take(m).into_iter().filter_map(|(f, s)| Some((to(f)?, s))).collect();
         }
+        self.order = std::mem::take(&mut self.order).into_iter().filter_map(|(f, s)| Some((to(f)?, s))).collect();
+        self.top = std::mem::take(&mut self.top).into_iter().filter_map(|(f, s)| Some((to(f)?, s))).collect();
         let mut f = w;
         self.extra.retain(|_| {
             f += 1;
