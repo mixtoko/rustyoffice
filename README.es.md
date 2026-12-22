@@ -30,12 +30,12 @@ Las capturas están en inglés; la interfaz sale en español si el sistema está
 | Programa | Para | Abre y guarda |
 |---|---|---|
 | **RustyWriter** | textos | `.docx`, `.docm`, `.dotx`, `.txt`, `.md`, `.html` |
-| **RustyCalc** | hojas de cálculo | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv`, `.tab` |
+| **RustyCalc** | hojas de cálculo | `.xlsx`, `.xlsm`, `.xltx`, `.xlsb`, `.csv`, `.tsv`, `.tab` |
 | **RustyImpress** | presentaciones | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
 | **RustyDraw** | dibujos y diagramas | `.odg` (también abre `.otg`, `.fodg` y `.pdf`) |
 | **RustyOffice** | lanzador | documento nuevo, abrir y recientes |
 
-Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) y los `.rtf` se abren en su programa con una traducción en memoria y se pueden editar; al guardar se ofrece el formato moderno en vez de sobrescribirlos. Los archivos OpenDocument (`.odt`, `.ods`, `.odp`, `.odg`) se abren y se guardan con la misma traducción en memoria; lo que no se pueda traducir se abre con LibreOffice, si está instalado. Las formas, los gráficos y las tablas dinámicas pasan de una familia a otra, y los `.xls` antiguos traen sus imágenes, formas, gráficos, formato condicional y validación.
+Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas), los `.xlsb` y los `.rtf` se abren en su programa con una traducción en memoria y se pueden editar; al guardar se ofrece el formato moderno en vez de sobrescribirlos. Los archivos OpenDocument (`.odt`, `.ods`, `.odp`, `.odg`) se abren y se guardan con la misma traducción en memoria; lo que no se pueda traducir se abre con LibreOffice, si está instalado. Las formas, los gráficos y las tablas dinámicas pasan de una familia a otra, y los `.xls` antiguos traen sus imágenes, formas, gráficos, formato condicional y validación.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="El lanzador de RustyOffice con los archivos recientes"></p>
 
@@ -210,9 +210,10 @@ En Windows y macOS, `cargo build --release -p rustyoffice` deja el programa en `
 
 ## Estado y planes
 RustyOffice es una alfa: sirve para los documentos de cada día, pero aún tiene asperezas. Lo que todavía no funciona:
-- Las macros se conservan al guardar, pero nunca se ejecutan. La «contraseña para modificar» no se respeta.
+- Las macros se conservan al guardar (salvo las de `.xlsb` y los formatos binarios antiguos), pero nunca se ejecutan. La «contraseña para modificar» de los `.ppt` antiguos no se lee.
 - Firmas digitales: no se comprueba la revocación (ni OCSP ni CRL: nada sale a la red), las firmas no llevan sello de tiempo (XAdES-T, PAdES-T), las firmas que se añaden a un PDF son invisibles (sin recuadro de firma en la página), las firmas de macros no se leen y los documentos con contraseña aún no se pueden firmar. Las firmas con SHA-1 o claves RSA de menos de 2048 bits salen como válidas con un algoritmo débil, y los certificados que no son para firmar documentos (como los de servidores web) como no válidos. En Windows los certificados salen como no comprobados, porque no se leen las raíces del sistema.
 - OpenDocument es más reciente que los formatos de Office y está menos probado: guarda una copia de los `.odt`, `.ods` y `.odp` importantes.
+- En RustyCalc y RustyImpress, buscar por formato encuentra texto con un formato, pero al reemplazar solo cambia el texto, no el formato.
 - Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux.
 - Los PDF etiquetados solo se declaran PDF/UA si todas las imágenes tienen texto alternativo, y no se han pasado por un validador de PDF/UA; las diapositivas se etiquetan como párrafos en el orden en que se dibujan. Los formularios PDF no se crean en los PDF/A (sus fuentes no van incrustadas) y las fechas son campos de texto. Los libros EPUB no llevan fuentes incrustadas, ni ecuaciones en MathML, ni gráficos (solo su texto alternativo).
 - Al importar un PDF no se usan las fuentes que lleva dentro (se elige una instalada por su nombre), los recortes solo se aplican por su rectángulo, los degradados y tramas pasan a colores lisos, las imágenes JPEG 2000, JBIG2 y de fax se quedan fuera y todas las páginas toman el tamaño de la primera.
@@ -221,11 +222,12 @@ RustyOffice es una alfa: sirve para los documentos de cada día, pero aún tiene
 Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.md](CONTRIBUTING.md). El desarrollo sigue git flow: **las pull requests van a `develop`**. El código y los comentarios están en inglés; los textos de la interfaz se escriben en español y se traducen en `crates/app/i18n/<idioma>.tsv` (`tools/i18n_extract.py` dice qué le falta a cada idioma).
 
 - `cargo test --workspace`
-- `rustyoffice --screenshot ARCHIVO salida.png` dibuja la ventana en una imagen sin abrirla y puede simular clics y teclas (`--script`); `rustyoffice --pdf ARCHIVO salida.pdf` exporta sin ventana.
+- `rustyoffice --screenshot ARCHIVO salida.png` dibuja la ventana en una imagen sin abrirla y puede simular clics y teclas (`--script`); `rustyoffice --pdf ARCHIVO salida.pdf` exporta sin ventana, y `rustyoffice --convert ARCHIVO salida.odt` guarda en otro formato.
 - `cargo test -p odf -- --ignored libreoffice` comprueba que LibreOffice abre los ODS que escribe RustyCalc (sin ventana y con un perfil de usar y tirar); `ODF_COMPARAR=a.ods:b.ods cargo test -p odf -- --ignored comparar_con_libreoffice --nocapture` compara la traducción de ODS reales con la de LibreOffice.
 - `tools/measure.sh` mide arranque, memoria y CPU en reposo en un compositor invisible. El rendimiento es una función más: cada cambio se mide antes y después.
 - **Antes de cada fusión**, `tools/bench.sh --compare`: compila, crea en `target/bench` archivos de prueba pequeños y grandes (Excel y CSV de 100.000 filas, Word de 300 páginas, PowerPoint de 50 diapositivas con fotos) y mide lectura, primer dibujo, latencia de pulsaciones en RustyWriter y RustyCalc (primer clic, letras e Intro por separado), PDF, memoria, CPU en reposo y tamaño del binario. Lo que empeore más de un 10 % respecto a `tools/baseline.txt` sale en rojo y el script termina con 1. Con la máquina cargada, mejor `--against BINARIO_ANTERIOR`, que mide los dos por turnos. `--save` rehace la línea base; `--quick` mide solo lo pequeño y sin ventana.
 - `tools/startup_order.py` pone al principio del binario el código que se ejecuta al abrir un componente (`crates/rustyoffice/startup.ld`, que usan las compilaciones release en Linux y los BSD), así cada ventana tiene unos 4 MB menos de él en memoria. Hay que volver a pasarlo tras cambios grandes en el arranque; si la lista se queda vieja, solo ayuda menos. El banco de pruebas saca los binarios de la caché de páginas antes de medir, porque el PSS depende de cómo llegaron allí.
+- `tools/fidelity.py` compara páginas, texto y aspecto con LibreOffice, al abrir los archivos y después de guardarlos, y pone primero los peores; `tools/fidelity_samples` escribe documentos de todo tipo para probarlo.
 - `tools/compare_libreoffice.py` hace la comparación de arriba; `tools/screenshots.sh` hace las capturas de `docs/images` con los documentos de ejemplo que escribe `tools/samples.py`.
 
 ## Arquitectura
