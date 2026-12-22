@@ -1212,6 +1212,7 @@ impl App {
         self.paint_pinned_comments(&mut o, t);
         self.paint_validation(&mut o, aw, ah, t);
         self.paint_comment(&mut o, aw, ah, t);
+        self.help_of_signs(ah);
         self.paint_help(&mut o, aw, t);
         self.paint_filter(&mut o, aw, ah, t);
         self.paint_equation(&mut o, aw, ah, t);

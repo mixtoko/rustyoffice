@@ -83,6 +83,7 @@ pub(super) fn help(d: OpD) -> &'static str {
             Some(Herr::Freehand) => "Línea a mano alzada",
             Some(Herr::Rect) => "Rectángulo",
             Some(Herr::Ellipse) => "Elipse",
+            Some(Herr::Shape) => "Forma",
             Some(Herr::Text) => "Cuadro de texto",
             _ => "",
         },
