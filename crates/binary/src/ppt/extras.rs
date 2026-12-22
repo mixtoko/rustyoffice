@@ -154,14 +154,22 @@ impl Text {
     }
 }
 
-/// The date, footer and slide number of the master that a slide shows, with its texts.
+/// Characters that a footer of the master may have, and runs and properties: each slide gets a copy.
+const MAX_FOOTER: (usize, usize) = (2000, 300);
+
+fn is_short(s: &Shape) -> bool {
+    let (chars, more) = s.text.as_ref().map_or((0, 0), |t| (t.chars.len(), t.pf.len() + t.cf.len() + t.fields.len() + t.numbers.len()));
+    s.table.is_none() && chars <= MAX_FOOTER.0 && more + s.art.count() <= MAX_FOOTER.1
+}
+
+/// The date, footer and slide number of the master that a slide shows, with its texts: one of each.
 pub(super) fn footers<'a>(said: &[u8], master: &[Shape<'a>], own: &[Shape]) -> Vec<Shape<'a>> {
     let flags = child(said, 0x0FDA).map_or(0, |a| u16_(a, 2));
     let text = |n: u16| children(said).find(|r| r.1 == 0x0FBA && r.0 == n).map(|r| r.2.chunks_exact(2).take(1000).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<u16>>());
     let wanted = [(7u8, flags & 1 != 0), (9, flags & 0x20 != 0), (8, flags & 8 != 0)];
     let mut v = vec![];
     for s in master {
-        if !wanted.iter().any(|w| s.placeholder == Some(w.0) && w.1) || own.iter().any(|o| o.placeholder == s.placeholder) {
+        if !wanted.iter().any(|w| s.placeholder == Some(w.0) && w.1) || own.iter().chain(&v).any(|o| o.placeholder == s.placeholder) || !is_short(s) {
             continue;
         }
         let mut s = s.clone();
@@ -222,5 +230,11 @@ mod tests {
         let t = v[1].text.as_ref().unwrap();
         assert_eq!((String::from_utf16_lossy(&t.chars), t.cf[0].0, t.fields.len()), ("Hi".into(), 3, 0));
         assert_eq!(footers(&said, &master, &[shape(9, FOOTER)]).len(), 1);
+        // Each slide has its copy: only one of each, and none that is not a footer but a book.
+        let many: Vec<Shape> = (0..50).map(|_| shape(9, FOOTER)).collect();
+        assert_eq!(footers(&said, &many, &[]).len(), 1);
+        let mut long = shape(9, FOOTER);
+        long.text.as_mut().unwrap().chars = vec![42; MAX_FOOTER.0 + 1];
+        assert!(footers(&said, &[long], &[]).is_empty());
     }
 }

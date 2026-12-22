@@ -6,6 +6,8 @@ use crate::write::xml_escape;
 
 const MAX_COMMENTS: usize = 20_000;
 const MAX_NAME: usize = 4096;
+/// Letters of who wrote a comment: it is said once in the file and again in each comment.
+const MAX_AUTHOR: usize = 255;
 
 /// A short text that is not of the document, and what it is.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -325,8 +327,8 @@ impl Reader<'_> {
                 let n = self.comment_number(t);
                 self.between(&format!("<w:commentRange{} w:id=\"{n}\"/>", if kind == Name::CommentStart { "Start" } else { "End" }));
             }
-            Name::Initials => self.extra_data.initials = t.into(),
-            Name::Author => self.extra_data.comment_author = t.into(),
+            Name::Initials => self.extra_data.initials = t.chars().take(MAX_AUTHOR).collect(),
+            Name::Author => self.extra_data.comment_author = t.chars().take(MAX_AUTHOR).collect(),
             Name::Comment => self.comment.0 = Some(t.into()),
             Name::Date => self.comment.1 = t.parse::<i64>().ok().and_then(|v| date(v as u32)),
             Name::Title => self.extra_data.title = t.into(),
@@ -370,6 +372,8 @@ impl Reader<'_> {
         }
         let _ = write!(x.comments, "\">{}</w:comment>", s.out);
         x.comment_rels.extend(s.rels);
+        let more = 6 * (x.comment_author.len() + x.initials.len());
+        self.count(more);
         self.element(&format!("<w:commentReference w:id=\"{n}\"/>"));
     }
 
@@ -470,5 +474,18 @@ impl Reader<'_> {
             let _ = write!(v[2], "</w:{tag}>");
         }
         v
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_long_author_is_not_repeated_whole() {
+        let mut b = format!("{{\\rtf1{{\\*\\atnauthor {}}}", "\"".repeat(4000)).into_bytes();
+        (0..100).for_each(|_| b.extend(b"{\\*\\annotation a}"));
+        b.extend(b"x}");
+        let docx = super::to_docx(&b).unwrap().bytes;
+        let n = ooxml::Package::from_bytes(docx).unwrap().part("word/comments.xml").unwrap().len();
+        assert!(n > 100 * 255 && n < 100 * 2000, "{n}");
     }
 }
