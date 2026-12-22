@@ -977,5 +977,19 @@ un formulario cifrado no se puede rellenar todavía	een versleuteld formulier ka
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Tijdlijnen hebben een werkmap nodig die datums vanaf 1900 telt
 Una escala de tiempo necesita un campo que solo tenga fechas	Een tijdlijn heeft een veld met alleen datums nodig
 Todos los periodos	Alle perioden
+Los grupos de un campo no se entienden	De groepen van een veld zijn onbegrijpelijk
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Een slicer filtert deze draaitabel en andere tegelijk: verwijder hem voordat u de groepen wijzigt
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	Een slicer gebruikt een groepsveld dat er niet meer zou zijn: verwijder hem eerst
+Cada tramo tiene que ser mayor que cero	Elk interval moet groter dan nul zijn
+El final de los grupos va antes que el principio	Het einde van de groepen ligt vóór het begin
+Elige al menos una forma de agrupar	Kies minstens één manier om te groeperen
+Ese campo tiene grupos hechos a mano: quítalos antes	Dat veld heeft handmatig gemaakte groepen: verwijder die eerst
+Ese campo ya es un grupo: agrupa el de sus datos	Dat veld is al een groep: groepeer het veld met de gegevens
+Esos grupos no se entienden	Die groepen zijn onbegrijpelijk
+Saldrían demasiados grupos: elige tramos más grandes	Er zouden te veel groepen ontstaan: kies grotere intervallen
+Un campo agrupado no tiene ninguna fecha ni número	Een gegroepeerd veld heeft geen datums of getallen
+Un campo agrupado por fechas tiene números que no son fechas	Een op datum gegroepeerd veld bevat getallen die geen datum zijn
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Een gegroepeerd veld bevat teksten of fouten tussen de datums of getallen: verbeter ze of hef de groepering op
+tiene unos grupos que no se entienden	bevat groepen die onbegrijpelijk zijn
 no se ha podido leer el diccionario personal	het persoonlijke woordenboek kon niet worden gelezen
 el diccionario personal está lleno	het persoonlijke woordenboek is vol

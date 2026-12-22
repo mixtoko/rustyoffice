@@ -7,6 +7,7 @@ use super::super::civil;
 use super::super::pivot::*;
 use super::{date_serial, formulas, Ods, Sheet, MAX_COLS, MAX_ROWS};
 use crate::sheets::{cell, days, escaped};
+use ooxml::groups::{by_name, months, Steps, Unit, MAX_IN_ALL};
 use ooxml::xml::{Ev, Node, Reader};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -17,8 +18,6 @@ use std::io::Read;
 const MAX_READ: usize = 1 << 30;
 
 type Area = (u32, u32, u32, u32);
-
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /// The parts ready to be written.
 #[derive(Default)]
@@ -75,7 +74,8 @@ impl Val {
 struct Group {
     xml: String,
     names: Vec<String>,
-    dates: bool,
+    /// Of dates.
+    unit: Option<Unit>,
 }
 
 /// A field of the cache: a column of the source, or a group over one.
@@ -97,14 +97,23 @@ impl Field<'_> {
     }
     fn index_items(&mut self) {
         self.by_name = match &self.group {
-            Some(g) => g.names.iter().enumerate().rev().map(|(i, n)| (n.to_lowercase(), i)).collect(),
+            // The blanks have no name in ODF.
+            Some(g) => g.names.iter().enumerate().rev().map(|(i, n)| (if n == "(blank)" { String::new() } else { n.to_lowercase() }, i)).collect(),
             None => self.items.iter().enumerate().rev().map(|(i, v)| (v.key().1, i)).collect(),
         };
+        // Those of the months may have the names of the language of who wrote them.
+        if self.group.as_ref().is_some_and(|g| g.unit == Some(Unit::Months)) {
+            for (name, k) in months() {
+                self.by_name.entry(name).or_insert(k);
+            }
+        }
     }
     /// The item ODF calls `name`: numbers may come with a comma and dates in ISO form.
     fn position(&self, name: &str, f1904: bool) -> Option<usize> {
         let at = |k: &str| self.by_name.get(k).copied();
-        at(&name.to_lowercase()).or_else(|| {
+        // Groups of dates have the names of the language of who wrote them.
+        let other = || by_name(self.group.as_ref()?.unit?, name);
+        at(&name.to_lowercase()).or_else(other).or_else(|| {
             let numbers = |k: String| at(&k).filter(|i| self.group.is_none() && matches!(self.items[*i], Val::Num(_)));
             numbers(name.trim().replace(',', ".")).or_else(|| numbers(number(date_serial(name, f1904)?)))
         })
@@ -158,9 +167,9 @@ fn strings(xml: &str) -> Vec<String> {
 }
 
 /// Calls with each cell of a range that has something, from the rows already written.
-fn cells(h: &Sheet, r: Area, texts: &[String], f: &mut dyn FnMut(u32, u32, Val)) {
+fn cells(h: &Sheet, r: Area, texts: &[String], f: &mut dyn FnMut(u32, u32, Val, usize)) {
     let Ok(mut l) = Reader::new(wrapped(h.rows())) else { return };
-    let (mut row, mut col, mut kind) = (0u32, 0u32, 0u8);
+    let (mut row, mut col, mut kind, mut style) = (0u32, 0u32, 0u8, 0usize);
     let mut next = 0;
     loop {
         match l.next() {
@@ -176,6 +185,7 @@ fn cells(h: &Sheet, r: Area, texts: &[String], f: &mut dyn FnMut(u32, u32, Val))
                     let letters: Option<String> = l.attr("r").map(|x| x.chars().take_while(char::is_ascii_alphabetic).collect());
                     col = letters.map_or(next, |x| super::super::col_number(&x).unwrap_or(u32::MAX));
                     next = col.saturating_add(1);
+                    style = l.attr_num::<usize>("s").unwrap_or(0);
                     kind = match l.attr_bool(b"t") {
                         Some(b"s") => b's',
                         Some(b"str" | b"inlineStr") => b't',
@@ -194,7 +204,7 @@ fn cells(h: &Sheet, r: Area, texts: &[String], f: &mut dyn FnMut(u32, u32, Val))
                         _ => t.trim().parse().map_or(Val::Empty, Val::Num),
                     };
                     if v != Val::Txt(String::new()) && v != Val::Empty {
-                        f(row, col, v);
+                        f(row, col, v, style);
                     }
                 }
                 _ => {}
@@ -213,11 +223,18 @@ fn iso(v: f64, f1904: bool) -> String {
     format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }
 
-/// Reads `data-pilot-groups` over the items of its source field.
-fn group(n: &Node, base: &[Val], f1904: bool) -> Option<Group> {
+/// A number as its cell shows it.
+fn shown(code: Option<&ooxml::format::Format>, v: f64, f1904: bool) -> String {
+    code.map_or_else(|| ooxml::format::general(v, 11), |c| c.number(v, f1904).text)
+}
+
+/// Reads `data-pilot-groups` over the items of its source field. `room` are the groups that can
+/// still be made in the file.
+fn group(n: &Node, base: &[Val], shown: &dyn Fn(f64) -> String, f1904: bool, room: &mut usize) -> Option<Group> {
     let mut xml = String::new();
     let mut names = vec![];
     if n.child("data-pilot-group").is_some() {
+        *room = room.checked_sub(base.len() + 1)?;
         let mut group_of: HashMap<&str, usize> = HashMap::new();
         for (i, g) in n.all_items("data-pilot-group").take(MAX_ITEMS).enumerate() {
             names.push(g.attr("name").unwrap_or("").to_string());
@@ -233,29 +250,36 @@ fn group(n: &Node, base: &[Val], f1904: bool) -> Option<Group> {
                 Val::Bool(b) => if *b { "TRUE" } else { "FALSE" }.into(),
                 Val::Empty => String::new(),
             };
-            let i = group_of.get(t.as_str()).copied().unwrap_or_else(|| {
+            let as_shown = || if let Val::Num(x) = v { group_of.get(shown(*x).as_str()) } else { None };
+            let i = group_of.get(t.as_str()).or_else(as_shown).copied().unwrap_or_else(|| {
                 names.push(t);
                 names.len() - 1
             });
             let _ = write!(xml, "<x v=\"{i}\"/>");
         }
         xml.push_str("</discretePr>");
-        return Some(Group { xml, names, dates: false });
+        return Some(Group { xml, names, unit: None });
     }
-    let nums = base.iter().filter_map(|v| if let Val::Num(x) = v { Some(*x) } else { None });
-    let (min, max) = nums.fold((f64::INFINITY, f64::NEG_INFINITY), |m, x| (m.0.min(x), m.1.max(x)));
+    let nums = || base.iter().filter_map(|v| if let Val::Num(x) = v { Some(*x) } else { None });
+    let (min, max) = nums().fold((f64::INFINITY, f64::NEG_INFINITY), |m, x| (m.0.min(x), m.1.max(x)));
     let end = |number_name: &str, date_name: &str| -> Option<f64> {
         let t = n.attr(date_name).or_else(|| n.attr(number_name)).filter(|t| *t != "auto")?;
         t.parse().ok().or_else(|| date_serial(t, f1904))
     };
     let (start, stop) = (end("start", "date-start"), end("end", "date-end"));
     let (auto0, auto1) = (start.is_none(), stop.is_none());
-    let (a, b) = (start.unwrap_or(min), stop.unwrap_or(max));
-    if !a.is_finite() || !b.is_finite() || b < a {
-        return None;
-    }
-    let step = n.num::<f64>("step").filter(|s| s.is_finite() && *s > 0.);
-    let by = n.attr("grouped-by");
+    // LibreOffice says that days go in groups of several by leaving the unit out.
+    let dated = n.attr("date-start").or(n.attr("date-end")).is_some();
+    let unit = match n.attr("grouped-by").or(dated.then_some("days")) {
+        Some(by) => Some(Unit::from_xml(by)?),
+        None => None,
+    };
+    let a = start.unwrap_or(if unit.is_some() { min.floor() } else { min });
+    let b = stop.unwrap_or(if unit.is_some() { max.floor() + 1. } else { max }.max(a));
+    let step = n.num::<f64>("step").filter(|s| s.is_finite() && *s > 0.).unwrap_or(1.);
+    let whole = nums().all(|x| x.fract() == 0.);
+    let steps = Steps::new(unit, a, b, auto1, step, whole, f1904)?;
+    *room = room.checked_sub(steps.len())?;
     xml.push_str("<rangePr");
     if !auto0 {
         xml.push_str(" autoStart=\"0\"");
@@ -263,63 +287,26 @@ fn group(n: &Node, base: &[Val], f1904: bool) -> Option<Group> {
     if !auto1 {
         xml.push_str(" autoEnd=\"0\"");
     }
-    let Some(by) = by else {
-        let step = step.unwrap_or(1.);
-        let count = ((b - a) / step).floor() as usize + 1;
-        if count > MAX_ITEMS {
-            return None;
+    let _ = match unit {
+        None => write!(xml, " startNum=\"{a}\" endNum=\"{b}\" groupInterval=\"{step}\"/>"),
+        Some(u) => {
+            let interval = if u == Unit::Days && steps.step > 1. { format!(" groupInterval=\"{}\"", steps.step) } else { String::new() };
+            write!(xml, " groupBy=\"{}\" startDate=\"{}\" endDate=\"{}\"{interval}/>", u.xml(), iso(a, f1904), iso(b, f1904))
         }
-        let _ = write!(xml, " startNum=\"{a}\" endNum=\"{b}\" groupInterval=\"{step}\"/>");
-        names.push(format!("<{}", number(a)));
-        let whole = a.fract() == 0. && step.fract() == 0.;
-        names.extend((0..count).map(|i| {
-            let x = a + i as f64 * step;
-            format!("{}-{}", number(x), number(if whole { x + step - 1. } else { x + step }))
-        }));
-        names.push(format!(">{}", number(a + count as f64 * step)));
-        return Some(Group { xml, names, dates: false });
     };
-    if !["seconds", "minutes", "hours", "days", "months", "quarters", "years"].contains(&by) {
-        return None;
+    names = steps.names();
+    if auto0 && base.contains(&Val::Empty) {
+        names[0] = "(blank)".into();
     }
-    let stop = if auto1 { b.floor() + 1. } else { b };
-    let _ = write!(xml, " groupBy=\"{by}\" startDate=\"{}\" endDate=\"{}\"", iso(a, f1904), iso(stop, f1904));
-    let interval = step.filter(|s| by == "days" && *s > 1.);
-    if let Some(s) = interval {
-        let _ = write!(xml, " groupInterval=\"{s}\"");
-    }
-    xml.push_str("/>");
-    let day = |v: f64| iso(v, f1904)[..10].to_string();
-    names.push(format!("<{}", day(a)));
-    match by {
-        "years" => {
-            let y = |v: f64| iso(v, f1904)[..4].parse::<u32>().unwrap_or(1900);
-            names.extend((y(a)..=y(stop)).map(|y| y.to_string()));
-        }
-        "quarters" => names.extend((1..=4).map(|q| format!("Q{q}"))),
-        "months" => names.extend(MONTHS.iter().map(|m| m.to_string())),
-        "days" => match interval {
-            Some(s) => {
-                let count = ((b - a) / s).floor() as usize + 1;
-                if count > MAX_ITEMS {
-                    return None;
-                }
-                names.extend((0..count).map(|i| format!("{} - {}", day(a + i as f64 * s), day(a + (i as f64 + 1.) * s - 1.))));
-            }
-            // Every day of a leap year.
-            None => names.extend((0..366).map(|d| {
-                let (_, m, d) = civil(days(2024, 1, 1) + d);
-                format!("{d}-{}", MONTHS[(m as usize).clamp(1, 12) - 1])
-            })),
-        },
-        "hours" => names.extend((0..24).map(|h| format!("{h:02}"))),
-        _ => names.extend((0..60).map(|m| format!(":{m:02}"))),
-    }
-    names.push(format!(">{}", day(stop)));
-    Some(Group { xml, names, dates: true })
+    Some(Group { xml, names, unit })
 }
 
 impl Ods {
+    /// The number format of a cell style already written, unless it is the general one.
+    fn format_of(&self, s: usize) -> Option<ooxml::format::Format> {
+        let id: u32 = self.x.xfs.get(s)?.split("numFmtId=\"").nth(1)?.split('"').next()?.parse().ok()?;
+        self.x.formats.iter().find(|f| f.0 == id).map(|f| f.1.as_str()).or_else(|| ooxml::format::builtin(id)).filter(|c| !c.eq_ignore_ascii_case("general")).map(ooxml::format::Format::parse)
+    }
     /// Translates the pivot tables. The sheets have to be complete.
     pub(super) fn pivot_parts(&mut self) -> Pivots {
         let mut out = Pivots::default();
@@ -329,6 +316,7 @@ impl Ods {
         }
         let texts = strings(&self.sst.xml);
         let mut read = 0usize;
+        let mut room = MAX_IN_ALL;
         for n in nodes.iter().take(MAX_TABLES) {
             // Each table reads its source: many over a huge one could take forever.
             read += n.child("source-cell-range").and_then(|s| area(s.attr("cell-range-address")?)).and_then(|a| self.sheets.iter().find(|h| h.name == a.0)).map_or(0, |h| h.data.len());
@@ -336,7 +324,7 @@ impl Ods {
                 self.warning("Hay demasiadas tablas dinámicas: algunas se ven como datos normales y no se conservan al guardar.");
                 break;
             }
-            match self.pivot(n, &texts) {
+            match self.pivot(n, &texts, &mut room) {
                 Ok((sheet, table, cache)) => {
                     // Equal caches are one, as Excel does.
                     let c = out.caches.iter().position(|c| *c == cache).unwrap_or_else(|| {
@@ -353,7 +341,7 @@ impl Ods {
     }
 
     #[allow(clippy::too_many_lines)]
-    fn pivot(&mut self, n: &Node, texts: &[String]) -> Result<(usize, String, String), &'static str> {
+    fn pivot(&mut self, n: &Node, texts: &[String], room: &mut usize) -> Result<(usize, String, String), &'static str> {
         const NOT_HERE: &str = "Una tabla dinámica no se entiende: se ve como datos normales y no se conserva al guardar.";
         let f1904 = self.date1904;
         // Where the data comes from.
@@ -377,7 +365,7 @@ impl Ods {
         }
         // The columns of the source are the first fields.
         let mut fields: Vec<Field> = (0..width).map(|_| Field::default()).collect();
-        cells(&self.sheets[source_sheet], (sr.0, sr.1, sr.0, sr.3), texts, &mut |_, c, v| {
+        cells(&self.sheets[source_sheet], (sr.0, sr.1, sr.0, sr.3), texts, &mut |_, c, v, _| {
             fields[(c - sr.1) as usize].name = match v {
                 Val::Txt(t) | Val::Err(t) => t,
                 Val::Num(x) => number(x),
@@ -458,8 +446,12 @@ impl Ods {
         // Their items, from the source.
         let mut seen: Vec<HashMap<(u8, String), Val>> = vec![HashMap::new(); width];
         let mut filled = vec![0u32; width];
-        cells(&self.sheets[source_sheet], (sr.0 + 1, sr.1, sr.2, sr.3), texts, &mut |_, c, v| {
+        let mut styles: Vec<Option<usize>> = vec![None; width];
+        cells(&self.sheets[source_sheet], (sr.0 + 1, sr.1, sr.2, sr.3), texts, &mut |_, c, v, s| {
             let i = (c - sr.1) as usize;
+            if matches!(v, Val::Num(_)) {
+                styles[i].get_or_insert(s);
+            }
             filled[i] += 1;
             if fields[i].needs_items && seen[i].len() < MAX_ITEMS {
                 seen[i].entry(v.key()).or_insert(v);
@@ -478,13 +470,31 @@ impl Ods {
         }
         for (i, g) in grouped {
             let base = fields[i].base.unwrap_or(i);
-            match group(g, &fields[base].items, f1904) {
+            let code = styles.get(base).copied().flatten().and_then(|s| self.format_of(s));
+            match group(g, &fields[base].items, &|v| shown(code.as_ref(), v, f1904), f1904, room) {
                 Some(x) => fields[i].group = Some(x),
                 None => return Err("Los grupos de una tabla dinámica no se entienden: se ve como datos normales y no se conserva al guardar."),
             }
         }
 
-        fields.iter_mut().for_each(Field::index_items);
+        for (i, f) in fields.iter_mut().enumerate() {
+            f.index_items();
+            // LibreOffice calls the numbers and dates as their cells show them.
+            let code = styles.get(i).copied().flatten().and_then(|s| self.format_of(s));
+            if f.group.is_none() {
+                let mut by_shown: HashMap<String, Option<usize>> = HashMap::new();
+                for (k, v) in f.items.iter().enumerate() {
+                    if let Val::Num(v) = v {
+                        by_shown.entry(shown(code.as_ref(), *v, f1904).to_lowercase()).and_modify(|x| *x = None).or_insert(Some(k));
+                    }
+                }
+                for (t, k) in by_shown {
+                    if let Some(k) = k {
+                        f.by_name.entry(t).or_insert(k);
+                    }
+                }
+            }
+        }
 
         // ---------- The cache ----------
         let mut c = format!(
@@ -495,9 +505,9 @@ impl Ods {
         );
         for (i, f) in fields.iter().enumerate() {
             let _ = write!(c, "<cacheField name=\"{}\" numFmtId=\"0\"{}>", escaped(&f.name), if f.base.is_some() { " databaseField=\"0\"" } else { "" });
-            let parent = fields.iter().position(|x| x.base == Some(i));
+            let parent = fields.iter().rposition(|x| x.base == Some(i));
             if f.base.is_none() {
-                let dates = f.group.as_ref().is_some_and(|g| g.dates) || parent.is_some_and(|p| fields[p].group.as_ref().is_some_and(|g| g.dates));
+                let dates = f.group.as_ref().is_some_and(|g| g.unit.is_some()) || parent.is_some_and(|p| fields[p].group.as_ref().is_some_and(|g| g.unit.is_some()));
                 shared_items(&mut c, &f.items, dates, f1904);
             }
             if f.group.is_some() || parent.is_some() {
@@ -536,7 +546,7 @@ impl Ods {
         }
         // What the values are called there.
         let mut labels: Vec<String> = vec![];
-        cells(&self.sheets[target_sheet], (top, tr.1, tr.2.min(top + 200), tr.3), texts, &mut |_, _, v| {
+        cells(&self.sheets[target_sheet], (top, tr.1, tr.2.min(top + 200), tr.3), texts, &mut |_, _, v, _| {
             if let Val::Txt(t) = v {
                 if labels.len() < 2000 && !labels.contains(&t) {
                     labels.push(t);
