@@ -1080,3 +1080,15 @@ fn many_styles_of_cells_and_of_parts_are_cheap() {
     let x = l.sheets[0].cell(n - 1, 0).unwrap();
     assert_eq!(l.rich_runs(x).unwrap()[1].font.color, Some((n - 1) * 97 + 1));
 }
+
+#[test]
+fn how_it_is_computed_survives_ods() {
+    let c = spreadsheet::calculation::Calculation { manual: true, iterate: true, count: 40, delta: 0.01 };
+    let b = spreadsheet::blank::template("Hoja1").write().unwrap();
+    let mut l = spreadsheet::Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::new(b, false).unwrap();
+    e.set_calculation(&mut l, c.clone()).unwrap();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let l = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    assert_eq!(l.calculation, c);
+}

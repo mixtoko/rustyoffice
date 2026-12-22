@@ -971,3 +971,6 @@ ese archivo usa una variante de formato que aquí no se lee	that file uses a for
 esos estilos ya están en el documento	those styles are already in the document
 no hay nada que borrar	there is nothing to delete
 la tabla no cabe en una diapositiva	the table does not fit on a slide
+un CSV solo guarda valores: guárdalo como libro (.xlsx)	a CSV file only keeps values: save it as a workbook (.xlsx)
+Debajo de la lista hay otras cosas: no cabe otro registro	there is something below the list: no room for another record
+la fila ya no está	the row is no longer there

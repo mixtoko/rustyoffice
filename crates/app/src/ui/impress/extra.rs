@@ -20,6 +20,8 @@ pub(in crate::ui) enum OpX {
     Rehearse,
     /// Insert > Audio or Video…
     InsertMedia,
+    /// Draws a shape of `SHAPES`, or a text box, with the mouse.
+    Place(u8),
     /// Orders on objects (`objects`).
     Obj(super::objects::OpO),
 }
@@ -90,6 +92,7 @@ impl App {
             OpX::PresentCustom(k) => return self.present_custom(k as usize),
             OpX::Rehearse => return self.start_rehearsal(),
             OpX::Obj(o) => return self.object_op(o),
+            OpX::Place(k) => return self.start_placing(k),
             OpX::InsertMedia => {
                 self.slides()?.extra.sound = None;
                 if let Err(e) = self.prepare_slides() {

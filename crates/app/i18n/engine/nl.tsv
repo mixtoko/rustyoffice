@@ -950,3 +950,6 @@ las fórmulas se guardan como valores	formules worden als waarden opgeslagen
 los formatos y los gráficos no se guardan	opmaak en diagrammen worden niet opgeslagen
 un CSV solo guarda una hoja	een CSV bewaart slechts één werkblad
 no hay nada que borrar	er is niets om te verwijderen
+un CSV solo guarda valores: guárdalo como libro (.xlsx)	een CSV bewaart alleen waarden: sla het op als werkmap (.xlsx)
+Debajo de la lista hay otras cosas: no cabe otro registro	Onder de lijst staan andere gegevens: er past geen record meer bij
+la fila ya no está	de rij is er niet meer

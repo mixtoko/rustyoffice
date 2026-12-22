@@ -49,6 +49,8 @@ La lista completa, programa por programa. El [README](../README.es.md) tiene la 
 - Las tablas dinámicas, los subtotales y las hojas nuevas llevan rótulos en el idioma de esa configuración («Suma de», «Total general», «Hoja1»); CSV usa su separador y su coma o punto decimal.
 - Formato de celdas: números, alineación, fuente, bordes, relleno, protección.
 - Varios formatos en el texto de una celda: al editar, en la celda o en la línea de entrada, se elige una parte y se le da negrita, cursiva, subrayado, tachado, color, letra, tamaño, superíndice o subíndice. Se conservan al copiar, al reemplazar y al guardar en XLSX y ODS.
+- Formulario de datos (Datos > Formulario): una lista registro a registro, para recorrerla, cambiarla, añadir registros con las fórmulas y los formatos del último, y eliminarlos.
+- Cálculo automático o manual (Celdas > Opciones de cálculo): a mano, F9 calcula lo pendiente, que se avisa en la barra de estado, y Ctrl+Mayús+F9 todo; las referencias circulares se pueden repetir, con un número de repeticiones y un cambio mínimo. Se guarda en XLSX y ODS.
 - Varias hojas a la vez: con Ctrl o Mayús en sus pestañas (o Ctrl+Mayús+RePág/AvPág), lo que se escribe, se borra, se le da formato, se pega, se inserta o se quita va a todas y se deshace en un solo paso; se pueden imprimir o exportar solo ellas.
 - Formato condicional con escalas de color, conjuntos de iconos y barras de datos (con eje y valores negativos).
 - Minigráficos (línea, columna, ganancia o pérdida) y formas con texto, flechas y bocadillos: insertar, mover y editar; se guardan en XLSX y ODS.

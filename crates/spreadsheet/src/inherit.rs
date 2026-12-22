@@ -34,7 +34,21 @@ pub(crate) fn code(l: &Workbook, i: usize, formula: &str) -> Option<String> {
     let e = parse(formula.strip_prefix('=').unwrap_or(formula))?;
     let f = of(l, i, &e, 0)?;
     // The total of whole amounts and others with cents shows the cents.
-    Some(if sort(f) == Sort::Money && !f.code().contains(['.', '¥', '?', 'E']) { with_cents(f.code()) } else { f.code().to_string() })
+    Some(if sort(f) == Sort::Money { with_cents_if_whole(f) } else { f.code().to_string() })
+}
+impl Workbook {
+    /// The format for the total of cells like this one, if they are amounts or percentages.
+    pub fn total_format(&self, style: u16) -> Option<Format> {
+        let f = self.styles.format(style);
+        match sort(f) {
+            Sort::Money => Some(Format::parse(&with_cents_if_whole(f))),
+            Sort::Percent => Some(Format::parse(f.code())),
+            _ => None,
+        }
+    }
+}
+fn with_cents_if_whole(f: &Format) -> String {
+    if f.code().contains(['.', '¥', '?', 'E']) { f.code().to_string() } else { with_cents(f.code()) }
 }
 /// Days between two dates, or until today: a number, though it is made of dates.
 pub(crate) fn is_days(l: &Workbook, i: usize, formula: &str) -> bool {

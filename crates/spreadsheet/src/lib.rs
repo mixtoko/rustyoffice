@@ -23,6 +23,8 @@ pub mod sparklines;
 pub mod validation;
 pub mod edit_chart;
 pub mod rich;
+pub mod records;
+pub mod calculation;
 #[cfg(test)]
 mod sheet_group_tests;
 pub use rich::Run;
@@ -663,6 +665,7 @@ pub struct Workbook {
     pub structure: bool,
     pub workbook_keys: key::Keys,
     pub warnings: Vec<String>,
+    pub calculation: calculation::Calculation,
 }
 
 #[derive(Clone, Debug)]

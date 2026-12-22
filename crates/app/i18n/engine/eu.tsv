@@ -950,3 +950,6 @@ las fórmulas se guardan como valores	formulak balio gisa gordetzen dira
 los formatos y los gráficos no se guardan	formatuak eta diagramak ez dira gordetzen
 un CSV solo guarda una hoja	CSV batek orri bakarra gordetzen du
 no hay nada que borrar	ez dago ezer ezabatzeko
+un CSV solo guarda valores: guárdalo como libro (.xlsx)	CSV batek balioak soilik gordetzen ditu: gorde kalkulu-liburu gisa (.xlsx)
+Debajo de la lista hay otras cosas: no cabe otro registro	Zerrendaren azpian beste gauza batzuk daude: ez da beste erregistrorik sartzen
+la fila ya no está	errenkada ez dago jada

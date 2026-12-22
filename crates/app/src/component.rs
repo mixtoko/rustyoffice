@@ -235,10 +235,11 @@ pub fn all_extensions() -> Vec<&'static str> {
     EDITORS.iter().flat_map(|c| c.token().extensions.iter().copied()).chain(crate::formats::PLAIN_TEXT_EXTS.iter().copied()).collect()
 }
 
-/// What File > Open offers: the components' own files, and PDF for RustyDraw.
+/// What File > Open offers: the components' own files, and PDF and pictures for RustyDraw.
 pub fn open_extensions() -> Vec<&'static str> {
     let mut v = all_extensions();
     v.push("pdf");
+    v.extend(crate::ui::pictures::IMAGE_EXTENSIONS);
     v
 }
 

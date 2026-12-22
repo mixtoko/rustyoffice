@@ -10,6 +10,7 @@ mod cell;
 mod cells;
 mod conditional;
 mod data;
+mod data_form;
 pub(super) use data::block_of;
 mod format;
 mod function_wizard;
@@ -88,6 +89,8 @@ pub(super) enum Open {
     Series,
     Sort,
     Duplicates,
+    /// A list, one record at a time.
+    DataForm,
     Columns,
     MoveSheet(u16),
     SheetColor(u16),

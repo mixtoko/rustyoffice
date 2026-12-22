@@ -52,6 +52,7 @@ struct State {
     package: ooxml::Changes,
     k: Vec<Changes>,
     styles: Option<Sheets>,
+    late: crate::calculation::Late,
 }
 enum What {
     Cells(Vec<Snapshot>),
@@ -111,6 +112,18 @@ pub struct Editor {
     pub(crate) restyled: crate::rich::Restyled,
     /// Steps that will be a single one are being made: none can be forgotten.
     gathering: bool,
+    /// In a workbook computed by hand, what is waiting; and it has been asked for.
+    pub(crate) late: crate::calculation::Late,
+    pub(crate) computing: bool,
+}
+
+/// The cells that no longer have what they had.
+fn different(l: &Workbook, before: &[Snapshot]) -> Vec<Pos> {
+    if !l.calculation.manual {
+        return vec![];
+    }
+    let data = |c: &Option<Cell>| c.map(|c| (c.kind, c.datum));
+    before.iter().filter(|f| data(&f.cell) != data(&l.sheets[f.pos.0].snapshot(f.pos).cell) || f.formula.as_ref() != l.sheets[f.pos.0].formula_at(f.pos.1, f.pos.2)).map(|f| f.pos).collect()
 }
 
 /// Maximum memory for undo.
@@ -170,7 +183,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false }
+        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, late: Default::default(), computing: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -245,7 +258,7 @@ impl Editor {
         }
     }
     fn state(&self, l: &Workbook) -> State {
-        State { workbook: l.clone(), parts: self.parts.clone(), package: self.package.changes.clone(), k: self.k.clone(), styles: self.styles.clone() }
+        State { workbook: l.clone(), parts: self.parts.clone(), package: self.package.changes.clone(), k: self.k.clone(), styles: self.styles.clone(), late: self.late.clone() }
     }
     fn set_state(&mut self, l: &mut Workbook, e: State) {
         *l = e.workbook;
@@ -253,12 +266,14 @@ impl Editor {
         self.package.changes = e.package;
         self.k = e.k;
         self.styles = e.styles;
+        self.late = e.late;
         self.forget_graph();
         self.compute = true;
     }
     /// A change that is not only cells: the whole state is saved to undo it. If it fails, nothing is left half done.
     pub(crate) fn whole<T>(&mut self, l: &mut Workbook, focus: (usize, Range), f: impl FnOnce(&mut Editor, &mut Workbook) -> R<T>) -> R<T> {
         let before = self.state(l);
+        self.late.moved();
         match f(self, l) {
             Ok(x) => {
                 self.record(What::All(Box::new(before)), focus);
@@ -290,17 +305,19 @@ impl Editor {
         if rest.is_empty() {
             return f(self, l, *first);
         }
+        self.joined(l, |e, l| {
+            let r = f(e, l, *first)?;
+            for i in rest {
+                f(e, l, *i)?;
+            }
+            Ok(r)
+        })
+    }
+    /// Several changes as one step. If one of them cannot be made, none is.
+    pub(crate) fn joined<T>(&mut self, l: &mut Workbook, f: impl FnOnce(&mut Editor, &mut Workbook) -> R<T>) -> R<T> {
         let (done, undone, before) = (std::mem::take(&mut self.done), std::mem::take(&mut self.undone), self.id);
         let nested = std::mem::replace(&mut self.gathering, true);
-        let mut r = f(self, l, *first);
-        for i in rest {
-            if r.is_err() {
-                break;
-            }
-            if let Err(e) = f(self, l, *i) {
-                r = Err(e);
-            }
-        }
+        let r = f(self, l);
         self.gathering = nested;
         if r.is_err() {
             while self.undo(l, false).is_some() {}
@@ -312,9 +329,11 @@ impl Editor {
         }
         self.undone.clear();
         let (after, weight) = (self.id, steps.iter().map(|p| p.weight).sum());
-        let focus = steps.first().map_or((*first, Range::single(0, 0)), |p| p.focus);
+        let focus = steps.first().map_or((0, Range::single(0, 0)), |p| p.focus);
         self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight } });
-        self.forget_old_steps();
+        if !self.gathering {
+            self.forget_old_steps();
+        }
         r
     }
     /// Undoes or redoes. Returns where to look.
@@ -342,6 +361,7 @@ impl Editor {
             What::Cells(v) => {
                 let now: Vec<Snapshot> = v.iter().map(|f| l.sheets[f.pos.0].snapshot(f.pos)).collect();
                 self.restore(l, v);
+                self.late_after(l, &different(l, &now));
                 What::Cells(now)
             }
             What::All(e) => {
@@ -354,6 +374,7 @@ impl Editor {
                 let now: Vec<Snapshot> = v.iter().map(|f| l.sheets[f.pos.0].snapshot(f.pos)).collect();
                 let old = self.swap_tables(l, i, t);
                 self.restore(l, v);
+                self.late_after(l, &different(l, &now));
                 What::Tables(now, i, old)
             }
         }
@@ -522,6 +543,8 @@ impl Editor {
     }
     /// Computes and records for saving whatever changes.
     pub(crate) fn recompute(&mut self, l: &mut Workbook, what: &[Pos], photos: &mut Vec<Snapshot>) {
+        let now = self.leave_for_later(l, what);
+        let what = now.as_deref().unwrap_or(what);
         if what.is_empty() {
             return;
         }
