@@ -468,6 +468,7 @@ Hay otra columna con un filtro especial (por color, por condición…) que aquí
 no existe la función {}	funkcja {} nie istnieje
 {} todavía no se puede escribir en RustyOffice	{} nie można jeszcze wpisać w RustyOffice
 la fórmula no está bien escrita	formuła jest nieprawidłowo zapisana
+La fórmula lee una tabla que no existe	Formuła odczytuje tabelę, która nie istnieje
 La celda de la fórmula tiene que tener una fórmula	Komórka z formułą musi zawierać formułę
 La celda variable tiene que tener un valor, no una fórmula	Komórka zmienna musi zawierać wartość, a nie formułę
 Escribe el valor buscado	Wpisz wartość docelową

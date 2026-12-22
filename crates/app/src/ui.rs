@@ -50,6 +50,8 @@ mod autocorrect;
 mod writer_layout;
 pub(crate) mod shared;
 mod spelling;
+#[cfg(any(test, feature = "typing"))]
+pub mod typing;
 mod paper;
 mod modify;
 mod password;
@@ -351,6 +353,8 @@ enum Action {
     Chart(u8),
     RemoveObject,
     FormatMenu,
+    /// The ones of the format bar that do not fit.
+    HiddenButtons,
     CloseMenu,
     /// An entry of a menu with nothing to do it on.
     MenuOff,
@@ -534,6 +538,8 @@ pub struct App {
     drawn_fields: Vec<(FieldId, bar::DrawnField)>,
     sheet_name: Option<(usize, TextField)>,
     menu: Option<bar::Menu>,
+    /// Buttons of the format bar that do not fit in the window, and if they are pressed.
+    hidden: Vec<(Action, bool)>,
     picker: picker::State,
     brush: Option<brush::Brush>,
     filter: Option<filter::Panel>,
@@ -749,6 +755,7 @@ impl App {
             drawn_fields: vec![],
             sheet_name: None,
             menu: None,
+            hidden: vec![],
             picker: Default::default(),
             brush: None,
             filter: None,
@@ -1227,6 +1234,8 @@ impl App {
         self.paint_prompt(&mut o, aw, ah, t);
         self.paint_access(&mut o, t);
         self.paint_composition(&mut o, aw, t);
+        #[cfg(test)]
+        sweep::painted(&o);
         self.painter.paint(&mut l, &o, e, 0., 0.);
     }
     pub(crate) fn view(&self) -> Option<&View> {
@@ -1256,12 +1265,18 @@ impl App {
         let w = shape.width * size;
         let x = if center { x - w / 2. } else { x };
         access::text(s, x, y, w, size, self.areas.len());
+        #[cfg(test)]
+        sweep::text(s, x, y, w, size, self.areas.len());
         o.push(Command::Text { x, y: y + c.x_height * size * 0.62, size, color, shape, rotation: 0. });
         w
     }
     /// Text cut short with an ellipsis. `y` is the centre.
     #[allow(clippy::too_many_arguments)]
     fn clipped(&mut self, o: &mut Vec<Command>, s: &str, x: f32, y: f32, w: f32, size: f32, color: u32) {
+        #[cfg(test)]
+        if self.width(s, size, false) > w {
+            sweep::cut(s, self.areas.len());
+        }
         self.raw_clipped(o, crate::lang::tr(s), x, y, w, size, color);
     }
     /// [`App::clipped`] for document text: never translated.
@@ -1621,14 +1636,17 @@ impl App {
     fn find_box(&mut self, o: &mut Vec<Command>, aw: f32, y: f32, t: &Theme) {
         let Some(query) = self.query.clone() else { return };
         let changes = self.replacement.clone();
-        let w = 580f32.min(aw - 20.);
-        let (x, y, h) = (aw - w - 24., y + 8., if changes.is_some() { 72. } else { 38. });
+        // Beside the side panels, if there is room.
+        let c = self.content;
+        let (left, right) = if c[2] > 480. { (c[0], c[0] + c[2] + SCROLLBAR_WIDTH) } else { (0., aw) };
+        let w = 580f32.min(right - left - 32.);
+        let (x, y, h) = (right - w - 24., y + 8., if changes.is_some() { 72. } else { 38. });
         o.push(Command::Rect { x, y, w, h, color: t.bar });
         o.extend(render::frame(x, y, w, h, 1., t.line));
         // The box covers what is underneath.
         self.areas.push(([x, y, w, h], Action::TextField(FieldId::Search)));
         // Right of the fields: options, the count and five buttons.
-        let right_side = 258.;
+        let right_side = if w < 480. { 142. } else { 258. };
         let options = self.option_buttons(o, x + w - right_side - 4., y + 6., t);
         let face = self.fonts.find("Carlito", false, false);
         let any = !query.text.is_empty() || !self.shared.format.empty();
@@ -1663,14 +1681,21 @@ impl App {
             None => trf!("{} de {}", c + 1, n),
         };
         let bx = x + w - right_side;
-        self.raw_clipped(o, &r, bx + 4., y + 19., 116., 13., if self.herr.failure.is_some() && any { t.accent } else { t.muted });
+        if right_side > 200. {
+            self.raw_clipped(o, &r, bx + 4., y + 19., 112., 13., if self.herr.failure.is_some() && any { t.accent } else { t.muted });
+        }
         let mut bx2 = x + w - 139.;
         let list = self.herr.list.is_some();
         for (s, a) in [("☰", Action::Herr(tools::Hr::FindAll)), ("⇄", Action::ReplaceField), ("‹", Action::Next(-1)), ("›", Action::Next(1)), ("×", Action::CloseSearch)] {
             if list && s == "☰" {
                 o.push(Command::Rect { x: bx2, y: y + 5., w: 26., h: 28., color: t.over });
             }
-            self.button(o, s, bx2, y + 5., 28., a, t);
+            let c = [bx2, y + 5., 26., 28.];
+            if inside(c, self.mouse.0, self.mouse.1) {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
+            }
+            self.label(o, s, bx2 + 13., y + 19., SIZE, t.text, true);
+            self.areas.push((c, a));
             bx2 += 27.;
         }
         if changes.is_some() {
@@ -1982,6 +2007,7 @@ impl App {
             | Action::BordersMenu
             | Action::ChartMenu
             | Action::FormatMenu
+            | Action::HiddenButtons
             | Action::LineSpacingMenu
             | Action::InsertMenu
             | Action::PageMenu
@@ -2894,6 +2920,9 @@ impl App {
 }
 
 #[cfg(test)]
+#[path = "ui/sweep_tests.rs"]
+pub(crate) mod sweep;
+#[cfg(test)]
 mod sheet_tests;
 #[cfg(test)]
 mod data_tests;
@@ -2986,6 +3015,10 @@ mod tests {
         }
         pub fn action(&mut self, a: Action) -> Option<WindowCommand> {
             self.paint();
+            // In the "»" menu, if it does not fit in the bar.
+            if self.app.hidden.iter().any(|h| h.0 == a) && !self.app.areas.iter().any(|z| z.1 == a) {
+                self.action(Action::HiddenButtons);
+            }
             let c = self.app.areas.iter().find(|z| z.1 == a).unwrap_or_else(|| panic!("{a:?} no está en pantalla")).0;
             self.click(c[0] + c[2] / 2., c[1] + c[3] / 2.)
         }

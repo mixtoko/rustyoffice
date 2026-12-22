@@ -25,6 +25,7 @@ mod outline;
 mod media;
 mod charts;
 pub mod sounds;
+mod label;
 mod sorter;
 pub use media::MediaClip;
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
@@ -1092,6 +1093,10 @@ impl Editor {
                             el.set_attr("id", &n.1);
                         }
                     }
+                    if let Some(v) = Some(&*el).filter(|e| e.is("odf")).and_then(|e| e.attr("ends")) {
+                        let new = v.split(',').map(|e| e.split_once(':').and_then(|(id, k)| Some(format!("{}:{k}", numbers.iter().find(|n| n.0 == id)?.1))).unwrap_or_else(|| e.to_string()));
+                        el.set_attr("ends", &new.collect::<Vec<_>>().join(","));
+                    }
                 });
             }
             Ok(new_ones)
@@ -1175,14 +1180,19 @@ impl Editor {
         }
         let pa = prefix(&mut x.root, A, "a");
         let f = Self::shape_mut(x, shape)?;
+        if f.is("cxnSp") && glue::attr(f, "measure").is_none() {
+            label::write_on(x, shape, &pa)?;
+        }
+        let f = Self::shape_mut(x, shape)?;
         if !f.is("sp") {
             return Err("en esta forma no se puede escribir".into());
         }
         if let Some(t) = f.child("txBody") {
             return Ok(t.id);
         }
+        let label = if label::is_connector(f) { label::BODY } else { "" };
         let pre = f.prefix().to_string();
-        let s = format!("<{pre}:txBody><{pa}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{pa}:lstStyle/><{pa}:p><{pa}:pPr algn=\"ctr\"/><{pa}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{pa}:p></{pre}:txBody>");
+        let s = format!("<{pre}:txBody><{pa}:bodyPr{label} rtlCol=\"0\" anchor=\"ctr\"/><{pa}:lstStyle/><{pa}:p><{pa}:pPr algn=\"ctr\"/><{pa}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{pa}:p></{pre}:txBody>");
         let t = x.from_text(&s);
         let id = t.id;
         let f = Self::shape_mut(x, shape)?;
@@ -1197,6 +1207,11 @@ impl Editor {
             let x = e.touch(i)?;
             let c = Self::body(&mut x.0, shape, body)?;
             let r = with_body(&mut x.0, c, op).ok_or("el texto ya no está")?;
+            if let Ok(f) = Self::shape_mut(&mut x.0, shape) {
+                if label::is_connector(f) {
+                    label::place(f);
+                }
+            }
             Ok((c, r))
         })
     }

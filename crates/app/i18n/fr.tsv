@@ -1031,7 +1031,7 @@ Fax o nota	Fax ou mémo
 Factura	Facture
 Presupuesto	Devis
 Gastos mensuales	Budget mensuel
-Horario semanal	Emploi du temps hebdomadaire
+Horario semanal	Emploi du temps
 Presentación clara	Présentation claire
 Presentación oscura	Présentation sombre
 el archivo está dañado	le fichier est endommagé
@@ -3812,3 +3812,5 @@ Trimestres	Trimestres
 Años	Années
 Meses	Mois
 Días	Jours
+Unidad de las cotas	Unité des lignes de cote
+la escala son dos números enteros, como 1 : 100	l'échelle est formée de deux nombres entiers, comme 1 : 100

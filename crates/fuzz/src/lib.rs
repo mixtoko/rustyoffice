@@ -8,6 +8,8 @@ pub mod mutate;
 pub mod rng;
 pub mod seeds;
 pub mod targets;
+#[cfg(feature = "typing")]
+pub mod typing;
 
 use rng::Rng;
 use targets::{Runner, Target};
@@ -36,6 +38,10 @@ impl Fuzzer {
     /// The next input: a seed or a kept input, with one to a few mutations on top.
     pub fn input(&mut self) -> Vec<u8> {
         let r = &mut self.rng;
+        #[cfg(feature = "typing")]
+        if self.target == Target::Typing && !r.one_in(4) {
+            return typing::script(r);
+        }
         let from_pool = !self.pool.is_empty() && r.below(5) < 2;
         let base = if from_pool { r.pick(&self.pool) } else { r.pick(&self.seeds) };
         let mut b = base.clone();
@@ -123,6 +129,11 @@ mod tests {
     #[test]
     fn pdf() {
         quick(Target::Pdf, 300);
+    }
+    #[cfg(feature = "typing")]
+    #[test]
+    fn typing() {
+        quick(Target::Typing, 60);
     }
     #[test]
     fn signatures() {

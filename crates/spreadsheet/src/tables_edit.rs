@@ -105,6 +105,16 @@ pub(crate) fn qualify(l: &Workbook, i: usize, at: (u32, u32), x: String) -> Stri
     tables::rewrite(&x, &mut |n, v| n.is_empty().then(|| format!("{}{}", t.name, tables::write_body(v, None)))).unwrap_or(x)
 }
 
+/// Whether a typed formula reads a table there is not, or a column of «this» one out of any.
+pub(crate) fn no_table(l: &Workbook, x: &str) -> bool {
+    let mut no = false;
+    tables::rewrite(x, &mut |n, _| {
+        no |= !l.sheets.iter().flat_map(|h| &h.tables).any(|t| t.name.to_lowercase() == n.to_lowercase());
+        None
+    });
+    no
+}
+
 /// First free part with that prefix.
 fn free_part(q: &ooxml::Package, base: &str) -> String {
     (1..).map(|i| format!("{base}{i}.xml")).find(|p| !q.exists(p)).unwrap_or_default()
