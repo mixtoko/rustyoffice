@@ -14,7 +14,6 @@ flate2={version="1",default-features=false,features=["zlib-rs"]}
 testdir.workspace=true
 spreadsheet.workspace=true
 document.workspace=true
-testdir.workspace=true
 presentation.workspace=true
 layout.workspace=true
 render.workspace=true
