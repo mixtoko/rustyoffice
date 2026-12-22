@@ -70,6 +70,7 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
                 let v = |i: usize, d: Emu| cm((clip[i] * d as f64).round() as Emu);
                 let _ = write!(g, " fo:clip=\"rect({}, {}, {}, {})\"", v(1, *hh), v(2, *w), v(3, *hh), v(0, *w));
             }
+            g += &f.look.seen.odf();
             let st = h.style(&g, "", top, false);
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{st}\"{attrs}{}><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>{description}</draw:frame>", position(&f.bbox), xml_escape(path));
         }
