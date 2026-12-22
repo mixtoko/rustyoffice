@@ -7,6 +7,7 @@ use std::time::Duration;
 
 mod dictionaries;
 mod others;
+mod own_words;
 
 const MAX_SUGG: usize = 5;
 /// Longest wait for the suggestions before opening the menu without them.
@@ -35,6 +36,8 @@ pub(super) enum Oo {
     AutocorrectOptions,
     /// Tools > Languages and Dictionaries.
     Dictionaries,
+    /// Those of the personal dictionary.
+    OwnWords,
     Nothing,
 }
 
@@ -291,6 +294,7 @@ impl App {
                 op(mark(active, "Revisar al escribir"), "", Action::Spell(Oo::Activate)),
                 op(mark(false, "Idioma del documento…"), "", Action::Spell(Oo::LangMenu)),
                 op(mark(false, "Idiomas y diccionarios…"), "", Action::Spell(Oo::Dictionaries)),
+                op(mark(false, "Palabras añadidas…"), "", Action::Spell(Oo::OwnWords)),
                 rule(),
                 op(mark(auto, "Autocorrección al escribir"), "", Action::Spell(Oo::Autocorrect)),
                 op(mark(false, "Opciones de autocorrección…"), "", Action::Spell(Oo::AutocorrectOptions)),
@@ -370,6 +374,7 @@ impl App {
             }
             Oo::AutocorrectOptions => self.open_autocorrect_options(),
             Oo::Dictionaries => self.open_dictionaries(),
+            Oo::OwnWords => self.open_own_words(),
             Oo::LangMenu => {
                 self.spell.langs = ::spellcheck::available();
                 let current = self.chosen_lang().unwrap_or_default();

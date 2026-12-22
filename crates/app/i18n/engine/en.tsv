@@ -981,8 +981,8 @@ La tabla no tiene subtotales	The table has no subtotals
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	A table cannot have subtotals: give it a totals row or convert it to a range first
 ese título no puede cambiar más de nivel	that heading cannot change level any further
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	merged cells, validation rules and conditional formats are not saved
-el gráfico copiado no se entiende	the copied chart cannot be read
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	this file was written by an earlier version and other programs do not open it: save it to repair it
+el gráfico copiado no se entiende	the copied chart cannot be read
 algunas anotaciones del PDF no se entienden y no se muestran	some annotations of the PDF are not understood and are not shown
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	some filled-in fields of the PDF do not say how they are drawn and are not shown
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	the PDF has too many annotations: some have been left out
@@ -991,3 +991,5 @@ los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no s
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Timelines need a workbook that counts dates from 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	A timeline needs a field with only dates
 Todos los periodos	All Periods
+no se ha podido leer el diccionario personal	the personal dictionary could not be read
+el diccionario personal está lleno	the personal dictionary is full

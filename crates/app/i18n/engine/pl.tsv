@@ -960,8 +960,8 @@ La tabla no tiene subtotales	Tabela nie ma sum częściowych
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Tabela nie może mieć sum częściowych: dodaj wiersz sumy lub najpierw przekształć ją w zakres
 ese título no puede cambiar más de nivel	ten nagłówek nie może już zmienić poziomu
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	scalone komórki, reguły poprawności i formaty warunkowe nie są zapisywane
-el gráfico copiado no se entiende	nie można odczytać skopiowanego wykresu
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	ten plik zapisała wcześniejsza wersja i inne programy go nie otwierają: zapisz go, aby go naprawić
+el gráfico copiado no se entiende	nie można odczytać skopiowanego wykresu
 algunas anotaciones del PDF no se entienden y no se muestran	niektóre adnotacje w pliku PDF są niezrozumiałe i nie są wyświetlane
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	niektóre wypełnione pola w pliku PDF nie mówią, jak je narysować, i nie są wyświetlane
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	plik PDF ma zbyt wiele adnotacji: niektóre pominięto
@@ -970,3 +970,5 @@ los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no s
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Osie czasu wymagają skoroszytu, który liczy daty od 1900 roku
 Una escala de tiempo necesita un campo que solo tenga fechas	Oś czasu wymaga pola zawierającego tylko daty
 Todos los periodos	Wszystkie okresy
+no se ha podido leer el diccionario personal	nie udało się odczytać słownika osobistego
+el diccionario personal está lleno	słownik osobisty jest pełny

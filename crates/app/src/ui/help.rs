@@ -1,4 +1,4 @@
-//! Help menu, About, the «Donar» button of the top bar and the donate banner.
+//! Help menu, About, the donate button of the menu bar and the donate banner.
 use super::*;
 use crate::support::{self, Piece};
 use crate::component::Component;
@@ -32,23 +32,6 @@ fn about(c: Component, donate: Option<&str>) -> file::Prompt {
 }
 
 impl App {
-    /// Space the Help buttons take at the right end of the top bar.
-    pub(super) fn help_reserve(&mut self) -> f32 {
-        let d = if self.donate.is_some() { self.width(support::LABEL, SIZE, false) + 22. } else { 0. };
-        d + self.width("Ayuda ▾", SIZE, false) + 26.
-    }
-    /// «Donar» and «Ayuda ▾», from `end` to the right edge, if the left side leaves room.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn help_buttons(&mut self, o: &mut Vec<Command>, end: f32, left: f32, y: f32, h: f32, t: &Theme) {
-        if end < left {
-            return;
-        }
-        let mut x = end;
-        if self.donate.is_some() {
-            x += self.button(o, support::LABEL, x, y, h, Action::Help(Ay::Donate), t) + 2.;
-        }
-        self.button(o, "Ayuda ▾", x, y, h, Action::Help(Ay::Menu), t);
-    }
     /// Height of the banner, 0 if there is none.
     pub(super) fn notice_height(&mut self, aw: f32) -> f32 {
         if self.warning && self.donate.is_some() { support::height(&mut self.fonts, aw) } else { 0. }

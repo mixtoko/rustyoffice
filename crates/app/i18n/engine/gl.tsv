@@ -960,8 +960,8 @@ La tabla no tiene subtotales	A táboa non ten subtotais
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Unha táboa non leva subtotais: póñalle unha fila de totais ou convértaa antes en intervalo
 ese título no puede cambiar más de nivel	ese título non pode cambiar máis de nivel
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	as celas combinadas, as regras de validación e os formatos condicionais non se gardan
-el gráfico copiado no se entiende	non se pode ler a gráfica copiada
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	este ficheiro escribiuno unha versión anterior e outros programas non o abren: gárdao para reparalo
+el gráfico copiado no se entiende	non se pode ler a gráfica copiada
 algunas anotaciones del PDF no se entienden y no se muestran	algunhas anotacións do PDF non se entenden e non se mostran
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	algúns campos cubertos do PDF non din como se debuxan e non se mostran
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	o PDF ten demasiadas anotacións: algunhas quedaron fóra
@@ -970,3 +970,5 @@ los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no s
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As escalas de tempo precisan un libro que conte as datas desde 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Unha escala de tempo precisa un campo que só teña datas
 Todos los periodos	Todos os períodos
+no se ha podido leer el diccionario personal	non se puido ler o dicionario persoal
+el diccionario personal está lleno	o dicionario persoal está cheo

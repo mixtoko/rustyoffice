@@ -1,4 +1,5 @@
 //! Lossless XML tree, to edit one part and give back the rest exactly as it was.
+use crate::light_sort::LightSort as _;
 use crate::xml::{unescape, local, Node, MAX_DEPTH};
 use crate::Error;
 
@@ -403,6 +404,15 @@ impl Tree {
         }
         Err(damaged("XML incompleto"))
     }
+    /// Whether any other program would read it too: this reader takes names with anything in them and
+    /// what is between two attributes. For what comes from outside and is going to be written.
+    pub fn is_well_formed(&self) -> bool {
+        let mut good = true;
+        self.root.walk(&mut |e| {
+            good = good && is_name(&e.name) && good_attributes(&e.attrs) && e.children.iter().all(|c| !matches!(c, Child::T(t) if has_control(t)));
+        });
+        good
+    }
     pub fn new_id(&mut self) -> u32 {
         self.next += 1;
         self.next - 1
@@ -449,6 +459,40 @@ impl Tree {
     }
 }
 
+fn has_control(s: &str) -> bool {
+    s.bytes().any(|b| b < 0x20 && !matches!(b, b'\t' | b'\n' | b'\r'))
+}
+fn is_name(s: &str) -> bool {
+    let part = |s: &str| s.starts_with(|c: char| c.is_alphabetic() || c == '_') && s.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | '\u{b7}'));
+    match s.split_once(':') {
+        Some((p, n)) => part(p) && part(n),
+        None => part(s),
+    }
+}
+/// Attributes as they are in the file: each one after a blank, with its value in quotes, and none twice.
+fn good_attributes(mut s: &str) -> bool {
+    let mut names: Vec<&str> = vec![];
+    while !s.is_empty() {
+        let t = s.trim_ascii_start();
+        if t.is_empty() {
+            break;
+        }
+        let Some((name, v)) = t.split_once('=').filter(|_| t.len() < s.len()) else { return false };
+        let (name, v) = (name.trim_ascii_end(), v.trim_ascii_start());
+        let Some(q) = v.chars().next().filter(|q| matches!(q, '"' | '\'')) else { return false };
+        let Some((value, rest)) = v[1..].split_once(q) else { return false };
+        if !is_name(name) || value.contains('<') || has_control(value) {
+            return false;
+        }
+        names.push(name);
+        s = rest;
+    }
+    let n = names.len();
+    names.light_sort();
+    names.dedup();
+    names.len() == n
+}
+
 fn utf16(b: &[u8], f: fn([u8; 2]) -> u16) -> String {
     String::from_utf16_lossy(&b.chunks_exact(2).map(|c| f([c[0], c[1]])).collect::<Vec<_>>())
 }
@@ -465,6 +509,15 @@ mod tests {
         let n = a.root.to_node();
         assert_eq!((n.child("b").unwrap().attr("v"), n.rel("id")), (Some("1 > 0"), Some("a\"b")));
         assert!(n.id > 0 && n.child("c").unwrap().id > n.id);
+    }
+    #[test]
+    fn what_others_would_not_read() {
+        let good = |x: &str| Tree::read(x.as_bytes()).unwrap().is_well_formed();
+        assert!(good(X));
+        assert!(good("<a:b\n x = \"1\"\ty='\"' ñ:z_1.a-b=\"\"><_c/>\u{9}</a:b>"));
+        for x in ["<a\"b\"/>", "<a b=\"2m name=\"x\" c=\"/>", "<a b=\"1\"c=\"2\"/>", "<a b=\"1\" b=\"2\"/>", "<a b/>", "<a b=1/>", "<a 1b=\"\"/>", "<a:b:c/>", "<a>\u{1}</a>", "<a b=\"\u{2}\"/>", "<a b=\"<\"/>", "<a><:b/></a>"] {
+            assert!(!good(x), "{x}");
+        }
     }
     #[test]
     fn editing() {

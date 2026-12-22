@@ -17,7 +17,7 @@ pub(super) struct State {
     /// Colour of the title bar.
     dark: Option<bool>,
     /// What the menu bar was made for.
-    menu: Option<(u8, bool)>,
+    menu: Option<crate::ui::menubar::Stamp>,
     /// Input methods are allowed.
     ime: bool,
 }

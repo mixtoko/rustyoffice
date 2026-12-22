@@ -980,8 +980,8 @@ La tabla no tiene subtotales	Le tableau n'a pas de sous-totaux
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Un tableau ne peut pas avoir de sous-totaux : ajoutez-lui une ligne de totaux ou convertissez-le d'abord en plage
 ese título no puede cambiar más de nivel	ce titre ne peut plus changer de niveau
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	les cellules fusionnées, les règles de validation et les mises en forme conditionnelles ne sont pas enregistrées
-el gráfico copiado no se entiende	le graphique copié est illisible
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	ce fichier a été écrit par une version antérieure et d'autres programmes ne l'ouvrent pas : enregistrez-le pour le réparer
+el gráfico copiado no se entiende	le graphique copié est illisible
 algunas anotaciones del PDF no se entienden y no se muestran	certaines annotations du PDF ne sont pas comprises et ne sont pas affichées
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	certains champs remplis du PDF n'indiquent pas comment les dessiner et ne sont pas affichés
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	le PDF contient trop d'annotations : certaines ont été laissées de côté
@@ -990,3 +990,5 @@ los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no s
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Les chronologies nécessitent un classeur qui compte les dates à partir de 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Une chronologie nécessite un champ ne contenant que des dates
 Todos los periodos	Toutes les périodes
+no se ha podido leer el diccionario personal	le dictionnaire personnel n'a pas pu être lu
+el diccionario personal está lleno	le dictionnaire personnel est plein

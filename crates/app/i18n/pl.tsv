@@ -3751,6 +3751,50 @@ Meses	Miesiące
 Días	Dni
 Unidad de las cotas	Jednostka linii wymiarowych
 la escala son dos números enteros, como 1 : 100	skala to dwie liczby całkowite, na przykład 1 : 100
+menú::Hoja	Arkusz
+menú::Columnas	Kolumny
+menú::Conector	Łącznik
+Agrupar y esquema	Grupowanie i konspekt
+Asistente de funciones…	Kreator funkcji…
+Aumentar la sangría	Zwiększ wcięcie
+Autosuma	Autosuma
+Conector con flecha	Łącznik ze strzałką
+Diseño de esta página	Układ tej strony
+Formato de página…	Format strony…
+Girar y voltear	Obróć lub odbij
+Grupo	Grupa
+Gráfico	Wykres
+Lista de varios niveles y otros estilos	Lista wielopoziomowa i inne style
+Listas	Listy
+Línea de cota	Linia wymiarowa
+Marca de agua…	Znak wodny…
+Mostrar u ocultar	Pokaż lub ukryj
+Propiedades de celda	Właściwości komórki
+Reducir la sangría	Zmniejsz wcięcie
+Rellenar celdas	Wypełnij komórki
+Seleccionar	Zaznacz
+Series con opciones…	Serie z opcjami…
+Tipo de conector	Typ łącznika
+Insertar tabla	Wstaw tabelę
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formuła zależy od własnej komórki (odwołanie cykliczne) i nie można jej obliczyć
+el nombre de esa plantilla no se puede guardar	nazwy tego szablonu nie można zapisać
+Todos los documentos abiertos	Wszystkie otwarte dokumenty
+Empieza en blanco: no se ha podido usar su plantilla ({})	Pusty dokument: nie udało się użyć szablonu ({})
+En blanco	Pusty
+Los nuevos empiezan con	Nowe zaczynają się od
+es de otra aplicación	należy do innej aplikacji
+A su tamaño	W rozmiarze oryginału
+Cartel	Plakat
+Marcas de corte	Znaczniki cięcia
+Solape	Zakładka
+{} hojas a lo ancho	Arkuszy na szerokość: {}
+Palabras añadidas…	Dodane słowa…
+No has añadido ninguna palabra.	Nie dodano żadnych słów.
+Palabras añadidas	Dodane słowa
+Quitada: {}	Usunięto: {}
+Quitar la palabra	Usuń słowo
+Se añaden con el botón derecho sobre una palabra subrayada.	Kliknij podkreślone słowo prawym przyciskiem, aby je dodać.
+Se dan por buenas en todos los idiomas	Akceptowane we wszystkich językach
 Datos del gráfico	Dane wykresu
 Los datos del gráfico están en la hoja «{}»	Dane wykresu są w arkuszu „{}”
 el gráfico copiado no se entiende	nie można odczytać skopiowanego wykresu

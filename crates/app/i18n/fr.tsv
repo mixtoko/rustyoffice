@@ -3815,6 +3815,50 @@ Meses	Mois
 Días	Jours
 Unidad de las cotas	Unité des lignes de cote
 la escala son dos números enteros, como 1 : 100	l'échelle est formée de deux nombres entiers, comme 1 : 100
+menú::Hoja	Feuille
+menú::Columnas	Colonnes
+menú::Conector	Connecteur
+Agrupar y esquema	Groupe et plan
+Asistente de funciones…	Assistant Fonctions…
+Aumentar la sangría	Augmenter le retrait
+Autosuma	Somme automatique
+Conector con flecha	Connecteur avec flèche
+Diseño de esta página	Mise en page de cette page
+Formato de página…	Style de page…
+Girar y voltear	Pivoter ou retourner
+Grupo	Groupe
+Gráfico	Diagramme
+Lista de varios niveles y otros estilos	Liste à plusieurs niveaux et autres styles
+Listas	Listes
+Línea de cota	Ligne de cote
+Marca de agua…	Filigrane…
+Mostrar u ocultar	Afficher ou masquer
+Propiedades de celda	Propriétés de la cellule
+Reducir la sangría	Diminuer le retrait
+Rellenar celdas	Remplir les cellules
+Seleccionar	Sélectionner
+Series con opciones…	Séries avec options…
+Tipo de conector	Type de connecteur
+Insertar tabla	Insérer un tableau
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La formule dépend de sa propre cellule (référence circulaire) et ne peut pas être calculée
+el nombre de esa plantilla no se puede guardar	le nom de ce modèle ne peut pas être enregistré
+Todos los documentos abiertos	Tous les documents ouverts
+Empieza en blanco: no se ha podido usar su plantilla ({})	Document vierge : son modèle n'a pas pu être utilisé ({})
+En blanco	Vierge
+Los nuevos empiezan con	Les nouveaux commencent par
+es de otra aplicación	il appartient à une autre application
+A su tamaño	À sa taille
+Cartel	Affiche
+Marcas de corte	Traits de coupe
+Solape	Recouvrement
+{} hojas a lo ancho	{} feuilles en largeur
+Palabras añadidas…	Mots ajoutés…
+No has añadido ninguna palabra.	Vous n'avez ajouté aucun mot.
+Palabras añadidas	Mots ajoutés
+Quitada: {}	Supprimé : {}
+Quitar la palabra	Supprimer le mot
+Se añaden con el botón derecho sobre una palabra subrayada.	Clic droit sur un mot souligné pour l'ajouter.
+Se dan por buenas en todos los idiomas	Acceptés dans toutes les langues
 Datos del gráfico	Données du graphique
 Los datos del gráfico están en la hoja «{}»	Les données du graphique sont dans la feuille « {} »
 el gráfico copiado no se entiende	le graphique copié est illisible

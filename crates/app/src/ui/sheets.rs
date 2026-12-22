@@ -27,10 +27,12 @@ pub struct Sheets {
     pub duplex: bool,
     /// Only the fronts (`true`) or the backs, to turn the paper by hand.
     pub only: Option<bool>,
+    /// Each page on several sheets, to glue them. Only with one page per sheet.
+    pub poster: Option<super::poster::Poster>,
 }
 impl Default for Sheets {
     fn default() -> Self {
-        Sheets { per_sheet: 1, brochure: false, paper: super::imposition::A4, landscape: false, forced: false, margin: 0., reverse: false, duplex: false, only: None }
+        Sheets { per_sheet: 1, brochure: false, paper: super::imposition::A4, landscape: false, forced: false, margin: 0., reverse: false, duplex: false, only: None, poster: None }
     }
 }
 

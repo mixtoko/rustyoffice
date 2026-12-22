@@ -3,6 +3,7 @@ mod file;
 mod help;
 mod bar;
 mod note;
+mod menus;
 mod picker;
 mod keys;
 mod letters;
@@ -19,6 +20,7 @@ mod measures;
 mod preferences;
 mod recover;
 mod imposition;
+mod poster;
 mod sheets;
 mod dialog;
 mod outline;
@@ -67,6 +69,7 @@ mod compare;
 #[cfg(test)]
 mod compare_tests;
 /// Find options and results, and the other tools every app shares.
+mod tabs;
 mod tools;
 mod calc_tools;
 mod calc_cells;
@@ -359,6 +362,8 @@ enum Action {
     FormatMenu,
     /// The ones of the format bar that do not fit.
     HiddenButtons,
+    /// The list of the open documents, when their tabs do not fit.
+    TabList,
     CloseMenu,
     /// An entry of a menu with nothing to do it on.
     MenuOff,
@@ -465,6 +470,8 @@ enum Action {
     Help(help::Ay),
     /// RustyCalc's Data menu and its panels.
     Data(data::DataAction),
+    /// The menu bar.
+    Menus(menus::Go),
     /// Tools shared by every app (find options and results…).
     Herr(tools::Hr),
     Shared(shared::Cmd),
@@ -544,6 +551,8 @@ pub struct App {
     drawn_fields: Vec<(FieldId, bar::DrawnField)>,
     sheet_name: Option<(usize, TextField)>,
     menu: Option<bar::Menu>,
+    /// Where the areas of each open menu begin, and its box.
+    menu_levels: Vec<(usize, Rect)>,
     /// Buttons of the format bar that do not fit in the window, and if they are pressed.
     hidden: Vec<(Action, bool)>,
     picker: picker::State,
@@ -558,6 +567,7 @@ pub struct App {
     prompt: Option<file::Prompt>,
     following: After,
     help: Option<(&'static str, f32, f32)>,
+    tab_bar: tabs::Tabs,
     /// Where the last one was painted.
     #[cfg(test)]
     help_box: Option<Rect>,
@@ -783,6 +793,7 @@ impl App {
             prompt: None,
             following: After::Nothing,
             help: None,
+            tab_bar: Default::default(),
             #[cfg(test)]
             help_box: None,
             help_keys: "",
@@ -794,6 +805,7 @@ impl App {
             copy: None,
             outgoing: None,
             menu_pos: (0., 0.),
+            menu_levels: vec![],
             values_only: false,
             search_seq: 0,
             searching: None,
@@ -1336,79 +1348,10 @@ impl App {
     fn top(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
         o.push(Command::Rect { x: 0., y: 0., w: aw, h: TAB_HEIGHT, color: t.background });
         o.push(Command::Rect { x: 0., y: TAB_HEIGHT, w: aw, h: BAR_HEIGHT, color: t.bar });
-        let n = self.tabs.len().max(1) as f32;
-        let w = ((aw - 8.) / n).min(230.);
-        for i in 0..self.tabs.len() {
-            let x = 4. + i as f32 * w;
-            let c = [x, 4., w - 2., TAB_HEIGHT - 4.];
-            let over = inside(c, self.mouse.0, self.mouse.1);
-            if i == self.current || over {
-                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if i == self.current { t.bar } else { t.over } });
-            }
-            if i == self.current {
-                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: 2., color: t.accent });
-            }
-            self.areas.push((c, Action::Tab(i)));
-            let p = &self.tabs[i];
-            let s = format!("{}{}", if p.is_modified() { "• " } else { "" }, p.title);
-            let closing = w > 70.;
-            self.raw_clipped(o, &s, x + 10., 4. + c[3] / 2., w - if closing { 40. } else { 14. }, SIZE, t.text);
-            if closing {
-                let q = [x + w - 26., 9., 20., 20.];
-                if inside(q, self.mouse.0, self.mouse.1) {
-                    o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
-                }
-                Self::cross(o, q[0] + 10., q[1] + 10., 4., t.muted);
-                self.areas.push((q, Action::Close(i)));
-            }
-        }
+        self.paint_tabs(o, aw, t);
         let y = TAB_HEIGHT + 4.;
         let h = BAR_HEIGHT - 8.;
-        let end = aw - self.help_reserve();
-        let mut x = 6.;
-        x += self.button(o, "Archivo ▾", x, y, h, Action::FileMenu, t) + 2.;
-        x += self.button(o, "Abrir", x, y, h, Action::Open, t) + 2.;
-        x += self.button(o, "Herramientas ▾", x, y, h, Action::Spell(spelling::Oo::Tools), t) + 2.;
-        if let Some(p) = self.tabs.get(self.current) {
-            let (conv, note, pdf) = (p.conversion.is_some(), p.note.clone(), p.pdf);
-            let slides = matches!(&p.view, View::Word(v) if v.slides.is_some());
-            let is_sheet = matches!(p.view, View::Sheet(_));
-            let (is_slides, another) = (matches!(p.view, View::Slides(_)), matches!(p.view, View::Sheet(_) | View::Word(_)));
-            let drawing = matches!(&p.view, View::Slides(v) if v.is_drawing());
-            if is_slides {
-                x += self.button(o, "Guardar", x, y, h, Action::Save, t) + 2.;
-                if !drawing {
-                    x += self.button(o, "Presentar", x, y, h, Action::Present, t) + 2.;
-                }
-            }
-            if another {
-                x += if slides { self.button(o, "Presentar", x, y, h, Action::Present, t) } else { self.button(o, "Guardar", x, y, h, Action::Save, t) } + 2.;
-                x += self.button(o, "Buscar", x, y, h, Action::Find, t) + 2.;
-                if !slides && !matches!(self.view(), Some(View::Sheet(_))) {
-                    x += self.button(o, "Ver ▾", x, y, h, Action::WriterLayout(writer_layout::Am::ViewMenu), t) + 2.;
-                }
-            }
-            if is_sheet {
-                x += self.button(o, "Ver ▾", x, y, h, Action::Shared(shared::Cmd::ViewMenu), t) + 2.;
-                x += self.button(o, "Celdas ▾", x, y, h, calc_cells::order(calc_cells::CellsOp::Menu), t) + 2.;
-                x += self.button(o, "Datos ▾", x, y, h, Action::Dialog(dialog::Act::DataMenu), t) + 2.;
-            }
-            if conv {
-                x += self.button(o, "Cancelar", x, y, h, Action::Cancel, t) + 8.;
-                self.label(o, if pdf { "Preparando el PDF…" } else { "Convirtiendo con LibreOffice…" }, x, y + h / 2., SIZE, t.muted, false);
-            } else {
-                x += self.button(o, "Ver con LibreOffice", x, y, h, Action::Libreoffice, t) + 8.;
-                if let Some(s) = note {
-                    self.paint_note(o, &crate::lang::message(&s), [x, y, (end - x - 130.).max(0.), h], t);
-                }
-            }
-        }
-        let s = if self.dark { "Tema claro" } else { "Tema oscuro" };
-        let w = self.width(s, SIZE, false) + 20.;
-        if end - w - 6. > x {
-            self.button(o, s, end - w - 6., y, h, Action::Theme, t);
-        }
-        self.help_buttons(o, end, x, y, h, t);
+        self.paint_menu_bar(o, aw, y, h, t);
         o.push(Command::Rect { x: 0., y: TAB_HEIGHT + BAR_HEIGHT - 1. / self.e, w: aw, h: 1. / self.e, color: t.line });
     }
 
@@ -1940,11 +1883,13 @@ impl App {
             Action::Data(d) => return self.data_op(d),
             Action::Herr(h) => return self.tools_op(h),
             Action::Shared(c) => return self.shared_cmd(c),
+            Action::Menus(g) => return self.menus_cmd(g),
             Action::Picker(o) => return self.picker_op(o),
             Action::Letters(o) => self.letters_op(o),
             Action::Lists(o) => self.lists_op(o),
             Action::Keys(o) => return self.keys_op(o),
             Action::Tab(i) => self.choose(i),
+            Action::TabList => self.list_tabs(),
             Action::Close(i) => self.request_close(i),
             Action::CloseCurrent => self.request_close(self.current),
             Action::Open => return Some(WindowCommand::Dialog),
@@ -2108,7 +2053,10 @@ impl App {
             return self.show_window_move(x, y);
         }
         let before = self.area(self.mouse.0, self.mouse.1);
-        self.mouse = (x, y);
+        let was = std::mem::replace(&mut self.mouse, (x, y));
+        if self.menu_hover(was) {
+            return (true, Cursor::Arrow);
+        }
         let now = self.area(x, y);
         let x = if now.is_none() || self.dnd != Drag::No { self.sheet_x(x, y) } else { x };
         match self.dnd {
@@ -2313,7 +2261,11 @@ impl App {
             return None;
         }
         if let Some(a) = a {
-            self.menu = None;
+            let from = self.menu.take();
+            // The title of the open menu closes it.
+            if matches!(a, Action::Menus(menus::Go::Top(_) | menus::Go::More)) && from.as_ref().is_some_and(|m| m.root().top.map(Action::Menus) == Some(a)) {
+                return None;
+            }
             if self.prompt.is_some() {
                 return self.reply(a);
             }
@@ -2329,7 +2281,7 @@ impl App {
                     return None;
                 }
             }
-            return self.make(a);
+            return self.menu_choice(from, a);
         }
         let x = self.sheet_x(x, y);
         self.pressed.0 = x;
@@ -2576,7 +2528,7 @@ impl App {
             return;
         }
         let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (if self.sheet_rtl() { -dx } else { dx }, dy) };
-        if self.mouse.1 < TAB_HEIGHT && self.tabs.len() > 1 {
+        if self.tabs_wheel(if dy == 0. { dx } else { dy }) {
             return;
         }
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -2660,7 +2612,12 @@ impl App {
         }
         if self.menu.is_some() {
             let a = self.menu_key(k)?;
-            return self.make(a);
+            let from = self.menu.take();
+            let r = self.menu_choice(from, a);
+            if self.menu.as_ref().is_some_and(|m| m.up.is_some()) {
+                self.first_entry();
+            }
+            return r;
         }
         if self.imp.dialog.is_some() {
             return self.print_key(k, m, text);
@@ -3037,6 +2994,16 @@ mod tests {
             // In the "»" menu, if it does not fit in the bar.
             if self.app.hidden.iter().any(|h| h.0 == a) && !self.app.areas.iter().any(|z| z.1 == a) {
                 self.action(Action::HiddenButtons);
+            }
+            if !self.app.areas.iter().any(|z| z.1 == a) {
+                // In the menu bar; the menus that feed it open where they are asked for.
+                let Some(g) = self.app.menu_with(a) else {
+                    assert!(menus::opens_menu(a), "{a:?} no está en pantalla");
+                    let r = self.app.open_without_button(a);
+                    self.paint();
+                    return r;
+                };
+                self.action(Action::Menus(g));
             }
             let c = self.app.areas.iter().find(|z| z.1 == a).unwrap_or_else(|| panic!("{a:?} no está en pantalla")).0;
             self.click(c[0] + c[2] / 2., c[1] + c[3] / 2.)

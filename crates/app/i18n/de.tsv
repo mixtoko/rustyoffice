@@ -3815,6 +3815,50 @@ Meses	Monate
 Días	Tage
 Unidad de las cotas	Einheit der Maßlinien
 la escala son dos números enteros, como 1 : 100	der Maßstab besteht aus zwei ganzen Zahlen, etwa 1 : 100
+menú::Hoja	Tabelle
+menú::Columnas	Spalten
+menú::Conector	Verbinder
+Agrupar y esquema	Gruppierung und Gliederung
+Asistente de funciones…	Funktionsassistent…
+Aumentar la sangría	Einzug erhöhen
+Autosuma	AutoSumme
+Conector con flecha	Verbinder mit Pfeil
+Diseño de esta página	Layout dieser Seite
+Formato de página…	Seitenvorlage…
+Girar y voltear	Drehen oder spiegeln
+Grupo	Gruppe
+Gráfico	Diagramm
+Lista de varios niveles y otros estilos	Liste mit mehreren Ebenen und andere Stile
+Listas	Listen
+Línea de cota	Maßlinie
+Marca de agua…	Wasserzeichen…
+Mostrar u ocultar	Ein- oder ausblenden
+Propiedades de celda	Zelleigenschaften
+Reducir la sangría	Einzug verkleinern
+Rellenar celdas	Zellen ausfüllen
+Seleccionar	Auswählen
+Series con opciones…	Reihen mit Optionen…
+Tipo de conector	Verbindertyp
+Insertar tabla	Tabelle einfügen
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Die Formel hängt von ihrer eigenen Zelle ab (Zirkelbezug) und kann nicht berechnet werden
+el nombre de esa plantilla no se puede guardar	der Name dieser Vorlage lässt sich nicht speichern
+Todos los documentos abiertos	Alle geöffneten Dokumente
+Empieza en blanco: no se ha podido usar su plantilla ({})	Leer begonnen: Die Vorlage konnte nicht verwendet werden ({})
+En blanco	Leer
+Los nuevos empiezan con	Neue beginnen mit
+es de otra aplicación	sie gehört zu einer anderen Anwendung
+A su tamaño	In Originalgröße
+Cartel	Poster
+Marcas de corte	Schnittmarken
+Solape	Überlappung
+{} hojas a lo ancho	{} Blätter breit
+Palabras añadidas…	Hinzugefügte Wörter…
+No has añadido ninguna palabra.	Sie haben noch keine Wörter hinzugefügt.
+Palabras añadidas	Hinzugefügte Wörter
+Quitada: {}	Entfernt: {}
+Quitar la palabra	Wort entfernen
+Se añaden con el botón derecho sobre una palabra subrayada.	Mit einem Rechtsklick auf ein unterstrichenes Wort hinzufügen.
+Se dan por buenas en todos los idiomas	Gelten in allen Sprachen als richtig
 Datos del gráfico	Diagrammdaten
 Los datos del gráfico están en la hoja «{}»	Die Daten des Diagramms stehen im Blatt „{}“
 el gráfico copiado no se entiende	das kopierte Diagramm ist nicht lesbar

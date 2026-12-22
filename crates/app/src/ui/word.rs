@@ -28,11 +28,14 @@ pub(super) fn table_options() -> Vec<bar::Choice> {
 impl App {
     pub fn new_document(&mut self) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Documento {}", n))).unwrap_or(1);
+        self.begin(crate::templates::Kind::Writer, trf!("Documento {}", n), App::blank_document);
+    }
+    fn blank_document(&mut self, title: String) {
         let mut v = WordView::fresh(vec![]);
         let e = Editor::from_package(crate::templates::blank_document(&crate::settings::current())).unwrap_or_else(|_| Editor::blank());
         v.set_editor(e, &mut self.fonts);
         v.to_start();
-        self.add_tab(trf!("Documento {}", n), View::Word(Box::new(v)));
+        self.add_tab(title, View::Word(Box::new(v)));
     }
     /// Prepares editing when the cursor is placed. If it cannot, the reason is recorded.
     pub(super) fn prepare_word(&mut self) -> Result<(), String> {
