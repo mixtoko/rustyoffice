@@ -667,12 +667,16 @@ impl ReadState<'_> {
                             }
                             b"cols" => {
                                 let mut v = vec![];
-                                for c in n.all_items("col") {
-                                    let (Some(a), Some(b)) = (c.num::<u32>("min"), c.num::<u32>("max")) else { continue };
-                                    if a == 0 || b < a || a > MAX_COLS {
+                                let mut all: Vec<_> = n.all_items("col").filter_map(|c| Some((c.num::<u32>("min")?, c.num::<u32>("max")?, c))).filter(|c| c.0 > 0).collect();
+                                all.light_sort_by_key(|c| c.0);
+                                let mut free = 1;
+                                for (a, b, c) in all {
+                                    // Two that share a column are not valid: the first one has it, as when saving.
+                                    let (a, b) = (a.max(free), b.min(MAX_COLS));
+                                    if b < a {
                                         continue;
                                     }
-                                    let b = b.min(MAX_COLS);
+                                    free = b + 1;
                                     let hidden = c.attr("hidden") == Some("1");
                                     let w = c.num::<f32>("width").filter(|w| w.is_finite()).map_or(default_width as f32, |w| (w * 7.).round());
                                     if hidden && w > 0. {
@@ -906,7 +910,14 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
                     b
                 }),
             };
-            d.map_or(Content::Other("Imagen dañada".into()), Content::Image)
+            let Some(data) = d else { return Content::Other("Imagen dañada".into()) };
+            let fill = x.child("blipFill");
+            Content::Image(crate::Picture {
+                data,
+                crop: fill.map(ooxml::picture::crop_of).unwrap_or_default(),
+                look: fill.and_then(|f| f.child("blip")).map(ooxml::picture::Look::of).unwrap_or_default(),
+                description: x.find("cNvPr").and_then(|c| c.attr("descr")).unwrap_or_default().chars().take(4_000).collect(),
+            })
         }
         _ => Content::Other("Imagen externa".into()),
     }

@@ -38,7 +38,7 @@ mod tests_format;
 #[cfg(test)]
 mod references_tests;
 use crate::{Converted, ConvResult};
-pub(crate) use odt_read::{base64, extension};
+pub(crate) use odt_read::{base64, clip_of, extension};
 
 /// ODT (or its template, or a `.fodt`) to DOCX, in memory.
 pub fn to_docx(odf: &[u8]) -> ConvResult {

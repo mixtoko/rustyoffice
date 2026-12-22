@@ -3839,6 +3839,19 @@ Se dan por buenas en todos los idiomas	In alle talen goedgekeurd
 Datos del gráfico	Grafiekgegevens
 Los datos del gráfico están en la hoja «{}»	De gegevens van de grafiek staan op het blad ‘{}’
 el gráfico copiado no se entiende	de gekopieerde grafiek kan niet worden gelezen
+Blanco y negro	Zwart-wit
+Brillo (%)	Helderheid (%)
+Colores	Kleuren
+Contraste (%)	Contrast (%)
+Esa imagen ya no está	Die afbeelding is er niet meer
+Escribe un número de {0} a {1}	Typ een getal van {0} tot {1}
+Formato de imagen	Afbeelding opmaken
+Formato de imagen…	Afbeelding opmaken…
+Los de la imagen	Die van de afbeelding
+Parte que se oculta por cada lado, en % de la imagen:	Verborgen deel aan elke kant, in % van de afbeelding:
+de -100 a 100	van -100 tot 100
+eso no es una imagen	dat is geen afbeelding
+no puede quedar sin nada que ver	er moet iets van zichtbaar blijven
 Agrupar el campo…	Veld groeperen…
 Desagrupar el campo	Groepering van veld opheffen
 Agrupar un campo	Een veld groeperen
@@ -3876,9 +3889,29 @@ El formulario de «{}» se está guardando	Het formulier van ‘{}’ wordt opge
 Si se cierra ahora, se pierde lo que has rellenado.	Als u nu sluit, gaat verloren wat u hebt ingevuld.
 Se cerrará cuando acabe de guardarse el formulario	Wordt gesloten zodra het formulier is opgeslagen
 El formulario no se ha guardado	Het formulier is niet opgeslagen
+Empieza	Begint
+Al acabar la presentación	Aan het einde van de presentatie
+Al pasar de diapositiva	Bij de volgende dia
+Al pulsar sobre él	Als erop wordt geklikt
+Elige antes un audio o un vídeo	Kies eerst een audio of video
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Video's openen in de speler van het systeem, die bepaalt wanneer ze stoppen en of ze herhalen.
+Ocultarlo durante la presentación	Verbergen tijdens de presentatie
+Repetir hasta que se pare	Herhalen tot het wordt gestopt
+Reproducción del audio	Audio afspelen
+Reproducción del vídeo	Video afspelen
+Reproducción del audio o vídeo…	Audio of video afspelen…
+Se para	Stopt
+Se verá mientras solo empiece al pulsar sobre él.	Het blijft zichtbaar zolang het alleen begint als erop wordt geklikt.
+Solo, al llegar a la diapositiva	Vanzelf, als de dia verschijnt
+Tras varias diapositivas	Na meerdere dia's
+escribe cuántas diapositivas, con esta	typ hoeveel dia's, deze meegerekend
+Parar	Stoppen
+Reproducir	Afspelen
+Reproducir o parar	Afspelen of stoppen
 Eje vertical	Verticale as
 Etiquetas de datos	Gegevenslabels
 Todo el gráfico	Hele diagram
 Título del eje horizontal	Titel van horizontale as
 Título del eje secundario	Titel van secundaire as
 Título del eje vertical	Titel van verticale as
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	De presentatie start zelf te veel video's of geluiden: klik op de ontbrekende

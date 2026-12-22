@@ -111,6 +111,7 @@ const APART: u8 = 84;
 const S_SMOOTH: u8 = 85;
 const DASHED: u8 = 86;
 const FORWARD: u8 = 87;
+const A_TURN: u8 = 94;
 const TEXT: u8 = 88;
 const FONT: u8 = 89;
 const SIZE: u8 = 90;
@@ -367,7 +368,7 @@ impl App {
             }
             v
         } else {
-            vec![]
+            self.picture_options(i)
         }
     }
     /// The chosen object of a document, or the only chosen shape of a slide, if it is a chart.
@@ -625,7 +626,7 @@ impl ChartDialog {
             }
             3 => {
                 let a = Self::axis(&mut self.g, self.axis).clone();
-                v.extend([(A_TITLE, a.title.unwrap_or_default()), (A_MIN, shown(a.min)), (A_MAX, shown(a.max)), (A_STEP, shown(a.step)), (A_FORMAT, a.format.unwrap_or_default())]);
+                v.extend([(A_TITLE, a.title.unwrap_or_default()), (A_MIN, shown(a.min)), (A_MAX, shown(a.max)), (A_STEP, shown(a.step)), (A_FORMAT, a.format.unwrap_or_default()), (A_TURN, shown(a.turn.map(|t| t as f64)))]);
             }
             5 => {
                 let f = self.letters(self.chosen_text());
@@ -725,6 +726,7 @@ impl ChartDialog {
             }
             3 => {
                 let log = Self::axis(g, self.axis).log.is_some();
+                let turn = within(A_TURN, -90., 90.)?;
                 let (min, max, step) = (within(A_MIN, f64::MIN, f64::MAX)?, within(A_MAX, f64::MIN, f64::MAX)?, within(A_STEP, 0., f64::MAX)?);
                 let a = Self::axis(g, self.axis);
                 if let Some(t) = self.changed(d, A_TITLE) {
@@ -733,6 +735,7 @@ impl ChartDialog {
                 if let Some(t) = self.changed(d, A_FORMAT) {
                     a.format = text(t);
                 }
+                a.turn = turn.map_or(a.turn, |t| t.map(|t| t as f32));
                 a.min = min.unwrap_or(a.min);
                 a.max = max.unwrap_or(a.max);
                 a.step = step.unwrap_or(a.step).filter(|s| *s > 0.);
@@ -1338,7 +1341,12 @@ impl ChartDialog {
             v.push(vec![label("Mínimo"), field(A_MIN, 100.), Control::Column(80., vec![vec![Control::Label("Máximo".into())]]), field(A_MAX, 100.)]);
             v.push(vec![label("Intervalo"), field(A_STEP, 100.), check(A_LOG, "Escala logarítmica", a.log.is_some())]);
         }
-        v.push(vec![label("Formato"), field(A_FORMAT, 300.)]);
+        // Those along the side are always straight.
+        if (self.axis == 0) != sideways && !matches!(kind, ChartKind::Radar { .. }) {
+            v.push(vec![label("Formato"), field(A_FORMAT, 130.), Control::Column(80., vec![vec![Control::Label("Giro (°)".into())]]), field(A_TURN, 70.)]);
+        } else {
+            v.push(vec![label("Formato"), field(A_FORMAT, 300.)]);
+        }
         v.push(vec![label("Cuadrícula"), check(A_GRID, "Principal", a.grid), check(A_MINOR, "Secundaria", a.minor_grid)]);
         v.push(vec![label(""), check(A_REVERSED, "En orden inverso", a.reversed)]);
         v.push(vec![label(""), check(A_HIDDEN, "Ocultar el eje", a.hidden)]);

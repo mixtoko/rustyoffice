@@ -379,6 +379,9 @@ fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis, theme: &Theme) {
         font::put(m, t, &new.title_font, theme, TITLE);
     }
     font::put(m, e, &new.font, theme, AXIS);
+    if old.turn != new.turn {
+        font::turn(m, e, new.turn, AXIS);
+    }
     if old.format != new.format {
         m.put(e, "numFmt", Some(&w::format(new.format.as_deref())), AXIS);
     }

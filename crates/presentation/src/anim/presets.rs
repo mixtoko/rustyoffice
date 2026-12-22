@@ -1,6 +1,6 @@
 //! The effects the editor offers, with PowerPoint's preset numbers and the behaviours it writes
 //! for them. An exit is its entrance played backwards.
-use crate::animation::Effect;
+use crate::animation::{Call, Effect};
 use crate::transition::Direction;
 
 /// An option of a preset: its `presetSubtype` (or an amount) and its name.
@@ -127,6 +127,9 @@ pub fn name(e: Effect, output: bool) -> Option<&'static str> {
         Effect::MotionPath(x, y) => LINES_OUT.iter().find(|l| (x.signum(), y.signum()) == (l.2 .0.signum(), l.2 .1.signum())).map(|l| l.1).or(Some("Trayectoria recta")),
         Effect::Path(0) => Some("Trayectoria dibujada a mano"),
         Effect::Path(id) => PATHS.iter().find(|p| p.0 == id).map(|p| p.1),
+        Effect::Media(Call::Play) => Some("Reproducir"),
+        Effect::Media(Call::Toggle) => Some("Reproducir o parar"),
+        Effect::Media(Call::Stop) => Some("Parar"),
         e => in_out(in_out_of(e)?.0),
     }
 }

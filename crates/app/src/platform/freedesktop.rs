@@ -114,7 +114,7 @@ pub fn instance_path(id: &str) -> Option<PathBuf> {
     std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()).map(|d| Path::new(&d).join(format!("{id}.sock")))
 }
 
-pub fn prepare_event_loop(b: &mut winit::event_loop::EventLoopBuilder<crate::ui::Event>) -> &mut winit::event_loop::EventLoopBuilder<crate::ui::Event> {
+pub fn prepare_event_loop<T: 'static>(b: &mut winit::event_loop::EventLoopBuilder<T>) -> &mut winit::event_loop::EventLoopBuilder<T> {
     b
 }
 /// Window name (Wayland app_id, X11 WM_CLASS) and the launcher's activation token.
@@ -162,6 +162,22 @@ pub fn pointer(w: &Window) -> Option<(f64, f64)> {
     let p = c.query_pointer(id).ok()?.reply().ok()?;
     p.same_screen.then_some((p.win_x as f64, p.win_y as f64))
 }
+/// Listens for files dropped on the windows of the program, which winit does not do on Wayland:
+/// `f` gets the surface they are over (`surface`) and what happens.
+pub fn listen_drops(e: &ActiveEventLoop, f: impl Fn(usize, crate::ui::Event) + Send + 'static) {
+    if let Ok(RawDisplayHandle::Wayland(d)) = e.display_handle().map(|d| d.as_raw()) {
+        // SAFETY: the connection lives until `exiting`, which ends the process.
+        unsafe { crate::dnd::listen(d.display.as_ptr(), f) }
+    }
+}
+/// What `listen_drops` calls a window.
+pub fn surface(w: &Window) -> Option<usize> {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    match w.window_handle().map(|h| h.as_raw()) {
+        Ok(RawWindowHandle::Wayland(s)) => Some(s.surface.as_ptr() as usize),
+        _ => None,
+    }
+}
 /// Control, the key for shortcuts.
 pub fn ctrl(m: ModifiersState) -> bool {
     m.control_key()
@@ -188,15 +204,12 @@ pub fn external_documents(_: EventSender) {}
 #[derive(Default)]
 pub struct Clipboard(Option<crate::clipboard::Wayland>, crate::x11_clipboard::Lazy);
 impl Clipboard {
-    /// Once the window exists. Also listens for files dropped on it, which winit does not do on Wayland.
+    /// Once there is a window.
     pub fn connect(&mut self, e: &ActiveEventLoop, _: &Window, sender: EventSender) {
         match e.display_handle().map(|d| d.as_raw()) {
             Ok(RawDisplayHandle::Wayland(d)) => {
                 // SAFETY: the connection lives until `exiting`, which ends the process.
-                unsafe {
-                    self.0 = Some(crate::clipboard::Wayland::listen(d.display.as_ptr(), sender.clone()));
-                    crate::dnd::listen(d.display.as_ptr(), sender);
-                }
+                unsafe { self.0 = Some(crate::clipboard::Wayland::listen(d.display.as_ptr(), sender)) }
             }
             // Nothing is opened yet: the first copy, paste or selection does it.
             Ok(RawDisplayHandle::Xlib(_) | RawDisplayHandle::Xcb(_)) => self.1.enable(sender),

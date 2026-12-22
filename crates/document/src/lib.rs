@@ -368,6 +368,29 @@ impl RunContent {
     }
 }
 impl Paragraph {
+    /// The place itself in `logical`, or the nearest one before it that is not inside a letter nor
+    /// past the end.
+    pub fn whole_letters(&self, i: usize) -> usize {
+        let mut begin = 0;
+        for t in &self.chunks {
+            let RunContent::Text(s) = &t.content else {
+                if i <= begin {
+                    return i;
+                }
+                begin += 1;
+                continue;
+            };
+            if i < begin + s.len() {
+                let mut k = i - begin;
+                while !s.is_char_boundary(k) {
+                    k -= 1;
+                }
+                return begin + k;
+            }
+            begin += s.len();
+        }
+        i.min(begin)
+    }
     /// All the content: what is not text takes one control character.
     pub fn logical(&self) -> String {
         self.chunks
@@ -568,7 +591,8 @@ pub struct Object {
 }
 #[derive(Clone, Debug)]
 pub enum Drawing {
-    Image { data: Arc<Vec<u8>>, clip: [f32; 4] },
+    /// Its bytes, the part hidden on each side, and its brightness and colours.
+    Image { data: Arc<Vec<u8>>, clip: [f32; 4], look: ooxml::picture::Look },
     Chart(Box<Chart>),
     Rect { blocks: Vec<Block>, background: Option<Color>, border: Option<(f32, Color)>, margin: [f32; 4], vertical: Vertical, ellipse: bool },
     Line { thickness: f32, color: Color, rise: bool },

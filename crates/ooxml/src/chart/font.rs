@@ -78,7 +78,33 @@ impl Font {
     }
     /// `c:txPr`; nothing if there is nothing to say.
     pub(super) fn text_format(&self) -> String {
-        if self.is_empty() { String::new() } else { format!("<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr>{}</a:pPr><a:endParaRPr lang=\"en-US\"/></a:p></c:txPr>", self.run("defRPr", "")) }
+        self.turned_format(None)
+    }
+    /// The same, with its texts turned.
+    pub(super) fn turned_format(&self, turn: Option<f32>) -> String {
+        let turn = turn.map(|t| format!(" rot=\"{}\" vert=\"horz\"", rotation(t))).unwrap_or_default();
+        if self.is_empty() && turn.is_empty() { String::new() } else { format!("<c:txPr><a:bodyPr{turn}/><a:lstStyle/><a:p><a:pPr>{}</a:pPr><a:endParaRPr lang=\"en-US\"/></a:p></c:txPr>", self.run("defRPr", "")) }
+    }
+}
+/// Degrees to the left as DrawingML wants them.
+fn rotation(t: f32) -> i32 {
+    (-t.clamp(-90., 90.) * 60_000.).round() as i32
+}
+/// Turns the texts of an axis. The rest of their format stays.
+pub(super) fn turn(m: &mut super::edit::Maker, e: &mut Elem, t: Option<f32>, order: &[&str]) {
+    if e.child("txPr").is_none() {
+        return m.put(e, "txPr", Some(Font::default().turned_format(t)).filter(|s| !s.is_empty()).as_deref(), order);
+    }
+    let Some(x) = e.child_mut("txPr") else { return };
+    if x.child("bodyPr").is_none() {
+        let b = m.make("<a:bodyPr/>");
+        x.children.insert(0, Child::E(b));
+    }
+    if let Some(b) = x.child_mut("bodyPr") {
+        attribute(b, "rot", t.map(|t| rotation(t).to_string()).as_deref());
+        if t.is_some() {
+            b.set_attr("vert", "horz");
+        }
     }
 }
 fn hundredths(s: f32) -> u32 {

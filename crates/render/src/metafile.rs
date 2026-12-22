@@ -216,7 +216,8 @@ pub fn expand(commands: &[Command], fonts: &mut Option<Box<Fonts>>) -> Option<Ve
             }
             Command::Figure(g) => {
                 let mut g: Figure = (**g).clone();
-                if let Some(Paint::Image { data, clip, m, .. }) = &mut g.fill {
+                if let Some(Paint::Image { data, clip, m, look, .. }) = &mut g.fill {
+                    *look = Default::default();
                     let side = |a: f32, b: f32| (a.hypot(b) * PIXELS_PER_UNIT).clamp(1., 3000.) as u32;
                     if let Some(p) = png(data, f, side(m[0], m[1]), side(m[2], m[3]), *clip) {
                         (*data, *clip) = (Arc::new(p), [0.; 4]);
@@ -249,7 +250,7 @@ fn nest(v: Vec<Command>, dx: f32, dy: f32, f: &mut Fonts, o: &mut Vec<Command>) 
                 *x += dx;
                 *y += dy;
             }
-            Command::Image { x, y, w, h, data, clip } => {
+            Command::Image { x, y, w, h, data, clip, .. } => {
                 *x += dx;
                 *y += dy;
                 bitmap(data, clip, *w, *h, f);

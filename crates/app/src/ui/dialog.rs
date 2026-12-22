@@ -21,7 +21,7 @@ pub(super) use chart::{edit_chart, new_chart};
 mod grid;
 pub(super) use grid::GridOp;
 mod filter_values;
-mod image;
+pub(super) mod image;
 mod letters;
 mod lists;
 #[cfg(test)]
@@ -107,6 +107,9 @@ pub(super) enum Open {
     SheetPrint,
     FunctionWizard,
     NewCellStyle,
+    /// How the chosen picture is seen, and another one in its place.
+    Picture,
+    ReplacePicture,
     /// RustyWriter: an envelope, and sheets of labels or business cards.
     Envelope,
     Labels,
@@ -445,6 +448,9 @@ impl App {
                 Open::SheetPrint => self.open_sheet_print(),
                 Open::FunctionWizard => self.open_function_wizard(),
                 Open::NewCellStyle => self.open_new_cell_style(),
+                Open::Picture => self.open_picture_form(),
+                // It asks for a file: `replace_sheet_image`.
+                Open::ReplacePicture => {}
                 Open::Envelope => self.open_envelope(),
                 Open::Labels => self.open_labels(false),
                 Open::Cards => self.open_labels(true),
