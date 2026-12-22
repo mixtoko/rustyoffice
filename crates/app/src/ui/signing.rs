@@ -51,6 +51,10 @@ pub enum Message {
     Target(Option<PathBuf>),
     /// The key to sign the PDF being exported with, who it is, the certificate and the comment.
     Identity(Box<::signatures::pkcs12::Identity>, PathBuf, String),
+    /// What the PDF to be signed has that is not drawn here.
+    Inspected(Vec<pdf_import::signed::Unseen>),
+    /// Sign the PDF even so, as was asked.
+    SignAnyway,
 }
 
 #[derive(Default)]
@@ -70,6 +74,8 @@ pub(super) struct State {
     job: Option<(u64, super::paper::Job)>,
     /// Exports being signed, to say so when they are done.
     exporting: HashSet<u64>,
+    /// The PDF of this tab may be signed: what it has that is not drawn here was told.
+    confirmed: Option<u64>,
 }
 
 impl State {
@@ -114,10 +120,37 @@ fn verify_pdf(path: &Path) -> Report {
         Ok(m) if m.len() <= pdf_import::MAX_FILE as u64 => {}
         _ => return Report::default(),
     }
+    match has_byte_range(path) {
+        Ok(true) => {}
+        Ok(false) => return Report::default(),
+        Err(e) => return Report { problem: Some(e.to_string()), pdf: true, ..Default::default() },
+    }
     match std::fs::read(path) {
-        Ok(b) if ::signatures::pades::is_signed(&b) => ::signatures::pades::verify(&b, ::signatures::trust::system(), ::signatures::date::now()),
-        Ok(_) => Report::default(),
+        Ok(b) => ::signatures::pades::verify(&b, ::signatures::trust::system(), ::signatures::date::now()),
         Err(e) => Report { problem: Some(e.to_string()), pdf: true, ..Default::default() },
+    }
+}
+
+/// Whether the file has `/ByteRange`, read in pieces: an unsigned PDF is not kept in memory
+/// whole a second time.
+fn has_byte_range(path: &Path) -> std::io::Result<bool> {
+    use std::io::Read as _;
+    const KEY: usize = b"/ByteRange".len();
+    let mut f = std::fs::File::open(path)?;
+    let mut buf = vec![0u8; 1 << 20];
+    let mut kept = 0;
+    loop {
+        let n = f.read(&mut buf[kept..])?;
+        if n == 0 {
+            return Ok(false);
+        }
+        let end = kept + n;
+        if ::signatures::pades::is_signed(&buf[..end]) {
+            return Ok(true);
+        }
+        // The end of this piece may hold the start of the key.
+        kept = (KEY - 1).min(end);
+        buf.copy_within(end - kept..end, 0);
     }
 }
 
@@ -204,6 +237,15 @@ fn trusted(s: &Signature) -> bool {
 
 /// The line for the bar when a signed document has been read.
 pub(super) fn summary(r: &Report) -> String {
+    let s = verdict(r);
+    // Said besides what the certificates are worth, not instead.
+    if r.worst() == Some(Status::Valid) && r.signatures.iter().any(|s| s.added == Added::Other) {
+        return trf!("{}; después se añadió algo al PDF", s);
+    }
+    s
+}
+
+fn verdict(r: &Report) -> String {
     if r.problem.is_some() && r.signatures.is_empty() {
         return "Las firmas digitales del documento no se pueden leer".into();
     }
@@ -213,7 +255,6 @@ pub(super) fn summary(r: &Report) -> String {
         Some(Status::Changed) => trf!("Firmado por {}: el documento se modificó después de firmarlo", who),
         Some(Status::Unsupported) => trf!("Firmado por {}: la firma no se puede comprobar", who),
         _ if r.signatures.iter().any(|s| !s.uncovered.is_empty()) => trf!("Firmado por {}: firma válida, pero parte del documento no está firmada", who),
-        _ if r.signatures.iter().any(|s| s.added == Added::Other) => trf!("Firmado por {}: firma válida, pero después se añadió algo al PDF", who),
         _ if r.signatures.iter().any(|s| s.weak) => trf!("Firmado por {}: firma válida, con un algoritmo débil", who),
         _ if r.signatures.iter().all(trusted) => trf!("Firmado por {}: firma válida", who),
         _ if r.signatures.iter().any(|s| matches!(s.trust, Trust::Untrusted(x) if x != ::signatures::trust::Reason::UnknownRoot)) => trf!("Firmado por {}: firma válida, certificado no válido", who),
@@ -224,7 +265,7 @@ pub(super) fn summary(r: &Report) -> String {
 fn status(s: &Signature) -> &'static str {
     match s.status {
         Status::Valid if !s.uncovered.is_empty() => "Firma válida, pero no cubre todo el documento",
-        Status::Valid if s.added == Added::Other => "Firma válida; después de firmar se añadieron al PDF anotaciones u otros datos que no cambian las páginas",
+        Status::Valid if s.added == Added::Other => "Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran",
         Status::Valid if s.weak => "Firma válida, con un algoritmo débil (SHA-1 o RSA de menos de 2048 bits)",
         Status::Valid => "Firma válida",
         Status::Changed => "El documento se modificó después de firmarlo",
@@ -337,6 +378,29 @@ impl Content for Signatures {
             // Choosing the certificate is a window of the system: asked for once this closes.
             (app.sender)(Event::Signatures(self.id, Message::SignPdf));
         }
+        Ok(())
+    }
+}
+
+/// What a PDF about to be signed has that is not drawn here.
+struct Unshown {
+    id: u64,
+    lines: Vec<&'static str>,
+}
+impl Content for Unshown {
+    fn title(&self) -> String {
+        "Antes de firmar el PDF".into()
+    }
+    fn button(&self) -> Option<&'static str> {
+        Some("Firmar de todas formas")
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let mut v = vec![vec![Control::Label("Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:".into())]];
+        v.extend(self.lines.iter().map(|l| vec![Control::Muted(format!("• {}", crate::lang::tr(l)))]));
+        v
+    }
+    fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
+        (app.sender)(Event::Signatures(self.id, Message::SignAnyway));
         Ok(())
     }
 }
@@ -521,7 +585,42 @@ impl App {
             self.notify(s);
             return None;
         }
+        if pdf && self.signing.confirmed.take() != Some(p.id) {
+            // What other readers show and is not drawn here: looked for in the background.
+            let (em, id, path) = (self.sender.clone(), p.id, p.path.clone());
+            std::thread::spawn(move || {
+                let found = std::panic::catch_unwind(|| std::fs::read(&path).map(|b| pdf_import::signed::unseen(&b)).unwrap_or_default()).unwrap_or_default();
+                em(Event::Signatures(id, Message::Inspected(found)));
+            });
+            return None;
+        }
         Some(certificate_command(p.id))
+    }
+
+    /// Asks before signing a PDF with things that are not drawn here, or whose earlier
+    /// signatures do not hold.
+    fn inspected(&mut self, i: usize, found: Vec<pdf_import::signed::Unseen>) -> Option<WindowCommand> {
+        use pdf_import::signed::Unseen;
+        let id = self.tabs[i].id;
+        let mut lines: Vec<&'static str> = found
+            .iter()
+            .map(|u| match u {
+                Unseen::Annotations => "Anotaciones que otros programas dibujan sobre las páginas",
+                Unseen::Layers => "Capas que otros programas pueden mostrar u ocultar",
+                Unseen::Xfa => "Un formulario XFA, que algunos programas muestran en lugar de las páginas",
+                Unseen::Actions => "Acciones o JavaScript que se ejecutan al abrirlo",
+            })
+            .collect();
+        if self.signing.reports.get(&id).is_some_and(|r| r.signatures.iter().any(|s| s.status != Status::Valid)) {
+            lines.push("Una firma anterior que no es válida");
+        }
+        self.choose(i);
+        if lines.is_empty() {
+            self.signing.confirmed = Some(id);
+            return self.request_certificate();
+        }
+        self.open_dialog(Box::new(Unshown { id, lines }), vec![], 0);
+        None
     }
 
     /// Where the signed PDF goes: the export is prepared with the options chosen, and then the
@@ -584,6 +683,12 @@ impl App {
                 return self.request_certificate();
             }
             Message::Target(path) => return self.export_target(id, path),
+            Message::Inspected(found) => return self.inspected(i, found),
+            Message::SignAnyway => {
+                self.choose(i);
+                self.signing.confirmed = Some(id);
+                return self.request_certificate();
+            }
             Message::Identity(key, certificate, comment) => self.export_signed(id, key, certificate, comment),
             Message::Checked(r) if r.is_signed() => {
                 self.tabs[i].note = Some(summary(&r));
@@ -969,6 +1074,42 @@ mod tests {
     }
 
     #[test]
+    fn what_other_readers_show_is_told_before_signing_a_pdf() {
+        let d = testdir::TempDir::new("pdf-anotado");
+        let p = d.path().join("anotado.pdf");
+        let objs = [
+            "<</Type/Catalog/Pages 2 0 R>>",
+            "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>",
+            "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Annots[5 0 R]>>",
+            "<</Length 10>>\nstream\n0 0 m 9 9 l\nendstream",
+            "<</Type/Annot/Subtype/Stamp/Rect[300 600 500 650]/AP<</N 6 0 R>>>>",
+            "<</Type/XObject/Subtype/Form/BBox[0 0 200 50]/Length 0>>\nstream\n\nendstream",
+        ];
+        let mut b = b"%PDF-1.7\n".to_vec();
+        let mut offs = vec![];
+        for (i, o) in objs.iter().enumerate() {
+            offs.push(b.len());
+            b.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+        }
+        let x = b.len();
+        b.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+        for o in offs {
+            b.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+        }
+        b.extend_from_slice(format!("trailer\n<</Size {}/Root 1 0 R>>\nstartxref\n{x}\n%%EOF\n", objs.len() + 1).as_bytes());
+        std::fs::write(&p, b).unwrap();
+        let mut bench = Bench::new();
+        open(&mut bench, &p);
+        assert!(bench.app.make(Action::Signing(Op::Sign)).is_none());
+        bench.wait_for(|e| matches!(e, Event::Signatures(_, Message::Inspected(_))));
+        assert!(bench.app.dialog.is_some(), "{:?}", bench.app.tabs[0].note);
+        bench.paint();
+        bench.app.make(Action::Dialog(Act::Accept));
+        let id = bench.app.tabs[0].id;
+        let Some(WindowCommand::Certificate { .. }) = bench.app.handle_event(Event::Signatures(id, Message::SignAnyway)) else { panic!("asks for a certificate") };
+    }
+
+    #[test]
     fn an_unsigned_pdf_is_signed_as_it_is() {
         let d = testdir::TempDir::new("pdf-firmar");
         let (p, cert) = (d.path().join("carta.pdf"), d.path().join("yo.p12"));
@@ -982,8 +1123,11 @@ mod tests {
         b.app.make(Action::Dialog(Act::Accept));
         assert!(b.app.dialog.is_none());
         b.wait_for(|e| matches!(e, Event::Signatures(_, Message::SignPdf)));
+        // Nothing to tell about this PDF: the certificate is asked for once it is looked at.
+        b.wait_for(|e| matches!(e, Event::Signatures(_, Message::Inspected(f)) if f.is_empty()));
+        assert!(b.app.dialog.is_none());
         let id = b.app.tabs[0].id;
-        let Some(WindowCommand::Certificate { .. }) = b.app.handle_event(Event::Signatures(id, Message::SignPdf)) else { panic!("asks for a certificate") };
+        let Some(WindowCommand::Certificate { .. }) = b.app.handle_event(Event::Signatures(id, Message::SignAnyway)) else { panic!("asks for a certificate") };
         b.app.handle_event(Event::Signatures(id, Message::Certificate(cert.clone())));
         b.paint();
         for c in "prueba".chars() {

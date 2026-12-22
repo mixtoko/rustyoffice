@@ -3400,10 +3400,18 @@ Después se añadieron otras firmas	Depois foram adicionadas outras assinaturas
 Este PDF no tiene firmas digitales	Este PDF não tem assinaturas digitais
 Exportar como PDF firmado	Exportar como PDF assinado
 Exportar como PDF firmado…	Exportar como PDF assinado…
-Firma válida; después de firmar se añadieron al PDF anotaciones u otros datos que no cambian las páginas	Assinatura válida; depois da assinatura foram adicionadas ao PDF anotações ou outros dados que não alteram as páginas
-Firmado por {}: firma válida, pero después se añadió algo al PDF	Assinado por {}: assinatura válida, mas depois foi adicionado algo ao PDF
 Firmar PDF existente…	Assinar PDF existente…
 La contraseña no se guarda. El PDF se firma al exportarlo.	A palavra-passe não é guardada. O PDF é assinado ao exportá-lo.
 Para firmarlo tal como está: Firmar PDF existente…	Para o assinar tal como está: Assinar PDF existente…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	São as assinaturas do ficheiro PDF original: o que for alterado aqui é guardado como desenho, sem elas.
 Un PDF con contraseña no se puede firmar todavía	Um PDF com palavra-passe ainda não pode ser assinado
+Acciones o JavaScript que se ejecutan al abrirlo	Ações ou JavaScript executados ao abri-lo
+Anotaciones que otros programas dibujan sobre las páginas	Anotações que outros programas desenham sobre as páginas
+Antes de firmar el PDF	Antes de assinar o PDF
+Capas que otros programas pueden mostrar u ocultar	Camadas que outros programas podem mostrar ou ocultar
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Assinatura válida; depois da assinatura foram alterados os metadados do PDF ou adicionados dados que não se mostram
+Firmar de todas formas	Assinar mesmo assim
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	O ficheiro PDF é assinado tal como está, com elementos que aqui não se veem e noutros programas sim:
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	Um formulário XFA, que alguns programas mostram em vez das páginas
+Una firma anterior que no es válida	Uma assinatura anterior que não é válida
+{}; después se añadió algo al PDF	{}; depois foi adicionado algo ao PDF

@@ -3400,10 +3400,18 @@ Después se añadieron otras firmas	Other signatures were added afterwards
 Este PDF no tiene firmas digitales	This PDF has no digital signatures
 Exportar como PDF firmado	Export as Signed PDF
 Exportar como PDF firmado…	Export as Signed PDF…
-Firma válida; después de firmar se añadieron al PDF anotaciones u otros datos que no cambian las páginas	Valid signature; after signing, annotations or other data that do not change the pages were added to the PDF
-Firmado por {}: firma válida, pero después se añadió algo al PDF	Signed by {}: valid signature, but something was added to the PDF afterwards
 Firmar PDF existente…	Sign Existing PDF…
 La contraseña no se guarda. El PDF se firma al exportarlo.	The password is not saved. The PDF is signed when it is exported.
 Para firmarlo tal como está: Firmar PDF existente…	To sign it as it is: Sign Existing PDF…
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	These are the signatures of the original PDF file: whatever is changed here is saved as a drawing, without them.
 Un PDF con contraseña no se puede firmar todavía	A password-protected PDF cannot be signed yet
+Acciones o JavaScript que se ejecutan al abrirlo	Actions or JavaScript run when it opens
+Anotaciones que otros programas dibujan sobre las páginas	Annotations other programs draw over the pages
+Antes de firmar el PDF	Before Signing the PDF
+Capas que otros programas pueden mostrar u ocultar	Layers other programs can show or hide
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Valid signature; after signing, the metadata of the PDF was changed or data that is not shown was added to it
+Firmar de todas formas	Sign Anyway
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	The PDF file is signed as it is, with things that are not seen here but are in other programs:
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	An XFA form, which some programs show instead of the pages
+Una firma anterior que no es válida	An earlier signature that is not valid
+{}; después se añadió algo al PDF	{}; something was added to the PDF afterwards
