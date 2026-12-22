@@ -188,7 +188,7 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 - Links to web pages, files, other slides and moves of the show (next, last viewed, end…) on text and on whole objects, followed during the show (files only after asking).
 - Slide comments: add, edit, delete and go from one to another.
 - Animation pane: reorder, remove and retime effects, change effect, start and direction, with preview; repeats (a number of times, until the click or until the slide ends), auto-reverse, rewind and smooth start and end; text that comes in all at once, by paragraphs, by words or by letters; a WAV sound per effect; triggers (an effect starts on a click on another shape); all kept in PPTX and ODP.
-- Slide show settings: loop until Esc, start from any slide, use timings or not; custom shows; rehearse timings.
+- Slide show settings: loop until Esc with a pause between rounds, start from any slide, use timings or not; custom shows; rehearse timings.
 - Outline view (edit every slide's title and bullets, Tab/Shift+Tab levels) and Notes Page view; long notes and outline lines wrap.
 - Insert > Audio or Video… embeds a clip with a poster frame; clips are kept in PPTX and ODP and played in the show by the system player; an embedded WAV sound can go with any transition.
 - Find and replace across every slide, zoom, speaker notes, undo and redo, export the slide in view or every slide as PNG, new presentations from a built-in 16:9 template.

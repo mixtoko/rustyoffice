@@ -3540,3 +3540,6 @@ Hoja de izquierda a derecha	Left-to-right sheet
 Dirección del texto	Text direction
 Diapositivas ocultas	Hidden slides
 Título de la diapositiva	Slide title
+Pausa: la presentación vuelve a empezar enseguida	Pause: the show starts again shortly
+Pausa entre repeticiones (s)	Pause between repetitions (s)
+escribe una pausa entre 0 y {} segundos	type a pause between 0 and {} seconds

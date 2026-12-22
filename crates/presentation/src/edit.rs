@@ -18,7 +18,7 @@ mod access;
 mod page;
 mod master;
 mod show;
-pub use show::{CustomShow, ShowRange, ShowSettings};
+pub use show::{MAX_PAUSE, CustomShow, ShowRange, ShowSettings};
 mod outline;
 mod media;
 mod charts;
