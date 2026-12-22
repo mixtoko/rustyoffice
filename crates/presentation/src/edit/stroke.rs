@@ -465,6 +465,7 @@ impl Editor {
     }
     /// Any preset shape (`rect`, `ellipse`, `star5`…) in a box of slide points.
     pub fn insert_geometry(&mut self, i: usize, name: &str, prst: &str, c: [f32; 4]) -> R<u32> {
+        let lang = crate::text_language();
         if !c.iter().all(|v| v.is_finite() && v.abs() < 1e6) || prst.is_empty() || !prst.bytes().all(|b| b.is_ascii_alphanumeric()) {
             return Err("esa forma no vale".into());
         }
@@ -472,7 +473,7 @@ impl Editor {
         let name = ooxml::tree::escape(name);
         self.insert_with(
             i,
-            |p, a, n| Ok(format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"{prst}\"><{a}:avLst/></{a}:prstGeom></{p}:spPr>{}<{p}:txBody><{a}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{a}:lstStyle/><{a}:p><{a}:pPr algn=\"ctr\"/><{a}:endParaRPr lang=\"es-ES\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", xfrm_txt(a, g), style(p, a, 2, 1, "lt1"))),
+            |p, a, n| Ok(format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"{prst}\"><{a}:avLst/></{a}:prstGeom></{p}:spPr>{}<{p}:txBody><{a}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{a}:lstStyle/><{a}:p><{a}:pPr algn=\"ctr\"/><{a}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", xfrm_txt(a, g), style(p, a, 2, 1, "lt1"))),
             |_| {},
         )
     }

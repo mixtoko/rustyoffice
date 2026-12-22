@@ -1092,13 +1092,15 @@ impl Editor {
         })
     }
     pub fn insert_text_box(&mut self, i: usize, c: [f32; 4]) -> R<u32> {
+        let lang = crate::text_language();
         let xf = xfrm_xml(c);
         self.put(i, |p, a, _, n| {
-            format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"CuadroTexto {n}\"/><{p}:cNvSpPr txBox=\"1\"/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"rect\"><{a}:avLst/></{a}:prstGeom><{a}:noFill/></{p}:spPr><{p}:txBody><{a}:bodyPr wrap=\"square\" rtlCol=\"0\"><{a}:spAutoFit/></{a}:bodyPr><{a}:lstStyle/><{a}:p><{a}:endParaRPr lang=\"es-ES\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", xf.replace("<a:", &format!("<{a}:")).replace("</a:", &format!("</{a}:")))
+            format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"CuadroTexto {n}\"/><{p}:cNvSpPr txBox=\"1\"/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"rect\"><{a}:avLst/></{a}:prstGeom><{a}:noFill/></{p}:spPr><{p}:txBody><{a}:bodyPr wrap=\"square\" rtlCol=\"0\"><{a}:spAutoFit/></{a}:bodyPr><{a}:lstStyle/><{a}:p><{a}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", xf.replace("<a:", &format!("<{a}:")).replace("</a:", &format!("</{a}:")))
         })
     }
     /// `k` is the position in `SHAPES`.
     pub fn insert_shape(&mut self, i: usize, k: usize, c: [f32; 4]) -> R<u32> {
+        let lang = crate::text_language();
         let (name, geo) = SHAPES[k.min(SHAPES.len() - 1)];
         let line = matches!(geo, "line" | "straightConnector1");
         let c = if line { [c[0], c[1] + c[3] / 2., c[2], 0.] } else { c };
@@ -1110,7 +1112,7 @@ impl Editor {
                 let arrowhead = if geo == "straightConnector1" { format!("<{a}:ln w=\"19050\"><{a}:tailEnd type=\"triangle\"/></{a}:ln>") } else { format!("<{a}:ln w=\"19050\"/>") };
                 format!("<{p}:cxnSp><{p}:nvCxnSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvCxnSpPr/><{p}:nvPr/></{p}:nvCxnSpPr><{p}:spPr>{xf}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom>{arrowhead}</{p}:spPr>{}</{p}:cxnSp>", style(1, 0, "tx1"))
             } else {
-                format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{xf}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom></{p}:spPr>{}<{p}:txBody><{a}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{a}:lstStyle/><{a}:p><{a}:pPr algn=\"ctr\"/><{a}:endParaRPr lang=\"es-ES\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", style(2, 1, "lt1"))
+                format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{xf}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom></{p}:spPr>{}<{p}:txBody><{a}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{a}:lstStyle/><{a}:p><{a}:pPr algn=\"ctr\"/><{a}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", style(2, 1, "lt1"))
             }
         })
     }
@@ -1142,6 +1144,7 @@ impl Editor {
 
     /// Text body of a shape; created if it has none.
     fn body(x: &mut Tree, shape: u32, body: u32) -> R<u32> {
+        let lang = crate::text_language();
         if body != 0 && x.root.find(body).is_some_and(|c| c.is("txBody")) {
             return Ok(body);
         }
@@ -1154,7 +1157,7 @@ impl Editor {
             return Ok(t.id);
         }
         let pre = f.prefix().to_string();
-        let s = format!("<{pre}:txBody><{pa}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{pa}:lstStyle/><{pa}:p><{pa}:pPr algn=\"ctr\"/><{pa}:endParaRPr lang=\"es-ES\" dirty=\"0\"/></{pa}:p></{pre}:txBody>");
+        let s = format!("<{pre}:txBody><{pa}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{pa}:lstStyle/><{pa}:p><{pa}:pPr algn=\"ctr\"/><{pa}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{pa}:p></{pre}:txBody>");
         let t = x.from_text(&s);
         let id = t.id;
         let f = Self::shape_mut(x, shape)?;

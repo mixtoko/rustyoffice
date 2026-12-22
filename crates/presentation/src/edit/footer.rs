@@ -80,6 +80,7 @@ impl Editor {
     /// Puts the footer on the slides listed (all in one undo step). With `skip_title_slide`, title
     /// slides get none.
     pub fn set_footer(&mut self, slides: &[usize], p: &Footer, skip_title_slide: bool) -> R<()> {
+        let lang = crate::text_language();
         if self.state.generation > 0 {
             self.synchronize();
         }
@@ -104,10 +105,10 @@ impl Editor {
                         let size = if kind == "ftr" { "quarter" } else { "half" };
                         format!("<{pp}:sp><{pp}:nvSpPr><{pp}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{pp}:cNvSpPr><{pa}:spLocks noGrp=\"1\"/></{pp}:cNvSpPr><{pp}:nvPr><{pp}:ph type=\"{kind}\" sz=\"{size}\"{idx}/></{pp}:nvPr></{pp}:nvSpPr><{pp}:spPr/><{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/><{pa}:p>{body}</{pa}:p></{pp}:txBody></{pp}:sp>")
                     };
-                    let r = |s: &str| format!("<{pa}:r><{pa}:rPr lang=\"es-ES\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::tree::escape(s));
+                    let r = |s: &str| format!("<{pa}:r><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::tree::escape(s));
                     if let Some(f) = &footer.date {
                         let c = match f {
-                            FooterDate::Auto => format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2C}}\" type=\"datetime1\"><{pa}:rPr lang=\"es-ES\"/><{pa}:t>{today}</{pa}:t></{pa}:fld>"),
+                            FooterDate::Auto => format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2C}}\" type=\"datetime1\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{today}</{pa}:t></{pa}:fld>"),
                             FooterDate::Fixed(s) => r(s),
                         };
                         new_items.push(ph("dt", "Fecha", n, c));
@@ -116,13 +117,13 @@ impl Editor {
                     if let Some(s) = footer.text.as_deref().filter(|s| !s.is_empty()) {
                         let body: String = pieces(s).iter().map(|x| match x {
                             Ok(t) => r(t),
-                            Err(k) => format!("<{pa}:fld id=\"{}\" type=\"{}\"><{pa}:rPr lang=\"es-ES\"/><{pa}:t>{}</{pa}:t></{pa}:fld>", IDS[*k], crate::TOKENS[*k].1, ooxml::tree::escape(&shown[*k])),
+                            Err(k) => format!("<{pa}:fld id=\"{}\" type=\"{}\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:fld>", IDS[*k], crate::TOKENS[*k].1, ooxml::tree::escape(&shown[*k])),
                         }).collect();
                         new_items.push(ph("ftr", "Pie de página", n, body));
                         n += 1;
                     }
                     if footer.number {
-                        new_items.push(ph("sldNum", "Número de diapositiva", n, format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}\" type=\"slidenum\"><{pa}:rPr lang=\"es-ES\"/><{pa}:t>‹#›</{pa}:t></{pa}:fld>")));
+                        new_items.push(ph("sldNum", "Número de diapositiva", n, format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}\" type=\"slidenum\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>‹#›</{pa}:t></{pa}:fld>")));
                     }
                     for s in new_items {
                         let f = x.0.from_text(&s);

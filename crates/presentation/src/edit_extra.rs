@@ -102,6 +102,7 @@ impl Editor {
     /// Another layout for a slide: what has content stays; empty placeholders the new layout
     /// does not have go, and those it has that are missing are added empty.
     pub fn change_layout(&mut self, i: usize, k: usize) -> R<()> {
+        let lang = crate::text_language();
         let d = self.layouts.get(k).cloned().ok_or("no existe ese diseño")?;
         let part = self.state.slides.get(i).ok_or("no existe esa diapositiva")?.part.clone();
         self.make(None, |e| {
@@ -174,7 +175,7 @@ impl Editor {
                 };
                 let idx = idx.map_or(String::new(), |i| format!(" idx=\"{i}\""));
                 let kind = if tp == "obj" { String::new() } else { format!(" type=\"{tp}\"") };
-                let body = if matches!(tp.as_str(), "pic" | "chart" | "tbl" | "dgm" | "media" | "clipArt") { String::new() } else { format!("<{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/><{pa}:p><{pa}:endParaRPr lang=\"es-ES\"/></{pa}:p></{pp}:txBody>") };
+                let body = if matches!(tp.as_str(), "pic" | "chart" | "tbl" | "dgm" | "media" | "clipArt") { String::new() } else { format!("<{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/><{pa}:p><{pa}:endParaRPr lang=\"{lang}\"/></{pa}:p></{pp}:txBody>") };
                 let s = format!("<{pp}:sp><{pp}:nvSpPr><{pp}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{pp}:cNvSpPr><{pa}:spLocks noGrp=\"1\"/></{pp}:cNvSpPr><{pp}:nvPr><{pp}:ph{kind}{idx}/></{pp}:nvPr></{pp}:nvSpPr><{pp}:spPr/>{body}</{pp}:sp>");
                 n += 1;
                 let f = x.0.from_text(&s);

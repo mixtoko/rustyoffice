@@ -21,6 +21,7 @@ pub struct NewCell {
 }
 
 fn cell_xml(c: &NewCell, a: &str) -> String {
+    let lang = crate::text_language();
     let ppr = if matches!(c.align, "" | "l") { String::new() } else { format!("<{a}:pPr algn=\"{}\"/>", c.align) };
     let solid = |c: u32| format!("<{a}:solidFill><{a}:srgbClr val=\"{:06X}\"/></{a}:solidFill>", c & 0xFFFFFF);
     let on = |b: bool, n: &str| if b { format!(" {n}=\"1\"") } else { String::new() };
@@ -32,9 +33,9 @@ fn cell_xml(c: &NewCell, a: &str) -> String {
         .map(|l| {
             let l: String = l.chars().filter(|c| *c == '\t' || !c.is_control()).collect();
             if l.is_empty() {
-                format!("<{a}:p>{ppr}<{a}:endParaRPr lang=\"es-ES\" dirty=\"0\"/></{a}:p>")
+                format!("<{a}:p>{ppr}<{a}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{a}:p>")
             } else {
-                format!("<{a}:p>{ppr}<{a}:r><{a}:rPr lang=\"es-ES\"{look} dirty=\"0\">{color}</{a}:rPr><{a}:t>{}</{a}:t></{a}:r></{a}:p>", ooxml::tree::escape(&l))
+                format!("<{a}:p>{ppr}<{a}:r><{a}:rPr lang=\"{lang}\"{look} dirty=\"0\">{color}</{a}:rPr><{a}:t>{}</{a}:t></{a}:r></{a}:p>", ooxml::tree::escape(&l))
             }
         })
         .collect();

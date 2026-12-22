@@ -112,6 +112,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
 
 ### Fixed
+- New documents and presentations are marked with your language, the one in Preferences or the system's. They were always marked as Spanish, so in RustyWriter every word written in another language was underlined as misspelt.
 - RustyImpress and RustyDraw in daily use: new slides follow the footer of the others, a slide expanded keeps the look of its letters, a format asked for
   while typing notes goes to what comes next, copied shapes go into RustyWriter as they look and at their size, and the slide number and
   dimension lines are seen in LibreOffice too; templates are chosen with the arrows and Enter.

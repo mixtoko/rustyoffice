@@ -183,7 +183,7 @@ fn end_rpr_of(a: &mut Tree, p: &Elem, pre: &str) -> Elem {
         }
         None => {
             let mut c = a.new(&name(pre, "rPr"));
-            c.set_attr("lang", "es-ES");
+            c.set_attr("lang", &crate::text_language());
             c
         }
     }
@@ -601,7 +601,7 @@ pub(crate) fn format_with(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: Bod
         if i1 == n && (i0 < i1 || n == 0) {
             if p2.child("endParaRPr").is_none() {
                 let mut e = a.new(&name(pre, "endParaRPr"));
-                e.set_attr("lang", "es-ES");
+                e.set_attr("lang", &crate::text_language());
                 let k = end_of(&p2);
                 p2.children.insert(k, Child::E(e));
             }

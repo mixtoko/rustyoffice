@@ -33,6 +33,7 @@ impl Editor {
         notes_page::read(&self.notes_master_tree().root.to_node(), size)
     }
     pub fn set_notes_page(&mut self, x: &NotesPage) -> R<()> {
+        let lang = crate::text_language();
         let now = self.notes_page();
         if now == *x {
             return Ok(());
@@ -77,11 +78,11 @@ impl Editor {
                 }
                 continue;
             }
-            let field = |id: &str, kind: &str, t: &str| format!("<{pa}:fld id=\"{{{id}}}\" type=\"{kind}\"><{pa}:rPr lang=\"es-ES\"/><{pa}:t>{t}</{pa}:t></{pa}:fld>");
+            let field = |id: &str, kind: &str, t: &str| format!("<{pa}:fld id=\"{{{id}}}\" type=\"{kind}\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{t}</{pa}:t></{pa}:fld>");
             let body = match kind {
                 "dt" => field("1D8BD707-D9CF-40AE-B4C6-C98DA3205C09", "datetime1", &today_date()),
                 "sldNum" => field("B6F15528-21DE-4FAA-801E-634DDDAF4B2B", "slidenum", "‹#›"),
-                _ => format!("<{pa}:r><{pa}:rPr lang=\"es-ES\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::tree::escape(text)),
+                _ => format!("<{pa}:r><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::tree::escape(text)),
             };
             let paragraph = format!("<{pa}:p>{body}</{pa}:p>");
             match has {

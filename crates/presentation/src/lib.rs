@@ -1,4 +1,5 @@
 //! PowerPoint presentations: each slide is drawn as a page.
+pub(crate) use ooxml::{in_text_language, text_language};
 pub mod anim;
 pub mod animation;
 pub mod animation_pane;
