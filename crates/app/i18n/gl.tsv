@@ -3785,7 +3785,7 @@ Marcar	Marcar
 No se puede rellenar: {}	Non se pode encher: {}
 Quien firmó el PDF no permite cambiarlo	Quen asinou o PDF non permite cambialo
 Rellenar «{}»	Encher «{}»
-Un PDF con contraseña no se puede rellenar todavía	Un PDF con contrasinal aínda non se pode encher
+Los permisos del PDF no dejan rellenar el formulario	Os permisos do PDF non deixan encher o formulario
 el archivo ha cambiado mientras se rellenaba	o ficheiro cambiou mentres se enchía
 «{}» admite {} caracteres como mucho	«{}» admite {} caracteres como máximo
 * Hay que rellenarlo	* Obrigatorio
@@ -3956,3 +3956,5 @@ Título del eje horizontal	Título do eixe horizontal
 Título del eje secundario	Título do eixe secundario
 Título del eje vertical	Título do eixe vertical
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A presentación pon en marcha demasiados vídeos ou sons pola súa conta: preme nos que falten
+Láser	Láser
+✓ Láser	✓ Láser

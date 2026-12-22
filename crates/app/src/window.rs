@@ -319,6 +319,8 @@ struct Frame<P: Screen> {
     number: u64,
     app: P,
     sender: EventSender,
+    /// The screen does not go off during the show. Before the window: it goes first.
+    awake: Option<crate::platform::awake::Awake>,
     window: Option<(Rc<Window>, Surface)>,
     /// The program has one, whatever the number of windows.
     clipboard: Rc<RefCell<crate::platform::Clipboard>>,
@@ -563,7 +565,13 @@ impl<P: Screen> Frame<P> {
                 } else if !b && self.separate.take().is_some() {
                     self.hidden = false;
                 }
+                if !b {
+                    self.awake = None;
+                }
                 if let Some((w, _)) = &self.window {
+                    if b && self.awake.is_none() {
+                        self.awake = crate::platform::awake::keep(w);
+                    }
                     w.set_fullscreen(b.then_some(winit::window::Fullscreen::Borderless(None)));
                     if !b {
                         w.set_cursor_visible(true);

@@ -1061,7 +1061,7 @@ No hay nada que guardar: los campos están como en el PDF	Não há nada para sal
 Se ha guardado «{}»	“{}” foi salvo
 ese archivo está abierto en otra pestaña	esse arquivo está aberto em outra guia
 una copia va en otro archivo	uma cópia vai para outro arquivo
-Un PDF con contraseña no se puede rellenar todavía	Um PDF com senha ainda não pode ser preenchido
+Los permisos del PDF no dejan rellenar el formulario	As permissões do PDF não permitem preencher o formulário
 el archivo ha cambiado mientras se rellenaba	o arquivo mudou enquanto era preenchido
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Tem também um formulário XFA, que é removido ao salvar porque ficaria com os valores anteriores.
 menú::Hoja	Planilha

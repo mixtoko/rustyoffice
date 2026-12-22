@@ -3849,7 +3849,7 @@ Marcar	Markieren
 No se puede rellenar: {}	Kann nicht ausgefüllt werden: {}
 Quien firmó el PDF no permite cambiarlo	Wer das PDF signiert hat, erlaubt keine Änderungen
 Rellenar «{}»	„{}“ ausfüllen
-Un PDF con contraseña no se puede rellenar todavía	Ein passwortgeschütztes PDF kann noch nicht ausgefüllt werden
+Los permisos del PDF no dejan rellenar el formulario	Die Berechtigungen des PDF lassen das Ausfüllen des Formulars nicht zu
 el archivo ha cambiado mientras se rellenaba	die Datei hat sich beim Ausfüllen geändert
 «{}» admite {} caracteres como mucho	„{}“ erlaubt höchstens {} Zeichen
 * Hay que rellenarlo	* Pflichtfeld
@@ -4020,3 +4020,5 @@ Título del eje horizontal	Titel der horizontalen Achse
 Título del eje secundario	Titel der Sekundärachse
 Título del eje vertical	Titel der vertikalen Achse
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Die Präsentation startet von selbst zu viele Videos oder Klänge: Klicken Sie auf die fehlenden
+Láser	Laser
+✓ Láser	✓ Laser

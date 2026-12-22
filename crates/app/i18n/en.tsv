@@ -3849,7 +3849,7 @@ Marcar	Select
 No se puede rellenar: {}	Cannot be filled in: {}
 Quien firmó el PDF no permite cambiarlo	Whoever signed the PDF does not allow changing it
 Rellenar «{}»	Fill In «{}»
-Un PDF con contraseña no se puede rellenar todavía	A password-protected PDF cannot be filled in yet
+Los permisos del PDF no dejan rellenar el formulario	The permissions of the PDF do not let the form be filled in
 el archivo ha cambiado mientras se rellenaba	the file has changed while it was being filled in
 «{}» admite {} caracteres como mucho	«{}» takes {} characters at most
 * Hay que rellenarlo	* Required
@@ -4020,3 +4020,5 @@ Título del eje horizontal	Horizontal axis title
 Título del eje secundario	Secondary axis title
 Título del eje vertical	Vertical axis title
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	The presentation starts too many videos or sounds by itself: click on the ones left out
+Láser	Laser
+✓ Láser	✓ Laser

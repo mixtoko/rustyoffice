@@ -3849,7 +3849,7 @@ Marcar	Marcar
 No se puede rellenar: {}	Não é possível preencher: {}
 Quien firmó el PDF no permite cambiarlo	Quem assinou o PDF não permite alterá-lo
 Rellenar «{}»	Preencher «{}»
-Un PDF con contraseña no se puede rellenar todavía	Um PDF com palavra-passe ainda não pode ser preenchido
+Los permisos del PDF no dejan rellenar el formulario	As permissões do PDF não deixam preencher o formulário
 el archivo ha cambiado mientras se rellenaba	o ficheiro mudou enquanto era preenchido
 «{}» admite {} caracteres como mucho	«{}» aceita no máximo {} caracteres
 * Hay que rellenarlo	* Obrigatório
@@ -4020,3 +4020,5 @@ Título del eje horizontal	Título do eixo horizontal
 Título del eje secundario	Título do eixo secundário
 Título del eje vertical	Título do eixo vertical
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A apresentação inicia sozinha demasiados vídeos ou sons: clique nos que faltarem
+Láser	Laser
+✓ Láser	✓ Laser

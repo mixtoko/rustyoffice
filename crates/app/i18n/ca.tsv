@@ -3849,7 +3849,7 @@ Marcar	Marca
 No se puede rellenar: {}	No es pot emplenar: {}
 Quien firmó el PDF no permite cambiarlo	Qui va signar el PDF no permet canviar-lo
 Rellenar «{}»	Emplena «{}»
-Un PDF con contraseña no se puede rellenar todavía	Un PDF amb contrasenya encara no es pot emplenar
+Los permisos del PDF no dejan rellenar el formulario	Els permisos del PDF no deixen emplenar el formulari
 el archivo ha cambiado mientras se rellenaba	el fitxer ha canviat mentre s'emplenava
 «{}» admite {} caracteres como mucho	«{}» admet {} caràcters com a màxim
 * Hay que rellenarlo	* Obligatori
@@ -4020,3 +4020,5 @@ Título del eje horizontal	Títol de l’eix horitzontal
 Título del eje secundario	Títol de l’eix secundari
 Título del eje vertical	Títol de l’eix vertical
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La presentació posa en marxa massa vídeos o sons pel seu compte: fes clic als que faltin
+Láser	Làser
+✓ Láser	✓ Làser
