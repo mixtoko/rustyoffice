@@ -10,6 +10,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Large presentations and drawings take less memory to open and to save as ODP and ODG.
 - A chart deleted from a slide leaves the file, with its data. If it had been copied, a piece of the copy could stay in it, broken.
 - The alternative text and the title of a group are kept between ODP and PPTX.
+- Between PPTX and ODP a lot more is kept: gradients that fade away, the fill of a group, dashes and the ends of lines, every kind of underline, hollow and shaded letters, hidden shapes, sections, the format of dates, turned text in cells, bent connectors and where they join round shapes, glow and soft edges. The ODP looks in LibreOffice as the PPTX did (margins, table borders, letters of other scripts), and what ODP cannot hold is told.
+- Shapes copied to another slide or presentation take along the XML namespaces only their slide declared. Without them, PowerPoint could call the file damaged.
+- Groups with one fill for all their shapes, outlines with formulas, and right margins of paragraphs are drawn as in PowerPoint.
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
 - PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in a copy, or in the PDF itself if asked; either is still a form, and filling it in again starts from what was typed. Opening one tells it. Encrypted PDFs too, if their permissions let it: what is added is encrypted as the rest. Scripts of the PDF are not run.

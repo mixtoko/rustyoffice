@@ -79,6 +79,7 @@ fn err(e: ooxml::Error) -> String {
     e.to_string()
 }
 const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const P: &str = "http://schemas.openxmlformats.org/presentationml/2006/main";
 const RNS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const EMU: f32 = 12_700.;
 const MAX_SLIDES: usize = 5000;
@@ -1028,6 +1029,8 @@ impl Editor {
         for (id, bbox) in shapes {
             let Some(f) = t.elems().find(|e| e.id == *id) else { continue };
             let mut c = f.clone();
+            // Any other namespace may not be declared where it goes.
+            c.declare_from(&x.root, &[P, A, RNS]);
             // With its place written: on another slide the inherited one would be different.
             for s in sites_mut(&mut c) {
                 if matches!(s.local(), "sp" | "cxnSp" | "pic" | "grpSp" | "graphicFrame") && xfrm_of(s).is_none() {

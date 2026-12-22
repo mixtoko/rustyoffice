@@ -30,6 +30,56 @@ pub(super) fn orient(f: &mut Shape) {
     f.kind = Kind::Connector(prst);
 }
 
+/// How a bent or curved connector goes, for what ODF and reading it again do not tell: its preset,
+/// its turn and its adjust values, as ` ro:route="preset turn values"`.
+pub(super) fn route(f: &Shape) -> String {
+    let Kind::Connector(prst) = &f.kind else { return String::new() };
+    if !prst.starts_with("bent") && !prst.starts_with("curved") {
+        return String::new();
+    }
+    // As it would be read without it.
+    let (a, b) = f.bbox.ends();
+    let mut g = Shape::fresh(Kind::Connector(format!("{}Connector3", if prst.starts_with("bent") { "bent" } else { "curved" })));
+    g.bbox = placed(a, b, 0.);
+    g.link = f.link;
+    orient(&mut g);
+    let near = |a: i64, b: i64| (a - b).abs() < 1000;
+    let same = g.kind == f.kind && (g.bbox.rot - f.bbox.rot).abs() < 0.01 && (g.bbox.fh, g.bbox.fv) == (f.bbox.fh, f.bbox.fv) && near(g.bbox.x, f.bbox.x) && near(g.bbox.w, f.bbox.w);
+    if same {
+        return String::new();
+    }
+    let v = super::extras::get(&f.extras, "bend").or(super::extras::get(&f.extras, "bends")).unwrap_or("");
+    let v: String = v.chars().filter(|c| c.is_ascii_digit() || matches!(c, ',' | '-')).collect();
+    format!(" ro:route=\"{prst} {} {v}\"", f.bbox.rot)
+}
+/// The box, turned `rot` degrees, of a connector from `a` to `b`.
+fn placed(a: (f64, f64), b: (f64, f64), rot: f64) -> Rect {
+    let (cx, cy) = ((a.0 + b.0) / 2., (a.1 + b.1) / 2.);
+    let (s, c) = (-rot).to_radians().sin_cos();
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let (dx, dy) = ((dx * c - dy * s).round(), (dx * s + dy * c).round());
+    Rect { x: (cx - dx.abs() / 2.).round() as i64, y: (cy - dy.abs() / 2.).round() as i64, w: dx.abs() as i64, h: dy.abs() as i64, rot, fh: dx < 0., fv: dy < 0. }
+}
+/// The other way: gives a connector, which has its ends, the way it goes.
+pub(super) fn follow(f: &mut Shape, route: &str) {
+    let mut v = route.split(' ');
+    let Some(prst) = v.next().filter(|p| ["bentConnector", "curvedConnector"].iter().any(|n| p.strip_prefix(n).is_some_and(|k| matches!(k, "2" | "3" | "4" | "5")))) else { return };
+    let Some(rot) = v.next().and_then(|r| r.parse::<f64>().ok()).filter(|r| (0. ..360.).contains(r)) else { return };
+    let (a, b) = f.bbox.ends();
+    f.bbox = placed(a, b, rot);
+    f.kind = Kind::Connector(prst.into());
+    let bends: Vec<String> = v.next().unwrap_or("").split(',').take(3).filter_map(|n| n.parse::<i32>().ok()).map(|n| n.to_string()).collect();
+    if !bends.is_empty() && !prst.ends_with('2') {
+        f.extras.push((if prst.ends_with('3') { "bend" } else { "bends" }.into(), bends.join(",")));
+    }
+    f.extras.push(("routed".into(), String::new()));
+}
+/// Whether a connector already goes as it should; asked only once.
+pub(super) fn routed(f: &mut Shape) -> bool {
+    let k = f.extras.iter().position(|e| e.0 == "routed");
+    k.map(|k| f.extras.remove(k)).is_some()
+}
+
 /// A connector glued to the same side of its two shapes goes round them: where LibreOffice puts
 /// its middle leg, half a centimetre out, and where its ends are, on the axis of that side.
 fn round(f: &Shape) -> Option<(f64, f64, f64)> {

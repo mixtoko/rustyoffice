@@ -1050,6 +1050,9 @@ Los cambios de formato registrados se guardan ya aceptados.	Aufgezeichnete Forma
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Felder, die das Format nicht kennt, werden als der angezeigte Text gespeichert.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formeln, die nicht allein in einer Zelle stehen, werden in ODT als ihr Ergebnis gespeichert.
 El espacio entre las celdas de una tabla no se guarda en RTF.	Der Abstand zwischen den Zellen einer Tabelle wird in RTF nicht gespeichert.
+algunas transiciones se cambian por un fundido	einige Übergänge werden durch eine Überblendung ersetzt
+algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	einige Effekte gehen verloren (Spiegelungen, Abschrägungen, innere Schatten oder zweifarbige Bilder)
+las líneas diagonales de las celdas se pierden	die diagonalen Linien der Zellen gehen verloren
 hay imágenes que no se muestran: entre todas ocupan demasiado	einige Bilder werden nicht gezeigt: zusammen sind sie zu groß
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Muster und Farbverläufe der Zellen werden in ODS als einfarbige Fläche gespeichert.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Einzeln gewählte Symbole einer bedingten Formatierung werden in ODS als die ihres Satzes gespeichert.

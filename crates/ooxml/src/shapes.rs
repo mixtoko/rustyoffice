@@ -26,3 +26,78 @@ pub fn text_area(shape: &str) -> [f32; 4] {
         _ => [0.; 4],
     }
 }
+
+/// Where the connectors join each preset shape, as parts of its width and height: only of those
+/// that do not have just the middle of their sides (up, left, down, right). Those that depend on
+/// the adjust values are where the shape has them at first. The one in the middle of the right
+/// triangle is a bit to the right, which is the side it is of.
+const SITES: [(&str, &[(f64, f64)]); 19] = [
+    ("ellipse", ROUND),
+    ("flowChartConnector", ROUND),
+    ("flowChartOr", ROUND),
+    ("flowChartSummingJunction", ROUND),
+    ("donut", ROUND),
+    ("noSmoking", ROUND),
+    ("smileyFace", ROUND),
+    ("triangle", &[(0.5, 0.), (0.25, 0.5), (0., 1.), (0.5, 1.), (1., 1.), (0.75, 0.5)]),
+    ("rtTriangle", &[(0., 0.), (0., 0.5), (0., 1.), (0.5, 1.), (1., 1.), (0.51, 0.5)]),
+    ("can", &[(0.5, 0.25), (0.5, 0.), (0., 0.5), (0.5, 1.), (1., 0.5)]),
+    ("flowChartMagneticDisk", &[(0.5, 0.333), (0.5, 0.), (0., 0.5), (0.5, 1.), (1., 0.5)]),
+    ("flowChartMagneticDrum", &[(0.5, 0.), (0., 0.5), (0.5, 1.), (0.667, 0.5), (1., 0.5)]),
+    ("cube", &[(0.625, 0.), (0.375, 0.25), (0., 0.625), (0.375, 1.), (0.75, 0.625), (1., 0.375)]),
+    ("hexagon", &[(1., 0.5), (0.75, 1.), (0.25, 1.), (0., 0.5), (0.25, 0.), (0.75, 0.)]),
+    ("octagon", &[(1., 0.293), (1., 0.707), (0.707, 1.), (0.293, 1.), (0., 0.707), (0., 0.293), (0.293, 0.), (0.707, 0.)]),
+    ("pentagon", STAR),
+    ("star5", STAR),
+    ("flowChartExtract", &[(0.5, 0.), (0.25, 0.5), (0.5, 1.), (0.75, 0.5)]),
+    ("flowChartMerge", &[(0.5, 0.), (0.25, 0.5), (0.5, 1.), (0.75, 0.5)]),
+];
+const ROUND: &[(f64, f64)] = &[(0.5, 0.), (0.1464, 0.1464), (0., 0.5), (0.1464, 0.8536), (0.5, 1.), (0.8536, 0.8536), (1., 0.5), (0.8536, 0.1464)];
+const STAR: &[(f64, f64)] = &[(0.5, 0.), (0., 0.382), (0.191, 1.), (0.809, 1.), (1., 0.382)];
+/// The middle of each side, in the order of a rectangle.
+const SIDES: [(f64, f64); 4] = [(0.5, 0.), (0., 0.5), (0.5, 1.), (1., 0.5)];
+
+/// The connection sites of a shape that has others than the middle of its four sides.
+pub fn sites(prst: &str) -> Option<&'static [(f64, f64)]> {
+    SITES.iter().find(|s| s.0 == prst).map(|s| s.1)
+}
+fn nearest(list: &[(f64, f64)], p: (f64, f64)) -> usize {
+    let d = |q: &(f64, f64)| (q.0 - p.0).hypot(q.1 - p.1);
+    (0..list.len()).min_by(|a, b| d(&list[*a]).total_cmp(&d(&list[*b]))).unwrap_or(0)
+}
+/// The side (0 up, 1 left, 2 down, 3 right) of the site `k`.
+pub fn side_of_site(sites: &[(f64, f64)], k: usize) -> u8 {
+    sites.get(k).map_or((k % 4) as u8, |p| nearest(&SIDES, *p) as u8)
+}
+/// The site in the middle of a side, or the nearest one there is.
+pub fn site_of_side(sites: &[(f64, f64)], side: u8) -> usize {
+    nearest(sites, SIDES[side as usize % 4])
+}
+/// The site at a point, if there is one there.
+pub fn site_at(sites: &[(f64, f64)], p: (f64, f64)) -> Option<usize> {
+    let k = nearest(sites, p);
+    sites.get(k).filter(|q| (q.0 - p.0).hypot(q.1 - p.1) < 0.01).map(|_| k)
+}
+/// Whether a point is the middle of a side, or almost.
+pub fn is_middle(p: (f64, f64)) -> bool {
+    SIDES.iter().any(|q| (q.0 - p.0).hypot(q.1 - p.1) < 0.15)
+}
+
+#[cfg(test)]
+mod sites_tests {
+    use super::*;
+
+    #[test]
+    fn sides_and_sites() {
+        let e = sites("ellipse").unwrap();
+        assert_eq!([0, 1, 2, 3, 4, 6].map(|k| side_of_site(e, k)), [0, 0, 1, 1, 2, 3]);
+        assert_eq!([0, 1, 2, 3].map(|k| site_of_side(e, k)), [0, 2, 4, 6]);
+        assert_eq!([0, 1, 2, 3].map(|k| site_of_side(sites("triangle").unwrap(), k)), [0, 1, 3, 5]);
+        assert_eq!((site_at(e, (0.147, 0.146)), site_at(e, (0.3, 0.3)), side_of_site(e, 99), sites("rect")), (Some(1), None, 3, None));
+        for (n, s) in SITES {
+            for k in 0..4 {
+                assert_eq!(side_of_site(s, site_of_side(s, k)), k, "{n} {k}");
+            }
+        }
+    }
+}
