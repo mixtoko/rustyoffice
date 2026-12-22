@@ -88,3 +88,74 @@ fn conditional_formats_of_newer_excels() {
     has(&part(&o, "styles.xml"), &["fo:font-weight=\"bold\" fo:color=\"#ff0000\""]);
     assert!(w.is_empty(), "{w:?}");
 }
+
+/// The codes of `styles.xml` after going to ODS and back.
+fn codes(all: &[&str]) -> Vec<String> {
+    use ooxml::tree::escape;
+    let f: String = all.iter().enumerate().map(|(i, c)| format!("<numFmt numFmtId=\"{}\" formatCode=\"{}\"/>", 200 + i, escape(c))).collect();
+    let xf: String = (0..all.len()).map(|i| format!("<xf numFmtId=\"{}\" applyNumberFormat=\"1\"/>", 200 + i)).collect();
+    let cells: String = (0..all.len()).map(|i| format!("<row r=\"{0}\"><c r=\"A{0}\" s=\"{1}\"><v>1</v></c></row>", i + 1, i + 1)).collect();
+    let (_, b, _) = round(&xlsx(&format!("<numFmts>{f}</numFmts><cellXfs><xf numFmtId=\"0\"/>{xf}</cellXfs>"), &format!("<sheetData>{cells}</sheetData>"), ""));
+    let mut q = Package::from_bytes(b).unwrap();
+    let st = q.xml("xl/styles.xml").unwrap();
+    let sh = q.xml("xl/worksheets/sheet1.xml").unwrap();
+    let xfs: Vec<_> = st.child("cellXfs").unwrap().all_items("xf").collect();
+    let formats = st.child("numFmts").unwrap();
+    let rows: Vec<_> = sh.child("sheetData").unwrap().all_items("row").collect();
+    rows.iter()
+        .map(|r| {
+            let id = xfs[r.child("c").unwrap().num::<usize>("s").unwrap_or(0)].attr("numFmtId").unwrap();
+            formats.all_items("numFmt").find(|f| f.attr("numFmtId") == Some(id)).map_or("General", |f| f.attr("formatCode").unwrap()).to_string()
+        })
+        .collect()
+}
+
+#[test]
+fn sections_with_nothing_stay_so() {
+    // A hidden value must not come out.
+    let all = [";;;", "0;-0;;@", "0;;", "[Blue]0;[Red]-0;;", "[Red]General;General", "[mm]:ss", "[ss]", "##0.0E+0", "0.00E-00", "[$-C0A]d mmmm yyyy"];
+    assert_eq!(codes(&all), all);
+    assert_eq!(codes(&["[Red]", "[$-es-ES]mmmm"]), ["[Red]General", "[$-C0A]mmmm"]);
+}
+
+#[test]
+fn a_validation_with_only_a_message_and_lists_with_any_text() {
+    let (_, x, w) = sheet(
+        "<sheetData/><dataValidations count=\"2\"><dataValidation allowBlank=\"1\" showInputMessage=\"1\" prompt=\"Note\" sqref=\"A1\"/>\
+         <dataValidation type=\"list\" allowBlank=\"1\" sqref=\"A2\"><formula1>\"salt and pepper,one;two\"</formula1></dataValidation></dataValidations>",
+    );
+    assert!(w.is_empty(), "{w:?}");
+    has(&x, &["type=\"none\"", "prompt=\"Note\"", "<formula1>&quot;salt and pepper,one;two&quot;</formula1>"]);
+}
+
+#[test]
+fn links_protection_and_totals() {
+    let (o, x, w) = sheet(
+        "<sheetPr><outlinePr summaryBelow=\"0\" summaryRight=\"0\"/></sheetPr><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><r><rPr><b/></rPr><t>a</t></r><r><t>b</t></r></is></c></row></sheetData>\
+         <sheetProtection sheet=\"1\" objects=\"1\" scenarios=\"1\" sort=\"0\" autoFilter=\"0\" pivotTables=\"0\" formatCells=\"0\"/>\
+         <protectedRanges><protectedRange sqref=\"A1\" name=\"Mine\"/></protectedRanges>\
+         <hyperlinks><hyperlink ref=\"A1\" location=\"S!B2\" tooltip=\"Go &amp; see\"/></hyperlinks>",
+    );
+    has(&x, &["<outlinePr summaryBelow=\"0\" summaryRight=\"0\"/>", "tooltip=\"Go &amp; see\"", " sort=\"0\"", "autoFilter=\"0\"", "pivotTables=\"0\"", "formatCells=\"0\""]);
+    has(&part(&o, "content.xml"), &["office:title=\"Go &amp; see\"", "loext:use-autofilter=\"true\""]);
+    assert_eq!(w, ["Los rangos con permiso de una hoja protegida no se guardan en ODS."]);
+}
+
+#[test]
+fn an_average_with_deviations_is_a_formula() {
+    let (_, x, _) = sheet("<sheetData/><conditionalFormatting sqref=\"B2:B9\"><cfRule type=\"aboveAverage\" priority=\"1\" aboveAverage=\"0\" stdDev=\"2\"/></conditionalFormatting>");
+    has(&x, &["B2&lt;AVERAGE($B$2:$B$9)-2*STDEVP($B$2:$B$9)"]);
+}
+
+#[test]
+fn printed_titles_among_groups_and_names() {
+    let b = xlsx("", "<cols><col min=\"2\" max=\"3\" width=\"9\" outlineLevel=\"1\"/></cols><sheetData/>", "");
+    let mut q = Package::from_bytes(b).unwrap();
+    let w = String::from_utf8(q.part("xl/workbook.xml").unwrap().to_vec()).unwrap().replace(
+        "</sheets>",
+        "</sheets><definedNames><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">S!$A:$C</definedName><definedName name=\"Hers\" comment=\"Not for all\" hidden=\"1\">S!$B$2</definedName><definedName name=\"Tax\" hidden=\"1\">0.21</definedName></definedNames>",
+    );
+    q.set("xl/workbook.xml", w.into_bytes());
+    let (_, x, _) = round(&q.write().unwrap());
+    has(&part(&x, "xl/workbook.xml"), &["localSheetId=\"0\">S!$A:$C<", "name=\"Hers\" comment=\"Not for all\" hidden=\"1\">", "name=\"Tax\" hidden=\"1\">"]);
+}

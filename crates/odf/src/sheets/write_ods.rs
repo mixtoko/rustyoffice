@@ -161,14 +161,14 @@ fn cm(pt: f64) -> String {
     format!("{}cm", short(pt / 72. * 2.54))
 }
 
-/// Text of a cell as ODF paragraphs, with consecutive spaces and tabs.
+/// Text of a cell as ODF paragraphs, with consecutive spaces and tabs. `link`: the attributes of its link.
 fn paragraphs(o: &mut String, t: &str, link: Option<&str>) {
     for line in t.split('\n') {
         o.push_str("<text:p>");
         if let Some(e) = link {
-            o.push_str("<text:a xlink:href=\"");
-            xml_escape(o, e);
-            o.push_str("\" xlink:type=\"simple\">");
+            o.push_str("<text:a");
+            o.push_str(e);
+            o.push_str(" xlink:type=\"simple\">");
         }
         odf_text(o, line.trim_end_matches('\r'));
         if link.is_some() {
@@ -290,6 +290,7 @@ struct Deco {
     comments: BTreeMap<(u32, u32), (String, String)>,
     /// Pictures and charts anchored to each cell, already in ODF.
     frames: BTreeMap<(u32, u32), String>,
+    /// The attributes of each `text:a`.
     links: HashMap<(u32, u32), String>,
     titles: Option<(u32, u32)>,
     /// Rows and columns that start a page by hand.
@@ -466,10 +467,17 @@ impl Xlsx {
                 _ => {}
             }
             let base = format!("${}.$A$1", sheet_address(&self.sheets[local.unwrap_or(0)]));
+            let hidden = matches!(d.attr("hidden"), Some("1" | "true"));
+            let mut more = d.attr("comment").map(|c| format!(" ro:comment=\"{}\"", escaped(c))).unwrap_or_default();
+            if hidden {
+                more.push_str(" ro:hidden=\"true\"");
+            }
+            // LibreOffice only knows it of ranges.
+            let usable = if hidden { " table:range-usable-as=\"hidden\"" } else { "" };
             let x = match formulas::address_to_odf(f) {
-                Some(r) => format!("<table:named-range table:name=\"{}\" table:base-cell-address=\"{}\" table:cell-range-address=\"{}\"/>", escaped(n), escaped(&base), escaped(&r)),
+                Some(r) => format!("<table:named-range table:name=\"{}\" table:base-cell-address=\"{}\" table:cell-range-address=\"{}\"{usable}{more}/>", escaped(n), escaped(&base), escaped(&r)),
                 None => match formulas::to_odf_with(f, 0, 0, &|r| self.books.reference(r)) {
-                    Ok(e) => format!("<table:named-expression table:name=\"{}\" table:base-cell-address=\"{}\" table:expression=\"{}\"/>", escaped(n), escaped(&base), escaped(&e)),
+                    Ok(e) => format!("<table:named-expression table:name=\"{}\" table:base-cell-address=\"{}\" table:expression=\"{}\"{more}/>", escaped(n), escaped(&base), escaped(&e)),
                     Err(_) => {
                         self.warning("Algún nombre definido no se pudo traducir.");
                         continue;
@@ -933,7 +941,11 @@ impl Xlsx {
                 (None, Some(l)) => format!("#{}", formulas::address_to_odf(l).map(|x| x.trim_start_matches('$').replace(":.", ":")).unwrap_or_else(|| l.to_string())),
                 _ => continue,
             };
-            d.links.insert(p, target);
+            let mut link = format!(" xlink:href=\"{}\"", escaped(&target));
+            if let Some(t) = h.attr("tooltip") {
+                link.push_str(&format!(" office:title=\"{}\"", escaped(t)));
+            }
+            d.links.insert(p, link);
         }
         // Comments.
         for r in rels.values().filter(|r| r.kind == "comments") {
@@ -1054,6 +1066,14 @@ impl Xlsx {
         self.view(name, view);
         let mut t = String::with_capacity(b.len() / 2);
         t.push_str(&format!("<table:table table:name=\"{}\" table:style-name=\"{ta}\"", escaped(name)));
+        // The totals of the groups above or to the left, which ODF does not say.
+        let before = |k: &str| pr.and_then(|p| p.child("outlinePr")).is_some_and(|o| matches!(o.attr(k), Some("0" | "false")));
+        if before("summaryBelow") {
+            t.push_str(" ro:totals-above=\"true\"");
+        }
+        if before("summaryRight") {
+            t.push_str(" ro:totals-left=\"true\"");
+        }
         let protection = w.child("sheetProtection").filter(|p| matches!(p.attr("sheet"), Some("1" | "true")));
         if let Some(p) = protection {
             t.push_str(" table:protected=\"true\"");
@@ -1072,6 +1092,9 @@ impl Xlsx {
         t.push('>');
         if let Some(p) = protection {
             t.push_str(&super::protection::odf_permissions(p));
+            if w.child("protectedRanges").is_some() {
+                self.warning("Los rangos con permiso de una hoja protegida no se guardan en ODS.");
+            }
         }
         // Images.
         let format = w.child("sheetFormatPr");
@@ -1826,12 +1849,17 @@ impl Xlsx {
         match (rich, text) {
             (Some(r), _) => {
                 // Rich text runs: one paragraph per line.
-                t.push_str("<text:p>");
+                let (open, close) = match link {
+                    Some(l) => (format!("<text:p><text:a{l} xlink:type=\"simple\">"), "</text:a></text:p>"),
+                    None => ("<text:p>".into(), "</text:p>"),
+                };
+                t.push_str(&open);
                 for (x, s) in r {
                     let parts: Vec<&str> = x.split('\n').collect();
                     for (i, p) in parts.iter().enumerate() {
                         if i > 0 {
-                            t.push_str("</text:p><text:p>");
+                            t.push_str(close);
+                            t.push_str(&open);
                         }
                         if p.is_empty() {
                             continue;
@@ -1846,7 +1874,7 @@ impl Xlsx {
                         }
                     }
                 }
-                t.push_str("</text:p>");
+                t.push_str(close);
             }
             (None, Some(x)) => paragraphs(t, &x, link),
             _ => {}
@@ -1893,14 +1921,15 @@ impl Xlsx {
             }
             "textLength" => compare("cell-content-text-length", f1, f2)?,
             "custom" => format!("is-true-formula({})", odf(f1?)?),
-            _ => return None,
+            // Only a message, and anything can be typed.
+            _ => String::new(),
         };
         self.nval += 1;
         let n = format!("val{}", self.nval);
         let si = |k: &str| v.attr(k).is_some_and(|x| x == "1" || x == "true");
         let mut o = format!(
-            "<table:content-validation table:name=\"{n}\" table:condition=\"{}\" table:allow-empty-cell=\"{}\"",
-            escaped(&format!("of:{cond}")),
+            "<table:content-validation table:name=\"{n}\"{} table:allow-empty-cell=\"{}\"",
+            if cond.is_empty() { String::new() } else { format!(" table:condition=\"{}\"", escaped(&format!("of:{cond}"))) },
             si("allowBlank")
         );
         if kind == "list" {
@@ -1957,7 +1986,7 @@ impl Xlsx {
                 });
                 let style = style.unwrap_or_else(|| "Default".into());
                 let cond = |v: String| format!("<calcext:condition calcext:apply-style-name=\"{style}\" calcext:value=\"{}\" calcext:base-cell-address=\"{}\"/>", escaped(&v), escaped(&base));
-                let x = match r.attr("type").unwrap_or("") {
+                let x = 'rule: { match r.attr("type").unwrap_or("") {
                     "cellIs" => {
                         let a = fs.first().and_then(|f| odf(f));
                         let b = fs.get(1).and_then(|f| odf(f));
@@ -2004,6 +2033,14 @@ impl Xlsx {
                     }
                     "aboveAverage" => {
                         let top = !r.attr("aboveAverage").is_some_and(|x| x == "0" || x == "false");
+                        // So many deviations from the average is a formula for ODF.
+                        if let Some(n) = r.num::<u32>("stdDev").filter(|n| *n > 0) {
+                            let c = format!("[.{}{}]", col_letters(ranges[0].1), ranges[0].0 + 1);
+                            let all: Vec<String> = ranges.iter().map(|r| format!("[.${}${}:.${}${}]", col_letters(r.1), r.0 + 1, col_letters(r.3), r.2 + 1)).collect();
+                            let all = all.join("~");
+                            let (than, sign) = if top { ('>', '+') } else { ('<', '-') };
+                            break 'rule Some(cond(format!("formula-is(AND(ISNUMBER({c});{c}{than}AVERAGE({all}){sign}{n}*STDEVP({all})))")));
+                        }
                         let same = r.attr("equalAverage").is_some_and(|x| x == "1" || x == "true");
                         Some(cond(match (top, same) {
                             (true, false) => "above-average",
@@ -2063,7 +2100,7 @@ impl Xlsx {
                         x
                     }),
                     _ => None,
-                };
+                } };
                 match x {
                     Some(x) => inside.push_str(&x),
                     None => self.warning("Algún formato condicional no se pudo guardar en ODS."),

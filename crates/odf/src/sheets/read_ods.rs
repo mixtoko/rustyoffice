@@ -165,7 +165,8 @@ struct Ods {
     cell_xf: u32,
     rpr_cache: HashMap<(String, u32), Option<String>>,
     /// (name, local sheet, Excel formula)
-    names: Vec<(String, Option<usize>, String)>,
+    /// The last: the rest of its attributes.
+    names: Vec<(String, Option<usize>, String, String)>,
     cells: u64,
     /// Those made by repeating a row.
     repeated: u64,
@@ -303,6 +304,8 @@ struct Sheet {
     master_page: Option<String>,
     areas: Vec<String>,
     protected: bool,
+    /// The totals of the groups go above, or to the left.
+    totals_before: (bool, bool),
     /// XLSX attributes for the password hashes, and `loext:table-protection`.
     keys: String,
     permissions: Option<Node>,
@@ -314,7 +317,7 @@ struct Sheet {
     repeats: Vec<repeats::Repeat>,
     used: Option<(u32, u32)>,
     merged: Vec<(u32, u32, u32, u32)>,
-    links: Vec<(u32, u32, String)>,
+    links: Vec<(u32, u32, (String, Option<String>))>,
     /// (row, column, author, text, visible)
     comments: Vec<(u32, u32, String, String, bool)>,
     validations: Vec<(String, Vec<(u32, u32, u32, u32)>)>,
@@ -442,7 +445,8 @@ struct Content {
     paragraphs: u32,
     /// (start, end, text style)
     runs: Vec<(usize, usize, String)>,
-    link: Option<String>,
+    /// Where it goes and what it says under the pointer.
+    link: Option<(String, Option<String>)>,
     comment: Option<Node>,
     frames: Vec<Node>,
 }
@@ -1275,6 +1279,7 @@ impl Ods {
         }
         let base: String = h.name.chars().take(28).collect();
         h.name = self.sheet_names.free(h.name, |k| format!("{base}_{k}"));
+        h.totals_before = (l.attr_bool(b"ro:totals-above") == Some(b"true"), l.attr_bool(b"ro:totals-left") == Some(b"true"));
         h.protected = l.attr("table:protected").as_deref() == Some("true");
         if h.protected {
             let k = |n: &str| l.attr(n).map(|x| x.into_owned());
@@ -1338,11 +1343,16 @@ impl Ods {
                 },
                 Ev::Close => match stack.pop() {
                     None => break,
-                    Some((b'F', begin)) if st.row > begin => h.header.0 = Some((begin, st.row - 1)),
+                    // A group that opens or closes among them splits the block.
+                    Some((b'F', begin)) if st.row > begin => {
+                        let first = h.header.0.filter(|a| a.1 + 1 == begin).map_or(begin, |a| a.0);
+                        h.header.0 = Some((first, st.row - 1));
+                    }
                     Some((b'C', begin)) => {
                         let end = h.cols.last().map_or(0, |c| c.end);
                         if end > begin {
-                            h.header.1 = Some((begin, end - 1));
+                            let first = h.header.1.filter(|a| a.1 + 1 == begin).map_or(begin, |a| a.0);
+                            h.header.1 = Some((first, end - 1));
                         }
                     }
                     Some((b'r', _)) => h.outline.0.close(),
@@ -1845,7 +1855,7 @@ impl Ods {
                         }
                         b"tab" => c.text.push('\t'),
                         b"line-break" => c.text.push('\n'),
-                        b"a" => c.link = l.attr("xlink:href").map(|s| s.into_owned()),
+                        b"a" => c.link = l.attr("xlink:href").map(|s| (s.into_owned(), l.attr("office:title").map(|t| t.into_owned()))),
                         b"annotation" => {
                             c.comment = Some(mixed_node(l)?);
                             depth -= 1;
@@ -2208,7 +2218,13 @@ impl Ods {
                 _ => None,
             };
             match f {
-                Some(Ok(f)) => self.names.push((name.into(), sheet, f)),
+                Some(Ok(f)) => {
+                    let mut more = n.attr("comment").map(|c| format!(" comment=\"{}\"", escaped(c))).unwrap_or_default();
+                    if n.attr("hidden") == Some("true") || n.attr("range-usable-as") == Some("hidden") {
+                        more.push_str(" hidden=\"1\"");
+                    }
+                    self.names.push((name.into(), sheet, f, more))
+                }
                 _ => self.warning("Algún rango con nombre no se pudo traducir."),
             }
         }
@@ -2486,9 +2502,9 @@ impl Ods {
                 set(&mut z, &format!("xl/worksheets/_rels/sheet{k}.xml.rels"), format!("{X}<Relationships xmlns=\"{P}\">{rels}</Relationships>").as_bytes(), true)?;
             }
         }
-        for (n, sheet, f) in std::mem::take(&mut self.names) {
+        for (n, sheet, f, more) in std::mem::take(&mut self.names) {
             let local = sheet.map(|h| format!(" localSheetId=\"{h}\"")).unwrap_or_default();
-            names_xml.push_str(&format!("<definedName name=\"{}\"{local}>{}</definedName>", escaped(&n), escaped(&f)));
+            names_xml.push_str(&format!("<definedName name=\"{}\"{local}{more}>{}</definedName>", escaped(&n), escaped(&f)));
         }
         let _ = sheet_names;
         let n = self.x.xfs.len();
@@ -2559,7 +2575,7 @@ impl Ods {
         o.push('>');
         let page = self.page(h);
         let fit = page.as_ref().is_some_and(|p| p.fit.is_some());
-        if h.color.is_some() || fit || h.filtered {
+        if h.color.is_some() || fit || h.filtered || h.totals_before != (false, false) {
             o.push_str("<sheetPr");
             if h.filtered {
                 o.push_str(" filterMode=\"1\"");
@@ -2567,6 +2583,16 @@ impl Ods {
             o.push('>');
             if let Some(c) = &h.color {
                 o.push_str(&format!("<tabColor rgb=\"FF{c}\"/>"));
+            }
+            if h.totals_before != (false, false) {
+                o.push_str("<outlinePr");
+                if h.totals_before.0 {
+                    o.push_str(" summaryBelow=\"0\"");
+                }
+                if h.totals_before.1 {
+                    o.push_str(" summaryRight=\"0\"");
+                }
+                o.push_str("/>");
             }
             if fit {
                 o.push_str("<pageSetUpPr fitToPage=\"1\"/>");
@@ -2765,10 +2791,13 @@ impl Ods {
         }
         if !h.links.is_empty() {
             o.push_str("<hyperlinks>");
-            for (f, c, e) in h.links.iter().take(10_000) {
+            for (f, c, (e, tip)) in h.links.iter().take(10_000) {
                 o.push_str("<hyperlink ref=\"");
                 cell(&mut o, *f, *c);
                 o.push('"');
+                if let Some(t) = tip.as_ref().filter(|t| !t.is_empty()) {
+                    o.push_str(&format!(" tooltip=\"{}\"", escaped(t)));
+                }
                 if let Some(d) = e.strip_prefix('#') {
                     // `#Sheet2.A1` or `#Sheet2!A1`.
                     let loc = formulas::address_to_excel(d).unwrap_or_else(|_| d.to_string());
@@ -3110,6 +3139,17 @@ fn threshold(e: &Node) -> String {
     format!("<cfvo type=\"{t}\" val=\"{}\"{}/>", escaped(&v), if e.attr("gte") == Some("false") { " gte=\"0\"" } else { "" })
 }
 
+/// The semicolons that separate arguments as commas; those inside a text stay.
+fn commas(s: &str) -> String {
+    let mut inside = false;
+    s.chars()
+        .map(|c| {
+            inside ^= c == '"';
+            if c == ';' && !inside { ',' } else { c }
+        })
+        .collect()
+}
+
 /// Splits on top-level commas (outside parentheses, quotes and brackets).
 fn arguments(s: &str) -> Vec<String> {
     let mut v = vec![];
@@ -3341,15 +3381,21 @@ fn branches(n: &Node, depth: u32) -> Vec<Vec<&Node>> {
 
 /// ODF validation to `dataValidation`.
 fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
-    let cond = v.attr("condition")?;
+    // With no condition it only has a message.
+    let cond = v.attr("condition").or_else(|| v.child("help-message").map(|_| ""))?;
     let cond = cond.split_once(':').filter(|(p, _)| !p.contains('(')).map_or(cond, |x| x.1);
-    let parts: Vec<&str> = cond.split(" and ").map(|s| s.trim()).collect();
+    let only_message = cond.trim().is_empty();
+    // The kind goes before the comparison; the texts of a list may have an "and" too.
+    let parts: Vec<&str> = match cond.split_once("() and ") {
+        Some((k, c)) if !k.contains('(') => vec![k.trim(), c.trim()],
+        _ => vec![cond.trim()],
+    };
     let (mut kind, mut op, mut f1, mut f2) = ("", "", None, None);
     let inside = |s: &str, n: &str| s.strip_prefix(n).and_then(|r| r.strip_prefix('(')).and_then(|r| r.strip_suffix(')')).map(String::from);
     for p in &parts {
         if let Some(l) = inside(p, "cell-content-is-in-list") {
             kind = "list";
-            let args = arguments(&l.replace(';', ","));
+            let args = arguments(&commas(&l));
             let all_strings = args.iter().all(|a| a.trim().starts_with('"') && a.trim().ends_with('"'));
             if all_strings {
                 let v: Vec<String> = args.iter().map(|a| a.trim().trim_matches('"').replace("\"\"", "\"")).collect();
@@ -3379,7 +3425,7 @@ fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
             let base = base.trim_start_matches("()");
             if let Some(r) = inside(base, "-is-between").or_else(|| inside(base, "-is-not-between")) {
                 op = if base.starts_with("-is-not") { "notBetween" } else { "between" };
-                let a = arguments(&r.replace(';', ","));
+                let a = arguments(&commas(&r));
                 f1 = Some(fx(a.first()?)?);
                 f2 = Some(fx(a.get(1)?)?);
             } else {
@@ -3392,6 +3438,9 @@ fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
                 }
             }
         }
+    }
+    if only_message {
+        kind = "none";
     }
     if kind.is_empty() {
         return None;
