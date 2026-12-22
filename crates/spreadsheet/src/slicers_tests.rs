@@ -207,6 +207,24 @@ fn they_keep_their_size_and_their_names_are_their_own() {
 }
 
 #[test]
+fn beside_others_written_with_prefixes_and_identifiers() {
+    let (l, mut e) = sales();
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let x = format!("<x14:slicers xmlns:x14=\"{X14}\" xmlns:xr10=\"http://schemas.microsoft.com/office/spreadsheetml/2016/revision10\"><x14:slicer name=\"Región\" xr10:uid=\"{{00000000-0014-0000-FFFF-FFFF01000000}}\" cache=\"Slicer_Región\" columnCount=\"2\" style=\"SlicerStyleDark3\" rowHeight=\"190500\"/><x14:slicer name=\"Producto\" xr10:uid=\"{{00000000-0014-0000-FFFF-FFFF02000000}}\" cache=\"Slicer_Producto\" showCaption=\"0\" startItem=\"1\" rowHeight=\"190500\"/></x14:slicers>");
+    q.set("xl/slicers/slicer1.xml", x.into_bytes());
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let (a, b) = (l.slicer(0, 0).unwrap(), l.slicer(0, 1).unwrap());
+    assert_eq!((a.columns, a.row, a.style.as_deref(), a.caption.as_str()), (2, 20., Some("SlicerStyleDark3"), "Región"));
+    assert_eq!((b.show_caption, b.first), (false, 1));
+    e.insert_slicers(&mut l, &Of::Table { sheet: 0, table: 0, columns: vec![3] }).unwrap();
+    let (m, _, mut q) = reread(&l, &mut e);
+    assert_eq!(buttons(&m, 2), buttons(&l, 2));
+    let x = part(&mut q, "xl/slicers/slicer1.xml");
+    assert_eq!((x.matches("<x14:slicer ").count(), x.matches("xr10:uid=").count()), (3, 3), "{x}");
+}
+
+#[test]
 fn nothing_breaks_with_damaged_parts() {
     for (l, mut e) in [sales(), summary()] {
         let b = e.bytes(&l).unwrap();
@@ -264,16 +282,18 @@ fn a_slicer_over_a_big_table() {
     e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![0, 1] }).unwrap();
     let (mut l, mut e, _) = reread(&l, &mut e);
     for o in [0, 1, 2, 3] {
-        let (mut click, mut look) = (std::time::Duration::ZERO, std::time::Duration::ZERO);
+        let (mut click, mut look) = (vec![], vec![]);
         for k in 0..8 {
             let s = std::time::Instant::now();
             e.choose_slicer(&mut l, 0, o, k, k % 2 == 1).unwrap();
-            click = click.max(s.elapsed());
+            click.push(s.elapsed());
             let s = std::time::Instant::now();
             (0..4).for_each(|o| drop(l.slicer_entries(l.slicer(0, o).unwrap())));
-            look = look.max(s.elapsed());
+            look.push(s.elapsed());
         }
         e.clear_slicer(&mut l, 0, o).unwrap();
-        eprintln!("slicer {o}: worst click {click:?}, buttons again {look:?}");
+        click.sort();
+        look.sort();
+        eprintln!("slicer {o}: click {:?}, worst {:?}; buttons again {:?}", click[4], click[7], look[4]);
     }
 }
