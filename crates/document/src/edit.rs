@@ -1261,8 +1261,8 @@ impl Editor {
                 groups += (self.groups.get(&p.id) != Some(&g)) as usize;
             });
         }
-        assert!(self.ids.starts_with(&ids) && groups == 0, "párrafos distintos");
-        assert!(self.order.len() == self.ids.len() && self.ids.iter().enumerate().all(|(i, p)| self.order.get(p) == Some(&i)), "orden distinto");
+        assert!(self.ids.starts_with(&ids) && groups == 0, "other paragraphs");
+        assert!(self.order.len() == self.ids.len() && self.ids.iter().enumerate().all(|(i, p)| self.order.get(p) == Some(&i)), "another order");
         Ok(())
     }
     fn reread(&mut self) -> R<()> {
