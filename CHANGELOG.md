@@ -32,6 +32,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   it and accept or reject one, several or all of those shown.
 - Accessibility check (Review menu, and before exporting a tagged PDF): alternative texts, table headers, merged cells,
   heading levels, contrast, links that only show the address, language and title; go to each one and fix it from there.
+- Styles from another document (DOCX, ODT and the rest it opens): choose which ones, and whether they replace those already here;
+  the styles and lists they need come with them.
 ### RustyImpress
 - Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
 - Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.

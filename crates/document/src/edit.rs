@@ -40,6 +40,8 @@ pub use changes::now;
 pub use change_list::{ChangeKind, ListedChange, MAX_LISTED};
 mod outline;
 mod doc_styles;
+mod import_styles;
+pub use import_styles::{ForeignStyle, ForeignStyles};
 mod doc_language;
 mod objects;
 mod fontwork;
