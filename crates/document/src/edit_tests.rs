@@ -1149,3 +1149,54 @@ fn a_page_break_starts_a_paragraph() {
     let x = xml(&mut e);
     assert!(x.find("w:br ").unwrap() < x.find("Heading1").unwrap() && x.matches("Heading1").count() == 1, "{x}");
 }
+
+/// The last paragraph of a section carries its settings, and typing in it is still local.
+#[test]
+fn typing_where_a_section_ends_is_local() {
+    let end = |t: &str| format!("<w:p><w:pPr><w:sectPr><w:pgSz w:w=\"9000\" w:h=\"9000\"/></w:sectPr></w:pPr>{t}</w:p>");
+    let mut e = editor_with(&[p("uno"), end("<w:r><w:t>dos</w:t></w:r>"), end(""), p("tres")].concat());
+    e.take_change();
+    for (s, i, n) in [(0, 1, 3), (1, 0, 0)] {
+        let Block::Paragraph(q) = &e.doc.sections[s].blocks[i] else { panic!() };
+        let at = TextPos { p: q.id, i: n };
+        let r = e.write((at, at), "x", &[]).unwrap();
+        assert_eq!(e.take_change(), Change::Paragraph(s, i));
+        e.insert_note(r, false).unwrap();
+        e.take_change();
+        e.write(r, "y", &[]).unwrap();
+        assert_eq!(e.take_change(), Change::Paragraph(s, i));
+    }
+    let sizes: Vec<f32> = e.doc.sections.iter().map(|s| s.width).collect();
+    assert_eq!((sizes.len(), sizes[0], sizes[1]), (3, 450., 450.));
+}
+
+/// A column break leaves what comes after it in another paragraph, as a page break does, and what
+/// is inserted fits in the column.
+#[test]
+fn a_leaflet_in_columns() {
+    let mut e = editor_with(&p("uno"));
+    e.columns((e.start(), e.start()), 3).unwrap();
+    let s = e.column_break((pos_at(&e, 0, 3), pos_at(&e, 0, 3))).unwrap();
+    let s = e.write(s, "dos", &[]).unwrap();
+    e.paragraphs_with(s, &ParaFormat::Style("+heading 1".into())).unwrap();
+    let styles: Vec<bool> = e.doc.sections[0].blocks.iter().map(|b| matches!(b, Block::Paragraph(p) if p.prop.outline == Some(0))).collect();
+    assert_eq!((texts(&e), styles), (vec!["uno\u{b}".to_string(), "dos".into()], vec![false, true]));
+    let column = e.text_width(s.1.p);
+    let all = e.doc.sections[0].width - e.doc.sections[0].margin[1] - e.doc.sections[0].margin[3];
+    assert!(column > 72. && column < all / 3., "{column}");
+    let s = e.insert_image(s, b"\x89PNG\r\n\x1a\nnada".to_vec(), "png", 4000, 4000).unwrap();
+    let x = xml(&mut e);
+    let cx: f32 = x.split("cx=\"").nth(1).and_then(|t| t.split('"').next()).unwrap().parse().unwrap();
+    assert!((cx / 12700. - column).abs() < 0.1, "{cx}");
+    // Going back from the top of the column takes the break away.
+    let s = TextPos { i: 0, ..s.1 };
+    e.delete_forward(s, -1, false).unwrap();
+    assert_eq!(texts(&e)[0], "uno");
+}
+
+#[test]
+fn a_change_of_only_spaces_is_not_shown_as_a_paragraph_mark() {
+    let mut e = tracking(&p("uno"));
+    e.write((pos_at(&e, 0, 3), pos_at(&e, 0, 3)), "  ", &[]).unwrap();
+    assert_eq!(e.list_changes().iter().map(|c| c.text.as_str()).collect::<Vec<_>>(), ["··"]);
+}

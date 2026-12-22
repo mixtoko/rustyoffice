@@ -6,12 +6,22 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### RustyWriter
 - F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
-- The header and footer dialogs have three zones of several lines, with fields, and keep the letters there were.
+- The header and footer dialogs have three zones of several lines, with fields, keep the letters there were and can reach
+  every section of the document.
 - Indexes and references write page numbers as their section does (i, ii, iii…).
 - Text pasted from a web page keeps merged cells, paragraphs inside cells and line breaks.
 - An index takes the place of the empty paragraph it is asked for in.
 - After a page break at the end of a paragraph, the cursor is shown on the page where typing goes.
 - The handles of a selected object are no longer drawn over dialogs.
+- A document that was just opened has its cursor at the start: menus such as File > Page Setup were empty until the text was clicked.
+- Page Down no longer gets stuck on a page with little text, such as a cover.
+- Typing in the last paragraph of a section takes as little as anywhere else (about ten times less in a document of 15 pages).
+- Tracked changes and comments carry the name set in Preferences, and the local time.
+- A citation is set apart from the word before it, and a bibliography under a heading has no second title.
+- The second citation of the same source in a paragraph no longer stays as «?».
+- A column break leaves what follows in another paragraph, so a heading after it does not take the text before it too.
+- Pictures, tables and charts are inserted as wide as their column at most, and never taller than the page.
+- Accepting the page format without changes no longer modifies the document.
 
 ### RustyDraw
 - Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens

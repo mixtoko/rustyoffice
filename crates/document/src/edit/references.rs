@@ -504,8 +504,9 @@ impl Editor {
         *changed += n;
         let mut pending = values;
         set_results(self, &mut x, &mut |i| {
-            let k = pending.iter().position(|v| v.0.trim() == i.trim() && v.1.is_some())?;
-            pending[k].1.take()
+            // In order: the same field may be there twice, and only one of them be out of date.
+            let k = pending.iter().position(|v| v.0.trim() == i.trim())?;
+            pending.remove(k).1
         });
         self.set_paragraph(pp, k, x);
         Ok(())

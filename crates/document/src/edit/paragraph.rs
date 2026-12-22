@@ -277,7 +277,10 @@ impl Editor {
     }
     /// Column break at the cursor.
     pub fn column_break(&mut self, sel: Selection) -> R<Selection> {
-        self.write(sel, "\u{b}", &[])
+        if !self.in_body(sel.1.p) || self.in_table(sel.0.p) || self.in_table(sel.1.p) || self.typing_form(sel.1, true).is_some() {
+            return self.write(sel, "\u{b}", &[]);
+        }
+        self.split_into(sel, Some("\u{b}"))
     }
     /// Splits the document into a new section that starts on another page, with the same settings as the current one.
     pub fn section_break(&mut self, sel: Selection) -> R<Selection> {
