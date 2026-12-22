@@ -975,7 +975,9 @@ impl<'a> RtfWriter<'a> {
         let tag = if footer { "footer" } else { "header" };
         let normal = if even { "r" } else { "" };
         for (k, v, w) in [(normal, &now.normal, was.map(|w| &w.normal)), ("l", &now.even_pages, was.map(|w| &w.even_pages)), ("f", &now.first_line, was.map(|w| &w.first_line))] {
-            if w.is_some_and(|w| w == v) || k == "l" && !even {
+            // The one of even pages goes with the usual one: alone, that one takes its place.
+            let same = w.is_some_and(|w| w == v) && (k != "l" || v.is_none() || was.is_some_and(|w| w.normal == now.normal));
+            if same || k == "l" && !even {
                 continue;
             }
             // Without one now, an empty one hides the one there was.

@@ -66,6 +66,8 @@ pub(super) struct Extra {
     pub in_background: bool,
     pub background: Option<u32>,
     form: Option<FormField>,
+    /// The field that was just read is a list to choose from.
+    pub chooses: bool,
     bookmarks: HashMap<String, usize>,
     /// Comments by the number the file gives them.
     comment_ids: HashMap<String, usize>,
@@ -262,6 +264,7 @@ impl Reader<'_> {
     }
     pub(super) fn new_form(&mut self) {
         self.extra_data.form = None;
+        self.extra_data.chooses = false;
     }
     /// The form data of the field that begins, as Word keeps it.
     pub(super) fn form_data(&mut self) -> String {
@@ -275,6 +278,7 @@ impl Reader<'_> {
                 let _ = write!(o, "<w:checkBox><w:sizeAuto/><w:default w:val=\"{}\"/><w:checked w:val=\"{}\"/></w:checkBox>", (f.default == 1) as u8, (result == 1) as u8);
             }
             2 => {
+                self.extra_data.chooses = !f.choices.is_empty();
                 let _ = write!(o, "<w:ddList><w:result w:val=\"{}\"/>", result.clamp(0, 24));
                 for c in &f.choices {
                     o.push_str("<w:listEntry w:val=\"");

@@ -1900,7 +1900,8 @@ impl<'a> Reader<'a> {
                 self.state.opened = Opened::Instruction;
             }
             "fldrslt" => {
-                if self.state.dest != Dest::Text {
+                // What a list shows is already in its data.
+                if self.state.dest != Dest::Text || std::mem::take(&mut self.extra_data.chooses) {
                     self.state.dest = Dest::Skip;
                 }
             }

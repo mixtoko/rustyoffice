@@ -404,7 +404,10 @@ impl L<'_, '_> {
                     };
                     v.text = val(lv, "w:lvlText").unwrap_or("").to_string();
                     if v.format == NumFormat::Bullet {
-                        v.text = bullet(&v.text);
+                        // The circle of Word is an o of Courier New: RTF keeps it as it is.
+                        if self.paint.is_none() || v.text != "o" {
+                            v.text = bullet(&v.text);
+                        }
                     }
                     v.continues = match val(lv, "w:suff") {
                         Some("space") => Continue::Space,
@@ -424,7 +427,7 @@ impl L<'_, '_> {
                     }
                     if let Some(r) = lv.child("w:rPr") {
                         v.pc = self.rp_of(r).1;
-                        if v.format == NumFormat::Bullet {
+                        if v.format == NumFormat::Bullet && v.text != "o" {
                             v.pc.font = None;
                         }
                     }
