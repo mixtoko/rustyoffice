@@ -22,6 +22,8 @@ mod report_labels;
 pub mod sparklines;
 pub mod validation;
 pub mod edit_chart;
+pub mod rich;
+pub use rich::Run;
 pub mod notes;
 pub mod links;
 pub mod paste;
@@ -85,7 +87,7 @@ pub use stylize::{Restyle, BorderSide};
 pub use stylize::cell_styles;
 pub mod dump;
 
-use styles::{HAlign, Styles, Font};
+use styles::{HAlign, Styles};
 use ooxml::format::{general, Formatted, Format};
 use ooxml::chart::Chart;
 use ooxml::theme::Color;
@@ -542,11 +544,8 @@ pub struct SharedStrings {
     pub(crate) arena: String,
     pub(crate) end: Vec<u32>,
     pub(crate) rich_runs: std::collections::HashMap<u32, Vec<Run>>,
-}
-#[derive(Clone, Debug)]
-pub struct Run {
-    pub begin: usize,
-    pub font: Font,
+    /// How many are in the file; those after them were added here.
+    pub(crate) file: u32,
 }
 impl SharedStrings {
     pub fn get(&self, i: usize) -> &str {
