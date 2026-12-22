@@ -8,8 +8,8 @@ pub(crate) const CT_SLIDE: &str = "application/vnd.openxmlformats-officedocument
 pub(crate) const CT_NOTES: &str = "application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml";
 pub(crate) const CT_NOTES_MASTER: &str = "application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml";
 pub(crate) const CT_THEME: &str = "application/vnd.openxmlformats-officedocument.theme+xml";
-const WIDTH: i64 = 12_192_000;
-const HEIGHT: i64 = 6_858_000;
+pub(crate) const WIDTH: i64 = 12_192_000;
+pub(crate) const HEIGHT: i64 = 6_858_000;
 
 pub(crate) fn rels(v: &[(&str, &str, &str)]) -> String {
     let r: String = v.iter().map(|(i, t, d)| format!("<Relationship Id=\"{i}\" Type=\"{REL}/{t}\" Target=\"{d}\"/>")).collect();
@@ -17,15 +17,18 @@ pub(crate) fn rels(v: &[(&str, &str, &str)]) -> String {
 }
 
 fn theme(name: &str) -> String {
-    let c = |k: &str, v: &str| format!("<a:{k}><a:srgbClr val=\"{v}\"/></a:{k}>");
-    let colors = [("dk1", "000000"), ("lt1", "FFFFFF"), ("dk2", "1F3864"), ("lt2", "E7E6E6"), ("accent1", "2F6FB3"), ("accent2", "E0782F"), ("accent3", "8A8F98"), ("accent4", "F2B632"), ("accent5", "4BA3C7"), ("accent6", "5FA854"), ("hlink", "0563C1"), ("folHlink", "954F72")].map(|(k, v)| c(k, v)).concat();
+    theme_with(name, &[0x000000, 0xFFFFFF, 0x1F3864, 0xE7E6E6, 0x2F6FB3, 0xE0782F, 0x8A8F98, 0xF2B632, 0x4BA3C7, 0x5FA854, 0x0563C1, 0x954F72], "Calibri Light", "Calibri")
+}
+/// A theme with these colours (dk1, lt1, dk2, lt2, accents, links) and letters.
+pub(crate) fn theme_with(name: &str, colors: &[u32; 12], heading: &str, body: &str) -> String {
+    let colors: String = ["dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink"].iter().zip(colors).map(|(k, v)| format!("<a:{k}><a:srgbClr val=\"{v:06X}\"/></a:{k}>")).collect();
     let plain = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
     let ln = |w: u32| format!("<a:ln w=\"{w}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln>");
     let font = |f: &str| format!("<a:latin typeface=\"{f}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/>");
     format!(
         "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"{name}\"><a:themeElements><a:clrScheme name=\"Proyector\">{colors}</a:clrScheme><a:fontScheme name=\"Proyector\"><a:majorFont>{}</a:majorFont><a:minorFont>{}</a:minorFont></a:fontScheme><a:fmtScheme name=\"Proyector\"><a:fillStyleLst>{plain}{plain}{plain}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{plain}{plain}{plain}</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>",
-        font("Calibri Light"),
-        font("Calibri"),
+        font(heading),
+        font(body),
         ln(6350),
         ln(12700),
         ln(19050)
@@ -66,6 +69,8 @@ fn master(drawing: bool) -> String {
     let shapes = ph(2, "Título", "title", None, Some((838_200, 365_125, 10_515_600, 1_325_563)), " vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" rtlCol=\"0\" anchor=\"ctr\"", "")
         + &ph(3, "Texto", "body", Some(1), Some((838_200, 1_825_625, 10_515_600, 4_351_338)), " vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" rtlCol=\"0\"", "")
         + &footers();
+    // The letters get smaller when the text does not fit, as in PowerPoint and LibreOffice.
+    let shapes = shapes.replace("rtlCol=\"0\" anchor=\"ctr\"/>", "rtlCol=\"0\" anchor=\"ctr\"><a:normAutofit/></a:bodyPr>").replace("rtlCol=\"0\"/>", "rtlCol=\"0\"><a:normAutofit/></a:bodyPr>");
     // A drawing page has no placeholders: everything on it is free shapes.
     let shapes = if drawing { String::new() } else { shapes };
     let n_layouts = if drawing { 1 } else { LAYOUTS.len() };

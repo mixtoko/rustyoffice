@@ -36,7 +36,7 @@ pub fn put(q: &mut Package, folder: &str, old: Option<&str>, g: &Chart, book: Op
     let mut types = vec![(part.clone(), CONTENT_TYPE.to_string())];
     let (mut xml, had) = match old {
         Some(o) => (edit::update(&q.part(o)?, g, theme)?, Some(book_rel(q, o))),
-        None => (write::write(g, None).into_bytes(), None),
+        None => (in_theme(write::write(g, None), theme).into_bytes(), None),
     };
     // Its other relationships (styles, colours, drawings on top) are the same.
     let mut rels: Vec<(String, Relationship, String)> = vec![];
@@ -71,6 +71,14 @@ pub fn put(q: &mut Package, folder: &str, old: Option<&str>, g: &Chart, book: Op
     }
     q.set(&part, xml);
     Ok(Placed { part, types })
+}
+
+/// The accents of the theme by their name, so that a new chart follows a change of colours.
+fn in_theme(mut xml: String, theme: &Theme) -> String {
+    for (k, c) in theme.colors[4..10].iter().enumerate() {
+        xml = xml.replace(&format!("<a:srgbClr val=\"{c:06X}\"/>"), &format!("<a:schemeClr val=\"accent{}\"/>", k + 1));
+    }
+    xml
 }
 
 /// `c:chart` as it goes inside a `graphicData`.

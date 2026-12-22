@@ -133,3 +133,86 @@ fn masters_are_added_named_and_deleted() {
     while e.undo(false) {}
     assert_eq!((masters(&mut e, Class::Master).len(), e.is_modified()), (1, false));
 }
+
+#[test]
+fn a_design_takes_the_place_of_the_one_there_is() {
+    let mut f = Fonts::default();
+    let mut e = Editor::blank();
+    for l in [1, 3, 5] {
+        e.new_slide(Some(e.num() - 1), l).unwrap();
+    }
+    // A slide without its text: it does not come back.
+    let (_, v) = e.draw(1, &mut f).unwrap();
+    e.delete_shapes(1, &[v[1].id]).unwrap();
+    let names: Vec<_> = (0..4).map(|i| e.layout_of(i).map(|k| e.layouts()[k].clone())).collect();
+    let steps = e.done.len();
+    let mut o = Editor::from_package(crate::designs::designed(2, "Calibri")).unwrap();
+    e.apply_design(&mut o, None).unwrap();
+    assert_eq!(e.done.len(), steps + 1);
+    assert_eq!((masters(&mut e, Class::Master).len(), e.layouts().len()), (1, 6));
+    assert_eq!((0..4).map(|i| e.layout_of(i).map(|k| e.layouts()[k].clone())).collect::<Vec<_>>(), names);
+    let theme = crate::designs::DESIGNS[2].colors;
+    assert_eq!(e.colors_and_fonts(0).unwrap(), (theme, "Calibri".into(), "Calibri".into()));
+    let (p, v) = e.draw(1, &mut f).unwrap();
+    assert_eq!(v.len(), 1);
+    assert!(p.commands.iter().any(|c| matches!(c, Command::Rect { color, .. } if *color == theme[4]) || matches!(c, Command::Figure(_))));
+    let b = e.bytes().unwrap();
+    sound(&b);
+    let mut r = Editor::new(b.clone()).unwrap();
+    assert_eq!((r.num(), masters(&mut r, Class::Master).len(), masters(&mut r, Class::Theme).len()), (4, 1, 1));
+    // Only for one: two masters.
+    let mut o = Editor::from_package(crate::designs::designed(7, "Calibri")).unwrap();
+    e.apply_design(&mut o, Some(&[2])).unwrap();
+    assert_eq!(masters(&mut e, Class::Master).len(), 2);
+    assert_ne!(e.colors_and_fonts(0), e.colors_and_fonts(2));
+    sound(&e.bytes().unwrap());
+    assert!(e.undo(false) && e.undo(false));
+    assert_eq!((masters(&mut e, Class::Master).len(), e.layouts().len()), (1, 6));
+    assert_ne!(e.colors_and_fonts(0).unwrap().0, theme);
+    sound(&e.bytes().unwrap());
+}
+#[test]
+fn the_text_of_a_table_is_read_on_a_dark_design() {
+    let mut f = Fonts::default();
+    let mut e = Editor::from_package(crate::designs::designed(1, "Calibri")).unwrap();
+    let t = e.chart_theme(0, &mut f).unwrap();
+    let c = crate::designs::DESIGNS[1].colors;
+    // The text of the slide is light; "dark 1" is still the dark one.
+    assert_eq!((t.by_name("tx1"), t.by_name("dk1"), t.by_name("lt1")), (Some(c[1]), Some(c[0]), Some(c[1])));
+}
+#[test]
+fn colors_and_letters_by_hand() {
+    let mut e = Editor::blank();
+    let mut c = e.colors_and_fonts(0).unwrap().0;
+    c[4] = 0x123456;
+    e.set_colors_and_fonts("Mine", c, "Georgia", "Arial").unwrap();
+    let mut r = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!(r.colors_and_fonts(0).unwrap(), (c, "Georgia".into(), "Arial".into()));
+    assert!(e.undo(false));
+    assert_ne!(e.colors_and_fonts(0).unwrap().0, c);
+}
+#[test]
+fn a_long_text_gets_smaller_in_a_new_presentation() {
+    let mut f = Fonts::default();
+    let mut e = Editor::blank();
+    e.new_slide(Some(0), 1).unwrap();
+    let id = e.draw(1, &mut f).unwrap().1[1].id;
+    let long = "A sentence long enough to take more than a whole line of the slide, twice over.\n".repeat(9);
+    e.write(1, id, 0, BodyPos::default(), BodyPos::default(), &long, &[]).unwrap();
+    assert!(e.refit(1, id, &mut f).unwrap());
+    let t = e.draw_shape(1, id, &mut f).unwrap().1.text.unwrap();
+    assert!(t.scale < 1. && t.height <= t.bbox[3] + 1., "{} {}", t.scale, t.height);
+}
+#[test]
+fn a_new_chart_follows_the_colors() {
+    let mut f = Fonts::default();
+    let mut e = Editor::blank();
+    let theme = e.chart_theme(0, &mut f).unwrap();
+    let g = ooxml::chart::preset::sample(ooxml::chart::preset::COLUMNS, &["A", "B", "C"], &["a", "b", "c", "d"], &theme);
+    let book = ooxml::chart::data::book(&ooxml::chart::data::table(&g).rows).unwrap();
+    let id = e.insert_chart(0, &g, book, &mut f).unwrap();
+    let mut c = theme.colors;
+    c[4] = 0x123456;
+    e.set_colors_and_fonts("Mine", c, "Arial", "Arial").unwrap();
+    assert_eq!(e.chart(0, id, &mut f).unwrap().0.series().next().unwrap().color, Some(0x123456));
+}
