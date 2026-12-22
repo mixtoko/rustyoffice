@@ -269,11 +269,14 @@ impl Editor {
     /// Replies to a comment: another one on the same marked text.
     pub fn reply(&mut self, sel: Selection, idx: usize, text: &str) -> R<Selection> {
         let root = self.doc.comments.get(idx).and_then(|c| c.parent).unwrap_or(idx);
-        let (cid, elem, k) = self.comment_elem(root)?;
+        let (_, elem, k) = self.comment_elem(root)?;
+        // The marks go after those of the last reply, or of the comment.
+        let marks = |i: &usize| self.comment_marks(&self.doc.comments[*i].id);
+        let replies = (0..self.doc.comments.len()).rev().filter(|i| self.doc.comments[*i].parent == Some(root));
+        let marks = replies.chain([root]).map(|i| marks(&i)).find(|m| !m.is_empty()).unwrap_or_default();
         self.step(sel, false, |e| {
             let id = e.annotation_id();
-            // The marks go next to those of the comment it replies to.
-            for (m, what) in e.comment_marks(&cid) {
+            for (m, what) in marks {
                 let new = match what {
                     "ini" => e.e("commentRangeStart", &[("id", &id)]),
                     "fin" => e.e("commentRangeEnd", &[("id", &id)]),

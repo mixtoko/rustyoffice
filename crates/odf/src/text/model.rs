@@ -684,6 +684,9 @@ pub struct Comment {
     pub initials: String,
     pub date: String,
     pub blocks: Vec<Block>,
+    /// The comment it answers, and whether it is resolved.
+    pub parent: Option<usize>,
+    pub done: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -745,6 +748,19 @@ pub struct HyphenSettings {
     pub no_caps: bool,
 }
 impl Doc {
+    /// The comment that starts the thread of the number `k`, if it is an answer: Word has only
+    /// one level of them.
+    pub fn thread(&self, k: usize) -> Option<usize> {
+        let up = |i: usize| self.comments.get(i)?.parent.filter(|p| *p < self.comments.len());
+        let mut top = up(k)?;
+        for _ in 0..1000 {
+            match up(top) {
+                Some(p) => top = p,
+                None => return (top != k).then_some(top),
+            }
+        }
+        None
+    }
     pub fn warn(&mut self, s: &str) {
         if !self.warnings.iter().any(|a| a == s) {
             self.warnings.push(s.to_string());

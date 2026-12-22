@@ -7,6 +7,8 @@ use super::model::*;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write;
 
+const INDEX_LINK: &str = " text:style-name=\"Index_20_Link\" text:visited-style-name=\"Index_20_Link\"";
+
 mod shapes;
 
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
@@ -128,7 +130,6 @@ struct OdtWriter<'a> {
     /// Whether each of the sections open is hidden, and the page that waits for what can be seen.
     hidden: Vec<bool>,
     page_after: Option<(String, Option<u32>)>,
-    next_comment: u32,
     /// Page that the next paragraph or table must start, and its first number.
     master_page: Option<(String, Option<u32>)>,
     /// Page or column break left at the end of a paragraph.
@@ -197,7 +198,6 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         section_counts: HashMap::new(),
         hidden: vec![],
         page_after: None,
-        next_comment: 1,
         master_page: None,
         brk: None,
         master_pages: vec![],
@@ -273,6 +273,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     open.iter().for_each(|_| e.close_section(&mut body));
     let mut common_styles = e.common();
+    if body.contains(INDEX_LINK) && !common_styles.contains("style:name=\"Index_20_Link\"") {
+        common_styles.push_str("<style:style style:name=\"Index_20_Link\" style:display-name=\"Index Link\" style:family=\"text\"/>");
+    }
     if d.numbered_citations {
         common_styles.push_str(super::references::NUMBERED);
     }
@@ -1182,7 +1185,9 @@ impl OdtWriter<'_> {
                 Ins::LinkStart(d) => {
                     open.close(o, "</text:a>");
                     open.add("</text:a>");
-                    let _ = write!(o, "<text:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(d));
+                    // The entries of an index, which LibreOffice would paint blue.
+                    let entry = if d.starts_with("#_Toc") { INDEX_LINK } else { "" };
+                    let _ = write!(o, "<text:a xlink:type=\"simple\" xlink:href=\"{}\"{entry}>", xml_escape(d));
                 }
                 Ins::LinkEnd => {
                     open.close(o, "</text:a>");
@@ -1278,13 +1283,15 @@ impl OdtWriter<'_> {
                 Ins::CommentStart(k) => {
                     let Some(c) = self.d.comments.get(*k) else { continue };
                     let point = matches!(ins.get(i), Some(Ins::CommentEnd(m)) if m == k);
-                    let name = format!("__Annotation__{}", self.next_comment);
-                    self.next_comment += 1;
+                    let name = format!("__Annotation__{}", k + 1);
+                    let _ = write!(o, "<office:annotation office:name=\"{name}\"");
+                    if let Some(p) = self.d.thread(*k) {
+                        let _ = write!(o, " loext:parent-name=\"__Annotation__{}\"", p + 1);
+                    }
+                    o.push_str(if c.done { " loext:resolved=\"true\">" } else { ">" });
                     if point {
                         i += 1;
-                        o.push_str("<office:annotation>");
                     } else {
-                        let _ = write!(o, "<office:annotation office:name=\"{name}\">");
                         self.open_comments.insert(*k, name);
                     }
                     let _ = write!(o, "<dc:creator>{}</dc:creator>", xml_escape(&c.author));

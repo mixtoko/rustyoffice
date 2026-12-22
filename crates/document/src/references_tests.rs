@@ -234,3 +234,16 @@ fn citations_in_another_style_stay_as_they_are() {
     e.set_citation_style((s, s), CitationStyle::Apa).unwrap();
     assert_eq!((texts(&e)[0].as_str(), e.foreign_citation_style()), ("Según (Ruiz, 2001) (Alba, 1999)", None));
 }
+
+#[test]
+fn a_picture_stays_with_the_caption_below_it() {
+    let mut e = editor_with(&format!("{}{}", p("Uno"), p("Dos")));
+    let a = nth(&e, 0);
+    e.insert_image(at(a, 3), b"\x89PNG\r\n\x1a\nnada".to_vec(), "png", 100, 50).unwrap();
+    let a = nth(&e, 0);
+    e.insert_caption(at(a, 0), "Figura", "Plano").unwrap();
+    assert!(e.paragraph(nth(&e, 0)).unwrap().prop.keep_next);
+    let b = nth(&e, 2);
+    e.insert_caption(at(b, 0), "Figura", "Sin nada").unwrap();
+    assert!(!e.paragraph(nth(&e, 2)).unwrap().prop.keep_next);
+}

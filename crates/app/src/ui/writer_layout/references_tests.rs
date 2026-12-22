@@ -381,3 +381,12 @@ fn moving_a_chapter_brings_the_references_up_to_date() {
     b.app.make(Action::Undo);
     assert_eq!(texts(&mut b), ["Uno", "Dos", "Ver 1"]);
 }
+#[test]
+fn the_caption_of_a_table_goes_above_it() {
+    let mut b = bench("");
+    b.app.edit_word(|e, s| e.insert_table(s, 2, 1));
+    b.app.writer_layout_cmd(Am::Legend);
+    set(&mut b, 1, "Ventas");
+    accept(&mut b);
+    assert_eq!(texts(&mut b)[..3], ["Tabla 1: Ventas", "", ""]);
+}

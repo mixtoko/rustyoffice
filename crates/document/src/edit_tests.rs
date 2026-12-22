@@ -1262,3 +1262,21 @@ fn a_table_goes_before_the_paragraph_that_starts_there() {
     assert_eq!(shape(0), ["tabla", "Uno", "Dos"]);
     assert_eq!(shape(3), ["Uno", "tabla", "Dos"]);
 }
+
+#[test]
+fn replies_follow_one_another() {
+    let mut e = editor_with(&p("Hola mundo"));
+    let s = (pos_at(&e, 0, 0), pos_at(&e, 0, 4));
+    e.set_comment(s, "Pregunta").unwrap();
+    for t in ["Una", "Dos", "Tres"] {
+        let last = e.doc.comments.len() - 1;
+        e.reply(s, last, t).unwrap();
+    }
+    let ids: Vec<String> = e.doc.comments.iter().map(|c| c.id.clone()).collect();
+    let x = xml(&mut e);
+    for m in ["commentRangeStart", "commentRangeEnd", "commentReference"] {
+        let at: Vec<usize> = ids.iter().map(|i| x.find(&format!("<w:{m} w:id=\"{i}\"")).unwrap()).collect();
+        assert!(at.is_sorted(), "{m}: {x}");
+    }
+    assert!(e.doc.comments[1..].iter().all(|c| c.parent == Some(0)));
+}

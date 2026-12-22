@@ -309,3 +309,50 @@ fn libreoffice_agrees() {
         println!("{:?}", e.update_all((s, s), &|_| Some(1)).unwrap().1);
     }
 }
+
+/// A table without margins has those of Word, and the entries of an index are not blue.
+#[test]
+fn what_libreoffice_would_show_otherwise_is_said() {
+    let mut e = all_kinds();
+    let s = at(nth(&e, 1), 0);
+    e.insert_table(s, 1, 1).unwrap();
+    let odt = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    let c = part(&odt, "content.xml");
+    assert!(c.contains("fo:padding-left=\"5.4pt\"") && c.contains(" text:style-name=\"Index_20_Link\""), "{c}");
+    assert!(part(&odt, "styles.xml").contains("style:name=\"Index_20_Link\""));
+}
+
+/// Answers and resolved comments, as LibreOffice writes them: the answer first, and a name also
+/// in the ones that are at a point.
+#[test]
+fn threads_of_comments_both_ways() {
+    let a = |n: &str, more: &str, t: &str| format!(r#"<office:annotation office:name="{n}" {more}><dc:creator>Ana</dc:creator><dc:date>2026-01-02T03:04:05</dc:date><text:p>{t}</text:p></office:annotation>"#);
+    let b = format!(
+        r#"<text:p>Uno {}{}dos<office:annotation-end office:name="q"/><office:annotation-end office:name="r"/>{} tres{}</text:p>"#,
+        a("r2", r#"loext:parent-name="r" loext:resolved="false""#, "Otra"),
+        a("r", r#"loext:parent-name="q" loext:resolved="false""#, "Respuesta") + &a("q", r#"loext:resolved="false""#, "Pregunta"),
+        a("p", r#"loext:resolved="true""#, "Hecho"),
+        a("s", "", "Suelto")
+    );
+    let check = |docx: &[u8]| {
+        let e = Editor::new(docx.to_vec()).unwrap();
+        let c = &e.doc.comments;
+        let of = |t: &str| c.iter().position(|c| c.text == t).unwrap_or_else(|| panic!("{t}: {c:?}"));
+        assert_eq!(c.len(), 5);
+        assert_eq!((c[of("Respuesta")].parent, c[of("Otra")].parent, c[of("Pregunta")].parent), (Some(of("Pregunta")), Some(of("Pregunta")), None));
+        assert_eq!(c.iter().filter(|c| c.resolved).map(|c| &*c.text).collect::<Vec<_>>(), ["Hecho"]);
+        let d = part(docx, "word/document.xml");
+        assert_eq!((d.matches("<w:commentRangeStart").count(), d.matches("<w:commentReference").count()), (5, 5), "{d}");
+    };
+    let docx = to_docx(&odt("", "", &b, MASTER)).unwrap().bytes;
+    check(&docx);
+    let o = from_docx(&docx).unwrap().bytes;
+    well_formed(&o);
+    let c = part(&o, "content.xml");
+    assert_eq!((c.matches("loext:parent-name").count(), c.matches("loext:resolved=\"true\"").count()), (2, 1), "{c}");
+    check(&to_docx(&o).unwrap().bytes);
+    // One that answers itself, or in a ring, is read all the same.
+    let ring = a("x", r#"loext:parent-name="y""#, "X") + &a("y", r#"loext:parent-name="x""#, "Y") + &a("z", r#"loext:parent-name="z""#, "Z");
+    let docx = to_docx(&odt("", "", &format!("<text:p>{ring}</text:p>"), MASTER)).unwrap().bytes;
+    assert_eq!(Editor::new(docx).unwrap().doc.comments.len(), 3);
+}
