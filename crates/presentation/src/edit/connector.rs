@@ -139,6 +139,7 @@ impl Editor {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
+            let own = label::sites_of(&x.0.root);
             let mut n = 0;
             for id in ids {
                 let Ok(f) = Self::shape_mut(&mut x.0, *id) else { continue };
@@ -148,7 +149,6 @@ impl Editor {
                 let mut f = f.clone();
                 let Some(g) = xf_of(&f) else { continue };
                 let [a, b] = g.ends();
-                let own = label::sites_of(&x.0.root);
                 let sites = joins_of(&f, &own).map(|u| u.map(|u| u.1));
                 let (g, prst) = route(kind, a, b, sites[0], sites[1]);
                 set_preset(&mut f, &prst);

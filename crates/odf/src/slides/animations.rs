@@ -628,7 +628,7 @@ fn odp_attr(e: &El) -> Option<&'static str> {
 fn odp_act(e: &El) -> Option<Act> {
     let a = |k: &str| e.attr(k);
     let own = |k: &str| a(k).map(String::from);
-    let what = match e.n.as_str() {
+    let what = match &*e.n {
         "anim:set" => What::Set(odp_attr(e)?, own("smil:to")?),
         "anim:animate" => {
             let values: Vec<&str> = a("smil:values").map(|v| v.split(';').take(MAX_KEYS).collect()).unwrap_or_default();
@@ -695,7 +695,7 @@ pub struct OdpNames<'a> {
 }
 
 fn is_par(e: &&El) -> bool {
-    matches!(e.n.as_str(), "anim:par" | "anim:iterate")
+    matches!(&*e.n, "anim:par" | "anim:iterate")
 }
 
 /// The effects of an ODP page (main sequence, then triggers); the flag says something was left

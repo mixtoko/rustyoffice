@@ -70,7 +70,7 @@ pub fn to_odf(v: &[Comment]) -> String {
 pub fn from_odf(page: &El) -> Vec<Comment> {
     // LibreOffice puts them in a namespace of its own.
     page.elems()
-        .filter(|e| matches!(e.n.as_str(), "office:annotation" | "officeooo:annotation"))
+        .filter(|e| matches!(&*e.n, "office:annotation" | "officeooo:annotation"))
         .take(MAX)
         .map(|a| {
             let one = |k: &str| a.child(k).map(|e| e.text().trim().to_string()).unwrap_or_default();
@@ -88,7 +88,7 @@ fn lines(e: &El, o: &mut Vec<String>, depth: usize) {
         return;
     }
     for c in e.elems().take(1000) {
-        match c.n.as_str() {
+        match &*c.n {
             "text:p" | "text:h" => o.push(c.text()),
             "text:list" | "text:list-item" => lines(c, o, depth + 1),
             _ => {}

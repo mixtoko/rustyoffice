@@ -1287,7 +1287,7 @@ impl Reader {
     }
     /// Draws a slide from its tree. When editing, records its shapes.
     #[allow(clippy::too_many_arguments)]
-    pub fn draw(&mut self, q: &mut Package, f: &mut Fonts, x: &Node, rels: Relationships, i: usize, edit: bool, only: Option<u32>) -> (Page, Vec<ShapeView>, Vec<String>) {
+    pub fn draw(&mut self, q: &mut Package, f: &mut Fonts, x: Node, rels: Relationships, i: usize, edit: bool, only: Option<u32>) -> (Page, Vec<ShapeView>, Vec<String>) {
         q.refresh();
         let mut m = Engine::with_cache(q, f, &mut self.cache, edit);
         m.only = only;
@@ -1301,7 +1301,7 @@ impl Reader {
         let (width, height) = self.page.take().unwrap_or((self.width, self.height));
         let mut page_idx = Page { width, height, ..Default::default() };
         page_idx.commands.push(Command::Rect { x: 0., y: 0., w: width, h: height, color: 0xFFFFFF });
-        let p = Arc::new(Part { node: x.clone(), rels: Arc::new(rels) });
+        let p = Arc::new(Part { node: x, rels: Arc::new(rels) });
         let shapes = single(&mut m, &p, self.first + i as i64, &mut page_idx);
         let warnings = m.save(&mut self.cache).into_iter().collect();
         (page_idx, shapes, warnings)

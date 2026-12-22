@@ -45,6 +45,8 @@ struct Odp<'a, 'b> {
     pages: Vec<String>,
     /// Unit of the first dimension line that says one.
     unit: std::cell::Cell<Option<Unit>>,
+    /// Saved by RustyOffice before it wrote the borders of tables as LibreOffice reads them.
+    exact_borders: bool,
 }
 
 /// What the text inherits from its shape.
@@ -72,7 +74,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
 
 /// The styles and definitions that the shapes use.
 fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![], unit: Default::default() };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![], unit: Default::default(), exact_borders: false };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -82,7 +84,7 @@ fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 
         for (sec, mapping) in [("office:automatic-styles", style_scope), ("office:styles", 2)] {
             for e in root.all_items(sec).flat_map(|s| s.elems()) {
                 let name = e.attr("style:name").or(e.attr("draw:name"));
-                match (e.n.as_str(), name) {
+                match (&*e.n, name) {
                     ("style:style", Some(n)) => {
                         let k = (e.attr("style:family").unwrap_or(""), n);
                         match mapping {
@@ -118,6 +120,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         super::embedded::from_odf(root, z, &mut fonts);
     }
     let mut o = open(content, styles, z);
+    o.exact_borders = meta.and_then(|m| m.path(&["office:meta", "meta:generator"])).is_some_and(|g| g.text().trim() == "RustyOffice");
     // A drawing (ODG) is the same without placeholders, notes or transitions.
     let pres_el = content.path(&["office:body", "office:presentation"]).or_else(|| content.path(&["office:body", "office:drawing"])).ok_or("no es una presentación ni un dibujo")?;
     o.pages = pres_el.all_items("draw:page").take(5000).map(|pg| pg.attr("draw:name").unwrap_or_default().to_string()).collect();
@@ -470,7 +473,7 @@ fn text_paragraphs<'e>(e: &'e El, o: &mut Vec<Option<&'e str>>, depth: usize) {
         return;
     }
     for c in e.elems() {
-        match c.n.as_str() {
+        match &*c.n {
             "text:p" | "text:h" => o.push(c.attr("xml:id").or(c.attr("text:id")).filter(|i| !i.is_empty())),
             "draw:text-box" | "text:list" | "text:list-item" | "text:list-header" => text_paragraphs(c, o, depth + 1),
             _ => {}
@@ -766,7 +769,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 p.warnings.insert("hay demasiadas formas en una diapositiva".into());
                 return;
             }
-            match e.n.as_str() {
+            match &*e.n {
                 "draw:g" => {
                     let mut children = vec![];
                     self.shapes(e, style_scope, p, &mut children, depth + 1);
@@ -858,7 +861,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             cu.paragraphs = pars;
             f.text = Some(cu);
         };
-        match e.n.as_str() {
+        match &*e.n {
             "draw:frame" => {
                 let chart = super::charts::from_frame(e, &mut self.zip.borrow_mut(), &mut self.charts.borrow_mut());
                 if let Some(tb) = e.child("draw:text-box") {
@@ -965,7 +968,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 let v = |k: &str| e.attr(k).and_then(length).unwrap_or(0);
                 let (x1, y1, x2, y2) = (v("svg:x1"), v("svg:y1"), v("svg:x2"), v("svg:y2"));
                 f.bbox = Rect { x: x1.min(x2), y: y1.min(y2), w: (x2 - x1).abs(), h: (y2 - y1).abs(), rot: 0., fh: x2 < x1, fv: y2 < y1 };
-                let prst = match (e.n.as_str(), e.attr("draw:type")) {
+                let prst = match (&*e.n, e.attr("draw:type")) {
                     ("draw:line", _) => "line",
                     (_, Some("line")) => "straightConnector1",
                     (_, Some("curve")) => "curvedConnector3",
@@ -1115,7 +1118,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     let base = Base { string: style_chain.clone(), list: None, scope: style_scope, body: false };
                     cu.paragraphs = self.paragraphs(c, &base);
                     ce.body = cu;
-                    let border = |k: &str| prop(&style_chain, "style:paragraph-properties", k).or(prop(&style_chain, "style:table-cell-properties", k)).and_then(odf_border);
+                    let border = |k: &str| prop(&style_chain, "style:paragraph-properties", k).or(prop(&style_chain, "style:table-cell-properties", k)).and_then(|s| odf_border(s, self.exact_borders));
                     let all = border("fo:border");
                     ce.borders = [border("fo:border-left").or(all.clone()), border("fo:border-right").or(all.clone()), border("fo:border-top").or(all.clone()), border("fo:border-bottom").or(all)];
                     cells.push(ce);
@@ -1141,7 +1144,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             if o.len() > 10_000 {
                 return;
             }
-            match e.n.as_str() {
+            match &*e.n {
                 "text:p" | "text:h" => o.push(self.paragraph(e, b, 0, None, b.body)),
                 "text:list" => {
                     let l = e.attr("text:style-name").and_then(|n| self.list(n, b.scope)).or(list).or(b.list);
@@ -1163,7 +1166,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             }
             let start = it.attr("text:start-value").and_then(|v| v.parse::<u32>().ok());
             for e in it.elems() {
-                match e.n.as_str() {
+                match &*e.n {
                     "text:p" | "text:h" => {
                         let mut p = self.paragraph(e, b, level.min(8), if header { None } else { l }, header);
                         if let (Some(i), Some(Bullet::Num { start, .. })) = (start, &mut p.bullet) {
@@ -1240,7 +1243,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     set(o, s, con(letter));
                 }
-                Node::E(x) => match x.n.as_str() {
+                Node::E(x) => match &*x.n {
                     "text:span" => {
                         let mut l = self.letter(&self.string("text", x.attr("text:style-name"), style_scope, true));
                         l.overlay(letter);
@@ -1715,7 +1718,7 @@ fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>
     let col = tp.filter(|t| t.attr("style:use-window-font-color") != Some("true")).and_then(|t| t.attr("fo:color")).and_then(color).map(Color::from_rgb);
     let size = tp.and_then(|t| t.attr("fo:font-size")).and_then(pct).map(|p| p / 100.);
     let font = tp.and_then(|t| t.attr("fo:font-family").map(unquote).or_else(|| t.attr("style:font-name").map(|n| o.fonts.get(n).cloned().unwrap_or_else(|| n.to_string()))));
-    let v = match x.n.as_str() {
+    let v = match &*x.n {
         "text:list-level-style-bullet" => match x.attr("text:bullet-char") {
             Some(c) if !c.is_empty() => Bullet::CharProps { c: c.chars().next().map(String::from).unwrap_or_default(), font, color: col, size },
             _ => Bullet::Nothing,
@@ -1834,13 +1837,13 @@ fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
 }
 
 /// `0.5pt solid #000000` to a line.
-fn odf_border(s: &str) -> Option<Line> {
+fn odf_border(s: &str, exact: bool) -> Option<Line> {
     let t: Vec<&str> = s.split_whitespace().collect();
     if t.is_empty() || t[0] == "none" || t.contains(&"none") {
         return Some(Line::default());
     }
     // LibreOffice draws the borders of these tables, and takes them to PPTX, twice as wide as it says.
-    let width = t.iter().find_map(|x| length(x)).map_or(9525, |v| v.clamp(0, 10_000_000) * 2);
+    let width = t.iter().find_map(|x| length(x)).map_or(9525, |v| v.clamp(0, 10_000_000) * if exact { 1 } else { 2 });
     let col = t.iter().find_map(|x| color(x)).unwrap_or(0);
     let dash = if t.contains(&"dotted") { DashStyle::Point } else if t.contains(&"dashed") { DashStyle::Dash } else { DashStyle::Solid };
     Some(Line { color: Some(Color::from_rgb(col)), width, dash, ..Default::default() })

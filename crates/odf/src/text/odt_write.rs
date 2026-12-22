@@ -717,7 +717,9 @@ impl OdtWriter<'_> {
         if !d.styles.iter().any(|s| self.name(&s.id) == "Standard") {
             o.push_str("<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"/>");
         }
-        for s in &d.styles {
+        // A damaged file may have one twice: the first is the one that is used.
+        let mut seen = std::collections::HashSet::new();
+        for s in d.styles.iter().filter(|s| seen.insert(&s.id)) {
             let n = self.name(&s.id);
             let visible = KNOWN.iter().find(|c| c.0 == n).map(|c| {
                 // Known names are shown as in LibreOffice.
