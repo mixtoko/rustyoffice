@@ -19,6 +19,9 @@ const MAX_CELLS: f64 = 1024.;
 const MAX_BOXES: usize = 6000;
 /// Work for each line that crosses a row of them.
 const CROSS_WORK: usize = 8;
+/// Work of cutting two shapes, however small, and for each of their pieces.
+const MEET_WORK: usize = 2048;
+const PIECE_WORK: usize = 512;
 
 /// What shows, if it is not just a box. It never leaves the box of the clip.
 #[derive(Debug)]
@@ -340,7 +343,7 @@ fn rough(f: &File, a: &[Vec<Pt>], b: &[Vec<Pt>], within: [f64; 4]) -> Vec<Vec<Pt
 /// Two shapes cut one by the other, counted as work.
 fn meet(f: &File, a: &Curve, b: &Curve) -> Result<Curve, BoolError> {
     let n = pieces(a) + pieces(b);
-    if !f.spend(256 + if n > MOST { n } else { n * n }) || n > MOST {
+    if !f.spend(MEET_WORK + if n > MOST { n } else { n * (n + PIECE_WORK) }) || n > MOST {
         return Err(BoolError::TooComplex);
     }
     combine_within(&[a.clone(), b.clone()], BoolOp::Intersect, MOST)

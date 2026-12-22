@@ -10,7 +10,7 @@ use std::sync::Arc;
 /// More fonts than this in one file are not read.
 const MAX_FONTS: usize = 1024;
 /// Most bytes of fonts taken from one file.
-const MAX_BYTES: usize = 128 << 20;
+const MAX_BYTES: usize = 64 << 20;
 
 /// What kind of letter a font has, for choosing another when it lacks one.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

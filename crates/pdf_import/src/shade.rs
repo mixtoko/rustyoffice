@@ -8,6 +8,8 @@ use std::fmt::Write;
 
 /// Colours a shading is sampled at.
 const SAMPLES: usize = 256;
+/// Work for each of them, in each function.
+const SAMPLE_WORK: usize = 128;
 /// Most colours in a gradient written: what the readers take.
 const MAX_STOPS: usize = 48;
 
@@ -47,7 +49,7 @@ impl Shade {
             (3, [a, b, r, x, y, s]) => ([*a, *b, r.max(0.)], [*x, *y, s.max(0.)]),
             _ => return None,
         };
-        if !from.iter().chain(&to).all(|v| v.abs() < 1e7) || !f.spend(SAMPLES * 16) {
+        if !from.iter().chain(&to).all(|v| v.abs() < 1e7) {
             return None;
         }
         let space = d.get(b"ColorSpace").map(|c| Space::load(f, c, resources, 0)).unwrap_or(Space::Rgb);
@@ -57,7 +59,7 @@ impl Shade {
             Obj::Array(a) => a.iter().take(32).map(|x| Function::load(f, x, 0)).collect::<Option<_>>()?,
             _ => vec![Function::load(f, d.get(b"Function")?, 0)?],
         };
-        if funcs.is_empty() {
+        if funcs.is_empty() || !f.spend(SAMPLES * SAMPLE_WORK * funcs.len()) {
             return None;
         }
         let colors = (0..=SAMPLES)

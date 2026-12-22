@@ -844,13 +844,13 @@ impl<'a> Interp<'a> {
                 }
             }
             b"sh" => {
-                let Some(name) = o.first().and_then(|x| x.as_name()) else { return };
+                let Some(name) = o.first().and_then(|x| x.as_name()).filter(|_| !self.over()) else { return };
                 let (f, m) = (self.f, self.st.ctm);
                 let own = res.map(|r| &**r);
                 let Some(sh) = self.res_with(res, b"Shading", name, |s| Shade::load(f, s, own, &m).ok_or_else(|| shading_color(f, s, own))) else { return };
                 let Some(c) = self.st.clip else { return };
                 let c = intersect(c, self.page);
-                if self.over() || c[0] >= c[2] || c[1] >= c[3] {
+                if c[0] >= c[2] || c[1] >= c[3] {
                     return;
                 }
                 // What shows, filled with it.

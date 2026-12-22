@@ -8,7 +8,7 @@ use std::sync::Arc;
 /// More families than this are not looked at.
 const MAX_FAMILIES: usize = 512;
 /// Most bytes of fonts read from one presentation.
-const MAX_BYTES: usize = 128 << 20;
+const MAX_BYTES: usize = 64 << 20;
 
 struct Family {
     /// In lower case.

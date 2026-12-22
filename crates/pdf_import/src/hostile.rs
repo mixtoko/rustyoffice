@@ -417,6 +417,18 @@ pub fn through_a_zigzag(sides: usize, n: usize, paint: &str) -> Vec<u8> {
     ])
 }
 
+/// Forms inside forms that each paint `n` times a gradient with an end, through a round clip.
+pub fn small_cuts(n: usize) -> Vec<u8> {
+    let c = "q 300 300 m 400 300 400 400 300 400 c 200 400 200 300 300 300 c W n\n".to_string() + &"/S sh\n".repeat(n);
+    let mut more = vec![b"<</ShadingType 2/ColorSpace/DeviceRGB/Coords[250 0 350 9]/Function<</FunctionType 2/Domain[0 1]/C0[1 0 0]/C1[0 0 1]/N 1>>>>".to_vec()];
+    // Each form paints the next one ten times.
+    for k in 0..6 {
+        let (body, res) = if k < 5 { ("/F Do ".repeat(10), format!("/XObject<</F {} 0 R>>", 7 + k)) } else { (c.clone(), "/Shading<</S 5 0 R>>".to_string()) };
+        more.push(format!("<</Type/XObject/Subtype/Form/BBox[0 0 612 792]/Resources<<{res}>>/Length {}>>stream\n{body}\nendstream", body.len() + 1).into_bytes());
+    }
+    page("0 0 612 792", "/XObject<</F 6 0 R>>", b"/F Do", more)
+}
+
 /// Fills with a pattern that has nothing in its cell.
 pub fn empty_tiles(fills: usize) -> Vec<u8> {
     let c = format!("/Pattern cs /P scn\n{}", "0 0 612 792 re f\n".repeat(fills));
