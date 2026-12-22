@@ -509,7 +509,7 @@ fn tab_and_enter_go_around_the_unlocked_cells() {
     b.action(Action::New);
     for a in ["B2", "D2", "B5"] {
         b.go_to(a);
-        b.app.stylize(&|_, _, _| vec![::spreadsheet::edit::Restyle::Locked(false)]);
+        b.app.stylize(&|_, _, _| vec![::spreadsheet::Restyle::Locked(false)]);
     }
     let v = b.app.sheet_view().unwrap();
     std::sync::Arc::make_mut(&mut v.workbook.sheets[0]).protected = true;
