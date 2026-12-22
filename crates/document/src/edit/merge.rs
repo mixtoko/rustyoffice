@@ -81,6 +81,7 @@ impl Editor {
         self.mend();
         self.q.refresh();
         self.q.set(&self.part, self.tree.write());
+        self.parsed_parts();
         let b = self.q.write().map_err(err)?;
         Template::fresh(b, &self.part, &self.tree)
     }

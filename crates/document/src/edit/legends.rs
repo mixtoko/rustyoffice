@@ -46,12 +46,19 @@ impl Editor {
     /// Adds a caption paragraph («Ilustración 3: texto») below the paragraph at the cursor,
     /// or below the table it is in, and renumbers the captions after it.
     pub fn insert_caption(&mut self, sel: Selection, tag: &str, text: &str) -> R<Selection> {
+        self.put_caption(sel, tag, text, false)
+    }
+    /// The same above that paragraph or table, staying on the page where it starts.
+    pub fn insert_caption_above(&mut self, sel: Selection, tag: &str, text: &str) -> R<Selection> {
+        self.put_caption(sel, tag, text, true)
+    }
+    fn put_caption(&mut self, sel: Selection, tag: &str, text: &str, above: bool) -> R<Selection> {
         let tag: String = tag.chars().filter(|c| !c.is_control()).take(40).collect();
         let text: String = text.chars().filter(|c| !c.is_control()).take(1000).collect();
         let name = sequence_name(&tag);
         let p = sel.1.p;
         let k = *self.order.get(&p).ok_or("el cursor no está en el documento")?;
-        // Below the outermost table holding the cursor, else below its paragraph.
+        // Beside the outermost table holding the cursor, else beside its paragraph.
         let r = self.root(p);
         let c = r.path(p).ok_or("el cursor no está en el documento")?;
         let (parent, i) = match (1..c.len()).find(|n| r.at_path(&c[..*n]).is_some_and(|x| x.is("tbl"))) {
@@ -85,7 +92,8 @@ impl Editor {
                 Some(k) => Some(e.style_id(k)?),
                 None => None,
             };
-            let ppr = id.map_or(String::new(), |id| format!("<w:pPr><w:pStyle w:val=\"{}\"/></w:pPr>", ooxml::tree::escape(&id)));
+            let style = id.map_or(String::new(), |id| format!("<w:pStyle w:val=\"{}\"/>", ooxml::tree::escape(&id)));
+            let ppr = format!("<w:pPr>{style}{}</w:pPr>", if above { "<w:keepNext/>" } else { "" });
             let rest = if text.trim().is_empty() { String::new() } else { format!(": {}", text.trim()) };
             let x = e.xml(&format!(
                 "<w:p>{ppr}<w:r><w:t xml:space=\"preserve\">{} </w:t></w:r><w:fldSimple w:instr=\" SEQ {name} \\* ARABIC \"><w:r><w:t>{}</w:t></w:r></w:fldSimple><w:r><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>",
@@ -93,8 +101,23 @@ impl Editor {
                 before + 1,
                 ooxml::tree::escape(&rest)
             ));
+            // A picture stays with the caption below it.
+            if !above && !e.in_table(p) {
+                let (pp, k, mut y) = e.place(p)?;
+                let mut drawn = false;
+                y.walk(&mut |z| drawn |= matches!(z.local(), "drawing" | "pict" | "object"));
+                if drawn {
+                    let mut pr = y.child("pPr").cloned().unwrap_or_else(|| e.e("pPr", &[]));
+                    pr.remove("keepNext");
+                    let keep = e.e("keepNext", &[]);
+                    insert(&mut pr, keep, PPR_ORDER);
+                    y.remove("pPr");
+                    y.children.insert(0, Child::E(pr));
+                    e.set_paragraph(pp, k, y);
+                }
+            }
             let new = x.id;
-            e.subst(parent, i + 1, 0, vec![Child::E(x)]);
+            e.subst(parent, i + !above as usize, 0, vec![Child::E(x)]);
             let s = TextPos { p: new, i: 0 };
             Ok((s, s))
         })

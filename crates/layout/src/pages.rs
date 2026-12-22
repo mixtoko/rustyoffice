@@ -1100,7 +1100,7 @@ impl<'a> Engine<'a> {
         Engine::paint_row(t, i, &mut d, &mut b, &mut notes, 0., repeat);
         if t.p != 0 {
             let w = t.borders.last().copied().unwrap_or(0.);
-            d.tables.push(crate::PageTable { bbox: [t.x, 0., w, t.rows[i].height], borders: t.borders.clone(), p: t.p, rtl: t.rtl });
+            d.tables.push(crate::PageTable { bbox: [t.x, 0., w, t.rows[i].height], borders: t.borders.clone(), p: t.p, rtl: t.rtl, cells: t.page_cells(i) });
         }
         let (x, y) = (self.x_col(), self.y);
         b.iter_mut().for_each(|o| crate::translate(o, x, y));

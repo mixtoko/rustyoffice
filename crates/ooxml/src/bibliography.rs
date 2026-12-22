@@ -51,8 +51,10 @@ pub enum Style {
     Ieee,
 }
 impl Style {
-    pub fn read(name: &str) -> Style {
-        if name.to_ascii_uppercase().contains("IEEE") { Style::Ieee } else { Style::Apa }
+    /// By the name Word gives it, or its style sheet; `None` for one that is not written here.
+    pub fn read(name: &str) -> Option<Style> {
+        let starts = |x: &str| name.to_ascii_uppercase().split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(x));
+        if name.trim().is_empty() || starts("APA") { Some(Style::Apa) } else { starts("IEEE").then_some(Style::Ieee) }
     }
     /// Name, version and style sheet as Word writes them.
     pub fn word(self) -> (&'static str, &'static str, &'static str) {
@@ -61,6 +63,14 @@ impl Style {
             Style::Ieee => ("IEEE", "2006", "\\IEEE2006OfficeOnline.xsl"),
         }
     }
+}
+
+/// Name and style sheet of a style that is not written here, such as MLA: what is cited with it
+/// has to stay as it is.
+pub fn foreign_style(name: Option<&str>, sheet: Option<&str>) -> Option<(String, String)> {
+    let (name, sheet) = (name.unwrap_or("").trim(), sheet.unwrap_or("").trim());
+    let said = if name.is_empty() { sheet } else { name };
+    Style::read(said).is_none().then(|| (name.to_string(), sheet.to_string()))
 }
 
 fn container_element(kind: &str) -> &'static str {
@@ -158,8 +168,16 @@ pub fn to_xml(s: &Source, pre: &str) -> String {
 /// A whole `b:Sources` part.
 pub fn sources_xml(v: &[Source], style: Style) -> String {
     let (name, version, sheet) = style.word();
+    with_style(v, name, &format!(" Version=\"{version}\""), sheet)
+}
+/// The same with a style that is not written here.
+pub fn foreign_sources_xml(v: &[Source], style: &(String, String)) -> String {
+    with_style(v, &style.0, "", &style.1)
+}
+fn with_style(v: &[Source], name: &str, version: &str, sheet: &str) -> String {
+    let (name, sheet) = (escape(name), escape(sheet));
     let list: String = v.iter().map(|s| to_xml(s, "b:")).collect();
-    format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n<b:Sources SelectedStyle=\"{sheet}\" StyleName=\"{name}\" Version=\"{version}\" xmlns:b=\"{NS}\" xmlns=\"{NS}\">{list}</b:Sources>")
+    format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n<b:Sources SelectedStyle=\"{sheet}\" StyleName=\"{name}\"{version} xmlns:b=\"{NS}\" xmlns=\"{NS}\">{list}</b:Sources>")
 }
 /// The properties part that tells Word what the sources part holds.
 pub fn properties_xml() -> String {
@@ -465,7 +483,7 @@ mod tests {
         (s.volume, s.issue, s.pages, s.url) = ("3".into(), "2".into(), "10-20".into(), "https://a.es/?a=1&b=2".into());
         let n = Node::read(sources_xml(std::slice::from_ref(&s), Style::Ieee).as_bytes()).unwrap();
         assert_eq!(read(&n), [s.clone()]);
-        assert_eq!(Style::read(n.attr("StyleName").unwrap()), Style::Ieee);
+        assert_eq!(Style::read(n.attr("StyleName").unwrap()), Some(Style::Ieee));
         let v = to_odf(&s);
         assert_eq!(from_odf(&|k| v.iter().find(|x| x.0 == k).map(|x| x.1.clone())), Some(s));
         Node::read(properties_xml().as_bytes()).unwrap();
@@ -496,5 +514,11 @@ mod tests {
         assert_eq!(authors_text(&s), "Pérez, Ana; Ruiz, Luis");
         set_authors(&mut s, "Naciones Unidas");
         assert_eq!((s.authors.len(), s.corporate.as_str()), (0, "Naciones Unidas"));
+    }
+    #[test]
+    fn styles_that_are_not_ours() {
+        let foreign = |n: &str, s: &str| foreign_style(Some(n), Some(s)).is_some();
+        assert!(!foreign("", "") && !foreign("APA", "") && !foreign("APASixthEdition", "") && !foreign("IEEE 2006", "") && !foreign("", "\\APA.XSL"));
+        assert!(foreign("MLA", "\\APA.XSL") && foreign("Chicago", "") && foreign("Japanese", "") && foreign("", "\\ISO690.XSL"));
     }
 }
