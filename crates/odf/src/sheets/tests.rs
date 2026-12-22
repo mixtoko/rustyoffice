@@ -1134,6 +1134,31 @@ fn a_format_with_very_many_conditions() {
     assert_eq!((h.matches("<cfRule").count(), h.matches("stopIfTrue=\"1\"").count()), (n, n - 1));
 }
 
+/// The crop, the brightness, the colours and the description of a picture go to ODS and back.
+#[test]
+fn picture_look_round_trip() {
+    use ooxml::picture::{Look, Tone};
+    use spreadsheet::edit::Editor;
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let png = crate::text::base64("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHgQCAbyTTGkAAAAASUVORK5CYII=").unwrap();
+    let looks = [Look { bright: 0.2, contrast: 0.4, tone: Tone::Grey, alpha: 0.6 }, Look { tone: Tone::BlackWhite, ..Look::default() }, Look::default()];
+    for (k, look) in looks.iter().enumerate() {
+        e.insert_image(&mut l, 0, (k as u32 * 12, 0), png.clone(), "png", (200, 100)).unwrap();
+        let p = spreadsheet::Picture { look: *look, crop: [[0.25, 0., 0.1, 0.5], [0.; 4], [0., 0.3, 0., 0.]][k], description: format!("Foto <{k}>"), ..Editor::picture(&l, 0, k).unwrap().clone() };
+        e.set_picture(&mut l, 0, k, &p).unwrap();
+    }
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    for k in 0..3 {
+        let (a, b) = (Editor::picture(&l, 0, k).unwrap(), Editor::picture(&m, 0, k).unwrap());
+        assert!(a.crop.iter().zip(b.crop).all(|(x, y)| (x - y).abs() < 0.01), "{:?} {:?}", a.crop, b.crop);
+        assert_eq!(&a.description, &b.description);
+        assert!((a.look.bright - b.look.bright).abs() < 0.003);
+        assert_eq!(Look { bright: 0., ..a.look }, Look { bright: 0., ..b.look });
+    }
+}
 #[test]
 fn what_a_merged_range_covers_is_kept() {
     let t = r#"<table:table table:name="H"><table:table-row><table:table-cell office:value-type="string" table:number-columns-spanned="3" table:number-rows-spanned="1"><text:p>a</text:p></table:table-cell><table:covered-table-cell office:value-type="string"><text:p>b</text:p></table:covered-table-cell><table:covered-table-cell table:formula="of:=1+1" office:value-type="float" office:value="2"/><table:table-cell office:value-type="string"><text:p>c</text:p></table:table-cell></table:table-row></table:table>"#;

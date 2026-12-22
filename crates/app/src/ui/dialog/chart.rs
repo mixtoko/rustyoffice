@@ -9,10 +9,10 @@ use ::spreadsheet::objects::CHARTS;
 use ::spreadsheet::{Content as Object, Range};
 use ooxml::chart::data::{self, Column, Table, Value};
 use ooxml::chart::{book, preset};
-use ooxml::chart::{Axis, Blanks, Chart, ErrorBars, ErrorSize, Group, Grouping, Kind as ChartKind, LabelPos, Labels, Marker, Pos, Series, Symbol, Trend, TrendKind};
+use ooxml::chart::{Axis, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind as ChartKind, LabelPos, Labels, Marker, Pos, Series, Symbol, Trend, TrendKind};
 
 const LEGENDS: [(&str, Option<Pos>); 5] = [("Sin leyenda", None), ("Abajo", Some(Pos::Bottom)), ("Arriba", Some(Pos::Top)), ("Izquierda", Some(Pos::Left)), ("Derecha", Some(Pos::Right))];
-const TABS: [&str; 5] = ["Tipo", "Datos", "Elementos", "Ejes", "Series"];
+const TABS: [&str; 6] = ["Tipo", "Datos", "Elementos", "Ejes", "Series", "Letra"];
 const GROUPINGS: [(&str, Grouping); 3] = [("Sin apilar", Grouping::No), ("Apilado", Grouping::Yes), ("Apilado al 100 %", Grouping::Pct)];
 const BLANKS_NAMES: [(&str, Blanks); 3] = [("Dejar un hueco", Blanks::Gap), ("Contarlos como cero", Blanks::Zero), ("Unir los puntos", Blanks::Span)];
 const POSITIONS: [(&str, Option<LabelPos>); 10] = [
@@ -111,6 +111,48 @@ const APART: u8 = 84;
 const S_SMOOTH: u8 = 85;
 const DASHED: u8 = 86;
 const FORWARD: u8 = 87;
+const TEXT: u8 = 88;
+const FONT: u8 = 89;
+const SIZE: u8 = 90;
+const BOLD: u8 = 91;
+const ITALIC: u8 = 92;
+const INK: u8 = 93;
+
+/// Texts whose letters can be chosen. The axes are the horizontal one, the vertical one and the
+/// second one.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Text {
+    All,
+    Title,
+    Legend,
+    Labels,
+    AxisTitle(usize),
+    Axis(usize),
+}
+/// Something of some letters.
+#[derive(Clone, Copy)]
+enum Part {
+    Name,
+    Size,
+    Bold,
+    Italic,
+    Color,
+}
+impl Part {
+    fn copy(self, to: &mut Font, from: &Font) {
+        match self {
+            Part::Name => to.name = from.name.clone(),
+            Part::Size => to.size = from.size,
+            Part::Bold => to.bold = from.bold,
+            Part::Italic => to.italic = from.italic,
+            Part::Color => to.color = from.color,
+        }
+    }
+}
+/// Letters of a new title, in points: without a size, other programs would make it larger.
+const TITLE_SIZE: f32 = 14.;
+/// Letters of a new chart on a slide, that is read from afar.
+const SLIDE_SIZE: f32 = 14.;
 
 /// Where the chart is, or will be.
 #[derive(Clone, Copy, PartialEq)]
@@ -146,6 +188,10 @@ struct ChartDialog {
     /// Series whose labels are changed; 0 is all of them.
     of_labels: usize,
     by_rows: bool,
+    /// Text whose letters are changed, among those there are.
+    text: usize,
+    /// Width of the chart where it is, in points.
+    real: f32,
     /// Name of the sheet the chart is in.
     here: String,
     /// What the fields said when they were filled in.
@@ -321,7 +367,7 @@ impl App {
             }
             v
         } else {
-            vec![]
+            self.picture_options(i)
         }
     }
     /// The chosen object of a document, or the only chosen shape of a slide, if it is a chart.
@@ -410,7 +456,9 @@ impl App {
             }
             _ => None,
         };
-        self.chart_dialog(place, sample(preset::COLUMNS, &theme.unwrap_or_default().colors[4..10]), None, 0);
+        let mut g = sample(preset::COLUMNS, &theme.unwrap_or_default().colors[4..10]);
+        g.font.size = matches!(place, Place::Slide(..)).then_some(SLIDE_SIZE);
+        self.chart_dialog(place, g, None, 0);
     }
     fn chart_dialog(&mut self, place: Place, g: Chart, typed: Option<Typed>, tab: usize) {
         let new = matches!(place, Place::Word(None) | Place::Slide(_, None));
@@ -421,7 +469,18 @@ impl App {
             one.map_or_else(|| by_rows(r, preset::kind_of(&g)), |o| o.f0 == o.f1 && o.c1 > o.c0)
         });
         let here = self.sheet_view().and_then(|v| v.sheet()).map(|h| h.name.clone()).unwrap_or_default();
-        let d = ChartDialog { place, was: g.clone(), g, typed, tab, axis: 0, series: 0, point: 0, of_labels: 0, by_rows: rows, here, loaded: vec![] };
+        let real = match place {
+            Place::Sheet { object, .. } => self.sheet_view().and_then(|v| v.sheet()).and_then(|h| h.objects.get(object).map(|o| ::spreadsheet::objects::bbox(&h, &o.anchor)[2] as f32 * 0.75)),
+            Place::Word(Some(_)) => self.chosen_box().map(|b| b[2]),
+            Place::Slide(_, Some(id)) => match self.tabs.get(self.current).map(|p| &p.view) {
+                Some(View::Slides(v)) => v.shape(id).map(|f| f.bbox[2]),
+                _ => None,
+            },
+            _ => None,
+        };
+        // As wide as a new one, more or less.
+        let real = real.filter(|w| *w > 1.).unwrap_or(if matches!(place, Place::Slide(..)) { 504. } else { 432. });
+        let d = ChartDialog { place, was: g.clone(), g, typed, tab, axis: 0, series: 0, point: 0, of_labels: 0, by_rows: rows, text: 0, real, here, loaded: vec![] };
         self.open_dialog(Box::new(d), vec![], KIND);
         self.dialog_action(Act::Choose(TAB, tab as u16));
         if let Some(d) = &mut self.dialog {
@@ -468,6 +527,81 @@ impl ChartDialog {
     fn series_names(&self) -> Vec<String> {
         self.g.series().take(ooxml::chart::MAX_SERIES).enumerate().map(|(i, s)| if s.name.trim().is_empty() { trf!("Serie {}", i + 1) } else { s.name.chars().take(60).collect() }).collect()
     }
+    /// The texts this chart has, with their names.
+    fn texts(&self) -> Vec<(&'static str, Text)> {
+        let g = &self.g;
+        let mut v = vec![("Todo el gráfico", Text::All), ("Título", Text::Title)];
+        if g.legend.is_some() {
+            v.push(("Leyenda ", Text::Legend));
+        }
+        if g.series().any(|s| s.labels.any() || !s.point_labels.is_empty()) {
+            v.push(("Etiquetas de datos", Text::Labels));
+        }
+        if self.group().kind.is_round() {
+            return v;
+        }
+        let sideways = g.groups.iter().any(|q| q.kind == ChartKind::Bars { horizontal: true });
+        let names = [["Título del eje horizontal", "Eje horizontal"], ["Título del eje vertical", "Eje vertical"], ["Título del eje secundario", "Eje secundario"]];
+        for (k, a) in [&g.x, &g.y, &g.y2].into_iter().enumerate().take(if g.groups.iter().any(|q| q.secondary) { 3 } else { 2 }) {
+            let [title, axis] = names[if sideways && k < 2 { 1 - k } else { k }];
+            if a.title.is_some() {
+                v.push((title, Text::AxisTitle(k)));
+            }
+            v.push((axis, Text::Axis(k)));
+        }
+        v
+    }
+    fn chosen_text(&self) -> Text {
+        self.texts().get(self.text).map_or(Text::All, |t| t.1)
+    }
+    /// The letters of those texts, with what they take from the whole chart.
+    fn letters(&self, of: Text) -> Font {
+        let g = &self.g;
+        let axis = |k: usize| [&g.x, &g.y, &g.y2][k.min(2)];
+        let own = match of {
+            Text::All => return g.font.clone(),
+            Text::Title => &g.title_font,
+            Text::Legend => &g.legend_font,
+            Text::Labels => return g.series().find(|s| s.labels.any()).or(g.series().next()).map(|s| s.labels.font.over(&g.font)).unwrap_or_default(),
+            Text::AxisTitle(k) => &axis(k).title_font,
+            Text::Axis(k) => &axis(k).font,
+        };
+        let mut f = own.over(&g.font);
+        // As they are drawn.
+        if matches!(of, Text::Title | Text::AxisTitle(_)) {
+            f.bold = f.bold.or(Some(true));
+        }
+        if of == Text::Title && own.size.is_none() {
+            f.size = g.font.size.map(|s| (s * 12.).round() / 10.);
+        }
+        f
+    }
+    /// Changes something of those letters. If it is for the whole chart, none keeps its own.
+    fn set_letters(g: &mut Chart, of: Text, part: Part, new: &Font) {
+        let is = |t: Text| of == t || of == Text::All;
+        let none = Font::default();
+        let own = if of == Text::All { &none } else { new };
+        if of == Text::All {
+            part.copy(&mut g.font, new);
+        }
+        if is(Text::Title) {
+            part.copy(&mut g.title_font, own);
+        }
+        if is(Text::Legend) {
+            part.copy(&mut g.legend_font, own);
+        }
+        if is(Text::Labels) {
+            Self::set_labels(g, 0, |l| part.copy(&mut l.font, own));
+        }
+        for (k, a) in [&mut g.x, &mut g.y, &mut g.y2].into_iter().enumerate() {
+            if is(Text::AxisTitle(k)) {
+                part.copy(&mut a.title_font, own);
+            }
+            if is(Text::Axis(k)) {
+                part.copy(&mut a.font, own);
+            }
+        }
+    }
     /// What the fields of this page say, from the chart.
     fn load(&mut self, d: &mut Dialog) {
         let mut v: Vec<(u8, String)> = vec![];
@@ -492,6 +626,10 @@ impl ChartDialog {
             3 => {
                 let a = Self::axis(&mut self.g, self.axis).clone();
                 v.extend([(A_TITLE, a.title.unwrap_or_default()), (A_MIN, shown(a.min)), (A_MAX, shown(a.max)), (A_STEP, shown(a.step)), (A_FORMAT, a.format.unwrap_or_default())]);
+            }
+            5 => {
+                let f = self.letters(self.chosen_text());
+                v.extend([(FONT, f.name.unwrap_or_default()), (SIZE, f.size.map(picker::size_text).unwrap_or_default())]);
             }
             _ => {
                 if let Some(s) = self.one() {
@@ -576,6 +714,9 @@ impl ChartDialog {
             }
             2 => {
                 if let Some(t) = self.changed(d, TITLE) {
+                    if g.title.is_none() && g.title_font.is_empty() && g.font.size.is_none() {
+                        g.title_font.size = Some(TITLE_SIZE);
+                    }
                     (g.title, g.title_ref, g.no_title) = (text(t), None, text(t).is_none());
                 }
                 if let Some(t) = self.changed(d, L_FORMAT) {
@@ -643,6 +784,16 @@ impl ChartDialog {
                             s.point_explosion.clear();
                         }
                     }
+                }
+            }
+            5 => {
+                let of = self.chosen_text();
+                if let Some(t) = self.changed(d, FONT) {
+                    Self::set_letters(g, of, Part::Name, &Font { name: text(t), ..Default::default() });
+                }
+                if let Some(t) = self.changed(d, SIZE) {
+                    let size = text(t).map(|t| picker::read_size(&t).ok_or("El tamaño va de 1 a 1638 puntos")).transpose()?;
+                    Self::set_letters(g, of, Part::Size, &Font { size, ..Default::default() });
                 }
             }
             _ => {}
@@ -814,7 +965,7 @@ impl ChartDialog {
                 let kind = i as usize % CHARTS.len();
                 // A new one that is as it came shows the best example for each kind.
                 if self.is_new() && self.g == self.was {
-                    self.g = sample(kind, &self.g.colors);
+                    self.g = Chart { font: self.g.font.clone(), ..sample(kind, &self.g.colors) };
                     self.was = self.g.clone();
                     self.typed = Typed::new(&self.g, None);
                 } else {
@@ -970,6 +1121,18 @@ impl ChartDialog {
                         None => s.color = c,
                     }
                 }
+            }
+            Act::Choose(TEXT, i) => self.text = i as usize,
+            Act::Toggle(id @ (BOLD | ITALIC)) => {
+                let of = self.chosen_text();
+                let f = self.letters(of);
+                let part = if id == BOLD { Part::Bold } else { Part::Italic };
+                let new = Font { bold: Some(f.bold != Some(true)), italic: Some(f.italic != Some(true)), ..Default::default() };
+                Self::set_letters(&mut self.g, of, part, &new);
+            }
+            Act::Color(INK, color) => {
+                let of = self.chosen_text();
+                Self::set_letters(&mut self.g, of, Part::Color, &Font { color, ..Default::default() });
             }
             Act::Toggle(S_SMOOTH) => {
                 if let Some(s) = self.g.series_mut().nth(k) {
@@ -1258,6 +1421,19 @@ impl ChartDialog {
         }
         v
     }
+    fn page_letters(&self) -> Vec<Vec<Control>> {
+        let f = self.letters(self.chosen_text());
+        let texts = self.texts();
+        let selected = if self.text < texts.len() { self.text } else { 0 };
+        vec![
+            vec![label("Texto"), Control::Dropdown { id: TEXT, width: 300., options: names(&texts), selected }],
+            vec![label("Fuente"), Control::Combo { id: FONT, width: 300., kind: picker::Kind::Font }],
+            vec![label("Tamaño"), Control::Combo { id: SIZE, width: 76., kind: picker::Kind::Size }],
+            vec![label(""), check(BOLD, "Negrita", f.bold == Some(true)), check(ITALIC, "Cursiva", f.italic == Some(true))],
+            vec![label("Color"), Control::Color { id: INK, color: f.color }],
+            vec![Control::Muted("Lo que se deje en blanco es automático.".into())],
+        ]
+    }
 }
 
 impl Content for ChartDialog {
@@ -1276,12 +1452,13 @@ impl Content for ChartDialog {
             1 => self.page_data(),
             2 => self.page_elements(),
             3 => self.page_axes(),
+            5 => self.page_letters(),
             _ => self.page_series(),
         };
         // With what is being typed, as far as it makes sense.
         let mut g = self.g.clone();
         let _ = self.take(d, &mut g);
-        vec![vec![Control::Tabs { id: TAB, options: TABS.to_vec(), selected: self.tab }], vec![Control::Column(452., page), Control::Chart(Box::new(g), 358., 316.)]]
+        vec![vec![Control::Tabs { id: TAB, options: TABS.to_vec(), selected: self.tab }], vec![Control::Column(452., page), Control::Chart(Box::new(g), 358., 316., self.real)]]
     }
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         // The range is read again if it was asked for, whatever it said before.

@@ -3893,6 +3893,19 @@ Se dan por buenas en todos los idiomas	Es donen per bones en tots els idiomes
 Datos del gráfico	Dades del gràfic
 Los datos del gráfico están en la hoja «{}»	Les dades del gràfic són al full «{}»
 el gráfico copiado no se entiende	el gràfic copiat no es pot llegir
+Blanco y negro	Blanc i negre
+Brillo (%)	Brillantor (%)
+Colores	Colors
+Contraste (%)	Contrast (%)
+Esa imagen ya no está	Aquesta imatge ja no hi és
+Escribe un número de {0} a {1}	Escriu un número de {0} a {1}
+Formato de imagen	Format de la imatge
+Formato de imagen…	Format de la imatge…
+Los de la imagen	Els de la imatge
+Parte que se oculta por cada lado, en % de la imagen:	Part que s’amaga per cada costat, en % de la imatge:
+de -100 a 100	de -100 a 100
+eso no es una imagen	això no és una imatge
+no puede quedar sin nada que ver	n’ha de quedar alguna part visible
 Agrupar el campo…	Agrupa el camp…
 Desagrupar el campo	Desagrupa el camp
 Agrupar un campo	Agrupa un camp
@@ -3949,3 +3962,9 @@ escribe cuántas diapositivas, con esta	escriu quantes diapositives, comptant aq
 Parar	Atura
 Reproducir	Reprodueix
 Reproducir o parar	Reprodueix o atura
+Eje vertical	Eix vertical
+Etiquetas de datos	Etiquetes de dades
+Todo el gráfico	Tot el gràfic
+Título del eje horizontal	Títol de l’eix horitzontal
+Título del eje secundario	Títol de l’eix secundari
+Título del eje vertical	Títol de l’eix vertical

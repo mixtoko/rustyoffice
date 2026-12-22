@@ -21,7 +21,7 @@ mod guides;
 mod hatch;
 pub(crate) mod language;
 mod links;
-mod look;
+pub(crate) mod look;
 pub(crate) mod outlines;
 pub(crate) mod page_sizes;
 pub(crate) mod pictures;
