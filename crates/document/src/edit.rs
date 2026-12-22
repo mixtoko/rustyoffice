@@ -258,6 +258,31 @@ pub enum Change {
     Comments,
     All,
 }
+/// The cells a paragraph is in, the innermost first: its table, its first column and itself.
+/// Each block is looked at once, however many tables are inside others.
+fn cells_around<'a>(blocks: &'a [Block], p: u32, out: &mut Vec<(&'a Table, usize, &'a Cell)>) -> bool {
+    blocks.iter().any(|b| match b {
+        Block::Paragraph(q) => q.id == p,
+        Block::Table(t) => t.rows.iter().any(|r| {
+            let mut at = r.before;
+            r.cells.iter().any(|c| {
+                let from = at;
+                at += c.columns;
+                let has = cells_around(&c.blocks, p, out);
+                if has {
+                    out.push((t, from, c));
+                }
+                has
+            })
+        }),
+    })
+}
+/// Width for the text of the table cell a paragraph is in, when the outermost table has `w`.
+pub(crate) fn room_in_cell(blocks: &[Block], p: u32, w: f32) -> f32 {
+    let mut cells = vec![];
+    cells_around(blocks, p, &mut cells);
+    cells.iter().rev().fold(w, |w, (t, from, c)| (t.column_widths(w).iter().skip(*from).take(c.columns).sum::<f32>() - c.margin[1] - c.margin[3]).max(4.))
+}
 /// The paragraphs of a table without drawings, nested tables included, in reading order.
 fn cell_paragraphs(b: &mut Block, f: &mut dyn FnMut(&mut Paragraph)) {
     match b {
@@ -2494,13 +2519,10 @@ impl Editor {
     /// The width of the text where a paragraph is: that of the column (the narrowest) if its
     /// section has several.
     pub(super) fn text_width(&self, p: u32) -> f32 {
-        self.doc.sections.get(self.section_of(p)).map_or(451., |s| {
-            let (w, n) = (s.width - s.margin[1] - s.margin[3], s.columns.max(1) as f32);
-            if n <= 1. {
-                return w;
-            }
-            s.column_widths.iter().map(|c| c.0).reduce(f32::min).unwrap_or((w - s.column_gap * (n - 1.)) / n).min(w)
-        })
+        let Some(s) = self.doc.sections.get(self.section_of(p)) else { return 451. };
+        let (w, n) = (s.width - s.margin[1] - s.margin[3], s.columns.max(1) as f32);
+        let w = if n <= 1. { w } else { s.column_widths.iter().map(|c| c.0).reduce(f32::min).unwrap_or((w - s.column_gap * (n - 1.)) / n).min(w) };
+        if self.in_table(p) { room_in_cell(&s.blocks, p, w) } else { w }
     }
     pub fn insert_table(&mut self, sel: Selection, rows: usize, cols: usize) -> R<Selection> {
         let cur = sel.1;

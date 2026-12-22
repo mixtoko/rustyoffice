@@ -1,5 +1,6 @@
 //! Layout and structure in RustyWriter: the styles panel (F11), the navigator (F5),
 //! floating objects and shapes, and the small dialogs they need.
+use super::measures::{show as cm, CM};
 use super::*;
 use crate::word_view::ObjectView;
 use document::edit::{Editor, Selection};
@@ -464,13 +465,6 @@ impl App {
     }
 }
 
-/// Points in a centimetre, for the dialogs.
-const CM: f32 = 72. / 2.54;
-fn cm(v: f32) -> String {
-    let s = format!("{:.2}", v / CM);
-    let s = s.trim_end_matches('0').trim_end_matches(['.', ',']);
-    s.replace('.', ",")
-}
 fn number(s: &str) -> Option<f32> {
     s.trim().replace(',', ".").parse::<f32>().ok().filter(|v| v.is_finite())
 }

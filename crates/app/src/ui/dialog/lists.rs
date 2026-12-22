@@ -1,5 +1,6 @@
 //! A list made to measure, level by level, or the numbering of the headings.
 use super::super::lists::first_mark;
+use super::super::measures::{self, show as cm, CM};
 use super::*;
 use document::edit::{chapter_library, number_library, ListLevel, ListLevels};
 
@@ -13,7 +14,6 @@ const FORMATS: [(&str, &str); 8] = [
     ("I, II, III…", "upperRoman"),
     ("Sin número", "none"),
 ];
-const CM: f32 = 72. / 2.54;
 
 const BULLET: u8 = 1;
 pub(in super::super) const BEFORE: u8 = 2;
@@ -36,9 +36,6 @@ struct Form {
     preset: usize,
 }
 
-fn cm(v: f32) -> String {
-    format!("{}", (v / CM * 100.).round() / 100.).replace('.', ",")
-}
 /// What goes before the numbers, how many levels show and what goes after: `(%1.%2)` in the
 /// second level is `(`, 2, `)`. Anything else, all before.
 fn parts(l: &ListLevel, i: usize) -> (String, usize, String) {
@@ -91,12 +88,12 @@ impl Form {
         }
     }
     /// The level chosen with what its fields say now.
-    fn read(&self, d: &Dialog) -> Result<ListLevel, &'static str> {
+    fn read(&self, d: &Dialog) -> Result<ListLevel, String> {
         let mut l = self.levels[self.level].clone();
         if l.format == "bullet" {
             l.text = d.text(BULLET).trim().chars().take(1).collect();
             if l.text.is_empty() {
-                return Err("Escribe la viñeta");
+                return Err("Escribe la viñeta".into());
             }
         } else {
             let n = parts(&self.levels[self.level], self.level).1;
@@ -104,9 +101,9 @@ impl Form {
             l.start = d.text(START).trim().parse().ok().filter(|n| *n <= 99_999).ok_or("El número va de 0 a 99999")?;
         }
         // As shown they have fewer decimals: what was not touched stays as it was.
-        let measure = |id: u8, was: f32| if d.text(id).trim() == cm(was) { Some(was) } else { number(d.text(id)).map(|v| v as f32 * CM) };
-        l.left = measure(LEFT, l.left).filter(|v| (0. ..=1500.).contains(v)).ok_or("La sangría va de 0 a 50 cm")?;
-        l.hanging = measure(HANGING, l.hanging).filter(|v| v.abs() <= 1500.).ok_or("La sangría va de 0 a 50 cm")?;
+        let measure = |id: u8, was: f32, least: f32| if d.text(id).trim() == cm(was) { Ok(was) } else { measures::between(d.text(id), least * CM..=50. * CM) };
+        l.left = measure(LEFT, l.left, 0.)?;
+        l.hanging = measure(HANGING, l.hanging, -50.)?;
         Ok(l)
     }
     fn keep(&mut self, d: &Dialog) {

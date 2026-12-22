@@ -2,7 +2,8 @@
 //! what a picture hides; shadow, transparency and corners. Only what is changed is applied, so
 //! several different objects can be set at once. One step to undo.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
-use super::objects::{cm, from_cm, trim, EFFECTS, FRAME, PICTURE, PLACE};
+use super::super::measures;
+use super::objects::{cm, trim, EFFECTS, FRAME, PICTURE, PLACE};
 use super::*;
 use presentation::edit::{FrameChange, MAX_SIDE};
 use presentation::{Fit, Shadow, TextFrame};
@@ -116,6 +117,14 @@ impl ObjectFormat {
         }
         number(s).filter(|v| range.contains(v)).map(Some).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", s, trim(*range.start() as f32), trim(*range.end() as f32)))
     }
+    /// The same with a length, in points.
+    fn changed_length(&self, d: &Dialog, id: u8, range: std::ops::RangeInclusive<f32>) -> Result<Option<f32>, String> {
+        let s = d.text(id).trim();
+        if s.is_empty() || self.was.iter().any(|w| w.0 == id && w.1 == s) {
+            return Ok(None);
+        }
+        measures::between(s, range).map(Some)
+    }
 }
 fn tag(s: &str) -> Control {
     Control::Column(150., vec![vec![Control::Label(units::label(s))]])
@@ -190,21 +199,21 @@ impl Content for ObjectFormat {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let far = MAX_SIDE as f64 * 2.54 / 72.;
-        let place = [self.changed(d, X, -far..=far)?, self.changed(d, X + 1, -far..=far)?, self.changed(d, WIDTH, 0.0..=far)?, self.changed(d, HEIGHT, 0.0..=far)?].map(|v| v.map(from_cm));
+        let far = MAX_SIDE as f32;
+        let place = [self.changed_length(d, X, -far..=far)?, self.changed_length(d, X + 1, -far..=far)?, self.changed_length(d, WIDTH, 0.0..=far)?, self.changed_length(d, HEIGHT, 0.0..=far)?];
         let turn = self.changed(d, TURN, -3600.0..=3600.)?.map(|v| v as f32);
         let frame = match (self.frame0, self.frame) {
             (Some(a), Some(mut b)) => {
                 for k in 0..4 {
-                    if let Some(x) = self.changed(d, INSET + k as u8, 0.0..=far)? {
-                        b.insets[k] = from_cm(x);
+                    if let Some(x) = self.changed_length(d, INSET + k as u8, 0.0..=far)? {
+                        b.insets[k] = x;
                     }
                 }
                 if let Some(x) = self.changed(d, COLUMNS, 1.0..=16.)? {
                     b.columns = x.round() as u8;
                 }
-                if let Some(x) = self.changed(d, GAP, 0.0..=far)? {
-                    b.gap = from_cm(x);
+                if let Some(x) = self.changed_length(d, GAP, 0.0..=far)? {
+                    b.gap = x;
                 }
                 FrameChange::between(&a, &b)
             }
@@ -213,7 +222,7 @@ impl Content for ObjectFormat {
         let mut crop = [None; 4];
         if self.pages.contains(&PICTURE) {
             for (k, c) in crop.iter_mut().enumerate() {
-                *c = self.changed(d, CROP + k as u8, -far..=far)?.map(from_cm);
+                *c = self.changed_length(d, CROP + k as u8, -far..=far)?;
             }
         }
         let s = [self.changed(d, SEE, 0.0..=100.)?, self.changed(d, BLUR, 0.0..=100.)?, self.changed(d, DISTANCE, 0.0..=1000.)?, self.changed(d, ANGLE, -360.0..=360.)?];
@@ -221,7 +230,7 @@ impl Content for ObjectFormat {
         let of = |id: u8| number(d.text(id)).unwrap_or(0.) as f32;
         let shadow = self.shadow.then(|| Shadow { color: self.shade, opacity: 1. - of(SEE) / 100., blur: of(BLUR), distance: of(DISTANCE), angle: of(ANGLE) });
         let transparency = self.changed(d, TRANSPARENCY, 0.0..=100.)?.map(|v| v.round() as u8);
-        let corner = self.changed(d, CORNER, 0.0..=far)?.map(from_cm);
+        let corner = self.changed_length(d, CORNER, 0.0..=far)?;
         let (ids, keep, keep_changed) = (self.ids.clone(), self.keep, self.keep != self.keep0);
         app.with_slides(|v, f| {
             let i = v.current;

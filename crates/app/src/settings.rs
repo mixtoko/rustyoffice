@@ -30,20 +30,35 @@ pub fn state_dir() -> Option<PathBuf> {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Units {
     Cm,
+    Mm,
     Inches,
+    Points,
 }
 #[allow(dead_code)] // API for rulers and page setup.
 impl Units {
+    pub const ALL: [Units; 4] = [Units::Cm, Units::Mm, Units::Inches, Units::Points];
     /// Typographic points per unit.
     pub fn points(self) -> f32 {
         match self {
             Units::Cm => 72. / 2.54,
+            Units::Mm => 72. / 25.4,
             Units::Inches => 72.,
+            Units::Points => 1.,
+        }
+    }
+    /// As it is written in the settings.
+    pub fn key(self) -> &'static str {
+        match self {
+            Units::Inches => "pulgadas",
+            Units::Points => "puntos",
+            u => u.symbol(),
         }
     }
     pub fn symbol(self) -> &'static str {
         match self {
             Units::Cm => "cm",
+            Units::Mm => "mm",
+            Units::Points => "pt",
             Units::Inches => "\"",
         }
     }
@@ -143,7 +158,7 @@ impl Settings {
     pub fn units(&self) -> Units {
         match self.value("unidades") {
             Some("pulgadas" | "in") => Units::Inches,
-            Some(_) => Units::Cm,
+            Some(v) => Units::ALL.into_iter().find(|u| u.key() == v).unwrap_or(Units::Cm),
             None if system_language() == "en-US" => Units::Inches,
             None => Units::Cm,
         }
@@ -328,6 +343,11 @@ mod tests {
         assert_eq!(b.minutes(), 5);
         assert!(b.autosave());
         assert_eq!(b.units(), Units::Inches);
+        for u in Units::ALL {
+            let mut c = b.clone();
+            c.set("unidades", u.key());
+            assert_eq!(c.units(), u);
+        }
         assert_eq!(b.size(), 12.5);
         // No stray temporary file.
         assert_eq!(std::fs::read_dir(r.parent().unwrap()).unwrap().count(), 1);

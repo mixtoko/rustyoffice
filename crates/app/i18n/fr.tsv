@@ -1208,7 +1208,6 @@ El grosor va de 0,25 a 20 puntos	L'épaisseur va de 0,25 à 20 points
 Elipse	Ellipse
 En línea con el texto (como carácter)	Comme caractère (aligné sur le texte)
 Ese tamaño no cabe en una página	Cette taille ne tient pas sur une page
-Ese tamaño no vale	Cette taille n'est pas valide
 Esta imagen no se puede girar	Cette image ne peut pas être pivotée
 Estrecho	Serré
 Flecha	Flèche
@@ -1859,7 +1858,6 @@ Página	Page
 Sin transparencia	Pas de transparence
 Transparencia del 50 %	Transparence de 50 %
 Transparencia del 75 %	Transparence de 75 %
-el ancho y el alto van en centímetros	la largeur et la hauteur sont en centimètres
 Estilo de relleno…	Style de remplissage…
 Página…	Page…
 Líneas horizontales	Lignes horizontales
@@ -2161,7 +2159,6 @@ Separadores alfabéticos	Séparateurs alphabétiques
 Subentrada (opcional)	Sous-entrée (facultatif)
 Índice alfabético	Index lexical
 Guiones seguidos como máximo (0: sin límite)	Coupures consécutives au maximum (0 : sans limite)
-La zona va de 0 a 5 cm	La zone va de 0 à 5 cm
 Los guiones seguidos van de 0 a 99	Les coupures consécutives vont de 0 à 99
 No separar palabras en MAYÚSCULAS	Ne pas couper les mots en MAJUSCULES
 Opciones de separación silábica	Options de coupure des mots
@@ -2172,10 +2169,8 @@ Ancho (cm; vacío: automático)	Largeur (cm ; vide : automatique)
 Autoformato de tabla	AutoFormat de tableau
 Autoformato de tabla…	AutoFormat de tableau…
 Dividir tabla	Scinder le tableau
-El ancho va de 0,5 a 100 cm	La largeur va de 0,5 à 100 cm
 Formato del número	Format de nombre
 Fórmula…	Formule…
-La sangría va de -20 a 50 cm	Le retrait va de -20 à 50 cm
 No hay fórmulas en las tablas	Les tableaux ne contiennent aucune formule
 Permitir que las filas se partan entre páginas	Autoriser la coupure des lignes entre les pages
 Pon el cursor en una celda de una tabla	Placez le curseur dans une cellule d'un tableau
@@ -2192,7 +2187,6 @@ El objeto va en línea con el texto: elige antes otro ajuste	L'objet est aligné
 El texto va	Le texte va
 En el lado más ancho	Du côté le plus large
 Horizontal: desde	Horizontal : depuis
-La distancia va de -70 a 140 cm	La distance va de -70 à 140 cm
 Margen	Marge
 Solo antes (a la izquierda)	Seulement avant (à gauche)
 Solo después (a la derecha)	Seulement après (à droite)
@@ -2539,7 +2533,6 @@ Antes	Avant
 Capítulo	Chapitre
 Después	Après
 Escribe la viñeta	Saisissez la puce
-La sangría va de 0 a 50 cm	Le retrait va de 0 à 50 cm
 Lista a medida	Liste personnalisée
 Lista a medida…	Liste personnalisée…
 Nivel {}	Niveau {}
@@ -3267,7 +3260,6 @@ Elige una forma	Choisissez une forme
 Escribe los anchos así: 5; 8,5	Saisissez les largeurs ainsi : 5; 8,5
 Falta el ancho de alguna columna	Il manque la largeur d'une colonne
 Insertar una forma	Insérer une forme
-La separación va de 0 a 50 cm	L'écart va de 0 à 50 cm
 Las columnas van de 1 a {}	Les colonnes vont de 1 à {}
 Las notas empiezan en un número de 1 a 9999	Les notes commencent à un numéro de 1 à 9999
 Alto de la fila (cm; vacío: el del texto)	Hauteur de la ligne (cm ; vide : celle du texte)
@@ -3282,7 +3274,6 @@ Entre las filas	Entre les lignes
 Grosor (puntos)	Épaisseur (points)
 Interiores	Intérieures
 Lados	Côtés
-Las medidas van de 0,1 a 50 cm	Les mesures vont de 0,1 à 50 cm
 Sin línea	Sans ligne
 Bordes…	Bordures…
 Distribuir columnas	Répartir les colonnes
@@ -3780,6 +3771,8 @@ Varias de esas celdas tienen datos	Plusieurs de ces cellules contiennent des don
 Al combinarlas queda una sola celda.	La fusion ne laisse qu'une seule cellule.
 Dejar solo el primero	Garder seulement la première
 Juntar los textos	Réunir les textes
+Milímetros	Millimètres
+Puntos (pt)	Points (pt)
 Pegar con el diseño de aquí	Coller avec le design d'ici
 Claro 1	Clair 1
 Claro 2	Clair 2
