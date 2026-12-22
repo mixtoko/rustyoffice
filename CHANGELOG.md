@@ -46,6 +46,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The labels under a chart can be turned (Axes page of its dialog), and lean on their own when they do not fit instead of being skipped.
 - The letters and line widths of the charts of a sheet follow the zoom.
 - A copied chart pastes as a chart, with its data, in RustyWriter, RustyCalc, RustyImpress and RustyDraw; other programs get a picture as before. In its own workbook it goes on reading the same cells; in another one its data goes to a new sheet.
+- Sheets saved as ODS keep the height of their rows, also when they come back to XLSX: they came out lower, and charts one under another overlapped. Sheets whose rows are hidden by default keep them hidden.
 - A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
 - In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
 - Buttons that only show a sign (close a tab, zoom, new sheet, tab stops of the ruler, name box) say what they do under the mouse.
