@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
 - Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
@@ -85,6 +86,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - PDF import: JPEG 2000 pictures, also as soft masks.
 - Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
   with the real size of every page instead of the largest one for all.
+## [0.4.4-alpha] - 2026-12-22
+
+### Fixed
+- **RustyImpress and RustyDraw closed** on a double click right before an accented letter, an "ñ" or any other letter outside plain
+  English. All earlier versions have this problem.
+- **DOCX files that other programs could not open.** RustyWriter wrote them after changing the text wrapping of a picture or chart
+  inserted with it, or after typing `&` in the text of a shape that was already there. Pictures and links put in a header, a footer
+  or a note were also written where other programs do not look for them. To repair such a file, open it in this version and save it.
+  0.4.3 and earlier have this problem.
+- A number too big in a formula (`=1E399`) stopped RustyCalc from saving the workbook.
+
 ## [0.4.3-alpha] - 2026-12-22
 
 ### Fixed
@@ -503,6 +515,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.4.4-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.4-alpha
 [0.4.3-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.3-alpha
 [0.4.2-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.2-alpha
 [0.4.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.1-alpha

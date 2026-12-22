@@ -981,3 +981,8 @@ Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en
 ese título no puede cambiar más de nivel	aquest títol no pot canviar més de nivell
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	les cel·les combinades, les regles de validació i els formats condicionals no es desen
 el gráfico copiado no se entiende	el gràfic copiat no es pot llegir
+algunas anotaciones del PDF no se entienden y no se muestran	algunes anotacions del PDF no s'entenen i no es mostren
+algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	alguns camps emplenats del PDF no diuen com es dibuixen i no es mostren
+el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	el PDF té massa anotacions: se n'han deixat algunes fora
+el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	el PDF té un formulari XFA, que no s'entén: es veu el que porta per als altres programes
+los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	els fitxers, sons, vídeos i objectes 3D adjunts a les pàgines del PDF no es conserven

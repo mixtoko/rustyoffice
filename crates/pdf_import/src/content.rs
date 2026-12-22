@@ -169,6 +169,8 @@ pub enum Item {
     Text(Run),
     Path(PathItem),
     Image(ImageItem),
+    /// The text after it is not of the paragraphs before it.
+    Break,
 }
 
 #[derive(Clone)]
@@ -222,6 +224,8 @@ pub struct Interp<'a> {
     base: M,
     /// Patterns being drawn, one inside another.
     tiles: usize,
+    /// Something asked to be multiplied with what is below it (a marker pen).
+    pub multiplied: bool,
 }
 
 /// How much the sides of a path go up and down.
@@ -292,35 +296,42 @@ fn num(o: &Obj) -> f64 {
     o.as_f64().unwrap_or(0.)
 }
 
+impl State {
+    /// How a page or an appearance starts.
+    fn new(ctm: M, page: [f64; 4]) -> State {
+        let black = Paint { rgb: 0, alpha: 1. };
+        State {
+            ctm,
+            fill_space: Rc::new(Space::Gray),
+            stroke_space: Rc::new(Space::Gray),
+            fill: black,
+            stroke: black,
+            width: 1.,
+            dash: vec![],
+            cap: 0,
+            join: 0,
+            clip: Some(page),
+            region: None,
+            pattern: None,
+            font: None,
+            own: None,
+            size: 0.,
+            char_space: 0.,
+            word_space: 0.,
+            scale: 1.,
+            leading: 0.,
+            rise: 0.,
+            mode: 0,
+        }
+    }
+}
+
 impl<'a> Interp<'a> {
     pub fn new(f: &'a File, embed: &'a RefCell<Embed>, ctm: M, page: [f64; 4]) -> Interp<'a> {
-        let black = Paint { rgb: 0, alpha: 1. };
         Interp {
             f,
             embed,
-            st: State {
-                ctm,
-                fill_space: Rc::new(Space::Gray),
-                stroke_space: Rc::new(Space::Gray),
-                fill: black,
-                stroke: black,
-                width: 1.,
-                dash: vec![],
-                cap: 0,
-                join: 0,
-                clip: Some(page),
-                region: None,
-                pattern: None,
-                font: None,
-                own: None,
-                size: 0.,
-                char_space: 0.,
-                word_space: 0.,
-                scale: 1.,
-                leading: 0.,
-                rise: 0.,
-                mode: 0,
-            },
+            st: State::new(ctm, page),
             stack: vec![],
             path: vec![],
             start: (0., 0.),
@@ -338,6 +349,7 @@ impl<'a> Interp<'a> {
             page,
             base: ctm,
             tiles: 0,
+            multiplied: false,
         }
     }
 
@@ -345,7 +357,7 @@ impl<'a> Interp<'a> {
         let segs = match &i {
             Item::Path(p) => Some(&p.segs),
             Item::Image(i) => i.shape.as_ref(),
-            Item::Text(_) => None,
+            Item::Text(_) | Item::Break => None,
         };
         let n = segs.map_or(0, |s| s.len());
         if let Some(s) = segs.filter(|s| Rc::strong_count(s) > 1) {
@@ -737,10 +749,13 @@ impl<'a> Interp<'a> {
                         let g = self.f.resolve(g);
                         let d = g.as_dict()?;
                         let get = |k: &[u8]| d.get(k).and_then(|x| self.f.resolve(x).as_f64());
-                        Some([get(b"ca"), get(b"CA"), get(b"LW")])
+                        let blend = d.get(b"BM").map(|x| self.f.resolve(x));
+                        let blend = blend.as_deref().and_then(|x| x.as_name().or_else(|| x.as_array()?.first()?.as_name()));
+                        Some(([get(b"ca"), get(b"CA"), get(b"LW")], matches!(blend, Some(b"Multiply" | b"Darken"))))
                     })
                 });
-                if let Some([fill, stroke, width]) = read.flatten() {
+                if let Some(([fill, stroke, width], multiplied)) = read.flatten() {
+                    self.multiplied |= multiplied;
                     if let Some(a) = fill {
                         self.st.fill.alpha = a.clamp(0., 1.) as f32;
                     }
@@ -1052,32 +1067,56 @@ impl<'a> Interp<'a> {
                     self.warn("forms nested too deep");
                     return;
                 }
-                let Some(data) = self.f.decode_shared(&xr) else { return };
-                let saved = (self.st.clone(), self.stack.len(), self.tm, self.tlm, self.base);
-                let m: Vec<f64> = s.dict.get(b"Matrix").and_then(|a| a.as_array()).map(|a| a.iter().map(num).collect()).unwrap_or_default();
-                if m.len() == 6 && m.iter().all(|v| v.is_finite()) {
-                    self.st.ctm = mul(&[m[0], m[1], m[2], m[3], m[4], m[5]], &self.st.ctm);
-                }
-                self.base = self.st.ctm;
-                let bb: Vec<f64> = s.dict.get(b"BBox").map(|x| self.f.resolve(x)).and_then(|a| a.as_array().map(|a| a.iter().map(num).collect())).unwrap_or_default();
-                if bb.len() == 4 {
-                    let p = [self.t(bb[0], bb[1]), self.t(bb[2], bb[1]), self.t(bb[2], bb[3]), self.t(bb[0], bb[3])];
-                    let edge = [Seg::M(p[0].0, p[0].1), Seg::L(p[1].0, p[1].1), Seg::L(p[2].0, p[2].1), Seg::L(p[3].0, p[3].1), Seg::Z];
-                    if let Some(b) = bbox_of(&edge).filter(|b| b.iter().all(|v| v.is_finite())) {
-                        self.add_clip(&edge, b);
-                    }
-                }
-                let own = s.dict.get(b"Resources").and_then(|r| self.f.resources_of(s, r));
-                let r = own.as_ref().or(res).cloned();
-                self.run(&data, r.as_ref(), depth + 1);
-                self.st = saved.0;
-                self.stack.truncate(saved.1);
-                self.tm = saved.2;
-                self.tlm = saved.3;
-                self.base = saved.4;
+                self.form(&xr, s, res, depth);
             }
             _ => {}
         }
+    }
+
+    /// Something drawn over the page with a state of its own: content, or a form (`Err`), with
+    /// its space to the page and its transparency.
+    pub fn over_page(&mut self, what: Result<&[u8], &Obj>, m: &M, alpha: f32) {
+        self.st = State::new(*m, self.page);
+        (self.st.fill.alpha, self.st.stroke.alpha) = (alpha, alpha);
+        self.stack.clear();
+        self.path.clear();
+        self.pending_clip = false;
+        (self.tm, self.tlm, self.base) = (ID, ID, *m);
+        match what {
+            Ok(content) => self.run(content, None, 0),
+            Err(form) => {
+                let x = self.f.resolve(form);
+                if let Some(s) = x.as_stream() {
+                    self.form(form, s, None, 0);
+                }
+            }
+        }
+    }
+
+    fn form(&mut self, xr: &Obj, s: &Rc<Stream>, res: Option<&Rc<Dict>>, depth: usize) {
+        let Some(data) = self.f.decode_shared(xr) else { return };
+        let saved = (self.st.clone(), self.stack.len(), self.tm, self.tlm, self.base);
+        let m: Vec<f64> = s.dict.get(b"Matrix").and_then(|a| a.as_array()).map(|a| a.iter().map(num).collect()).unwrap_or_default();
+        if m.len() == 6 && m.iter().all(|v| v.is_finite()) {
+            self.st.ctm = mul(&[m[0], m[1], m[2], m[3], m[4], m[5]], &self.st.ctm);
+        }
+        self.base = self.st.ctm;
+        let bb: Vec<f64> = s.dict.get(b"BBox").map(|x| self.f.resolve(x)).and_then(|a| a.as_array().map(|a| a.iter().map(num).collect())).unwrap_or_default();
+        if bb.len() == 4 {
+            let p = [self.t(bb[0], bb[1]), self.t(bb[2], bb[1]), self.t(bb[2], bb[3]), self.t(bb[0], bb[3])];
+            let edge = [Seg::M(p[0].0, p[0].1), Seg::L(p[1].0, p[1].1), Seg::L(p[2].0, p[2].1), Seg::L(p[3].0, p[3].1), Seg::Z];
+            if let Some(b) = bbox_of(&edge).filter(|b| b.iter().all(|v| v.is_finite())) {
+                self.add_clip(&edge, b);
+            }
+        }
+        let own = s.dict.get(b"Resources").and_then(|r| self.f.resources_of(s, r));
+        let r = own.as_ref().or(res).cloned();
+        self.run(&data, r.as_ref(), depth + 1);
+        self.st = saved.0;
+        self.stack.truncate(saved.1);
+        self.tm = saved.2;
+        self.tlm = saved.3;
+        self.base = saved.4;
     }
 
     fn image(&mut self, s: Rc<Stream>, res: Option<&Rc<Dict>>) {
