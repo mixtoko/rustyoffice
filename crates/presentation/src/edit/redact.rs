@@ -67,7 +67,7 @@ impl Editor {
         let layers = std::mem::take(&mut self.reader.layers);
         let scope = std::mem::take(&mut self.reader.scope);
         self.reader.every = true;
-        let (_, v, _) = self.reader.draw(&mut self.q, f, &n, rels, number(i), true, None);
+        let (_, v, _) = self.reader.draw(&mut self.q, f, n, rels, number(i), true, None);
         self.reader.every = false;
         (self.reader.layers, self.reader.scope) = (layers, scope);
         let o: Vec<Area> = v.iter().filter(|s| ids.contains(&s.id)).map(extent).collect();
