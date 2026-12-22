@@ -13,6 +13,7 @@ pub struct Span {
     pub size: f64,
     pub paint: Paint,
     pub variant: u16,
+    pub strong: bool,
     /// Advances of the text at size 1, by the font of the file, and that of a space.
     pub ems: f64,
     space: f64,
@@ -53,11 +54,11 @@ impl Line {
         // Spaces cut from the start.
         let ems = r.ems - (r.text.chars().count() - text.chars().count()) as f64 * r.space;
         match self.spans.last_mut() {
-            Some(s) if Rc::ptr_eq(&s.font, &r.font) && (s.size - r.size).abs() < 0.01 * r.size && s.paint == r.paint && s.variant == r.variant => {
+            Some(s) if Rc::ptr_eq(&s.font, &r.font) && (s.size - r.size).abs() < 0.01 * r.size && s.paint == r.paint && s.variant == r.variant && s.strong == r.strong => {
                 s.text.push_str(text);
                 s.ems += ems;
             }
-            _ => self.spans.push(Span { text: text.to_string(), font: r.font.clone(), size: r.size, paint: r.paint, variant: r.variant, ems, space: r.space }),
+            _ => self.spans.push(Span { text: text.to_string(), font: r.font.clone(), size: r.size, paint: r.paint, variant: r.variant, strong: r.strong, ems, space: r.space }),
         }
     }
 }
@@ -92,8 +93,11 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
     let mut out: Vec<Line> = vec![];
     for r in runs {
         // The same text drawn again a hair away (a fake bold): once is enough.
-        let dup = out.iter().rev().take(4).any(|l| l.spans.iter().rev().take(8).any(|s| s.text.trim_end() == r.text.trim_end()) && (l.x - r.x).abs() < 0.15 * r.size && (l.y - r.y).abs() < 0.15 * r.size);
-        if dup {
+        let dup = out.iter_mut().rev().take(4).find(|l| l.spans.iter().rev().take(8).any(|s| s.text.trim_end() == r.text.trim_end()) && (l.x - r.x).abs() < 0.15 * r.size && (l.y - r.y).abs() < 0.15 * r.size);
+        if let Some(l) = dup {
+            if l.spans.len() == 1 {
+                l.spans[0].strong = true;
+            }
             continue;
         }
         let n = out.len();
@@ -171,6 +175,28 @@ pub fn blocks(lines: Vec<Line>) -> Vec<Block> {
         let right = l.end();
         out.push(Block { lines: vec![l], step: 0., justify: false, right });
     }
+    // A longer line that came later may show that one before was not full: it ended there.
+    let mut whole = vec![];
+    for b in out {
+        if b.lines.len() == 1 {
+            whole.push(b);
+            continue;
+        }
+        let mut rights: Vec<f64> = b.lines.iter().rev().scan(f64::MIN, |m, l| { *m = m.max(l.end()); Some(*m) }).collect();
+        rights.reverse();
+        let mut from = 0;
+        let mut lines: Vec<Line> = vec![];
+        for (i, l) in b.lines.into_iter().enumerate() {
+            if let Some(p) = lines.last().filter(|p| !full(p, &l, rights[from])) {
+                let right = lines.iter().map(|l| l.end()).fold(p.end(), f64::max);
+                whole.push(Block { lines: std::mem::take(&mut lines), step: b.step, justify: false, right });
+                from = i;
+            }
+            lines.push(l);
+        }
+        whole.push(Block { lines, step: b.step, justify: false, right: rights[from] });
+    }
+    let mut out = whole;
     for b in &mut out {
         let n = b.lines.len();
         if n >= 3 {
@@ -196,7 +222,12 @@ fn joins(b: &Block, l: &Line) -> bool {
     }
     // The previous line was full: the first word of this one would not have fitted after it.
     let right = b.right.max(l.end());
-    p.end() + 0.25 * size + l.first_word > right - 0.5
+    full(p, l, right)
+}
+
+/// Whether the first word of `l` would not have fitted after `p`.
+fn full(p: &Line, l: &Line, right: f64) -> bool {
+    p.end() + 0.25 * p.size + l.first_word > right - 0.5
 }
 
 #[cfg(test)]
@@ -207,7 +238,7 @@ mod tests {
     fn run(x: f64, y: f64, text: &str, size: f64, font: &Rc<Font>) -> Run {
         let w = text.chars().count() as f64 * size * 0.5;
         let first = text.find(' ').map_or(w, |i| i as f64 * size * 0.5);
-        Run { x, y, angle: 0., size, width: w, text: text.into(), font: font.clone(), paint: Paint { rgb: 0, alpha: 1. }, first_word: first, variant: embed::NONE, ems: w / size, space: 0.5 }
+        Run { x, y, angle: 0., size, width: w, text: text.into(), font: font.clone(), paint: Paint { rgb: 0, alpha: 1. }, first_word: first, variant: embed::NONE, strong: false, ems: w / size, space: 0.5 }
     }
 
     #[test]

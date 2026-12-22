@@ -260,7 +260,12 @@ impl<'z, 'b> Reader<'z, 'b> {
                 }
                 let radial = f.child("path").is_some();
                 let angle = num::<f32>(f.child("lin"), "ang").unwrap_or(0.) / 60_000.;
-                Fill::Gradient(Gradient { stops, angle, radial })
+                let to = f.path(&["path", "fillToRect"]);
+                let at = |a: &str, b: &str| {
+                    let v = |k| num::<f32>(to, k).unwrap_or(0.) / 100_000.;
+                    ((v(a) + 1. - v(b)) / 2.).clamp(0., 1.)
+                };
+                Fill::Gradient(Gradient { stops, angle, radial, center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
             }
             "blipFill" => {
                 let m = f.child("blip").and_then(|b| b.rel("embed")).and_then(|i| self.middle(rels, i))?;

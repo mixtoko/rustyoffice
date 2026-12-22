@@ -536,9 +536,10 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
                 stops = stops.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
             }
             let (begin, end) = (stops[0].1, stops[stops.len() - 1].1);
-            let style = if g.radial { "radial\" draw:cx=\"50%\" draw:cy=\"50%" } else { "linear" };
+            let at = |v: f32| (v.clamp(0., 1.) * 1000.).round() / 10.;
+            let style = if g.radial { format!("radial\" draw:cx=\"{}%\" draw:cy=\"{}%", at(g.center.0), at(g.center.1)) } else { "linear".into() };
             let angle = if g.radial { 0. } else { ((90. - g.angle as f64) % 360. + 360.) % 360. };
-            let mut d = format!("draw:style=\"{style}\" draw:start-color=\"{}\" draw:end-color=\"{}\" draw:start-intensity=\"100%\" draw:end-intensity=\"100%\" draw:angle=\"{}deg\" draw:border=\"0%\">", hex(begin.rgb), hex(end.rgb), angle.round());
+            let mut d = format!("draw:style=\"{style}\" draw:start-color=\"{}\" draw:end-color=\"{}\" draw:start-intensity=\"100%\" draw:end-intensity=\"100%\" draw:angle=\"{}deg\" draw:border=\"0%\">", hex(begin.rgb), hex(end.rgb), (angle * 10.).round() / 10.);
             for (p, c) in &stops {
                 let _ = write!(d, "<loext:gradient-stop svg:offset=\"{}\" loext:color-type=\"rgb\" loext:color-value=\"{}\"/>", p.clamp(0., 1.), hex(c.rgb));
             }

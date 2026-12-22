@@ -555,7 +555,8 @@ fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
             }
             x.raw("</a:gsLst>");
             if g.radial {
-                x.raw("<a:path path=\"circle\"><a:fillToRect l=\"50000\" t=\"50000\" r=\"50000\" b=\"50000\"/></a:path>");
+                let (l, t) = ((g.center.0.clamp(0., 1.) * 100_000.).round() as i64, (g.center.1.clamp(0., 1.) * 100_000.).round() as i64);
+                let _ = write!(x.0, "<a:path path=\"circle\"><a:fillToRect l=\"{l}\" t=\"{t}\" r=\"{}\" b=\"{}\"/></a:path>", 100_000 - l, 100_000 - t);
             } else {
                 let _ = write!(x.0, "<a:lin ang=\"{}\" scaled=\"0\"/>", ((g.angle as f64 % 360. + 360.) % 360. * 60_000.).round() as i64);
             }

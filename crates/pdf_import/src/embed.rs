@@ -22,7 +22,7 @@ pub const ANY: u16 = u16::MAX - 1;
 /// Above and below the baseline and between lines, in ems: the same for all, so that a line of
 /// several fonts is as high as one of any.
 pub const ASCENT: f32 = 0.905;
-const DESCENT: f32 = 0.212;
+pub const DESCENT: f32 = 0.212;
 const GAP: f32 = 0.033;
 
 /// Fonts made for one drawing.

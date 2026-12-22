@@ -1596,14 +1596,15 @@ fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
         "axial" => {
             let mut v: Vec<(f32, Color)> = stops.iter().map(|(p, c)| (p / 2., *c)).collect();
             v.extend(stops.iter().rev().map(|(p, c)| (1. - p / 2., *c)));
-            Gradient { stops: v, angle: angle as f32, radial: false }
+            Gradient { stops: v, angle: angle as f32, radial: false, center: (0.5, 0.5) }
         }
         "radial" | "ellipsoid" | "square" | "rectangular" => {
             // In ODF the start colour is on the outside; in OOXML the first stop is the centre.
             let v = stops.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
-            Gradient { stops: v, angle: 0., radial: true }
+            let at = |k: &str| g.attr(k).and_then(pct).map_or(0.5, |p| (p / 100.).clamp(0., 1.));
+            Gradient { stops: v, angle: 0., radial: true, center: (at("draw:cx"), at("draw:cy")) }
         }
-        _ => Gradient { stops, angle: angle as f32, radial: false },
+        _ => Gradient { stops, angle: angle as f32, radial: false, center: (0.5, 0.5) },
     }
 }
 

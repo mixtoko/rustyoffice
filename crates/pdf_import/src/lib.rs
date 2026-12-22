@@ -5,6 +5,8 @@
 //! The file is untrusted: sizes, counts, nesting and decompression are bounded, nothing panics
 //! and nothing is fetched. The text uses the fonts of the file, which go in the drawing
 //! (`embed`), or installed ones chosen by name and flags.
+mod bilevel;
+mod clip;
 mod cmap;
 mod color;
 mod content;
@@ -15,6 +17,7 @@ mod font;
 mod image;
 mod object;
 mod odg;
+mod shade;
 mod tables;
 mod text;
 
@@ -284,7 +287,7 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         let (items, notes) = doc.items(i, &embed);
         for n in notes {
             warn(match n {
-                "gradients become plain colours" => "los degradados y tramas del PDF se convierten en colores lisos",
+                "gradients become plain colours" => "algunos degradados y tramas del PDF se convierten en colores lisos",
                 "too many objects" => "una página del PDF tiene demasiados objetos: se han dejado algunos fuera",
                 "too much work" => TOO_MUCH,
                 _ => "una parte del contenido del PDF no se ha podido leer",
@@ -316,5 +319,7 @@ pub fn to_odg(data: Vec<u8>, password: Option<&str>, opts: &Options) -> Result<C
 
 #[doc(hidden)]
 pub mod hostile;
+#[cfg(test)]
+mod look_tests;
 #[cfg(test)]
 mod tests;

@@ -46,6 +46,8 @@ pub struct Gradient {
     /// Direction it advances, as in OOXML: 0 from left to right, 90 from top to bottom.
     pub angle: f32,
     pub radial: bool,
+    /// Centre of a radial one, in fractions of the shape.
+    pub center: (f32, f32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

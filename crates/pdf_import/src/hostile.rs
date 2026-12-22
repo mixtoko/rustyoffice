@@ -239,6 +239,117 @@ pub fn tint_images(images: usize, side: usize) -> Vec<u8> {
     page("0 0 612 792", &format!("/XObject<<{names}>>"), content.as_bytes(), more)
 }
 
+/// A font of squares, each as big as its number says: `a`, `b`... and the last one for nothing.
+pub fn squares(glyphs: u16) -> Vec<u8> {
+    let p = |x, y| fontfile::Point { x, y, on: true };
+    let mut f = fontfile::NewFont { family: "Squares".into(), units: 1000, ascent: 0.9, descent: 0.2, ..Default::default() };
+    for g in 0..glyphs {
+        let side = 200. + g as f32;
+        f.glyphs.push((fontfile::Outline { contours: vec![vec![p(0., 0.), p(0., side), p(side, side), p(side, 0.)]] }, 0.5 + g as f32 / 1000.));
+        if g > 0 && g + 1 < glyphs {
+            f.chars.insert(96 + g as u32, g);
+        }
+    }
+    f.build().unwrap_or_default()
+}
+
+/// A page with an embedded font used with one byte and with two per letter; `font` is the
+/// program and `key` where it goes (`FontFile`, `FontFile2` or `FontFile3` with its kind).
+pub fn embedded_font(font: &[u8], key: &str, kind: &str, content: &[u8]) -> Vec<u8> {
+    let cmap = b"1 begincodespacerange <0000> <FFFF> endcodespacerange 2 beginbfchar <0001> <0041> <0002> <00660069> endbfchar";
+    let widths = "600 ".repeat(30);
+    page("0 0 612 792", "/Font<</F 5 0 R/G 8 0 R>>", content, vec![
+        format!("<</Type/Font/Subtype/TrueType/BaseFont/ABCDEF+Squares/FirstChar 97/Widths[{widths}]/Encoding/WinAnsiEncoding/FontDescriptor 6 0 R>>").into_bytes(),
+        format!("<</Type/FontDescriptor/FontName/ABCDEF+Squares/Flags 32/{key} 7 0 R>>").into_bytes(),
+        stream(&format!("{kind}/Filter/FlateDecode"), &zlib(font)),
+        b"<</Type/Font/Subtype/Type0/BaseFont/GHIJKL+Squares/Encoding/Identity-H/DescendantFonts[9 0 R]/ToUnicode 10 0 R>>".to_vec(),
+        b"<</Type/Font/Subtype/CIDFontType2/BaseFont/GHIJKL+Squares/CIDToGIDMap/Identity/DW 600/FontDescriptor 6 0 R>>".to_vec(),
+        stream("", cmap),
+    ])
+}
+
+/// Many fonts, each with every one of its letters used.
+pub fn many_fonts(fonts: usize) -> Vec<u8> {
+    let file = squares(200);
+    let names: String = (0..fonts).map(|k| format!("/F{k} {} 0 R", 6 + 2 * k)).collect();
+    let letters: String = (97..122u8).map(|c| c as char).collect();
+    let content: String = (0..fonts).map(|k| format!("BT /F{k} 9 Tf 20 {} Td ({letters}) Tj ET\n", k % 700)).collect();
+    let mut more = vec![stream("/Filter/FlateDecode", &zlib(&file))];
+    for k in 0..fonts {
+        more.push(format!("<</Type/Font/Subtype/TrueType/BaseFont/AAAAAA+S{k}/FirstChar 97/Encoding/WinAnsiEncoding/FontDescriptor {} 0 R>>", 7 + 2 * k).into_bytes());
+        more.push(format!("<</Type/FontDescriptor/FontName/AAAAAA+S{k}/Flags 32/FontFile2 5 0 R>>").into_bytes());
+    }
+    page("0 0 612 792", &format!("/Font<<{names}>>"), content.as_bytes(), more)
+}
+
+/// `n` clipping paths with many crossings, one inside another, and shapes through them.
+pub fn clips(n: usize, points: usize) -> Vec<u8> {
+    let mut c = String::new();
+    for k in 0..n {
+        for i in 0..points {
+            // A star that jumps across: every line crosses most of the others.
+            let a = (i * (points / 2)) as f64 / points as f64 * std::f64::consts::TAU + k as f64;
+            c.push_str(&format!("{:.2} {:.2} {} ", 300. + 250. * a.cos(), 400. + 250. * a.sin(), if i == 0 { "m" } else { "l" }));
+        }
+        c.push_str(if k % 2 == 0 { "h W* n\n" } else { "h W n\n" });
+        c.push_str("q 0.5 g 100 100 400 500 re f 5 w 0 0 m 600 700 l S Q\n");
+        if k % 8 == 7 {
+            c.push_str("Q q\n");
+        }
+    }
+    page("0 0 612 792", "", format!("q {c}").as_bytes(), vec![])
+}
+
+/// A pattern whose cell is filled with itself and with gradients, and gradients of odd numbers.
+pub fn patterns() -> Vec<u8> {
+    let f = "/Function<</FunctionType 2/Domain[0 1]/C0[1 0 0]/C1[0 0 1]/N 1>>";
+    page(
+        "0 0 612 792",
+        "/Pattern<</P 5 0 R/Q 6 0 R/R 7 0 R>>/Shading<</S 8 0 R/T 9 0 R>>",
+        b"/Pattern cs /P scn 0 0 612 792 re f /Q scn 50 50 200 200 re f /R scn 300 50 200 200 re B q 100 300 200 200 re W n /S sh Q q 1 0.5 -0.5 1 200 200 cm 100 300 m 200 500 l 300 300 l h W n /T sh Q",
+        vec![
+            stream("/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 40 40]/XStep 40/YStep 40/Resources<</Pattern<</P 5 0 R/Q 6 0 R>>>>", b"/Pattern cs /P scn 0 0 40 40 re f /Q scn 5 5 m 20 30 l 30 5 l f"),
+            format!("<</PatternType 2/Matrix[1 0 0 1 50 50]/Shading<</ShadingType 2/ColorSpace/DeviceRGB/Coords[0 0 100 100]{f}>>>>").into_bytes(),
+            format!("<</PatternType 2/Matrix[1e-9 0 0 1e9 0 0]/Shading<</ShadingType 3/ColorSpace/DeviceRGB/Coords[0 0 1e30 0 0 -5]/Extend[true false]{f}>>>>").into_bytes(),
+            format!("<</ShadingType 3/ColorSpace/DeviceRGB/Coords[200 400 0 200 400 80]/Extend[false false]{f}>>").into_bytes(),
+            format!("<</ShadingType 2/ColorSpace/DeviceRGB/Coords[100 300 100 300]/Extend[true true]{f}>>").into_bytes(),
+        ],
+    )
+}
+
+/// Scans: fax in its three kinds and JBIG2, with data that means little or a lot of work.
+pub fn scans(images: usize, side: usize) -> Vec<u8> {
+    let names: String = (0..images).map(|k| format!("/I{k} {} 0 R", 6 + k)).collect();
+    let content: String = (0..images).map(|k| format!("q 600 0 0 600 0 0 cm /I{k} Do Q\n")).collect();
+    // The page and a generic region drawn over it again and again.
+    let be = |v: u32| v.to_be_bytes();
+    let region = |n: u32, w: u32, h: u32| {
+        let data = [0x55u8, 0xAA, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xFF, 0xAC];
+        let mut b = [&be(n)[..], &[38, 0, 1], &be(18 + 8 + data.len() as u32)].concat();
+        b.extend([&be(w)[..], &be(h), &be(0), &be(0), &[2, 0, 3, 255, 253, 255, 2, 254, 254, 254]].concat());
+        b.extend(data);
+        b
+    };
+    let mut jbig2 = [&be(0)[..], &[48, 0, 1], &be(19), &be(side as u32), &be(side as u32), &be(0), &be(0), &[0, 0, 0]].concat();
+    for n in 0..200 {
+        jbig2.extend(region(n + 1, side as u32, side as u32));
+    }
+    let mut more = vec![stream("", &region(1, 64, 64))];
+    for k in 0..images {
+        let mut fax = vec![0u8; side / 4 + 16];
+        fax.iter_mut().enumerate().for_each(|(i, x)| *x = if k % 2 == 0 { 0xFF } else { (i * 73 + k) as u8 });
+        let head = format!("/Type/XObject/Subtype/Image/Width {side}/Height {side}/BitsPerComponent 1/ColorSpace/DeviceGray");
+        more.push(match k % 4 {
+            3 => stream(&format!("{head}/Filter/JBIG2Decode/DecodeParms<</JBIG2Globals 5 0 R>>"), &jbig2),
+            t => stream(&format!("{head}/Filter/CCITTFaxDecode/DecodeParms<</K {}/Columns {side}/BlackIs1 true>>", t as i32 - 1), &fax),
+        });
+    }
+    page("0 0 612 792", &format!("/XObject<<{names}>>"), content.as_bytes(), more)
+}
+
+/// Text for [`embedded_font`]: letters, a joined pair and one with no meaning.
+pub const EMBEDDED: &[u8] = b"BT /F 20 Tf 72 700 Td (abc abc) Tj /G 20 Tf 0 -40 Td <00010002001D> Tj ET";
+
 /// All of them, as the fuzzer's seeds (in sizes that keep it fast).
 pub fn all() -> Vec<Vec<u8>> {
     vec![
@@ -260,5 +371,10 @@ pub fn all() -> Vec<Vec<u8>> {
         many_forms(400, 20_000),
         many_trailers(4, 5000),
         tint_images(4, 1000),
+        embedded_font(&squares(30), "FontFile2", "", EMBEDDED),
+        many_fonts(30),
+        clips(16, 41),
+        patterns(),
+        scans(8, 800),
     ]
 }
