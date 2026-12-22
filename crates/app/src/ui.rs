@@ -2,6 +2,7 @@
 mod file;
 mod help;
 mod bar;
+mod note;
 mod picker;
 mod keys;
 mod letters;
@@ -1339,7 +1340,7 @@ impl App {
             } else {
                 x += self.button(o, "Ver con LibreOffice", x, y, h, Action::Libreoffice, t) + 8.;
                 if let Some(s) = note {
-                    self.clipped(o, &crate::lang::message(&s), x, y + h / 2., (end - x - 130.).max(0.), SIZE, t.muted);
+                    self.paint_note(o, &crate::lang::message(&s), [x, y, (end - x - 130.).max(0.), h], t);
                 }
             }
         }
@@ -2423,6 +2424,10 @@ impl App {
                 self.sheet_options(i, &mut v);
                 v.extend([rule(), op("Eliminar hoja", "", Action::RemoveSheet(i))]);
                 self.open_menu(x, y, v);
+            }
+            // A comment in the margin has the same menu with either button.
+            Some(a @ Action::Writer(writer::Extra::Balloon(_))) => {
+                self.make(a);
             }
             None if inside(self.content, x, y) => {
                 if !self.object_menu(x, y) && !self.word_menu(x, y) {
