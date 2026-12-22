@@ -22,6 +22,8 @@ pub enum Target {
     Binary,
     /// WMF, EMF and EMF+ pictures, played to commands and painted.
     Metafile,
+    /// Photos and other pictures as they are put in a document: EXIF orientation, turned upright.
+    Picture,
     /// The charts of ODS, ODT and ODP and of their Office counterparts, converted there and back.
     Odf,
     /// Plain text, Markdown and web pages, read as documents and written back.
@@ -35,7 +37,7 @@ pub enum Target {
     Typing,
 }
 
-pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf, Target::Pdf, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
+pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Odf, Target::Pdf, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -47,6 +49,7 @@ impl Target {
             Target::Docx => "docx",
             Target::Binary => "binary",
             Target::Metafile => "metafile",
+            Target::Picture => "picture",
             Target::Odf => "odf",
             Target::Plain => "plain",
             Target::Pdf => "pdf",
@@ -77,6 +80,7 @@ impl Target {
             Target::Docx => seeds::docx(),
             Target::Binary => seeds::binary(),
             Target::Metafile => seeds::metafiles(),
+            Target::Picture => seeds::pictures(),
             Target::Odf => seeds::charts(),
             Target::Plain => seeds::plain(),
             Target::Pdf => seeds::pdf(),
@@ -327,7 +331,7 @@ impl Target {
                 "textButtonPour",
                 "val -99999999999",
             ],
-            Target::Binary | Target::Metafile => &[],
+            Target::Binary | Target::Metafile | Target::Picture => &[],
             Target::Pdf => &[
                 " 0 R", " 99999 0 R", " obj ", "endobj", "stream\n", "\nendstream", "xref\n0 1\n0000000000 65535 f \n", "trailer", "startxref\n0\n", "/Prev 0",
                 "<<", ">>", "[", "]", "(", ")", "<", ">", "\\", "/Length 0", "/Length -1", "/Length 99999999", "/Filter/FlateDecode", "/Filter/LZWDecode",
@@ -494,6 +498,7 @@ impl Runner {
             Target::Docx => self.docx(b),
             Target::Binary => self.binary(b),
             Target::Metafile => self.metafile(b),
+            Target::Picture => picture(b),
             Target::Odf => odf(b),
             Target::Plain => plain(b),
             Target::Pdf => self.pdf(b),
@@ -694,6 +699,27 @@ fn signatures(b: &[u8]) -> bool {
             false
         }
     }
+}
+
+/// What inserting a picture does with it, and then drawing it.
+fn picture(b: &[u8]) -> bool {
+    use render::{image_read, orientation};
+    let Some((w, h)) = image_read::dimensions(b) else { return false };
+    let _ = image_read::color_type(b);
+    if w as u64 * h as u64 > render::canvas::MAX_PIXELS {
+        return true;
+    }
+    let o = orientation::of(b);
+    let r = orientation::upright(b.to_vec());
+    if r != b {
+        assert_eq!(orientation::of(&r), 1, "it would be turned again");
+        let size = image_read::dimensions(&r).expect("a turned picture is read");
+        assert_eq!(size, if o > 4 { (h, w) } else { (w, h) });
+        assert!(image_read::decode(&r).is_some(), "a turned picture is decoded");
+    } else {
+        let _ = image_read::decode(b);
+    }
+    true
 }
 
 fn encryption(b: &[u8]) -> bool {

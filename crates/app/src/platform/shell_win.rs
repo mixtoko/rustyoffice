@@ -25,6 +25,19 @@ extern "system" {
     fn CoUninitialize();
 }
 
+#[cfg_attr(windows, link(name = "user32"))]
+extern "system" {
+    fn GetCursorPos(p: *mut [i32; 2]) -> i32;
+    fn ScreenToClient(window: *mut c_void, p: *mut [i32; 2]) -> i32;
+}
+/// Where the pointer is in a window of this program, in pixels.
+pub fn pointer_in(window: *mut c_void) -> Option<(f64, f64)> {
+    let mut p = [0i32; 2];
+    // SAFETY: `p` is as a POINT, two 32-bit integers; a window that no longer exists only fails.
+    let done = unsafe { GetCursorPos(&mut p) != 0 && ScreenToClient(window, &mut p) != 0 };
+    done.then_some((p[0] as f64, p[1] as f64))
+}
+
 /// Name of the app a document belongs to, the one its windows and shortcuts carry.
 fn app_id(p: &Path) -> String {
     format!("RustyOffice.{}", crate::component::Component::from_path(p).unwrap_or(crate::component::Component::Writer).id())

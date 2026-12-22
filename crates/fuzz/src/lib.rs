@@ -127,6 +127,10 @@ mod tests {
         quick(Target::Metafile, 300);
     }
     #[test]
+    fn picture() {
+        quick(Target::Picture, 300);
+    }
+    #[test]
     fn pdf() {
         quick(Target::Pdf, 300);
     }

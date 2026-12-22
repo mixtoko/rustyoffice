@@ -28,9 +28,16 @@ fn is_text(f: &ShapeView) -> bool {
     f.text.is_some() && f.placeholder.as_deref().is_some_and(|k| !matches!(k, "dt" | "ftr" | "sldNum" | "hdr"))
 }
 
+/// The box with its centre on a point, without leaving the page if it fits in it.
+pub(in crate::ui) fn centred([_, _, w, h]: [f32; 4], (x, y): (f32, f32), (pw, ph): (f32, f32)) -> [f32; 4] {
+    let within = |p: f32, side: f32, page: f32| if side <= page { (p - side / 2.).clamp(0., page - side) } else { p - side / 2. };
+    [within(x, w, pw), within(y, h, ph), w, h]
+}
+
 impl SlidesView {
-    /// The empty placeholder that takes an object: the one selected or the first one.
-    fn object_place(&self) -> Option<(u32, [f32; 4])> {
+    /// The empty placeholder that takes an object: the one selected or the first one; dropped on
+    /// a point, only what is there.
+    fn object_place(&self, at: Option<(f32, f32)>) -> Option<(u32, [f32; 4])> {
         if self.in_master() || self.in_group() {
             return None;
         }
@@ -40,17 +47,31 @@ impl SlidesView {
             is_empty(f) && f.rotation == 0. && (matches!(kind, "obj" | "pic" | "tbl" | "chart" | "media" | "clipArt" | "dgm") || kind == "body" && f.bbox[3] > 150.)
         };
         let v = self.shapes();
+        if let Some((x, y)) = at {
+            return v.iter().rev().filter(takes).find(|f| inside(f.bbox, x, y)).map(|f| (f.id, f.bbox));
+        }
         v.iter().filter(takes).find(|f| self.sel.contains(&f.id)).or_else(|| v.iter().find(takes)).map(|f| (f.id, f.bbox))
     }
     /// Inserts what `put` makes, in an empty placeholder if there is one, as one step to undo, and selects it.
     pub(in crate::ui) fn insert_object(&mut self, f: &mut Fonts, fit: Fit, put: impl FnOnce(&mut Editor, usize, &mut Fonts) -> Result<u32, String>) -> Result<u32, String> {
+        self.insert_object_at(f, fit, None, put)
+    }
+    /// The same, centred on a point of the slide if it is given.
+    pub(in crate::ui) fn insert_object_at(&mut self, f: &mut Fonts, fit: Fit, at: Option<(f32, f32)>, put: impl FnOnce(&mut Editor, usize, &mut Fonts) -> Result<u32, String>) -> Result<u32, String> {
         self.leave_text();
         self.ensure(f);
-        let (place, i) = (self.object_place(), self.current);
+        let (place, i) = (self.object_place(at), self.current);
+        let page = self.sizes();
         let e = self.editor.as_mut().ok_or("no se puede editar")?;
         let id = e.group(|e| {
             let id = put(e, i, f)?;
-            let Some((old, [x, y, w, h])) = place else { return Ok(id) };
+            let Some((old, [x, y, w, h])) = place else {
+                if let Some(at) = at {
+                    let c = e.draw(i, f)?.1.iter().find(|s| s.id == id).map(|s| s.bbox).ok_or("no se puede editar")?;
+                    e.set_boxes(i, &[(id, centred(c, at, page))])?;
+                }
+                return Ok(id);
+            };
             let c = match fit {
                 Fit::Natural(a, b) => {
                     let k = (w / a).min(h / b).min(1.);

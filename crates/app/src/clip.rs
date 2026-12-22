@@ -161,15 +161,17 @@ impl Source for Memory {
     }
 }
 
-/// PNG, JPEG, GIF and BMP go in as they are; WebP and TIFF become PNG.
+/// PNG, JPEG, GIF and BMP go in as they are; WebP and TIFF become PNG. Photos taken with the
+/// camera on its side are left upright: in a document nobody looks at what their EXIF data says.
 pub fn insertable_image(b: Vec<u8>) -> Option<Vec<u8>> {
     if b.is_empty() || b.len() > MAX_READ {
         return None;
     }
     if render::image_size(&b).is_some() {
-        return Some(b);
+        return Some(render::orientation::upright(b));
     }
-    to_png(&b)
+    let png = to_png(&b)?;
+    render::orientation::turned(png, render::orientation::of(&b))
 }
 /// Any image the app reads, as PNG (what every program takes).
 pub fn to_png(b: &[u8]) -> Option<Vec<u8>> {
