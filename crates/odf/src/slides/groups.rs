@@ -41,6 +41,16 @@ fn each(v: &mut [Shape], center: (f64, f64), g: &Rect) {
     }
 }
 
+/// OOXML flips a shape and then turns it. LibreOffice mirrors the shape already turned, so with
+/// one flip the turn goes the other way.
+pub(super) fn mirrored_turn(rot: f64, mirrored: bool) -> f64 {
+    if mirrored && rot != 0. {
+        (-rot).rem_euclid(360.)
+    } else {
+        rot
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -58,5 +68,36 @@ mod tests {
         let Kind::Group(w) = &v[1].kind else { panic!() };
         assert_eq!((w[0].bbox.x, w[0].bbox.y), (145, 55));
         assert_eq!((v[1].bbox.x, v[1].bbox.y), (145, 55));
+    }
+
+    #[test]
+    fn a_flipped_shape_turns_as_in_libreoffice() {
+        let b = [100., 100., 200., 100.];
+        let mut e = presentation::edit::Editor::blank();
+        let id = e.insert_shape(0, 0, b).unwrap();
+        e.rotate_shapes(0, &[(id, b, 30.)]).unwrap();
+        // ODF counts against the clock.
+        for flip in [false, true] {
+            if flip {
+                e.flip_shapes(0, &[id], true).unwrap();
+                e.rotate_shapes(0, &[(id, b, 30.)]).unwrap();
+            }
+            let pptx = e.bytes().unwrap();
+            let mirrored = super::super::tests::pptx_model(&pptx).slides[0].shapes.last().unwrap().bbox.fh;
+            let odp = crate::slides::from_pptx(&pptx).unwrap().bytes;
+            let written = std::cell::Cell::new(0.);
+            super::super::tests::relayout(&odp, &|n, s| {
+                if n == "content.xml" {
+                    let at = s.find("rotate (").unwrap() + 8;
+                    written.set(s[at..].split(')').next().unwrap().parse::<f64>().unwrap().to_degrees().rem_euclid(360.));
+                }
+                s
+            });
+            let turn: f64 = if mirrored { 30. } else { -30. };
+            assert!((written.get() - turn.rem_euclid(360.)).abs() < 0.01, "{} {turn}", written.get());
+            let back = super::super::tests::pptx_model(&crate::slides::to_pptx(&odp).unwrap().bytes);
+            let a = back.slides[0].shapes.last().unwrap().bbox;
+            assert!((a.rot - 30.).abs() < 0.01 && a.fh == mirrored, "{} {}", a.rot, a.fh);
+        }
     }
 }

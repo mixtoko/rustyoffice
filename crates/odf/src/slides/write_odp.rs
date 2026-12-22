@@ -1047,7 +1047,8 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 let _ = write!(o, "</draw:text-box>{listener}{description}</draw:frame>");
                 return;
             }
-            let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{est}\"{layer}{}>{listener}", position(&f.bbox));
+            let turn = super::groups::mirrored_turn(f.bbox.rot, f.bbox.fh != f.bbox.fv);
+            let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{est}\"{layer}{}>{listener}", position(&Rect { rot: turn, ..f.bbox }));
             paragraphs(o, &t.paragraphs, ctx, false, &[]);
             o.push_str(&odf_geometry(f));
             let _ = write!(o, "{description}</draw:custom-shape>");
