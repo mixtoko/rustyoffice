@@ -54,12 +54,37 @@ impl Personal {
         self.words.insert(w.to_string());
         let Some(path) = self.path.clone() else { return Ok(()) };
         // In case another window added something in the meantime.
-        let mut every: Vec<String> = read(&path).into_iter().chain(self.words.iter().cloned()).collect();
+        let every = read(&path).into_iter().chain(self.words.iter().cloned()).collect();
+        self.save(&path, every)
+    }
+    /// Takes a word out and saves, in one go too.
+    pub fn remove(&mut self, w: &str) -> Result<(), String> {
+        let Some(path) = self.path.clone() else {
+            self.words.remove(w);
+            return Ok(());
+        };
+        // A file that cannot be read whole is not written over with less.
+        match std::fs::metadata(&path) {
+            Ok(m) if m.len() > MAX_BYTES || std::fs::File::open(&path).is_err() => return Err("no se ha podido leer el diccionario personal".into()),
+            _ => {}
+        }
+        // What is in the file counts: another window may have added or taken out others.
+        let mut every = read(&path);
+        every.remove(w);
+        self.save(&path, every.into_iter().collect())
+    }
+    /// All of them, in alphabetical order.
+    pub fn words(&self) -> Vec<String> {
+        let mut v: Vec<(String, &String)> = self.words.iter().map(|w| (w.to_lowercase(), w)).collect();
+        v.sort_unstable();
+        v.into_iter().map(|x| x.1.clone()).collect()
+    }
+    fn save(&mut self, path: &PathBuf, mut every: Vec<String>) -> Result<(), String> {
         every.sort_unstable();
         every.dedup();
         let mut text = every.join("\n");
         text.push('\n');
-        write(&path, text.as_bytes()).map_err(|e| format!("no se ha podido guardar el diccionario personal: {e}"))?;
+        write(path, text.as_bytes()).map_err(|e| format!("no se ha podido guardar el diccionario personal: {e}"))?;
         self.words = every.into_iter().collect();
         Ok(())
     }

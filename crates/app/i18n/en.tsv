@@ -3841,3 +3841,21 @@ Series con opciones…	Series with Options…
 Tipo de conector	Connector Type
 Insertar tabla	Insert Table
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	The formula depends on its own cell (circular reference) and cannot be calculated
+el nombre de esa plantilla no se puede guardar	the name of that template cannot be saved
+Todos los documentos abiertos	All open documents
+Empieza en blanco: no se ha podido usar su plantilla ({})	Started blank: its template could not be used ({})
+En blanco	Blank
+Los nuevos empiezan con	New ones start with
+es de otra aplicación	it belongs to another application
+A su tamaño	At its own size
+Cartel	Poster
+Marcas de corte	Crop marks
+Solape	Overlap
+{} hojas a lo ancho	{} sheets across
+Palabras añadidas…	Added Words…
+No has añadido ninguna palabra.	You have not added any words.
+Palabras añadidas	Added Words
+Quitada: {}	Removed: {}
+Quitar la palabra	Remove Word
+Se añaden con el botón derecho sobre una palabra subrayada.	Right-click an underlined word to add it.
+Se dan por buenas en todos los idiomas	Accepted in every language

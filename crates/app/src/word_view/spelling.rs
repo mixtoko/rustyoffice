@@ -311,6 +311,16 @@ impl SpellService {
         self.version += 1;
         r
     }
+    /// The words of the personal dictionary, in order, with what other windows added.
+    pub fn own_words(&mut self) -> Vec<String> {
+        self.personal_requested = true;
+        self.personal.insert(Personal::load(personal_dict_path())).words()
+    }
+    pub fn remove_word(&mut self, w: &str) -> Result<(), String> {
+        let r = self.personal.get_or_insert_with(|| Personal::load(personal_dict_path())).remove(w);
+        self.version += 1;
+        r
+    }
     pub fn cached_suggestions(&mut self, code: &str, w: &str) -> Option<Vec<String>> {
         self.collect();
         self.suggested.get(&sugg_key(code, w)).cloned()
