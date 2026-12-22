@@ -841,7 +841,9 @@ el PDF está dañado: {}	il PDF è danneggiato: {}
 el PDF está protegido con contraseña	il PDF è protetto da password
 el PDF usa algo que no se puede leer: {}	il PDF usa qualcosa che non si può leggere: {}
 las páginas del PDF de otro tamaño toman el de la primera	le pagine del PDF di un’altra dimensione prendono quella della prima
-los degradados y tramas del PDF se convierten en colores lisos	le sfumature e i motivi del PDF diventano colori pieni
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	alcune lettere del PDF sono mostrate con un carattere installato invece del loro
+algunos degradados y tramas del PDF se convierten en colores lisos	alcune sfumature e alcuni motivi del PDF diventano colori pieni
+algunos recortes del PDF son aproximados	alcuni ritagli del PDF sono approssimativi
 no es un archivo PDF	non è un file PDF
 una parte del contenido del PDF no se ha podido leer	una parte del contenuto del PDF non è stata letta
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	una pagina del PDF ha troppi oggetti: alcuni sono stati esclusi
@@ -949,3 +951,4 @@ escribe el texto que hay que censurar	scrivi il testo da oscurare
 selecciona lo que hay que censurar	seleziona ciò che va oscurato
 no hay nada marcado para censurar	non c’è nulla contrassegnato da oscurare
 ese texto no está en el documento	quel testo non è nel documento
+la tabla no cabe en una diapositiva	la tabella non entra in una diapositiva

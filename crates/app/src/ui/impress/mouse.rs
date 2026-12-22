@@ -559,7 +559,7 @@ impl App {
         }
     }
     /// Layout for a new slide after the current one: after the title slide, the content one.
-    fn next_layout(&mut self) -> u8 {
+    pub(super) fn next_layout(&mut self) -> u8 {
         let Some((v, _)) = self.slides_view() else { return 0 };
         let i = v.current;
         let Some(e) = &mut v.editor else { return 1 };
@@ -619,7 +619,16 @@ impl App {
                 _ => {}
             }
         }
+        if k == Key::Enter && m.ctrl && !m.alt && !m.shift {
+            self.next_text();
+            return true;
+        }
         let (v, _) = self.slides_view().expect("vista");
+        // The slides turn whatever is selected.
+        if matches!(k, Key::PageUp | Key::PageDown) && !m.ctrl && !m.alt && !m.shift {
+            v.leave_text();
+            v.sel.clear();
+        }
         if v.text.is_some() {
             return self.text_key(k, m, text);
         }
@@ -665,10 +674,7 @@ impl App {
                 }
                 Key::Char(_) if !m.ctrl && !m.alt => {
                     let Some(id) = v.sel.first().copied().filter(|_| v.sel.len() == 1) else { return true };
-                    let i = v.current;
-                    let Some(tv) = v.shape(id).and_then(|f| f.text.clone()) else { return true };
-                    let end = v.editor.as_mut().map(|e| e.text_end(i, tv.body)).unwrap_or_default();
-                    v.write_to(id, None, end);
+                    self.type_in(id);
                     return self.text_key(k, m, text);
                 }
                 _ => return false,
@@ -701,6 +707,11 @@ impl App {
                 }
             }
             Key::Tab => {
+                // The shapes of a file just opened are not known until it is prepared to be changed.
+                if let Err(e) = self.prepare_slides() {
+                    self.notify(e);
+                    return true;
+                }
                 let f = &mut self.fonts;
                 let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
                 v.ensure(f);
@@ -709,6 +720,7 @@ impl App {
                     v.sel = vec![x.id];
                 }
             }
+            Key::Char(c) if c != ' ' && !m.ctrl && !m.alt && !v.panel_focus && text.is_some() => return self.type_in_empty() && self.text_key(k, m, text),
             _ => return false,
         }
         true
@@ -845,6 +857,10 @@ impl App {
                 };
                 self.in_text(|e, i, t| e.delete_text(i, t.shape, t.body, d, h));
             }
+            Key::Enter if m.shift => self.in_text(|e, i, t| {
+                let (a, b) = t.range();
+                e.line_break(i, t.shape, t.body, a, b)
+            }),
             Key::Enter => self.in_text(|e, i, t| {
                 let (a, b) = t.range();
                 e.split(i, t.shape, t.body, a, b)

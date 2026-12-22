@@ -4,10 +4,18 @@ use super::*;
 use crate::word_view::spelling::{paint_in, misspelling_spans, Misspelling};
 use presentation::edit::BodyPos;
 
+/// The texts of a shape: its own, or those of the cells of a table.
+fn bodies(f: &ShapeView) -> impl Iterator<Item = &presentation::TextView> {
+    f.text.iter().chain(f.cells.iter().map(|c| &c.text))
+}
+
 impl SlidesView {
     /// Page position of a place in a shape's text: text index and byte.
     fn in_page(&self, page_idx: &Page, id: u32, p: BodyPos) -> Option<(usize, usize)> {
-        let tv = self.shape(id)?.text.as_ref()?;
+        // Of a table, the cell being written in.
+        let body = self.text.as_ref().filter(|t| t.shape == id).map(|t| t.body);
+        let f = self.shape(id)?;
+        let tv = bodies(f).find(|t| f.cells.is_empty() || Some(t.body) == body)?;
         let h = tv.checkpoints.iter().filter(|h| h.para == p.p && h.begin <= p.i && p.i <= h.end).last()?;
         if h.log.len() != h.shape.text.len() {
             return None;
@@ -18,8 +26,7 @@ impl SlidesView {
     /// Shape, text body and paragraph positions of a page position.
     fn in_shape(&self, page_idx: &Page, q: usize, byte: usize) -> Option<(u32, u32, BodyPos)> {
         let t = page_idx.texts.get(q)?;
-        for f in self.shapes() {
-            let Some(tv) = &f.text else { continue };
+        for (f, tv) in self.shapes().iter().flat_map(|f| bodies(f).map(move |t| (f, t))) {
             if let Some(h) = tv.checkpoints.iter().find(|h| Arc::ptr_eq(&h.shape, &t.shape)) {
                 if h.log.len() != h.shape.text.len() {
                     return None;
@@ -93,8 +100,8 @@ impl SlidesView {
 }
 
 /// After one shape was laid out again: its texts on the page, for the spell checker.
-pub(super) fn replace_texts(p: &mut Page, before: Option<&presentation::TextView>, new_ones: Vec<layout::PageText>) {
-    let old: Vec<&Arc<render::Shape>> = before.map(|t| t.checkpoints.iter().map(|h| &h.shape).collect()).unwrap_or_default();
+pub(super) fn replace_texts(p: &mut Page, before: &ShapeView, new_ones: Vec<layout::PageText>) {
+    let old: Vec<&Arc<render::Shape>> = bodies(before).flat_map(|t| t.checkpoints.iter().map(|h| &h.shape)).collect();
     let is_old = |t: &layout::PageText| old.iter().any(|v| Arc::ptr_eq(v, &t.shape));
     let position = p.texts.iter().position(is_old).unwrap_or(p.texts.len());
     p.texts.retain(|t| !is_old(t));

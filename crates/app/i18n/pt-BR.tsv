@@ -451,6 +451,7 @@ Patrón: {}	Mestre: {}
 Diseño: {}	Leiaute: {}
 Patrón	Mestre
 Este fondo en todas las diapositivas	Este plano de fundo em todos os slides
+Este fondo en todas las páginas	Este plano de fundo em todas as páginas
 Sin fondo propio	Sem plano de fundo próprio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto é feito nos slides: feche primeiro a exibição mestre
 No se ha puesto el fondo: {}	O plano de fundo não foi definido: {}
@@ -1008,3 +1009,4 @@ Cargar estilos de un archivo	Carregar estilos de um arquivo
 Censurar un texto	Ocultar um texto
 En un PDF normal se ve y se puede copiar.	Em um PDF normal ele aparece e pode ser copiado.
 Ir a la marca siguiente	Ir para a próxima marca
+las diapositivas elegidas están ocultas	os slides escolhidos estão ocultos

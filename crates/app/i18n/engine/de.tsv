@@ -841,7 +841,9 @@ el PDF está dañado: {}	das PDF ist beschädigt: {}
 el PDF está protegido con contraseña	das PDF ist mit einem Kennwort geschützt
 el PDF usa algo que no se puede leer: {}	das PDF verwendet etwas, das nicht gelesen werden kann: {}
 las páginas del PDF de otro tamaño toman el de la primera	PDF-Seiten anderer Größe übernehmen die Größe der ersten
-los degradados y tramas del PDF se convierten en colores lisos	Verläufe und Muster des PDF werden zu einfarbigen Flächen
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	einige Buchstaben des PDF werden mit einer installierten statt mit ihrer eigenen Schrift angezeigt
+algunos degradados y tramas del PDF se convierten en colores lisos	einige Verläufe und Muster des PDF werden zu einfarbigen Flächen
+algunos recortes del PDF son aproximados	einige Beschneidungen des PDF sind nur angenähert
 no es un archivo PDF	es ist keine PDF-Datei
 una parte del contenido del PDF no se ha podido leer	ein Teil des PDF-Inhalts konnte nicht gelesen werden
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	eine Seite des PDF hat zu viele Objekte: Einige wurden weggelassen
@@ -949,3 +951,4 @@ escribe el texto que hay que censurar	geben Sie den zu schwärzenden Text ein
 selecciona lo que hay que censurar	wählen Sie aus, was geschwärzt werden soll
 no hay nada marcado para censurar	es ist nichts zum Schwärzen markiert
 ese texto no está en el documento	dieser Text steht nicht im Dokument
+la tabla no cabe en una diapositiva	die Tabelle passt nicht auf eine Folie

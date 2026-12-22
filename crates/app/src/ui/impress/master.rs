@@ -337,7 +337,7 @@ impl App {
                 let mut v: Vec<bar::Choice> = BACKGROUNDS.iter().map(|(n, c)| op(format!("{}{}", if current == Some(*c) { "✓ " } else { "     " }, crate::lang::tr(n)), "", Action::Impress(Op::Master(OpP::Background(Some(*c)))))).collect();
                 v.extend([rule(), op("Imagen…", "", Action::Impress(Op::Master(OpP::BackgroundImage))), op("Sin fondo propio", "", Action::Impress(Op::Master(OpP::Background(None))))]);
                 if !self.slides().is_some_and(|v| v.in_master()) {
-                    v.extend([rule(), op("Este fondo en todas las diapositivas", "", Action::Impress(Op::Master(OpP::BackgroundAll)))]);
+                    v.extend([rule(), op(if self.is_current_drawing() { "Este fondo en todas las páginas" } else { "Este fondo en todas las diapositivas" }, "", Action::Impress(Op::Master(OpP::BackgroundAll)))]);
                 }
                 self.menu_op(Op::Master(OpP::BackgroundMenu), v);
             }
@@ -400,7 +400,8 @@ impl App {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_start(v.current, id, start));
             }
             OpP::Extra(n) => {
-                let v = TAIL_MENUS[TAIL_MENUS.len().saturating_sub(n as usize)..].iter().map(|(s, o)| op(*s, "", Action::Impress(*o))).collect();
+                let drawing = self.is_current_drawing();
+                let v = if drawing { self.drawing_bar_rest(n as usize) } else { TAIL_MENUS[TAIL_MENUS.len().saturating_sub(n as usize)..].iter().map(|(s, o)| op(*s, "", Action::Impress(*o))).collect() };
                 self.menu_op(Op::Master(o), v);
             }
             OpP::Theme(k) => {

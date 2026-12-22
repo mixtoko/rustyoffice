@@ -43,4 +43,35 @@ impl SlidesView {
         l.rect(p[0] * e, p[1] * e, p[2] * e, p[3] * e, t.line);
         l.rect((p[0] + 1.) * e, (p[1] + 1.) * e, (p[2] - 2.) * e, (p[3] - 2.) * e, 0xFFFFFF);
     }
+    /// Font and size of the notes on the screen: `size` in the panel, and in the page those of
+    /// the notes master, as they will be printed.
+    pub(super) fn notes_type(&mut self, size: f32) -> (String, f32) {
+        if self.extra.mode != Mode::NotesPage {
+            return ("Carlito".into(), size);
+        }
+        let look = self.notes_page();
+        let z = self.position.canvas[2] / look.size.0;
+        (look.font.unwrap_or_else(|| "Carlito".into()), (look.letters * z).max(7.))
+    }
+    /// What the page has around: the line of the slide, header, date, footer and number.
+    pub(super) fn notes_page_edges(&mut self, f: &mut Fonts, t: &Theme) -> Vec<Command> {
+        use crate::ui::imposition::{fit, notes_edges, scale_cmd, A4};
+        if self.extra.mode != Mode::NotesPage {
+            return vec![];
+        }
+        let look = self.notes_page();
+        let ((sw, sh), p) = (self.sizes(), self.position);
+        let mut o: Vec<Command> = render::frame(p.ox, p.oy, sw * p.k, sh * p.k, 1., t.line).into_iter().collect();
+        // They are placed on the paper, where the page of the master is centred.
+        let (kp, px, py) = fit(look.size, [0., 0., A4.0, A4.1]);
+        let z = p.canvas[2] / look.size.0 / kp;
+        for mut c in notes_edges(&look, self.current, f) {
+            scale_cmd(&mut c, z, p.canvas[0] - px * z, p.canvas[1] - py * z);
+            if let Command::Text { y, size, .. } = &mut c {
+                *y = y.clamp(p.canvas[1] + *size, p.canvas[1] + p.canvas[3] - *size / 2.);
+            }
+            o.push(c);
+        }
+        o
+    }
 }

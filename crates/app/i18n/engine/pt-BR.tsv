@@ -4,6 +4,7 @@ El archivo está dañado o no es válido: {}.	O arquivo está danificado ou não
 El archivo tiene contraseña o usa un formato antiguo con otra extensión.	O arquivo tem senha ou usa um formato antigo com outra extensão.
 El archivo tiene contraseña.	O arquivo tem senha.
 No se pudo leer el archivo: {}.	Não foi possível ler o arquivo: {}.
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	algumas letras do PDF aparecem com uma fonte instalada em vez da sua
 no tienes permiso	você não tem permissão
 no tienes permiso para escribir en esa carpeta	você não tem permissão para gravar nessa pasta
 el archivo es de solo lectura	o arquivo é somente leitura
@@ -468,3 +469,4 @@ escribe el texto del enlace	escreva o texto do link
 ese archivo no tiene estilos	esse arquivo não tem estilos
 ese archivo usa una variante de formato que aquí no se lee	esse arquivo usa uma variante de formato que não é lida aqui
 no hay nada que borrar	não há nada para excluir
+la tabla no cabe en una diapositiva	a tabela não cabe em um slide

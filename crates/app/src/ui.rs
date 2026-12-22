@@ -645,7 +645,9 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
     }
     let e = |e: ooxml::Error| e.to_string();
     let set_fonts = |warnings: &mut Vec<String>, f: &Fonts| {
-        warnings.extend(f.substituted.iter().map(|(a, b)| trf!("la fuente {} no está instalada: se usa {}", a, b)));
+        // LibreOffice names its own symbol fonts for every bullet: another one draws them the same.
+        let bullets = |n: &str| ["starsymbol", "starbats", "opensymbol"].iter().any(|s| n.eq_ignore_ascii_case(s));
+        warnings.extend(f.substituted.iter().filter(|(a, _)| !bullets(a)).map(|(a, b)| trf!("la fuente {} no está instalada: se usa {}", a, b)));
     };
     match class(path) {
         Class::Sheet => {
@@ -2620,6 +2622,10 @@ impl App {
         }
         if let Some(r) = self.layout_key(k, m, text) {
             return r;
+        }
+        // With nothing to make bold, Ctrl+N is a new document as in every other program.
+        if k == Key::Char('n') && m.ctrl && !m.alt && self.tabs.is_empty() {
+            return self.make(Action::NewCustom);
         }
         // What always applies.
         let bound = self.key_always(k, m);

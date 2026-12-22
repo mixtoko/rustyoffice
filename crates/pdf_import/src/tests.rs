@@ -19,7 +19,7 @@ pub(crate) fn assemble(objects: &[Vec<u8>], trailer: &str) -> Vec<u8> {
     b.extend_from_slice(format!("trailer\n<</Size {}{trailer}>>\nstartxref\n{x}\n%%EOF\n", objects.len() + 1).as_bytes());
     b
 }
-fn stream(dict: &str, data: &[u8]) -> Vec<u8> {
+pub(crate) fn stream(dict: &str, data: &[u8]) -> Vec<u8> {
     let mut v = format!("<<{dict}/Length {}>>\nstream\n", data.len()).into_bytes();
     v.extend_from_slice(data);
     v.extend_from_slice(b"\nendstream");
@@ -64,6 +64,12 @@ pub(crate) fn sample_objects() -> Vec<Vec<u8>> {
     ]
 }
 
+/// One page of 612 by 792 with this content.
+pub(crate) fn simple_pdf(content: &str) -> Vec<u8> {
+    let mut o = sample_objects();
+    o[3] = stream("", content.as_bytes());
+    assemble(&o, "/Root 1 0 R")
+}
 fn content_of(odg: &[u8]) -> String {
     part(odg, "content.xml")
 }
@@ -308,7 +314,7 @@ fn widths_of_a_cid_font_to_the_largest_integer() {
     let (d, _) = hostile("cid", crate::hostile::cid_widths(), 2.);
     let fonts = d.file.fonts.borrow();
     let mut g = vec![];
-    fonts.values().next().unwrap().1.glyphs(&[0, 1, 0, 2], &mut g);
+    fonts.values().next().unwrap().1.glyphs(&[0, 1, 0, 2], None, &mut g);
     let w: Vec<f64> = g.iter().map(|g| (g.width * 1000.).round()).collect();
     assert_eq!(w, [2., 3.]);
 }
@@ -323,7 +329,7 @@ fn a_long_to_unicode_is_cut() {
     let fonts = d.file.fonts.borrow();
     let f = fonts.values().next().unwrap();
     let mut g = vec![];
-    f.1.glyphs(&[0, 1, 0, 2], &mut g);
+    f.1.glyphs(&[0, 1, 0, 2], None, &mut g);
     assert!(g.iter().all(|g| g.text.chars().count() <= 32));
 }
 
@@ -455,6 +461,10 @@ fn write_hostile_files() {
         ("forms-in-turn", many_forms(4000, 1_000_000)),
         ("trailers", many_trailers(8, 131_000)),
         ("tint-images", tint_images(64, 5700)),
+        ("fonts", many_fonts(400)),
+        ("clips", clips(400, 401)),
+        ("patterns", patterns()),
+        ("scans", scans(40, 4000)),
     ] {
         std::fs::write(dir.join(format!("{n}.pdf")), b).unwrap();
     }

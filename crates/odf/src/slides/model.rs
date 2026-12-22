@@ -46,6 +46,8 @@ pub struct Gradient {
     /// Direction it advances, as in OOXML: 0 from left to right, 90 from top to bottom.
     pub angle: f32,
     pub radial: bool,
+    /// Centre of a radial one, in fractions of the shape.
+    pub center: (f32, f32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -540,6 +542,8 @@ pub struct Pres {
     pub first: Option<i64>,
     /// Slide show settings and custom shows.
     pub show: super::show::Show,
+    /// Fonts the file carries.
+    pub fonts: Vec<super::embedded::Font>,
     pub notes_master: Option<super::notes_master::NotesMaster>,
 }
 
