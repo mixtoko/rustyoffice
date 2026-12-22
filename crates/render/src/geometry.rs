@@ -980,7 +980,9 @@ mod tests {
         let flat = |g: &GeomPath| -> f32 { g.contours.iter().map(|c| (0..c.0.len()).map(|i| { let (a, b) = (c.0[i], c.0[(i + 1) % c.0.len()]); a.0 * b.1 - b.0 * a.1 }).sum::<f32>().abs()).sum() };
         for n in ["rect", "roundRect", "ellipse", "pie", "chord", "arc", "blockArc", "can", "leftBrace", "bracePair", "heart", "cloud", "wedgeRoundRectCallout", "wedgeEllipseCallout", "smileyFace", "wave", "noSmoking", "curvedConnector3"] {
             let (a, b) = (preset(n, &|_| None, 200., 100.).unwrap(), preset_curves(n, &|_| None, 200., 100.).unwrap());
-            assert_eq!(a.len(), b.len());
+            // The faces and the inside of a brace are only painted: they have no points to edit.
+            let a: Vec<_> = a.into_iter().filter(|g| g.shade == 0. && (g.line || !n.contains("brace") && !n.contains("Brace"))).collect();
+            assert_eq!(a.len(), b.len(), "{n}");
             for (a, b) in a.iter().zip(&b) {
                 assert!(a.curves.is_empty());
                 // Flattened again, both enclose the same.
