@@ -110,9 +110,9 @@ impl App {
     pub(super) fn ask_find_format(&mut self) {
         self.ask_format(false);
     }
-    /// What replaced text looks like. Only text documents change it.
+    /// What replaced text looks like.
     pub(super) fn ask_new_format(&mut self) {
-        if matches!(self.view(), Some(View::Word(_))) {
+        if matches!(self.view(), Some(View::Word(_) | View::Sheet(_) | View::Slides(_))) {
             if self.replacement.is_none() {
                 self.make(Action::ReplaceField);
             }
@@ -121,9 +121,6 @@ impl App {
     }
     /// The button for it, next to those that replace.
     pub(in crate::ui) fn new_format_button(&mut self, o: &mut Vec<Command>, x: f32, y: f32, t: &Theme) {
-        if !matches!(self.view(), Some(View::Word(_))) {
-            return;
-        }
         let w = self.raw_width("A¶", 13., false) + 16.;
         let c = [x, y, w, 28.];
         let (on, over) = (!self.shared.new_format.empty(), inside(c, self.mouse.0, self.mouse.1));
@@ -300,9 +297,26 @@ mod tests {
         let mut b = Bench::new();
         b.app.make(Action::New);
         b.app.make(Action::Bold);
-        write(&mut b, "Uno\n");
-        write(&mut b, "Uno\n");
-        assert_eq!((find(&mut b, "uno", bold()), find(&mut b, "", bold()), find(&mut b, "", Format { style: Some("Good".into()), ..Default::default() })), (1, 1, 0));
+        for _ in 0..2 {
+            write(&mut b, "Uno");
+            b.key(Key::Enter, false);
+        }
+        let slanted = Format { italic: Some(true), ..Default::default() };
+        assert_eq!((find(&mut b, "uno", bold()), find(&mut b, "", bold()), find(&mut b, "", slanted.clone())), (1, 1, 0));
+        // The look of both, one at a time; then a text for those that have it, with nothing to look for.
+        find(&mut b, "uno", Format::default());
+        b.app.shared_cmd(Cmd::NewFormat);
+        b.paint();
+        b.key(Key::Esc, false);
+        b.app.shared.new_format = slanted.clone();
+        b.app.make(Action::Replace(false));
+        assert_eq!(b.app.match_count(), (2, 1));
+        b.app.make(Action::Replace(false));
+        assert_eq!((find(&mut b, "", slanted.clone()), find(&mut b, "uno", slanted.clone())), (2, 2));
+        find(&mut b, "", bold());
+        b.app.replacement.as_mut().unwrap().insert("Dos");
+        b.app.make(Action::Replace(true));
+        assert_eq!((find(&mut b, "dos", slanted), find(&mut b, "uno", Format::default())), (1, 1));
     }
     #[test]
     fn in_slides_and_the_dialog() {
@@ -316,5 +330,25 @@ mod tests {
         assert!(b.app.dialog.is_some());
         b.key(Key::Enter, false);
         assert!(b.app.dialog.is_none());
+        // What is replaced takes a look, and undoing brings back both.
+        let Some(View::Slides(v)) = b.app.view() else { panic!() };
+        let e = v.editor.as_ref().unwrap();
+        assert_eq!(e.num(), 1);
+        let strike = Format { strike: Some(true), ..Default::default() };
+        b.app.with_slides(|v, f| {
+            let e = v.editor.as_mut().unwrap();
+            let s = e.draw(0, f)?.1.remove(0);
+            e.write(0, s.id, s.text.unwrap().body, BodyPos::default(), BodyPos::default(), "uno dos uno", &[])
+        });
+        assert_eq!(find(&mut b, "uno", Format::default()), 2);
+        b.app.ask_new_format();
+        b.paint();
+        b.key(Key::Esc, false);
+        b.app.shared.new_format = strike.clone();
+        b.app.make(Action::Replace(false));
+        assert_eq!(b.app.match_count(), (2, 1));
+        assert_eq!(find(&mut b, "", strike.clone()), 1);
+        b.app.make(Action::Undo);
+        assert_eq!(find(&mut b, "", strike), 0);
     }
 }

@@ -364,3 +364,16 @@ fn flat_documents_kern_their_letters() {
     assert!(kerned(flat("").as_bytes()) && !kerned(flat(" style:letter-kerning=\"false\"").as_bytes()));
     assert!(!kerned(&odt("", "", "<text:p>AVA</text:p>", "")));
 }
+
+/// A table with a width of its own and a share of the text: the share wins, as in LibreOffice.
+#[test]
+fn the_share_of_the_text_goes_before_the_width() {
+    let auto = r#"<style:style style:name="T" style:family="table"><style:table-properties style:width="40cm" style:rel-width="50%" table:align="right"/></style:style><style:style style:name="T.A" style:family="table-column"><style:table-column-properties style:column-width="10cm"/></style:style><style:style style:name="T.B" style:family="table-column"><style:table-column-properties style:column-width="30cm"/></style:style>"#;
+    let cells = r#"<table:table-row><table:table-cell><text:p>a</text:p></table:table-cell><table:table-cell><text:p>b</text:p></table:table-cell></table:table-row>"#;
+    let body = format!(r#"<table:table table:style-name="T"><table:table-column table:style-name="T.A"/><table:table-column table:style-name="T.B"/>{cells}</table:table>"#);
+    let d = open(&to_docx(&odt("", auto, &body, "")).unwrap().bytes);
+    let s = &d.sections[0];
+    let t = s.blocks.iter().find_map(|b| if let document::Block::Table(t) = b { Some(t) } else { None }).unwrap();
+    let text = s.width - s.margin[1] - s.margin[3];
+    assert!((t.grid[1] / t.grid[0] - 3.).abs() < 0.02 && (t.grid.iter().sum::<f32>() - text / 2.).abs() < 2., "{:?} {text}", t.grid);
+}

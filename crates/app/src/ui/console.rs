@@ -254,28 +254,25 @@ impl App {
         }
 
         // Speaker notes, wrapped to the column, at the chosen size.
-        let text = k.and_then(|k| self.show_view().map(|v| v.notes_of(k))).unwrap_or_default();
+        let text = k.and_then(|k| self.show_view().map(|v| v.rich_notes_of(k))).filter(|n| !n.text.trim().is_empty());
         o.push(Command::Rect { x: notes[0], y: notes[1], w: notes[2], h: notes[3], color: PANEL });
-        let step = notes_size * 1.3;
-        let lines = if text.trim().is_empty() { vec![] } else { self.lines(&text, (notes[2] - 24.).max(20.), notes_size, 2000) };
+        let rich = text.map(|n| super::impress::rich::layout(&mut self.fonts, &n, "Carlito", (notes[2] - 24.).max(20.), notes_size));
+        let (step, rows) = rich.as_ref().map_or((notes_size, 0), |r| (r.step, r.len()));
         let fit = ((notes[3] - 16.) / step).floor().max(0.);
-        let excess = (lines.len() as f32 - fit).max(0.) * step;
+        let excess = (rows as f32 - fit).max(0.) * step;
         let scroll_off = self.show.as_ref().map_or(0., |p| p.console.notes_scroll).min(excess);
         if let Some(p) = self.show.as_mut() {
             p.console.notes_scroll = scroll_off;
             p.console.notes = notes;
         }
         o.push(Command::Clip { x: notes[0], y: notes[1], w: notes[2], h: notes[3] });
-        if lines.is_empty() {
-            self.label(&mut o, "Esta diapositiva no tiene notas", notes[0] + 12., notes[1] + 22., 15., MUTED, false);
-        }
-        let first_line = (scroll_off / step).floor() as usize;
-        for (j, s) in lines.iter().enumerate().skip(first_line) {
-            let y = notes[1] + 10. + j as f32 * step - scroll_off + step / 2.;
-            if y > notes[1] + notes[3] + step {
-                break;
+        match &rich {
+            None => _ = self.label(&mut o, "Esta diapositiva no tiene notas", notes[0] + 12., notes[1] + 22., 15., MUTED, false),
+            Some(r) => {
+                let first = (scroll_off / step).floor() as usize;
+                let last = (first + (notes[3] / step).ceil() as usize + 2).min(rows);
+                r.paint(&mut o, notes[0] + 12., notes[1] + 10. - scroll_off, TEXT, first..last);
             }
-            self.label(&mut o, s, notes[0] + 12., y, notes_size, TEXT, false);
         }
         o.push(Command::EndClip);
         self.painter.paint(l, &o, e, 0., 0.);

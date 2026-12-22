@@ -278,7 +278,7 @@ impl Sheets {
 
 impl Editor {
     /// After changing the style table: the workbook sees the new styles.
-    fn refresh_styles(&mut self, l: &mut Workbook) -> R<()> {
+    pub(super) fn refresh_styles(&mut self, l: &mut Workbook) -> R<()> {
         let t = self.table_styles()?;
         if t.is_modified {
             t.is_modified = false;

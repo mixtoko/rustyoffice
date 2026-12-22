@@ -7,6 +7,8 @@ use std::fmt::Write;
 
 /// At most this many custom shows, and slides in each.
 const MAX_SHOWS: usize = 200;
+/// The longest pause between repetitions, in seconds.
+pub const MAX_PAUSE: u32 = 3600;
 
 /// Which slides a show presents.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -28,6 +30,8 @@ pub struct CustomShow {
 pub struct ShowSettings {
     /// Starts again after the last slide, until Esc.
     pub looping: bool,
+    /// Seconds of black screen before it starts again.
+    pub pause: u32,
     /// Slides go on by themselves after their time, if they have one.
     pub use_timings: bool,
     pub range: ShowRange,
@@ -35,7 +39,7 @@ pub struct ShowSettings {
 }
 impl Default for ShowSettings {
     fn default() -> Self {
-        ShowSettings { looping: false, use_timings: true, range: ShowRange::All, custom: vec![] }
+        ShowSettings { looping: false, pause: 0, use_timings: true, range: ShowRange::All, custom: vec![] }
     }
 }
 
@@ -43,6 +47,7 @@ impl Default for ShowSettings {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Stored {
     looping: bool,
+    pause: u32,
     use_timings: bool,
     from: Option<u32>,
     current: Option<usize>,
@@ -70,6 +75,9 @@ impl Editor {
         let Some(x) = self.props_part().and_then(|p| self.q.xml(&p).ok()) else { return s };
         let Some(pr) = x.child("showPr") else { return s };
         s.looping = matches!(pr.attr("loop"), Some("1" | "true"));
+        // PPTX has no place for it: an extension of ours.
+        let ext = pr.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(page::ODF_URI))).and_then(|e| e.child("odf"));
+        s.pause = ext.and_then(|e| e.num::<u32>("pause")).unwrap_or(0).min(MAX_PAUSE);
         s.use_timings = !matches!(pr.attr("useTimings"), Some("0" | "false"));
         if let Some(r) = pr.child("sldRg") {
             s.from = r.num::<usize>("st").filter(|n| *n > 1).and_then(|n| self.state.slides.get(n - 1)).map(|d| d.sid);
@@ -102,7 +110,7 @@ impl Editor {
             (None, Some(k)) if k > 0 => ShowRange::From(k),
             _ => ShowRange::All,
         };
-        ShowSettings { looping: s.looping, use_timings: s.use_timings, range, custom }
+        ShowSettings { looping: s.looping, pause: s.pause, use_timings: s.use_timings, range, custom }
     }
     pub fn set_show_settings(&mut self, x: &ShowSettings) -> R<()> {
         let sid = |k: &usize| self.state.slides.get(*k).map(|d| d.sid);
@@ -115,7 +123,7 @@ impl Editor {
             ShowRange::From(k) => (sid(&k).filter(|_| k > 0), None),
             ShowRange::Custom(c) => (None, Some(c).filter(|c| *c < custom.len())),
         };
-        let s = Stored { looping: x.looping, use_timings: x.use_timings, from, current, custom };
+        let s = Stored { looping: x.looping, pause: x.pause.min(MAX_PAUSE), use_timings: x.use_timings, from, current, custom };
         if s == self.stored() {
             return Ok(());
         }
@@ -181,6 +189,18 @@ impl Editor {
         match s.use_timings {
             true => pr.remove_attr("useTimings"),
             false => pr.set_attr("useTimings", "0"),
+        }
+        let mut ext = pr.child("extLst").cloned();
+        pr.remove("extLst");
+        if let Some(l) = &mut ext {
+            l.children.retain(|h| !matches!(h, Child::E(e) if e.attr("uri").as_deref() == Some(page::ODF_URI)));
+        }
+        if s.pause > 0 {
+            let l = ext.get_or_insert_with(|| a.new(&format!("{p}:extLst")));
+            l.children.push(Child::E(a.from_text(&format!("<{p}:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" pause=\"{1}\"/></{p}:ext>", page::ODF_URI, s.pause))));
+        }
+        if let Some(l) = ext.filter(|l| l.elems().next().is_some()) {
+            pr.children.push(Child::E(l));
         }
         pr.children.retain(|h| !matches!(h, Child::E(e) if e.is("sldAll") || e.is("sldRg") || e.is("custShow")));
         let pos = |sid: u32| self.state.slides.iter().position(|d| d.sid == sid);

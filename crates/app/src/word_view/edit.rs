@@ -1,6 +1,7 @@
 //! Cursor, movements and changes on the open document.
 use super::*;
 use crate::ui::{Appearance, Key};
+use layout::Relaid;
 use render::Fonts;
 use document::edit::{Change, Editor, CharFormat, Clip, Selection, TextPos};
 use document::{Align, RunContent, PropC};
@@ -246,26 +247,50 @@ impl WordView {
         if let Some(s) = self.sel {
             e.near = s.1.page_idx;
         }
+        // In a long document, what can be seen is laid out here and the rest in another thread.
+        let more = self.may_wait().then(|| self.pages_seen() + 1);
+        let Some(e) = &mut self.editing else { return };
         let mut p = std::mem::take(&mut self.pages);
         let c = e.ed.take_change();
         e.background.change(c);
         self.count.change(c, &e.ed.doc);
+        let mut change = |at, blocks| layout::relayout_upto(&e.ed.doc, f, at, blocks, more, &mut p, &mut e.checkpoints);
         let done = match c {
-            Change::Nothing => true,
-            Change::Paragraph(i, b) => layout::relayout(&e.ed.doc, f, i, b, &mut p, &mut e.checkpoints),
-            Change::Split(i, b) => layout::relayout_split(&e.ed.doc, f, i, b, &mut p, &mut e.checkpoints),
-            Change::Join(i, b) => layout::relayout_join(&e.ed.doc, f, i, b, &mut p, &mut e.checkpoints),
-            Change::Comments => {
-                layout::refresh_balloons(&e.ed.doc, &mut p);
-                true
+            Change::Paragraph(i, b) => change((i, b), 0),
+            Change::Split(i, b) => change((i, b), 1),
+            Change::Join(i, b) => change((i, b), -1),
+            Change::Nothing | Change::Comments => {
+                if c == Change::Comments {
+                    layout::refresh_balloons(&e.ed.doc, &mut p);
+                }
+                // The pages that were on their way still are.
+                if e.checkpoints.stale().is_some() { Relaid::Cut } else { Relaid::Whole }
             }
-            Change::All => false,
+            Change::All => Relaid::No,
         };
-        if !done {
+        if done == Relaid::No && more.is_none() {
             (p, e.checkpoints) = layout::layout_editable(&e.ed.doc, f);
         }
         self.set_pages(p);
+        if done == Relaid::No && more.is_some() {
+            // Around the cursor, wherever it is now on the screen.
+            let near = self.editing.as_ref().map_or(0, |e| e.near);
+            let (from, n) = (near.saturating_sub(self.pages_seen()), 2 * self.pages_seen() + 1);
+            self.look(f, from, n);
+            // It has gone elsewhere (undoing something far away).
+            if self.pos_of(s.0).zip(self.pos_of(s.1)).is_none_or(|(a, b)| !(from..from + n).contains(&a.page_idx) || !(from..from + n).contains(&b.page_idx)) {
+                let Some(e) = &mut self.editing else { return };
+                let (p, h) = layout::layout_editable(&e.ed.doc, f);
+                e.checkpoints = h;
+                self.set_pages(p);
+            }
+        }
+        self.after_change(c);
         self.set_sel(s);
+        // Not on the pages laid out until now.
+        if self.sel.is_none() && self.finish_layout() {
+            self.set_sel(s);
+        }
     }
     pub fn write(&mut self, f: &mut Fonts, s: &str) -> Result<(), String> {
         let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
@@ -558,6 +583,8 @@ impl WordView {
     }
 }
 
+#[cfg(test)]
+mod pending_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

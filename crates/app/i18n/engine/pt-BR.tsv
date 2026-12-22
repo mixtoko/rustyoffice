@@ -179,6 +179,9 @@ en esta forma no se puede escribir	nesta forma não é possível escrever
 no existe esa diapositiva	esse slide não existe
 la forma ya no está	a forma não existe mais
 la presentación no tiene diseños	a apresentação não tem layouts
+esta diapositiva no tiene un texto que repartir	este slide não tem texto para dividir
+las notas están dañadas	as anotações estão danificadas
+el patrón de notas está dañado	o mestre de anotações está danificado
 falta el patrón de notas	falta o slide mestre de notas
 diapositiva dañada	slide danificado
 el título ya no está	o título não existe mais
@@ -461,3 +464,7 @@ Un CSV no guarda segmentaciones: guárdalo como Excel	Um CSV não salva segmenta
 La primera fila de la tabla tiene que seguir en su sitio	A primeira linha da tabela tem que ficar no seu lugar
 eso no es un archivo	isso não é um arquivo
 Número total de diapositivas	Número total de slides
+aquí no hay ningún enlace	não há nenhum link aqui
+escribe el texto del enlace	escreva o texto do link
+ese archivo no tiene estilos	esse arquivo não tem estilos
+ese archivo usa una variante de formato que aquí no se lee	esse arquivo usa uma variante de formato que não é lida aqui

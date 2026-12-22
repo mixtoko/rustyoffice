@@ -143,8 +143,8 @@ impl Value {
 
 /// Dictionary order: signs before digits and digits before letters, accents do not count
 /// and ñ goes after n.
-fn alphabetical(s: &str) -> impl Iterator<Item = (bool, char, bool)> + '_ {
-    s.chars().flat_map(|c| {
+fn alphabetical(s: impl Iterator<Item = char>) -> impl Iterator<Item = (bool, char, bool)> {
+    s.flat_map(|c| {
         let double = c == 'ß';
         let (c, after) = match c {
             'á' | 'à' | 'ä' | 'â' | 'ã' | 'å' => ('a', false),
@@ -162,6 +162,32 @@ fn alphabetical(s: &str) -> impl Iterator<Item = (bool, char, bool)> + '_ {
         std::iter::repeat_n(one, 1 + double as usize)
     })
 }
+/// Two texts in dictionary order, whatever their case. Sorting and searching spend their time
+/// here: the first letter that differs usually decides, and nothing is copied.
+fn compare_texts(x: &str, y: &str) -> Ordering {
+    let (p, q) = (x.as_bytes(), y.as_bytes());
+    let same = p.iter().zip(q).take_while(|(a, b)| a.is_ascii() && a.eq_ignore_ascii_case(b)).count();
+    match (p.get(same), q.get(same)) {
+        (None, b) => return if b.is_none() { Ordering::Equal } else { Ordering::Less },
+        (_, None) => return Ordering::Greater,
+        (Some(a), Some(b)) if a.is_ascii() && b.is_ascii() => {
+            let key = |b: &u8| (b.is_ascii_alphanumeric(), b.to_ascii_lowercase());
+            return key(a).cmp(&key(b));
+        }
+        _ => {}
+    }
+    // The lower case of a sigma depends on the letters around it.
+    if x.contains('Σ') || y.contains('Σ') {
+        let (x, y) = (x.to_lowercase(), y.to_lowercase());
+        return alphabetical(x.chars()).cmp(alphabetical(y.chars())).then_with(|| x.cmp(&y));
+    }
+    // What is equal so far is ASCII, so this is a character boundary in both.
+    let (x, y) = (&x[same..], &y[same..]);
+    fn low(s: &str) -> impl Iterator<Item = char> + '_ {
+        s.chars().flat_map(char::to_lowercase)
+    }
+    alphabetical(low(x)).cmp(alphabetical(low(y))).then_with(|| low(x).cmp(low(y)))
+}
 pub fn compare(a: &Value, b: &Value) -> Option<Ordering> {
     let order = |v: &Value| match v {
         Num(_) | Empty => 0,
@@ -175,11 +201,7 @@ pub fn compare(a: &Value, b: &Value) -> Option<Ordering> {
         (Txt(t), Empty) => Some(t.as_str().cmp("")),
         (Empty, Log(y)) => Some(false.cmp(y)),
         (Log(x), Empty) => Some(x.cmp(&false)),
-        (Txt(x), Txt(y)) => {
-            let (x, y) = (x.to_lowercase(), y.to_lowercase());
-            let signs_first = |b: u8| (b.is_ascii_alphanumeric(), b);
-            Some(if x.is_ascii() && y.is_ascii() { x.bytes().map(signs_first).cmp(y.bytes().map(signs_first)) } else { alphabetical(&x).cmp(alphabetical(&y)).then_with(|| x.cmp(&y)) })
-        }
+        (Txt(x), Txt(y)) => Some(compare_texts(x, y)),
         (Log(x), Log(y)) => Some(x.cmp(y)),
         _ if order(a) == order(b) => {
             // Excel compares with 15 digits: 0.1+0.2 equals 0.3.

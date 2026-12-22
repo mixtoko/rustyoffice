@@ -2817,6 +2817,15 @@ Cambiar el nombre	Rename
 Cambiar el nombre…	Rename…
 Conservar su diseño	Keep their design
 Diapositiva resumen	Summary slide
+Expandir la diapositiva	Expand slide
+Patrón de notas…	Notes master…
+Patrón de notas	Notes master
+Como está	As it is
+Pequeña	Small
+Mediana	Medium
+Grande	Large
+A todo el ancho	Full width
+escribe un tamaño entre 4 y 96	type a size between 4 and 96
 Duplicar este diseño	Duplicate this layout
 Duplicar este patrón	Duplicate this master
 Elige alguna diapositiva	Choose at least one slide
@@ -3629,6 +3638,11 @@ De derecha a izquierda	Right-to-left
 Hoja de derecha a izquierda	Right-to-left sheet
 Hoja de izquierda a derecha	Left-to-right sheet
 Dirección del texto	Text direction
+Diapositivas ocultas	Hidden slides
+Título de la diapositiva	Slide title
+Pausa: la presentación vuelve a empezar enseguida	Pause: the show starts again shortly
+Pausa entre repeticiones (s)	Pause between repetitions (s)
+escribe una pausa entre 0 y {} segundos	type a pause between 0 and {} seconds
 Entrar en el grupo	Enter group
 Salir del grupo	Leave group
 Delante de un objeto…	In front of object…
@@ -3658,3 +3672,41 @@ Todos los autores	All authors
 Todos los tipos	All kinds
 {} (fila): {}	{} (row): {}
 {} de {} cambios	{} of {} changes
+# Accessibility check
+1 aviso	1 warning
+Accesibilidad	Accessibility
+Arreglar	Fix
+Comprobar de nuevo	Check again
+Comprobar la accesibilidad	Check accessibility
+Del nivel {} al {}: {}	From level {} to {}: {}
+El documento ha cambiado desde entonces	The document has changed since then
+Enlaces que solo muestran la dirección	Links that only show the address
+Ese objeto ya no está	That object is no longer there
+Exportar igualmente	Export anyway
+Falta el idioma del documento	The document language is missing
+Falta el título del documento	The document title is missing
+Hay 1 aviso de accesibilidad	There is 1 accessibility warning
+Hay {} avisos de accesibilidad	There are {} accessibility warnings
+Idioma del documento	Document language
+Imagen u objeto {}	Picture or object {}
+Imágenes y objetos sin texto alternativo	Pictures and objects without alternative text
+Más de {} avisos	More than {} warnings
+No se ha encontrado ningún problema	No problems found
+Poco contraste	Low contrast
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Anyone reading the PDF with a screen reader may have problems.
+Saltos en los niveles de título	Skipped heading levels
+Tablas con celdas combinadas	Tables with merged cells
+Tablas sin fila de encabezado	Tables without a header row
+Texto del enlace	Link text
+Ver los avisos	See the warnings
+escribe el texto del enlace	type the link text
+{} avisos	{} warnings
+# Styles of another document
+Cargar	Load
+Cargar de un archivo…	Load from a file…
+Cargar estilos de un archivo	Load styles from a file
+Elige algún estilo	Choose at least one style
+Estilos cargados: {}	Styles loaded: {}
+Los que usa	The ones it uses
+Sustituir los que ya están	Replace the ones already here
+ya está aquí	already here
