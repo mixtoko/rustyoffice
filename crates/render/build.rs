@@ -2,7 +2,7 @@
 //! that most text needs stay as they are, read straight from the program's file.
 use std::io::Write;
 
-const RARE: [&str; 4] = ["Carlito-BoldItalic", "Caladea-Bold", "Caladea-Italic", "Caladea-BoldItalic"];
+const RARE: [&str; 3] = ["Carlito-BoldItalic", "Caladea-Italic", "Caladea-BoldItalic"];
 
 fn main() {
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));

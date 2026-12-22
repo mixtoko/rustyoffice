@@ -430,7 +430,7 @@ impl Fonts {
             "caladea" | "cambria" => (
                 match (b, i) {
                     (false, false) => bundled!("Caladea-Regular.ttf"),
-                    (true, false) => rare!("Caladea-Bold"),
+                    (true, false) => bundled!("Caladea-Bold.ttf"),
                     (false, true) => rare!("Caladea-Italic"),
                     _ => rare!("Caladea-BoldItalic"),
                 },
