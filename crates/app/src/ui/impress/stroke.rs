@@ -138,6 +138,7 @@ pub(in crate::ui) fn drawing_file_menu() -> Vec<bar::Choice> {
         op("Exportar la selección como PNG…", "", od(OpD::Tool(draw_cmds::DrawCmd::ExportSelection(false)))),
         op("Exportar la selección como SVG…", "", od(OpD::Tool(draw_cmds::DrawCmd::ExportSelection(true)))),
         op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))),
+        op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu))),
         op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog))),
         op("Imprimir…", "Ctrl+P", Action::Print),
     ]
@@ -695,7 +696,7 @@ impl App {
             if let Some(i) = v.thumb_at(x, y) {
                 let _ = v.go_to(i);
                 v.panel_focus = true;
-                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide)), rule(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog)))]);
+                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide)), rule(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu)))]);
             }
         } else {
             v.panel_focus = false;
@@ -723,7 +724,7 @@ impl App {
                 None => {
                     v.leave_text();
                     v.sel.clear();
-                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Ver la página entera", "Ctrl+0", Action::Zoom(0)), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog)))]);
+                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Ver la página entera", "Ctrl+0", Action::Zoom(0)), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu))), op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog)))]);
                     o.splice(4..4, draw_cmds::view_items(v));
                     o.splice(0..0, group_edit::menu(v));
                 }

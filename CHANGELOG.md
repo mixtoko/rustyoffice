@@ -59,7 +59,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - RustyImpress and RustyDraw: the lists of fonts, sizes and colours open; the drawing toolbar has the letter size and a » menu; pictures, tables and charts
   take the empty placeholder; Ctrl+Enter, Shift+Enter and Page Up/Down work as in LibreOffice; a shape pasted over itself goes a little aside; spelling is
-  right inside tables. The launcher is fully usable from the keyboard.
+  right inside tables; what is typed over a text keeps its look; drawings have page backgrounds. The launcher is fully usable from the keyboard.
 - RustyCalc functions compared with LibreOffice over tens of thousands of formulas: range operators between functions, lookups in unsorted or computed
   lists, empty cells given as arguments, limits of statistical functions, dates before March 1900 and many error codes.
 - Number formats with text among the digits (telephone numbers, `##\,##\,##0`) keep it when saving as ODS.

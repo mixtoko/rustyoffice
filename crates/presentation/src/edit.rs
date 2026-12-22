@@ -1204,8 +1204,11 @@ impl Editor {
     pub fn write(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, s: &str, format: &[TextFormat]) -> R<(u32, BodyPos)> {
         let typed = from == until && !s.contains('\n') && s.chars().count() <= 2;
         self.text(i, shape, body, typed, |a, t, p| {
-            let d = if from != until { text_edit::delete(a, t, from, until, p) } else { from };
-            text_edit::write(a, t, d, s, format, p)
+            if from != until {
+                text_edit::replace(a, t, from, until, s, format, p)
+            } else {
+                text_edit::write(a, t, from, s, format, p)
+            }
         })
     }
     pub fn delete_text(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos) -> R<(u32, BodyPos)> {

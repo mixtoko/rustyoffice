@@ -1510,6 +1510,7 @@ Patrón: {}	Master: {}
 Diseño: {}	Layout: {}
 Patrón	Master
 Este fondo en todas las diapositivas	Diesen Hintergrund auf allen Folien
+Este fondo en todas las páginas	Diesen Hintergrund auf allen Seiten
 Sin fondo propio	Kein eigener Hintergrund
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Das geschieht auf den Folien: Schließen Sie zuerst die Masteransicht
 No se ha puesto el fondo: {}	Der Hintergrund wurde nicht gesetzt: {}
