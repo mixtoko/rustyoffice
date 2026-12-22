@@ -96,6 +96,8 @@ impl Pool {
 
 struct OdtWriter<'a> {
     d: &'a Doc,
+    /// The styles that give a list.
+    in_lists: HashSet<String>,
     /// What each paragraph style numbers, apart from the outline.
     style_lists: HashMap<String, ListRef>,
     names: HashMap<String, String>,
@@ -172,6 +174,7 @@ fn settings(d: &Doc) -> String {
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let mut e = OdtWriter {
         d,
+        in_lists: d.styles_in_lists(),
         style_lists: HashMap::new(),
         names: HashMap::new(),
         fonts: BTreeSet::new(),
@@ -1042,7 +1045,7 @@ impl OdtWriter<'_> {
             a.push_str(" fo:break-before=\"column\"");
         }
         let tp = if empty { self.text_props(&p.pc) } else { String::new() } + super::typography::odt_hyphens(pp);
-        let off = p.list.as_ref().is_some_and(|l| l.list == NO_LIST) && self.d.list_of_style(p.style.as_deref()).is_some();
+        let off = p.list.as_ref().is_some_and(|l| l.list == NO_LIST) && p.style.as_ref().is_some_and(|s| self.in_lists.contains(s));
         let name = if a.is_empty() && h.is_empty() && tp.is_empty() && master_page.is_none() && !off {
             style.clone()
         } else {

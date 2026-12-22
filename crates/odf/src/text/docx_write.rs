@@ -78,6 +78,8 @@ fn page_color(d: &Doc) -> Option<&String> {
 
 struct DocxWriter<'a> {
     d: &'a Doc,
+    /// The styles that give a list.
+    in_lists: std::collections::HashSet<String>,
     ids: HashMap<String, String>,
     nums: String,
     instances: HashMap<(usize, u32), u32>,
@@ -106,6 +108,7 @@ struct DocxWriter<'a> {
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let mut e = DocxWriter {
         d,
+        in_lists: d.styles_in_lists(),
         ids: HashMap::new(),
         nums: String::new(),
         instances: HashMap::new(),
@@ -675,7 +678,7 @@ impl DocxWriter<'_> {
         }
         let (num, ind) = match &p.list {
             // Number zero takes off the list that the style gives.
-            Some(l) if l.unnumbered => (self.d.list_of_style(p.style.as_deref()).map(|_| (0, 0)), self.d.lists.get(l.list).and_then(|x| x.levels.get(l.level as usize)).map(|n| n.left)),
+            Some(l) if l.unnumbered => (p.style.as_ref().filter(|s| self.in_lists.contains(*s)).map(|_| (0, 0)), self.d.lists.get(l.list).and_then(|x| x.levels.get(l.level as usize)).map(|n| n.left)),
             Some(l) if (l.level as usize) < 9 && l.list < self.d.lists.len() => (Some((self.num(l), l.level)), None),
             _ => (None, None),
         };

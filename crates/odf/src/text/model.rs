@@ -4,6 +4,7 @@
 //! a single place and the round trip can be checked. Measurements in points; colours as `RRGGBB`.
 //! Tab positions count from the page margin, as in Word.
 use ooxml::light_sort::LightSort as _;
+use std::collections::{HashMap, HashSet};
 pub use super::typography::{DropCap, LineNumbering};
 
 /// Language of a text that is not checked, in an ODT (`w:noProof` in a DOCX).
@@ -751,17 +752,24 @@ impl Doc {
             self.warnings.push(s.to_string());
         }
     }
-    /// The list that a paragraph style gives, its own or that of an ancestor.
-    pub fn list_of_style(&self, id: Option<&str>) -> Option<(usize, u8)> {
-        let mut at = id.and_then(|i| self.style(i));
-        for _ in 0..40 {
-            let s = at?;
-            if s.list.is_some() {
-                return s.list.filter(|l| l.0 != NO_LIST);
-            }
-            at = s.parent.as_deref().and_then(|p| self.style(p));
+    /// The styles that give a list, their own or that of an ancestor. All at once: looking for each
+    /// one among thousands, for each paragraph, would take minutes.
+    pub fn styles_in_lists(&self) -> HashSet<String> {
+        if self.styles.iter().all(|s| s.list.is_none_or(|l| l.0 == NO_LIST)) {
+            return HashSet::new();
         }
-        None
+        let by_id: HashMap<&str, &Style> = self.styles.iter().rev().map(|s| (s.id.as_str(), s)).collect();
+        let gives = |s: &&&Style| {
+            let mut at = Some(**s);
+            for _ in 0..40 {
+                match at {
+                    Some(x) if x.list.is_none() => at = x.parent.as_deref().and_then(|p| by_id.get(p)).copied(),
+                    _ => break,
+                }
+            }
+            at.and_then(|x| x.list).is_some_and(|l| l.0 != NO_LIST)
+        };
+        by_id.values().filter(gives).map(|s| s.id.clone()).collect()
     }
     pub fn style(&self, id: &str) -> Option<&Style> {
         self.styles.iter().find(|e| e.id == id)
