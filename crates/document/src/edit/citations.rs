@@ -227,8 +227,7 @@ impl Editor {
                 let mut v = e.title_paragraphs(&title, vec![], 28);
                 v.extend(e.bibliography_paragraphs(&[], &[], Default::default(), ""));
                 let x = e.index_control("Bibliographies", v);
-                e.subst(body, i, 0, vec![Child::E(x)]);
-                Ok(sel)
+                Ok(e.put_index(sel, body, i, vec![Child::E(x)]))
             })?;
             Ok(e.update_citations(s)?.0)
         })

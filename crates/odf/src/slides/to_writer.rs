@@ -27,7 +27,7 @@ pub const NAME: &str = "rustyPicture";
 /// What there is on the first page of a PPTX, as shapes no wider than `width` and no taller than
 /// `height`. An error when something in it would be lost (a table, a chart, a video).
 pub fn for_writer(ooxml: &[u8], width: Emu, height: Emu) -> Result<ForWriter, String> {
-    let lost = || "hay algo que no puede ir como forma en un texto".to_string();
+    let lost = || "las formas copiadas usan algo que no se puede pegar aquí".to_string();
     let mut z = Zip::from_bytes(ooxml)?;
     let mut p = read_pptx::read(&mut z)?;
     let mut v = std::mem::take(&mut p.slides.first_mut().ok_or_else(lost)?.shapes);

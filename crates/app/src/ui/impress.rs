@@ -26,6 +26,7 @@ mod extra;
 mod show_settings;
 mod outline;
 mod notes_page;
+pub(super) mod page_sizes;
 pub(super) mod media_view;
 pub(super) mod media_file;
 mod media_insert;
@@ -317,13 +318,6 @@ impl SlidesView {
     }
     pub(super) fn show(&self, i: usize) -> u64 {
         self.editor.as_ref().map_or(i as u64 + 1, |e| e.version(i))
-    }
-    pub fn sizes(&self) -> (f32, f32) {
-        match (&self.editor, self.read_cells.first()) {
-            (Some(e), _) => e.sizes(),
-            (None, Some(p)) => (p.width, p.height),
-            _ => (960., 540.),
-        }
     }
     pub fn hidden(&mut self, i: usize) -> bool {
         match &mut self.editor {

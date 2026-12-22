@@ -260,7 +260,6 @@ no es una presentación ni un dibujo	ez da aurkezpen edo marrazki bat
 la forma «{}» se ve como un rectángulo	“{}” forma laukizuzen gisa ikusten da
 el tamaño de la página no cabe en el motor y se ha ajustado	orriaren tamaina ez da motorrean sartzen eta doitu egin da
 solo se convierten las primeras 5000 diapositivas	lehen 5000 diapositibak soilik bihurtzen dira
-las páginas con otro tamaño usan el de la primera	beste tamaina bateko orriek lehenengoarena erabiltzen dute
 algunas animaciones se cambian por la más parecida	animazio batzuen ordez antzekoena erabiltzen da
 hay demasiadas formas en una diapositiva	forma gehiegi daude diapositiba batean
 los objetos 3D no se convierten	3D objektuak ez dira bihurtzen
@@ -822,7 +821,6 @@ el PDF estaba dañado y se ha leído como se ha podido	PDFa hondatuta zegoen eta
 el PDF está dañado: {}	PDFa hondatuta dago: {}
 el PDF está protegido con contraseña	PDFa pasahitz bidez babestuta dago
 el PDF usa algo que no se puede leer: {}	PDFak irakurri ezin den zerbait erabiltzen du: {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	PDFaren orriak tamaina desberdinekoak dira eta guztiak handienean jarri dira
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	PDFaren orriren bat marrazki batek onartzen duena baino handiagoa da eta ez da osorik sartzen
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	PDFaren letra batzuk instalatutako letra-tipo batekin ikusten dira, beren letra-tipoaren ordez
 algunos degradados y tramas del PDF se convierten en colores lisos	PDFaren gradiente eta eredu batzuk kolore lau bihurtzen dira
@@ -957,3 +955,6 @@ ese texto no está en el documento	testu hori ez dago dokumentuan
 selecciona lo que hay que censurar	hautatu zentsuratu beharrekoa
 no hay nada marcado para censurar	ez dago ezer zentsuratzeko markatuta
 escribe el texto que hay que censurar	idatzi zentsuratu beharreko testua
+El número de columnas va de 1 a 100	Zutabe kopurua 1etik 100era doa
+Ese alto no vale para los botones	Altuera horrek ez du balio botoietarako
+ese título no puede cambiar más de nivel	izenburu horrek ezin du maila gehiago aldatu

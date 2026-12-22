@@ -105,6 +105,8 @@ pub struct Page {
     pub notes: Vec<usize>,
     /// The number the page has, which may not be its place in the document.
     pub number: u32,
+    /// That number as its section writes it, such as `iv`.
+    pub label: String,
 }
 impl Page {
     pub fn text(&self) -> String {

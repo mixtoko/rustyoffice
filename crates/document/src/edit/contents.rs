@@ -271,7 +271,7 @@ impl Editor {
             let mut v = vec![Child::E(self.run(text, None))];
             if o.pages {
                 v.push(Child::E(self.run("\t", None)));
-                v.push(Child::E(self.run(&page(*p).map_or("?".into(), |n| n.to_string()), None)));
+                v.push(Child::E(self.run(&page(*p).map_or("?".into(), |n| self.page_label(n)), None)));
             }
             if o.links {
                 let mut h = self.e("hyperlink", &[("anchor", &mark), ("history", "1")]);
@@ -313,6 +313,16 @@ impl Editor {
             return Err("el índice va fuera de tablas y cuadros".into());
         }
         Ok((body, i))
+    }
+
+    /// Puts a new index at its place. An empty paragraph at the cursor was there for it: the index
+    /// takes its place, unless there is no other paragraph after it to go on writing.
+    pub(super) fn put_index(&mut self, sel: Selection, body: u32, i: usize, v: Vec<Child>) -> Selection {
+        let following = |k: usize| self.tree.root.find(body).and_then(|b| b.children.get(k)).and_then(|h| if let Child::E(x) = h { Some(x) } else { None });
+        let empty = |x: &Elem| x.id == sel.1.p && x.children.iter().all(|h| matches!(h, Child::E(p) if p.is("pPr") && p.child("sectPr").is_none()));
+        let next = following(i).filter(|x| empty(x)).and_then(|_| following(i + 1)).filter(|x| x.is("p")).map(|x| x.id);
+        self.subst(body, i, usize::from(next.is_some()), v);
+        next.map_or(sel, |p| (TextPos { p, i: 0 }, TextPos { p, i: 0 }))
     }
 
     // ---------- Table of contents ----------
@@ -395,6 +405,7 @@ impl Editor {
         let r = self.step(sel, false, |e| {
             let old = current.as_ref().map(|z| e.index_title(z)).unwrap_or_default();
             let v = e.index_paragraphs(&instr, &entries, &o, empty, page);
+            let mut sel = sel;
             match (current, place) {
                 (Some(z), _) if !z.control => e.replace_index(&z, vec![], v),
                 (Some(z), _) => {
@@ -405,7 +416,7 @@ impl Editor {
                     let mut t = e.title_paragraphs(&title, vec![], 32);
                     t.extend(v);
                     let x = e.index_control("Table of Contents", t);
-                    e.subst(body, i, 0, vec![Child::E(x)]);
+                    sel = e.put_index(sel, body, i, vec![Child::E(x)]);
                 }
                 _ => {}
             }
@@ -450,6 +461,7 @@ impl Editor {
         let r = self.step(sel, false, |e| {
             let old = current.as_ref().map(|z| e.index_title(z)).unwrap_or_default();
             let v = e.index_paragraphs(&instr, &entries, &o, "No hay leyendas de este tipo.", page);
+            let mut sel = sel;
             match (current, place) {
                 (Some(z), _) => {
                     let t = if z.control { e.title_paragraphs(&title, old, 28) } else { vec![] };
@@ -459,7 +471,7 @@ impl Editor {
                     let mut t = e.title_paragraphs(&title, vec![], 28);
                     t.extend(v);
                     let x = e.index_control("Table of Figures", t);
-                    e.subst(body, i, 0, vec![Child::E(x)]);
+                    sel = e.put_index(sel, body, i, vec![Child::E(x)]);
                 }
                 _ => {}
             }

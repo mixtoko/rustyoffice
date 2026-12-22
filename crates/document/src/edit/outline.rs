@@ -206,4 +206,42 @@ impl Editor {
             Ok(sel)
         })
     }
+
+    /// Puts a heading, with those hanging from it, one level up (`d < 0`) or down.
+    pub fn shift_chapter(&mut self, sel: Selection, title: u32, d: i32) -> R<Selection> {
+        let titles: Vec<(u32, u8)> = self.ids.iter().filter(|p| self.in_body(**p)).filter_map(|p| Some((*p, self.paragraph(*p).filter(|x| !x.text().trim().is_empty())?.prop.outline?))).collect();
+        let k = titles.iter().position(|t| t.0 == title).ok_or("eso no es un título")?;
+        let n = titles[k].1;
+        let chapter = || titles[k..].iter().enumerate().take_while(|(i, t)| *i == 0 || t.1 > n).map(|x| *x.1);
+        let deepest = chapter().map(|t| t.1).max().unwrap_or(n);
+        if d < 0 && n == 0 || d > 0 && deepest >= 8 {
+            return Err("ese título no puede cambiar más de nivel".into());
+        }
+        let v: Vec<(u32, u8)> = chapter().map(|(p, l)| (p, if d < 0 { l - 1 } else { l + 1 })).collect();
+        self.as_one(|e| {
+            let mut styles: HashMap<u8, String> = HashMap::new();
+            for (_, l) in &v {
+                if !styles.contains_key(l) {
+                    styles.insert(*l, e.heading_style(*l).ok_or("eso no es un título")?);
+                }
+            }
+            e.step(sel, false, |e| {
+                for (p, l) in &v {
+                    let (pp, i, mut x) = e.place(*p)?;
+                    if x.child("pPr").is_none() {
+                        let q = e.e("pPr", &[]);
+                        x.children.insert(0, Child::E(q));
+                    }
+                    let s = e.e("pStyle", &[("val", &styles[l])]);
+                    if let Some(q) = x.child_mut("pPr") {
+                        q.remove("pStyle");
+                        q.remove("outlineLvl");
+                        insert(q, s, PPR_ORDER);
+                    }
+                    e.set_paragraph(pp, i, x);
+                }
+                Ok(sel)
+            })
+        })
+    }
 }

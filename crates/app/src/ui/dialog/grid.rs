@@ -114,6 +114,12 @@ impl App {
         d.bboxes.insert(g.id, c);
     }
     pub(super) fn paint_chart_sample(&mut self, o: &mut Vec<Command>, g: &ooxml::chart::Chart, [x, y, w, h]: Rect, t: &Theme) {
+        let drawn = self.sheet_view().map(|v| {
+            let mut g = g.clone();
+            v.workbook.axes_as_cells(&mut g, v.idx);
+            g
+        });
+        let g = drawn.as_ref().unwrap_or(g);
         o.push(Command::Rect { x, y, w, h, color: 0xFFFFFF });
         o.push(Command::Clip { x, y, w, h });
         o.extend(render::charts::draw(g, x + 4., y + 4., w - 8., h - 8., &mut self.fonts));

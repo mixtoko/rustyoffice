@@ -30,7 +30,8 @@ fn table(k: usize) -> &'static Texts {
 /// Arguments and help of the function in place `id`, in a language that is not Spanish.
 pub(crate) fn texts(id: usize, l: Language) -> (&'static str, &'static str) {
     let layers: &[usize] = match l {
-        Language::En | Language::Es => &[0],
+        // Dutch and Polish have no help of their own yet.
+        Language::En | Language::Es | Language::Gl | Language::Eu | Language::Nl | Language::Pl => &[0],
         Language::Fr => &[1, 0],
         Language::De => &[2, 0],
         Language::It => &[3, 0],

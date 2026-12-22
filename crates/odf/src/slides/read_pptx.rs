@@ -65,7 +65,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         l.p.title = core.child("title").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
         l.p.author = core.child("creator").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
     }
-    let ids: Vec<String> = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| s.rel("id")).filter_map(|i| pres.rels.get(i)).map(|r| r.target.clone()).take(5000).collect();
+    let (ids, sizes): (Vec<String>, Vec<_>) = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| Some((pres.rels.get(s.rel("id")?)?.target.clone(), super::page_sizes::from_pptx(s)))).take(5000).unzip();
     l.slide_parts = ids.clone();
     l.table_styles = l.of_kind(&pres, "tableStyles");
     // One ODP master for each layout in use, and one for each master without slides.
@@ -124,6 +124,10 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.name_masters(&layouts, &masters);
     if l.p.masters.is_empty() {
         l.p.masters.push(Master { name: "Predeterminado".into(), body: vec![Level::default(); 9], ..Default::default() });
+    }
+    let document = (l.p.width, l.p.height);
+    for (s, size) in l.p.slides.iter_mut().zip(sizes) {
+        s.size = size.filter(|t| *t != document);
     }
     if l.p.slides.is_empty() {
         l.p.slides.push(Slide { show_master_shapes: true, ..Default::default() });

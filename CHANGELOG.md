@@ -17,6 +17,31 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### In every app
 - The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
 
+### RustyCalc
+- Function names, errors, and the labels of subtotals and pivot tables in Galician, Basque, Dutch and Polish, as LibreOffice shows them.
+- Slicer settings (Data > Slicer Settings, or a double click): title, columns, button height, order, values without data and 14 styles.
+- Filter buttons no longer cover the titles of their columns, undo also takes back the column that widened by itself, and
+  both axes of scatter and bubble charts write their numbers with the format of the cells.
+
+### RustyWriter
+- F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
+- The header and footer dialogs have three zones of several lines, with fields, and keep the letters there were.
+- Indexes and references write page numbers as their section does (i, ii, iii…).
+- Text pasted from a web page keeps merged cells, paragraphs inside cells and line breaks.
+- An index takes the place of the empty paragraph it is asked for in.
+- After a page break at the end of a paragraph, the cursor is shown on the page where typing goes.
+- The handles of a selected object are no longer drawn over dialogs.
+
+### RustyDraw
+- Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
+  with the real size of every page instead of the largest one for all.
+
+## [0.4.1-alpha] - 2026-12-22
+
+### Fixed
+- With autocorrection on, as it is by default, typing a word of a single capital letter and a space ("Plan B and", "A letter")
+  closed the program, in RustyWriter and in RustyCalc. The earlier versions do it too: please update.
+
 ## [0.4.0-alpha] - 2026-12-22
 
 ### In every app
@@ -415,6 +440,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.4.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.1-alpha
 [0.4.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.0-alpha
 [0.3.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.3.0-alpha
 [0.2.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.2.0-alpha

@@ -730,7 +730,7 @@ impl App {
             Role::PasswordInput
         } else if f == FieldId::Search {
             Role::SearchInput
-        } else if value.contains('\n') || matches!(f, FieldId::Notes | FieldId::Story) {
+        } else if value.contains('\n') || f == FieldId::Notes {
             Role::MultilineTextInput
         } else {
             Role::TextInput

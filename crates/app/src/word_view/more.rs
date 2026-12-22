@@ -412,13 +412,17 @@ impl WordView {
         }
         v
     }
-    /// Number of the page of each body paragraph (the first one it appears on), as its field shows it.
+    /// How each page writes its number.
+    pub fn page_labels(&self) -> Vec<String> {
+        self.pages.iter().map(|g| g.label.clone()).collect()
+    }
+    /// Page of each paragraph (the first one it appears on), from 1.
     pub fn paragraph_pages(&self) -> HashMap<u32, usize> {
         let mut m = HashMap::new();
-        for g in self.pages.iter() {
+        for (i, g) in self.pages.iter().enumerate() {
             for t in &g.texts {
                 if t.source.p != 0 {
-                    m.entry(t.source.p).or_insert(g.number as usize);
+                    m.entry(t.source.p).or_insert(i + 1);
                 }
             }
         }

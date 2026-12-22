@@ -5,7 +5,7 @@ use crate::edit::Editor;
 use crate::functions::{from_regional, to_regional};
 use crate::input::{number_with, Class::*};
 use crate::Workbook;
-use ooxml::regional::{with_regional, Regional, Regional::*, CA_ES, DE_DE, EN_AU, ES_MX, FR_FR, IT_IT, PT_BR, PT_PT};
+use ooxml::regional::{with_regional, Regional, Regional::*, CA_ES, DE_DE, EN_AU, ES_MX, FR_FR, GL_ES, EU_ES, IT_IT, NL_NL, PL_PL, PT_BR, PT_PT};
 use ooxml::Package;
 
 fn open(b: &[u8]) -> (Workbook, Editor) {
@@ -35,7 +35,7 @@ fn formula(l: &Workbook, c: &str) -> String {
 #[test]
 fn formulas_in_new_locales() {
     let canonical = ["SUM(A1,A2)", "IF(A1>=1.5,TRUE,FALSE)", "VLOOKUP(A1,B:C,2,FALSE)/AVERAGE(A1:A3)", "IFERROR(1/0,#N/A)", "COUNTIF(A:A,\">1,5\")+{1,2.5;3,4}"];
-    let cases: [(&ooxml::regional::Conventions, [&str; 5]); 7] = [
+    let cases: [(&ooxml::regional::Conventions, [&str; 5]); 11] = [
         (&FR_FR, ["SOMME(A1;A2)", "SI(A1>=1,5;VRAI;FAUX)", "RECHERCHEV(A1;B:C;2;FAUX)/MOYENNE(A1:A3)", "SIERREUR(1/0;#N/D)", "NB.SI(A:A;\">1,5\")+{1\\2,5;3\\4}"]),
         (&DE_DE, ["SUMME(A1;A2)", "WENN(A1>=1,5;WAHR;FALSCH)", "SVERWEIS(A1;B:C;2;FALSCH)/MITTELWERT(A1:A3)", "WENNFEHLER(1/0;#NV)", "ZÄHLENWENN(A:A;\">1,5\")+{1\\2,5;3\\4}"]),
         (&IT_IT, ["SOMMA(A1;A2)", "SE(A1>=1,5;VERO;FALSO)", "CERCA.VERT(A1;B:C;2;FALSO)/MEDIA(A1:A3)", "SE.ERRORE(1/0;#N/D)", "CONTA.SE(A:A;\">1,5\")+{1\\2,5;3\\4}"]),
@@ -43,6 +43,10 @@ fn formulas_in_new_locales() {
         (&PT_BR, ["SOMA(A1;A2)", "SE(A1>=1,5;VERDADEIRO;FALSO)", "PROCV(A1;B:C;2;FALSO)/MÉDIA(A1:A3)", "SEERRO(1/0;#N/DISP)", "CONT.SE(A:A;\">1,5\")+{1\\2,5;3\\4}"]),
         (&CA_ES, ["SUMA(A1;A2)", "SI(A1>=1,5;CERT;FALS)", "CONSULTAV(A1;B:C;2;FALS)/MITJANA(A1:A3)", "SIERROR(1/0;#N/D)", "COMPTASI(A:A;\">1,5\")+{1\\2,5;3\\4}"]),
         (&ES_MX, ["SUMA(A1,A2)", "SI(A1>=1.5,VERDADERO,FALSO)", "BUSCARV(A1,B:C,2,FALSO)/PROMEDIO(A1:A3)", "SI.ERROR(1/0,#N/D)", "CONTAR.SI(A:A,\">1,5\")+{1,2.5;3,4}"]),
+        (&GL_ES, ["SUMA(A1;A2)", "SE(A1>=1,5;VERDADEIRO;FALSO)", "PROCV(A1;B:C;2;FALSO)/MEDIA(A1:A3)", "SEÉERRO(1/0;#N/D)", "CONTARSE(A:A;\">1,5\")+{1\\2,5;3\\4}"]),
+        (&EU_ES, ["SUM(A1;A2)", "IF(A1>=1,5;TRUE;FALSE)", "VLOOKUP(A1;B:C;2;FALSE)/AVERAGE(A1:A3)", "IFERROR(1/0;#E/E)", "COUNTIF(A:A;\">1,5\")+{1\\2,5;3\\4}"]),
+        (&NL_NL, ["SOM(A1;A2)", "ALS(A1>=1,5;WAAR;ONWAAR)", "VERT.ZOEKEN(A1;B:C;2;ONWAAR)/GEMIDDELDE(A1:A3)", "ALS.FOUT(1/0;#N/B)", "AANTAL.ALS(A:A;\">1,5\")+{1\\2,5;3\\4}"]),
+        (&PL_PL, ["SUMA(A1;A2)", "JEŻELI(A1>=1,5;PRAWDA;FAŁSZ)", "WYSZUKAJ.PIONOWO(A1;B:C;2;FAŁSZ)/ŚREDNIA(A1:A3)", "JEŻELI.BŁĄD(1/0;#N/D)", "LICZ.JEŻELI(A:A;\">1,5\")+{1\\2,5;3\\4}"]),
     ];
     for (cv, shown) in cases {
         for (c, s) in canonical.iter().zip(shown) {
@@ -62,6 +66,13 @@ fn formulas_in_new_locales() {
     assert_eq!(de("=zahlenwenn(A:A;1)").as_deref(), Ok("COUNTIF(A:A,1)"));
     assert_eq!(de("=LÄNGE(\"ab\")").as_deref(), Ok("LEN(\"ab\")"));
     assert_eq!(de("=#WERT!").as_deref(), Ok("#VALUE!"));
+    let pl = |t: &str| from_regional(t, &PL_PL);
+    assert_eq!(pl("=jezeli(prawda;srednia(A1:A2);#ARG!)").as_deref(), Ok("IF(TRUE,AVERAGE(A1:A2),#VALUE!)"));
+    assert_eq!(pl("=1/0+#DZIEL/0!").as_deref(), Ok("1/0+#DIV/0!"));
+    assert_eq!(from_regional("=#DELING.DOOR.0!", &NL_NL).as_deref(), Ok("#DIV/0!"));
+    // The Spanish names that Galician and Basque took before.
+    assert_eq!(from_regional("=BUSCARV(1;A1:B3;2;FALSO)", &GL_ES).as_deref(), Ok("VLOOKUP(1,A1:B3,2,FALSE)"));
+    assert_eq!(from_regional("=SUMAR.SI(A:A;1)", &EU_ES).as_deref(), Ok("SUMIF(A:A,1)"));
     // Catalan names with a middle dot.
     assert_eq!(from_regional("=CEL·LA(\"address\";A1)", &CA_ES).as_deref(), Ok("CELL(\"address\",A1)"));
     assert_eq!(to_regional("CELL(\"address\",A1)", &CA_ES), "CEL·LA(\"address\";A1)");
@@ -159,13 +170,17 @@ fn names_and_labels_in_new_locales() {
     assert_eq!(l(ItIt), ("Totale complessivo", "Somma di Ventas".into(), "Foglio1"));
     assert_eq!(l(PtBr), ("Total geral", "Soma de Ventas".into(), "Planilha1"));
     assert_eq!(l(CaEs), ("Total general", "Suma de Ventas".into(), "Full1"));
+    assert_eq!(l(GlEs), ("Total xeral", "Suma de Ventas".into(), "Folla1"));
+    assert_eq!(l(EuEs), ("Guztira orokorra", "Batura - Ventas".into(), "Orria1"));
+    assert_eq!(l(NlNl), ("Eindtotaal", "Som van Ventas".into(), "Blad1"));
+    assert_eq!(l(PlPl), ("Suma końcowa", "Suma z Ventas".into(), "Arkusz1"));
     assert_eq!(with_regional(PtPt, || crate::labels::label_for("Máx.", "X")), "Máx de X");
 }
 
 /// Every localized name maps back to its own function, in every language.
 #[test]
 fn local_names_are_unambiguous() {
-    for r in [FrFr, DeDe, ItIt, PtPt, PtBr, CaEs] {
+    for r in [FrFr, DeDe, ItIt, PtPt, PtBr, CaEs, GlEs, EuEs, NlNl, PlPl] {
         with_regional(r, || {
             for f in crate::catalog::every().iter().filter(|f| f.calculable()) {
                 let back = by_locale_name(f.name()).map(|g| g.english);

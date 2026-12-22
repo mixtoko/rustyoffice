@@ -37,6 +37,8 @@ pub(in crate::ui) struct Extra {
     /// Effects of the slide in view, by its version.
     pub effects: Option<(usize, u64, Vec<(u32, usize, bool)>)>,
     pub grid: super::sorter::Grid,
+    /// Proportions of the cells of the thumbnails.
+    pub ratio: super::page_sizes::Ratio,
     /// The slide to go back to when the master view closes.
     pub go_back: usize,
     /// Scroll of the master view's panel.

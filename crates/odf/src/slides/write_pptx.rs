@@ -152,7 +152,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         s.part(&format!("ppt/slides/slide{k}.xml"), Some(&format!("{CT}.slide+xml")), &x)?;
         s.part(&format!("ppt/slides/_rels/slide{k}.xml.rels"), None, &ctx.rels.xml())?;
         let r = pres_rels.set("slide", &format!("slides/slide{k}.xml"), false);
-        let _ = write!(ids, "<p:sldId id=\"{}\" r:id=\"{r}\"/>", 256 + i);
+        let _ = write!(ids, "<p:sldId id=\"{}\" r:id=\"{r}\"{}", 256 + i, super::page_sizes::to_pptx(l.size.filter(|t| *t != (p.width, p.height))));
         rids.push(r);
     }
     pres_rels.set("presProps", "presProps.xml", false);

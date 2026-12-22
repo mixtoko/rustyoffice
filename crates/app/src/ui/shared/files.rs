@@ -35,7 +35,7 @@ impl App {
             more.push(op("Guardar todo", "", own(Op::SaveAll)));
         }
         if !p.path.as_os_str().is_empty() {
-            more.push(if p.is_modified() { op("Volver a la versión guardada…", "", own(Op::Reload)) } else { op("Recargar", if matches!(p.view, View::Slides(_)) { "" } else { "F5" }, own(Op::Reload)) });
+            more.push(if p.is_modified() { op("Volver a la versión guardada…", "", own(Op::Reload)) } else { op("Recargar", if matches!(p.view, View::Slides(_) | View::Word(_)) { "" } else { "F5" }, own(Op::Reload)) });
         }
         if matches!(&p.view, View::Word(v) if v.slides.is_none()) {
             more.push(op("Exportar a EPUB…", "", own(Op::ExportEpub)));

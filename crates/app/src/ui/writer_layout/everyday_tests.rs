@@ -343,17 +343,54 @@ fn a_pasted_heading_shows_its_style_by_name() {
     assert_eq!(vw(&mut b).appearance().paragraph.as_deref(), Some("Título 2"));
 }
 
+/// After the break a paragraph ends with, the cursor is on the page where typing goes.
+#[test]
+fn the_cursor_after_a_final_page_break() {
+    let mut b = bench("uno");
+    b.app.edit_word(|e, s| {
+        let end = document::edit::TextPos { p: s.1.p, i: 3 };
+        e.write((end, end), "\u{c}", &[])
+    });
+    let v = vw(&mut b);
+    assert_eq!(v.pages.len(), 2);
+    let p = v.cursor_pos().unwrap().p;
+    let at = document::edit::TextPos { p, i: 4 };
+    v.go_to_pos((at, at));
+    assert_eq!(v.cursor_point().unwrap().0, v.pages[1].margin[3]);
+    b.key(Key::Home, false);
+    b.key(Key::End, false);
+    assert_eq!(vw(&mut b).cursor_pos().unwrap().i, 3);
+}
+
 /// Accepting the footer as it opens puts the number of the page.
 #[test]
 fn an_empty_footer_offers_the_page_number() {
     let mut b = bench("");
     b.app.make(Action::OpenHeaderFooter(true));
-    assert!(b.app.header_footer_panel.as_ref().unwrap().number);
-    b.key(Key::Enter, false);
-    b.app.make(Action::OpenHeaderFooter(true));
-    assert!(b.app.header_footer_panel.as_ref().unwrap().number);
-    b.app.mark_number();
-    b.key(Key::Enter, false);
+    b.paint();
+    b.key(Key::Tab, false);
+    let ctrl = Mods { ctrl: true, ..Default::default() };
+    b.app.key(Key::Enter, ctrl, None);
+    let shown = |b: &mut Bench| texts(b).join("|");
+    let of = |b: &mut Bench, footer| {
+        let v = vw(b);
+        let p = v.editor().unwrap().start().p;
+        v.editor().unwrap().header_text(p, footer).zones
+    };
+    assert_eq!(of(&mut b, true), ["", "\u{E000}", ""].map(String::from), "{}", shown(&mut b));
+    // Two lines in the header, in different zones.
     b.app.make(Action::OpenHeaderFooter(false));
-    assert!(!b.app.header_footer_panel.as_ref().unwrap().number);
+    b.paint();
+    write(&mut b, "Uno\nDos");
+    b.key(Key::Tab, false);
+    b.key(Key::Tab, false);
+    write(&mut b, "&[página]");
+    b.app.key(Key::Enter, ctrl, None);
+    assert_eq!(of(&mut b, false), ["Uno\nDos", "", "\u{E000}"].map(String::from));
+    // Accepting it as it opens changes nothing.
+    let v = vw(&mut b).version();
+    b.app.make(Action::OpenHeaderFooter(false));
+    b.paint();
+    b.app.key(Key::Enter, ctrl, None);
+    assert_eq!(vw(&mut b).version(), v);
 }

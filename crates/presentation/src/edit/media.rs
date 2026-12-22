@@ -69,7 +69,7 @@ impl Editor {
         let pp = self.free_part("ppt/media", "imagen", "png");
         self.q.set(&pp, poster);
         self.added.push((pp.clone(), "image/png".into()));
-        let (sw, sh) = self.sizes();
+        let (sw, sh) = self.size_of(i);
         let k = (sw * 0.6 / size.0.max(1.)).min(sh * 0.6 / size.1.max(1.)).min(1.);
         let (cw, ch) = (size.0 * k, size.1 * k);
         let xf = super::xfrm_xml([(sw - cw) / 2., (sh - ch) / 2., cw, ch]);

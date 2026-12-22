@@ -266,7 +266,6 @@ no es una presentación ni un dibujo	non è una presentazione né un disegno
 la forma «{}» se ve como un rectángulo	la forma «{}» viene mostrata come un rettangolo
 el tamaño de la página no cabe en el motor y se ha ajustado	la dimensione della pagina è fuori limite ed è stata adattata
 solo se convierten las primeras 5000 diapositivas	vengono convertite solo le prime 5000 diapositive
-las páginas con otro tamaño usan el de la primera	le pagine di un'altra dimensione usano quella della prima
 algunas animaciones se cambian por la más parecida	alcune animazioni vengono sostituite con la più simile
 hay demasiadas formas en una diapositiva	ci sono troppe forme in una diapositiva
 los objetos 3D no se convierten	gli oggetti 3D non vengono convertiti
@@ -840,7 +839,6 @@ el PDF estaba dañado y se ha leído como se ha podido	il PDF era danneggiato ed
 el PDF está dañado: {}	il PDF è danneggiato: {}
 el PDF está protegido con contraseña	il PDF è protetto da password
 el PDF usa algo que no se puede leer: {}	il PDF usa qualcosa che non si può leggere: {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	le pagine del PDF sono di dimensioni diverse e sono state messe tutte in quella più grande
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	qualche pagina del PDF è più grande di quanto ammetta un disegno e non ci sta per intero
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	alcune lettere del PDF sono mostrate con un carattere installato invece del loro
 algunos degradados y tramas del PDF se convierten en colores lisos	alcune sfumature e alcuni motivi del PDF diventano colori pieni
@@ -977,3 +975,6 @@ la tabla no cabe en una diapositiva	la tabella non entra in una diapositiva
 un CSV solo guarda valores: guárdalo como libro (.xlsx)	un CSV conserva solo valori: salvalo come cartella di lavoro (.xlsx)
 Debajo de la lista hay otras cosas: no cabe otro registro	sotto l’elenco c’è altro: non c’è posto per un altro record
 la fila ya no está	la riga non c’è più
+El número de columnas va de 1 a 100	Il numero di colonne va da 1 a 100
+Ese alto no vale para los botones	Questa altezza non è valida per i pulsanti
+ese título no puede cambiar más de nivel	quel titolo non può cambiare ulteriormente livello
