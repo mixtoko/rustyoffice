@@ -2712,12 +2712,13 @@ impl Ods {
             let first_line = sqref[0].split(':').next().unwrap_or("A1").to_string();
             let mut rules = String::new();
             let conditions = |n: &Node| matches!(&*n.name, "condition" | "date-is");
+            // From there on there are only conditions.
+            let only = f.children.iter().rposition(|n| !conditions(n)).unwrap_or(0);
             for (k, c) in f.children.iter().enumerate() {
                 let mut r = String::new();
                 // Of the conditions of a format only the first that is met counts; its scales, bars
                 // and icons are drawn all the same.
-                let rest = &f.children[k + 1..];
-                let stop = if rest.iter().any(conditions) && rest.iter().all(conditions) { " stopIfTrue=\"1\"" } else { "" };
+                let stop = if k >= only && k + 1 < f.children.len() { " stopIfTrue=\"1\"" } else { "" };
                 match &*c.name {
                     "condition" => {
                         let Some(v) = c.attr("value") else { continue };
