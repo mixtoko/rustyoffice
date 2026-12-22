@@ -15,7 +15,7 @@ fn at(p: &Paragraph, a: u32, b: u32) -> Selection {
 fn is_figure(d: &Drawing) -> bool {
     match d {
         Drawing::Image { .. } | Drawing::Chart(_) | Drawing::Group(_) | Drawing::Stub(_) => true,
-        Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) => is_figure(d),
+        Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) => is_figure(d),
         Drawing::Art(a) => a.inside.iter().any(|x| is_figure(x)),
         Drawing::Label(l) => !l.watermark,
         _ => false,
@@ -26,7 +26,7 @@ fn boxed(d: &Drawing) -> Option<(&[Block], Option<Color>)> {
     match d {
         Drawing::Rect { blocks, background, .. } => Some((blocks, *background)),
         Drawing::Figure { inside: Some(d), background, .. } => boxed(d).map(|(b, f)| (b, f.or(*background))),
-        Drawing::Turned(d, _) => boxed(d),
+        Drawing::Turned(d, _) | Drawing::Grows(d) => boxed(d),
         Drawing::Art(a) => a.inside.iter().find_map(|x| boxed(x)),
         _ => None,
     }

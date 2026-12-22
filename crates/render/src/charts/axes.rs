@@ -104,7 +104,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     let axis = |k: usize| if k == 1 { &g.y2 } else { &g.y };
     // Marks for the length there is, more or less.
     let len = if horizontal { a.w } else { a.h };
-    let marks = (len / (t * if horizontal { 5. } else { 2.6 })).clamp(2., 10.) as f64;
+    let marks = (len / (t * if horizontal { 5. } else { 1.9 })).clamp(2., 10.) as f64;
     let bubbles = g.groups.iter().any(|q| q.kind == Kind::Bubbles);
     let mut pct = [false; 2];
     let scales = [0, 1].map(|k| {

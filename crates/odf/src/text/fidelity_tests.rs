@@ -377,3 +377,35 @@ fn the_share_of_the_text_goes_before_the_width() {
     let text = s.width - s.margin[1] - s.margin[3];
     assert!((t.grid[1] / t.grid[0] - 3.).abs() < 0.02 && (t.grid.iter().sum::<f32>() - text / 2.).abs() < 2., "{:?} {text}", t.grid);
 }
+
+/// A space after a field stays, also when there is another one before the field.
+#[test]
+fn spaces_around_a_field_stay() {
+    let b = odt("", "", r#"<text:p>Page <text:page-number>1</text:page-number> of <text:page-count>5</text:page-count> on <text:date text:fixed="true">today</text:date> here</text:p>"#, "");
+    let x = part(&to_docx(&b).unwrap().bytes, "word/document.xml");
+    for t in ["> of <", "> on ", " here<"] {
+        assert!(x.contains(t), "{t}: {x}");
+    }
+}
+
+#[test]
+fn a_section_keeps_the_line_between_its_columns() {
+    let section = |sep: &str| {
+        let auto = format!(r#"<style:style style:name="S" style:family="section"><style:section-properties><style:columns fo:column-count="2" fo:column-gap="1cm">{sep}</style:columns></style:section-properties></style:style>"#);
+        let b = odt("", &auto, r#"<text:section text:style-name="S" text:name="s"><text:p>uno</text:p></text:section><text:p>dos</text:p>"#, "");
+        part(&to_docx(&b).unwrap().bytes, "word/document.xml").matches("w:sep=").count()
+    };
+    assert_eq!((section(r##"<style:column-sep style:width="0.02cm" style:color="#808080"/>"##), section(""), section(r#"<style:column-sep style:style="none"/>"#)), (1, 0, 0));
+}
+
+#[test]
+fn a_frame_says_whether_it_grows() {
+    let frame = |on: &str, inside: &str| {
+        let b = odt("", "", &format!(r#"<text:p><draw:frame text:anchor-type="as-char" svg:width="5cm"{on}><draw:text-box{inside}><text:p>uno</text:p></draw:text-box></draw:frame></text:p>"#), "");
+        let d = to_docx(&b).unwrap().bytes;
+        let back = part(&from_docx(&d).unwrap().bytes, "content.xml");
+        (part(&d, "word/document.xml").contains("<a:spAutoFit/>"), back.contains("fo:min-height="), back.contains("svg:height="))
+    };
+    assert_eq!(frame("", r#" fo:min-height="2cm""#), (true, true, false));
+    assert_eq!(frame(r#" svg:height="2cm""#, ""), (false, false, true));
+}

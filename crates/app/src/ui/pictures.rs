@@ -73,12 +73,17 @@ impl App {
             return false;
         }
         let svg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
-        let p = match from_file(path, &mut self.fonts) {
+        let p = from_file(path, &mut self.fonts).and_then(|p| if !svg && p.size.0 as u64 * p.size.1 as u64 > render::canvas::MAX_PIXELS { Err("la imagen es demasiado grande".into()) } else { Ok(p) });
+        let p = match p {
             Ok(p) => p,
             Err(e) => {
-                self.notify(trf!("No se ha abierto: {}", crate::lang::tr(&e)));
-                // With nothing else open, the tab of the file says that it cannot be read.
-                return !self.tabs.is_empty();
+                if self.tabs.is_empty() {
+                    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    self.add_tab(name, View::Error(e));
+                } else {
+                    self.notify(trf!("No se ha abierto: {}", crate::lang::tr(&e)));
+                }
+                return true;
             }
         };
         let ([w, h], bbox) = page_for((p.size.0.max(1) as f32, p.size.1.max(1) as f32));
@@ -133,6 +138,12 @@ mod tests {
         b.app.open(bad);
         assert_eq!(b.app.tabs.len(), 1);
         assert!(b.app.tabs[0].note.as_ref().unwrap().contains("No se ha abierto"));
+        // The size is in the header: one that could not be drawn is refused, and said.
+        let mut b2 = Bench::new();
+        let huge = dir.join("enorme.png");
+        std::fs::write(&huge, HUGE).unwrap();
+        b2.app.open(huge);
+        assert!(matches!(&b2.app.tabs[0].view, View::Error(e) if e.contains("demasiado grande")));
         // An SVG comes as its shapes, not as one picture.
         let svg = dir.join("mapa.SVG");
         std::fs::write(&svg, SVG).unwrap();
@@ -157,6 +168,8 @@ mod tests {
         assert_eq!(page_for((4000., 2000.)).1[..2], [0., 0.]);
     }
 
+    /// A PNG that says it has 60000 × 60000 pixels.
+    const HUGE: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\xea\x60\x00\x00\xea\x60\x08\x02\x00\x00\x00\x0f\xb0\xe2\x15\x00\x00\x00\x0c\x49\x44\x41\x54\x78\x9c\x63\x60\xa0\x3d\x00\x00\x00\x64\x00\x01\x86\x64\x3c\x35\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
     const SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40" viewBox="0 0 40 20"><rect x="10" y="5" width="20" height="10" fill="#ff0000"/><unknown/></svg>"##;
 
     #[test]

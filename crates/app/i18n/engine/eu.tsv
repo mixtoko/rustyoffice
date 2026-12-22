@@ -953,3 +953,7 @@ no hay nada que borrar	ez dago ezer ezabatzeko
 un CSV solo guarda valores: guárdalo como libro (.xlsx)	CSV batek balioak soilik gordetzen ditu: gorde kalkulu-liburu gisa (.xlsx)
 Debajo de la lista hay otras cosas: no cabe otro registro	Zerrendaren azpian beste gauza batzuk daude: ez da beste erregistrorik sartzen
 la fila ya no está	errenkada ez dago jada
+ese texto no está en el documento	testu hori ez dago dokumentuan
+selecciona lo que hay que censurar	hautatu zentsuratu beharrekoa
+no hay nada marcado para censurar	ez dago ezer zentsuratzeko markatuta
+escribe el texto que hay que censurar	idatzi zentsuratu beharreko testua

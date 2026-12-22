@@ -3717,6 +3717,28 @@ Sustituir los que ya están	Substituir os que já existem
 ya está aquí	já existe
 Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el centro	Arraste no diapositivo para a desenhar, ou prima Enter para a pôr no centro
 No se ha abierto: {}	Não foi aberto: {}
+# Redaction
+Censurar un texto	Ocultar um texto
+Censurar…	Ocultar…
+En un PDF normal se ve y se puede copiar.	Num PDF normal vê-se e pode ser copiado.
+Exportar censurado	Exportar com texto ocultado
+Exportar un PDF censurado…	Exportar um PDF com texto ocultado…
+Hay texto marcado para censurar	Há texto marcado para ocultar
+Ir a la marca siguiente	Ir para a marca seguinte
+Marcados: {}	Marcados: {}
+Marcar o desmarcar la selección	Marcar ou desmarcar a seleção
+Marcar un texto en todo el documento…	Marcar um texto em todo o documento…
+No hay nada marcado para censurar	Não há nada marcado para ocultar
+No se ha exportado: queda texto censurado que no se ha podido tapar	Não exportado: ficou texto por ocultar
+Quitar todas las marcas	Remover todas as marcas
+Documento censurado	Documento com texto ocultado
+censurado	com texto ocultado
+escribe el texto que hay que censurar	escreva o texto a ocultar
+no hay nada que exportar	não há nada para exportar
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Aviso: o documento tem texto marcado para ocultar, e neste PDF não é coberto
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Imagens não marcadas: {}; ninguém verificou o que mostram
+Marcados: {}; puede quedar alguno más sin marcar	Marcados: {}; pode haver mais por marcar
+Sitios tapados: {}	Locais cobertos: {}
 Hojas elegidas	Folhas selecionadas
 Elegir todas las hojas	Selecionar todas as folhas
 Dejar de elegir varias hojas	Desmarcar as folhas

@@ -22,6 +22,7 @@ pub mod template;
 mod table;
 mod text;
 mod names;
+mod pattern;
 mod notes;
 mod notes_page;
 pub use notes_page::NotesPage;
@@ -336,12 +337,16 @@ pub struct Cache {
 /// Charts already read, by their part, with the colours of the theme they were read with.
 type Charts = HashMap<String, ([Color; 12], Arc<ooxml::chart::Chart>)>;
 const MAX_CHARTS: usize = 24;
+/// Patterns of different colours made in each slide; the others are a plain colour.
+const MAX_PATTERNS: usize = 200;
 pub(crate) struct Engine<'a> {
     q: &'a mut Package,
     pub fonts: &'a mut Fonts,
     parts: HashMap<String, Option<Arc<Part>>>,
     images: HashMap<String, Option<Arc<Vec<u8>>>>,
     charts: Charts,
+    /// Patterns that can still be made into a picture.
+    patterns: usize,
     remaining: usize,
     shapes: usize,
     pub letters: usize,
@@ -370,7 +375,7 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![] }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![] }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts) = (self.parts, self.images, self.charts, self.own_fonts);
@@ -816,6 +821,18 @@ impl Slide<'_, '_> {
             };
         }
         let tiled = fill.as_ref().and_then(|f| tiles(sp.iter().find_map(|p| p.path(&["blipFill", "tile"]))?, f, [g.x, g.y, g.w, g.h]));
+        let tiled = tiled.or_else(|| {
+            let f = sp.iter().find_map(|p| p.children.iter().find(|c| matches!(&*c.name, "noFill" | "solidFill" | "gradFill" | "blipFill" | "pattFill" | "grpFill"))).filter(|f| f.is("pattFill"))?;
+            let of = |k: &str| f.child(k).and_then(|c| self.theme.color_dml(c));
+            let (prst, front, behind) = (f.attr("prst")?, of("fgClr").unwrap_or(0), of("bgClr"));
+            let left = &mut self.m.patterns;
+            let made = self.m.images.entry(format!("{prst} {front:06x} {behind:?}")).or_insert_with(|| {
+                *left = left.checked_sub(1)?;
+                pattern::picture(prst, front, behind)
+            }).clone()?;
+            let fill = Paint::Image { data: made, clip: [0.; 4], m: [1., 0., 0., 1., 0., 0.], alpha: 1. };
+            tiles(&Node::read(pattern::TILE.as_bytes()).ok()?, &fill, [g.x, g.y, g.w, g.h])
+        });
         for t in v {
             let lines = pattern.as_ref().filter(|_| t.fill).map(|h| (h, t.contours.clone()));
             let straight = t.contours.len() == 1 && t.contours[0].0.len() == 4 && geo.is_none_or(|g| g.attr("prst") == Some("rect"));

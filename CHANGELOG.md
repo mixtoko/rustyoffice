@@ -28,12 +28,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
 - RustyCalc: data form (Data > Form) to see, type, add and delete the records of a list one at a time.
 - RustyCalc: manual calculation (F9, with a notice while results are pending) and circular references with iterations, kept in XLSX and ODS.
+- Charts write the numbers of an axis with the format of their cells, and have marks closer to those of Excel and LibreOffice.
 - RustyCalc: several sheets selected at once (Ctrl or Shift on their tabs): edits, formats, rows and columns go to all of them in one undo step, and they print
   and export on their own.
 - RustyCalc: format part of the text of a cell (font, size, color, bold, italic, underline, strikethrough, superscript, subscript) while editing it,
   in the cell or in the input line; kept in XLSX, ODS and HTML copy and paste, and by find and replace.
 - RustyDraw opens pictures (PNG, JPEG, GIF, BMP, WebP, TIFF and SVG, this one as shapes) as a new drawing of their proportions;
-  shapes and text boxes of RustyImpress's Insert menu are drawn with the mouse where they go.
+  text boxes and shapes, also those of the library, are drawn with the mouse where they go.
 
 ### RustyCalc
 - CSV files are edited as any other workbook: numbers, amounts, percentages, dates and times are values that sort, add up and take
@@ -54,6 +55,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   notes, comments, tracked changes with their dates, styles, fields, form fields, columns, table styles, nested tables
   and equations, and says what RTF cannot hold; opening RTF reads comments, bookmarks, form fields, equations,
   drop caps, page borders, unequal columns and watermarks.
+- Rows of tables inside other tables are split across pages, no row leaves the first line of a paragraph alone, and rules take
+  the place their rows keep for them. Text boxes grow with their text (DOCX, ODT and RTF), sections of ODT keep the line between
+  their columns, and the space after a field is no longer lost.
 - Find and replace changes formats and styles too; whole cells of a table are selected, formatted, copied, pasted and
   merged as a block; several rows or columns at once and columns fitted to their text.
 - Move and sort paragraphs, go to a page, word count dialog, language of the selected text, lists and lines while
@@ -66,9 +70,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   the styles and lists they need come with them.
 - Several selections at once: Ctrl adds one, and Alt takes a block of lines cut by the same columns; format, copy, delete
   or type over all of them.
+- Redaction: mark text and objects, by hand or every place that says something, and export a PDF made from a copy of the
+  document without them, checked before it is written.
 ### RustyImpress
 - Picture bullets, in PPTX and ODP; pictures that fill shapes keep in ODP and PPTX their size, corner, offset and transparency,
   or appear only once. Old PPT files bring numbered paragraphs, footers, ruler indents, transparency, shadows and textures.
+- The patterns that are not made of lines (shades, checks, bricks, weaves, confetti...) are drawn as they are, and not as a plain colour.
 - Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
 - Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.
 - Find and replace changes formats too, as in RustyWriter (also in RustyCalc); hidden slides can go into the PDF and the print job.

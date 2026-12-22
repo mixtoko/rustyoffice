@@ -92,7 +92,7 @@ impl App {
             OpX::PresentCustom(k) => return self.present_custom(k as usize),
             OpX::Rehearse => return self.start_rehearsal(),
             OpX::Obj(o) => return self.object_op(o),
-            OpX::Place(k) => return self.start_placing(k),
+            OpX::Place(k) => return self.start_placing(place_shape::Shape::Basic(k)),
             OpX::InsertMedia => {
                 self.slides()?.extra.sound = None;
                 if let Err(e) = self.prepare_slides() {

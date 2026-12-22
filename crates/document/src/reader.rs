@@ -701,14 +701,16 @@ impl DocReader<'_> {
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
             return Drawing::Figure { geometry: geo.into(), background, border: color.map(|c| (thickness, c)), inside: Some(Box::new(turned(bbox))) };
         }
-        turned(Drawing::Rect {
+        let grows = turn == 0 && geo != "ellipse" && !blocks.is_empty() && body.is_some_and(|b| b.child("spAutoFit").is_some());
+        let bbox = turned(Drawing::Rect {
             blocks,
             background,
             border: color.map(|c| (thickness, c)),
             margin,
             vertical: box_vertical(body),
             ellipse: geo == "ellipse",
-        })
+        });
+        if grows { Drawing::Grows(Box::new(bbox)) } else { bbox }
     }
 
     fn group(&mut self, n: &Node, w: f32, h: f32) -> Drawing {

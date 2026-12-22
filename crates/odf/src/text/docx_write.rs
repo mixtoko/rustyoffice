@@ -910,7 +910,8 @@ impl DocxWriter<'_> {
         }
         let fill = c.background.as_ref().map_or("<a:noFill/>".to_string(), |f| format!("<a:solidFill><a:srgbClr val=\"{f}\"/></a:solidFill>"));
         let line = c.border.as_ref().map_or("<a:ln><a:noFill/></a:ln>".to_string(), |x| format!("<a:ln w=\"{}\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill></a:ln>", emu(x.width), x.color));
-        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr><wps:txbx><w:txbxContent>{b}</w:txbxContent></wps:txbx><wps:bodyPr lIns=\"36000\" tIns=\"36000\" rIns=\"36000\" bIns=\"36000\"/></wps:wsp></a:graphicData></a:graphic>");
+        let fit = if c.grows { "<a:spAutoFit/>" } else { "<a:noAutofit/>" };
+        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr><wps:txbx><w:txbxContent>{b}</w:txbxContent></wps:txbx><wps:bodyPr lIns=\"36000\" tIns=\"36000\" rIns=\"36000\" bIns=\"36000\">{fit}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic>");
         let n = self.docpr;
         let d = self.drawing(cx, cy, c.anchor.as_ref(), &format!("Cuadro {n}"), "", &g);
         format!("<mc:AlternateContent><mc:Choice Requires=\"wps\">{d}</mc:Choice></mc:AlternateContent>")

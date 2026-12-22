@@ -3717,6 +3717,28 @@ Sustituir los que ya están	Remplacer ceux déjà présents
 ya está aquí	déjà présent
 Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el centro	Faites glisser sur la diapositive pour la dessiner, ou appuyez sur Entrée pour la placer au centre
 No se ha abierto: {}	Non ouvert : {}
+# Redaction
+Censurar un texto	Caviarder un texte
+Censurar…	Caviarder…
+En un PDF normal se ve y se puede copiar.	Dans un PDF normal, il se voit et peut être copié.
+Exportar censurado	Exporter caviardé
+Exportar un PDF censurado…	Exporter un PDF caviardé…
+Hay texto marcado para censurar	Du texte est marqué pour être caviardé
+Ir a la marca siguiente	Aller à la marque suivante
+Marcados: {}	Marqués : {}
+Marcar o desmarcar la selección	Marquer ou démarquer la sélection
+Marcar un texto en todo el documento…	Marquer un texte dans tout le document…
+No hay nada marcado para censurar	Rien n’est marqué pour être caviardé
+No se ha exportado: queda texto censurado que no se ha podido tapar	Non exporté : du texte à caviarder n’a pas pu être couvert
+Quitar todas las marcas	Supprimer toutes les marques
+Documento censurado	Document caviardé
+censurado	caviardé
+escribe el texto que hay que censurar	saisissez le texte à caviarder
+no hay nada que exportar	il n’y a rien à exporter
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Attention : le document contient du texte marqué pour être caviardé, et il n’est pas couvert dans ce PDF
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Images non marquées : {} ; personne n’a vérifié ce qu’elles montrent
+Marcados: {}; puede quedar alguno más sin marcar	Marqués : {} ; il peut en rester d’autres non marqués
+Sitios tapados: {}	Endroits couverts : {}
 Hojas elegidas	Feuilles sélectionnées
 Elegir todas las hojas	Sélectionner toutes les feuilles
 Dejar de elegir varias hojas	Désélectionner les feuilles

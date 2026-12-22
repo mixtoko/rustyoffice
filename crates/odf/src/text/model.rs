@@ -378,6 +378,8 @@ pub struct TextBox {
     pub background: Option<String>,
     pub border: Option<Border>,
     pub blocks: Vec<Block>,
+    /// Its height is only the least one.
+    pub grows: bool,
 }
 /// A drawing shape or a group of them, as in a presentation. In `shape`, `id` numbers the shapes
 /// that have text, which is in `texts` with the formatting of the document, and pictures point into

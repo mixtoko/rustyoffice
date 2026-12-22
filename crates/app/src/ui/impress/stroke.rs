@@ -252,7 +252,7 @@ impl SlidesView {
     /// The drawing tool in use, if it is not the selection one.
     pub(super) fn tool(&self) -> Option<Herr> {
         // A motion path is drawn like any freehand line.
-        self.extra.path.map(|_| Herr::Freehand).or(self.extra.place.map(place_shape::tool)).or(self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose))
+        self.extra.path.map(|_| Herr::Freehand).or(self.extra.place.map(|s| s.tool())).or(self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose))
     }
     pub(super) fn grid(&self) -> bool {
         self.extra.snaps.grid
@@ -321,7 +321,7 @@ impl SlidesView {
     pub(super) fn drawing_layer(&self, o: &mut Vec<Command>, t: &Theme) {
         self.path_layer(o, t);
         self.grid_layer(o);
-        let Some(herr) = self.extra.place.map(place_shape::tool).or(self.drawing.as_ref().map(|d| d.herr)) else { return };
+        let Some(herr) = self.extra.place.map(|s| s.tool()).or(self.drawing.as_ref().map(|d| d.herr)) else { return };
         let s = self.position;
         let p = |q: (f32, f32)| (s.ox + q.0 * s.k, s.oy + q.1 * s.k);
         let line = |o: &mut Vec<Command>, a: (f32, f32), b: (f32, f32), dash| o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.2, color: t.accent, dash });

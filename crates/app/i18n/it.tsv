@@ -3717,6 +3717,28 @@ Sustituir los que ya están	Sostituisci quelli già presenti
 ya está aquí	già presente
 Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el centro	Trascina sulla diapositiva per disegnarla, o premi Invio per metterla al centro
 No se ha abierto: {}	Non aperto: {}
+# Redaction
+Censurar un texto	Oscura un testo
+Censurar…	Oscura…
+En un PDF normal se ve y se puede copiar.	In un PDF normale si vede e si può copiare.
+Exportar censurado	Esporta oscurato
+Exportar un PDF censurado…	Esporta un PDF oscurato…
+Hay texto marcado para censurar	C’è testo contrassegnato da oscurare
+Ir a la marca siguiente	Vai al contrassegno successivo
+Marcados: {}	Contrassegnati: {}
+Marcar o desmarcar la selección	Contrassegna o rimuovi dalla selezione
+Marcar un texto en todo el documento…	Contrassegna un testo in tutto il documento…
+No hay nada marcado para censurar	Non c’è nulla contrassegnato da oscurare
+No se ha exportado: queda texto censurado que no se ha podido tapar	Non esportato: parte del testo da oscurare non è stata coperta
+Quitar todas las marcas	Rimuovi tutti i contrassegni
+Documento censurado	Documento oscurato
+censurado	oscurato
+escribe el texto que hay que censurar	scrivi il testo da oscurare
+no hay nada que exportar	non c’è nulla da esportare
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Avviso: il documento ha testo contrassegnato da oscurare, e in questo PDF non viene coperto
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Immagini non contrassegnate: {}; nessuno ha controllato cosa mostrano
+Marcados: {}; puede quedar alguno más sin marcar	Contrassegnati: {}; potrebbero essercene altri non contrassegnati
+Sitios tapados: {}	Punti coperti: {}
 Hojas elegidas	Fogli selezionati
 Elegir todas las hojas	Seleziona tutti i fogli
 Dejar de elegir varias hojas	Deseleziona i fogli

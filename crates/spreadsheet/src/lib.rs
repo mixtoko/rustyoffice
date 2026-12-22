@@ -741,6 +741,27 @@ impl Workbook {
         }
         g
     }
+    /// The chart as it is drawn: the axes that say nothing write their numbers as their cells do.
+    pub fn drawn_chart(&self, g: &Chart, sheet: usize) -> Chart {
+        let mut g = self.refreshed_chart(g, sheet);
+        for second in [false, true] {
+            let axis = if second { &g.y2 } else { &g.y };
+            if axis.format.as_deref().is_some_and(|f| f != "General") {
+                continue;
+            }
+            let of = g.groups.iter().filter(|q| q.secondary == second && q.grouping != ooxml::chart::Grouping::Pct);
+            let code = of.flat_map(|q| &q.series).find_map(|s| {
+                let r = s.refs[2].as_deref()?;
+                let h = r.rsplit_once('!').map_or(Some(sheet), |(n, _)| self.sheet_index(&parse::sheet_name(&format!("{n}!"))))?;
+                let r = Range::read(r)?;
+                self.sheets[h].cell(r.f0, r.c0).map(|c| self.styles.format(c.style).code().to_string())
+            });
+            if let Some(code) = code.filter(|c| c != "General" && c != "@") {
+                (if second { &mut g.y2 } else { &mut g.y }).format = Some(code);
+            }
+        }
+        g
+    }
     pub fn sheet_index(&self, n: &str) -> Option<usize> {
         self.sheets.iter().position(|h| h.name == n).or_else(|| {
             let n = n.to_lowercase();

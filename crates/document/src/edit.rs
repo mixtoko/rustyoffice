@@ -41,6 +41,8 @@ pub use change_list::{ChangeKind, ListedChange, MAX_LISTED};
 mod outline;
 mod doc_styles;
 mod ranges;
+mod redact_marks;
+pub use redact_marks::MAX_PLACES as MAX_REDACTIONS;
 mod import_styles;
 pub use import_styles::{ForeignStyle, ForeignStyles};
 mod doc_language;

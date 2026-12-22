@@ -10,6 +10,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 mod bitmap;
+pub use bitmap::png as png_of;
 mod emf;
 mod play;
 mod plus;

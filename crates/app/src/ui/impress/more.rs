@@ -62,7 +62,7 @@ pub(in crate::ui) struct Extra {
     /// The speaker notes in view, wrapped.
     pub notes_rows: super::rich::Cache,
     /// The shape the next drag draws (`place_shape`).
-    pub place: Option<u8>,
+    pub place: Option<place_shape::Shape>,
     /// Format for the letters typed next in the notes, and where: slide, start and end so far.
     pub notes_pending: ((usize, usize, usize), Vec<TextFormat>),
     /// The picture being cropped with the mouse.

@@ -361,7 +361,7 @@ impl App {
         }
         let id = p.tab;
         self.fill_labels();
-        if matches!(q, What::Pdf | What::Folder) && self.password_asks_merge(id, q) {
+        if matches!(q, What::Pdf | What::Folder) && (self.password_asks_merge(id, q) || self.marks_ask_merge(id, q)) {
             return None;
         }
         let t = self.tabs.iter().find(|x| x.id == id)?;
