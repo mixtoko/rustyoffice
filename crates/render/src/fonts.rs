@@ -733,6 +733,12 @@ mod tests {
         f.find("Fuente Que No Existe", false, true);
         assert_eq!(f.substituted.len(), 1);
     }
+    #[test]
+    fn names_of_fonts_from_a_pdf() {
+        for (n, base) in [("Lato (PDF)", "Lato"), ("Lato (PDF 12)", "Lato"), ("Lato (PDF x)", "Lato (PDF x)"), (" (PDF)", " (PDF)"), ("Lato", "Lato")] {
+            assert_eq!(super::without_mark(n), base);
+        }
+    }
     /// fontconfig 0.11 inverts `UnicodeCoverage` (see `candidates`): the "NoTrim" list must be
     /// the shorter one. If this fails, a fixed fontconfig is in use and `CROP` must be `Trim`.
     #[cfg(all(unix, not(target_os = "macos")))]
