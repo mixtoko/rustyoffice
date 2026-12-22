@@ -301,22 +301,22 @@ mod tests {
             write(&mut b, "Uno");
             b.key(Key::Enter, false);
         }
-        let good = Format { style: Some("Good".into()), ..Default::default() };
-        assert_eq!((find(&mut b, "uno", bold()), find(&mut b, "", bold()), find(&mut b, "", good.clone())), (1, 1, 0));
+        let slanted = Format { italic: Some(true), ..Default::default() };
+        assert_eq!((find(&mut b, "uno", bold()), find(&mut b, "", bold()), find(&mut b, "", slanted.clone())), (1, 1, 0));
         // The look of both, one at a time; then a text for those that have it, with nothing to look for.
         find(&mut b, "uno", Format::default());
         b.app.shared_cmd(Cmd::NewFormat);
         b.paint();
         b.key(Key::Esc, false);
-        b.app.shared.new_format = good.clone();
+        b.app.shared.new_format = slanted.clone();
         b.app.make(Action::Replace(false));
         assert_eq!(b.app.match_count(), (2, 1));
         b.app.make(Action::Replace(false));
-        assert_eq!((find(&mut b, "", good.clone()), find(&mut b, "uno", good.clone())), (2, 2));
+        assert_eq!((find(&mut b, "", slanted.clone()), find(&mut b, "uno", slanted.clone())), (2, 2));
         find(&mut b, "", bold());
         b.app.replacement.as_mut().unwrap().insert("Dos");
         b.app.make(Action::Replace(true));
-        assert_eq!((find(&mut b, "dos", good), find(&mut b, "uno", Format::default())), (1, 1));
+        assert_eq!((find(&mut b, "dos", slanted), find(&mut b, "uno", Format::default())), (1, 1));
     }
     #[test]
     fn in_slides_and_the_dialog() {
