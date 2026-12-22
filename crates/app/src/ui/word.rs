@@ -229,7 +229,20 @@ impl App {
         if v.slides.is_some() {
             return false;
         }
-        // Without a cursor, keys move the page.
+        // Without a cursor, keys move the page; what is typed needs one, and so do the ends of the text.
+        if !v.with_cursor() {
+            let types = matches!(k, Key::Char(c) if c != ' ') && !m.ctrl && !m.alt && text.is_some_and(|t| t.chars().any(|c| !c.is_control()));
+            if !(types || k == Key::Enter && !m.ctrl || m.ctrl && matches!(k, Key::Home | Key::End)) {
+                return false;
+            }
+            if let Err(e) = self.prepare_word() {
+                if let Some(p) = self.tabs.get_mut(self.current) {
+                    p.note = Some(e);
+                }
+                return false;
+            }
+        }
+        let Some(View::Word(v)) = self.view() else { return false };
         if !v.with_cursor() {
             return false;
         }
