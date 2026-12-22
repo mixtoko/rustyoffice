@@ -87,6 +87,7 @@ type Group = ((u32, u32), Vec<(u32, u32)>);
 /// Ranges already gathered, to look in them.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Index {
+    /// By columns and then by rows.
     pub list: Vec<Range>,
     /// `list` does not have them all.
     pub full: bool,
@@ -107,13 +108,9 @@ impl Index {
     }
     /// Whether all its cells are in them. It never says yes when one is not.
     pub fn covers(&self, r: Range) -> bool {
-        self.groups.iter().any(|((c0, c1), rows)| *c0 <= r.c0 && r.c1 <= *c1 && rows.get(rows.partition_point(|x| x.1 < r.f1)).is_some_and(|x| x.0 <= r.f0))
-    }
-    /// Without those that `other` has whole.
-    pub fn without(&mut self, other: &Index) {
-        let list = std::mem::take(&mut self.list);
-        *self = Index { full: self.full, ..Index::default() };
-        self.more(list.into_iter().filter(|r| !other.covers(*r)));
+        // Those of its columns are in order in the list, also when they have no group.
+        let i = self.list.partition_point(|x| (x.c0, x.c1, x.f0) <= (r.c0, r.c1, r.f0));
+        i > 0 && areas::inside(r, self.list[i - 1]) || self.groups.iter().any(|((c0, c1), rows)| *c0 <= r.c0 && r.c1 <= *c1 && rows.get(rows.partition_point(|x| x.1 < r.f1)).is_some_and(|x| x.0 <= r.f0))
     }
     /// Adds more.
     pub fn more(&mut self, v: impl IntoIterator<Item = Range>) {
@@ -166,6 +163,7 @@ mod tests {
                 assert!(i.touches(q) || !any, "{q:?}");
                 assert!(i.rest.is_some() || i.touches(q) == any, "{q:?}");
             }
+            assert!(i.list.iter().all(|r| i.covers(*r)));
         }
     }
     #[test]

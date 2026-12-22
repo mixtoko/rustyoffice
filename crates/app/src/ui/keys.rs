@@ -8,8 +8,13 @@ use super::dialog::{Act, Content, Control, Dialog, Open};
 use super::writer::Extra;
 use super::writer_layout::{tools::Tool, Am};
 use super::calc_cells::CellsOp;
+use super::impress::{CurveCmd, Op as Im, OpD, OpO, OpX};
 use ::spreadsheet::cells::Side;
 use crate::lang::Lang;
+
+mod change;
+mod custom;
+pub(super) use custom::{Own, State};
 
 /// Setting with the choice in Spanish: `libreoffice` or nothing.
 pub(super) const KEY: &str = "atajos";
@@ -23,10 +28,15 @@ pub(super) enum Do {
     RemoveList,
     /// The list of shortcuts.
     Help,
+    /// The dialog that changes them.
+    Change,
+    /// In the user's own: the key does what this one of `COMMON` does, or nothing at all.
+    Same(u16),
+    Nothing,
 }
 /// Where a shortcut works.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum At {
+pub(super) enum At {
     All,
     Writer,
     Sheet,
@@ -35,6 +45,7 @@ enum At {
     Letters,
 }
 use At::*;
+#[derive(Clone, Copy)]
 struct Entry(At, &'static str, Action, &'static str);
 /// The key does something, but another part of the program sees to it.
 const ELSEWHERE: Action = Action::Bar(false);
@@ -226,7 +237,7 @@ const COMMON: &[Entry] = &[
     Entry(Sheet, "Ctrl+F3", ELSEWHERE, "Nombres"),
     Entry(Sheet, "Ctrl+Alt+K", Action::Dialog(Act::Open(Open::Link)), "Hipervínculo"),
     Entry(Sheet, "Ctrl+Alt+C", Action::Dialog(Act::Open(Open::Note)), "Comentario"),
-    Entry(Sheet, "Mayús+F11", ELSEWHERE, "Insertar hoja"),
+    Entry(Sheet, "Mayús+F11", Action::NewSheet, "Insertar hoja"),
     Entry(Sheet, "Ctrl+AvPág", ELSEWHERE, "Hoja siguiente"),
     // Slides.
     Entry(Slides, "Ctrl+M", ELSEWHERE, "Diapositiva nueva"),
@@ -243,7 +254,6 @@ const COMMON: &[Entry] = &[
     Entry(Slides, "Mayús+F5", ELSEWHERE, "Presentar desde esta diapositiva"),
 ];
 
-/// If a combination, as the table writes it, is this one.
 /// The tables of a language, first the one that wins.
 fn lists(l: Lang, libreoffice: bool) -> [&'static [Entry]; 4] {
     match l {
@@ -259,48 +269,141 @@ fn with_tables(v: [&'static [Entry]; 4]) -> impl Iterator<Item = &'static Entry>
     let free = move |e: &&Entry| !v.iter().any(|t| t.iter().any(|x| x.1 == e.1));
     v.into_iter().flatten().chain(TABLES.iter().filter(free))
 }
-fn is(s: &str, k: Key, m: Mods) -> bool {
-    let (mut ctrl, mut shift, mut alt, mut key) = (false, false, false, "");
+/// Keys that are not a character, and the space, as they are written.
+const NAMES: [(Key, &str); 25] = [
+    (Key::Char(' '), "Espacio"),
+    (Key::Enter, "Intro"),
+    (Key::Tab, "Tab"),
+    (Key::Esc, "Esc"),
+    (Key::PageDown, "AvPág"),
+    (Key::PageUp, "RePág"),
+    (Key::Up, "Arriba"),
+    (Key::Down, "Abajo"),
+    (Key::Left, "Izquierda"),
+    (Key::Right, "Derecha"),
+    (Key::Home, "Inicio"),
+    (Key::End, "Fin"),
+    (Key::Delete, "Supr"),
+    (Key::Backspace, "Retroceso"),
+    (Key::F2, "F2"),
+    (Key::F3, "F3"),
+    (Key::F4, "F4"),
+    (Key::F5, "F5"),
+    (Key::F6, "F6"),
+    (Key::F7, "F7"),
+    (Key::F8, "F8"),
+    (Key::F9, "F9"),
+    (Key::F10, "F10"),
+    (Key::F11, "F11"),
+    (Key::F12, "F12"),
+];
+/// The key and the modifiers of a combination, as the tables write it.
+pub(super) fn parse(s: &str) -> Option<(Key, Mods)> {
     // The last one can be `+` itself.
     let cut = s.char_indices().next_back().and_then(|(i, _)| s[..i].rfind('+')).map_or(0, |i| i + 1);
-    for p in s[..cut].split('+').filter(|p| !p.is_empty()) {
+    let mut m = Mods::default();
+    for p in s[..cut].split_terminator('+') {
         match p {
-            "Ctrl" => ctrl = true,
-            "Mayús" => shift = true,
-            "Alt" => alt = true,
-            _ => key = p,
+            "Ctrl" => m.ctrl = true,
+            "Mayús" => m.shift = true,
+            "Alt" => m.alt = true,
+            _ => return None,
         }
     }
-    if key.is_empty() {
-        key = &s[cut..];
-    }
-    if (ctrl, shift, alt) != (m.ctrl, m.shift, m.alt) {
-        return false;
-    }
-    match k {
-        Key::Char(c) => {
-            let mut x = key.chars();
-            x.next().is_some_and(|x| x.to_lowercase().eq(c.to_lowercase())) && x.next().is_none()
+    let key = &s[cut..];
+    let mut c = key.chars();
+    let k = match (c.next()?, c.next()) {
+        (c, None) => Key::Char(lower(c)),
+        _ => NAMES.iter().find(|n| n.1 == key)?.0,
+    };
+    Some((k, m))
+}
+fn lower(c: char) -> char {
+    let mut l = c.to_lowercase();
+    l.next().filter(|_| l.next().is_none()).unwrap_or(c)
+}
+/// A combination as the tables write it.
+fn write(k: Key, m: Mods) -> Option<String> {
+    let mut s = String::new();
+    for (on, name) in [(m.ctrl, "Ctrl+"), (m.shift, "Mayús+"), (m.alt, "Alt+")] {
+        if on {
+            s.push_str(name);
         }
-        Key::Enter => key == "Intro",
-        Key::Tab => key == "Tab",
-        Key::Esc => key == "Esc",
-        Key::PageDown => key == "AvPág",
-        Key::PageUp => key == "RePág",
-        Key::Up => key == "Arriba",
-        Key::Down => key == "Abajo",
-        Key::F2 => key == "F2",
-        Key::F3 => key == "F3",
-        Key::F4 => key == "F4",
-        Key::F5 => key == "F5",
-        Key::F6 => key == "F6",
-        Key::F7 => key == "F7",
-        Key::F8 => key == "F8",
-        Key::F9 => key == "F9",
-        Key::F10 => key == "F10",
-        Key::F11 => key == "F11",
-        Key::F12 => key == "F12",
-        _ => false,
+    }
+    match (NAMES.iter().find(|n| n.0 == k), k) {
+        (Some(n), _) => s.push_str(n.1),
+        (None, Key::Char(c)) if !c.is_control() => s.extend(c.to_uppercase()),
+        _ => return None,
+    }
+    Some(s)
+}
+fn is(s: &str, k: Key, m: Mods) -> bool {
+    let k = if let Key::Char(c) = k { Key::Char(lower(c)) } else { k };
+    parse(s) == Some((k, m))
+}
+/// Keys that some part of the program sees to, and the order in the menus that does the same.
+const SAME: &[(At, &str, Action)] = &[
+    (All, "Ctrl+W", Action::CloseCurrent),
+    (All, "Ctrl+Q", Action::Menus(menus::Go::Quit)),
+    (All, "Ctrl++", Action::Zoom(1)),
+    (All, "Ctrl+-", Action::Zoom(-1)),
+    (All, "Ctrl+0", Action::Zoom(0)),
+    (All, "F7", Action::Spell(spelling::Oo::Check)),
+    (Writer, "Ctrl+F7", Action::WriterLayout(Am::Thesaurus)),
+    (Sheet, "Ctrl+Mayús++", calc_cells::order(CellsOp::Insert)),
+    (Sheet, "Ctrl+Mayús+-", calc_cells::order(CellsOp::Delete)),
+    (Sheet, "Ctrl+F8", calc_more::order(calc_more::More::Colors)),
+    (Sheet, "F9", calc_cells::order(CellsOp::Recalculate)),
+    (Sheet, "Mayús+F9", Action::Data(data::DataAction::Tool(data_tools::Tool::Trace(true)))),
+    (Sheet, "Mayús+F5", Action::Data(data::DataAction::Tool(data_tools::Tool::Trace(false)))),
+    (Sheet, "Alt+=", Action::Sum),
+    (Sheet, "Ctrl+F2", Action::Dialog(Act::Open(Open::FunctionWizard))),
+    (Sheet, "Ctrl+F3", Action::Dialog(Act::Open(Open::Names))),
+    (Slides, "Ctrl+M", Action::Impress(Im::NewSlideMenu)),
+    (Slides, "Ctrl+M", Action::Impress(Im::Drawing(OpD::NewPage))),
+    (Slides, "Ctrl+D", Action::Impress(Im::Duplicate)),
+    (Slides, "F4", object(OpO::Format(0))),
+    (Slides, "F8", object(OpO::Curve(CurveCmd::Points))),
+    (Slides, "F3", object(OpO::EnterGroup)),
+    (Slides, "Ctrl+F3", object(OpO::LeaveGroup)),
+    (Slides, "Ctrl+Mayús+RePág", object(OpO::Step(true))),
+    (Slides, "Ctrl+Mayús+AvPág", object(OpO::Step(false))),
+    (Slides, "Ctrl+Alt+C", object(OpO::NewComment)),
+    (Slides, "F5", Action::Present),
+    (Slides, "Mayús+F5", Action::PresentHere),
+];
+const fn object(o: OpO) -> Action {
+    Action::Impress(Im::Extra(OpX::Obj(o)))
+}
+/// What works wherever the focus is.
+fn always(a: Action) -> bool {
+    matches!(a, Action::NewCustom | Action::Open | Action::Save | Action::SaveAs | Action::Print | Action::Find | Action::Filter | REPLACE)
+}
+
+/// The tables of the language of the interface, with the keys of tables that are free in it.
+fn tables(libre: bool) -> impl Iterator<Item = &'static Entry> {
+    let l = crate::lang::lang();
+    // Which are is worked out once per language.
+    static FREE: std::sync::OnceLock<Vec<Vec<&'static Entry>>> = std::sync::OnceLock::new();
+    let free = FREE.get_or_init(|| Lang::ALL.iter().flat_map(|l| [false, true].map(|b| with_tables(lists(*l, b)).filter(|e| e.2 == TABLE).collect())).collect());
+    let k = Lang::ALL.iter().position(|x| *x == l).unwrap_or(0) * 2 + libre as usize;
+    lists(l, libre).into_iter().flatten().chain(free.get(k).map_or(&[][..], |v| &v[..]).iter().copied())
+}
+/// Whether a shortcut gives an order of the menus.
+fn gives(e: &Entry, a: Action) -> bool {
+    let of = |at: At, keys: &str| SAME.iter().any(|x| x.2 == a && x.0 == at && x.1 == keys);
+    match e.2 {
+        ELSEWHERE => of(e.0, e.1),
+        Action::Keys(Do::Same(i)) => COMMON.get(i as usize).is_some_and(|e| of(e.0, e.1)),
+        b => a == b,
+    }
+}
+/// The name of an order in the language of the interface, without what the menus add to it.
+fn name(s: &'static str) -> String {
+    match s.strip_prefix("Título ") {
+        // The bare name is that of the style, which is never translated.
+        Some(n) => format!("{} {n}", crate::lang::trc("nivel", "Título")),
+        None => menus::named(s).trim_end_matches(['…', '▸', ' ']).to_string(),
     }
 }
 
@@ -323,28 +426,27 @@ impl App {
             Letters => self.has_letters_menu(),
         }
     }
-    /// The shortcuts that work now; if two share a combination, the first one has it.
-    fn shortcuts(&self) -> impl Iterator<Item = &'static Entry> + '_ {
-        let (l, libre) = (crate::lang::lang(), self.libreoffice_keys());
-        // Which keys of tables are free is worked out once per language.
-        static FREE: std::sync::OnceLock<Vec<Vec<&'static Entry>>> = std::sync::OnceLock::new();
-        let free = FREE.get_or_init(|| Lang::ALL.iter().flat_map(|l| [false, true].map(|b| with_tables(lists(*l, b)).filter(|e| e.2 == TABLE).collect())).collect());
-        let k = Lang::ALL.iter().position(|x| *x == l).unwrap_or(0) * 2 + libre as usize;
-        let tables = free.get(k).map_or(&[][..], |v| &v[..]);
-        lists(l, libre).into_iter().flatten().chain(tables.iter().copied()).filter(|e| self.here(e.0))
+    /// The shortcuts of the tables that work now; if two share a combination, the first one has it.
+    fn factory(&self) -> impl Iterator<Item = Entry> + '_ {
+        tables(self.libreoffice_keys()).filter(|e| self.here(e.0)).copied()
     }
-    /// What a combination does, if the table sees to it.
+    /// The same with those of the user, who comes first.
+    fn shortcuts(&self) -> impl Iterator<Item = Entry> + '_ {
+        let own = self.own_keys();
+        (0..own.list.len()).map(move |i| own.list[i].entry).filter(|e| self.here(e.0)).chain(self.factory())
+    }
+    /// What a combination does, if the table sees to it. Those of the user were before (`own_key`).
     fn bound(&self, k: Key, m: Mods) -> Option<Action> {
         let special = matches!(k, Key::F3 | Key::F9 | Key::F10 | Key::F11 | Key::F12);
         if !m.ctrl && !special {
             return None;
         }
-        self.shortcuts().find(|e| is(e.1, k, m)).map(|e| e.2).filter(|a| *a != ELSEWHERE)
+        self.factory().find(|e| is(e.1, k, m)).map(|e| e.2).filter(|a| *a != ELSEWHERE)
     }
     /// What works wherever the focus is. `Err` if the combination is for later.
     pub(super) fn key_always(&self, k: Key, m: Mods) -> Result<Option<Action>, ()> {
         match self.bound(k, m) {
-            Some(a @ (Action::NewCustom | Action::Open | Action::Save | Action::SaveAs | Action::Print | Action::Find | Action::Filter | REPLACE)) => Ok(Some(a)),
+            Some(a) if always(a) => Ok(Some(a)),
             Some(_) => Err(()),
             None => Ok(None),
         }
@@ -355,13 +457,13 @@ impl App {
     }
     /// Combination of an action, or empty.
     pub(super) fn keys_of(&self, a: Action) -> &'static str {
-        self.shortcuts().find(|e| e.2 == a && self.shortcuts().find(|x| x.1 == e.1).is_some_and(|x| x.2 == a)).map_or("", |e| e.1)
+        self.shortcuts().find(|e| gives(e, a) && self.shortcuts().find(|x| x.1 == e.1).is_some_and(|x| gives(&x, a))).map_or("", |e| e.1)
     }
     /// The one a menu entry shows: the real one, whatever it was written with.
     pub(super) fn shown_keys(&self, a: Option<Action>, written: &'static str) -> &'static str {
         let Some(a) = a else { return written };
         match self.keys_of(a) {
-            // Another action took it in this language.
+            // Another action took it in this language, or the user did.
             "" if self.shortcuts().find(|e| e.1 == written).is_some_and(|e| e.2 != ELSEWHERE && e.2 != a) => "",
             "" => written,
             s => s,
@@ -369,7 +471,7 @@ impl App {
     }
     /// Name and action of what the table does here.
     pub(super) fn table_orders(&self) -> Vec<(String, Action)> {
-        self.shortcuts().filter(|e| e.2 != ELSEWHERE).map(|e| (crate::lang::tr(e.3).to_string(), e.2)).collect()
+        self.shortcuts().filter(|e| !matches!(e.2, ELSEWHERE | Action::Keys(Do::Same(_) | Do::Nothing))).map(|e| (name(e.3), e.2)).collect()
     }
     pub(super) fn keys_op(&mut self, a: Do) -> Option<WindowCommand> {
         match a {
@@ -390,22 +492,25 @@ impl App {
             }
             Do::RemoveList => self.lists_op(lists::Op::Remove),
             Do::Help => self.open_keys_help(),
+            Do::Change => self.open_change_keys(),
+            Do::Same(_) | Do::Nothing => {}
         }
         None
     }
     fn open_keys_help(&mut self) {
-        let mut v: Vec<(&'static str, Vec<&'static str>)> = vec![];
+        let mut v: Vec<(String, Vec<&'static str>)> = vec![];
         let mut taken: Vec<&str> = vec![];
         // First what is of this kind of document.
         for own in [true, false] {
-            for e in self.shortcuts().filter(|e| (e.0 == All) != own) {
+            for e in self.shortcuts().filter(|e| (e.0 == All) != own && e.2 != Action::Keys(Do::Nothing)) {
                 if taken.contains(&e.1) || self.shortcuts().find(|x| x.1 == e.1).is_some_and(|x| x.3 != e.3) {
                     continue;
                 }
                 taken.push(e.1);
-                match v.iter_mut().find(|x| x.0 == e.3) {
+                let what = name(e.3);
+                match v.iter_mut().find(|x| x.0 == what) {
                     Some(x) => x.1.push(e.1),
-                    None => v.push((e.3, vec![e.1])),
+                    None => v.push((what, vec![e.1])),
                 }
             }
         }
@@ -415,7 +520,7 @@ impl App {
 }
 
 struct Help {
-    rows: Vec<(&'static str, String)>,
+    rows: Vec<(String, String)>,
     at: usize,
 }
 impl Content for Help {
@@ -426,16 +531,14 @@ impl Content for Help {
         520.
     }
     fn button(&self) -> Option<&'static str> {
-        None
+        Some("Cambiar…")
+    }
+    fn cancel_button(&self) -> &'static str {
+        "Cerrar"
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         // What goes after the tab is drawn at the right.
-        let name = |s: &'static str| match s.strip_prefix("Título ") {
-            // The bare name is that of the style, which is never translated.
-            Some(n) => format!("{} {n}", crate::lang::trc("nivel", "Título")),
-            None => crate::lang::tr(s).to_string(),
-        };
-        let options = self.rows.iter().map(|r| format!("{}\t{}", name(r.0), r.1)).collect();
+        let options = self.rows.iter().map(|r| format!("{}\t{}", r.0, r.1)).collect();
         vec![vec![Control::List { id: 1, width: 488., rows: 16, options, selected: self.at }]]
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
@@ -443,7 +546,9 @@ impl Content for Help {
             self.at = i as usize;
         }
     }
-    fn accept(&mut self, _: &mut App, _: &mut Dialog) -> Result<(), String> {
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        app.open_change_keys();
+        d.next = app.dialog.take().map(Box::new);
         Ok(())
     }
 }

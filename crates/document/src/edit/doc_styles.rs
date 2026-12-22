@@ -114,7 +114,7 @@ pub struct StyleInfo {
 
 impl Editor {
     /// `styles.xml` as it is now, also if it has already been changed here.
-    fn styles_node(&mut self) -> Option<Node> {
+    pub(super) fn styles_node(&mut self) -> Option<Node> {
         let p = self.part_of("styles")?;
         if let Some(x) = self.others.iter().find(|x| x.name == p) {
             return Some(x.tree.root.to_node());

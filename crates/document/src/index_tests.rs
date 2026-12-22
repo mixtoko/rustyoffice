@@ -180,14 +180,6 @@ fn table_properties_styles_split_and_join() {
     assert_eq!(x.matches("w:gridCol w:w=\"3000\"").count(), 2, "{x}");
     let crate::Block::Table(t) = &e.doc.sections[0].blocks[0] else { panic!() };
     assert!(t.rows[0].header && t.rows[2].cant_split && t.align == crate::Align::Center);
-    // A built-in style: header fill and white bold text, a band on the second body row.
-    e.autoformat_table(at(c[0], 0), 2).unwrap();
-    let crate::Block::Table(t) = &e.doc.sections[0].blocks[0] else { panic!() };
-    assert_eq!(t.rows[0].cells[0].background, Some(0x4472C4));
-    assert_eq!(t.rows[2].cells[1].background, Some(0xD9E2F3));
-    assert_eq!(t.rows[1].cells[1].background, None);
-    let crate::Block::Paragraph(h) = &t.rows[0].cells[0].blocks[0] else { panic!() };
-    assert!(h.chunks[0].prop.bold && h.chunks[0].prop.color == Some(0xFFFFFF));
     // Split before the third row, then join again.
     let c = cells(&e);
     e.split_table(at(c[4], 0)).unwrap();

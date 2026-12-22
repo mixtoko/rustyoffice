@@ -8,7 +8,6 @@ use ooxml::xml::{local, Ev, Reader};
 use ooxml::{Error, Package};
 use std::collections::HashMap;
 use std::fmt::Write;
-use std::io::Read;
 
 const MAX_COLS: u32 = 16_384;
 const MAX_ROWS: u32 = 1_048_576;
@@ -99,7 +98,7 @@ impl Books {
         name.starts_with('\'') && split(name).is_some_and(|x| !x.1.is_empty())
     }
     /// Reads one of those, whose element has just been opened.
-    pub fn keep<R: Read>(&mut self, name: &str, l: &mut Reader<R>) -> Result<(), Error> {
+    pub fn keep(&mut self, name: &str, l: &mut Reader) -> Result<(), Error> {
         let to = split(name).and_then(|(url, h)| {
             let k = self.number(&url)?;
             // The name of the sheet may come in quotes too.
@@ -287,7 +286,7 @@ impl Targets {
     }
 }
 /// The cells of a link as the hidden sheets of LibreOffice. The addresses come before the cells.
-fn read_link(l: &mut Reader<&mut dyn Read>, rels: &ooxml::Relationships, url: &mut String, o: &mut String, cells: &mut usize, text: &mut usize) -> Result<(), Error> {
+fn read_link(l: &mut Reader, rels: &ooxml::Relationships, url: &mut String, o: &mut String, cells: &mut usize, text: &mut usize) -> Result<(), Error> {
     let mut names: Vec<String> = vec![];
     // Of the sheet being read: row and column that come next.
     let mut at: Option<(u32, u32)> = None;

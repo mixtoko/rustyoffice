@@ -3,7 +3,7 @@ use ooxml::light_sort::LightSort as _;
 use crate::c14n;
 use crate::dsig::{Problem, Reference, Transform};
 use crate::Error;
-use std::io::{Cursor, Read};
+use std::io::Read;
 
 /// Largest part hashed (the readers of the suite stop at the same size).
 pub const MAX_PART: u64 = 512 << 20;
@@ -60,7 +60,7 @@ impl Digests {
 }
 
 pub struct Package<'a> {
-    zip: zip::ZipArchive<Cursor<&'a [u8]>>,
+    zip: ooxml::Archive<'a>,
     /// The names of the entries that are files, as they are in the ZIP.
     pub names: Vec<String>,
 }
@@ -72,7 +72,7 @@ pub fn normal(n: &str) -> String {
 
 impl<'a> Package<'a> {
     pub fn open(b: &'a [u8]) -> Result<Package<'a>, Error> {
-        let zip = zip::ZipArchive::new(Cursor::new(b)).map_err(|_| Error::Malformed("not a ZIP package".into()))?;
+        let zip = ooxml::archive(b).map_err(|_| Error::Malformed("not a ZIP package".into()))?;
         if zip.len() > MAX_ENTRIES {
             return Err(Error::Malformed("too many entries".into()));
         }

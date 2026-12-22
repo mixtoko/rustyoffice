@@ -369,7 +369,7 @@ fn fingerprint(g: &Page) -> u64 {
 type ParaResult = Arc<[(usize, usize, Arc<str>)]>;
 /// What was found in each paragraph according to its content: a paragraph that has only moved
 /// (because the one above grew) is not split into words again.
-pub type Paragraphs = HashMap<u64, ParaResult, std::hash::BuildHasherDefault<::spellcheck::FastHasher>>;
+pub type Paragraphs = HashMap<u64, ParaResult, ::spellcheck::FastBuildHasher>;
 
 /// Finds the unknown words of a page. Also returns whether it is complete
 /// (false if it was waiting for some dictionary).

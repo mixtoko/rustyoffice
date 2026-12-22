@@ -1,8 +1,8 @@
-//! Table > Formula, Table > Update Formulas, Table Properties, AutoFormat and splitting and
+//! Table > Formula, Table > Update Formulas, Table Properties and splitting and
 //! joining tables, in RustyWriter.
 use super::dialog::{length, Dialog, Target, Value};
 use super::*;
-use document::edit::{TableProps, TABLE_STYLES};
+use document::edit::TableProps;
 use document::Align;
 
 /// Number pictures offered for a formula: what the list shows and Word's picture.
@@ -21,7 +21,7 @@ impl App {
             op("Distribuir columnas", "", Action::WriterLayout(Am::Distribute(true))),
             op("Distribuir filas", "", Action::WriterLayout(Am::Distribute(false))),
             op("Propiedades de la tabla…", "", Action::WriterLayout(Am::TableProps)),
-            op("Autoformato de tabla…", "", Action::WriterLayout(Am::TableAutoFormat)),
+            op("Estilo de tabla…", "", Action::WriterLayout(Am::TableAutoFormat)),
             op("Dividir tabla", "", Action::WriterLayout(Am::SplitTable)),
             op("Unir con la tabla siguiente", "", Action::WriterLayout(Am::JoinTables)),
         ]
@@ -42,7 +42,7 @@ impl App {
                 }
             }
             Am::TableProps => self.table_props_dialog(),
-            Am::TableAutoFormat => self.autoformat_dialog(),
+            Am::TableAutoFormat => self.open_table_look(),
             Am::SplitTable => self.edit_word(|e, s| e.split_table(s)),
             Am::JoinTables => self.edit_word(|e, s| e.join_tables(s)),
             _ => {}
@@ -88,21 +88,6 @@ impl App {
         let align = [Align::Left, Align::Center, Align::Right][d.selected(1).min(2)];
         let p = TableProps { width, align, indent, header: d.is_checked(3), rows_split: d.is_checked(4) };
         self.edit_word(|e, s| e.set_table_props(s, &p));
-        Ok(())
-    }
-
-    fn autoformat_dialog(&mut self) {
-        if self.cursor_table().is_none() {
-            return;
-        }
-        let fields = vec![("Estilo", Value::Choose(0, TABLE_STYLES.iter().map(|s| crate::lang::tr(s.name).to_string()).collect()))];
-        let tab = self.layout_tab();
-        self.open_layout_dialog(Dialog::new("Autoformato de tabla", Target::TableAutoFormat, fields, tab));
-    }
-
-    pub(super) fn accept_autoformat(&mut self, d: &Dialog) -> Result<(), String> {
-        let k = d.selected(0);
-        self.edit_word(|e, s| e.autoformat_table(s, k));
         Ok(())
     }
 

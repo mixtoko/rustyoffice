@@ -400,3 +400,5 @@ en liña
 en línea
 en línia
 no date
+Mayús+
+Retroceso

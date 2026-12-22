@@ -15,8 +15,15 @@ const MAX_BRACKETS: usize = 63;
 /// mark, an embedding or override to the right, or an Arabic digit. Those are all at U+0590 or
 /// later, so text without a UTF-8 byte from 0xD6 on is not even decoded.
 pub fn has_rtl(s: &str) -> bool {
-    // In blocks, without stopping inside them, so that the compiler compares many at once.
-    s.as_bytes().chunks(64).any(|c| c.iter().fold(false, |a, b| a | (*b >= 0xD6))) && s.chars().any(|c| c as u32 >= 0x590 && matches!(c.bidi_class(), R | AL | AN | RLE | RLO | RLI))
+    // Eight at a time: the ones from 0x80 on with 0x56 or more in the other seven bits, which reach
+    // 0x80 when adding 0x2A.
+    const ONES: u64 = 0x0101_0101_0101_0101;
+    let (blocks, rest) = s.as_bytes().as_chunks::<8>();
+    let late = blocks.iter().any(|c| {
+        let c = u64::from_le_bytes(*c);
+        c & ((c & 0x7F * ONES) + 0x2A * ONES) & 0x80 * ONES != 0
+    }) || rest.iter().any(|b| *b >= 0xD6);
+    late && s.chars().any(|c| c as u32 >= 0x590 && matches!(c.bidi_class(), R | AL | AN | RLE | RLO | RLI))
 }
 
 /// The first strong letter is right to left (P2/P3 without isolates): the paragraph runs that way.

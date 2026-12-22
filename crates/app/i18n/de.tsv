@@ -2166,8 +2166,6 @@ Zona de separación (cm)	Silbentrennzone (cm)
 Opciones de separación silábica…	Silbentrennungsoptionen…
 Actualizar fórmulas	Formeln aktualisieren
 Ancho (cm; vacío: automático)	Breite (cm; leer: automatisch)
-Autoformato de tabla	AutoFormat für Tabellen
-Autoformato de tabla…	AutoFormat für Tabellen…
 Dividir tabla	Tabelle teilen
 Formato del número	Zahlenformat
 Fórmula…	Formel…
@@ -4099,6 +4097,33 @@ Fecha (MDA)	Datum (MTJ)
 ese archivo está abierto en otra ventana	diese Datei ist in einem anderen Fenster geöffnet
 Láser	Laser
 ✓ Láser	✓ Laser
+Cambiar…	Ändern…
+Asignar	Zuweisen
+Cambiar los atajos de teclado	Tastenkürzel ändern
+Cambiar los atajos de teclado…	Tastenkürzel ändern…
+Como de fábrica	Zurücksetzen
+Todos como de fábrica	Alle zurücksetzen
+Esa tecla no puede ser un atajo	Diese Taste kann kein Tastenkürzel sein
+Ese atajo no se puede quitar	Dieses Tastenkürzel lässt sich nicht entfernen
+No caben más atajos propios	Es passen keine weiteren eigenen Tastenkürzel hinein
+Pulsa la combinación, o Esc para dejarlo	Drücken Sie die Kombination oder Esc zum Abbrechen
+Pulsar otro atajo	Anderes Tastenkürzel drücken
+{}: ahora es de «{}», que se quedará sin él	{}: gehört jetzt zu „{}“ und wird dort entfernt
+{}: está libre	{}: frei
+Alt y una letra abre los menús: añade Ctrl	Alt und ein Buchstabe öffnet die Menüs: Strg hinzunehmen
+Con esa tecla hacen falta Ctrl y Alt	Diese Taste braucht Strg und Alt
+Hace falta Ctrl o una tecla de función	Strg oder eine Funktionstaste ist nötig
+Bandas	Streifen
+Cuadrícula clara	Helles Gitter
+Cuadrícula y encabezado	Gitter und Kopfzeile
+Estilo de tabla	Tabellenvorlage
+en el documento	im Dokument
+tecla::Izquierda	Links
+tecla::Derecha	Rechts
+tecla::Inicio	Pos1
+tecla::Fin	Ende
+tecla::Retroceso	Rücktaste
+tecla::Espacio	Leertaste
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Zum Zeichnen auf der Seite ziehen. Ein Klick fügt sie in üblicher Größe ein; mit Eingabe geben Sie die Größe ein; Esc bricht ab.
 Aquí no se puede dibujar: empieza dentro de la página	Hier kann nicht gezeichnet werden: Beginnen Sie innerhalb der Seite
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Wählen Sie für ein Diagramm Spalten mit denselben Zeilen oder Zeilen mit denselben Spalten
