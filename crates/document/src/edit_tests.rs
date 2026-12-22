@@ -694,7 +694,8 @@ fn paste_html_and_export() {
     assert!(v.last().unwrap().ends_with("después"));
     let mut two = editor_with(&p(""));
     two.paste_html((two.start(), two.start()), "<ol><li>a<ol><li>b</li></ol></li></ol><ol><li>c</li></ol>").unwrap();
-    let nums: Vec<_> = two.ids.iter().filter_map(|i| two.paragraph(*i)?.prop.num).collect();
+    let mut nums = vec![];
+    crate::paragraphs(&two.doc.sections[0].blocks, &mut |p| nums.extend(p.prop.num));
     assert_eq!((nums[0].1, nums[1].1, nums[0].0 == nums[1].0, nums[0].0 == nums[2].0), (0, 1, true, false));
     let txt = crate::export::plain_text(&e.doc);
     assert!(txt.contains("x\ty\n") && txt.contains("Texto fuerte y web\n"), "{txt}");

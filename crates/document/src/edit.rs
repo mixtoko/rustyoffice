@@ -293,6 +293,14 @@ const STYLES: [(&str, &str, &str, &str); 11] = [
 ];
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
+/// Whether a style identifier is the one given to the built-in style of this key of `Editor::styles`.
+pub fn made_from(key: &str, id: &str) -> bool {
+    key.strip_prefix('+').is_some_and(|n| own_id(n) == id)
+}
+fn own_id(name: &str) -> String {
+    format!("Of{}", name.replace(' ', ""))
+}
+
 // ---------- On a single paragraph ----------
 
 /// Segments with their start.
@@ -2400,7 +2408,7 @@ impl Editor {
         let base = a.root.elems().find(|s| s.is("style") && s.attr("type").as_deref() == Some("paragraph") && s.attr("default").is_some_and(|d| d == "1" || d == "true")).and_then(|s| s.attr("styleId"));
         let base = base.map_or(String::new(), |b| format!("<w:basedOn w:val=\"{0}\"/><w:next w:val=\"{0}\"/>", ooxml::tree::escape(&b)));
         let in_use = |a: &Tree, id: &str| a.root.elems().any(|s| s.attr("styleId").is_some_and(|x| x.eq_ignore_ascii_case(id)));
-        let mut id = format!("Of{}", n.replace(' ', ""));
+        let mut id = own_id(n);
         while in_use(a, &id) {
             id.push('x');
         }

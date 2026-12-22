@@ -403,13 +403,13 @@ impl WordView {
         }
         v
     }
-    /// Page of each body paragraph (the first one it appears on), counting from 1.
+    /// Number of the page of each body paragraph (the first one it appears on), as its field shows it.
     pub fn paragraph_pages(&self) -> HashMap<u32, usize> {
         let mut m = HashMap::new();
-        for (i, g) in self.pages.iter().enumerate() {
+        for g in self.pages.iter() {
             for t in &g.texts {
                 if t.source.p != 0 {
-                    m.entry(t.source.p).or_insert(i + 1);
+                    m.entry(t.source.p).or_insert(g.number as usize);
                 }
             }
         }
