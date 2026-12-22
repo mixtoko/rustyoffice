@@ -1036,6 +1036,9 @@ fn paragraph(x: &mut Xml, p: &Paragraph, ctx: &mut Ctx) {
                     Field::Count => ("slidecount", "{5D2C7A56-0C5B-4B0C-8E43-7B1C5E0F9D21}"),
                     Field::Date => ("datetime1", "{1D8BD707-D9CF-40AE-B4C6-C98DA3205C09}"),
                     Field::Hour => ("datetime10", "{2A0A8A44-6E6B-4F7D-9C43-2B1E0E5E1A3B}"),
+                    Field::PageName => ("slidename", "{3B360DDE-403A-4F61-87CB-A24DFB672976}"),
+                    Field::File(k) => (FILE_PARTS[*k].0, "{6F7A00F0-ECDB-4B11-B633-F725D1D13621}"),
+                    Field::Author => ("author", "{25C4D441-E854-42F5-BAD9-8E8D633D9C50}"),
                 };
                 let _ = write!(x.0, "<a:fld id=\"{id}\" type=\"{kind}\">");
                 rpr(x, "a:rPr", l, None);

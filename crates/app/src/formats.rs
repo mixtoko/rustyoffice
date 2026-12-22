@@ -224,14 +224,15 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
 /// OOXML package for the readers: the file as is, or its in-memory translation.
 pub fn package(p: &Path) -> Result<(Package, Vec<String>), String> {
     if !translated(p) {
-        return Package::open(p).map(|q| (noted(q), vec![])).map_err(|e| e.to_string());
+        return Package::open(p).map(|q| (noted(q, p), vec![])).map_err(|e| e.to_string());
     }
     let (b, warnings) = read(p)?;
-    Package::from_bytes(b).map(|q| (noted(q), warnings)).map_err(|e| e.to_string())
+    Package::from_bytes(b).map(|q| (noted(q, p), warnings)).map_err(|e| e.to_string())
 }
 
-/// A package about to be read by a tab: what it says about changing it is noted.
-fn noted(mut q: Package) -> Package {
+/// A package about to be read by a tab: what it says about changing it is noted, and where it is.
+fn noted(mut q: Package, p: &Path) -> Package {
+    q.path = Some(p.to_string_lossy().into());
     crate::modify::note(|| encryption::modify::read(&mut q));
     q
 }

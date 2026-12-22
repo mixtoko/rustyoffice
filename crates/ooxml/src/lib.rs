@@ -102,6 +102,10 @@ pub struct Package {
     max_part: u64,
     remaining: u64,
     pub changes: Changes,
+    /// Where the document is and who wrote it, for the fields that say it. The author is read
+    /// from the properties the first time it is needed.
+    pub path: Option<Arc<str>>,
+    pub author: Option<String>,
 }
 
 impl Package {
@@ -130,7 +134,7 @@ impl Package {
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default() };
+        let mut q = Package { zip: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -159,7 +163,7 @@ impl Package {
             return Err(Error::Large);
         }
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default() })
+        Ok(Package { zip: Some(zip), index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None })
     }
 
     pub fn exists(&self, n: &str) -> bool {

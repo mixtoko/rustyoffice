@@ -220,6 +220,9 @@ impl App {
         });
     }
     fn insert_field(&mut self, field: Field) {
+        if let Some(p) = self.tabs.get_mut(self.current) {
+            names::tell(p);
+        }
         let writing = self.slides().is_some_and(|v| v.text.is_some());
         if writing {
             return self.in_text(|e, i, t| {

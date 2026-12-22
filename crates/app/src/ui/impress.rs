@@ -17,6 +17,7 @@ mod sorter;
 pub(super) mod deck;
 mod shape_search;
 mod slide_page;
+pub(super) mod names;
 pub(super) use stroke::draw_shapes::preview as preview_shape;
 mod extra;
 mod show_settings;
@@ -665,6 +666,7 @@ impl App {
                 }
                 v.editor = Some(e);
                 v.sheet = None;
+                names::tell(p);
                 Ok(())
             }
             Err(e) => {

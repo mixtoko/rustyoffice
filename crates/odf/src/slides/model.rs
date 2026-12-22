@@ -365,7 +365,14 @@ pub enum Field {
     Count,
     Date,
     Hour,
+    /// The name of the slide.
+    PageName,
+    /// The name of the file: which part of it, in `FILE_PARTS`.
+    File(usize),
+    Author,
 }
+/// Kinds of file name: the type of the field in PPTX (LibreOffice's) and `text:display` in ODF.
+pub const FILE_PARTS: [(&str, &str); 4] = [("file", "full"), ("file1", "path"), ("file2", "name"), ("file3", "name-and-extension")];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Run {

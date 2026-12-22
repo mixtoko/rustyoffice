@@ -147,6 +147,8 @@ pub struct Editor {
     undone: Vec<Step>,
     next: u64,
     base: u64,
+    /// Goes up with the file name or the author.
+    names_version: u64,
     saved: u64,
     next_version: u64,
     next_sid: u32,
@@ -326,6 +328,7 @@ impl Editor {
             undone: vec![],
             next: 1,
             base: 0,
+            names_version: 0,
             saved: 0,
             next_version: n + 1,
             next_sid: next_sid + 1,
@@ -384,7 +387,9 @@ impl Editor {
     fn version_of(&self, d: &Slide) -> u64 {
         // Adding a slide changes those that say how many there are.
         let total = if self.reader.counts() { (self.num() as u64) << 50 } else { 0 };
-        d.show + (self.state.generation << 32) + total
+        // And another file name or author, those that say it.
+        let names = if self.reader.names() { self.names_version << 44 } else { 0 };
+        (d.show + (self.state.generation << 32) + total).wrapping_add(names)
     }
     /// End of the text of a body.
     pub fn text_end(&mut self, i: usize, body: u32) -> BodyPos {

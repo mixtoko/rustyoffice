@@ -10,15 +10,23 @@ pub enum TextField {
     Number,
     /// How many slides there are.
     Count,
+    /// What the slide is called: its name, or its title.
+    Title,
+    /// Name of the file.
+    File,
+    Author,
 }
 impl TextField {
-    pub const ALL: [(&'static str, TextField); 4] = [("Fecha", TextField::Date), ("Hora", TextField::Time), ("Número de diapositiva", TextField::Number), ("Número total de diapositivas", TextField::Count)];
+    pub const ALL: [(&'static str, TextField); 7] = [("Fecha", TextField::Date), ("Hora", TextField::Time), ("Número de diapositiva", TextField::Number), ("Número total de diapositivas", TextField::Count), ("Título de la diapositiva", TextField::Title), ("Nombre del archivo", TextField::File), ("Autor", TextField::Author)];
     fn kind(self) -> (&'static str, &'static str) {
         match self {
             TextField::Date => ("datetime1", "{1D8BD707-D9CF-40AE-B4C6-C98DA3205C09}"),
             TextField::Time => ("datetime10", "{2A0A8A44-6E6B-4F7D-9C43-2B1E0E5E1A3B}"),
             TextField::Number => ("slidenum", "{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}"),
             TextField::Count => ("slidecount", "{5D2C7A56-0C5B-4B0C-8E43-7B1C5E0F9D21}"),
+            TextField::Title => ("slidename", "{3B360DDE-403A-4F61-87CB-A24DFB672976}"),
+            TextField::File => ("file3", "{6F7A00F0-ECDB-4B11-B633-F725D1D13621}"),
+            TextField::Author => ("author", "{25C4D441-E854-42F5-BAD9-8E8D633D9C50}"),
         }
     }
 }
@@ -57,12 +65,49 @@ impl Editor {
             TextField::Number if i >= MASTER => "‹#›".into(),
             TextField::Number => (self.first_number() + i as i64).to_string(),
             TextField::Count => self.num().to_string(),
+            TextField::Title | TextField::File | TextField::Author => self.name_shown(i, kind),
             _ => date_field(kind).unwrap_or_default(),
         };
         self.text(i, shape, body, false, |a, t, p| {
             let d = if from != until { text_edit::delete(a, t, from, until, p) } else { from };
             text_edit::write_field(a, t, d, &shown, (kind, id), format, p)
         })
+    }
+    /// Text stored in a naming field of slide `i`, for programs that do not work it out.
+    pub(super) fn name_shown(&mut self, i: usize, kind: &str) -> String {
+        let v = match kind {
+            "slidename" if i >= MASTER => "‹…›".into(),
+            "slidename" => {
+                let name = self.nombre_pagina(i).filter(|n| !crate::names::automatic(n)).or_else(|| self.outline(i).title.filter(|t| !t.trim().is_empty()));
+                name.unwrap_or_else(|| (self.first_number() + i as i64).to_string())
+            }
+            "author" => {
+                if self.q.author.is_none() {
+                    self.q.author = Some(ooxml::properties::read(&mut self.q).author);
+                }
+                self.q.author.clone().unwrap_or_default()
+            }
+            _ => self.q.path.as_deref().map(|p| crate::names::of_file(p, kind)).unwrap_or_default(),
+        };
+        // An empty field could not be seen nor picked.
+        if v.trim().is_empty() { "‹…›".into() } else { v }
+    }
+    /// Where the document is, for the fields that say it.
+    pub fn set_path(&mut self, path: Option<&str>) {
+        if self.q.path.as_deref() != path {
+            self.q.path = path.map(Into::into);
+            self.names_version += 1;
+        }
+    }
+    pub fn has_path(&self) -> bool {
+        self.q.path.is_some()
+    }
+    /// Who wrote the document, once it is changed in its properties.
+    pub fn set_author(&mut self, author: &str) {
+        if self.q.author.as_deref() != Some(author) {
+            self.q.author = Some(author.into());
+            self.names_version += 1;
+        }
     }
     /// Another picture in the place of the one of a shape: the same middle, as big as fits in its
     /// box; the crop goes, and everything else (line, effects, animations) stays.

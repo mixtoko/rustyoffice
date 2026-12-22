@@ -264,7 +264,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             let s = s.join(" ");
             if !s.trim().is_empty() {
                 let n = format!("pie{}", i + 1);
-                let _ = write!(footers, "<presentation:footer-decl presentation:name=\"{n}\">{}</presentation:footer-decl>", xml_escape(&s));
+                let _ = write!(footers, "<presentation:footer-decl presentation:name=\"{n}\"{}>{}</presentation:footer-decl>", super::fields::attr(t), xml_escape(&s));
                 footer = format!(" presentation:use-footer-name=\"{n}\"");
             }
         }
@@ -1310,6 +1310,10 @@ fn runs(o: &mut String, v: &[Run], ctx: &mut Ctx) {
                     Field::Count => format!("<text:page-count>{}</text:page-count>", xml_escape(s)),
                     Field::Date => format!("<text:date>{}</text:date>", xml_escape(s)),
                     Field::Hour => format!("<text:time>{}</text:time>", xml_escape(s)),
+                    Field::PageName => format!("<loext:page-name>{}</loext:page-name>", xml_escape(s)),
+                    Field::File(k) => format!("<text:file-name text:display=\"{}\">{}</text:file-name>", FILE_PARTS[*k].1, xml_escape(s)),
+                    // LibreOffice shows its own user in one that is not fixed.
+                    Field::Author => format!("<text:author-name text:fixed=\"true\">{}</text:author-name>", xml_escape(s)),
                 };
                 (l, x)
             }

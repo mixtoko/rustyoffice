@@ -20,6 +20,8 @@ pub use layers::LayerState;
 pub mod template;
 mod table;
 mod text;
+mod names;
+pub use names::TOKENS;
 pub mod transition;
 
 use render::figure::GradientStop;
@@ -319,6 +321,8 @@ pub struct Cache {
     tables: Option<Node>,
     /// Some slide drawn says how many there are.
     counted: bool,
+    /// Some slide says the name of the file or its author.
+    named: bool,
 }
 /// Charts already read, by their part, with the colours of the theme they were read with.
 type Charts = HashMap<String, ([Color; 12], Arc<ooxml::chart::Chart>)>;
@@ -340,6 +344,9 @@ pub(crate) struct Engine<'a> {
     /// Slides there are, and whether some text said it.
     pub total: usize,
     pub counted: bool,
+    named: bool,
+    /// The slide being drawn, for the field with its title.
+    slide: Option<Arc<Part>>,
     /// Records where each shape and each run of text ends up.
     pub edit: bool,
     /// When typing: only that shape of the slide.
@@ -351,11 +358,12 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, edit, only: None, flat: None, layers: LayerState::default() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts) = (self.parts, self.images, self.charts);
         c.counted |= self.counted;
+        c.named |= self.named;
         self.warnings
     }
 }
@@ -1116,6 +1124,10 @@ impl Reader {
     pub(crate) fn counts(&self) -> bool {
         self.cache.counted
     }
+    /// Whether some slide drawn says the name of the file or its author.
+    pub(crate) fn names(&self) -> bool {
+        self.cache.named
+    }
     /// Forgets a master, layout or theme read before, because it was edited.
     pub(crate) fn forget(&mut self, part: &str) {
         let k = part.trim_start_matches('/').to_ascii_lowercase();
@@ -1230,6 +1242,7 @@ fn surroundings(m: &mut Engine, p: &Arc<Part>) -> (bool, Option<Arc<Part>>, Opti
 fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Vec<ShapeView> {
     let (is_master, layout, master, theme, theme_color) = surroundings(m, p);
     let blank = theme_color.colors[1];
+    m.slide = Some(p.clone());
     let mut l = Slide { m, theme: theme_color, styles: theme, master: master.clone(), layout: layout.clone(), rels: p.rels.clone(), number, background: blank, shapes: vec![], last: None, look: Look::default(), cells: vec![] };
     let mut o = Batch::default();
     let bbox = [0., 0., page_idx.width, page_idx.height];
