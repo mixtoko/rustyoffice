@@ -11,6 +11,7 @@ zip.workspace=true
 memchr="2"
 # Para escribir en ODP el contorno de las formas prefijadas de PowerPoint.
 render.workspace=true
+fontfile.workspace=true
 # Formulas: MathML of ODF to and from OMML of Word.
 equations.workspace=true
 [dev-dependencies]

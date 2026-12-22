@@ -18,17 +18,17 @@ fn restyles(look: &search::Format) -> Vec<Restyle> {
 
 impl Editor {
     /// Writes the new text of each cell, if it has one, and gives all of them the look.
-    pub fn replace_cells(&mut self, l: &mut Workbook, i: usize, cells: Vec<(u32, u32, Option<String>)>, look: &search::Format) -> Result<(), String> {
+    pub fn replace_cells(&mut self, l: &mut Workbook, i: usize, cells: Vec<(u32, u32, Option<crate::rich::Typed>)>, look: &search::Format) -> Result<(), String> {
         let places: Vec<(u32, u32)> = cells.iter().map(|x| (x.0, x.1)).collect();
         let texts: Vec<_> = cells.into_iter().filter_map(|(f, c, t)| Some((f, c, t?))).collect();
         if look.empty() {
-            return self.write(l, i, texts);
+            return self.write_rich(l, i, texts);
         }
         let Some(focus) = bbox(places.iter().copied()) else { return Ok(()) };
         crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatCells)?;
         self.whole(l, (i, focus), |e, l| {
             if !texts.is_empty() {
-                e.unrecorded(|e| e.write(l, i, texts))?;
+                e.unrecorded(|e| e.write_rich(l, i, texts))?;
             }
             let mut what = vec![];
             if let Some(s) = &look.style {
@@ -37,6 +37,9 @@ impl Editor {
                 what.push(Restyle::NamedStyle(k));
             }
             what.extend(restyles(look));
+            // Texts with several formats take it in each one.
+            let singles: Vec<_> = places.iter().map(|p| crate::Range::single(p.0, p.1)).collect();
+            e.restyle_runs(l, i, &singles, &|_, _, _| what.clone());
             let mut memo = Default::default();
             let mut v = Vec::with_capacity(places.len());
             for (f, c) in &places {

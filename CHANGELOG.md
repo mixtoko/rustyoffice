@@ -24,6 +24,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   lists and tables, cursor and arrows in visual order in RustyWriter; right-to-left sheets in RustyCalc and paragraphs in RustyImpress and RustyDraw; kept in DOCX, ODF, XLSX and PPTX, and searchable in PDF.
 - RustyCalc: insert sheets from another file, duplicated sheets keep their charts, images and notes, show or hide grid lines, headers and zeros,
   value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
+- RustyCalc: format part of the text of a cell (font, size, color, bold, italic, underline, strikethrough, superscript, subscript) while editing it,
+  in the cell or in the input line; kept in XLSX, ODS and HTML copy and paste, and by find and replace.
 
 ### RustyWriter
 - Find and replace changes formats and styles too; whole cells of a table are selected, formatted, copied, pasted and
@@ -47,6 +49,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyDraw
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as
   shapes, images, encrypted PDFs with their password; saved as ODG, never over the PDF.
+- Imported PDFs look like the original: text drawn with the fonts embedded in the file (kept in the drawing), clipping paths,
+  gradients, patterns, and scanned pages in fax (CCITT) and JBIG2.
 - Yellow handles on preset shapes, several shapes resized and rotated together, Shift, Alt and Ctrl while drawing and
   dragging, Area and Line dialogs, pictures as fill, and shape names and descriptions (also in RustyImpress).
 - Export as Image: PNG, JPG or SVG at any resolution, with a transparent background, one page or all; layers can be
@@ -64,7 +68,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Long sheets take a fraction of the memory to export or print (600,000 rows: 128 MB instead of 590): pages are drawn while the file is written.
 - Large documents answer sooner: running totals, `COUNTIFS`, `SUMIFS` and `COUNTIF` with `<` or `>` over whole columns, conditional formats that
   count, typing at the end of a long text document, and the first change and every save of an ODF file.
-- No key waits for a whole text document: Enter, Backspace and undo lay out the pages in view and the rest follows in another thread. Documents that
+- Neither a key nor the first click waits for a whole text document: Enter, Backspace and undo lay out the pages in view and the rest follows in another thread. Documents that
   say "page X of Y" were laid out whole, twice, with every key.
 - RustyCalc compares two texts without copying them: sorting, lookups and criteria over columns of text take less time.
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.

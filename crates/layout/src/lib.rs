@@ -367,6 +367,21 @@ pub enum Relaid {
 pub fn layout_editable(d: &Document, f: &mut Fonts) -> (Vec<Page>, Checkpoints) {
     settle(d, f, true, &mut |_| {}, None)
 }
+/// Like `layout_editable`, only for the first `n` pages: the others stay as they were laid out
+/// without preparing anything, and `Checkpoints::pending` gives them. Nothing if it cannot be done.
+pub fn layout_first(d: &Document, f: &mut Fonts, n: usize, pages: &mut [Page]) -> Option<Checkpoints> {
+    let count = pages.len();
+    if d.notes_by_page() || n >= count {
+        return None;
+    }
+    let (v, points, shows_total) = pages::Engine::new(d, f, None).first(n, count)?;
+    let valid = v.len();
+    if valid == 0 || points.is_empty() {
+        return None;
+    }
+    pages.iter_mut().zip(v).for_each(|(p, x)| *p = x);
+    Some(Checkpoints { fresh: points.len(), points, valid, count, shows_total, ..Default::default() })
+}
 /// The most times a document is laid out for its notes numbered by page to settle: a longer mark
 /// may move a line, and with it a note, to another page.
 const ROUNDS: usize = 4;

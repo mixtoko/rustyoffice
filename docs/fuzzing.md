@@ -20,7 +20,7 @@ that arithmetic overflows and broken invariants show up as panics. Options:
 | `--seed S` | from the clock | Seed of the PRNG; printed at the start. The same seed and binary give the same inputs. |
 | `--iterations N` | none | Stop after N inputs (to reproduce `seed` + `iteration`). |
 | `--work DIR` | `target/fuzz` | Where crashing inputs and the run's small state files go. Keep it out of `/tmp`. |
-| `--hang S` | 5 (30 for `encryption` and `signatures`) | An input that takes longer is reported as a hang. Encrypted files may ask for ten million key-derivation rounds, the limit of [MS-OFFCRYPTO] and the cap of the ODF reader, which takes several seconds by design; a .p12 file has the same cap. |
+| `--hang S` | 5 (30 for `encryption` and `signatures`) | An input that takes longer is reported as a hang: seconds of processor, so that a busy machine does not matter, or six times as many on the clock. Encrypted files may ask for ten million key-derivation rounds, the limit of [MS-OFFCRYPTO] and the cap of the ODF reader, which takes several seconds by design; a .p12 file has the same cap. |
 | `--mem-mb MB` | 2048 | Heap one input may allocate; beyond it allocations fail (and abort). |
 | `--heavy-mb MB` | 256 | Heap beyond which an input is reported as `HEAVY` and saved. |
 
@@ -48,7 +48,7 @@ to eight while it derives keys).
 | `metafile` | `render::metafile`: size, commands, painted whole and cropped, and expanded for a PDF | An EMF with EMF+ records, and an EMF and a WMF with a record of each kind |
 | `signatures` | `signatures::verify` with a trusted root, and `signatures::strip`, on packages; `signatures::pkcs12::open` with the right password and an empty one, then `signatures::sign` and a check that the result verifies | ODT, ODT signed twice (RSA and ECDSA) and DOCX signed with the test keys, a signature laid out by LibreOffice, and the test .p12 files (AES/PBKDF2, RC2-40 with 3DES, 3DES with RC2-128, PBMAC1, EC); a package whose directory declares a signature of 350 MB |
 | `binary` | `binary::kind`, `doc::to_docx`, `xls::to_xlsx`, `xlsb::to_xlsx`, `ppt::to_pptx`, and the engines on their output | The `binary` test files (.doc, .xls, .xlsb, .ppt, .rtf) |
-| `pdf` | `pdf_import::Document::open` (with no password and with the seeds' one), `pdf_import::convert`, then `odf::slides::to_pptx` and the editor draws the first page | A PDF written by hand without compression (fonts, forms, images, shadings, inline images), the LibreOffice PDFs of the import tests, one of them encrypted, and `pdf_import::hostile` (files that once took gigabytes or minutes: long `ToUnicode`, streams without `endstream`, object streams, nested forms, huge images, numbers at the end of the integers...) |
+| `pdf` | `pdf_import::Document::open` (with no password and with the seeds' one), `pdf_import::convert`, then `odf::slides::to_pptx` and the editor draws the first page | A PDF written by hand without compression (fonts, forms, images, shadings, inline images), the LibreOffice PDFs of the import tests, one of them encrypted, and `pdf_import::hostile` (files that once took gigabytes or minutes: long `ToUnicode`, streams without `endstream`, object streams, nested forms, huge images, numbers at the end of the integers; embedded fonts, tangled clipping paths, patterns inside themselves, fax and JBIG2 images...) |
 
 ## Mutators
 
@@ -72,7 +72,7 @@ Inputs that are read as valid files are kept in a small pool and mutated further
 ## What a run reports
 
 The binary runs a supervised child. In the child, each input runs under `catch_unwind`; a
-watchdog thread reports an input over `--hang` seconds with the stack of the working thread
+watchdog thread reports an input over `--hang` seconds of processor with the stack of the working thread
 (from `eu-stack`, part of elfutils, if installed); a counting global allocator makes
 allocations beyond `--mem-mb` fail, and `RLIMIT_AS` is a backstop. What the child cannot
 survive (an abort, a stack overflow) is caught by the supervisor, which saves the last input

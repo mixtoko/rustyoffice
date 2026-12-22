@@ -161,6 +161,8 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+D", DOUBLE, "Subrayado doble"),
     Entry(Letters, "Ctrl+Mayús+P", SUPER, "Superíndice"),
     Entry(Letters, "Ctrl+Mayús+B", SUB, "Subíndice"),
+    Entry(Sheet, "Ctrl+Mayús+P", SUPER, "Superíndice"),
+    Entry(Sheet, "Ctrl+Mayús+B", SUB, "Subíndice"),
     Entry(Letters, "Ctrl+Mayús+K", SMALL_CAPS, "Versalitas"),
     Entry(Letters, "Mayús+F3", Action::Letters(letters::Op::Case(None)), "Cambiar mayúsculas y minúsculas"),
     Entry(All, "Ctrl+[", Action::Size(-1), "Letra más pequeña"),
