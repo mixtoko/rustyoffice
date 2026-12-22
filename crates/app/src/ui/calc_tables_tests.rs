@@ -143,6 +143,8 @@ fn pivot_chart_with_its_buttons_and_in_ods() {
         _ => None,
     });
     assert_eq!(pivot.as_deref(), Some("TablaDinámica1"));
+    let o = l.sheets[0].objects.iter().position(|o| matches!(&o.content, ::spreadsheet::Content::Chart(_))).unwrap();
+    assert_eq!(l.pivot_chart_fields(0, o).map(|x| x.1.len()), Some(2), "its buttons, read again");
 }
 
 #[test]

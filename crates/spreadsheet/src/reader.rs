@@ -701,15 +701,17 @@ impl ReadState<'_> {
         conditional::sort(&mut h.conditional);
         self.comments(p, h);
         if self.rels.values().any(|r| r.kind == "pivotTable") {
+            // The buttons of pivot charts need the names of the fields: only if there are charts.
+            let charts = p.names().any(|n| n.starts_with("xl/charts/"));
             for r in self.rels.values().filter(|r| r.kind == "pivotTable") {
                 // If it is not known where it is, the whole sheet is protected.
                 let table = p.xml(&r.target).ok();
                 let g = table.as_ref().and_then(|n| Range::read(n.child("location")?.attr("ref")?));
                 let mut fields = vec![];
                 if let (Some(t), Some(g)) = (&table, g) {
-                    h.pivot_layouts.extend(crate::pivot_layout::read(p, &r.target, t, g, &mut fields).map(Arc::new));
+                    h.pivot_layouts.extend(crate::pivot_layout::read(p, &r.target, t, g, charts.then_some(&mut fields)).map(Arc::new));
                 }
-                if let Some(t) = &table {
+                if let Some(t) = table.as_ref().filter(|_| charts) {
                     h.pivot_buttons.push(crate::pivot_charts::buttons(&r.target, t, &fields));
                 }
                 h.pivots.push(g.unwrap_or(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }));
