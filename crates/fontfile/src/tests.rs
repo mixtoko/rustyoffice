@@ -156,7 +156,7 @@ fn fonts_that_ask_for_more_than_they_are() {
     let out = rebuild(f.clone(), "X", false, false, &mut work).unwrap();
     assert!(out.len() < f.len() * GROWTH + 4 * MIN_ROOM + (4 << 20), "{} from {}", out.len(), f.len());
     let mut work = MAX_WORK;
-    assert!(rebuild(samples::zero_maps(), "X", false, false, &mut work).is_none());
+    assert!(rebuild(samples::zero_maps(1 << 17), "X", false, false, &mut work).is_none());
     assert!(work < MAX_WORK - (1 << 20));
     let mut work = 100_000;
     let _ = rebuild(samples::same_glyph(40_000, 32_000, false), "X", false, false, &mut work);

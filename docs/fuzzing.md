@@ -20,7 +20,7 @@ that arithmetic overflows and broken invariants show up as panics. Options:
 | `--seed S` | from the clock | Seed of the PRNG; printed at the start. The same seed and binary give the same inputs. |
 | `--iterations N` | none | Stop after N inputs (to reproduce `seed` + `iteration`). |
 | `--work DIR` | `target/fuzz` | Where crashing inputs and the run's small state files go. Keep it out of `/tmp`. |
-| `--hang S` | 5 (30 for `encryption` and `signatures`) | An input that takes longer is reported as a hang. Encrypted files may ask for ten million key-derivation rounds, the limit of [MS-OFFCRYPTO] and the cap of the ODF reader, which takes several seconds by design; a .p12 file has the same cap. |
+| `--hang S` | 5 (30 for `encryption` and `signatures`) | An input that takes longer is reported as a hang: seconds of processor, so that a busy machine does not matter, or six times as many on the clock. Encrypted files may ask for ten million key-derivation rounds, the limit of [MS-OFFCRYPTO] and the cap of the ODF reader, which takes several seconds by design; a .p12 file has the same cap. |
 | `--mem-mb MB` | 2048 | Heap one input may allocate; beyond it allocations fail (and abort). |
 | `--heavy-mb MB` | 256 | Heap beyond which an input is reported as `HEAVY` and saved. |
 
@@ -72,7 +72,7 @@ Inputs that are read as valid files are kept in a small pool and mutated further
 ## What a run reports
 
 The binary runs a supervised child. In the child, each input runs under `catch_unwind`; a
-watchdog thread reports an input over `--hang` seconds with the stack of the working thread
+watchdog thread reports an input over `--hang` seconds of processor with the stack of the working thread
 (from `eu-stack`, part of elfutils, if installed); a counting global allocator makes
 allocations beyond `--mem-mb` fail, and `RLIMIT_AS` is a backstop. What the child cannot
 survive (an abort, a stack overflow) is caught by the supervisor, which saves the last input
