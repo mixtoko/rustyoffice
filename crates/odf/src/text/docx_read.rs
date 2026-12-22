@@ -862,6 +862,8 @@ impl L<'_> {
                                 let rest: Vec<Ins> = v.iter().filter(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. })).cloned().collect();
                                 o.push(Ins::Field { field: t, text: texts(&v), pc });
                                 o.extend(rest);
+                            } else if let Some(t) = ooxml::word_fields::button_text(&c.instr).filter(|_| !c.result) {
+                                set_text(o, t, style.clone(), pc.clone());
                             }
                         }
                     }

@@ -352,7 +352,7 @@ impl Tagger {
     pub(crate) fn tag_of(&mut self, o: &render::Command, p: &Page, t: &mut PageTags, links: bool) -> Option<Tag> {
         use render::Command as C;
         let (x, y) = match o {
-            C::Clip { .. } | C::EndClip => return None,
+            C::Clip { .. } | C::EndClip | C::ScreenOnly(_) => return None,
             C::Text { shape, x, y, size, .. } => {
                 if let Some((para, k)) = Self::text_of(p, t, shape, *x) {
                     if self.s.artifacts.contains(&para) {

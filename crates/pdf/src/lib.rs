@@ -351,7 +351,14 @@ impl State<'_> {
         let expanded = render::metafile::expand(&p.commands, &mut self.metafile_fonts);
         let mut tagger = self.tagger.take();
         let mut marks = tagger.as_ref().map(|t| t.begin_page(p, num));
+        let mut only_screen = false;
         for o in expanded.as_ref().unwrap_or(&p.commands) {
+            if let Command::ScreenOnly(on) = o {
+                only_screen = *on;
+            }
+            if only_screen {
+                continue;
+            }
             if let (Some(t), Some(m)) = (&mut tagger, &mut marks) {
                 let tag = t.tag_of(o, p, m, self.op.links);
                 t.switch(&mut self.w, m, tag, &mut s);
@@ -434,6 +441,7 @@ impl State<'_> {
                     digits(&mut s, &[*x, h - y - a, w.max(0.), a.max(0.)]);
                     s.push_str("re W n\n");
                 }
+                Command::ScreenOnly(_) => {}
                 Command::EndClip => {
                     if let Some(c) = stack.pop() {
                         col = c;

@@ -593,6 +593,7 @@ impl Engine<'_> {
                 w += extra;
                 shift += extra;
             }
+            let first = l.d.cmds.len();
             l.notes.extend(a.note);
             if let Some(c) = a.prop.background.filter(|_| w > 0. && k < useful.max(1)) {
                 l.d.cmds.push(Command::Rect { x, y: base - asc, w, h: asc + desc, color: c });
@@ -708,6 +709,10 @@ impl Engine<'_> {
                     }
                 }
             }
+            if a.prop.screen_only && l.d.cmds.len() > first {
+                l.d.cmds.insert(first, Command::ScreenOnly(true));
+                l.d.cmds.push(Command::ScreenOnly(false));
+            }
         }
         for (a, b, c, k) in leaders {
             let at = &v[k];
@@ -717,7 +722,7 @@ impl Engine<'_> {
                 continue;
             }
             // Aligned across lines: positions that are multiples of the step.
-            let (ia, ib) = ((a / step).ceil() as i32 + 1, (b / step).floor() as i32 - 1);
+            let (ia, ib) = ((a / step).ceil() as i32, (b / step).floor() as i32);
             let n = (ib - ia).clamp(0, 600) as usize;
             if n > 0 {
                 let f = self.f.shape_text(&at.face, &c.to_string().repeat(n));

@@ -1,6 +1,16 @@
 //! Word field instructions shared by the document model and the ODF translation: index entries
 //! (`XE`), merge fields and table formulas (`=SUM(ABOVE)`).
 
+/// `w:tag` of the content controls that hold the placeholders of a template (ODF's
+/// `text:placeholder`): what they say is for whoever fills the document in, and is not printed.
+pub const PLACEHOLDER_TAG: &str = "rustyoffice.placeholder";
+/// The text of a `MACROBUTTON Macro Text to show`, the usual "click here" of Word's templates: it
+/// is in the instruction, and the field has no result.
+pub fn button_text(instr: &str) -> Option<String> {
+    let (name, rest) = instr.trim_start().split_once(char::is_whitespace)?;
+    let (_, text) = rest.trim_start().split_once(char::is_whitespace)?;
+    (name.eq_ignore_ascii_case("MACROBUTTON") && !text.trim().is_empty()).then(|| text.trim().to_string())
+}
 /// Main entry and sub-entry of an `XE` instruction (`XE "Fruit:Apple"`); `\:` is a literal colon.
 pub fn parse_xe(instr: &str) -> Option<(String, String)> {
     let t = instr.trim_start();

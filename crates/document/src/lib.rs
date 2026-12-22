@@ -109,6 +109,8 @@ pub struct PropC {
     pub change: Option<Arc<Revision>>,
     /// Language for spell checking: see `lang`.
     pub lang: u16,
+    /// Seen on screen and not on paper, where it leaves its gap: the text of a placeholder.
+    pub screen_only: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RevisionKind {
@@ -159,6 +161,7 @@ impl Default for PropC {
             comment: None,
             change: None,
             lang: lang::UNSPECIFIED,
+            screen_only: false,
         }
     }
 }

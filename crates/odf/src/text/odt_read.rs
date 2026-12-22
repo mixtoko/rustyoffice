@@ -1123,6 +1123,12 @@ impl<'a> Reader<'a> {
                 }
                 None => self.inline(x, ctx, o, spacing),
             },
+            "text:placeholder" => {
+                o.push(Ins::FormStart(Box::new(super::forms::placeholder(x))));
+                text(o, x.text(), ctx);
+                o.push(Ins::FormEnd);
+                *spacing = false;
+            }
             "field:fieldmark" => {
                 if let Some(f) = super::forms::from_mark(x) {
                     o.extend([Ins::FormStart(Box::new(f)), Ins::FormEnd]);
@@ -1532,7 +1538,9 @@ impl<'a> Reader<'a> {
         let mut cols: Vec<(Option<f32>, Option<f32>)> = vec![];
         let mut rows: Vec<(&'a E, bool)> = vec![];
         self.collect(t, &mut cols, &mut rows, false);
-        let total = r.width.unwrap_or(0.);
+        // A width in percent leaves the columns with only their share of it.
+        let share = ts.and_then(|p| p.attr("style:rel-width")).and_then(|w| w.trim_end_matches('%').parse::<f32>().ok()).filter(|w| *w > 0. && *w <= 100.).unwrap_or(100.);
+        let total = r.width.unwrap_or((self.page.width - self.page.margin[1] - self.page.margin[3]) * share / 100.);
         let rel_sum: f32 = cols.iter().filter_map(|c| c.1).sum();
         r.columns = cols
             .iter()

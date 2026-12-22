@@ -1101,6 +1101,28 @@ impl OdtWriter<'_> {
                 Ins::LinkEnd => {
                     open.close(o, "</text:a>");
                 }
+                // Once filled in it is plain text, as in LibreOffice.
+                Ins::FormStart(f) if f.tag == ooxml::word_fields::PLACEHOLDER_TAG && !f.hint => open.add(""),
+                // Its text cannot have spans inside: the format goes around.
+                Ins::FormStart(f) if super::forms::is_placeholder(f) => {
+                    let n = ins[i..].iter().position(|x| matches!(x, Ins::FormEnd)).unwrap_or(ins.len() - i);
+                    let (mut t, mut st) = (String::new(), None);
+                    for x in &ins[i..i + n] {
+                        if let Ins::Text { t: piece, style, pc, .. } = x {
+                            st = st.or_else(|| self.text_style_name(style.as_deref(), pc));
+                            t.push_str(piece);
+                        }
+                    }
+                    i += n + 1;
+                    let (a, b) = super::forms::odt(f);
+                    match st {
+                        Some(s) => {
+                            let _ = write!(o, "<text:span text:style-name=\"{}\">{a}{}{b}</text:span>", xml_escape(&s), xml_escape(&t));
+                        }
+                        None => o.extend([a.as_str(), &xml_escape(&t), b]),
+                    }
+                    spacing = false;
+                }
                 Ins::FormStart(f) => {
                     let (a, b) = super::forms::odt(f);
                     o.push_str(&a);

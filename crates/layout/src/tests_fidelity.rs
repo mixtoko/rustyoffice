@@ -283,3 +283,18 @@ fn a_page_break_in_the_first_cell_goes_before_the_table() {
     assert_eq!(p.len(), 2);
     assert!(p[1].texts.iter().any(|x| &*x.shape.text == "celda"));
 }
+
+/// Text for the screen only is laid out like the rest, between marks that the paper leaves out.
+#[test]
+fn text_for_the_screen_keeps_its_gap_on_paper() {
+    let mut a = para("before ");
+    let hint = Arc::new(PropC { screen_only: true, ..(*a.end).clone() });
+    a.chunks.push(Run { prop: hint, content: RunContent::Text("hint".into()) });
+    push_run(&mut a, RunContent::Text(" after".into()));
+    let mut p = build(&doc(vec![Block::Paragraph(a)])).remove(0);
+    assert!(word(&p, "after").x > word(&p, "hint").x + word(&p, "hint").w);
+    let texts = |p: &Page| p.commands.iter().filter_map(|c| if let render::Command::Text { shape, .. } = c { Some(shape.text.to_string()) } else { None }).collect::<Vec<_>>();
+    assert_eq!(texts(&p), ["before", "hint", "after"]);
+    render::for_paper(&mut p.commands);
+    assert_eq!(texts(&p), ["before", "after"]);
+}

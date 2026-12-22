@@ -251,3 +251,57 @@ fn frames_on_the_page_stay_apart() {
     // Neither box holds the other.
     assert!(boxes.iter().all(|b| b[..b.find("</w:txbxContent>").unwrap()].matches("Primero").count() + b[..b.find("</w:txbxContent>").unwrap()].matches("Segundo").count() == 1));
 }
+
+/// LibreOffice shows the text of a placeholder on screen and leaves its gap when it prints.
+#[test]
+fn placeholders_are_for_the_screen_and_survive() {
+    let b = odt("", "", r#"<text:p>Dear <text:placeholder text:placeholder-type="text" text:description="Who &amp; co">&lt;name&gt;</text:placeholder>, hello</text:p>"#, "");
+    let docx = to_docx(&b).unwrap().bytes;
+    let d = open(&docx);
+    let mut v = vec![];
+    document::paragraphs(&d.sections[0].blocks, &mut |p| v.extend(p.chunks.iter().map(|c| (c.prop.screen_only, format!("{:?}", c.content)))));
+    assert_eq!(v.iter().filter(|c| c.0).count(), 1, "{v:?}");
+    assert!(v.iter().any(|c| c.0 && c.1.contains("<name>")), "{v:?}");
+    let back = part(&from_docx(&docx).unwrap().bytes, "content.xml");
+    assert!(back.contains(r#"<text:placeholder text:placeholder-type="text" text:description="Who &amp; co">&lt;name&gt;</text:placeholder>"#), "{back}");
+}
+
+/// The "click here" of Word's templates has its text in the instruction, without a result.
+#[test]
+fn macro_buttons_show_their_text() {
+    let mut q = ooxml::Package::from_bytes(to_docx(&odt("", "", "<text:p>x</text:p>", "")).unwrap().bytes).unwrap();
+    let x = part(&q.write().unwrap(), "word/document.xml");
+    let i = x.find("<w:p>").or_else(|| x.find("<w:p ")).unwrap();
+    let extra = r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> MACROBUTTON NoMacro [Click here] </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;
+    q.set("word/document.xml", format!("{}{extra}{}", &x[..i], &x[i..]).into_bytes());
+    let b = q.write().unwrap();
+    let mut s = String::new();
+    document::paragraphs(&open(&b).sections[0].blocks, &mut |p| s += &p.text());
+    assert!(s.starts_with("[Click here]"), "{s}");
+    assert!(part(&from_docx(&b).unwrap().bytes, "content.xml").contains("[Click here]"));
+}
+
+/// Three equal columns were written adding up to 65536, which closes LibreOffice.
+#[test]
+fn relative_column_widths_add_up_to_what_libreoffice_can_hold() {
+    for n in 2..9usize {
+        for w in [100f32, 163.4, 241.93, 77.7] {
+            let p = super::model::Page { col_widths: (0..n).map(|i| (w, if i + 1 == n { 0. } else { 22.7 })).collect(), ..Default::default() };
+            let x = typography::odt_columns_xml(&p);
+            let v: Vec<u32> = x.split("rel-width=\"").skip(1).map(|r| r.split('*').next().unwrap().parse().unwrap()).collect();
+            assert!(v.len() == n && v.iter().sum::<u32>() == 65535 && v.iter().all(|r| *r > 0), "{v:?}");
+        }
+    }
+}
+
+/// A table as wide as a share of the text, whose columns only say their proportion.
+#[test]
+fn columns_with_only_a_proportion_keep_it() {
+    let auto = r#"<style:style style:name="T" style:family="table"><style:table-properties style:rel-width="50%"/></style:style><style:style style:name="T.A" style:family="table-column"><style:table-column-properties style:rel-column-width="100*"/></style:style><style:style style:name="T.B" style:family="table-column"><style:table-column-properties style:rel-column-width="300*"/></style:style>"#;
+    let body = r#"<table:table table:style-name="T"><table:table-column table:style-name="T.A"/><table:table-column table:style-name="T.B"/><table:table-row><table:table-cell><text:p>a</text:p></table:table-cell><table:table-cell><text:p>b</text:p></table:table-cell></table:table-row></table:table>"#;
+    let d = open(&to_docx(&odt(auto, "", body, "")).unwrap().bytes);
+    let s = &d.sections[0];
+    let t = s.blocks.iter().find_map(|b| if let document::Block::Table(t) = b { Some(t) } else { None }).unwrap();
+    let text = s.width - s.margin[1] - s.margin[3];
+    assert!((t.grid[1] / t.grid[0] - 3.).abs() < 0.02 && (t.grid.iter().sum::<f32>() - text / 2.).abs() < 2., "{:?} {text}", t.grid);
+}

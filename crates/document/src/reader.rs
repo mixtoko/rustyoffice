@@ -101,6 +101,8 @@ struct DocReader<'a> {
     fonts: Vec<Font>,
     /// Content control being read, if it can be filled in.
     form: u32,
+    /// Inside a placeholder that is not filled in.
+    placeholder: bool,
     forms: bool,
     sections: Vec<SectionPart>,
     /// Before Word 2013 the indent of a table is that of its text, not of its edge.
@@ -131,6 +133,10 @@ fn named_section(x: &Node) -> Option<NamedSection> {
     let p = x.child("sdtPr")?;
     let val = |k: &str| p.child(k).and_then(|x| x.attr("val"));
     NamedSection::read(val("tag"), val("alias"), val("lock"))
+}
+/// If a content control holds the text of a placeholder, still not filled in.
+fn placeholder(x: &Node) -> bool {
+    x.child("sdtPr").is_some_and(|p| p.child("showingPlcHdr").is_some() && p.child("tag").and_then(|t| t.attr("val")) == Some(ooxml::word_fields::PLACEHOLDER_TAG))
 }
 /// If a content control is one to fill in, and not a picture or a table of contents.
 pub(crate) fn fillable(x: &Node) -> bool {
@@ -353,10 +359,11 @@ impl DocReader<'_> {
                 }
                 "sdt" => {
                     if let Some(c) = x.child("sdtContent") {
-                        let outer = self.form;
+                        let outer = (self.form, self.placeholder);
                         self.enter_form(x);
+                        self.placeholder |= placeholder(x);
                         self.content(c, base, link, v);
-                        self.form = outer;
+                        (self.form, self.placeholder) = outer;
                     }
                 }
                 "smartTag" | "customXml" | "dir" | "bdo" => self.content(x, base, link, v),
@@ -387,6 +394,7 @@ impl DocReader<'_> {
 
     fn run(&mut self, n: &Node, base: &PropC, link: Option<&Arc<str>>, v: &mut Vec<Run>) {
         let mut c = base.clone();
+        c.screen_only = self.placeholder;
         if let Some(r) = n.child("rPr") {
             if let Some(s) = r.child("rStyle").and_then(|s| s.attr("val")) {
                 self.e.character(&mut c, s);
@@ -433,6 +441,8 @@ impl DocReader<'_> {
                                         let outer = std::mem::replace(&mut self.form, k.form);
                                         self.put(v, c, RunContent::Text(t), 0, false);
                                         self.form = outer;
+                                    } else if let Some(t) = ooxml::word_fields::button_text(&k.instr).filter(|_| !k.result) {
+                                        self.put(v, c, RunContent::Text(t), 0, false);
                                     }
                                 }
                                 _ => {}
@@ -1502,6 +1512,7 @@ impl Document {
             deleted: false,
             fonts: vec![],
             form: 0,
+            placeholder: false,
             forms: false,
             sections: vec![],
             indent_of_text: false,

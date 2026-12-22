@@ -545,7 +545,8 @@ pub fn odt_note_numbers(styles: &E, d: &mut Doc) {
         };
         let start = c.attr("text:start-value").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).min(32766) + 1;
         let restart = match c.attr("text:start-numbering-at") {
-            Some("page") if k == 0 => NoteRestart::Page,
+            // Unsaid, LibreOffice begins again on every page.
+            Some("page") | None if k == 0 => NoteRestart::Page,
             Some("chapter") => NoteRestart::Section,
             _ => NoteRestart::Never,
         };

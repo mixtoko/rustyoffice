@@ -512,6 +512,7 @@ impl Painter {
                     self.image(l, data, x0, y0, w, h, *clip);
                 }
                 Command::Clip { x, y, w, h } => l.push_clip(x * e + dx, y * e + dy, w * e, h * e),
+                Command::ScreenOnly(_) => {}
                 Command::EndClip => {
                     if l.stack.len() > base {
                         l.pop_clip()

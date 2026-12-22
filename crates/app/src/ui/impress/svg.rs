@@ -168,6 +168,7 @@ pub(super) fn from_page(p: &Page) -> String {
                 let _ = writeln!(s, "<defs><clipPath id=\"{i}\"><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/></clipPath></defs><g clip-path=\"url(#{i})\">", n(*x), n(*y), n(*w), n(*h));
                 open += 1;
             }
+            Command::ScreenOnly(_) => {}
             Command::EndClip => {
                 if open > 0 {
                     open -= 1;
