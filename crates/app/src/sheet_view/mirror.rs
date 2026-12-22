@@ -85,5 +85,11 @@ mod tests {
         assert!(matches!(o[0], Command::Rect { x, .. } if x == 70.));
         assert!(matches!(o[1], Command::Text { x, .. } if (x - (90. - w)).abs() < 1e-3));
         assert!(matches!(o[2], Command::Line { x0, x1, .. } if x0 == 100. && x1 == 90.));
+        // A picture with its own colours goes to the other side, but still reads from left to right.
+        let grey = ooxml::picture::Look { tone: ooxml::picture::Tone::Grey, ..Default::default() };
+        let mut o = [render::look::command([10., 5., 20., 8.], std::sync::Arc::new(vec![]), [0.; 4], grey.into())];
+        commands(&mut o, [0., 0., 100., 50.]);
+        let Command::Figure(f) = &o[0] else { panic!() };
+        assert!(f.is_upright_picture() && matches!(&f.fill, Some(render::figure::Paint::Image { m, .. }) if *m == [20., 0., 0., 8., 70., 5.]), "{f:?}");
     }
 }
