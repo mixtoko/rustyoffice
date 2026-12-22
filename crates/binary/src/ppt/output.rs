@@ -1,5 +1,6 @@
 //! Writes the presentation read from a .ppt as PPTX: one master with its layout for each
 //! legacy master, slides with explicit shapes (not inheriting from placeholders) and notes.
+use super::extras;
 use super::table::Table;
 use super::{rgb, Cf, Doc, Styles, Shape, Pf, Fill, Text};
 use crate::art;
@@ -69,7 +70,7 @@ pub fn pptx(d: &Doc) -> ConvResult {
         e.background(&mut o, &mut r, s.background.as_ref(), &s.outline);
         let _ = write!(o, "<p:spTree>{GROUP}");
         let mut id = 2;
-        for f in &s.shapes {
+        for f in s.shapes.iter().chain(&s.footers) {
             e.shape(&mut o, &mut r, f, &p.styles, &s.outline, &mut id);
         }
         let _ = write!(o, "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{}</p:sld>", transition(s.show));
@@ -148,6 +149,16 @@ fn from_master(e: &Styles, kind: u32, level: u16) -> (Pf, Cf) {
         }
     }
     (pf, cf)
+}
+
+/// A colour that may let what is behind be seen.
+fn see_through(o: &mut String, c: Option<u32>, alpha: Option<f64>) {
+    match (c, alpha.filter(|a| *a < 0.999)) {
+        (Some(c), Some(a)) => {
+            let _ = write!(o, "<a:solidFill><a:srgbClr val=\"{c:06X}\"><a:alpha val=\"{}\"/></a:srgbClr></a:solidFill>", (a.max(0.) * 100_000.) as u32);
+        }
+        _ => fill_color(o, c),
+    }
 }
 
 fn fill_color(o: &mut String, c: Option<u32>) {
@@ -253,6 +264,7 @@ impl Writer<'_, '_> {
         let _ = write!(o, "<p:sp><p:nvSpPr><p:cNvPr id=\"{n}\" name=\"Forma {n}\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{xfrm}{geom}");
         self.fill(o, r, f, scheme);
         self.line(o, f, scheme);
+        o.push_str(&art::shadow(&f.art, &|v| rgb(v, scheme)));
         o.push_str("</p:spPr>");
         if f.text.as_ref().is_some_and(|t| !t.chars.is_empty()) {
             self.body(o, f, styles, scheme, "p:txBody");
@@ -263,11 +275,15 @@ impl Writer<'_, '_> {
     fn fill(&mut self, o: &mut String, r: &mut Rels, f: &Shape, scheme: &[u32; 8]) {
         match &f.fill {
             Fill::Nothing => o.push_str("<a:noFill/>"),
-            Fill::Color(c) => fill_color(o, rgb(*c, scheme).or(Some(scheme[4]))),
+            Fill::Color(c) => see_through(o, rgb(*c, scheme).or(Some(scheme[4])), f.art.fixed(0x182)),
             Fill::Gradient(p) => o.push_str(&art::fill(p, &|v| rgb(v, scheme), scheme[4])),
             Fill::Image(p) => {
                 if !self.blip(o, r, *p, "a:blipFill") {
                     o.push_str("<a:noFill/>");
+                } else if f.art.get(0x180) == Some(2) {
+                    // A texture is repeated from the corner at its own size.
+                    let end = o.rfind("<a:stretch>").unwrap_or(o.len());
+                    o.replace_range(end.., "<a:tile tx=\"0\" ty=\"0\" sx=\"100000\" sy=\"100000\" flip=\"none\" algn=\"tl\"/></a:blipFill>");
                 }
             }
         }
@@ -340,7 +356,7 @@ impl Writer<'_, '_> {
         match f.line {
             Some((c, w)) => {
                 let _ = write!(o, "<a:ln w=\"{}\">", w.clamp(0, 20_116_800));
-                fill_color(o, rgb(c, scheme).or(Some(scheme[1])));
+                see_through(o, rgb(c, scheme).or(Some(scheme[1])), f.art.fixed(0x1C1));
                 o.push_str(&art::line_ends(&f.art, f.kind != 0 || matches!(f.fill, Fill::Nothing)));
                 o.push_str("</a:ln>");
             }
@@ -366,6 +382,11 @@ impl Writer<'_, '_> {
             let (level, own) = t.pf.get(ip).map_or((0, Pf::default()), |p| (p.1, p.2.clone()));
             let (mut pf, base) = from_master(styles, t.kind, level);
             pf.overlay(&own);
+            if let Some((margin, indent)) = t.ruler.get(level as usize) {
+                pf.margin = own.margin.or(*margin).or(pf.margin);
+                pf.indent = own.indent.or(*indent).or(pf.indent);
+            }
+            let number = t.number_at(i as u32);
             o.push_str("<a:p><a:pPr");
             if level > 0 {
                 let _ = write!(o, " lvl=\"{level}\"");
@@ -396,10 +417,14 @@ impl Writer<'_, '_> {
                     xml_escape(o, f);
                     o.push_str("\"/>");
                 }
+                if let Some((scheme, start)) = number {
+                    let _ = write!(o, "<a:buAutoNum type=\"{}\"{}/>", NUMBERS[scheme as usize % NUMBERS.len()], if start > 1 { format!(" startAt=\"{}\"", start.min(32_767)) } else { String::new() });
+                } else {
                 let c = char::from_u32(pf.character.unwrap_or(0x2022) as u32).filter(|c| *c >= ' ').unwrap_or('•');
                 o.push_str("<a:buChar char=\"");
                 xml_escape(o, c.encode_utf8(&mut [0; 4]));
                 o.push_str("\"/>");
+                }
             } else {
                 o.push_str("<a:buNone/>");
             }
@@ -452,6 +477,11 @@ impl Writer<'_, '_> {
                     let c = t.chars[j];
                     if let Some(&(_, field)) = t.fields.iter().find(|x| x.0 as usize == j) {
                         loose(o, &mut s);
+                        let field = if field == extras::DATE { "datetime" } else { field };
+                        if matches!(field, extras::HEADER | extras::FOOTER) {
+                            j += 1;
+                            continue;
+                        }
                         self.fields += 1;
                         let _ = write!(o, "<a:fld id=\"{{00000000-0000-4000-8000-{:012X}}}\" type=\"{field}\">{rpr}<a:t>{}</a:t></a:fld>", self.fields, if field == "slidenum" { "‹#›" } else { "" });
                     } else if c == 11 {
@@ -481,6 +511,15 @@ impl Writer<'_, '_> {
         }
     }
 }
+
+/// `TextAutoNumberSchemeEnum`, in its order.
+const NUMBERS: [&str; 41] = [
+    "alphaLcPeriod", "alphaUcPeriod", "arabicParenR", "arabicPeriod", "romanLcParenBoth", "romanLcParenR", "romanLcPeriod", "romanUcPeriod", "alphaLcParenBoth", "alphaLcParenR",
+    "alphaUcParenBoth", "alphaUcParenR", "arabicParenBoth", "arabicPlain", "romanUcParenBoth", "romanUcParenR", "ea1ChsPlain", "ea1ChsPeriod", "circleNumDbPlain", "circleNumWdWhitePlain",
+    "circleNumWdBlackPlain", "ea1ChtPlain", "ea1ChtPeriod", "arabic1Minus", "arabic2Minus", "hebrew2Minus", "ea1JpnKorPlain", "ea1JpnKorPeriod", "arabicDbPlain", "arabicDbPeriod",
+    "thaiAlphaPeriod", "thaiAlphaParenR", "thaiAlphaParenBoth", "thaiNumPeriod", "thaiNumParenR", "thaiNumParenBoth", "hindiAlphaPeriod", "hindiNumPeriod", "ea1JpnChsDbPeriod", "hindiNumParenR",
+    "hindiAlpha1Period",
+];
 
 /// Vertical place of the text, and whether it is also centred as a block.
 fn anchor(f: &Shape) -> (&'static str, bool) {
