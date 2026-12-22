@@ -49,6 +49,8 @@ pub enum SavePurpose {
     Unrestrict,
     /// Save a copy: the tab goes on with its own file.
     Copy,
+    /// Export to a PDF that is then signed.
+    SignedPdf,
     /// Write a picture of the document to its own file.
     Picture,
 }
@@ -57,6 +59,7 @@ impl SavePurpose {
     pub fn answer(self, id: u64, file: Option<PathBuf>) -> Event {
         match self {
             SavePurpose::Plain => Event::Save(id, file),
+            SavePurpose::SignedPdf => Event::Signatures(id, super::signing::Message::Target(file)),
             p => Event::SaveFor(id, p, file),
         }
     }
@@ -379,6 +382,7 @@ impl App {
             SavePurpose::RemovePassword => self.save_unprotected(id, path),
             SavePurpose::Unrestrict => self.save_unrestricted(id, path),
             SavePurpose::Copy => self.save_copy_to(id, path),
+            SavePurpose::SignedPdf => self.signing_event(id, super::signing::Message::Target(Some(path))),
             SavePurpose::Picture => {
                 self.save_picture(id, &path);
                 None

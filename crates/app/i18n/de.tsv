@@ -3393,6 +3393,30 @@ el documento ha cambiado mientras se firmaba	das Dokument hat sich während des 
 no se pueden quitar las firmas digitales	die digitalen Signaturen können nicht entfernt werden
 Certificados PKCS #12	PKCS-#12-Zertifikate
 Elegir el certificado	Zertifikat auswählen
+# PDF signatures
+Exportado y firmado en {}{}	Exportiert und signiert in {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Machen Sie die Änderungen rückgängig, bevor Sie das PDF signieren: Die Datei wird so signiert, wie sie ist
+Después se añadieron otras firmas	Danach wurden weitere Signaturen hinzugefügt
+Este PDF no tiene firmas digitales	Dieses PDF hat keine digitalen Signaturen
+Exportar como PDF firmado	Als signiertes PDF exportieren
+Exportar como PDF firmado…	Als signiertes PDF exportieren…
+Firmar PDF existente…	Vorhandenes PDF signieren…
+La contraseña no se guarda. El PDF se firma al exportarlo.	Das Passwort wird nicht gespeichert. Das PDF wird beim Exportieren signiert.
+Para firmarlo tal como está: Firmar PDF existente…	Um es so zu signieren, wie es ist: Vorhandenes PDF signieren…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Dies sind die Signaturen der ursprünglichen PDF-Datei: Was hier geändert wird, wird als Zeichnung gespeichert, ohne sie.
+Un PDF con contraseña no se puede firmar todavía	Ein passwortgeschütztes PDF kann noch nicht signiert werden
+Acciones o JavaScript que se ejecutan al abrirlo	Aktionen oder JavaScript, die beim Öffnen ausgeführt werden
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Verborgene Objekte, die andere Programme anzeigen würden, wenn der Index der Datei beschädigt würde
+Anotaciones que otros programas dibujan sobre las páginas	Anmerkungen, die andere Programme über die Seiten zeichnen
+Antes de firmar el PDF	Vor dem Signieren des PDF
+Capas que otros programas pueden mostrar u ocultar	Ebenen, die andere Programme ein- oder ausblenden können
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Gültige Signatur; nach dem Signieren wurden die Metadaten des PDF geändert oder nicht angezeigte Daten hinzugefügt
+Firmar de todas formas	Trotzdem signieren
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	Die PDF-Datei wird so signiert, wie sie ist, mit Dingen, die hier nicht zu sehen sind, in anderen Programmen aber schon:
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	Ein XFA-Formular, das manche Programme anstelle der Seiten anzeigen
+Una firma anterior que no es válida	Eine frühere Signatur, die nicht gültig ist
+{}; después se añadió algo al PDF	{}; danach wurde dem PDF etwas hinzugefügt
+El PDF tiene restos de una firma que ya no está en el documento	Das PDF enthält Reste einer Signatur, die nicht mehr im Dokument ist
 # Calc tables
 Botón de filtro	Filterschaltfläche
 Convertir en rango	In Bereich konvertieren
