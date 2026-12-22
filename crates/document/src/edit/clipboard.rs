@@ -2,6 +2,9 @@
 use super::*;
 use crate::html::{HtmlBlock, HtmlRun};
 
+/// Numbered lists of a pasted page that start again at one.
+const MAX_LISTS: usize = 500;
+
 impl Editor {
     /// Heading style of the document for a level (0 is Heading 1), creating it if there is none.
     pub(crate) fn heading_style(&mut self, n: u8) -> Option<String> {
@@ -75,7 +78,8 @@ impl Editor {
             b
         });
         let mut titles: [Option<String>; 3] = Default::default();
-        let mut lists = HashMap::new();
+        let mut lists: HashMap<_, Option<i64>> = HashMap::new();
+        let mut last = None;
         let mut elems = vec![];
         for b in &v {
             match b {
@@ -96,7 +100,10 @@ impl Editor {
                         // Bullets are all one list; each numbered list starts again.
                         let k = (l.numbered, if l.numbered { l.index } else { 0 });
                         if !lists.contains_key(&k) {
-                            lists.insert(k, self.list(l.numbered, None).ok());
+                            // Each one is a definition of the document: past many, the last one goes on.
+                            let n = if l.numbered && lists.len() >= MAX_LISTS { last } else { self.list(l.numbered, None).ok() };
+                            last = if l.numbered { n } else { last };
+                            lists.insert(k, n);
                         }
                         if let Some(Some(n)) = lists.get(&k) {
                             let x = self.xml(&format!("<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"{n}\"/></w:numPr>", l.level));

@@ -35,6 +35,8 @@ struct State {
 pub struct SheetView {
     pub workbook: Workbook,
     pub idx: usize,
+    /// The other sheets chosen with it, in order.
+    group: Vec<usize>,
     est: Vec<State>,
     pub matches: Vec<(u32, u32)>,
     /// Texts, numbers and formulas each in a colour of its own.
@@ -88,6 +90,7 @@ pub struct SheetView {
 const HANDLE_SIZE: f32 = 9.;
 mod paper;
 pub mod pages;
+mod group;
 mod outline;
 mod entry;
 mod zoom;
@@ -149,7 +152,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, est, matches: vec![], colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -217,6 +220,9 @@ impl SheetView {
         self.charts.clear();
         self.slicers.changed();
         let now = self.names();
+        if now != before {
+            self.group.clear();
+        }
         if now.len() != before.len() {
             let new = |h: &Arc<Sheet>| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), others: vec![], zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. };
             self.est = self.workbook.sheets.iter().map(|h| before.iter().position(|n| *n == h.name).and_then(|i| self.est.get(i).cloned()).unwrap_or_else(|| new(h))).collect();
@@ -363,6 +369,7 @@ impl SheetView {
     }
     pub fn go_to_sheet(&mut self, i: usize) {
         if i < self.workbook.sheets.len() {
+            self.leave_group(i);
             self.idx = i;
             self.selected = None;
             self.overlay.invalidate();

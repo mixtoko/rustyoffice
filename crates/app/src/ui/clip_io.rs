@@ -178,8 +178,8 @@ impl App {
         if !self.can_edit() {
             return true;
         }
-        let Some((sheet, _, a)) = self.active() else { return true };
-        let done = self.edit(|e, v| e.paste_table(&mut v.workbook, sheet, a, &t, !values));
+        let Some((_, _, a)) = self.active() else { return true };
+        let done = self.edit_group(|e, l, i| e.paste_table(l, i, a, &t, !values));
         if let (Some(r), Some(v)) = (done, self.sheet_view()) {
             v.choose(r);
         }

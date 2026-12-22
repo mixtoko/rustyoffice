@@ -71,14 +71,14 @@ const MAX_MEASURED: usize = 5000;
 impl SheetView {
     /// Widths for the columns whose numbers would be shown as `###` in these ranges. Only for
     /// columns with the default width: the ones set by a person stay as they are.
-    pub fn grow_columns(&mut self, ranges: &[Range], f: &mut Fonts) -> Vec<(u32, u32, f32)> {
-        let Some(h) = self.sheet() else { return vec![] };
+    pub fn grow_columns(&mut self, i: usize, ranges: &[Range], f: &mut Fonts) -> Vec<(u32, u32, f32)> {
+        let Some(h) = self.workbook.sheets.get(i).cloned() else { return vec![] };
         let l = &self.workbook;
         let mut v: Vec<(u32, u32, f32)> = vec![];
         for (fi, x) in ranges.iter().flat_map(|r| h.in_range(*r)).filter(|x| x.1.kind != Kind::Blank).take(MAX_MEASURED) {
             let (c, e) = (x.col as u32, l.styles.style(x.style));
             let now = h.width.size(c) as f32;
-            if e.shrink || e.rotation != 0 || l.styles.format(x.style).is_general() || now != h.width.default as f32 && !self.grown.contains(&(self.idx, c)) || h.merged_at(fi, c).is_some() {
+            if e.shrink || e.rotation != 0 || l.styles.format(x.style).is_general() || now != h.width.default as f32 && !self.grown.contains(&(i, c)) || h.merged_at(fi, c).is_some() {
                 continue;
             }
             let t = l.text(&h, x);
@@ -96,7 +96,7 @@ impl SheetView {
                 None => v.push((c, c, w)),
             }
         }
-        self.grown.extend(v.iter().map(|x| (self.idx, x.0)));
+        self.grown.extend(v.iter().map(|x| (i, x.0)));
         v
     }
 }

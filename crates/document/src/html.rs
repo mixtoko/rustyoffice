@@ -4,6 +4,8 @@
 
 const MAX: usize = 4 << 20;
 const MAX_BLOCKS: usize = 20_000;
+/// Cells of all the tables together, with the empty ones that even up their rows.
+const MAX_CELLS: usize = 100_000;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HtmlRun {
@@ -136,7 +138,7 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
         (Some(a), Some(b)) if a < b => &html[a + 20..b],
         _ => html,
     };
-    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, down: vec![], span: (1, 1), cell: None, pre: false, hidden: None };
+    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), cell: None, pre: false, hidden: None };
     let mut r = html;
     while !r.is_empty() && l.v.len() < MAX_BLOCKS {
         if let Some(c) = r.strip_prefix("<!--") {
@@ -178,6 +180,10 @@ struct Reader {
     lists: Vec<bool>,
     table: Option<Vec<Vec<Vec<HtmlRun>>>>,
     cell: Option<Vec<HtmlRun>>,
+    /// Columns of the widest row of the table.
+    wide: usize,
+    /// Cells that the tables from here on may have.
+    cells: usize,
     /// Outermost lists so far.
     count: u16,
     /// Rows each column of the table is still taken by a cell from above.
@@ -252,17 +258,26 @@ impl Reader {
         let list = self.lists.last().filter(|_| self.title.is_none()).map(|n| HtmlList { numbered: *n, level: (self.lists.len() - 1).min(8) as u8, index: self.count });
         self.v.push(HtmlBlock::Paragraph { title: self.title, list, chunks });
     }
+    /// Whether the table may have a row of that width, or one row more.
+    fn fits(&self, width: usize, more: bool) -> bool {
+        let rows = self.table.as_ref().map_or(0, |t| t.len()) + more as usize;
+        rows * self.wide.max(width) <= self.cells
+    }
     /// Leaves empty the columns the cells from above still take.
     fn taken(&mut self, whole_row: bool) {
-        let Some(f) = self.table.as_mut().and_then(|t| t.last_mut()) else { return };
-        loop {
-            let k = f.len();
+        while let Some(k) = self.table.as_ref().and_then(|t| t.last()).map(|f| f.len()) {
+            if !self.fits(k + 1, false) {
+                return;
+            }
             match self.down.get_mut(k) {
                 Some(d) if *d > 0 => *d -= 1,
                 Some(_) if whole_row => {}
                 _ => return,
             }
-            f.push(vec![]);
+            self.wide = self.wide.max(k + 1);
+            if let Some(f) = self.table.as_mut().and_then(|t| t.last_mut()) {
+                f.push(vec![]);
+            }
         }
     }
     fn on_tag(&mut self, n: &str, tag: &str, closes: bool) {
@@ -314,10 +329,12 @@ impl Reader {
             "table" => {
                 if closes {
                     if let Some(t) = self.table.take().filter(|t| !t.is_empty()) {
+                        self.cells = self.cells.saturating_sub(t.len() * self.wide);
                         self.v.push(HtmlBlock::Table(t));
                     }
                 } else if self.table.is_none() {
                     self.table = Some(vec![]);
+                    self.wide = 1;
                     self.down.clear();
                 } else {
                     // Tables inside tables: their text goes to the cell.
@@ -328,7 +345,8 @@ impl Reader {
                 if !closes && self.table.as_ref().is_some_and(|t| !t.is_empty()) {
                     self.taken(true);
                 }
-                if let (false, Some(t)) = (closes, self.table.as_mut()) {
+                let fits = self.fits(1, true);
+                if let (true, false, Some(t)) = (fits, closes, self.table.as_mut()) {
                     if t.len() < 1000 {
                         t.push(vec![]);
                     }
@@ -340,10 +358,12 @@ impl Reader {
                     let c = self.cell.take().unwrap_or_default();
                     self.taken(false);
                     let (cols, rows) = std::mem::replace(&mut self.span, (1, 1));
-                    if let Some(f) = self.table.as_mut().and_then(|t| t.last_mut()).filter(|f| f.len() < 64) {
-                        let k = f.len();
+                    let k = self.table.as_ref().and_then(|t| t.last()).map_or(64, |f| f.len());
+                    let end = (k + cols as usize).min(64);
+                    let fits = k < 64 && self.fits(end, false);
+                    if let Some(f) = self.table.as_mut().and_then(|t| t.last_mut()).filter(|_| fits) {
+                        self.wide = self.wide.max(end);
                         f.push(c);
-                        let end = (k + cols as usize).min(64);
                         f.resize(end, vec![]);
                         if self.down.len() < end {
                             self.down.resize(end, 0);
@@ -352,7 +372,7 @@ impl Reader {
                     }
                     self.stack.truncate(1);
                 } else if self.table.is_some() {
-                    if self.table.as_ref().is_some_and(|t| t.is_empty()) {
+                    if self.table.as_ref().is_some_and(|t| t.is_empty()) && self.fits(1, true) {
                         self.table.as_mut().map(|t| t.push(vec![]));
                     }
                     self.cell = Some(vec![]);
@@ -451,6 +471,16 @@ mod tests {
         let HtmlBlock::Table(t) = &v[9] else { panic!("{v:?}") };
         let rows: Vec<String> = t.iter().map(|f| f.iter().map(|c| c.first().map_or("-", |r| r.text.as_str())).collect()).collect();
         assert_eq!(rows, ["12-3", "-456"]);
+    }
+    #[test]
+    fn tables_do_not_grow_without_limit() {
+        let big = format!("<table><tr><td colspan=64 rowspan=1000>x</td></tr>{}</table>", "<tr>".repeat(1000));
+        let uneven = format!("<table>{}<tr><td colspan=64>x</td></tr></table>", "<tr>".repeat(999));
+        for h in [big.repeat(50), uneven.repeat(50), "<table><tr><td>x</td></tr></table>".repeat(200), "<table><tr></table>".repeat(200_000)] {
+            let v = read(&h);
+            let cells: usize = v.iter().map(|b| if let HtmlBlock::Table(t) = b { t.len() * t.iter().map(|f| f.len()).max().unwrap_or(0).max(1) } else { 0 }).sum();
+            assert!(!v.is_empty() && cells <= MAX_CELLS, "{cells}");
+        }
     }
     #[test]
     fn broken_input_does_not_fail() {

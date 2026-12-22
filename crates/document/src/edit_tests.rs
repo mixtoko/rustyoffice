@@ -684,6 +684,20 @@ fn paragraph_columns_and_sections() {
 }
 
 #[test]
+fn a_page_with_thousands_of_lists_makes_a_few_hundred() {
+    let mut e = Editor::blank();
+    let s = e.start();
+    let t = std::time::Instant::now();
+    e.paste_html((s, s), &"<ol><li>x</li></ol>".repeat(19_000)).unwrap();
+    println!("{:?}", t.elapsed());
+    let mut v = vec![];
+    e.doc.sections.iter().for_each(|s| paragraphs(&s.blocks, &mut |p| v.extend(p.prop.num.map(|n| n.0))));
+    let total = v.len();
+    v.sort_unstable();
+    v.dedup();
+    assert_eq!((total, v.len()), (19_000, 500));
+}
+#[test]
 fn paste_html_and_export() {
     let mut e = editor_with(&p("Antes después"));
     let h = "<h2>Tema</h2><p>Texto <b>fuerte</b> y <a href='https://a.es'>web</a></p><ul><li>uno</li><li>dos</li></ul><table><tr><td>x</td><td>y</td></tr></table>";

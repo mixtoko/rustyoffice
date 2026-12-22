@@ -87,6 +87,7 @@ impl App {
         let i16 = i.min(u16::MAX as usize) as u16;
         let opener = |a: Open| Action::Dialog(Act::Open(a));
         let cmd = |a: SheetOp| Action::Dialog(Act::DoSheet(a));
+        v.extend(super::super::sheet_group::options(vh.workbook.sheets.iter().filter(|h| !h.hidden).count(), vh.grouped()));
         v.push(op("Insertar hojas de un archivo…", "", super::super::calc_more::order(super::super::calc_more::More::FromFile)));
         v.extend([op("Mover o copiar…", "", opener(Open::MoveSheet(i16))), op("Color de pestaña…", "", opener(Open::SheetColor(i16))), op("Ocultar hoja", "", cmd(SheetOp::Hide(i16)))]);
         if hidden_items {
