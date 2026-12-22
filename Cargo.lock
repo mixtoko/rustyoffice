@@ -3,6 +3,10 @@
 version = 4
 
 [[package]]
+name = "accessibility"
+version = "0.3.0"
+
+[[package]]
 name = "accesskit"
 version = "0.25.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -879,6 +883,7 @@ dependencies = [
 name = "document"
 version = "0.3.0"
 dependencies = [
+ "accessibility",
  "equations",
  "ooxml",
  "search",

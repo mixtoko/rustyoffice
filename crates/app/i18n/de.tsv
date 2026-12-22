@@ -3658,3 +3658,32 @@ Todos los autores	Alle Autoren
 Todos los tipos	Alle Arten
 {} (fila): {}	{} (Zeile): {}
 {} de {} cambios	{} von {} Änderungen
+# Accessibility check
+1 aviso	1 Hinweis
+Accesibilidad	Barrierefreiheit
+Arreglar	Beheben
+Comprobar de nuevo	Erneut prüfen
+Comprobar la accesibilidad	Barrierefreiheit prüfen
+Del nivel {} al {}: {}	Von Ebene {} zu {}: {}
+El documento ha cambiado desde entonces	Das Dokument hat sich seitdem geändert
+Enlaces que solo muestran la dirección	Links, die nur die Adresse zeigen
+Ese objeto ya no está	Dieses Objekt gibt es nicht mehr
+Exportar igualmente	Trotzdem exportieren
+Falta el idioma del documento	Die Dokumentsprache fehlt
+Falta el título del documento	Der Dokumenttitel fehlt
+Hay 1 aviso de accesibilidad	Es gibt 1 Hinweis zur Barrierefreiheit
+Hay {} avisos de accesibilidad	Es gibt {} Hinweise zur Barrierefreiheit
+Idioma del documento	Dokumentsprache
+Imagen u objeto {}	Bild oder Objekt {}
+Imágenes y objetos sin texto alternativo	Bilder und Objekte ohne Alternativtext
+Más de {} avisos	Mehr als {} Hinweise
+No se ha encontrado ningún problema	Keine Probleme gefunden
+Poco contraste	Geringer Kontrast
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Wer das PDF mit einem Screenreader liest, kann Probleme haben.
+Saltos en los niveles de título	Übersprungene Überschriftenebenen
+Tablas con celdas combinadas	Tabellen mit verbundenen Zellen
+Tablas sin fila de encabezado	Tabellen ohne Kopfzeile
+Texto del enlace	Linktext
+Ver los avisos	Hinweise ansehen
+escribe el texto del enlace	geben Sie den Linktext ein
+{} avisos	{} Hinweise

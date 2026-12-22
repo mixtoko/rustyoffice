@@ -1,0 +1,9 @@
+[package]
+name="accessibility"
+version.workspace=true
+edition.workspace=true
+license.workspace=true
+repository.workspace=true
+# What makes a document hard to read with a screen reader or with poor sight. No dependencies: each
+# program tells what it has, in reading order.
+[dependencies]

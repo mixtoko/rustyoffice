@@ -1078,6 +1078,10 @@ impl App {
                 let _ = crate::settings::change(|a| a.set(KEPT_KEY, kept));
             }
             self.imp.pending = Some((tab, t));
+            // Meant for everybody: what would get in their way, while it can still be put right.
+            if tagged && self.ask_before_export() {
+                return None;
+            }
             return self.choose_pdf();
         }
         self.run_job(t);
