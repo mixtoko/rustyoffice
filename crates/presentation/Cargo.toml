@@ -10,3 +10,5 @@ search.workspace=true
 render.workspace=true
 document.workspace=true
 layout.workspace=true
+[dev-dependencies]
+testdir.workspace=true
