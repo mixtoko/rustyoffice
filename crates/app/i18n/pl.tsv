@@ -3785,7 +3785,7 @@ Marcar	Zaznacz
 No se puede rellenar: {}	Nie można wypełnić: {}
 Quien firmó el PDF no permite cambiarlo	Osoba, która podpisała plik PDF, nie pozwala go zmieniać
 Rellenar «{}»	Wypełnij „{}”
-Un PDF con contraseña no se puede rellenar todavía	Pliku PDF z hasłem nie można jeszcze wypełnić
+Los permisos del PDF no dejan rellenar el formulario	Uprawnienia pliku PDF nie pozwalają wypełnić formularza
 el archivo ha cambiado mientras se rellenaba	plik zmienił się podczas wypełniania
 «{}» admite {} caracteres como mucho	„{}” przyjmuje najwyżej {} znaków
 * Hay que rellenarlo	* Wymagane

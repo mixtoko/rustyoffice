@@ -994,7 +994,8 @@ ese valor no es para ese campo	esse valor não é para esse campo
 no hay letras para escribir ese texto en el formulario	não há letras para escrever esse texto no formulário
 quien firmó el PDF no permite cambiarlo	quem assinou o PDF não permite alterá-lo
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	um campo do formulário não é totalmente compreendido e não pode ser alterado sem perder algo
-un formulario cifrado no se puede rellenar todavía	um formulário cifrado ainda não pode ser preenchido
+los permisos del PDF no dejan rellenar el formulario	as permissões do PDF não deixam preencher o formulário
+el cifrado del PDF no se puede escribir	a cifragem do PDF não pode ser escrita
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As linhas cronológicas precisam de um livro que conte as datas desde 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Uma linha cronológica precisa de um campo que só tenha datas
 Todos los periodos	Todos os períodos

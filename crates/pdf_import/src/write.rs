@@ -1,11 +1,11 @@
 //! Incremental updates (ISO 32000-2, 7.5.6): objects written as PDF syntax and added after the
 //! end of a file, which stays as it was, byte by byte.
 use crate::file::File;
-use crate::object::{Dict, Lexer, Obj};
+use crate::object::{Dict, Lexer, Obj, Stream};
 use crate::Error;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-/// Writes an object as PDF syntax. Streams are not rewritten here.
+/// Writes an object as PDF syntax. Streams are not rewritten here (`stream`).
 pub fn write(o: &Obj, out: &mut Vec<u8>) -> Result<(), Error> {
     use std::io::Write as _;
     match o {
@@ -66,6 +66,15 @@ fn dict(d: &Dict, out: &mut Vec<u8>) -> Result<(), Error> {
     Ok(())
 }
 
+/// Writes a stream, with the data as it is.
+pub fn stream(s: &Stream, out: &mut Vec<u8>) -> Result<(), Error> {
+    dict(&s.dict, out)?;
+    out.extend_from_slice(b"stream\n");
+    out.extend_from_slice(&s.raw);
+    out.extend_from_slice(b"\nendstream");
+    Ok(())
+}
+
 /// A cheap identifier for a file that had none (`/ID`): not secret, only different.
 fn identifier(b: &[u8], salt: &str) -> String {
     let mut h: [u64; 2] = [0xcbf29ce484222325, 0x84222325cbf29ce4];
@@ -112,6 +121,8 @@ pub struct Update<'a> {
     pub root: (u32, u16),
     prev: usize,
     stream_xref: bool,
+    /// The objects that went through `set`: in an encrypted file, all have to.
+    sealed: BTreeSet<u32>,
 }
 
 /// Where each object of the update is.
@@ -122,6 +133,10 @@ impl<'a> Update<'a> {
     pub fn new(b: &'a [u8], f: &'a File) -> Result<Update<'a>, Error> {
         if f.rebuilt {
             return Err(Error::Damaged("la tabla de referencias cruzadas está rota".into()));
+        }
+        // One that says it is encrypted and could not be understood.
+        if !f.encrypted() && f.trailer.get(b"Encrypt").is_some_and(|e| *e != Obj::Null) {
+            return Err(Error::Unsupported("el cifrado del PDF no se puede escribir".into()));
         }
         let prev = *f.chain.first().ok_or_else(|| Error::Damaged("no hay tabla de referencias cruzadas".into()))?;
         let size = f.trailer.get(b"Size").and_then(Obj::as_i64).filter(|s| (1..(1 << 30)).contains(s)).ok_or_else(|| Error::Damaged("falta /Size".into()))? as u32;
@@ -134,7 +149,26 @@ impl<'a> Update<'a> {
             l.skip_white();
             !b[l.pos..].starts_with(b"xref")
         };
-        Ok(Update { b, f, objs: Objects::new(), next, root: (rn, rg), prev, stream_xref })
+        Ok(Update { b, f, objs: Objects::new(), next, root: (rn, rg), prev, stream_xref, sealed: BTreeSet::new() })
+    }
+
+    /// Changes object `n`, or adds it, encrypted if the file is.
+    pub fn set(&mut self, n: u32, g: u16, o: &Obj) -> Result<(), Error> {
+        let mut v = vec![];
+        match self.f.seal(o, n, g)? {
+            Obj::Stream(s) => stream(&s, &mut v)?,
+            o => write(&o, &mut v)?,
+        }
+        self.objs.insert(n, (g, v));
+        self.sealed.insert(n);
+        Ok(())
+    }
+    /// Adds a new object, encrypted if the file is, and gives its number.
+    pub fn add_sealed(&mut self, o: &Obj) -> Result<u32, Error> {
+        let n = self.next;
+        self.set(n, 0, o)?;
+        self.next += 1;
+        Ok(n)
     }
 
     /// Adds a new object and gives its number.
@@ -148,7 +182,10 @@ impl<'a> Update<'a> {
     /// file without one.
     pub fn finish(self, salt: &str) -> Result<(Vec<u8>, Offsets), Error> {
         use std::io::Write as _;
-        let Update { b, f, objs, mut next, root: (rn, rg), prev, stream_xref } = self;
+        let Update { b, f, objs, mut next, root: (rn, rg), prev, stream_xref, sealed } = self;
+        if f.encrypted() && objs.keys().any(|n| !sealed.contains(n)) {
+            return Err(Error::Unsupported("el cifrado del PDF no se puede escribir".into()));
+        }
         let mut out = b.to_vec();
         if !out.ends_with(b"\n") && !out.ends_with(b"\r") {
             out.push(b'\n');
@@ -160,6 +197,15 @@ impl<'a> Update<'a> {
             out.extend_from_slice(body);
             out.extend_from_slice(b"\nendobj\n");
         }
+        let as_it_is = |k: &str| -> Result<String, Error> {
+            let mut v = vec![];
+            if let Some(o) = f.trailer.get(k.as_bytes()) {
+                name(k.as_bytes(), &mut v);
+                v.push(b' ');
+                write(o, &mut v)?;
+            }
+            Ok(String::from_utf8_lossy(&v).into_owned())
+        };
         let id = match f.trailer.get(b"ID").map(|x| f.resolve(x).clone()) {
             Some(Obj::Array(a)) if a.len() == 2 && a.iter().all(|x| x.as_str().is_some()) => {
                 let mut v = vec![];
@@ -171,6 +217,8 @@ impl<'a> Update<'a> {
                 format!("[<{x}><{x}>]")
             }
         };
+        // The key of an encrypted file comes from both: not even one that is missing is mended.
+        let id = if f.encrypted() { format!("{}{}", as_it_is("ID")?, as_it_is("Encrypt")?) } else { format!("/ID{id}") };
         let info = match f.trailer.get(b"Info") {
             Some(Obj::Ref(i, g)) => format!("/Info {i} {g} R"),
             _ => String::new(),
@@ -201,7 +249,7 @@ impl<'a> Update<'a> {
                 }
                 i = j + 1;
             }
-            let _ = write!(out, "{me} 0 obj\n<</Type/XRef/Size {next}/W[1 4 2]/Index[{}]/Root {rn} {rg} R{info}/ID{id}/Prev {prev}/Length {}>>stream\n", index.trim_end(), rows.len());
+            let _ = write!(out, "{me} 0 obj\n<</Type/XRef/Size {next}/W[1 4 2]/Index[{}]/Root {rn} {rg} R{info}{id}/Prev {prev}/Length {}>>stream\n", index.trim_end(), rows.len());
             out.extend_from_slice(&rows);
             out.extend_from_slice(b"\nendstream\nendobj\n");
         } else {
@@ -220,7 +268,7 @@ impl<'a> Update<'a> {
                 }
                 i = j + 1;
             }
-            let _ = write!(out, "trailer\n<</Size {next}/Root {rn} {rg} R{info}/ID{id}/Prev {prev}>>\n");
+            let _ = write!(out, "trailer\n<</Size {next}/Root {rn} {rg} R{info}{id}/Prev {prev}>>\n");
         }
         let _ = write!(out, "startxref\n{xref_at}\n%%EOF\n");
         Ok((out, offsets))
@@ -231,9 +279,9 @@ impl<'a> Update<'a> {
 /// is as it was, but for some keys of the dictionaries of fields, pages and the catalog.
 /// For the tests and the fuzzer.
 #[doc(hidden)]
-pub fn check_kept(before: &[u8], after: &[u8]) -> Result<(), String> {
+pub fn check_kept(before: &[u8], after: &[u8], password: Option<&str>) -> Result<(), String> {
     const CHANGE: [&[u8]; 13] = [b"V", b"I", b"RV", b"AS", b"AP", b"XFA", b"AcroForm", b"Annots", b"Fields", b"SigFlags", b"StructTreeRoot", b"Extensions", b"Version"];
-    let open = |b: &[u8]| File::open(b.to_vec(), None).map_err(|e| format!("{e:?}"));
+    let open = |b: &[u8]| File::open(b.to_vec(), password).map_err(|e| format!("{e:?}"));
     let (old, new) = (open(before)?, open(after)?);
     // A string or a dictionary that nobody closes goes on to the end of the file: with something
     // after it, it says more, though not a byte of it has changed.
@@ -247,6 +295,13 @@ pub fn check_kept(before: &[u8], after: &[u8]) -> Result<(), String> {
         l.skip_white();
         l.pos >= old.data().len()
     };
+    if old.encrypted() {
+        for k in [&b"Encrypt"[..], b"ID"] {
+            if old.trailer.get(k) != new.trailer.get(k) {
+                return Err(format!("/{} is not the one there was", String::from_utf8_lossy(k)));
+            }
+        }
+    }
     let rest = |o: &Obj| match o {
         Obj::Dict(d) => Obj::Dict(Dict(d.0.iter().filter(|(k, _)| !CHANGE.contains(&&k[..])).cloned().collect())),
         o => o.clone(),

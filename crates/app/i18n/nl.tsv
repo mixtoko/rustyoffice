@@ -3785,7 +3785,7 @@ Marcar	Selecteren
 No se puede rellenar: {}	Kan niet worden ingevuld: {}
 Quien firmó el PDF no permite cambiarlo	Degene die de PDF heeft ondertekend, staat geen wijzigingen toe
 Rellenar «{}»	“{}” invullen
-Un PDF con contraseña no se puede rellenar todavía	Een PDF met een wachtwoord kan nog niet worden ingevuld
+Los permisos del PDF no dejan rellenar el formulario	De machtigingen van de PDF staan het invullen van het formulier niet toe
 el archivo ha cambiado mientras se rellenaba	het bestand is gewijzigd tijdens het invullen
 «{}» admite {} caracteres como mucho	“{}” staat maximaal {} tekens toe
 * Hay que rellenarlo	* Verplicht

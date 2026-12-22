@@ -69,6 +69,8 @@ pub struct Form {
     /// Somebody has signed it, and whether what was signed forbids filling it in.
     pub signed: bool,
     pub locked: bool,
+    /// The permissions of an encrypted file do not let it be filled in.
+    pub forbidden: bool,
     /// It has a second description, which filling in the fields removes: it would be out of
     /// date.
     pub xfa: bool,
@@ -424,7 +426,7 @@ impl Document {
 /// The form of a PDF file.
 pub fn read(b: &[u8], password: Option<&str>) -> Result<Form, Error> {
     let doc = Document::open(b.to_vec(), password)?;
-    Ok(Read::new(&doc, Some(b)).form)
+    Ok(Form { forbidden: !doc.may_fill(), ..Read::new(&doc, Some(b)).form })
 }
 
 /// A text string as the file takes it.
@@ -453,25 +455,17 @@ fn remove(d: &mut Dict, k: &[u8]) {
     d.0.retain(|x| x.0 != k);
 }
 
-fn stream(s: &Stream) -> Result<Vec<u8>, Error> {
-    let mut v = vec![];
-    write(&Obj::Dict(s.dict.clone()), &mut v)?;
-    v.extend_from_slice(b"stream\n");
-    v.extend_from_slice(&s.raw);
-    v.extend_from_slice(b"\nendstream");
-    Ok(v)
-}
-
 /// The file with those fields changed (by the number of their object), added after it.
-/// `shapes` draws the letters that no font of the form has.
-pub fn fill(b: &[u8], changes: &[(u32, Value)], shapes: Outlines) -> Result<Vec<u8>, Error> {
+/// `shapes` draws the letters that no font of the form has. What is added to an encrypted file
+/// is encrypted as the rest.
+pub fn fill(b: &[u8], password: Option<&str>, changes: &[(u32, Value)], shapes: Outlines) -> Result<Vec<u8>, Error> {
     if !b.starts_with(b"%PDF-") {
         return Err(Error::Unsupported("hay datos antes del principio del PDF".into()));
     }
-    let doc = Document::open(b.to_vec(), None)?;
+    let doc = Document::open(b.to_vec(), password)?;
     let f = &doc.file;
-    if f.encrypted() {
-        return Err(Error::Unsupported("un formulario cifrado no se puede rellenar todavía".into()));
+    if !f.may_fill() {
+        return Err(Error::Unsupported("los permisos del PDF no dejan rellenar el formulario".into()));
     }
     let mut up = Update::new(b, f)?;
     let read = Read::new(&doc, Some(b));
@@ -596,7 +590,7 @@ pub fn fill(b: &[u8], changes: &[(u32, Value)], shapes: Outlines) -> Result<Vec<
                             }
                         }
                         for (name, s) in looks {
-                            states.insert(&name, Obj::Ref(up.add(stream(&s)?), 0));
+                            states.insert(&name, Obj::Ref(up.add_sealed(&Obj::Stream(Rc::new(s)))?, 0));
                         }
                         ap.insert(b"N", Obj::Dict(states));
                     }
@@ -617,7 +611,7 @@ pub fn fill(b: &[u8], changes: &[(u32, Value)], shapes: Outlines) -> Result<Vec<
                     // Those for the pointer over it would still show the old text.
                     ap = Dict::default();
                     if let Some(s) = draw(&show)? {
-                        ap.insert(b"N", Obj::Ref(up.add(stream(&s)?), 0));
+                        ap.insert(b"N", Obj::Ref(up.add_sealed(&Obj::Stream(Rc::new(s)))?, 0));
                     }
                     None
                 }
@@ -654,11 +648,11 @@ pub fn fill(b: &[u8], changes: &[(u32, Value)], shapes: Outlines) -> Result<Vec<
         }
     }
     for (n, (g, d)) in edits.dicts {
-        crate::write::put(&mut up.objs, n, g, &Obj::Dict(d))?;
+        up.set(n, g, &Obj::Dict(d))?;
     }
     let (out, _) = up.finish("form")?;
     // Read again: what was asked for is there, and the rest is as it was.
-    let after = crate::forms::read(&out, None)?;
+    let after = crate::forms::read(&out, password)?;
     let same = after.fields.len() == read.form.fields.len() && after.fields.iter().zip(&read.form.fields).all(|(a, b)| {
         let want = changes.iter().rev().find(|c| c.0 == b.id).map_or(&b.value, |c| &c.1);
         a.id == b.id && a.kind == b.kind && a.value == *want

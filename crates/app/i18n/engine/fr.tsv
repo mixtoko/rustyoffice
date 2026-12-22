@@ -994,7 +994,8 @@ ese valor no es para ese campo	cette valeur ne convient pas à ce champ
 no hay letras para escribir ese texto en el formulario	aucune police ne permet d'écrire ce texte dans le formulaire
 quien firmó el PDF no permite cambiarlo	le signataire du PDF ne permet pas de le modifier
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	un champ du formulaire n'est pas entièrement compris et ne peut être modifié sans perte
-un formulario cifrado no se puede rellenar todavía	un formulaire chiffré ne peut pas encore être rempli
+los permisos del PDF no dejan rellenar el formulario	les autorisations du PDF ne permettent pas de remplir le formulaire
+el cifrado del PDF no se puede escribir	le chiffrement du PDF ne peut pas être écrit
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Les chronologies nécessitent un classeur qui compte les dates à partir de 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Une chronologie nécessite un champ ne contenant que des dates
 Todos los periodos	Toutes les périodes

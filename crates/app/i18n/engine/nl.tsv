@@ -974,7 +974,8 @@ ese valor no es para ese campo	die waarde hoort niet bij dat veld
 no hay letras para escribir ese texto en el formulario	er zijn geen letters om die tekst in het formulier te schrijven
 quien firmó el PDF no permite cambiarlo	degene die de PDF heeft ondertekend, staat geen wijzigingen toe
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	een veld van het formulier wordt niet helemaal begrepen en kan niet worden gewijzigd zonder iets te verliezen
-un formulario cifrado no se puede rellenar todavía	een versleuteld formulier kan nog niet worden ingevuld
+los permisos del PDF no dejan rellenar el formulario	de machtigingen van de PDF staan het invullen van het formulier niet toe
+el cifrado del PDF no se puede escribir	de versleuteling van de PDF kan niet worden geschreven
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Tijdlijnen hebben een werkmap nodig die datums vanaf 1900 telt
 Una escala de tiempo necesita un campo que solo tenga fechas	Een tijdlijn heeft een veld met alleen datums nodig
 Todos los periodos	Alle perioden

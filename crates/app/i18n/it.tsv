@@ -3849,7 +3849,7 @@ Marcar	Seleziona
 No se puede rellenar: {}	Impossibile compilare: {}
 Quien firmó el PDF no permite cambiarlo	Chi ha firmato il PDF non permette di modificarlo
 Rellenar «{}»	Compila «{}»
-Un PDF con contraseña no se puede rellenar todavía	Un PDF protetto da password non può ancora essere compilato
+Los permisos del PDF no dejan rellenar el formulario	Le autorizzazioni del PDF non permettono di compilare il modulo
 el archivo ha cambiado mientras se rellenaba	il file è cambiato durante la compilazione
 «{}» admite {} caracteres como mucho	«{}» accetta al massimo {} caratteri
 * Hay que rellenarlo	* Obbligatorio
