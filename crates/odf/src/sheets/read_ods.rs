@@ -320,6 +320,9 @@ struct Sheet {
     validations: Vec<(String, Vec<(u32, u32, u32, u32)>)>,
     conditional: Option<Node>,
     floating: Vec<Floating>,
+    /// The controls of its forms, and those that have been seen over the cells.
+    forms: super::controls::Forms,
+    controls: Vec<(Floating, ooxml::form_controls::Control)>,
     /// The `extLst` with its sparklines.
     sparklines: String,
     multiple: super::data_tables::Found,
@@ -1317,6 +1320,7 @@ impl Ods {
                         h.outline.1.open(l.attr_bool(b"table:display") == Some(b"false"));
                         stack.push((b'k', 0));
                     }
+                    b"forms" => h.forms = super::controls::read(&l.node()?),
                     b"shapes" => {
                         let t = mixed_node(l)?;
                         for m in t.children.iter().filter(|m| !m.is("#")) {
@@ -1850,7 +1854,7 @@ impl Ods {
                             c.comment = Some(mixed_node(l)?);
                             depth -= 1;
                         }
-                        b"frame" => {
+                        b"frame" | b"control" => {
                             c.frames.push(l.node()?);
                             depth -= 1;
                         }
@@ -1996,6 +2000,9 @@ impl Ods {
             }
             return;
         }
+        if m.is("control") {
+            return Self::control(h, m, cell);
+        }
         let of_text = m.is("frame") && m.child("text-box").is_some();
         if !m.is("frame") || of_text {
             if !matches!(&*m.name, "annotation" | "title" | "desc" | "glue-point") {
@@ -2059,6 +2066,36 @@ impl Ods {
             content,
             z: m.num("z-index").unwrap_or(0),
         });
+    }
+    /// A control of a form, where it is seen.
+    fn control(h: &mut Sheet, m: &Node, cell: Option<(u32, u32)>) {
+        let Some(c) = m.attr("control").and_then(|c| h.forms.remove(c)) else { return };
+        let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
+        let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
+        let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
+        let place = Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, name: String::new(), description: String::new(), seen: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) };
+        h.controls.push((place, c));
+    }
+    /// The controls with their corners, as the XLSX has them.
+    fn placed_controls(h: &mut Sheet) -> Vec<ooxml::form_controls::Control> {
+        let mut v = std::mem::take(&mut h.controls);
+        let h = &*h;
+        v.light_sort_by_key(|c| c.0.z);
+        v.into_iter()
+            .map(|(m, mut c)| {
+                let (left, top) = m.cell.map_or((0., 0.), |(f, c)| (Self::column_x(h, c), Self::row_y(h, f)));
+                let (x, y) = (left + m.x, top + m.y);
+                let corner = |x: f64, y: f64| {
+                    let ((c, dx), (f, dy)) = (Self::column_at(h, x), Self::row_at(h, y));
+                    (f, c, dx, dy)
+                };
+                let from = corner(x, y);
+                let to = m.end.filter(|e| (e.0, e.1) >= (from.0, 0) && e.1 >= from.1).unwrap_or_else(|| corner(x + m.w, y + m.h));
+                let px = |v: f64| (v / 0.75).round().clamp(0., 10_000.) as u32;
+                c.anchor = [from.1, px(from.2), from.0, px(from.3), to.1, px(to.2), to.0, px(to.3)];
+                c
+            })
+            .collect()
     }
     /// A shape or a text box.
     fn shape(&mut self, h: &mut Sheet, m: &Node, cell: Option<(u32, u32)>) {
@@ -2436,16 +2473,24 @@ impl Ods {
                 set(&mut z, &format!("xl/drawings/drawing{drawings}.xml"), d.as_bytes(), true)?;
                 set(&mut z, &format!("xl/drawings/_rels/drawing{drawings}.xml.rels"), dr.as_bytes(), true)?;
             }
-            if !h.comments.is_empty() {
+            let controls = Self::placed_controls(&mut h);
+            if !h.comments.is_empty() || !controls.is_empty() {
                 notes += 1;
-                let (c, v) = comments_xml(&h.comments);
-                nrel += 1;
-                rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/comments\" Target=\"../comments{notes}.xml\"/>"));
+                let (c, mut v) = comments_xml(&h.comments);
+                if !controls.is_empty() {
+                    v.truncate(v.len() - "</xml>".len());
+                    v.push_str(&super::controls::vml(&controls, 1025 + h.comments.len()));
+                    v.push_str("</xml>");
+                }
+                if !h.comments.is_empty() {
+                    nrel += 1;
+                    rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/comments\" Target=\"../comments{notes}.xml\"/>"));
+                    kinds.push_str(&format!("<Override PartName=\"/xl/comments{notes}.xml\" ContentType=\"{T}.spreadsheetml.comments+xml\"/>"));
+                    set(&mut z, &format!("xl/comments{notes}.xml"), c.as_bytes(), true)?;
+                }
                 nrel += 1;
                 rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/vmlDrawing\" Target=\"../drawings/vmlDrawing{notes}.vml\"/>"));
                 extra.push_str(&format!("<legacyDrawing r:id=\"rId{nrel}\"/>"));
-                kinds.push_str(&format!("<Override PartName=\"/xl/comments{notes}.xml\" ContentType=\"{T}.spreadsheetml.comments+xml\"/>"));
-                set(&mut z, &format!("xl/comments{notes}.xml"), c.as_bytes(), true)?;
                 set(&mut z, &format!("xl/drawings/vmlDrawing{notes}.vml"), v.as_bytes(), true)?;
             }
             if let Some(p) = self.page(&h).filter(|p| p.logos.iter().any(Option::is_some) && p.header_footer.contains("&amp;G")) {

@@ -872,7 +872,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             let (whole, usual) = self.based(family, &string);
             cu.margins = padding(&custom, &whole, placeholder.is_some() && style_scope == Scope::Content, usual);
             cu.paragraphs = pars;
-            f.text = Some(cu);
+            f.text = Some(Box::new(cu));
         };
         match &*e.n {
             "draw:frame" => {
@@ -930,7 +930,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             "draw:custom-shape" => {
                 with_text(&mut f, e);
                 let g = e.child("draw:enhanced-geometry");
-                f.area = g.and_then(|g| text_area(g, &f.bbox));
+                f.area = g.and_then(|g| text_area(g, &f.bbox)).map(Box::new);
                 f.kind = g.map(|g| self.geometry(g, &f.bbox, p)).unwrap_or(Kind::Geom { prst: "rect".into(), aj: vec![] });
                 // Fontwork: the text is the drawing, along the paths of its type.
                 if let Some(w) = g.and_then(super::fontwork::read) {
@@ -1469,7 +1469,7 @@ fn inherit_fit(f: &mut Shape, m: &Master) {
 }
 
 /// The text of a master's footer or date with another run, keeping its alignment and its font.
-fn with_run(body: Option<Body>, run: impl FnOnce(Char) -> Run) -> Body {
+fn with_run(body: Option<Box<Body>>, run: impl FnOnce(Char) -> Run) -> Box<Body> {
     let mut b = body.unwrap_or_default();
     b.paragraphs.truncate(1);
     if b.paragraphs.is_empty() {
