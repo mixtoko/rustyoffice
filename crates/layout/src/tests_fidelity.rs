@@ -303,7 +303,7 @@ fn text_for_the_screen_keeps_its_gap_on_paper() {
 #[test]
 fn an_object_on_its_own_goes_with_the_text_under_it() {
     let mut v: Vec<Block> = (0..18).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
-    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
     let mut a = para("texto");
     a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 150., anchor: Some(anchor) })) });
     v.push(Block::Paragraph(a));
