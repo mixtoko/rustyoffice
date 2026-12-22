@@ -146,11 +146,15 @@ fn a_master_says_what_powerpoint_takes_for_granted() {
 }
 
 #[test]
-fn what_no_style_says_is_no_space_around_the_text() {
+fn the_space_around_the_text_that_no_style_says() {
     let ns = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0""#;
-    let d = |own: &str| format!(r#"<office:document {ns} office:mimetype="application/vnd.oasis.opendocument.presentation"><office:styles><style:style style:name="p" style:family="graphic"><style:graphic-properties fo:padding-top="1cm" fo:padding-left="1cm"/></style:style></office:styles><office:automatic-styles><style:style style:name="g" style:family="graphic"{own}</style:style></office:automatic-styles><office:master-styles/><office:body><office:presentation><draw:page><draw:rect draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="9cm" svg:height="9cm"><text:p>a</text:p></draw:rect></draw:page></office:presentation></office:body></office:document>"#);
-    let slide = |own: &str| part(&super::to_pptx(d(own).as_bytes()).unwrap().bytes, "ppt/slides/slide1.xml");
-    assert!(slide(">").contains("lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\""));
+    let d = |own: &str| format!(r#"<office:document {ns} office:mimetype="application/vnd.oasis.opendocument.presentation"><office:styles><style:style style:name="p" style:family="graphic"><style:graphic-properties fo:padding-top="1cm" fo:padding-left="1cm"/></style:style><style:style style:name="q" style:family="graphic"/></office:styles><office:automatic-styles><style:style style:name="g" style:family="graphic"{own}</style:style></office:automatic-styles><office:master-styles/><office:body><office:presentation><draw:page><draw:rect draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="9cm" svg:height="9cm"><text:p>a</text:p></draw:rect></draw:page></office:presentation></office:body></office:document>"#);
+    let read = |x: String| part(&super::to_pptx(x.as_bytes()).unwrap().bytes, "ppt/slides/slide1.xml");
+    let slide = |own: &str| read(d(own));
+    assert!(slide(r#" style:parent-style-name="q">"#).contains("lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\""));
+    // With no named style it has the standard one: that of the file, or that of LibreOffice.
+    assert!(slide(">").contains("lIns=\"90000\" tIns=\"45000\" rIns=\"90000\" bIns=\"45000\""));
+    assert!(read(d(">").replace("style:name=\"p\"", "style:name=\"standard\"")).contains("lIns=\"360000\" tIns=\"360000\" rIns=\"0\" bIns=\"0\""));
     // One side here and the others where they are said.
     assert!(slide(r#" style:parent-style-name="p"><style:graphic-properties fo:padding-left="0.5cm"/>"#).contains("lIns=\"180000\" tIns=\"360000\" rIns=\"0\" bIns=\"0\""));
 }

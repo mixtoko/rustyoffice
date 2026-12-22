@@ -207,7 +207,8 @@ pub fn read(n: &Node, color: &dyn Fn(&Node) -> Option<Color>, warnings: &mut Vec
     }
     for r in n.all_items("cfRule") {
         *order += 1;
-        let formulas: Vec<&str> = r.all_items("formula").map(|f| f.text.trim()).collect();
+        let own: Vec<String> = r.all_items("formula").map(|f| crate::arrays::known_names(f.text.trim().into())).collect();
+        let formulas: Vec<&str> = own.iter().map(|f| f.as_str()).collect();
         let on = |k: &str, d: bool| r.attr(k).map_or(d, |x| x == "1" || x == "true");
         let kind = r.attr("type").unwrap_or("");
         let class = (|| {

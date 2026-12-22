@@ -97,7 +97,7 @@ impl Definition {
         let kind = r.attr("type").unwrap_or("").to_string();
         let mut d = Definition {
             operator: r.attr("operator").or(r.attr("timePeriod")).unwrap_or("").into(),
-            formulas: r.all_items("formula").map(|f| f.text.trim().to_string()).collect(),
+            formulas: r.all_items("formula").map(|f| crate::arrays::known_names(f.text.trim().into())).collect(),
             text: r.attr("text").unwrap_or("").into(),
             range: r.num("rank").unwrap_or(10.),
             pct: on("percent", false),
