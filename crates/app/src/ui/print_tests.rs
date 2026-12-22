@@ -615,7 +615,10 @@ fn form_fields_and_tags() {
     key(&mut b, Key::Char(' '), false, Some(" "));
     assert!(dialog(&b).tagged);
     let output = d.join("f.pdf");
-    let Some(WindowCommand::SaveAs { id, .. }) = key(&mut b, Key::Enter, false, None) else { panic!("pide el archivo") };
+    // It has no title: that is asked about before making it for everybody.
+    assert!(key(&mut b, Key::Enter, false, None).is_none());
+    let anyway = b.app.prompt.take().expect("warns").buttons[1].1.clone();
+    let Some(WindowCommand::SaveAs { id, .. }) = b.app.make(anyway) else { panic!("pide el archivo") };
     b.app.handle_event(Event::Save(id, Some(output.clone())));
     until(&mut b, |a| a.tabs[0].conversion.is_none());
     let t = String::from_utf8_lossy(&std::fs::read(&output).unwrap()).into_owned();
