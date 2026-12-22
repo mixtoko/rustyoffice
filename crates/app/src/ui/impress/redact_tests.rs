@@ -1,0 +1,265 @@
+//! From the marks to the PDF: what was under them is not in it, and nothing is taken for a
+//! redaction that is not one.
+use super::super::super::tests::Bench;
+use super::super::super::writer_layout::redact_ui::tests::said;
+use super::*;
+
+fn make(b: &mut Bench, r: RedactOp) -> Option<WindowCommand> {
+    let c = b.app.make(order(r));
+    b.paint();
+    c
+}
+fn drag(b: &mut Bench, from: (f32, f32), until: (f32, f32)) {
+    let s = b.app.slides().unwrap().position;
+    let p = |q: (f32, f32)| (s.ox + q.0 * s.k, s.oy + q.1 * s.k);
+    let (a, z) = (p(from), p(until));
+    b.app.move_to(a.0, a.1);
+    b.app.press(a.0, a.1, Mods::default(), 1);
+    b.app.move_to(z.0, z.1);
+    b.app.release(z.0, z.1);
+    b.paint();
+}
+fn write(b: &mut Bench, at: [f32; 4], text: &str) {
+    b.app.with_slides(|v, f| {
+        let i = v.current;
+        let e = v.editor.as_mut().unwrap();
+        let id = e.insert_text_box(i, at)?;
+        let body = e.draw(i, f)?.1.iter().find(|s| s.id == id).and_then(|s| s.text.as_ref()).map(|t| t.body).unwrap();
+        e.write(i, id, body, BodyPos::default(), BodyPos::default(), text, &[]).map(|_| ())
+    })
+    .unwrap();
+    b.paint();
+}
+/// A drawing of two pages.
+fn drawing() -> Bench {
+    let mut b = Bench::new();
+    b.app.new_drawing();
+    write(&mut b, [60., 60., 400., 30.], "Informe de Zoraida Quintero");
+    write(&mut b, [60., 200., 400., 30.], "Lo demás se queda");
+    b.app.make(Action::Impress(Op::Drawing(OpD::NewPage)));
+    write(&mut b, [60., 60., 400., 30.], "Firma: Zoraida");
+    b.app.slides().unwrap().go_to(0).unwrap();
+    b.paint();
+    b
+}
+fn marks(b: &mut Bench) -> Vec<usize> {
+    let f = &mut Fonts::default();
+    let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+    (0..e.num()).map(|i| e.marks(i, f).unwrap().len()).collect()
+}
+fn pdf(b: &mut Bench, whole: bool) -> (Vec<u8>, String, String) {
+    let (mut t, name) = b.app.redacted_drawing(whole).unwrap();
+    let dir = testdir::TempDir::new("redact-draw");
+    let to = dir.path().join("x.pdf");
+    let r = t.redacted.clone().unwrap();
+    t.target = Target::File(to.clone());
+    super::super::super::paper::compose(t, "x", &AtomicBool::new(false)).unwrap();
+    (std::fs::read(to).unwrap(), name, r.said())
+}
+/// What a normal PDF of it says.
+fn plain(b: &mut Bench) -> String {
+    let mut t = b.app.basic_job(Target::Visor).unwrap();
+    let dir = testdir::TempDir::new("redact-plain");
+    let to = dir.path().join("x.pdf");
+    t.target = Target::File(to.clone());
+    super::super::super::paper::compose(t, "x", &AtomicBool::new(false)).unwrap();
+    said(&std::fs::read(to).unwrap())
+}
+fn search(b: &mut Bench, text: &str) {
+    make(b, RedactOp::All);
+    b.app.dialog.as_mut().unwrap().fields.get_mut(&TEXT).unwrap().text = text.into();
+    b.key(Key::Enter, false);
+    b.paint();
+}
+fn note(b: &Bench) -> String {
+    b.app.tabs[b.app.current].note.clone().unwrap_or_default()
+}
+
+#[test]
+fn a_text_marked_everywhere() {
+    let mut b = drawing();
+    b.app.tabs[0].title = "Zoraida.odg".into();
+    assert!(b.app.redacted_drawing(false).is_err() && !b.app.has_redaction_marks());
+    assert!(plain(&mut b).contains("Zoraida"), "the test can find it");
+    search(&mut b, "zoraida");
+    assert_eq!(marks(&mut b), [1, 1]);
+    assert!(note(&b).contains('2'), "{}", note(&b));
+    // Again: they are marked already.
+    search(&mut b, "zoraida");
+    assert_eq!(marks(&mut b), [1, 1]);
+    assert!(b.app.has_redaction_marks());
+    for whole in [false, true] {
+        let (f, name, s) = pdf(&mut b, whole);
+        let all = said(&f);
+        assert!(!all.contains("Zoraida") && !name.contains("Zoraida"), "{name}");
+        assert_eq!(all.contains("Lo demás se queda") && all.contains("Quintero"), !whole);
+        assert!(s.contains('2') && !s.contains("imagen"), "{s}");
+    }
+    // The drawing has them still, until they are taken away.
+    assert_eq!(marks(&mut b), [1, 1]);
+    make(&mut b, RedactOp::Next);
+    assert_eq!(b.app.slides().unwrap().current, 1);
+    make(&mut b, RedactOp::Clear);
+    assert_eq!(marks(&mut b), [0, 0]);
+    b.app.make(Action::Undo);
+    assert_eq!(marks(&mut b), [1, 1]);
+}
+#[test]
+fn areas_with_the_mouse_and_from_a_shape() {
+    let mut b = drawing();
+    make(&mut b, RedactOp::Drag);
+    drag(&mut b, (50., 50.), (500., 100.));
+    // It goes on, a click marks nothing, and Esc ends it.
+    drag(&mut b, (300., 300.), (300., 300.));
+    drag(&mut b, (300., 300.), (400., 400.));
+    b.key(Key::Esc, false);
+    assert!(b.app.slides().unwrap().tool().is_none());
+    assert_eq!(marks(&mut b), [2, 0]);
+    let all = said(&pdf(&mut b, false).0);
+    assert!(!all.contains("Informe") && !all.contains("Quintero") && all.contains("Lo demás se queda") && all.contains("Firma"));
+    // A shape chosen, and the mark of it chosen: it goes.
+    let v = b.app.slides().unwrap();
+    let id = v.shapes()[1].id;
+    v.sel = vec![id];
+    make(&mut b, RedactOp::Toggle);
+    assert_eq!(marks(&mut b), [3, 0]);
+    assert!(!said(&pdf(&mut b, false).0).contains("Lo demás"));
+    let v = b.app.slides().unwrap();
+    v.sel = vec![v.shapes().last().unwrap().id];
+    make(&mut b, RedactOp::Toggle);
+    assert_eq!(marks(&mut b), [2, 0]);
+}
+#[test]
+fn a_mark_is_not_taken_for_a_redaction() {
+    let t = testdir::TempDir::new("redact-marks");
+    let mut b = drawing();
+    search(&mut b, "zoraida");
+    // Saved, they are still there, they hide nothing, and it is said.
+    let to = t.join("a.odg");
+    let id = b.app.tabs[0].id;
+    b.app.handle_event(Event::Save(id, Some(to.clone())));
+    assert!(to.is_file() && note(&b).contains("no tapan nada"), "{}", note(&b));
+    let mut c = Bench::new();
+    c.app.open(to);
+    c.wait();
+    assert!(c.app.has_redaction_marks());
+    assert_eq!(marks(&mut c), [1, 1]);
+    assert!(!said(&pdf(&mut c, false).0).contains("Zoraida"));
+    // A normal PDF, and the mail, ask before.
+    let j = b.app.basic_job(Target::Visor).unwrap();
+    assert!(b.app.with_marks_known(t.join("n.pdf"), j).is_none() && b.app.prompt.take().is_some());
+    b.app.forget_export();
+    assert!(b.app.marks_ask_mail() && b.app.prompt.take().is_some());
+    // Copied, it is said too.
+    let v = b.app.slides().unwrap();
+    v.sel = vec![v.shapes().last().unwrap().id];
+    b.app.make(Action::Copy);
+    assert!(note(&b).contains("no tapan nada"), "{}", note(&b));
+}
+#[test]
+fn a_pdf_is_never_written_over_by_its_redaction() {
+    let t = testdir::TempDir::new("redact-pdf");
+    let mut b = drawing();
+    let mut j = b.app.basic_job(Target::Visor).unwrap();
+    let from = t.join("a.pdf");
+    j.target = Target::File(from.clone());
+    super::super::super::paper::compose(j, "a", &AtomicBool::new(false)).unwrap();
+    let before = std::fs::read(&from).unwrap();
+    let mut b = Bench::new();
+    b.app.open(from.clone());
+    b.wait();
+    b.paint();
+    search(&mut b, "zoraida");
+    assert_eq!(marks(&mut b), [1, 1]);
+    let Some(WindowCommand::SaveAs { name, .. }) = make(&mut b, RedactOp::Export) else { panic!("{}", note(&b)) };
+    assert!(name.ends_with(".pdf") && name != "a.pdf");
+    assert!(b.app.pdf_job(from.clone()).is_none() && note(&b).contains("abierto"));
+    assert_eq!(std::fs::read(&from).unwrap(), before);
+    let Some(WindowCommand::SaveAs { .. }) = make(&mut b, RedactOp::Export) else { panic!() };
+    let to = t.join("b.pdf");
+    b.app.export_pdf(to.clone());
+    b.wait_for(|e| matches!(e, Event::Pdf(..)));
+    assert!(note(&b).contains("Sitios tapados: 2"), "{}", note(&b));
+    let all = said(&std::fs::read(&to).unwrap());
+    assert!(!all.contains("Zoraida") && all.contains("Lo demás se queda"));
+}
+/// A PDF from its objects, the first of them the catalogue.
+fn by_hand(objects: &[String]) -> Vec<u8> {
+    let mut o = b"%PDF-1.7\n".to_vec();
+    let mut at = vec![];
+    for (i, x) in objects.iter().enumerate() {
+        at.push(o.len());
+        o.extend(format!("{} 0 obj\n{x}\nendobj\n", i + 1).bytes());
+    }
+    let start = o.len();
+    o.extend(format!("xref\n0 {}\n0000000000 65535 f \n", at.len() + 1).bytes());
+    at.iter().for_each(|a| o.extend(format!("{a:010} 00000 n \n").bytes()));
+    o.extend(format!("trailer\n<< /Size {} /Root 1 0 R /Info 9 0 R >>\nstartxref\n{start}\n%%EOF", at.len() + 1).bytes());
+    o
+}
+/// What another program may have left in a PDF, some of it out of sight.
+#[test]
+fn what_a_pdf_of_others_has_under_the_mark() {
+    let stream = |dict: &str, s: &str| format!("<< {dict} /Length {} >>\nstream\n{s}\nendstream", s.len());
+    // From the bottom: 300 points high. The mark is from 40 to 260 across, and from 40 to 160 down.
+    let page = "\
+q 220 0 0 100 40 145 cm /Im Do Q\n\
+BT /F 12 Tf 3 Tr 50 240 Td (Escondido) Tj ET\n\
+BT /F 12 Tf 0 Tr 1 1 1 rg 50 220 Td (Blanco) Tj ET\n\
+0 g BT /F 12 Tf 50 200 Td [(Pi) -20 (e) 30 (zas)] TJ ET\n\
+0.5 g 50 190 80 20 re f\n\
+0 g q 0.7 0.7 -0.7 0.7 150 160 cm BT /F 12 Tf 0 0 Td (Girado) Tj ET Q\n\
+q 1 0 0 1 150 200 cm /Fm Do Q\n\
+/Pattern cs /P scn 60 150 60 20 re f 0 g\n\
+BT /T3 20 Tf 200 200 Td (ab) Tj ET\n\
+BT /F 12 Tf 50 60 Td (Se queda) Tj ET\n";
+    let objects = [
+        "<< /Type /Catalog /Pages 2 0 R /Outlines 10 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents 4 0 R /Annots [12 0 R 13 0 R] /Resources << /Font << /F 5 0 R /T3 6 0 R >> /XObject << /Im 7 0 R /Fm 8 0 R >> /Pattern << /P 14 0 R >> >> >>".into(),
+        stream("", page),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(),
+        "<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0] /FirstChar 97 /LastChar 98 /Widths [1000 1000] /Encoding << /Type /Encoding /Differences [97 /a /b] >> /CharProcs << /a 15 0 R /b 15 0 R >> /Resources << >> /ToUnicode 16 0 R >>".into(),
+        stream("/Type /XObject /Subtype /Image /Width 2 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /ASCIIHexDecode", "11AA3322BB44>"),
+        stream("/Type /XObject /Subtype /Form /BBox [0 0 100 30] /Resources << /Font << /F 5 0 R >> >>", "BT /F 12 Tf 0 5 Td (Agrupado) Tj ET"),
+        "<< /Title (Expediente Escondido) /Author (Autor) >>".into(),
+        "<< /Type /Outlines /First 11 0 R /Last 11 0 R /Count 1 >>".into(),
+        "<< /Title (Marcador) /Parent 10 0 R /Dest [3 0 R /Fit] >>".into(),
+        "<< /Type /Annot /Subtype /Link /Rect [50 195 130 215] /Border [0 0 0] /A << /S /URI /URI (https://a.es/enlace) >> >>".into(),
+        "<< /Type /Annot /Subtype /Text /Rect [50 195 70 215] /Contents (Nota) >>".into(),
+        stream("/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 60 20] /XStep 60 /YStep 20 /Resources << /Font << /F 5 0 R >> >> /Matrix [1 0 0 1 60 150]", "BT /F 12 Tf 2 5 Td (Motivo) Tj ET"),
+        stream("", "1000 0 0 0 750 750 d1 0 0 750 750 re f"),
+        stream("", "/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n1 begincodespacerange <00> <FF> endcodespacerange\n2 beginbfchar <61> <0058> <62> <0059> endbfchar\nendcmap end end"),
+    ];
+    let t = testdir::TempDir::new("redact-others");
+    let from = t.join("a.pdf");
+    std::fs::write(&from, by_hand(&objects)).unwrap();
+    let mut b = Bench::new();
+    b.app.open(from);
+    b.wait();
+    b.paint();
+    b.app.prompt = None;
+    b.app.prepare_slides().unwrap();
+    let before = plain(&mut b);
+    for w in ["Piezas", "Girado", "Agrupado", "XY", "Blanco", "a.es"] {
+        assert!(before.contains(w), "{w} was there");
+    }
+    assert!(b.app.put_marks(vec![(None, vec![[40., 40., 260., 160.]])]), "{}", note(&b));
+    for whole in [false, true] {
+        let (f, name, s) = pdf(&mut b, whole);
+        let all = said(&f);
+        assert_eq!(all.contains("Se queda"), !whole, "it is read");
+        for w in ["Escondido", "Blanco", "Piezas", "zas", "Girado", "Agrupado", "Motivo", "XY", "Nota", "Marcador", "Autor", "a.es", "Expediente", "/Type3 /a"] {
+            assert!(!all.contains(w), "{w}: {s}");
+        }
+        assert!(name.ends_with(".pdf"));
+        // Not one pixel of the picture is left: all of it was under the mark.
+        let odg = pdf_import::to_odg(f, None, &Default::default()).ok().unwrap().odg;
+        let mut q = ooxml::Package::from_bytes(odg).unwrap();
+        let names: Vec<String> = q.names().filter(|n| n.starts_with("Pictures/")).map(String::from).collect();
+        for n in names {
+            let im = image::load_from_memory(&q.part(&n).unwrap()).unwrap().into_rgb8();
+            assert!(!im.pixels().any(|p| p[1] > p[0].saturating_add(60)), "{n}: green");
+        }
+    }
+}

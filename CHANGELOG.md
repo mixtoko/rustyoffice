@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- RustyDraw redacts drawings and PDFs (Tools > Redact): areas marked by dragging or by looking for a text, and a new PDF where what was under them is not there, neither as text nor in the pixels of the pictures, the outlines, the fonts, the links or the metadata. A page where that is not certain goes as a picture, and it is told.
 - The alternative text and the title of a group are kept between ODP and PPTX.
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.

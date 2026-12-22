@@ -4060,3 +4060,18 @@ La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: puls
 ese archivo está abierto en otra ventana	that file is open in another window
 Láser	Laser
 ✓ Láser	✓ Laser
+Arrastra sobre lo que hay que censurar; Esc para terminar	Drag over what has to be redacted; Esc to finish
+El texto de las imágenes no se busca: márcalo arrastrando	Text inside pictures is not searched: mark it by dragging
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	There are redaction marks on a master: remove them there and put them on the pages
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	The areas marked for redaction hide nothing: what is under them can be seen and copied
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	What was covered can still be read in other lines or links: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Pages that go as a picture, because something could not be removed for certain: {}
+Zona marcada para censurar: no tapa nada	Area marked for redaction: it hides nothing
+no se puede censurar	it cannot be redacted
+Censurar	Redact
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Export a Redacted PDF, with the Marked Pages as Pictures…
+Marcar zonas arrastrando	Mark Areas by Dragging
+Ese archivo está abierto: elige otro para el PDF censurado	That file is open: choose another one for the redacted PDF
+En el archivo se ve y se puede copiar.	In the file it can be seen and copied.
+Enviar igualmente	Send Anyway
+Hay zonas marcadas para censurar	There are areas marked for redaction

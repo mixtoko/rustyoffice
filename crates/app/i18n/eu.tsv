@@ -3996,3 +3996,18 @@ La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: puls
 ese archivo está abierto en otra ventana	fitxategi hori beste leiho batean irekita dago
 Láser	Laserra
 ✓ Láser	✓ Laserra
+Arrastra sobre lo que hay que censurar; Esc para terminar	Arrastatu zentsuratu beharrekoaren gainean; Esc amaitzeko
+El texto de las imágenes no se busca: márcalo arrastrando	Irudietako testua ez da bilatzen: markatu arrastatuz
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Zentsura-markak daude patroi batean: kendu handik eta jarri orrietan
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	Zentsuratzeko markatutako eremuek ez dute ezer estaltzen: azpian dagoena ikusi eta kopia daiteke
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	Estalitakoa oraindik irakurtzen da beste lerro edo esteka batzuetan: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Irudi gisa doazen orriak, zerbait ezin zelako segurtasunez kendu: {}
+Zona marcada para censurar: no tapa nada	Zentsuratzeko markatutako eremua: ez du ezer estaltzen
+no se puede censurar	ezin da zentsuratu
+Censurar	Zentsuratu
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Esportatu PDF zentsuratua, markatutako orriak irudi gisa…
+Marcar zonas arrastrando	Markatu eremuak arrastatuz
+Ese archivo está abierto: elige otro para el PDF censurado	Fitxategi hori irekita dago: aukeratu beste bat PDF zentsuraturako
+En el archivo se ve y se puede copiar.	Fitxategian ikusi eta kopia daiteke.
+Enviar igualmente	Bidali hala ere
+Hay zonas marcadas para censurar	Zentsuratzeko markatutako eremuak daude

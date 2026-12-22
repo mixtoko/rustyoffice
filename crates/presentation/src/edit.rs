@@ -36,6 +36,7 @@ mod stroke;
 mod curves;
 mod designs;
 mod glue;
+mod redact;
 mod insert;
 mod new_table;
 pub use new_table::{NewCell, MAX_TABLE, ROW_HEIGHT};

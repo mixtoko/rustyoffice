@@ -3996,3 +3996,18 @@ La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: puls
 ese archivo está abierto en otra ventana	dat bestand is in een ander venster geopend
 Láser	Laser
 ✓ Láser	✓ Laser
+Arrastra sobre lo que hay que censurar; Esc para terminar	Sleep over wat gecensureerd moet worden; Esc om te stoppen
+El texto de las imágenes no se busca: márcalo arrastrando	Tekst in afbeeldingen wordt niet doorzocht: markeer die door te slepen
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Er staan censuurmarkeringen op een model: verwijder ze daar en zet ze op de pagina’s
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	De gemarkeerde gebieden verbergen niets: wat eronder staat is zichtbaar en kan worden gekopieerd
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	Wat is afgedekt staat nog in andere regels of koppelingen: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Pagina’s die als afbeelding gaan, omdat iets niet met zekerheid kon worden verwijderd: {}
+Zona marcada para censurar: no tapa nada	Gebied gemarkeerd om te censureren: verbergt niets
+no se puede censurar	kan niet worden gecensureerd
+Censurar	Censureren
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Gecensureerde PDF exporteren, gemarkeerde pagina’s als afbeelding…
+Marcar zonas arrastrando	Gebieden markeren door te slepen
+Ese archivo está abierto: elige otro para el PDF censurado	Dat bestand is geopend: kies een ander voor de gecensureerde PDF
+En el archivo se ve y se puede copiar.	In het bestand is het zichtbaar en te kopiëren.
+Enviar igualmente	Toch verzenden
+Hay zonas marcadas para censurar	Er zijn gebieden gemarkeerd om te censureren

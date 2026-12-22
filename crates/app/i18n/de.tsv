@@ -4060,3 +4060,18 @@ La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: puls
 ese archivo está abierto en otra ventana	diese Datei ist in einem anderen Fenster geöffnet
 Láser	Laser
 ✓ Láser	✓ Laser
+Arrastra sobre lo que hay que censurar; Esc para terminar	Über das ziehen, was geschwärzt werden soll; Esc zum Beenden
+El texto de las imágenes no se busca: márcalo arrastrando	Text in Bildern wird nicht gesucht: durch Ziehen markieren
+Hay marcas de censura en un patrón: quítalas de ahí y ponlas en las páginas	Auf einem Master sind Schwärzungsmarken: dort entfernen und auf den Seiten setzen
+Las zonas marcadas para censurar no tapan nada: lo que hay debajo se ve y se puede copiar	Die zum Schwärzen markierten Bereiche verdecken nichts: was darunter liegt, ist sichtbar und kopierbar
+Lo tapado se sigue leyendo en otras líneas o enlaces: {}	Das Geschwärzte steht noch in anderen Zeilen oder Links: {}
+Páginas que van como imagen, porque algo no se podía quitar con seguridad: {}	Seiten, die als Bild ausgegeben werden, weil etwas nicht sicher entfernt werden konnte: {}
+Zona marcada para censurar: no tapa nada	Zum Schwärzen markierter Bereich: verdeckt nichts
+no se puede censurar	kann nicht geschwärzt werden
+Censurar	Schwärzen
+Exportar un PDF censurado, con las páginas marcadas como imagen…	Geschwärztes PDF exportieren, markierte Seiten als Bild…
+Marcar zonas arrastrando	Bereiche durch Ziehen markieren
+Ese archivo está abierto: elige otro para el PDF censurado	Diese Datei ist geöffnet: eine andere für das geschwärzte PDF wählen
+En el archivo se ve y se puede copiar.	In der Datei ist er sichtbar und kopierbar.
+Enviar igualmente	Trotzdem senden
+Hay zonas marcadas para censurar	Es gibt zum Schwärzen markierte Bereiche
