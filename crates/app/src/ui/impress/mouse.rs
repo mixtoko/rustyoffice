@@ -172,15 +172,17 @@ pub(super) fn resized_box(c: [f32; 4], handle: u8, d: (f32, f32), shift: bool) -
 }
 /// The word at a place of a text.
 pub(super) fn word_at(s: &str, i: usize) -> (usize, usize) {
+    let i = presentation::edit::whole(s, i);
     let next = s.get(i..).and_then(|r| r.chars().next()).map_or(0, |c| c.len_utf8());
     let a = neighbor(s, (i + next).min(s.len()), -1, true);
     let b = neighbor(s, i, 1, true);
     (a, s[..b].trim_end().len().max(a))
 }
-/// Neighbouring letter in a text, or the start or end of the word.
+/// Neighbouring letter in a text, or the start or end of the word. Always between two letters,
+/// also from inside one.
 fn neighbor(t: &str, i: usize, d: i32, word: bool) -> usize {
     let letter = |c: char| c.is_alphanumeric() || c == '_';
-    let i = i.min(t.len());
+    let i = presentation::edit::whole(t, i);
     if d < 0 {
         let mut v = t[..i].char_indices().rev().peekable();
         let Some((mut p, _)) = v.next() else { return 0 };
@@ -299,9 +301,7 @@ impl App {
                     x.x = None;
                     match para {
                         Some(s) if times == 2 => {
-                            let a = neighbor(&s, (pos.i + 1).min(s.len()), -1, true);
-                            let b = neighbor(&s, pos.i, 1, true);
-                            let b = s[..b].trim_end().len().max(a);
+                            let (a, b) = word_at(&s, pos.i);
                             (x.anchor, x.cur) = (BodyPos { p: pos.p, i: a }, BodyPos { p: pos.p, i: b });
                         }
                         Some(s) => (x.anchor, x.cur) = (BodyPos { p: pos.p, i: 0 }, BodyPos { p: pos.p, i: s.len() }),
