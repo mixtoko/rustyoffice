@@ -999,3 +999,5 @@ se ordena por los valores de una sola columna	zutabe bakar baten balioen arabera
 se ordena por un valor que no tiene	ez duen balio baten arabera ordenatzen da
 tiene un valor de un campo que no existe	existitzen ez den eremu bateko balioa du
 usa una función que no se conoce aquí	hemen ezagutzen ez den funtzio bat erabiltzen du
+Una tabla dinámica admite 256 valores como mucho	Taula dinamiko batek gehienez 256 balio onartzen ditu
+tiene más de 256 valores	256 balio baino gehiago ditu

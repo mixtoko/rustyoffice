@@ -1151,6 +1151,30 @@ fn for_other_apps() {
     std::fs::write(std::env::var("DINAMICA").unwrap(), e.bytes(&l).unwrap()).unwrap();
 }
 
+/// A thousand rows by the days of a year, as parts of the total, the row and the column.
+/// `cargo test --release -p spreadsheet time_percentages -- --ignored --nocapture`
+#[cfg(test)]
+#[test]
+#[ignore]
+fn time_percentages() {
+    use crate::pivot::Show;
+    let rows: Vec<String> = std::iter::once("a;b;v".to_string()).chain((0..100_000u64).map(|i| {
+        let x = i.wrapping_mul(2654435761) % 1_000_003;
+        format!("c{};{};{}", x % 1000, x / 1000 % 365, x % 990 + 10)
+    })).collect();
+    let (l, _) = crate::pivot::tests::workbook(&rows.iter().map(|s| s.as_str()).collect::<Vec<_>>());
+    let mut d = Definition::fresh(0, Range { f0: 0, c0: 0, f1: 100_000, c1: 2 });
+    (d.rows, d.columns) = (vec![0], vec![1]);
+    d.values = [Show::OfTotal, Show::OfRow, Show::OfColumn].map(|show| Data { show, ..Data::new(2, Function::Sum) }).into();
+    // Without the percentages, to know what they add.
+    if std::env::var("PLAIN").is_ok() {
+        d.values.iter_mut().for_each(|v| v.show = Show::Plain);
+    }
+    let t = std::time::Instant::now();
+    let c = compute(&l, &d).unwrap();
+    println!("{:?} ({} cells)", t.elapsed(), c.cells.len());
+}
+
 /// `cargo test --release -p spreadsheet time_pivot -- --ignored --nocapture`
 #[cfg(test)]
 #[test]

@@ -63,10 +63,17 @@ pub fn titles(l: &Workbook, d: &Definition) -> Vec<String> {
     let mut used: std::collections::HashSet<String> = fields(l, d).iter().map(|n| n.to_lowercase()).collect();
     let names = fields(l, d);
     let mut o = vec![];
+    // The number each repeated title goes for: they may be many.
+    let mut next: std::collections::HashMap<String, u32> = Default::default();
     for v in &d.values {
         let t = v.name.clone().unwrap_or_else(|| crate::labels::label_for(v.function.name(), names.get(v.field).map_or("", |n| n)));
-        let t = std::iter::once(t.clone()).chain((2..).map(|k| format!("{t}{k}"))).find(|t| used.insert(t.to_lowercase())).unwrap_or(t);
-        o.push(t);
+        let mut n = t.clone();
+        while !used.insert(n.to_lowercase()) {
+            let k = next.entry(t.to_lowercase()).or_insert(1);
+            *k += 1;
+            n = format!("{t}{k}");
+        }
+        o.push(n);
     }
     o
 }
@@ -211,6 +218,9 @@ pub(crate) fn data_xml(d: &Definition, titles: &[String]) -> String {
 /// The values a table brings, and what they sort and choose. The error is what cannot be redone.
 pub(crate) fn read(l: &Workbook, d: &mut Definition, t: &Node, columns: usize) -> Result<(), &'static str> {
     for x in t.child("dataFields").into_iter().flat_map(|x| x.all_items("dataField")) {
+        if d.values.len() >= super::MAX_VALUES {
+            return Err("tiene más de 256 valores");
+        }
         let kind = x.attr("showDataAs").unwrap_or("normal");
         let own = x.child("extLst").is_some_and(|e| e.find("dataField").is_some_and(|x| x.attr("pivotShowAs").is_some()));
         let show = SHOWN.iter().find(|s| s.1 == kind && !own).ok_or("enseña los valores como diferencias, acumulados o porcentajes de otro elemento")?.0;

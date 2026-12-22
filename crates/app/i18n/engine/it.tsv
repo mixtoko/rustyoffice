@@ -1019,3 +1019,5 @@ se ordena por los valores de una sola columna	è ordinata per i valori di una so
 se ordena por un valor que no tiene	è ordinata per un valore che non ha
 tiene un valor de un campo que no existe	ha un valore di un campo che non esiste
 usa una función que no se conoce aquí	usa una funzione che qui non si conosce
+Una tabla dinámica admite 256 valores como mucho	Una tabella pivot accetta al massimo 256 valori
+tiene más de 256 valores	ha più di 256 valori

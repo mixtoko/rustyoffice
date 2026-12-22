@@ -999,3 +999,5 @@ se ordena por los valores de una sola columna	ordénase polos valores dunha soa 
 se ordena por un valor que no tiene	ordénase por un valor que non ten
 tiene un valor de un campo que no existe	ten un valor dun campo que non existe
 usa una función que no se conoce aquí	usa unha función que aquí non se coñece
+Una tabla dinámica admite 256 valores como mucho	Unha táboa dinámica admite 256 valores como máximo
+tiene más de 256 valores	ten máis de 256 valores

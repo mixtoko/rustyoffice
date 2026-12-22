@@ -1020,3 +1020,5 @@ se ordena por los valores de una sola columna	is sorted by the values of a singl
 se ordena por un valor que no tiene	is sorted by a value it does not have
 tiene un valor de un campo que no existe	has a value from a field that does not exist
 usa una función que no se conoce aquí	uses a function that is not known here
+Una tabla dinámica admite 256 valores como mucho	A pivot table takes 256 values at most
+tiene más de 256 valores	has more than 256 values

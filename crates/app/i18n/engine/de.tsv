@@ -1019,3 +1019,5 @@ se ordena por los valores de una sola columna	ist nach den Werten einer einzelne
 se ordena por un valor que no tiene	ist nach einem Wert sortiert, den sie nicht hat
 tiene un valor de un campo que no existe	hat einen Wert aus einem Feld, das es nicht gibt
 usa una función que no se conoce aquí	verwendet eine hier unbekannte Funktion
+Una tabla dinámica admite 256 valores como mucho	Eine Pivot-Tabelle nimmt höchstens 256 Werte auf
+tiene más de 256 valores	hat mehr als 256 Werte

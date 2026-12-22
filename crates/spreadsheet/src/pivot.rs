@@ -284,6 +284,8 @@ enum Node {
 }
 
 const MAX_OUTPUT: u64 = 4_000_000;
+/// Those of Excel.
+pub const MAX_VALUES: usize = 256;
 pub(crate) const MAX_FIELDS: u32 = 1000;
 
 /// Names of the fields: those of the header row, and then those of the groups over them.
@@ -458,6 +460,9 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     let o = d.origin;
     if !d.sound() {
         return Err("Los grupos de un campo no se entienden".into());
+    }
+    if d.values.len() > MAX_VALUES {
+        return Err("Una tabla dinámica admite 256 valores como mucho".into());
     }
     if d.on_axes().any(|c| c >= d.len()) || d.values.iter().any(|v| v.field >= d.width()) {
         return Err(GONE.into());
@@ -776,10 +781,21 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
             }
         }
     }
+    let all = (0, leaves.max(1));
     let across = |list: &[Acc], (a, b): (usize, usize), k: usize| {
         let mut t = ACC;
         (a..b).for_each(|hc| t.join(&list[hc * kn + k]));
         t
+    };
+    let span = |ni: usize| vc.get(ni).map_or(all, |n| side(n, leaves));
+    // The same in all the rows: what each column is compared with, unless it is its row.
+    let of_column: Vec<Acc> = {
+        let general: Vec<Acc> = d.values.iter().enumerate().map(|(k, v)| if v.show == Show::OfTotal { across(&whole, all, k) } else { ACC }).collect();
+        columns.iter().map(|(ni, k)| match d.values[*k].show {
+            Show::OfTotal => general[*k],
+            Show::OfColumn => across(&whole, span(*ni), *k),
+            Show::Plain | Show::OfRow => ACC,
+        }).collect()
     };
     for y in 0..nrows {
         let row = y1 + y as u32;
@@ -831,8 +847,10 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
                 }
             }
         }
+        // The whole row, for the values that are a part of it.
+        let of_row: Vec<Acc> = d.values.iter().enumerate().map(|(k, v)| if v.show == Show::OfRow { across(&row_acc, all, k) } else { ACC }).collect();
         for (x, (ni, k)) in columns.iter().enumerate() {
-            let (ca, cb) = vc.get(*ni).map_or((0, col_paths.len().max(1)), |n| side(n, col_paths.len()));
+            let (ca, cb) = span(*ni);
             if !any[ca..cb].contains(&true) {
                 continue;
             }
@@ -847,12 +865,10 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
                 continue;
             }
             let strong = bold || matches!(vc.get(*ni), Some(Node::General) | Some(Node::Group { folded: false, .. }));
-            let all = (0, leaves.max(1));
             match of.show {
                 Show::Plain => {}
-                Show::OfTotal => v = pivot_values::part(v, &across(&whole, all, *k), f),
-                Show::OfRow => v = pivot_values::part(v, &across(&row_acc, all, *k), f),
-                Show::OfColumn => v = pivot_values::part(v, &across(&whole, (ca, cb), *k), f),
+                Show::OfRow => v = pivot_values::part(v, &of_row[*k], f),
+                Show::OfTotal | Show::OfColumn => v = pivot_values::part(v, &of_column[x], f),
             }
             let number = of.number_format();
             let fmt = (number.is_none() && !matches!(f, Count | CountNums)).then_some(of.field);

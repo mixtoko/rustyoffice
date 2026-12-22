@@ -604,7 +604,16 @@ fn pivot_values() -> Vec<Vec<u8>> {
     let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5));
     let Ok(xlsx) = e.bytes(&l) else { return vec![] };
     let ods = odf::sheets::from_xlsx(&xlsx).map(|o| o.bytes);
-    ods.into_iter().chain([xlsx]).collect()
+    // The same value thousands of times.
+    let many = ooxml::Package::from_bytes(xlsx.clone()).ok().and_then(|mut q| {
+        const PART: &str = "xl/pivotTables/pivotTable1.xml";
+        let x = String::from_utf8(q.part(PART).ok()?).ok()?;
+        let from = x.find("<dataField ")?;
+        let one = &x[from..=from + x[from..].find('>')?];
+        q.set(PART, x.replacen(one, &one.repeat(20_000), 1).into_bytes());
+        q.write().ok()
+    });
+    ods.into_iter().chain([xlsx]).chain(many).collect()
 }
 
 /// A pivot table filtered by the timeline of its dates, and a slicer with a style of its own.

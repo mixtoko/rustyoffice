@@ -1,5 +1,5 @@
 use super::*;
-use crate::pivot::tests::workbook;
+use crate::pivot::{compute, tests::workbook};
 use crate::{edit::Editor, Range, Target};
 use ooxml::Package;
 
@@ -81,6 +81,36 @@ fn the_largest_row_leaves_only_its_columns() {
         e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
         assert_eq!(shown(&l)[2..], ["Este|90|90", "Total general|90|90"]);
     }
+}
+
+/// A file with the same value thousands of times is refused at once, and the most there may be is quick.
+#[test]
+fn thousands_of_values() {
+    let mut d = def();
+    d.values = vec![Data::new(2, Function::Sum); 256];
+    let (l, mut e) = workbook(SOLD);
+    let t = titles(&l, &d);
+    assert_eq!((t[0].as_str(), t[1].as_str(), t[255].as_str()), ("Suma de Uds", "Suma de Uds2", "Suma de Uds256"));
+    assert!(compute(&l, &d).is_ok());
+    d.values.push(Data::new(2, Function::Sum));
+    assert!(compute(&l, &d).unwrap_err().contains("256"));
+    assert_eq!(titles(&l, &Definition { values: vec![Data::new(2, Function::Sum); 200_000], ..def() }).len(), 200_000);
+    // As a file brings them.
+    let mut l = l;
+    e.create_pivot(&mut l, &def(), Target::Cell(0, 0, 5)).unwrap();
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let x = String::from_utf8(q.part(TABLE).unwrap()).unwrap();
+    let one = "<dataField name=\"Suma de Uds\" fld=\"2\" baseField=\"0\" baseItem=\"0\"/>";
+    assert!(x.contains(one), "{x}");
+    q.set(TABLE, x.replace(one, &one.repeat(50_000)).into_bytes());
+    let mut m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut f = Editor::from_package(q).unwrap();
+    assert!(f.read_pivot(&m, 0, 0).unwrap_err().contains("más de 256 valores"));
+    assert!(f.refresh_pivot(&mut m, 0, 0).is_err());
+    // It is seen, and saving keeps it.
+    assert_eq!(shown(&m), shown(&l));
+    let mut q = Package::from_bytes(f.bytes(&m).unwrap()).unwrap();
+    assert!(String::from_utf8(q.part(TABLE).unwrap()).unwrap().matches("<dataField ").count() == 50_000);
 }
 
 #[test]

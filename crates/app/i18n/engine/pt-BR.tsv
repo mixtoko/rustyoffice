@@ -503,3 +503,5 @@ se ordena por los valores de una sola columna	é classificada pelos valores de u
 se ordena por un valor que no tiene	é classificada por um valor que não tem
 tiene un valor de un campo que no existe	tem um valor de um campo que não existe
 usa una función que no se conoce aquí	usa uma função que não é conhecida aqui
+Una tabla dinámica admite 256 valores como mucho	Uma tabela dinâmica aceita no máximo 256 valores
+tiene más de 256 valores	tem mais de 256 valores
