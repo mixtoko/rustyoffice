@@ -400,6 +400,11 @@ impl Scene {
     pub fn elapsed(&self) -> f32 {
         self.began.elapsed().as_secs_f32() * 1000.
     }
+    /// As if it had begun `d` before: tests do not wait for the clock.
+    #[cfg(test)]
+    pub fn advance(&mut self, d: Duration) {
+        self.began -= d;
+    }
     /// Everything that ends has ended.
     pub fn settled(&self) -> bool {
         self.elapsed() >= self.length

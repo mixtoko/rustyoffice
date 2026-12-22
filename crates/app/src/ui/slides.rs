@@ -719,6 +719,17 @@ impl App {
         }
         ready
     }
+    /// The step in progress `ms` milliseconds later: tests do not wait for the clock, which
+    /// also runs while the machine does something else.
+    #[cfg(test)]
+    pub(super) fn advance_step(&mut self, ms: u64) {
+        let d = Duration::from_millis(ms);
+        match self.show.as_mut().and_then(|p| p.step.as_mut()).map(|s| &mut s.run) {
+            Some(Run::Transition { maps: Some(m), .. }) => m.2 -= d,
+            Some(Run::Effects { scene: Some(s), .. }) => s.advance(d),
+            _ => panic!("nothing is playing"),
+        }
+    }
     /// One frame of a transition or of a click's effects. True when it is over.
     fn show_frame(&mut self, l: &mut Canvas) -> bool {
         let Some(Step { a, run }) = self.show.as_mut().and_then(|p| p.step.as_mut()) else { return true };
