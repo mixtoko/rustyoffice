@@ -129,6 +129,38 @@ fn stopping_after_some_pages_and_going_on_is_the_same() {
 }
 
 #[test]
+fn the_first_pages_and_then_the_rest() {
+    for kind in 0..4 {
+        let mut d = doc(kind);
+        let mut f = Fonts::default();
+        let whole = shown(&layout(&d, &mut f));
+        for n in [1, 2, 7, 40, 100] {
+            let mut p = layout(&d, &mut f);
+            let Some(mut h) = layout_first(&d, &mut f, n, &mut p) else {
+                assert!(n >= p.len(), "{kind}, {n} of {}", p.len());
+                continue;
+            };
+            assert!(h.stale().unwrap() >= n.min(p.len() - 1) && shown(&p) == whole, "{kind}, {n}");
+            let r = h.pending().layout(&d, &mut f, &AtomicBool::new(false)).unwrap();
+            assert!(!r.whole());
+            h.complete(&mut p, r);
+            assert!(shown(&p) == whole, "{kind}, {n}");
+            let g = layout_editable(&d, &mut f).1;
+            assert!(h.points.len() == g.points.len() && h.points.iter().zip(&g.points).all(|(a, b)| a.same(b)), "{kind}, {n}");
+        }
+        // Something is typed before the rest arrives.
+        let mut p = layout(&d, &mut f);
+        let mut h = layout_first(&d, &mut f, 9, &mut p).unwrap();
+        d.sections[0].blocks[9] = para(1000, 30);
+        assert_ne!(relayout_upto(&d, &mut f, (0, 9), 0, Some(1), &mut p, &mut h), Relaid::No);
+        let r = h.pending().layout(&d, &mut f, &AtomicBool::new(false)).unwrap();
+        h.complete(&mut p, r);
+        assert!(shown(&p) == shown(&layout(&d, &mut f)), "{kind}");
+        assert!(layout_first(&d, &mut f, p.len(), &mut p).is_none());
+    }
+}
+
+#[test]
 fn nothing_is_left_of_a_layout_that_was_stopped() {
     let d = doc(0);
     let (_, h) = layout_editable(&d, &mut Fonts::default());

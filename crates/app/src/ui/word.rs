@@ -41,6 +41,14 @@ impl App {
     }
     /// The same for what only reads: also in a document opened read-only.
     pub(super) fn load_word(&mut self) -> Result<(), String> {
+        self.load_word_for(false)
+    }
+    /// To put the cursor where the text was clicked: that needs only the pages that can be seen.
+    pub(super) fn click_word(&mut self) -> Result<(), String> {
+        self.check_lock()?;
+        self.load_word_for(true)
+    }
+    fn load_word_for(&mut self, click: bool) -> Result<(), String> {
         let p = self.tabs.get_mut(self.current).ok_or("no hay nada abierto")?;
         let View::Word(v) = &mut p.view else { return Err("no es un documento".into()) };
         // Edits apply to the real document, not to the mail merge preview.
@@ -63,11 +71,16 @@ impl App {
         }
         // An odd document must not bring the application down.
         let fonts = &mut self.fonts;
+        let (em, id) = (self.sender.clone(), p.id);
         let path: std::sync::Arc<str> = p.path.to_string_lossy().into();
         let r = b.map_err(|e| e.to_string()).and_then(|b| {
             catch_unwind(AssertUnwindSafe(|| Editor::new(b).map(|mut e| {
                 e.doc.field_data.path = Some(path);
-                v.set_editor(e, fonts)
+                if click {
+                    v.set_editor_here(e, fonts, move || em(Event::WriterLayout(id)))
+                } else {
+                    v.set_editor(e, fonts)
+                }
             }))).unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe cambiar".into()))
         });
         if r.is_ok() && matches!(&p.view, View::Word(v) if v.editor().is_some_and(|e| e.forms_only())) {
