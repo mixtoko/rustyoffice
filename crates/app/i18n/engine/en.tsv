@@ -979,3 +979,4 @@ Ese alto no vale para los botones	That height is not valid for the buttons
 La tabla no tiene subtotales	The table has no subtotals
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	A table cannot have subtotals: give it a totals row or convert it to a range first
 ese título no puede cambiar más de nivel	that heading cannot change level any further
+las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	merged cells, validation rules and conditional formats are not saved

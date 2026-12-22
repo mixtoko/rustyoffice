@@ -1,5 +1,5 @@
 //! CSV: numbers, amounts and dates are values shown as they were written, and the rest is text.
-use crate::csv_values::{decimal_mark, plain_figure, same, shown, value, Look};
+use crate::csv_values::{decimal_mark, plain_figure, value, Look};
 use crate::styles::{Style, Styles};
 use crate::{Cell, Axis, Error, Row, Sheet, Workbook, Kind, MAX_COLS, MAX_ROWS};
 use std::path::Path;
@@ -258,21 +258,21 @@ pub(crate) fn table(s: &str, sep: u8) -> Vec<Vec<String>> {
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Code {
+pub(crate) enum Code {
     Utf8(bool),
     Utf16(bool),
     Windows,
 }
 /// The original file, to change only the lines that need it.
 pub struct Origin {
-    s: String,
-    code: Code,
-    sep: u8,
-    mark: u8,
-    brk: &'static str,
+    pub(crate) s: String,
+    pub(crate) code: Code,
+    pub(crate) sep: u8,
+    pub(crate) mark: u8,
+    pub(crate) brk: &'static str,
 }
 /// What a field says, without its quotes.
-fn unquoted(t: &str) -> std::borrow::Cow<'_, str> {
+pub(crate) fn unquoted(t: &str) -> std::borrow::Cow<'_, str> {
     let b = t.as_bytes();
     if b.first() != Some(&b'"') {
         return t.into();
@@ -303,105 +303,26 @@ impl Origin {
         let s = decode(b);
         let brk = if s.contains("\r\n") { "\r\n" } else { "\n" };
         let sep = separator(&s, tabs);
-        let begin = if s.starts_with("sep=") { s.find('\n').map_or(s.len(), |x| x + 1) } else { 0 };
-        Origin { mark: decimal_mark(&s[begin..], sep), sep, s, code, brk }
+        let mut o = Origin { mark: b'.', sep, s, code, brk };
+        o.mark = decimal_mark(&o.s[o.begin()..], sep);
+        o
     }
-    /// The fields of the line that starts at `i`, and where it ends.
-    fn line(&self, mut i: usize) -> (Vec<&str>, usize) {
+    /// Where the values start, after the line that names the separator.
+    pub(crate) fn begin(&self) -> usize {
+        if self.s.starts_with("sep=") { self.s.find('\n').map_or(self.s.len(), |x| x + 1) } else { 0 }
+    }
+    /// Puts in `v` the fields of the line that starts at `i`. Returns where it ends.
+    pub(crate) fn line<'a>(&'a self, mut i: usize, v: &mut Vec<&'a str>) -> usize {
         let b = self.s.as_bytes();
-        let mut v = vec![];
+        v.clear();
         loop {
             let z = field_end(b, i, self.sep);
             v.push(self.s[i..z].trim_end_matches('\r'));
             i = z;
             if b.get(i) != Some(&self.sep) {
-                return (v, i);
+                return i;
             }
             i += 1;
-        }
-    }
-    /// The file with sheet `n` as it is now: what has not changed keeps its own letters.
-    pub fn write(&self, l: &Workbook, n: usize) -> Vec<u8> {
-        let (s, b, h) = (&self.s, self.s.as_bytes(), &l.sheets[n]);
-        let mut o = String::with_capacity(s.len() + 1024);
-        let begin = if s.starts_with("sep=") { s.find('\n').map_or(b.len(), |x| x + 1) } else { 0 };
-        o.push_str(&s[..begin]);
-        let sep = self.sep as char;
-        let row = |f: u32, old: &[&str], cut: usize, o: &mut String| {
-            let last = h.row(f).iter().filter(|c| c.kind != Kind::Blank).map(|c| c.col as usize + 1).max().unwrap_or(0);
-            for c in 0..old.len().saturating_sub(cut).max(last) {
-                if c > 0 {
-                    o.push(sep);
-                }
-                if let Some(t) = old.get(c).filter(|t| same(l, h, f, h.cell(f, c as u32), &unquoted(t), self.mark)) {
-                    o.push_str(t);
-                    continue;
-                }
-                let t = if h.cell(f, c as u32).is_some() { shown(l, h, f, c as u32, self.mark) } else { String::new() };
-                if t.contains([sep, '"', '\n', '\r']) || t.starts_with(' ') || t.ends_with(' ') {
-                    *o += &format!("\"{}\"", t.replace('"', "\"\""));
-                } else {
-                    o.push_str(&t);
-                }
-            }
-        };
-        // Columns deleted since then leave no empty fields behind.
-        let (mut i, mut wide) = (begin, 0);
-        while i < b.len() {
-            let (v, end) = self.line(i);
-            wide = wide.max(v.iter().rposition(|t| !t.is_empty()).map_or(0, |c| c + 1));
-            i = end + 1;
-        }
-        let (mut rows, mut cols) = (0, 0);
-        for f in 0..h.used.0 {
-            if let Some(c) = h.row(f).iter().rfind(|c| c.kind != Kind::Blank) {
-                (rows, cols) = (f + 1, cols.max(c.col as usize + 1));
-            }
-        }
-        let cut = wide.saturating_sub(cols);
-        let (mut i, mut f) = (begin, 0);
-        while i < b.len() {
-            let (v, end) = self.line(i);
-            // Rows deleted from the end, neither.
-            if f < rows || v.iter().all(|t| t.is_empty()) {
-                row(f, &v, cut, &mut o);
-                o.push_str(if s[..end].ends_with('\r') { "\r" } else { "" });
-                o.push_str(if end < b.len() { "\n" } else { "" });
-            }
-            i = end + 1;
-            f += 1;
-        }
-        // New rows, below what was there.
-        for n in f..rows {
-            let mut t = String::new();
-            row(n, &[], 0, &mut t);
-            if t.is_empty() {
-                continue;
-            }
-            if !o.is_empty() && !o.ends_with('\n') {
-                o.push_str(self.brk);
-            }
-            while f < n {
-                o.push_str(self.brk);
-                f += 1;
-            }
-            o.push_str(&t);
-            o.push_str(self.brk);
-            f = n + 1;
-        }
-        match self.code {
-            Code::Windows => {
-                if let Some(v) = o.chars().map(encode_char).collect::<Option<Vec<u8>>>() {
-                    return v;
-                }
-                // There are letters that do not fit in the previous encoding.
-                [&[0xEF, 0xBB, 0xBF], o.as_bytes()].concat()
-            }
-            Code::Utf8(mark) => [if mark { &[0xEF, 0xBB, 0xBF][..] } else { &[] }, o.as_bytes()].concat(),
-            Code::Utf16(le) => {
-                let u = |x: u16| if le { x.to_le_bytes() } else { x.to_be_bytes() };
-                std::iter::once(0xFEFF).chain(o.encode_utf16()).flat_map(u).collect()
-            }
         }
     }
 }

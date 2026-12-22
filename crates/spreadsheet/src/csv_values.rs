@@ -98,15 +98,17 @@ fn small(t: &str) -> Option<u32> {
 }
 
 /// The value of a field and how it was written, if it is not just text. `mark` is the decimal
-/// separator of the file. Codes with leading zeros and long card or account numbers are text.
+/// separator of the file. Codes with leading zeros and long card or account numbers are text, and so are
+/// whole figures after a plus, which are phone numbers more often than amounts.
 pub(crate) fn value(t: &str, mark: u8) -> Option<(f64, Look)> {
     let t = t.trim();
-    // Most text is told by its first byte: figures start with a digit, a minus or a symbol.
-    if !t.bytes().next().is_some_and(|b| b.is_ascii_digit() || matches!(b, b'-' | b'$' | 0x80..)) || t.len() > 40 || !t.bytes().any(|b| b.is_ascii_digit()) {
+    // Most text is told by its first byte: figures start with a digit, a sign or a symbol.
+    if !t.bytes().next().is_some_and(|b| b.is_ascii_digit() || matches!(b, b'-' | b'+' | b'$' | 0x80..)) || t.len() > 40 || !t.bytes().any(|b| b.is_ascii_digit()) {
         return None;
     }
-    let (neg, r) = match t.strip_prefix('-') {
-        Some(r) => (true, r),
+    let plus = t.starts_with('+');
+    let (neg, r) = match t.strip_prefix(['-', '+']) {
+        Some(r) => (!plus, r),
         None => (false, t),
     };
     let mut with = With::Nothing;
@@ -124,12 +126,15 @@ pub(crate) fn value(t: &str, mark: u8) -> Option<(f64, Look)> {
         n = x.trim_end();
     }
     if let Some((v, decimals, grouped)) = figure(n, mark) {
+        if plus && decimals == 0 {
+            return None;
+        }
         let v = if matches!(with, With::Percent(_)) { v / 100. } else { v };
         // What the general format shows the same has no format, so that it hides no decimals typed later.
         let general = with == With::Nothing && !grouped && !n.ends_with('0') && n.len() <= 10;
         return Some((if neg { -v } else { v }, Look::Number { decimals: if general { 0 } else { decimals }, grouped, with }));
     }
-    if neg || with != With::Nothing {
+    if neg || plus || with != With::Nothing {
         return None;
     }
     if let Some((v, two, seconds)) = time(t) {
@@ -277,13 +282,26 @@ pub(crate) fn decimal_mark(s: &str, sep: u8) -> u8 {
     }
 }
 
-/// Whether a cell still is what this field said.
-pub(crate) fn same(l: &Workbook, h: &Sheet, f: u32, x: Option<&Cell>, t: &str, mark: u8) -> bool {
+/// Whether each style shows its figures as a look does, already compared.
+#[derive(Default)]
+pub(crate) struct Formats(Vec<(u16, Look, bool)>);
+impl Formats {
+    fn alike(&mut self, l: &Workbook, style: u16, look: Look) -> bool {
+        if let Some(x) = self.0.iter().rfind(|x| x.0 == style && x.1 == look) {
+            return x.2;
+        }
+        let r = l.styles.format(style).code() == look.code().as_deref().unwrap_or("General");
+        self.0.push((style, look, r));
+        r
+    }
+}
+/// Whether a cell still says what this field did, and shows it the same way.
+pub(crate) fn same(l: &Workbook, h: &Sheet, f: u32, x: Option<&Cell>, t: &str, mark: u8, formats: &mut Formats) -> bool {
     match x {
         None => t.is_empty(),
         Some(x) => match x.kind {
             Kind::Blank => t.is_empty(),
-            Kind::Num => value(t, mark).is_some_and(|v| v.0 == f64::from_bits(x.datum)),
+            Kind::Num => value(t, mark).is_some_and(|v| v.0 == f64::from_bits(x.datum) && formats.alike(l, x.style, v.1)),
             _ => l.visible(h, f, x.col as u32) == t,
         },
     }

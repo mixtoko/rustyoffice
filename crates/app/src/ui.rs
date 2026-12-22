@@ -291,6 +291,8 @@ pub struct Tab {
     password: Option<crate::encrypted::Protection>,
     /// Password to modify and read-only recommendation, and whether it is locked for them.
     modify: modify::State,
+    /// What a CSV does not keep of this sheet, already told.
+    csv_told: Vec<&'static str>,
 }
 type Stamp = (std::time::SystemTime, u64);
 fn stamp(p: &Path) -> Option<Stamp> {
@@ -330,6 +332,9 @@ enum Action {
     PresentHere,
     Notes,
     Overwrite,
+    /// Save a CSV as one, knowing what it does not keep, or as a workbook with this extension.
+    KeepCsv,
+    SaveSheetAs(&'static str),
     Cancelled,
     ExportPdf,
     Print,
@@ -847,6 +852,7 @@ impl App {
             props: None,
             password: None,
             modify: Default::default(),
+            csv_told: vec![],
         });
         self.choose(self.tabs.len() - 1);
         self.launch(id, path, closed);
@@ -1951,6 +1957,8 @@ impl App {
             Action::PrintEnd(t, stop) => return self.print_end(t, stop),
             Action::DontSave(t) => return self.dont_save(t),
             Action::Overwrite => return self.overwrite(),
+            Action::KeepCsv => return self.keep_csv(),
+            Action::SaveSheetAs(ext) => return self.save_sheet_as(ext),
             Action::Cancelled => {
                 self.following = After::Nothing;
                 self.forget_export();

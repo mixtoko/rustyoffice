@@ -54,6 +54,8 @@ struct State {
     k: Vec<Changes>,
     styles: Option<Sheets>,
     late: crate::calculation::Late,
+    /// The cells of a workbook made from a CSV were not in its part yet.
+    fresh: bool,
 }
 enum What {
     Cells(Vec<Snapshot>),
@@ -191,6 +193,10 @@ impl Editor {
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
     }
+    /// The cells have not been written to the part of their sheet yet.
+    pub(crate) fn is_fresh(&self) -> bool {
+        self.fresh
+    }
     pub fn is_modified(&self) -> bool {
         self.id != self.saved
     }
@@ -262,7 +268,7 @@ impl Editor {
         }
     }
     fn state(&self, l: &Workbook) -> State {
-        State { workbook: l.clone(), parts: self.parts.clone(), package: self.package.changes.clone(), k: self.k.clone(), styles: self.styles.clone(), late: self.late.clone() }
+        State { workbook: l.clone(), parts: self.parts.clone(), package: self.package.changes.clone(), k: self.k.clone(), styles: self.styles.clone(), late: self.late.clone(), fresh: self.fresh }
     }
     fn set_state(&mut self, l: &mut Workbook, e: State) {
         *l = e.workbook;
@@ -271,6 +277,9 @@ impl Editor {
         self.k = e.k;
         self.styles = e.styles;
         self.late = e.late;
+        self.fresh = e.fresh;
+        // The tables may have been written to parts that are now what they were.
+        self.tables_dirty = true;
         self.forget_graph();
         self.compute = true;
     }
@@ -381,7 +390,6 @@ impl Editor {
             What::All(e) => {
                 let now = self.state(l);
                 self.set_state(l, *e);
-                self.tables_dirty = true;
                 What::All(Box::new(now))
             }
             What::Tables(v, i, t) => {
@@ -1020,25 +1028,8 @@ impl Editor {
             };
             if descending { o.reverse() } else { o }
         });
-        let mut v = vec![];
-        for (f, (de, _)) in positions.into_iter().zip(&rows) {
-            if f == *de {
-                continue;
-            }
-            for c in r.c0..=r.c1 {
-                let mut x = Self::content(l, i, *de, c);
-                let e = h.style(*de, c);
-                if h.cell(*de, c).is_none() && h.cell(f, c).is_none() {
-                    continue;
-                }
-                x.formula = x.formula.map(|t| functions::shift(&t, f as i64 - *de as i64, 0));
-                v.push((f, c, Some(x), Some(e)));
-            }
-        }
-        if v.len() as u64 > MAX_CELLS {
-            return Err("Son demasiadas celdas de una vez".into());
-        }
-        self.change(l, i, v, r)
+        let order: Vec<u32> = rows.iter().map(|x| x.0).collect();
+        self.put_back(l, i, r, &positions, &order)
     }
 
     // ---------- Format ----------
@@ -1435,6 +1426,9 @@ impl Editor {
         let dressed = |e: &crate::styles::Style| e.font != 0 || e.fill.is_some() || e.border != 0;
         if self.package.names().count() > self.plain_parts || l.sheets.iter().any(|h| h.cells.iter().any(|c| c.style != 0 && dressed(l.styles.style(c.style)))) {
             v.push("los formatos y los gráficos no se guardan");
+        }
+        if l.sheets.iter().any(|h| !h.merged.is_empty() || !h.validations.is_empty() || !h.conditional.is_empty()) {
+            v.push("las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan");
         }
         v
     }
