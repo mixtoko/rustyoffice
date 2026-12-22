@@ -725,7 +725,8 @@ impl SheetView {
             let (x, y, k) = (b[0] + b[2] - px, b[1], (7. * z).min(b[2]).min(b[3]));
             o.push(Command::Polygon { points: vec![(x - k, y), (x, y), (x, y + k)], color: 0xE02B20 });
         }
-        if let Some(g) = h.filter.as_ref().filter(|g| g.range.f0 >= vis.f0 && g.range.f0 <= vis.f1) {
+        let tables = h.tables.iter().enumerate().filter_map(|(k, t)| t.filter.as_ref().map(|g| ((k as u32 + 1) << 16, g)));
+        for (tag, g) in h.filter.iter().map(|g| (0, g)).chain(tables).filter(|(_, g)| g.range.f0 >= vis.f0 && g.range.f0 <= vis.f1) {
             for c in g.range.c0.max(vis.c0)..=g.range.c1.min(vis.c1) {
                 let b = bbox(&in_merge(g.range.f0, c).unwrap_or(Range::single(g.range.f0, c)));
                 let k = (16. * z.max(0.8)).min(b[3] - 2.).min(b[2] - 2.);
@@ -742,7 +743,7 @@ impl SheetView {
                 o.push(Command::Polygon { points, color: if active { 0xFFFFFF } else { 0x4B5058 } });
                 let [cx, cy, cw, ch] = self.body();
                 if q[0] >= cx && q[1] >= cy && q[0] + k <= cx + cw && q[1] + k <= cy + ch {
-                    self.buttons.push((q, c));
+                    self.buttons.push((q, c | tag));
                 }
             }
         }

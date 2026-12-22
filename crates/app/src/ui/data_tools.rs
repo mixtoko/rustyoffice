@@ -29,6 +29,8 @@ pub(super) enum Tool {
     Solver,
     Analysis,
     Autoformat,
+    /// New table, Table Design, convert to range (`calc_tables`).
+    Table(u8),
 }
 /// The menus.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -59,6 +61,9 @@ impl App {
             menu("Saltos de página", Group::Breaks),
             op("Formato de tabla…", "", cmd(Tool::Autoformat)),
         ]
+        .into_iter()
+        .chain(self.table_entries())
+        .collect()
     }
     fn tool_menu(&mut self, g: Group) {
         let v = match g {
@@ -118,6 +123,8 @@ impl App {
             "solver" => Tool::Solver,
             "analysis" => Tool::Analysis,
             "table-look" => Tool::Autoformat,
+            "table" => Tool::Table(0),
+            "table-design" => Tool::Table(1),
             "compute-menu" => Tool::Menu(Group::Compute),
             _ => return,
         };
@@ -154,6 +161,7 @@ impl App {
             Tool::Solver => self.open_solver(),
             Tool::Analysis => self.open_analysis(),
             Tool::Autoformat => self.open_autoformat(),
+            Tool::Table(k) => self.table_tool(k),
             Tool::Menu(g) => self.tool_menu(g),
             Tool::BreakView => {
                 if let Some(v) = self.sheet_view() {

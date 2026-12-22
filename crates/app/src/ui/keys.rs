@@ -52,6 +52,10 @@ const fn heading(n: u8) -> Action {
     Action::Keys(Do::Heading(n))
 }
 
+/// Excel's, in sheets and in every language: they go before the others.
+const TABLE: Action = Action::Data(data::DataAction::Tool(data_tools::Tool::Table(0)));
+const SHEET_FIRST: &[Entry] = &[Entry(Sheet, "Ctrl+T", TABLE, "Tabla"), Entry(Sheet, "Ctrl+L", TABLE, "Tabla")];
+
 /// Spanish as this program has always had it, plus what was missing.
 const SPANISH: &[Entry] = &[
     Entry(All, "Ctrl+S", Action::Save, "Guardar"),
@@ -300,7 +304,7 @@ impl App {
             Lang::De => [GERMAN, ENGLISH, LIBREOFFICE, COMMON],
             _ => [ENGLISH, LIBREOFFICE, &[], COMMON],
         };
-        v.into_iter().flatten().filter(|e| self.here(e.0))
+        std::iter::once(SHEET_FIRST).chain(v).flatten().filter(|e| self.here(e.0))
     }
     /// What a combination does, if the table sees to it.
     fn bound(&self, k: Key, m: Mods) -> Option<Action> {
@@ -468,7 +472,7 @@ mod tests {
         assert!(is("Ctrl++", Key::Char('+'), CTRL) && is("Ctrl+-", Key::Char('-'), CTRL));
         assert!(is("Mayús+F3", Key::F3, Mods { shift: true, ..Mods::default() }) && !is("F3", Key::F2, Mods::default()));
         // They can all be understood, and in each place each is there once.
-        for v in [SPANISH, SPANISH_LIBREOFFICE, FRENCH, GERMAN, ENGLISH, LIBREOFFICE, COMMON] {
+        for v in [SHEET_FIRST, SPANISH, SPANISH_LIBREOFFICE, FRENCH, GERMAN, ENGLISH, LIBREOFFICE, COMMON] {
             for (i, e) in v.iter().enumerate() {
                 assert!(!v[..i].iter().any(|x| x.1 == e.1 && (x.0 == e.0 || x.0 == All || e.0 == All) && x.2 != ELSEWHERE && e.2 != ELSEWHERE && (x.0, e.0) != (All, Sheet)), "{} twice", e.1);
             }

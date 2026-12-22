@@ -60,6 +60,7 @@ mod compare_tests;
 mod tools;
 mod calc_tools;
 mod calc_cells;
+mod calc_tables;
 pub(crate) mod access;
 mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;

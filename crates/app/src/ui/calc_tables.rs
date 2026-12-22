@@ -1,0 +1,276 @@
+//! Tables of RustyCalc: Insert > Table (Ctrl+T), Table Design, the gallery of table styles and
+//! the filter buttons of tables.
+use super::*;
+use crate::ui::dialog::{Act, Content, Control, Dialog};
+use ::spreadsheet::table_styles::{self, Options};
+use ::spreadsheet::tables::{Total, FUNCTIONS};
+use ::spreadsheet::{Range, TableSettings};
+
+const RANGE: u8 = 1;
+const HEADER: u8 = 2;
+const STYLE: u8 = 3;
+const NAME: u8 = 4;
+const TOTALS: u8 = 5;
+const BANDED_ROWS: u8 = 6;
+const BANDED_COLUMNS: u8 = 7;
+const FIRST: u8 = 8;
+const LAST: u8 = 9;
+const BUTTONS: u8 = 10;
+const TOTAL: u8 = 11;
+const TO_RANGE: u8 = 12;
+
+/// Filter buttons of tables carry the place of the table above the column.
+pub(super) const TABLE_BUTTON: u32 = 1 << 16;
+
+/// Names of the families of styles, as shown.
+const FAMILY_NAMES: [&str; 3] = ["Claro", "Medio", "Oscuro"];
+/// What the totals row can show, in the order of the list.
+const TOTAL_NAMES: [&str; 9] = ["Ninguno", "Suma", "Promedio", "Cuenta", "Contar números", "Máximo", "Mínimo", "Desviación estándar", "Varianza"];
+
+/// «Ninguno» and then the 60 styles.
+fn style_names() -> Vec<String> {
+    let mut v = vec![crate::lang::tr("Ninguno").to_string()];
+    for (k, (_, n)) in table_styles::FAMILIES.iter().enumerate() {
+        v.extend((1..=*n).map(|i| format!("{} {i}", crate::lang::tr(FAMILY_NAMES[k]))));
+    }
+    v
+}
+fn style_place(s: Option<&str>) -> usize {
+    s.and_then(table_styles::index).map_or(0, |i| i + 1)
+}
+fn style_at(i: usize) -> Option<String> {
+    (i > 0).then(|| table_styles::name(i - 1))
+}
+fn total_place(x: &Total) -> usize {
+    match x {
+        Total::Function(f) => FUNCTIONS.iter().position(|y| y.0 == *f).map_or(0, |i| i + 1),
+        _ => 0,
+    }
+}
+fn bits(o: Options) -> u8 {
+    [o.header, o.totals, o.banded_rows, o.banded_columns, o.first_column, o.last_column].iter().enumerate().map(|(k, x)| (*x as u8) << k).sum()
+}
+fn options(b: u8) -> Options {
+    let on = |k: u8| b & (1 << k) != 0;
+    Options { header: on(0), totals: on(1), banded_rows: on(2), banded_columns: on(3), first_column: on(4), last_column: on(5) }
+}
+
+/// Insert > Table.
+struct NewTable {
+    header: bool,
+    style: usize,
+}
+impl Content for NewTable {
+    fn title(&self) -> String {
+        "Crear tabla".into()
+    }
+    fn width(&self) -> f32 {
+        520.
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let o = Options { header: true, totals: false, banded_rows: true, banded_columns: false, first_column: false, last_column: false };
+        vec![
+            vec![Control::Label("Datos de la tabla".into()), Control::TextField { id: RANGE, width: 200. }],
+            vec![Control::Checkbox { id: HEADER, text: "La tabla tiene encabezados".into(), on: self.header }],
+            vec![Control::Label("Estilo".into())],
+            vec![Control::List { id: STYLE, width: 200., rows: 9, options: style_names(), selected: self.style }, Control::TableStyle(self.style as u8, bits(o))],
+        ]
+    }
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+        match a {
+            Act::Toggle(HEADER) => self.header = !self.header,
+            Act::Choose(STYLE, i) => self.style = (i as usize).min(table_styles::COUNT),
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let (i, r) = dialog::form::range(app, d.text(RANGE))?;
+        let (header, style) = (self.header, style_at(self.style));
+        app.dialog_edit(|e, v| e.create_table(&mut v.workbook, i, r, header, style.as_deref()))?;
+        Ok(())
+    }
+}
+
+/// Table Design: the name, style and options of the table under the cursor.
+struct Design {
+    sheet: usize,
+    table: usize,
+    settings: TableSettings,
+    style: usize,
+    /// Column of the cursor, and the total chosen for it.
+    column: Option<(usize, String, usize)>,
+    range: Range,
+}
+impl Content for Design {
+    fn title(&self) -> String {
+        "Diseño de tabla".into()
+    }
+    fn width(&self) -> f32 {
+        560.
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let s = &self.settings;
+        let check = |id, text: &str, on| Control::Checkbox { id, text: text.into(), on };
+        let o = Options { header: true, totals: s.totals, banded_rows: s.banded_rows, banded_columns: s.banded_columns, first_column: s.first_column, last_column: s.last_column };
+        let mut v = vec![
+            vec![Control::Label("Nombre".into()), Control::TextField { id: NAME, width: 200. }, Control::Label("Rango".into()), Control::TextField { id: RANGE, width: 120. }],
+            vec![
+                Control::Column(
+                    250.,
+                    vec![
+                        vec![check(TOTALS, "Fila de totales", s.totals)],
+                        vec![check(BANDED_ROWS, "Filas con bandas", s.banded_rows)],
+                        vec![check(BANDED_COLUMNS, "Columnas con bandas", s.banded_columns)],
+                        vec![check(FIRST, "Primera columna", s.first_column)],
+                        vec![check(LAST, "Última columna", s.last_column)],
+                        vec![check(BUTTONS, "Botón de filtro", s.filter_buttons)],
+                    ],
+                ),
+                Control::TableStyle(self.style as u8, bits(o)),
+            ],
+            vec![Control::Label("Estilo".into()), Control::Dropdown { id: STYLE, width: 200., options: style_names(), selected: self.style }],
+        ];
+        if let Some((_, name, k)) = &self.column {
+            let names = TOTAL_NAMES.iter().map(|n| crate::lang::tr(n).to_string()).collect();
+            v.push(vec![Control::Label(trf!("Total de «{}»", name)), Control::Dropdown { id: TOTAL, width: 200., options: names, selected: *k }]);
+        }
+        v.push(vec![Control::Button { id: TO_RANGE, text: "Convertir en rango".into() }]);
+        v
+    }
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
+        let s = &mut self.settings;
+        match a {
+            Act::Toggle(TOTALS) => s.totals = !s.totals,
+            Act::Toggle(BANDED_ROWS) => s.banded_rows = !s.banded_rows,
+            Act::Toggle(BANDED_COLUMNS) => s.banded_columns = !s.banded_columns,
+            Act::Toggle(FIRST) => s.first_column = !s.first_column,
+            Act::Toggle(LAST) => s.last_column = !s.last_column,
+            Act::Toggle(BUTTONS) => s.filter_buttons = !s.filter_buttons,
+            Act::Choose(STYLE, i) => self.style = (i as usize).min(table_styles::COUNT),
+            Act::Choose(TOTAL, i) => {
+                if let Some(c) = &mut self.column {
+                    c.2 = (i as usize).min(TOTAL_NAMES.len() - 1);
+                }
+            }
+            Act::Button(TO_RANGE) => {
+                let (i, k) = (self.sheet, self.table);
+                match app.dialog_edit(|e, v| e.table_to_range(&mut v.workbook, i, k)) {
+                    Ok(()) => d.close = true,
+                    Err(e) => d.note = Some(e),
+                }
+            }
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let mut s = self.settings.clone();
+        (s.name, s.style) = (d.text(NAME).trim().to_string(), style_at(self.style));
+        let (j, r) = dialog::form::range(app, d.text(RANGE))?;
+        if j != self.sheet {
+            return Err("La tabla no puede pasar a otra hoja".into());
+        }
+        let total = self.column.as_ref().map(|(c, _, k)| (*c, if *k == 0 { Total::None } else { Total::Function(FUNCTIONS[*k - 1].0) }));
+        let range = (r != self.range).then_some(r);
+        let (i, k) = (self.sheet, self.table);
+        app.dialog_edit(|e, v| e.change_table(&mut v.workbook, i, k, &s, total, range))
+    }
+}
+
+impl App {
+    /// Insert > Table, on the selection or the data around the cursor.
+    pub(super) fn open_new_table(&mut self) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some((i, r, (f, c))) = self.active() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        if v.workbook.table_at(i, f, c).is_some() {
+            return self.open_table_design();
+        }
+        let Some(h) = v.sheet() else { return };
+        let r = if (r.f0, r.c0) == (r.f1, r.c1) { sheet::whole_block(&h, f, c) } else { r };
+        let text = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| !matches!(x.kind, ::spreadsheet::Kind::Num | ::spreadsheet::Kind::Blank));
+        let header = r.f1 > r.f0 && (r.c0..=r.c1).all(|c| text(r.f0, c));
+        let style = style_place(Some(table_styles::DEFAULT));
+        self.open_dialog(Box::new(NewTable { header, style }), vec![(RANGE, r.a1())], RANGE);
+    }
+    /// Table Design of the table under the cursor.
+    pub(super) fn open_table_design(&mut self) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some((i, _, (f, c))) = self.active() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        let Some((k, t)) = v.workbook.table_at(i, f, c) else {
+            return self.notify("Pon el cursor dentro de una tabla");
+        };
+        let j = (c - t.range.c0) as usize;
+        let column = Some((j, t.columns[j].clone(), total_place(&t.totals_row[j])));
+        let d = Design { sheet: i, table: k, settings: TableSettings::of(t), style: style_place(t.style.as_deref()), column, range: t.range };
+        let fields = vec![(NAME, t.name.clone()), (RANGE, t.range.a1())];
+        self.open_dialog(Box::new(d), fields, NAME);
+    }
+    /// Entries of the «Datos» menu for tables.
+    pub(super) fn table_entries(&mut self) -> Vec<bar::Choice> {
+        let cmd = |k| Action::Data(data::DataAction::Tool(data_tools::Tool::Table(k)));
+        let inside = self.active().zip(self.sheet_view()).is_some_and(|((i, _, (f, c)), v)| v.workbook.table_at(i, f, c).is_some());
+        if inside {
+            vec![op("Diseño de tabla…", "Ctrl+T", cmd(1)), op("Convertir en rango", "", cmd(2))]
+        } else {
+            vec![op("Tabla…", "Ctrl+T", cmd(0))]
+        }
+    }
+    pub(super) fn table_tool(&mut self, k: u8) {
+        match k {
+            0 => self.open_new_table(),
+            1 => self.open_table_design(),
+            _ => {
+                let Some((i, _, (f, c))) = self.active() else { return };
+                let Some(k) = self.sheet_view().and_then(|v| v.workbook.table_at(i, f, c).map(|x| x.0)) else { return };
+                self.edit(|e, v| e.table_to_range(&mut v.workbook, i, k));
+            }
+        }
+    }
+    /// The look of a table style in a dialog.
+    pub(in crate::ui) fn paint_table_style(&mut self, o: &mut Vec<Command>, k: u8, b: u8, c: Rect, t: &Theme) {
+        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: 0xFFFFFF });
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
+        let Some(theme) = self.sheet_view().map(|v| v.workbook.styles.theme.clone()) else { return };
+        let opts = options(b);
+        let (cols, rows) = (5u32, 7u32);
+        let r = Range { f0: 0, c0: 0, f1: rows - 1 - (!opts.totals) as u32, c1: cols - 1 };
+        let (x0, y0) = (c[0] + 14., c[1] + 14.);
+        let (w, h) = ((c[2] - 28.) / cols as f32, (c[3] - 28.) / rows as f32);
+        let name = style_at(k as usize);
+        for f in r.f0..=r.f1 {
+            for col in r.c0..=r.c1 {
+                let (x, y) = (x0 + col as f32 * w, y0 + f as f32 * h);
+                let look = name.as_deref().and_then(|n| table_styles::look_in(n, &theme, opts, r, f, col)).unwrap_or_default();
+                if let Some(fill) = look.fill {
+                    o.push(Command::Rect { x, y, w, h, color: fill });
+                }
+                let [left, right, up, down] = look.borders;
+                for (s, a, z) in [(left, (x, y), (x, y + h)), (right, (x + w, y), (x + w, y + h)), (up, (x, y), (x + w, y)), (down, (x, y + h), (x + w, y + h))] {
+                    if let Some((_, color)) = s {
+                        o.push(Command::Line { x0: a.0, y0: a.1, x1: z.0, y1: z.1, thickness: 1., color, dash: render::Dash::Solid });
+                    }
+                }
+                // The text, as a short bar.
+                let thick = if look.bold { 3. } else { 2. };
+                o.push(Command::Rect { x: x + w * 0.2, y: y + h / 2. - thick / 2., w: w * 0.6, h: thick, color: look.color.unwrap_or(0x404040) });
+            }
+        }
+    }
+    /// Filter buttons over the header of a table: the panel of the column, with its values.
+    pub(super) fn table_filter_panel(&mut self, tag: u32) -> Option<(usize, Vec<::spreadsheet::filter::Choice>, bool)> {
+        let k = (tag / TABLE_BUTTON).checked_sub(1)? as usize;
+        let v = self.sheet_view()?;
+        let h = v.sheet()?;
+        let (options, missing) = v.workbook.table_filter_options(&h, k, tag % TABLE_BUTTON);
+        Some((k, options, missing))
+    }
+}
+
+#[cfg(test)]
+#[path = "calc_tables_tests.rs"]
+mod tests;

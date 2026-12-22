@@ -14,6 +14,8 @@ pub(super) struct Panel {
     colors: [Vec<Option<u32>>; 2],
     /// First visible line.
     pub from: usize,
+    /// The filter of that table of the sheet, not the sheet's.
+    table: Option<usize>,
 }
 const WIDTH: f32 = 270.;
 const ROWS: usize = 10;
@@ -47,10 +49,17 @@ impl App {
             return;
         }
         let position = self.areas.iter().find(|z| z.1 == Action::FilterMenu(col)).map_or(self.mouse, |z| (z.0[0], z.0[1] + z.0[3] + 2.));
+        let tab = self.tabs[self.current].id;
+        if let Some((k, options, missing)) = self.table_filter_panel(col) {
+            let Some(sheet) = self.sheet_view().map(|v| v.idx) else { return };
+            let col = col % calc_tables::TABLE_BUTTON;
+            self.filter = Some(Panel { tab, sheet, col, field: TextField::new(""), position, options, missing, colors: [vec![], vec![]], from: 0, table: Some(k) });
+            return;
+        }
         let Some(v) = self.sheet_view() else { return };
         let (sheet, Some(h)) = (v.idx, v.sheet()) else { return };
         let ((options, missing), colors) = (v.workbook.filter_options(&h, col), v.workbook.filter_colors(&h, col));
-        self.filter = Some(Panel { tab: self.tabs[self.current].id, sheet, col, field: TextField::new(""), position, options, missing, colors, from: 0 });
+        self.filter = Some(Panel { tab, sheet, col, field: TextField::new(""), position, options, missing, colors, from: 0, table: None });
     }
     pub(super) fn mark_filter(&mut self, which: Option<usize>) {
         let Some(p) = &mut self.filter else { return };
@@ -87,7 +96,11 @@ impl App {
             self.filter = Some(p);
             return;
         }
-        let v = show.contains(&false).then(|| p.options.iter().zip(&show).filter(|x| *x.1).map(|x| x.0.text.clone()).collect());
+        let v: Option<Vec<String>> = show.contains(&false).then(|| p.options.iter().zip(&show).filter(|x| *x.1).map(|x| x.0.text.clone()).collect());
+        if let Some(k) = p.table {
+            self.edit(|e, w| e.filter_table_values(&mut w.workbook, p.sheet, k, p.col, v));
+            return;
+        }
         self.edit(|e, w| e.filter_column(&mut w.workbook, p.sheet, p.col, v));
     }
     /// Only the rows with that background, or with letters of that colour.
@@ -97,7 +110,12 @@ impl App {
     pub(super) fn sort_filter(&mut self, desc: bool) {
         let here = self.tabs.get(self.current).map(|p| p.id);
         let Some(p) = self.filter.take().filter(|p| Some(p.tab) == here) else { return };
-        let Some(r) = self.sheet_view().and_then(|v| v.sheet()).and_then(|h| h.filter.as_ref().map(|g| g.range)) else { return };
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+        let range = match p.table {
+            Some(k) => h.tables.get(k).and_then(|t| t.filter.as_ref()).map(|g| g.range),
+            None => h.filter.as_ref().map(|g| g.range),
+        };
+        let Some(r) = range else { return };
         let z = Range { f0: r.f0 + 1, ..r };
         self.edit(|e, v| e.sort(&mut v.workbook, p.sheet, z, p.col, desc));
     }
@@ -127,6 +145,7 @@ impl App {
         let v = p.list();
         let (field, from, missing) = (p.field.clone(), p.from.min(v.len().saturating_sub(ROWS)), p.missing);
         let standard = Action::Dialog(dialog::Act::Open(dialog::Open::Standard(p.col.min(u16::MAX as u32 - 1) as u16)));
+        let table = p.table.is_some();
         let all_items = !v.is_empty() && v.iter().all(|i| p.options[*i].visible);
         let show: Vec<(Option<usize>, String, bool)> = std::iter::once((None, crate::lang::tr(if field.text.is_empty() { "(Todos)" } else { "(Todo lo encontrado)" }).to_string(), all_items))
             .chain(v.iter().skip(from).take(ROWS).map(|i| {
@@ -135,7 +154,7 @@ impl App {
             }))
             .collect();
         let (colors, col) = (p.colors.clone(), p.col);
-        let height = colors.iter().filter(|c| !c.is_empty()).count() as f32 * 28. + 8. + 3. * 26. + 8. + 34. + (ROWS + 1) as f32 * 22. + if missing { 22. } else { 0. } + 40.;
+        let height = colors.iter().filter(|c| !c.is_empty()).count() as f32 * 28. + 8. + if table { 2. } else { 3. } * 26. + 8. + 34. + (ROWS + 1) as f32 * 22. + if missing { 22. } else { 0. } + 40.;
         let (x, mut y) = (p.position.0.min(aw - WIDTH - 4.).max(2.), p.position.1.min(ah - height - 4.).max(2.));
         self.areas.push(([0., 0., aw, ah], Action::FilterClose));
         o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
@@ -147,8 +166,10 @@ impl App {
             self.button(o, s, x + 4., y, 26., Action::FilterSort(d), t);
             y += 26.;
         }
-        self.button(o, "Filtro estándar…", x + 4., y, 26., standard, t);
-        y += 26.;
+        if !table {
+            self.button(o, "Filtro estándar…", x + 4., y, 26., standard, t);
+            y += 26.;
+        }
         for (list, (text, background)) in colors.iter().zip([("Por fondo", true), ("Por letra", false)]).filter(|c| !c.0.is_empty()) {
             self.label(o, text, x + 14., y + 14., SIZE, t.text, false);
             for (i, k) in list.iter().take(8).enumerate() {
