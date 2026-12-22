@@ -38,6 +38,7 @@ pub(crate) use glue::points as glue_points;
 pub use glue::{glue_site, Guide};
 mod transfer;
 mod frame;
+mod fontwork;
 pub use frame::{FrameChange, MAX_SIDE};
 mod effects;
 pub use effects::{fit_crop, MAX_CROP};

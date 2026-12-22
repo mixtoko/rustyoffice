@@ -313,7 +313,7 @@ impl App {
             self.tool_click(sx, sy);
             return None;
         }
-        if let Some(g) = v.grip_at(x, y) {
+        if let Some(g) = v.warp_grip(x, y).or_else(|| v.grip_at(x, y)) {
             v.gesture = g;
             return None;
         }
@@ -448,6 +448,10 @@ impl App {
             Gesture::Nothing => Cursor::Arrow,
             Gesture::Create { .. } | Gesture::Freehand { .. } | Gesture::Endpoint { .. } => self.drawing_drag(sx, sy),
             Gesture::Curve(_) => self.curve_drag(x, y),
+            Gesture::Warp { .. } => {
+                v.warp_drag(sx, sy);
+                Cursor::Hand
+            }
             Gesture::Guide { k, vertical, at } => {
                 v.gesture = Gesture::Guide { k, vertical, at: if still { at } else if vertical { sx } else { sy } };
                 if vertical { Cursor::ColResize } else { Cursor::RowResize }
@@ -502,6 +506,7 @@ impl App {
             }
             g @ Gesture::Crop { .. } => self.crop_release(g),
             Gesture::Curve(g) => self.curve_release(g),
+            Gesture::Warp { id, k, to } => self.warp_release(id, k, to),
             Gesture::Guide { k, vertical, at } => self.guide_release(k, vertical, at),
             Gesture::Comment { k, d, .. } => self.comment_release(k, d),
             g @ (Gesture::Create { .. } | Gesture::Freehand { .. } | Gesture::Endpoint { .. }) => self.drawing_release(g),

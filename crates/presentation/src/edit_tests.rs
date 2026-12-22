@@ -286,3 +286,35 @@ fn identifiers_at_the_top_are_refused() {
     e.new_slide(None, 0).unwrap();
     assert_eq!(reread(e.bytes().unwrap()).pages.len(), 3);
 }
+
+#[test]
+fn fontwork_is_inserted_bent_and_flat_while_typing() {
+    let mut f = Fonts::default();
+    let mut e = Editor::blank();
+    let s = render::fontwork::GALLERY[1];
+    let id = e.insert_fontwork(0, &s, "Hola", [100., 100., 300., 120.]).unwrap();
+    let (p, shapes) = e.draw(0, &mut f).unwrap();
+    let v = shapes.iter().find(|x| x.id == id).unwrap();
+    assert_eq!(v.fontwork.as_ref().map(|w| w.0.as_str()), Some("textArchUp"));
+    let figures = |p: &Page| p.commands.iter().filter(|c| matches!(c, render::Command::Figure(_))).count();
+    assert!(figures(&p) >= 4, "one figure per letter");
+    // Typing in it: plain text, which can be edited as any other.
+    e.set_flat(Some(id));
+    let (p, _) = e.draw(0, &mut f).unwrap();
+    assert_eq!(figures(&p), 0);
+    e.set_flat(None);
+    // Its handles change the warp, and back to plain text.
+    e.set_warp(0, id, Some("textWave1"), &[("adj1".into(), 10000.), ("adj2".into(), 0.)]).unwrap();
+    let (_, shapes) = e.draw(0, &mut f).unwrap();
+    let w = shapes.iter().find(|x| x.id == id).and_then(|x| x.fontwork.clone()).unwrap();
+    assert_eq!(w, ("textWave1".to_string(), vec![("adj1".to_string(), 10000.), ("adj2".to_string(), 0.)]));
+    assert!(e.undo(false));
+    let (_, shapes) = e.draw(0, &mut f).unwrap();
+    assert_eq!(shapes.iter().find(|x| x.id == id).and_then(|x| x.fontwork.clone()).map(|w| w.0), Some("textArchUp".to_string()));
+    // Saved and read again, it is still there.
+    let b = e.bytes().unwrap();
+    let mut e = Editor::new(b).unwrap();
+    let (_, shapes) = e.draw(0, &mut f).unwrap();
+    assert!(shapes.iter().any(|x| x.fontwork.is_some()));
+    assert!(e.insert_fontwork(0, &render::fontwork::Style { preset: "ellipse", ..s }, "x", [0., 0., 1., 1.]).is_err());
+}

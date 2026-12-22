@@ -22,6 +22,42 @@ pub const PRESETS: [&str; 40] = [
     "textTriangleInverted", "textChevron", "textChevronInverted", "textRingInside", "textRingOutside", "textStop", "textFadeRight", "textFadeLeft",
     "textFadeUp", "textFadeDown", "textSlantUp", "textSlantDown", "textCascadeUp", "textCascadeDown",
 ];
+/// A style of the Fontwork gallery: how the text is bent and painted.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Style {
+    pub preset: &'static str,
+    /// Colour at the top and at the bottom of the letters (the same for a plain one).
+    pub fill: (u32, u32),
+    pub outline: Option<u32>,
+    pub shadow: bool,
+}
+const fn style(preset: &'static str, fill: (u32, u32), outline: Option<u32>, shadow: bool) -> Style {
+    Style { preset, fill, outline, shadow }
+}
+/// The gallery, after LibreOffice's: its bends with fills of the same kind.
+pub const GALLERY: [Style; 20] = [
+    style("textPlain", (0x3465A4, 0x3465A4), Some(0x1C3A5E), true),
+    style("textArchUp", (0xFFD320, 0xFF8000), Some(0x7F4000), false),
+    style("textArchDown", (0x579D1C, 0x579D1C), None, true),
+    style("textCircle", (0xC9211E, 0xC9211E), None, false),
+    style("textButton", (0x2A6099, 0x729FCF), Some(0x1C3A5E), false),
+    style("textArchUpPour", (0x8D281E, 0xFF972F), Some(0x4D1400), false),
+    style("textWave1", (0x729FCF, 0x1C3A5E), Some(0x000000), true),
+    style("textWave2", (0x77BC65, 0x2A6E19), None, false),
+    style("textDoubleWave1", (0xFFBF00, 0xFFBF00), Some(0x7F4000), false),
+    style("textInflate", (0xB2B2B2, 0x333333), Some(0x000000), true),
+    style("textDeflate", (0x5983B0, 0x5983B0), None, false),
+    style("textCurveUp", (0xFF4000, 0xFFD320), None, true),
+    style("textCanUp", (0x355269, 0x83CAFF), Some(0x0E2841), false),
+    style("textTriangle", (0x7E0021, 0x7E0021), None, false),
+    style("textChevron", (0x00A933, 0x00A933), Some(0x004000), true),
+    style("textStop", (0x111111, 0x666666), None, true),
+    style("textFadeRight", (0x9E1F63, 0xEE82EE), None, false),
+    style("textSlantUp", (0x2A6099, 0x2A6099), Some(0xFFFFFF), true),
+    style("textCascadeUp", (0xFF8000, 0xFF8000), Some(0x7F4000), false),
+    style("textDeflateInflate", (0x000080, 0x5EB91E), None, false),
+];
+
 /// Most characters and lines of text bent, and points of a result.
 pub const MAX_CHARS: usize = 2000;
 pub const MAX_LINES: usize = 64;
@@ -461,6 +497,25 @@ fn bend(c: &mut Cache, name: &str, adj: &Adjusts, w: f32, h: f32, lines: &[Vec<R
             }
         }
     }
+    o
+}
+
+/// A gallery style drawn with `text` in the box `[x, y, w, h]`, for the gallery itself.
+pub fn sample(f: &mut Fonts, s: &Style, text: &str, [x, y, w, h]: [f32; 4]) -> Vec<crate::Command> {
+    use crate::{Command, Figure, Paint, Stroke};
+    let face = f.find("Liberation Sans", true, false);
+    let shape = f.shape_text(&face, text);
+    let size = h * 0.3;
+    let Some(r) = warp(f, s.preset, &[], w, h, &[vec![Run { shape, size, style: 0 }]], Options::default()) else { return vec![] };
+    let fill = if s.fill.0 == s.fill.1 { Paint::Solid(s.fill.0, 1.) } else { Paint::Linear { a: (x, y), b: (x, y + h), stops: vec![(0., s.fill.0, 1.), (1., s.fill.1, 1.)] } };
+    let stroke = s.outline.map(|color| Stroke { thickness: (h / 120.).max(0.5), color, alpha: 1., dash: crate::Dash::Solid });
+    let at = |c: &Contours, d: f32| c.iter().map(|(p, closed)| (p.iter().map(|q| (x + q.0 + d, y + q.1 + d)).collect(), *closed)).collect();
+    let mut o = vec![];
+    if s.shadow {
+        let d = (h / 40.).max(1.);
+        o.extend(r.letters.iter().map(|l| Command::Figure(Box::new(Figure { contours: at(&l.1, d), fill: Some(Paint::Solid(0x000000, 0.35)), stroke: None }))));
+    }
+    o.extend(r.letters.iter().map(|l| Command::Figure(Box::new(Figure { contours: at(&l.1, 0.), fill: Some(fill.clone()), stroke }))));
     o
 }
 

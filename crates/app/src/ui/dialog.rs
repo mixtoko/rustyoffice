@@ -135,6 +135,8 @@ pub(super) enum Control {
     Preview(Box<Preview>),
     /// A shape of the library, in a square of that side.
     Figure { prst: &'static str, side: f32 },
+    /// A style of the Fontwork gallery.
+    Fontwork(u8),
     /// Sample of some letters with all their format.
     Sample(Box<super::letters::Letters>),
     /// Marks of the levels of a list: where each starts and its text does, and if it is the one chosen.
@@ -598,6 +600,7 @@ impl App {
             Control::List { rows, .. } => *rows as f32 * 22. + 4.,
             Control::Preview(m) => m.height,
             Control::Figure { side, .. } => *side,
+            Control::Fontwork(_) => 9. * 22. + 4.,
             Control::Sample(_) => 64.,
             Control::Marks(v) => v.len() as f32 * 16. + 8.,
             Control::Lines { rows, .. } => *rows as f32 * LINE + 8.,
@@ -879,6 +882,10 @@ impl App {
             Control::Figure { prst, side } => {
                 super::impress::preview_shape(o, prst, [xx + 20., yy + side * 0.2, side - 40., side * 0.6], 0xBFD5EE, t.text);
                 side + 8.
+            }
+            Control::Fontwork(k) => {
+                self.paint_fontwork_sample(o, k, [xx, yy, 300., 9. * 22. + 4.], t);
+                308.
             }
             Control::Preview(m) => {
                 self.paint_preview(o, [xx, yy, m.width, m.height], &m, t);

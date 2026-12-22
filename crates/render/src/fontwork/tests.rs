@@ -101,3 +101,19 @@ fn huge_text_is_bounded() {
     assert!(w.letters.len() <= MAX_CHARS);
     assert!(w.letters.iter().flat_map(|l| &l.1).map(|c| c.0.len()).sum::<usize>() <= MAX_POINTS + MAX_CHARS * 64);
 }
+
+#[test]
+fn every_gallery_style_draws_inside_its_box() {
+    let mut f = Fonts::default();
+    for s in GALLERY {
+        assert!(is_warp(s.preset), "{}", s.preset);
+        let o = sample(&mut f, &s, "Fontwork", [10., 20., 200., 100.]);
+        assert!(o.len() >= 8, "{}", s.preset);
+        for c in &o {
+            let crate::Command::Figure(g) = c else { panic!() };
+            for p in g.contours.iter().flat_map(|c| &c.0) {
+                assert!(p.0 > -60. && p.0 < 270. && p.1 > -60. && p.1 < 180., "{} {p:?}", s.preset);
+            }
+        }
+    }
+}

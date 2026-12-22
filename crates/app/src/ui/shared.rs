@@ -4,6 +4,7 @@
 use super::*;
 
 mod file_links;
+mod fontwork;
 mod find_format;
 mod mail;
 mod qr;
@@ -29,6 +30,7 @@ pub(super) enum Cmd {
     Mail,
     FindFormat,
     Qr,
+    Fontwork,
 }
 /// What another thread leaves ready.
 pub enum Message {
@@ -82,6 +84,7 @@ impl App {
             Cmd::Mail => self.send_by_mail(),
             Cmd::FindFormat => self.ask_find_format(),
             Cmd::Qr => self.ask_qr(),
+            Cmd::Fontwork => self.ask_fontwork(),
         }
         None
     }
