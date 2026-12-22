@@ -981,3 +981,8 @@ Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en
 ese título no puede cambiar más de nivel	quel titolo non può cambiare ulteriormente livello
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	le celle unite, le regole di convalida e i formati condizionali non vengono salvati
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	questo file è stato scritto da una versione precedente e altri programmi non lo aprono: salvalo per ripararlo
+algunas anotaciones del PDF no se entienden y no se muestran	alcune annotazioni del PDF non sono comprese e non vengono mostrate
+algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	alcuni campi compilati del PDF non indicano come vanno disegnati e non vengono mostrati
+el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	il PDF ha troppe annotazioni: alcune sono state escluse
+el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	il PDF ha un modulo XFA, che non è compreso: si vede ciò che contiene per gli altri programmi
+los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	i file, i suoni, i video e gli oggetti 3D allegati alle pagine del PDF non vengono conservati

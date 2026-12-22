@@ -584,9 +584,98 @@ pub fn drawings(part: u16) -> Vec<(&'static str, Vec<u8>)> {
 /// Text for [`embedded_font`]: letters, a joined pair and one with no meaning.
 pub const EMBEDDED: &[u8] = b"BT /F 20 Tf 72 700 Td (abc abc) Tj /G 20 Tf 0 -40 Td <00010002001D> Tj ET";
 
+/// A page with a form (a line of text, a box to tick, two options, a list and a paragraph) and
+/// the marks of a reviewer. Not hostile: where the fuzzer starts from for them.
+pub fn form() -> Vec<u8> {
+    let text = |rect: &str, more: &str| format!("<</Type/Annot/Subtype/Widget/F 4/P 3 0 R/Rect[{rect}]{more}>>").into_bytes();
+    let look = |w: u32, h: u32, c: &str| stream(&format!("/Type/XObject/Subtype/Form/BBox[0 0 {w} {h}]/Resources<</Font<</Helv 20 0 R>>/ExtGState<</M<</BM/Multiply>>>>>>"), c.as_bytes());
+    let content = b"BT /Helv 12 Tf 72 700 Td (Name:) Tj 0 -30 Td (Agree:) Tj 0 -120 Td (Some words to mark here) Tj ET";
+    let mut o = vec![
+        b"<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[5 0 R 7 0 R 10 0 R 13 0 R 15 0 R]/DA(/Helv 0 Tf 0 g)/DR<</Font<</Helv 20 0 R/ZaDb 21 0 R>>>>/CO[5 0 R]>>>>".to_vec(),
+        b"<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_vec(),
+        b"<</Type/Page/Parent 2 0 R/Resources<</Font<</Helv 20 0 R>>>>/Contents 4 0 R/Annots[5 0 R 7 0 R 11 0 R 12 0 R 13 0 R 15 0 R 16 0 R 17 0 R 18 0 R 19 0 R]>>".to_vec(),
+        stream("", content),
+        text("120 695 300 712", "/FT/Tx/T(name)/TU(Your name)/V(Ada Lovelace)/MaxLen 40/DA(/Helv 12 Tf 0 0 1 rg)/AP<</N 6 0 R>>/AA<</K<</S/JavaScript/JS(app.alert\\(1\\))>>>>"),
+        look(180, 17, "/Tx BMC q 1 1 178 15 re W n BT /Helv 12 Tf 0 0 1 rg 2 4 Td (Ada Lovelace) Tj ET Q EMC"),
+        text("120 665 134 679", "/FT/Btn/T(agree)/V/Yes/AS/Yes/DA(/ZaDb 0 Tf 0 g)/MK<</CA(4)/BC[0]>>/AP<</N<</Yes 8 0 R/Off 9 0 R>>>>"),
+        look(14, 14, "0.5 0.5 13 13 re S 3 3 m 11 11 l 3 11 m 11 3 l S"),
+        look(14, 14, "0.5 0.5 13 13 re S"),
+        b"<</FT/Btn/Ff 49152/T(size)/V/B/Kids[11 0 R 12 0 R]>>".to_vec(),
+        text("200 665 214 679", "/Parent 10 0 R/AS/Off/MK<</CA(l)/BC[0]>>/AP<</N<</A 8 0 R/Off 9 0 R>>>>"),
+        text("220 665 234 679", "/Parent 10 0 R/AS/B/MK<</CA(l)/BC[0]>>/AP<</N<</B 8 0 R/Off 9 0 R>>>>"),
+        text("120 635 300 652", "/FT/Ch/Ff 131072/T(country)/Opt[[(es)(Spain)][(pt)(Portugal)](France)]/V(pt)/DA(/Helv 0 Tf 0 g)/AP<</N 14 0 R>>"),
+        look(180, 17, "BT /Helv 11 Tf 0 g 2 4 Td (Portugal) Tj ET"),
+        text("72 400 300 500", "/FT/Tx/Ff 4096/T(notes)/Q 1/V<FEFF00410020006C006F006E0067002020AC>/MK<</BG[.9]/BC[0 0 1]/R 0>>/BS<</W 2/S/S>>/DA(/Helv 10 Tf 0 g)"),
+        b"<</Type/Annot/Subtype/Highlight/F 4/Rect[72 546 108 562]/C[1 1 0]/T(Ada)/M(D:20261222103000+01'00')/Contents(Check\nthis)/QuadPoints[72 562 108 562 72 546 108 546]/AP<</N 22 0 R>>/Popup 18 0 R>>".to_vec(),
+        b"<</Type/Annot/Subtype/Ink/Rect[300 300 400 400]/C[1 0 0]/BS<</W 2>>/InkList[[300 300 350 400 400 300][310 310 390 310]]>>".to_vec(),
+        b"<</Type/Annot/Subtype/Popup/Rect[500 500 600 600]/Parent 16 0 R>>".to_vec(),
+        b"<</Type/Annot/Subtype/Circle/Rect[400 100 500 200]/C[0 0 1]/IC[0 1 0]/CA .5/Border[0 0 3 [4 2]]>>".to_vec(),
+        b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>".to_vec(),
+        b"<</Type/Font/Subtype/Type1/BaseFont/ZapfDingbats>>".to_vec(),
+    ];
+    o.push(stream("/Type/XObject/Subtype/Form/BBox[72 546 108 562]/Resources<</ExtGState<</M<</BM/Multiply>>>>>>", b"/M gs 1 1 0 rg 72 546 36 16 re f"));
+    assemble(&o, "")
+}
+
+/// Fields and annotations that lead to themselves, and one list of them for many pages.
+pub fn tangled_annotations(pages: usize, annots: usize) -> Vec<u8> {
+    let kids: String = (0..pages).map(|k| format!("{} 0 R ", k + 8)).collect();
+    let mut o = vec![
+        b"<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R 5 0 R]/NeedAppearances true>>>>".to_vec(),
+        format!("<</Type/Pages/Kids[{kids}]/Count {pages}/MediaBox[0 0 612 792]>>").into_bytes(),
+        format!("[{}]", "4 0 R 5 0 R 6 0 R ".repeat(annots / 3)).into_bytes(),
+        b"<</Subtype/Widget/Rect[0 0 100 100]/FT/Tx/Parent 5 0 R/Kids[5 0 R 4 0 R]/T(a)/V 4 0 R/AP<</N 7 0 R>>>>".to_vec(),
+        b"<</Subtype/Widget/Rect[0 0 100 100]/Parent 4 0 R/Kids[4 0 R 5 0 R]/T(b)/AP<</N<</On 7 0 R>>>>/AS/On/MK 5 0 R/Opt 3 0 R>>".to_vec(),
+        format!("<</Subtype/Highlight/Rect[0 0 612 792]/Contents({})/QuadPoints[{}]>>", "note ".repeat(4000), "0 700 600 700 0 600 600 600 ".repeat(200)).into_bytes(),
+        stream("/Subtype/Form/BBox[0 0 10 10]/Resources<</XObject<</X 7 0 R>>>>", b"0 0 10 10 re f /X Do"),
+    ];
+    o.extend((0..pages).map(|_| b"<</Type/Page/Parent 2 0 R/Annots 3 0 R>>".to_vec()));
+    assemble(&o, "")
+}
+
+/// The same annotation many times on each page, compressed with its list and what it points to
+/// (object 7) in a few kilobytes.
+fn repeated(annotation: &str, more: &str, content: &[u8], pages: usize, times: usize) -> Vec<u8> {
+    let list = format!("[{}]", "6 0 R ".repeat(times));
+    let inside = format!("{list} {annotation} {more}");
+    let head = format!("5 0 6 {} 7 {} ", list.len() + 1, list.len() + annotation.len() + 2);
+    let kids: String = (0..pages).map(|k| format!("{} 0 R ", k + 8)).collect();
+    let mut o = vec![
+        (1, b"<</Type/Catalog/Pages 2 0 R>>".to_vec()),
+        (2, format!("<</Type/Pages/Kids[{kids}]/Count {pages}/MediaBox[0 0 612 792]>>").into_bytes()),
+        (3, stream("/Filter/FlateDecode", &zlib(content))),
+        (4, stream(&format!("/Type/ObjStm/N 3/First {}/Filter/FlateDecode", head.len()), &zlib(format!("{head}{inside}").as_bytes()))),
+    ];
+    o.extend((0..pages).map(|k| (k + 8, b"<</Type/Page/Parent 2 0 R/Contents 3 0 R/Annots 5 0 R>>".to_vec())));
+    // Without a cross-reference: it is looked for.
+    let mut b = b"%PDF-1.7\n".to_vec();
+    for (n, x) in o {
+        b.extend_from_slice(format!("{n} 0 obj\n").as_bytes());
+        b.extend_from_slice(&x);
+        b.extend_from_slice(b"\nendobj\n");
+    }
+    b.extend_from_slice(b"trailer <</Root 1 0 R>>\n%%EOF\n");
+    b
+}
+/// Annotations that take long to read each time: `size` is that of what they hold.
+pub fn slow_annotations(size: usize, pages: usize, times: usize) -> Vec<(&'static str, Vec<u8>)> {
+    let highlight = |more: &str| format!("<</Subtype/Highlight/Rect[0 0 9 9]{more}>>");
+    let utf16 = format!("<FEFF001B{}>", "0061".repeat(size));
+    let path = format!("0 0 m {}f", "1 1 l 2 9 l ".repeat(size / 400));
+    vec![
+        ("a list of numbers that ends badly", repeated(&highlight("/QuadPoints 7 0 R"), &format!("[{}null]", "0 ".repeat(40_000 - 1)), b"", pages, times)),
+        ("lines by hand without points", repeated("<</Subtype/Ink/Rect[0 0 9 9]/InkList 7 0 R>>", &format!("[{}]", "[]".repeat(5000)), b"", pages, times)),
+        ("a note that is all language", repeated(&highlight("/Contents 7 0 R"), &utf16, b"", pages, times)),
+        ("an author with a long name", repeated(&highlight("/Contents(a)/T 7 0 R/M 7 0 R/CreationDate 7 0 R"), &format!("({})", "a".repeat(size)), b"", pages, times)),
+        ("markers on a long path", repeated(&highlight(""), "0", path.as_bytes(), pages, times)),
+    ]
+}
+
 /// All of them, as the fuzzer's seeds (in sizes that keep it fast).
 pub fn all() -> Vec<Vec<u8>> {
     vec![
+        form(),
+        tangled_annotations(20, 60),
         cid_widths(),
         long_to_unicode(),
         streams_without_end(3000),
@@ -629,5 +718,6 @@ pub fn all() -> Vec<Vec<u8>> {
     ]
     .into_iter()
     .chain(jpx_large().into_iter().map(|(_, b)| b))
+    .chain(slow_annotations(20_000, 3, 20).into_iter().map(|(_, b)| b))
     .collect()
 }

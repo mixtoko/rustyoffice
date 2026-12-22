@@ -33,6 +33,9 @@ const MAX_SAMPLES: u64 = 8 << 30;
 const SAMPLES_PER_BYTE: u64 = 256;
 /// Memory for the text of the fonts (`ToUnicode`), for the whole document.
 const MAX_FONT_TEXT: usize = 128 << 20;
+/// Bytes of the notes on the pages, for the whole document (with some for each note).
+const MAX_NOTES: usize = 8 << 20;
+const NOTE_SIZE: usize = 256;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Entry {
@@ -76,6 +79,7 @@ pub struct File {
     /// Time left for JPEG 2000 pictures.
     pub jpx_time: Cell<std::time::Duration>,
     font_text: Cell<usize>,
+    notes: Cell<usize>,
     /// A budget ran out: part of the document was left out.
     pub exhausted: Cell<bool>,
     /// Something in the objects read was dropped or guessed.
@@ -147,6 +151,7 @@ impl File {
             max_samples,
             jpx_time: Cell::new(crate::jpx::TIME),
             font_text: Cell::new(0),
+            notes: Cell::new(0),
             exhausted: Cell::new(false),
             lossy: Cell::new(false),
             max_inflated: Cell::new(MAX_INFLATED),
@@ -842,6 +847,10 @@ fn trailer_part(d: Dict) -> Dict {
     }
     pub fn spend_font_text(&self, n: usize) {
         self.charge(&self.font_text, n, MAX_FONT_TEXT);
+    }
+    /// Counts a note with `n` bytes of text; false once the document has too many.
+    pub fn spend_note(&self, n: usize) -> bool {
+        self.charge(&self.notes, n.saturating_add(NOTE_SIZE), MAX_NOTES)
     }
     fn charge(&self, c: &Cell<usize>, n: usize, max: usize) -> bool {
         let v = c.get().saturating_add(n);

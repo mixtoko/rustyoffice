@@ -5,6 +5,7 @@
 //! The file is untrusted: sizes, counts, nesting and decompression are bounded, nothing panics
 //! and nothing is fetched. The text uses the fonts of the file, which go in the drawing
 //! (`embed`), or installed ones chosen by name and flags.
+mod annots;
 mod bilevel;
 mod clip;
 mod cmap;
@@ -80,6 +81,7 @@ pub fn is_pdf(b: &[u8], named: bool) -> bool {
 struct PageRef {
     resources: Option<Rc<Dict>>,
     contents: Option<Obj>,
+    annots: Option<Obj>,
     /// Visible box, in default user space.
     bbox: [f64; 4],
     rotate: i64,
@@ -170,7 +172,7 @@ impl Document {
             if is_page {
                 let media = media.unwrap_or([0., 0., 612., 792.]);
                 let bbox = crop.map(|c| content::intersect(c, media)).filter(|c| c[2] - c[0] >= 1. && c[3] - c[1] >= 1.).unwrap_or(media);
-                pages.push(PageRef { resources: res, contents: d.get(b"Contents").cloned(), bbox, rotate: rotate.rem_euclid(360) / 90 * 90 });
+                pages.push(PageRef { resources: res, contents: d.get(b"Contents").cloned(), annots: d.get(b"Annots").cloned(), bbox, rotate: rotate.rem_euclid(360) / 90 * 90 });
             } else if let Some(k) = kids.as_ref().and_then(|k| k.as_array()) {
                 for kid in k.iter().rev().take(MAX_PAGES) {
                     stack.push((kid.clone(), (res.clone(), media, crop, rotate), depth + 1));
@@ -181,6 +183,11 @@ impl Document {
         self.pages_cut = cut;
     }
 
+    /// It has a form of the kind that only some programs draw, in place of the pages.
+    fn has_xfa(&self) -> bool {
+        self.file.catalog().get(b"AcroForm").is_some_and(|a| self.file.resolve(a).as_dict().is_some_and(|d| d.get(b"XFA").is_some()))
+    }
+
     /// The size of page `i` as shown, in points.
     pub fn page_size(&self, i: usize) -> Option<(f64, f64)> {
         let p = self.pages.get(i)?;
@@ -188,9 +195,10 @@ impl Document {
         Some(if p.rotate % 180 == 0 { (w, h) } else { (h, w) })
     }
 
-    /// The items of page `i`, in points from its top left corner, and what was left out.
-    fn items(&self, i: usize, embed: &std::cell::RefCell<embed::Embed>) -> (Vec<Item>, Vec<&'static str>) {
-        let Some(p) = self.pages.get(i) else { return (vec![], vec![]) };
+    /// The items of page `i`, in points from its top left corner, the notes on it and what was
+    /// left out.
+    fn items(&self, i: usize, embed: &std::cell::RefCell<embed::Embed>) -> (Vec<Item>, Vec<annots::Note>, Vec<&'static str>) {
+        let Some(p) = self.pages.get(i) else { return Default::default() };
         let [x0, y0, x1, y1] = p.bbox;
         let (w, h) = (x1 - x0, y1 - y0);
         // Default user space to the page, y down, after the rotation.
@@ -228,7 +236,8 @@ impl Document {
             }
             it.run(&data, p.resources.as_ref(), 0);
         }
-        (std::mem::take(&mut it.items), it.warnings)
+        let notes = p.annots.as_ref().map(|a| annots::draw(f, &mut it, a, &m, p.rotate)).unwrap_or_default();
+        (std::mem::take(&mut it.items), notes, it.warnings)
     }
 }
 
@@ -272,6 +281,9 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
     if doc.file.rebuilt {
         warn("el PDF estaba dañado y se ha leído como se ha podido");
     }
+    if doc.has_xfa() {
+        warn(annots::XFA);
+    }
     let end = pages.end.min(doc.page_count());
     if doc.pages_cut {
         warn(TOO_MUCH);
@@ -289,17 +301,18 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         if size.0 > MAX_SIDE || size.1 > MAX_SIDE {
             warn("alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera");
         }
-        let (items, notes) = doc.items(i, &embed);
-        for n in notes {
+        let (items, notes, left_out) = doc.items(i, &embed);
+        for n in left_out {
             warn(match n {
                 "gradients become plain colours" => "algunos degradados y tramas del PDF se convierten en colores lisos",
                 "clipping is not exact" => "algunos recortes del PDF son aproximados",
                 "too many objects" => "una página del PDF tiene demasiados objetos: se han dejado algunos fuera",
                 "too much work" => TOO_MUCH,
+                n @ (annots::ATTACHED | annots::UNKNOWN | annots::VALUES | annots::MANY) => n,
                 _ => "una parte del contenido del PDF no se ha podido leer",
             });
         }
-        for n in w.page(&doc.file, &embed.borrow(), size, items) {
+        for n in w.page(&doc.file, &embed.borrow(), size, items, &notes) {
             warn(n);
         }
     }
