@@ -3538,3 +3538,21 @@ De derecha a izquierda	De droite à gauche
 Hoja de derecha a izquierda	Feuille de droite à gauche
 Hoja de izquierda a derecha	Feuille de gauche à droite
 Dirección del texto	Orientation du texte
+# List of tracked changes
+Aceptar {}	Accepter {}
+Autor: todos ▾	Auteur : tous ▾
+Autor: {} ▾	Auteur : {} ▾
+Cambios registrados	Modifications suivies
+Eliminado	Supprimé
+Insertado	Inséré
+Lista de cambios	Liste des modifications
+Movido	Déplacé
+Ningún cambio es de esos	Aucune modification ne correspond
+Rechazar {}	Rejeter {}
+Sin autor	Sans auteur
+Tipo: todos ▾	Type : tous ▾
+Tipo: {} ▾	Type : {} ▾
+Todos los autores	Tous les auteurs
+Todos los tipos	Tous les types
+{} (fila): {}	{} (ligne) : {}
+{} de {} cambios	{} modifications sur {}
