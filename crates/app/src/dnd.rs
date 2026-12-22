@@ -13,6 +13,8 @@ const KIND: &str = "text/uri-list";
 struct State {
     sender: EventSender,
     offer: Option<WlDataOffer>,
+    /// Where the pointer is, in the surface.
+    at: (f32, f32),
     cx: Connection,
 }
 
@@ -61,7 +63,8 @@ impl Dispatch<WlDataDevice, ()> for State {
     fn event(s: &mut Self, _: &WlDataDevice, e: <WlDataDevice as Proxy>::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
         use wayland_client::protocol::wl_data_device::Event as E;
         match e {
-            E::Enter { serial, id: Some(o), .. } => {
+            E::Enter { serial, id: Some(o), x, y, .. } => {
+                s.at = (x as f32, y as f32);
                 let accepted = o.data::<std::sync::Mutex<bool>>().is_some_and(|d| *d.lock().unwrap_or_else(|e| e.into_inner()));
                 if accepted {
                     o.accept(serial, Some(KIND.into()));
@@ -75,6 +78,7 @@ impl Dispatch<WlDataDevice, ()> for State {
                     o.destroy();
                 }
             }
+            E::Motion { x, y, .. } => s.at = (x as f32, y as f32),
             E::Leave => {
                 if let Some(o) = s.offer.take() {
                     o.destroy();
@@ -95,7 +99,7 @@ impl Dispatch<WlDataDevice, ()> for State {
                     o.finish();
                 }
                 o.destroy();
-                (s.sender)(Event::Open(paths(&v.unwrap_or_default())));
+                (s.sender)(Event::Dropped(paths(&v.unwrap_or_default()), Some(s.at)));
             }
             // Clipboard: smithay-clipboard handles it.
             E::Selection { id: Some(o) } => o.destroy(),
@@ -119,7 +123,7 @@ pub unsafe fn listen(screen: *mut std::ffi::c_void, sender: EventSender) {
             return;
         };
         let _d = m.get_data_device(&a, &q, ());
-        let mut e = State { sender, offer: None, cx };
+        let mut e = State { sender, offer: None, at: (0., 0.), cx };
         while queue.blocking_dispatch(&mut e).is_ok() {}
     });
     let _ = WEnum::Value(DndAction::Copy);

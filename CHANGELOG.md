@@ -23,6 +23,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
 
 ### In every app
+- Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without losing quality or growing. The pictures of other people's documents are still drawn as Word and LibreOffice do.
+- A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
 - In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
 - Buttons that only show a sign (close a tab, zoom, new sheet, tab stops of the ruler, name box) say what they do under the mouse.
 - Texts that were cut, covered or too faint in some languages, in dark mode or in small windows can be read whole: dialogs, the print preview, templates, the box to find and replace, and menu entries that are off.

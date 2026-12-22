@@ -12,6 +12,10 @@ impl SlidesView {
         let s = self.position;
         ((x - s.ox) / s.k, (y - s.oy) / s.k)
     }
+    /// Over the slide being edited, or around it.
+    pub(in crate::ui) fn on_page(&self, x: f32, y: f32) -> bool {
+        self.extra.mode == Mode::Normal && inside(self.position.canvas, x, y)
+    }
     /// Thumbnail under the mouse.
     pub(in crate::ui) fn thumb_at(&self, x: f32, y: f32) -> Option<usize> {
         let s = self.position;

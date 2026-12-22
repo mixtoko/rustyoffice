@@ -501,7 +501,7 @@ impl crate::window::Screen for Launcher {
     }
     fn handle_event(&mut self, e: Event) -> Option<WindowCommand> {
         match e {
-            Event::Open(v) => {
+            Event::Open(v) | Event::Dropped(v, _) => {
                 self.dropping = false;
                 return self.distribute(v);
             }
