@@ -14,6 +14,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Fontwork (WordArt) in RustyWriter, RustyImpress and RustyDraw: a gallery of styles, text bent along the 40 OOXML text warps with fill, outline, shadow and adjust handles, kept in PPTX, DOCX, ODP, ODG and ODT and exported to PDF as vectors.
 - Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
   automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
+- Interface in Dutch, Polish, Galician and Basque, with their locales in RustyCalc (dates, currency, separators, month names).
+  Date fields in RustyWriter write months and days in the language of the text.
 - The help and the argument names of every RustyCalc function in French, German, Italian, Portuguese (with its Brazilian
   variants) and Catalan, unpacked only when shown.
 - Indian digit grouping (`12,34,567`): in the en-IN locale, and in any other with the formats `#,##,##0` and `[$-4009]`,
@@ -24,10 +26,24 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   lists and tables, cursor and arrows in visual order in RustyWriter; right-to-left sheets in RustyCalc and paragraphs in RustyImpress and RustyDraw; kept in DOCX, ODF, XLSX and PPTX, and searchable in PDF.
 - RustyCalc: insert sheets from another file, duplicated sheets keep their charts, images and notes, show or hide grid lines, headers and zeros,
   value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
+- RustyCalc: several sheets selected at once (Ctrl or Shift on their tabs): edits, formats, rows and columns go to all of them in one undo step, and they print
+  and export on their own.
 - RustyCalc: format part of the text of a cell (font, size, color, bold, italic, underline, strikethrough, superscript, subscript) while editing it,
   in the cell or in the input line; kept in XLSX, ODS and HTML copy and paste, and by find and replace.
 
+### RustyCalc
+- CSV files are edited as any other workbook: numbers, amounts, percentages, dates and times are values that sort, add up and take
+  formulas, formats, filters, pivot tables and charts; saving the CSV rewrites only what changed and says what a CSV does not keep.
+- Enter goes back to the column where the row was begun with Tab, and goes round the chosen range; columns widen when a format makes a number not fit.
+- A formula in a cell without a format takes that of the cells it uses (euros, percentages, dates); merged cells keep their borders when an ODS is opened again. A new chart does not cover the columns beside its data.
+
 ### RustyWriter
+- Esc, the Close button or a click on the page leave the header and go back to the text; a page break starts a new paragraph,
+  so a heading after it does not change what comes before.
+- Esc in a footnote goes back to its mark in the text, and what is typed after the mark is not raised.
+- Indexes and references show the number each page has when the numbering does not start at 1.
+- Text pasted from a web page keeps nested lists, a numbering for each list, superscripts, program text and cells over several columns or rows, and leaves out what the page hides.
+- Words replaced with tracked changes are no longer marked as misspelled; a right click on a comment opens its menu.
 - RTF export keeps headers and footers (first and even pages too), inline and floating pictures, shapes and text boxes,
   notes, comments, tracked changes with their dates, styles, fields, form fields, columns, table styles, nested tables
   and equations, and says what RTF cannot hold; opening RTF reads comments, bookmarks, form fields, equations,
@@ -80,10 +96,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   count, typing at the end of a long text document, and the first change and every save of an ODF file.
 - Neither a key nor the first click waits for a whole text document: Enter, Backspace and undo lay out the pages in view and the rest follows in another thread. Documents that
   say "page X of Y" were laid out whole, twice, with every key.
+- `COUNTIF` with `<` or `>` over a column of texts keeps them in order, and fonts asked for again and again are found sooner: sheets export with 3 % less work.
 - RustyCalc compares two texts without copying them: sorting, lookups and criteria over columns of text take less time.
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
 
 ### Fixed
+- RustyImpress and RustyDraw in daily use: new slides follow the footer of the others, a slide expanded keeps the look of its letters, a format asked for
+  while typing notes goes to what comes next, copied shapes go into RustyWriter as they look and at their size, and the slide number and
+  dimension lines are seen in LibreOffice too; templates are chosen with the arrows and Enter.
 - RustyImpress and RustyDraw: the lists of fonts, sizes and colours open; the drawing toolbar has the letter size and a » menu; pictures, tables and charts
   take the empty placeholder; Ctrl+Enter, Shift+Enter and Page Up/Down work as in LibreOffice; a shape pasted over itself goes a little aside; spelling is
   right inside tables; what is typed over a text keeps its look; drawings have page backgrounds. The launcher is fully usable from the keyboard.

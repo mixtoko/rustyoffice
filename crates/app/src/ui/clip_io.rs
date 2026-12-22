@@ -62,19 +62,21 @@ pub(crate) struct Picture {
     pub commands: Vec<Command>,
     /// What to paint, in the units of the commands.
     pub area: [f32; 4],
+    /// How many of those units go in an inch.
+    pub ppi: f32,
 }
 impl Render for Picture {
     fn formats(&self) -> Vec<&'static str> {
         vec![clip::PNG]
     }
     fn render(&self, mime: &str) -> Option<Vec<u8>> {
-        (mime == clip::PNG).then(|| paint_png(&self.commands, self.area)).flatten()
+        (mime == clip::PNG).then(|| paint_png(&self.commands, self.area, self.ppi)).flatten()
     }
 }
 
 /// Paints commands at twice their size (sharp on today's screens, 4096 pixels at most a side)
 /// with their transparency.
-pub(crate) fn paint_png(commands: &[Command], area: [f32; 4]) -> Option<Vec<u8>> {
+pub(crate) fn paint_png(commands: &[Command], area: [f32; 4], ppi: f32) -> Option<Vec<u8>> {
     let [x, y, w, h] = area;
     if !(w > 0. && h > 0. && w.is_finite() && h.is_finite()) {
         return None;
@@ -89,7 +91,7 @@ pub(crate) fn paint_png(commands: &[Command], area: [f32; 4]) -> Option<Vec<u8>>
         px
     };
     let (black, white) = (paint(0), paint(0xFFFFFF));
-    clip::png_from_two_backgrounds(&black, &white, pw, ph)
+    clip::png_from_two_backgrounds(&black, &white, pw, ph).map(|b| clip::with_resolution(b, ppi * k))
 }
 
 /// The text looks like an address or a file, as programs that copy an image often add.
@@ -148,7 +150,9 @@ impl App {
     }
     /// An image where the text is only its address, or no text at all.
     fn paste_picture_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
-        if !text.is_none_or(just_a_link) {
+        // Shapes of ours go as they look, not as the text in them (which "without format" gives).
+        let shapes = !self.values_only && c.has(clip::SHAPES);
+        if !shapes && !text.is_none_or(just_a_link) {
             return false;
         }
         match c.image() {
@@ -178,9 +182,8 @@ impl App {
         if !self.can_edit() {
             return true;
         }
-        let Some((sheet, _, a)) = self.active() else { return true };
-        let csv = self.sheet_view().is_some_and(|v| v.workbook.csv);
-        let done = self.edit(|e, v| e.paste_table(&mut v.workbook, sheet, a, &t, !values && !csv));
+        let Some((_, _, a)) = self.active() else { return true };
+        let done = self.edit_group(|e, l, i| e.paste_table(l, i, a, &t, !values));
         if let (Some(r), Some(v)) = (done, self.sheet_view()) {
             v.choose(r);
         }
@@ -260,7 +263,7 @@ impl App {
             ::spreadsheet::Content::Chart(g) => {
                 let (w, hh) = (w as f32, hh as f32);
                 let commands = render::charts::draw(&v.workbook.refreshed_chart(g, v.idx), 0., 0., w, hh, fonts);
-                Arc::new(Picture { commands, area: [0., 0., w, hh] })
+                Arc::new(Picture { commands, area: [0., 0., w, hh], ppi: 96. })
             }
             _ => return Some(None),
         };
@@ -506,12 +509,12 @@ mod tests {
     #[test]
     fn pictures_keep_their_transparency() {
         let c = vec![Command::Rect { x: 1., y: 1., w: 2., h: 2., color: 0xFF0000 }];
-        let p = paint_png(&c, [0., 0., 4., 4.]).unwrap();
+        let p = paint_png(&c, [0., 0., 4., 4.], 96.).unwrap();
         let im = image::load_from_memory(&p).unwrap().into_rgba8();
         assert_eq!(im.dimensions(), (8, 8));
         assert_eq!(im.get_pixel(0, 0).0[3], 0, "around the shape there is nothing");
         assert_eq!(im.get_pixel(4, 4).0, [255, 0, 0, 255]);
-        assert!(paint_png(&c, [0., 0., 0., 4.]).is_none());
+        assert!(paint_png(&c, [0., 0., 0., 4.], 96.).is_none());
         assert!(just_a_link("https://a.es/x.png") && !just_a_link("dos palabras"));
     }
 }

@@ -53,7 +53,6 @@ fn copy_ext(p: &Tab) -> String {
     let e = match &p.view {
         View::Word(_) if matches!(e.as_str(), "docm" | "dotx" | "dotm") => &e,
         View::Word(_) => "docx",
-        View::Sheet(_) if p.editor.as_ref().is_some_and(|e| e.is_csv()) => "csv",
         View::Sheet(_) if matches!(e.as_str(), "xlsm" | "xltx" | "xltm") => &e,
         View::Slides(v) if v.is_drawing() => "odg",
         View::Slides(_) if matches!(e.as_str(), "pptm" | "potx" | "potm" | "ppsx" | "ppsm") => &e,
@@ -191,7 +190,12 @@ impl App {
     /// Its file is saved on its own, instead of making a copy.
     fn saves_itself(&self, p: &Tab) -> bool {
         let named = !p.path.as_os_str().is_empty() && p.cell.is_none() && matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
-        named && p.is_modified() && self.autosaves() && stamp(&p.path) == p.stamp
+        // A CSV that would lose formulas or formats is saved when the user says so.
+        let whole = match (&p.view, &p.editor) {
+            (View::Sheet(v), Some(e)) if matches!(crate::ui::class(&p.path), crate::ui::Class::Csv) => e.csv_losses(&v.workbook).is_empty(),
+            _ => true,
+        };
+        named && whole && p.is_modified() && self.autosaves() && stamp(&p.path) == p.stamp
     }
     fn copy_tab(&mut self, i: usize) {
         let p = &self.tabs[i];

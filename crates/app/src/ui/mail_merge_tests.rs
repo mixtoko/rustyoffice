@@ -131,3 +131,24 @@ fn file_names() {
     assert_eq!(threads::file(&d, "", 4, &mut u), d.join("Registro 5.pdf"));
     let _ = std::fs::remove_dir_all(d);
 }
+/// Amounts, dates and codes come out as they are in the CSV.
+#[test]
+fn csv_records_keep_their_text() {
+    let dir = temporal("csv");
+    let data = dir.join("cartas.csv");
+    std::fs::write(&data, "Nombre;Importe;Fecha;CP\nAna;1.045,50 €;03/02/2026;08001\n").unwrap();
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    b.action(Action::Spell(spelling::Oo::Tools));
+    b.action(c(Oc::Open));
+    let id = b.app.tabs[0].id;
+    b.app.handle_event(Event::Merge(Message::Selected(id, What::Data, data)));
+    b.wait();
+    for i in 0..4 {
+        b.action(c(Oc::Insert(i)));
+    }
+    b.action(c(Oc::Preview));
+    assert!(seen(&b).contains("Ana1.045,50 €03/02/202608001"), "{}", seen(&b));
+    let _ = std::fs::remove_dir_all(dir);
+}

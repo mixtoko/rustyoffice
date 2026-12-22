@@ -31,7 +31,7 @@ fn kind(f: &Elem) -> Option<(bool, bool)> {
     }
 }
 /// Ids of the title shape and of the main text shape.
-fn shapes(root: &Elem) -> (Option<u32>, Option<u32>) {
+pub(super) fn shapes(root: &Elem) -> (Option<u32>, Option<u32>) {
     let Some(t) = tree_of(root) else { return (None, None) };
     let (mut title, mut body, mut sub) = (None, None, None);
     for f in t.elems() {
@@ -48,7 +48,7 @@ fn level(p: &Elem) -> u8 {
     p.child("pPr").and_then(|x| x.attr("lvl")).and_then(|l| l.parse::<u8>().ok()).unwrap_or(0).min(MAX_LEVEL)
 }
 /// A paragraph as the outline shows it.
-fn shown(p: &Elem) -> (u8, String) {
+pub(super) fn shown(p: &Elem) -> (u8, String) {
     (level(p), logical(p).replace(['\n', '\u{b}'], " "))
 }
 fn paragraphs(f: &Elem) -> Vec<(u8, String)> {

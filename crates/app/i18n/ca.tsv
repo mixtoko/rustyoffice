@@ -1022,7 +1022,6 @@ el documento se ha cerrado	el document s'ha tancat
 falta el nombre	falta el nom
 no hay carpeta de plantillas	no hi ha carpeta de plantilles
 no se puede leer entero	no es pot llegir sencer
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	un fitxer CSV no pot ser una plantilla: deseu-lo primer com a llibre d'Excel
 ya hay demasiadas con ese nombre	ja n'hi ha massa amb aquest nom
 Plantillas	Plantilles
 Carta formal	Carta formal
@@ -2065,6 +2064,10 @@ Italiano (Italia)	Italià (Itàlia)
 Portugués (Portugal)	Portuguès (Portugal)
 Portugués (Brasil)	Portuguès (Brasil)
 Catalán (España)	Català (Espanya)
+Gallego (España)	Gallec (Espanya)
+Euskera (España)	Basc (Espanya)
+Neerlandés (Países Bajos)	Neerlandès (Països Baixos)
+Polaco (Polonia)	Polonès (Polònia)
 Español (México)	Espanyol (Mèxic)
 Inglés (Australia)	Anglès (Austràlia)
 Inglés (Canadá)	Anglès (Canadà)
@@ -2722,7 +2725,6 @@ Cerrar todo	Tanca-ho tot
 Enviar por correo…	Envia per correu…
 Guardar todo	Desa-ho tot
 Guardar una copia…	Desa una còpia…
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	La còpia d’un CSV és un altre CSV: per passar-lo a un llibre, fes servir Desa com a
 Recargar	Torna a carregar
 Se pierden los cambios que no has guardado.	Es perden els canvis que no has desat.
 Todo guardado	Tot desat
@@ -3735,3 +3737,7 @@ Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	
 Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Imatges sense marcar: {}; ningú ha mirat el que s’hi veu
 Marcados: {}; puede quedar alguno más sin marcar	Marcats: {}; pot quedar-ne algun més sense marcar
 Sitios tapados: {}	Llocs tapats: {}
+Hojas elegidas	Fulls seleccionats
+Elegir todas las hojas	Selecciona tots els fulls
+Dejar de elegir varias hojas	Desselecciona els fulls
+{} hojas a la vez  ×	{} fulls alhora  ×

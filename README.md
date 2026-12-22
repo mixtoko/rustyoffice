@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="#download">Download</a> · <a href="#features">Features</a> · <a href="#why-rustyoffice">Benchmarks</a> · <a href="#build-from-source">Build</a> · <a href="README.es.md">Leer en español</a>
+  <a href="#download">Download</a> · <a href="#features">Features</a> · <a href="#languages">Languages</a> · <a href="#why-rustyoffice">Benchmarks</a> · <a href="#build-from-source">Build</a> · <a href="README.es.md">Leer en español</a>
 </p>
 
 ![RustyWriter, RustyCalc, RustyImpress and RustyDraw](docs/images/hero.png)
@@ -100,7 +100,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Dynamic arrays, `LAMBDA`, tables with structured references, slicers and pivot charts.
 - Conditional formatting, sparklines, data validation, 11 kinds of chart, filters and multi-column sort.
 - Goal seek, solver, scenarios, subtotals, consolidation and statistics.
-- Function names, separators, dates and currency as each of 13 locales writes them; the file stays the same.
+- Function names, separators, dates and currency as each of 17 locales writes them; the file stays the same.
 
 [Everything RustyCalc does](docs/features.md#rustycalc)
 
@@ -141,7 +141,7 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **Recovery copies**, autosave, templates, and find and replace with formats and regular expressions.
 - **Right-to-left text**, Fontwork, SVG, EPUB and RTF export, QR codes.
 - **Screen readers**, keyboard access and high contrast themes.
-- **Eight interface languages**: English, Spanish, French, German, Italian, Portuguese (Portugal and Brazil) and Catalan.
+- **[Twelve interface languages](#languages)**: English, Spanish, French, German, Italian, Portuguese (Portugal and Brazil), Dutch, Polish, Catalan, Galician and Basque.
 
 [Everything the apps share](docs/features.md#in-every-app)
 
@@ -149,6 +149,25 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 |---|---|
 | ![RustyWriter in the dark theme](docs/images/writer-dark.png) | ![RustyCalc in the dark theme](docs/images/calc-dark.png) |
 | ![RustyImpress in the dark theme](docs/images/impress-dark.png) | ![RustyDraw in the dark theme](docs/images/draw-dark.png) |
+
+## Languages
+The interface comes in **twelve languages**. RustyOffice starts in the system's language; *Tools > Preferences* changes it, and the text of your documents is never translated.
+
+| Language | Interface | RustyCalc function names and help | Dictionaries | Formats of dates, numbers and currency |
+|---|:---:|:---:|---|---|
+| **English** | ✓ | ✓ | spelling, hyphenation, synonyms | US, UK, Australia, Canada, India |
+| **Spanish** | ✓ | ✓ | spelling, hyphenation, synonyms | Spain, Mexico |
+| **French** | ✓ | ✓ | spelling, hyphenation, synonyms | France |
+| **German** | ✓ | ✓ | spelling, hyphenation, synonyms | Germany |
+| **Italian** | ✓ | ✓ | spelling, hyphenation, synonyms | Italy |
+| **Portuguese** | ✓ (Portugal and Brazil) | ✓ | spelling, hyphenation, synonyms | Portugal, Brazil |
+| **Dutch** | ✓ | in English | spelling, hyphenation | Netherlands |
+| **Polish** | ✓ | in English | spelling, hyphenation, synonyms | Poland |
+| **Catalan and Valencian** | ✓ | ✓ | spelling, hyphenation, synonyms | Spain |
+| **Galician** | ✓ | in Spanish | spelling, hyphenation, synonyms | Spain |
+| **Basque** | ✓ | in Spanish | the system's, if it has one | Spain |
+
+Dictionaries for Aragonese, Croatian, Czech, Danish, Greek, Hungarian, Norwegian, Occitan, Romanian, Russian, Slovak, Slovenian, Swedish and Ukrainian can be downloaded too, from *Tools > Languages and Dictionaries*. Arabic, Hebrew, Persian and Urdu are written from right to left in every app.
 
 ## Download
 Pre-release packages are on the [releases page](https://github.com/mixtoko/rustyoffice/releases). `SHA256SUMS` lists the checksum of every file. None of the packages changes your default applications: the apps just appear in "Open with".

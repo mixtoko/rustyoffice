@@ -87,6 +87,7 @@ impl App {
         let i16 = i.min(u16::MAX as usize) as u16;
         let opener = |a: Open| Action::Dialog(Act::Open(a));
         let cmd = |a: SheetOp| Action::Dialog(Act::DoSheet(a));
+        v.extend(super::super::sheet_group::options(vh.workbook.sheets.iter().filter(|h| !h.hidden).count(), vh.grouped()));
         v.push(op("Insertar hojas de un archivo…", "", super::super::calc_more::order(super::super::calc_more::More::FromFile)));
         v.extend([op("Mover o copiar…", "", opener(Open::MoveSheet(i16))), op("Color de pestaña…", "", opener(Open::SheetColor(i16))), op("Ocultar hoja", "", cmd(SheetOp::Hide(i16)))]);
         if hidden_items {
@@ -101,12 +102,14 @@ impl App {
         let opener = |a: Open| Action::Dialog(Act::Open(a));
         let cmd = |a: SheetOp| Action::Dialog(Act::DoSheet(a));
         let area = self.sheet_view().is_some_and(|v| !v.workbook.print_area(v.idx).0.is_empty());
+        let filtered = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| h.filter.is_some());
         v.extend([
             rule(),
             op("Ordenar…", "", opener(Open::Sort)),
             op("Rellenar serie…", "", opener(Open::Series)),
             op("Quitar duplicados…", "", opener(Open::Duplicates)),
             op("Texto en columnas…", "", opener(Open::Columns)),
+            op(if filtered { "Quitar el filtro" } else { "Filtrar" }, "Ctrl+Mayús+L", Action::Filter),
             op("Filtro estándar…", "", opener(Open::Standard(u16::MAX))),
             op("Gestionar nombres…", "Ctrl+F3", opener(Open::Names)),
             op("Insertar imagen…", "", Action::Image),

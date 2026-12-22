@@ -84,6 +84,7 @@ fn month(t: &str, cv: &Conventions) -> Option<u32> {
         .zip(cv.months_short)
         .map(|(m, c)| (m.to_lowercase(), c.trim_end_matches('.').to_lowercase()))
         .position(|(m, c)| m == t || c == t || (3..=4).contains(&n) && m.starts_with(&t))
+        .or_else(|| cv.months_after_day?.iter().position(|m| *m == t))
         .map(|i| i as u32 + 1)
 }
 fn year(t: &str) -> Option<i64> {
@@ -106,7 +107,7 @@ fn date(t: &str, today: f64, f1904: bool, cv: &Conventions) -> Option<(f64, Clas
     // With numbers only the locale says which is the day; a month name says it itself.
     let day_first = |a: &str, b: &str| if month(a, cv).is_some() { false } else if month(b, cv).is_some() { true } else { cv.day_first };
     match p[..] {
-        [y, b, c] if y.len() == 4 && sep == '-' => Some((series(year(y)?, num(b)?, num(c)?, f1904)?, Class::Date)),
+        [y, b, c] if y.len() == 4 && (sep == '-' || sep == '/' && cv.short_date.starts_with('y')) => Some((series(year(y)?, num(b)?, num(c)?, f1904)?, Class::Date)),
         [d, b, y] if day_first(d, b) => Some((series(year(y)?, m(b)?, num(d)?, f1904)?, Class::Date)),
         [b, d, y] => Some((series(year(y)?, m(b)?, num(d)?, f1904)?, Class::Date)),
         // «3/4» is a date; «3 4» is not.

@@ -1022,7 +1022,6 @@ el documento se ha cerrado	o documento foi fechado
 falta el nombre	falta o nome
 no hay carpeta de plantillas	não há pasta de modelos
 no se puede leer entero	não pode ser lido por completo
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	um ficheiro CSV não pode ser modelo: guarde-o primeiro como livro do Excel
 ya hay demasiadas con ese nombre	já existem demasiados com esse nome
 Plantillas	Modelos
 Carta formal	Carta formal
@@ -2065,6 +2064,10 @@ Italiano (Italia)	Italiano (Itália)
 Portugués (Portugal)	Português (Portugal)
 Portugués (Brasil)	Português (Brasil)
 Catalán (España)	Catalão (Espanha)
+Gallego (España)	Galego (Espanha)
+Euskera (España)	Basco (Espanha)
+Neerlandés (Países Bajos)	Neerlandês (Países Baixos)
+Polaco (Polonia)	Polaco (Polónia)
 Español (México)	Espanhol (México)
 Inglés (Australia)	Inglês (Austrália)
 Inglés (Canadá)	Inglês (Canadá)
@@ -2722,7 +2725,6 @@ Cerrar todo	Fechar tudo
 Enviar por correo…	Enviar por correio…
 Guardar todo	Guardar tudo
 Guardar una copia…	Guardar uma cópia…
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	A cópia de um CSV é outro CSV: para o passar a livro, use Guardar como
 Recargar	Recarregar
 Se pierden los cambios que no has guardado.	Perdem-se as alterações que não guardou.
 Todo guardado	Tudo guardado
@@ -3735,3 +3737,7 @@ Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	
 Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Imagens não marcadas: {}; ninguém verificou o que mostram
 Marcados: {}; puede quedar alguno más sin marcar	Marcados: {}; pode haver mais por marcar
 Sitios tapados: {}	Locais cobertos: {}
+Hojas elegidas	Folhas selecionadas
+Elegir todas las hojas	Selecionar todas as folhas
+Dejar de elegir varias hojas	Desmarcar as folhas
+{} hojas a la vez  ×	{} folhas ao mesmo tempo  ×

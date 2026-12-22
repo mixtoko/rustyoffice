@@ -58,6 +58,8 @@ enum What {
     All(Box<State>),
     /// Cells, and the tables of a sheet as they were: those that grew as they were typed in.
     Tables(Vec<Snapshot>, usize, Vec<crate::Table>),
+    /// The same on several sheets, in the order it was done.
+    Several(Vec<Step>),
 }
 pub(crate) type Memo = HashMap<(u16, String), u16>;
 type Restyler<'a> = &'a mut dyn FnMut(&mut Editor, &mut Workbook, u16, u32, u32) -> R<u16>;
@@ -74,6 +76,13 @@ pub(crate) struct Step {
 pub struct Editor {
     pub(crate) package: Package,
     pub(crate) csv: Option<csv::Origin>,
+    /// The CSV it was before being edited as a workbook.
+    from_csv: Option<csv::Origin>,
+    /// Every cell is new: none is in its part yet.
+    fresh: bool,
+    fresh_part: String,
+    /// Parts of the workbook made from a CSV.
+    plain_parts: usize,
     pub(crate) parts: Vec<String>,
     pub(crate) workbook_part: String,
     pub(crate) k: Vec<Changes>,
@@ -100,6 +109,8 @@ pub struct Editor {
     pub(crate) renaming: bool,
     /// Texts with several formats of the cells whose whole format is being changed.
     pub(crate) restyled: crate::rich::Restyled,
+    /// Steps that will be a single one are being made: none can be forgotten.
+    gathering: bool,
 }
 
 /// Maximum memory for undo.
@@ -159,7 +170,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, cut: vec![], renaming: false, restyled: Default::default() }
+        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -215,12 +226,19 @@ impl Editor {
     fn record(&mut self, what: What, focus: (usize, Range)) {
         let weight = match &what {
             What::Cells(v) | What::Tables(v, ..) => v.len() * std::mem::size_of::<Snapshot>() + 100,
+            What::Several(v) => v.iter().map(|p| p.weight).sum(),
             What::All(e) => e.workbook.sheets.iter().map(|h| h.cells.len() * 16 + h.texts.len() + h.formulas.len() * 40).sum::<usize>() + 1000,
         };
         self.done.push(Step { before: self.id, after: self.next, what, focus, weight });
         self.undone.clear();
         self.id = self.next;
         self.next += 1;
+        if self.gathering {
+            return;
+        }
+        self.forget_old_steps();
+    }
+    fn forget_old_steps(&mut self) {
         let mut total: usize = self.done.iter().map(|p| p.weight).sum();
         while self.done.len() > 1 && (total > MAX_WEIGHT || self.done.len() > 500) {
             total -= self.done.remove(0).weight;
@@ -265,10 +283,62 @@ impl Editor {
         (self.done, self.id) = (done, id);
         r
     }
+    /// The same change on several sheets, as one step. If one of them does not take it, none does.
+    /// Returns what the first one gives.
+    pub fn on_sheets<T>(&mut self, l: &mut Workbook, sheets: &[usize], f: &dyn Fn(&mut Editor, &mut Workbook, usize) -> R<T>) -> R<T> {
+        let [first, rest @ ..] = sheets else { return Err("la hoja ya no está".into()) };
+        if rest.is_empty() {
+            return f(self, l, *first);
+        }
+        let (done, undone, before) = (std::mem::take(&mut self.done), std::mem::take(&mut self.undone), self.id);
+        let nested = std::mem::replace(&mut self.gathering, true);
+        let mut r = f(self, l, *first);
+        for i in rest {
+            if r.is_err() {
+                break;
+            }
+            if let Err(e) = f(self, l, *i) {
+                r = Err(e);
+            }
+        }
+        self.gathering = nested;
+        if r.is_err() {
+            while self.undo(l, false).is_some() {}
+        }
+        let mut steps = std::mem::replace(&mut self.done, done);
+        if r.is_err() || steps.is_empty() {
+            (self.undone, self.id) = (undone, before);
+            return r;
+        }
+        self.undone.clear();
+        let (after, weight) = (self.id, steps.iter().map(|p| p.weight).sum());
+        let focus = steps.first().map_or((*first, Range::single(0, 0)), |p| p.focus);
+        self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight } });
+        self.forget_old_steps();
+        r
+    }
     /// Undoes or redoes. Returns where to look.
     pub fn undo(&mut self, l: &mut Workbook, redo: bool) -> Option<(usize, Range)> {
         let mut p = if redo { self.undone.pop()? } else { self.done.pop()? };
-        p.what = match p.what {
+        p.what = self.swap(l, p.what, redo);
+        self.id = if redo { p.after } else { p.before };
+        let focus = p.focus;
+        if redo { self.done.push(p) } else { self.undone.push(p) }
+        Some(focus)
+    }
+    /// Puts back what a step keeps. Returns what there was.
+    fn swap(&mut self, l: &mut Workbook, what: What, redo: bool) -> What {
+        match what {
+            What::Several(mut v) => {
+                if !redo {
+                    v.reverse();
+                }
+                let mut now: Vec<Step> = v.into_iter().map(|p| Step { what: self.swap(l, p.what, redo), ..p }).collect();
+                if !redo {
+                    now.reverse();
+                }
+                What::Several(now)
+            }
             What::Cells(v) => {
                 let now: Vec<Snapshot> = v.iter().map(|f| l.sheets[f.pos.0].snapshot(f.pos)).collect();
                 self.restore(l, v);
@@ -286,11 +356,7 @@ impl Editor {
                 self.restore(l, v);
                 What::Tables(now, i, old)
             }
-        };
-        self.id = if redo { p.after } else { p.before };
-        let focus = p.focus;
-        if redo { self.done.push(p) } else { self.undone.push(p) }
-        Some(focus)
+        }
     }
     fn restore(&mut self, l: &mut Workbook, v: Vec<Snapshot>) {
         self.wait_graph(l);
@@ -505,7 +571,7 @@ impl Editor {
     }
 
     /// Understands what the user typed. Also returns the format that suits it.
-    pub(crate) fn read(&self, l: &Workbook, i: usize, f: u32, c: u32, t: &str) -> R<(Content, Option<&'static str>)> {
+    pub(crate) fn read(&self, l: &Workbook, i: usize, f: u32, c: u32, t: &str) -> R<(Content, Option<std::borrow::Cow<'static, str>>)> {
         if t.chars().take(32_768).count() > 32_767 {
             return Err("Una celda admite como mucho 32.767 caracteres".into());
         }
@@ -526,8 +592,8 @@ impl Editor {
         if t.starts_with('=') && t.len() > 1 {
             let x = functions::from_local_with(t, &|n| l.defined(n))?;
             let x = crate::tables_edit::qualify(l, i, (f, c), x);
-            let date = functions::returns_date(&x);
-            return Ok((Self::typed_formula(l, i, f, c, x), date.filter(|_| fmt.is_general())));
+            let suits = (fmt.is_general() && !crate::inherit::is_days(l, i, &x)).then(|| functions::returns_date(&x).map(Into::into).or_else(|| crate::inherit::code(l, i, &x).map(Into::into))).flatten();
+            return Ok((Self::typed_formula(l, i, f, c, x), suits));
         }
         let s = t.trim();
         let cv = ooxml::regional::current();
@@ -563,7 +629,7 @@ impl Editor {
                 DateTime => "dd/mm/yyyy h:mm",
             };
             let v = if k == Number && fmt.is_percent() { v / 100. } else { v };
-            return Ok((Content::from_value(Value::Num(v)), (!code.is_empty() && fmt.is_general()).then_some(code)));
+            return Ok((Content::from_value(Value::Num(v)), (!code.is_empty() && fmt.is_general()).then_some(code.into())));
         }
         txt(t)
     }
@@ -581,7 +647,7 @@ impl Editor {
             let (x, fmt) = self.read(l, i, f, c, &t)?;
             let mut e = fmt.map(|k| self.derive(l, l.sheets[i].style(f, c), &Restyle::Format(k.into()))).transpose()?;
             if self.csv.is_some() {
-                e = Some(csv::is_number(&t) as u16);
+                e = Some(0);
             }
             r.push((f, c, Some(x), e));
         }
@@ -1222,6 +1288,14 @@ impl Editor {
     pub(crate) fn dump(&mut self, l: &Workbook) -> R<()> {
         self.package.refresh();
         self.sync_tables(l)?;
+        if std::mem::take(&mut self.fresh) {
+            // The first sheet is found by its part: it may have been moved.
+            let i = self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0);
+            let all = Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
+            for (f, c) in l.sheets[i].in_range(all) {
+                *self.k[i].cells.entry((f, c.col as u32)).or_default() |= CONTENT | STYLE;
+            }
+        }
         for i in 0..self.parts.len() {
             if self.k[i].empty() {
                 continue;
@@ -1250,7 +1324,7 @@ impl Editor {
     /// is only returned if the file is right.
     pub fn bytes_and<T>(&mut self, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<(Vec<u8>, T)> {
         if let Some(c) = &self.csv {
-            let b = c.write(l, &self.k[0]);
+            let b = c.write(l, 0);
             let t = then(&b);
             return Ok((b, t));
         }
@@ -1278,33 +1352,63 @@ impl Editor {
         };
         Ok((Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), t))
     }
-    /// Turns what was a CSV into Excel.
-    pub fn to_excel(&mut self, l: &mut Workbook) -> R<()> {
-        if self.csv.is_none() {
-            return Ok(());
+    /// The CSV it came from with the first sheet as it is now, if it came from one.
+    pub fn csv_bytes(&self, l: &Workbook) -> Option<Vec<u8>> {
+        let i = self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0);
+        self.csv.as_ref().or(self.from_csv.as_ref()).map(|c| c.write(l, i))
+    }
+    /// The CSV that is on disk, for a workbook that was one (a recovered copy).
+    pub fn set_csv(&mut self, b: Vec<u8>, tabs: bool) {
+        self.from_csv = Some(csv::Origin::new(b, tabs));
+    }
+    pub fn was_csv(&self) -> bool {
+        self.from_csv.is_some()
+    }
+    /// What a CSV of this workbook does not keep.
+    pub fn csv_losses(&self, l: &Workbook) -> Vec<&'static str> {
+        let mut v = vec![];
+        if l.sheets.len() > 1 {
+            v.push("un CSV solo guarda una hoja");
         }
+        if l.sheets.iter().any(|h| !h.formulas.is_empty()) {
+            v.push("las fórmulas se guardan como valores");
+        }
+        let dressed = |e: &crate::styles::Style| e.font != 0 || e.fill.is_some() || e.border != 0;
+        if self.package.names().count() > self.plain_parts || l.sheets.iter().any(|h| h.cells.iter().any(|c| c.style != 0 && dressed(l.styles.style(c.style)))) {
+            v.push("los formatos y los gráficos no se guardan");
+        }
+        v
+    }
+    /// Turns what was a CSV into a workbook, with everything that can be done in one. It counts as the same state:
+    /// with no changes before, it has none now.
+    pub fn to_excel(&mut self, l: &mut Workbook) -> R<()> {
+        let Some(origin) = self.csv.take() else { return Ok(()) };
         let mut q = crate::blank::template(&l.sheets[0].name);
         let mut n = Workbook::from_package(&mut q, &mut |_| {}).map_err(err)?;
         let mut e = Editor::from_package(q).map_err(err)?;
-        let h = &l.sheets[0];
-        let v: Vec<(u32, u32, Option<Content>, Option<u16>)> = (0..h.rows.len())
-            .flat_map(|k| h.row_range(k).iter().map(move |c| (h.rows[k].num, c)))
-            .map(|(f, c)| {
-                let t = l.raw(h, c);
-                // Only clear numbers: «00123» or a phone number stay as text.
-                let decimal = ooxml::regional::current().decimal;
-                let light = !(t.len() > 1 && t.starts_with('0') && t[1..].chars().next() != Some(decimal)) && t.len() < 16;
-                let x = input::number(t, 0., false).filter(|x| light && matches!(x.1, input::Class::Number)).map_or_else(|| Value::Txt(t.into()), |x| Value::Num(x.0));
-                (f, c.col as u32, Some(Content::from_value(x)), None)
-            })
-            .collect();
-        e.change_unrecorded(&mut n, vec![(0, v)])?;
-        Arc::make_mut(&mut n.sheets[0]).width = h.width.clone();
+        let mut styles = vec![0u16];
+        for i in 1..l.styles.count() {
+            let code = l.styles.format(i as u16).code().to_string();
+            styles.push(e.derive(&mut n, 0, &Restyle::Format(code))?);
+        }
+        let mut h = std::mem::take(&mut l.sheets[0]);
+        {
+            let h = Arc::make_mut(&mut h);
+            h.warnings.clear();
+            for c in &mut h.cells {
+                c.style = styles.get(c.style as usize).copied().unwrap_or(0);
+            }
+            h.print = n.sheets[0].print.clone();
+        }
         for (a, b, w) in h.width.list() {
             e.k[0].cols.push((a, b - 1, Some(w), None));
         }
-        e.next = self.next + 1;
-        e.id = self.next;
+        n.sheets[0] = h;
+        e.fresh = true;
+        e.fresh_part = e.parts[0].clone();
+        e.plain_parts = e.package.names().count();
+        (e.id, e.next, e.saved) = (self.id, self.next, self.saved);
+        e.from_csv = Some(origin);
         *self = e;
         *l = n;
         Ok(())

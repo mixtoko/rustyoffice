@@ -997,6 +997,24 @@ fn what_the_view_shows() {
     e.show_in_view(&mut l, 0, Shows::Gridlines, false).unwrap();
     assert_eq!(round(&mut e, &l), (false, false, false));
 }
+/// The border of a merged range goes all around it, although only its first cell has it.
+#[test]
+fn merged_ranges_keep_their_border() {
+    use spreadsheet::{edit::Editor, BorderSide, Range, Restyle, styles::Stroke};
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let r = Range::read("B2:D3").unwrap();
+    e.write(&mut l, 0, vec![(1, 1, "x".into())]).unwrap();
+    e.merge(&mut l, 0, r).unwrap();
+    e.style(&mut l, 0, r, &|_, _| [BorderSide::Left, BorderSide::Right, BorderSide::Up, BorderSide::Down].map(|s| Restyle::Border(s, Some((Stroke::Thin, 0)))).to_vec()).unwrap();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    let h = &m.sheets[0];
+    for (f, c) in (r.f0..=r.f1).flat_map(|f| (r.c0..=r.c1).map(move |c| (f, c))) {
+        assert!(h.style(f, c) != 0 && m.styles.style(h.style(f, c)).border == m.styles.style(h.style(1, 1)).border, "{f} {c}");
+    }
+}
 #[test]
 fn right_to_left_sheet_survives_ods() {
     let mut q = Package::from_bytes(xlsx()).unwrap();
@@ -1044,4 +1062,21 @@ fn letters_of_a_part_survive_ods() {
     let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
     let back = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
     assert_eq!(seen(&back), want);
+}
+
+#[test]
+fn many_styles_of_cells_and_of_parts_are_cheap() {
+    let n = 40_000u32;
+    let color = |i: u32| format!("#{:06x}", i * 97 + 1);
+    let (mut auto, mut rows) = (String::new(), String::new());
+    for i in 0..n {
+        auto.push_str(&format!("<style:style style:name=\"c{i}\" style:family=\"table-cell\"><style:table-cell-properties fo:background-color=\"{0}\"/></style:style><style:style style:name=\"t{i}\" style:family=\"text\"><style:text-properties fo:color=\"{0}\"/></style:style>", color(i)));
+        rows.push_str(&format!("<table:table-row><table:table-cell table:style-name=\"c{i}\" office:value-type=\"string\"><text:p>a<text:span text:style-name=\"t{i}\">b</text:span></text:p></table:table-cell></table:table-row>"));
+    }
+    let b = ods(&auto, &format!("<table:table table:name=\"H\">{rows}</table:table>"), "", "");
+    let t = testdir::CpuTimer::start();
+    let l = workbook(&to_xlsx(&b).unwrap().bytes);
+    assert!(t.elapsed().as_secs() < 6, "{:?}", t.elapsed());
+    let x = l.sheets[0].cell(n - 1, 0).unwrap();
+    assert_eq!(l.rich_runs(x).unwrap()[1].font.color, Some((n - 1) * 97 + 1));
 }

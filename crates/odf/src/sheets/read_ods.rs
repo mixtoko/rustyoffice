@@ -134,6 +134,8 @@ struct Ods {
     sst: Sst,
     x: XlsxStyles,
     xf_cache: Map<u32>,
+    /// A cell style that has each format.
+    xf_names: HashMap<u32, String>,
     dxf_cache: HashMap<String, u32>,
     /// Format of the cell being read, and the letters of each part seen: style of the part and of its cell.
     cell_xf: u32,
@@ -234,8 +236,8 @@ impl XlsxStyles {
             b'b' => &mut self.borders,
             _ => &mut self.xfs,
         };
-        // The default fills and borders are already there.
-        if let Some(i) = v.iter().position(|x| *x == s) {
+        // The default ones are already there, the first; the rest are in `idx`.
+        if let Some(i) = v.iter().take(8).position(|x| *x == s) {
             self.idx.insert(k, i as u32);
             return i as u32;
         }
@@ -455,6 +457,8 @@ struct ReadState {
     n: usize,
     /// Empty formatted cells waiting to know whether something comes after them.
     gaps: Vec<(u32, u32, u32)>,
+    /// Merged ranges that reach the current row, with the style of their first cell.
+    spans: Vec<((u32, u32, u32, u32), u32)>,
     /// Empty formatted rows waiting.
     pending_items: Vec<(u32, u32, RowFormat)>,
     /// Validation per cell already written: (name, row, c0, c1).
@@ -1123,6 +1127,7 @@ impl Ods {
             xf.push_str("</xf>");
         }
         let i = self.x.intern(b'x', xf);
+        self.xf_names.entry(i).or_insert_with(|| name.to_string());
         self.xf_cache.insert(name.to_string(), i);
         i
     }
@@ -1174,7 +1179,7 @@ impl Ods {
         if own.p.is_empty() {
             return None;
         }
-        let cell = self.xf_cache.iter().find(|x| *x.1 == self.cell_xf).map_or("Default", |x| x.0.as_str());
+        let cell = self.xf_names.get(&self.cell_xf).map_or("Default", |x| x.as_str());
         let mut p = self.props(cell, true);
         if own.get("font-name").is_some() || own.get("font-family").is_some() {
             p.p.remove("font-name");
@@ -1366,6 +1371,7 @@ impl Ods {
         fmt.xf = row_xf.filter(|x| *x != 0);
         st.n = 0;
         st.gaps.clear();
+        st.spans.retain(|x| x.0.2 >= st.row);
         let mut col = 0u32;
         let mut max_col = 0u32;
         let mut row_validations: Vec<(String, u32, u32)> = vec![];
@@ -1386,6 +1392,10 @@ impl Ods {
                         if covered {
                             for m in std::mem::take(&mut st.content.frames) {
                                 self.frame(h, &m, Some((st.row, col)));
+                            }
+                            // The border of a merged range is that of its first cell, all around.
+                            if let Some(x) = st.spans.iter().find(|x| st.row <= x.0.2 && (x.0.1..=x.0.3).contains(&col)).map(|x| x.1) {
+                                st.gaps.push((col, n, x));
                             }
                         }
                         let a = &st.attr;
@@ -1438,6 +1448,9 @@ impl Ods {
                     let merged_at = a.cspan > 1 || a.rspan > 1;
                     let highlighted = any || merged_at || !a.validation.is_empty();
                     let xf = own_xf.unwrap_or_else(|| Self::column_xf(h, col));
+                    if merged_at && xf != 0 && a.rspan <= 1000 && a.cspan <= 256 && st.spans.len() < 1000 {
+                        st.spans.push(((row, col, row.saturating_add(a.rspan - 1), col.saturating_add(a.cspan - 1)), xf));
+                    }
                     if highlighted {
                         // The earlier empty formatted cells now have something after them: they are written.
                         for (c0, k, x) in std::mem::take(&mut st.gaps) {

@@ -2,6 +2,7 @@
 mod file;
 mod help;
 mod bar;
+mod note;
 mod picker;
 mod keys;
 mod letters;
@@ -39,6 +40,7 @@ mod arrays;
 mod equation;
 mod sheet;
 mod rich_text;
+mod sheet_group;
 mod slicers;
 mod console;
 mod slides;
@@ -1169,7 +1171,7 @@ impl App {
         }
         self.paint_merge(&mut o, aw, ah, t);
         if self.query.is_some() {
-            self.find_box(&mut o, aw, y, t);
+            self.find_box(&mut o, aw, self.content[1], t);
         }
         if self.show_warnings {
             self.warnings_list(&mut o, aw, ah, t);
@@ -1347,7 +1349,7 @@ impl App {
             } else {
                 x += self.button(o, "Ver con LibreOffice", x, y, h, Action::Libreoffice, t) + 8.;
                 if let Some(s) = note {
-                    self.clipped(o, &crate::lang::message(&s), x, y + h / 2., (end - x - 130.).max(0.), SIZE, t.muted);
+                    self.paint_note(o, &crate::lang::message(&s), [x, y, (end - x - 130.).max(0.), h], t);
                 }
             }
         }
@@ -1512,7 +1514,7 @@ impl App {
         right -= 10.;
         let count = self.writer_count().map(|c| format!("     {c}")).unwrap_or_default();
         let word = match self.view() {
-            Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.current_page() + 1, v.pages.len()) } + &count),
+            Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.shown_page() + 1, v.pages.len()) } + &count),
             Some(View::Slides(v)) if v.in_master() => v.master_status(),
             Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) } + &v.place_status()),
             _ => None,
@@ -1538,8 +1540,10 @@ impl App {
             }
         }
         // Sheet tabs.
+        right -= self.paint_group(o, right, y, t);
         let Some(View::Sheet(v)) = self.view() else { return };
         let idx = v.idx;
+        let group: Vec<usize> = if v.grouped() > 0 { v.chosen_sheets() } else { vec![] };
         let sheets: Vec<(usize, String, Option<u32>)> =
             v.workbook.sheets.iter().enumerate().filter(|h| !h.1.hidden).map(|(i, h)| (i, h.name.clone(), h.tab_color)).collect();
         let widths: Vec<f32> = sheets.iter().map(|h| (self.raw_width(&h.1, SIZE, false) + 20.).min(260.)).collect();
@@ -1567,10 +1571,11 @@ impl App {
             }
             let bbox = [x, y + 1., w.min((right - x).max(20.)), FOOTER_HEIGHT - 2.];
             let over = inside(bbox, self.mouse.0, self.mouse.1);
-            if *i == idx || over {
-                o.push(Command::Rect { x, y: bbox[1], w: bbox[2], h: bbox[3], color: if *i == idx { t.field } else { t.over } });
+            let chosen = *i == idx || group.contains(i);
+            if chosen || over {
+                o.push(Command::Rect { x, y: bbox[1], w: bbox[2], h: bbox[3], color: if chosen { t.field } else { t.over } });
             }
-            if let Some(c) = c.or((*i == idx).then_some(t.accent)) {
+            if let Some(c) = c.filter(|_| group.is_empty() || !chosen).or(chosen.then_some(t.accent)) {
                 o.push(Command::Rect { x, y: y + FOOTER_HEIGHT - 3., w: bbox[2], h: 3., color: c });
             }
             match self.sheet_name.as_ref().filter(|n| n.0 == *i).map(|n| n.1.clone()) {
@@ -2229,6 +2234,11 @@ impl App {
             self.dnd = Drag::TextField(c);
             return None;
         }
+        if let Some(Action::Sheet(i)) = a {
+            if self.press_tab(i, m) {
+                return None;
+            }
+        }
         if let Some((i, _)) = self.sheet_name {
             if a != Some(Action::RenameSheet(i)) {
                 self.confirm_name();
@@ -2445,6 +2455,10 @@ impl App {
                 v.extend([rule(), op("Eliminar hoja", "", Action::RemoveSheet(i))]);
                 self.open_menu(x, y, v);
             }
+            // A comment in the margin has the same menu with either button.
+            Some(a @ Action::Writer(writer::Extra::Balloon(_))) => {
+                self.make(a);
+            }
             None if inside(self.content, x, y) => {
                 if !self.object_menu(x, y) && !self.word_menu(x, y) {
                     self.content_menu(x, y)
@@ -2549,7 +2563,7 @@ impl App {
     }
     /// In a spreadsheet, the numeric keypad's comma is the decimal separator.
     pub fn decimal_comma(&self) -> bool {
-        self.focus.is_none() && matches!(self.view(), Some(View::Sheet(v)) if !v.workbook.csv)
+        self.focus.is_none() && matches!(self.view(), Some(View::Sheet(_)))
     }
 
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
@@ -2790,10 +2804,10 @@ impl App {
                 Key::Right => v.move_to(0, 1, m.shift, m.ctrl),
                 Key::Up => v.move_to(-1, 0, m.shift, m.ctrl),
                 Key::Down => v.move_to(1, 0, m.shift, m.ctrl),
-                Key::Enter => v.move_to(if m.shift { -1 } else { 1 }, 0, false, false),
-                Key::Tab => v.move_to(0, if m.shift { -1 } else { 1 }, false, false),
+                Key::Enter | Key::Tab => v.advance(k == Key::Enter, m.shift),
                 Key::PageUp | Key::PageDown if m.ctrl => {
-                    v.adjacent_sheet(if k == Key::PageDown { 1 } else { -1 });
+                    let d = if k == Key::PageDown { 1 } else { -1 };
+                    if m.shift { v.more_sheets(d) } else { v.adjacent_sheet(d) }
                     v.marks.clear();
                     other_sheet = true;
                 }

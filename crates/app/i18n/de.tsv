@@ -1022,7 +1022,6 @@ el documento se ha cerrado	das Dokument wurde geschlossen
 falta el nombre	der Name fehlt
 no hay carpeta de plantillas	es gibt keinen Ordner für Dokumentvorlagen
 no se puede leer entero	es kann nicht vollständig gelesen werden
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	eine CSV-Datei kann keine Dokumentvorlage sein: Speichern Sie sie zuerst als Excel-Arbeitsmappe
 ya hay demasiadas con ese nombre	es gibt bereits zu viele mit diesem Namen
 Plantillas	Dokumentvorlagen
 Carta formal	Förmlicher Brief
@@ -2065,6 +2064,10 @@ Italiano (Italia)	Italienisch (Italien)
 Portugués (Portugal)	Portugiesisch (Portugal)
 Portugués (Brasil)	Portugiesisch (Brasilien)
 Catalán (España)	Katalanisch (Spanien)
+Gallego (España)	Galizisch (Spanien)
+Euskera (España)	Baskisch (Spanien)
+Neerlandés (Países Bajos)	Niederländisch (Niederlande)
+Polaco (Polonia)	Polnisch (Polen)
 Español (México)	Spanisch (Mexiko)
 Inglés (Australia)	Englisch (Australien)
 Inglés (Canadá)	Englisch (Kanada)
@@ -2722,7 +2725,6 @@ Cerrar todo	Alle schließen
 Enviar por correo…	Per E-Mail senden…
 Guardar todo	Alle speichern
 Guardar una copia…	Kopie speichern…
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	Die Kopie einer CSV ist wieder eine CSV: Für eine Arbeitsmappe verwenden Sie Speichern unter
 Recargar	Neu laden
 Se pierden los cambios que no has guardado.	Nicht gespeicherte Änderungen gehen verloren.
 Todo guardado	Alles gespeichert
@@ -3735,3 +3737,7 @@ Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	
 Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Nicht markierte Bilder: {}; niemand hat geprüft, was darauf zu sehen ist
 Marcados: {}; puede quedar alguno más sin marcar	Markiert: {}; es können weitere unmarkiert geblieben sein
 Sitios tapados: {}	Abgedeckte Stellen: {}
+Hojas elegidas	Ausgewählte Tabellen
+Elegir todas las hojas	Alle Tabellen auswählen
+Dejar de elegir varias hojas	Tabellenauswahl aufheben
+{} hojas a la vez  ×	{} Tabellen gleichzeitig  ×
