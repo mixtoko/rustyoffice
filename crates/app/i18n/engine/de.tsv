@@ -1004,3 +1004,5 @@ Un campo agrupado no tiene ninguna fecha ni número	Ein gruppiertes Feld enthäl
 Un campo agrupado por fechas tiene números que no son fechas	Ein nach Datum gruppiertes Feld enthält Zahlen, die keine Datumswerte sind
 Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Ein gruppiertes Feld enthält Texte oder Fehler zwischen seinen Datumswerten oder Zahlen: Korrigieren Sie sie oder heben Sie die Gruppierung auf
 tiene unos grupos que no se entienden	sie enthält Gruppen, die nicht verständlich sind
+no se ha podido leer el diccionario personal	das persönliche Wörterbuch konnte nicht gelesen werden
+el diccionario personal está lleno	das persönliche Wörterbuch ist voll

@@ -18,7 +18,7 @@ pub fn clean(part: &[u8]) -> Option<Vec<u8>> {
     if part.len() > MAX_XML {
         return None;
     }
-    let mut a = Tree::read(part).ok()?;
+    let mut a = Tree::read(part).ok().filter(Tree::is_well_formed)?;
     if !a.root.is("chartSpace") || a.root.child("chart")?.child("plotArea").is_none() {
         return None;
     }

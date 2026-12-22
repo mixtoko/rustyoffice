@@ -1005,3 +1005,5 @@ Un campo agrupado no tiene ninguna fecha ni número	A grouped field has no dates
 Un campo agrupado por fechas tiene números que no son fechas	A field grouped by dates has numbers that are not dates
 Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	A grouped field has texts or errors among its dates or numbers: correct them or ungroup it
 tiene unos grupos que no se entienden	it has groups that cannot be understood
+no se ha podido leer el diccionario personal	the personal dictionary could not be read
+el diccionario personal está lleno	the personal dictionary is full

@@ -1004,3 +1004,5 @@ Un campo agrupado no tiene ninguna fecha ni número	Un champ groupé ne contient
 Un campo agrupado por fechas tiene números que no son fechas	Un champ groupé par dates contient des nombres qui ne sont pas des dates
 Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Un champ groupé contient des textes ou des erreurs parmi ses dates ou nombres : corrigez-les ou dissociez-le
 tiene unos grupos que no se entienden	il contient des groupes incompréhensibles
+no se ha podido leer el diccionario personal	le dictionnaire personnel n'a pas pu être lu
+el diccionario personal está lleno	le dictionnaire personnel est plein

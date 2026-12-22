@@ -691,3 +691,43 @@ fn a_wide_sheet_is_fitted_from_the_dialog() {
     assert!(p.fit.is_none() && p.paper.0 < p.paper.1);
     let _ = std::fs::remove_dir_all(cups);
 }
+
+#[test]
+fn a_drawing_on_several_sheets() {
+    let mut b = Bench::new();
+    b.app.new_drawing();
+    b.paint();
+    let (cups, prog) = fake_programs("poster-lp", "Laser\\n", "Laser");
+    b.app.imp.programs = prog;
+    b.app.make(Action::Print);
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.printers.is_some()));
+    assert_eq!(dialog(&b).paper_sheets(), 1);
+    go_to(&mut b, Row::PerSheet);
+    key(&mut b, Key::Right, false, None);
+    go_to(&mut b, Row::Poster);
+    assert!(!dialog(&b).rows.contains(&Row::Overlap));
+    key(&mut b, Key::Right, false, None);
+    key(&mut b, Key::Right, false, None);
+    // Two across and two down, with the row of the overlap just below.
+    let d = dialog(&b);
+    assert_eq!((d.poster.map(|p| (p.wide, p.marks)), d.per_sheet, d.paper_sheets(), d.row()), (Some((2, true)), 1, 4, Row::Poster));
+    b.paint();
+    key(&mut b, Key::Down, false, None);
+    assert_eq!(dialog(&b).row(), Row::Overlap);
+    key(&mut b, Key::Char(' '), false, Some(" "));
+    key(&mut b, Key::Right, false, None);
+    assert_eq!(dialog(&b).poster.map(|p| (p.overlap, p.marks)), Some((15, false)));
+    b.paint();
+    key(&mut b, Key::Enter, false, None);
+    until(&mut b, |a| a.tabs[0].conversion.is_none());
+    assert_eq!(pdf_pages(&std::fs::read(cups.join("ultimo.pdf")).unwrap()), 4);
+    // Several pages per sheet take it away.
+    b.app.make(Action::Print);
+    go_to(&mut b, Row::Poster);
+    key(&mut b, Key::Right, false, None);
+    go_to(&mut b, Row::PerSheet);
+    key(&mut b, Key::Right, false, None);
+    assert!(dialog(&b).poster.is_none() && !dialog(&b).rows.contains(&Row::Overlap));
+    key(&mut b, Key::Esc, false, None);
+    let _ = std::fs::remove_dir_all(cups);
+}
