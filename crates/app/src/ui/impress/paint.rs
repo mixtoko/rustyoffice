@@ -174,8 +174,8 @@ impl SlidesView {
         }
         // Sample text of empty placeholders, except where text is being typed.
         let type_text = self.text.as_ref().map(|t| t.shape);
-        for fv in self.shapes() {
-            if !fv.track.is_empty() && Some(fv.id) != type_text {
+        for (k, fv) in self.shapes().iter().enumerate() {
+            if !fv.track.is_empty() && Some(fv.id) != type_text && !covered(&self.shapes()[k..]) {
                 let dd = if self.sel.contains(&fv.id) { d } else { (0., 0.) };
                 painter.paint(l, &fv.track, ke, x0 + dd.0 * ke, y0 + dd.1 * ke);
             }
@@ -555,5 +555,28 @@ impl App {
                 }
             }
         }
+    }
+}
+
+/// Whether the first shape has another in front over its middle, a picture put on an empty
+/// placeholder for example: its prompt would be read through it.
+fn covered(v: &[ShapeView]) -> bool {
+    let Some((f, rest)) = v.split_first() else { return false };
+    let [x, y, w, h] = f.bbox;
+    let (cx, cy) = (x + w / 2., y + h / 2.);
+    rest.iter().any(|g| !g.line && g.track.is_empty() && cx > g.bbox[0] && cx < g.bbox[0] + g.bbox[2] && cy > g.bbox[1] && cy < g.bbox[1] + g.bbox[3])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn prompts_do_not_show_through_what_covers_them() {
+        let f = |bbox, line| ShapeView { bbox, line, ..Default::default() };
+        let hole = f([0., 0., 100., 100.], false);
+        assert!(covered(&[hole.clone(), f([20., 20., 60., 60.], false)]));
+        assert!(!covered(&[hole.clone(), f([60., 60., 60., 60.], false)]));
+        assert!(!covered(&[hole.clone(), f([0., 0., 100., 100.], true)]));
+        assert!(!covered(&[hole]));
     }
 }

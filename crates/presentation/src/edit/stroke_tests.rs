@@ -86,6 +86,30 @@ fn connectors_follow_their_shapes() {
 }
 
 #[test]
+fn a_side_chosen_by_hand_is_kept() {
+    let mut e = Editor::blank_drawing();
+    let a = e.insert_geometry(0, "Rectángulo", "rect", [400., 50., 100., 50.]).unwrap();
+    let b = e.insert_geometry(0, "Rectángulo", "rect", [50., 200., 100., 50.]).unwrap();
+    let u = |shape, position| Some(Union { shape, position });
+    // A branch of an organization chart: from the bottom to the top, though the sides are nearer.
+    let v = [u(a, 2 + glue::FIXED), u(b, glue::FIXED)];
+    let c = e.insertar_conector(0, (0., 0.), (1., 1.), ["none", "none"], v, Default::default()).unwrap();
+    assert_eq!(e.joins(0, c), v);
+    e.set_boxes(0, &[(b, [700., 220., 100., 50.])]).unwrap();
+    let [p, q] = ends(&mut e, 0, c);
+    assert!(near(p, (450., 100.)) && near(q, (750., 220.)), "{p:?} {q:?}");
+    // Written on, and in the file.
+    e.write(0, c, 0, BodyPos::default(), BodyPos::default(), "x", &[]).unwrap();
+    assert_eq!(e.joins(0, c), v);
+    let s = xml(&mut e, 0);
+    assert!(s.contains("sides=\"1,1\"") && !s.contains("joins="), "{s}");
+    // One end is let choose again.
+    e.set_ends(0, c, (450., 100.), (750., 220.), [v[0], u(b, 0)]).unwrap();
+    e.set_boxes(0, &[(b, [700., 40., 100., 50.])]).unwrap();
+    assert_eq!(e.joins(0, c), [v[0], u(b, 1)]);
+}
+
+#[test]
 fn open_and_closed_freeforms() {
     let mut e = Editor::blank_drawing();
     let mut f = Fonts::default();

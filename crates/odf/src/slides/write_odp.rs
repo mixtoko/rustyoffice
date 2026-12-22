@@ -1052,6 +1052,10 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 _ => ("draw:connector", " draw:type=\"standard\""),
             };
             let mut refs = super::connectors::skew(f).filter(|_| tag == "draw:connector").map_or(String::new(), |k| format!(" draw:line-skew=\"{}\"", cm(k)));
+            // Which sides were chosen by hand: ODF always says the side.
+            if let Some(v) = super::extras::get(&f.extras, "sides").filter(|_| f.link.is_some() && tag == "draw:connector") {
+                let _ = write!(refs, " ro:sides=\"{}\"", xml_escape(v));
+            }
             if let Some(e) = &f.link {
                 for (k, l) in [("start", e.begin), ("end", e.end)] {
                     if let Some((id, idx)) = l.filter(|x| ctx.alive.contains(&x.0)) {

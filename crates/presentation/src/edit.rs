@@ -42,7 +42,7 @@ use crate::NotesPage;
 pub(crate) use insert::date_field;
 pub use insert::{AlbumPicture, TextField};
 pub(crate) use glue::points as glue_points;
-pub use glue::{glue_site, Guide};
+pub use glue::{glue_site, Guide, FIXED};
 mod transfer;
 mod ink;
 mod resize;
