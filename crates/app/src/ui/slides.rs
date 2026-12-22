@@ -569,7 +569,7 @@ impl App {
         let now = Instant::now();
         let clock = p.with_console().then(|| p.console.next_tick(now));
         let cursor = (!self.show_cursor_hidden() && p.menu.is_none() && p.extra.question.is_none() && p.extra.ink.tool.is_none() && (p.separate || !p.console.visible)).then(|| p.moved_at + CURSOR_IDLE);
-        let clip = p.media.next();
+        let clip = p.media.next().into_iter().chain(p.sound.next()).min();
         let only = p.arrival.and_then(|(_, t, d)| Some(t + d?));
         [clock, cursor, only, clip, p.extra.next_tick()].into_iter().flatten().min()
     }
