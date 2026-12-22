@@ -284,7 +284,6 @@ impl App {
                 self.paint_styles(o, c, t);
             }
         }
-        self.paint_layout_dialog(o, aw, ah, t);
     }
     /// Header of a side panel, with its close button.
     fn panel_header(&mut self, o: &mut Vec<Command>, c: Rect, title: &str, close: Am, t: &Theme) {

@@ -4,6 +4,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+## [0.4.2-alpha] - 2026-12-22
+
+### Fixed
+- LibreOffice could not open an ODS file with shapes (rectangles, arrows, text boxes…) saved by RustyCalc, also when the file was
+  its own. Opening such a file in this version and saving it again repairs it. 0.3.0, 0.4.0 and 0.4.1 have this problem.
+- In RustyWriter the ruler covered what the buttons of the toolbar say when the mouse is over them; the same help in panels and
+  in the list of recent files was drawn behind them.
+
 ## [0.4.1-alpha] - 2026-12-22
 
 ### Fixed
@@ -408,6 +416,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.4.2-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.2-alpha
 [0.4.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.1-alpha
 [0.4.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.0-alpha
 [0.3.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.3.0-alpha

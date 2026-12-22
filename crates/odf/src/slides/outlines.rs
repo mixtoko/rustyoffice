@@ -20,15 +20,7 @@ pub(crate) fn to_odf(sp: &Node, (w, h): (f64, f64), (fh, fv): (bool, bool)) -> S
     };
     let mut s = Shape::fresh(kind);
     s.bbox = Rect { w: emu(w), h: emu(h), fh, fv, ..Default::default() };
-    // Where the text goes: LibreOffice takes the place of its own shapes, in their units.
-    let k = match &s.kind {
-        Kind::Geom { prst, .. } if prst == "ellipse" => 0.1464,
-        Kind::Geom { prst, .. } if prst == "diamond" => 0.25,
-        _ => 0.,
-    };
-    let at = |v: f64| (v / 72. * 2540.).round();
-    let area = format!("<draw:enhanced-geometry draw:text-areas=\"{} {} {} {}\"", at(w * k), at(h * k), at(w * (1. - k)), at(h * (1. - k)));
-    super::write_odp::odf_geometry(&s).replacen("<draw:enhanced-geometry", &area, 1)
+    super::write_odp::odf_geometry(&s)
 }
 fn dml(k: &Kind) -> String {
     let mut x = Xml::default();
