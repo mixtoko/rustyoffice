@@ -52,6 +52,13 @@ const MAX_PAGE_SEGS: usize = 2_000_000;
 const MAX_PAGE_MADE: usize = 240_000;
 pub const MAX_MADE: usize = 600_000;
 const SHARED_SEG: usize = 6;
+/// Points of height of the sides of those that count as one more: drawing a path takes what its
+/// sides cross, and those of a clip with many are short but in files made on purpose. The first
+/// ones are free, for the clips that are a box.
+const TALL_SEG: usize = 20;
+const FREE_TALL: f64 = 3000.;
+/// Things left out of a page for that from which no more are cut by a path.
+const MAX_REFUSED: usize = 64;
 const PLAIN: &str = "gradients become plain colours";
 const CLIP: &str = "clipping is not exact";
 
@@ -205,6 +212,7 @@ pub struct Interp<'a> {
     /// Segments of the items, and what `MAX_PAGE_MADE` counts.
     segs: usize,
     made: usize,
+    refused: usize,
     text: usize,
     glyphs: Vec<Glyph>,
     pub warnings: Vec<&'static str>,
@@ -214,6 +222,29 @@ pub struct Interp<'a> {
     base: M,
     /// Patterns being drawn, one inside another.
     tiles: usize,
+}
+
+/// How much the sides of a path go up and down.
+fn height(segs: &[Seg]) -> f64 {
+    let (mut at, mut start, mut sum) = (0f64, 0f64, 0f64);
+    for s in segs {
+        let y = match *s {
+            Seg::M(_, y) => {
+                (at, start) = (y, y);
+                y
+            }
+            Seg::L(_, y) | Seg::C(.., y) => y,
+            Seg::Z => start,
+        };
+        sum += (y - at).abs();
+        at = y;
+    }
+    sum
+}
+
+/// What that counts as segments (`TALL_SEG`), but for what there was before.
+fn tall(segs: &[Seg], before: f64) -> usize {
+    ((height(segs) - before - FREE_TALL).max(0.) as usize / TALL_SEG).min(MAX_PAGE_MADE + 1)
 }
 
 pub fn bbox_of(segs: &[Seg]) -> Option<[f64; 4]> {
@@ -300,6 +331,7 @@ impl<'a> Interp<'a> {
             ops: 0,
             segs: 0,
             made: 0,
+            refused: 0,
             text: 0,
             glyphs: vec![],
             warnings: vec![],
@@ -316,8 +348,10 @@ impl<'a> Interp<'a> {
             Item::Text(_) => None,
         };
         let n = segs.map_or(0, |s| s.len());
-        if segs.is_some_and(|s| Rc::strong_count(s) > 1) && !self.make(n, SHARED_SEG) {
-            return;
+        if let Some(s) = segs.filter(|s| Rc::strong_count(s) > 1) {
+            if !self.make(n, (n * SHARED_SEG).saturating_add(tall(s, 0.))) {
+                return;
+            }
         }
         if self.items.len() < MAX_ITEMS && self.segs + n <= MAX_PAGE_SEGS {
             self.segs += n;
@@ -327,19 +361,25 @@ impl<'a> Interp<'a> {
         }
     }
 
-    /// Counts segments that come out of a clip; `false` if they are too many.
-    fn make(&mut self, n: usize, each: usize) -> bool {
+    /// Counts segments that come out of a clip, as `page` in this one; `false` if they are too many.
+    fn make(&mut self, n: usize, page: usize) -> bool {
         let mut e = self.embed.borrow_mut();
-        let ok = self.made + n * each <= MAX_PAGE_MADE && e.clipped + n <= MAX_MADE;
+        let ok = self.made + page <= MAX_PAGE_MADE && e.clipped + n <= MAX_MADE;
         if ok {
-            self.made += n * each;
+            self.made += page;
             e.clipped += n;
         }
         drop(e);
         if !ok {
+            self.refused += 1;
             self.warn("too many objects");
         }
         ok
+    }
+
+    /// Nothing else is painted through a path in this page.
+    fn over(&self) -> bool {
+        self.refused >= MAX_REFUSED && self.st.region.is_some()
     }
 
     fn warn(&mut self, w: &'static str) {
@@ -490,6 +530,7 @@ impl<'a> Interp<'a> {
     }
 
     fn paint(&mut self, fill: bool, stroke: bool, close: bool, depth: usize) {
+        let (fill, stroke) = if self.over() { (false, false) } else { (fill, stroke) };
         if close {
             self.add_point(Seg::Z);
         }
@@ -561,8 +602,11 @@ impl<'a> Interp<'a> {
             Cut::Nothing => return None,
         };
         // More than there was: the clip itself, if it is, is counted when it is painted.
-        let more = if Rc::strong_count(&p) > 1 { 0 } else { p.len().saturating_sub(whole.len() + 16) };
-        (!p.is_empty() && self.make(more, 1)).then_some(p)
+        if Rc::strong_count(&p) > 1 {
+            return Some(p);
+        }
+        let more = p.len().saturating_sub(whole.len() + 16);
+        (!p.is_empty() && self.make(more, more.saturating_add(tall(&p, height(whole))))).then_some(p)
     }
 
     /// Fills a path already cut, with the colour or the pattern there is.
@@ -806,7 +850,7 @@ impl<'a> Interp<'a> {
                 let Some(sh) = self.res_with(res, b"Shading", name, |s| Shade::load(f, s, own, &m).ok_or_else(|| shading_color(f, s, own))) else { return };
                 let Some(c) = self.st.clip else { return };
                 let c = intersect(c, self.page);
-                if c[0] >= c[2] || c[1] >= c[3] {
+                if self.over() || c[0] >= c[2] || c[1] >= c[3] {
                     return;
                 }
                 // What shows, filled with it.
@@ -1040,7 +1084,7 @@ impl<'a> Interp<'a> {
         let m = self.st.ctm;
         let corners = [apply(&m, 0., 0.), apply(&m, 1., 0.), apply(&m, 0., 1.), apply(&m, 1., 1.)];
         let b = [corners.iter().map(|q| q.0).fold(f64::MAX, f64::min), corners.iter().map(|q| q.1).fold(f64::MAX, f64::min), corners.iter().map(|q| q.0).fold(f64::MIN, f64::max), corners.iter().map(|q| q.1).fold(f64::MIN, f64::max)];
-        if !b.iter().all(|v| v.is_finite()) || !overlaps(b, self.page) || self.st.clip.is_some_and(|c| !overlaps(b, c)) {
+        if self.over() || !b.iter().all(|v| v.is_finite()) || !overlaps(b, self.page) || self.st.clip.is_some_and(|c| !overlaps(b, c)) {
             return;
         }
         let mut clip = self.st.clip.map(|c| intersect(c, b));

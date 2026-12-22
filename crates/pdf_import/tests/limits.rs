@@ -49,6 +49,7 @@ fn small_files_ask_for_little() {
         ("dictionaries that keep their state", jbig2_dictionaries(20_000), false),
         ("last codes", last_codes(4096), false),
         ("boxes through a clip", through_a_zigzag(1400, 59_000, boxes), true),
+        ("smaller boxes through a clip", through_a_zigzag(1400, 59_000, "1 1 610 790 re f\n"), true),
         ("gradients through a clip", through_a_zigzag(1400, 20_000, "/S sh\n"), true),
         ("lines through a clip", through_a_zigzag(1400, 2000, line), false),
         ("a clip too large to cut", through_a_zigzag(6000, 200, &format!("10 10 500 700 re f {line}")), true),
