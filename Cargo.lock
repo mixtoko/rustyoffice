@@ -1090,6 +1090,7 @@ dependencies = [
  "layout",
  "odf",
  "ooxml",
+ "pdf_import",
  "presentation",
  "render",
  "spreadsheet",

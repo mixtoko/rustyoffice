@@ -453,3 +453,46 @@ pub fn binary() -> Vec<Vec<u8>> {
     v.extend(legacy_encrypted());
     v
 }
+
+/// The password of the encrypted LibreOffice PDF among the seeds.
+pub const PDF_PASSWORD: &str = "clave";
+
+/// PDF: the ones LibreOffice exported for the import tests (one encrypted with
+/// [`PDF_PASSWORD`]), and one written by hand without compression, with an object of each kind
+/// the importer reads, so that mutations land on them.
+pub fn pdf() -> Vec<Vec<u8>> {
+    let content = "q 1 0 0 rg 10 10 100 50 re f Q 0 0 1 RG 2 w [4 2] 0 d 10 100 m 50 150 90 150 130 100 c S \
+        BT /F1 12 Tf 1 0 0 1 20 700 Tm (Hello) Tj [(W) 80 (orld)] TJ T* (more) ' ET \
+        BT /F2 10 Tf 20 680 Td <0001> Tj ET q 50 0 0 50 200 600 cm /Im1 Do Q q /Fm1 Do Q \
+        q 0 0 100 100 re W n /Sh sh Q BI /W 2 /H 2 /BPC 8 /CS /G ID abcd EI";
+    let objects: Vec<String> = vec![
+        "<</Type/Catalog/Pages 2 0 R>>".into(),
+        "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".into(),
+        "<</Type/Page/Parent 2 0 R/Rotate 90/Contents 4 0 R/Resources<</Font<</F1 5 0 R/F2 6 0 R>>/XObject<</Im1 7 0 R/Fm1 8 0 R>>/Shading<</Sh 9 0 R>>>>>>".into(),
+        format!("<</Length {}>>stream\n{content}\nendstream", content.len()),
+        "<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding<</Differences[65/Agrave]>>/FirstChar 32/LastChar 34/Widths[278 278 355]>>".into(),
+        "<</Type/Font/Subtype/Type0/BaseFont/ABCDEF+Times-Italic/Encoding/Identity-H/ToUnicode 10 0 R/DescendantFonts[<</Subtype/CIDFontType2/W[0[500 600]]>>]>>".into(),
+        "<</Type/XObject/Subtype/Image/Width 2/Height 2/BitsPerComponent 8/ColorSpace[/Indexed/DeviceRGB 1<FF0000 0000FF>]/Length 4>>stream\n\x00\x01\x01\x00\nendstream".into(),
+        "<</Type/XObject/Subtype/Form/BBox[0 0 100 100]/Matrix[1 0 0 1 5 5]/Length 18>>stream\n0 0 50 50 re 0 g f\nendstream".into(),
+        "<</ShadingType 2/ColorSpace/DeviceRGB/Coords[0 0 1 0]/Function<</FunctionType 2/Domain[0 1]/C0[1 0 0]/C1[0 0 1]/N 1>>>>".into(),
+        "<</Length 104>>stream\n1 begincodespacerange <0000><FFFF> endcodespacerange 2 beginbfchar <0000><0041> <0001><0042> endbfchar\nendstream".into(),
+    ];
+    let mut f = b"%PDF-1.4\n".to_vec();
+    let mut at = vec![];
+    for (i, o) in objects.iter().enumerate() {
+        at.push(f.len());
+        f.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let x = f.len();
+    f.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
+    for a in at {
+        f.extend_from_slice(format!("{a:010} 00000 n \n").as_bytes());
+    }
+    f.extend_from_slice(format!("trailer\n<</Size {}/Root 1 0 R>>\nstartxref\n{x}\n%%EOF\n", objects.len() + 1).as_bytes());
+    vec![
+        f,
+        include_bytes!("../../pdf_import/tests/fixtures/libreoffice-draw.pdf").to_vec(),
+        include_bytes!("../../pdf_import/tests/fixtures/libreoffice-writer.pdf").to_vec(),
+        include_bytes!("../../pdf_import/tests/fixtures/libreoffice-password.pdf").to_vec(),
+    ]
+}

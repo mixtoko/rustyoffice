@@ -71,7 +71,7 @@ impl Function {
     pub fn eval(&self, x: f64, depth: usize) -> Vec<f64> {
         match self {
             Function::Exponential { c0, c1, n, domain } => {
-                let x = x.clamp(domain[0], domain[1]);
+                let x = x.max(domain[0]).min(domain[1]);
                 let t = if *n == 1. { x } else { x.max(0.).powf(*n) };
                 c0.iter().zip(c1.iter().chain(std::iter::repeat(&1.))).map(|(a, b)| a + t * (b - a)).collect()
             }
@@ -79,7 +79,7 @@ impl Function {
                 if parts.is_empty() || depth > 8 {
                     return vec![0.];
                 }
-                let x = x.clamp(domain[0], domain[1]);
+                let x = x.max(domain[0]).min(domain[1]);
                 let k = bounds.iter().take_while(|b| x >= **b).count().min(parts.len() - 1);
                 let lo = if k == 0 { domain[0] } else { bounds.get(k - 1).copied().unwrap_or(domain[0]) };
                 let hi = bounds.get(k).copied().unwrap_or(domain[1]);
@@ -88,7 +88,7 @@ impl Function {
                 parts[k].eval(t, depth + 1)
             }
             Function::Sampled { samples, size, outputs, domain, range } => {
-                let x = x.clamp(domain[0], domain[1]);
+                let x = x.max(domain[0]).min(domain[1]);
                 let t = if domain[1] > domain[0] { (x - domain[0]) / (domain[1] - domain[0]) } else { 0. };
                 let i = ((t * (*size - 1) as f64).round() as usize).min(size - 1);
                 (0..*outputs).map(|o| {
@@ -250,5 +250,11 @@ mod tests {
         let s = Function::Stitching { parts: vec![e.clone(), e], bounds: vec![0.5], encode: vec![0., 1., 0., 1.], domain: [0., 1.] };
         assert_eq!(s.eval(0.75, 0), vec![0.5, 0.5, 1.]);
         assert_eq!(Space::Tint { n: 2, alt: Box::new(Space::Cmyk), func: None }.rgb(&[1., 0.]), 0);
+        // A domain the wrong way round, or not a number, is no reason to stop.
+        for domain in [[1., 0.], [f64::NAN, 0.]] {
+            let e = Function::Exponential { c0: vec![0.], c1: vec![1.], n: 1., domain };
+            e.eval(0.5, 0);
+            Function::Stitching { parts: vec![e], bounds: vec![], encode: vec![], domain }.eval(0.5, 0);
+        }
     }
 }
