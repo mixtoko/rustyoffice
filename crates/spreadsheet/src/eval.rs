@@ -519,6 +519,12 @@ impl<'a> Ctx<'a> {
         }
         None
     }
+    /// A text with a date or a time: a plain number is neither.
+    fn moment(&self, t: &str) -> Option<f64> {
+        let v = self.from_text(t)?;
+        let f1904 = self.workbook.f1904;
+        input::number(t, today(f1904), f1904).filter(|x| matches!(x.1, input::Class::Date | input::Class::DateTime | input::Class::Hour(_))).map(|_| v)
+    }
     fn text(&self, t: String) -> Value {
         if t.len() > MAX_TEXT && t.chars().count() > MAX_TEXT {
             return Error(VALUE);
@@ -1060,7 +1066,7 @@ impl<'a> Ctx<'a> {
         let full = |x: Value| if x == Empty { Num(0.) } else { x };
         let size = |e: &Expr, rows: bool| {
             let Some(r) = self.range(e) else {
-                let m = self.matrix(e)?;
+                let m = self.unfailed(e)?;
                 return Ok::<_, u8>(Num(if rows { m.f } else { m.c } as f64));
             };
             let (_, r) = r?;
@@ -1202,7 +1208,7 @@ impl<'a> Ctx<'a> {
                 }
                 "CORREL" | "SLOPE" | "INTERCEPT" | "FORECAST" => {
                     let k = (n == "FORECAST") as usize;
-                    let (p, q) = (self.matrix(&a[k])?, self.matrix(&a[k + 1])?);
+                    let (p, q) = (self.unfailed(&a[k])?, self.unfailed(&a[k + 1])?);
                     if p.v.len() != q.v.len() {
                         return Err(ND);
                     }
@@ -1687,11 +1693,11 @@ impl<'a> Ctx<'a> {
                 if (0. ..2_958_466.).contains(&s) { o(s) } else { Err(NUM) }
             }
             "DATEVALUE" => match &x0 {
-                Txt(t) => self.from_text(t).map(|x| Num(x.floor())).ok_or(VALUE),
+                Txt(t) => self.moment(t).map(|x| Num(x.floor())).ok_or(VALUE),
                 _ => Err(VALUE),
             },
             "TIMEVALUE" => match &x0 {
-                Txt(t) => self.from_text(t).map(|x| Num(x.fract())).ok_or(VALUE),
+                Txt(t) => self.moment(t).map(|x| Num(x.fract())).ok_or(VALUE),
                 _ => Err(VALUE),
             },
             "TIME" => {

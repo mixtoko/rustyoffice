@@ -120,8 +120,13 @@ impl<'a> Ctx<'a> {
     pub(super) fn table(&self, e: &Expr) -> Result<Table<'a>, u8> {
         match self.range(e) {
             Some(r) => r.map(|(h, r)| Table::Cells(h, r)),
-            None => self.matrix(e).map(Table::Array),
+            None => self.unfailed(e).map(Table::Array),
         }
+    }
+    /// A matrix; a lone error is that error, and not a table with it inside.
+    pub(super) fn unfailed(&self, e: &Expr) -> Result<Mat, u8> {
+        let m = self.matrix(e)?;
+        if let [Error(e)] = m.v[..] { Err(e) } else { Ok(m) }
     }
     /// Row (or column) `i` of a table, as a list.
     pub(super) fn table_line(&self, t: &Table<'a>, vertical: bool, i: u32) -> Result<Rc<cache::List>, u8> {

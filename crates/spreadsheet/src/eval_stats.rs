@@ -495,7 +495,7 @@ impl<'a> Ctx<'a> {
                     2. * q.min(1. - q)
                 }
                 "CHISQ.TEST" | "CHITEST" => {
-                    let (p, q) = (self.matrix(&a[0])?, self.matrix(&a[1])?);
+                    let (p, q) = (self.unfailed(&a[0])?, self.unfailed(&a[1])?);
                     if (p.f, p.c) != (q.f, q.c) || p.v.len() == 1 {
                         return Err(ND);
                     }

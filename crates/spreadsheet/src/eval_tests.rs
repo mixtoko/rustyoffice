@@ -353,6 +353,13 @@ fn empty_cells_are_not_omitted_arguments() {
     assert_eq!((c("EDATE(0,1)"), c("TEXT(0,\"yyyy-mm-dd\")")), (n(31.), Some(Txt("1900-01-00".into()))));
     assert_eq!((c("NORM.S.DIST(1,\"x\")"), c("SIN(1E+20)"), c("TIME(1E+20,0,0)"), c("VALUE(TRUE)")), (Some(Error(VALUE)), Some(Error(NUM)), Some(Error(NUM)), Some(Error(VALUE))));
     assert_eq!(c("TEXTJOIN({\"-\",\"/\"},TRUE,1,2,3,4)"), Some(Txt("1-2/3-4".into())));
+    // A plain number is neither a date nor a time; a week without working days counts none.
+    assert_eq!((c("DATEVALUE(\"7\")"), c("TIMEVALUE(\"3\")"), c("TIMEVALUE(\"10:30\")")), (Some(Error(VALUE)), Some(Error(VALUE)), n(0.4375)));
+    assert_eq!((c("NETWORKDAYS.INTL(45000,45010,\"1111111\")"), c("WORKDAY.INTL(45000,3,\"1111111\")"), c("NETWORKDAYS.INTL(45000,45010,A9)"), c("NETWORKDAYS.INTL(45000,45010,)")), (n(0.), Some(Error(VALUE)), Some(Error(NUM)), n(8.)));
+    // An argument that fails is not a table of one cell.
+    for f in ["ROWS(1/0)", "COLUMNS(1/0)", "MATCH(1,1/0,1)", "VLOOKUP(1,1/0,1,0)", "XMATCH(1,1/0)", "LOOKUP(1,1/0)", "CORREL(1/0,A1:A8)", "COVAR(A1:A8,1/0)", "PROB(1/0,A1:A8,1)"] {
+        assert_eq!(c(f), Some(Error(DIV0)), "{f}");
+    }
     // Searches that would never end, and a tail that needs too many steps.
     assert_eq!(c("BINOM.INV(1E+300,0.5,0.5)"), Some(Error(NUM)));
     let Some(Num(t)) = c("T.DIST(1.5,1E+10,TRUE)") else { panic!() };
