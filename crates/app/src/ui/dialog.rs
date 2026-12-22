@@ -10,6 +10,7 @@ mod cell;
 mod cells;
 mod conditional;
 mod data;
+pub(super) use data::block_of;
 mod format;
 mod function_wizard;
 mod cell_styles;

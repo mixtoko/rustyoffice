@@ -157,3 +157,27 @@ fn copies_do_not_repeat_it() {
     }
     assert_eq!(e.doc.named_sections.len(), 1);
 }
+
+/// Found by the fuzzer: a section cut in a thousand parts went through the whole document several
+/// times for each one.
+#[test]
+fn a_section_in_many_parts() {
+    let sdt = |x: &str| format!("<w:sdt><w:sdtPr><w:alias w:val=\"Uno\"/><w:tag w:val=\"rustyoffice.section.hidden\"/></w:sdtPr><w:sdtContent>{x}</w:sdtContent></w:sdt>");
+    let part = |i: usize| sdt(&format!("<w:p><w:r><w:rPr><w:vanish/></w:rPr><w:t>t{i}</w:t></w:r></w:p>")) + &p(&format!("x{i}"));
+    // One of the parts inside another of the same name, these two in sight.
+    let nested = sdt(&format!("{}{}", p("n1"), sdt(&p("n2")))).replace("section.hidden", "section");
+    let mut e = editor_with(&((0..3000).map(part).collect::<String>() + &nested + &p("z")));
+    let before = body(&mut e);
+    let k = over(&e, "x1", "x1");
+    let t = testdir::CpuTimer::start();
+    e.change_named_section(k, "Uno", &named("Dos", false, false)).unwrap();
+    assert_eq!(e.named_sections(), [named("Dos", false, false)]);
+    let shown = texts(&e);
+    assert_eq!((shown.len(), &*shown[0], &*shown[1], &*shown[6002]), (6003, "t0", "x0", "z"));
+    e.remove_named_section(k, "Dos").unwrap();
+    assert!(t.elapsed().as_secs_f64() < 5., "{:?}", t.elapsed());
+    assert!(e.named_sections().is_empty() && !body(&mut e).contains("w:sdt"));
+    assert_eq!(texts(&e), shown);
+    assert!(e.undo(false).is_some() && e.undo(false).is_some() && e.undo(false).is_none());
+    assert_eq!(body(&mut e), before);
+}

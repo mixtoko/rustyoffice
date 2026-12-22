@@ -873,6 +873,27 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	Eine Tabelle kan
 Ya hay una tabla o un nombre que se llama así	Es gibt bereits eine Tabelle oder einen Namen mit diesem Namen
 La tabla dinámica no tiene ningún valor que dibujar	Die PivotTable hat keinen Wert zum Darstellen
 La tabla dinámica no tiene nombre	Die PivotTable hat keinen Namen
+El factor va de 0 a 1	Der Faktor liegt zwischen 0 und 1
+El periodo va de 1 a la cantidad de filas	Der Abstand geht von 1 bis zur Anzahl der Zeilen
+Estadístico z	z-Statistik
+Ji cuadrado crítico al 5 %	Kritisches Chi-Quadrat, 5 %
+La muestra tiene que ser más pequeña que los datos	Die Stichprobe muss kleiner als die Daten sein
+Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	Die Häufigkeiten dürfen nicht negativ sein, und jede Zeile und Spalte braucht welche
+Prueba ji cuadrado de independencia	Chi-Quadrat-Unabhängigkeitstest
+Prueba z de dos medias	z-Test zweier Mittelwerte
+z crítico de dos colas al 5 %	Kritischer z-Wert, zweiseitig, 5 %
+z crítico de una cola al 5 %	Kritischer z-Wert, einseitig, 5 %
+El número de la primera página va de 1 a 9999	Die Nummer der ersten Seite geht von 1 bis 9999
+Hay celdas con letras de varios formatos: no se cambian aquí	Manche Zellen haben Zeichen in mehreren Formaten: Sie werden hier nicht geändert
+Hay fórmulas que no se han podido calcular	Manche Formeln konnten nicht berechnet werden
+La hoja no tiene comentarios	Die Tabelle hat keine Kommentare
+No hay títulos que sirvan de nombre	Keine Beschriftung eignet sich als Name
+Selecciona los datos junto con sus títulos	Wählen Sie die Daten mit ihren Beschriftungen aus
+Son demasiados comentarios de una vez	Es sind zu viele Kommentare auf einmal
+Son demasiados nombres de una vez	Es sind zu viele Namen auf einmal
+Esa hoja no se ha podido leer entera	Diese Tabelle konnte nicht vollständig gelesen werden
+Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	Die beiden Mappen zählen Daten ab verschiedenen Tagen: Sie lassen sich nicht zusammenführen
+La hoja tiene una tabla dinámica: no se puede duplicar	Die Tabelle enthält eine Pivot-Tabelle: Sie kann nicht dupliziert werden
 las celdas elegidas no forman un rectángulo	die ausgewählten Zellen bilden kein Rechteck
 lo copiado tiene más columnas de las que quedan en la tabla	das Kopierte hat mehr Spalten, als in der Tabelle übrig sind
 un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	ein Objekt in der Textzeile verdeckt keine anderen: Ändern Sie zuerst seinen Umlauf
@@ -906,3 +927,4 @@ la forma tiene texto: quítalo antes de dividirla	die Form enthält Text: Entfer
 no hay nada que dividir: elige una línea o una forma con varios lados	nichts aufzuteilen: Wählen Sie eine Linie oder eine Form mit mehreren Seiten
 elige dos líneas abiertas o más	wählen Sie mindestens zwei offene Linien
 elige otro objeto	wählen Sie ein anderes Objekt
+ese cambio ya no está	diese Änderung gibt es nicht mehr

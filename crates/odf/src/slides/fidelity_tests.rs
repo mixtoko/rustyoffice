@@ -124,6 +124,18 @@ fn the_old_master_background_wins_over_no_fill() {
     assert!(m.contains("666666"), "{m}");
 }
 
+/// The declarations of the slides are only seen where the master has their fields.
+#[test]
+fn a_fixed_date_and_a_footer_are_still_seen() {
+    let d = String::from_utf8(deck("<presentation:date-time/>", r#"<presentation:footer-decl presentation:name="f1">Helios</presentation:footer-decl><presentation:date-time-decl presentation:name="d1" presentation:source="fixed">Mayo</presentation:date-time-decl>"#, r#" presentation:use-date-time-name="d1" presentation:use-footer-name="f1""#, "")).unwrap();
+    let footer = r#"<draw:frame svg:x="9cm" svg:y="14cm" svg:width="6cm" svg:height="1cm" presentation:class="footer"><draw:text-box><text:p><presentation:footer/></text:p></draw:text-box></draw:frame></style:master-page>"#;
+    let d = d.replace("</style:master-page>", footer).replace("presentation:display-date-time=", "presentation:display-footer=\"true\" presentation:display-date-time=");
+    let o = super::from_pptx(&super::to_pptx(d.as_bytes()).unwrap().bytes).unwrap().bytes;
+    let (c, m) = (part(&o, "content.xml"), part(&o, "styles.xml"));
+    assert!(c.contains(">Helios</presentation:footer-decl>") && c.contains(">Mayo</presentation:date-time-decl>"), "{c}");
+    assert!(m.contains("<presentation:date-time/>") && m.contains("<presentation:footer/>") && !m.contains("<text:date"), "{m}");
+}
+
 #[test]
 fn right_to_left_paragraphs_both_ways() {
     let deck = format!(

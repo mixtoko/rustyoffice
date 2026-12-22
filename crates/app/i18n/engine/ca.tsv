@@ -873,6 +873,27 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	Una taula no pot
 Ya hay una tabla o un nombre que se llama así	Ja hi ha una taula o un nom que es diu així
 La tabla dinámica no tiene ningún valor que dibujar	La taula dinàmica no té cap valor per dibuixar
 La tabla dinámica no tiene nombre	La taula dinàmica no té nom
+El factor va de 0 a 1	El factor va de 0 a 1
+El periodo va de 1 a la cantidad de filas	El període va d’1 a la quantitat de files
+Estadístico z	Estadístic z
+Ji cuadrado crítico al 5 %	Khi quadrat crític al 5 %
+La muestra tiene que ser más pequeña que los datos	La mostra ha de ser més petita que les dades
+Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	Els recomptes no poden ser negatius, i cada fila i columna en necessita algun
+Prueba ji cuadrado de independencia	Prova khi quadrat d’independència
+Prueba z de dos medias	Prova z de dues mitjanes
+z crítico de dos colas al 5 %	z crític de dues cues al 5 %
+z crítico de una cola al 5 %	z crític d’una cua al 5 %
+El número de la primera página va de 1 a 9999	El número de la primera pàgina va d’1 a 9999
+Hay celdas con letras de varios formatos: no se cambian aquí	Hi ha cel·les amb lletres de diversos formats: aquí no es canvien
+Hay fórmulas que no se han podido calcular	Hi ha fórmules que no s’han pogut calcular
+La hoja no tiene comentarios	El full no té comentaris
+No hay títulos que sirvan de nombre	No hi ha títols que serveixin de nom
+Selecciona los datos junto con sus títulos	Selecciona les dades juntament amb els seus títols
+Son demasiados comentarios de una vez	Són massa comentaris de cop
+Son demasiados nombres de una vez	Són massa noms de cop
+Esa hoja no se ha podido leer entera	Aquest full no s’ha pogut llegir sencer
+Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	Els dos llibres compten les dates des de dies diferents: no es poden ajuntar
+La hoja tiene una tabla dinámica: no se puede duplicar	El full té una taula dinàmica: no es pot duplicar
 las celdas elegidas no forman un rectángulo	les cel·les seleccionades no formen un rectangle
 lo copiado tiene más columnas de las que quedan en la tabla	el que s’ha copiat té més columnes de les que queden a la taula
 un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	un objecte en línia amb el text no en tapa d’altres: canvia’n abans l’ajust
@@ -906,3 +927,4 @@ la forma tiene texto: quítalo antes de dividirla	la forma té text: traieu-lo a
 no hay nada que dividir: elige una línea o una forma con varios lados	no hi ha res per dividir: trieu una línia o una forma amb diversos costats
 elige dos líneas abiertas o más	trieu dues línies obertes o més
 elige otro objeto	trieu un altre objecte
+ese cambio ya no está	aquest canvi ja no hi és

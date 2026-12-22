@@ -129,6 +129,11 @@ fn f_tail(x: f64, a: f64, b: f64) -> f64 {
 }
 /// Both tails of Student's t.
 fn t_tails(t: f64, df: f64) -> f64 {
+    if df > 1e6 {
+        // Almost a normal one, where the fraction would need too many steps.
+        let z = t.abs() * (1. - 1. / (4. * df)) / (1. + t * t / (2. * df)).sqrt();
+        return super::more::erfc(z / 2f64.sqrt());
+    }
     beta_cdf(df / (df + t * t), df / 2., 0.5)
 }
 /// The `t` with that much in both tails together.
@@ -185,11 +190,11 @@ impl<'a> Ctx<'a> {
         let num = |i: usize| self.number(v.get(i).unwrap_or(&Empty));
         let whole = |i: usize| num(i).map(|x| (x * (1. + f64::EPSILON)).floor());
         let opt = |i: usize, d: f64| if v.len() > i && v[i] != Empty { num(i) } else { Ok(d) };
+        let given = |i: usize, d: f64| if v.len() > i { num(i) } else { Ok(d) };
         let yes = |i: usize, d: bool| match v.get(i) {
             None => Ok(d),
             Some(Empty) => Ok(false),
-            Some(Txt(_)) => num(i).map(|x| x != 0.),
-            Some(x) => Ok(x.as_bool()),
+            Some(x) => truth(x),
         };
         let o = |x: f64| if x.is_finite() { Ok(Num(x)) } else { Err(NUM) };
         let check = |ok: bool| if ok { Ok(()) } else { Err(NUM) };
@@ -289,7 +294,7 @@ impl<'a> Ctx<'a> {
                 if n != "F.DIST" {
                     return o(f_tail(x, a, b));
                 }
-                if matches!(v.get(3), None | Some(Empty)) || yes(3, true)? {
+                if yes(3, true)? {
                     return o(beta_cdf(a * x / (a * x + b), a / 2., b / 2.));
                 }
                 if x == 0. {
@@ -336,7 +341,7 @@ impl<'a> Ctx<'a> {
                 if k == 1. { Err(DIV0) } else { o(s * t_inverse(a, k - 1.)? / k.sqrt()) }
             }
             "LOGNORMDIST" | "LOGNORM.DIST" => {
-                let (x, m, s) = (num(0)?, opt(1, 0.)?, opt(2, 1.)?);
+                let (x, m, s) = (num(0)?, given(1, 0.)?, given(2, 1.)?);
                 let cumulative = yes(3, true)?;
                 check(s > 0.)?;
                 if x <= 0. {
@@ -367,7 +372,8 @@ impl<'a> Ctx<'a> {
             }
             "CRITBINOM" | "BINOM.INV" => {
                 let (t, p, al) = (whole(0)?, num(1)?, num(2)?);
-                check(t >= 0. && (0. ..=1.).contains(&p) && (0. ..=1.).contains(&al))?;
+                // Above 2^53 whole numbers have gaps, and the search would never end.
+                check((0. ..=9e15).contains(&t) && (0. ..=1.).contains(&p) && (0. ..=1.).contains(&al))?;
                 if al == 0. || p == 0. {
                     return o(0.);
                 }

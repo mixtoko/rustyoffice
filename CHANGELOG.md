@@ -20,12 +20,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   deleted across a table, tables without a header row, and pivot charts with a kind and field buttons that filter.
 - Right-to-left text (Arabic, Hebrew, Persian, Urdu) in every app with the Unicode Bidirectional Algorithm: paragraph direction, mirrored alignment, indents,
   lists and tables, cursor and arrows in visual order in RustyWriter; right-to-left sheets in RustyCalc and paragraphs in RustyImpress and RustyDraw; kept in DOCX, ODF, XLSX and PPTX, and searchable in PDF.
+- RustyCalc: insert sheets from another file, duplicated sheets keep their charts, images and notes, show or hide grid lines, headers and zeros,
+  value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
 
 ### RustyWriter
 - Find and replace changes formats and styles too; whole cells of a table are selected, formatted, copied, pasted and
   merged as a block; several rows or columns at once and columns fitted to their text.
 - Move and sort paragraphs, go to a page, word count dialog, language of the selected text, lists and lines while
   typing, styles updated from the selection, pictures replaced, saved and flipped, and the order of floating objects.
+- List of tracked changes (Review menu): author, date, kind and text of each one, filtered by author or kind, to go to
+  it and accept or reject one, several or all of those shown.
 ### RustyImpress
 - Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
 - Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.
@@ -47,13 +51,20 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   startup and speed: one JPEG decoder instead of three, the interface built for size in its own package
   (`crates/rustyoffice` links it; build the binary with `cargo build -p rustyoffice`), and identical
   functions folded.
+- Long sheets take a fraction of the memory to export or print (600,000 rows: 128 MB instead of 590): pages are drawn while the file is written.
+- Large documents answer sooner: running totals, `COUNTIFS`, `SUMIFS` and `COUNTIF` with `<` or `>` over whole columns, conditional formats that
+  count, typing at the end of a long text document, and the first change and every save of an ODF file.
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
 
 ### Fixed
+- RustyCalc functions compared with LibreOffice over tens of thousands of formulas: range operators between functions, lookups in unsorted or computed
+  lists, empty cells given as arguments, limits of statistical functions, dates before March 1900 and many error codes.
 - Number formats with text among the digits (telephone numbers, `##\,##\,##0`) keep it when saving as ODS.
 - The packages bring the licences of the libraries inside the program (`THIRD-PARTY-LICENSES.txt`, written by `tools/third_party.py`).
 - Sheets of more than 3,000 pages are exported and printed whole, up to 20,000 pages, and `--pdf` now says when some are left out.
 - Closer to LibreOffice when opening and saving: date formats and today's date in templates, page breaks before tables, endnotes on their own page, hidden slides left out of the PDF, old presentation backgrounds, empty files, printed sheet columns, and grouped shapes from DOC files; `tools/fidelity.py --import` measures PDF import.
+- Damaged files that hung the program, closed it or took hundreds of MB: thousands of sheets, table columns or slides with the same name or content, a signature that declares a huge size, table ranges written backwards. Also turned text above 325 pt in RustyCalc.
+- Closer to LibreOffice still: placeholders are not printed, running headings, chart axes and titles, clauses numbered with their headings, room around tables, headers and repeated titles of printed sheets, and RTF lists; `tools/fidelity_samples` adds contracts, theses, leaflets, budgets and other everyday documents.
 
 ## [0.3.0-alpha] - 2026-12-22
 

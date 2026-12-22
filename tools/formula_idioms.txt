@@ -1,0 +1,514 @@
+LOOKUP(9.99E+307,A1:A8)
+LOOKUP(9.99E+307,A:A)
+MATCH(9.99E+307,A:A)
+MATCH(9.99E+307,A1:A8,1)
+LOOKUP("zzz",B1:B8)
+LOOKUP(2,1/(B1:B8<>""),B1:B8)
+LOOKUP(2,1/(B1:B8="pera"),A1:A8)
+LOOKUP(2,1/((B1:B8="pera")*(A1:A8>5)),A1:A8)
+INDEX(A1:A8,MATCH(1,INDEX((B1:B8="pera")*(A1:A8>5),0),0))
+SUMPRODUCT((B1:B8="pera")*(A1:A8>5)*A1:A8)
+SUMPRODUCT(--(B1:B8="pera"),A1:A8)
+SUMPRODUCT(--(LEFT(B1:B8,1)="p"))
+SUMPRODUCT((MONTH(C1:C8)=5)*1)
+SUMPRODUCT((YEAR(C1:C8)=2024)*A1:A8)
+SUMPRODUCT(1/COUNTIF(B1:B8,B1:B8))
+SUMPRODUCT(LEN(B1:B8)-LEN(SUBSTITUTE(B1:B8,"a","")))
+SUMPRODUCT(MAX((B1:B8="pera")*A1:A8))
+SUMPRODUCT(LARGE(A1:A8,{1,2,3}))
+SUM(LARGE(A1:A8,{1,2,3}))
+SUM(COUNTIF(B1:B8,{"pera","uva"}))
+SUM(SUMIF(B1:B8,{"pera","uva"},A1:A8))
+SUMPRODUCT(SUMIF(B1:B8,B1:B3,A1:A8))
+SUMPRODUCT(ISNUMBER(SEARCH("e",B1:B8))*1)
+COUNTIF(A1:A8,">"&AVERAGE(A1:A8))
+COUNTIF(A1:A8,">="&A2)
+COUNTIF(A1:A8,A2)
+COUNTIF(B1:B8,"?era")
+COUNTIF(C1:C8,">="&DATE(2024,3,1))
+COUNTIF(C1:C8,">1/3/2024")
+COUNTIF(C1:C8,"<=31/12/2024")
+SUMIFS(A1:A8,C1:C8,">="&DATE(2024,1,1),C1:C8,"<"&DATE(2025,1,1))
+COUNTIF(D1:D8,TRUE)
+COUNTIF(D1:D8,"<>x")
+COUNTIF(D1:D9,"")
+COUNTIF(D1:D9,"=")
+COUNTIF(A1:A8,"7,5")
+COUNTIF(A1:A8,"<7,5")
+COUNTIF(B1:B8,">m")
+COUNTIF(B1:B8,"<="&B2)
+COUNTIF(B1:B8,"<>")
+SUMIF(A1:A8,"<0")
+SUMIF(D1:D8,10,A1:A3)
+SUMIF(B1:B8,"*",A1:A8)
+SUMIF(B1:B8,"<>pera",A1:A8)
+COUNTIF(Z1:Z5,0)
+COUNTIF(Z1:Z5,"")
+COUNTIF(Z1:Z5,Z6)
+IF(Z1="",1,2)
+IF(Z1=0,1,2)
+Z1=""
+Z1=0
+Z1&"x"
+Z1+1
+IF(ISNUMBER(MATCH("uva",B1:B8,0)),"si","no")
+IFERROR(VLOOKUP("nada",B1:C8,2,FALSE),"")
+VLOOKUP("p*",B1:C8,2,FALSE)
+VLOOKUP("PERA",B1:C8,2,0)
+VLOOKUP(7.5,A1:B8,2,FALSE)
+VLOOKUP(5,A1:B8,2)
+VLOOKUP(5,A1:B8,2,TRUE)
+VLOOKUP(20,H1:I5,2,TRUE)
+VLOOKUP(5,H1:I5,2,TRUE)
+VLOOKUP(500,H1:I5,2,TRUE)
+MATCH(7.5,A1:A8)
+MATCH(3,A1:A8)
+MATCH(-1,A1:A8)
+MATCH(7.5,A1:A8,-1)
+MATCH(3,A1:A8,-1)
+MATCH(0,A1:A8,-1)
+MATCH("p*",B1:B8,0)
+MATCH(TRUE,D1:D8,0)
+MATCH("m",B1:B8)
+MATCH("z",B1:B8)
+INDEX(B1:B8,MATCH(MAX(A1:A8),A1:A8,0))
+INDEX(A1:D8,3,0)
+SUM(INDEX(A1:D8,0,1))
+SUM(INDEX(A1:D8,2,0))
+SUM(A1:INDEX(A1:A8,4))
+INDEX((A1:A8,H1:H5),2,1,2)
+SUM(OFFSET(A1,0,0,COUNTA(A1:A8),1))
+AVERAGE(OFFSET(A1,1,0,3))
+SUM(INDIRECT("A"&1&":A"&4))
+SUM(INDIRECT("Otra!A1:A3"))
+INDIRECT("R2C1",FALSE)
+INDIRECT("R[-1]C[-10]",FALSE)
+SUM(INDIRECT("R1C1:R3C1",FALSE))
+INDIRECT("doble")
+SUM(INDIRECT("zona"))
+SUM(Otra!A1:A3,A1)
+SUM(Otra!$A$1:$A$3)
+A1:A8 A3:B3
+SUM(A1:B3 A2:C2)
+SUM((A1:A3,A2:A4))
+1+"2"
+"3"*"4"
+"1/1/2024"+1
+"15:30"+0
+"abc"+1
+""+1
+--"12"
+TRUE+TRUE
+1&2
+50%
+200*10%
+2^3^2
+-3^2
+10/3
+1E308*10
+1=1.0000000000000001
+0.1+0.2=0.3
+0.1*3=0.3
+1-0.9=0.1
+0.5-0.4-0.1
+4.1-4=0.1
+"a"="A"
+"a"<"b"
+"ñ">"n"
+"Z"<"a"
+"10"<"9"
+10<"9"
+"é"<"f"
+"a-b"<"ab"
+TRUE="TRUE"
+NA()=1
+ROUND(2.345,2)
+ROUND(1.005,2)
+ROUND(-1.5,0)
+ROUND(0.285,2)
+ROUND(1.255,2)
+ROUND(1234567.891,-3)
+ROUND(5.015,2)
+ROUNDUP(3.2,0)
+ROUNDUP(0.1+0.2,1)
+ROUNDDOWN(4.35*100,0)
+INT(-0.5)
+TRUNC(8.9)
+TRUNC(1234.567,-2)
+MOD(10,3)
+MOD(-1,3)
+MOD(5.5,1.5)
+MOD(1,0.1)
+MOD(1E15,7)
+QUOTIENT(7,-2)
+TEXT(1234.567,"0")
+TEXT(1234.567,"#,##0.00")
+TEXT(0.256,"0%")
+TEXT(0.256,"0.00%")
+TEXT(C1,"dd/mm/yyyy")
+TEXT(C1,"d mmm yy")
+TEXT(C1,"dddd")
+TEXT(C1,"mmmm")
+TEXT(C1,"mmmm yyyy")
+TEXT(C1,"yyyy-mm-dd")
+TEXT(C3,"hh:mm")
+TEXT(1.5,"[h]:mm")
+TEXT(5,"000")
+TEXT(-5,"0;(0)")
+TEXT(0,"0;-0;""cero""")
+TEXT("abc","0")
+TEXT("abc","@")
+TEXT(1234.5,"0.00E+00")
+TEXT(TRUE,"0")
+TEXT(1234,"General")
+TEXT(12,"0""kg""")
+TEXT(C1,"mmm")
+TEXT(C1,"ddd")
+TEXT(C1,"m/d/yy")
+TEXT(1234,"#")
+TEXT(0,"#")
+TEXT(0.5,".00")
+TEXT(612345678,"000 000 000")
+VALUE("1.234,5")
+VALUE("12%")
+VALUE("1/2/2024")
+VALUE("12:30")
+VALUE(" 12 ")
+VALUE("1e3")
+VALUE("12 €")
+VALUE("(5)")
+DATEVALUE("15/3/2024")
+DATEVALUE("2024-03-15")
+DATEVALUE("15 marzo 2024")
+DATEVALUE("15-mar-2024")
+DATEVALUE("15/3")
+TIMEVALUE("14:30")
+TIMEVALUE("14:30:15")
+DATE(2024,0,1)
+DATE(2024,1,0)
+DATE(2023,2,29)
+DATE(2024,13,31)
+EDATE(DATE(2024,1,31),1)
+EOMONTH(DATE(2024,1,31),0)
+EOMONTH(DATE(2024,1,31),-1)
+DATEDIF(DATE(2024,1,31),DATE(2024,3,1),"md")
+DATEDIF(DATE(2024,1,31),DATE(2024,3,1),"m")
+DATEDIF(DATE(1980,5,20),DATE(2024,5,19),"y")
+DATEDIF(DATE(1980,5,20),DATE(2024,5,19),"yd")
+YEARFRAC(DATE(2024,1,1),DATE(2024,12,31))
+YEARFRAC(DATE(2024,2,29),DATE(2025,2,28),1)
+YEARFRAC(DATE(2020,1,1),DATE(2024,7,1),1)
+YEARFRAC(DATE(2024,1,31),DATE(2024,3,31),4)
+DAYS360(DATE(2024,1,31),DATE(2024,3,31))
+DAYS360(DATE(2024,2,29),DATE(2024,3,31))
+DAYS360(DATE(2024,1,30),DATE(2024,3,31))
+WEEKDAY(C1,3)
+WEEKDAY(C1,11)
+WEEKDAY(C1,17)
+WEEKNUM(C1,21)
+WEEKNUM(DATE(2023,1,1),2)
+HOUR("14:30")
+HOUR(1.75)
+MINUTE("14:45")
+SECOND(0.99999)
+C2-C1
+C3-INT(C3)
+MONTH("15/3/2024")
+YEAR("15/3/2024")
+NETWORKDAYS(DATE(2024,1,1),DATE(2024,1,31),C1:C2)
+AVERAGE("a",1)
+AVERAGE(B1:B8)
+SUM(B1:B8)
+MAX(B1:B8)
+MAX(Z1:Z5)
+MIN(D1:D8)
+PRODUCT(Z1:Z5)
+STDEV(A1)
+VAR(A1)
+RANK(99,A1:A8)
+PERCENTILE(A1:A8,1.1)
+SUM(A1:A8,NA())
+SUM(IFERROR(A1/0,5))
+LEFT("abc",0)
+RIGHT("abc",5)
+MID("abc",5,1)
+MID("abc",2,0)
+FIND("z","abc")
+FIND("b","abc",5)
+SEARCH("~*","a*b")
+SEARCH("a?c","xabc")
+SUBSTITUTE("aaa","a","b",2)
+SUBSTITUTE("aaa","","b")
+REPLACE("abc",2,0,"X")
+REPLACE("abc",10,1,"X")
+REPT("a",0)
+REPT("a",2.9)
+TRIM("a  b  c")
+PROPER("o'brien mc-donald 2nd")
+PROPER("ñandú ÁRBOL")
+EXACT("a","A")
+CLEAN("a"&CHAR(10)&"b")
+LEN("")
+LEN(1234.5)
+LEN(C1)
+1.5&"x"
+0.1&""
+1/3&""
+1E20&""
+1E21&""
+123456789012&""
+0.00001&""
+C1&""
+1000000&""
+LOWER("ÀÉ")
+CHAR(10)
+CODE("A")
+SQRT(-1)
+LN(0)
+LOG(8,2)
+LOG(100)
+LOG(0)
+FACT(0)
+FACT(-1)
+COMBIN(5,6)
+SIGN(0)
+CEILING(2.5,1)
+CEILING(-2.5,-1)
+CEILING(-2.5,1)
+CEILING(2.5,-1)
+CEILING(0,0)
+CEILING(1.1,0.1)
+CEILING(6,0.1)
+FLOOR(2.5,1)
+FLOOR(0.7,0.1)
+FLOOR(-2.5,2)
+MROUND(1.25,0.1)
+MROUND(7,0)
+EVEN(-1.5)
+ODD(0)
+EVEN(0)
+AND(TRUE,1)
+AND("a",TRUE)
+AND(B1:B8)
+OR(D1:D8)
+IF("a",1,2)
+IF(TRUE,,5)
+IF(FALSE,1)
+IF(1=1,"")
+NOT(0)
+_xlfn.XOR(TRUE,FALSE)
+ISERROR(A1/0)
+ISERR(NA())
+ISBLANK("")
+ISTEXT(Z1)
+ISNONTEXT(Z1)
+ISNUMBER(C1)
+ISNUMBER("1")
+N(TRUE)
+N(C1)
+T("a")
+TYPE("a")
+ERROR.TYPE(1/0)
+ERROR.TYPE(NA())
+ERROR.TYPE(1)
+CELL("address",A1)
+CELL("row",B3)
+CELL("col",B3)
+CELL("contents",A2)
+CELL("type",A2)
+CELL("type",B2)
+CELL("type",Z2)
+ADDRESS(1,1)
+ADDRESS(1,1,4)
+ADDRESS(1,1,1,FALSE)
+ADDRESS(5,28,2)
+ROW(A5)
+ROW()
+COLUMN(C1)
+COLUMN()
+ROWS(A1:B5)
+CHOOSE(1.9,"a","b")
+SUM(CHOOSE(2,A1:A3,A4:A6))
+TRANSPOSE(A1:A3)
+SUM(TRANSPOSE(A1:A3)*{1,2,3})
+SUMPRODUCT(TRANSPOSE(A1:A3)*{1,2,3})
+MMULT(TRANSPOSE(H1:H2),I1:I2)
+FREQUENCY(A1:A8,{0,5,10})
+SUM(FREQUENCY(A1:A8,A1:A8))
+SUMPRODUCT(--(FREQUENCY(A1:A8,A1:A8)>0))
+LINEST(I1:I5,H1:H5)
+INDEX(LINEST(I1:I5,H1:H5),2)
+INDEX(LINEST(I1:I5,H1:H5,TRUE,TRUE),3,1)
+TREND(I1:I5,H1:H5,60)
+GROWTH(I1:I5,H1:H5,60)
+LOGEST(I1:I5,H1:H5)
+PMT(0,12,1200)
+PMT(0.01,12,-1200,0,1)
+FV(0,12,-100)
+NPER(0,-100,1200)
+RATE(12,-100,1000)
+IRR(G1:G5,0.2)
+XIRR(G1:G5,C1:C5)
+NPV(0.1,G1:G5)+G1
+SUBTOTAL(9,A1:A8)
+SUBTOTAL(109,A1:A8)
+SUBTOTAL(1,A1:A8)
+SUBTOTAL(2,B1:B8)
+SUBTOTAL(3,B1:B8)
+_xlfn.AGGREGATE(14,6,A1:A8/(A1:A8>0),1)
+_xlfn.AGGREGATE(15,6,A1:A8/(B1:B8="pera"),1)
+_xlfn.AGGREGATE(9,6,A1:A8)
+HYPERLINK("http://a.b","ver")
+_xlfn.CONCAT(A1:B2)
+_xlfn.IFS(FALSE,1)
+_xlfn.XLOOKUP("nada",B1:B8,A1:A8,"no")
+_xlfn.XLOOKUP(6,A1:A8,B1:B8,,-1)
+_xlfn.XLOOKUP(6,A1:A8,B1:B8,,1)
+_xlfn.XLOOKUP("pera",B1:B8,A1:A8,,0,-1)
+_xlfn.XLOOKUP("m*",B1:B8,A1:A8,,2)
+_xlfn.XMATCH(7.5,A1:A8)
+ROMAN(4)
+ROMAN(3999)
+ROMAN(0)
+_xlfn.ARABIC("mcmxc")
+_xlfn.BASE(7,2,8)
+DEC2BIN(-5)
+DEC2HEX(-1)
+DEC2BIN(512)
+HEX2DEC("FFFFFFFFFF")
+BIN2DEC("1111111111")
+CONVERT(100,"C","F")
+CONVERT(1,"mi","km")
+CONVERT(1,"gal","l")
+CONVERT(1,"day","hr")
+WEEKDAY(Z1)
+DOLLAR(1234.567)
+DOLLAR(-1234.567,1)
+FIXED(1234.567)
+FIXED(1234.567,-2)
+FIXED(0.5,0)
+SUM(A1:A8)/COUNT(A1:A8)=AVERAGE(A1:A8)
+SUM(1,2,)
+SUM(A1:A3*2)
+SUMPRODUCT(A1:A3*2)
+SUMPRODUCT(A1:A3,H1:H4)
+SUMPRODUCT(B1:B3*1)
+SUMPRODUCT(B1:B3,A1:A3)
+SUMPRODUCT((A1:A8>MEDIAN(A1:A8))*(D1:D8<>""))
+GETPIVOTDATA("x",A1)
+_xlfn.DAYS("15/3/2024","1/3/2024")
+_xlfn.ISOWEEKNUM(DATE(2021,1,1))
+_xlfn.STDEV.P(A1:A8)
+_xlfn.NORM.DIST(1,0,1,TRUE)
+_xlfn.CEILING.MATH(4.2,,1)
+_xlfn.CEILING.MATH(-5.5,2,-1)
+_xlfn.FLOOR.MATH(-5.5,2,-1)
+ISO.CEILING(4.3,2)
+ISO.CEILING(-4.3)
+ISO.CEILING(-4.3,-2)
+ASIN(0.5)
+ACOS(0.5)
+ATAN(1)
+ASIN(2)
+ACOS(-1)
+ATAN(D5)
+_xlfn.VAR.S(A1:A8)
+_xlfn.VAR.S(A1)
+NORMINV(0.3,10,2)
+BINOMDIST(3,10,0.3,TRUE)
+BINOMDIST(11,10,0.3,TRUE)
+CONFIDENCE(0.05,2.5,50)
+CONFIDENCE(0,2.5,50)
+HYPERLINK("#A1","go")
+HYPERLINK("#A1")
+_xlfn.FORMULATEXT(A1)
+CLEAN("a"&CHAR(7)&"b"&CHAR(10))
+DATEVALUE("15/03/2024")
+TIMEVALUE("25:00")
+TRUE()
+FALSE()
+ISNONTEXT(B1)
+ISNONTEXT(D5)
+ISNONTEXT(A1)
+_xlfn.ISFORMULA(K1)
+_xlfn.ISFORMULA(A1)
+ISODD(3)
+ISODD(-2.5)
+RANDBETWEEN(4,4)
+AND(RAND()>=0,RAND()<1)
+SUM(_xlfn.RANDARRAY(2,3,5,5,TRUE))
+SUM(A1:INDEX(A1:A8,3))
+SUM(INDEX(A1:A8,2):INDEX(A1:A8,5))
+SUM(A1:A5 A3:B8)
+AREAS((A1:A2,B1))
+SUM(IF(A1=3,A2:A4,A5:A8))
+SUM(CHOOSE(2,A1:A2,A3:A6))
+ADDRESS(2,3,1,FALSE)
+ADDRESS(2,3,4,FALSE)
+VLOOKUP(2,{1,"x";2,"y"},2,FALSE)
+_xlfn.BINOM.DIST(3,10,0,FALSE)
+CRITBINOM(1000000,0.5,0.9)
+GCD(12,"a")
+SUMPRODUCT(ISNUMBER(D1:D8)*1)	LibreOffice stores logical values as numbers
+COUNTIF(D1:D8,"TRUE")	LibreOffice stores logical values as numbers
+MATCH("pera",B1:B8)	the list has no order: each one gives something else
+--TRUE	LibreOffice stores logical values as numbers
+-TRUE	LibreOffice stores logical values as numbers
+TRUE&""	LibreOffice stores logical values as numbers
+(-8)^(1/3)	Excel does not take odd roots of negative numbers with powers
+0^0	Excel gives an error
+0^-1	Excel gives an error
+TRUE=1	LibreOffice stores logical values as numbers
+INT(4.35*100)	LibreOffice rounds the noise of binary numbers first
+MOD(0.3,0.1)	LibreOffice rounds the noise of binary numbers first
+TEXT(1234.567,"0.0")	the format string is read, or shown, in another way
+TEXT(C3,"h:mm AM/PM")	the format string is read, or shown, in another way
+TEXT(12345678,"#,##0,")	the format string is read, or shown, in another way
+TEXT(12345678,"0.0,,")	the format string is read, or shown, in another way
+TEXT(1234.5,"$#,##0.00")	the format string is read, or shown, in another way
+TEXT(0.5,"# ?/?")	the format string is read, or shown, in another way
+TEXT(3.75,"# ??/??")	the format string is read, or shown, in another way
+VALUE("")	LibreOffice gives another error
+VALUE("abc")	LibreOffice gives another error
+TIMEVALUE("2:30 PM")	LibreOffice does not read AM and PM in every language
+DATE(24,1,1)	Excel adds 1900 to a year below that
+HOUR(0.999999)	Excel rounds to the second first
+AVERAGE(D1:D8)	LibreOffice stores logical values as numbers
+MODE(C1:C8)	LibreOffice gives another error
+LARGE(A1:A8,9)	LibreOffice gives another error
+SMALL(A1:A8,0)	LibreOffice gives another error
+MEDIAN(B1:B8)	LibreOffice gives another error
+MAX(A1,"5")	Excel converts arguments typed by hand
+LEFT("abc",-1)	LibreOffice gives another error
+MID("abc",0,1)	LibreOffice gives another error
+FIND("","abc")	Excel finds an empty text at the beginning
+REPT("a",-1)	LibreOffice gives another error
+CONCATENATE(1.5,"-",TRUE)	LibreOffice stores logical values as numbers
+TRUE&"x"	LibreOffice stores logical values as numbers
+UPPER("straße")	letters outside ASCII
+CHAR(200)	letters outside ASCII
+POWER(-8,1/3)	Excel does not take odd roots of negative numbers with powers
+FACT(171)	LibreOffice gives another error
+FLOOR(2.5,0)	LibreOffice gives another error
+IF("TRUE",1,2)	Excel takes the text as a logical value
+XOR(TRUE,FALSE)	without its prefix it is not a function of the file
+ADDRESS(1,1,1,TRUE,"Otra")	LibreOffice writes the sheet with a dot
+ADDRESS(1,1,,TRUE,"Hoja 1")	LibreOffice writes the sheet with a dot
+CHOOSE(3,1,2)	LibreOffice gives another error
+CHOOSE(0,1)	LibreOffice gives another error
+_xlfn.TEXTJOIN(",",TRUE,IF(A1:A8>5,B1:B8,""))	LibreOffice only takes it as an array formula
+_xlfn.UNIQUE(B1:B8)	there is no room for it
+ROMAN(4000)	LibreOffice gives another error
+CONVERT(1,"kg","lbm")	the exact definition of the unit
+YEAR(Z1)	Excel begins its calendar on 0 January 1900
+MONTH(Z1)	Excel begins its calendar on 0 January 1900
+DAY(Z1)	Excel begins its calendar on 0 January 1900
+TEXT(Z1,"dd/mm/yyyy")	Excel begins its calendar on 0 January 1900
+TEXT(0,"dd/mm/yyyy")	Excel begins its calendar on 0 January 1900
+TEXT(60,"dd/mm/yyyy")	Excel begins its calendar on 0 January 1900
+NORMINV(1,10,2)	LibreOffice gives another error
+DATEVALUE("nada")	LibreOffice gives another error
+TIMEVALUE("2:30:15 PM")	LibreOffice does not read AM and PM in every language
+ISODD(D5)	Excel takes an empty cell as 0
+ODDFPRICE(DATE(2008,11,11),DATE(2021,3,1),DATE(2008,10,15),DATE(2009,3,1),0.0785,0.0625,100,2,1)	LibreOffice does not calculate it
+ODDFYIELD(DATE(2008,11,11),DATE(2021,3,1),DATE(2008,10,15),DATE(2009,3,1),0.0575,84.5,100,2,0)	LibreOffice does not calculate it

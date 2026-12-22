@@ -476,6 +476,11 @@ pub fn date(series: i64, f1904: bool) -> (i64, u32, u32, usize) {
     (year, month, day, weekday as usize)
 }
 
+/// The same as people see it: Excel calls the day before the first one 0 January 1900.
+pub fn calendar(series: i64, f1904: bool) -> (i64, u32, u32, usize) {
+    if series == 0 && !f1904 { (1900, 1, 0, 6) } else { date(series, f1904) }
+}
+
 impl Format {
     pub fn parse(c: &str) -> Format {
         let c = if c.is_empty() { "General" } else { c };
@@ -803,7 +808,7 @@ impl Section {
         let day = ms / 86_400_000;
         let secs = ms / 1000;
         let (h, mi, s) = (secs / 3600 % 24, secs / 60 % 60, secs % 60);
-        let (a, me, d, weekday) = date(day, f1904);
+        let (a, me, d, weekday) = calendar(day, f1904);
         let ap = self.p.contains(&P::AmPm);
         let w = |o: &mut Formatted, x: i64, n: usize| o.text.push_str(&format!("{x:0n$}"));
         let cv: &Conventions = match self.language {

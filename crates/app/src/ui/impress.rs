@@ -651,7 +651,7 @@ impl App {
         }
         let before = stamp(&p.path);
         // ODP is edited through its in-memory PPTX translation, as when it was read.
-        let b = crate::formats::read(&p.path).map(|x| x.0);
+        let b = crate::formats::read_again(&p.path);
         if before.is_none() || before != p.stamp || before != stamp(&p.path) {
             self.reload();
             return Err("El archivo ha cambiado: se vuelve a leer".into());

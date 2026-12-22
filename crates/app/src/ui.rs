@@ -62,6 +62,7 @@ mod compare_tests;
 mod tools;
 mod calc_tools;
 mod calc_cells;
+mod calc_more;
 mod calc_tables;
 pub(crate) mod access;
 mod locale_ui;
@@ -925,6 +926,7 @@ impl App {
         let p = self.tabs.remove(i);
         self.password_closed(&p);
         crate::pdf_open::forget(&p.path);
+        crate::kept::forget(&p.path);
         self.forget_copy(p.id);
         p.closed.store(true, Relaxed);
         if let Some(c) = &p.conversion {
@@ -1837,6 +1839,9 @@ impl App {
         match a {
             Action::Writer(m) => return self.writer_op(m),
             Action::Dialog(d) => {
+                if let Some(o) = self.sheets_file(d) {
+                    return Some(o);
+                }
                 self.dialog_action(d);
                 return self.run_chosen();
             }
@@ -2832,6 +2837,8 @@ mod data_tools_tests;
 mod calc_tests;
 #[cfg(test)]
 mod cells_tests;
+#[cfg(test)]
+mod calc_more_tests;
 #[cfg(test)]
 mod word_tests;
 #[cfg(test)]

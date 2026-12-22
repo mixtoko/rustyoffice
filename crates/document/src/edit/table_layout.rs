@@ -61,7 +61,7 @@ impl Editor {
     pub(super) fn in_table_of(&self, p: u32) -> R<InTable> {
         let outside = "el cursor no está en una tabla";
         let r = self.root(p);
-        let c = r.path(p).ok_or(outside)?;
+        let c = self.path(p).ok_or(outside)?;
         let rise = |n: &str, c: &[usize]| (0..c.len()).rev().find(|k| r.at_path(&c[..*k]).is_some_and(|x| x.is(n)));
         let kf = rise("tr", &c).ok_or(outside)?;
         let kc = rise("tc", &c).ok_or(outside)?;

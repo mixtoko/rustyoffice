@@ -43,7 +43,7 @@ impl<'a> Props<'a> {
             if id & 0x8000 != 0 {
                 let mut len = v as usize;
                 // The size of a list may leave out its own header (count, room and element size).
-                if matches!(id & 0x3FFF, 0x145 | 0x146 | 0x197) {
+                if matches!(id & 0x3FFF, 0x145 | 0x146 | 0x151 | 0x152 | 0x155..=0x157 | 0x197 | 0x1CF | 0x383) {
                     let each = u16_(data, 4);
                     if len == u16_(data, 0) as usize * if each == 0xFFF0 { 4 } else { each as usize } {
                         len += 6;

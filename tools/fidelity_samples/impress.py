@@ -71,7 +71,8 @@ def table(n, box, widths, rows, style="{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}", 
                  + "</a:tblGrid>" + "".join(f'<a:tr h="{int(height * INCH)}">{"".join(map(c, r))}</a:tr>' for r in rows) + "</a:tbl>")
 
 
-def pptx(path, slides, size=(13.333, 7.5), bg='<p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg>', decoration=""):
+def pptx(path, slides, size=(13.333, 7.5), bg='<p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg>', decoration="", charts=()):
+    """charts: chart parts besides the first one, reachable as rIdC2, rIdC3..."""
     W, H = size
     title, body = (.92, .4, W - 1.84, 1.45), (.92, 2, W - 1.84, H - 2.74)
     foot = [(5, "dt", 10, (.92, H - .55, 3, .4), "l", "1/12/2026"), (6, "ftr", 11, (W / 2 - 2.25, H - .55, 4.5, .4), "ctr", ""), (7, "sldNum", 12, (W - 3.92, H - .55, 3, .4), "r", "")]
@@ -97,6 +98,7 @@ def pptx(path, slides, size=(13.333, 7.5), bg='<p:bg><p:bgRef idx="1001"><a:sche
         lay("Blank", "blank", "")]
     d = lambda i: f"ppt/slides/slide{i + 1}.xml"
     ct = [("ppt/presentation.xml", PML + ".presentation.main+xml"), ("ppt/slideMasters/slideMaster1.xml", PML + ".slideMaster+xml"), ("ppt/theme/theme1.xml", OFF + ".theme+xml"), ("ppt/charts/chart1.xml", OFF + ".drawingml.chart+xml")]
+    ct += [(f"ppt/charts/chart{i}.xml", OFF + ".drawingml.chart+xml") for i in range(2, len(charts) + 2)]
     ct += [(f"ppt/slideLayouts/slideLayout{i + 1}.xml", PML + ".slideLayout+xml") for i in range(4)] + [(d(i), PML + ".slide+xml") for i in range(len(slides))]
     n = len(slides)
     z = [("[Content_Types].xml", tipos([("png", "image/png")], ct)), ("_rels/.rels", rels([("rId1", "officeDocument", "ppt/presentation.xml")])),
@@ -106,10 +108,11 @@ def pptx(path, slides, size=(13.333, 7.5), bg='<p:bg><p:bgRef idx="1001"><a:sche
          ("ppt/slideMasters/slideMaster1.xml", master), ("ppt/slideMasters/_rels/slideMaster1.xml.rels", rels([(f"rId{i + 1}", "slideLayout", f"../slideLayouts/slideLayout{i + 1}.xml") for i in range(4)] + [("rId9", "theme", "../theme/theme1.xml")])),
          ("ppt/theme/theme1.xml", tema()), ("ppt/media/image1.png", IMAGE),
          ("ppt/charts/chart1.xml", grafico_columnas(["Q1", "Q2", "Q3", "Q4"], [("2025", [410, 520, 610, 760], None), ("2026", [820, 1050, 1240, 1690], None)], titulo="Revenue"))]
+    z += [(f"ppt/charts/chart{i}.xml", x) for i, x in enumerate(charts, 2)]
     for i, x in enumerate(layouts):
         z += [(f"ppt/slideLayouts/slideLayout{i + 1}.xml", x), (f"ppt/slideLayouts/_rels/slideLayout{i + 1}.xml.rels", rels([("rId1", "slideMaster", "../slideMasters/slideMaster1.xml")]))]
     for i, (x, l, _) in enumerate(slides):
-        z += [(d(i), x), (f"ppt/slides/_rels/slide{i + 1}.xml.rels", rels([("rId1", "slideLayout", f"../slideLayouts/slideLayout{l}.xml"), ("rIdP", "image", "../media/image1.png"), ("rIdC", "chart", "../charts/chart1.xml")]))]
+        z += [(d(i), x), (f"ppt/slides/_rels/slide{i + 1}.xml.rels", rels([("rId1", "slideLayout", f"../slideLayouts/slideLayout{l}.xml"), ("rIdP", "image", "../media/image1.png"), ("rIdC", "chart", "../charts/chart1.xml")] + [(f"rIdC{k}", "chart", f"../charts/chart{k}.xml") for k in range(2, len(charts) + 2)]))]
     escribir_zip(path, z)
 
 

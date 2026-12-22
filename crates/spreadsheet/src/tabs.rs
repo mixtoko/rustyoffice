@@ -13,7 +13,7 @@ pub(crate) const WORKBOOK: &[&str] = &[
     "oleSize", "customWorkbookViews", "pivotCaches",
 ];
 /// What a sheet copy does not take along: it points to parts that cannot be shared.
-const NOT_COPIED: &[&str] = &["drawing", "legacyDrawing", "legacyDrawingHF", "picture", "oleObjects", "controls", "tableParts", "webPublishItems"];
+const NOT_COPIED: &[&str] = &["oleObjects", "controls", "tableParts", "webPublishItems"];
 const AREA: &str = "_xlnm.Print_Area";
 
 impl Editor {
@@ -95,9 +95,6 @@ impl Editor {
             return Ok(());
         }
         self.structure_unlocked(l)?;
-        if l.sheets.iter().any(|h| !h.pivots.is_empty()) {
-            return Err("El libro tiene tablas dinámicas: esta operación no se puede hacer aquí".into());
-        }
         let fresh = move |k: usize| match k {
             k if k == i => a,
             k if i < a && k > i && k <= a => k - 1,
@@ -119,14 +116,14 @@ impl Editor {
     }
 
     /// Copies sheet `i` right after it, with another name. Returns its position.
-    /// Charts, images, comments and tables do not go into the copy: a warning is given.
+    /// Tables, slicers, controls and embedded objects do not go into the copy: a warning is given.
     pub fn copy_sheet(&mut self, l: &mut Workbook, i: usize) -> R<(usize, bool)> {
         if self.is_csv() {
             return Err("Un CSV solo tiene una hoja: guárdalo como Excel para añadir más".into());
         }
         self.structure_unlocked(l)?;
-        if l.sheets.iter().any(|h| !h.pivots.is_empty()) {
-            return Err("El libro tiene tablas dinámicas: esta operación no se puede hacer aquí".into());
+        if l.sheets.get(i).is_some_and(|h| !h.pivots.is_empty()) {
+            return Err("La hoja tiene una tabla dinámica: no se puede duplicar".into());
         }
         let base = l.sheets.get(i).ok_or("No existe esa hoja")?.name.clone();
         let short: String = base.chars().take(25).collect();
@@ -138,7 +135,6 @@ impl Editor {
             let x = crate::chunks::text(&s.package.part(&origin).map_err(err)?).map_err(err)?;
             // External links need their relationship in the copy.
             let rels = s.package.relationships(&origin);
-            let mut outside = vec![];
             let mut lost = false;
             let (copy, ()) = around(
                 &x,
@@ -161,12 +157,9 @@ impl Editor {
                     if let Some(hl) = a.root.child_mut("hyperlinks") {
                         for e in hl.elems_mut() {
                             if let Some(id) = e.attr("r:id").or_else(|| e.attr("id")) {
-                                match rels.get(&id).filter(|r| r.external) {
-                                    Some(r) => outside.push((id, r.target.clone())),
-                                    None => {
-                                        e.remove_attr("r:id");
-                                        lost = true;
-                                    }
+                                if !rels.get(&id).is_some_and(|r| r.external) {
+                                    e.remove_attr("r:id");
+                                    lost = true;
                                 }
                             }
                         }
@@ -177,20 +170,18 @@ impl Editor {
                     }
                     Ok(())
                 },
-                |f, _| Ok(f.to_string()),
+                |f, _, o| {
+                    o.push_str(f);
+                    Ok(())
+                },
             )
             .map_err(err)?;
             let part = (1..).map(|k| format!("xl/worksheets/sheet{k}.xml")).find(|p| !s.package.exists(p)).unwrap_or_default();
             let workbook = s.workbook_part.clone();
             let id = add_part(&mut s.package, &workbook, &part, copy.into_bytes(), "worksheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml").map_err(err)?;
-            if !outside.is_empty() {
-                let r = ooxml::parts::rels_path(&part);
-                let mut t = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
-                for (id, d) in &outside {
-                    t += &format!("<Relationship Id=\"{}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" Target=\"{}\" TargetMode=\"External\"/>", ooxml::tree::escape(id), ooxml::tree::escape(d));
-                }
-                s.package.set(&r, (t + "</Relationships>").into_bytes());
-            }
+            let mut c = crate::sheet_copy::Copier { q: &mut s.package, names: (&base, &name), lost };
+            c.of_sheet(&origin, &part).map_err(err)?;
+            let lost = c.lost;
             s.sheet_xml(|v, a| {
                 let num = v.iter().filter_map(|e| e.attr("sheetId")?.parse::<u32>().ok()).max().unwrap_or(0) + 1;
                 let mut e = a.copy(&v[i]);
@@ -268,7 +259,10 @@ impl Editor {
                     }
                     Ok(())
                 },
-                |f, _| Ok(f.to_string()),
+                |f, _, o| {
+                    o.push_str(f);
+                    Ok(())
+                },
             )
             .map_err(err)?;
             s.package.set(&part, n.into_bytes());

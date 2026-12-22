@@ -160,26 +160,71 @@ pub struct Fields<'a> {
     pub sheet: &'a str,
 }
 
-/// The three parts as they are printed.
-pub fn printed(s: &str, f: &Fields) -> [String; 3] {
-    let mut v: [String; 3] = Default::default();
+/// A stretch of a header with the same look.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Run {
+    pub text: String,
+    /// The one of the workbook if it says none.
+    pub font: Option<String>,
+    /// In points; 10 if it says none.
+    pub size: Option<f32>,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub color: Option<u32>,
+}
+
+/// The three parts as they are printed, each with the looks its codes ask for.
+pub fn printed_runs(s: &str, f: &Fields) -> [Vec<Run>; 3] {
+    let mut v: [Vec<Run>; 3] = Default::default();
     let mut k = 1;
+    let mut look = Run::default();
+    let page = [f.page.to_string(), f.pages.to_string()];
     for p in pieces(s) {
-        match p {
-            Piece::Code("L") => k = 0,
-            Piece::Code("C") => k = 1,
-            Piece::Code("R") => k = 2,
-            Piece::Code("P") => v[k] += &f.page.to_string(),
-            Piece::Code("N") => v[k] += &f.pages.to_string(),
-            Piece::Code("D") => v[k] += f.date,
-            Piece::Code("T") => v[k] += f.time,
-            Piece::Code("F") => v[k] += f.file,
-            Piece::Code("A") => v[k] += f.sheet,
-            Piece::Code(_) => {}
-            Piece::Text(t) => v[k] += t,
+        let t = match p {
+            Piece::Code(c @ ("L" | "C" | "R")) => {
+                k = "LCR".find(c).unwrap_or(1);
+                // Each part begins without the looks of the one before.
+                look = Run::default();
+                continue;
+            }
+            Piece::Code("P") => &page[0],
+            Piece::Code("N") => &page[1],
+            Piece::Code("D") => f.date,
+            Piece::Code("T") => f.time,
+            Piece::Code("F") => f.file,
+            Piece::Code("A") => f.sheet,
+            Piece::Code(c) => {
+                match c.as_bytes()[0] {
+                    b'B' => look.bold = !look.bold,
+                    b'I' => look.italic = !look.italic,
+                    b'U' | b'E' => look.underline = !look.underline,
+                    b'0'..=b'9' => look.size = c.parse::<f32>().ok().filter(|x| (1. ..=400.).contains(x)),
+                    b'K' => look.color = c.get(1..7).and_then(|x| u32::from_str_radix(x, 16).ok()).filter(|x| *x != 0),
+                    b'"' => {
+                        let (name, style) = c.trim_matches('"').split_once(',').unwrap_or((c.trim_matches('"'), ""));
+                        look.font = (!matches!(name, "" | "-")).then(|| name.to_string());
+                        let style = style.to_lowercase();
+                        look.bold = ["bold", "negrita"].iter().any(|x| style.contains(x));
+                        look.italic = ["italic", "oblique", "cursiva"].iter().any(|x| style.contains(x));
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            Piece::Text(t) => t,
+        };
+        match v[k].last_mut().filter(|r| Run { text: String::new(), ..(**r).clone() } == look) {
+            Some(r) => r.text += t,
+            None => v[k].push(Run { text: t.to_string(), ..look.clone() }),
         }
     }
     v
+}
+
+/// The three parts as they are printed, only their text.
+pub fn printed(s: &str, f: &Fields) -> [String; 3] {
+    printed_runs(s, f).map(|v| v.into_iter().map(|r| r.text).collect())
 }
 
 impl Print {
@@ -283,6 +328,10 @@ mod tests {
         assert_eq!(from_text("", "&12x", &es), "");
         let f = Fields { page: 2, pages: 5, date: "d", time: "t", file: "f", sheet: "H" };
         assert_eq!(printed("&LIzq&C&\"Arial,Bold\"&12&K00FF00Pág. &P de &N&R&A && &F&D&T", &f), ["Izq", "Pág. 2 de 5", "H & fdt"].map(String::from));
+        let r = printed_runs("&LA&C&\"Arial,Bold Italic\"&14&KFF0000B&\"-,Regular\"&Bc&R&9D&UE", &f);
+        assert_eq!(r[0], [Run { text: "A".into(), ..Default::default() }]);
+        assert_eq!(r[1], [Run { text: "B".into(), font: Some("Arial".into()), size: Some(14.), bold: true, italic: true, color: Some(0xFF0000), ..Default::default() }, Run { text: "c".into(), size: Some(14.), bold: true, color: Some(0xFF0000), ..Default::default() }]);
+        assert!(r[2].len() == 2 && r[2][0].size == Some(9.) && r[2][1].underline);
         // Broken codes do not break anything.
         for s in ["&", "&\"x", "&K12", "&&&", "&é", "&12"] {
             zones(s);
