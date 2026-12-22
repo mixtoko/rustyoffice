@@ -148,7 +148,7 @@ impl WordView {
         v[p.txt..].iter().take_while(|x| (x.y - t.y).abs() < 1.).find(|x| x.source.p != 0).map(|x| TextPos { p: x.source.p, i: x.source.begin })
     }
     /// The nearest editable text forwards or backwards.
-    fn pos_near(&self, p: Pos, back: bool) -> Option<TextPos> {
+    pub(super) fn pos_near(&self, p: Pos, back: bool) -> Option<TextPos> {
         if let Some(s) = self.position(p) {
             return Some(s);
         }
@@ -259,10 +259,17 @@ impl WordView {
     /// Makes a change and lays out the pages again.
     pub fn edit(&mut self, f: &mut Fonts, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> Result<(), String> {
         let s = self.selection()?;
+        let more = self.more_texts();
         let e = self.editing.as_mut().ok_or("sin editor")?;
         (e.column, e.pending) = (None, vec![]);
-        let r = op(&mut e.ed, s)?;
+        e.ed.lend_ranges(s, &more);
+        let r = op(&mut e.ed, s);
+        e.ed.drop_ranges();
+        let r = r?;
         self.redo(f, r);
+        if r == s {
+            self.keep_ranges(more);
+        }
         Ok(())
     }
     pub(super) fn redo(&mut self, f: &mut Fonts, s: Selection) {
@@ -349,7 +356,11 @@ impl WordView {
         }
     }
     pub fn crop(&self) -> Option<Clip> {
-        self.editing.as_ref()?.ed.copy(self.selection().ok()?)
+        let (e, s) = (self.editing.as_ref()?, self.selection().ok()?);
+        if self.has_ranges() {
+            return e.ed.copy_ranges(&[self.more_texts(), vec![s]].concat());
+        }
+        e.ed.copy(s)
     }
     /// Replaces the current match or all of them. Returns how many.
     pub fn replace(&mut self, f: &mut Fonts, de: &str, a: &str, look: &search::Format, all: bool) -> Result<usize, String> {

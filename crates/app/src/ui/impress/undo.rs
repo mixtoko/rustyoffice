@@ -18,6 +18,7 @@ impl App {
             let notes = v.notes_field.as_ref().map(|c| (c.text.clone(), c.range()));
             let mut text = v.text.take();
             v.leave_notes()?;
+            v.extra.notes_pending.1.clear();
             v.leave_text();
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
             let before = text.as_ref().and_then(|t| e.lines_of(i, t.body)).map(|p| p.join("\n"));
@@ -104,8 +105,10 @@ mod tests {
         b.app.press(n[0] + 40., n[1] + 20., Mods::default(), 1);
         b.app.release(n[0] + 40., n[1] + 20.);
         write(&mut b, "note");
+        b.app.key(Key::Left, Mods::default(), None);
         b.app.make(Action::Bold);
         b.app.make(Action::Undo);
+        b.app.key(Key::End, Mods::default(), None);
         write(&mut b, "s");
         assert_eq!(b.app.slides().unwrap().notes_field.as_ref().unwrap().text, "notes");
     }

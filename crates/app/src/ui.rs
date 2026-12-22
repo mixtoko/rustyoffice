@@ -2294,13 +2294,15 @@ impl App {
             if self.press_layout(x, y, times, m.shift) {
                 return None;
             }
-            if times == 1 && !m.shift && self.hold_text(x, y) {
+            if times == 1 && !m.shift && !m.alt && self.hold_text(x, y) {
                 self.writer.ctrl = m.ctrl;
                 self.dnd = Drag::Text;
                 return None;
             }
             match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                 Some(View::Sheet(v)) => v.press(x, y, m.shift),
+                Some(View::Word(v)) if m.alt && !m.shift && v.slides.is_none() => v.press_block(x, y),
+                Some(View::Word(v)) if m.ctrl && !m.shift && v.slides.is_none() => v.press_more(x, y, times),
                 Some(View::Word(v)) => v.press(x, y, m.shift, times),
                 _ => return None,
             }
@@ -2368,6 +2370,9 @@ impl App {
                 }
             }
             _ => {}
+        }
+        if let (Drag::Selection, Some(View::Word(v))) = (&a, self.tabs.get_mut(self.current).map(|p| &mut p.view)) {
+            v.settle_ranges();
         }
         if a != Drag::No && self.use_brush() {
             return None;

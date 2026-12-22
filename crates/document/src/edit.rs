@@ -40,6 +40,7 @@ pub use changes::now;
 pub use change_list::{ChangeKind, ListedChange, MAX_LISTED};
 mod outline;
 mod doc_styles;
+mod ranges;
 mod import_styles;
 pub use import_styles::{ForeignStyle, ForeignStyles};
 mod doc_language;
@@ -212,6 +213,8 @@ pub struct Editor {
     pending: Pending,
     /// What changed since the last time it was asked.
     change: Change,
+    /// Several selections at once.
+    ranges: ranges::Ranges,
     /// Where the last paragraph asked for was, that is nearly always the next one too.
     last: std::sync::Mutex<Place>,
 }
@@ -773,6 +776,7 @@ impl Editor {
             charts: vec![],
             pending: Pending { all: true, ..Default::default() },
             change: Change::All,
+            ranges: Default::default(),
             last: Default::default(),
         };
         e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
@@ -1665,6 +1669,9 @@ impl Editor {
         if let Some(r) = self.type_in_form(s, "") {
             return r;
         }
+        if let Some(s) = self.emptied(s)? {
+            return Ok(s);
+        }
         self.step(s, false, |e| e.delete_sel(s).map(|x| (x, x)))
     }
     /// Deletes a character or a word backwards (-1) or forwards (1).
@@ -1727,6 +1734,9 @@ impl Editor {
         if let Some(r) = self.type_in_form(sel, s) {
             return r;
         }
+        if self.ranges_of(sel).is_some() {
+            return self.as_one(|e| e.emptied(sel)?.map_or(Ok(sel), |d| e.write(d, s, format)));
+        }
         let typed = sel.0 == sel.1 && format.is_empty();
         self.step(sel, typed, |e| {
             let (a, b) = e.reach(sel);
@@ -1756,6 +1766,9 @@ impl Editor {
         let s: String = s.replace("\r\n", "\n").replace('\r', "\n").chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).collect();
         if !s.contains('\n') {
             return self.write(sel, &s, &[]);
+        }
+        if self.ranges_of(sel).is_some() {
+            return self.as_one(|e| e.emptied(sel)?.map_or(Ok(sel), |d| e.paste_text(d, &s)));
         }
         self.step(sel, false, |e| {
             let a = e.delete_sel(sel)?;
@@ -1882,6 +1895,9 @@ impl Editor {
         Some(Clip(v))
     }
     pub fn paste(&mut self, sel: Selection, r: &Clip) -> R<Selection> {
+        if self.ranges_of(sel).is_some() {
+            return self.as_one(|e| e.emptied(sel)?.map_or(Ok(sel), |d| e.paste(d, r)));
+        }
         if let [t] = &r.0[..] {
             if t.is("tbl") {
                 return self.paste_cells(sel, t);
@@ -2093,17 +2109,17 @@ impl Editor {
     }
     /// Goes over the character properties (`rPr`) of a selection, creating those missing.
     fn each_format(&mut self, s: Selection, change: &mut dyn FnMut(&mut Self, &mut Elem)) -> R<()> {
-        let (a, b) = self.reach(s);
-        for p in self.spans((a, b)) {
+        for (p, parts) in self.pieces(s) {
             let mut f = self.fonts(p);
-            let n = len(&f);
-            let (d, h) = (if p == a.p { a.i } else { 0 }, if p == b.p { b.i } else { n });
             let (pp, i, mut e) = self.place(p)?;
-            isolate(&mut self.tree, &mut e, &mut f, d);
-            isolate(&mut self.tree, &mut e, &mut f, h);
+            let n = len(&f);
+            for (d, h, _) in &parts {
+                isolate(&mut self.tree, &mut e, &mut f, *d);
+                isolate(&mut self.tree, &mut e, &mut f, n.min(*h));
+            }
             let mut finished = HashSet::new();
             for (begin, x) in runs(&f) {
-                if x.id == 0 || begin < d || begin + x.len > h {
+                if x.id == 0 || !parts.iter().any(|(d, h, _)| begin >= *d && begin + x.len <= *h) {
                     continue;
                 }
                 let Some(c) = path(&e, x.id) else { continue };
@@ -2114,7 +2130,7 @@ impl Editor {
                 }
             }
             // The paragraph mark, if the whole paragraph is selected.
-            if d == 0 && h == n && (p != b.p || n == 0 || a.p != b.p) {
+            if parts.iter().any(|x| x.2) {
                 if e.child("pPr").is_none() {
                     let q = self.e("pPr", &[]);
                     e.children.insert(0, Child::E(q));
@@ -2276,7 +2292,7 @@ impl Editor {
     }
     pub fn paragraphs_with(&mut self, sel: Selection, f: &ParaFormat) -> R<Selection> {
         let style = if let ParaFormat::Style(k) = f { Some(self.style_id(k)?) } else { None };
-        let v = self.spans(self.normalized(sel));
+        let v = self.selected_paragraphs(sel);
         let num = match f {
             ParaFormat::List(Some(n)) => Some(self.list(*n, v.first().copied())?),
             _ => None,

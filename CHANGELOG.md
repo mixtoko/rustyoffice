@@ -58,6 +58,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   heading levels, contrast, links that only show the address, language and title; go to each one and fix it from there.
 - Styles from another document (DOCX, ODT and the rest it opens): choose which ones, and whether they replace those already here;
   the styles and lists they need come with them.
+- Several selections at once: Ctrl adds one, and Alt takes a block of lines cut by the same columns; format, copy, delete
+  or type over all of them.
 ### RustyImpress
 - Picture bullets, in PPTX and ODP; pictures that fill shapes keep in ODP and PPTX their size, corner, offset and transparency,
   or appear only once. Old PPT files bring numbered paragraphs, footers, ruler indents, transparency, shadows and textures.
@@ -92,10 +94,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   count, typing at the end of a long text document, and the first change and every save of an ODF file.
 - Neither a key nor the first click waits for a whole text document: Enter, Backspace and undo lay out the pages in view and the rest follows in another thread. Documents that
   say "page X of Y" were laid out whole, twice, with every key.
+- `COUNTIF` with `<` or `>` over a column of texts keeps them in order, and fonts asked for again and again are found sooner: sheets export with 3 % less work.
 - RustyCalc compares two texts without copying them: sorting, lookups and criteria over columns of text take less time.
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
 
 ### Fixed
+- RustyImpress and RustyDraw in daily use: new slides follow the footer of the others, a slide expanded keeps the look of its letters, a format asked for
+  while typing notes goes to what comes next, copied shapes go into RustyWriter as they look and at their size, and the slide number and
+  dimension lines are seen in LibreOffice too; templates are chosen with the arrows and Enter.
 - RustyImpress and RustyDraw: the lists of fonts, sizes and colours open; the drawing toolbar has the letter size and a » menu; pictures, tables and charts
   take the empty placeholder; Ctrl+Enter, Shift+Enter and Page Up/Down work as in LibreOffice; a shape pasted over itself goes a little aside; spelling is
   right inside tables; what is typed over a text keeps its look; drawings have page backgrounds. The launcher is fully usable from the keyboard.

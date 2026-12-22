@@ -5,7 +5,7 @@ use document::edit::TextPos;
 impl WordView {
     /// Whether pressing here holds the selected text, instead of starting another selection.
     pub fn holds_selection(&self, x: f32, y: f32) -> bool {
-        self.editing.is_some() && self.preview.is_none() && self.over_text(x, y) && self.in_selection(x, y) && self.chosen_cells().is_none()
+        self.editing.is_some() && self.preview.is_none() && self.over_text(x, y) && self.in_selection(x, y) && self.chosen_cells().is_none() && !self.has_ranges()
     }
     /// The text in hand is over this point: shows where it would go, scrolling at the edges.
     pub fn drag_text(&mut self, x: f32, y: f32) {
