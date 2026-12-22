@@ -3,16 +3,22 @@
 //! what was covered is. So every stretch of what is left starts at a whole point, and goes on with
 //! the spaces and the letters as the font has them.
 use super::letters::Place;
-use super::{letters, Area};
+use super::{letters, Area, Doubt};
 use layout::PageLink;
 use render::fonts::Glyph;
 use render::{Command, Face, Shape};
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 
 /// Letters set apart on purpose stay so, in steps of this many points.
 const STEP: f32 = 0.5;
 /// Two places are the same one.
 const NEAR: f32 = 0.06;
+/// What goes with turned lines is looked at for each turn there is; no more than this in all.
+const MAX_TURNED: usize = 5_000_000;
+/// Things that begin at the same place of a line, looked at one by one.
+const SAME: usize = 16;
 
 /// The advances as the font has them, in ems.
 struct Widths<'a> {
@@ -47,6 +53,12 @@ struct Item {
     /// From where the text is drawn to its first letter.
     lead: f32,
     shape: Option<Arc<Shape>>,
+    /// How wide it is now.
+    wide: f32,
+    /// From how many of its letters some width can be taken, and how many are before the first seen.
+    letters: (usize, usize),
+    /// Where it was drawn, and how.
+    old: Option<(f32, Arc<Shape>)>,
     /// Goes on from the one before it.
     joined: bool,
     /// An area comes before it.
@@ -54,8 +66,9 @@ struct Item {
 }
 
 /// The letters with the widths of their font, and where the first one starts and the last one ends,
-/// before and now.
-fn natural(s: &Shape, size: f32) -> Option<(Shape, (f32, f32), (f32, f32))> {
+/// before and now; and how many letters are between both, and before.
+type Fitted = (Shape, (f32, f32), (f32, f32), (usize, usize));
+fn natural(s: &Shape, size: f32) -> Option<Fitted> {
     let widths: Vec<Widths> = s.faces.iter().map(|f| Widths::new(f)).collect();
     let own: Vec<f32> = s.glyphs.iter().map(|g| widths.get(g.face as usize).map_or(g.advance, |w| w.of(g.id))).collect();
     // What every letter has besides its width; the last one may have been closer to one that is gone.
@@ -64,9 +77,11 @@ fn natural(s: &Shape, size: f32) -> Option<(Shape, (f32, f32), (f32, f32))> {
     let mut more: Vec<i32> = (0..if n > 1 { n - 1 } else { n }).map(whole).collect();
     more.sort_unstable();
     let set = more.chunk_by(|a, b| a == b).max_by_key(|c| (c.len(), -c[0].abs())).map_or(0, |c| c[0]) as f32 / 10_000.;
-    let apart = (set * size / STEP).round() * STEP / size;
+    // A little is only to fit, and tells how much there was to fit.
+    let apart = if (set * size).abs() < 1. { 0. } else { (set * size / STEP).round() * STEP / size };
     let (mut was, mut now) = (0f32, 0f32);
     let (mut a, mut b): (Option<(f32, f32)>, (f32, f32)) = (None, (0., 0.));
+    let mut seen = (0, 0);
     let mut glyphs = Vec::with_capacity(n);
     for (i, g) in s.glyphs.iter().enumerate() {
         // Kerning, in units of the font.
@@ -75,7 +90,10 @@ fn natural(s: &Shape, size: f32) -> Option<(Shape, (f32, f32), (f32, f32))> {
         let kern = if i + 1 == n || kern.abs() < 2e-4 { 0. } else { (kern * em).round() / em };
         let advance = own[i] + kern + apart;
         if !s.text.get(g.byte as usize..).and_then(|t| t.chars().next()).is_none_or(char::is_whitespace) {
-            a.get_or_insert((was, now));
+            if a.is_none() {
+                (a, seen.0) = (Some((was, now)), i);
+            }
+            seen.1 = i;
             b = (was + g.advance, now + own[i] + kern);
         }
         glyphs.push(Glyph { x: now + ((g.x - was) * em).round() / em, advance, ..*g });
@@ -83,7 +101,7 @@ fn natural(s: &Shape, size: f32) -> Option<(Shape, (f32, f32), (f32, f32))> {
         now += advance;
     }
     let a = a?;
-    Some((Shape { text: s.text.clone(), faces: s.faces.clone(), glyphs, width: now, rtl: s.rtl }, (a.0, b.0), (a.1, b.1)))
+    Some((Shape { text: s.text.clone(), faces: s.faces.clone(), glyphs, width: now, rtl: s.rtl }, (a.0, b.0), (a.1, b.1), (seen.1 - seen.0, seen.0)))
 }
 
 /// Along the line and down the page, of a point, and back.
@@ -101,9 +119,12 @@ struct Line {
     size: f32,
     texts: Vec<usize>,
 }
-fn lines(o: &[Command], areas: &[Area]) -> Vec<Line> {
+fn lines(o: &[Command], areas: &[Area], cancel: &AtomicBool) -> Vec<Line> {
     let mut v: Vec<(f32, f32, f32, usize)> = vec![];
     for (i, c) in o.iter().enumerate() {
+        if cancel.load(Relaxed) {
+            return vec![];
+        }
         if let Command::Text { x, y, size, rotation, .. } = c {
             if *size > 0. && areas.iter().any(|a| letters::on_line(*a, (*x, *y), *size, *rotation)) {
                 let t = rotation.to_radians().sin_cos();
@@ -128,189 +149,381 @@ fn lines(o: &[Command], areas: &[Area]) -> Vec<Line> {
     o
 }
 
-/// Lays out again the lines that go by an area, with what underlines them, the pictures between
-/// their words and their links.
-pub(super) fn settle(o: &mut Vec<Command>, links: &mut [PageLink], areas: &[Area]) {
-    let lines = lines(o, areas);
-    if lines.is_empty() {
-        return;
+/// The areas as a line sees them, one after another and apart.
+struct Hidden(Vec<(f32, f32)>);
+impl Hidden {
+    fn new(mut v: Vec<(f32, f32)>) -> Self {
+        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut o: Vec<(f32, f32)> = vec![];
+        for h in v {
+            match o.last_mut() {
+                Some(l) if h.0 <= l.1 => l.1 = l.1.max(h.1),
+                _ => o.push(h),
+            }
+        }
+        Hidden(o)
     }
-    let mut gone = vec![false; o.len()];
-    // What is with a line already is not of the next one.
-    let mut done = vec![false; o.len()];
-    let mut linked = vec![false; links.len()];
-    for l in lines {
-        one(&l, o, links, areas, &mut gone, &mut done, &mut linked);
+    /// The last one that `f` is true for; it is for all before it too.
+    fn last(&self, f: impl Fn(&(f32, f32)) -> bool) -> Option<(f32, f32)> {
+        self.0[..self.0.partition_point(f)].last().copied()
     }
-    let mut gone = gone.into_iter();
-    o.retain(|_| !gone.next().unwrap_or(false));
+    fn first(&self, f: impl Fn(&(f32, f32)) -> bool) -> Option<(f32, f32)> {
+        self.0.get(self.0.partition_point(|h| !f(h))).copied()
+    }
+    /// The one that a place is in or next to, as what was cut there.
+    fn at(&self, u: f32) -> Option<(f32, f32)> {
+        self.last(|h| h.0 - STEP < u).filter(|h| u < h.1 + STEP)
+    }
+    /// Whether there is one between two things.
+    fn between(&self, a: (f32, f32), b: (f32, f32)) -> bool {
+        self.first(|h| h.1 > a.1 - NEAR && middle(h) > a.0).is_some_and(|h| h.0 < b.0 + NEAR && middle(&h) < b.1)
+    }
 }
-fn one(l: &Line, o: &mut [Command], links: &mut [PageLink], areas: &[Area], gone: &mut [bool], done: &mut [bool], linked: &mut [bool]) {
-    let t = if l.rotation == 0. { (0., 1.) } else { l.rotation.to_radians().sin_cos() };
-    let rtl = l.texts.iter().filter(|i| matches!(&o[**i], Command::Text { shape, .. } if shape.rtl)).count() * 2 > l.texts.len();
-    // A line that is read from the right is laid out from there.
-    let way = if rtl { -1. } else { 1. };
-    let span = |a: f32, b: f32| (a * way).min(b * way)..(a * way).max(b * way);
-    let mut v: Vec<Item> = vec![];
-    for &i in &l.texts {
-        let Command::Text { x, y, size, shape, .. } = &o[i] else { continue };
-        done[i] = true;
-        // Spaces alone are only seen by their place.
-        let Some((s, was, now)) = natural(shape, *size) else {
-            gone[i] = true;
-            continue;
-        };
-        let u = turned(*x, *y, t).0;
-        let was = span(u + was.0 * size, u + was.1 * size);
-        let space = s.glyphs.first().and_then(|g| s.faces.get(g.face as usize)).map_or(0.25, |f| Widths::new(f).space()) * size;
-        v.push(Item { at: i, was: (was.start, was.end), goes: (0., (now.1 - now.0) * size), size: *size, space, lead: now.0 * size, shape: Some(Arc::new(s)), joined: false, after: false });
-    }
-    if v.is_empty() {
-        return;
-    }
-    let hidden: Vec<(f32, f32)> = areas
-        .iter()
-        .filter(|a| letters::on_line(**a, back(0., l.height, t), l.size, l.rotation))
-        .map(|a| {
-            let b = Place::seen_from(*a, back(0., l.height, t), l.rotation);
-            // From the start of the line, that is, from the corner of the page.
-            let r = span(b[0], b[2]);
-            (r.start, r.end)
-        })
-        .collect();
-    if l.rotation == 0. {
-        let (first, last) = v.iter().fold((f32::MAX, f32::MIN), |r, i| (r.0.min(i.was.0), r.1.max(i.was.1)));
-        let space = v[0].space;
-        for (i, c) in o.iter().enumerate() {
-            let Command::Image { x, y, w, h, .. } = c else { continue };
-            let was = span(*x, x + w);
-            let on = (y + h - l.height).abs() < 0.35 * l.size && was.end > first - l.size && was.start < last + l.size;
-            // One that is partly covered was painted black where it is.
-            if on && !done[i] && !areas.iter().any(|a| super::meets([*x, *y, x + w, y + h], *a)) {
-                done[i] = true;
-                v.push(Item { at: i, was: (was.start, was.end), goes: (0., *w), size: l.size, space, lead: 0., shape: None, joined: false, after: false });
-            }
-        }
-    }
-    v.sort_by(|a, b| a.was.0.total_cmp(&b.was.0).then(a.at.cmp(&b.at)));
-    place(&mut v, &hidden);
+fn middle(h: &(f32, f32)) -> f32 {
+    (h.0 + h.1) / 2.
+}
 
-    for i in &v {
-        let from = if rtl { -i.goes.1 } else { i.goes.0 } - i.lead;
-        match (&mut o[i.at], &i.shape) {
-            (Command::Text { x, y, shape, .. }, Some(s)) => {
-                let h = turned(*x, *y, t).1;
-                (*x, *y) = back(from, h, t);
-                *shape = s.clone();
-            }
-            (Command::Image { x, .. }, None) => *x = from,
-            _ => {}
-        }
+/// What may go with a line: by its height, for one of the turns there are.
+struct Near(Vec<(f32, usize)>);
+impl Near {
+    fn new(mut v: Vec<(f32, usize)>) -> Self {
+        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        Near(v)
     }
+    /// What is near a line, in the order it is drawn.
+    fn of(&self, l: &Line) -> Vec<usize> {
+        let (a, b) = (l.height - 1.9 * l.size, l.height + 0.6 * l.size);
+        let from = self.0.partition_point(|x| x.0 < a);
+        let mut v: Vec<usize> = self.0[from..].iter().take_while(|x| x.0 <= b).map(|x| x.1).collect();
+        v.sort_unstable();
+        v
+    }
+}
 
-    // What goes with the words: underlines, what is behind them, links.
-    let near = |h: f32, up: f32, down: f32| h > l.height - up * l.size && h < l.height + down * l.size;
-    let moved = |u: f32| map(&v, &hidden, u * way) * way;
-    // Both ends of something: if it begins with a word, it ends with one, or with the space after it.
-    let (start, end) = (v[0].was.0 - NEAR, v[v.len() - 1].was.1 + NEAR);
-    let after = v[v.len() - 1].goes.1 + v[v.len() - 1].space;
-    let both = |a: f32, b: f32| {
-        let r = span(a, b);
-        if r.start < start && r.end > end || r.start > end {
-            return (a, b);
-        }
-        if hidden.iter().any(|h| r.end > h.0 - STEP && r.end < h.1 + STEP) {
-            return (moved(a), moved(b));
-        }
-        let m = |u: f32| if u * way > end { after * way } else { moved(u) };
-        (m(a), m(b))
+/// Lays out again the lines that go by an area, with what underlines them, the pictures between
+/// their words and their links. `whole` is from where to where each thing went down the page before
+/// it was cut: a piece of the background of the page may be as high as a line. All the texts are
+/// laid out, also when it fails.
+pub(super) fn settle(o: &mut Vec<Command>, whole: &[Area], links: &mut [PageLink], areas: &[Area], cancel: &AtomicBool) -> Result<(), Doubt> {
+    let lines = lines(o, areas, cancel);
+    if lines.is_empty() {
+        return Ok(());
+    }
+    let mut s = Settling {
+        gone: vec![false; o.len()],
+        done: vec![false; o.len()],
+        linked: vec![false; links.len()],
+        images: Near::new(o.iter().enumerate().filter_map(|(i, c)| if let Command::Image { y, h, .. } = c { Some((y + h, i)) } else { None }).collect()),
+        links: Near::new(links.iter().enumerate().map(|(i, l)| (l.bbox[1], i)).collect()),
+        whole,
     };
-    let mut waves: Vec<(usize, u32)> = vec![];
-    for (i, c) in o.iter_mut().enumerate() {
-        if done[i] {
-            continue;
+    let drawn = |c: &Command| matches!(c, Command::Line { .. } | Command::Rect { .. } | Command::Overlay { .. } | Command::Polygon { .. } | Command::Figure(_));
+    let drawn: Vec<usize> = (0..o.len()).filter(|i| drawn(&o[*i])).collect();
+    let mut by_turn: HashMap<u32, Near> = HashMap::new();
+    let mut left = MAX_TURNED;
+    let mut all = Ok(());
+    for l in lines {
+        if cancel.load(Relaxed) {
+            return Err(Doubt);
         }
-        match c {
-            Command::Line { x0, y0, x1, y1, color, .. } => {
-                let (a, b) = (turned(*x0, *y0, t), turned(*x1, *y1, t));
-                if !near(a.1, 1.1, 0.45) || !near(b.1, 1.1, 0.45) {
-                    continue;
+        let near = by_turn.entry(l.rotation.to_bits()).or_insert_with(|| {
+            if l.rotation != 0. {
+                if left < drawn.len() {
+                    all = Err(Doubt);
+                    return Near(vec![]);
                 }
-                done[i] = true;
-                let (a, b) = if (a.1 - b.1).abs() < 0.02 {
-                    let m = both(a.0, b.0);
-                    ((m.0, a.1), (m.1, b.1))
-                } else if (a.0 - b.0).abs() < l.size {
-                    // A wave has its bends at fixed places of the page: a straight line for each word.
-                    let r = span(a.0, b.0);
-                    let m = (r.start + r.end) / 2.;
-                    let Some(k) = v.iter().position(|i| m >= i.was.0 && m <= i.was.1).filter(|k| !waves.contains(&(*k, *color))) else {
-                        gone[i] = true;
+                left -= drawn.len();
+            }
+            let t = turn(l.rotation);
+            Near::new(drawn.iter().map(|i| (whole.get(*i).map_or(0., |b| seen(*b, t)[1]), *i)).collect())
+        });
+        s.one(&l, o, links, areas, near);
+    }
+    let mut gone = s.gone.into_iter();
+    o.retain(|_| !gone.next().unwrap_or(false));
+    all
+}
+fn turn(rotation: f32) -> (f32, f32) {
+    if rotation == 0. { (0., 1.) } else { rotation.to_radians().sin_cos() }
+}
+/// A box as a line sees it.
+fn seen(b: Area, t: (f32, f32)) -> Area {
+    let p = [(b[0], b[1]), (b[2], b[1]), (b[0], b[3]), (b[2], b[3])].map(|p| turned(p.0, p.1, t));
+    p.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)])
+}
+struct Settling<'a> {
+    gone: Vec<bool>,
+    /// What is with a line already is not of the next one.
+    done: Vec<bool>,
+    linked: Vec<bool>,
+    images: Near,
+    links: Near,
+    whole: &'a [Area],
+}
+impl Settling<'_> {
+    fn one(&mut self, l: &Line, o: &mut [Command], links: &mut [PageLink], areas: &[Area], drawn: &Near) {
+        let t = turn(l.rotation);
+        let rtl = l.texts.iter().filter(|i| matches!(&o[**i], Command::Text { shape, .. } if shape.rtl)).count() * 2 > l.texts.len();
+        // A line that is read from the right is laid out from there.
+        let way = if rtl { -1. } else { 1. };
+        let span = |a: f32, b: f32| ((a * way).min(b * way), (a * way).max(b * way));
+        let mut v: Vec<Item> = vec![];
+        for &i in &l.texts {
+            let Command::Text { x, y, size, shape, .. } = &o[i] else { continue };
+            self.done[i] = true;
+            // Spaces alone are only seen by their place.
+            let Some((s, was, now, letters)) = natural(shape, *size) else {
+                self.gone[i] = true;
+                continue;
+            };
+            let u = turned(*x, *y, t).0;
+            let space = s.glyphs.first().and_then(|g| s.faces.get(g.face as usize)).map_or(0.25, |f| Widths::new(f).space()) * size;
+            v.push(Item { at: i, was: span(u + was.0 * size, u + was.1 * size), goes: (0., 0.), size: *size, space, lead: now.0 * size, shape: Some(Arc::new(s)), wide: (now.1 - now.0) * size, letters, old: Some((u, shape.clone())), joined: false, after: false });
+        }
+        if v.is_empty() {
+            return;
+        }
+        let hidden = Hidden::new(areas.iter().filter(|a| letters::on_line(**a, back(0., l.height, t), l.size, l.rotation)).map(|a| {
+            // From the start of the line, that is, from the corner of the page.
+            let b = Place::seen_from(*a, back(0., l.height, t), l.rotation);
+            span(b[0], b[2])
+        }).collect());
+        if l.rotation == 0. {
+            let (first, last) = v.iter().fold((f32::MAX, f32::MIN), |r, i| (r.0.min(i.was.0), r.1.max(i.was.1)));
+            let space = v[0].space;
+            for i in self.images.of(l) {
+                let Command::Image { x, y, w, h, .. } = &o[i] else { continue };
+                let was = span(*x, x + w);
+                let on = (y + h - l.height).abs() < 0.35 * l.size && was.1 > first - l.size && was.0 < last + l.size;
+                // One that is partly covered was painted black where it is.
+                if on && !self.done[i] && !areas.iter().any(|a| super::meets([*x, *y, x + w, y + h], *a)) {
+                    self.done[i] = true;
+                    v.push(Item { at: i, was, goes: (0., 0.), size: l.size, space, lead: 0., shape: None, wide: *w, letters: (0, 0), old: None, joined: false, after: false });
+                }
+            }
+        }
+        v.sort_by(|a, b| a.was.0.total_cmp(&b.was.0).then(a.at.cmp(&b.at)));
+        place(&mut v, &hidden);
+
+        for i in &v {
+            let from = i.from(rtl);
+            match (&mut o[i.at], &i.shape) {
+                (Command::Text { x, y, shape, .. }, Some(s)) => {
+                    let h = turned(*x, *y, t).1;
+                    (*x, *y) = back(from, h, t);
+                    *shape = s.clone();
+                }
+                (Command::Image { x, .. }, None) => *x = from,
+                _ => {}
+            }
+        }
+
+        // What goes with the words: underlines, what is behind them, links.
+        let near = |h: f32, up: f32, down: f32| h > l.height - up * l.size && h < l.height + down * l.size;
+        let with = With { v: &v, hidden: &hidden, rtl, way };
+        let mut waves: HashSet<(usize, u32)> = HashSet::new();
+        for i in drawn.of(l) {
+            if self.done[i] {
+                continue;
+            }
+            let b = seen(self.whole.get(i).copied().unwrap_or_default(), t);
+            let under = near(b[1], 1.05, 0.45) && near(b[3], 1.05, 0.5) && b[3] - b[1] < 0.35 * l.size;
+            let behind = near(b[1], 1.8, 0.5) && near(b[3], 1.8, 1.);
+            if !under && !behind {
+                continue;
+            }
+            match &mut o[i] {
+                Command::Line { x0, y0, x1, y1, color, .. } => {
+                    let (a, b) = (turned(*x0, *y0, t), turned(*x1, *y1, t));
+                    if !under {
+                        continue;
+                    }
+                    let (a, b) = if (a.1 - b.1).abs() < 0.02 {
+                        let Some(m) = with.both(a.0, b.0) else { continue };
+                        ((m.0, a.1), (m.1, b.1))
+                    } else if (a.0 - b.0).abs() < l.size {
+                        // A wave has its bends at fixed places of the page: a straight line for each word.
+                        let m = middle(&span(a.0, b.0));
+                        let k = v.partition_point(|i| i.was.0 <= m);
+                        let Some(k) = k.checked_sub(1).filter(|k| m <= v[*k].was.1 && waves.insert((*k, *color))) else {
+                            self.gone[i] = true;
+                            continue;
+                        };
+                        let h = l.height + 0.15 * l.size;
+                        ((v[k].goes.0 * way, h), (v[k].goes.1 * way, h))
+                    } else {
                         continue;
                     };
-                    waves.push((k, *color));
-                    let h = l.height + 0.15 * l.size;
-                    ((v[k].goes.0 * way, h), (v[k].goes.1 * way, h))
-                } else {
-                    continue;
-                };
-                (*x0, *y0) = back(a.0, a.1, t);
-                (*x1, *y1) = back(b.0, b.1, t);
-            }
-            Command::Rect { x, y, w, h, .. } | Command::Overlay { x, y, w, h, .. } if l.rotation == 0. => {
-                if near(*y, 1.8, 0.5) && near(*y + *h, 1.8, 1.) {
-                    done[i] = true;
-                    let (a, b) = both(*x, *x + *w);
-                    (*x, *w) = (a.min(b), (b - a).abs());
+                    self.done[i] = true;
+                    self.gone[i] |= (a.0 - b.0).abs() < 0.01;
+                    (*x0, *y0) = back(a.0, a.1, t);
+                    (*x1, *y1) = back(b.0, b.1, t);
                 }
-            }
-            Command::Polygon { points, .. } if l.rotation == 0. => {
-                if thin(points.iter().copied(), l.size) && points.iter().all(|p| near(p.1, 1.1, 0.45)) {
-                    done[i] = true;
-                    points.iter_mut().for_each(|p| p.0 = moved(p.0));
+                Command::Rect { x, y, w, h, .. } | Command::Overlay { x, y, w, h, .. } if l.rotation % 90. == 0. => {
+                    let b = seen([*x, *y, *x + *w, *y + *h], t);
+                    let Some(m) = with.both(b[0], b[2]) else { continue };
+                    self.done[i] = true;
+                    self.gone[i] |= (m.0 - m.1).abs() < 0.01;
+                    let (p, q) = (back(m.0, b[1], t), back(m.1, b[3], t));
+                    if l.rotation == 0. || l.rotation.abs() == 180. {
+                        (*x, *w) = (p.0.min(q.0), (p.0 - q.0).abs());
+                    } else {
+                        (*y, *h) = (p.1.min(q.1), (p.1 - q.1).abs());
+                    }
                 }
-            }
-            Command::Figure(g) if l.rotation == 0. => {
-                let all = || g.contours.iter().flat_map(|c| c.0.iter().copied());
-                if thin(all(), l.size) && all().all(|p| near(p.1, 1.1, 0.45)) {
-                    done[i] = true;
-                    g.contours.iter_mut().flat_map(|c| &mut c.0).for_each(|p| p.0 = moved(p.0));
+                Command::Polygon { points, .. } => self.done[i] |= with.outline(points, t),
+                Command::Figure(g) => {
+                    for c in &mut g.contours {
+                        self.done[i] |= with.outline(&mut c.0, t);
+                    }
+                    g.contours.retain(|c| !c.0.is_empty());
+                    self.gone[i] |= g.contours.is_empty();
                 }
+                _ => {}
             }
-            _ => {}
         }
-    }
-    if l.rotation == 0. {
-        for (k, e) in links.iter_mut().zip(linked) {
-            let [x, y, w, h] = k.bbox;
-            if !*e && near(y, 1.8, 0.5) && near(y + h, 1.8, 1.) {
-                *e = true;
-                let (a, b) = both(x, x + w);
-                (k.bbox[0], k.bbox[2]) = (a.min(b), (b - a).abs());
+        if l.rotation == 0. {
+            for i in self.links.of(l) {
+                let [x, y, w, h] = links[i].bbox;
+                if self.linked[i] || !near(y, 1.8, 0.5) || !near(y + h, 1.8, 1.) {
+                    continue;
+                }
+                if let Some((a, b)) = with.both(x, x + w) {
+                    self.linked[i] = true;
+                    (links[i].bbox[0], links[i].bbox[2]) = (a.min(b), (b - a).abs());
+                }
             }
         }
     }
 }
-/// Whether it is the line under some words.
-fn thin(p: impl Iterator<Item = (f32, f32)>, size: f32) -> bool {
-    let b = p.fold((f32::MAX, f32::MIN), |b, p| (b.0.min(p.1), b.1.max(p.1)));
-    b.1 - b.0 < 0.3 * size
+impl Item {
+    /// Where its text is drawn from.
+    fn from(&self, rtl: bool) -> f32 {
+        if rtl { -self.goes.1 - self.lead } else { self.goes.0 - self.lead }
+    }
+}
+
+/// A line that is laid out, for what goes with it.
+struct With<'a> {
+    v: &'a [Item],
+    hidden: &'a Hidden,
+    rtl: bool,
+    way: f32,
+}
+impl With<'_> {
+    /// The things that a place may be of: the last ones that begin before it.
+    fn around(&self, u: f32) -> &[Item] {
+        let k = self.v.partition_point(|i| i.was.0 <= u + self.near());
+        &self.v[k.saturating_sub(SAME)..k]
+    }
+    fn near(&self) -> f32 {
+        (0.025 * self.v[0].size).max(NEAR)
+    }
+    /// Where what was cut at an area ends: at the word next to it, as how far that was does not show.
+    fn edge(&self, u: f32) -> Option<f32> {
+        let h = self.hidden.at(u)?;
+        let k = self.v.partition_point(|i| i.was.0 < middle(&h));
+        let far = 3. * self.v[0].size;
+        Some(if u < middle(&h) {
+            k.checked_sub(1).map(|k| self.v[k].goes.1).filter(|e| *e <= h.0 && h.0 - e < far).unwrap_or(h.0 - STEP)
+        } else {
+            self.v.get(k).map(|i| i.goes.0).filter(|e| *e >= h.1 && e - h.1 < far).unwrap_or(h.1 + STEP)
+        })
+    }
+    /// Both ends of something: if it begins with a word, it ends with one, or with the space after
+    /// it. Nothing if it goes with no word, such as the border of a table.
+    fn both(&self, a: f32, b: f32) -> Option<(f32, f32)> {
+        let (v, near) = (self.v, self.near());
+        let r = ((a * self.way).min(b * self.way), (a * self.way).max(b * self.way));
+        let (start, end) = (v[0].was.0 - near, v[v.len() - 1].was.1 + near);
+        if r.0 < start && r.1 > end {
+            return None;
+        }
+        // What is left of something under a word that is gone, at the end of the line.
+        if r.0 > end {
+            let left = self.edge(r.0).is_some() && r.1 - r.0 < 3. * v[0].size;
+            return left.then(|| {
+                let m = |u: f32| self.edge(u * self.way).unwrap_or((u * self.way).round()) * self.way;
+                (m(a), m(b))
+            });
+        }
+        let touches = |u: f32| self.around(u).iter().any(|i| u > i.was.0 - near && u < i.was.1 + near);
+        if !touches(r.0) && !touches(r.1) {
+            return None;
+        }
+        let after = v[v.len() - 1].goes.1 + v[v.len() - 1].space;
+        let m = |u: f32| self.edge(u * self.way).unwrap_or_else(|| if u * self.way > end { after } else { self.map(u * self.way) }) * self.way;
+        Some((m(a), m(b)))
+    }
+    /// An outline whose ends go with some words, and what there is between them.
+    fn outline(&self, p: &mut Vec<(f32, f32)>, t: (f32, f32)) -> bool {
+        let at: Vec<(f32, f32)> = p.iter().map(|p| turned(p.0, p.1, t)).collect();
+        let r = at.iter().fold((f32::MAX, f32::MIN), |r, p| (r.0.min(p.0), r.1.max(p.0)));
+        let Some(m) = self.both(r.0, r.1) else { return false };
+        if (m.0 - m.1).abs() < 0.01 {
+            p.clear();
+            return true;
+        }
+        for (p, q) in p.iter_mut().zip(at) {
+            let u = if q.0 - r.0 < NEAR { m.0 } else if r.1 - q.0 < NEAR { m.1 } else { self.map(q.0 * self.way) * self.way };
+            *p = back(u, q.1, t);
+        }
+        true
+    }
+    /// Where a place of the line goes.
+    fn map(&self, u: f32) -> f32 {
+        let near = self.near();
+        for i in self.around(u) {
+            if (u - i.was.0).abs() < near {
+                return i.goes.0;
+            }
+            if (u - i.was.1).abs() < near {
+                return i.goes.1;
+            }
+        }
+        let round = |d: f32| (d / STEP).round() * STEP;
+        let Some(k) = self.v.partition_point(|i| i.was.0 < u).checked_sub(1) else { return u };
+        let i = &self.v[k];
+        if u < i.was.1 {
+            // Between two letters: the nearest place.
+            if let (Some((from, old)), Some(new)) = (&i.old, &i.shape) {
+                let x = (u * self.way - from) / i.size;
+                let n = old.glyphs.partition_point(|g| g.x < x);
+                let n = (n.saturating_sub(1)..=n).filter(|n| *n < old.glyphs.len()).min_by(|a, b| (old.glyphs[*a].x - x).abs().total_cmp(&(old.glyphs[*b].x - x).abs()));
+                if let Some(g) = n.and_then(|n| new.glyphs.get(n)) {
+                    return ((i.from(self.rtl) + g.x * i.size) * self.way).clamp(i.goes.0, i.goes.1.max(i.goes.0));
+                }
+            }
+            return i.goes.0 + round((u - i.was.0) * (i.goes.1 - i.goes.0) / (i.was.1 - i.was.0).max(0.01));
+        }
+        if let Some(u) = self.edge(u) {
+            return u;
+        }
+        match self.v.get(k + 1) {
+            Some(n) if n.joined => (i.goes.1 + round(u - i.was.1)).min(n.goes.0),
+            // Between a word and an area, the space that follows it; from the area to the next one, that one.
+            Some(n) if n.after && self.hidden.last(|h| h.1 < u).is_some_and(|h| h.0 > i.was.0) => n.goes.0,
+            Some(n) if n.after => i.goes.1 + i.space,
+            None if u - i.was.1 < 3. * i.size => i.goes.1 + i.space,
+            _ => u,
+        }
+    }
 }
 
 /// Where each thing goes: whole points where a stretch starts, and from there its own widths.
-fn place(v: &mut [Item], hidden: &[(f32, f32)]) {
-    let gaps: Vec<f32> = v.windows(2).map(|w| w[1].was.0 - w[0].was.1).collect();
+fn place(v: &mut [Item], hidden: &Hidden) {
+    let mut gaps: Vec<f32> = v.windows(2).map(|w| w[1].was.0 - w[0].was.1).collect();
+    gaps.sort_unstable_by(f32::total_cmp);
     // A justified line of few words has wide spaces, but all the same; those of a table are not.
-    let wide = |gap: f32, i: &Item| gap > (4. * i.space).max(1.2 * i.size) && (gap > 3. * i.size || gaps.iter().filter(|g| (**g - gap).abs() < NEAR).count() < 2);
+    let same = |gap: f32| gaps.partition_point(|g| *g < gap + NEAR) - gaps.partition_point(|g| *g <= gap - NEAR);
+    let wide = |gap: f32, i: &Item| gap > (4. * i.space).max(1.2 * i.size) && (gap > 3. * i.size || same(gap) < 2);
     let mut from = 0;
     while from < v.len() {
         // The start of a stretch.
         let was = v[from].was.0;
         let mut at = was.round();
-        for h in hidden {
-            if at < h.1 && was >= h.1 - STEP {
-                at = h.1.ceil();
-            }
+        if let Some(h) = hidden.last(|h| h.1 <= was + STEP).filter(|h| at < h.1) {
+            at = h.1.ceil();
         }
         if from > 0 {
             at = at.max(v[from - 1].goes.1);
@@ -318,7 +531,7 @@ fn place(v: &mut [Item], hidden: &[(f32, f32)]) {
         let mut n = from + 1;
         while n < v.len() {
             let gap = v[n].was.0 - v[n - 1].was.1;
-            v[n].after = hidden.iter().any(|h| h.1 > v[n - 1].was.1 - NEAR && h.0 < v[n].was.0 + NEAR && (h.0 + h.1) / 2. > v[n - 1].was.0 && (h.0 + h.1) / 2. < v[n].was.1);
+            v[n].after = hidden.between(v[n - 1].was, v[n].was);
             if v[n].after || wide(gap, &v[n]) {
                 break;
             }
@@ -327,63 +540,51 @@ fn place(v: &mut [Item], hidden: &[(f32, f32)]) {
         }
         // It does not reach what comes next.
         let end = v[n - 1].was;
-        let limit = hidden.iter().filter(|h| (h.0 + h.1) / 2. > end.0).map(|h| h.0).chain(v.get(n).map(|i| i.was.0.round())).fold(f32::MAX, f32::min);
+        let next = v.get(n).map_or(f32::MAX, |i| i.was.0.round());
+        let limit = hidden.first(|h| middle(h) > end.0).map_or(next, |h| h.0.min(next));
+        let c = &mut v[from..n];
+        // Not in many steps, for letters as big as a wall.
+        let step = STEP * (c.iter().fold(0f32, |m, i| m.max(i.space)) / 50. / STEP).ceil().max(1.);
         let mut less = 0.;
-        loop {
-            let mut tight = true;
-            for k in from..n {
-                let wide = v[k].goes.1 - v[k].goes.0;
-                let start = if k == from {
-                    at
-                } else {
-                    let (p, i) = (&v[k - 1], &v[k]);
-                    let gap = i.was.0 - p.was.1;
-                    if gap > 0.1 * i.size {
-                        let least = 0.1 * i.size;
-                        tight &= i.space - less <= least;
-                        p.goes.1 + (i.space - less).max(least)
-                    } else if gap > -0.3 * i.size {
-                        p.goes.1 + (gap / STEP).round() * STEP
-                    } else {
-                        // Over the one before it, like letters painted twice.
-                        p.goes.0 + ((i.was.0 - p.was.0) / STEP).round() * STEP
-                    }
-                };
-                v[k].goes = (start, start + wide);
+        while !lay(c, at, less, 0.) && c[c.len() - 1].goes.1 > limit {
+            less += step;
+        }
+        // Not even with narrow spaces: its letters, a little closer. It depends only on what is seen.
+        let over = c[c.len() - 1].goes.1 - limit;
+        let letters: usize = c.iter().map(|i| i.letters.0).sum();
+        if over > 0. && letters > 0 {
+            let closer = (over / letters as f32 * 1.01).min(0.1 * c.iter().fold(f32::MAX, |m, i| m.min(i.size)));
+            lay(c, at, less, closer);
+            for i in c.iter_mut() {
+                i.lead -= closer * i.letters.1 as f32;
+                i.shape = i.shape.as_ref().map(|s| layout::letter_space(s, -closer / i.size));
             }
-            if tight || v[n - 1].goes.1 <= limit {
-                break;
-            }
-            less += STEP;
         }
         from = n;
     }
 }
-/// Where a place of the line goes.
-fn map(v: &[Item], hidden: &[(f32, f32)], u: f32) -> f32 {
-    for i in v {
-        if (u - i.was.0).abs() < NEAR {
-            return i.goes.0;
-        }
-        if (u - i.was.1).abs() < NEAR {
-            return i.goes.1;
-        }
+/// One after another, with their spaces less wide by `less` and their letters closer; whether the
+/// spaces cannot be narrower.
+fn lay(v: &mut [Item], at: f32, less: f32, closer: f32) -> bool {
+    let mut tight = true;
+    for k in 0..v.len() {
+        let start = if k == 0 {
+            at
+        } else {
+            let (p, i) = (&v[k - 1], &v[k]);
+            let gap = i.was.0 - p.was.1;
+            if gap > 0.1 * i.size {
+                let least = 0.1 * i.size;
+                tight &= i.space - less <= least;
+                p.goes.1 + (i.space - less).max(least)
+            } else if gap > -0.3 * i.size {
+                p.goes.1 + (gap / STEP).round() * STEP
+            } else {
+                // Over the one before it, like letters painted twice.
+                p.goes.0 + ((i.was.0 - p.was.0) / STEP).round() * STEP
+            }
+        };
+        v[k].goes = (start, start + v[k].wide - closer * v[k].letters.0 as f32);
     }
-    let round = |d: f32| (d / STEP).round() * STEP;
-    let Some(k) = v.iter().rposition(|i| i.was.0 < u) else { return u };
-    let i = &v[k];
-    if u < i.was.1 {
-        return i.goes.0 + round((u - i.was.0) * (i.goes.1 - i.goes.0) / (i.was.1 - i.was.0).max(0.01));
-    }
-    if hidden.iter().any(|h| u > h.0 - STEP && u < h.1 + STEP) {
-        return u;
-    }
-    match v.get(k + 1) {
-        Some(n) if n.joined => (i.goes.1 + round(u - i.was.1)).min(n.goes.0),
-        // Between a word and an area, the space that follows it; from the area to the next one, that one.
-        Some(n) if n.after && hidden.iter().any(|h| u > h.1 && h.0 > i.was.0) => n.goes.0,
-        Some(n) if n.after => i.goes.1 + i.space,
-        None if u - i.was.1 < 3. * i.size => i.goes.1 + i.space,
-        _ => u,
-    }
+    tight
 }

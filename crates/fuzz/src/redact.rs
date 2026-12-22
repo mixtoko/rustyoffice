@@ -111,6 +111,13 @@ fn justified(d: &mut Dice, hidden: &mut Rng, fonts: &mut Fonts) -> (Vec<Command>
     let (upright, under, own_space, size) = (d.below(3) == 0, d.below(2) == 0, d.below(2) == 0, 6. + d.below(6) as f32);
     let (space, apart) = (hidden.below(300) as f32 / 100., (hidden.below(40) as f32 - 20.) / 100. / size);
     let f = fonts.find("Carlito", false, false);
+    // With any space, what is seen ends before the area.
+    let mut most = 10.;
+    let words: Vec<&str> = words.into_iter().take_while(|w| {
+        let shape = fonts.shape_text(&f, w);
+        most += shape.width * size + 0.2 * shape.glyphs.len() as f32 + 0.25 * size + 3.;
+        most < 280.
+    }).collect();
     let mut o = vec![];
     let mut u = 10.;
     let at = |u: f32| if upright { (60., 290. - u) } else { (u, 60.) };
@@ -178,7 +185,7 @@ pub fn run(b: &[u8], fonts: &mut Fonts) -> bool {
         let a = areas[0];
         p.links.push(PageLink { bbox: [a[0], a[1], 5., 5.], target: format!("https://{secret}.example/").into() });
         let (line, end) = justified(&mut Dice(&rest, Rng::new(seed)), &mut hidden, fonts);
-        let q = Page { width: W, height: H, commands: line, ..Default::default() };
+        let q = Page { width: W, height: H, commands: [vec![Command::Rect { x: 0., y: 0., w: W, h: H, color: 0xFF_FFFF }], line].concat(), ..Default::default() };
         let op = pdf::Options { only_seen: true, created: Some(1), ..pdf::Options::with_title("x") };
         let mut v = [p, q];
         let before = pdf::create_with(&v, &op, &AtomicBool::new(false)).expect("not cancelled");

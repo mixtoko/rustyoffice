@@ -179,7 +179,7 @@ fn a_pdf_is_never_written_over_by_its_redaction() {
     let to = t.join("b.pdf");
     b.app.export_pdf(to.clone());
     b.wait_for(|e| matches!(e, Event::Pdf(..)));
-    assert!(note(&b).contains("Sitios tapados: 2"), "{}", note(&b));
+    assert!(note(&b).contains("Sitios tapados: 2") && !note(&b).contains("van como imagen"), "{}", note(&b));
     let all = said(&std::fs::read(&to).unwrap());
     assert!(!all.contains("Zoraida") && all.contains("Lo demás se queda"));
 }

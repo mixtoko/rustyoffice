@@ -357,7 +357,7 @@ fn the_check_sees_what_was_left() {
         let what = format!("{c:?}").chars().take(60).collect::<String>();
         assert!(check::leaks(&page(vec![c.clone()]), &[A]), "{what}");
         let mut q = page(vec![]);
-        assert!(clean(&mut q, vec![c], &[A], &mut Ink::default(), &mut None).is_ok() && !check::leaks(&q, &[A]), "{what}, once clean");
+        assert!(clean(&mut q, vec![c], &[A], &mut Ink::default(), &mut None, &AtomicBool::new(false)).is_ok() && !check::leaks(&q, &[A]), "{what}, once clean");
     }
     assert!(!check::leaks(&page(vec![fig(None, None), p.text(20., 60., "Lejos")]), &[A]));
 }
@@ -470,4 +470,90 @@ fn nothing_out_of_the_page() {
     let top = [100., 0., 200., 30.];
     let (a, b) = (done(v(8., 1), &[top], false), done(v(-40., 2), &[top], false));
     assert!(a.2 == b.2 && a.0.commands.iter().any(|c| matches!(c, Command::Rect { color: 0xEEEEEE, .. } | Command::Figure(_))));
+}
+/// The background is cut around the area, and its pieces are not taken for what is behind a word;
+/// and letters that were closer to fit do not go over the mark.
+#[test]
+fn a_page_with_a_background_goes_as_text() {
+    let mut p = pen();
+    let Command::Text { x, y, size, color, shape, rotation } = p.text(20., 120., "El contrato que lo dice todo es de") else { unreachable!() };
+    let shape = layout::letter_space(&shape, -0.02);
+    let end = 20. + shape.width * size;
+    let area = [end.ceil(), 108., end.ceil() + 60., 124.];
+    let border = |x0: f32, x1: f32, y: f32| Command::Figure(Box::new(Figure { contours: vec![(vec![(x0, y), (x1, y)], false)], fill: None, stroke: Some(render::Stroke { thickness: 0.5, color: 0, alpha: 1., dash: Dash::Solid }) }));
+    let v = vec![Command::Rect { x: 0., y: 0., w: 400., h: 300., color: 0xFFFFFF }, Command::Text { x, y, size, color, shape, rotation }, p.text(end + 2., 120., "Marina"), p.text(end + 70., 120., "y sigue"), border(10., 390., 125.)];
+    let (o, r, f) = done(v, &[area], false);
+    assert!(r.doubtful.is_empty());
+    assert!(o.commands.iter().any(|c| matches!(c, Command::Figure(g) if g.contours[0].0.first() == Some(&(10., 125.)))));
+    let said = read(&f).1.join("\n");
+    assert!(said.contains("Tj") || said.contains("TJ"));
+}
+/// The highlight of a word that is only a box, and an underline that is an outline, in a line that
+/// goes up the page too.
+#[test]
+fn what_goes_with_the_words_does_not_measure_either() {
+    let mut p = pen();
+    let mut line = |w: &str, up: bool| {
+        let v = justified(&mut p, 120., &["El", "contrato", "del", "despacho", "lo", "firmó", "ayer", "por", "la", "tarde", "otra", "vez", "doña", w], 2, false);
+        let Command::Text { x, y, size, color, shape, .. } = &v[0] else { unreachable!() };
+        // Between two letters of the same text.
+        let at = |w: &str| x + shape.glyphs.iter().find(|g| shape.text[g.byte as usize..].starts_with(w)).unwrap().x * size;
+        let (a, b) = (at("lo firm"), at(" por la"));
+        let q = |x: f32, y: f32| if up { (y, 400. - x) } else { (x, y) };
+        let mut o = vec![
+            Command::Figure(Box::new(Figure { contours: vec![(vec![q(a, 109.), q(b, 109.), q(b, 123.), q(a, 123.)], true)], fill: Some(Paint::Solid(0xFFFF00, 1.)), stroke: None })),
+            Command::Figure(Box::new(Figure { contours: vec![(vec![q(a, 122.), q(b, 122.)], false)], fill: None, stroke: Some(render::Stroke { thickness: 0.7, color: 0, alpha: 1., dash: Dash::Solid }) })),
+        ];
+        let (x, y) = q(*x, *y);
+        o.push(Command::Text { x, y, size: *size, color: *color, shape: shape.clone(), rotation: if up { 90. } else { 0. } });
+        o
+    };
+    for up in [false, true] {
+        let area = if up { [105., 10., 126., 68.] } else { [332., 105., 390., 126.] };
+        let run = |v: Vec<Command>| {
+            let mut pages = vec![Page { width: 400., height: 400., commands: v, ..Default::default() }];
+            let r = redact(&mut pages, &[vec![area]], false, &AtomicBool::new(false)).unwrap();
+            assert!(r.doubtful.is_empty());
+            file(&pages)
+        };
+        let (a, b) = (run(line("Marina", up)), run(line("Marino", up)));
+        assert!(a == b, "{up}:\n{}\n----\n{}", read(&a).1.join("\n"), read(&b).1.join("\n"));
+    }
+}
+/// A page that cannot be cut goes as a picture, and the spaces are not in its pixels either.
+#[test]
+fn nor_do_the_pixels_of_a_page_that_is_not_cut() {
+    let mut p = pen();
+    let mut line = |w: &str| {
+        let mut v = justified(&mut p, 120., &["El", "contrato", "del", "despacho", "lo", "firmó", "ayer", "por", "la", "tarde", "otra", "vez", "doña", w], 0, false);
+        v.push(Command::Line { x0: 1e30, y0: 0., x1: 1e30, y1: 1., thickness: 1., color: 0, dash: Dash::Solid });
+        done(v, &[[332., 105., 390., 126.]], false)
+    };
+    let (a, b) = (line("Marina"), line("Marino"));
+    assert!(a.1.doubtful == [0] && b.1.doubtful == [0]);
+    assert!(a.2 == b.2);
+}
+#[test]
+fn many_lines_do_not_take_long() {
+    let mut p = pen();
+    let area = [100., 0., 140., 300.];
+    let one = p.text(0., 0., "a");
+    let at = |x: f32, y: f32, k: f32| if let Command::Text { size, color, shape, rotation, .. } = &one { Command::Text { x, y, size: size * k, color: *color, shape: shape.clone(), rotation: *rotation } } else { unreachable!() };
+    let n = 40_000;
+    let k = |i: usize| i as f32 / n as f32;
+    let under = |i: usize| Command::Line { x0: k(i) * 400., y0: 100.1, x1: k(i) * 400. + 0.01, y1: 100.1, thickness: 0.1, color: 0, dash: Dash::Solid };
+    let turned = |i: usize| if let Command::Text { size, color, shape, .. } = &one { Command::Text { x: 90., y: 5. + k(i) * 290., size: *size * 0.0005, color: *color, shape: shape.clone(), rotation: 0.001 * (i % 4000) as f32 } } else { unreachable!() };
+    let pages: [(&str, Vec<Command>); 4] = [
+        ("many lines", (0..n).map(|i| at(20., 5. + k(i) * 290., 0.0005)).collect()),
+        ("one line", (0..n).map(|i| at(k(i) * 400., 100., 0.05)).collect()),
+        ("underlined", (0..n).flat_map(|i| [at(k(i) * 400., 100., 0.05), under(i)]).collect()),
+        ("turned", (0..n).flat_map(|i| [turned(i), under(i)]).collect()),
+    ];
+    for (name, commands) in pages {
+        let mut v = vec![Page { width: 400., height: 300., commands, ..Default::default() }];
+        let t = testdir::CpuTimer::start();
+        redact(&mut v, &[vec![area]], false, &AtomicBool::new(false)).unwrap();
+        let t = t.elapsed();
+        assert!(t.as_secs_f32() < 2., "{name}: {t:?}");
+    }
 }

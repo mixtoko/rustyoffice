@@ -108,9 +108,27 @@ pub fn redact(pages: &mut [Page], areas: &[Vec<Area>], whole: bool, cancel: &Ato
         let commands = std::mem::take(&mut p.commands);
         // Only what is drawn: no texts apart, comments, notes, names or tables.
         *p = Page { width: p.width, height: p.height, links, ..Default::default() };
-        let mut done = clean(p, commands.clone(), &areas, &mut ink, &mut fonts);
-        if done.is_ok() && !areas.is_empty() {
-            line::settle(&mut p.commands, &mut p.links, &areas);
+        let mut done = Ok(());
+        let boxes = clean(p, commands.clone(), &areas, &mut ink, &mut fonts, cancel).unwrap_or_else(|_| {
+            // From here on only its pixels count; but its lines are laid out again too.
+            done = Err(Doubt);
+            let (mut o, mut boxes) = (vec![], vec![]);
+            for c in commands {
+                let b = drawn_in(&c).unwrap_or_default();
+                match c {
+                    Command::Text { .. } if sane(&c) && !cancel.load(Relaxed) => text(&c, [0., 0., p.width, p.height], &areas, &mut ink, &mut o),
+                    c => o.push(c),
+                }
+                boxes.resize(o.len(), b);
+            }
+            p.commands = o;
+            boxes
+        });
+        if !areas.is_empty() && line::settle(&mut p.commands, &boxes, &mut p.links, &areas, cancel).is_err() {
+            done = Err(Doubt);
+        }
+        if cancel.load(Relaxed) {
+            return None;
         }
         if done.is_ok() && !areas.is_empty() && check::leaks(p, &areas) {
             done = Err(Doubt);
@@ -121,11 +139,8 @@ pub fn redact(pages: &mut [Page], areas: &[Vec<Area>], whole: bool, cancel: &Ato
         }
         if !areas.is_empty() {
             if done.is_err() {
+                // The pixels of the areas are painted black.
                 o.doubtful.push(i);
-                // From here on only its pixels count, and those of the areas are painted black.
-                if p.commands.is_empty() {
-                    p.commands = commands;
-                }
             }
             if done.is_err() || whole {
                 as_picture(p, &areas, &mut painter);
@@ -174,7 +189,7 @@ fn meets(a: Area, b: Area) -> bool {
 }
 
 /// Puts in `p` what is left of `commands`. On doubt, it leaves it as it was.
-fn clean(p: &mut Page, commands: Vec<Command>, areas: &[Area], ink: &mut Ink, fonts: &mut Option<Box<Fonts>>) -> Result<(), Doubt> {
+fn clean(p: &mut Page, commands: Vec<Command>, areas: &[Area], ink: &mut Ink, fonts: &mut Option<Box<Fonts>>, cancel: &AtomicBool) -> Result<Vec<Area>, Doubt> {
     let mut o: Vec<Command> = Vec::with_capacity(commands.len() + 8);
     let page = [0., 0., p.width, p.height];
     // What is drawn out of the page is not seen either, and it would be in the file.
@@ -182,11 +197,16 @@ fn clean(p: &mut Page, commands: Vec<Command>, areas: &[Area], ink: &mut Ink, fo
     let wide: Vec<Area> = areas.iter().map(|a| beyond(*a, page)).collect();
     let cut_at: Vec<Area> = if areas.is_empty() { vec![] } else { wide.iter().copied().chain(out(OUTSIDE)).collect() };
     let mut clips: Vec<Area> = vec![];
+    // The box each piece was cut from.
+    let mut boxes: Vec<Area> = vec![];
+    let mut from = Area::default();
     for mut c in commands {
+        boxes.resize(o.len(), from);
         let clip = clips.last().copied().unwrap_or(page);
-        if !sane(&c) {
+        if !sane(&c) || cancel.load(Relaxed) {
             return Err(Doubt);
         }
+        from = drawn_in(&c).unwrap_or_default();
         if !areas.is_empty() && drawn_in(&c).is_some_and(|b| !meets(b, page)) {
             continue;
         }
@@ -246,13 +266,14 @@ fn clean(p: &mut Page, commands: Vec<Command>, areas: &[Area], ink: &mut Ink, fo
             return Err(Doubt);
         }
     }
+    boxes.resize(o.len(), from);
     clips.iter().for_each(|_| o.push(Command::EndClip));
     let points: usize = o.iter().map(|c| if let Command::Figure(g) = c { g.contours.iter().map(|c| c.0.len()).sum() } else { 1 }).sum();
     if points > MAX_POINTS {
         return Err(Doubt);
     }
     p.commands = o;
-    Ok(())
+    Ok(boxes)
 }
 /// An area at the edge of the page, also over what goes out of it there.
 fn beyond(a: Area, page: Area) -> Area {
