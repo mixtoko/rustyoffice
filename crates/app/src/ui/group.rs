@@ -2,7 +2,7 @@
 use super::data::{DataAction, Panel, ROW_H};
 use super::*;
 use crate::sheet_view::OutlineButton;
-use ::spreadsheet::outline::{Subtotals, FUNCTIONS};
+use ::spreadsheet::subtotals::{subtotal_rows, Subtotals, FUNCTIONS};
 use ::spreadsheet::Range;
 
 pub(super) struct SubtotalsPanel {
@@ -16,9 +16,15 @@ pub(super) struct SubtotalsPanel {
     columns: Vec<bool>,
     selected: usize,
     from: usize,
+    sort: bool,
+    /// The table already has subtotals: they can be taken out.
+    done: bool,
 }
 const LIST: usize = 8;
 const WIDTH: f32 = 380.;
+/// Options of the panel besides the previous column.
+const SORT: u8 = 1;
+const REMOVE: u8 = 2;
 
 impl SubtotalsPanel {
     pub fn scroll(&mut self, d: f64) {
@@ -109,7 +115,8 @@ impl App {
         let number = |x: u32| h.cell(range.f0 + 1, x).is_some_and(|c| c.kind == ::spreadsheet::Kind::Num);
         let by = (c.clamp(range.c0, range.c1) - range.c0) as usize;
         let columns = (range.c0..=range.c1).map(|x| x - range.c0 != by as u32 && number(x)).collect();
-        self.data.panel = Some(Panel::Subtotals(SubtotalsPanel { tab: self.current_tab(), sheet, range, names, by, function: 0, columns, selected: 0, from: 0 }));
+        let done = !subtotal_rows(&h, range).is_empty();
+        self.data.panel = Some(Panel::Subtotals(SubtotalsPanel { tab: self.current_tab(), sheet, range, names, by, function: 0, columns, selected: 0, from: 0, sort: true, done }));
     }
     pub(super) fn subtotals_action(&mut self, a: DataAction) {
         let Some(Panel::Subtotals(p)) = &mut self.data.panel else { return };
@@ -123,6 +130,13 @@ impl App {
                 }
                 p.selected = i;
             }
+            DataAction::SOption(SORT) => p.sort = !p.sort,
+            DataAction::SOption(REMOVE) => {
+                let (sheet, range) = (p.sheet, p.range);
+                if self.edit(|e, v| e.remove_subtotals(&mut v.workbook, sheet, range)).is_some() {
+                    self.data.panel = None;
+                }
+            }
             DataAction::SOption(_) => p.by = (p.by + p.names.len() - 1) % p.names.len(),
             _ => {}
         }
@@ -134,6 +148,7 @@ impl App {
             by: p.range.c0 + p.by as u32,
             function: FUNCTIONS[p.function].0,
             columns: p.columns.iter().enumerate().filter(|x| *x.1).map(|x| p.range.c0 + x.0 as u32).collect(),
+            sort: p.sort,
         };
         let sheet = p.sheet;
         if let Some(r) = self.edit(|e, v| e.subtotals(&mut v.workbook, sheet, &s)) {
@@ -170,7 +185,8 @@ impl App {
     pub(super) fn paint_subtotals(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(Panel::Subtotals(p)) = &self.data.panel else { return };
         let (names, by, function, columns, selected, from, range) = (p.names.clone(), p.by, p.function, p.columns.clone(), p.selected, p.from, p.range);
-        let height = 40. + 2. * 30. + 24. + LIST as f32 * ROW_H + 8. + 60.;
+        let (sort, done) = (p.sort, p.done);
+        let height = 40. + 2. * 30. + 24. + LIST as f32 * ROW_H + 8. + 78.;
         let (x, y) = self.panel_frame(o, aw, ah, WIDTH, height, "Subtotales", t);
         let r = trf!("Datos: {}", range.a1());
         let w = self.width(&r, 13., false);
@@ -208,7 +224,14 @@ impl App {
             self.clipped(o, &names[i], c[0] + 24., fy + 11., lw - 30., SIZE, t.text);
             self.areas.push((c, Action::Data(DataAction::SColumn(i as u16))));
         }
+        yy += LIST as f32 * ROW_H + 10.;
+        self.paint_check(o, [x + 16., yy + 4., 14., 14.], sort, t);
+        self.label(o, "Ordenar antes por esa columna", x + 36., yy + 11., SIZE, t.text, false);
+        self.areas.push(([x + 12., yy, lw, ROW_H], Action::Data(DataAction::SOption(SORT))));
         let w = self.button(o, "Aceptar", x + 8., y + height - 38., 30., Action::Data(DataAction::Accept), t);
-        self.button(o, "Cancelar", x + 14. + w, y + height - 38., 30., Action::Data(DataAction::Cancel), t);
+        let w = w + 6. + self.button(o, "Cancelar", x + 14. + w, y + height - 38., 30., Action::Data(DataAction::Cancel), t);
+        if done {
+            self.button(o, "Quitar los subtotales", x + 14. + w, y + height - 38., 30., Action::Data(DataAction::SOption(REMOVE)), t);
+        }
     }
 }

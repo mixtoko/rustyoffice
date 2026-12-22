@@ -573,7 +573,6 @@ Grupo de formas	Formengruppe
 {} no visible	{} nicht angezeigt
 Rango no válido	Ungültiger Bereich
 Esta hoja tiene notas que RustyOffice no sabe mover	Dieses Blatt hat Notizen, die hier nicht verschoben werden können
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Zu viele getrennte Zeilengruppen: Sortieren Sie zuerst nach dieser Spalte oder entfernen Sie den Filter
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	In einer CSV-Datei können noch keine Zeilen eingefügt oder entfernt werden: Speichern Sie sie als Excel-Datei
 Son demasiadas de una vez	Zu viele auf einmal
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Das Blatt ist geschützt: In dem, was gelöscht würde, gibt es gesperrte Zellen
@@ -977,3 +976,5 @@ Debajo de la lista hay otras cosas: no cabe otro registro	unter der Liste steht 
 la fila ya no está	die Zeile ist nicht mehr da
 El número de columnas va de 1 a 100	Die Anzahl der Spalten geht von 1 bis 100
 Ese alto no vale para los botones	Diese Höhe ist für die Schaltflächen nicht zulässig
+La tabla no tiene subtotales	Die Tabelle hat keine Teilergebnisse
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Eine Tabelle kann keine Teilergebnisse haben: Fügen Sie eine Ergebniszeile hinzu oder wandeln Sie sie zuerst in einen Bereich um

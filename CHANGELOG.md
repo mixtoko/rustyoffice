@@ -9,6 +9,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Slicer settings (Data > Slicer Settings, or a double click): title, columns, button height, order, values without data and 14 styles.
 - Filter buttons no longer cover the titles of their columns, undo also takes back the column that widened by itself, and
   both axes of scatter and bubble charts write their numbers with the format of the cells.
+- Subtotals sort the table first when it needs it, replace the ones there are, can be taken out, and look like their data;
+  any number of filtered rows can be deleted at once, and the columns of a pivot table fit their totals.
 ### RustyDraw
 - Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
   with the real size of every page instead of the largest one for all.

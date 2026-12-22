@@ -38,6 +38,7 @@ mod csv_values;
 pub mod clip_table;
 pub mod pivot;
 pub mod outline;
+pub mod subtotals;
 pub mod goal;
 mod pivot_edit;
 mod pivot_layout;

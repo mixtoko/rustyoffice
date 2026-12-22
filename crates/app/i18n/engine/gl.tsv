@@ -562,7 +562,6 @@ Grupo de formas	Grupo de formas
 {} no visible	{} non visible
 Rango no válido	Intervalo non válido
 Esta hoja tiene notas que RustyOffice no sabe mover	Esta folla ten notas que RustyOffice non sabe mover
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Son demasiados grupos de filas soltas: ordene antes por esa columna, ou retire o filtro
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	Nun CSV aínda non se poden inserir nin retirar filas: gárdeo como Excel
 Son demasiadas de una vez	Son demasiadas dunha vez
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	A folla está protexida: hai celas bloqueadas no que se eliminaría
@@ -957,3 +956,5 @@ no hay nada marcado para censurar	non hai nada marcado para censurar
 escribe el texto que hay que censurar	escriba o texto que hai que censurar
 El número de columnas va de 1 a 100	O número de columnas vai de 1 a 100
 Ese alto no vale para los botones	Ese alto non serve para os botóns
+La tabla no tiene subtotales	A táboa non ten subtotais
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Unha táboa non leva subtotais: póñalle unha fila de totais ou convértaa antes en intervalo
