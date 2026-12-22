@@ -521,7 +521,7 @@ impl Workbook {
 
 /// The workbooks that a file says it reads, with what it keeps of them.
 pub(crate) fn read(q: &mut Package, workbook: &ooxml::xml::Node, rels: &ooxml::Relationships) -> Books {
-    let folder = q.path.as_deref().map(Path::new).filter(|p| p.is_absolute()).and_then(Path::parent).map(Path::to_path_buf);
+    let folder = q.path.as_deref().map(Path::new).filter(|p| paths::from_root(p)).and_then(Path::parent).map(Path::to_path_buf);
     let mut books = Books { folder, ..Default::default() };
     let Some(refs) = workbook.child("externalReferences") else { return books };
     let (mut cells, mut bytes) = (MAX_KEPT, MAX_TEXT);
