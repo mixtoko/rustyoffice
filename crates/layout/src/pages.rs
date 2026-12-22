@@ -1247,6 +1247,9 @@ impl<'a> Engine<'a> {
         let mut endnotes: Vec<&Note> = self.doc.notes.iter().filter(|n| self.at_the_end(n)).collect();
         endnotes.sort_by_key(|n| n.final_);
         if !endnotes.is_empty() {
+            if self.doc.endnotes_apart && !self.is_blank {
+                self.new_page();
+            }
             self.y += 8.;
             let (x, y) = (self.x_col(), self.y);
             self.page_idx().body.cmds.push(Command::Line { x0: x, y0: y, x1: x + 144., y1: y, thickness: 0.5, color: 0, dash: Dash::Solid });

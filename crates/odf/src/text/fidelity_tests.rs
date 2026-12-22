@@ -220,3 +220,21 @@ fn date_fields_keep_their_format() {
     let o = part(&from_docx(&x).unwrap().bytes, "content.xml");
     assert!(o.contains(r#"<number:month number:textual="true" number:style="long"/><number:text> </number:text><number:day/><number:text>, </number:text><number:year number:style="long"/>"#), "{o}");
 }
+
+/// LibreOffice puts the endnotes of its own texts on a page of their own, unless the text says
+/// `ContinuousEndnotes` (as those from Word do).
+#[test]
+fn endnotes_apart_unless_continuous() {
+    let body = r#"<text:p>a<text:note text:id="n" text:note-class="endnote"><text:note-citation>i</text:note-citation><text:note-body><text:p>nota</text:p></text:note-body></text:note></text:p>"#;
+    for (continuous, apart) in [(None, true), (Some(true), false), (Some(false), true)] {
+        let mut q = ooxml::Package::from_bytes(odt("", "", body, "")).unwrap();
+        if let Some(c) = continuous {
+            q.set("settings.xml", format!(r#"<office:document-settings xmlns:office="o" xmlns:config="c"><config:config-item config:name="ContinuousEndnotes" config:type="boolean">{c}</config:config-item></office:document-settings>"#).into_bytes());
+        }
+        let x = to_docx(&q.write().unwrap()).unwrap().bytes;
+        assert_eq!(open(&x).endnotes_apart, apart, "{continuous:?}");
+        // And so it is saved again in ODT.
+        let s = part(&from_docx(&x).unwrap().bytes, "settings.xml");
+        assert_eq!(s.contains(r#""ContinuousEndnotes" config:type="boolean">true<"#), !apart, "{continuous:?}");
+    }
+}

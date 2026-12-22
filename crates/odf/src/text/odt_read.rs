@@ -85,6 +85,8 @@ fn compatibility(d: &mut Doc, settings: &[u8]) {
     d.note_gap = Some(6.2);
     d.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(settings, r.0)?))).collect();
     d.no_expand_break = setting(settings, "DoNotJustifyLinesWithManualBreak").unwrap_or(false);
+    // Not said: as in LibreOffice's own texts, unless it is one from Word.
+    d.endnotes_apart = setting(settings, "ContinuousEndnotes").map_or(d.add_spacing, |c| !c);
 }
 
 #[derive(Clone, Default)]

@@ -660,6 +660,8 @@ pub struct Doc {
     pub add_spacing: bool,
     /// Justified lines that end in a line break are not stretched.
     pub no_expand_break: bool,
+    /// The endnotes start a page of their own (LibreOffice's `ContinuousEndnotes` off).
+    pub endnotes_apart: bool,
     /// Room for the line above the footnotes, with its spaces.
     pub note_gap: Option<f32>,
     /// The spaces of a justified line are never made narrower to fit one more word.

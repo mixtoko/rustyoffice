@@ -390,6 +390,9 @@ impl DocxWriter<'_> {
         if self.d.no_shrink {
             o.push_str("<w:compatSetting w:name=\"shrinkJustifiedSpaces\" w:uri=\"urn:rustyoffice\" w:val=\"0\"/>");
         }
+        if self.d.endnotes_apart {
+            o.push_str("<w:compatSetting w:name=\"endnotesApart\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>");
+        }
         // To be there if it is saved as an ODT again.
         for (k, v) in &self.d.rules {
             let _ = write!(o, "<w:compatSetting w:name=\"{k}\" w:uri=\"urn:rustyoffice\" w:val=\"{}\"/>", *v as u8);

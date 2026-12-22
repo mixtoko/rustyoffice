@@ -151,7 +151,7 @@ fn settings(d: &Doc) -> String {
     if !d.rules.is_empty() {
         d.rules.iter().for_each(|(k, v)| put(k, *v));
     } else {
-        super::model::RULES.iter().for_each(|r| put(r.0, if d.add_spacing { r.2 } else { r.1 }));
+        super::model::RULES.iter().for_each(|r| put(r.0, if r.0 == "ContinuousEndnotes" && d.endnotes_apart { false } else if d.add_spacing { r.2 } else { r.1 }));
     }
     o
 }
