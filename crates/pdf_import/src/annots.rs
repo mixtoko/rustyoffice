@@ -41,11 +41,17 @@ pub struct Note {
     pub text: String,
 }
 
+/// Bytes looked at for that many characters: four each, a mark and a language.
+fn text_bytes(most: usize) -> usize {
+    most.saturating_mul(4).saturating_add(64)
+}
 /// The characters of PDFDocEncoding that are not those of Latin-1.
 const DOC: [(u8, &str); 2] = [(0x18, "˘ˇˆ˙˝˛˚˜"), (0x80, "•†‡…—–ƒ⁄‹›−‰„“”‘’‚™ﬁﬂŁŒŠŸŽıłœšž\u{fffd}€")];
 
-/// A text string (7.9.2.2), of at most `most` characters.
+/// A text string (7.9.2.2), of at most `most` characters. Of a longer one, only its beginning
+/// is looked at: whoever calls may do it again for each time the string is used.
 pub fn text(b: &[u8], most: usize) -> String {
+    let b = &b[..b.len().min(text_bytes(most))];
     if let Some(u) = b.strip_prefix(&[0xFE, 0xFF]) {
         let v = u.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]]));
         let mut language = false;
@@ -56,15 +62,14 @@ pub fn text(b: &[u8], most: usize) -> String {
         }).take(most).collect();
     }
     if let Some(u) = b.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
-        return String::from_utf8_lossy(&u[..u.len().min(most.saturating_mul(4))]).chars().take(most).collect();
+        return String::from_utf8_lossy(u).chars().take(most).collect();
     }
     b.iter().take(most).map(|&c| DOC.iter().find_map(|(from, s)| s.chars().nth(c.checked_sub(*from)? as usize)).unwrap_or(c as char)).collect()
 }
 
 /// `D:20261222103000+01'00'` as a date of a comment.
-fn date(b: &[u8]) -> String {
-    let s = text(b, 40);
-    let s = s.strip_prefix("D:").unwrap_or(&s);
+fn date(s: &str) -> String {
+    let s = s.strip_prefix("D:").unwrap_or(s);
     let n = s.bytes().take_while(u8::is_ascii_digit).count();
     // Only digits up to `n`, one byte each.
     let two = |i: usize, or: &'static str| if n >= i + 2 { s[i..i + 2].to_string() } else { or.to_string() };
@@ -152,6 +157,21 @@ fn colour(f: &File, d: &Dict, k: &[u8], line: bool) -> Option<String> {
     Some(c.iter().map(|v| format!("{v} ")).collect::<String>() + op + "\n")
 }
 
+/// The points of a list of numbers, taken from the `left` ones that may still be read. All of
+/// it is counted before reading it, and an empty or a wrong list too.
+fn points(f: &File, o: Option<&Obj>, left: &mut usize) -> Option<Vec<(f64, f64)>> {
+    let o = f.resolve(o?);
+    let n = o.as_array()?.len().min(*left);
+    let cost = n.max(8);
+    if *left == 0 || !f.spend(cost.saturating_mul(POINT_WORK)) {
+        *left = 0;
+        return None;
+    }
+    *left = left.saturating_sub(cost);
+    let v = numbers(f, Some(&o), n)?;
+    Some(v.chunks_exact(2).map(|p| (p[0], p[1])).collect())
+}
+
 /// The width of the border, and its dashes.
 fn border(f: &File, d: &Dict) -> (f64, Option<Vec<f64>>) {
     if let Some(b) = get(f, d, b"BS") {
@@ -173,11 +193,6 @@ fn border(f: &File, d: &Dict) -> (f64, Option<Vec<f64>>) {
 /// not known how. Empty: there is nothing to see. `left`: numbers that may still be read.
 fn described(f: &File, d: &Dict, kind: &[u8], r: [f64; 4], left: &mut usize) -> Option<String> {
     let mut o = String::new();
-    let mut pairs = |v: Option<&Obj>| {
-        let v = numbers(f, v, *left)?;
-        *left = left.saturating_sub(v.len().max(8));
-        f.spend(v.len().saturating_mul(POINT_WORK)).then(|| v.chunks_exact(2).map(|p| (p[0], p[1])).collect::<Vec<_>>())
-    };
     let line = |o: &mut String, v: &[(f64, f64)]| {
         for (i, (x, y)) in v.iter().enumerate() {
             let _ = write!(o, "{x} {y} {} ", if i == 0 { "m" } else { "l" });
@@ -185,7 +200,11 @@ fn described(f: &File, d: &Dict, kind: &[u8], r: [f64; 4], left: &mut usize) -> 
     };
     match kind {
         b"Highlight" | b"Underline" | b"StrikeOut" | b"Squiggly" => {
-            let q = pairs(d.get(b"QuadPoints")).filter(|q| q.len() >= 4).unwrap_or_else(|| vec![(r[0], r[3]), (r[2], r[3]), (r[0], r[1]), (r[2], r[1])]);
+            let q = points(f, d.get(b"QuadPoints"), left);
+            if q.is_none() && *left == 0 {
+                return Some(o);
+            }
+            let q = q.filter(|q| q.len() >= 4).unwrap_or_else(|| vec![(r[0], r[3]), (r[2], r[3]), (r[0], r[1]), (r[2], r[1])]);
             let marker = kind == b"Highlight";
             o += &colour(f, d, b"C", !marker).unwrap_or_else(|| if marker { "1 1 0 rg\n".into() } else { "0 G\n".into() });
             // As every program writes them: both ends of the top, then of the bottom.
@@ -237,12 +256,15 @@ fn described(f: &File, d: &Dict, kind: &[u8], r: [f64; 4], left: &mut usize) -> 
                 b"Ink" => {
                     let list = get(f, d, b"InkList")?;
                     for s in list.as_array()?.iter().take(MAX_POINTS / 8) {
-                        line(&mut o, &pairs(Some(s)).unwrap_or_default());
+                        if *left == 0 {
+                            break;
+                        }
+                        line(&mut o, &points(f, Some(s), left).unwrap_or_default());
                     }
                     o += paint;
                 }
                 _ => {
-                    line(&mut o, &pairs(d.get(if kind == b"Line" { b"L" } else { b"Vertices" }))?);
+                    line(&mut o, &points(f, d.get(if kind == b"Line" { b"L" } else { b"Vertices" }), left)?);
                     o += paint;
                 }
             }
@@ -283,13 +305,14 @@ fn bounds_of(i: &Item) -> Option<[f64; 4]> {
 }
 
 /// Where a marker goes among what the page has so that the text shows over it: before the
-/// first text it touches. The second is whether something it touches would be covered there.
-fn under(page: &[Item], b: [f64; 4]) -> (usize, bool) {
-    let touches = |i: &Item| bounds_of(i).is_some_and(|x| x[0] < b[2] && b[0] < x[2] && x[1] < b[3] && b[1] < x[3]);
+/// first text it touches. `boxes`: those of the items. The second is whether something it
+/// touches would be covered there.
+fn under(page: &[Item], boxes: &[Option<[f64; 4]>], b: [f64; 4]) -> (usize, bool) {
+    let touches = |k: usize| boxes[k].is_some_and(|x| x[0] < b[2] && b[0] < x[2] && x[1] < b[3] && b[1] < x[3]);
     let dark = |p: Paint| [16, 8, 0].iter().map(|s| (p.rgb >> s) & 255).sum::<u32>() < 384;
     let mut covers = false;
     for (k, i) in page.iter().enumerate() {
-        if !touches(i) {
+        if !touches(k) {
             continue;
         }
         match i {
@@ -315,7 +338,8 @@ pub fn draw(f: &File, it: &mut Interp, list: &Obj, m: &M, turn: i64) -> Vec<Note
     let content = it.items.len();
     // Markers, and before which item of the page each goes.
     let mut markers: Vec<(usize, Vec<Item>)> = vec![];
-    let mut points = MAX_POINTS;
+    let mut boxes = vec![];
+    let mut left = MAX_POINTS;
     let mut warn: Vec<&'static str> = vec![];
     if list.len() > MAX_ANNOTS {
         warn.push(MANY);
@@ -361,7 +385,7 @@ pub fn draw(f: &File, it: &mut Interp, list: &Obj, m: &M, turn: i64) -> Vec<Note
                 it.over_page(Err(form), &mul(&p, &m), 1.);
             }
             marker = it.multiplied;
-        } else if let Some(c) = described(f, d, kind, r, &mut points) {
+        } else if let Some(c) = described(f, d, kind, r, &mut left) {
             marker = kind == b"Highlight";
             it.over_page(Ok(c.as_bytes()), &m, alpha);
         } else if kind == b"Widget" {
@@ -371,7 +395,7 @@ pub fn draw(f: &File, it: &mut Interp, list: &Obj, m: &M, turn: i64) -> Vec<Note
         } else if !known || matches!(kind, b"FreeText" | b"Stamp") {
             warn.push(UNKNOWN);
         }
-        if points == 0 {
+        if left == 0 {
             warn.push(MANY);
         }
         it.multiplied = was;
@@ -379,8 +403,12 @@ pub fn draw(f: &File, it: &mut Interp, list: &Obj, m: &M, turn: i64) -> Vec<Note
             it.items.pop();
         } else if marker && f.spend(content) {
             let mut v = it.items.split_off(from);
+            // Once for all the markers: a path may be long.
+            if boxes.is_empty() {
+                boxes = it.items[..content].iter().map(bounds_of).collect();
+            }
             if let Some(b) = bounds(&v) {
-                let (k, covers) = under(&it.items[..content], b);
+                let (k, covers) = under(&it.items[..content], &boxes, b);
                 if covers {
                     for i in &mut v {
                         if let Item::Path(p) = i {
@@ -399,7 +427,7 @@ pub fn draw(f: &File, it: &mut Interp, list: &Obj, m: &M, turn: i64) -> Vec<Note
             continue;
         }
         let Some(b) = get(f, d, b"Contents") else { continue };
-        if !f.spend(MAX_NOTE.min(b.as_str().map_or(0, <[u8]>::len))) {
+        if !f.spend(text_bytes(MAX_NOTE).min(b.as_str().map_or(0, <[u8]>::len))) {
             break;
         }
         let t = text(b.as_str().unwrap_or_default(), MAX_NOTE).replace("\r\n", "\n").replace('\r', "\n");
@@ -411,9 +439,9 @@ pub fn draw(f: &File, it: &mut Interp, list: &Obj, m: &M, turn: i64) -> Vec<Note
             continue;
         }
         let at = crate::content::apply(&m, r[0], r[3]);
-        let string = |k: &[u8]| get(f, d, k).and_then(|x| x.as_str().map(|s| s.to_vec())).unwrap_or_default();
-        let when = [&b"M"[..], b"CreationDate"].map(|k| date(&string(k))).into_iter().find(|s| !s.is_empty()).unwrap_or_default();
-        notes.push(Note { at: (at.0.max(0.), at.1.max(0.)), author: text(&string(b"T"), 200), date: when, text: t });
+        let string = |k: &[u8], most: usize| get(f, d, k).and_then(|x| x.as_str().map(|s| text(s, most))).unwrap_or_default();
+        let when = [&b"M"[..], b"CreationDate"].map(|k| date(&string(k, 40))).into_iter().find(|s| !s.is_empty()).unwrap_or_default();
+        notes.push(Note { at: (at.0.max(0.), at.1.max(0.)), author: string(b"T", 200), date: when, text: t });
     }
     if !markers.is_empty() {
         // All at once, each before its item, in the order they were drawn.

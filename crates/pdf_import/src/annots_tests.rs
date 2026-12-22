@@ -98,9 +98,11 @@ fn texts_and_dates() {
     assert_eq!(text(b"\xFE\xFF\x00\x1b\x00e\x00s\x00\x1b\x00a\xD8\x3D\xDE\x00\xD8\x00", 9), "a😀\u{fffd}");
     assert_eq!(text(b"\xEF\xBB\xBF\xC3\xB1", 9), "ñ");
     assert_eq!(text(b"abcdef", 3), "abc");
-    assert_eq!(date(b"D:2026"), "2026-01-01T00:00:00");
-    assert_eq!(date(b"D:20261222103059Z"), "2026-12-22T10:30:59");
-    for bad in [&b"D:202"[..], b"", b"D:20261322", b"\xc3\xb1\xc3\xb1\xc3\xb1", b"D:2026122230"] {
+    // A language without an end is not looked for further than the text would be.
+    assert_eq!(text(&[&b"\xFE\xFF\x00\x1b"[..], &[0, b'a'].repeat(1000)].concat(), 9), "");
+    assert_eq!(date("D:2026"), "2026-01-01T00:00:00");
+    assert_eq!(date("D:20261222103059Z"), "2026-12-22T10:30:59");
+    for bad in ["D:202", "", "D:20261322", "ñññ", "D:2026122230"] {
         assert_eq!(date(bad), "", "{bad:?}");
     }
 }

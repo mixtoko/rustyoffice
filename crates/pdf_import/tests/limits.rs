@@ -62,6 +62,7 @@ fn small_files_ask_for_little() {
         ("empty cells", empty_tiles(100_000), false),
     ];
     cases.extend(jpx_large().into_iter().map(|(n, b)| (n, b, true)));
+    cases.extend(slow_annotations(8 << 20, 10, 10_000).into_iter().map(|(n, b)| (n, b, false)));
     cases.extend(drawings(1).into_iter().map(|(n, b)| (n, b, false)));
     // The installed fonts are not of the file.
     let mut fonts = render::Fonts::default();

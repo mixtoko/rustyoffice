@@ -633,6 +633,44 @@ pub fn tangled_annotations(pages: usize, annots: usize) -> Vec<u8> {
     assemble(&o, "")
 }
 
+/// The same annotation many times on each page, compressed with its list and what it points to
+/// (object 7) in a few kilobytes.
+fn repeated(annotation: &str, more: &str, content: &[u8], pages: usize, times: usize) -> Vec<u8> {
+    let list = format!("[{}]", "6 0 R ".repeat(times));
+    let inside = format!("{list} {annotation} {more}");
+    let head = format!("5 0 6 {} 7 {} ", list.len() + 1, list.len() + annotation.len() + 2);
+    let kids: String = (0..pages).map(|k| format!("{} 0 R ", k + 8)).collect();
+    let mut o = vec![
+        (1, b"<</Type/Catalog/Pages 2 0 R>>".to_vec()),
+        (2, format!("<</Type/Pages/Kids[{kids}]/Count {pages}/MediaBox[0 0 612 792]>>").into_bytes()),
+        (3, stream("/Filter/FlateDecode", &zlib(content))),
+        (4, stream(&format!("/Type/ObjStm/N 3/First {}/Filter/FlateDecode", head.len()), &zlib(format!("{head}{inside}").as_bytes()))),
+    ];
+    o.extend((0..pages).map(|k| (k + 8, b"<</Type/Page/Parent 2 0 R/Contents 3 0 R/Annots 5 0 R>>".to_vec())));
+    // Without a cross-reference: it is looked for.
+    let mut b = b"%PDF-1.7\n".to_vec();
+    for (n, x) in o {
+        b.extend_from_slice(format!("{n} 0 obj\n").as_bytes());
+        b.extend_from_slice(&x);
+        b.extend_from_slice(b"\nendobj\n");
+    }
+    b.extend_from_slice(b"trailer <</Root 1 0 R>>\n%%EOF\n");
+    b
+}
+/// Annotations that take long to read each time: `size` is that of what they hold.
+pub fn slow_annotations(size: usize, pages: usize, times: usize) -> Vec<(&'static str, Vec<u8>)> {
+    let highlight = |more: &str| format!("<</Subtype/Highlight/Rect[0 0 9 9]{more}>>");
+    let utf16 = format!("<FEFF001B{}>", "0061".repeat(size));
+    let path = format!("0 0 m {}f", "1 1 l 2 9 l ".repeat(size / 400));
+    vec![
+        ("a list of numbers that ends badly", repeated(&highlight("/QuadPoints 7 0 R"), &format!("[{}null]", "0 ".repeat(40_000 - 1)), b"", pages, times)),
+        ("lines by hand without points", repeated("<</Subtype/Ink/Rect[0 0 9 9]/InkList 7 0 R>>", &format!("[{}]", "[]".repeat(5000)), b"", pages, times)),
+        ("a note that is all language", repeated(&highlight("/Contents 7 0 R"), &utf16, b"", pages, times)),
+        ("an author with a long name", repeated(&highlight("/Contents(a)/T 7 0 R/M 7 0 R/CreationDate 7 0 R"), &format!("({})", "a".repeat(size)), b"", pages, times)),
+        ("markers on a long path", repeated(&highlight(""), "0", path.as_bytes(), pages, times)),
+    ]
+}
+
 /// All of them, as the fuzzer's seeds (in sizes that keep it fast).
 pub fn all() -> Vec<Vec<u8>> {
     vec![
@@ -680,5 +718,6 @@ pub fn all() -> Vec<Vec<u8>> {
     ]
     .into_iter()
     .chain(jpx_large().into_iter().map(|(_, b)| b))
+    .chain(slow_annotations(20_000, 3, 20).into_iter().map(|(_, b)| b))
     .collect()
 }
