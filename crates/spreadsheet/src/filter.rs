@@ -343,7 +343,10 @@ impl Workbook {
                         if v.is_empty() {
                             Check::Nothing
                         } else {
-                            v.sort_unstable_by(|a, b| if *top { b.total_cmp(a) } else { a.total_cmp(b) });
+                            v.sort_by(f64::total_cmp);
+                            if *top {
+                                v.reverse();
+                            }
                             let k = if *percent { (v.len() as f64 * n / 100.).floor() } else { n.floor() };
                             Check::Threshold(*top, v[(k.max(1.) as usize).min(v.len()) - 1])
                         }

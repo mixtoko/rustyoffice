@@ -3,6 +3,8 @@
 use crate::catalog::{Fontconfig, Pattern, UnicodeCoverage, FC_FAMILY, FC_SLANT, FC_WEIGHT};
 #[cfg(all(unix, not(target_os = "macos")))]
 use fontconfig::{Fontconfig, Pattern, UnicodeCoverage, FC_FAMILY, FC_SLANT, FC_WEIGHT};
+use ooxml::fast_hash::FastMap;
+use ooxml::light_sort::LightSort;
 use std::collections::{BTreeSet, HashMap};
 use std::ffi::CString;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -305,7 +307,7 @@ fn is_emoji(c: char) -> bool {
 }
 
 pub struct Fonts {
-    faces: HashMap<FaceKey, Arc<Face>>,
+    faces: FastMap<FaceKey, Arc<Face>>,
     /// The last ones that `find` gave, by the name as it was asked for: a sheet or a slide asks
     /// for the same few again and again, once for each text.
     recent: [Option<(FaceKey, Arc<Face>)>; 4],
@@ -317,9 +319,9 @@ pub struct Fonts {
     /// The font of emoji, or that there is none, once looked for.
     emoji: Option<Option<Arc<Face>>>,
     cx: ShapeContext,
-    shapes: HashMap<u64, HashMap<Box<str>, Arc<Shape>>>,
+    shapes: FastMap<u64, FastMap<Box<str>, Arc<Shape>>>,
     /// Per face: the glyph of each character of `FAST_CHARS`, if they never affect each other.
-    fast: HashMap<u64, Box<Fast>>,
+    fast: FastMap<u64, Box<Fast>>,
     num_shapes: usize,
     /// The fonts carried by documents that `shapes` keeps in memory.
     own: Vec<Arc<Face>>,
@@ -332,7 +334,7 @@ pub struct Fonts {
 impl Default for Fonts {
     fn default() -> Self {
         Fonts {
-            faces: HashMap::new(),
+            faces: Default::default(),
             recent: Default::default(),
             oldest: 0,
             reserved: HashMap::new(),
@@ -340,8 +342,8 @@ impl Default for Fonts {
             symbols: [None, None],
             emoji: None,
             cx: ShapeContext::with_max_entries(16),
-            shapes: HashMap::new(),
-            fast: HashMap::new(),
+            shapes: Default::default(),
+            fast: Default::default(),
             num_shapes: 0,
             own: vec![],
             substituted: BTreeSet::new(),
@@ -370,7 +372,7 @@ pub fn families() -> Vec<String> {
     let mut v = installed();
     v.extend(BUNDLED_FAMILIES.map(String::from));
     v.retain(|f| !f.trim().is_empty() && f.len() <= MAX_FONT_NAME && !f.starts_with('.') && !f.contains(char::is_control));
-    v.sort_by_cached_key(|f| f.to_lowercase());
+    v.light_sort_by_cached_key(|f| f.to_lowercase());
     v.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
     v.truncate(MAX_FAMILIES);
     v

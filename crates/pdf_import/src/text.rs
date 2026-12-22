@@ -93,7 +93,7 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
     let mut out: Vec<Line> = vec![];
     for r in runs {
         // The same text drawn again a hair away (a fake bold): once is enough.
-        let dup = out.iter_mut().rev().take(4).find(|l| l.spans.iter().rev().take(8).any(|s| s.text.trim_end() == r.text.trim_end()) && (l.x - r.x).abs() < 0.15 * r.size && (l.y - r.y).abs() < 0.15 * r.size);
+        let dup = out.iter_mut().rev().take(4).find(|l| (l.x - r.x).abs() < 0.15 * r.size && (l.y - r.y).abs() < 0.15 * r.size && l.spans.iter().rev().take(8).any(|s| s.text.trim_end() == r.text.trim_end()));
         if let Some(l) = dup {
             if l.spans.len() == 1 {
                 l.spans[0].strong = true;

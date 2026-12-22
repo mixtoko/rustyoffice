@@ -111,6 +111,7 @@ fn longest(long: &mut Vec<usize>, c: u32, letters: usize) {
     long[c as usize] = long[c as usize].max(letters);
 }
 /// The style of a look: its position in `looks` plus one, or none if it is plain.
+#[inline]
 fn look_style(looks: &mut Vec<Look>, look: Look) -> u16 {
     if look.is_plain() {
         return 0;
@@ -167,7 +168,7 @@ pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
                 }
             }
             let k = b[i..].iter().position(|x| *x == sep || *x == b'\n').map_or(b.len(), |k| i + k);
-            h.texts.push_str(s[i..k].trim_end_matches('\r'));
+            h.texts.push_str(if k > i && b[k - 1] == b'\r' { s[i..k].trim_end_matches('\r') } else { &s[i..k] });
             i = k;
             let n = h.texts.len() - begin;
             if c >= MAX_COLS || n >= 1 << 24 || h.cells.len() >= u32::MAX as usize {

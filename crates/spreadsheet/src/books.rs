@@ -541,7 +541,7 @@ pub(crate) fn read(q: &mut Package, workbook: &ooxml::xml::Node, rels: &ooxml::R
     }
     books
 }
-fn read_part(l: &mut Reader<&mut dyn std::io::Read>, b: &mut Book, rels: &ooxml::Relationships, cells: &mut usize, bytes: &mut usize) -> Result<(), Error> {
+fn read_part(l: &mut Reader, b: &mut Book, rels: &ooxml::Relationships, cells: &mut usize, bytes: &mut usize) -> Result<(), Error> {
     let mut at: Option<usize> = None;
     let mut found: HashMap<usize, Cells> = HashMap::new();
     let r = loop {
