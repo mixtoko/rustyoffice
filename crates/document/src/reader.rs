@@ -1023,6 +1023,7 @@ impl DocReader<'_> {
                 cant_split: trp.child("cantSplit").is_some_and(|x| x.active()),
                 deleted: trp.child("del").is_some(),
                 cells: vec![],
+                rtl: tp.child("bidiVisual").is_some_and(|b| b.active()),
             };
             let mut tcs = vec![];
             join(tr, "tc", row_form, &mut tcs);

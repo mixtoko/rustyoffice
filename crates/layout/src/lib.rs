@@ -1,5 +1,6 @@
 //! Splits a Word document into pages. Measurements in points.
 mod art;
+mod bidi_line;
 mod formula;
 mod hyphenation;
 mod pages;
@@ -307,3 +308,5 @@ mod tests_tools;
 mod tests_fidelity;
 #[cfg(test)]
 mod tests_notes;
+#[cfg(test)]
+mod tests_rtl;

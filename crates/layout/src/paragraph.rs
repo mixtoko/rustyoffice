@@ -35,6 +35,8 @@ pub(crate) struct Atom {
     /// Offset when drawing (list markers to the right).
     pub offset: f32,
     pub source: SourcePos,
+    /// Embedding level of Unicode's bidirectional algorithm: odd, right to left.
+    pub level: u8,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Break {
@@ -68,7 +70,7 @@ pub fn letter_space(f: &Arc<Shape>, e: f32) -> Arc<Shape> {
             g
         })
         .collect();
-    Arc::new(Shape { text: f.text.clone(), faces: f.faces.clone(), glyphs, width: f.width + x })
+    Arc::new(Shape { text: f.text.clone(), faces: f.faces.clone(), glyphs, width: f.width + x, rtl: f.rtl })
 }
 
 /// A wavy line. The waves go by the position on the line, so they follow on from one word to the next.
@@ -100,6 +102,14 @@ impl Engine<'_> {
         if s.contains('\u{AD}') {
             return self.soft_hyphens(s, prop, source, v);
         }
+        if self.bidi.is_some() {
+            return self.text_bidi(s, prop, source, v);
+        }
+        self.text_level(s, prop, source, 0, v)
+    }
+
+    /// `text` at one embedding level.
+    pub(crate) fn text_level(&mut self, s: &str, prop: &Arc<PropC>, source: SourcePos, level: u8, v: &mut Vec<Atom>) {
         let face = self.face_of(prop);
         let mut size = prop.size;
         let mut rise = prop.raise;
@@ -149,18 +159,18 @@ impl Engine<'_> {
                     let s = SourcePos { begin: source.begin + if source.fixed { 0 } else { (a + k) as u32 }, ..source };
                     k += n;
                     let tt = if min { size * 0.8 } else { size };
-                    self.set_text(&u, false, cut && k >= t.len(), prop, &face, tt, rise, s, v);
+                    self.set_text(&u, false, cut && k >= t.len(), prop, &face, tt, rise, s, level, v);
                 }
             } else {
                 let s = SourcePos { begin: source.begin + if source.fixed { 0 } else { a as u32 }, ..source };
-                self.set_text(t, es, cut, prop, &face, size, rise, s, v);
+                self.set_text(t, es, cut, prop, &face, size, rise, s, level, v);
             }
         }
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn set_text(&mut self, t: &str, es: bool, cut: bool, prop: &Arc<PropC>, face: &Arc<Face>, size: f32, rise: f32, source: SourcePos, v: &mut Vec<Atom>) {
-        let f = self.f.shape_kern(face, t, kerned(prop));
+    fn set_text(&mut self, t: &str, es: bool, cut: bool, prop: &Arc<PropC>, face: &Arc<Face>, size: f32, rise: f32, source: SourcePos, level: u8, v: &mut Vec<Atom>) {
+        let f = self.f.shape_dir(face, t, kerned(prop), level % 2 == 1);
         let f = letter_space(&f, prop.char_spacing / size);
         v.push(Atom {
             width: f.width * size,
@@ -173,6 +183,7 @@ impl Engine<'_> {
             note: None,
             offset: 0.,
             source,
+            level,
         });
     }
 
@@ -198,12 +209,17 @@ impl Engine<'_> {
             note: None,
             offset: 0.,
             source: SourcePos::default(),
+            level: 0,
         };
+        let outer = self.bidi.take();
+        self.bidi = crate::bidi_line::paragraph_levels(p);
         if let Some(m) = &p.mark {
             let n = v.len();
-            self.text(&m.text, &m.prop, SourcePos::default(), &mut v);
+            self.mark_text(p, &m.text, &m.prop, &mut v);
             let an: f32 = v[n..].iter().map(|a| a.width).sum();
+            // Right to left, the marker stays at the start.
             let k = match m.align {
+                _ if p.prop.rtl => 0.,
                 Align::Right => 1.,
                 Align::Center => 0.5,
                 _ => 0.,
@@ -225,7 +241,7 @@ impl Engine<'_> {
             if m.tab {
                 v.push(loose(Kind::Tab, &m.prop, face, false));
             } else if m.space {
-                self.text(" ", &m.prop, SourcePos::default(), &mut v);
+                self.mark_text(p, " ", &m.prop, &mut v);
             }
         }
         // The mark at the start of a note numbered by page is not the one written there.
@@ -331,13 +347,21 @@ impl Engine<'_> {
                     a.source = source;
                 }
             }
+            if let Some(b) = &self.bidi {
+                if !matches!(t.content, RunContent::Text(_)) {
+                    let l = b.level(source.begin as usize);
+                    v[from..].iter_mut().for_each(|a| a.level = l);
+                }
+            }
         }
+        self.bidi = outer;
         // A place for the cursor in a list with no text or after a final line break.
         let brk = matches!(p.chunks.last(), Some(Run { content: RunContent::LineBreak, .. }));
         if complete && (brk || p.chunks.is_empty() && !v.is_empty()) {
             let c = self.face_of(&p.end);
             let mut a = loose(Kind::Anchor, &p.end, c, false);
             a.source = SourcePos { p: p.id, begin: pos, ..Default::default() };
+            a.level = p.prop.rtl as u8;
             v.push(a);
         }
         (v, complete)
@@ -370,6 +394,8 @@ impl Engine<'_> {
     /// Lays out the line that starts at atom `i`. `x0` and `x1`: limits relative to the column.
     pub(crate) fn line(&mut self, p: &Paragraph, v: &mut Vec<Atom>, i: usize, x0: f32, x1: f32, col_width: f32) -> (Line, usize) {
         let pr = &p.prop;
+        // Right to left, the line is laid out from the right edge, as if mirrored.
+        let (x0, x1) = if pr.rtl { ((col_width - x1).max(0.), col_width - x0) } else { (x0, x1) };
         let first_line = i == 0;
         let left = x0.max(pr.left);
         let begin = if first_line { (pr.left + pr.first_line).max(x0.min(pr.left + pr.first_line)) } else { left };
@@ -472,7 +498,8 @@ impl Engine<'_> {
                 if let Kind::Text(f) = &a.kind {
                     let f = f.clone();
                     let t = f.text.to_string();
-                    let mut b = f.byte_at(((right - x) / a.size - 0.3).max(0.)).min(t.len());
+                    let room = ((right - x) / a.size - 0.3).max(0.);
+                    let mut b = if f.rtl { crate::bidi_line::fitting(&f, room) } else { f.byte_at(room) }.min(t.len());
                     while b > 0 && !t.is_char_boundary(b) {
                         b -= 1;
                     }
@@ -482,7 +509,7 @@ impl Engine<'_> {
                     if b > 0 && b < t.len() {
                         let base = v[j].clone();
                         let mut half = |s: &str, from: usize| {
-                            let f = self.f.shape_kern(&base.face, s, kerned(&base.prop));
+                            let f = self.f.shape_dir(&base.face, s, kerned(&base.prop), base.level % 2 == 1);
                             let f = letter_space(&f, base.prop.char_spacing / base.size);
                             Atom { width: f.width * base.size, kind: Kind::Text(f), cut: true, source: SourcePos { begin: base.source.begin + if base.source.fixed { 0 } else { from as u32 }, ..base.source }, ..base.clone() }
                         };
@@ -580,6 +607,8 @@ impl Engine<'_> {
             let c = self.face_of(&p.end);
             self.f.shape_text(&c, "")
         };
+        // Place and width of each atom, in logical order from the start of the line.
+        let (mut xs, mut ws) = (Vec::with_capacity(at.len()), Vec::with_capacity(at.len()));
         for (k, (a, x)) in at.iter().zip(&pos).enumerate() {
             let x = x + shift + a.offset;
             let mut w = a.width;
@@ -593,6 +622,22 @@ impl Engine<'_> {
                 w += extra;
                 shift += extra;
             }
+            if k >= useful && matches!(a.kind, Kind::Space(_)) {
+                w = w.min((right - x).max(0.));
+            }
+            xs.push(x);
+            ws.push(w);
+        }
+        if crate::bidi_line::needed(pr.rtl, at) {
+            crate::bidi_line::reorder(at, &mut xs, &ws, useful, pr.rtl as u8);
+            if pr.rtl {
+                for (x, w) in xs.iter_mut().zip(&ws) {
+                    *x = col_width - *x - w;
+                }
+            }
+        }
+        for (k, a) in at.iter().enumerate() {
+            let (x, w) = (xs[k], ws[k]);
             l.notes.extend(a.note);
             if let Some(c) = a.prop.background.filter(|_| w > 0. && k < useful.max(1)) {
                 l.d.cmds.push(Command::Rect { x, y: base - asc, w, h: asc + desc, color: c });
@@ -601,9 +646,6 @@ impl Engine<'_> {
             let empty = |l: &mut Line, w: f32, following| l.d.texts.push(PageText { turn: 0, x, y: 0., w, h: height, size: a.size, shape: nothing.clone(), following, source: a.source });
             match &a.kind {
                 Kind::Text(f) | Kind::Space(f) => {
-                    if k >= useful && matches!(a.kind, Kind::Space(_)) {
-                        w = w.min((right - x).max(0.));
-                    }
                     if matches!(a.kind, Kind::Text(_)) {
                         l.d.cmds.push(Command::Text {
                             x,
@@ -638,7 +680,7 @@ impl Engine<'_> {
                     }
                     if *soft {
                         // Two bytes of the text with no width: the cursor can stand after it.
-                        let shape = Arc::new(Shape { text: "\u{AD}".into(), faces: f.faces.clone(), glyphs: vec![], width: 0. });
+                        let shape = Arc::new(Shape { text: "\u{AD}".into(), faces: f.faces.clone(), glyphs: vec![], width: 0., rtl: false });
                         l.d.texts.push(PageText { turn: 0, x, y: 0., w: 0., h: height, size: a.size, shape, following: After::Nothing, source: a.source });
                     }
                 }
@@ -721,8 +763,9 @@ impl Engine<'_> {
             let n = (ib - ia).clamp(0, 600) as usize;
             if n > 0 {
                 let f = self.f.shape_text(&at.face, &c.to_string().repeat(n));
+                let x = ia as f32 * step + moves;
                 l.d.cmds.push(Command::Text {
-                    x: ia as f32 * step + moves,
+                    x: if pr.rtl { col_width - x - n as f32 * step } else { x },
                     y: base,
                     size: at.size,
                     color: at.prop.color.unwrap_or(0),
@@ -733,7 +776,8 @@ impl Engine<'_> {
         }
         if changed || p.mark_revision.is_some() && self.doc.show_changes && last {
             // Bar in the margin, like in LibreOffice.
-            l.d.cmds.push(Command::Line { x0: -10., y0: 0., x1: -10., y1: height, thickness: 1., color: 0x404040, dash: Dash::Solid });
+            let x = if pr.rtl { col_width + 10. } else { -10. };
+            l.d.cmds.push(Command::Line { x0: x, y0: 0., x1: x, y1: height, thickness: 1., color: 0x404040, dash: Dash::Solid });
         }
         if let Some(t) = l.d.texts.last_mut() {
             t.following = if last {
@@ -774,7 +818,7 @@ impl Engine<'_> {
                 Kind::Tab | Kind::LineBreak | Kind::PageBreak | Kind::ColumnBreak => break,
                 Kind::Text(f) if t.decimal => {
                     if let Some(i) = f.text.find([',', '.']) {
-                        w += f.x_of(i) * a.size;
+                        w += f.advance_to(i) * a.size;
                         break;
                     }
                     w += a.width;

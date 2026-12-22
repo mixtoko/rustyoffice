@@ -109,6 +109,35 @@ pub struct PropC {
     pub change: Option<Arc<Revision>>,
     /// Language for spell checking: see `lang`.
     pub lang: u16,
+    /// `w:rtl`: the run is right to left, and it takes the complex-script formatting.
+    pub rtl: bool,
+    /// Formatting of complex scripts (Arabic, Hebrew...): `w:rFonts w:cs`, `w:szCs`, `w:bCs`
+    /// and `w:iCs`. Without one, the ordinary one.
+    pub cs_font: Option<Arc<str>>,
+    pub cs_size: Option<f32>,
+    pub cs_bold: Option<bool>,
+    pub cs_italic: Option<bool>,
+}
+impl PropC {
+    /// The properties of complex-script text: those of this run with its `cs` font, size,
+    /// bold and italic, if it has any that differ.
+    pub fn complex(&self) -> Option<PropC> {
+        let font = self.cs_font.clone().filter(|f| !f.is_empty() && **f != *self.font);
+        let size = self.cs_size.filter(|t| *t != self.size);
+        let bold = self.cs_bold.filter(|b| *b != self.bold);
+        let italic = self.cs_italic.filter(|b| *b != self.italic);
+        if font.is_none() && size.is_none() && bold.is_none() && italic.is_none() {
+            return None;
+        }
+        let mut c = self.clone();
+        if let Some(f) = font {
+            c.font = f;
+        }
+        c.size = size.unwrap_or(c.size);
+        c.bold = bold.unwrap_or(c.bold);
+        c.italic = italic.unwrap_or(c.italic);
+        Some(c)
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RevisionKind {
@@ -159,6 +188,11 @@ impl Default for PropC {
             comment: None,
             change: None,
             lang: lang::UNSPECIFIED,
+            rtl: false,
+            cs_font: None,
+            cs_size: None,
+            cs_bold: None,
+            cs_italic: None,
         }
     }
 }
@@ -230,6 +264,9 @@ pub struct PropP {
     pub no_hyphenation: bool,
     /// `w:suppressLineNumbers`: its lines are not numbered.
     pub no_line_numbers: bool,
+    /// `w:bidi`: a right-to-left paragraph. Its indents and alignment stay logical: `left` is
+    /// the start (the right side) and `Align::Left` aligns to the start.
+    pub rtl: bool,
 }
 impl Default for PropP {
     fn default() -> Self {
@@ -255,6 +292,7 @@ impl Default for PropP {
             drop_cap: None,
             no_hyphenation: false,
             no_line_numbers: false,
+            rtl: false,
         }
     }
 }
@@ -391,6 +429,8 @@ pub struct Row {
     pub cant_split: bool,
     /// Tracked change: it goes away when it is accepted.
     pub deleted: bool,
+    /// `w:bidiVisual` of its table: the first column is on the right.
+    pub rtl: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TableWidth {

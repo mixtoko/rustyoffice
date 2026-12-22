@@ -140,6 +140,8 @@ pub(crate) struct Engine<'a> {
     pub marks: Option<Vec<String>>,
     /// The note whose first paragraph comes next: its text starts with its mark.
     pub(crate) note_now: Option<usize>,
+    /// Levels of the bidirectional algorithm of the paragraph whose atoms are being made.
+    pub(crate) bidi: Option<crate::bidi_line::ParaBidi>,
 }
 
 /// Pages, the last one, `y`, `ceiling`, `floor`, `is_blank` and the block where columns start.
@@ -205,6 +207,7 @@ impl<'a> Engine<'a> {
             room: f32::INFINITY,
             marks: None,
             note_now: None,
+            bidi: None,
         }
     }
 
@@ -468,6 +471,7 @@ impl<'a> Engine<'a> {
                 Align::Right => free,
                 _ => 0.,
             };
+        let x = if p.prop.rtl { w - x } else { x };
         let source = crate::SourcePos { p: p.id, ..Default::default() };
         l.d.texts.push(crate::PageText { turn: 0, x, y: 0., w: 0., h: height, size: p.end.size, shape, following: After::Paragraph, source });
         l
@@ -1484,7 +1488,8 @@ fn decorations(p: &Paragraph, o: &mut Vec<Command>, x: f32, y: f32, w: f32, h: f
         return;
     }
     let e = |i: usize| pr.borders[i].map_or(0., |b| b.space);
-    let (x0, x1) = (x + pr.left + pr.first_line.min(0.) - e(3), x + w - pr.right + e(1));
+    let (left, right) = if pr.rtl { (pr.right, pr.left + pr.first_line.min(0.)) } else { (pr.left + pr.first_line.min(0.), pr.right) };
+    let (x0, x1) = (x + left - e(3), x + w - right + e(1));
     let (y0, y1) = (y - if top { e(0) } else { 0. }, y + h + if bottom { e(2) } else { 0. });
     if let Some(color) = pr.background {
         o.push(Command::Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0, color });
