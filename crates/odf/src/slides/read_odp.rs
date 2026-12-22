@@ -4,6 +4,7 @@ use super::geometry::{self, Calc};
 use super::language::Lang;
 use super::model::*;
 use super::{transition_from_smil, Zip};
+use ooxml::drawing_scale::Unit;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -39,6 +40,8 @@ struct Odp<'a, 'b> {
     bullets: HashMap<&'a str, usize>,
     /// The name of each page, for the links to them.
     pages: Vec<String>,
+    /// Unit of the first dimension line that says one.
+    unit: std::cell::Cell<Option<Unit>>,
 }
 
 /// What the text inherits from its shape.
@@ -59,13 +62,14 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let mut p = read_trees(&content, &styles, meta.as_ref(), z)?;
     if let Some(s) = settings {
         p.guides = super::guides::from_odf(&s);
+        p.scale = super::guides::scale_of(&s, p.scale.unit).unwrap_or(p.scale);
     }
     Ok(p)
 }
 
 /// The styles and definitions that the shapes use.
 fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![] };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![], unit: Default::default() };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -287,6 +291,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     // What the placeholders do not say is in the styles of their master, which take it from here.
     p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country")));
     super::language::settle(&mut p);
+    p.scale.unit = o.unit.get().unwrap_or_default();
     Ok(p)
 }
 
@@ -889,6 +894,9 @@ impl<'a, 'b> Odp<'a, 'b> {
             "draw:line" | "draw:connector" | "draw:measure" => {
                 if e.is("draw:measure") {
                     // Its text is the measured length, drawn by the slide engine.
+                    if self.unit.get().is_none() {
+                        self.unit.set(prop(&custom, "style:graphic-properties", "draw:unit").and_then(Unit::read));
+                    }
                     f.extras.push(("measure".into(), "1".into()));
                 } else {
                     with_text(&mut f, e);

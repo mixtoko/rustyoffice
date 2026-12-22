@@ -216,6 +216,9 @@ impl SlidesView {
                 }
                 continue;
             }
+            if fv.line {
+                continue;
+            }
             let [x, y, w, h] = fv.bbox;
             let c: Vec<(f32, f32)> = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].iter().map(|p| self.to_screen(Some(fv), (p.0 + d.0, p.1 + d.1))).collect();
             let master = if type_text { Dash::Dashed } else { Dash::Solid };

@@ -318,6 +318,16 @@ impl SlidesView {
         let k = nearest_site(f, p);
         Some((Union { shape: f.id, position: k }, shape_pos(f, k)))
     }
+    /// An end dropped somewhere on a shape goes to the side that suits it; one dropped on the very
+    /// point, there: only so do both ends of a connector take the same side.
+    fn as_dropped(&self, joins: &mut [Option<Union>; 2], end: usize, at: (f32, f32), site: (f32, f32)) {
+        let near = (at.0 - site.0).hypot(at.1 - site.1) * self.position.k <= 10.;
+        if let ([Some(a), Some(b)], false) = (*joins, near) {
+            if a.position == b.position && a.position < 4 {
+                joins[end] = joins[end].map(|u| Union { position: (u.position + 2) % 4, ..u });
+            }
+        }
+    }
     /// Marks of the drawing tools: grid and what is being drawn.
     pub(super) fn drawing_layer(&self, o: &mut Vec<Command>, t: &Theme) {
         self.path_layer(o, t);
@@ -610,6 +620,7 @@ impl App {
                     }
                     if let Some((u, q)) = v.union_at(until, None).filter(|x| Some(x.0.shape) != joins[0].map(|u| u.shape)) {
                         (joins[1], b) = (Some(u), q);
+                        v.as_dropped(&mut joins, 1, until, q);
                     }
                 }
                 let text = herr == Herr::Text;
@@ -682,7 +693,9 @@ impl App {
                 joins[side as usize] = None;
                 if connector {
                     if let Some((u, q)) = v.union_at(point, Some(id)) {
-                        (joins[side as usize], point) = (Some(u), q);
+                        let at = std::mem::replace(&mut point, q);
+                        joins[side as usize] = Some(u);
+                        v.as_dropped(&mut joins, side as usize, at, q);
                     }
                 }
                 let (a, b) = if side == 0 { (point, other) } else { (other, point) };

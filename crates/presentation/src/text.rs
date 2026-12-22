@@ -517,9 +517,13 @@ impl Slide<'_, '_> {
         let (ml, mt, mr, mb) = (margin("lIns", 7.2), margin("tIns", 3.6), margin("rIns", 7.2), margin("bIns", 3.6));
         // When rotated, the margins are still those of the page.
         let (ml, mt, mr, mb) = if rotation == 90. { (mt, mr, mb, ml) } else if rotation == -90. { (mb, ml, mt, mr) } else { (ml, mt, mr, mb) };
-        let (x, y, w, a) = (x + ml, y + mt, (w - ml - mr).max(1.), (a - mt - mb).max(0.));
-        let (mut scale, search) = fit_scale(&h.bodies);
         let free = body("wrap") == Some("none");
+        let (w, a) = (w - ml - mr, a - mt - mb);
+        // Margins wider than the box move the middle of a text that does not need its width.
+        let x = x + ml + if free { (w - 1.).min(0.) / 2. } else { 0. };
+        let y = y + mt + if free && body("anchor") == Some("ctr") { a.min(0.) / 2. } else { 0. };
+        let (w, a) = (w.max(1.), a.max(0.));
+        let (mut scale, search) = fit_scale(&h.bodies);
         let cols = body("numCol").and_then(|c| c.parse::<usize>().ok()).unwrap_or(1).clamp(1, 16);
         let stub = if cols > 1 { margin("spcCol", 0.).max(0.) } else { 0. };
         let wc = ((w - stub * (cols - 1) as f32) / cols as f32).max(1.);

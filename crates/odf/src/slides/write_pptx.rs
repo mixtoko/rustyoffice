@@ -170,7 +170,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let fonts = super::embedded::to_pptx(&p.fonts, |i| pres_rels.set("font", &format!("fonts/font{}.fntdata", i + 1), false));
     let x = format!(
         "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{fonts}{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
-        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, super::guides::with_ext(super::extras::layers_ext(&p.layers), &p.guides)
+        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, super::guides::with_ext(super::extras::layers_ext(&p.layers, p.scale), &p.guides)
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.part("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
@@ -662,6 +662,14 @@ pub(super) fn geometry(x: &mut Xml, t: &Kind) {
     }
 }
 
+/// The geometry of a shape; that of a connector, bent where it is.
+fn outline(x: &mut Xml, f: &Shape) {
+    match (&f.kind, super::extras::get(&f.extras, "bend")) {
+        (Kind::Connector(p), Some(v)) => geometry(x, &Kind::Geom { prst: p.clone(), aj: vec![("adj1".into(), v.parse().unwrap_or(50_000))] }),
+        _ => geometry(x, &f.kind),
+    }
+}
+
 /// Links from a connector to other shapes on the same slide, in `p:cNvCxnSpPr`.
 fn cxn(f: &Shape, ctx: &Ctx) -> String {
     let Some(e) = &f.link else { return "<p:cNvCxnSpPr/>".into() };
@@ -685,7 +693,15 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let slides = ctx.slides;
     let click = f.click.as_ref().filter(|_| f.clip.is_none()).and_then(|c| super::links::to_pptx(c, slides, |k, t, e| ctx.rels.set(k, t, e)));
     let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{description}{title}{}", super::dom::xml_escape(&name), click.map_or("/>".into(), |c| format!(">{c}</p:cNvPr>")));
-    let ext = super::extras::shape_ext(&super::glue::to_extras(f));
+    let mut extras = super::glue::to_extras(f);
+    if let Some(e) = f.link.as_ref().filter(|_| f.text.is_some()) {
+        // With a label it is not a `p:cxnSp`, which has no text.
+        let v = [e.begin, e.end].map(|l| l.and_then(|(id, k)| Some(format!("{}:{}", ctx.ids.get(&id)?, if super::glue::own(k).is_some() { k % 4 } else { k }))).unwrap_or_default());
+        if v.iter().any(|v| !v.is_empty()) {
+            extras.push(("ends".into(), v.join(",")));
+        }
+    }
+    let ext = super::extras::shape_ext(&extras);
     let mut nvpr = match f.placeholder {
         Some(m) => format!("<p:nvPr>{}{ext}</p:nvPr>", ph(m.class, m.idx)),
         None if ext.is_empty() => "<p:nvPr/>".into(),
@@ -754,13 +770,10 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             }
             x.raw("</p:grpSp>");
         }
-        Kind::Connector(p) if f.text.is_none() => {
+        Kind::Connector(_) if f.text.is_none() => {
             let _ = write!(x.0, "<p:cxnSp><p:nvCxnSpPr>{cnv}{}{nvpr}</p:nvCxnSpPr><p:spPr>", cxn(f, ctx));
             position(x);
-            match super::extras::get(&f.extras, "bend") {
-                Some(v) => geometry(x, &Kind::Geom { prst: p.clone(), aj: vec![("adj1".into(), v.parse().unwrap_or(50_000))] }),
-                None => geometry(x, &f.kind),
-            }
+            outline(x, f);
             if let Some(l) = &f.line {
                 line(x, l, "a:ln");
             }
@@ -773,7 +786,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             if role != Role::Layout || f.bbox.w > 0 {
                 position(x);
                 if f.placeholder.is_none() || role == Role::Master || !matches!(&f.kind, Kind::Geom { prst, .. } if prst == "rect") {
-                    geometry(x, &f.kind);
+                    outline(x, f);
                 }
             }
             // A fontwork's fill, line and shadow are those of its letters.

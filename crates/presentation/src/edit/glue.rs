@@ -25,7 +25,7 @@ pub(crate) fn points(s: &str) -> Vec<(f32, f32)> {
     s.split(';').take(MAX_GLUE).filter_map(|p| p.split_once(',')).filter_map(|(x, y)| Some((x.parse::<f32>().ok()?, y.parse::<f32>().ok()?))).filter(|p| (0. ..=1.).contains(&p.0) && (0. ..=1.).contains(&p.1)).collect()
 }
 /// An attribute of our extension of a shape.
-fn attr(s: &Elem, k: &str) -> Option<String> {
+pub(super) fn attr(s: &Elem, k: &str) -> Option<String> {
     let nv = s.elems().find(|e| e.local().starts_with("nv"))?;
     nv.child("nvPr")?.child("extLst")?.elems().find(|e| e.is("ext") && e.attr("uri").as_deref() == Some(page::ODF_URI))?.child("odf")?.attr(k)
 }
