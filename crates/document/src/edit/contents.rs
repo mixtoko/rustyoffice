@@ -230,7 +230,7 @@ impl Editor {
             p.children.push(Child::E(r));
             return vec![p];
         }
-        let mut t = self.xml("<w:p><w:pPr><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr></w:p>");
+        let mut t = self.xml("<w:p><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr></w:p>");
         let mut r = self.xml(&format!("<w:r><w:rPr><w:b/><w:sz w:val=\"{size}\"/></w:rPr></w:r>"));
         r.children.extend(self.content(title.trim()));
         t.children.push(Child::E(r));
@@ -248,8 +248,7 @@ impl Editor {
         })
     }
     /// The paragraphs of a table of contents or of figures: level (from 0), paragraph and text.
-    pub(super) fn index_paragraphs(&mut self, instr: &str, entries: &[(u8, u32, String)], o: &TocOptions, empty: &str, page: &dyn Fn(u32) -> Option<usize>) -> Vec<Elem> {
-        let width = self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]);
+    pub(super) fn index_paragraphs(&mut self, instr: &str, entries: &[(u8, u32, String)], o: &TocOptions, empty: &str, width: f32, page: &dyn Fn(u32) -> Option<usize>) -> Vec<Elem> {
         let pos = ((width * 20.) as i32).to_string();
         let styles = self.toc_styles();
         let leader = match o.leader {
@@ -304,6 +303,11 @@ impl Editor {
             c.children = v.into_iter().map(Child::E).collect();
         }
         sdt
+    }
+    /// Width of the text where an index is, or where it is going to be.
+    fn index_width(&self, now: Option<&Found>, sel: Selection) -> f32 {
+        let first = now.and_then(|z| self.tree.root.find(z.parent)?.children.get(z.i)).and_then(|h| if let Child::E(x) = h { Some(x.id) } else { None });
+        self.text_width(first.unwrap_or(sel.1.p))
     }
     /// Where a new index goes: before the paragraph at the cursor.
     pub(super) fn index_place(&self, sel: Selection) -> R<(u32, usize)> {
@@ -402,9 +406,10 @@ impl Editor {
         let empty = "No hay títulos: usa los estilos Título 1, 2 o 3.";
         let current = self.current_toc();
         let place = if current.is_none() { Some(self.index_place(sel)?) } else { None };
+        let width = self.index_width(current.as_ref(), sel);
         let r = self.step(sel, false, |e| {
             let old = current.as_ref().map(|z| e.index_title(z)).unwrap_or_default();
-            let v = e.index_paragraphs(&instr, &entries, &o, empty, page);
+            let v = e.index_paragraphs(&instr, &entries, &o, empty, width, page);
             let mut sel = sel;
             match (current, place) {
                 (Some(z), _) if !z.control => e.replace_index(&z, vec![], v),
@@ -458,9 +463,10 @@ impl Editor {
         let place = if current.is_none() { Some(self.index_place(sel)?) } else { None };
         let instr = format!("TOC \\h \\z \\c \"{name}\"");
         let o = TocOptions::default();
+        let width = self.index_width(current.as_ref(), sel);
         let r = self.step(sel, false, |e| {
             let old = current.as_ref().map(|z| e.index_title(z)).unwrap_or_default();
-            let v = e.index_paragraphs(&instr, &entries, &o, "No hay leyendas de este tipo.", page);
+            let v = e.index_paragraphs(&instr, &entries, &o, "No hay leyendas de este tipo.", width, page);
             let mut sel = sel;
             match (current, place) {
                 (Some(z), _) => {

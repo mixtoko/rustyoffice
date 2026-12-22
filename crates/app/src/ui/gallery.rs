@@ -142,9 +142,13 @@ impl App {
                     return None;
                 }
                 let title = self.free_title(p.name);
-                let r = self.tab_from_bytes(title, p.kind.ext(), b);
-                if let Err(e) = r {
-                    self.notify(trf!("No se ha creado el documento: {}", e));
+                // The blank one RustyImpress starts with, still as it came, gives way.
+                let blank = self.current;
+                let gives_way = self.tabs.get(blank).is_some_and(|t| t.path.as_os_str().is_empty() && !t.is_modified() && matches!(t.view, View::Slides(_)) && t.title == trf!("Presentación {}", 1));
+                match self.tab_from_bytes(title, p.kind.ext(), b) {
+                    Err(e) => self.notify(trf!("No se ha creado el documento: {}", e)),
+                    Ok(_) if gives_way && p.kind == Kind::Impress => self.close(blank),
+                    Ok(_) => {}
                 }
             }
             Op::Own(i) => {
@@ -405,9 +409,8 @@ fn paper_sheet(o: &mut Vec<Command>, bbox: Rect, landscape: bool, background: u3
     [x, y, w, h]
 }
 fn draw_sketch(o: &mut Vec<Command>, b: Sketch, bbox: Rect, f: &mut Fonts) {
-    let landscape = matches!(b, Sketch::Expenses | Sketch::Timetable | Sketch::Light | Sketch::Dark);
-    let background = if b == Sketch::Dark { 0x1E2430 } else { PAPER };
-    let [x, y, w, h] = paper_sheet(o, bbox, landscape, background);
+    let landscape = matches!(b, Sketch::Expenses | Sketch::Timetable | Sketch::Slides(_));
+    let [x, y, w, h] = paper_sheet(o, bbox, landscape, PAPER);
     let (m, an) = (w * 0.1, w * 0.8);
     match b {
         Sketch::Letter => {
@@ -503,11 +506,9 @@ fn draw_sketch(o: &mut Vec<Command>, b: Sketch, bbox: Rect, f: &mut Fonts) {
                 rect(o, x + 6. + (w - 12.) * 0.1 + d as f32 * step + 1., y + 16. + f0 as f32 * 4.6 + 1., step - 2., n as f32 * 4.6 - 2., color);
             }
         }
-        Sketch::Light | Sketch::Dark => {
-            let (title, sub, accent) = if b == Sketch::Light { (0x404040, 0xA6A6A6, 0x1F6FD4) } else { (0xFFFFFF, 0x8C96A5, 0x4FA3E0) };
-            rect(o, x + w * 0.2, y + h * 0.36, w * 0.6, 7., title);
-            rect(o, x + w * 0.3, y + h * 0.36 + 13., w * 0.4, 3., sub);
-            rect(o, x, y + h - 4., w, 4., accent);
+        Sketch::Slides(k) => {
+            let d = &presentation::designs::DESIGNS[k as usize % presentation::designs::DESIGNS.len()];
+            super::impress::designs::sketch(o, d, &d.cover, [x, y, w, h], f, crate::settings::DEFAULT_FONT);
         }
     }
 }
@@ -625,7 +626,7 @@ mod tests {
         let mut b = Bench::new();
         b.app.start_recovery_with(crate::recovery::Store::new(d.clone()));
         b.app.open_templates(Some(Kind::Impress));
-        let dark = BUILTIN.iter().position(|p| p.sketch == Sketch::Dark).unwrap() as u8;
+        let dark = BUILTIN.iter().position(|p| p.sketch == Sketch::Slides(1)).unwrap() as u8;
         b.action(Action::Common(Op::Builtin(dark)));
         let p = &b.app.tabs[0];
         assert_eq!(p.title, "Presentación oscura 1");

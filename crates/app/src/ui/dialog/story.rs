@@ -6,6 +6,7 @@ use std::cell::Cell;
 /// Zones: left, centre and right.
 const ZONES: std::ops::RangeInclusive<u8> = 1..=3;
 const FIRST: u8 = 4;
+const EVERYWHERE: u8 = 5;
 /// Buttons that insert a field.
 const INSERT: u8 = 10;
 const FIELDS: [(char, &str); 5] = [(PAGE, "Página"), (PAGES, "Páginas"), (DATE, "Fecha"), (TIME, "Hora"), (FILE, "Archivo")];
@@ -44,6 +45,9 @@ struct Story {
     /// The first page of the section has its own.
     first: bool,
     first_before: bool,
+    /// For all the sections, if there are several, or only for this one.
+    everywhere: Option<bool>,
+    same: bool,
     /// The zone typed in last: a click on a button takes the focus away from it.
     zone: Cell<u8>,
 }
@@ -65,6 +69,9 @@ impl Content for Story {
             FIELDS.iter().enumerate().map(|(i, f)| Control::Button { id: INSERT + i as u8, text: name(f.1) }).collect(),
             vec![Control::Checkbox { id: FIRST, text: name("Primera página diferente"), on: self.first }],
         ];
+        if let Some(on) = self.everywhere {
+            v.push(vec![Control::Checkbox { id: EVERYWHERE, text: name("En todas las secciones del documento"), on }]);
+        }
         if self.before.more {
             v.push(vec![Control::Muted(name("Sustituye al actual, que lleva más cosas."))]);
         }
@@ -72,6 +79,7 @@ impl Content for Story {
     }
     fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
         match a {
+            Act::Toggle(EVERYWHERE) => self.everywhere = self.everywhere.map(|e| !e),
             Act::Toggle(FIRST) => self.first = !self.first,
             Act::Button(b) if b >= INSERT => {
                 let Some(s) = FIELDS.get((b - INSERT) as usize).and_then(|f| shown(f.0)) else { return };
@@ -86,7 +94,8 @@ impl Content for Story {
         let now = HeaderText { zones: std::array::from_fn(|i| from_text(d.text(i as u8 + 1)).trim_end().to_string()), more: self.before.more };
         let (footer, first) = (self.footer, (self.first != self.first_before).then_some(self.first));
         // Accepting what there was leaves it alone, with all it has.
-        let text = (now != self.before).then_some(now);
+        let everywhere = self.everywhere == Some(true);
+        let text = (now != self.before || everywhere && !self.same).then_some(now);
         if text.is_none() && first.is_none() {
             return Ok(());
         }
@@ -94,7 +103,7 @@ impl Content for Story {
             e.as_one(|e| {
                 let mut s = s;
                 if let Some(h) = &text {
-                    s = e.set_header_text(s, footer, h)?;
+                    s = if everywhere { e.set_header_everywhere(s, footer, h)? } else { e.set_header_text(s, footer, h)? };
                 }
                 if let Some(on) = first {
                     s = e.title_page(s, on)?;
@@ -121,6 +130,7 @@ impl App {
         let Some(View::Word(v)) = self.view() else { return };
         let (Some(e), Some(s)) = (v.editor(), v.current_selection().or_else(|| v.editor().map(|e| (e.start(), e.start())))) else { return };
         let before = e.header_text(s.1.p, footer);
+        let everywhere = e.same_header_everywhere(footer);
         let first = v.section().is_some_and(|s| s.title_page);
         let mut zones = before.zones.each_ref().map(|z| to_text(z));
         let empty = before.is_empty() && !before.more;
@@ -130,7 +140,7 @@ impl App {
         }
         let focus = (0..3).find(|i| !zones[*i].is_empty()).map_or(if footer { 2 } else { 1 }, |i| i as u8 + 1);
         let fields = ZONES.zip(zones).collect();
-        self.open_dialog(Box::new(Story { footer, before, first, first_before: first, zone: Cell::new(focus) }), fields, focus);
+        self.open_dialog(Box::new(Story { footer, before, first, first_before: first, everywhere, same: everywhere == Some(true), zone: Cell::new(focus) }), fields, focus);
     }
 }
 

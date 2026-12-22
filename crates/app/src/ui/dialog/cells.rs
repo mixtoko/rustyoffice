@@ -14,13 +14,13 @@ struct SizeOf {
     rows: bool,
     sheet: usize,
     spans: Vec<(u32, u32)>,
+    /// In pixels.
+    was: f64,
 }
 
 /// In the units of the user, with no more decimals than needed.
 fn shown(px: f64) -> String {
-    let u = crate::settings::units();
-    let v = (px * 72. / 96. / u.points() as f64 * 100.).round() / 100.;
-    ooxml::format::general(v, 6)
+    measures::show((px * 72. / 96.) as f32)
 }
 
 impl App {
@@ -34,7 +34,7 @@ impl App {
         let Some(first) = spans.first() else { return };
         let axis = if rows { &h.height } else { &h.width };
         let size = Some(axis.size(first.0)).filter(|t| *t > 0.).unwrap_or(axis.default);
-        self.open_dialog(Box::new(SizeOf { rows, sheet, spans }), vec![(1, shown(size))], 1);
+        self.open_dialog(Box::new(SizeOf { rows, sheet, spans, was: size }), vec![(1, shown(size))], 1);
         if let Some(c) = self.dialog.as_mut().and_then(|d| d.fields.get_mut(&1)) {
             c.all();
         }
@@ -83,7 +83,7 @@ impl Content for SizeOf {
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         vec![
-            vec![Control::Label(if self.rows { "Alto" } else { "Ancho" }.into()), Control::TextField { id: 1, width: 90. }, Control::Label(crate::settings::units().symbol().into())],
+            vec![Control::Label(if self.rows { "Alto" } else { "Ancho" }.into()), Control::TextField { id: 1, width: 90. }, Control::Label(measures::unit().symbol().into())],
             vec![Control::Button { id: 2, text: "Predeterminado".into() }, Control::Button { id: 3, text: "Óptimo".into() }],
         ]
     }
@@ -92,6 +92,7 @@ impl Content for SizeOf {
             let t = app.sheet_view().and_then(|v| v.sheet()).map_or(20., |h| if self.rows { h.height.default } else { h.width.default });
             if let Some(c) = d.fields.get_mut(&1) {
                 *c = TextField::new(&shown(t));
+                self.was = t;
             }
         }
         if a == Act::Button(3) {
@@ -100,8 +101,8 @@ impl Content for SizeOf {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let v = number(d.text(1)).filter(|x| *x >= 0.).ok_or("El tamaño tiene que ser un número")?;
-        let px = (v * crate::settings::units().points() as f64 * 96. / 72.) as f32;
+        // What is not touched is the exact size, not the one shown.
+        let px = if d.text(1) == shown(self.was) { self.was as f32 } else { measures::read(d.text(1)).filter(|x| *x >= 0.).ok_or("El tamaño tiene que ser un número")? * 96. / 72. };
         let (rows, sheet, spans) = (self.rows, self.sheet, &self.spans);
         app.edit(|e, w| {
             if rows {

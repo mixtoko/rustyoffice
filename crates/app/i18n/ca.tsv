@@ -1208,7 +1208,6 @@ El grosor va de 0,25 a 20 puntos	L'amplada va de 0,25 a 20 punts
 Elipse	El·lipse
 En línea con el texto (como carácter)	En línia amb el text (com a caràcter)
 Ese tamaño no cabe en una página	Aquesta mida no cap en una pàgina
-Ese tamaño no vale	Aquesta mida no és vàlida
 Esta imagen no se puede girar	Aquesta imatge no es pot girar
 Estrecho	Estret
 Flecha	Fletxa
@@ -1859,7 +1858,6 @@ Página	Pàgina
 Sin transparencia	Sense transparència
 Transparencia del 50 %	Transparència del 50 %
 Transparencia del 75 %	Transparència del 75 %
-el ancho y el alto van en centímetros	l'amplada i l'alçada són en centímetres
 Estilo de relleno…	Estil d'emplenament…
 Página…	Pàgina…
 Líneas horizontales	Línies horitzontals
@@ -2161,7 +2159,6 @@ Separadores alfabéticos	Separadors alfabètics
 Subentrada (opcional)	Subentrada (opcional)
 Índice alfabético	Índex alfabètic
 Guiones seguidos como máximo (0: sin límite)	Màxim de guionets seguits (0: sense límit)
-La zona va de 0 a 5 cm	La zona va de 0 a 5 cm
 Los guiones seguidos van de 0 a 99	Els guionets seguits van de 0 a 99
 No separar palabras en MAYÚSCULAS	No partiu les paraules en MAJÚSCULES
 Opciones de separación silábica	Opcions de partició de mots
@@ -2172,10 +2169,8 @@ Ancho (cm; vacío: automático)	Amplada (cm; buit: automàtica)
 Autoformato de tabla	Formatació automàtica de la taula
 Autoformato de tabla…	Formatació automàtica de la taula…
 Dividir tabla	Divideix la taula
-El ancho va de 0,5 a 100 cm	L'amplada va de 0,5 a 100 cm
 Formato del número	Format del número
 Fórmula…	Fórmula…
-La sangría va de -20 a 50 cm	El sagnat va de -20 a 50 cm
 No hay fórmulas en las tablas	No hi ha fórmules a les taules
 Permitir que las filas se partan entre páginas	Permet que les files es parteixin entre pàgines
 Pon el cursor en una celda de una tabla	Poseu el cursor en una cel·la d'una taula
@@ -2192,7 +2187,6 @@ El objeto va en línea con el texto: elige antes otro ajuste	L'objecte va en lí
 El texto va	El text va
 En el lado más ancho	Al costat més ample
 Horizontal: desde	Horitzontal: des de
-La distancia va de -70 a 140 cm	La distància va de -70 a 140 cm
 Margen	Marge
 Solo antes (a la izquierda)	Només abans (a l'esquerra)
 Solo después (a la derecha)	Només després (a la dreta)
@@ -2539,7 +2533,6 @@ Antes	Abans
 Capítulo	Capítol
 Después	Després
 Escribe la viñeta	Escriviu el pic
-La sangría va de 0 a 50 cm	El sagnat va de 0 a 50 cm
 Lista a medida	Llista personalitzada
 Lista a medida…	Llista personalitzada…
 Nivel {}	Nivell {}
@@ -3267,7 +3260,6 @@ Elige una forma	Trieu una forma
 Escribe los anchos así: 5; 8,5	Escriviu les amplades així: 5; 8,5
 Falta el ancho de alguna columna	Falta l'amplada d'alguna columna
 Insertar una forma	Insereix una forma
-La separación va de 0 a 50 cm	La separació va de 0 a 50 cm
 Las columnas van de 1 a {}	Les columnes van d'1 a {}
 Las notas empiezan en un número de 1 a 9999	Les notes comencen en un número d'1 a 9999
 Alto de la fila (cm; vacío: el del texto)	Alçada de la fila (cm; buit: la del text)
@@ -3282,7 +3274,6 @@ Entre las filas	Entre les files
 Grosor (puntos)	Gruix (punts)
 Interiores	Interiors
 Lados	Costats
-Las medidas van de 0,1 a 50 cm	Les mides van de 0,1 a 50 cm
 Sin línea	Sense línia
 Bordes…	Vores…
 Distribuir columnas	Distribueix les columnes
@@ -3773,6 +3764,7 @@ Elige antes una segmentación pulsando en su título	Trieu abans una segmentaci�
 El número de columnas va de 1 a 100	El nombre de columnes va d'1 a 100
 en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	en PPTX totes les diapositives tenen la mateixa mida: altres programes veuran les que en tenien una altra amb la de la resta
 Aplicar a	Aplica a
+En todas las secciones del documento	A totes les seccions del document
 Ordenar antes por esa columna	Ordena abans per aquesta columna
 Quitar los subtotales	Treu els subtotals
 Varias de esas celdas tienen datos	Diverses d'aquestes cel·les tenen dades
@@ -3783,3 +3775,29 @@ Guardar como CSV	Desa com a CSV
 Guardar como Excel…	Desa com a Excel…
 Guardar como ODS…	Desa com a ODS…
 Un CSV no guarda todo lo que tiene esta hoja	Un CSV no desa tot el que té aquest full
+Milímetros	Mil·límetres
+Puntos (pt)	Punts (pt)
+Pegar con el diseño de aquí	Enganxa amb el disseny d'aquí
+Claro 1	Clar 1
+Claro 2	Clar 2
+Oscuro 1	Fosc 1
+Oscuro 2	Fosc 2
+Énfasis 4	Èmfasi 4
+Énfasis 5	Èmfasi 5
+Énfasis 6	Èmfasi 6
+Hipervínculo visitado	Enllaç visitat
+Colores y fuentes	Colors i lletres
+Conjunto	Conjunt
+De otra presentación…	D'una altra presentació…
+Escribe el nombre de una fuente	Escriu el nom d'una lletra
+Fuente de los títulos	Lletra dels títols
+Fuente del texto	Lletra del text
+No se ha aplicado el diseño: {}	No s'ha aplicat el disseny: {}
+Solo en las {} diapositivas elegidas	Només a les {} diapositives triades
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Disseny de tota la presentació, amb els seus colors, lletres i patró
+Diseños de diapositiva…	Dissenys de diapositiva…
+Diseños de diapositiva	Dissenys de diapositiva
+Banda	Banda
+Lateral	Lateral
+Esquina	Cantonada
+Noche	Nit

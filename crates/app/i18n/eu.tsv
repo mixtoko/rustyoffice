@@ -1182,7 +1182,6 @@ El grosor va de 0,25 a 20 puntos	Lodiera 0,25 eta 20 puntu artekoa da
 Elipse	Elipsea
 En línea con el texto (como carácter)	Testuarekin lerroan (karaktere gisa)
 Ese tamaño no cabe en una página	Tamaina hori ez da orri batean sartzen
-Ese tamaño no vale	Tamaina horrek ez du balio
 Esta imagen no se puede girar	Irudi hau ezin da biratu
 Estrecho	Estua
 Flecha	Gezia
@@ -1819,7 +1818,6 @@ Página	Orria
 Sin transparencia	Gardentasunik ez
 Transparencia del 50 %	% 50eko gardentasuna
 Transparencia del 75 %	% 75eko gardentasuna
-el ancho y el alto van en centímetros	zabalera eta altuera zentimetrotan adierazten dira
 Estilo de relleno…	Betegarri-estiloa…
 Página…	Orria…
 Líneas horizontales	Marra horizontalak
@@ -2111,7 +2109,6 @@ Separadores alfabéticos	Bereizle alfabetikoak
 Subentrada (opcional)	Azpisarrera (aukerakoa)
 Índice alfabético	Aurkibide alfabetikoa
 Guiones seguidos como máximo (0: sin límite)	Gehieneko marratxoak jarraian (0: mugarik ez)
-La zona va de 0 a 5 cm	Eremua 0 eta 5 cm artekoa da
 Los guiones seguidos van de 0 a 99	Jarraiko marratxoak 0 eta 99 artekoak dira
 No separar palabras en MAYÚSCULAS	Ez zatitu MAIUSKULAZKO hitzak
 Opciones de separación silábica	Hitz-zatiketaren aukerak
@@ -2122,10 +2119,8 @@ Ancho (cm; vacío: automático)	Zabalera (cm; hutsik: automatikoa)
 Autoformato de tabla	Taularen formatu automatikoa
 Autoformato de tabla…	Taularen formatu automatikoa…
 Dividir tabla	Zatitu taula
-El ancho va de 0,5 a 100 cm	Zabalera 0,5 eta 100 cm artekoa da
 Formato del número	Zenbakiaren formatua
 Fórmula…	Formula…
-La sangría va de -20 a 50 cm	Koska -20 eta 50 cm artekoa da
 No hay fórmulas en las tablas	Ez dago formularik tauletan
 Permitir que las filas se partan entre páginas	Baimendu errenkadak orrien artean zatitzea
 Pon el cursor en una celda de una tabla	Jarri kurtsorea taula bateko gelaxka batean
@@ -2142,7 +2137,6 @@ El objeto va en línea con el texto: elige antes otro ajuste	Objektua testuareki
 El texto va	Testuaren kokalekua
 En el lado más ancho	Alde zabalenean
 Horizontal: desde	Horizontala: nondik
-La distancia va de -70 a 140 cm	Distantzia -70 eta 140 cm artekoa da
 Margen	Marjina
 Solo antes (a la izquierda)	Aurretik soilik (ezkerrean)
 Solo después (a la derecha)	Ondoren soilik (eskuinean)
@@ -2484,7 +2478,6 @@ Antes	Aurretik
 Capítulo	Kapitulua
 Después	Ondoren
 Escribe la viñeta	Idatzi buleta
-La sangría va de 0 a 50 cm	Koska 0 eta 50 cm artekoa da
 Lista a medida	Zerrenda pertsonalizatua
 Lista a medida…	Zerrenda pertsonalizatua…
 Nivel {}	{}. maila
@@ -3206,7 +3199,6 @@ Elige una forma	Hautatu forma bat
 Escribe los anchos así: 5; 8,5	Idatzi zabalerak honela: 5; 8,5
 Falta el ancho de alguna columna	Zutaberen baten zabalera falta da
 Insertar una forma	Txertatu forma bat
-La separación va de 0 a 50 cm	Tartea 0 eta 50 cm artekoa da
 Las columnas van de 1 a {}	Zutabeak 1 eta {} artekoak dira
 Las notas empiezan en un número de 1 a 9999	Oharrak 1 eta 9999 arteko zenbaki batean hasten dira
 Alto de la fila (cm; vacío: el del texto)	Errenkadaren altuera (cm; hutsik: testuarena)
@@ -3221,7 +3213,6 @@ Entre las filas	Errenkaden artean
 Grosor (puntos)	Lodiera (puntuak)
 Interiores	Barnekoak
 Lados	Aldeak
-Las medidas van de 0,1 a 50 cm	Neurriak 0,1 eta 50 cm artekoak dira
 Sin línea	Marrarik ez
 Bordes…	Ertzak…
 Distribuir columnas	Banatu zutabeak
@@ -3709,6 +3700,7 @@ Elige antes una segmentación pulsando en su título	Aukeratu lehenbizi datu-zat
 El número de columnas va de 1 a 100	Zutabe kopurua 1etik 100era doa
 en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	PPTXn diapositiba guztiek tamaina bera dute: beste programek gainerakoen tamainarekin erakutsiko dituzte bestelakoa zutenak
 Aplicar a	Aplikatu honi
+En todas las secciones del documento	Dokumentuaren atal guztietan
 Ordenar antes por esa columna	Ordenatu lehenbizi zutabe horren arabera
 Quitar los subtotales	Kendu subtotalak
 Varias de esas celdas tienen datos	Gelaxka horietako batek baino gehiagok datuak ditu
@@ -3719,3 +3711,29 @@ Guardar como CSV	Gorde CSV gisa
 Guardar como Excel…	Gorde Excel gisa…
 Guardar como ODS…	Gorde ODS gisa…
 Un CSV no guarda todo lo que tiene esta hoja	CSV batek ez du orri honetako guztia gordetzen
+Milímetros	Milimetroak
+Puntos (pt)	Puntuak (pt)
+Pegar con el diseño de aquí	Itsatsi hemengo diseinuarekin
+Claro 1	Argia 1
+Claro 2	Argia 2
+Oscuro 1	Iluna 1
+Oscuro 2	Iluna 2
+Énfasis 4	Enfasia 4
+Énfasis 5	Enfasia 5
+Énfasis 6	Enfasia 6
+Hipervínculo visitado	Bisitatutako hiperesteka
+Colores y fuentes	Koloreak eta letra-tipoak
+Conjunto	Multzoa
+De otra presentación…	Beste aurkezpen batetik…
+Escribe el nombre de una fuente	Idatzi letra-tipo baten izena
+Fuente de los títulos	Izenburuen letra-tipoa
+Fuente del texto	Testuaren letra-tipoa
+No se ha aplicado el diseño: {}	Diseinua ez da aplikatu: {}
+Solo en las {} diapositivas elegidas	Hautatutako {} diapositibetan soilik
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Aurkezpen osoaren diseinua, bere kolore, letra-tipo eta maisuarekin
+Diseños de diapositiva…	Diapositiba-diseinuak…
+Diseños de diapositiva	Diapositiba-diseinuak
+Banda	Banda
+Lateral	Albokoa
+Esquina	Izkina
+Noche	Gaua

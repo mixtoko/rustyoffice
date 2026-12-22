@@ -1182,7 +1182,6 @@ El grosor va de 0,25 a 20 puntos	De dikte loopt van 0,25 tot 20 punten
 Elipse	Ellips
 En línea con el texto (como carácter)	In de tekstregel (als teken)
 Ese tamaño no cabe en una página	Dat formaat past niet op een pagina
-Ese tamaño no vale	Dat formaat is ongeldig
 Esta imagen no se puede girar	Deze afbeelding kan niet worden gedraaid
 Estrecho	Nauw
 Flecha	Pijl
@@ -1819,7 +1818,6 @@ Página	Pagina
 Sin transparencia	Geen transparantie
 Transparencia del 50 %	50 % transparantie
 Transparencia del 75 %	75 % transparantie
-el ancho y el alto van en centímetros	de breedte en hoogte zijn in centimeters
 Estilo de relleno…	Vulstijl…
 Página…	Pagina…
 Líneas horizontales	Horizontale lijnen
@@ -2111,7 +2109,6 @@ Separadores alfabéticos	Alfabetische scheidingen
 Subentrada (opcional)	Subitem (optioneel)
 Índice alfabético	Alfabetische index
 Guiones seguidos como máximo (0: sin límite)	Maximumaantal opeenvolgende afbreekstreepjes (0: onbeperkt)
-La zona va de 0 a 5 cm	De zone loopt van 0 tot 5 cm
 Los guiones seguidos van de 0 a 99	Opeenvolgende afbreekstreepjes lopen van 0 tot 99
 No separar palabras en MAYÚSCULAS	Woorden in HOOFDLETTERS niet afbreken
 Opciones de separación silábica	Opties voor woordafbreking
@@ -2122,10 +2119,8 @@ Ancho (cm; vacío: automático)	Breedte (cm; leeg: automatisch)
 Autoformato de tabla	AutoOpmaak voor tabel
 Autoformato de tabla…	AutoOpmaak voor tabel…
 Dividir tabla	Tabel splitsen
-El ancho va de 0,5 a 100 cm	De breedte loopt van 0,5 tot 100 cm
 Formato del número	Getalopmaak
 Fórmula…	Formule…
-La sangría va de -20 a 50 cm	De inspringing loopt van -20 tot 50 cm
 No hay fórmulas en las tablas	Er zijn geen formules in de tabellen
 Permitir que las filas se partan entre páginas	Rijen over pagina's laten splitsen
 Pon el cursor en una celda de una tabla	Plaats de cursor in een cel van een tabel
@@ -2142,7 +2137,6 @@ El objeto va en línea con el texto: elige antes otro ajuste	Het object staat in
 El texto va	De tekst loopt
 En el lado más ancho	Aan de breedste zijde
 Horizontal: desde	Horizontaal: vanaf
-La distancia va de -70 a 140 cm	De afstand loopt van -70 tot 140 cm
 Margen	Marge
 Solo antes (a la izquierda)	Alleen ervoor (links)
 Solo después (a la derecha)	Alleen erna (rechts)
@@ -2484,7 +2478,6 @@ Antes	Voor
 Capítulo	Hoofdstuk
 Después	Na
 Escribe la viñeta	Typ het opsommingsteken
-La sangría va de 0 a 50 cm	De inspringing loopt van 0 tot 50 cm
 Lista a medida	Aangepaste lijst
 Lista a medida…	Aangepaste lijst…
 Nivel {}	Niveau {}
@@ -3206,7 +3199,6 @@ Elige una forma	Kies een vorm
 Escribe los anchos así: 5; 8,5	Voer de breedten zo in: 5; 8,5
 Falta el ancho de alguna columna	De breedte van een kolom ontbreekt
 Insertar una forma	Vorm invoegen
-La separación va de 0 a 50 cm	De tussenruimte loopt van 0 tot 50 cm
 Las columnas van de 1 a {}	Kolommen lopen van 1 tot {}
 Las notas empiezan en un número de 1 a 9999	Noten beginnen bij een nummer van 1 tot 9999
 Alto de la fila (cm; vacío: el del texto)	Rijhoogte (cm; leeg: die van de tekst)
@@ -3221,7 +3213,6 @@ Entre las filas	Tussen rijen
 Grosor (puntos)	Dikte (punten)
 Interiores	Binnen
 Lados	Zijden
-Las medidas van de 0,1 a 50 cm	Afmetingen lopen van 0,1 tot 50 cm
 Sin línea	Geen lijn
 Bordes…	Randen…
 Distribuir columnas	Kolommen verdelen
@@ -3709,6 +3700,7 @@ Elige antes una segmentación pulsando en su título	Kies eerst een slicer door 
 El número de columnas va de 1 a 100	Het aantal kolommen ligt tussen 1 en 100
 en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	in PPTX hebben alle dia's dezelfde grootte: andere programma's tonen afwijkende dia's met de grootte van de rest
 Aplicar a	Toepassen op
+En todas las secciones del documento	In alle secties van het document
 Ordenar antes por esa columna	Eerst op die kolom sorteren
 Quitar los subtotales	Subtotalen verwijderen
 Varias de esas celdas tienen datos	Meerdere van die cellen bevatten gegevens
@@ -3719,3 +3711,29 @@ Guardar como CSV	Opslaan als CSV
 Guardar como Excel…	Opslaan als Excel…
 Guardar como ODS…	Opslaan als ODS…
 Un CSV no guarda todo lo que tiene esta hoja	Een CSV bewaart niet alles van dit werkblad
+Milímetros	Millimeters
+Puntos (pt)	Punten (pt)
+Pegar con el diseño de aquí	Plakken met het ontwerp van hier
+Claro 1	Licht 1
+Claro 2	Licht 2
+Oscuro 1	Donker 1
+Oscuro 2	Donker 2
+Énfasis 4	Accent 4
+Énfasis 5	Accent 5
+Énfasis 6	Accent 6
+Hipervínculo visitado	Gevolgde hyperlink
+Colores y fuentes	Kleuren en lettertypen
+Conjunto	Set
+De otra presentación…	Uit een andere presentatie…
+Escribe el nombre de una fuente	Typ de naam van een lettertype
+Fuente de los títulos	Lettertype van titels
+Fuente del texto	Lettertype van tekst
+No se ha aplicado el diseño: {}	Het ontwerp is niet toegepast: {}
+Solo en las {} diapositivas elegidas	Alleen op de {} gekozen dia's
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Ontwerp van de hele presentatie, met kleuren, lettertypen en model
+Diseños de diapositiva…	Diaontwerpen…
+Diseños de diapositiva	Diaontwerpen
+Banda	Band
+Lateral	Zijkant
+Esquina	Hoek
+Noche	Nacht
