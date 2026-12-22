@@ -69,3 +69,108 @@ pub fn type1(hex: bool) -> Vec<u8> {
     }
     f
 }
+
+/// A CID-keyed CFF font of `n` glyphs, all the same square, with their CIDs backwards.
+pub fn cid(n: u16) -> Vec<u8> {
+    // An index of `n` equal items.
+    let index = |n: u16, x: &[u8]| {
+        let mut o = n.to_be_bytes().to_vec();
+        if n > 0 {
+            o.push(4);
+            (0..=n as u32).for_each(|k| o.extend_from_slice(&(1 + k * x.len() as u32).to_be_bytes()));
+            (0..n).for_each(|_| o.extend_from_slice(x));
+        }
+        o
+    };
+    let int = |v: usize| [&[29][..], &(v as u32).to_be_bytes()].concat();
+    // 0 0 rmoveto, 100 vlineto...: numbers are written with 139 added.
+    let glyphs = index(n, &[139, 139, 21, 239, 239, 39, 6, 14]);
+    let mut charset = vec![0u8];
+    (1..n).rev().for_each(|c| charset.extend_from_slice(&c.to_be_bytes()));
+    let select = [&[3, 0, 1, 0, 0, 0][..], &n.to_be_bytes()].concat();
+    let private = index(1, &[139, 139, 18]);
+    let top_len = 5 + 6 + 7 + 6 + 7 + 3;
+    let base = 4 + index(1, b"T").len() + index(1, &vec![0; top_len]).len() + 2 + 2;
+    let top = [
+        &[139, 139, 139, 12, 30][..], &int(base), &[15],
+        &int(base + charset.len()), &[12, 37],
+        &int(base + charset.len() + select.len()), &[17],
+        &int(base + charset.len() + select.len() + glyphs.len()), &[12, 36],
+        &[139, 12, 34],
+    ].concat();
+    debug_assert_eq!(top.len(), top_len);
+    [&[1, 0, 4, 1][..], &index(1, b"T"), &index(1, &top), &[0, 0], &[0, 0], &charset, &select, &glyphs, &private].concat()
+}
+
+/// A TrueType file from its tables, without their sums.
+fn tables(t: &[(&[u8; 4], Vec<u8>)]) -> Vec<u8> {
+    let mut o = [&[0, 1, 0, 0][..], &(t.len() as u16).to_be_bytes(), &[0; 6]].concat();
+    let mut at = 12 + 16 * t.len();
+    for (n, b) in t {
+        o.extend_from_slice(*n);
+        for v in [0, at, b.len()] {
+            o.extend_from_slice(&(v as u32).to_be_bytes());
+        }
+        at += b.len();
+    }
+    t.iter().for_each(|x| o.extend_from_slice(&x.1));
+    o
+}
+
+/// The tables of a font of `n` glyphs that are all the first one, `glyf`.
+fn font_of(n: u16, glyf: Vec<u8>, cmap: Vec<u8>) -> Vec<u8> {
+    let mut head = vec![0; 54];
+    head[18..20].copy_from_slice(&1000u16.to_be_bytes());
+    head[51] = 1;
+    let mut hhea = vec![0; 36];
+    hhea[4..6].copy_from_slice(&900u16.to_be_bytes());
+    hhea[35] = 1;
+    let maxp = [&[0, 1, 0, 0][..], &n.to_be_bytes()].concat();
+    // From 0 to the end, and back to 0: every other glyph is it.
+    let loca: Vec<u8> = (0..=n as u32).flat_map(|k| (if k % 2 == 1 { glyf.len() as u32 } else { 0 }).to_be_bytes()).collect();
+    tables(&[(b"head", head), (b"hhea", hhea), (b"hmtx", vec![1, 0, 0, 0]), (b"maxp", maxp), (b"loca", loca), (b"glyf", glyf), (b"cmap", cmap)])
+}
+
+/// A font with `n` glyphs that are the same data: `size` contours with no order, or, if
+/// `whole`, a line of `size` points.
+pub fn same_glyph(n: u16, size: u16, whole: bool) -> Vec<u8> {
+    let mut glyf = if whole { 1u16.to_be_bytes().to_vec() } else { size.to_be_bytes().to_vec() };
+    glyf.extend([0; 8]);
+    if whole {
+        glyf.extend((size - 1).to_be_bytes());
+        glyf.extend([0, 0]);
+        // Each flag for 256 points: to the right by 1, up by 1.
+        (0..size.div_ceil(256)).for_each(|_| glyf.extend([0x01 | 2 | 16 | 4 | 32 | 8, 255]));
+        glyf.extend(vec![1; 2 * size as usize]);
+    } else {
+        // Ends that go up until the last one.
+        (0..size - 1).for_each(|k| glyf.extend(k.to_be_bytes()));
+        glyf.extend([0, 0]);
+    }
+    glyf.resize(glyf.len().next_multiple_of(4), 0);
+    // Each character from U+0020 is a glyph.
+    let mut cmap = vec![0, 0, 0, 1, 0, 3, 0, 10, 0, 0, 0, 12];
+    for v in [12 << 16, 28, 0, 1, 0x20, 0x20 + n as u32 - 1, 0] {
+        cmap.extend((v as u32).to_be_bytes());
+    }
+    font_of(n, glyf, cmap)
+}
+
+/// A font with 64 character maps that lead nowhere, each as large as it can be.
+pub fn zero_maps() -> Vec<u8> {
+    let mut cmap = [&[0u8, 0][..], &64u16.to_be_bytes()].concat();
+    for _ in 0..64 {
+        cmap.extend([0, 3, 0, 1, 0, 0, 2, 4]);
+    }
+    let long: usize = 1 << 17;
+    for v in [12 << 16, 16 + 12 * long as u32, 0, long as u32] {
+        cmap.extend(v.to_be_bytes());
+    }
+    for k in 0..long as u32 {
+        // Beyond the glyphs a font may have: none.
+        for v in [k, k, 1 << 20] {
+            cmap.extend((v as u32).to_be_bytes());
+        }
+    }
+    font_of(4, vec![0; 12], cmap)
+}

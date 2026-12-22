@@ -141,3 +141,40 @@ fn hostile_looks_are_bounded() {
         assert!(t < seconds * 3., "{name}: {t:.2} s");
     }
 }
+
+#[test]
+fn large_clips_do_not_show_more() {
+    // A comb of 3000 teeth: nothing may be seen above them but for the size of a box.
+    let mut c = String::from("q 0 0 m ");
+    for i in 0..=6000 {
+        c.push_str(&format!("{:.3} {} l ", 100. + i as f64 * 0.05, if i % 2 == 0 { 300 } else { 290 }));
+    }
+    // By a box, it is cut as it is: the other half does not show, and nothing is lost.
+    let (o, x, _) = read(simple_pdf(&format!("q 0 0 250 792 re W n {} 400 0 l h f Q", &c[2..])));
+    assert!(o.warnings.is_empty() && x.contains("svg:width=\"250pt\""), "{:?}", o.warnings);
+    c.push_str("400 0 l h W n 1 0 0 rg 150 -50 100 600 re f 0 1 0 rg 0 0 612 792 re f 0 0 1 RG 120 -10 m 120 700 l S Q");
+    let (o, x, _) = read(simple_pdf(&c));
+    assert_eq!(o.warnings, ["algunos recortes del PDF son aproximados"]);
+    // The part is cut on its four sides (the page is 792 high), and the whole is all of it.
+    let red = x.split("<draw:path ").nth(1).unwrap();
+    let at = |k: &str| red.split(&format!("svg:{k}=\"")).nth(1).unwrap().split("pt").next().unwrap().parse::<f64>().unwrap();
+    assert!((at("x") - 150.).abs() < 0.5 && (at("width") - 100.).abs() < 1., "{} {}", at("x"), at("width"));
+    assert!(at("y") > 491. && at("y") < 503. && (at("y") + at("height") - 792.).abs() < 0.5, "{} {}", at("y"), at("height"));
+    assert!(x.contains("svg:x1=\"120pt\"") || x.contains("svg:x=\"120pt\""), "the line is there");
+}
+
+#[test]
+fn letters_without_room_use_an_installed_font() {
+    let mut e = crate::embed::Embed::default();
+    e.points = crate::embed::MAX_POINTS;
+    assert!(!e.full);
+    let f = crate::file::File::open(embedded_font(&squares(30), "FontFile2", "", EMBEDDED), None).unwrap();
+    let font = std::rc::Rc::new(crate::font::Font::load(&f, f.resolve(&crate::object::Obj::Ref(8, 0)).as_dict().unwrap()));
+    let own = e.own(&f, &font).unwrap();
+    let e = std::cell::RefCell::new(e);
+    let mut g = vec![];
+    font.glyphs(&[0, 1, 0, 2], Some((&own, &f, &e)), &mut g);
+    // The characters the PDF says, not private ones.
+    assert_eq!(g.iter().map(|g| (&*g.text, g.variant)).collect::<Vec<_>>(), [("A", crate::embed::NONE), ("fi", crate::embed::NONE)]);
+    assert!(e.borrow().full);
+}

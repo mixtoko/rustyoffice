@@ -146,6 +146,8 @@ pub struct Cff {
     select: Vec<u8>,
     /// The string (or the CID) of each glyph.
     charset: Vec<u16>,
+    /// The glyphs in the order of their CIDs, if they are not already.
+    by_cid: Vec<u16>,
     strings: Index,
     pub cid: bool,
     /// Glyph of each code in the encoding of the font.
@@ -210,7 +212,11 @@ impl Cff {
             parts.push(part(&top, own));
         }
         let charset = charset(b, offset(&top, CHARSET).unwrap_or(0), glyphs.count, cid);
-        let mut f = Cff { glyphs, global, parts, select, charset, strings, cid, encoding: vec![], names: HashMap::new(), data };
+        let mut f = Cff { glyphs, global, parts, select, charset, by_cid: vec![], strings, cid, encoding: vec![], names: HashMap::new(), data };
+        if cid && !f.charset.is_sorted() {
+            f.by_cid = (0..=u16::MAX).take(f.charset.len()).collect();
+            f.by_cid.sort_by_key(|g| f.charset[*g as usize]);
+        }
         if !cid {
             for g in 0..f.glyphs.count as u16 {
                 if let Some(n) = f.name(g).map(|n| n.to_vec()) {
@@ -249,10 +255,10 @@ impl Cff {
         }
         // Subsets have their CIDs in order.
         let c = u16::try_from(cid).ok()?;
-        match self.charset.binary_search(&c) {
-            Ok(g) => Some(g as u16),
-            Err(_) => self.charset.iter().position(|x| *x == c).map(|g| g as u16),
+        if self.by_cid.is_empty() {
+            return self.charset.binary_search(&c).ok().map(|g| g as u16);
         }
+        self.by_cid.binary_search_by_key(&c, |g| self.charset[*g as usize]).ok().map(|i| self.by_cid[i])
     }
 
     fn read_encoding(&self, at: usize) -> Vec<u16> {
@@ -289,10 +295,17 @@ impl Cff {
             }
         }
         if format & 0x80 != 0 {
-            for k in 0..be(b, i, 1).unwrap_or(0) {
-                let (Some(c), Some(s)) = (be(b, i + 1 + 3 * k, 1), be(b, i + 2 + 3 * k, 2)) else { break };
-                if let Some(g) = self.charset.iter().position(|x| *x as usize == s) {
-                    e[c] = g as u16;
+            // Codes and the strings that name their glyphs: looked for all at once.
+            let more: Vec<(usize, usize)> = (0..be(b, i, 1).unwrap_or(0)).map_while(|k| Some((be(b, i + 1 + 3 * k, 1)?, be(b, i + 2 + 3 * k, 2)?))).collect();
+            let mut found: HashMap<usize, u16> = more.iter().map(|m| (m.1, 0)).collect();
+            for (g, s) in self.charset.iter().enumerate().skip(1).take_while(|_| !more.is_empty()) {
+                if let Some(x) = found.get_mut(&(*s as usize)).filter(|x| **x == 0) {
+                    *x = g as u16;
+                }
+            }
+            for (c, s) in more {
+                if let Some(g) = found.get(&s).filter(|g| **g != 0) {
+                    e[c] = *g;
                 }
             }
         }

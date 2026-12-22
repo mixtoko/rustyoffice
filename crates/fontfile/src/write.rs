@@ -214,35 +214,66 @@ fn names(f: &NewFont) -> Vec<u8> {
     o.0
 }
 
+/// The glyphs of a font as they are written, one after another: their outlines are not kept.
+pub(crate) struct Glyphs {
+    em: f32,
+    /// Largest `glyf`.
+    most: usize,
+    count: usize,
+    glyf: Vec<u8>,
+    loca: W,
+    hmtx: W,
+    all: [i16; 4],
+    points: usize,
+    contours: usize,
+    widest: u16,
+}
+
+impl Glyphs {
+    pub fn new(units: u16, most: usize) -> Glyphs {
+        Glyphs { em: units as f32, most: most.min(MAX_GLYF), count: 0, glyf: vec![], loca: w(), hmtx: w(), all: [i16::MAX, i16::MAX, i16::MIN, i16::MIN], points: 0, contours: 0, widest: 0 }
+    }
+    /// The number given to the glyph; `None` if it does not fit.
+    pub fn add(&mut self, o: &Outline, advance: f32) -> Option<u16> {
+        let k = u16::try_from(self.count).ok().filter(|k| *k < u16::MAX)?;
+        let (d, b) = glyph(o);
+        if self.glyf.len() + d.len() + 3 > self.most {
+            return None;
+        }
+        self.loca.u32(self.glyf.len() as u32);
+        self.glyf.extend_from_slice(&d);
+        self.glyf.resize(self.glyf.len().next_multiple_of(4), 0);
+        let a = (advance * self.em).round().clamp(0., 65_000.) as u16;
+        self.widest = self.widest.max(a);
+        self.hmtx.u16(a).i16(b.as_ref().map_or(0, |b| b.b[0]));
+        if let Some(b) = b {
+            let all = self.all;
+            self.all = [all[0].min(b.b[0]), all[1].min(b.b[1]), all[2].max(b.b[2]), all[3].max(b.b[3])];
+            self.points = self.points.max(b.points);
+            self.contours = self.contours.max(b.contours);
+        }
+        self.count += 1;
+        Some(k)
+    }
+}
+
 impl NewFont {
     /// The font file; `None` if it has too much for one.
     pub fn build(&self) -> Option<Vec<u8>> {
-        let n = self.glyphs.len();
-        if n == 0 || n > u16::MAX as usize || !(16..=16384).contains(&self.units) {
+        let mut g = Glyphs::new(self.units, MAX_GLYF);
+        for (o, advance) in &self.glyphs {
+            g.add(o, *advance)?;
+        }
+        self.with(g)
+    }
+
+    /// The font file with some glyphs already written, in place of its own.
+    pub(crate) fn with(&self, g: Glyphs) -> Option<Vec<u8>> {
+        let Glyphs { em, count: n, glyf, mut loca, hmtx, mut all, points, contours, widest, .. } = g;
+        if n == 0 || !(16..=16384).contains(&self.units) {
             return None;
         }
-        let em = self.units as f32;
         let scaled = |v: f32| (v * em).round().clamp(-32_000., 32_000.) as i16;
-        let (mut glyf, mut loca, mut hmtx) = (vec![], w(), w());
-        let mut all = [i16::MAX, i16::MAX, i16::MIN, i16::MIN];
-        let (mut points, mut contours, mut widest) = (0, 0, 0u16);
-        for (o, advance) in &self.glyphs {
-            loca.u32(glyf.len() as u32);
-            let (d, b) = glyph(o);
-            glyf.extend_from_slice(&d);
-            glyf.resize(glyf.len().next_multiple_of(4), 0);
-            if glyf.len() > MAX_GLYF {
-                return None;
-            }
-            let a = (advance * em).round().clamp(0., 65_000.) as u16;
-            widest = widest.max(a);
-            hmtx.u16(a).i16(b.as_ref().map_or(0, |b| b.b[0]));
-            if let Some(b) = b {
-                all = [all[0].min(b.b[0]), all[1].min(b.b[1]), all[2].max(b.b[2]), all[3].max(b.b[3])];
-                points = points.max(b.points);
-                contours = contours.max(b.contours);
-            }
-        }
         loca.u32(glyf.len() as u32);
         if all[0] > all[2] {
             all = [0; 4];

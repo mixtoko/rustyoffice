@@ -12,6 +12,8 @@ use std::rc::Rc;
 
 /// Widths a CID font may give (one per glyph of the largest fonts, and some more).
 const MAX_WIDTHS: usize = 1 << 18;
+/// Bytes of a map from characters to glyphs: two for each of the 65,536.
+const MAX_MAP: usize = 1 << 17;
 
 /// Unicode of a glyph name: the Adobe list, `uniXXXX`, `uXXXX[XX]`.
 pub fn glyph_unicode(n: &[u8]) -> Option<char> {
@@ -318,7 +320,9 @@ impl Font {
             };
             let file = desc_dict.as_ref().and_then(|x| embed::file(f, x));
             let source = file.map(|file| {
-                let map = cd.get(b"CIDToGIDMap").map(|x| f.resolve(x)).and_then(|o| o.as_stream().and_then(|s| f.decode(s)).map(|x| x.0));
+                // One map for all the fonts that share it; what no code can reach is not kept.
+                let map = cd.get(b"CIDToGIDMap").filter(|x| f.resolve(x).as_stream().is_some()).and_then(|x| f.decode_shared(x)).map(|m| if m.len() > MAX_MAP { Rc::new(m[..MAX_MAP].to_vec()) } else { m });
+                f.spend_font_text(map.as_ref().map_or(0, |m| m.len()));
                 Source { file, name: without_tag(&base_font).into(), codes: Codes::Cid { map } }
             });
             let dw = num(cd.get(b"DW")).unwrap_or(1000.) as f32 / 1000.;
@@ -411,7 +415,12 @@ impl Font {
                     Obj::Int(n) => c = (*n).clamp(-1, 1 << 16),
                     Obj::Name(n) => {
                         if (0..256).contains(&c) {
-                            names.push((c as u8, n.to_vec()));
+                            // The last one for each code, no longer than any real one.
+                            let name = n[..n.len().min(127)].to_vec();
+                            match names.iter_mut().find(|x| x.0 == c as u8) {
+                                Some(x) => x.1 = name,
+                                None => names.push((c as u8, name)),
+                            }
                             if let Some(u) = glyph_unicode(n) {
                                 guess[c as usize] = false;
                                 text[c as usize] = Some(u.to_string());

@@ -42,7 +42,18 @@ const MAX_TILES: f64 = 400.;
 const MAX_INNER_TILES: f64 = 16.;
 /// What a path may stick out of the box of the clip without being cut, in points.
 const SLACK: f64 = 0.75;
+/// Work counted for each cell of a pattern, besides what is drawn in it.
+const TILE_WORK: usize = 512;
+/// Most segments of paths on one page.
+const MAX_PAGE_SEGS: usize = 2_000_000;
+/// Most of them that are not in the file but come out of its clips, where one operator may give
+/// thousands: on one page, and in all. Those of a clip painted through as it is count more on
+/// their page: it is drawn each time.
+const MAX_PAGE_MADE: usize = 240_000;
+pub const MAX_MADE: usize = 600_000;
+const SHARED_SEG: usize = 6;
 const PLAIN: &str = "gradients become plain colours";
+const CLIP: &str = "clipping is not exact";
 
 pub type M = [f64; 6];
 pub const ID: M = [1., 0., 0., 1., 0., 0.];
@@ -80,7 +91,8 @@ pub struct Stroke {
 
 #[derive(Debug)]
 pub struct PathItem {
-    pub segs: Vec<Seg>,
+    /// Shared by all that is painted through the same clip.
+    pub segs: Rc<Vec<Seg>>,
     pub fill: Option<Paint>,
     /// The gradient of the fill, with the transparency of `fill`.
     pub shade: Option<Rc<Shade>>,
@@ -140,7 +152,7 @@ pub struct ImageItem {
     /// Bounding box of the clip, if it cuts the image.
     pub clip: Option<[f64; 4]>,
     /// The path it shows through, if it is not a box; the picture is cut to `clip`.
-    pub shape: Option<Vec<Seg>>,
+    pub shape: Option<Rc<Vec<Seg>>>,
     /// Resources the image's colour space name may refer to.
     pub resources: Option<Rc<Dict>>,
 }
@@ -190,6 +202,9 @@ pub struct Interp<'a> {
     tlm: M,
     pub items: Vec<Item>,
     ops: usize,
+    /// Segments of the items, and what `MAX_PAGE_MADE` counts.
+    segs: usize,
+    made: usize,
     text: usize,
     glyphs: Vec<Glyph>,
     pub warnings: Vec<&'static str>,
@@ -201,7 +216,7 @@ pub struct Interp<'a> {
     tiles: usize,
 }
 
-fn bbox_of(segs: &[Seg]) -> Option<[f64; 4]> {
+pub fn bbox_of(segs: &[Seg]) -> Option<[f64; 4]> {
     let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
     let mut add = |x: f64, y: f64| {
         b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
@@ -283,6 +298,8 @@ impl<'a> Interp<'a> {
             tlm: ID,
             items: vec![],
             ops: 0,
+            segs: 0,
+            made: 0,
             text: 0,
             glyphs: vec![],
             warnings: vec![],
@@ -293,11 +310,36 @@ impl<'a> Interp<'a> {
     }
 
     fn push(&mut self, i: Item) {
-        if self.items.len() < MAX_ITEMS {
+        let segs = match &i {
+            Item::Path(p) => Some(&p.segs),
+            Item::Image(i) => i.shape.as_ref(),
+            Item::Text(_) => None,
+        };
+        let n = segs.map_or(0, |s| s.len());
+        if segs.is_some_and(|s| Rc::strong_count(s) > 1) && !self.make(n, SHARED_SEG) {
+            return;
+        }
+        if self.items.len() < MAX_ITEMS && self.segs + n <= MAX_PAGE_SEGS {
+            self.segs += n;
             self.items.push(i);
         } else if !self.warnings.contains(&"too many objects") {
             self.warnings.push("too many objects");
         }
+    }
+
+    /// Counts segments that come out of a clip; `false` if they are too many.
+    fn make(&mut self, n: usize, each: usize) -> bool {
+        let mut e = self.embed.borrow_mut();
+        let ok = self.made + n * each <= MAX_PAGE_MADE && e.clipped + n <= MAX_MADE;
+        if ok {
+            self.made += n * each;
+            e.clipped += n;
+        }
+        drop(e);
+        if !ok {
+            self.warn("too many objects");
+        }
+        ok
     }
 
     fn warn(&mut self, w: &'static str) {
@@ -431,12 +473,19 @@ impl<'a> Interp<'a> {
         };
         match new {
             Ok(r) => {
+                if r.rough {
+                    self.warn(CLIP);
+                }
                 self.st.clip = Some(intersect(clip, r.bbox));
                 self.st.region = Some(r);
             }
             // Nothing shows: a box of no size.
-            Err(Cut::Nothing) => self.st.clip = Some([f64::MAX, f64::MAX, f64::MIN, f64::MIN]),
-            Err(_) => {}
+            Err(why) => {
+                if !matches!(why, Cut::Nothing) {
+                    self.warn(CLIP);
+                }
+                self.st.clip = Some([f64::MAX, f64::MAX, f64::MIN, f64::MIN]);
+            }
         }
     }
 
@@ -474,28 +523,22 @@ impl<'a> Interp<'a> {
                 if open {
                     close_all(&mut segs);
                 }
-                self.push(Item::Path(PathItem { segs, fill: fill.then_some(self.st.fill), shade: None, stroke }));
+                self.push(Item::Path(PathItem { segs: Rc::new(segs), fill: fill.then_some(self.st.fill), shade: None, stroke }));
             } else {
                 let area = self.st.clip.map_or(self.page, |c| intersect(c, self.page));
                 let region = self.st.region.clone().filter(|_| cut);
                 let line = stroke.map(|s| (s, if cut { clip::stroke(self.f, &segs, area, region.as_deref()) } else { Cut::Whole }, segs.clone()));
                 if fill {
-                    match if cut { clip::fill(self.f, &segs, area, region.as_deref()) } else { Cut::Whole } {
-                        Cut::Nothing => {}
-                        Cut::Part(p) => self.fill(p, depth),
-                        Cut::Whole => {
-                            close_all(&mut segs);
-                            self.fill(segs, depth);
-                        }
+                    let c = if cut { clip::fill(self.f, &segs, area, region.as_deref()) } else { Cut::Whole };
+                    if let Cut::Whole = c {
+                        close_all(&mut segs);
+                    }
+                    if let Some(p) = self.shown(c, &segs) {
+                        self.fill(p, depth);
                     }
                 }
                 if let Some((s, c, whole)) = line {
-                    let segs = match c {
-                        Cut::Whole => Some(whole),
-                        Cut::Part(p) => Some(p),
-                        Cut::Nothing => None,
-                    };
-                    if let Some(segs) = segs {
+                    if let Some(segs) = self.shown(c, &whole) {
                         self.push(Item::Path(PathItem { segs, fill: None, shade: None, stroke: Some(s) }));
                     }
                 }
@@ -506,8 +549,24 @@ impl<'a> Interp<'a> {
         }
     }
 
+    /// What is left of a path once cut.
+    fn shown(&mut self, c: Cut, whole: &[Seg]) -> Option<Rc<Vec<Seg>>> {
+        let p = match c {
+            Cut::Whole => return Some(Rc::new(whole.to_vec())),
+            Cut::Part(p) => p,
+            Cut::Rough(p) => {
+                self.warn(CLIP);
+                p
+            }
+            Cut::Nothing => return None,
+        };
+        // More than there was: the clip itself, if it is, is counted when it is painted.
+        let more = if Rc::strong_count(&p) > 1 { 0 } else { p.len().saturating_sub(whole.len() + 16) };
+        (!p.is_empty() && self.make(more, 1)).then_some(p)
+    }
+
     /// Fills a path already cut, with the colour or the pattern there is.
-    fn fill(&mut self, segs: Vec<Seg>, depth: usize) {
+    fn fill(&mut self, segs: Rc<Vec<Seg>>, depth: usize) {
         let paint = self.st.fill;
         match self.st.pattern.clone() {
             None => self.push(Item::Path(PathItem { segs, fill: Some(paint), shade: None, stroke: None })),
@@ -521,16 +580,19 @@ impl<'a> Interp<'a> {
         }
     }
 
-    fn shaded(&mut self, segs: Vec<Seg>, s: Rc<Shade>, alpha: f32) {
+    fn shaded(&mut self, segs: Rc<Vec<Seg>>, s: Rc<Shade>, alpha: f32) {
+        if !self.f.spend(segs.len()) {
+            return;
+        }
         let Some(b) = bbox_of(&segs) else { return };
         let segs = match s.limits(b) {
             None => segs,
             Some(l) => {
                 let r = Region::of(self.f, &l, [b[0] - 1., b[1] - 1., b[2] + 1., b[3] + 1.], None);
-                match r.map(|r| clip::fill(self.f, &segs, b, Some(&r))) {
-                    Ok(Cut::Part(p)) => p,
-                    Ok(Cut::Nothing) | Err(Cut::Nothing) => return,
-                    _ => segs,
+                let c = r.map_or_else(|c| c, |r| clip::fill(self.f, &segs, b, Some(&r)));
+                match self.shown(c, &[]) {
+                    Some(p) => p,
+                    None => return,
                 }
             }
         };
@@ -562,7 +624,7 @@ impl<'a> Interp<'a> {
         if !(count <= most && x0.abs().max(x1.abs()).max(y0.abs()).max(y1.abs()) < 1e9) {
             return false;
         }
-        if count == 0. {
+        if count == 0. || t.data.is_empty() {
             return true;
         }
         let saved = (self.st.clone(), std::mem::take(&mut self.stack), self.tm, self.tlm, self.base, std::mem::take(&mut self.path));
@@ -577,6 +639,9 @@ impl<'a> Interp<'a> {
         self.tiles += 1;
         for y in y0 as i64..=y1 as i64 {
             for x in x0 as i64..=x1 as i64 {
+                if !self.f.spend(TILE_WORK) {
+                    break;
+                }
                 self.st = clean.clone();
                 self.st.ctm = mul(&[1., 0., 0., 1., x as f64 * t.step.0, y as f64 * t.step.1], &t.m);
                 self.base = self.st.ctm;
@@ -745,7 +810,7 @@ impl<'a> Interp<'a> {
                     return;
                 }
                 // What shows, filled with it.
-                let segs = self.st.region.as_ref().map_or_else(|| clip::box_segs(c), |r| r.segs());
+                let segs = self.st.region.as_ref().map_or_else(|| Rc::new(clip::box_segs(c)), |r| r.segs());
                 let alpha = self.st.fill.alpha;
                 match sh {
                     Ok(s) => self.shaded(segs, Rc::new(s), alpha),
@@ -985,12 +1050,17 @@ impl<'a> Interp<'a> {
         if let (Some(r), true) = (&self.st.region, upright) {
             match clip::fill(self.f, &clip::box_segs(b), clip.unwrap_or(b), Some(r)) {
                 Cut::Nothing => return,
-                Cut::Part(p) if clip::as_box(&p).is_none() => {
-                    clip = bbox_of(&p);
-                    shape = Some(p);
-                }
-                _ => {}
+                c => match self.shown(c, &[]) {
+                    None => return,
+                    Some(p) if clip::as_box(&p).is_none() => {
+                        clip = bbox_of(&p);
+                        shape = Some(p);
+                    }
+                    _ => {}
+                },
             }
+        } else if self.st.region.is_some() {
+            self.warn(CLIP);
         }
         // The clip only counts when it cuts the picture.
         let clip = clip.filter(|c| c[0] > b[0] + 0.5 || c[1] > b[1] + 0.5 || c[2] < b[2] - 0.5 || c[3] < b[3] - 0.5);

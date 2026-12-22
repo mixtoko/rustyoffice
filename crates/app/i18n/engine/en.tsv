@@ -840,7 +840,9 @@ el PDF está dañado: {}	the PDF is damaged: {}
 el PDF está protegido con contraseña	the PDF is protected with a password
 el PDF usa algo que no se puede leer: {}	the PDF uses something that cannot be read: {}
 las páginas del PDF de otro tamaño toman el de la primera	PDF pages of another size take the size of the first one
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	some letters of the PDF are shown with an installed font instead of their own
 algunos degradados y tramas del PDF se convierten en colores lisos	some gradients and patterns of the PDF become plain colours
+algunos recortes del PDF son aproximados	some clipping of the PDF is approximate
 no es un archivo PDF	it is not a PDF file
 una parte del contenido del PDF no se ha podido leer	part of the content of the PDF could not be read
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	a page of the PDF has too many objects: some have been left out

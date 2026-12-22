@@ -1,14 +1,18 @@
 //! TrueType and OpenType files: the table directory, glyph outlines (`glyf`), character maps
 //! and advances. Instructions are never read.
 use crate::outline::{Outline, Point, MAX_POINTS};
-use std::cell::OnceCell;
 use std::ops::Range;
 
 /// Deepest nesting of composite glyphs, and most pieces of one.
 const MAX_DEPTH: usize = 6;
 const MAX_PIECES: usize = 256;
-/// Most characters read from one character map.
-const MAX_CHARS: usize = 1 << 17;
+/// Most characters looked at in all the character maps of a font, and the work each is.
+const MAX_CHARS: usize = 1 << 18;
+const CHAR_WORK: usize = 8;
+/// Entries looked at in the ligatures of a font.
+const MAX_LOOKS: usize = 65_536;
+/// The tables read. The others are not even listed.
+const TABLES: [&[u8; 4]; 9] = [b"head", b"hhea", b"hmtx", b"maxp", b"loca", b"glyf", b"cmap", b"GSUB", b"CFF "];
 
 pub(crate) fn u16_at(b: &[u8], i: usize) -> Option<u16> {
     b.get(i..i.checked_add(2)?).map(|x| u16::from_be_bytes([x[0], x[1]]))
@@ -44,7 +48,7 @@ impl Tables {
             let from = from as usize;
             // A table cut short is read as far as it goes.
             let to = from.saturating_add(len as usize).min(data.len());
-            if from < to {
+            if from < to && TABLES.iter().any(|t| *t == tag) && !list.iter().any(|t: &([u8; 4], _)| t.0 == *tag) {
                 list.push(([tag[0], tag[1], tag[2], tag[3]], from..to));
             }
         }
@@ -68,11 +72,12 @@ impl Tables {
         Some((v(4)?.clamp(0.1, 4.), (-v(6)?).clamp(0., 4.), v(8)?.clamp(0., 2.)))
     }
     /// The character maps.
-    fn maps(&self) -> Maps {
-        self.get(b"cmap").and_then(maps).unwrap_or_default()
+    fn maps(&self, work: &mut usize) -> Maps {
+        self.get(b"cmap").and_then(|b| maps(b, work)).unwrap_or_default()
     }
-    pub fn chars(&self) -> Vec<(u32, u16)> {
-        self.maps().unicode
+    /// The characters of the font, sorted, for a file read only for its tables.
+    pub fn chars(&self, work: &mut usize) -> Vec<(u32, u16)> {
+        self.maps(work).unicode
     }
 }
 
@@ -92,18 +97,22 @@ pub struct TrueType {
     pub units: u16,
     count: usize,
     long: bool,
-    maps: OnceCell<Maps>,
+    maps: Maps,
 }
 
 impl TrueType {
-    pub fn new(t: Tables) -> Option<TrueType> {
+    pub fn new(t: Tables, work: &mut usize) -> Option<TrueType> {
         let head = t.get(b"head")?;
         let long = u16_at(head, 50)? != 0;
         let units = t.units()?;
         let size = if long { 4 } else { 2 };
         let count = (t.get(b"loca")?.len() / size).checked_sub(1)?.min(u16_at(t.get(b"maxp")?, 4)? as usize);
         t.get(b"glyf")?;
-        (count > 0).then_some(TrueType { t, units, count, long, maps: OnceCell::new() })
+        if count == 0 {
+            return None;
+        }
+        let maps = t.maps(work);
+        Some(TrueType { t, units, count, long, maps })
     }
     pub fn count(&self) -> usize {
         self.count
@@ -188,23 +197,20 @@ impl TrueType {
         }
     }
 
-    fn maps(&self) -> &Maps {
-        self.maps.get_or_init(|| self.t.maps())
-    }
     pub fn by_char(&self, c: u32) -> Option<u16> {
-        look(&self.maps().unicode, c)
+        look(&self.maps.unicode, c)
     }
     /// By the map of symbol fonts, whose codes are often at U+F000.
     pub fn by_symbol(&self, c: u8) -> Option<u16> {
-        let m = &self.maps().symbol;
+        let m = &self.maps.symbol;
         [0xF000, 0, 0xF100, 0xF200].iter().find_map(|k| look(m, k + c as u32))
     }
     /// By the Macintosh map, by code.
     pub fn by_mac(&self, c: u8) -> Option<u16> {
-        look(&self.maps().mac, c as u32)
+        look(&self.maps.mac, c as u32)
     }
     pub fn chars(&self) -> &[(u32, u16)] {
-        &self.maps().unicode
+        &self.maps.unicode
     }
 }
 
@@ -216,6 +222,7 @@ fn simple(b: &[u8], n: usize, m: [f32; 6], o: &mut Outline, work: &mut usize) ->
     if n == 0 {
         return Some(());
     }
+    *work = work.checked_sub(n)?;
     let ends: Vec<usize> = (0..n).map(|k| u16_at(b, 10 + 2 * k).map(|x| x as usize)).collect::<Option<_>>()?;
     let points = ends[n - 1] + 1;
     if ends.windows(2).any(|w| w[0] >= w[1]) || o.points() + points > MAX_POINTS {
@@ -272,8 +279,11 @@ fn simple(b: &[u8], n: usize, m: [f32; 6], o: &mut Outline, work: &mut usize) ->
     Some(())
 }
 
-fn maps(b: &[u8]) -> Option<Maps> {
+fn maps(b: &[u8], work: &mut usize) -> Option<Maps> {
     let n = u16_at(b, 2)?.min(64) as usize;
+    // What the font may look at, among all of its maps.
+    let most = MAX_CHARS.min(*work / CHAR_WORK);
+    let mut left = most;
     let mut m = Maps::default();
     let mut best = 0;
     for k in 0..n {
@@ -283,27 +293,40 @@ fn maps(b: &[u8]) -> Option<Maps> {
         match (p, q) {
             // The one with characters beyond the first 65,536 goes first.
             (3, 10) | (0, 4 | 6) if best < 2 => {
-                m.unicode = subtable(sub);
+                m.unicode = subtable(sub, &mut left);
                 best = 2 * !m.unicode.is_empty() as u8;
             }
             (3, 1) | (0, 0..=3) if best < 1 => {
-                m.unicode = subtable(sub);
+                m.unicode = subtable(sub, &mut left);
                 best = !m.unicode.is_empty() as u8;
             }
-            (3, 0) if m.symbol.is_empty() => m.symbol = subtable(sub),
-            (1, 0) if m.mac.is_empty() => m.mac = subtable(sub),
+            (3, 0) if m.symbol.is_empty() => m.symbol = subtable(sub, &mut left),
+            (1, 0) if m.mac.is_empty() => m.mac = subtable(sub, &mut left),
             _ => {}
         }
     }
+    *work -= (most - left) * CHAR_WORK;
     Some(m)
 }
 
 /// The characters of one map (formats 0, 4, 6 and 12), sorted, each one once.
-fn subtable(b: &[u8]) -> Map {
+fn subtable(b: &[u8], left: &mut usize) -> Map {
     let mut o: Map = vec![];
-    let read = |o: &mut Map| -> Option<()> {
+    let mut read = |o: &mut Map| -> Option<()> {
+        // Each character looked at counts, whether it has a glyph or not.
+        let mut push = |c: u32, g: u16| -> Option<()> {
+            *left = left.checked_sub(1)?;
+            if g != 0 {
+                o.push((c, g));
+            }
+            Some(())
+        };
         match u16_at(b, 0)? {
-            0 => o.extend(b.get(6..262)?.iter().enumerate().map(|(c, g)| (c as u32, *g as u16))),
+            0 => {
+                for (c, g) in b.get(6..262)?.iter().enumerate() {
+                    push(c as u32, *g as u16)?;
+                }
+            }
             4 => {
                 let n = u16_at(b, 6)? as usize / 2;
                 let mut from = 0u32;
@@ -313,6 +336,7 @@ fn subtable(b: &[u8]) -> Map {
                     // Segments go in order: none is read twice.
                     let start = start.max(from);
                     if start > end {
+                        push(0, 0)?;
                         continue;
                     }
                     from = end + 1;
@@ -326,14 +350,14 @@ fn subtable(b: &[u8]) -> Map {
                                 Some(g) => g.wrapping_add(delta),
                             }
                         };
-                        o.push((c, g));
+                        push(c, g)?;
                     }
                 }
             }
             6 => {
                 let (first, n) = (u16_at(b, 6)? as u32, u16_at(b, 8)? as usize);
                 for k in 0..n {
-                    o.push((first + k as u32, u16_at(b, 10 + 2 * k)?));
+                    push(first + k as u32, u16_at(b, 10 + 2 * k)?)?;
                 }
             }
             12 => {
@@ -342,14 +366,12 @@ fn subtable(b: &[u8]) -> Map {
                     let e = 16 + 12 * k;
                     let (a, z, g) = (u32_at(b, e)?, u32_at(b, e + 4)?, u32_at(b, e + 8)?);
                     if a > z || z > 0x10_FFFF {
+                        push(0, 0)?;
                         continue;
                     }
                     for c in a..=z {
-                        if o.len() >= MAX_CHARS {
-                            return None;
-                        }
                         let g = g.saturating_add(c - a);
-                        o.push((c, u16::try_from(g).unwrap_or(0)));
+                        push(c, u16::try_from(g).unwrap_or(0))?;
                     }
                 }
             }
@@ -359,19 +381,21 @@ fn subtable(b: &[u8]) -> Map {
     };
     // What could be read before the end of a damaged map is kept.
     let _ = read(&mut o);
-    o.retain(|x| x.1 != 0);
     o.sort_by_key(|x| x.0);
     o.dedup_by_key(|x| x.0);
     o
 }
 
 /// Ligatures (`liga`): the glyphs that make each one, and its glyph.
-pub fn ligatures(t: &Tables, most: usize) -> Vec<(Vec<u16>, u16)> {
+pub fn ligatures(t: &Tables, most: usize, work: &mut usize) -> Vec<(Vec<u16>, u16)> {
     let mut o = vec![];
-    let _ = t.get(b"GSUB").and_then(|b| read_ligatures(b, most, &mut o));
+    let from = (*work).min(MAX_LOOKS);
+    let mut left = from;
+    let _ = t.get(b"GSUB").and_then(|b| read_ligatures(b, most, &mut left, &mut o));
+    *work -= from - left;
     o
 }
-fn read_ligatures(b: &[u8], most: usize, o: &mut Vec<(Vec<u16>, u16)>) -> Option<()> {
+fn read_ligatures(b: &[u8], most: usize, left: &mut usize, o: &mut Vec<(Vec<u16>, u16)>) -> Option<()> {
     let (features, lookups) = (b.get(u16_at(b, 6)? as usize..)?, b.get(u16_at(b, 8)? as usize..)?);
     let mut seen = std::collections::BTreeSet::new();
     for k in 0..u16_at(features, 0)?.min(512) as usize {
@@ -383,8 +407,8 @@ fn read_ligatures(b: &[u8], most: usize, o: &mut Vec<(Vec<u16>, u16)>) -> Option
             seen.insert(u16_at(f, 4 + 2 * j)? as usize);
         }
     }
-    let mut left = 65_536usize;
     for l in seen {
+        *left = left.checked_sub(1)?;
         let Some(l) = u16_at(lookups, 2 + 2 * l).and_then(|at| lookups.get(at as usize..)) else { continue };
         if u16_at(l, 0)? != 4 {
             continue;
@@ -397,9 +421,10 @@ fn read_ligatures(b: &[u8], most: usize, o: &mut Vec<(Vec<u16>, u16)>) -> Option
                 continue;
             }
             for i in 0..u16_at(s, 4)?.min(u16_at(cover, 2)?) as usize {
+                *left = left.checked_sub(1)?;
                 let (first, set) = (u16_at(cover, 4 + 2 * i)?, s.get(u16_at(s, 6 + 2 * i)? as usize..)?);
                 for r in 0..u16_at(set, 0)? as usize {
-                    left = left.checked_sub(1)?;
+                    *left = left.checked_sub(1)?;
                     let r = set.get(u16_at(set, 2 + 2 * r)? as usize..)?;
                     let n = u16_at(r, 2)? as usize;
                     if !(2..=8).contains(&n) || o.len() >= most {

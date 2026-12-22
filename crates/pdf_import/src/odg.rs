@@ -1,6 +1,6 @@
 //! The pages as an ODG package: text boxes (`draw:frame` with `draw:text-box`), rectangles,
 //! lines and paths with their styles, and pictures. Lengths are in points.
-use crate::content::{apply, Item, PathItem, Seg, Stroke};
+use crate::content::{apply, bbox_of, Item, PathItem, Seg, Stroke};
 use crate::embed::{self, Embed, Made};
 use crate::file::File;
 use crate::image;
@@ -33,6 +33,9 @@ const MAX_NODES: usize = 3_900_000;
 
 /// Most bytes of pictures in one drawing.
 const MAX_PICTURES: usize = 256 << 20;
+
+/// The namespaces of the files written.
+pub(crate) const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" office:version="1.3""#;
 
 pub struct Writer<'a> {
     opts: &'a Options<'a>,
@@ -287,12 +290,7 @@ impl<'a> Writer<'a> {
     }
 
     fn path(&mut self, p: &PathItem, out: &mut String) {
-        let pts: Vec<(f64, f64)> = p.segs.iter().flat_map(|s| match *s {
-            Seg::M(x, y) | Seg::L(x, y) => vec![(x, y)],
-            Seg::C(a, b, c, d, x, y) => vec![(a, b), (c, d), (x, y)],
-            Seg::Z => vec![],
-        }).collect();
-        let Some(b) = pts.iter().fold(None, |b: Option<[f64; 4]>, p| Some(b.map_or([p.0, p.1, p.0, p.1], |b| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]))) else { return };
+        let Some(b) = bbox_of(&p.segs) else { return };
         let st = self.path_style(p, b);
         self.outline(p, &st, b, out);
     }
@@ -345,7 +343,7 @@ impl<'a> Writer<'a> {
         let (w, h) = ((b[2] - b[0]).max(0.01), (b[3] - b[1]).max(0.01));
         let u = |v: f64, o: f64| ((v - o) * 100.).round() as i64;
         let mut d = String::with_capacity(p.segs.len() * 12);
-        for s in &p.segs {
+        for s in p.segs.iter() {
             let _ = match *s {
                 Seg::M(x, y) => write!(d, "M{} {}", u(x, b[0]), u(y, b[1])),
                 Seg::L(x, y) => write!(d, "L{} {}", u(x, b[0]), u(y, b[1])),
@@ -549,7 +547,16 @@ impl<'a> Writer<'a> {
         let mut drawn = false;
         let (pw, ph) = size;
         let mut items = items.into_iter().peekable();
+        // What is left for the text of the drawing.
+        let room = crate::MAX_XML.saturating_sub(self.xml_len());
         while let Some(it) = items.next() {
+            if out.len() > room {
+                // The rest of the page, and the pages after it, are left out.
+                self.full = true;
+                f.exhausted.set(true);
+                (runs, pending) = (vec![], None);
+                break;
+            }
             if !matches!(it, Item::Path(_)) {
                 if let Some(p) = pending.take() {
                     self.path(&p, &mut out);
@@ -614,7 +621,6 @@ impl<'a> Writer<'a> {
     }
 
     pub fn finish(self, size: (f64, f64), fonts: Vec<Made>) -> Vec<u8> {
-        const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" office:version="1.3""#;
         let styles = format!(
             r#"<?xml version="1.0" encoding="UTF-8"?><office:document-styles {NS}><office:styles>{}</office:styles><office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:margin-top="0pt" fo:margin-bottom="0pt" fo:margin-left="0pt" fo:margin-right="0pt" fo:page-width="{}" fo:page-height="{}"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="PM1"/></office:master-styles></office:document-styles>"#,
             self.dashes,

@@ -839,7 +839,9 @@ el PDF está dañado: {}	le PDF est endommagé : {}
 el PDF está protegido con contraseña	le PDF est protégé par un mot de passe
 el PDF usa algo que no se puede leer: {}	le PDF utilise quelque chose qui ne peut pas être lu : {}
 las páginas del PDF de otro tamaño toman el de la primera	les pages du PDF d’une autre taille prennent celle de la première
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	certaines lettres du PDF s’affichent avec une police installée au lieu de la leur
 algunos degradados y tramas del PDF se convierten en colores lisos	certains dégradés et motifs du PDF deviennent des couleurs unies
+algunos recortes del PDF son aproximados	certains détourages du PDF sont approximatifs
 no es un archivo PDF	ce n’est pas un fichier PDF
 una parte del contenido del PDF no se ha podido leer	une partie du contenu du PDF n’a pas pu être lue
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	une page du PDF contient trop d’objets : certains ont été laissés de côté

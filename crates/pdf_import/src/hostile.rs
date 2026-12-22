@@ -1,6 +1,7 @@
 //! Small files built to exhaust the reader: each one asked for gigabytes, minutes or a panic
 //! before its limit was added. The tests check that they no longer do, and the fuzzer starts
 //! from them.
+use crate::odg::NS;
 use std::io::Write;
 
 fn zlib(b: &[u8]) -> Vec<u8> {
@@ -354,6 +355,118 @@ pub fn scans(images: usize, side: usize) -> Vec<u8> {
     page("0 0 612 792", &format!("/XObject<<{names}>>"), content.as_bytes(), more)
 }
 
+/// A JBIG2 picture whose shared data is a Huffman table of `lines` lines, two bits each.
+pub fn jbig2_table(lines: usize) -> Vec<u8> {
+    let table = [&[0u8][..], &i32::MIN.to_be_bytes(), &i32::MAX.to_be_bytes(), &vec![0u8; lines / 4]].concat();
+    let mut shared = vec![0, 0, 0, 0, 53, 0, 0];
+    shared.extend((table.len() as u32).to_be_bytes());
+    shared.extend(table);
+    jbig2_page(&shared, &[])
+}
+
+/// A JBIG2 picture of 64 by 64 with some shared data, and segments of its own after the first.
+fn jbig2_page(shared: &[u8], own: &[u8]) -> Vec<u8> {
+    let mut data = vec![0, 0, 0, 0, 48, 0, 1, 0, 0, 0, 19, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    data.extend(own);
+    page("0 0 612 792", "/XObject<</I 5 0 R>>", b"q 600 0 0 600 0 0 cm /I Do Q", vec![
+        stream("/Type/XObject/Subtype/Image/Width 64/Height 64/BitsPerComponent 1/ColorSpace/DeviceGray/Filter/JBIG2Decode/DecodeParms<</JBIG2Globals 6 0 R>>", &data),
+        stream("/Filter/FlateDecode", &zlib(shared)),
+    ])
+}
+
+/// A JBIG2 picture with `n` symbol dictionaries, each asking to keep its state.
+pub fn jbig2_dictionaries(n: usize) -> Vec<u8> {
+    let mut shared = vec![];
+    for k in 0..n as u32 {
+        shared.extend((k + 1_000_000).to_be_bytes());
+        shared.extend([0, 0, 0]);
+        let mut d = vec![2u8, 0, 3, 255, 253, 255, 2, 254, 254, 254];
+        d.extend([0; 8]);
+        d.extend([0xFF, 0xAC]);
+        shared.extend((d.len() as u32).to_be_bytes());
+        shared.extend(d);
+    }
+    jbig2_page(&shared, &[])
+}
+
+/// `fonts` fonts of two bytes on one program, each used with the last code there is.
+pub fn last_codes(fonts: usize) -> Vec<u8> {
+    let names: String = (0..fonts).map(|k| format!("/F{k} {} 0 R", 8 + k)).collect();
+    let content: String = (0..fonts).map(|k| format!("BT /F{k} 9 Tf 20 {} Td <FFFF> Tj ET\n", k % 700)).collect();
+    let mut more = vec![
+        stream("/Filter/FlateDecode", &zlib(&squares(30))),
+        b"<</Type/FontDescriptor/FontName/ABCDEF+Squares/Flags 32/FontFile2 5 0 R>>".to_vec(),
+        b"<</Type/Font/Subtype/CIDFontType2/BaseFont/ABCDEF+Squares/CIDToGIDMap/Identity/DW 600/FontDescriptor 6 0 R>>".to_vec(),
+    ];
+    more.extend((0..fonts).map(|_| b"<</Type/Font/Subtype/Type0/BaseFont/ABCDEF+Squares/Encoding/Identity-H/DescendantFonts[7 0 R]>>".to_vec()));
+    page("0 0 612 792", &format!("/Font<<{names}>>"), content.as_bytes(), more)
+}
+
+/// A clip of `sides` sides, a zigzag, and something painted through it `n` times.
+pub fn through_a_zigzag(sides: usize, n: usize, paint: &str) -> Vec<u8> {
+    let mut c = String::from("q 0 0 m\n");
+    for i in 0..sides {
+        c.push_str(&format!("{:.2} {} l\n", 612. * i as f64 / sides as f64, if i % 2 == 0 { 700 } else { 60 }));
+    }
+    c.push_str("612 0 l h W n\n");
+    for _ in 0..n {
+        c.push_str(paint);
+    }
+    page("0 0 612 792", "/Shading<</S 5 0 R>>", c.as_bytes(), vec![
+        b"<</ShadingType 2/ColorSpace/DeviceRGB/Coords[0 0 612 0]/Extend[true true]/Function<</FunctionType 2/Domain[0 1]/C0[1 0 0]/C1[0 0 1]/N 1>>>>".to_vec(),
+    ])
+}
+
+/// Fills with a pattern that has nothing in its cell.
+pub fn empty_tiles(fills: usize) -> Vec<u8> {
+    let c = format!("/Pattern cs /P scn\n{}", "0 0 612 792 re f\n".repeat(fills));
+    page("0 0 612 792", "/Pattern<</P 5 0 R>>", c.as_bytes(), vec![stream("/PatternType 1/PaintType 1/BBox[0 0 31 40]/XStep 31/YStep 40/Resources<<>>", b"")])
+}
+
+/// A CFF font of many glyphs with their CIDs out of order, asked by `fonts` fonts for those it
+/// does not have.
+pub fn missing_cids(fonts: usize) -> Vec<u8> {
+    let names: String = (0..fonts).map(|k| format!("/F{k} {} 0 R", 8 + k)).collect();
+    let codes: String = (0x8000..0x8800u32).map(|c| format!("{c:04X}")).collect();
+    let content: String = (0..fonts).map(|k| format!("BT /F{k} 9 Tf 20 {} Td <{codes}> Tj ET\n", k % 700)).collect();
+    let mut more = vec![
+        stream("/Subtype/CIDFontType0C/Filter/FlateDecode", &zlib(&fontfile::samples::cid(0x7000))),
+        b"<</Type/FontDescriptor/FontName/ABCDEF+Many/Flags 32/FontFile3 5 0 R>>".to_vec(),
+        b"<</Type/Font/Subtype/CIDFontType0/BaseFont/ABCDEF+Many/DW 0/FontDescriptor 6 0 R>>".to_vec(),
+    ];
+    more.extend((0..fonts).map(|_| b"<</Type/Font/Subtype/Type0/BaseFont/ABCDEF+Many/Encoding/Identity-H/DescendantFonts[7 0 R]>>".to_vec()));
+    page("0 0 612 792", &format!("/Font<<{names}>>"), content.as_bytes(), more)
+}
+
+/// A drawing (ODG, not a PDF) with `families` families that have `font` for their file, and a
+/// text in each of them.
+pub fn drawing(font: &[u8], families: usize) -> Vec<u8> {
+    let faces: String = (0..families).map(|k| format!("<style:font-face style:name=\"F{k}\" svg:font-family=\"F{k}\"><svg:font-face-src><svg:font-face-uri xlink:href=\"Fonts/a.ttf\" xlink:type=\"simple\"><svg:font-face-format svg:string=\"truetype\"/></svg:font-face-uri></svg:font-face-src></style:font-face>")).collect();
+    let styles: String = (0..families).map(|k| format!("<style:style style:name=\"T{k}\" style:family=\"text\"><style:text-properties fo:font-family=\"F{k}\" fo:font-size=\"9pt\"/></style:style>")).collect();
+    let text: String = (0..families).map(|k| format!("<text:span text:style-name=\"T{k}\">abc </text:span>")).collect();
+    let content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content {NS}><office:font-face-decls>{faces}</office:font-face-decls><office:automatic-styles>{styles}</office:automatic-styles><office:body><office:drawing><draw:page draw:name="1" draw:master-page-name="M"><draw:frame svg:x="1cm" svg:y="1cm" svg:width="15cm" svg:height="20cm"><draw:text-box><text:p>{text}</text:p></draw:text-box></draw:frame></draw:page></office:drawing></office:body></office:document-content>"#);
+    let styles = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-styles {NS}><office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="PM1"/></office:master-styles></office:document-styles>"#);
+    let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+    let o = zip::write::SimpleFileOptions::default();
+    let stored = o.compression_method(zip::CompressionMethod::Stored);
+    let small = o.compression_method(zip::CompressionMethod::Deflated);
+    for (n, b, o) in [("mimetype", &b"application/vnd.oasis.opendocument.graphics"[..], stored), ("content.xml", content.as_bytes(), small), ("styles.xml", styles.as_bytes(), small), ("Fonts/a.ttf", font, small)] {
+        // Writing to memory does not fail.
+        let _ = z.start_file(n, o).and_then(|_| z.write_all(b).map_err(Into::into));
+    }
+    z.finish().map(|c| c.into_inner()).unwrap_or_default()
+}
+
+/// Drawings whose fonts ask for much more than they are.
+pub fn drawings() -> Vec<(&'static str, Vec<u8>)> {
+    use fontfile::samples::{same_glyph, zero_maps};
+    vec![
+        ("contours without end", drawing(&same_glyph(40_000, 32_000, false), 40)),
+        ("maps of nothing", drawing(&zero_maps(), 500)),
+        ("one glyph many times", drawing(&same_glyph(65_000, 600, true), 8)),
+    ]
+}
+
 /// Text for [`embedded_font`]: letters, a joined pair and one with no meaning.
 pub const EMBEDDED: &[u8] = b"BT /F 20 Tf 72 700 Td (abc abc) Tj /G 20 Tf 0 -40 Td <00010002001D> Tj ET";
 
@@ -386,5 +499,14 @@ pub fn all() -> Vec<Vec<u8>> {
         patterns(),
         pattern_in_itself(),
         scans(8, 800),
+        jbig2_table(1 << 20),
+        jbig2_dictionaries(200),
+        last_codes(300),
+        through_a_zigzag(1400, 3000, "0 0 612 792 re f\n"),
+        through_a_zigzag(1400, 1000, "/S sh\n"),
+        through_a_zigzag(1400, 100, "0 300 m 612 310 l S\n"),
+        through_a_zigzag(6000, 20, "0 0 612 792 re f 0 300 m 612 310 l S\n"),
+        empty_tiles(2000),
+        missing_cids(4),
     ]
 }

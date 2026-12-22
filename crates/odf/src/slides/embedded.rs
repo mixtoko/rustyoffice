@@ -3,7 +3,9 @@
 use super::dom::{xml_escape, El};
 use super::Zip;
 use ooxml::xml::Node;
+use std::collections::HashMap;
 use std::fmt::Write as _;
+use std::sync::Arc;
 
 /// More fonts than this in one file are not read.
 const MAX_FONTS: usize = 1024;
@@ -27,19 +29,49 @@ pub struct Font {
     pub bold: bool,
     pub italic: bool,
     /// The TrueType or OpenType file.
-    pub data: Vec<u8>,
+    pub data: Arc<Vec<u8>>,
 }
 
-fn add(v: &mut Vec<Font>, f: Font) {
-    let total: usize = v.iter().map(|f| f.data.len()).sum();
-    let known = v.iter().any(|x| (&x.family, x.bold, x.italic) == (&f.family, f.bold, f.italic));
-    if !known && v.len() < MAX_FONTS && f.data.len() <= fontfile::MAX_FONT && total + f.data.len() <= MAX_BYTES && !f.family.is_empty() && f.family.len() <= 256 {
-        v.push(f);
+/// The fonts of a file as they are found. Parts read count, of use or not.
+#[derive(Default)]
+pub struct Fonts {
+    pub list: Vec<Font>,
+    /// Those of the parts read before, for the styles and families that share one.
+    seen: HashMap<String, Option<Arc<Vec<u8>>>>,
+    parts: usize,
+    bytes: usize,
+    written: usize,
+}
+
+impl Fonts {
+    /// Adds a font, reading its part only if it is not there and there is room.
+    fn add(&mut self, z: &mut Zip, part: &str, open: impl FnOnce(Vec<u8>) -> Option<Vec<u8>>, family: &str, class: Class, bold: bool, italic: bool) {
+        let known = self.list.iter().any(|x| (&*x.family, x.bold, x.italic) == (family, bold, italic));
+        if known || family.is_empty() || family.len() > 256 || self.parts >= MAX_FONTS || self.bytes >= MAX_BYTES {
+            return;
+        }
+        self.parts += 1;
+        let data = match self.seen.get(part) {
+            Some(x) => x.clone(),
+            None => {
+                let b = z.read(part);
+                self.bytes += b.as_ref().map_or(0, |b| b.len());
+                let x = b.and_then(open).filter(|b| b.len() <= fontfile::MAX_FONT).map(Arc::new);
+                self.seen.insert(part.into(), x.clone());
+                x
+            }
+        };
+        // Each one is written on its own.
+        let Some(data) = data else { return };
+        self.written += data.len();
+        if self.written <= MAX_BYTES {
+            self.list.push(Font { family: family.into(), class, bold, italic, data });
+        }
     }
 }
 
 /// The fonts of the declarations of an ODF tree that have a file.
-pub fn from_odf(root: &El, z: &mut Zip, v: &mut Vec<Font>) {
+pub fn from_odf(root: &El, z: &mut Zip, v: &mut Fonts) {
     for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
         let Some(family) = f.attr("svg:font-family").map(super::read_odp::unquote) else { continue };
         let fixed = f.attr("style:font-pitch") == Some("fixed");
@@ -51,17 +83,12 @@ pub fn from_odf(root: &El, z: &mut Zip, v: &mut Vec<Font>) {
             _ => Class::Unknown,
         };
         for u in f.all_items("svg:font-face-src").flat_map(|s| s.all_items("svg:font-face-uri")) {
-            if v.len() >= MAX_FONTS {
-                return;
-            }
-            let Some(data) = u.attr("xlink:href").and_then(|h| z.read(h.trim_start_matches("./"))) else { continue };
-            // Only fonts as they are, not wrapped for the web.
-            if !matches!(data.get(..4), Some([0, 1, 0, 0] | b"true" | b"OTTO")) {
-                continue;
-            }
+            let Some(h) = u.attr("xlink:href") else { continue };
             let bold = u.attr("loext:font-weight").is_some_and(|w| w == "bold" || w.parse::<u32>().is_ok_and(|w| w >= 600));
             let italic = u.attr("loext:font-style").is_some_and(|s| s != "normal");
-            add(v, Font { family: family.clone(), class, bold, italic, data });
+            // Only fonts as they are, not wrapped for the web.
+            let plain = |b: Vec<u8>| matches!(b.get(..4), Some([0, 1, 0, 0] | b"true" | b"OTTO")).then_some(b);
+            v.add(z, h.trim_start_matches("./"), plain, &family, class, bold, italic);
         }
     }
 }
@@ -139,7 +166,7 @@ pub fn to_pptx(fonts: &[Font], mut rel: impl FnMut(usize) -> String) -> String {
 
 /// The fonts of a presentation part; `path` gives the part a relationship leads to.
 pub fn from_pptx(pres: &Node, z: &mut Zip, path: impl Fn(&str) -> Option<String>) -> Vec<Font> {
-    let mut v = vec![];
+    let mut v = Fonts::default();
     for e in pres.child("embeddedFontLst").into_iter().flat_map(|l| l.all_items("embeddedFont")).take(MAX_FONTS) {
         let Some(f) = e.child("font") else { continue };
         let class = match f.num::<u8>("pitchFamily").unwrap_or(0) {
@@ -150,9 +177,9 @@ pub fn from_pptx(pres: &Node, z: &mut Zip, path: impl Fn(&str) -> Option<String>
         };
         for (tag, bold, italic) in SLOTS {
             // The compressed ones PowerPoint writes are not read.
-            let Some(data) = e.child(tag).and_then(|s| s.rel("id")).and_then(&path).and_then(|p| z.read(&p)).and_then(|b| fontfile::from_eot(&b)) else { continue };
-            add(&mut v, Font { family: f.attr("typeface").unwrap_or_default().into(), class, bold, italic, data });
+            let Some(part) = e.child(tag).and_then(|s| s.rel("id")).and_then(&path) else { continue };
+            v.add(z, &part, |b| fontfile::from_eot(&b), f.attr("typeface").unwrap_or_default(), class, bold, italic);
         }
     }
-    v
+    v.list
 }

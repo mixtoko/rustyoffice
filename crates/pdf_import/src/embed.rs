@@ -31,14 +31,21 @@ const MAX_VARIANTS: usize = 512;
 const MAX_GROUP: usize = 24;
 /// Glyphs in one of them.
 const MAX_GLYPHS: usize = 60_000;
-/// Points kept for the whole drawing.
-const MAX_POINTS: usize = 4 << 20;
-/// Bytes of the fonts written.
-const MAX_BYTES: usize = 64 << 20;
+/// Points kept for the whole drawing. Glyphs and contours count as some of them, so that the
+/// fonts written are never more bytes than five times this: all of them fit in the drawing, and
+/// whoever opens it has work enough for them (`fontfile::MAX_WORK`).
+pub const MAX_POINTS: usize = 4 << 20;
+const GLYPH_POINTS: usize = 16;
+const CONTOUR_POINTS: usize = 4;
+/// Blocks of 256 codes kept with what each came to, for all the fonts.
+const MAX_BLOCKS: usize = 4096;
 /// Fonts of the PDF looked at.
 const MAX_OWN: usize = 4096;
-/// Work for the outline of one glyph.
+/// Work for looking for a glyph, and for its outline.
+const LOOK_WORK: usize = 256;
 const GLYPH_WORK: usize = 100_000;
+/// Work for the character maps of one program.
+const PARSE_WORK: usize = 4 << 20;
 /// Characters of a font added without being used in the text.
 const MAX_REST: usize = 512;
 
@@ -57,7 +64,7 @@ pub enum Codes {
     /// character is only a guess.
     Simple { names: Vec<(u8, Vec<u8>)>, enc: Vec<Option<char>>, given: bool, symbolic: bool, guess: Vec<bool> },
     /// By character identifier, through a map to glyphs if there is one.
-    Cid { map: Option<Vec<u8>> },
+    Cid { map: Option<Rc<Vec<u8>>> },
 }
 
 #[derive(Clone)]
@@ -68,18 +75,31 @@ struct Entry {
     variant: u16,
 }
 
+/// A program with the characters of its glyphs, for all the fonts that use it.
+struct Shared {
+    program: Program,
+    by_unicode: OnceCell<HashMap<char, u16>>,
+    by_glyph: OnceCell<HashMap<u16, char>>,
+}
+impl std::ops::Deref for Shared {
+    type Target = Program;
+    fn deref(&self) -> &Program {
+        &self.program
+    }
+}
+
+type Block = Box<[Option<Entry>; 256]>;
+
 /// A font of the PDF with its program read.
 pub struct Own {
     font: Rc<Font>,
-    program: Rc<Program>,
-    /// What each code came to, filled as they are used.
-    seen: RefCell<Vec<Option<Entry>>>,
+    program: Rc<Shared>,
+    /// What each code came to, filled as they are used, by their high byte.
+    seen: RefCell<Vec<Option<Block>>>,
     /// The font made of it its letters go to first.
     home: Cell<u16>,
     /// Advance of the space, in ems.
     pub space: f32,
-    by_unicode: OnceCell<HashMap<char, u16>>,
-    by_glyph: OnceCell<HashMap<u16, char>>,
 }
 
 /// A font being made.
@@ -104,9 +124,19 @@ pub struct Embed {
     variants: Vec<Variant>,
     /// By the PostScript name and the units of the outlines.
     groups: HashMap<(String, u16), Vec<u16>>,
-    programs: HashMap<usize, (Rc<Stream>, Option<Rc<Program>>)>,
+    programs: HashMap<usize, (Rc<Stream>, Option<Rc<Shared>>)>,
     own: HashMap<usize, (Rc<Font>, Option<Rc<Own>>)>,
-    points: usize,
+    pub points: usize,
+    blocks: usize,
+    /// Segments of paths that came out of clips, for all the pages (`content::MAX_MADE`).
+    pub clipped: usize,
+    /// Some letters did not fit: they are shown with an installed font.
+    pub full: bool,
+}
+
+/// What an outline counts of `MAX_POINTS`.
+fn weight(o: &Outline) -> usize {
+    GLYPH_POINTS + o.contours.len() * CONTOUR_POINTS + o.points()
 }
 
 /// A file made, for the drawing.
@@ -148,12 +178,17 @@ impl Embed {
             None => {
                 let b = f.decode(&s.file).filter(|x| x.1 == crate::filters::Codec::None).map(|x| x.0);
                 let b = b.filter(|b| f.spend(b.len()));
-                let x = b.and_then(Program::parse).map(Rc::new);
+                let x = b.and_then(|b| {
+                    let mut work = PARSE_WORK;
+                    let program = Program::parse(b, &mut work);
+                    f.spend(PARSE_WORK - work).then_some(())?;
+                    Some(Rc::new(Shared { program: program?, by_unicode: OnceCell::new(), by_glyph: OnceCell::new() }))
+                });
                 self.programs.insert(p, (s.file.clone(), x.clone()));
                 x
             }
         };
-        let own = program.map(|program| Rc::new(Own { font: font.clone(), program, seen: Default::default(), home: Cell::new(NONE), space: font.space(), by_unicode: OnceCell::new(), by_glyph: OnceCell::new() }));
+        let own = program.map(|program| Rc::new(Own { font: font.clone(), program, seen: Default::default(), home: Cell::new(NONE), space: font.space() }));
         self.own.insert(k, (font.clone(), own.clone()));
         own
     }
@@ -187,8 +222,9 @@ impl Embed {
 
     /// Puts a glyph in one of the fonts made of `o`. Gives which, and the character for it.
     fn place(&mut self, o: &Own, key: Key, outline: Outline, advance: f32, parts: &[(char, Outline, f32)]) -> Option<(u16, Option<char>)> {
-        let n = outline.points() + parts.iter().map(|p| p.1.points()).sum::<usize>();
+        let n = weight(&outline) + parts.iter().map(|p| weight(&p.1)).sum::<usize>();
         if self.points + n > MAX_POINTS {
+            self.full = true;
             return None;
         }
         let group = (o.font.source.as_ref()?.name.clone(), o.program.units());
@@ -227,15 +263,14 @@ impl Embed {
                     continue;
                 }
                 let Some((outline, width)) = o.glyph(f, code, cid, Some(c)) else { continue };
-                if outline.is_empty() || self.points + outline.points() > MAX_POINTS {
+                if outline.is_empty() || self.points + weight(&outline) > MAX_POINTS {
                     continue;
                 }
-                self.points += outline.points();
+                self.points += weight(&outline);
                 self.variants[o.home.get() as usize].put(&Key::Char(c), &outline, width, &[]);
             }
         }
         let mut out = vec![];
-        let mut total = 0;
         for v in self.variants {
             let mut n = NewFont { family: v.family.clone(), bold: v.bold, italic: v.italic, units: v.units, ascent: ASCENT, descent: DESCENT, gap: GAP, glyphs: v.glyphs, chars: v.chars, ligatures: v.ligatures.into_values().collect() };
             n.ligatures.sort();
@@ -246,10 +281,6 @@ impl Embed {
                 }
             }
             let Some(data) = n.build() else { continue };
-            total += data.len();
-            if total > MAX_BYTES {
-                break;
-            }
             out.push(Made { family: v.family, bold: v.bold, italic: v.italic, serif: v.serif, fixed: v.fixed, data });
         }
         out
@@ -322,7 +353,7 @@ impl Own {
     /// What a code came to before.
     pub fn seen(&self, code: u32) -> Option<Glyph> {
         let v = self.seen.borrow();
-        let e = v.get(code as usize)?.as_ref()?;
+        let e = v.get(code as usize >> 8)?.as_ref()?[code as usize & 0xFF].as_ref()?;
         Some(Glyph { text: e.text.clone(), width: e.width, space: e.space, variant: e.variant })
     }
 
@@ -332,10 +363,18 @@ impl Own {
         // Codes are two bytes at most in practice; the others are looked for each time.
         if code < 1 << 16 {
             let mut v = self.seen.borrow_mut();
-            if v.len() <= code as usize {
-                v.resize(code as usize + 1, None);
+            let (high, low) = (code as usize >> 8, code as usize & 0xFF);
+            if v.len() <= high {
+                v.resize_with(high + 1, || None);
             }
-            v[code as usize] = Some(Entry { text: g.text.clone(), width: g.width, space: g.space, variant: g.variant });
+            if v[high].is_none() {
+                let mut e = embed.borrow_mut();
+                if e.blocks >= MAX_BLOCKS {
+                    return;
+                }
+                e.blocks += 1;
+            }
+            v[high].get_or_insert_with(|| Box::new([const { None }; 256]))[low] = Some(Entry { text: g.text.clone(), width: g.width, space: g.space, variant: g.variant });
         }
     }
 
@@ -352,10 +391,10 @@ impl Own {
             text = crate::font::symbol_text(&self.font.style.name, c as u32 as u8).map(String::from).unwrap_or_default();
         }
         if matches!(&self.font.source, Some(Source { codes: Codes::Simple { guess, .. }, .. }) if guess.get(code as usize) == Some(&true)) {
-            text = self.meaning(gid).map_or(text, String::from);
+            text = self.meaning(f, gid).map_or(text, String::from);
         }
         if text.is_empty() {
-            text = self.meaning(gid).map(String::from).unwrap_or_default();
+            text = self.meaning(f, gid).map(String::from).unwrap_or_default();
         }
         let blank = outline.is_empty();
         let advance = g.width as f32;
@@ -404,18 +443,21 @@ impl Own {
     }
 
     fn outline(&self, f: &File, code: u32, cid: u32, c: Option<char>) -> Option<(u16, Outline)> {
-        let g = self.gid(code, cid, c).filter(|g| self.real(g) && (*g as usize) < self.program.count())?;
+        // Looking for it costs, there or not.
+        f.spend(LOOK_WORK).then_some(())?;
+        let g = self.gid(f, code, cid, c).filter(|g| self.real(g) && (*g as usize) < self.program.count())?;
         let mut work = GLYPH_WORK;
         let o = self.program.outline(g, &mut work);
-        (f.spend(64 + GLYPH_WORK - work)).then_some(())?;
+        f.spend(GLYPH_WORK - work).then_some(())?;
         Some((g, o?))
     }
 
     /// Characters by the names of the glyphs.
-    fn by_unicode(&self, c: char) -> Option<u16> {
-        let m = self.by_unicode.get_or_init(|| {
+    fn by_unicode(&self, f: &File, c: char) -> Option<u16> {
+        let m = self.program.by_unicode.get_or_init(|| {
             let mut m = HashMap::new();
-            for g in 0..self.program.count().min(1 << 16) as u32 {
+            let n = self.program.count().min(1 << 16);
+            for g in 0..if f.spend(n * 8) { n as u32 } else { 0 } {
                 if let Some(c) = self.program.name(g as u16).and_then(glyph_unicode) {
                     m.entry(c).or_insert(g as u16);
                 }
@@ -426,13 +468,13 @@ impl Own {
     }
 
     /// The character of a glyph the PDF says nothing about, by the font.
-    fn meaning(&self, g: u16) -> Option<char> {
+    fn meaning(&self, f: &File, g: u16) -> Option<char> {
         let fit = |c: &char| !c.is_control() && !matches!(*c as u32, 0xE000..=0xF8FF);
-        match &*self.program {
+        match &self.program.program {
             Program::TrueType(t) => {
-                let m = self.by_glyph.get_or_init(|| {
+                let m = self.program.by_glyph.get_or_init(|| {
                     let mut m = HashMap::new();
-                    for (c, g) in t.chars() {
+                    for (c, g) in t.chars().iter().take_while(|_| f.spend(8)) {
                         if let Some(c) = char::from_u32(*c).filter(fit) {
                             m.entry(*g).or_insert(c);
                         }
@@ -447,15 +489,15 @@ impl Own {
 
     /// Not `.notdef`, which is the first one except in Type 1, where it may be any.
     fn real(&self, g: &u16) -> bool {
-        match &*self.program {
+        match &self.program.program {
             Program::Type1(t) => t.name(*g) != Some(b".notdef"),
             _ => *g != 0,
         }
     }
 
-    fn gid(&self, code: u32, cid: u32, text: Option<char>) -> Option<u16> {
+    fn gid(&self, f: &File, code: u32, cid: u32, text: Option<char>) -> Option<u16> {
         let some = |g: &u16| self.real(g);
-        match (&self.font.source.as_ref()?.codes, &*self.program) {
+        match (&self.font.source.as_ref()?.codes, &self.program.program) {
             (Codes::Cid { map: Some(m) }, _) => {
                 let i = cid as usize * 2;
                 Some(u16::from_be_bytes([*m.get(i)?, *m.get(i + 1)?]))
@@ -471,11 +513,11 @@ impl Own {
             }
             (Codes::Simple { names, enc, given, .. }, p) => {
                 let code = code as u8;
-                let named = |n: &[u8]| p.by_name(n).filter(some).or_else(|| glyph_unicode(n).and_then(|c| self.by_unicode(c)));
+                let named = |n: &[u8]| p.by_name(n).filter(some).or_else(|| glyph_unicode(n).and_then(|c| self.by_unicode(f, c)));
                 if let Some(n) = names.iter().rev().find(|n| n.0 == code) {
                     return named(&n.1);
                 }
-                let by_enc = || enc.get(code as usize).copied().flatten().and_then(|c| self.by_unicode(c));
+                let by_enc = || enc.get(code as usize).copied().flatten().and_then(|c| self.by_unicode(f, c));
                 let own = || p.by_code(code).filter(some);
                 if *given { by_enc().or_else(own) } else { own().or_else(by_enc) }
             }

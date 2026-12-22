@@ -75,3 +75,20 @@ fn what_is_not_a_font() {
         assert!(!String::from_utf8_lossy(&pptx).contains("fntdata"));
     }
 }
+
+#[test]
+fn a_file_said_many_times_is_read_once() {
+    // One family declared again and again, and one with a file that is not a font.
+    let one = |family: &str| format!("<style:font-face svg:font-family=\"{family}\"><svg:font-face-src>{}</svg:font-face-src></style:font-face>", "<svg:font-face-uri xlink:href=\"Fonts/a.ttf\"/>".repeat(3000));
+    let read = |xml: String, file: &[u8]| {
+        let root = super::dom::read(format!("<office:document-content {NS}><office:font-face-decls>{xml}</office:font-face-decls></office:document-content>").as_bytes()).unwrap();
+        let odg = package(file, "Fonts/a.ttf");
+        let mut z = Zip::from_bytes(&odg).unwrap();
+        let before = z.remaining;
+        let mut v = super::embedded::Fonts::default();
+        super::embedded::from_odf(&root, &mut z, &mut v);
+        (v.list.len(), (before - z.remaining) as usize / file.len())
+    };
+    assert_eq!(read(one("A") + &one("A") + &one("B"), &font()), (2, 1));
+    assert_eq!(read(one("A"), &vec![7; 100_000]), (0, 1));
+}

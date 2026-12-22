@@ -20,18 +20,18 @@ fn sample() -> NewFont {
 #[test]
 fn written_and_read_again() {
     let b = sample().build().unwrap();
-    let p = Program::parse(b.clone()).unwrap();
+    let p = Program::parse(b.clone(), &mut MAX_WORK.clone()).unwrap();
     assert_eq!((p.count(), p.units()), (5, 1000));
     let mut work = 1000;
     assert_eq!(p.outline(2, &mut work).unwrap(), square(20., 520.));
     // The same font comes out of reading it whole.
     let again = rebuild(b.clone(), "Test (PDF)", true, false, &mut MAX_WORK.clone()).unwrap();
     assert_eq!(rebuild(again.clone(), "Test (PDF)", true, false, &mut MAX_WORK.clone()).unwrap(), again);
-    let Program::TrueType(t) = Program::parse(again).unwrap() else { panic!() };
+    let Program::TrueType(t) = Program::parse(again, &mut MAX_WORK.clone()).unwrap() else { panic!() };
     assert_eq!(t.by_char('i' as u32), Some(2));
     assert_eq!(t.by_char(0x1F600), Some(3));
     assert_eq!(t.t.advance(2), Some(0.7));
-    assert_eq!(truetype::ligatures(&t.t, 9), [(vec![1, 2], 4)]);
+    assert_eq!(truetype::ligatures(&t.t, 9, &mut 100), [(vec![1, 2], 4)]);
 }
 
 #[test]
@@ -74,7 +74,7 @@ fn eot_round_trip() {
 
 #[test]
 fn compact_fonts() {
-    let p = Program::parse(cff()).unwrap();
+    let p = Program::parse(cff(), &mut MAX_WORK.clone()).unwrap();
     assert_eq!((p.count(), p.name(1), p.name(3)), (4, Some(&b"A"[..]), Some(&b"odd"[..])));
     assert_eq!((p.by_name(b"B"), p.by_code(b'A'), p.by_code(b'C')), (Some(2), Some(1), None));
     let mut work = 1000;
@@ -91,7 +91,7 @@ fn compact_fonts() {
 #[test]
 fn postscript_fonts() {
     for hex in [false, true] {
-        let p = Program::parse(type1(hex)).unwrap();
+        let p = Program::parse(type1(hex), &mut MAX_WORK.clone()).unwrap();
         assert_eq!((p.count(), p.by_code(5), p.by_name(b".notdef")), (2, Some(0), Some(1)));
         let o = p.outline(0, &mut 1000).unwrap();
         let pts: Vec<_> = o.contours[0].iter().map(|p| (p.x, p.y)).collect();
@@ -117,7 +117,7 @@ fn damage_does_no_harm() {
     // Every byte of each kind changed in a few ways, and every cut.
     for f in [sample().build().unwrap(), cff(), type1(false)] {
         let play = |b: Vec<u8>| {
-            if let Some(p) = Program::parse(b.clone()) {
+            if let Some(p) = Program::parse(b.clone(), &mut MAX_WORK.clone()) {
                 let mut work = 100_000;
                 for g in 0..p.count().min(8) as u16 {
                     let _ = p.outline(g, &mut work);
@@ -135,4 +135,30 @@ fn damage_does_no_harm() {
             play(f[..i].to_vec());
         }
     }
+}
+
+#[test]
+fn glyphs_by_their_cid() {
+    let p = Program::parse(samples::cid(300), &mut MAX_WORK.clone()).unwrap();
+    let Program::Cff(c, _) = &p else { panic!() };
+    assert_eq!((c.count(), c.cid), (300, true));
+    // They go backwards, after the first.
+    assert_eq!([0, 1, 299, 150, 300, 70_000].map(|k| c.by_cid(k)), [Some(0), Some(299), Some(1), Some(150), None, None]);
+    assert_eq!(c.outline(7, &mut 1000).unwrap().contours[0].len(), 4);
+}
+
+#[test]
+fn fonts_that_ask_for_more_than_they_are() {
+    // All the work is counted, and what is written goes with what was read.
+    let mut work = MAX_WORK;
+    let f = samples::same_glyph(65_000, 600, true);
+    assert!(f.len() < 2 << 20);
+    let out = rebuild(f.clone(), "X", false, false, &mut work).unwrap();
+    assert!(out.len() < f.len() * GROWTH + 4 * MIN_ROOM + (4 << 20), "{} from {}", out.len(), f.len());
+    let mut work = MAX_WORK;
+    assert!(rebuild(samples::zero_maps(), "X", false, false, &mut work).is_none());
+    assert!(work < MAX_WORK - (1 << 20));
+    let mut work = 100_000;
+    let _ = rebuild(samples::same_glyph(40_000, 32_000, false), "X", false, false, &mut work);
+    assert_eq!(rebuild(f, "X", false, false, &mut work), None);
 }

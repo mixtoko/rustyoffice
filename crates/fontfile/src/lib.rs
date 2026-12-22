@@ -28,6 +28,11 @@ pub const UNITS: u16 = cff::UNITS as u16;
 /// Work to give for the fonts of a document (see [`rebuild`]): several of the largest real ones.
 pub const MAX_WORK: usize = 40_000_000;
 
+/// Times its own size a font may take once written again (its curves may come in fewer bytes,
+/// its composite glyphs are written whole), and what any may.
+const GROWTH: usize = 8;
+const MIN_ROOM: usize = 256 << 10;
+
 /// A font program of any of the kinds read.
 #[derive(Debug)]
 pub enum Program {
@@ -38,7 +43,8 @@ pub enum Program {
 }
 
 impl Program {
-    pub fn parse(data: Vec<u8>) -> Option<Program> {
+    /// `work` pays for its character maps.
+    pub fn parse(data: Vec<u8>, work: &mut usize) -> Option<Program> {
         if data.len() > MAX_FONT {
             return None;
         }
@@ -47,7 +53,7 @@ impl Program {
                 let t = truetype::Tables::parse(data)?;
                 match t.get(b"CFF ").map(|c| c.to_vec()) {
                     Some(c) => Some(Program::Cff(Box::new(Cff::parse(c)?), Some(Box::new(t)))),
-                    None => Some(Program::TrueType(Box::new(TrueType::new(t)?))),
+                    None => Some(Program::TrueType(Box::new(TrueType::new(t, work)?))),
                 }
             }
             [1, 0..=9, 2..=255, _] => Some(Program::Cff(Box::new(Cff::parse(data)?), None)),
@@ -103,7 +109,10 @@ impl Program {
 /// A font of a document written again with what is used of it here: outlines, characters,
 /// advances and ligatures. `None` if it is of no use or `work` ran out.
 pub fn rebuild(data: Vec<u8>, family: &str, bold: bool, italic: bool, work: &mut usize) -> Option<Vec<u8>> {
-    let p = Program::parse(data)?;
+    let size = data.len();
+    // What it is parsed for: a file of nothing but size is work too.
+    *work = work.checked_sub(size / 16)?;
+    let p = Program::parse(data, work)?;
     // A bare program does not say its characters.
     let t = match &p {
         Program::TrueType(f) => &f.t,
@@ -112,30 +121,35 @@ pub fn rebuild(data: Vec<u8>, family: &str, bold: bool, italic: bool, work: &mut
     };
     let mut f = NewFont { family: family.into(), bold, italic, units: p.units(), ..Default::default() };
     (f.ascent, f.descent, f.gap) = t.lines()?;
+    // Many glyphs may be the same few bytes: what is written goes with the size of the file.
+    let mut glyphs = write::Glyphs::new(f.units, size.saturating_mul(GROWTH).saturating_add(MIN_ROOM));
     let mut new: std::collections::HashMap<u16, Option<u16>> = Default::default();
-    f.glyphs.push((p.outline(0, work).unwrap_or_default(), t.advance(0).unwrap_or(0.5)));
-    let mut take = |g: u16, f: &mut NewFont| {
-        *new.entry(g).or_insert_with(|| {
-            let o = p.outline(g, work)?;
-            f.glyphs.push((o, t.advance(g)?));
-            u16::try_from(f.glyphs.len() - 1).ok()
-        })
+    glyphs.add(&p.outline(0, work).unwrap_or_default(), t.advance(0).unwrap_or(0.5))?;
+    let mut take = |g: u16, work: &mut usize| *new.entry(g).or_insert_with(|| glyphs.add(&p.outline(g, work)?, t.advance(g)?));
+    // Those of a TrueType file are read with it.
+    let own;
+    let chars = match &p {
+        Program::TrueType(f) => f.chars(),
+        _ => {
+            own = t.chars(work);
+            &own
+        }
     };
-    for (c, g) in t.chars() {
-        if let Some(g) = take(g, &mut f) {
-            f.chars.insert(c, g);
+    for (c, g) in chars {
+        if let Some(g) = take(*g, work) {
+            f.chars.insert(*c, g);
         }
     }
-    for (v, g) in truetype::ligatures(t, MAX_LIGATURES) {
-        let v: Option<Vec<u16>> = v.iter().map(|g| take(*g, &mut f)).collect();
-        if let (Some(v), Some(g)) = (v, take(g, &mut f)) {
+    for (v, g) in truetype::ligatures(t, MAX_LIGATURES, work) {
+        let v: Option<Vec<u16>> = v.iter().map(|g| take(*g, work)).collect();
+        if let (Some(v), Some(g)) = (v, take(g, work)) {
             f.ligatures.push((v, g));
         }
     }
     if f.chars.is_empty() {
         return None;
     }
-    f.build()
+    f.with(glyphs)
 }
 
 #[cfg(test)]

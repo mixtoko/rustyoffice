@@ -5,6 +5,7 @@ use crate::filters::Codec;
 use crate::object::{Dict, Obj, Stream};
 use hayro_ccitt::EncodingMode;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Pixels the JBIG2 decoder goes through between two checks, about.
@@ -17,6 +18,115 @@ const FREE_CHECKS: usize = 32;
 const WEIGHT: usize = 8;
 /// Memory for a JBIG2 page with its symbols.
 const MAX_MEMORY: usize = 64 << 20;
+
+/// Shared data of JBIG2 pictures, once inflated.
+const MAX_GLOBALS: usize = 8 << 20;
+/// Parts of a JBIG2 picture and other parts they name.
+const MAX_SEGMENTS: usize = 1 << 14;
+const MAX_NAMED: usize = 1 << 16;
+/// Bytes of one table of codes and of all of them: each two bits may become a line of 16 bytes
+/// and its place in a tree, which the decoder does not count as memory.
+const MAX_TABLE: usize = 4 << 10;
+const MAX_TABLES: usize = 32 << 10;
+/// Symbols that go from dictionary to dictionary or to a region, again without being counted.
+const MAX_SYMBOLS: u64 = 2 << 20;
+/// Dictionaries that keep the state of the decoder for others.
+const MAX_STATES: usize = 64;
+
+/// What the segments of a JBIG2 picture ask for, looked at before decoding them.
+#[derive(Default)]
+struct Plan {
+    segments: usize,
+    named: usize,
+    tables: usize,
+    symbols: u64,
+    states: usize,
+    /// Symbols each dictionary gives.
+    gives: HashMap<u32, u64>,
+}
+
+impl Plan {
+    /// Whether some segments are within the limits, with those seen before.
+    fn takes(&mut self, b: &[u8]) -> bool {
+        let mut at = 0;
+        while at < b.len() {
+            match self.segment(b, &mut at) {
+                Some(true) => {}
+                Some(false) => return false,
+                // Cut short, or nothing the decoder understands: it stops here too.
+                None => return true,
+            }
+        }
+        true
+    }
+
+    fn segment(&mut self, b: &[u8], at: &mut usize) -> Option<bool> {
+        fn cut<'b>(b: &'b [u8], at: &mut usize, n: usize) -> Option<&'b [u8]> {
+            let x = b.get(*at..at.checked_add(n)?)?;
+            *at += n;
+            Some(x)
+        }
+        let be = |x: &[u8]| x.iter().fold(0u32, |a, b| a << 8 | *b as u32);
+        let number = be(cut(b, at, 4)?);
+        let flags = cut(b, at, 1)?[0];
+        let first = cut(b, at, 1)?[0];
+        let named = match first >> 5 {
+            7 => {
+                let n = ((first as u32 & 0x1F) << 24 | be(cut(b, at, 3)?)) as usize;
+                cut(b, at, (n + 1).div_ceil(8))?;
+                n
+            }
+            n => n as usize,
+        };
+        let size = if number <= 256 { 1 } else if number <= 65_536 { 2 } else { 4 };
+        let names = cut(b, at, named.checked_mul(size)?)?;
+        cut(b, at, if flags & 0x40 != 0 { 4 } else { 1 })?;
+        let len = be(cut(b, at, 4)?);
+        self.segments += 1;
+        self.named += named;
+        if self.segments > MAX_SEGMENTS || self.named > MAX_NAMED {
+            return Some(false);
+        }
+        let data = if len == u32::MAX {
+            // It ends where its data says: after two bytes that depend on how it is coded.
+            let head = b.get(*at..)?;
+            let mmr = *head.get(17)? & 1 != 0;
+            let end = if mmr { [0, 0] } else { [0xFF, 0xAC] };
+            let k = head.get(18..)?.windows(2).position(|w| w == end)?;
+            cut(b, at, 18 + k + 6)?
+        } else {
+            cut(b, at, len as usize)?
+        };
+        let given: u64 = names.chunks_exact(size).map(|n| self.gives.get(&be(n)).copied().unwrap_or(0)).sum();
+        match flags & 0x3F {
+            53 => {
+                self.tables += data.len();
+                if data.len() > MAX_TABLE || self.tables > MAX_TABLES {
+                    return Some(false);
+                }
+            }
+            0 => {
+                let kind = data.get(..2).map_or(0, be);
+                // The places of the pixels around go before the counts.
+                let mut skip = 2;
+                if kind & 1 == 0 {
+                    skip += if kind >> 10 & 3 == 0 { 8 } else { 2 };
+                }
+                if kind & 2 != 0 && kind >> 12 & 1 == 0 {
+                    skip += 4;
+                }
+                let exported = data.get(skip..skip + 4).map_or(0, be) as u64;
+                self.states += (kind & 0x200 != 0) as usize;
+                self.symbols += given + exported;
+                // The first of a number is the one found.
+                self.gives.insert(number, exported.max(self.gives.get(&number).copied().unwrap_or(0)));
+            }
+            4 | 6 | 7 => self.symbols += given,
+            _ => {}
+        }
+        Some(self.symbols <= MAX_SYMBOLS && self.states <= MAX_STATES)
+    }
+}
 
 /// Whether it is still worth going on: somebody cancelled, or it has worked too much.
 #[derive(Clone)]
@@ -88,7 +198,14 @@ pub fn decode(f: &File, s: &Stream, data: &[u8], codec: Codec, w: usize, h: usiz
             let m = meter(most);
             let used = m.checks.clone();
             let set = hayro_jbig2::DecodeSettings { strict: false, memory_limit: Some(MAX_MEMORY), cancel: Some(hayro_jbig2::CancelHandle::new(move || m.stop())) };
-            let shared = get(b"JBIG2Globals").and_then(|g| f.decode(g.as_stream()?)).map(|g| g.0);
+            let shared = match get(b"JBIG2Globals") {
+                Some(g) => Some(f.decode_image(g.as_stream()?, MAX_GLOBALS)?.0),
+                None => None,
+            };
+            let mut plan = Plan::default();
+            if !shared.iter().all(|g| plan.takes(g)) || !plan.takes(data) {
+                return None;
+            }
             let r = (|| {
                 let globals = match &shared {
                     Some(g) => Some(hayro_jbig2::Globals::new(g, &set).ok()?),
@@ -211,5 +328,37 @@ mod tests {
         for n in 0..b.len() {
             let _ = read("/Filter/JBIG2Decode", &b[..n], 8, 2);
         }
+    }
+
+    /// A segment with its number, kind and data, naming others.
+    fn segment(n: u32, kind: u8, names: &[u8], data: &[u8]) -> Vec<u8> {
+        [&n.to_be_bytes()[..], &[kind, (names.len() as u8) << 5], names, &[1], &(data.len() as u32).to_be_bytes(), data].concat()
+    }
+
+    #[test]
+    fn what_segments_ask_for() {
+        let takes = |v: &[Vec<u8>]| Plan::default().takes(&v.concat());
+        // Tables: one too large, and many.
+        assert!(takes(&[segment(1, 53, &[], &[0; 4096])]));
+        assert!(!takes(&[segment(1, 53, &[], &[0; 4097])]));
+        assert!(!takes(&(0..9).map(|k| segment(k, 53, &[], &[0; 4000])).collect::<Vec<_>>()));
+        // Symbols handed on again and again: Huffman, so that the counts are right after.
+        let dict = |n: u32, names: &[u8], out: u32| segment(n, 0, names, &[&[0, 1][..], &out.to_be_bytes(), &[0; 4]].concat());
+        let chain = |k: u32| (1..k).fold(vec![dict(0, &[], 1 << 18)], |mut v, n| { v.push(dict(n, &[n as u8 - 1], 1 << 18)); v });
+        assert!(takes(&chain(4)));
+        assert!(!takes(&chain(5)));
+        // With arithmetic coding the places of the pixels come before.
+        assert!(!takes(&[segment(1, 0, &[], &[&[0, 0][..], &[0; 8], &(3u32 << 20).to_be_bytes(), &[0; 4]].concat())]));
+        let text = |n: usize| [vec![dict(0, &[], 1 << 18)], (0..n).map(|k| segment(k as u32 + 1, 6, &[0], &[])).collect()].concat();
+        assert!(takes(&text(7)) && !takes(&text(8)));
+        assert!(!takes(&(0..65).map(|k| segment(k, 0, &[], &[2, 1, 0, 0, 0, 0, 0, 0, 0, 0])).collect::<Vec<_>>()));
+        // A length that is not said: what goes after is seen too.
+        let mut open = segment(1, 38, &[], &[]);
+        let k = open.len() - 4;
+        open[k..].fill(0xFF);
+        open.extend([0; 17]);
+        open.extend([1, 9, 9, 0, 0, 0, 0, 0, 1]);
+        assert!(!takes(&[open, segment(2, 53, &[], &[0; 5000])]));
+        assert!(!takes(&vec![segment(1, 62, &[], &[]); MAX_SEGMENTS + 1]));
     }
 }

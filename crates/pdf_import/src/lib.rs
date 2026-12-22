@@ -256,7 +256,7 @@ const TOO_MUCH: &str = "el PDF es demasiado grande o complejo: se ha dejado fuer
 pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) -> Converted {
     *doc.file.cancel.borrow_mut() = opts.cancel.clone();
     let mut w = odg::Writer::new(opts);
-    let embed = Default::default();
+    let embed = std::cell::RefCell::new(embed::Embed::default());
     let mut warnings: Vec<String> = vec![];
     let mut warn = |s: &str| {
         if !warnings.iter().any(|x| x == s) {
@@ -288,6 +288,7 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         for n in notes {
             warn(match n {
                 "gradients become plain colours" => "algunos degradados y tramas del PDF se convierten en colores lisos",
+                "clipping is not exact" => "algunos recortes del PDF son aproximados",
                 "too many objects" => "una página del PDF tiene demasiados objetos: se han dejado algunos fuera",
                 "too much work" => TOO_MUCH,
                 _ => "una parte del contenido del PDF no se ha podido leer",
@@ -296,6 +297,9 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         for n in w.page(&doc.file, &embed.borrow(), size, items) {
             warn(n);
         }
+    }
+    if embed.borrow().full {
+        warn("algunas letras del PDF se ven con una fuente instalada en lugar de la suya");
     }
     if doc.file.exhausted.get() {
         warn(TOO_MUCH);
@@ -307,7 +311,6 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         // Nobody will read it.
         return Converted { odg: vec![], warnings };
     }
-    let embed: std::cell::RefCell<embed::Embed> = embed;
     Converted { odg: w.finish(first, embed.into_inner().finish(&doc.file)), warnings }
 }
 
