@@ -1,0 +1,120 @@
+//! The only door to what is outside the program: the file dialogs of the desktop, other programs
+//! and the network. It opens when a window does. In a command without one (`--screenshot`,
+//! `--convert`…) and in the tests it stays shut: nothing appears on the desktop, nothing is started
+//! or downloaded, and whoever asked is answered as if the user had cancelled.
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+
+/// What is answered when the door is shut.
+pub const SHUT: &str = "cancelado";
+
+pub fn is_open() -> bool {
+    !cfg!(test) && crate::IN_DESKTOP_SESSION.load(Relaxed)
+}
+fn through() -> Result<(), String> {
+    #[cfg(test)]
+    ASKED.fetch_add(1, Relaxed);
+    if is_open() { Ok(()) } else { Err(SHUT.into()) }
+}
+#[cfg(test)]
+/// Times something was asked for: what a test can look at.
+pub static ASKED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Opens with the default program, without waiting.
+pub fn open(what: &OsStr) -> Result<(), String> {
+    through()?;
+    crate::platform::open_external(what)
+}
+/// Opens a new message with the file attached; nothing is sent. It waits.
+pub fn compose_mail(f: &Path) -> Result<(), String> {
+    through()?;
+    crate::platform::compose_mail(f)
+}
+pub fn download(url: &str, max: u64, cancel: &AtomicBool) -> Result<Vec<u8>, String> {
+    through()?;
+    ::spellcheck::install::curl_cancellable(url, max, cancel)
+}
+
+/// The dialogs to choose files. They wait: call them from a thread of their own.
+#[derive(Clone, Default)]
+pub struct FileDialog(rfd::FileDialog);
+impl FileDialog {
+    pub fn new() -> FileDialog {
+        FileDialog::default()
+    }
+    pub fn set_title(self, s: impl Into<String>) -> FileDialog {
+        FileDialog(self.0.set_title(s))
+    }
+    pub fn set_file_name(self, s: impl Into<String>) -> FileDialog {
+        FileDialog(self.0.set_file_name(s))
+    }
+    pub fn set_directory(self, d: impl AsRef<Path>) -> FileDialog {
+        FileDialog(self.0.set_directory(d))
+    }
+    pub fn add_filter(self, name: impl Into<String>, extensions: &[impl ToString]) -> FileDialog {
+        FileDialog(self.0.add_filter(name, extensions))
+    }
+    pub fn pick_file(self) -> Option<PathBuf> {
+        through().ok()?;
+        self.0.pick_file()
+    }
+    pub fn pick_files(self) -> Option<Vec<PathBuf>> {
+        through().ok()?;
+        self.0.pick_files()
+    }
+    pub fn pick_folder(self) -> Option<PathBuf> {
+        through().ok()?;
+        self.0.pick_folder()
+    }
+    pub fn save_file(self) -> Option<PathBuf> {
+        through().ok()?;
+        self.0.save_file()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shut_in_the_tests() {
+        // Even if something else in the program says there is a window.
+        assert!(!is_open());
+        let d = || FileDialog::new().set_title("x").set_directory("/").set_file_name("x").add_filter("x", &["x"]);
+        assert_eq!((d().pick_file(), d().pick_files(), d().pick_folder(), d().save_file()), (None, None, None, None));
+        assert_eq!(open(OsStr::new("https://example.invalid")), Err(SHUT.into()));
+        assert_eq!(compose_mail(Path::new("/x")), Err(SHUT.into()));
+        assert_eq!(download("https://example.invalid/x", 10, &AtomicBool::new(false)), Err(SHUT.into()));
+        assert!(ASKED.load(Relaxed) >= 7);
+    }
+
+    /// Nobody goes round the door: the calls that reach outside are only in this file.
+    #[test]
+    fn the_only_door() {
+        fn walk(d: &Path, v: &mut Vec<PathBuf>) {
+            for e in std::fs::read_dir(d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, v);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    v.push(p);
+                }
+            }
+        }
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut v = vec![];
+        walk(&src, &mut v);
+        assert!(v.len() > 100, "{}", v.len());
+        let mut wrong = vec![];
+        for p in v.iter().filter(|p| **p != src.join("outside.rs")) {
+            let s = std::fs::read_to_string(p).unwrap();
+            for (i, l) in s.lines().enumerate().filter(|(_, l)| !l.trim_start().starts_with("//")) {
+                if ["rfd::", "use rfd", "platform::open_external", "platform::compose_mail", "install::curl", "curl_cancellable"].iter().any(|k| l.contains(k)) {
+                    wrong.push(format!("{}:{}: {}", p.display(), i + 1, l.trim()));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "use crate::outside instead:\n{}", wrong.join("\n"));
+    }
+}

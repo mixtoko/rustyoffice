@@ -191,6 +191,12 @@ impl App {
                 a.remove(keys::KEY);
             }
         });
+        let name = settings::user_name();
+        for t in &mut self.tabs {
+            if let View::Word(v) = &mut t.view {
+                v.sign_as(&name);
+            }
+        }
         impress::units::forget();
         self.libre_keys.set(Some(p.libre_keys));
         super::tools::contrast::set(p.contrast);

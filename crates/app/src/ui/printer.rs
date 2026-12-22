@@ -63,8 +63,15 @@ impl Programs {
         }
         c
     }
+    /// Without a window only the programs of the tests are run, never those of the system.
+    pub fn allowed(&self) -> bool {
+        self.path.is_some() || crate::outside::is_open()
+    }
     /// Output of a command, or why it failed. Waits at most `WAIT`.
     fn run(&self, prog: &str, args: &[OsString]) -> Result<String, String> {
+        if !self.allowed() {
+            return Err("CUPS no está instalado".into());
+        }
         let mut h = self.order(prog).args(args).spawn().map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound => "CUPS no está instalado".to_string(),
             _ => format!("no se puede ejecutar {prog}: {e}"),
@@ -92,7 +99,7 @@ impl Programs {
     }
 
     pub fn printers(&self) -> Printers {
-        if let Some(p) = crate::platform::own_printers() {
+        if let Some(p) = self.allowed().then(crate::platform::own_printers).flatten() {
             return p;
         }
         let a = |s: &str| vec![OsString::from(s)];
@@ -128,7 +135,7 @@ impl Programs {
 
     /// The trays of a printer; none if it has only one or does not say.
     pub fn trays(&self, printer: &str) -> Vec<Tray> {
-        let v = crate::platform::own_trays(printer).unwrap_or_else(|| {
+        let v = self.allowed().then(|| crate::platform::own_trays(printer)).flatten().unwrap_or_else(|| {
             let a: Vec<OsString> = ["-p", printer, "-l"].map(OsString::from).into();
             // «InputSlot/Media Source: *Auto Tray1 Tray2»: the star is on the one in use.
             let s = self.run("lpoptions", &a).unwrap_or_default();

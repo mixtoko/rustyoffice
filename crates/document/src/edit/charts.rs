@@ -54,7 +54,7 @@ impl Editor {
     pub fn insert_chart(&mut self, sel: Selection, g: &Chart, book: Vec<u8>) -> R<Selection> {
         let from = self.part_of_id(sel.1.p).map_or_else(|| self.part.clone(), |i| self.others[i].name.clone());
         let rel = self.put_chart(&from, None, g, Some(book))?;
-        let max = self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(72.);
+        let max = self.text_width(sel.1.p).max(72.);
         let k = (max / SIZE.0).min(1.);
         let (cx, cy) = (objects::emu(SIZE.0 * k), objects::emu(SIZE.1 * k));
         let n = self.max_docpr() + 1;

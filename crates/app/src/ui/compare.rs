@@ -178,7 +178,7 @@ impl App {
 pub(crate) fn dialog(id: u64, task: Task, folder: Option<PathBuf>, em: EventSender) {
     std::thread::spawn(move || {
         let t = crate::component::Component::Writer.token();
-        let mut d = rfd::FileDialog::new()
+        let mut d = crate::outside::FileDialog::new()
             .set_title(crate::lang::tr(match task {
                 Task::Compare => "Comparar con otra versión",
                 Task::Combine => "Combinar con una copia revisada",
