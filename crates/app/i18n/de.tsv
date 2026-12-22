@@ -3916,6 +3916,23 @@ Parte que se oculta por cada lado, en % de la imagen:	Auf jeder Seite ausgeblend
 de -100 a 100	von -100 bis 100
 eso no es una imagen	das ist kein Bild
 no puede quedar sin nada que ver	ein Teil davon muss sichtbar bleiben
+Guardar una copia más ligera…	Kleinere Kopie speichern…
+Guardar una copia más ligera	Kleinere Kopie speichern
+220 puntos por pulgada (para imprimir)	220 Punkte pro Zoll (zum Drucken)
+150 puntos por pulgada (para la pantalla)	150 Punkte pro Zoll (für den Bildschirm)
+96 puntos por pulgada (para el correo)	96 Punkte pro Zoll (für E-Mail)
+Dejar la que tienen	Unverändert lassen
+Resolución de las imágenes	Auflösung der Bilder
+Quitar lo que está recortado	Zugeschnittenes entfernen
+Las imágenes ocupan	Die Bilder belegen
+En la copia ocuparán	In der Kopie belegen sie
+{} (cambian {} de {})	{} ({} von {} werden geändert)
+Las imágenes no se pueden aligerar más con estas opciones	Mit diesen Optionen lassen sich die Bilder nicht weiter verkleinern
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Kopie in {0} gespeichert: Die Bilder schrumpfen von {1} auf {2}
+Calculando…	Wird berechnet…
+Aún se está calculando	Die Berechnung läuft noch
+Este documento no tiene imágenes	Dieses Dokument enthält keine Bilder
+Copia guardada, pero en ese formato las imágenes no se aligeran	Kopie gespeichert, aber in diesem Format werden die Bilder nicht verkleinert
 Agrupar el campo…	Feld gruppieren…
 Desagrupar el campo	Feldgruppierung aufheben
 Agrupar un campo	Ein Feld gruppieren
