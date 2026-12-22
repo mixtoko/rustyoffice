@@ -581,6 +581,15 @@ impl<P: Screen> Frame<P> {
                     }
                 });
             }
+            Some(WindowCommand::Certificate { id, folder }) => {
+                let em = self.sender.clone();
+                std::thread::spawn(move || {
+                    let d = rfd::FileDialog::new().set_title(crate::lang::tr("Elegir el certificado")).add_filter(crate::lang::tr("Certificados PKCS #12"), &["p12", "pfx"]);
+                    if let Some(r) = folder.map_or(d.clone(), |f| d.set_directory(f)).pick_file() {
+                        em(Event::Signatures(id, crate::ui::signing::Message::Certificate(r)))
+                    }
+                });
+            }
             Some(WindowCommand::Sound(id)) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {

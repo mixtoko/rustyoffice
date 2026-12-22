@@ -3329,3 +3329,59 @@ Lata	Can
 Octógono	Octagon
 Onda inversa	Reverse wave
 Sonrisa	Smile
+# Digital signatures
+Al guardarlo se quitan las firmas digitales	Saving it removes the digital signatures
+Certificado de confianza: lo emite «{}», del sistema	Trusted certificate: issued under «{}», from the system
+Certificado no comprobado	Certificate not verified
+Certificado no comprobado: su autoridad no está entre las de confianza del sistema	Certificate not verified: its authority is not among the system's trusted ones
+Certificado no válido para firmar documentos	Certificate not valid for signing documents
+Certificado no válido: caducado o aún no válido, él o su autoridad	Certificate not valid: it or its authority has expired or is not yet valid
+Certificado válido del {} al {}	Certificate valid from {} to {}
+Certificado: {}	Certificate: {}
+Comentario: {}	Comment: {}
+El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	The file has changed: open it again before signing it
+El certificado ha caducado o aún no es válido	The certificate has expired or is not valid yet
+El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	The document has changed since it was signed and the signatures would no longer be valid. You can sign it again.
+El documento se modificó después de firmarlo	The document was modified after it was signed
+Emitido por {}	Issued by {}
+Ese archivo no es un certificado	That file is not a certificate
+Este documento no tiene firmas digitales	This document has no digital signatures
+Firma no válida	Invalid signature
+Firma que RustyOffice no sabe comprobar	A signature RustyOffice cannot verify
+Firma válida	Valid signature
+Firma válida, pero no cubre todo el documento	Valid signature, but it does not cover the whole document
+Firmado el {}	Signed on {}
+Firmado por {}	Signed by {}
+Firmado por {}: el documento se modificó después de firmarlo	Signed by {}: the document was modified after it was signed
+Firmado por {}: firma no válida	Signed by {}: invalid signature
+Firmado por {}: firma válida	Signed by {}: valid signature
+Firmado por {}: firma válida, certificado no comprobado	Signed by {}: valid signature, certificate not verified
+Firmado por {}: firma válida, pero parte del documento no está firmada	Signed by {}: valid signature, but part of the document is not signed
+Firmado por {}: la firma no se puede comprobar	Signed by {}: the signature cannot be verified
+Firmar	Sign
+Firmar digitalmente	Sign Digitally
+Firmar digitalmente…	Sign Digitally…
+Firmas digitales de «{}»	Digital Signatures of «{}»
+Firmas digitales…	Digital Signatures…
+Guarda los cambios antes de firmar el documento	Save the changes before signing the document
+Guardar sin las firmas	Save Without the Signatures
+La contraseña no es correcta	The password is not correct
+La contraseña no se guarda. El documento se guarda firmado en su sitio.	The password is not kept. The document is saved signed in its place.
+La pestaña ya no está abierta	The tab is no longer open
+Las firmas digitales del documento no se pueden leer	The digital signatures of the document cannot be read
+No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta a la red para ello.	Whether a certificate has been revoked is not checked: RustyOffice does not connect to the network for that.
+No se ha firmado: {}	Not signed: {}
+Para firmarlo: Archivo > Firmar digitalmente…	To sign it: File > Sign Digitally…
+RustyOffice no sabe leer ese certificado	RustyOffice cannot read that certificate
+RustyOffice no sabe firmar este documento	RustyOffice cannot sign this document
+Sin firmar: {}	Not signed: {}
+Un documento con contraseña no se puede firmar todavía	A password-protected document cannot be signed yet
+Y {} firmas más	And {} more signatures
+Ya se está firmando un documento	A document is already being signed
+alguien sin nombre	someone without a name
+caducado	expired
+el documento está dañado	the document is damaged
+el documento ha cambiado mientras se firmaba	the document changed while it was being signed
+no se pueden quitar las firmas digitales	the digital signatures cannot be removed
+Certificados PKCS #12	PKCS #12 Certificates
+Elegir el certificado	Choose the Certificate

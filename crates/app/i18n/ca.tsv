@@ -3329,3 +3329,59 @@ Lata	Llauna
 Octógono	Octàgon
 Onda inversa	Ona inversa
 Sonrisa	Somriure
+# Digital signatures
+Al guardarlo se quitan las firmas digitales	En desar-lo es treuen les signatures digitals
+Certificado de confianza: lo emite «{}», del sistema	Certificat de confiança: l'emet «{}», del sistema
+Certificado no comprobado	Certificat no comprovat
+Certificado no comprobado: su autoridad no está entre las de confianza del sistema	Certificat no comprovat: la seva autoritat no és entre les de confiança del sistema
+Certificado no válido para firmar documentos	Certificat no vàlid per signar documents
+Certificado no válido: caducado o aún no válido, él o su autoridad	Certificat no vàlid: ell o la seva autoritat ha caducat o encara no és vàlid
+Certificado válido del {} al {}	Certificat vàlid del {} al {}
+Certificado: {}	Certificat: {}
+Comentario: {}	Comentari: {}
+El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	El fitxer ha canviat: torna'l a obrir abans de signar-lo
+El certificado ha caducado o aún no es válido	El certificat ha caducat o encara no és vàlid
+El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	El document ha canviat des que es va signar i les signatures ja no serien vàlides. El podràs tornar a signar.
+El documento se modificó después de firmarlo	El document es va modificar després de signar-lo
+Emitido por {}	Emès per {}
+Ese archivo no es un certificado	Aquest fitxer no és un certificat
+Este documento no tiene firmas digitales	Aquest document no té signatures digitals
+Firma no válida	Signatura no vàlida
+Firma que RustyOffice no sabe comprobar	Signatura que RustyOffice no sap comprovar
+Firma válida	Signatura vàlida
+Firma válida, pero no cubre todo el documento	Signatura vàlida, però no cobreix tot el document
+Firmado el {}	Signat el {}
+Firmado por {}	Signat per {}
+Firmado por {}: el documento se modificó después de firmarlo	Signat per {}: el document es va modificar després de signar-lo
+Firmado por {}: firma no válida	Signat per {}: signatura no vàlida
+Firmado por {}: firma válida	Signat per {}: signatura vàlida
+Firmado por {}: firma válida, certificado no comprobado	Signat per {}: signatura vàlida, certificat no comprovat
+Firmado por {}: firma válida, pero parte del documento no está firmada	Signat per {}: signatura vàlida, però part del document no està signada
+Firmado por {}: la firma no se puede comprobar	Signat per {}: la signatura no es pot comprovar
+Firmar	Signa
+Firmar digitalmente	Signa digitalment
+Firmar digitalmente…	Signa digitalment…
+Firmas digitales de «{}»	Signatures digitals de «{}»
+Firmas digitales…	Signatures digitals…
+Guarda los cambios antes de firmar el documento	Desa els canvis abans de signar el document
+Guardar sin las firmas	Desa sense les signatures
+La contraseña no es correcta	La contrasenya no és correcta
+La contraseña no se guarda. El documento se guarda firmado en su sitio.	La contrasenya no es desa. El document es desa signat al seu lloc.
+La pestaña ya no está abierta	La pestanya ja no és oberta
+Las firmas digitales del documento no se pueden leer	Les signatures digitals del document no es poden llegir
+No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta a la red para ello.	No es comprova si algun certificat s'ha revocat: RustyOffice no es connecta a la xarxa per fer-ho.
+No se ha firmado: {}	No s'ha signat: {}
+Para firmarlo: Archivo > Firmar digitalmente…	Per signar-lo: Fitxer > Signa digitalment…
+RustyOffice no sabe leer ese certificado	RustyOffice no sap llegir aquest certificat
+RustyOffice no sabe firmar este documento	RustyOffice no sap signar aquest document
+Sin firmar: {}	Sense signar: {}
+Un documento con contraseña no se puede firmar todavía	Un document amb contrasenya encara no es pot signar
+Y {} firmas más	I {} signatures més
+Ya se está firmando un documento	Ja s'està signant un document
+alguien sin nombre	algú sense nom
+caducado	caducat
+el documento está dañado	el document està malmès
+el documento ha cambiado mientras se firmaba	el document ha canviat mentre es signava
+no se pueden quitar las firmas digitales	no es poden treure les signatures digitals
+Certificados PKCS #12	Certificats PKCS #12
+Elegir el certificado	Tria el certificat

@@ -3329,3 +3329,59 @@ Lata	Lattina
 Octógono	Ottagono
 Onda inversa	Onda inversa
 Sonrisa	Sorriso
+# Digital signatures
+Al guardarlo se quitan las firmas digitales	Salvandolo si rimuovono le firme digitali
+Certificado de confianza: lo emite «{}», del sistema	Certificato attendibile: emesso sotto «{}», del sistema
+Certificado no comprobado	Certificato non verificato
+Certificado no comprobado: su autoridad no está entre las de confianza del sistema	Certificato non verificato: la sua autorità non è tra quelle attendibili del sistema
+Certificado no válido para firmar documentos	Certificato non valido per firmare documenti
+Certificado no válido: caducado o aún no válido, él o su autoridad	Certificato non valido: esso o la sua autorità è scaduto o non ancora valido
+Certificado válido del {} al {}	Certificato valido dal {} al {}
+Certificado: {}	Certificato: {}
+Comentario: {}	Commento: {}
+El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	Il file è cambiato: riaprilo prima di firmarlo
+El certificado ha caducado o aún no es válido	Il certificato è scaduto o non è ancora valido
+El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	Il documento è cambiato da quando è stato firmato e le firme non sarebbero più valide. Potrai firmarlo di nuovo.
+El documento se modificó después de firmarlo	Il documento è stato modificato dopo la firma
+Emitido por {}	Emesso da {}
+Ese archivo no es un certificado	Quel file non è un certificato
+Este documento no tiene firmas digitales	Questo documento non ha firme digitali
+Firma no válida	Firma non valida
+Firma que RustyOffice no sabe comprobar	Firma che RustyOffice non sa verificare
+Firma válida	Firma valida
+Firma válida, pero no cubre todo el documento	Firma valida, ma non copre tutto il documento
+Firmado el {}	Firmato il {}
+Firmado por {}	Firmato da {}
+Firmado por {}: el documento se modificó después de firmarlo	Firmato da {}: il documento è stato modificato dopo la firma
+Firmado por {}: firma no válida	Firmato da {}: firma non valida
+Firmado por {}: firma válida	Firmato da {}: firma valida
+Firmado por {}: firma válida, certificado no comprobado	Firmato da {}: firma valida, certificato non verificato
+Firmado por {}: firma válida, pero parte del documento no está firmada	Firmato da {}: firma valida, ma parte del documento non è firmata
+Firmado por {}: la firma no se puede comprobar	Firmato da {}: la firma non può essere verificata
+Firmar	Firma
+Firmar digitalmente	Firma digitalmente
+Firmar digitalmente…	Firma digitalmente…
+Firmas digitales de «{}»	Firme digitali di «{}»
+Firmas digitales…	Firme digitali…
+Guarda los cambios antes de firmar el documento	Salva le modifiche prima di firmare il documento
+Guardar sin las firmas	Salva senza le firme
+La contraseña no es correcta	La password non è corretta
+La contraseña no se guarda. El documento se guarda firmado en su sitio.	La password non viene conservata. Il documento viene salvato firmato al suo posto.
+La pestaña ya no está abierta	La scheda non è più aperta
+Las firmas digitales del documento no se pueden leer	Le firme digitali del documento non possono essere lette
+No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta a la red para ello.	Non si verifica se un certificato è stato revocato: RustyOffice non si connette alla rete per farlo.
+No se ha firmado: {}	Non firmato: {}
+Para firmarlo: Archivo > Firmar digitalmente…	Per firmarlo: File > Firma digitalmente…
+RustyOffice no sabe leer ese certificado	RustyOffice non sa leggere quel certificato
+RustyOffice no sabe firmar este documento	RustyOffice non sa firmare questo documento
+Sin firmar: {}	Non firmato: {}
+Un documento con contraseña no se puede firmar todavía	Un documento protetto da password non può ancora essere firmato
+Y {} firmas más	E altre {} firme
+Ya se está firmando un documento	Un documento è già in corso di firma
+alguien sin nombre	qualcuno senza nome
+caducado	scaduto
+el documento está dañado	il documento è danneggiato
+el documento ha cambiado mientras se firmaba	il documento è cambiato mentre veniva firmato
+no se pueden quitar las firmas digitales	le firme digitali non possono essere rimosse
+Certificados PKCS #12	Certificati PKCS #12
+Elegir el certificado	Scegli il certificato

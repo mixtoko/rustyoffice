@@ -150,6 +150,9 @@ impl App {
         if let Some(o) = self.password_plain_copy(id, &path) {
             return o;
         }
+        if let Some(o) = self.signing_copy(id, &path) {
+            return o;
+        }
         let i = self.tabs.iter().position(|p| p.id == id)?;
         if i != self.current {
             self.choose(i);
@@ -215,6 +218,9 @@ impl App {
     }
     pub(super) fn write_to(&mut self, path: PathBuf) -> Option<WindowCommand> {
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        if self.signing_holds(&path) {
+            return None;
+        }
         let following = std::mem::replace(&mut self.following, After::Nothing);
         if self.lock_refuses(&path) || !self.load_editing() {
             return None;
@@ -262,6 +268,7 @@ impl App {
             let b;
             (b, lost) = super::tools::properties::for_saving(&path, &p.path, p.props.as_ref().map(|x| &x.0), ooxml)?;
             let b = super::modify::write(b, &mut wanted, &mut lost)?;
+            let b = super::signing::strip(b)?;
             let b = crate::encrypted::seal(key.as_ref(), b)?;
             ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
             Ok(true)

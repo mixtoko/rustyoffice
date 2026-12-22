@@ -3329,3 +3329,59 @@ Lata	Dose
 Octógono	Achteck
 Onda inversa	Umgekehrte Welle
 Sonrisa	Lächeln
+# Digital signatures
+Al guardarlo se quitan las firmas digitales	Beim Speichern werden die digitalen Signaturen entfernt
+Certificado de confianza: lo emite «{}», del sistema	Vertrauenswürdiges Zertifikat: ausgestellt unter „{}“ aus dem System
+Certificado no comprobado	Zertifikat nicht geprüft
+Certificado no comprobado: su autoridad no está entre las de confianza del sistema	Zertifikat nicht geprüft: seine Zertifizierungsstelle gehört nicht zu den vertrauenswürdigen des Systems
+Certificado no válido para firmar documentos	Zertifikat nicht gültig zum Signieren von Dokumenten
+Certificado no válido: caducado o aún no válido, él o su autoridad	Zertifikat nicht gültig: es oder seine Zertifizierungsstelle ist abgelaufen oder noch nicht gültig
+Certificado válido del {} al {}	Zertifikat gültig vom {} bis {}
+Certificado: {}	Zertifikat: {}
+Comentario: {}	Kommentar: {}
+El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	Die Datei hat sich geändert: Öffnen Sie sie erneut, bevor Sie sie signieren
+El certificado ha caducado o aún no es válido	Das Zertifikat ist abgelaufen oder noch nicht gültig
+El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	Das Dokument wurde seit dem Signieren geändert, die Signaturen wären nicht mehr gültig. Sie können es erneut signieren.
+El documento se modificó después de firmarlo	Das Dokument wurde nach dem Signieren geändert
+Emitido por {}	Ausgestellt von {}
+Ese archivo no es un certificado	Diese Datei ist kein Zertifikat
+Este documento no tiene firmas digitales	Dieses Dokument hat keine digitalen Signaturen
+Firma no válida	Ungültige Signatur
+Firma que RustyOffice no sabe comprobar	Eine Signatur, die RustyOffice nicht prüfen kann
+Firma válida	Gültige Signatur
+Firma válida, pero no cubre todo el documento	Gültige Signatur, die aber nicht das ganze Dokument abdeckt
+Firmado el {}	Signiert am {}
+Firmado por {}	Signiert von {}
+Firmado por {}: el documento se modificó después de firmarlo	Signiert von {}: Das Dokument wurde nach dem Signieren geändert
+Firmado por {}: firma no válida	Signiert von {}: ungültige Signatur
+Firmado por {}: firma válida	Signiert von {}: gültige Signatur
+Firmado por {}: firma válida, certificado no comprobado	Signiert von {}: gültige Signatur, Zertifikat nicht geprüft
+Firmado por {}: firma válida, pero parte del documento no está firmada	Signiert von {}: gültige Signatur, aber ein Teil des Dokuments ist nicht signiert
+Firmado por {}: la firma no se puede comprobar	Signiert von {}: Die Signatur kann nicht geprüft werden
+Firmar	Signieren
+Firmar digitalmente	Digital signieren
+Firmar digitalmente…	Digital signieren…
+Firmas digitales de «{}»	Digitale Signaturen von „{}“
+Firmas digitales…	Digitale Signaturen…
+Guarda los cambios antes de firmar el documento	Speichern Sie die Änderungen, bevor Sie das Dokument signieren
+Guardar sin las firmas	Ohne Signaturen speichern
+La contraseña no es correcta	Das Kennwort ist nicht korrekt
+La contraseña no se guarda. El documento se guarda firmado en su sitio.	Das Kennwort wird nicht gespeichert. Das Dokument wird signiert an seinem Ort gespeichert.
+La pestaña ya no está abierta	Der Tab ist nicht mehr geöffnet
+Las firmas digitales del documento no se pueden leer	Die digitalen Signaturen des Dokuments können nicht gelesen werden
+No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta a la red para ello.	Ob ein Zertifikat widerrufen wurde, wird nicht geprüft: RustyOffice verbindet sich dafür nicht mit dem Netzwerk.
+No se ha firmado: {}	Nicht signiert: {}
+Para firmarlo: Archivo > Firmar digitalmente…	Zum Signieren: Datei > Digital signieren…
+RustyOffice no sabe leer ese certificado	RustyOffice kann dieses Zertifikat nicht lesen
+RustyOffice no sabe firmar este documento	RustyOffice kann dieses Dokument nicht signieren
+Sin firmar: {}	Nicht signiert: {}
+Un documento con contraseña no se puede firmar todavía	Ein kennwortgeschütztes Dokument kann noch nicht signiert werden
+Y {} firmas más	Und {} weitere Signaturen
+Ya se está firmando un documento	Es wird bereits ein Dokument signiert
+alguien sin nombre	jemand ohne Namen
+caducado	abgelaufen
+el documento está dañado	das Dokument ist beschädigt
+el documento ha cambiado mientras se firmaba	das Dokument hat sich während des Signierens geändert
+no se pueden quitar las firmas digitales	die digitalen Signaturen können nicht entfernt werden
+Certificados PKCS #12	PKCS-#12-Zertifikate
+Elegir el certificado	Zertifikat auswählen

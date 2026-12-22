@@ -909,3 +909,19 @@ Sección nueva…	Nova seção…
 Ya hay una sección con ese nombre	Já existe uma seção com esse nome
 Este documento no se puede guardar como .{}. Formatos: {}	Este documento não pode ser salvo como .{}. Formatos: {}
 Libro electrónico EPUB	Livro eletrônico EPUB
+# Digital signatures
+Al guardarlo se quitan las firmas digitales	Ao salvá-lo, as assinaturas digitais são removidas
+Certificado no comprobado: su autoridad no está entre las de confianza del sistema	Certificado não verificado: sua autoridade não está entre as confiáveis do sistema
+Certificado no válido: caducado o aún no válido, él o su autoridad	Certificado não válido: ele ou sua autoridade expirou ou ainda não é válido
+El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	O arquivo foi alterado: abra-o novamente antes de assiná-lo
+El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	O documento foi alterado desde que foi assinado e as assinaturas deixariam de ser válidas. Você poderá assiná-lo novamente.
+Ese archivo no es un certificado	Esse arquivo não é um certificado
+Guarda los cambios antes de firmar el documento	Salve as alterações antes de assinar o documento
+Guardar sin las firmas	Salvar sem as assinaturas
+La contraseña no es correcta	A senha não está correta
+La contraseña no se guarda. El documento se guarda firmado en su sitio.	A senha não é guardada. O documento é salvo assinado no seu lugar.
+La pestaña ya no está abierta	A aba não está mais aberta
+No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta a la red para ello.	Não se verifica se algum certificado foi revogado: o RustyOffice não se conecta à rede para isso.
+Para firmarlo: Archivo > Firmar digitalmente…	Para assiná-lo: Arquivo > Assinar digitalmente…
+Un documento con contraseña no se puede firmar todavía	Um documento com senha ainda não pode ser assinado
+Ya se está firmando un documento	Um documento já está sendo assinado
