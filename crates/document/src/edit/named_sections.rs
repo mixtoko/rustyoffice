@@ -1,6 +1,7 @@
 //! Named sections: put around some paragraphs, renamed, protected, hidden and taken away. A
 //! section cut in parts by a change of page is several elements with the same name.
 use super::*;
+use std::collections::HashMap;
 use ooxml::named_section::{clean_name, hide_text};
 
 const INSIDE: &str = "el texto está en una sección protegida";
@@ -128,14 +129,18 @@ impl Editor {
             }
         });
     }
-    fn section_properties(&mut self, s: &NamedSection) -> Elem {
+    /// An identifier for a control larger than those there are.
+    fn free_control_id(&self) -> i64 {
         let mut max = 0;
         self.tree.root.walk(&mut |x| {
             if x.is("sdtPr") {
                 max = max.max(x.child("id").and_then(|i| i.attr("val")).and_then(|v| v.parse::<i64>().ok()).unwrap_or(0));
             }
         });
-        let id = u32::try_from(max + 1).unwrap_or(1).min(i32::MAX as u32);
+        max + 1
+    }
+    fn section_properties(&mut self, s: &NamedSection, id: i64) -> Elem {
+        let id = u32::try_from(id).unwrap_or(1).min(i32::MAX as u32);
         self.xml(&s.properties(id))
     }
 
@@ -201,7 +206,8 @@ impl Editor {
             let mut sdt = e.e("sdt", &[]);
             let mut content = e.e("sdtContent", &[]);
             content.children = new;
-            let p = e.section_properties(&s);
+            let own_id = e.free_control_id();
+            let p = e.section_properties(&s, own_id);
             sdt.children = vec![Child::E(p), Child::E(content)];
             e.number_new(&mut sdt);
             let mut v = vec![Child::E(sdt)];
@@ -210,6 +216,37 @@ impl Editor {
             e.subst(id, i, j - i + 1, v);
             e.near(sel.1, None)
         })
+    }
+
+    /// Puts what `f` makes of each part in its place. Those of the same container go in one change:
+    /// a file may have thousands, and each change goes through the whole document.
+    fn replace_parts(&mut self, parts: impl Iterator<Item = u32>, mut f: impl FnMut(&mut Self, Elem) -> R<Vec<Child>>) -> R<()> {
+        let mut left: Vec<u32> = parts.collect();
+        let mut pending: HashSet<u32> = left.iter().copied().collect();
+        // From the outside in: one that was inside another is found again where it is left.
+        left.reverse();
+        while let Some(id) = left.pop() {
+            if !pending.contains(&id) {
+                continue;
+            }
+            let root = self.root(id);
+            let path = root.path(id).ok_or("esa sección ya no está")?;
+            let parent = path.split_last().and_then(|(_, up)| root.at_path(up)).ok_or("esa sección ya no está")?;
+            let ours = |h: &Child| matches!(h, Child::E(x) if pending.contains(&x.id));
+            let (Some(i), Some(j)) = (parent.children.iter().position(ours), parent.children.iter().rposition(ours)) else { return Err("esa sección ya no está".into()) };
+            let (parent, old) = (parent.id, parent.children[i..=j].to_vec());
+            let n = old.len();
+            let mut new = Vec::with_capacity(n);
+            for h in old {
+                match h {
+                    Child::E(x) if pending.remove(&x.id) => new.extend(f(self, x)?),
+                    h => new.push(h),
+                }
+            }
+            self.pending.all = true;
+            self.subst(parent, i, n, new);
+        }
+        Ok(())
     }
 
     /// Renames, protects, hides or shows a section, all its parts at once.
@@ -223,19 +260,20 @@ impl Editor {
             return Ok(sel);
         }
         self.section_step(sel, |e| {
-            for (id, before) in parts {
-                let x = e.root(id).find(id).ok_or("esa sección ya no está")?;
-                let at = |k: &str| x.children.iter().position(|h| matches!(h, Child::E(y) if y.is(k)));
-                let (k, c) = (at("sdtPr").ok_or("esa sección ya no está")?, x.child("sdtContent").cloned());
-                let p = e.section_properties(&s);
-                e.pending.all = true;
-                e.subst(id, k, 1, vec![Child::E(p)]);
-                if let Some(mut c) = c.filter(|_| before.hidden != s.hidden) {
-                    c.elems_mut().for_each(|x| hide_text(x, s.hidden));
-                    e.number_new(&mut c);
-                    e.subst(c.id, 0, c.children.len(), std::mem::take(&mut c.children));
+            let hidden: HashMap<u32, bool> = parts.iter().map(|(id, before)| (*id, before.hidden)).collect();
+            let mut id = e.free_control_id();
+            e.replace_parts(parts.iter().map(|x| x.0), |e, mut x| {
+                let k = x.children.iter().position(|h| matches!(h, Child::E(y) if y.is("sdtPr"))).ok_or("esa sección ya no está")?;
+                x.children[k] = Child::E(e.section_properties(&s, id));
+                id += 1;
+                if hidden.get(&x.id) != Some(&s.hidden) {
+                    if let Some(c) = x.child_mut("sdtContent") {
+                        c.elems_mut().for_each(|x| hide_text(x, s.hidden));
+                        e.number_new(c);
+                    }
                 }
-            }
+                Ok(vec![Child::E(x)])
+            })?;
             e.pending.all = true;
             e.near(sel.1, None)
         })
@@ -248,15 +286,14 @@ impl Editor {
             return Err("esa sección ya no está".into());
         }
         self.section_step(sel, |e| {
-            for (id, hidden) in parts {
-                let (parent, i, x) = e.place(id)?;
-                let mut v = x.child("sdtContent").map(|c| c.children.clone()).unwrap_or_default();
-                if hidden {
+            let hidden: HashMap<u32, bool> = parts.iter().copied().collect();
+            e.replace_parts(parts.iter().map(|x| x.0), |_, mut x| {
+                let mut v = x.child_mut("sdtContent").map(|c| std::mem::take(&mut c.children)).unwrap_or_default();
+                if hidden.get(&x.id) == Some(&true) {
                     v.iter_mut().for_each(|h| if let Child::E(x) = h { hide_text(x, false) });
                 }
-                e.pending.all = true;
-                e.subst(parent, i, 1, v);
-            }
+                Ok(v)
+            })?;
             e.near(sel.1, None)
         })
     }

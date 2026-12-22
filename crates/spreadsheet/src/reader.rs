@@ -772,7 +772,9 @@ pub(crate) fn auto_height(styles: &Styles, texts: &SharedStrings, h: &Sheet, c: 
                 long * sin.abs() + n * pitch * cos + 4.
             }
         }
-        .clamp(line, 546.);
+        // The tallest row there is, also for letters that do not fit in one.
+        .max(line)
+        .min(546.);
     }
     let room = ((width as f32 - 4.) / em).max(0.5);
     let lines: u32 = s.lines().take(100).map(|l| wrapped(l, room)).sum();
@@ -994,12 +996,13 @@ impl Workbook {
         let mut retry: Vec<(usize, u32, u32)> = vec![];
         let mut order: Vec<usize> = (0..parts.len()).collect();
         order.swap(0, l.active);
+        let mut repeats = ooxml::Repeats::default();
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
             let rd = ReadState { e: &l.styles, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default() };
-            let r = rd.sheet(q, part, &mut h);
+            let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h) };
             h.truncated = r.is_err();
             match r {
                 Ok(()) => {}
