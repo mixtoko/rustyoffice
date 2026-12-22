@@ -162,7 +162,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     s.part("ppt/tableStyles.xml", Some("application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"), &format!("{HEADER}<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}\"/>"))?;
     let mut default = Xml::default();
     if let Some(master_def) = p.masters.first() {
-        level_style(&mut default, "a:lvl1pPr", &master_def.other);
+        level_style(&mut default, "a:lvl1pPr", &master_def.other, &mut Ctx::new(Rels::default(), &[]));
     }
     for (i, f) in p.fonts.iter().enumerate() {
         s.binary(&format!("ppt/fonts/font{}.fntdata", i + 1), &fontfile::to_eot(&f.data, &f.family, f.bold, f.italic))?;
@@ -231,10 +231,12 @@ struct Ctx<'m> {
     slides: usize,
     /// Colours of the theme of the slide.
     theme: Theme,
+    /// Size of what the next fill is for.
+    area: Option<[Emu; 2]>,
 }
 impl Ctx<'_> {
     fn new<'m>(rels: Rels, media: &'m [String]) -> Ctx<'m> {
-        Ctx { rels, media, id: 1, ids: HashMap::new(), used: Default::default(), slides: 0, theme: Default::default() }
+        Ctx { rels, media, id: 1, ids: HashMap::new(), used: Default::default(), slides: 0, theme: Default::default(), area: None }
     }
     fn next(&mut self) -> String {
         self.id += 1;
@@ -329,13 +331,13 @@ fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
     }
     x.raw("</p:spTree></p:cSld><p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/>");
     let _ = write!(x.0, "<p:sldLayoutIdLst>{list}</p:sldLayoutIdLst><p:txStyles><p:titleStyle>");
-    level_style(&mut x, "a:lvl1pPr", &master_def.title);
+    level_style(&mut x, "a:lvl1pPr", &master_def.title, ctx);
     x.raw("</p:titleStyle><p:bodyStyle>");
     for (i, n) in master_def.body.iter().enumerate().take(9) {
-        level_style(&mut x, &format!("a:lvl{}pPr", i + 1), n);
+        level_style(&mut x, &format!("a:lvl{}pPr", i + 1), n, ctx);
     }
     x.raw("</p:bodyStyle><p:otherStyle>");
-    level_style(&mut x, "a:lvl1pPr", &master_def.other);
+    level_style(&mut x, "a:lvl1pPr", &master_def.other, ctx);
     x.raw("</p:otherStyle></p:txStyles></p:sldMaster>");
     x.0
 }
@@ -381,7 +383,7 @@ fn layout(master_def: &Master, kind: &str, name: &str, p: &Pres) -> String {
                 n.indent = Some(0);
             }
             n.align.get_or_insert(Align::Center);
-            level_style(&mut x, "a:lvl1pPr", &n);
+            level_style(&mut x, "a:lvl1pPr", &n, &mut ctx);
             x.raw("</a:lstStyle><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody></p:sp>");
         }
         "obj" => {
@@ -546,6 +548,12 @@ fn srgb(x: &mut Xml, c: &Color) {
     }
 }
 
+/// A picture as a fill; `area` is the size of what it fills.
+fn blip_fill(rid: &str, tile: Option<&Tile>, alpha: f32, area: Option<[Emu; 2]>) -> String {
+    let see = if alpha < 0.999 { format!("<a:alphaModFix amt=\"{}\"/>", (alpha.max(0.) * 100_000.).round()) } else { String::new() };
+    format!("<a:blipFill rotWithShape=\"1\"><a:blip r:embed=\"{rid}\">{see}</a:blip>{}</a:blipFill>", super::pictures::to_pptx(tile, area))
+}
+
 fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
     match f {
         Fill::Nothing => x.raw("<a:noFill/>"),
@@ -577,9 +585,9 @@ fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
             srgb(x, &h.background.unwrap_or(Color { rgb: 0xFFFFFF, alpha: 0. }));
             x.raw("</a:bgClr></a:pattFill>");
         }
-        Fill::Image { middle, tile } => {
+        Fill::Image { middle, tile, alpha } => {
             let r = ctx.image(*middle);
-            let _ = write!(x.0, "<a:blipFill rotWithShape=\"1\"><a:blip r:embed=\"{r}\"/>{}</a:blipFill>", if *tile { "<a:tile tx=\"0\" ty=\"0\" sx=\"100000\" sy=\"100000\" flip=\"none\" algn=\"tl\"/>" } else { "<a:stretch><a:fillRect/></a:stretch>" });
+            x.raw(&blip_fill(&r, tile.as_ref(), *alpha, ctx.area.take()));
         }
     }
 }
@@ -712,6 +720,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             position(x);
             x.raw(&super::look::pptx_outline(&f.look));
             if let Some(r) = &f.fill {
+                ctx.area = Some([f.bbox.w, f.bbox.h]);
                 fill(x, r, ctx);
             }
             if let Some(l) = &f.line {
@@ -778,6 +787,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                 }
             } else {
                 if let Some(r) = &f.fill {
+                    ctx.area = Some([f.bbox.w, f.bbox.h]);
                     fill(x, r, ctx);
                 }
                 if let Some(l) = &f.line {
@@ -881,7 +891,7 @@ fn space(x: &mut Xml, k: &str, e: &Space) {
 }
 
 /// Paragraph properties (`a:pPr` or `a:lvlNpPr`) with their default font.
-fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, def: Option<&Char>, ctx: Option<&mut Ctx>) {
+fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, def: Option<&Char>, letters: Option<f32>, mut ctx: Option<&mut Ctx>) {
     let mut a = String::new();
     if p.level > 0 && tag == "a:pPr" {
         let _ = write!(a, " lvl=\"{}\"", p.level.min(8));
@@ -929,6 +939,14 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, def: Option<&Char>, ctx: Option<&m
             }
             let _ = write!(x.0, "<a:buChar char=\"{}\"/>", super::dom::xml_escape(&office_char(c)));
         }
+        Some(b @ Bullet::Image { middle, .. }) => {
+            if let Some(ctx) = ctx.as_deref_mut().filter(|c| c.media.get(*middle).is_some()) {
+                let r = ctx.image(*middle);
+                x.raw(&super::pictures::bullet_pptx(b, letters, p, &r));
+            } else {
+                x.raw("<a:buChar char=\"•\"/>");
+            }
+        }
         Some(Bullet::Num { kind, start }) => {
             let begin = if *start > 1 { format!(" startAt=\"{start}\"") } else { String::new() };
             let _ = write!(x.0, "<a:buAutoNum type=\"{}\"{begin}/>", super::dom::xml_escape(kind));
@@ -955,8 +973,8 @@ fn office_char(c: &str) -> String {
     }
 }
 
-fn level_style(x: &mut Xml, tag: &str, n: &Level) {
-    ppr(x, tag, n, Some(&n.end), None);
+fn level_style(x: &mut Xml, tag: &str, n: &Level, ctx: &mut Ctx) {
+    ppr(x, tag, n, Some(&n.end), n.end.size, Some(ctx));
 }
 
 fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
@@ -1020,7 +1038,8 @@ fn paragraph(x: &mut Xml, p: &Paragraph, ctx: &mut Ctx) {
     let empty = Paragraph { level: p.level, ..Default::default() };
     let pp = Paragraph { runs: vec![], end: Char::default(), ..p.clone() };
     if pp != empty || p.level > 0 {
-        ppr(x, "a:pPr", &pp, None, None);
+        let letters = p.runs.iter().find_map(|r| if let Run::Text(_, c) = r { c.size } else { None }).or(p.end.size);
+        ppr(x, "a:pPr", &pp, None, letters, Some(ctx));
     }
     for t in &p.runs {
         match t {

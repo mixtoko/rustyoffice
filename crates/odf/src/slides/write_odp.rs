@@ -119,13 +119,14 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     let mut media = vec![];
     let mut manifest = String::new();
     let mut sizes = HashMap::new();
+    let bullets = super::pictures::bullets(p);
     let clipped: Vec<usize> = every(p).filter_map(|f| match &f.kind {
         Kind::Image { middle, clip } if clip.iter().any(|v| *v != 0.) => Some(*middle),
         _ => None,
     }).collect();
     for (i, m) in p.media.iter().enumerate() {
         let n = m.name.as_ref().map_or_else(|| format!("Pictures/imagen{}.{}", i + 1, m.ext), |n| super::media::sound_path(i + 1, n));
-        if clipped.contains(&i) {
+        if clipped.contains(&i) || bullets.contains(&i) {
             if let Some(t) = z.natural_size(&m.origin) {
                 sizes.insert(i, t);
             }
@@ -587,13 +588,14 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
             }
             s
         }
-        Fill::Image { middle, tile } => {
+        Fill::Image { middle, tile, alpha } => {
             let Some(h) = ctx.media.get(*middle) else { return " draw:fill=\"none\"".into() };
             let n = format!("Imagen{}", middle + 1);
             if !ctx.com.images.iter().any(|x| x.0 == n) {
                 ctx.com.images.push((n.clone(), h.clone()));
             }
-            format!(" draw:fill=\"bitmap\" draw:fill-image-name=\"{n}\" style:repeat=\"{}\"", if *tile { "repeat" } else { "stretch" })
+            let see = if *alpha < 0.999 { format!(" draw:opacity=\"{}%\"", (alpha.max(0.) * 100.).round()) } else { String::new() };
+            format!(" draw:fill=\"bitmap\" draw:fill-image-name=\"{n}\"{see}{}", super::pictures::to_odf(tile.as_ref()))
         }
     }
 }
@@ -776,6 +778,12 @@ fn list_level(k: usize, n: &Paragraph, v: Option<&Bullet>, ctx: &mut Ctx) -> Str
                 tp = " style:use-window-font-color=\"true\"".into();
             }
             format!("<text:list-level-style-number text:level=\"{level}\" style:num-format=\"{f}\" style:num-prefix=\"{pre}\" style:num-suffix=\"{suf}\" text:start-value=\"{start}\">{props}<style:text-properties{tp} fo:font-size=\"100%\"/></text:list-level-style-number>")
+        }
+        Some(Bullet::Image { middle, height, size }) if ctx.media.get(*middle).is_some() => {
+            let h = xml_escape(&ctx.media[*middle]);
+            let size = super::pictures::bullet_odf(*height, *size, n.end.size, ctx.sizes.get(middle).copied());
+            let props = props.replacen("/>", &format!("{size}/>"), 1);
+            format!("<text:list-level-style-image text:level=\"{level}\" xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\">{props}</text:list-level-style-image>")
         }
         Some(Bullet::CharProps { c, font, color, size }) => {
             let mut tp = String::new();
@@ -1298,7 +1306,7 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
         }).unwrap_or_default();
         let base = levels.get(p.level as usize).cloned().flatten();
         let bullet = p.bullet.clone().or_else(|| base.as_ref().and_then(|b| b.bullet.clone()));
-        let in_list = if body { !matches!(bullet, Some(Bullet::Nothing)) || p.level > 0 } else { matches!(bullet, Some(Bullet::CharProps { .. } | Bullet::Num { .. })) };
+        let in_list = if body { !matches!(bullet, Some(Bullet::Nothing)) || p.level > 0 } else { matches!(bullet, Some(Bullet::CharProps { .. } | Bullet::Num { .. } | Bullet::Image { .. })) };
         // Own list style if the bullet or its margins are not the master's.
         // LibreOffice does not inherit the list from the presentation style properly: each list carries its own.
         let own = in_list;
@@ -1306,7 +1314,7 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
             let mut lvl = String::new();
             for k in 0..=(p.level as usize) {
                 let b = levels.get(k).cloned().flatten().unwrap_or_default();
-                let n = if k == p.level as usize { Paragraph { margin_left: p.margin_left.or(b.margin_left), indent: p.indent.or(b.indent), end: Char { color: None, ..Default::default() }, ..Default::default() } } else { b.clone() };
+                let n = if k == p.level as usize { Paragraph { margin_left: p.margin_left.or(b.margin_left), indent: p.indent.or(b.indent), end: Char { color: None, size: p.runs.iter().find_map(|r| if let Run::Text(_, c) = r { c.size } else { None }).or(p.end.size).or(b.end.size), ..Default::default() }, ..Default::default() } } else { b.clone() };
                 let vk = if k == p.level as usize { bullet.clone() } else { b.bullet.clone() };
                 lvl += &list_level(k, &n, vk.as_ref().filter(|v| **v != Bullet::Nothing), ctx);
             }

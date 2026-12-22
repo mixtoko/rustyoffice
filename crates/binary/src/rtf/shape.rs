@@ -12,7 +12,8 @@ const MAX_PROPS: usize = 256;
 const MAX_VALUE: usize = 1 << 20;
 
 /// Properties with a number, and theirs in OfficeArt.
-const NUMBERS: [(&str, u16); 58] = [
+const NUMBERS: [(&str, u16); 60] = [
+    ("pictureContrast", 0x108), ("pictureBrightness", 0x109),
     ("rotation", 4), ("dxTextLeft", 0x81), ("dyTextTop", 0x82), ("dxTextRight", 0x83), ("dyTextBottom", 0x84), ("WrapText", 0x85), ("anchorText", 0x87), ("txflTextFlow", 0x88),
     ("cropFromTop", 0x100), ("cropFromBottom", 0x101), ("cropFromLeft", 0x102), ("cropFromRight", 0x103),
     ("geoLeft", 0x140), ("geoTop", 0x141), ("geoRight", 0x142), ("geoBottom", 0x143),
@@ -159,6 +160,12 @@ impl Reader<'_> {
     /// The end of a shape, already out of its group of braces.
     pub(super) fn end_shape(&mut self) {
         let Some(mut s) = self.shapes.pop() else { return };
+        if self.extra_data.in_background {
+            if let Some(c) = s.number(0x181).filter(|_| self.shapes.is_empty()) {
+                self.extra_data.background = Some(((c & 255) << 16 | c & 0xFF00 | c >> 16 & 255) as u32);
+            }
+            return;
+        }
         // Inside a group, in the units of the group.
         if let Some(g) = self.shapes.last().filter(|g| g.group) {
             let place = s.four(INSIDE).unwrap_or(s.rect);
@@ -175,7 +182,7 @@ impl Reader<'_> {
         if self.story().kind == StoryKind::TextBox {
             if let Some((id, _, w, h)) = s.picture {
                 let n = self.media.len();
-                self.push_run(self.state.chars, |o| o.push_str(&output::drawing(n, &id, w, h)));
+                self.push_run(self.state.chars, |o| o.push_str(&output::drawing(n, &id, w, h, "", "", "")));
             }
             if let Some(t) = s.text {
                 self.story().after.push_str(&t);
@@ -197,6 +204,11 @@ impl Reader<'_> {
         if kind == 202 && s.text.is_none() {
             // A picture that is not here.
             return;
+        }
+        let words = |id: u16| s.props.iter().rev().find(|p| p.0 == id).map(|p| utf16(&p.2)).unwrap_or_default();
+        if kind == 136 && s.text.is_none() && !words(0xC0).trim_end_matches('\0').is_empty() && self.stories.len() < 3 {
+            let x = label(&s, self.shape_count, &props, words(0xC0).trim_end_matches('\0'), words(0xC5).trim_end_matches('\0'), words(0x380).contains("WaterMark"));
+            return self.element(&x);
         }
         let flags = props.get(FLIP).map_or(0, |_| [0x40, 0x80].into_iter().filter(|b| props.flag(FLIP, *b) == Some(true)).sum());
         let shape = art::Shape { kind, flags, props, ..Default::default() };
@@ -227,6 +239,40 @@ impl Reader<'_> {
         self.flush_text();
         self.push_run(self.state.chars, |x| x.push_str(&o));
     }
+}
+
+fn utf16(b: &[u8]) -> String {
+    String::from_utf16_lossy(&b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>())
+}
+
+/// Text that is a shape, as Word keeps it.
+fn label(s: &Shp, n: usize, props: &Props, text: &str, font: &str, watermark: bool) -> String {
+    let (w, h) = ((s.rect[2] - s.rect[0]).max(20) as f64 / 20., (s.rect[3] - s.rect[1]).max(20) as f64 / 20.);
+    let (degrees, swapped) = art::turned(props.get(4));
+    let (w, h, x, y) = if swapped { (h, w, (w - h) / 2., (h - w) / 2.) } else { (w, h, 0., 0.) };
+    let mut style = format!("position:absolute;width:{w:.1}pt;height:{h:.1}pt");
+    if degrees > 0.01 {
+        let _ = write!(style, ";rotation:{degrees:.2}");
+    }
+    let from = |id, usual: u16| s.number(id).unwrap_or((s.flags >> usual & 3) as i64).clamp(0, 3) as usize;
+    let sides = [("horizontal", "left", ["margin", "page", "text", "char"][from(0x390, 1)], ["left", "center", "right"], s.number(0x38F), s.rect[0] as f64 / 20. + x), ("vertical", "top", ["margin", "page", "text", "line"][from(0x392, 3)], ["top", "center", "bottom"], s.number(0x391), s.rect[1] as f64 / 20. + y)];
+    for (axis, side, rel, names, align, at) in sides {
+        let _ = match align.and_then(|a| names.get((a as usize).wrapping_sub(1))) {
+            Some(a) => write!(style, ";mso-position-{axis}:{a}"),
+            None => write!(style, ";margin-{side}:{at:.1}pt"),
+        };
+        let _ = write!(style, ";mso-position-{axis}-relative:{rel}");
+    }
+    if props.flag(0x3BF, 0x20).unwrap_or(s.flags & 0x4000 != 0) {
+        style.push_str(";z-index:-251657216");
+    }
+    let color = s.number(0x181).unwrap_or(0xFF_FFFF);
+    let opacity = s.number(0x182).map_or(1., |v| v as f64 / 65_536.).clamp(0., 1.);
+    let mut o = format!("<w:pict><v:shape id=\"{}{n}\" type=\"#_x0000_t136\" style=\"{style}\" o:allowincell=\"f\" fillcolor=\"#{:02X}{:02X}{:02X}\" stroked=\"f\"><v:fill opacity=\"{opacity:.2}\"/><v:textpath on=\"t\" style=\"font-family:&quot;", if watermark { "PowerPlusWaterMarkObject" } else { "Label" }, color & 255, color >> 8 & 255, color >> 16 & 255);
+    xml_escape(&mut o, font);
+    o.push_str("&quot;;font-size:1pt\" string=\"");
+    xml_escape(&mut o, text);
+    o + "\"/></v:shape></w:pict>"
 }
 
 /// A place in the units of a group, in twips.

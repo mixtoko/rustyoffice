@@ -513,6 +513,9 @@ impl Runner {
         let _ = layout::layout(&d, &mut self.fonts);
         // What saving an edited copy does with it.
         let _ = odf::text::from_docx(b);
+        if let Ok(r) = odf::text::to_rtf(b, &mut |_, _| None) {
+            let _ = binary::rtf::to_docx(&r.bytes);
+        }
         if !d.named_sections.is_empty() {
             if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {
                 // Shown, each one can be taken away, and what is left is still read.
