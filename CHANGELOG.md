@@ -4,6 +4,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### RustyCalc
+- Function names, errors, and the labels of subtotals and pivot tables in Galician, Basque, Dutch and Polish, as LibreOffice shows them.
+- Slicer settings (Data > Slicer Settings, or a double click): title, columns, button height, order, values without data and 14 styles.
+- Filter buttons no longer cover the titles of their columns, undo also takes back the column that widened by itself, and
+  both axes of scatter and bubble charts write their numbers with the format of the cells.
 ### RustyDraw
 - Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
   with the real size of every page instead of the largest one for all.

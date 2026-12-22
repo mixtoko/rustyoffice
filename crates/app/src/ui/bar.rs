@@ -481,7 +481,10 @@ impl App {
                     let (x, mut yy) = (x + k as f32 * w, y + 4.);
                     for (i, q) in group.iter().enumerate() {
                         let Some(a) = q.order else {
-                            o.push(Command::Rect { x: x + 8., y: yy + 4., w: w - 16., h: 1. / self.e, color: t.line });
+                            // At the edge of a column it would part nothing.
+                            if i > 0 && i + 1 < group.len() {
+                                o.push(Command::Rect { x: x + 8., y: yy + 4., w: w - 16., h: 1. / self.e, color: t.line });
+                            }
                             yy += 9.;
                             continue;
                         };

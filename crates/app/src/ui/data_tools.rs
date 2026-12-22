@@ -42,6 +42,8 @@ pub(super) enum Tool {
     ClearSlicer(u16),
     /// Its buttons, a view up or down.
     ScrollSlicer(u16, bool),
+    /// The settings of the slicer that is chosen.
+    SlicerSettings,
 }
 /// The menus.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -138,6 +140,7 @@ impl App {
             "table-design" => Tool::Table(1),
             "pivot-chart" => Tool::Table(3),
             "slicers" => Tool::Slicers,
+            "slicer-settings" => Tool::SlicerSettings,
             "compute-menu" => Tool::Menu(Group::Compute),
             _ => return,
         };
@@ -180,6 +183,7 @@ impl App {
             Tool::Slicers => self.open_slicers(),
             Tool::Slicer(n, k) => self.slicer_click(n as usize, k as usize),
             Tool::ClearSlicer(n) => self.clear_slicer(n as usize),
+            Tool::SlicerSettings => self.open_slicer_settings(),
             Tool::ScrollSlicer(n, down) => {
                 if let Some(v) = self.sheet_view() {
                     v.scroll_slicer(n as usize, if down { 1 } else { -1 }, true);
