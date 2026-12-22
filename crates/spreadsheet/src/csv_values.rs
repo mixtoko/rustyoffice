@@ -198,6 +198,13 @@ pub(crate) fn plain_figure(b: &[u8], mark: u8, sep: u8) -> Option<(f64, Look, us
     let look = Look::Number { decimals: if general { 0 } else { decimals as u8 }, grouped: false, with: With::Nothing };
     Some((if neg { -v } else { v }, look, i))
 }
+/// The same as `value`, sooner for what is only digits.
+pub(crate) fn value_of(t: &str, mark: u8) -> Option<(f64, Look)> {
+    match plain_figure(t.as_bytes(), mark, b'\n') {
+        Some((v, look, len)) if len == t.len() => Some((v, look)),
+        _ => value(t, mark),
+    }
+}
 /// Digits with their decimals, and thousands if they are grouped as they should.
 fn figure(t: &str, mark: u8) -> Option<(f64, u8, bool)> {
     let (int, dec) = match t.split_once(mark as char) {
@@ -291,8 +298,18 @@ pub(crate) fn decimal_mark(s: &str, sep: u8) -> u8 {
 
 /// Whether each style shows its figures as a look does, already compared.
 #[derive(Default)]
-pub(crate) struct Formats(Vec<(u16, Look, bool)>);
+pub(crate) struct Formats(Vec<(u16, Look, bool)>, Vec<(u16, bool)>);
 impl Formats {
+    /// Whether a style shows its texts as they are.
+    fn texts(&mut self, l: &Workbook, style: u16) -> bool {
+        if let Some(x) = self.1.iter().rfind(|x| x.0 == style) {
+            return x.1;
+        }
+        let k = l.styles.format(style);
+        let r = k.is_general() || k.is_text();
+        self.1.push((style, r));
+        r
+    }
     fn alike(&mut self, l: &Workbook, style: u16, look: Look) -> bool {
         if let Some(x) = self.0.iter().rfind(|x| x.0 == style && x.1 == look) {
             return x.2;
@@ -308,11 +325,12 @@ pub(crate) fn same(l: &Workbook, h: &Sheet, f: u32, x: Option<&Cell>, t: &str, m
         None => t.is_empty(),
         Some(x) => match x.kind {
             Kind::Blank => t.is_empty(),
-            Kind::Num => value(t, mark).is_some_and(|v| {
+            Kind::Num => value_of(t, mark).is_some_and(|v| {
                 // Below a thousand there is nothing to group.
                 let twin = || v.1.grouped().filter(|_| v.0.abs() < 1000.);
                 v.0 == f64::from_bits(x.datum) && (formats.alike(l, x.style, v.1) || twin().is_some_and(|g| formats.alike(l, x.style, g)))
             }),
+            Kind::Inline | Kind::SharedStr if formats.texts(l, x.style) && l.raw(h, x) == t => true,
             _ => l.visible(h, f, x.col as u32) == t,
         },
     }

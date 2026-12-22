@@ -1111,7 +1111,6 @@ Las hojas se guardarán así como CSV	I fogli verranno salvati come CSV così
 No hay nada que leer con estas opciones	Non c'è niente da leggere con queste opzioni
 Opciones al guardar como CSV	Opzioni di salvataggio CSV
 Otro	Altro
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Fai clic sull'intestazione di una colonna, o premi Spazio, per cambiarne il tipo. ← → selezionano una colonna.
 Separador:	Separatore:
 Simples '	Singole '
 Tabulador	Tabulazione
@@ -4082,6 +4081,22 @@ Título del eje vertical	Titolo dell’asse verticale
 1 fórmula	1 formula
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La presentazione avvia da sola troppi video o suoni: fai clic su quelli mancanti
 RustyOffice no ejecuta macros: este botón no hace nada	RustyOffice non esegue macro: questo pulsante non fa nulla
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	Trascinando una cella con uno di essi si scrivono i successivi.
+Ancho fijo	Larghezza fissa
+Buscar en todas las hojas (Alt+S)	Cerca in tutti i fogli (Alt+S)
+Columnas en las letras:	Colonne alle lettere:
+Editar las listas…	Modifica elenchi…
+Hojas	Fogli
+Listas para rellenar	Elenchi di riempimento
+Los días y los meses ya están. También sirven para ordenar.	Giorni e mesi ci sono già. Servono anche per ordinare.
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Fai clic sul titolo di una colonna per sceglierne il tipo. Con la tastiera, ← → e Spazio.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Fai clic tra due lettere per aggiungere o togliere una colonna, e sul titolo per sceglierne il tipo.
+Una lista en cada línea, con sus textos separados por comas:	Un elenco per riga, con i testi separati da virgole:
+Una lista necesita al menos dos textos: {}	Un elenco richiede almeno due testi: {}
+Estándar	Standard
+Fecha (AMD)	Data (AMG)
+Fecha (DMA)	Data (GMA)
+Fecha (MDA)	Data (MGA)
 ese archivo está abierto en otra ventana	il file è aperto in un'altra finestra
 Láser	Laser
 ✓ Láser	✓ Laser

@@ -12,6 +12,7 @@ pub mod theme;
 pub mod paper;
 pub mod header_pictures;
 pub mod form_controls;
+pub mod shared_parts;
 pub mod picture;
 pub mod properties;
 pub mod regional;
@@ -25,6 +26,7 @@ mod pack;
 mod text_language;
 pub mod drawing_scale;
 pub mod groups;
+pub mod untyped;
 pub use text_language::{in_text_language, set_text_language, text_language};
 
 use std::collections::HashMap;

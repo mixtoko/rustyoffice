@@ -1,5 +1,6 @@
 //! Drop caps, hyphenation, line numbering and unequal columns as Word stores them.
 use crate::styles::twips;
+use crate::{Place, RelativeTo, Wrap};
 use ooxml::xml::Node;
 
 /// A drop cap. As in Word, it is a paragraph of its own (a frame with `w:dropCap`) that holds
@@ -24,6 +25,61 @@ pub fn drop_cap(frame: &Node) -> Option<DropCap> {
     let lines = frame.num::<u8>("lines").unwrap_or(3).clamp(1, 10);
     let distance = twips(frame, "hSpace").unwrap_or(0.).clamp(0., 200.);
     Some(DropCap { lines, distance, margin })
+}
+
+/// A frame of Word (`w:framePr`): where it goes, against what, and how big it is, in points.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Frame {
+    pub h: (RelativeTo, Place),
+    pub v: (RelativeTo, Place),
+    /// None is as wide as its text.
+    pub width: Option<f32>,
+    /// At least, or exactly.
+    pub height: f32,
+    pub exact: bool,
+    /// At its sides, and above and below.
+    pub distance: [f32; 2],
+    pub fitting: Wrap,
+}
+impl Frame {
+    /// Its height on the page is that of the text it is in.
+    pub fn with_text(&self) -> bool {
+        self.v.0 == RelativeTo::Text
+    }
+}
+/// A `w:framePr` that is not a drop cap.
+pub fn frame(x: &Node) -> Option<Frame> {
+    if !matches!(x.attr("dropCap"), None | Some("none")) {
+        return None;
+    }
+    let size = |k: &str| twips(x, k).filter(|v| v.is_finite()).map(|v| v.clamp(-4000., 4000.));
+    // Without saying it, the column and the margin.
+    let against = |k: &str, or: RelativeTo| match x.attr(k) {
+        Some("page") => RelativeTo::Page,
+        Some("margin") => RelativeTo::Margin,
+        Some("text") => RelativeTo::Text,
+        _ => or,
+    };
+    let aligned = |k: &str| match x.attr(k)? {
+        "left" | "inside" | "top" => Some(Place::Aligned(0.)),
+        "center" => Some(Place::Aligned(0.5)),
+        "right" | "outside" | "bottom" => Some(Place::Aligned(1.)),
+        _ => None,
+    };
+    let inline = x.attr("yAlign") == Some("inline");
+    let h = (against("hAnchor", RelativeTo::Text), aligned("xAlign").unwrap_or(Place::Offset(size("x").unwrap_or(0.))));
+    let v = (if inline { RelativeTo::Text } else { against("vAnchor", RelativeTo::Margin) }, aligned("yAlign").unwrap_or(Place::Offset(if inline { 0. } else { size("y").unwrap_or(0.) })));
+    // A paragraph has no height to be aligned in.
+    let v = if v.0 == RelativeTo::Text && matches!(v.1, Place::Aligned(_)) { (v.0, Place::Offset(0.)) } else { v };
+    Some(Frame {
+        h,
+        v,
+        width: size("w").filter(|w| *w > 0.),
+        height: size("h").unwrap_or(0.).max(0.),
+        exact: x.attr("hRule") == Some("exact") && size("h").is_some_and(|h| h > 0.),
+        distance: [size("hSpace").unwrap_or(0.).clamp(0., 200.), size("vSpace").unwrap_or(0.).clamp(0., 200.)],
+        fitting: if matches!(x.attr("wrap"), Some("none" | "notBeside")) { Wrap::TopAndBottom } else { Wrap::Square },
+    })
 }
 
 /// How words are hyphenated (`w:settings`, ODF paragraph and text properties).
@@ -128,6 +184,11 @@ mod tests {
         let d = drop_cap(&node(r#"<w:framePr w:dropCap="drop" w:lines="2" w:hSpace="144" w:wrap="around"/>"#)).unwrap();
         assert_eq!(d, DropCap { lines: 2, distance: 7.2, margin: false });
         assert!(drop_cap(&node(r#"<w:framePr w:w="2000" w:wrap="around"/>"#)).is_none());
+        assert!(frame(&node(r#"<w:framePr w:dropCap="drop" w:lines="2"/>"#)).is_none());
+        let f = frame(&node(r#"<w:framePr w:w="7920" w:h="1980" w:hRule="exact" w:hSpace="180" w:wrap="auto" w:hAnchor="page" w:xAlign="center" w:yAlign="bottom"/>"#)).unwrap();
+        assert_eq!((f.h, f.v, f.width, f.exact), ((RelativeTo::Page, Place::Aligned(0.5)), (RelativeTo::Margin, Place::Aligned(1.)), Some(396.), true));
+        let f = frame(&node(r#"<w:framePr w:w="-5" w:h="NaN" w:hRule="exact" w:x="99999999999" w:y="inf" w:vAnchor="text" w:hSpace="-9"/>"#)).unwrap();
+        assert_eq!((f.h.1, f.v.1, f.width, f.height, f.exact, f.distance[0]), (Place::Offset(3000.), Place::Offset(0.), None, 0., false, 0.));
         let l = line_numbers(&node(r#"<w:lnNumType w:countBy="5" w:restart="continuous" w:distance="360"/>"#)).unwrap();
         assert_eq!(l, LineNumbers { count_by: 5, start: 1, distance: 18., restart: LineRestart::Continuous });
         assert!(line_numbers(&node(r#"<w:lnNumType w:restart="continuous"/>"#)).is_none());

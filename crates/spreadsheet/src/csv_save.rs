@@ -2,7 +2,7 @@
 //! wherever it is now, and the fields that still say the same keep their own letters. A wrong pair
 //! only costs those letters: what is written always is what the cell holds.
 use crate::csv::{encode_char, Code, Origin};
-use crate::csv_values::{same, shown, value, Formats};
+use crate::csv_values::{same, shown, value_of, Formats};
 use crate::{Kind, Sheet, Workbook};
 use std::collections::HashMap;
 
@@ -101,16 +101,28 @@ struct Writer<'a> {
     /// Rows and columns with something now.
     rows: usize,
     cols: usize,
+    /// The lines that say what the row of their number does, each field in its column.
+    kept: Vec<bool>,
 }
 
 impl<'a> Writer<'a> {
     fn new(origin: &'a Origin, l: &'a Workbook, n: usize) -> Writer<'a> {
         let h = &*l.sheets[n];
-        let mut w = Writer { origin, l, h, lines: vec![], tall: 0, wide: 0, full: 0, even: true, quoted: true, rows: 0, cols: 0 };
+        let mut w = Writer { origin, l, h, lines: vec![], tall: 0, wide: 0, full: 0, even: true, quoted: true, rows: 0, cols: 0, kept: vec![] };
+        for f in 0..h.used.0 {
+            let c = w.last(f);
+            if c > 0 {
+                (w.rows, w.cols) = (f as usize + 1, w.cols.max(c));
+            }
+        }
+        let mut formats = Formats::default();
         let (b, mut i, mut old) = (origin.s.as_bytes(), origin.begin(), vec![]);
         while i < b.len() {
             let end = origin.line(i, &mut old);
             let used = old.iter().rposition(|t| !matches!(*t, "" | "\"\"")).map_or(0, |c| c + 1);
+            // Compared here, with its fields already at hand: most of the time everything is where it was.
+            let r = w.lines.len();
+            w.kept.push(r < w.rows && w.says(r as u32, &old, &mut formats));
             w.lines.push((i, end));
             if used > 0 {
                 w.tall = w.lines.len();
@@ -124,15 +136,18 @@ impl<'a> Writer<'a> {
             i = end + 1;
         }
         w.quoted &= w.tall > 0;
-        for f in 0..h.used.0 {
-            let c = w.last(f);
-            if c > 0 {
-                (w.rows, w.cols) = (f as usize + 1, w.cols.max(c));
-            }
-        }
+        w.kept.truncate(w.tall);
         // Something typed at the far corner of the sheet does not make every line as wide as it.
         w.even &= w.rows.saturating_mul(w.cols) <= MAX_FIELDS.max(w.tall.saturating_mul(w.full).saturating_mul(4));
         w
+    }
+    /// Whether row `f` still says what these fields did.
+    fn says(&self, f: u32, old: &[&str], formats: &mut Formats) -> bool {
+        let mut cells = self.h.row(f).iter().peekable();
+        old.iter().enumerate().all(|(c, t)| {
+            let x = cells.next_if(|x| x.col as usize == c);
+            if t.is_empty() { x.is_none_or(|x| x.kind == Kind::Blank) } else { same(self.l, self.h, f, x, &crate::csv::unquoted(t), self.origin.mark, formats) }
+        }) && cells.all(|x| x.kind == Kind::Blank)
     }
     /// Columns up to the last one with something in a row.
     fn last(&self, f: u32) -> usize {
@@ -144,7 +159,7 @@ impl<'a> Writer<'a> {
         for (c, t) in old.iter().enumerate().filter(|x| !x.1.is_empty()) {
             let t = crate::csv::unquoted(t);
             if !t.is_empty() {
-                f(c, value(&t, self.origin.mark).map_or_else(|| text_hash(&t), |v| number_hash(v.0)));
+                f(c, value_of(&t, self.origin.mark).map_or_else(|| text_hash(&t), |v| number_hash(v.0)));
             }
         }
     }
@@ -203,19 +218,9 @@ impl<'a> Writer<'a> {
         let s = &self.origin.s;
         let mut old: Vec<&str> = vec![];
         let mut formats = Formats::default();
-        // Most of the time everything is where it was: what differs is only looked for elsewhere if it is more than a row.
-        let mut kept = vec![false; self.tall];
-        if self.cols == self.wide {
-            for (r, k) in kept.iter_mut().enumerate().take(self.rows) {
-                self.origin.line(self.lines[r].0, &mut old);
-                let row = self.h.row(r as u32);
-                let mut cells = row.iter().peekable();
-                *k = old.iter().enumerate().all(|(c, t)| {
-                    let x = cells.next_if(|x| x.col as usize == c);
-                    if t.is_empty() { x.is_none_or(|x| x.kind == Kind::Blank) } else { same(self.l, self.h, r as u32, x, &crate::csv::unquoted(t), self.origin.mark, &mut formats) }
-                }) && cells.all(|x| x.kind == Kind::Blank);
-            }
-        }
+        // What differs is only looked for elsewhere if it is more than a row.
+        let none = vec![false; if self.cols == self.wide { 0 } else { self.tall }];
+        let kept = if self.cols == self.wide { &self.kept } else { &none };
         let both = self.tall.min(self.rows);
         let from = kept.iter().take(both).position(|k| !k).unwrap_or(both);
         let one_each = self.tall == self.rows && self.cols == self.wide;
@@ -297,7 +302,8 @@ impl Origin {
                 // There are letters that do not fit in the previous encoding.
                 [&[0xEF, 0xBB, 0xBF], o.as_bytes()].concat()
             }
-            Code::Utf8(mark) => [if mark { &[0xEF, 0xBB, 0xBF][..] } else { &[] }, o.as_bytes()].concat(),
+            Code::Utf8(false) => o.into_bytes(),
+            Code::Utf8(true) => [&[0xEF, 0xBB, 0xBF], o.as_bytes()].concat(),
             Code::Utf16(le) => {
                 let u = |x: u16| if le { x.to_le_bytes() } else { x.to_be_bytes() };
                 std::iter::once(0xFEFF).chain(o.encode_utf16()).flat_map(u).collect()

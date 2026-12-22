@@ -1111,7 +1111,6 @@ Las hojas se guardarán así como CSV	Les feuilles seront enregistrées en CSV a
 No hay nada que leer con estas opciones	Il n'y a rien à lire avec ces options
 Opciones al guardar como CSV	Options d'enregistrement CSV
 Otro	Autre
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Cliquez sur le titre d'une colonne, ou appuyez sur Espace, pour changer son type. ← → sélectionnent une colonne.
 Separador:	Séparateur :
 Simples '	Simples '
 Tabulador	Tabulation
@@ -4082,6 +4081,22 @@ Título del eje vertical	Titre de l’axe vertical
 1 fórmula	1 formule
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La présentation lance trop de vidéos ou de sons d'elle-même : cliquez sur ceux qui manquent
 RustyOffice no ejecuta macros: este botón no hace nada	RustyOffice n’exécute pas de macros : ce bouton ne fait rien
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	Faire glisser une cellule contenant l'un d'eux écrit les suivants.
+Ancho fijo	Largeur fixe
+Buscar en todas las hojas (Alt+S)	Chercher dans toutes les feuilles (Alt+S)
+Columnas en las letras:	Colonnes aux lettres :
+Editar las listas…	Modifier les listes…
+Hojas	Feuilles
+Listas para rellenar	Listes de recopie
+Los días y los meses ya están. También sirven para ordenar.	Les jours et les mois y sont déjà. Elles servent aussi à trier.
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Cliquez sur le titre d'une colonne pour choisir son type. Au clavier, ← → et Espace.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Cliquez entre deux lettres pour ajouter ou retirer une colonne, et sur son titre pour choisir le type.
+Una lista en cada línea, con sus textos separados por comas:	Une liste par ligne, avec ses textes séparés par des virgules :
+Una lista necesita al menos dos textos: {}	Une liste a besoin d'au moins deux textes : {}
+Estándar	Standard
+Fecha (AMD)	Date (AMJ)
+Fecha (DMA)	Date (JMA)
+Fecha (MDA)	Date (MJA)
 ese archivo está abierto en otra ventana	ce fichier est ouvert dans une autre fenêtre
 Láser	Laser
 ✓ Láser	✓ Laser

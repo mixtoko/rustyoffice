@@ -1398,6 +1398,8 @@ impl Editor {
             return Ok((b, t));
         }
         self.dump(l)?;
+        // If the list cannot be put right, the file is as good as it was.
+        let _ = ooxml::untyped::say_types(&mut self.package);
         let b = Arc::new(self.package.write().map_err(err)?);
         // It is read again in full before touching the user's file.
         let check = || -> R<()> {
@@ -1450,6 +1452,11 @@ impl Editor {
             v.push("las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan");
         }
         v
+    }
+    /// The first sheet was filled in from outside: it is written whole when saving.
+    pub(crate) fn made_anew(&mut self) {
+        self.fresh = true;
+        self.fresh_part = self.parts[0].clone();
     }
     /// Turns what was a CSV into a workbook, with everything that can be done in one. It counts as the same state:
     /// with no changes before, it has none now.
