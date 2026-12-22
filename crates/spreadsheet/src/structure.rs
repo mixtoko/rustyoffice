@@ -726,6 +726,7 @@ impl Editor {
         self.parts = crate::reader::parts(&mut self.package, &self.workbook_part).map_err(err)?;
         self.k = vec![Changes::default(); self.parts.len()];
         self.forget_graph();
+        self.late.moved();
         self.compute = true;
         *l = n;
         Ok(())

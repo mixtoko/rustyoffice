@@ -14,6 +14,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Fontwork (WordArt) in RustyWriter, RustyImpress and RustyDraw: a gallery of styles, text bent along the 40 OOXML text warps with fill, outline, shadow and adjust handles, kept in PPTX, DOCX, ODP, ODG and ODT and exported to PDF as vectors.
 - Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
   automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
+- Interface in Dutch, Polish, Galician and Basque, with their locales in RustyCalc (dates, currency, separators, month names).
+  Date fields in RustyWriter write months and days in the language of the text.
 - The help and the argument names of every RustyCalc function in French, German, Italian, Portuguese (with its Brazilian
   variants) and Catalan, unpacked only when shown.
 - Indian digit grouping (`12,34,567`): in the en-IN locale, and in any other with the formats `#,##,##0` and `[$-4009]`,
@@ -24,6 +26,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   lists and tables, cursor and arrows in visual order in RustyWriter; right-to-left sheets in RustyCalc and paragraphs in RustyImpress and RustyDraw; kept in DOCX, ODF, XLSX and PPTX, and searchable in PDF.
 - RustyCalc: insert sheets from another file, duplicated sheets keep their charts, images and notes, show or hide grid lines, headers and zeros,
   value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
+- RustyCalc: data form (Data > Form) to see, type, add and delete the records of a list one at a time.
+- RustyCalc: manual calculation (F9, with a notice while results are pending) and circular references with iterations, kept in XLSX and ODS.
 - RustyCalc: several sheets selected at once (Ctrl or Shift on their tabs): edits, formats, rows and columns go to all of them in one undo step, and they print
   and export on their own.
 - RustyCalc: format part of the text of a cell (font, size, color, bold, italic, underline, strikethrough, superscript, subscript) while editing it,
@@ -34,6 +38,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyCalc
 - CSV files are edited as any other workbook: numbers, amounts, percentages, dates and times are values that sort, add up and take
   formulas, formats, filters, pivot tables and charts; saving the CSV rewrites only what changed and says what a CSV does not keep.
+- RustyCalc: Tab and Enter go from one unlocked cell to the next in a protected sheet; the status bar adds up amounts and percentages
+  as such. RustyWriter: the footer dialog offers the page number. Find a Command also finds words of the same family.
 - Enter goes back to the column where the row was begun with Tab, and goes round the chosen range; columns widen when a format makes a number not fit.
 - A formula in a cell without a format takes that of the cells it uses (euros, percentages, dates); merged cells keep their borders when an ODS is opened again. A new chart does not cover the columns beside its data.
 

@@ -2086,6 +2086,10 @@ Italiano (Italia)	Italian (Italy)
 Portugués (Portugal)	Portuguese (Portugal)
 Portugués (Brasil)	Portuguese (Brazil)
 Catalán (España)	Catalan (Spain)
+Gallego (España)	Galician (Spain)
+Euskera (España)	Basque (Spain)
+Neerlandés (Países Bajos)	Dutch (Netherlands)
+Polaco (Polonia)	Polish (Poland)
 Español (México)	Spanish (Mexico)
 Inglés (Australia)	English (Australia)
 Inglés (Canadá)	English (Canada)
@@ -3717,3 +3721,21 @@ Hojas elegidas	Selected sheets
 Elegir todas las hojas	Select All Sheets
 Dejar de elegir varias hojas	Deselect Sheets
 {} hojas a la vez  ×	{} sheets at once  ×
+Opciones de cálculo…	Calculation Options…
+Opciones de cálculo	Calculation Options
+Cambio mínimo	Minimum change
+Cálculos pendientes (F9)	Calculations pending (F9)
+El cambio mínimo no puede ser negativo	The minimum change cannot be negative
+Las repeticiones van de 1 a {}	The steps go from 1 to {}
+Manual (con F9)	Manual (with F9)
+Repeticiones	Steps
+Repetir las referencias circulares	Iterate circular references
+como mucho	at most
+para seguir repitiendo	to keep iterating
+Formulario…	Form…
+Formulario de datos	Data Form
+Ponte en una lista con títulos en la primera fila	Go to a list with titles in its first row
+Campos {} a {} de {}	Fields {} to {} of {}
+Registro nuevo	New record
+Registro {} de {}	Record {} of {}
+Restaurar	Restore

@@ -26,6 +26,14 @@ pub const LISTS: &[&[&str]] = &[
     &["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"],
     &["dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte", "diumenge"],
     &["gener", "febrer", "març", "abril", "maig", "juny", "juliol", "agost", "setembre", "octubre", "novembre", "desembre"],
+    &["luns", "martes", "mércores", "xoves", "venres", "sábado", "domingo"],
+    &["xaneiro", "febreiro", "marzo", "abril", "maio", "xuño", "xullo", "agosto", "setembro", "outubro", "novembro", "decembro"],
+    &["astelehena", "asteartea", "asteazkena", "osteguna", "ostirala", "larunbata", "igandea"],
+    &["urtarrila", "otsaila", "martxoa", "apirila", "maiatza", "ekaina", "uztaila", "abuztua", "iraila", "urria", "azaroa", "abendua"],
+    &["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"],
+    &["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"],
+    &["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"],
+    &["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"],
 ];
 
 /// Position of a text in a list, ignoring case; `only` restricts the search to that list.
@@ -38,8 +46,13 @@ pub fn find(text: &str, only: Option<usize>) -> Option<(usize, usize)> {
 }
 /// The lists, those of the language in use first: "abril" goes on differently in each one.
 fn order() -> Vec<usize> {
-    use ooxml::regional::Language::*;
-    let own = match ooxml::regional::current().language {
+    use ooxml::regional::{Language::*, Regional};
+    let c = ooxml::regional::current();
+    let own = match c.language {
+        _ if c.regional == Regional::GlEs => 19..21,
+        _ if c.regional == Regional::EuEs => 21..23,
+        _ if c.regional == Regional::NlNl => 23..25,
+        _ if c.regional == Regional::PlPl => 25..27,
         Es => 0..4,
         En => 4..8,
         Fr => 8..10,

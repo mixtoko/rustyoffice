@@ -119,6 +119,8 @@ struct Ods {
     zeros: Option<bool>,
     headers: Option<bool>,
     date1904: bool,
+    /// Attributes of `calcPr`: computed by hand, and circular references.
+    calculation: String,
     /// Some array takes the cells it needs.
     dynamic: bool,
     validations: HashMap<String, Node>,
@@ -816,6 +818,10 @@ impl Ods {
     }
 
     fn settings(&mut self, t: &Node) {
+        let auto = t.all_items("config-item-set").find(|s| s.attr("name") == Some("ooo:configuration-settings")).and_then(|s| s.all_items("config-item").find(|i| i.attr("name") == Some("AutoCalculate")));
+        if auto.is_some_and(|i| i.text.trim() == "false") {
+            self.calculation.push_str(" calcMode=\"manual\"");
+        }
         let Some(v) = t.all_items("config-item-set").find(|s| s.attr("name") == Some("ooo:view-settings")) else { return };
         let Some(view) = v.children.iter().find(|h| h.attr("name") == Some("Views")).and_then(|v| v.children.first()) else { return };
         let item = |n: &Node, k: &str| n.all_items("config-item").find(|i| i.attr("name") == Some(k)).map(|i| i.text.trim().to_string());
@@ -895,6 +901,17 @@ impl Ods {
                         let t = l.node()?;
                         if let Some(d) = t.child("null-date").and_then(|n| n.attr("date-value")) {
                             self.date1904 = d.starts_with("1904");
+                        }
+                        if let Some(n) = t.child("iteration") {
+                            if n.attr("status") == Some("enable") {
+                                self.calculation.push_str(" iterate=\"1\"");
+                            }
+                            if let Some(k) = n.num::<u32>("steps").filter(|k| (1..=32_767).contains(k)) {
+                                self.calculation.push_str(&format!(" iterateCount=\"{k}\""));
+                            }
+                            if let Some(d) = n.num::<f64>("maximum-difference").filter(|d| d.is_finite() && *d >= 0.) {
+                                self.calculation.push_str(&format!(" iterateDelta=\"{d}\""));
+                            }
                         }
                     }
                     b"data-pilot-tables" => {
@@ -2304,11 +2321,12 @@ impl Ods {
         let _ = n;
         kinds.push_str("</Types>");
         let workbook = format!(
-            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{}<calcPr calcId=\"191029\"/>{}</workbook>",
+            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{}<calcPr calcId=\"191029\"{}/>{}</workbook>",
             super::protection::NS_XLSX,
             if self.date1904 { " date1904=\"1\"" } else { "" },
             self.structure.as_deref().unwrap_or(""),
             if names_xml.is_empty() { String::new() } else { format!("<definedNames>{names_xml}</definedNames>") },
+            self.calculation,
             if caches_xml.is_empty() { String::new() } else { format!("<pivotCaches>{caches_xml}</pivotCaches>") }
         );
         set(&mut z, "[Content_Types].xml", kinds.as_bytes(), true)?;

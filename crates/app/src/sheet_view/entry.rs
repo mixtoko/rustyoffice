@@ -29,10 +29,45 @@ impl SheetView {
     pub fn begin_entry(&mut self, at: (u32, u32)) {
         self.entry = self.entry_here().map(|path| Entry { sheet: self.idx, at, path });
     }
+    /// In a protected sheet, the next cell that can be filled in: by rows, or by columns with
+    /// `down`. After the last one comes the first.
+    fn next_unlocked(&self, down: bool, back: bool) -> Option<(u32, u32)> {
+        let h = self.sheet().filter(|h| h.protected)?;
+        let key = |f: u32, c: u32| if down { (c, f) } else { (f, c) };
+        let cur = self.est.get(self.idx)?.cur;
+        let now = key(cur.0, cur.1);
+        let all = Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
+        let (mut near, mut wrapped) = (None::<(u32, u32)>, None::<(u32, u32)>);
+        for (f, x) in h.in_range(all) {
+            let c = x.col as u32;
+            if !self.workbook.styles.style(x.style).unlocked || h.width.size(c) == 0. || h.height.size(f) == 0. {
+                continue;
+            }
+            let k = key(f, c);
+            let before = |a: Option<(u32, u32)>| a.is_none_or(|a| if back { k > a } else { k < a });
+            let (first, next) = (before(wrapped), (if back { k < now } else { k > now }) && before(near));
+            // Of a merged range, only its corner. Looked at last: it goes through all of them.
+            if !first && !next || h.merged_at(f, c).is_some_and(|m| (m.f0, m.c0) != (f, c)) {
+                continue;
+            }
+            if first {
+                wrapped = Some(k);
+            }
+            if next {
+                near = Some(k);
+            }
+        }
+        near.or(wrapped).map(|k| key(k.0, k.1))
+    }
     /// Enter (`down`) or Tab, backwards with Shift.
     pub fn advance(&mut self, down: bool, back: bool) {
         let d = if back { -1 } else { 1 };
         let here = self.entry_here();
+        if let Some((f, c)) = self.next_unlocked(down, back).filter(|_| !matches!(here, Some(Path::Range(_)))) {
+            self.set_cursor(f, c, false);
+            self.entry = None;
+            return;
+        }
         let path = match here {
             Some(Path::Range(r)) => {
                 let a = self.est[self.idx].anchor;

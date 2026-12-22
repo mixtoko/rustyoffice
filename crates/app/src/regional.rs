@@ -3,7 +3,7 @@
 //! Choice, first match wins: `RUSTYOFFICE_LOCALE=es-ES|en-US|fr-FR|…`, the
 //! `configuracion_regional` key of the preferences file, then the default: the system's
 //! locale (LC_ALL, LC_NUMERIC, LANG) when it is one of the interface language's, and that
-//! language's main locale if not (es-ES, en-US, fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES).
+//! language's main locale if not (es-ES, en-US, fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES…).
 //! Decided once at start and on Preferences.
 use crate::lang::Lang;
 use ooxml::regional::{self, Language, Regional};
@@ -38,6 +38,10 @@ pub fn default_value() -> Regional {
         Lang::Pt => (Regional::PtPt, Language::Pt),
         Lang::PtBr => (Regional::PtBr, Language::PtBr),
         Lang::Ca => (Regional::CaEs, Language::Ca),
+        Lang::Gl => return Regional::GlEs,
+        Lang::Eu => return Regional::EuEs,
+        Lang::Nl => return Regional::NlNl,
+        Lang::Pl => return Regional::PlPl,
     };
     // The system's country counts when it speaks the interface's language (es-MX, en-GB…);
     // tests never read the machine's.
@@ -83,6 +87,10 @@ pub fn name(r: Regional) -> &'static str {
         Regional::EnAu => "Inglés (Australia)",
         Regional::EnCa => "Inglés (Canadá)",
         Regional::EnIn => "Inglés (India)",
+        Regional::GlEs => "Gallego (España)",
+        Regional::EuEs => "Euskera (España)",
+        Regional::NlNl => "Neerlandés (Países Bajos)",
+        Regional::PlPl => "Polaco (Polonia)",
     }
 }
 
@@ -107,6 +115,8 @@ mod tests {
         assert_eq!(default_value(), Regional::PtBr);
         crate::lang::set_global(crate::lang::Lang::Ca);
         assert_eq!(default_value(), Regional::CaEs);
+        crate::lang::set_global(crate::lang::Lang::Pl);
+        assert_eq!(default_value(), Regional::PlPl);
         crate::lang::set_global(crate::lang::Lang::Es);
     }
 }

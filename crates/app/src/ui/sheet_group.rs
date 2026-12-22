@@ -1,7 +1,9 @@
 //! Several sheets at once: Ctrl and Shift on their tabs, and what is typed, deleted, formatted,
 //! inserted or pasted in the one in view goes to all of them in a single step.
 use super::calc_cells::{order, CellsOp};
+use super::dialog::form::{Form, Item};
 use super::*;
+use ::spreadsheet::calculation::{Calculation, MAX_COUNT};
 use ::spreadsheet::edit::Editor;
 use ::spreadsheet::Workbook;
 
@@ -47,15 +49,67 @@ impl App {
             }
         }
     }
+    /// Everything is computed again, also what has a result.
+    pub(super) fn compute_all(&mut self) {
+        self.confirm_cell(0, 0);
+        self.edit(|e, v| e.recalculate_all(&mut v.workbook));
+    }
+    /// How the workbook is computed: by itself or with F9, and circular references.
+    pub(super) fn open_calculation(&mut self) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some(c) = self.sheet_view().map(|v| v.workbook.calculation.clone()) else { return };
+        let items = vec![
+            Item::Choice(1, "Cálculo", vec!["Automático".into(), "Manual (con F9)".into()], c.manual as usize),
+            Item::Check(2, "Repetir las referencias circulares", c.iterate),
+            Item::Text(3, "Repeticiones", 90., "como mucho"),
+            Item::Text(4, "Cambio mínimo", 90., "para seguir repitiendo"),
+        ];
+        let mut f = Form::new(
+            "Opciones de cálculo",
+            items,
+            Box::new(|app, v| {
+                let count = v.number(3)?;
+                let delta = v.number(4)?;
+                if !(1. ..=MAX_COUNT as f64).contains(&count) || count.fract() != 0. {
+                    return Err(trf!("Las repeticiones van de 1 a {}", MAX_COUNT));
+                }
+                if delta < 0. {
+                    return Err("El cambio mínimo no puede ser negativo".into());
+                }
+                let c = Calculation { manual: v.choice(1) == 1, iterate: v.on(2), count: count as u32, delta };
+                app.dialog_edit(|e, s| e.set_calculation(&mut s.workbook, c))
+            }),
+        );
+        f.visible = |v, id| id < 3 || v.on(2);
+        let shown = |x: f64| ooxml::format::general(x, 10);
+        self.open_dialog(Box::new(f), vec![(3, c.count.to_string()), (4, shown(c.delta))], 1);
+    }
+    /// The notice that some results are old; a click computes them. Returns what it takes.
+    fn paint_late(&mut self, o: &mut Vec<Command>, right: f32, y: f32, t: &Theme) -> f32 {
+        if !self.tabs.get(self.current).and_then(|p| p.editor.as_ref()).is_some_and(|e| e.is_late()) {
+            return 0.;
+        }
+        let s = crate::lang::tr("Cálculos pendientes (F9)").to_string();
+        let w = self.width(&s, SIZE, false) + 20.;
+        let c = [right - w, y + 3., w, FOOTER_HEIGHT - 6.];
+        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
+        self.label(o, &s, c[0] + 10., y + FOOTER_HEIGHT / 2., SIZE, t.accent, false);
+        self.areas.push((c, order(CellsOp::Recalculate)));
+        w + 10.
+    }
     /// The notice that what is done goes to several sheets; a click leaves only the one in view.
     /// Returns what it takes.
     pub(super) fn paint_group(&mut self, o: &mut Vec<Command>, right: f32, y: f32, t: &Theme) -> f32 {
+        let late = self.paint_late(o, right, y, t);
+        let right = right - late;
         let n = match self.view() {
             Some(View::Sheet(v)) => v.grouped(),
             _ => 0,
         };
         if n == 0 {
-            return 0.;
+            return late;
         }
         let s = trf!("{} hojas a la vez  ×", n);
         let w = self.width(&s, SIZE, false) + 20.;
@@ -63,7 +117,7 @@ impl App {
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.accent });
         self.label(o, &s, c[0] + 10., y + FOOTER_HEIGHT / 2., SIZE, 0xFFFFFF, false);
         self.areas.push((c, order(CellsOp::Group(false))));
-        w + 10.
+        late + w + 10.
     }
 }
 
@@ -104,6 +158,9 @@ mod tests {
         typing(&mut b, "5 €");
         typing(&mut b, "=A1*1000000000");
         let v = b.app.sheet_view().unwrap();
+        // The status bar adds up amounts as amounts.
+        v.choose(::spreadsheet::Range { f0: 0, c0: 0, f1: 0, c1: 1 });
+        assert!(v.summary().unwrap().contains("5,00 €"), "{:?}", v.summary());
         for h in &v.workbook.sheets {
             assert!(v.workbook.visible(h, 1, 0).ends_with('€'), "{}", v.workbook.visible(h, 1, 0));
             assert!(h.width.size(0) as f32 > h.width.default as f32);
@@ -155,5 +212,29 @@ mod tests {
         // With the sheets changed, only one is left.
         b.app.make(Action::NewSheet);
         assert_eq!(chosen(&mut b).len(), 1);
+    }
+
+    #[test]
+    fn computed_by_hand() {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        typing(&mut b, "2");
+        typing(&mut b, "=A1*10");
+        b.app.make(order(CellsOp::Calculation));
+        b.paint();
+        b.app.dialog_action(dialog::Act::Choose(1, 1));
+        b.app.dialog_action(dialog::Act::Accept);
+        b.paint();
+        assert!(b.app.dialog.is_none() && b.app.sheet_view().unwrap().workbook.calculation.manual);
+        let a2 = |b: &mut Bench| b.app.sheet_view().map(|v| v.workbook.visible(&v.workbook.sheets[0], 1, 0)).unwrap();
+        let warned = |b: &Bench| b.app.areas.iter().filter(|z| z.1 == order(CellsOp::Recalculate)).count();
+        assert_eq!(warned(&b), 0);
+        b.app.sheet_view().unwrap().go_to_cell(0, 0);
+        typing(&mut b, "3");
+        b.paint();
+        assert_eq!((a2(&mut b).as_str(), warned(&b)), ("20", 1));
+        b.key(Key::F9, false);
+        b.paint();
+        assert_eq!((a2(&mut b).as_str(), warned(&b)), ("30", 0));
     }
 }

@@ -2064,6 +2064,10 @@ Italiano (Italia)	Italienisch (Italien)
 Portugués (Portugal)	Portugiesisch (Portugal)
 Portugués (Brasil)	Portugiesisch (Brasilien)
 Catalán (España)	Katalanisch (Spanien)
+Gallego (España)	Galizisch (Spanien)
+Euskera (España)	Baskisch (Spanien)
+Neerlandés (Países Bajos)	Niederländisch (Niederlande)
+Polaco (Polonia)	Polnisch (Polen)
 Español (México)	Spanisch (Mexiko)
 Inglés (Australia)	Englisch (Australien)
 Inglés (Canadá)	Englisch (Kanada)
@@ -3717,3 +3721,21 @@ Hojas elegidas	Ausgewählte Tabellen
 Elegir todas las hojas	Alle Tabellen auswählen
 Dejar de elegir varias hojas	Tabellenauswahl aufheben
 {} hojas a la vez  ×	{} Tabellen gleichzeitig  ×
+Opciones de cálculo…	Berechnungsoptionen…
+Opciones de cálculo	Berechnungsoptionen
+Cambio mínimo	Minimale Änderung
+Cálculos pendientes (F9)	Berechnungen ausstehend (F9)
+El cambio mínimo no puede ser negativo	Die minimale Änderung darf nicht negativ sein
+Las repeticiones van de 1 a {}	Die Schritte reichen von 1 bis {}
+Manual (con F9)	Manuell (mit F9)
+Repeticiones	Schritte
+Repetir las referencias circulares	Zirkuläre Bezüge iterieren
+como mucho	höchstens
+para seguir repitiendo	um weiter zu iterieren
+Formulario…	Maske…
+Formulario de datos	Datenmaske
+Ponte en una lista con títulos en la primera fila	Eine Liste mit Überschriften in der ersten Zeile wählen
+Campos {} a {} de {}	Felder {} bis {} von {}
+Registro nuevo	Neuer Datensatz
+Registro {} de {}	Datensatz {} von {}
+Restaurar	Wiederherstellen

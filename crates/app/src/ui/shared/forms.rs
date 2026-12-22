@@ -52,7 +52,7 @@ fn in_words(days: i64) -> String {
     let c = ooxml::regional::current();
     let part = |p: &str| document::fields::format_date(days * 86_400, p, "es");
     let month = part("M").parse::<usize>().unwrap_or(1);
-    format!("{}, {} {} {}", c.days[(days + 4).rem_euclid(7) as usize], part("d"), c.months[(month - 1) % 12], part("yyyy"))
+    format!("{}, {} {} {}", c.days[(days + 4).rem_euclid(7) as usize], part("d"), c.month_name(month - 1, true), part("yyyy"))
 }
 
 impl App {

@@ -1,0 +1,3678 @@
+Crear documentos y abrir los recientes	Crear documentos e abrir os recentes
+Crear, editar y presentar diapositivas	Crear, editar e presentar diapositivas
+Documentos	Documentos
+Documentos, hojas de cálculo y presentaciones	Documentos, follas de cálculo e presentacións
+Escribir y editar documentos de texto	Escribir e editar documentos de texto
+Hacer cuentas, tablas y gráficos	Facer contas, táboas e gráficas
+Hoja de cálculo	Folla de cálculo
+Hojas de cálculo	Follas de cálculo
+Nueva hoja	Nova folla de cálculo
+Nueva presentación	Nova presentación
+Nuevo texto	Novo texto
+Presentaciones	Presentacións
+Procesador de textos	Procesador de textos
+Textos	Textos
+Abrir…	Abrir…
+Aquí saldrán los documentos que abras	Aquí aparecerán os documentos que abra
+Ese archivo ya no está en su sitio: quítalo de la lista con ×	Ese ficheiro xa non está no seu sitio: retíreo da lista con ×
+No está · {}	Non está · {}
+Recientes	Recentes
+{} todavía no sabe crear documentos nuevos	{} aínda non sabe crear documentos novos
+hoy, {}	hoxe, {}
+ayer, {}	onte, {}
+ene	xan
+feb	feb
+mar	mar
+abr	abr
+may	maio
+jun	xuño
+jul	xul
+ago	ago
+sept	set
+oct	out
+nov	nov
+dic	dec
+Abre un Word, un Excel o un PowerPoint	Abra un Word, un Excel ou un PowerPoint
+Abre {}	Abra {}
+Abrir archivo	Abrir ficheiro
+No hay documentos recientes	Non hai documentos recentes
+Nuevo documento	Novo documento
+Nuevo libro	Novo libro
+Pulsa Ctrl+O o arrastra aquí tus archivos	Prema Ctrl+O ou arrastre aquí os seus ficheiros
+Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo con Ctrl+Mayús+N	Prema Ctrl+O, arrastre aquí os seus ficheiros ou cree un novo con Ctrl+Maiús+N
+Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo	Prema Ctrl+O, arrastre aquí os seus ficheiros ou cree un novo desde Ficheiro
+un texto	un texto
+una hoja de cálculo	unha folla de cálculo
+una presentación	unha presentación
+No se reconoce el contenido de este archivo.	Non se recoñece o contido deste ficheiro.
+los formatos antiguos de Office no se escriben: usa Guardar como	os formatos antigos de Office non se escriben: use Gardar como
+no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods u .odp	non se escribe OpenDocument plano: use Gardar como para escoller .odt, .ods ou .odp
+Abierto en el visor de PDF	Aberto no visor de PDF
+Abriendo…	Abrindo…
+Abrir	Abrir
+Ajustar	Axustar
+Aviso: 1	Aviso: 1
+Avisos: {}	Avisos: {}
+Buscando…	Buscando…
+Buscar	Buscar
+Cambiar nombre…	Renomear…
+Cancelar	Cancelar
+Cerrar	Pechar
+Convirtiendo con LibreOffice…	Convertendo con LibreOffice…
+Datos ▾	Datos ▾
+El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	O ficheiro cambiou e non se pode ler: está a ver a versión anterior (F5 volve tentalo)
+El archivo no existe.	O ficheiro non existe.
+El archivo tiene algo que RustyOffice no sabe leer.	O ficheiro ten algo que RustyOffice non sabe ler.
+Eliminar hoja	Eliminar folla
+Este enlace no se abre por seguridad	Esta ligazón non se abre por seguranza
+Este tipo de archivo no se puede abrir.	Este tipo de ficheiro non se pode abrir.
+Guardar como…	Gardar como…
+Hay cambios sin guardar: guárdalos antes de volver a leer el archivo	Hai cambios sen gardar: gárdeos antes de volver ler o ficheiro
+Herramientas ▾	Ferramentas ▾
+Insertar hoja	Inserir folla
+La presentación no tiene diapositivas.	A presentación non ten diapositivas.
+Leyendo…	Lendo…
+LibreOffice no está instalado	LibreOffice non está instalado
+No es un archivo.	Non é un ficheiro.
+No hay memoria para abrir el archivo.	Non hai memoria para abrir o ficheiro.
+No se ha podido abrir	Non se puido abrir
+No se puede leer el archivo: {}	Non se pode ler o ficheiro: {}
+No se puede mostrar este archivo.	Non se pode mostrar este ficheiro.
+No tienes permiso para leer este archivo.	Non ten permiso para ler este ficheiro.
+Notas	Notas
+Otro programa ha cambiado el archivo: aquí siguen tus cambios	Outro programa cambiou o ficheiro: os seus cambios seguen aquí
+Preparando el PDF…	Preparando o PDF…
+Preparando páginas…	Preparando as páxinas…
+Presentar	Presentar
+Reemplazar	Substituír
+Reemplazar por	Substituír por
+RustyOffice todavía no tiene vista propia para este formato.	RustyOffice aínda non ten vista propia para este formato.
+Se ha cancelado la conversión	Cancelouse a conversión
+Se ha cancelado la conversión para volver a leer el archivo	Cancelouse a conversión para volver ler o ficheiro
+Sin resultados	Sen resultados
+Sin vista propia	Sen vista propia
+Suelta para abrir	Solte para abrir
+Tema claro	Tema claro
+Tema oscuro	Tema escuro
+Toda la hoja	Toda a folla
+Todo	Todo
+Ver con LibreOffice	Ver con LibreOffice
+Ver con LibreOffice: {}	Ver con LibreOffice: {}
+la fuente {} no está instalada: se usa {}	o tipo de letra {} non está instalado: úsase {}
+y {} más	e {} máis
+{} de {}	{} de {}
+Guardar	Gardar
+Archivo ▾	Ficheiro ▾
+Página {} de {}	Páxina {} de {}
+Diapositiva {} de {}	Diapositiva {} de {}
+Copia {} guardada en {}	Copia {} gardada en {}
+El archivo ha cambiado: se vuelve a leer	O ficheiro cambiou: vólvese ler
+El archivo no se ha podido leer entero: no se edita para no estropearlo	O ficheiro non se puido ler enteiro: non se edita para non estragalo
+El archivo ya no está en su sitio	O ficheiro xa non está no seu sitio
+Espera a que termine de leerse para editar	Agarde a que remate a lectura para editar
+Guardado	Gardado
+Guardado, aunque puede faltar algo: {}	Gardado, aínda que pode faltar algo: {}
+Puede faltar algo: {}	Pode faltar algo: {}
+Libro {}	Libro {}
+No guardar	Non gardar
+No hay cambios que guardar	Non hai cambios que gardar
+No se ha exportado: ya existe {}	Non se exportou: xa existe {}
+No se ha guardado: ese archivo está abierto en otra pestaña	Non se gardou: ese ficheiro está aberto noutra lapela
+No se ha guardado: ya existe {}	Non se gardou: xa existe {}
+No se ha guardado: {}	Non se gardou: {}
+No se puede editar: {}	Non se pode editar: {}
+Otro programa ha cambiado el archivo	Outro programa cambiou o ficheiro
+Si lo sobrescribes se pierde lo que tenga ahora.	Se o sobrescribe pérdese o que teña agora.
+Si no los guardas, se pierden.	Se non os garda, pérdense.
+Sobrescribir	Sobrescribir
+de esta hoja	desta folla
+del documento	do documento
+no hay cambios	non hai cambios
+no hay nada que guardar	non hai nada que gardar
+no se pudieron leer	non se puideron ler
+¿Guardar los cambios de «{}»?	Gardar os cambios de «{}»?
+Documento {}	Documento {}
+Presentación {}	Presentación {}
+Ajustar el texto a la celda	Axustar o texto á cela
+Ajustar la hoja a una página	Axustar a folla a unha páxina
+Ajustar las columnas a una página	Axustar as columnas a unha páxina
+Alinear a la derecha	Aliñar á dereita
+Alinear a la izquierda	Aliñar á esquerda
+Automático	Automático
+Borde exterior	Bordo exterior
+Borde inferior	Bordo inferior
+Borde superior	Bordo superior
+Bordes	Bordos
+Centrar	Centrar
+Color de fondo	Cor do fondo
+Color de la letra	Cor da letra
+Combinar o separar celdas	Combinar ou separar celas
+Configurar página…	Configurar páxina…
+Ecuación…	Ecuación…
+Encabezado…	Cabeceira…
+Espacio entre líneas	Entreliñado
+Estilo del párrafo	Estilo de parágrafo
+Euros	Euros
+Exportar a PDF…	Exportar como PDF…
+Formato de número	Formato numérico
+Horizontal	Horizontal
+Imagen…	Imaxe…
+Imprimir las líneas de la cuadrícula	Imprimir as liñas da grade
+Imprimir…	Imprimir…
+Insertar	Inserir
+Insertar gráfico	Inserir gráfica
+Insertar tabla, imagen o salto	Inserir táboa, imaxe ou quebra
+Justificar	Xustificar
+Letra más grande	Letra máis grande
+Lista con viñetas	Lista con viñetas
+Lista numerada	Lista numerada
+Menos decimales	Menos decimais
+Menos sangría	Menos sangrado
+Más decimales	Máis decimais
+Más sangría	Máis sangrado
+Ordenar de mayor a menor	Ordenar de maior a menor
+Ordenar de menor a mayor	Ordenar de menor a maior
+Pie y número de página…	Rodapé e número de páxina…
+Porcentaje	Porcentaxe
+Revisar	Revisar
+Salto de página	Quebra de páxina
+Sin bordes	Sen bordos
+Sin relleno	Sen recheo
+Tabla…	Táboa…
+Tamaño de la letra	Tamaño da letra
+Tamaño de la tabla	Tamaño da táboa
+Tamaño real	Tamaño real
+Tipo de letra	Tipo de letra
+Todos los bordes	Todos os bordos
+Vertical	Vertical
+{} filas × {} columnas	{} filas × {} columnas
+las páginas empiezan en 1	as páxinas comezan en 1
+no hay páginas	non hai páxinas
+Aceptar	Aceptar
+Formato condicional…	Formato condicional…
+Formato de celdas…	Formato de celas…
+Nueva regla condicional…	Nova regra condicional…
+Sin color	Sen cor
+Validación de datos…	Validación de datos…
+papel::Vertical	Vertical
+papel::Horizontal	Horizontal
+Borrar comentario	Eliminar comentario
+Comentario de {}	Comentario de {}
+Dirección 	Enderezo 
+Editar comentario…	Editar comentario…
+En la hoja se abre con Ctrl+clic.	Na folla ábrese con Ctrl+clic.
+Hipervínculo de {}	Hiperligazón de {}
+Insertar comentario…	Inserir comentario…
+Insertar hipervínculo…	Inserir hiperligazón…
+La hoja está protegida	A folla está protexida
+Mostrar comentario	Amosar comentario
+Ocultar comentario	Agochar comentario
+Quitar el hipervínculo	Retirar a hiperligazón
+Tab pasa a la línea siguiente. Sin texto, se borra.	Tab pasa á liña seguinte. Sen texto, elimínase.
+Texto       	Texto       
+Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Unha web (https://…), un correo (ana@…) ou un sitio do libro (#Folla2!A1).
+2 colores	2 cores
+3 banderas	3 bandeiras
+3 colores	3 cores
+3 flechas	3 frechas
+3 flechas grises	3 frechas grises
+3 semáforos	3 semáforos
+3 semáforos con marco	3 semáforos con marco
+3 señales	3 sinais
+3 símbolos	3 símbolos
+3 símbolos en círculo	3 símbolos en círculo
+4 barras	4 barras
+4 de rojo a negro	4 de vermello a negro
+4 flechas	4 frechas
+4 flechas grises	4 frechas grises
+4 semáforos	4 semáforos
+5 barras	5 barras
+5 cuartos	5 cuartos
+5 flechas	5 frechas
+5 flechas grises	5 frechas grises
+Al revés	Ao revés
+Bajar	Baixar
+Barra de datos	Barra de datos
+Celdas	Celas
+Color de la barra	Cor da barra
+Comparado con la media	Comparado coa media
+Conjunto de iconos	Conxunto de iconas
+Dar formato a las celdas con	Dar formato ás celas con
+Detener si se cumple	Deter se se cumpre
+Duplicados o únicos	Duplicados ou únicos
+Editar regla	Editar regra
+Esa fórmula no se entiende	Esa fórmula non se entende
+Escala de colores	Escala de cores
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Escriba cantos, de 1 a 1000 (ou a 100 %)
+Escribe el texto que se busca	Escriba o texto que se busca
+Escribe una fórmula que dé VERDADERO o FALSO	Escriba unha fórmula que dea VERDADERO ou FALSO
+Ese rango no vale: escríbelo como A1:B10	Ese intervalo non vale: escríbao como A1:B10
+Esta hoja no tiene reglas. Pulsa «Nueva» para crear una.	Esta folla non ten regras. Prema «Nova» para crear unha.
+Falta un valor	Falta un valor
+Fecha de	Data
+Fechas	Datas
+Formato	Formato
+Formato condicional	Formato condicional
+Fórmula	Fórmula
+Iconos	Iconas
+Igual o 	Igual ou 
+Inferiores	Inferiores
+Medio	Medio
+Máximo	Máximo
+Mínimo	Mínimo
+Negrita	Grosa
+No se ha podido hacer	Non se puido facer
+Nueva regla	Nova regra
+Nueva…	Nova…
+Personalizado	Personalizado
+Por tramos iguales entre el mínimo y el máximo del rango	Por tramos iguais entre o mínimo e o máximo do intervalo
+Relleno	Recheo
+Relleno amarillo y texto marrón	Recheo amarelo e texto marrón
+Relleno rojo claro	Recheo vermello claro
+Relleno rojo claro y texto rojo oscuro	Recheo vermello claro e texto vermello escuro
+Relleno verde y texto verde oscuro	Recheo verde e texto verde escuro
+Se aplica a	Aplícase a
+Se aplican de arriba abajo; la primera manda si dos dan el mismo formato.	Aplícanse de arriba abaixo; a primeira manda se dúas dan o mesmo formato.
+Solo el icono	Só a icona
+Subir	Subir
+Superiores	Superiores
+Superiores o inferiores	Superiores ou inferiores
+Texto que	Texto que
+Texto rojo	Texto vermello
+Vacías o con errores	Baleiras ou con erros
+Valor	Valor
+Valor de la celda	Valor da cela
+Valores	Valores
+Valores duplicados	Valores duplicados
+Valores únicos	Valores únicos
+con errores	con erros
+distinto de	distinto de
+el mes pasado	o mes pasado
+el mes que viene	o mes que vén
+empieza por	comeza por
+en %	en %
+esta semana	esta semana
+este mes	este mes
+igual a	igual a
+igual o por debajo	igual ou por debaixo
+igual o por encima	igual ou por enriba
+la semana pasada	a semana pasada
+la semana que viene	a semana que vén
+mayor o igual que	maior ou igual que
+mayor que	maior que
+mañana	mañá
+menor o igual que	menor ou igual que
+menor que	menor que
+no contiene	non contén
+no entre	non entre
+no vacías	non baleiras
+por debajo	por debaixo
+por debajo de la media	por debaixo da media
+por encima	por enriba
+por encima de la media	por enriba da media
+sin errores	sen erros
+termina en	remata por
+vacías	baleiras
+últimos 7 días	últimos 7 días
+únicos	únicos
+Valor {} {} y {}	Valor {} {} e {}
+Valor {} {}	Valor {} {}
+Texto que {} «{}»	Texto que {} «{}»
+Fecha de {}	Data: {}
+{}{} de la media	{}{} da media
+Celdas {}	Celas {}
+Fórmula: {}	Fórmula: {}
+Escala de {} colores	Escala de {} cores
+Iconos: {}	Iconas: {}
+Regla «{}» (se conserva)	Regra «{}» (consérvase)
+(al final)	(ao final)
+Ascendente	Ascendente
+Año	Ano
+Color 	Cor 
+Color de la pestaña «{}»	Cor da lapela «{}»
+Color de pestaña…	Cor da lapela…
+Columna {}	Columna {}
+Coma	Coma
+Definir área de impresión	Definir intervalo de impresión
+Delante de:	Diante de:
+Descendente	Descendente
+Dirección    	Dirección    
+Día	Día
+Día laborable	Día laborable
+El incremento tiene que ser un número	O incremento ten que ser un número
+El límite tiene que ser un número o una fecha	O límite ten que ser un número ou unha data
+Elige hasta dónde llenar o pon un límite	Escolla ata onde encher ou poña un límite
+Elige un separador	Escolla un separador
+Elige una sola columna para separar su texto	Escolla unha soa columna para separar o seu texto
+Empieza en la primera celda de lo elegido. Sin límite, llena lo elegido.	Comeza na primeira cela do seleccionado. Sen límite, enche o seleccionado.
+Espacio	Espazo
+Geométrica	Xeométrica
+Hacer una copia	Facer unha copia
+Hacia abajo	Cara abaixo
+Hacia la derecha	Cara á dereita
+Hoja desprotegida	Folla desprotexida
+Hoja protegida: las celdas bloqueadas no se pueden cambiar	Folla protexida: as celas bloqueadas non se poden cambiar
+Incremento  	Incremento  
+Juntar los separadores seguidos	Xuntar os separadores seguidos
+La primera fila es el encabezado	A primeira fila é a cabeceira
+Lineal	Linear
+Lo de la derecha de la columna se sobrescribe.	O que hai á dereita da columna sobrescríbese.
+Luego por      	Logo por       
+Límite          	Límite          
+Mes	Mes
+Mostrar hoja oculta	Amosar folla agochada
+Mostrar hojas ocultas…	Amosar follas agochadas…
+Mover o copiar «{}»	Mover ou copiar «{}»
+Mover o copiar…	Mover ou copiar…
+No había filas repetidas	Non había filas repetidas
+No hay hojas ocultas	Non hai follas agochadas
+Ocultar hoja	Agochar folla
+Ordenar por  	Ordenar por  
+Ordenar {}	Ordenar {}
+Ordenar…	Ordenar…
+Otro 	Outro 
+Punto y coma	Punto e coma
+Quitada 1 fila repetida	Retirada 1 fila repetida
+Quitadas {} filas repetidas	Retiradas {} filas repetidas
+Quitar duplicados de {}	Retirar duplicados de {}
+Quitar duplicados…	Retirar duplicados…
+Quitar área de impresión	Retirar intervalo de impresión
+Rellenar serie	Encher serie
+Rellenar serie…	Encher serie…
+Separar por:	Separar por:
+Sin área de impresión: se imprime toda la hoja	Sen intervalo de impresión: imprímese toda a folla
+Tabulación	Tabulación
+Texto en columnas	Texto en columnas
+Texto en columnas…	Texto en columnas…
+Tipo             	Tipo             
+Una fila se repite si coincide en estas columnas:	Unha fila repítese se coincide nestas columnas:
+Unidad         	Unidade       
+Y luego por   	E logo por    
+Área de impresión: {}	Intervalo de impresión: {}
+(1.234,10) en rojo	(1.234,10) en vermello
+-1.234,10 en rojo	-1.234,10 en vermello
+Abajo	Abaixo
+Ajustar texto	Axustar texto
+Arriba	Arriba
+Bloqueada	Bloqueada
+Centrar en la selección	Centrar na selección
+Centro	Centro
+Científico	Científico
+Color	Cor
+Contabilidad	Contabilidade
+Contorno	Contorno
+Cursiva	Cursiva
+Código	Código
+Decimales	Decimais
+Diagonal ↗	Diagonal ↗
+Diagonal ↘	Diagonal ↘
+Doble	Dobre
+El giro va de -90 a 90 grados	O xiro vai de -90 a 90 graos
+El tamaño va de 1 a 409 puntos	O tamaño vai de 1 a 409 puntos
+Escribe un código de formato	Escriba un código de formato
+Ese código de formato no se entiende	Ese código de formato non se entende
+Fino	Fino
+Formato de celdas	Formato de celas
+Fracción	Fracción
+Fuente	Tipo de letra
+Girar (grados, de -90 a 90)	Xirar (graos, de -90 a 90)
+Grueso	Groso
+Interior	Interior
+Interior horizontal	Interior horizontal
+Interior vertical	Interior vertical
+La sangría va de 0 a 250	O sangrado vai de 0 a 250
+Línea	Liña
+Negativos	Negativos
+Negativos en rojo	Negativos en vermello
+Ninguno	Ningún
+No se ha podido aplicar	Non se puido aplicar
+Normal	Normal
+Números	Números
+Ocultar la fórmula	Agochar a fórmula
+Posición	Posición
+Protección	Protección
+Puntos	Puntos
+Rayas	Trazos
+Reducir hasta ajustar	Reducir ata axustar
+Rellenar	Encher
+Sangría	Sangrado
+Separador de miles	Separador de millares
+Sin símbolo	Sen símbolo
+Solo tiene efecto cuando la hoja está protegida.	Só ten efecto cando a folla está protexida.
+Subrayado	Subliñado
+Subíndice	Subíndice
+Superíndice	Superíndice
+Símbolo	Símbolo
+Tamaño	Tamaño
+Texto apilado	Texto amontoado
+Todos	Todos
+Vertical    	Vertical    
+Izquierda	Esquerda
+Derecha	Dereita
+Alineación	Aliñamento
+General	Xeral
+Número	Número
+Moneda	Moeda
+Fecha	Data
+Hora	Hora
+Texto	Texto
+Editar gráfico	Editar gráfica
+Editar gráfico…	Editar gráfica…
+Elige antes un gráfico pulsando en él	Escolla antes unha gráfica premendo nela
+Escribe los datos como A1:C10 o Hoja2!A1:C10	Escriba os datos como A1:C10 ou Folla2!A1:C10
+Leyenda 	Lenda 
+Sin leyenda	Sen lenda
+Serie {}	Serie {}
+Barras	Barras
+Circular	Sectores
+Columnas	Columnas
+Dispersión	Dispersión
+Líneas	Liñas
+Áreas	Áreas
+No hay números que dibujar en lo seleccionado	Non hai números que debuxar no seleccionado
+Para un gráfico de dispersión hacen falta dos columnas: X e Y	Para unha gráfica de dispersión cómpren dúas columnas: X e Y
+Son demasiados datos para un gráfico	Son demasiados datos para unha gráfica
+Un CSV no guarda gráficos: guárdalo como Excel para crearlos	Un CSV non garda gráficas: gárdeo como Excel para crealas
+ese objeto ya no está	ese obxecto xa non está
+este objeto no se puede cambiar	este obxecto non se pode cambiar
+no se encuentra el dibujo	non se atopa o debuxo
+Dividir	Dividir
+Fórmulas, sin formatos	Fórmulas, sen formatos
+Lo cortado solo se pega entero: cópialo para el pegado especial	O cortado só se pega enteiro: cópieo para o pegado especial
+Multiplicar	Multiplicar
+Ninguna	Ningunha
+Operación	Operación
+Pegado especial	Pegado especial
+Restar	Restar
+Saltar las celdas vacías	Omitir as celas baleiras
+Solo formatos	Só formatos
+Solo valores	Só valores
+Sumar	Sumar
+Trasponer	Traspor
+Valores y formatos	Valores e formatos
+Advertencia	Advertencia
+Avisar al escribir un valor que no vale	Avisar ao escribir un valor que non vale
+Criterio	Criterio
+Cualquier valor	Calquera valor
+Datos	Datos
+Dejar en blanco	Deixar en branco
+Detener	Deter
+El valor no cumple la validación de esta celda.	O valor non cumpre a validación desta cela.
+Escribe la fórmula	Escriba a fórmula
+Estilo 	Estilo 
+Flecha para desplegar la lista en la celda	Frecha para despregar a lista na cela
+Fórmula propia	Fórmula propia
+Horas como 9:30	Horas como 9:30
+Información	Información
+La lista de esta celda está vacía	A lista desta cela está baleira
+La lista escrita no puede pasar de 255 caracteres: usa un rango	A lista escrita non pode pasar de 255 caracteres: use un intervalo
+Lista	Lista
+Longitud del texto	Lonxitude do texto
+Mensaje	Mensaxe
+Mensaje de entrada	Mensaxe de entrada
+Mensaje de error	Mensaxe de erro
+Mostrar este mensaje al elegir la celda	Mostrar esta mensaxe ao seleccionar a cela
+No deja escribirlo.	Non deixa escribilo.
+Número de caracteres	Número de caracteres
+Número decimal	Número decimal
+Número entero	Número enteiro
+Origen	Orixe
+Permitir	Permitir
+Pregunta si se quiere dejar así.	Pregunta se se quere deixar así.
+Quitar la validación	Retirar a validación
+Reintentar	Reintentar
+Se puede escribir cualquier cosa.	Pódese escribir calquera cousa.
+Sí	Si
+Título 	Título 
+Validación de datos	Validación de datos
+Valor no válido	Valor non válido
+¿Quieres dejarlo así?	Quere deixalo así?
+«{}» no es un número, una fecha ni una hora	«{}» non é un número, unha data nin unha hora
+Cambiar ecuación	Cambiar ecuación
+Insertar ecuación	Inserir ecuación
+Sintaxis de LibreOffice Math	Sintaxe de LibreOffice Math
+no es un documento de texto	non é un documento de texto
+(Todo lo encontrado)	(Todo o atopado)
+(Todos)	(Todos)
+(Vacías)	(Baleiras)
+Hay más de 10.000 valores distintos: busca los que quieras dejar	Hai máis de 10.000 valores distintos: busque os que queira deixar
+No queda ningún valor elegido	Non queda ningún valor seleccionado
+Solo se enseñan los 10.000 primeros	Só se mostran os 10.000 primeiros
+{} columnas	{} columnas
+A aguda mayúscula	A agudo maiúsculo
+Aceptar el cambio	Aceptar o cambio
+Aceptar este cambio	Aceptar este cambio
+Aceptar todos	Aceptar todos
+Añadir marcador	Engadir marcador
+Cambio anterior	Cambio anterior
+Campos y primera página…	Campos e primeira páxina…
+Caracteres especiales	Caracteres especiais
+Caracteres especiales…	Caracteres especiais…
+Ce cedilla mayúscula	Ce cedilla maiúsculo
+Centrada	Centrado
+Columnas…	Columnas…
+Comentario…	Comentario…
+Control de viudas y huérfanas	Control de viúvas e orfas
+Dirección	Enderezo
+E aguda mayúscula	E agudo maiúsculo
+Editar el comentario	Editar o comentario
+Editar el comentario…	Editar o comentario…
+Editar hipervínculo…	Editar hiperligazón…
+Editar…	Editar…
+Eliminar	Eliminar
+Eliminar el comentario	Eliminar o comentario
+Encabezado	Cabeceira
+Ese marcador no está en el documento	Ese marcador non está no documento
+Espacio antes (pt)	Espazo antes (pt)
+Espacio después (pt)	Espazo despois (pt)
+Eñe mayúscula	Eñe maiúsculo
+Hipervínculo	Hiperligazón
+Hipervínculo…	Hiperligazón…
+I aguda mayúscula	I agudo maiúsculo
+Ir	Ir
+Justificada	Xustificado
+Mantener con el siguiente	Manter co seguinte
+Marcador y referencia…	Marcador e referencia…
+Marcadores del documento	Marcadores do documento
+Marcadores y referencias	Marcadores e referencias
+Mayús+Intro: otra línea	Maiús+Intro: outra liña
+No hay cambios registrados	Non hai cambios rexistrados
+No hay ninguno con ese nombre	Non hai ningún con ese nome
+Nombre	Nome
+Nota al final	Nota final
+Nota al pie	Nota a rodapé
+Nuevo comentario	Novo comentario
+Nuevo comentario…	Novo comentario…
+Número de página	Número de páxina
+O aguda mayúscula	O agudo maiúsculo
+Pie de página	Rodapé
+Pon el cursor en el texto del documento	Poña o cursor no texto do documento
+Primera línea (cm)	Primeira liña (cm)
+Párrafo	Parágrafo
+Párrafo…	Parágrafo…
+Quitar hipervínculo	Retirar hiperligazón
+Reabrir	Reabrir
+Rechazar el cambio	Rexeitar o cambio
+Rechazar este cambio	Rexeitar este cambio
+Rechazar todos	Rexeitar todos
+Registrar cambios	Rexistrar cambios
+Resolver	Resolver
+Resolver o reabrir	Resolver ou reabrir
+Responder	Responder
+Responder al comentario	Responder ao comentario
+Responder al comentario…	Responder ao comentario…
+Responder…	Responder…
+Resuelto	Resolto
+Revisa los números del párrafo	Revise os números do parágrafo
+Salto de columna	Quebra de columna
+Salto de sección	Quebra de sección
+Sangría derecha (cm)	Sangrado dereito (cm)
+Sangría izquierda (cm)	Sangrado esquerdo (cm)
+Se registran los cambios	Rexístranse os cambios
+Siguiente cambio	Cambio seguinte
+Sin dirección se quita el enlace	Sen enderezo retírase a ligazón
+Sombreado	Sombreado
+Su página	A súa páxina
+Su texto	O seu texto
+Total de páginas	Total de páxinas
+U aguda mayúscula	U agudo maiúsculo
+U diéresis mayúscula	U diérese maiúsculo
+Una columna	Unha columna
+Ver los cambios	Ver os cambios
+Ya no se registran los cambios	Xa non se rexistran os cambios
+Índice	Índice
+a aguda	a agudo
+a grave	a grave
+abrir exclamación	abrir exclamación
+abrir interrogación	abrir interrogación
+aproximadamente igual	aproximadamente igual
+aspa cruz	aspa cruz
+calderón marca de párrafo	caldeirón marca de parágrafo
+casilla marcada	caixa marcada
+casilla vacía	caixa baleira
+ce cedilla	ce cedilla
+comilla simple abrir	comiña simple abrir
+comilla simple cerrar apóstrofo	comiña simple pechar apóstrofo
+comillas angulares abrir	comiñas angulares abrir
+comillas angulares cerrar	comiñas angulares pechar
+comillas inglesas abrir	comiñas inglesas abrir
+comillas inglesas cerrar	comiñas inglesas pechar
+copyright derechos de autor	copyright dereitos de autor
+corazón	corazón
+cruz obelisco	cruz obelisco
+cuadrado blanco	cadrado branco
+cuadrado negro	cadrado negro
+círculo blanco	círculo branco
+círculo negro	círculo negro
+derivada parcial	derivada parcial
+distinto no igual	distinto non igual
+dividido división	dividido división
+doble cruz	dobre cruz
+doble prima segundo	dobre prima segundo
+dólar	dólar
+e aguda	e agudo
+e grave	e grave
+equivale si y solo si	equivale se e só se
+espacio de ancho cero	espazo de largura cero
+espacio de no separación duro	espazo irrompible duro
+espacio fino	espazo fino
+estrella vacía	estrela baleira
+eñe	eñe
+flecha abajo	frecha abaixo
+flecha arriba	frecha arriba
+flecha derecha	frecha dereita
+flecha doble	frecha dobre
+flecha izquierda	frecha esquerda
+guion de no separación	guión irrompible
+guion opcional	guión opcional
+i aguda	i agudo
+i diéresis	i diérese
+implica flecha doble derecha	implica frecha dobre dereita
+incremento delta	incremento delta
+marca comercial	marca comercial
+marca de verificación visto	marca de verificación visto
+marca registrada	marca rexistrada
+mayor o igual	maior ou igual
+menor o igual	menor ou igual
+más menos	máis menos
+no se ha podido crear	non se puido crear
+nota musical	nota musical
+o aguda	o agudo
+o grave	o grave
+omega ohmio	omega ohmio
+ordinal femenino	ordinal feminino
+ordinal masculino	ordinal masculino
+por ciento	por cento
+por mil	por mil
+por multiplicación	por multiplicación
+prima minuto	prima minuto
+punto volado ele geminada	punto medio ele xeminado
+puntos suspensivos	puntos suspensivos
+párrafo sección	parágrafo sección
+raya guion largo	raia guión longo
+raíz cuadrada	raíz cadrada
+semirraya guion medio	semirraia guión medio
+sin editor	sen editor
+superíndice dos al cuadrado	superíndice dous ao cadrado
+superíndice ene	superíndice ene
+superíndice tres al cubo	superíndice tres ao cubo
+superíndice uno	superíndice un
+tres cuartos	tres cuartos
+triángulo derecha	triángulo dereita
+u aguda	u agudo
+u diéresis	u diérese
+un cuarto	un cuarto
+un medio	un medio
+viñeta punto	viñeta punto
+1 cambio	1 cambio
+{} cambios	{} cambios
+Eliminar columna	Eliminar columna
+Eliminar fila	Eliminar fila
+Eliminar tabla	Eliminar táboa
+Insertar columna a la derecha	Inserir columna á dereita
+Insertar fila debajo	Inserir fila por debaixo
+no es un documento	non é un documento
+tiene algo que RustyOffice no sabe cambiar	ten algo que RustyOffice non sabe cambiar
+No se ha insertado: {}	Non se inseriu: {}
+Sustituye al actual, que lleva más cosas.	Substitúe a actual, que leva máis cousas.
+los encabezados, pies y notas no se editan aquí	as cabeceiras, rodapés e notas non se editan aquí
+sin cambios	sen cambios
+sin resultados	sen resultados
+el documento no se puede leer para exportarlo	o documento non se pode ler para exportalo
+{} y {} caracteres elegidos, de {}	{} e {} caracteres seleccionados, de {}
+{}, {} caracteres	{}, {} caracteres
+palabra	palabra
+palabras	palabras
+Aquí no se puede cambiar el texto	Aquí non se pode cambiar o texto
+El texto ha cambiado: vuelve a pulsar sobre la palabra	O texto cambiou: volva premer sobre a palabra
+diccionario dañado	dicionario danado
+1 celda cambiada	1 cela cambiada
+{} celdas cambiadas	{} celas cambiadas
+{} de {}: el resto es el resultado de una fórmula o un formato	{} de {}: o resto é o resultado dunha fórmula ou un formato
+Hoja «{}» eliminada (Ctrl+Z la recupera)	Folla «{}» eliminada (Ctrl+Z recupéraa)
+Alinear arriba	Aliñar arriba
+Borrar contenido	Eliminar contido
+Centrar en vertical	Centrar en vertical
+Contabilidad  €	Contabilidade  €
+Copiar	Copiar
+Cortar	Cortar
+El contenido de esta celda es demasiado largo para editarlo aquí	O contido desta cela é longo de máis para editalo aquí
+Eliminar columnas	Eliminar columnas
+Eliminar filas	Eliminar filas
+Entero  1.235	Enteiro  1.235
+Euros  1.234,50 €	Euros  1.234,50 €
+Fecha  17/12/2026	Data  17/12/2026
+Fecha larga	Data longa
+Filtrar	Filtrar
+Hay datos al lado de lo seleccionado	Hai datos a carón do seleccionado
+Hora  14:30	Hora  14:30
+Inmovilizar hasta aquí	Conxelar ata aquí
+Insertar columnas a la derecha	Inserir columnas á dereita
+Insertar columnas a la izquierda	Inserir columnas á esquerda
+Insertar filas debajo	Inserir filas por debaixo
+Insertar filas encima	Inserir filas por enriba
+Insertar gráfico…	Inserir gráfica…
+La hoja está protegida: esta celda no se puede cambiar	A folla está protexida: esta cela non se pode cambiar
+Mostrar	Amosar
+Movilizar filas y columnas	Desconxelar filas e columnas
+Número  1.234,50	Número  1.234,50
+Ocultar	Agochar
+Ordenar toda la tabla	Ordenar toda a táboa
+Pegado especial…	Pegado especial…
+Pegar	Pegar
+Pegar sin formato	Pegar sen formato
+Porcentaje  12,50 %	Porcentaxe  12,50 %
+Quitar el filtro	Retirar o filtro
+Quitar formato	Limpar formato
+Selecciona solo las filas o columnas que quieras cambiar	Seleccione só as filas ou columnas que queira cambiar
+Seleccionar todo	Seleccionar todo
+Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se ordena só a selección, as súas filas deixarán de casar co resto.
+Solo la selección	Só a selección
+Tachado	Riscado
+Promedio: {}    Recuento: {}    Suma: {}	Media: {}    Conta: {}    Suma: {}
+Recuento: {}	Conta: {}
+CUPS no contesta	CUPS non contesta
+CUPS no está instalado	CUPS non está instalado
+Carta	Carta
+Oficio	Oficio
+error desconocido	erro descoñecido
+ (solo las primeras 20000 páginas)	 (só as primeiras 20000 páxinas)
+ (predeterminada)	 (predeterminada)
+1 hoja de papel	1 folla de papel
+{} hojas de papel	{} follas de papel
+Abrir en el visor	Abrir no visor
+Abrir en el visor de PDF	Abrir no visor de PDF
+Asunto	Asunto
+Autor	Autor
+Buscando impresoras…	Buscando impresoras…
+Caras	Caras
+Contenido	Contido
+Copias	Copias
+Diapositivas	Diapositivas
+Enlaces activos (web e índice)	Ligazóns activas (web e índice)
+Enviado a la impresora	Enviado á impresora
+Espera a que termine de leerse	Agarde a que remate a lectura
+Estas:	Estas:
+Exportar como PDF	Exportar como PDF
+Exportar…	Exportar…
+Hoja activa	Folla activa
+Impresora	Impresora
+Imprimir	Imprimir
+Intercaladas	Intercaladas
+La actual	A actual
+La que se ve	A que se ve
+Lo elegido	O seleccionado
+Marcadores con las diapositivas	Marcadores coas diapositivas
+Marcadores con las hojas	Marcadores coas follas
+Marcadores con los títulos	Marcadores cos títulos
+Nada que imprimir	Nada que imprimir
+No hay impresoras: puedes abrirlo en el visor de PDF e imprimir desde ahí.	Non hai impresoras: pode abrilo no visor de PDF e imprimir desde aí.
+No hay ninguna impresora	Non hai ningunha impresora
+Orientación	Orientación
+Papel	Papel
+Por hoja	Por folla
+Preparando la vista previa…	Preparando a vista previa…
+Páginas	Páxinas
+Resolución	Resolución
+Selección	Selección
+Sin pérdidas	Sen perdas
+Todas	Todas
+Todo el libro	Todo o libro
+Título	Título
+Una cara	Unha cara
+Imágenes	Imaxes
+Márgenes anchos (5 cm a los lados)	Marxes anchas (5 cm aos lados)
+Márgenes estrechos (1,27 cm)	Marxes estreitas (1,27 cm)
+Márgenes normales (2,5 cm)	Marxes normais (2,5 cm)
+Abierto en el visor de PDF: imprime desde ahí{}	Aberto no visor de PDF: imprima desde aí{}
+Espera a que termine el PDF anterior	Agarde a que remate o PDF anterior
+Exportado a {}{}	Exportado a {}{}
+hay algo en el archivo que no se puede pasar a PDF	hai algo no ficheiro que non se pode pasar a PDF
+no hay nada que imprimir	non hai nada que imprimir
+Fin de la presentación. Pulsa para salir.	Fin da presentación. Prema para saír.
+Amarillo	Amarelo
+Aplicar a todas	Aplicar a todas
+Azul	Azul
+Blanco	Branco
+Color del contorno	Cor do contorno
+Cuadro de texto	Caixa de texto
+Diapositiva nueva	Nova diapositiva
+Diapositiva nueva (Ctrl+M)	Nova diapositiva (Ctrl+M)
+Duplicar	Duplicar
+Enviar al fondo	Enviar ao fondo
+Gris	Gris
+Insertar cuadro de texto, imagen, forma o tabla	Inserir caixa de texto, imaxe, forma ou táboa
+Naranja	Laranxa
+Negro	Negro
+No hay nada que deshacer	Non hai nada que desfacer
+No hay nada que rehacer	Non hai nada que refacer
+Presentar desde aquí	Presentar desde aquí
+Presentar desde el principio	Presentar desde o principio
+Rojo	Vermello
+Sin contorno	Sen contorno
+Traer al frente	Traer á fronte
+Traer al frente o enviar al fondo	Traer á fronte ou enviar ao fondo
+Transición al llegar a esta diapositiva	Transición ao chegar a esta diapositiva
+Transición…	Transición…
+Verde	Verde
+ese archivo no es una imagen PNG, JPEG, GIF o BMP	ese ficheiro non é unha imaxe PNG, JPEG, GIF ou BMP
+hay algo en la presentación que no se puede guardar	hai algo na presentación que non se pode gardar
+la imagen es demasiado grande	a imaxe é grande de máis
+no es una presentación	non é unha presentación
+no hay nada abierto	non hai nada aberto
+no se está escribiendo	non se está a escribir
+no se ha podido hacer	non se puido facer
+no se puede editar	non se pode editar
+tiene algo que no se sabe cambiar	ten algo que non se sabe cambiar
+Haga clic para añadir notas	Prema para engadir notas
+Nueva	Nova
+Organizar	Dispor
+Transición	Transición
+(Sin sugerencias)	(Sen suxestións)
+Alemania	Alemaña
+Alemán	Alemán
+Aragonés	Aragonés
+Argentina	Arxentina
+Asturiano	Asturiano
+Autocorrección al escribir	Corrección automática ao escribir
+Añadir al diccionario	Engadir ao dicionario
+Brasil	Brasil
+Buscando sugerencias…	Buscando suxestións…
+Cambiar	Cambiar
+Cargando el diccionario…	Cargando o dicionario…
+Catalán	Catalán
+El de cada texto	O de cada texto
+España	España
+Español	Español
+Estados Unidos	Estados Unidos
+Euskera	Éuscaro
+Francia	Francia
+Francés	Francés
+Gallego	Galego
+Idioma del documento…	Idioma do documento…
+Ignorar	Ignorar
+Ignorar todo	Ignorar todo
+Inglés	Inglés
+Italia	Italia
+Italiano	Italiano
+México	México
+Neerlandés	Neerlandés
+No está en el diccionario:	Non está no dicionario:
+No hay diccionarios instalados	Non hai dicionarios instalados
+No quedan palabras por revisar.	Non quedan palabras por revisar.
+Ortografía	Ortografía
+Ortografía…	Ortografía…
+Portugal	Portugal
+Portugués	Portugués
+Reino Unido	Reino Unido
+Revisar al escribir	Revisar ao escribir
+Sugerencias:	Suxestións:
+Ortografía: {}	Ortografía: {}
+LibreOffice ha tardado demasiado	LibreOffice tardou demasiado
+LibreOffice no pudo convertir el archivo	LibreOffice non puido converter o ficheiro
+no hay carpeta de caché	non hai cartafol de caché
+ (primer contenido)	 (primeiro contido)
+CSV (solo esta hoja)	CSV (só esta folla)
+Documento de Word	Documento de Word
+Documento de texto ODF	Documento de texto ODF
+Exportar a PDF	Exportar como PDF
+Guardar como	Gardar como
+Hoja de cálculo ODF	Folla de cálculo ODF
+Insertar imagen	Inserir imaxe
+Libro de Excel	Libro de Excel
+Mismo formato	Mesmo formato
+Página web	Páxina web
+Texto sin formato	Texto simple
+Todos los archivos	Todos os ficheiros
+Todos los documentos	Todos os documentos
+ (trabajo {})	 (traballo {})
+Enviado a {}{}{}	Enviado a {}{}{}
+Borrar	Eliminar
+Debe dar VERDADERO; como si fuera la de la primera celda	Debe dar VERDADERO; coma se fose a da primeira cela
+Solo lo dice; se puede dejar o cancelar.	Só o di; pódese deixar ou cancelar.
+Hoja1	Folla1
+Haga clic para añadir un título	Prema para engadir un título
+Haga clic para añadir un subtítulo	Prema para engadir un subtítulo
+Haga clic para añadir texto	Prema para engadir texto
+Haga clic para añadir una imagen	Prema para engadir unha imaxe
+Supr	Supr
+Intro	Intro
+Inicio	Inicio
+Fin	Fin
+RePag	RePáx
+AvPag	AvPáx
+Código: {}	Código: {}
+no se puede abrir {}: {}	non se pode abrir {}: {}
+no se pudo preparar la conversión: {}	non se puido preparar a conversión: {}
+no se pudo iniciar LibreOffice: {}	non se puido iniciar LibreOffice: {}
+no se pudo abrir: {}	non se puido abrir: {}
+no se ha guardado: {}	non se gardou: {}
+Primera página distinta	Primeira páxina distinta
+No se ha impreso: {}	Non se imprimiu: {}
+Sin impresoras: {}	Sen impresoras: {}
+ × {} copias	 × {} copias
+«{}» no es un número de página	«{}» non é un número de páxina
+escribe páginas entre 1 y {}, como 1-3, 5	escriba páxinas entre 1 e {}, como 1-3, 5
+[{} formas]	[{} formas]
+no se sabe dónde guardar las preferencias	non se sabe onde gardar as preferencias
+ruta sin carpeta	ruta sen cartafol
+Donar	Doar
+No volver a mostrar	Non volver mostrar
+RustyOffice es una suite ofimática libre, hecha para ser rápida y ligera.	RustyOffice é unha suite ofimática libre, feita para ser rápida e lixeira.
+Si te resulta útil, un donativo ayuda a seguir desarrollándola.	Se lle resulta útil, unha doazón axuda a seguir desenvolvéndoa.
+Ver ▾	Ver ▾
+Ver {}%	Ver {}%
+Acerca de RustyOffice…	Sobre RustyOffice…
+Ayuda ▾	Axuda ▾
+Código fuente	Código fonte
+Preferencias…	Preferencias…
+Preferencias	Preferencias
+Cada minuto	Cada minuto
+Cada {} minutos	Cada {} minutos
+Centímetros	Centímetros
+Claro	Claro
+Oscuro	Escuro
+Copia de recuperación	Copia de recuperación
+Del sistema	Do sistema
+Guardar automáticamente los que ya tienen nombre	Gardar automaticamente os que xa teñen nome
+Idioma del corrector	Idioma do corrector
+Letra de los nuevos	Letra dos novos
+Nunca	Nunca
+Para comentarios y control de cambios	Para comentarios e control de cambios
+Pulgadas	Polgadas
+Revisar la ortografía al escribir	Revisar a ortografía ao escribir
+Tema	Tema
+Tu nombre	O seu nome
+Unidades	Unidades
+Idioma de la interfaz	Idioma da interface
+Guardar como plantilla…	Gardar como modelo…
+Nuevo desde plantilla…	Novo desde modelo…
+Desde plantilla…	Desde modelo…
+La plantilla es demasiado grande.	O modelo é grande de máis.
+este tipo de documento no se puede crear aquí	este tipo de documento non se pode crear aquí
+no se ha podido leer entero	non se puido ler enteiro
+tiene algo que RustyOffice no sabe leer	ten algo que RustyOffice non sabe ler
+Abrir la carpeta	Abrir o cartafol
+Guardar como plantilla	Gardar como modelo
+Nuevo desde plantilla	Novo desde modelo
+el documento se ha cerrado	o documento pechouse
+falta el nombre	falta o nome
+no hay carpeta de plantillas	non hai cartafol de modelos
+no se puede leer entero	non se pode ler enteiro
+ya hay demasiadas con ese nombre	xa hai demasiados con ese nome
+Plantillas	Modelos
+Carta formal	Carta formal
+Currículum	Currículo
+Informe	Informe
+Fax o nota	Fax ou nota
+Factura	Factura
+Presupuesto	Orzamento
+Gastos mensuales	Gastos mensuais
+Horario semanal	Horario semanal
+Presentación clara	Presentación clara
+Presentación oscura	Presentación escura
+el archivo está dañado	o ficheiro está danado
+este documento no se puede guardar como plantilla	este documento non se pode gardar como modelo
+no es una plantilla que se sepa abrir	non é un modelo que se saiba abrir
+Descartar todos	Desbotar todos
+Documento nuevo, nunca guardado	Documento novo, nunca gardado
+Guardar en…	Gardar en…
+Más tarde	Máis tarde
+Recuperar	Recuperar
+Recuperar documentos	Recuperar documentos
+Recuperar todos	Recuperar todos
+no se ha abierto	non se abriu
+sin carpeta de recuperación	sen cartafol de recuperación
+Sin título	Sen título
+otra ventana ya la ha recuperado	outra xanela xa a recuperou
+(sin título)	(sen título)
+Agrupar por	Agrupar por
+Función	Función
+La hoja no tiene grupos	A folla non ten grupos
+Pon el cursor en un grupo o en su fila de total	Poña o cursor nun grupo ou na súa fila de total
+Pon el cursor en una tabla con títulos y datos, o elígela entera	Poña o cursor nunha táboa con títulos e datos, ou selecciónea enteira
+Subtotales	Subtotais
+Sumar en:	Sumar en:
+Actualizar la tabla dinámica	Actualizar a táboa dinámica
+Agrupar columnas	Agrupar columnas
+Agrupar filas	Agrupar filas
+Buscar objetivo…	Atinxir obxectivo…
+Cambiar la tabla dinámica…	Cambiar a táboa dinámica…
+Desagrupar columnas	Desagrupar columnas
+Desagrupar filas	Desagrupar filas
+Estadísticas descriptivas	Estatísticas descritivas
+Importar CSV…	Importar CSV…
+Mostrar detalle	Amosar detalles
+Mostrar u ocultar el detalle	Amosar ou agochar os detalles
+Ocultar detalle	Agochar detalles
+Opciones al guardar como CSV…	Opcións ao gardar como CSV…
+Quitar el esquema	Retirar o esquema
+Quitar la tabla dinámica	Retirar a táboa dinámica
+Subtotales…	Subtotais…
+Tabla dinámica…	Táboa dinámica…
+Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Arrastre os campos ás caixas, ou escolla un e prema de 1 a 4. Prema un campo dunha caixa para escoller os seus elementos.
+Cambiar la tabla dinámica	Cambiar a táboa dinámica
+Campos	Campos
+Dónde:	Onde:
+En la celda	Na cela
+Escribe la celda donde va la tabla, como H1	Escriba a cela onde vai a táboa, como H1
+Filas	Filas
+Filtros	Filtros
+Hoja nueva	Folla nova
+Pon el cursor en una tabla dinámica	Poña o cursor nunha táboa dinámica
+Tabla dinámica	Táboa dinámica
+Tabla dinámica actualizada	Táboa dinámica actualizada
+Total de columnas	Total de columnas
+Total de filas	Total de filas
+← Campos	← Campos
+Aplicar	Aplicar
+Buscar objetivo	Atinxir obxectivo
+Celda con la fórmula	Cela coa fórmula
+Celda variable	Cela variable
+Descartar	Desbotar
+Escribe el valor buscado, un número	Escriba o valor buscado, un número
+Escribe la celda de la fórmula, como B5	Escriba a cela da fórmula, como B5
+Escribe la celda variable, como B2	Escriba a cela variable, como B2
+Valor buscado	Valor buscado
+Codificación:	Codificación:
+Comillas en todos los textos	Comiñas en todos os textos
+Comillas:	Comiñas:
+Decimales con punto (1.5)	Decimais con punto (1.5)
+Desde la fila:	Desde a fila:
+Dobles "	Dobres "
+Escribe el separador, un solo carácter	Escriba o separador, un só carácter
+Juntar separadores	Xuntar separadores
+Las hojas se guardarán así como CSV	As follas gardaranse así como CSV
+No hay nada que leer con estas opciones	Non hai nada que ler con estas opcións
+Opciones al guardar como CSV	Opcións ao gardar como CSV
+Otro	Outro
+Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Prema o título dunha columna, ou Espazo, para cambiar o seu tipo. ← → escollen columna.
+Separador:	Separador:
+Simples '	Simples '
+Tabulador	Tabulador
+(vacía)	(baleira)
+1 copia	1 copia
+Aviso:	Aviso:
+Aviso: el documento no tiene campos, todas las copias serán iguales	Aviso: o documento non ten campos, todas as copias serán iguais
+Campos (se ponen en el cursor)	Campos (póñense no cursor)
+Cancelado	Cancelado
+Combinar correspondencia	Combinar correspondencia
+Combinar correspondencia es para documentos de texto	Combinar correspondencia é para documentos de texto
+Combinar correspondencia…	Combinar correspondencia…
+Componiendo las páginas…	Compoñendo as páxinas…
+Documento	Documento
+Elegir…	Escoller…
+Excel, ODS o CSV	Excel, ODS ou CSV
+Filtrar…	Filtrar…
+Generar	Xerar
+La primera fila da los nombres de los campos	A primeira fila dá os nomes dos campos
+Leyendo los datos…	Lendo os datos…
+Ningún registro coincide	Ningún rexistro coincide
+No hay registros elegidos	Non hai rexistros seleccionados
+Nombre de cada PDF:	Nome de cada PDF:
+PDF por registro…	PDF por rexistro…
+Primero elige los datos	Primeiro escolla os datos
+Registros	Rexistros
+Ver con datos	Ver con datos
+Vista previa	Vista previa
+hacer el PDF	facer o PDF
+no se ha podido leer ese archivo	non se puido ler ese ficheiro
+Carpeta para los PDF	Cartafol para os PDF
+Datos para combinar	Datos para combinar
+El archivo de datos es demasiado grande	O ficheiro de datos é grande de máis
+El libro no tiene hojas visibles	O libro non ten follas visibles
+Ese archivo no es una hoja de cálculo	Ese ficheiro non é unha folla de cálculo
+Guardar el PDF combinado	Gardar o PDF combinado
+Hojas de cálculo y CSV	Follas de cálculo e CSV
+No es un archivo	Non é un ficheiro
+hay algo en el documento que no se puede combinar	hai algo no documento que non se pode combinar
+no se ha podido empezar	non se puido comezar
+El documento no tiene campos de combinación: ponlos con los botones del panel	O documento non ten campos de combinación: póñaos cos botóns do panel
+Pon el cursor en el documento para poder combinarlo	Poña o cursor no documento para poder combinalo
+Estilos	Estilos
+Navegador	Navegador
+Azul claro	Azul claro
+(el mismo)	(o mesmo)
+1,5 líneas	1,5 liñas
+Actualizando…	Actualizando…
+Basado en	Baseado en
+Carácter	Carácter
+El estilo necesita un nombre	O estilo precisa un nome
+El tamaño va de 1 a 1638 puntos	O tamaño vai de 1 a 1638 puntos
+En uso	En uso
+Espacio antes	Espazo antes
+Espacio después	Espazo despois
+Estilo siguiente	Estilo seguinte
+Interlineado	Entreliñado
+Mi estilo	O meu estilo
+Nuevo desde la selección…	Novo desde a selección…
+Nuevo estilo desde la selección	Novo estilo desde a selección
+Pon un nombre al estilo	Poña un nome ao estilo
+Primera línea	Primeira liña
+Sangría derecha	Sangrado dereito
+Sangría izquierda	Sangrado esquerdo
+Sencillo	Simple
+Tamaño (pt)	Tamaño (pt)
+Tipo	Tipo
+Triple	Triplo
+Ya hay un estilo con ese nombre	Xa hai un estilo con ese nome
+Comentarios	Comentarios
+Imágenes y objetos	Imaxes e obxectos
+Marcadores	Marcadores
+No hay títulos, tablas ni imágenes.	Non hai títulos, táboas nin imaxes.
+Tablas	Táboas
+Títulos	Títulos
+Ajuste del texto…	Axuste do texto…
+Alto	Altura
+Alto (cm)	Altura (cm)
+Ancho	Largura
+Ancho (cm)	Largura (cm)
+Arriba y abajo	Arriba e abaixo
+Borde	Bordo
+Borde…	Bordo…
+Cada lado va de 0 a 90 y tiene que quedar algo que ver	Cada lado vai de 0 a 90 e ten que quedar algo que ver
+Contorno…	Contorno…
+Convertir texto en tabla	Converter texto en táboa
+Cuadrado	Cadrado
+Cuadro de texto…	Caixa de texto…
+Delante del texto	Diante do texto
+Descripción	Descrición
+Detrás del texto	Detrás do texto
+El grosor va de 0,25 a 20 puntos	O grosor vai de 0,25 a 20 puntos
+Elipse	Elipse
+En línea con el texto (como carácter)	En liña co texto (como carácter)
+Ese tamaño no cabe en una página	Ese tamaño non cabe nunha páxina
+Ese tamaño no vale	Ese tamaño non vale
+Esta imagen no se puede girar	Esta imaxe non se pode xirar
+Estrecho	Estreito
+Flecha	Frecha
+Forma…	Forma…
+Girar 90° a la derecha	Xirar 90° á dereita
+Girar 90° a la izquierda	Xirar 90° á esquerda
+Grosor	Grosor
+Grosor (pt)	Grosor (pt)
+Mantener la proporción	Manter a proporción
+Recortar (en % de la imagen)	Recortar (en % da imaxe)
+Recortar…	Recortar…
+Rectángulo	Rectángulo
+Rectángulo redondeado	Rectángulo arredondado
+Relleno…	Recheo…
+Tamaño…	Tamaño…
+Texto alternativo	Texto alternativo
+Texto alternativo…	Texto alternativo…
+Texto de la forma (Mayús+Intro: otra línea)	Texto da forma (Maiús+Intro: outra liña)
+Texto de la forma…	Texto da forma…
+     Color de página ▸	     Cor de páxina ▸
+Dos columnas	Dúas columnas
+Tres columnas	Tres columnas
+Alinear abajo	Aliñar abaixo
+Alinear al centro	Aliñar ao centro
+Bordes: ninguno	Bordos: ningún
+Bordes: solo el contorno	Bordos: só o contorno
+Bordes: todos	Bordos: todos
+Combinar celdas	Combinar celas
+Convertir tabla en texto	Converter táboa en texto
+De mayor a menor	De maior a menor
+De menor a mayor	De menor a maior
+Dividir celda	Dividir cela
+El cursor no está en una tabla	O cursor non está nunha táboa
+Insertar columna a la izquierda	Inserir columna á esquerda
+Insertar fila encima	Inserir fila por enriba
+La primera fila es la cabecera	A primeira fila é a cabeceira
+No partir la fila entre páginas	Non partir a fila entre páxinas
+Orden	Orde
+Ordenar filas	Ordenar filas
+Ordenar filas…	Ordenar filas…
+Por la columna	Pola columna
+Propiedades de celda ▸	Propiedades de cela ▸
+Repetir como cabecera en cada página	Repetir como cabeceira en cada páxina
+Datos: {}	Datos: {}
+Suma	Suma
+Cuenta	Conta
+Promedio	Media
+Máx	Máx
+Mín	Mín
+Producto	Produto
+Contar números	Contar números
+DesvEst	DesvEst
+DesvEstP	DesvEstP
+Parte de {} · 	Parte de {} · 
+No se puede leer la plantilla: {}	Non se pode ler o modelo: {}
+no se puede editar: {}	non se pode editar: {}
+Documento combinado con {}: guárdalo donde quieras	Documento combinado con {}: gárdeo onde queira
+Hecho: «Combinado {}», {}	Feito: «Combinado {}», {}
+Hoja: {}	Folla: {}
+No se encuentra {}: elige dónde están los datos	Non se atopa {}: escolla onde están os datos
+No se ha podido enlazar: {}	Non se puido ligar: {}
+No se puede combinar: {}	Non se pode combinar: {}
+PDF de {} páginas guardado en {}	PDF de {} páxinas gardado en {}
+{} PDF guardados en {}	{} PDF gardados en {}
+No se encuentra {}	Non se atopa {}
+Solo se usan los primeros {} registros	Só se usan os primeiros {} rexistros
+{} no tiene datos	{} non ten datos
+Guardado como plantilla en {}	Gardado como modelo en {}
+No se ha creado el documento: {}	Non se creou o documento: {}
+No se ha guardado la plantilla: {}	Non se gardou o modelo: {}
+No se puede crear {}: {}	Non se pode crear {}: {}
+Se guarda en {}	Gárdase en {}
+Tus plantillas: {}	Os seus modelos: {}
+Importar {}	Importar {}
+Modificar el estilo «{}»	Modificar o estilo «{}»
+{} Otros estilos ({})	{} Outros estilos ({})
+{}: escribe un número	{}: escriba un número
+Sombreado: {}	Sombreado: {}
+La fórmula da {}. ¿Poner ese valor en la celda?	A fórmula dá {}. Poñer ese valor na cela?
+No se ha podido hacer la copia de recuperación: {}	Non se puido facer a copia de recuperación: {}
+No se ha recuperado «{}»: {}	Non se recuperou «{}»: {}
+Recuperado de la copia {}: revísalo y guárdalo	Recuperado da copia {}: revíseo e gárdeo
+de ayer a las {}	de onte ás {}
+de hoy a las {}	de hoxe ás {}
+del {}-{}-{} a las {}	do {}-{}-{} ás {}
+y {} más: aparecerán al recuperar o descartar estos	e {} máis: aparecerán ao recuperar ou desbotar estes
+{} no se cerró bien. Tenías estos cambios sin guardar:	{} non se pechou ben. Tiña estes cambios sen gardar:
+Versión {}	Versión {}
+Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla	Aquí aparecerán tamén os seus modelos: gárdeos con Ficheiro > Gardar como modelo
+Exportar diapositiva como PNG…	Exportar diapositiva como PNG…
+Actual	Actual
+Cambiar pantallas	Cambiar pantallas
+Esta diapositiva no tiene notas	Esta diapositiva non ten notas
+Fin de la presentación	Fin da presentación
+Pantalla negra	Pantalla negra
+Pausa	Pausa
+Reiniciar	Reiniciar
+Seguir	Seguir
+Siguiente	Seguinte
+Siguiente  ▶	Seguinte  ▶
+Siguiente: fin de la presentación	Seguinte: fin da presentación
+Terminar	Rematar
+Ver la presentación (C)	Ver a presentación (C)
+Volver de negro	Volver de negro
+◀  Anterior	◀  Anterior
+Anterior	Anterior
+Consola del presentador (C)	Consola do presentador (C)
+Diapositiva	Diapositiva
+Ir a la diapositiva ›	Ir á diapositiva ›
+Terminar la presentación	Rematar a presentación
+Agrupar	Agrupar
+Animación…	Animación…
+Desagrupar	Desagrupar
+Diseño de esta diapositiva	Disposición desta diapositiva
+Diseño…	Disposición…
+Efecto de entrada o salida de lo elegido	Efecto de entrada ou saída do seleccionado
+Exportar como imagen PNG…	Exportar como imaxe PNG…
+Normal, clasificador de diapositivas, patrón y zoom	Normal, clasificador de diapositivas, diapositiva principal e zoom
+Patrón de diapositivas (solo lectura)	Diapositiva principal (só lectura)
+Acercar	Achegar
+Ajustar a la ventana	Axustar á xanela
+Alejar	Afastar
+Clasificador de diapositivas	Clasificador de diapositivas
+Elige antes una forma para animarla	Escolla antes unha forma para animala
+Elige una forma para animarla	Escolla unha forma para animala
+Entrada	Entrada
+Patrón de diapositivas	Diapositiva principal
+Pulsa antes en una celda de la tabla	Prema antes nunha cela da táboa
+Quitar animación	Retirar animación
+Salida	Saída
+elige un grupo	escolla un grupo
+Animación	Animación
+Diseño	Disposición
+Diapositiva {} de {} · pantalla negra	Diapositiva {} de {} · pantalla negra
+Diapositiva {} de {} · pantalla blanca	Diapositiva {} de {} · pantalla branca
+Diapositiva {} de {} · clic {} de {}	Diapositiva {} de {} · clic {} de {}
+Exportada la diapositiva {} a {}	Exportada a diapositiva {} a {}
+No se ha exportado: {}	Non se exportou: {}
+RustyDraw	RustyDraw
+Dibujo	Debuxo
+Dibujos	Debuxos
+Dibujo {}	Debuxo {}
+Nuevo dibujo	Novo debuxo
+un dibujo	un debuxo
+Hacer dibujos, esquemas y diagramas	Facer debuxos, esquemas e diagramas
+Dibujo ODF	Debuxo ODF
+Imagen PNG	Imaxe PNG
+Imagen SVG	Imaxe SVG
+Imagen PNG (esta página)	Imaxe PNG (esta páxina)
+Imagen SVG (esta página)	Imaxe SVG (esta páxina)
+Exportada la página {} a {}	Exportada a páxina {} a {}
+Exportar la página como PNG…	Exportar a páxina como PNG…
+Exportar la página como SVG…	Exportar a páxina como SVG…
+no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods, .odp u .odg	non se escribe OpenDocument plano: use Gardar como para escoller .odt, .ods, .odp ou .odg
+Página nueva	Páxina nova
+Duplicar página	Duplicar páxina
+Eliminar página	Eliminar páxina
+Ver la página entera	Ver a páxina enteira
+Elegir y mover (Esc)	Seleccionar e mover (Esc)
+Conector: une dos formas y las sigue al moverlas	Conector: une dúas formas e ségueas ao movelas
+Línea a mano alzada	Liña a man alzada
+Formas	Formas
+Formas básicas	Formas básicas
+Trazo	Trazo
+Estilo de la línea	Estilo da liña
+Grosor de la línea	Grosor da liña
+Puntas	Puntas
+Puntas de flecha	Puntas de frecha
+Sin puntas	Sen puntas
+Flecha al final	Frecha ao final
+Flecha al principio	Frecha ao principio
+Flechas en los dos extremos	Frechas nos dous extremos
+Flecha abierta al final	Frecha aberta ao final
+Flecha fina al final	Frecha fina ao final
+Círculo al final	Círculo ao final
+Rombo al final	Rombo ao final
+Voltear horizontalmente	Voltear horizontalmente
+Voltear verticalmente	Voltear verticalmente
+Alinear	Aliñar
+Alinear…	Aliñar…
+Alinear y distribuir	Aliñar e distribuír
+Alinear y distribuir…	Aliñar e distribuír…
+Distribuir en horizontal	Distribuír en horizontal
+Distribuir en vertical	Distribuír en vertical
+Traer al frente o enviar al fondo, agrupar, girar, voltear y alinear	Traer á fronte ou enviar ao fondo, agrupar, xirar, voltear e aliñar
+Ajustar a la rejilla	Axustar á grade
+Ajustar a la rejilla (y los giros, de 15 en 15 grados)	Axustar á grade (e os xiros, de 15 en 15 graos)
+Elige antes una forma	Escolla antes unha forma
+Para distribuir hacen falta tres formas o más	Para distribuír cómpren tres formas ou máis
+Triángulo	Triángulo
+Triángulo rectángulo	Triángulo rectángulo
+Rombo	Rombo
+Paralelogramo	Paralelogramo
+Trapecio	Trapecio
+Pentágono	Pentágono
+Hexágono	Hexágono
+Octágono	Octógono
+Estrella	Estrela
+Flecha a la derecha	Frecha á dereita
+Flecha a la izquierda	Frecha á esquerda
+Flecha arriba	Frecha arriba
+Flecha abajo	Frecha abaixo
+Corazón	Corazón
+Nube	Nube
+Cubo	Cubo
+Cilindro	Cilindro
+Opciones de autocorrección	Opcións de corrección automática
+Opciones de autocorrección…	Opcións de corrección automática…
+Opciones	Opcións
+Idioma	Idioma
+Añadir o cambiar	Engadir ou cambiar
+Restaurar la tabla	Restaurar a táboa
+Las direcciones, el completado y las listas son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Os enderezos, o completado e as listas son só de RustyWriter; a grosa e o subliñado, de RustyWriter e RustyImpress.
+Poner en mayúscula la primera letra de cada frase	Poñer en maiúscula a primeira letra de cada frase
+Corregir DOs MAyúsculas iniciales	Corrixir DÚas MAiúsculas iniciais
+Usar la tabla de reemplazo	Usar a táboa de substitución
+Comillas dobles tipográficas	Comiñas dobres tipográficas
+Comillas simples y apóstrofo tipográficos	Comiñas simples e apóstrofo tipográficos
+Reemplazar guiones (-- y « - » por –)	Substituír guións (-- e « - » por –)
+*Negrita* y _subrayado_ automáticos	*Grosa* e _subliñado_ automáticos
+Reconocer direcciones web y de correo	Recoñecer enderezos web e de correo
+Completar palabras	Completar palabras
+no se ha podido guardar la tabla de reemplazo: {}	non se puido gardar a táboa de substitución: {}
+El predeterminado ({})	O predeterminado ({})
+sin carpeta	sen cartafol
+el texto ha cambiado	o texto cambiou
+la celda ha cambiado	a cela cambiou
+la celda no se puede cambiar	a cela non se pode cambiar
+la hoja ya no está	a folla xa non está
+no es una hoja	non é unha folla
+no se ha podido cambiar la celda	non se puido cambiar a cela
+ya no se está escribiendo	xa non se está a escribir
+las notas han cambiado	as notas cambiaron
+1 resultado	1 resultado
+{} resultados	{} resultados
+Corchete sin cerrar	Corchete sen pechar
+Diapositiva {}	Diapositiva {}
+Página {}	Páxina {}
+Distinguir mayúsculas (Alt+C)	Distinguir maiúsculas (Alt+C)
+Solo palabras completas (Alt+W)	Só palabras completas (Alt+W)
+Expresiones regulares (Alt+R)	Expresións regulares (Alt+R)
+Escape desconocido	Escape descoñecido
+Expresión demasiado larga	Expresión longa de máis
+Falta un paréntesis	Falta unha paréntese
+Repetición sin nada antes	Repetición sen nada antes
+Propiedades…	Propiedades…
+ por {}	 por {}
+1 diapositiva	1 diapositiva
+1 hoja	1 folla
+1 página	1 páxina
+Creado: {}	Creado: {}
+Estadísticas: {}	Estatísticas: {}
+Los cambios se guardan con el documento.	Os cambios gárdanse co documento.
+Modificado: {}	Modificado: {}
+Palabras clave	Palabras clave
+Propiedades cambiadas: se guardan con el documento	Propiedades cambiadas: gárdanse co documento
+Propiedades del documento	Propiedades do documento
+Tamaño: {} KB	Tamaño: {} KB
+las propiedades del documento no se han podido guardar	as propiedades do documento non se puideron gardar
+no hay documento	non hai documento
+{} celdas con datos en esta	{} celas con datos nesta
+{} diapositivas	{} diapositivas
+{} hojas	{} follas
+{} páginas	{} páxinas
+Categoría	Categoría
+Buscar por nombre o código (U+20AC)	Buscar por nome ou código (U+20AC)
+Flechas para elegir, Intro inserta y Esc cierra.	Frechas para escoller, Intro insire e Esc pecha.
+Los primeros son los últimos usados. Intro inserta; Esc cierra.	Os primeiros son os últimos usados. Intro insire; Esc pecha.
+Para insertar un carácter, escribe dentro de un cuadro de texto o una forma	Para inserir un carácter, escriba dentro dunha caixa de texto ou dunha forma
+Alto contraste	Alto contraste
+Exportar diapositiva como SVG…	Exportar diapositiva como SVG…
+Presentación ODF	Presentación ODF
+Presentación de PowerPoint	Presentación de PowerPoint
+Texto enriquecido (RTF)	Texto enriquecido (RTF)
+Abrir hipervínculo	Abrir hiperligazón
+Para poner un enlace, escribe o elige texto dentro de un cuadro	Para poñer unha ligazón, escriba ou seleccione texto dentro dunha caixa
+Solo se admiten enlaces a páginas web y a correos	Só se admiten ligazóns a páxinas web e a correos
+Una página web o un correo. Sin dirección se quita el enlace.	Unha páxina web ou un correo. Sen enderezo retírase a ligazón.
+el texto ya no está	o texto xa non está
+Colores y fuentes…	Cores e tipos de letra…
+Colores y fuentes de toda la presentación	Cores e tipos de letra de toda a presentación
+Editar el patrón	Editar a principal
+Fondo…	Fondo…
+Fondo de la diapositiva	Fondo da diapositiva
+Cerrar vista de patrón	Pechar a vista principal
+Patrón: {}	Principal: {}
+Diseño: {}	Disposición: {}
+Patrón	Principal
+Este fondo en todas las diapositivas	Este fondo en todas as diapositivas
+Este fondo en todas las páginas	Este fondo en todas as páxinas
+Sin fondo propio	Sen fondo propio
+Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto faise nas diapositivas: peche antes a vista principal
+No se ha puesto el fondo: {}	Non se puxo o fondo: {}
+esta diapositiva no tiene un color de fondo propio	esta diapositiva non ten unha cor de fondo propia
+la presentación no tiene patrón	a presentación non ten diapositiva principal
+esto no tiene fondo	isto non ten fondo
+no existe ese diseño	non existe esa disposición
+la presentación no tiene tema	a presentación non ten tema
+el tema está dañado	o tema está danado
+Azul oscuro	Azul escuro
+Crema	Crema
+Granate	Granate
+Gris claro	Gris claro
+Gris oscuro	Gris escuro
+Verde claro	Verde claro
+Verde oscuro	Verde escuro
+Cálido	Cálido
+Violeta	Violeta
+Mar	Mar
+Clásico	Clásico
+Grises	Grises
+Más menús	Máis menús
+Ver	Ver
+Encabezado y pie de página…	Cabeceira e rodapé…
+Encabezado y pie de página	Cabeceira e rodapé
+Aplicar solo a esta	Aplicar só a esta
+No mostrar en la diapositiva de título	Non mostrar na diapositiva de título
+Número de diapositiva	Número de diapositiva
+Se actualiza sola	Actualízase soa
+Empezar al hacer clic	Comezar ao premer
+Empezar con la anterior	Comezar coa anterior
+Empezar después de la anterior	Comezar despois da anterior
+Énfasis	Énfase
+Aparecer	Aparecer
+Desvanecer	Esvaecer
+Volar	Voar
+Barrido	Varrido
+Zoom	Zoom
+Pulso	Pulso
+Girar	Xirar
+Trayectoria a la derecha	Traxectoria á dereita
+Trayectoria a la izquierda	Traxectoria á esquerda
+Trayectoria hacia abajo	Traxectoria cara abaixo
+Trayectoria hacia arriba	Traxectoria cara arriba
+Exportar todas como PNG…	Exportar todas como PNG…
+Exportadas {} diapositivas como {}-N.png	Exportadas {} diapositivas como {}-N.png
+Este tiempo en todas	Este tempo en todas
+Pasar al hacer clic	Pasar ao premer
+Pasar sola a los {} s	Pasar soa aos {} s
+Pares e impares distintos	Pares e impares distintas
+Página X de Y	Páxina X de Y
+     Bordes de página…	     Bordos de páxina…
+     Formato de página…	     Formato de páxina…
+     Marca de agua…	     Marca de auga…
+ de 	 de 
+Página 	Páxina 
+Alineación vertical	Aliñamento vertical
+BORRADOR	BORRADOR
+Bordes de página	Bordos de páxina
+Con borde	Con bordo
+Continuo	Continuo
+Diagonal	Diagonal
+Distancia	Distancia
+Distancia al texto (pt)	Distancia ao texto (pt)
+El grosor va de 0,25 a 12 puntos	O grosor vai de 0,25 a 12 puntos
+El número de la primera página va de 0 a 99999	O número da primeira páxina vai de 0 a 99999
+Empezar en (vacío: seguir)	Comezar en (baleiro: seguir)
+Encabezado desde el borde (cm)	Cabeceira desde o bordo (cm)
+Estilo	Estilo
+Formato de página	Formato de páxina
+La distancia va de 0 a 31 puntos	A distancia vai de 0 a 31 puntos
+La transparencia va de 0 a 100	A transparencia vai de 0 a 100
+Línea entre columnas	Liña entre columnas
+Marca de agua	Marca de auga
+Margen derecho	Marxe dereita
+Margen derecho (cm)	Marxe dereita (cm)
+Margen inferior	Marxe inferior
+Margen inferior (cm)	Marxe inferior (cm)
+Margen izquierdo	Marxe esquerda
+Margen izquierdo (cm)	Marxe esquerda (cm)
+Margen superior	Marxe superior
+Margen superior (cm)	Marxe superior (cm)
+No se pudo cambiar la página	Non se puido cambiar a páxina
+Números de página	Números de páxina
+Pie	Rodapé
+Pie desde el borde (cm)	Rodapé desde o bordo (cm)
+Texto (vacío: sin marca)	Texto (baleiro: sen marca)
+Transparencia	Transparencia
+Transparencia (%)	Transparencia (%)
+No dividir el párrafo	Non dividir o parágrafo
+Salto de página antes	Quebra de páxina antes
+Tabulaciones…	Tabulacións…
+Decimal	Decimal
+Escribe la posición de la tabulación	Escriba a posición da tabulación
+Guiones ------	Guións ------
+Puntos ......	Puntos ......
+Tabulaciones	Tabulacións
+hay	hai
+mín	mín
+ninguna	ningunha
+Reiniciar la numeración	Reiniciar a numeración
+Seguir la numeración anterior	Seguir a numeración anterior
+Empezar la numeración en…	Comezar a numeración en…
+Empezar la numeración en	Comezar a numeración en
+El número va de 0 a 99999	O número vai de 0 a 99999
+Leyenda…	Lenda…
+Índice de ilustraciones…	Índice de figuras…
+Ecuación	Ecuación
+Etiqueta	Etiqueta
+Ilustración	Figura
+Leyenda	Lenda
+Tabla	Táboa
+Índice de ilustraciones	Índice de figuras
+Cambiar el alto de las filas	Cambiar a altura das filas
+Cambiar el ancho de las columnas	Cambiar a largura das columnas
+Contraseña	Contrasinal
+Dar formato a las celdas	Dar formato ás celas
+Desproteger hoja…	Desprotexer folla…
+Desproteger la estructura del libro	Desprotexer a estrutura do libro
+Desproteger la estructura del libro…	Desprotexer a estrutura do libro…
+Desproteger la hoja	Desprotexer a folla
+Estructura del libro desprotegida	Estrutura do libro desprotexida
+Estructura del libro protegida	Estrutura do libro protexida
+Insertar columnas	Inserir columnas
+Insertar filas	Inserir filas
+Insertar hipervínculos	Inserir hiperligazóns
+Las contraseñas no coinciden	Os contrasinais non coinciden
+No se podrán añadir, eliminar, mover, ocultar ni renombrar hojas.	Non se poderán engadir, eliminar, mover, agochar nin renomear follas.
+Ordenar	Ordenar
+Proteger hoja…	Protexer folla…
+Proteger la estructura del libro	Protexer a estrutura do libro
+Proteger la estructura del libro…	Protexer a estrutura do libro…
+Proteger la hoja «{}»	Protexer a folla «{}»
+Repetir contraseña	Repetir contrasinal
+Seleccionar celdas protegidas	Seleccionar celas protexidas
+Seleccionar celdas sin proteger	Seleccionar celas desprotexidas
+Sin contraseña, cualquiera puede quitar la protección.	Sen contrasinal, calquera pode retirar a protección.
+Todos los usuarios de esta hoja pueden:	Todos os usuarios desta folla poden:
+Usar el filtro automático	Usar o filtro automático
+Gestionar nombres…	Xestionar nomes…
+(no hay nombres)	(non hai nomes)
+Añadir	Engadir
+Elige en la lista el nombre que quieres cambiar	Escolla na lista o nome que quere cambiar
+Elige en la lista el nombre que quieres eliminar	Escolla na lista o nome que quere eliminar
+Está en una hoja oculta	Está nunha folla agochada
+Gestionar nombres	Xestionar nomes
+Libro	Libro
+Nombre «{}» definido para {}	Nome «{}» definido para {}
+Se refiere a	Refírese a
+«{}» no es una referencia ni un nombre válido	«{}» non é unha referencia nin un nome válido
+«{}» no se refiere a un rango	«{}» non se refire a un intervalo
+Ámbito	Ámbito
+(ninguna)	(ningunha)
+Columna	Columna
+El filtro necesita una fila de títulos y datos debajo	O filtro precisa unha fila de títulos e datos debaixo
+En los textos, * es cualquier texto y ? cualquier letra con «es igual a» y «no es igual a».	Nos textos, * é calquera texto e ? calquera letra con «é igual a» e «non é igual a».
+Escribe cuántos, con un número entero	Escriba cantos, cun número enteiro
+Filtro estándar	Filtro estándar
+Quitar el filtro de esta columna	Retirar o filtro desta columna
+el N % mayor	o N % maior
+el N % menor	o N % menor
+es igual a	é igual a
+es mayor o igual que	é maior ou igual que
+es mayor que	é maior que
+es menor o igual que	é menor ou igual que
+es menor que	é menor que
+los N mayores	os N maiores
+los N menores	os N menores
+no empieza por	non comeza por
+no es igual a	non é igual a
+no termina en	non remata por
+o bien	ou ben
+y además	e ademais
+Filtro estándar…	Filtro estándar…
+Impresión de la hoja…	Impresión da folla…
+Ajustar a páginas	Axustar a páxinas
+Columnas que se repiten	Columnas que se repiten
+Escala	Escala
+Escala (%)	Escala (%)
+Escribe la escala	Escriba a escala
+Escribe las columnas así: A:B	Escriba as columnas así: A:B
+Escribe las filas así: 1:2	Escriba as filas así: 1:2
+Escribe un número	Escriba un número
+Filas que se repiten	Filas que se repiten
+Impresión de «{}»	Impresión de «{}»
+Páginas de alto	Páxinas de alto
+Páginas de ancho	Páxinas de ancho
+Quitar el salto de página de esta columna	Retirar a quebra de páxina desta columna
+Quitar el salto de página de esta fila	Retirar a quebra de páxina desta fila
+Salto de página antes de esta columna	Quebra de páxina antes desta columna
+Salto de página antes de esta fila	Quebra de páxina antes desta fila
+por ejemplo, 1:2	por exemplo, 1:2
+por ejemplo, A:B	por exemplo, A:B
+vacío: las que hagan falta	baleiro: as que cumpran
+Insertar imagen…	Inserir imaxe…
+Esa imagen no es PNG, JPEG, GIF ni BMP	Esa imaxe non é PNG, JPEG, GIF nin BMP
+La imagen está vacía	A imaxe está baleira
+Un CSV no guarda imágenes: guárdalo como Excel	Un CSV non garda imaxes: gárdeo como Excel
+Configuración regional	Configuración rexional
+Predeterminada: {}	Predeterminada: {}
+Español (España)	Español (España)
+Inglés (Estados Unidos)	Inglés (Estados Unidos)
+Inglés (Reino Unido)	Inglés (Reino Unido)
+El archivo cifrado está dañado o se ha modificado.	O ficheiro cifrado está danado ou modificouse.
+Este archivo está protegido con contraseña.	Este ficheiro está protexido con contrasinal.
+Este archivo usa un cifrado que RustyOffice no conoce ({}).	Este ficheiro usa un cifrado que RustyOffice non coñece ({}).
+La contraseña no es correcta.	O contrasinal non é correcto.
+no se ha podido cifrar: {}	non se puido cifrar: {}
+Contraseña de «{}»	Contrasinal de «{}»
+Escribe la contraseña	Escriba o contrasinal
+Escribir la contraseña…	Escribir o contrasinal…
+Guardado sin contraseña	Gardado sen contrasinal
+Guardar con contraseña	Gardar con contrasinal
+Guardar con contraseña…	Gardar con contrasinal…
+Quitar la contraseña	Retirar o contrasinal
+solo lectura	só lectura
+Solo lectura: «Permitir editar…» está en el menú Archivo	Só lectura: «Permitir editar…» está no menú Ficheiro
+Contraseña para modificar «{}»	Contrasinal para modificar «{}»
+Editar	Editar
+Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	Pídeo quen o gardou. Edíteo só se ten que cambialo.
+Modificar	Modificar
+No se ha guardado: elige otro nombre para la copia	Non se gardou: escolla outro nome para a copia
+Protegido con un método desconocido: guarda una copia para editar	Protexido cun método descoñecido: garde unha copia para editar
+Se recomienda abrir «{}» en solo lectura	Recoméndase abrir «{}» en só lectura
+Sin ella se abre en solo lectura, y puedes guardar una copia.	Sen el ábrese en só lectura, e pode gardar unha copia.
+Solo lectura	Só lectura
+Ya se puede editar	Xa se pode editar
+Comprobando la contraseña…	Comprobando o contrasinal…
+No hay memoria para comprobar la contraseña	Non hai memoria para comprobar o contrasinal
+la contraseña para modificar	o contrasinal para modificar
+Contraseña para modificar	Contrasinal para modificar
+Guardado sin protección contra cambios	Gardado sen protección contra cambios
+Lo que dejes en blanco se queda como estaba.	O que deixe en branco queda como estaba.
+Permitir editar…	Permitir editar…
+Quitar la protección contra cambios	Retirar a protección contra cambios
+Recomendar abrirlo en solo lectura	Recomendar abrilo en só lectura
+Sin ella se abre en solo lectura. No cifra el archivo.	Sen el ábrese en só lectura. Non cifra o ficheiro.
+La copia de recuperación está cifrada con la contraseña del documento.	A copia de recuperación está cifrada co contrasinal do documento.
+Si la olvidas, no hay forma de recuperar el archivo.	Se o esquece, non hai xeito de recuperar o ficheiro.
+Protegido con contraseña	Protexido con contrasinal
+Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Os ficheiros con contrasinal non se pasan a LibreOffice: ábrao alí directamente
+El archivo cifrado no tiene comprobación de integridad: no se puede saber si alguien lo ha cambiado.	O ficheiro cifrado non ten comprobación de integridade: non se pode saber se alguén o cambiou.
+Este formato no admite contraseña: guárdalo como .docx, .xlsx, .pptx, .odt, .ods, .odp u .odg.	Este formato non admite contrasinal: gárdeo como .docx, .xlsx, .pptx, .odt, .ods, .odp ou .odg.
+Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Ese formato non se pode cifrar: calquera poderá ler a copia.
+Guardar sin contraseña	Gardar sen contrasinal
+«{}» se guardará sin contraseña	«{}» gardarase sen contrasinal
+Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Un documento con contrasinal non se garda como modelo: os modelos non levan cifrado. Retírelle antes o contrasinal.
+Ese formato no se puede cifrar: cualquiera podrá leerlos.	Ese formato non se pode cifrar: calquera poderá lelos.
+Hacer los PDF sin contraseña	Facer os PDF sen contrasinal
+Los PDF combinados quedarán sin contraseña	Os PDF combinados quedarán sen contrasinal
+Conector curvo	Conector curvo
+Conector estándar	Conector estándar
+Conector recto	Conector recto
+Tipo de conector: estándar, recto o curvo	Tipo de conector: estándar, recto ou curvo
+Almacenamiento interno	Almacenamento interno
+Anillo	Anel
+Arco de bloque	Arco de bloque
+Bisel	Bisel
+Cara sonriente	Cara sorrinte
+Cheurón	Chevron
+Cinta perforada	Fita perforada
+Combinar	Combinar
+Conector	Conector
+Conector fuera de página	Conector fóra de páxina
+Corchete derecho	Corchete dereito
+Corchete izquierdo	Corchete esquerdo
+Cruz	Cruz
+Cuerda	Corda
+Decisión	Decisión
+Decágono	Decágono
+Diagrama de flujo	Diagrama de fluxo
+Disco magnético	Disco magnético
+Dobles corchetes	Corchetes dobres
+Dobles llaves	Chaves dobres
+Entrada manual	Entrada manual
+Esquina doblada	Esquina dobrada
+Estrella de 10 puntas	Estrela de 10 puntas
+Estrella de 12 puntas	Estrela de 12 puntas
+Estrella de 16 puntas	Estrela de 16 puntas
+Estrella de 24 puntas	Estrela de 24 puntas
+Estrella de 32 puntas	Estrela de 32 puntas
+Estrella de 4 puntas	Estrela de 4 puntas
+Estrella de 5 puntas	Estrela de 5 puntas
+Estrella de 6 puntas	Estrela de 6 puntas
+Estrella de 7 puntas	Estrela de 7 puntas
+Estrella de 8 puntas	Estrela de 8 puntas
+Estrellas	Estrelas
+Explosión 1	Explosión 1
+Explosión 2	Explosión 2
+Extraer	Extraer
+Flecha a rayas	Frecha a raias
+Flecha arriba y abajo	Frecha arriba e abaixo
+Flecha con muesca	Frecha con fenda
+Flecha doblada	Frecha dobrada
+Flecha doblada hacia arriba	Frecha dobrada cara arriba
+Flecha en cuatro direcciones	Frecha en catro direccións
+Flecha izquierda y derecha	Frecha esquerda e dereita
+Flechas de bloque	Frechas de bloque
+Formas de símbolo	Formas de símbolos
+Heptágono	Heptágono
+Igual	Igual
+Intercalar	Intercalar
+Llamada de flecha a la derecha	Chamada de frecha á dereita
+Llamada de flecha a la izquierda	Chamada de frecha á esquerda
+Llamada de flecha abajo	Chamada de frecha abaixo
+Llamada de flecha arriba	Chamada de frecha arriba
+Llamada de nube	Chamada de nube
+Llamada ovalada	Chamada ovalada
+Llamada rectangular	Chamada rectangular
+Llamada rectangular redondeada	Chamada rectangular arredondada
+Llamadas	Chamadas
+Llave derecha	Chave dereita
+Llave izquierda	Chave esquerda
+Luna	Lúa
+Lágrima	Bágoa
+Marco	Marco
+Menos	Menos
+Más	Máis
+Onda	Onda
+Operación manual	Operación manual
+Pentágono de flecha	Pentágono de frecha
+Preparación	Preparación
+Proceso	Proceso
+Proceso alternativo	Proceso alternativo
+Proceso predefinido	Proceso predefinido
+Prohibido	Prohibido
+Rayo	Raio
+Rectángulo con esquina cortada	Rectángulo con esquina cortada
+Retraso	Atraso
+Sector circular	Sector circular
+Sol	Sol
+Tarjeta	Tarxeta
+Terminador	Terminador
+Unión	Unión
+Estilo de relleno: degradado, trama o transparencia	Estilo de recheo: gradación, trama ou transparencia
+Color liso	Cor lisa
+Degradado diagonal	Gradación diagonal
+Degradado horizontal	Gradación horizontal
+Degradado radial	Gradación radial
+Degradado vertical	Gradación vertical
+Las formas se quedan donde están	As formas quedan onde están
+Pantalla 16:9	Pantalla 16:9
+Página	Páxina
+Sin transparencia	Sen transparencia
+Transparencia del 50 %	Transparencia do 50 %
+Transparencia del 75 %	Transparencia do 75 %
+el ancho y el alto van en centímetros	a largura e a altura van en centímetros
+Estilo de relleno…	Estilo de recheo…
+Página…	Páxina…
+Líneas horizontales	Liñas horizontais
+Líneas verticales	Liñas verticais
+Diagonales ascendentes	Diagonais ascendentes
+Diagonales descendentes	Diagonais descendentes
+Cuadrícula	Grade
+Cuadrícula diagonal	Grade diagonal
+Capa nueva	Capa nova
+Capa por defecto	Capa predeterminada
+Capas	Capas
+Elige antes las formas que quieres mover	Seleccione antes as formas que quere mover
+Escribe antes el nombre de la capa	Escriba antes o nome da capa
+Mover aquí	Mover aquí
+No caben más capas	Non caben máis capas
+Para mover formas a una capa, elígelas antes de abrir esto	Para mover formas a unha capa, seleccióneas antes de abrir isto
+Se imprime	Imprímese
+Siempre visible	Sempre visible
+Visible	Visible
+Ya hay una capa con ese nombre	Xa hai unha capa con ese nome
+Capas…	Capas…
+Capa…	Capa…
+Línea de cota: mide lo que va de un punto a otro	Liña de cota: mide o que vai dun punto a outro
+Elige antes las formas que quieres exportar	Seleccione antes as formas que quere exportar
+Exportada la selección a {}	Exportada a selección a {}
+las formas ya no están	as formas xa non están
+seleccion	seleccion
+Exportar la selección como PNG…	Exportar a selección como PNG…
+Exportar la selección como SVG…	Exportar a selección como SVG…
+Ajustar a las formas	Axustar ás formas
+Reglas	Regras
+Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Inserido; {} elementos do SVG (textos, imaxes…) non se puideron importar
+el SVG es demasiado grande	o SVG é grande de máis
+Al hacer clic	Ao premer
+Con la anterior	Coa anterior
+Desde abajo	Desde abaixo
+Desde arriba	Desde arriba
+Desde la derecha	Desde a dereita
+Desde la izquierda	Desde a esquerda
+Después de la anterior	Despois da anterior
+Duración (s)	Duración (s)
+Efecto	Efecto
+Entrada: Aparecer	Entrada: Aparecer
+Entrada: Barrido	Entrada: Varrido
+Entrada: Desvanecer	Entrada: Esvaecer
+Entrada: Volar	Entrada: Voar
+Entrada: Zoom	Entrada: Zoom
+Esta diapositiva no tiene animaciones. Elige una forma y usa el menú Animación.	Esta diapositiva non ten animacións. Escolla unha forma e use o menú Animación.
+Forma	Forma
+Otro efecto	Outro efecto
+Otro efecto (se conserva tal cual)	Outro efecto (consérvase tal cal)
+Panel de animación	Panel de animación
+Quitar	Retirar
+Retraso (s)	Atraso (s)
+Salida: Barrido	Saída: Varrido
+Salida: Desaparecer	Saída: Desaparecer
+Salida: Desvanecer	Saída: Esvaecer
+Salida: Volar	Saída: Voar
+Salida: Zoom	Saída: Zoom
+el retraso tiene que ser un número de segundos	o atraso ten que ser un número de segundos
+esta diapositiva tiene animaciones que aquí no se saben cambiar	esta diapositiva ten animacións que aquí non se saben cambiar
+la duración tiene que ser un número de segundos	a duración ten que ser un número de segundos
+Énfasis: Girar	Énfase: Xirar
+Énfasis: Pulso	Énfase: Pulso
+Efectos de la diapositiva en orden	Efectos da diapositiva en orde
+Presentar, ensayar los tiempos y configurar la presentación	Presentar, ensaiar os tempos e configurar a presentación
+Esquema	Esquema
+Panel de animación…	Panel de animación…
+Página de notas	Páxina de notas
+esta diapositiva no tiene sitio para este texto	esta diapositiva non ten sitio para este texto
+solo un título sin texto puede pasar a la diapositiva anterior	só un título sen texto pode pasar á diapositiva anterior
+Presentación	Presentación
+Configuración de la presentación	Configuración da presentación
+Configuración de la presentación…	Configuración da presentación…
+Desde el principio	Desde o principio
+Desde la diapositiva	Desde a diapositiva
+Desde la diapositiva actual	Desde a diapositiva actual
+Ensayar los tiempos	Ensaiar os tempos
+Guardar cambios	Gardar cambios
+Números del 1 al {}, por ejemplo 1, 3, 5-7	Números do 1 ao {}, por exemplo 1, 3, 5-7
+Pasar las diapositivas con sus tiempos	Pasar as diapositivas cos seus tempos
+Personalizada: {}	Personalizada: {}
+Presentaciones personalizadas	Presentacións personalizadas
+Presentaciones personalizadas…	Presentacións personalizadas…
+Presentar «{}»	Presentar «{}»
+Repetir hasta pulsar Esc	Repetir ata premer Esc
+Todas las diapositivas	Todas as diapositivas
+Todavía no hay ninguna. Escribe un nombre y sus diapositivas y pulsa «Nueva».	Aínda non hai ningunha. Escriba un nome e as súas diapositivas e prema «Nova».
+demasiadas diapositivas	demasiadas diapositivas
+escribe qué diapositivas, por ejemplo 1, 3, 5-7	escriba que diapositivas, por exemplo 1, 3, 5-7
+escribe un nombre	escriba un nome
+escribe un número de diapositiva entre 1 y {}	escriba un número de diapositiva entre 1 e {}
+«{}» no es una diapositiva entre 1 y {}	«{}» non é unha diapositiva entre 1 e {}
+Tiempos guardados en {} diapositivas	Tempos gardados en {} diapositivas
+no se puede leer el vídeo o sonido	non se pode ler o vídeo ou son
+Descubrir	Descubrir
+Disolver	Disolver
+Total	Total
+Cubrir	Cubrir
+Este vídeo o sonido no se puede reproducir por seguridad	Este vídeo ou son non se pode reproducir por seguranza
+no hay dónde dejar el vídeo o sonido	non hai onde deixar o vídeo ou son
+Letra capital…	Letra capital…
+Cada página	Cada páxina
+Cada sección	Cada sección
+Continua	Continua
+Distancia al texto (cm)	Distancia ao texto (cm)
+Distancia al texto (cm, 0: automática)	Distancia ao texto (cm, 0: automática)
+Empezar en	Comezar en
+Escribe un número de 1 a 100 y un comienzo de 1 a 100000	Escriba un número de 1 a 100 e un comezo de 1 a 100000
+La letra capital ocupa de 2 a 10 líneas	A letra capital ocupa de 2 a 10 liñas
+La letra capital tiene de 1 a 20 letras	A letra capital ten de 1 a 20 letras
+Letra capital	Letra capital
+Letras	Letras
+Mostrar cada	Mostrar cada
+Mostrar cada (líneas)	Mostrar cada (liñas)
+No hay diccionario de sinónimos para {}	Non hai dicionario de sinónimos para {}
+No hay sinónimos de «{}»	Non hai sinónimos de «{}»
+No se pudo cambiar la numeración	Non se puido cambiar a numeración
+Nombre del archivo	Nome do ficheiro
+Numeración de líneas	Numeración de liñas
+Numeración de líneas…	Numeración de liñas…
+Numerar las líneas	Numerar as liñas
+Numerar las líneas de este párrafo	Numerar as liñas deste parágrafo
+Palabra	Palabra
+Pon el cursor en una palabra	Poña o cursor nunha palabra
+Separación silábica automática	Guionización automática
+Separar sílabas en este párrafo	Guionizar este parágrafo
+Sinónimos	Sinónimos
+Sinónimos…	Sinónimos…
+Volver a empezar	Volver comezar
+Marca de agua con imagen…	Marca de auga con imaxe…
+Marca de agua con imagen	Marca de auga con imaxe
+Archivo de la imagen	Ficheiro da imaxe
+Desvaída	Esvaída
+Quitar la marca de agua	Retirar a marca de auga
+Escribe dónde está la imagen	Escriba onde está a imaxe
+La imagen es demasiado grande	A imaxe é grande de máis
+Ese archivo no es una imagen PNG, JPEG, GIF o BMP	Ese ficheiro non é unha imaxe PNG, JPEG, GIF ou BMP
+No se pudo poner la marca de agua	Non se puido poñer a marca de auga
+     Marca de agua con imagen…	     Marca de auga con imaxe…
+Asistente de funciones (Ctrl+F2)	Asistente de funcións (Ctrl+F2)
+Asistente de funciones	Asistente de funcións
+Base de datos	Base de datos
+Búsqueda y referencia	Busca e referencia
+El texto de la celda ha cambiado	O texto da cela cambiou
+Elige una función	Escolla unha función
+Escribe los argumentos y pulsa Intro	Escriba os argumentos e prema Intro
+Estadística	Estatística
+Fecha y hora	Data e hora
+Financieras	Financeiras
+Ingeniería	Enxeñaría
+Lógicas	Lóxicas
+Matemáticas y trigonometría	Matemáticas e trigonometría
+Ninguna función coincide	Ningunha función coincide
+Resultado: no se puede calcular todavía	Resultado: aínda non se pode calcular
+Resultado: {}	Resultado: {}
+Usadas recientemente	Usadas recentemente
+Entrada automática	Entrada automática
+Dividir ventana	Dividir xanela
+Quitar la división	Retirar a división
+Estilo de la celda	Estilo da cela
+Actualizar el estilo con la selección	Actualizar o estilo coa selección
+Borrar el estilo «{}»	Eliminar o estilo «{}»
+Bueno	Bo
+Crear	Crear
+Cálculo	Cálculo
+Encabezado 1	Título 1
+Encabezado 2	Título 2
+Entrada de datos	Entrada de datos
+Escribe un nombre para el estilo	Escriba un nome para o estilo
+Malo	Malo
+Neutral	Neutro
+Nombre del estilo	Nome do estilo
+Nota	Nota
+Nuevo estilo a partir de la selección…	Novo estilo a partir da selección…
+Nuevo estilo de celda	Novo estilo de cela
+Predeterminado	Predeterminado
+Salida de datos	Saída de datos
+Texto de advertencia	Texto de advertencia
+Toma el formato de la celda activa y se aplica a la selección	Toma o formato da cela activa e aplícase á selección
+Énfasis 1	Énfase 1
+Énfasis 2	Énfase 2
+Énfasis 3	Énfase 3
+La celda no tiene un estilo con nombre	A cela non ten un estilo con nome
+El estilo predeterminado no se puede borrar	O estilo predeterminado non se pode eliminar
+El libro ya tiene demasiados estilos	O libro xa ten demasiados estilos
+La primera columna tiene los rótulos	A primeira columna ten as etiquetas
+De arriba abajo (filas)	De arriba abaixo (filas)
+De izquierda a derecha (columnas)	De esquerda a dereita (columnas)
+Dirección                   	Dirección                   
+Distinguir mayúsculas y minúsculas	Distinguir maiúsculas e minúsculas
+Fila {}	Fila {}
+Orden natural (2 antes que 10)	Orde natural (2 antes que 10)
+Orden personalizado 	Orde personalizada 
+(ninguno)	(ningún)
+Quitar de la lista	Retirar da lista
+Ampliar	Ampliar
+Reducir	Reducir
+Barra de diapositivas	Barra de diapositivas
+Barra de estado	Barra de estado
+Barra de formato	Barra de formato
+Barra de fórmulas	Barra de fórmulas
+Barra principal	Barra principal
+Campo de texto	Campo de texto
+Celda	Cela
+Cerrar la búsqueda	Pechar a busca
+Cuadro de nombre	Caixa de nome
+Hojas anteriores	Follas anteriores
+Hojas siguientes	Follas seguintes
+Nombre de la hoja	Nome da folla
+Fórmula {}	Fórmula {}
+Hoja {} de {}	Folla {} de {}
+Selección {}{}:{}{}	Selección {}{}:{}{}
+{} y {} más	{} e {} máis
+Letra más pequeña	Letra máis pequena
+Francés (Francia)	Francés (Francia)
+Alemán (Alemania)	Alemán (Alemaña)
+Italiano (Italia)	Italiano (Italia)
+Portugués (Portugal)	Portugués (Portugal)
+Portugués (Brasil)	Portugués (Brasil)
+Catalán (España)	Catalán (España)
+Español (México)	Español (México)
+Inglés (Australia)	Inglés (Australia)
+Inglés (Canadá)	Inglés (Canadá)
+Inglés (India)	Inglés (India)
+Del sistema: {}	Do sistema: {}
+Australia	Australia
+Austria	Austria
+Canadá	Canadá
+Colombia	Colombia
+Suiza	Suíza
+Idiomas y diccionarios…	Idiomas e dicionarios…
+Idiomas y diccionarios	Idiomas e dicionarios
+Checo	Checo
+Croata	Croata
+Danés	Dinamarqués
+Eslovaco	Eslovaco
+Esloveno	Esloveno
+Finés	Finés
+Griego	Grego
+Hebreo	Hebreo
+Húngaro	Húngaro
+Noruego (bokmål)	Noruegués (bokmål)
+Noruego (nynorsk)	Noruegués (nynorsk)
+Occitano	Occitano
+Polaco	Polaco
+Rumano	Romanés
+Ruso	Ruso
+Sueco	Sueco
+Turco	Turco
+Ucraniano	Ucraíno
+Árabe	Árabe
+Descargar	Descargar
+Diccionarios de LibreOffice para descargar	Dicionarios de LibreOffice para descargar
+Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Ese idioma non ten nada descargado: dáo o sistema ou o equipo.
+Extensión de LibreOffice	Extensión de LibreOffice
+Idiomas que se pueden revisar	Idiomas que se poden revisar
+Instalado: {}	Instalado: {}
+Instalando {}… {} %	Instalando {}… {} %
+Instalar desde un archivo .oxt…	Instalar desde un ficheiro .oxt…
+Instalar diccionarios	Instalar dicionarios
+Licencia ({}): {}	Licenza ({}): {}
+Ninguno: descarga uno de la lista de abajo.	Ningún: descargue un da lista de abaixo.
+No se pudo: {}	Non se puido: {}
+Quitado: {}	Retirado: {}
+Quitar el descargado	Retirar o descargado
+Solo se descarga al pulsar «Descargar», por HTTPS, de {}.	Só se descarga ao premer «Descargar», por HTTPS, de {}.
+Tienen sus propias licencias libres (GPL, LGPL, MPL…): se descargan aparte, no forman	Teñen as súas propias licenzas libres (GPL, LGPL, MPL…): descárganse á parte, non forman
+parte de RustyOffice. Cada archivo se comprueba antes de instalarlo.	parte de RustyOffice. Cada ficheiro compróbase antes de instalalo.
+Ya se está instalando un diccionario	Xa se está a instalar un dicionario
+del equipo	do equipo
+del sistema	do sistema
+descargado	descargado
+error interno	erro interno
+guiones	guionización
+no hay carpeta de datos del usuario	non hai cartafol de datos do usuario
+no se pudo empezar	non se puido comezar
+ortografía	ortografía
+sinónimos	sinónimos
+{} — ortografía: {} · guiones: {} · sinónimos: {}	{} — ortografía: {} · guionización: {} · sinónimos: {}
+{}: {} ({})	{}: {} ({})
+Cancelar la descarga	Cancelar a descarga
+Descarga cancelada	Descarga cancelada
+Entrada de índice…	Entrada de índice…
+Índice alfabético…	Índice alfabético…
+Entrada de índice	Entrada de índice
+Escribe el texto de la entrada	Escriba o texto da entrada
+Separadores alfabéticos	Separadores alfabéticos
+Subentrada (opcional)	Subentrada (opcional)
+Índice alfabético	Índice alfabético
+Guiones seguidos como máximo (0: sin límite)	Guións seguidos como máximo (0: sen límite)
+La zona va de 0 a 5 cm	A zona vai de 0 a 5 cm
+Los guiones seguidos van de 0 a 99	Os guións seguidos van de 0 a 99
+No separar palabras en MAYÚSCULAS	Non separar palabras en MAIÚSCULAS
+Opciones de separación silábica	Opcións de guionización
+Zona de separación (cm)	Zona de guionización (cm)
+Opciones de separación silábica…	Opcións de guionización…
+Actualizar fórmulas	Actualizar fórmulas
+Ancho (cm; vacío: automático)	Largura (cm; baleiro: automática)
+Autoformato de tabla	Formato automático de táboa
+Autoformato de tabla…	Formato automático de táboa…
+Dividir tabla	Dividir táboa
+El ancho va de 0,5 a 100 cm	A largura vai de 0,5 a 100 cm
+Formato del número	Formato numérico
+Fórmula…	Fórmula…
+La sangría va de -20 a 50 cm	O sangrado vai de -20 a 50 cm
+No hay fórmulas en las tablas	Non hai fórmulas nas táboas
+Permitir que las filas se partan entre páginas	Permitir que as filas se partan entre páxinas
+Pon el cursor en una celda de una tabla	Poña o cursor nunha cela dunha táboa
+Propiedades de la tabla	Propiedades da táboa
+Propiedades de la tabla…	Propiedades da táboa…
+Repetir la primera fila en cada página	Repetir a primeira fila en cada páxina
+Sangría desde la izquierda (cm)	Sangrado desde a esquerda (cm)
+Unir con la tabla siguiente	Unir coa táboa seguinte
+Sencilla	Simple
+A ambos lados	A ambos os lados
+Distancia horizontal (cm)	Distancia horizontal (cm)
+Distancia vertical (cm)	Distancia vertical (cm)
+El objeto va en línea con el texto: elige antes otro ajuste	O obxecto vai en liña co texto: escolla antes outro axuste
+El texto va	O texto vai
+En el lado más ancho	No lado máis ancho
+Horizontal: desde	Horizontal: desde
+La distancia va de -70 a 140 cm	A distancia vai de -70 a 140 cm
+Margen	Marxe
+Solo antes (a la izquierda)	Só antes (á esquerda)
+Solo después (a la derecha)	Só despois (á dereita)
+Vertical: desde	Vertical: desde
+Posición…	Posición…
+Al hacer clic en {}	Ao premer en {}
+Como un objeto	Como un obxecto
+Con la secuencia de clics	Coa secuencia de clics
+Desencadenador	Disparador
+Por párrafos de 1.er nivel	Por parágrafos de 1.º nivel
+Por párrafos de 2.º nivel	Por parágrafos de 2.º nivel
+Por párrafos de 3.er nivel	Por parágrafos de 3.º nivel
+Audio o vídeo…	Son ou vídeo…
+el vídeo o sonido es demasiado grande	o vídeo ou son é grande de máis
+ese archivo no es un vídeo o sonido conocido	ese ficheiro non é un vídeo ou son coñecido
+no es un archivo	non é un ficheiro
+Insertar audio o vídeo	Inserir son ou vídeo
+Vídeos y sonidos	Vídeos e sons
+sin vista propia	sen vista propia
+Comparar documento…	Comparar documento…
+Combinar documento…	Combinar documento…
+Comparar con otra versión	Comparar con outra versión
+Combinar con una copia revisada	Combinar cunha copia revisada
+Comparando con {}…	Comparando con {}…
+Los dos documentos dicen lo mismo	Os dous documentos din o mesmo
+El texto es el mismo	O texto é o mesmo
+Ese documento no tiene cambios registrados que añadir	Ese documento non ten cambios rexistrados que engadir
+Inserciones: {}. Eliminaciones: {}	Insercións: {}. Eliminacións: {}
+Párrafos que solo cambian de formato, sin marcar: {}	Parágrafos que só cambian de formato, sen marcar: {}
+Los cambios que ya había se han dado por aceptados	Os cambios que xa había déronse por aceptados
+Hay encabezados o pies distintos que no se han comparado	Hai cabeceiras ou rodapés distintos que non se compararon
+Objetos que no se han podido traer: {}	Obxectos que non se puideron traer: {}
+Cambios sin sitio en este documento: {}	Cambios sen sitio neste documento: {}
+No se ha podido comparar con {}: {}	Non se puido comparar con {}: {}
+No se puede leer {}	Non se pode ler {}
+No se puede leer {}: {}	Non se pode ler {}: {}
+{} no es un documento de texto	{} non é un documento de texto
+Ese archivo tiene contraseña: ábrelo antes y repítelo	Ese ficheiro ten contrasinal: ábrao antes e repítao
+hay algo en ese archivo que no se puede comparar	hai algo nese ficheiro que non se pode comparar
+el documento ha cambiado mientras se comparaba: repítelo	o documento cambiou mentres se comparaba: repítao
+usa una variante de formato que no se puede comparar	usa unha variante de formato que non se pode comparar
+falta el texto del documento	falta o texto do documento
+A medida	Á medida
+A4, para recortar	A4, para recortar
+Ancho y alto (mm)	Largura e altura (mm)
+Cargo	Cargo
+Columnas y filas	Columnas e filas
+Correo	Correo
+Destinatario	Destinatario
+Destinatario (mm)	Destinatario (mm)
+Dibujar los bordes para recortar	Debuxar os bordos para recortar
+Empresa	Empresa
+Escribe la fila y la columna de la etiqueta	Escriba a fila e a columna da etiqueta
+Escribe los campos así: «Nombre»	Escriba os campos así: «Nome»
+Este documento, al principio	Este documento, ao principio
+Etiquetas	Etiquetas
+Fila y columna	Fila e columna
+Hoja	Folla
+Margen izq. y sup. (mm)	Marxe esq. e sup. (mm)
+Nuevas etiquetas…	Novas etiquetas…
+Nuevas tarjetas de visita…	Novas tarxetas de visita…
+Poner en	Poñer en
+Remitente	Remitente
+Remitente (mm)	Remitente (mm)
+Separación	Separación
+Separación (mm)	Separación (mm)
+Sobre	Sobre
+Sobre…	Sobre…
+Solo una	Só unha
+Tarjetas de visita	Tarxetas de visita
+Teléfono	Teléfono
+Todas iguales	Todas iguais
+Un documento nuevo	Un documento novo
+Un registro distinto en cada una	Un rexistro distinto en cada unha
+Web	Web
+desde la izquierda y arriba	desde a esquerda e arriba
+{} × {} de {} × {} mm, {}	{} × {} de {} × {} mm, {}
+Copiar a todas las etiquetas	Copiar a todas as etiquetas
+el destinatario tiene que ir debajo del remitente	o destinatario ten que ir debaixo do remitente
+el papel tiene que medir entre 50 y 1000 mm de lado	o papel ten que medir entre 50 e 1000 mm de lado
+el sobre tiene que medir entre 50 y 1000 mm de lado	o sobre ten que medir entre 50 e 1000 mm de lado
+el texto es demasiado largo	o texto é longo de máis
+esa etiqueta no existe en la hoja	esa etiqueta non existe na folla
+la etiqueta es demasiado pequeña	a etiqueta é pequena de máis
+la primera etiqueta no tiene texto	a primeira etiqueta non ten texto
+las direcciones no caben en el sobre	os enderezos non caben no sobre
+las etiquetas no caben a lo alto del papel	as etiquetas non caben no alto do papel
+las etiquetas no caben a lo ancho del papel	as etiquetas non caben no ancho do papel
+las filas y las columnas van de 1 a 50, con 1000 etiquetas como mucho	as filas e as columnas van de 1 a 50, con 1000 etiquetas como moito
+los márgenes y las separaciones no pueden ser negativos	as marxes e as separacións non poden ser negativas
+el documento no es una hoja de etiquetas	o documento non é unha folla de etiquetas
+Opciones de la transición…	Opcións da transición…
+Dibujar…	Debuxar…
+Otra	Outra
+Repetición, texto y sonido…	Repetición, texto e son…
+Trayectoria	Traxectoria
+10 veces	10 veces
+2 veces	2 veces
+3 veces	3 veces
+4 veces	4 veces
+5 veces	5 veces
+Comienzo suave	Comezo suave
+Espera entre ellas (%)	Espera entre elas (%)
+Final suave	Final suave
+Hasta el final de la diapositiva	Ata o final da diapositiva
+Hasta el siguiente clic	Ata o seguinte clic
+Ida y vuelta	Ida e volta
+Más efectos	Máis efectos
+No	Non
+Opciones del efecto	Opcións do efecto
+Por letras	Por letras
+Por palabras	Por palabras
+Rebobinar al terminar	Rebobinar ao rematar
+Repetir	Repetir
+Sin sonido	Sen son
+Sonido	Son
+Todo a la vez	Todo de vez
+la espera tiene que ser un tanto por ciento	a espera ten que ser unha porcentaxe
+solo se pueden usar sonidos WAV de hasta 50 MB	só se poden usar sons WAV de ata 50 MB
+{} veces	{} veces
+Dibujar trayectoria	Debuxar traxectoria
+Más efectos…	Máis efectos…
+Dibuja la trayectoria con el ratón (Esc para dejarlo)	Debuxe a traxectoria co rato (Esc para deixalo)
+1 radio	1 raio
+2 radios	2 raios
+3 radios	3 raios
+4 radios	4 raios
+8 radios	8 raios
+Radios	Raios
+Elegir un sonido	Escoller un son
+Sonidos WAV	Sons WAV
+Aclarar	Clarear
+Arco a la derecha	Arco á dereita
+Arco a la izquierda	Arco á esquerda
+Arco hacia abajo	Arco cara abaixo
+Arco hacia arriba	Arco cara arriba
+Ascender	Ascender
+Asomar	Asomar
+Balancear	Vaivén
+Barras aleatorias	Barras aleatorias
+Botes a la derecha	Botes á dereita
+Brillo	Brillo
+Cambiar de color	Cambiar de cor
+Color complementario	Cor complementaria
+Color de la línea	Cor da liña
+Color de relleno	Cor de recheo
+Color del texto	Cor do texto
+Comprimir	Comprimir
+Contraer	Contraer
+Crecer o encoger	Medrar ou encoller
+Crecer y girar	Medrar e xirar
+Créditos	Créditos
+Cuadro	Caixa
+Curva en S	Curva en S
+Cuña	Cuña
+Círculo	Círculo
+Damero	Xadrez
+Desaparecer	Desaparecer
+Desaturar	Reducir saturación
+Descender	Descender
+Desde abajo a la derecha	Desde abaixo á dereita
+Desde abajo a la izquierda	Desde abaixo á esquerda
+Desde arriba a la derecha	Desde arriba á dereita
+Desde arriba a la izquierda	Desde arriba á esquerda
+Desde el centro de la pantalla	Desde o centro da pantalla
+Dos vueltas	Dúas voltas
+Escalera	Escaleira
+Escalera diagonal	Escaleira diagonal
+Espiral	Espiral
+Estirar	Estirar
+Expandir	Expandir
+Flotar	Flotar
+Girar sobre su eje	Xirar sobre o seu eixe
+Giro hacia abajo	Xiro cara abaixo
+Giro hacia arriba	Xiro cara arriba
+Hacia abajo a la derecha	Cara abaixo á dereita
+Hacia abajo a la izquierda	Cara abaixo á esquerda
+Hacia arriba a la derecha	Cara arriba á dereita
+Hacia arriba a la izquierda	Cara arriba á esquerda
+Hacia dentro	Cara dentro
+Hacia fuera	Cara fóra
+Horizontal hacia dentro	Horizontal cara dentro
+Horizontal hacia fuera	Horizontal cara fóra
+Hundir	Afundir
+Media vuelta	Media volta
+Ocho horizontal	Oito horizontal
+Ocho vertical	Oito vertical
+Ola	Onda
+Oscurecer	Escurecer
+Parpadear	Intermitente
+Persianas	Persianas
+Rebotar	Rebotar
+Remolino	Remuíño
+Rueda	Roda
+Trayectoria dibujada a mano	Traxectoria debuxada a man
+Trayectoria en diagonal hacia abajo	Traxectoria en diagonal cara abaixo
+Trayectoria en diagonal hacia arriba	Traxectoria en diagonal cara arriba
+Trayectoria recta	Traxectoria recta
+Un cuarto de vuelta	Un cuarto de volta
+Un poco hacia dentro	Un pouco cara dentro
+Un poco hacia fuera	Un pouco cara fóra
+Una vuelta	Unha volta
+Vertical hacia dentro	Vertical cara dentro
+Vertical hacia fuera	Vertical cara fóra
+Volar despacio	Voar amodo
+Zigzag	Zigzag
+Zoom básico	Zoom básico
+dibuja una línea más larga	debuxe unha liña máis longa
+no se puede	non se pode
+no existe esa diapositiva	non existe esa diapositiva
+Aleatoria	Aleatoria
+Desvanecer a través del negro	Esvaecer a través do negro
+Empujar	Empurrar
+Hacia arriba	Cara arriba
+Hacia la izquierda	Cara á esquerda
+Noticias	Noticias
+Peine	Peite
+Sin transición	Sen transición
+División	División
+Acción al hacer clic…	Acción ao premer…
+Adelante un puesto	Un posto adiante
+Atrás un puesto	Un posto atrás
+Copiar formato	Copiar formato
+Ctrl+Mayús+AvPág	Ctrl+Maiús+AvPáx
+Ctrl+Mayús+RePág	Ctrl+Maiús+RePáx
+Duplicar…	Duplicar…
+Mayús+F3	Maiús+F3
+Posición, tamaño y efectos…	Posición, tamaño e efectos…
+Recortar imagen	Recortar imaxe
+Acción al hacer clic	Acción ao premer
+Elige antes un objeto	Escolla antes un obxecto
+Lleva a	Leva a
+Nada	Nada
+Página web o correo	Páxina web ou correo
+Se hace al pulsar el objeto mientras se presenta	Faise ao premer o obxecto mentres se presenta
+Una diapositiva	Unha diapositiva
+Desplazamiento a la derecha (cm)	Desprazamento á dereita (cm)
+Desplazamiento hacia abajo (cm)	Desprazamento cara abaixo (cm)
+Giro de cada copia (°)	Xiro de cada copia (°)
+Número de copias	Número de copias
+«{}» no es un valor posible: va de {} a {}	«{}» non é un valor posible: vai de {} a {}
+Cambiar el relleno	Cambiar o recheo
+Color del tema	Cor do tema
+Columnas con bandas	Columnas con bandas
+Dividir celda…	Dividir cela…
+El estilo que tiene es de otro programa: se conserva si no eliges uno	O estilo que ten é doutro programa: consérvase se non escolle un
+Elige antes una tabla	Escolla antes unha táboa
+En el centro	No centro
+Estilo de tabla…	Estilo de táboa…
+Exterior	Exterior
+Fila de encabezado	Fila de cabeceira
+Fila de totales	Fila de totais
+Filas con bandas	Filas con bandas
+Formato de tabla	Formato de táboa
+Igualar el alto de las filas	Igualar a altura das filas
+Igualar el ancho de las columnas	Igualar a largura das columnas
+Primera columna	Primeira columna
+Quitar los colores y bordes propios de las celdas	Retirar as cores e bordos propios das celas
+Se aplica a la celda en la que escribes	Aplícase á cela na que escribe
+Se aplica a toda la tabla	Aplícase a toda a táboa
+Se aplica a {} celdas	Aplícase a {} celas
+Separar las celdas combinadas	Separar as celas combinadas
+Sin cambios	Sen cambios
+Texto en vertical	Texto en vertical
+Énfasis {}	Énfase {}
+Última columna	Última columna
+Comentario nuevo	Novo comentario
+Comentario nuevo…	Novo comentario…
+Comentarios…	Comentarios…
+Ir al comentario	Ir ao comentario
+Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Os comentarios desta diapositiva son conversas de PowerPoint: aquí só se poden ler
+No hay comentarios	Non hai comentarios
+ese comentario ya no está	ese comentario xa non está
+Elige antes una imagen para recortarla	Escolla antes unha imaxe para recortala
+la imagen ya no está	a imaxe xa non está
+Abajo (cm)	Abaixo (cm)
+Ajustar la forma al texto	Axustar a forma ao texto
+Ajustar las líneas al ancho de la forma	Axustar as liñas á largura da forma
+Ajuste automático	Axuste automático
+Arriba (cm)	Arriba (cm)
+Derecha (cm)	Dereita (cm)
+Desenfoque (pt)	Desenfoque (pt)
+Distancia (pt)	Distancia (pt)
+Efectos	Efectos
+Formato de objeto	Formato de obxecto
+Giro (°)	Xiro (°)
+Horizontal (cm)	Horizontal (cm)
+Izquierda (cm)	Esquerda (cm)
+Lo que se oculta de la imagen por cada lado	O que se agocha da imaxe por cada lado
+No ajustar	Non axustar
+Posición y tamaño	Posición e tamaño
+Radio de esquinas (cm)	Raio das esquinas (cm)
+Recorte	Recorte
+Reducir el texto si no cabe	Reducir o texto se non cabe
+Relleno o imagen	Recheo ou imaxe
+Separación (cm)	Separación (cm)
+Sombra	Sombra
+Ver la imagen entera	Ver a imaxe enteira
+Vertical (cm)	Vertical (cm)
+las tablas no se pueden girar	as táboas non se poden xirar
+Ángulo (°)	Ángulo (°)
+Interlineado, espacios, sangrías, viñetas y numeración	Entreliñado, espazos, sangrados, viñetas e numeración
+Recortar	Recortar
+1,15 líneas	1,15 liñas
+Como las demás	Como as demais
+Elige antes un texto o una forma con texto	Escolla antes un texto ou unha forma con texto
+Empieza en	Comeza en
+Exacto (pt)	Exacto (pt)
+Hacia dentro (cm)	Cara dentro (cm)
+Hacia fuera (cm)	Cara fóra (cm)
+Múltiple	Múltiple
+Sin viñetas	Sen viñetas
+Viñeta o número	Viñeta ou número
+Este enlace funciona mientras se presenta	Esta ligazón funciona mentres se presenta
+Sin estilo	Sen estilo
+Solo líneas	Só liñas
+Diapositiva anterior	Diapositiva anterior
+Diapositiva siguiente	Diapositiva seguinte
+Primera diapositiva	Primeira diapositiva
+Última diapositiva	Última diapositiva
+Última diapositiva vista	Última diapositiva vista
+Copiar formato (doble clic: varias veces)	Copiar formato (dobre clic: varias veces)
+Deshacer	Desfacer
+Rehacer	Refacer
+Elegir la lista	Escoller a lista
+Más formato de las letras	Máis formato das letras
+Pon el cursor en el texto cuyo formato quieres copiar	Poña o cursor no texto do que quere copiar o formato
+Como están escritas	Como están escritas
+El espacio entre letras va de -200 a 200 puntos	O espazo entre letras vai de -200 a 200 puntos
+Elevar (pt)	Elevar (pt)
+Espacio entre letras (pt)	Espazo entre letras (pt)
+Fondo	Fondo
+La altura va de -200 a 200 puntos	A altura vai de -200 a 200 puntos
+Mayúsculas	Maiúsculas
+Oculto	Agochado
+Ondulado	Ondulado
+Simple	Simple
+Antes	Antes
+Capítulo	Capítulo
+Después	Despois
+Escribe la viñeta	Escriba a viñeta
+La sangría va de 0 a 50 cm	O sangrado vai de 0 a 50 cm
+Lista a medida	Lista á medida
+Lista a medida…	Lista á medida…
+Nivel {}	Nivel {}
+Numeración de los títulos	Numeración dos títulos
+Numerar los títulos	Numerar os títulos
+Numerar los títulos…	Numerar os títulos…
+Número antes (cm)	Número antes (cm)
+Sin número	Sen número
+Texto a (cm)	Texto a (cm)
+Viñeta	Viñeta
+I, II, III…	I, II, III…
+i, ii, iii…	i, ii, iii…
+Atajos de teclado	Atallos de teclado
+Atajos de teclado…	Atallos de teclado…
+Los atajos de teclado de LibreOffice	Os atallos de teclado de LibreOffice
+Abrir los menús	Abrir os menús
+Buscar siguiente	Buscar seguinte
+Cambiar mayúsculas y minúsculas	Cambiar maiúsculas e minúsculas
+Control de cambios	Control de cambios
+Editar la celda	Editar a cela
+Es una fórmula matricial: confirma el cambio con Ctrl+Mayús+Intro	É unha fórmula matricial: confirme o cambio con Ctrl+Maiús+Intro
+Fórmula matricial en las celdas elegidas	Fórmula matricial nas celas seleccionadas
+Fecha de hoy	Data de hoxe
+Fijar la referencia ($)	Fixar a referencia ($)
+Filtro	Filtro
+Hoja siguiente	Folla seguinte
+Marcas de formato	Marcas de formato
+Nombres	Nomes
+Nuevo	Novo
+Pasar de las barras al documento	Pasar das barras ao documento
+Pestaña siguiente	Lapela seguinte
+Presentar desde esta diapositiva	Presentar desde esta diapositiva
+Rellenar hacia abajo	Encher cara abaixo
+Rellenar hacia la derecha	Encher cara á dereita
+Revisar la ortografía	Revisar a ortografía
+Salir	Saír
+Salto de línea	Quebra de liña
+Sin lista	Sen lista
+Subrayado doble	Subliñado dobre
+Texto normal	Texto normal
+Versalitas	Versaletas
+Borrar el formato	Limpar o formato
+Carácter…	Carácter…
+Muestra	Mostra
+Pasar a la siguiente	Pasar á seguinte
+Poner En Mayúsculas Cada Palabra	Poñer En Maiúsculas Cada Palabra
+Tipo oración	Tipo oración
+Todo en mayúsculas	Todo en maiúsculas
+MAYÚSCULAS	MAIÚSCULAS
+iNVERTIR mAYÚSCULAS y minúsculas	iNVERTER mAIÚSCULAS e minúsculas
+minúsculas	minúsculas
+Leyendo las letras instaladas…	Lendo os tipos de letra instalados…
+Ninguna instalada se llama así	Ningún dos instalados se chama así
+no instalada	non instalada
+nivel::Título	Título
+tecla::Mayús	Maiús
+tecla::Intro	Intro
+tecla::Supr	Supr
+tecla::AvPág	AvPáx
+tecla::RePág	RePáx
+Actualizar	Actualizar
+Agujero (%)	Burato (%)
+Apilado	Amontoado
+Apilado al 100 %	Amontoado ao 100 %
+Aspa	Aspa
+Automática	Automática
+Añadir serie	Engadir serie
+Base interior	Base interior
+Cada fila es una serie	Cada fila é unha serie
+Cambiar filas por columnas	Cambiar filas por columnas
+Categoría {}	Categoría {}
+Categorías	Categorías
+Celdas vacías	Celas baleiras
+Color de	Cor de
+Color de la leyenda	Cor da lenda
+Contarlos como cero	Contalos como cero
+Dejar un hueco	Deixar un oco
+Desviación típica	Desviación estándar
+Dibujar como	Debuxar como
+Discontinua	Descontinua
+Donde mejor quepa	Onde mellor caiba
+Eje	Eixe
+Eje secundario	Eixe secundario
+Ejes	Eixes
+El gráfico necesita al menos una serie	A gráfica precisa polo menos unha serie
+El gráfico no tiene series	A gráfica non ten series
+El mínimo tiene que ser menor que el máximo	O mínimo ten que ser menor que o máximo
+Elementos	Elementos
+Elige antes la columna de una serie	Escolla antes a columna dunha serie
+Elige antes una fila con datos	Escolla antes unha fila con datos
+En el eje secundario	No eixe secundario
+En orden inverso	En orde inversa
+En una escala logarítmica solo hay números mayores que cero	Nunha escala logarítmica só hai números maiores que cero
+Error	Erro
+Escala logarítmica	Escala logarítmica
+Escribe dónde están los valores	Escriba onde están os valores
+Escribe un número entre {} y {}	Escriba un número entre {} e {}
+Este tipo de gráfico no tiene ejes	Este tipo de gráfica non ten eixes
+Estos datos no se pueden poner al revés	Estes datos non se poden poñer ao revés
+Etiquetas de	Etiquetas de
+Exponencial	Exponencial
+Extremo exterior	Extremo exterior
+Extremo interior	Extremo interior
+Grado	Grao
+Gráfico…	Gráfica…
+Hay demasiados datos para cambiarlos aquí	Hai demasiados datos para cambialos aquí
+Horizontal (X)	Horizontal (X)
+Horizontal (categorías)	Horizontal (categorías)
+Horizontal (valores)	Horizontal (valores)
+Intervalo	Intervalo
+La primera fila son los nombres. También se puede pegar una tabla.	A primeira fila son os nomes. Tamén se pode pegar unha táboa.
+Lo que se deje en blanco es automático.	O que se deixe en branco é automático.
+Logarítmica	Logarítmica
+Líneas suaves	Liñas suaves
+Marcador	Marcador
+Marcadores en los puntos	Marcadores nos puntos
+Media móvil	Media móbil
+Máximo, mínimo y cierre	Máximo, mínimo e peche
+Apertura, máximo, mínimo y cierre	Apertura, máximo, mínimo e peche
+No hay esa hoja	Non hai esa folla
+Nombre de la serie	Nome da serie
+Ocultar el eje	Agochar o eixe
+Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Para unha gráfica de cotizacións cómpren tres series (máximo, mínimo e peche) ou catro (apertura, máximo, mínimo e peche)
+Período	Período
+Polinómica	Polinómica
+Potencial	Potencial
+Principal	Principal
+Prolongar	Prolongar
+Punto	Punto
+Punto {}	Punto {}
+Quitar fila	Retirar fila
+Quitar serie	Retirar serie
+Raya	Trazo
+Secundaria	Secundaria
+Separación (%)	Separación (%)
+Separar (%)	Separar (%)
+Serie	Serie
+Series	Series
+Sin apilar	Sen amontoar
+Sin barras de error	Sen barras de erro
+Sin marcador	Sen marcador
+Sin tendencia	Sen tendencia
+Suave	Suave
+Tendencia	Tendencia
+Toda la serie	Toda a serie
+Todas las series	Todas as series
+Todos los datos	Todos os datos
+Un valor para cada punto	Un valor para cada punto
+Una serie al menos tiene que quedarse en el eje principal	Polo menos unha serie ten que quedar no eixe principal
+Unir los puntos	Unir os puntos
+Valor fijo	Valor fixo
+Valores de X	Valores de X
+Velas de apertura a cierre	Candeas de apertura a peche
+Vertical (Y)	Vertical (Y)
+Vertical (categorías)	Vertical (categorías)
+Vertical (valores)	Vertical (valores)
+«{}» no es un número	«{}» non é un número
+Ángulo inicial	Ángulo inicial
+Burbujas	Burbullas
+Columnas y líneas	Columnas e liñas
+Cotización	Cotizacións
+Radial	Rede
+El archivo del enlace no existe	O ficheiro da ligazón non existe
+Este enlace no se abre por seguridad: el archivo es un programa	Esta ligazón non se abre por seguranza: o ficheiro é un programa
+Este enlace no se abre por seguridad: la ruta no es normal	Esta ligazón non se abre por seguranza: a ruta non é normal
+Este enlace no se abre por seguridad: lleva a otro equipo de la red	Esta ligazón non se abre por seguranza: leva a outro equipo da rede
+Este enlace no se abre por seguridad: solo se abren documentos, imágenes, sonido y vídeo	Esta ligazón non se abre por seguranza: só se abren documentos, imaxes, son e vídeo
+Guarda antes el documento: el enlace depende de su carpeta	Garde antes o documento: a ligazón depende do seu cartafol
+No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado	Non se puido abrir un programa de correo: comprobe que hai un instalado e escollido como predeterminado
+Código QR…	Código QR…
+Insertar código QR…	Inserir código QR…
+Copia guardada en {}	Copia gardada en {}
+Buscar una orden	Buscar unha orde
+Pantalla completa	Pantalla completa
+Repetir la última orden	Repetir a última orde
+Buscar una orden…	Buscar unha orde…
+El enlace del documento lleva a este archivo de tu equipo.	A ligazón do documento leva a este ficheiro do seu equipo.
+¿Abrir este archivo?	Abrir este ficheiro?
+Ábrelo solo si te fías de quien te ha dado el documento.	Ábrao só se se fía de quen lle deu o documento.
+Cerrar todo	Pechar todo
+Enviar por correo…	Enviar por correo…
+Guardar todo	Gardar todo
+Guardar una copia…	Gardar unha copia…
+Recargar	Recargar
+Se pierden los cambios que no has guardado.	Pérdense os cambios que non gardou.
+Todo guardado	Todo gardado
+Una copia va en otro archivo: para este, usa Guardar	Unha copia vai noutro ficheiro: para este, use Gardar
+Volver a la versión guardada	Volver á versión gardada
+Volver a la versión guardada…	Volver á versión gardada…
+¿Volver a la versión guardada de «{}»?	Volver á versión gardada de «{}»?
+Buscar por formato	Buscar por formato
+Como en el cursor	Como no cursor
+Cualquier formato	Calquera formato
+El tamaño no es un número	O tamaño non é un número
+Indiferente	Indiferente
+Letra	Letra
+Campo siguiente	Campo seguinte
+Casilla	Caixa de selección
+Cuadro combinado…	Caixa de combinación…
+Escribe al menos una opción	Escriba polo menos unha opción
+Eso no es una fecha	Iso non é unha data
+Hoy	Hoxe
+Lista desplegable	Lista despregable
+Lista desplegable…	Lista despregable…
+No hay campos que rellenar	Non hai campos que encher
+Opciones, una en cada línea	Opcións, unha en cada liña
+Propiedades del campo	Propiedades do campo
+Propiedades del campo…	Propiedades do campo…
+Quitar el campo	Retirar o campo
+Salir de pantalla completa	Saír da pantalla completa
+Abriendo el programa de correo…	Abrindo o programa de correo…
+Correo preparado: revísalo y envíalo tú	Correo preparado: revíseo e envíeo vostede
+No se ha podido preparar la copia	Non se puido preparar a copia
+Archivo	Ficheiro
+Ayuda	Axuda
+Ejecutar	Executar
+Herramientas	Ferramentas
+Ninguna orden se llama así	Ningunha orde se chama así
+Alta (25 %)	Alta (25 %)
+Baja (7 %)	Baixa (7 %)
+Código QR	Código QR
+Es demasiado largo para un código QR	É longo de máis para un código QR
+Escribe el texto o la dirección del código	Escriba o texto ou o enderezo do código
+Media (15 %)	Media (15 %)
+Máxima (30 %)	Máxima (30 %)
+Resistencia a manchas y dobleces	Resistencia a manchas e dobras
+Texto o dirección web	Texto ou enderezo web
+Documentos recientes	Documentos recentes
+Fijar en la lista (espacio)	Fixar na lista (espazo)
+Quitar de la lista (Supr)	Retirar da lista (Supr)
+Quitar de los fijados	Retirar dos fixados
+Sin vista previa	Sen vista previa
+Todavía no hay nada que repetir	Aínda non hai nada que repetir
+Ajustar a la selección	Axustar á selección
+Ajustar al ancho	Axustar á largura
+Ancho de los datos	Largura dos datos
+Ancho de página	Largura da páxina
+Cuatro páginas	Catro páxinas
+Dos páginas	Dúas páxinas
+El zoom va del 25 al 400 %	O zoom vai do 25 ao 400 %
+Otro porcentaje…	Outra porcentaxe…
+Página entera	Páxina enteira
+Tres páginas	Tres páxinas
+Una página	Unha páxina
+Recientes…	Recentes…
+Buscar por formato y estilo (Alt+F)	Buscar por formato e estilo (Alt+F)
+Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Formulario protexido: prema nun campo, ou Tabulador para ir ao seguinte
+Campos de formulario…	Campos de formulario…
+Escribe aquí	Escriba aquí
+Campo…	Campo…
+Curvas y puntos…	Curvas e puntos…
+Más formas…	Máis formas…
+Abrir la curva aquí	Abrir a curva aquí
+Añadir un punto	Engadir un punto
+Cerrar la curva	Pechar a curva
+Convertir en curva	Converter en curva
+Curva	Curva
+Curvas, polígonos, puntos y combinar formas	Curvas, polígonos, puntos e combinar formas
+Elige dos formas o más	Escolla dúas formas ou máis
+Elige una forma para editar sus puntos	Escolla unha forma para editar os seus puntos
+Eliminar los puntos	Eliminar os puntos
+Igualar altos	Igualar alturas
+Igualar anchos	Igualar larguras
+Igualar anchos y altos	Igualar larguras e alturas
+Intersecar	Intersecar
+Polilínea	Poliliña
+Polígono	Polígono
+Pulsa para poner puntos; doble clic o Intro para terminar, Esc para dejarlo	Prema para poñer puntos; dobre clic ou Intro para rematar, Esc para deixalo
+Punto de esquina	Punto de esquina
+Punto simétrico	Punto simétrico
+Punto suave	Punto suave
+Segmento curvo	Segmento curvo
+Segmento recto	Segmento recto
+Terminar de editar puntos	Rematar de editar puntos
+Unir	Unir
+Cambiar el nombre	Renomear
+Cambiar el nombre…	Renomear…
+Conservar su diseño	Conservar o seu deseño
+Diapositiva resumen	Diapositiva de resumo
+Expandir la diapositiva	Expandir a diapositiva
+Patrón de notas…	Principal de notas…
+Patrón de notas	Principal de notas
+Como está	Como está
+Pequeña	Pequena
+Mediana	Mediana
+Grande	Grande
+A todo el ancho	A toda a largura
+escribe un tamaño entre 4 y 96	escriba un tamaño entre 4 e 96
+Duplicar este diseño	Duplicar esta disposición
+Duplicar este patrón	Duplicar esta principal
+Elige alguna diapositiva	Escolla algunha diapositiva
+Elige antes una imagen	Escolla antes unha imaxe
+Eliminar este diseño	Eliminar esta disposición
+Eliminar este patrón	Eliminar esta principal
+Esa presentación no tiene diapositivas	Esa presentación non ten diapositivas
+Escribe números del 1 al {}, como «1-3, 5»	Escriba números do 1 ao {}, como «1-3, 5»
+Importar	Importar
+Importar diapositivas…	Importar diapositivas…
+Importar diapositivas	Importar diapositivas
+Imágenes en cada diapositiva	Imaxes en cada diapositiva
+No se ha cambiado la imagen: {}	Non se cambiou a imaxe: {}
+No se puede importar: {}	Non se pode importar: {}
+Patrón nuevo	Nova principal
+Poner el nombre debajo	Poñer o nome debaixo
+Resumen	Resumo
+ninguno de esos archivos es una imagen que se pueda usar	ningún deses ficheiros é unha imaxe que se poida usar
+no se ha podido leer	non se puido ler
+son demasiadas imágenes para un álbum	son demasiadas imaxes para un álbum
+{} archivos no se han podido leer	{} ficheiros non se puideron ler
+{} imágenes	{} imaxes
+Álbum de fotos…	Álbum de fotos…
+Álbum de fotos	Álbum de fotos
+Almacenamiento fuera de línea	Almacenamento fóra de liña
+Arco	Arco
+Banda diagonal	Banda diagonal
+Cinta magnética	Cinta magnética
+Cuarto de círculo	Cuarto de círculo
+Datos almacenados	Datos almacenados
+Dodecágono	Dodecágono
+Dos esquinas cortadas	Dúas esquinas cortadas
+Dos esquinas redondeadas	Dúas esquinas arredondadas
+Esquina en L	Esquina en L
+Esquinas opuestas cortadas	Esquinas opostas cortadas
+Esquinas opuestas redondeadas	Esquinas opostas arredondadas
+Flecha a la izquierda y arriba	Frecha á esquerda e arriba
+Flecha a los lados y arriba	Frecha aos lados e arriba
+Medio marco	Medio marco
+Onda doble	Onda dobre
+Pantalla	Pantalla
+Placa	Placa
+Tambor magnético	Tambor magnético
+Una esquina redondeada	Unha esquina arredondada
+Una esquina redondeada y otra cortada	Unha esquina arredondada e outra cortada
+Varios documentos	Varios documentos
+Guía horizontal nueva	Nova guía horizontal
+Guía vertical nueva	Nova guía vertical
+Guías	Guías
+Quitar las guías	Retirar as guías
+Patrones…	Principais…
+Rejilla y guías…	Grade e guías…
+Añadir un punto de adhesión aquí	Engadir un punto de adhesión aquí
+Cambiar imagen…	Cambiar imaxe…
+Combinar formas…	Combinar formas…
+Quitar los puntos de adhesión	Retirar os puntos de adhesión
+No hay ninguna forma con ese nombre	Non hai ningunha forma con ese nome
+{} formas	{} formas
+Editar puntos	Editar puntos
+Celdas ▾	Celas ▾
+Alto de fila…	Altura de fila…
+Alto óptimo	Altura ideal
+Ancho de columna…	Largura de columna…
+Ancho óptimo	Largura ideal
+Con varios rangos solo se puede copiar, no cortar	Con varios intervalos só se pode copiar, non cortar
+Eliminar celdas…	Eliminar celas…
+Esto no se puede hacer con varios rangos a la vez	Isto non se pode facer con varios intervalos á vez
+Inmovilizar la primera columna	Conxelar a primeira columna
+Inmovilizar la primera fila	Conxelar a primeira fila
+Insertar celdas…	Inserir celas…
+Mostrar columnas	Amosar columnas
+Mostrar filas	Amosar filas
+Mostrar las fórmulas	Amosar as fórmulas
+Mostrar los resultados	Amosar os resultados
+Movilizar la primera columna	Desconxelar a primeira columna
+Movilizar la primera fila	Desconxelar a primeira fila
+No hay hojas	Non hai follas
+No hay nada que copiar	Non hai nada que copiar
+Ocultar columnas	Agochar columnas
+Ocultar filas	Agochar filas
+Rellenar hacia arriba	Encher cara arriba
+Rellenar hacia la izquierda	Encher cara á esquerda
+Volver a calcular	Recalcular
+Alto de fila	Altura de fila
+Ancho de columna	Largura de columna
+Desplazar celdas a la derecha	Desprazar celas cara á dereita
+Desplazar celdas a la izquierda	Desprazar celas cara á esquerda
+Desplazar celdas hacia abajo	Desprazar celas cara abaixo
+Desplazar celdas hacia arriba	Desprazar celas cara arriba
+El tamaño tiene que ser un número	O tamaño ten que ser un número
+Eliminar columnas enteras	Eliminar columnas enteiras
+Eliminar filas enteras	Eliminar filas enteiras
+Insertar columnas enteras	Inserir columnas enteiras
+Insertar filas enteras	Inserir filas enteiras
+Óptimo	Ideal
+Autorrelleno	Recheo automático
+El valor inicial tiene que ser un número o una fecha	O valor inicial ten que ser un número ou unha data
+Sigue lo que empiezan las primeras celdas: números, fechas, días, meses…	Segue o que comezan as primeiras celas: números, datas, días, meses…
+Sin valor inicial, empieza en la primera celda de lo elegido.	Sen valor inicial, comeza na primeira cela do seleccionado.
+Sin límite, llena lo elegido.	Sen límite, enche o seleccionado.
+Valor inicial 	Valor inicial 
+Desplazar celdas	Desprazar celas
+No desplazar	Non desprazar
+Pegar como enlace	Pegar como ligazón
+Solo comentarios	Só comentarios
+Solo validación	Só validación
+Eliminar celdas	Eliminar celas
+Formato científico	Formato científico
+Formato de fecha	Formato de data
+Formato de moneda	Formato de moeda
+Formato de porcentaje	Formato de porcentaxe
+Formato general	Formato xeral
+Hora de ahora	Hora actual
+Insertar celdas	Inserir celas
+Seleccionar la columna	Seleccionar a columna
+Seleccionar la fila	Seleccionar a fila
+Seleccionar los datos de alrededor	Seleccionar os datos de arredor
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Inserido; aquí non se ven {} elementos do SVG (textos, imaxes…), que se conservan no ficheiro
+el SVG está dañado	o SVG está danado
+el SVG está vacío	o SVG está baleiro
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	ese ficheiro non é unha imaxe PNG, JPEG, GIF, BMP, WebP ou TIFF
+Markdown	Markdown
+Texto con tabuladores (solo esta hoja)	Texto con tabuladores (só esta folla)
+Tipo de tabulación que pone la regla	Tipo de tabulación que pon a regra
+Al menos	Cando menos
+Bordes y fondo	Bordos e fondo
+Distancia al texto	Distancia ao texto
+El espacio va de 0 a 1500 puntos	O espazo vai de 0 a 1500 puntos
+Empezar con una letra capital	Comezar cunha letra capital
+Exacto	Exacto
+Flujo del texto	Fluxo do texto
+Francesa	Francesa
+La separación del borde va de 0 a 31 puntos	A separación do bordo vai de 0 a 31 puntos
+Líneas que ocupa	Liñas que ocupa
+Nivel de esquema	Nivel de esquema
+No separar las palabras en sílabas	Non guionizar as palabras
+Poner	Poñer
+Quitar todas	Retirar todas
+Revisa el interlineado	Revise o entreliñado
+Sangría especial	Sangrado especial
+Sangrías y espaciado	Sangrado e espazamento
+Separación del texto	Separación do texto
+Sin espacio entre párrafos del mismo estilo	Sen espazo entre parágrafos do mesmo estilo
+Tabuladores	Tabuladores
+Un párrafo no lleva más de 64 tabulaciones	Un parágrafo non leva máis de 64 tabulacións
+líneas	liñas
+no hay comentarios en esas páginas	non hai comentarios nesas páxinas
+1 hoja de papel, por las dos caras	1 folla de papel, polas dúas caras
+{} hojas de papel, por las dos caras	{} follas de papel, polas dúas caras
+Al final del documento	Ao final do documento
+Archivo de larga duración (PDF/A-2b)	Ficheiro de longa duración (PDF/A-2b)
+Clave de permisos	Clave de permisos
+Clave para abrir	Clave para abrir
+Como notas del PDF	Como notas do PDF
+Diapositivas con notas	Diapositivas con notas
+Doble cara, por el borde corto	Dobre cara, polo bordo curto
+Doble cara, por el borde largo	Dobre cara, polo bordo longo
+Documento: 3 por página, con renglones	Documento: 3 por páxina, con liñas
+Documento: {} por página	Documento: {} por páxina
+En baja calidad	En baixa calidade
+En el margen	Na marxe
+Escala de grises	Escala de grises
+Folleto	Folleto
+Impares	Impares
+Pares	Pares
+Incluir	Incluír
+Los permisos se aplican si hay contraseña de permisos.	Os permisos aplícanse se hai contrasinal de permisos.
+Marcadores con las páginas	Marcadores coas páxinas
+Metadatos	Metadatos
+Orden inverso	Orde inversa
+Permitir cambiar el documento	Permitir cambiar o documento
+Permitir comentar y rellenar formularios	Permitir comentar e encher formularios
+Permitir copiar texto e imágenes	Permitir copiar texto e imaxes
+Seguridad	Seguranza
+Solo los anversos	Só os anversos
+Solo los reversos	Só os reversos
+Solo los comentarios	Só os comentarios
+la contraseña de permisos tiene que ser otra	o contrasinal de permisos ten que ser outro
+la contraseña es demasiado larga o tiene caracteres que no valen	o contrasinal é longo de máis ou ten caracteres que non valen
+las contraseñas no coinciden	os contrasinais non coinciden
+no hay páginas impares entre las elegidas	non hai páxinas impares entre as seleccionadas
+no hay páginas pares entre las elegidas	non hai páxinas pares entre as seleccionadas
+las diapositivas elegidas están ocultas	as diapositivas seleccionadas están agochadas
+un archivo PDF/A no puede llevar contraseña	un ficheiro PDF/A non pode levar contrasinal
+{} ppp	{} ppp
+Abrir reciente	Abrir recente
+Minimizar	Minimizar
+Mostrar todo	Amosar todo
+Ocultar los demás	Agochar os demais
+Ocultar {}	Agochar {}
+Salir de {}	Saír de {}
+Traer todo al frente	Traer todo á fronte
+Ventana	Xanela
+Bandeja	Bandexa
+La impresora no lo admite ({}): se abre en el visor de PDF	A impresora non o admite ({}): ábrese no visor de PDF
+Análisis estadístico…	Análise estatística…
+Calcular y analizar	Calcular e analizar
+Cambiar los minigráficos…	Cambiar os minigráficos…
+Consolidar…	Consolidar…
+Editar la forma…	Editar a forma…
+Errores de la hoja…	Erros da folla…
+Escenarios…	Escenarios…
+Filtro avanzado…	Filtro avanzado…
+Formato de tabla…	Formato de táboa…
+Insertar forma	Inserir forma
+Insertar minigráficos…	Inserir minigráficos…
+Minigráficos	Minigráficos
+Mostrar todas las filas	Amosar todas as filas
+Más filtros	Máis filtros
+Ocultar los saltos de página	Agochar as quebras de páxina
+Operaciones múltiples…	Operacións múltiplas…
+Quitar las flechas	Retirar as frechas
+Quitar los minigráficos	Retirar os minigráficos
+Quitar todos los saltos de página	Retirar todas as quebras de páxina
+Rastrear dependientes	Rastrexar dependentes
+Rastrear el error	Rastrexar o erro
+Rastrear fórmulas	Rastrexar fórmulas
+Rastrear precedentes	Rastrexar precedentes
+Saltos de página	Quebras de páxina
+Solver…	Solucionador…
+Ver los saltos de página	Ver as quebras de páxina
+Celdas con los criterios	Celas cos criterios
+Copiar el resultado a otro sitio	Copiar o resultado a outro sitio
+Datos, con sus títulos	Datos, cos seus títulos
+Dos rangos no tienen ninguna celda en común.	Dous intervalos non teñen ningunha cela en común.
+El resultado no cabe: hay algo escrito en las celdas que necesita.	O resultado non cabe: hai algo escrito nas celas que precisa.
+Errores de la hoja	Erros da folla
+Filtro avanzado	Filtro avanzado
+Hay un nombre o una función que no existe.	Hai un nome ou unha función que non existe.
+Indica las celdas con los criterios	Indique as celas cos criterios
+La fórmula lee una celda que se eliminó.	A fórmula le unha cela que se eliminou.
+La fórmula no se puede calcular.	A fórmula non se pode calcular.
+Los criterios llevan los mismos títulos encima. Los de una fila se cumplen a la vez; los de filas distintas, unos u otros.	Os criterios levan os mesmos títulos enriba. Os dunha fila cúmprense á vez; os de filas distintas, uns ou outros.
+Los que llevan ● empiezan en su propia celda; los demás los heredan de otra.	Os que levan ● comezan na súa propia cela; os demais hérdano doutra.
+No hay errores en esta hoja	Non hai erros nesta folla
+No se ha encontrado el valor buscado.	Non se atopou o valor buscado.
+Primera celda de la copia	Primeira cela da copia
+Quitar las filas repetidas	Retirar as filas repetidas
+Se divide entre cero o entre una celda vacía.	Divídese entre cero ou entre unha cela baleira.
+Un dato no es del tipo que espera la fórmula, como un texto donde va un número.	Un dato non é do tipo que espera a fórmula, como un texto onde vai un número.
+Un número no vale para esa función, o el resultado es demasiado grande.	Un número non vale para esa función, ou o resultado é grande de máis.
+{} filas cumplen los criterios	{} filas cumpren os criterios
+Análisis	Análise
+Análisis estadístico	Análise estatística
+Celda objetivo	Cela obxectivo
+Celdas que cambian	Celas que cambian
+Con término constante	Con termo constante
+Con títulos se junta lo que tiene el mismo; sin ellos, lo que está en la misma posición.	Con títulos xúntase o que ten o mesmo; sen eles, o que está na mesma posición.
+Con una sola celda, las fórmulas van al otro lado; con las dos, hay una fórmula en la esquina.	Cunha soa cela, as fórmulas van ao outro lado; coas dúas, hai unha fórmula na esquina.
+Consolidar	Consolidar
+Convertir en valores	Converter en valores
+Correlación	Correlación
+Covarianza	Covarianza
+Cuántos valores cada vez	Cantos valores cada vez
+Datos, en columnas	Datos, en columnas
+Destacar la primera columna	Destacar a primeira columna
+Diferencia supuesta	Diferenza suposta
+El resultado va a una hoja nueva, como valores.	O resultado vai a unha folla nova, como valores.
+Enlazar con los datos mediante fórmulas	Ligar cos datos mediante fórmulas
+Escenarios	Escenarios
+Escribe un número entero	Escriba un número enteiro
+Filas alternas	Filas alternas
+Guardar el escenario	Gardar o escenario
+Histograma	Histograma
+Igual a un valor	Igual a un valor
+Intervalos	Intervalos
+La primera columna	A primeira columna
+La primera columna tiene títulos	A primeira columna ten títulos
+La primera fila tiene títulos	A primeira fila ten títulos
+La primera fila y la primera columna tienen los valores que se prueban y las fórmulas.	A primeira fila e a primeira columna teñen os valores que se proban e as fórmulas.
+La última columna	A última columna
+La última fila tiene los totales	A última fila ten os totais
+Las celdas de entrada tienen que estar en la misma hoja	As celas de entrada teñen que estar na mesma folla
+Las celdas de un escenario son de su hoja	As celas dun escenario son da súa folla
+Lineal (símplex)	Linear (símplex)
+Lo mayor posible	O maior posible
+Lo menor posible	O menor posible
+Lo que se explica	O que se explica
+Los valores de la columna van a	Os valores da columna van a
+Los valores de la fila van a	Os valores da fila van a
+Mejor solución encontrada: {}. Puede haber otra lejos de los valores de partida	Mellor solución atopada: {}. Pode haber outra lonxe dos valores de partida
+Método	Método
+No lineal	Non linear
+No se entiende la condición «{}»	Non se entende a condición «{}»
+Opcional	Opcional
+Operaciones múltiples	Operacións múltiplas
+Primera celda del resultado	Primeira cela do resultado
+Prueba F de las varianzas	Proba F das varianzas
+Prueba t con varianzas distintas	Proba t con varianzas distintas
+Prueba t con varianzas iguales	Proba t con varianzas iguais
+Prueba t de datos emparejados	Proba t de datos emparellados
+Que sea	Que sexa
+Rangos de datos, uno en cada línea	Intervalos de datos, un en cada liña
+Regresión lineal	Regresión linear
+Resultados del resumen	Resultados do resumo
+Resumen en otra hoja	Resumo noutra folla
+Sin valores negativos	Sen valores negativos
+Solo pueden ser 0 o 1	Só poden ser 0 ou 1
+Solución encontrada: {}. Deshacer devuelve los valores de antes	Solución atopada: {}. Desfacer devolve os valores de antes
+Solver	Solucionador
+Tabla entera	Táboa enteira
+Tienen que ser enteras	Teñen que ser enteiras
+Un escenario guarda los valores que hay ahora en unas celdas, hasta 32.	Un escenario garda os valores que hai agora nunhas celas, ata 32.
+Vacío: los que convengan	Baleiro: os que conveñan
+Varianza (ANOVA) de dos factores	Varianza (ANOVA) de dous factores
+Varianza (ANOVA) de un factor	Varianza (ANOVA) dun factor
+Alineación horizontal	Aliñamento horizontal
+Bocadillo	Globo de diálogo
+Cambiar los minigráficos	Cambiar os minigráficos
+Celdas donde van	Celas onde van
+Eje horizontal	Eixe horizontal
+El más alto	O máis alto
+El más bajo	O máis baixo
+El primero	O primeiro
+El último	O último
+Elige antes una forma pulsando en ella	Escolla antes unha forma premendo nela
+En medio	No medio
+Flecha hacia abajo	Frecha cara abaixo
+Flecha hacia arriba	Frecha cara arriba
+Flecha recta	Frecha recta
+Ganancia o pérdida	Ganancia ou perda
+Insertar minigráficos	Inserir minigráficos
+La del archivo	A do ficheiro
+Llave	Chave
+Los negativos	Os negativos
+Máximo del eje	Máximo do eixe
+Mínimo del eje	Mínimo do eixe
+No hay minigráficos en esas celdas	Non hai minigráficos nesas celas
+Punta al final	Punta ao final
+Punta al principio	Punta ao principio
+Puntos que se resaltan, con su color:	Puntos que se resaltan, coa súa cor:
+vacío: automático	baleiro: automático
+No hay ninguna hoja	Non hai ningunha folla
+«{}» no es una celda ni un rango	«{}» non é unha cela nin un intervalo
+Primera página	Primeira páxina
+Primera página diferente	Primeira páxina diferente
+Páginas impares	Páxinas impares
+Páginas pares	Páxinas pares
+Páginas pares e impares diferentes	Páxinas pares e impares diferentes
+Todas las páginas	Todas as páxinas
+Por fondo	Por fondo
+Por letra	Por letra
+El error empieza en {}	O erro comeza en {}
+El error empieza en {} de la hoja «{}»	O erro comeza en {} da folla «{}»
+El error está en la fórmula de esta celda	O erro está na fórmula desta cela
+La celda no tiene ningún error	A cela non ten ningún erro
+La celda no tiene una fórmula que lea otras	A cela non ten unha fórmula que lea outras
+Ninguna fórmula lee esta celda	Ningunha fórmula le esta cela
+No hay más niveles que rastrear	Non hai máis niveis que rastrexar
+También se usa en la hoja «{}»	Tamén se usa na folla «{}»
+Varianza	Varianza
+Varianza de la población	Varianza da poboación
+Desviación estándar	Desviación estándar
+Desviación estándar de la población	Desviación estándar da poboación
+Comentario	Comentario
+Condiciones, una en cada línea: B2:B5 <= 40	Condicións, unha en cada liña: B2:B5 <= 40
+Buscando la solución…	Buscando a solución…
+Buscando la solución… {} s	Buscando a solución… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	Buscando a solución… {} s. A mellor ata agora: {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	A folla cambiou mentres se buscaba a solución: non se aplicou
+no se ha podido calcular	non se puido calcular
+Documento insertado	Documento inserido
+Insertar un documento	Inserir un documento
+Leyendo {}…	Lendo {}…
+No se ha podido insertar {}: {}	Non se puido inserir {}: {}
+Actualizar índices y referencias	Actualizar índices e referencias
+Texto automático	Texto automático
+Texto automático…	Texto automático…
+Documento…	Documento…
+Más columnas…	Máis columnas…
+Índices, referencias y citas…	Índices, referencias e citas…
+Elige un texto automático	Escolla un texto automático
+Eliminar de la lista	Eliminar da lista
+Esa selección no se puede guardar como texto automático	Esa selección non se pode gardar como texto automático
+Escribe un nombre de hasta {} letras	Escriba un nome de ata {} letras
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Gardado: escriba {} e prema Ctrl+F3 para poñelo
+Guardar como texto automático	Gardar como texto automático
+No caben más textos automáticos	Non caben máis textos automáticos
+No hay textos automáticos: selecciona un texto y repite para guardarlo	Non hai textos automáticos: seleccione un texto e repita para gardalo
+No se han podido guardar los textos automáticos: {}	Non se puideron gardar os textos automáticos: {}
+Qué hacer	Que facer
+     Girar la página de la selección	     Xirar a páxina da selección
+Artículo de prensa	Artigo de prensa
+Artículo de revista	Artigo de revista
+Autores (apellido, nombre)	Autores (apelido, nome)
+Bibliografía	Bibliografía
+Campos cambiados: {}. Índices: {}	Campos cambiados: {}. Índices: {}
+Campos cambiados: {}. Índices: {}. Referencias a algo que ya no está: {}	Campos cambiados: {}. Índices: {}. Referencias a algo que xa non está: {}
+Capítulo de un libro	Capítulo dun libro
+Cita	Cita
+Cita…	Cita…
+Ciudad	Cidade
+Con enlace a cada título	Con ligazón a cada título
+Con enlace al destino	Con ligazón ao destino
+Dirección web	Enderezo web
+Edición	Edición
+Editorial	Editorial
+Elige un elemento de la lista	Escolla un elemento da lista
+Escribe el título de la fuente	Escriba o título da fonte
+Ese título no está numerado	Ese título non está numerado
+Estilo de las citas	Estilo das citas
+Etiqueta y número	Etiqueta e número
+Fuente nueva	Nova fonte
+Fuente nueva…	Nova fonte…
+Fuentes bibliográficas	Fontes bibliográficas
+Fuentes bibliográficas…	Fontes bibliográficas…
+Guiones	Trazos
+Leyenda completa	Lenda completa
+Modificar la fuente	Modificar a fonte
+Niveles de título	Niveis de título
+No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Non hai títulos, lendas, notas nin parágrafos numerados aos que apuntar
+Notas al final	Notas finais
+Notas al pie	Notas a rodapé
+Numeración de las notas…	Numeración das notas…
+Numeración de las notas	Numeración das notas
+Número completo	Número completo
+Ponencia de un congreso	Relatorio dun congreso
+Páginas (opcional)	Páxinas (opcional)
+Párrafos numerados	Parágrafos numerados
+Referencia cruzada	Referencia cruzada
+Referencia cruzada…	Referencia cruzada…
+Relleno hasta el número	Recheo ata o número
+Revista, libro o sitio	Revista, libro ou sitio
+Solo cambiar el estilo	Só cambiar o estilo
+Texto de la leyenda	Texto da lenda
+Todo estaba al día	Todo estaba ao día
+Volumen	Volume
+Índice…	Índice…
+Anchos (cm), separados por ; (vacío: iguales)	Larguras (cm), separadas por ; (baleiro: iguais)
+Elige una forma	Escolla unha forma
+Escribe los anchos así: 5; 8,5	Escriba as larguras así: 5; 8,5
+Falta el ancho de alguna columna	Falta a largura dalgunha columna
+Insertar una forma	Inserir unha forma
+La separación va de 0 a 50 cm	A separación vai de 0 a 50 cm
+Las columnas van de 1 a {}	As columnas van de 1 a {}
+Las notas empiezan en un número de 1 a 9999	As notas comezan nun número de 1 a 9999
+Alto de la fila (cm; vacío: el del texto)	Altura da fila (cm; baleiro: a do texto)
+Alto exacto	Altura exacta
+Ancho de columna y alto de fila	Largura de columna e altura de fila
+Ancho de columna y alto de fila…	Largura de columna e altura de fila…
+Ancho de la columna (cm)	Largura da columna (cm)
+De puntos	De puntos
+El alto, en todas las filas	A altura, en todas as filas
+Entre las columnas	Entre as columnas
+Entre las filas	Entre as filas
+Grosor (puntos)	Grosor (puntos)
+Interiores	Interiores
+Lados	Lados
+Las medidas van de 0,1 a 50 cm	As medidas van de 0,1 a 50 cm
+Sin línea	Sen liña
+Bordes…	Bordos…
+Distribuir columnas	Distribuír columnas
+Distribuir filas	Distribuír filas
+«{}» se está imprimiendo	«{}» estase a imprimir
+Si se cierra ahora, la impresión queda a medias.	Se se pecha agora, a impresión queda a medias.
+Cerrar al acabar	Pechar ao acabar
+Cancelar la impresión	Cancelar a impresión
+Se cerrará cuando acabe de imprimirse	Pecharase cando acabe de imprimirse
+Espera a que acabe de imprimirse	Agarde a que acabe de imprimirse
+la impresora no ha aceptado la página	a impresora non aceptou a páxina
+Lo que hay en las secciones ocultas no va en ella	O que hai nas seccións agochadas non vai nela
+Secciones con nombre…	Seccións con nome…
+Los objetos tienen que estar en la misma página	Os obxectos teñen que estar na mesma páxina
+No hay ningún párrafo en esa página del que colgarlos	Non hai ningún parágrafo nesa páxina do que colgalos
+Secciones	Seccións
+Al pie de la página	Ao pé da páxina
+Debajo del texto	Debaixo do texto
+Dónde van	Onde van
+Numeración	Numeración
+Empieza en cada página	Comeza en cada páxina
+Empieza en cada sección	Comeza en cada sección
+Escribe un nombre	Escriba un nome
+Oculta	Agochada
+oculta	agochada
+protegida	protexida
+Poner los párrafos elegidos en una sección	Poñer os parágrafos seleccionados nunha sección
+Protegida	Protexida
+Quitar la sección	Retirar a sección
+Secciones con nombre	Seccións con nome
+Sección	Sección
+Sección con nombre	Sección con nome
+Sección nueva…	Nova sección…
+Seguida en todo el documento	Seguida en todo o documento
+Ya hay una sección con ese nombre	Xa hai unha sección con ese nome
+Este documento no se puede guardar como .{}. Formatos: {}	Este documento non se pode gardar como .{}. Formatos: {}
+Accesibilidad universal (PDF/UA)	Accesibilidade universal (PDF/UA)
+Crear formulario PDF	Crear formulario PDF
+Exportar a EPUB…	Exportar como EPUB…
+Libro electrónico EPUB	Libro electrónico EPUB
+Fontwork…	Fontwork…
+Fontwork	Fontwork
+Aquí no se puede insertar Fontwork	Aquí non se pode inserir Fontwork
+Galería de Fontwork	Galería de Fontwork
+Elige un estilo	Escolla un estilo
+Plano	Plano
+Arco relleno	Arco cheo
+Botón	Botón
+Cascada	Fervenza
+Curva hacia arriba	Curva cara arriba
+Desinflado	Desinflado
+Desinflado e inflado	Desinflado e inflado
+Doble onda	Dobre onda
+Fuga a la derecha	Fuga á dereita
+Galón	Chevron
+Inclinado hacia arriba	Inclinado cara arriba
+Inflado	Inflado
+Lata	Lata
+Octógono	Octógono
+Onda inversa	Onda inversa
+Sonrisa	Sorriso
+el PDF tiene {} páginas: solo se abren las {} primeras	o PDF ten {} páxinas: só se abren as {} primeiras
+En otro formato las firmas ya no valdrían. Podrás volver a firmarlo.	Noutro formato as sinaturas xa non valerían. Poderá volver asinalo.
+Firma válida, con un algoritmo débil (SHA-1 o RSA de menos de 2048 bits)	Sinatura válida, cun algoritmo débil (SHA-1 ou RSA de menos de 2048 bits)
+Firmado por {}: firma válida, certificado no válido	Asinado por {}: sinatura válida, certificado non válido
+Firmado por {}: firma válida, con un algoritmo débil	Asinado por {}: sinatura válida, cun algoritmo débil
+Firmando el documento…	Asinando o documento…
+Y {} firmas más que no se comprueban	E {} sinaturas máis que non se comproban
+el certificado ha caducado o aún no es válido	o certificado caducou ou aínda non é válido
+Al guardarlo se quitan las firmas digitales	Ao gardalo retíranse as sinaturas dixitais
+Certificado de confianza: lo emite «{}», del sistema	Certificado de confianza: emíteo «{}», do sistema
+Certificado no comprobado	Certificado non comprobado
+Certificado no comprobado: su autoridad no está entre las de confianza del sistema	Certificado non comprobado: a súa autoridade non está entre as de confianza do sistema
+Certificado no válido para firmar documentos	Certificado non válido para asinar documentos
+Certificado no válido: caducado o aún no válido, él o su autoridad	Certificado non válido: caducado ou aínda non válido, el ou a súa autoridade
+Certificado válido del {} al {}	Certificado válido do {} ao {}
+Certificado: {}	Certificado: {}
+Comentario: {}	Comentario: {}
+El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	O ficheiro cambiou: volva abrilo antes de asinalo
+El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	O documento cambiou desde que se asinou e as sinaturas xa non valerían. Poderá volver asinalo.
+El documento se modificó después de firmarlo	O documento modificouse despois de asinalo
+Emitido por {}	Emitido por {}
+Ese archivo no es un certificado	Ese ficheiro non é un certificado
+Este documento no tiene firmas digitales	Este documento non ten sinaturas dixitais
+Firma no válida	Sinatura non válida
+Firma que RustyOffice no sabe comprobar	Sinatura que RustyOffice non sabe comprobar
+Firma válida	Sinatura válida
+Firma válida, pero no cubre todo el documento	Sinatura válida, pero non cobre todo o documento
+Firmado el {}	Asinado o {}
+Firmado por {}	Asinado por {}
+Firmado por {}: el documento se modificó después de firmarlo	Asinado por {}: o documento modificouse despois de asinalo
+Firmado por {}: firma no válida	Asinado por {}: sinatura non válida
+Firmado por {}: firma válida	Asinado por {}: sinatura válida
+Firmado por {}: firma válida, certificado no comprobado	Asinado por {}: sinatura válida, certificado non comprobado
+Firmado por {}: firma válida, pero parte del documento no está firmada	Asinado por {}: sinatura válida, pero parte do documento non está asinada
+Firmado por {}: la firma no se puede comprobar	Asinado por {}: a sinatura non se pode comprobar
+Firmar	Asinar
+Firmar digitalmente	Asinar dixitalmente
+Firmar digitalmente…	Asinar dixitalmente…
+Firmas digitales de «{}»	Sinaturas dixitais de «{}»
+Firmas digitales…	Sinaturas dixitais…
+Guarda los cambios antes de firmar el documento	Garde os cambios antes de asinar o documento
+Guardar sin las firmas	Gardar sen as sinaturas
+La contraseña no es correcta	O contrasinal non é correcto
+La contraseña no se guarda. El documento se guarda firmado en su sitio.	O contrasinal non se garda. O documento gárdase asinado no seu sitio.
+La pestaña ya no está abierta	A lapela xa non está aberta
+Las firmas digitales del documento no se pueden leer	As sinaturas dixitais do documento non se poden ler
+No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta a la red para ello.	Non se comproba se algún certificado foi revogado: RustyOffice non se conecta á rede para iso.
+No se ha firmado: {}	Non se asinou: {}
+Para firmarlo: Archivo > Firmar digitalmente…	Para asinalo: Ficheiro > Asinar dixitalmente…
+RustyOffice no sabe leer ese certificado	RustyOffice non sabe ler ese certificado
+RustyOffice no sabe firmar este documento	RustyOffice non sabe asinar este documento
+Sin firmar: {}	Sen asinar: {}
+Un documento con contraseña no se puede firmar todavía	Un documento con contrasinal aínda non se pode asinar
+Y {} firmas más	E {} sinaturas máis
+Ya se está firmando un documento	Xa se está a asinar un documento
+alguien sin nombre	alguén sen nome
+caducado	caducado
+el documento está dañado	o documento está danado
+el documento ha cambiado mientras se firmaba	o documento cambiou mentres se asinaba
+no se pueden quitar las firmas digitales	non se poden retirar as sinaturas dixitais
+Certificados PKCS #12	Certificados PKCS #12
+Elegir el certificado	Escoller o certificado
+Exportado y firmado en {}{}	Exportado e asinado en {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Desfaga os cambios antes de asinar o PDF: asínase o ficheiro tal como está
+Después se añadieron otras firmas	Despois engadíronse outras sinaturas
+Este PDF no tiene firmas digitales	Este PDF non ten sinaturas dixitais
+Exportar como PDF firmado	Exportar como PDF asinado
+Exportar como PDF firmado…	Exportar como PDF asinado…
+Firmar PDF existente…	Asinar un PDF existente…
+La contraseña no se guarda. El PDF se firma al exportarlo.	O contrasinal non se garda. O PDF asínase ao exportalo.
+Para firmarlo tal como está: Firmar PDF existente…	Para asinalo tal como está: Asinar un PDF existente…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Son as sinaturas do ficheiro PDF orixinal: o que se cambie aquí gárdase como debuxo, sen elas.
+Un PDF con contraseña no se puede firmar todavía	Un PDF con contrasinal aínda non se pode asinar
+Acciones o JavaScript que se ejecutan al abrirlo	Accións ou JavaScript que se executan ao abrilo
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Obxectos agochados, que outros programas mostrarían se o índice do ficheiro se danase
+Anotaciones que otros programas dibujan sobre las páginas	Anotacións que outros programas debuxan sobre as páxinas
+Antes de firmar el PDF	Antes de asinar o PDF
+Capas que otros programas pueden mostrar u ocultar	Capas que outros programas poden amosar ou agochar
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Sinatura válida; despois de asinar cambiáronse os metadatos do PDF ou engadíronselle datos que non se mostran
+Firmar de todas formas	Asinar de todos os xeitos
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	Asínase o ficheiro PDF tal como está, con cousas que aquí non se ven e noutros programas si:
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	Un formulario XFA, que algúns programas mostran en lugar das páxinas
+Una firma anterior que no es válida	Unha sinatura anterior que non é válida
+{}; después se añadió algo al PDF	{}; despois engadiuse algo ao PDF
+El PDF tiene restos de una firma que ya no está en el documento	O PDF ten restos dunha sinatura que xa non está no documento
+Botón de filtro	Botón de filtro
+Convertir en rango	Converter en intervalo
+Crear tabla	Crear táboa
+Datos de la tabla	Datos da táboa
+Diseño de tabla	Deseño de táboa
+Diseño de tabla…	Deseño de táboa…
+La tabla no puede pasar a otra hoja	A táboa non pode pasar a outra folla
+La tabla tiene encabezados	A táboa ten cabeceiras
+Pon el cursor dentro de una tabla	Poña o cursor dentro dunha táboa
+Rango	Intervalo
+Total de «{}»	Total de «{}»
+Gráfico dinámico	Gráfica dinámica
+Más órdenes de celdas	Máis ordes de celas
+1 celda no cumple su validación: está seleccionada	1 cela non cumpre a súa validación: está seleccionada
+1 fórmula convertida en valor	1 fórmula convertida en valor
+Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Algo non veu coas follas: gráficas, imaxes, táboas ou fórmulas que usan outras follas dese libro (vén o seu resultado)
+Borrar parte del contenido…	Eliminar parte do contido…
+Con decimales	Con decimais
+Con la columna de la derecha	Coa columna da dereita
+Con la columna de la izquierda	Coa columna da esquerda
+Con la fila de abajo	Coa fila de abaixo
+Con la fila de arriba	Coa fila de arriba
+Con sus fórmulas y formatos, detrás de la hoja actual.	Coas súas fórmulas e formatos, detrás da folla actual.
+Convertir fórmulas en valores	Converter fórmulas en valores
+Crear nombres con los títulos	Crear nomes cos títulos
+Crear nombres con los títulos…	Crear nomes cos títulos…
+Desordenar las filas	Desordenar as filas
+Destacar valores	Destacar valores
+Distribución normal	Distribución normal
+Eliminar todos los comentarios	Eliminar todos os comentarios
+Encabezados de filas y columnas	Cabeceiras de filas e columnas
+Enteros	Enteiros
+Fechas y horas	Datas e horas
+Formatos	Formatos
+Fórmulas	Fórmulas
+La hoja no tiene validación de datos	A folla non ten validación de datos
+Las primeras {} celdas que no cumplen su validación están seleccionadas	As primeiras {} celas que non cumpren a súa validación están seleccionadas
+Líneas de la cuadrícula	Liñas da grade
+Mostrar todos los comentarios	Amosar todos os comentarios
+No hay fórmulas en la selección	Non hai fórmulas na selección
+Nombres creados: {}	Nomes creados: {}
+Números al azar	Números ao chou
+Números al azar…	Números ao chou…
+Ocultar todos los comentarios	Agochar todos os comentarios
+Se escriben como valores: no cambian al recalcular.	Escríbense como valores: non cambian ao recalcular.
+Selecciona varias filas con datos	Seleccione varias filas con datos
+Seleccionar los datos no válidos	Seleccionar os datos non válidos
+Son demasiadas celdas: no se han podido mirar todas	Son demasiadas celas: non se puideron mirar todas
+Todas las hojas	Todas as follas
+Todos los datos cumplen su validación	Todos os datos cumpren a súa validación
+Vacío: todos	Baleiro: todos
+Valores cero	Valores cero
+{} celdas no cumplen su validación: están seleccionadas	{} celas non cumpren a súa validación: están seleccionadas
+{} fórmulas convertidas en valores	{} fórmulas convertidas en valores
+Cuántas	Cantas
+De 0 a 1	De 0 a 1
+Factor de suavizado	Factor de suavizado
+Muestra de las filas	Mostra das filas
+Prueba ji cuadrado de independencia	Proba khi cadrado de independencia
+Prueba z de dos medias	Proba z de dúas medias
+Se toma	Tómase
+Suavizado exponencial	Suavizado exponencial
+Una cantidad al azar	Unha cantidade ao chou
+Una de cada tantas	Unha de cada tantas
+Vacío: la de los datos	Baleiro: a dos datos
+Varianza de la primera	Varianza da primeira
+Varianza de la segunda	Varianza da segunda
+Insertar hojas de un archivo…	Inserir follas dun ficheiro…
+La copia no lleva las tablas, las segmentaciones ni los controles	A copia non leva as táboas, as segmentacións nin os controis
+Centrar en la página a lo alto	Centrar na páxina ao alto
+Centrar en la página a lo ancho	Centrar na páxina ao ancho
+Hacia abajo y luego a la derecha	Cara abaixo e logo á dereita
+Hacia la derecha y luego abajo	Cara á dereita e logo abaixo
+Imprimir los encabezados de filas y columnas	Imprimir as cabeceiras de filas e columnas
+Número de la primera página	Número da primeira páxina
+Orden de las páginas	Orde das páxinas
+vacío: la que siga	baleiro: a que siga
+Insertar hojas de un archivo	Inserir follas dun ficheiro
+Insertar un nombre…	Inserir un nome…
+El libro no tiene nombres	O libro non ten nomes
+Bajar el párrafo	Baixar o parágrafo
+Ir a la página	Ir á páxina
+Subir el párrafo	Subir o parágrafo
+Formato del texto reemplazado	Formato do texto substituído
+Actualizar desde la selección	Actualizar desde a selección
+Aceptar y pasar al siguiente	Aceptar e pasar ao seguinte
+Rechazar y pasar al siguiente	Rexeitar e pasar ao seguinte
+Ancho óptimo de las columnas	Largura ideal das columnas
+Caracteres	Caracteres
+Caracteres sin espacios	Caracteres sen espazos
+Contar palabras	Contar palabras
+Contar palabras…	Contar palabras…
+Distinguir mayúsculas	Distinguir maiúsculas
+Dónde	Onde
+El del documento	O do documento
+Escribe un número de 1 a {}	Escriba un número de 1 a {}
+Esta imagen no se puede guardar	Esta imaxe non se pode gardar
+Esta imagen no se puede voltear	Esta imaxe non se pode voltear
+Fila	Fila
+Guardado en {}	Gardado en {}
+Guardar imagen…	Gardar imaxe…
+Idioma del texto elegido…	Idioma do texto seleccionado…
+Insertar filas o columnas	Inserir filas ou columnas
+Insertar varias filas o columnas…	Inserir varias filas ou columnas…
+Ir a la página (de 1 a {})	Ir á páxina (de 1 a {})
+Ir a la página…	Ir á páxina…
+Línea horizontal	Liña horizontal
+Menos espacio entre párrafos	Menos espazo entre parágrafos
+Más espacio entre párrafos	Máis espazo entre parágrafos
+Ninguno (no revisar)	Ningún (non revisar)
+Orden ▸	Orde ▸
+Ordenar párrafos	Ordenar parágrafos
+Ordenar párrafos…	Ordenar parágrafos…
+Palabras	Palabras
+Por los números del principio	Polos números do principio
+Párrafos	Parágrafos
+Reemplazar imagen…	Substituír imaxe…
+Seleccionar ▸	Seleccionar ▸
+Ver los comentarios	Ver os comentarios
+imagen	imaxe
+tecla::Arriba	Arriba
+tecla::Abajo	Abaixo
+Línea…	Liña…
+Calidad (1 a 100)	Calidade (1 a 100)
+Esta página	Esta páxina
+Exportada la imagen {}	Exportada a imaxe {}
+Exportadas {} páginas junto a {}	Exportadas {} páxinas a carón de {}
+Exportar como imagen	Exportar como imaxe
+Exportar como imagen…	Exportar como imaxe…
+Fondo transparente	Fondo transparente
+JPG, para fotos	JPG, para fotos
+PNG, sin pérdidas	PNG, sen perdas
+Por el alto (píxeles)	Pola altura (píxeles)
+Por el ancho (píxeles)	Pola largura (píxeles)
+Por la resolución (ppp)	Pola resolución (ppp)
+Qué	Que
+SVG, vectorial	SVG, vectorial
+no se puede exportar	non se pode exportar
+{} × {} píxeles	{} × {} píxeles
+Cambiar nombre	Renomear
+Las formas de una capa eliminada pasan a la capa por defecto	As formas dunha capa eliminada pasan á capa predeterminada
+Las formas nuevas van a	As formas novas van a
+La descripción es lo que oye quien usa un lector de pantalla	A descrición é o que oe quen usa un lector de pantalla
+Nombre y descripción	Nome e descrición
+Nombre y descripción…	Nome e descrición…
+Rellenar con una imagen…	Encher cunha imaxe…
+Área…	Área…
+Color de las líneas	Cor das liñas
+Color del borde	Cor do bordo
+Color del centro	Cor do centro
+Con línea	Con liña
+Degradado	Gradación
+Elige antes una forma con relleno	Escolla antes unha forma con recheo
+Esta forma no tiene una línea propia	Esta forma non ten unha liña propia
+Final	Final
+Líneas cruzadas	Liñas cruzadas
+No se ha puesto la imagen: {}	Non se puxo a imaxe: {}
+Primer color	Primeira cor
+Principio	Principio
+Segundo color	Segunda cor
+Trama	Trama
+Área	Área
+Invertir el orden	Inverter a orde
+Ver de cerca lo elegido	Ver de preto o seleccionado
+Imagen JPG	Imaxe JPG
+OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument non ten segmentacións de datos: o filtro gárdase, os seus botóns non
+Segmentación de datos…	Segmentación de datos…
+Tipo de gráfico dinámico	Tipo de gráfica dinámica
+Ese tipo de gráfico no vale para una tabla dinámica	Ese tipo de gráfica non vale para unha táboa dinámica
+Columnas para filtrar con botones	Columnas para filtrar con botóns
+Insertar segmentación de datos	Inserir segmentación de datos
+Pon el cursor en una tabla o en una tabla dinámica	Poña o cursor nunha táboa ou nunha táboa dinámica
+Pluma	Pluma
+✓ Pluma	✓ Pluma
+Ir a la diapositiva…	Ir á diapositiva…
+Mover al final	Mover ao final
+Mover al principio	Mover ao principio
+Propiedades de la diapositiva…	Propiedades da diapositiva…
+Eso no es un archivo	Iso non é un ficheiro
+Se pregunta siempre antes de abrirlo	Pregúntase sempre antes de abrilo
+Un archivo	Un ficheiro
+Ajustar el contenido al tamaño nuevo	Axustar o contido ao tamaño novo
+El tamaño y la numeración son de toda la presentación.	O tamaño e a numeración son de toda a presentación.
+Ir a la diapositiva	Ir á diapositiva
+Mostrar los objetos del patrón	Mostrar os obxectos da diapositiva principal
+Número de la primera diapositiva	Número da primeira diapositiva
+Número o nombre	Número ou nome
+Pantalla 16:10	Pantalla 16:10
+Pantalla 4:3	Pantalla 4:3
+Propiedades de la diapositiva	Propiedades da diapositiva
+el número va de 0 a 9999	o número vai de 0 a 9999
+Borrar los trazos (E)	Borrar os trazos (E)
+Conservar	Conservar
+Has dibujado en una diapositiva durante la presentación.	Debuxou nunha diapositiva durante a presentación.
+Has dibujado en {} diapositivas durante la presentación.	Debuxou en {} diapositivas durante a presentación.
+Los trazos se quedan como líneas que se pueden cambiar.	Os trazos quedan como liñas que se poden cambiar.
+Marcador (Ctrl+I)	Marcador (Ctrl+I)
+Pluma (Ctrl+P)	Pluma (Ctrl+P)
+Quitar el último trazo (Ctrl+Z)	Retirar o último trazo (Ctrl+Z)
+¿Conservar lo dibujado?	Conservar o debuxado?
+Dibujar ›	Debuxar ›
+Ir a la diapositiva {}	Ir á diapositiva {}
+Pantalla blanca (W)	Pantalla branca (W)
+Pantalla negra (B)	Pantalla negra (B)
+Puntero láser (L)	Punteiro láser (L)
+Elegir un archivo	Escoller un ficheiro
+De izquierda a derecha	De esquerda a dereita
+De derecha a izquierda	De dereita a esquerda
+Hoja de derecha a izquierda	Folla de dereita a esquerda
+Hoja de izquierda a derecha	Folla de esquerda a dereita
+Dirección del texto	Dirección do texto
+Diapositivas ocultas	Diapositivas agochadas
+Título de la diapositiva	Título da diapositiva
+Pausa: la presentación vuelve a empezar enseguida	Pausa: a presentación volve comezar de contado
+Pausa entre repeticiones (s)	Pausa entre repeticións (s)
+escribe una pausa entre 0 y {} segundos	escriba unha pausa entre 0 e {} segundos
+Entrar en el grupo	Entrar no grupo
+Salir del grupo	Saír do grupo
+Delante de un objeto…	Diante dun obxecto…
+Detrás de un objeto…	Detrás dun obxecto…
+Pulsa el otro objeto; Esc para dejarlo	Prema o outro obxecto; Esc para deixalo
+Distancia de la rejilla…	Distancia da grade…
+Rejilla	Grade
+Distancia entre puntos (cm)	Distancia entre puntos (cm)
+Dividir en líneas	Dividir en liñas
+Conectar líneas	Conectar liñas
+Imagen	Imaxe
+Aceptar {}	Aceptar {}
+Autor: todos ▾	Autor: todos ▾
+Autor: {} ▾	Autor: {} ▾
+Cambios registrados	Cambios rexistrados
+Eliminado	Eliminado
+Insertado	Inserido
+Lista de cambios	Lista de cambios
+Movido	Movido
+Ningún cambio es de esos	Ningún cambio é deses
+Rechazar {}	Rexeitar {}
+Sin autor	Sen autor
+Tipo: todos ▾	Tipo: todos ▾
+Tipo: {} ▾	Tipo: {} ▾
+Todos los autores	Todos os autores
+Todos los tipos	Todos os tipos
+{} (fila): {}	{} (fila): {}
+{} de {} cambios	{} de {} cambios
+1 aviso	1 aviso
+Accesibilidad	Accesibilidade
+Arreglar	Arranxar
+Comprobar de nuevo	Comprobar de novo
+Comprobar la accesibilidad	Comprobar a accesibilidade
+Del nivel {} al {}: {}	Do nivel {} ao {}: {}
+El documento ha cambiado desde entonces	O documento cambiou desde entón
+Enlaces que solo muestran la dirección	Ligazóns que só mostran o enderezo
+Ese objeto ya no está	Ese obxecto xa non está
+Exportar igualmente	Exportar igualmente
+Falta el idioma del documento	Falta o idioma do documento
+Falta el título del documento	Falta o título do documento
+Hay 1 aviso de accesibilidad	Hai 1 aviso de accesibilidade
+Hay {} avisos de accesibilidad	Hai {} avisos de accesibilidade
+Idioma del documento	Idioma do documento
+Imagen u objeto {}	Imaxe ou obxecto {}
+Imágenes y objetos sin texto alternativo	Imaxes e obxectos sen texto alternativo
+Más de {} avisos	Máis de {} avisos
+No se ha encontrado ningún problema	Non se atopou ningún problema
+Poco contraste	Pouco contraste
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Quen lea o PDF cun lector de pantalla pode ter problemas.
+Saltos en los niveles de título	Saltos nos niveis de título
+Tablas con celdas combinadas	Táboas con celas combinadas
+Tablas sin fila de encabezado	Táboas sen fila de cabeceira
+Texto del enlace	Texto da ligazón
+Ver los avisos	Ver os avisos
+escribe el texto del enlace	escriba o texto da ligazón
+{} avisos	{} avisos
+Cargar	Cargar
+Cargar de un archivo…	Cargar dun ficheiro…
+Cargar estilos de un archivo	Cargar estilos dun ficheiro
+Elige algún estilo	Escolla algún estilo
+Estilos cargados: {}	Estilos cargados: {}
+Los que usa	Os que usa
+Sustituir los que ya están	Substituír os que xa están
+ya está aquí	xa está aquí
+Gallego (España)	Galego (España)
+Euskera (España)	Éuscaro (España)
+Neerlandés (Países Bajos)	Neerlandés (Países Baixos)
+Polaco (Polonia)	Polaco (Polonia)
+Hojas elegidas	Follas seleccionadas
+Elegir todas las hojas	Seleccionar todas as follas
+Dejar de elegir varias hojas	Deseleccionar as follas
+{} hojas a la vez  ×	{} follas á vez  ×
+Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el centro	Arrastre na diapositiva para debuxala, ou prema Intro para poñela no centro
+No se ha abierto: {}	Non se abriu: {}
+Opciones de cálculo…	Opcións de cálculo…
+Opciones de cálculo	Opcións de cálculo
+Cambio mínimo	Cambio mínimo
+Cálculos pendientes (F9)	Cálculos pendentes (F9)
+El cambio mínimo no puede ser negativo	O cambio mínimo non pode ser negativo
+Las repeticiones van de 1 a {}	As repeticións van de 1 a {}
+Manual (con F9)	Manual (con F9)
+Repeticiones	Repeticións
+Repetir las referencias circulares	Repetir as referencias circulares
+como mucho	como máximo
+para seguir repitiendo	para seguir repetindo
+Formulario…	Formulario…
+Formulario de datos	Formulario de datos
+Ponte en una lista con títulos en la primera fila	Sitúese nunha lista con títulos na primeira fila
+Campos {} a {} de {}	Campos {} a {} de {}
+Registro nuevo	Rexistro novo
+Registro {} de {}	Rexistro {} de {}
+Restaurar	Restaurar

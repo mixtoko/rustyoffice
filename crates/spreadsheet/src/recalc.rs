@@ -23,7 +23,7 @@ pub struct Maps {
 /// From this number of cells an array is not written down cell by cell.
 const MANY: u64 = 1_000;
 impl Maps {
-    fn put(&mut self, (h, f, c): Pos) {
+    pub(crate) fn put(&mut self, (h, f, c): Pos) {
         if self.sheets.len() <= h {
             self.sheets.resize_with(h + 1, Default::default);
         }
@@ -155,18 +155,18 @@ impl Sheet {
 }
 
 /// A formula waiting to be computed.
-struct Node {
-    e: Option<Expr>,
-    refs: Vec<(usize, Range)>,
+pub(crate) struct Node {
+    pub(crate) e: Option<Expr>,
+    pub(crate) refs: Vec<(usize, Range)>,
     /// Array formula: the cells it fills.
-    matrix: Option<Array>,
+    pub(crate) matrix: Option<Array>,
 }
 fn large(g: &Range) -> bool {
     area(g) > MAX_ARRAY
 }
 /// Reads the given formulas, in the same order. After `max` bytes of text the rest are left
 /// without expression: a small file can ask for enormous shared formulas.
-fn read_formulas(l: &Workbook, what: &[Pos], max: usize) -> Vec<Option<Node>> {
+pub(crate) fn read_formulas(l: &Workbook, what: &[Pos], max: usize) -> Vec<Option<Node>> {
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
     let written = AtomicUsize::new(0);
     let read = |v: &[Pos]| -> Vec<Option<Node>> {
@@ -207,7 +207,7 @@ const MAX_ARRAY: u64 = 100_000;
 /// Cells of a dynamic array: a whole column.
 const MAX_SPILL: u64 = 1 << 20;
 /// Cells read and new text, for the whole calculation.
-const MAX_WORK: u64 = 200_000_000;
+pub(crate) const MAX_WORK: u64 = 200_000_000;
 const MAX_NEW: usize = 64 << 20;
 /// Times an array can change size, and rounds of arrays that change others.
 const MAX_TIMES: u32 = 20;
@@ -250,6 +250,14 @@ pub fn complete(l: &mut Workbook, what: &[Pos]) -> Vec<Snapshot> {
 /// The same with the graph of the workbook, if there is one. Also returns the ranges that
 /// arrays have taken or left.
 pub(crate) fn complete_with(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>) -> (Vec<Snapshot>, Vec<Pos>) {
+    if l.calculation.iterate {
+        if let Some(r) = crate::calculation::repeated(l, what, graph, &settle) {
+            return r;
+        }
+    }
+    settle(l, what, graph)
+}
+fn settle(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>) -> (Vec<Snapshot>, Vec<Pos>) {
     let mut run = Run::default();
     let mut deltas = pass(l, what, &mut run);
     let mut more: Vec<Pos> = vec![];
@@ -560,7 +568,7 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
 }
 
 /// Leaves the cell showing its formula.
-fn no_result(l: &mut Workbook, p: Pos) -> Vec<Snapshot> {
+pub(crate) fn no_result(l: &mut Workbook, p: Pos) -> Vec<Snapshot> {
     let h = &l.sheets[p.0];
     if h.no_value.contains(&(p.1, p.2)) || h.cell(p.1, p.2).is_none_or(|x| !x.formula) {
         return vec![];

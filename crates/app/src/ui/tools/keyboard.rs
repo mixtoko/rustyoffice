@@ -7,14 +7,14 @@ use super::*;
 use crate::ui::bar::List;
 
 /// The menus of the top bar, and the letter that opens each with Alt in each interface
-/// language (in the order of `Lang::ALL`: es en fr de it pt pt-BR ca), as LibreOffice has them.
-fn bar_shortcut(a: Action) -> Option<[char; 8]> {
+/// language (in the order of `Lang::ALL`: es en fr de it pt pt-BR ca gl eu nl pl), as LibreOffice has them.
+fn bar_shortcut(a: Action) -> Option<[char; 12]> {
     Some(match a {
-        Action::FileMenu => ['a', 'f', 'f', 'd', 'f', 'f', 'a', 'f'],
-        Action::Spell(spelling::Oo::Tools) => ['h', 't', 'o', 'x', 'r', 't', 't', 'n'],
-        Action::WriterLayout(writer_layout::Am::ViewMenu) | Action::Shared(shared::Cmd::ViewMenu) => ['v', 'v', 'a', 'a', 'v', 'v', 'x', 'v'],
-        Action::Dialog(dialog::Act::DataMenu) => ['d', 'd', 's', 'n', 'd', 'd', 'd', 'd'],
-        Action::Help(help::Ay::Menu) => ['u', 'h', 'e', 'h', 'u', 'd', 'u', 'a'],
+        Action::FileMenu => ['a', 'f', 'f', 'd', 'f', 'f', 'a', 'f', 'f', 'f', 'b', 'p'],
+        Action::Spell(spelling::Oo::Tools) => ['h', 't', 'o', 'x', 'r', 't', 't', 'n', 'r', 't', 'x', 'n'],
+        Action::WriterLayout(writer_layout::Am::ViewMenu) | Action::Shared(shared::Cmd::ViewMenu) => ['v', 'v', 'a', 'a', 'v', 'v', 'x', 'v', 'v', 'i', 'l', 'w'],
+        Action::Dialog(dialog::Act::DataMenu) => ['d', 'd', 's', 'n', 'd', 'd', 'd', 'd', 'd', 'd', 'g', 'd'],
+        Action::Help(help::Ay::Menu) => ['u', 'h', 'e', 'h', 'u', 'd', 'u', 'a', 'a', 'l', 'h', 'c'],
         _ => return None,
     })
 }
