@@ -904,15 +904,17 @@ impl Editor {
     }
     /// Style equal to `base` except for that. Creates it if it does not exist.
     pub(crate) fn derive(&mut self, l: &mut Workbook, base: u16, e: &Restyle) -> R<u16> {
-        let t = self.table_styles()?;
-        let n = t.derive(base, e)?;
-        if t.is_modified {
-            t.is_modified = false;
-            let (p, b) = (t.part.clone(), t.tree.write());
-            l.styles = Arc::new(crate::styles::Styles::read(&t.tree.root.to_node(), l.styles.theme.clone()));
-            self.package.set(&p, b);
-        }
+        let n = self.table_styles()?.derive(base, e)?;
+        self.styles_written(l);
         Ok(n)
+    }
+    /// Keeps the styles in the package and the workbook, if they changed.
+    pub(crate) fn styles_written(&mut self, l: &mut Workbook) {
+        let Some(t) = self.styles.as_mut().filter(|t| t.is_modified) else { return };
+        t.is_modified = false;
+        let (p, b) = (t.part.clone(), t.tree.write());
+        l.styles = Arc::new(crate::styles::Styles::read(&t.tree.root.to_node(), l.styles.theme.clone()));
+        self.package.set(&p, b);
     }
     /// Changes the format of a range. `what` says what to change in each cell.
     pub fn style(&mut self, l: &mut Workbook, i: usize, r: Range, what: &dyn Fn(u32, u32) -> Vec<Restyle>) -> R<()> {

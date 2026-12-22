@@ -98,7 +98,7 @@ pub(crate) fn read_ref(v: &[Token], i: usize) -> Option<(Corner, Corner, usize)>
     Some(((0, true, p.0, p.1), (MAX_COLS - 1, true, q.0, q.1), 3))
 }
 
-fn unprefixed(n: &str) -> String {
+pub(crate) fn unprefixed(n: &str) -> String {
     crate::functions::strip_prefixes(n).to_ascii_uppercase()
 }
 

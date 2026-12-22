@@ -12,6 +12,7 @@ pub mod split;
 pub mod fill;
 pub mod sort_options;
 mod sheet_copy;
+mod sheet_import;
 pub mod sheet_extras;
 pub mod conditional;
 pub mod rules;
