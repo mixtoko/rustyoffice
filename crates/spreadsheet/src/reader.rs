@@ -449,7 +449,7 @@ impl ReadState<'_> {
                         h.fixed_heights.push(n);
                     }
                     if valid {
-                        let t = if hidden { Some(0.) } else { ht.map(|x| (x * 96. / 72.).clamp(0., 546.)).or((auto > h.height.default as f32).then_some(auto)) };
+                        let t = if hidden { Some(0.) } else { ht.map(|x| (x * 96. / 72.).clamp(0., 546.)).or((auto > h.height.default.max(h.listed_height.unwrap_or(0.) as f64) as f32).then_some(auto)).or(h.listed_height) };
                         if let Some(x) = ht.filter(|_| hidden) {
                             h.previous_heights.insert(n, (x * 96. / 72.).clamp(1., 546.));
                         }
@@ -655,7 +655,8 @@ impl ReadState<'_> {
                                 if let Some(x) = n.num::<f64>("defaultRowHeight").filter(|x| *x > 0. && *x < 410.) {
                                     h.height = Axis::new(x * 96. / 72., vec![]);
                                 }
-                                if n.attr("zeroHeight") == Some("1") {
+                                if matches!(n.attr("zeroHeight"), Some("1" | "true")) {
+                                    h.listed_height = Some(h.height.default as f32);
                                     h.height = Axis::new(0., vec![]);
                                 }
                                 if let Some(x) = n.num::<f64>("defaultColWidth").filter(|x| *x >= 0. && *x < 256.) {
