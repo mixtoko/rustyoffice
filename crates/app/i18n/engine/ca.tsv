@@ -479,6 +479,7 @@ Hay otra columna con un filtro especial (por color, por condición…) que aquí
 no existe la función {}	no existeix la funció {}
 {} todavía no se puede escribir en RustyOffice	{} encara no es pot escriure en RustyOffice
 la fórmula no está bien escrita	la fórmula no està ben escrita
+La fórmula lee una tabla que no existe	La fórmula llegeix una taula que no existeix
 La celda de la fórmula tiene que tener una fórmula	La cel·la de la fórmula ha de tenir una fórmula
 La celda variable tiene que tener un valor, no una fórmula	La cel·la variable ha de tenir un valor, no una fórmula
 Escribe el valor buscado	Escriviu el valor buscat
@@ -978,3 +979,4 @@ Ese alto no vale para los botones	Aquesta alçada no serveix per als botons
 La tabla no tiene subtotales	La taula no té subtotals
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Una taula no pot tenir subtotals: poseu-li una fila de totals o convertiu-la abans en interval
 ese título no puede cambiar más de nivel	aquest títol no pot canviar més de nivell
+las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	les cel·les combinades, les regles de validació i els formats condicionals no es desen

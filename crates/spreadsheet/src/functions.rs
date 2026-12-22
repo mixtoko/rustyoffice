@@ -252,6 +252,12 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool) -
             continue;
         }
         if brackets > 0 {
+            // A bracket of the name itself is written after an apostrophe.
+            if x == '\'' && c.get(i + 1).is_some_and(|y| matches!(y, '[' | ']' | '#' | '\'')) {
+                t.extend([x, c[i + 1]]);
+                i += 2;
+                continue;
+            }
             brackets += (x == '[') as i32 - (x == ']') as i32;
             t.push(x);
             i += 1;
@@ -308,6 +314,9 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool) -
     }
     if q.is_some() {
         return Err(message(cv, "falta cerrar unas comillas".into(), "a quotation mark is not closed".into()));
+    }
+    if brackets > 0 {
+        return Err(message(cv, "la fórmula no está bien escrita".into(), "the formula is not well formed".into()));
     }
     if t.contains(['@', '\u{1}']) {
         t = crate::arrays::without_signs(&t);
@@ -431,8 +440,13 @@ fn let_params(v: &[Token]) -> (Vec<String>, Vec<usize>) {
 /// Excel considers a file with an impossible number of arguments damaged.
 fn arguments(e: &crate::parse::Expr, cv: &Conventions) -> Result<(), String> {
     use crate::parse::Expr::*;
+    let wrong = || Err(message(cv, "la fórmula no está bien escrita".into(), "the formula is not well formed".into()));
     match e {
         Neg(a) | Pct(a) => arguments(a, cv),
+        // `T[a]1`: something stuck to a table reference.
+        Name(n) if n.contains('[') && !n.ends_with(']') => wrong(),
+        // `TRUE#`: only a cell spills.
+        F(n, a) if n == "ANCHORARRAY" && matches!(a[..], [V(_)]) => wrong(),
         Bin(_, a, b) => arguments(a, cv).and(arguments(b, cv)),
         F(n, a) => {
             if let Some((min, max, _)) = crate::parse::signature(n) {
@@ -553,6 +567,16 @@ mod tests {
         assert_eq!(to_spanish("_xlfn.XLOOKUP(1,'Hoja, 1'!A:A,{1,2;3,4})"), "BUSCARX(1;'Hoja, 1'!A:A;{1\\2;3\\4})");
         assert_eq!(to_spanish("Tabla1[[#This Row],[Coste, €]]*TRUE"), "Tabla1[@[Coste, €]]*VERDADERO");
         assert_eq!(to_spanish("LOG10(A1)+1E+05"), "LOG10(A1)+1E+05");
+    }
+    #[test]
+    fn brackets_are_closed() {
+        for f in ["=[", "=T[a", "=SUM(T[[a])", "=[*\"x\"", "=T['[a", "=T[a]1", "=[]1#", "=SUM([]9)", "=TRUE#"] {
+            assert!(from_local(f).is_err(), "{f}");
+        }
+        for f in ["=A1#", "=x#", "=T[a]*2", "=SUM(T[[a]:[b]])"] {
+            assert!(from_local(f).is_ok(), "{f}");
+        }
+        assert_eq!(from_local("=T['[a']]").as_deref(), Ok("T['[a']]"));
     }
     #[test]
     fn moves() {

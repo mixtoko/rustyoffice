@@ -22,6 +22,7 @@ mod ui;
 mod launcher;
 mod libreoffice;
 mod modify;
+mod outside;
 mod package;
 mod pdf_open;
 mod templates;
@@ -39,6 +40,8 @@ mod window;
 mod x11_clipboard;
 mod sheet_view;
 mod word_view;
+#[cfg(feature = "typing")]
+pub use ui::typing;
 
 use component::Component;
 use ui::{App, EventSender, Event};
@@ -114,7 +117,7 @@ pub const DARK: Theme = Theme {
     warning: 0x5E4A14,
 };
 
-/// There is a real window: recent files are recorded and other components are opened.
+/// There is a real window: recent files are recorded, other components are opened and `outside` lets through.
 /// Screenshots, PDF export and tests touch none of that.
 pub static IN_DESKTOP_SESSION: AtomicBool = AtomicBool::new(false);
 

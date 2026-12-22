@@ -179,6 +179,37 @@ impl Editor {
         }
         self.put_header(sel, footer, &body)
     }
+    /// The first paragraph of each section.
+    fn section_starts(&self) -> Vec<u32> {
+        let first = |b: &[Block]| {
+            let mut id = 0;
+            crate::paragraphs(b, &mut |p| if id == 0 { id = p.id });
+            id
+        };
+        self.doc.sections.iter().map(|s| first(&s.blocks)).filter(|p| *p != 0).collect()
+    }
+    /// Whether all the sections, of which there are several, show the same header or footer.
+    pub fn same_header_everywhere(&self, footer: bool) -> Option<bool> {
+        let v: Vec<HeaderText> = self.section_starts().iter().map(|p| self.header_text(*p, footer)).collect();
+        (v.len() > 1).then(|| v.windows(2).all(|w| w[0] == w[1]))
+    }
+    /// Like `set_header_text`, in every section: one takes it from the one before unless its
+    /// lines are of another width.
+    pub fn set_header_everywhere(&mut self, sel: Selection, footer: bool, h: &HeaderText) -> R<Selection> {
+        let width = |e: &Self, p: u32| e.doc.sections.get(e.section_of(p)).map_or(0., |s| s.width - s.margin[1] - s.margin[3]);
+        let mut last = None;
+        for p in self.section_starts() {
+            let at = TextPos { p, i: 0 };
+            let w = Some(width(self, p));
+            if w == last {
+                self.inherit_header((at, at), footer)?;
+            } else {
+                self.set_header_text((at, at), footer, h)?;
+                last = w;
+            }
+        }
+        Ok(sel)
+    }
 }
 
 /// The runs of a line of a zone.
@@ -228,6 +259,29 @@ mod tests {
         }
         let b = e.bytes().unwrap();
         assert!(Editor::new(b).is_ok());
+    }
+
+    /// From the last section it reaches them all; one of another width has its own.
+    #[test]
+    fn in_every_section() {
+        let mut e = editor();
+        let s = e.start();
+        let s = e.write((s, s), "uno", &[]).unwrap();
+        let s = e.section_break(s).unwrap();
+        let s = e.write(s, "dos", &[]).unwrap();
+        let s = e.section_break(s).unwrap();
+        assert_eq!(e.same_header_everywhere(true), Some(true));
+        let of = |e: &Editor| e.section_starts().iter().map(|p| e.header_text(*p, true).zones[1].clone()).collect::<Vec<_>>();
+        e.set_header_text(s, true, &text(["", "a", ""])).unwrap();
+        assert_eq!((of(&e), e.same_header_everywhere(true)), (vec!["".into(), "".into(), "a".into()], Some(false)));
+        e.set_header_everywhere(s, true, &text(["", "b", ""])).unwrap();
+        assert_eq!((of(&e), e.same_header_everywhere(true)), (vec!["b".to_string(); 3], Some(true)));
+        let mut p = PageSetup::from_section(&e.doc.sections[2]);
+        (p.width, p.height) = (p.height, p.width);
+        e.page_format(s, &p).unwrap();
+        e.set_header_everywhere(s, true, &text(["x", "c", ""])).unwrap();
+        assert_eq!(of(&e), vec!["c".to_string(); 3]);
+        assert_eq!(e.tree.root.to_node().child("body").map(|b| format!("{b:?}").matches("footerReference").count()), Some(2));
     }
 
     /// Editing it again keeps the letters it had.

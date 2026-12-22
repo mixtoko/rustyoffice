@@ -225,3 +225,19 @@ fn frame_position_and_wrap_side() {
     let x = part(&mut e, "word/document.xml");
     assert!(x.contains("wrapText=\"left\"") && x.contains("relativeFrom=\"margin\""), "{x}");
 }
+
+/// The page numbers end where the text of the section of the index does.
+#[test]
+fn the_index_is_as_wide_as_its_section() {
+    let section = |w: u32| format!("<w:p><w:pPr><w:sectPr><w:pgSz w:w=\"{w}\" w:h=\"9000\"/><w:pgMar w:left=\"1000\" w:right=\"1000\" w:top=\"1000\" w:bottom=\"1000\"/></w:sectPr></w:pPr></w:p>");
+    let mut e = editor_with(&["<w:p><w:r><w:t>uno</w:t></w:r></w:p>", &section(8000), "<w:p><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr><w:r><w:t>dos</w:t></w:r></w:p>", &section(14000)].concat());
+    let crate::Block::Paragraph(q) = &e.doc.sections[1].blocks[0] else { panic!() };
+    let s = TextPos { p: q.id, i: 0 };
+    e.insert_toc((s, s), &|_| Some(1)).unwrap();
+    assert!(part(&mut e, "word/document.xml").contains("w:pos=\"12000\""));
+    // Brought up to date from another section, it stays where it was.
+    let s = e.start();
+    e.insert_toc((s, s), &|_| Some(2)).unwrap();
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("w:pos=\"12000\"") && !x.contains("w:pos=\"6000\""), "{x}");
+}

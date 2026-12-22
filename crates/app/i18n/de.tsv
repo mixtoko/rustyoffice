@@ -1208,7 +1208,6 @@ El grosor va de 0,25 a 20 puntos	Die Breite reicht von 0,25 bis 20 Punkt
 Elipse	Ellipse
 En línea con el texto (como carácter)	Mit Text in Zeile (als Zeichen)
 Ese tamaño no cabe en una página	Diese Größe passt nicht auf eine Seite
-Ese tamaño no vale	Diese Größe ist ungültig
 Esta imagen no se puede girar	Dieses Bild kann nicht gedreht werden
 Estrecho	Schmal
 Flecha	Pfeil
@@ -1859,7 +1858,6 @@ Página	Seite
 Sin transparencia	Keine Transparenz
 Transparencia del 50 %	50 % Transparenz
 Transparencia del 75 %	75 % Transparenz
-el ancho y el alto van en centímetros	Breite und Höhe sind in Zentimetern
 Estilo de relleno…	Füllstil…
 Página…	Seite…
 Líneas horizontales	Horizontale Linien
@@ -2161,7 +2159,6 @@ Separadores alfabéticos	Alphabetische Trenner
 Subentrada (opcional)	Untereintrag (optional)
 Índice alfabético	Stichwortverzeichnis
 Guiones seguidos como máximo (0: sin límite)	Höchstens aufeinanderfolgende Trennstriche (0: unbegrenzt)
-La zona va de 0 a 5 cm	Die Zone liegt zwischen 0 und 5 cm
 Los guiones seguidos van de 0 a 99	Aufeinanderfolgende Trennstriche: 0 bis 99
 No separar palabras en MAYÚSCULAS	Wörter in GROSSBUCHSTABEN nicht trennen
 Opciones de separación silábica	Silbentrennungsoptionen
@@ -2172,10 +2169,8 @@ Ancho (cm; vacío: automático)	Breite (cm; leer: automatisch)
 Autoformato de tabla	AutoFormat für Tabellen
 Autoformato de tabla…	AutoFormat für Tabellen…
 Dividir tabla	Tabelle teilen
-El ancho va de 0,5 a 100 cm	Die Breite liegt zwischen 0,5 und 100 cm
 Formato del número	Zahlenformat
 Fórmula…	Formel…
-La sangría va de -20 a 50 cm	Der Einzug liegt zwischen -20 und 50 cm
 No hay fórmulas en las tablas	Die Tabellen enthalten keine Formeln
 Permitir que las filas se partan entre páginas	Zeilenumbruch über Seiten erlauben
 Pon el cursor en una celda de una tabla	Setzen Sie den Cursor in eine Tabellenzelle
@@ -2192,7 +2187,6 @@ El objeto va en línea con el texto: elige antes otro ajuste	Das Objekt steht in
 El texto va	Der Text fließt
 En el lado más ancho	Auf der breiteren Seite
 Horizontal: desde	Horizontal: ab
-La distancia va de -70 a 140 cm	Der Abstand liegt zwischen -70 und 140 cm
 Margen	Rand
 Solo antes (a la izquierda)	Nur davor (links)
 Solo después (a la derecha)	Nur danach (rechts)
@@ -2539,7 +2533,6 @@ Antes	Davor
 Capítulo	Kapitel
 Después	Danach
 Escribe la viñeta	Geben Sie das Aufzählungszeichen ein
-La sangría va de 0 a 50 cm	Der Einzug reicht von 0 bis 50 cm
 Lista a medida	Benutzerdefinierte Liste
 Lista a medida…	Benutzerdefinierte Liste…
 Nivel {}	Ebene {}
@@ -3267,7 +3260,6 @@ Elige una forma	Wählen Sie eine Form
 Escribe los anchos así: 5; 8,5	Geben Sie die Breiten so ein: 5; 8,5
 Falta el ancho de alguna columna	Die Breite einer Spalte fehlt
 Insertar una forma	Form einfügen
-La separación va de 0 a 50 cm	Der Abstand geht von 0 bis 50 cm
 Las columnas van de 1 a {}	Spalten gehen von 1 bis {}
 Las notas empiezan en un número de 1 a 9999	Notizen beginnen mit einer Zahl von 1 bis 9999
 Alto de la fila (cm; vacío: el del texto)	Zeilenhöhe (cm; leer: wie der Text)
@@ -3282,7 +3274,6 @@ Entre las filas	Zwischen den Zeilen
 Grosor (puntos)	Stärke (Punkt)
 Interiores	Innen
 Lados	Seiten
-Las medidas van de 0,1 a 50 cm	Maße gehen von 0,1 bis 50 cm
 Sin línea	Keine Linie
 Bordes…	Umrandung…
 Distribuir columnas	Spalten gleichmäßig verteilen
@@ -3773,9 +3764,40 @@ Elige antes una segmentación pulsando en su título	Wählen Sie zuerst einen Da
 El número de columnas va de 1 a 100	Die Anzahl der Spalten geht von 1 bis 100
 en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	in PPTX haben alle Folien dieselbe Größe: Andere Programme zeigen abweichende Folien in der Größe der übrigen
 Aplicar a	Anwenden auf
+En todas las secciones del documento	In allen Abschnitten des Dokuments
 Ordenar antes por esa columna	Zuerst nach dieser Spalte sortieren
 Quitar los subtotales	Teilergebnisse entfernen
 Varias de esas celdas tienen datos	Mehrere dieser Zellen enthalten Daten
 Al combinarlas queda una sola celda.	Beim Verbinden bleibt nur eine Zelle übrig.
 Dejar solo el primero	Nur den ersten Wert behalten
 Juntar los textos	Texte zusammenfügen
+Guardar como CSV	Als CSV speichern
+Guardar como Excel…	Als Excel speichern…
+Guardar como ODS…	Als ODS speichern…
+Un CSV no guarda todo lo que tiene esta hoja	Eine CSV-Datei speichert nicht alles aus diesem Blatt
+Milímetros	Millimeter
+Puntos (pt)	Punkt (pt)
+Pegar con el diseño de aquí	Mit dem hiesigen Design einfügen
+Claro 1	Hell 1
+Claro 2	Hell 2
+Oscuro 1	Dunkel 1
+Oscuro 2	Dunkel 2
+Énfasis 4	Akzent 4
+Énfasis 5	Akzent 5
+Énfasis 6	Akzent 6
+Hipervínculo visitado	Besuchter Hyperlink
+Colores y fuentes	Farben und Schriftarten
+Conjunto	Satz
+De otra presentación…	Aus einer anderen Präsentation…
+Escribe el nombre de una fuente	Geben Sie den Namen einer Schriftart ein
+Fuente de los títulos	Schriftart für Titel
+Fuente del texto	Schriftart für Text
+No se ha aplicado el diseño: {}	Das Design wurde nicht angewendet: {}
+Solo en las {} diapositivas elegidas	Nur auf den {} ausgewählten Folien
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Design der ganzen Präsentation mit Farben, Schriftarten und Master
+Diseños de diapositiva…	Foliendesigns…
+Diseños de diapositiva	Foliendesigns
+Banda	Band
+Lateral	Seitenleiste
+Esquina	Ecke
+Noche	Nacht

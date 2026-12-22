@@ -1182,7 +1182,6 @@ El grosor va de 0,25 a 20 puntos	Grubość może wynosić od 0,25 do 20 punktów
 Elipse	Elipsa
 En línea con el texto (como carácter)	W linii z tekstem (jako znak)
 Ese tamaño no cabe en una página	Ten rozmiar nie mieści się na stronie
-Ese tamaño no vale	Ten rozmiar jest nieprawidłowy
 Esta imagen no se puede girar	Tego obrazu nie można obrócić
 Estrecho	Ciasno
 Flecha	Strzałka
@@ -1819,7 +1818,6 @@ Página	Strona
 Sin transparencia	Bez przezroczystości
 Transparencia del 50 %	Przezroczystość 50%
 Transparencia del 75 %	Przezroczystość 75%
-el ancho y el alto van en centímetros	szerokość i wysokość podaje się w centymetrach
 Estilo de relleno…	Styl wypełnienia…
 Página…	Strona…
 Líneas horizontales	Linie poziome
@@ -2111,7 +2109,6 @@ Separadores alfabéticos	Separatory alfabetyczne
 Subentrada (opcional)	Wpis podrzędny (opcjonalnie)
 Índice alfabético	Indeks alfabetyczny
 Guiones seguidos como máximo (0: sin límite)	Maksymalna liczba kolejnych podziałów (0: bez limitu)
-La zona va de 0 a 5 cm	Strefa może wynosić od 0 do 5 cm
 Los guiones seguidos van de 0 a 99	Liczba kolejnych podziałów może wynosić od 0 do 99
 No separar palabras en MAYÚSCULAS	Nie dziel wyrazów pisanych WERSALIKAMI
 Opciones de separación silábica	Opcje dzielenia wyrazów
@@ -2122,10 +2119,8 @@ Ancho (cm; vacío: automático)	Szerokość (cm; puste: automatycznie)
 Autoformato de tabla	Autoformatowanie tabeli
 Autoformato de tabla…	Autoformatowanie tabeli…
 Dividir tabla	Podziel tabelę
-El ancho va de 0,5 a 100 cm	Szerokość może wynosić od 0,5 do 100 cm
 Formato del número	Format liczb
 Fórmula…	Formuła…
-La sangría va de -20 a 50 cm	Wcięcie może wynosić od -20 do 50 cm
 No hay fórmulas en las tablas	W tabelach nie ma formuł
 Permitir que las filas se partan entre páginas	Zezwalaj na dzielenie wierszy między strony
 Pon el cursor en una celda de una tabla	Umieść kursor w komórce tabeli
@@ -2142,7 +2137,6 @@ El objeto va en línea con el texto: elige antes otro ajuste	Obiekt jest w linii
 El texto va	Położenie tekstu
 En el lado más ancho	Po szerszej stronie
 Horizontal: desde	Poziomo: od
-La distancia va de -70 a 140 cm	Odległość może wynosić od -70 do 140 cm
 Margen	Margines
 Solo antes (a la izquierda)	Tylko przed (po lewej)
 Solo después (a la derecha)	Tylko po (po prawej)
@@ -2484,7 +2478,6 @@ Antes	Przed
 Capítulo	Rozdział
 Después	Po
 Escribe la viñeta	Wpisz punktor
-La sangría va de 0 a 50 cm	Wcięcie może wynosić od 0 do 50 cm
 Lista a medida	Lista niestandardowa
 Lista a medida…	Lista niestandardowa…
 Nivel {}	Poziom {}
@@ -3206,7 +3199,6 @@ Elige una forma	Wybierz kształt
 Escribe los anchos así: 5; 8,5	Wpisz szerokości w ten sposób: 5; 8,5
 Falta el ancho de alguna columna	Brakuje szerokości jednej z kolumn
 Insertar una forma	Wstaw kształt
-La separación va de 0 a 50 cm	Odstęp może wynosić od 0 do 50 cm
 Las columnas van de 1 a {}	Liczba kolumn może wynosić od 1 do {}
 Las notas empiezan en un número de 1 a 9999	Przypisy zaczynają się od numeru od 1 do 9999
 Alto de la fila (cm; vacío: el del texto)	Wysokość wiersza (cm; puste: według tekstu)
@@ -3221,7 +3213,6 @@ Entre las filas	Między wierszami
 Grosor (puntos)	Grubość (punkty)
 Interiores	Wewnętrzne
 Lados	Boki
-Las medidas van de 0,1 a 50 cm	Wymiary mogą wynosić od 0,1 do 50 cm
 Sin línea	Bez linii
 Bordes…	Krawędzie…
 Distribuir columnas	Rozłóż kolumny równomiernie
@@ -3709,9 +3700,40 @@ Elige antes una segmentación pulsando en su título	Najpierw wybierz fragmentat
 El número de columnas va de 1 a 100	Liczba kolumn może wynosić od 1 do 100
 en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	w PPTX wszystkie slajdy mają ten sam rozmiar: inne programy pokażą te o innym rozmiarze w rozmiarze pozostałych
 Aplicar a	Zastosuj do
+En todas las secciones del documento	We wszystkich sekcjach dokumentu
 Ordenar antes por esa columna	Najpierw sortuj według tej kolumny
 Quitar los subtotales	Usuń sumy częściowe
 Varias de esas celdas tienen datos	Kilka z tych komórek zawiera dane
 Al combinarlas queda una sola celda.	Po scaleniu zostaje jedna komórka.
 Dejar solo el primero	Zachowaj tylko pierwszą
 Juntar los textos	Połącz teksty
+Guardar como CSV	Zapisz jako CSV
+Guardar como Excel…	Zapisz jako Excel…
+Guardar como ODS…	Zapisz jako ODS…
+Un CSV no guarda todo lo que tiene esta hoja	Plik CSV nie zachowuje wszystkiego z tego arkusza
+Milímetros	Milimetry
+Puntos (pt)	Punkty (pt)
+Pegar con el diseño de aquí	Wklej z tutejszym projektem
+Claro 1	Jasny 1
+Claro 2	Jasny 2
+Oscuro 1	Ciemny 1
+Oscuro 2	Ciemny 2
+Énfasis 4	Akcent 4
+Énfasis 5	Akcent 5
+Énfasis 6	Akcent 6
+Hipervínculo visitado	Odwiedzone hiperłącze
+Colores y fuentes	Kolory i czcionki
+Conjunto	Zestaw
+De otra presentación…	Z innej prezentacji…
+Escribe el nombre de una fuente	Wpisz nazwę czcionki
+Fuente de los títulos	Czcionka tytułów
+Fuente del texto	Czcionka tekstu
+No se ha aplicado el diseño: {}	Nie zastosowano projektu: {}
+Solo en las {} diapositivas elegidas	Tylko na wybranych slajdach ({})
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Projekt całej prezentacji z kolorami, czcionkami i wzorcem
+Diseños de diapositiva…	Projekty slajdów…
+Diseños de diapositiva	Projekty slajdów
+Banda	Pas
+Lateral	Bok
+Esquina	Narożnik
+Noche	Noc

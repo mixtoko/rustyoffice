@@ -1,5 +1,5 @@
 //! Exact column widths and row heights, sharing them out, and borders side by side.
-use super::dialog::{chosen_color, pick_color, Dialog, Target, Value};
+use super::dialog::{length, chosen_color, pick_color, Dialog, Target, Value};
 use super::*;
 use document::edit::{CellLine, LineKind, Sides};
 
@@ -57,21 +57,21 @@ impl App {
             _ => {
                 let (of, row) = self.vw_layout().and_then(|v| v.editor()).map(|e| (e.grid_columns_of(s.1.p), e.row_height(s.1.p))).unwrap_or_default();
                 let (g, n) = of.unwrap_or((0, 1));
-                let width = cm(widths.iter().skip(g).take(n).sum());
-                let own = row.map(|r| cm(r.0)).unwrap_or_default();
+                let width = widths.iter().skip(g).take(n).sum::<f32>();
+                let own = row.map(|r| r.0);
                 let fields = vec![
-                    ("Ancho de la columna (cm)", Value::Text(TextField::new(&width))),
-                    ("Alto de la fila (cm; vacío: el del texto)", Value::Text(TextField::new(&own))),
+                    ("Ancho de la columna (cm)", length(width)),
+                    ("Alto de la fila (cm; vacío: el del texto)", length(own)),
                     ("Alto exacto", Value::Check(row.is_some_and(|r| r.1))),
                     ("El alto, en todas las filas", Value::Check(false)),
                 ];
-                self.open_layout_dialog(Dialog::new("Ancho de columna y alto de fila", Target::TableSize(width, own), fields, tab));
+                self.open_layout_dialog(Dialog::new("Ancho de columna y alto de fila", Target::TableSize(cm(width), own.map(cm).unwrap_or_default()), fields, tab));
             }
         }
     }
     pub(super) fn accept_table_size(&mut self, d: &Dialog) -> Result<(), String> {
         let Target::TableSize(width, height) = &d.para else { return Ok(()) };
-        let measure = |i: usize| number(&d.text(i)).filter(|w| (0.1..=50.).contains(w)).map(|w| w * CM).ok_or_else(|| crate::lang::tr("Las medidas van de 0,1 a 50 cm").to_string());
+        let measure = |i: usize| d.length(i, 0.1 * CM..=50. * CM);
         let w = if d.text(0) == *width { None } else { Some(measure(0)?) };
         let empty = d.text(1).trim().is_empty();
         let h = if empty { None } else { Some((measure(1)?, d.is_checked(2))) };

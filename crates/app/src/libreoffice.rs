@@ -71,6 +71,9 @@ pub fn program() -> Option<PathBuf> {
 
 pub fn convert(file: &Path, base: &Path, cancel: &AtomicBool) -> Result<PathBuf, String> {
     let p = program().ok_or("LibreOffice no está instalado")?;
+    if !crate::outside::is_open() {
+        return Err(crate::outside::SHUT.into());
+    }
     convert_with(&p, file, base, cancel, TIMEOUT, false)
 }
 
@@ -132,11 +135,6 @@ fn convert_with(program: &Path, file: &Path, base: &Path, cancel: &AtomicBool, t
     let name: String = file.file_stem().map(|s| s.to_string_lossy().replace('/', "_")).unwrap_or("documento".into());
     let end = dir.join(format!("{name}.pdf"));
     Ok(if std::fs::rename(&pdf, &end).is_ok() { end } else { pdf })
-}
-
-/// Opens with the default program, without waiting.
-pub fn open_external(what: &std::ffi::OsStr) -> Result<(), String> {
-    platform::open_external(what)
 }
 
 // A shell script, process groups and /proc: Linux only.

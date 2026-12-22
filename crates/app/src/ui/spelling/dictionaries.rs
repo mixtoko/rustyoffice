@@ -216,7 +216,7 @@ impl Content for Dictionaries {
                 let Some(p) = self.package() else { return };
                 d.note = start(app, name(&p.code), move |progress| {
                     let root = ::spellcheck::dictionaries::user_root().ok_or("no hay carpeta de datos del usuario")?;
-                    let fetch = |u: &str, max: u64| install::curl_cancellable(u, max, &CANCELLING);
+                    let fetch = |u: &str, max: u64| crate::outside::download(u, max, &CANCELLING);
                     install::install(install::catalog(), p, &root, &fetch, progress)?;
                     Ok(trf!("Instalado: {}", name(&p.code)))
                 })
@@ -224,7 +224,7 @@ impl Content for Dictionaries {
             }
             Act::Button(OXT) => {
                 d.note = start(app, String::from("…"), move |_| {
-                    let f = rfd::FileDialog::new().set_title(crate::lang::tr("Instalar diccionarios")).add_filter(crate::lang::tr("Extensión de LibreOffice"), &["oxt"]).pick_file().ok_or("")?;
+                    let f = crate::outside::FileDialog::new().set_title(crate::lang::tr("Instalar diccionarios")).add_filter(crate::lang::tr("Extensión de LibreOffice"), &["oxt"]).pick_file().ok_or("")?;
                     let root = ::spellcheck::dictionaries::user_root().ok_or("no hay carpeta de datos del usuario")?;
                     let dest = install::install_oxt(&f, &root)?;
                     let code = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -312,6 +312,8 @@ mod tests {
     use super::super::super::tests::Bench;
     use super::*;
 
+    /// The job is the same for the whole program.
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
     #[test]
     fn sizes_and_names() {
         assert_eq!(size(3_984_588), "3,8 MB");
@@ -323,6 +325,7 @@ mod tests {
 
     #[test]
     fn dialog_lists_catalog_with_size_and_licences_without_network() {
+        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
         let mut b = Bench::new();
         b.app.make(Action::NewDocument);
         b.app.spell_cmd(Oo::Dictionaries);
@@ -349,5 +352,27 @@ mod tests {
         assert!(all.contains("github.com/LibreOffice/dictionaries"), "{all}");
         // Opening it started nothing.
         assert!(!job().busy);
+    }
+    /// Neither installing from a file nor downloading reaches the desktop or the network.
+    #[test]
+    fn nothing_opens_without_a_window() {
+        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.app.spell_cmd(Oo::Dictionaries);
+        for (id, says) in [(OXT, None), (DOWNLOAD, Some(Err(install::CANCELLED.to_string())))] {
+            let before = crate::outside::ASKED.load(std::sync::atomic::Ordering::Relaxed);
+            b.app.dialog_action(Act::Button(id));
+            assert_eq!(b.app.dialog.as_ref().unwrap().note, None);
+            let t = std::time::Instant::now();
+            while job().busy {
+                assert!(t.elapsed().as_secs() < 60, "still waiting");
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            assert!(crate::outside::ASKED.load(std::sync::atomic::Ordering::Relaxed) > before);
+            // As if the user had cancelled.
+            assert_eq!(job().outcome, says);
+        }
+        job().outcome = None;
     }
 }

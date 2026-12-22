@@ -386,3 +386,4 @@ yyyy/mm/dd hh:mm
 yyyy"(e)ko "mmmm"ren "d"(a)"
 dddd, yyyy"(e)ko "mmmm"ren "d"(a)"
 słowa
+Calibri Light

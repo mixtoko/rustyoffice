@@ -111,7 +111,7 @@ fn opens_menu(a: Action) -> bool {
     s.ends_with("Menu") || matches!(s, "MenuShow" | "Tools")
 }
 /// The menus of the bars, in case they are not in view.
-fn roots() -> [(Action, &'static str); 18] {
+fn roots() -> [(Action, &'static str); 17] {
     use crate::ui::impress::{Op, OpP, OpX};
     use crate::ui::writer::Extra;
     [
@@ -132,7 +132,6 @@ fn roots() -> [(Action, &'static str); 18] {
         (Action::Impress(Op::AnimationMenu), "Animación"),
         (Action::Impress(Op::Extra(OpX::MenuShow)), "Presentar"),
         (Action::Impress(Op::Master(OpP::BackgroundMenu)), "Fondo"),
-        (Action::Impress(Op::Master(OpP::ThemeMenu)), "Tema"),
     ]
 }
 

@@ -30,9 +30,12 @@ pub enum Target {
     Pdf,
     /// Signed ODF and OOXML packages (XML-DSig, XAdES, certificates) and .p12 files.
     Signatures,
+    /// Somebody typing in a new document of each kind, saved and opened again (`typing.rs`).
+    #[cfg(feature = "typing")]
+    Typing,
 }
 
-pub const ALL: [Target; 11] = [Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf, Target::Pdf, Target::Signatures];
+pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf, Target::Pdf, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -48,10 +51,12 @@ impl Target {
             Target::Plain => "plain",
             Target::Pdf => "pdf",
             Target::Signatures => "signatures",
+            #[cfg(feature = "typing")]
+            Target::Typing => "typing",
         }
     }
     pub fn from_name(n: &str) -> Option<Target> {
-        ALL.into_iter().find(|t| t.name() == n)
+        ALL.iter().copied().find(|t| t.name() == n)
     }
     /// Seconds after which an input counts as a hang. Encrypted files may legitimately ask for
     /// up to ten million rounds of key derivation (the limit of [MS-OFFCRYPTO], and the cap of
@@ -76,11 +81,15 @@ impl Target {
             Target::Plain => seeds::plain(),
             Target::Pdf => seeds::pdf(),
             Target::Signatures => seeds::signatures(),
+            #[cfg(feature = "typing")]
+            Target::Typing => crate::typing::seeds(),
         }
     }
     /// Values the format gives meaning to, for the XML mutator.
     fn dict(self) -> &'static [&'static str] {
         match self {
+            #[cfg(feature = "typing")]
+            Target::Typing => &[],
             Target::Svg => &[
                 "M0 0",
                 "M1e308 1e308L-1e308-1e308",
@@ -361,6 +370,10 @@ impl Target {
     }
     /// One mutation, of the kind the input looks like.
     pub fn mutate_once(self, r: &mut Rng, b: &mut Vec<u8>, other: &[u8]) {
+        #[cfg(feature = "typing")]
+        if self == Target::Typing {
+            return crate::typing::mutate(r, b);
+        }
         let zip = b.starts_with(b"PK\x03\x04");
         let cfb = b.starts_with(&binary::CFB_MAGIC);
         let k = r.below(10);
@@ -384,15 +397,47 @@ impl Target {
     }
 }
 
-/// What every target keeps between inputs: the fonts (loading them is slow).
-pub struct Runner {
-    fonts: render::Fonts,
+/// The home of who types: neither the settings nor the dictionaries, templates and recovery
+/// copies of whoever runs the fuzzer, nor a way to their desktop.
+#[cfg(feature = "typing")]
+struct Home(std::path::PathBuf);
+#[cfg(feature = "typing")]
+impl Home {
+    fn new() -> Home {
+        // In memory if possible: each document is written to the disk for good.
+        let shm = std::path::PathBuf::from("/dev/shm");
+        let exe = std::env::current_exe().expect("the fuzzer has a path");
+        let base = if shm.is_dir() { &shm } else { exe.parent().unwrap_or(&shm) };
+        let home = base.join(format!("typing-home-{}", std::process::id()));
+        std::fs::create_dir_all(&home).expect("the home is made");
+        for k in ["HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"] {
+            std::env::set_var(k, &home);
+        }
+        for k in ["DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY", "AT_SPI_BUS_ADDRESS"] {
+            std::env::remove_var(k);
+        }
+        // File pickers go through D-Bus, which without an address is looked for in the runtime
+        // folder; the windows already open listen there too.
+        std::env::set_var("XDG_RUNTIME_DIR", &home);
+        std::env::set_var("DBUS_SESSION_BUS_ADDRESS", format!("unix:path={}", home.join("no-bus").display()));
+        // Nor is there a browser, a mail program, LibreOffice, a printer or `curl` to be found.
+        std::env::set_var("PATH", home.join("no-programs"));
+        Home(home)
+    }
+}
+#[cfg(feature = "typing")]
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }
 
-impl Default for Runner {
-    fn default() -> Self {
-        Runner { fonts: render::Fonts::default() }
-    }
+/// What every target keeps between inputs: the fonts (loading them is slow).
+#[derive(Default)]
+pub struct Runner {
+    fonts: render::Fonts,
+    #[cfg(feature = "typing")]
+    typist: Option<(rustyoffice::typing::Typist, Home)>,
 }
 
 /// At most this many slides or sheets are looked at one by one.
@@ -431,6 +476,13 @@ fn table(b: &[u8]) {
 }
 
 impl Runner {
+    #[cfg(feature = "typing")]
+    fn typing(&mut self, b: &[u8]) -> bool {
+        let Ok(s) = std::str::from_utf8(b) else { return false };
+        let (typist, home) = self.typist.get_or_insert_with(|| (Default::default(), Home::new()));
+        typist.run(s, &home.0)
+    }
+
     /// Feeds one input to the target. True if it was taken as a valid file (the fuzzer keeps
     /// those to mutate them further).
     pub fn run(&mut self, t: Target, b: &[u8]) -> bool {
@@ -446,6 +498,8 @@ impl Runner {
             Target::Plain => plain(b),
             Target::Pdf => self.pdf(b),
             Target::Signatures => signatures(b),
+            #[cfg(feature = "typing")]
+            Target::Typing => self.typing(b),
         }
     }
 

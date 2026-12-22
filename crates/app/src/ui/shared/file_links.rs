@@ -84,7 +84,7 @@ impl App {
             self.shared.opened_outside = Some(f);
         }
         #[cfg(not(test))]
-        if let Err(e) = crate::libreoffice::open_external(f.as_os_str()) {
+        if let Err(e) = crate::outside::open(f.as_os_str()) {
             self.notify(e);
         }
     }

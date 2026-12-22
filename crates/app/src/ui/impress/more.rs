@@ -49,6 +49,9 @@ pub(in crate::ui) struct Extra {
     pub sound: Option<bool>,
     /// A dialog asked for a file to link to, and its chooser still has to open.
     pub link_file: bool,
+    /// The dialog of designs asked for a presentation: only for these slides, if it says them.
+    pub design_file: Option<Option<Vec<usize>>>,
+    pub design_only: Option<Vec<usize>>,
     /// The motion path being drawn is for this shape, and for this effect if it already has one.
     pub path: Option<(u32, Option<usize>)>,
     /// The next PNG export writes every slide.
@@ -286,8 +289,9 @@ impl App {
                 let mut o2: Vec<bar::Choice> = e.layouts().into_iter().take(40).enumerate().map(|(k, n)| op(format!("{}{n}", if current == Some(k) { "✓ " } else { "     " }), "", Action::Impress(Op::Layout(k as u8)))).collect();
                 o2.extend([
                     rule(),
+                    op("Diseños de diapositiva…", "", Action::Impress(Op::Master(super::OpP::Designs))),
                     op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu))),
-                    op("Colores y fuentes…", "", Action::Impress(Op::Master(super::OpP::ThemeMenu))),
+                    op("Colores y fuentes…", "", Action::Impress(Op::Master(super::OpP::Colors))),
                     op("Propiedades de la diapositiva…", "", super::deck::deck(super::deck::DeckCmd::Properties)),
                     op("Editar el patrón", "", Action::Impress(Op::Mode(2))),
                 ]);

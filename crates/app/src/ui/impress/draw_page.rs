@@ -1,6 +1,7 @@
 //! RustyDraw: fill styles of the chosen shapes, and the page dialog (name, size and orientation).
 use super::super::dialog::{Act, Content, Control, Dialog};
 use super::draw_cmds::DrawCmd;
+use super::super::measures::{self, show as cm};
 use super::*;
 use presentation::edit::{FillStyle, HATCHES};
 
@@ -28,9 +29,6 @@ const FILLS: [Option<(&str, FillStyle)>; 16] = [
 pub(super) const SIZES: [(&str, f32, f32); 6] = [("A3", 297., 420.), ("A4", 210., 297.), ("A5", 148., 210.), ("Carta", 215.9, 279.4), ("Legal", 215.9, 355.6), ("Pantalla 16:9", 190.5, 338.67)];
 const PT_MM: f32 = 72. / 25.4;
 
-fn cm(x: f32) -> String {
-    format!("{:.2}", x / PT_MM / 10.).replace('.', ",")
-}
 fn cmd(c: DrawCmd) -> Action {
     Action::Impress(Op::Drawing(OpD::Tool(c)))
 }
@@ -100,8 +98,8 @@ impl PageDialog {
         let (w, h) = match SIZES.get(self.size) {
             Some(s) => (s.1 * PT_MM, s.2 * PT_MM),
             None => {
-                let n = |id| super::super::dialog::number(d.text(id)).map(|x| x as f32 * 10. * PT_MM).ok_or_else(|| "el ancho y el alto van en centímetros".to_string());
-                return Ok((n(WIDTH)?, n(HEIGHT)?));
+                let n = |id, was, what| measures::kept(d.text(id), was).ok_or_else(|| trf!("{}: escribe un número", crate::lang::tr(what)));
+                return Ok((n(WIDTH, self.was.2, "Ancho")?, n(HEIGHT, self.was.3, "Alto")?));
             }
         };
         Ok(if self.landscape { (h, w) } else { (w, h) })

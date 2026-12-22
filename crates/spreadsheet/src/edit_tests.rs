@@ -255,7 +255,7 @@ fn csv_as_workbook() {
     assert_eq!(all(&saved(&mut e, &l)), all(&l));
     let text = String::from_utf8(e.csv_bytes(&l).unwrap()).unwrap();
     assert!(text.starts_with(std::str::from_utf8(b).unwrap()), "{text}");
-    assert!(text.ends_with("\n04/03/2026;;1.247,50\n"), "{text}");
+    assert!(text.ends_with("\n04/03/2026;;1.247,50;;\n"), "{text}");
     while e.undo(&mut l, false).is_some() {}
     assert_eq!(e.csv_bytes(&l).unwrap(), b);
     // With points in the file, what is new is written with points; deleted columns go away.

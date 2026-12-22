@@ -1,7 +1,8 @@
 //! Tables on slides: choosing several cells by dragging over them, merging and splitting, and the
 //! dialog of style, borders, fill and margins.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
-use super::objects::{cm, from_cm, obj, trim, OpO};
+use super::super::measures;
+use super::objects::{cm, obj, trim, OpO};
 use super::*;
 use ooxml::table_styles::{self, ACCENTS, FAMILIES};
 use presentation::edit::{Border, CellChange, CellRange, TableLook};
@@ -321,7 +322,7 @@ impl Content for TableFormat {
         for k in 0..4 {
             let s = d.text(MARGIN + k as u8).trim();
             if s != cm(first[k]) {
-                c.margins[k] = Some(from_cm(number(s).filter(|v| (0.0..=100.).contains(v)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", s, 0, 100))?));
+                c.margins[k] = Some(measures::between(s, 0. ..=100. * measures::CM)?);
             }
         }
         let (id, range, clean, changed) = (self.id, self.range, self.clean, look != self.before);

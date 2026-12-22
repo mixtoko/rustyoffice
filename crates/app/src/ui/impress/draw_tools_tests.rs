@@ -379,7 +379,7 @@ fn place_and_size_in_the_status_bar_and_the_step_of_the_grid() {
     {
         let _inches = units::pretend(Units::Inches);
         assert_eq!(vd(&mut b).place_status(), "     X 1  Y 2 in     0,5 × 1 in");
-        assert_eq!((objects::cm(36.), objects::from_cm(0.5)), ("0,5".to_string(), 36.));
+        assert_eq!(objects::cm(36.), "0,5");
         assert!(units::label("Ancho (cm)").ends_with("(in)"));
     }
     // A turned line measures what is seen of it, and says no turn.

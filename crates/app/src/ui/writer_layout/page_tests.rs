@@ -19,7 +19,7 @@ fn vw(b: &mut Bench) -> &mut WordView {
     }
 }
 fn set(b: &mut Bench, i: usize, v: &str) {
-    if let Some((_, Value::Text(c))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(i) {
+    if let Some((_, Value::Text(c) | Value::Length(c, ..))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(i) {
         *c = TextField::new(v);
     }
 }
@@ -182,4 +182,35 @@ fn caption_and_table_of_figures_from_menu() {
     }
     assert!(t.iter().any(|x| x == "Tabla 1: Ventas"), "{t:?}");
     assert!(t.iter().any(|x| x == "Tabla 1: Ventas\t1"), "{t:?}");
+}
+
+/// Every measure is shown in the unit in use and can be typed in any; the rest does not move.
+#[test]
+fn measures_in_any_unit() {
+    use crate::settings::Units;
+    let mut b = bench();
+    let before = vw(&mut b).section().cloned().unwrap();
+    for u in Units::ALL {
+        let _unit = measures::pretend(u);
+        b.app.writer_layout_cmd(Am::PageFormat);
+        b.paint();
+        accept(&mut b);
+        let s = vw(&mut b).section().cloned().unwrap();
+        assert_eq!((s.width, s.height, s.margin, s.header_dist), (before.width, before.height, before.margin, before.header_dist));
+    }
+    let _unit = measures::pretend(Units::Mm);
+    b.app.writer_layout_cmd(Am::PageFormat);
+    let d = b.app.writer_layout.dialog.as_ref().unwrap();
+    assert!((d.text(1).replace(',', ".").parse::<f32>().unwrap() - 210.).abs() < 0.1, "{}", d.text(1));
+    set(&mut b, 4, "15");
+    set(&mut b, 5, "0,5\"");
+    set(&mut b, 6, "2 cm");
+    set(&mut b, 7, "36pt");
+    accept(&mut b);
+    let s = vw(&mut b).section().cloned().unwrap();
+    // Top, right, bottom, left.
+    for (a, z) in s.margin.into_iter().zip([1.5 * CM, 36., 36., 2. * CM]) {
+        assert!((a - z).abs() < 0.1, "{:?}", s.margin);
+    }
+    assert_eq!((s.width, s.header_dist), (before.width, before.header_dist));
 }
