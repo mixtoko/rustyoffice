@@ -513,11 +513,12 @@ const AUTOCORRECT: Row = Do("Autocorrección al escribir", spell(Oo::Autocorrect
 const AUTOCORRECT_OPTIONS: Row = Do("Opciones de autocorrección…", spell(Oo::AutocorrectOptions));
 const DOCUMENT_LANGUAGE: Row = Do("Idioma del documento…", spell(Oo::LangMenu));
 const DICTIONARIES: Row = Do("Idiomas y diccionarios…", spell(Oo::Dictionaries));
+const OWN_WORDS: Row = Do("Palabras añadidas…", spell(Oo::OwnWords));
 const PREFERENCES: Row = Always("Preferencias…", "", Action::Common(Common::Preferences));
 
 const TOOLS_WRITER: &[Row] = &[
     SPELLING, WHILE_TYPING, Do("Sinónimos…", wl(Am::Thesaurus)),
-    Sub("Idioma", &[DOCUMENT_LANGUAGE, Do("Idioma del texto elegido…", wt(Wt::LanguageMenu)), DICTIONARIES, Line, Do("Separación silábica automática", wl(Am::Hyphenation)), Do("Opciones de separación silábica…", wl(Am::HyphenOptions))], &[Menu(spell(Oo::Tools))]),
+    Sub("Idioma", &[DOCUMENT_LANGUAGE, Do("Idioma del texto elegido…", wt(Wt::LanguageMenu)), DICTIONARIES, OWN_WORDS, Line, Do("Separación silábica automática", wl(Am::Hyphenation)), Do("Opciones de separación silábica…", wl(Am::HyphenOptions))], &[Menu(spell(Oo::Tools))]),
     Do("Contar palabras…", wt(Wt::WordCount)), Always("Comprobar la accesibilidad", "", wl(Am::Check(CheckOp::Toggle))), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Always("Texto automático…", "Ctrl+F3", wl(Am::AutoText)), Line,
     Always("Numerar los títulos…", "", Action::Lists(Li::Chapters)), Do("Numeración de líneas…", wl(Am::LineNumbering)), Always("Numeración de las notas…", "", wl(Am::NotesDialog)), Always("Actualizar índices y referencias", "F9", wl(Am::UpdateAll)), Do("Ordenar párrafos…", wt(Wt::SortText)), Line,
@@ -525,14 +526,14 @@ const TOOLS_WRITER: &[Row] = &[
     PREFERENCES,
 ];
 const TOOLS_CALC: &[Row] = &[
-    SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES], &[Menu(spell(Oo::Tools))]), Line,
+    SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Do("Entrada automática", Action::Dialog(Act::Calc(calc_tools::CalcAct::ToggleAutoInput))), Line,
     Do("Rastrear fórmulas", dt(Dt::Menu(Group::Trace))), Do("Buscar objetivo…", data(Da::GoalSeek)), Do("Calcular y analizar", dt(Dt::Menu(Group::Compute))), Do("Estadísticas descriptivas", data(Da::Statistics)), Line,
     Own("Proteger hoja…", opens(Open::Protect(Some(0)))), Own("Desproteger hoja…", opens(Open::Unprotect(Some(0)))), Own("Proteger la estructura del libro…", opens(Open::Protect(None))), Own("Desproteger la estructura del libro…", opens(Open::Unprotect(None))), Rest, Line,
     PREFERENCES,
 ];
 const TOOLS_SLIDES: &[Row] = &[
-    SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES], &[Menu(spell(Oo::Tools))]), Line,
+    SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Rest, Line,
     PREFERENCES,
 ];

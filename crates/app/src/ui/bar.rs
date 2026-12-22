@@ -431,7 +431,7 @@ impl App {
         }
         let Some((c, a)) = self.areas.iter().rev().find(|z| inside(z.0, self.mouse.0, self.mouse.1)).copied() else { return };
         let name = matches!(a, Action::Dialog(super::dialog::Act::Name(_)));
-        if name || matches!(a, Action::Close(_) | Action::Zoom(_) | Action::Shared(super::shared::Cmd::Zoom(_)) | Action::NewSheet | Action::ScrollSheetTabs(_) | Action::WriterLayout(super::writer_layout::Am::RulerTab)) {
+        if name || matches!(a, Action::Close(_) | Action::TabList | Action::Zoom(_) | Action::Shared(super::shared::Cmd::Zoom(_)) | Action::NewSheet | Action::ScrollSheetTabs(_) | Action::WriterLayout(super::writer_layout::Am::RulerTab)) {
             let y = c[1] + c[3];
             // Those at the foot of the window have it above.
             self.help = Some((super::access::tooltip(a), c[0], if y + 32. > ah { c[1] - 34. } else { y }));
@@ -441,19 +441,24 @@ impl App {
     /// What the button under the mouse does.
     pub(super) fn paint_help(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
         let keys = std::mem::take(&mut self.help_keys);
-        let Some((s, x, y)) = self.help.take().filter(|a| !a.0.is_empty() && self.menu.is_none()) else { return };
-        let mut s = std::borrow::Cow::Borrowed(crate::lang::tr(s));
-        if !keys.is_empty() {
-            s = format!("{s} ({})", crate::lang::shortcut(keys)).into();
-        }
-        let w = self.raw_width(&s, 13., false) + 14.;
+        let name = self.tab_name_under().filter(|_| self.menu.is_none() && !self.modal());
+        let (s, x, y) = if let Some((s, x)) = name {
+            self.help = None;
+            (s, x, TAB_HEIGHT - 6.)
+        } else {
+            let Some((s, x, y)) = self.help.take().filter(|a| !a.0.is_empty() && self.menu.is_none()) else { return };
+            let s = crate::lang::tr(s);
+            (if keys.is_empty() { s.to_string() } else { format!("{s} ({})", crate::lang::shortcut(keys)) }, x, y)
+        };
+        // The name of a file can be longer than the window.
+        let w = (self.raw_width(&s, 13., false) + 14.).min(aw - 6.);
         let x = x.min(aw - w - 4.).max(2.);
         #[cfg(test)]
         {
             self.help_box = Some([x, y + 8., w, 22.]);
         }
         o.push(Command::Rect { x, y: y + 8., w, h: 22., color: t.text });
-        self.raw_label(o, &s, x + 7., y + 19., 13., t.bar, false);
+        self.raw_clipped(o, &s, x + 7., y + 19., w - 13., 13., t.bar);
     }
 
     // ---------- Menus ----------
@@ -947,6 +952,7 @@ pub(super) fn help(a: Action) -> &'static str {
         Action::WrapText => "Ajustar el texto a la celda",
         Action::Merge => "Combinar o separar celdas",
         Action::HiddenButtons => "Más menús",
+        Action::TabList => "Todos los documentos abiertos",
         Action::Image => "Insertar imagen",
         Action::FormatMenu => "Formato de número",
         Action::Format(3) if ::ooxml::regional::current().currency != "€" => "Moneda",

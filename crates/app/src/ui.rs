@@ -20,6 +20,7 @@ mod measures;
 mod preferences;
 mod recover;
 mod imposition;
+mod poster;
 mod sheets;
 mod dialog;
 mod outline;
@@ -68,6 +69,7 @@ mod compare;
 #[cfg(test)]
 mod compare_tests;
 /// Find options and results, and the other tools every app shares.
+mod tabs;
 mod tools;
 mod calc_tools;
 mod calc_cells;
@@ -362,6 +364,8 @@ enum Action {
     FormatMenu,
     /// The ones of the format bar that do not fit.
     HiddenButtons,
+    /// The list of the open documents, when their tabs do not fit.
+    TabList,
     CloseMenu,
     /// An entry of a menu with nothing to do it on.
     MenuOff,
@@ -567,6 +571,7 @@ pub struct App {
     prompt: Option<file::Prompt>,
     following: After,
     help: Option<(&'static str, f32, f32)>,
+    tab_bar: tabs::Tabs,
     /// Where the last one was painted.
     #[cfg(test)]
     help_box: Option<Rect>,
@@ -790,6 +795,7 @@ impl App {
             prompt: None,
             following: After::Nothing,
             help: None,
+            tab_bar: Default::default(),
             #[cfg(test)]
             help_box: None,
             help_keys: "",
@@ -1345,32 +1351,7 @@ impl App {
     fn top(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
         o.push(Command::Rect { x: 0., y: 0., w: aw, h: TAB_HEIGHT, color: t.background });
         o.push(Command::Rect { x: 0., y: TAB_HEIGHT, w: aw, h: BAR_HEIGHT, color: t.bar });
-        let n = self.tabs.len().max(1) as f32;
-        let w = ((aw - 8.) / n).min(230.);
-        for i in 0..self.tabs.len() {
-            let x = 4. + i as f32 * w;
-            let c = [x, 4., w - 2., TAB_HEIGHT - 4.];
-            let over = inside(c, self.mouse.0, self.mouse.1);
-            if i == self.current || over {
-                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if i == self.current { t.bar } else { t.over } });
-            }
-            if i == self.current {
-                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: 2., color: t.accent });
-            }
-            self.areas.push((c, Action::Tab(i)));
-            let p = &self.tabs[i];
-            let s = format!("{}{}", if p.is_modified() { "• " } else { "" }, p.title);
-            let closing = w > 70.;
-            self.raw_clipped(o, &s, x + 10., 4. + c[3] / 2., w - if closing { 40. } else { 14. }, SIZE, t.text);
-            if closing {
-                let q = [x + w - 26., 9., 20., 20.];
-                if inside(q, self.mouse.0, self.mouse.1) {
-                    o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
-                }
-                Self::cross(o, q[0] + 10., q[1] + 10., 4., t.muted);
-                self.areas.push((q, Action::Close(i)));
-            }
-        }
+        self.paint_tabs(o, aw, t);
         let y = TAB_HEIGHT + 4.;
         let h = BAR_HEIGHT - 8.;
         self.paint_menu_bar(o, aw, y, h, t);
@@ -1911,6 +1892,7 @@ impl App {
             Action::Lists(o) => self.lists_op(o),
             Action::Keys(o) => return self.keys_op(o),
             Action::Tab(i) => self.choose(i),
+            Action::TabList => self.list_tabs(),
             Action::Close(i) => self.request_close(i),
             Action::CloseCurrent => self.request_close(self.current),
             Action::Open => return Some(WindowCommand::Dialog),
@@ -2550,7 +2532,7 @@ impl App {
             return;
         }
         let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (if self.sheet_rtl() { -dx } else { dx }, dy) };
-        if self.mouse.1 < TAB_HEIGHT && self.tabs.len() > 1 {
+        if self.tabs_wheel(if dy == 0. { dx } else { dy }) {
             return;
         }
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {

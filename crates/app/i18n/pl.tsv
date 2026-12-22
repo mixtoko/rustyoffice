@@ -3803,6 +3803,24 @@ Series con opciones…	Serie z opcjami…
 Tipo de conector	Typ łącznika
 Insertar tabla	Wstaw tabelę
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formuła zależy od własnej komórki (odwołanie cykliczne) i nie można jej obliczyć
+el nombre de esa plantilla no se puede guardar	nazwy tego szablonu nie można zapisać
+Todos los documentos abiertos	Wszystkie otwarte dokumenty
+Empieza en blanco: no se ha podido usar su plantilla ({})	Pusty dokument: nie udało się użyć szablonu ({})
+En blanco	Pusty
+Los nuevos empiezan con	Nowe zaczynają się od
+es de otra aplicación	należy do innej aplikacji
+A su tamaño	W rozmiarze oryginału
+Cartel	Plakat
+Marcas de corte	Znaczniki cięcia
+Solape	Zakładka
+{} hojas a lo ancho	Arkuszy na szerokość: {}
+Palabras añadidas…	Dodane słowa…
+No has añadido ninguna palabra.	Nie dodano żadnych słów.
+Palabras añadidas	Dodane słowa
+Quitada: {}	Usunięto: {}
+Quitar la palabra	Usuń słowo
+Se añaden con el botón derecho sobre una palabra subrayada.	Kliknij podkreślone słowo prawym przyciskiem, aby je dodać.
+Se dan por buenas en todos los idiomas	Akceptowane we wszystkich językach
 Datos del gráfico	Dane wykresu
 Los datos del gráfico están en la hoja «{}»	Dane wykresu są w arkuszu „{}”
 el gráfico copiado no se entiende	nie można odczytać skopiowanego wykresu
