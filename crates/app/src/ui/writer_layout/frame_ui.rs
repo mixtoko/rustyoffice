@@ -1,6 +1,6 @@
 //! Position of a floating frame: against the page, the margin or the text, how far, and the
 //! side the text goes on.
-use super::dialog::{Dialog, Target, Value};
+use super::dialog::{length, Dialog, Target, Value};
 use super::*;
 use document::edit::FramePosition;
 use document::{RelativeTo, WrapSide};
@@ -22,9 +22,9 @@ impl App {
         };
         let fields = vec![
             ("Horizontal: desde", choose(&ACROSS, f.h.0)),
-            ("Distancia horizontal (cm)", Value::Text(TextField::new(&cm(f.h.1)))),
+            ("Distancia horizontal (cm)", length(f.h.1)),
             ("Vertical: desde", choose(&DOWN, f.v.0)),
-            ("Distancia vertical (cm)", Value::Text(TextField::new(&cm(f.v.1)))),
+            ("Distancia vertical (cm)", length(f.v.1)),
             ("El texto va", choose(&SIDES, f.side)),
         ];
         let tab = self.layout_tab();
@@ -32,7 +32,7 @@ impl App {
     }
 
     pub(super) fn accept_frame_position(&mut self, d: &Dialog, id: u32) -> Result<(), String> {
-        let dist = |i: usize| number(&d.text(i)).filter(|v| (-70. ..=140.).contains(v)).map(|v| v * CM).ok_or(crate::lang::tr("La distancia va de -70 a 140 cm"));
+        let dist = |i: usize| d.length(i, -70. * CM..=140. * CM);
         let f = FramePosition {
             h: (ACROSS[d.selected(0).min(2)].1, dist(1)?),
             v: (DOWN[d.selected(2).min(2)].1, dist(3)?),

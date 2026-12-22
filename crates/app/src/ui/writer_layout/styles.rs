@@ -1,6 +1,6 @@
 //! Styles panel (F11): the document's paragraph and character styles, the ones in use first.
 use ooxml::light_sort::LightSort as _;
-use super::dialog::{chosen_color, pick_color, Dialog, Target, Value};
+use super::dialog::{length, chosen_color, pick_color, Dialog, Target, Value};
 use super::*;
 use document::edit::{display_name, StyleProps, ParaFormat, StyleInfo};
 use document::{Align, LineRule};
@@ -209,9 +209,9 @@ impl App {
             let on = other_ones.iter().position(|o| o.id == x.next).map_or(0, |i| i + 1);
             v.extend([
                 ("Alineación", Value::Choose(ai, ALIGNMENTS.iter().map(|a| a.0.to_string()).collect())),
-                ("Sangría izquierda (cm)", Value::Text(TextField::new(&cm(x.left)))),
-                ("Sangría derecha (cm)", Value::Text(TextField::new(&cm(x.right)))),
-                ("Primera línea (cm)", Value::Text(TextField::new(&cm(x.first_line)))),
+                ("Sangría izquierda (cm)", length(x.left)),
+                ("Sangría derecha (cm)", length(x.right)),
+                ("Primera línea (cm)", length(x.first_line)),
                 ("Espacio antes (pt)", Value::Text(TextField::new(&format!("{}", x.before).replace('.', ",")))),
                 ("Espacio después (pt)", Value::Text(TextField::new(&format!("{}", x.after).replace('.', ",")))),
                 ("Interlineado", Value::Choose(li, lines)),
@@ -259,9 +259,9 @@ impl App {
                 };
                 if !character {
                     n.align = ALIGNMENTS.get(d.selected(7)).map_or(before.align, |a| a.1);
-                    n.left = num(8, "Sangría izquierda")? * CM;
-                    n.right = num(9, "Sangría derecha")? * CM;
-                    n.first_line = num(10, "Primera línea")? * CM;
+                    n.left = d.length(8, -50. * CM..=50. * CM)?;
+                    n.right = d.length(9, -50. * CM..=50. * CM)?;
+                    n.first_line = d.length(10, -50. * CM..=50. * CM)?;
                     n.before = num(11, "Espacio antes")?.max(0.);
                     n.after = num(12, "Espacio después")?.max(0.);
                     n.line_spacing = LINE_SPACINGS.get(d.selected(13)).map_or(before.line_spacing, |l| LineRule::Multiple(l.1));

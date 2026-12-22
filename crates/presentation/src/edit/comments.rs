@@ -1,7 +1,6 @@
 //! Comments of the slides, in their classic form (a list of authors for the presentation and a
 //! list of notes for each slide). PowerPoint's newer conversations are read, but not changed.
 use ooxml::light_sort::LightSort as _;
-use super::footer::civil;
 use super::*;
 
 const CT_COMMENTS: &str = "application/vnd.openxmlformats-officedocument.presentationml.comments+xml";
@@ -26,11 +25,9 @@ pub struct Comment {
     /// Its position in the slide's list as the file has it.
     pub(super) from: Option<usize>,
 }
-/// Now, as comments are dated (universal time).
+/// Now, as comments are dated (local time, as PowerPoint writes it).
 pub fn now() -> String {
-    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-    let ((y, m, d), t) = (civil(s.div_euclid(86_400)), s.rem_euclid(86_400));
-    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.000", t / 3600, t / 60 % 60, t % 60)
+    format!("{}.000", document::edit::now().trim_end_matches('Z'))
 }
 fn cut(s: &str, max: usize) -> String {
     s.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || *c == '\t' || !c.is_control()).take(max).collect()

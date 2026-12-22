@@ -13,6 +13,7 @@ pub(crate) mod clip_io;
 pub(crate) mod pictures;
 mod common;
 mod gallery;
+mod measures;
 mod preferences;
 mod recover;
 mod imposition;

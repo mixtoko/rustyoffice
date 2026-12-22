@@ -4,6 +4,8 @@ use document::edit::ShapeKind;
 
 pub(super) enum Value {
     Text(TextField),
+    /// A length: how it was shown and the exact one, in points (none if it was empty).
+    Length(TextField, String, Option<f32>),
     /// Text that may have several lines (Shift+Enter).
     Lines(TextField),
     Check(bool),
@@ -13,6 +15,12 @@ pub(super) enum Value {
     Color(Option<u32>),
     /// Something to choose from a long list, with a box to look for it.
     List(Listing),
+}
+/// A field with a length in points, shown in the unit in use.
+pub(super) fn length(points: impl Into<Option<f32>>) -> Value {
+    let was = points.into();
+    let s = was.map(measures::show).unwrap_or_default();
+    Value::Length(TextField::new(&s), s, was)
 }
 /// A long list: each line with its number, and what is typed to find one.
 pub(super) struct Listing {
@@ -149,15 +157,22 @@ pub(super) fn chosen_color(v: &Value, before: Option<u32>) -> Option<u32> {
 impl Dialog {
     pub fn new(title: &str, para: Target, fields: Vec<(&str, Value)>, tab: u64) -> Dialog {
         let mut d = Dialog { title: title.into(), fields: fields.into_iter().map(|(a, b)| (a.to_string(), b)).collect(), focus: 0, para, error: None, tab };
-        if let Some((_, Value::Text(c) | Value::Lines(c))) = d.fields.first_mut() {
+        if let Some((_, Value::Text(c) | Value::Lines(c) | Value::Length(c, ..))) = d.fields.first_mut() {
             c.all();
         }
         d
     }
     pub fn text(&self, i: usize) -> String {
         match self.fields.get(i).map(|c| &c.1) {
-            Some(Value::Text(c) | Value::Lines(c) | Value::Combo(c, _)) => c.text.clone(),
+            Some(Value::Text(c) | Value::Lines(c) | Value::Combo(c, _) | Value::Length(c, ..)) => c.text.clone(),
             _ => String::new(),
+        }
+    }
+    /// The length typed in a field, in points: the exact one if it was not touched.
+    pub fn length(&self, i: usize, range: std::ops::RangeInclusive<f32>) -> Result<f32, String> {
+        match self.fields.get(i).map(|c| &c.1) {
+            Some(Value::Length(c, shown, Some(was))) if c.text.trim() == shown => Ok(*was),
+            _ => measures::between(&self.text(i), range),
         }
     }
     pub fn is_checked(&self, i: usize) -> bool {
@@ -186,7 +201,7 @@ impl Dialog {
     }
     pub fn paste(&mut self, s: &str) {
         match self.fields.get_mut(self.focus).map(|c| &mut c.1) {
-            Some(Value::Text(c) | Value::Combo(c, _)) => c.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>()),
+            Some(Value::Text(c) | Value::Combo(c, _) | Value::Length(c, ..)) => c.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>()),
             Some(Value::List(l)) => {
                 l.filter.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect::<String>());
                 l.go_to(0);
@@ -258,7 +273,7 @@ impl App {
             Key::Enter => self.accept_layout_dialog(),
             Key::Tab => {
                 d.focus = (d.focus + if m.shift { n - 1 } else { 1 }) % n;
-                if let Some((_, Value::Text(c) | Value::Lines(c) | Value::Combo(c, _))) = d.fields.get_mut(d.focus) {
+                if let Some((_, Value::Text(c) | Value::Lines(c) | Value::Combo(c, _) | Value::Length(c, ..))) = d.fields.get_mut(d.focus) {
                     c.all();
                 }
             }
@@ -269,7 +284,7 @@ impl App {
                     Some(Value::Combo(..)) if k == Key::Down => self.pick_in_form(i as u8),
                     Some(Value::Color(_)) if matches!(k, Key::Down | Key::Char(' ')) => self.pick_in_form(i as u8),
                     Some(Value::Color(_)) if matches!(k, Key::Left | Key::Right) => d.change(i, if k == Key::Left { -1 } else { 1 }),
-                    Some(Value::Text(c) | Value::Lines(c) | Value::Combo(c, _)) => {
+                    Some(Value::Text(c) | Value::Lines(c) | Value::Combo(c, _) | Value::Length(c, ..)) => {
                         c.key(k, m, text);
                     }
                     Some(Value::List(l)) => match k {
@@ -311,7 +326,7 @@ impl App {
         let face = self.fonts.find("Carlito", false, false);
         for (i, (tag, v)) in d.fields.iter().enumerate() {
             let h = height_of(v);
-            self.clipped(o, tag, x + 14., yy + 14., 170., SIZE, t.text);
+            self.clipped(o, &measures::label(tag), x + 14., yy + 14., 170., SIZE, t.text);
             let focus = i == d.focus;
             let c = [cx, yy + 2., cw, h - 6.];
             match v {
@@ -346,7 +361,7 @@ impl App {
                     }
                     o.extend(render::frame(q[0], q[1], q[2], q[3], 1., t.line));
                 }
-                Value::Text(k) | Value::Lines(k) | Value::Combo(k, _) => {
+                Value::Text(k) | Value::Lines(k) | Value::Combo(k, _) | Value::Length(k, ..) => {
                     o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
                     o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
                     if focus {

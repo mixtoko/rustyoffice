@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
 - Slides copied from another window can be pasted with the design of the presentation (Ctrl+Shift+V).
@@ -27,6 +28,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Large CSV files open in a third less time, and slides with many big shapes over each other are painted five times faster.
 - The program is 3 MB smaller and its windows take less memory.
 - The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
+- Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
 - IFERROR, SUMIFS, COUNTIFS and others of an XLS are saved with the name that other programs know.
@@ -48,6 +50,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - A DOCX where an inserted picture had text around it, or a shape with `&` or `<` in its text, did not open in other programs. Neither did an EPUB with text in another font.
 - Small capitals of an ODT are seen in LibreOffice.
 - The numbers that paragraphs take from their styles (clauses of a contract, numbered headings) are seen in LibreOffice when a DOCX is saved as ODT.
+- Pictures, tables and charts put in a table cell fit in it, and the page numbers of an index end where the text of its section does.
 - F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
 - The header and footer dialogs have three zones of several lines, with fields, keep the letters there were and can reach
   every section of the document.
@@ -70,6 +73,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - PDF import: JPEG 2000 pictures, also as soft masks.
 - Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
   with the real size of every page instead of the largest one for all.
+## [0.4.3-alpha] - 2026-12-22
+
+### Fixed
+- **Data loss in CSV and TSV files.** Inserting or deleting rows or columns, undoing it and doing it again emptied the sheet, and
+  saving then left an empty file. 0.4.0, 0.4.1 and 0.4.2 have this problem: please update.
+
 ## [0.4.2-alpha] - 2026-12-22
 
 ### Fixed
@@ -482,6 +491,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.4.3-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.3-alpha
 [0.4.2-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.2-alpha
 [0.4.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.1-alpha
 [0.4.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.0-alpha

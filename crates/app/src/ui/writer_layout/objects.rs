@@ -1,6 +1,6 @@
 //! Images, shapes and text boxes on the page: choose with a click, move by dragging, resize by
 //! the handles, and the menu with wrapping, turning, border, crop and alternative text.
-use super::dialog::{chosen_color, pick_color, Dialog, Target, Value};
+use super::dialog::{length, chosen_color, pick_color, Dialog, Target, Value};
 use super::*;
 use document::edit::{Wrapper, NewShape, ShapeKind};
 
@@ -294,8 +294,8 @@ impl App {
             v.push(("Relleno", pick_color(Some(if frame { 0xFFFFFF } else { 0x4472C4 }))));
         }
         v.push((if line { "Color" } else { "Contorno" }, pick_color(Some(if frame { 0 } else { 0x2F528F }))));
-        v.push(("Ancho (cm)", Value::Text(TextField::new(if line { "6" } else { "5" }))));
-        v.push(("Alto (cm)", Value::Text(TextField::new(if line { "0" } else { "3" }))));
+        v.push(("Ancho (cm)", length(CM * if line { 6. } else { 5. })));
+        v.push(("Alto (cm)", length(CM * if line { 0. } else { 3. })));
         v
     }
     pub(in crate::ui) fn object_cmd(&mut self, a: Am) {
@@ -350,7 +350,7 @@ impl App {
                 self.writer_layout.object = None;
             }
             Am::Size => {
-                let d = Dialog::new("Tamaño", Target::Size(id, i.width / i.height.max(0.01)), vec![("Ancho (cm)", Value::Text(TextField::new(&cm(i.width)))), ("Alto (cm)", Value::Text(TextField::new(&cm(i.height)))), ("Mantener la proporción", Value::Check(i.image))], tab);
+                let d = Dialog::new("Tamaño", Target::Size(id, i.width / i.height.max(0.01)), vec![("Ancho (cm)", length(i.width)), ("Alto (cm)", length(i.height)), ("Mantener la proporción", Value::Check(i.image))], tab);
                 self.open_layout_dialog(d);
             }
             Am::Crop => {
@@ -389,7 +389,7 @@ impl App {
         let num = |i: usize, what: &str| number(&d.text(i)).ok_or(format!("{what}: escribe un número"));
         match d.para {
             Target::Size(id, prop) => {
-                let (mut w, mut h) = (num(0, "Ancho")? * CM, num(1, "Alto")? * CM);
+                let (mut w, mut h) = (d.length(0, 1. ..=4000.)?, d.length(1, 1. ..=4000.)?);
                 if d.is_checked(2) {
                     // The one that was changed decides.
                     let before = self.vw_layout().and_then(|v| v.with_editor(|e| e.object_info(id))).flatten();
@@ -441,13 +441,9 @@ impl App {
     }
     /// `from` is the first of the fields of a shape in its dialog.
     pub(super) fn accept_shape(&mut self, d: &Dialog, kind: ShapeKind, from: usize) -> Result<(), String> {
-        let num = |i: usize, what: &str| number(&d.text(i)).ok_or(format!("{what}: escribe un número"));
         let line = kind == ShapeKind::Line;
         let k = from + if line { 0 } else { 2 };
-        let (w, h) = (num(k + 1, "Ancho")? * CM, num(k + 2, "Alto")? * CM);
-        if !(0.1..=2000.).contains(&w) || !(0. ..=2000.).contains(&h) || !line && h < 0.1 {
-            return Err("Ese tamaño no vale".into());
-        }
+        let (w, h) = (d.length(k + 1, 0.1..=2000.)?, d.length(k + 2, if line { 0. } else { 0.1 }..=2000.)?);
         let (x, y) = self.vw_layout().and_then(|v| v.cursor_point()).map_or((None, 0.), |p| (Some(p.0), p.1));
         let f = NewShape {
             x,

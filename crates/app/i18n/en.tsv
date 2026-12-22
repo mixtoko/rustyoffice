@@ -1210,7 +1210,6 @@ El grosor va de 0,25 a 20 puntos	Width goes from 0.25 to 20 points
 Elipse	Ellipse
 En línea con el texto (como carácter)	In Line with Text (as character)
 Ese tamaño no cabe en una página	That size does not fit on a page
-Ese tamaño no vale	That size is not valid
 Esta imagen no se puede girar	This image cannot be rotated
 Estrecho	Tight
 Flecha	Arrow
@@ -1861,7 +1860,6 @@ Página	Page
 Sin transparencia	No transparency
 Transparencia del 50 %	50% transparency
 Transparencia del 75 %	75% transparency
-el ancho y el alto van en centímetros	width and height are in centimetres
 Estilo de relleno…	Fill style…
 Página…	Page…
 Líneas horizontales	Horizontal lines
@@ -2161,7 +2159,6 @@ Separadores alfabéticos	Alphabetical delimiters
 Subentrada (opcional)	Subentry (optional)
 Índice alfabético	Alphabetical Index
 Guiones seguidos como máximo (0: sin límite)	Most hyphens in a row (0: no limit)
-La zona va de 0 a 5 cm	The zone goes from 0 to 5 cm
 Los guiones seguidos van de 0 a 99	Hyphens in a row go from 0 to 99
 No separar palabras en MAYÚSCULAS	Do not hyphenate words in CAPS
 Opciones de separación silábica	Hyphenation Options
@@ -2172,10 +2169,8 @@ Ancho (cm; vacío: automático)	Width (cm; empty: automatic)
 Autoformato de tabla	Table AutoFormat
 Autoformato de tabla…	Table AutoFormat…
 Dividir tabla	Split Table
-El ancho va de 0,5 a 100 cm	The width goes from 0.5 to 100 cm
 Formato del número	Number format
 Fórmula…	Formula…
-La sangría va de -20 a 50 cm	The indent goes from -20 to 50 cm
 No hay fórmulas en las tablas	There are no formulas in the tables
 Permitir que las filas se partan entre páginas	Allow rows to break across pages
 Pon el cursor en una celda de una tabla	Put the cursor in a table cell
@@ -2192,7 +2187,6 @@ El objeto va en línea con el texto: elige antes otro ajuste	The object is in li
 El texto va	Text goes
 En el lado más ancho	On the wider side
 Horizontal: desde	Horizontal: from
-La distancia va de -70 a 140 cm	The distance goes from -70 to 140 cm
 Margen	Margin
 Solo antes (a la izquierda)	Only before (on the left)
 Solo después (a la derecha)	Only after (on the right)
@@ -2538,7 +2532,6 @@ Antes	Before
 Capítulo	Chapter
 Después	After
 Escribe la viñeta	Type the bullet
-La sangría va de 0 a 50 cm	The indent goes from 0 to 50 cm
 Lista a medida	Custom List
 Lista a medida…	Custom List…
 Nivel {}	Level {}
@@ -3266,7 +3259,6 @@ Elige una forma	Choose a shape
 Escribe los anchos así: 5; 8,5	Type the widths like this: 5; 8.5
 Falta el ancho de alguna columna	The width of a column is missing
 Insertar una forma	Insert a Shape
-La separación va de 0 a 50 cm	The gap goes from 0 to 50 cm
 Las columnas van de 1 a {}	Columns go from 1 to {}
 Las notas empiezan en un número de 1 a 9999	Notes start at a number from 1 to 9999
 Alto de la fila (cm; vacío: el del texto)	Row Height (cm; empty: that of the text)
@@ -3281,7 +3273,6 @@ Entre las filas	Between Rows
 Grosor (puntos)	Thickness (points)
 Interiores	Inside
 Lados	Sides
-Las medidas van de 0,1 a 50 cm	Measurements go from 0.1 to 50 cm
 Sin línea	No Line
 Bordes…	Borders…
 Distribuir columnas	Distribute Columns
@@ -3780,6 +3771,8 @@ Varias de esas celdas tienen datos	Several of those cells contain data
 Al combinarlas queda una sola celda.	Merging them leaves a single cell.
 Dejar solo el primero	Keep only the first
 Juntar los textos	Join the texts
+Milímetros	Millimeters
+Puntos (pt)	Points (pt)
 Pegar con el diseño de aquí	Paste with This Design
 Claro 1	Light 1
 Claro 2	Light 2

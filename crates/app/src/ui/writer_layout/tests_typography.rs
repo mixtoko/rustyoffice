@@ -19,7 +19,7 @@ fn vw(b: &mut Bench) -> &mut WordView {
     }
 }
 fn set(b: &mut Bench, i: usize, v: &str) {
-    if let Some((_, Value::Text(c))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(i) {
+    if let Some((_, Value::Text(c) | Value::Length(c, ..))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(i) {
         *c = TextField::new(v);
     }
 }
