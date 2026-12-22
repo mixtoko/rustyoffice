@@ -3,15 +3,19 @@
 //! Prefixes are normalised by their namespace: `draw:frame` is always `draw:frame`
 //! even if the file declares it with another prefix.
 use ooxml::xml::unescape;
+use std::collections::HashSet;
+use std::sync::Arc;
 
 const MAX_DEPTH: usize = 200;
 const MAX_NODES: usize = 4_000_000;
 
+/// Of an element or of an attribute: the same few are in every shape, and each is kept once.
+pub type Name = Arc<str>;
 #[derive(Debug, Clone, Default)]
 pub struct El {
     /// With the normalised prefix.
-    pub n: String,
-    pub a: Vec<(String, String)>,
+    pub n: Name,
+    pub a: Vec<(Name, String)>,
     pub h: Vec<Node>,
 }
 #[derive(Debug, Clone)]
@@ -55,26 +59,26 @@ impl El {
         El { n: n.into(), ..Default::default() }
     }
     pub fn is(&self, n: &str) -> bool {
-        self.n == n
+        &*self.n == n
     }
     pub fn attr(&self, k: &str) -> Option<&str> {
-        self.a.iter().find(|(x, _)| x == k).map(|(_, v)| v.as_str())
+        self.a.iter().find(|(x, _)| &**x == k).map(|(_, v)| v.as_str())
     }
     pub fn elems(&self) -> impl DoubleEndedIterator<Item = &El> {
         self.h.iter().filter_map(|h| if let Node::E(e) = h { Some(e) } else { None })
     }
     pub fn child(&self, n: &str) -> Option<&El> {
-        self.elems().find(|e| e.n == n)
+        self.elems().find(|e| e.is(n))
     }
     pub fn all_items<'a>(&'a self, n: &'a str) -> impl Iterator<Item = &'a El> {
-        self.elems().filter(move |e| e.n == n)
+        self.elems().filter(move |e| e.is(n))
     }
     pub fn path(&self, p: &[&str]) -> Option<&El> {
         p.iter().try_fold(self, |e, n| e.child(n))
     }
     /// First descendant with that name.
     pub fn find(&self, n: &str) -> Option<&El> {
-        self.elems().find_map(|e| if e.n == n { Some(e) } else { e.find(n) })
+        self.elems().find_map(|e| if e.is(n) { Some(e) } else { e.find(n) })
     }
     /// All the text inside, concatenated.
     pub fn text(&self) -> String {
@@ -101,6 +105,8 @@ pub fn read(b: &[u8]) -> Result<El, String> {
     // File prefix → normalised prefix. Almost always everything is declared on the root.
     let mut prefixes: Vec<(String, String)> = vec![];
     let mut nodes = 0usize;
+    let mut gathered = vec![];
+    let mut names = Names::default();
     let mut i = 0;
     let bs = s.as_bytes();
     while i < bs.len() {
@@ -110,7 +116,7 @@ pub fn read(b: &[u8]) -> Result<El, String> {
                 let t = unescape(&bs[i..f]);
                 match p.h.last_mut() {
                     Some(Node::T(x)) => x.push_str(&t),
-                    _ => p.h.push(Node::T(t.into_owned())),
+                    _ => put(p, Node::T(t.into_owned())),
                 }
             }
             i = f;
@@ -134,7 +140,7 @@ pub fn read(b: &[u8]) -> Result<El, String> {
             i += 2 + f + 1;
             let e = stack.pop().ok_or_else(bad)?;
             match stack.last_mut() {
-                Some(p) => p.h.push(Node::E(e)),
+                Some(p) => put(p, Node::E(e)),
                 None => return Ok(e),
             }
         } else {
@@ -157,13 +163,13 @@ pub fn read(b: &[u8]) -> Result<El, String> {
             let t = &r[1..f];
             let (t, is_blank) = t.strip_suffix('/').map_or((t, false), |t| (t, true));
             let k = t.find(|c: char| c.is_ascii_whitespace()).unwrap_or(t.len());
-            let mut e = El { n: t[..k].to_string(), a: attributes(&t[k..]), h: vec![] };
+            let mut e = El { n: names.get(&t[..k]), a: attributes(&t[k..], &mut names, &mut gathered), h: vec![] };
             nodes += 1 + e.a.len();
             if nodes > MAX_NODES || stack.len() >= MAX_DEPTH {
                 return Err("XML demasiado grande o profundo".into());
             }
             for (k, v) in &e.a {
-                let p = if k == "xmlns" { Some("") } else { k.strip_prefix("xmlns:") };
+                let p = if &**k == "xmlns" { Some("") } else { k.strip_prefix("xmlns:") };
                 if let Some(p) = p {
                     if let Some((_, canon)) = NAMESPACES.iter().find(|(u, _)| u == v) {
                         if p != *canon {
@@ -174,16 +180,16 @@ pub fn read(b: &[u8]) -> Result<El, String> {
                 }
             }
             if !prefixes.is_empty() {
-                e.n = normal(&e.n, &prefixes, true);
+                e.n = names.get(&normal(&e.n, &prefixes, true));
                 for (k, _) in e.a.iter_mut() {
                     if k.contains(':') && !k.starts_with("xmlns") {
-                        *k = normal(k, &prefixes, false);
+                        *k = names.get(&normal(k, &prefixes, false));
                     }
                 }
             }
             if is_blank {
                 match stack.last_mut() {
-                    Some(p) => p.h.push(Node::E(e)),
+                    Some(p) => put(p, Node::E(e)),
                     None => return Ok(e),
                 }
             } else {
@@ -206,17 +212,38 @@ fn normal(n: &str, prefixes: &[(String, String)], element: bool) -> String {
     }
 }
 
-fn attributes(mut r: &str) -> Vec<(String, String)> {
-    let mut v = vec![];
+#[derive(Default)]
+struct Names(HashSet<Name>);
+impl Names {
+    fn get(&mut self, n: &str) -> Name {
+        if let Some(x) = self.0.get(n) {
+            return x.clone();
+        }
+        let x: Name = n.into();
+        self.0.insert(x.clone());
+        x
+    }
+}
+/// With no room to spare: there may be millions of them. `v` is only to gather them.
+fn attributes(mut r: &str, names: &mut Names, v: &mut Vec<(Name, String)>) -> Vec<(Name, String)> {
     while let Some(i) = r.find('=') {
         let k = r[..i].trim();
         let rest = r[i + 1..].trim_start();
         let Some(q) = rest.chars().next().filter(|c| *c == '"' || *c == '\'') else { break };
         let Some(f) = rest[1..].find(q) else { break };
-        v.push((k.to_string(), unescape(&rest.as_bytes()[1..1 + f]).into_owned()));
+        v.push((names.get(k), unescape(&rest.as_bytes()[1..1 + f]).into_owned()));
         r = &rest[1 + f + 1..];
     }
-    v
+    let mut o = Vec::with_capacity(v.len());
+    o.append(v);
+    o
+}
+fn put(e: &mut El, n: Node) {
+    // Most have only one, and a vector starts with room for four.
+    if e.h.is_empty() {
+        e.h.reserve_exact(1);
+    }
+    e.h.push(n);
 }
 
 /// Text escaped for XML (content and attributes).
@@ -262,7 +289,7 @@ mod tests {
     #[test]
     fn mixed_text_and_prefixes() {
         let x = read("<?xml version='1.0'?><o:raiz xmlns:o='urn:oasis:names:tc:opendocument:xmlns:text:1.0' o:a='1 &amp; 2'>uno <o:s>dos</o:s> tres<![CDATA[<x>]]></o:raiz>".as_bytes()).unwrap();
-        assert_eq!(x.n, "text:raiz");
+        assert_eq!(&*x.n, "text:raiz");
         assert_eq!(x.attr("text:a"), Some("1 & 2"));
         assert_eq!(x.text(), "uno dos tres<x>");
         assert!(matches!(&x.h[1], Node::E(e) if e.is("text:s")));

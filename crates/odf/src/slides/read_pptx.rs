@@ -105,6 +105,11 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
             }
         }
         l.p.slides.push(lam);
+        // Nobody else looks at them, and all together they may be many times the file.
+        for r in s.rels.values().filter(|r| matches!(r.kind.as_str(), "notesSlide" | "comments")) {
+            l.parts.remove(&r.target);
+        }
+        l.parts.remove(d);
     }
     let all: Vec<String> = pres.node.child("sldMasterIdLst").into_iter().flat_map(|x| x.all_items("sldMasterId")).filter_map(|s| pres.rels.get(s.rel("id")?)).map(|r| r.target.clone()).take(200).collect();
     // The one a presentation without slides or with damaged ones would get is made below.
