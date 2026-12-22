@@ -732,6 +732,27 @@ fn trailer_part(d: Dict) -> Dict {
         o
     }
 
+    /// Whether all that object `n` says is understood: writing it again loses nothing.
+    pub fn faithful(&self, n: u32) -> bool {
+        let (was, cut) = (self.lossy.replace(false), self.exhausted.replace(false));
+        let o = match self.xref.get(&n).copied() {
+            Some(Entry::At(off)) if off != usize::MAX => {
+                // `object_at` does not tell numbers written oddly.
+                let mut l = Lexer::new(&self.data, off);
+                for _ in 0..3 {
+                    l.token();
+                }
+                l.object(0).filter(|_| !l.odd && !l.lossy && !l.cut && !self.encrypted())
+            }
+            Some(Entry::In(s, k)) => self.in_stream(s, k, n),
+            _ => None,
+        };
+        let good = o.is_some() && !self.lossy.get() && !self.exhausted.get();
+        self.lossy.set(was);
+        self.exhausted.set(cut);
+        good
+    }
+
     fn tick(&self) -> u64 {
         self.uses.set(self.uses.get() + 1);
         self.uses.get()

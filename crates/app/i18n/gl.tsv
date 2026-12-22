@@ -3737,6 +3737,11 @@ Banda	Banda
 Lateral	Lateral
 Esquina	Esquina
 Noche	Noite
+Límites de las tablas	Límites das táboas
+En toda la tabla	En toda a táboa
+Las citas siguen como estaban: el estilo «{}» no se puede actualizar	As citas seguen como estaban: o estilo «{}» non se pode actualizar
+Debajo	Debaixo
+Encima	Enriba
 Escala de tiempo…	Escala de tempo…
 Ajustes de la escala de tiempo	Axustes da escala de tempo
 Campos con fechas para filtrar por periodos	Campos con datas para filtrar por períodos
@@ -3751,6 +3756,32 @@ Meses	Meses
 Días	Días
 Unidad de las cotas	Unidade das cotas
 la escala son dos números enteros, como 1 : 100	a escala son dous números enteiros, como 1 : 100
+Anteriores	Anteriores
+Siguientes	Seguintes
+Campo sin nombre	Campo sen nome
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Desfai os cambios antes de encher o formulario: gárdase no PDF tal como está
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	O PDF está asinado e as sinaturas poden deixar de ser válidas. Garda outra vez para cambialo de todos os xeitos.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	O PDF está asinado: ao cambialo, as sinaturas poden deixar de ser válidas.
+El PDF no tiene campos que rellenar	O PDF non ten campos que encher
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	O ficheiro cambiou: volve abrilo antes de enchelo
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	O formulario do PDF é XFA, que RustyOffice non sabe encher
+El formulario tiene algo que RustyOffice no sabe leer	O formulario ten algo que RustyOffice non sabe ler
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Este PDF é un formulario: énchese en Ficheiro > Encher o formulario do PDF…
+Rellenar el formulario del PDF…	Encher o formulario do PDF…
+Formulario guardado en el PDF	Formulario gardado no PDF
+Guardando el formulario…	Gardando o formulario…
+Guardar en el PDF	Gardar no PDF
+Marcar	Marcar
+No se puede rellenar: {}	Non se pode encher: {}
+Quien firmó el PDF no permite cambiarlo	Quen asinou o PDF non permite cambialo
+Rellenar «{}»	Encher «{}»
+Un PDF con contraseña no se puede rellenar todavía	Un PDF con contrasinal aínda non se pode encher
+el archivo ha cambiado mientras se rellenaba	o ficheiro cambiou mentres se enchía
+«{}» admite {} caracteres como mucho	«{}» admite {} caracteres como máximo
+* Hay que rellenarlo	* Obrigatorio
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Este formulario calcula ou revisa algúns campos con scripts, que RustyOffice non executa: comproba ti eses valores.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Ten campos que non se poden encher aquí: quedan como están.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Ten tamén un formulario XFA, que se quita ao gardar porque quedaría cos valores de antes.
 menú::Hoja	Folla
 menú::Columnas	Columnas
 menú::Conector	Conector
@@ -3777,6 +3808,24 @@ Series con opciones…	Series con opcións…
 Tipo de conector	Tipo de conector
 Insertar tabla	Inserir táboa
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	A fórmula depende da súa propia cela (referencia circular) e non se pode calcular
+el nombre de esa plantilla no se puede guardar	o nome dese modelo non se pode gardar
+Todos los documentos abiertos	Todos os documentos abertos
+Empieza en blanco: no se ha podido usar su plantilla ({})	Comeza en branco: non se puido usar o seu modelo ({})
+En blanco	En branco
+Los nuevos empiezan con	Os novos comezan con
+es de otra aplicación	é doutra aplicación
+A su tamaño	Ao seu tamaño
+Cartel	Cartel
+Marcas de corte	Marcas de corte
+Solape	Solapamento
+{} hojas a lo ancho	{} follas de largo
+Palabras añadidas…	Palabras engadidas…
+No has añadido ninguna palabra.	Non engadiches ningunha palabra.
+Palabras añadidas	Palabras engadidas
+Quitada: {}	Quitada: {}
+Quitar la palabra	Quitar a palabra
+Se añaden con el botón derecho sobre una palabra subrayada.	Engádense co botón dereito sobre unha palabra subliñada.
+Se dan por buenas en todos los idiomas	Danse por boas en todos os idiomas
 Datos del gráfico	Datos da gráfica
 Los datos del gráfico están en la hoja «{}»	Os datos da gráfica están na folla «{}»
 el gráfico copiado no se entiende	non se pode ler a gráfica copiada
@@ -3797,3 +3846,34 @@ Vacío: el último	Baleiro: o último
 Horas	Horas
 Minutos	Minutos
 Segundos	Segundos
+Insertar páginas de un archivo…	Inserir páxinas dun ficheiro…
+Insertar páginas de un archivo	Inserir páxinas dun ficheiro
+Insertar páginas	Inserir páxinas
+Dibujos y PDF	Debuxos e PDF
+Ese archivo no tiene páginas	Ese ficheiro non ten páxinas
+Elige alguna página	Escolla algunha páxina
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	O ficheiro xa está lido, pero hai outra cousa aberta: volva pedir as súas páxinas
+Leyendo el archivo…	Lendo o ficheiro…
+Espera a que acabe de guardarse el formulario	Agarde a que remate de gardarse o formulario
+El formulario de «{}» se está guardando	O formulario de «{}» estase gardando
+Si se cierra ahora, se pierde lo que has rellenado.	Se se pecha agora, pérdese o que encheu.
+Se cerrará cuando acabe de guardarse el formulario	Pecharase cando remate de gardarse o formulario
+El formulario no se ha guardado	O formulario non se gardou
+Ordenar el campo…	Ordenar o campo…
+% de la columna	% da columna
+% de la fila	% da fila
+% del total	% do total
+Cuántos	Cantos
+El valor	O valor
+Escribe cuántos elementos quieres, de 1 en adelante	Escribe cantos elementos queres, de 1 en diante
+Los mayores	Os maiores
+Los menores	Os menores
+Mostrar como	Amosar como
+Opciones del valor	Opcións do valor
+Ordenar por	Ordenar por
+Ordenar un campo	Ordenar un campo
+Pon antes el campo en las filas o en las columnas	Pon antes o campo nas filas ou nas columnas
+Según	Segundo
+Su nombre	O seu nome
+Un campo ya se llama así: elige otro título	Un campo xa se chama así: escolle outro título
+Vacío: el de siempre	Baleiro: o de sempre

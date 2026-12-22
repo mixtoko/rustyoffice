@@ -20,6 +20,7 @@ mod measures;
 mod preferences;
 mod recover;
 mod imposition;
+mod poster;
 mod sheets;
 mod dialog;
 mod outline;
@@ -68,6 +69,7 @@ mod compare;
 #[cfg(test)]
 mod compare_tests;
 /// Find options and results, and the other tools every app shares.
+mod tabs;
 mod tools;
 mod calc_tools;
 mod calc_cells;
@@ -163,6 +165,10 @@ pub enum Event {
     Access(crate::a11y::Request),
     /// Digital signatures checked, a certificate chosen or a document signed (`ui::signing`).
     Signatures(u64, signing::Message),
+    /// The form of a PDF, read or filled in (`ui::impress::pdf_form`).
+    PdfForm(u64, impress::pdf_form::Message),
+    /// A file to take pages from has been read: its name and what it has.
+    Pages(u64, String, Box<Result<(::presentation::edit::Editor, Vec<String>), String>>),
 }
 pub type EventSender = Arc<dyn Fn(Event) + Send + Sync>;
 
@@ -292,6 +298,8 @@ pub struct Tab {
     pdf: bool,
     /// And it is a print job: ending now would cut it short.
     printing: bool,
+    /// Its form (a PDF) is being saved, or could not be and has something typed.
+    filling: impress::pdf_form::Filling,
     /// Document properties once edited (the engines do not keep them), and whether that
     /// edit is still unsaved.
     props: Option<Box<(ooxml::properties::Properties, bool)>>,
@@ -360,6 +368,8 @@ enum Action {
     FormatMenu,
     /// The ones of the format bar that do not fit.
     HiddenButtons,
+    /// The list of the open documents, when their tabs do not fit.
+    TabList,
     CloseMenu,
     /// An entry of a menu with nothing to do it on.
     MenuOff,
@@ -462,6 +472,8 @@ enum Action {
     /// Passwords of protected files.
     Password(password::Op),
     Signing(signing::Op),
+    /// Fill in the form of the PDF.
+    PdfForm,
     WriterLayout(writer_layout::Am),
     Help(help::Ay),
     /// RustyCalc's Data menu and its panels.
@@ -563,6 +575,7 @@ pub struct App {
     prompt: Option<file::Prompt>,
     following: After,
     help: Option<(&'static str, f32, f32)>,
+    tab_bar: tabs::Tabs,
     /// Where the last one was painted.
     #[cfg(test)]
     help_box: Option<Rect>,
@@ -786,6 +799,7 @@ impl App {
             prompt: None,
             following: After::Nothing,
             help: None,
+            tab_bar: Default::default(),
             #[cfg(test)]
             help_box: None,
             help_keys: "",
@@ -878,6 +892,7 @@ impl App {
             cell: None,
             pdf: false,
             printing: false,
+            filling: Default::default(),
             props: None,
             password: None,
             modify: Default::default(),
@@ -911,6 +926,10 @@ impl App {
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && !p.path.as_os_str().is_empty()) else { return };
         if p.printing {
             p.note = Some("Espera a que acabe de imprimirse".into());
+            return;
+        }
+        if p.filling.is_busy() {
+            p.note = Some("Espera a que acabe de guardarse el formulario".into());
             return;
         }
         // Whatever is being converted belongs to the previous version.
@@ -1032,6 +1051,7 @@ impl App {
                     v.build_graph = true;
                 }
                 self.modify_ready(i);
+                self.offer_form(i);
                 crate::recent::record(&self.tabs[i].path);
                 if self.query.is_some() && i == self.current {
                     self.find_again();
@@ -1095,6 +1115,8 @@ impl App {
             Event::Media(id, r) => self.slides_media(id, r),
             Event::Files(id, w, r) => self.slides_files(id, w, r),
             Event::Signatures(id, m) => return self.signing_event(id, m),
+            Event::PdfForm(id, m) => return self.pdf_form_event(id, m),
+            Event::Pages(id, name, r) => self.pages_read(id, name, *r),
             Event::Found(n, r) => {
                 if n == self.search_seq && self.searching.take().is_some() {
                     if let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -1166,6 +1188,7 @@ impl App {
             Some(View::Sheet(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
             Some(View::Word(v)) => {
                 v.marks = self.writer_layout.marks();
+                v.cell_edges = self.writer_layout.cell_edges();
                 v.paint(&mut l, &mut self.painter, area, e, t)
             }
             Some(View::Slides(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
@@ -1339,32 +1362,7 @@ impl App {
     fn top(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
         o.push(Command::Rect { x: 0., y: 0., w: aw, h: TAB_HEIGHT, color: t.background });
         o.push(Command::Rect { x: 0., y: TAB_HEIGHT, w: aw, h: BAR_HEIGHT, color: t.bar });
-        let n = self.tabs.len().max(1) as f32;
-        let w = ((aw - 8.) / n).min(230.);
-        for i in 0..self.tabs.len() {
-            let x = 4. + i as f32 * w;
-            let c = [x, 4., w - 2., TAB_HEIGHT - 4.];
-            let over = inside(c, self.mouse.0, self.mouse.1);
-            if i == self.current || over {
-                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if i == self.current { t.bar } else { t.over } });
-            }
-            if i == self.current {
-                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: 2., color: t.accent });
-            }
-            self.areas.push((c, Action::Tab(i)));
-            let p = &self.tabs[i];
-            let s = format!("{}{}", if p.is_modified() { "• " } else { "" }, p.title);
-            let closing = w > 70.;
-            self.raw_clipped(o, &s, x + 10., 4. + c[3] / 2., w - if closing { 40. } else { 14. }, SIZE, t.text);
-            if closing {
-                let q = [x + w - 26., 9., 20., 20.];
-                if inside(q, self.mouse.0, self.mouse.1) {
-                    o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
-                }
-                Self::cross(o, q[0] + 10., q[1] + 10., 4., t.muted);
-                self.areas.push((q, Action::Close(i)));
-            }
-        }
+        self.paint_tabs(o, aw, t);
         let y = TAB_HEIGHT + 4.;
         let h = BAR_HEIGHT - 8.;
         self.paint_menu_bar(o, aw, y, h, t);
@@ -1905,6 +1903,7 @@ impl App {
             Action::Lists(o) => self.lists_op(o),
             Action::Keys(o) => return self.keys_op(o),
             Action::Tab(i) => self.choose(i),
+            Action::TabList => self.list_tabs(),
             Action::Close(i) => self.request_close(i),
             Action::CloseCurrent => self.request_close(self.current),
             Action::Open => return Some(WindowCommand::Dialog),
@@ -1945,6 +1944,7 @@ impl App {
             Action::Common(o) => return self.common_op(o),
             Action::Password(o) => return self.password_action(o),
             Action::Signing(o) => return self.signing_action(o),
+            Action::PdfForm => self.open_pdf_form(),
             Action::WriterLayout(m) => return self.writer_layout_cmd(m),
             Action::Help(a) => return self.help_cmd(a),
             Action::Complete(i) => {
@@ -2543,7 +2543,7 @@ impl App {
             return;
         }
         let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (if self.sheet_rtl() { -dx } else { dx }, dy) };
-        if self.mouse.1 < TAB_HEIGHT && self.tabs.len() > 1 {
+        if self.tabs_wheel(if dy == 0. { dx } else { dy }) {
             return;
         }
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -2979,14 +2979,14 @@ mod tests {
             self.app.handle_event(e);
         }
         /// Handles events until one that `f` picks has been handled: other threads (layout,
-        /// spelling) may send theirs first.
-        pub fn wait_for(&mut self, f: impl Fn(&Event) -> bool) {
+        /// spelling) may send theirs first. What it asks of the window.
+        pub fn wait_for(&mut self, f: impl Fn(&Event) -> bool) -> Option<WindowCommand> {
             loop {
                 let e = self.rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
                 let done = f(&e);
-                self.app.handle_event(e);
+                let c = self.app.handle_event(e);
                 if done {
-                    return;
+                    return c;
                 }
             }
         }

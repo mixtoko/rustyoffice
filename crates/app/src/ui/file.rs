@@ -43,10 +43,13 @@ pub(super) fn suggestion(p: &Tab) -> (String, Option<PathBuf>) {
 impl App {
     pub fn new_workbook(&mut self) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Libro {}", n))).unwrap_or(1);
+        self.begin(crate::templates::Kind::Calc, trf!("Libro {}", n), App::blank_workbook);
+    }
+    fn blank_workbook(&mut self, title: String) {
         let mut q = crate::templates::blank_workbook(&crate::settings::current());
         let l = Workbook::from_package(&mut q, &mut |_| {});
         let (Ok(l), Ok(e)) = (l, Editor::from_package(q)) else { return };
-        self.add_tab(trf!("Libro {}", n), View::Sheet(Box::new(SheetView::fresh(l))));
+        self.add_tab(title, View::Sheet(Box::new(SheetView::fresh(l))));
         if let Some(p) = self.tabs.last_mut() {
             p.editor = Some(e);
         }
@@ -72,6 +75,7 @@ impl App {
             cell: None,
             pdf: false,
             printing: false,
+            filling: Default::default(),
             props: None,
             password: None,
             modify: Default::default(),

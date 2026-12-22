@@ -30,6 +30,9 @@ pub struct Data {
     /// Number format of its own, by the `numFmtId` the file has.
     pub format: Option<u32>,
 }
+impl Show {
+    pub const ALL: [Show; 4] = [Show::Plain, Show::OfTotal, Show::OfRow, Show::OfColumn];
+}
 impl Data {
     pub fn new(field: usize, function: Function) -> Data {
         Data { field, function, show: Show::Plain, name: None, format: None }
@@ -86,11 +89,12 @@ impl Definition {
         });
         self.top.retain(|_, t| to(t.by).map(|b| t.by = b).is_some());
     }
-    /// What it sorts and chooses by is there.
+    /// What it sorts and chooses is on an axis, and what by is there.
     pub(crate) fn drop_lost_values(&mut self) {
         let n = self.values.len();
-        self.order.retain(|_, o| o.by.is_none_or(|b| b < n) && *o != Order { descending: false, by: None });
-        self.top.retain(|_, t| t.by < n);
+        let on = |f: &usize| self.rows.contains(f) || self.columns.contains(f);
+        self.order.retain(|f, o| on(f) && o.by.is_none_or(|b| b < n) && *o != Order { descending: false, by: None });
+        self.top.retain(|f, t| on(f) && t.by < n);
     }
 }
 

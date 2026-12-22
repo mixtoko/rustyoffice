@@ -51,6 +51,9 @@ fn emu(v: f32) -> i64 {
     (v * 12700.).round() as i64
 }
 
+/// The threads of the comments, whose type is not among the usual ones.
+const EXTENDED: &str = "commentsExtended";
+
 #[derive(Default)]
 struct Rels {
     v: Vec<(String, String, String, bool)>,
@@ -65,6 +68,10 @@ impl Rels {
     fn xml(&self) -> String {
         let mut o = format!("{X}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
         for (id, t, d, ext) in &self.v {
+            if t == EXTENDED {
+                let _ = write!(o, "<Relationship Id=\"{id}\" Type=\"http://schemas.microsoft.com/office/2011/relationships/{t}\" Target=\"{d}\"/>");
+                continue;
+            }
             let _ = write!(o, "<Relationship Id=\"{id}\" Type=\"{R}/{t}\" Target=\"{}\"{}/>", xml_escape(d), if *ext { " TargetMode=\"External\"" } else { "" });
         }
         o + "</Relationships>"
@@ -210,12 +217,26 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     if !d.comments.is_empty() {
         let mut c = format!("{X}<w:comments {NAMESPACES}>");
         let mut crels = Rels::default();
+        let mut threads = String::new();
+        let extended = d.comments.iter().any(|k| k.done || k.parent.is_some());
         for (i, k) in d.comments.iter().enumerate() {
             let _ = write!(c, "<w:comment w:id=\"{i}\" w:author=\"{}\" w:date=\"{}\" w:initials=\"{}\">", xml_escape(&k.author), xml_escape(&date(&k.date)), xml_escape(&k.initials));
             let mut b = String::new();
             e.blocks(&k.blocks, &mut b, &mut crels);
             if b.is_empty() {
                 b.push_str("<w:p/>");
+            }
+            if extended {
+                // A comment is known by its last paragraph.
+                if !b.ends_with("</w:p>") && !b.ends_with("<w:p/>") {
+                    b.push_str("<w:p/>");
+                }
+                let last = ["<w:p>", "<w:p/>", "<w:p "].iter().filter_map(|x| b.rfind(x)).max();
+                if let Some(at) = last {
+                    b.insert_str(at + 4, &format!(" w14:paraId=\"{:08X}\"", i + 1));
+                    let parent = d.thread(i).map_or(String::new(), |p| format!(" w15:paraIdParent=\"{:08X}\"", p + 1));
+                    let _ = write!(threads, "<w15:commentEx w15:paraId=\"{:08X}\"{parent} w15:done=\"{}\"/>", i + 1, k.done as u8);
+                }
             }
             c.push_str(&b);
             c.push_str("</w:comment>");
@@ -227,6 +248,12 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             parts.push(("word/_rels/comments.xml.rels".into(), crels.xml().into_bytes()));
         }
         overlay("comments.xml", &format!("{T}.comments+xml"), &mut kinds);
+        if extended {
+            rels.set(EXTENDED, "commentsExtended.xml", false);
+            let x = format!("{X}<w15:commentsEx xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\">{threads}</w15:commentsEx>");
+            parts.push(("word/commentsExtended.xml".into(), x.into_bytes()));
+            overlay("commentsExtended.xml", &format!("{T}.commentsExtended+xml"), &mut kinds);
+        }
     }
     for (name, xml, r) in std::mem::take(&mut e.parts) {
         let kind = if name.starts_with("header") { "header" } else { "footer" };
@@ -241,7 +268,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         rels.set("customXml", "../customXml/item1.xml", false);
         let mut r = Rels::default();
         r.set("customXmlProps", "itemProps1.xml", false);
-        parts.push(("customXml/item1.xml".into(), bib::sources_xml(&d.sources, if d.numbered_citations { bib::Style::Ieee } else { bib::Style::Apa }).into_bytes()));
+        let own = if d.numbered_citations { bib::Style::Ieee } else { bib::Style::Apa };
+        let sources = d.foreign_citations.as_ref().map_or_else(|| bib::sources_xml(&d.sources, own), |f| bib::foreign_sources_xml(&d.sources, f));
+        parts.push(("customXml/item1.xml".into(), sources.into_bytes()));
         parts.push(("customXml/itemProps1.xml".into(), bib::properties_xml().into_bytes()));
         parts.push(("customXml/_rels/item1.xml.rels".into(), r.xml().into_bytes()));
         let _ = write!(kinds, "<Override PartName=\"/customXml/itemProps1.xml\" ContentType=\"{}\"/>", bib::PROPERTIES_TYPE);

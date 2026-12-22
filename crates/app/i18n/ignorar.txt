@@ -224,6 +224,7 @@ heading 2
 ☐ Urgente     ☐ Para revisar     ☐ Responder     ☐ Para su información
 echo 'no system default destination'
 Caladea
+Liberation Mono
 Liberation Sans
 Liberation Serif
 al menos

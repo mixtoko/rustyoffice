@@ -1,8 +1,8 @@
 //! Pivot tables inside the workbook: create, refresh, change, collapse and remove.
 //! They are saved like Excel's, with their cache marked to be recalculated on opening.
-use crate::pivot::{compute, fields, Calc, Definition, Function, Item, Mark};
+use crate::pivot::{compute, fields, Calc, Definition, Item, Mark};
 #[cfg(test)]
-use crate::pivot::Data;
+use crate::pivot::{Data, Function};
 use crate::edit::{err, Content, Editor, R};
 use crate::structure::{remove_part, WORKBOOK};
 use crate::dump::insert;
@@ -206,6 +206,9 @@ impl Editor {
         if self.is_csv() {
             return Err("Guarda antes el CSV como Excel para hacer tablas dinámicas".into());
         }
+        let mut d = d.clone();
+        d.drop_lost_values();
+        let d = &d;
         check(l, d)?;
         let calc = compute(l, d)?;
         let focus = match target {
@@ -314,6 +317,9 @@ impl Editor {
     /// formats of this one count its items by their place, and gets only the items it lacked.
     pub(crate) fn write_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize, d: &Definition, extra: &[usize]) -> R<()> {
         let g = self.saved(l, sheet, k)?;
+        let mut d = d.clone();
+        d.drop_lost_values();
+        let d = &d;
         check(l, d)?;
         let mut calc = compute(l, d)?;
         let mut sliced = self.sliced(l, &g.part, d);

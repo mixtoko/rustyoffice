@@ -344,6 +344,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(slicers());
     v.extend(timeline());
     v.extend(pivot_groups());
+    v.extend(pivot_values());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
     v
 }
@@ -580,6 +581,26 @@ fn pivot_groups() -> Vec<Vec<u8>> {
     (by_hand.rows, by_hand.columns) = (vec![3, 0], vec![]);
     let _ = e.create_pivot(&mut l, &by_hand, Target::NewSheet);
     e.bytes(&l).into_iter().collect()
+}
+
+/// Values as parts of others, sorted by them and only the biggest ones.
+fn pivot_values() -> Vec<Vec<u8>> {
+    use spreadsheet::pivot::{self, Data, Function, Order, Show, Top};
+    use spreadsheet::{edit::Editor, Range, Target, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let t = [["Zona", "Fruta", "Uds"], ["Sur", "Uva", "3"], ["Norte", "Kiwi", "1"], ["Oeste", "Uva", "14"], ["Sur", "Kiwi", "=1/0"]];
+    let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
+    let mut d = pivot::Definition::fresh(0, Range { f0: 0, c0: 0, f1: 4, c1: 2 });
+    (d.rows, d.columns) = (vec![0], vec![1]);
+    d.values = [Show::Plain, Show::OfTotal, Show::OfRow, Show::OfColumn].map(|show| Data { show, ..Data::new(2, Function::Sum) }).into();
+    d.order = [(0, Order { descending: true, by: Some(0) }), (1, Order { descending: true, by: None })].into();
+    d.top = [(0, Top { count: 2, smallest: false, by: 1 }), (1, Top { count: 1, smallest: true, by: 0 })].into();
+    let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5));
+    let Ok(xlsx) = e.bytes(&l) else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).map(|o| o.bytes);
+    ods.into_iter().chain([xlsx]).collect()
 }
 
 /// A pivot table filtered by the timeline of its dates, and a slicer with a style of its own.

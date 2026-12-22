@@ -30,7 +30,9 @@ for x in aff dic; do [ -f "$D/en_US.$x" ] && cp "$D/en_US.$x" "$T/dic/"; done
 cap() {
   env -u WAYLAND_DISPLAY -u DISPLAY HOME="$T/home" RUSTYOFFICE_LANG=en LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 \
     RUSTYOFFICE_DICTIONARIES="$T/dic" XDG_CONFIG_HOME="$T/config" XDG_STATE_HOME="$T/state" XDG_CACHE_HOME="$T/cache" \
-    XDG_DATA_HOME="$T/data" timeout 60 "$B" --screenshot "$@" >/dev/null
+    XDG_DATA_HOME="$T/data" timeout 60 "$B" --screenshot "$@" >"$T/said" 2>&1 || { cat "$T/said"; return 1; }
+  # A step of the script whose button is no longer there.
+  if grep "nothing is called" "$T/said" | cut -c1-200; then return 1; fi
 }
 DOC=$T/home/Documents
 SIZE=(--size 1600x1000)
@@ -45,11 +47,11 @@ for theme in "" --dark; do
 done
 # Double-click on the first equation opens the equation editor.
 cap "$DOC/report.docx" "$OUT/writer-equation.png" --component rustywriter "${SIZE[@]}" --scroll 1000 --script 'd:690,650'
-# Data > Conditional Formatting.
-cap "$DOC/budget.xlsx" "$OUT/calc-conditional.png" --component rustycalc "${SIZE[@]}" --script 'c:430,330|n:Format|n:Conditional Formatting'
-# Data > Pivot Table on the Orders sheet: Channel as filter, Region in columns, Product in rows, Revenue summed.
+# Format > Conditional Formatting.
+cap "$DOC/budget.xlsx" "$OUT/calc-conditional.png" --component rustycalc "${SIZE[@]}" --script 'c:430,330|n:Format|n:Conditional Formatting…'
+# Insert > Pivot Table on the Orders sheet: Channel as filter, Region in columns, Product in rows, Revenue summed.
 cap "$DOC/budget.xlsx" "$OUT/calc-pivot.png" --component rustycalc "${SIZE[@]}" --sheet 2 \
-  --script 'c:60,180|n:Insert|n:Pivot Table|c:510,291|k:3|c:510,269|k:2|c:510,357|k:4|c:510,313|k:1'
+  --script 'c:60,180|n:Insert|n:Pivot Table…|c:510,291|k:3|c:510,269|k:2|c:510,357|k:4|c:510,313|k:1'
 # Presenter console: start the show, go to slide 3, switch to the console (C).
 cap "$DOC/pitch.pptx" "$OUT/impress-presenter.png" --component rustyimpress "${SIZE[@]}" --script 'k:F5|k:Right|k:Right|k:c'
 

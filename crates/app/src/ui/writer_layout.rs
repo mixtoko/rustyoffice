@@ -71,6 +71,7 @@ pub(super) enum Am {
     RulerTab,
     /// Shows or hides spaces, tabs and ends of paragraph.
     Marks,
+    CellEdges,
     Navigator,
     Styles,
     // Styles panel.
@@ -202,15 +203,26 @@ pub(super) struct WriterLayout {
     column: Option<tables::Column>,
     /// Formatting marks are shown; `None` until a document is seen.
     marks: Option<bool>,
+    /// The edges of the cells without lines are hinted.
+    cell_edges: Option<bool>,
     /// Tab and picture that a file being asked for will replace, or be written to.
     replacing: Option<(u64, u32)>,
     saving: Option<(u64, u32)>,
     pub(super) ruler: ruler::Ruler,
 }
 const MARKS_KEY: &str = "marcas_de_formato";
+const EDGES_KEY: &str = "limites_de_las_tablas";
 impl WriterLayout {
     pub(super) fn marks(&mut self) -> bool {
         *self.marks.get_or_insert_with(|| crate::settings::current().value(MARKS_KEY) == Some("si"))
+    }
+    pub(super) fn cell_edges(&mut self) -> bool {
+        *self.cell_edges.get_or_insert_with(|| crate::settings::current().value(EDGES_KEY) != Some("no"))
+    }
+    fn toggle_cell_edges(&mut self) {
+        let on = !self.cell_edges();
+        self.cell_edges = Some(on);
+        let _ = crate::settings::change(|a| a.set(EDGES_KEY, if on { "si" } else { "no" }));
     }
     /// One of the panels on the right is open; there is only room for one.
     fn right_panel(&self) -> bool {
@@ -310,7 +322,7 @@ impl App {
                 let c = self.areas.iter().find(|z| z.1 == Action::WriterLayout(Am::ViewMenu)).map(|z| z.0).unwrap_or([self.menu_pos.0, self.menu_pos.1, 0., 0.]);
                 self.menu_pos = (c[0], c[1] + c[3] + 1.);
                 let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
-                let mut v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
+                let mut v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.cell_edges(), "Límites de las tablas"), "", Action::WriterLayout(Am::CellEdges)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
                 v.extend(self.view_tools());
                 v.push(rule());
                 v.extend(self.view_options());
@@ -319,6 +331,7 @@ impl App {
             Am::Navigator => self.toggle_nav(),
             Am::Styles => self.toggle_styles(),
             Am::Marks => self.writer_layout.toggle_marks(),
+            Am::CellEdges => self.writer_layout.toggle_cell_edges(),
             Am::Rulers => self.writer_layout.ruler.toggle(),
             Am::Ruler(vertical) => self.ruler_press(vertical),
             Am::RulerTab => self.writer_layout.ruler.next_kind(),

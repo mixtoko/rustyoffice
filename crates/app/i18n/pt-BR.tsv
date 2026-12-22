@@ -1032,6 +1032,16 @@ Diseños de diapositiva…	Designs de slide…
 Diseños de diapositiva	Designs de slide
 Banda	Faixa
 En todas las secciones del documento	Em todas as seções do documento
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Desfaça as alterações antes de preencher o formulário: ele é salvo no PDF como está
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	O PDF está assinado e as assinaturas podem deixar de ser válidas. Salve outra vez para alterá-lo mesmo assim.
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	O arquivo mudou: abra-o novamente antes de preenchê-lo
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Este PDF é um formulário: preencha-o em Arquivo > Preencher o formulário do PDF…
+Formulario guardado en el PDF	Formulário salvo no PDF
+Guardando el formulario…	Salvando o formulário…
+Guardar en el PDF	Salvar no PDF
+Un PDF con contraseña no se puede rellenar todavía	Um PDF com senha ainda não pode ser preenchido
+el archivo ha cambiado mientras se rellenaba	o arquivo mudou enquanto era preenchido
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Tem também um formulário XFA, que é removido ao salvar porque ficaria com os valores anteriores.
 menú::Hoja	Planilha
 Agrupar y esquema	Agrupar e estrutura de tópicos
 Aumentar la sangría	Aumentar recuo
@@ -1046,6 +1056,24 @@ Ajustes de la escala de tiempo	Configurações da Linha do Tempo
 Estilo nuevo con el color	Novo estilo com a cor
 Insertar escala de tiempo	Inserir Linha do Tempo
 OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	O OpenDocument não tem segmentações de dados nem linhas do tempo: o filtro é salvo, os botões não
+el nombre de esa plantilla no se puede guardar	o nome desse modelo não pode ser salvo
+Todos los documentos abiertos	Todos os documentos abertos
+Empieza en blanco: no se ha podido usar su plantilla ({})	Começa em branco: não foi possível usar o modelo ({})
+En blanco	Em branco
+Los nuevos empiezan con	Os novos começam com
+es de otra aplicación	é de outro aplicativo
+A su tamaño	No tamanho original
+Cartel	Cartaz
+Marcas de corte	Marcas de corte
+Solape	Sobreposição
+{} hojas a lo ancho	{} folhas na largura
+Palabras añadidas…	Palavras adicionadas…
+No has añadido ninguna palabra.	Você não adicionou nenhuma palavra.
+Palabras añadidas	Palavras adicionadas
+Quitada: {}	Removida: {}
+Quitar la palabra	Remover palavra
+Se añaden con el botón derecho sobre una palabra subrayada.	Clique com o botão direito em uma palavra sublinhada para adicioná-la.
+Se dan por buenas en todos los idiomas	Aceitas em todos os idiomas
 Datos del gráfico	Dados do gráfico
 Los datos del gráfico están en la hoja «{}»	Os dados do gráfico estão na planilha “{}”
 el gráfico copiado no se entiende	não é possível ler o gráfico copiado
@@ -1066,3 +1094,31 @@ Vacío: el último	Vazio: o último
 Horas	Horas
 Minutos	Minutos
 Segundos	Segundos
+Insertar páginas de un archivo…	Inserir páginas de um arquivo…
+Insertar páginas de un archivo	Inserir páginas de um arquivo
+Ese archivo no tiene páginas	Esse arquivo não tem páginas
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	O arquivo já foi lido, mas há outra coisa aberta: peça as páginas novamente
+Leyendo el archivo…	Lendo o arquivo…
+Espera a que acabe de guardarse el formulario	Aguarde até o formulário ser salvo
+El formulario de «{}» se está guardando	O formulário de “{}” está sendo salvo
+Si se cierra ahora, se pierde lo que has rellenado.	Se fechar agora, você perde o que preencheu.
+Se cerrará cuando acabe de guardarse el formulario	Será fechado quando o formulário for salvo
+El formulario no se ha guardado	O formulário não foi salvo
+Ordenar el campo…	Classificar o campo…
+% de la columna	% da coluna
+% de la fila	% da linha
+% del total	% do total
+Cuántos	Quantos
+El valor	O valor
+Escribe cuántos elementos quieres, de 1 en adelante	Digite quantos itens você quer, 1 ou mais
+Los mayores	Os maiores
+Los menores	Os menores
+Mostrar como	Mostrar como
+Opciones del valor	Opções do valor
+Ordenar por	Classificar por
+Ordenar un campo	Classificar um campo
+Pon antes el campo en las filas o en las columnas	Coloque antes o campo nas linhas ou nas colunas
+Según	De acordo com
+Su nombre	Seu nome
+Un campo ya se llama así: elige otro título	Já existe um campo com esse nome: escolha outro título
+Vacío: el de siempre	Vazio: o de sempre

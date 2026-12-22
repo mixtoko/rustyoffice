@@ -987,6 +987,13 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	alcun
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	il PDF ha troppe annotazioni: alcune sono state escluse
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	il PDF ha un modulo XFA, che non è compreso: si vede ciò che contiene per gli altri programmi
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	i file, i suoni, i video e gli oggetti 3D allegati alle pagine del PDF non vengono conservati
+los enlaces del PDF no se conservan	i collegamenti del PDF non vengono conservati
+el formulario no queda como se ha rellenado	il modulo non risulta come è stato compilato
+ese valor no es para ese campo	quel valore non è adatto a quel campo
+no hay letras para escribir ese texto en el formulario	non ci sono caratteri per scrivere quel testo nel modulo
+quien firmó el PDF no permite cambiarlo	chi ha firmato il PDF non permette di modificarlo
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	un campo del modulo non è compreso del tutto e non si può modificare senza perdere qualcosa
+un formulario cifrado no se puede rellenar todavía	un modulo cifrato non può ancora essere compilato
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Le sequenze temporali richiedono una cartella che conti le date dal 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Una sequenza temporale richiede un campo che contenga solo date
 Todos los periodos	Tutti i periodi
@@ -1004,3 +1011,10 @@ Un campo agrupado no tiene ninguna fecha ni número	Un campo raggruppato non ha 
 Un campo agrupado por fechas tiene números que no son fechas	Un campo raggruppato per date ha numeri che non sono date
 Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Un campo raggruppato ha testi o errori tra le sue date o i suoi numeri: correggili o separalo
 tiene unos grupos que no se entienden	ha dei gruppi che non si capiscono
+no se ha podido leer el diccionario personal	non è stato possibile leggere il dizionario personale
+el diccionario personal está lleno	il dizionario personale è pieno
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	mostra i valori come differenze, totali parziali o percentuali di un altro elemento
+se ordena por los valores de una sola columna	è ordinata per i valori di una sola colonna
+se ordena por un valor que no tiene	è ordinata per un valore che non ha
+tiene un valor de un campo que no existe	ha un valore di un campo che non esiste
+usa una función que no se conoce aquí	usa una funzione che qui non si conosce

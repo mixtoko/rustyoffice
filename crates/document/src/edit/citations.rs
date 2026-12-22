@@ -39,7 +39,16 @@ impl Editor {
     }
     pub fn citation_style(&mut self) -> CitationStyle {
         let Some(i) = self.sources_part() else { return Default::default() };
-        CitationStyle::read(&self.others[i].tree.root.attr("StyleName").unwrap_or_default())
+        CitationStyle::read(&self.others[i].tree.root.attr("StyleName").unwrap_or_default()).unwrap_or_default()
+    }
+    /// The name of the style of the document when it is not one written here, such as MLA. Its
+    /// citations and its bibliography are left as they are.
+    pub fn foreign_citation_style(&mut self) -> Option<String> {
+        let i = self.sources_part()?;
+        let root = &self.others[i].tree.root;
+        let (name, sheet) = bib::foreign_style(root.attr("StyleName").as_deref(), root.attr("SelectedStyle").as_deref())?;
+        let stem = |s: &str| s.rsplit(['\\', '/']).next().unwrap_or("").trim_end_matches(".xsl").trim_end_matches(".XSL").to_string();
+        Some(if name.is_empty() { stem(&sheet) } else { name })
     }
     /// Adds a source, or changes the one with that tag.
     pub fn set_source(&mut self, sel: Selection, s: &Source) -> R<Selection> {
@@ -85,7 +94,7 @@ impl Editor {
         self.as_one(|e| {
             let s = e.step(sel, false, |e| {
                 let mut root = e.others[k].tree.root.childless();
-                if root.attr("StyleName").is_some_and(|n| CitationStyle::read(&n) == style) {
+                if root.attr("StyleName").is_some_and(|n| CitationStyle::read(&n) == Some(style)) {
                     return Ok(sel);
                 }
                 let (name, version, sheet) = style.word();
@@ -106,10 +115,17 @@ impl Editor {
             return Err("elige una fuente".into());
         }
         let instr = bib::citation_instruction(c);
+        let foreign = self.foreign_citation_style().is_some();
         self.as_one(|e| {
             // Apart from the word it goes after.
             let glued = sel.0 == sel.1 && e.logical(sel.1.p).get(..sel.1.i as usize).and_then(|t| t.chars().last()).is_some_and(|c| c.is_alphanumeric() || ".,;:!?…)]»”’%".contains(c));
             let sel = if glued { e.write(sel, " ", &[])? } else { sel };
+            if foreign {
+                // Only this one is written; those there are keep their text.
+                let (sources, _, style, lang) = e.listed(&[]);
+                let find = |t: &str| sources.iter().find(|s| s.tag == t).cloned();
+                return e.insert_field_xml(sel, &instr, &bib::cite(c, &find, &|_| 0, style, &lang));
+            }
             // Its text comes with the rest: the numbers of the others may move.
             let s = e.insert_field_xml(sel, &instr, "?")?;
             let before = e.len(s.1.p);
@@ -129,6 +145,9 @@ impl Editor {
     }
     /// Works out the citations and the bibliography again. How many fields changed.
     pub fn update_citations(&mut self, sel: Selection) -> R<(Selection, usize)> {
+        if self.foreign_citation_style().is_some() {
+            return Ok((sel, 0));
+        }
         let mut cited: Vec<(u32, Vec<String>)> = vec![];
         for x in self.body_elems() {
             let tags: Vec<String> = fields(x).iter().filter_map(|c| bib::parse_citation(&instruction(x, c))).flat_map(|c| c.items.into_iter().map(|i| i.0)).collect();
@@ -229,10 +248,12 @@ impl Editor {
         let titled = above.and_then(|p| self.paragraph(p)).is_some_and(|p| !p.text().trim().is_empty() && (p.prop.outline.is_some_and(|n| n < 9) || p.text().trim().to_lowercase() == title.trim().to_lowercase()));
         let title = if titled { "" } else { title };
         let title: String = title.chars().filter(|c| !c.is_control()).take(200).collect();
+        // With a style that is not written here nothing updates it later: it is written now.
+        let (sources, order, style, lang) = if self.foreign_citation_style().is_some() { self.listed(&[]) } else { Default::default() };
         self.as_one(|e| {
             let s = e.step(sel, false, |e| {
                 let mut v = e.title_paragraphs(&title, vec![], 28);
-                v.extend(e.bibliography_paragraphs(&[], &[], Default::default(), ""));
+                v.extend(e.bibliography_paragraphs(&sources, &order, style, &lang));
                 let x = e.index_control("Bibliographies", v);
                 Ok(e.put_index(sel, body, i, vec![Child::E(x)]))
             })?;

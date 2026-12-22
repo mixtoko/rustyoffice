@@ -7,6 +7,8 @@ use super::model::*;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write;
 
+const INDEX_LINK: &str = " text:style-name=\"Index_20_Link\" text:visited-style-name=\"Index_20_Link\"";
+
 mod shapes;
 
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
@@ -133,7 +135,6 @@ struct OdtWriter<'a> {
     /// Whether each of the sections open is hidden, and the page that waits for what can be seen.
     hidden: Vec<bool>,
     page_after: Option<(String, Option<u32>)>,
-    next_comment: u32,
     /// Page that the next paragraph or table must start, and its first number.
     master_page: Option<(String, Option<u32>)>,
     /// Page or column break left at the end of a paragraph.
@@ -205,7 +206,6 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         section_counts: HashMap::new(),
         hidden: vec![],
         page_after: None,
-        next_comment: 1,
         master_page: None,
         brk: None,
         master_pages: vec![],
@@ -282,6 +282,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     open.iter().for_each(|_| e.close_section(&mut body));
     let mut common_styles = e.common();
+    if body.contains(INDEX_LINK) && !common_styles.contains("style:name=\"Index_20_Link\"") {
+        common_styles.push_str("<style:style style:name=\"Index_20_Link\" style:display-name=\"Index Link\" style:family=\"text\"/>");
+    }
     if d.numbered_citations {
         common_styles.push_str(super::references::NUMBERED);
     }
@@ -310,9 +313,13 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     meta.push_str("</office:meta></office:document-meta>");
     let protect = if d.forms_only { "<config:config-item config:name=\"ProtectForm\" config:type=\"boolean\">true</config:config-item>" } else { "" };
+    // LibreOffice passes over it; opened here again, the citations are still left as they are.
+    let cited = d.foreign_citations.as_ref().filter(|_| !d.sources.is_empty()).map_or(String::new(), |f| {
+        format!("<config:config-item config:name=\"{}\" config:type=\"string\">{}</config:config-item>", super::odt_read::FOREIGN_CITATIONS, xml_escape(&format!("{}|{}", f.0.replace('|', " "), f.1)))
+    });
     let settings = format!(
         "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">{}</config:config-item-set></office:settings></office:document-settings>",
-        settings(d) + protect
+        settings(d) + protect + &cited
     );
     let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>");
     let mut parts: Vec<(String, Vec<u8>)> = vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec())];
@@ -1226,7 +1233,9 @@ impl OdtWriter<'_> {
                 Ins::LinkStart(d) => {
                     open.close(o, "</text:a>");
                     open.add("</text:a>");
-                    let _ = write!(o, "<text:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(d));
+                    // The entries of an index, which LibreOffice would paint blue.
+                    let entry = if d.starts_with("#_Toc") { INDEX_LINK } else { "" };
+                    let _ = write!(o, "<text:a xlink:type=\"simple\" xlink:href=\"{}\"{entry}>", xml_escape(d));
                 }
                 Ins::LinkEnd => {
                     open.close(o, "</text:a>");
@@ -1322,13 +1331,15 @@ impl OdtWriter<'_> {
                 Ins::CommentStart(k) => {
                     let Some(c) = self.d.comments.get(*k) else { continue };
                     let point = matches!(ins.get(i), Some(Ins::CommentEnd(m)) if m == k);
-                    let name = format!("__Annotation__{}", self.next_comment);
-                    self.next_comment += 1;
+                    let name = format!("__Annotation__{}", k + 1);
+                    let _ = write!(o, "<office:annotation office:name=\"{name}\"");
+                    if let Some(p) = self.d.thread(*k) {
+                        let _ = write!(o, " loext:parent-name=\"__Annotation__{}\"", p + 1);
+                    }
+                    o.push_str(if c.done { " loext:resolved=\"true\">" } else { ">" });
                     if point {
                         i += 1;
-                        o.push_str("<office:annotation>");
                     } else {
-                        let _ = write!(o, "<office:annotation office:name=\"{name}\">");
                         self.open_comments.insert(*k, name);
                     }
                     let _ = write!(o, "<dc:creator>{}</dc:creator>", xml_escape(&c.author));

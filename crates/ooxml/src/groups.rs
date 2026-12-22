@@ -7,6 +7,8 @@ use crate::regional::{current, Language};
 
 /// Most groups of a field.
 pub const MAX_GROUPS: usize = 100_000;
+/// Groups that all the fields of a table can have together: each one is a text.
+pub const MAX_IN_ALL: usize = 1 << 20;
 /// Days there are, up to 31 December 9999.
 const LAST_DAY: f64 = 2_958_466.;
 
@@ -186,11 +188,27 @@ fn quarter() -> &'static str {
     }
 }
 
-/// The place of a group of dates by a name that may be of another language.
+/// The months, short and whole, in all the languages, with the place of their group: to look for
+/// many names.
+pub fn months() -> std::collections::HashMap<String, usize> {
+    let mut o = std::collections::HashMap::new();
+    for c in crate::regional::Regional::ALL.iter().map(|r| r.conventions()) {
+        for list in [&c.months_short, &c.months] {
+            for (k, m) in list.iter().enumerate() {
+                let m = m.to_lowercase();
+                let bare = m.trim_end_matches('.');
+                // With its point or without it.
+                o.entry(format!("{bare}.")).or_insert(k + 1);
+                o.entry(bare.to_string()).or_insert(k + 1);
+            }
+        }
+    }
+    o
+}
+/// The place of a group of dates, that is not of months, by a name that may be of another language.
 pub fn by_name(unit: Unit, name: &str) -> Option<usize> {
     let n = name.trim().trim_end_matches('.').to_lowercase();
     match unit {
-        Unit::Months => crate::regional::Regional::ALL.iter().map(|r| r.conventions()).find_map(|c| c.months_short.iter().zip(&c.months).position(|m| m.0.trim_end_matches('.').to_lowercase() == n || m.1.to_lowercase() == n)).map(|k| k + 1),
         Unit::Quarters => n.chars().last()?.to_digit(10).filter(|d| (1..=4).contains(d) && n.len() <= 12).map(|d| d as usize),
         Unit::Hours => n.parse().ok().filter(|h| *h < 24).map(|h: usize| h + 1),
         Unit::Minutes | Unit::Seconds => n.trim_start_matches(':').parse().ok().filter(|m| *m < 60).map(|m: usize| m + 1),
@@ -247,6 +265,6 @@ mod tests {
         let w = s(Unit::Days, 7.);
         assert_eq!((w.names()[1].as_str(), w.place(day(2023, 11, 11)), w.place(day(2023, 11, 12))), ("05/11/2023 - 11/11/2023", 1, 2));
         assert_eq!((s(Unit::Hours, 1.).place(day(2024, 1, 1) + 0.5), s(Unit::Minutes, 1.).place(day(2024, 1, 1) + 61. / 1440.)), (13, 2));
-        assert_eq!((by_name(Unit::Months, "Jan"), by_name(Unit::Months, "ene."), by_name(Unit::Quarters, "Q3"), by_name(Unit::Quarters, "Trim.2"), by_name(Unit::Months, "x")), (Some(1), Some(1), Some(3), Some(2), None));
+        assert_eq!((months().get("jan").copied(), months().get("ene.").copied(), by_name(Unit::Quarters, "Q3"), by_name(Unit::Quarters, "Trim.2"), months().get("x").copied()), (Some(1), Some(1), Some(3), Some(2), None));
     }
 }

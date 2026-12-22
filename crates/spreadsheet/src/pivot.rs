@@ -7,7 +7,7 @@ use std::cmp::Ordering;
 #[path = "pivot_groups.rs"]
 mod pivot_groups;
 pub use pivot_groups::{unit_name, By, Extra};
-pub(crate) use pivot_groups::{group_xml, read_groups};
+pub(crate) use pivot_groups::{group_xml, read_groups, MAX_IN_ALL};
 #[path = "pivot_values.rs"]
 mod pivot_values;
 pub use pivot_values::{titles, Data, Order, Show, Top};
@@ -43,8 +43,9 @@ const FUNCTIONS: [(Function, &str, &str); 11] = [
     (VarP, "varp", "VarP"),
 ];
 impl Function {
-    /// The ones offered when choosing.
-    pub const COMMON: [Function; 5] = [Sum, Count, Average, Max, Min];
+    pub fn all() -> impl Iterator<Item = Function> {
+        FUNCTIONS.iter().map(|f| f.0)
+    }
     pub fn name(self) -> &'static str {
         FUNCTIONS.iter().find(|f| f.0 == self).map_or("", |f| f.2)
     }
@@ -53,11 +54,6 @@ impl Function {
     }
     pub(crate) fn from_xml(s: &str) -> Option<Function> {
         FUNCTIONS.iter().find(|f| f.1 == s).map(|f| f.0)
-    }
-    /// The next one in the short list, to change it with a click.
-    pub fn next(self) -> Function {
-        let i = Self::COMMON.iter().position(|f| *f == self).map_or(0, |i| i + 1);
-        Self::COMMON[i % Self::COMMON.len()]
     }
 }
 
@@ -400,9 +396,9 @@ impl Columns {
         Columns { codes, list: seen.into_iter().map(|c| c.items).collect(), which }
     }
     /// How a field takes its items from its column.
-    fn lens(&self, l: &Workbook, d: &Definition, field: usize) -> Result<Lens, String> {
+    fn lens(&self, l: &Workbook, d: &Definition, field: usize, room: &mut usize) -> Result<Lens, String> {
         let j = self.which.binary_search(&d.column(field)).map_err(|_| GONE)?;
-        let (items, rank) = pivot_groups::arrange(d, field, &self.list[j], l.f1904)?;
+        let (items, rank) = pivot_groups::arrange(d, field, &self.list[j], l.f1904, room)?;
         Ok(Lens { j, items, rank })
     }
     /// The items of a column that a timeline leaves out.
@@ -425,8 +421,9 @@ pub(crate) fn items_with_data(l: &Workbook, d: &Definition, field: usize) -> Vec
     let others: Vec<usize> = d.hidden.iter().filter(|x| *x.0 != field && !x.1.is_empty() && *x.0 < d.len()).map(|x| *x.0).collect();
     let filtered = d.between.keys().copied().filter(|c| d.grouped.contains_key(c));
     let columns = Columns::read(l, d, others.iter().copied().chain([field]).map(|f| d.column(f)).chain(filtered).filter(|c| *c < d.width()).collect());
-    let Ok(own) = columns.lens(l, d, field) else { return vec![] };
-    with_data(l, d, &columns, own, &others)
+    let mut room = pivot_groups::MAX_IN_ALL;
+    let Ok(own) = columns.lens(l, d, field, &mut room) else { return vec![] };
+    with_data(l, d, &columns, own, &others, room)
 }
 /// The items of a column of the source for a timeline, whatever its groups.
 pub(crate) fn dates_with_data(l: &Workbook, d: &Definition, column: usize) -> Vec<(Item, bool)> {
@@ -435,11 +432,11 @@ pub(crate) fn dates_with_data(l: &Workbook, d: &Definition, column: usize) -> Ve
     // What the groups of the same column hide does count.
     items_with_data(l, &plain, column).into_iter().map(|x| (x.0, x.1 == Some(true))).collect()
 }
-fn with_data(l: &Workbook, d: &Definition, columns: &Columns, own: Lens, others: &[usize]) -> Vec<(Item, Option<bool>)> {
+fn with_data(l: &Workbook, d: &Definition, columns: &Columns, own: Lens, others: &[usize], mut room: usize) -> Vec<(Item, Option<bool>)> {
     // Of each column, the items that are left out.
     let mut out: Vec<(usize, Vec<bool>)> = (0..columns.which.len()).filter_map(|j| Some((j, columns.outside(d, j)?))).collect();
     for f in others {
-        let (Ok(x), Some(hidden)) = (columns.lens(l, d, *f), d.hidden.get(f)) else { continue };
+        let (Ok(x), Some(hidden)) = (columns.lens(l, d, *f, &mut room), d.hidden.get(f)) else { continue };
         let gone: Vec<bool> = x.items.iter().map(|i| hidden.contains(&i.key())).collect();
         out.push((x.j, x.rank.iter().map(|k| gone[*k as usize]).collect()));
     }
@@ -514,8 +511,9 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     let mut place: Vec<usize> = Vec::with_capacity(used.len());
     let mut range: Vec<Vec<u32>> = Vec::with_capacity(used.len());
     let mut items: BTreeMap<usize, Vec<Item>> = BTreeMap::new();
+    let mut room = pivot_groups::MAX_IN_ALL;
     for c in &used {
-        let x = columns.lens(l, d, *c)?;
+        let x = columns.lens(l, d, *c, &mut room)?;
         place.push(x.j);
         range.push(x.rank);
         items.insert(*c, x.items);

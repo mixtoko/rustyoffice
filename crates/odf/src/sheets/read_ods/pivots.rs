@@ -7,7 +7,7 @@ use super::super::civil;
 use super::super::pivot::*;
 use super::{date_serial, formulas, Ods, Sheet, MAX_COLS, MAX_ROWS};
 use crate::sheets::{cell, days, escaped};
-use ooxml::groups::{by_name, Steps, Unit};
+use ooxml::groups::{by_name, months, Steps, Unit, MAX_IN_ALL};
 use ooxml::xml::{Ev, Node, Reader};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -101,6 +101,12 @@ impl Field<'_> {
             Some(g) => g.names.iter().enumerate().rev().map(|(i, n)| (if n == "(blank)" { String::new() } else { n.to_lowercase() }, i)).collect(),
             None => self.items.iter().enumerate().rev().map(|(i, v)| (v.key().1, i)).collect(),
         };
+        // Those of the months may have the names of the language of who wrote them.
+        if self.group.as_ref().is_some_and(|g| g.unit == Some(Unit::Months)) {
+            for (name, k) in months() {
+                self.by_name.entry(name).or_insert(k);
+            }
+        }
     }
     /// The item ODF calls `name`: numbers may come with a comma and dates in ISO form.
     fn position(&self, name: &str, f1904: bool) -> Option<usize> {
@@ -222,11 +228,13 @@ fn shown(code: Option<&ooxml::format::Format>, v: f64, f1904: bool) -> String {
     code.map_or_else(|| ooxml::format::general(v, 11), |c| c.number(v, f1904).text)
 }
 
-/// Reads `data-pilot-groups` over the items of its source field.
-fn group(n: &Node, base: &[Val], shown: &dyn Fn(f64) -> String, f1904: bool) -> Option<Group> {
+/// Reads `data-pilot-groups` over the items of its source field. `room` are the groups that can
+/// still be made in the file.
+fn group(n: &Node, base: &[Val], shown: &dyn Fn(f64) -> String, f1904: bool, room: &mut usize) -> Option<Group> {
     let mut xml = String::new();
     let mut names = vec![];
     if n.child("data-pilot-group").is_some() {
+        *room = room.checked_sub(base.len() + 1)?;
         let mut group_of: HashMap<&str, usize> = HashMap::new();
         for (i, g) in n.all_items("data-pilot-group").take(MAX_ITEMS).enumerate() {
             names.push(g.attr("name").unwrap_or("").to_string());
@@ -271,6 +279,7 @@ fn group(n: &Node, base: &[Val], shown: &dyn Fn(f64) -> String, f1904: bool) -> 
     let step = n.num::<f64>("step").filter(|s| s.is_finite() && *s > 0.).unwrap_or(1.);
     let whole = nums().all(|x| x.fract() == 0.);
     let steps = Steps::new(unit, a, b, auto1, step, whole, f1904)?;
+    *room = room.checked_sub(steps.len())?;
     xml.push_str("<rangePr");
     if !auto0 {
         xml.push_str(" autoStart=\"0\"");
@@ -307,6 +316,7 @@ impl Ods {
         }
         let texts = strings(&self.sst.xml);
         let mut read = 0usize;
+        let mut room = MAX_IN_ALL;
         for n in nodes.iter().take(MAX_TABLES) {
             // Each table reads its source: many over a huge one could take forever.
             read += n.child("source-cell-range").and_then(|s| area(s.attr("cell-range-address")?)).and_then(|a| self.sheets.iter().find(|h| h.name == a.0)).map_or(0, |h| h.data.len());
@@ -314,7 +324,7 @@ impl Ods {
                 self.warning("Hay demasiadas tablas dinámicas: algunas se ven como datos normales y no se conservan al guardar.");
                 break;
             }
-            match self.pivot(n, &texts) {
+            match self.pivot(n, &texts, &mut room) {
                 Ok((sheet, table, cache)) => {
                     // Equal caches are one, as Excel does.
                     let c = out.caches.iter().position(|c| *c == cache).unwrap_or_else(|| {
@@ -331,7 +341,7 @@ impl Ods {
     }
 
     #[allow(clippy::too_many_lines)]
-    fn pivot(&mut self, n: &Node, texts: &[String]) -> Result<(usize, String, String), &'static str> {
+    fn pivot(&mut self, n: &Node, texts: &[String], room: &mut usize) -> Result<(usize, String, String), &'static str> {
         const NOT_HERE: &str = "Una tabla dinámica no se entiende: se ve como datos normales y no se conserva al guardar.";
         let f1904 = self.date1904;
         // Where the data comes from.
@@ -461,7 +471,7 @@ impl Ods {
         for (i, g) in grouped {
             let base = fields[i].base.unwrap_or(i);
             let code = styles.get(base).copied().flatten().and_then(|s| self.format_of(s));
-            match group(g, &fields[base].items, &|v| shown(code.as_ref(), v, f1904), f1904) {
+            match group(g, &fields[base].items, &|v| shown(code.as_ref(), v, f1904), f1904, room) {
                 Some(x) => fields[i].group = Some(x),
                 None => return Err("Los grupos de una tabla dinámica no se entienden: se ve como datos normales y no se conserva al guardar."),
             }
@@ -569,9 +579,10 @@ impl Ods {
         }
         let _ = write!(o, "/><pivotFields count=\"{}\">", fields.len());
         let mut chosen: HashMap<usize, usize> = HashMap::new();
+        let mut tops = vec![];
         for (i, f) in fields.iter().enumerate() {
             let axis = [(&rows, "axisRow"), (&cols, "axisCol"), (&pages, "axisPage")].iter().find(|a| a.0.contains(&i)).map(|a| a.1);
-            self.pivot_field(&mut o, f, axis, &values, i, &fields, &mut chosen);
+            self.pivot_field(&mut o, f, axis, &values, i, &fields, &mut chosen, &mut tops);
         }
         o.push_str("</pivotFields>");
         for (name, v) in [("rowFields", &rows), ("colFields", &cols)] {
@@ -624,11 +635,15 @@ impl Ods {
                         }
                     }
                 }
-                let _ = write!(o, " baseField=\"{}\" baseItem=\"{}\"/>", base.0, base.1);
+                let percent = v.child("data-pilot-field-reference").and_then(|r| r.attr("type")).is_some_and(|t| t.ends_with("percentage"));
+                let _ = write!(o, " baseField=\"{}\" baseItem=\"{}\"{}/>", base.0, base.1, if percent { " numFmtId=\"10\"" } else { "" });
             }
             o.push_str("</dataFields>");
         }
         o.push_str("<pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\"/>");
+        if !tops.is_empty() {
+            let _ = write!(o, "<filters count=\"{}\">{}</filters>", tops.len(), tops.concat());
+        }
         let mut own = String::new();
         if button {
             own.push_str(" filterButton=\"1\"");
@@ -646,7 +661,7 @@ impl Ods {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn pivot_field(&self, o: &mut String, f: &Field, axis: Option<&str>, values: &[(usize, &Node)], i: usize, fields: &[Field], chosen: &mut HashMap<usize, usize>) {
+    fn pivot_field(&self, o: &mut String, f: &Field, axis: Option<&str>, values: &[(usize, &Node)], i: usize, fields: &[Field], chosen: &mut HashMap<usize, usize>, tops: &mut Vec<String>) {
         let f1904 = self.date1904;
         o.push_str("<pivotField");
         let Some(node) = f.axis else {
@@ -688,11 +703,10 @@ impl Ods {
         if !matches!(sort_mode, "manual" | "none") {
             let _ = write!(o, " sortType=\"{}\"", if sort.and_then(|s| s.attr("order")) == Some("descending") { "descending" } else { "ascending" });
         }
-        if let Some(d) = sub("data-pilot-display-info").filter(|d| yes(d, "enabled")) {
-            let _ = write!(o, " autoShow=\"1\" topAutoShow=\"{}\" itemPageCount=\"{}\"", (d.attr("display-member-mode") != Some("from-bottom")) as u8, d.num::<u32>("member-count").unwrap_or(10).clamp(1, 100_000));
-            if let Some(v) = value_of(Some(d)) {
-                let _ = write!(o, " rankBy=\"{v}\"");
-            }
+        if let Some(d) = sub("data-pilot-display-info").filter(|d| yes(d, "enabled") && matches!(axis, Some("axisRow" | "axisCol")) && !values.is_empty()) {
+            let small = if d.attr("display-member-mode") == Some("from-bottom") { " top=\"0\"" } else { "" };
+            let n = d.num::<u32>("member-count").unwrap_or(10).clamp(1, 100_000);
+            tops.push(format!("<filter fld=\"{i}\" type=\"count\" evalOrder=\"-1\" id=\"{}\" iMeasureFld=\"{}\"><autoFilter ref=\"A1\"><filterColumn colId=\"0\"><top10{small} val=\"{n}\" filterVal=\"{n}\"/></filterColumn></autoFilter></filter>", tops.len() + 1, value_of(Some(d)).unwrap_or(0)));
         }
         let subtotals: Vec<&str> = sub("data-pilot-subtotals").iter().flat_map(|s| s.all_items("data-pilot-subtotal")).filter_map(|s| s.attr("function")).collect();
         if !subtotals.contains(&"auto") {

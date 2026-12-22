@@ -31,10 +31,17 @@ fn from_libreoffice_to_the_engine() {
     let (averages, regions, shares, months) = (at[0].1, at[1].1, at[2].1, at[3].1);
     let d = e.read_pivot(&l, 1, regions).unwrap();
     assert_eq!((d.rows, d.columns, d.filters), (vec![0, 1], vec![], vec![2]));
-    assert_eq!(d.values, [Data::new(4, Function::Count), Data::new(5, Function::Sum)]);
+    // With the titles it had.
+    let named = |f, k, n: &str| Data { name: Some(n.into()), ..Data::new(f, k) };
+    assert_eq!(d.values, [named(4, Function::Count, "Recuento - Units"), named(5, Function::Sum, "Suma - Sales")]);
     assert_eq!((d.hidden[&1].iter().next().unwrap().as_str(), d.hidden[&2].iter().next().unwrap().as_str()), ("figs", "2025"));
-    // Percentages are kept, but the engine does not compute them.
-    assert!(e.read_pivot(&l, 1, shares).is_err());
+    // The parts of each column are the ones LibreOffice computed.
+    assert_eq!(e.read_pivot(&l, 1, shares).unwrap().values[0].show, spreadsheet::pivot::Show::OfColumn);
+    let numbers = |l: &spreadsheet::Workbook| (4..9).flat_map(|f| (7..10).map(move |c| (f, c))).map(|(f, c)| l.visible(&l.sheets[1], f, c).replace('\u{a0}', "")).collect::<Vec<_>>();
+    let before = numbers(&l);
+    assert!(before.iter().filter(|t| t.contains('%')).count() > 8, "{before:?}");
+    e.refresh_pivot(&mut l, 1, shares).unwrap();
+    assert_eq!(numbers(&l), before);
     // The months come out as LibreOffice computed them.
     let seen = |l: &spreadsheet::Workbook| (43..56).map(|f| (6..8).map(|c| l.visible(&l.sheets[1], f, c).to_string()).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>();
     let before = seen(&l);
@@ -153,6 +160,72 @@ fn groups_through_ods() {
     q.set("content.xml", c.replace("table:name=\"ene\"", "table:name=\"Jan\"").into_bytes());
     let b = to_xlsx(&q.write().unwrap()).unwrap().bytes;
     same(&Editor::new(b, false).unwrap().read_pivot(&l2, 1, 0).unwrap());
+}
+
+/// Parts of the total, the order and the biggest ones go to ODS and come back.
+#[test]
+fn values_through_ods() {
+    use spreadsheet::pivot::{Order, Show, Top};
+    let b = spreadsheet::blank::template("Data").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    let rows = ["Zona;Fruta;Uds", "Norte;Pera;10", "Norte;Uva;30", "Sur;Pera;40", "Sur;Kiwi;20", "Este;Uva;60", "Oeste;Kiwi;5"];
+    e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, r)| r.split(';').enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+    let mut d = Definition::fresh(0, Range::read("A1:C7").unwrap());
+    (d.rows, d.columns) = (vec![0], vec![1]);
+    d.values = vec![Data::new(2, Function::Sum), Data { show: Show::OfColumn, name: Some("Parte".into()), ..Data::new(2, Function::Sum) }];
+    d.order.insert(0, Order { descending: true, by: Some(1) });
+    d.order.insert(1, Order { descending: true, by: None });
+    d.top.insert(0, Top { count: 2, smallest: true, by: 0 });
+    e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
+    let shown = |l: &spreadsheet::Workbook| (0..8).map(|f| (0..9).map(|c| l.visible(&l.sheets[1], f, c).to_string()).collect::<Vec<_>>().join("|")).collect::<Vec<_>>();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    let t = tables(&o.bytes);
+    assert!(t.contains("<table:data-pilot-display-info table:enabled=\"true\" table:member-count=\"2\" table:display-member-mode=\"from-bottom\" table:data-field=\"Uds\"/><table:data-pilot-sort-info table:order=\"descending\" table:sort-mode=\"data\" table:data-field=\"Parte\"/>"), "{t}");
+    let back = to_xlsx(&o.bytes).unwrap();
+    assert!(back.warnings.is_empty(), "{:?}", back.warnings);
+    testdir::package::check("values through ods", &back.bytes);
+    let mut l2 = workbook(&back.bytes);
+    let mut e2 = Editor::new(back.bytes, false).unwrap();
+    assert_eq!(e2.read_pivot(&l2, 1, 0).unwrap(), d);
+    e2.refresh_pivot(&mut l2, 1, 0).unwrap();
+    assert_eq!(shown(&l2), shown(&l));
+}
+
+/// A thousand fields in a hundred thousand groups each, many tables of them, and names that no
+/// month has.
+#[test]
+fn too_many_groups_in_an_ods() {
+    let groups = "<table:data-pilot-groups table:start=\"1\" table:end=\"99999\" table:step=\"1\"/>";
+    let field = |c: usize, inside: &str| format!("<table:data-pilot-field table:source-field-name=\"c{c}\" table:orientation=\"{}\" table:function=\"auto\"><table:data-pilot-level>{inside}</table:data-pilot-level>{groups}</table:data-pilot-field>", if c == 0 { "row" } else { "hidden" });
+    let table = |fields: &str| format!("<table:data-pilot-table table:name=\"p\" table:target-range-address=\"H.A9:H.B12\"><table:source-cell-range table:cell-range-address=\"H.A1:H.ALL3\"/>{fields}</table:data-pilot-table>");
+    let row = |f: usize| format!("<table:table-row>{}</table:table-row>", (0..1000).map(|c| if f == 0 { format!("<table:table-cell office:value-type=\"string\"><text:p>c{c}</text:p></table:table-cell>") } else { format!("<table:table-cell office:value-type=\"float\" office:value=\"{}\"/>", f * 40_000) }).collect::<String>());
+    let ods = |tables: &str| {
+        let b = from_xlsx(&spreadsheet::blank::template("H").write().unwrap()).unwrap().bytes;
+        let mut q = Package::from_bytes(b).unwrap();
+        let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+        let (a, z) = (c.find("<table:table ").unwrap(), c.rfind("</office:spreadsheet>").unwrap());
+        let c = format!("{}<table:table table:name=\"H\">{}{}{}</table:table><table:data-pilot-tables>{tables}</table:data-pilot-tables>{}", &c[..a], row(0), row(1), row(2), &c[z..]);
+        q.set("content.xml", c.into_bytes());
+        q.write().unwrap()
+    };
+    let wide: String = (0..1000).map(|c| field(c, "")).collect();
+    let t = std::time::Instant::now();
+    let x = to_xlsx(&ods(&table(&wide))).unwrap();
+    assert!(x.warnings.iter().any(|w| w.contains("grupos")), "{:?}", x.warnings);
+    // Each table is not much, but all of them are.
+    let x = to_xlsx(&ods(&table(&(0..5).map(|c| field(c, "")).collect::<String>()).repeat(300))).unwrap();
+    assert!(x.bytes.len() < 60_000_000 && x.warnings.iter().any(|w| w.contains("grupos")), "{} {:?}", x.bytes.len(), x.warnings);
+    let took = t.elapsed();
+    // Names to look for.
+    let names: String = (0..100_000).map(|k| format!("<table:data-pilot-member table:name=\"nadie {k}\" table:display=\"false\"/>")).collect();
+    let months = field(0, &format!("<table:data-pilot-members>{names}</table:data-pilot-members>")).replace(groups, "<table:data-pilot-groups table:grouped-by=\"months\" table:start=\"auto\" table:end=\"auto\" table:step=\"0\"/>");
+    let t = std::time::Instant::now();
+    let x = to_xlsx(&ods(&table(&months))).unwrap();
+    assert!(x.warnings.is_empty(), "{:?}", x.warnings);
+    println!("groups {took:?}, names {:?}", t.elapsed());
+    assert!(took.as_secs() < 20 && t.elapsed().as_secs() < 10);
 }
 
 /// Dates and numbers are called as their cells show them, which is what LibreOffice looks for.

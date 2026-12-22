@@ -3801,6 +3801,11 @@ Banda	Banda
 Lateral	Lateral
 Esquina	Cantonada
 Noche	Nit
+Límites de las tablas	Límits de les taules
+En toda la tabla	En tota la taula
+Las citas siguen como estaban: el estilo «{}» no se puede actualizar	Les cites segueixen com estaven: l’estil «{}» no es pot actualitzar
+Debajo	A sota
+Encima	A sobre
 Escala de tiempo…	Escala de temps…
 Ajustes de la escala de tiempo	Configuració de l'escala de temps
 Campos con fechas para filtrar por periodos	Camps amb dates per filtrar per períodes
@@ -3815,6 +3820,32 @@ Meses	Mesos
 Días	Dies
 Unidad de las cotas	Unitat de les cotes
 la escala son dos números enteros, como 1 : 100	l'escala són dos nombres enters, com 1 : 100
+Anteriores	Anteriors
+Siguientes	Següents
+Campo sin nombre	Camp sense nom
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Desfeu els canvis abans d'emplenar el formulari: es desa al PDF tal com està
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	El PDF està signat i les signatures poden deixar de ser vàlides. Deseu-lo un altre cop per canviar-lo igualment.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	El PDF està signat: en canviar-lo, les signatures poden deixar de ser vàlides.
+El PDF no tiene campos que rellenar	El PDF no té camps per emplenar
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	El fitxer ha canviat: torneu a obrir-lo abans d'emplenar-lo
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	El formulari del PDF és XFA, que RustyOffice no sap emplenar
+El formulario tiene algo que RustyOffice no sabe leer	El formulari té alguna cosa que RustyOffice no sap llegir
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Aquest PDF és un formulari: s'emplena a Fitxer > Emplena el formulari del PDF…
+Rellenar el formulario del PDF…	Emplena el formulari del PDF…
+Formulario guardado en el PDF	Formulari desat al PDF
+Guardando el formulario…	S'està desant el formulari…
+Guardar en el PDF	Desa al PDF
+Marcar	Marca
+No se puede rellenar: {}	No es pot emplenar: {}
+Quien firmó el PDF no permite cambiarlo	Qui va signar el PDF no permet canviar-lo
+Rellenar «{}»	Emplena «{}»
+Un PDF con contraseña no se puede rellenar todavía	Un PDF amb contrasenya encara no es pot emplenar
+el archivo ha cambiado mientras se rellenaba	el fitxer ha canviat mentre s'emplenava
+«{}» admite {} caracteres como mucho	«{}» admet {} caràcters com a màxim
+* Hay que rellenarlo	* Obligatori
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Aquest formulari calcula o revisa alguns camps amb scripts, que RustyOffice no executa: comproveu aquests valors.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Té camps que no es poden emplenar aquí: es queden com estan.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	També té un formulari XFA, que es treu en desar perquè es quedaria amb els valors d'abans.
 menú::Hoja	Full
 menú::Columnas	Columnes
 menú::Conector	Connector
@@ -3841,6 +3872,24 @@ Series con opciones…	Sèries amb opcions…
 Tipo de conector	Tipus de connector
 Insertar tabla	Insereix una taula
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La fórmula depèn de la seva pròpia cel·la (referència circular) i no es pot calcular
+el nombre de esa plantilla no se puede guardar	el nom d'aquesta plantilla no es pot desar
+Todos los documentos abiertos	Tots els documents oberts
+Empieza en blanco: no se ha podido usar su plantilla ({})	Comença en blanc: no s'ha pogut fer servir la seva plantilla ({})
+En blanco	En blanc
+Los nuevos empiezan con	Els nous comencen amb
+es de otra aplicación	és d'una altra aplicació
+A su tamaño	A la seva mida
+Cartel	Cartell
+Marcas de corte	Marques de tall
+Solape	Encavalcament
+{} hojas a lo ancho	{} fulls d'amplada
+Palabras añadidas…	Paraules afegides…
+No has añadido ninguna palabra.	No has afegit cap paraula.
+Palabras añadidas	Paraules afegides
+Quitada: {}	Treta: {}
+Quitar la palabra	Treu la paraula
+Se añaden con el botón derecho sobre una palabra subrayada.	S'afegeixen amb el botó dret sobre una paraula subratllada.
+Se dan por buenas en todos los idiomas	Es donen per bones en tots els idiomes
 Datos del gráfico	Dades del gràfic
 Los datos del gráfico están en la hoja «{}»	Les dades del gràfic són al full «{}»
 el gráfico copiado no se entiende	el gràfic copiat no es pot llegir
@@ -3861,3 +3910,34 @@ Vacío: el último	Buit: l’últim
 Horas	Hores
 Minutos	Minuts
 Segundos	Segons
+Insertar páginas de un archivo…	Insereix pàgines d’un fitxer…
+Insertar páginas de un archivo	Insereix pàgines d’un fitxer
+Insertar páginas	Insereix pàgines
+Dibujos y PDF	Dibuixos i PDF
+Ese archivo no tiene páginas	Aquest fitxer no té pàgines
+Elige alguna página	Trieu alguna pàgina
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	El fitxer ja s’ha llegit, però hi ha una altra cosa oberta: torneu a demanar-ne les pàgines
+Leyendo el archivo…	S’està llegint el fitxer…
+Espera a que acabe de guardarse el formulario	Espereu que s’acabi de desar el formulari
+El formulario de «{}» se está guardando	S’està desant el formulari de «{}»
+Si se cierra ahora, se pierde lo que has rellenado.	Si es tanca ara, es perd el que heu emplenat.
+Se cerrará cuando acabe de guardarse el formulario	Es tancarà quan s’acabi de desar el formulari
+El formulario no se ha guardado	El formulari no s’ha desat
+Ordenar el campo…	Ordena el camp…
+% de la columna	% de la columna
+% de la fila	% de la fila
+% del total	% del total
+Cuántos	Quants
+El valor	El valor
+Escribe cuántos elementos quieres, de 1 en adelante	Escriu quants elements vols, d'1 en endavant
+Los mayores	Els més grans
+Los menores	Els més petits
+Mostrar como	Mostra com a
+Opciones del valor	Opcions del valor
+Ordenar por	Ordena per
+Ordenar un campo	Ordena un camp
+Pon antes el campo en las filas o en las columnas	Posa abans el camp a les files o a les columnes
+Según	Segons
+Su nombre	El seu nom
+Un campo ya se llama así: elige otro título	Un camp ja es diu així: tria un altre títol
+Vacío: el de siempre	Buit: el de sempre

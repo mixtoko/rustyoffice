@@ -967,6 +967,13 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	algú
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	o PDF ten demasiadas anotacións: algunhas quedaron fóra
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	o PDF ten un formulario XFA, que non se entende: vese o que trae para os demais programas
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	os ficheiros, sons, vídeos e obxectos 3D anexos ás páxinas do PDF non se conservan
+los enlaces del PDF no se conservan	as ligazóns do PDF non se conservan
+el formulario no queda como se ha rellenado	o formulario non queda como se encheu
+ese valor no es para ese campo	ese valor non é para ese campo
+no hay letras para escribir ese texto en el formulario	non hai letras para escribir ese texto no formulario
+quien firmó el PDF no permite cambiarlo	quen asinou o PDF non permite cambialo
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	un campo do formulario non se entende enteiro e non se pode cambiar sen perder algo
+un formulario cifrado no se puede rellenar todavía	un formulario cifrado aínda non se pode encher
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As escalas de tempo precisan un libro que conte as datas desde 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Unha escala de tempo precisa un campo que só teña datas
 Todos los periodos	Todos os períodos
@@ -984,3 +991,10 @@ Un campo agrupado no tiene ninguna fecha ni número	Un campo agrupado non ten ni
 Un campo agrupado por fechas tiene números que no son fechas	Un campo agrupado por datas ten números que non son datas
 Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Un campo agrupado ten textos ou erros entre as súas datas ou números: corríxeos ou desagrúpao
 tiene unos grupos que no se entienden	ten uns grupos que non se entenden
+no se ha podido leer el diccionario personal	non se puido ler o dicionario persoal
+el diccionario personal está lleno	o dicionario persoal está cheo
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	amosa os valores como diferenzas, acumulados ou porcentaxes doutro elemento
+se ordena por los valores de una sola columna	ordénase polos valores dunha soa columna
+se ordena por un valor que no tiene	ordénase por un valor que non ten
+tiene un valor de un campo que no existe	ten un valor dun campo que non existe
+usa una función que no se conoce aquí	usa unha función que aquí non se coñece

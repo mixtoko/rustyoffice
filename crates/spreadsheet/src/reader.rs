@@ -744,7 +744,10 @@ impl ReadState<'_> {
         if self.rels.values().any(|r| r.kind == "pivotTable") {
             // The buttons of pivot charts need the names of the fields: only if there are charts.
             let charts = p.names().any(|n| n.starts_with("xl/charts/"));
-            for r in self.rels.values().filter(|r| r.kind == "pivotTable") {
+            // Always in the same order, that of their numbers.
+            let mut tables: Vec<_> = self.rels.values().filter(|r| r.kind == "pivotTable").collect();
+            tables.light_sort_by(|a, b| (a.target.len(), &a.target).cmp(&(b.target.len(), &b.target)));
+            for r in tables {
                 // If it is not known where it is, the whole sheet is protected.
                 let table = p.xml(&r.target).ok();
                 let g = table.as_ref().and_then(|n| Range::read(n.child("location")?.attr("ref")?));

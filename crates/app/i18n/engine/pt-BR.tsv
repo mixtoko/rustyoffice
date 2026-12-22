@@ -475,9 +475,12 @@ la tabla no cabe en una diapositiva	a tabela não cabe em um slide
 los diagramas SmartArt se convierten en grupos de formas	os diagramas SmartArt são convertidos em grupos de formas
 Algún diagrama SmartArt no se pudo guardar.	Não foi possível salvar algum diagrama SmartArt.
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	as células mescladas, as regras de validação e os formatos condicionais não são salvos
+los enlaces del PDF no se conservan	os links do PDF não são mantidos
+un formulario cifrado no se puede rellenar todavía	um formulário criptografado ainda não pode ser preenchido
 este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	este arquivo foi escrito por uma versão anterior e outros programas não o abrem: salve-o para repará-lo
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As linhas do tempo precisam de uma pasta que conte as datas desde 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Uma linha do tempo precisa de um campo que só tenha datas
+no se ha podido leer el diccionario personal	não foi possível ler o dicionário pessoal
 el gráfico copiado no se entiende	não é possível ler o gráfico copiado
 Los grupos de un campo no se entienden	Não é possível entender os grupos de um campo
 Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Uma segmentação filtra esta tabela dinâmica e outras ao mesmo tempo: remova-a antes de alterar os grupos
@@ -493,3 +496,9 @@ Un campo agrupado no tiene ninguna fecha ni número	Um campo agrupado não tem n
 Un campo agrupado por fechas tiene números que no son fechas	Um campo agrupado por datas tem números que não são datas
 Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Um campo agrupado tem textos ou erros entre suas datas ou números: corrija-os ou desagrupe-o
 tiene unos grupos que no se entienden	tem grupos que não podem ser entendidos
+el diccionario personal está lleno	o dicionário pessoal está cheio
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	mostra os valores como diferenças, acumulados ou porcentagens de outro item
+se ordena por los valores de una sola columna	é classificada pelos valores de uma única coluna
+se ordena por un valor que no tiene	é classificada por um valor que não tem
+tiene un valor de un campo que no existe	tem um valor de um campo que não existe
+usa una función que no se conoce aquí	usa uma função que não é conhecida aqui

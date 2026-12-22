@@ -109,6 +109,52 @@ fn only_the_biggest() {
     assert_eq!(shown(&round(&d).0).len(), 7);
 }
 
+/// `VALORES=dir cargo test -p spreadsheet values_for_other_apps -- --ignored`: a table of each kind
+/// in a file, to open them with other programs.
+#[test]
+#[ignore]
+fn values_for_other_apps() {
+    let mut rows = vec!["Zona;Fruta;Uds".to_string()];
+    for i in 0..60u32 {
+        let x = i.wrapping_mul(2_654_435_761) % 1009;
+        rows.push(format!("{};{};{}", ["Norte", "Sur", "Este", "Oeste", "Centro"][(x % 5) as usize], ["Pera", "Uva", "Kiwi", "Mora"][(x % 4) as usize], x % 97 + 1));
+    }
+    let make = |name: &str, change: &dyn Fn(&mut Definition)| {
+        let (mut l, mut e) = workbook(&rows.iter().map(|s| s.as_str()).collect::<Vec<_>>());
+        let mut d = Definition::fresh(0, Range::read("A1:C61").unwrap());
+        (d.rows, d.columns, d.values) = (vec![0], vec![1], vec![Data::new(2, Function::Sum)]);
+        change(&mut d);
+        e.create_pivot(&mut l, &d, Target::Cell(0, 0, 6)).unwrap();
+        std::fs::write(std::path::Path::new(&std::env::var("VALORES").unwrap()).join(format!("{name}.xlsx")), e.bytes(&l).unwrap()).unwrap();
+    };
+    make("total", &|d| d.values[0].show = Show::OfTotal);
+    make("row", &|d| d.values[0].show = Show::OfRow);
+    make("column", &|d| d.values[0].show = Show::OfColumn);
+    make("nested", &|d| {
+        (d.rows, d.columns) = (vec![0, 1], vec![]);
+        d.values.push(Data { show: Show::OfColumn, ..Data::new(2, Function::Sum) });
+    });
+    make("average", &|d| d.values[0] = Data { show: Show::OfTotal, ..Data::new(2, Function::Average) });
+    make("sorted", &|d| {
+        d.order.insert(0, Order { descending: true, by: Some(0) });
+        d.order.insert(1, Order { descending: true, by: None });
+    });
+    make("top", &|d| {
+        d.top.insert(0, Top { count: 2, smallest: false, by: 0 });
+        d.order.insert(0, Order { descending: true, by: Some(0) });
+    });
+    make("top_nested", &|d| {
+        (d.rows, d.columns) = (vec![0, 1], vec![]);
+        d.top.insert(1, Top { count: 2, smallest: true, by: 0 });
+    });
+    make("top_part", &|d| {
+        d.values[0].show = Show::OfTotal;
+        d.top.insert(0, Top { count: 2, smallest: false, by: 0 });
+    });
+    make("no_rows", &|d| d.total_rows = false);
+    make("no_columns", &|d| d.total_columns = false);
+}
+
 #[test]
 fn what_a_file_brings() {
     let (mut l, mut e) = workbook(SOLD);

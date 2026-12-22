@@ -6,6 +6,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### RustyImpress and RustyDraw
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
+- PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in the PDF itself, which is still a form. Opening one tells it. Scripts of the PDF are not run.
+- RustyDraw inserts pages of another drawing or of a PDF (Page > Insert Pages from File…), so PDFs can be joined. The fonts embedded in a PDF go with its pages, also when they are copied to another window.
 - Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
@@ -27,6 +29,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Everything the programs can put in a document, saved in each of their formats, is now checked as strictly as other programs read it, and opened with LibreOffice.
 - `--convert` says what the new format could not keep.
 - A menu bar with File, Edit, View, Insert, Format, Tools and Help, and the menus of each app, in the order of LibreOffice and with their shortcuts. It takes the place of the buttons that opened menus; Save, Slide Show, Open and the theme stay at its right while there is room, and nothing is lost in a narrow window. On macOS the bar at the top of the screen has the same menus.
+- Posters: Print > Poster puts a page of a text, slide or drawing on several sheets of paper, at its size or 2 to 8 sheets across, with an overlap to glue them and crop marks.
+- New documents can start with a template: choose it in File > New from Template.
+- Tools > Language > Added Words lists the words added to the dictionary and takes them out.
+- With many documents open the tabs keep a width that lets their names be read: they scroll with the wheel, a button lists them all, and the whole name shows under the mouse.
 - Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without losing quality or growing. The pictures of other people's documents are still drawn as Word and LibreOffice do.
 - Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without compressing it again (except progressive JPEG and a few odd sizes). The pictures of other people's documents are still drawn as Word and LibreOffice do.
 - A copied chart pastes as a chart, with its data, in RustyWriter, RustyCalc, RustyImpress and RustyDraw; other programs get a picture as before. In its own workbook it goes on reading the same cells; in another one its data goes to a new sheet.
@@ -56,6 +62,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pivot tables by dates and by intervals: Group Field, in the panel or over the table, puts dates by years, quarters, months, days
   or smaller, several at once, and numbers from, to and every so many. The groups that an Excel or LibreOffice file brings, also
   those made by hand, can be refreshed, changed and taken away.
+- Pivot tables show each value as a percentage of the total, the row or the column, with any of the eleven functions and a title of
+  its own; the items of a field are sorted by their name or by a value, and only the largest or the smallest ones can be left.
+  Tables that bring this from an XLSX or ODS file can be refreshed and changed.
+- The items a pivot table leaves out for not being among the largest ones are written in XLSX as Excel does, also from ODS.
 - What is hidden among the dates and numbers of a pivot table is kept hidden when LibreOffice refreshes it in an ODS file.
 - Slicers with a style of the workbook are drawn with it, and Slicer Settings makes new ones from a colour.
 - Bars and areas start where the axes cross when that is the end of the scale, as in Excel and LibreOffice.
@@ -103,6 +113,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - A column break leaves what follows in another paragraph, so a heading after it does not take the text before it too.
 - Pictures, tables and charts are inserted as wide as their column at most, and never taller than the page.
 - Accepting the page format without changes no longer modifies the document.
+- Citations in a style that RustyWriter does not write (MLA, Chicago…) stay as they are when the document is updated with F9, and
+  the style of the document is kept. They were rewritten in APA.
+- Typing in a paragraph with footnotes, in a table with them or in the text of a footnote takes about ten times less in a document
+  of 300 pages, and so does Enter in a cell or a footnote.
+- Typing just after hiding the selected letters no longer fails or replaces the ones that come next.
+- The edges of the cells that have no lines are hinted on screen (View > Table boundaries), a click in the empty part of a cell stays in
+  it, and Borders can be given to the whole table without selecting it.
+- The caption of a table is proposed with its label and above it, and a picture no longer leaves its caption on the next page.
+- A table asked for at the start of a paragraph goes before it.
+- Moving a chapter from the navigator renumbers the references to it in the same step, and a reference to a bookmark takes only
+  the marked text.
+- What is typed after inserting a checkbox is its label, and a space right after one no longer ticks it.
+- ODT files keep which comments are replies and which are resolved, in both directions and with LibreOffice; a new reply goes after
+  the earlier ones.
+- In ODT, tables have the cell margins they have in Word, and the entries of an index are not blue in LibreOffice.
 
 ### RustyDraw
 - PDF import: JPEG 2000 pictures, also as soft masks.
