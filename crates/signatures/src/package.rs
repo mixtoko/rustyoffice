@@ -9,7 +9,7 @@ pub const MAX_PART: u64 = 512 << 20;
 /// Largest signature part read.
 pub const MAX_SIGNATURE_PART: u64 = 4 << 20;
 /// Most entries in a package.
-const MAX_ENTRIES: usize = 100_000;
+pub const MAX_ENTRIES: usize = 100_000;
 
 pub struct Package<'a> {
     zip: zip::ZipArchive<Cursor<&'a [u8]>>,

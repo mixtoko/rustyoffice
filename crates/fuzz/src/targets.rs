@@ -26,9 +26,11 @@ pub enum Target {
     Odf,
     /// Plain text, Markdown and web pages, read as documents and written back.
     Plain,
+    /// Signed ODF and OOXML packages (XML-DSig, XAdES, certificates) and .p12 files.
+    Signatures,
 }
 
-pub const ALL: [Target; 9] = [Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf];
+pub const ALL: [Target; 10] = [Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf, Target::Signatures];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -42,6 +44,7 @@ impl Target {
             Target::Metafile => "metafile",
             Target::Odf => "odf",
             Target::Plain => "plain",
+            Target::Signatures => "signatures",
         }
     }
     pub fn from_name(n: &str) -> Option<Target> {
@@ -52,7 +55,8 @@ impl Target {
     /// the ODF reader), which takes several seconds: only well beyond that is it a hang.
     pub fn hang_secs(self) -> u64 {
         match self {
-            Target::Encryption => 30,
+            // A .p12 file may ask for as many rounds of key derivation.
+            Target::Encryption | Target::Signatures => 30,
             _ => 5,
         }
     }
@@ -67,6 +71,7 @@ impl Target {
             Target::Metafile => seeds::metafiles(),
             Target::Odf => seeds::charts(),
             Target::Plain => seeds::plain(),
+            Target::Signatures => seeds::signatures(),
         }
     }
     /// Values the format gives meaning to, for the XML mutator.
@@ -102,6 +107,32 @@ impl Target {
                 "-5pt",
                 "fill:red;stroke-width:1e308",
                 ";;::;",
+            ],
+            Target::Signatures => &[
+                "#idSignedProperties",
+                "#idPackageObject",
+                "#",
+                "",
+                "content.xml",
+                "../content.xml",
+                "/word/document.xml?ContentType=x",
+                "http://www.w3.org/TR/2001/REC-xml-c14n-20010315",
+                "http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments",
+                "http://www.w3.org/2001/10/xml-exc-c14n#",
+                "http://www.w3.org/2000/09/xmldsig#enveloped-signature",
+                "http://schemas.openxmlformats.org/package/2006/RelationshipTransform",
+                "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256",
+                "http://www.w3.org/2007/05/xmldsig-more#sha256-rsa-MGF1",
+                "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha384",
+                "http://www.w3.org/2000/09/xmldsig#sha1",
+                "http://www.w3.org/2001/04/xmlenc#sha512",
+                "http://uri.etsi.org/01903#SignedProperties",
+                "AAAA",
+                "====",
+                "2026-12-22T10:00:00Z",
+                "9999-99-99T99:99:99",
+                "99999999999999999999999999999999999999",
+                "rId1",
             ],
             Target::Encryption => &[
                 "SHA1",
@@ -347,6 +378,7 @@ impl Runner {
             Target::Metafile => self.metafile(b),
             Target::Odf => odf(b),
             Target::Plain => plain(b),
+            Target::Signatures => signatures(b),
         }
     }
 
@@ -466,6 +498,33 @@ impl Runner {
             }
         }
         ok
+    }
+}
+
+/// Checks the signatures of a package as the app does when it opens one, and removes them as
+/// saving does; or opens a .p12 file and signs with it.
+fn signatures(b: &[u8]) -> bool {
+    let now = signatures::date::now();
+    if b.starts_with(b"PK") {
+        let store = seeds::signature_roots();
+        let signed = signatures::is_signed(b);
+        let r = signatures::verify(b, Some(&store), now);
+        if signed {
+            let _ = signatures::strip(b.to_vec());
+        }
+        return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
+    }
+    match signatures::pkcs12::open(b, seeds::P12_PASSWORD) {
+        Ok(id) => {
+            let o = signatures::odf::Options { now, ..Default::default() };
+            let signed = signatures::sign(&seeds::signature_document(), &id, &o).expect("a document signed with a key that opened");
+            assert!(signatures::verify(&signed, None, now).worst() == Some(signatures::Status::Valid), "what is signed must verify");
+            true
+        }
+        Err(_) => {
+            let _ = signatures::pkcs12::open(b, "");
+            false
+        }
     }
 }
 

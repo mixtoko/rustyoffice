@@ -453,3 +453,61 @@ pub fn binary() -> Vec<Vec<u8>> {
     v.extend(legacy_encrypted());
     v
 }
+
+/// The password of the test .p12 files of the `signatures` crate.
+pub const P12_PASSWORD: &str = "prueba";
+
+macro_rules! signature_data {
+    ($n:literal) => {
+        include_bytes!(concat!("../../signatures/tests/data/", $n))
+    };
+}
+
+/// The test root of those files, as the only trusted one.
+pub fn signature_roots() -> signatures::trust::Store {
+    signatures::trust::Store::from_pem(&String::from_utf8_lossy(signature_data!("root.pem")), "test")
+}
+
+/// A small ODT to sign.
+pub fn signature_document() -> Vec<u8> {
+    use std::io::Write;
+    let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+    let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    z.start_file("mimetype", stored).unwrap();
+    z.write_all(b"application/vnd.oasis.opendocument.text").unwrap();
+    z.start_file("content.xml", stored).unwrap();
+    z.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"><office:body><office:text/></office:body></office:document-content>"#).unwrap();
+    z.start_file("META-INF/manifest.xml", stored).unwrap();
+    z.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>"#).unwrap();
+    z.finish().unwrap().into_inner()
+}
+
+/// Signed ODF and OOXML packages (signed here with the test keys, and one laid out by
+/// LibreOffice), and the test .p12 files of every kind.
+pub fn signatures() -> Vec<Vec<u8>> {
+    let now = signatures::date::now();
+    let o = signatures::odf::Options { now, description: Some("seed".into()), ..Default::default() };
+    let id = signatures::pkcs12::open(signature_data!("user-aes.p12"), P12_PASSWORD).expect("test .p12");
+    let ec = signatures::pkcs12::open(signature_data!("ec.p12"), P12_PASSWORD).expect("test .p12");
+    let odt = signatures::sign(&signature_document(), &id, &o).expect("sign");
+    let twice = signatures::sign(&odt, &ec, &o).expect("sign");
+    let docx = {
+        let mut q = ooxml::Package::new(&[
+            ("[Content_Types].xml", r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#),
+            ("_rels/.rels", r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#),
+            ("word/document.xml", r#"<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body/></w:document>"#),
+        ]);
+        signatures::sign(&q.write().expect("zip"), &id, &o).expect("sign")
+    };
+    vec![
+        odt,
+        twice,
+        docx,
+        signature_data!("libreoffice-xmlsec1.odt").to_vec(),
+        signature_data!("user-aes.p12").to_vec(),
+        signature_data!("user-legacy.p12").to_vec(),
+        signature_data!("user-3des-rc2.p12").to_vec(),
+        signature_data!("user-pbmac1.p12").to_vec(),
+        signature_data!("ec.p12").to_vec(),
+    ]
+}

@@ -196,3 +196,13 @@ fn libreoffice_layout_verifies() {
     let changed = replace(&b, "meta.xml", Some(b"<x/>"));
     assert_eq!(verify(&changed, None, now()).signatures[0].status, Status::Changed);
 }
+
+#[test]
+fn files_are_probed_by_their_entries() {
+    let d = testdir::TempDir::new("probe");
+    let (signed, plain) = (d.path().join("a.odt"), d.path().join("b.odt"));
+    std::fs::write(&signed, data("libreoffice-xmlsec1.odt")).unwrap();
+    std::fs::write(&plain, odt()).unwrap();
+    assert!(crate::file_is_signed(&signed));
+    assert!(!crate::file_is_signed(&plain) && !crate::file_is_signed(&d.path().join("none")));
+}

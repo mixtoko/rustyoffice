@@ -54,6 +54,23 @@ pub fn is_signed(b: &[u8]) -> bool {
     package::Package::open(b).is_ok_and(|p| odf::is_signed(p.names.iter().map(String::as_str)) || ooxml::is_signed(p.names.iter().map(String::as_str)))
 }
 
+/// The same for a file, reading only its list of entries: what opening an unsigned document
+/// costs, so that it stays the same.
+pub fn file_is_signed(path: &std::path::Path) -> bool {
+    use std::io::Read;
+    let Ok(mut f) = std::fs::File::open(path) else { return false };
+    let mut magic = [0; 4];
+    if f.read_exact(&mut magic).is_err() || &magic != b"PK\x03\x04" {
+        return false;
+    }
+    let Ok(z) = zip::ZipArchive::new(std::io::BufReader::new(f)) else { return false };
+    if z.len() > package::MAX_ENTRIES {
+        return false;
+    }
+    let names: Vec<String> = z.file_names().filter_map(|n| n.ok().map(|n| n.to_string())).collect();
+    odf::is_signed(names.iter().map(String::as_str)) || ooxml::is_signed(names.iter().map(String::as_str))
+}
+
 fn is_odf(b: &[u8]) -> bool {
     package::Package::open(b).is_ok_and(|p| p.has("META-INF/manifest.xml") || p.has("mimetype"))
 }

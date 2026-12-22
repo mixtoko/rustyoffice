@@ -218,6 +218,7 @@ dependencies = [
  "render",
  "rfd",
  "search",
+ "signatures",
  "softbuffer",
  "spellcheck",
  "spreadsheet",
@@ -1203,6 +1204,7 @@ dependencies = [
  "ooxml",
  "presentation",
  "render",
+ "signatures",
  "spreadsheet",
  "zip",
 ]
