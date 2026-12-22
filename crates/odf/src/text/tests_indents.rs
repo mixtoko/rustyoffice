@@ -153,3 +153,28 @@ fn tabs_inside_a_border() {
         o = from_docx(&d).unwrap().bytes;
     }
 }
+
+/// A contract: headings and clauses take their numbers from their styles, and some have none.
+#[test]
+fn numbers_of_the_styles_are_seen_in_odt() {
+    let style = |id: &str, more: &str| format!("<w:style w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{id}\"/>{more}</w:style>");
+    let num = |n: u32, l: u32| format!("<w:numPr><w:ilvl w:val=\"{l}\"/><w:numId w:val=\"{n}\"/></w:numPr>");
+    let styles = [
+        style("Clause", &format!("<w:pPr>{}</w:pPr>", num(1, 0))),
+        style("Sub", &format!("<w:pPr>{}</w:pPr>", num(1, 1))),
+        style("Son", "<w:basedOn w:val=\"Sub\"/>"),
+        style("Plain", &format!("<w:basedOn w:val=\"Clause\"/><w:pPr>{}</w:pPr>", num(0, 0))),
+    ]
+    .concat();
+    let p = |s: &str, more: &str, t: &str| format!("<w:pStyle w:val=\"{s}\"/>{more}</w:pPr><w:r><w:t>{t}</w:t></w:r></w:p><w:p><w:pPr>");
+    let body = [p("Clause", "", "one"), p("Sub", "", "two"), p("Son", "", "three"), p("Sub", &num(0, 0), "four"), p("Plain", "", "five"), "<w:pStyle w:val=\"Clause\"/>".into()].concat();
+    let o = from_docx(&docx("", &styles, &body)).unwrap().bytes;
+    super::tests::well_formed(&o);
+    let c = String::from_utf8(Package::from_bytes(o.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    let depth = |t: &str| {
+        let s = &c[..c.find(&format!(">{t}<")).unwrap()];
+        s.matches("<text:list-item").count() - s.matches("</text:list-item").count()
+    };
+    assert_eq!(["one", "two", "three", "four", "five", "uno"].map(depth), [1, 2, 2, 0, 0, 1], "{c}");
+    assert!(c.contains("text:continue-list="), "{c}");
+}

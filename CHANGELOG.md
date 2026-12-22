@@ -29,6 +29,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
 
 ### RustyCalc
+- IFERROR, SUMIFS, COUNTIFS and others of an XLS are saved with the name that other programs know.
 - Grouped rows and columns are kept in ODS, folded or not, both on opening and on saving.
 - Equal rows, one after another, keep their cells once: an ODS that repeats a row a million times (a column filled down to
   the end) takes a twentieth of the memory and opens ten times faster, and is saved as short as it was.
@@ -46,6 +47,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyWriter
 - A DOCX where an inserted picture had text around it, or a shape with `&` or `<` in its text, did not open in other programs. Neither did an EPUB with text in another font.
 - Small capitals of an ODT are seen in LibreOffice.
+- The numbers that paragraphs take from their styles (clauses of a contract, numbered headings) are seen in LibreOffice when a DOCX is saved as ODT.
 - F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
 - The header and footer dialogs have three zones of several lines, with fields, keep the letters there were and can reach
   every section of the document.

@@ -233,6 +233,9 @@ pub struct List {
     pub levels: Vec<Level>,
 }
 
+/// The list of what says that it is in none, unlike its style (`numId` 0).
+pub const NO_LIST: usize = usize::MAX;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ListRef {
     pub list: usize,

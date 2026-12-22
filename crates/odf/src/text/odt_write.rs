@@ -96,6 +96,8 @@ impl Pool {
 
 struct OdtWriter<'a> {
     d: &'a Doc,
+    /// What each paragraph style numbers, apart from the outline.
+    style_lists: HashMap<String, ListRef>,
     names: HashMap<String, String>,
     fonts: BTreeSet<String>,
     /// Sequences used (captions), declared at the start of the text.
@@ -170,6 +172,7 @@ fn settings(d: &Doc) -> String {
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let mut e = OdtWriter {
         d,
+        style_lists: HashMap::new(),
         names: HashMap::new(),
         fonts: BTreeSet::new(),
         sequences: BTreeSet::new(),
@@ -212,6 +215,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     e.assign_names();
     e.standard = d.styles.iter().find(|s| e.name(&s.id) == "Standard").map(|s| s.id.clone());
     e.find_outline();
+    e.find_style_lists();
     // Pages first: their headers use the automatic styles of styles.xml.
     let mut pages = String::new();
     let mut master_pages = String::new();
@@ -381,7 +385,7 @@ impl OdtWriter<'_> {
     fn find_outline(&mut self) {
         let mut candidates = None;
         for s in &self.d.styles {
-            if let (Some(n), Some((l, k))) = (s.pp.outline, s.list) {
+            if let (Some(n), Some((l, k))) = (s.pp.outline, s.list.filter(|l| l.0 != NO_LIST)) {
                 if k + 1 == n && candidates.is_none_or(|c| c == l) {
                     candidates = Some(l);
                 } else {
@@ -399,6 +403,36 @@ impl OdtWriter<'_> {
             !used
         };
         self.outline = candidates.filter(|l| apart(*l));
+    }
+    /// The lists that the paragraph styles give, their own or that of an ancestor, except the outline.
+    /// ODF wants those paragraphs inside a list too: without it LibreOffice does not number them.
+    fn find_style_lists(&mut self) {
+        let by_id: HashMap<&str, &Style> = self.d.styles.iter().rev().filter(|s| s.kind == StyleKind::Paragraph).map(|s| (s.id.as_str(), s)).collect();
+        for s in by_id.values() {
+            let (mut at, mut depth) = (Some(*s), 0);
+            while let Some(x) = at.filter(|x| x.list.is_none() && depth < 40) {
+                at = x.parent.as_deref().and_then(|p| by_id.get(p)).copied();
+                depth += 1;
+            }
+            if let Some((list, level)) = at.and_then(|x| x.list).filter(|l| l.0 < self.d.lists.len() && Some(l.0) != self.outline) {
+                self.style_lists.insert(s.id.clone(), ListRef { list, instance: u32::MAX - list as u32, level, restart: None, unnumbered: false });
+            }
+        }
+        if self.style_lists.is_empty() {
+            return;
+        }
+        // They go on with the count of the paragraphs that are in the list by themselves.
+        let mut own: HashMap<usize, u32> = HashMap::new();
+        for s in &self.d.sections {
+            super::references::each_paragraph(&s.blocks, &mut |p| {
+                if let Some(l) = &p.list {
+                    own.entry(l.list).or_insert(l.instance);
+                }
+            });
+        }
+        for l in self.style_lists.values_mut() {
+            l.instance = own.get(&l.list).copied().unwrap_or(l.instance);
+        }
     }
     fn pool(&mut self) -> &mut Pool {
         if self.in_styles { &mut self.autos_s } else { &mut self.autos_c }
@@ -903,8 +937,12 @@ impl OdtWriter<'_> {
             }
         };
         for b in bs {
+            let of_style = match b {
+                Block::P(p) if p.list.is_none() => p.style.as_deref().or(self.standard.as_deref()).and_then(|s| self.style_lists.get(s)).cloned(),
+                _ => None,
+            };
             let en = match b {
-                Block::P(p) => p.list.as_ref().filter(|l| l.list < self.d.lists.len()),
+                Block::P(p) => p.list.as_ref().or(of_style.as_ref()).filter(|l| l.list < self.d.lists.len()),
                 _ => None,
             };
             let Some(l) = en else {
@@ -1017,7 +1055,7 @@ impl OdtWriter<'_> {
         let outline = pp.outline.or_else(|| self.outline_of(p.style.as_deref(), 0)).filter(|n| (1..=10).contains(n));
         match outline {
             Some(n) => {
-                let _ = write!(o, "<text:h text:style-name=\"{}\" text:outline-level=\"{n}\">", xml_escape(&name));
+                let _ = write!(o, "<text:h text:style-name=\"{}\" text:outline-level=\"{n}\"{}>", xml_escape(&name), if p.list.as_ref().is_some_and(|l| l.list == NO_LIST) { " text:is-list-header=\"true\"" } else { "" });
             }
             None => {
                 let _ = write!(o, "<text:p text:style-name=\"{}\">", xml_escape(&name));
