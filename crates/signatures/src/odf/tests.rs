@@ -182,3 +182,17 @@ fn xmlsec1_agrees() {
         .unwrap();
     assert!(!o.status.success());
 }
+
+/// A signature laid out by LibreOffice (its template, values by xmlsec1): valid, with the
+/// chain from its unsigned properties.
+#[test]
+fn libreoffice_layout_verifies() {
+    let b = data("libreoffice-xmlsec1.odt");
+    let r = verify(&b, Some(&store()), now());
+    let s = &r.signatures[0];
+    assert_eq!(s.status, Status::Valid, "{s:?}");
+    assert!(s.uncovered.is_empty() && s.xades && s.time_local);
+    assert_eq!(s.trust, Trust::Trusted { root: "RustyOffice Test Root".into() });
+    let changed = replace(&b, "meta.xml", Some(b"<x/>"));
+    assert_eq!(verify(&changed, None, now()).signatures[0].status, Status::Changed);
+}

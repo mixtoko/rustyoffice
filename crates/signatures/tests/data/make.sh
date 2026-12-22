@@ -42,3 +42,10 @@ openssl req -x509 -newkey rsa:2048 -nodes -keyout "$T/old.key" -out old.pem \
   -subj "/CN=RustyOffice Test Expired" -sha256 -not_before 20000101000000Z -not_after 20010101000000Z
 openssl pkcs12 -export -inkey "$T/old.key" -in old.pem -passout pass:prueba -out old.p12
 rm -f *.srl
+# libreoffice-xmlsec1.odt is not made here: a text document saved by LibreOffice 26.8, signed by
+# LibreOffice through UNO with user-aes.p12 imported in an NSS database (in that setup it writes
+# the whole signature but leaves the digests and the value empty), and then filled with
+#   xmlsec1 --sign --enabled-reference-uris empty,same-doc,local,remote \
+#     --privkey-pem user.key,user.pem --id-attr:Id http://uri.etsi.org/01903/v1.3.2#:SignedProperties \
+#     --id-attr:Id SignatureProperty --id-attr:Id Signature --node-id ID_... --output ...
+# run in the unzipped package: the signature exactly as LibreOffice lays it out.

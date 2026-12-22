@@ -24,6 +24,8 @@ pub struct Signature {
     pub issuer: String,
     pub cert: Option<Certificate>,
     pub time: Option<i64>,
+    /// The time had no zone (LibreOffice writes the signer's local clock): show it as it is.
+    pub time_local: bool,
     pub status: Status,
     pub trust: Trust,
     /// The parts of the package no checked reference covers.
@@ -63,6 +65,7 @@ impl Signature {
             issuer: cert.as_ref().map(|c| c.issuer.display()).unwrap_or_default(),
             cert,
             time: c.time,
+            time_local: c.time_local,
             status,
             trust,
             uncovered,

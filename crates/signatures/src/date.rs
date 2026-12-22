@@ -43,6 +43,11 @@ pub fn iso(t: i64) -> String {
 /// An xsd:dateTime (`2026-12-22T10:00:00.123+01:00`); without a zone it is taken as UTC, as
 /// LibreOffice writes its `dc:date` in local time without one.
 pub fn parse_iso(s: &str) -> Option<i64> {
+    parse_iso_zone(s).map(|x| x.0)
+}
+
+/// The same, and whether it had a zone: without one, it is the clock of whoever wrote it.
+pub fn parse_iso_zone(s: &str) -> Option<(i64, bool)> {
     let s = s.trim();
     let b = s.as_bytes();
     if b.len() < 19 || b[4] != b'-' || b[7] != b'-' || !(b[10] == b'T' || b[10] == b' ') || b[13] != b':' || b[16] != b':' {
@@ -57,6 +62,7 @@ pub fn parse_iso(s: &str) -> Option<i64> {
     if let Some(r) = rest.strip_prefix('.').or_else(|| rest.strip_prefix(',')) {
         rest = r.trim_start_matches(|c: char| c.is_ascii_digit());
     }
+    let zone = !rest.is_empty();
     let offset = match rest {
         "" | "Z" => 0,
         _ if rest.len() == 6 && (rest.starts_with('+') || rest.starts_with('-')) && &rest[3..4] == ":" => {
@@ -65,7 +71,7 @@ pub fn parse_iso(s: &str) -> Option<i64> {
         }
         _ => return None,
     };
-    Some(to_unix(y, mo, d, h, mi, se) - offset)
+    Some((to_unix(y, mo, d, h, mi, se) - offset, zone))
 }
 
 #[cfg(test)]

@@ -85,6 +85,8 @@ pub struct Checked {
     pub xades: bool,
     /// When it was signed, from a checked element.
     pub time: Option<i64>,
+    /// That time had no zone: it is the clock of whoever signed, not UTC.
+    pub time_local: bool,
     /// The comment written when signing, from a checked element.
     pub description: Option<String>,
     /// Something wrong with the signature as a whole (structure, certificate substitution).
@@ -291,6 +293,18 @@ fn check_into(root: &Element, sig: &Element, resolver: &mut dyn Resolver, out: &
             }
         }
     }
+    // LibreOffice also writes the chain in the unsigned properties: only used to build it.
+    for o in &objects {
+        o.walk(&mut |e| {
+            if (e.ns() == XADES || e.ns() == XADES141) && e.local() == "EncapsulatedX509Certificate" && out.certs.len() < MAX_CERTS {
+                if let Some(c) = base64::decode(&e.text()).and_then(|d| Certificate::from_der(&d).ok()) {
+                    if !out.certs.contains(&c) {
+                        out.certs.push(c);
+                    }
+                }
+            }
+        });
+    }
     // The signature value over the canonical SignedInfo, with each certificate's key.
     let sv = base64::decode(&value.text()).ok_or_else(|| bad("SignatureValue is not Base64"))?;
     let canonical = c14n::element(info, method, &prefixes, true);
@@ -351,7 +365,11 @@ fn check_into(root: &Element, sig: &Element, resolver: &mut dyn Resolver, out: &
             let Some(ssp) = e.elements().find(|x| is_xades(x) && x.local() == "SignedSignatureProperties") else { continue };
             for p in ssp.elements() {
                 match p.local() {
-                    "SigningTime" if is_xades(p) => out.time = out.time.or(crate::date::parse_iso(&p.text())),
+                    "SigningTime" if is_xades(p) && out.time.is_none() => {
+                        if let Some((t, zone)) = crate::date::parse_iso_zone(&p.text()) {
+                            (out.time, out.time_local) = (Some(t), !zone);
+                        }
+                    }
                     "SigningCertificate" | "SigningCertificateV2" if is_xades(p) => {
                         let mut any = false;
                         for cert in p.elements().filter(|c| c.local() == "Cert") {
@@ -367,12 +385,15 @@ fn check_into(root: &Element, sig: &Element, resolver: &mut dyn Resolver, out: &
             }
         }
         // ODF: dc:date and dc:description in a SignatureProperty; OOXML: SignatureTime.
+        let mut when = None;
         e.walk(&mut |x| match (x.ns(), x.local()) {
-            (DC, "date") if out.time.is_none() => out.time = crate::date::parse_iso(&x.text()),
+            (DC, "date") | (MDSSI, "Value") if when.is_none() => when = crate::date::parse_iso_zone(&x.text()),
             (DC, "description") if out.description.is_none() => out.description = Some(x.text()).filter(|t| !t.is_empty()),
-            (MDSSI, "Value") if out.time.is_none() => out.time = crate::date::parse_iso(&x.text()),
             _ => {}
         });
+        if let (None, Some((t, zone))) = (out.time, when) {
+            (out.time, out.time_local) = (Some(t), !zone);
+        }
     }
     if bound == Some(false) && out.signer.is_some() {
         out.problem = Some("the certificate is not the one the signature names".into());

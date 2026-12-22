@@ -16,9 +16,15 @@ const MANIFEST_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0";
 /// Most signatures read from one document.
 const MAX_SIGNATURES: usize = 16;
 
-/// What a document signature never covers: the type, and the signatures themselves.
+/// The signatures themselves, which no signature covers.
+fn is_signature(n: &str) -> bool {
+    matches!(n, SIGNATURES | "META-INF/macrosignatures.xml" | "META-INF/packagesignatures.xml")
+}
+
+/// What a document signature need not cover: the signatures and the type (signed by
+/// LibreOffice since 7.x, not by older versions).
 fn unsigned(n: &str) -> bool {
-    matches!(n, "mimetype" | SIGNATURES | "META-INF/macrosignatures.xml" | "META-INF/packagesignatures.xml")
+    n == "mimetype" || is_signature(n)
 }
 
 /// Whether a package with these entries has document signatures.
@@ -31,7 +37,7 @@ struct Parts<'p, 'a>(&'p mut Package<'a>);
 impl Resolver for Parts<'_, '_> {
     fn digest(&mut self, r: &Reference) -> Result<Vec<u8>, Problem> {
         let n = package::part_name(&r.uri, false).ok_or(Problem::Missing)?;
-        if unsigned(&n) {
+        if is_signature(&n) {
             return Err(Problem::Missing);
         }
         let b = self.0.read(&n, package::MAX_PART)?;
@@ -113,7 +119,7 @@ pub fn sign(b: &[u8], id: &Identity, o: &Options) -> Result<Vec<u8>, Error> {
     let hash = Hash::Sha256;
     let c14n_uri = c14n::C14N;
     let mut refs = String::new();
-    let names: Vec<String> = pkg.names.iter().filter(|n| !unsigned(n)).cloned().collect();
+    let names: Vec<String> = pkg.names.iter().filter(|n| !is_signature(n)).cloned().collect();
     if names.is_empty() {
         return Err(Error::Malformed("nothing to sign".into()));
     }
