@@ -8,6 +8,9 @@ use ::ooxml::regional::Regional;
 /// Choices for the recovery interval, in minutes (0 = never).
 const MINUTES: [u32; 8] = [0, 1, 2, 5, 10, 15, 30, 60];
 
+#[path = "fill_lists.rs"]
+mod fill_lists;
+
 pub(super) struct Pref {
     pub name: TextField,
     minutes: u32,
@@ -141,6 +144,9 @@ impl App {
         if o == Op::PrefsAccept {
             return self.accept_preferences();
         }
+        if o == Op::PrefsLists {
+            return self.open_fill_lists();
+        }
         let Some(p) = self.pref() else { return };
         match o {
             Op::PrefAuto => p.auto = !p.auto,
@@ -269,14 +275,14 @@ impl App {
         const ROW_H: f32 = 36.;
         let ui_lang = p.ui_lang;
         // The label column fits the longest label (German ones run long).
-        let tags = ["Tu nombre", "Copia de recuperación", "Tema", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Idioma de la interfaz", "Configuración regional"];
+        let tags = ["Tu nombre", "Copia de recuperación", "Tema", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Idioma de la interfaz", "Configuración regional", "Listas para rellenar"];
         let col = tags.iter().map(|s| self.width(s, SIZE, false)).fold(176f32, f32::max) + 12.;
         // The other languages only have those of LibreOffice.
         let choose_keys = ui_lang.unwrap_or_else(crate::lang::system_default) == crate::lang::Lang::Es;
         // And the right one the longest check box.
         let checks = ["Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", "Autocorrección al escribir", "Los atajos de teclado de LibreOffice"];
         let right = checks.iter().map(|s| self.width(s, SIZE, false) + 68.).fold(412f32, f32::max);
-        let (w, h) = (right + col, 56. + if choose_keys { 13. } else { 12. } * ROW_H + 66.);
+        let (w, h) = (right + col, 56. + if choose_keys { 14. } else { 13. } * ROW_H + 66.);
         let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Preferencias", t);
         let (xl, xc) = (x + 22., x + 22. + col);
         // In a low window the rows scroll, between the title and the buttons.
@@ -325,8 +331,10 @@ impl App {
         // Numbers, dates and function names in spreadsheets.
         tag(self, o, "Configuración regional", 11.);
         self.dropdown(o, &regional_text(regional), xc, row(11.), 300., Action::Common(Op::MenuRegional), t);
+        tag(self, o, "Listas para rellenar", 12.);
+        self.dialog_button(o, "Editar las listas…", xc, row(12.) - 1., false, Action::Common(Op::PrefsLists), t);
         if choose_keys {
-            self.dialog_check(o, "Los atajos de teclado de LibreOffice", xc, row(12.), libre_keys, Action::Common(Op::PrefsKeys), t);
+            self.dialog_check(o, "Los atajos de teclado de LibreOffice", xc, row(13.), libre_keys, Action::Common(Op::PrefsKeys), t);
         }
         if most > 0. {
             o.push(Command::EndClip);

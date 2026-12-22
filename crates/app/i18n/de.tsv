@@ -1111,7 +1111,6 @@ Las hojas se guardarán así como CSV	Die Tabellen werden so als CSV gespeichert
 No hay nada que leer con estas opciones	Mit diesen Optionen gibt es nichts zu lesen
 Opciones al guardar como CSV	CSV-Speicheroptionen
 Otro	Andere
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Klicken Sie auf einen Spaltenkopf oder drücken Sie die Leertaste, um seinen Typ zu ändern. ← → wählen eine Spalte.
 Separador:	Trennzeichen:
 Simples '	Einfache '
 Tabulador	Tabulator
@@ -4057,6 +4056,22 @@ Título del eje horizontal	Titel der horizontalen Achse
 Título del eje secundario	Titel der Sekundärachse
 Título del eje vertical	Titel der vertikalen Achse
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Die Präsentation startet von selbst zu viele Videos oder Klänge: Klicken Sie auf die fehlenden
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	Beim Ziehen einer Zelle mit einem davon werden die folgenden geschrieben.
+Ancho fijo	Feste Breite
+Buscar en todas las hojas (Alt+S)	In allen Blättern suchen (Alt+S)
+Columnas en las letras:	Spalten bei Zeichen:
+Editar las listas…	Listen bearbeiten…
+Hojas	Blätter
+Listas para rellenar	Ausfülllisten
+Los días y los meses ya están. También sirven para ordenar.	Tage und Monate sind schon vorhanden. Sie dienen auch zum Sortieren.
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Klicken Sie auf einen Spaltentitel, um den Typ zu wählen. Mit der Tastatur ← → und Leertaste.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Klicken Sie zwischen zwei Zeichen, um eine Spalte zu setzen oder zu entfernen, und auf den Titel für den Typ.
+Una lista en cada línea, con sus textos separados por comas:	Eine Liste pro Zeile, die Texte durch Kommas getrennt:
+Una lista necesita al menos dos textos: {}	Eine Liste braucht mindestens zwei Texte: {}
+Estándar	Standard
+Fecha (AMD)	Datum (JMT)
+Fecha (DMA)	Datum (TMJ)
+Fecha (MDA)	Datum (MTJ)
 ese archivo está abierto en otra ventana	diese Datei ist in einem anderen Fenster geöffnet
 Láser	Laser
 ✓ Láser	✓ Laser

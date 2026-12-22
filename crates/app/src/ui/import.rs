@@ -10,31 +10,45 @@ pub(super) struct PanelCsv {
     /// Custom separator and first line, as typed.
     pub other: TextField,
     pub row: TextField,
+    /// With fixed width, the letters where the columns start.
+    cuts: TextField,
     path: PathBuf,
+    /// The start of the file, which is what the preview needs, and its size.
     bytes: Vec<u8>,
+    size: u64,
     o: Options,
     /// Start of the file in the chosen encoding, for the preview.
     sample: String,
     view: Vec<Vec<String>>,
+    /// The same lines, whole.
+    lines: Vec<String>,
     column: usize,
     from_col: usize,
     /// Only the options to save as CSV.
     output: bool,
 }
+/// Its place among the separators, and width of a letter in its preview.
+const FIXED: u8 = 8;
+const LETTER: f32 = 8.;
 const WIDTH: f32 = 720.;
 const HEIGHT: f32 = 500.;
+/// What is read of the file to show it, and how large it is when the rest is read by another thread.
+const START: u64 = 64 * 1024;
+const LARGE: u64 = 1 << 20;
 const PREVIEW_ROWS: usize = 12;
 const SEPARATORS: [(u8, &str); 4] = [(b',', "Coma"), (b';', "Punto y coma"), (b'\t', "Tabulador"), (b' ', "Espacio")];
 
 impl PanelCsv {
     pub fn scroll(&mut self, d: f64) {
-        let n = self.view.iter().map(Vec::len).max().unwrap_or(0);
-        self.from_col = (self.from_col as i64 + d.signum() as i64).clamp(0, n.saturating_sub(1) as i64) as usize;
+        let (n, d) = match self.o.cuts {
+            Some(_) => (self.lines.iter().map(|l| l.chars().count()).max().unwrap_or(0), d.signum() * 8.),
+            None => (self.view.iter().map(Vec::len).max().unwrap_or(0), d.signum()),
+        };
+        self.from_col = (self.from_col as i64 + d as i64).clamp(0, n.saturating_sub(1) as i64) as usize;
     }
     fn redo(&mut self, decode: bool) {
         if decode {
-            let b = &self.bytes[..self.bytes.len().min(64 * 1024)];
-            self.sample = csv::decode_with(b, self.o.code);
+            self.sample = csv::decode_with(&self.bytes, self.o.code);
         }
         if let Some(c) = self.other.text.bytes().next().filter(|_| !SEPARATORS.iter().any(|s| s.0 == self.o.sep)) {
             if c.is_ascii() {
@@ -42,16 +56,63 @@ impl PanelCsv {
             }
         }
         self.o.from = self.row.text.trim().parse::<u32>().map_or(0, |n| n.saturating_sub(1));
+        if self.o.cuts.is_some() && self.focus == Some(2) {
+            let mut v: Vec<u32> = self.cuts.text.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok()).filter(|n| (1..=u16::MAX as u32).contains(n)).collect();
+            v.sort_unstable();
+            v.dedup();
+            self.o.cuts = Some(v);
+        }
+        self.lines = match self.o.cuts {
+            Some(_) => self.sample.lines().skip(self.o.from as usize).take(PREVIEW_ROWS).map(|l| l.chars().take(u16::MAX as usize).collect()).collect(),
+            None => vec![],
+        };
         self.view = csv::fields(&self.sample, &self.o, PREVIEW_ROWS);
         let n = self.view.iter().map(Vec::len).max().unwrap_or(0);
         self.column = self.column.min(n.saturating_sub(1));
     }
-    fn change_kind(&mut self, c: usize) {
+    pub fn field(&mut self, i: u8) -> &mut TextField {
+        match i {
+            0 => &mut self.other,
+            1 => &mut self.row,
+            _ => &mut self.cuts,
+        }
+    }
+    #[cfg(test)]
+    pub fn cuts_now(&self) -> Vec<u32> {
+        self.o.cuts.clone().unwrap_or_default()
+    }
+    fn set_cuts(&mut self, v: Vec<u32>) {
+        self.cuts = TextField::new(&v.iter().map(u32::to_string).collect::<Vec<_>>().join(", "));
+        self.o.cuts = Some(v);
+    }
+    /// A column more or one less; the types stay with their columns.
+    fn toggle_cut(&mut self, at: u32) {
+        let mut v = self.o.cuts.clone().unwrap_or_default();
+        match v.binary_search(&at) {
+            Ok(i) => {
+                v.remove(i);
+                if self.o.kinds.len() > i + 1 {
+                    self.o.kinds.remove(i + 1);
+                }
+            }
+            Err(i) => {
+                v.insert(i, at);
+                if let Some(k) = self.o.kinds.get(i).copied() {
+                    self.o.kinds.insert(i + 1, k);
+                }
+            }
+        }
+        self.set_cuts(v);
+    }
+    fn set_kind(&mut self, c: usize, k: ColumnKind) {
         if self.o.kinds.len() <= c {
             self.o.kinds.resize(c + 1, ColumnKind::Standard);
         }
-        self.o.kinds[c] = self.o.kinds[c].next();
+        self.o.kinds[c] = k;
         self.column = c;
+    }
+    fn change_kind(&mut self, c: usize) {
+        self.set_kind(c, self.o.kinds.get(c).copied().unwrap_or(ColumnKind::Standard).next());
     }
 }
 
@@ -76,23 +137,23 @@ impl App {
             return false;
         }
         let tabs = csv::prefers_tabs(path);
-        let doubt = || {
+        let mut bytes = vec![];
+        {
             use std::io::Read;
-            let mut b = vec![];
-            let ok = std::fs::File::open(path).and_then(|f| f.take(64 * 1024).read_to_end(&mut b)).is_ok();
-            ok && csv::detect(&b).1 && !(tabs && b.contains(&b'\t'))
-        };
-        if !requested && !doubt() {
+            if std::fs::File::open(path).and_then(|f| f.take(START).read_to_end(&mut bytes)).is_err() {
+                return false;
+            }
+        }
+        let (mut o, doubt) = csv::detect(&bytes);
+        if !requested && (!doubt || tabs && bytes.contains(&b'\t')) {
             return false;
         }
-        let Ok(bytes) = std::fs::read(path) else { return false };
-        let (mut o, _) = csv::detect(&bytes);
         if tabs && bytes.contains(&b'\t') {
             o.sep = b'\t';
         }
         let other = TextField::new(&if SEPARATORS.iter().any(|x| x.0 == o.sep) { String::new() } else { (o.sep as char).to_string() });
         let row = TextField::new(&(o.from + 1).to_string());
-        let mut p = PanelCsv { tab: self.current_tab(), focus: None, other, row, path: path.to_path_buf(), bytes, o, sample: String::new(), view: vec![], column: 0, from_col: 0, output: false };
+        let mut p = PanelCsv { tab: self.current_tab(), focus: None, other, row, cuts: TextField::new(""), path: path.to_path_buf(), bytes, size: m.len(), o, sample: String::new(), view: vec![], lines: vec![], column: 0, from_col: 0, output: false };
         p.redo(true);
         self.data.panel = Some(Panel::Csv(Box::new(p)));
         true
@@ -100,17 +161,42 @@ impl App {
     /// Data > CSV options: how sheets are written when saved as CSV.
     pub(super) fn output_options(&mut self) {
         let s = self.data.output.clone();
-        let o = Options { sep: s.sep, quotes: Some(b'"'), code: s.code, from: 0, point: s.always_quote, join: false, kinds: vec![] };
+        let o = Options { sep: s.sep, quotes: Some(b'"'), code: s.code, from: 0, point: s.always_quote, join: false, kinds: vec![], cuts: None };
         let own = if SEPARATORS.iter().any(|x| x.0 == s.sep) { String::new() } else { (s.sep as char).to_string() };
         let other = TextField::new(&own);
-        let p = PanelCsv { tab: self.current_tab(), focus: None, other, row: TextField::new("1"), path: PathBuf::new(), bytes: vec![], o, sample: String::new(), view: vec![], column: 0, from_col: 0, output: true };
+        let p = PanelCsv { tab: self.current_tab(), focus: None, other, row: TextField::new("1"), cuts: TextField::new(""), path: PathBuf::new(), bytes: vec![], size: 0, o, sample: String::new(), view: vec![], lines: vec![], column: 0, from_col: 0, output: true };
         self.data.panel = Some(Panel::Csv(Box::new(p)));
     }
     pub(super) fn csv_action(&mut self, a: DataAction) {
+        if let DataAction::CsvKind(c) = a {
+            let place = self.areas.iter().find(|z| z.1 == Action::Data(a)).map(|z| z.0);
+            let Some(Panel::Csv(p)) = &mut self.data.panel else { return };
+            p.column = c as usize;
+            let now = p.o.kinds.get(c as usize).copied().unwrap_or(ColumnKind::Standard);
+            let mark = |k: ColumnKind| format!("{}{}", if k == now { "✓ " } else { "     " }, crate::lang::tr(k.name()));
+            let v = ColumnKind::ALL.iter().enumerate().map(|(i, k)| op(mark(*k), "", Action::Data(DataAction::CsvKindIs(c, i as u8)))).collect();
+            if let Some(b) = place {
+                self.open_menu(b[0], b[1] + b[3] + 1., v);
+            }
+            return;
+        }
         let Some(Panel::Csv(p)) = &mut self.data.panel else { return };
         p.focus = None;
         let mut decode = false;
+        if matches!(a, DataAction::CsvSep(i) if i != FIXED) && p.o.cuts.take().is_some() {
+            (p.o.kinds, p.column, p.from_col) = (vec![], 0, 0);
+        }
         match a {
+            DataAction::CsvSep(FIXED) => {
+                if p.o.cuts.is_none() {
+                    let v = csv::suggest_cuts(&p.sample, p.o.from);
+                    p.set_cuts(v);
+                    // The columns are others.
+                    (p.o.kinds, p.column, p.from_col) = (vec![], 0, 0);
+                }
+            }
+            DataAction::CsvCut(at) => p.toggle_cut(at as u32),
+            DataAction::CsvKindIs(c, k) => p.set_kind(c as usize, ColumnKind::ALL[k as usize % ColumnKind::ALL.len()]),
             DataAction::CsvSep(i) => match SEPARATORS.get(i as usize) {
                 Some(s) => p.o.sep = s.0,
                 None => {
@@ -134,7 +220,6 @@ impl App {
                 p.o.code = ENCODINGS[(i + 1) % ENCODINGS.len()].0;
                 decode = true;
             }
-            DataAction::CsvKind(c) => p.change_kind(c as usize),
             _ => {}
         }
         if !p.output {
@@ -147,7 +232,7 @@ impl App {
             p.redo(false);
         }
         let other_sep_char = p.other.text.bytes().next();
-        if p.o.sep == 0 {
+        if p.o.sep == 0 && p.o.cuts.is_none() {
             match other_sep_char.filter(u8::is_ascii) {
                 Some(c) => p.o.sep = c,
                 None => return self.notify("Escribe el separador, un solo carácter"),
@@ -159,22 +244,50 @@ impl App {
             return self.notify("Las hojas se guardarán así como CSV");
         }
         let name = p.path.file_stem().map_or("Datos".into(), |n| n.to_string_lossy().into_owned());
-        match csv::import(&p.bytes, &p.o, &name) {
-            Ok((l, e)) => {
-                let title = p.path.file_name().map_or(name.clone(), |n| n.to_string_lossy().into_owned());
-                self.add_tab(title, View::Sheet(Box::new(SheetView::fresh(l))));
-                if let Some(t) = self.tabs.last_mut() {
-                    t.editor = Some(e);
-                }
+        let title = p.path.file_name().map_or(name.clone(), |n| n.to_string_lossy().into_owned());
+        let large = p.size > LARGE;
+        self.add_tab(title, View::Loading);
+        let Some(t) = self.tabs.last_mut() else { return };
+        t.is_loading = true;
+        let (id, closed, em) = (t.id, t.closed.clone(), self.sender.clone());
+        let read = move || {
+            // A strange file must never bring the application down.
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let b = if p.size <= START { p.bytes } else { std::fs::read(&p.path).map_err(|e| e.to_string())? };
+                csv::import_until(b, &p.o, &name, &closed).map(Box::new)
+            }));
+            r.unwrap_or_else(|_| Err("El archivo tiene algo que RustyOffice no sabe leer.".into()))
+        };
+        if !large {
+            let r = read();
+            return self.imported(id, r);
+        }
+        let thread = move || {
+            em(Event::Imported(id, read()));
+            crate::platform::release_memory();
+        };
+        if std::thread::Builder::new().stack_size(16 << 20).spawn(thread).is_err() {
+            self.imported(id, Err("No hay memoria para abrir el archivo.".into()));
+        }
+    }
+    /// The file is read: its sheet takes the place of the empty tab.
+    pub(super) fn imported(&mut self, id: u64, r: Result<Box<(::spreadsheet::Workbook, ::spreadsheet::edit::Editor)>, String>) {
+        let Some(t) = self.tabs.iter_mut().find(|t| t.id == id) else { return };
+        t.is_loading = false;
+        match r {
+            Ok(x) => {
+                let (l, e) = *x;
+                t.warnings = l.sheets.iter().flat_map(|h| h.warnings.iter().cloned()).collect();
+                t.view = View::Sheet(Box::new(SheetView::fresh(l)));
+                t.editor = Some(e);
             }
-            Err(e) => self.notify(e),
+            Err(e) => t.view = View::Error(e),
         }
     }
     pub(super) fn csv_key(&mut self, k: Key, m: Mods, text: Option<&str>) {
         let Some(Panel::Csv(p)) = &mut self.data.panel else { return };
         if let Some(i) = p.focus.filter(|_| !matches!(k, Key::Enter | Key::Esc | Key::Tab)) {
-            let c = if i == 0 { &mut p.other } else { &mut p.row };
-            c.key(k, m, text);
+            p.field(i).key(k, m, text);
             if !p.output {
                 p.redo(false);
             }
@@ -187,6 +300,7 @@ impl App {
             Key::Tab => {
                 p.focus = match p.focus {
                     None if !p.output => Some(1),
+                    Some(1) if p.o.cuts.is_some() => Some(2),
                     _ => None,
                 }
             }
@@ -201,13 +315,14 @@ impl App {
         if let Some(Panel::Csv(p)) = &mut self.data.panel {
             let n = p.view.iter().map(Vec::len).max().unwrap_or(1);
             p.column = p.column.min(n.saturating_sub(1));
-            if p.column < p.from_col {
+            if p.column < p.from_col && p.o.cuts.is_none() {
                 p.from_col = p.column;
             }
         }
     }
     pub(super) fn paint_csv(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(Panel::Csv(p)) = &self.data.panel else { return };
+        let (cuts, lines) = (p.cuts.clone(), p.lines.clone());
         let (op, output, focus, other, row, view, column, from_col) = (p.o.clone(), p.output, p.focus, p.other.clone(), p.row.clone(), p.view.clone(), p.column, p.from_col);
         let title = if output { "Opciones al guardar como CSV".to_string() } else { trf!("Importar {}", p.path.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned())) };
         let height = if output { 170. } else { HEIGHT };
@@ -219,7 +334,7 @@ impl App {
             None => "Ninguna",
         };
         let mut long = |v: &[&str], more: f32| v.iter().map(|s| self.width(s, SIZE, false)).sum::<f32>() + more;
-        let separators = SEPARATORS.iter().map(|s| long(&[s.1], 34.)).sum::<f32>() + long(&["Separador:", "Otro"], 90.);
+        let separators = SEPARATORS.iter().map(|s| long(&[s.1], 34.)).sum::<f32>() + long(&["Separador:", "Otro"], 90.) + if output { 0. } else { long(&["Ancho fijo"], 40.) };
         let second = long(&["Codificación:", code, " ▸"], 68.) + if output { long(&["Comillas en todos los textos"], 46.) } else { long(&["Comillas:", q, " ▸", "Desde la fila:"], 132.) };
         let width = if output { 560f32 } else { WIDTH }.max(separators).max(second).min(aw - 8.);
         let (x, y) = self.panel_frame(o, aw, ah, width, height, &title, t);
@@ -227,12 +342,16 @@ impl App {
         // Separators.
         let mut xx = x + 12.;
         xx += self.label(o, "Separador:", xx, yy + 11., SIZE, t.muted, false) + 10.;
-        let other_sep = !SEPARATORS.iter().any(|s| s.0 == op.sep);
+        let by_width = op.cuts.is_some();
+        let other_sep = !by_width && !SEPARATORS.iter().any(|s| s.0 == op.sep);
         for (i, (c, s)) in SEPARATORS.iter().enumerate() {
-            xx += self.panel_option(o, xx, yy, s, op.sep == *c, Action::Data(DataAction::CsvSep(i as u8)), t);
+            xx += self.panel_option(o, xx, yy, s, !by_width && op.sep == *c, Action::Data(DataAction::CsvSep(i as u8)), t);
         }
         xx += self.panel_option(o, xx, yy, "Otro", other_sep, Action::Data(DataAction::CsvSep(9)), t);
         self.panel_field(o, &other, [xx, yy - 1., 34., 24.], 0, focus == Some(0), t);
+        if !output {
+            self.panel_option(o, xx + 46., yy, "Ancho fijo", by_width, Action::Data(DataAction::CsvSep(FIXED)), t);
+        }
         yy += 30.;
         // Encoding and quotes.
         let mut xx = x + 12.;
@@ -241,20 +360,79 @@ impl App {
         if output {
             self.panel_checkbox(o, xx, yy, "Comillas en todos los textos", op.point, Action::Data(DataAction::CsvOption(2)), t);
         } else {
-            xx += self.label(o, "Comillas:", xx, yy + 11., SIZE, t.muted, false) + 8.;
-            xx += self.button(o, &format!("{q} ▸"), xx, yy - 1., 24., Action::Data(DataAction::CsvOption(1)), t) + 16.;
+            if !by_width {
+                xx += self.label(o, "Comillas:", xx, yy + 11., SIZE, t.muted, false) + 8.;
+                xx += self.button(o, &format!("{q} ▸"), xx, yy - 1., 24., Action::Data(DataAction::CsvOption(1)), t) + 16.;
+            }
             xx += self.label(o, "Desde la fila:", xx, yy + 11., SIZE, t.muted, false) + 8.;
             self.panel_field(o, &row, [xx, yy - 1., 60., 24.], 1, focus == Some(1), t);
             yy += 30.;
             let mut xx = x + 12.;
-            xx += self.panel_checkbox(o, xx, yy, "Juntar separadores", op.join, Action::Data(DataAction::CsvOption(0)), t);
+            if by_width {
+                xx += self.label(o, "Columnas en las letras:", xx, yy + 11., SIZE, t.muted, false) + 8.;
+                self.panel_field(o, &cuts, [xx, yy - 1., 180., 24.], 2, focus == Some(2), t);
+                xx += 196.;
+            } else {
+                xx += self.panel_checkbox(o, xx, yy, "Juntar separadores", op.join, Action::Data(DataAction::CsvOption(0)), t);
+            }
             self.panel_checkbox(o, xx, yy, "Decimales con punto (1.5)", op.point, Action::Data(DataAction::CsvOption(2)), t);
             yy += 30.;
-            self.csv_preview(o, x + 12., yy, width - 24., &op, &view, column, from_col, t);
-            self.label(o, "Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.", x + 12., y + height - 52., 12., t.muted, false);
+            let help = if by_width {
+                self.width_preview(o, [x + 12., yy, width - 24.], &op, &lines, column, from_col, t);
+                "Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo."
+            } else {
+                self.csv_preview(o, x + 12., yy, width - 24., &op, &view, column, from_col, t);
+                "Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio."
+            };
+            self.label(o, help, x + 12., y + height - 52., 12., t.muted, false);
         }
         let w = self.button(o, "Aceptar", x + 8., y + height - 38., 30., Action::Data(DataAction::Accept), t);
         self.button(o, "Cancelar", x + 14. + w, y + height - 38., 30., Action::Data(DataAction::Cancel), t);
+    }
+    /// The first lines with every letter in its place, and where each column starts.
+    #[allow(clippy::too_many_arguments)]
+    fn width_preview(&mut self, o: &mut Vec<Command>, [x, y, w]: [f32; 3], op: &Options, lines: &[String], column: usize, from: usize, t: &Theme) {
+        let h = (PREVIEW_ROWS + 1) as f32 * ROW_H + 4.;
+        o.push(Command::Rect { x, y, w, h, color: t.field });
+        o.extend(render::frame(x, y, w, h, 1., t.line));
+        o.push(Command::Clip { x, y, w, h });
+        let shown = (w / LETTER) as usize + 1;
+        let px = |n: usize| x + 4. + (n as f32 - from as f32) * LETTER;
+        let cuts = op.cuts.as_deref().unwrap_or_default();
+        let kind = |c: usize| op.kinds.get(c).copied().unwrap_or(ColumnKind::Standard);
+        // The letters in view.
+        let seen: Vec<Vec<char>> = lines.iter().map(|l| l.chars().skip(from).take(shown).collect()).collect();
+        // Each gap between two letters.
+        for n in (from + 1..from + shown).filter(|n| *n <= u16::MAX as usize) {
+            self.areas.push(([px(n) - LETTER / 2., y + 2. + ROW_H, LETTER, h - ROW_H - 4.], Action::Data(DataAction::CsvCut(n as u16))));
+        }
+        for c in 0..=cuts.len() {
+            let a = if c == 0 { 0 } else { cuts[c - 1] as usize };
+            let b = cuts.get(c).map_or(from + shown, |z| *z as usize);
+            if b <= from || a > from + shown {
+                continue;
+            }
+            let (xa, xb) = (px(a).max(x + 2.), px(b).min(x + w - 2.));
+            let k = kind(c);
+            o.push(Command::Rect { x: xa, y: y + 2., w: xb - xa - 1., h: ROW_H, color: if c == column { t.active_header } else { t.bar } });
+            self.clipped(o, &format!("{} · {}", ::spreadsheet::letters(c as u32), crate::lang::tr(k.name())), xa + 3., y + 13., (xb - xa - 5.).max(0.), 12., t.text);
+            self.areas.push(([xa, y + 2., xb - xa - 1., ROW_H], Action::Data(DataAction::CsvKind(c.min(u16::MAX as usize) as u16))));
+            for (i, l) in seen.iter().enumerate() {
+                let color = if k == ColumnKind::Hide { t.muted } else { t.text };
+                for (n, s) in l.iter().enumerate().map(|(n, s)| (n + from, s)).skip(a.max(from) - from).take(b.min(from + shown) - a.max(from)) {
+                    if !s.is_whitespace() {
+                        self.label(o, s.encode_utf8(&mut [0; 4]), px(n), y + 13. + (i + 1) as f32 * ROW_H, 12., color, false);
+                    }
+                }
+            }
+            if c > 0 && a > from {
+                o.push(Command::Rect { x: px(a) - 1., y: y + 2., w: 1., h: h - 4., color: t.accent });
+            }
+        }
+        if lines.is_empty() {
+            self.label(o, "No hay nada que leer con estas opciones", x + 8., y + 14., SIZE, t.muted, false);
+        }
+        o.push(Command::EndClip);
     }
     /// Preview of the first lines, with the type of each column on top.
     #[allow(clippy::too_many_arguments)]
@@ -276,7 +454,7 @@ impl App {
             let k = kind(c);
             let header = [cx, y + 2., cw - 2., ROW_H];
             o.push(Command::Rect { x: header[0], y: header[1], w: header[2], h: header[3], color: if c == column { t.active_header } else { t.bar } });
-            self.clipped(o, &format!("{} · {}", ::spreadsheet::letters(c as u32), k.name()), header[0] + 4., header[1] + 11., cw - 10., 12., t.text);
+            self.clipped(o, &format!("{} · {}", ::spreadsheet::letters(c as u32), crate::lang::tr(k.name())), header[0] + 4., header[1] + 11., cw - 10., 12., t.text);
             self.areas.push((header, Action::Data(DataAction::CsvKind(c as u16))));
             for (i, f) in view.iter().enumerate() {
                 let fy = y + 2. + (i + 1) as f32 * ROW_H;

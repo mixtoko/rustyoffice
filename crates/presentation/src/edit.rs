@@ -789,6 +789,10 @@ impl Editor {
     }
     fn kind_of(&self, p: &str) -> Option<String> {
         let k = key(p);
+        // Those put in since it was opened are not in the list yet.
+        if let Some((_, t)) = self.added.iter().rev().find(|a| key(&a.0) == k) {
+            return Some(t.clone());
+        }
         let ext = k.rsplit('.').next().unwrap_or("");
         let t = &self.kinds.root;
         t.elems().find(|e| e.is("Override") && e.attr("PartName").is_some_and(|n| key(&n) == k)).or_else(|| t.elems().find(|e| e.is("Default") && e.attr("Extension").is_some_and(|x| x.eq_ignore_ascii_case(ext)))).and_then(|e| e.attr("ContentType"))

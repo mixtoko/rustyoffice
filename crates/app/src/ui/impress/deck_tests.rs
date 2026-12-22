@@ -26,6 +26,42 @@ fn png(w: u32, h: u32) -> Vec<u8> {
     o
 }
 
+/// The fonts a document carries go with its tab, however many are opened and closed, and the
+/// texts of those still open are not measured again.
+#[test]
+fn fonts_go_with_their_document() {
+    use pdf_import::hostile::{embedded_font, squares, EMBEDDED};
+    let c = pdf_import::to_odg(embedded_font(&squares(30), "FontFile2", "", EMBEDDED), None, &Default::default()).unwrap();
+    let p = odf::slides::to_pptx(&c.odg).unwrap().bytes;
+    let d = testdir::TempDir::new("own-fonts");
+    let file = d.path().join("a.pptx");
+    std::fs::write(&file, p).unwrap();
+    // Changed, so that it is drawn with the fonts of the window.
+    let open = |b: &mut Bench| {
+        b.app.tabs.iter_mut().for_each(|t| t.path = d.path().join("other.pptx"));
+        b.app.open(file.clone());
+        b.wait();
+        b.app.prepare_slides().unwrap();
+        b.app.make(Action::Impress(super::super::Op::Duplicate));
+        b.wait();
+    };
+    let mut b = Bench::new();
+    open(&mut b);
+    let first: Vec<_> = b.app.fonts.own().iter().map(|c| c.key).collect();
+    assert!(!first.is_empty(), "its font is used");
+    let text = b.app.fonts.own()[0].clone();
+    let shape = b.app.fonts.shape_text(&text, "abc");
+    let mut closed = vec![];
+    for _ in 0..5 {
+        open(&mut b);
+        closed.extend(b.app.fonts.own().iter().filter(|c| !first.contains(&c.key)).map(std::sync::Arc::downgrade));
+        b.app.close(1);
+        b.wait();
+        assert_eq!(b.app.fonts.own().iter().map(|c| c.key).collect::<Vec<_>>(), first);
+    }
+    assert!(closed.len() >= 5 && closed.iter().all(|c| c.strong_count() == 0), "{:?}", closed.iter().map(|c| c.strong_count()).collect::<Vec<_>>());
+    assert!(std::sync::Arc::ptr_eq(&shape, &b.app.fonts.shape_text(&text, "abc")));
+}
 #[test]
 fn ranges_of_slides() {
     assert_eq!(parse_range("1-3, 5", 6), Some(vec![0, 1, 2, 4]));
