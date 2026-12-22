@@ -1128,10 +1128,17 @@ impl SheetView {
         }
     }
 
+    #[cfg(test)]
+    pub fn commands_of_object(&mut self, i: usize) -> Vec<Command> {
+        let mut o = vec![];
+        let c = self.workbook.sheets[self.idx].objects[i].content.clone();
+        self.object(i, &c, [0., 0., 100., 80.], 1., &mut Fonts::default(), &mut o);
+        o
+    }
     fn object(&mut self, i: usize, c: &Content, b: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
         let [x, y, w, h] = b;
         match c {
-            Content::Image(d) => o.push(Command::Image { x, y, w, h, data: render::look::adjusted(&d.data, &d.look), clip: d.crop }),
+            Content::Image(d) => o.push(render::look::command(b, d.data.clone(), d.crop, render::look::Filter::of(&d.data, &d.look))),
             Content::Chart(g) => {
                 // Prepared at natural size and scaled with the zoom.
                 let k = (self.idx, i);

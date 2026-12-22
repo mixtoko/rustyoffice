@@ -1,41 +1,117 @@
-//! Pictures with their brightness, contrast and colours changed. The changed copy is made once
-//! and shared while someone shows it; one with nothing to change is given back as it is.
+//! Pictures with their brightness, contrast and colours changed. Whoever paints them changes the
+//! pixels it has already decoded and scaled; only what needs a file gets another file.
 use crate::canvas::MAX_PIXELS;
+use crate::figure::{Figure, Paint};
+use crate::Command;
 use ooxml::picture::{Look, Tone};
-use std::sync::{Arc, Mutex, Weak};
+use std::collections::HashSet;
+use std::sync::Arc;
 
-/// Changed pictures get no larger: it is enough for a page on paper, and they are kept in memory.
+/// Changed files get no larger: it is enough for a page on paper.
 const LARGEST: u32 = 2400;
 
-struct Made {
-    from: Weak<Vec<u8>>,
-    look: Look,
-    to: Weak<Vec<u8>>,
+/// A look to the thousandth, that can be compared and looked for.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct Filter([u8; 7]);
+impl Filter {
+    /// That of a picture; the colours of a drawing (a metafile) stay as they are.
+    pub fn of(data: &[u8], l: &Look) -> Filter {
+        if l.is_plain() || crate::metafile::is_metafile(data) { Filter::default() } else { (*l).into() }
+    }
+    pub fn is_plain(&self) -> bool {
+        self.0 == [0; 7]
+    }
+    pub fn look(&self) -> Look {
+        let v = |i: usize| i16::from_le_bytes([self.0[i], self.0[i + 1]]) as f32 / 1000.;
+        let tone = match self.0[6] {
+            0 => Tone::Color,
+            1 => Tone::Grey,
+            _ => Tone::BlackWhite,
+        };
+        Look { bright: v(0), contrast: v(2), alpha: 1. - v(4), tone }
+    }
+    /// Changes pixels, 0xAARRGGBB.
+    pub fn apply(&self, px: &mut [u32]) {
+        if self.is_plain() {
+            return;
+        }
+        let l = self.look();
+        let t = levels(&l);
+        let alpha = (l.alpha * 256.).round() as u32;
+        for p in px {
+            let [a, r, g, b] = p.to_be_bytes();
+            let c = match l.tone {
+                Tone::Color => [r, g, b],
+                _ => {
+                    let y = ((r as u32 * 54 + g as u32 * 183 + b as u32 * 19) >> 8) as u8;
+                    [if l.tone == Tone::Grey { y } else if y >= 128 { 255 } else { 0 }; 3]
+                }
+            };
+            *p = u32::from_be_bytes([((a as u32 * alpha + 128) >> 8) as u8, t[c[0] as usize], t[c[1] as usize], t[c[2] as usize]]);
+        }
+    }
+    /// The same with the bytes of each pixel: red, green, blue and alpha.
+    pub fn apply_rgba(&self, px: &mut [u8]) {
+        for q in px.chunks_exact_mut(4) {
+            let mut p = [u32::from_be_bytes([q[3], q[0], q[1], q[2]])];
+            self.apply(&mut p);
+            let [a, r, g, b] = p[0].to_be_bytes();
+            q.copy_from_slice(&[r, g, b, a]);
+        }
+    }
 }
-static MADE: Mutex<Vec<Made>> = Mutex::new(Vec::new());
+impl From<Look> for Filter {
+    fn from(l: Look) -> Filter {
+        let l = l.tidy();
+        let v = |v: f32| ((v * 1000.).round() as i16).to_le_bytes();
+        let (b, c, a) = (v(l.bright), v(l.contrast), v(1. - l.alpha));
+        Filter([b[0], b[1], c[0], c[1], a[0], a[1], l.tone as u8])
+    }
+}
 
-/// The picture as it has to be seen. One that cannot be read stays as it is.
-pub fn adjusted(data: &Arc<Vec<u8>>, look: &Look) -> Arc<Vec<u8>> {
-    let look = look.tidy();
+/// Paints a picture upright in its box. With its own colours, which is nearly always, it is the
+/// simplest command: the others are no larger so that this one can have more.
+pub fn command([x, y, w, h]: [f32; 4], data: Arc<Vec<u8>>, clip: [f32; 4], look: Filter) -> Command {
     if look.is_plain() {
+        return Command::Image { x, y, w, h, data, clip };
+    }
+    let fill = Paint::Image { data, clip, m: [w, 0., 0., h, x, y], alpha: 1., look };
+    Command::Figure(Box::new(Figure { contours: vec![(vec![(x, y), (x + w, y), (x + w, y + h), (x, y + h)], true)], fill: Some(fill), stroke: None }))
+}
+
+/// What may be spent in one document on changing pictures, beyond once for each: a small file can
+/// ask for a huge picture a thousand times, each with a look of its own.
+pub struct Budget {
+    seen: HashSet<usize>,
+    pixels: u64,
+}
+impl Default for Budget {
+    fn default() -> Budget {
+        Budget { seen: HashSet::new(), pixels: 512_000_000 }
+    }
+}
+impl Budget {
+    /// The look it can have: once it is all spent, that of the file. The pictures have to live
+    /// for as long as this does.
+    pub fn allows(&mut self, data: &Arc<Vec<u8>>, f: Filter) -> Filter {
+        if f.is_plain() || self.seen.insert(Arc::as_ptr(data) as usize) {
+            return f;
+        }
+        let n = crate::image_read::dimensions(data).map_or(0, |(w, h)| w as u64 * h as u64).max(10_000);
+        if n > self.pixels {
+            return Filter::default();
+        }
+        self.pixels -= n;
+        f
+    }
+}
+
+/// The file as it has to be seen, for those who need a file. One that cannot be read stays as it is.
+pub fn adjusted(data: &Arc<Vec<u8>>, f: Filter) -> Arc<Vec<u8>> {
+    if f.is_plain() {
         return data.clone();
     }
-    let known = |v: &mut Vec<Made>| {
-        v.retain(|m| m.from.strong_count() > 0 && m.to.strong_count() > 0);
-        v.iter().find(|m| m.look == look && std::ptr::eq(m.from.as_ptr(), Arc::as_ptr(data))).and_then(|m| m.to.upgrade())
-    };
-    if let Some(d) = MADE.lock().ok().and_then(|mut v| known(&mut v)) {
-        return d;
-    }
-    let Some(new) = change(data, &look).map(Arc::new) else { return data.clone() };
-    if let Ok(mut v) = MADE.lock() {
-        // Another thread may have made it in the meantime.
-        if let Some(d) = known(&mut v) {
-            return d;
-        }
-        v.push(Made { from: Arc::downgrade(data), look, to: Arc::downgrade(&new) });
-    }
-    new
+    change(data, f).map_or_else(|| data.clone(), Arc::new)
 }
 
 /// What each level becomes with that brightness and contrast, as Office and LibreOffice do.
@@ -45,7 +121,7 @@ fn levels(l: &Look) -> [u8; 256] {
     std::array::from_fn(|i| ((i as f32 + off / 2. - 128.) * slope + 128. + off / 2.) as u8)
 }
 
-fn change(b: &[u8], l: &Look) -> Option<Vec<u8>> {
+fn change(b: &[u8], f: Filter) -> Option<Vec<u8>> {
     let (w, h) = crate::image_read::dimensions(b)?;
     if w as u64 * h as u64 > MAX_PIXELS {
         return None;
@@ -56,24 +132,9 @@ fn change(b: &[u8], l: &Look) -> Option<Vec<u8>> {
         let side = |n: u32| ((n as f64 * k).round() as u32).max(1);
         im = crate::image_write::resized(im, side(w), side(h));
     }
-    let photo = b.starts_with(&[0xFF, 0xD8]) && l.alpha >= 1.;
-    let t = levels(l);
+    let photo = b.starts_with(&[0xFF, 0xD8]) && f.look().alpha >= 1.;
     let mut p = im.into_rgba8();
-    for q in p.pixels_mut() {
-        if l.tone != Tone::Color {
-            let mut y = ((q[0] as u32 * 54 + q[1] as u32 * 183 + q[2] as u32 * 19) >> 8) as u8;
-            if l.tone == Tone::BlackWhite {
-                y = if y >= 128 { 255 } else { 0 };
-            }
-            (q[0], q[1], q[2]) = (y, y, y);
-        }
-        for c in 0..3 {
-            q[c] = t[q[c] as usize];
-        }
-        if l.alpha < 1. {
-            q[3] = (q[3] as f32 * l.alpha).round() as u8;
-        }
-    }
+    f.apply_rgba(&mut p);
     let im = image::DynamicImage::from(p);
     if photo { crate::image_write::jpeg_of(im, 92) } else { crate::image_write::png_of(&im) }
 }
@@ -86,13 +147,13 @@ mod tests {
         Arc::new(crate::image_write::png(&c.repeat(12), 4, 3, image::ExtendedColorType::Rgba8).unwrap())
     }
     fn pixel(d: &Arc<Vec<u8>>, l: Look) -> [u8; 4] {
-        crate::image_read::decode(&adjusted(d, &l)).unwrap().into_rgba8().get_pixel(1, 1).0
+        crate::image_read::decode(&adjusted(d, l.into())).unwrap().into_rgba8().get_pixel(1, 1).0
     }
     #[test]
     fn each_change() {
         let d = png([200, 100, 50, 255]);
         let l = Look::default();
-        assert!(Arc::ptr_eq(&adjusted(&d, &l), &d), "with nothing to change, the same");
+        assert!(Arc::ptr_eq(&adjusted(&d, l.into()), &d), "with nothing to change, the same");
         assert_eq!(pixel(&d, Look { bright: 0.2, ..l }), [251, 151, 101, 255]);
         assert_eq!(pixel(&d, Look { bright: -0.4, ..l }), [98, 0, 0, 255]);
         assert_eq!(pixel(&d, Look { contrast: -1., ..l }), [128, 127, 127, 255]);
@@ -101,13 +162,31 @@ mod tests {
         assert_eq!(pixel(&d, Look { tone: Tone::Grey, ..l }), [y as u8, y as u8, y as u8, 255]);
         assert_eq!(pixel(&d, Look { tone: Tone::BlackWhite, ..l }), [0, 0, 0, 255]);
         assert_eq!(pixel(&d, Look { alpha: 0.5, ..l }), [200, 100, 50, 128]);
-        // Made once while it is in use, and forgotten after.
-        let g = Look { bright: 0.1, ..l };
-        let a = adjusted(&d, &g);
-        assert!(Arc::ptr_eq(&a, &adjusted(&d, &g)));
-        let other = png([200, 100, 50, 255]);
-        assert!(!Arc::ptr_eq(&a, &adjusted(&other, &g)));
         let bad = Arc::new(b"not a picture".to_vec());
-        assert!(Arc::ptr_eq(&adjusted(&bad, &g), &bad));
+        assert!(Arc::ptr_eq(&adjusted(&bad, Look { bright: 0.1, ..l }.into()), &bad));
+    }
+    #[test]
+    fn small_and_exact() {
+        for bright in [-1., -0.401, 0., 0.7, 1.] {
+            for tone in [Tone::Color, Tone::Grey, Tone::BlackWhite] {
+                for alpha in [0., 0.123, 1.] {
+                    let l = Look { bright, contrast: -bright, tone, alpha };
+                    let b = Filter::from(l).look();
+                    assert!((b.bright - l.bright).abs() < 1e-5 && (b.contrast - l.contrast).abs() < 1e-5 && (b.alpha - l.alpha).abs() < 1e-5 && b.tone == tone, "{l:?} {b:?}");
+                }
+            }
+        }
+        assert!(Filter::from(Look::default()).is_plain());
+        // There are thousands of them in a page.
+        assert!(size_of::<Command>() <= 48, "{}", size_of::<Command>());
+    }
+    #[test]
+    fn a_look_too_many() {
+        let d = Arc::new(crate::image_write::png(&vec![0; 8000 * 8000], 8000, 8000, image::ExtendedColorType::L8).unwrap());
+        let other = png([1, 2, 3, 255]);
+        let mut b = Budget::default();
+        let looks = (1..1000).map(|i| Filter::from(Look { alpha: i as f32 / 1000., ..Look::default() }));
+        assert_eq!(looks.clone().filter(|f| !b.allows(&d, *f).is_plain()).count(), 9);
+        assert!(!b.allows(&other, looks.last().unwrap()).is_plain(), "each picture has at least one");
     }
 }

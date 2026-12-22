@@ -758,7 +758,7 @@ fn picture(b: &[u8]) -> bool {
     } else {
         // With other colours, which reads it whole and writes it again.
         let look = ooxml::picture::Look { bright: 0.2, contrast: -0.3, tone: ooxml::picture::Tone::Grey, alpha: 0.5 };
-        let _ = render::look::adjusted(&std::sync::Arc::new(b.to_vec()), &look);
+        let _ = render::look::adjusted(&std::sync::Arc::new(b.to_vec()), look.into());
     }
     true
 }

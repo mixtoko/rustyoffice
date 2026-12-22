@@ -574,7 +574,7 @@ impl<'a> Engine<'a> {
         match d {
             _ if self.depth > 60 => {}
             Drawing::Image { data, clip, look } => {
-                r.cmds.push(Command::Image { x: 0., y: 0., w, h, data: render::look::adjusted(data, look), clip: *clip })
+                r.cmds.push(render::look::command([0., 0., w, h], data.clone(), *clip, render::look::Filter::of(data, look)))
             }
             Drawing::Chart(g) => r.cmds = render::charts::draw(g, 0., 0., w, h, self.f),
             Drawing::Stub(s) => render::stub(&mut r.cmds, self.f, 0., 0., w, h, s),
