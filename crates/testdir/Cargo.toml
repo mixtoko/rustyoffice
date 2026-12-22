@@ -5,5 +5,5 @@ edition.workspace=true
 license.workspace=true
 repository.workspace=true
 publish=false
-# Temporary directories for the tests of the workspace (dev-dependency only, no dependencies).
+# Temporary directories and a processor clock for the tests of the workspace (dev-dependency only, no dependencies).
 [dependencies]

@@ -361,6 +361,8 @@ impl Char {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Field {
     Number,
+    /// How many slides there are.
+    Count,
     Date,
     Hour,
 }
@@ -384,6 +386,8 @@ pub struct Paragraph {
     pub line_spacing: Option<Space>,
     pub before: Option<Space>,
     pub after: Option<Space>,
+    /// Right to left (`rtl="1"`, ODF `style:writing-mode="rl-tb"`).
+    pub rtl: Option<bool>,
     pub runs: Vec<Run>,
     /// Font at the end of the paragraph (gives empty paragraphs their height).
     pub end: Char,
@@ -403,7 +407,7 @@ impl Paragraph {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
         }
-        c!(align, bullet, margin_left, indent, line_spacing, before, after);
+        c!(align, bullet, margin_left, indent, line_spacing, before, after, rtl);
         self.end.overlay(&o.end);
     }
 }
@@ -514,6 +518,8 @@ pub struct Pres {
     /// Layers of a drawing that are not the standard ones with their usual settings.
     pub layers: Vec<Layer>,
     pub guides: Vec<Guide>,
+    /// Number of the first slide, when it is not 1.
+    pub first: Option<i64>,
     /// Slide show settings and custom shows.
     pub show: super::show::Show,
 }

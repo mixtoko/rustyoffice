@@ -201,7 +201,7 @@ pub fn can_encrypt(path: &Path) -> bool {
 /// Formats that are saved in the clear: what a protected document must not go to silently.
 pub fn is_plain_format(path: &Path) -> bool {
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    matches!(ext.as_str(), "txt" | "text" | "log" | "csv" | "tsv" | "tab" | "html" | "htm" | "xhtml" | "rtf" | "md" | "markdown" | "mkd" | "pdf" | "png" | "svg" | "epub")
+    matches!(ext.as_str(), "txt" | "text" | "log" | "csv" | "tsv" | "tab" | "html" | "htm" | "xhtml" | "rtf" | "md" | "markdown" | "mkd" | "pdf" | "png" | "jpg" | "jpeg" | "svg" | "epub")
 }
 
 /// The protection a save writes with: the password just chosen (keeping the tab's scheme),

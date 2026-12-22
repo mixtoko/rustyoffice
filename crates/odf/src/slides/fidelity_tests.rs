@@ -135,3 +135,18 @@ fn a_fixed_date_and_a_footer_are_still_seen() {
     assert!(c.contains(">Helios</presentation:footer-decl>") && c.contains(">Mayo</presentation:date-time-decl>"), "{c}");
     assert!(m.contains("<presentation:date-time/>") && m.contains("<presentation:footer/>") && !m.contains("<text:date"), "{m}");
 }
+
+#[test]
+fn right_to_left_paragraphs_both_ways() {
+    let deck = format!(
+        r#"<office:document {NS} office:mimetype="application/vnd.oasis.opendocument.presentation"><office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:page-width="28cm" fo:page-height="15.75cm"/></style:page-layout><style:style style:name="P1" style:family="paragraph"><style:paragraph-properties style:writing-mode="rl-tb" fo:text-align="start"/></style:style></office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="PM1"/></office:master-styles><office:body><office:presentation><draw:page draw:name="p" draw:master-page-name="M"><draw:frame svg:x="1cm" svg:y="1cm" svg:width="10cm" svg:height="3cm"><draw:text-box><text:p text:style-name="P1">שלום עולם</text:p><text:p>abc</text:p></draw:text-box></draw:frame></draw:page></office:presentation></office:body></office:document>"#
+    );
+    let p = super::to_pptx(deck.as_bytes()).unwrap().bytes;
+    let x = part(&p, "ppt/slides/slide1.xml");
+    assert_eq!(x.matches("rtl=\"1\"").count(), 1, "{x}");
+    // In DrawingML the side is the one seen.
+    assert_eq!(x.matches("algn=\"r\"").count(), 1, "{x}");
+    let o = super::from_pptx(&p).unwrap().bytes;
+    let c = part(&o, "content.xml");
+    assert!(c.contains("fo:text-align=\"start\" style:writing-mode=\"rl-tb\""), "{c}");
+}

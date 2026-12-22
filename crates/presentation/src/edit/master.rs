@@ -121,6 +121,7 @@ impl Editor {
     /// Puts edited masters, layouts and themes in the package and forgets what was drawn from
     /// them; those back as they were (after undoing) return to the original part.
     pub(super) fn synchronize(&mut self) {
+        self.reader.total = self.num();
         if self.state.generation == 0 && self.sync_state.is_empty() {
             return;
         }

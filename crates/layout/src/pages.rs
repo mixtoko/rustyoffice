@@ -171,6 +171,8 @@ pub(crate) struct Engine<'a> {
     pub(crate) note_now: Option<usize>,
     /// The headings of the page whose header and footer are being drawn.
     closing: Option<(Vec<Heading>, Arc<Vec<Heading>>)>,
+    /// Levels of the bidirectional algorithm of the paragraph whose atoms are being made.
+    pub(crate) bidi: Option<crate::bidi_line::ParaBidi>,
 }
 
 /// Pages, the last one, `y`, `ceiling`, `floor`, `is_blank` and the block where columns start.
@@ -237,6 +239,7 @@ impl<'a> Engine<'a> {
             marks: None,
             note_now: None,
             closing: None,
+            bidi: None,
         }
     }
 
@@ -245,11 +248,11 @@ impl<'a> Engine<'a> {
     }
     fn col_width(&self) -> f32 {
         let s = self.s();
-        document::typography::column_box(&s.column_widths, s.columns, s.column_gap, s.width - s.margin[1] - s.margin[3], self.col).1
+        s.column(self.col).1
     }
     fn x_col(&self) -> f32 {
         let s = self.s();
-        s.margin[3] + document::typography::column_box(&s.column_widths, s.columns, s.column_gap, s.width - s.margin[1] - s.margin[3], self.col).0
+        s.margin[3] + s.column(self.col).0
     }
     fn page_idx(&mut self) -> &mut PageState {
         self.page_list.last_mut().expect("siempre hay una página abierta")
@@ -501,6 +504,7 @@ impl<'a> Engine<'a> {
                 Align::Right => free,
                 _ => 0.,
             };
+        let x = if p.prop.rtl { w - x } else { x };
         let source = crate::SourcePos { p: p.id, ..Default::default() };
         l.d.texts.push(crate::PageText { turn: 0, x, y: 0., w: 0., h: height, size: p.end.size, shape, following: After::Paragraph, source });
         l
@@ -1035,7 +1039,7 @@ impl<'a> Engine<'a> {
         self.paint_row(t, i, &mut d, &mut b, &mut notes, 0., repeat);
         if t.p != 0 {
             let w = t.borders.last().copied().unwrap_or(0.);
-            d.tables.push(crate::PageTable { bbox: [t.x, 0., w, t.rows[i].height], borders: t.borders.clone(), p: t.p });
+            d.tables.push(crate::PageTable { bbox: [t.x, 0., w, t.rows[i].height], borders: t.borders.clone(), p: t.p, rtl: t.rtl });
         }
         let (x, y) = (self.x_col(), self.y);
         b.iter_mut().for_each(|o| crate::translate(o, x, y));
@@ -1483,12 +1487,15 @@ fn page_borders(o: &mut Vec<Command>, s: &Section, [header, footer]: [bool; 2]) 
 
 /// The line between columns, as tall as the text of the columns after the first one.
 fn column_lines(o: &mut Vec<Command>, s: &Section, texts: &[crate::PageText]) {
-    let bbox = |k: usize| document::typography::column_box(&s.column_widths, s.columns, s.column_gap, s.width - s.margin[1] - s.margin[3], k);
+    let bbox = |k: usize| s.column(k);
     // Halfway between the end of a column and the start of the next.
-    let between = |k: usize| s.margin[3] + (bbox(k - 1).0 + bbox(k - 1).1 + bbox(k).0) / 2.;
+    let between = |k: usize| {
+        let (a, b) = if s.rtl { (bbox(k), bbox(k - 1)) } else { (bbox(k - 1), bbox(k)) };
+        s.margin[3] + (a.0 + a.1 + b.0) / 2.
+    };
     let second = between(1);
     let (mut y0, mut y1) = (f32::MAX, f32::MIN);
-    for t in texts.iter().filter(|t| t.x >= second && t.w > 0.) {
+    for t in texts.iter().filter(|t| (t.x >= second) != s.rtl && t.w > 0.) {
         y0 = y0.min(t.y);
         y1 = y1.max(t.y + t.h);
     }
@@ -1565,7 +1572,8 @@ fn decorations(p: &Paragraph, o: &mut Vec<Command>, x: f32, y: f32, w: f32, h: f
         return;
     }
     let e = |i: usize| pr.borders[i].map_or(0., |b| b.space);
-    let (x0, x1) = (x + pr.left + pr.first_line.min(0.) - e(3), x + w - pr.right + e(1));
+    let (left, right) = if pr.rtl { (pr.right, pr.left + pr.first_line.min(0.)) } else { (pr.left + pr.first_line.min(0.), pr.right) };
+    let (x0, x1) = (x + left - e(3), x + w - right + e(1));
     let (y0, y1) = (y - if top { e(0) } else { 0. }, y + h + if bottom { e(2) } else { 0. });
     if let Some(color) = pr.background {
         o.push(Command::Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0, color });

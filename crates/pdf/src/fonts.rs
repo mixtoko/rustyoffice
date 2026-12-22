@@ -90,6 +90,10 @@ impl Font {
             }
         }
     }
+    /// The text a glyph stands for in the whole file: that of its first use.
+    pub fn says(&self, g: u16) -> &str {
+        self.used.get(&g).map_or("", |t| t)
+    }
     /// Advance in ems.
     pub fn width(&mut self, g: u16) -> f32 {
         let i = g as usize;

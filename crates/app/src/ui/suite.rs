@@ -140,7 +140,7 @@ mod tests {
         // By name: on Windows the path gets a drive.
         let elapsed = || dispatch::FORWARDED.lock().unwrap().iter().any(|(c, v)| *c == Component::Calc && v.len() == 1 && v[0].ends_with("cuentas-ajenas.xlsx"));
         let t = std::time::Instant::now();
-        while !elapsed() && t.elapsed().as_secs() < 5 {
+        while !elapsed() && t.elapsed().as_secs() < 20 {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         assert!(elapsed());

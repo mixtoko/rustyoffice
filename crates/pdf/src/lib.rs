@@ -656,6 +656,11 @@ impl State<'_> {
             return;
         }
         let (sn, cs) = rotation.to_radians().sin_cos();
+        // Right-to-left glyphs go in visual order, which readers put back. But letters share
+        // glyphs (Arabic dots are often one of their own): those that would be read as another
+        // letter say theirs.
+        let rtl = render::bidi::has_rtl(&shape.text);
+        let mut span = false;
         s.push_str("BT ");
         // Font, group, height and expected advance of the open run.
         let mut open_call: Option<(usize, usize, f32, f32)> = None;
@@ -678,12 +683,40 @@ impl State<'_> {
             };
             // What it spans up to the next glyph of another character.
             let a = g.byte as usize;
-            let repeated = i > 0 && shape.glyphs[i - 1].byte == g.byte;
+            let repeated = if rtl {
+                // The letter is its widest glyph, and what goes with it (dots, points) says
+                // nothing: readers measure the letter by the glyph that says it.
+                let from = shape.glyphs[..i].iter().rposition(|q| q.byte != g.byte).map_or(0, |k| k + 1);
+                let mut base = from;
+                for (k, q) in shape.glyphs.iter().enumerate().skip(from).take_while(|(_, q)| q.byte == g.byte) {
+                    if q.advance > shape.glyphs[base].advance {
+                        base = k;
+                    }
+                }
+                base != i
+            } else {
+                i > 0 && shape.glyphs[i - 1].byte == g.byte
+            };
             let b = starts.get(starts.partition_point(|o| *o <= g.byte)).map_or(shape.text.len(), |o| *o as usize);
             let t = if repeated { "" } else { shape.text.get(a..b).unwrap_or("") };
             let fu = &mut self.fonts[k];
             let (group, code) = fu.use_glyphs(g.id, t, &mut self.w);
             let width = fu.width(g.id);
+            if rtl {
+                let own = fu.says(g.id) != t || t.is_empty();
+                if own || span {
+                    if open_call.take().is_some() {
+                        s.push_str(">]TJ ");
+                    }
+                    if span {
+                        s.push_str("EMC ");
+                    }
+                    if own {
+                        let _ = write!(s, "/Span<</ActualText {}>>BDC ", string(t));
+                    }
+                    span = own;
+                }
+            }
             match &mut open_call {
                 Some((f, q, height, end)) if (*f, *q) == (k, group) && *height == g.y => {
                     let d = ((*end - g.x) * 1000.).round();
@@ -732,7 +765,7 @@ impl State<'_> {
                 }
             }
         }
-        s.push_str(">]TJ ET\n");
+        s.push_str(if span { ">]TJ EMC ET\n" } else { ">]TJ ET\n" });
     }
     /// Object of the image, and whether it is embedded whole.
     fn image(&mut self, d: &Arc<Vec<u8>>, r: [f32; 4], w: f32, h: f32) -> Option<(usize, bool)> {

@@ -100,7 +100,7 @@ pub(super) fn split(cmds: &[Command], by: TextBy) -> (Vec<Item>, usize) {
                     let (l, t) = (o[0].min(b[0]), o[1].min(b[1]));
                     [l, t, (o[0] + o[2]).max(b[0] + b[2]) - l, (o[1] + o[3]).max(b[1] + b[3]) - t]
                 }));
-                let shape = render::Shape { text: "".into(), faces: shape.faces.clone(), glyphs, width };
+                let shape = render::Shape { text: "".into(), faces: shape.faces.clone(), glyphs, width, rtl: shape.rtl };
                 it.cmds.push(Command::Text { x: px, y: py, size: *size, color: *color, shape: Arc::new(shape), rotation: *rotation });
             }
             i = j;

@@ -267,3 +267,27 @@ fn write_measured() {
     let op = Options { tags: Some(Arc::new(tags::from_document(&d, "es-ES"))), ..Default::default() };
     std::fs::write(std::env::var("SAMPLE_PDF").unwrap(), create_with(&p, &op, &AtomicBool::new(false)).unwrap()).unwrap();
 }
+
+#[test]
+fn a_right_to_left_letter_made_of_shared_glyphs_says_which_it_is() {
+    let mut f = render::Fonts::default();
+    let c = f.find("DejaVu Sans", false, false);
+    let page = |f: &mut render::Fonts, text: &str| {
+        let shape = f.shape_line(&c, text, None);
+        let mut p = Page { width: 300., height: 200., ..Default::default() };
+        p.commands.push(Command::Text { x: 10., y: 30., size: 12., color: 0, shape, rotation: 0. });
+        let (_, streams) = read(&create_with(&[p], &Options::default(), &AtomicBool::new(false)).unwrap());
+        streams.into_iter().find(|s| s.contains("BT")).unwrap()
+    };
+    // One glyph for each letter: the table of the font is enough.
+    for t in ["שלום abc", "abc"] {
+        let s = page(&mut f, t);
+        assert!(!s.contains("ActualText"), "{s}");
+    }
+    // A glyph that stands for one letter in one place and for another elsewhere says which, and a
+    // point beside its letter says nothing.
+    let s = page(&mut f, "ש\u{5B8}ל");
+    let spans = s.matches("/Span<</ActualText").count();
+    assert_eq!((spans, spans), (s.matches("BDC").count(), s.matches("EMC").count()), "{s}");
+    assert!(spans == 0 || s.contains("ActualText <FEFF>"), "{s}");
+}

@@ -1038,6 +1038,7 @@ impl DocReader<'_> {
                 cant_split: trp.child("cantSplit").is_some_and(|x| x.active()),
                 deleted: trp.child("del").is_some(),
                 cells: vec![],
+                rtl: tp.child("bidiVisual").is_some_and(|b| b.active()),
             };
             let mut tcs = vec![];
             join(tr, "tc", row_form, &mut tcs);
@@ -1204,6 +1205,7 @@ impl DocReader<'_> {
             s.margin[0] = 10f32.min(s.height / 10.);
             s.margin[2] = s.margin[0];
         }
+        s.rtl = n.child("bidi").is_some_and(|b| b.active());
         if let Some(c) = n.child("cols") {
             s.columns = c.num::<usize>("num").unwrap_or(1).clamp(1, 12);
             s.column_gap = twips(c, "space").unwrap_or(36.).clamp(0., 200.);

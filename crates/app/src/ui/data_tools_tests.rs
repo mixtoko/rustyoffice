@@ -231,7 +231,7 @@ fn solver_cancelled_or_late() {
     // Back to the model as it was; the result, when it comes, is ignored.
     assert!(!b.app.is_loading());
     assert_eq!(b.app.dialog.as_ref().unwrap().fields[&5].text, "A21:B21 <= 4");
-    b.wait_event();
+    b.wait_for(|e| matches!(e, Event::Solver(_, dialog::solving::Message::Done(..))));
     assert_eq!(number(&mut b, 20, 2), 0.);
     b.app.dialog = None;
     // The sheet changes meanwhile.

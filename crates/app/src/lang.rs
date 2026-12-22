@@ -668,7 +668,7 @@ mod tests {
     /// The first table costs one inflate and one parse: well under a millisecond in release.
     #[test]
     fn table_load_cost() {
-        let t = std::time::Instant::now();
+        let t = testdir::CpuTimer::start();
         let n = table(Lang::De).len();
         let took = t.elapsed();
         eprintln!("German table: {n} entries in {took:?}");
