@@ -452,6 +452,8 @@ fn write_hostile_files() {
         ("failing-palette", failing_palette(300, 1_000_000)),
         ("direct-font", direct_font(262_144, 1_000_000)),
         ("forms-in-turn", many_forms(4000, 1_000_000)),
+        ("trailers", many_trailers(8, 131_000)),
+        ("tint-images", tint_images(64, 5700)),
     ] {
         std::fs::write(dir.join(format!("{n}.pdf")), b).unwrap();
     }
@@ -551,4 +553,60 @@ fn a_shared_dictionary_of_many_images() {
     let d = Document::open(assemble(&o, "/Root 1 0 R"), None).unwrap();
     let c = convert(&d, pages - 2..pages, &Options::default());
     assert_eq!(content_of(&c.odg).matches("<draw:image ").count(), 2);
+}
+
+#[test]
+fn trailers_of_many_keys_are_not_joined() {
+    let (d, _) = hostile("trailers", crate::hostile::many_trailers(8, 131_000), 10.);
+    assert_eq!(d.page_count(), 1);
+    assert!(d.file.trailer.0.len() <= 7, "{}", d.file.trailer.0.len());
+}
+
+#[test]
+fn tint_images_go_through_a_table() {
+    // 64 images of 5700×5700 at one bit through a sampled function, in some 85 KB.
+    let b = crate::hostile::tint_images(64, 5700);
+    assert!(b.len() < 200 << 10, "{}", b.len());
+    hostile("tint images", b, 10.);
+}
+
+#[test]
+fn image_data_counts_with_the_samples() {
+    // Pictures do not use up what is left to inflate for the rest.
+    let (w, h) = (400, 300);
+    let o = vec![
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        b"<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_vec(),
+        b"<</Type/Page/Parent 2 0 R/Resources<</XObject<</I 5 0 R>>>>/Contents 4 0 R>>".to_vec(),
+        stream("", b"q 400 0 0 300 0 0 cm /I Do Q"),
+        stream(&format!("/Type/XObject/Subtype/Image/Width {w}/Height {h}/BitsPerComponent 8/ColorSpace/DeviceRGB/Filter/FlateDecode"), &zlib(&vec![90; w * h * 3])),
+    ];
+    let d = Document::open(assemble(&o, "/Root 1 0 R"), None).unwrap();
+    let c = convert(&d, 0..1, &Options::default());
+    assert_eq!(content_of(&c.odg).matches("<draw:image ").count(), 1);
+    assert!(d.file.inflated_bytes() < 1000, "{}", d.file.inflated_bytes());
+}
+
+#[test]
+fn a_cancelled_conversion_stops() {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    use std::sync::Arc;
+    let d = Document::open(crate::hostile::many_pages(2000, 300_000), None).unwrap();
+    // Already set: nothing is read.
+    let stop = Arc::new(AtomicBool::new(true));
+    let t = std::time::Instant::now();
+    let c = convert(&d, 0..d.page_count(), &Options { cancel: Some(stop), ..Default::default() });
+    assert!(c.odg.is_empty() && t.elapsed().as_secs_f64() < 0.5);
+    // Set while it runs: it stops soon after.
+    let stop = Arc::new(AtomicBool::new(false));
+    let s = stop.clone();
+    let setter = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        s.store(true, Relaxed);
+        std::time::Instant::now()
+    });
+    let c = convert(&d, 0..d.page_count(), &Options { cancel: Some(stop), ..Default::default() });
+    let late = setter.join().unwrap().elapsed().as_secs_f64();
+    assert!(c.odg.is_empty());
+    assert!(late < 0.3, "{late:.2} s after it was cancelled");
 }

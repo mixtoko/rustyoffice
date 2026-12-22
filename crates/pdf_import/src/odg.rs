@@ -383,25 +383,29 @@ impl<'a> Writer<'a> {
                 // them leave goes to those after); a larger picture is written with fewer pixels.
                 let left = self.max_pictures.saturating_sub(self.picture_bytes);
                 let share = left / self.pages_left.max(1);
+                let decoded = match image::picture(f, &im.stream, im.paint, im.resources.as_deref(), (flip_h, flip_v), crop) {
+                    Ok(d) => d,
+                    Err(e) => {
+                        if !warnings.contains(&e) {
+                            warnings.push(e);
+                        }
+                        return;
+                    }
+                };
+                // Read once, written smaller until it fits.
                 let mut most = image::MAX_PIXELS;
                 let mut tries = 0;
                 let p = loop {
-                    let p = match image::picture(f, &im.stream, im.paint, im.resources.as_deref(), (flip_h, flip_v), crop, most) {
-                        Ok(p) => p,
-                        Err(e) => {
-                            if !warnings.contains(&e) {
-                                warnings.push(e);
-                            }
-                            return;
-                        }
-                    };
+                    let p = decoded.encode(most);
                     tries += 1;
-                    if p.data.len() <= share || !p.png || tries == 4 || p.pixels <= 4096 {
+                    // Each smaller one is written again: counted as decoding it again.
+                    if p.data.len() <= share || !p.png || tries == 4 || p.pixels <= 4096 || !f.spend_samples(p.pixels.saturating_mul(4)) {
                         break p;
                     }
                     most = ((p.pixels as f64 * share as f64 / p.data.len() as f64 * 0.8) as usize).max(4096);
                     self.downscaled = true;
                 };
+                drop(decoded);
                 if !p.png && (crop != [0., 0., 1., 1.] || flip_v) {
                     // JPEG data is not cut or turned: the whole picture where it would be.
                     origin = top_left;

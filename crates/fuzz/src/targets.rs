@@ -386,7 +386,7 @@ impl Runner {
     fn pdf(&mut self, b: &[u8]) -> bool {
         // As the app opens it: with no password, then with the seed's; the pages as an ODG for the editor.
         let installed = |n: &str| n.starts_with("Liberation");
-        let o = pdf_import::Options { installed: Some(&installed) };
+        let o = pdf_import::Options { installed: Some(&installed), ..Default::default() };
         let doc = match pdf_import::Document::open(b.to_vec(), None) {
             Ok(d) => d,
             Err(pdf_import::Error::Password { .. }) => match pdf_import::Document::open(b.to_vec(), Some(seeds::PDF_PASSWORD)) {

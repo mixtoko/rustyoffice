@@ -110,6 +110,17 @@ impl Space {
             Space::Tint { n, .. } => *n,
         }
     }
+    /// What turning a pixel of this space to RGB costs, against copying it: the weight of its
+    /// samples in what the document may decode (one component goes through a table).
+    pub fn cost(&self) -> usize {
+        match self {
+            Space::Gray | Space::Rgb | Space::Pattern => 1,
+            _ if self.components() == 1 => 1,
+            Space::Cmyk | Space::Lab => 2,
+            Space::Tint { func: Some(_), alt, .. } => 16 + alt.cost(),
+            _ => 2,
+        }
+    }
     /// The initial colour of the space.
     pub fn initial(&self) -> Vec<f64> {
         match self {

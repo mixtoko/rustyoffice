@@ -4,7 +4,8 @@
 //! The first page is shown before the rest is converted, and the last translation is kept, so
 //! starting to edit or saving a copy does not convert the whole file again.
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
 
 /// Most pages a drawing takes (as many as the slide engine reads).
 const MAX_PAGES: usize = 5000;
@@ -17,6 +18,22 @@ struct Last {
     warnings: Vec<String>,
 }
 static LAST: Mutex<Option<Last>> = Mutex::new(None);
+
+thread_local! {
+    /// Set when the tab whose file this thread reads is closed.
+    static CANCEL: std::cell::RefCell<Option<Arc<AtomicBool>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `f`, whose conversions of PDFs stop as soon as `closed` is set.
+pub fn stopped_by<R>(closed: Arc<AtomicBool>, f: impl FnOnce() -> R) -> R {
+    let before = CANCEL.with(|c| c.replace(Some(closed)));
+    let r = f();
+    CANCEL.with(|c| *c.borrow_mut() = before);
+    r
+}
+
+/// What the closed tab gets instead of its conversion.
+const CANCELLED: &str = "Se ha cancelado la conversión";
 
 fn stamp(p: &Path) -> Stamp {
     std::fs::metadata(p).map(|m| (m.modified().ok(), m.len())).unwrap_or((None, 0))
@@ -33,8 +50,12 @@ fn translate(p: &Path, b: Vec<u8>, first_only: bool) -> Result<(Vec<u8>, Vec<Str
     let doc = crate::encrypted::open_pdf(p, b)?;
     let n = doc.page_count();
     let ok = installed();
-    let opts = pdf_import::Options { installed: Some(&ok) };
+    let cancel = CANCEL.with(|c| c.borrow().clone());
+    let opts = pdf_import::Options { installed: Some(&ok), cancel: cancel.clone() };
     let c = pdf_import::convert(&doc, 0..if first_only { 1 } else { n.min(MAX_PAGES) }, &opts);
+    if cancel.is_some_and(|c| c.load(Relaxed)) {
+        return Err(CANCELLED.into());
+    }
     let mut warnings = c.warnings;
     if n > MAX_PAGES && !first_only {
         warnings.push(trf!("el PDF tiene {} páginas: solo se abren las {} primeras", n, MAX_PAGES));
@@ -86,6 +107,20 @@ pub fn forget(p: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closing_the_tab_stops_the_conversion() {
+        let d = testdir::TempDir::new("pdf-cancel");
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("c.pdf");
+        std::fs::write(&p, include_bytes!("../../pdf_import/tests/fixtures/libreoffice-draw.pdf")).unwrap();
+        let closed = Arc::new(AtomicBool::new(true));
+        assert!(stopped_by(closed.clone(), || read(&p, std::fs::read(&p).unwrap())).is_err());
+        assert!(stopped_by(closed, || first_page(&p)).is_none());
+        // Nothing kept from it, and without the flag it reads.
+        assert!(read(&p, std::fs::read(&p).unwrap()).is_ok());
+        forget(&p);
+    }
 
     #[test]
     fn a_pdf_opens_as_a_drawing_and_is_never_overwritten() {

@@ -20,8 +20,35 @@ pub struct Picture {
     pub pixels: usize,
 }
 
+/// An image read: JPEG data as it is, or pixels to write as PNG at some size.
+pub enum Decoded {
+    Jpeg(Vec<u8>),
+    Pixels(Pixels),
+}
+
+impl Decoded {
+    /// The picture, with at most `max_pixels` pixels.
+    pub fn encode(&self, max_pixels: usize) -> Picture {
+        match self {
+            Decoded::Jpeg(d) => Picture { data: d.clone(), png: false, pixels: 0 },
+            Decoded::Pixels(p) if p.w * p.h <= max_pixels.max(1) => Picture { data: png(p), png: true, pixels: p.w * p.h },
+            Decoded::Pixels(p) => {
+                let p = smaller(p, max_pixels);
+                Picture { data: png(&p), png: true, pixels: p.w * p.h }
+            }
+        }
+    }
+}
+
+/// Bytes the data of an image of `w`×`h` takes, with some room (a predictor adds a byte to
+/// each row): more is not read.
+fn data_cap(w: usize, h: usize, comps: usize, bpc: usize) -> usize {
+    let n = w.saturating_mul(comps).saturating_mul(bpc).div_ceil(8).saturating_mul(h);
+    n.saturating_add(n / 8).saturating_add(h).saturating_add(4096)
+}
+
 /// Samples of an image: `n` bytes per pixel (1 grey, 2 grey and alpha, 3 RGB, 4 RGBA).
-struct Pixels {
+pub struct Pixels {
     w: usize,
     h: usize,
     n: usize,
@@ -62,37 +89,33 @@ fn unpack(data: &[u8], w: usize, h: usize, comps: usize, bpc: usize, index: bool
 }
 
 /// The image's samples, by its colour space, with its own Decode array.
-fn samples(f: &File, d: &Dict, data: &[u8], res: Option<&Dict>) -> Option<Pixels> {
-    let w = get(d, b"Width", f)?.clamp(0, 1 << 20) as usize;
-    let h = get(d, b"Height", f)?.clamp(0, 1 << 20) as usize;
-    if w == 0 || h == 0 || w.saturating_mul(h) > MAX_PIXELS {
-        return None;
-    }
-    let bpc = get(d, b"BitsPerComponent", f).unwrap_or(8).clamp(1, 16) as usize;
-    let space = d.get(b"ColorSpace").map(|c| Space::load(f, c, res, 0)).unwrap_or(Space::Gray);
-    if !affordable(f, w, h, space.components()) {
-        return None;
-    }
+fn samples(f: &File, d: &Dict, data: &[u8], space: &Space, (w, h, bpc): (usize, usize, usize)) -> Option<Pixels> {
     let decode: Vec<f64> = d.get(b"Decode").map(|x| f.resolve(x)).and_then(|a| a.as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect())).unwrap_or_default();
     let comps = space.components();
     let index = matches!(space, Space::Indexed { .. });
     let raw = unpack(data, w, h, comps, bpc, index)?;
     let inverted = decode.len() >= 2 && decode[0] > decode[1];
-    let px = match &space {
+    let px = match space {
         Space::Gray => Pixels { w, h, n: 1, v: if inverted { raw.iter().map(|x| 255 - x).collect() } else { raw } },
         Space::Rgb => Pixels { w, h, n: 3, v: raw },
         s => {
-            // Through the colour space, one pixel at a time (with a cache for indexed ones).
+            // Through the colour space: one component by a table of its 256 values (an index,
+            // or a tint), the rest one pixel at a time (the last one kept, for flat areas).
             let mut v = Vec::with_capacity(w * h * 3);
             let mut lut: Vec<Option<u32>> = vec![None; 256];
             let mut c: Vec<f64> = Vec::with_capacity(comps);
+            let mut last: Option<(Vec<u8>, u32)> = None;
             for p in raw.chunks_exact(comps) {
-                let rgb = if index {
-                    *lut[p[0] as usize].get_or_insert_with(|| s.rgb(&[p[0] as f64]))
+                let rgb = if comps == 1 {
+                    *lut[p[0] as usize].get_or_insert_with(|| s.rgb(&[if index { p[0] as f64 } else { p[0] as f64 / 255. }]))
+                } else if let Some((_, rgb)) = last.as_ref().filter(|l| l.0 == p) {
+                    *rgb
                 } else {
                     c.clear();
                     c.extend(p.iter().map(|x| *x as f64 / 255.));
-                    s.rgb(&c)
+                    let rgb = s.rgb(&c);
+                    last = Some((p.to_vec(), rgb));
+                    rgb
                 };
                 v.extend_from_slice(&[(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]);
             }
@@ -104,10 +127,6 @@ fn samples(f: &File, d: &Dict, data: &[u8], res: Option<&Dict>) -> Option<Pixels
 
 /// A mask (soft or stencil) as one byte of alpha per pixel at `w`×`h`.
 fn alpha(f: &File, s: &Stream, w: usize, h: usize, stencil: bool) -> Option<Vec<u8>> {
-    let (data, codec) = f.decode(s)?;
-    if codec != Codec::None {
-        return None;
-    }
     let d = &s.dict;
     let mw = get(d, b"Width", f)?.clamp(1, 1 << 20) as usize;
     let mh = get(d, b"Height", f)?.clamp(1, 1 << 20) as usize;
@@ -115,6 +134,10 @@ fn alpha(f: &File, s: &Stream, w: usize, h: usize, stencil: bool) -> Option<Vec<
         return None;
     }
     let bpc = if stencil { 1 } else { get(d, b"BitsPerComponent", f).unwrap_or(8).clamp(1, 16) as usize };
+    let (data, codec) = f.decode_image(s, data_cap(mw, mh, 1, bpc))?;
+    if codec != Codec::None {
+        return None;
+    }
     let mut m = unpack(&data, mw, mh, 1, bpc, false)?;
     let decode = d.get(b"Decode").and_then(|x| x.as_array()).and_then(|a| a.first()).and_then(|x| x.as_f64()).unwrap_or(0.);
     // A stencil /Mask hides where it is 1; a soft mask is the alpha itself.
@@ -127,16 +150,17 @@ fn alpha(f: &File, s: &Stream, w: usize, h: usize, stencil: bool) -> Option<Vec<
 /// Whether an image of `w`×`h` with `comps` components may be decoded, counting it against
 /// what the document may decode in all.
 fn affordable(f: &File, w: usize, h: usize, comps: usize) -> bool {
+    affordable_at(f, w, h, comps, comps)
+}
+
+/// [`affordable`], counting each pixel as `weight` against the document.
+fn affordable_at(f: &File, w: usize, h: usize, comps: usize, weight: usize) -> bool {
     let px = w.saturating_mul(h);
-    let n = px.saturating_mul(comps.max(1));
-    px <= MAX_PIXELS && n <= MAX_SAMPLES && f.spend_samples(n)
+    px <= MAX_PIXELS && px.saturating_mul(comps.max(1)) <= MAX_SAMPLES && f.spend_samples(px.saturating_mul(weight.max(1)))
 }
 
 /// The pixels scaled down (nearest neighbour) to at most `max` of them.
-fn smaller(p: Pixels, max: usize) -> Pixels {
-    if p.w * p.h <= max.max(1) {
-        return p;
-    }
+fn smaller(p: &Pixels, max: usize) -> Pixels {
     let k = (max.max(1) as f64 / (p.w * p.h) as f64).sqrt();
     let (w, h) = (((p.w as f64 * k) as usize).max(1), ((p.h as f64 * k) as usize).max(1));
     let n = p.n;
@@ -166,26 +190,43 @@ fn resample(m: &[u8], mw: usize, mh: usize, w: usize, h: usize) -> Vec<u8> {
     o
 }
 
-/// The picture of an image, flipped (`flip`: horizontally, vertically) and cut to `crop`
-/// (fractions of the image: left, top, right, bottom). `None` if it cannot be shown.
-/// Decoded images of more than `max_pixels` are scaled down to it.
-pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bool, bool), crop: [f64; 4], max_pixels: usize) -> Result<Picture, &'static str> {
-    let (data, codec) = f.decode(s).ok_or("an image could not be read")?;
+/// The image read, flipped (`flip`: horizontally, vertically) and cut to `crop` (fractions of
+/// the image: left, top, right, bottom). An error if it cannot be shown.
+pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bool, bool), crop: [f64; 4]) -> Result<Decoded, &'static str> {
     let d = &s.dict;
+    let stencil = d.get(b"ImageMask").is_some_and(|x| *f.resolve(x) == Obj::Bool(true));
+    let w = get(d, b"Width", f).unwrap_or(0).clamp(0, 1 << 20) as usize;
+    let h = get(d, b"Height", f).unwrap_or(0).clamp(0, 1 << 20) as usize;
+    let bpc = if stencil { 1 } else { get(d, b"BitsPerComponent", f).unwrap_or(8).clamp(1, 16) as usize };
+    let space = if stencil { Space::Gray } else { d.get(b"ColorSpace").map(|c| Space::load(f, c, res, 0)).unwrap_or(Space::Gray) };
+    let comps = space.components();
+    // What could not be decoded is not inflated (JPEG data is kept whatever its size).
+    let jpeg = match d.get(b"Filter").map(|x| f.resolve(x)).as_deref() {
+        Some(Obj::Name(n)) => n == b"DCTDecode" || n == b"DCT",
+        Some(Obj::Array(a)) => a.iter().any(|n| matches!(n.as_name(), Some(b"DCTDecode" | b"DCT"))),
+        _ => false,
+    };
+    let px = w.saturating_mul(h);
+    if !jpeg && (px == 0 || px > MAX_PIXELS || px.saturating_mul(comps) > MAX_SAMPLES) {
+        return Err("an image is too large");
+    }
+    let (data, codec) = f.decode_image(s, data_cap(w.max(1), h.max(1), comps, bpc)).ok_or("an image could not be read")?;
     match codec {
-        Codec::Dct => {
-            return Ok(Picture { data, png: false, pixels: 0 });
-        }
+        Codec::Dct => return Ok(Decoded::Jpeg(data)),
         Codec::None => {}
         _ => return Err("JPEG 2000, JBIG2 and fax images are not imported"),
     }
-    let stencil = d.get(b"ImageMask").is_some_and(|x| *f.resolve(x) == Obj::Bool(true));
+    // Counted before it is decoded: the bytes written for each pixel, and what turning its
+    // components to RGB costs beyond that.
+    let weight = match space {
+        _ if stencil => 4,
+        Space::Gray => 1,
+        _ => 3 + comps * (space.cost() - 1),
+    };
+    if w == 0 || h == 0 || !affordable_at(f, w, h, if stencil { 1 } else { comps }, weight) {
+        return Err("an image is too large");
+    }
     let mut px = if stencil {
-        let w = get(d, b"Width", f).unwrap_or(0).clamp(0, 1 << 20) as usize;
-        let h = get(d, b"Height", f).unwrap_or(0).clamp(0, 1 << 20) as usize;
-        if w == 0 || h == 0 || !affordable(f, w, h, 4) {
-            return Err("an image is too large");
-        }
         let m = unpack(&data, w, h, 1, 1, false).ok_or("an image could not be read")?;
         let painted_is_zero = d.get(b"Decode").and_then(|x| x.as_array()).and_then(|a| a.first()).and_then(|x| x.as_f64()).unwrap_or(0.) == 0.;
         let (r, g, b) = ((paint.rgb >> 16) as u8, (paint.rgb >> 8) as u8, paint.rgb as u8);
@@ -193,7 +234,7 @@ pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bo
         let v = m.iter().flat_map(|x| [r, g, b, if (*x == 0) == painted_is_zero { a } else { 0 }]).collect();
         Pixels { w, h, n: 4, v }
     } else {
-        samples(f, d, &data, res).ok_or("an image could not be read")?
+        samples(f, d, &data, &space, (w, h, bpc)).ok_or("an image could not be read")?
     };
     if !stencil {
         let (w, h) = (px.w, px.h);
@@ -226,8 +267,7 @@ pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bo
             px = Pixels { w: px.w, h: px.h, n: n + 1, v };
         }
     }
-    let px = smaller(transform(px, flip, crop), max_pixels);
-    Ok(Picture { data: png(&px), png: true, pixels: px.w * px.h })
+    Ok(Decoded::Pixels(transform(px, flip, crop)))
 }
 
 fn transform(p: Pixels, flip: (bool, bool), crop: [f64; 4]) -> Pixels {

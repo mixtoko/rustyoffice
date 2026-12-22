@@ -209,6 +209,36 @@ pub fn many_forms(forms: usize, draws: usize) -> Vec<u8> {
     page("0 0 612 792", &format!("/XObject<<{names}>>"), content.as_bytes(), more)
 }
 
+/// A file without cross-reference and `trailers` trailers of `keys` keys each, in descending
+/// order (the worst for a dictionary kept sorted).
+pub fn many_trailers(trailers: usize, keys: usize) -> Vec<u8> {
+    let mut b = b"%PDF-1.7\n1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj\n2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj\n3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>> endobj\n".to_vec();
+    for t in 0..trailers {
+        b.extend_from_slice(b"trailer <<");
+        for k in (0..keys).rev() {
+            b.extend_from_slice(format!("/K{t}x{k:08} 0").as_bytes());
+        }
+        b.extend_from_slice(b"/Root 1 0 R>>\n");
+    }
+    b.extend_from_slice(b"%%EOF\n");
+    b
+}
+
+/// `images` different Separation images of `side`×`side` at one bit, through a sampled
+/// function, with data just above what is let through (1 % of what they take).
+pub fn tint_images(images: usize, side: usize) -> Vec<u8> {
+    let row = side.div_ceil(8);
+    let names: String = (0..images).map(|k| format!("/I{k} {} 0 R", 6 + k)).collect();
+    let content: String = (0..images).map(|k| format!("q 600 0 0 600 0 0 cm /I{k} Do Q\n")).collect();
+    let mut more = vec![stream("/FunctionType 0/Domain[0 1]/Range[0 1 0 1 0 1]/Size[2]/BitsPerSample 8", &[0, 0, 0, 255, 128, 0])];
+    for k in 0..images {
+        let mut data = vec![0u8; row * side / 100 + row + 1];
+        data.iter_mut().enumerate().for_each(|(i, x)| *x = (i * 31 + k) as u8);
+        more.push(stream(&format!("/Type/XObject/Subtype/Image/Width {side}/Height {side}/BitsPerComponent 1/ColorSpace[/Separation/Spot/DeviceRGB 5 0 R]/Filter/FlateDecode"), &zlib(&data)));
+    }
+    page("0 0 612 792", &format!("/XObject<<{names}>>"), content.as_bytes(), more)
+}
+
 /// All of them, as the fuzzer's seeds (in sizes that keep it fast).
 pub fn all() -> Vec<Vec<u8>> {
     vec![
@@ -228,5 +258,7 @@ pub fn all() -> Vec<Vec<u8>> {
         failing_palette(300, 2000),
         direct_font(20_000, 2000),
         many_forms(400, 20_000),
+        many_trailers(4, 5000),
+        tint_images(4, 1000),
     ]
 }

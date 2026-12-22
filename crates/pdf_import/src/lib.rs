@@ -228,12 +228,15 @@ pub struct Options<'a> {
     /// Whether a family is installed; without it, the names of the file (or their usual
     /// replacements) are used as they are.
     pub installed: Option<&'a dyn Fn(&str) -> bool>,
+    /// Set to stop the conversion (the tab was closed): what is left is not read.
+    pub cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// Bytes of pictures a drawing may hold, in place of `odg::MAX_PICTURES` (0: that).
     #[cfg(test)]
     pub picture_budget: usize,
 }
 
 pub struct Converted {
+    /// The drawing (empty if the conversion was cancelled).
     pub odg: Vec<u8>,
     pub warnings: Vec<String>,
 }
@@ -247,6 +250,7 @@ const TOO_MUCH: &str = "el PDF es demasiado grande o complejo: se ha dejado fuer
 
 /// Pages `pages` of the document as an ODG drawing.
 pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) -> Converted {
+    *doc.file.cancel.borrow_mut() = opts.cancel.clone();
     let mut w = odg::Writer::new(opts);
     let mut warnings: Vec<String> = vec![];
     let mut warn = |s: &str| {
@@ -263,6 +267,9 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         warn(TOO_MUCH);
     }
     for i in pages.start..end {
+        if doc.file.cancelled() {
+            break;
+        }
         w.pages_left = end - i;
         if w.full || w.nodes() >= MAX_NODES || w.xml_len() >= MAX_XML {
             warn(TOO_MUCH);
@@ -290,6 +297,10 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
     }
     if w.downscaled {
         warn("algunas imágenes del PDF se han guardado con menos resolución para que quepan");
+    }
+    if doc.file.cancelled() {
+        // Nobody will read it.
+        return Converted { odg: vec![], warnings };
     }
     Converted { odg: w.finish(first), warnings }
 }

@@ -234,6 +234,17 @@ pub enum View {
     Word(Box<WordView>),
     Slides(Box<impress::SlidesView>),
 }
+
+// A tab let go (closed, or its window) stops what is still being read for it.
+impl Drop for Tab {
+    fn drop(&mut self) {
+        self.closed.store(true, Relaxed);
+        if let Some(c) = &self.conversion {
+            c.store(true, Relaxed);
+        }
+    }
+}
+
 pub struct Tab {
     id: u64,
     pub path: PathBuf,
@@ -864,7 +875,7 @@ impl App {
         let em = self.sender.clone();
         let thread = move || {
             // A strange file must never bring the application down.
-            let (r, m) = crate::modify::watch(|| catch_unwind(AssertUnwindSafe(|| read(id, &path, &em, &closed))));
+            let (r, m) = crate::modify::watch(|| catch_unwind(AssertUnwindSafe(|| crate::pdf_open::stopped_by(closed.clone(), || read(id, &path, &em, &closed)))));
             if matches!(r, Ok(Ok(Some(_)))) {
                 em(Event::Modify(id, m));
             }

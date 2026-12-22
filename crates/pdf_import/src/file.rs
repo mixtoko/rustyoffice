@@ -25,9 +25,12 @@ const MAX_INFLATED: usize = 2 << 30;
 const MAX_KEPT: usize = 96 << 20;
 /// Work for the whole document: bytes of content played, and some for each operator.
 const MAX_WORK: usize = 1 << 30;
-/// Samples of the images decoded, for the whole document: time, not memory (each image is
-/// let go once written).
+/// Samples of the images decoded (and bytes inflated for them), for the whole document: time,
+/// not memory (each image is let go once written). It grows with the file: many large images
+/// come with much data, and a small file must not keep the reader busy for long.
+const MIN_SAMPLES: u64 = 1 << 30;
 const MAX_SAMPLES: u64 = 8 << 30;
+const SAMPLES_PER_BYTE: u64 = 256;
 /// Memory for the text of the fonts (`ToUnicode`), for the whole document.
 const MAX_FONT_TEXT: usize = 128 << 20;
 
@@ -66,6 +69,9 @@ pub struct File {
     inflated: Cell<usize>,
     work: Cell<usize>,
     samples: Cell<u64>,
+    /// Set by whoever asked for the conversion to stop it.
+    pub cancel: RefCell<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>>,
+    max_samples: u64,
     font_text: Cell<usize>,
     /// A budget ran out: part of the document was left out.
     pub exhausted: Cell<bool>,
@@ -112,6 +118,7 @@ impl File {
         let Some(start) = head.windows(5).position(|w| w == b"%PDF-") else { return Err(Error::NotPdf) };
         // Offsets count from the header when there is junk before it.
         let data = if start > 0 { data[start..].to_vec() } else { data };
+        let max_samples = (data.len() as u64).saturating_mul(SAMPLES_PER_BYTE).clamp(MIN_SAMPLES, MAX_SAMPLES);
         let mut f = File {
             data,
             xref: HashMap::new(),
@@ -127,6 +134,8 @@ impl File {
             inflated: Cell::new(0),
             work: Cell::new(0),
             samples: Cell::new(0),
+            cancel: RefCell::new(None),
+            max_samples,
             font_text: Cell::new(0),
             exhausted: Cell::new(false),
             fonts: Default::default(),
@@ -170,10 +179,10 @@ impl File {
             seen.push(off);
             let Some(t) = self.section(off as usize) else { return !first };
             if first {
-                self.trailer = t.clone();
+                self.trailer = Self::trailer_part(t);
                 first = false;
             } else {
-                for (k, v) in t.0 {
+                for (k, v) in Self::trailer_part(t).0 {
                     if self.trailer.get(&k).is_none() {
                         self.trailer.insert(&k, v);
                     }
@@ -192,7 +201,13 @@ impl File {
         }
         !self.xref.is_empty()
     }
-    /// The trailer of the section at `off`, read again (cheap: only its dictionary).
+    /// Of a trailer, the keys that are read: a trailer of many keys is not copied nor joined.
+fn trailer_part(d: Dict) -> Dict {
+    const KEYS: [&[u8]; 7] = [b"Root", b"Info", b"Encrypt", b"ID", b"Size", b"Prev", b"XRefStm"];
+    Dict(d.0.into_iter().filter(|(k, _)| KEYS.contains(&k.as_slice())).collect())
+}
+
+/// The trailer of the section at `off`, read again (cheap: only its dictionary).
     fn trailer_of(&self, off: i64) -> Dict {
         let b = &self.data;
         let off = off as usize;
@@ -330,7 +345,7 @@ impl File {
         while let Some(k) = b[i..].windows(7).position(|w| w == b"trailer") {
             let mut l = Lexer::new(b, i + k + 7);
             if let Some(Obj::Dict(d)) = l.object(0) {
-                for (k, v) in d.0 {
+                for (k, v) in Self::trailer_part(d).0 {
                     t.insert(&k, v);
                 }
             }
@@ -726,16 +741,23 @@ impl File {
 
     /// Counts `n` units of work; false once the document has used its share.
     pub fn spend(&self, n: usize) -> bool {
-        self.charge(&self.work, n, MAX_WORK)
+        !self.cancelled() && self.charge(&self.work, n, MAX_WORK)
+    }
+    /// Whoever asked for the conversion no longer wants it: all work stops.
+    pub fn cancelled(&self) -> bool {
+        self.cancel.borrow().as_ref().is_some_and(|c| c.load(std::sync::atomic::Ordering::Relaxed))
     }
     /// Counts the samples of an image; false once the document has decoded its share.
     pub fn spend_samples(&self, n: usize) -> bool {
+        if self.cancelled() {
+            return false;
+        }
         let v = self.samples.get().saturating_add(n as u64);
-        self.samples.set(v.min(MAX_SAMPLES));
-        if v > MAX_SAMPLES {
+        self.samples.set(v.min(self.max_samples));
+        if v > self.max_samples {
             self.exhausted.set(true);
         }
-        v <= MAX_SAMPLES
+        v <= self.max_samples
     }
     /// What is left for the text of the fonts.
     pub fn font_text_left(&self) -> usize {
@@ -767,6 +789,20 @@ impl File {
     }
 
     /// The decoded data of a stream, up to an image codec.
+    /// The data of an image, of at most `cap` bytes (what its size takes): counted with the
+    /// samples of the images, not with what is inflated for the rest.
+    pub fn decode_image(&self, s: &Stream, cap: usize) -> Option<(Vec<u8>, filters::Codec)> {
+        if self.samples.get() >= self.max_samples {
+            self.exhausted.set(true);
+            return None;
+        }
+        let mut used = 0;
+        let r = filters::decode_counting(&s.raw, &s.dict, filters::MAX_OUTPUT.min(cap), &mut used).ok();
+        if !self.spend_samples(used) {
+            return None;
+        }
+        r
+    }
     pub fn decode(&self, s: &Stream) -> Option<(Vec<u8>, filters::Codec)> {
         let left = MAX_INFLATED.saturating_sub(self.inflated.get());
         if left == 0 {
