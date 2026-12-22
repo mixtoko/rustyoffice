@@ -81,9 +81,14 @@ pub fn instance_path(id: &str) -> Option<PathBuf> {
 
 /// Without winit's default menu: its Quit would end the program without asking to save.
 /// Command-Q then arrives as a key, and the app asks as it does with Control-Q elsewhere.
-pub fn prepare_event_loop(b: &mut winit::event_loop::EventLoopBuilder<Event>) -> &mut winit::event_loop::EventLoopBuilder<Event> {
+pub fn prepare_event_loop<T: 'static>(b: &mut winit::event_loop::EventLoopBuilder<T>) -> &mut winit::event_loop::EventLoopBuilder<T> {
     use winit::platform::macos::EventLoopBuilderExtMacOS;
     b.with_default_menu(false)
+}
+/// winit says itself on which window files are dropped.
+pub fn listen_drops(_: &ActiveEventLoop, _: impl Fn(usize, crate::ui::Event) + Send + 'static) {}
+pub fn surface(_: &Window) -> Option<usize> {
+    None
 }
 pub fn attributes(a: WindowAttributes, _: &ActiveEventLoop, _: &'static str) -> WindowAttributes {
     a
