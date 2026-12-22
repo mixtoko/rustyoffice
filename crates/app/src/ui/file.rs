@@ -254,6 +254,12 @@ impl App {
                 }
                 View::Word(v) => {
                     // Text or web page: a copy, and the document stays the one it was.
+                    if ext == "rtf" {
+                        let r = crate::rtf::from_docx(&v.bytes()?)?;
+                        ooxml::save_atomic(&path, &r.bytes).map_err(|e| e.to_string())?;
+                        lost = r.warnings;
+                        return Ok(false);
+                    }
                     let own = crate::formats::plain(&p.path);
                     let same = own.is_some() && own == document::plain::Format::from_extension(&ext);
                     if let Some(b) = (!same).then(|| v.export(&ext, &p.title)).flatten() {
@@ -303,8 +309,11 @@ impl App {
             Ok(false) => {
                 let what = if matches!(p.view, View::Word(_)) { "del documento" } else { "de esta hoja" };
                 let mut note = trf!("Copia {} guardada en {}", crate::lang::tr(what), name);
-                if matches!(&p.view, View::Word(v) if v.document().is_some_and(|d| d.has_hidden_sections())) {
+                if matches!(&p.view, View::Word(v) if ext != "rtf" && v.document().is_some_and(|d| d.has_hidden_sections())) {
                     note = format!("{note}. {}", crate::lang::tr("Lo que hay en las secciones ocultas no va en ella"));
+                }
+                if let Some(a) = crate::formats::warn_once(&path, &lost) {
+                    note = format!("{note}. {}", trf!("Puede faltar algo: {}", a));
                 }
                 p.note = Some(note);
                 p.leave_editing();

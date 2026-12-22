@@ -26,6 +26,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
 
 ### RustyWriter
+- RTF export keeps headers and footers (first and even pages too), inline and floating pictures, shapes and text boxes,
+  notes, comments, tracked changes with their dates, styles, fields, form fields, columns, table styles, nested tables
+  and equations, and says what RTF cannot hold; opening RTF reads comments, bookmarks, form fields, equations,
+  drop caps, page borders, unequal columns and watermarks.
 - Find and replace changes formats and styles too; whole cells of a table are selected, formatted, copied, pasted and
   merged as a block; several rows or columns at once and columns fitted to their text.
 - Move and sort paragraphs, go to a page, word count dialog, language of the selected text, lists and lines while

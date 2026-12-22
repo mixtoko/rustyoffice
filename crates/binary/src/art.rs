@@ -67,7 +67,7 @@ impl<'a> Props<'a> {
     pub fn flag(&self, id: u16, bit: u32) -> Option<bool> {
         self.0.iter().rev().find(|p| p.0 == id && p.1 & bit << 16 != 0).map(|p| p.1 & bit != 0)
     }
-    fn fixed(&self, id: u16) -> Option<f64> {
+    pub fn fixed(&self, id: u16) -> Option<f64> {
         self.get(id).map(|v| v as i32 as f64 / 65536.)
     }
 }
@@ -250,18 +250,45 @@ pub fn line_ends(p: &Props, open: bool) -> String {
     o
 }
 
+/// The shadow of a shape as `a:effectLst`, if it has one.
+pub fn shadow(p: &Props, rgb: &dyn Fn(u32) -> Option<u32>) -> String {
+    if p.flag(0x23F, 2) != Some(true) || p.get(0x200).unwrap_or(0) > 1 {
+        return String::new();
+    }
+    let side = |id| p.get(id).map_or(25_400., |v| (v as i32 as f64).clamp(-1e7, 1e7));
+    let (x, y) = (side(0x205), side(0x206));
+    let angle = y.atan2(x).to_degrees().rem_euclid(360.);
+    let color = p.get(0x201).and_then(rgb).unwrap_or(0x80_8080);
+    let alpha = (p.fixed(0x204).unwrap_or(1.).clamp(0., 1.) * 100_000.) as u32;
+    let blur = p.get(0x21C).map_or(0, |v| (v as i32).clamp(0, 10_000_000));
+    format!("<a:effectLst><a:outerShdw blurRad=\"{blur}\" dist=\"{}\" dir=\"{}\" algn=\"ctr\" rotWithShape=\"0\"><a:srgbClr val=\"{color:06X}\"><a:alpha val=\"{alpha}\"/></a:srgbClr></a:outerShdw></a:effectLst>", x.hypot(y) as i64, (angle * 60_000.) as u32)
+}
+
 /// Outline of a shape: a preset one, or the free one it carries.
 pub fn geometry(kind: u16, p: &Props) -> String {
     if let Some(g) = free_form(p) {
         return g;
     }
     let name = preset(kind);
+    if name == "trapezoid" {
+        // The one of these formats has its narrow side below, and that of DrawingML above.
+        let x = p.get(0x147).map_or(5400, |v| (v as i32).clamp(0, 10_800));
+        return format!("<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l=\"l\" t=\"t\" r=\"r\" b=\"b\"/><a:pathLst><a:path w=\"21600\" h=\"21600\"><a:moveTo><a:pt x=\"0\" y=\"0\"/></a:moveTo><a:lnTo><a:pt x=\"{x}\" y=\"21600\"/></a:lnTo><a:lnTo><a:pt x=\"{}\" y=\"21600\"/></a:lnTo><a:lnTo><a:pt x=\"21600\" y=\"0\"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom>", 21_600 - x);
+    }
     let mut adjust = String::new();
     // Only the shapes whose adjustment means the same in both formats.
     if let (Some(v), "roundRect" | "plus" | "octagon" | "bevel" | "foldedCorner") = (p.get(0x147), name) {
         let _ = write!(adjust, "<a:gd name=\"adj\" fmla=\"val {}\"/>", (v as i32 as i64 * 100_000 / 21_600).clamp(0, 50_000));
     }
     format!("<a:prstGeom prst=\"{name}\"><a:avLst>{adjust}</a:avLst></a:prstGeom>")
+}
+
+/// Contrast and brightness of a picture, as they go in `a:blip`.
+pub fn light(contrast: Option<i64>, brightness: Option<i64>) -> String {
+    // Up to the usual contrast, a part of it; beyond, what is left of its inverse.
+    let c = contrast.map_or(0, |c| if c <= 65_536 { c.max(0) * 100_000 / 65_536 - 100_000 } else { 100_000 - 65_536 * 100_000 / c });
+    let b = brightness.unwrap_or(0).clamp(-32_768, 32_768) * 100_000 / 32_768;
+    if c == 0 && b == 0 { String::new() } else { format!("<a:lum bright=\"{b}\" contrast=\"{c}\"/>") }
 }
 
 /// Points and strokes of a free form (`pVertices` and `pSegmentInfo`), as `a:custGeom`.

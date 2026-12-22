@@ -42,7 +42,7 @@ no es un documento RTF	no és un document RTF
 parte del texto usa una codificación asiática antigua que no se lee	part del text fa servir una codificació antiga de l'Àsia oriental que no es llegeix
 el documento es demasiado grande: solo se lee una parte	el document és massa gran: només se'n llegeix una part
 los objetos incrustados se ven como imagen	els objectes incrustats es veuen com a imatge
-los comentarios no se leen	els comentaris no es llegeixen
+los comentarios de las notas y los cuadros de texto no se leen	els comentaris de les notes i els quadres de text no es llegeixen
 No es una hoja de Excel: le falta el libro.	No és un full d'Excel: li falta el llibre.
 {} fórmulas no se pudieron traducir y se quedan como valor	{} fórmules no s'han pogut convertir i es queden com a valors
 El archivo es demasiado grande para abrirlo con seguridad.	El fitxer és massa gran per a obrir-lo amb seguretat.
@@ -938,3 +938,21 @@ aquí no hay ningún enlace	ací no hi ha cap enllaç
 escribe el texto del enlace	escriu el text de l’enllaç
 este aviso no se arregla solo	aquest avís no s’arregla sol
 ese idioma no vale	aquest idioma no val
+La alineación vertical de la página no se guarda en RTF.	L'alineació vertical de la pàgina no es desa en RTF.
+Las formas de dibujo no se guardan en RTF.	Les formes de dibuix no es desen en RTF.
+Algún gráfico no se pudo guardar en RTF.	Algun gràfic no s'ha pogut desar en RTF.
+Los diagramas SmartArt no se guardan en RTF.	Els diagrames SmartArt no es desen en RTF.
+El formato de los campos de combinación no se guarda en RTF.	El format dels camps de combinació no es desa en RTF.
+Alguna forma de dibujo no se guarda en RTF.	Alguna forma de dibuix no es desa en RTF.
+Alguna forma de un grupo no se guarda en RTF.	Alguna forma d'un grup no es desa en RTF.
+Los gráficos se guardan en RTF como imagen.	Els gràfics es desen en RTF com a imatges.
+Las secciones ocultas se guardan en RTF como texto oculto.	Les seccions ocultes es desen en RTF com a text ocult.
+Las secciones con nombre no se guardan en RTF, solo su contenido.	Les seccions amb nom no es desen en RTF, només el seu contingut.
+Los controles de contenido se guardan en RTF como campos de formulario.	Els controls de contingut es desen en RTF com a camps de formulari.
+El origen de datos de la combinación de correspondencia no se guarda en RTF.	L'origen de dades de la combinació de correspondència no es desa en RTF.
+Las fuentes bibliográficas no se guardan en RTF, solo sus citas.	Les fonts bibliogràfiques no es desen en RTF, només les seves citacions.
+El texto curvado se guarda en RTF como texto corriente.	El text corbat es desa en RTF com a text corrent.
+Algún objeto de un grupo no se guarda en RTF.	Algun objecte d'un grup no es desa en RTF.
+Algún degradado se simplifica en RTF.	Algun degradat se simplifica en RTF.
+Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Els emplenaments amb imatges o trames de les formes no es desen en RTF.
+Alguna imagen no se pudo guardar en RTF.	Alguna imatge no s'ha pogut desar en RTF.

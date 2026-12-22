@@ -42,7 +42,7 @@ no es un documento RTF	ce n'est pas un document RTF
 parte del texto usa una codificación asiática antigua que no se lee	une partie du texte utilise un ancien encodage d'Asie de l'Est qui n'est pas lu
 el documento es demasiado grande: solo se lee una parte	le document est trop volumineux : seule une partie est lue
 los objetos incrustados se ven como imagen	les objets incorporés s'affichent sous forme d'images
-los comentarios no se leen	les commentaires ne sont pas lus
+los comentarios de las notas y los cuadros de texto no se leen	les commentaires des notes et des zones de texte ne sont pas lus
 No es una hoja de Excel: le falta el libro.	Ce n'est pas un classeur Excel : son classeur est manquant.
 {} fórmulas no se pudieron traducir y se quedan como valor	{} formules n'ont pas pu être converties et sont conservées comme valeurs
 El archivo es demasiado grande para abrirlo con seguridad.	Le fichier est trop volumineux pour être ouvert en toute sécurité.
@@ -938,3 +938,21 @@ aquí no hay ningún enlace	il n’y a pas de lien ici
 escribe el texto del enlace	saisissez le texte du lien
 este aviso no se arregla solo	cet avertissement ne se corrige pas tout seul
 ese idioma no vale	cette langue n’est pas valable
+La alineación vertical de la página no se guarda en RTF.	L'alignement vertical de la page n'est pas enregistré en RTF.
+Las formas de dibujo no se guardan en RTF.	Les formes de dessin ne sont pas enregistrées en RTF.
+Algún gráfico no se pudo guardar en RTF.	Un graphique n'a pas pu être enregistré en RTF.
+Los diagramas SmartArt no se guardan en RTF.	Les diagrammes SmartArt ne sont pas enregistrés en RTF.
+El formato de los campos de combinación no se guarda en RTF.	Le format des champs de fusion n'est pas enregistré en RTF.
+Alguna forma de dibujo no se guarda en RTF.	Une forme de dessin n'est pas enregistrée en RTF.
+Alguna forma de un grupo no se guarda en RTF.	Une forme d'un groupe n'est pas enregistrée en RTF.
+Los gráficos se guardan en RTF como imagen.	Les graphiques sont enregistrés en RTF sous forme d'images.
+Las secciones ocultas se guardan en RTF como texto oculto.	Les sections masquées sont enregistrées en RTF comme texte masqué.
+Las secciones con nombre no se guardan en RTF, solo su contenido.	Les sections nommées ne sont pas enregistrées en RTF, seulement leur contenu.
+Los controles de contenido se guardan en RTF como campos de formulario.	Les contrôles de contenu sont enregistrés en RTF comme champs de formulaire.
+El origen de datos de la combinación de correspondencia no se guarda en RTF.	La source de données du publipostage n'est pas enregistrée en RTF.
+Las fuentes bibliográficas no se guardan en RTF, solo sus citas.	Les sources bibliographiques ne sont pas enregistrées en RTF, seulement leurs citations.
+El texto curvado se guarda en RTF como texto corriente.	Le texte courbé est enregistré en RTF comme texte ordinaire.
+Algún objeto de un grupo no se guarda en RTF.	Un objet d'un groupe n'est pas enregistré en RTF.
+Algún degradado se simplifica en RTF.	Un dégradé est simplifié en RTF.
+Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Les remplissages d'image ou de motif des formes ne sont pas enregistrés en RTF.
+Alguna imagen no se pudo guardar en RTF.	Une image n'a pas pu être enregistrée en RTF.

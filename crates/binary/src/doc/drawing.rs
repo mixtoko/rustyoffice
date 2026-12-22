@@ -163,7 +163,7 @@ impl<'a> Around<'a> {
 }
 
 /// Date and time as Word packs it (`DTTM`).
-fn date(v: u32) -> Option<String> {
+pub(crate) fn date(v: u32) -> Option<String> {
     let (min, hour, day, month, year) = (v & 63, v >> 6 & 31, v >> 11 & 31, v >> 16 & 15, 1900 + (v >> 20 & 511));
     (min < 60 && hour < 24 && day > 0 && (1..=12).contains(&month)).then(|| format!("{year}-{month:02}-{day:02}T{hour:02}:{min:02}:00Z"))
 }
@@ -377,8 +377,9 @@ pub(crate) fn picture_of(o: &mut String, n: usize, name: &str, id: &str, s: &Sha
     let (p, line) = (&s.props, outline(s));
     let _ = write!(
         o,
-        "<pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{name}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{}\"/>{}<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{}</pic:spPr></pic:pic>",
+        "<pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{name}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{}\">{}</a:blip>{}<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{}</pic:spPr></pic:pic>",
         id,
+        art::light(p.get(0x108).map(|v| v as i32 as i64), p.get(0x109).map(|v| v as i32 as i64)),
         art::crop(p),
         if line.contains("noFill") { "" } else { &line }
     );

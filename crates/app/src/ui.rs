@@ -8,7 +8,7 @@ mod letters;
 mod lists;
 mod brush;
 mod clipboard;
-mod clip_io;
+pub(crate) mod clip_io;
 mod pictures;
 mod common;
 mod gallery;
