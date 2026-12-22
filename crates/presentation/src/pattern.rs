@@ -44,11 +44,11 @@ fn shaded(n: u32) -> [u8; 8] {
 }
 
 /// Repetitions of the pattern in the picture, and pixels of each point, so that it stays sharp.
-const TIMES: u32 = 16;
-const SCALE: u32 = 3;
+const TIMES: u32 = 8;
+const SCALE: u32 = 2;
 
 /// How the picture is repeated: each point is a pixel of 96 per inch.
-pub(crate) const TILE: &str = "<tile sx='33333.33' sy='33333.33' algn='tl'/>";
+pub(crate) const TILE: &str = "<tile sx='50000' sy='50000' algn='tl'/>";
 
 /// The pattern as a picture; `None` if it is not one of these.
 pub(crate) fn picture(prst: &str, front: Color, behind: Option<Color>) -> Option<Arc<Vec<u8>>> {
@@ -60,7 +60,7 @@ pub(crate) fn picture(prst: &str, front: Color, behind: Option<Color>) -> Option
         let (x, y) = (i % side / SCALE % 8, i / side / SCALE % 8);
         if rows[y as usize] >> (7 - x) & 1 == 1 { on } else { off }
     });
-    render::metafile::png_of(side, side, px.collect(), true).map(Arc::new)
+    render::metafile::png_of(side, side, px.collect(), behind.is_none()).map(Arc::new)
 }
 
 #[cfg(test)]
@@ -82,7 +82,7 @@ mod tests {
     #[test]
     fn a_pattern_is_a_picture_with_both_colours() {
         let b = picture("lgCheck", 0xFF0000, Some(0x0000FF)).unwrap();
-        assert_eq!(render::canvas::image_size(&b).map(|s| (s.0, s.1)), Some((384, 384)));
+        assert_eq!(render::canvas::image_size(&b).map(|s| (s.0, s.1)), Some((128, 128)));
         assert!(picture("lgCheck", 0, None).is_some() && picture("none", 0, None).is_none());
     }
 }
