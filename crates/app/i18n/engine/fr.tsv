@@ -344,6 +344,9 @@ en esta forma no se puede escribir	on ne peut pas saisir de texte dans cette for
 no existe esa diapositiva	cette diapositive n'existe pas
 la forma ya no está	la forme n'existe plus
 la presentación no tiene diseños	la présentation n'a pas de mises en page
+esta diapositiva no tiene un texto que repartir	cette diapositive n’a pas de texte à répartir
+las notas están dañadas	les notes sont endommagées
+el patrón de notas está dañado	le masque des notes est endommagé
 falta el patrón de notas	le masque des notes est manquant
 diapositiva dañada	diapositive endommagée
 el título ya no está	le titre n'existe plus
@@ -938,3 +941,6 @@ aquí no hay ningún enlace	il n’y a pas de lien ici
 escribe el texto del enlace	saisissez le texte du lien
 este aviso no se arregla solo	cet avertissement ne se corrige pas tout seul
 ese idioma no vale	cette langue n’est pas valable
+ese archivo no tiene estilos	ce fichier n’a pas de styles
+ese archivo usa una variante de formato que aquí no se lee	ce fichier utilise une variante de format qui n’est pas lue ici
+esos estilos ya están en el documento	ces styles sont déjà dans le document

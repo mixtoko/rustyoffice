@@ -345,6 +345,9 @@ en esta forma no se puede escribir	you cannot type in this shape
 no existe esa diapositiva	that slide does not exist
 la forma ya no está	the shape is no longer there
 la presentación no tiene diseños	the presentation has no layouts
+esta diapositiva no tiene un texto que repartir	this slide has no text to split
+las notas están dañadas	the notes are damaged
+el patrón de notas está dañado	the notes master is damaged
 falta el patrón de notas	the notes master is missing
 diapositiva dañada	damaged slide
 el título ya no está	the title is no longer there
@@ -939,3 +942,6 @@ aquí no hay ningún enlace	there is no link here
 escribe el texto del enlace	type the link text
 este aviso no se arregla solo	this warning cannot be fixed automatically
 ese idioma no vale	that language is not valid
+ese archivo no tiene estilos	that file has no styles
+ese archivo usa una variante de formato que aquí no se lee	that file uses a format variant that is not read here
+esos estilos ya están en el documento	those styles are already in the document

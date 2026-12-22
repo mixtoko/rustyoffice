@@ -170,10 +170,7 @@ impl App {
                 o.push(Command::Rect { x: r[0], y: r[1], w: r[2], h: r[3], color: t.over });
             }
             let title = action.is_none();
-            let label = match l {
-                Line::Group(g, _) if *g >= 2 => "Todos",
-                _ => "Arreglar",
-            };
+            let label = "Arreglar";
             // The button is always there in the titles: what it does would not be guessed.
             let w = if fix.is_some() && (over || title) { self.width(label, 12., false) + 14. } else { 0. };
             let x = c[0] + if title { 10. } else { 22. };

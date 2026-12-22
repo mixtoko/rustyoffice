@@ -1,4 +1,5 @@
 use super::*;
+use std::time::Duration;
 use crate::ui::tests::Bench;
 
 fn four() -> Bench {
@@ -65,6 +66,29 @@ fn settings_dialog_loop_and_start() {
     assert_eq!(b.app.show.as_ref().unwrap().i, 2);
     b.app.key(Key::Right, Mods::default(), None);
     b.app.key(Key::Right, Mods::default(), None);
+    assert_eq!(b.app.show.as_ref().unwrap().i, 0);
+    b.app.key(Key::Esc, Mods::default(), None);
+    // With a pause, a black screen before, which goes on by itself.
+    b.app.make(Action::Impress(Op::Extra(OpX::ShowSettings)));
+    b.paint();
+    b.app.dialog.as_mut().unwrap().set(PAUSE, "4000");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.as_ref().unwrap().note.is_some());
+    b.app.dialog.as_mut().unwrap().set(PAUSE, "7");
+    b.app.dialog_action(Act::Accept);
+    assert_eq!(settings(&mut b).pause, 7);
+    b.app.key(Key::F5, Mods::default(), None);
+    b.app.key(Key::Right, Mods::default(), None);
+    b.app.key(Key::Right, Mods::default(), None);
+    let mut px = vec![0u32; 320 * 180];
+    let mut l = Canvas::new(&mut px, 320, 180);
+    b.app.paint_show(&mut l, 320, 180, 1.);
+    let p = b.app.show.as_mut().unwrap();
+    assert_eq!(p.i, 4);
+    let a = p.arrival.as_mut().unwrap();
+    assert_eq!(a.2, Some(Duration::from_secs(7)));
+    a.1 -= Duration::from_secs(8);
+    b.app.paint_show(&mut l, 320, 180, 1.);
     assert_eq!(b.app.show.as_ref().unwrap().i, 0);
 }
 

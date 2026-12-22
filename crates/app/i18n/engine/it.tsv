@@ -344,6 +344,9 @@ en esta forma no se puede escribir	in questa forma non si può scrivere
 no existe esa diapositiva	quella diapositiva non esiste
 la forma ya no está	la forma non c'è più
 la presentación no tiene diseños	la presentazione non ha layout
+esta diapositiva no tiene un texto que repartir	questa diapositiva non ha testo da suddividere
+las notas están dañadas	le note sono danneggiate
+el patrón de notas está dañado	lo schema note è danneggiato
 falta el patrón de notas	manca la pagina master delle note
 diapositiva dañada	diapositiva danneggiata
 el título ya no está	il titolo non c'è più
@@ -938,3 +941,6 @@ aquí no hay ningún enlace	qui non c’è nessun collegamento
 escribe el texto del enlace	scrivi il testo del collegamento
 este aviso no se arregla solo	questo avviso non si corregge da solo
 ese idioma no vale	quella lingua non è valida
+ese archivo no tiene estilos	quel file non ha stili
+ese archivo usa una variante de formato que aquí no se lee	quel file usa una variante di formato che qui non si legge
+esos estilos ya están en el documento	quegli stili sono già nel documento

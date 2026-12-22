@@ -32,6 +32,7 @@ pub(in crate::ui) enum Tool {
     SavePicture,
     // Styles.
     UpdateStyle,
+    LoadStyles,
     // Review.
     DeleteComments,
     HideComments,
@@ -229,6 +230,7 @@ impl App {
                 return Some(WindowCommand::Image(tab));
             }
             Tool::SavePicture => return self.ask_picture_name(),
+            Tool::LoadStyles => return self.ask_styles(),
             Tool::UpdateStyle => {
                 let id = self.vw_layout().and_then(|v| {
                     let s = v.cursor_pos()?;

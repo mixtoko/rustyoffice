@@ -25,6 +25,7 @@ mod frame_ui;
 mod groups_ui;
 pub(super) mod changes_ui;
 pub(super) mod check_ui;
+pub(super) mod load_styles;
 #[cfg(test)]
 mod changes_tests;
 pub(super) mod tools;

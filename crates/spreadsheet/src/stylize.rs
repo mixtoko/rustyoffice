@@ -5,6 +5,7 @@ use ooxml::tree::{Tree, Elem, Child};
 use ooxml::{Error, Package};
 
 pub mod cell_styles;
+mod look;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Restyle {

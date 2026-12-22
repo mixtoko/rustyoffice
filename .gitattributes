@@ -1,3 +1,6 @@
 # Translation tables only grow at the end: keep the lines of both sides.
 crates/app/i18n/**/*.tsv merge=union
 crates/app/i18n/ignorar.txt merge=union
+# Test files are kept byte for byte: with other line breaks (Git on Windows) a signature is no longer valid.
+*.pdf binary
+crates/*/tests/** -text
