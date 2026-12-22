@@ -136,6 +136,10 @@ impl Rels {
         let r = self.0.iter().find(|r| r[0] == id && r[3] != "External")?;
         Some((r[1].rsplit('/').next()?, ooxml::resolve(part.rsplit_once('/').map_or("", |p| p.0), &r[2])))
     }
+    /// Whether a relationship is there, and its part too: the others are not written.
+    fn has(&self, q: &Package, part: &str, id: &str) -> bool {
+        self.0.iter().any(|r| r[0] == id && r[3] == "External") || self.target(part, id).is_some_and(|t| q.exists(&t.1))
+    }
     fn find(&self, part: &str, kind: &str) -> Option<String> {
         let r = self.0.iter().find(|r| r[1].rsplit('/').next() == Some(kind))?;
         self.target(part, &r[0]).map(|t| t.1)
@@ -244,7 +248,9 @@ pub fn to_xlsx(b: &[u8]) -> ConvResult {
             continue;
         };
         let srels = Rels::read(&mut q, &part);
-        let xml = if kind == "worksheet" { sheet::read(&book, &b, &mut budget, &mut lost, &mut warnings) } else { sheet::chart(&b) };
+        // What a damaged file points to and does not have would make Excel refuse the new one.
+        let there = |id: &str| srels.has(&q, &part, id);
+        let xml = if kind == "worksheet" { sheet::read(&book, &b, &there, &mut budget, &mut lost, &mut warnings) } else { sheet::chart(&b, &there) };
         if let Some(p) = srels.find(&part, "comments").filter(|p| p.to_ascii_lowercase().ends_with(".bin") && !new.contains_key(&p.to_ascii_lowercase())) {
             if let Ok(b) = q.part(&p) {
                 done(&mut q, &mut new, &mut kinds, &p, "comments", sheet::comments(&book, &b));

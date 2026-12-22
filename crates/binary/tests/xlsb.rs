@@ -103,6 +103,19 @@ fn broken_files() {
     assert!(t.elapsed().as_secs() < 60);
 }
 
+/// The links and drawings of a damaged file whose relationships are not there: Excel would not
+/// open what pointed to them.
+#[test]
+fn relationships_that_are_missing_are_not_written() {
+    testdir::package::check("whole", &binary::xlsb::to_xlsx(MIXED).unwrap().bytes);
+    let mut q = Package::from_bytes(MIXED.to_vec()).unwrap();
+    q.set("xl/worksheets/_rels/sheet1.bin.rels", b"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
+    let b = binary::xlsb::to_xlsx(&q.write().unwrap()).unwrap().bytes;
+    testdir::package::check("without relationships", &b);
+    let l = Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+    assert_eq!(l.sheets.len(), 3);
+}
+
 /// A formula that cannot be translated keeps its value, and it is told.
 #[test]
 fn formulas_that_are_lost_are_told() {
