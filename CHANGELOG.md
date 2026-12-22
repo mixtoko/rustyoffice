@@ -37,6 +37,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### In every app
 - Closing while a PDF is being exported, a mail merge is under way or a document is being signed asks first, and can wait for it to finish; if it fails, the document stays open and says why.
 - Several windows of the same program (Window > New Window), without starting it again: the Window menu lists them and goes from one to another. A document can be moved to another window, or to a new one, from that menu or from its tab. A file is open in one window only; opening it again shows that window. Quitting asks about the changes of all of them first, and cancelling leaves every window as it was.
+- The fonts embedded in a presentation, drawing or PDF leave the memory when it is closed: they stayed in it for as long as the program was open.
 - Everything the programs can put in a document, saved in each of their formats, is now checked as strictly as other programs read it, and opened with LibreOffice.
 - `--convert` says what the new format could not keep.
 - A menu bar with File, Edit, View, Insert, Format, Tools and Help, and the menus of each app, in the order of LibreOffice and with their shortcuts. It takes the place of the buttons that opened menus; Save, Slide Show, Open and the theme stay at its right while there is room, and nothing is lost in a narrow window. On macOS the bar at the top of the screen has the same menus.
