@@ -354,6 +354,8 @@ fn the_whole_document_has_a_ceiling() {
     let (_, c) = hostile("pages", crate::hostile::many_pages(2000, 300_000), 30.);
     assert!(c.odg.len() < 200 << 20, "{}", c.odg.len());
     assert!(c.warnings.iter().any(|w| w.contains("demasiado grande o complejo")), "{:?}", c.warnings);
+    // What is left still opens.
+    odf::slides::to_pptx(&c.odg).unwrap();
 }
 
 #[test]

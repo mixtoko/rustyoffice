@@ -230,8 +230,9 @@ pub struct Converted {
     pub warnings: Vec<String>,
 }
 
-/// Most shapes, pictures and lines of text of a whole document.
-const MAX_DOC_ITEMS: usize = 1_000_000;
+/// Most shapes, pictures and lines of text of a whole document: with their styles and text,
+/// what the ODG reader takes in one file (four million elements and attributes).
+const MAX_DOC_ITEMS: usize = 300_000;
 /// Most bytes of drawing XML of a whole document (the editor reads it all at once).
 const MAX_XML: usize = 96 << 20;
 const TOO_MUCH: &str = "el PDF es demasiado grande o complejo: se ha dejado fuera una parte";
