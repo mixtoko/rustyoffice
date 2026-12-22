@@ -299,11 +299,47 @@ fn resolve(dir: &str, target: &str) -> String {
     v.join("/")
 }
 
+/// How the content type of a part ends (or begins, if it ends in `/`), by the kind of the
+/// relationships that point to it.
+const TYPES: [(&str, &str); 30] = [
+    ("chart", "drawingml.chart+xml"),
+    ("chartStyle", ".chartstyle+xml"),
+    ("chartColorStyle", ".chartcolorstyle+xml"),
+    ("chartUserShapes", ".chartshapes+xml"),
+    ("diagramData", ".diagramData+xml"),
+    ("diagramLayout", ".diagramLayout+xml"),
+    ("diagramQuickStyle", ".diagramStyle+xml"),
+    ("diagramColors", ".diagramColors+xml"),
+    ("diagramDrawing", ".diagramDrawing+xml"),
+    ("theme", ".theme+xml"),
+    ("themeOverride", ".themeOverride+xml"),
+    ("slide", "presentationml.slide+xml"),
+    ("slideLayout", ".slideLayout+xml"),
+    ("slideMaster", ".slideMaster+xml"),
+    ("notesSlide", ".notesSlide+xml"),
+    ("notesMaster", ".notesMaster+xml"),
+    ("tableStyles", ".tableStyles+xml"),
+    ("comments", "comments+xml"),
+    ("worksheet", ".worksheet+xml"),
+    ("chartsheet", ".chartsheet+xml"),
+    ("sharedStrings", ".sharedStrings+xml"),
+    ("table", ".table+xml"),
+    ("pivotTable", ".pivotTable+xml"),
+    ("drawing", ".drawing+xml"),
+    ("vmlDrawing", ".vmlDrawing"),
+    ("styles", ".styles+xml"),
+    ("numbering", ".numbering+xml"),
+    ("footnotes", ".footnotes+xml"),
+    ("endnotes", ".endnotes+xml"),
+    ("image", "image/"),
+];
+
 fn ooxml(v: &[(String, Vec<u8>)], bad: &mut Vec<String>) {
     let has: HashSet<String> = v.iter().map(|p| p.0.to_lowercase()).collect();
     let (mut defaults, mut overrides) = (HashMap::new(), HashMap::new());
     let mut rels: HashMap<String, HashSet<String>> = HashMap::new();
     let mut uses: Vec<(&str, HashSet<String>)> = vec![];
+    let mut kinds: Vec<(String, String)> = vec![];
     for (n, d) in v {
         if n == "[Content_Types].xml" {
             let mut twice = vec![];
@@ -344,6 +380,7 @@ fn ooxml(v: &[(String, Vec<u8>)], bad: &mut Vec<String>) {
                     if !has.contains(&to.to_lowercase()) && !(target.starts_with('#')) {
                         more.push(format!("{n}: {id} points to {target}, that is not there"));
                     }
+                    kinds.push((to, t.get("Type").unwrap_or_default().rsplit('/').next().unwrap_or_default().to_string()));
                 }
             });
             bad.append(&mut more);
@@ -363,9 +400,20 @@ fn ooxml(v: &[(String, Vec<u8>)], bad: &mut Vec<String>) {
             bad.push(format!("{n}: uses the relationship {id}, that it does not have"));
         }
     }
-    for (n, _) in v.iter().filter(|p| p.0 != "[Content_Types].xml" && !p.0.ends_with('/')) {
+    let type_of = |n: &str| {
         let ext = n.rsplit_once('.').map(|x| x.1.to_lowercase()).unwrap_or_default();
-        match overrides.get(&format!("/{}", n.to_lowercase())).or_else(|| defaults.get(&ext)) {
+        overrides.get(&format!("/{}", n.to_lowercase())).or_else(|| defaults.get(&ext))
+    };
+    let mut said = HashSet::new();
+    for (n, kind) in &kinds {
+        let (Some(t), Some((_, wanted))) = (type_of(n), TYPES.iter().find(|x| x.0 == kind)) else { continue };
+        let (t, w) = (t.to_lowercase(), wanted.to_lowercase());
+        if !(if w.ends_with('/') { t.starts_with(&w) } else { t.ends_with(&w) }) && said.insert((n, kind)) {
+            bad.push(format!("{n}: it is used as {kind} and its content type is {t}"));
+        }
+    }
+    for (n, _) in v.iter().filter(|p| p.0 != "[Content_Types].xml" && !p.0.ends_with('/')) {
+        match type_of(n) {
             None => bad.push(format!("{n}: no content type")),
             // The general type says nothing: the part is there and nobody knows what it is.
             Some(t) if t == "application/xml" && !n.starts_with("customXml/") => bad.push(format!("{n}: its content type is just XML")),
@@ -566,6 +614,9 @@ mod tests {
         let v = problems(&zipped(&[("[Content_Types].xml", types), ("_rels/.rels", "<R><Relationship Id=\"r1\" Type=\"t\" Target=\"b.xml\"/></R>"), ("a.xml", &body), ("c.png", "")]));
         assert_eq!(v.len(), 3, "{v:?}");
         assert!(v[0].contains("b.xml") && v[1].contains("r7") && v[2].contains("c.png"), "{v:?}");
+        let rels = "<R><Relationship Id=\"r1\" Type=\"http://x/theme\" Target=\"a.xml\"/></R>";
+        let v = problems(&zipped(&[("[Content_Types].xml", types), ("_rels/.rels", rels), ("a.xml", "<a/>")]));
+        assert!(v.len() == 1 && v[0].contains("used as theme"), "{v:?}");
         let manifest = "<m><file-entry full-path=\"/\"/><file-entry full-path=\"content.xml\"/><file-entry full-path=\"no.xml\"/></m>";
         let v = problems(&zipped(&[("mimetype", "x"), ("content.xml", "<a><p style-name=\"P9\"/></a>"), ("extra.png", ""), ("META-INF/manifest.xml", manifest)]));
         assert_eq!(v.len(), 3, "{v:?}");
