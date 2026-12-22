@@ -75,6 +75,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let mut layouts: Vec<String> = vec![];
     let mut masters: Vec<String> = vec![];
     let mut repeats = ooxml::Repeats::default();
+    let mut let_go = std::collections::HashSet::new();
     for d in &ids {
         let part = if repeats.too_many(d) { None } else { l.part(d) };
         let Some(s) = part else {
@@ -105,6 +106,13 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
             }
         }
         l.p.slides.push(lam);
+        // Nobody else looks at them, and all together they may be many times the file. One that is
+        // read again is kept: thousands of slides could share it.
+        for r in s.rels.values().filter(|r| matches!(r.kind.as_str(), "notesSlide" | "comments")).map(|r| &r.target).chain([d]) {
+            if let_go.insert(r.clone()) {
+                l.parts.remove(r);
+            }
+        }
     }
     let all: Vec<String> = pres.node.child("sldMasterIdLst").into_iter().flat_map(|x| x.all_items("sldMasterId")).filter_map(|s| pres.rels.get(s.rel("id")?)).map(|r| r.target.clone()).take(200).collect();
     // The one a presentation without slides or with damaged ones would get is made below.

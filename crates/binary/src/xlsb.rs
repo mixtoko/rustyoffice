@@ -9,7 +9,7 @@ use crate::reading::{u16_, u32_, utf16};
 use crate::write::xml_escape;
 use crate::{Converted, ConvResult};
 use ooxml::Package;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
@@ -136,6 +136,12 @@ impl Rels {
         let r = self.0.iter().find(|r| r[0] == id && r[3] != "External")?;
         Some((r[1].rsplit('/').next()?, ooxml::resolve(part.rsplit_once('/').map_or("", |p| p.0), &r[2])))
     }
+    /// The relationships that are there, and their part too: the others are not written. All at
+    /// once, as a sheet may have thousands of links.
+    fn there(&self, q: &Package, part: &str) -> HashSet<&str> {
+        let dir = part.rsplit_once('/').map_or("", |p| p.0);
+        self.0.iter().filter(|r| r[3] == "External" || q.exists(&ooxml::resolve(dir, &r[2]))).map(|r| r[0].as_str()).collect()
+    }
     fn find(&self, part: &str, kind: &str) -> Option<String> {
         let r = self.0.iter().find(|r| r[1].rsplit('/').next() == Some(kind))?;
         self.target(part, &r[0]).map(|t| t.1)
@@ -244,7 +250,10 @@ pub fn to_xlsx(b: &[u8]) -> ConvResult {
             continue;
         };
         let srels = Rels::read(&mut q, &part);
-        let xml = if kind == "worksheet" { sheet::read(&book, &b, &mut budget, &mut lost, &mut warnings) } else { sheet::chart(&b) };
+        // What a damaged file points to and does not have would make Excel refuse the new one.
+        let known = srels.there(&q, &part);
+        let there = |id: &str| known.contains(id);
+        let xml = if kind == "worksheet" { sheet::read(&book, &b, &there, &mut budget, &mut lost, &mut warnings) } else { sheet::chart(&b, &there) };
         if let Some(p) = srels.find(&part, "comments").filter(|p| p.to_ascii_lowercase().ends_with(".bin") && !new.contains_key(&p.to_ascii_lowercase())) {
             if let Ok(b) = q.part(&p) {
                 done(&mut q, &mut new, &mut kinds, &p, "comments", sheet::comments(&book, &b));
@@ -326,12 +335,12 @@ pub fn to_xlsx(b: &[u8]) -> ConvResult {
 
 /// Deletes the binary parts of a part that were not translated.
 fn drop_binaries(q: &mut Package, rels: &Rels, part: &str, new: &HashMap<String, String>) {
-    for r in &rels.0 {
-        if let Some((_, t)) = rels.target(part, &r[0]) {
-            if t.to_ascii_lowercase().ends_with(".bin") && !new.contains_key(&t.to_ascii_lowercase()) {
-                q.delete(&t);
-                q.delete(&rels_of(&t));
-            }
+    let dir = part.rsplit_once('/').map_or("", |p| p.0);
+    for r in rels.0.iter().filter(|r| r[3] != "External") {
+        let t = ooxml::resolve(dir, &r[2]);
+        if t.to_ascii_lowercase().ends_with(".bin") && !new.contains_key(&t.to_ascii_lowercase()) {
+            q.delete(&t);
+            q.delete(&rels_of(&t));
         }
     }
 }

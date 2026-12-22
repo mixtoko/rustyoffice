@@ -69,6 +69,8 @@ pub struct Reader<'a> {
     pending_end: bool,
     depth: usize,
     nodes: usize,
+    /// Where the attributes of a node are gathered, to keep each list with the room it needs.
+    gathered: Vec<(Box<str>, Box<str>)>,
 }
 
 /// The number that an attribute says.
@@ -155,6 +157,7 @@ impl<'a> Reader<'a> {
             pending_end: false,
             depth: 0,
             nodes: 0,
+            gathered: vec![],
         };
         if !eof {
             l.read_more()?;
@@ -450,12 +453,13 @@ impl<'a> Reader<'a> {
 
     /// After an `Open`, builds the tree of that element.
     pub fn node(&mut self) -> Result<Node, Error> {
+        let mut gathered = std::mem::take(&mut self.gathered);
+        gathered.extend(self.attributes().map(|(k, v)| (String::from_utf8_lossy(k).into(), unescape(v).into())));
+        let attributes = gathered.drain(..).collect();
+        self.gathered = gathered;
         let mut n = Node {
             name: String::from_utf8_lossy(self.name()).into(),
-            attributes: self
-                .attributes()
-                .map(|(k, v)| (String::from_utf8_lossy(k).into(), unescape(v).into()))
-                .collect(),
+            attributes,
             children: Vec::new(),
             text: String::new(),
             id: 0,
@@ -466,7 +470,14 @@ impl<'a> Reader<'a> {
         }
         loop {
             match self.next()? {
-                Ev::Open => n.children.push(self.node()?),
+                Ev::Open => {
+                    let c = self.node()?;
+                    // Most have only one, and a vector starts with room for four.
+                    if n.children.is_empty() {
+                        n.children.reserve_exact(1);
+                    }
+                    n.children.push(c);
+                }
                 Ev::Close => return Ok(n),
                 Ev::Text => n.text.push_str(&self.text()),
                 Ev::End => return Err(Error::Corrupt("XML incompleto".into())),

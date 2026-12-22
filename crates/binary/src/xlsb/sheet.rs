@@ -42,7 +42,7 @@ fn bits(o: &mut String, v: u32, k: &[(u32, &str)]) {
     }
 }
 
-pub fn read<'a>(book: &Book, b: &'a [u8], budget: &mut usize, lost: &mut usize, warnings: &mut Vec<String>) -> String {
+pub fn read<'a>(book: &Book, b: &'a [u8], there: &dyn Fn(&str) -> bool, budget: &mut usize, lost: &mut usize, warnings: &mut Vec<String>) -> String {
     let mut parts: [String; 13] = Default::default();
     let mut o = String::new();
     // Formulas that several cells share, by the cell they are in; true if it is of an array.
@@ -216,7 +216,7 @@ pub fn read<'a>(book: &Book, b: &'a [u8], budget: &mut usize, lost: &mut usize, 
                     let _ = write!(x, "<hyperlink ref=\"{r}\"");
                     let mut p = 16;
                     for k in ["r:id", "location", "tooltip", "display"] {
-                        if let Some(s) = string(d, &mut p).filter(|s| !s.is_empty()) {
+                        if let Some(s) = string(d, &mut p).filter(|s| !s.is_empty() && (k != "r:id" || there(s))) {
                             let _ = write!(x, " {k}=\"");
                             xml_escape(x, &s);
                             x.push('"');
@@ -270,7 +270,7 @@ pub fn read<'a>(book: &Book, b: &'a [u8], budget: &mut usize, lost: &mut usize, 
                 x.push_str("</headerFooter>");
             }
             550 | 551 => {
-                if let Some(id) = string(d, &mut 0) {
+                if let Some(id) = string(d, &mut 0).filter(|i| there(i)) {
                     let (k, tag) = if t == 550 { (DRAWING, "drawing") } else { (LEGACY, "legacyDrawing") };
                     parts[k] = format!("<{tag} r:id=\"");
                     xml_escape(&mut parts[k], &id);
@@ -352,10 +352,10 @@ fn flush(o: &mut String, book: &Book, c: Option<Cell>, shared: &HashMap<(u32, u3
     let _ = write!(o, "<{tag}>{}</{tag}></c>", c.value);
 }
 
-/// A sheet that is only a chart: its drawing.
-pub fn chart(b: &[u8]) -> String {
+/// A sheet that is only a chart: its drawing, if its relationship is `there`.
+pub fn chart(b: &[u8], there: &dyn Fn(&str) -> bool) -> String {
     let mut o = format!("{HEADER}<chartsheet {NS}><sheetViews><sheetView workbookViewId=\"0\"/></sheetViews>");
-    if let Some(id) = records(b).find(|r| r.0 == 550).and_then(|r| string(r.1, &mut 0)) {
+    if let Some(id) = records(b).find(|r| r.0 == 550).and_then(|r| string(r.1, &mut 0)).filter(|i| there(i)) {
         o.push_str("<drawing r:id=\"");
         xml_escape(&mut o, &id);
         o.push_str("\"/>");

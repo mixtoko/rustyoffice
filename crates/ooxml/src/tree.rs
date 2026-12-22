@@ -304,8 +304,13 @@ impl Elem {
     }
     /// The same tree in the form the readers use, with the identifiers.
     pub fn to_node(&self) -> Node {
-        let a = self.list().into_iter().map(|(k, v)| (k.into(), unescape(v.as_bytes()).into())).collect();
-        Node::from_parts(local(self.name.as_bytes()), a, self.elems().map(Elem::to_node).collect(), self.text(), self.id)
+        let list = self.list();
+        // Each list with the room it needs: a tree has thousands of them.
+        let mut a = Vec::with_capacity(list.len());
+        a.extend(list.into_iter().map(|(k, v)| (k.into(), unescape(v.as_bytes()).into())));
+        let mut children = Vec::with_capacity(self.elems().count());
+        children.extend(self.elems().map(Elem::to_node));
+        Node::from_parts(local(self.name.as_bytes()), a, children, self.text(), self.id)
     }
 }
 
@@ -373,7 +378,13 @@ impl Tree {
                 };
                 if let Some(e) = closed {
                     match stack.last_mut() {
-                        Some(p) => p.children.push(Child::E(e)),
+                        Some(p) => {
+                            // Most have only one, and a vector starts with room for four.
+                            if p.children.is_empty() {
+                                p.children.reserve_exact(1);
+                            }
+                            p.children.push(Child::E(e));
+                        }
                         None => return Ok(Tree { before: before.into(), root: e, next, scope: vec![] }),
                     }
                 }
@@ -393,7 +404,7 @@ impl Tree {
     pub fn is_well_formed(&self) -> bool {
         let mut good = true;
         self.root.walk(&mut |e| {
-            good = good && is_name(&e.name) && good_attributes(&e.attrs) && e.children.iter().all(|c| !matches!(c, Child::T(t) if has_control(t)));
+            good = good && is_name(&e.name) && good_attributes(&e.attrs) && e.children.iter().all(|c| !matches!(c, Child::T(t) if !good_text(t)));
         });
         good
     }
@@ -444,7 +455,27 @@ impl Tree {
 }
 
 fn has_control(s: &str) -> bool {
-    s.bytes().any(|b| b < 0x20 && !matches!(b, b'\t' | b'\n' | b'\r'))
+    s.bytes().any(|b| b < 0x20 && !matches!(b, b'\t' | b'\n' | b'\r')) || s.contains(['\u{fffe}', '\u{ffff}'])
+}
+/// Text between two elements; comments and such come whole.
+fn good_text(s: &str) -> bool {
+    !has_control(s)
+        && match s.strip_prefix("<!--") {
+            Some(c) => !c.trim_end_matches("-->").contains("--"),
+            None if s.starts_with('<') => !s.starts_with("<?xml"),
+            None => !s.contains("]]>") && good_amps(s),
+        }
+}
+/// Each `&` starts something every program knows.
+fn good_amps(s: &str) -> bool {
+    s.split('&').skip(1).all(|r| {
+        let Some((e, _)) = r.split_once(';') else { return false };
+        let number = |d: &str, base| d.bytes().all(|b| b.is_ascii_alphanumeric()) && u32::from_str_radix(d, base).ok().and_then(char::from_u32).is_some_and(|c| c >= ' ' && !matches!(c, '\u{fffe}' | '\u{ffff}') || matches!(c, '\t' | '\n' | '\r'));
+        match e.strip_prefix('#') {
+            Some(d) => d.strip_prefix('x').map_or_else(|| number(d, 10), |h| number(h, 16)),
+            None => matches!(e, "amp" | "lt" | "gt" | "quot" | "apos"),
+        }
+    })
 }
 fn is_name(s: &str) -> bool {
     let part = |s: &str| s.starts_with(|c: char| c.is_alphabetic() || c == '_') && s.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | '\u{b7}'));
@@ -465,7 +496,7 @@ fn good_attributes(mut s: &str) -> bool {
         let (name, v) = (name.trim_ascii_end(), v.trim_ascii_start());
         let Some(q) = v.chars().next().filter(|q| matches!(q, '"' | '\'')) else { return false };
         let Some((value, rest)) = v[1..].split_once(q) else { return false };
-        if !is_name(name) || value.contains('<') || has_control(value) {
+        if !is_name(name) || value.contains('<') || has_control(value) || !good_amps(value) || name.starts_with("xmlns:") && value.is_empty() {
             return false;
         }
         names.push(name);
@@ -498,8 +529,8 @@ mod tests {
     fn what_others_would_not_read() {
         let good = |x: &str| Tree::read(x.as_bytes()).unwrap().is_well_formed();
         assert!(good(X));
-        assert!(good("<a:b\n x = \"1\"\ty='\"' ñ:z_1.a-b=\"\"><_c/>\u{9}</a:b>"));
-        for x in ["<a\"b\"/>", "<a b=\"2m name=\"x\" c=\"/>", "<a b=\"1\"c=\"2\"/>", "<a b=\"1\" b=\"2\"/>", "<a b/>", "<a b=1/>", "<a 1b=\"\"/>", "<a:b:c/>", "<a>\u{1}</a>", "<a b=\"\u{2}\"/>", "<a b=\"<\"/>", "<a><:b/></a>"] {
+        assert!(good("<a:b\n x = \"1\"\ty='\"' ñ:z_1.a-b=\"&#x41;&#10;\"><_c/>\u{9}</a:b>"));
+        for x in ["<a\"b\"/>", "<a b=\"2m name=\"x\" c=\"/>", "<a b=\"1\"c=\"2\"/>", "<a b=\"1\" b=\"2\"/>", "<a b/>", "<a b=1/>", "<a 1b=\"\"/>", "<a:b:c/>", "<a>\u{1}</a>", "<a b=\"\u{2}\"/>", "<a b=\"<\"/>", "<a><:b/></a>", "<a>]]></a>", "<a><?xml version=\"1.0\"?></a>", "<a><!-- a -- b --></a>", "<a>\u{ffff}</a>", "<a>&b;</a>", "<a>& </a>", "<a>&#1;</a>", "<a>&#x+41;</a>", "<a b=\"&\"/>", "<a xmlns:b=\"\"/>"] {
             assert!(!good(x), "{x}");
         }
     }
