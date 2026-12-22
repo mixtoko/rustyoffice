@@ -79,6 +79,20 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - A column break leaves what follows in another paragraph, so a heading after it does not take the text before it too.
 - Pictures, tables and charts are inserted as wide as their column at most, and never taller than the page.
 - Accepting the page format without changes no longer modifies the document.
+- Citations in a style that RustyWriter does not write (MLA, Chicago…) stay as they are when the document is updated with F9, and
+  the style of the document is kept. They were rewritten in APA.
+- Typing in a paragraph with footnotes, in a table with them or in the text of a footnote takes ten times less in a document of
+  300 pages.
+- The edges of the cells that have no lines are hinted on screen (View > Table boundaries), a click in the empty part of a cell stays in
+  it, and Borders can be given to the whole table without selecting it.
+- The caption of a table is proposed with its label and above it, and a picture no longer leaves its caption on the next page.
+- A table asked for at the start of a paragraph goes before it.
+- Moving a chapter from the navigator renumbers the references to it in the same step, and a reference to a bookmark takes only
+  the marked text.
+- What is typed after inserting a checkbox is its label, and a space right after one no longer ticks it.
+- ODT files keep which comments are replies and which are resolved, in both directions and with LibreOffice; a new reply goes after
+  the earlier ones.
+- In ODT, tables have the cell margins they have in Word, and the entries of an index are not blue in LibreOffice.
 
 ### RustyDraw
 - PDF import: JPEG 2000 pictures, also as soft masks.
