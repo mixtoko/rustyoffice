@@ -88,9 +88,11 @@ pub(super) fn row_texts(data: &str, at: Option<usize>, c0: u32, c1: u32, shared:
     let Some(a) = at else { return v };
     let row = &data[a..];
     let row = &row[..row.find("</row>").unwrap_or(row.len())];
-    for c in row.split("<c r=\"").skip(1) {
-        let letters: String = c.chars().take_while(|x| x.is_ascii_uppercase()).collect();
-        let col = letters.bytes().fold(0u32, |n, b| n * 26 + (b - b'A' + 1) as u32).wrapping_sub(1);
+    let mut next = 0u32;
+    for c in row.split("<c").skip(1).filter(|c| c.starts_with([' ', '>', '/'])) {
+        // Without a reference it comes after the one before.
+        let col = c.strip_prefix(" r=\"").map_or(next, |c| c.bytes().take_while(u8::is_ascii_uppercase).take(3).fold(0u32, |n, b| n * 26 + (b - b'A' + 1) as u32).wrapping_sub(1));
+        next = col.wrapping_add(1);
         if col < c0 || col > c1 {
             continue;
         }
@@ -114,6 +116,8 @@ mod tests {
         assert!(p.contains("name=\"Mes\"") && p.contains("name=\"mes2\""), "{p}");
         let d = "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"str\"><v>a &amp; b</v></c></row><row r=\"2\">";
         assert_eq!(row_texts(d, row_start(d, 0), 0, 2, &|i| (i == 0).then(|| "Mes".into())), ["Mes", "a & b", ""]);
+        let copy = "<row r=\"9\"><c/><c t=\"s\"><v>0</v></c><c s=\"1\"/><c><v>5</v></c></row>";
+        assert_eq!(row_texts(copy, Some(0), 0, 3, &|i| (i == 0).then(|| "Mes".into())), ["", "Mes", "", "5"]);
         assert_eq!(row_starts(d).get(&1).copied(), row_start(d, 1));
     }
 }

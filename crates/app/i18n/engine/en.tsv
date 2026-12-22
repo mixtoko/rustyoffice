@@ -848,7 +848,6 @@ no es un archivo PDF	it is not a PDF file
 una parte del contenido del PDF no se ha podido leer	part of the content of the PDF could not be read
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	a page of the PDF has too many objects: some have been left out
 algunas imágenes del PDF no se han podido leer	some images of the PDF could not be read
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	JPEG 2000, JBIG2 and fax images of the PDF are not imported
 falta el catálogo del documento	the document catalogue is missing
 no tiene páginas	it has no pages
 un cifrado distinto del estándar	an encryption other than the standard one

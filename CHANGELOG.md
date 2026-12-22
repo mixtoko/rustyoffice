@@ -5,6 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyCalc
+- Equal rows, one after another, keep their cells once: an ODS that repeats a row a million times (a column filled down to
+  the end) takes a twentieth of the memory and opens ten times faster, and is saved as short as it was.
+- Formulas of an ODS that were written without a result are computed on opening.
+- Deleting a cell of an XLSX that does not say where its cells are no longer moves the ones after it.
 - Function names, errors, and the labels of subtotals and pivot tables in Galician, Basque, Dutch and Polish, as LibreOffice shows them.
 - Slicer settings (Data > Slicer Settings, or a double click): title, columns, button height, order, values without data and 14 styles.
 - Filter buttons no longer cover the titles of their columns, undo also takes back the column that widened by itself, and
@@ -19,6 +23,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The handles of a selected object are no longer drawn over dialogs.
 
 ### RustyDraw
+- PDF import: JPEG 2000 pictures, also as soft masks.
 - Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
   with the real size of every page instead of the largest one for all.
 

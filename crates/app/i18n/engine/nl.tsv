@@ -829,7 +829,6 @@ no es un archivo PDF	het is geen PDF-bestand
 una parte del contenido del PDF no se ha podido leer	een deel van de inhoud van de PDF kon niet worden gelezen
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	een pagina van de PDF heeft te veel objecten: sommige zijn weggelaten
 algunas imágenes del PDF no se han podido leer	sommige afbeeldingen van de PDF konden niet worden gelezen
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	JPEG 2000-, JBIG2- en faxafbeeldingen van de PDF worden niet geïmporteerd
 falta el catálogo del documento	de catalogus van het document ontbreekt
 no tiene páginas	het heeft geen pagina's
 un cifrado distinto del estándar	een andere versleuteling dan de standaard

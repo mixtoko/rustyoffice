@@ -294,6 +294,44 @@ struct WriteState<'a> {
     styled_cols: Vec<(u32, u32)>,
 }
 
+/// Rows written with the same text, one after another: they are left as one that repeats.
+#[derive(Default)]
+struct Run {
+    /// Where the text of the first one is, how long it is and how many there are.
+    begin: usize,
+    len: usize,
+    n: u32,
+    /// Before this row nothing over the cells changes, so equal cells give equal text.
+    quiet: u32,
+    /// Hidden, own height or not, height and style.
+    attrs: (bool, bool, Option<f64>, Option<usize>),
+}
+impl Run {
+    const START: &'static str = "<table:table-row";
+    /// Takes the row just written from `begin` on. True if it was equal to the ones before it.
+    fn add(&mut self, t: &mut String, begin: usize) -> bool {
+        // What has one place, or refers to one, is not repeated.
+        let alone = ["table:formula=", "-spanned=", "<office:annotation", "<draw:", "table-header-rows>"];
+        let (old, new) = t.split_at(begin);
+        if self.n > 0 && self.begin + self.len == begin && old[self.begin..] == *new && new.starts_with(Self::START) && !alone.iter().any(|x| new.contains(x)) {
+            t.truncate(begin);
+            self.n += 1;
+            return true;
+        }
+        let len = new.len();
+        self.end(t);
+        // Ending the other run may have moved this row.
+        (self.begin, self.len, self.n) = (t.len() - len, len, 1);
+        false
+    }
+    fn end(&mut self, t: &mut String) {
+        if self.n > 1 {
+            t.insert_str(self.begin + Self::START.len(), &format!(" table:number-rows-repeated=\"{}\"", self.n));
+        }
+        self.n = 0;
+    }
+}
+
 /// A cell read from Excel's XML.
 #[derive(Default)]
 struct C {
@@ -1214,6 +1252,9 @@ impl Xlsx {
         let mut multiple: Vec<super::data_tables::Table> = vec![];
         let mut cells: Vec<C> = vec![];
         let mut auto_row = 0u32;
+        let mut run = Run::default();
+        // The XML inside the last row, if the next one may say the same: only without references.
+        let (mut same, mut look) = (vec![], true);
         loop {
             match l.next()? {
                 Ev::Open if l.name() == b"row" => {
@@ -1229,6 +1270,20 @@ impl Xlsx {
                     let fixed = si(l.attr_bool(b"customHeight"));
                     let height = l.attr_num::<f64>("ht").filter(|h| *h >= 0. && *h < 410.);
                     let style = if si(l.attr_bool(b"customFormat")) { l.attr_num::<usize>("s") } else { None };
+                    let attrs = (hidden, fixed, height, style);
+                    if f == *next && f < run.quiet && attrs == run.attrs && !same.is_empty() && l.skip_if(&same)? {
+                        run.n += 1;
+                        *next = f + 1;
+                        continue;
+                    }
+                    run.attrs = attrs;
+                    same.clear();
+                    if look && l.is_next(b"<c")? && !l.is_next(b"<c r=")? {
+                        match l.until(b"</row>", 1 << 16)? {
+                            Some(x) => same.extend_from_slice(x),
+                            None => look = false,
+                        }
+                    }
                     cells.clear();
                     let mut col_auto = 0u32;
                     let mut depth = 1;
@@ -1236,7 +1291,8 @@ impl Xlsx {
                         match l.next()? {
                             Ev::Open if l.name() == b"c" && depth == 1 => {
                                 let mut c = C { col: col_auto, ..Default::default() };
-                                if let Some(k) = l.attr_bool(b"r").and_then(col_of_ref) {
+                                let place = l.attr_bool(b"r").and_then(col_of_ref);
+                                if let Some(k) = place {
                                     c.col = k;
                                 }
                                 col_auto = c.col + 1;
@@ -1300,6 +1356,10 @@ impl Xlsx {
                                 if let Some(x) = multiple.iter().find_map(|t| t.formula(f, c.col)) {
                                     c.f = Some(x);
                                 }
+                                // It only fills a gap.
+                                if place.is_none() && c.s == 0 && c.v.is_empty() && c.f.is_none() && c.rich.is_none() {
+                                    continue;
+                                }
                                 if c.col < MAX_COLS && cells.last().is_none_or(|u: &C| u.col < c.col) {
                                     cells.push(c);
                                 }
@@ -1313,6 +1373,7 @@ impl Xlsx {
                         }
                     }
                     if f > *next {
+                        run.end(t);
                         self.gaps(t, e, *next, f, styled_cols);
                     }
                     let height_style = match (height, fixed) {
@@ -1322,7 +1383,10 @@ impl Xlsx {
                         _ => None,
                     };
                     e.row_style = style.and_then(|s| self.cell_style(s));
+                    let begin = t.len();
                     self.row(t, e, f, 1, height_style.as_deref(), hidden, &mut cells);
+                    let quiet = run.add(t, begin) && !hidden && multiple.is_empty() && e.d.links.is_empty();
+                    run.quiet = if quiet { Self::same_until(e, f, MAX_ROWS) } else { 0 };
                     e.row_style = None;
                     *next = f + 1;
                 }
@@ -1330,6 +1394,7 @@ impl Xlsx {
                 _ => {}
             }
         }
+        run.end(t);
         Ok(())
     }
 
@@ -1348,6 +1413,43 @@ impl Xlsx {
         e.vals.retain(|i| d.validations[*i].0 .2 >= f);
     }
 
+    /// How far everything over the cells stays as it is in row `f`, up to `until`.
+    fn same_until(e: &WriteState, f: u32, until: u32) -> u32 {
+        let d = e.d;
+        let mut end = until;
+        if let Some(i) = e.merge_order.get(e.next_merge) {
+            end = end.min(d.merged[*i].0);
+        }
+        if let Some(i) = e.validation_order.get(e.next_validation) {
+            end = end.min(d.validations[*i].0 .0);
+        }
+        for i in &e.vals {
+            end = end.min(d.validations[*i].0 .2 + 1);
+        }
+        if let Some(((cf, _), _)) = d.comments.range((f, 0)..).next() {
+            end = end.min(*cf);
+        }
+        if let Some(((cf, _), _)) = d.frames.range((f, 0)..).next() {
+            end = end.min(*cf);
+        }
+        if let Some((a, b)) = d.titles {
+            for k in [a, b + 1] {
+                if k > f {
+                    end = end.min(k);
+                }
+            }
+        }
+        if let Some(k) = d.breaks.0.range(f + 1..).next() {
+            end = end.min(*k);
+        }
+        // Inside merged ranges the rows are alike (covered cells) until one of them ends; the
+        // row where one starts has its spanning cell.
+        for i in &e.comb {
+            end = end.min(d.merged[*i].2.saturating_add(1));
+        }
+        end
+    }
+
     /// Rows without cells from `from` to `until` (excluded), in repeated blocks when possible.
     fn gaps(&mut self, t: &mut String, e: &mut WriteState, from: u32, until: u32, styled_cols: &[(u32, u32, usize)]) {
         let _ = styled_cols;
@@ -1355,38 +1457,7 @@ impl Xlsx {
         while f < until {
             Self::activate_ranges(e, f);
             let d = e.d;
-            // How far everything stays the same.
-            let mut end = until;
-            if let Some(i) = e.merge_order.get(e.next_merge) {
-                end = end.min(d.merged[*i].0);
-            }
-            if let Some(i) = e.validation_order.get(e.next_validation) {
-                end = end.min(d.validations[*i].0 .0);
-            }
-            for i in &e.vals {
-                end = end.min(d.validations[*i].0 .2 + 1);
-            }
-            if let Some(((cf, _), _)) = d.comments.range((f, 0)..).next() {
-                end = end.min(*cf);
-            }
-            if let Some(((cf, _), _)) = d.frames.range((f, 0)..).next() {
-                end = end.min(*cf);
-            }
-            if let Some((a, b)) = d.titles {
-                for k in [a, b + 1] {
-                    if k > f {
-                        end = end.min(k);
-                    }
-                }
-            }
-            if let Some(k) = d.breaks.0.range(f + 1..).next() {
-                end = end.min(*k);
-            }
-            // Inside merged ranges the rows are alike (covered cells) until one of them ends; the
-            // row where one starts has its spanning cell.
-            for i in &e.comb {
-                end = end.min(d.merged[*i].2.saturating_add(1));
-            }
+            let end = Self::same_until(e, f, until);
             let end = end.max(f + 1);
             let starts = e.comb.iter().any(|i| d.merged[*i].0 == f);
             let single = starts || d.comments.range((f, 0)..(f + 1, 0)).next().is_some() || d.frames.range((f, 0)..(f + 1, 0)).next().is_some() || d.breaks.0.contains(&f);

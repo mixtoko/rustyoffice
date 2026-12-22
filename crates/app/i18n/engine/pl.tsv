@@ -829,7 +829,6 @@ no es un archivo PDF	to nie jest plik PDF
 una parte del contenido del PDF no se ha podido leer	nie udało się odczytać części zawartości pliku PDF
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	strona pliku PDF ma za dużo obiektów: niektóre pominięto
 algunas imágenes del PDF no se han podido leer	nie udało się odczytać niektórych obrazów pliku PDF
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	obrazy JPEG 2000, JBIG2 i faksowe z pliku PDF nie są importowane
 falta el catálogo del documento	brakuje katalogu dokumentu
 no tiene páginas	brak stron
 un cifrado distinto del estándar	szyfrowanie inne niż standardowe

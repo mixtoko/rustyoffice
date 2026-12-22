@@ -829,7 +829,6 @@ no es un archivo PDF	ez da PDF fitxategi bat
 una parte del contenido del PDF no se ha podido leer	PDFaren edukiaren zati bat ezin izan da irakurri
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	PDFaren orri batek objektu gehiegi ditu: batzuk kanpoan utzi dira
 algunas imágenes del PDF no se han podido leer	PDFaren irudi batzuk ezin izan dira irakurri
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	PDFaren JPEG 2000, JBIG2 eta fax-irudiak ez dira inportatzen
 falta el catálogo del documento	dokumentuaren katalogoa falta da
 no tiene páginas	ez du orririk
 un cifrado distinto del estándar	estandarra ez den zifratze bat
