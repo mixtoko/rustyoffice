@@ -230,3 +230,20 @@ fn cell_margins_and_a_title_written_twice() {
     let mar = r#"<w:tcMar><w:top w:w="40" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:right w:w="200" w:type="dxa"/></w:tcMar><w:textDirection w:val="btLr"/>"#;
     assert_eq!(x.matches(mar).count(), 1, "{x}");
 }
+
+/// As LibreOffice writes a list: the size only in the base style, and the indent of the style and
+/// the one of the list added up.
+#[test]
+fn lists_of_libreoffice_keep_their_size_and_indent() {
+    let s = r"{\rtf1\ansi\deff0{\fonttbl{\f0 Times;}{\f1 Arial;}}{\stylesheet{\s0\f1\fs20 Normal;}{\s80\sbasedon0\li720\lin720 List Paragraph;}{\s81\sbasedon0\fs24 Big;}}
+{\*\listtable{\list\listtemplateid1{\listlevel\levelnfc0\leveljc0\levelstartat1\levelfollow0{\leveltext \'02\'00.;}{\levelnumbers\'01;}\fi-360\li700}\listid1}}{\listoverridetable{\listoverride\listid1\listoverridecount0\ls1}}
+\pard\plain \s80\li720\lin720{\listtext\pard\plain 1.\tab}\ilvl0\ls1 \fi-360\li1420\lin1420{\b a}{b}\par
+\pard\plain \s80\li720\lin720\ilvl0\ls1 \fi-360\li1420\lin1420\li300\lin300 c\par
+\pard\plain \s80\ilvl0\ls1 \li1420\lin1420 d\par
+\pard\plain \s81 e\par
+\pard\plain \s80\fs30 f\par}";
+    let d = read(s).0;
+    let v: Vec<_> = paragraphs(&d).iter().map(|p| (p.text(), p.prop.left, p.chunks[0].prop.size)).collect();
+    let v: Vec<_> = v.iter().map(|x| (x.0.as_str(), x.1, x.2)).collect();
+    assert_eq!(v[..5], [("ab", 35., 10.), ("c", 15., 10.), ("d", 71., 10.), ("e", 0., 12.), ("f", 0., 15.)]);
+}
