@@ -749,7 +749,14 @@ impl<'a> Ctx<'a> {
             pairs.push((h, g, c, t));
         }
         // Those that an index gives for one of the criteria are the only ones to look at.
-        let mut remaining: Option<Vec<(u32, u32)>> = pairs.iter().find_map(|(h, g, c, _)| self.candidates(h, *g, c));
+        let mut remaining: Option<Vec<(u32, u32)>> = None;
+        if let Some((i, v)) = pairs.iter().enumerate().find_map(|(i, (h, g, c, _))| Some((i, self.candidates(h, *g, c)?))) {
+            remaining = Some(v);
+            // Texts and logical values are exactly those; among the numbers there may be others.
+            if !matches!(pairs[i].2.val, Num(_)) {
+                pairs.remove(i);
+            }
+        }
         for (h, g, c, t) in pairs {
             let empty = c.matches(&Empty);
             remaining = Some(match remaining {
