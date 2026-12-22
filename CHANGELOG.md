@@ -8,7 +8,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyWriter exports EPUB 3 books (File > Export as EPUB, `--convert x.docx y.epub`); PDF export can make
   fillable forms from the document's form fields and tagged, accessible PDFs (PDF/UA) with their structure.
 - Fontwork (WordArt) in RustyWriter, RustyImpress and RustyDraw: a gallery of styles, text bent along the 40 OOXML text warps with fill, outline, shadow and adjust handles, kept in PPTX, DOCX, ODP, ODG and ODT and exported to PDF as vectors.
-- Tables in RustyCalc (Ctrl+T): Excel table styles, totals row, filter buttons, structured references and
+- Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
   automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
 
 ### RustyDraw

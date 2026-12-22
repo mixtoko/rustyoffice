@@ -1,4 +1,4 @@
-//! Tables of RustyCalc: Insert > Table (Ctrl+T), Table Design, the gallery of table styles and
+//! Tables of RustyCalc: Insert > Table (Ctrl+T, or Ctrl+Alt+T where the language uses it), Table Design, the gallery of table styles and
 //! the filter buttons of tables.
 use super::*;
 use crate::ui::dialog::{Act, Content, Control, Dialog};
@@ -214,10 +214,11 @@ impl App {
     pub(super) fn table_entries(&mut self) -> Vec<bar::Choice> {
         let cmd = |k| Action::Data(data::DataAction::Tool(data_tools::Tool::Table(k)));
         let inside = self.active().zip(self.sheet_view()).is_some_and(|((i, _, (f, c)), v)| v.workbook.table_at(i, f, c).is_some());
+        let k = self.keys_of(super::keys::TABLE);
         let mut v = if inside {
-            vec![op("Diseño de tabla…", "Ctrl+T", cmd(1)), op("Convertir en rango", "", cmd(2))]
+            vec![op("Diseño de tabla…", k, cmd(1)), op("Convertir en rango", "", cmd(2))]
         } else {
-            vec![op("Tabla…", "Ctrl+T", cmd(0))]
+            vec![op("Tabla…", k, cmd(0))]
         };
         if self.pivot_here().is_some() {
             v.push(op("Gráfico dinámico", "", cmd(3)));

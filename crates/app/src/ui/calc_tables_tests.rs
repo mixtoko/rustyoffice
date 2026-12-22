@@ -9,15 +9,20 @@ fn seen(b: &mut Bench, a1: &str) -> String {
     let v = b.app.sheet_view().unwrap();
     v.workbook.visible(&v.workbook.sheets[v.idx], f, c)
 }
+/// Ctrl+Alt+T: in Spanish Ctrl+T centres and Ctrl+L replaces.
+fn table_key(b: &mut Bench) {
+    b.app.key(Key::Char('t'), Mods { ctrl: true, alt: true, ..Mods::default() }, None);
+    b.paint();
+}
 fn act(b: &mut Bench, a: Act) {
     b.app.dialog_action(a);
     b.paint();
 }
 
 #[test]
-fn made_with_ctrl_t_and_designed() {
+fn made_with_its_key_and_designed() {
     let mut b = Bench::table();
-    b.key(Key::Char('t'), true);
+    table_key(&mut b);
     assert_eq!(b.app.dialog.as_ref().unwrap().text(RANGE), "A1:B5");
     // Light 9.
     act(&mut b, Act::Choose(STYLE, 9));
@@ -25,9 +30,9 @@ fn made_with_ctrl_t_and_designed() {
     assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
     let t = sheet(&mut b).tables[0].clone();
     assert_eq!((t.name.as_str(), t.range, t.style.as_deref()), ("Tabla1", Range::read("A1:B5").unwrap(), Some("TableStyleLight9")));
-    // Inside the table Ctrl+T opens its design.
+    // Inside the table the same key opens its design.
     b.app.sheet_view().unwrap().choose(Range::read("B3").unwrap());
-    b.key(Key::Char('t'), true);
+    table_key(&mut b);
     let d = b.app.dialog.as_mut().unwrap();
     assert_eq!(d.text(NAME), "Tabla1");
     d.set(NAME, "Ventas2026");
@@ -49,7 +54,7 @@ fn made_with_ctrl_t_and_designed() {
 #[test]
 fn filtered_from_the_header() {
     let mut b = Bench::table();
-    b.key(Key::Char('t'), true);
+    table_key(&mut b);
     act(&mut b, Act::Accept);
     let tag = TABLE_BUTTON;
     b.action(Action::FilterMenu(tag));
@@ -138,4 +143,30 @@ fn pivot_chart_with_its_buttons_and_in_ods() {
         _ => None,
     });
     assert_eq!(pivot.as_deref(), Some("TablaDinámica1"));
+}
+
+#[test]
+fn ctrl_t_only_where_it_is_free() {
+    let mut b = Bench::table();
+    let ctrl = Mods { ctrl: true, ..Mods::default() };
+    // Spanish: Ctrl+T still centres and Ctrl+L still replaces.
+    b.app.key(Key::Char('t'), ctrl, None);
+    b.paint();
+    assert!(b.app.dialog.is_none() && sheet(&mut b).tables.is_empty());
+    assert_eq!(b.app.appearance().unwrap().align, 1);
+    b.app.key(Key::Char('l'), ctrl, None);
+    b.paint();
+    assert!(b.app.dialog.is_none() && b.app.replacement.is_some());
+    assert_eq!(b.app.keys_of(super::super::keys::TABLE), "Ctrl+Alt+T");
+    // English: Ctrl+T makes a table, Ctrl+L aligns to the left.
+    crate::lang::set_global(crate::lang::Lang::En);
+    let mut b = Bench::table();
+    b.app.key(Key::Char('l'), ctrl, None);
+    b.paint();
+    assert!(b.app.dialog.is_none());
+    b.app.key(Key::Char('t'), ctrl, None);
+    b.paint();
+    let made = b.app.dialog.as_ref().map(|d| d.text(RANGE));
+    crate::lang::set_global(crate::lang::Lang::Es);
+    assert_eq!(made.as_deref(), Some("A1:B5"));
 }
