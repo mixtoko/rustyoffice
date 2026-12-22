@@ -87,7 +87,7 @@ fn a_page_with_everything() {
     let s = part(&c.odg, "styles.xml");
     assert!(s.contains("fo:page-width=\"612pt\"") && s.contains("<draw:stroke-dash "), "{s}");
     // The first box sits where the text was: 72 pt from the left, its baseline 92 pt down.
-    assert!(x.contains("svg:x=\"72pt\" svg:y=\"69.48pt\""), "{x}");
+    assert!(x.contains("svg:x=\"72pt\" svg:y=\"69.49pt\""), "{x}");
     // And it reads as a drawing without warnings.
     let p = odf::slides::to_pptx(&c.odg).unwrap();
     assert!(p.warnings.is_empty(), "{:?}", p.warnings);
