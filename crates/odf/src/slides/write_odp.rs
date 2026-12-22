@@ -331,7 +331,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
     format!(
         "{HEADER}<office:document-content {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body>{}</office:body></office:document-content>",
         ctx.auto.xml(),
-        if drawing { format!("<office:drawing>{body}</office:drawing>") } else { format!("<office:presentation>{footers}{body}{}</office:presentation>", super::show::to_odp(&p.show, &|k| p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1))))) }
+        if drawing { format!("<office:drawing>{body}</office:drawing>") } else { format!("<office:presentation{}>{footers}{body}{}</office:presentation>", p.first.map_or(String::new(), |n| format!(" ro:first-number=\"{n}\"")), super::show::to_odp(&p.show, &|k| p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1))))) }
     )
 }
 
@@ -667,11 +667,17 @@ fn para_attrs(p: &Paragraph, with_margin: bool) -> String {
     let mut s = String::new();
     if let Some(a) = p.align {
         s += match a {
+            // A right-to-left paragraph starts on the right.
+            Align::Left if p.rtl == Some(true) => " fo:text-align=\"end\"",
+            Align::Right if p.rtl == Some(true) => " fo:text-align=\"start\"",
             Align::Left => " fo:text-align=\"start\"",
             Align::Center => " fo:text-align=\"center\"",
             Align::Right => " fo:text-align=\"end\"",
             Align::Just => " fo:text-align=\"justify\"",
         };
+    }
+    if let Some(r) = p.rtl {
+        s += if r { " style:writing-mode=\"rl-tb\"" } else { " style:writing-mode=\"lr-tb\"" };
     }
     if with_margin {
         if let Some(m) = p.margin_left {
@@ -861,7 +867,8 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
     if let Some(k) = f.id.filter(|k| ctx.alive.contains(k)) {
         let _ = write!(name, " draw:id=\"{}\"", ctx.id_odf(k));
     }
-    let description = f.description.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", xml_escape(d))).unwrap_or_default();
+    let title = super::extras::get(&f.extras, "title").map(|t| format!("<svg:title>{}</svg:title>", xml_escape(t))).unwrap_or_default();
+    let description = title + &f.description.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", xml_escape(d))).unwrap_or_default();
     name += &super::look::odf_own(&f.look);
     let click = f.click.as_ref().filter(|_| f.clip.is_none());
     // A drawing has no show: there a click only follows links.
@@ -984,7 +991,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 p if p.starts_with("curved") => ("draw:connector", " draw:type=\"curve\""),
                 _ => ("draw:connector", " draw:type=\"standard\""),
             };
-            let mut refs = String::new();
+            let mut refs = super::connectors::skew(f).filter(|_| tag == "draw:connector").map_or(String::new(), |k| format!(" draw:line-skew=\"{}\"", cm(k)));
             if let Some(e) = &f.link {
                 for (k, l) in [("start", e.begin), ("end", e.end)] {
                     if let Some((id, idx)) = l.filter(|x| ctx.alive.contains(&x.0)) {
@@ -1307,6 +1314,7 @@ fn runs(o: &mut String, v: &[Run], ctx: &mut Ctx) {
                 start = false;
                 let x = match c {
                     Field::Number => format!("<text:page-number text:select-page=\"current\">{}</text:page-number>", xml_escape(s)),
+                    Field::Count => format!("<text:page-count>{}</text:page-count>", xml_escape(s)),
                     Field::Date => format!("<text:date>{}</text:date>", xml_escape(s)),
                     Field::Hour => format!("<text:time>{}</text:time>", xml_escape(s)),
                 };

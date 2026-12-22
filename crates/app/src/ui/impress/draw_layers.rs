@@ -7,6 +7,11 @@ use presentation::edit::Layer;
 const NEW: u8 = 10;
 const ADD: u8 = 11;
 const TO_DEFAULT: u8 = 12;
+const ACTIVE: u8 = 13;
+const WHICH: u8 = 14;
+const NAME: u8 = 15;
+const RENAME: u8 = 16;
+const REMOVE: u8 = 17;
 /// First id of the controls of each layer: four per layer.
 const FIRST: u8 = 20;
 /// Layers shown (ids must fit in a byte).
@@ -14,6 +19,14 @@ const MAX: usize = 50;
 
 struct LayersDialog {
     layers: Vec<Layer>,
+    /// What each layer was called when it was opened, if it was there.
+    before: Vec<Option<String>>,
+    /// Those taken away.
+    removed: Vec<String>,
+    /// The one new shapes go to.
+    active: Option<usize>,
+    /// The one the name field and its buttons are about.
+    which: usize,
     /// Shapes chosen when it was opened.
     ids: Vec<u32>,
 }
@@ -27,7 +40,16 @@ impl App {
         let ids: Vec<u32> = self.selected().iter().map(|x| x.0).collect();
         let Some(e) = self.slides().and_then(|v| v.editor.as_mut()) else { return };
         let layers = e.layers();
-        self.open_dialog(Box::new(LayersDialog { layers, ids }), vec![(NEW, String::new())], NEW);
+        let active = e.active_layer.as_ref().and_then(|a| layers.iter().position(|l| l.name == *a));
+        let before = layers.iter().map(|l| Some(l.name.clone())).collect();
+        let name = layers.first().map(|l| l.name.clone()).unwrap_or_default();
+        self.open_dialog(Box::new(LayersDialog { layers, before, removed: vec![], active, which: 0, ids }), vec![(NEW, String::new()), (NAME, name)], NEW);
+    }
+    /// A drawing is printed with the layers for the paper, and only the editor knows them.
+    pub(in crate::ui) fn load_drawing(&mut self) {
+        if self.slides().is_some_and(|v| v.is_drawing()) {
+            let _ = self.load_slides();
+        }
     }
 }
 
@@ -35,11 +57,15 @@ impl LayersDialog {
     /// Puts the layer list in the drawing (one undo step) if it changed.
     fn apply(&self, app: &mut App) -> Result<(), String> {
         let layers = self.layers.clone();
+        let mut moves: Vec<(String, Option<String>)> = self.removed.iter().map(|n| (n.clone(), None)).collect();
+        moves.extend(self.before.iter().zip(&layers).filter_map(|(b, l)| b.clone().filter(|b| *b != l.name).map(|b| (b, Some(l.name.clone())))));
+        let active = self.active.and_then(|k| layers.get(k)).map(|l| l.name.clone());
         app.with_slides(|v, _| {
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
             if e.layers() != layers {
-                e.poner_capas(layers)?;
+                e.change_layers(layers, &moves)?;
             }
+            e.active_layer = active;
             Ok(())
         })
         .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
@@ -58,6 +84,19 @@ impl LayersDialog {
             Ok(())
         })
         .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
+    }
+}
+
+/// A name for a layer that no other has, or why not.
+fn valid<'a>(s: &str, mut others: impl Iterator<Item = &'a Layer>) -> Result<String, String> {
+    let n: String = s.chars().filter(|c| !c.is_control()).take(80).collect();
+    let n = n.trim();
+    if n.is_empty() {
+        Err("Escribe antes el nombre de la capa".into())
+    } else if others.any(|l| l.name == n) || odf::slides::extras::STANDARD_LAYERS.contains(&n) {
+        Err("Ya hay una capa con ese nombre".into())
+    } else {
+        Ok(n.to_string())
     }
 }
 
@@ -91,6 +130,14 @@ impl Content for LayersDialog {
             v.push(row);
         }
         v.push(vec![Control::Label("Capa nueva".into()), Control::TextField { id: NEW, width: 220. }, Control::Button { id: ADD, text: "Añadir".into() }]);
+        if !self.layers.is_empty() {
+            let names: Vec<String> = self.layers.iter().take(MAX).map(|l| l.name.chars().take(40).collect()).collect();
+            let mut to = vec![crate::lang::tr("Capa por defecto").to_string()];
+            to.extend(names.iter().cloned());
+            v.push(vec![Control::Label("Las formas nuevas van a".into()), Control::Dropdown { id: ACTIVE, width: 220., options: to, selected: self.active.map_or(0, |a| a + 1) }]);
+            v.push(vec![Control::Dropdown { id: WHICH, width: 170., options: names, selected: self.which }, Control::TextField { id: NAME, width: 170. }, Control::Button { id: RENAME, text: "Cambiar nombre".into() }, Control::Button { id: REMOVE, text: "Eliminar".into() }]);
+            v.push(vec![Control::Muted("Las formas de una capa eliminada pasan a la capa por defecto".into())]);
+        }
         if !move_to {
             v.push(vec![Control::Muted("Para mover formas a una capa, elígelas antes de abrir esto".into())]);
         }
@@ -99,19 +146,44 @@ impl Content for LayersDialog {
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         let r = match a {
             Act::Button(ADD) => {
-                let n: String = d.text(NEW).chars().filter(|c| !c.is_control()).take(80).collect();
-                let n = n.trim();
-                if n.is_empty() {
-                    Err("Escribe antes el nombre de la capa".into())
-                } else if self.layers.iter().any(|l| l.name == n) || odf::slides::extras::STANDARD_LAYERS.contains(&n) {
-                    Err("Ya hay una capa con ese nombre".into())
-                } else if self.layers.len() >= MAX {
+                if self.layers.len() >= MAX {
                     Err("No caben más capas".into())
                 } else {
-                    self.layers.push(Layer { name: n.to_string(), visible: true, printable: true, locked: false });
-                    d.set(NEW, "");
-                    Ok(())
+                    valid(d.text(NEW), self.layers.iter()).map(|name| {
+                        self.layers.push(Layer { name, visible: true, printable: true, locked: false });
+                        self.before.push(None);
+                        d.set(NEW, "");
+                        if self.layers.len() == 1 {
+                            d.set(NAME, &self.layers[0].name);
+                        }
+                    })
                 }
+            }
+            Act::Choose(ACTIVE, k) => {
+                self.active = (k as usize).checked_sub(1).filter(|k| *k < self.layers.len());
+                Ok(())
+            }
+            Act::Choose(WHICH, k) => {
+                self.which = k as usize;
+                d.set(NAME, self.layers.get(self.which).map_or("", |l| &l.name));
+                Ok(())
+            }
+            Act::Button(RENAME) => {
+                let w = self.which;
+                valid(d.text(NAME), self.layers.iter().enumerate().filter(|l| l.0 != w).map(|l| l.1)).map(|n| {
+                    if let Some(l) = self.layers.get_mut(w) {
+                        l.name = n;
+                    }
+                })
+            }
+            Act::Button(REMOVE) if self.which < self.layers.len() => {
+                let w = self.which;
+                self.layers.remove(w);
+                self.removed.extend(self.before.remove(w));
+                self.active = self.active.filter(|a| *a != w).map(|a| a - (a > w) as usize);
+                self.which = 0;
+                d.set(NAME, self.layers.first().map_or("", |l| &l.name));
+                Ok(())
             }
             Act::Button(TO_DEFAULT) => self.move_to(app, None).map(|_| d.close = true),
             Act::Toggle(id) | Act::Button(id) if id >= FIRST => {

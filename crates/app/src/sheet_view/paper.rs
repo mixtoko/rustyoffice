@@ -3,7 +3,7 @@ use super::*;
 use layout::{PageLink, Page};
 
 /// More makes no sense on paper, and this avoids filling up memory.
-const MAX_PAGES: usize = 3000;
+const MAX_PAGES: usize = 20_000;
 
 /// Cuts an axis into pieces that fit, respecting manual page breaks.
 fn cuts(e: &Axis, a: u32, b: u32, fits: f64, breaks: &[u32]) -> Vec<(u32, u32)> {
@@ -239,6 +239,9 @@ impl SheetView {
                 let bbox = [x as f32, y as f32, ((h.width.pos(cb + 1) - h.width.pos(ca)) * zd) as f32, ((h.height.pos(fb + 1) - h.height.pos(fa)) * zd) as f32];
                 p.links.push(PageLink { bbox, target: e.target.as_str().into() });
             }
+        }
+        if h.rtl {
+            super::mirror::page(&mut p, (im.margin[0], im.margin[1]));
         }
         p
     }

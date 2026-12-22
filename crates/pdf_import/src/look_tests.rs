@@ -134,7 +134,7 @@ fn hostile_looks_are_bounded() {
         ("a pattern in itself", hostile::pattern_in_itself(), 2.),
         ("scans", hostile::scans(8, 3000), 5.),
     ] {
-        let t = std::time::Instant::now();
+        let t = testdir::CpuTimer::start();
         let c = to_odg(b, None, &Options::default()).unwrap();
         let t = t.elapsed().as_secs_f64();
         println!("{name}: {t:.2} s, {} bytes, {:?}", c.odg.len(), c.warnings);

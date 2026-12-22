@@ -75,7 +75,7 @@ pub fn join_drop_caps(v: &mut Vec<Block>) {
                 Ins::Text { t, style, mut pc } => {
                     letters += t.chars().count();
                     // The size is the drop cap's, not the text's.
-                    pc.size = None;
+                    (pc.size, pc.size_complex) = (None, None);
                     Some(Ins::Text { t, style, pc })
                 }
                 _ => None,

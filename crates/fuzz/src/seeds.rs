@@ -278,6 +278,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     }
     v.push(xlsx);
     v.extend(arrays());
+    v.extend(slicers());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
     v
 }
@@ -294,6 +295,28 @@ fn arrays() -> Vec<Vec<u8>> {
     let Ok(xlsx) = e.bytes(&l) else { return vec![] };
     let ods = odf::sheets::from_xlsx(&xlsx).map(|o| o.bytes);
     ods.into_iter().chain([xlsx]).collect()
+}
+
+/// A table and a pivot table of it, with a chart, a filter and slicers of both.
+fn slicers() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, pivot, Of, Range, Target, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let t = [["Zona", "Fruta", "Uds"], ["Sur", "Uva", "3"], ["Norte", "Pera", "1"], ["Sur", "Pera", "4"], ["Este", "", "6"]];
+    let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
+    let range = Range { f0: 0, c0: 0, f1: 4, c1: 2 };
+    let mut d = pivot::Definition::fresh(0, range);
+    (d.rows, d.values) = (vec![0], vec![(2, pivot::Function::Sum)]);
+    let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5));
+    let _ = e.insert_pivot_chart(&mut l, 0, 0, 0);
+    let _ = e.create_table(&mut l, 0, range, true, None);
+    let _ = e.insert_slicers(&mut l, &Of::Table { sheet: 0, table: 0, columns: vec![0, 1] });
+    let _ = e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![0, 1] });
+    for o in 1..5 {
+        let _ = e.choose_slicer(&mut l, 0, o, 1, false);
+    }
+    e.bytes(&l).into_iter().collect()
 }
 
 /// A sheet with a chart of each kind, and a text and a slide with one of them, in ODF and in Office.

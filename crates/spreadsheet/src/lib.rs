@@ -67,8 +67,11 @@ pub mod autoformat;
 pub mod table_styles;
 pub mod tables;
 mod tables_edit;
-mod pivot_charts;
+pub mod pivot_charts;
+pub mod slicers;
+mod slicers_edit;
 pub use tables_edit::{for_ods, Settings as TableSettings};
+pub use slicers_edit::Of;
 pub mod trace;
 pub mod areas;
 pub mod blank;
@@ -269,6 +272,7 @@ pub enum Content {
     Image(Arc<Vec<u8>>),
     Chart(Arc<Chart>),
     Shape(Box<shapes::Shape>),
+    Slicer(Arc<slicers::Slicer>),
     Other(String),
 }
 /// Position in cells plus offset in pixels.
@@ -298,6 +302,8 @@ pub struct Table {
     pub name: String,
     pub id: u32,
     pub columns: Vec<String>,
+    /// Id of each column in the file: it stays when others are inserted or removed.
+    pub(crate) column_ids: Vec<u32>,
     /// What the totals row shows under each column, in the order of `columns`.
     pub totals_row: Vec<tables::Total>,
     /// Formula of each column that is computed for every row, if it is one.
@@ -365,6 +371,8 @@ pub struct Sheet {
     pub gridlines: bool,
     /// Cells show their formulas instead of the results.
     pub show_formulas: bool,
+    /// Column A on the right (`sheetView rightToLeft`).
+    pub rtl: bool,
     pub zoom: f32,
     pub tab_color: Option<Color>,
     pub filter: Option<filter::Filter>,
@@ -427,6 +435,7 @@ impl Default for Sheet {
             origin: (0, 0),
             gridlines: true,
             show_formulas: false,
+            rtl: false,
             zoom: 1.,
             tab_color: None,
             filter: None,
@@ -732,6 +741,14 @@ impl Workbook {
         let (h, x) = self.sheets.iter().enumerate().find_map(|(i, h)| h.tables.iter().find(|x| inside(i, x)).map(|x| (i, x)))?;
         let parts = tables::parse_body(body, ooxml::regional::Language::En)?;
         tables::resolve(x, &parts, cell).map(|r| (h, r))
+    }
+    /// Error of a reference to part of a table that is not there, like the header of one without
+    /// it. `None` if it names no table.
+    pub(crate) fn table_ref_error(&self, t: &str) -> Option<u8> {
+        let (n, body) = tables::split_ref(t)?;
+        self.table_named(n)?;
+        let parts = tables::parse_body(body, ooxml::regional::Language::En)?;
+        Some(if parts.contains(&tables::Part::Special(tables::THIS_ROW)) { eval::VALUE } else { eval::REF })
     }
     pub fn raw<'a>(&'a self, h: &'a Sheet, c: &Cell) -> &'a str {
         match c.kind {

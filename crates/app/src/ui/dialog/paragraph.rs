@@ -42,6 +42,12 @@ pub(in super::super) const ALL: u8 = 43;
 const NONE: u8 = 44;
 const FILL: u8 = 45;
 pub(in super::super) const CAP: u8 = 46;
+pub(in super::super) const DIRECTION: u8 = 47;
+const DIRECTIONS: [&str; 2] = ["De izquierda a derecha", "De derecha a izquierda"];
+/// The alignment shown at place `i`: right to left, left and right are the end and the start.
+fn shown_align(i: usize, rtl: bool) -> usize {
+    if rtl && i % 2 == 0 { 2 - i } else { i }
+}
 
 const PAGES: [&str; 5] = ["Sangrías y espaciado", "Flujo del texto", "Tabuladores", "Bordes y fondo", "Letra capital"];
 const ALIGNMENTS: [(&str, Align); 4] = [("Izquierda", Align::Left), ("Centrada", Align::Center), ("Derecha", Align::Right), ("Justificada", Align::Justified)];
@@ -261,10 +267,13 @@ impl Content for Form {
                     line.push(field(LINE));
                     line.push(text(if self.rule == 3 { "líneas" } else { "pt" }));
                 }
+                // Right to left, the start indent is the right one.
+                let (start, end) = if p.rtl { ("Sangría derecha", "Izquierda") } else { ("Sangría izquierda", "Derecha") };
                 v.extend([
-                    vec![tag("Alineación"), list(ALIGN, 150., names(&ALIGNMENTS.map(|a| a.0)), ALIGNMENTS.iter().position(|a| a.1 == p.align).unwrap_or(0))],
+                    vec![tag("Dirección del texto"), list(DIRECTION, 200., names(&DIRECTIONS), p.rtl as usize)],
+                    vec![tag("Alineación"), list(ALIGN, 150., names(&ALIGNMENTS.map(|a| a.0)), shown_align(ALIGNMENTS.iter().position(|a| a.1 == p.align).unwrap_or(0), p.rtl))],
                     vec![tag("Nivel de esquema"), list(OUTLINE, 150., levels, p.outline.map_or(0, |n| n as usize + 1))],
-                    vec![tag("Sangría izquierda"), field(LEFT), unit(), text("Derecha"), field(RIGHT), unit()],
+                    vec![tag(start), field(LEFT), unit(), text(end), field(RIGHT), unit()],
                     first,
                     vec![tag("Espacio antes"), field(BEFORE), text("pt"), text("Después"), field(AFTER), text("pt")],
                     line,
@@ -328,7 +337,8 @@ impl Content for Form {
         let p = &mut self.now;
         match a {
             Act::Choose(PAGE, i) => self.page = (i as usize).min(PAGES.len() - 1),
-            Act::Choose(ALIGN, i) => p.align = ALIGNMENTS[i as usize % 4].1,
+            Act::Choose(ALIGN, i) => p.align = ALIGNMENTS[shown_align(i as usize % 4, p.rtl)].1,
+            Act::Choose(DIRECTION, i) => p.rtl = i == 1,
             Act::Choose(OUTLINE, i) => p.outline = (1..=9).contains(&i).then(|| i as u8 - 1),
             Act::Choose(SPECIAL, i) => {
                 // With nothing in it, the usual measure.

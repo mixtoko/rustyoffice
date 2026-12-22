@@ -122,6 +122,8 @@ impl App {
             "resumen" => OpO::Deck(DeckCmd::Summary),
             "campo" => OpO::Deck(DeckCmd::Field(n())),
             "formas" => OpO::Deck(DeckCmd::Shapes),
+            "propiedades" => OpO::Deck(DeckCmd::Properties),
+            "ir-a" => OpO::Deck(DeckCmd::GoTo),
             "patron-nuevo" => OpO::Deck(DeckCmd::NewMaster),
             "menu-patrones" => OpO::Deck(DeckCmd::MasterMenu),
             "rejilla" => OpO::Snap(SnapCmd::Grid),
@@ -148,9 +150,13 @@ impl App {
             o.push(op("Párrafo…", "", obj(OpO::Paragraph)));
         }
         o.push(op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(PLACE))));
+        o.push(super::stroke::draw_names::entry());
         // The menu of a table is long enough.
         if !f.cells.is_empty() {
             return o;
+        }
+        if f.look.crop.is_none() {
+            o.extend(super::stroke::draw_style::items(f.line));
         }
         if v.sel.len() > 1 {
             o.push(op("Combinar formas…", "", super::curve_edit::curve(CurveCmd::CombineMenu)));

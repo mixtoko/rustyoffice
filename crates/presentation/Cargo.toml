@@ -11,3 +11,5 @@ render.workspace=true
 fontfile.workspace=true
 document.workspace=true
 layout.workspace=true
+[dev-dependencies]
+testdir.workspace=true

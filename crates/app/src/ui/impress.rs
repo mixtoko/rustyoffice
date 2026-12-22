@@ -16,6 +16,7 @@ mod transition_options;
 mod sorter;
 pub(super) mod deck;
 mod shape_search;
+mod slide_page;
 pub(super) use stroke::draw_shapes::preview as preview_shape;
 mod extra;
 mod show_settings;
@@ -46,6 +47,7 @@ mod comments;
 mod curve_edit;
 mod drag_cache;
 mod fontwork;
+mod transform;
 use objects::{obj, OpO};
 pub(super) use stroke::LIBRARY as SHAPE_LIBRARY;
 pub(super) use stroke::{drawing_file_menu, Drawing, OpD};
@@ -205,6 +207,10 @@ pub(super) enum Gesture {
     Curve(curve_edit::Grab),
     /// Moving adjust handle `k` of a fontwork shape, now at `to` (slide points).
     Warp { id: u32, k: u8, to: (f32, f32) },
+    /// Resizing several shapes by the box around them.
+    SizeAll { handle: u8, box0: [f32; 4], bbox: [f32; 4], from: (f32, f32) },
+    /// Turning several shapes about the centre of the box around them.
+    TurnAll { box0: [f32; 4], g: f32 },
 }
 /// Where each thing ended up in the last drawing.
 #[derive(Clone, Copy, Debug, Default)]
@@ -393,9 +399,11 @@ impl SlidesView {
         }
         self.finished.insert(show, p);
     }
-    /// The pages for the PDF and for printing: those of the slides in `shown`.
+    /// The pages for the PDF and for printing: those of the slides in `shown`. Those of a drawing
+    /// carry the layers that are printed, not those that are seen.
     pub fn every(&mut self, f: &mut Fonts) -> Vec<Page> {
-        self.shown().into_iter().filter_map(|i| self.page(i, f)).map(|p| (*p).clone()).collect()
+        let drawing = self.is_drawing();
+        self.shown().into_iter().filter_map(|i| self.editor.as_mut().filter(|_| drawing).and_then(|e| e.printed(i, f)).or_else(|| self.page(i, f).map(|p| (*p).clone()))).collect()
     }
     /// The slides that are printed: hidden ones are left out, as LibreOffice does, unless all
     /// of them are hidden.
@@ -573,7 +581,7 @@ impl SlidesView {
             }
         }
         if let Some(q) = tv.paragraphs.get(p) {
-            (a.align, a.list) = (q.align, q.bullet);
+            (a.align, a.list, a.rtl) = (q.align, q.bullet, Some(q.rtl));
         }
         a
     }
@@ -780,7 +788,7 @@ impl App {
             Ok(())
         });
     }
-    fn paragraph_format(&mut self, x: impl Fn(&[(usize, u8)]) -> ParaFormat) {
+    pub(super) fn paragraph_format(&mut self, x: impl Fn(&[(usize, u8)]) -> ParaFormat) {
         self.paragraph_formats(|act| vec![x(act)]);
     }
     /// Several changes of the same paragraphs, as one step to undo.
@@ -917,7 +925,7 @@ impl App {
                 ],
             ),
             Op::OutlineMenu => {
-                let v = OUTLINE_COLORS.iter().map(|(n, c)| op(*n, "", Action::Impress(Op::Outline(*c)))).collect();
+                let v = OUTLINE_COLORS.iter().map(|(n, c)| op(*n, "", Action::Impress(Op::Outline(*c)))).chain([rule(), op("Línea…", "", Action::Impress(Op::Drawing(OpD::Tool(stroke::DrawCmd::LineDialog))))]).collect();
                 self.menu_op(o, v);
             }
             Op::TransitionMenu => {
@@ -1218,7 +1226,7 @@ impl App {
     pub(super) fn slides_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
-        if self.change_picture_from(&path) || self.background_image_from(&path) || self.import_svg(&path) {
+        if self.change_picture_from(&path) || self.picture_fill_from(&path) || self.background_image_from(&path) || self.import_svg(&path) {
             return;
         }
         match super::pictures::plain_image(&path) {
@@ -1259,7 +1267,7 @@ impl App {
                 let _ = v.go_to(i);
                 v.panel_focus = true;
                 let hidden = v.hidden(i);
-                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), rule(), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
+                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), op("Mover al principio", "", deck::deck(deck::DeckCmd::MoveTo(true))), op("Mover al final", "", deck::deck(deck::DeckCmd::MoveTo(false))), op("Ir a la diapositiva…", "", deck::deck(deck::DeckCmd::GoTo)), rule(), op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
             }
         } else {
             v.panel_focus = false;
@@ -1287,7 +1295,7 @@ impl App {
                 None => {
                     v.leave_text();
                     v.sel.clear();
-                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Exportar como imagen PNG…", "", Action::Impress(Op::ExportPng)), rule(), op("Presentar desde el principio", "F5", Action::Present), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
+                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Exportar como imagen PNG…", "", Action::Impress(Op::ExportPng)), rule(), op("Presentar desde el principio", "F5", Action::Present), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
                 }
             }
         }

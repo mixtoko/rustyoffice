@@ -30,6 +30,28 @@ pub(super) fn orient(f: &mut Shape) {
     f.kind = Kind::Connector(prst);
 }
 
+/// Which way the first leg of a connector goes on the page, across or down: along the axis or against it.
+fn way(b: &Rect) -> f64 {
+    let q = (b.rot / 90.).round().rem_euclid(4.) as u8;
+    if (q >= 2) != b.fh { -1. } else { 1. }
+}
+/// The middle leg moved away from the centre (`draw:line-skew`, in EMU) of a connector, from its
+/// adjust value; `None` in the centre or without that leg.
+pub(super) fn skew(f: &Shape) -> Option<i64> {
+    let v: f64 = super::extras::get(&f.extras, "bend")?.parse().ok()?;
+    let x = (v / 100_000. - 0.5) * f.bbox.w as f64 * way(&f.bbox);
+    (matches!(&f.kind, Kind::Connector(p) if p.ends_with('3')) && x.abs() >= 1.).then_some(x.round() as i64)
+}
+/// Turns the `skew` read from ODF, once the connector has its box, into its adjust value (`bend`).
+pub(super) fn bend(f: &mut Shape) {
+    let Some(i) = f.extras.iter().position(|e| e.0 == "skew") else { return };
+    let v = f.extras.remove(i).1.parse::<f64>().unwrap_or(0.);
+    if v != 0. && f.bbox.w > 0 && matches!(&f.kind, Kind::Connector(p) if p.ends_with('3')) {
+        let adj = (0.5 + v * way(&f.bbox) / f.bbox.w as f64) * 100_000.;
+        f.extras.push(("bend".into(), (adj.clamp(-1e6, 1e6).round() as i64).to_string()));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::model::Link;
@@ -50,6 +72,17 @@ mod tests {
         f.link = Some(Link { begin: Some((1, 3)), end: Some((2, 0)) });
         orient(&mut f);
         assert_eq!(f.kind, Kind::Connector("bentConnector2".into()));
+        // The middle leg set apart goes and comes back, whichever way the connector looks.
+        for (rot, fh) in [(0., false), (0., true), (90., false), (90., true), (180., false), (270., true)] {
+            let mut c = Shape::fresh(Kind::Connector("bentConnector3".into()));
+            c.bbox = Rect { w: 4_000_000, h: 1_000_000, rot, fh, ..Default::default() };
+            c.extras.push(("bend".into(), "20000".into()));
+            let s = skew(&c).unwrap();
+            assert_eq!(s.abs(), 1_200_000);
+            c.extras = vec![("skew".into(), s.to_string())];
+            bend(&mut c);
+            assert_eq!(c.extras, [("bend".to_string(), "20000".to_string())]);
+        }
         // Straight connectors are left alone.
         let mut g = Shape::fresh(Kind::Connector("straightConnector1".into()));
         g.link = f.link;

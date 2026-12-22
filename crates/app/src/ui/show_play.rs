@@ -400,6 +400,11 @@ impl Scene {
     pub fn elapsed(&self) -> f32 {
         self.began.elapsed().as_secs_f32() * 1000.
     }
+    /// As if it had begun `d` before: tests do not wait for the clock.
+    #[cfg(test)]
+    pub fn advance(&mut self, d: Duration) {
+        self.began -= d;
+    }
     /// Everything that ends has ended.
     pub fn settled(&self) -> bool {
         self.elapsed() >= self.length
@@ -484,6 +489,7 @@ impl App {
         match self.show_view()?.editor.as_ref()?.action_of(&target)? {
             presentation::ClickAction::Slide(k) => self.go_to_slide_shown(k),
             presentation::ClickAction::Web(_) => {}
+            presentation::ClickAction::File(f) => self.ask_in_show(&f),
             presentation::ClickAction::Jump(j) => match presentation::JUMPS.get(j)?.0 {
                 "nextslide" => {
                     let i = self.show.as_ref()?.i + 1;

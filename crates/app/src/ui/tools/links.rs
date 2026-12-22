@@ -47,6 +47,7 @@ impl App {
         let text = if new || body == 0 { String::new() } else { self.slides().and_then(|v| v.editor.as_mut()).map(|e| e.text_between(i, body, from, until)).unwrap_or_default() };
         let Some(v) = self.slides() else { return };
         let (target, address) = Target::new(v, target.as_ref(), false);
+        let target = target.beside(self.tabs.get(self.current));
         let focus = if new { 1 } else { ADDRESS };
         self.open_dialog(Box::new(LinkDialog { shape, from, until, new, target }), vec![(1, text), (ADDRESS, address)], focus);
     }
@@ -59,6 +60,7 @@ impl App {
                     self.notify(e);
                 }
             }
+            ClickAction::File(f) => self.ask_file_link(&f),
             ClickAction::Jump(_) => self.notify("Este enlace funciona mientras se presenta"),
             _ => self.notify("Este enlace no se abre por seguridad"),
         }
@@ -125,8 +127,11 @@ impl Content for LinkDialog {
         }
         f
     }
-    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
-        self.target.touch(a);
+    fn touch(&mut self, app: &mut App, _: &mut Dialog, a: Act) {
+        self.target.touch(app, a);
+    }
+    fn receive(&mut self, _: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
+        self.target.receive(d, x);
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let target = self.target.value(d)?;
@@ -136,7 +141,7 @@ impl Content for LinkDialog {
             let t: String = d.text(1).chars().filter(|c| !c.is_control()).take(2000).collect();
             let t = if t.trim().is_empty() {
                 match &target {
-                    ClickAction::Web(u) => u.clone(),
+                    ClickAction::Web(u) | ClickAction::File(u) => u.clone(),
                     ClickAction::Slide(k) => trf!("Diapositiva {}", k + 1),
                     ClickAction::Jump(k) => crate::lang::tr(presentation::JUMPS[*k].1).to_string(),
                 }

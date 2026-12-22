@@ -223,7 +223,18 @@ impl Styles {
                     if let Some(f) = f.filter(|f| !f.is_empty()) {
                         c.font = f.into();
                     }
+                    if let Some(f) = x.attr("cs").filter(|f| !f.is_empty()) {
+                        c.cs_font = Some(f.into());
+                    }
                 }
+                "szCs" => {
+                    if let Some(t) = x.num::<f32>("val").filter(|t| t.is_finite() && *t > 0.) {
+                        c.cs_size = Some((t / 2.).clamp(1., 1638.));
+                    }
+                }
+                "bCs" => c.cs_bold = Some(x.active()),
+                "iCs" => c.cs_italic = Some(x.active()),
+                "rtl" => c.rtl = x.active(),
                 "sz" => {
                     if let Some(t) = x.num::<f32>("val").filter(|t| t.is_finite() && *t > 0.) {
                         c.size = (t / 2.).clamp(1., 1638.);
@@ -343,6 +354,7 @@ impl Styles {
                 "framePr" => p.drop_cap = crate::typography::drop_cap(x),
                 "suppressAutoHyphens" => p.no_hyphenation = x.active(),
                 "suppressLineNumbers" => p.no_line_numbers = x.active(),
+                "bidi" => p.rtl = x.active(),
                 "shd" => p.background = shadow(x, &self.theme),
                 "pBdr" => {
                     for (i, k) in ["top", "right", "bottom", "left"].iter().enumerate() {

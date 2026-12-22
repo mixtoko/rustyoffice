@@ -558,7 +558,6 @@ Un CSV no se puede proteger	Un CSV ne peut pas être protégé
 La hoja ya está protegida	La feuille est déjà protégée
 La estructura del libro ya está protegida	La structure du classeur est déjà protégée
 La estructura del libro está protegida	La structure du classeur est protégée
-hoja de derecha a izquierda mostrada al revés	feuille de droite à gauche affichée à l'envers
 controles u objetos incrustados no visibles	contrôles ou objets incorporés non affichés
 no se pudieron leer las imágenes y gráficos	les images et diagrammes n'ont pas pu être lus
 flechas y líneas no visibles	flèches et lignes non affichées
@@ -875,3 +874,22 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	Un tableau ne pe
 Ya hay una tabla o un nombre que se llama así	Il existe déjà un tableau ou un nom portant ce nom
 La tabla dinámica no tiene ningún valor que dibujar	Le tableau croisé dynamique n'a aucune valeur à représenter
 La tabla dinámica no tiene nombre	Le tableau croisé dynamique n'a pas de nom
+esta forma no tiene puntos de ajuste	cette forme n'a pas de points d'ajustement
+Ese gráfico ya no existe	Ce graphique n'existe plus
+Ese tipo de gráfico no vale para una tabla dinámica	Ce type de graphique ne convient pas à un tableau croisé dynamique
+objeto no compatible no visible	objet non pris en charge non affiché
+Esa segmentación filtra algo que aquí no se conoce	Ce segment filtre quelque chose d'inconnu ici
+Esa segmentación ya no existe	Ce segment n'existe plus
+Esa tabla dinámica ya no existe	Ce tableau croisé dynamique n'existe plus
+Ese valor ya no está	Cette valeur n'est plus là
+Hay demasiados valores distintos para elegir varios	Il y a trop de valeurs différentes pour en choisir plusieurs
+La tabla de esa segmentación ya no existe	Le tableau de ce segment n'existe plus
+La tabla dinámica de esa segmentación ya no existe	Le tableau croisé dynamique de ce segment n'existe plus
+La tabla dinámica ya no tiene ese campo	Le tableau croisé dynamique n'a plus ce champ
+La tabla necesita su fila de encabezado para filtrarse	Le tableau a besoin de sa ligne d'en-tête pour être filtré
+Un CSV no guarda segmentaciones: guárdalo como Excel	Un CSV ne conserve pas les segments : enregistrez-le au format Excel
+La primera fila de la tabla tiene que seguir en su sitio	La première ligne du tableau doit rester à sa place
+La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	Le tableau a un filtre qui ne peut pas être déplacé ici : supprimez-le d'abord
+el número va de 0 a 9999	le numéro va de 0 à 9999
+Número total de diapositivas	Nombre total de diapositives
+eso no es un archivo	ce n'est pas un fichier

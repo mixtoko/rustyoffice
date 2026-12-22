@@ -37,11 +37,18 @@ pub use insert::{AlbumPicture, TextField};
 pub(crate) use glue::points as glue_points;
 pub use glue::{glue_site, Guide};
 mod transfer;
+mod ink;
+mod resize;
+pub use ink::InkStroke;
 mod frame;
 mod fontwork;
 pub use frame::{FrameChange, MAX_SIDE};
 mod effects;
 pub use effects::{fit_crop, MAX_CROP};
+pub(crate) mod adjust;
+pub(crate) mod layers;
+mod paint;
+pub use paint::LineChange;
 mod arrange;
 pub use arrange::Look;
 mod links;
@@ -129,6 +136,8 @@ pub struct Clip {
 pub struct Editor {
     q: Package,
     reader: Reader,
+    /// Layer the new shapes of a drawing go to; `None` is the default one.
+    pub active_layer: Option<String>,
     pres_part: String,
     pres: Tree,
     pres_rels: Tree,
@@ -307,6 +316,7 @@ impl Editor {
         let mut e = Editor {
             q,
             reader,
+            active_layer: None,
             pres_part,
             pres,
             pres_rels,
@@ -369,7 +379,12 @@ impl Editor {
         self.state.slides.len()
     }
     pub fn version(&self, i: usize) -> u64 {
-        self.d(i).map_or(0, |d| d.show + (self.state.generation << 32))
+        self.d(i).map_or(0, |d| self.version_of(d))
+    }
+    fn version_of(&self, d: &Slide) -> u64 {
+        // Adding a slide changes those that say how many there are.
+        let total = if self.reader.counts() { (self.num() as u64) << 50 } else { 0 };
+        d.show + (self.state.generation << 32) + total
     }
     /// End of the text of a body.
     pub fn text_end(&mut self, i: usize, body: u32) -> BodyPos {
@@ -377,7 +392,7 @@ impl Editor {
         BodyPos { p: l.len().saturating_sub(1), i: l.last().copied().unwrap_or(0) }
     }
     pub fn versions(&self) -> Vec<u64> {
-        self.state.slides.iter().chain(&self.state.masters).map(|d| d.show + (self.state.generation << 32)).collect()
+        self.state.slides.iter().chain(&self.state.masters).map(|d| self.version_of(d)).collect()
     }
     pub fn layouts(&self) -> Vec<String> {
         let several = self.layouts.windows(2).any(|p| p[0].master != p[1].master);
@@ -588,6 +603,17 @@ impl Editor {
         self.close_group();
         r
     }
+    /// A group that leaves nothing done if it fails.
+    pub fn all_or_nothing(&mut self, f: impl FnOnce(&mut Self) -> R<()>) -> R<()> {
+        let n = self.done.len();
+        let last = self.done.last().map(|p| p.id);
+        let r = self.group(f);
+        if r.is_err() && (self.done.len() > n || self.done.last().map(|p| p.id) != last) {
+            self.undo(false);
+            self.undone.pop();
+        }
+        r
+    }
     pub fn close_group(&mut self) {
         if let Some(p) = self.done.last_mut() {
             p.opened = None;
@@ -754,6 +780,21 @@ impl Editor {
                 x.0.root.set_attr("show", "0");
             } else {
                 x.0.root.remove_attr("show");
+            }
+            Ok(())
+        })
+    }
+    /// Whether what its master and layout have is seen on the slide.
+    pub fn shows_master(&mut self, i: usize) -> bool {
+        self.xml(i).is_ok_and(|x| !matches!(x.0.root.attr("showMasterSp").as_deref(), Some("0" | "false")))
+    }
+    pub fn show_master(&mut self, i: usize, on: bool) -> R<()> {
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            if on {
+                x.0.root.remove_attr("showMasterSp");
+            } else {
+                x.0.root.set_attr("showMasterSp", "0");
             }
             Ok(())
         })
@@ -1009,6 +1050,7 @@ impl Editor {
     }
     /// Inserts a shape made from its own XML in front. Returns its identifier.
     fn put(&mut self, i: usize, make: impl FnOnce(&str, &str, &str, u32) -> String) -> R<u32> {
+        let active = self.drawn_on();
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pp = x.0.root.prefix().to_string();
@@ -1016,7 +1058,8 @@ impl Editor {
             let rp = prefix(&mut x.0.root, RNS, "r");
             let n = next_cnv(&x.0.root);
             let s = make(&pp, &pa, &rp, n);
-            let f = x.0.from_text(&s);
+            let mut f = x.0.from_text(&s);
+            layers::assign(&mut x.0, &mut f, &pp, active.as_deref());
             let id = f.id;
             let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
             let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());

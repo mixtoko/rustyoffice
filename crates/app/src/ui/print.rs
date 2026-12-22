@@ -628,6 +628,8 @@ impl App {
             self.notify("Espera a que termine de leerse");
             return;
         }
+        self.load_drawing();
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
         let (mut topics, mut drawing, mut author) = (vec![], false, String::new());
         let (class, font, notes, current, selected_doc, workbook) = match &mut p.view {
             // Slides being edited are drawn now (they are cached), with the notes being typed.
@@ -855,7 +857,7 @@ impl App {
                 }
             }
             Ok((_, cut, Sent::Printer(imp, work))) => {
-                let rest = if cut { " (solo las primeras 3000 páginas)" } else { "" };
+                let rest = if cut { super::paper::CUT } else { "" };
                 let t = if work.is_empty() { String::new() } else { trf!(" (trabajo {})", work) };
                 trf!("Enviado a {}{}{}", imp, t, crate::lang::tr(rest))
             }
