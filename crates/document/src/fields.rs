@@ -12,6 +12,43 @@ pub enum LiveField {
     Subject,
     /// `FILENAME`; with `\p`, the whole path.
     FileName { path: bool },
+    /// `STYLEREF`: the text of the heading of the page, or of the last one before it.
+    StyleRef(StyleRef),
+}
+
+/// The paragraphs a `STYLEREF` looks for.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StyleRef {
+    /// Heading level, from 1; 0 if it is another style.
+    pub level: u8,
+    /// Its name, without spaces and in lower case.
+    style: String,
+    /// The last one of the page instead of the first one (`\l`).
+    pub last: bool,
+}
+impl StyleRef {
+    fn parse(t: &str) -> Option<StyleRef> {
+        let t = t.get("STYLEREF".len()..)?.trim_start();
+        let (name, rest) = match t.strip_prefix('"') {
+            Some(q) => q.split_once('"')?,
+            None => t.split_once(char::is_whitespace).unwrap_or((t, "")),
+        };
+        // The number of the paragraph, or where it is, instead of its text.
+        if name.is_empty() || name.starts_with('\\') || rest.split_whitespace().any(|s| matches!(s.to_ascii_lowercase().as_str(), "\\n" | "\\p" | "\\r" | "\\s" | "\\t" | "\\w")) {
+            return None;
+        }
+        let style = plain_name(name);
+        // Word writes the name of the style in its own language.
+        let level = ["", "heading", "título", "titulo", "titre", "überschrift", "titolo", "kop", "rubrik"].iter().find_map(|p| style.strip_prefix(p)?.parse::<u8>().ok());
+        Some(StyleRef { level: level.filter(|n| (1..=9).contains(n)).unwrap_or(0), style, last: rest.split_whitespace().any(|s| s.eq_ignore_ascii_case("\\l")) })
+    }
+    /// Whether a paragraph with this style and outline level, from 0, is one of them.
+    pub fn is(&self, style: &str, outline: Option<u8>) -> bool {
+        self.level > 0 && outline == Some(self.level - 1) || plain_name(style) == self.style
+    }
+}
+fn plain_name(s: &str) -> String {
+    s.chars().filter(|c| !c.is_whitespace()).flat_map(char::to_lowercase).take(200).collect()
 }
 
 /// What a live field shows, with the text the file had saved for it (shown when the value is
@@ -50,6 +87,7 @@ pub fn parse(instr: &str) -> Option<LiveField> {
         "AUTHOR" => LiveField::Author,
         "TITLE" => LiveField::Title,
         "SUBJECT" => LiveField::Subject,
+        "STYLEREF" => LiveField::StyleRef(StyleRef::parse(t)?),
         "FILENAME" => LiveField::FileName { path: t.split_whitespace().any(|s| s.eq_ignore_ascii_case("\\p")) },
         _ => return None,
     })
@@ -73,6 +111,10 @@ pub fn case_of(instr: &str) -> Option<char> {
 }
 
 impl Field {
+    /// What it shows when it is about the headings of the page, which are known on laying it out.
+    pub fn of_heading(&self, text: &str) -> String {
+        self.with_case(text.to_string())
+    }
     /// What it shows now, in a language (`es-ES`) for the names of months and days.
     pub fn value(&self, d: &FieldData, language: &str) -> String {
         let or_cached = |s: &str| if s.trim().is_empty() { self.cached.clone() } else { s.to_string() };
@@ -90,7 +132,11 @@ impl Field {
                 Some(p) => p.rsplit(['/', '\\']).next().unwrap_or(p).to_string(),
                 None => self.cached.clone(),
             },
+            LiveField::StyleRef(_) => return self.cached.clone(),
         };
+        self.with_case(s)
+    }
+    fn with_case(&self, s: String) -> String {
         match self.case {
             Some('U') => s.to_uppercase(),
             Some('L') => s.to_lowercase(),

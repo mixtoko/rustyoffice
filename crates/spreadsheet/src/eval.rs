@@ -3,13 +3,14 @@ pub use crate::parse::compile;
 use crate::parse::{bbox, da_ref, Corner, Expr, CellRef};
 use crate::input;
 use crate::{Sheet, Workbook, Range, Kind, MAX_COLS, MAX_ROWS};
-use ooxml::format::{date, series};
+use ooxml::format::{calendar, date, series};
 use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 
 /// The longest text Excel accepts in a cell.
 const MAX_TEXT: usize = 32_767;
 /// Positions in the list of errors in `lib.rs`.
+const NULL: u8 = 0;
 pub const DIV0: u8 = 1;
 pub const VALUE: u8 = 2;
 pub const REF: u8 = 3;
@@ -39,9 +40,11 @@ mod lambda;
 mod pivotdata;
 pub use cache::Cache;
 pub use more::{CALC, SPILL};
-pub(crate) use more::{is_array, is_legacy, variable_name};
+pub(crate) use more::{erfc, normal_inv, is_array, is_legacy, variable_name};
 #[path = "eval_lift.rs"]
 mod lift;
+#[path = "eval_refs.rs"]
+mod refs;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -188,6 +191,21 @@ struct Mat {
     c: usize,
     v: Vec<Value>,
 }
+/// What counts as true where a logical value is expected: a text has to say it.
+fn truth(v: &Value) -> Result<bool, u8> {
+    match v {
+        Error(e) => Err(*e),
+        Txt(t) => match t.to_lowercase().as_str() {
+            "verdadero" | "true" => Ok(true),
+            "falso" | "false" => Ok(false),
+            l if l.eq_ignore_ascii_case(crate::logical(true)) => Ok(true),
+            l if l.eq_ignore_ascii_case(crate::logical(false)) => Ok(false),
+            _ => Err(VALUE),
+        },
+        v => Ok(v.as_bool()),
+    }
+}
+
 impl Mat {
     /// Repeating single rows or columns.
     fn value_at(&self, f: usize, c: usize) -> Value {
@@ -196,6 +214,10 @@ impl Mat {
     }
 }
 
+/// Beyond 2^27 Excel gives up on the trigonometric functions.
+fn angle(x: f64) -> Result<f64, u8> {
+    if x.abs() < 134_217_728. { Ok(x) } else { Err(NUM) }
+}
 /// Excel rounding: 1.005 is stored as 1.00499… and counts as 1.005.
 fn red(x: f64) -> f64 {
     (x * (1. + 4. * f64::EPSILON)).round()
@@ -331,6 +353,7 @@ impl<'a> Ctx<'a> {
                 let e = crate::parse::parse(&d.formula)?;
                 (matches!(e, Expr::R(_)) || da_ref(&e)).then(|| self.abs().range_of(&e)).flatten()
             }
+            Expr::F(n, a) if n == "IF" || n == "CHOOSE" => self.depth(|| self.branch_range(n, a)).flatten(),
             Expr::F(n, a) if da_ref(e) => {
                 let r = self.depth(|| self.f_ref(n, a)).unwrap_or(Some(Err(VALUE)));
                 // Where DESREF leads is only known now: it may not be computed yet.
@@ -385,19 +408,31 @@ impl<'a> Ctx<'a> {
             };
         }
         if n == "INDIRECT" {
-            if a.len() > 1 && !self.eval(&a[1]).as_bool() {
-                return None;
-            }
             let t = self.eval(&a[0]);
             if let Error(e) = t {
                 return Some(Err(e));
+            }
+            if a.len() > 1 && !ok!(truth(&self.eval(&a[1]))) {
+                return Some(self.r1c1(&t.txt()));
             }
             return match crate::parse::parse(&t.txt()) {
                 Some(e @ (Expr::R(_) | Expr::Name(_))) => Some(self.abs().range_of(&e).unwrap_or(Err(REF))),
                 _ => Some(Err(REF)),
             };
         }
-        let (h, g) = ok!(self.range(&a[0])?);
+        if n == ":" || n == " " {
+            return self.joined(n, a);
+        }
+        // Of several areas, INDEX takes the one it is told.
+        let first = match &a[0] {
+            Expr::F(o, l) if o == "," && n == "INDEX" => match l.get(ok!(num(3, 1.)) as usize - 1) {
+                Some(e) => e,
+                None => return Some(Err(REF)),
+            },
+            e => e,
+        };
+        let one_area = std::ptr::eq(first, &a[0]);
+        let (h, g) = ok!(self.range(first)?);
         if n == "ANCHORARRAY" {
             // `A1#`: the cells of the array that starts there.
             return Some(h.arrays.at(g.f0, g.c0).filter(|_| g.is_single()).map(|x| (h, x.range)).ok_or(REF));
@@ -408,7 +443,7 @@ impl<'a> Ctx<'a> {
             if rows == 1 && a.len() == 2 {
                 (f, c) = (0., f);
             }
-            if a.len() > 3 && ok!(num(3, 1.)) != 1. || f < 0. || c < 0. || f > rows as f64 || c > cols as f64 {
+            if one_area && a.len() > 3 && ok!(num(3, 1.)) != 1. || f < 0. || c < 0. || f > rows as f64 || c > cols as f64 {
                 return Some(Err(REF));
             }
             let (f, c) = (f as u32, c as u32);
@@ -437,6 +472,7 @@ impl<'a> Ctx<'a> {
         for e in a {
             match self.range(e) {
                 None => match e {
+                    Expr::F(n, l) if n == "," => v.append(&mut self.values(l)),
                     Expr::Matrix(m) => v.extend(m.iter().flatten().map(|x| (x.clone(), false))),
                     _ if self.returns_array(e) => match self.matrix(e) {
                         Ok(m) => v.extend(m.v.into_iter().map(|x| (x, false))),
@@ -502,6 +538,13 @@ impl<'a> Ctx<'a> {
             }
         }
         Ok(r)
+    }
+    /// The same for the functions where a text in a cell is an error too.
+    fn strict_nums(&self, a: &[Expr]) -> Result<Vec<f64>, u8> {
+        if self.values(a).iter().any(|(x, _)| matches!(x, Txt(t) if !t.is_empty() && self.from_text(t).is_none())) {
+            return Err(VALUE);
+        }
+        self.nums(a)
     }
     /// Result, or nothing if it cannot be trusted.
     pub fn compute(&self, e: &Expr) -> Option<Value> {
@@ -739,8 +782,8 @@ impl<'a> Ctx<'a> {
     }
     /// Positions (row, column) inside the first range that meet all the criteria.
     fn matching(&self, even_pages: &[Expr]) -> Result<Vec<(u32, u32)>, u8> {
-        let mut remaining: Option<Vec<(u32, u32)>> = None;
         let mut shape = None;
+        let mut pairs = vec![];
         for p in even_pages.chunks(2) {
             let [r, c] = p else { return Err(VALUE) };
             let (h, g) = self.range(r).ok_or(VALUE)??;
@@ -749,6 +792,18 @@ impl<'a> Ctx<'a> {
             if *shape.get_or_insert(t) != t {
                 return Err(VALUE);
             }
+            pairs.push((h, g, c, t));
+        }
+        // Those that an index gives for one of the criteria are the only ones to look at.
+        let mut remaining: Option<Vec<(u32, u32)>> = None;
+        if let Some((i, v)) = pairs.iter().enumerate().find_map(|(i, (h, g, c, _))| Some((i, self.candidates(h, *g, c)?))) {
+            remaining = Some(v);
+            // Texts and logical values are exactly those; among the numbers there may be others.
+            if !matches!(pairs[i].2.val, Num(_)) {
+                pairs.remove(i);
+            }
+        }
+        for (h, g, c, t) in pairs {
             let empty = c.matches(&Empty);
             remaining = Some(match remaining {
                 // Only cells with something are visited, unless the criterion accepts empty ones.
@@ -793,6 +848,9 @@ impl<'a> Ctx<'a> {
                 let c = self.criterion(&self.eval(c))?;
                 if let Some(x) = self.fast_conditional("COUNT", None, r, &c) {
                     return x;
+                }
+                if let Some(n) = self.count_ordered(h, g, &c) {
+                    return Ok(Num(n as f64));
                 }
                 let (mut on, mut views) = (0u64, 0u64);
                 for (_, x) in h.in_range(g) {
@@ -878,13 +936,7 @@ impl<'a> Ctx<'a> {
         }
         let want = if mode > 0 { Ordering::Less } else { Ordering::Greater };
         let mut best = None;
-        let mut previous: Option<&Value> = None;
         for (i, y) in v.iter().enumerate().filter(|(_, y)| same(y)) {
-            // Excel searches by halves: without order, its result cannot be predicted.
-            if previous.is_some_and(|p| compare(p, y) == Some(want.reverse())) {
-                self.doubt();
-            }
-            previous = Some(y);
             match compare(y, x) {
                 Some(o) if o == want => best = Some(i),
                 Some(Ordering::Equal) if mode > 0 => best = Some(i),
@@ -921,58 +973,46 @@ impl<'a> Ctx<'a> {
         if let Error(e) = x {
             return Err(e);
         }
-        let (h, g) = self.range(&a[1]).unwrap_or_else(|| {
-            self.doubt();
-            Err(VALUE)
-        })?;
-        let cell = |h: &Sheet, f: u32, c: u32| match cell_value(self.workbook, h, f, c) {
-            Empty => Num(0.),
-            v => v,
-        };
+        let t = self.table(&a[1])?;
+        // The side it searches along, when it is a single row or column.
+        let line = |t: &refs::Table<'a>| if t.cols() == 1 || t.rows() == 1 { self.table_line(t, t.cols() == 1, 0) } else { Err(ND) };
         match n {
             "VLOOKUP" | "HLOOKUP" => {
                 let k = self.number(&self.eval(&a[2]))?.trunc();
-                let approx = match opt(3, Log(true)) {
-                    Error(e) => return Err(e),
-                    v => v.as_bool(),
-                };
+                let approx = truth(&opt(3, Log(true)))?;
                 let v = n == "VLOOKUP";
-                let max = if v { g.c1 - g.c0 } else { g.f1 - g.f0 } + 1;
                 if k < 1. {
                     return Err(VALUE);
                 }
-                if k > max as f64 {
+                if k > if v { t.cols() } else { t.rows() } as f64 {
                     return Err(REF);
                 }
-                let header = if v { Range { c1: g.c0, ..g } } else { Range { f1: g.f0, ..g } };
-                let i = self.lookup_in(&x, &*self.cached_list(h, header)?, approx as i32, true, false)? as u32;
+                let i = self.lookup_in(&x, &*self.table_line(&t, v, 0)?, approx as i32, true, false)? as u32;
                 let k = k as u32 - 1;
-                Ok(if v { cell(h, g.f0 + i, g.c0 + k) } else { cell(h, g.f0 + k, g.c0 + i) })
+                Ok(if v { self.table_cell(&t, i, k) } else { self.table_cell(&t, k, i) })
             }
             "MATCH" => {
                 let m = self.number(&opt(2, Num(1.)))?;
-                Ok(Num(self.lookup_in(&x, &*self.cached_list(h, g)?, if m > 0. { 1 } else if m < 0. { -1 } else { 0 }, true, false)? as f64 + 1.))
+                Ok(Num(self.lookup_in(&x, &*line(&t)?, if m > 0. { 1 } else if m < 0. { -1 } else { 0 }, true, false)? as f64 + 1.))
             }
             "LOOKUP" => {
                 // With a table, it searches along the long side and returns the last one.
-                let (query, da) = if a.len() > 2 {
-                    let r = self.range(&a[2]).ok_or(VALUE)??;
-                    (g, r)
-                } else if g.c1 - g.c0 > g.f1 - g.f0 {
-                    (Range { f1: g.f0, ..g }, (h, Range { f0: g.f1, ..g }))
-                } else {
-                    (Range { c1: g.c0, ..g }, (h, Range { c0: g.c1, ..g }))
-                };
-                let i = self.lookup_in(&x, &*self.cached_list(h, query)?, 1, false, false)? as u32;
-                let r = da.1;
-                let (f, c) = if r.c0 == r.c1 { (r.f0 + i, r.c0) } else { (r.f0, r.c0 + i) };
-                Ok(cell(da.0, f, c))
+                let down = t.cols() <= t.rows();
+                if a.len() > 2 && t.cols() > 1 && t.rows() > 1 {
+                    return Err(ND);
+                }
+                let i = self.lookup_in(&x, &*self.table_line(&t, down, 0)?, 1, false, false)? as u32;
+                if a.len() > 2 {
+                    let r = self.table(&a[2])?;
+                    return Ok(if r.cols() == 1 { self.table_cell(&r, i, 0) } else { self.table_cell(&r, 0, i) });
+                }
+                Ok(if down { self.table_cell(&t, i, t.cols() - 1) } else { self.table_cell(&t, t.rows() - 1, i) })
             }
             _ => {
                 let is_xlookup = n == "XLOOKUP";
                 let mode = self.number(&opt(if is_xlookup { 4 } else { 2 }, Num(0.)))? as i32;
                 let order = self.number(&opt(if is_xlookup { 5 } else { 3 }, Num(1.)))? as i32;
-                let l = self.cached_list(h, g)?;
+                let l = line(&t)?;
                 let found = match mode {
                     0 | 2 => self.lookup_in(&x, &l, 0, mode == 2, order < 0),
                     m => {
@@ -1007,14 +1047,17 @@ impl<'a> Ctx<'a> {
                 if !is_xlookup {
                     return Ok(Num(i as f64 + 1.));
                 }
-                let (h2, r) = self.range(&a[2]).ok_or(VALUE)??;
-                let vertical = g.c0 == g.c1;
+                let r = self.table(&a[2])?;
+                let vertical = t.cols() == 1;
+                if if vertical { r.rows() != t.rows() } else { r.cols() != t.cols() } {
+                    return Err(VALUE);
+                }
                 // Returning several cells at once needs to spill.
-                if if vertical { r.c0 != r.c1 || r.f1 - r.f0 != g.f1 - g.f0 } else { r.f0 != r.f1 || r.c1 - r.c0 != g.c1 - g.c0 } {
+                if if vertical { r.cols() } else { r.rows() } != 1 {
                     self.doubt();
                     return Err(VALUE);
                 }
-                Ok(if vertical { cell(h2, r.f0 + i, r.c0) } else { cell(h2, r.f0, r.c0 + i) })
+                Ok(if vertical { self.table_cell(&r, i, 0) } else { self.table_cell(&r, 0, i) })
             }
         }
     }
@@ -1028,15 +1071,7 @@ impl<'a> Ctx<'a> {
     fn special(&self, n: &str, a: &[Expr]) -> Option<R> {
         let v = |i: usize| a.get(i).map_or(Empty, |e| self.eval(e));
         let num = |i: usize| self.number(&v(i));
-        let cond = |x: Value| match x {
-            Error(e) => Err(e),
-            Txt(t) => match t.to_lowercase().as_str() {
-                "verdadero" | "true" => Ok(true),
-                "falso" | "false" => Ok(false),
-                _ => Err(VALUE),
-            },
-            x => Ok(x.as_bool()),
-        };
+        let cond = |x: Value| truth(&x);
         let full = |x: Value| if x == Empty { Num(0.) } else { x };
         let size = |e: &Expr, rows: bool| {
             let Some(r) = self.range(e) else {
@@ -1135,11 +1170,24 @@ impl<'a> Ctx<'a> {
                     let filled = h.in_range(r).filter(|(_, c)| value(self.workbook, h, c) != Empty && value(self.workbook, h, c) != Txt(String::new())).count();
                     Num((r.f1 - r.f0 + 1) as f64 * (r.c1 - r.c0 + 1) as f64 - filled as f64)
                 }
+                "SUM" | "AVERAGE" if self.cache.is_some() && a.len() == 1 => {
+                    let (s, k) = match self.running(a) {
+                        Some(r) => r?,
+                        None => return self.aggregate(n, &self.nums(a)?),
+                    };
+                    return match (n, k) {
+                        ("AVERAGE", 0) => Err(DIV0),
+                        _ => {
+                            let r = if n == "SUM" { s } else { s / k as f64 };
+                            if r.is_finite() { Ok(Num(r)) } else { Err(NUM) }
+                        }
+                    };
+                }
                 "SUM" | "MAX" | "MIN" | "AVERAGE" | "PRODUCT" | "SUMSQ" | "MEDIAN" => return self.aggregate(n, &self.nums(a)?),
                 "MODE" | "MODE.SNGL" => return self.aggregate("MODE", &self.nums(a)?),
                 "STDEV" | "STDEV.S" | "STDEV.P" | "STDEVP" | "VAR" | "VAR.S" | "VAR.P" | "VARP" => return self.aggregate(n, &self.nums(a)?),
                 "GCD" | "LCM" => {
-                    let v = self.nums(a)?;
+                    let v = self.strict_nums(a)?;
                     if v.iter().any(|x| !(0. ..9e15).contains(x)) {
                         return Err(NUM);
                     }
@@ -1275,9 +1323,10 @@ impl<'a> Ctx<'a> {
                 "VLOOKUP" | "HLOOKUP" | "MATCH" | "LOOKUP" | "XLOOKUP" | "XMATCH" => return self.search(n, a),
                 "CONCAT" | "TEXTJOIN" => {
                     let together = n == "TEXTJOIN";
-                    let (sep, omits) = if together { (v(0), cond(v(1))?) } else { (Empty, false) };
-                    if let Error(e) = sep {
-                        return Err(e);
+                    // Several separators take turns.
+                    let (seps, omits) = if together { (self.matrix(&a[0])?.v, cond(v(1))?) } else { (vec![Empty], false) };
+                    if let Some(Error(e)) = seps.iter().find(|x| x.is_error()) {
+                        return Err(*e);
                     }
                     let mut p = vec![];
                     for e in &a[if together { 2 } else { 0 }..] {
@@ -1293,7 +1342,20 @@ impl<'a> Ctx<'a> {
                             }
                         }
                     }
-                    self.text(p.join(&sep.txt()))
+                    if let [sep] = &seps[..] {
+                        return Ok(self.text(p.join(&sep.txt())));
+                    }
+                    let mut t = String::new();
+                    for (i, x) in p.iter().enumerate() {
+                        if i > 0 {
+                            t += &seps[(i - 1) % seps.len()].txt();
+                        }
+                        t += x;
+                        if t.len() > 4 * MAX_TEXT {
+                            return Err(VALUE);
+                        }
+                    }
+                    self.text(t)
                 }
                 "NETWORKDAYS" | "WORKDAY" => {
                     let (begin, b) = (num(0)?.floor(), num(1)?.trunc());
@@ -1304,7 +1366,10 @@ impl<'a> Ctx<'a> {
                         return Err(NUM);
                     }
                     if n == "NETWORKDAYS" {
-                        let end = b.clamp(0., 2_958_465.) as i64;
+                        if !(0. ..2_958_466.).contains(&b) {
+                            return Err(NUM);
+                        }
+                        let end = b as i64;
                         let (x, y, s) = if end >= begin { (begin, end, 1.) } else { (end, begin, -1.) };
                         return Ok(Num((x..=y).filter(|d| workday(*d)).count() as f64 * s));
                     }
@@ -1373,9 +1438,12 @@ impl<'a> Ctx<'a> {
         let o = |x: f64| if x.is_finite() { Ok(Num(x)) } else { Err(NUM) };
         let day = |i: usize| num(i).and_then(|x| if (0. ..2_958_466.).contains(&x) { Ok(x.floor() as i64) } else { Err(NUM) });
         let add_months = |d: i64, m: f64, last: bool| {
-            let (y, mm, dd, _) = date(d, f1904);
+            let (y, mm, dd, _) = calendar(d, f1904);
             let k = y * 12 + mm as i64 - 1 + m.trunc() as i64;
             let (y, mm) = (k.div_euclid(12), k.rem_euclid(12) as u32 + 1);
+            if dd == 0 && !last {
+                return series(y, mm, 1, f1904).map(|s| s - 1.).ok_or(NUM);
+            }
             (0..4).find_map(|r| series(y, mm, if last { 31 } else { dd } - r, f1904)).ok_or(NUM)
         };
         match n {
@@ -1383,8 +1451,7 @@ impl<'a> Ctx<'a> {
             "FALSE" => Ok(Log(false)),
             "NA" => Err(ND),
             "NOT" => match &x0 {
-                Txt(_) => Err(VALUE),
-                x => Ok(Log(!x.as_bool())),
+                x => Ok(Log(!truth(x)?)),
             },
             "N" => Ok(match x0 {
                 Txt(_) => Num(0.),
@@ -1501,9 +1568,13 @@ impl<'a> Ctx<'a> {
             }
             "VALUE" => match &x0 {
                 Txt(t) => self.from_text(t).map(Num).ok_or(VALUE),
+                Log(_) => Err(VALUE),
                 x => Ok(Num(x.num().unwrap_or(0.))),
             },
             "TEXT" => {
+                if txt(1).is_empty() {
+                    return Ok(Txt(String::new()));
+                }
                 let x = match &x0 {
                     Txt(t) => match self.from_text(t) {
                         Some(x) => x,
@@ -1522,16 +1593,18 @@ impl<'a> Ctx<'a> {
                 if d > 100. {
                     return Err(VALUE);
                 }
-                let thousands = !v.get(2).is_some_and(Value::as_bool);
+                let thousands = !v.get(2).map_or(Ok(false), truth)?;
                 let dec = "0".repeat(d.max(0.) as usize);
                 let f = format!("{}{}{dec}", if thousands { "#,##0" } else { "0" }, if d > 0. { "." } else { "" });
                 Ok(Txt(ooxml::format::format_value(round(x, d, 0), &f, f1904).text))
             }
             "ADDRESS" => {
-                let (f, c, t) = (num(0)?.trunc(), num(1)?.trunc(), opt(2, 1.)? as i64);
-                if !(1. ..=MAX_ROWS as f64).contains(&f) || !(1. ..=MAX_COLS as f64).contains(&c) || v.len() > 3 && !matches!(v[3], Empty) && !v[3].as_bool() {
+                let kind = if matches!(v.get(2), Some(Empty)) { 1. } else { opt(2, 1.)? };
+                let (f, c, t) = (num(0)?.trunc(), num(1)?.trunc(), kind as i64);
+                if !(1. ..=MAX_ROWS as f64).contains(&f) || !(1. ..=MAX_COLS as f64).contains(&c) {
                     return Err(VALUE);
                 }
+                let a1 = v.get(3).is_none_or(|x| *x == Empty) || truth(&v[3])?;
                 let (a, b) = match t {
                     1 => ("$", "$"),
                     2 => ("", "$"),
@@ -1540,6 +1613,10 @@ impl<'a> Ctx<'a> {
                     _ => return Err(VALUE),
                 };
                 let h = if v.len() > 4 { crate::functions::quote_sheet(&txt(4)) + "!" } else { String::new() };
+                if !a1 {
+                    let part = |axis: char, fixed: &str, k: f64| if fixed.is_empty() { format!("{axis}[{k}]") } else { format!("{axis}{k}") };
+                    return Ok(Txt(format!("{h}{}{}", part('R', b, f), part('C', a, c))));
+                }
                 Ok(Txt(format!("{h}{a}{}{b}{f}", crate::letters(c as u32 - 1))))
             }
             "HYPERLINK" => Ok(v.get(1).cloned().unwrap_or(x0)),
@@ -1562,7 +1639,8 @@ impl<'a> Ctx<'a> {
             }
             "CEILING" | "FLOOR" | "CEILING.MATH" | "FLOOR.MATH" => {
                 let x = num(0)?;
-                let m = if v.len() > 1 { num(1)? } else { 1. };
+                // CEILING.MATH(x;;1) leaves the step out; a zero one is another thing.
+                let m = if v.len() < 2 || n.ends_with("MATH") && v[1] == Empty { 1. } else { num(1)? };
                 if m == 0. {
                     return if n == "FLOOR" && x != 0. { Err(DIV0) } else { o(0.) };
                 }
@@ -1595,9 +1673,9 @@ impl<'a> Ctx<'a> {
             }
             "POWER" => Ok(self.binary_op("^", &Num(num(0)?), &Num(num(1)?))),
             "PI" => Ok(Num(std::f64::consts::PI)),
-            "SIN" => o(num(0)?.sin()),
-            "COS" => o(num(0)?.cos()),
-            "TAN" => o(num(0)?.tan()),
+            "SIN" => o(angle(num(0)?)?.sin()),
+            "COS" => o(angle(num(0)?)?.cos()),
+            "TAN" => o(angle(num(0)?)?.tan()),
             "ASIN" => o(num(0)?.asin()),
             "ACOS" => o(num(0)?.acos()),
             "ATAN" => o(num(0)?.atan()),
@@ -1645,12 +1723,16 @@ impl<'a> Ctx<'a> {
                 _ => Err(VALUE),
             },
             "TIME" => {
-                let s = num(0)?.trunc() * 3600. + num(1)?.trunc() * 60. + num(2)?.trunc();
+                let (h, m, s) = (num(0)?.trunc(), num(1)?.trunc(), num(2)?.trunc());
+                if [h, m, s].iter().any(|x| x.abs() > 32_767.) {
+                    return Err(NUM);
+                }
+                let s = h * 3600. + m * 60. + s;
                 if s < 0. { Err(NUM) } else { o((s / 86400.).fract()) }
             }
-            "YEAR" => Ok(Num(date(day(0)?, f1904).0 as f64)),
-            "MONTH" => Ok(Num(date(day(0)?, f1904).1 as f64)),
-            "DAY" => Ok(Num(date(day(0)?, f1904).2 as f64)),
+            "YEAR" => Ok(Num(calendar(day(0)?, f1904).0 as f64)),
+            "MONTH" => Ok(Num(calendar(day(0)?, f1904).1 as f64)),
+            "DAY" => Ok(Num(calendar(day(0)?, f1904).2 as f64)),
             "HOUR" | "MINUTE" | "SECOND" => {
                 let x = num(0)?;
                 if x < 0. {
@@ -1668,7 +1750,7 @@ impl<'a> Ctx<'a> {
             "DAYS" => o(num(0)?.floor() - num(1)?.floor()),
             "DAYS360" | "YEARFRAC" => {
                 let (mut a, mut b) = (day(0)?, day(1)?);
-                let base = if n == "YEARFRAC" { opt(2, 0.)? as i64 } else if v.len() > 2 && v[2].as_bool() { 4 } else { 0 };
+                let base = if n == "YEARFRAC" { opt(2, 0.)? as i64 } else if v.len() > 2 && truth(&v[2])? { 4 } else { 0 };
                 if n == "YEARFRAC" && a > b {
                     (a, b) = (b, a);
                 }

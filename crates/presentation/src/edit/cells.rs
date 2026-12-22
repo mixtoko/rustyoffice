@@ -477,7 +477,7 @@ impl Editor {
     }
     /// The style of a table.
     pub fn table_look(&mut self, i: usize, id: u32) -> Option<TableLook> {
-        let mut s = tree_of(&self.xml(i).ok()?.0.root)?.elems().find(|e| e.id == id)?.clone();
+        let mut s = scoped(&self.xml(i).ok()?.0)?.elems().find(|e| e.id == id)?.clone();
         let t = table_mut(&mut s)?;
         let pr = t.child("tblPr");
         Some(TableLook { style: pr.and_then(|p| p.child("tableStyleId")).map(|i| i.text().trim().to_string()).unwrap_or_default(), flags: FLAGS.map(|k| pr.is_some_and(|p| flag(p, k))) })

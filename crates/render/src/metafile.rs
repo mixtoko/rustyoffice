@@ -256,7 +256,7 @@ fn nest(v: Vec<Command>, dx: f32, dy: f32, f: &mut Fonts, o: &mut Vec<Command>) 
                     bitmap(data, clip, m[0].hypot(m[1]), m[2].hypot(m[3]), f);
                 }
             }
-            Command::EndClip => {}
+            Command::EndClip | Command::ScreenOnly(_) => {}
         }
         o.push(c);
     }

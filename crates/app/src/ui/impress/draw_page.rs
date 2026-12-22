@@ -105,7 +105,7 @@ impl Content for PageDialog {
         if self.size < SIZES.len() {
             v.push(vec![Control::Label("Orientación".into()), Control::Dropdown { id: ORIENTATION, width: 180., options: vec!["Vertical".into(), "Horizontal".into()], selected: self.landscape as usize }]);
         } else {
-            v.push(vec![Control::Label("Ancho (cm)".into()), Control::TextField { id: WIDTH, width: 80. }, Control::Label("Alto (cm)".into()), Control::TextField { id: HEIGHT, width: 80. }]);
+            v.push(vec![Control::Label(units::label("Ancho (cm)")), Control::TextField { id: WIDTH, width: 80. }, Control::Label(units::label("Alto (cm)")), Control::TextField { id: HEIGHT, width: 80. }]);
         }
         v.push(vec![Control::Muted("Las formas se quedan donde están".into())]);
         v

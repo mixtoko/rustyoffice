@@ -52,6 +52,11 @@ fn has_header(h: &Sheet, r: Range) -> bool {
     let text = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| matches!(x.kind, CellKind::SharedStr | CellKind::Inline));
     r.f1 > r.f0 && (r.c0..=r.c1).all(|c| text(r.f0, c)) && (r.c0..=r.c1).any(|c| !text(r.f0 + 1, c))
 }
+/// The data a command works on, and whether its first row has titles.
+pub(in super::super) fn block_of(h: &Sheet, r: Range, a: (u32, u32)) -> (Range, bool) {
+    let r = data_range(h, r, a);
+    (r, has_header(h, r))
+}
 fn column_names(l: &::spreadsheet::Workbook, h: &Sheet, r: Range, header: bool) -> Vec<String> {
     (r.c0..=r.c1)
         .take(MAX_COLUMNS)
@@ -82,6 +87,7 @@ impl App {
         let i16 = i.min(u16::MAX as usize) as u16;
         let opener = |a: Open| Action::Dialog(Act::Open(a));
         let cmd = |a: SheetOp| Action::Dialog(Act::DoSheet(a));
+        v.push(op("Insertar hojas de un archivo…", "", super::super::calc_more::order(super::super::calc_more::More::FromFile)));
         v.extend([op("Mover o copiar…", "", opener(Open::MoveSheet(i16))), op("Color de pestaña…", "", opener(Open::SheetColor(i16))), op("Ocultar hoja", "", cmd(SheetOp::Hide(i16)))]);
         if hidden_items {
             v.push(op("Mostrar hojas ocultas…", "", opener(Open::ShowSheets)));
@@ -520,7 +526,7 @@ impl Content for MoveSheet {
                 app.edit(|e, v| e.move_sheet(&mut v.workbook, k, a)).ok_or_else(|| conditional::note(app))?;
             }
             if lost {
-                app.notify("La copia no lleva gráficos, imágenes, comentarios ni tablas");
+                app.notify("La copia no lleva las tablas, las segmentaciones ni los controles");
             }
             a
         } else {

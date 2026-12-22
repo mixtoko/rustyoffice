@@ -30,7 +30,7 @@ impl DrawList {
                     f.transform(&point);
                     *c = Command::Figure(f.into());
                 }
-                Command::EndClip => {}
+                Command::EndClip | Command::ScreenOnly(_) => {}
             }
         }
         for t in &mut self.texts {

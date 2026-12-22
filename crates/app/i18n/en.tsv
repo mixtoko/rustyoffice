@@ -364,7 +364,6 @@ Hoja desprotegida	Sheet unprotected
 Hoja protegida: las celdas bloqueadas no se pueden cambiar	Sheet protected: locked cells cannot be changed
 Incremento  	Increment  
 Juntar los separadores seguidos	Merge delimiters
-La copia no lleva gráficos, imágenes, comentarios ni tablas	The copy does not include charts, images, comments or tables
 La primera fila es el encabezado	Range contains column labels
 Lineal	Linear
 Lo de la derecha de la columna se sobrescribe.	Whatever is to the right of the column is overwritten.
@@ -3430,6 +3429,74 @@ Pon el cursor dentro de una tabla	Put the cursor inside a table
 Rango	Range
 Total de «{}»	Total of “{}”
 Gráfico dinámico	Pivot chart
+Más órdenes de celdas	More Cell Commands
+1 celda no cumple su validación: está seleccionada	1 cell does not meet its validation: it is selected
+1 fórmula convertida en valor	1 formula converted to a value
+Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Something did not come with the sheets: charts, images, tables or formulas that use other sheets of that workbook (their result comes)
+Borrar parte del contenido…	Clear Part of the Contents…
+Con decimales	With decimals
+Con la columna de la derecha	From the right column
+Con la columna de la izquierda	From the left column
+Con la fila de abajo	From the bottom row
+Con la fila de arriba	From the top row
+Con sus fórmulas y formatos, detrás de la hoja actual.	With their formulas and formats, after the current sheet.
+Convertir fórmulas en valores	Convert Formulas to Values
+Crear nombres con los títulos	Create Names from Titles
+Crear nombres con los títulos…	Create Names from Titles…
+Desordenar las filas	Shuffle Rows
+Destacar valores	Value Highlighting
+Distribución normal	Normal distribution
+Eliminar todos los comentarios	Delete All Comments
+Encabezados de filas y columnas	Row and Column Headers
+Enteros	Whole numbers
+Fechas y horas	Dates and times
+Formatos	Formats
+Fórmulas	Formulas
+La hoja no tiene validación de datos	The sheet has no data validation
+Las primeras {} celdas que no cumplen su validación están seleccionadas	The first {} cells that do not meet their validation are selected
+Líneas de la cuadrícula	Grid Lines
+Mostrar todos los comentarios	Show All Comments
+No hay fórmulas en la selección	There are no formulas in the selection
+Nombres creados: {}	Names created: {}
+Números al azar	Random Numbers
+Números al azar…	Random Numbers…
+Ocultar todos los comentarios	Hide All Comments
+Se escriben como valores: no cambian al recalcular.	They are written as values: they do not change when recalculating.
+Selecciona varias filas con datos	Select several rows with data
+Seleccionar los datos no válidos	Select Invalid Data
+Son demasiadas celdas: no se han podido mirar todas	There are too many cells: not all of them could be checked
+Todas las hojas	All sheets
+Todos los datos cumplen su validación	All the data meet their validation
+Vacío: todos	Empty: all
+Valores cero	Zero Values
+{} celdas no cumplen su validación: están seleccionadas	{} cells do not meet their validation: they are selected
+{} fórmulas convertidas en valores	{} formulas converted to values
+Cuántas	How many
+De 0 a 1	From 0 to 1
+Factor de suavizado	Smoothing factor
+Muestra de las filas	Sample of the rows
+Prueba ji cuadrado de independencia	Chi-square test of independence
+Prueba z de dos medias	z-test of two means
+Se toma	Take
+Suavizado exponencial	Exponential smoothing
+Una cantidad al azar	A number at random
+Una de cada tantas	One of every so many
+Vacío: la de los datos	Empty: that of the data
+Varianza de la primera	Variance of the first
+Varianza de la segunda	Variance of the second
+Insertar hojas de un archivo…	Insert Sheets from File…
+La copia no lleva las tablas, las segmentaciones ni los controles	The copy does not include the tables, slicers or controls
+Centrar en la página a lo alto	Center on the page vertically
+Centrar en la página a lo ancho	Center on the page horizontally
+Hacia abajo y luego a la derecha	Down, then right
+Hacia la derecha y luego abajo	Right, then down
+Imprimir los encabezados de filas y columnas	Print Row and Column Headers
+Número de la primera página	First page number
+Orden de las páginas	Page order
+vacío: la que siga	empty: whichever follows
+Insertar hojas de un archivo	Insert Sheets from File
+Insertar un nombre…	Insert a Name…
+El libro no tiene nombres	The workbook has no names
 Bajar el párrafo	Move Paragraph Down
 Ir a la página	Go to Page
 Subir el párrafo	Move Paragraph Up
@@ -3445,7 +3512,6 @@ Contar palabras…	Word Count…
 Distinguir mayúsculas	Match case
 Dónde	Where
 El del documento	The document’s
-Eliminar todos los comentarios	Delete All Comments
 Escribe un número de 1 a {}	Enter a number from 1 to {}
 Esta imagen no se puede guardar	This image cannot be saved
 Esta imagen no se puede voltear	This image cannot be flipped
@@ -3562,3 +3628,14 @@ De derecha a izquierda	Right-to-left
 Hoja de derecha a izquierda	Right-to-left sheet
 Hoja de izquierda a derecha	Left-to-right sheet
 Dirección del texto	Text direction
+Entrar en el grupo	Enter group
+Salir del grupo	Leave group
+Delante de un objeto…	In front of object…
+Detrás de un objeto…	Behind object…
+Pulsa el otro objeto; Esc para dejarlo	Click the other object; Esc to cancel
+Distancia de la rejilla…	Grid spacing…
+Rejilla	Grid
+Distancia entre puntos (cm)	Distance between dots (cm)
+Dividir en líneas	Split into lines
+Conectar líneas	Connect lines
+Imagen	Picture

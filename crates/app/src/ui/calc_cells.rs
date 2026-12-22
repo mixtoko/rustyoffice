@@ -327,6 +327,7 @@ impl App {
             entry(if formulas { "Mostrar los resultados" } else { "Mostrar las fórmulas" }, "Ctrl+`", CellsOp::Formulas),
             rtl_entry(self.sheet_view().is_some_and(|v| v.rtl())),
             entry("Volver a calcular", "F9", CellsOp::Recalculate),
+            op(format!("{} ▸", crate::lang::tr("Más órdenes de celdas")), "", calc_more::order(calc_more::More::CellsMenu)),
         ];
         self.open_menu(c[0], c[1] + c[3] + 1., v);
     }
@@ -364,6 +365,7 @@ impl App {
             Key::Char('d') if m.ctrl && !m.alt => self.cells_op(CellsOp::Fill(Side::Down)),
             Key::Char('j') if m.ctrl && !m.alt => self.cells_op(CellsOp::Fill(Side::Right)),
             Key::Char('`' | 'º') if m.ctrl => self.cells_op(CellsOp::Formulas),
+            Key::F8 if m.ctrl => self.more_cells(calc_more::More::Colors),
             Key::Char(' ') if m.ctrl || m.shift => {
                 // Ctrl: the columns of the selection; Shift: its rows; both: everything.
                 let Some(v) = self.sheet_view() else { return true };

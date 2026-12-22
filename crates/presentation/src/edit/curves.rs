@@ -18,7 +18,7 @@ fn turn(p: Pt, degrees: f32) -> Pt {
 }
 
 /// The curve of a shape, if it is one that has an outline.
-fn curve_of(s: &Elem) -> Option<Curve> {
+pub(super) fn curve_of(s: &Elem) -> Option<Curve> {
     if !matches!(s.local(), "sp" | "cxnSp") {
         return None;
     }
@@ -43,7 +43,7 @@ fn curve_of(s: &Elem) -> Option<Curve> {
     c.is_valid().then_some(c)
 }
 /// Gives a shape the outline of a curve, keeping its rotation, look and text.
-fn put_curve(a: &mut Tree, s: &mut Elem, c: &Curve, pa: &str) -> R<()> {
+pub(super) fn put_curve(a: &mut Tree, s: &mut Elem, c: &Curve, pa: &str) -> R<()> {
     if !c.is_valid() {
         return Err("esa curva no vale".into());
     }
@@ -84,7 +84,7 @@ impl Editor {
     /// The points of a shape on the page. `None` if it has none that can be edited (images,
     /// tables, groups).
     pub fn curve(&mut self, i: usize, id: u32) -> Option<Curve> {
-        let t = tree_of(&self.xml(i).ok()?.0.root)?;
+        let t = scoped(&self.xml(i).ok()?.0)?;
         curve_of(t.elems().find(|e| e.id == id)?)
     }
     /// Changes the points of a shape, which becomes a curve if it was not.
@@ -143,7 +143,7 @@ impl Editor {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let chosen: Vec<&Elem> = t.elems().filter(|f| ids.contains(&f.id)).collect();
             if chosen.len() < 2 {
                 return Err("hacen falta dos formas o más".into());
@@ -159,7 +159,7 @@ impl Editor {
             let last = others[others.len() - 1];
             let removed = crate::animation::ids_of(t, &others);
             put_curve(&mut x.0, &mut first, &c, &pa)?;
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let place = t.children.iter().position(|h| matches!(h, Child::E(f) if f.id == last)).unwrap_or(0);
             t.children[place] = Child::E(first);
             let mut k = 0;

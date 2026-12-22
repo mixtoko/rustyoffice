@@ -146,7 +146,10 @@ impl Editor {
                 f(a, pre);
                 Ok(())
             },
-            |f, _| Ok(f.to_string()),
+            |f, _, o| {
+                o.push_str(f);
+                Ok(())
+            },
         )
         .map_err(err)?;
         self.package.set(&part, n.into_bytes());

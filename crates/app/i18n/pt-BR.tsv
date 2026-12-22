@@ -934,11 +934,27 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	A senha não é salv
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	São as assinaturas do arquivo PDF original: o que for alterado aqui é salvo como desenho, sem elas.
 Un PDF con contraseña no se puede firmar todavía	Um PDF com senha ainda não pode ser assinado
 Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	O arquivo PDF é assinado como está, com elementos que aqui não aparecem e em outros programas sim:
+1 celda no cumple su validación: está seleccionada	1 célula não atende à sua validação: está selecionada
+Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Algo não veio com as planilhas: gráficos, imagens, tabelas ou fórmulas que usam outras planilhas dessa pasta (vem o resultado)
+Con sus fórmulas y formatos, detrás de la hoja actual.	Com suas fórmulas e formatos, depois da planilha atual.
+Desordenar las filas	Embaralhar as linhas
+Destacar valores	Realçar valores
+Eliminar todos los comentarios	Excluir todos os comentários
+La hoja no tiene validación de datos	A planilha não tem validação de dados
+Las primeras {} celdas que no cumplen su validación están seleccionadas	As primeiras {} células que não atendem à sua validação estão selecionadas
+Líneas de la cuadrícula	Linhas de grade
+Son demasiadas celdas: no se han podido mirar todas	São células demais: não foi possível verificar todas
+Todas las hojas	Todas as planilhas
+Todos los datos cumplen su validación	Todos os dados atendem à sua validação
+{} celdas no cumplen su validación: están seleccionadas	{} células não atendem à sua validação: estão selecionadas
+Insertar hojas de un archivo…	Inserir planilhas de um arquivo…
+La copia no lleva las tablas, las segmentaciones ni los controles	A cópia não inclui as tabelas, as segmentações nem os controles
+Insertar hojas de un archivo	Inserir planilhas de um arquivo
+El libro no tiene nombres	A pasta não tem nomes
 Escribe un número de 1 a {}	Digite um número de 1 a {}
 Esta imagen no se puede guardar	Não é possível salvar esta imagem
 Guardado en {}	Salvo em {}
 Guardar imagen…	Salvar imagem…
-Eliminar todos los comentarios	Excluir todos os comentários
 Cambiar nombre	Renomear
 La descripción es lo que oye quien usa un lector de pantalla	A descrição é o que ouve quem usa um leitor de tela
 Las formas de una capa eliminada pasan a la capa por defecto	As formas de uma camada excluída passam para a camada padrão
@@ -969,3 +985,5 @@ Has dibujado en {} diapositivas durante la presentación.	Você desenhou em {} s
 Se pregunta siempre antes de abrirlo	Sempre se pergunta antes de abri-lo
 Hoja de derecha a izquierda	Planilha da direita para a esquerda
 Hoja de izquierda a derecha	Planilha da esquerda para a direita
+Distancia de la rejilla…	Espaçamento da grade…
+Rejilla	Grade

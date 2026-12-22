@@ -1,5 +1,7 @@
 """Calculates many formulas with RustyOffice and with LibreOffice and shows the differences.
-Usage: python3 -I compare_formulas.py VOLCAR FOLDER [-v]   (VOLCAR = target/release/examples/volcar)"""
+Usage: python3 -I compare_formulas.py VOLCAR FOLDER [-v]   (VOLCAR = target/release/examples/dump)
+The formulas are those below and those in formula_idioms.txt, one per line, with the reason after a tab
+when the difference is known."""
 import csv, subprocess, sys, zipfile, pathlib, re, html
 volcar, d = sys.argv[1], pathlib.Path(sys.argv[2])
 NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
@@ -90,6 +92,8 @@ _xlfn.FORECAST.ETS(60,I1:I5,H1:H5,1)|_xlfn.FORECAST.ETS(70,G1:G5,H1:H5,1)|_xlfn.
 bd = [('Producto', 'Cantidad', 'Precio'), ('pera', 10, 2), ('uva', 5, 3), ('pera', 7, 2.5), ('kiwi', 3, 4), ('uva', 8, 3)]
 crit = [('Producto', 'Cantidad'), ('pera', '>6'), ('uva', None)]
 formulas = [x for l in F.splitlines() for x in l.split('|')]
+idioms = [x.split('\t') for x in pathlib.Path(__file__).with_name('formula_idioms.txt').read_text(encoding='utf-8').splitlines()]
+formulas += [x[0] for x in idioms if x[0] not in formulas]
 def celda(r, v):
     if v is None: return ''
     if v is True: return f'<c r="{r}" t="b"><v>1</v></c>'
@@ -134,6 +138,7 @@ def n(s):
         x = n(s[:-1])
         return None if x is None else x / 100
     m = re.fullmatch(r'(\d\d)/(\d\d)/(\d{4})', s)
+    if s in ('00/01/1900', '29/02/1900'): return None  # only in Excel's calendar
     if m:
         import datetime
         d = (datetime.date(int(m[3]), int(m[2]), int(m[1])) - datetime.date(1899, 12, 30)).days
@@ -180,6 +185,7 @@ SABIDAS = {
     **{f'CONVERT(1,"{a}","{b}")': 'the exact definition of the unit, as Excel; LibreOffice has fewer digits'
        for a, b in (('lbm', 'kg'), ('HP', 'W'), ('atm', 'Pa'), ('cal', 'J'), ('stone', 'g'), ('ly', 'km'))},
 }
+SABIDAS.update(x for x in idioms if len(x) == 2)
 dif = sab = 0
 for i, f in enumerate(formulas):
     a, b = lo[i][10], of[i][10]
