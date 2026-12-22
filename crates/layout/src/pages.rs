@@ -33,6 +33,8 @@ struct PageState {
     body: DrawList,
     behind: DrawList,
     in_front: DrawList,
+    /// The floating objects in those two, to order them by depth.
+    layers: Vec<crate::depth::Layer>,
     notes: Vec<Piece>,
     notes_height: f32,
     exclusions: Vec<Excluded>,
@@ -658,6 +660,8 @@ impl<'a> Engine<'a> {
             }
             let d = self.object(&o.drawing, o.width, o.height);
             let g = self.page_idx();
+            let cmds = if an.behind { &g.behind } else { &g.in_front }.cmds.len();
+            g.layers.push(crate::depth::Layer { behind: an.behind, depth: an.depth, cmds, objects: g.in_front.objects.len() });
             if an.behind { &mut g.behind } else { &mut g.in_front }.put(d, x, y);
             g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true });
             if an.fitting != Wrap::Nothing {
@@ -1273,7 +1277,7 @@ impl<'a> Engine<'a> {
     }
 
     /// Joins the layers of a page and adds header, footer and notes.
-    fn close(&mut self, p: PageState, provisional: bool) -> Page {
+    fn close(&mut self, mut p: PageState, provisional: bool) -> Page {
         self.in_body = false;
         let s = &self.doc.sections[p.sec];
         self.page_num = number(p.num, &s.page_num_format);
@@ -1296,6 +1300,7 @@ impl<'a> Engine<'a> {
             texts.put(layer, s.margin[3], y);
         }
         d.put(texts, 0., 0.);
+        crate::depth::sort(&p.layers, &mut p.behind, &mut p.in_front);
         d.put(p.behind, 0., 0.);
         // Vertical margin of the section: only for single pages, such as covers.
         let mut down = 0.;

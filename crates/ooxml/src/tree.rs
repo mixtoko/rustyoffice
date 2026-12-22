@@ -56,6 +56,10 @@ impl Elem {
     pub fn new(id: u32, name: &str) -> Elem {
         Elem { id, name: name.into(), attrs: "".into(), children: vec![] }
     }
+    /// Its attributes, with their prefix.
+    pub fn attributes(&self) -> Vec<(String, String)> {
+        self.list().iter().map(|a| (a.0.to_string(), unescape(a.1.as_bytes()).into_owned())).collect()
+    }
     /// The same element without content.
     pub fn childless(&self) -> Elem {
         Elem { id: self.id, name: self.name.clone(), attrs: self.attrs.clone(), children: vec![] }

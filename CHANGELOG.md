@@ -21,6 +21,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Right-to-left text (Arabic, Hebrew, Persian, Urdu) in every app with the Unicode Bidirectional Algorithm: paragraph direction, mirrored alignment, indents,
   lists and tables, cursor and arrows in visual order in RustyWriter; right-to-left sheets in RustyCalc and paragraphs in RustyImpress and RustyDraw; kept in DOCX, ODF, XLSX and PPTX, and searchable in PDF.
 
+### RustyWriter
+- Find and replace changes formats and styles too; whole cells of a table are selected, formatted, copied, pasted and
+  merged as a block; several rows or columns at once and columns fitted to their text.
+- Move and sort paragraphs, go to a page, word count dialog, language of the selected text, lists and lines while
+  typing, styles updated from the selection, pictures replaced, saved and flipped, and the order of floating objects.
 ### RustyImpress
 - Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
 - Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.

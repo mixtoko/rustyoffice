@@ -56,6 +56,12 @@ mod cell_formulas;
 mod table_tools;
 mod frames;
 mod find_format;
+mod cell_block;
+mod paragraph_tools;
+pub use paragraph_tools::SortParagraphs;
+mod object_tools;
+pub use object_tools::Depth;
+pub use cell_block::{CellBlock, TablePart};
 pub mod forms;
 pub use frames::FramePosition;
 pub use table_tools::{TableProps, TableStyle, TABLE_STYLES};
@@ -106,6 +112,8 @@ pub enum CharFormat {
     Raise(f32),
     /// Points added after each letter.
     Spacing(f32),
+    /// Language tag; empty, the one of the document; `zxx`, not checked.
+    Language(String),
     Clear,
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -162,6 +170,8 @@ pub struct Editor {
     pub search: Search,
     /// Replaces only where the text has this format.
     pub format: search::Format,
+    /// How what is replaced ends up looking.
+    pub new_format: search::Format,
     /// Next change or comment identifier; 0 if it has not been looked up yet.
     next_rev: u64,
     /// Prefix of the Word elements.
@@ -706,6 +716,7 @@ impl Editor {
             author: system_author(),
             search: Search::default(),
             format: Default::default(),
+            new_format: Default::default(),
             next_rev: 0,
             pre,
             images: Default::default(),
@@ -1548,6 +1559,9 @@ impl Editor {
 
     /// Paragraphs the selection spans, in order.
     fn spans(&self, s: Selection) -> Vec<u32> {
+        if let Some(k) = self.cell_block(s.0.p, s.1.p) {
+            return k.paragraphs().collect();
+        }
         let (Some(a), Some(b)) = (self.order.get(&s.0.p), self.order.get(&s.1.p)) else { return vec![] };
         self.ids[*a..=*b].to_vec()
     }
@@ -1555,7 +1569,7 @@ impl Editor {
         if self.doc.track_changes {
             return self.delete_tracked(s);
         }
-        let (a, b) = self.normalized(s);
+        let (a, b) = self.reach(s);
         if a == b {
             return Ok(a);
         }
@@ -1640,7 +1654,7 @@ impl Editor {
         }
         let typed = sel.0 == sel.1 && format.is_empty();
         self.step(sel, typed, |e| {
-            let (a, b) = e.normalized(sel);
+            let (a, b) = e.reach(sel);
             if a.p == b.p {
                 let f = e.fonts(a.p);
                 let (pp, i, mut x) = e.place(a.p)?;
@@ -1758,7 +1772,7 @@ impl Editor {
             return Some(Clip(vec![ea]));
         }
         if pa != pb {
-            return None;
+            return self.copy_cells(sel);
         }
         delete_in(&mut ea, &fa, 0, a.i);
         delete_in(&mut eb, &fb, b.i, len(&fb));
@@ -1769,6 +1783,11 @@ impl Editor {
         Some(Clip(v))
     }
     pub fn paste(&mut self, sel: Selection, r: &Clip) -> R<Selection> {
+        if let [t] = &r.0[..] {
+            if t.is("tbl") {
+                return self.paste_cells(sel, t);
+            }
+        }
         self.step(sel, false, |e| {
             let a = e.delete_sel(sel)?;
             e.reread()?;
@@ -1821,6 +1840,7 @@ impl Editor {
     pub fn replace(&mut self, de: &str, a: &str, only: Option<TextPos>, sel: Selection) -> R<(usize, Selection)> {
         let mut n = 0;
         let pattern = search::Pattern::new(de, self.search).map_err(|_| "la expresión regular no es válida")?;
+        let look = self.new_look()?;
         let s = self.step(sel, false, |e| {
             let mut end = sel;
             let locked = if only.is_none() { e.protected_paragraphs() } else { HashSet::new() };
@@ -1830,7 +1850,7 @@ impl Editor {
                 }
                 let t = e.logical(p);
                 // Each place with its own replacement: `$1` and `&` differ from one to the next.
-                let mut v = pattern.replacements(&t, a);
+                let mut v = if pattern.no_text() { e.whole_stretches(p, &t, a) } else { pattern.replacements(&t, a) };
                 if let Some(s) = only {
                     v.retain(|x| x.0 == s.i as usize);
                 }
@@ -1838,8 +1858,19 @@ impl Editor {
                 if v.is_empty() {
                     continue;
                 }
-                let f = e.fonts(p);
+                let mut f = e.fonts(p);
                 let (pp, i, mut x) = e.place(p)?;
+                let only_look = a.is_empty() && !look.is_empty();
+                e.put_look(&mut x, &mut f, &v, &look);
+                if only_look {
+                    n += v.len();
+                    if let Some(s) = only {
+                        let q = TextPos { i: v[0].1 as u32, ..s };
+                        end = (q, q);
+                    }
+                    e.set_paragraph(pp, i, x);
+                    continue;
+                }
                 // Back to front: the earlier positions remain valid.
                 for (d, h, a) in v.iter().rev() {
                     if a.is_empty() && e.doc.track_changes {
@@ -1932,6 +1963,28 @@ impl Editor {
                         insert(r, e, R_ORDER);
                     }
                 }
+                CharFormat::Language(l) => {
+                    r.remove("noProof");
+                    if l == "zxx" {
+                        let e = self.e("noProof", &[]);
+                        insert(r, e, R_ORDER);
+                    } else if !l.is_empty() {
+                        // Those of Asian and right-to-left letters stay.
+                        let pre = self.pre.clone();
+                        match r.child_mut("lang") {
+                            Some(e) => e.set_attr(&format!("{pre}:val"), l),
+                            None => {
+                                let e = self.e("lang", &[("val", l)]);
+                                insert(r, e, R_ORDER);
+                            }
+                        }
+                    } else if let Some(e) = r.child_mut("lang") {
+                        e.remove_attr("val");
+                        if e.attributes().is_empty() {
+                            r.remove("lang");
+                        }
+                    }
+                }
                 CharFormat::Clear => r.children.retain(|h| matches!(h, Child::E(e) if matches!(e.local(), "lang" | "rtl" | "cs"))),
             }
         }
@@ -1941,7 +1994,7 @@ impl Editor {
     }
     /// Goes over the character properties (`rPr`) of a selection, creating those missing.
     fn each_format(&mut self, s: Selection, change: &mut dyn FnMut(&mut Self, &mut Elem)) -> R<()> {
-        let (a, b) = self.normalized(s);
+        let (a, b) = self.reach(s);
         for p in self.spans((a, b)) {
             let mut f = self.fonts(p);
             let n = len(&f);
@@ -2153,19 +2206,7 @@ impl Editor {
                         insert(q, k, PPR_ORDER);
                     }
                     ParaFormat::Style(_) => {
-                        // The style wins: out with whatever was covering it.
-                        for n in ["pStyle", "numPr", "spacing", "ind", "jc", "outlineLvl", "rPr"] {
-                            q.remove(n);
-                        }
-                        let k = e.e("pStyle", &[("val", style.as_deref().unwrap_or(""))]);
-                        insert(q, k, PPR_ORDER);
-                        for r in x.elems_mut().filter(|r| r.is("r")) {
-                            if let Some(k) = r.child_mut("rPr") {
-                                for n in ["rFonts", "sz", "szCs", "color", "b", "bCs"] {
-                                    k.remove(n);
-                                }
-                            }
-                        }
+                        e.put_style(&mut x, style.as_deref().unwrap_or(""));
                     }
                     ParaFormat::List(_) => {
                         let had = q.remove("numPr");
