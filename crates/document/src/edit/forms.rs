@@ -631,7 +631,8 @@ impl Editor {
             _ => format!("<w:r><w:rPr><w:color w:val=\"808080\"/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r>", ooxml::tree::escape(&self.form_hint)),
         };
         let sdt = self.xml(&format!("<w:sdt><w:sdtPr>{named}<w:id w:val=\"{id}\"/>{own}</w:sdtPr><w:sdtContent>{content}</w:sdtContent></w:sdt>"));
-        if matches!(kind, FormKind::Check(_)) {
+        let check = matches!(kind, FormKind::Check(_));
+        if check {
             self.declare_w14(at.p);
         }
         self.step((at, at), false, |e| {
@@ -639,7 +640,7 @@ impl Editor {
             let mut f = e.fonts(at.p);
             let last = at.i == len(&f);
             let mut v = vec![sdt];
-            if last {
+            if last && !check {
                 // Somewhere to go on writing after the field.
                 v.push(e.run(" ", None));
             }
@@ -652,8 +653,9 @@ impl Editor {
                 put_at(&mut e.tree, &mut x, &mut f, at.i, v);
             }
             e.set_paragraph(pp, k, x);
-            let shown = if matches!(kind, FormKind::Check(_)) { 3 } else { e.form_hint.len() as u32 };
-            Ok((at, TextPos { i: at.i + shown, ..at }))
+            // Nothing is written in a checkbox: what comes next is its label.
+            let end = TextPos { i: at.i + if check { 3 } else { e.form_hint.len() as u32 }, ..at };
+            Ok((if check { end } else { at }, end))
         })
     }
     /// The options and the name of a content control.

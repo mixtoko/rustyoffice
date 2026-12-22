@@ -121,7 +121,7 @@ struct Options {
     check_seeds: bool,
 }
 
-const USAGE: &str = "usage: fuzz TARGET [--seconds N] [--seed S] [--iterations N] [--work DIR] [--hang SECONDS (5; 30 for encryption and signatures)] [--mem-mb MB] [--heavy-mb MB]\n       fuzz TARGET --replay FILE...\n       fuzz TARGET --check-seeds\ntargets: svg encryption slides sheets docx binary plain metafile odf pdf signatures, and typing if built with --features typing";
+const USAGE: &str = "usage: fuzz TARGET [--seconds N] [--seed S] [--iterations N] [--work DIR] [--hang SECONDS (5; 30 for encryption and signatures)] [--mem-mb MB] [--heavy-mb MB]\n       fuzz TARGET --replay FILE...\n       fuzz TARGET --check-seeds\ntargets: svg encryption slides sheets docx binary plain metafile picture clipboard odf pdf signatures, and typing if built with --features typing";
 
 fn options() -> Result<Options, String> {
     let a: Vec<String> = std::env::args().skip(1).collect();

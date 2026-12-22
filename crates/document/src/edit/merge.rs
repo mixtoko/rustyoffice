@@ -78,8 +78,10 @@ impl Editor {
     }
     /// The document as it is, prepared to generate one copy per record.
     pub fn merge_template(&mut self) -> R<Template> {
+        self.mend();
         self.q.refresh();
         self.q.set(&self.part, self.tree.write());
+        self.parsed_parts();
         let b = self.q.write().map_err(err)?;
         Template::fresh(b, &self.part, &self.tree)
     }

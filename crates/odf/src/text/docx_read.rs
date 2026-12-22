@@ -164,6 +164,20 @@ impl L<'_, '_> {
         self.rels.values().find(|r| r.kind == t && !r.external).map(|r| r.target.clone())
     }
 
+    /// Answers and resolved comments, which Word keeps in a part of their own.
+    fn threads(&mut self, comments: &E) {
+        let Some(ext) = self.of_kind("commentsExtended").and_then(|p| self.xml(&p)) else { return };
+        let of: HashMap<&str, usize> = comments
+            .children("w:comment")
+            .filter_map(|c| Some((c.children("w:p").last()?.attr("w14:paraId")?, *self.comments.get(c.attr("w:id")?)?)))
+            .collect();
+        for x in ext.children("w15:commentEx") {
+            let Some(&i) = x.attr("w15:paraId").and_then(|p| of.get(p)) else { continue };
+            self.doc.comments[i].done = matches!(x.attr("w15:done"), Some("1" | "true"));
+            self.doc.comments[i].parent = x.attr("w15:paraIdParent").and_then(|p| of.get(p)).copied().filter(|p| *p != i);
+        }
+    }
+
     fn merge_source(&mut self, s: &E) {
         let Some(m) = s.child("w:mailMerge") else { return };
         let Some(part) = self.of_kind("settings") else { return };
@@ -200,7 +214,8 @@ impl L<'_, '_> {
         for p in custom.iter().take(200) {
             if let Some(x) = self.q.xml(p).ok().filter(|x| x.is("Sources")) {
                 self.doc.sources = ooxml::bibliography::read(&x);
-                self.doc.numbered_citations = x.attr("StyleName").is_some_and(|n| ooxml::bibliography::Style::read(n) == ooxml::bibliography::Style::Ieee);
+                self.doc.numbered_citations = x.attr("StyleName").is_some_and(|n| ooxml::bibliography::Style::read(n) == Some(ooxml::bibliography::Style::Ieee));
+                self.doc.foreign_citations = ooxml::bibliography::foreign_style(x.attr("StyleName"), x.attr("SelectedStyle"));
                 break;
             }
         }
@@ -242,7 +257,7 @@ impl L<'_, '_> {
                         author: c.attr("w:author").unwrap_or("").into(),
                         initials: c.attr("w:initials").unwrap_or("").into(),
                         date: c.attr("w:date").unwrap_or("").trim_end_matches('Z').into(),
-                        blocks: vec![],
+                        ..Default::default()
                     };
                     self.doc.comments.push(k);
                     let i = self.doc.comments.len() - 1;
@@ -251,6 +266,7 @@ impl L<'_, '_> {
                     self.comments.insert(c.attr("w:id").unwrap_or("").to_string(), i);
                 }
                 self.rels = saved_ones;
+                self.threads(&x);
             }
         }
         let core = self.q.relationships("").values().find(|r| r.kind == "core-properties").map(|r| r.target.clone());
@@ -291,6 +307,9 @@ impl L<'_, '_> {
             let pp = e.child("w:pPr").map(para_props_of).unwrap_or_default();
             let list = e.path(&["w:pPr", "w:numPr"]).and_then(|n| {
                 let num = val(n, "w:numId")?;
+                if num == "0" {
+                    return Some((NO_LIST, 0));
+                }
                 let (l, _) = self.nums.get(num)?;
                 Some((*l, val(n, "w:ilvl").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0).min(8)))
             });
@@ -699,12 +718,12 @@ impl L<'_, '_> {
             r.pp = para_props_of(pr);
             if let Some(n) = pr.child("w:numPr") {
                 let level = val(n, "w:ilvl").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0).min(8);
-                if let Some(num) = val(n, "w:numId").filter(|n| *n != "0") {
-                    r.list = self.in_list(num, level);
-                }
-            } else if let Some((l, level)) = r.style.as_deref().and_then(|s| self.doc.style(s)).and_then(|s| s.list) {
-                // Numbering set by the style: it is left in the style.
-                let _ = (l, level);
+                r.list = match val(n, "w:numId") {
+                    Some("0") => Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true }),
+                    Some(num) => self.in_list(num, level),
+                    // The numbering set by the style is left in the style.
+                    None => None,
+                };
             }
             if let Some(m) = pr.child("w:rPr") {
                 r.pc = self.rp_of(m).1;
@@ -1200,7 +1219,8 @@ impl L<'_, '_> {
             }
         }
         let usual = [0., 0., 5.4, 5.4];
-        let fill = margins.iter().any(Option::is_some).then(|| [0, 1, 2, 3].map(|k| margins[k].unwrap_or(usual[k])));
+        // Said also when the file does not: elsewhere the usual is no margin.
+        let fill = Some([0, 1, 2, 3].map(|k| margins[k].unwrap_or(usual[k])));
         if let Some(pr) = pr {
             if let Some(b) = pr.child("w:tblBorders") {
                 for (i, x) in table_borders(b).into_iter().enumerate() {

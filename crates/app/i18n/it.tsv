@@ -95,6 +95,7 @@ Se ha cancelado la conversión para volver a leer el archivo	La conversione è s
 Sin resultados	Nessun risultato
 Sin vista propia	Nessun visualizzatore integrato
 Suelta para abrir	Rilascia per aprire
+Suelta para abrir, o una imagen para insertarla aquí	Rilascia per aprire, o un’immagine per inserirla qui
 Tema claro	Tema chiaro
 Tema oscuro	Tema scuro
 Toda la hoja	Intero foglio
@@ -3588,7 +3589,6 @@ Trama	Tratteggio
 Invertir el orden	Inverti l'ordine
 Ver de cerca lo elegido	Ingrandisci la selezione
 Imagen JPG	Immagine JPG
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument non ha filtri dei dati: il filtro viene salvato, i suoi pulsanti no
 Segmentación de datos…	Filtro dei dati…
 Tipo de gráfico dinámico	Tipo di grafico pivot
 Ese tipo de gráfico no vale para una tabla dinámica	Questo tipo di grafico non è adatto a una tabella pivot
@@ -3801,5 +3801,69 @@ Banda	Banda
 Lateral	Laterale
 Esquina	Angolo
 Noche	Notte
+Límites de las tablas	Delimitazioni delle tabelle
+En toda la tabla	In tutta la tabella
+Las citas siguen como estaban: el estilo «{}» no se puede actualizar	Le citazioni restano com’erano: lo stile «{}» non può essere aggiornato
+Debajo	Sotto
+Encima	Sopra
+Escala de tiempo…	Sequenza temporale…
+Ajustes de la escala de tiempo	Impostazioni della sequenza temporale
+Campos con fechas para filtrar por periodos	Campi con date per filtrare per periodi
+Estilo nuevo con el color	Nuovo stile con il colore
+Estilo propio	Stile personalizzato
+Insertar escala de tiempo	Inserisci sequenza temporale
+La tabla dinámica no tiene ningún campo que solo tenga fechas	La tabella pivot non ha campi che contengano solo date
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument non ha filtri dei dati né sequenze temporali: il filtro viene salvato, i suoi pulsanti no
+Trimestres	Trimestri
+Años	Anni
+Meses	Mesi
+Días	Giorni
 Unidad de las cotas	Unità delle linee di quotatura
 la escala son dos números enteros, como 1 : 100	la scala è fatta di due numeri interi, come 1 : 100
+menú::Hoja	Foglio
+menú::Columnas	Colonne
+menú::Conector	Connettore
+Agrupar y esquema	Raggruppa e struttura
+Asistente de funciones…	Creazione guidata funzione…
+Aumentar la sangría	Aumenta rientro
+Autosuma	Somma automatica
+Conector con flecha	Connettore con freccia
+Diseño de esta página	Layout di questa pagina
+Formato de página…	Stile di pagina…
+Girar y voltear	Ruota o rifletti
+Grupo	Gruppo
+Gráfico	Grafico
+Lista de varios niveles y otros estilos	Elenco a più livelli e altri stili
+Listas	Elenchi
+Línea de cota	Linea di quotatura
+Marca de agua…	Filigrana…
+Mostrar u ocultar	Mostra o nascondi
+Propiedades de celda	Proprietà cella
+Reducir la sangría	Riduci rientro
+Rellenar celdas	Riempi celle
+Seleccionar	Seleziona
+Series con opciones…	Serie con opzioni…
+Tipo de conector	Tipo di connettore
+Insertar tabla	Inserisci tabella
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La formula dipende dalla propria cella (riferimento circolare) e non può essere calcolata
+el nombre de esa plantilla no se puede guardar	il nome di questo modello non può essere salvato
+Todos los documentos abiertos	Tutti i documenti aperti
+Empieza en blanco: no se ha podido usar su plantilla ({})	Documento vuoto: non è stato possibile usare il modello ({})
+En blanco	Vuoto
+Los nuevos empiezan con	I nuovi iniziano con
+es de otra aplicación	è di un'altra applicazione
+A su tamaño	Alla sua dimensione
+Cartel	Poster
+Marcas de corte	Segni di taglio
+Solape	Sovrapposizione
+{} hojas a lo ancho	{} fogli in larghezza
+Palabras añadidas…	Parole aggiunte…
+No has añadido ninguna palabra.	Non hai aggiunto nessuna parola.
+Palabras añadidas	Parole aggiunte
+Quitada: {}	Rimossa: {}
+Quitar la palabra	Rimuovi parola
+Se añaden con el botón derecho sobre una palabra subrayada.	Si aggiungono con il tasto destro su una parola sottolineata.
+Se dan por buenas en todos los idiomas	Accettate in tutte le lingue
+Datos del gráfico	Dati del grafico
+Los datos del gráfico están en la hoja «{}»	I dati del grafico sono nel foglio «{}»
+el gráfico copiado no se entiende	il grafico copiato non è leggibile

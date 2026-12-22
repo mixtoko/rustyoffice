@@ -1,0 +1,20 @@
+[package]
+name="interop"
+version.workspace=true
+edition.workspace=true
+license.workspace=true
+repository.workspace=true
+publish=false
+description="Documents with everything the editors can put in them, saved in every format and checked as other programs would read them (tests only)"
+
+[dependencies]
+document.workspace=true
+equations.workspace=true
+ooxml.workspace=true
+presentation.workspace=true
+render.workspace=true
+spreadsheet.workspace=true
+[dev-dependencies]
+app={path="../app"}
+odf.workspace=true
+testdir.workspace=true

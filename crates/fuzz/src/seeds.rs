@@ -32,6 +32,49 @@ fn types(over: &[(&str, &str)]) -> String {
     s + "</Types>"
 }
 
+/// Photos taken with the camera on its side, with every kind of EXIF data and each way of storing them.
+pub fn pictures() -> Vec<Vec<u8>> {
+    use render::image_write;
+    let px: Vec<u8> = (0..40 * 24 * 3u32).map(|i| (i % 120 * 2 + i / 120 * 3) as u8).collect();
+    let rgb = image::ExtendedColorType::Rgb8;
+    let exif = |o: u8| [&b"II\x2A\0\x08\0\0\0\x02\0\x00\x01\x03\0\x01\0\0\0\x28\0\0\0\x12\x01\x03\0\x01\0\0\0"[..], &[o, 0, 0, 0, 0, 0, 0, 0]].concat();
+    let in_jpeg = |j: Vec<u8>, o: u8| [&j[..2], b"\xFF\xE1\0\x2E", b"Exif\0\0", &exif(o), &j[2..]].concat();
+    // The length of the segment: itself, the mark and the data.
+    assert_eq!(exif(1).len() + 8, 0x2E);
+    let jpeg = image_write::jpeg(&px, 40, 24, rgb, 85).unwrap_or_default();
+    let grey = image_write::jpeg(&px[..40 * 24], 40, 24, image::ExtendedColorType::L8, 85).unwrap_or_default();
+    let mut png = image_write::png(&px, 40, 24, rgb).unwrap_or_default();
+    // Its checksum is right, or the decoder would not go on.
+    let mut c = [&b"eXIf"[..], &exif(8)].concat();
+    let crc = !c.iter().fold(!0u32, |r, b| (0..8).fold(r ^ *b as u32, |r, _| (r >> 1) ^ if r & 1 == 1 { 0xEDB8_8320 } else { 0 }));
+    c.splice(0..0, (exif(8).len() as u32).to_be_bytes());
+    c.extend(crc.to_be_bytes());
+    png.splice(33..33, c);
+    let mut v: Vec<Vec<u8>> = (2..=8).map(|o| in_jpeg(jpeg.clone(), o)).collect();
+    v.extend([in_jpeg(grey, 6), png, include_bytes!("../../render/tests/photo_on_its_side.jpg").to_vec()]);
+    v
+}
+
+/// Copied shapes: some with a picture, and charts with their workbooks.
+pub fn clipboard() -> Vec<Vec<u8>> {
+    use ooxml::chart::{carry, preset};
+    use presentation::edit::{ClippedChart, Editor};
+    let mut v = vec![];
+    for k in 0..preset::COUNT {
+        let g = preset::sample(k, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+        if let Ok((xml, book)) = carry::detached(None, &g, &Default::default()) {
+            v.push(ClippedChart { xml, book, size: (300., 200.), description: Some("x".into()) }.bytes());
+        }
+    }
+    let mut e = Editor::blank();
+    let picture = pictures().swap_remove(0);
+    if let (Ok(a), Ok(b)) = (e.insert_shape(0, 0, [10., 10., 90., 50.]), e.insert_image(0, picture, "jpg", 40, 24)) {
+        let c = e.copy(0, &[(a, [10., 10., 90., 50.]), (b, [0., 0., 40., 24.])]).and_then(|c| e.clip_bytes(0, &c));
+        v.extend(c);
+    }
+    v
+}
+
 /// Metafiles: one with EMF+ records, and an EMF and a WMF with a record of every kind.
 pub fn metafiles() -> Vec<Vec<u8>> {
     // Small numbers mean something wherever they fall: coordinates, counts, objects, places of
@@ -299,6 +342,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(circles());
     v.extend(repeated_rows());
     v.extend(slicers());
+    v.extend(timeline());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
     v
 }
@@ -514,6 +558,26 @@ fn slicers() -> Vec<Vec<u8>> {
     let _ = e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![0, 1] });
     for o in 1..5 {
         let _ = e.choose_slicer(&mut l, 0, o, 1, false);
+    }
+    e.bytes(&l).into_iter().collect()
+}
+
+/// A pivot table filtered by the timeline of its dates, and a slicer with a style of its own.
+fn timeline() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, pivot, slicers::Settings, Of, Range, Target, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let t = [["Zona", "Fecha", "Uds"], ["Sur", "2025-11-05", "3"], ["Norte", "2026-01-31", "1"], ["Sur", "2026-04-01", "4"]];
+    let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
+    let mut d = pivot::Definition::fresh(0, Range { f0: 0, c0: 0, f1: 3, c1: 2 });
+    (d.rows, d.values) = (vec![0], vec![(2, pivot::Function::Sum)]);
+    let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5));
+    let _ = e.insert_timelines(&mut l, 0, 0, &[1]);
+    let _ = e.choose_span(&mut l, 0, 0, Some((46_023, 46_053)), false);
+    let _ = e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![0] });
+    if let Some(s) = l.slicer(0, 1).map(|s| Settings::of(s)) {
+        let _ = e.paint_slicer(&mut l, 0, 1, &s, "Estilo", 0x7030A0);
     }
     e.bytes(&l).into_iter().collect()
 }

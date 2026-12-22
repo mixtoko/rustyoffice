@@ -217,7 +217,12 @@ pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
     let mut e = Styles::basic(Default::default());
     let format = e.add_format("General");
     e.add(Style { format, ..Default::default() });
-    for x in looks {
+    for (i, x) in looks.iter().enumerate() {
+        // Where the large amounts have their thousands grouped, the small ones are of the same
+        // format: what is worked out from them is shown as the rest.
+        let twin = x.grouped().filter(|g| g != x && looks.contains(g));
+        let small = |c: &Cell| c.style as usize != i + 1 || c.kind != Kind::Num || f64::from_bits(c.datum).abs() < 1000.;
+        let x = twin.filter(|_| h.cells.iter().all(small)).unwrap_or(*x);
         let format = e.add_format(&x.code().unwrap_or_default());
         e.add(Style { format, ..Default::default() });
     }

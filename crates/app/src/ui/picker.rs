@@ -702,11 +702,11 @@ mod tests {
         assert_eq!(press(Action::Bold), (false, false, true));
         // From one list to another, and its own button closes it.
         assert_eq!(press(Action::MenuColor(false)), (true, false, true));
-        assert_eq!(press(Action::InsertMenu), (false, true, true));
+        assert_eq!(press(Action::LineSpacingMenu), (false, true, true));
         assert_eq!(press(Action::MenuColor(false)), (true, false, true));
         assert_eq!(press(Action::MenuColor(false)), (false, false, true));
-        assert_eq!(press(Action::InsertMenu), (false, true, true));
-        assert_eq!(press(Action::InsertMenu), (false, false, true));
+        assert_eq!(press(Action::LineSpacingMenu), (false, true, true));
+        assert_eq!(press(Action::LineSpacingMenu), (false, false, true));
     }
     #[test]
     fn any_size_and_color() {

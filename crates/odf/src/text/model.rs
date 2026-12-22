@@ -4,6 +4,7 @@
 //! a single place and the round trip can be checked. Measurements in points; colours as `RRGGBB`.
 //! Tab positions count from the page margin, as in Word.
 use ooxml::light_sort::LightSort as _;
+use std::collections::{HashMap, HashSet};
 pub use super::typography::{DropCap, LineNumbering};
 
 /// Language of a text that is not checked, in an ODT (`w:noProof` in a DOCX).
@@ -232,6 +233,9 @@ pub struct List {
     pub name: Option<String>,
     pub levels: Vec<Level>,
 }
+
+/// The list of what says that it is in none, unlike its style (`numId` 0).
+pub const NO_LIST: usize = usize::MAX;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ListRef {
@@ -684,6 +688,9 @@ pub struct Comment {
     pub initials: String,
     pub date: String,
     pub blocks: Vec<Block>,
+    /// The comment it answers, and whether it is resolved.
+    pub parent: Option<usize>,
+    pub done: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -725,6 +732,8 @@ pub struct Doc {
     /// Bibliographic sources, and whether they are cited by number.
     pub sources: Vec<ooxml::bibliography::Source>,
     pub numbered_citations: bool,
+    /// Name and style sheet of a style of Word that is not written here.
+    pub foreign_citations: Option<(String, String)>,
 }
 /// Data file of the mail merge.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -743,13 +752,66 @@ pub struct HyphenSettings {
     pub no_caps: bool,
 }
 impl Doc {
+    /// The comment that starts the thread of the number `k`, if it is an answer: Word has only
+    /// one level of them.
+    pub fn thread(&self, k: usize) -> Option<usize> {
+        let up = |i: usize| self.comments.get(i)?.parent.filter(|p| *p < self.comments.len());
+        let mut top = up(k)?;
+        for _ in 0..1000 {
+            match up(top) {
+                Some(p) => top = p,
+                None => return (top != k).then_some(top),
+            }
+        }
+        None
+    }
     pub fn warn(&mut self, s: &str) {
         if !self.warnings.iter().any(|a| a == s) {
             self.warnings.push(s.to_string());
         }
     }
+    /// The styles that give a list, their own or that of an ancestor. All at once: looking for each
+    /// one among thousands, for each paragraph, would take minutes.
+    pub fn styles_in_lists(&self) -> HashSet<String> {
+        if self.styles.iter().all(|s| s.list.is_none_or(|l| l.0 == NO_LIST)) {
+            return HashSet::new();
+        }
+        let by_id = self.by_id();
+        let gives = |s: &&&Style| {
+            let mut at = Some(**s);
+            for _ in 0..40 {
+                match at {
+                    Some(x) if x.list.is_none() => at = x.parent.as_deref().and_then(|p| by_id.get(p)).copied(),
+                    _ => break,
+                }
+            }
+            at.and_then(|x| x.list).is_some_and(|l| l.0 != NO_LIST)
+        };
+        by_id.values().filter(gives).map(|s| s.id.clone()).collect()
+    }
     pub fn style(&self, id: &str) -> Option<&Style> {
         self.styles.iter().find(|e| e.id == id)
+    }
+    fn by_id(&self) -> HashMap<&str, &Style> {
+        self.styles.iter().rev().map(|s| (s.id.as_str(), s)).collect()
+    }
+    /// The outline level that each style gives, its own or that of an ancestor.
+    pub fn outlines(&self) -> HashMap<String, u8> {
+        if self.styles.iter().all(|s| s.pp.outline.is_none()) {
+            return HashMap::new();
+        }
+        let by_id = self.by_id();
+        let level = |s: &Style| {
+            let mut at = Some(s);
+            for _ in 0..=32 {
+                match at {
+                    Some(x) if x.pp.outline.is_none() => at = x.parent.as_deref().and_then(|p| by_id.get(p)).copied(),
+                    _ => break,
+                }
+            }
+            at?.pp.outline
+        };
+        by_id.values().filter_map(|s| Some((s.id.clone(), level(s)?))).collect()
     }
     /// Text of all the body paragraphs, to check conversions.
     pub fn texts(&self) -> Vec<String> {

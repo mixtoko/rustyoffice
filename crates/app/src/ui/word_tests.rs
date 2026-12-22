@@ -298,3 +298,35 @@ fn half_typed_cell_is_not_lost() {
     assert_eq!(b.app.quit(), None);
     assert!(b.app.is_editing(), "vuelve a la celda");
 }
+/// 0.4.3 left the wrapped pictures without a prefix that other programs need.
+#[test]
+fn saving_mends_a_damaged_document_that_has_not_changed() {
+    let d = testdir::TempDir::new("mend");
+    let path = d.join("a.docx");
+    let mut e = document::edit::Editor::blank();
+    let s = e.start();
+    e.write((s, s), "I&D", &[]).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+    q.set("word/document.xml", x.replace("I&amp;D", "I&D").into_bytes());
+    std::fs::write(&path, q.write().unwrap()).unwrap();
+    let damaged = std::fs::read(&path).unwrap();
+    let mut b = Bench::new();
+    b.opened(&path);
+    assert_eq!(b.app.tabs[0].warnings, [document::edit::DAMAGED]);
+    // Not without the password, if it asks for one.
+    b.app.tabs[0].modify.locked = true;
+    b.app.make(Action::Save);
+    assert_eq!(b.app.tabs[0].note.as_deref(), Some("No hay cambios que guardar"));
+    assert_eq!(std::fs::read(&path).unwrap(), damaged);
+    b.app.tabs[0].modify.locked = false;
+    b.app.make(Action::Save);
+    assert!(b.app.tabs[0].warnings.is_empty());
+    let saved = std::fs::read(&path).unwrap();
+    testdir::package::check("mended", &saved);
+    assert_eq!(b.app.tabs[0].note.as_deref(), Some("Guardado"));
+    // Once is enough.
+    b.app.make(Action::Save);
+    assert_eq!(b.app.tabs[0].note.as_deref(), Some("No hay cambios que guardar"));
+    assert_eq!(std::fs::read(&path).unwrap(), saved);
+}

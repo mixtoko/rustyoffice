@@ -3,7 +3,7 @@ use ooxml::light_sort::LightSort as _;
 use super::dom::{self, E, H};
 use super::indents::{Indents, To};
 use super::model::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 mod shapes;
 pub(super) use shapes::{each, remap};
@@ -13,6 +13,19 @@ use shapes::is_shape;
 const MAX_REPEATED: usize = 1024;
 /// Cells in the whole document.
 const MAX_CELLS: usize = 400_000;
+
+/// The names of the comments that say where they end.
+fn ends<'a>(roots: impl Iterator<Item = &'a E>) -> HashSet<&'a str> {
+    let mut v: Vec<&E> = roots.collect();
+    let mut o = HashSet::new();
+    while let Some(x) = v.pop() {
+        if x.is("office:annotation-end") {
+            o.extend(x.attr("office:name"));
+        }
+        v.extend(x.elems());
+    }
+    o
+}
 
 pub fn read(b: &[u8]) -> Result<Doc, String> {
     let plain = {
@@ -62,6 +75,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     compatibility(&mut l.doc, &settings);
     l.page_zero = page_zero(&content);
     l.template = template;
+    l.doc.foreign_citations = foreign_citations(&settings);
     l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
     l.read_all(&styles)?;
     if macros {
@@ -76,11 +90,26 @@ fn absolute_tabs(settings: &[u8]) -> bool {
     setting(settings, "TabsRelativeToIndent") == Some(false)
 }
 
+/// Our own item of the settings: name and style sheet of the style of the citations.
+pub(super) const FOREIGN_CITATIONS: &str = "CitationStyleName";
+
 /// A yes or no item of the settings.
 fn setting(settings: &[u8], name: &str) -> Option<bool> {
+    item(settings, name)?.trim().parse().ok()
+}
+/// An item of the settings, as it is written.
+fn item(settings: &[u8], name: &str) -> Option<String> {
     let s = String::from_utf8_lossy(settings);
     let i = s.find(&format!("\"{name}\""))?;
-    s[i..].split('<').next()?.rsplit('>').next()?.trim().parse().ok()
+    Some(s[i..].split('<').next()?.rsplit('>').next()?.to_string())
+}
+/// The style of Word the citations were written with, if it is not one of ours.
+fn foreign_citations(settings: &[u8]) -> Option<(String, String)> {
+    let x = item(settings, FOREIGN_CITATIONS)?;
+    let x = ooxml::xml::Node::read(format!("<x>{x}</x>").as_bytes()).ok()?.text;
+    let (name, sheet) = x.split_once('|').unwrap_or((&x, ""));
+    let short = |s: &str| s.chars().take(200).collect::<String>();
+    ooxml::bibliography::foreign_style(Some(&short(name)), Some(&short(sheet)))
 }
 
 fn compatibility(d: &mut Doc, settings: &[u8]) {
@@ -104,6 +133,8 @@ struct Reader<'a> {
     open_marks: Vec<bool>,
     absolute_tabs: bool,
     indents: Option<Indents>,
+    /// The styles that give a list.
+    in_lists: HashSet<String>,
     /// `style:page-number="0"` is page 0: before ODF 1.3 it meant that there was no number.
     page_zero: bool,
     /// A template opens as a new document: LibreOffice gives its fixed dates and times the
@@ -133,6 +164,10 @@ struct Reader<'a> {
     media: HashMap<String, usize>,
     charts: crate::chart::Budget,
     comments: HashMap<String, usize>,
+    /// The names of the comments that say where they end, and the ones of the comments answered.
+    ended: Option<HashSet<&'a str>>,
+    answered: Vec<(usize, &'a str)>,
+    comment_names: HashMap<&'a str, usize>,
     changes: HashMap<String, &'a E>,
     next_change: usize,
     /// Frames anchored to the page, waiting for a paragraph.
@@ -205,6 +240,7 @@ impl<'a> Reader<'a> {
         let mut l = Reader {
             absolute_tabs: false,
             indents: None,
+            in_lists: HashSet::new(),
             page_zero: false,
             template: false,
             open_marks: vec![],
@@ -229,6 +265,9 @@ impl<'a> Reader<'a> {
             media: HashMap::new(),
             charts: Default::default(),
             comments: HashMap::new(),
+            ended: None,
+            answered: vec![],
+            comment_names: HashMap::new(),
             changes: HashMap::new(),
             next_change: 1,
             loose: vec![],
@@ -320,6 +359,9 @@ impl<'a> Reader<'a> {
             let ins = std::mem::take(&mut self.loose);
             self.set(vec![Block::P(Paragraph { ins, ..Default::default() })]);
         }
+        for (i, n) in std::mem::take(&mut self.answered) {
+            self.doc.comments[i].parent = self.comment_names.get(n).copied().filter(|p| *p != i);
+        }
         self.doc.sections = std::mem::take(&mut self.sections);
         super::typography::settle_hyphenation(&mut self.doc);
         if !super::named_sections::any_visible(self.doc.sections.iter().flat_map(|s| &s.blocks)) {
@@ -398,6 +440,8 @@ impl<'a> Reader<'a> {
                     self.list_idx(l).map(|i| (i, own.unwrap_or(1).clamp(1, 9) - 1))
                 }
                 (None, Some(n), Some(o)) => Some((o, n.min(9) - 1)),
+                // Without the list of its parent, if that one has any.
+                _ if e.attr("style:list-style-name") == Some("") => Some((NO_LIST, 0)),
                 _ => None,
             };
             let name = e.attr("style:display-name").map(String::from).unwrap_or_else(|| decode(&id));
@@ -411,6 +455,12 @@ impl<'a> Reader<'a> {
                 pc,
                 list,
             });
+        }
+        self.in_lists = self.doc.styles_in_lists();
+        for s in self.doc.styles.iter_mut().filter(|s| s.list.is_some_and(|l| l.0 == NO_LIST)) {
+            if !s.parent.as_ref().is_some_and(|p| self.in_lists.contains(p)) {
+                s.list = None;
+            }
         }
         let indents = Indents::new(&self.doc, To::Word);
         let mut styles: Vec<PropP> = self.doc.styles.iter().map(|s| indents.style(&self.doc, s)).collect();
@@ -511,7 +561,7 @@ impl<'a> Reader<'a> {
             c.highlight = Some("transparent".into());
         }
         c.small_caps = a("fo:font-variant").map(|v| v == "small-caps");
-        c.caps = a("fo:text-transform").map(|v| v == "uppercase");
+        c.caps = a("fo:text-transform").map(|v| v == "uppercase").or((c.small_caps == Some(true)).then_some(false));
         c.hidden = a("text:display").map(|v| v == "none");
         c.kern = a("style:letter-kerning").map(|v| v == "true");
         c.char_spacing = a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s) });
@@ -1120,6 +1170,11 @@ impl<'a> Reader<'a> {
                 }
             }
         }
+        // Without the list of its style: said with an empty name, or in a heading.
+        let off = auto.and_then(|a| a.attr("style:list-style-name")).is_some_and(str::is_empty) || e.is("text:h") && e.attr("text:is-list-header") == Some("true");
+        if list.is_none() && off && style.as_ref().is_some_and(|s| self.in_lists.contains(s)) {
+            list = Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true });
+        }
         if e.is("text:h") {
             let n = e.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 9);
             let from_style = style.as_deref().and_then(|s| self.doc.style(s)).and_then(|s| s.pp.outline);
@@ -1285,10 +1340,18 @@ impl<'a> Reader<'a> {
                 for y in x.elems().filter(|y| y.is("text:p") || y.is("text:list") || y.is("text:h")) {
                     b.extend(self.block(y));
                 }
-                self.doc.comments.push(Comment { author, initials, date, blocks: b });
+                self.doc.comments.push(Comment { author, initials, date, blocks: b, parent: None, done: x.attr("loext:resolved") == Some("true") });
                 let i = self.doc.comments.len() - 1;
                 o.push(Ins::CommentStart(i));
-                match x.attr("office:name") {
+                if let Some(p) = x.attr("loext:parent-name") {
+                    self.answered.push((i, p));
+                }
+                if let Some(n) = x.attr("office:name") {
+                    self.comment_names.entry(n).or_insert(i);
+                }
+                // LibreOffice names also the ones that are at a point and never end.
+                let roots = std::iter::once(self.content).chain(self.master_pages.iter().copied());
+                match x.attr("office:name").filter(|n| self.ended.get_or_insert_with(|| ends(roots)).contains(n)) {
                     Some(n) => {
                         self.comments.insert(n.to_string(), i);
                     }

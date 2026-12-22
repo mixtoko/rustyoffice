@@ -43,10 +43,13 @@ pub(super) fn suggestion(p: &Tab) -> (String, Option<PathBuf>) {
 impl App {
     pub fn new_workbook(&mut self) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Libro {}", n))).unwrap_or(1);
+        self.begin(crate::templates::Kind::Calc, trf!("Libro {}", n), App::blank_workbook);
+    }
+    fn blank_workbook(&mut self, title: String) {
         let mut q = crate::templates::blank_workbook(&crate::settings::current());
         let l = Workbook::from_package(&mut q, &mut |_| {});
         let (Ok(l), Ok(e)) = (l, Editor::from_package(q)) else { return };
-        self.add_tab(trf!("Libro {}", n), View::Sheet(Box::new(SheetView::fresh(l))));
+        self.add_tab(title, View::Sheet(Box::new(SheetView::fresh(l))));
         if let Some(p) = self.tabs.last_mut() {
             p.editor = Some(e);
         }
@@ -110,11 +113,11 @@ impl App {
         if crate::formats::read_only(&p.path) {
             return self.save_as();
         }
-        if !p.is_modified() {
+        if !p.is_modified() && !self.damaged() {
             self.notify("No hay cambios que guardar");
             return self.after();
         }
-        let path = p.path.clone();
+        let path = self.tabs.get(self.current)?.path.clone();
         if self.changed_outside(Action::Overwrite, Action::SaveAs) {
             return None;
         }
@@ -160,6 +163,15 @@ impl App {
             *name = Path::new(&*name).with_extension(ext).to_string_lossy().into_owned();
         }
         r
+    }
+    /// A DOCX that other programs do not open, written so by an earlier version: saving it mends it.
+    fn damaged(&mut self) -> bool {
+        let docx = |p: &Path| p.extension().is_some_and(|e| ["docx", "docm", "dotx", "dotm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+        // One that asks for a password to be changed is not written over without it.
+        if !self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Word(_)) && !p.is_loading && !p.modify.locked && docx(&p.path)) || !self.load_editing() {
+            return false;
+        }
+        if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) { v.mend() } else { false }
     }
     /// Before writing over the file of the current tab: if it is not the one that was read, asks,
     /// and the answers go on with what was being done. `true`: asked, nothing to do yet.
@@ -241,7 +253,8 @@ impl App {
         self.write_to(path)
     }
     /// Save As for the command line: the open document to `path`, in the format of its extension.
-    pub fn convert_to(&mut self, path: &Path) -> Result<(), String> {
+    /// Returns what that format could not take.
+    pub fn convert_to(&mut self, path: &Path) -> Result<Vec<String>, String> {
         let Some(p) = self.tabs.first() else { return Err(String::new()) };
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let (custom, valid) = own_formats(p);
@@ -254,7 +267,7 @@ impl App {
         self.save_to(id, path.to_path_buf());
         let p = &self.tabs[0];
         match stamp(path) {
-            after if after.is_some() && (after != before || p.path == path) => Ok(()),
+            after if after.is_some() && (after != before || p.path == path) => Ok(std::mem::take(&mut self.shared.files.lost)),
             _ => Err(p.note.clone().unwrap_or_default()),
         }
     }
@@ -337,6 +350,7 @@ impl App {
             Ok(true)
         })();
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        self.shared.files.lost.clone_from(&lost);
         match r {
             Ok(true) if copying => {
                 p.note = Some(trf!("Copia guardada en {}", name));
@@ -357,6 +371,7 @@ impl App {
                 p.path = path;
                 p.title = name;
                 super::impress::names::tell(p);
+                p.warnings.retain(|a| a != document::edit::DAMAGED);
                 p.mark_saved();
                 let id = p.id;
                 self.forget_copy(id);

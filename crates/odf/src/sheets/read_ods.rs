@@ -277,6 +277,8 @@ struct Col {
     width: Option<f64>,
     hidden: bool,
     xf: u32,
+    level: u32,
+    folded: bool,
 }
 
 #[derive(Default)]
@@ -292,6 +294,8 @@ struct Sheet {
     keys: String,
     permissions: Option<Node>,
     cols: Vec<Col>,
+    /// The outline of the rows and of the columns.
+    outline: (super::outline::Reading, super::outline::Reading),
     /// The rows, without the copies of those that repeat.
     data: String,
     repeats: Vec<repeats::Repeat>,
@@ -463,6 +467,9 @@ struct RowFormat {
     fixed: bool,
     hidden: bool,
     xf: Option<u32>,
+    /// Of the outline: its level, and that the group before it is folded.
+    level: u32,
+    folded: bool,
 }
 
 /// State while a sheet is being read.
@@ -1271,7 +1278,15 @@ impl Ods {
                     b"table-row" => self.row(l, &mut h, &mut st)?,
                     b"table-header-rows" => stack.push((b'F', st.row)),
                     b"table-header-columns" => stack.push((b'C', h.cols.last().map_or(0, |c| c.end))),
-                    b"table-column-group" | b"table-columns" | b"table-row-group" | b"table-rows" => stack.push((b'g', 0)),
+                    b"table-columns" | b"table-rows" => stack.push((b'g', 0)),
+                    b"table-row-group" => {
+                        h.outline.0.open(l.attr_bool(b"table:display") == Some(b"false"));
+                        stack.push((b'r', 0));
+                    }
+                    b"table-column-group" => {
+                        h.outline.1.open(l.attr_bool(b"table:display") == Some(b"false"));
+                        stack.push((b'k', 0));
+                    }
                     b"shapes" => {
                         let t = mixed_node(l)?;
                         for m in t.children.iter().filter(|m| !m.is("#")) {
@@ -1300,11 +1315,20 @@ impl Ods {
                             h.header.1 = Some((begin, end - 1));
                         }
                     }
+                    Some((b'r', _)) => h.outline.0.close(),
+                    Some((b'k', _)) => h.outline.1.close(),
                     _ => {}
                 },
                 Ev::End => return Err(corrupt("XML incompleto")),
                 Ev::Text => {}
             }
+        }
+        if h.outline.0.folded && st.row < MAX_ROWS {
+            st.pending_items.push((st.row, 1, RowFormat { folded: true, ..Default::default() }));
+        }
+        let end = h.cols.last().map_or(0, |c| c.end);
+        if h.outline.1.folded && end < MAX_COLS {
+            h.cols.push(Col { begin: end, end: end + 1, folded: true, ..Default::default() });
         }
         self.flush_pending(&mut h, &mut st, true);
         if !st.val.is_empty() {
@@ -1362,7 +1386,15 @@ impl Ods {
         }
         let width = props.and_then(|p| p.attr("column-width")).and_then(points);
         let xf = default.map_or(0, |d| self.xf(&d));
-        h.cols.push(Col { begin, end, width, hidden, xf });
+        let level = h.outline.1.level();
+        let mut begin = begin;
+        if std::mem::take(&mut h.outline.1.folded) {
+            h.cols.push(Col { begin, end: begin + 1, width, hidden, xf, level, folded: true });
+            begin += 1;
+        }
+        if begin < end {
+            h.cols.push(Col { begin, end, width, hidden, xf, level, folded: false });
+        }
     }
 
     fn column_xf(h: &Sheet, c: u32) -> u32 {
@@ -1381,7 +1413,7 @@ impl Ods {
                 _ => {}
             }
         }
-        let mut fmt = RowFormat::default();
+        let mut fmt = RowFormat { level: h.outline.0.level(), folded: std::mem::take(&mut h.outline.0.folded), ..Default::default() };
         if let Some(p) = style.and_then(|e| self.style("table-row", &e)).and_then(|n| n.child("table-row-properties")) {
             fmt.height = p.attr("row-height").and_then(points).filter(|a| *a >= 0. && *a < 1600.);
             fmt.fixed = p.attr("use-optimal-row-height") == Some("false");
@@ -1552,8 +1584,14 @@ impl Ods {
         }
         let height = fmt.height.unwrap_or(default_row_height);
         if st.n == 0 {
-            if fmt != RowFormat::default() {
-                st.pending_items.push((st.row, rep, fmt));
+            // Only the first one is next to the folded group.
+            let first = fmt.folded as u32;
+            if first > 0 {
+                st.pending_items.push((st.row, 1, fmt));
+            }
+            let fmt = RowFormat { folded: false, ..fmt };
+            if fmt != RowFormat::default() && rep > first {
+                st.pending_items.push((st.row + first, rep - first, fmt));
             }
         } else {
             self.flush_pending(h, st, false);
@@ -1565,9 +1603,10 @@ impl Ods {
             if left < rep {
                 self.warning("La hoja es demasiado grande: faltan filas.");
             }
-            let tail = if left > repeats::MANY || left > 1 && st.n >= repeats::WIDE { Self::copy(h, st, fmt) } else { None };
+            let after = RowFormat { folded: false, ..fmt };
+            let tail = if left > repeats::MANY || left > 1 && st.n >= repeats::WIDE { Self::copy(h, st, after) } else { None };
             for k in 0..if tail.is_some() { 1 } else { left } {
-                Self::write_row(h, st, st.row + k, fmt);
+                Self::write_row(h, st, st.row + k, if k == 0 { fmt } else { after });
             }
             if let Some(tail) = tail {
                 h.repeats.push(repeats::Repeat { at: h.data.len(), first: st.row + 1, n: left - 1, tail });
@@ -1659,6 +1698,7 @@ impl Ods {
         if fmt.hidden {
             o.push_str(" hidden=\"1\"");
         }
+        super::outline::attributes(o, fmt.level, fmt.folded);
     }
 
     fn write_row(h: &mut Sheet, st: &ReadState, f: u32, fmt: RowFormat) {
@@ -2534,6 +2574,11 @@ impl Ods {
         if h.default_height.is_some() {
             o.push_str(" customHeight=\"1\"");
         }
+        for (n, m) in [("outlineLevelRow", h.outline.0.max), ("outlineLevelCol", h.outline.1.max)] {
+            if m > 0 {
+                o.push_str(&format!(" {n}=\"{m}\""));
+            }
+        }
         o.push_str(&format!(" defaultColWidth=\"{}\"/>", short(excel_width(2.258 * 72. / 2.54))));
         // Columns: consecutive runs with the same width, style and visibility are merged.
         let mut cols = String::new();
@@ -2541,11 +2586,11 @@ impl Ods {
         while i < h.cols.len() {
             let a = &h.cols[i];
             let mut j = i;
-            while j + 1 < h.cols.len() && h.cols[j + 1].width == a.width && h.cols[j + 1].hidden == a.hidden && h.cols[j + 1].xf == a.xf {
+            while j + 1 < h.cols.len() && h.cols[j + 1].width == a.width && h.cols[j + 1].hidden == a.hidden && h.cols[j + 1].xf == a.xf && h.cols[j + 1].level == a.level && !a.folded && !h.cols[j + 1].folded {
                 j += 1;
             }
             let end = h.cols[j].end;
-            if a.width.is_some() || a.hidden || a.xf != 0 {
+            if a.width.is_some() || a.hidden || a.xf != 0 || a.level > 0 || a.folded {
                 cols.push_str(&format!("<col min=\"{}\" max=\"{}\"", a.begin + 1, end));
                 let w = a.width.unwrap_or(2.258 * 72. / 2.54);
                 cols.push_str(&format!(" width=\"{}\" customWidth=\"1\"", short(excel_width(w))));
@@ -2555,6 +2600,7 @@ impl Ods {
                 if a.hidden {
                     cols.push_str(" hidden=\"1\"");
                 }
+                super::outline::attributes(&mut cols, a.level, a.folded);
                 cols.push_str("/>");
             }
             i = j + 1;

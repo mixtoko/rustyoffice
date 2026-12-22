@@ -1,14 +1,16 @@
 //! Copied shapes as bytes, to paste them still editable in another window or program instance
 //! (RustyDraw to RustyImpress and back): the shapes' XML with its namespaces, and the pictures
-//! and media they use carried inside. What cannot travel (charts, diagrams, embedded objects)
-//! is left out with the shapes that use it. The bytes come from another process: limits apply.
+//! and media they use carried inside, and the charts with their workbooks. What cannot travel
+//! (diagrams, embedded objects) is left out with the shapes that use it. The bytes come from another process: limits apply.
 use super::*;
-use ooxml::tree::Tree;
+use ooxml::chart::{carry, parts};
+use ooxml::tree::{escape, Tree};
 
 const MAGIC: &[u8] = b"RUSTYOFFICE-SHAPES\x01";
 const MAX_TOTAL: usize = 64 << 20;
 const MAX_RECORDS: usize = 4096;
 const MAX_THEME: usize = 4 << 20;
+const MAX_CHARTS: usize = 200;
 /// Relationships whose target travels with the shapes.
 const CARRIED: [&str; 4] = ["image", "media", "video", "audio"];
 /// Extensions a carried part may have, with the content type it is saved with: neither comes
@@ -54,6 +56,79 @@ fn find(b: &[u8], kind: u8) -> Option<&[u8]> {
         r = &r[5 + len..];
     }
     None
+}
+
+/// A chart as a record: the id of its relationship, its part and its workbook.
+fn chart_record(o: &mut Vec<u8>, id: &str, xml: &[u8], book: &[u8]) {
+    let mut b = id.as_bytes().to_vec();
+    b.push(0);
+    b.extend((xml.len() as u32).to_le_bytes());
+    b.extend_from_slice(xml);
+    b.extend_from_slice(book);
+    record(o, 6, &b);
+}
+fn read_chart(b: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
+    let n = b.iter().position(|c| *c == 0)?;
+    let r = &b[n + 1..];
+    let len = u32::from_le_bytes(r.get(..4)?.try_into().ok()?) as usize;
+    let xml = r.get(4..4usize.checked_add(len)?)?;
+    Some((&b[..n], xml, &r[4 + len..]))
+}
+
+/// A chart alone, copied in any of the programs.
+pub struct ClippedChart {
+    /// What `ooxml::chart::carry` makes of them has to be used, not these.
+    pub xml: Vec<u8>,
+    pub book: Vec<u8>,
+    /// In points.
+    pub size: (f32, f32),
+    pub description: Option<String>,
+}
+impl ClippedChart {
+    /// As copied shapes, to paste it with them. It goes to the middle of the slide.
+    pub fn bytes(&self) -> Vec<u8> {
+        let (cx, cy) = (emu(self.size.0), emu(self.size.1));
+        let descr = self.description.as_ref().map(|d| format!(" descr=\"{}\"", escape(d))).unwrap_or_default();
+        let x = format!(
+            "<clip xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:a=\"{A}\" xmlns:r=\"{RNS}\" prefixes=\"p a r\" centred=\"1\"><p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"2\" name=\"Gráfico\"{descr}/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></p:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">{}</a:graphicData></a:graphic></p:graphicFrame></clip>",
+            parts::reference("rId1")
+        );
+        let mut o = MAGIC.to_vec();
+        record(&mut o, 1, x.as_bytes());
+        chart_record(&mut o, "rId1", &self.xml, &self.book);
+        o
+    }
+    /// If that is all there is in some copied shapes.
+    pub fn read(b: &[u8]) -> Option<ClippedChart> {
+        if b.len() > MAX_TOTAL {
+            return None;
+        }
+        let (id, xml, book) = read_chart(find(b, 6)?)?;
+        let t = Tree::read(find(b, 1)?).ok()?;
+        let mut all = t.root.elems().filter(|e| !e.is("extLst"));
+        let f = all.next().filter(|f| f.is("graphicFrame"))?;
+        if all.next().is_some() || f.child("graphic")?.child("graphicData")?.child("chart")?.attr("id")?.as_bytes() != id {
+            return None;
+        }
+        let ext = f.child("xfrm")?.child("ext")?;
+        let side = |k: &str| ext.attr(k).and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).map(|v| (v / 12700.).clamp(20., 4000.));
+        let description = f.child("nvGraphicFramePr").and_then(|n| n.child("cNvPr")).and_then(|c| c.attr("descr")).filter(|d| !d.is_empty() && d.len() < 4096);
+        Some(ClippedChart { xml: xml.to_vec(), book: book.to_vec(), size: (side("cx")?, side("cy")?), description })
+    }
+}
+/// Leaves the frame in the middle of a slide, whole in it. In points.
+fn centre(f: &mut Elem, (w, h): (f32, f32)) {
+    let Some(x) = f.child_mut("xfrm") else { return };
+    let side = |x: &Elem, k: &str| x.child("ext").and_then(|e| e.attr(k)).and_then(|v| v.parse::<f32>().ok()).filter(|v| *v > 0. && v.is_finite()).map(|v| v / 12700.);
+    let (Some(cx), Some(cy)) = (side(x, "cx"), side(x, "cy")) else { return };
+    let k = (w * 0.9 / cx).min(h * 0.9 / cy).min(1.);
+    let (cx, cy) = (cx * k, cy * k);
+    for (n, a, b) in [("off", ("x", (w - cx) / 2.), ("y", (h - cy) / 2.)), ("ext", ("cx", cx), ("cy", cy))] {
+        if let Some(e) = x.child_mut(n) {
+            e.set_attr(a.0, &emu(a.1).to_string());
+            e.set_attr(b.0, &emu(b.1).to_string());
+        }
+    }
 }
 
 /// Renames element and attribute prefixes inside the tags of some XML.
@@ -132,7 +207,19 @@ impl Editor {
         record(&mut o, 1, x.as_bytes());
         record(&mut o, 2, c.text.as_bytes());
         self.q.refresh();
+        let mut charts = vec![];
+        for s in &c.shapes {
+            s.walk(&mut |e| if e.is("chart") { charts.extend(e.attr("id")) });
+        }
         for (id, rel) in &c.rels {
+            if rel.kind == "chart" && !rel.external && charts.contains(id) {
+                if let Some((xml, book)) = self.copy_chart(i, &rel.target) {
+                    chart_record(&mut o, id, &xml, &book);
+                }
+                if o.len() > MAX_TOTAL {
+                    return Err("son demasiados datos para copiar".into());
+                }
+            }
             let carried = !rel.external && CARRIED.contains(&rel.kind.as_str());
             if !rel.external && !carried {
                 continue;
@@ -161,6 +248,16 @@ impl Editor {
         }
         Ok(o)
     }
+    /// A chart to take it somewhere else: its part and its workbook, made now if it has none.
+    fn copy_chart(&mut self, i: usize, part: &str) -> Option<(Vec<u8>, Vec<u8>)> {
+        let xml = self.q.part(part).ok()?;
+        if let Some(b) = parts::book_of(&mut self.q, part) {
+            return Some((xml, b));
+        }
+        let theme = self.chart_theme(i, &mut render::Fonts::default()).ok()?;
+        let g = parts::chart_of(&mut self.q, part, &theme)?;
+        carry::detached(Some(&xml), &g, &theme).ok()
+    }
     /// Theme of a slide, and the attributes of the colour map of its master.
     fn theme_and_map(&mut self, i: usize) -> Option<(Vec<u8>, String)> {
         // With what was changed in them.
@@ -175,6 +272,9 @@ impl Editor {
     /// Copied shapes (by `clip_bytes`) as a drawing with nothing else, with the colours and fonts
     /// they had. An error if any of them cannot go.
     pub fn clip_as_drawing(b: &[u8]) -> R<Vec<u8>> {
+        if find(b, 6).is_some() {
+            return Err("las formas copiadas usan algo que no se puede pegar aquí".into());
+        }
         let mut q = template::drawing();
         let master = "ppt/slideMasters/slideMaster1.xml";
         if let Some(theme) = find(b, 4) {
@@ -212,7 +312,7 @@ impl Editor {
         if b.len() > MAX_TOTAL {
             return Err(bad());
         }
-        let (mut xml, mut text, mut rels) = (None, String::new(), vec![]);
+        let (mut xml, mut text, mut rels, mut charts) = (None, String::new(), vec![], vec![]);
         let mut n = 0;
         while !r.is_empty() {
             n += 1;
@@ -233,10 +333,13 @@ impl Editor {
                     let data = f.next().unwrap_or_default().to_vec();
                     rels.push((id, kind, target, external == "1", ctype, data));
                 }
+                6 => charts.extend(read_chart(body).map(|c| (String::from_utf8_lossy(c.0).into_owned(), c.1, c.2))),
                 _ => {}
             }
         }
-        let xml = xml.ok_or_else(bad)?;
+        let mut xml = xml.ok_or_else(bad)?;
+        // They cannot be in a file: others would not open it.
+        xml.retain(|c| c >= ' ' || matches!(c, '\t' | '\n' | '\r'));
         // The prefixes here may not be the ones there.
         let root = &self.xml(i)?.0.root;
         let here = [root.prefix().to_string(), root.namespace(A).unwrap_or_else(|| "a".into()), root.namespace(RNS).unwrap_or_else(|| "r".into())];
@@ -245,7 +348,7 @@ impl Editor {
             return Err(bad());
         }
         let map: Vec<(String, String)> = there.iter().cloned().zip(here.iter().cloned()).collect();
-        let mut t = Tree::read(rename_prefixes(&xml, &map).as_bytes()).map_err(|_| bad())?;
+        let mut t = Tree::read(rename_prefixes(&xml, &map).as_bytes()).ok().filter(Tree::is_well_formed).ok_or_else(bad)?;
         let rp = &here[2];
         // Pictures and media become parts of this presentation.
         let mut relationships = Relationships::new();
@@ -268,6 +371,18 @@ impl Editor {
             self.q.set(&part, data);
             self.added.push((part.clone(), ctype.to_string()));
             relationships.insert(id, ooxml::Relationship { kind, target: part, external: false });
+        }
+        if !charts.is_empty() {
+            let theme = self.chart_theme(i, &mut render::Fonts::default())?;
+            for (id, xml, book) in charts.into_iter().take(MAX_CHARTS) {
+                let Some((xml, _, book)) = carry::received(xml, book, &theme) else { continue };
+                let target = self.put_carried(xml, book)?;
+                relationships.insert(id, ooxml::Relationship { kind: "chart".into(), target, external: false });
+            }
+            if t.root.attr("centred").as_deref() == Some("1") {
+                let page = self.size_of(i);
+                t.root.elems_mut().for_each(|f| centre(f, page));
+            }
         }
         // Links to slides of the other presentation lead nowhere here.
         let attr = format!("{rp}:id");
@@ -319,6 +434,28 @@ mod tests {
         e.delete_shapes(0, &[r]).unwrap();
         let id = e.paste(0, &clip).unwrap()[0];
         assert_eq!(place(&mut e, 0, id), [100., 100., 200., 100.]);
+    }
+    /// Pasted, it could not be saved any more: what was read again was not the same.
+    #[test]
+    fn what_is_not_well_formed_is_not_pasted() {
+        let mut e = Editor::blank();
+        let r = e.insert_shape(0, 0, [100., 100., 200., 100.]).unwrap();
+        let c = e.copy(0, &[(r, [100., 100., 200., 100.])]).unwrap();
+        let clip = e.clip_bytes(0, &c).unwrap();
+        let xml = std::str::from_utf8(find(&clip, 1).unwrap()).unwrap();
+        let with = |a: &str, b: &str| {
+            assert!(xml.contains(a), "{a}");
+            let mut o = MAGIC.to_vec();
+            record(&mut o, 1, xml.replacen(a, b, 1).as_bytes());
+            o
+        };
+        for (a, b) in [("cNvSpPr", "cNvS\"p\"r"), (" name=\"", "m name=\""), (" name=\"", " a=\"\"name=\""), (" name=\"", " name=\"\" name=\"")] {
+            assert!(e.paste_bytes(0, &with(a, b)).is_err(), "{b}");
+        }
+        // A control character in some text goes, and the rest stays.
+        assert_eq!(e.paste_bytes(0, &with(" name=\"", " name=\"\u{1}")).unwrap().len(), 1);
+        let slide = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+        assert!(!slide.contains('\u{1}'), "{slide}");
     }
     #[test]
     fn shapes_and_their_pictures_travel_to_another_presentation() {

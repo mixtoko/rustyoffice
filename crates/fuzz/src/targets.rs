@@ -22,6 +22,10 @@ pub enum Target {
     Binary,
     /// WMF, EMF and EMF+ pictures, played to commands and painted.
     Metafile,
+    /// Photos and other pictures as they are put in a document: EXIF orientation, turned upright.
+    Picture,
+    /// Shapes and charts copied in another window.
+    Clipboard,
     /// The charts of ODS, ODT and ODP and of their Office counterparts, converted there and back.
     Odf,
     /// Plain text, Markdown and web pages, read as documents and written back.
@@ -35,7 +39,7 @@ pub enum Target {
     Typing,
 }
 
-pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf, Target::Pdf, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
+pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Pdf, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -47,6 +51,8 @@ impl Target {
             Target::Docx => "docx",
             Target::Binary => "binary",
             Target::Metafile => "metafile",
+            Target::Picture => "picture",
+            Target::Clipboard => "clipboard",
             Target::Odf => "odf",
             Target::Plain => "plain",
             Target::Pdf => "pdf",
@@ -77,6 +83,8 @@ impl Target {
             Target::Docx => seeds::docx(),
             Target::Binary => seeds::binary(),
             Target::Metafile => seeds::metafiles(),
+            Target::Picture => seeds::pictures(),
+            Target::Clipboard => seeds::clipboard(),
             Target::Odf => seeds::charts(),
             Target::Plain => seeds::plain(),
             Target::Pdf => seeds::pdf(),
@@ -327,7 +335,7 @@ impl Target {
                 "textButtonPour",
                 "val -99999999999",
             ],
-            Target::Binary | Target::Metafile => &[],
+            Target::Binary | Target::Metafile | Target::Picture | Target::Clipboard => &[],
             Target::Pdf => &[
                 " 0 R", " 99999 0 R", " obj ", "endobj", "stream\n", "\nendstream", "xref\n0 1\n0000000000 65535 f \n", "trailer", "startxref\n0\n", "/Prev 0",
                 "<<", ">>", "[", "]", "(", ")", "<", ">", "\\", "/Length 0", "/Length -1", "/Length 99999999", "/Filter/FlateDecode", "/Filter/LZWDecode",
@@ -494,6 +502,8 @@ impl Runner {
             Target::Docx => self.docx(b),
             Target::Binary => self.binary(b),
             Target::Metafile => self.metafile(b),
+            Target::Picture => picture(b),
+            Target::Clipboard => self.clipboard(b),
             Target::Odf => odf(b),
             Target::Plain => plain(b),
             Target::Pdf => self.pdf(b),
@@ -503,6 +513,22 @@ impl Runner {
         }
     }
 
+    /// Shapes and charts copied by another program: on a slide, in a sheet and as a drawing.
+    fn clipboard(&mut self, b: &[u8]) -> bool {
+        use presentation::edit::{ClippedChart, Editor};
+        let mut e = Editor::blank();
+        let ok = e.paste_bytes(0, b).is_ok();
+        if ok {
+            let b = e.bytes().expect("what was pasted is saved");
+            let mut q = ooxml::Package::from_bytes(b).expect("and it is a package");
+            let _ = presentation::read(&mut q, &mut self.fonts, &mut |_| {}).expect("that is read");
+        }
+        let _ = Editor::clip_as_drawing(b);
+        if let Some(c) = ClippedChart::read(b) {
+            chart_everywhere(&c);
+        }
+        ok
+    }
     fn svg(&mut self, b: &[u8]) -> bool {
         // As a picture of a document.
         self.metafile(b);
@@ -696,6 +722,40 @@ fn signatures(b: &[u8]) -> bool {
     }
 }
 
+/// The chart that arrived, in a sheet and in a document.
+fn chart_everywhere(c: &presentation::edit::ClippedChart) {
+    let mut q = spreadsheet::blank::template("A");
+    let Ok(mut l) = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}) else { return };
+    let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) else { return };
+    let _ = e.copy_of_chart(&mut l, 0, (0, 0), (100., 100.), &c.xml, None);
+    if e.paste_chart(&mut l, 0, (0, 0), (100., 100.), &c.xml, "Data", c.description.as_deref()).is_ok() {
+        let b = e.bytes(&l).expect("a workbook with a pasted chart is saved");
+        let m = spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(b).expect("and it is a package"), &mut |_| {}).expect("that is read");
+        assert_eq!(m.sheets.len(), 2, "with the sheet of its data");
+    }
+}
+
+/// What inserting a picture does with it, and then drawing it.
+fn picture(b: &[u8]) -> bool {
+    use render::{image_read, orientation};
+    let Some((w, h)) = image_read::dimensions(b) else { return false };
+    let _ = image_read::color_type(b);
+    if w as u64 * h as u64 > render::canvas::MAX_PIXELS {
+        return true;
+    }
+    let o = orientation::of(b);
+    let r = orientation::upright(b.to_vec());
+    if r != b {
+        assert_eq!(orientation::of(&r), 1, "it would be turned again");
+        let size = image_read::dimensions(&r).expect("a turned picture is read");
+        assert_eq!(size, if o > 4 { (h, w) } else { (w, h) });
+        assert!(image_read::decode(&r).is_some(), "a turned picture is decoded");
+    } else {
+        let _ = image_read::decode(b);
+    }
+    true
+}
+
 fn encryption(b: &[u8]) -> bool {
     use encryption::{legacy, odf, office};
     let mut ok = false;
@@ -812,6 +872,13 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
             let _ = e.choose_slicer(&mut l, i, *o, 0, false);
             let _ = e.choose_slicer(&mut l, i, *o, 1, true);
             let _ = e.clear_slicer(&mut l, i, *o);
+            for level in spreadsheet::timelines::LEVELS {
+                let _ = e.time_level(&mut l, i, *o, level);
+                let steps = l.slicer(i, *o).map(|s| s.periods().0).unwrap_or_default();
+                if let Some(p) = steps.get(steps.len() / 2) {
+                    let _ = e.choose_span(&mut l, i, *o, Some(p.span), level == spreadsheet::timelines::Level::Days);
+                }
+            }
         }
         let _ = e.insert(&mut l, i, spreadsheet::edit::Axis2::Columns, 1, -1);
         let _ = e.bytes(&l);

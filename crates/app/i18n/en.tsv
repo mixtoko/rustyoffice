@@ -97,6 +97,7 @@ Se ha cancelado la conversión para volver a leer el archivo	The conversion was 
 Sin resultados	No results
 Sin vista propia	No built-in viewer
 Suelta para abrir	Drop to open
+Suelta para abrir, o una imagen para insertarla aquí	Drop to open, or a picture to insert it here
 Tema claro	Light Theme
 Tema oscuro	Dark Theme
 Toda la hoja	Entire sheet
@@ -3588,7 +3589,6 @@ Trama	Hatching
 Invertir el orden	Reverse Order
 Ver de cerca lo elegido	Zoom to Selection
 Imagen JPG	JPG image
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument has no slicers: the filter is saved, its buttons are not
 Segmentación de datos…	Slicer…
 Tipo de gráfico dinámico	Pivot chart type
 Ese tipo de gráfico no vale para una tabla dinámica	That chart type cannot be used with a pivot table
@@ -3801,5 +3801,69 @@ Banda	Band
 Lateral	Sidebar
 Esquina	Corner
 Noche	Night
+Límites de las tablas	Table boundaries
+En toda la tabla	In the whole table
+Las citas siguen como estaban: el estilo «{}» no se puede actualizar	The citations stay as they were: the style “{}” cannot be updated
+Debajo	Below
+Encima	Above
+Escala de tiempo…	Timeline…
+Ajustes de la escala de tiempo	Timeline Settings
+Campos con fechas para filtrar por periodos	Date fields to filter by periods
+Estilo nuevo con el color	New style with the color
+Estilo propio	Custom style
+Insertar escala de tiempo	Insert Timeline
+La tabla dinámica no tiene ningún campo que solo tenga fechas	The pivot table has no field with only dates
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument has no slicers or timelines: the filter is saved, its buttons are not
+Trimestres	Quarters
+Años	Years
+Meses	Months
+Días	Days
 Unidad de las cotas	Unit of Dimension Lines
 la escala son dos números enteros, como 1 : 100	the scale is two whole numbers, such as 1 : 100
+menú::Hoja	Sheet
+menú::Columnas	Columns
+menú::Conector	Connector
+Agrupar y esquema	Group and Outline
+Asistente de funciones…	Function Wizard…
+Aumentar la sangría	Increase Indent
+Autosuma	AutoSum
+Conector con flecha	Connector with Arrow
+Diseño de esta página	Layout of This Page
+Formato de página…	Page Style…
+Girar y voltear	Rotate or Flip
+Grupo	Group
+Gráfico	Chart
+Lista de varios niveles y otros estilos	Multilevel List and Other Styles
+Listas	Lists
+Línea de cota	Dimension Line
+Marca de agua…	Watermark…
+Mostrar u ocultar	Show or Hide
+Propiedades de celda	Cell Properties
+Reducir la sangría	Decrease Indent
+Rellenar celdas	Fill Cells
+Seleccionar	Select
+Series con opciones…	Series with Options…
+Tipo de conector	Connector Type
+Insertar tabla	Insert Table
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	The formula depends on its own cell (circular reference) and cannot be calculated
+el nombre de esa plantilla no se puede guardar	the name of that template cannot be saved
+Todos los documentos abiertos	All open documents
+Empieza en blanco: no se ha podido usar su plantilla ({})	Started blank: its template could not be used ({})
+En blanco	Blank
+Los nuevos empiezan con	New ones start with
+es de otra aplicación	it belongs to another application
+A su tamaño	At its own size
+Cartel	Poster
+Marcas de corte	Crop marks
+Solape	Overlap
+{} hojas a lo ancho	{} sheets across
+Palabras añadidas…	Added Words…
+No has añadido ninguna palabra.	You have not added any words.
+Palabras añadidas	Added Words
+Quitada: {}	Removed: {}
+Quitar la palabra	Remove Word
+Se añaden con el botón derecho sobre una palabra subrayada.	Right-click an underlined word to add it.
+Se dan por buenas en todos los idiomas	Accepted in every language
+Datos del gráfico	Chart data
+Los datos del gráfico están en la hoja «{}»	The data of the chart is in the sheet “{}”
+el gráfico copiado no se entiende	the copied chart cannot be read

@@ -7,6 +7,8 @@ use super::model::*;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write;
 
+const INDEX_LINK: &str = " text:style-name=\"Index_20_Link\" text:visited-style-name=\"Index_20_Link\"";
+
 mod shapes;
 
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
@@ -96,6 +98,11 @@ impl Pool {
 
 struct OdtWriter<'a> {
     d: &'a Doc,
+    /// The styles that give a list, and the outline level of those that give one.
+    in_lists: HashSet<String>,
+    outlines: HashMap<String, u8>,
+    /// What each paragraph style numbers, apart from the outline.
+    style_lists: HashMap<String, ListRef>,
     names: HashMap<String, String>,
     fonts: BTreeSet<String>,
     /// Sequences used (captions), declared at the start of the text.
@@ -128,7 +135,6 @@ struct OdtWriter<'a> {
     /// Whether each of the sections open is hidden, and the page that waits for what can be seen.
     hidden: Vec<bool>,
     page_after: Option<(String, Option<u32>)>,
-    next_comment: u32,
     /// Page that the next paragraph or table must start, and its first number.
     master_page: Option<(String, Option<u32>)>,
     /// Page or column break left at the end of a paragraph.
@@ -170,6 +176,9 @@ fn settings(d: &Doc) -> String {
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let mut e = OdtWriter {
         d,
+        in_lists: d.styles_in_lists(),
+        outlines: d.outlines(),
+        style_lists: HashMap::new(),
         names: HashMap::new(),
         fonts: BTreeSet::new(),
         sequences: BTreeSet::new(),
@@ -197,7 +206,6 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         section_counts: HashMap::new(),
         hidden: vec![],
         page_after: None,
-        next_comment: 1,
         master_page: None,
         brk: None,
         master_pages: vec![],
@@ -212,6 +220,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     e.assign_names();
     e.standard = d.styles.iter().find(|s| e.name(&s.id) == "Standard").map(|s| s.id.clone());
     e.find_outline();
+    e.find_style_lists();
     // Pages first: their headers use the automatic styles of styles.xml.
     let mut pages = String::new();
     let mut master_pages = String::new();
@@ -273,6 +282,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     open.iter().for_each(|_| e.close_section(&mut body));
     let mut common_styles = e.common();
+    if body.contains(INDEX_LINK) && !common_styles.contains("style:name=\"Index_20_Link\"") {
+        common_styles.push_str("<style:style style:name=\"Index_20_Link\" style:display-name=\"Index Link\" style:family=\"text\"/>");
+    }
     if d.numbered_citations {
         common_styles.push_str(super::references::NUMBERED);
     }
@@ -301,9 +313,13 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     meta.push_str("</office:meta></office:document-meta>");
     let protect = if d.forms_only { "<config:config-item config:name=\"ProtectForm\" config:type=\"boolean\">true</config:config-item>" } else { "" };
+    // LibreOffice passes over it; opened here again, the citations are still left as they are.
+    let cited = d.foreign_citations.as_ref().filter(|_| !d.sources.is_empty()).map_or(String::new(), |f| {
+        format!("<config:config-item config:name=\"{}\" config:type=\"string\">{}</config:config-item>", super::odt_read::FOREIGN_CITATIONS, xml_escape(&format!("{}|{}", f.0.replace('|', " "), f.1)))
+    });
     let settings = format!(
         "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">{}</config:config-item-set></office:settings></office:document-settings>",
-        settings(d) + protect
+        settings(d) + protect + &cited
     );
     let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>");
     let mut parts: Vec<(String, Vec<u8>)> = vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec())];
@@ -381,7 +397,7 @@ impl OdtWriter<'_> {
     fn find_outline(&mut self) {
         let mut candidates = None;
         for s in &self.d.styles {
-            if let (Some(n), Some((l, k))) = (s.pp.outline, s.list) {
+            if let (Some(n), Some((l, k))) = (s.pp.outline, s.list.filter(|l| l.0 != NO_LIST)) {
                 if k + 1 == n && candidates.is_none_or(|c| c == l) {
                     candidates = Some(l);
                 } else {
@@ -400,12 +416,38 @@ impl OdtWriter<'_> {
         };
         self.outline = candidates.filter(|l| apart(*l));
     }
+    /// The lists that the paragraph styles give, their own or that of an ancestor, except the outline.
+    /// ODF wants those paragraphs inside a list too: without it LibreOffice does not number them.
+    fn find_style_lists(&mut self) {
+        let by_id: HashMap<&str, &Style> = self.d.styles.iter().rev().filter(|s| s.kind == StyleKind::Paragraph).map(|s| (s.id.as_str(), s)).collect();
+        for s in by_id.values() {
+            let (mut at, mut depth) = (Some(*s), 0);
+            while let Some(x) = at.filter(|x| x.list.is_none() && depth < 40) {
+                at = x.parent.as_deref().and_then(|p| by_id.get(p)).copied();
+                depth += 1;
+            }
+            if let Some((list, level)) = at.and_then(|x| x.list).filter(|l| l.0 < self.d.lists.len() && Some(l.0) != self.outline) {
+                self.style_lists.insert(s.id.clone(), ListRef { list, instance: u32::MAX - list as u32, level, restart: None, unnumbered: false });
+            }
+        }
+        if self.style_lists.is_empty() {
+            return;
+        }
+        // They go on with the count of the paragraphs that are in the list by themselves.
+        let mut own: HashMap<usize, u32> = HashMap::new();
+        for s in &self.d.sections {
+            super::references::each_paragraph(&s.blocks, &mut |p| {
+                if let Some(l) = &p.list {
+                    own.entry(l.list).or_insert(l.instance);
+                }
+            });
+        }
+        for l in self.style_lists.values_mut() {
+            l.instance = own.get(&l.list).copied().unwrap_or(l.instance);
+        }
+    }
     fn pool(&mut self) -> &mut Pool {
         if self.in_styles { &mut self.autos_s } else { &mut self.autos_c }
-    }
-    fn outline_of(&self, style: Option<&str>, depth: usize) -> Option<u8> {
-        let s = self.d.style(style?)?;
-        s.pp.outline.or_else(|| if depth < 32 { self.outline_of(s.parent.as_deref(), depth + 1) } else { None })
     }
 
     // ---------- Properties ----------
@@ -512,7 +554,8 @@ impl OdtWriter<'_> {
         if let Some(v) = c.small_caps {
             let _ = write!(o, " fo:font-variant=\"{}\"", if v { "small-caps" } else { "normal" });
         }
-        if let Some(v) = c.caps {
+        // LibreOffice keeps both in one property and the last one wins: no capitals would undo the small ones.
+        if let Some(v) = c.caps.filter(|v| *v || c.small_caps != Some(true)) {
             let _ = write!(o, " fo:text-transform=\"{}\"", if v { "uppercase" } else { "none" });
         }
         if c.hidden == Some(true) {
@@ -676,6 +719,9 @@ impl OdtWriter<'_> {
             }
             if let Some(n) = s.pp.outline.filter(|n| (1..=10).contains(n)) {
                 let _ = write!(o, " style:default-outline-level=\"{n}\"");
+            }
+            if s.list.is_some_and(|l| l.0 == NO_LIST) {
+                o.push_str(" style:list-style-name=\"\"");
             }
             if let Some((l, k)) = s.list.filter(|(l, _)| Some(*l) != self.outline && *l < self.lists.len()) {
                 let _ = write!(o, " style:list-style-name=\"{}\"", xml_escape(&self.lists[l]));
@@ -899,8 +945,12 @@ impl OdtWriter<'_> {
             }
         };
         for b in bs {
+            let of_style = match b {
+                Block::P(p) if p.list.is_none() => p.style.as_deref().or(self.standard.as_deref()).and_then(|s| self.style_lists.get(s)).cloned(),
+                _ => None,
+            };
             let en = match b {
-                Block::P(p) => p.list.as_ref().filter(|l| l.list < self.d.lists.len()),
+                Block::P(p) => p.list.as_ref().or(of_style.as_ref()).filter(|l| l.list < self.d.lists.len()),
                 _ => None,
             };
             let Some(l) = en else {
@@ -982,7 +1032,8 @@ impl OdtWriter<'_> {
     }
 
     fn single_para(&mut self, p: &Paragraph, pp: &PropP, ins: &[Ins], o: &mut String, column: bool) {
-        let style = p.style.as_deref().map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
+        // A style that is not there (that of our comments, in a document without one) is the normal one, as in Word.
+        let style = p.style.as_deref().filter(|s| self.names.contains_key(*s)).map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
         let master_page = self.master_page.take();
         let empty = !ins.iter().any(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Field { .. }));
         // A column break takes the place of the page break: the attribute can only appear once.
@@ -997,10 +1048,14 @@ impl OdtWriter<'_> {
             a.push_str(" fo:break-before=\"column\"");
         }
         let tp = if empty { self.text_props(&p.pc) } else { String::new() } + super::typography::odt_hyphens(pp);
-        let name = if a.is_empty() && h.is_empty() && tp.is_empty() && master_page.is_none() {
+        let off = p.list.as_ref().is_some_and(|l| l.list == NO_LIST) && p.style.as_ref().is_some_and(|s| self.in_lists.contains(s));
+        let name = if a.is_empty() && h.is_empty() && tp.is_empty() && master_page.is_none() && !off {
             style.clone()
         } else {
-            let mp = master_page.as_ref().map(|m| format!(" style:master-page-name=\"{}\"", xml_escape(&m.0))).unwrap_or_default();
+            let mut mp = master_page.as_ref().map(|m| format!(" style:master-page-name=\"{}\"", xml_escape(&m.0))).unwrap_or_default();
+            if off {
+                mp.push_str(" style:list-style-name=\"\"");
+            }
             let mut c = String::new();
             if !a.is_empty() || !h.is_empty() {
                 let _ = write!(c, "<style:paragraph-properties{a}>{h}</style:paragraph-properties>");
@@ -1010,10 +1065,10 @@ impl OdtWriter<'_> {
             }
             self.pool().set("paragraph", "P", Some(&style), &mp, &c)
         };
-        let outline = pp.outline.or_else(|| self.outline_of(p.style.as_deref(), 0)).filter(|n| (1..=10).contains(n));
+        let outline = pp.outline.or_else(|| p.style.as_ref().and_then(|s| self.outlines.get(s)).copied()).filter(|n| (1..=10).contains(n));
         match outline {
             Some(n) => {
-                let _ = write!(o, "<text:h text:style-name=\"{}\" text:outline-level=\"{n}\">", xml_escape(&name));
+                let _ = write!(o, "<text:h text:style-name=\"{}\" text:outline-level=\"{n}\"{}>", xml_escape(&name), if p.list.as_ref().is_some_and(|l| l.list == NO_LIST) { " text:is-list-header=\"true\"" } else { "" });
             }
             None => {
                 let _ = write!(o, "<text:p text:style-name=\"{}\">", xml_escape(&name));
@@ -1043,7 +1098,7 @@ impl OdtWriter<'_> {
         }
     }
     fn text_style_name(&mut self, style: Option<&str>, pc: &PropC) -> Option<String> {
-        let parent = style.map(|s| self.name(s));
+        let parent = style.filter(|s| self.names.contains_key(*s)).map(|s| self.name(s));
         if pc.empty() {
             return parent;
         }
@@ -1176,7 +1231,9 @@ impl OdtWriter<'_> {
                 Ins::LinkStart(d) => {
                     open.close(o, "</text:a>");
                     open.add("</text:a>");
-                    let _ = write!(o, "<text:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(d));
+                    // The entries of an index, which LibreOffice would paint blue.
+                    let entry = if d.starts_with("#_Toc") { INDEX_LINK } else { "" };
+                    let _ = write!(o, "<text:a xlink:type=\"simple\" xlink:href=\"{}\"{entry}>", xml_escape(d));
                 }
                 Ins::LinkEnd => {
                     open.close(o, "</text:a>");
@@ -1272,13 +1329,15 @@ impl OdtWriter<'_> {
                 Ins::CommentStart(k) => {
                     let Some(c) = self.d.comments.get(*k) else { continue };
                     let point = matches!(ins.get(i), Some(Ins::CommentEnd(m)) if m == k);
-                    let name = format!("__Annotation__{}", self.next_comment);
-                    self.next_comment += 1;
+                    let name = format!("__Annotation__{}", k + 1);
+                    let _ = write!(o, "<office:annotation office:name=\"{name}\"");
+                    if let Some(p) = self.d.thread(*k) {
+                        let _ = write!(o, " loext:parent-name=\"__Annotation__{}\"", p + 1);
+                    }
+                    o.push_str(if c.done { " loext:resolved=\"true\">" } else { ">" });
                     if point {
                         i += 1;
-                        o.push_str("<office:annotation>");
                     } else {
-                        let _ = write!(o, "<office:annotation office:name=\"{name}\">");
                         self.open_comments.insert(*k, name);
                     }
                     let _ = write!(o, "<dc:creator>{}</dc:creator>", xml_escape(&c.author));

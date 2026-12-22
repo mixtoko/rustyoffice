@@ -3,6 +3,7 @@ use super::imposition::{self, Comments, Content, Source, Topic};
 use crate::sheet_view::pages::SheetPages;
 use super::sheets::{Sheets, Side};
 use super::outline::Outline;
+use super::poster::Poster;
 use super::printer::{Sides, Submission, Printers, Paper, Programs, Tray};
 use super::paper::{Target, Choice, Done, Marks, Origin, Job, Sent};
 use super::*;
@@ -43,6 +44,10 @@ enum Row {
     Fit,
     Tray,
     PerSheet,
+    /// A page on several sheets, to glue them.
+    Poster,
+    /// What the sheets of a poster repeat, and its marks.
+    Overlap,
     Images,
     Resolution,
     Bookmarks,
@@ -91,6 +96,8 @@ pub(super) enum Press {
     /// Row and step (printer or copies).
     Step(u8, i8),
     Interleaved,
+    /// The marks to cut a poster.
+    Marks,
     Accept,
     Visor,
     Cancel,
@@ -166,6 +173,7 @@ pub(super) struct Dialog {
     natural: bool,
     paper: Paper,
     per_sheet: u8,
+    poster: Option<Poster>,
     quality: usize,
     dpi: u32,
     bookmarks: bool,
@@ -284,6 +292,10 @@ impl Kept {
 }
 const RESOLUTIONS: [u32; 5] = [600, 300, 200, 150, 75];
 const PER_SHEET: [u8; 6] = [1, 2, 4, 6, 9, 16];
+/// Sheets across of the widest poster.
+const WIDEST: u8 = 8;
+/// What its sheets repeat, in millimetres.
+const OVERLAPS: [u8; 4] = [0, 5, 10, 15];
 const CONTENTS: [Content; 9] = [Content::Pages, Content::Notes, Content::Booklet(1), Content::Booklet(2), Content::Booklet(3), Content::Booklet(4), Content::Booklet(6), Content::Booklet(9), Content::Outline];
 
 impl Dialog {
@@ -326,7 +338,7 @@ impl Dialog {
     }
     /// These have too many options, or too long, to be all in sight.
     fn drops(f: Row) -> bool {
-        matches!(f, Row::Content | Row::Sides | Row::Fit | Row::Tray | Row::Comments | Row::Images)
+        matches!(f, Row::Content | Row::Sides | Row::Fit | Row::Tray | Row::Comments | Row::Images | Row::Poster)
     }
     fn field(&mut self, k: u8) -> Option<&mut TextField> {
         match k {
@@ -435,6 +447,12 @@ impl Dialog {
                 v.push("Folleto".into());
                 (v, if self.brochure { PER_SHEET.len() } else { PER_SHEET.iter().position(|n| *n == self.per_sheet).unwrap_or(0) })
             }
+            Row::Poster => {
+                let mut v = vec![crate::lang::tr("No").to_string(), crate::lang::tr("A su tamaño").to_string()];
+                v.extend((2..=WIDEST).map(|n| trf!("{} hojas a lo ancho", n)));
+                (v, self.poster.map_or(0, |p| if p.wide == 0 { 1 } else { p.wide as usize }))
+            }
+            Row::Overlap => (OVERLAPS.iter().map(|n| format!("{n} mm")).collect(), self.poster.and_then(|p| OVERLAPS.iter().position(|n| *n == p.overlap)).unwrap_or(0)),
             Row::Images => (QUALITIES.iter().map(|c| c.map_or("Sin pérdidas".into(), |q| format!("JPEG {q} %"))).collect(), self.quality),
             Row::Resolution => (RESOLUTIONS.iter().map(|d| trf!("{} ppp", d)).collect(), RESOLUTIONS.iter().position(|d| *d == self.dpi).unwrap_or(1)),
             _ => return None,
@@ -467,11 +485,27 @@ impl Dialog {
                 let was = self.brochure;
                 self.brochure = i == PER_SHEET.len();
                 self.per_sheet = PER_SHEET.get(i).copied().unwrap_or(1);
+                if i > 0 {
+                    self.set_poster(None);
+                }
                 // A brochure is folded: both sides, turned by the short edge.
                 if self.brochure && !was {
                     (self.faces, self.by_hand) = (Sides::ShortEdge, None);
                 } else if was && !self.brochure {
                     self.faces = Sides::OneCell;
+                }
+            }
+            Row::Poster => {
+                let was = self.poster.unwrap_or(Poster { wide: 0, overlap: 10, marks: true });
+                self.set_poster(i.checked_sub(1).map(|n| Poster { wide: if n == 0 { 0 } else { n as u8 + 1 }, ..was }));
+                if i > 0 {
+                    // One piece per sheet, on one side.
+                    (self.per_sheet, self.brochure, self.faces, self.by_hand) = (1, false, Sides::OneCell, None);
+                }
+            }
+            Row::Overlap => {
+                if let Some(p) = &mut self.poster {
+                    p.overlap = OVERLAPS[i];
                 }
             }
             Row::Images => self.quality = i,
@@ -506,6 +540,18 @@ impl Dialog {
             rows.retain(|f| *f != Row::Tray);
             if let Some(i) = rows.iter().position(|f| *f == Row::Paper).filter(|_| !self.trays.is_empty()) {
                 rows.insert(i + 1, Row::Tray);
+            }
+        }
+        self.focus = self.rows.iter().position(|f| *f == row).unwrap_or(0);
+    }
+    /// The row of the overlap is only there with a poster.
+    fn set_poster(&mut self, p: Option<Poster>) {
+        self.poster = p;
+        let row = self.row();
+        for rows in self.panes.iter_mut().map(|p| &mut p.1).chain([&mut self.rows]) {
+            rows.retain(|f| *f != Row::Overlap);
+            if let Some(i) = rows.iter().position(|f| *f == Row::Poster).filter(|_| p.is_some()) {
+                rows.insert(i + 1, Row::Overlap);
             }
         }
         self.focus = self.rows.iter().position(|f| *f == row).unwrap_or(0);
@@ -596,6 +642,7 @@ impl Dialog {
             reverse: self.reverse,
             duplex: self.faces != Sides::OneCell,
             only: self.by_hand,
+            poster: self.poster,
         }
     }
     /// Rebuilds what the preview shows after an option changes.
@@ -610,8 +657,9 @@ impl Dialog {
         match self.selected() {
             Ok(_) if self.mode == Mode::Pdf => {}
             Ok(selected) => {
-                let source = Source::new(font, self.notes.clone(), self.notes_page.clone(), &self.topics, selected, self.content, self.comments, &mut Fonts::default());
+                let mut source = Source::new(font, self.notes.clone(), self.notes_page.clone(), &self.topics, selected, self.content, self.comments, &mut Fonts::default());
                 let sheets = self.paper_layout();
+                source.for_paper(&sheets);
                 let sides = sheets.sides(source.count());
                 self.plan = Some(Arc::new(Plan { generation: self.generation, source, sheets, sides, grey: self.grey }));
             }
@@ -689,6 +737,8 @@ fn tag(d: &Dialog, f: Row) -> &'static str {
         Row::Fit => "Escala",
         Row::Tray => "Bandeja",
         Row::PerSheet => "Por hoja",
+        Row::Poster => "Cartel",
+        Row::Overlap => "Solape",
         Row::Images => "Imágenes",
         Row::Resolution => "Resolución",
         Row::Subset => "Incluir",
@@ -766,7 +816,12 @@ impl App {
             if class == Class::Sheet {
                 rows.push(Row::Fit);
             }
-            rows.extend([Row::PerSheet, Row::Grey, Row::Reverse]);
+            rows.push(Row::PerSheet);
+            // The cells of a sheet are shared out by themselves.
+            if class != Class::Sheet {
+                rows.push(Row::Poster);
+            }
+            rows.extend([Row::Grey, Row::Reverse]);
             vec![("", rows)]
         } else {
             if class == Class::Sheet {
@@ -833,6 +888,7 @@ impl App {
             natural,
             paper: first_line.map_or(Paper::A4, |(w, h)| Paper::from_size(w, h)),
             per_sheet: 1,
+            poster: None,
             quality: kept.quality,
             dpi: kept.dpi,
             bookmarks: kept.bookmarks,
@@ -1110,6 +1166,12 @@ impl App {
                 }
             }
             Press::Interleaved => d.interleaved = !d.interleaved,
+            Press::Marks => {
+                if let Some(p) = &mut d.poster {
+                    p.marks = !p.marks;
+                }
+                d.redo();
+            }
             Press::Accept => return self.accept_print(false),
             Press::Visor => return self.accept_print(true),
         }
@@ -1307,6 +1369,7 @@ impl App {
                 match (row, k, text) {
                     (Row::Printer | Row::Copies, _, _) if step != 0 => return self.click_print(Press::Step(i, step as i8)),
                     (Row::Copies, Key::Char(' '), _) => d.interleaved = !d.interleaved,
+                    (Row::Overlap, Key::Char(' '), _) => return self.click_print(Press::Marks),
                     (Row::Copies, _, Some(t)) if t.len() == 1 && t.as_bytes()[0].is_ascii_digit() => {
                         let c = (t.as_bytes()[0] - b'0') as u32;
                         d.copies = if d.typed_copies { (d.copies * 10 + c).min(999) } else { c }.max(1);
@@ -1422,6 +1485,12 @@ impl App {
                 let mut xx = ox;
                 for (j, s) in v.iter().enumerate() {
                     xx += self.pill(o, s, xx, oy, j == sel, focus, Action::PrintDialog(Press::Choice(row, j as u8)), t) + 4.;
+                }
+                if let (Row::Overlap, Some(p)) = (f, d.poster) {
+                    xx += 10.;
+                    self.paint_check(o, [xx, oy + 5., 14., 14.], p.marks, t);
+                    let w = self.label(o, "Marcas de corte", xx + 20., oy + 12., 13., t.text, false);
+                    self.areas.push(([xx - 4., oy, w + 28., 24.], Action::PrintDialog(Press::Marks)));
                 }
                 if f == Row::Pages {
                     // The range field, right of the last option.

@@ -198,6 +198,9 @@ impl App {
             }
             if !same {
                 self.grow_columns(&[Range::single(f, col)]);
+                if text.starts_with('=') && self.sheet_view().is_some_and(|v| v.workbook.is_circular(c.sheet, f, col)) {
+                    self.notify("La fórmula depende de su propia celda (referencia circular) y no se puede calcular");
+                }
             }
         }
         self.mark();

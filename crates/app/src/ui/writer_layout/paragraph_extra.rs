@@ -44,9 +44,12 @@ impl App {
         if let Err(e) = self.prepare_word() {
             return self.notify(e);
         }
-        let mut fields = vec![("Etiqueta", Value::Choose(0, CAPTION_LABELS.iter().map(|s| s.to_string()).collect()))];
+        // The caption of a table goes above it: a long one ends some pages further on.
+        let in_table = !index && self.vw_layout().is_some_and(|v| v.current_selection().zip(v.editor()).is_some_and(|(s, e)| e.in_table(s.1.p)));
+        let mut fields = vec![("Etiqueta", Value::Choose(in_table as usize, CAPTION_LABELS.iter().map(|s| s.to_string()).collect()))];
         if !index {
             fields.push(("Texto", Value::Text(TextField::new(""))));
+            fields.push(("Posición", Value::Choose(in_table as usize, vec!["Debajo".into(), "Encima".into()])));
         }
         let tab = self.layout_tab();
         let mut d = Dialog::new(if index { "Índice de ilustraciones" } else { "Leyenda" }, Target::Legend(index), fields, tab);
@@ -58,7 +61,8 @@ impl App {
         let tag = crate::lang::tr(CAPTION_LABELS[d.selected(0).min(CAPTION_LABELS.len() - 1)]).to_string();
         if !index {
             let text = d.text(1);
-            self.edit_word(|e, s| e.insert_caption(s, &tag, &text));
+            let above = d.selected(2) == 1;
+            self.edit_word(|e, s| if above { e.insert_caption_above(s, &tag, &text) } else { e.insert_caption(s, &tag, &text) });
             return Ok(());
         }
         let title = crate::lang::tr("Índice de ilustraciones").to_string();

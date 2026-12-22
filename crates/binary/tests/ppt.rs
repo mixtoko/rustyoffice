@@ -58,7 +58,7 @@ const OBJECTS: &[u8] = include_bytes!("fixtures/objects.ppt");
 #[test]
 fn tables_objects_gradients_and_transitions() {
     let c = binary::ppt::to_pptx(OBJECTS).expect("se traduce");
-    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    assert_eq!(c.warnings, ["los objetos incrustados se convierten en imágenes"]);
     let mut q = Package::from_bytes(c.bytes.clone()).unwrap();
     let p = presentation::read(&mut q, &mut render::Fonts::default(), &mut |_| {}).expect("presentacion lo lee");
     let t = p.pages[0].text();

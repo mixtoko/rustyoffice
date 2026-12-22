@@ -92,6 +92,7 @@ Se ha cancelado la conversión para volver a leer el archivo	Anulowano konwersj�
 Sin resultados	Brak wyników
 Sin vista propia	Brak własnego podglądu
 Suelta para abrir	Upuść, aby otworzyć
+Suelta para abrir, o una imagen para insertarla aquí	Upuść, aby otworzyć, lub obraz, aby wstawić go tutaj
 Tema claro	Jasny motyw
 Tema oscuro	Ciemny motyw
 Toda la hoja	Cały arkusz
@@ -3524,7 +3525,6 @@ Trama	Kreskowanie
 Invertir el orden	Odwróć kolejność
 Ver de cerca lo elegido	Powiększ zaznaczenie
 Imagen JPG	Obraz JPG
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument nie obsługuje fragmentatorów: filtr zostanie zapisany, a jego przyciski nie
 Segmentación de datos…	Fragmentator…
 Tipo de gráfico dinámico	Typ wykresu przestawnego
 Ese tipo de gráfico no vale para una tabla dinámica	Tego typu wykresu nie można użyć z tabelą przestawną
@@ -3737,5 +3737,69 @@ Banda	Pas
 Lateral	Bok
 Esquina	Narożnik
 Noche	Noc
+Límites de las tablas	Granice tabel
+En toda la tabla	W całej tabeli
+Las citas siguen como estaban: el estilo «{}» no se puede actualizar	Cytaty pozostają bez zmian: stylu „{}” nie można zaktualizować
+Debajo	Poniżej
+Encima	Powyżej
+Escala de tiempo…	Oś czasu…
+Ajustes de la escala de tiempo	Ustawienia osi czasu
+Campos con fechas para filtrar por periodos	Pola z datami do filtrowania według okresów
+Estilo nuevo con el color	Nowy styl z kolorem
+Estilo propio	Własny styl
+Insertar escala de tiempo	Wstaw oś czasu
+La tabla dinámica no tiene ningún campo que solo tenga fechas	Tabela przestawna nie ma pola zawierającego tylko daty
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument nie ma fragmentatorów ani osi czasu: filtr jest zapisywany, jego przyciski nie
+Trimestres	Kwartały
+Años	Lata
+Meses	Miesiące
+Días	Dni
 Unidad de las cotas	Jednostka linii wymiarowych
 la escala son dos números enteros, como 1 : 100	skala to dwie liczby całkowite, na przykład 1 : 100
+menú::Hoja	Arkusz
+menú::Columnas	Kolumny
+menú::Conector	Łącznik
+Agrupar y esquema	Grupowanie i konspekt
+Asistente de funciones…	Kreator funkcji…
+Aumentar la sangría	Zwiększ wcięcie
+Autosuma	Autosuma
+Conector con flecha	Łącznik ze strzałką
+Diseño de esta página	Układ tej strony
+Formato de página…	Format strony…
+Girar y voltear	Obróć lub odbij
+Grupo	Grupa
+Gráfico	Wykres
+Lista de varios niveles y otros estilos	Lista wielopoziomowa i inne style
+Listas	Listy
+Línea de cota	Linia wymiarowa
+Marca de agua…	Znak wodny…
+Mostrar u ocultar	Pokaż lub ukryj
+Propiedades de celda	Właściwości komórki
+Reducir la sangría	Zmniejsz wcięcie
+Rellenar celdas	Wypełnij komórki
+Seleccionar	Zaznacz
+Series con opciones…	Serie z opcjami…
+Tipo de conector	Typ łącznika
+Insertar tabla	Wstaw tabelę
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formuła zależy od własnej komórki (odwołanie cykliczne) i nie można jej obliczyć
+el nombre de esa plantilla no se puede guardar	nazwy tego szablonu nie można zapisać
+Todos los documentos abiertos	Wszystkie otwarte dokumenty
+Empieza en blanco: no se ha podido usar su plantilla ({})	Pusty dokument: nie udało się użyć szablonu ({})
+En blanco	Pusty
+Los nuevos empiezan con	Nowe zaczynają się od
+es de otra aplicación	należy do innej aplikacji
+A su tamaño	W rozmiarze oryginału
+Cartel	Plakat
+Marcas de corte	Znaczniki cięcia
+Solape	Zakładka
+{} hojas a lo ancho	Arkuszy na szerokość: {}
+Palabras añadidas…	Dodane słowa…
+No has añadido ninguna palabra.	Nie dodano żadnych słów.
+Palabras añadidas	Dodane słowa
+Quitada: {}	Usunięto: {}
+Quitar la palabra	Usuń słowo
+Se añaden con el botón derecho sobre una palabra subrayada.	Kliknij podkreślone słowo prawym przyciskiem, aby je dodać.
+Se dan por buenas en todos los idiomas	Akceptowane we wszystkich językach
+Datos del gráfico	Dane wykresu
+Los datos del gráfico están en la hoja «{}»	Dane wykresu są w arkuszu „{}”
+el gráfico copiado no se entiende	nie można odczytać skopiowanego wykresu

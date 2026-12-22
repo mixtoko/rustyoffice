@@ -167,3 +167,21 @@ fn a_cell_at_the_far_corner_does_not_fill_the_file() {
     assert!(b.len() < 4_000_000, "{}", b.len());
     assert!(b.starts_with(b"a;b\r\nc;d\r\n") && b.ends_with(b";x\r\n"));
 }
+
+/// Small amounts have the format of the large ones of the file, and keep their letters.
+#[test]
+fn small_amounts_group_as_the_large_ones() {
+    let shows = |b: &str| {
+        let (mut l, mut e) = open(b.as_bytes());
+        assert_eq!(text(&l, &e), b);
+        e.insert(&mut l, 0, Axis2::Rows, 0, 1).unwrap();
+        let blank = b.lines().next().unwrap().replace(|c| c != ';', "");
+        assert_eq!(text(&l, &e), format!("{blank}\n{b}"));
+        e.write(&mut l, 0, vec![(1, 2, "=A2*10".into())]).unwrap();
+        l.visible(&l.sheets[0], 1, 2)
+    };
+    assert_eq!(shows("+581,87 €;a\n1.250,50 €;b\n"), "5.818,70 €");
+    // Nothing is grouped in this one, or not always.
+    assert_eq!(shows("+581,87 €;a\n1250,50 €;b\n"), "5818,70 €");
+    assert_eq!(shows("581,87 €;a\n1250,50 €;b\n1.250,50 €;c\n"), "5818,70 €");
+}

@@ -60,12 +60,19 @@ pub(super) mod units;
 mod beside;
 mod fontwork;
 mod transform;
-use objects::{obj, OpO};
+use objects::obj;
 pub(super) use stroke::LIBRARY as SHAPE_LIBRARY;
 pub(super) use stroke::{drawing_file_menu, Drawing, OpD};
 pub(super) use more::Mode;
 pub(super) use master::OpP;
 pub(super) use extra::OpX;
+pub(super) use objects::OpO;
+pub(super) use curve_edit::CurveCmd;
+pub(super) use deck::DeckCmd;
+pub(super) use place_shape::TEXT_BOX;
+pub(super) use stroke::draw_shapes::frame as gallery_frame;
+pub(super) use stroke::draw_snap::SnapCmd;
+pub(super) use stroke::{view_items, DrawCmd};
 
 /// Commands specific to presentations.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -613,7 +620,7 @@ impl SlidesView {
 impl App {
     pub fn new_presentation(&mut self) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Presentación {}", n))).unwrap_or(1);
-        self.add_tab(trf!("Presentación {}", n), View::Slides(Box::new(SlidesView::fresh(Editor::blank()))));
+        self.begin(crate::templates::Kind::Impress, trf!("Presentación {}", n), |a, title| a.add_tab(title, View::Slides(Box::new(SlidesView::fresh(Editor::blank())))));
     }
     pub(super) fn set_slides(&mut self, i: usize, p: presentation::Presentation) {
         let Some(t) = self.tabs.get_mut(i) else { return };

@@ -36,7 +36,7 @@ impl Feed {
         let (s, b) = match c {
             Change::Nothing | Change::Comments => return,
             Change::All => return *self = Feed::default(),
-            Change::Paragraph(s, b) => (s, b),
+            Change::Paragraph(s, b) | Change::Block(s, b) => (s, b),
             Change::Split(s, b) => {
                 self.blocks.iter_mut().filter(|x| x.0 == s && x.1 > b).for_each(|x| x.1 += 1);
                 self.add(s, b + 1);
@@ -76,7 +76,7 @@ impl Background {
         self.review.change(c);
         match c {
             Change::Nothing => {}
-            Change::Paragraph(s, b) if self.changes.len() < MAX_CHANGES => {
+            Change::Paragraph(s, b) | Change::Block(s, b) if self.changes.len() < MAX_CHANGES => {
                 if !self.changes.contains(&(s, b)) {
                     self.changes.push((s, b))
                 }
@@ -339,7 +339,7 @@ impl WordView {
     /// After a change: what is being laid out is still good, or is started again.
     pub(super) fn after_change(&mut self, c: Change) {
         let Some(e) = &mut self.editing else { return };
-        let apart = matches!(c, Change::Paragraph(..)) && e.checkpoints.apart();
+        let apart = matches!(c, Change::Paragraph(..) | Change::Block(..)) && e.checkpoints.apart();
         match &mut e.background.job {
             Some(j) if apart => j.amended = true,
             Some(_) if c == Change::Nothing => {}

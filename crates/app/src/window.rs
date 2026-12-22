@@ -17,6 +17,7 @@ type Surface = softbuffer::Surface<Rc<Window>, Rc<Window>>;
 mod x11;
 mod access;
 mod native;
+mod drops;
 
 /// What the window shows: a component with its tabs, or the launcher.
 pub trait Screen {
@@ -132,8 +133,8 @@ pub trait Screen {
     fn menubar(&self) -> Vec<crate::ui::menubar::Menu> {
         crate::ui::menubar::basic(Component::from_id(self.id()).unwrap_or_default())
     }
-    fn menubar_stamp(&self) -> (u8, bool) {
-        (crate::lang::lang() as u8, false)
+    fn menubar_stamp(&self) -> crate::ui::menubar::Stamp {
+        (crate::lang::lang() as u8, false, 0)
     }
     fn menubar_order(&mut self, o: crate::ui::menubar::Order) -> Option<WindowCommand> where Self: Sized {
         crate::ui::menubar::basic_order(self, o)
@@ -296,7 +297,7 @@ impl Screen for App {
     fn menubar(&self) -> Vec<crate::ui::menubar::Menu> {
         App::menubar(self)
     }
-    fn menubar_stamp(&self) -> (u8, bool) {
+    fn menubar_stamp(&self) -> crate::ui::menubar::Stamp {
         App::menubar_stamp(self)
     }
     fn menubar_order(&mut self, o: crate::ui::menubar::Order) -> Option<WindowCommand> {
@@ -318,6 +319,8 @@ struct Frame<P: Screen> {
     button: bool,
     cursor: CursorIcon,
     title: String,
+    /// Files being dropped: they come one by one and go together.
+    dropped: Vec<std::path::PathBuf>,
     measure: Option<Instant>,
     /// Single-instance socket, removed on exit.
     socket: Option<PathBuf>,
@@ -385,6 +388,7 @@ fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool
         button: false,
         cursor: CursorIcon::Default,
         title: String::new(),
+        dropped: vec![],
         measure: std::env::var_os("RUSTYOFFICE_MEASURE").or_else(|| std::env::var_os("OFICINA_MEDIR")).map(|_| start),
         socket,
         separate: None,
@@ -750,7 +754,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             let o = self.app.quit();
             return self.run_request(e, o);
         }
-        if matches!(&ev, Event::Open(_)) {
+        if matches!(&ev, Event::Open(_) | Event::Dropped(..)) {
             if let Some((w, _)) = &self.window {
                 // A minimised window takes no focus.
                 if w.is_minimized() == Some(true) {
@@ -766,6 +770,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
         self.run_request(e, o);
     }
     fn about_to_wait(&mut self, e: &ActiveEventLoop) {
+        self.give_dropped(e);
         if let Some(o) = self.app.show_command() {
             self.run_request(e, Some(o));
         }
@@ -820,9 +825,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.redraw(),
             WindowEvent::DroppedFile(p) => {
-                self.app.handle_event(Event::Dragging(false));
-                self.app.handle_event(Event::Open(vec![p]));
-                self.redraw();
+                self.dropped.push(p);
             }
             // Windows, macOS and X11 say when files are dragged over; Wayland goes through `dnd`.
             WindowEvent::HoveredFile(_) | WindowEvent::HoveredFileCancelled => {

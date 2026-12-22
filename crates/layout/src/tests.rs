@@ -357,3 +357,59 @@ fn relayout_join_matches_full_layout() {
     }
     assert!(fast > 5, "{fast}");
 }
+
+/// Which sides of the cells no line is drawn on: the same as looking at all the cells of the row
+/// and of the one above for each one, which with many cells takes the square of them.
+#[test]
+fn the_sides_without_a_line() {
+    let side = Side { thickness: 1., color: 0, style: BorderStyle::Simple, space: 0. };
+    let rows = |columns: usize, n: usize| {
+        let ruled = |k: usize| (k * k + k / 3) % 5 == 0;
+        let row = |f: usize| {
+            let mut k = f * columns * 4;
+            let mut left = columns;
+            let mut cells = vec![];
+            while left > 0 {
+                let c = (1 + k % 3).min(left);
+                left -= c;
+                let borders = [0, 1, 2, 3].map(|s| ruled(k + s).then_some(side));
+                cells.push(Cell { columns: c, borders, ..cell(vec![Block::Paragraph(Paragraph { id: 1 + k as u32, ..para("") })]) });
+                k += 4;
+            }
+            Row { cells, ..Default::default() }
+        };
+        doc(vec![Block::Table(table((0..n).map(row).collect()))])
+    };
+    let d = rows(9, 7);
+    let Block::Table(t) = &d.sections[0].blocks[0] else { unreachable!() };
+    let p = build(&d);
+    let laid: Vec<&PageCell> = p.iter().flat_map(|p| &p.tables).flat_map(|t| &t.cells).collect();
+    assert_eq!(laid.len(), t.rows.iter().map(|f| f.cells.len()).sum::<usize>());
+    // Each cell with its place in its row, its box and its borders.
+    let mut all = laid.iter();
+    let lines: Vec<Vec<([f32; 4], Borders)>> = t.rows.iter().map(|f| f.cells.iter().map(|c| (all.next().unwrap().bbox, c.borders)).collect()).collect();
+    let mut all = laid.iter();
+    let (mut with, mut without) = (0, 0);
+    for (i, f) in lines.iter().enumerate() {
+        let near = |a: f32, b: f32| (a - b).abs() < 0.5;
+        let ruled = |x: f32| f.iter().any(|(b, l)| l[3].is_some() && near(b[0], x) || l[1].is_some() && near(b[0] + b[2], x));
+        for (j, (b, l)) in f.iter().enumerate() {
+            let over = i > 0 && lines[i - 1].iter().any(|(a, m)| m[2].is_some() && a[0] < b[0] + b[2] - 0.5 && b[0] < a[0] + a[2] - 0.5);
+            let bare = [l[0].is_none() && !over, j + 1 == f.len() && !ruled(b[0] + b[2]), i + 1 == lines.len() && l[2].is_none(), !ruled(b[0])];
+            assert_eq!(all.next().unwrap().bare, bare, "row {i}, cell {j}");
+            bare.iter().for_each(|x| if *x { without += 1 } else { with += 1 });
+        }
+    }
+    assert!(with > 20 && without > 20, "{with} {without}");
+
+    let time = |n: usize| {
+        let d = rows(n, 3);
+        let t = testdir::CpuTimer::start();
+        build(&d);
+        t.elapsed().as_secs_f64()
+    };
+    time(100);
+    let (short, long) = (time(3000), time(24_000));
+    // 0.006 and 0.05 s now; 0.01 and 0.33 s before.
+    assert!(long < short * 20. + 0.08, "{short} {long}");
+}
