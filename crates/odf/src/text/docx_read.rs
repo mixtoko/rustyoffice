@@ -1130,6 +1130,7 @@ impl L<'_> {
                 "right" | "end" => Align::Right,
                 _ => Align::Left,
             });
+            r.space = ["ro:above", "ro:below"].map(|k| pr.attr(k).and_then(tw).unwrap_or(0.).clamp(0., 1000.));
             r.indent = pr.child("w:tblInd").and_then(|i| i.attr("w:w")).and_then(tw).filter(|v| *v != 0.);
             r.background = pr.child("w:shd").and_then(|s| s.attr("w:fill")).filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
             if let Some(m) = pr.child("w:tblCellMar") {
@@ -1357,6 +1358,15 @@ fn field_kind(instr: &str) -> Option<Field> {
             if p == "DATE" { Field::Date(picture) } else { Field::Hour(picture) }
         }
         "TITLE" => Field::Title,
+        // Only the ones ODF has: the text of a heading, named by its level.
+        "STYLEREF" => {
+            let w = ooxml::word_fields::words(instr);
+            let level = w.get(1)?.parse().ok().filter(|n| (1..=9).contains(n))?;
+            if w.iter().skip(2).any(|x| x.starts_with('\\') && x != "\\*") {
+                return None;
+            }
+            Field::Chapter(level)
+        }
         "SUBJECT" => Field::Subject,
         "AUTHOR" | "LASTSAVEDBY" => Field::Author,
         "FILENAME" => Field::File,

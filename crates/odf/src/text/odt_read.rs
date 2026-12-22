@@ -357,6 +357,9 @@ impl<'a> Reader<'a> {
                 _ => continue,
             };
             let id = e.attr("style:name").unwrap_or("").to_string();
+            if id.starts_with(super::odt_write::LABEL) {
+                continue;
+            }
             let size = self.size_of_run(&id, 0);
             let base = e.attr("style:parent-style-name").map_or(self.doc.default_rp.size.unwrap_or(12.), |p| self.size_of_run(p, 0));
             let mut pc = e.child("style:text-properties").map(|t| self.rp_of(t, base)).unwrap_or_default();
@@ -371,7 +374,10 @@ impl<'a> Reader<'a> {
                 pp.outline = Some(n.min(9));
             }
             let list = match (e.attr("style:list-style-name").filter(|s| !s.is_empty()), level, self.outline) {
-                (Some(l), _, _) => self.list_idx(l).map(|i| (i, 0)),
+                (Some(l), _, _) => {
+                    let own = e.attr("style:list-level").and_then(|n| n.parse::<u8>().ok()).or(level);
+                    self.list_idx(l).map(|i| (i, own.unwrap_or(1).clamp(1, 9) - 1))
+                }
                 (None, Some(n), Some(o)) => Some((o, n.min(9) - 1)),
                 _ => None,
             };
@@ -607,7 +613,9 @@ impl<'a> Reader<'a> {
                 }
                 _ => continue,
             }
-            if let Some(t) = x.child("style:text-properties") {
+            // The style of the number, and what the level itself says.
+            let named = x.attr("text:style-name").and_then(|n| self.style_el("text", n)).and_then(|s| s.child("style:text-properties"));
+            if let Some(t) = x.child("style:text-properties").or(named) {
                 v.pc = self.rp_of(t, 12.);
             }
             if let Some(p) = x.child("style:list-level-properties") {
@@ -1254,6 +1262,10 @@ impl<'a> Reader<'a> {
             // The sender's details come from the user's settings, which are not the ones of
             // whoever wrote the file; LibreOffice without them shows nothing.
             n if n.starts_with("text:sender-") && x.attr("text:fixed") != Some("true") => {}
+            "text:chapter" if x.attr("text:display") == Some("name") => {
+                let level = x.attr("text:outline-level").and_then(|n| n.parse().ok()).filter(|n| (1..=9).contains(n)).unwrap_or(1);
+                field(o, Field::Chapter(level), x, ctx)
+            }
             "text:title" => field(o, Field::Title, x, ctx),
             "text:subject" => field(o, Field::Subject, x, ctx),
             "text:initial-creator" | "text:author-name" | "text:creator" => field(o, Field::Author, x, ctx),
@@ -1533,6 +1545,7 @@ impl<'a> Reader<'a> {
             };
             r.indent = p.attr("fo:margin-left").and_then(length).filter(|m| *m != 0.);
             r.background = p.attr("fo:background-color").and_then(hex);
+            r.space = ["fo:margin-top", "fo:margin-bottom"].map(|k| p.attr(k).or(p.attr("fo:margin")).and_then(length).unwrap_or(0.).clamp(0., 1000.));
         }
         let break_before = ts.and_then(|p| p.attr("fo:break-before")) == Some("page");
         let mut cols: Vec<(Option<f32>, Option<f32>)> = vec![];

@@ -330,7 +330,7 @@ pub fn note_id(before: &[Ins], notes: &HashMap<String, bool>) -> Option<String> 
     }
     open_mark(before, &|n| notes.contains_key(n)).map(|n| xml_escape(&format!("{NOTE_ID}{n}")))
 }
-fn each_paragraph(b: &[Block], f: &mut dyn FnMut(&Paragraph)) {
+pub fn each_paragraph(b: &[Block], f: &mut dyn FnMut(&Paragraph)) {
     for x in b {
         match x {
             Block::P(p) => {

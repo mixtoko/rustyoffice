@@ -322,7 +322,7 @@ impl Engine<'_> {
                     v.push(crate::formula::atom(self, e, &t.prop, c));
                 }
                 RunContent::Field(c) => {
-                    let s = c.value(&self.doc.field_data, &crate::hyphenation::language(t.prop.lang));
+                    let s = if let document::fields::LiveField::StyleRef(r) = &c.kind { self.heading_shown(c, r) } else { c.value(&self.doc.field_data, &crate::hyphenation::language(t.prop.lang)) };
                     self.text(&s, &t.prop, source, &mut v)
                 }
             }

@@ -105,6 +105,8 @@ struct DocReader<'a> {
     placeholder: bool,
     forms: bool,
     sections: Vec<SectionPart>,
+    /// Sections of pages that end after so many blocks of the body, with their properties.
+    section_ends: Vec<(usize, Node)>,
     /// Before Word 2013 the indent of a table is that of its text, not of its edge.
     indent_of_text: bool,
 }
@@ -176,6 +178,9 @@ impl DocReader<'_> {
             "p" => {
                 let p = self.paragraph(x, est);
                 v.push(Block::Paragraph(p));
+                if let Some(s) = x.path(&["pPr", "sectPr"]).filter(|_| self.depth == 0) {
+                    self.section_ends.push((v.len(), s.clone()));
+                }
             }
             "tbl" => {
                 if let Some(t) = self.table(x) {
@@ -1161,6 +1166,7 @@ impl DocReader<'_> {
             indent,
             width,
             fixed_layout: tp.child("tblLayout").and_then(|l| l.attr("type")) == Some("fixed"),
+            space: ["above", "below"].map(|k| twips(tp, k).unwrap_or(0.).clamp(0., 1000.)),
         })
     }
 
@@ -1515,6 +1521,7 @@ impl Document {
             placeholder: false,
             forms: false,
             sections: vec![],
+            section_ends: vec![],
             indent_of_text: false,
         };
         let compat = |k: &str| aj.as_ref().and_then(|a| a.child("compat")).and_then(|c| c.child(k)).is_some_and(|x| x.active());
@@ -1563,13 +1570,17 @@ impl Document {
                 continue;
             }
             l.block(x, &[], &mut blocks);
-            if let Some(sp) = x.child("pPr").and_then(|p| p.child("sectPr")).filter(|_| x.is("p")) {
-                let mut s = l.section(sp, d.sections.last(), &mut areas);
+            // Also inside a control: LibreOffice leaves them at the end of the one of an index.
+            let mut done = 0;
+            for (end, sp) in std::mem::take(&mut l.section_ends) {
+                let rest = blocks.split_off(end - done);
+                done = end;
+                let mut s = l.section(&sp, d.sections.last(), &mut areas);
                 // All of it is hidden: the empty paragraph that ends it is not seen either.
                 if s.start == Start::Continuous && matches!(&blocks[..], [Block::Paragraph(p)] if p.chunks.is_empty()) && previous == Some(true) {
                     blocks.clear();
                 }
-                s.blocks = std::mem::take(&mut blocks);
+                s.blocks = std::mem::replace(&mut blocks, rest);
                 d.sections.push(s);
                 l.restart_notes(&d.note_rules);
             }
@@ -1585,8 +1596,14 @@ impl Document {
         d.forms = l.forms;
         d.named_sections = std::mem::take(&mut l.sections);
         // Title, subject and author only matter to the fields that show them.
-        let mut alive = false;
-        all_paragraphs(&d, &mut |p| alive |= p.chunks.iter().any(|t| matches!(t.content, RunContent::Field(_))));
+        let (mut alive, mut of_headings) = (false, false);
+        all_paragraphs(&d, &mut |p| p.chunks.iter().for_each(|t| {
+            if let RunContent::Field(f) = &t.content {
+                alive = true;
+                of_headings |= matches!(f.kind, crate::fields::LiveField::StyleRef(_));
+            }
+        }));
+        d.shows_headings = of_headings;
         if alive {
             let p = ooxml::properties::read(l.q);
             d.field_data = crate::fields::FieldData { title: p.title, subject: p.subject, author: p.author, path: None };
@@ -1759,6 +1776,16 @@ mod tests {
         let RunContent::Object(o) = &para(&d, 0).chunks[0].content else { panic!() };
         assert_eq!((o.width, o.height, o.anchor.is_some()), (100., 50., true));
     }
+    /// LibreOffice ends the section of the preliminaries inside the control of the index.
+    #[test]
+    fn a_section_can_end_inside_a_control() {
+        let end = "<w:p><w:pPr><w:sectPr><w:pgSz w:w='10000' w:h='8000'/></w:sectPr></w:pPr></w:p>";
+        let d = doc(&format!("<w:p><w:r><w:t>a</w:t></w:r></w:p><w:sdt><w:sdtContent><w:p><w:r><w:t>b</w:t></w:r></w:p>{end}<w:p><w:r><w:t>c</w:t></w:r></w:p>{end}<w:p/></w:sdtContent></w:sdt><w:p><w:r><w:t>d</w:t></w:r></w:p><w:sectPr/>"), &[]);
+        let n: Vec<_> = d.sections.iter().map(|s| (s.blocks.len(), s.width)).collect();
+        assert_eq!(n[..2], [(3, 500.), (2, 500.)]);
+        assert_eq!((n.len(), n[2].0), (3, 2));
+    }
+
     #[test]
     fn notes_sections_tables() {
         let d = doc(

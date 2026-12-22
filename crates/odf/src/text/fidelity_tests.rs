@@ -305,3 +305,52 @@ fn columns_with_only_a_proportion_keep_it() {
     let text = s.width - s.margin[1] - s.margin[3];
     assert!((t.grid[1] / t.grid[0] - 3.).abs() < 0.02 && (t.grid.iter().sum::<f32>() - text / 2.).abs() < 2., "{:?} {text}", t.grid);
 }
+
+/// The heading of the page in a header, there and back.
+#[test]
+fn chapter_fields_survive() {
+    let p = r#"<text:p>x<text:chapter text:display="name" text:outline-level="1">One</text:chapter></text:p>"#;
+    let x = to_docx(&odt("", "", p, "")).unwrap().bytes;
+    let d = open(&x);
+    assert!(d.shows_headings);
+    let back = from_docx(&x).unwrap().bytes;
+    let mut q = ooxml::Package::from_bytes(back).unwrap();
+    let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    assert!(c.contains(r#"<text:chapter text:display="name" text:outline-level="1">One</text:chapter>"#), "{c}");
+}
+
+/// A contract: the clauses under each heading are in the list of the headings, whose numbers have
+/// their own format. The list was written only as the numbering of the outline, so the clauses
+/// were left with bullets, and the numbers with the format of the text.
+#[test]
+fn clauses_numbered_with_their_headings_stay_so() {
+    let label = r#"<style:style style:name="L" style:family="text"><style:text-properties fo:font-weight="bold" fo:text-transform="uppercase"/></style:style>"#;
+    let levels = r#"<text:list-level-style-number text:level="1" text:style-name="L" style:num-prefix="Clause " style:num-suffix="." style:num-format="1"/><text:list-level-style-number text:level="2" style:num-format="1" text:display-levels="2"/>"#;
+    let styles = format!(r#"{label}<text:list-style style:name="N">{levels}</text:list-style><style:style style:name="H1" style:family="paragraph" style:default-outline-level="1" style:list-style-name="N"/><style:style style:name="C2" style:family="paragraph" style:parent-style-name="Standard" style:list-style-name="N" style:list-level="2"/>"#);
+    let body = r#"<text:list text:style-name="N"><text:list-item><text:h text:style-name="H1" text:outline-level="1">One</text:h><text:list><text:list-item><text:p text:style-name="C2">a</text:p></text:list-item></text:list></text:list-item></text:list>"#;
+    let mut b = to_docx(&odt(&styles, "", body, "")).unwrap().bytes;
+    for _ in 0..2 {
+        let d = open(&b);
+        let v: Vec<_> = d.sections[0].blocks.iter().filter_map(|b| if let document::Block::Paragraph(p) = b { p.mark.as_ref() } else { None }).collect();
+        assert_eq!(v.iter().map(|m| (m.text.as_str(), m.prop.bold, m.prop.caps)).collect::<Vec<_>>(), [("Clause 1.", true, true), ("1.1", false, false)]);
+        let o = from_docx(&b).unwrap().bytes;
+        let s = part(&o, "styles.xml");
+        let c = part(&o, "content.xml");
+        let list = c.split("<text:list ").nth(1).unwrap().split("text:style-name=\"").nth(1).unwrap().split('"').next().unwrap();
+        assert!(s.contains(&format!("<text:list-style style:name=\"{list}\">")) && s.contains("style:list-level=\"2\""), "{s}");
+        assert_eq!(s.matches("style:name=\"Number_5f_label_5f_").count(), 1, "{s}");
+        b = to_docx(&o).unwrap().bytes;
+    }
+}
+
+/// The room above and below a table, there and back.
+#[test]
+fn the_room_around_a_table_survives() {
+    let auto = r#"<style:style style:name="T" style:family="table"><style:table-properties style:width="8cm" table:align="center" fo:margin-top="6pt" fo:margin-bottom="9pt"/></style:style>"#;
+    let body = r#"<text:p>x</text:p><table:table table:style-name="T"><table:table-column/><table:table-row><table:table-cell><text:p>a</text:p></table:table-cell></table:table-row></table:table>"#;
+    let b = to_docx(&odt("", auto, body, "")).unwrap().bytes;
+    let space = open(&b).sections[0].blocks.iter().find_map(|b| if let document::Block::Table(t) = b { Some(t.space) } else { None });
+    assert_eq!(space, Some([6., 9.]));
+    let c = part(&from_docx(&b).unwrap().bytes, "content.xml");
+    assert!(c.contains("fo:margin-top=\"6pt\" fo:margin-bottom=\"9pt\""), "{c}");
+}

@@ -409,6 +409,8 @@ pub struct Table {
     pub indent: f32,
     pub width: TableWidth,
     pub fixed_layout: bool,
+    /// Room above and below, which only the tables of ODF have.
+    pub space: [f32; 2],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -611,6 +613,8 @@ pub struct Document {
     pub hyphen_options: typography::HyphenOptions,
     /// Title, author… and file name, for the fields that show them.
     pub field_data: fields::FieldData,
+    /// Some field shows a heading of its page.
+    pub shows_headings: bool,
     /// Definitions of the lists, to write them as such in other formats.
     pub lists: Arc<Numbering>,
 }
