@@ -2,7 +2,7 @@
 //! themselves, which can be repeated until they settle.
 use crate::edit::{Editor, R};
 use crate::eval::{cell_value, Ctx, Value};
-use crate::recalc::{no_result, read_formulas, Graph, Maps, Node, Pos, Snapshot};
+use crate::recalc::{no_result, read_formulas, Graph, Maps, Node, Pos, Snapshot, MAX_WORK};
 use crate::dump::insert;
 use crate::structure::WORKBOOK;
 use crate::{Range, Workbook};
@@ -164,7 +164,12 @@ impl Editor {
 struct Places(BTreeMap<(usize, u32), Vec<(u32, u32)>>);
 /// Steps to look for circles before giving up.
 const MAX_STEPS: u64 = 100_000_000;
+/// What looking at a column of formulas counts as, against reading one of them.
+const COLUMN: u64 = 10;
+/// Pieces of columns kept at once while looking for circles.
+const MAX_PIECES: usize = 4_000_000;
 /// The same for repeating them: cells read, and some for each formula. And new text, in bytes.
+/// The first round of each one is bound as any calculation.
 const MAX_REPEATS: u64 = 10_000_000;
 const MAX_TEXT: usize = 16 << 20;
 impl Places {
@@ -177,16 +182,24 @@ impl Places {
     }
     /// The columns of formulas that some ranges read.
     fn spans(&self, refs: &[(usize, Range)]) -> Vec<&[(u32, u32)]> {
+        self.counted(refs, &mut 0, usize::MAX).unwrap_or_default()
+    }
+    /// The same, counting the columns looked at. `None`: they are too many, or more than `max` have something.
+    fn counted(&self, refs: &[(usize, Range)], steps: &mut u64, max: usize) -> Option<Vec<&[(u32, u32)]>> {
         let mut o = vec![];
         for (h, r) in refs {
             for (_, v) in self.0.range((*h, r.c0)..=(*h, r.c1)) {
+                *steps += COLUMN;
+                if *steps > MAX_STEPS && max != usize::MAX || o.len() >= max {
+                    return None;
+                }
                 let (a, b) = (v.partition_point(|x| x.0 < r.f0), v.partition_point(|x| x.0 <= r.f1));
                 if a < b {
                     o.push(&v[a..b]);
                 }
             }
         }
-        o
+        Some(o)
     }
 }
 
@@ -197,8 +210,9 @@ fn groups(refs: &[Vec<(usize, Range)>], places: &Places) -> Option<Vec<Vec<u32>>
     let n = refs.len();
     let (mut order, mut low, mut on) = (vec![NONE; n], vec![0u32; n], vec![false; n]);
     let (mut stack, mut out, mut next, mut steps): (Vec<u32>, Vec<Vec<u32>>, u32, u64) = (vec![], vec![], 0, 0);
-    // What is being looked at: its columns, and how far.
-    let mut open: Vec<(u32, Vec<&[(u32, u32)]>)> = vec![];
+    // What is being looked at: its columns, how far, and how many there were.
+    let mut open: Vec<(u32, Vec<&[(u32, u32)]>, usize)> = vec![];
+    let mut pieces = 0usize;
     for start in 0..n as u32 {
         if order[start as usize] != NONE {
             continue;
@@ -209,9 +223,12 @@ fn groups(refs: &[Vec<(usize, Range)>], places: &Places) -> Option<Vec<Vec<u32>>
                 (order[v as usize], low[v as usize], on[v as usize]) = (next, next, true);
                 next += 1;
                 stack.push(v);
-                open.push((v, places.spans(&refs[v as usize])));
+                let spans = places.counted(&refs[v as usize], &mut steps, MAX_PIECES - pieces)?;
+                pieces += spans.len();
+                let n = spans.len();
+                open.push((v, spans, n));
             }
-            let Some((v, spans)) = open.last_mut() else { break };
+            let Some((v, spans, _)) = open.last_mut() else { break };
             let v = *v;
             let mut read = None;
             while let Some(s) = spans.last_mut() {
@@ -235,8 +252,8 @@ fn groups(refs: &[Vec<(usize, Range)>], places: &Places) -> Option<Vec<Vec<u32>>
                     }
                 }
                 None => {
-                    open.pop();
-                    if let Some((u, _)) = open.last() {
+                    pieces -= open.pop().map_or(0, |x| x.2);
+                    if let Some((u, ..)) = open.last() {
                         low[*u as usize] = low[*u as usize].min(low[v as usize]);
                     }
                     if low[v as usize] == order[v as usize] {
@@ -318,8 +335,10 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
         }
         let times = if *circle { settings.count } else { 1 };
         let mut good = v.iter().all(|x| x.1.e.is_some() && x.1.matrix.is_none() && !x.1.refs.iter().any(|(h, r)| bad.any_found(*h, r).is_some()));
-        for _ in 0..times {
-            if !good || work > MAX_REPEATS {
+        for k in 0..times {
+            // Every circle has its first round while there is work left; the rest, only if it is little.
+            good &= k > 0 || work <= MAX_WORK;
+            if !good || k > 0 && work > MAX_REPEATS {
                 break;
             }
             let mut largest = 0f64;
@@ -331,6 +350,10 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
                     break;
                 };
                 work += x.count.cells.get() + 10;
+                if work > MAX_WORK {
+                    good = false;
+                    break;
+                }
                 let new = if new == Value::Empty { Value::Num(0.) } else { new };
                 let old = cell_value(l, h, p.1, p.2);
                 if new != old {
@@ -489,5 +512,48 @@ mod tests {
         e.write(&mut l, 0, (0..5_000).map(|f| (f, 3, format!("=D{}+1", (f + 1) % 5_000 + 1))).collect()).unwrap();
         assert!(num(&l, "D1") > 0.);
         assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+    }
+
+    #[test]
+    fn circles_that_read_too_much_have_no_result() {
+        let (mut l, mut e) = book();
+        e.set_calculation(&mut l, Calculation { iterate: true, ..Default::default() }).unwrap();
+        let n = 2_000u32;
+        // Each one reads the whole column of 200,000 numbers, and the next.
+        e.write(&mut l, 0, (0..200_000).map(|f| (f, 0, "1".into())).collect()).unwrap();
+        let t = testdir::CpuTimer::start();
+        e.write(&mut l, 0, (0..n).map(|f| (f, 2, format!("=SUMPRODUCT(A$1:A$200000*1)+C{}/2", (f + 1) % n + 1))).chain([(0, 4, "=E1/2+1".into()), (0, 5, "=C1+E1".into())]).collect()).unwrap();
+        assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+        let none = |c: u32| l.sheets[0].no_value.contains(&(0, c));
+        // The one that is left without work, and what depends on them.
+        assert!(none(2) && none(4) && none(5));
+    }
+    #[test]
+    fn looking_for_circles_is_bound() {
+        // Formulas in every column, and a chain that reads them all.
+        let (w, n) = (16_384u32, 14_000u32);
+        let mut v: Vec<Pos> = (0..w).map(|c| (0, 0, c)).chain((1..=n).map(|f| (0, f, 0))).collect();
+        v.sort_unstable();
+        let all = Range { f0: 0, c0: 0, f1: n, c1: w - 1 };
+        let chain = |empty: bool| -> Vec<Vec<(usize, Range)>> {
+            v.iter().map(|p| match p.1 {
+                0 => vec![],
+                // Each one, the next; and all the columns, where there is something or nothing.
+                f => vec![(0, Range::single(f + 1, 0)), (0, if empty { Range { f0: n + 5, f1: n + 9, ..all } } else { Range { f0: 0, f1: 0, ..all } })],
+            }).collect()
+        };
+        let places = Places::new(&v);
+        let t = testdir::CpuTimer::start();
+        assert!(groups(&chain(false), &places).is_none());
+        assert!(groups(&chain(true), &places).is_none());
+        // One formula with many ranges.
+        let mut one = vec![vec![]; v.len()];
+        one[0] = vec![(0, Range { f0: 0, f1: 0, ..all }); 2_000];
+        assert!(groups(&one, &places).is_none());
+        assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+        // A usual one is seen whole.
+        let few = [(0, 0, 0), (0, 1, 0), (0, 2, 0)];
+        let at = |f: u32| vec![(0, Range::single(f, 0))];
+        assert_eq!(groups(&[at(1), at(0), at(1)], &Places::new(&few)).unwrap(), vec![vec![0, 1], vec![2]]);
     }
 }

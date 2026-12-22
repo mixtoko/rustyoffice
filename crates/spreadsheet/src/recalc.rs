@@ -207,7 +207,7 @@ const MAX_ARRAY: u64 = 100_000;
 /// Cells of a dynamic array: a whole column.
 const MAX_SPILL: u64 = 1 << 20;
 /// Cells read and new text, for the whole calculation.
-const MAX_WORK: u64 = 200_000_000;
+pub(crate) const MAX_WORK: u64 = 200_000_000;
 const MAX_NEW: usize = 64 << 20;
 /// Times an array can change size, and rounds of arrays that change others.
 const MAX_TIMES: u32 = 20;
