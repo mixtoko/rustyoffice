@@ -692,6 +692,31 @@ fn chart(x: &ooxml::xml::Node, part: &[u8]) {
     }
 }
 
+/// Clicks on the slicers, changes what they filter and removes them.
+fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
+    for i in 0..l.sheets.len().min(3) {
+        let list: Vec<usize> = (0..l.sheets[i].objects.len()).filter(|o| l.slicer(i, *o).is_some()).take(6).collect();
+        if list.is_empty() {
+            continue;
+        }
+        for o in &list {
+            if let Some(s) = l.slicer(i, *o).cloned() {
+                let n = l.slicer_entries(&s).0.len();
+                let _ = s.layout(150., 200., n).at(20., 60., s.first, n);
+            }
+            let _ = e.choose_slicer(&mut l, i, *o, 0, false);
+            let _ = e.choose_slicer(&mut l, i, *o, 1, true);
+            let _ = e.clear_slicer(&mut l, i, *o);
+        }
+        let _ = e.insert(&mut l, i, spreadsheet::edit::Axis2::Columns, 1, -1);
+        let _ = e.bytes(&l);
+        for o in list.iter().rev() {
+            let _ = e.remove_object(&mut l, i, *o);
+        }
+        let _ = e.bytes(&l);
+    }
+}
+
 fn sheets(b: &[u8]) -> bool {
     let xlsx = match odf::kind(b) {
         Some(odf::Kind::Sheet) => match odf::sheets::to_xlsx(b) {
@@ -713,6 +738,7 @@ fn sheets(b: &[u8]) -> bool {
     if let Ok(q) = Package::from_bytes(xlsx.clone()) {
         if let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) {
             let _ = e.bytes(&l);
+            slicers(&mut e, l.clone());
         }
     }
     // The tables, as Table Design and their filter buttons change them.

@@ -50,6 +50,18 @@ impl Editor {
     pub(crate) fn drawing(&mut self, i: usize) -> Option<String> {
         self.package.relationships(&self.parts[i]).values().find(|r| r.kind == "drawing" && !r.external).map(|r| r.target.clone())
     }
+    /// The part with the drawing of the sheet, made now if it has none.
+    pub(crate) fn drawing_part(&mut self, i: usize) -> R<String> {
+        if let Some(d) = self.drawing(i) {
+            return Ok(d);
+        }
+        let q = &mut self.package;
+        let d = (1..).map(|k| format!("xl/drawings/drawing{k}.xml")).find(|p| !q.exists(p)).unwrap_or_default();
+        let b = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<xdr:wsDr xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"/>");
+        let rel = add_part(q, &self.parts[i], &d, b.into_bytes(), "drawing", "application/vnd.openxmlformats-officedocument.drawing+xml").map_err(err)?;
+        self.k[i].drawing = Some(rel);
+        Ok(d)
+    }
     /// Plots the data of the range in a new chart, beside it. Returns its number.
     pub fn insert_chart(&mut self, l: &mut Workbook, i: usize, r: Range, kind: usize) -> R<usize> {
         if self.is_csv() {
@@ -69,18 +81,9 @@ impl Editor {
         let p = point(&h, x, y);
         self.whole(l, (i, r), |s, l| {
             s.package.refresh();
+            let drawing = s.drawing_part(i)?;
             let q = &mut s.package;
             let free = |q: &ooxml::Package, n: &str| (1..).map(|k| format!("xl/{n}{k}.xml")).find(|p| !q.exists(p)).unwrap_or_default();
-            let drawing = match q.relationships(&s.parts[i]).values().find(|r| r.kind == "drawing" && !r.external).map(|r| r.target.clone()) {
-                Some(d) => d,
-                None => {
-                    let d = free(q, "drawings/drawing");
-                    let b = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<xdr:wsDr xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"/>");
-                    let rel = add_part(q, &s.parts[i], &d, b.into_bytes(), "drawing", "application/vnd.openxmlformats-officedocument.drawing+xml").map_err(err)?;
-                    s.k[i].drawing = Some(rel);
-                    d
-                }
-            };
             let part = free(q, "charts/chart");
             let rel = add_part(q, &drawing, &part, xml.clone().into_bytes(), "chart", "application/vnd.openxmlformats-officedocument.drawingml.chart+xml").map_err(err)?;
             let n = edit(q, &drawing, |a| {
@@ -135,18 +138,9 @@ impl Editor {
         let data = Arc::new(b);
         self.whole(l, (i, Range::single(f, c)), |s, l| {
             s.package.refresh();
+            let drawing = s.drawing_part(i)?;
             let q = &mut s.package;
             let free = |q: &ooxml::Package, n: &str, e: &str| (1..).map(|k| format!("xl/{n}{k}.{e}")).find(|p| !q.exists(p)).unwrap_or_default();
-            let drawing = match q.relationships(&s.parts[i]).values().find(|r| r.kind == "drawing" && !r.external).map(|r| r.target.clone()) {
-                Some(d) => d,
-                None => {
-                    let d = free(q, "drawings/drawing", "xml");
-                    let b = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<xdr:wsDr xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"/>");
-                    let rel = add_part(q, &s.parts[i], &d, b.into_bytes(), "drawing", "application/vnd.openxmlformats-officedocument.drawing+xml").map_err(err)?;
-                    s.k[i].drawing = Some(rel);
-                    d
-                }
-            };
             let part = free(q, "media/image", if ext == "jpg" { "jpeg" } else { ext });
             let rel = add_part(q, &drawing, &part, data.to_vec(), "image", kind).map_err(err)?;
             let svg = match svg {
@@ -187,6 +181,13 @@ impl Editor {
         })
     }
     pub fn remove_object(&mut self, l: &mut Workbook, i: usize, k: usize) -> R<()> {
+        if l.slicer(i, k).is_some() {
+            return self.whole(l, (i, Range::single(0, 0)), |s, l| s.remove_slicer(l, i, k));
+        }
+        self.remove_anchor(l, i, k)
+    }
+    /// Only what is in the drawing.
+    pub(crate) fn remove_anchor(&mut self, l: &mut Workbook, i: usize, k: usize) -> R<()> {
         self.touch_object(l, i, k, |a, n, h| {
             let id = anchor(a, n)?.id;
             a.root.children.retain(|x| !matches!(x, ooxml::tree::Child::E(e) if e.id == id));
@@ -218,7 +219,7 @@ impl Editor {
                 "twoCellAnchor" => {
                     set(e.child_mut("from")?, &p)?;
                     set(e.child_mut("to")?, &q)?;
-                    o.anchor = Anchor::TwoCell(p, q);
+                    o.anchor = if matches!(o.content, Content::Slicer(_)) { Anchor::OneCell(p, w, al) } else { Anchor::TwoCell(p, q) };
                 }
                 "oneCellAnchor" => {
                     set(e.child_mut("from")?, &p)?;

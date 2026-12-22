@@ -114,3 +114,23 @@ fn dimension_lines_are_kept_and_drawn_with_their_length() {
     assert!(content.contains("<draw:measure draw:name=\"M\"") && content.contains("draw:layer=\"measurelines\"") && content.contains("svg:x1=\"2cm\""), "{content}");
     assert!(content.contains("svg:x2=\"8cm\""), "{content}");
 }
+
+#[test]
+fn the_bend_of_a_connector_survives() {
+    let page = r#"<draw:connector draw:name="C" draw:type="standard" svg:x1="1cm" svg:y1="1cm" svg:x2="11cm" svg:y2="5cm" draw:line-skew="2cm"/><draw:connector draw:name="D" draw:type="standard" svg:x1="11cm" svg:y1="1cm" svg:x2="1cm" svg:y2="5cm" draw:line-skew="2cm"/>"#;
+    let (pptx, back) = round_trip(&odg("", "", "", page));
+    let slide = part(&pptx, "ppt/slides/slide1.xml");
+    assert!(slide.contains("fmla=\"val 70000\"") && slide.contains("fmla=\"val 30000\""), "{slide}");
+    let c = part(&back, "content.xml");
+    assert_eq!(c.matches("draw:line-skew=\"2cm\"").count(), 2, "{c}");
+}
+
+#[test]
+fn title_and_description_are_two_things() {
+    let page = r#"<draw:rect draw:name="A" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"><svg:title>Plano &amp; 1</svg:title><svg:desc>La planta</svg:desc></draw:rect><draw:line draw:name="B" svg:x1="1cm" svg:y1="1cm" svg:x2="5cm" svg:y2="2cm"><svg:title>Solo título</svg:title></draw:line>"#;
+    let (pptx, back) = round_trip(&odg("", "", "", page));
+    let slide = part(&pptx, "ppt/slides/slide1.xml");
+    assert!(slide.contains("name=\"A\" descr=\"La planta\" title=\"Plano &amp; 1\"") && slide.contains("name=\"B\" title=\"Solo título\""), "{slide}");
+    let c = part(&back, "content.xml");
+    assert!(c.contains("<svg:title>Plano &amp; 1</svg:title><svg:desc>La planta</svg:desc>") && c.contains("<svg:title>Solo título</svg:title>"), "{c}");
+}

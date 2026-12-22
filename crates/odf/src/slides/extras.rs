@@ -18,10 +18,10 @@ const MAX_LAYERS: usize = 256;
 
 /// `p:extLst` for a shape's `p:nvPr`, or nothing.
 pub fn shape_ext(extras: &[(String, String)]) -> String {
-    if extras.is_empty() {
+    let attrs: String = extras.iter().filter(|(k, _)| KEYS.contains(&k.as_str())).map(|(k, v)| format!(" {k}=\"{}\"", xml_escape(v))).collect();
+    if attrs.is_empty() {
         return String::new();
     }
-    let attrs: String = extras.iter().filter(|(k, _)| KEYS.contains(&k.as_str())).map(|(k, v)| format!(" {k}=\"{}\"", xml_escape(v))).collect();
     format!("<p:extLst><p:ext uri=\"{URI}\"><ro:odf xmlns:ro=\"{URI}\"{attrs}/></p:ext></p:extLst>")
 }
 

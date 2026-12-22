@@ -489,6 +489,7 @@ impl App {
         match self.show_view()?.editor.as_ref()?.action_of(&target)? {
             presentation::ClickAction::Slide(k) => self.go_to_slide_shown(k),
             presentation::ClickAction::Web(_) => {}
+            presentation::ClickAction::File(f) => self.ask_in_show(&f),
             presentation::ClickAction::Jump(j) => match presentation::JUMPS.get(j)?.0 {
                 "nextslide" => {
                     let i = self.show.as_ref()?.i + 1;

@@ -38,6 +38,7 @@ mod area;
 mod arrays;
 mod equation;
 mod sheet;
+mod slicers;
 mod console;
 mod slides;
 pub(crate) use slides::sound::allow as allow_show_sounds;
@@ -1128,6 +1129,7 @@ impl App {
         self.outline_buttons();
         self.paint_over_sheet(&mut o, t);
         self.paint_pivot_charts(&mut o, t);
+        self.slicer_areas();
         self.paint_over_slides(&mut o, t);
         self.center(&mut o, t);
         self.paint_notes(&mut o, t);
@@ -2225,6 +2227,9 @@ impl App {
                     self.lock_brush();
                     return None;
                 }
+                if self.lock_tool(a) {
+                    return None;
+                }
             }
             return self.make(a);
         }
@@ -2288,6 +2293,9 @@ impl App {
         None
     }
     pub fn release(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
+        if self.ink_release() {
+            return None;
+        }
         if self.data_release(x, y) {
             return None;
         }
@@ -2453,6 +2461,9 @@ impl App {
             }
             return;
         }
+        if self.slicer_wheel(dy) {
+            return;
+        }
         let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (if self.sheet_rtl() { -dx } else { dx }, dy) };
         if self.mouse.1 < TAB_HEIGHT && self.tabs.len() > 1 {
             return;
@@ -2515,7 +2526,7 @@ impl App {
 
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         if self.show.is_some() {
-            return self.show_key(k);
+            return self.show_key(k, m);
         }
         if let Some(r) = self.shared_panel_key(k, m, text) {
             return r;
@@ -2886,6 +2897,9 @@ mod tests {
         }
         pub fn paint(&mut self) {
             self.app.paint(&mut self.px, 900, 600, 1.);
+        }
+        pub fn pixel(&self, x: usize, y: usize) -> u32 {
+            self.px[y * 900 + x]
         }
         pub fn click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
             self.paint();

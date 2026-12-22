@@ -102,6 +102,9 @@ impl App {
     pub(in crate::ui) fn ask_sound(&mut self) -> Option<WindowCommand> {
         let p = self.tabs.get_mut(self.current)?;
         let View::Slides(v) = &mut p.view else { return None };
+        if std::mem::take(&mut v.extra.link_file) {
+            return Some(WindowCommand::Files(p.id, FilesFor::Link));
+        }
         if v.extra.sound != Some(true) {
             return None;
         }

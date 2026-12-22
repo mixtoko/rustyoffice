@@ -21,6 +21,10 @@ pub(in crate::ui) struct ShowExtra {
     pub rehearsal: Option<Rehearsal>,
     /// The slide a jump left.
     pub last: Option<usize>,
+    /// What is drawn over the slides.
+    pub ink: ink::Ink,
+    /// A file that a link leads to: whether to open it.
+    pub question: Option<ask::Question>,
 }
 /// Time spent on each slide while rehearsing.
 pub(in crate::ui) struct Rehearsal {
@@ -206,7 +210,7 @@ impl App {
     }
     /// A window order the show decided while painting or from a dialog.
     pub fn show_command(&mut self) -> Option<WindowCommand> {
-        if let Some(o) = self.ask_sound() {
+        if let Some(o) = self.ask_sound().or_else(|| self.ask_image()) {
             return Some(o);
         }
         match self.show.as_mut()?.extra.pending.take()? {

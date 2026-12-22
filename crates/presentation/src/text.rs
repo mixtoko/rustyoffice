@@ -257,6 +257,10 @@ impl Slide<'_, '_> {
             let mut t = match &*r.name {
                 "r" => r.child("t").map_or(String::new(), |t| t.text.clone()),
                 "fld" if r.attr("type") == Some("slidenum") => self.number.to_string(),
+                "fld" if r.attr("type") == Some("slidecount") => {
+                    self.m.counted = true;
+                    self.m.total.to_string()
+                }
                 // Automatic dates show today's, as when the presentation is shown.
                 "fld" if r.attr("type").is_some_and(|t| t.starts_with("datetime")) => r.attr("type").and_then(crate::edit::date_field).unwrap_or_default(),
                 "fld" => r.child("t").map_or(String::new(), |t| t.text.clone()),
