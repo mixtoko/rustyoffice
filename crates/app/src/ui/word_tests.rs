@@ -276,7 +276,7 @@ fn pdf_and_reload() {
     let mut b = Bench::new();
     b.opened(&r);
     b.app.export(d.0.join("c.pdf"));
-    b.key_with(Key::F5, false, false);
+    b.app.make(Action::Shared(shared::Cmd::File(shared::files::Op::Reload)));
     assert!(b.app.is_loading() && b.app.tabs[0].conversion.is_none());
     b.wait();
     // A name without an extension is a PDF name, not a Word one.

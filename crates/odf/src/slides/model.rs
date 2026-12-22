@@ -520,6 +520,8 @@ pub struct Transition {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Slide {
     pub master: usize,
+    /// Its own size, when it is not that of the document (the pages of a drawing).
+    pub size: Option<(Emu, Emu)>,
     pub name: Option<String>,
     pub background: Option<Fill>,
     pub shapes: Vec<Shape>,

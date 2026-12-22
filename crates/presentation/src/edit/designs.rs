@@ -172,7 +172,7 @@ impl Editor {
             self.design_parts.insert(i.part.clone());
             let k = self.next_master;
             self.next_master += 1;
-            self.state.masters.push(Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k, rid: String::new(), x: None, notes: None, comments: None, fresh: false, changed: false, show: self.next_version }));
+            self.state.masters.push(Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k, rid: String::new(), x: None, notes: None, comments: None, size: None, fresh: false, changed: false, show: self.next_version }));
             self.next_version += 1;
         }
         self.state.infos = Arc::new(infos);
@@ -235,10 +235,7 @@ impl Editor {
         from.designs_changed();
         self.q.refresh();
         from.q.refresh();
-        let (a, b) = (self.sizes(), from.sizes());
-        let k = (a.0 / b.0).min(a.1 / b.1) as f64;
-        let same_size = (a.0 - b.0).abs() < 1. && (a.1 - b.1).abs() < 1.;
-        let fit = (!same_size).then(|| Fit(k, (a.0 as f64 - b.0 as f64 * k) / 2. * EMU as f64, (a.1 as f64 - b.1 as f64 * k) / 2. * EMU as f64));
+        let fit = self.fit_from(from.sizes());
         let mut c = Carried::default();
         let at = at.min(self.num());
         let r = self.make(None, |e| {
@@ -250,6 +247,13 @@ impl Editor {
         }
         self.designs_changed();
         r
+    }
+    /// How what is on a page of another size is put in this presentation, if it has to be changed.
+    fn fit_from(&self, b: (f32, f32)) -> Option<Fit> {
+        let a = self.sizes();
+        let k = (a.0 / b.0).min(a.1 / b.1) as f64;
+        let same = (a.0 - b.0).abs() < 1. && (a.1 - b.1).abs() < 1.;
+        (!same && !self.own_sizes).then(|| Fit(k, (a.0 as f64 - b.0 as f64 * k) / 2. * EMU as f64, (a.1 as f64 - b.1 as f64 * k) / 2. * EMU as f64))
     }
     fn import(&mut self, from: &mut Editor, picked: &[usize], at: usize, design: bool, fit: Option<Fit>, c: &mut Carried) -> R<()> {
         // Layouts of the slides: brought, or their equal here.
@@ -302,9 +306,13 @@ impl Editor {
             let mut s = self.new_slide_xml(xml, rels, notes);
             s.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
             c.map.insert(key(&part), s.part.clone());
-            new.push((s, part));
+            let size = from.size_of(*i);
+            if self.own_sizes {
+                s.size = self.own_size(size);
+            }
+            new.push((s, part, self.fit_from(size)));
         }
-        for (k, ((mut s, part), layout)) in new.into_iter().zip(layouts).enumerate() {
+        for (k, ((mut s, part, fit), layout)) in new.into_iter().zip(layouts).enumerate() {
             let new_dir = dir_of(&s.part).to_string();
             let Some((xml, r)) = s.x.as_deref_mut() else { continue };
             // Notes and comments are written again when saving.
@@ -335,6 +343,7 @@ impl Editor {
     /// A small presentation with some slides and their design, to take them to another window.
     pub fn slides_bytes(&mut self, picked: &[usize]) -> R<Vec<u8>> {
         let mut e = Editor::blank();
+        e.own_sizes = true;
         let (w, h) = self.sizes();
         e.poner_tamano(w, h)?;
         e.import_slides(self, picked, 1, true)?;
@@ -399,7 +408,7 @@ impl Editor {
                 Arc::make_mut(&mut e.state.infos).push(MasterInfo { part: new.clone(), name, ..info });
                 let (k, show) = (e.next_master, e.next_version);
                 (e.next_master, e.next_version) = (k + 1, show + 1);
-                e.state.masters.push(Arc::new(Slide { part: new, sid: u32::MAX - k, rid: String::new(), x: None, notes: None, comments: None, fresh: false, changed: false, show }));
+                e.state.masters.push(Arc::new(Slide { part: new, sid: u32::MAX - k, rid: String::new(), x: None, notes: None, comments: None, size: None, fresh: false, changed: false, show }));
                 Ok(())
             }),
         };

@@ -221,7 +221,11 @@ impl App {
                 } else {
                     None
                 };
-                self.edit_word(|e, s| e.insert_reference(s, &n, page_idx));
+                let labels = self.text_view().map(|v| v.page_labels()).unwrap_or_default();
+                self.edit_word(|e, s| {
+                    e.lend_page_labels(labels);
+                    e.insert_reference(s, &n, page_idx)
+                });
             }
             Extra::Accept => self.accept_writer_dialog(),
             Extra::Close => {
@@ -703,7 +707,7 @@ impl App {
                 id
             };
             if area(e).is_none() {
-                v.edit(f, |e, s| e.set_header_footer(s, footer, "", false))?;
+                v.edit(f, |e, s| e.set_header_text(s, footer, &Default::default()))?;
             }
             let id = v.editor().and_then(area).ok_or("no se ha podido crear")?;
             v.enter_story();

@@ -71,6 +71,7 @@ pub(crate) mod access;
 mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
 pub(crate) use mail_merge::dialog as merge_dialog;
+pub(crate) use mail_merge::chosen as merge_file;
 pub(crate) use compare::dialog as compare_dialog;
 use crate::text_field::TextField;
 use crate::sheet_view::SheetView;
@@ -398,9 +399,6 @@ enum Action {
     FilterAccept,
     /// Header, or footer, of the pages.
     OpenHeaderFooter(bool),
-    HeaderFooterNumber,
-    /// Closes the panel, accepting or not.
-    Story(bool),
     FilterClose,
     Freeze,
     Sum,
@@ -455,7 +453,6 @@ enum Action {
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum FieldId {
-    Story,
     Equation,
     Cell,
     Formula,
@@ -528,7 +525,6 @@ pub struct App {
     picker: picker::State,
     brush: Option<brush::Brush>,
     filter: Option<filter::Panel>,
-    header_footer_panel: Option<area::HeaderFooterPanel>,
     equation: Option<equation::EquationPanel>,
     merge: Option<Box<mail_merge::Panel>>,
     comparing: compare::Comparing,
@@ -741,7 +737,6 @@ impl App {
             picker: Default::default(),
             brush: None,
             filter: None,
-            header_footer_panel: None,
             equation: None,
             merge: None,
             comparing: Default::default(),
@@ -1006,7 +1001,7 @@ impl App {
                 if std::mem::take(&mut p.reloading) {
                     // It may be being saved right now: keep what was there, without taking the new one as read.
                     (p.unreadable, p.stamp) = (p.stamp, p.previous);
-                    p.note = Some("El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)".into());
+                    p.note = Some("El archivo ha cambiado y no se puede leer: ves la versión anterior".into());
                     return None;
                 }
                 if self.password_failed(i, &e) {
@@ -1169,6 +1164,8 @@ impl App {
         if footer > 0. {
             self.footer(&mut o, aw, ah, t);
         }
+        // Under every dialog and menu.
+        self.paint_layout(&mut o, aw, ah, t);
         self.paint_merge(&mut o, aw, ah, t);
         if self.query.is_some() {
             self.find_box(&mut o, aw, self.content[1], t);
@@ -1194,12 +1191,11 @@ impl App {
         self.paint_comment(&mut o, aw, ah, t);
         self.paint_help(&mut o, aw, t);
         self.paint_filter(&mut o, aw, ah, t);
-        self.paint_header_footer(&mut o, aw, ah, t);
         self.paint_equation(&mut o, aw, ah, t);
         self.paint_writer_dialog(&mut o, aw, ah, t);
         self.paint_spell(&mut o, t);
         self.paint_completion(&mut o, t);
-        self.paint_layout(&mut o, aw, ah, t);
+        self.paint_layout_dialog(&mut o, aw, ah, t);
         self.paint_dialog(&mut o, aw, ah, t);
         self.paint_common(&mut o, aw, ah, t);
         self.paint_print(&mut o, aw, ah, t);
@@ -1687,7 +1683,7 @@ impl App {
         v
     }
     fn paint_comment(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
-        let Some((s, x, y)) = self.comment.clone().filter(|_| self.menu.is_none() && self.filter.is_none() && self.header_footer_panel.is_none() && self.prompt.is_none() && self.dnd == Drag::No) else { return };
+        let Some((s, x, y)) = self.comment.clone().filter(|_| self.menu.is_none() && self.filter.is_none() && self.prompt.is_none() && self.dnd == Drag::No) else { return };
         let v = self.lines(&s, 300f32.min(aw - 40.), SIZE, 18);
         let w = v.iter().map(|l| self.raw_width(l, SIZE, false)).fold(0f32, f32::max).min(aw - 30.) + 20.;
         let h = v.len() as f32 * 18. + 14.;
@@ -1862,9 +1858,7 @@ impl App {
             Action::Filter => self.toggle_filter(),
             Action::MailMerge(o) => return self.merge_cmd(o),
             Action::OpenHeaderFooter(footer) => self.open_header_footer(footer),
-            Action::HeaderFooterNumber => self.mark_number(),
             Action::PrintDialog(p) => return self.click_print(p),
-            Action::Story(on) => self.close_header_footer(on),
             Action::Equation => {
                 self.open_equation(false);
             }
@@ -2015,7 +2009,6 @@ impl App {
             FieldId::Search => self.query.as_mut(),
             FieldId::ReplaceField => self.replacement.as_mut(),
             FieldId::Filter => self.filter.as_mut().map(|p| &mut p.field),
-            FieldId::Story => self.header_footer_panel.as_mut().map(|p| &mut p.field),
             FieldId::Merge => self.merge.as_mut().map(|p| &mut p.filter),
             FieldId::Print(k) => self.print_field(k),
             FieldId::Equation => self.equation.as_mut().map(|p| &mut p.field),
@@ -2475,7 +2468,7 @@ impl App {
         if self.imp.dialog.is_some() {
             return self.print_wheel(dy);
         }
-        if self.picker_wheel(dy) || self.prompt.is_some() || self.menu.is_some() || self.header_footer_panel.is_some() || self.equation.is_some() || self.writer.dialog.is_some() || self.common_wheel(dy) {
+        if self.picker_wheel(dy) || self.prompt.is_some() || self.menu.is_some() || self.equation.is_some() || self.writer.dialog.is_some() || self.common_wheel(dy) {
             return;
         }
         if self.shared_wheel(dy) {
@@ -2536,8 +2529,6 @@ impl App {
             self.paste_dialog(s);
         } else if self.data.opened() {
             self.paste_data(&line());
-        } else if let Some(p) = &mut self.header_footer_panel {
-            p.field.insert(&line());
         } else if let Some(p) = &mut self.filter {
             p.field.insert(&line());
             p.from = 0;
@@ -2603,9 +2594,6 @@ impl App {
         }
         if self.dialog.is_some() {
             return self.dialog_key(k, m, text).or_else(|| self.run_chosen());
-        }
-        if self.header_footer_panel.is_some() {
-            return self.header_footer_key(k, m, text);
         }
         if self.equation.is_some() {
             return self.equation_key(k, m, text);
@@ -2689,6 +2677,11 @@ impl App {
             let r = self.cell_key(k, m, text);
             self.follow_letters();
             return r;
+        }
+        // As in LibreOffice; the file is read again from the menu.
+        if k == Key::F5 && self.is_word_layout() {
+            self.toggle_nav();
+            return None;
         }
         if k == Key::F5 && self.is_presentation() {
             return self.present(m.shift);

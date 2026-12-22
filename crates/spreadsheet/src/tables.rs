@@ -269,6 +269,11 @@ fn specials(l: Language) -> [&'static str; 5] {
         Language::De => ["#Alle", "#Daten", "#Kopfzeilen", "#Ergebnisse", "#Diese Zeile"],
         Language::It => ["#Tutti", "#Dati", "#Intestazioni", "#Totali", "#Questa riga"],
         Language::Pt | Language::PtBr => ["#Tudo", "#Dados", "#Cabeçalhos", "#Totais", "#Esta Linha"],
+        Language::Gl => ["#Todo", "#Datos", "#Cabeceiras", "#Totais", "#Esta fila"],
+        // As LibreOffice, which keeps the English ones in Basque.
+        Language::Eu => SPECIALS,
+        Language::Nl => ["#Alles", "#Gegevens", "#Kopteksten", "#Totalen", "#Deze rij"],
+        Language::Pl => ["#Wszystko", "#Dane", "#Główki", "#Sumy", "#Ten wiersz"],
         Language::Ca => ["#Tot", "#Dades", "#Capçaleres", "#Totals", "#Aquesta fila"],
     }
 }

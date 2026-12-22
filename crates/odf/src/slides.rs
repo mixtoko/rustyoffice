@@ -22,6 +22,7 @@ mod hatch;
 mod links;
 mod look;
 pub(crate) mod outlines;
+pub(crate) mod page_sizes;
 pub(crate) mod pictures;
 mod table_style;
 pub(crate) mod read_odp;

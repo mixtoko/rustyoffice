@@ -37,7 +37,10 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test --workspace --locked
+      # All the failures at once: a macOS run takes half an hour.
+      - run: cargo test --workspace --locked --no-fail-fast
+        env:
+          RUSTYOFFICE_TEST_SLOWNESS: ${{ runner.os == 'macOS' && 12 || 1 }}
       - run: cargo build --release --locked -p rustyoffice
       - name: Smoke test (help, drawing without a window, PDF)
         shell: bash

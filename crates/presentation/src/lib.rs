@@ -1151,6 +1151,8 @@ pub struct Reader {
     pub cache: Cache,
     pub width: f32,
     pub height: f32,
+    /// Size of the next slide drawn, if it is another one.
+    pub(crate) page: Option<(f32, f32)>,
     pub first: i64,
     /// Hidden and locked layers of a drawing.
     pub layers: LayerState,
@@ -1180,7 +1182,7 @@ impl Reader {
         let mid = |k: &str, d: f32| x.child("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
         let tables = rels.values().find(|r| r.kind == "tableStyles").and_then(|r| q.xml(&r.target).ok());
         let cache = Cache { default: x.child("defaultTextStyle").cloned(), tables, own_fonts: embedded::Table::new(x, rels), ..Default::default() };
-        Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x), flat: None, scope: vec![], total: 0 }
+        Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), page: None, first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x), flat: None, scope: vec![], total: 0 }
     }
     /// The colours of a slide, as it names them.
     pub(crate) fn theme(&mut self, q: &mut Package, f: &mut Fonts, x: &Node, rels: Relationships) -> Theme {
@@ -1202,8 +1204,9 @@ impl Reader {
         if edit {
             m.scope = std::mem::take(&mut self.scope);
         }
-        let mut page_idx = Page { width: self.width, height: self.height, ..Default::default() };
-        page_idx.commands.push(Command::Rect { x: 0., y: 0., w: self.width, h: self.height, color: 0xFFFFFF });
+        let (width, height) = self.page.take().unwrap_or((self.width, self.height));
+        let mut page_idx = Page { width, height, ..Default::default() };
+        page_idx.commands.push(Command::Rect { x: 0., y: 0., w: width, h: height, color: 0xFFFFFF });
         let p = Arc::new(Part { node: x.clone(), rels: Arc::new(rels) });
         let shapes = single(&mut m, &p, self.first + i as i64, &mut page_idx);
         let warnings = m.save(&mut self.cache).into_iter().collect();
@@ -1222,13 +1225,14 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     }
     let rels = q.relationships(&primary);
     let mut l = Reader::new(q, &x, &rels);
-    let (width, height) = (l.width, l.height);
+    let document = (l.width, l.height);
     let mut m = Engine::with_cache(q, fonts, &mut l.cache, false);
     m.total = x.child("sldIdLst").map_or(0, |l| l.all_items("sldId").count());
     let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
-    let ids: Vec<String> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| s.rel("id")).filter_map(|i| rels.get(i)).map(|r| r.target.clone()).take(5000).collect();
+    let ids: Vec<(String, (f32, f32))> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| Some((rels.get(s.rel("id")?)?.target.clone(), edit::page_size::of_sld_id(s).unwrap_or(document)))).take(5000).collect();
     let mut repeats = ooxml::Repeats::default();
-    for (i, d) in ids.iter().enumerate() {
+    for (i, (d, (width, height))) in ids.iter().enumerate() {
+        let (width, height) = (*width, *height);
         let mut page_idx = Page { width, height, ..Default::default() };
         page_idx.commands.push(Command::Rect { x: 0., y: 0., w: width, h: height, color: 0xFFFFFF });
         let part = if repeats.too_many(d) { None } else { m.part(d, false) };

@@ -267,7 +267,6 @@ no es una presentación ni un dibujo	not a presentation or a drawing
 la forma «{}» se ve como un rectángulo	the shape “{}” is shown as a rectangle
 el tamaño de la página no cabe en el motor y se ha ajustado	the page size is out of range and was adjusted
 solo se convierten las primeras 5000 diapositivas	only the first 5000 slides are converted
-las páginas con otro tamaño usan el de la primera	pages of another size use that of the first one
 algunas animaciones se cambian por la más parecida	some animations are replaced with the closest one
 hay demasiadas formas en una diapositiva	there are too many shapes on a slide
 los objetos 3D no se convierten	3D objects are not converted
@@ -841,7 +840,6 @@ el PDF estaba dañado y se ha leído como se ha podido	the PDF was damaged and h
 el PDF está dañado: {}	the PDF is damaged: {}
 el PDF está protegido con contraseña	the PDF is protected with a password
 el PDF usa algo que no se puede leer: {}	the PDF uses something that cannot be read: {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	the pages of the PDF are of different sizes and have all been given the largest one
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	some page of the PDF is larger than a drawing can be and does not fit whole
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	some letters of the PDF are shown with an installed font instead of their own
 algunos degradados y tramas del PDF se convierten en colores lisos	some gradients and patterns of the PDF become plain colours
@@ -978,3 +976,6 @@ la tabla no cabe en una diapositiva	the table does not fit on a slide
 un CSV solo guarda valores: guárdalo como libro (.xlsx)	a CSV file only keeps values: save it as a workbook (.xlsx)
 Debajo de la lista hay otras cosas: no cabe otro registro	there is something below the list: no room for another record
 la fila ya no está	the row is no longer there
+El número de columnas va de 1 a 100	The number of columns goes from 1 to 100
+Ese alto no vale para los botones	That height is not valid for the buttons
+ese título no puede cambiar más de nivel	that heading cannot change level any further

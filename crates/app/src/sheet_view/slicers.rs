@@ -46,6 +46,28 @@ fn look(style: Option<&str>, theme: &ooxml::theme::Theme) -> Look {
     }
 }
 
+/// How a style looks: a title and a button of each kind, without texts.
+pub fn sample(style: Option<&str>, theme: &ooxml::theme::Theme, columns: usize, [x, y, w, h]: Rect) -> Vec<Command> {
+    let k = look(style, theme);
+    let mut o = vec![Command::Rect { x, y, w, h, color: 0xFFFFFF }];
+    o.extend(frame(x, y, w, h, 1., lighten(k.accent, 0.4)));
+    let bar = |o: &mut Vec<Command>, c: Rect, color: u32, thick: f32| o.push(Command::Rect { x: c[0] + 8., y: c[1] + c[3] / 2. - thick / 2., w: (c[2] * 0.55).max(4.), h: thick, color });
+    bar(&mut o, [x, y, w, 28.], k.title, 3.);
+    o.push(Command::Rect { x: x + 6., y: y + 28., w: w - 12., h: 1., color: lighten(k.accent, 0.4) });
+    let columns = columns.clamp(1, 5);
+    let (bw, bh) = ((w - 12. - 2. * (columns - 1) as f32) / columns as f32, 22.);
+    let rows = ((h - 38.) / (bh + 2.)) as usize;
+    let kinds = [(k.on, true), (k.off, false), (k.on, true), (k.off, false), (k.on_empty, true), (k.off_empty, false)];
+    for n in 0..rows * columns {
+        let ((back, color), on) = kinds[n * kinds.len() / (rows * columns)];
+        let c = [x + 6. + (n % columns) as f32 * (bw + 2.), y + 34. + (n / columns) as f32 * (bh + 2.), bw, bh];
+        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: back });
+        o.extend(frame(c[0], c[1], c[2], c[3], 1., if on { lighten(k.accent, 0.3) } else { 0xCCCCCC }));
+        bar(&mut o, c, color, 2.);
+    }
+    o
+}
+
 /// Where the parts of a slicer that can be clicked are on screen.
 pub struct Spots {
     pub buttons: Vec<(Rect, usize)>,

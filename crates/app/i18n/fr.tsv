@@ -63,7 +63,7 @@ Cancelar	Annuler
 Cerrar	Fermer
 Convirtiendo con LibreOffice…	Conversion avec LibreOffice…
 Datos ▾	Données ▾
-El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	Le fichier a changé et ne peut pas être lu : vous voyez la version précédente (F5 pour réessayer)
+El archivo ha cambiado y no se puede leer: ves la versión anterior	Le fichier a changé et ne peut pas être lu : vous voyez la version précédente
 El archivo no existe.	Le fichier n'existe pas.
 El archivo tiene algo que RustyOffice no sabe leer.	Le fichier contient quelque chose que RustyOffice ne sait pas lire.
 Eliminar hoja	Supprimer la feuille
@@ -3761,3 +3761,15 @@ Campos {} a {} de {}	Champs {} à {} sur {}
 Registro nuevo	Nouvel enregistrement
 Registro {} de {}	Enregistrement {} sur {}
 Restaurar	Restaurer
+Ajustes de la segmentación	Paramètres du segment
+Ajustes de la segmentación…	Paramètres du segment…
+Al final y atenuados	À la fin et estompées
+En su sitio y atenuados	À leur place et estompées
+Como los demás	Comme les autres
+Alto de los botones	Hauteur des boutons
+Mostrar el título	Afficher le titre
+Valores sin datos	Valeurs sans données
+Elige antes una segmentación pulsando en su título	Choisissez d'abord un segment en cliquant sur son titre
+El número de columnas va de 1 a 100	Le nombre de colonnes va de 1 à 100
+en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	en PPTX, toutes les diapositives ont la même taille : les autres programmes afficheront celles qui en avaient une autre avec la taille des autres
+Aplicar a	Appliquer à
