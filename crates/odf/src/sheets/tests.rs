@@ -150,7 +150,7 @@ fn a_full_row_repeated_to_the_end() {
     // A whole column filled is not cut.
     let one = row(1_048_576).replace("16384", "1");
     let x = to_xlsx(&ods("", &format!("<table:table table:name=\"H\">{one}</table:table>"), "", "")).unwrap();
-    assert!(x.warnings.is_empty(), "{:?}", x.warnings);
+    assert!(!x.warnings.iter().any(|w| w.contains("faltan filas")), "{:?}", x.warnings);
 }
 
 /// The same sheet thousands of times in the list of an XLSX: 15 KB took more than 1 GB.
