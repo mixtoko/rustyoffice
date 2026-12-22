@@ -138,6 +138,8 @@ struct Reader<'a> {
     page: Page,
     size_cache: HashMap<String, f32>,
     cells: usize,
+    /// Tables inside cells: their widths in percent are not of the page.
+    in_cell: usize,
     /// Where to look for list and page styles: automatic and common ones of styles.xml.
     roots_s: Vec<&'a E>,
     auto_c: Option<&'a E>,
@@ -230,6 +232,7 @@ impl<'a> Reader<'a> {
             page: Page::default(),
             size_cache: HashMap::new(),
             cells: 0,
+            in_cell: 0,
             roots_s: [styles.child("office:automatic-styles"), styles.child("office:styles")].into_iter().flatten().collect(),
             auto_c: content.child("office:automatic-styles"),
             open: vec![],
@@ -1580,6 +1583,17 @@ impl<'a> Reader<'a> {
         self.collect(t, &mut cols, &mut rows, false);
         // A width in percent leaves the columns with only their share of it.
         let share = ts.and_then(|p| p.attr("style:rel-width")).and_then(|w| w.trim_end_matches('%').parse::<f32>().ok()).filter(|w| *w > 0. && *w <= 100.).unwrap_or(100.);
+        let percent = ts.is_some_and(|p| p.attr("style:rel-width").is_some_and(|w| w.ends_with('%')));
+        // The share of the text goes before a width that says something else, as when the page of a
+        // template has changed.
+        if percent && r.width.is_some() && self.in_cell == 0 && !self.in_styles && self.page.columns <= 1 {
+            let wide = (self.page.width - self.page.margin[1] - self.page.margin[3]) * share / 100.;
+            let told: f32 = cols.iter().filter_map(|c| c.0).sum();
+            if wide > 0. && told > 0. {
+                r.width = Some(wide);
+                cols.iter_mut().for_each(|c| c.0 = c.0.map(|w| w * wide / told));
+            }
+        }
         let total = r.width.unwrap_or((self.page.width - self.page.margin[1] - self.page.margin[3]) * share / 100.);
         let rel_sum: f32 = cols.iter().filter_map(|c| c.1).sum();
         r.columns = cols
@@ -1686,7 +1700,9 @@ impl<'a> Reader<'a> {
                     cell.vmerge = VMerge::Start;
                     pending[col] = (rs - 1, cs);
                 }
+                self.in_cell += 1;
                 cell.blocks = self.blocks(c);
+                self.in_cell -= 1;
                 if cell.blocks.is_empty() {
                     cell.blocks.push(Block::P(Paragraph::default()));
                 }
