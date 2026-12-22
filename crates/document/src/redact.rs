@@ -369,23 +369,29 @@ fn clean_jpeg(b: &[u8]) -> Option<Vec<u8>> {
     }
     let mut o = b[..2].to_vec();
     let mut i = 2;
-    while let Some(&[0xFF, kind, hi, lo]) = b.get(i..i + 4) {
+    while let Some(&[0xFF, kind]) = b.get(i..i + 2) {
         if kind == 0xFF {
             i += 1;
             continue;
         }
-        // From here on it is the picture.
-        if kind == 0xDA {
+        // Nothing goes after the end: that is where phones put a video or another photo.
+        if kind == 0xD9 {
+            o.extend([0xFF, 0xD9]);
             break;
         }
-        let end = (i + 2 + u16::from_be_bytes([hi, lo]) as usize).min(b.len());
+        let Some(&[hi, lo]) = b.get(i + 2..i + 4) else { break };
+        let mut end = (i + 2 + u16::from_be_bytes([hi, lo]) as usize).clamp(i + 4, b.len());
+        if kind == 0xDA {
+            // The picture itself, up to the next marker that is not a part of it.
+            let next = b[end..].windows(2).position(|w| w[0] == 0xFF && !matches!(w[1], 0 | 0xD0..=0xD7 | 0xFF));
+            end = next.map_or(b.len(), |n| end + n);
+        }
         // What is needed to see it well: JFIF, the colour profile and Adobe's colour model.
         if !matches!(kind, 0xE1 | 0xE3..=0xED | 0xEF | 0xFE) {
             o.extend(&b[i..end]);
         }
-        i = end.max(i + 4);
+        i = end;
     }
-    o.extend(b.get(i..).unwrap_or(&[]));
     Some(o)
 }
 
@@ -430,5 +436,8 @@ mod tests {
         assert_eq!(clean_jpeg(&jpeg).unwrap(), [0xFF, 0xD8, 0xFF, 0xE0, 0, 3, 7, 0xFF, 0xDA, 1, 2, 3]);
         assert_eq!(clean_jpeg(&jpeg[..12]).unwrap(), [0xFF, 0xD8, 0xFF, 0xE0, 0, 3, 7]);
         assert!(clean_jpeg(b"\x89PNG").is_none());
+        // Two scans, and what a phone leaves after the end.
+        let two = [&[0xFF, 0xD8, 0xFF, 0xDA, 0, 2, 8, 0xFF, 0, 0xFF, 0xD0, 9, 0xFF, 0xDA, 0, 2, 7, 0xFF, 0xD9][..], b"Ana"].concat();
+        assert_eq!(clean_jpeg(&two).unwrap(), two[..two.len() - 3]);
     }
 }

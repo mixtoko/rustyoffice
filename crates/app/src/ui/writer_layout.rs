@@ -31,6 +31,8 @@ pub(super) mod load_styles;
 mod changes_tests;
 #[cfg(test)]
 mod multi_tests;
+#[cfg(test)]
+mod redact_tests;
 pub(super) mod tools;
 #[cfg(test)]
 mod everyday_tests;

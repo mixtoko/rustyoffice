@@ -200,13 +200,13 @@ fn says(p: &Page, s: &Secrets) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::tools_tests::{accept, bench, set, vw};
     use super::*;
     use std::io::Read;
 
     /// Everything a PDF says: as it is written, its streams inflated, and its texts in hexadecimal.
-    fn said(b: &[u8]) -> String {
+    pub fn said(b: &[u8]) -> String {
         let find = |from: usize, w: &[u8]| b[from..].windows(w.len()).position(|x| x == w).map(|i| i + from);
         let mut all = b.to_vec();
         let mut at = 0;
@@ -262,7 +262,7 @@ mod tests {
         b.paint();
         b
     }
-    fn pdf_of(b: &mut crate::ui::tests::Bench) -> (Vec<u8>, String) {
+    pub fn pdf_of(b: &mut crate::ui::tests::Bench) -> (Vec<u8>, String) {
         let (mut t, name) = b.app.redacted_job().unwrap();
         let dir = testdir::TempDir::new("redact");
         let to = dir.path().join("x.pdf");
