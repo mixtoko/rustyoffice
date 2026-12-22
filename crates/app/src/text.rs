@@ -154,7 +154,7 @@ mod tests {
     fn huge_word() {
         let mut f = Fonts::default();
         let t = run(&"QUJDRE".repeat(5000), &mut f);
-        let i = std::time::Instant::now();
+        let i = testdir::CpuTimer::start();
         let v = compose(&t, Some(80.), 30., &mut f);
         assert!((2..5).contains(&v.len()) && v.iter().all(|l| l.width <= 80.1));
         let v = compose(&t, Some(80.), f32::INFINITY, &mut f);

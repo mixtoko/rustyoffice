@@ -91,7 +91,7 @@ fn bad_patterns_do_not_hang() {
     // Exponential for a naive backtracker; here it is bounded.
     let t = "a".repeat(5000);
     let p = Pattern::new("(a*)*b", o(false, false, true)).unwrap();
-    let begin = std::time::Instant::now();
+    let begin = testdir::CpuTimer::start();
     assert!(p.find_matches(&t).is_empty());
     assert!(begin.elapsed().as_secs() < 5);
     let p = Pattern::new("(a|aa)+$", o(false, false, true)).unwrap();

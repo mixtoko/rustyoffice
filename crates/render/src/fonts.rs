@@ -616,7 +616,7 @@ mod tests {
     fn huge_font_name_is_cut() {
         let mut f = Fonts::default();
         let n = "ñ".repeat(500_000);
-        let t = std::time::Instant::now();
+        let t = testdir::CpuTimer::start();
         for (b, i) in [(false, false), (true, false), (false, true), (true, true)] {
             f.find(&n, b, i);
         }
