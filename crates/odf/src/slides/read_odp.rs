@@ -1460,18 +1460,24 @@ fn space(s: &str) -> Option<Space> {
 fn para_props(c: &[&El]) -> Paragraph {
     let t = "style:paragraph-properties";
     let a = |k: &str| prop(c, t, k);
+    let rtl = a("style:writing-mode").filter(|w| matches!(*w, "rl-tb" | "lr-tb" | "rl" | "lr")).map(|w| w.starts_with("rl"));
+    // The side that is seen: a right-to-left paragraph starts on the right.
+    let (start, end) = if rtl == Some(true) { (Align::Right, Align::Left) } else { (Align::Left, Align::Right) };
     Paragraph {
-        align: a("fo:text-align").map(|v| match v {
+        align: a("fo:text-align").or((rtl == Some(true)).then_some("start")).map(|v| match v {
             "center" => Align::Center,
-            "end" | "right" => Align::Right,
+            "end" => end,
+            "right" => Align::Right,
+            "left" => Align::Left,
             "justify" => Align::Just,
-            _ => Align::Left,
+            _ => start,
         }),
         margin_left: a("fo:margin-left").and_then(length),
         indent: a("fo:text-indent").and_then(length),
         line_spacing: a("fo:line-height").and_then(space).filter(|e| *e != Space::Pct(0.)).or_else(|| a("style:line-height-at-least").and_then(space)),
         before: a("fo:margin-top").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
         after: a("fo:margin-bottom").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
+        rtl,
         ..Default::default()
     }
 }

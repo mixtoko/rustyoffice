@@ -660,11 +660,17 @@ fn para_attrs(p: &Paragraph, with_margin: bool) -> String {
     let mut s = String::new();
     if let Some(a) = p.align {
         s += match a {
+            // A right-to-left paragraph starts on the right.
+            Align::Left if p.rtl == Some(true) => " fo:text-align=\"end\"",
+            Align::Right if p.rtl == Some(true) => " fo:text-align=\"start\"",
             Align::Left => " fo:text-align=\"start\"",
             Align::Center => " fo:text-align=\"center\"",
             Align::Right => " fo:text-align=\"end\"",
             Align::Just => " fo:text-align=\"justify\"",
         };
+    }
+    if let Some(r) = p.rtl {
+        s += if r { " style:writing-mode=\"rl-tb\"" } else { " style:writing-mode=\"lr-tb\"" };
     }
     if with_margin {
         if let Some(m) = p.margin_left {

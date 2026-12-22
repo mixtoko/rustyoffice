@@ -241,13 +241,26 @@ fn in_box(c: [f32; 4], x: f32, y: f32, m: f32) -> bool {
 pub struct ColumnBorder {
     /// First paragraph of the table.
     pub p: u32,
-    /// Edge, from 1 (the right of the first column).
+    /// Edge, from 1 (the end of the first column).
     pub k: usize,
-    /// Column edges, in points from the left of the table.
+    /// Column edges, in points from the side of the first column.
     pub borders: Vec<f32>,
+    /// The first column is on the right.
+    pub rtl: bool,
     /// Box of the table on the screen, and the scale.
     pub bbox: [f32; 4],
     pub scale: f32,
+}
+impl ColumnBorder {
+    /// Where a distance from the side of the first column is on the screen.
+    pub fn place(&self, v: f32) -> f32 {
+        if self.rtl { self.bbox[0] + self.bbox[2] - v * self.scale } else { self.bbox[0] + v * self.scale }
+    }
+    /// How far the edge goes, in points, when it is taken to `x`.
+    pub fn moved(&self, x: f32) -> f32 {
+        let d = (x - self.place(self.borders[self.k])) / self.scale;
+        if self.rtl { -d } else { d }
+    }
 }
 impl WordView {
     /// How the table of a paragraph is shown: the widths of its columns and the mean height of
@@ -270,8 +283,9 @@ impl WordView {
         let k = self.scale().max(0.01);
         let g = self.pages.get(page_idx)?;
         g.tables.iter().filter(|t| py >= t.bbox[1] && py <= t.bbox[1] + t.bbox[3]).find_map(|t| {
-            let i = t.borders.iter().enumerate().skip(1).find(|(_, b)| (px - t.bbox[0] - **b).abs() * k <= 3.)?.0;
-            Some(ColumnBorder { p: t.p, k: i, borders: t.borders.clone(), bbox: self.to_screen(page_idx, t.bbox), scale: k })
+            let px = if t.rtl { t.bbox[0] + t.bbox[2] - px } else { px - t.bbox[0] };
+            let i = t.borders.iter().enumerate().skip(1).find(|(_, b)| (px - **b).abs() * k <= 3.)?.0;
+            Some(ColumnBorder { p: t.p, k: i, borders: t.borders.clone(), rtl: t.rtl, bbox: self.to_screen(page_idx, t.bbox), scale: k })
         })
     }
 }

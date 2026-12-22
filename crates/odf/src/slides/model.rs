@@ -386,6 +386,8 @@ pub struct Paragraph {
     pub line_spacing: Option<Space>,
     pub before: Option<Space>,
     pub after: Option<Space>,
+    /// Right to left (`rtl="1"`, ODF `style:writing-mode="rl-tb"`).
+    pub rtl: Option<bool>,
     pub runs: Vec<Run>,
     /// Font at the end of the paragraph (gives empty paragraphs their height).
     pub end: Char,
@@ -405,7 +407,7 @@ impl Paragraph {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
         }
-        c!(align, bullet, margin_left, indent, line_spacing, before, after);
+        c!(align, bullet, margin_left, indent, line_spacing, before, after, rtl);
         self.end.overlay(&o.end);
     }
 }
