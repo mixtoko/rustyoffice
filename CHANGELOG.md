@@ -39,6 +39,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- Pictures in a sheet can be cropped, replaced by another in the same place, made brighter, greyer or more transparent, and given an alternative text (right-click > Format Picture); the crop and colours of the file are now drawn.
 - The last items of a long list can be reached when choosing the ones a pivot table shows.
 - A CSV is worked on like any other sheet: rows and columns inserted, removed, moved or sorted keep the letters each field had
   in the file, dates and amounts are written as they are shown, and lines stay as wide as each other. What a CSV cannot

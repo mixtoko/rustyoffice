@@ -17,6 +17,7 @@ pub mod canvas;
 pub mod image_read;
 pub mod image_write;
 mod jpeg_turn;
+pub mod look;
 pub mod orientation;
 pub mod sprite;
 

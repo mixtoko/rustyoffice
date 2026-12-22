@@ -321,7 +321,7 @@ impl App {
             }
             v
         } else {
-            vec![]
+            self.picture_options(i)
         }
     }
     /// The chosen object of a document, or the only chosen shape of a slide, if it is a chart.

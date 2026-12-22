@@ -1126,7 +1126,7 @@ impl SheetView {
     fn object(&mut self, i: usize, c: &Content, b: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
         let [x, y, w, h] = b;
         match c {
-            Content::Image(d) => o.push(Command::Image { x, y, w, h, data: d.clone(), clip: [0.; 4] }),
+            Content::Image(d) => o.push(Command::Image { x, y, w, h, data: render::look::adjusted(&d.data, &d.look), clip: d.crop }),
             Content::Chart(g) => {
                 // Prepared at natural size and scaled with the zoom.
                 let k = (self.idx, i);

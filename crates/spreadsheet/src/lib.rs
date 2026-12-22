@@ -286,13 +286,34 @@ pub struct Link {
 
 #[derive(Clone, Debug)]
 pub enum Content {
-    Image(Arc<Vec<u8>>),
+    Image(Picture),
     Chart(Arc<Chart>),
     Shape(Box<shapes::Shape>),
     /// Shapes and pictures of a group or of a SmartArt, each with its box as parts of the whole.
     Group(Arc<Vec<([f32; 4], Content)>>),
     Slicer(Arc<slicers::Slicer>),
     Other(String),
+}
+/// A picture: its bytes, and how it is shown.
+#[derive(Clone, Debug, Default)]
+pub struct Picture {
+    pub data: Arc<Vec<u8>>,
+    /// Part hidden on the left, top, right and bottom.
+    pub crop: [f32; 4],
+    pub look: ooxml::picture::Look,
+    /// For who cannot see it.
+    pub description: String,
+}
+impl Picture {
+    pub fn new(data: Arc<Vec<u8>>) -> Picture {
+        Picture { data, ..Picture::default() }
+    }
+}
+impl std::ops::Deref for Picture {
+    type Target = Vec<u8>;
+    fn deref(&self) -> &Vec<u8> {
+        &self.data
+    }
 }
 /// Position in cells plus offset in pixels.
 #[derive(Clone, Copy, Debug, Default)]
