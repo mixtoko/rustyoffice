@@ -404,6 +404,93 @@ pub fn jbig2_dictionaries(n: usize) -> Vec<u8> {
     jbig2_page(&shared, &[])
 }
 
+/// The start of a coded JPEG 2000 picture: its size, that of its tiles, its components, and its
+/// coding style (layers, levels, width and height of its blocks, style, precincts).
+fn jpx_head((w, h): (u32, u32), (tw, th): (u32, u32), n: u16, (layers, levels, side, style): (u16, u8, u8, u8), precincts: &[u8]) -> Vec<u8> {
+    let mut b = vec![0xFF, 0x4F, 0xFF, 0x51];
+    b.extend((38 + 3 * n).to_be_bytes());
+    b.extend([0, 0]);
+    for x in [w, h, 0, 0, tw, th, 0, 0] {
+        b.extend(x.to_be_bytes());
+    }
+    b.extend(n.to_be_bytes());
+    b.extend([7, 1, 1].repeat(n as usize));
+    b.extend(jpx_style((layers, levels, side, style), precincts));
+    // One step for each band, without quantization.
+    let steps = 1 + 3 * levels as usize;
+    b.extend([0xFF, 0x5C]);
+    b.extend((3 + steps as u16).to_be_bytes());
+    b.push(0x40);
+    b.extend(vec![0x48; steps]);
+    b
+}
+fn jpx_style((layers, levels, side, style): (u16, u8, u8, u8), precincts: &[u8]) -> Vec<u8> {
+    let mut b = vec![0xFF, 0x52];
+    b.extend((12 + precincts.len() as u16).to_be_bytes());
+    b.push(!precincts.is_empty() as u8);
+    b.push(0);
+    b.extend(layers.to_be_bytes());
+    b.extend([0, levels, side, side, style, 1]);
+    b.extend(precincts);
+    b
+}
+/// The first part of the first tile, with something in its header.
+fn jpx_part(header: &[u8], data: &[u8]) -> Vec<u8> {
+    let mut b = vec![0xFF, 0x90, 0, 10, 0, 0];
+    b.extend((14 + header.len() as u32 + data.len() as u32).to_be_bytes());
+    b.extend([0, 1]);
+    b.extend(header);
+    b.extend([0xFF, 0x93]);
+    b.extend(data);
+    b
+}
+/// A page with a coded picture of that size `times` times (each its own object).
+fn jpx_page((w, h): (u32, u32), data: &[u8], times: usize) -> Vec<u8> {
+    let names: String = (0..times).map(|k| format!("/I{k} {} 0 R", 5 + k)).collect();
+    let content: String = (0..times).map(|k| format!("q 600 0 0 600 0 0 cm /I{k} Do Q\n")).collect();
+    let image = stream(&format!("/Type/XObject/Subtype/Image/Width {w}/Height {h}/Filter[/FlateDecode/JPXDecode]"), &zlib(data));
+    page("0 0 612 792", &format!("/XObject<<{names}>>"), content.as_bytes(), vec![image; times])
+}
+
+/// JPEG 2000 pictures of a few bytes that ask for gigabytes, each in its way: tiles, blocks,
+/// layers, precincts, and a style that only the header of a tile gives.
+pub fn jpx_large() -> Vec<(&'static str, Vec<u8>)> {
+    let (big, small) = ((5600, 5600), (64, 64));
+    let usual = (1, 5, 4, 0);
+    let file = |size, tile, n, style, precincts: &[u8], header: &[u8]| {
+        let mut b = jpx_head(size, tile, n, style, precincts);
+        b.extend(jpx_part(header, &[0; 64]));
+        jpx_page(size, &b, 1)
+    };
+    vec![
+        ("tiles of a pixel", file(big, (1, 1), 3, usual, &[], &[])),
+        ("blocks of 4 by 4 in 32 layers", file(big, big, 3, (32, 5, 0, 0), &[], &[])),
+        ("precincts of a sample", file(big, big, 3, (1, 1, 4, 0), &[0x11, 0x11], &[])),
+        ("a style in the header of a tile", file(big, big, 3, usual, &[], &jpx_style((32, 5, 0, 0), &[]))),
+        ("many components", file(small, small, 16_000, usual, &[], &[])),
+        ("a size that is not that of the page", {
+            let mut b = jpx_head((1 << 20, 1 << 20), (1 << 20, 1 << 20), 3, usual, &[]);
+            b.extend(jpx_part(&[], &[0; 64]));
+            jpx_page(small, &b, 1)
+        }),
+    ]
+}
+
+/// JPEG 2000 pictures of `side` by `side` with `len` bytes of noise, that ask for many passes.
+pub fn jpx_noise(side: u32, len: usize, times: usize) -> Vec<u8> {
+    let mut b = jpx_head((side, side), (side, side), 3, (1, 5, 4, 0), &[]);
+    let mut x = 1u32;
+    let noise: Vec<u8> = (0..len)
+        .map(|_| {
+            x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            // (Without what looks like a marker.)
+            (x >> 24) as u8 & 0xFE
+        })
+        .collect();
+    b.extend(jpx_part(&[], &noise));
+    jpx_page((side, side), &b, times)
+}
+
 /// `fonts` fonts of two bytes on one program, each used with the last code there is.
 pub fn last_codes(fonts: usize) -> Vec<u8> {
     let names: String = (0..fonts).map(|k| format!("/F{k} {} 0 R", 8 + k)).collect();
@@ -529,6 +616,9 @@ pub fn all() -> Vec<Vec<u8>> {
         jbig2_table(1 << 20),
         jbig2_hidden_table(1 << 20),
         jbig2_dictionaries(200),
+        jpx_noise(64, 600, 1),
+        jpx_page((60, 44), include_bytes!("../tests/fixtures/color.jp2"), 1),
+        jpx_page((60, 44), include_bytes!("../tests/fixtures/grey.j2k"), 1),
         last_codes(300),
         through_a_zigzag(1400, 3000, "0 0 612 792 re f\n"),
         through_a_zigzag(1400, 1000, "/S sh\n"),
@@ -537,4 +627,7 @@ pub fn all() -> Vec<Vec<u8>> {
         empty_tiles(2000),
         missing_cids(4),
     ]
+    .into_iter()
+    .chain(jpx_large().into_iter().map(|(_, b)| b))
+    .collect()
 }

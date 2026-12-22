@@ -20,7 +20,7 @@ Abriendo…	Abrindo…
 Buscando…	Procurando…
 Cambiar nombre…	Renomear…
 Convirtiendo con LibreOffice…	Convertendo com o LibreOffice…
-El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	O arquivo foi alterado e não pode ser lido: exibindo a versão anterior (F5 tenta novamente)
+El archivo ha cambiado y no se puede leer: ves la versión anterior	O arquivo foi alterado e não pode ser lido: exibindo a versão anterior
 El archivo no existe.	O arquivo não existe.
 El archivo tiene algo que RustyOffice no sabe leer.	O arquivo contém algo que o RustyOffice não consegue ler.
 Eliminar hoja	Excluir planilha
@@ -1018,3 +1018,4 @@ Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el cent
 No se ha abierto: {}	Não foi aberto: {}
 Registro nuevo	Novo registro
 Registro {} de {}	Registro {} de {}
+en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	em PPTX todos os slides têm o mesmo tamanho: outros programas mostrarão os que tinham outro com o dos demais

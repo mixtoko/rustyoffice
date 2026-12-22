@@ -232,16 +232,34 @@ impl WordView {
     pub(super) fn cursor(&self) -> Option<(usize, Rect)> {
         let (a, b) = self.sel?;
         let t = self.pages.get(b.page_idx)?.texts.get(b.txt)?;
-        (a == b && self.editing.is_some() && self.position(b).is_some()).then(|| (b.page_idx, t.part(x_of(t, b.byte), x_of(t, b.byte))))
+        (a == b && self.editing.is_some() && self.position(b).is_some()).then(|| self.place_of(b, t))
+    }
+    /// Page and box of a position. After the page or column break a paragraph ends with, that is
+    /// where what is typed next will be.
+    fn place_of(&self, b: Pos, t: &PageText) -> (usize, Rect) {
+        let here = (b.page_idx, t.part(x_of(t, b.byte), x_of(t, b.byte)));
+        if !t.source.brk || b.byte == 0 {
+            return here;
+        }
+        let body = |t: &&PageText| t.source.p != 0 && self.editing.as_ref().is_some_and(|e| e.ed.in_body(t.source.p));
+        let at = |n: &PageText| [n.x, n.y, here.1[2], here.1[3]];
+        // The next column of the same page.
+        if let Some(n) = self.pages[b.page_idx].texts.iter().skip(b.txt + 1).find(body) {
+            return (b.page_idx, at(n));
+        }
+        match self.pages.get(b.page_idx + 1) {
+            Some(g) => (b.page_idx + 1, g.texts.iter().find(body).map_or([g.margin[3], g.margin[0], here.1[2], here.1[3]], at)),
+            None => here,
+        }
     }
     /// Scrolls just enough for the cursor to be visible.
     pub(super) fn reveal_cursor(&mut self) {
         let Some((_, b)) = self.sel.filter(|_| self.area[3] > 0.) else { return };
         let Some(t) = self.pages.get(b.page_idx).and_then(|g| g.texts.get(b.txt)) else { return };
         let k = self.k();
-        let at = t.part(x_of(t, b.byte), x_of(t, b.byte));
-        let (y, h) = (self.top(b.page_idx) + (at[1] * k) as f64, (at[3] * k) as f64);
-        let x = self.origin(b.page_idx).0 + at[0] * k;
+        let (page_idx, at) = self.place_of(b, t);
+        let (y, h) = (self.top(page_idx) + (at[1] * k) as f64, (at[3] * k) as f64);
+        let x = self.origin(page_idx).0 + at[0] * k;
         let height = self.area[3] as f64;
         if y < self.y + 8. {
             self.scroll_to(true, y - 30.);
@@ -412,10 +430,6 @@ impl WordView {
 
     // ---------- Formatting of the selection ----------
 
-    pub(crate) fn area(&self, footer: bool) -> Option<(String, bool, bool)> {
-        let e = self.editing.as_ref()?;
-        Some(e.ed.area(self.selection().ok()?.1.p, footer))
-    }
     /// Section the cursor is in.
     pub(crate) fn section(&self) -> Option<&document::Section> {
         let e = self.editing.as_ref()?;

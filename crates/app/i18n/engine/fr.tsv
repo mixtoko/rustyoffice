@@ -266,7 +266,6 @@ no es una presentación ni un dibujo	ce n'est ni une présentation ni un dessin
 la forma «{}» se ve como un rectángulo	la forme « {} » s'affiche sous forme de rectangle
 el tamaño de la página no cabe en el motor y se ha ajustado	la taille de la page est hors limites et a été ajustée
 solo se convierten las primeras 5000 diapositivas	seules les 5000 premières diapositives sont converties
-las páginas con otro tamaño usan el de la primera	les pages d'une autre taille utilisent celle de la première
 algunas animaciones se cambian por la más parecida	certaines animations sont remplacées par la plus proche
 hay demasiadas formas en una diapositiva	il y a trop de formes sur une diapositive
 los objetos 3D no se convierten	les objets 3D ne sont pas convertis
@@ -574,7 +573,6 @@ Grupo de formas	Groupe de formes
 {} no visible	{} non affiché
 Rango no válido	Plage non valide
 Esta hoja tiene notas que RustyOffice no sabe mover	Cette feuille contient des notes que RustyOffice ne sait pas déplacer
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Trop de groupes de lignes séparés : triez d'abord selon cette colonne, ou supprimez le filtre
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	Dans un CSV, on ne peut pas encore insérer ni supprimer de lignes : enregistrez-le au format Excel
 Son demasiadas de una vez	Trop à la fois
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	La feuille est protégée : des cellules verrouillées se trouvent dans ce qui serait supprimé
@@ -840,7 +838,6 @@ el PDF estaba dañado y se ha leído como se ha podido	le PDF était endommagé 
 el PDF está dañado: {}	le PDF est endommagé : {}
 el PDF está protegido con contraseña	le PDF est protégé par un mot de passe
 el PDF usa algo que no se puede leer: {}	le PDF utilise quelque chose qui ne peut pas être lu : {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	les pages du PDF sont de tailles différentes et ont toutes été mises à la plus grande
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	une page du PDF est plus grande que ce qu’un dessin permet et ne tient pas en entier
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	certaines lettres du PDF s’affichent avec une police installée au lieu de la leur
 algunos degradados y tramas del PDF se convierten en colores lisos	certains dégradés et motifs du PDF deviennent des couleurs unies
@@ -849,7 +846,6 @@ no es un archivo PDF	ce n’est pas un fichier PDF
 una parte del contenido del PDF no se ha podido leer	une partie du contenu du PDF n’a pas pu être lue
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	une page du PDF contient trop d’objets : certains ont été laissés de côté
 algunas imágenes del PDF no se han podido leer	certaines images du PDF n’ont pas pu être lues
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	les images JPEG 2000, JBIG2 et fax du PDF ne sont pas importées
 falta el catálogo del documento	le catalogue du document est absent
 no tiene páginas	il n’a aucune page
 un cifrado distinto del estándar	un chiffrement autre que le standard
@@ -977,3 +973,8 @@ la tabla no cabe en una diapositiva	le tableau ne tient pas sur une diapositive
 un CSV solo guarda valores: guárdalo como libro (.xlsx)	un CSV ne garde que des valeurs : enregistrez-le comme classeur (.xlsx)
 Debajo de la lista hay otras cosas: no cabe otro registro	il y a autre chose sous la liste : pas de place pour un autre enregistrement
 la fila ya no está	la ligne n’est plus là
+El número de columnas va de 1 a 100	Le nombre de colonnes va de 1 à 100
+Ese alto no vale para los botones	Cette hauteur ne convient pas aux boutons
+La tabla no tiene subtotales	Le tableau n'a pas de sous-totaux
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Un tableau ne peut pas avoir de sous-totaux : ajoutez-lui une ligne de totaux ou convertissez-le d'abord en plage
+ese título no puede cambiar más de nivel	ce titre ne peut plus changer de niveau

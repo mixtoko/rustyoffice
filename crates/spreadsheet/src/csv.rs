@@ -127,7 +127,7 @@ pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
     let mark = decimal_mark(&s[i..], sep);
     // The looks found: the position of each one is that of its style, less one.
     let mut looks: Vec<Look> = vec![];
-    h.rows.push(Row { num: 0, begin: 0, style: None });
+    h.rows.push(Row::new(0, 0, None));
     while i < b.len() {
         if f >= MAX_ROWS {
             cut = true;
@@ -191,7 +191,8 @@ pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
                 f += 1;
                 c = 0;
                 i += 1;
-                h.rows.push(Row { num: f, begin: h.cells.len() as u32, style: None });
+                h.end_row();
+                h.rows.push(Row::new(f, h.cells.len() as u32, None));
             }
             Some(_) => {
                 c += 1;
@@ -200,6 +201,7 @@ pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
             None => {}
         }
     }
+    h.end_row();
     h.cells.shrink_to_fit();
     h.rows.shrink_to_fit();
     h.texts.shrink_to_fit();

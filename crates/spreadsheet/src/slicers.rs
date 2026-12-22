@@ -60,6 +60,35 @@ pub struct Slicer {
     pub(crate) part: String,
     pub(crate) cache_part: String,
 }
+/// What can be changed of a slicer once it is made.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    pub caption: String,
+    pub show_caption: bool,
+    pub columns: u32,
+    /// Height of its buttons in pixels.
+    pub row: f64,
+    pub style: Option<String>,
+    pub descending: bool,
+    pub cross: Cross,
+}
+impl Settings {
+    pub fn of(s: &Slicer) -> Settings {
+        Settings { caption: s.caption.clone(), show_caption: s.show_caption, columns: s.columns, row: s.row, style: s.style.clone(), descending: s.descending, cross: s.cross }
+    }
+}
+/// Most columns of buttons, and the smallest and largest height of one in pixels.
+pub const MAX_COLUMNS: u32 = 100;
+pub const ROW_LIMITS: (f64, f64) = (8., 400.);
+/// The style of a slicer that names none.
+pub const DEFAULT_STYLE: &str = "SlicerStyleLight1";
+/// How many built-in styles there are of each kind.
+const STYLES: [(&str, usize); 3] = [("Light", 6), ("Dark", 6), ("Other", 2)];
+/// The names of the built-in styles, with the place of their kind (light, dark, other) and their number.
+pub fn styles() -> impl Iterator<Item = (String, usize, usize)> {
+    STYLES.iter().enumerate().flat_map(|(k, (n, count))| (1..=*count).map(move |i| (format!("SlicerStyle{n}{i}"), k, i)))
+}
+
 /// A button.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
@@ -242,8 +271,8 @@ pub(crate) fn resolve(q: &mut Package, workbook: &str, l: &mut Workbook, parts: 
             let s = Arc::make_mut(s);
             s.caption = n.attr("caption").unwrap_or(&s.name).to_string();
             s.show_caption = yes(n.attr("showCaption"), true);
-            s.columns = n.num::<u32>("columnCount").unwrap_or(1).clamp(1, 100);
-            s.row = (n.num::<u32>("rowHeight").unwrap_or(ROW) as f64 / EMU).clamp(8., 400.);
+            s.columns = n.num::<u32>("columnCount").unwrap_or(1).clamp(1, MAX_COLUMNS);
+            s.row = (n.num::<u32>("rowHeight").unwrap_or(ROW) as f64 / EMU).clamp(ROW_LIMITS.0, ROW_LIMITS.1);
             s.style = n.attr("style").map(String::from);
             s.first = n.num("startItem").unwrap_or(0);
             s.cache = n.attr("cache").unwrap_or_default().to_string();

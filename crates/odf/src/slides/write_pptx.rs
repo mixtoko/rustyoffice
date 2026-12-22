@@ -152,7 +152,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         s.part(&format!("ppt/slides/slide{k}.xml"), Some(&format!("{CT}.slide+xml")), &x)?;
         s.part(&format!("ppt/slides/_rels/slide{k}.xml.rels"), None, &ctx.rels.xml())?;
         let r = pres_rels.set("slide", &format!("slides/slide{k}.xml"), false);
-        let _ = write!(ids, "<p:sldId id=\"{}\" r:id=\"{r}\"/>", 256 + i);
+        let _ = write!(ids, "<p:sldId id=\"{}\" r:id=\"{r}\"{}", 256 + i, super::page_sizes::to_pptx(l.size.filter(|t| *t != (p.width, p.height))));
         rids.push(r);
     }
     pres_rels.set("presProps", "presProps.xml", false);
@@ -160,7 +160,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let show_pr = super::show::pptx_show_pr(&p.show, p.slides.len());
     s.part("ppt/presProps.xml", Some(&format!("{CT}.presProps+xml")), &if show_pr.is_empty() { format!("{HEADER}<p:presentationPr {NS}/>") } else { format!("{HEADER}<p:presentationPr {NS}>{show_pr}</p:presentationPr>") })?;
     s.part("ppt/tableStyles.xml", Some("application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"), &format!("{HEADER}<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}\"/>"))?;
-    let mut default = Xml::default();
+    let mut default = Xml(String::new(), p.lang);
     if let Some(master_def) = p.masters.first() {
         level_style(&mut default, "a:lvl1pPr", &master_def.other, &mut Ctx::new(Rels::default(), &[]));
     }
@@ -299,7 +299,7 @@ fn background(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
 }
 
 fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
-    let mut x = Xml(format!("{HEADER}<p:sldMaster {NS}><p:cSld name=\"{}\">", super::dom::xml_escape(&master_def.name)));
+    let mut x = Xml(format!("{HEADER}<p:sldMaster {NS}><p:cSld name=\"{}\">", super::dom::xml_escape(&master_def.name)), p.lang);
     background(&mut x, master_def.background.as_ref().filter(|f| **f != Fill::Nothing).unwrap_or(&Fill::Solid(Color::from_rgb(0xFFFFFF))), ctx);
     tree_start(&mut x);
     // PowerPoint needs a title and a body in the master.
@@ -360,7 +360,7 @@ fn new_placeholder(c: Class, bbox: Rect) -> Shape {
 }
 
 fn layout(master_def: &Master, kind: &str, name: &str, p: &Pres) -> String {
-    let mut x = Xml(format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\"><p:cSld name=\"{name}\">"));
+    let mut x = Xml(format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\"><p:cSld name=\"{name}\">"), p.lang);
     tree_start(&mut x);
     let mut ctx = Ctx::new(Rels::default(), &[]);
     let from_master = |c: Class| master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == c)).map(|f| f.bbox);
@@ -384,7 +384,9 @@ fn layout(master_def: &Master, kind: &str, name: &str, p: &Pres) -> String {
             }
             n.align.get_or_insert(Align::Center);
             level_style(&mut x, "a:lvl1pPr", &n, &mut ctx);
-            x.raw("</a:lstStyle><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody></p:sp>");
+            x.raw("</a:lstStyle>");
+            empty_paragraph(&mut x);
+            x.raw("</p:txBody></p:sp>");
         }
         "obj" => {
             shape(&mut x, &new_placeholder(Class::Title, title), &mut ctx, Role::Layout);
@@ -399,7 +401,7 @@ fn layout(master_def: &Master, kind: &str, name: &str, p: &Pres) -> String {
 }
 
 fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
-    let mut x = Xml(format!("{HEADER}<p:sld {NS}{}{}><p:cSld{}>", if l.hidden { " show=\"0\"" } else { "" }, if l.show_master_shapes { "" } else { " showMasterSp=\"0\"" }, l.name.as_ref().map(|n| format!(" name=\"{}\"", super::dom::xml_escape(n))).unwrap_or_default()));
+    let mut x = Xml(format!("{HEADER}<p:sld {NS}{}{}><p:cSld{}>", if l.hidden { " show=\"0\"" } else { "" }, if l.show_master_shapes { "" } else { " showMasterSp=\"0\"" }, l.name.as_ref().map(|n| format!(" name=\"{}\"", super::dom::xml_escape(n))).unwrap_or_default()), p.lang);
     if let Some(f) = &l.background {
         background(&mut x, f, ctx);
     }
@@ -457,7 +459,7 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
 }
 
 fn notes_master(p: &Pres) -> String {
-    let mut x = Xml(format!("{HEADER}<p:notesMaster {NS}><p:cSld>"));
+    let mut x = Xml(format!("{HEADER}<p:notesMaster {NS}><p:cSld>"), p.lang);
     tree_start(&mut x);
     let mut ctx = Ctx::new(Rels::default(), &[]);
     let nm = p.notes_master.as_ref();
@@ -471,7 +473,7 @@ fn notes_master(p: &Pres) -> String {
     let (slide, body) = super::notes_master::boxes(p, Rect { x: w / 10, y: h / 12, w: w * 8 / 10, h: height, ..Default::default() }, Rect { x: w / 10, y: h / 2, w: w * 8 / 10, h: h * 4 / 10, ..Default::default() });
     shape(&mut x, &mini(Class::SlideImage, slide), &mut ctx, Role::Master);
     shape(&mut x, &mini(Class::Notes, body), &mut ctx, Role::Master);
-    let (shapes, hf) = nm.map(super::notes_master::to_pptx).unwrap_or_default();
+    let (shapes, hf) = nm.map(|m| super::notes_master::to_pptx(m, &x.lang(None))).unwrap_or_default();
     x.raw(&shapes);
     x.raw("</p:spTree></p:cSld><p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/>");
     x.raw(&hf);
@@ -481,7 +483,7 @@ fn notes_master(p: &Pres) -> String {
 }
 
 fn notes(l: &Slide, p: &Pres) -> String {
-    let mut x = Xml(format!("{HEADER}<p:notes {NS}><p:cSld>"));
+    let mut x = Xml(format!("{HEADER}<p:notes {NS}><p:cSld>"), p.lang);
     tree_start(&mut x);
     let mut ctx = Ctx::new(Rels::default(), &[]);
     let mut m = new_placeholder(Class::SlideImage, Rect::default());
@@ -776,7 +778,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             }
             // A fontwork's fill, line and shadow are those of its letters.
             let warp = f.text.as_ref().is_some_and(|t| t.warp.is_some());
-            let mut letters = Xml(String::new());
+            let mut letters = Xml(String::new(), x.1);
             if warp {
                 // In a run the outline goes before the fill.
                 if let Some(l) = &f.line {
@@ -821,17 +823,27 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                     x.raw("<p:txBody><a:bodyPr/><a:lstStyle/>");
                     // In the master, the text of the fields shows on every slide.
                     match f.placeholder.map(|m| m.class) {
-                        Some(Class::Number) if role == Role::Master => x.raw("<a:p><a:fld id=\"{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}\" type=\"slidenum\"><a:rPr lang=\"es-ES\"/><a:t>‹#›</a:t></a:fld><a:endParaRPr lang=\"es-ES\"/></a:p>"),
-                        _ => x.raw("<a:p><a:endParaRPr lang=\"es-ES\"/></a:p>"),
+                        Some(Class::Number) if role == Role::Master => {
+                            let _ = write!(x.0, "<a:p><a:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}\" type=\"slidenum\"><a:rPr{0}/><a:t>‹#›</a:t></a:fld><a:endParaRPr{0}/></a:p>", x.lang(None));
+                        },
+                        _ => empty_paragraph(x),
                     }
                     x.raw("</p:txBody>");
                 }
-                _ if f.placeholder.is_some() => x.raw("<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody>"),
+                _ if f.placeholder.is_some() => {
+                    x.raw("<p:txBody><a:bodyPr/><a:lstStyle/>");
+                    empty_paragraph(x);
+                    x.raw("</p:txBody>");
+                }
                 _ => {}
             }
             x.raw("</p:sp>");
         }
     }
+}
+
+fn empty_paragraph(x: &mut Xml) {
+    let _ = write!(x.0, "<a:p><a:endParaRPr{}/></a:p>", x.lang(None));
 }
 
 fn body(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool) {
@@ -876,7 +888,7 @@ fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &
     }
     let _ = write!(x.0, "</{bodypr}><a:lstStyle/>");
     if t.paragraphs.is_empty() {
-        x.raw("<a:p><a:endParaRPr lang=\"es-ES\"/></a:p>");
+        empty_paragraph(x);
     }
     for p in &t.paragraphs {
         paragraph(x, p, ctx);
@@ -978,7 +990,7 @@ fn level_style(x: &mut Xml, tag: &str, n: &Level, ctx: &mut Ctx) {
 }
 
 fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
-    let mut a = String::from(" lang=\"es-ES\"");
+    let mut a = x.lang(l.lang);
     if let Some(t) = l.size {
         let _ = write!(a, " sz=\"{}\"", (t * 100.).round().clamp(100., 400_000.) as i64);
     }

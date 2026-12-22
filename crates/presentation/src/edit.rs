@@ -45,6 +45,7 @@ pub use glue::{glue_site, Guide};
 mod transfer;
 mod ink;
 mod resize;
+pub(crate) mod page_size;
 pub use ink::InkStroke;
 mod frame;
 mod fontwork;
@@ -97,6 +98,8 @@ struct Slide {
     notes: Option<Arc<Tree>>,
     /// Comments, if they were changed here.
     comments: Option<Arc<Vec<Comment>>>,
+    /// Its own size, when it is not that of the document (`page_size`).
+    size: Option<(f32, f32)>,
     fresh: bool,
     changed: bool,
     /// Changes with every change: used to know what has to be drawn again.
@@ -150,6 +153,9 @@ pub struct Editor {
     reader: Reader,
     /// Layer the new shapes of a drawing go to; `None` is the default one.
     pub active_layer: Option<String>,
+    /// Slides brought from others keep their size, as the pages of a drawing, instead of being
+    /// made to fit.
+    pub own_sizes: bool,
     /// The group being edited from inside.
     inside: Option<inside::Inside>,
     pres_part: String,
@@ -315,7 +321,7 @@ impl Editor {
             };
             let Some(r) = rels.get(&rid).filter(|r| !r.external && q.exists(&r.target)) else { return Err("falta una diapositiva".into()) };
             next_sid = next_sid.max(sid);
-            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, comments: None, fresh: false, changed: false, show: slides.len() as u64 + 1 }));
+            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, comments: None, size: page_size::of_sld_id(&s.to_node()).filter(|t| *t != (reader.width, reader.height)), fresh: false, changed: false, show: slides.len() as u64 + 1 }));
         }
         if slides.len() > MAX_SLIDES {
             return Err("tiene demasiadas diapositivas para editarla".into());
@@ -334,6 +340,7 @@ impl Editor {
             q,
             reader,
             active_layer: None,
+            own_sizes: false,
             inside: None,
             pres_part,
             pres,
@@ -418,9 +425,6 @@ impl Editor {
     pub fn layouts(&self) -> Vec<String> {
         let several = self.layouts.windows(2).any(|p| p[0].master != p[1].master);
         self.layouts.iter().map(|d| if several { format!("{} · {}", d.master, d.name) } else { d.name.clone() }).collect()
-    }
-    pub fn sizes(&self) -> (f32, f32) {
-        (self.reader.width, self.reader.height)
     }
     /// A slide, or a master, layout or theme from `MASTER` on.
     fn d(&self, i: usize) -> Option<&Arc<Slide>> {
@@ -539,8 +543,16 @@ impl Editor {
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.root.to_node();
         self.reader.scope = self.xml(i)?.0.scope.clone();
+        self.draw_size(i);
         let (p, v, _) = self.reader.draw(&mut self.q, f, &n, rels, number(i), true, None);
         Ok((p, v))
+    }
+    /// The same with the shapes inside groups too, each with the group it is in.
+    pub fn draw_every(&mut self, i: usize, f: &mut Fonts) -> R<(Page, Vec<ShapeView>)> {
+        self.reader.every = true;
+        let r = self.draw(i, f);
+        self.reader.every = false;
+        r
     }
     /// Only one shape, with what surrounds it: to type without laying out the slide again.
     pub fn draw_shape(&mut self, i: usize, id: u32, f: &mut Fonts) -> R<(Vec<Command>, ShapeView)> {
@@ -552,6 +564,7 @@ impl Editor {
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.root.to_node();
         self.reader.scope = self.xml(i)?.0.scope.clone();
+        self.draw_size(i);
         let (p, v, _) = self.reader.draw(&mut self.q, f, &n, rels, number(i), true, Some(id));
         let mut fv = v.into_iter().next().ok_or("la forma ya no está")?;
         let o = p.commands.get(fv.commands.0..fv.commands.1).map(|s| s.to_vec()).unwrap_or_default();
@@ -563,6 +576,7 @@ impl Editor {
         self.synchronize();
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.root.to_node();
+        self.draw_size(i);
         Ok(self.reader.draw(&mut self.q, f, &n, rels, number(i), false, None).0)
     }
 
@@ -711,7 +725,7 @@ impl Editor {
         let (sid, show) = (self.next_sid, self.next_version);
         self.next_sid += 1;
         self.next_version += 1;
-        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, comments: None, fresh: true, changed: true, show }
+        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, comments: None, size: None, fresh: true, changed: true, show }
     }
     /// Empty slide with a layout, after `following` (or at the beginning). Returns its position.
     pub fn new_slide(&mut self, following: Option<usize>, layout: usize) -> R<usize> {
@@ -733,9 +747,10 @@ impl Editor {
             let xml = Tree::read(template::slide(&d.bookmarks).as_bytes()).map_err(err)?;
             let mut rels = empty_rels();
             let i = following.map_or(0, |t| t + 1).min(e.num());
-            let fresh = e.new_slide_xml(xml, Tree::read(b"<a/>").map_err(err)?, None);
+            let mut fresh = e.new_slide_xml(xml, Tree::read(b"<a/>").map_err(err)?, None);
+            // As large as the one it goes after.
+            fresh.size = e.own_size(e.size_of(following.unwrap_or(0)));
             add_rel(&mut rels, dir_of(&fresh.part), "slideLayout", &d.part, false);
-            let mut fresh = fresh;
             if let Some(x) = fresh.x.as_deref_mut() {
                 x.1 = rels;
             }
@@ -794,6 +809,7 @@ impl Editor {
             let (mut xml, rels) = d.x.as_deref().cloned().ok_or("sin leer")?;
             xml.scope.clear();
             let mut fresh = e.new_slide_xml(xml, empty_rels(), notes);
+            fresh.size = d.size;
             fresh.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
             let r = e.rels_for_copy(&rels, dir_of(&d.part))?;
             if let Some(x) = fresh.x.as_deref_mut() {
@@ -1133,7 +1149,7 @@ impl Editor {
         let kind = if ext == "jpg" { "image/jpeg".to_string() } else { format!("image/{ext}") };
         self.q.set(&media, b);
         self.added.push((media.clone(), kind));
-        let (sw, sh) = self.sizes();
+        let (sw, sh) = self.size_of(i);
         let (aw, ah) = (w.max(1) as f32 * 0.75, h.max(1) as f32 * 0.75);
         let k = (sw * 2. / 3. / aw).min(sh * 2. / 3. / ah).min(1.);
         let (cw, ch) = (aw * k, ah * k);
@@ -1332,9 +1348,10 @@ impl Editor {
         }
         // The list of slides, in order.
         let mut list = pres.new(&format!("{pp}:sldIdLst"));
+        let document = self.sizes();
         for d in self.state.slides.clone() {
             // `set_attr` would confuse `id` with `r:id`.
-            let s = pres.from_text(&format!("<{pp}:sldId id=\"{}\" {rp}:id=\"{}\"/>", d.sid, d.rid));
+            let s = pres.from_text(&format!("<{pp}:sldId id=\"{}\" {rp}:id=\"{}\">{}</{pp}:sldId>", d.sid, d.rid, self.size_ext(&d, &pp, document)));
             list.children.push(Child::E(s));
             let Some((xml, rels)) = d.x.as_deref() else { continue };
             let mut rels = rels.clone();

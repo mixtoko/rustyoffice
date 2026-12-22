@@ -36,7 +36,7 @@ pub struct Media {
 /// Writes a shape whose position is already that of the page; `attrs` are those of its anchor.
 pub fn shape(o: &mut String, f: &Shape, attrs: &str, definitions: &mut Definitions, media: &Media, h: &mut dyn Host) {
     let p = Pres::default();
-    let mut ctx = Ctx { p: &p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, in_master: false, drawing: false, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
+    let mut ctx = Ctx { p: &p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing: false, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
     write_shape(o, f, Some(attrs), &mut ctx, h);
 }
 

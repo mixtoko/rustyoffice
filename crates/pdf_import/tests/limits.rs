@@ -48,6 +48,8 @@ fn small_files_ask_for_little() {
         ("table of codes", jbig2_table(33 << 20), false),
         ("a table of codes that is not seen", jbig2_hidden_table(24 << 20), false),
         ("dictionaries that keep their state", jbig2_dictionaries(20_000), false),
+        ("noise in a JPEG 2000 picture", jpx_noise(3200, 200_000, 1), false),
+        ("noise in many JPEG 2000 pictures", jpx_noise(1600, 100_000, 12), false),
         ("last codes", last_codes(4096), false),
         ("boxes through a clip", through_a_zigzag(1400, 59_000, boxes), true),
         ("smaller boxes through a clip", through_a_zigzag(1400, 59_000, "1 1 610 790 re f\n"), true),
@@ -58,6 +60,7 @@ fn small_files_ask_for_little() {
         ("many small cuts", small_cuts(1000), true),
         ("empty cells", empty_tiles(100_000), false),
     ];
+    cases.extend(jpx_large().into_iter().map(|(n, b)| (n, b, true)));
     cases.extend(drawings(1).into_iter().map(|(n, b)| (n, b, false)));
     // The installed fonts are not of the file.
     let mut fonts = render::Fonts::default();

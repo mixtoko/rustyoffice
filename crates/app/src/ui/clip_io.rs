@@ -155,6 +155,9 @@ impl App {
         if !shapes && !text.is_none_or(just_a_link) {
             return false;
         }
+        if shapes && matches!(self.view(), Some(View::Word(_))) && c.read(clip::SHAPES).is_some_and(|b| self.paste_drawing(&b)) {
+            return true;
+        }
         match c.image() {
             Some(b) => {
                 self.values_only = false;
@@ -163,6 +166,21 @@ impl App {
             }
             None => false,
         }
+    }
+    /// Shapes copied in RustyImpress or RustyDraw, as shapes in the line of the text. False if some
+    /// of them cannot be: then they go as a picture, whole.
+    fn paste_drawing(&mut self, b: &[u8]) -> bool {
+        use document::edit::NewGraphic;
+        let Some(q) = clip::guarded(|| presentation::edit::Editor::clip_as_drawing(b).ok()) else { return false };
+        if self.prepare_word().is_err() {
+            return false;
+        }
+        let Some(room) = self.tabs.get(self.current).and_then(|p| if let View::Word(v) = &p.view { v.editor() } else { None }).map(|e| e.room_in_line().map(|v| (v * 12700.) as i64)) else { return false };
+        let Some(d) = clip::guarded(|| odf::slides::to_writer::for_writer(&q, room[0], room[1]).ok()) else { return false };
+        let pictures = d.pictures.into_iter().map(|p| (p.data, p.ext, p.kind)).collect();
+        let g = NewGraphic { graphic: &d.graphic, name: &d.name, description: d.description.as_deref(), size: (d.width, d.height), pictures, names: odf::slides::to_writer::NAME };
+        self.edit_word(|e, s| e.insert_graphic(s, &g));
+        true
     }
     /// A table from another program (spreadsheet, web page, RustyWriter) goes into cells with
     /// its values and format; what was copied here keeps its own way (formulas, paste special).

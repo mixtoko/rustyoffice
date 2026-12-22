@@ -9,7 +9,7 @@ mod formulas;
 mod forms;
 mod model;
 mod named_sections;
-mod odt_write;
+pub(crate) mod odt_write;
 mod references;
 mod rtf_write;
 mod odt_read;

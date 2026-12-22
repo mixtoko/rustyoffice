@@ -260,7 +260,6 @@ no es una presentación ni un dibujo	ez da aurkezpen edo marrazki bat
 la forma «{}» se ve como un rectángulo	“{}” forma laukizuzen gisa ikusten da
 el tamaño de la página no cabe en el motor y se ha ajustado	orriaren tamaina ez da motorrean sartzen eta doitu egin da
 solo se convierten las primeras 5000 diapositivas	lehen 5000 diapositibak soilik bihurtzen dira
-las páginas con otro tamaño usan el de la primera	beste tamaina bateko orriek lehenengoarena erabiltzen dute
 algunas animaciones se cambian por la más parecida	animazio batzuen ordez antzekoena erabiltzen da
 hay demasiadas formas en una diapositiva	forma gehiegi daude diapositiba batean
 los objetos 3D no se convierten	3D objektuak ez dira bihurtzen
@@ -563,7 +562,6 @@ Grupo de formas	Formen taldea
 {} no visible	{}: ez da ikusten
 Rango no válido	Barruti baliogabea
 Esta hoja tiene notas que RustyOffice no sabe mover	Orri honek RustyOffice-k mugitzen ez dakien oharrak ditu
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Errenkada solteen talde gehiegi dira: ordenatu lehenik zutabe horren arabera, edo kendu iragazkia
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	CSV batean oraindik ezin da errenkadarik txertatu edo kendu: gorde Excel gisa
 Son demasiadas de una vez	Gehiegi dira aldi berean
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Orria babestuta dago: blokeatutako gelaxkak daude ezabatuko litzatekeenean
@@ -822,7 +820,6 @@ el PDF estaba dañado y se ha leído como se ha podido	PDFa hondatuta zegoen eta
 el PDF está dañado: {}	PDFa hondatuta dago: {}
 el PDF está protegido con contraseña	PDFa pasahitz bidez babestuta dago
 el PDF usa algo que no se puede leer: {}	PDFak irakurri ezin den zerbait erabiltzen du: {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	PDFaren orriak tamaina desberdinekoak dira eta guztiak handienean jarri dira
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	PDFaren orriren bat marrazki batek onartzen duena baino handiagoa da eta ez da osorik sartzen
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	PDFaren letra batzuk instalatutako letra-tipo batekin ikusten dira, beren letra-tipoaren ordez
 algunos degradados y tramas del PDF se convierten en colores lisos	PDFaren gradiente eta eredu batzuk kolore lau bihurtzen dira
@@ -831,7 +828,6 @@ no es un archivo PDF	ez da PDF fitxategi bat
 una parte del contenido del PDF no se ha podido leer	PDFaren edukiaren zati bat ezin izan da irakurri
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	PDFaren orri batek objektu gehiegi ditu: batzuk kanpoan utzi dira
 algunas imágenes del PDF no se han podido leer	PDFaren irudi batzuk ezin izan dira irakurri
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	PDFaren JPEG 2000, JBIG2 eta fax-irudiak ez dira inportatzen
 falta el catálogo del documento	dokumentuaren katalogoa falta da
 no tiene páginas	ez du orririk
 un cifrado distinto del estándar	estandarra ez den zifratze bat
@@ -957,3 +953,8 @@ ese texto no está en el documento	testu hori ez dago dokumentuan
 selecciona lo que hay que censurar	hautatu zentsuratu beharrekoa
 no hay nada marcado para censurar	ez dago ezer zentsuratzeko markatuta
 escribe el texto que hay que censurar	idatzi zentsuratu beharreko testua
+El número de columnas va de 1 a 100	Zutabe kopurua 1etik 100era doa
+Ese alto no vale para los botones	Altuera horrek ez du balio botoietarako
+La tabla no tiene subtotales	Taulak ez du subtotalik
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Taula batek ezin du subtotalik izan: jarri guztirakoen errenkada bat edo bihurtu lehenbizi barruti
+ese título no puede cambiar más de nivel	izenburu horrek ezin du maila gehiago aldatu

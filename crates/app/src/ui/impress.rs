@@ -26,6 +26,7 @@ mod extra;
 mod show_settings;
 mod outline;
 mod notes_page;
+pub(super) mod page_sizes;
 pub(super) mod media_view;
 pub(super) mod media_file;
 mod media_insert;
@@ -318,13 +319,6 @@ impl SlidesView {
     pub(super) fn show(&self, i: usize) -> u64 {
         self.editor.as_ref().map_or(i as u64 + 1, |e| e.version(i))
     }
-    pub fn sizes(&self) -> (f32, f32) {
-        match (&self.editor, self.read_cells.first()) {
-            (Some(e), _) => e.sizes(),
-            (None, Some(p)) => (p.width, p.height),
-            _ => (960., 540.),
-        }
-    }
     pub fn hidden(&mut self, i: usize) -> bool {
         match &mut self.editor {
             Some(e) => e.hidden(i),
@@ -505,6 +499,10 @@ impl SlidesView {
             self.leave_text();
             self.sel.clear();
             self.shown_notes = None;
+            // The points of a curve are of the slide where they were put.
+            if let Some(p) = &mut self.extra.curves.pen {
+                p.restart();
+            }
         }
         self.current = i;
         // Make its thumbnail visible.
@@ -901,9 +899,10 @@ impl App {
                 v.push(op("Más formas…", "", deck::deck(deck::DeckCmd::Shapes)));
                 self.menu_op(o, v);
             }
-            Op::ArrangeMenu => self.menu_op(
-                o,
-                vec![
+            Op::ArrangeMenu => {
+                let n = self.affected().len();
+                let (groups, within) = self.slides().map_or((false, false), |v| (v.sel.iter().any(|id| v.shape(*id).is_some_and(|f| f.group)), v.editor.as_ref().is_some_and(|e| e.inside_of().is_some())));
+                let v = vec![
                     op("Traer al frente", "", Action::Impress(Op::ToFront(true))),
                     op("Adelante un puesto", "Ctrl+Mayús+RePág", obj(OpO::Step(true))),
                     op("Atrás un puesto", "Ctrl+Mayús+AvPág", obj(OpO::Step(false))),
@@ -930,8 +929,19 @@ impl App {
                     op("Curvas y puntos…", "", curve_edit::curve(curve_edit::CurveCmd::Menu)),
                     rule(),
                     op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes)),
-                ],
-            ),
+                ];
+                // Each one with what it needs chosen.
+                let can = |a: Option<Action>| match a {
+                    Some(Action::Impress(Op::Group)) => n > 1,
+                    Some(Action::Impress(Op::Ungroup)) => groups,
+                    Some(a) if a == obj(OpO::EnterGroup) => groups,
+                    Some(a) if a == obj(OpO::LeaveGroup) => within,
+                    Some(a) if a == curve_edit::curve(curve_edit::CurveCmd::Menu) => true,
+                    _ => n > 0,
+                };
+                let v = v.into_iter().map(|c| { let on = can(c.order); c.only_if(on) }).collect();
+                self.menu_op(o, v);
+            }
             Op::OutlineMenu => {
                 let v = OUTLINE_COLORS.iter().map(|(n, c)| op(*n, "", Action::Impress(Op::Outline(*c)))).chain([rule(), op("Línea…", "", Action::Impress(Op::Drawing(OpD::Tool(stroke::DrawCmd::LineDialog))))]).collect();
                 self.menu_op(o, v);
@@ -957,6 +967,7 @@ impl App {
             Op::Duplicate => {
                 self.with_slides(|v, _| {
                     v.leave_notes()?;
+                    v.extra.curves.pen = None;
                     let p = v.picked();
                     let c = v.editor.as_mut().ok_or("no se puede editar")?.duplicate_slides(&p)?;
                     v.extra.picked = if c.len() > 1 { c.clone() } else { vec![] };

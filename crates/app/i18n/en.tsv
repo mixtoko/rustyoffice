@@ -65,7 +65,7 @@ Cancelar	Cancel
 Cerrar	Close
 Convirtiendo con LibreOffice…	Converting with LibreOffice…
 Datos ▾	Data ▾
-El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	The file has changed and cannot be read: showing the previous version (F5 retries)
+El archivo ha cambiado y no se puede leer: ves la versión anterior	The file has changed and cannot be read: showing the previous version
 El archivo no existe.	The file does not exist.
 El archivo tiene algo que RustyOffice no sabe leer.	The file contains something RustyOffice cannot read.
 Eliminar hoja	Delete Sheet
@@ -3761,3 +3761,21 @@ Campos {} a {} de {}	Fields {} to {} of {}
 Registro nuevo	New record
 Registro {} de {}	Record {} of {}
 Restaurar	Restore
+Ajustes de la segmentación	Slicer Settings
+Ajustes de la segmentación…	Slicer Settings…
+Al final y atenuados	Last and dimmed
+En su sitio y atenuados	In place and dimmed
+Como los demás	Like the others
+Alto de los botones	Button height
+Mostrar el título	Show the title
+Valores sin datos	Values without data
+Elige antes una segmentación pulsando en su título	First choose a slicer by clicking its title
+El número de columnas va de 1 a 100	The number of columns goes from 1 to 100
+en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	in PPTX all slides have the same size: other programs will show the ones that had another with that of the rest
+Aplicar a	Apply to
+Ordenar antes por esa columna	Sort by that column first
+Quitar los subtotales	Remove subtotals
+Varias de esas celdas tienen datos	Several of those cells contain data
+Al combinarlas queda una sola celda.	Merging them leaves a single cell.
+Dejar solo el primero	Keep only the first
+Juntar los textos	Join the texts

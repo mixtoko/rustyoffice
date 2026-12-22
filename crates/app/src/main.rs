@@ -324,6 +324,7 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                     Some(WindowCommand::Image(id)) => ui::Event::Image(id, f),
                     Some(WindowCommand::Media(id) | WindowCommand::Sound(id)) => ui::Event::Media(id, f),
                     Some(WindowCommand::Files(id, what)) => ui::Event::Files(id, what, vec![f]),
+                    Some(WindowCommand::Merge(r)) => ui::merge_file(r, f),
                     _ => ui::Event::Open(vec![f]),
                 })
             }

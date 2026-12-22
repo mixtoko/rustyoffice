@@ -62,6 +62,8 @@ enum What {
     Tables(Vec<Snapshot>, usize, Vec<crate::Table>),
     /// The same on several sheets, in the order it was done.
     Several(Vec<Step>),
+    /// Widths of columns of a sheet that followed from another change.
+    Widths(usize, Vec<(u32, u32, f32)>),
 }
 pub(crate) type Memo = HashMap<(u16, String), u16>;
 type Restyler<'a> = &'a mut dyn FnMut(&mut Editor, &mut Workbook, u16, u32, u32) -> R<u16>;
@@ -241,6 +243,7 @@ impl Editor {
         let weight = match &what {
             What::Cells(v) | What::Tables(v, ..) => v.len() * std::mem::size_of::<Snapshot>() + 100,
             What::Several(v) => v.iter().map(|p| p.weight).sum(),
+            What::Widths(..) => 100,
             What::All(e) => e.workbook.sheets.iter().map(|h| h.cells.len() * 16 + h.texts.len() + h.formulas.len() * 40).sum::<usize>() + 1000,
         };
         self.done.push(Step { before: self.id, after: self.next, what, focus, weight });
@@ -388,7 +391,32 @@ impl Editor {
                 self.late_after(l, &different(l, &now));
                 What::Tables(now, i, old)
             }
+            What::Widths(i, v) => What::Widths(i, self.swap_widths(l, i, &v)),
         }
+    }
+    /// Gives columns those widths. Returns the ones they had.
+    fn swap_widths(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> Vec<(u32, u32, f32)> {
+        let was = v.iter().flat_map(|(a, b, _)| (*a..=*b).map(|c| (c, c, l.sheets[i].width.size(c) as f32))).collect();
+        let csv = self.is_csv();
+        for (a, b, w) in v {
+            Arc::make_mut(&mut l.sheets[i]).width.set(*a, *b, *w);
+            if !csv {
+                self.k[i].cols.push((*a, *b, Some(*w), None));
+            }
+        }
+        was
+    }
+    /// Widths that follow from the last change, undone and done again with it.
+    pub(crate) fn widths_after(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) {
+        let was = self.swap_widths(l, i, v);
+        let Some(last) = self.done.last_mut() else { return };
+        let step = Step { before: last.after, after: last.after, what: What::Widths(i, was), focus: last.focus, weight: 100 };
+        last.weight += step.weight;
+        if let What::Several(v) = &mut last.what {
+            return v.push(step);
+        }
+        let first = Step { before: last.before, after: last.after, what: std::mem::replace(&mut last.what, What::Several(vec![])), focus: last.focus, weight: last.weight };
+        last.what = What::Several(vec![first, step]);
     }
     fn restore(&mut self, l: &mut Workbook, v: Vec<Snapshot>) {
         self.wait_graph(l);
@@ -1091,7 +1119,7 @@ impl Editor {
             }
             if rows {
                 // Where a row with its own style crosses the column, a cell is needed.
-                for f in h.rows.iter().filter(|f| f.style.is_some()) {
+                for f in h.rows.iter().filter(|f| f.style().is_some()) {
                     for c in (r.c0..=r.c1).take(1000).filter(|c| h.cell(f.num, *c).is_none()) {
                         v.push((f.num, c, None, Some(new(s, l, h.style(f.num, c), f.num, c)?)));
                     }
@@ -1132,15 +1160,12 @@ impl Editor {
                     }
                 }
                 for f in (r.f0..=r.f1).filter(|f| !h.filtered(*f)) {
-                    let base = h.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| h.rows[k].style).unwrap_or(0);
+                    let base = h.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| h.rows[k].style()).unwrap_or(0);
                     let e = new(s, l, base, f, MAX_COLS - 1)?;
                     let hm = Arc::make_mut(&mut l.sheets[i]);
                     match hm.rows.binary_search_by_key(&f, |x| x.num) {
-                        Ok(k) => hm.rows[k].style = Some(e),
-                        Err(k) => {
-                            let begin = hm.rows.get(k).map_or(hm.cells.len() as u32, |x| x.begin);
-                            hm.rows.insert(k, Row { num: f, begin, style: Some(e) });
-                        }
+                        Ok(k) => hm.rows[k].set_style(Some(e)),
+                        Err(k) => hm.rows.insert(k, Row::new(f, 0, Some(e))),
                     }
                     s.k[i].rows.entry(f).or_default().1 = true;
                 }
@@ -1563,6 +1588,8 @@ impl Sheet {
         self.cells.reserve(cells.len() + v.len());
         let mut v = v.into_iter().peekable();
         let mut i = 0;
+        // The last shared cells: where they were and where they are.
+        let mut shared: Option<(u32, u32)> = None;
         loop {
             let a = rows.get(i).map(|f| f.num);
             let f = match (a, v.peek().map(|x| x.0)) {
@@ -1573,10 +1600,22 @@ impl Sheet {
             let begin = self.cells.len() as u32;
             let (mut old, mut style): (&[Cell], _) = (&[], None);
             if a == Some(f) {
-                let end = rows.get(i + 1).map_or(cells.len(), |x| x.begin as usize);
-                old = &cells[rows[i].begin as usize..end];
-                style = rows[i].style;
+                let r = rows[i];
+                old = &cells[r.range()];
+                style = r.style();
                 i += 1;
+                if r.is_shared() && v.peek().is_none_or(|x| x.0 != f) {
+                    let begin = match shared.filter(|x| x.0 == r.begin) {
+                        Some(x) => x.1,
+                        None => {
+                            self.cells.extend_from_slice(old);
+                            shared = Some((r.begin, begin));
+                            begin
+                        }
+                    };
+                    self.rows.push(r.at(begin));
+                    continue;
+                }
             }
             let mut k = 0;
             while let Some((_, c, n, _)) = v.next_if(|x| x.0 == f) {
@@ -1587,7 +1626,8 @@ impl Sheet {
             }
             self.cells.extend_from_slice(&old[k..]);
             if self.cells.len() as u32 > begin || style.is_some() {
-                self.rows.push(Row { num: f, begin, style });
+                self.rows.push(Row::new(f, begin, style));
+                self.end_row();
             }
         }
     }

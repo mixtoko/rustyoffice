@@ -23,6 +23,37 @@ fn headers_of_first_and_even_pages() {
     assert_eq!((&p.header, &p.footer, &p.even, &p.first), (&q.header, &q.footer, &q.even, &q.first));
 }
 
+/// An attribute twice in the same tag: our reader lets it pass, but LibreOffice does not open the file.
+fn repeated_attribute(xml: &str) -> Option<&str> {
+    xml.split('<').skip(1).find(|t| {
+        // The names are what is outside the quotes, before each `=`.
+        let names: Vec<&str> = t.split('>').next().unwrap_or("").split('"').step_by(2).filter_map(|s| s.trim().strip_suffix('=')?.split_whitespace().last()).collect();
+        names.iter().enumerate().any(|(i, n)| names[..i].contains(n))
+    })
+}
+
+#[test]
+fn shapes_are_valid_xml() {
+    use spreadsheet::shapes::{Outline, Shape};
+    assert_eq!(repeated_attribute("<a b=\"1\"><c d=\"b=2 b=\" b=\"3\"/><e x:f=\"\" g=\"\" x:f=\"\"/>"), Some("e x:f=\"\" g=\"\" x:f=\"\"/>"));
+    let q = spreadsheet::blank::template("H").write().unwrap();
+    let mut l = workbook(&q);
+    let mut e = Editor::new(q, false).unwrap();
+    for (i, p) in ["rect", "ellipse", "diamond", "rightArrow", "wedgeRoundRectCallout", "line", "straightConnector1", "nothing"].into_iter().enumerate() {
+        let mut s = Shape::new(p);
+        s.text = "Texto".into();
+        e.insert_shape(&mut l, 0, [10., 80. * i as f64, 60., 60.], &s).unwrap();
+        s.outline = Outline::Preset(p.into(), vec![("adj".into(), 30_000.)]);
+        e.insert_shape(&mut l, 0, [110., 80. * i as f64, 60., 60.], &s).unwrap();
+    }
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes;
+    let mut x = String::new();
+    std::io::Read::read_to_string(&mut zip::ZipArchive::new(std::io::Cursor::new(o)).unwrap().by_name("content.xml").unwrap(), &mut x).unwrap();
+    assert_eq!(x.matches("draw:text-areas=").count(), x.matches("<draw:enhanced-geometry").count());
+    assert!(x.matches("<draw:enhanced-geometry").count() >= 12, "{x}");
+    assert_eq!(repeated_attribute(&x), None);
+}
+
 #[test]
 fn shapes_and_sparklines_come_back() {
     use spreadsheet::shapes::{Outline, Shape};

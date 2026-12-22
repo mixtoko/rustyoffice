@@ -174,7 +174,7 @@ impl App {
         let Some(p) = self.show.as_ref() else { return vec![] };
         let (Some(k), (tw, th)) = (p.order.get(p.i).copied(), p.size) else { return vec![] };
         let Some(v) = self.show_view() else { return vec![] };
-        let (sw, sh) = v.sizes();
+        let (sw, sh) = v.size_of(k);
         let s = (tw / sw.max(1.)).min(th / sh.max(1.));
         let (ox, oy) = ((tw - sw * s) / 2., (th - sh * s) / 2.);
         v.clips(k).iter().map(|c| (c.clone(), ox + (c.bbox[0] + c.bbox[2] / 2.) * s, oy + (c.bbox[1] + c.bbox[3] / 2.) * s, c.bbox[2] * s, c.bbox[3] * s)).collect()

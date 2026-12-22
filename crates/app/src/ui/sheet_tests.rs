@@ -539,3 +539,85 @@ fn filter_is_in_the_data_menu() {
     b.app.data_options(&mut v);
     assert!(v.iter().any(|c| c.order == Some(Action::Filter)));
 }
+#[test]
+fn undoing_gives_a_widened_column_its_width_back() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.enter("123456789");
+    b.go_to("A1");
+    let width = |b: &Bench| b.sheet().sheet().unwrap().width.size(0);
+    let before = width(&b);
+    b.action(Action::Format(3));
+    let wide = width(&b);
+    assert!(wide > before);
+    b.app.sheet_undo(false);
+    assert_eq!((width(&b), b.value("A1").as_str()), (before, "123456789"));
+    b.app.sheet_undo(true);
+    assert_eq!(width(&b), wide);
+    b.app.sheet_undo(false);
+    b.app.sheet_undo(false);
+    assert_eq!(b.value("A1"), "");
+}
+#[test]
+fn filter_buttons_leave_titles_readable() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    for t in ["Importe total facturado", "10", "20"] {
+        b.enter(t);
+    }
+    b.go_to("A1");
+    let width = |b: &Bench| b.sheet().sheet().unwrap().width.size(0);
+    let before = width(&b);
+    b.app.toggle_filter();
+    b.paint();
+    assert!(b.sheet().sheet().unwrap().filter.is_some() && width(&b) > before + 18.);
+    b.app.sheet_undo(false);
+    assert!(b.sheet().sheet().unwrap().filter.is_none() && width(&b) == before);
+}
+
+#[test]
+fn sum_finds_what_to_add() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    for t in ["Concepto\tBase\tTotal", "Silla\t10\t12", "Mesa\t20\t24"] {
+        for x in t.split('\t') {
+            b.write(x);
+            b.key(Key::Tab, false);
+        }
+        b.key(Key::Enter, false);
+    }
+    // Over a blank row.
+    b.go_to("B5");
+    b.action(Action::Sum);
+    b.key(Key::Enter, false);
+    assert_eq!((b.value("B5"), b.app.tabs[0].cell.is_none()), ("30".into(), true));
+    b.key(Key::Char('z'), true);
+    let choose = |b: &mut Bench, r: &str| b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read(r).unwrap());
+    // Several blank cells: each its own, and none where there is only text.
+    choose(&mut b, "A4:C4");
+    b.action(Action::Sum);
+    assert_eq!((b.value("A4"), b.value("B4"), b.value("C4")), ("".into(), "30".into(), "36".into()));
+    // The totals never go over something: here, under those there are.
+    choose(&mut b, "A1:C3");
+    b.action(Action::Sum);
+    assert_eq!((b.value("B4"), b.value("B5"), b.value("C5")), ("30".into(), "30".into(), "36".into()));
+}
+
+#[test]
+fn merging_asks_what_stays() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    for t in ["Recreo", "largo"] {
+        b.enter(t);
+    }
+    let choose = |b: &mut Bench, r: &str| b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read(r).unwrap());
+    choose(&mut b, "A1:B2");
+    b.action(Action::Merge);
+    assert!(b.app.prompt.is_some() && b.sheet().sheet().unwrap().merged.is_empty());
+    b.app.make(Action::MergeNow(true));
+    assert_eq!((b.value("A1"), b.sheet().sheet().unwrap().merged.len()), ("Recreo largo".into(), 1));
+    // Pressed again, it unmerges without asking.
+    b.app.prompt = None;
+    b.action(Action::Merge);
+    assert!(b.app.prompt.is_none() && b.sheet().sheet().unwrap().merged.is_empty());
+}

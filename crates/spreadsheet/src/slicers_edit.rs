@@ -4,7 +4,7 @@ use crate::edit::{err, Editor, R};
 use crate::filter::{Criterion, Filter};
 use crate::objects::{anchor, bbox, point};
 use crate::pivot::{fields, Definition, Item};
-use crate::slicers::{shared_items, Entry, Slicer, Source, MAX_ITEMS, MAX_SLICERS, ROW, X14, X15};
+use crate::slicers::{shared_items, Cross, Entry, Settings, Slicer, Source, MAX_COLUMNS, MAX_ITEMS, MAX_SLICERS, ROW, ROW_LIMITS, X14, X15};
 use crate::structure::remove_part;
 use crate::{Anchor, Content, Name, Object, Point, Workbook};
 use ooxml::parts::{add_part, edit};
@@ -117,6 +117,84 @@ impl Editor {
     pub fn clear_slicer(&mut self, l: &mut Workbook, i: usize, o: usize) -> R<()> {
         let s = l.slicer(i, o).cloned().ok_or("Esa segmentación ya no existe")?;
         self.set_slicer(l, i, &s, None)
+    }
+    /// Changes how a slicer looks and orders its buttons.
+    pub fn change_slicer(&mut self, l: &mut Workbook, i: usize, o: usize, new: &Settings) -> R<()> {
+        let s = l.slicer(i, o).cloned().ok_or("Esa segmentación ya no existe")?;
+        if l.sheets[i].protected {
+            return Err("La hoja está protegida".into());
+        }
+        if new.columns == 0 || new.columns > MAX_COLUMNS {
+            return Err("El número de columnas va de 1 a 100".into());
+        }
+        if !(new.row >= ROW_LIMITS.0 && new.row <= ROW_LIMITS.1) {
+            return Err("Ese alto no vale para los botones".into());
+        }
+        let was = Settings::of(&s);
+        if was == *new {
+            return Ok(());
+        }
+        let focus = crate::Range::single(0, 0);
+        self.whole(l, (i, focus), |e, l| {
+            edit(&mut e.package, &s.part, |a| {
+                let Some(x) = a.root.elems_mut().find(|x| x.is("slicer") && x.attr("name").is_some_and(|n| n.to_lowercase() == s.name.to_lowercase())) else { return Ok(()) };
+                x.set_attr("caption", &new.caption);
+                if new.show_caption { x.remove_attr("showCaption") } else { x.set_attr("showCaption", "0") };
+                if new.columns == 1 { x.remove_attr("columnCount") } else { x.set_attr("columnCount", &new.columns.to_string()) };
+                if new.row != was.row {
+                    x.set_attr("rowHeight", &((new.row * EMU).round() as i64).to_string());
+                }
+                match &new.style {
+                    Some(n) => x.set_attr("style", n),
+                    None => x.remove_attr("style"),
+                }
+                Ok(())
+            })
+            .map_err(err)?;
+            let ordered = (new.descending, new.cross) != (was.descending, was.cross);
+            if ordered && e.package.exists(&s.cache_part) {
+                edit(&mut e.package, &s.cache_part, |a| {
+                    a.root.walk_mut(&mut |x| {
+                        if x.is("tableSlicerCache") || x.is("tabular") {
+                            if new.descending { x.set_attr("sortOrder", "descending") } else { x.remove_attr("sortOrder") };
+                            match new.cross {
+                                Cross::None => x.set_attr("crossFilter", "none"),
+                                Cross::InPlace => x.set_attr("crossFilter", "showItemsWithNoData"),
+                                Cross::AtBottom => x.remove_attr("crossFilter"),
+                            }
+                        }
+                    });
+                    Ok(())
+                })
+                .map_err(err)?;
+            }
+            // The order is of the cache: every slicer that uses it has it.
+            for h in &mut l.sheets {
+                let same: Vec<usize> = h.objects.iter().enumerate().filter(|(_, x)| matches!(&x.content, Content::Slicer(x) if x.cache.eq_ignore_ascii_case(&s.cache))).map(|x| x.0).collect();
+                if same.is_empty() {
+                    continue;
+                }
+                let h = Arc::make_mut(h);
+                for k in same {
+                    let Content::Slicer(x) = &mut h.objects[k].content else { continue };
+                    let x = Arc::make_mut(x);
+                    (x.descending, x.cross) = (new.descending, new.cross);
+                }
+            }
+            if let Content::Slicer(x) = &mut Arc::make_mut(&mut l.sheets[i]).objects[o].content {
+                let x = Arc::make_mut(x);
+                (x.caption, x.show_caption, x.columns, x.row, x.style) = (new.caption.clone(), new.show_caption, new.columns, new.row, new.style.clone());
+            }
+            if let Source::Pivot { parts, .. } = &s.source {
+                // Its buttons are kept in their order.
+                let found = parts.first().and_then(|p| l.sheets.iter().enumerate().find_map(|(j, h)| Some((j, h.pivot_parts.iter().position(|x| x == p)?))));
+                if let Some((j, k)) = found.filter(|_| ordered) {
+                    let d = e.read_pivot(l, j, k)?;
+                    e.sync_slicers(l, j, k, &d)?;
+                }
+            }
+            Ok(())
+        })
     }
     fn set_slicer(&mut self, l: &mut Workbook, i: usize, s: &Slicer, chosen: Option<BTreeSet<String>>) -> R<()> {
         match &s.source {

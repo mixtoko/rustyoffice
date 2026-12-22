@@ -123,9 +123,10 @@ pub fn engine_language() -> ooxml::regional::Language {
         Lang::Pt => Language::Pt,
         Lang::PtBr => Language::PtBr,
         Lang::Ca => Language::Ca,
-        // No function help of their own: the one their locale's formulas use.
-        Lang::Gl | Lang::Eu => Language::Es,
-        Lang::Nl | Lang::Pl => Language::En,
+        Lang::Gl => Language::Gl,
+        Lang::Eu => Language::Eu,
+        Lang::Nl => Language::Nl,
+        Lang::Pl => Language::Pl,
     }
 }
 

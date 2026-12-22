@@ -31,7 +31,7 @@ fn name(n: &str, cv: &Conventions) -> String {
 }
 /// The message in Spanish in a Spanish locale, in English in the rest: the app shows it as it comes.
 fn message(cv: &Conventions, es: String, en: String) -> String {
-    if cv.language == Language::Es { es } else { en }
+    if matches!(cv.language, Language::Es | Language::Gl | Language::Eu) { es } else { en }
 }
 /// Error name as the locale writes it (`#N/D`, `#N/A`, `#WERT!`), from its index.
 pub fn error_local(i: usize) -> &'static str {

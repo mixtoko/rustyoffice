@@ -157,6 +157,18 @@ mod tests {
     use crate::pivot::{tests::{workbook, SALES}, Definition, Function};
 
     #[test]
+    fn columns_fit_their_totals() {
+        let (mut l, mut e) = workbook(&["Zona;Mes;Importe", "Sur;a;1234567891", "Sur;b;2", "Norte;b;3"]);
+        let mut d = Definition::fresh(0, Range::read("A1:C4").unwrap());
+        (d.rows, d.columns, d.values) = (vec![0], vec![1], vec![(2, Function::Sum)]);
+        let (i, r) = e.create_pivot(&mut l, &d, crate::pivot_edit::Target::NewSheet).unwrap();
+        let w = |l: &Workbook, c: u32| l.sheets[i].width.size(r.c0 + c);
+        assert!(w(&l, 1) >= 80. && w(&l, 2) < w(&l, 1), "{} {}", w(&l, 1), w(&l, 2));
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(l.sheets.len(), 1);
+    }
+
+    #[test]
     fn finds_what_the_table_shows() {
         let (mut l, mut e) = workbook(SALES);
         let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());

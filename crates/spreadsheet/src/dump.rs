@@ -145,7 +145,7 @@ fn row(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, k: &Changes, 
             }
         }
         if *style {
-            let e = h.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|i| h.rows[i].style);
+            let e = h.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|i| h.rows[i].style());
             v.push(("s", e.map(|e| e.to_string())));
             v.push(("customFormat", e.map(|_| "1".into())));
         }
@@ -173,6 +173,11 @@ fn row(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, k: &Changes, 
             }
             match changes.next_if(|n| n.0 == c) {
                 Some((_, q)) => cell(&mut d, l, h, pre, (f, c), q, k.dynamic, Some(&x))?,
+                // Without its reference it would be in the column after the cell before, which may change.
+                None if x.attr("r").is_none() => {
+                    let s = x.all(t.inside);
+                    let _ = write!(d, "<{} r=\"{}{}\"{}", x.name, letters(c), f + 1, &s[1 + x.name.len()..]);
+                }
                 None => d.push_str(x.all(t.inside)),
             }
         }
@@ -311,7 +316,7 @@ fn some_rows(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, touched: 
 fn every(l: &Workbook, h: &Sheet, pre: &str, dynamic: u32, o: &mut String) -> Result<(), Error> {
     let mut k = Changes { dynamic, ..Default::default() };
     for (i, f) in h.rows.iter().enumerate() {
-        k.rows.insert(f.num, (Some((h.height.size(f.num) as f32, false)), f.style.is_some()));
+        k.rows.insert(f.num, (Some((h.height.size(f.num) as f32, false)), f.style().is_some()));
         for c in h.row_range(i) {
             k.cells.insert((f.num, c.col as u32), CONTENT);
         }

@@ -296,6 +296,8 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(arrays());
     v.extend(tables());
     v.extend(odd_workbooks());
+    v.extend(circles());
+    v.extend(repeated_rows());
     v.extend(slicers());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
     v
@@ -349,6 +351,80 @@ fn tables() -> Vec<Vec<u8>> {
     ods.into_iter().chain([xlsx]).collect()
 }
 
+/// Rows that repeat, with gaps, texts, formulas and a table over them: they share their cells.
+fn repeated_rows() -> Vec<Vec<u8>> {
+    let o = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\"";
+    let number = "<table:table-cell office:value-type=\"float\" office:value=\"7\"/>";
+    let cells = format!("{number}<table:table-cell table:number-columns-repeated=\"3\"/><table:table-cell office:value-type=\"string\"><text:p>a</text:p></table:table-cell>");
+    let row = |n: u32, c: &str| format!("<table:table-row table:number-rows-repeated=\"{n}\">{c}</table:table-row>");
+    let formula = format!("{number}<table:table-cell table:formula=\"of:=SUM([.$A$1:.$A$99])\" office:value-type=\"float\" office:value=\"1\"/>");
+    let content = format!("{X}<office:document-content {o} office:version=\"1.3\"><office:body><office:spreadsheet><table:table table:name=\"H\">{}{}{}{}</table:table><table:database-ranges><table:database-range table:name=\"T\" table:target-range-address=\"H.A9:H.E30\"/></table:database-ranges></office:spreadsheet></office:body></office:document-content>", row(40, &cells), row(1, number), row(300, &cells), row(20, &formula));
+    let ods = z(&[("mimetype", "application/vnd.oasis.opendocument.spreadsheet".into()), ("content.xml", content)]);
+    let xlsx = odf::sheets::to_xlsx(&ods).map(|x| x.bytes);
+    std::iter::once(ods).chain(xlsx).collect()
+}
+/// Formulas that depend on themselves, to be repeated, computed by hand and by themselves; they
+/// have no result, so they are computed on opening. As XLSX and ODS.
+fn circles() -> Vec<Vec<u8>> {
+    let f = |c: &str, t: &str| format!("<c r=\"{c}\"><f>{t}</f></c>");
+    // A pair, one on its own, a text that grows, one between two circles and what depends on them.
+    let rows = [
+        ["A1-B2".to_string(), "B1/10".into(), "C1+1".into(), "D1&amp;\"x\"".into()],
+        ["B1*0.1".into(), "C1+B1".into(), "(A2+D2)/2".into(), "C2/2".into()],
+        ["SUM(A1:D2)".into(), "IF(C3&gt;5,B3,C3)".into(), "B3+1".into(), "LEN(D1)".into()],
+    ];
+    let cells: String = rows.iter().enumerate().map(|(i, r)| format!("<row r=\"{0}\">{1}</row>", i + 1, r.iter().zip(["B", "C", "D", "E"]).map(|(t, c)| f(&format!("{c}{}", i + 1), t)).collect::<String>())).collect();
+    let cells = cells.replacen("<row r=\"1\">", "<row r=\"1\"><c r=\"A1\"><v>1000</v></c>", 1);
+    let mut v = vec![];
+    for calc in ["iterate=\"1\"", "calcMode=\"manual\" iterate=\"1\" iterateCount=\"32767\" iterateDelta=\"0\""] {
+        let mut q = spreadsheet::blank::template("Uno");
+        for (part, from, to) in [("xl/worksheets/sheet1.xml", "<sheetData/>", format!("<sheetData>{cells}</sheetData>")), ("xl/workbook.xml", "</sheets>", format!("</sheets><calcPr {calc}/>"))] {
+            let Ok(s) = q.part(part) else { return vec![] };
+            q.set(part, String::from_utf8_lossy(&s).replace(from, &to).into_bytes());
+        }
+        let Ok(x) = q.write() else { continue };
+        v.push(x);
+        let o = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\"";
+        let own = [["[.A1]-[.B2]", "[.B1]/10", "[.C1]+1"], ["[.B1]*0.1", "([.A2]+[.D2])/2", "[.C2]/2"]];
+        let rows: String = own.iter().enumerate().map(|(i, r)| {
+            let first = if i == 0 { "<table:table-cell office:value-type=\"float\" office:value=\"1000\"/>" } else { "<table:table-cell/>" };
+            format!("<table:table-row>{first}{}</table:table-row>", r.iter().map(|t| format!("<table:table-cell table:formula=\"of:={t}\"/>")).collect::<String>())
+        }).collect();
+        let steps = if calc.contains("32767") { "table:steps=\"32767\" table:maximum-difference=\"0\"" } else { "" };
+        v.push(z(&[
+            ("mimetype", "application/vnd.oasis.opendocument.spreadsheet".into()),
+            ("content.xml", format!("{X}<office:document-content {o} office:version=\"1.3\"><office:body><office:spreadsheet><table:calculation-settings><table:iteration table:status=\"enable\" {steps}/></table:calculation-settings><table:table table:name=\"H\">{rows}</table:table></office:spreadsheet></office:body></office:document-content>")),
+            ("settings.xml", format!("{X}<office:document-settings {o}><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"AutoCalculate\" config:type=\"boolean\">false</config:config-item></config:config-item-set></office:settings></office:document-settings>")),
+        ]));
+    }
+    // Many columns of formulas, and a chain that reads them all.
+    let first: String = (1..200u32).map(|c| f(&format!("{}1", spreadsheet::letters(c)), "1+1")).collect();
+    let chain: String = (2..60).map(|r| format!("<row r=\"{r}\">{}</row>", f(&format!("A{r}"), &format!("SUM(1:1)+A{}", if r == 59 { 2 } else { r + 1 })))).collect();
+    let mut q = spreadsheet::blank::template("Uno");
+    for (part, from, to) in [("xl/worksheets/sheet1.xml", "<sheetData/>", format!("<sheetData><row r=\"1\">{first}</row>{chain}</sheetData>")), ("xl/workbook.xml", "</sheets>", "</sheets><calcPr iterate=\"1\"/>".into())] {
+        let Ok(s) = q.part(part) else { return v };
+        q.set(part, String::from_utf8_lossy(&s).replace(from, &to).into_bytes());
+    }
+    v.extend(q.write().ok());
+    v
+}
+
+#[cfg(test)]
+mod circle_tests {
+    #[test]
+    fn they_are_repeated_when_opened() {
+        let v = super::circles();
+        assert_eq!(v.len(), 5);
+        for b in v.into_iter().take(4) {
+            let ods = String::from_utf8_lossy(&b[..100.min(b.len())]).contains("opendocument");
+            let x = if ods { odf::sheets::to_xlsx(&b).unwrap().bytes } else { b };
+            let l = spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(x).unwrap(), &mut |_| {}).unwrap();
+            assert!(l.calculation.iterate);
+            let n = l.visible(&l.sheets[0], 0, 1);
+            assert!(n.starts_with("909"), "{n}");
+        }
+    }
+}
 /// Workbooks that once hung or stopped the program: an ODS with sheets, columns of a table and
 /// ranges that repeat their name, one of these written backwards; and an XLSX with the same sheet
 /// twice in the list and turned letters taller than a row.

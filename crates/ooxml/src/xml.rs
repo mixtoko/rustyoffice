@@ -283,6 +283,47 @@ impl<R: Read> Reader<R> {
         }
     }
 
+    /// Whether what follows starts with `b`.
+    pub fn is_next(&mut self, b: &[u8]) -> Result<bool, Error> {
+        self.bring(b.len())?;
+        Ok(self.buf[self.pos..].starts_with(b))
+    }
+    fn bring(&mut self, n: usize) -> Result<(), Error> {
+        while self.buf.len() - self.pos < n && !self.eof {
+            self.read_more()?;
+        }
+        Ok(())
+    }
+    /// After an `Open`, the XML up to its end tag, `end`, if it is at most `max` long and nothing
+    /// inside it (another one of the same name, a comment, a CDATA) could take that tag.
+    pub fn until(&mut self, end: &[u8], max: usize) -> Result<Option<&[u8]>, Error> {
+        if self.pending_end {
+            return Ok(None);
+        }
+        // Nearly always it is already here.
+        let mut at = memmem::find(&self.buf[self.pos..self.buf.len().min(self.pos + max)], end);
+        if at.is_none() {
+            self.bring(max)?;
+            at = memmem::find(&self.buf[self.pos..self.buf.len().min(self.pos + max)], end);
+        }
+        let Some(n) = at else { return Ok(None) };
+        let inside = &self.buf[self.pos..self.pos + n];
+        let another = [b"<", &end[2..end.len() - 1]].concat();
+        if [b"<!", b"<?", &another[..]].iter().any(|x| memmem::find(inside, x).is_some()) {
+            return Ok(None);
+        }
+        Ok(Some(&self.buf[self.pos..self.pos + n + end.len()]))
+    }
+    /// After an `Open`: if `b`, which goes up to its end tag, comes next, it is skipped and the element is over.
+    pub fn skip_if(&mut self, b: &[u8]) -> Result<bool, Error> {
+        let same = !self.pending_end && self.is_next(b)?;
+        if same {
+            self.pos += b.len();
+            self.depth -= 1;
+        }
+        Ok(same)
+    }
+
     /// Name without prefix.
     pub fn name(&self) -> &[u8] {
         &self.buf[self.name.clone()]

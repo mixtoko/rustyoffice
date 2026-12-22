@@ -1,6 +1,7 @@
 //! ODP (and OTP) to the model.
 use super::dom::{self, El, Node};
 use super::geometry::{self, Calc};
+use super::language::Lang;
 use super::model::*;
 use super::{transition_from_smil, Zip};
 use std::cell::RefCell;
@@ -135,17 +136,8 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     }
     // Masters.
     let master_pages: Vec<&El> = styles.path(&["office:master-styles"]).into_iter().flat_map(|m| m.all_items("style:master-page")).collect();
-    let mut sizes = vec![];
-    for m in &master_pages {
-        let mut t = (0, 0);
-        if let Some(pl) = m.attr("style:page-layout-name").and_then(|n| styles.path(&["office:automatic-styles"])?.all_items("style:page-layout").find(|l| l.attr("style:name") == Some(n))) {
-            let pp = pl.child("style:page-layout-properties");
-            t = (pp.and_then(|x| length(x.attr("fo:page-width")?)).unwrap_or(0), pp.and_then(|x| length(x.attr("fo:page-height")?)).unwrap_or(0));
-        }
-        sizes.push(t);
-        if p.width == 0 {
-            (p.width, p.height) = t;
-        }
+    let places = super::page_sizes::masters(styles, &master_pages);
+    for (m, _) in master_pages.iter().zip(&places.list).filter(|x| !x.1.repeated) {
         let master_def = o.master(m, &mut p);
         p.masters.push(master_def);
     }
@@ -153,13 +145,11 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         let master_def = o.master(&El::new("style:master-page"), &mut p);
         p.masters.push(Master { name: "Predeterminado".into(), ..master_def });
     }
-    if p.width <= 0 || p.height <= 0 {
-        // As LibreOffice: A4 for a drawing.
-        (p.width, p.height) = if pres_el.is("office:drawing") { (21 * CM as Emu, 297 * CM as Emu / 10) } else { (10_080_000, 5_670_000) };
-    }
-    let (width0, height0) = (p.width, p.height);
-    (p.width, p.height) = (p.width.clamp(914_400, 51_206_400), p.height.clamp(914_400, 51_206_400));
-    if (width0, height0) != (p.width, p.height) {
+    // As LibreOffice: A4 for a drawing.
+    let usual = if pres_el.is("office:drawing") { (21 * CM as Emu, 297 * CM as Emu / 10) } else { (10_080_000, 5_670_000) };
+    let (page_places, clamped) = places.of_pages(pres_el.all_items("draw:page").take(5000).map(|pg| pg.attr("draw:master-page-name")), usual);
+    (p.width, p.height) = page_places.document;
+    if clamped {
         p.warnings.insert("el tamaño de la página no cabe en el motor y se ha ajustado".into());
     }
     if let Some((m, n)) = master_pages.first().and_then(|m| Some((m, m.child("presentation:notes")?))) {
@@ -170,17 +160,13 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         let font = text.and_then(|t| t.attr("fo:font-family")).map(|f| f.trim_matches(['\'', '"']).to_string()).filter(|f| !f.is_empty());
         p.notes_master = Some(super::notes_master::from_odf(n, (side("fo:page-width"), side("fo:page-height")), shown, text, font));
     }
-    let master_names: Vec<&str> = master_pages.iter().map(|m| m.attr("style:name").unwrap_or("")).collect();
     for (i, pg) in pres_el.all_items("draw:page").enumerate() {
         if i >= 5000 {
             p.warnings.insert("solo se convierten las primeras 5000 diapositivas".into());
             break;
         }
-        let master = pg.attr("draw:master-page-name").and_then(|n| master_names.iter().position(|x| *x == n)).unwrap_or(0);
-        if sizes.get(master).is_some_and(|t| *t != (0, 0) && *t != (width0, height0)) {
-            p.warnings.insert("las páginas con otro tamaño usan el de la primera".into());
-        }
-        let mut l = Slide { master, name: pg.attr("draw:name").filter(|n| !is_auto_name(n)).map(String::from), show_master_shapes: true, ..Default::default() };
+        let (master, size) = page_places.pages.get(i).copied().unwrap_or_default();
+        let mut l = Slide { master, size, name: pg.attr("draw:name").filter(|n| !is_auto_name(n)).map(String::from), show_master_shapes: true, ..Default::default() };
         if let Some(e) = pg.attr("draw:style-name").and_then(|n| o.auto_c.get(&("drawing-page", n))) {
             let dp = e.child("style:drawing-page-properties");
             let a = |k: &str| dp.and_then(|d| d.attr(k));
@@ -298,6 +284,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     }
     let names: Vec<Option<&str>> = pres_el.all_items("draw:page").map(|pg| pg.attr("draw:name")).collect();
     p.show = super::show::from_odp(pres_el, &names);
+    // What the placeholders do not say is in the styles of their master, which take it from here.
+    p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country")));
+    super::language::settle(&mut p);
     Ok(p)
 }
 
@@ -712,6 +701,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 }
             }),
             link: None,
+            lang: Lang::from_odf(a("fo:language"), a("fo:country")),
         }
     }
 

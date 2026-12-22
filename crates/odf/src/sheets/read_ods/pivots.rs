@@ -134,14 +134,14 @@ fn a1(r: Area) -> String {
     o
 }
 
-fn wrapped(xml: &str) -> impl Read + '_ {
-    b"<x>".chain(xml.as_bytes()).chain(&b"</x>"[..])
+fn wrapped<'a>(xml: impl Read + 'a) -> impl Read + 'a {
+    b"<x>".chain(xml).chain(&b"</x>"[..])
 }
 
 /// Texts of the shared strings, in order.
 fn strings(xml: &str) -> Vec<String> {
     let mut v = vec![];
-    let Ok(mut l) = Reader::new(wrapped(xml)) else { return v };
+    let Ok(mut l) = Reader::new(wrapped(xml.as_bytes())) else { return v };
     let mut t = String::new();
     loop {
         match l.next() {
@@ -159,8 +159,9 @@ fn strings(xml: &str) -> Vec<String> {
 
 /// Calls with each cell of a range that has something, from the rows already written.
 fn cells(h: &Sheet, r: Area, texts: &[String], f: &mut dyn FnMut(u32, u32, Val)) {
-    let Ok(mut l) = Reader::new(wrapped(&h.data)) else { return };
+    let Ok(mut l) = Reader::new(wrapped(h.rows())) else { return };
     let (mut row, mut col, mut kind) = (0u32, 0u32, 0u8);
+    let mut next = 0;
     loop {
         match l.next() {
             Ok(Ev::Open) => match l.name() {
@@ -169,10 +170,12 @@ fn cells(h: &Sheet, r: Area, texts: &[String], f: &mut dyn FnMut(u32, u32, Val))
                     if row > r.2 {
                         return;
                     }
+                    next = 0;
                 }
                 b"c" => {
-                    let letters: String = l.attr("r").map(|x| x.chars().take_while(char::is_ascii_alphabetic).collect()).unwrap_or_default();
-                    col = super::super::col_number(&letters).unwrap_or(u32::MAX);
+                    let letters: Option<String> = l.attr("r").map(|x| x.chars().take_while(char::is_ascii_alphabetic).collect());
+                    col = letters.map_or(next, |x| super::super::col_number(&x).unwrap_or(u32::MAX));
+                    next = col.saturating_add(1);
                     kind = match l.attr_bool(b"t") {
                         Some(b"s") => b's',
                         Some(b"str" | b"inlineStr") => b't',

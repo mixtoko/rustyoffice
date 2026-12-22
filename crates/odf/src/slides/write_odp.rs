@@ -88,6 +88,8 @@ struct Ctx<'a> {
     sizes: &'a HashMap<usize, (Emu, Emu)>,
     /// Master of the slide being written.
     master: usize,
+    /// The name of its master page, which goes in those of its styles.
+    master_name: String,
     in_master: bool,
     /// A drawing (ODG) is being written: no placeholders, notes, transitions or footers.
     drawing: bool,
@@ -198,16 +200,14 @@ fn every(p: &Pres) -> impl Iterator<Item = &Shape> {
     o.into_iter()
 }
 
-fn master_name(i: usize) -> String {
-    format!("Patron{}", i + 1)
-}
-
 fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> String {
-    let mut ctx = Ctx { p, auto: Auto::default(), com, media, sizes, master: 0, in_master: false, drawing, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
+    let mut ctx = Ctx { p, auto: Auto::default(), com, media, sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
     let mut body = String::new();
     let mut footers = String::new();
+    let used = super::page_sizes::used(p);
     for (i, l) in p.slides.iter().enumerate() {
         ctx.master = l.master.min(p.masters.len().saturating_sub(1));
+        ctx.master_name = used.name_of(l, p).into();
         let id = format!("pagina{}", i + 1);
         // Page style: background, hidden, transition and what it shows from the master.
         ctx.page_idx = i + 1;
@@ -294,7 +294,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             }
         }
         let name = l.name.clone().unwrap_or_else(|| format!("page{}", i + 1));
-        let _ = write!(body, "<draw:page draw:name=\"{}\" draw:style-name=\"{style}\" draw:master-page-name=\"{}\" xml:id=\"{id}\" draw:id=\"{id}\"{footer}>", xml_escape(&name), master_name(ctx.master));
+        let _ = write!(body, "<draw:page draw:name=\"{}\" draw:style-name=\"{style}\" draw:master-page-name=\"{}\" xml:id=\"{id}\" draw:id=\"{id}\"{footer}>", xml_escape(&name), ctx.master_name);
         let master_def = p.masters.get(ctx.master);
         for f in &l.shapes {
             if f.placeholder.is_some_and(|m| matches!(m.class, Class::Footer | Class::Number | Class::Date | Class::SlideImage | Class::Header)) {
@@ -380,20 +380,23 @@ pub(super) fn quotes(f: &str) -> String {
 }
 
 fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> String {
-    let mut ctx = Ctx { p, auto: Auto { prefix: "M", ..Default::default() }, com, media, sizes, master: 0, in_master: true, drawing, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
+    let mut ctx = Ctx { p, auto: Auto { prefix: "M", ..Default::default() }, com, media, sizes, master: 0, master_name: "Patron1".into(), in_master: true, drawing, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
     let mut master_pages = String::new();
     let mut common = String::new();
-    for (i, master_def) in p.masters.iter().enumerate() {
-        ctx.master = i;
-        let n = master_name(i);
+    let used = super::page_sizes::used(p);
+    for u in &used.list {
+        let Some(master_def) = p.masters.get(u.master) else { continue };
+        ctx.master = u.master;
+        ctx.master_name.clone_from(&u.name);
+        let n = &u.name;
         // LibreOffice finds the styles of a master by the name it shows. Not that of the background:
         // it is empty and would hide the one of the page.
-        let shown = xml_escape(&master_def.name);
+        let shown = xml_escape(&u.shown);
         let mut dp = String::from("<style:drawing-page-properties draw:background-size=\"full\"");
         dp += &fill_attrs(master_def.background.as_ref().unwrap_or(&Fill::Solid(Color::from_rgb(0xFFFFFF))), &mut ctx);
         dp += "/>";
         let style = ctx.auto.set("drawing-page", "dp", format!(">{dp}"));
-        let _ = write!(master_pages, "<style:master-page style:name=\"{n}\" style:display-name=\"{}\" style:page-layout-name=\"PM1\" draw:style-name=\"{style}\">", xml_escape(&master_def.name));
+        let _ = write!(master_pages, "<style:master-page style:name=\"{n}\" style:display-name=\"{shown}\" style:page-layout-name=\"PM{}\" draw:style-name=\"{style}\"{}>", u.layout + 1, u.repeats.as_ref().map_or(String::new(), |r| format!(" ro:repeats=\"{r}\"")));
         if let Some(c) = &master_def.colors {
             let v: String = THEME.iter().zip(c).map(|(n, c)| format!("<loext:color loext:name=\"{}\" loext:color=\"{}\"/>", n.1, hex(*c))).collect();
             let _ = write!(master_pages, "<loext:theme loext:name=\"{0}\"><loext:theme-colors loext:name=\"{0}\">{v}</loext:theme-colors></loext:theme>", xml_escape(&master_def.name));
@@ -417,7 +420,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
                 let mut f = Shape::fresh(Kind::Geom { prst: "rect".into(), aj: vec![] });
                 f.placeholder = Some(Bookmark { class: c, idx: None });
                 f.empty = true;
-                let (w, h) = (p.width, p.height);
+                let (w, h) = used.sizes[u.layout];
                 f.bbox = if c == Class::Title { Rect { x: w / 20, y: h / 25, w: w * 9 / 10, h: h / 6, ..Default::default() } } else { Rect { x: w / 20, y: h / 4, w: w * 9 / 10, h: h * 2 / 3, ..Default::default() } };
                 shape(&mut master_pages, &f, &mut ctx);
             }
@@ -456,16 +459,16 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     let standard = level_props(&Level { bullet: None, margin_left: None, indent: None, ..other }, &mut ctx, true);
     let objects = definitions(ctx.com);
     let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, false);
-    let (pw, ph) = (cm(p.width), cm(p.height));
-    let orient = if p.width >= p.height { "landscape" } else { "portrait" };
+    let lang = p.lang.map(|l| l.odf()).unwrap_or_default();
+    let layouts = used.layouts(cm);
     // The notes page is only needed in a presentation.
     let (nw, nh) = p.notes_master.as_ref().map_or((7_560_000, 10_692_000), |m| m.size);
     let pm0 = if drawing { String::new() } else { format!("<style:page-layout style:name=\"PM0\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"portrait\"/></style:page-layout>", cm(nw), cm(nh)) };
     format!(
         "{HEADER}<office:document-styles {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{objects}\
-<style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\"/></style:default-style>\
+<style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\"{lang}/></style:default-style>\
 <style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" fo:padding-top=\"0.125cm\" fo:padding-bottom=\"0.125cm\" fo:padding-left=\"0.25cm\" fo:padding-right=\"0.25cm\"/>{standard}</style:style>\
-{common}</office:styles><office:automatic-styles>{pm0}<style:page-layout style:name=\"PM1\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{pw}\" fo:page-height=\"{ph}\" style:print-orientation=\"{orient}\"/></style:page-layout>{}</office:automatic-styles><office:master-styles>{}{master_pages}</office:master-styles></office:document-styles>",
+{common}</office:styles><office:automatic-styles>{pm0}{layouts}{}</office:automatic-styles><office:master-styles>{}{master_pages}</office:master-styles></office:document-styles>",
         ctx.auto.xml(),
         super::extras::layer_set_xml(&p.layers)
     )
@@ -759,6 +762,9 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
     if let Some(b) = l.base.filter(|b| *b != 0) {
         let _ = write!(s, " style:text-position=\"{}% 58%\"", b.clamp(-100, 100));
     }
+    if let Some(l) = l.lang {
+        s += &l.odf();
+    }
     s
 }
 
@@ -804,7 +810,7 @@ fn list_level(k: usize, n: &Paragraph, v: Option<&Bullet>, ctx: &mut Ctx) -> Str
 }
 
 /// ODF format, prefix and suffix for a `buAutoNum`.
-fn numbering(t: &str) -> (&'static str, &'static str, &'static str) {
+pub(super) fn numbering(t: &str) -> (&'static str, &'static str, &'static str) {
     let f = if t.starts_with("alphaLc") {
         "a"
     } else if t.starts_with("alphaUc") {
@@ -864,7 +870,7 @@ fn odf_class(c: Class) -> &'static str {
 }
 
 fn pres_style(c: Class, ctx: &Ctx) -> String {
-    let n = master_name(ctx.master);
+    let n = &ctx.master_name;
     match c {
         Class::Title | Class::CenteredTitle => format!("{n}-title"),
         Class::Subtitle => format!("{n}-subtitle"),

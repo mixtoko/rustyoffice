@@ -9,6 +9,10 @@ pub(crate) const ODF_URI: &str = "urn:rustyoffice:odf";
 const MIN_SIDE: f32 = 72.;
 const MAX_SIDE: f32 = 4032.;
 
+pub(super) fn valid(w: f32, h: f32) -> bool {
+    [w, h].iter().all(|v| v.is_finite() && (MIN_SIDE..=MAX_SIDE).contains(v))
+}
+
 /// A drawing layer: whether its shapes are shown, printed and can be changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Layer {
@@ -51,8 +55,9 @@ impl Editor {
     }
     /// Writes the state's settings into a copy of `presentation.xml` that is being saved.
     pub(crate) fn apply_doc(&self, pres: &mut Tree) {
-        let Some(d) = self.state.doc.as_deref() else { return };
-        if let Some((w, h)) = d.size {
+        // Also when all the pages have ended up with another size.
+        let size = Some(self.sizes()).filter(|s| self.state.doc.as_ref().is_some_and(|d| d.size.is_some()) || *s != (self.reader.width, self.reader.height));
+        if let Some((w, h)) = size {
             if let Some(s) = pres.root.child_mut("sldSz") {
                 s.set_attr("cx", &emu(w));
                 s.set_attr("cy", &emu(h));
@@ -60,6 +65,7 @@ impl Editor {
                 s.remove_attr("type");
             }
         }
+        let Some(d) = self.state.doc.as_deref() else { return };
         match d.first {
             Some(1) => pres.root.remove_attr("firstSlideNum"),
             Some(n) => pres.root.set_attr("firstSlideNum", &n.to_string()),
@@ -99,13 +105,25 @@ impl Editor {
     }
     /// Changes the size of every page, in points; shapes stay where they are.
     pub fn poner_tamano(&mut self, w: f32, h: f32) -> R<()> {
-        if !(w.is_finite() && h.is_finite()) || !(MIN_SIDE..=MAX_SIDE).contains(&w) || !(MIN_SIDE..=MAX_SIDE).contains(&h) {
+        if !valid(w, h) {
             return Err("ese tamaño de página no vale".into());
         }
-        if (w, h) == self.sizes() {
+        if (w, h) == self.sizes() && !self.mixed_sizes() {
             return Ok(());
         }
-        self.change_doc(|d| d.size = Some((w, h)))
+        self.make(None, |e| {
+            let mut d = e.state.doc.as_deref().cloned().unwrap_or_default();
+            d.size = Some((w, h));
+            e.state.doc = Some(Arc::new(d));
+            e.state.generation += 1;
+            // None has its own any more.
+            for s in e.state.slides.iter_mut().filter(|s| s.size.is_some()) {
+                Arc::make_mut(s).size = None;
+            }
+            Ok(())
+        })?;
+        self.sync_doc();
+        Ok(())
     }
     /// The drawing's layers that are not standard ones with their usual settings.
     pub fn layers(&self) -> Vec<Layer> {

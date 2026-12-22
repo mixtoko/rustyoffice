@@ -196,7 +196,7 @@ impl Editor {
         }
         let per = per_slide.clamp(1, 4);
         let k = (0..self.layouts.len()).min_by_key(|k| self.layouts[*k].bookmarks.len()).unwrap_or(0);
-        let (sw, sh) = self.sizes();
+        let (sw, sh) = self.size_of(at);
         let (cols, rows) = match per {
             1 => (1, 1),
             2 => (2, 1),

@@ -266,7 +266,6 @@ no es una presentación ni un dibujo	weder eine Präsentation noch eine Zeichnun
 la forma «{}» se ve como un rectángulo	die Form „{}“ wird als Rechteck angezeigt
 el tamaño de la página no cabe en el motor y se ha ajustado	die Seitengröße liegt außerhalb des zulässigen Bereichs und wurde angepasst
 solo se convierten las primeras 5000 diapositivas	nur die ersten 5000 Folien werden umgewandelt
-las páginas con otro tamaño usan el de la primera	Seiten in einer anderen Größe verwenden die der ersten
 algunas animaciones se cambian por la más parecida	einige Animationen werden durch die ähnlichste ersetzt
 hay demasiadas formas en una diapositiva	auf einer Folie gibt es zu viele Formen
 los objetos 3D no se convierten	3D-Objekte werden nicht umgewandelt
@@ -574,7 +573,6 @@ Grupo de formas	Formengruppe
 {} no visible	{} nicht angezeigt
 Rango no válido	Ungültiger Bereich
 Esta hoja tiene notas que RustyOffice no sabe mover	Dieses Blatt hat Notizen, die hier nicht verschoben werden können
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Zu viele getrennte Zeilengruppen: Sortieren Sie zuerst nach dieser Spalte oder entfernen Sie den Filter
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	In einer CSV-Datei können noch keine Zeilen eingefügt oder entfernt werden: Speichern Sie sie als Excel-Datei
 Son demasiadas de una vez	Zu viele auf einmal
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Das Blatt ist geschützt: In dem, was gelöscht würde, gibt es gesperrte Zellen
@@ -840,7 +838,6 @@ el PDF estaba dañado y se ha leído como se ha podido	das PDF war beschädigt u
 el PDF está dañado: {}	das PDF ist beschädigt: {}
 el PDF está protegido con contraseña	das PDF ist mit einem Kennwort geschützt
 el PDF usa algo que no se puede leer: {}	das PDF verwendet etwas, das nicht gelesen werden kann: {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	die Seiten des PDF sind unterschiedlich groß und wurden alle auf die größte Seitengröße gesetzt
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	mindestens eine PDF-Seite ist größer, als eine Zeichnung erlaubt, und passt nicht ganz hinein
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	einige Buchstaben des PDF werden mit einer installierten statt mit ihrer eigenen Schrift angezeigt
 algunos degradados y tramas del PDF se convierten en colores lisos	einige Verläufe und Muster des PDF werden zu einfarbigen Flächen
@@ -849,7 +846,6 @@ no es un archivo PDF	es ist keine PDF-Datei
 una parte del contenido del PDF no se ha podido leer	ein Teil des PDF-Inhalts konnte nicht gelesen werden
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	eine Seite des PDF hat zu viele Objekte: Einige wurden weggelassen
 algunas imágenes del PDF no se han podido leer	einige Bilder des PDF konnten nicht gelesen werden
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	JPEG-2000-, JBIG2- und Faxbilder des PDF werden nicht importiert
 falta el catálogo del documento	der Dokumentkatalog fehlt
 no tiene páginas	es hat keine Seiten
 un cifrado distinto del estándar	eine andere als die Standardverschlüsselung
@@ -977,3 +973,8 @@ la tabla no cabe en una diapositiva	die Tabelle passt nicht auf eine Folie
 un CSV solo guarda valores: guárdalo como libro (.xlsx)	eine CSV-Datei enthält nur Werte: als Arbeitsmappe (.xlsx) speichern
 Debajo de la lista hay otras cosas: no cabe otro registro	unter der Liste steht etwas anderes: kein Platz für einen weiteren Datensatz
 la fila ya no está	die Zeile ist nicht mehr da
+El número de columnas va de 1 a 100	Die Anzahl der Spalten geht von 1 bis 100
+Ese alto no vale para los botones	Diese Höhe ist für die Schaltflächen nicht zulässig
+La tabla no tiene subtotales	Die Tabelle hat keine Teilergebnisse
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Eine Tabelle kann keine Teilergebnisse haben: Fügen Sie eine Ergebniszeile hinzu oder wandeln Sie sie zuerst in einen Bereich um
+ese título no puede cambiar más de nivel	diese Überschrift kann ihre Ebene nicht weiter ändern

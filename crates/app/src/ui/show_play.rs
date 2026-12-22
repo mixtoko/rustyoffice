@@ -61,6 +61,10 @@ impl Anim {
     fn animated(&self, p: Part) -> bool {
         self.steps.iter().flatten().any(|a| (a.id, a.para) == p)
     }
+    /// What a part goes with: the shape of a paragraph, the group of a shape.
+    fn holder(&self, p: Part) -> Option<Part> {
+        if p.1.is_some() { Some((p.0, None)) } else { self.within.get(&p.0).map(|g| (*g, None)) }
+    }
     /// What `click` clicks have made of a part.
     fn look(&self, part: Part, click: usize) -> Look {
         let b = self.ranges.get(&part).map_or([0.; 4], |r| r.1);
@@ -80,9 +84,9 @@ impl Anim {
             }
             l.state.mask = None;
         }
-        // The paragraphs of a shape go where it goes.
-        if part.1.is_some() && self.animated((part.0, None)) {
-            let s = self.look((part.0, None), click);
+        // The paragraphs of a shape go where it goes, and the shapes of a group too.
+        if let Some(q) = self.holder(part) {
+            let s = self.look(q, click);
             (l.state.x, l.state.y) = (l.state.x + s.state.x - s.rest.x, l.state.y + s.state.y - s.rest.y);
             l.state.visible &= s.state.visible;
         }
@@ -96,14 +100,16 @@ impl Anim {
         let mut owner = vec![0usize; total];
         let mut v = vec![Group { part: None, look: None, cmds: vec![] }];
         let mut parts: Vec<(&Part, (usize, usize))> = self.ranges.iter().map(|(p, r)| (p, r.0)).collect();
-        // Shapes before their paragraphs, which take their orders from them.
-        parts.light_sort_by_key(|p| (p.0 .1.is_some(), p.1, p.0 .0));
+        // Shapes before their paragraphs, and groups before their shapes, which take their orders
+        // from them.
+        let depth = |p: Part| std::iter::successors(self.holder(p), |q| self.holder(*q)).count();
+        parts.sort_by_cached_key(|p| (p.0 .1.is_some(), depth(*p.0), p.1, p.0 .0));
         for (p, (i0, i1)) in parts {
             let look = (self.animated(*p) || moving.contains(p)).then(|| self.look(*p, click));
-            if p.1.is_some() {
+            if let Some(q) = self.holder(*p) {
                 let Some(l) = &look else { continue };
-                // A paragraph that is just there is part of its shape.
-                let s = self.look((p.0, None), click);
+                // A paragraph or a shape that is just there is part of what holds it.
+                let s = self.look(q, click);
                 let near = |a: f32, b: f32| (a - b).abs() < 1e-6;
                 let moved_with = near(l.state.x - l.rest.x, s.state.x - s.rest.x) && near(l.state.y - l.rest.y, s.state.y - s.rest.y);
                 let same = (l.state.w, l.state.h, l.state.rot, l.state.opacity) == (l.rest.w, l.rest.h, 0., 1.);
@@ -117,11 +123,31 @@ impl Anim {
         }
         // Each group goes where its first order was. The slide's own ones are its background.
         let mut order: Vec<usize> = vec![];
+        // What each owner has now: another piece after a shape of a group that goes on its own.
+        let mut piece: Vec<Option<usize>> = vec![None; v.len()];
+        let numbers: HashMap<Part, usize> = v.iter().enumerate().filter_map(|(n, g)| Some((g.part?, n))).collect();
+        let mut last = usize::MAX;
         for (o, c) in owner.iter().zip(&self.page.commands) {
-            if v[*o].cmds.is_empty() {
-                order.push(*o);
+            if *o != last {
+                last = *o;
+                let shape = v[*o].part.filter(|p| p.1.is_none());
+                for q in std::iter::successors(shape.and_then(|p| self.holder(p)), |q| self.holder(*q)) {
+                    if let Some(n) = numbers.get(&q) {
+                        piece[*n] = None;
+                    }
+                }
             }
-            v[*o].cmds.push(c.clone());
+            let n = *piece[*o].get_or_insert_with(|| {
+                let n = if v[*o].cmds.is_empty() { *o } else {
+                    let g = &v[*o];
+                    let look = g.look.as_ref().map(|l| Look { state: l.state, rest: l.rest, tints: l.tints.clone() });
+                    v.push(Group { part: g.part, look, cmds: vec![] });
+                    v.len() - 1
+                };
+                order.push(n);
+                n
+            });
+            v[n].cmds.push(c.clone());
         }
         let mut slots: Vec<Option<Group>> = v.into_iter().map(Some).collect();
         let seen = |g: &Group| g.look.as_ref().is_none_or(|l| l.state.visible) || g.part.is_some_and(|p| moving.contains(&p));

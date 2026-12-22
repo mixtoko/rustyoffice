@@ -13,6 +13,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write;
 use std::sync::Arc;
 
+/// Most cells looked at to widen the columns of a pivot table.
+const MAX_FITTED: usize = 50_000;
 const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const RNS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const KIND: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml";
@@ -163,7 +165,26 @@ impl Editor {
         let r = self.change_unrecorded(l, vec![(i, v.into_iter().map(|((f, c), (x, e))| (f, c, Some(x), Some(e))).collect())]);
         Arc::make_mut(&mut l.sheets[i]).pivots = saved_ones;
         r?;
+        self.fit_pivot(l, i, all)?;
         Ok(Range { f0: all.f0 + calc.page_idx, ..all })
+    }
+    /// Widens the columns of a pivot table to what they show, as Excel does: labels and totals too.
+    fn fit_pivot(&mut self, l: &mut Workbook, i: usize, r: Range) -> R<()> {
+        let mut widths: BTreeMap<u32, usize> = BTreeMap::new();
+        let h = l.sheets[i].clone();
+        for (f, x) in h.in_range(r).filter(|x| x.1.kind != Kind::Blank).take(MAX_FITTED) {
+            let c = x.col as u32;
+            let n = widths.entry(c).or_default();
+            *n = (*n).max(l.visible(&h, f, c).chars().count());
+        }
+        for (c, n) in widths {
+            let w = (n as f32 * 7. + 14.).min(320.);
+            // A hidden column stays so.
+            if w > h.width.size(c) as f32 && h.width.size(c) > 0. {
+                self.unrecorded(|s| s.width(l, i, c, c, w))?;
+            }
+        }
+        Ok(())
     }
 
     /// Creates a pivot table. Returns the sheet and the cell where it ends up.
@@ -183,22 +204,6 @@ impl Editor {
                 Target::Cell(h, f, c) => (h, (f, c)),
             };
             let location = s.set_cells(l, i, anchor, None, &calc, d)?;
-            if target == Target::NewSheet {
-                // A new sheet gets columns wide enough for the labels, like Calc does.
-                let mut widths: BTreeMap<u32, usize> = BTreeMap::new();
-                for (_, c, x, _) in &calc.cells {
-                    if let crate::eval::Value::Txt(t) = x {
-                        let n = widths.entry(*c).or_default();
-                        *n = (*n).max(t.chars().count());
-                    }
-                }
-                for (c, n) in widths {
-                    let w = (n as f32 * 7. + 14.).min(320.);
-                    if w > l.sheets[i].width.size(c) as f32 {
-                        s.unrecorded(|s| s.width(l, i, c, c, w))?;
-                    }
-                }
-            }
             let base = crate::labels::label("TablaDinámica");
             let name = (1..).map(|n| format!("{base}{n}")).find(|n| !s.pivot_names().contains(n)).unwrap_or_default();
             let (cache, id) = s.new_cache(l, d, &calc)?;

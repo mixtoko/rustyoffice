@@ -27,6 +27,8 @@ pub use sections::{ColumnLayout, NoteNumbering, MAX_SECTION_COLUMNS};
 mod table_grid;
 pub use table_grid::{CellLine, LineKind, Sides};
 mod contents;
+pub mod header_text;
+pub use header_text::HeaderText;
 mod citations;
 pub use references::{RefKind, RefShow, RefTarget, Updated};
 pub use contents::TocOptions;
@@ -79,7 +81,7 @@ pub use typography_edit::{DropCapSettings, FieldKind};
 pub use watermark_edit::PictureWatermark;
 pub use outline::{Entry, EntryKind};
 pub use doc_styles::{display_name, StyleProps, StyleInfo};
-pub use objects::{Wrapper, NewShape, ObjectInfo, ShapeKind};
+pub use objects::{Wrapper, NewGraphic, NewShape, ObjectInfo, ShapeKind};
 pub use table_layout::{CellBorders, CellProps};
 pub use links::{is_valid_target, bookmark_name, NewField};
 pub use paragraph::ParaChange;
@@ -218,6 +220,8 @@ pub struct Editor {
     change: Change,
     /// Several selections at once.
     ranges: ranges::Ranges,
+    /// How the number of each page is written, for the indexes and references (`lend_page_labels`).
+    page_labels: Vec<String>,
     /// Where the last paragraph asked for was, that is nearly always the next one too.
     last: std::sync::Mutex<Place>,
 }
@@ -780,6 +784,7 @@ impl Editor {
             pending: Pending { all: true, ..Default::default() },
             change: Change::All,
             ranges: Default::default(),
+            page_labels: vec![],
             last: Default::default(),
         };
         e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
@@ -2221,44 +2226,12 @@ impl Editor {
             Ok(())
         })
     }
-    /// Text of the header or footer in a paragraph, whether it has a page number and whether it has anything else.
-    pub fn area(&self, p: u32, footer: bool) -> (String, bool, bool) {
-        let Some(s) = self.doc.sections.get(self.section_of(p)) else { return Default::default() };
-        let Some(z) = &(if footer { &s.footers } else { &s.headers })[0] else { return Default::default() };
-        let (mut t, mut num, mut more) = (String::new(), false, z.len() > 1);
-        for b in z.iter() {
-            let Block::Paragraph(p) = b else {
-                more = true;
-                continue;
-            };
-            for x in &p.chunks {
-                match &x.content {
-                    RunContent::PageNum => num = true,
-                    RunContent::Text(s) => t.push_str(s),
-                    RunContent::Tab => t.push(' '),
-                    _ => more = true,
-                }
-            }
-            t.push(' ');
-        }
-        (t.trim().to_string(), num, more)
-    }
-    /// Puts a new header or footer in the section at the cursor.
-    pub fn set_header_footer(&mut self, sel: Selection, footer: bool, text: &str, number: bool) -> R<Selection> {
+    /// Puts a new header or footer, with these paragraphs, in the section at the cursor.
+    pub(super) fn put_header(&mut self, sel: Selection, footer: bool, paragraphs: &str) -> R<Selection> {
         let (root, name, kind) = if footer { ("ftr", "pie", "footer") } else { ("hdr", "encabezado", "header") };
         let dir = self.part.rsplit_once('/').map_or("word", |d| d.0).to_string();
         let n = (1..).find(|n| !self.q.exists(&format!("{dir}/{name}{n}.xml"))).unwrap_or(1);
-        let width = self.doc.sections.get(self.section_of(sel.1.p)).map_or(451., |s| s.width - s.margin[1] - s.margin[3]);
-        let text = ooxml::tree::escape(&text.chars().filter(|c| !c.is_control()).take(1000).collect::<String>());
-        let field = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
-        let t = format!("<w:r><w:t xml:space=\"preserve\">{text}</w:t></w:r>");
-        let (prop, inside) = match (text.is_empty(), number) {
-            (false, true) => (format!("<w:tabs><w:tab w:val=\"right\" w:pos=\"{}\"/></w:tabs>", (width * 20.) as i32), format!("{t}<w:r><w:tab/></w:r>{field}")),
-            (false, false) => ("<w:jc w:val=\"center\"/>".into(), t),
-            (true, true) => ("<w:jc w:val=\"center\"/>".into(), field.into()),
-            (true, false) => Default::default(),
-        };
-        let x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:{root} xmlns:w=\"{W}\"><w:p><w:pPr>{prop}</w:pPr>{inside}</w:p></w:{root}>");
+        let x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:{root} xmlns:w=\"{W}\">{paragraphs}</w:{root}>");
         self.q.refresh();
         let part = self.part.clone();
         let mime = format!("application/vnd.openxmlformats-officedocument.wordprocessingml.{kind}+xml");
