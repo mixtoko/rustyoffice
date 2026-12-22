@@ -4,45 +4,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
-### Added
-- RustyWriter exports EPUB 3 books (File > Export as EPUB, `--convert x.docx y.epub`); PDF export can make
-  fillable forms from the document's form fields and tagged, accessible PDFs (PDF/UA) with their structure.
+## [0.4.0-alpha] - 2026-12-22
+
+### In every app
 - Digital signatures: signed ODF and OOXML documents are checked on opening (XML-DSig, XAdES; RSA and ECDSA) and shown in
   File > Digital Signatures; File > Sign Digitally signs with a `.p12`/`.pfx` certificate (XAdES-BES, in the layout LibreOffice writes).
 - PDF signatures (PAdES): signed PDFs are checked when RustyDraw opens them, and any document can be exported as a
   signed PDF (File > Export as Signed PDF…) or an existing PDF signed again in an incremental update.
 - Fontwork (WordArt) in RustyWriter, RustyImpress and RustyDraw: a gallery of styles, text bent along the 40 OOXML text warps with fill, outline, shadow and adjust handles, kept in PPTX, DOCX, ODP, ODG and ODT and exported to PDF as vectors.
-- Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
-  automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
 - Interface in Dutch, Polish, Galician and Basque, with their locales in RustyCalc (dates, currency, separators, month names).
   Date fields in RustyWriter write months and days in the language of the text.
-- The help and the argument names of every RustyCalc function in French, German, Italian, Portuguese (with its Brazilian
-  variants) and Catalan, unpacked only when shown.
-- Indian digit grouping (`12,34,567`): in the en-IN locale, and in any other with the formats `#,##,##0` and `[$-4009]`,
-  kept in XLSX and ODS.
-- Slicers of tables and pivot tables in RustyCalc (Data > Slicer), read from and saved to XLSX; columns inserted and
-  deleted across a table, tables without a header row, and pivot charts with a kind and field buttons that filter.
 - Right-to-left text (Arabic, Hebrew, Persian, Urdu) in every app with the Unicode Bidirectional Algorithm: paragraph direction, mirrored alignment, indents,
   lists and tables, cursor and arrows in visual order in RustyWriter; right-to-left sheets in RustyCalc and paragraphs in RustyImpress and RustyDraw; kept in DOCX, ODF, XLSX and PPTX, and searchable in PDF.
-- RustyCalc: insert sheets from another file, duplicated sheets keep their charts, images and notes, show or hide grid lines, headers and zeros,
-  value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
-- RustyCalc: data form (Data > Form) to see, type, add and delete the records of a list one at a time.
-- RustyCalc: manual calculation (F9, with a notice while results are pending) and circular references with iterations, kept in XLSX and ODS.
 - Charts write the numbers of an axis with the format of their cells, and have marks closer to those of Excel and LibreOffice.
-- RustyCalc: several sheets selected at once (Ctrl or Shift on their tabs): edits, formats, rows and columns go to all of them in one undo step, and they print
-  and export on their own.
-- RustyCalc: format part of the text of a cell (font, size, color, bold, italic, underline, strikethrough, superscript, subscript) while editing it,
-  in the cell or in the input line; kept in XLSX, ODS and HTML copy and paste, and by find and replace.
-- RustyDraw opens pictures (PNG, JPEG, GIF, BMP, WebP, TIFF and SVG, this one as shapes) as a new drawing of their proportions;
-  text boxes and shapes, also those of the library, are drawn with the mouse where they go.
-
-### RustyCalc
-- CSV files are edited as any other workbook: numbers, amounts, percentages, dates and times are values that sort, add up and take
-  formulas, formats, filters, pivot tables and charts; saving the CSV rewrites only what changed and says what a CSV does not keep.
-- RustyCalc: Tab and Enter go from one unlocked cell to the next in a protected sheet; the status bar adds up amounts and percentages
-  as such. RustyWriter: the footer dialog offers the page number. Find a Command also finds words of the same family.
-- Enter goes back to the column where the row was begun with Tab, and goes round the chosen range; columns widen when a format makes a number not fit.
-- A formula in a cell without a format takes that of the cells it uses (euros, percentages, dates); merged cells keep their borders when an ODS is opened again. A new chart does not cover the columns beside its data.
 
 ### RustyWriter
 - Esc, the Close button or a click on the page leave the header and go back to the text; a page break starts a new paragraph,
@@ -72,6 +46,33 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   or type over all of them.
 - Redaction: mark text and objects, by hand or every place that says something, and export a PDF made from a copy of the
   document without them, checked before it is written.
+- Exports EPUB 3 books (File > Export as EPUB, `--convert x.docx y.epub`); PDF export can make
+  fillable forms from the document's form fields and tagged, accessible PDFs (PDF/UA) with their structure.
+
+### RustyCalc
+- CSV files are edited as any other workbook: numbers, amounts, percentages, dates and times are values that sort, add up and take
+  formulas, formats, filters, pivot tables and charts; saving the CSV rewrites only what changed and says what a CSV does not keep.
+- Tab and Enter go from one unlocked cell to the next in a protected sheet; the status bar adds up amounts and percentages
+  as such. RustyWriter: the footer dialog offers the page number. Find a Command also finds words of the same family.
+- Enter goes back to the column where the row was begun with Tab, and goes round the chosen range; columns widen when a format makes a number not fit.
+- A formula in a cell without a format takes that of the cells it uses (euros, percentages, dates); merged cells keep their borders when an ODS is opened again. A new chart does not cover the columns beside its data.
+- Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
+  automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
+- The help and the argument names of every RustyCalc function in French, German, Italian, Portuguese (with its Brazilian
+  variants) and Catalan, unpacked only when shown.
+- Indian digit grouping (`12,34,567`): in the en-IN locale, and in any other with the formats `#,##,##0` and `[$-4009]`,
+  kept in XLSX and ODS.
+- Slicers of tables and pivot tables in RustyCalc (Data > Slicer), read from and saved to XLSX; columns inserted and
+  deleted across a table, tables without a header row, and pivot charts with a kind and field buttons that filter.
+- Insert sheets from another file, duplicated sheets keep their charts, images and notes, show or hide grid lines, headers and zeros,
+  value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
+- Data form (Data > Form) to see, type, add and delete the records of a list one at a time.
+- Manual calculation (F9, with a notice while results are pending) and circular references with iterations, kept in XLSX and ODS.
+- Several sheets selected at once (Ctrl or Shift on their tabs): edits, formats, rows and columns go to all of them in one undo step, and they print
+  and export on their own.
+- Format part of the text of a cell (font, size, color, bold, italic, underline, strikethrough, superscript, subscript) while editing it,
+  in the cell or in the input line; kept in XLSX, ODS and HTML copy and paste, and by find and replace.
+
 ### RustyImpress
 - Picture bullets, in PPTX and ODP; pictures that fill shapes keep in ODP and PPTX their size, corner, offset and transparency,
   or appear only once. Old PPT files bring numbered paragraphs, footers, ruler indents, transparency, shadows and textures.
@@ -96,12 +97,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   groups keep their place in ODG and ODP.
 - In front of or behind a chosen object, lines split and connected, position and size in the status bar, grid spacing,
   centimetres or inches, and dash-dot and long dashes drawn as they are.
+- Opens pictures (PNG, JPEG, GIF, BMP, WebP, TIFF and SVG, this one as shapes) as a new drawing of their proportions;
+  text boxes and shapes, also those of the library, are drawn with the mouse where they go.
 
 ### Performance
-- The program is 11 % smaller (33.0 to 29.3 MB) and its windows take 1 to 2 MB less memory, with the same
-  startup and speed: one JPEG decoder instead of three, the interface built for size in its own package
-  (`crates/rustyoffice` links it; build the binary with `cargo build -p rustyoffice`), and identical
-  functions folded.
+- With all of the above the program is 35 MB (33 MB in 0.3.0-alpha): one JPEG decoder instead of three, the interface
+  built for size in its own package (`crates/rustyoffice` links it; build the binary with `cargo build -p rustyoffice`),
+  and identical functions folded.
 - Long sheets take a fraction of the memory to export or print (600,000 rows: 128 MB instead of 590): pages are drawn while the file is written.
 - Large documents answer sooner: running totals, `COUNTIFS`, `SUMIFS` and `COUNTIF` with `<` or `>` over whole columns, conditional formats that
   count, typing at the end of a long text document, and the first change and every save of an ODF file.
@@ -113,7 +115,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - New documents and presentations are marked with your language, the one in Preferences or the system's. They were always marked as Spanish, so in RustyWriter every word written in another language was underlined as misspelt.
-- RustyImpress and RustyDraw in daily use: new slides follow the footer of the others, a slide expanded keeps the look of its letters, a format asked for
+- In RustyImpress and RustyDraw, new slides follow the footer of the others, a slide expanded keeps the look of its letters, a format asked for
   while typing notes goes to what comes next, copied shapes go into RustyWriter as they look and at their size, and the slide number and
   dimension lines are seen in LibreOffice too; templates are chosen with the arrows and Enter.
 - RustyImpress and RustyDraw: the lists of fonts, sizes and colours open; the drawing toolbar has the letter size and a » menu; pictures, tables and charts
@@ -126,7 +128,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Sheets of more than 3,000 pages are exported and printed whole, up to 20,000 pages, and `--pdf` now says when some are left out.
 - Closer to LibreOffice when opening and saving: date formats and today's date in templates, page breaks before tables, endnotes on their own page, hidden slides left out of the PDF, old presentation backgrounds, empty files, printed sheet columns, and grouped shapes from DOC files; `tools/fidelity.py --import` measures PDF import.
 - Damaged files that hung the program, closed it or took hundreds of MB: thousands of sheets, table columns or slides with the same name or content, a signature that declares a huge size, table ranges written backwards. Also turned text above 325 pt in RustyCalc.
-- Closer to LibreOffice still: placeholders are not printed, running headings, chart axes and titles, clauses numbered with their headings, room around tables, headers and repeated titles of printed sheets, and RTF lists; `tools/fidelity_samples` adds contracts, theses, leaflets, budgets and other everyday documents.
+- Closer to LibreOffice in print too: placeholders are not printed, running headings, chart axes and titles, clauses numbered with their headings, room around tables, headers and repeated titles of printed sheets, and RTF lists; `tools/fidelity_samples` adds contracts, theses, leaflets, budgets and other everyday documents.
 
 ## [0.3.0-alpha] - 2026-12-22
 
@@ -400,6 +402,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.4.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.0-alpha
 [0.3.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.3.0-alpha
 [0.2.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.2.0-alpha
 [0.1.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.1.0-alpha
