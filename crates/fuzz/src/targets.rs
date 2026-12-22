@@ -398,7 +398,7 @@ impl Target {
 }
 
 /// The home of who types: neither the settings nor the dictionaries, templates and recovery
-/// copies of whoever runs the fuzzer.
+/// copies of whoever runs the fuzzer, nor a way to their desktop.
 #[cfg(feature = "typing")]
 struct Home(std::path::PathBuf);
 #[cfg(feature = "typing")]
@@ -413,9 +413,15 @@ impl Home {
         for k in ["HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"] {
             std::env::set_var(k, &home);
         }
-        for k in ["DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS"] {
+        for k in ["DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY", "AT_SPI_BUS_ADDRESS"] {
             std::env::remove_var(k);
         }
+        // File pickers go through D-Bus, which without an address is looked for in the runtime
+        // folder; the windows already open listen there too.
+        std::env::set_var("XDG_RUNTIME_DIR", &home);
+        std::env::set_var("DBUS_SESSION_BUS_ADDRESS", format!("unix:path={}", home.join("no-bus").display()));
+        // Nor is there a browser, a mail program, LibreOffice, a printer or `curl` to be found.
+        std::env::set_var("PATH", home.join("no-programs"));
         Home(home)
     }
 }

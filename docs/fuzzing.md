@@ -59,7 +59,8 @@ cargo run --profile fuzz -p fuzz --features typing -j8 -- typing --seconds 600
 
 Its inputs are text, one step a line, and most are made from scratch instead of by mutation: one
 that fails can be read, cut by hand and given to `--replay`. It has a home folder of its own (in
-`/dev/shm`, removed at the end), no window and a clipboard in memory. A panic in any thread
+`/dev/shm`, removed at the end), no window, a clipboard in memory, no D-Bus (file pickers would open
+in the desktop through it) and an empty `PATH`, so it cannot open a browser, print or download. A panic in any thread
 counts, also one the app would live through. The interface language is part of the script.
 
 ## Mutators

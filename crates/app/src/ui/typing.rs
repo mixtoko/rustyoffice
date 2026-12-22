@@ -243,6 +243,10 @@ fn key(v: &str) -> Option<(Key, Mods)> {
     let name = v.trim_start_matches(['^', '+', '!']);
     let mods = &v[..v.len() - name.len()];
     let m = Mods { ctrl: mods.contains('^'), shift: mods.contains('+'), alt: mods.contains('!') };
+    // Nothing is printed, nor are files chosen: that is not of the document.
+    if m.ctrl && matches!(name.to_ascii_lowercase().as_str(), "o" | "p" | "s" | "g") {
+        return None;
+    }
     Some((
         match name {
             "Enter" => Key::Enter,
