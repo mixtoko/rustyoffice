@@ -139,12 +139,12 @@ pub fn thousands(n: u32) -> String {
     let s = n.to_string();
     let mut o = String::new();
     // As the locale groups thousands: a dot in Spanish, a comma in English, a space in French.
-    let sep = ::ooxml::regional::current().thousands;
+    let cv = ::ooxml::regional::current();
     for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
-            o.push(sep);
-        }
         o.push(c);
+        if cv.separates(s.len() - 1 - i) {
+            o.push(cv.thousands);
+        }
     }
     o
 }
@@ -431,6 +431,7 @@ mod tests {
             assert_eq!(thousands(999), "999");
         });
         assert_eq!(with_regional(Regional::FrFr, || thousands(1695)), "1\u{a0}695");
+        assert_eq!(with_regional(Regional::EnIn, || (thousands(100), thousands(1234567))), ("100".into(), "12,34,567".into()));
         assert_eq!(thousands(1695), "1.695");
     }
 }

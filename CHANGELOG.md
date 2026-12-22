@@ -12,6 +12,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Fontwork (WordArt) in RustyWriter, RustyImpress and RustyDraw: a gallery of styles, text bent along the 40 OOXML text warps with fill, outline, shadow and adjust handles, kept in PPTX, DOCX, ODP, ODG and ODT and exported to PDF as vectors.
 - Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
   automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
+- The help and the argument names of every RustyCalc function in French, German, Italian, Portuguese (with its Brazilian
+  variants) and Catalan, unpacked only when shown.
+- Indian digit grouping (`12,34,567`): in the en-IN locale, and in any other with the formats `#,##,##0` and `[$-4009]`,
+  kept in XLSX and ODS.
 - Slicers of tables and pivot tables in RustyCalc (Data > Slicer), read from and saved to XLSX; columns inserted and
   deleted across a table, tables without a header row, and pivot charts with a kind and field buttons that filter.
 - Right-to-left text (Arabic, Hebrew, Persian, Urdu) in every app with the Unicode Bidirectional Algorithm: paragraph direction, mirrored alignment, indents,
@@ -42,6 +46,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
 
 ### Fixed
+- Number formats with text among the digits (telephone numbers, `##\,##\,##0`) keep it when saving as ODS.
 - The packages bring the licences of the libraries inside the program (`THIRD-PARTY-LICENSES.txt`, written by `tools/third_party.py`).
 - Sheets of more than 3,000 pages are exported and printed whole, up to 20,000 pages, and `--pdf` now says when some are left out.
 - Closer to LibreOffice when opening and saving: date formats and today's date in templates, page breaks before tables, endnotes on their own page, hidden slides left out of the PDF, old presentation backgrounds, empty files, printed sheet columns, and grouped shapes from DOC files; `tools/fidelity.py --import` measures PDF import.
