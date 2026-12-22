@@ -137,6 +137,8 @@ pub(super) enum Control {
     Figure { prst: &'static str, side: f32 },
     /// A style of the Fontwork gallery.
     Fontwork(u8),
+    /// A table style, and what the table shows of it (`calc_tables`).
+    TableStyle(u8, u8),
     /// Sample of some letters with all their format.
     Sample(Box<super::letters::Letters>),
     /// Marks of the levels of a list: where each starts and its text does, and if it is the one chosen.
@@ -600,7 +602,7 @@ impl App {
             Control::List { rows, .. } => *rows as f32 * 22. + 4.,
             Control::Preview(m) => m.height,
             Control::Figure { side, .. } => *side,
-            Control::Fontwork(_) => 9. * 22. + 4.,
+            Control::Fontwork(_) | Control::TableStyle(..) => 9. * 22. + 4.,
             Control::Sample(_) => 64.,
             Control::Marks(v) => v.len() as f32 * 16. + 8.,
             Control::Lines { rows, .. } => *rows as f32 * LINE + 8.,
@@ -886,6 +888,10 @@ impl App {
             Control::Fontwork(k) => {
                 self.paint_fontwork_sample(o, k, [xx, yy, 300., 9. * 22. + 4.], t);
                 308.
+            }
+            Control::TableStyle(k, b) => {
+                self.paint_table_style(o, k, b, [xx, yy, 260., 9. * 22. + 4.], t);
+                268.
             }
             Control::Preview(m) => {
                 self.paint_preview(o, [xx, yy, m.width, m.height], &m, t);

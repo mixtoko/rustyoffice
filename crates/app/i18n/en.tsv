@@ -796,7 +796,7 @@ CUPS no está instalado	CUPS is not installed
 Carta	Letter
 Oficio	Legal
 error desconocido	unknown error
- (solo las primeras 3000 páginas)	 (only the first 3000 pages)
+ (solo las primeras 20000 páginas)	 (only the first 20000 pages)
  (predeterminada)	 (default)
 1 hoja de papel	1 sheet of paper
 {} hojas de papel	{} sheets of paper
@@ -3415,3 +3415,16 @@ Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros
 Un formulario XFA, que algunos programas muestran en lugar de las páginas	An XFA form, which some programs show instead of the pages
 Una firma anterior que no es válida	An earlier signature that is not valid
 {}; después se añadió algo al PDF	{}; something was added to the PDF afterwards
+# Calc tables
+Botón de filtro	Filter button
+Convertir en rango	Convert to range
+Crear tabla	Create table
+Datos de la tabla	Table data
+Diseño de tabla	Table design
+Diseño de tabla…	Table design…
+La tabla no puede pasar a otra hoja	The table cannot move to another sheet
+La tabla tiene encabezados	My table has headers
+Pon el cursor dentro de una tabla	Put the cursor inside a table
+Rango	Range
+Total de «{}»	Total of “{}”
+Gráfico dinámico	Pivot chart

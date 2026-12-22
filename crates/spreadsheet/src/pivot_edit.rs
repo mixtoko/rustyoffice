@@ -259,7 +259,7 @@ impl Editor {
             })
             .map_err(err)?;
             Arc::make_mut(&mut l.sheets[sheet]).pivots[k] = location;
-            Ok(())
+            s.follow_pivot(l, sheet, k)
         })
     }
     /// Changes the fields of a table already in place.
@@ -329,7 +329,7 @@ impl Editor {
             })
             .map_err(err)?;
             Arc::make_mut(&mut l.sheets[sheet]).pivots[k] = location;
-            Ok(())
+            s.follow_pivot(l, sheet, k)
         })
     }
     /// Collapses or expands the item in that cell.

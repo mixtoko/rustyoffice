@@ -857,3 +857,27 @@ la tabla de referencias cruzadas está rota	la taula de referències creuades es
 no hay tabla de referencias cruzadas	no hi ha taula de referències creuades
 un PDF cifrado no se puede firmar todavía	un PDF xifrat encara no es pot signar
 firmarlo cambiaría lo que cubren las firmas anteriores	signar-lo canviaria el que cobreixen les signatures anteriors
+# Calc tables
+Es la cabecera de una tabla: escribe un nombre de columna	És la capçalera d'una taula: escriu un nom de columna
+El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	El nom d'una taula comença per una lletra o «_» i només porta lletres, números, «_» i punts
+El nuevo rango tiene que tocar la tabla	El nou interval ha de tocar la taula
+En ese rango hay otra tabla, una tabla dinámica o celdas combinadas	En aquest interval hi ha una altra taula, una taula dinàmica o cel·les combinades
+Esa columna está fuera de la tabla	Aquesta columna és fora de la taula
+Esa columna no es de la tabla	Aquesta columna no és de la taula
+Esa tabla ya no existe	Aquesta taula ja no existeix
+Esas celdas ya son parte de una tabla	Aquestes cel·les ja formen part d'una taula
+Ese estilo de tabla no existe	Aquest estil de taula no existeix
+Ese filtro no se sabe aplicar a una tabla	Aquest filtre no es pot aplicar a una taula
+Hay otra columna con un filtro especial que aquí no se sabe aplicar	Hi ha una altra columna amb un filtre especial que aquí no es pot aplicar
+La fila de títulos de la tabla tiene que seguir en su sitio	La fila de títols de la taula ha de continuar al seu lloc
+La tabla necesita su fila de títulos y al menos una de datos	La taula necessita la fila de títols i almenys una de dades
+La tabla no cabe en la hoja	La taula no hi cap, al full
+La tabla no tiene botones de filtro	La taula no té botons de filtre
+No cabe una fila más en la hoja	No hi cap una fila més al full
+Un CSV no guarda tablas: guárdalo como Excel u ODS	Un CSV no desa taules: desa'l com a Excel o ODS
+Una tabla no puede estar encima de una tabla dinámica	Una taula no pot estar damunt d'una taula dinàmica
+Una tabla no puede tener celdas combinadas: sepáralas antes	Una taula no pot tenir cel·les combinades: separa-les abans
+Una tabla no puede tener fórmulas matriciales de varias celdas	Una taula no pot tenir fórmules matricials de diverses cel·les
+Ya hay una tabla o un nombre que se llama así	Ja hi ha una taula o un nom que es diu així
+La tabla dinámica no tiene ningún valor que dibujar	La taula dinàmica no té cap valor per dibuixar
+La tabla dinámica no tiene nombre	La taula dinàmica no té nom

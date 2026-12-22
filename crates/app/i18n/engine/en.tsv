@@ -858,3 +858,27 @@ la tabla de referencias cruzadas está rota	the cross-reference table is broken
 no hay tabla de referencias cruzadas	there is no cross-reference table
 un PDF cifrado no se puede firmar todavía	an encrypted PDF cannot be signed yet
 firmarlo cambiaría lo que cubren las firmas anteriores	signing it would change what the earlier signatures cover
+# Calc tables
+Es la cabecera de una tabla: escribe un nombre de columna	It is the header of a table: type a column name
+El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	A table name starts with a letter or “_” and only has letters, numbers, “_” and dots
+El nuevo rango tiene que tocar la tabla	The new range has to overlap the table
+En ese rango hay otra tabla, una tabla dinámica o celdas combinadas	That range has another table, a pivot table or merged cells
+Esa columna está fuera de la tabla	That column is outside the table
+Esa columna no es de la tabla	That column is not in the table
+Esa tabla ya no existe	That table no longer exists
+Esas celdas ya son parte de una tabla	Those cells are already part of a table
+Ese estilo de tabla no existe	That table style does not exist
+Ese filtro no se sabe aplicar a una tabla	That filter cannot be applied to a table
+Hay otra columna con un filtro especial que aquí no se sabe aplicar	Another column has a special filter that cannot be applied here
+La fila de títulos de la tabla tiene que seguir en su sitio	The header row of the table has to stay where it is
+La tabla necesita su fila de títulos y al menos una de datos	The table needs its header row and at least one data row
+La tabla no cabe en la hoja	The table does not fit in the sheet
+La tabla no tiene botones de filtro	The table has no filter buttons
+No cabe una fila más en la hoja	There is no room for another row in the sheet
+Un CSV no guarda tablas: guárdalo como Excel u ODS	A CSV file does not keep tables: save it as Excel or ODS
+Una tabla no puede estar encima de una tabla dinámica	A table cannot be on top of a pivot table
+Una tabla no puede tener celdas combinadas: sepáralas antes	A table cannot have merged cells: unmerge them first
+Una tabla no puede tener fórmulas matriciales de varias celdas	A table cannot have multi-cell array formulas
+Ya hay una tabla o un nombre que se llama así	There is already a table or a name with that name
+La tabla dinámica no tiene ningún valor que dibujar	The pivot table has no value to plot
+La tabla dinámica no tiene nombre	The pivot table has no name

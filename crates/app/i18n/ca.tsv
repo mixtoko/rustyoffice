@@ -794,7 +794,7 @@ CUPS no está instalado	CUPS no està instal·lat
 Carta	Carta
 Oficio	Legal
 error desconocido	error desconegut
- (solo las primeras 3000 páginas)	 (només les primeres 3000 pàgines)
+ (solo las primeras 20000 páginas)	 (només les primeres 20000 pàgines)
  (predeterminada)	 (predeterminada)
 1 hoja de papel	1 full de paper
 {} hojas de papel	{} fulls de paper
@@ -3415,3 +3415,16 @@ Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros
 Un formulario XFA, que algunos programas muestran en lugar de las páginas	Un formulari XFA, que alguns programes mostren en lloc de les pàgines
 Una firma anterior que no es válida	Una signatura anterior que no és vàlida
 {}; después se añadió algo al PDF	{}; després s'hi va afegir alguna cosa al PDF
+# Calc tables
+Botón de filtro	Botó de filtre
+Convertir en rango	Converteix en interval
+Crear tabla	Crea una taula
+Datos de la tabla	Dades de la taula
+Diseño de tabla	Disseny de taula
+Diseño de tabla…	Disseny de taula…
+La tabla no puede pasar a otra hoja	La taula no pot passar a un altre full
+La tabla tiene encabezados	La taula té capçaleres
+Pon el cursor dentro de una tabla	Posa el cursor dins d'una taula
+Rango	Interval
+Total de «{}»	Total de «{}»
+Gráfico dinámico	Gràfic dinàmic

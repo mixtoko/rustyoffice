@@ -414,6 +414,9 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
         app.export(output.clone());
         requested = true;
     }
+    if let Some(n) = app.export_was_cut() {
+        eprintln!("{n}");
+    }
     app.result()
 }
 

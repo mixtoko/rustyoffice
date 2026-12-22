@@ -71,7 +71,7 @@ fn formulas_in_each_locale() {
         "XLOOKUP(1,'Hoja, 1'!A:A,{1,2.5;3,4})",
         "AND(TRUE,FALSE)+STDEV.S(A1:A3)",
         "LET(x,5,x+1)",
-        "Tabla1[[#This Row],[Coste, €]]*2",
+        "Tabla1[@[Coste, €]]*2",
         "SUMIFS(C:C,A:A,\">=1.5\",B:B,\"x\")",
     ];
     let es_name = [
@@ -80,7 +80,7 @@ fn formulas_in_each_locale() {
         "BUSCARX(1;'Hoja, 1'!A:A;{1\\2,5;3\\4})",
         "Y(VERDADERO;FALSO)+DESVEST.M(A1:A3)",
         "LET(x;5;x+1)",
-        "Tabla1[[#This Row],[Coste, €]]*2",
+        "Tabla1[@[Coste, €]]*2",
         "SUMAR.SI.CONJUNTO(C:C;A:A;\">=1.5\";B:B;\"x\")",
     ];
     for ((c, en), es) in canonical.iter().zip(english).zip(es_name) {

@@ -108,8 +108,15 @@ pub fn forget(p: &Path) {
 mod tests {
     use super::*;
 
+    /// The kept translation is one for the whole program: tests that use it go one at a time.
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+        ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     #[test]
     fn closing_the_tab_stops_the_conversion() {
+        let _one = one_at_a_time();
         let d = testdir::TempDir::new("pdf-cancel");
         std::fs::create_dir_all(&d).unwrap();
         let p = d.join("c.pdf");
@@ -124,6 +131,7 @@ mod tests {
 
     #[test]
     fn a_pdf_opens_as_a_drawing_and_is_never_overwritten() {
+        let _one = one_at_a_time();
         let d = testdir::TempDir::new("pdf-open");
         std::fs::create_dir_all(&d).unwrap();
         let p = d.join("a.pdf");

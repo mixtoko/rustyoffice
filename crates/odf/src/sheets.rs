@@ -19,6 +19,7 @@ mod data_bars;
 mod sparklines;
 mod data_tables;
 mod scenarios;
+mod tables;
 pub(crate) mod numbers;
 #[cfg(test)]
 mod tests;

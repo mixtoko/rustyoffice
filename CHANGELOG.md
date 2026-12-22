@@ -12,6 +12,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - PDF signatures (PAdES): signed PDFs are checked when RustyDraw opens them, and any document can be exported as a
   signed PDF (File > Export as Signed PDF…) or an existing PDF signed again in an incremental update.
 - Fontwork (WordArt) in RustyWriter, RustyImpress and RustyDraw: a gallery of styles, text bent along the 40 OOXML text warps with fill, outline, shadow and adjust handles, kept in PPTX, DOCX, ODP, ODG and ODT and exported to PDF as vectors.
+- Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
+  automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
 
 ### RustyDraw
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as
@@ -23,6 +25,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   (`crates/rustyoffice` links it; build the binary with `cargo build -p rustyoffice`), and identical
   functions folded.
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
+
+### Fixed
+- Sheets of more than 3,000 pages are exported and printed whole, up to 20,000 pages, and `--pdf` now says when some are left out.
+- Closer to LibreOffice when opening and saving: date formats and today's date in templates, page breaks before tables, endnotes on their own page, hidden slides left out of the PDF, old presentation backgrounds, empty files, printed sheet columns, and grouped shapes from DOC files; `tools/fidelity.py --import` measures PDF import.
 
 ## [0.3.0-alpha] - 2026-12-22
 

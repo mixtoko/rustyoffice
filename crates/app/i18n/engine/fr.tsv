@@ -857,3 +857,27 @@ la tabla de referencias cruzadas está rota	la table de références croisées e
 no hay tabla de referencias cruzadas	il n'y a pas de table de références croisées
 un PDF cifrado no se puede firmar todavía	un PDF chiffré ne peut pas encore être signé
 firmarlo cambiaría lo que cubren las firmas anteriores	le signer modifierait ce que couvrent les signatures précédentes
+# Calc tables
+Es la cabecera de una tabla: escribe un nombre de columna	C'est l'en-tête d'un tableau : saisissez un nom de colonne
+El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Le nom d'un tableau commence par une lettre ou « _ » et ne contient que des lettres, des chiffres, « _ » et des points
+El nuevo rango tiene que tocar la tabla	La nouvelle plage doit chevaucher le tableau
+En ese rango hay otra tabla, una tabla dinámica o celdas combinadas	Cette plage contient un autre tableau, un tableau croisé dynamique ou des cellules fusionnées
+Esa columna está fuera de la tabla	Cette colonne est en dehors du tableau
+Esa columna no es de la tabla	Cette colonne ne fait pas partie du tableau
+Esa tabla ya no existe	Ce tableau n'existe plus
+Esas celdas ya son parte de una tabla	Ces cellules font déjà partie d'un tableau
+Ese estilo de tabla no existe	Ce style de tableau n'existe pas
+Ese filtro no se sabe aplicar a una tabla	Ce filtre ne peut pas être appliqué à un tableau
+Hay otra columna con un filtro especial que aquí no se sabe aplicar	Une autre colonne a un filtre spécial qui ne peut pas être appliqué ici
+La fila de títulos de la tabla tiene que seguir en su sitio	La ligne d'en-tête du tableau doit rester à sa place
+La tabla necesita su fila de títulos y al menos una de datos	Le tableau a besoin de sa ligne d'en-tête et d'au moins une ligne de données
+La tabla no cabe en la hoja	Le tableau ne tient pas dans la feuille
+La tabla no tiene botones de filtro	Le tableau n'a pas de boutons de filtre
+No cabe una fila más en la hoja	Il n'y a pas de place pour une ligne de plus dans la feuille
+Un CSV no guarda tablas: guárdalo como Excel u ODS	Un CSV ne conserve pas les tableaux : enregistrez-le au format Excel ou ODS
+Una tabla no puede estar encima de una tabla dinámica	Un tableau ne peut pas recouvrir un tableau croisé dynamique
+Una tabla no puede tener celdas combinadas: sepáralas antes	Un tableau ne peut pas contenir de cellules fusionnées : annulez la fusion d'abord
+Una tabla no puede tener fórmulas matriciales de varias celdas	Un tableau ne peut pas contenir de formules matricielles sur plusieurs cellules
+Ya hay una tabla o un nombre que se llama así	Il existe déjà un tableau ou un nom portant ce nom
+La tabla dinámica no tiene ningún valor que dibujar	Le tableau croisé dynamique n'a aucune valeur à représenter
+La tabla dinámica no tiene nombre	Le tableau croisé dynamique n'a pas de nom

@@ -1516,6 +1516,7 @@ impl Document {
         let shrink_spaces = setting("compatibilityMode").is_some_and(|m| m >= 15) && setting("shrinkJustifiedSpaces") != Some(0);
         let mut d = Document {
             shrink_spaces,
+            endnotes_apart: setting("endnotesApart") == Some(1),
             note_gap,
             note_rules,
             note_place,

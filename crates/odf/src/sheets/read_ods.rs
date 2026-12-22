@@ -280,6 +280,8 @@ struct Sheet {
     default_height: Option<f64>,
     filter: Option<(u32, u32, u32, u32, String)>,
     filtered: bool,
+    /// Named database ranges, which are Excel tables: their `table` part without its id.
+    tables: Vec<String>,
     /// First row of each run of equal rows, its top and the height of each one (in points), to
     /// anchor what floats.
     heights: Vec<(u32, f64, f64)>,
@@ -2008,6 +2010,11 @@ impl Ods {
 
 // Images already read go separately so the earlier fields are not touched.
 impl Ods {
+    /// Texts of a row of a sheet already read, for the names of the columns of a table.
+    fn header_texts(&self, h: usize, f: u32, c0: u32, c1: u32) -> Vec<String> {
+        let shared = |i: u32| self.sst.mapping.iter().find(|x| *x.1 == i).map(|x| x.0.clone()).filter(|k| !k.starts_with('\0'));
+        super::tables::row_texts(&self.sheets[h].data, f, c0, c1.min(c0 + 16_383), &shared)
+    }
     #[allow(clippy::too_many_lines)]
     fn finalize(mut self) -> ConvResult {
         if self.sheets.is_empty() {
@@ -2020,13 +2027,23 @@ impl Ods {
         for b in std::mem::take(&mut self.bases) {
             let Some(r) = b.attr("target-range-address").and_then(|d| formulas::read_ref_odf(d).ok()) else { continue };
             let buttons = b.attr("display-filter-buttons") == Some("true");
-            if !buttons {
+            let footer = b.attr("contains-footer") == Some("true");
+            let named = b.attr("name").is_some_and(|n| super::tables::valid_name(n) && !n.starts_with("__Anonymous") && !n.starts_with("Excel_BuiltIn"));
+            if !buttons && !(named && footer) {
                 continue;
             }
             let Some(h) = r.sheet.as_ref().and_then(|n| self.sheets.iter().position(|h| &h.name == n)) else { continue };
             let (Some((c0, _)), Some((f0, _))) = (r.a.col, r.a.row) else { continue };
             let p = r.b.unwrap_or(r.a);
             let (Some((c1, _)), Some((f1, _))) = (p.col, p.row) else { continue };
+            if named && self.sheets[h].tables.len() < 1000 {
+                let criteria = b.child("filter").map(|f| filter_xml(f, &mut |c| self.x.filter_dxf(c))).unwrap_or_default();
+                let header = b.attr("contains-header") != Some("false");
+                let names = if header { self.header_texts(h, f0, c0, c1) } else { vec![] };
+                let t = super::tables::part(b.attr("name").unwrap_or_default(), (f0, c0, f1, c1), header, footer, buttons.then_some(criteria.as_str()), &names);
+                self.sheets[h].tables.push(t);
+                continue;
+            }
             if self.sheets[h].filter.is_some() {
                 continue;
             }
@@ -2058,6 +2075,7 @@ impl Ods {
         let mut names_xml = String::new();
         let pivots = self.pivot_parts();
         let mut drawings = 0;
+        let mut tables = 0;
         let mut notes = 0;
         let mut charts = 0;
         let sheets = std::mem::take(&mut self.sheets);
@@ -2177,6 +2195,18 @@ impl Ods {
                 kinds.push_str(&format!("<Override PartName=\"/xl/pivotTables/pivotTable{n}.xml\" ContentType=\"{T}.spreadsheetml.pivotTable+xml\"/>"));
                 set(&mut z, &format!("xl/pivotTables/pivotTable{n}.xml"), table.as_bytes(), true)?;
                 set(&mut z, &format!("xl/pivotTables/_rels/pivotTable{n}.xml.rels"), format!("{X}<Relationships xmlns=\"{P}\"><Relationship Id=\"rId1\" Type=\"{R}/pivotCacheDefinition\" Target=\"../pivotCache/pivotCacheDefinition{}.xml\"/></Relationships>", cache + 1).as_bytes(), true)?;
+            }
+            if !h.tables.is_empty() {
+                extra.push_str(&format!("<tableParts count=\"{}\">", h.tables.len()));
+                for t in std::mem::take(&mut h.tables) {
+                    tables += 1;
+                    nrel += 1;
+                    rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/table\" Target=\"../tables/table{tables}.xml\"/>"));
+                    kinds.push_str(&format!("<Override PartName=\"/xl/tables/table{tables}.xml\" ContentType=\"{T}.spreadsheetml.table+xml\"/>"));
+                    set(&mut z, &format!("xl/tables/table{tables}.xml"), format!("{X}<table xmlns=\"{M}\" id=\"{tables}\"{t}").as_bytes(), true)?;
+                    extra.push_str(&format!("<tablePart xmlns:r=\"{R}\" r:id=\"rId{nrel}\"/>"));
+                }
+                extra.push_str("</tableParts>");
             }
             // `sheetData` in the middle, without copying it.
             xml.push_str("<sheetData>");

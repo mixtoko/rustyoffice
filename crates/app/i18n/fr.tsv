@@ -794,7 +794,7 @@ CUPS no está instalado	CUPS n'est pas installé
 Carta	Lettre
 Oficio	Légal
 error desconocido	erreur inconnue
- (solo las primeras 3000 páginas)	 (seulement les 3000 premières pages)
+ (solo las primeras 20000 páginas)	 (seulement les 20000 premières pages)
  (predeterminada)	 (par défaut)
 1 hoja de papel	1 feuille de papier
 {} hojas de papel	{} feuilles de papier
@@ -3415,3 +3415,16 @@ Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros
 Un formulario XFA, que algunos programas muestran en lugar de las páginas	Un formulaire XFA, que certains programmes affichent à la place des pages
 Una firma anterior que no es válida	Une signature antérieure qui n'est pas valable
 {}; después se añadió algo al PDF	{} ; quelque chose a été ajouté au PDF ensuite
+# Calc tables
+Botón de filtro	Bouton de filtre
+Convertir en rango	Convertir en plage
+Crear tabla	Créer un tableau
+Datos de la tabla	Données du tableau
+Diseño de tabla	Création de tableau
+Diseño de tabla…	Création de tableau…
+La tabla no puede pasar a otra hoja	Le tableau ne peut pas passer sur une autre feuille
+La tabla tiene encabezados	Mon tableau comporte des en-têtes
+Pon el cursor dentro de una tabla	Placez le curseur dans un tableau
+Rango	Plage
+Total de «{}»	Total de « {} »
+Gráfico dinámico	Graphique croisé dynamique

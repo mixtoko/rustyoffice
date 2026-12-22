@@ -30,6 +30,66 @@ impl Pool {
         self.keys.insert(key, n.clone());
         n
     }
+    /// The ODF date or time style of Word's picture (`MMMM d, yyyy`).
+    fn data(&mut self, picture: &str, time: bool) -> String {
+        let key = format!("data|{time}|{picture}");
+        if let Some(n) = self.keys.get(&key) {
+            return n.clone();
+        }
+        let mut body = String::new();
+        let text = |b: &mut String, t: &str| {
+            let _ = write!(b, "<number:text>{}</number:text>", xml_escape(t));
+        };
+        let c: Vec<char> = picture.chars().collect();
+        let mut i = 0;
+        while i < c.len() {
+            let mut j = i + 1;
+            while j < c.len() && c[j] == c[i] {
+                j += 1;
+            }
+            let (n, long) = (j - i, j - i >= 2);
+            let style = if long { " number:style=\"long\"" } else { "" };
+            match c[i] {
+                'd' if n >= 3 => {
+                    let _ = write!(body, "<number:day-of-week{}/>", if n >= 4 { " number:style=\"long\"" } else { "" });
+                }
+                'd' => { let _ = write!(body, "<number:day{style}/>"); }
+                'M' if n >= 3 => {
+                    let _ = write!(body, "<number:month number:textual=\"true\"{}/>", if n >= 4 { " number:style=\"long\"" } else { "" });
+                }
+                'M' => { let _ = write!(body, "<number:month{style}/>"); }
+                'y' => {
+                    let _ = write!(body, "<number:year{}/>", if n >= 3 { " number:style=\"long\"" } else { "" });
+                }
+                'H' | 'h' => { let _ = write!(body, "<number:hours{style}/>"); }
+                'm' => { let _ = write!(body, "<number:minutes{style}/>"); }
+                's' => { let _ = write!(body, "<number:seconds{style}/>"); }
+                'A' | 'a' if c[i..].iter().take(5).collect::<String>().eq_ignore_ascii_case("am/pm") => {
+                    body.push_str("<number:am-pm/>");
+                    j = i + 5;
+                }
+                '\'' => {
+                    let end = c[i + 1..].iter().position(|&x| x == '\'').map_or(c.len(), |k| i + 1 + k);
+                    text(&mut body, &c[i + 1..end].iter().collect::<String>());
+                    j = (end + 1).min(c.len());
+                }
+                _ => {
+                    // Everything up to the next part of the date is one piece of text.
+                    while j < c.len() && !"dMyHhmsAa'".contains(c[j]) {
+                        j += 1;
+                    }
+                    text(&mut body, &c[i..j].iter().collect::<String>());
+                }
+            }
+            i = j;
+        }
+        self.n += 1;
+        let n = format!("N{}", self.n);
+        let e = if time { "number:time-style" } else { "number:date-style" };
+        let _ = write!(self.xml, "<{e} style:name=\"{n}\">{body}</{e}>");
+        self.keys.insert(key, n.clone());
+        n
+    }
 }
 
 struct OdtWriter<'a> {
@@ -91,7 +151,7 @@ fn settings(d: &Doc) -> String {
     if !d.rules.is_empty() {
         d.rules.iter().for_each(|(k, v)| put(k, *v));
     } else {
-        super::model::RULES.iter().for_each(|r| put(r.0, if d.add_spacing { r.2 } else { r.1 }));
+        super::model::RULES.iter().for_each(|r| put(r.0, if r.0 == "ContinuousEndnotes" && d.endnotes_apart { false } else if d.add_spacing { r.2 } else { r.1 }));
     }
     o
 }
@@ -1010,8 +1070,13 @@ impl OdtWriter<'_> {
                         }
                         Field::Page => ("text:page-number", " text:select-page=\"current\""),
                         Field::Pages => ("text:page-count", ""),
-                        Field::Date => ("text:date", ""),
-                        Field::Hour => ("text:time", ""),
+                        Field::Date(Some(p)) | Field::Hour(Some(p)) => {
+                            let time = matches!(field, Field::Hour(_));
+                            seq = format!(" style:data-style-name=\"{}\"", self.pool().data(p, time));
+                            (if time { "text:time" } else { "text:date" }, seq.as_str())
+                        }
+                        Field::Date(None) => ("text:date", ""),
+                        Field::Hour(None) => ("text:time", ""),
                         Field::Title => ("text:title", ""),
                         Field::Subject => ("text:subject", ""),
                         Field::Author => ("text:initial-creator", ""),
@@ -1365,7 +1430,10 @@ impl OdtWriter<'_> {
         if let Some(f) = &t.background {
             let _ = write!(props, " fo:background-color=\"#{f}\"");
         }
-        if self.brk.take() == Some(Break::Page) {
+        // A break in the first paragraph of the table (as Word has it) is the table's.
+        let first = t.rows.first().and_then(|f| f.cells.first()).and_then(|c| c.blocks.first());
+        let inside = matches!(first, Some(Block::P(p)) if p.pp.page_break_before == Some(true));
+        if self.brk.take() == Some(Break::Page) || inside {
             props.push_str(" fo:break-before=\"page\"");
         }
         let master_page = self.master_page.take();

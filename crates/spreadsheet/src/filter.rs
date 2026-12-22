@@ -227,11 +227,12 @@ pub struct Choice {
 impl crate::Sheet {
     /// Row hidden by the filter, not by hand.
     pub fn filtered(&self, f: u32) -> bool {
-        self.filter.as_ref().is_some_and(|g| !g.criteria.is_empty() && f > g.range.f0 && f <= g.range.f1) && self.height.size(f) == 0.
+        let on = |g: &Filter| !g.criteria.is_empty() && f > g.range.f0 && f <= g.range.f1;
+        (self.filter.as_ref().is_some_and(on) || self.tables.iter().any(|t| t.filter.as_ref().is_some_and(on))) && self.height.size(f) == 0.
     }
     pub fn has_filtered(&self, f0: u32, f1: u32) -> bool {
-        let Some(g) = self.filter.as_ref().filter(|g| !g.criteria.is_empty()) else { return false };
-        (f0.max(g.range.f0)..=f1.min(g.range.f1)).any(|f| self.filtered(f))
+        let tables = self.tables.iter().filter_map(|t| t.filter.as_ref());
+        self.filter.iter().chain(tables).filter(|g| !g.criteria.is_empty()).any(|g| (f0.max(g.range.f0)..=f1.min(g.range.f1)).any(|f| self.filtered(f)))
     }
 }
 impl Workbook {
@@ -240,7 +241,13 @@ impl Workbook {
     }
     /// Values of a filter column that the other columns let through, sorted. And whether some are missing for being too many.
     pub fn filter_options(&self, h: &Sheet, col: u32) -> (Vec<Choice>, bool) {
-        let Some(g) = &h.filter else { return (vec![], false) };
+        match &h.filter {
+            Some(g) => self.options_of(h, g, col),
+            None => (vec![], false),
+        }
+    }
+    /// The same for any filter of the sheet.
+    pub(crate) fn options_of(&self, h: &Sheet, g: &Filter, col: u32) -> (Vec<Choice>, bool) {
         let other_ones = self.tests(h, g, Some(col));
         let own = match g.criteria.get(&col) {
             Some(Criterion::Values(v)) => Some(v),
@@ -313,6 +320,10 @@ impl Workbook {
     }
     /// Last filtered row: also whatever is added later right below.
     fn filter_end(&self, h: &Sheet, g: &Filter) -> u32 {
+        if h.tables.iter().any(|t| t.filter.as_ref().is_some_and(|x| x.range == g.range)) {
+            // A table knows where it ends.
+            return g.range.f1;
+        }
         let mut f = g.range.f1.min(h.used.0.saturating_sub(1)).max(g.range.f0);
         if f == g.range.f1 {
             while f + 1 < h.used.0 && h.row(f + 1).iter().any(|c| c.kind != crate::Kind::Blank && c.col as u32 >= g.range.c0 && c.col as u32 <= g.range.c1) {
@@ -320,6 +331,16 @@ impl Workbook {
             }
         }
         f
+    }
+}
+
+impl Workbook {
+    /// The rows of `r` under its header, and which of them `g` lets through.
+    pub(crate) fn shown_rows(&self, i: usize, g: Option<&Filter>, r: Range) -> (u32, u32, Vec<bool>) {
+        let h = &self.sheets[i];
+        let (a, b) = (r.f0 + 1, r.f1.min(h.used.0.max(r.f0 + 1)));
+        let tests = g.map(|g| self.tests(h, g, None)).unwrap_or_default();
+        (a, b, (a..=b).map(|f| self.passes(h, f, &tests)).collect())
     }
 }
 
@@ -393,15 +414,17 @@ impl Editor {
         })
     }
     fn apply_filter(&mut self, l: &mut Workbook, i: usize, new: Option<Filter>, r: Range) {
-        let h = &l.sheets[i];
-        let (a, b) = (r.f0 + 1, r.f1.min(h.used.0.max(r.f0 + 1)));
-        let tests = new.as_ref().map(|g| l.tests(h, g, None)).unwrap_or_default();
-        let show: Vec<bool> = (a..=b).map(|f| l.passes(h, f, &tests)).collect();
-        drop(tests);
+        let (a, b, show) = l.shown_rows(i, new.as_ref(), r);
         self.set_shown(l, i, new, (a, b), &|f| show[(f - a) as usize]);
     }
     /// Hides and shows the rows from `a` to `b`, and leaves `new` as the filter of the sheet.
     pub(crate) fn set_shown(&mut self, l: &mut Workbook, i: usize, new: Option<Filter>, (a, b): (u32, u32), show: &dyn Fn(u32) -> bool) {
+        Arc::make_mut(&mut l.sheets[i]).filter = new;
+        self.k[i].filter = true;
+        self.shown_or_hidden(l, i, (a, b), show);
+    }
+    /// Hides and shows the rows from `a` to `b`.
+    pub(crate) fn shown_or_hidden(&mut self, l: &mut Workbook, i: usize, (a, b): (u32, u32), show: &dyn Fn(u32) -> bool) {
         let h = &l.sheets[i];
         let mut heights: Vec<(u32, u32, f32)> = vec![];
         for (x, y, t) in h.height.list() {
@@ -430,8 +453,7 @@ impl Editor {
         heights.retain(|t| t.0 < t.1);
         let height = Axis::new(h.height.default, heights);
         let h = Arc::make_mut(&mut l.sheets[i]);
-        (h.height, h.previous_heights, h.filter) = (height, previous, new);
-        self.k[i].filter = true;
+        (h.height, h.previous_heights) = (height, previous);
         for (f, t) in changing {
             self.k[i].rows.entry(f).or_default().0 = Some((t, h.fixed_heights.binary_search(&f).is_ok()));
         }

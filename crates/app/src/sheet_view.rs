@@ -6,8 +6,7 @@ use crate::text::{compose, Run};
 use crate::{inside, Rect, Theme};
 use render::{frame, Fonts, Canvas, Command, Dash, Painter};
 use spreadsheet::styles::{HAlign, VAlign, Side, Stroke};
-use spreadsheet::{letters, Anchor, Cell, Content, Axis, Sheet, TableStyleIntensity, Workbook, Point, Range, Kind, MAX_COLS, MAX_ROWS};
-use ooxml::theme::mix;
+use spreadsheet::{letters, Anchor, Cell, Content, Axis, Sheet, Workbook, Point, Range, Kind, MAX_COLS, MAX_ROWS};
 use std::sync::Arc;
 
 mod decorations;
@@ -271,6 +270,10 @@ impl SheetView {
             return Some((*i, true));
         }
         self.bboxes.iter().rev().find(|c| inside(c.0, x, y)).map(|c| (c.1, false))
+    }
+    /// Where object `i` is on screen, if it is in view.
+    pub fn object_box(&self, i: usize) -> Option<Rect> {
+        self.bboxes.iter().find(|c| c.1 == i).map(|c| c.0)
     }
     /// While dragging: where it would land, on screen and in sheet pixels.
     pub fn drag_object(&self, i: usize, size: bool, d: (f32, f32)) -> Option<(Rect, [f64; 4])> {
@@ -579,7 +582,7 @@ impl SheetView {
                 .as_ref()
                 .and_then(|e| e.dxf.fill)
                 .or(l.styles.style(h.style(fi, c)).fill)
-                .or_else(|| table(h, fi, c).and_then(|t| t.background));
+                .or_else(|| table(&l, h, fi, c).and_then(|t| t.fill));
             if let Some(color) = color.or(force.then_some(0xFFFFFF)) {
                 o.push(Command::Rect { x: b[0] - px, y: b[1] - px, w: b[2] + px, h: b[3] + px, color });
             }
@@ -649,7 +652,7 @@ impl SheetView {
                 let e = l.styles.style(h.style(*fi, *c));
                 let ef = effect(*fi, *c).and_then(|e| e.dxf.border);
                 let b = ef.as_ref().unwrap_or_else(|| l.styles.border(e));
-                let tb = table(h, *fi, *c).filter(|t| t.lines.is_some());
+                let tb = table(&l, h, *fi, *c).filter(|t| t.borders.iter().any(Option::is_some));
                 if tb.is_none() && b.left.is_none() && b.right.is_none() && b.up.is_none() && b.bottom.is_none() && b.diag.is_none() {
                     continue;
                 }
@@ -657,9 +660,13 @@ impl SheetView {
                 let m = if comb.is_empty() { None } else { in_merge(*fi, *c) };
                 let border = |k: bool| m.is_none() || k;
                 let (x, x2, y, y2) = (x - px / 2., x2 - px / 2., y - px / 2., y2 - px / 2.);
-                if let Some(c) = tb.and_then(|t| t.lines) {
-                    stroke(o, &Some((Stroke::Thin, c)), (x, y), (x2, y), px);
-                    stroke(o, &Some((Stroke::Thin, c)), (x, y2), (x2, y2), px);
+                if let Some(t) = tb {
+                    let [left, right, up, down] = t.borders;
+                    for (side, own, a, z) in [(left, &b.left, (x, y), (x, y2)), (right, &b.right, (x2, y), (x2, y2)), (up, &b.up, (x, y), (x2, y)), (down, &b.bottom, (x, y2), (x2, y2))] {
+                        if own.is_none() && side.is_some() {
+                            stroke(o, &side, a, z, px);
+                        }
+                    }
                 }
                 if border(m.is_some_and(|m| m.c0 == *c)) {
                     stroke(o, &b.left, (x, y), (x, y2), px);
@@ -722,7 +729,8 @@ impl SheetView {
             let (x, y, k) = (b[0] + b[2] - px, b[1], (7. * z).min(b[2]).min(b[3]));
             o.push(Command::Polygon { points: vec![(x - k, y), (x, y), (x, y + k)], color: 0xE02B20 });
         }
-        if let Some(g) = h.filter.as_ref().filter(|g| g.range.f0 >= vis.f0 && g.range.f0 <= vis.f1) {
+        let tables = h.tables.iter().enumerate().filter_map(|(k, t)| t.filter.as_ref().map(|g| ((k as u32 + 1) << 16, g)));
+        for (tag, g) in h.filter.iter().map(|g| (0, g)).chain(tables).filter(|(_, g)| g.range.f0 >= vis.f0 && g.range.f0 <= vis.f1) {
             for c in g.range.c0.max(vis.c0)..=g.range.c1.min(vis.c1) {
                 let b = bbox(&in_merge(g.range.f0, c).unwrap_or(Range::single(g.range.f0, c)));
                 let k = (16. * z.max(0.8)).min(b[3] - 2.).min(b[2] - 2.);
@@ -739,7 +747,7 @@ impl SheetView {
                 o.push(Command::Polygon { points, color: if active { 0xFFFFFF } else { 0x4B5058 } });
                 let [cx, cy, cw, ch] = self.body();
                 if q[0] >= cx && q[1] >= cy && q[0] + k <= cx + cw && q[1] + k <= cy + ch {
-                    self.buttons.push((q, c));
+                    self.buttons.push((q, c | tag));
                 }
             }
         }
@@ -796,8 +804,8 @@ impl SheetView {
             return;
         }
         let dxf = ef.map(|e| e.dxf);
-        let tab = table(h, fi, c.col as u32);
-        let color = tc.formatted.color.or(dxf.as_ref().and_then(|d| d.color)).or(fu.color.filter(|c| *c != 0 || tab.is_none())).or(tab.as_ref().and_then(|t| t.letter)).unwrap_or(0);
+        let tab = table(l, h, fi, c.col as u32);
+        let color = tc.formatted.color.or(dxf.as_ref().and_then(|d| d.color)).or(fu.color.filter(|c| *c != 0 || tab.is_none())).or(tab.as_ref().and_then(|t| t.color)).unwrap_or(0);
         let pt = |p: f32| p * 96. / 72. * z;
         let bold = dxf.as_ref().and_then(|d| d.bold).unwrap_or(fu.bold || tab.is_some_and(|t| t.bold));
         let italic = dxf.as_ref().and_then(|d| d.italic).unwrap_or(fu.italic);
@@ -1354,38 +1362,11 @@ fn stroke(o: &mut Vec<Command>, l: &Side, a: (f32, f32), b: (f32, f32), px: f32)
     }
 }
 
-struct TableLook {
-    background: Option<u32>,
-    letter: Option<u32>,
-    bold: bool,
-    lines: Option<u32>,
-}
-/// Approximate look of the built-in table styles.
-fn table(h: &Sheet, f: u32, c: u32) -> Option<TableLook> {
+/// How a cell of a table looks with the table's style.
+fn table(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<spreadsheet::table_styles::Look> {
+    if h.tables.is_empty() {
+        return None;
+    }
     let t = h.tables.iter().find(|t| t.range.contains(f, c))?;
-    let (i, color) = t.style?;
-    let header = t.header && f == t.range.f0;
-    let tot = t.totals && f == t.range.f1;
-    let band = t.banded_rows && !header && !tot && (f - t.range.f0 - t.header as u32) % 2 == 0;
-    let light = |k| Some(mix(color, 0xFFFFFF, k));
-    Some(match i {
-        TableStyleIntensity::Light => TableLook {
-            background: band.then(|| light(0.8)).flatten(),
-            letter: None,
-            bold: header || tot,
-            lines: (header || tot).then_some(color),
-        },
-        TableStyleIntensity::Media => TableLook {
-            background: if header { Some(color) } else if band { light(0.8) } else { None },
-            letter: header.then_some(0xFFFFFF),
-            bold: header || tot,
-            lines: light(0.6),
-        },
-        TableStyleIntensity::Dark => TableLook {
-            background: if header { Some(mix(color, 0, 0.6)) } else if band { Some(mix(color, 0, 0.25)) } else { Some(color) },
-            letter: Some(0xFFFFFF),
-            bold: header || tot,
-            lines: None,
-        },
-    })
+    spreadsheet::table_styles::look(t, &l.styles.theme, f, c)
 }

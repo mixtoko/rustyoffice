@@ -344,12 +344,14 @@ impl SlidesView {
     pub(super) fn title(&mut self, i: usize) -> String {
         self.editor.as_mut().map(|e| e.title(i)).unwrap_or_default()
     }
-    /// Title and texts of each slide, to print the outline. Before editing, what is on the page.
+    /// Title and texts of each slide that is printed, to print the outline. Before editing, what
+    /// is on the page.
     pub(super) fn topics(&mut self, pages: &[Page]) -> Vec<imposition::Topic> {
+        let shown = self.shown();
         (0..pages.len())
             .map(|i| match &mut self.editor {
                 Some(e) => {
-                    let o = e.outline(i);
+                    let o = e.outline(shown.get(i).copied().unwrap_or(i));
                     (o.title.unwrap_or_default(), o.body.unwrap_or_default())
                 }
                 None => {
@@ -391,9 +393,15 @@ impl SlidesView {
         }
         self.finished.insert(show, p);
     }
-    /// All the pages, for the PDF.
+    /// The pages for the PDF and for printing: those of the slides in `shown`.
     pub fn every(&mut self, f: &mut Fonts) -> Vec<Page> {
-        (0..self.num()).filter_map(|i| self.page(i, f)).map(|p| (*p).clone()).collect()
+        self.shown().into_iter().filter_map(|i| self.page(i, f)).map(|p| (*p).clone()).collect()
+    }
+    /// The slides that are printed: hidden ones are left out, as LibreOffice does, unless all
+    /// of them are hidden.
+    pub fn shown(&mut self) -> Vec<usize> {
+        let v: Vec<usize> = (0..self.num()).filter(|&i| !self.hidden(i)).collect();
+        if v.is_empty() { (0..self.num()).collect() } else { v }
     }
     /// Draws the current slide for editing if it has changed.
     pub(super) fn ensure(&mut self, f: &mut Fonts) {

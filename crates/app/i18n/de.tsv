@@ -794,7 +794,7 @@ CUPS no está instalado	CUPS ist nicht installiert
 Carta	Letter
 Oficio	Legal
 error desconocido	unbekannter Fehler
- (solo las primeras 3000 páginas)	 (nur die ersten 3000 Seiten)
+ (solo las primeras 20000 páginas)	 (nur die ersten 20000 Seiten)
  (predeterminada)	 (Standard)
 1 hoja de papel	1 Blatt Papier
 {} hojas de papel	{} Blatt Papier
@@ -3415,3 +3415,16 @@ Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros
 Un formulario XFA, que algunos programas muestran en lugar de las páginas	Ein XFA-Formular, das manche Programme anstelle der Seiten anzeigen
 Una firma anterior que no es válida	Eine frühere Signatur, die nicht gültig ist
 {}; después se añadió algo al PDF	{}; danach wurde dem PDF etwas hinzugefügt
+# Calc tables
+Botón de filtro	Filterschaltfläche
+Convertir en rango	In Bereich konvertieren
+Crear tabla	Tabelle erstellen
+Datos de la tabla	Daten der Tabelle
+Diseño de tabla	Tabellenentwurf
+Diseño de tabla…	Tabellenentwurf…
+La tabla no puede pasar a otra hoja	Die Tabelle kann nicht auf ein anderes Blatt wechseln
+La tabla tiene encabezados	Tabelle hat Überschriften
+Pon el cursor dentro de una tabla	Setzen Sie den Cursor in eine Tabelle
+Rango	Bereich
+Total de «{}»	Summe von „{}“
+Gráfico dinámico	PivotChart
