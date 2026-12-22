@@ -2204,6 +2204,7 @@ impl App {
                         Cursor::Cell
                     }
                 }
+                Some(View::Word(_)) if self.draws_shape() => Cursor::Crosshair,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
                 Some(View::Word(v)) if v.link_at(x, y).is_some() => Cursor::Hand,
                 Some(View::Word(v)) if v.over_text(x, y) => Cursor::Text,

@@ -701,8 +701,26 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.extend(tables());
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.odt").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec());
-    v.extend(sections().and_then(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
+    v.extend(sections().into_iter().chain(frames()).filter_map(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
     v
+}
+
+/// Frames of Word (of several paragraphs, as wide as their text, of the bottom of the page), user
+/// fields with the type and the format they have in OpenDocument, a condition and the name of a
+/// page style.
+fn frames() -> Option<Vec<u8>> {
+    let mut q = ooxml::Package::from_bytes(document::edit::Editor::blank().bytes().ok()?).ok()?;
+    let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:ro=\"urn:rustyoffice:odf\"";
+    let p = |frame: &str, t: &str| format!("<w:p><w:pPr>{frame}</w:pPr>{t}</w:p>");
+    let r = |t: &str| format!("<w:r><w:t>{t}</w:t></w:r>");
+    let a = "<w:framePr w:w=\"3600\" w:hSpace=\"180\" w:wrap=\"around\" w:vAnchor=\"page\" w:hAnchor=\"page\" w:x=\"7000\" w:y=\"1500\"/>";
+    let b = "<w:framePr w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"margin\" w:xAlign=\"right\" w:y=\"1\"/>";
+    let c = "<w:framePr w:w=\"7920\" w:h=\"1980\" w:hRule=\"exact\" w:vSpace=\"60\" w:wrap=\"notBeside\" w:hAnchor=\"page\" w:xAlign=\"center\" w:yAlign=\"bottom\"/>";
+    let field = "<w:fldSimple w:instr=\" DOCVARIABLE &quot;Total&quot; \" ro:format=\"#,##0.00 [$€-C0A]\"><w:r><w:t>1.234,50 €</w:t></w:r></w:fldSimple><w:fldSimple w:instr=\"IF 1 = 1 &quot;sí&quot; &quot;no&quot;\"><w:r><w:t>sí</w:t></w:r></w:fldSimple>";
+    let body = [p(a, &r("Sra. Pérez")), p(a, &r("Calle Mayor 1")), p("", &(r("Texto que va alrededor") + field)), p(b, &r("7")), p(c, &r("Sobre")), p("", &r("Fin"))].concat();
+    q.set("word/document.xml", format!("<w:document {ns}><w:body>{body}<w:sectPr ro:page=\"Apaisada\"><w:pgSz w:w=\"16838\" w:h=\"11906\"/></w:sectPr></w:body></w:document>").into_bytes());
+    q.set("word/settings.xml", format!("<w:settings {ns}><w:docVars><w:docVar w:name=\"Total\" w:val=\"1.234,50 €\" ro:type=\"currency\" ro:currency=\"EUR\" ro:value=\"1234.5\"/></w:docVars></w:settings>").into_bytes());
+    q.write().ok()
 }
 
 /// Named sections (hidden, protected, one in another), notes that start again on each page and a
@@ -813,7 +831,7 @@ pub fn docx() -> Vec<Vec<u8>> {
         ("word/settings.xml", settings),
     ]);
     let sections = sections().expect("the seed of the named sections");
-    vec![sections, docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+    vec![sections, frames().expect("the seed of the frames"), docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
 }
 
 /// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and
