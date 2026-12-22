@@ -397,7 +397,7 @@ pub fn draw_new(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec
 }
 fn make(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Command> {
     // Ten points, as in the other programs, or less if the chart is small.
-    let t = (w.min(h) / 22.).clamp(5.5 * unit, 10. * unit);
+    let t = (w.min(h) / 14.).clamp(5.5 * unit, 10. * unit);
     let mut d = D { o: vec![], f, t, unit, most: (w.min(h) / 3.).max(1.), labels: MAX_LABELS };
     d.o.push(Command::Clip { x, y, w: w + 1., h: h + 1. });
     if !g.transparent {
@@ -665,6 +665,22 @@ mod tests {
         }
         assert_eq!(f.charts.v.len(), MAX_KEPT);
         assert_eq!(f.charts.cmds, f.charts.v.iter().map(|e| e.cmds.len()).sum::<usize>());
+    }
+    #[test]
+    fn numbers_of_an_axis_never_overlap() {
+        let mut f = Fonts::default();
+        let s = Series { name: "S".into(), values: vec![Some(4.3), Some(5.)], categories: vec!["A rather long name".into(), "Another one, longer".into()], ..Default::default() };
+        let mut g = Chart { title: Some("T".into()), groups: vec![Group { series: vec![s], ..Default::default() }], legend: Some(Pos::Bottom), ..Default::default() };
+        g.y.font.color = Some(7);
+        for (step, turn) in [(None, None), (None, Some(90.)), (Some(0.1), Some(45.))] {
+            (g.y.step, g.x.turn) = (step, turn);
+            for h in [90., 130., 165., 300.] {
+                let mut v: Vec<(f32, f32)> = draw_at(&g, [0., 0., 360., h], 1., &mut f).iter().filter_map(|c| if let Command::Text { y, size, color: 7, .. } = c { Some((*y, *size)) } else { None }).collect();
+                v.sort_by(|a, b| a.0.total_cmp(&b.0));
+                assert!(v.windows(2).all(|w| w[1].0 - w[0].0 >= w[0].1 * 0.9), "{h} {step:?} {v:?}");
+                assert!(h < 165. || v.len() > 1 && v[0].1 == 10., "{h} {v:?}");
+            }
+        }
     }
     #[test]
     fn letters_and_turns_are_seen() {
