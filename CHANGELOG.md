@@ -13,6 +13,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Videos and sounds can start by themselves, on a click, with or after the effect before them, or from another shape; sounds loop, go on over the next slides and stop when told, and the clip can be hidden in the show (Audio or Video Playback… in its menu and in Format). Kept in PPTX and ODP.
 - File > Send the Outline to RustyWriter makes a document of the titles and bullets, and File > Create a Presentation from the Outline in RustyWriter makes a slide of each Heading 1, with the headings under it and the lists as bullets.
 - The screen no longer goes off during a slide show.
+- On Windows, the sounds of effects, transitions and clips are heard in the slide show with no other window, and they loop and stop as on the other systems.
 - Presenter console: a click on the slide does the same as on the show (clips, buttons, next step), the laser pointer follows the pointer over it and has its own button, the slide number being typed is seen, and the notes of each slide begin at their first line, with a mark of how far they go.
 - Text written in the Outline view gets smaller when it does not fit its slide.
 - Comments carry the local time, as in PowerPoint.
