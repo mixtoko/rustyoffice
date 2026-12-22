@@ -56,7 +56,9 @@ def environment(work):
         f.write('<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig>'
                 f'<include>/etc/fonts/fonts.conf</include><dir>{FONTS}</dir>'
                 f'<cachedir>{env["XDG_CACHE_HOME"]}/fontconfig</cachedir></fontconfig>')
-    env.update(FONTCONFIG_FILE=conf, LANG="en_US.UTF-8", LC_ALL="en_US.UTF-8", SAL_USE_VCLPLUGIN="svp", TMPDIR=work)
+    # PAPERSIZE: LibreOffice takes the paper of documents that do not say it from the locale
+    # (Letter in en_US); RustyOffice, A4.
+    env.update(FONTCONFIG_FILE=conf, LANG="en_US.UTF-8", LC_ALL="en_US.UTF-8", PAPERSIZE="a4", SAL_USE_VCLPLUGIN="svp", TMPDIR=work)
     return env
 
 
