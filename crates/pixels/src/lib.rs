@@ -71,19 +71,19 @@ fn blend(d: u32, s: u32, a: u32) -> u32 {
 }
 /// `blend` of one colour over many pixels. Channel by channel in sixteen bits, which every
 /// processor can do eight at a time; the products of 32 bits are not in the oldest ones.
+#[inline(never)]
 fn blend_all(d: &mut [u32], s: u32, a: u32) {
     let k = (a + (a >> 7)) as u16;
     let i = 256 - k;
     let one = (s & 0xFFFFFF).to_ne_bytes().map(|c| c as u16 * k);
     let four: [u16; 16] = std::array::from_fn(|n| one[n % 4]);
     // The byte that is not a channel ends at zero, as in `blend`.
-    let i = (!0xFF00_0000u32).to_ne_bytes().map(|c| if c == 0 { 0 } else { i });
-    let i: [u16; 16] = std::array::from_fn(|n| i[n % 4]);
+    d.iter_mut().for_each(|p| *p &= 0xFFFFFF);
     // SAFETY: any bytes are a valid `[u8; 16]`, and what does not fill one is left out.
     let (before, blocks, after) = unsafe { d.align_to_mut::<[u8; 16]>() };
     for b in blocks {
         for n in 0..16 {
-            b[n] = ((b[n] as u16 * i[n] + four[n]) >> 8) as u8;
+            b[n] = ((b[n] as u16 * i + four[n]) >> 8) as u8;
         }
     }
     before.iter_mut().chain(after).for_each(|d| *d = blend(*d, s, a));
