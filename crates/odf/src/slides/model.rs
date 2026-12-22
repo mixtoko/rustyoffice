@@ -293,7 +293,8 @@ pub struct Shape {
     pub kind: Kind,
     pub fill: Option<Fill>,
     pub line: Option<Line>,
-    pub text: Option<Body>,
+    /// Apart, as `area`: most of the shapes of a large drawing have none.
+    pub text: Option<Box<Body>>,
     pub placeholder: Option<Bookmark>,
     /// Placeholder without content of its own: shows the master's prompt text.
     pub empty: bool,
@@ -314,7 +315,7 @@ pub struct Shape {
     /// Not shown, nor printed.
     pub hidden: bool,
     /// Where the text goes in an outline of its own: what is left on each side, from 0 to 1.
-    pub area: Option<[f64; 4]>,
+    pub area: Option<Box<[f64; 4]>>,
 }
 impl Shape {
     pub fn fresh(kind: Kind) -> Shape {
@@ -776,4 +777,10 @@ pub fn expand(f: &mut Shape, master_def: &Master) {
             l.overlay(&n.end);
         }
     }
+}
+/// A PDF can have hundreds of thousands of shapes: what few of them use goes apart.
+#[test]
+#[cfg(target_pointer_width = "64")]
+fn a_shape_takes_little() {
+    assert!(size_of::<Shape>() <= 640, "{}", size_of::<Shape>());
 }

@@ -92,7 +92,7 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
                 let _ = write!(x.0, "<wps:txbx><w:txbxContent>{t}</w:txbxContent></wps:txbx>");
             }
             let mut b = Xml::default();
-            let body = Body { paragraphs: vec![], ..f.text.clone().unwrap_or_default() };
+            let body = Body { paragraphs: vec![], ..f.text.as_deref().cloned().unwrap_or_default() };
             body_inner(&mut b, &body, &mut Ctx::new(Rels::default(), &[]), false, "wps:bodyPr");
             // Only the properties: the text is in `wps:txbx`.
             x.raw(b.0.split("<a:lstStyle/>").next().unwrap_or(""));

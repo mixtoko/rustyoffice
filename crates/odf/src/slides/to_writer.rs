@@ -57,7 +57,7 @@ pub fn for_writer(ooxml: &[u8], width: Emu, height: Emu) -> Result<ForWriter, St
 
 fn fits(s: &Shape) -> bool {
     let bullets = |b: &Body| b.paragraphs.iter().any(|p| matches!(p.bullet, Some(Bullet::Image { .. })));
-    s.placeholder.is_none() && s.clip.is_none() && !s.text.as_ref().is_some_and(bullets) && match &s.kind {
+    s.placeholder.is_none() && s.clip.is_none() && !s.text.as_deref().is_some_and(bullets) && match &s.kind {
         Kind::Table(_) | Kind::Chart(_) => false,
         Kind::Group(v) => v.iter().all(fits),
         _ => true,
