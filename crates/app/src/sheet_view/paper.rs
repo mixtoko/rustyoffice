@@ -3,7 +3,7 @@ use super::*;
 use layout::{PageLink, Page};
 
 /// More makes no sense on paper, and this avoids filling up memory.
-const MAX_PAGES: usize = 3000;
+const MAX_PAGES: usize = 20_000;
 
 /// Cuts an axis into pieces that fit, respecting manual page breaks.
 fn cuts(e: &Axis, a: u32, b: u32, fits: f64, breaks: &[u32]) -> Vec<(u32, u32)> {
