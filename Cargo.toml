@@ -52,7 +52,7 @@ opt-level="z"
 [profile.release.package."odf"]
 opt-level="s"
 [profile.release.package."presentation"]
-opt-level="z"
+opt-level="s"
 # Window system, D-Bus and accessibility: a few calls per event, so as small as it gets ("z").
 # Rare image formats stay at "s".
 [profile.release.package."accesskit"]
