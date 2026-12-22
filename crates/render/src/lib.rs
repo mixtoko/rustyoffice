@@ -6,6 +6,7 @@ mod catalog;
 mod font_registry;
 pub mod figure;
 pub mod fonts;
+pub mod fontwork;
 pub mod geometry;
 pub mod metafile;
 pub mod svg;
