@@ -19,7 +19,10 @@ pub(super) enum Key {
     Error(u8),
 }
 fn num_key(x: f64) -> Key {
-    // Excel compares with 15 significant digits.
+    // Excel compares with 15 significant digits. Whole numbers of up to 15 have no more.
+    if x.abs() < 1e15 && x.trunc() == x {
+        return Key::Num(if x == 0. { 0 } else { x.to_bits() });
+    }
     let r: f64 = format!("{x:.14e}").parse().unwrap_or(x);
     Key::Num(if r == 0. { 0 } else { r.to_bits() })
 }
@@ -145,6 +148,8 @@ pub struct Cache {
     /// The same for conditions of several criteria, and the numbers of a range in order.
     positions: RefCell<HashMap<(usize, Rect), Arc<Positions>>>,
     sorted: RefCell<HashMap<(usize, Rect), Arc<Vec<f64>>>>,
+    /// The texts of a range in order.
+    texts: RefCell<HashMap<(usize, Rect), Arc<Vec<Value>>>>,
     /// Ranges walked through once: the second time it pays to index them.
     walked: RefCell<std::collections::HashSet<(usize, Rect)>>,
     running: RefCell<HashMap<RunningKey, Running>>,
@@ -174,6 +179,7 @@ impl Cache {
         self.groups.borrow_mut().retain(|k, _| !(k.0 == h && touches(&k.1) || k.2.is_some_and(|s| s.0 == h && touches(&s.1))));
         self.positions.borrow_mut().retain(|k, _| !(k.0 == h && touches(&k.1)));
         self.sorted.borrow_mut().retain(|k, _| !(k.0 == h && touches(&k.1)));
+        self.texts.borrow_mut().retain(|k, _| !(k.0 == h && touches(&k.1)));
         self.running.borrow_mut().retain(|k, x| !(k.0 == h && k.1 <= r.f1 && x.next > r.f0 && k.2 <= r.c1 && k.3 >= r.c0));
     }
     /// That cell has changed: whatever included it is no longer valid.
@@ -194,6 +200,10 @@ impl Cache {
         let mut o = self.sorted.borrow_mut();
         if !o.is_empty() {
             o.retain(|k, _| !(k.0 == h && inside(&k.1)));
+        }
+        let mut t = self.texts.borrow_mut();
+        if !t.is_empty() {
+            t.retain(|k, _| !(k.0 == h && inside(&k.1)));
         }
         let mut s = self.running.borrow_mut();
         if !s.is_empty() {
@@ -322,10 +332,15 @@ impl<'a> Ctx<'a> {
     /// CONTAR.SI with «greater than» and company over the numbers of a range.
     pub(super) fn count_ordered(&self, h: &Sheet, g: Range, criteria: &Criterion) -> Option<u64> {
         let c = self.cache?;
-        if !matches!(criteria.op, "<" | ">" | "<=" | ">=") || !matches!(criteria.val, Num(_)) {
+        if !matches!(criteria.op, "<" | ">" | "<=" | ">=") {
             return None;
         }
         let k = (self.index_of(h), box_of(&g));
+        match &criteria.val {
+            Num(_) => {}
+            Txt(t) => return self.count_texts(c, h, g, k, criteria, t),
+            _ => return None,
+        }
         let done = c.sorted.borrow().get(&k).cloned();
         let v = match done {
             Some(v) => v,
@@ -353,6 +368,44 @@ impl<'a> Ctx<'a> {
         self.spend(1);
         // Those that compare as smaller go first, then the equal ones (with 15 digits) and the rest.
         let up_to = |last: Ordering| v.partition_point(|x| compare(&Num(*x), &criteria.val).is_some_and(|o| o <= last)) as u64;
+        let n = v.len() as u64;
+        Some(match criteria.op {
+            "<" => up_to(Ordering::Less),
+            "<=" => up_to(Ordering::Equal),
+            ">" => n - up_to(Ordering::Equal),
+            _ => n - up_to(Ordering::Less),
+        })
+    }
+    /// The same over its texts.
+    fn count_texts(&self, c: &Cache, h: &Sheet, g: Range, k: (usize, Rect), criteria: &Criterion, t: &str) -> Option<u64> {
+        // The lower case of a sigma depends on its place: with one, there is no order for all.
+        if t.contains('Σ') {
+            return None;
+        }
+        let done = c.texts.borrow().get(&k).cloned();
+        let v = match done {
+            Some(v) => v,
+            None if c.texts.borrow().len() >= MOST || !self.again(c, k) => return None,
+            None => {
+                let mut v = vec![];
+                for (_, x) in h.in_range(g) {
+                    if !self.spend(1) {
+                        return None;
+                    }
+                    match value(self.workbook, h, x) {
+                        Txt(t) if t.contains('Σ') => return None,
+                        x @ Txt(_) => v.push(x),
+                        _ => {}
+                    }
+                }
+                v.sort_unstable_by(|a, b| compare(a, b).unwrap_or(Ordering::Equal));
+                let v = Arc::new(v);
+                c.texts.borrow_mut().insert(k, v.clone());
+                v
+            }
+        };
+        self.spend(1);
+        let up_to = |last: Ordering| v.partition_point(|x| compare(x, &criteria.val).is_some_and(|o| o <= last)) as u64;
         let n = v.len() as u64;
         Some(match criteria.op {
             "<" => up_to(Ordering::Less),
@@ -451,5 +504,57 @@ impl<'a> Ctx<'a> {
             Some(e) => Err(e),
             None => Ok((if x.rest.is_finite() { x.sum + x.rest } else { x.sum }, x.count)),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Cell, Row};
+
+    #[test]
+    fn number_keys_have_fifteen_digits() {
+        let slow = |x: f64| format!("{x:.14e}").parse::<f64>().map(|r| if r == 0. { 0 } else { r.to_bits() }).unwrap();
+        for x in [0., -0., 1., -7., 0.1 + 0.2, 1e14, 999_999_999_999_999., 1e15, 1_234_567_890_123_456., -9e15, 1e300, 1e-300, 2.5, 100_000.] {
+            assert_eq!(num_key(x), Key::Num(slow(x)), "{x}");
+        }
+    }
+
+    /// With and without the indexes the same cells are counted.
+    #[test]
+    fn counting_texts_in_order() {
+        let odd = ["", "a", "A", "á", "Ab", "ab ", "ñu", "nu", "nz", "ß", "ss", "st", "_x", "1", "10", "2,5", "zeta", "Éa", "eb", "-a", "a-b", "Ω", "日本"];
+        let fill = |extra: &str| {
+            let mut h = Sheet::default();
+            for i in 0..300 {
+                h.rows.push(Row { num: i as u32, begin: h.cells.len() as u32, style: None });
+                h.cells.push(Cell { col: 0, style: 0, kind: crate::Kind::Blank, datum: 0, formula: false });
+                h.set_value(i as u32, 0, match i % 5 {
+                    0 => Num(i as f64),
+                    1 => Log(i % 2 == 0),
+                    2 if i == 2 => Txt(extra.into()),
+                    _ => Txt(format!("{}{}", odd[i * 7 % odd.len()], if i % 3 == 0 { "x" } else { "" })),
+                });
+            }
+            h
+        };
+        let l = Workbook::default();
+        for (h, ordered) in [(fill("m"), true), (fill("ΑΣ"), false)] {
+            let cache = Cache::default();
+            for op in ["<", ">", "<=", ">="] {
+                for t in odd.iter().chain(&["ΑΣ", "m", "zzz"]) {
+                    let f = crate::parse::compile(&format!("COUNTIF(A1:A300,\"{op}{t}\")")).unwrap();
+                    let with = |c| {
+                        let mut x = Ctx::new(&l, &h, (9, 9), (9, 9));
+                        x.cache = c;
+                        x.compute(&f)
+                    };
+                    assert_eq!(with(Some(&cache)), with(None), "{op}{t}");
+                }
+            }
+            assert_eq!(!cache.texts.borrow().is_empty(), ordered);
+            cache.invalidate((usize::MAX, 5, 0));
+            assert!(cache.texts.borrow().is_empty());
+        }
     }
 }
