@@ -192,12 +192,17 @@ impl Editor {
             if d == Some(f) {
                 continue;
             }
-            for c in r.c0..=r.c1 {
+            // Only the columns that one of the two rows has: a sheet may be wide only in some row.
+            let cells = |f: u32| h.in_range(Range { f0: f, f1: f, ..r }).map(|x| x.1.col as u32);
+            let mut columns: Vec<u32> = cells(f).chain(d.filter(|d| *d != f).into_iter().flat_map(cells)).collect();
+            columns.sort_unstable();
+            columns.dedup();
+            if v.len() as u64 > MAX_CELLS {
+                break;
+            }
+            for c in columns {
                 match d {
                     Some(d) => {
-                        if h.cell(d, c).is_none() && h.cell(f, c).is_none() {
-                            continue;
-                        }
                         let mut x = Self::content(l, i, d, c);
                         x.formula = x.formula.map(|t| functions::shift(&t, f as i64 - d as i64, 0));
                         v.push((f, c, Some(x), Some(h.style(d, c))));

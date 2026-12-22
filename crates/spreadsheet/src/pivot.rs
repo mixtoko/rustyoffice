@@ -4,6 +4,10 @@ use crate::filter::Memo;
 use crate::{Sheet, Workbook, Range, Kind};
 use ooxml::format::general;
 use std::cmp::Ordering;
+#[path = "pivot_groups.rs"]
+mod pivot_groups;
+pub use pivot_groups::{unit_name, By, Extra};
+pub(crate) use pivot_groups::{group_xml, read_groups, MAX_IN_ALL};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -65,6 +69,13 @@ pub struct Definition {
     pub filters: Vec<usize>,
     /// Items that are not counted, per field, with their key.
     pub hidden: BTreeMap<usize, BTreeSet<String>>,
+    /// Columns of the source whose items are shown in groups.
+    pub grouped: BTreeMap<usize, By>,
+    /// More groups of the same columns: fields that count after those of the source.
+    pub extra: Vec<Extra>,
+    /// Days a timeline leaves in, both included. It only counts for grouped columns: in the
+    /// others `hidden` says it.
+    pub between: BTreeMap<usize, (i64, i64)>,
     /// Items of rows or columns shown without their detail.
     pub collapsed: BTreeMap<usize, BTreeSet<String>>,
     pub total_rows: bool,
@@ -73,10 +84,10 @@ pub struct Definition {
 }
 impl Definition {
     pub fn fresh(sheet: usize, origin: Range) -> Definition {
-        Definition { sheet, origin, rows: vec![], columns: vec![], values: vec![], filters: vec![], hidden: Default::default(), collapsed: Default::default(), total_rows: true, total_columns: true, subtotals: true }
+        Definition { sheet, origin, rows: vec![], columns: vec![], values: vec![], filters: vec![], hidden: Default::default(), grouped: Default::default(), extra: vec![], between: Default::default(), collapsed: Default::default(), total_rows: true, total_columns: true, subtotals: true }
     }
     /// Fields in rows, columns or filters: they need their list of items.
-    fn on_axes(&self) -> impl Iterator<Item = usize> + '_ {
+    pub(crate) fn on_axes(&self) -> impl Iterator<Item = usize> + '_ {
         self.rows.iter().chain(&self.columns).chain(&self.filters).copied()
     }
     /// Removes the field from wherever it is.
@@ -96,13 +107,15 @@ pub enum Item {
     Log(bool),
     Error(u8),
     Empty,
+    /// A group of dates or numbers, by its place among them.
+    Group(u32, String),
 }
 impl Item {
     /// Equal for what is grouped together: texts without case.
     pub fn key(&self) -> String {
         match self {
             Item::Num(v) => general(*v, 15),
-            Item::Txt(t) => t.to_lowercase(),
+            Item::Txt(t) | Item::Group(_, t) => t.to_lowercase(),
             Item::Log(b) => if *b { "verdadero" } else { "falso" }.into(),
             Item::Error(e) => format!("#{e}"),
             Item::Empty => String::new(),
@@ -111,7 +124,7 @@ impl Item {
     pub fn text(&self) -> String {
         match self {
             Item::Num(v) => general(*v, 15),
-            Item::Txt(t) => t.clone(),
+            Item::Txt(t) | Item::Group(_, t) => t.clone(),
             Item::Log(b) => crate::logical(*b).into(),
             Item::Error(e) => crate::functions::error_local(*e as usize).into(),
             Item::Empty => crate::labels::label("(vacío)").into(),
@@ -119,7 +132,7 @@ impl Item {
     }
     fn class(&self) -> u8 {
         match self {
-            Item::Num(_) => 0,
+            Item::Num(_) | Item::Group(..) => 0,
             Item::Txt(_) => 1,
             Item::Log(_) => 2,
             Item::Error(_) => 3,
@@ -133,13 +146,14 @@ impl Item {
             (Item::Txt(a), Item::Txt(b)) => a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| a.cmp(b)),
             (Item::Log(a), Item::Log(b)) => a.cmp(b),
             (Item::Error(a), Item::Error(b)) => a.cmp(b),
+            (Item::Group(a, _), Item::Group(b, _)) => a.cmp(b),
             _ => self.class().cmp(&o.class()),
         }
     }
     fn value(&self) -> Value {
         match self {
             Item::Num(v) => Value::Num(*v),
-            Item::Txt(t) => Value::Txt(t.clone()),
+            Item::Txt(t) | Item::Group(_, t) => Value::Txt(t.clone()),
             Item::Log(b) => Value::Log(*b),
             Item::Error(e) => Value::Error(*e),
             Item::Empty => Value::Txt(crate::labels::label("(vacío)").into()),
@@ -243,8 +257,11 @@ pub struct Calc {
     pub width: u32,
     /// First header row, first data row and first data column.
     pub header: (u32, u32, u32),
-    /// Sorted items of each field on an axis.
+    /// Sorted items of each field on an axis. Of one in groups, all of them, also those without
+    /// data: their place is the one they have in the file.
     pub items: BTreeMap<usize, Vec<Item>>,
+    /// Items, sorted, of the columns that are shown in groups.
+    pub raw: BTreeMap<usize, Vec<Item>>,
     /// Item in each label cell, to collapse it.
     pub labels: HashMap<(u32, u32), (usize, String)>,
 }
@@ -261,10 +278,11 @@ enum Node {
 const MAX_OUTPUT: u64 = 4_000_000;
 pub(crate) const MAX_FIELDS: u32 = 1000;
 
-/// Names of the fields, from the header row.
+/// Names of the fields: those of the header row, and then those of the groups over them.
 pub fn fields(l: &Workbook, d: &Definition) -> Vec<String> {
     let h = &l.sheets[d.sheet];
-    (d.origin.c0..=d.origin.c1.min(d.origin.c0 + MAX_FIELDS - 1)).map(|c| l.visible(h, d.origin.f0, c).trim().to_string()).collect()
+    let columns = d.origin.c0..d.origin.c0 + d.width() as u32;
+    columns.map(|c| l.visible(h, d.origin.f0, c).trim().to_string()).chain(d.extra.iter().map(|x| x.name.trim().to_string())).collect()
 }
 
 /// What is in the cell, as an item.
@@ -321,13 +339,24 @@ impl<'a> Codes<'a> {
 }
 /// Distinct items of a field, sorted. To choose what is shown.
 pub fn items(l: &Workbook, d: &Definition, field: usize) -> Vec<Item> {
+    if d.by(field).is_some() {
+        return items_with_data(l, d, field).into_iter().filter(|x| x.1.is_some()).map(|x| x.0).collect();
+    }
+    raw_items(l, d, field, 10_000)
+}
+/// All of them, also the groups without data.
+pub(crate) fn all_items(l: &Workbook, d: &Definition, field: usize) -> Vec<Item> {
+    if d.by(field).is_some() { items_with_data(l, d, field).into_iter().map(|x| x.0).collect() } else { items(l, d, field) }
+}
+/// The same of a column of the source, as if it had no groups.
+pub(crate) fn raw_items(l: &Workbook, d: &Definition, column: usize, most: usize) -> Vec<Item> {
     let h = &l.sheets[d.sheet];
-    let c = d.origin.c0 + field as u32;
+    let c = d.origin.c0 + column as u32;
     let (a, b) = data_rows(h, d.origin);
     let mut seen = Codes::default();
     for f in a..=b {
         seen.of(l, h, h.cell(f, c));
-        if seen.items.len() >= 10_000 {
+        if seen.items.len() >= most {
             break;
         }
     }
@@ -336,59 +365,115 @@ pub fn items(l: &Workbook, d: &Definition, field: usize) -> Vec<Item> {
     v
 }
 
-/// The same with whether something is left of each item after what other fields hide.
-pub(crate) fn items_with_data(l: &Workbook, d: &Definition, field: usize) -> Vec<(Item, bool)> {
-    let h = &l.sheets[d.sheet];
-    let (a, b) = data_rows(h, d.origin);
-    let mut others: Vec<(u32, &BTreeSet<String>, Codes, Vec<bool>)> = d.hidden.iter().filter(|x| *x.0 != field && !x.1.is_empty()).map(|x| (d.origin.c0 + *x.0 as u32, x.1, Codes::default(), vec![])).collect();
-    let mut seen = Codes::default();
-    let mut data: Vec<bool> = vec![];
-    for f in a..=b {
-        let k = seen.of(l, h, h.cell(f, d.origin.c0 + field as u32)) as usize;
-        if k >= crate::slicers::MAX_ITEMS {
-            continue;
+/// Some columns of the source, as items: each row has the number of the item of each column.
+struct Columns {
+    /// Which ones, sorted.
+    which: Vec<usize>,
+    codes: Vec<u32>,
+    list: Vec<Vec<Item>>,
+}
+impl Columns {
+    fn read(l: &Workbook, d: &Definition, mut which: Vec<usize>) -> Columns {
+        which.sort_unstable();
+        which.dedup();
+        let h = &l.sheets[d.sheet];
+        let (a, b) = data_rows(h, d.origin);
+        let mut seen: Vec<Codes> = which.iter().map(|_| Codes::default()).collect();
+        let mut codes = Vec::with_capacity((b + 1).saturating_sub(a) as usize * which.len());
+        for f in a..=b {
+            for (c, seen) in which.iter().zip(&mut seen) {
+                codes.push(seen.of(l, h, h.cell(f, d.origin.c0 + *c as u32)));
+            }
         }
-        if k == data.len() {
-            data.push(false);
-        }
-        if !data[k] {
-            data[k] = others.iter_mut().all(|(c, hidden, codes, out)| {
-                let k = codes.of(l, h, h.cell(f, *c)) as usize;
-                if k == out.len() {
-                    out.push(hidden.contains(&codes.items[k].key()));
-                }
-                !out[k]
-            });
+        Columns { codes, list: seen.into_iter().map(|c| c.items).collect(), which }
+    }
+    /// How a field takes its items from its column.
+    fn lens(&self, l: &Workbook, d: &Definition, field: usize, room: &mut usize) -> Result<Lens, String> {
+        let j = self.which.binary_search(&d.column(field)).map_err(|_| GONE)?;
+        let (items, rank) = pivot_groups::arrange(d, field, &self.list[j], l.f1904, room)?;
+        Ok(Lens { j, items, rank })
+    }
+    /// The items of a column that a timeline leaves out.
+    fn outside(&self, d: &Definition, j: usize) -> Option<Vec<bool>> {
+        let span = d.between.get(&self.which[j]).filter(|_| d.grouped.contains_key(&self.which[j]))?;
+        Some(self.list[j].iter().map(|x| !matches!(x, Item::Num(v) if (span.0..=span.1).contains(&(v.floor() as i64)))).collect())
+    }
+}
+struct Lens {
+    /// Its column, by its place among the ones read.
+    j: usize,
+    /// Items of the field, in order, and which one each item of the column is.
+    items: Vec<Item>,
+    rank: Vec<u32>,
+}
+
+/// The items of a field with whether something is left of each one after what other fields hide,
+/// or nothing if it is a group without any data.
+pub(crate) fn items_with_data(l: &Workbook, d: &Definition, field: usize) -> Vec<(Item, Option<bool>)> {
+    let others: Vec<usize> = d.hidden.iter().filter(|x| *x.0 != field && !x.1.is_empty() && *x.0 < d.len()).map(|x| *x.0).collect();
+    let filtered = d.between.keys().copied().filter(|c| d.grouped.contains_key(c));
+    let columns = Columns::read(l, d, others.iter().copied().chain([field]).map(|f| d.column(f)).chain(filtered).filter(|c| *c < d.width()).collect());
+    let mut room = pivot_groups::MAX_IN_ALL;
+    let Ok(own) = columns.lens(l, d, field, &mut room) else { return vec![] };
+    with_data(l, d, &columns, own, &others, room)
+}
+/// The items of a column of the source for a timeline, whatever its groups.
+pub(crate) fn dates_with_data(l: &Workbook, d: &Definition, column: usize) -> Vec<(Item, bool)> {
+    let mut plain = d.clone();
+    plain.grouped.remove(&column);
+    // What the groups of the same column hide does count.
+    items_with_data(l, &plain, column).into_iter().map(|x| (x.0, x.1 == Some(true))).collect()
+}
+fn with_data(l: &Workbook, d: &Definition, columns: &Columns, own: Lens, others: &[usize], mut room: usize) -> Vec<(Item, Option<bool>)> {
+    // Of each column, the items that are left out.
+    let mut out: Vec<(usize, Vec<bool>)> = (0..columns.which.len()).filter_map(|j| Some((j, columns.outside(d, j)?))).collect();
+    for f in others {
+        let (Ok(x), Some(hidden)) = (columns.lens(l, d, *f, &mut room), d.hidden.get(f)) else { continue };
+        let gone: Vec<bool> = x.items.iter().map(|i| hidden.contains(&i.key())).collect();
+        out.push((x.j, x.rank.iter().map(|k| gone[*k as usize]).collect()));
+    }
+    let mut data: Vec<Option<bool>> = vec![None; own.items.len()];
+    for row in columns.codes.chunks_exact(columns.which.len().max(1)) {
+        let k = &mut data[own.rank[row[own.j] as usize] as usize];
+        if *k != Some(true) {
+            *k = Some(!out.iter().any(|(j, gone)| gone[row[*j] as usize]));
         }
     }
-    let mut v: Vec<(Item, bool)> = seen.items.into_iter().zip(data).collect();
-    v.sort_by(|a, b| a.0.compare(&b.0));
-    v
+    own.items.into_iter().zip(data).collect()
 }
+
+const GONE: &str = "La tabla dinámica usa un campo que ya no está en el origen";
 
 /// Computes the table.
 pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     let h = &l.sheets[d.sheet];
     let o = d.origin;
-    let n = (o.c1 - o.c0 + 1).min(MAX_FIELDS) as usize;
-    if d.on_axes().chain(d.values.iter().map(|v| v.0)).any(|c| c >= n) {
-        return Err("La tabla dinámica usa un campo que ya no está en el origen".into());
+    if !d.sound() {
+        return Err("Los grupos de un campo no se entienden".into());
+    }
+    if d.on_axes().any(|c| c >= d.len()) || d.values.iter().any(|v| v.0 >= d.width()) {
+        return Err(GONE.into());
     }
     let names = fields(l, d);
     let (r, cn, kn) = (d.rows.len(), d.columns.len(), d.values.len());
-    // Fields that have to be read as items: those on the axes and those with hidden items.
-    let mut used: Vec<usize> = d.on_axes().chain(d.hidden.iter().filter(|x| !x.1.is_empty()).map(|x| *x.0)).collect();
+    // Fields that have to be read as items: those on the axes and those with hidden items; and
+    // the ones of the groups, which are of the file even if they are nowhere.
+    let mut used: Vec<usize> = d.on_axes().chain(d.hidden.iter().filter(|x| !x.1.is_empty() && *x.0 < d.len()).map(|x| *x.0)).chain(d.grouped.keys().copied()).chain(d.width()..d.len()).collect();
     used.sort_unstable();
     used.dedup();
     let used_pos = |c: usize| used.binary_search(&c).unwrap_or(0);
+    // The columns they are of.
+    let mut which: Vec<usize> = used.iter().map(|c| d.column(*c)).collect();
+    which.sort_unstable();
+    which.dedup();
     let (fa, fb) = data_rows(h, o);
     let total = (fb + 1).saturating_sub(fa) as usize;
-    let mu = used.len();
+    let mu = which.len();
     let mut codes: Vec<u32> = Vec::with_capacity(total * mu);
     let mut internal: Vec<Codes> = (0..mu).map(|_| Codes::default()).collect();
     let mut nums: Vec<f64> = Vec::with_capacity(total * kn);
     let mut full: Vec<bool> = Vec::with_capacity(total * kn);
-    let mut cols: Vec<(u32, usize, bool)> = used.iter().enumerate().map(|(j, c)| (o.c0 + *c as u32, j, false)).chain(d.values.iter().enumerate().map(|(k, v)| (o.c0 + v.0 as u32, k, true))).collect();
+    let mut cols: Vec<(u32, usize, bool)> = which.iter().enumerate().map(|(j, c)| (o.c0 + *c as u32, j, false)).chain(d.values.iter().enumerate().map(|(k, v)| (o.c0 + v.0 as u32, k, true))).collect();
     cols.sort_by_key(|x| x.0);
     let mut row_u = vec![0u32; mu];
     let mut row_v = vec![(f64::NAN, false); kn];
@@ -412,30 +497,32 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
             full.push(*b);
         }
     }
-    let list: Vec<Vec<Item>> = internal.into_iter().map(|c| c.items).collect();
+    let columns = Columns { codes, list: internal.into_iter().map(|c| c.items).collect(), which };
+    let codes = &columns.codes;
     // Order of each item within its field.
-    let mut range: Vec<Vec<u32>> = Vec::with_capacity(mu);
+    let mut place: Vec<usize> = Vec::with_capacity(used.len());
+    let mut range: Vec<Vec<u32>> = Vec::with_capacity(used.len());
     let mut items: BTreeMap<usize, Vec<Item>> = BTreeMap::new();
-    for (j, v) in list.iter().enumerate() {
-        let mut idx: Vec<usize> = (0..v.len()).collect();
-        idx.sort_by(|a, b| v[*a].compare(&v[*b]));
-        let mut rk = vec![0u32; v.len()];
-        for (p, i) in idx.iter().enumerate() {
-            rk[*i] = p as u32;
-        }
-        range.push(rk);
-        items.insert(used[j], idx.iter().map(|i| v[*i].clone()).collect());
+    let mut room = pivot_groups::MAX_IN_ALL;
+    for c in &used {
+        let x = columns.lens(l, d, *c, &mut room)?;
+        place.push(x.j);
+        range.push(x.rank);
+        items.insert(*c, x.items);
     }
-    let hidden: Vec<Vec<bool>> = used
-        .iter()
-        .map(|c| {
-            let s = d.hidden.get(c);
-            items[c].iter().map(|i| s.is_some_and(|s| s.contains(&i.key()))).collect()
-        })
-        .collect();
+    // What is left out of each column, by its items: seen once, and not in each row.
+    let mut out: Vec<Vec<bool>> = (0..mu).map(|j| columns.outside(d, j).unwrap_or_else(|| vec![false; columns.list[j].len()])).collect();
+    for (x, c) in used.iter().enumerate() {
+        if let Some(s) = d.hidden.get(c).filter(|s| !s.is_empty()) {
+            let gone: Vec<bool> = items[c].iter().map(|i| s.contains(&i.key())).collect();
+            for (o, k) in out[place[x]].iter_mut().zip(&range[x]) {
+                *o |= gone[*k as usize];
+            }
+        }
+    }
     // Leaves of the row and column trees, and the cell of each data row.
-    let jf: Vec<usize> = d.rows.iter().map(|c| used_pos(*c)).collect();
-    let jc: Vec<usize> = d.columns.iter().map(|c| used_pos(*c)).collect();
+    let lens = |v: &[usize]| -> Vec<(usize, &[u32])> { v.iter().map(|c| used_pos(*c)).map(|x| (place[x], &range[x][..])).collect() };
+    let (jf, jc) = (lens(&d.rows), lens(&d.columns));
     let mut row_leaves: HashMap<Box<[u32]>, u32> = HashMap::new();
     let mut col_leaves: HashMap<Box<[u32]>, u32> = HashMap::new();
     let mut even_pages: HashMap<(u32, u32), usize> = HashMap::new();
@@ -443,15 +530,15 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     let (mut bf, mut bc) = (Vec::with_capacity(r), Vec::with_capacity(cn));
     'rows: for i in 0..total {
         let code = &codes[i * mu..(i + 1) * mu];
-        for j in 0..mu {
-            if hidden[j][range[j][code[j] as usize] as usize] {
+        for (out, k) in out.iter().zip(code) {
+            if out[*k as usize] {
                 continue 'rows;
             }
         }
         bf.clear();
-        bf.extend(jf.iter().map(|j| range[*j][code[*j] as usize]));
+        bf.extend(jf.iter().map(|(j, rank)| rank[code[*j] as usize]));
         bc.clear();
-        bc.extend(jc.iter().map(|j| range[*j][code[*j] as usize]));
+        bc.extend(jc.iter().map(|(j, rank)| rank[code[*j] as usize]));
         let next = row_leaves.len() as u32;
         let a = match row_leaves.get(&bf[..]) {
             Some(x) => *x,
@@ -534,7 +621,13 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     if (lab + data_width) as u64 * (data_height + col_levels + 1) as u64 > MAX_OUTPUT || lab + data_width > crate::MAX_COLS as usize {
         return Err("La tabla dinámica saldría demasiado grande: pon menos campos en filas o columnas".into());
     }
-    let mut c = Calc { items: items.clone(), ..Default::default() };
+    let raw = columns.which.iter().zip(&columns.list).filter(|(c, _)| d.grouped.contains_key(c) || d.extra.iter().any(|x| d.column(x.base) == **c));
+    let raw = raw.map(|(c, v)| {
+        let mut v = v.clone();
+        v.sort_by(Item::compare);
+        (*c, v)
+    });
+    let mut c = Calc { raw: raw.collect(), items: items.clone(), ..Default::default() };
     let p = d.filters.len() as u32;
     c.page_idx = if p > 0 { p + 1 } else { 0 };
     let header = if col_axis { col_levels as u32 } else { 0 };
@@ -546,8 +639,11 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     // Filters.
     for (i, field) in d.filters.iter().enumerate() {
         put(i as u32, 0, Value::Txt(names[*field].clone()), STRONG);
-        let all_items = &items[field];
-        let seen: Vec<&Item> = all_items.iter().filter(|x| !d.hidden.get(field).is_some_and(|s| s.contains(&x.key()))).collect();
+        // The groups that no row is of do not count.
+        let mut any = vec![d.by(*field).is_none(); items[field].len()];
+        range[used_pos(*field)].iter().for_each(|k| any[*k as usize] = true);
+        let all_items: Vec<&Item> = items[field].iter().zip(any).filter(|x| x.1).map(|x| x.0).collect();
+        let seen: Vec<&Item> = all_items.iter().copied().filter(|x| !d.hidden.get(field).is_some_and(|s| s.contains(&x.key()))).collect();
         let t = match seen.len() {
             _ if seen.len() == all_items.len() => crate::labels::label("(Todo)").into(),
             1 => seen[0].text(),
@@ -576,7 +672,7 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     }
     let fmt_item = |field: usize, rk: u32| {
         let i = item_of(field, rk);
-        (i.value(), Mark { bold: false, format: matches!(i, Item::Num(_)).then_some(field) })
+        (i.value(), Mark { bold: false, format: matches!(i, Item::Num(_)).then(|| d.column(field)) })
     };
     // Columns: each node for each value.
     let mut columns: Vec<(usize, usize)> = vec![];
@@ -620,7 +716,7 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
                     } else if *k == 0 {
                         let t = if kn > 1 { format!("{} {}", it.text(), title(*k)) } else { format!("{} Total", it.text()) };
                         put(y0 + 1 + *level as u32, col, Value::Txt(t), STRONG);
-                        before = None;
+                        before = Some(&cam[..*level]);
                     } else {
                         put(y0 + 1 + *level as u32, col, Value::Txt(format!("{} {}", it.text(), title(*k))), STRONG);
                     }
@@ -670,7 +766,8 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
             Some(Node::Group { level, de, .. }) => {
                 let it = item_of(d.rows[*level], row_paths[*de][*level]);
                 put(row, *level as u32, Value::Txt(format!("{} Total", it.text())), STRONG);
-                before = None;
+                // The outer ones go on below it.
+                before = Some(row_paths[*de][..*level].to_vec());
             }
             Some(Node::General) => put(row, 0, Value::Txt(crate::labels::label("Total general").into()), STRONG),
             None if lab > 0 => put(row, 0, Value::Txt(if kn == 1 { title(0) } else { "Total".into() }), STRONG),

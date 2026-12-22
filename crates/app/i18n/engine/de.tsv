@@ -222,6 +222,7 @@ El archivo no es una hoja de cálculo.	Die Datei ist kein Tabellendokument.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Einige Tabellennamen wurden gekürzt oder haben Zeichen verloren, die Excel nicht zulässt.
 Alguna hoja llega a la última fila.	Ein Tabellenblatt reicht bis zur letzten Zeile.
 Se omitió el formato de algunas celdas vacías.	Die Formatierung einiger leerer Zellen wurde ausgelassen.
+La hoja es demasiado grande: faltan celdas.	Das Tabellenblatt ist zu groß: Es fehlen Zellen.
 La hoja es demasiado grande: faltan filas.	Das Tabellenblatt ist zu groß: Es fehlen Zeilen.
 No se conservan algunas filas ocultas vacías.	Einige leere ausgeblendete Zeilen werden nicht beibehalten.
 Se omitió el formato de algunas filas vacías.	Die Formatierung einiger leerer Zeilen wurde ausgelassen.
@@ -997,6 +998,20 @@ un formulario cifrado no se puede rellenar todavía	ein verschlüsseltes Formula
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Zeitachsen brauchen eine Arbeitsmappe, die Datumswerte ab 1900 zählt
 Una escala de tiempo necesita un campo que solo tenga fechas	Eine Zeitachse braucht ein Feld, das nur Datumswerte enthält
 Todos los periodos	Alle Zeiträume
+Los grupos de un campo no se entienden	Die Gruppen eines Felds sind nicht verständlich
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Ein Datenschnitt filtert diese Pivot-Tabelle und weitere zugleich: Entfernen Sie ihn, bevor Sie die Gruppen ändern
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	Ein Datenschnitt verwendet ein Gruppenfeld, das es nicht mehr gäbe: Entfernen Sie ihn zuerst
+Cada tramo tiene que ser mayor que cero	Jeder Abschnitt muss größer als null sein
+El final de los grupos va antes que el principio	Das Ende der Gruppen liegt vor dem Anfang
+Elige al menos una forma de agrupar	Wählen Sie mindestens eine Gruppierung
+Ese campo tiene grupos hechos a mano: quítalos antes	Dieses Feld hat von Hand angelegte Gruppen: Entfernen Sie sie zuerst
+Ese campo ya es un grupo: agrupa el de sus datos	Dieses Feld ist bereits eine Gruppe: Gruppieren Sie das Feld mit seinen Daten
+Esos grupos no se entienden	Diese Gruppen sind nicht verständlich
+Saldrían demasiados grupos: elige tramos más grandes	Es entstünden zu viele Gruppen: Wählen Sie größere Abschnitte
+Un campo agrupado no tiene ninguna fecha ni número	Ein gruppiertes Feld enthält weder Datumswerte noch Zahlen
+Un campo agrupado por fechas tiene números que no son fechas	Ein nach Datum gruppiertes Feld enthält Zahlen, die keine Datumswerte sind
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Ein gruppiertes Feld enthält Texte oder Fehler zwischen seinen Datumswerten oder Zahlen: Korrigieren Sie sie oder heben Sie die Gruppierung auf
+tiene unos grupos que no se entienden	sie enthält Gruppen, die nicht verständlich sind
 no se ha podido leer el diccionario personal	das persönliche Wörterbuch konnte nicht gelesen werden
 el diccionario personal está lleno	das persönliche Wörterbuch ist voll
 escribe el texto que tiene que salir	geben Sie den anzuzeigenden Text ein
