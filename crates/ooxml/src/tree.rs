@@ -23,6 +23,8 @@ pub struct Tree {
     before: Box<str>,
     pub root: Elem,
     next: u32,
+    /// Groups being edited from inside, the outer one first. Never written: it is only for the editor.
+    pub scope: Vec<u32>,
 }
 
 pub fn escape(s: &str) -> String {
@@ -301,7 +303,7 @@ impl Tree {
                 if let Some(e) = closed {
                     match stack.last_mut() {
                         Some(p) => p.children.push(Child::E(e)),
-                        None => return Ok(Tree { before: before.into(), root: e, next }),
+                        None => return Ok(Tree { before: before.into(), root: e, next, scope: vec![] }),
                     }
                 }
                 continue;

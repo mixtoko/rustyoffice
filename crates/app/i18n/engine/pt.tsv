@@ -277,7 +277,6 @@ El archivo no es una presentación de PowerPoint.	O ficheiro não é uma apresen
 alguna diapositiva está dañada y sale vacía	algum diapositivo está danificado e fica vazio
 las tramas de relleno se ven como color liso	os preenchimentos de padrão são mostrados como cor lisa
 hay demasiadas formas	há demasiadas formas
-los grupos girados salen sin girar	os grupos rodados ficam sem rodar
 la tinta dibujada a mano no se convierte	a tinta desenhada à mão não é convertida
 alguna imagen enlazada o dañada no se convierte	alguma imagem ligada ou danificada não é convertida
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	os vídeos e sons ligados fora do ficheiro ficam como imagem fixa
@@ -874,6 +873,27 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	Uma tabela não 
 Ya hay una tabla o un nombre que se llama así	Já há uma tabela ou um nome com esse nome
 La tabla dinámica no tiene ningún valor que dibujar	A tabela dinâmica não tem nenhum valor para representar
 La tabla dinámica no tiene nombre	A tabela dinâmica não tem nome
+El factor va de 0 a 1	O fator vai de 0 a 1
+El periodo va de 1 a la cantidad de filas	O período vai de 1 ao número de linhas
+Estadístico z	Estatística z
+Ji cuadrado crítico al 5 %	Qui-quadrado crítico a 5 %
+La muestra tiene que ser más pequeña que los datos	A amostra tem de ser menor do que os dados
+Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	As contagens não podem ser negativas, e cada linha e coluna precisa de alguma
+Prueba ji cuadrado de independencia	Teste qui-quadrado de independência
+Prueba z de dos medias	Teste z de duas médias
+z crítico de dos colas al 5 %	z crítico bilateral a 5 %
+z crítico de una cola al 5 %	z crítico unilateral a 5 %
+El número de la primera página va de 1 a 9999	O número da primeira página vai de 1 a 9999
+Hay celdas con letras de varios formatos: no se cambian aquí	Há células com letras de vários formatos: não são alteradas aqui
+Hay fórmulas que no se han podido calcular	Há fórmulas que não foi possível calcular
+La hoja no tiene comentarios	A folha não tem comentários
+No hay títulos que sirvan de nombre	Não há títulos que sirvam de nome
+Selecciona los datos junto con sus títulos	Selecione os dados juntamente com os seus títulos
+Son demasiados comentarios de una vez	São demasiados comentários de uma vez
+Son demasiados nombres de una vez	São demasiados nomes de uma vez
+Esa hoja no se ha podido leer entera	Não foi possível ler essa folha por completo
+Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	Os dois livros contam as datas a partir de dias diferentes: não se podem juntar
+La hoja tiene una tabla dinámica: no se puede duplicar	A folha tem uma tabela dinâmica: não se pode duplicar
 las celdas elegidas no forman un rectángulo	as células selecionadas não formam um retângulo
 lo copiado tiene más columnas de las que quedan en la tabla	o conteúdo copiado tem mais colunas do que as que restam na tabela
 un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	um objeto alinhado com o texto não cobre outros: altere primeiro a moldagem
@@ -902,6 +922,11 @@ La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	A tabela tem
 el número va de 0 a 9999	o número vai de 0 a 9999
 Número total de diapositivas	Número total de diapositivos
 eso no es un archivo	isso não é um ficheiro
+las formas de un grupo no se animan por separado	as formas de um grupo não se animam em separado
+la forma tiene texto: quítalo antes de dividirla	a forma tem texto: remova-o antes de a dividir
+no hay nada que dividir: elige una línea o una forma con varios lados	nada para dividir: escolha uma linha ou uma forma com vários lados
+elige dos líneas abiertas o más	escolha duas ou mais linhas abertas
+elige otro objeto	escolha outro objeto
 ese cambio ya no está	essa alteração já não existe
 aquí no hay ningún enlace	não há nenhuma ligação aqui
 escribe el texto del enlace	escreva o texto da ligação

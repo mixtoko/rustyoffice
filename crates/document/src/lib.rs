@@ -112,6 +112,8 @@ pub struct PropC {
     pub change: Option<Arc<Revision>>,
     /// Language for spell checking: see `lang`.
     pub lang: u16,
+    /// Seen on screen and not on paper, where it leaves its gap: the text of a placeholder.
+    pub screen_only: bool,
     /// `w:rtl`: the run is right to left, and it takes the complex-script formatting.
     pub rtl: bool,
     /// Formatting of complex scripts (Arabic, Hebrew...): `w:rFonts w:cs`, `w:szCs`, `w:bCs`
@@ -191,6 +193,7 @@ impl Default for PropC {
             comment: None,
             change: None,
             lang: lang::UNSPECIFIED,
+            screen_only: false,
             rtl: false,
             cs_font: None,
             cs_size: None,
@@ -449,6 +452,8 @@ pub struct Table {
     pub indent: f32,
     pub width: TableWidth,
     pub fixed_layout: bool,
+    /// Room above and below, which only the tables of ODF have.
+    pub space: [f32; 2],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -664,6 +669,8 @@ pub struct Document {
     pub hyphen_options: typography::HyphenOptions,
     /// Title, author… and file name, for the fields that show them.
     pub field_data: fields::FieldData,
+    /// Some field shows a heading of its page.
+    pub shows_headings: bool,
     /// Definitions of the lists, to write them as such in other formats.
     pub lists: Arc<Numbering>,
 }

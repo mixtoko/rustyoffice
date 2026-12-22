@@ -341,7 +341,10 @@ impl Editor {
                     ext_list = a.root.child_mut("extLst").map(|e| e.to_node());
                     Ok(nodes)
                 },
-                |f, _| Ok(f.to_string()),
+                |f, _, o| {
+                    o.push_str(f);
+                    Ok(())
+                },
             )
             .map_err(err)?;
             s.package.set(&part, n.into_bytes());
@@ -489,5 +492,34 @@ mod tests {
         // The highest one gets the up arrow.
         assert_eq!(conditional::effect(&r, &r.sheets[0], 5, 0).unwrap().icon.map(|i| i.1), Some(2));
         assert_eq!(conditional::effect(&r, &r.sheets[0], 0, 0).unwrap().icon.map(|i| i.1), Some(0));
+    }
+    /// What a rule gathers is kept while its cells do not change, also by a formula or by undoing.
+    #[test]
+    fn rules_follow_the_cells() {
+        let (mut e, mut l) = workbook("");
+        let def = |kind: &str| Definition { kind: kind.into(), ..Default::default() };
+        let t = |v: &[(u32, u32, &str)]| v.iter().map(|x| (x.0, x.1, x.2.to_string())).collect::<Vec<_>>();
+        e.write(&mut l, 0, t(&[(0, 0, "1"), (1, 0, "2"), (2, 0, "3"), (3, 0, "=D1"), (4, 0, "50"), (0, 3, "4")])).unwrap();
+        let r = [def("duplicateValues"), Definition { over: true, ..def("aboveAverage") }, Definition { colors: vec![0xF8696B, 0x63BE7B], ..def("colorScale") }];
+        let r = r.into_iter().map(|d| NewRule { ranges: vec![Range::read("A1:A5").unwrap()], source: RuleSource::New(d, Some(Format { bold: true, ..Default::default() })) }).collect();
+        e.conditional(&mut l, 0, r).unwrap();
+        let check = |e: &mut crate::edit::Editor, l: &Workbook, what: &str| {
+            let fresh = reread(e, l);
+            for f in 0..5 {
+                let of = |l: &Workbook| format!("{:?}", conditional::effect(l, &l.sheets[0], f, 0));
+                assert_eq!(of(l), of(&fresh), "{what}, row {f}");
+            }
+            format!("{:?}", (0..5).map(|f| conditional::effect(l, &l.sheets[0], f, 0)).collect::<Vec<_>>())
+        };
+        let a = check(&mut e, &l, "start");
+        e.write(&mut l, 0, t(&[(1, 1, "7")])).unwrap();
+        assert_eq!(check(&mut e, &l, "outside"), a);
+        e.write(&mut l, 0, t(&[(0, 0, "3")])).unwrap();
+        let b = check(&mut e, &l, "inside");
+        assert_ne!(a, b);
+        e.write(&mut l, 0, t(&[(0, 3, "2")])).unwrap();
+        assert_ne!(check(&mut e, &l, "by a formula"), b);
+        e.undo(&mut l, false);
+        assert_eq!(check(&mut e, &l, "undone"), b);
     }
 }

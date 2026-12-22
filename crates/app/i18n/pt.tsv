@@ -362,7 +362,6 @@ Hoja desprotegida	Folha desprotegida
 Hoja protegida: las celdas bloqueadas no se pueden cambiar	Folha protegida: as células bloqueadas não podem ser alteradas
 Incremento  	Incremento  
 Juntar los separadores seguidos	Unir delimitadores
-La copia no lleva gráficos, imágenes, comentarios ni tablas	A cópia não inclui gráficos, imagens, comentários nem tabelas
 La primera fila es el encabezado	O intervalo contém etiquetas de colunas
 Lineal	Linear
 Lo de la derecha de la columna se sobrescribe.	O que estiver à direita da coluna é substituído.
@@ -3406,6 +3405,74 @@ Pon el cursor dentro de una tabla	Coloque o cursor dentro de uma tabela
 Rango	Intervalo
 Total de «{}»	Total de «{}»
 Gráfico dinámico	Gráfico dinâmico
+Más órdenes de celdas	Mais comandos de células
+1 celda no cumple su validación: está seleccionada	1 célula não cumpre a sua validação: está selecionada
+1 fórmula convertida en valor	1 fórmula convertida em valor
+Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Algo não veio com as folhas: gráficos, imagens, tabelas ou fórmulas que usam outras folhas desse livro (vem o resultado)
+Borrar parte del contenido…	Apagar parte do conteúdo…
+Con decimales	Com decimais
+Con la columna de la derecha	Com a coluna da direita
+Con la columna de la izquierda	Com a coluna da esquerda
+Con la fila de abajo	Com a linha de baixo
+Con la fila de arriba	Com a linha de cima
+Con sus fórmulas y formatos, detrás de la hoja actual.	Com as suas fórmulas e formatos, depois da folha atual.
+Convertir fórmulas en valores	Converter fórmulas em valores
+Crear nombres con los títulos	Criar nomes a partir dos títulos
+Crear nombres con los títulos…	Criar nomes a partir dos títulos…
+Desordenar las filas	Baralhar as linhas
+Destacar valores	Destacar valores
+Distribución normal	Distribuição normal
+Eliminar todos los comentarios	Eliminar todos os comentários
+Encabezados de filas y columnas	Cabeçalhos de linhas e colunas
+Enteros	Inteiros
+Fechas y horas	Datas e horas
+Formatos	Formatos
+Fórmulas	Fórmulas
+La hoja no tiene validación de datos	A folha não tem validação de dados
+Las primeras {} celdas que no cumplen su validación están seleccionadas	As primeiras {} células que não cumprem a sua validação estão selecionadas
+Líneas de la cuadrícula	Linhas da grelha
+Mostrar todos los comentarios	Mostrar todos os comentários
+No hay fórmulas en la selección	Não há fórmulas na seleção
+Nombres creados: {}	Nomes criados: {}
+Números al azar	Números aleatórios
+Números al azar…	Números aleatórios…
+Ocultar todos los comentarios	Ocultar todos os comentários
+Se escriben como valores: no cambian al recalcular.	São escritos como valores: não mudam ao recalcular.
+Selecciona varias filas con datos	Selecione várias linhas com dados
+Seleccionar los datos no válidos	Selecionar os dados inválidos
+Son demasiadas celdas: no se han podido mirar todas	São demasiadas células: não foi possível verificar todas
+Todas las hojas	Todas as folhas
+Todos los datos cumplen su validación	Todos os dados cumprem a sua validação
+Vacío: todos	Vazio: todos
+Valores cero	Valores zero
+{} celdas no cumplen su validación: están seleccionadas	{} células não cumprem a sua validação: estão selecionadas
+{} fórmulas convertidas en valores	{} fórmulas convertidas em valores
+Cuántas	Quantas
+De 0 a 1	De 0 a 1
+Factor de suavizado	Fator de suavização
+Muestra de las filas	Amostra das linhas
+Prueba ji cuadrado de independencia	Teste qui-quadrado de independência
+Prueba z de dos medias	Teste z de duas médias
+Se toma	Toma-se
+Suavizado exponencial	Suavização exponencial
+Una cantidad al azar	Uma quantidade ao acaso
+Una de cada tantas	Uma em cada tantas
+Vacío: la de los datos	Vazio: a dos dados
+Varianza de la primera	Variância da primeira
+Varianza de la segunda	Variância da segunda
+Insertar hojas de un archivo…	Inserir folhas de um ficheiro…
+La copia no lleva las tablas, las segmentaciones ni los controles	A cópia não inclui as tabelas, as segmentações nem os controlos
+Centrar en la página a lo alto	Centrar verticalmente na página
+Centrar en la página a lo ancho	Centrar horizontalmente na página
+Hacia abajo y luego a la derecha	Para baixo e depois para a direita
+Hacia la derecha y luego abajo	Para a direita e depois para baixo
+Imprimir los encabezados de filas y columnas	Imprimir os cabeçalhos de linhas e colunas
+Número de la primera página	Número da primeira página
+Orden de las páginas	Ordem das páginas
+vacío: la que siga	vazio: a que se seguir
+Insertar hojas de un archivo	Inserir folhas de um ficheiro
+Insertar un nombre…	Inserir um nome…
+El libro no tiene nombres	O livro não tem nomes
 Bajar el párrafo	Mover parágrafo para baixo
 Ir a la página	Ir para a página
 Subir el párrafo	Mover parágrafo para cima
@@ -3421,7 +3488,6 @@ Contar palabras…	Contagem de palavras…
 Distinguir mayúsculas	Diferenciar maiúsculas
 Dónde	Onde
 El del documento	O do documento
-Eliminar todos los comentarios	Eliminar todos os comentários
 Escribe un número de 1 a {}	Introduza um número de 1 a {}
 Esta imagen no se puede guardar	Não é possível guardar esta imagem
 Esta imagen no se puede voltear	Não é possível inverter esta imagem
@@ -3538,6 +3604,17 @@ De derecha a izquierda	Da direita para a esquerda
 Hoja de derecha a izquierda	Folha da direita para a esquerda
 Hoja de izquierda a derecha	Folha da esquerda para a direita
 Dirección del texto	Direção do texto
+Entrar en el grupo	Entrar no grupo
+Salir del grupo	Sair do grupo
+Delante de un objeto…	À frente de um objeto…
+Detrás de un objeto…	Atrás de um objeto…
+Pulsa el otro objeto; Esc para dejarlo	Clique no outro objeto; Esc para cancelar
+Distancia de la rejilla…	Espaçamento da grelha…
+Rejilla	Grelha
+Distancia entre puntos (cm)	Distância entre os pontos (cm)
+Dividir en líneas	Dividir em linhas
+Conectar líneas	Ligar linhas
+Imagen	Imagem
 # List of tracked changes
 Aceptar {}	Aceitar {}
 Autor: todos ▾	Autor: todos ▾

@@ -246,3 +246,43 @@ pub(crate) fn check_sample(g: &Chart) {
     assert_eq!((g.groups[0].kind, s.len(), s[1].name.as_str(), s[1].color), (T::Bars { horizontal: false }, 2, "Gastos", Some(0x112231)));
     assert_eq!((&s[0].values[..], s[0].categories[2].as_str()), (&[Some(10.), Some(20.), None, Some(32.)][..], "Mar & co"));
 }
+
+/// Whether a line begins on the axis or half a category after it.
+#[test]
+fn lines_begin_where_they_did() {
+    for (between, origin) in [("between", "0.5"), ("midCat", "0")] {
+        let axes = axes("").replace("<c:crossAx val=\"1\"/>", &format!("<c:crossAx val=\"1\"/><c:crossBetween val=\"{between}\"/>"));
+        let p = part(&format!("<c:plotArea><c:lineChart><c:grouping val=\"standard\"/>{}{AX}</c:lineChart>{axes}</c:plotArea>", ser(0, "")));
+        let o = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+        assert!(o.contains(&format!("loext:major-origin=\"{origin}\"")), "{o}");
+        assert_eq!(round(&p, SHEET).0.find("crossBetween").and_then(|x| x.attr("val")), Some(between));
+        // LibreOffice begins on the axis if it does not say.
+        let bare = o.replace(&format!(" loext:major-origin=\"{origin}\""), "");
+        assert!(to_ooxml(&Node::read(bare.as_bytes()).unwrap(), SHEET).unwrap().xml.contains("<c:crossBetween val=\"midCat\"/>"));
+    }
+}
+
+/// An axis without a line keeps its labels, which LibreOffice hides with the axis.
+#[test]
+fn an_axis_without_a_line_keeps_its_labels() {
+    let axes = axes("").replace("<c:crossAx val=\"2\"/>", "<c:spPr><a:ln><a:noFill/></a:ln></c:spPr><c:crossAx val=\"2\"/>");
+    let p = part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>{}{AX}</c:barChart>{axes}</c:plotArea>", ser(0, "")));
+    let o = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+    assert!(!o.contains("chart:visible=\"false\"") && o.contains("draw:stroke=\"none\""), "{o}");
+    let n = round(&p, SHEET).0;
+    let x = n.find("catAx").unwrap();
+    assert!(x.path(&["spPr", "ln", "noFill"]).is_some());
+    assert_eq!((x.child("delete").and_then(|d| d.attr("val")), x.child("tickLblPos").and_then(|d| d.attr("val"))), (Some("0"), Some("nextTo")));
+}
+
+/// The format of the text of a title, which LibreOffice writes in a piece of it.
+#[test]
+fn the_font_of_a_title_survives() {
+    let p = part(&format!("<c:title><c:tx><c:rich><a:p><a:r><a:t>Sales</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>{}{AX}</c:barChart>{}</c:plotArea>", ser(0, ""), axes("")));
+    let o = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+    let o = o.replace("<text:p>Sales</text:p>", "<text:p><text:span text:style-name=\"T1\">Sales</text:span></text:p>").replacen("</office:automatic-styles>", "<style:style style:name=\"T1\" style:family=\"text\"><style:text-properties fo:font-family=\"Carlito\" fo:font-weight=\"bold\" fo:color=\"#404040\"/></style:style></office:automatic-styles>", 1);
+    let n = Node::read(to_ooxml(&Node::read(o.as_bytes()).unwrap(), SHEET).unwrap().xml.as_bytes()).unwrap();
+    let r = n.find("title").and_then(|t| t.find("r")).and_then(|r| r.child("rPr")).unwrap();
+    assert_eq!((r.attr("b"), r.find("latin").and_then(|l| l.attr("typeface")), r.find("srgbClr").and_then(|c| c.attr("val"))), (Some("1"), Some("Carlito"), Some("404040")), "{o}");
+    assert!(r.attr("sz").is_some());
+}

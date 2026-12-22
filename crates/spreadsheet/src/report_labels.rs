@@ -1,7 +1,7 @@
 //! Words of the reports of the analyses and scenarios, which stay in the file.
 
 /// Spanish, and English, French, German, Italian, Portuguese, Brazilian and Catalan.
-pub(crate) const LABELS: [(&str, [&str; 7]); 64] = [
+pub(crate) const LABELS: [(&str, [&str; 7]); 75] = [
     ("Resumen de escenarios", ["Scenario summary", "Résumé des scénarios", "Szenarioübersicht", "Riepilogo scenari", "Resumo de cenários", "Resumo de cenários", "Resum d’escenaris"]),
     ("Valores actuales", ["Current values", "Valeurs actuelles", "Aktuelle Werte", "Valori attuali", "Valores atuais", "Valores atuais", "Valors actuals"]),
     ("Celdas que cambian", ["Changing cells", "Cellules variables", "Veränderbare Zellen", "Celle variabili", "Células que mudam", "Células variáveis", "Cel·les que canvien"]),
@@ -66,4 +66,15 @@ pub(crate) const LABELS: [(&str, [&str; 7]); 64] = [
     ("% acumulado", ["Cumulative %", "% cumulé", "Kumuliert %", "% cumulativa", "% acumulada", "% acumulada", "% acumulat"]),
     ("Desde", ["From", "De", "Von", "Da", "De", "De", "Des de"]),
     ("Hasta", ["To", "À", "Bis", "A", "Até", "Até", "Fins a"]),
+    ("Muestra", ["Sample", "Échantillon", "Stichprobe", "Campione", "Amostra", "Amostra", "Mostra"]),
+    ("Suavizado", ["Smoothing", "Lissage", "Glättung", "Livellamento", "Suavização", "Suavização", "Suavitzat"]),
+    ("Prueba z", ["z-test", "Test z", "z-Test", "Test z", "Teste z", "Teste z", "Prova z"]),
+    ("Prueba z de dos medias", ["z-test of two means", "Test z de deux moyennes", "z-Test zweier Mittelwerte", "Test z di due medie", "Teste z de duas médias", "Teste z de duas médias", "Prova z de dues mitjanes"]),
+    ("Estadístico z", ["z statistic", "Statistique z", "z-Statistik", "Statistica z", "Estatística z", "Estatística z", "Estadístic z"]),
+    ("z crítico de una cola al 5 %", ["One-tailed critical z at 5%", "z critique unilatéral à 5 %", "Kritischer z-Wert, einseitig, 5 %", "z critico a una coda al 5 %", "z crítico unilateral a 5 %", "z crítico unicaudal a 5%", "z crític d’una cua al 5 %"]),
+    ("z crítico de dos colas al 5 %", ["Two-tailed critical z at 5%", "z critique bilatéral à 5 %", "Kritischer z-Wert, zweiseitig, 5 %", "z critico a due code al 5 %", "z crítico bilateral a 5 %", "z crítico bicaudal a 5%", "z crític de dues cues al 5 %"]),
+    ("Ji cuadrado", ["Chi-square", "Khi-deux", "Chi-Quadrat", "Chi quadrato", "Qui-quadrado", "Qui-quadrado", "Khi quadrat"]),
+    ("Prueba ji cuadrado de independencia", ["Chi-square test of independence", "Test du khi-deux d’indépendance", "Chi-Quadrat-Unabhängigkeitstest", "Test chi quadrato di indipendenza", "Teste qui-quadrado de independência", "Teste qui-quadrado de independência", "Prova khi quadrat d’independència"]),
+    ("Ji cuadrado crítico al 5 %", ["Critical chi-square at 5%", "Khi-deux critique à 5 %", "Kritisches Chi-Quadrat, 5 %", "Chi quadrato critico al 5 %", "Qui-quadrado crítico a 5 %", "Qui-quadrado crítico a 5%", "Khi quadrat crític al 5 %"]),
+    ("Valores esperados", ["Expected values", "Valeurs attendues", "Erwartete Werte", "Valori attesi", "Valores esperados", "Valores esperados", "Valors esperats"]),
 ];

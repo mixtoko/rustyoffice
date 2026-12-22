@@ -315,6 +315,7 @@ pub fn bounds(cmds: &[Command]) -> Option<[f32; 4]> {
                 }
             }
             Command::Clip { x, y, w, h } => clips.push([*x, *y, x + w, y + h]),
+            Command::ScreenOnly(_) => {}
             Command::EndClip => {
                 clips.pop();
             }
