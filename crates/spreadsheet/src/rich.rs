@@ -33,6 +33,7 @@ pub struct Run {
 
 /// Items that `Font` holds, or that only say again what it does.
 const KNOWN: [&str; 13] = ["rFont", "sz", "b", "i", "strike", "u", "color", "vertAlign", "family", "charset", "scheme", "condense", "extend"];
+const ORDER: [&str; 15] = ["b", "i", "strike", "condense", "extend", "outline", "shadow", "u", "vertAlign", "sz", "color", "rFont", "family", "charset", "scheme"];
 const MAX_FONTS: usize = 1 << 16;
 
 fn attributes(n: &Node) -> String {
@@ -60,7 +61,10 @@ impl RunFont {
     fn set(&mut self, name: &str, value: Option<String>) {
         self.items.retain(|x| &*x.0 != name);
         if let Some(v) = value {
-            self.items.push((name.into(), v.into()));
+            // Where Excel writes it.
+            let place = |n: &str| ORDER.iter().position(|x| *x == n).unwrap_or(ORDER.len());
+            let i = self.items.iter().position(|x| place(&x.0) > place(name)).unwrap_or(self.items.len());
+            self.items.insert(i, (name.into(), v.into()));
         }
     }
     /// What is not in `Font`: outline, shadow, a double underline…
