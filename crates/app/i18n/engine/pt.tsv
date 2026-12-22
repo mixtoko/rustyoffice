@@ -851,3 +851,25 @@ no tiene páginas	não tem páginas
 un cifrado distinto del estándar	uma cifra diferente da padrão
 el PDF es demasiado grande o complejo: se ha dejado fuera una parte	o PDF é demasiado grande ou complexo: uma parte foi deixada de fora
 algunas imágenes del PDF se han guardado con menos resolución para que quepan	algumas imagens do PDF foram guardadas com menor resolução para caberem
+# Calc tables
+Es la cabecera de una tabla: escribe un nombre de columna	É o cabeçalho de uma tabela: escreva um nome de coluna
+El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	O nome de uma tabela começa por uma letra ou «_» e só tem letras, números, «_» e pontos
+El nuevo rango tiene que tocar la tabla	O novo intervalo tem de tocar na tabela
+En ese rango hay otra tabla, una tabla dinámica o celdas combinadas	Nesse intervalo há outra tabela, uma tabela dinâmica ou células unidas
+Esa columna está fuera de la tabla	Essa coluna está fora da tabela
+Esa columna no es de la tabla	Essa coluna não é da tabela
+Esa tabla ya no existe	Essa tabela já não existe
+Esas celdas ya son parte de una tabla	Essas células já fazem parte de uma tabela
+Ese estilo de tabla no existe	Esse estilo de tabela não existe
+Ese filtro no se sabe aplicar a una tabla	Esse filtro não se sabe aplicar a uma tabela
+Hay otra columna con un filtro especial que aquí no se sabe aplicar	Há outra coluna com um filtro especial que aqui não se sabe aplicar
+La fila de títulos de la tabla tiene que seguir en su sitio	A linha de cabeçalho da tabela tem de ficar no seu lugar
+La tabla necesita su fila de títulos y al menos una de datos	A tabela precisa da linha de cabeçalho e de pelo menos uma de dados
+La tabla no cabe en la hoja	A tabela não cabe na folha
+La tabla no tiene botones de filtro	A tabela não tem botões de filtro
+No cabe una fila más en la hoja	Não cabe mais uma linha na folha
+Un CSV no guarda tablas: guárdalo como Excel u ODS	Um CSV não guarda tabelas: guarde-o como Excel ou ODS
+Una tabla no puede estar encima de una tabla dinámica	Uma tabela não pode estar em cima de uma tabela dinâmica
+Una tabla no puede tener celdas combinadas: sepáralas antes	Uma tabela não pode ter células unidas: separe-as antes
+Una tabla no puede tener fórmulas matriciales de varias celdas	Uma tabela não pode ter fórmulas matriciais de várias células
+Ya hay una tabla o un nombre que se llama así	Já há uma tabela ou um nome com esse nome

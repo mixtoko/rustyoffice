@@ -435,6 +435,22 @@ impl Editor {
         })
     }
 
+    /// Table Design in one step: settings, the total of a column and a new range.
+    pub fn change_table(&mut self, l: &mut Workbook, i: usize, k: usize, x: &Settings, total: Option<(usize, Total)>, range: Option<Range>) -> R<()> {
+        let t = l.sheets.get(i).and_then(|h| h.tables.get(k)).cloned().ok_or("Esa tabla ya no existe")?;
+        self.whole(l, (i, t.range), |s, l| {
+            if let Some(r) = range {
+                s.unrecorded(|s| s.resize_table(l, i, k, r))?;
+            }
+            s.unrecorded(|s| s.set_table(l, i, k, x))?;
+            if let Some((j, y)) = total.filter(|_| x.totals) {
+                if l.sheets[i].tables[k].totals_row.get(j).is_some_and(|z| *z != y) {
+                    s.unrecorded(|s| s.set_total(l, i, k, j, y))?;
+                }
+            }
+            Ok(())
+        })
+    }
     /// Puts or removes the totals row: below the data, moving down what is under it.
     fn switch_totals(&mut self, l: &mut Workbook, i: usize, k: usize, on: bool) -> R<()> {
         let t = l.sheets[i].tables[k].clone();
@@ -645,6 +661,10 @@ impl Editor {
         }
         self.swap_tables(l, i, v);
         self.shown_or_hidden(l, i, (t.range.f0 + 1, t.range.f1), &|_| true);
+    }
+    /// Shows only some values of a column of table `k`, or all of them.
+    pub fn filter_table_values(&mut self, l: &mut Workbook, i: usize, k: usize, col: u32, show: Option<Vec<String>>) -> R<()> {
+        self.filter_table(l, i, k, col, show.map(|v| Criterion::Values(v.iter().map(|t| t.trim().to_lowercase()).collect())))
     }
     /// Filters a column of table `k` by a criterion, or shows all of it.
     pub fn filter_table(&mut self, l: &mut Workbook, i: usize, k: usize, col: u32, x: Option<Criterion>) -> R<()> {

@@ -54,8 +54,15 @@ pub fn range_of(l: &Workbook, text: &str, sheet: usize) -> Option<(usize, Range)
     let t = text.trim().trim_start_matches('=');
     match l.name(t, sheet) {
         Some(n) => range_of_ref(l, &n.formula, sheet),
-        None => range_of_ref(l, t, sheet),
+        None => table_range(l, t).or_else(|| range_of_ref(l, t, sheet)),
     }
+}
+/// The data of a table, by its name.
+fn table_range(l: &Workbook, t: &str) -> Option<(usize, Range)> {
+    let (i, k) = l.table_named(t)?;
+    let x = &l.sheets[i].tables[k];
+    let (f0, f1) = x.data()?;
+    Some((i, Range { f0, f1, ..x.range }))
 }
 
 /// Like [`range_of`], for a reference only: names are not looked up.
