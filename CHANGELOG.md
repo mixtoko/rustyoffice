@@ -12,6 +12,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Fontwork (WordArt) in RustyWriter, RustyImpress and RustyDraw: a gallery of styles, text bent along the 40 OOXML text warps with fill, outline, shadow and adjust handles, kept in PPTX, DOCX, ODP, ODG and ODT and exported to PDF as vectors.
 - Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
   automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
+- The help and the argument names of every RustyCalc function in French, German, Italian, Portuguese (with its Brazilian
+  variants) and Catalan, unpacked only when shown.
+- Indian digit grouping (`12,34,567`): in the en-IN locale, and in any other with the formats `#,##,##0` and `[$-4009]`,
+  kept in XLSX and ODS.
 - Slicers of tables and pivot tables in RustyCalc (Data > Slicer), read from and saved to XLSX; columns inserted and
   deleted across a table, tables without a header row, and pivot charts with a kind and field buttons that filter.
 - Right-to-left text (Arabic, Hebrew, Persian, Urdu) in every app with the Unicode Bidirectional Algorithm: paragraph direction, mirrored alignment, indents,
@@ -19,6 +23,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: insert sheets from another file, duplicated sheets keep their charts, images and notes, show or hide grid lines, headers and zeros,
   value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
 
+### RustyWriter
+- Find and replace changes formats and styles too; whole cells of a table are selected, formatted, copied, pasted and
+  merged as a block; several rows or columns at once and columns fitted to their text.
+- Move and sort paragraphs, go to a page, word count dialog, language of the selected text, lists and lines while
+  typing, styles updated from the selection, pictures replaced, saved and flipped, and the order of floating objects.
 ### RustyImpress
 - Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
 - Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.
@@ -41,6 +50,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - RustyCalc functions compared with LibreOffice over tens of thousands of formulas: range operators between functions, lookups in unsorted or computed
   lists, empty cells given as arguments, limits of statistical functions, dates before March 1900 and many error codes.
+- Number formats with text among the digits (telephone numbers, `##\,##\,##0`) keep it when saving as ODS.
 - The packages bring the licences of the libraries inside the program (`THIRD-PARTY-LICENSES.txt`, written by `tools/third_party.py`).
 - Sheets of more than 3,000 pages are exported and printed whole, up to 20,000 pages, and `--pdf` now says when some are left out.
 - Closer to LibreOffice when opening and saving: date formats and today's date in templates, page breaks before tables, endnotes on their own page, hidden slides left out of the PDF, old presentation backgrounds, empty files, printed sheet columns, and grouped shapes from DOC files; `tools/fidelity.py --import` measures PDF import.

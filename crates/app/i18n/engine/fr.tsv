@@ -895,6 +895,15 @@ Son demasiados nombres de una vez	Il y a trop de noms à la fois
 Esa hoja no se ha podido leer entera	Cette feuille n’a pas pu être lue entièrement
 Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	Les deux classeurs comptent les dates depuis des jours différents : on ne peut pas les réunir
 La hoja tiene una tabla dinámica: no se puede duplicar	La feuille contient un tableau dynamique : elle ne peut pas être dupliquée
+las celdas elegidas no forman un rectángulo	les cellules sélectionnées ne forment pas un rectangle
+lo copiado tiene más columnas de las que quedan en la tabla	le contenu copié a plus de colonnes qu’il n’en reste dans le tableau
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	un objet aligné sur le texte n’en recouvre pas d’autres : modifiez d’abord son habillage
+ahí cambia la sección: no se puede mover al otro lado	la section change à cet endroit : impossible de passer de l’autre côté
+elige los párrafos que quieres ordenar	sélectionnez les paragraphes à trier
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	sélectionnez des paragraphes consécutifs, dans une même cellule ou zone de texte
+elige solo párrafos, sin tablas	sélectionnez uniquement des paragraphes, sans tableaux
+tras una tabla tiene que quedar un párrafo	un paragraphe doit suivre un tableau
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Commencer une liste avec « - » ou « 1. », et tracer une ligne avec « --- »
 esta forma no tiene puntos de ajuste	cette forme n'a pas de points d'ajustement
 Ese gráfico ya no existe	Ce graphique n'existe plus
 Ese tipo de gráfico no vale para una tabla dinámica	Ce type de graphique ne convient pas à un tableau croisé dynamique

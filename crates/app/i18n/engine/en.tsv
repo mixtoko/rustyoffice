@@ -896,6 +896,15 @@ Son demasiados nombres de una vez	There are too many names at once
 Esa hoja no se ha podido leer entera	That sheet could not be read entirely
 Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	The two workbooks count dates from different days: they cannot be joined
 La hoja tiene una tabla dinámica: no se puede duplicar	The sheet has a pivot table: it cannot be duplicated
+las celdas elegidas no forman un rectángulo	the selected cells do not form a rectangle
+lo copiado tiene más columnas de las que quedan en la tabla	what was copied has more columns than are left in the table
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	an object in line with the text does not cover others: change its wrapping first
+ahí cambia la sección: no se puede mover al otro lado	the section changes there: it cannot be moved across
+elige los párrafos que quieres ordenar	select the paragraphs you want to sort
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	select consecutive paragraphs, within one cell or text box
+elige solo párrafos, sin tablas	select only paragraphs, without tables
+tras una tabla tiene que quedar un párrafo	a paragraph has to follow a table
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Start a list with “- ” or “1. ”, and draw a line with “---”
 esta forma no tiene puntos de ajuste	this shape has no adjustment points
 Ese gráfico ya no existe	That chart no longer exists
 Ese tipo de gráfico no vale para una tabla dinámica	That chart type cannot be used with a pivot table

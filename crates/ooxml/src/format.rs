@@ -1,5 +1,5 @@
 //! Excel number and date formats, displayed according to the locale.
-use crate::regional::{current, Conventions};
+use crate::regional::{current, separates, Conventions};
 use crate::theme::Color;
 
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -41,6 +41,8 @@ struct Section {
     /// Month and day names fixed by a `[$-409]` tag: 0 locale's, 1 Spanish, 2 English.
     language: u8,
     thousands: bool,
+    /// Lakhs and crores (`#,##,##0`, `[$-4009]`) or threes (`[$-409]`), whatever the locale does.
+    indian: Option<bool>,
     scale: i32,
     p: Vec<P>,
 }
@@ -144,9 +146,31 @@ fn color(n: &str) -> Option<Color> {
     })
 }
 
+/// Languages of India in `[$-4009]` tags: Hindi, Bengali, Punjabi, Gujarati, Odia, Tamil, Telugu,
+/// Kannada, Malayalam, Assamese, Marathi, Sanskrit, Konkani and English.
+const INDIA: [u32; 14] = [0x439, 0x445, 0x446, 0x447, 0x448, 0x449, 0x44A, 0x44B, 0x44C, 0x44D, 0x44E, 0x44F, 0x457, 0x4009];
+
+/// Whether the locale of a tag (`4009`, `4000439`, `en-IN`) is one of India.
+pub fn indian_locale(tag: &str) -> bool {
+    let t = tag.trim();
+    let named = |(l, c): (&str, &str)| c.eq_ignore_ascii_case("in") && l.len() >= 2 && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    t.rsplit_once('-').is_some_and(named) || u32::from_str_radix(t, 16).is_ok_and(|l| INDIA.contains(&(l & 0xFFFF)))
+}
+
+/// Whether the integer part of a code (`#,##,##0`) groups its last three digits and then by pairs.
+pub fn indian_groups(int_part: &str) -> bool {
+    let digits = |s: &str| s.chars().filter(|c| matches!(c, '0' | '#' | '?')).count();
+    let mut g = int_part.rsplit(',');
+    let last = g.next().map(digits);
+    let before = g.next().map(digits);
+    last == Some(3) && before == Some(2) && g.next().is_some_and(|x| digits(x) > 0)
+}
+
 fn section(t: &str) -> Option<Section> {
     let c: Vec<char> = t.chars().collect();
     let mut s = Section::default();
+    // Digits and separators of the integer part, to see how it groups.
+    let mut shape = String::new();
     let lit = |p: &mut Vec<P>, ch: &str| match p.last_mut() {
         Some(P::Lit(l)) => l.push_str(ch),
         _ => p.push(P::Lit(ch.into())),
@@ -199,6 +223,10 @@ fn section(t: &str) -> Option<Section> {
                             };
                         }
                     }
+                    // A currency says which one it is, not how to group: as LibreOffice does.
+                    if symbol.is_empty() && !loc.is_empty() {
+                        s.indian = Some(indian_locale(loc));
+                    }
                     lit(&mut s.p, symbol);
                 } else if let Some(x) = color(&d) {
                     s.color = Some(x);
@@ -213,7 +241,12 @@ fn section(t: &str) -> Option<Section> {
                     s.cond = Some((op, d[op.len()..].trim().parse().ok()?));
                 }
             }
-            '0' | '#' | '?' => s.p.push(P::Dig(ch)),
+            '0' | '#' | '?' => {
+                if !s.p.contains(&P::Point) {
+                    shape.push(ch);
+                }
+                s.p.push(P::Dig(ch));
+            }
             '.' => {
                 let zeros = c[i + 1..].iter().take_while(|x| **x == '0').count();
                 if zeros > 0 && matches!(last_date(&s.p), Some(P::Sec(_) | P::TotS(_))) {
@@ -230,6 +263,9 @@ fn section(t: &str) -> Option<Section> {
                 let continues = matches!(c.get(i + commas), Some('0' | '#' | '?'));
                 if before && continues {
                     s.thousands = true;
+                    if !s.p.contains(&P::Point) {
+                        shape.push(',');
+                    }
                 } else if before {
                     s.scale += commas as i32;
                 } else {
@@ -286,6 +322,9 @@ fn section(t: &str) -> Option<Section> {
             c => lit(&mut s.p, &c.to_string()),
         }
         i += n;
+    }
+    if indian_groups(&shape) {
+        s.indian = Some(true);
     }
     // `m` means minutes after an hour or before seconds.
     let idx: Vec<usize> = (0..s.p.len()).filter(|i| is_date(&s.p[*i])).collect();
@@ -579,6 +618,7 @@ const FIGURE_SPACE: char = '\u{2007}';
 impl Section {
     fn num(&self, v: f64, o: &mut Formatted, symbol: bool) {
         let cv = current();
+        let indian = self.indian.unwrap_or(cv.indian);
         let pct = self.p.iter().filter(|p| **p == P::Pct).count() as i32;
         let mut a = v.abs() * 100f64.powi(pct) / 1000f64.powi(self.scale);
         let point = self.p.iter().position(|p| *p == P::Point).unwrap_or(usize::MAX);
@@ -627,7 +667,7 @@ impl Section {
                                 _ => return,
                             }
                         }
-                        if self.thousands && pos > 0 && pos % 3 == 0 && (pos < int_part.len() || by == '0') {
+                        if self.thousands && separates(pos, indian) && (pos < int_part.len() || by == '0') {
                             o.text.push(cv.thousands);
                         }
                     };
@@ -930,6 +970,33 @@ mod tests {
         let date = Format::builtin(14);
         assert_eq!((date.number(46387., false).text, date.local_code(), date.code()), ("31/12/2026".into(), "dd/mm/yyyy", "dd/mm/yyyy"));
         assert_eq!(Format::builtin(4).number(1234.5, false).text, "1.234,50");
+    }
+    #[test]
+    fn lakhs_and_crores() {
+        use crate::regional::{with_regional, Regional::*};
+        let v = 123456789.5;
+        with_regional(EnIn, || {
+            for (n, r) in [(0., "0"), (999., "999"), (1000., "1,000"), (99999., "99,999"), (100000., "1,00,000"), (1234567., "12,34,567"), (-12345678., "-1,23,45,678")] {
+                assert_eq!(t(n, "#,##0"), r);
+            }
+            assert_eq!(t(v, "#,##0.00"), "12,34,56,789.50");
+            assert_eq!(t(12., "0,000,000"), "00,00,012");
+            assert_eq!(Format::builtin(7).number(v, false).text, "₹12,34,56,789.50");
+            assert_eq!(t(v, "0.00"), "123456789.50");
+            // The code's own language wins; a currency's does not count.
+            assert_eq!((t(v, "[$-409]#,##0"), t(v, "[$€-407]#,##0")), ("123,456,790".into(), "€12,34,56,790".into()));
+        });
+        with_regional(EnUs, || {
+            for c in ["#,##,##0", "##,##,##0", "[$-4009]#,##0", "[$-4000439]#,##0", "[$-en-IN]#,##0", "[$-hi-IN]#,##,##0", "[$-409]#,##,##0"] {
+                assert_eq!(t(v, c), "12,34,56,790", "{c}");
+            }
+            assert_eq!(t(-1234567., "[$₹-4009]#,##,##0.00;[Red]-[$₹-4009]#,##,##0.00"), "-₹12,34,567.00");
+            assert_eq!(t(1234567890., "#,##,##0,"), "12,34,568");
+            for c in ["#,##0", "#,###,##0", "[$₹-4009]#,##0", "##,##0", "#,##0.0,,", "[$-IN]#,##0", "[$-ñ-IN]#,##0"] {
+                assert!(!Format::parse(c).s[0].indian.unwrap_or(false), "{c}");
+            }
+        });
+        assert_eq!(t(v, "#,##,##0.00"), "12.34.56.789,50");
     }
     #[test]
     fn general_and_rare() {

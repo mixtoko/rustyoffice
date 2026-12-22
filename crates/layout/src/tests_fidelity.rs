@@ -58,7 +58,7 @@ fn justified_line_with_a_line_break_reaches_the_margin() {
 fn text_goes_round_both_sides_of_a_centred_object() {
     let text = "palabra ".repeat(120);
     let mut a = para(&text);
-    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
     a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 60., anchor: Some(anchor) })) });
     let p = build(&doc(vec![Block::Paragraph(a)]));
     let first: Vec<_> = p[0].texts.iter().filter(|t| &*t.shape.text == "palabra" && (t.y - 20.).abs() < 0.1).collect();
@@ -123,7 +123,7 @@ fn a_heading_does_not_count_the_height_of_floating_objects() {
     let mut h = para("título");
     h.prop.keep_next = true;
     v.push(Block::Paragraph(h));
-    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
     let mut a = para("texto");
     a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 100., anchor: Some(anchor) })) });
     v.push(Block::Paragraph(a));

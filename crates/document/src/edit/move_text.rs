@@ -13,7 +13,7 @@ impl Editor {
             // Onto itself.
             return Ok(sel);
         }
-        let clip = self.copy((a, b)).ok_or("esa selección no se puede arrastrar: córtala y pégala")?;
+        let clip = self.copy((a, b)).filter(|_| self.cell_block(a.p, b.p).is_none()).ok_or("esa selección no se puede arrastrar: córtala y pégala")?;
         self.as_one(|e| {
             let mut to = target;
             if !copies {

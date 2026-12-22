@@ -314,7 +314,12 @@ fn tables_before_merge_and_split() {
     assert_eq!(e.paragraph(y.p).unwrap().text(), "c");
     e.merge_cells((x, y)).unwrap();
     assert_eq!(grid(&e)[1][1], "/c");
-    assert!(e.merge_cells((pos_at(&e, 0, 0), pos_at(&e, 9, 0))).is_err(), "not a row or a column");
+    // A block of rows and columns, and back.
+    let before = grid(&e);
+    e.merge_cells((pos_at(&e, 0, 0), pos_at(&e, 9, 0))).unwrap();
+    assert_ne!(grid(&e), before);
+    e.undo(false).unwrap();
+    assert_eq!(grid(&e), before);
     let c = pos_at(&e, 0, 0);
     e.column_widths(c, &[50., 100., 150.]).unwrap();
     let t = e.doc.sections[0].blocks.iter().find_map(|b| if let Block::Table(t) = b { Some(t.clone()) } else { None }).unwrap();

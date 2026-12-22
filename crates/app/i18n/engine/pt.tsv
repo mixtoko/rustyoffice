@@ -895,6 +895,15 @@ Son demasiados nombres de una vez	São demasiados nomes de uma vez
 Esa hoja no se ha podido leer entera	Não foi possível ler essa folha por completo
 Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	Os dois livros contam as datas a partir de dias diferentes: não se podem juntar
 La hoja tiene una tabla dinámica: no se puede duplicar	A folha tem uma tabela dinâmica: não se pode duplicar
+las celdas elegidas no forman un rectángulo	as células selecionadas não formam um retângulo
+lo copiado tiene más columnas de las que quedan en la tabla	o conteúdo copiado tem mais colunas do que as que restam na tabela
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	um objeto alinhado com o texto não cobre outros: altere primeiro a moldagem
+ahí cambia la sección: no se puede mover al otro lado	a secção muda aí: não é possível mover para o outro lado
+elige los párrafos que quieres ordenar	selecione os parágrafos que quer ordenar
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	selecione parágrafos seguidos, dentro da mesma célula ou caixa de texto
+elige solo párrafos, sin tablas	selecione apenas parágrafos, sem tabelas
+tras una tabla tiene que quedar un párrafo	depois de uma tabela tem de haver um parágrafo
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Iniciar uma lista com «- » ou «1. » e traçar uma linha com «---»
 esta forma no tiene puntos de ajuste	esta forma não tem pontos de ajuste
 Ese gráfico ya no existe	Esse gráfico já não existe
 Ese tipo de gráfico no vale para una tabla dinámica	Esse tipo de gráfico não serve para uma tabela dinâmica

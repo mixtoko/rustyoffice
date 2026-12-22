@@ -455,6 +455,8 @@ Son demasiados nombres de una vez	São nomes demais de uma vez
 Esa hoja no se ha podido leer entera	Não foi possível ler essa planilha por completo
 Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	As duas pastas contam as datas a partir de dias diferentes: não podem ser unidas
 La hoja tiene una tabla dinámica: no se puede duplicar	A planilha tem uma tabela dinâmica: não pode ser duplicada
+ahí cambia la sección: no se puede mover al otro lado	a seção muda aí: não é possível mover para o outro lado
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	um objeto alinhado ao texto não cobre outros: altere primeiro a disposição do texto
 Un CSV no guarda segmentaciones: guárdalo como Excel	Um CSV não salva segmentações: salve-o como Excel
 La primera fila de la tabla tiene que seguir en su sitio	A primeira linha da tabela tem que ficar no seu lugar
 eso no es un archivo	isso não é um arquivo

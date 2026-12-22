@@ -8,6 +8,8 @@ mod shapes;
 
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const T: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
+/// Where Word starts to count what goes over what.
+const BASE_DEPTH: u32 = 251_658_240;
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 const NAMESPACES: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" mc:Ignorable=\"w14\"";
 
@@ -1007,7 +1009,7 @@ impl DocxWriter<'_> {
             },
             Wrap::TopAndBottom => "<wp:wrapTopAndBottom/>",
         };
-        format!("<w:drawing><wp:anchor distT=\"{above}\" distB=\"{below}\" distL=\"{left}\" distR=\"{right}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH><wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}<wp:cNvGraphicFramePr/>{g}</wp:anchor></w:drawing>", 251658240 + n, behind as u8)
+        format!("<w:drawing><wp:anchor distT=\"{above}\" distB=\"{below}\" distL=\"{left}\" distR=\"{right}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH><wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}<wp:cNvGraphicFramePr/>{g}</wp:anchor></w:drawing>", BASE_DEPTH + a.depth.filter(|z| *z < BASE_DEPTH).unwrap_or(n), behind as u8)
     }
 
     fn table(&mut self, t: &Table, o: &mut String, rels: &mut Rels) {
@@ -1298,6 +1300,9 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
     }
     b(&mut o, "outline", c.shape_outline);
     b(&mut o, "shadow", c.shadow);
+    if c.lang.as_deref() == Some(NOT_CHECKED) {
+        o.push_str("<w:noProof/>");
+    }
     b(&mut o, "vanish", c.hidden);
     if let Some(x) = &c.color {
         let _ = write!(o, "<w:color w:val=\"{x}\"/>");
@@ -1357,9 +1362,10 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
         };
         let _ = write!(o, "<w:vertAlign w:val=\"{v}\"/>");
     }
-    if c.lang.is_some() || c.lang_complex.is_some() {
+    let lang = c.lang.as_ref().filter(|l| *l != NOT_CHECKED);
+    if lang.is_some() || c.lang_complex.is_some() {
         o.push_str("<w:lang");
-        if let Some(l) = &c.lang {
+        if let Some(l) = lang {
             let _ = write!(o, " w:val=\"{}\"", xml_escape(l));
         }
         if let Some(l) = &c.lang_complex {

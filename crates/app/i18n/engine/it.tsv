@@ -895,6 +895,15 @@ Son demasiados nombres de una vez	I nomi sono troppi in una volta
 Esa hoja no se ha podido leer entera	Non è stato possibile leggere tutto quel foglio
 Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	Le due cartelle contano le date da giorni diversi: non si possono unire
 La hoja tiene una tabla dinámica: no se puede duplicar	Il foglio ha una tabella pivot: non si può duplicare
+las celdas elegidas no forman un rectángulo	le celle selezionate non formano un rettangolo
+lo copiado tiene más columnas de las que quedan en la tabla	il contenuto copiato ha più colonne di quelle rimaste nella tabella
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	un oggetto in linea con il testo non copre gli altri: cambia prima la disposizione del testo
+ahí cambia la sección: no se puede mover al otro lado	lì cambia la sezione: non si può spostare oltre
+elige los párrafos que quieres ordenar	seleziona i paragrafi da ordinare
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	seleziona paragrafi consecutivi, nella stessa cella o casella di testo
+elige solo párrafos, sin tablas	seleziona solo paragrafi, senza tabelle
+tras una tabla tiene que quedar un párrafo	dopo una tabella deve esserci un paragrafo
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Inizia un elenco con “- ” o “1. ” e traccia una linea con “---”
 esta forma no tiene puntos de ajuste	questa forma non ha punti di regolazione
 Ese gráfico ya no existe	Questo grafico non esiste più
 Ese tipo de gráfico no vale para una tabla dinámica	Questo tipo di grafico non è adatto a una tabella pivot

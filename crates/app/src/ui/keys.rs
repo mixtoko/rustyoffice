@@ -6,7 +6,7 @@
 use super::*;
 use super::dialog::{Act, Content, Control, Dialog, Open};
 use super::writer::Extra;
-use super::writer_layout::Am;
+use super::writer_layout::{tools::Tool, Am};
 use super::calc_cells::CellsOp;
 use ::spreadsheet::cells::Side;
 use crate::lang::Lang;
@@ -187,6 +187,9 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+Alt+F", Action::Writer(Extra::Note(false)), "Nota al pie"),
     Entry(Writer, "Ctrl+Alt+D", Action::Writer(Extra::Note(true)), "Nota al final"),
     Entry(Writer, "Ctrl+Mayús+C", Action::Writer(Extra::Track), "Control de cambios"),
+    Entry(Writer, "Ctrl+Alt+Arriba", Action::WriterLayout(Am::Tool(Tool::Move(true))), "Subir el párrafo"),
+    Entry(Writer, "Ctrl+Alt+Abajo", Action::WriterLayout(Am::Tool(Tool::Move(false))), "Bajar el párrafo"),
+    Entry(Writer, "Ctrl+G", Action::WriterLayout(Am::Tool(Tool::GoToPage)), "Ir a la página"),
     Entry(Writer, "Mayús+Intro", ELSEWHERE, "Salto de línea"),
     Entry(Writer, "Ctrl+Intro", Action::PageBreak, "Salto de página"),
     Entry(Writer, "Ctrl+Mayús+Intro", Action::Writer(Extra::ColumnBreak), "Salto de columna"),
@@ -280,6 +283,8 @@ fn is(s: &str, k: Key, m: Mods) -> bool {
         Key::Esc => key == "Esc",
         Key::PageDown => key == "AvPág",
         Key::PageUp => key == "RePág",
+        Key::Up => key == "Arriba",
+        Key::Down => key == "Abajo",
         Key::F2 => key == "F2",
         Key::F3 => key == "F3",
         Key::F4 => key == "F4",
