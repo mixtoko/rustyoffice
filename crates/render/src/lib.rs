@@ -17,6 +17,7 @@ pub mod canvas;
 pub mod image_read;
 pub mod image_write;
 mod jpeg_turn;
+pub mod look;
 pub mod orientation;
 pub mod sprite;
 
@@ -62,7 +63,8 @@ pub enum Command {
     Figure(Box<Figure>),
     /// `y` is the baseline. `rotation` in degrees, counter-clockwise.
     Text { x: f32, y: f32, size: f32, color: Color, shape: Arc<Shape>, rotation: f32 },
-    /// `clip`: left, top, right and bottom fractions.
+    /// `clip`: left, top, right and bottom fractions. One with other colours is a `Figure`:
+    /// see `look::command`.
     Image { x: f32, y: f32, w: f32, h: f32, data: Arc<Vec<u8>>, clip: [f32; 4] },
     Clip { x: f32, y: f32, w: f32, h: f32 },
     EndClip,

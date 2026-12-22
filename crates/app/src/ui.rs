@@ -589,6 +589,8 @@ pub struct App {
     internal: Option<(u64, ::spreadsheet::edit::Clipboard, usize)>,
     /// The last chart copied in a workbook.
     chart_copy: Option<chart_clip::Copied>,
+    /// The picture of a sheet that waits for another one.
+    old_picture: Option<dialog::image::Old>,
     copy: Option<word::CopiedDoc>,
     /// Formats of the last copy besides text, made when another program asks (`clip_io`).
     outgoing: Option<Arc<dyn crate::clip::Render>>,
@@ -808,6 +810,7 @@ impl App {
             compose: Default::default(),
             internal: None,
             chart_copy: None,
+            old_picture: None,
             copy: None,
             outgoing: None,
             menu_pos: (0., 0.),
@@ -1871,7 +1874,7 @@ impl App {
         match a {
             Action::Writer(m) => return self.writer_op(m),
             Action::Dialog(d) => {
-                if let Some(o) = self.sheets_file(d) {
+                if let Some(o) = self.sheets_file(d).or_else(|| self.replace_sheet_image(d)) {
                     return Some(o);
                 }
                 self.dialog_action(d);

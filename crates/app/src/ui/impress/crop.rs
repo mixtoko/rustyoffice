@@ -117,16 +117,16 @@ impl SlidesView {
         let [fx, fy, fw, fh] = full;
         let page = self.sheet.as_ref().map(|h| h.page.clone());
         let picture = page.iter().flat_map(|p| p.commands.get(f.commands.0..f.commands.1).unwrap_or(&[])).find_map(|c| match c {
-            Command::Image { data, .. } => Some(data.clone()),
+            Command::Image { data, .. } => Some((data.clone(), Default::default())),
             Command::Figure(g) => match &g.fill {
-                Some(Paint::Image { data, .. }) => Some(data.clone()),
+                Some(Paint::Image { data, look, .. }) => Some((data.clone(), *look)),
                 _ => None,
             },
             _ => None,
         });
-        if let Some(data) = picture {
+        if let Some((data, look)) = picture {
             let (a, b, d) = (at(fx, fy), at(fx + fw, fy), at(fx, fy + fh));
-            o.push(Command::Figure(Box::new(Figure { contours: vec![(quad(fx, fy, fx + fw, fy + fh), true)], fill: Some(Paint::Image { data, clip: [0.; 4], m: [b.0 - a.0, b.1 - a.1, d.0 - a.0, d.1 - a.1, a.0, a.1], alpha: 1. }), stroke: None })));
+            o.push(Command::Figure(Box::new(Figure { contours: vec![(quad(fx, fy, fx + fw, fy + fh), true)], fill: Some(Paint::Image { data, clip: [0.; 4], m: [b.0 - a.0, b.1 - a.1, d.0 - a.0, d.1 - a.1, a.0, a.1], alpha: 1., look }), stroke: None })));
         }
         let [x, y, w, h] = seen;
         let (x1, y1, fx1, fy1) = (x + w, y + h, fx + fw, fy + fh);

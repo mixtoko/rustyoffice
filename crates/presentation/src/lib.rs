@@ -301,7 +301,7 @@ impl Batch {
                 Command::Rect { x, y, w, h, color } => *o = Command::Figure(Box::new(Figure { contours: bbox(*x, *y, *w, *h), fill: Some(Paint::Solid(*color, 1.)), stroke: None })),
                 Command::Overlay { x, y, w, h, color, alpha } => *o = Command::Figure(Box::new(Figure { contours: bbox(*x, *y, *w, *h), fill: Some(Paint::Solid(*color, *alpha)), stroke: None })),
                 Command::Image { x, y, w, h, data, clip } => {
-                    let mut g = Figure { contours: vec![(vec![(*x, *y), (*x + *w, *y), (*x + *w, *y + *h), (*x, *y + *h)], true)], fill: Some(Paint::Image { data: data.clone(), clip: *clip, m: [*w, 0., 0., *h, *x, *y], alpha: 1. }), stroke: None };
+                    let mut g = Figure { contours: vec![(vec![(*x, *y), (*x + *w, *y), (*x + *w, *y + *h), (*x, *y + *h)], true)], fill: Some(Paint::Image { data: data.clone(), clip: *clip, m: [*w, 0., 0., *h, *x, *y], alpha: 1., look: Default::default() }), stroke: None };
                     g.transform(&f);
                     *o = Command::Figure(Box::new(g));
                 }
@@ -573,7 +573,7 @@ impl Slide<'_, '_> {
                         }).map(|c| c.0).collect();
                         (v.len() == 2).then(|| (v[0], v[1]))
                     }
-                    None => b.child("grayscl").map(|_| (0, 0xFFFFFF)),
+                    None => None,
                 };
                 if let Some((c0, c1)) = duotone {
                     let k = format!("{:p} {c0:06x} {c1:06x}", Arc::as_ptr(&data));
@@ -583,6 +583,8 @@ impl Slide<'_, '_> {
                         data = n.clone();
                     }
                 }
+                // Its transparency is that of the whole fill.
+                let look = render::look::Filter::of(&data, &ooxml::picture::Look { alpha: 1., ..ooxml::picture::Look::of(b) });
                 let r = |n: Option<&Node>, k: &str| n.and_then(|n| n.num::<f32>(k)).filter(|v| v.is_finite()).unwrap_or(0.) / 100_000.;
                 let s = f.child("srcRect");
                 let mut rec = [r(s, "l"), r(s, "t"), r(s, "r"), r(s, "b")];
@@ -595,7 +597,7 @@ impl Slide<'_, '_> {
                 let (tw, th) = (1. + padding[0] + padding[2], 1. + padding[1] + padding[3]);
                 let m = [w / tw, 0., 0., h / th, x + w * padding[0] / tw, y + h * padding[1] / th];
                 let alpha = b.child("alphaModFix").and_then(|a| a.num::<f32>("amt")).map_or(1., |a| (a / 100_000.).clamp(0., 1.));
-                Some(Paint::Image { data, clip: rec, m, alpha })
+                Some(Paint::Image { data, clip: rec, m, alpha, look })
             }
             // A hatch: its background here, its lines with the shape (`hatch::lines`).
             "pattFill" if f.attr("prst").is_some_and(hatch::is_hatch) => f.child("bgClr").and_then(|c| self.theme.color_alpha(c, ph)).filter(|c| c.1 > 0.).map(|(c, a)| Paint::Solid(c, a as f32)),
@@ -842,7 +844,7 @@ impl Slide<'_, '_> {
                 *left = left.checked_sub(1)?;
                 pattern::picture(prst, front, behind)
             }).clone()?;
-            let fill = Paint::Image { data: made, clip: [0.; 4], m: [1., 0., 0., 1., 0., 0.], alpha: 1. };
+            let fill = Paint::Image { data: made, clip: [0.; 4], m: [1., 0., 0., 1., 0., 0.], alpha: 1., look: Default::default() };
             tiles(&Node::read(pattern::TILE.as_bytes()).ok()?, &fill, [g.x, g.y, g.w, g.h])
         });
         // Over a pattern or a picture there are no shades to paint.
@@ -862,7 +864,7 @@ impl Slide<'_, '_> {
             // The common case takes the fast path.
             match (re, straight) {
                 (Some(Paint::Solid(c, a)), true) if a >= 1. && tr.is_none() => d.cmds.push(Command::Rect { x: g.x, y: g.y, w: g.w, h: g.h, color: c }),
-                (Some(Paint::Image { data, clip, m, alpha }), true) if alpha >= 1. && m == [g.w, 0., 0., g.h, g.x, g.y] => {
+                (Some(Paint::Image { data, clip, m, alpha, look }), true) if alpha >= 1. && look.is_plain() && m == [g.w, 0., 0., g.h, g.x, g.y] => {
                     d.cmds.push(Command::Image { x: g.x, y: g.y, w: g.w, h: g.h, data, clip });
                     if tr.is_some() {
                         d.cmds.push(Command::Figure(Box::new(Figure { contours: t.contours, fill: None, stroke: tr })));
@@ -1006,9 +1008,7 @@ impl Slide<'_, '_> {
         let mut g = ooxml::chart::read(&p, &self.theme);
         // On a slide, with no background stated, what is underneath shows.
         g.transparent |= p.child("spPr").is_none_or(|s| s.child("solidFill").is_none());
-        if g.text.is_none() {
-            g.text = Some(self.theme.colors[0]);
-        }
+        g.font.color.get_or_insert(self.theme.colors[0]);
         if self.m.charts.len() >= MAX_CHARTS {
             self.m.charts.clear();
         }
@@ -1372,7 +1372,7 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
                 l.background = c;
                 page_idx.commands[0] = Command::Rect { x: 0., y: 0., w: page_idx.width, h: page_idx.height, color: c };
             }
-            Some(Paint::Image { data, clip, m, alpha }) if alpha >= 1. && m[0] > 0. && m[3] > 0. => o.cmds.push(Command::Image { x: m[4], y: m[5], w: m[0], h: m[3], data, clip }),
+            Some(Paint::Image { data, clip, m, alpha, look }) if alpha >= 1. && look.is_plain() && m[0] > 0. && m[3] > 0. => o.cmds.push(Command::Image { x: m[4], y: m[5], w: m[0], h: m[3], data, clip }),
             Some(f) => {
                 if let Paint::Linear { stops, .. } | Paint::Radial { stops, .. } = &f {
                     l.background = render::figure::color_at(stops, 0.5).0;
@@ -1412,7 +1412,7 @@ const MAX_TILES: f32 = 600.;
 
 /// The copies of the picture of a tiled fill that cover a box.
 fn tiles(tile: &Node, fill: &Paint, [x, y, w, h]: [f32; 4]) -> Option<Vec<Paint>> {
-    let Paint::Image { data, clip, alpha, .. } = fill else { return None };
+    let Paint::Image { data, clip, alpha, look, .. } = fill else { return None };
     let (iw, ih, _) = render::canvas::image_size(data)?;
     let n = |k: &str, d: f32| tile.num::<f32>(k).filter(|v| v.is_finite()).unwrap_or(d);
     let (tw, th) = (iw as f32 * 0.75 * n("sx", 1e5) / 1e5, ih as f32 * 0.75 * n("sy", 1e5) / 1e5);
@@ -1426,7 +1426,7 @@ fn tiles(tile: &Node, fill: &Paint, [x, y, w, h]: [f32; 4]) -> Option<Vec<Paint>
     let (ox, oy) = (x + ox - (ox / tw).ceil() * tw, y + oy - (oy / th).ceil() * th);
     let count = |from: f32, to: f32, step: f32| ((to - from) / step - 0.001).ceil().max(0.) as usize;
     let (nx, ny) = (count(ox, x + w, tw), count(oy, y + h, th));
-    Some((0..ny).flat_map(|j| (0..nx).map(move |i| (i, j))).map(|(i, j)| Paint::Image { data: data.clone(), clip: *clip, m: [tw, 0., 0., th, ox + i as f32 * tw, oy + j as f32 * th], alpha: *alpha }).collect())
+    Some((0..ny).flat_map(|j| (0..nx).map(move |i| (i, j))).map(|(i, j)| Paint::Image { data: data.clone(), clip: *clip, m: [tw, 0., 0., th, ox + i as f32 * tw, oy + j as f32 * th], alpha: *alpha, look: *look }).collect())
 }
 
 #[cfg(test)]
@@ -1441,7 +1441,7 @@ mod tile_tests {
             b.extend(n.to_le_bytes());
         }
         b.resize(54 + 2400, 0);
-        let fill = Paint::Image { data: Arc::new(b), clip: [0.; 4], m: [1., 0., 0., 1., 0., 0.], alpha: 1. };
+        let fill = Paint::Image { data: Arc::new(b), clip: [0.; 4], m: [1., 0., 0., 1., 0., 0.], alpha: 1., look: Default::default() };
         let read = |x: &str| Node::read(x.as_bytes()).unwrap();
         let places = |x: &str, area: [f32; 4]| tiles(&read(x), &fill, area).map(|v| v.iter().map(|p| if let Paint::Image { m, .. } = p { [m[4], m[5], m[0], m[3]] } else { panic!() }).collect::<Vec<_>>());
         let v = places("<tile sx='100000' sy='100000' algn='tl'/>", [10., 10., 60., 20.]).unwrap();

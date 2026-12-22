@@ -587,7 +587,7 @@ impl DocReader<'_> {
             self.images.insert(r.target.clone(), b);
         }
         match &self.images[&r.target] {
-            Some(d) => Drawing::Image { data: d.clone(), clip: [0.; 4] },
+            Some(d) => Drawing::Image { data: d.clone(), clip: [0.; 4], look: Default::default() },
             None => {
                 // A target without a short extension names no format (and may be long).
                 let ext = r.target.rsplit_once('.').map(|x| x.1).filter(|e| e.len() <= 8 && e.chars().all(|c| c.is_ascii_alphanumeric())).unwrap_or("").to_uppercase();
@@ -614,6 +614,9 @@ impl DocReader<'_> {
             for (i, k) in ["l", "t", "r", "b"].iter().enumerate() {
                 clip[i] = (s.num::<f32>(k).filter(|x| x.is_finite()).unwrap_or(0.) / 100_000.).clamp(0., 0.95);
             }
+        }
+        if let (Drawing::Image { look, .. }, Some(b), false) = (&mut d, blip, washout) {
+            *look = ooxml::picture::Look::of(b);
         }
         // With a border, it goes inside a frame.
         let ln = n.path(&["spPr", "ln"]);

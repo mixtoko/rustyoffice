@@ -7,8 +7,16 @@ use crate::ui::impress::{media_file, media_view};
 use presentation::animation::{Call, Effect};
 use presentation::edit::{MediaClip, MediaStart};
 
-/// Videos a slide may open by itself.
-const MAX_OPENED: usize = 4;
+/// Files that a slide, and a whole show, may open outside with nobody clicking on the clip. The
+/// presentation may be of anybody, and each one is a window over the show.
+const MAX_HERE: usize = 4;
+const MAX_SHOW: usize = 16;
+/// Orders of a slide that may be waiting for their time.
+const MAX_DUE: usize = 32;
+/// Clips started with nobody clicking on them: so many at once, and so many a second from then on.
+const BURST: f32 = 16.;
+const PER_SECOND: f32 = 4.;
+const TOO_MANY: &str = "La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten";
 
 /// An order to a clip whose time has not come yet.
 struct Order {
@@ -20,11 +28,18 @@ struct Order {
 }
 #[derive(Default)]
 pub(super) struct Media {
+    /// Starts used up, and when that was counted.
+    used: Option<(f32, Instant)>,
+    /// Something was left out, and it has been told.
+    excess: bool,
+    told: bool,
     due: Vec<Order>,
     /// Position in the show of the slide in view, as last seen.
     seen: Option<usize>,
-    /// Videos opened by themselves on this slide, and those of the whole show.
+    /// Files opened with nobody clicking on this slide, and in the whole show.
     here: usize,
+    total: usize,
+    /// Videos already opened by themselves.
     opened: HashSet<String>,
     /// Files the window has to open with the system's player.
     pub open: Vec<String>,
@@ -33,10 +48,40 @@ impl Media {
     /// The media orders of a click, each at its time.
     pub fn ask(&mut self, i: usize, orders: &[Animation]) {
         let now = Instant::now();
-        self.due.extend(orders.iter().filter_map(|a| match a.effect {
-            Effect::Media(call) => Some(Order { at: now + Duration::from_millis(a.ini_ms.into()), i, shape: a.id, call }),
-            _ => None,
-        }));
+        for a in orders {
+            let Effect::Media(call) = a.effect else { continue };
+            let o = Order { at: now + Duration::from_millis(a.ini_ms.into()), i, shape: a.id, call };
+            if self.due.iter().any(|d| (d.at, d.i, d.shape, d.call) == (o.at, i, o.shape, call)) {
+                continue;
+            }
+            if self.due.len() >= MAX_DUE {
+                self.excess = true;
+                return;
+            }
+            self.due.push(o);
+        }
+    }
+    /// Whether one more clip may start by itself now.
+    fn may_start(&mut self) -> bool {
+        let now = Instant::now();
+        let used = self.used.map_or(0., |(n, t)| (n - (now - t).as_secs_f32() * PER_SECOND).max(0.));
+        let may = used + 1. <= BURST;
+        self.used = Some((used + may as u8 as f32, now));
+        self.excess |= !may;
+        may
+    }
+    /// Whether one more file may be opened outside by itself.
+    fn may_open(&mut self) -> bool {
+        let may = self.here < MAX_HERE && self.total < MAX_SHOW;
+        self.excess |= !may;
+        may
+    }
+    fn open_by_itself(&mut self, f: String) {
+        if self.may_open() {
+            self.here += 1;
+            self.total += 1;
+            self.open.push(f);
+        }
     }
     pub fn next(&self) -> Option<Instant> {
         self.due.iter().map(|o| o.at).min()
@@ -91,7 +136,7 @@ impl App {
         // The one on top is the last one.
         let (c, ..) = self.clips_shown().into_iter().rfind(|(_, cx, cy, w, h)| (x - cx).abs() <= w / 2. && (y - cy).abs() <= h / 2.)?;
         let k = *self.show.as_ref()?.order.get(self.show.as_ref()?.i)?;
-        Some(match self.clip_order(k, &c, Call::Toggle) {
+        Some(match self.clip_order(k, &c, Call::Toggle, true) {
             Ok(f) => f.map(WindowCommand::OpenExternal),
             Err(e) => {
                 self.notify(e);
@@ -100,7 +145,7 @@ impl App {
         })
     }
     /// Does what is asked of a clip of slide `k`. A video gives the file to open.
-    fn clip_order(&mut self, k: usize, c: &MediaClip, call: Call) -> Result<Option<String>, String> {
+    fn clip_order(&mut self, k: usize, c: &MediaClip, call: Call, clicked: bool) -> Result<Option<String>, String> {
         let plays = self.show.as_mut().is_some_and(|p| p.sound.plays(&c.part));
         if call == Call::Stop || plays && call == Call::Toggle {
             if let Some(p) = self.show.as_mut() {
@@ -115,12 +160,23 @@ impl App {
             return media_file::write_clip(&c.part, &b).map(Some);
         }
         match self.show.as_mut() {
-            Some(p) => p.sound.clip(&c.part, &b, how.looping, how.slides).map(|_| None),
+            Some(p) => p.sound.clip(&c.part, &b, how.looping, how.slides, clicked).map(|_| None),
             None => Ok(None),
         }
     }
     /// Stops what was only for the slides before, and starts the clips whose time has come.
     pub(super) fn media_tick(&mut self) {
+        self.start_due();
+        let Some(p) = self.show.as_mut() else { return };
+        // Sounds that only the desktop's program knows.
+        for (f, clicked) in p.sound.refused() {
+            if clicked { p.media.open.push(f) } else { p.media.open_by_itself(f) }
+        }
+        if p.media.excess && !std::mem::replace(&mut p.media.told, true) {
+            self.notify(TOO_MANY);
+        }
+    }
+    fn start_due(&mut self) {
         let Some(p) = self.show.as_mut() else { return };
         let i = p.i;
         if p.media.seen != Some(i) {
@@ -140,21 +196,30 @@ impl App {
         // A look at the effects from the editor is no show.
         let (Some(k), false) = (p.order.get(i).copied(), p.extra.preview) else { return };
         due.sort_by_key(|o| o.at);
+        let mut done: Vec<(Instant, String, Call)> = vec![];
         for o in due {
             let Some(c) = self.show_view().and_then(|v| v.clips(k).iter().find(|c| c.shape == o.shape).cloned()) else { continue };
-            if c.video && o.call != Call::Stop {
+            // The same clip twice at the same moment is once.
+            let this = (o.at, c.part.clone(), o.call);
+            if done.contains(&this) {
+                continue;
+            }
+            done.push(this);
+            if o.call != Call::Stop {
                 let Some(p) = self.show.as_mut() else { return };
                 // A show that starts again does not open one more player each time.
-                let again = !p.media.opened.insert(c.part.clone()) && p.extra.looping;
-                if again || p.media.here >= MAX_OPENED {
+                let again = c.video && p.extra.looping && p.media.opened.contains(&c.part);
+                if again || c.video && !p.media.may_open() || !p.media.may_start() {
                     continue;
                 }
-                p.media.here += 1;
+                if c.video {
+                    p.media.opened.insert(c.part.clone());
+                }
             }
-            match self.clip_order(k, &c, o.call) {
+            match self.clip_order(k, &c, o.call, false) {
                 Ok(f) => {
-                    if let Some(p) = self.show.as_mut() {
-                        p.media.open.extend(f);
+                    if let (Some(p), Some(f)) = (self.show.as_mut(), f) {
+                        p.media.open_by_itself(f);
                     }
                 }
                 Err(e) => self.notify(e),

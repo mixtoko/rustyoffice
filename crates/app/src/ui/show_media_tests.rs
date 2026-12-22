@@ -3,6 +3,8 @@ use crate::ui::tests::Bench;
 use presentation::animation::Start;
 use presentation::edit::{Editor, MediaPlay, ALL_SLIDES};
 
+use std::sync::atomic::Ordering::Relaxed;
+
 const SONG: &[u8] = b"ID3\x04\x00\x00\x00\x00\x00\x00 a song";
 const FILM: &[u8] = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom";
 
@@ -149,4 +151,104 @@ fn what_is_no_media_is_not_played() {
     });
     b.paint();
     assert!(voices(&mut b).is_empty() && opened(&mut b).is_empty());
+}
+
+// ---------- Files of others ----------
+
+/// A deck where a file made by somebody else starts clips by itself, and its show with what it
+/// would start counted.
+fn hostile(slides: usize, prepare: impl Fn(&mut Editor, usize)) -> (Bench, Arc<sound::Fake>) {
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.app.prepare_slides().unwrap();
+    let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+    for i in 1..slides {
+        e.new_slide(Some(i - 1), 1).unwrap();
+    }
+    for i in 0..slides {
+        prepare(e, i);
+    }
+    b.app.make(Action::Present);
+    let fake = Arc::new(sound::Fake::default());
+    b.app.show.as_mut().unwrap().sound.fake = Some(fake.clone());
+    (b, fake)
+}
+fn put(e: &mut Editor, i: usize, n: usize, ext: &str, play: &MediaPlay) {
+    let (mut data, mime) = match ext {
+        "mid" => (b"MThd".to_vec(), "audio/midi"),
+        "wav" => (b"RIFF\x24\x00\x00\x00WAVEfmt ".to_vec(), "audio/wav"),
+        _ => (FILM.to_vec(), "video/mp4"),
+    };
+    data.extend(format!("{i}-{n}").bytes());
+    let id = e.insert_media(i, data, ext, mime, "x", b"\x89PNG\r\n\x1a\n".to_vec(), (60., 60.)).unwrap();
+    e.set_media_play(i, id, play).unwrap();
+}
+/// Lets the show run by itself for a while. Files it asks to open.
+fn run(b: &mut Bench, d: Duration) -> usize {
+    let t = Instant::now();
+    let mut n = 0;
+    let mut px = vec![0; 160 * 90];
+    while t.elapsed() < d {
+        b.app.paint_show(&mut Canvas::new(&mut px, 160, 90), 160, 90, 1.);
+        n += opened(b).len();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    n
+}
+const AUTO: MediaPlay = MediaPlay { start: MediaStart::Auto, looping: false, slides: 1, hide: false };
+
+#[test]
+fn hundreds_of_sounds_do_not_open_hundreds_of_programs() {
+    let (mut b, fake) = hostile(1, |e, i| (0..500).for_each(|n| put(e, i, n, "mid", &AUTO)));
+    let n = run(&mut b, Duration::from_millis(1500));
+    let (started, opened) = (fake.started.load(Relaxed), n);
+    assert!(opened <= 4 && started <= 32, "{opened} opened, {started} started");
+    assert!(opened > 0, "but some are");
+    assert_eq!(b.app.tabs[0].note.as_deref(), Some(TOO_MANY));
+    // Told once.
+    b.app.tabs[0].note = None;
+    b.app.show.as_mut().unwrap().media.excess = true;
+    run(&mut b, Duration::from_millis(20));
+    assert_eq!(b.app.tabs[0].note, None);
+}
+#[test]
+fn slides_that_go_on_by_themselves_do_not_open_a_film_each() {
+    let (mut b, fake) = hostile(100, |e, i| {
+        put(e, i, 0, "mp4", &AUTO);
+        e.set_advance(&[i], Some(0)).unwrap();
+    });
+    let n = run(&mut b, Duration::from_millis(3000));
+    assert_eq!(fake.started.load(Relaxed), 0);
+    let at = b.app.show.as_ref().unwrap().i;
+    assert!(at > 30, "the show goes on: {at}");
+    assert!((1..=16).contains(&n), "{n} opened in {at} slides");
+}
+#[test]
+fn an_empty_sound_does_not_loop() {
+    let (mut b, fake) = hostile(1, |e, i| put(e, i, 0, "wav", &MediaPlay { looping: true, slides: ALL_SLIDES, ..AUTO }));
+    run(&mut b, Duration::from_millis(1000));
+    let n = fake.started.load(Relaxed);
+    assert_eq!(n, 1, "{n} programs in a second");
+}
+/// Whoever clicks on a clip gets it, however many were opened before.
+#[test]
+fn a_clicked_clip_is_always_opened() {
+    let (mut b, _fake) = hostile(1, |e, i| {
+        (0..6).for_each(|n| put(e, i, n, "mp4", &AUTO));
+        put(e, i, 6, "mid", &MediaPlay::default());
+    });
+    assert_eq!(run(&mut b, Duration::from_millis(100)), 4);
+    let (w, h) = b.app.show.as_ref().unwrap().size;
+    // The last one is on top, in the middle.
+    for _ in 0..6 {
+        assert!(b.app.show_click(w / 2., h / 2.).is_none());
+        assert_eq!(run(&mut b, Duration::from_millis(150)), 1);
+    }
+}
+#[test]
+fn the_same_sound_many_times_at_once_is_once() {
+    let mut m = Media::default();
+    let a = Animation { id: 7, effect: Effect::Media(Call::Play), output: false, start: Start::AfterPrevious, phase: 0, ini_ms: 0, dur_ms: 1, para: None, node: 0 };
+    m.ask(0, &vec![a; 500]);
+    assert_eq!((m.due.len(), m.excess), (1, false));
 }

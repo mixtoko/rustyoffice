@@ -1,6 +1,7 @@
 //! Pictures of a redacted PDF: a PDF keeps the whole picture and clips it, so what was cropped, or stays
 //! out of its shape or of the page, is taken out of its pixels. Vector pictures go as pixels, without their
 //! text or anything else they carry, and are covered if they say what must not be read.
+use render::look::Filter;
 use ooxml::light_sort::LightSort as _;
 use document::redact::{clean_jpeg, Secrets};
 use image::{DynamicImage, ImageFormat};
@@ -45,21 +46,21 @@ impl<'a> Pictures<'a> {
                 Command::EndClip if clips.len() > 1 => _ = clips.pop(),
                 Command::Image { x, y, w, h, data, clip: crop } => {
                     let m = [*w, 0., 0., *h, *x, *y];
-                    self.picture(data, crop, m, bounded(m, clip));
+                    self.picture(data, crop, &mut Filter::default(), m, bounded(m, clip));
                 }
                 Command::Figure(g) => {
                     let Figure { contours, fill, .. } = &mut **g;
-                    if let Some(Paint::Image { data, clip: crop, m, .. }) = fill {
+                    if let Some(Paint::Image { data, clip: crop, m, look, .. }) = fill {
                         let mut masks = bounded(*m, clip);
                         masks.push(contours.iter().map(|c| within(*m, &c.0)).collect());
-                        self.picture(data, crop, *m, masks);
+                        self.picture(data, crop, look, *m, masks);
                     }
                 }
                 _ => {}
             }
         }
     }
-    fn picture(&mut self, data: &mut Bytes, crop: &mut [f32; 4], m: [f32; 6], mut masks: Vec<Mask>) {
+    fn picture(&mut self, data: &mut Bytes, crop: &mut [f32; 4], look: &mut Filter, m: [f32; 6], mut masks: Vec<Mask>) {
         masks.retain(|k| !is_all(k));
         let size = [m[0].hypot(m[1]), m[2].hypot(m[3])];
         let points = masks.iter().flat_map(|k| k.iter().flat_map(|c| c.iter().flat_map(|p| [p.0, p.1]).chain([f32::NAN])).chain([f32::NAN]));
@@ -69,6 +70,10 @@ impl<'a> Pictures<'a> {
             self.done.insert(key.clone(), (data.clone(), r));
         }
         *crop = [0.; 4];
+        // A drawing never had it, and what covers something is never seen through.
+        if metafile::is_metafile(data) || self.done[&key].1.is_none() {
+            *look = Filter::default();
+        }
         match &self.done[&key].1 {
             Some(b) => {
                 self.seen.insert(key.0);
@@ -216,7 +221,7 @@ mod tests {
             let cropped = Command::Image { x: 10., y: 10., w: 50., h: 50., data: d.clone(), clip: [0.6, 0., 0., 0.] };
             let out = Command::Image { x: -60., y: 10., w: 100., h: 50., data: d.clone(), clip: [0.; 4] };
             let m = [100., 0., 0., 50., 20., 20.];
-            let shape = Command::Figure(Box::new(Figure { contours: vec![(vec![(80., 20.), (120., 45.), (80., 70.)], true)], fill: Some(Paint::Image { data: d.clone(), clip: [0.; 4], m, alpha: 1. }), stroke: None }));
+            let shape = Command::Figure(Box::new(Figure { contours: vec![(vec![(80., 20.), (120., 45.), (80., 70.)], true)], fill: Some(Paint::Image { data: d.clone(), clip: [0.; 4], m, alpha: 1., look: Default::default() }), stroke: None }));
             let whole = Command::Image { x: 10., y: 10., w: 50., h: 50., data: d.clone(), clip: [0.; 4] };
             let mut p = Page { width: 300., height: 300., commands: vec![cropped, out, shape, whole], ..Default::default() };
             k.clean(&mut p);

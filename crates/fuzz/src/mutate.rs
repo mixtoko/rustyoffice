@@ -444,6 +444,63 @@ pub fn zip_package(r: &mut Rng, b: &mut Vec<u8>, other: &[u8], dict: &[&str]) {
     b.truncate(MAX_INPUT);
 }
 
+/// What copied shapes start with (`presentation::edit::transfer`).
+pub const CLIPPED: &[u8] = b"RUSTYOFFICE-SHAPES\x01";
+
+/// One change inside a record of copied shapes (`kind u8, size u32, body`), with its sizes put
+/// right: the shapes, the XML of a chart, its workbook or the picture they carry.
+pub fn clipped(r: &mut Rng, b: &mut Vec<u8>, other: &[u8], dict: &[&str]) {
+    let mut v: Vec<(u8, Vec<u8>)> = vec![];
+    let mut rest = b.strip_prefix(CLIPPED).unwrap_or_default();
+    while let Some(n) = rest.get(1..5).map(|n| u32::from_le_bytes([n[0], n[1], n[2], n[3]]) as usize) {
+        let Some(body) = rest.get(5..5usize.saturating_add(n)) else { break };
+        v.push((rest[0], body.to_vec()));
+        rest = &rest[5 + n..];
+    }
+    if v.is_empty() || v.len() > MAX_ENTRIES {
+        return bytes(r, b, other);
+    }
+    let i = r.below(v.len());
+    let (kind, body) = &mut v[i];
+    // A chart: the id of its relationship ended in 0, the size of its XML, the XML and the workbook.
+    let at = body.iter().position(|c| *c == 0).unwrap_or(body.len());
+    let size = body.get(at + 1..at + 5).map(|n| u32::from_le_bytes([n[0], n[1], n[2], n[3]]) as usize);
+    match size.and_then(|n| Some((at + 5, (at + 5).checked_add(n).filter(|e| *e <= body.len())?))) {
+        Some((s, e)) if *kind == 6 => {
+            let (mut x, mut book) = (body[s..e].to_vec(), body[e..].to_vec());
+            if r.below(3) > 0 {
+                (0..r.len(4).max(1)).for_each(|_| xml(r, &mut x, dict));
+            } else {
+                zip_package(r, &mut book, other, dict);
+            }
+            body.truncate(at + 1);
+            body.extend((x.len() as u32).to_le_bytes());
+            body.extend(x);
+            body.extend(book);
+        }
+        _ if is_xml("", body) => xml(r, body, dict),
+        _ => bytes(r, body, other),
+    }
+    if r.one_in(12) {
+        // One less, twice, or in another order.
+        let j = r.below(v.len());
+        let x = v.remove(i);
+        match r.below(3) {
+            0 => {}
+            1 => v.extend([x.clone(), x]),
+            _ => v.insert(j, x),
+        }
+    }
+    let mut o = CLIPPED.to_vec();
+    for (k, body) in v {
+        o.push(k);
+        o.extend((body.len() as u32).to_le_bytes());
+        o.extend(body);
+    }
+    *b = o;
+    b.truncate(MAX_INPUT);
+}
+
 /// Offsets of BIFF records (`type u16, size u16`) in a workbook stream.
 fn biff_records(b: &[u8]) -> Vec<usize> {
     let mut o = vec![];
@@ -592,6 +649,19 @@ mod tests {
             assert!(b.len() <= MAX_INPUT);
         }
         assert_eq!(element(&base, 21).map(|e| (e.0, e.2)), Some((21, base.len())));
+    }
+    #[test]
+    fn copied_charts_stay_readable() {
+        let seed = crate::seeds::clipboard().swap_remove(0);
+        let mut r = Rng::new(7);
+        let (mut read, mut changed) = (0, 0);
+        for _ in 0..200 {
+            let mut b = seed.clone();
+            clipped(&mut r, &mut b, &[], &["c:pt"]);
+            changed += (b != seed) as usize;
+            read += presentation::edit::ClippedChart::read(&b).is_some() as usize;
+        }
+        assert!(changed > 150 && read > 100, "{changed} changed, {read} read");
     }
     #[test]
     fn zip_round_trip() {
