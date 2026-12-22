@@ -89,6 +89,11 @@ impl Face {
     pub fn font(&self) -> FontRef<'_> {
         FontRef { data: self.data.bytes(), offset: self.offset, key: self.cache }
     }
+    /// Average width of its letters, relative to the font size.
+    pub fn average_width(&self) -> f32 {
+        let m = self.font().metrics(&[]);
+        m.average_width / (m.units_per_em as f32).max(1.)
+    }
     fn has(&self, c: char) -> bool {
         self.font().charmap().map(c) != 0
     }

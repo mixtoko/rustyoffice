@@ -117,6 +117,30 @@ fn emf_text_with_its_own_distances() {
     assert_eq!((&at[..], (shape.width * size).round()), (&[0., 30., 50.][..], 60.));
 }
 
+/// A font taller than its width asks for: the letters are narrowed, as in the brackets of a formula.
+#[test]
+fn emf_letters_with_a_width_of_their_own() {
+    let drawn = |width: i64| {
+        let mut t = w32(&[0, 0, 0, 0, 1, 0, 0, 10, 50, 1, 76, 0, 0, 0, 0, 0, 80]);
+        t.extend(wide("M"));
+        t.resize(76, 0);
+        t.extend(w32(&[20]));
+        let mut f = w32(&[1, -40, width, 0, 0, 400]);
+        f.extend([0; 8]);
+        f.extend(wide("Carlito"));
+        f.resize(4 + 92, 0);
+        commands(&emf(&[(82, f), (37, w32(&[1])), (18, w32(&[1])), (22, w32(&[24])), (84, t)]))
+    };
+    let width = |k: i64| {
+        let v = drawn(k);
+        let [Command::Figure(g)] = &v[..] else { panic!("{v:?}") };
+        let (a, b) = g.contours.iter().flat_map(|c| &c.0).fold((f32::MAX, f32::MIN), |m, p| (m.0.min(p.0), m.1.max(p.0)));
+        b - a
+    };
+    assert!(matches!(drawn(0)[..], [Command::Text { .. }]));
+    assert!((width(40) / width(10) - 4.).abs() < 0.1, "{} {}", width(40), width(10));
+}
+
 /// DIB of 2 by 2 pixels and 24 bits, from the top row.
 fn dib(px: [u32; 4]) -> Vec<u8> {
     let mut b = w32(&[40, 2, 2]);

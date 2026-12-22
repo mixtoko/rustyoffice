@@ -224,7 +224,7 @@ pub(crate) struct Cache {
 }
 const MAX_GLYPHS: usize = 4096;
 
-fn outline(c: &mut Cache, face: &Face, id: u16) -> Arc<Contours> {
+pub(crate) fn outline(c: &mut Cache, face: &Face, id: u16) -> Arc<Contours> {
     if let Some(o) = c.glyphs.get(&(face.key, id)) {
         return o.clone();
     }
