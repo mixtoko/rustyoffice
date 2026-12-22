@@ -264,7 +264,11 @@ impl App {
     }
     pub(super) fn word_replace(&mut self, a: &str, all: bool) {
         let Some(de) = self.query.as_ref().map(|b| b.text.clone()) else { return };
-        let Some(n) = self.in_word(|v, f| v.replace(f, &de, a, all)) else { return };
+        let look = self.shared.new_format.clone();
+        if de.is_empty() && (self.shared.format.empty() || a.is_empty() && look.empty()) {
+            return;
+        }
+        let Some(n) = self.in_word(|v, f| v.replace(f, &de, a, &look, all)) else { return };
         if all {
             self.notify(if n == 1 { "1 cambio".into() } else { trf!("{} cambios", n) });
         } else if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {

@@ -37,7 +37,7 @@ fn skipped(f: &Elem, n: &str) -> usize {
     f.child("trPr").and_then(|p| p.child(n)).and_then(|g| g.attr("val")).and_then(|v| v.parse().ok()).unwrap_or(0).min(MAX_COLUMNS)
 }
 /// Columns of the grid each cell of a row covers.
-fn places(f: &Elem) -> Vec<(usize, usize)> {
+pub(super) fn places(f: &Elem) -> Vec<(usize, usize)> {
     let mut g = skipped(f, "gridBefore");
     cells(f)
         .map(|c| {

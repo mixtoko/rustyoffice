@@ -265,7 +265,7 @@ impl Editor {
     }
     /// Applies something to the properties of each run of the selection, splitting them at its edges.
     pub(super) fn in_runs(&mut self, s: Selection, f: &mut dyn FnMut(&mut Editor, &mut Elem)) -> R<()> {
-        let (a, b) = self.normalized(s);
+        let (a, b) = self.reach(s);
         for p in self.spans((a, b)) {
             let mut fu = self.fonts(p);
             let n = len(&fu);
