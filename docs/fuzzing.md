@@ -49,6 +49,18 @@ to eight while it derives keys).
 | `signatures` | `signatures::verify` with a trusted root, and `signatures::strip`, on packages; `signatures::pkcs12::open` with the right password and an empty one, then `signatures::sign` and a check that the result verifies | ODT, ODT signed twice (RSA and ECDSA) and DOCX signed with the test keys, a signature laid out by LibreOffice, and the test .p12 files (AES/PBKDF2, RC2-40 with 3DES, 3DES with RC2-128, PBMAC1, EC); a package whose directory declares a signature of 350 MB |
 | `binary` | `binary::kind`, `doc::to_docx`, `xls::to_xlsx`, `xlsb::to_xlsx`, `ppt::to_pptx`, and the engines on their output | The `binary` test files (.doc, .xls, .xlsb, .ppt, .rtf) |
 | `pdf` | `pdf_import::Document::open` (with no password and with the seeds' one), `pdf_import::convert`, then `odf::slides::to_pptx` and the editor draws the first page | A PDF written by hand without compression (fonts, forms, images, shadings, inline images), the LibreOffice PDFs of the import tests, one of them encrypted, and `pdf_import::hostile` (files that once took gigabytes or minutes: long `ToUnicode`, streams without `endstream`, object streams, nested forms, huge images, numbers at the end of the integers; embedded fonts, tangled clipping paths, patterns inside themselves, fax and JBIG2 images...) |
+| `typing` | A person typing in the app without a window (`crates/app/src/ui/typing.rs`): a new document of each kind, text, keys and shortcuts, then saved, opened again and compared | Scripts in code (`crates/fuzz/src/typing.rs`) |
+
+`typing` needs the whole app, so it is only there when the fuzzer is built with it:
+
+```sh
+cargo run --profile fuzz -p fuzz --features typing -j8 -- typing --seconds 600
+```
+
+Its inputs are text, one step a line, and most are made from scratch instead of by mutation: one
+that fails can be read, cut by hand and given to `--replay`. It has a home folder of its own (in
+`/dev/shm`, removed at the end), no window and a clipboard in memory. A panic in any thread
+counts, also one the app would live through. The interface language is part of the script.
 
 ## Mutators
 
@@ -87,6 +99,8 @@ Files in the work directory:
   (printed as `HEAVY`). Not an error by itself, but worth a look: a small file should not make
   the reader allocate what it declares.
 - `TARGET.current`, `TARGET.stats`: state of the running child (removed at the end).
+
+The last line (`SUMMARY`) counts the panics, hangs and crashes; with any of them the exit code is 1.
 
 For each finding: minimise it if easy, fix the parser (a graceful error or a clamped value,
 never a panic), and add a regression `#[test]` to the crate that owns the parser, building the

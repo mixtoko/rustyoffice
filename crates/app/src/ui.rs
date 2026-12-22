@@ -49,6 +49,8 @@ mod autocorrect;
 mod writer_layout;
 pub(crate) mod shared;
 mod spelling;
+#[cfg(any(test, feature = "typing"))]
+pub mod typing;
 mod paper;
 mod modify;
 mod password;

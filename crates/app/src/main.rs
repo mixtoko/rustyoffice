@@ -39,6 +39,8 @@ mod window;
 mod x11_clipboard;
 mod sheet_view;
 mod word_view;
+#[cfg(feature = "typing")]
+pub use ui::typing;
 
 use component::Component;
 use ui::{App, EventSender, Event};
