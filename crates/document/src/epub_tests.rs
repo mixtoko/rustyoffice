@@ -1,0 +1,202 @@
+use super::*;
+use std::io::Read;
+
+fn run(text: &str, f: impl FnOnce(&mut PropC)) -> Run {
+    let mut p = PropC::default();
+    f(&mut p);
+    Run { prop: Arc::new(p), content: RunContent::Text(text.into()) }
+}
+fn para(style: &str, outline: Option<u8>, chunks: Vec<Run>) -> Block {
+    let mut p = Paragraph { chunks, ..Default::default() };
+    p.prop.style = style.into();
+    p.prop.outline = outline;
+    Block::Paragraph(p)
+}
+fn text(t: &str) -> Block {
+    para("Normal", None, vec![run(t, |_| {})])
+}
+fn png() -> Arc<Vec<u8>> {
+    Arc::new([&[0x89, b'P', b'N', b'G', 13, 10, 26, 10][..], &[0; 16]].concat())
+}
+fn image(alt: &str, data: Arc<Vec<u8>>) -> Run {
+    let o = Object { width: 100., height: 50., anchor: None, drawing: Drawing::Image { data, clip: [0.; 4] }, alt: alt.into() };
+    Run { prop: Arc::default(), content: RunContent::Object(Arc::new(o)) }
+}
+fn book(d: &Document, cover: bool) -> (Vec<String>, HashMap<String, String>, Vec<u8>) {
+    let b = write(d, &EpubOptions { title: "Libro <1>".into(), author: "Ana".into(), lang: "es-ES".into(), cover, modified: 1_766_361_600 }).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(b.clone())).unwrap();
+    let mut names = vec![];
+    let mut files = HashMap::new();
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        let name = f.name().unwrap().to_string();
+        names.push(name.clone());
+        let mut s = vec![];
+        f.read_to_end(&mut s).unwrap();
+        if !name.starts_with("EPUB/images/") {
+            files.insert(name, String::from_utf8(s).unwrap());
+        }
+    }
+    (names, files, b)
+}
+/// Well-formed XML: every element closed in order, every attribute quoted.
+fn well_formed(s: &str) {
+    let mut stack: Vec<String> = vec![];
+    let mut r = s;
+    while let Some(i) = r.find('<') {
+        r = &r[i + 1..];
+        let end = r.find('>').expect("tag sin cerrar");
+        let tag = &r[..end];
+        r = &r[end + 1..];
+        if tag.starts_with('?') || tag.starts_with('!') {
+            continue;
+        }
+        if let Some(n) = tag.strip_prefix('/') {
+            assert_eq!(stack.pop().as_deref(), Some(n.trim()), "cierre fuera de orden en {s}");
+            continue;
+        }
+        let name = tag.split([' ', '/']).next().unwrap().to_string();
+        assert_eq!(tag.matches('"').count() % 2, 0, "{tag}");
+        let attrs: Vec<&str> = tag.split('"').step_by(2).map(|a| a.trim()).filter(|a| a.ends_with('=')).collect();
+        let mut seen = std::collections::HashSet::new();
+        assert!(attrs.iter().all(|a| seen.insert(*a)), "atributo repetido en {tag}");
+        if !tag.ends_with('/') {
+            stack.push(name);
+        }
+    }
+    assert!(stack.is_empty(), "{stack:?}");
+}
+
+fn sample() -> Document {
+    let mut d = Document::default();
+    let mut s = Section::default();
+    let mut bullet = Paragraph { chunks: vec![run("uno", |_| {})], ..Default::default() };
+    bullet.prop.num = Some((1, 0));
+    bullet.mark = Some(Mark { text: "•".into(), prop: Arc::default(), align: Align::Left, tab: true, space: false });
+    let mut nested = bullet.clone();
+    nested.prop.num = Some((1, 1));
+    nested.chunks = vec![run("dos", |_| {})];
+    let cell = |t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![text(t)], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
+    let table = Table { grid: vec![100., 100.], rows: vec![Row { cells: vec![cell("A"), cell("B")], header: true, ..Default::default() }, Row { cells: vec![cell("1"), cell("2 & 3")], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false };
+    let mut centred = Paragraph { chunks: vec![run("Normal ", |_| {}), run("negrita", |c| c.bold = true), run(" roja", |c| c.color = Some(0xFF0000)), Run { prop: Arc::default(), content: RunContent::Note(0) }], ..Default::default() };
+    centred.prop.align = Align::Center;
+    centred.prop.style = "Cita".into();
+    s.blocks = vec![
+        para("Heading1", Some(0), vec![run("Primero", |c| c.bold = true)]),
+        Block::Paragraph(centred),
+        Block::Paragraph(bullet),
+        Block::Paragraph(nested),
+        Block::Table(table),
+        para("Heading2", Some(1), vec![run("Sub", |_| {})]),
+        para("Normal", None, vec![image("Un gato", png()), Run { prop: Arc::default(), content: RunContent::PageBreak }]),
+        text("Tras el salto"),
+        para("Heading1", Some(0), vec![run("Segundo", |_| {})]),
+        text("Fin"),
+    ];
+    d.sections.push(s);
+    d.notes.push(Note { mark: "1".into(), blocks: vec![text("Una nota")], final_: false, id: "1".into() });
+    d
+}
+
+#[test]
+fn structure_of_the_package() {
+    let (names, f, b) = book(&sample(), false);
+    // The type goes first and as it is, with its text right at byte 38.
+    assert_eq!(&b[30..38], b"mimetype");
+    assert_eq!(&b[38..58], b"application/epub+zip");
+    assert_eq!(names[0], "mimetype");
+    assert_eq!(names[1], "META-INF/container.xml");
+    for k in ["EPUB/package.opf", "EPUB/nav.xhtml", "EPUB/style.css", "EPUB/chapter0001.xhtml"] {
+        assert!(f.contains_key(k), "{k}: {names:?}");
+    }
+    for (k, v) in f.iter().filter(|(k, _)| k.ends_with(".xhtml") || k.ends_with(".opf") || k.ends_with(".xml")) {
+        let _ = k;
+        well_formed(v);
+    }
+    let opf = &f["EPUB/package.opf"];
+    assert!(opf.contains("<dc:title>Libro &lt;1&gt;</dc:title>") && opf.contains("<dc:creator>Ana</dc:creator>") && opf.contains("<dc:language>es-ES</dc:language>"), "{opf}");
+    assert!(opf.contains("urn:uuid:") && opf.contains("dcterms:modified\">2025-12-22T00:00:00Z") && opf.contains("properties=\"nav\""), "{opf}");
+    assert!(opf.contains("image/png"), "{opf}");
+    // Every file in the manifest is in the package.
+    for h in opf.split("href=\"").skip(1).map(|x| x.split('"').next().unwrap()) {
+        assert!(names.contains(&format!("EPUB/{h}")), "{h}");
+    }
+}
+
+#[test]
+fn chapters_navigation_and_notes() {
+    let (names, f, _) = book(&sample(), false);
+    // Split at each main heading and at the page break.
+    let chapters: Vec<&String> = names.iter().filter(|n| n.contains("chapter")).collect();
+    assert_eq!(chapters.len(), 3, "{names:?}");
+    let c1 = &f["EPUB/chapter0001.xhtml"];
+    assert!(c1.contains("<h1 id=\"h0\" class=\"Heading1\">Primero</h1>"), "{c1}");
+    assert!(c1.contains("<h2 id=\"h1\""), "{c1}");
+    assert!(c1.contains("<ul>\n<li><span class=\"Normal\">uno</span><ul>\n<li><span class=\"Normal\">dos</span></li></ul>\n</li></ul>"), "{c1}");
+    assert!(c1.contains("<thead>\n<tr><th><p class=\"Normal\">A</p></th>") && c1.contains("2 &amp; 3"), "{c1}");
+    assert!(c1.contains("<b>negrita</b>") && c1.contains("color: #ff0000"), "{c1}");
+    assert!(c1.contains("<img src=\"images/image1.png\" alt=\"Un gato\""), "{c1}");
+    // The note at the end of its chapter, with links both ways.
+    assert!(c1.contains("href=\"#note-0\" id=\"ref-0\"") && c1.contains("<aside epub:type=\"endnote\" role=\"doc-endnote\" id=\"note-0\">") && c1.contains("href=\"#ref-0\" role=\"doc-backlink\""), "{c1}");
+    assert!(f["EPUB/chapter0002.xhtml"].contains("Tras el salto"));
+    assert!(f["EPUB/chapter0003.xhtml"].contains("Segundo"));
+    let nav = &f["EPUB/nav.xhtml"];
+    assert!(nav.contains("<li><a href=\"chapter0001.xhtml#h0\">Primero</a>\n<ol>\n<li><a href=\"chapter0001.xhtml#h1\">Sub</a>"), "{nav}");
+    assert!(nav.contains("chapter0003.xhtml#h2\">Segundo"), "{nav}");
+    let css = &f["EPUB/style.css"];
+    assert!(css.contains(".Cita {") && css.contains("text-align: center") && css.contains(".Heading1 {") && css.contains("font-weight: bold"), "{css}");
+}
+
+#[test]
+fn cover_and_empty_documents() {
+    let mut d = Document::default();
+    let mut s = Section::default();
+    s.blocks = vec![para("Normal", None, vec![image("", png())]), text("Hola")];
+    d.sections.push(s);
+    let (names, f, _) = book(&d, true);
+    assert!(names.contains(&"EPUB/cover.xhtml".to_string()));
+    assert!(f["EPUB/package.opf"].contains("properties=\"cover-image\"") && f["EPUB/package.opf"].contains("<itemref idref=\"cover\""));
+    well_formed(&f["EPUB/cover.xhtml"]);
+    let (names, _, _) = book(&d, false);
+    assert!(!names.contains(&"EPUB/cover.xhtml".to_string()));
+    // Nothing at all still makes a valid book with one chapter in its navigation.
+    let (names, f, _) = book(&Document::default(), true);
+    assert!(names.contains(&"EPUB/chapter0001.xhtml".to_string()));
+    assert!(f["EPUB/nav.xhtml"].contains("<li><a href=\"chapter0001.xhtml\">Libro &lt;1&gt;</a>"));
+}
+
+#[test]
+fn many_page_breaks_are_limited() {
+    let mut d = Document::default();
+    let mut s = Section::default();
+    for i in 0..(MAX_CHAPTERS + 50) {
+        let mut p = Paragraph { chunks: vec![run(&format!("p{i}"), |_| {})], ..Default::default() };
+        p.prop.page_break_before = true;
+        s.blocks.push(Block::Paragraph(p));
+    }
+    d.sections.push(s);
+    let (names, f, _) = book(&d, false);
+    assert_eq!(names.iter().filter(|n| n.contains("chapter")).count(), MAX_CHAPTERS);
+    assert!(f[&format!("EPUB/chapter{MAX_CHAPTERS:04}.xhtml")].contains(&format!("p{}", MAX_CHAPTERS + 49)));
+}
+
+#[test]
+fn alternative_text_is_read_from_word() {
+    let mut q = crate::blank::template();
+    let body = "<w:p><w:r><w:drawing><wp:inline><wp:extent cx=\"914400\" cy=\"914400\"/><wp:docPr id=\"1\" name=\"Imagen 1\" descr=\"Un  perro\n en la playa\"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed=\"rIdX\"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>";
+    let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"";
+    q.set("word/document.xml", format!("<?xml version=\"1.0\"?><w:document {ns}><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
+    let mut q = ooxml::Package::from_bytes(q.write().unwrap()).unwrap();
+    let part = q.primary().unwrap();
+    let n = q.xml(&part).unwrap();
+    let d = Document::read(&mut q, &part, &n, &mut Default::default()).unwrap();
+    let mut alt = vec![];
+    paragraphs(&d.sections[0].blocks, &mut |p| {
+        for t in &p.chunks {
+            if let RunContent::Object(o) = &t.content {
+                alt.push(o.alt.clone());
+            }
+        }
+    });
+    assert_eq!(alt, ["Un perro en la playa"]);
+}

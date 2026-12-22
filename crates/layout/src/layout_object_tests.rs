@@ -10,7 +10,7 @@ fn para(t: &str, id: u32) -> Paragraph {
 }
 fn object(p: &mut Paragraph, anchor: Option<Anchor>, drawing: Drawing) {
     let prop = p.end.clone();
-    p.chunks.push(Run { prop, content: RunContent::Object(Arc::new(Object { width: 40., height: 30., anchor, drawing })) });
+    p.chunks.push(Run { prop, content: RunContent::Object(Arc::new(Object { alt: String::new(), width: 40., height: 30., anchor, drawing })) });
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn page_borders_watermark_and_column_line() {
     let r = Label { text: "BORRADOR".into(), font: "Carlito".into(), color: 0, opacity: 0.5, rotation: 45., watermark: true };
     let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Margin, Place::Aligned(0.5)), fitting: Wrap::Nothing, side: WrapSide::Both, behind: true, distance: [0.; 4] };
     let mut c = Paragraph::default();
-    c.chunks.push(Run { prop: Default::default(), content: RunContent::Object(Arc::new(Object { width: 200., height: 50., anchor: Some(anchor), drawing: Drawing::Label(Arc::new(r)) })) });
+    c.chunks.push(Run { prop: Default::default(), content: RunContent::Object(Arc::new(Object { alt: String::new(), width: 200., height: 50., anchor: Some(anchor), drawing: Drawing::Label(Arc::new(r)) })) });
     let text: Vec<Block> = (0..40).map(|i| Block::Paragraph(Paragraph { chunks: vec![Run { prop: Default::default(), content: RunContent::Text(format!("línea {i}")) }], ..Default::default() })).collect();
     let s = Section { width: 300., height: 300., margin: [20.; 4], borders: [Some(side); 4], text_borders: true, columns: 2, column_line: true, headers: [Some(Arc::new(vec![Block::Paragraph(c)])), None, None], blocks: text, ..Default::default() };
     let d = Document { sections: vec![s], default_tab: 36., ..Default::default() };

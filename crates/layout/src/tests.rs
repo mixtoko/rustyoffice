@@ -157,7 +157,7 @@ fn row_taller_than_page() {
 #[test]
 fn huge_and_floating_object() {
     let o = |anchor| {
-        RunContent::Object(Arc::new(Object { width: 100., height: 900., anchor, drawing: Drawing::Stub("x".into()) }))
+        RunContent::Object(Arc::new(Object { alt: String::new(), width: 100., height: 900., anchor, drawing: Drawing::Stub("x".into()) }))
     };
     let mut a = para("");
     push_run(&mut a, o(None));
@@ -195,7 +195,7 @@ fn floating_does_not_cover_footer() {
     let bbox = |fitting| {
         let an = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(100.)), fitting, side: WrapSide::Both, behind: false, distance: [0.; 4] };
         let mut a = para("a");
-        push_run(&mut a, RunContent::Object(Arc::new(Object { width: 50., height: 100., anchor: Some(an), drawing: Drawing::Stub("IMG".into()) })));
+        push_run(&mut a, RunContent::Object(Arc::new(Object { alt: String::new(), width: 50., height: 100., anchor: Some(an), drawing: Drawing::Stub("IMG".into()) })));
         let d = doc(vec![Block::Paragraph(a)]);
         let s = &d.sections[0];
         let floor = s.height - s.margin[2];
