@@ -57,7 +57,7 @@ fn is_column(r: Range) -> bool {
 impl Sheet {
     /// Style of a cell that does not exist: that of its row or its column.
     fn base_style(&self, f: u32, c: u32) -> u16 {
-        let row = self.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| self.rows[k].style);
+        let row = self.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| self.rows[k].style());
         row.or_else(|| self.col_styles.iter().find(|e| c >= e.0 && c <= e.1).map(|e| e.2)).unwrap_or(0)
     }
     /// The range without the rows and columns after the last one in use.

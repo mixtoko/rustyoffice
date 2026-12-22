@@ -527,8 +527,9 @@ mod tests {
         let fill = |extra: &str| {
             let mut h = Sheet::default();
             for i in 0..300 {
-                h.rows.push(Row { num: i as u32, begin: h.cells.len() as u32, style: None });
+                h.rows.push(Row::new(i as u32, h.cells.len() as u32, None));
                 h.cells.push(Cell { col: 0, style: 0, kind: crate::Kind::Blank, datum: 0, formula: false });
+                h.end_row();
                 h.set_value(i as u32, 0, match i % 5 {
                     0 => Num(i as f64),
                     1 => Log(i % 2 == 0),

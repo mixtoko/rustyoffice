@@ -1080,7 +1080,7 @@ impl Editor {
             }
             if rows {
                 // Where a row with its own style crosses the column, a cell is needed.
-                for f in h.rows.iter().filter(|f| f.style.is_some()) {
+                for f in h.rows.iter().filter(|f| f.style().is_some()) {
                     for c in (r.c0..=r.c1).take(1000).filter(|c| h.cell(f.num, *c).is_none()) {
                         v.push((f.num, c, None, Some(new(s, l, h.style(f.num, c), f.num, c)?)));
                     }
@@ -1121,15 +1121,12 @@ impl Editor {
                     }
                 }
                 for f in (r.f0..=r.f1).filter(|f| !h.filtered(*f)) {
-                    let base = h.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| h.rows[k].style).unwrap_or(0);
+                    let base = h.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| h.rows[k].style()).unwrap_or(0);
                     let e = new(s, l, base, f, MAX_COLS - 1)?;
                     let hm = Arc::make_mut(&mut l.sheets[i]);
                     match hm.rows.binary_search_by_key(&f, |x| x.num) {
-                        Ok(k) => hm.rows[k].style = Some(e),
-                        Err(k) => {
-                            let begin = hm.rows.get(k).map_or(hm.cells.len() as u32, |x| x.begin);
-                            hm.rows.insert(k, Row { num: f, begin, style: Some(e) });
-                        }
+                        Ok(k) => hm.rows[k].set_style(Some(e)),
+                        Err(k) => hm.rows.insert(k, Row::new(f, 0, Some(e))),
                     }
                     s.k[i].rows.entry(f).or_default().1 = true;
                 }
@@ -1552,6 +1549,8 @@ impl Sheet {
         self.cells.reserve(cells.len() + v.len());
         let mut v = v.into_iter().peekable();
         let mut i = 0;
+        // The last shared cells: where they were and where they are.
+        let mut shared: Option<(u32, u32)> = None;
         loop {
             let a = rows.get(i).map(|f| f.num);
             let f = match (a, v.peek().map(|x| x.0)) {
@@ -1562,10 +1561,22 @@ impl Sheet {
             let begin = self.cells.len() as u32;
             let (mut old, mut style): (&[Cell], _) = (&[], None);
             if a == Some(f) {
-                let end = rows.get(i + 1).map_or(cells.len(), |x| x.begin as usize);
-                old = &cells[rows[i].begin as usize..end];
-                style = rows[i].style;
+                let r = rows[i];
+                old = &cells[r.range()];
+                style = r.style();
                 i += 1;
+                if r.is_shared() && v.peek().is_none_or(|x| x.0 != f) {
+                    let begin = match shared.filter(|x| x.0 == r.begin) {
+                        Some(x) => x.1,
+                        None => {
+                            self.cells.extend_from_slice(old);
+                            shared = Some((r.begin, begin));
+                            begin
+                        }
+                    };
+                    self.rows.push(r.at(begin));
+                    continue;
+                }
             }
             let mut k = 0;
             while let Some((_, c, n, _)) = v.next_if(|x| x.0 == f) {
@@ -1576,7 +1587,8 @@ impl Sheet {
             }
             self.cells.extend_from_slice(&old[k..]);
             if self.cells.len() as u32 > begin || style.is_some() {
-                self.rows.push(Row { num: f, begin, style });
+                self.rows.push(Row::new(f, begin, style));
+                self.end_row();
             }
         }
     }

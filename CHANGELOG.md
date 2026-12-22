@@ -4,6 +4,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### RustyCalc
+- Equal rows, one after another, keep their cells once: an ODS that repeats a row a million times (a column filled down to
+  the end) takes a twentieth of the memory and opens ten times faster, and is saved as short as it was.
+- Formulas of an ODS that were written without a result are computed on opening.
+- Deleting a cell of an XLSX that does not say where its cells are no longer moves the ones after it.
+
 ## [0.4.0-alpha] - 2026-12-22
 
 ### In every app
