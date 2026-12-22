@@ -14,6 +14,7 @@ mod font;
 mod image;
 mod object;
 mod odg;
+pub mod signed;
 mod tables;
 mod text;
 

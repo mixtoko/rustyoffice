@@ -83,6 +83,9 @@ pub struct File {
     encrypt_obj: Option<u32>,
     /// The cross-reference had to be rebuilt.
     pub rebuilt: bool,
+    /// Offsets of the cross-reference sections read, newest first (with the streams of
+    /// hybrid files after the table they belong to).
+    pub chain: Vec<usize>,
 }
 
 /// A resolved object: borrowed when it was direct, shared when it came from the file.
@@ -143,6 +146,7 @@ impl File {
             crypt: None,
             encrypt_obj: None,
             rebuilt: false,
+            chain: vec![],
         };
         if !f.read_xref() || f.root().is_none() {
             f.rebuild();
@@ -178,6 +182,7 @@ impl File {
         while off >= 0 && seen.len() < MAX_SECTIONS && !seen.contains(&off) {
             seen.push(off);
             let Some(t) = self.section(off as usize) else { return !first };
+            self.chain.push(off as usize);
             if first {
                 self.trailer = Self::trailer_part(t);
                 first = false;
@@ -190,8 +195,8 @@ impl File {
             }
             // A hybrid file: the stream with the compressed objects of this section.
             if let Some(x) = t_get(&self.trailer_of(off), b"XRefStm") {
-                if !seen.contains(&x) {
-                    let _ = self.section(x as usize);
+                if !seen.contains(&x) && self.section(x as usize).is_some() {
+                    self.chain.push(x as usize);
                 }
             }
             match t_get(&self.trailer_of(off), b"Prev") {
@@ -322,6 +327,7 @@ fn trailer_part(d: Dict) -> Dict {
     /// Finds every `N G obj` in the file; the last one of each number wins, as in an update.
     fn rebuild(&mut self) {
         self.rebuilt = true;
+        self.chain.clear();
         self.xref.clear();
         self.cache.borrow_mut().clear();
         let b = &self.data;
@@ -466,6 +472,32 @@ fn trailer_part(d: Dict) -> Dict {
         self.streams.borrow_mut().clear();
         self.forget_kept();
         Ok(())
+    }
+
+    /// The bytes of the file, from its header.
+    pub fn data(&self) -> &[u8] {
+        &self.data
+    }
+    /// Where object `n` is in the file, if it is there by itself (not in an object stream).
+    pub fn offset(&self, n: u32) -> Option<usize> {
+        match self.xref.get(&n) {
+            Some(Entry::At(o)) if *o != usize::MAX => Some(*o),
+            _ => None,
+        }
+    }
+    /// Object `n` is in an object stream.
+    pub fn compressed(&self, n: u32) -> bool {
+        matches!(self.xref.get(&n), Some(Entry::In(..)))
+    }
+    /// The numbers of the objects one cross-reference section (at `off`) defines or frees.
+    pub fn section_numbers(&mut self, off: usize) -> Option<Vec<u32>> {
+        let all = std::mem::take(&mut self.xref);
+        let r = self.section(off);
+        let mut v: Vec<u32> = self.xref.keys().copied().collect();
+        self.xref = all;
+        r?;
+        v.sort_unstable();
+        Some(v)
     }
 
     /// Whether the file is encrypted (and opened).
