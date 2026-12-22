@@ -57,8 +57,8 @@ fn presentation(a: &[String], b: &[u8], t: Instant) {
     };
     println!("{} diapositivas, traducir {t0:.1?}, total {:.1?}", p.pages.len(), t.elapsed());
     c.warnings.iter().chain(&p.warnings).for_each(|a| println!("  aviso: {a}"));
-    for (i, n) in p.notes.iter().enumerate().filter(|n| !n.1.is_empty()) {
-        println!("  notas {}: {} caracteres", i + 1, n.chars().count());
+    for (i, n) in p.notes.iter().enumerate().filter(|n| !n.1.text.is_empty()) {
+        println!("  notas {}: {} caracteres", i + 1, n.text.chars().count());
     }
     paint(a, &p.pages);
 }

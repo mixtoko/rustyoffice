@@ -2819,6 +2819,15 @@ Cambiar el nombre	Rinomina
 Cambiar el nombre…	Rinomina…
 Conservar su diseño	Mantieni il loro design
 Diapositiva resumen	Diapositiva di riepilogo
+Expandir la diapositiva	Espandi diapositiva
+Patrón de notas…	Schema note…
+Patrón de notas	Schema note
+Como está	Così com’è
+Pequeña	Piccola
+Mediana	Media
+Grande	Grande
+A todo el ancho	A tutta larghezza
+escribe un tamaño entre 4 y 96	scrivi una dimensione tra 4 e 96
 Duplicar este diseño	Duplica questo layout
 Duplicar este patrón	Duplica questo schema
 Elige alguna diapositiva	Scegli almeno una diapositiva
@@ -3394,6 +3403,30 @@ el documento ha cambiado mientras se firmaba	il documento è cambiato mentre ven
 no se pueden quitar las firmas digitales	le firme digitali non possono essere rimosse
 Certificados PKCS #12	Certificati PKCS #12
 Elegir el certificado	Scegli il certificato
+# PDF signatures
+Exportado y firmado en {}{}	Esportato e firmato in {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Annulla le modifiche prima di firmare il PDF: il file viene firmato così com'è
+Después se añadieron otras firmas	In seguito sono state aggiunte altre firme
+Este PDF no tiene firmas digitales	Questo PDF non ha firme digitali
+Exportar como PDF firmado	Esporta come PDF firmato
+Exportar como PDF firmado…	Esporta come PDF firmato…
+Firmar PDF existente…	Firma PDF esistente…
+La contraseña no se guarda. El PDF se firma al exportarlo.	La password non viene salvata. Il PDF viene firmato durante l'esportazione.
+Para firmarlo tal como está: Firmar PDF existente…	Per firmarlo così com'è: Firma PDF esistente…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Sono le firme del file PDF originale: ciò che si modifica qui viene salvato come disegno, senza di esse.
+Un PDF con contraseña no se puede firmar todavía	Un PDF protetto da password non può ancora essere firmato
+Acciones o JavaScript que se ejecutan al abrirlo	Azioni o JavaScript eseguiti all'apertura
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Oggetti nascosti, che altri programmi mostrerebbero se l'indice del file si danneggiasse
+Anotaciones que otros programas dibujan sobre las páginas	Annotazioni che altri programmi disegnano sulle pagine
+Antes de firmar el PDF	Prima di firmare il PDF
+Capas que otros programas pueden mostrar u ocultar	Livelli che altri programmi possono mostrare o nascondere
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Firma valida; dopo la firma sono stati modificati i metadati del PDF o vi sono stati aggiunti dati che non si vedono
+Firmar de todas formas	Firma comunque
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	Il file PDF viene firmato così com'è, con elementi che qui non si vedono ma in altri programmi sì:
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	Un modulo XFA, che alcuni programmi mostrano al posto delle pagine
+Una firma anterior que no es válida	Una firma precedente che non è valida
+{}; después se añadió algo al PDF	{}; in seguito è stato aggiunto qualcosa al PDF
+El PDF tiene restos de una firma que ya no está en el documento	Il PDF contiene i resti di una firma che non è più nel documento
 # Calc tables
 Botón de filtro	Pulsante filtro
 Convertir en rango	Converti in intervallo
@@ -3606,6 +3639,11 @@ De derecha a izquierda	Da destra a sinistra
 Hoja de derecha a izquierda	Foglio da destra a sinistra
 Hoja de izquierda a derecha	Foglio da sinistra a destra
 Dirección del texto	Direzione del testo
+Diapositivas ocultas	Diapositive nascoste
+Título de la diapositiva	Titolo della diapositiva
+Pausa: la presentación vuelve a empezar enseguida	Pausa: la presentazione ricomincia tra poco
+Pausa entre repeticiones (s)	Pausa tra le ripetizioni (s)
+escribe una pausa entre 0 y {} segundos	scrivi una pausa tra 0 e {} secondi
 Entrar en el grupo	Entra nel gruppo
 Salir del grupo	Esci dal gruppo
 Delante de un objeto…	Davanti a un oggetto…
@@ -3635,3 +3673,41 @@ Todos los autores	Tutti gli autori
 Todos los tipos	Tutti i tipi
 {} (fila): {}	{} (riga): {}
 {} de {} cambios	{} modifiche su {}
+# Accessibility check
+1 aviso	1 avviso
+Accesibilidad	Accessibilità
+Arreglar	Correggi
+Comprobar de nuevo	Controlla di nuovo
+Comprobar la accesibilidad	Controlla l’accessibilità
+Del nivel {} al {}: {}	Dal livello {} al {}: {}
+El documento ha cambiado desde entonces	Il documento è cambiato da allora
+Enlaces que solo muestran la dirección	Collegamenti che mostrano solo l’indirizzo
+Ese objeto ya no está	Quell’oggetto non c’è più
+Exportar igualmente	Esporta comunque
+Falta el idioma del documento	Manca la lingua del documento
+Falta el título del documento	Manca il titolo del documento
+Hay 1 aviso de accesibilidad	C’è 1 avviso di accessibilità
+Hay {} avisos de accesibilidad	Ci sono {} avvisi di accessibilità
+Idioma del documento	Lingua del documento
+Imagen u objeto {}	Immagine o oggetto {}
+Imágenes y objetos sin texto alternativo	Immagini e oggetti senza testo alternativo
+Más de {} avisos	Più di {} avvisi
+No se ha encontrado ningún problema	Nessun problema trovato
+Poco contraste	Contrasto basso
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Chi legge il PDF con uno screen reader può avere problemi.
+Saltos en los niveles de título	Livelli di titolo saltati
+Tablas con celdas combinadas	Tabelle con celle unite
+Tablas sin fila de encabezado	Tabelle senza riga di intestazione
+Texto del enlace	Testo del collegamento
+Ver los avisos	Vedi gli avvisi
+escribe el texto del enlace	scrivi il testo del collegamento
+{} avisos	{} avvisi
+# Styles of another document
+Cargar	Carica
+Cargar de un archivo…	Carica da un file…
+Cargar estilos de un archivo	Carica stili da un file
+Elige algún estilo	Scegli almeno uno stile
+Estilos cargados: {}	Stili caricati: {}
+Los que usa	Quelli usati
+Sustituir los que ya están	Sostituisci quelli già presenti
+ya está aquí	già presente

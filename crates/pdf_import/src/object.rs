@@ -150,11 +150,15 @@ pub struct Lexer<'a> {
     pub pos: usize,
     /// A dictionary had more keys than are kept.
     pub cut: bool,
+    /// Something was dropped or guessed: what other readers make of these bytes may differ.
+    pub lossy: bool,
+    /// A number or a string is written in a way the syntax does not allow.
+    pub odd: bool,
 }
 
 impl<'a> Lexer<'a> {
     pub fn new(b: &'a [u8], pos: usize) -> Lexer<'a> {
-        Lexer { b, pos: pos.min(b.len()), cut: false }
+        Lexer { b, pos: pos.min(b.len()), cut: false, lossy: false, odd: false }
     }
     fn peek(&self) -> Option<u8> {
         self.b.get(self.pos).copied()
@@ -226,6 +230,8 @@ impl<'a> Lexer<'a> {
             self.pos += 1;
         }
         let t = &self.b[s..self.pos];
+        let digits = t.strip_prefix(b"-").or(t.strip_prefix(b"+")).unwrap_or(t);
+        self.odd |= !digits.iter().any(u8::is_ascii_digit) || digits.iter().any(|c| matches!(c, b'-' | b'+')) || digits.iter().filter(|c| **c == b'.').count() > 1;
         let t = std::str::from_utf8(t).unwrap_or("0");
         if !t.contains('.') {
             // Signs in the middle (`1-2`) are an error some writers make: what parses is kept.
@@ -256,9 +262,12 @@ impl<'a> Lexer<'a> {
                     self.pos += 2;
                     continue;
                 }
+                self.odd = true;
             }
             if o.len() < 4096 {
                 o.push(c);
+            } else {
+                self.lossy = true;
             }
         }
         o
@@ -267,11 +276,14 @@ impl<'a> Lexer<'a> {
         self.pos += 1;
         let mut o = vec![];
         let mut half: Option<u32> = None;
+        let mut closed = false;
         while let Some(c) = self.peek() {
             self.pos += 1;
             if c == b'>' {
+                closed = true;
                 break;
             }
+            self.odd |= !c.is_ascii_hexdigit() && !is_white(c);
             if let Some(d) = (c as char).to_digit(16) {
                 match half.take() {
                     Some(h) => o.push((h * 16 + d) as u8),
@@ -279,6 +291,7 @@ impl<'a> Lexer<'a> {
                 }
             }
         }
+        self.lossy |= !closed;
         if let Some(h) = half {
             o.push((h * 16) as u8);
         }
@@ -343,6 +356,7 @@ impl<'a> Lexer<'a> {
                 _ => o.push(c),
             }
         }
+        self.lossy |= depth > 0;
         o
     }
 
@@ -353,6 +367,7 @@ impl<'a> Lexer<'a> {
     }
     pub fn object_from(&mut self, t: Tok, depth: usize) -> Option<Obj> {
         if depth > MAX_DEPTH {
+            self.lossy = true;
             return None;
         }
         match t {
@@ -372,15 +387,21 @@ impl<'a> Lexer<'a> {
                 let mut v = vec![];
                 loop {
                     match self.token() {
-                        None | Some(Tok::ArrayEnd) => break,
-                        Some(Tok::DictEnd) => break,
-                        Some(Tok::Keyword(_)) => continue,
+                        Some(Tok::ArrayEnd) => break,
+                        None | Some(Tok::DictEnd) => {
+                            self.lossy = true;
+                            break;
+                        }
+                        Some(Tok::Keyword(_)) => self.lossy = true,
                         Some(t) => {
                             if let Some(o) = self.object_from(t, depth + 1) {
                                 if v.len() < MAX_ITEMS {
                                     v.push(o);
+                                } else {
+                                    self.lossy = true;
                                 }
                             } else {
+                                self.lossy = true;
                                 break;
                             }
                         }
@@ -397,9 +418,16 @@ impl<'a> Lexer<'a> {
         let mut d = Dict::default();
         loop {
             match self.token() {
-                None | Some(Tok::DictEnd) => break,
+                Some(Tok::DictEnd) => break,
+                None => {
+                    self.lossy = true;
+                    break;
+                }
                 Some(Tok::Obj(Obj::Name(k))) => match self.token() {
-                    Some(Tok::DictEnd) | None => break,
+                    Some(Tok::DictEnd) | None => {
+                        self.lossy = true;
+                        break;
+                    }
                     // A keyword where a value should be is skipped.
                     Some(t) => {
                         if let Some(v) = self.object_from(t, depth + 1) {
@@ -408,18 +436,24 @@ impl<'a> Lexer<'a> {
                             } else {
                                 self.cut = true;
                             }
+                        } else {
+                            self.lossy = true;
                         }
                     }
                 },
                 Some(Tok::Keyword(k)) if k == b"stream" || k == b"endobj" => {
                     // Missing `>>`: stop before what follows.
                     self.pos -= k.len();
+                    self.lossy = true;
                     break;
                 }
-                Some(_) => {}
+                Some(_) => self.lossy = true,
             }
         }
+        let read = d.0.len();
         d.settle();
+        // A key was there twice, and one of its values is gone.
+        self.lossy |= d.0.len() < read;
         d
     }
 }

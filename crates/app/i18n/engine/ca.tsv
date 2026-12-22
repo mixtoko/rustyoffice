@@ -344,6 +344,9 @@ en esta forma no se puede escribir	en aquesta forma no es pot escriure
 no existe esa diapositiva	no existeix aquesta diapositiva
 la forma ya no está	la forma ja no hi és
 la presentación no tiene diseños	la presentació no té dissenys
+esta diapositiva no tiene un texto que repartir	aquesta diapositiva no té cap text per repartir
+las notas están dañadas	les notes estan malmeses
+el patrón de notas está dañado	el patró de notes està malmès
 falta el patrón de notas	falta el patró de notes
 diapositiva dañada	diapositiva malmesa
 el título ya no está	el títol ja no hi és
@@ -849,6 +852,12 @@ no tiene páginas	no té pàgines
 un cifrado distinto del estándar	un xifratge diferent de l’estàndard
 el PDF es demasiado grande o complejo: se ha dejado fuera una parte	el PDF és massa gran o complex: se n’ha deixat fora una part
 algunas imágenes del PDF se han guardado con menos resolución para que quepan	algunes imatges del PDF s’han desat amb menys resolució perquè hi càpiguen
+# PDF signatures
+hay datos antes del principio del PDF	hi ha dades abans del començament del PDF
+la tabla de referencias cruzadas está rota	la taula de referències creuades està malmesa
+no hay tabla de referencias cruzadas	no hi ha taula de referències creuades
+un PDF cifrado no se puede firmar todavía	un PDF xifrat encara no es pot signar
+firmarlo cambiaría lo que cubren las firmas anteriores	signar-lo canviaria el que cobreixen les signatures anteriors
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	És la capçalera d'una taula: escriu un nom de columna
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	El nom d'una taula comença per una lletra o «_» i només porta lletres, números, «_» i punts
@@ -928,3 +937,10 @@ no hay nada que dividir: elige una línea o una forma con varios lados	no hi ha 
 elige dos líneas abiertas o más	trieu dues línies obertes o més
 elige otro objeto	trieu un altre objecte
 ese cambio ya no está	aquest canvi ja no hi és
+aquí no hay ningún enlace	ací no hi ha cap enllaç
+escribe el texto del enlace	escriu el text de l’enllaç
+este aviso no se arregla solo	aquest avís no s’arregla sol
+ese idioma no vale	aquest idioma no val
+ese archivo no tiene estilos	aquest fitxer no té estils
+ese archivo usa una variante de formato que aquí no se lee	aquest fitxer usa una variant de format que ací no es llig
+esos estilos ya están en el documento	aquests estils ja són al document

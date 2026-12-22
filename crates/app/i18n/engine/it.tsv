@@ -344,6 +344,9 @@ en esta forma no se puede escribir	in questa forma non si può scrivere
 no existe esa diapositiva	quella diapositiva non esiste
 la forma ya no está	la forma non c'è più
 la presentación no tiene diseños	la presentazione non ha layout
+esta diapositiva no tiene un texto que repartir	questa diapositiva non ha testo da suddividere
+las notas están dañadas	le note sono danneggiate
+el patrón de notas está dañado	lo schema note è danneggiato
 falta el patrón de notas	manca la pagina master delle note
 diapositiva dañada	diapositiva danneggiata
 el título ya no está	il titolo non c'è più
@@ -849,6 +852,12 @@ no tiene páginas	non ha pagine
 un cifrado distinto del estándar	una cifratura diversa da quella standard
 el PDF es demasiado grande o complejo: se ha dejado fuera una parte	il PDF è troppo grande o complesso: una parte è stata esclusa
 algunas imágenes del PDF se han guardado con menos resolución para que quepan	alcune immagini del PDF sono state salvate a una risoluzione inferiore per farle stare
+# PDF signatures
+hay datos antes del principio del PDF	ci sono dati prima dell'inizio del PDF
+la tabla de referencias cruzadas está rota	la tabella dei riferimenti incrociati è danneggiata
+no hay tabla de referencias cruzadas	non c'è una tabella dei riferimenti incrociati
+un PDF cifrado no se puede firmar todavía	un PDF cifrato non può ancora essere firmato
+firmarlo cambiaría lo que cubren las firmas anteriores	firmarlo cambierebbe ciò che coprono le firme precedenti
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	È l'intestazione di una tabella: scrivi un nome di colonna
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Il nome di una tabella inizia con una lettera o «_» e contiene solo lettere, numeri, «_» e punti
@@ -928,3 +937,10 @@ no hay nada que dividir: elige una línea o una forma con varios lados	niente da
 elige dos líneas abiertas o más	scegli due o più linee aperte
 elige otro objeto	scegli un altro oggetto
 ese cambio ya no está	quella modifica non c’è più
+aquí no hay ningún enlace	qui non c’è nessun collegamento
+escribe el texto del enlace	scrivi il testo del collegamento
+este aviso no se arregla solo	questo avviso non si corregge da solo
+ese idioma no vale	quella lingua non è valida
+ese archivo no tiene estilos	quel file non ha stili
+ese archivo usa una variante de formato que aquí no se lee	quel file usa una variante di formato che qui non si legge
+esos estilos ya están en el documento	quegli stili sono già nel documento
