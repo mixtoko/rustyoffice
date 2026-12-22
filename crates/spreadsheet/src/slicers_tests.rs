@@ -297,3 +297,33 @@ fn a_slicer_over_a_big_table() {
         eprintln!("slicer {o}: click {:?}, worst {:?}; buttons again {:?}", click[4], click[7], look[4]);
     }
 }
+
+#[test]
+fn settings_are_kept_and_undone() {
+    for (mut l, mut e) in [sales(), summary()] {
+        let before = Settings::of(l.slicer(0, 1).unwrap());
+        let new = Settings { caption: "Elige <uno>".into(), show_caption: false, columns: 3, row: 30., style: Some("SlicerStyleDark4".into()), descending: true, cross: Cross::InPlace };
+        for wrong in [Settings { columns: 0, ..new.clone() }, Settings { columns: 101, ..new.clone() }, Settings { row: f64::NAN, ..new.clone() }, Settings { row: 1000., ..new.clone() }] {
+            assert!(e.change_slicer(&mut l, 0, 1, &wrong).is_err());
+        }
+        e.change_slicer(&mut l, 0, 1, &new).unwrap();
+        // In its place, though another slicer leaves it without data.
+        e.choose_slicer(&mut l, 0, 0, 0, false).unwrap();
+        assert_eq!(buttons(&l, 1)[0].to_lowercase().trim_matches(['(', ')']), "uvas");
+        let (m, _, mut q) = reread(&l, &mut e);
+        assert_eq!(Settings::of(m.slicer(0, 1).unwrap()), new);
+        assert_eq!((m.slicer(0, 1), buttons(&m, 1)), (l.slicer(0, 1), buttons(&l, 1)));
+        assert_eq!(Settings::of(m.slicer(0, 0).unwrap()), Settings::of(l.slicer(0, 0).unwrap()));
+        let look = part(&mut q, "xl/slicers/slicer1.xml");
+        assert!(look.contains("caption=\"Elige &lt;uno&gt;\"") && look.contains("rowHeight=\"285750\""), "{look}");
+        e.undo(&mut l, false).unwrap();
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(Settings::of(l.slicer(0, 1).unwrap()), before);
+        // What is as usual is not written.
+        e.change_slicer(&mut l, 0, 1, &new).unwrap();
+        e.change_slicer(&mut l, 0, 1, &before).unwrap();
+        let (_, _, mut q) = reread(&l, &mut e);
+        let look = part(&mut q, "xl/slicers/slicer1.xml");
+        assert!(["columnCount", "showCaption", "style="].iter().all(|x| !look.contains(x)), "{look}");
+    }
+}

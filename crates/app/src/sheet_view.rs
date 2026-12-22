@@ -13,7 +13,7 @@ mod decorations;
 mod shapes;
 pub mod overlay;
 pub mod spelling;
-mod slicers;
+pub mod slicers;
 mod split;
 mod multi;
 mod mirror;

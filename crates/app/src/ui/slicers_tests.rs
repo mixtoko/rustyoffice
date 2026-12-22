@@ -113,3 +113,28 @@ fn clicked_where_they_are_seen_in_a_right_to_left_sheet() {
     b.click(after[0] + after[2] / 2., after[1] + after[3] / 2.);
     assert!(!hidden(&mut b).is_empty());
 }
+
+#[test]
+fn settings_from_its_menu() {
+    let mut b = sliced();
+    let c = b.app.sheet_view().unwrap().object_box(0).unwrap();
+    b.click(c[0] + 20., c[1] + 8.);
+    let v = b.app.tool_entries();
+    assert!(v.iter().any(|x| x.order == Some(tool(Tool::SlicerSettings))));
+    b.app.make(tool(Tool::SlicerSettings));
+    b.paint();
+    act(&mut b, Act::Choose(STYLE, 8));
+    act(&mut b, Act::Choose(ORDER, 1));
+    act(&mut b, Act::Toggle(SHOW));
+    let set = |b: &mut Bench, id: u8, t: &str| drop(b.app.dialog.as_mut().unwrap().fields.insert(id, TextField::new(t)));
+    set(&mut b, COLUMNS, "0");
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.as_ref().unwrap().note.is_some());
+    set(&mut b, COLUMNS, "2");
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let v = b.app.sheet_view().unwrap();
+    let s = Settings::of(v.workbook.slicer(0, 0).unwrap());
+    assert_eq!((s.columns, s.style.as_deref(), s.descending, s.show_caption), (2, Some("SlicerStyleDark3"), true, false));
+    assert!((s.row - 241_300. / 9525.).abs() < 1e-9, "not touched");
+}

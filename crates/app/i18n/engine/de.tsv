@@ -977,3 +977,5 @@ la tabla no cabe en una diapositiva	die Tabelle passt nicht auf eine Folie
 un CSV solo guarda valores: guárdalo como libro (.xlsx)	eine CSV-Datei enthält nur Werte: als Arbeitsmappe (.xlsx) speichern
 Debajo de la lista hay otras cosas: no cabe otro registro	unter der Liste steht etwas anderes: kein Platz für einen weiteren Datensatz
 la fila ya no está	die Zeile ist nicht mehr da
+El número de columnas va de 1 a 100	Die Anzahl der Spalten geht von 1 bis 100
+Ese alto no vale para los botones	Diese Höhe ist für die Schaltflächen nicht zulässig

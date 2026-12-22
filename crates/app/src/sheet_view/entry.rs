@@ -115,7 +115,7 @@ impl SheetView {
         for (fi, x) in ranges.iter().flat_map(|r| h.in_range(*r)).filter(|x| x.1.kind != Kind::Blank).take(MAX_MEASURED) {
             let (c, e) = (x.col as u32, l.styles.style(x.style));
             let now = h.width.size(c) as f32;
-            if e.shrink || e.rotation != 0 || l.styles.format(x.style).is_general() || now != h.width.default as f32 && !self.grown.contains(&(i, c)) || h.merged_at(fi, c).is_some() {
+            if e.shrink || e.rotation != 0 || l.styles.format(x.style).is_general() || h.merged_at(fi, c).is_some() {
                 continue;
             }
             let t = l.text(&h, x);
@@ -137,7 +137,7 @@ impl SheetView {
         v
     }
     /// Widths for the columns whose title does not fit beside the filter button of row `r.f0`,
-    /// up to [`MAX_TITLE`]; only for those with the default width.
+    /// up to [`MAX_TITLE`].
     pub fn grow_titles(&mut self, i: usize, r: Range, f: &mut Fonts) -> Vec<(u32, u32, f32)> {
         let Some(h) = self.workbook.sheets.get(i) else { return vec![] };
         let l = &self.workbook;
@@ -145,7 +145,7 @@ impl SheetView {
         for (fi, x) in h.in_range(Range { f1: r.f0, ..r }).filter(|x| x.1.kind != Kind::Blank).take(MAX_MEASURED) {
             let (c, e) = (x.col as u32, l.styles.style(x.style));
             let now = h.width.size(c) as f32;
-            if e.shrink || e.wrap_text || e.rotation != 0 || now != h.width.default as f32 && !self.grown.contains(&(i, c)) || h.merged_at(fi, c).is_some() {
+            if e.shrink || e.wrap_text || e.rotation != 0 || h.merged_at(fi, c).is_some() {
                 continue;
             }
             let fu = l.styles.font(e);
@@ -153,8 +153,11 @@ impl SheetView {
             let face = f.find(&fu.name, fu.bold || table, fu.italic);
             let text = l.text(h, x).formatted.text;
             let needed = text.lines().take(50).map(|s| f.width(&face, s)).fold(0f32, f32::max);
-            let w = (needed * fu.size * 96. / 72. + 7. + e.indent as f32 * 9. + super::FILTER_ROOM).ceil().min(MAX_TITLE);
-            if w > now {
+            let text = needed * fu.size * 96. / 72. + 7. + e.indent as f32 * 9.;
+            let w = (text + super::FILTER_ROOM).ceil().min(MAX_TITLE);
+            // A width somebody chose stays, unless the title was read whole before the button came.
+            let ours = now == h.width.default as f32 || self.grown.contains(&(i, c));
+            if w > now && (ours || text <= now + 1.) {
                 v.push((c, c, w));
             }
         }

@@ -347,6 +347,10 @@ impl App {
                 self.edit_shape();
                 return Some(Drag::No);
             }
+            if times == 2 && self.chosen_slicer().is_some() {
+                self.open_slicer_settings();
+                return Some(Drag::No);
+            }
             return Some(Drag::Object { i, size });
         }
         if v.on_handle(x, y) {
@@ -878,6 +882,9 @@ impl App {
             let mut v = self.object_options(i);
             if self.on_shape() {
                 v.push(op("Editar la forma…", "", Action::Data(super::data::DataAction::Tool(super::data_tools::Tool::EditShape))));
+            }
+            if self.chosen_slicer().is_some() {
+                v.push(super::slicers::settings_entry());
             }
             v.push(op("Eliminar", "Supr", Action::RemoveObject));
             return self.open_menu(x, y, v);
