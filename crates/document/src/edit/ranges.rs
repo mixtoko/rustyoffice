@@ -119,6 +119,7 @@ impl Editor {
     /// Several selections, one after another.
     pub fn copy_ranges(&self, v: &[Selection]) -> Option<Clip> {
         let v = self.in_order(v.iter().copied());
+        let from = self.part_at(v.first()?.0.p);
         let mut o: Vec<Elem> = v.iter().filter_map(|s| self.copy(*s)).flat_map(|c| c.0).collect();
         // It is pasted between two halves of a paragraph.
         if o.len() > 1 {
@@ -129,7 +130,7 @@ impl Editor {
                 }
             }
         }
-        (!o.is_empty()).then_some(Clip(o))
+        (!o.is_empty()).then_some(Clip(o, from))
     }
     pub fn excerpt_ranges(&self, v: &[Selection]) -> Excerpt {
         let mut v = self.in_order(v.iter().copied()).into_iter().map(|s| self.excerpt(s));

@@ -4,6 +4,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+## [0.4.4-alpha] - 2026-12-22
+
+### Fixed
+- **RustyImpress and RustyDraw closed** on a double click right before an accented letter, an "ñ" or any other letter outside plain
+  English. All earlier versions have this problem.
+- **DOCX files that other programs could not open.** RustyWriter wrote them after changing the text wrapping of a picture or chart
+  inserted with it, or after typing `&` in the text of a shape that was already there. Pictures and links put in a header, a footer
+  or a note were also written where other programs do not look for them. To repair such a file, open it in this version and save it.
+  0.4.3 and earlier have this problem.
+- A number too big in a formula (`=1E399`) stopped RustyCalc from saving the workbook.
+
 ## [0.4.3-alpha] - 2026-12-22
 
 ### Fixed
@@ -422,6 +433,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.4.4-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.4-alpha
 [0.4.3-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.3-alpha
 [0.4.2-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.2-alpha
 [0.4.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.1-alpha
