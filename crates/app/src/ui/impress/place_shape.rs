@@ -13,24 +13,37 @@ pub(super) fn draw(k: u8) -> Action {
     Action::Impress(Op::Extra(OpX::Place(k)))
 }
 
-/// The drawing tool that shows it while it is being drawn.
-pub(super) fn tool(k: u8) -> Herr {
-    match SHAPES.get(k as usize).map(|s| s.1) {
-        None => Herr::Text,
-        Some("line") => Herr::Line,
-        Some("straightConnector1") => Herr::Arrow,
-        Some("ellipse") => Herr::Ellipse,
-        Some(_) => Herr::Shape,
-    }
+#[derive(Clone, Copy, PartialEq)]
+pub(in crate::ui) enum Shape {
+    /// Of the menu: its place in `SHAPES`, or `TEXT_BOX`.
+    Basic(u8),
+    /// Of the library: group and place in it.
+    Library(u8, u8),
 }
-fn centred(k: u8) -> Op {
-    if k == TEXT_BOX { Op::TextBox } else { Op::Shape(k) }
+impl Shape {
+    /// The drawing tool that shows it while it is being drawn.
+    pub(super) fn tool(self) -> Herr {
+        let Shape::Basic(k) = self else { return Herr::Shape };
+        match SHAPES.get(k as usize).map(|s| s.1) {
+            None => Herr::Text,
+            Some("line") => Herr::Line,
+            Some("straightConnector1") => Herr::Arrow,
+            Some("ellipse") => Herr::Ellipse,
+            Some(_) => Herr::Shape,
+        }
+    }
+    fn centred(self) -> Op {
+        match self {
+            Shape::Basic(k) if k != TEXT_BOX => Op::Shape(k),
+            _ => Op::TextBox,
+        }
+    }
 }
 
 impl App {
     /// The next drag on the slide draws this shape.
-    pub(super) fn start_placing(&mut self, k: u8) -> Option<WindowCommand> {
-        if self.outside_master(centred(k)) {
+    pub(super) fn start_placing(&mut self, k: Shape) -> Option<WindowCommand> {
+        if self.outside_master(k.centred()) {
             return None;
         }
         if let Err(e) = self.prepare_slides() {
@@ -39,13 +52,20 @@ impl App {
         }
         let v = self.slides()?;
         if v.extra.mode != Mode::Normal {
-            return self.impress_op(centred(k));
+            self.put_centred(k);
+            return None;
         }
         v.leave_text();
         v.sel.clear();
         v.extra.place = Some(k);
         self.notify("Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el centro");
         None
+    }
+    fn put_centred(&mut self, k: Shape) {
+        match k {
+            Shape::Basic(_) => drop(self.impress_op(k.centred())),
+            Shape::Library(g, k) => self.insert_library_shape(g, k),
+        }
     }
     /// Enter puts it in the middle and Esc drops it. Says whether the key was used.
     pub(super) fn placing_key(&mut self, k: Key) -> bool {
@@ -56,15 +76,15 @@ impl App {
         self.slides().expect("slides").gesture = Gesture::Nothing;
         self.tabs[self.current].note = None;
         if k == Key::Enter {
-            self.impress_op(centred(shape));
+            self.put_centred(shape);
         }
         true
     }
     /// The mouse was released: the shape goes from one point to the other.
-    pub(super) fn place_shape(&mut self, k: u8, from: (f32, f32), until: (f32, f32)) {
+    pub(super) fn place_shape(&mut self, k: Shape, from: (f32, f32), until: (f32, f32)) {
         self.tabs[self.current].note = None;
         let Some(v) = self.slides() else { return };
-        let herr = tool(k);
+        let herr = k.tool();
         let short = (until.0 - from.0).hypot(until.1 - from.1) * v.position.k.max(0.01) < 4.;
         let (from, until) = match herr {
             _ if !short => v.created(from, until),
@@ -90,7 +110,13 @@ impl App {
                 Herr::Text => e.insert_text_box(i, bbox)?,
                 Herr::Line => e.insert_line(i, a, b, ["none", "none"], joins)?,
                 Herr::Arrow => e.insert_line(i, a, b, ["none", "triangle"], joins)?,
-                _ => e.insert_shape(i, k as usize, bbox)?,
+                _ => match k {
+                    Shape::Basic(k) => e.insert_shape(i, k as usize, bbox)?,
+                    Shape::Library(g, k) => {
+                        let (name, geometry) = super::stroke::draw_shapes::entry(g, k).ok_or("esa forma no vale")?;
+                        e.insert_geometry(i, crate::lang::tr(name), geometry, bbox)?
+                    }
+                },
             };
             v.sel = vec![id];
             if herr == Herr::Text {
@@ -142,6 +168,11 @@ mod tests {
         assert!((c[0] - 100.).abs() < 6. && (c[1] - 80.).abs() < 6. && (c[2] - 200.).abs() < 9. && (c[3] - 120.).abs() < 9., "{c:?}");
         // Only one: the next drag chooses.
         assert!(b.app.slides().unwrap().tool().is_none());
+        // And one of the library.
+        b.app.start_placing(Shape::Library(1, 0));
+        drag(&mut b, (50., 50.), (150., 150.));
+        let c = chosen(&mut b);
+        assert!((c[0] - 50.).abs() < 6. && (c[2] - 100.).abs() < 9., "{c:?}");
         // Without dragging, one of a usual size there.
         b.app.make(draw(2));
         drag(&mut b, (400., 300.), (400., 300.));
