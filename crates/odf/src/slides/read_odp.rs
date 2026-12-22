@@ -916,6 +916,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                     if let Some(k) = e.attr("draw:line-skew").and_then(|v| length(v.split_whitespace().next()?)) {
                         f.extras.push(("skew".into(), k.to_string()));
                     }
+                    if let Some(v) = e.attr("ro:sides").filter(|v| matches!(*v, "1," | ",1" | "1,1")) {
+                        f.extras.push(("sides".into(), v.to_string()));
+                    }
                     // ODF connection point (0 top, 1 right, 2 bottom, 3 left) to the OOXML one
                     // (0 top, 1 left, 2 bottom, 3 right). Without a point of its own, the nearest
                     // side is chosen later (`NO_POINT`).

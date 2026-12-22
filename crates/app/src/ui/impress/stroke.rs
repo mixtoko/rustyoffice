@@ -5,7 +5,7 @@
 use ooxml::light_sort::LightSort as _;
 use super::*;
 use render::Dash;
-use presentation::edit::{Union, DASHES};
+use presentation::edit::{Union, DASHES, FIXED};
 
 /// Grid step: half a centimetre, in points.
 pub(in crate::ui) const GRID: f32 = 72. / 2.54 * 0.5;
@@ -310,11 +310,13 @@ impl SlidesView {
         Some((Union { shape: f.id, position: k }, shape_pos(f, k)))
     }
     /// An end dropped somewhere on a shape goes to the side that suits it; one dropped on the very
-    /// point, there: only so do both ends of a connector take the same side.
+    /// point stays there when the shapes move, as the branches of an organization chart need.
     fn as_dropped(&self, joins: &mut [Option<Union>; 2], end: usize, at: (f32, f32), site: (f32, f32)) {
         let near = (at.0 - site.0).hypot(at.1 - site.1) * self.position.k <= 10.;
-        if let ([Some(a), Some(b)], false) = (*joins, near) {
-            if a.position == b.position && a.position < 4 {
+        if near {
+            joins[end] = joins[end].map(|u| if u.position < 4 { Union { position: u.position + FIXED, ..u } } else { u });
+        } else if let [Some(a), Some(b)] = *joins {
+            if a.position % 4 == b.position % 4 && joins[end].is_some_and(|u| u.position < 4) {
                 joins[end] = joins[end].map(|u| Union { position: (u.position + 2) % 4, ..u });
             }
         }
@@ -608,6 +610,7 @@ impl App {
                 if herr == Herr::Connector {
                     if let Some((u, q)) = v.union_at(from, None) {
                         (joins[0], a) = (Some(u), q);
+                        v.as_dropped(&mut joins, 0, from, q);
                     }
                     if let Some((u, q)) = v.union_at(until, None).filter(|x| Some(x.0.shape) != joins[0].map(|u| u.shape)) {
                         (joins[1], b) = (Some(u), q);

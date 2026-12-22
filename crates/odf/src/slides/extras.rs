@@ -11,7 +11,7 @@ use ooxml::xml::Node;
 pub const URI: &str = "urn:rustyoffice:odf";
 /// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
 /// line (`draw:measure`); its own glue points and the ones a connector uses (`glue`).
-pub const KEYS: [&str; 6] = ["layer", "hatch", "measure", "glue", "joins", "ends"];
+pub const KEYS: [&str; 7] = ["layer", "hatch", "measure", "glue", "joins", "sides", "ends"];
 /// The layers every ODF drawing has; shapes on `layout` say nothing.
 pub const STANDARD_LAYERS: [&str; 5] = ["layout", "background", "backgroundobjects", "controls", "measurelines"];
 /// Most layers kept (a drawing with more is hostile).
