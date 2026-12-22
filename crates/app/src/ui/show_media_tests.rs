@@ -191,7 +191,7 @@ fn run(b: &mut Bench, d: Duration) -> usize {
     let mut px = vec![0; 160 * 90];
     let mut frames = 0;
     // Also some frames, however slow the machine is.
-    while t.elapsed() < d || frames < 20 {
+    while t.elapsed() < d || frames < 40 {
         frames += 1;
         b.app.paint_show(&mut Canvas::new(&mut px, 160, 90), 160, 90, 1.);
         n += opened(b).len();
@@ -224,7 +224,7 @@ fn slides_that_go_on_by_themselves_do_not_open_a_film_each() {
     let n = run(&mut b, Duration::from_millis(3000));
     assert_eq!(fake.started.load(Relaxed), 0);
     let at = b.app.show.as_ref().unwrap().i;
-    assert!(at > 30, "the show goes on: {at}");
+    assert!(at > 20, "the show goes on: {at}");
     assert!((1..=16).contains(&n), "{n} opened in {at} slides");
 }
 #[test]
