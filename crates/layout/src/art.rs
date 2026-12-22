@@ -100,7 +100,7 @@ fn paint(f: &Fill, w: f32, h: f32) -> Paint {
             let half = (w * c.abs() + h * s.abs()) / 2.;
             Paint::Linear { a: (w / 2. - c * half, h / 2. - s * half), b: (w / 2. + c * half, h / 2. + s * half), stops: stops.clone() }
         }
-        Fill::Picture(d) => Paint::Image { data: d.clone(), clip: [0.; 4], m: [w, 0., 0., h, 0., 0.], alpha: 1. },
+        Fill::Picture(d) => Paint::Image { data: d.clone(), clip: [0.; 4], m: [w, 0., 0., h, 0., 0.], alpha: 1., look: Default::default() },
     }
 }
 

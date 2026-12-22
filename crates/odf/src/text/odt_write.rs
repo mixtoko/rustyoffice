@@ -1468,7 +1468,7 @@ impl OdtWriter<'_> {
     }
     fn image(&mut self, im: &Image, o: &mut String) {
         let Some(path) = self.media_path(im.middle) else { return };
-        let (st, attrs) = self.frame(im.anchor.as_ref(), if im.washout { " draw:color-mode=\"watermark\"" } else { "" });
+        let (st, attrs) = self.frame(im.anchor.as_ref(), &if im.washout { " draw:color-mode=\"watermark\"".to_string() } else { im.look.odf() });
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(im.anchor.as_ref(), n);

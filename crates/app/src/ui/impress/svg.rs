@@ -1,6 +1,7 @@
 //! One laid-out page as SVG, for RustyDraw's export. Text stays text (with the font name, not
 //! the glyphs), images go inside as data URIs, and fills, gradients, strokes and clips are kept.
 use render::figure::{Figure, Paint};
+use render::look::{adjusted, Budget};
 use render::{Command, Dash};
 use layout::Page;
 use std::fmt::Write;
@@ -84,6 +85,7 @@ pub(super) fn from_page(p: &Page) -> String {
     );
     let mut defs = 0usize;
     let mut open = 0usize;
+    let mut looks = Budget::default();
     let mut id = || {
         defs += 1;
         format!("d{defs}")
@@ -126,8 +128,12 @@ pub(super) fn from_page(p: &Page) -> String {
                         s.push_str("</radialGradient></defs>\n");
                         format!("url(#{i})")
                     }
-                    Some(Paint::Image { data, m, alpha, .. }) => {
-                        // The image clipped by the outline.
+                    Some(Paint::Image { data, clip: r, m, alpha, look }) => {
+                        let data = &adjusted(data, looks.allows(data, *look));
+                        // The image clipped by the outline; what is cropped lies out of it.
+                        let (vw, vh) = ((1. - r[0] - r[2]).max(0.001), (1. - r[1] - r[3]).max(0.001));
+                        let (u, v) = ([m[0] / vw, m[1] / vw], [m[2] / vh, m[3] / vh]);
+                        let m = [u[0], u[1], v[0], v[1], m[4] - r[0] * u[0] - r[1] * v[0], m[5] - r[0] * u[1] - r[1] * v[1]];
                         let i = id();
                         let _ = writeln!(s, "<defs><clipPath id=\"{i}\"><path d=\"{}\"/></clipPath></defs>", path(f));
                         let _ = writeln!(
@@ -193,6 +199,17 @@ mod tests {
         assert_eq!(base64(b"f"), "Zg==");
         assert_eq!(base64(b"fo"), "Zm8=");
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
+    }
+    /// Cropped, with its own look: the file goes changed and whole, and what is cropped lies out.
+    #[test]
+    fn a_picture_with_its_look() {
+        use ooxml::picture::{Look, Tone};
+        let d = Arc::new(render::image_write::png(&[200, 100, 50].repeat(16), 4, 4, image::ExtendedColorType::Rgb8).unwrap());
+        let grey = Look { tone: Tone::Grey, ..Look::default() }.into();
+        let c = render::look::command([10., 20., 30., 40.], d.clone(), [0.5, 0., 0., 0.2], grey);
+        let s = from_page(&Page { width: 100., height: 100., commands: vec![c], ..Default::default() });
+        assert!(s.contains("matrix(60 0 0 50 -20 20)"), "{s}");
+        assert!(s.contains(&base64(&adjusted(&d, grey))) && !s.contains(&base64(&d)));
     }
     #[test]
     fn page_as_svg() {

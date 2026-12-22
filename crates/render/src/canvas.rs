@@ -1,4 +1,5 @@
 //! CPU painting onto 0x00RRGGBB pixels.
+use crate::look::Filter;
 use crate::{Face, Color, Figure, Command, Dash, Paint};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -434,7 +435,7 @@ struct Scaled {
     usage: u64,
 }
 type GlyphKey = (u64, u16, u32, u8, i16);
-type ImageKey = (usize, usize, i32, i32, [u32; 4]);
+type ImageKey = (usize, usize, i32, i32, [u32; 4], Filter);
 
 /// Paints commands and keeps the glyphs and images already prepared.
 #[derive(Default)]
@@ -597,7 +598,7 @@ impl Painter {
                 Command::Image { x, y, w, h, data, clip } => {
                     let (x0, y0) = (red(x * e + dx), red(y * e + dy));
                     let (w, h) = (red(x * e + dx + w * e) - x0, red(y * e + dy + h * e) - y0);
-                    self.image(l, data, x0, y0, w, h, *clip);
+                    self.image(l, data, x0, y0, w, h, *clip, Filter::default());
                 }
                 Command::Clip { x, y, w, h } => l.push_clip(x * e + dx, y * e + dy, w * e, h * e),
                 Command::ScreenOnly(_) => {}
@@ -693,6 +694,11 @@ impl Painter {
         };
         match &g.fill {
             None => {}
+            // A picture upright in its box, as fast as one with nothing to change.
+            Some(Paint::Image { data, clip, m: [w, _, _, h, x, y], alpha, look }) if *alpha >= 1. && g.is_upright_picture() => {
+                let (x0, y0) = (red(*x), red(*y));
+                self.image(l, data, x0, y0, red(x + w) - x0, red(y + h) - y0, *clip, *look);
+            }
             Some(Paint::Solid(color, alpha)) => {
                 l.cover_flat(&c, false, *color, op(*alpha));
             }
@@ -715,14 +721,14 @@ impl Painter {
                     *d = blend(*d, c, cover_buf * a >> 8);
                 });
             }
-            Some(Paint::Image { data, clip, m, alpha }) => {
+            Some(Paint::Image { data, clip, m, alpha, look }) => {
                 let (w, h) = (red(m[0].hypot(m[1])).max(1), red(m[2].hypot(m[3])).max(1));
                 let det = m[0] * m[3] - m[1] * m[2];
                 if det == 0. {
                     return;
                 }
                 let k = op(*alpha);
-                let im = self.prepare(data, w, h, *clip);
+                let im = self.prepare(data, w, h, *clip, *look);
                 l.cover(&c, false, |x, y, d, cover_buf| {
                     let Some(im) = im else {
                         *d = blend(*d, 0xE8E8E8, cover_buf);
@@ -752,14 +758,28 @@ impl Painter {
     }
 
     /// The image at its on-screen size, from the cache if it is there.
-    fn prepare(&mut self, d: &Arc<Vec<u8>>, w: i32, h: i32, r: [f32; 4]) -> Option<&Scaled> {
+    fn prepare(&mut self, d: &Arc<Vec<u8>>, w: i32, h: i32, r: [f32; 4], look: Filter) -> Option<&Scaled> {
         if w <= 0 || h <= 0 || w > 16_000 || h > 16_000 || w as i64 * h as i64 > MAX_PIXELS as i64 {
             return None;
         }
         self.usage += 1;
-        let k = (Arc::as_ptr(d) as usize, d.len(), w, h, r.map(f32::to_bits));
+        let drawn = crate::metafile::is_metafile(d);
+        // The colours of a drawing stay as they are.
+        let look = if drawn { Filter::default() } else { look };
+        let k = (Arc::as_ptr(d) as usize, d.len(), w, h, r.map(f32::to_bits), look);
         if !self.images.contains_key(&k) {
-            let n = if crate::metafile::is_metafile(d) { self.metafile(d, w, h, r) } else { scale_cmd(d, w, h, r) };
+            let n = if !look.is_plain() {
+                // From the one without changes, which is read only once for all its looks.
+                self.prepare(d, w, h, r, Filter::default()).map(|i| {
+                    let mut px = i.px.clone();
+                    look.apply(&mut px);
+                    Scaled { w: i.w, h: i.h, px, opaque: i.opaque && look.look().alpha >= 1., usage: 0 }
+                })
+            } else if drawn {
+                self.metafile(d, w, h, r)
+            } else {
+                scale_cmd(d, w, h, r)
+            };
             let new = n.as_ref().map_or(0, |n| n.px.len() * 4);
             let mut total: usize = self.images.values().flatten().map(|i| i.px.len() * 4).sum();
             while total + new > MAX_IMAGES {
@@ -784,12 +804,12 @@ impl Painter {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn image(&mut self, l: &mut Canvas, d: &Arc<Vec<u8>>, x: i32, y: i32, w: i32, h: i32, r: [f32; 4]) {
+    fn image(&mut self, l: &mut Canvas, d: &Arc<Vec<u8>>, x: i32, y: i32, w: i32, h: i32, r: [f32; 4], look: Filter) {
         let visible = l.clip.cut(Rect { x0: x, y0: y, x1: x.saturating_add(w), y1: y.saturating_add(h) });
         if visible.is_blank() || w > 16_000 || h > 16_000 || w as i64 * h as i64 > MAX_PIXELS as i64 {
             return;
         }
-        match self.prepare(d, w, h, r) {
+        match self.prepare(d, w, h, r, look) {
             Some(i) => l.blit(i, x, y),
             _ => {
                 l.rect(x as f32, y as f32, w as f32, h as f32, 0xE8E8E8);
@@ -901,6 +921,25 @@ mod tests {
         let im = |d: Vec<u8>| Command::Image { x: 0., y: 0., w: 10., h: 10., data: Arc::new(d), clip: [0.; 4] };
         p.paint(&mut l, &[im(png), im(vec![1, 2, 3])], 2., 40., 0.);
         assert!(px[45 + 500] != 0xFFFFFF);
+    }
+    #[test]
+    fn looks_of_one_picture_are_painted_once_each() {
+        use ooxml::picture::{Look, Tone};
+        let d = Arc::new(crate::image_write::png(&[200, 100, 50].repeat(100), 10, 10, image::ExtendedColorType::Rgb8).unwrap());
+        let of = |look: Look, x: f32| crate::look::command([x, 0., 10., 10.], d.clone(), [0.; 4], look.into());
+        let grey = Look { tone: Tone::Grey, ..Look::default() };
+        let half = Look { alpha: 0.5, ..Look::default() };
+        let v = [of(Look::default(), 0.), of(grey, 10.), of(half, 20.), of(grey, 30.)];
+        let mut px = vec![0xFFFFFFu32; 40 * 10];
+        let mut p = Painter::default();
+        for _ in 0..2 {
+            px.fill(0xFFFFFF);
+            p.paint(&mut Canvas::new(&mut px, 40, 10), &v, 1., 0., 0.);
+        }
+        let y = (200 * 54 + 100 * 183 + 50 * 19) / 256 * 0x010101;
+        assert_eq!([px[5] & 0xFFFFFF, px[15] & 0xFFFFFF, px[35] & 0xFFFFFF], [0xC86432, y, y]);
+        assert!((px[25] & 255).abs_diff(152) < 3, "half of it over white: {:06x}", px[25]);
+        assert_eq!(p.images.len(), 3, "the same ones serve the second time");
     }
 }
 
