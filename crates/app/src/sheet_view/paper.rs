@@ -35,6 +35,7 @@ impl SheetView {
         v.e = 96. / 72.;
         let mut every = vec![];
         let mut first = vec![];
+        let selection = only.is_some();
         for i in sheets {
             if cancel.load(std::sync::atomic::Ordering::Relaxed) || every.len() >= MAX_PAGES {
                 break;
@@ -42,6 +43,12 @@ impl SheetView {
             v.go_to_sheet(*i);
             first.push((*i, every.len()));
             v.one_sheet(f, &mut every, cancel, only.take());
+        }
+        // A workbook with nothing in it still prints one page, with the header of its first sheet.
+        if let (true, false, Some((sheet, _))) = (every.is_empty(), selection || cancel.load(std::sync::atomic::Ordering::Relaxed), first.first()) {
+            let paper = v.workbook.sheets.get(*sheet).map(|h| h.print.paper).unwrap_or((595.3, 841.9));
+            every.push(Page { width: paper.0, height: paper.1, ..Default::default() });
+            first.iter_mut().skip(1).for_each(|x| x.1 = 1);
         }
         v.page_headers(file, f, &mut every, &first);
         let cut = every.len() >= MAX_PAGES;
@@ -342,5 +349,20 @@ mod tests {
             let n = p.iter().filter(|pg| pg.commands.iter().any(|o| matches!(o, Command::Text { shape, .. } if *shape.text == *t))).count();
             assert_eq!(n, 1, "{t}");
         }
+    }
+    /// LibreOffice prints a page of a workbook where every sheet is empty, and none of an empty
+    /// sheet beside others that are not.
+    #[test]
+    fn an_empty_workbook_prints_one_page() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.add_sheet(&mut l, 0).unwrap();
+        let pages = |l: &Workbook, only| SheetView::pages_with(l.clone(), true, &[0, 1], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), only).0;
+        let p = pages(&l, None);
+        assert!(p.len() == 1 && p[0].width > 500. && p[0].height > 700., "{}", p.len());
+        assert!(pages(&l, Some(Range { f0: 0, c0: 0, f1: 3, c1: 3 })).is_empty());
+        e.write(&mut l, 1, vec![(0, 0, "text".into())]).unwrap();
+        assert_eq!(pages(&l, None).len(), 1);
     }
 }
