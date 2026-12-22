@@ -7,7 +7,7 @@ use crate::ui::mail_merge::{Oc, What};
 use crate::ui::paper::{Choice, Job, Marks, Origin};
 use crate::ui::imposition::{Comments, Content};
 use document::redact::{has_marks, redact, Redacted, Secrets, MARK};
-use super::redact_pictures::{said, Pictures};
+use pdf::redact::{said, Pictures};
 use layout::After;
 
 /// A PDF that waits for an answer: its document has marks that it would not cover.

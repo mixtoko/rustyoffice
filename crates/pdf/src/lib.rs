@@ -1,6 +1,7 @@
 //! Writes already laid-out pages into a PDF with text that can be searched and copied.
 mod archive;
 mod options;
+pub mod redact;
 mod fonts;
 pub mod tags;
 pub mod forms;
@@ -684,7 +685,7 @@ impl State<'_> {
                 last.1
             } else {
                 let k = *self.by_key.entry(face.key).or_insert_with(|| {
-                    self.fonts.push(Font::fresh(face, &mut self.w));
+                    self.fonts.push(Font::fresh(face, &mut self.w, self.op.only_seen));
                     self.fonts.len() - 1
                 });
                 last = (face.key, k);
@@ -797,6 +798,12 @@ impl State<'_> {
         self.images.insert(k, (d.clone(), i));
         i
     }
+    /// Pixels that are not seen at all still have a colour in the file.
+    fn unseen_pixels(&self, p: &mut [u8]) {
+        if self.op.only_seen {
+            p.chunks_exact_mut(4).filter(|p| p[3] == 0).for_each(|p| p.fill(0));
+        }
+    }
     fn new_image(&mut self, d: &[u8], r: [f32; 4], pw: u32, ph: u32, direct: bool, look: Filter) -> Option<(usize, bool)> {
         use image::{DynamicImage, ExtendedColorType as C};
         let (iw, ih) = render::canvas::image_dims(d)?;
@@ -823,7 +830,8 @@ impl State<'_> {
             Quality::Lossless => ((self.w.grey || !look.is_plain()) && d.starts_with(&[0xFF, 0xD8])).then_some(92),
         };
         if direct {
-            let p = im.into_rgba8();
+            let mut p = im.into_rgba8();
+            self.unseen_pixels(&mut p);
             return Some((self.w.image_rgba(iw, ih, &p, quality), true));
         }
         let c = |v: f32, n: u32| (v * n as f32) as u32;
@@ -835,6 +843,7 @@ impl State<'_> {
         }
         let mut p = im.into_rgba8();
         look.apply_rgba(&mut p);
+        self.unseen_pixels(&mut p);
         Some((self.w.image_rgba(p.width(), p.height(), &p, quality), false))
     }
 }

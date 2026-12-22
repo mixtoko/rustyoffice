@@ -24,4 +24,5 @@ render.workspace=true
 image={version="0.25",default-features=false}
 zip.workspace=true
 pdf_import.workspace=true
+pdf.workspace=true
 signatures.workspace=true
