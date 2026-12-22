@@ -388,3 +388,7 @@ yyyy"(e)ko "mmmm"ren "d"(a)"
 dddd, yyyy"(e)ko "mmmm"ren "d"(a)"
 słowa
 Calibri Light
+' de '
+' de 'yyyy
+MMMM' de 'yyyy
+yyyy'(e)ko 'MMMM

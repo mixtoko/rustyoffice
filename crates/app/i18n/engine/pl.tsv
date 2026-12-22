@@ -217,6 +217,7 @@ El archivo no es una hoja de cálculo.	Plik nie jest arkuszem kalkulacyjnym.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Niektóre nazwy arkuszy skrócono lub usunięto z nich znaki, których Excel nie dopuszcza.
 Alguna hoja llega a la última fila.	Jeden z arkuszy sięga ostatniego wiersza.
 Se omitió el formato de algunas celdas vacías.	Pominięto formatowanie niektórych pustych komórek.
+La hoja es demasiado grande: faltan celdas.	Arkusz jest za duży: brakuje komórek.
 La hoja es demasiado grande: faltan filas.	Arkusz jest za duży: brakuje wierszy.
 No se conservan algunas filas ocultas vacías.	Niektóre puste ukryte wiersze nie są zachowywane.
 Se omitió el formato de algunas filas vacías.	Pominięto formatowanie niektórych pustych wierszy.

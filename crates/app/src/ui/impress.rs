@@ -39,7 +39,7 @@ pub(super) mod designs;
 mod more;
 mod master;
 mod footer;
-mod paint;
+pub(super) mod paint;
 mod mouse;
 mod svg;
 mod stroke;
