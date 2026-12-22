@@ -1361,6 +1361,7 @@ impl SheetView {
             return None;
         }
         let (mut n, mut k, mut s) = (0u64, 0u64, 0f64);
+        let mut style = None;
         // What is in two ranges counts once.
         let ranges = if several { spreadsheet::areas::disjoint(&self.selections()) } else { vec![r] };
         for (_, c) in ranges.iter().flat_map(|r| h.in_range(*r)) {
@@ -1368,9 +1369,12 @@ impl SheetView {
             if let Some(v) = self.workbook.number(c) {
                 k += 1;
                 s += v;
+                style.get_or_insert(c.style);
             }
         }
-        let g = |v| ooxml::format::general(v, 11);
+        // As the first figure is written: amounts add up to an amount.
+        let format = style.and_then(|x| self.workbook.total_format(x));
+        let g = |v| format.as_ref().map_or_else(|| ooxml::format::general(v, 11), |f| f.number(v, false).text.trim().to_string());
         match (n, k) {
             (0, _) => None,
             (n, 0) => Some(trf!("Recuento: {}", n)),

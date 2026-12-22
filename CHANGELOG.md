@@ -36,6 +36,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyCalc
 - CSV files are edited as any other workbook: numbers, amounts, percentages, dates and times are values that sort, add up and take
   formulas, formats, filters, pivot tables and charts; saving the CSV rewrites only what changed and says what a CSV does not keep.
+- RustyCalc: Tab and Enter go from one unlocked cell to the next in a protected sheet; the status bar adds up amounts and percentages
+  as such. RustyWriter: the footer dialog offers the page number. Find a Command also finds words of the same family.
 - Enter goes back to the column where the row was begun with Tab, and goes round the chosen range; columns widen when a format makes a number not fit.
 - A formula in a cell without a format takes that of the cells it uses (euros, percentages, dates); merged cells keep their borders when an ODS is opened again. A new chart does not cover the columns beside its data.
 

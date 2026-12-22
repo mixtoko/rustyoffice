@@ -7,7 +7,7 @@ pub(super) struct HeaderFooterPanel {
     tab: u64,
     footer: bool,
     pub field: TextField,
-    number: bool,
+    pub(super) number: bool,
     /// What is there has something that cannot be kept here.
     more: bool,
 }
@@ -25,6 +25,8 @@ impl App {
             _ => None,
         };
         let Some((t, number, more)) = z else { return };
+        // A footer with nothing yet is mostly wanted for the number.
+        let number = number || footer && t.is_empty() && !more;
         let mut field = TextField::new(&t);
         field.all();
         self.header_footer_panel = Some(HeaderFooterPanel { tab: self.tabs[self.current].id, footer, field, number, more });

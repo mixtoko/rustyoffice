@@ -342,3 +342,18 @@ fn a_pasted_heading_shows_its_style_by_name() {
     b.paint();
     assert_eq!(vw(&mut b).appearance().paragraph.as_deref(), Some("Título 2"));
 }
+
+/// Accepting the footer as it opens puts the number of the page.
+#[test]
+fn an_empty_footer_offers_the_page_number() {
+    let mut b = bench("");
+    b.app.make(Action::OpenHeaderFooter(true));
+    assert!(b.app.header_footer_panel.as_ref().unwrap().number);
+    b.key(Key::Enter, false);
+    b.app.make(Action::OpenHeaderFooter(true));
+    assert!(b.app.header_footer_panel.as_ref().unwrap().number);
+    b.app.mark_number();
+    b.key(Key::Enter, false);
+    b.app.make(Action::OpenHeaderFooter(false));
+    assert!(!b.app.header_footer_panel.as_ref().unwrap().number);
+}
