@@ -87,6 +87,66 @@ fn pivot_table_from_menu() {
     assert_eq!((b.cell("B1"), b.cell("B5")), ("Cuenta de Ventas".into(), "4".into()));
 }
 
+/// Dates in groups from the panel, and changed later from the table itself.
+#[test]
+fn pivot_groups_from_the_panel_and_the_menu() {
+    let mut b = Bench::table();
+    b.a("A2");
+    for s in ["05/11/2024", "20/12/2024", "03/01/2025", "07/01/2025"] {
+        b.type_chars(s);
+    }
+    b.a("A1");
+    b.app.open_pivot();
+    b.paint();
+    b.key(Key::Char('3'), false);
+    b.key(Key::Down, false);
+    b.key(Key::Char('4'), false);
+    // The second one is of numbers: tens.
+    b.key(Key::Char('g'), false);
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(3), "10");
+    b.key(Key::Esc, false);
+    assert!(b.app.dialog.is_none() && matches!(b.app.data.panel, Some(Panel::Pivot(_))));
+    b.key(Key::Up, false);
+    // Months and years are proposed for dates.
+    b.action(Action::Data(DataAction::DGroups(true)));
+    b.paint();
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    let Some(Panel::Pivot(p)) = &b.app.data.panel else { panic!("no panel") };
+    assert_eq!((p.def.rows.clone(), p.def.extra.len()), (vec![2, 0], 1));
+    b.paint();
+    b.key(Key::Enter, false);
+    let column = |b: &Bench, c: &str| (1..9).map(|f| b.cell(&format!("{c}{f}"))).collect::<Vec<_>>().join("|");
+    assert_eq!(column(&b, "A"), "Años|2024||2024 Total|2025|2025 Total|Total general|");
+    assert_eq!(column(&b, "B"), "Region|nov|dic||ene||||".trim_end_matches('|').to_string() + "|||");
+    // From a month of the table: only by quarters.
+    b.a("B2");
+    b.app.pivot_groups(true);
+    b.paint();
+    for id in [10, 11, 12] {
+        b.action(Action::Dialog(super::dialog::Act::Toggle(id)));
+    }
+    b.key(Key::Enter, false);
+    assert_eq!((b.app.dialog.is_none(), column(&b, "A")), (true, "Region|T1|T4|Total general||||".to_string()));
+    b.a("A2");
+    b.app.pivot_groups(false);
+    b.paint();
+    assert_eq!(b.cell("A2"), "05/11/2024");
+    b.key(Key::Char('z'), true);
+    assert_eq!(b.cell("A2"), "T1");
+    // Texts do not go in groups.
+    b.app.sheet_view().unwrap().go_to_sheet(0);
+    b.paint();
+    b.a("A3");
+    b.type_chars("mañana");
+    b.app.sheet_view().unwrap().go_to_sheet(1);
+    b.paint();
+    b.a("A2");
+    b.app.pivot_groups(true);
+    b.paint();
+    assert!(b.app.dialog.is_none() && b.cell("A2") == "T1");
+}
+
 #[test]
 fn group_collapse_and_subtotals() {
     let mut b = Bench::table();

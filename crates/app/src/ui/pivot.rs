@@ -2,7 +2,10 @@
 use super::data::{DataAction, Panel, ROW_H};
 use super::*;
 use ::spreadsheet::pivot::{self as din, Definition, Function, Item};
+use super::dialog::form::{Form, Item as Row, Values};
+use ::spreadsheet::pivot::By;
 use ::spreadsheet::{Target, Range};
+use ooxml::groups::{Unit, UNITS};
 
 pub(super) struct PivotPanel {
     pub tab: u64,
@@ -27,6 +30,14 @@ const WIDTH: f32 = 660.;
 const HEIGHT: f32 = 496.;
 const LIST: usize = 13;
 const BOXES: [&str; 4] = ["Filtros", "Columnas", "Filas", "Valores"];
+
+/// The fields there are, and whether the first value of each one is a number.
+fn names_of(l: &::spreadsheet::Workbook, def: &Definition) -> (Vec<String>, Vec<bool>) {
+    let names = din::fields(l, def);
+    let h = &l.sheets[def.sheet];
+    let numbers = (0..names.len()).map(|i| i < def.width() && h.cell(def.origin.f0 + 1, def.origin.c0 + i as u32).is_some_and(|x| x.kind == ::spreadsheet::Kind::Num)).collect();
+    (names, numbers)
+}
 
 impl PivotPanel {
     fn len(&self) -> usize {
@@ -85,7 +96,10 @@ impl PivotPanel {
     /// Keeps the choice made in the item list and goes back to the fields.
     fn go_back(&mut self) {
         if let Some((c, v)) = self.items.take() {
-            let hidden: std::collections::BTreeSet<String> = v.iter().filter(|x| !x.1).map(|x| x.0.key()).collect();
+            let listed: std::collections::BTreeSet<String> = v.iter().map(|x| x.0.key()).collect();
+            // Groups without data are not in the list: they stay as they were.
+            let unseen = self.def.hidden.get(&c).filter(|_| self.def.by(c).is_some()).cloned().unwrap_or_default().into_iter().filter(|k| !listed.contains(k));
+            let hidden: std::collections::BTreeSet<String> = unseen.collect::<Vec<_>>().into_iter().chain(v.iter().filter(|x| !x.1).map(|x| x.0.key())).collect();
             if hidden.is_empty() {
                 self.def.hidden.remove(&c);
             } else {
@@ -123,9 +137,7 @@ impl App {
             }
         };
         let Some(v) = self.sheet_view() else { return };
-        let names = din::fields(&v.workbook, &def);
-        let font = &v.workbook.sheets[def.sheet];
-        let numbers = (0..names.len()).map(|i| font.cell(def.origin.f0 + 1, def.origin.c0 + i as u32).is_some_and(|x| x.kind == ::spreadsheet::Kind::Num)).collect();
+        let (names, numbers) = names_of(&v.workbook, &def);
         let cell = TextField::new(&format!("{}{}", ::spreadsheet::letters((def.origin.c1 + 2).min(::spreadsheet::MAX_COLS - 1)), def.origin.f0 + 1));
         self.data.panel = Some(Panel::Pivot(PivotPanel { tab: self.current_tab(), def, names, numbers, changes, selected: 0, from: 0, items: None, grabbed: None, add_sheet: true, cell, focus: false, shown: LIST }));
     }
@@ -219,6 +231,100 @@ impl App {
             self.items_of(c as usize);
         }
     }
+    /// The definition being changed, and the field: that of the panel, or that under the cursor.
+    fn chosen_field(&mut self) -> Option<(Definition, usize)> {
+        if let Some(Panel::Pivot(p)) = &self.data.panel {
+            return (p.items.is_none() && p.selected < p.names.len()).then(|| (p.def.clone(), p.selected));
+        }
+        let (sheet, _, (f, c)) = self.active()?;
+        let Some((_, k)) = self.pivot_here() else {
+            self.notify("Pon el cursor en una tabla dinámica");
+            return None;
+        };
+        let field = self.edit(|e, v| e.pivot_field_at(&v.workbook, sheet, f, c))?;
+        let Some(field) = field else {
+            self.notify("Pon el cursor en un campo de las filas, de las columnas o de los filtros");
+            return None;
+        };
+        Some((self.edit(|e, v| e.read_pivot(&v.workbook, sheet, k))?, field))
+    }
+    /// Leaves a definition in the panel, or in the table under the cursor.
+    fn set_pivot(&mut self, d: Definition) -> Result<(), String> {
+        if !matches!(self.data.panel, Some(Panel::Pivot(_))) {
+            let (h, k) = self.pivot_here().ok_or("Pon el cursor en una tabla dinámica")?;
+            return self.dialog_edit(|e, v| e.change_pivot(&mut v.workbook, h, k, &d));
+        }
+        let v = self.sheet_view().ok_or("No hay ninguna hoja")?;
+        let (names, numbers) = names_of(&v.workbook, &d);
+        if let Some(Panel::Pivot(p)) = &mut self.data.panel {
+            (p.def, p.names, p.numbers) = (d, names, numbers);
+            p.show();
+        }
+        Ok(())
+    }
+    pub(super) fn pivot_groups(&mut self, on: bool) {
+        let Some((mut d, field)) = self.chosen_field() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        if !on {
+            if !d.in_groups(field) {
+                return self.notify("Ese campo no está agrupado");
+            }
+            d.ungroup(&v.workbook, field);
+            if let Err(m) = self.set_pivot(d) {
+                self.notify(m);
+            }
+            return;
+        }
+        let Some((dates, min, max)) = d.groupable(&v.workbook, field) else {
+            return self.notify("Solo se agrupan los campos que tienen únicamente fechas o números");
+        };
+        let column = d.column(field);
+        let f1904 = v.workbook.f1904;
+        let (mut from, mut to, mut every) = (None, None, 0.);
+        if let Some(&By::Steps { start, end, step, .. }) = d.by(column) {
+            (from, to, every) = (start, end, step);
+        }
+        let show = move |x: Option<f64>| x.map_or(String::new(), |x| if dates { ooxml::format::format_value(x, ooxml::regional::current().short_date, f1904).text } else { ooxml::format::general(x, 15) });
+        let mut items = vec![];
+        if dates {
+            let mut now = d.units(column);
+            if now.is_empty() {
+                now = [Unit::Months, Unit::Years].into();
+            }
+            items.extend(UNITS.iter().rev().enumerate().map(|(i, u)| Row::Check(10 + i as u8, din::unit_name(u.0), now.contains(&u.0))));
+        }
+        items.extend([Row::Text(1, "Desde", 130., "Vacío: el primero"), Row::Text(2, "Hasta", 130., "Vacío: el último"), Row::Text(3, if dates { "Cada cuántos días" } else { "Cada" }, 130., "")]);
+        if every <= 0. {
+            // About ten of them.
+            every = if dates { 1. } else { 10f64.powf((max - min).max(1.).log10().ceil() - 1.) };
+        }
+        let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
+            let bound = |id: u8| -> Result<Option<f64>, String> {
+                if v.text(id).is_empty() {
+                    return Ok(None);
+                }
+                ::spreadsheet::input::number(v.text(id), 0., f1904).map(|x| Some(x.0)).ok_or_else(|| if dates { "Escribe una fecha" } else { "Escribe un número" }.to_string())
+            };
+            let (from, to) = (bound(1)?, bound(2)?);
+            let mut d = d.clone();
+            let l = &app.sheet_view().ok_or("No hay ninguna hoja")?.workbook;
+            if dates {
+                let units: std::collections::BTreeSet<Unit> = UNITS.iter().rev().enumerate().filter(|(i, _)| v.on(10 + *i as u8)).map(|x| x.1.0).collect();
+                let step = if units.len() == 1 && units.contains(&Unit::Days) { v.number(3)? } else { 1. };
+                d.group_dates(l, column, &units, from, to, step)?;
+            } else {
+                d.group_numbers(l, column, from, to, v.number(3)?)?;
+            }
+            app.set_pivot(d)
+        };
+        let mut f = Form::new("Agrupar un campo", items, Box::new(apply));
+        f.width = 380.;
+        if dates {
+            // Several days go together only when there is nothing else.
+            f.visible = |v, id| id != 3 || (10..10 + UNITS.len() as u8).all(|k| v.on(k) == (UNITS[UNITS.len() - 1 - (k - 10) as usize].0 == Unit::Days));
+        }
+        self.open_form(f, vec![(1, show(from)), (2, show(to)), (3, ooxml::format::general(every, 15))]);
+    }
     pub(super) fn accept_pivot(&mut self) {
         let Some(Panel::Pivot(p)) = &mut self.data.panel else { return };
         if p.items.is_some() {
@@ -289,6 +395,7 @@ impl App {
                 let e = p.selected;
                 p.set(e, c as u8 - b'1');
             }
+            Key::Char('g') if p.items.is_none() => self.pivot_groups(true),
             Key::Char('e') if p.items.is_none() => {
                 let c = p.selected;
                 self.items_of(c);
@@ -415,6 +522,13 @@ impl App {
         let lines = self.lines(hint, WIDTH - 24., 12., 2);
         for (i, l) in lines.iter().enumerate() {
             self.raw_label(o, l, x + 12., y + height - 52. - (lines.len() - 1 - i) as f32 * 14., 12., t.muted, false);
+        }
+        if items.is_none() {
+            let can = def.in_groups(selected);
+            let gw = self.button(o, "Agrupar…", lx - 6., y0 + rows as f32 * ROW_H + 6., 26., Action::Data(DataAction::DGroups(true)), t);
+            if can {
+                self.button(o, "Desagrupar", lx + gw, y0 + rows as f32 * ROW_H + 6., 26., Action::Data(DataAction::DGroups(false)), t);
+            }
         }
         let w = self.button(o, "Aceptar", x + 8., y + height - 38., 30., Action::Data(DataAction::Accept), t);
         self.button(o, "Cancelar", x + 14. + w, y + height - 38., 30., Action::Data(DataAction::Cancel), t);

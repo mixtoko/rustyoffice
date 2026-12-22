@@ -144,6 +144,31 @@ impl Definition {
         self.drop_extra(&gone);
         Ok(())
     }
+    /// Whether a field can go in groups: if it is of dates, and its smallest and biggest values.
+    pub fn groupable(&self, l: &Workbook, field: usize) -> Option<(bool, f64, f64)> {
+        let column = self.column(field);
+        if column >= self.width() {
+            return None;
+        }
+        let raw = super::raw_items(l, self, column, usize::MAX);
+        if raw.iter().any(|x| !matches!(x, Item::Num(_) | Item::Empty)) {
+            return None;
+        }
+        let nums = || raw.iter().filter_map(|x| if let Item::Num(v) = x { Some(*v) } else { None });
+        let (min, max) = (nums().reduce(f64::min)?, nums().reduce(f64::max)?);
+        let h = l.sheets.get(self.sheet)?;
+        let first = (self.origin.f0 + 1..=self.origin.f1).filter_map(|f| h.cell(f, self.origin.c0 + column as u32)).find(|x| x.kind == crate::Kind::Num);
+        let dates = match self.grouped.get(&column) {
+            Some(By::Steps { unit, .. }) => unit.is_some(),
+            _ => min >= 0. && max < 2_958_466. && first.is_some_and(|x| l.styles.format(x.style).is_date()),
+        };
+        Some((dates, min, max))
+    }
+    /// Whether [`Definition::ungroup`] would change something.
+    pub fn in_groups(&self, field: usize) -> bool {
+        let column = self.column(field);
+        self.by(field).is_some() || self.grouped.contains_key(&column) || (self.width()..self.len()).any(|f| self.column(f) == column)
+    }
     /// Shows a field without groups: all those of its column, or only the ones made by hand.
     pub fn ungroup(&mut self, l: &Workbook, field: usize) {
         let w = self.width();
@@ -159,6 +184,8 @@ impl Definition {
         }
         let column = self.column(field);
         if self.grouped.remove(&column).is_none() {
+            let gone: Vec<usize> = (w..self.len()).filter(|f| self.column(*f) == column).collect();
+            self.drop_extra(&gone);
             return;
         }
         self.hidden.remove(&column);

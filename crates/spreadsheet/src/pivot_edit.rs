@@ -484,6 +484,21 @@ impl Editor {
         }
         self.change_pivot(l, sheet, k, &d)
     }
+    /// The field that a cell of a table is of: one of its items, or its title.
+    pub fn pivot_field_at(&mut self, l: &Workbook, sheet: usize, f: u32, c: u32) -> R<Option<usize>> {
+        let k = Self::pivot_at(l, sheet, f, c).ok_or("Ahí no hay ninguna tabla dinámica")?;
+        let g = self.saved(l, sheet, k)?;
+        let d = g.def.clone()?;
+        let calc = compute(l, &d)?;
+        let corner = (g.location.f0.saturating_sub(g.page_idx), g.location.c0);
+        if let Some(x) = f.checked_sub(corner.0).zip(c.checked_sub(corner.1)).and_then(|p| calc.labels.get(&p)) {
+            return Ok(Some(x.0));
+        }
+        let text = l.visible(&l.sheets[sheet], f, c).to_string();
+        let names = fields(l, &d);
+        let field = d.on_axes().find(|x| names.get(*x).is_some_and(|n| !n.is_empty() && *n == text));
+        Ok(field)
+    }
     /// Removes the table and what it wrote.
     pub fn remove_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize) -> R<()> {
         let g = self.saved(l, sheet, k)?;
@@ -1140,6 +1155,13 @@ fn time_pivot() {
     let t = std::time::Instant::now();
     let c = compute(&l, &d).unwrap();
     println!("calcular: {:?} ({} celdas)", t.elapsed(), c.cells.len());
+    if std::env::var("GRUPOS").is_ok() {
+        d.group_numbers(&l, 3, None, None, 100.).unwrap();
+        d.rows = vec![0, 3];
+        let t = std::time::Instant::now();
+        compute(&l, &d).unwrap();
+        return println!("calcular por tramos: {:?}", t.elapsed());
+    }
     let t = std::time::Instant::now();
     e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
     println!("crear en hoja nueva: {:?}", t.elapsed());

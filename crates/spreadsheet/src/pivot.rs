@@ -6,7 +6,7 @@ use ooxml::format::general;
 use std::cmp::Ordering;
 #[path = "pivot_groups.rs"]
 mod pivot_groups;
-pub use pivot_groups::{By, Extra};
+pub use pivot_groups::{unit_name, By, Extra};
 pub(crate) use pivot_groups::{group_xml, read_groups};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -87,7 +87,7 @@ impl Definition {
         Definition { sheet, origin, rows: vec![], columns: vec![], values: vec![], filters: vec![], hidden: Default::default(), grouped: Default::default(), extra: vec![], between: Default::default(), collapsed: Default::default(), total_rows: true, total_columns: true, subtotals: true }
     }
     /// Fields in rows, columns or filters: they need their list of items.
-    fn on_axes(&self) -> impl Iterator<Item = usize> + '_ {
+    pub(crate) fn on_axes(&self) -> impl Iterator<Item = usize> + '_ {
         self.rows.iter().chain(&self.columns).chain(&self.filters).copied()
     }
     /// Removes the field from wherever it is.
