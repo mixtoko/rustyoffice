@@ -25,6 +25,7 @@ mod notes_page;
 pub(super) mod media_view;
 pub(super) mod media_file;
 mod media_insert;
+pub(super) mod placing;
 pub(super) mod wrap;
 pub(crate) use media_insert::EXTENSIONS as MEDIA_EXTENSIONS;
 mod more;
@@ -465,7 +466,7 @@ impl SlidesView {
         }
         let n = o.len();
         p.commands.splice(a..b, o);
-        spelling::replace_texts(p, h.shapes[k].text.as_ref(), texts);
+        spelling::replace_texts(p, &h.shapes[k], texts);
         let d = n as isize - (b - a) as isize;
         fv.commands = (a, a + n);
         h.shapes[k] = fv;
@@ -1108,12 +1109,9 @@ impl App {
                 return Some(WindowCommand::Image(self.tabs[self.current].id));
             }
             Action::Table(f, c) => {
-                self.with_slides(|v, _| {
-                    v.leave_text();
-                    let id = v.editor.as_mut().ok_or("no se puede editar")?.insert_table(v.current, f as usize, c as usize)?;
-                    v.sel = vec![id];
-                    Ok(())
-                });
+                if let Some(id) = self.with_slides(|v, l| v.insert_object(l, placing::Fit::Width(presentation::edit::ROW_HEIGHT * f as f32), |e, i, _| e.insert_table(i, f as usize, c as usize))) {
+                    self.type_in(id);
+                }
             }
             Action::Color(true, c) if self.fill_cells(c) => {}
             Action::Color(true, c) => {
@@ -1239,12 +1237,7 @@ impl App {
         }
         match super::pictures::plain_image(&path) {
             Ok((b, w, h, ext)) => {
-                self.with_slides(|v, _| {
-                    v.leave_text();
-                    let id = v.editor.as_mut().ok_or("no se puede editar")?.insert_image(v.current, b, ext, w, h)?;
-                    v.sel = vec![id];
-                    Ok(())
-                });
+                self.with_slides(|v, f| v.insert_object(f, placing::Fit::pixels(w, h), |e, i, _| e.insert_image(i, b, ext, w, h)));
             }
             Err(e) => self.notify(trf!("No se ha insertado: {}", e)),
         }
