@@ -99,6 +99,21 @@ pub fn english() -> bool {
     lang() != Lang::Es
 }
 
+/// The interface language as the spreadsheet engine names it: for the function help.
+pub fn engine_language() -> ooxml::regional::Language {
+    use ooxml::regional::Language;
+    match lang() {
+        Lang::Es => Language::Es,
+        Lang::En => Language::En,
+        Lang::Fr => Language::Fr,
+        Lang::De => Language::De,
+        Lang::It => Language::It,
+        Lang::Pt => Language::Pt,
+        Lang::PtBr => Language::PtBr,
+        Lang::Ca => Language::Ca,
+    }
+}
+
 /// Forces a language (the settings choice, or a test on its own thread).
 #[allow(dead_code)]
 pub fn set_global(i: Lang) {

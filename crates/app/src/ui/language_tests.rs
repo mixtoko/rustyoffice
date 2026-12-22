@@ -60,3 +60,38 @@ fn spanish_stays_the_same() {
     assert!(d.iter().any(|x| x == "Guardar como…"), "{d:?}");
     assert!(d.iter().any(|x| x == "Ctrl+Mayús+S"), "{d:?}");
 }
+
+/// The tooltip of a formula and the Function Wizard explain each function in the interface
+/// language, whatever the locale the names follow.
+#[test]
+fn function_help_in_the_interface_language() {
+    let _back = InEnglish::set();
+    for (l, help, argument) in [
+        (Lang::En, "Rounds to the specified number", "num_digits"),
+        (Lang::Fr, "Arrondit au nombre", "nb_décimales"),
+        (Lang::De, "Rundet auf die angegebene", "Dezimalstellen"),
+        (Lang::It, "Arrotonda al numero", "num_decimali"),
+        (Lang::Pt, "Arredonda para o número", "núm_casas_decimais"),
+        (Lang::PtBr, "Arredonda para o número", "núm_casas_decimais"),
+        (Lang::Ca, "Arrodoneix als decimals", "núm_decimals"),
+        (Lang::Es, "Redondea a los decimales", "núm_decimales"),
+    ] {
+        set_global(l);
+        let mut b = Bench::new();
+        b.open("a.csv", "1;2\n".as_bytes());
+        for c in "=ROUND(".chars() {
+            b.app.text(&c.to_string());
+        }
+        take_drawn();
+        b.paint();
+        let d = take_drawn();
+        assert!(d.iter().any(|x| x.starts_with(help)), "{l:?} tooltip: {d:?}");
+        for c in "1;2)".chars() {
+            b.app.text(&c.to_string());
+        }
+        b.app.open_function_wizard();
+        b.paint();
+        let d = take_drawn();
+        assert!(d.iter().any(|x| x.starts_with(help)) && d.iter().any(|x| x == argument), "{l:?} wizard: {d:?}");
+    }
+}

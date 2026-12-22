@@ -1,0 +1,526 @@
+# German arguments and help of the functions: ENGLISH|arguments|help, in the order of en.txt.
+SUM|Zahl1;[Zahl2];…|Addiert alle Zahlen.
+SUMIF|Bereich;Kriterium;[Summenbereich]|Addiert die Zellen, die ein Kriterium erfüllen.
+SUMIFS|Summenbereich;Kriterienbereich1;Kriterium1;…|Addiert die Zellen, die alle Kriterien erfüllen.
+SUMPRODUCT|Matrix1;[Matrix2];…|Multipliziert die Matrizen Element für Element und addiert die Produkte.
+SUMSQ|Zahl1;[Zahl2];…|Addiert die Quadrate der Argumente.
+SUMX2MY2|Matrix_x;Matrix_y|Addiert die Differenzen der Quadrate.
+SUMX2PY2|Matrix_x;Matrix_y|Addiert die Summen der Quadrate.
+SUMXMY2|Matrix_x;Matrix_y|Addiert die Quadrate der Differenzen.
+PRODUCT|Zahl1;[Zahl2];…|Multipliziert alle Zahlen.
+ROUND|Zahl;Dezimalstellen|Rundet auf die angegebene Zahl von Dezimalstellen.
+ROUNDUP|Zahl;Dezimalstellen|Rundet von null weg.
+ROUNDDOWN|Zahl;Dezimalstellen|Rundet zur Null hin.
+MROUND|Zahl;Vielfaches|Rundet auf das nächstgelegene Vielfache.
+CEILING|Zahl;Vielfaches|Rundet auf das angegebene Vielfache auf.
+FLOOR|Zahl;Vielfaches|Rundet auf das angegebene Vielfache ab.
+CEILING.MATH|Zahl;[Vielfaches];[Modus]|Rundet auf das nächste Vielfache auf.
+FLOOR.MATH|Zahl;[Vielfaches];[Modus]|Rundet auf das nächste Vielfache ab.
+CEILING.PRECISE|Zahl;[Vielfaches]|Rundet unabhängig vom Vorzeichen auf.
+FLOOR.PRECISE|Zahl;[Vielfaches]|Rundet unabhängig vom Vorzeichen ab.
+ISO.CEILING|Zahl;[Vielfaches]|Rundet unabhängig vom Vorzeichen auf.
+INT|Zahl|Rundet auf die nächste ganze Zahl ab.
+TRUNC|Zahl;[Dezimalstellen]|Schneidet überzählige Dezimalstellen ab, ohne zu runden.
+EVEN|Zahl|Rundet auf die nächste gerade Zahl auf.
+ODD|Zahl|Rundet auf die nächste ungerade Zahl auf.
+MOD|Zahl;Divisor|Rest der Division, mit dem Vorzeichen des Divisors.
+QUOTIENT|Zähler;Nenner|Ganzzahliger Teil der Division.
+POWER|Zahl;Exponent|Potenziert eine Zahl.
+SQRT|Zahl|Quadratwurzel.
+SQRTPI|Zahl|Quadratwurzel der mit Pi multiplizierten Zahl.
+EXP|Zahl|e hoch die angegebene Zahl.
+LN|Zahl|Natürlicher Logarithmus.
+LOG|Zahl;[Basis]|Logarithmus zur angegebenen Basis (10, wenn keine genannt ist).
+LOG10|Zahl|Logarithmus zur Basis 10.
+PI||Die Zahl Pi.
+ABS|Zahl|Absoluter Betrag.
+SIGN|Zahl|1 bei positiven, -1 bei negativen Zahlen, 0 bei null.
+FACT|Zahl|Fakultät.
+FACTDOUBLE|Zahl|Doppelfakultät.
+COMBIN|Zahl;Auswahlgröße|Kombinationen ohne Wiederholung.
+COMBINA|Zahl;Auswahlgröße|Kombinationen mit Wiederholung.
+PERMUT|Zahl;Auswahlgröße|Permutationen ohne Wiederholung.
+PERMUTATIONA|Zahl;Auswahlgröße|Permutationen mit Wiederholung.
+MULTINOMIAL|Zahl1;[Zahl2];…|Fakultät der Summe geteilt durch das Produkt der Fakultäten.
+GCD|Zahl1;[Zahl2];…|Größter gemeinsamer Teiler.
+LCM|Zahl1;[Zahl2];…|Kleinstes gemeinsames Vielfaches.
+RAND||Zufallszahl zwischen 0 und 1.
+RANDBETWEEN|Untergrenze;Obergrenze|Ganze Zufallszahl zwischen zwei Zahlen.
+RANDARRAY|[Zeilen];[Spalten];[Min];[Max];[Ganzzahl]|Matrix aus Zufallszahlen.
+SIN|Zahl|Sinus eines Winkels im Bogenmaß.
+COS|Zahl|Kosinus eines Winkels im Bogenmaß.
+TAN|Zahl|Tangens eines Winkels im Bogenmaß.
+ASIN|Zahl|Arkussinus, im Bogenmaß.
+ACOS|Zahl|Arkuskosinus, im Bogenmaß.
+ATAN|Zahl|Arkustangens, im Bogenmaß.
+ATAN2|x_Koordinate;y_Koordinate|Arkustangens der Koordinaten, im Bogenmaß.
+SINH|Zahl|Hyperbolischer Sinus.
+COSH|Zahl|Hyperbolischer Kosinus.
+TANH|Zahl|Hyperbolischer Tangens.
+ASINH|Zahl|Umkehrung des hyperbolischen Sinus.
+ACOSH|Zahl|Umkehrung des hyperbolischen Kosinus.
+ATANH|Zahl|Umkehrung des hyperbolischen Tangens.
+COT|Zahl|Kotangens.
+COTH|Zahl|Hyperbolischer Kotangens.
+ACOT|Zahl|Arkuskotangens, im Bogenmaß.
+CSC|Zahl|Kosekans.
+SEC|Zahl|Sekans.
+RADIANS|Winkel|Rechnet Grad in Bogenmaß um.
+DEGREES|Winkel|Rechnet Bogenmaß in Grad um.
+ROMAN|Zahl;[Form]|Zahl in römischer Schreibweise.
+ARABIC|Text|Wandelt eine römische Zahl in eine arabische um.
+BASE|Zahl;Zahlenbasis;[Mindestlänge]|Zahl in einem anderen Zahlensystem geschrieben.
+DECIMAL|Text;Zahlenbasis|Zahl aus einem anderen Zahlensystem als Dezimalzahl.
+SUBTOTAL|Funktionsnummer;Bezug1;[Bezug2];…|Teilergebnis, das andere Teilergebnisse und ausgefilterte Zeilen übergeht.
+AGGREGATE|Funktionsnummer;Optionen;Bezug1;[Bezug2];…|Wie TEILERGEBNIS, kann aber Fehler und ausgeblendete Zeilen übergehen.
+AVERAGE|Zahl1;[Zahl2];…|Arithmetisches Mittel.
+AVERAGEA|Wert1;[Wert2];…|Mittelwert, bei dem Text als 0 und WAHR als 1 zählt.
+AVERAGEIF|Bereich;Kriterium;[Mittelwertbereich]|Mittelwert der Zellen, die ein Kriterium erfüllen.
+AVERAGEIFS|Mittelwertbereich;Kriterienbereich1;Kriterium1;…|Mittelwert der Zellen, die alle Kriterien erfüllen.
+COUNT|Wert1;[Wert2];…|Zählt die Zahlen.
+COUNTA|Wert1;[Wert2];…|Zählt die nicht leeren Zellen.
+COUNTBLANK|Bereich|Zählt die leeren Zellen.
+COUNTIF|Bereich;Kriterium|Zählt die Zellen, die ein Kriterium erfüllen.
+COUNTIFS|Kriterienbereich1;Kriterium1;…|Zählt die Zellen, die alle Kriterien erfüllen.
+MAX|Zahl1;[Zahl2];…|Die größte der Zahlen.
+MIN|Zahl1;[Zahl2];…|Die kleinste der Zahlen.
+MAXA|Wert1;[Wert2];…|Der größte Wert, wobei Text als 0 und WAHR als 1 zählt.
+MINA|Wert1;[Wert2];…|Der kleinste Wert, wobei Text als 0 und WAHR als 1 zählt.
+MAXIFS|Maximumbereich;Kriterienbereich1;Kriterium1;…|Der größte Wert der Zellen, die alle Kriterien erfüllen.
+MINIFS|Minimumbereich;Kriterienbereich1;Kriterium1;…|Der kleinste Wert der Zellen, die alle Kriterien erfüllen.
+MEDIAN|Zahl1;[Zahl2];…|Der mittlere Wert.
+MODE|Zahl1;[Zahl2];…|Der häufigste Wert.
+MODE.SNGL|Zahl1;[Zahl2];…|Der häufigste Wert.
+MODE.MULT|Zahl1;[Zahl2];…|Die häufigsten Werte, in einer Spalte.
+STDEV|Zahl1;[Zahl2];…|Standardabweichung einer Stichprobe.
+STDEV.S|Zahl1;[Zahl2];…|Standardabweichung einer Stichprobe.
+STDEV.P|Zahl1;[Zahl2];…|Standardabweichung einer Grundgesamtheit.
+STDEVP|Zahl1;[Zahl2];…|Standardabweichung einer Grundgesamtheit.
+STDEVA|Wert1;[Wert2];…|Standardabweichung einer Stichprobe, einschließlich Text und Wahrheitswerten.
+STDEVPA|Wert1;[Wert2];…|Standardabweichung einer Grundgesamtheit, einschließlich Text und Wahrheitswerten.
+VAR|Zahl1;[Zahl2];…|Varianz einer Stichprobe.
+VAR.S|Zahl1;[Zahl2];…|Varianz einer Stichprobe.
+VAR.P|Zahl1;[Zahl2];…|Varianz einer Grundgesamtheit.
+VARP|Zahl1;[Zahl2];…|Varianz einer Grundgesamtheit.
+VARA|Wert1;[Wert2];…|Varianz einer Stichprobe, einschließlich Text und Wahrheitswerten.
+VARPA|Wert1;[Wert2];…|Varianz einer Grundgesamtheit, einschließlich Text und Wahrheitswerten.
+AVEDEV|Zahl1;[Zahl2];…|Durchschnittliche absolute Abweichung vom Mittelwert.
+DEVSQ|Zahl1;[Zahl2];…|Summe der quadrierten Abweichungen.
+GEOMEAN|Zahl1;[Zahl2];…|Geometrisches Mittel.
+HARMEAN|Zahl1;[Zahl2];…|Harmonisches Mittel.
+TRIMMEAN|Matrix;Prozentsatz|Mittelwert ohne die Extremwerte.
+KURT|Zahl1;[Zahl2];…|Kurtosis, die Wölbung der Verteilung.
+SKEW|Zahl1;[Zahl2];…|Schiefe der Verteilung.
+LARGE|Matrix;k|Der k-größte Wert.
+SMALL|Matrix;k|Der k-kleinste Wert.
+RANK|Zahl;Bezug;[Reihenfolge]|Rang der Zahl in der Liste.
+RANK.EQ|Zahl;Bezug;[Reihenfolge]|Rang der Zahl in der Liste; gleiche Werte teilen sich den besten Rang.
+RANK.AVG|Zahl;Bezug;[Reihenfolge]|Rang der Zahl in der Liste; gleiche Werte erhalten den mittleren Rang.
+PERCENTILE|Matrix;k|Das k-Perzentil, zwischen 0 und 1.
+PERCENTILE.INC|Matrix;k|Das k-Perzentil, von 0 bis einschließlich 1.
+PERCENTILE.EXC|Matrix;k|Das k-Perzentil, zwischen 0 und 1, beide ausgeschlossen.
+QUARTILE|Matrix;Quartil|Quartil, von 0 bis 4.
+QUARTILE.INC|Matrix;Quartil|Quartil, von 0 bis 4.
+QUARTILE.EXC|Matrix;Quartil|Quartil, von 1 bis 3, ohne die Extremwerte.
+PERCENTRANK|Matrix;x;[Gültige_Ziffern]|Relative Lage von x in der Liste.
+PERCENTRANK.INC|Matrix;x;[Gültige_Ziffern]|Relative Lage von x in der Liste, von 0 bis 1.
+PERCENTRANK.EXC|Matrix;x;[Gültige_Ziffern]|Relative Lage von x in der Liste, ohne 0 und 1.
+CORREL|Matrix1;Matrix2|Korrelationskoeffizient.
+PEARSON|Matrix1;Matrix2|Korrelationskoeffizient nach Pearson.
+RSQ|Bekannte_y;Bekannte_x|Quadrat des Korrelationskoeffizienten.
+SLOPE|Bekannte_y;Bekannte_x|Steigung der Regressionsgeraden.
+INTERCEPT|Bekannte_y;Bekannte_x|Schnittpunkt der Regressionsgeraden mit der y-Achse.
+STEYX|Bekannte_y;Bekannte_x|Standardfehler der Regression.
+COVAR|Matrix1;Matrix2|Kovarianz einer Grundgesamtheit.
+COVARIANCE.P|Matrix1;Matrix2|Kovarianz einer Grundgesamtheit.
+COVARIANCE.S|Matrix1;Matrix2|Kovarianz einer Stichprobe.
+FORECAST|x;Bekannte_y;Bekannte_x|Wert der Regressionsgeraden an der Stelle x.
+FORECAST.LINEAR|x;Bekannte_y;Bekannte_x|Wert der Regressionsgeraden an der Stelle x.
+TREND|Bekannte_y;[Bekannte_x];[Neue_x];[Konstante]|Werte auf der Regressionsgeraden.
+FREQUENCY|Daten;Klassen|Wie viele Werte in jedes Intervall fallen.
+STANDARDIZE|x;Mittelwert;Standardabweichung|Standardisierter Wert.
+NORM.DIST|x;Mittelwert;Standardabweichung;Kumuliert|Normalverteilung.
+NORM.S.DIST|z;Kumuliert|Standardnormalverteilung.
+NORM.INV|Wahrscheinlichkeit;Mittelwert;Standardabweichung|Umkehrung der Normalverteilung.
+NORM.S.INV|Wahrscheinlichkeit|Umkehrung der Standardnormalverteilung.
+NORMDIST|x;Mittelwert;Standardabweichung;Kumuliert|Normalverteilung.
+NORMSDIST|z|Kumulierte Standardnormalverteilung.
+NORMINV|Wahrscheinlichkeit;Mittelwert;Standardabweichung|Umkehrung der Normalverteilung.
+NORMSINV|Wahrscheinlichkeit|Umkehrung der Standardnormalverteilung.
+BINOM.DIST|Erfolge;Versuche;Erfolgswahrscheinlichkeit;Kumuliert|Binomialverteilung.
+BINOMDIST|Erfolge;Versuche;Erfolgswahrscheinlichkeit;Kumuliert|Binomialverteilung.
+POISSON.DIST|x;Mittelwert;Kumuliert|Poisson-Verteilung.
+POISSON|x;Mittelwert;Kumuliert|Poisson-Verteilung.
+EXPON.DIST|x;Funktion;Kumuliert|Exponentialverteilung.
+EXPONDIST|x;Funktion;Kumuliert|Exponentialverteilung.
+CONFIDENCE.NORM|Alpha;Standardabweichung;Umfang_Stichprobe|Halbe Breite des Konfidenzintervalls für den Mittelwert.
+CONFIDENCE|Alpha;Standardabweichung;Umfang_Stichprobe|Halbe Breite des Konfidenzintervalls für den Mittelwert.
+VLOOKUP|Suchwert;Tabellenmatrix;Spaltenindex;[Bereichssuche]|Sucht in der ersten Spalte und gibt den Wert aus derselben Zeile zurück (FALSCH: genaue Übereinstimmung).
+HLOOKUP|Suchwert;Tabellenmatrix;Zeilenindex;[Bereichssuche]|Sucht in der ersten Zeile und gibt den Wert aus derselben Spalte zurück (FALSCH: genaue Übereinstimmung).
+XLOOKUP|Suchwert;Suchmatrix;Rückgabematrix;[Wenn_nicht_gefunden];[Vergleichsmodus];[Suchmodus]|Sucht in einem Bereich und gibt das passende Element aus einem anderen zurück.
+LOOKUP|Suchwert;Suchvektor;[Ergebnisvektor]|Sucht in einer sortierten Liste.
+MATCH|Suchwert;Suchmatrix;[Vergleichstyp]|Position des Werts in der Liste (0: genaue Übereinstimmung).
+XMATCH|Suchwert;Suchmatrix;[Vergleichsmodus];[Suchmodus]|Position des Werts in der Liste.
+INDEX|Matrix;Zeilennummer;[Spaltennummer];[Bereichsnummer]|Wert in der angegebenen Zeile und Spalte.
+OFFSET|Bezug;Zeilen;Spalten;[Höhe];[Breite]|Gegenüber einem anderen verschobener Bezug.
+INDIRECT|Bezugstext;[a1]|Als Text geschriebener Bezug.
+CHOOSE|Index;Wert1;[Wert2];…|Wählt einen Wert aus der Liste.
+ROW|[Bezug]|Zeilennummer.
+ROWS|Matrix|Anzahl der Zeilen.
+COLUMN|[Bezug]|Spaltennummer.
+COLUMNS|Matrix|Anzahl der Spalten.
+ADDRESS|Zeilennummer;Spaltennummer;[Bezugsart];[a1];[Blatt]|Bezug als Text.
+AREAS|Bezug|Anzahl der Bereiche im Bezug.
+HYPERLINK|Linkadresse;[Anzeigetext]|Verknüpfung zu einer Adresse.
+FORMULATEXT|Bezug|Die Formel der Zelle als Text.
+TRANSPOSE|Matrix|Vertauscht Zeilen und Spalten.
+FILTER|Matrix;Einschließen;[Wenn_leer]|Die Zeilen, die die Bedingung erfüllen.
+SORT|Matrix;[Sortierindex];[Sortierreihenfolge];[Nach_Spalten]|Sortiert eine Matrix.
+SORTBY|Matrix;Sortiermatrix1;[Sortierreihenfolge1];…|Sortiert eine Matrix nach den Werten einer anderen.
+UNIQUE|Matrix;[Nach_Spalten];[Nur_einmalige]|Die Werte ohne Wiederholungen.
+SEQUENCE|Zeilen;[Spalten];[Anfang];[Schritt]|Liste aufeinanderfolgender Zahlen.
+VSTACK|Matrix1;[Matrix2];…|Stapelt die Matrizen untereinander.
+HSTACK|Matrix1;[Matrix2];…|Stellt die Matrizen nebeneinander.
+TOCOL|Matrix;[Ignorieren];[Spaltenweise]|Macht aus der Matrix eine einzige Spalte.
+TOROW|Matrix;[Ignorieren];[Spaltenweise]|Macht aus der Matrix eine einzige Zeile.
+TAKE|Matrix;Zeilen;[Spalten]|Die ersten (oder letzten) Zeilen und Spalten.
+DROP|Matrix;Zeilen;[Spalten]|Entfernt die ersten (oder letzten) Zeilen und Spalten.
+CHOOSECOLS|Matrix;Spaltennummer1;[Spaltennummer2];…|Die angegebenen Spalten.
+CHOOSEROWS|Matrix;Zeilennummer1;[Zeilennummer2];…|Die angegebenen Zeilen.
+GETPIVOTDATA|Datenfeld;Pivot_Tabelle;[Feld1];[Element1];…|Wert aus einer Pivot-Tabelle.
+LEFT|Text;[Anzahl_Zeichen]|Die ersten Zeichen.
+RIGHT|Text;[Anzahl_Zeichen]|Die letzten Zeichen.
+MID|Text;Startposition;Anzahl_Zeichen|Die Zeichen ab einer Position.
+LEN|Text|Anzahl der Zeichen.
+FIND|Suchtext;Durchsuchter_Text;[Startposition]|Position eines Texts in einem anderen (beachtet Groß- und Kleinschreibung).
+SEARCH|Suchtext;Durchsuchter_Text;[Startposition]|Position eines Texts in einem anderen (erlaubt * und ?).
+REPLACE|Alter_Text;Startposition;Anzahl_Zeichen;Neuer_Text|Ersetzt einige Zeichen durch andere.
+SUBSTITUTE|Text;Alter_Text;Neuer_Text;[Vorkommen]|Ersetzt einen Text durch einen anderen.
+UPPER|Text|Wandelt alles in Großbuchstaben um.
+LOWER|Text|Wandelt alles in Kleinbuchstaben um.
+PROPER|Text|Schreibt den ersten Buchstaben jedes Worts groß.
+TRIM|Text|Entfernt überzählige Leerzeichen.
+CLEAN|Text|Entfernt nicht druckbare Zeichen.
+CONCATENATE|Text1;[Text2];…|Fügt mehrere Texte zusammen.
+CONCAT|Text1;[Text2];…|Fügt Texte und Bereiche zusammen.
+TEXTJOIN|Trennzeichen;Leere_ignorieren;Text1;[Text2];…|Fügt Texte mit einem Trennzeichen zusammen.
+TEXT|Wert;Format|Zahl als Text in einem Format.
+VALUE|Text|Text als Zahl.
+NUMBERVALUE|Text;[Dezimaltrenner];[Tausendertrenner]|Text als Zahl, mit den angegebenen Trennzeichen.
+REPT|Text;Wiederholungen|Wiederholt einen Text.
+CHAR|Zahl|Zeichen mit diesem Code.
+CODE|Text|Code des ersten Zeichens.
+UNICHAR|Zahl|Unicode-Zeichen mit dieser Nummer.
+UNICODE|Text|Unicode-Nummer des ersten Zeichens.
+EXACT|Text1;Text2|WAHR, wenn die Texte identisch sind.
+FIXED|Zahl;[Dezimalstellen];[Ohne_Tausendertrenner]|Gerundete Zahl als formatierter Text.
+DOLLAR|Zahl;[Dezimalstellen]|Zahl als Text im Währungsformat.
+T|Wert|Der Text, oder nichts, wenn es kein Text ist.
+TEXTBEFORE|Text;Trennzeichen;[Vorkommen];[Vergleichsmodus];[Ende_zählt];[Wenn_nicht_gefunden]|Text vor dem Trennzeichen.
+TEXTAFTER|Text;Trennzeichen;[Vorkommen];[Vergleichsmodus];[Ende_zählt];[Wenn_nicht_gefunden]|Text nach dem Trennzeichen.
+TEXTSPLIT|Text;Spaltentrenner;[Zeilentrenner];[Leere_ignorieren];[Vergleichsmodus];[Auffüllen_mit]|Teilt einen Text auf mehrere Zellen auf.
+VALUETOTEXT|Wert;[Format]|Wert als Text.
+DATE|Jahr;Monat;Tag|Datum aus Jahr, Monat und Tag.
+DATEVALUE|Datumstext|Text als Datum.
+DAY|Datum|Tag des Monats.
+MONTH|Datum|Monat, von 1 bis 12.
+YEAR|Datum|Jahr.
+DAYS|Enddatum;Startdatum|Tage zwischen zwei Datumsangaben.
+DAYS360|Startdatum;Enddatum;[Methode]|Tage zwischen zwei Datumsangaben in einem Jahr mit 360 Tagen.
+TODAY||Das heutige Datum.
+NOW||Aktuelles Datum und aktuelle Uhrzeit.
+TIME|Stunde;Minute;Sekunde|Uhrzeit aus Stunden, Minuten und Sekunden.
+TIMEVALUE|Zeittext|Text als Uhrzeit.
+HOUR|Uhrzeit|Stunde, von 0 bis 23.
+MINUTE|Uhrzeit|Minute, von 0 bis 59.
+SECOND|Uhrzeit|Sekunde, von 0 bis 59.
+WEEKDAY|Datum;[Zähltyp]|Wochentag (1: Sonntag = 1; 2: Montag = 1).
+WEEKNUM|Datum;[Zähltyp]|Nummer der Woche im Jahr.
+ISOWEEKNUM|Datum|Wochennummer nach ISO.
+EDATE|Startdatum;Monate|Dasselbe Datum einige Monate später oder früher.
+EOMONTH|Startdatum;Monate|Letzter Tag des Monats, einige Monate später oder früher.
+NETWORKDAYS|Startdatum;Enddatum;[Feiertage]|Arbeitstage zwischen zwei Datumsangaben.
+NETWORKDAYS.INTL|Startdatum;Enddatum;[Wochenende];[Feiertage]|Arbeitstage, mit frei gewähltem Wochenende.
+WORKDAY|Startdatum;Tage;[Feiertage]|Datum nach einer Anzahl von Arbeitstagen.
+WORKDAY.INTL|Startdatum;Tage;[Wochenende];[Feiertage]|Datum nach einer Anzahl von Arbeitstagen, mit frei gewähltem Wochenende.
+DATEDIF|Startdatum;Enddatum;Einheit|Abstand zweier Datumsangaben in Tagen ("d"), Monaten ("m") oder Jahren ("y").
+YEARFRAC|Startdatum;Enddatum;[Tagebasis]|Bruchteil des Jahres zwischen zwei Datumsangaben.
+IF|Bedingung;Wert_wenn_wahr;[Wert_wenn_falsch]|Ein Wert, wenn die Bedingung erfüllt ist, sonst ein anderer.
+IFS|Bedingung1;Wert_wenn_wahr1;…|Der Wert der ersten erfüllten Bedingung.
+IFERROR|Wert;Wert_bei_Fehler|Ein anderer Wert, wenn ein Fehler auftritt.
+IFNA|Wert;Wert_bei_NV|Ein anderer Wert, wenn das Ergebnis #NV ist.
+AND|Wahrheitswert1;[Wahrheitswert2];…|WAHR, wenn alle erfüllt sind.
+OR|Wahrheitswert1;[Wahrheitswert2];…|WAHR, wenn mindestens eine erfüllt ist.
+XOR|Wahrheitswert1;[Wahrheitswert2];…|WAHR, wenn eine ungerade Anzahl erfüllt ist.
+NOT|Wahrheitswert|Das Gegenteil.
+TRUE||Der Wert WAHR.
+FALSE||Der Wert FALSCH.
+SWITCH|Ausdruck;Wert1;Ergebnis1;…;[Standardwert]|Das Ergebnis des ersten passenden Werts.
+LET|Name1;Wert1;…;Berechnung|Gibt Werten Namen, die in der Berechnung verwendet werden.
+LAMBDA|[Parameter1];…;Berechnung|Eine eigene Funktion mit ihren Parametern und dem, was sie berechnet.
+ISBLANK|Wert|WAHR, wenn die Zelle leer ist.
+ISERROR|Wert|WAHR, wenn es ein Fehler ist.
+ISERR|Wert|WAHR, wenn es ein anderer Fehler als #NV ist.
+ISNA|Wert|WAHR, wenn es #NV ist.
+ISNUMBER|Wert|WAHR, wenn es eine Zahl ist.
+ISTEXT|Wert|WAHR, wenn es Text ist.
+ISNONTEXT|Wert|WAHR, wenn es kein Text ist.
+ISLOGICAL|Wert|WAHR, wenn es WAHR oder FALSCH ist.
+ISREF|Wert|WAHR, wenn es ein Bezug ist.
+ISFORMULA|Bezug|WAHR, wenn die Zelle eine Formel enthält.
+ISEVEN|Zahl|WAHR, wenn die Zahl gerade ist.
+ISODD|Zahl|WAHR, wenn die Zahl ungerade ist.
+NA||Der Fehler #NV.
+N|Wert|Der Wert als Zahl.
+TYPE|Wert|Art des Werts: 1 Zahl, 2 Text, 4 Wahrheitswert, 16 Fehler, 64 Matrix.
+ERROR.TYPE|Fehlerwert|Nummer des Fehlers.
+CELL|Infotyp;[Bezug]|Angabe zu einer Zelle: "row", "col", "address", "contents"…
+SHEET|[Wert]|Nummer des Blatts.
+SHEETS|[Bezug]|Anzahl der Blätter.
+PMT|Zinssatz;Periodenzahl;Barwert;[Endwert];[Zahlung_am_Anfang]|Rate eines Darlehens.
+IPMT|Zinssatz;Periode;Periodenzahl;Barwert;[Endwert];[Zahlung_am_Anfang]|Zinsanteil einer Rate.
+PPMT|Zinssatz;Periode;Periodenzahl;Barwert;[Endwert];[Zahlung_am_Anfang]|Tilgungsanteil einer Rate.
+CUMIPMT|Zinssatz;Periodenzahl;Barwert;Erste_Periode;Letzte_Periode;Zahlung_am_Anfang|Zwischen zwei Perioden gezahlte Zinsen.
+CUMPRINC|Zinssatz;Periodenzahl;Barwert;Erste_Periode;Letzte_Periode;Zahlung_am_Anfang|Zwischen zwei Perioden getilgtes Kapital.
+ISPMT|Zinssatz;Periode;Periodenzahl;Barwert|Zinsen einer Periode bei gleichbleibender Tilgung.
+FV|Zinssatz;Periodenzahl;Zahlung;[Barwert];[Zahlung_am_Anfang]|Endwert einer Anlage.
+PV|Zinssatz;Periodenzahl;Zahlung;[Endwert];[Zahlung_am_Anfang]|Barwert einer Anlage.
+NPER|Zinssatz;Zahlung;Barwert;[Endwert];[Zahlung_am_Anfang]|Anzahl der Zahlungen.
+RATE|Periodenzahl;Zahlung;Barwert;[Endwert];[Zahlung_am_Anfang];[Schätzwert]|Zinssatz pro Periode.
+NPV|Zinssatz;Wert1;[Wert2];…|Nettobarwert einer Reihe regelmäßiger Zahlungen.
+IRR|Werte;[Schätzwert]|Interner Zinsfuß.
+MIRR|Werte;Finanzierungszins;Wiederanlagezins|Modifizierter interner Zinsfuß.
+XNPV|Zinssatz;Werte;Daten|Nettobarwert von Zahlungen an beliebigen Terminen.
+XIRR|Werte;Daten;[Schätzwert]|Interner Zinsfuß von Zahlungen an beliebigen Terminen.
+EFFECT|Nominalzins;Perioden_pro_Jahr|Effektiver Jahreszins.
+NOMINAL|Effektivzins;Perioden_pro_Jahr|Nominaler Jahreszins.
+PDURATION|Zinssatz;Barwert;Endwert|Perioden, bis ein Wert erreicht ist.
+RRI|Periodenzahl;Barwert;Endwert|Zinssatz, der dem Wachstum einer Anlage entspricht.
+FVSCHEDULE|Kapital;Zinssätze|Endwert bei wechselnden Zinssätzen.
+SLN|Anschaffungswert;Restwert;Nutzungsdauer|Lineare Abschreibung.
+SYD|Anschaffungswert;Restwert;Nutzungsdauer;Periode|Digitale (arithmetisch-degressive) Abschreibung.
+DB|Anschaffungswert;Restwert;Nutzungsdauer;Periode;[Monate]|Geometrisch-degressive Abschreibung mit festem Satz.
+DDB|Anschaffungswert;Restwert;Nutzungsdauer;Periode;[Faktor]|Degressive Abschreibung mit doppeltem Satz.
+VDB|Anschaffungswert;Restwert;Nutzungsdauer;Erste_Periode;Letzte_Periode;[Faktor];[Ohne_Wechsel]|Degressive Abschreibung zwischen zwei Perioden.
+DSUM|Datenbank;Feld;Kriterien|Summe eines Felds in den Zeilen, die die Kriterien erfüllen.
+DCOUNT|Datenbank;Feld;Kriterien|Zählt die Zahlen eines Felds in den Zeilen, die die Kriterien erfüllen.
+DCOUNTA|Datenbank;Feld;Kriterien|Zählt die nicht leeren Zellen in den Zeilen, die die Kriterien erfüllen.
+DAVERAGE|Datenbank;Feld;Kriterien|Mittelwert eines Felds in den Zeilen, die die Kriterien erfüllen.
+DMAX|Datenbank;Feld;Kriterien|Der größte Wert eines Felds in den Zeilen, die die Kriterien erfüllen.
+DMIN|Datenbank;Feld;Kriterien|Der kleinste Wert eines Felds in den Zeilen, die die Kriterien erfüllen.
+DGET|Datenbank;Feld;Kriterien|Der einzige Wert eines Felds, der die Kriterien erfüllt.
+CONVERT|Zahl;Von_Einheit;In_Einheit|Rechnet zwischen Maßeinheiten um.
+DEC2BIN|Zahl;[Stellen]|Von dezimal nach binär.
+BIN2DEC|Zahl|Von binär nach dezimal.
+DEC2HEX|Zahl;[Stellen]|Von dezimal nach hexadezimal.
+HEX2DEC|Zahl|Von hexadezimal nach dezimal.
+DEC2OCT|Zahl;[Stellen]|Von dezimal nach oktal.
+OCT2DEC|Zahl|Von oktal nach dezimal.
+ACOTH|Zahl|Umkehrung des hyperbolischen Kotangens.
+CSCH|Zahl|Hyperbolischer Kosekans.
+SECH|Zahl|Hyperbolischer Sekans.
+ROUNDSIG|Zahl;Ziffern|Rundet auf die angegebene Zahl gültiger Ziffern.
+SERIESSUM|x;n;m;Koeffizienten|Summe einer Potenzreihe.
+MDETERM|Matrix|Determinante einer Matrix.
+MINVERSE|Matrix|Kehrmatrix einer Matrix.
+MMULT|Matrix1;Matrix2|Produkt zweier Matrizen.
+MUNIT|Größe|Einheitsmatrix der angegebenen Größe.
+RAND.NV||Zufallszahl zwischen 0 und 1, die sich beim Neuberechnen nicht ändert.
+RANDBETWEEN.NV|Untergrenze;Obergrenze|Ganze Zufallszahl zwischen zwei Zahlen, die sich beim Neuberechnen nicht ändert.
+RAWSUBTRACT|Minuend;Subtrahend1;[Subtrahend2];…|Subtrahiert, ohne das Rundungsrauschen zu entfernen.
+PERCENTOF|Teilmenge;Gesamtdaten|Anteil einer Teilmenge an der Gesamtsumme.
+COLOR|Rot;Grün;Blau;[Alpha]|Nummer einer Farbe aus ihren Anteilen.
+BETA.DIST|x;Alpha;Beta;Kumuliert;[A];[B]|Betaverteilung.
+BETA.INV|Wahrscheinlichkeit;Alpha;Beta;[A];[B]|Umkehrung der kumulierten Betaverteilung.
+BETADIST|x;Alpha;Beta;[A];[B];[Kumuliert]|Kumulierte Betaverteilung.
+BETAINV|Wahrscheinlichkeit;Alpha;Beta;[A];[B]|Umkehrung der kumulierten Betaverteilung.
+BINOM.DIST.RANGE|Versuche;Erfolgswahrscheinlichkeit;Erfolge;[Erfolge2]|Wahrscheinlichkeit, dass die Zahl der Erfolge in einem Intervall liegt.
+BINOM.INV|Versuche;Erfolgswahrscheinlichkeit;Grenzwert|Kleinste Zahl von Erfolgen, deren kumulierte Wahrscheinlichkeit den Grenzwert erreicht.
+CRITBINOM|Versuche;Erfolgswahrscheinlichkeit;Grenzwert|Kleinste Zahl von Erfolgen, deren kumulierte Wahrscheinlichkeit den Grenzwert erreicht.
+CHIDIST|x;Freiheitsgrade|Rechtes Ende der Chi-Quadrat-Verteilung.
+CHIINV|Wahrscheinlichkeit;Freiheitsgrade|Umkehrung des rechten Endes der Chi-Quadrat-Verteilung.
+CHISQ.DIST|x;Freiheitsgrade;Kumuliert|Chi-Quadrat-Verteilung.
+CHISQ.DIST.RT|x;Freiheitsgrade|Rechtes Ende der Chi-Quadrat-Verteilung.
+CHISQ.INV|Wahrscheinlichkeit;Freiheitsgrade|Umkehrung der Chi-Quadrat-Verteilung.
+CHISQ.INV.RT|Wahrscheinlichkeit;Freiheitsgrade|Umkehrung des rechten Endes der Chi-Quadrat-Verteilung.
+CHISQ.TEST|Beobachtete_Werte;Erwartete_Werte|Chi-Quadrat-Unabhängigkeitstest.
+CHISQDIST|x;Freiheitsgrade;[Kumuliert]|Chi-Quadrat-Verteilung.
+CHISQINV|Wahrscheinlichkeit;Freiheitsgrade|Umkehrung der Chi-Quadrat-Verteilung.
+CHITEST|Beobachtete_Werte;Erwartete_Werte|Chi-Quadrat-Unabhängigkeitstest.
+CONFIDENCE.T|Alpha;Standardabweichung;Umfang_Stichprobe|Konfidenzintervall des Mittelwerts nach der t-Verteilung.
+F.DIST|x;Freiheitsgrade1;Freiheitsgrade2;[Kumuliert]|F-Verteilung.
+F.DIST.RT|x;Freiheitsgrade1;Freiheitsgrade2|Rechtes Ende der F-Verteilung.
+F.INV|Wahrscheinlichkeit;Freiheitsgrade1;Freiheitsgrade2|Umkehrung der F-Verteilung.
+F.INV.RT|Wahrscheinlichkeit;Freiheitsgrade1;Freiheitsgrade2|Umkehrung des rechten Endes der F-Verteilung.
+F.TEST|Matrix1;Matrix2|Wahrscheinlichkeit, dass zwei Stichproben dieselbe Varianz haben.
+FDIST|x;Freiheitsgrade1;Freiheitsgrade2|Rechtes Ende der F-Verteilung.
+FINV|Wahrscheinlichkeit;Freiheitsgrade1;Freiheitsgrade2|Umkehrung des rechten Endes der F-Verteilung.
+FTEST|Matrix1;Matrix2|Wahrscheinlichkeit, dass zwei Stichproben dieselbe Varianz haben.
+FISHER|x|Fisher-Transformation.
+FISHERINV|y|Umkehrung der Fisher-Transformation.
+FORECAST.ETS|Zieldatum;Werte;Zeitachse;[Saisonalität];[Datenergänzung];[Aggregation]|Künftiger Wert durch exponentielle Glättung, mit Trend und Saison.
+FORECAST.ETS.CONFINT|Zieldatum;Werte;Zeitachse;[Konfidenzniveau];[Saisonalität];[Datenergänzung];[Aggregation]|Konfidenzbereich eines künftigen Werts bei exponentieller Glättung.
+FORECAST.ETS.SEASONALITY|Werte;Zeitachse;[Datenergänzung];[Aggregation]|Länge des Musters, das sich in den Daten wiederholt.
+FORECAST.ETS.STAT|Werte;Zeitachse;Statistiktyp;[Saisonalität];[Datenergänzung];[Aggregation]|Konstanten und Fehler der exponentiellen Glättung.
+FORECAST.ETS.MULT|Zieldatum;Werte;Zeitachse;[Saisonalität];[Datenergänzung];[Aggregation]|Wie PROGNOSE.EXP.ADD, aber die Saison wird multipliziert statt addiert.
+FORECAST.ETS.PI.MULT|Zieldatum;Werte;Zeitachse;[Konfidenzniveau];[Saisonalität];[Datenergänzung];[Aggregation]|Konfidenzbereich mit multiplikativer Saison.
+FORECAST.ETS.STAT.MULT|Werte;Zeitachse;Statistiktyp;[Saisonalität];[Datenergänzung];[Aggregation]|Konstanten und Fehler mit multiplikativer Saison.
+FOURIER|Matrix;Nach_Spalten;[Invers];[Polar];[Mindestbetrag]|Diskrete Fourier-Transformation.
+GAMMA|Zahl|Gammafunktion.
+GAMMA.DIST|x;Alpha;Beta;Kumuliert|Gammaverteilung.
+GAMMA.INV|Wahrscheinlichkeit;Alpha;Beta|Umkehrung der kumulierten Gammaverteilung.
+GAMMADIST|x;Alpha;Beta;[Kumuliert]|Gammaverteilung.
+GAMMAINV|Wahrscheinlichkeit;Alpha;Beta|Umkehrung der kumulierten Gammaverteilung.
+GAMMALN|x|Natürlicher Logarithmus der Gammafunktion.
+GAMMALN.PRECISE|x|Natürlicher Logarithmus der Gammafunktion.
+GAUSS|z|Wahrscheinlichkeit, zwischen dem Mittelwert und z Abweichungen zu liegen.
+GROWTH|Bekannte_y;[Bekannte_x];[Neue_x];[Konstante]|Werte entlang eines exponentiellen Trends.
+HYPGEOM.DIST|Erfolge_Stichprobe;Umfang_Stichprobe;Erfolge_Grundgesamtheit;Umfang_Grundgesamtheit;Kumuliert|Hypergeometrische Verteilung.
+HYPGEOMDIST|Erfolge_Stichprobe;Umfang_Stichprobe;Erfolge_Grundgesamtheit;Umfang_Grundgesamtheit;[Kumuliert]|Hypergeometrische Verteilung.
+LINEST|Bekannte_y;[Bekannte_x];[Konstante];[Statistiken]|Gerade oder Ebene, die am besten zu den Daten passt.
+LOGEST|Bekannte_y;[Bekannte_x];[Konstante];[Statistiken]|Exponentialkurve, die am besten zu den Daten passt.
+LOGINV|Wahrscheinlichkeit;[Mittelwert];[Standardabweichung]|Umkehrung der Lognormalverteilung.
+LOGNORM.DIST|x;Mittelwert;Standardabweichung;Kumuliert|Lognormalverteilung.
+LOGNORM.INV|Wahrscheinlichkeit;Mittelwert;Standardabweichung|Umkehrung der Lognormalverteilung.
+LOGNORMDIST|x;[Mittelwert];[Standardabweichung];[Kumuliert]|Kumulierte Lognormalverteilung.
+NEGBINOM.DIST|Misserfolge;Erfolge;Erfolgswahrscheinlichkeit;Kumuliert|Negative Binomialverteilung.
+NEGBINOMDIST|Misserfolge;Erfolge;Erfolgswahrscheinlichkeit|Negative Binomialverteilung.
+PHI|x|Dichte der Standardnormalverteilung.
+PROB|x_Bereich;Wahrscheinlichkeitsbereich;Untergrenze;[Obergrenze]|Wahrscheinlichkeit, dass ein Wert zwischen zwei Grenzen liegt.
+SKEW.P|Zahl1;[Zahl2];…|Schiefe der gesamten Grundgesamtheit.
+T.DIST|x;Freiheitsgrade;Kumuliert|Studentsche t-Verteilung.
+T.DIST.2T|x;Freiheitsgrade|Beide Enden der studentschen t-Verteilung.
+T.DIST.RT|x;Freiheitsgrade|Rechtes Ende der studentschen t-Verteilung.
+T.INV|Wahrscheinlichkeit;Freiheitsgrade|Umkehrung der studentschen t-Verteilung.
+T.INV.2T|Wahrscheinlichkeit;Freiheitsgrade|Umkehrung beider Enden der studentschen t-Verteilung.
+T.TEST|Matrix1;Matrix2;Seiten;Typ|Wahrscheinlichkeit, dass zwei Stichproben denselben Mittelwert haben.
+TDIST|x;Freiheitsgrade;Seiten|Ein oder beide Enden der studentschen t-Verteilung.
+TINV|Wahrscheinlichkeit;Freiheitsgrade|Umkehrung beider Enden der studentschen t-Verteilung.
+TTEST|Matrix1;Matrix2;Seiten;Typ|Wahrscheinlichkeit, dass zwei Stichproben denselben Mittelwert haben.
+WEIBULL|x;Alpha;Beta;Kumuliert|Weibull-Verteilung.
+WEIBULL.DIST|x;Alpha;Beta;Kumuliert|Weibull-Verteilung.
+Z.TEST|Matrix;x;[Sigma]|Wahrscheinlichkeit eines Mittelwerts über dem der Stichprobe.
+ZTEST|Matrix;x;[Sigma]|Wahrscheinlichkeit eines Mittelwerts über dem der Stichprobe.
+EXPAND|Matrix;[Zeilen];[Spalten];[Auffüllen_mit]|Erweitert eine Matrix auf die angegebene Größe.
+WRAPCOLS|Vektor;Umbruch_nach;[Auffüllen_mit]|Teilt eine Zeile oder Spalte auf mehrere Spalten auf.
+WRAPROWS|Vektor;Umbruch_nach;[Auffüllen_mit]|Teilt eine Zeile oder Spalte auf mehrere Zeilen auf.
+TRIMRANGE|Bereich;[Zeilen_kürzen];[Spalten_kürzen]|Entfernt leere Zeilen und Spalten an den Rändern.
+ASC|Text|Wandelt asiatische Zeichen voller Breite in solche halber Breite um.
+JIS|Text|Wandelt Zeichen in asiatische Zeichen voller Breite um.
+ARRAYTOTEXT|Matrix;[Format]|Die Werte einer Matrix in einem einzigen Text.
+BAHTTEXT|Zahl|Ein Betrag in Baht, auf Thailändisch ausgeschrieben.
+ENCODEURL|Text|Text, wie er in eine Webadresse passt.
+FINDB|Suchtext;Durchsuchter_Text;[Startposition]|Wie FINDEN, asiatische Zeichen zählen doppelt.
+SEARCHB|Suchtext;Durchsuchter_Text;[Startposition]|Wie SUCHEN, asiatische Zeichen zählen doppelt.
+LEFTB|Text;[Anzahl_Bytes]|Wie LINKS, asiatische Zeichen zählen doppelt.
+RIGHTB|Text;[Anzahl_Bytes]|Wie RECHTS, asiatische Zeichen zählen doppelt.
+MIDB|Text;Startposition;Anzahl_Bytes|Wie TEIL, asiatische Zeichen zählen doppelt.
+LENB|Text|Wie LÄNGE, asiatische Zeichen zählen doppelt.
+REPLACEB|Alter_Text;Startposition;Anzahl_Bytes;Neuer_Text|Wie ERSETZEN, asiatische Zeichen zählen doppelt.
+REGEX|Text;Ausdruck;[Ersatz];[Optionen_oder_Vorkommen]|Sucht oder ersetzt mit einem regulären Ausdruck.
+REGEXTEST|Text;Muster;[Groß_klein_ignorieren]|Ob der Text zu einem regulären Ausdruck passt.
+REGEXEXTRACT|Text;Muster;[Rückgabemodus];[Groß_klein_ignorieren]|Was zu einem regulären Ausdruck passt.
+REGEXREPLACE|Text;Muster;Ersatz;[Vorkommen];[Groß_klein_ignorieren]|Ersetzt, was zu einem regulären Ausdruck passt.
+ROT13|Text|Verschiebt jeden Buchstaben um dreizehn Stellen.
+DAYSINMONTH|Datum|Tage im Monat eines Datums.
+DAYSINYEAR|Datum|Tage im Jahr eines Datums.
+EASTERSUNDAY|Jahr|Datum des Ostersonntags.
+ISLEAPYEAR|Datum|1, wenn das Jahr des Datums ein Schaltjahr ist, sonst 0.
+MONTHS|Startdatum;Enddatum;Typ|Monate zwischen zwei Datumsangaben.
+WEEKS|Startdatum;Enddatum;Typ|Wochen zwischen zwei Datumsangaben.
+YEARS|Startdatum;Enddatum;Typ|Jahre zwischen zwei Datumsangaben.
+WEEKSINYEAR|Datum|Wochen im Jahr eines Datums.
+MAP|Matrix1;[Matrix2];…;Funktion|Wendet eine Funktion auf jeden Wert an.
+REDUCE|Startwert;Matrix;Funktion|Verdichtet eine Matrix mit einer Funktion schrittweise zu einem Wert.
+SCAN|Startwert;Matrix;Funktion|Wie REDUCE, mit jedem Zwischenwert.
+BYROW|Matrix;Funktion|Wendet eine Funktion auf jede Zeile an.
+BYCOL|Matrix;Funktion|Wendet eine Funktion auf jede Spalte an.
+MAKEARRAY|Zeilen;Spalten;Funktion|Matrix, berechnet mit einer Funktion von Zeile und Spalte.
+ISOMITTED|Argument|Ob ein optionales Argument von LAMBDA weggelassen wurde.
+ERRORTYPE|Bezug|Interne Nummer des Fehlers einer Zelle.
+INFO|Infotyp|Angaben zum Programm und zum System.
+WEBSERVICE|URL|Daten von einer Webadresse.
+FILTERXML|XML;XPath|Daten aus einem XML-Text.
+ACCRINT|Emission;Erster_Zinstermin;Abrechnung;Zinssatz;Nennwert;Zahlungen_pro_Jahr;[Tagebasis];[Berechnungsmethode]|Aufgelaufene Zinsen eines Wertpapiers mit regelmäßigen Zahlungen.
+ACCRINTM|Emission;Abrechnung;Zinssatz;[Nennwert];[Tagebasis]|Aufgelaufene Zinsen eines Wertpapiers, das bei Fälligkeit zahlt.
+AMORDEGRC|Anschaffungswert;Kaufdatum;Erste_Periode;Restwert;Periode;Zinssatz;[Tagebasis]|Degressive Abschreibung nach dem französischen System.
+AMORLINC|Anschaffungswert;Kaufdatum;Erste_Periode;Restwert;Periode;Zinssatz;[Tagebasis]|Lineare Abschreibung nach dem französischen System.
+COUPDAYBS|Abrechnung;Fälligkeit;Zahlungen_pro_Jahr;[Tagebasis]|Tage der Zinsperiode vor der Abrechnung.
+COUPDAYS|Abrechnung;Fälligkeit;Zahlungen_pro_Jahr;[Tagebasis]|Tage der Zinsperiode, in die die Abrechnung fällt.
+COUPDAYSNC|Abrechnung;Fälligkeit;Zahlungen_pro_Jahr;[Tagebasis]|Tage von der Abrechnung bis zum nächsten Kupon.
+COUPNCD|Abrechnung;Fälligkeit;Zahlungen_pro_Jahr;[Tagebasis]|Termin des nächsten Kupons nach der Abrechnung.
+COUPNUM|Abrechnung;Fälligkeit;Zahlungen_pro_Jahr;[Tagebasis]|Noch ausstehende Kupons.
+COUPPCD|Abrechnung;Fälligkeit;Zahlungen_pro_Jahr;[Tagebasis]|Termin des letzten Kupons vor der Abrechnung.
+DISC|Abrechnung;Fälligkeit;Kurs;Rückzahlung;[Tagebasis]|Abschlagssatz eines Wertpapiers.
+DOLLARDE|Bruchpreis;Teiler|In Brüchen notierter Kurs als Dezimalzahl.
+DOLLARFR|Dezimalpreis;Teiler|Dezimaler Kurs, in Brüchen notiert.
+DURATION|Abrechnung;Fälligkeit;Kupon;Rendite;Zahlungen_pro_Jahr;[Tagebasis]|Macaulay-Duration einer Anleihe, in Jahren.
+MDURATION|Abrechnung;Fälligkeit;Kupon;Rendite;Zahlungen_pro_Jahr;[Tagebasis]|Modifizierte Duration einer Anleihe.
+INTRATE|Abrechnung;Fälligkeit;Anlage;Rückzahlung;[Tagebasis]|Zinssatz eines voll investierten Wertpapiers.
+ODDFPRICE|Abrechnung;Fälligkeit;Emission;Erster_Kupon;Zinssatz;Rendite;Rückzahlung;Zahlungen_pro_Jahr;[Tagebasis]|Kurs einer Anleihe mit unregelmäßiger erster Periode.
+ODDFYIELD|Abrechnung;Fälligkeit;Emission;Erster_Kupon;Zinssatz;Kurs;Rückzahlung;Zahlungen_pro_Jahr;[Tagebasis]|Rendite einer Anleihe mit unregelmäßiger erster Periode.
+ODDLPRICE|Abrechnung;Fälligkeit;Letzter_Zinstermin;Zinssatz;Rendite;Rückzahlung;Zahlungen_pro_Jahr;[Tagebasis]|Kurs einer Anleihe mit unregelmäßiger letzter Periode.
+ODDLYIELD|Abrechnung;Fälligkeit;Letzter_Zinstermin;Zinssatz;Kurs;Rückzahlung;Zahlungen_pro_Jahr;[Tagebasis]|Rendite einer Anleihe mit unregelmäßiger letzter Periode.
+PRICE|Abrechnung;Fälligkeit;Zinssatz;Rendite;Rückzahlung;Zahlungen_pro_Jahr;[Tagebasis]|Kurs einer Anleihe je 100 Nennwert.
+PRICEDISC|Abrechnung;Fälligkeit;Abschlag;Rückzahlung;[Tagebasis]|Kurs eines abgezinsten Wertpapiers.
+PRICEMAT|Abrechnung;Fälligkeit;Emission;Zinssatz;Rendite;[Tagebasis]|Kurs eines Wertpapiers, das die Zinsen bei Fälligkeit zahlt.
+RECEIVED|Abrechnung;Fälligkeit;Anlage;Abschlag;[Tagebasis]|Was ein voll investiertes Wertpapier bei Fälligkeit auszahlt.
+TBILLEQ|Abrechnung;Fälligkeit;Abschlag|Rendite eines Schatzwechsels, umgerechnet wie bei einer Anleihe.
+TBILLPRICE|Abrechnung;Fälligkeit;Abschlag|Kurs eines Schatzwechsels.
+TBILLYIELD|Abrechnung;Fälligkeit;Kurs|Rendite eines Schatzwechsels.
+YIELD|Abrechnung;Fälligkeit;Zinssatz;Kurs;Rückzahlung;Zahlungen_pro_Jahr;[Tagebasis]|Rendite einer Anleihe mit regelmäßigen Zahlungen.
+YIELDDISC|Abrechnung;Fälligkeit;Kurs;Rückzahlung;[Tagebasis]|Jahresrendite eines abgezinsten Wertpapiers.
+YIELDMAT|Abrechnung;Fälligkeit;Emission;Zinssatz;Kurs;[Tagebasis]|Jahresrendite eines Wertpapiers, das die Zinsen bei Fälligkeit zahlt.
+DPRODUCT|Datenbank;Feld;Kriterien|Multipliziert die Werte der Zeilen, die die Kriterien erfüllen.
+DSTDEV|Datenbank;Feld;Kriterien|Standardabweichung einer Stichprobe aus den Zeilen, die die Kriterien erfüllen.
+DSTDEVP|Datenbank;Feld;Kriterien|Standardabweichung aller Zeilen, die die Kriterien erfüllen.
+DVAR|Datenbank;Feld;Kriterien|Varianz einer Stichprobe aus den Zeilen, die die Kriterien erfüllen.
+DVARP|Datenbank;Feld;Kriterien|Varianz aller Zeilen, die die Kriterien erfüllen.
+BESSELI|x;n|Modifizierte Bessel-Funktion In(x).
+BESSELJ|x;n|Bessel-Funktion Jn(x).
+BESSELK|x;n|Modifizierte Bessel-Funktion Kn(x).
+BESSELY|x;n|Bessel-Funktion Yn(x).
+BIN2HEX|Zahl;[Stellen]|Von binär nach hexadezimal.
+BIN2OCT|Zahl;[Stellen]|Von binär nach oktal.
+HEX2BIN|Zahl;[Stellen]|Von hexadezimal nach binär.
+HEX2OCT|Zahl;[Stellen]|Von hexadezimal nach oktal.
+OCT2BIN|Zahl;[Stellen]|Von oktal nach binär.
+OCT2HEX|Zahl;[Stellen]|Von oktal nach hexadezimal.
+BITAND|Zahl1;Zahl2|Bitweises UND.
+BITOR|Zahl1;Zahl2|Bitweises ODER.
+BITXOR|Zahl1;Zahl2|Bitweises exklusives ODER.
+BITLSHIFT|Zahl;Verschiebung|Verschiebt die Bits nach links.
+BITRSHIFT|Zahl;Verschiebung|Verschiebt die Bits nach rechts.
+COMPLEX|Realteil;Imaginärteil;[Suffix]|Komplexe Zahl aus ihren beiden Teilen.
+DELTA|Zahl1;[Zahl2]|1, wenn beide Zahlen gleich sind, sonst 0.
+GESTEP|Zahl;[Schritt]|1, wenn die Zahl den Schwellenwert erreicht, sonst 0.
+ERF|Untergrenze;[Obergrenze]|Fehlerfunktion zwischen zwei Grenzen.
+ERF.PRECISE|x|Fehlerfunktion zwischen null und der Grenze.
+ERFC|x|Komplementäre Fehlerfunktion.
+ERFC.PRECISE|x|Komplementäre Fehlerfunktion.
+EUROCONVERT|Zahl;Ausgangswährung;Zielwährung;[Volle_Genauigkeit];[Genauigkeit_Triangulation]|Rechnet zwischen dem Euro und den Währungen um, die er abgelöst hat.
+IMABS|Komplexe_Zahl|Betrag einer komplexen Zahl.
+IMAGINARY|Komplexe_Zahl|Imaginärteil einer komplexen Zahl.
+IMARGUMENT|Komplexe_Zahl|Winkel einer komplexen Zahl, im Bogenmaß.
+IMCONJUGATE|Komplexe_Zahl|Konjugierte einer komplexen Zahl.
+IMCOS|Komplexe_Zahl|Kosinus einer komplexen Zahl.
+IMCOSH|Komplexe_Zahl|Hyperbolischer Kosinus einer komplexen Zahl.
+IMCOT|Komplexe_Zahl|Kotangens einer komplexen Zahl.
+IMCSC|Komplexe_Zahl|Kosekans einer komplexen Zahl.
+IMCSCH|Komplexe_Zahl|Hyperbolischer Kosekans einer komplexen Zahl.
+IMDIV|Komplexe_Zahl1;Komplexe_Zahl2|Quotient zweier komplexer Zahlen.
+IMEXP|Komplexe_Zahl|e hoch eine komplexe Zahl.
+IMLN|Komplexe_Zahl|Natürlicher Logarithmus einer komplexen Zahl.
+IMLOG10|Komplexe_Zahl|Logarithmus einer komplexen Zahl zur Basis 10.
+IMLOG2|Komplexe_Zahl|Logarithmus einer komplexen Zahl zur Basis 2.
+IMPOWER|Komplexe_Zahl;Zahl|Eine komplexe Zahl hoch eine reelle.
+IMPRODUCT|Komplexe_Zahl1;[Komplexe_Zahl2];…|Produkt komplexer Zahlen.
+IMREAL|Komplexe_Zahl|Realteil einer komplexen Zahl.
+IMSEC|Komplexe_Zahl|Sekans einer komplexen Zahl.
+IMSECH|Komplexe_Zahl|Hyperbolischer Sekans einer komplexen Zahl.
+IMSIN|Komplexe_Zahl|Sinus einer komplexen Zahl.
+IMSINH|Komplexe_Zahl|Hyperbolischer Sinus einer komplexen Zahl.
+IMSQRT|Komplexe_Zahl|Quadratwurzel einer komplexen Zahl.
+IMSUB|Komplexe_Zahl1;Komplexe_Zahl2|Differenz zweier komplexer Zahlen.
+IMSUM|Komplexe_Zahl1;[Komplexe_Zahl2];…|Summe komplexer Zahlen.
+IMTAN|Komplexe_Zahl|Tangens einer komplexen Zahl.

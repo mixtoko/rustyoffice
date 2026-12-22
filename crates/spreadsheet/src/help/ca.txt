@@ -1,0 +1,526 @@
+# Catalan arguments and help of the functions: ENGLISH|arguments|help, in the order of en.txt.
+SUM|nombre1;[nombre2];…|Suma tots els nombres.
+SUMIF|interval;criteri;[interval_suma]|Suma les cel·les que compleixen un criteri.
+SUMIFS|interval_suma;interval_criteris1;criteri1;…|Suma les cel·les que compleixen tots els criteris.
+SUMPRODUCT|matriu1;[matriu2];…|Multiplica les matrius element a element i suma els productes.
+SUMSQ|nombre1;[nombre2];…|Suma els quadrats dels arguments.
+SUMX2MY2|matriu_x;matriu_y|Suma les diferències dels quadrats.
+SUMX2PY2|matriu_x;matriu_y|Suma les sumes dels quadrats.
+SUMXMY2|matriu_x;matriu_y|Suma els quadrats de les diferències.
+PRODUCT|nombre1;[nombre2];…|Multiplica tots els nombres.
+ROUND|nombre;núm_decimals|Arrodoneix als decimals indicats.
+ROUNDUP|nombre;núm_decimals|Arrodoneix allunyant-se de zero.
+ROUNDDOWN|nombre;núm_decimals|Arrodoneix cap a zero.
+MROUND|nombre;múltiple|Arrodoneix al múltiple més proper.
+CEILING|nombre;múltiple|Arrodoneix cap amunt al múltiple indicat.
+FLOOR|nombre;múltiple|Arrodoneix cap avall al múltiple indicat.
+CEILING.MATH|nombre;[múltiple];[mode]|Arrodoneix cap amunt al múltiple més proper.
+FLOOR.MATH|nombre;[múltiple];[mode]|Arrodoneix cap avall al múltiple més proper.
+CEILING.PRECISE|nombre;[múltiple]|Arrodoneix cap amunt, sigui quin sigui el signe.
+FLOOR.PRECISE|nombre;[múltiple]|Arrodoneix cap avall, sigui quin sigui el signe.
+ISO.CEILING|nombre;[múltiple]|Arrodoneix cap amunt, sigui quin sigui el signe.
+INT|nombre|Arrodoneix cap avall a l'enter.
+TRUNC|nombre;[núm_decimals]|Treu els decimals sobrants sense arrodonir.
+EVEN|nombre|Arrodoneix cap amunt al parell més proper.
+ODD|nombre|Arrodoneix cap amunt al senar més proper.
+MOD|nombre;divisor|Residu de la divisió, amb el signe del divisor.
+QUOTIENT|numerador;denominador|Part entera de la divisió.
+POWER|nombre;potència|Eleva un nombre a una potència.
+SQRT|nombre|Arrel quadrada.
+SQRTPI|nombre|Arrel quadrada del nombre multiplicat per pi.
+EXP|nombre|e elevat al nombre.
+LN|nombre|Logaritme natural.
+LOG|nombre;[base]|Logaritme en la base indicada (10 si no es diu).
+LOG10|nombre|Logaritme en base 10.
+PI||El nombre pi.
+ABS|nombre|Valor absolut.
+SIGN|nombre|1 si és positiu, -1 si és negatiu, 0 si és zero.
+FACT|nombre|Factorial.
+FACTDOUBLE|nombre|Factorial doble.
+COMBIN|nombre;nombre_triat|Combinacions sense repetició.
+COMBINA|nombre;nombre_triat|Combinacions amb repetició.
+PERMUT|nombre;nombre_triat|Permutacions sense repetició.
+PERMUTATIONA|nombre;nombre_triat|Permutacions amb repetició.
+MULTINOMIAL|nombre1;[nombre2];…|Factorial de la suma dividit pel producte dels factorials.
+GCD|nombre1;[nombre2];…|Màxim comú divisor.
+LCM|nombre1;[nombre2];…|Mínim comú múltiple.
+RAND||Nombre a l'atzar entre 0 i 1.
+RANDBETWEEN|mínim;màxim|Enter a l'atzar entre dos nombres.
+RANDARRAY|[files];[columnes];[mín];[màx];[enter]|Matriu de nombres a l'atzar.
+SIN|nombre|Sinus d'un angle en radiants.
+COS|nombre|Cosinus d'un angle en radiants.
+TAN|nombre|Tangent d'un angle en radiants.
+ASIN|nombre|Arc sinus, en radiants.
+ACOS|nombre|Arc cosinus, en radiants.
+ATAN|nombre|Arc tangent, en radiants.
+ATAN2|coord_x;coord_y|Arc tangent de les coordenades, en radiants.
+SINH|nombre|Sinus hiperbòlic.
+COSH|nombre|Cosinus hiperbòlic.
+TANH|nombre|Tangent hiperbòlica.
+ASINH|nombre|Sinus hiperbòlic invers.
+ACOSH|nombre|Cosinus hiperbòlic invers.
+ATANH|nombre|Tangent hiperbòlica inversa.
+COT|nombre|Cotangent.
+COTH|nombre|Cotangent hiperbòlica.
+ACOT|nombre|Arc cotangent, en radiants.
+CSC|nombre|Cosecant.
+SEC|nombre|Secant.
+RADIANS|angle|Converteix graus en radiants.
+DEGREES|angle|Converteix radiants en graus.
+ROMAN|nombre;[forma]|Nombre en xifres romanes.
+ARABIC|text|Converteix un nombre romà en xifres aràbigues.
+BASE|nombre;base;[longitud_mín]|Nombre escrit en una altra base.
+DECIMAL|text;base|Nombre escrit en una altra base, convertit en decimal.
+SUBTOTAL|núm_funció;ref1;[ref2];…|Subtotal que ignora els altres subtotals i les files filtrades.
+AGGREGATE|núm_funció;opcions;ref1;[ref2];…|Com SUBTOTAL, però pot ignorar els errors i les files amagades.
+AVERAGE|nombre1;[nombre2];…|Mitjana aritmètica.
+AVERAGEA|valor1;[valor2];…|Mitjana que compta el text com a 0 i CERT com a 1.
+AVERAGEIF|interval;criteri;[interval_mitjana]|Mitjana de les cel·les que compleixen un criteri.
+AVERAGEIFS|interval_mitjana;interval_criteris1;criteri1;…|Mitjana de les cel·les que compleixen tots els criteris.
+COUNT|valor1;[valor2];…|Compta els nombres.
+COUNTA|valor1;[valor2];…|Compta les cel·les que no són buides.
+COUNTBLANK|interval|Compta les cel·les buides.
+COUNTIF|interval;criteri|Compta les cel·les que compleixen un criteri.
+COUNTIFS|interval_criteris1;criteri1;…|Compta les cel·les que compleixen tots els criteris.
+MAX|nombre1;[nombre2];…|El més gran dels nombres.
+MIN|nombre1;[nombre2];…|El més petit dels nombres.
+MAXA|valor1;[valor2];…|El més gran, comptant el text com a 0 i CERT com a 1.
+MINA|valor1;[valor2];…|El més petit, comptant el text com a 0 i CERT com a 1.
+MAXIFS|interval_màx;interval_criteris1;criteri1;…|El valor més gran de les cel·les que compleixen tots els criteris.
+MINIFS|interval_mín;interval_criteris1;criteri1;…|El valor més petit de les cel·les que compleixen tots els criteris.
+MEDIAN|nombre1;[nombre2];…|El valor central.
+MODE|nombre1;[nombre2];…|El valor més freqüent.
+MODE.SNGL|nombre1;[nombre2];…|El valor més freqüent.
+MODE.MULT|nombre1;[nombre2];…|Els valors més freqüents, en una columna.
+STDEV|nombre1;[nombre2];…|Desviació estàndard d'una mostra.
+STDEV.S|nombre1;[nombre2];…|Desviació estàndard d'una mostra.
+STDEV.P|nombre1;[nombre2];…|Desviació estàndard de tota una població.
+STDEVP|nombre1;[nombre2];…|Desviació estàndard de tota una població.
+STDEVA|valor1;[valor2];…|Desviació estàndard d'una mostra, amb text i valors lògics.
+STDEVPA|valor1;[valor2];…|Desviació estàndard d'una població, amb text i valors lògics.
+VAR|nombre1;[nombre2];…|Variància d'una mostra.
+VAR.S|nombre1;[nombre2];…|Variància d'una mostra.
+VAR.P|nombre1;[nombre2];…|Variància de tota una població.
+VARP|nombre1;[nombre2];…|Variància de tota una població.
+VARA|valor1;[valor2];…|Variància d'una mostra, amb text i valors lògics.
+VARPA|valor1;[valor2];…|Variància d'una població, amb text i valors lògics.
+AVEDEV|nombre1;[nombre2];…|Mitjana de les desviacions absolutes respecte de la mitjana.
+DEVSQ|nombre1;[nombre2];…|Suma dels quadrats de les desviacions.
+GEOMEAN|nombre1;[nombre2];…|Mitjana geomètrica.
+HARMEAN|nombre1;[nombre2];…|Mitjana harmònica.
+TRIMMEAN|matriu;percentatge|Mitjana que exclou els extrems.
+KURT|nombre1;[nombre2];…|Curtosi.
+SKEW|nombre1;[nombre2];…|Asimetria.
+LARGE|matriu;k|El k-è valor més gran.
+SMALL|matriu;k|El k-è valor més petit.
+RANK|nombre;ref;[ordre]|Posició del nombre a la llista.
+RANK.EQ|nombre;ref;[ordre]|Posició del nombre a la llista; els empats comparteixen la millor.
+RANK.AVG|nombre;ref;[ordre]|Posició del nombre a la llista; els empats reben la mitjana.
+PERCENTILE|matriu;k|El k-è percentil, entre 0 i 1.
+PERCENTILE.INC|matriu;k|El k-è percentil, entre 0 i 1 inclosos.
+PERCENTILE.EXC|matriu;k|El k-è percentil, entre 0 i 1 exclosos.
+QUARTILE|matriu;quartil|Quartil, de 0 a 4.
+QUARTILE.INC|matriu;quartil|Quartil, de 0 a 4.
+QUARTILE.EXC|matriu;quartil|Quartil, d'1 a 3, sense els extrems.
+PERCENTRANK|matriu;x;[xifres_significatives]|Posició relativa de x a la llista.
+PERCENTRANK.INC|matriu;x;[xifres_significatives]|Posició relativa de x a la llista, de 0 a 1.
+PERCENTRANK.EXC|matriu;x;[xifres_significatives]|Posició relativa de x a la llista, sense 0 ni 1.
+CORREL|matriu1;matriu2|Coeficient de correlació.
+PEARSON|matriu1;matriu2|Coeficient de correlació de Pearson.
+RSQ|y_coneguts;x_coneguts|Quadrat del coeficient de correlació.
+SLOPE|y_coneguts;x_coneguts|Pendent de la recta de regressió.
+INTERCEPT|y_coneguts;x_coneguts|Ordenada a l'origen de la recta de regressió.
+STEYX|y_coneguts;x_coneguts|Error estàndard de la regressió.
+COVAR|matriu1;matriu2|Covariància de la població.
+COVARIANCE.P|matriu1;matriu2|Covariància de la població.
+COVARIANCE.S|matriu1;matriu2|Covariància d'una mostra.
+FORECAST|x;y_coneguts;x_coneguts|Valor de la recta de regressió en x.
+FORECAST.LINEAR|x;y_coneguts;x_coneguts|Valor de la recta de regressió en x.
+TREND|y_coneguts;[x_coneguts];[x_nous];[constant]|Valors al llarg de la recta de regressió.
+FREQUENCY|dades;classes|Quants valors cauen en cada interval.
+STANDARDIZE|x;mitjana;desv_estàndard|Valor normalitzat.
+NORM.DIST|x;mitjana;desv_estàndard;acumulada|Distribució normal.
+NORM.S.DIST|z;acumulada|Distribució normal estàndard.
+NORM.INV|probabilitat;mitjana;desv_estàndard|Inversa de la distribució normal.
+NORM.S.INV|probabilitat|Inversa de la distribució normal estàndard.
+NORMDIST|x;mitjana;desv_estàndard;acumulada|Distribució normal.
+NORMSDIST|z|Distribució normal estàndard acumulada.
+NORMINV|probabilitat;mitjana;desv_estàndard|Inversa de la distribució normal.
+NORMSINV|probabilitat|Inversa de la distribució normal estàndard.
+BINOM.DIST|núm_èxits;assajos;probabilitat_èxit;acumulada|Distribució binomial.
+BINOMDIST|núm_èxits;assajos;probabilitat_èxit;acumulada|Distribució binomial.
+POISSON.DIST|x;mitjana;acumulada|Distribució de Poisson.
+POISSON|x;mitjana;acumulada|Distribució de Poisson.
+EXPON.DIST|x;funció;acumulada|Distribució exponencial.
+EXPONDIST|x;funció;acumulada|Distribució exponencial.
+CONFIDENCE.NORM|alfa;desv_estàndard;mida_mostra|Marge de l'interval de confiança de la mitjana.
+CONFIDENCE|alfa;desv_estàndard;mida_mostra|Marge de l'interval de confiança de la mitjana.
+VLOOKUP|valor_cercat;matriu_taula;índex_columna;[cerca_aproximada]|Cerca a la primera columna i retorna el valor de la mateixa fila (FALS: coincidència exacta).
+HLOOKUP|valor_cercat;matriu_taula;índex_fila;[cerca_aproximada]|Cerca a la primera fila i retorna el valor de la mateixa columna (FALS: coincidència exacta).
+XLOOKUP|valor_cercat;matriu_cerca;matriu_retornada;[si_no_es_troba];[mode_coincidència];[mode_cerca]|Cerca en un interval i retorna l'element corresponent d'un altre.
+LOOKUP|valor_cercat;vector_cerca;[vector_resultat]|Cerca en una llista ordenada.
+MATCH|valor_cercat;matriu_cerca;[tipus_coincidència]|Posició del valor a la llista (0: coincidència exacta).
+XMATCH|valor_cercat;matriu_cerca;[mode_coincidència];[mode_cerca]|Posició del valor a la llista.
+INDEX|matriu;núm_fila;[núm_columna];[núm_àrea]|Valor a la fila i la columna indicades.
+OFFSET|referència;files;columnes;[alçada];[amplada]|Referència desplaçada respecte d'una altra.
+INDIRECT|text_ref;[a1]|Referència escrita com a text.
+CHOOSE|índex;valor1;[valor2];…|Tria un valor de la llista.
+ROW|[referència]|Número de fila.
+ROWS|matriu|Nombre de files.
+COLUMN|[referència]|Número de columna.
+COLUMNS|matriu|Nombre de columnes.
+ADDRESS|núm_fila;núm_columna;[tipus_ref];[a1];[full]|Referència com a text.
+AREAS|referència|Nombre d'àrees de la referència.
+HYPERLINK|adreça;[text_mostrat]|Enllaç a una adreça.
+FORMULATEXT|referència|La fórmula de la cel·la, com a text.
+TRANSPOSE|matriu|Intercanvia files i columnes.
+FILTER|matriu;inclou;[si_és_buit]|Les files que compleixen la condició.
+SORT|matriu;[índex_ordre];[sentit_ordre];[per_columna]|Ordena una matriu.
+SORTBY|matriu;matriu_ordre1;[sentit_ordre1];…|Ordena una matriu pels valors d'una altra.
+UNIQUE|matriu;[per_columna];[només_una_vegada]|Els valors sense repeticions.
+SEQUENCE|files;[columnes];[inici];[pas]|Llista de nombres consecutius.
+VSTACK|matriu1;[matriu2];…|Apila les matrius l'una sota l'altra.
+HSTACK|matriu1;[matriu2];…|Posa les matrius l'una al costat de l'altra.
+TOCOL|matriu;[ignora];[per_columna]|Converteix la matriu en una sola columna.
+TOROW|matriu;[ignora];[per_columna]|Converteix la matriu en una sola fila.
+TAKE|matriu;files;[columnes]|Les primeres (o les últimes) files i columnes.
+DROP|matriu;files;[columnes]|Treu les primeres (o les últimes) files i columnes.
+CHOOSECOLS|matriu;núm_columna1;[núm_columna2];…|Les columnes indicades.
+CHOOSEROWS|matriu;núm_fila1;[núm_fila2];…|Les files indicades.
+GETPIVOTDATA|camp_dades;taula_dinàmica;[camp1];[element1];…|Dada d'una taula dinàmica.
+LEFT|text;[núm_caràcters]|Els primers caràcters.
+RIGHT|text;[núm_caràcters]|Els últims caràcters.
+MID|text;posició_inicial;núm_caràcters|Els caràcters a partir d'una posició.
+LEN|text|Nombre de caràcters.
+FIND|text_cercat;dins_del_text;[posició_inicial]|Posició d'un text dins d'un altre (distingeix majúscules i minúscules).
+SEARCH|text_cercat;dins_del_text;[posició_inicial]|Posició d'un text dins d'un altre (admet * i ?).
+REPLACE|text_original;posició_inicial;núm_caràcters;text_nou|Reemplaça uns caràcters per uns altres.
+SUBSTITUTE|text;text_original;text_nou;[núm_ocurrència]|Reemplaça un text per un altre.
+UPPER|text|Ho converteix tot en majúscules.
+LOWER|text|Ho converteix tot en minúscules.
+PROPER|text|Posa en majúscula la primera lletra de cada paraula.
+TRIM|text|Treu els espais sobrants.
+CLEAN|text|Treu els caràcters que no s'imprimeixen.
+CONCATENATE|text1;[text2];…|Uneix diversos textos.
+CONCAT|text1;[text2];…|Uneix textos i intervals.
+TEXTJOIN|delimitador;ignora_buides;text1;[text2];…|Uneix textos amb un separador.
+TEXT|valor;format|Nombre com a text amb un format.
+VALUE|text|Text com a nombre.
+NUMBERVALUE|text;[separador_decimal];[separador_milers]|Text com a nombre, amb els separadors indicats.
+REPT|text;núm_vegades|Repeteix un text.
+CHAR|nombre|Caràcter amb aquest codi.
+CODE|text|Codi del primer caràcter.
+UNICHAR|nombre|Caràcter Unicode amb aquest número.
+UNICODE|text|Número Unicode del primer caràcter.
+EXACT|text1;text2|CERT si els textos són idèntics.
+FIXED|nombre;[decimals];[sense_separadors]|Nombre arrodonit i amb format, com a text.
+DOLLAR|nombre;[decimals]|Nombre com a text en format de moneda.
+T|valor|El text, o res si no és text.
+TEXTBEFORE|text;delimitador;[núm_ocurrència];[mode_coincidència];[accepta_final];[si_no_es_troba]|Text abans del delimitador.
+TEXTAFTER|text;delimitador;[núm_ocurrència];[mode_coincidència];[accepta_final];[si_no_es_troba]|Text després del delimitador.
+TEXTSPLIT|text;delimitador_columnes;[delimitador_files];[ignora_buides];[mode_coincidència];[omple_amb]|Divideix un text en diverses cel·les.
+VALUETOTEXT|valor;[format]|Valor com a text.
+DATE|any;mes;dia|Data a partir de l'any, el mes i el dia.
+DATEVALUE|text_data|Text com a data.
+DAY|data|Dia del mes.
+MONTH|data|Mes, d'1 a 12.
+YEAR|data|Any.
+DAYS|data_final;data_inicial|Dies entre dues dates.
+DAYS360|data_inicial;data_final;[mètode]|Dies entre dues dates, en un any de 360 dies.
+TODAY||La data d'avui.
+NOW||Data i hora actuals.
+TIME|hora;minut;segon|Hora a partir d'hores, minuts i segons.
+TIMEVALUE|text_hora|Text com a hora.
+HOUR|hora|Hora, de 0 a 23.
+MINUTE|hora|Minut, de 0 a 59.
+SECOND|hora|Segon, de 0 a 59.
+WEEKDAY|data;[tipus_retorn]|Dia de la setmana (1: diumenge = 1; 2: dilluns = 1).
+WEEKNUM|data;[tipus_retorn]|Número de la setmana de l'any.
+ISOWEEKNUM|data|Número de setmana ISO.
+EDATE|data_inicial;mesos|La mateixa data uns mesos després o abans.
+EOMONTH|data_inicial;mesos|Últim dia del mes, uns mesos després o abans.
+NETWORKDAYS|data_inicial;data_final;[festius]|Dies feiners entre dues dates.
+NETWORKDAYS.INTL|data_inicial;data_final;[cap_de_setmana];[festius]|Dies feiners, triant el cap de setmana.
+WORKDAY|data_inicial;dies;[festius]|Data després d'uns quants dies feiners.
+WORKDAY.INTL|data_inicial;dies;[cap_de_setmana];[festius]|Data després d'uns quants dies feiners, triant el cap de setmana.
+DATEDIF|data_inicial;data_final;unitat|Diferència entre dates en dies ("d"), mesos ("m") o anys ("y").
+YEARFRAC|data_inicial;data_final;[base_dies]|Fracció d'any entre dues dates.
+IF|condició;valor_si_cert;[valor_si_fals]|Un valor si es compleix la condició i un altre si no.
+IFS|condició1;valor_si_cert1;…|El valor de la primera condició que es compleix.
+IFERROR|valor;valor_si_error|Un altre valor si hi ha un error.
+IFNA|valor;valor_si_nd|Un altre valor si el resultat és #N/D.
+AND|valor_lògic1;[valor_lògic2];…|CERT si es compleixen totes.
+OR|valor_lògic1;[valor_lògic2];…|CERT si se'n compleix alguna.
+XOR|valor_lògic1;[valor_lògic2];…|CERT si se'n compleix un nombre senar.
+NOT|valor_lògic|El contrari.
+TRUE||El valor CERT.
+FALSE||El valor FALS.
+SWITCH|expressió;valor1;resultat1;…;[per_defecte]|El resultat del primer valor que coincideix.
+LET|nom1;valor1;…;càlcul|Posa noms a valors per fer-los servir en el càlcul.
+LAMBDA|[paràmetre1];…;càlcul|Una funció pròpia, amb els seus paràmetres i el que calcula.
+ISBLANK|valor|CERT si és buida.
+ISERROR|valor|CERT si és un error.
+ISERR|valor|CERT si és un error diferent de #N/D.
+ISNA|valor|CERT si és #N/D.
+ISNUMBER|valor|CERT si és un nombre.
+ISTEXT|valor|CERT si és text.
+ISNONTEXT|valor|CERT si no és text.
+ISLOGICAL|valor|CERT si és CERT o FALS.
+ISREF|valor|CERT si és una referència.
+ISFORMULA|referència|CERT si la cel·la conté una fórmula.
+ISEVEN|nombre|CERT si és parell.
+ISODD|nombre|CERT si és senar.
+NA||L'error #N/D.
+N|valor|El valor com a nombre.
+TYPE|valor|Tipus de valor: 1 nombre, 2 text, 4 lògic, 16 error, 64 matriu.
+ERROR.TYPE|valor_error|Número de l'error.
+CELL|tipus_informació;[referència]|Dada d'una cel·la: "row", "col", "address", "contents"…
+SHEET|[valor]|Número del full.
+SHEETS|[referència]|Nombre de fulls.
+PMT|taxa;núm_períodes;valor_actual;[valor_futur];[pagament_anticipat]|Quota d'un préstec.
+IPMT|taxa;període;núm_períodes;valor_actual;[valor_futur];[pagament_anticipat]|Part d'interessos d'una quota.
+PPMT|taxa;període;núm_períodes;valor_actual;[valor_futur];[pagament_anticipat]|Part de capital d'una quota.
+CUMIPMT|taxa;núm_períodes;valor_actual;període_inicial;període_final;pagament_anticipat|Interessos pagats entre dos períodes.
+CUMPRINC|taxa;núm_períodes;valor_actual;període_inicial;període_final;pagament_anticipat|Capital amortitzat entre dos períodes.
+ISPMT|taxa;període;núm_períodes;valor_actual|Interessos d'un període amb amortització constant del capital.
+FV|taxa;núm_períodes;pagament;[valor_actual];[pagament_anticipat]|Valor futur d'una inversió.
+PV|taxa;núm_períodes;pagament;[valor_futur];[pagament_anticipat]|Valor actual d'una inversió.
+NPER|taxa;pagament;valor_actual;[valor_futur];[pagament_anticipat]|Nombre de pagaments.
+RATE|núm_períodes;pagament;valor_actual;[valor_futur];[pagament_anticipat];[estimació]|Taxa d'interès per període.
+NPV|taxa;valor1;[valor2];…|Valor actual net d'una sèrie de pagaments periòdics.
+IRR|valors;[estimació]|Taxa interna de rendiment.
+MIRR|valors;taxa_finançament;taxa_reinversió|Taxa interna de rendiment modificada.
+XNPV|taxa;valors;dates|Valor actual net de pagaments en dates qualssevol.
+XIRR|valors;dates;[estimació]|Taxa interna de rendiment de pagaments en dates qualssevol.
+EFFECT|taxa_nominal;períodes_per_any|Taxa d'interès anual efectiva.
+NOMINAL|taxa_efectiva;períodes_per_any|Taxa d'interès anual nominal.
+PDURATION|taxa;valor_actual;valor_futur|Períodes necessaris per arribar a un valor.
+RRI|núm_períodes;valor_actual;valor_futur|Taxa d'interès equivalent al creixement d'una inversió.
+FVSCHEDULE|capital;taxes|Valor futur amb taxes d'interès variables.
+SLN|cost;valor_residual;vida_útil|Amortització lineal.
+SYD|cost;valor_residual;vida_útil;període|Amortització per la suma dels anys.
+DB|cost;valor_residual;vida_útil;període;[mesos]|Amortització decreixent de taxa fixa.
+DDB|cost;valor_residual;vida_útil;període;[factor]|Amortització decreixent de taxa doble.
+VDB|cost;valor_residual;vida_útil;període_inicial;període_final;[factor];[sense_canvi]|Amortització decreixent entre dos períodes.
+DSUM|base_de_dades;camp;criteris|Suma d'un camp a les files que compleixen els criteris.
+DCOUNT|base_de_dades;camp;criteris|Compta els nombres d'un camp a les files que compleixen els criteris.
+DCOUNTA|base_de_dades;camp;criteris|Compta les cel·les no buides a les files que compleixen els criteris.
+DAVERAGE|base_de_dades;camp;criteris|Mitjana d'un camp a les files que compleixen els criteris.
+DMAX|base_de_dades;camp;criteris|El valor més gran d'un camp a les files que compleixen els criteris.
+DMIN|base_de_dades;camp;criteris|El valor més petit d'un camp a les files que compleixen els criteris.
+DGET|base_de_dades;camp;criteris|L'únic valor d'un camp que compleix els criteris.
+CONVERT|nombre;de_unitat;a_unitat|Converteix entre unitats de mesura.
+DEC2BIN|nombre;[núm_xifres]|De decimal a binari.
+BIN2DEC|nombre|De binari a decimal.
+DEC2HEX|nombre;[núm_xifres]|De decimal a hexadecimal.
+HEX2DEC|nombre|D'hexadecimal a decimal.
+DEC2OCT|nombre;[núm_xifres]|De decimal a octal.
+OCT2DEC|nombre|D'octal a decimal.
+ACOTH|nombre|Cotangent hiperbòlica inversa.
+CSCH|nombre|Cosecant hiperbòlica.
+SECH|nombre|Secant hiperbòlica.
+ROUNDSIG|nombre;xifres|Arrodoneix a les xifres significatives indicades.
+SERIESSUM|x;n;m;coeficients|Suma d'una sèrie de potències.
+MDETERM|matriu|Determinant d'una matriu.
+MINVERSE|matriu|Inversa d'una matriu.
+MMULT|matriu1;matriu2|Producte de dues matrius.
+MUNIT|dimensió|Matriu identitat de la mida indicada.
+RAND.NV||Nombre a l'atzar entre 0 i 1 que no canvia en recalcular.
+RANDBETWEEN.NV|mínim;màxim|Enter a l'atzar entre dos nombres que no canvia en recalcular.
+RAWSUBTRACT|minuend;subtrahend1;[subtrahend2];…|Resta sense eliminar el soroll de l'arrodoniment.
+PERCENTOF|subconjunt;total|Quina part del total suma un subconjunt.
+COLOR|vermell;verd;blau;[alfa]|Número d'un color a partir dels seus components.
+BETA.DIST|x;alfa;beta;acumulada;[A];[B]|Distribució beta.
+BETA.INV|probabilitat;alfa;beta;[A];[B]|Inversa de la distribució beta acumulada.
+BETADIST|x;alfa;beta;[A];[B];[acumulada]|Distribució beta acumulada.
+BETAINV|probabilitat;alfa;beta;[A];[B]|Inversa de la distribució beta acumulada.
+BINOM.DIST.RANGE|assajos;probabilitat_èxit;núm_èxits;[núm_èxits2]|Probabilitat que els èxits caiguin en un interval.
+BINOM.INV|assajos;probabilitat_èxit;criteri|Nombre més petit d'èxits amb una probabilitat acumulada que arriba al criteri.
+CRITBINOM|assajos;probabilitat_èxit;criteri|Nombre més petit d'èxits amb una probabilitat acumulada que arriba al criteri.
+CHIDIST|x;graus_llibertat|Cua dreta de la distribució khi quadrat.
+CHIINV|probabilitat;graus_llibertat|Inversa de la cua dreta de la distribució khi quadrat.
+CHISQ.DIST|x;graus_llibertat;acumulada|Distribució khi quadrat.
+CHISQ.DIST.RT|x;graus_llibertat|Cua dreta de la distribució khi quadrat.
+CHISQ.INV|probabilitat;graus_llibertat|Inversa de la distribució khi quadrat.
+CHISQ.INV.RT|probabilitat;graus_llibertat|Inversa de la cua dreta de la distribució khi quadrat.
+CHISQ.TEST|interval_observat;interval_esperat|Prova d'independència khi quadrat.
+CHISQDIST|x;graus_llibertat;[acumulada]|Distribució khi quadrat.
+CHISQINV|probabilitat;graus_llibertat|Inversa de la distribució khi quadrat.
+CHITEST|interval_observat;interval_esperat|Prova d'independència khi quadrat.
+CONFIDENCE.T|alfa;desv_estàndard;mida_mostra|Interval de confiança de la mitjana amb la distribució t.
+F.DIST|x;graus_llibertat1;graus_llibertat2;[acumulada]|Distribució F.
+F.DIST.RT|x;graus_llibertat1;graus_llibertat2|Cua dreta de la distribució F.
+F.INV|probabilitat;graus_llibertat1;graus_llibertat2|Inversa de la distribució F.
+F.INV.RT|probabilitat;graus_llibertat1;graus_llibertat2|Inversa de la cua dreta de la distribució F.
+F.TEST|matriu1;matriu2|Probabilitat que dues mostres tinguin la mateixa variància.
+FDIST|x;graus_llibertat1;graus_llibertat2|Cua dreta de la distribució F.
+FINV|probabilitat;graus_llibertat1;graus_llibertat2|Inversa de la cua dreta de la distribució F.
+FTEST|matriu1;matriu2|Probabilitat que dues mostres tinguin la mateixa variància.
+FISHER|x|Transformació de Fisher.
+FISHERINV|y|Inversa de la transformació de Fisher.
+FORECAST.ETS|data_objectiu;valors;línia_temporal;[estacionalitat];[completa_dades];[agregació]|Valor futur per suavització exponencial, amb tendència i estacions.
+FORECAST.ETS.CONFINT|data_objectiu;valors;línia_temporal;[nivell_confiança];[estacionalitat];[completa_dades];[agregació]|Marge de confiança d'un valor futur per suavització exponencial.
+FORECAST.ETS.SEASONALITY|valors;línia_temporal;[completa_dades];[agregació]|Longitud del patró que es repeteix a les dades.
+FORECAST.ETS.STAT|valors;línia_temporal;tipus_estadística;[estacionalitat];[completa_dades];[agregació]|Constants i errors de la suavització exponencial.
+FORECAST.ETS.MULT|data_objectiu;valors;línia_temporal;[estacionalitat];[completa_dades];[agregació]|Com PRONOSTIC.ETS.AFEGEIX, amb estacions que multipliquen en comptes de sumar.
+FORECAST.ETS.PI.MULT|data_objectiu;valors;línia_temporal;[nivell_confiança];[estacionalitat];[completa_dades];[agregació]|Marge de confiança amb estacions que multipliquen.
+FORECAST.ETS.STAT.MULT|valors;línia_temporal;tipus_estadística;[estacionalitat];[completa_dades];[agregació]|Constants i errors amb estacions que multipliquen.
+FOURIER|matriu;agrupada_per_columnes;[inversa];[polar];[magnitud_mín]|Transformada discreta de Fourier.
+GAMMA|nombre|Funció gamma.
+GAMMA.DIST|x;alfa;beta;acumulada|Distribució gamma.
+GAMMA.INV|probabilitat;alfa;beta|Inversa de la distribució gamma acumulada.
+GAMMADIST|x;alfa;beta;[acumulada]|Distribució gamma.
+GAMMAINV|probabilitat;alfa;beta|Inversa de la distribució gamma acumulada.
+GAMMALN|x|Logaritme natural de la funció gamma.
+GAMMALN.PRECISE|x|Logaritme natural de la funció gamma.
+GAUSS|z|Probabilitat d'estar entre la mitjana i z desviacions.
+GROWTH|y_coneguts;[x_coneguts];[x_nous];[constant]|Valors al llarg d'una tendència exponencial.
+HYPGEOM.DIST|èxits_mostra;mida_mostra;èxits_població;mida_població;acumulada|Distribució hipergeomètrica.
+HYPGEOMDIST|èxits_mostra;mida_mostra;èxits_població;mida_població;[acumulada]|Distribució hipergeomètrica.
+LINEST|y_coneguts;[x_coneguts];[constant];[estadístiques]|Recta o pla que s'ajusta millor a les dades.
+LOGEST|y_coneguts;[x_coneguts];[constant];[estadístiques]|Corba exponencial que s'ajusta millor a les dades.
+LOGINV|probabilitat;[mitjana];[desv_estàndard]|Inversa de la distribució lognormal.
+LOGNORM.DIST|x;mitjana;desv_estàndard;acumulada|Distribució lognormal.
+LOGNORM.INV|probabilitat;mitjana;desv_estàndard|Inversa de la distribució lognormal.
+LOGNORMDIST|x;[mitjana];[desv_estàndard];[acumulada]|Distribució lognormal acumulada.
+NEGBINOM.DIST|núm_fracassos;núm_èxits;probabilitat_èxit;acumulada|Distribució binomial negativa.
+NEGBINOMDIST|núm_fracassos;núm_èxits;probabilitat_èxit|Distribució binomial negativa.
+PHI|x|Densitat de la distribució normal estàndard.
+PROB|interval_x;interval_probabilitats;límit_inferior;[límit_superior]|Probabilitat que un valor sigui entre dos límits.
+SKEW.P|nombre1;[nombre2];…|Asimetria de tota la població.
+T.DIST|x;graus_llibertat;acumulada|Distribució t de Student.
+T.DIST.2T|x;graus_llibertat|Les dues cues de la distribució t de Student.
+T.DIST.RT|x;graus_llibertat|Cua dreta de la distribució t de Student.
+T.INV|probabilitat;graus_llibertat|Inversa de la distribució t de Student.
+T.INV.2T|probabilitat;graus_llibertat|Inversa de les dues cues de la distribució t de Student.
+T.TEST|matriu1;matriu2;cues;tipus|Probabilitat que dues mostres tinguin la mateixa mitjana.
+TDIST|x;graus_llibertat;cues|Una o dues cues de la distribució t de Student.
+TINV|probabilitat;graus_llibertat|Inversa de les dues cues de la distribució t de Student.
+TTEST|matriu1;matriu2;cues;tipus|Probabilitat que dues mostres tinguin la mateixa mitjana.
+WEIBULL|x;alfa;beta;acumulada|Distribució de Weibull.
+WEIBULL.DIST|x;alfa;beta;acumulada|Distribució de Weibull.
+Z.TEST|matriu;x;[sigma]|Probabilitat d'una mitjana més gran que la de la mostra.
+ZTEST|matriu;x;[sigma]|Probabilitat d'una mitjana més gran que la de la mostra.
+EXPAND|matriu;[files];[columnes];[omple_amb]|Amplia una matriu fins a la mida indicada.
+WRAPCOLS|vector;núm_per_grup;[omple_amb]|Reparteix una fila o columna en diverses columnes.
+WRAPROWS|vector;núm_per_grup;[omple_amb]|Reparteix una fila o columna en diverses files.
+TRIMRANGE|interval;[retalla_files];[retalla_columnes]|Treu les files i columnes buides de les vores.
+ASC|text|Converteix els caràcters asiàtics d'amplada completa en mitja amplada.
+JIS|text|Converteix els caràcters en asiàtics d'amplada completa.
+ARRAYTOTEXT|matriu;[format]|Els valors d'una matriu en un sol text.
+BAHTTEXT|nombre|Un import en bahts escrit en tailandès.
+ENCODEURL|text|Text a punt per a una adreça web.
+FINDB|text_cercat;dins_del_text;[posició_inicial]|Com TROBA, comptant els caràcters asiàtics com a dos.
+SEARCHB|text_cercat;dins_del_text;[posició_inicial]|Com CERCA, comptant els caràcters asiàtics com a dos.
+LEFTB|text;[núm_bytes]|Com ESQUERRA, comptant els caràcters asiàtics com a dos.
+RIGHTB|text;[núm_bytes]|Com DRETA, comptant els caràcters asiàtics com a dos.
+MIDB|text;posició_inicial;núm_bytes|Com MIG, comptant els caràcters asiàtics com a dos.
+LENB|text|Com LONG, comptant els caràcters asiàtics com a dos.
+REPLACEB|text_original;posició_inicial;núm_bytes;text_nou|Com REEMPLAÇA, comptant els caràcters asiàtics com a dos.
+REGEX|text;expressió;[reemplaçament];[opcions_o_ocurrència]|Cerca o reemplaça amb una expressió regular.
+REGEXTEST|text;patró;[ignora_majúscules]|Si el text conté una expressió regular.
+REGEXEXTRACT|text;patró;[mode_retorn];[ignora_majúscules]|El que coincideix amb una expressió regular.
+REGEXREPLACE|text;patró;reemplaçament;[ocurrència];[ignora_majúscules]|Reemplaça el que coincideix amb una expressió regular.
+ROT13|text|Desplaça cada lletra tretze posicions.
+DAYSINMONTH|data|Dies del mes d'una data.
+DAYSINYEAR|data|Dies de l'any d'una data.
+EASTERSUNDAY|any|Data del diumenge de Pasqua.
+ISLEAPYEAR|data|1 si l'any de la data és de traspàs, 0 si no.
+MONTHS|data_inicial;data_final;tipus|Mesos entre dues dates.
+WEEKS|data_inicial;data_final;tipus|Setmanes entre dues dates.
+YEARS|data_inicial;data_final;tipus|Anys entre dues dates.
+WEEKSINYEAR|data|Setmanes de l'any d'una data.
+MAP|matriu1;[matriu2];…;funció|Aplica una funció a cada valor.
+REDUCE|valor_inicial;matriu;funció|Redueix una matriu a un valor, acumulant amb una funció.
+SCAN|valor_inicial;matriu;funció|Com REDUCE, amb cada valor intermedi.
+BYROW|matriu;funció|Aplica una funció a cada fila.
+BYCOL|matriu;funció|Aplica una funció a cada columna.
+MAKEARRAY|files;columnes;funció|Matriu calculada amb una funció de la fila i la columna.
+ISOMITTED|argument|Si s'ha omès un argument opcional de LAMBDA.
+ERRORTYPE|referència|Número intern de l'error d'una cel·la.
+INFO|tipus_informació|Informació del programa i del sistema.
+WEBSERVICE|url|Dades d'una adreça web.
+FILTERXML|xml;xpath|Dades d'un text XML.
+ACCRINT|emissió;primer_interès;liquidació;taxa;valor_nominal;freqüència;[base_dies];[mètode_càlcul]|Interessos acumulats d'un títol amb pagaments periòdics.
+ACCRINTM|emissió;liquidació;taxa;[valor_nominal];[base_dies]|Interessos acumulats d'un títol que paga al venciment.
+AMORDEGRC|cost;data_compra;primer_període;valor_residual;període;taxa;[base_dies]|Amortització decreixent del sistema francès.
+AMORLINC|cost;data_compra;primer_període;valor_residual;període;taxa;[base_dies]|Amortització lineal del sistema francès.
+COUPDAYBS|liquidació;venciment;freqüència;[base_dies]|Dies del període del cupó abans de la liquidació.
+COUPDAYS|liquidació;venciment;freqüència;[base_dies]|Dies del període del cupó que conté la liquidació.
+COUPDAYSNC|liquidació;venciment;freqüència;[base_dies]|Dies des de la liquidació fins al cupó següent.
+COUPNCD|liquidació;venciment;freqüència;[base_dies]|Data del cupó següent a la liquidació.
+COUPNUM|liquidació;venciment;freqüència;[base_dies]|Cupons que queden per pagar.
+COUPPCD|liquidació;venciment;freqüència;[base_dies]|Data del cupó anterior a la liquidació.
+DISC|liquidació;venciment;preu;reemborsament;[base_dies]|Taxa de descompte d'un títol.
+DOLLARDE|preu_fracció;fracció|Preu en fraccions, en decimal.
+DOLLARFR|preu_decimal;fracció|Preu decimal, en fraccions.
+DURATION|liquidació;venciment;cupó;rendiment;freqüència;[base_dies]|Durada de Macaulay d'un bo, en anys.
+MDURATION|liquidació;venciment;cupó;rendiment;freqüència;[base_dies]|Durada modificada d'un bo.
+INTRATE|liquidació;venciment;inversió;reemborsament;[base_dies]|Taxa d'interès d'un títol totalment invertit.
+ODDFPRICE|liquidació;venciment;emissió;primer_cupó;taxa;rendiment;reemborsament;freqüència;[base_dies]|Preu d'un bo amb el primer període irregular.
+ODDFYIELD|liquidació;venciment;emissió;primer_cupó;taxa;preu;reemborsament;freqüència;[base_dies]|Rendiment d'un bo amb el primer període irregular.
+ODDLPRICE|liquidació;venciment;últim_interès;taxa;rendiment;reemborsament;freqüència;[base_dies]|Preu d'un bo amb l'últim període irregular.
+ODDLYIELD|liquidació;venciment;últim_interès;taxa;preu;reemborsament;freqüència;[base_dies]|Rendiment d'un bo amb l'últim període irregular.
+PRICE|liquidació;venciment;taxa;rendiment;reemborsament;freqüència;[base_dies]|Preu d'un bo per cada 100 de valor nominal.
+PRICEDISC|liquidació;venciment;descompte;reemborsament;[base_dies]|Preu d'un títol amb descompte.
+PRICEMAT|liquidació;venciment;emissió;taxa;rendiment;[base_dies]|Preu d'un títol que paga els interessos al venciment.
+RECEIVED|liquidació;venciment;inversió;descompte;[base_dies]|El que paga al venciment un títol totalment invertit.
+TBILLEQ|liquidació;venciment;descompte|Rendiment d'una lletra del Tresor com si fos un bo.
+TBILLPRICE|liquidació;venciment;descompte|Preu d'una lletra del Tresor.
+TBILLYIELD|liquidació;venciment;preu|Rendiment d'una lletra del Tresor.
+YIELD|liquidació;venciment;taxa;preu;reemborsament;freqüència;[base_dies]|Rendiment d'un bo amb pagaments periòdics.
+YIELDDISC|liquidació;venciment;preu;reemborsament;[base_dies]|Rendiment anual d'un títol amb descompte.
+YIELDMAT|liquidació;venciment;emissió;taxa;preu;[base_dies]|Rendiment anual d'un títol que paga els interessos al venciment.
+DPRODUCT|base_de_dades;camp;criteris|Multiplica els valors de les files que compleixen els criteris.
+DSTDEV|base_de_dades;camp;criteris|Desviació estàndard d'una mostra de les files que compleixen els criteris.
+DSTDEVP|base_de_dades;camp;criteris|Desviació estàndard de totes les files que compleixen els criteris.
+DVAR|base_de_dades;camp;criteris|Variància d'una mostra de les files que compleixen els criteris.
+DVARP|base_de_dades;camp;criteris|Variància de totes les files que compleixen els criteris.
+BESSELI|x;n|Funció de Bessel modificada In(x).
+BESSELJ|x;n|Funció de Bessel Jn(x).
+BESSELK|x;n|Funció de Bessel modificada Kn(x).
+BESSELY|x;n|Funció de Bessel Yn(x).
+BIN2HEX|nombre;[núm_xifres]|De binari a hexadecimal.
+BIN2OCT|nombre;[núm_xifres]|De binari a octal.
+HEX2BIN|nombre;[núm_xifres]|D'hexadecimal a binari.
+HEX2OCT|nombre;[núm_xifres]|D'hexadecimal a octal.
+OCT2BIN|nombre;[núm_xifres]|D'octal a binari.
+OCT2HEX|nombre;[núm_xifres]|D'octal a hexadecimal.
+BITAND|nombre1;nombre2|I bit a bit.
+BITOR|nombre1;nombre2|O bit a bit.
+BITXOR|nombre1;nombre2|O exclusiu bit a bit.
+BITLSHIFT|nombre;desplaçament|Desplaça els bits a l'esquerra.
+BITRSHIFT|nombre;desplaçament|Desplaça els bits a la dreta.
+COMPLEX|part_real;part_imaginària;[sufix]|Nombre complex a partir de les seves dues parts.
+DELTA|nombre1;[nombre2]|1 si els dos nombres són iguals, 0 si no.
+GESTEP|nombre;[pas]|1 si el nombre arriba al llindar, 0 si no.
+ERF|límit_inferior;[límit_superior]|Funció d'error entre dos límits.
+ERF.PRECISE|x|Funció d'error entre zero i el límit.
+ERFC|x|Funció d'error complementària.
+ERFC.PRECISE|x|Funció d'error complementària.
+EUROCONVERT|nombre;moneda_origen;moneda_destinació;[precisió_total];[precisió_triangulació]|Converteix entre l'euro i les monedes que va substituir.
+IMABS|núm_complex|Valor absolut d'un nombre complex.
+IMAGINARY|núm_complex|Part imaginària d'un nombre complex.
+IMARGUMENT|núm_complex|Angle d'un nombre complex, en radiants.
+IMCONJUGATE|núm_complex|Conjugat d'un nombre complex.
+IMCOS|núm_complex|Cosinus d'un nombre complex.
+IMCOSH|núm_complex|Cosinus hiperbòlic d'un nombre complex.
+IMCOT|núm_complex|Cotangent d'un nombre complex.
+IMCSC|núm_complex|Cosecant d'un nombre complex.
+IMCSCH|núm_complex|Cosecant hiperbòlica d'un nombre complex.
+IMDIV|núm_complex1;núm_complex2|Quocient de dos nombres complexos.
+IMEXP|núm_complex|e elevat a un nombre complex.
+IMLN|núm_complex|Logaritme natural d'un nombre complex.
+IMLOG10|núm_complex|Logaritme en base 10 d'un nombre complex.
+IMLOG2|núm_complex|Logaritme en base 2 d'un nombre complex.
+IMPOWER|núm_complex;nombre|Un nombre complex elevat a un de real.
+IMPRODUCT|núm_complex1;[núm_complex2];…|Producte de nombres complexos.
+IMREAL|núm_complex|Part real d'un nombre complex.
+IMSEC|núm_complex|Secant d'un nombre complex.
+IMSECH|núm_complex|Secant hiperbòlica d'un nombre complex.
+IMSIN|núm_complex|Sinus d'un nombre complex.
+IMSINH|núm_complex|Sinus hiperbòlic d'un nombre complex.
+IMSQRT|núm_complex|Arrel quadrada d'un nombre complex.
+IMSUB|núm_complex1;núm_complex2|Diferència de dos nombres complexos.
+IMSUM|núm_complex1;[núm_complex2];…|Suma de nombres complexos.
+IMTAN|núm_complex|Tangent d'un nombre complex.

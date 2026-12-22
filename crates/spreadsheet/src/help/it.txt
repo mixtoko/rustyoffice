@@ -1,0 +1,526 @@
+# Italian arguments and help of the functions: ENGLISH|arguments|help, in the order of en.txt.
+SUM|numero1;[numero2];…|Somma tutti i numeri.
+SUMIF|intervallo;criterio;[int_somma]|Somma le celle che soddisfano un criterio.
+SUMIFS|int_somma;int_criteri1;criterio1;…|Somma le celle che soddisfano tutti i criteri.
+SUMPRODUCT|matrice1;[matrice2];…|Moltiplica le matrici elemento per elemento e somma i prodotti.
+SUMSQ|numero1;[numero2];…|Somma i quadrati degli argomenti.
+SUMX2MY2|matrice_x;matrice_y|Somma le differenze dei quadrati.
+SUMX2PY2|matrice_x;matrice_y|Somma le somme dei quadrati.
+SUMXMY2|matrice_x;matrice_y|Somma i quadrati delle differenze.
+PRODUCT|numero1;[numero2];…|Moltiplica tutti i numeri.
+ROUND|numero;num_decimali|Arrotonda al numero di decimali indicato.
+ROUNDUP|numero;num_decimali|Arrotonda allontanandosi da zero.
+ROUNDDOWN|numero;num_decimali|Arrotonda verso lo zero.
+MROUND|numero;multiplo|Arrotonda al multiplo più vicino.
+CEILING|numero;multiplo|Arrotonda per eccesso al multiplo indicato.
+FLOOR|numero;multiplo|Arrotonda per difetto al multiplo indicato.
+CEILING.MATH|numero;[multiplo];[modo]|Arrotonda per eccesso al multiplo più vicino.
+FLOOR.MATH|numero;[multiplo];[modo]|Arrotonda per difetto al multiplo più vicino.
+CEILING.PRECISE|numero;[multiplo]|Arrotonda per eccesso, qualunque sia il segno.
+FLOOR.PRECISE|numero;[multiplo]|Arrotonda per difetto, qualunque sia il segno.
+ISO.CEILING|numero;[multiplo]|Arrotonda per eccesso, qualunque sia il segno.
+INT|numero|Arrotonda per difetto all'intero.
+TRUNC|numero;[num_decimali]|Toglie i decimali in eccesso senza arrotondare.
+EVEN|numero|Arrotonda per eccesso al pari più vicino.
+ODD|numero|Arrotonda per eccesso al dispari più vicino.
+MOD|numero;divisore|Resto della divisione, con il segno del divisore.
+QUOTIENT|numeratore;denominatore|Parte intera della divisione.
+POWER|numero;potenza|Eleva un numero a una potenza.
+SQRT|numero|Radice quadrata.
+SQRTPI|numero|Radice quadrata del numero moltiplicato per pi greco.
+EXP|numero|e elevato al numero.
+LN|numero|Logaritmo naturale.
+LOG|numero;[base]|Logaritmo nella base indicata (10 se omessa).
+LOG10|numero|Logaritmo in base 10.
+PI||Il numero pi greco.
+ABS|numero|Valore assoluto.
+SIGN|numero|1 se positivo, -1 se negativo, 0 se zero.
+FACT|numero|Fattoriale.
+FACTDOUBLE|numero|Fattoriale doppio.
+COMBIN|numero;num_scelti|Combinazioni senza ripetizione.
+COMBINA|numero;num_scelti|Combinazioni con ripetizione.
+PERMUT|numero;num_scelti|Permutazioni senza ripetizione.
+PERMUTATIONA|numero;num_scelti|Permutazioni con ripetizione.
+MULTINOMIAL|numero1;[numero2];…|Fattoriale della somma diviso per il prodotto dei fattoriali.
+GCD|numero1;[numero2];…|Massimo comune divisore.
+LCM|numero1;[numero2];…|Minimo comune multiplo.
+RAND||Numero casuale tra 0 e 1.
+RANDBETWEEN|minimo;massimo|Intero casuale tra due numeri.
+RANDARRAY|[righe];[colonne];[min];[max];[intero]|Matrice di numeri casuali.
+SIN|numero|Seno di un angolo in radianti.
+COS|numero|Coseno di un angolo in radianti.
+TAN|numero|Tangente di un angolo in radianti.
+ASIN|numero|Arcoseno, in radianti.
+ACOS|numero|Arcocoseno, in radianti.
+ATAN|numero|Arcotangente, in radianti.
+ATAN2|coord_x;coord_y|Arcotangente delle coordinate, in radianti.
+SINH|numero|Seno iperbolico.
+COSH|numero|Coseno iperbolico.
+TANH|numero|Tangente iperbolica.
+ASINH|numero|Seno iperbolico inverso.
+ACOSH|numero|Coseno iperbolico inverso.
+ATANH|numero|Tangente iperbolica inversa.
+COT|numero|Cotangente.
+COTH|numero|Cotangente iperbolica.
+ACOT|numero|Arcocotangente, in radianti.
+CSC|numero|Cosecante.
+SEC|numero|Secante.
+RADIANS|angolo|Converte i gradi in radianti.
+DEGREES|angolo|Converte i radianti in gradi.
+ROMAN|numero;[forma]|Numero in cifre romane.
+ARABIC|testo|Converte un numero romano in cifre arabe.
+BASE|numero;base;[lunghezza_min]|Numero scritto in un'altra base.
+DECIMAL|testo;base|Numero scritto in un'altra base, convertito in decimale.
+SUBTOTAL|num_funzione;rif1;[rif2];…|Subtotale che ignora gli altri subtotali e le righe filtrate.
+AGGREGATE|num_funzione;opzioni;rif1;[rif2];…|Come SUBTOTALE, ma può ignorare gli errori e le righe nascoste.
+AVERAGE|numero1;[numero2];…|Media aritmetica.
+AVERAGEA|valore1;[valore2];…|Media che conta il testo come 0 e VERO come 1.
+AVERAGEIF|intervallo;criterio;[int_media]|Media delle celle che soddisfano un criterio.
+AVERAGEIFS|int_media;int_criteri1;criterio1;…|Media delle celle che soddisfano tutti i criteri.
+COUNT|valore1;[valore2];…|Conta i numeri.
+COUNTA|valore1;[valore2];…|Conta le celle non vuote.
+COUNTBLANK|intervallo|Conta le celle vuote.
+COUNTIF|intervallo;criterio|Conta le celle che soddisfano un criterio.
+COUNTIFS|int_criteri1;criterio1;…|Conta le celle che soddisfano tutti i criteri.
+MAX|numero1;[numero2];…|Il più grande dei numeri.
+MIN|numero1;[numero2];…|Il più piccolo dei numeri.
+MAXA|valore1;[valore2];…|Il più grande, contando il testo come 0 e VERO come 1.
+MINA|valore1;[valore2];…|Il più piccolo, contando il testo come 0 e VERO come 1.
+MAXIFS|int_max;int_criteri1;criterio1;…|Il valore più grande tra le celle che soddisfano tutti i criteri.
+MINIFS|int_min;int_criteri1;criterio1;…|Il valore più piccolo tra le celle che soddisfano tutti i criteri.
+MEDIAN|numero1;[numero2];…|Il valore centrale.
+MODE|numero1;[numero2];…|Il valore più frequente.
+MODE.SNGL|numero1;[numero2];…|Il valore più frequente.
+MODE.MULT|numero1;[numero2];…|I valori più frequenti, in una colonna.
+STDEV|numero1;[numero2];…|Deviazione standard di un campione.
+STDEV.S|numero1;[numero2];…|Deviazione standard di un campione.
+STDEV.P|numero1;[numero2];…|Deviazione standard di un'intera popolazione.
+STDEVP|numero1;[numero2];…|Deviazione standard di un'intera popolazione.
+STDEVA|valore1;[valore2];…|Deviazione standard di un campione, inclusi testo e valori logici.
+STDEVPA|valore1;[valore2];…|Deviazione standard di una popolazione, inclusi testo e valori logici.
+VAR|numero1;[numero2];…|Varianza di un campione.
+VAR.S|numero1;[numero2];…|Varianza di un campione.
+VAR.P|numero1;[numero2];…|Varianza di un'intera popolazione.
+VARP|numero1;[numero2];…|Varianza di un'intera popolazione.
+VARA|valore1;[valore2];…|Varianza di un campione, inclusi testo e valori logici.
+VARPA|valore1;[valore2];…|Varianza di una popolazione, inclusi testo e valori logici.
+AVEDEV|numero1;[numero2];…|Media degli scarti assoluti dalla media.
+DEVSQ|numero1;[numero2];…|Somma dei quadrati degli scarti.
+GEOMEAN|numero1;[numero2];…|Media geometrica.
+HARMEAN|numero1;[numero2];…|Media armonica.
+TRIMMEAN|matrice;percentuale|Media che esclude gli estremi.
+KURT|numero1;[numero2];…|Curtosi.
+SKEW|numero1;[numero2];…|Asimmetria.
+LARGE|matrice;k|Il k-esimo valore più grande.
+SMALL|matrice;k|Il k-esimo valore più piccolo.
+RANK|numero;rif;[ordine]|Posizione del numero nella lista.
+RANK.EQ|numero;rif;[ordine]|Posizione del numero nella lista; i valori pari condividono la migliore.
+RANK.AVG|numero;rif;[ordine]|Posizione del numero nella lista; i valori pari ricevono quella media.
+PERCENTILE|matrice;k|Il k-esimo percentile, tra 0 e 1.
+PERCENTILE.INC|matrice;k|Il k-esimo percentile, tra 0 e 1 inclusi.
+PERCENTILE.EXC|matrice;k|Il k-esimo percentile, tra 0 e 1 esclusi.
+QUARTILE|matrice;quartile|Quartile, da 0 a 4.
+QUARTILE.INC|matrice;quartile|Quartile, da 0 a 4.
+QUARTILE.EXC|matrice;quartile|Quartile, da 1 a 3, esclusi gli estremi.
+PERCENTRANK|matrice;x;[cifre_significative]|Posizione relativa di x nella lista.
+PERCENTRANK.INC|matrice;x;[cifre_significative]|Posizione relativa di x nella lista, da 0 a 1.
+PERCENTRANK.EXC|matrice;x;[cifre_significative]|Posizione relativa di x nella lista, esclusi 0 e 1.
+CORREL|matrice1;matrice2|Coefficiente di correlazione.
+PEARSON|matrice1;matrice2|Coefficiente di correlazione di Pearson.
+RSQ|y_note;x_note|Quadrato del coefficiente di correlazione.
+SLOPE|y_note;x_note|Pendenza della retta di regressione.
+INTERCEPT|y_note;x_note|Intercetta della retta di regressione.
+STEYX|y_note;x_note|Errore standard della regressione.
+COVAR|matrice1;matrice2|Covarianza della popolazione.
+COVARIANCE.P|matrice1;matrice2|Covarianza della popolazione.
+COVARIANCE.S|matrice1;matrice2|Covarianza di un campione.
+FORECAST|x;y_note;x_note|Valore della retta di regressione in x.
+FORECAST.LINEAR|x;y_note;x_note|Valore della retta di regressione in x.
+TREND|y_note;[x_note];[nuove_x];[costante]|Valori lungo la retta di regressione.
+FREQUENCY|dati;classi|Quanti valori cadono in ogni intervallo.
+STANDARDIZE|x;media;dev_standard|Valore standardizzato.
+NORM.DIST|x;media;dev_standard;cumulativa|Distribuzione normale.
+NORM.S.DIST|z;cumulativa|Distribuzione normale standard.
+NORM.INV|probabilità;media;dev_standard|Inversa della distribuzione normale.
+NORM.S.INV|probabilità|Inversa della distribuzione normale standard.
+NORMDIST|x;media;dev_standard;cumulativa|Distribuzione normale.
+NORMSDIST|z|Distribuzione normale standard cumulativa.
+NORMINV|probabilità;media;dev_standard|Inversa della distribuzione normale.
+NORMSINV|probabilità|Inversa della distribuzione normale standard.
+BINOM.DIST|num_successi;prove;probabilità_successo;cumulativa|Distribuzione binomiale.
+BINOMDIST|num_successi;prove;probabilità_successo;cumulativa|Distribuzione binomiale.
+POISSON.DIST|x;media;cumulativa|Distribuzione di Poisson.
+POISSON|x;media;cumulativa|Distribuzione di Poisson.
+EXPON.DIST|x;funzione;cumulativa|Distribuzione esponenziale.
+EXPONDIST|x;funzione;cumulativa|Distribuzione esponenziale.
+CONFIDENCE.NORM|alfa;dev_standard;dim_campione|Margine dell'intervallo di confidenza per la media.
+CONFIDENCE|alfa;dev_standard;dim_campione|Margine dell'intervallo di confidenza per la media.
+VLOOKUP|valore_cercato;matrice_tabella;indice_colonna;[ricerca_approssimata]|Cerca nella prima colonna e restituisce il valore della stessa riga (FALSO: corrispondenza esatta).
+HLOOKUP|valore_cercato;matrice_tabella;indice_riga;[ricerca_approssimata]|Cerca nella prima riga e restituisce il valore della stessa colonna (FALSO: corrispondenza esatta).
+XLOOKUP|valore_cercato;matrice_ricerca;matrice_restituita;[se_non_trovato];[modo_confronto];[modo_ricerca]|Cerca in un intervallo e restituisce l'elemento corrispondente di un altro.
+LOOKUP|valore_cercato;vettore_ricerca;[vettore_risultato]|Cerca in una lista ordinata.
+MATCH|valore_cercato;matrice_ricerca;[tipo_confronto]|Posizione del valore nella lista (0: corrispondenza esatta).
+XMATCH|valore_cercato;matrice_ricerca;[modo_confronto];[modo_ricerca]|Posizione del valore nella lista.
+INDEX|matrice;num_riga;[num_colonna];[num_area]|Valore nella riga e nella colonna indicate.
+OFFSET|riferimento;righe;colonne;[altezza];[larghezza]|Riferimento spostato rispetto a un altro.
+INDIRECT|testo_rif;[a1]|Riferimento scritto come testo.
+CHOOSE|indice;valore1;[valore2];…|Sceglie un valore dalla lista.
+ROW|[riferimento]|Numero di riga.
+ROWS|matrice|Numero di righe.
+COLUMN|[riferimento]|Numero di colonna.
+COLUMNS|matrice|Numero di colonne.
+ADDRESS|num_riga;num_colonna;[tipo_rif];[a1];[foglio]|Riferimento come testo.
+AREAS|riferimento|Numero di aree del riferimento.
+HYPERLINK|indirizzo;[testo_visualizzato]|Collegamento a un indirizzo.
+FORMULATEXT|riferimento|La formula della cella, come testo.
+TRANSPOSE|matrice|Scambia righe e colonne.
+FILTER|matrice;includi;[se_vuoto]|Le righe che soddisfano la condizione.
+SORT|matrice;[indice_ordine];[ordinamento];[per_colonna]|Ordina una matrice.
+SORTBY|matrice;matrice_ordine1;[ordinamento1];…|Ordina una matrice in base ai valori di un'altra.
+UNIQUE|matrice;[per_colonna];[una_sola_volta]|I valori senza ripetizioni.
+SEQUENCE|righe;[colonne];[inizio];[passo]|Elenco di numeri consecutivi.
+VSTACK|matrice1;[matrice2];…|Impila le matrici una sotto l'altra.
+HSTACK|matrice1;[matrice2];…|Affianca le matrici.
+TOCOL|matrice;[ignora];[per_colonna]|Converte la matrice in una sola colonna.
+TOROW|matrice;[ignora];[per_colonna]|Converte la matrice in una sola riga.
+TAKE|matrice;righe;[colonne]|Le prime (o le ultime) righe e colonne.
+DROP|matrice;righe;[colonne]|Toglie le prime (o le ultime) righe e colonne.
+CHOOSECOLS|matrice;num_colonna1;[num_colonna2];…|Le colonne indicate.
+CHOOSEROWS|matrice;num_riga1;[num_riga2];…|Le righe indicate.
+GETPIVOTDATA|campo_dati;tabella_pivot;[campo1];[elemento1];…|Dato di una tabella pivot.
+LEFT|testo;[num_caratteri]|I primi caratteri.
+RIGHT|testo;[num_caratteri]|Gli ultimi caratteri.
+MID|testo;posizione_iniziale;num_caratteri|I caratteri a partire da una posizione.
+LEN|testo|Numero di caratteri.
+FIND|testo_cercato;nel_testo;[posizione_iniziale]|Posizione di un testo in un altro (distingue maiuscole e minuscole).
+SEARCH|testo_cercato;nel_testo;[posizione_iniziale]|Posizione di un testo in un altro (ammette * e ?).
+REPLACE|testo_originale;posizione_iniziale;num_caratteri;nuovo_testo|Sostituisce alcuni caratteri con altri.
+SUBSTITUTE|testo;testo_originale;nuovo_testo;[num_occorrenza]|Sostituisce un testo con un altro.
+UPPER|testo|Converte tutto in maiuscolo.
+LOWER|testo|Converte tutto in minuscolo.
+PROPER|testo|Mette in maiuscolo la prima lettera di ogni parola.
+TRIM|testo|Toglie gli spazi in eccesso.
+CLEAN|testo|Toglie i caratteri non stampabili.
+CONCATENATE|testo1;[testo2];…|Unisce più testi.
+CONCAT|testo1;[testo2];…|Unisce testi e intervalli.
+TEXTJOIN|delimitatore;ignora_vuote;testo1;[testo2];…|Unisce testi con un separatore.
+TEXT|valore;formato|Numero come testo, con un formato.
+VALUE|testo|Testo come numero.
+NUMBERVALUE|testo;[separatore_decimale];[separatore_migliaia]|Testo come numero, con i separatori indicati.
+REPT|testo;num_volte|Ripete un testo.
+CHAR|numero|Carattere con quel codice.
+CODE|testo|Codice del primo carattere.
+UNICHAR|numero|Carattere Unicode con quel numero.
+UNICODE|testo|Numero Unicode del primo carattere.
+EXACT|testo1;testo2|VERO se i testi sono identici.
+FIXED|numero;[decimali];[senza_separatori]|Numero arrotondato e formattato come testo.
+DOLLAR|numero;[decimali]|Numero come testo in formato valuta.
+T|valore|Il testo, o niente se non è testo.
+TEXTBEFORE|testo;delimitatore;[num_occorrenza];[modo_confronto];[includi_fine];[se_non_trovato]|Testo prima del delimitatore.
+TEXTAFTER|testo;delimitatore;[num_occorrenza];[modo_confronto];[includi_fine];[se_non_trovato]|Testo dopo il delimitatore.
+TEXTSPLIT|testo;delimitatore_col;[delimitatore_righe];[ignora_vuote];[modo_confronto];[riempi_con]|Divide un testo in più celle.
+VALUETOTEXT|valore;[formato]|Valore come testo.
+DATE|anno;mese;giorno|Data da anno, mese e giorno.
+DATEVALUE|testo_data|Testo come data.
+DAY|data|Giorno del mese.
+MONTH|data|Mese, da 1 a 12.
+YEAR|data|Anno.
+DAYS|data_fine;data_inizio|Giorni tra due date.
+DAYS360|data_inizio;data_fine;[metodo]|Giorni tra due date, in un anno di 360 giorni.
+TODAY||La data di oggi.
+NOW||Data e ora attuali.
+TIME|ora;minuto;secondo|Ora da ore, minuti e secondi.
+TIMEVALUE|testo_ora|Testo come ora.
+HOUR|ora|Ora, da 0 a 23.
+MINUTE|ora|Minuto, da 0 a 59.
+SECOND|ora|Secondo, da 0 a 59.
+WEEKDAY|data;[tipo_risultato]|Giorno della settimana (1: domenica = 1; 2: lunedì = 1).
+WEEKNUM|data;[tipo_risultato]|Numero della settimana nell'anno.
+ISOWEEKNUM|data|Numero di settimana ISO.
+EDATE|data_inizio;mesi|La stessa data alcuni mesi dopo o prima.
+EOMONTH|data_inizio;mesi|Ultimo giorno del mese, alcuni mesi dopo o prima.
+NETWORKDAYS|data_inizio;data_fine;[festività]|Giorni lavorativi tra due date.
+NETWORKDAYS.INTL|data_inizio;data_fine;[fine_settimana];[festività]|Giorni lavorativi, scegliendo il fine settimana.
+WORKDAY|data_inizio;giorni;[festività]|Data dopo un certo numero di giorni lavorativi.
+WORKDAY.INTL|data_inizio;giorni;[fine_settimana];[festività]|Data dopo un certo numero di giorni lavorativi, scegliendo il fine settimana.
+DATEDIF|data_inizio;data_fine;unità|Differenza tra date in giorni ("d"), mesi ("m") o anni ("y").
+YEARFRAC|data_inizio;data_fine;[base_giorni]|Frazione di anno tra due date.
+IF|condizione;valore_se_vero;[valore_se_falso]|Un valore se la condizione è soddisfatta e un altro se non lo è.
+IFS|condizione1;valore_se_vero1;…|Il valore della prima condizione soddisfatta.
+IFERROR|valore;valore_se_errore|Un altro valore se c'è un errore.
+IFNA|valore;valore_se_nd|Un altro valore se il risultato è #N/D.
+AND|valore_logico1;[valore_logico2];…|VERO se sono tutte soddisfatte.
+OR|valore_logico1;[valore_logico2];…|VERO se almeno una è soddisfatta.
+XOR|valore_logico1;[valore_logico2];…|VERO se ne è soddisfatto un numero dispari.
+NOT|valore_logico|Il contrario.
+TRUE||Il valore VERO.
+FALSE||Il valore FALSO.
+SWITCH|espressione;valore1;risultato1;…;[predefinito]|Il risultato del primo valore che corrisponde.
+LET|nome1;valore1;…;calcolo|Dà nomi ai valori per usarli nel calcolo.
+LAMBDA|[parametro1];…;calcolo|Una funzione tua, con i suoi parametri e ciò che calcola.
+ISBLANK|valore|VERO se è vuota.
+ISERROR|valore|VERO se è un errore.
+ISERR|valore|VERO se è un errore diverso da #N/D.
+ISNA|valore|VERO se è #N/D.
+ISNUMBER|valore|VERO se è un numero.
+ISTEXT|valore|VERO se è testo.
+ISNONTEXT|valore|VERO se non è testo.
+ISLOGICAL|valore|VERO se è VERO o FALSO.
+ISREF|valore|VERO se è un riferimento.
+ISFORMULA|riferimento|VERO se la cella contiene una formula.
+ISEVEN|numero|VERO se è pari.
+ISODD|numero|VERO se è dispari.
+NA||L'errore #N/D.
+N|valore|Il valore come numero.
+TYPE|valore|Tipo di valore: 1 numero, 2 testo, 4 logico, 16 errore, 64 matrice.
+ERROR.TYPE|errore|Numero dell'errore.
+CELL|tipo_info;[riferimento]|Informazione su una cella: "row", "col", "address", "contents"…
+SHEET|[valore]|Numero del foglio.
+SHEETS|[riferimento]|Numero di fogli.
+PMT|tasso;num_periodi;valore_attuale;[valore_futuro];[rata_anticipata]|Rata di un prestito.
+IPMT|tasso;periodo;num_periodi;valore_attuale;[valore_futuro];[rata_anticipata]|Quota interessi di una rata.
+PPMT|tasso;periodo;num_periodi;valore_attuale;[valore_futuro];[rata_anticipata]|Quota capitale di una rata.
+CUMIPMT|tasso;num_periodi;valore_attuale;periodo_iniziale;periodo_finale;rata_anticipata|Interessi pagati tra due periodi.
+CUMPRINC|tasso;num_periodi;valore_attuale;periodo_iniziale;periodo_finale;rata_anticipata|Capitale rimborsato tra due periodi.
+ISPMT|tasso;periodo;num_periodi;valore_attuale|Interessi di un periodo con quota capitale costante.
+FV|tasso;num_periodi;rata;[valore_attuale];[rata_anticipata]|Valore futuro di un investimento.
+PV|tasso;num_periodi;rata;[valore_futuro];[rata_anticipata]|Valore attuale di un investimento.
+NPER|tasso;rata;valore_attuale;[valore_futuro];[rata_anticipata]|Numero di rate.
+RATE|num_periodi;rata;valore_attuale;[valore_futuro];[rata_anticipata];[stima]|Tasso di interesse per periodo.
+NPV|tasso;valore1;[valore2];…|Valore attuale netto di una serie di pagamenti periodici.
+IRR|valori;[stima]|Tasso interno di rendimento.
+MIRR|valori;tasso_finanziamento;tasso_reinvestimento|Tasso interno di rendimento modificato.
+XNPV|tasso;valori;date|Valore attuale netto di pagamenti in date qualsiasi.
+XIRR|valori;date;[stima]|Tasso interno di rendimento di pagamenti in date qualsiasi.
+EFFECT|tasso_nominale;periodi_per_anno|Tasso di interesse annuo effettivo.
+NOMINAL|tasso_effettivo;periodi_per_anno|Tasso di interesse annuo nominale.
+PDURATION|tasso;valore_attuale;valore_futuro|Periodi necessari per raggiungere un valore.
+RRI|num_periodi;valore_attuale;valore_futuro|Tasso di interesse equivalente alla crescita di un investimento.
+FVSCHEDULE|capitale;tassi|Valore futuro con tassi di interesse variabili.
+SLN|costo;valore_residuo;vita_utile|Ammortamento lineare.
+SYD|costo;valore_residuo;vita_utile;periodo|Ammortamento a somma degli anni.
+DB|costo;valore_residuo;vita_utile;periodo;[mesi]|Ammortamento a quote decrescenti a tasso fisso.
+DDB|costo;valore_residuo;vita_utile;periodo;[fattore]|Ammortamento a doppie quote decrescenti.
+VDB|costo;valore_residuo;vita_utile;periodo_iniziale;periodo_finale;[fattore];[senza_passaggio]|Ammortamento a quote decrescenti tra due periodi.
+DSUM|database;campo;criteri|Somma di un campo nelle righe che soddisfano i criteri.
+DCOUNT|database;campo;criteri|Conta i numeri di un campo nelle righe che soddisfano i criteri.
+DCOUNTA|database;campo;criteri|Conta le celle non vuote nelle righe che soddisfano i criteri.
+DAVERAGE|database;campo;criteri|Media di un campo nelle righe che soddisfano i criteri.
+DMAX|database;campo;criteri|Il valore più grande di un campo nelle righe che soddisfano i criteri.
+DMIN|database;campo;criteri|Il valore più piccolo di un campo nelle righe che soddisfano i criteri.
+DGET|database;campo;criteri|L'unico valore di un campo che soddisfa i criteri.
+CONVERT|numero;da_unità;a_unità|Converte tra unità di misura.
+DEC2BIN|numero;[num_cifre]|Da decimale a binario.
+BIN2DEC|numero|Da binario a decimale.
+DEC2HEX|numero;[num_cifre]|Da decimale a esadecimale.
+HEX2DEC|numero|Da esadecimale a decimale.
+DEC2OCT|numero;[num_cifre]|Da decimale a ottale.
+OCT2DEC|numero|Da ottale a decimale.
+ACOTH|numero|Cotangente iperbolica inversa.
+CSCH|numero|Cosecante iperbolica.
+SECH|numero|Secante iperbolica.
+ROUNDSIG|numero;cifre|Arrotonda al numero di cifre significative indicato.
+SERIESSUM|x;n;m;coefficienti|Somma di una serie di potenze.
+MDETERM|matrice|Determinante di una matrice.
+MINVERSE|matrice|Inversa di una matrice.
+MMULT|matrice1;matrice2|Prodotto di due matrici.
+MUNIT|dimensione|Matrice identità della dimensione indicata.
+RAND.NV||Numero casuale tra 0 e 1 che non cambia al ricalcolo.
+RANDBETWEEN.NV|minimo;massimo|Intero casuale tra due numeri che non cambia al ricalcolo.
+RAWSUBTRACT|minuendo;sottraendo1;[sottraendo2];…|Sottrae senza eliminare il rumore di arrotondamento.
+PERCENTOF|sottoinsieme;totale|Quale parte del totale rappresenta un sottoinsieme.
+COLOR|rosso;verde;blu;[alfa]|Numero di un colore dalle sue componenti.
+BETA.DIST|x;alfa;beta;cumulativa;[A];[B]|Distribuzione beta.
+BETA.INV|probabilità;alfa;beta;[A];[B]|Inversa della distribuzione beta cumulativa.
+BETADIST|x;alfa;beta;[A];[B];[cumulativa]|Distribuzione beta cumulativa.
+BETAINV|probabilità;alfa;beta;[A];[B]|Inversa della distribuzione beta cumulativa.
+BINOM.DIST.RANGE|prove;probabilità_successo;num_successi;[num_successi2]|Probabilità che i successi cadano in un intervallo.
+BINOM.INV|prove;probabilità_successo;criterio|Minor numero di successi la cui probabilità cumulativa raggiunge il criterio.
+CRITBINOM|prove;probabilità_successo;criterio|Minor numero di successi la cui probabilità cumulativa raggiunge il criterio.
+CHIDIST|x;gradi_libertà|Coda destra della distribuzione chi quadrato.
+CHIINV|probabilità;gradi_libertà|Inversa della coda destra della distribuzione chi quadrato.
+CHISQ.DIST|x;gradi_libertà;cumulativa|Distribuzione chi quadrato.
+CHISQ.DIST.RT|x;gradi_libertà|Coda destra della distribuzione chi quadrato.
+CHISQ.INV|probabilità;gradi_libertà|Inversa della distribuzione chi quadrato.
+CHISQ.INV.RT|probabilità;gradi_libertà|Inversa della coda destra della distribuzione chi quadrato.
+CHISQ.TEST|int_osservato;int_atteso|Test di indipendenza chi quadrato.
+CHISQDIST|x;gradi_libertà;[cumulativa]|Distribuzione chi quadrato.
+CHISQINV|probabilità;gradi_libertà|Inversa della distribuzione chi quadrato.
+CHITEST|int_osservato;int_atteso|Test di indipendenza chi quadrato.
+CONFIDENCE.T|alfa;dev_standard;dim_campione|Intervallo di confidenza della media con la distribuzione t.
+F.DIST|x;gradi_libertà1;gradi_libertà2;[cumulativa]|Distribuzione F.
+F.DIST.RT|x;gradi_libertà1;gradi_libertà2|Coda destra della distribuzione F.
+F.INV|probabilità;gradi_libertà1;gradi_libertà2|Inversa della distribuzione F.
+F.INV.RT|probabilità;gradi_libertà1;gradi_libertà2|Inversa della coda destra della distribuzione F.
+F.TEST|matrice1;matrice2|Probabilità che due campioni abbiano la stessa varianza.
+FDIST|x;gradi_libertà1;gradi_libertà2|Coda destra della distribuzione F.
+FINV|probabilità;gradi_libertà1;gradi_libertà2|Inversa della coda destra della distribuzione F.
+FTEST|matrice1;matrice2|Probabilità che due campioni abbiano la stessa varianza.
+FISHER|x|Trasformazione di Fisher.
+FISHERINV|y|Inversa della trasformazione di Fisher.
+FORECAST.ETS|data_obiettivo;valori;sequenza_temporale;[stagionalità];[completa_dati];[aggregazione]|Valore futuro per livellamento esponenziale, con tendenza e stagioni.
+FORECAST.ETS.CONFINT|data_obiettivo;valori;sequenza_temporale;[livello_confidenza];[stagionalità];[completa_dati];[aggregazione]|Margine di confidenza di un valore futuro per livellamento esponenziale.
+FORECAST.ETS.SEASONALITY|valori;sequenza_temporale;[completa_dati];[aggregazione]|Lunghezza dello schema che si ripete nei dati.
+FORECAST.ETS.STAT|valori;sequenza_temporale;tipo_statistica;[stagionalità];[completa_dati];[aggregazione]|Costanti ed errori del livellamento esponenziale.
+FORECAST.ETS.MULT|data_obiettivo;valori;sequenza_temporale;[stagionalità];[completa_dati];[aggregazione]|Come PREVISIONE.ETS.AGG, con stagioni che moltiplicano invece di sommare.
+FORECAST.ETS.PI.MULT|data_obiettivo;valori;sequenza_temporale;[livello_confidenza];[stagionalità];[completa_dati];[aggregazione]|Margine di confidenza con stagioni che moltiplicano.
+FORECAST.ETS.STAT.MULT|valori;sequenza_temporale;tipo_statistica;[stagionalità];[completa_dati];[aggregazione]|Costanti ed errori con stagioni che moltiplicano.
+FOURIER|matrice;raggruppata_per_colonne;[inversa];[polare];[ampiezza_min]|Trasformata discreta di Fourier.
+GAMMA|numero|Funzione gamma.
+GAMMA.DIST|x;alfa;beta;cumulativa|Distribuzione gamma.
+GAMMA.INV|probabilità;alfa;beta|Inversa della distribuzione gamma cumulativa.
+GAMMADIST|x;alfa;beta;[cumulativa]|Distribuzione gamma.
+GAMMAINV|probabilità;alfa;beta|Inversa della distribuzione gamma cumulativa.
+GAMMALN|x|Logaritmo naturale della funzione gamma.
+GAMMALN.PRECISE|x|Logaritmo naturale della funzione gamma.
+GAUSS|z|Probabilità di trovarsi tra la media e z deviazioni.
+GROWTH|y_note;[x_note];[nuove_x];[costante]|Valori lungo una tendenza esponenziale.
+HYPGEOM.DIST|successi_campione;dim_campione;successi_popolazione;dim_popolazione;cumulativa|Distribuzione ipergeometrica.
+HYPGEOMDIST|successi_campione;dim_campione;successi_popolazione;dim_popolazione;[cumulativa]|Distribuzione ipergeometrica.
+LINEST|y_note;[x_note];[costante];[statistiche]|Retta o piano che meglio si adatta ai dati.
+LOGEST|y_note;[x_note];[costante];[statistiche]|Curva esponenziale che meglio si adatta ai dati.
+LOGINV|probabilità;[media];[dev_standard]|Inversa della distribuzione lognormale.
+LOGNORM.DIST|x;media;dev_standard;cumulativa|Distribuzione lognormale.
+LOGNORM.INV|probabilità;media;dev_standard|Inversa della distribuzione lognormale.
+LOGNORMDIST|x;[media];[dev_standard];[cumulativa]|Distribuzione lognormale cumulativa.
+NEGBINOM.DIST|num_insuccessi;num_successi;probabilità_successo;cumulativa|Distribuzione binomiale negativa.
+NEGBINOMDIST|num_insuccessi;num_successi;probabilità_successo|Distribuzione binomiale negativa.
+PHI|x|Densità della distribuzione normale standard.
+PROB|int_x;int_probabilità;limite_inf;[limite_sup]|Probabilità che un valore sia tra due limiti.
+SKEW.P|numero1;[numero2];…|Asimmetria dell'intera popolazione.
+T.DIST|x;gradi_libertà;cumulativa|Distribuzione t di Student.
+T.DIST.2T|x;gradi_libertà|Le due code della distribuzione t di Student.
+T.DIST.RT|x;gradi_libertà|Coda destra della distribuzione t di Student.
+T.INV|probabilità;gradi_libertà|Inversa della distribuzione t di Student.
+T.INV.2T|probabilità;gradi_libertà|Inversa delle due code della distribuzione t di Student.
+T.TEST|matrice1;matrice2;code;tipo|Probabilità che due campioni abbiano la stessa media.
+TDIST|x;gradi_libertà;code|Una o due code della distribuzione t di Student.
+TINV|probabilità;gradi_libertà|Inversa delle due code della distribuzione t di Student.
+TTEST|matrice1;matrice2;code;tipo|Probabilità che due campioni abbiano la stessa media.
+WEIBULL|x;alfa;beta;cumulativa|Distribuzione di Weibull.
+WEIBULL.DIST|x;alfa;beta;cumulativa|Distribuzione di Weibull.
+Z.TEST|matrice;x;[sigma]|Probabilità di una media maggiore di quella del campione.
+ZTEST|matrice;x;[sigma]|Probabilità di una media maggiore di quella del campione.
+EXPAND|matrice;[righe];[colonne];[riempi_con]|Espande una matrice fino alla dimensione indicata.
+WRAPCOLS|vettore;num_per_gruppo;[riempi_con]|Divide una riga o una colonna in più colonne.
+WRAPROWS|vettore;num_per_gruppo;[riempi_con]|Divide una riga o una colonna in più righe.
+TRIMRANGE|intervallo;[rifila_righe];[rifila_colonne]|Toglie le righe e le colonne vuote ai bordi.
+ASC|testo|Converte i caratteri asiatici a larghezza intera in mezza larghezza.
+JIS|testo|Converte i caratteri in caratteri asiatici a larghezza intera.
+ARRAYTOTEXT|matrice;[formato]|I valori di una matrice in un solo testo.
+BAHTTEXT|numero|Un importo in baht scritto in thailandese.
+ENCODEURL|testo|Testo pronto per un indirizzo web.
+FINDB|testo_cercato;nel_testo;[posizione_iniziale]|Come TROVA, contando i caratteri asiatici come due.
+SEARCHB|testo_cercato;nel_testo;[posizione_iniziale]|Come RICERCA, contando i caratteri asiatici come due.
+LEFTB|testo;[num_byte]|Come SINISTRA, contando i caratteri asiatici come due.
+RIGHTB|testo;[num_byte]|Come DESTRA, contando i caratteri asiatici come due.
+MIDB|testo;posizione_iniziale;num_byte|Come STRINGA.ESTRAI, contando i caratteri asiatici come due.
+LENB|testo|Come LUNGHEZZA, contando i caratteri asiatici come due.
+REPLACEB|testo_originale;posizione_iniziale;num_byte;nuovo_testo|Come RIMPIAZZA, contando i caratteri asiatici come due.
+REGEX|testo;espressione;[sostituzione];[opzioni_o_occorrenza]|Cerca o sostituisce con un'espressione regolare.
+REGEXTEST|testo;modello;[ignora_maiuscole]|Se il testo contiene un'espressione regolare.
+REGEXEXTRACT|testo;modello;[modo_restituzione];[ignora_maiuscole]|Ciò che corrisponde a un'espressione regolare.
+REGEXREPLACE|testo;modello;sostituzione;[occorrenza];[ignora_maiuscole]|Sostituisce ciò che corrisponde a un'espressione regolare.
+ROT13|testo|Sposta ogni lettera di tredici posti.
+DAYSINMONTH|data|Giorni del mese di una data.
+DAYSINYEAR|data|Giorni dell'anno di una data.
+EASTERSUNDAY|anno|Data della domenica di Pasqua.
+ISLEAPYEAR|data|1 se l'anno della data è bisestile, 0 se non lo è.
+MONTHS|data_inizio;data_fine;tipo|Mesi tra due date.
+WEEKS|data_inizio;data_fine;tipo|Settimane tra due date.
+YEARS|data_inizio;data_fine;tipo|Anni tra due date.
+WEEKSINYEAR|data|Settimane dell'anno di una data.
+MAP|matrice1;[matrice2];…;funzione|Applica una funzione a ogni valore.
+REDUCE|valore_iniziale;matrice;funzione|Riduce una matrice a un valore, accumulando con una funzione.
+SCAN|valore_iniziale;matrice;funzione|Come REDUCE, con ogni valore intermedio.
+BYROW|matrice;funzione|Applica una funzione a ogni riga.
+BYCOL|matrice;funzione|Applica una funzione a ogni colonna.
+MAKEARRAY|righe;colonne;funzione|Matrice calcolata con una funzione della riga e della colonna.
+ISOMITTED|argomento|Se un argomento facoltativo di LAMBDA è stato omesso.
+ERRORTYPE|riferimento|Numero interno dell'errore di una cella.
+INFO|tipo_info|Informazioni sul programma e sul sistema.
+WEBSERVICE|url|Dati di un indirizzo web.
+FILTERXML|xml;xpath|Dati di un testo XML.
+ACCRINT|emissione;primo_interesse;liquidazione;tasso;valore_nominale;frequenza;[base_giorni];[metodo_calcolo]|Interessi maturati di un titolo con pagamenti periodici.
+ACCRINTM|emissione;liquidazione;tasso;[valore_nominale];[base_giorni]|Interessi maturati di un titolo che paga alla scadenza.
+AMORDEGRC|costo;data_acquisto;primo_periodo;valore_residuo;periodo;tasso;[base_giorni]|Ammortamento decrescente del sistema francese.
+AMORLINC|costo;data_acquisto;primo_periodo;valore_residuo;periodo;tasso;[base_giorni]|Ammortamento lineare del sistema francese.
+COUPDAYBS|liquidazione;scadenza;frequenza;[base_giorni]|Giorni del periodo della cedola prima della liquidazione.
+COUPDAYS|liquidazione;scadenza;frequenza;[base_giorni]|Giorni del periodo della cedola che contiene la liquidazione.
+COUPDAYSNC|liquidazione;scadenza;frequenza;[base_giorni]|Giorni dalla liquidazione alla cedola successiva.
+COUPNCD|liquidazione;scadenza;frequenza;[base_giorni]|Data della prima cedola dopo la liquidazione.
+COUPNUM|liquidazione;scadenza;frequenza;[base_giorni]|Cedole ancora da pagare.
+COUPPCD|liquidazione;scadenza;frequenza;[base_giorni]|Data dell'ultima cedola prima della liquidazione.
+DISC|liquidazione;scadenza;prezzo;rimborso;[base_giorni]|Tasso di sconto di un titolo.
+DOLLARDE|prezzo_frazionario;frazione|Prezzo in frazioni, in forma decimale.
+DOLLARFR|prezzo_decimale;frazione|Prezzo decimale, in frazioni.
+DURATION|liquidazione;scadenza;cedola;rendimento;frequenza;[base_giorni]|Durata di Macaulay di un'obbligazione, in anni.
+MDURATION|liquidazione;scadenza;cedola;rendimento;frequenza;[base_giorni]|Durata modificata di un'obbligazione.
+INTRATE|liquidazione;scadenza;investimento;rimborso;[base_giorni]|Tasso di interesse di un titolo interamente investito.
+ODDFPRICE|liquidazione;scadenza;emissione;prima_cedola;tasso;rendimento;rimborso;frequenza;[base_giorni]|Prezzo di un'obbligazione con un primo periodo irregolare.
+ODDFYIELD|liquidazione;scadenza;emissione;prima_cedola;tasso;prezzo;rimborso;frequenza;[base_giorni]|Rendimento di un'obbligazione con un primo periodo irregolare.
+ODDLPRICE|liquidazione;scadenza;ultimo_interesse;tasso;rendimento;rimborso;frequenza;[base_giorni]|Prezzo di un'obbligazione con un ultimo periodo irregolare.
+ODDLYIELD|liquidazione;scadenza;ultimo_interesse;tasso;prezzo;rimborso;frequenza;[base_giorni]|Rendimento di un'obbligazione con un ultimo periodo irregolare.
+PRICE|liquidazione;scadenza;tasso;rendimento;rimborso;frequenza;[base_giorni]|Prezzo di un'obbligazione per 100 di valore nominale.
+PRICEDISC|liquidazione;scadenza;sconto;rimborso;[base_giorni]|Prezzo di un titolo scontato.
+PRICEMAT|liquidazione;scadenza;emissione;tasso;rendimento;[base_giorni]|Prezzo di un titolo che paga gli interessi alla scadenza.
+RECEIVED|liquidazione;scadenza;investimento;sconto;[base_giorni]|Quanto paga alla scadenza un titolo interamente investito.
+TBILLEQ|liquidazione;scadenza;sconto|Rendimento di un buono del Tesoro come se fosse un'obbligazione.
+TBILLPRICE|liquidazione;scadenza;sconto|Prezzo di un buono del Tesoro.
+TBILLYIELD|liquidazione;scadenza;prezzo|Rendimento di un buono del Tesoro.
+YIELD|liquidazione;scadenza;tasso;prezzo;rimborso;frequenza;[base_giorni]|Rendimento di un'obbligazione con pagamenti periodici.
+YIELDDISC|liquidazione;scadenza;prezzo;rimborso;[base_giorni]|Rendimento annuo di un titolo scontato.
+YIELDMAT|liquidazione;scadenza;emissione;tasso;prezzo;[base_giorni]|Rendimento annuo di un titolo che paga gli interessi alla scadenza.
+DPRODUCT|database;campo;criteri|Moltiplica i valori delle righe che soddisfano i criteri.
+DSTDEV|database;campo;criteri|Deviazione standard di un campione delle righe che soddisfano i criteri.
+DSTDEVP|database;campo;criteri|Deviazione standard di tutte le righe che soddisfano i criteri.
+DVAR|database;campo;criteri|Varianza di un campione delle righe che soddisfano i criteri.
+DVARP|database;campo;criteri|Varianza di tutte le righe che soddisfano i criteri.
+BESSELI|x;n|Funzione di Bessel modificata In(x).
+BESSELJ|x;n|Funzione di Bessel Jn(x).
+BESSELK|x;n|Funzione di Bessel modificata Kn(x).
+BESSELY|x;n|Funzione di Bessel Yn(x).
+BIN2HEX|numero;[num_cifre]|Da binario a esadecimale.
+BIN2OCT|numero;[num_cifre]|Da binario a ottale.
+HEX2BIN|numero;[num_cifre]|Da esadecimale a binario.
+HEX2OCT|numero;[num_cifre]|Da esadecimale a ottale.
+OCT2BIN|numero;[num_cifre]|Da ottale a binario.
+OCT2HEX|numero;[num_cifre]|Da ottale a esadecimale.
+BITAND|numero1;numero2|AND bit a bit.
+BITOR|numero1;numero2|OR bit a bit.
+BITXOR|numero1;numero2|OR esclusivo bit a bit.
+BITLSHIFT|numero;spostamento|Sposta i bit a sinistra.
+BITRSHIFT|numero;spostamento|Sposta i bit a destra.
+COMPLEX|parte_reale;parte_immaginaria;[suffisso]|Numero complesso dalle sue due parti.
+DELTA|numero1;[numero2]|1 se i due numeri sono uguali, 0 se non lo sono.
+GESTEP|numero;[passo]|1 se il numero raggiunge la soglia, 0 se non la raggiunge.
+ERF|limite_inf;[limite_sup]|Funzione di errore tra due limiti.
+ERF.PRECISE|x|Funzione di errore tra zero e il limite.
+ERFC|x|Funzione di errore complementare.
+ERFC.PRECISE|x|Funzione di errore complementare.
+EUROCONVERT|numero;valuta_origine;valuta_destinazione;[precisione_completa];[precisione_triangolazione]|Converte tra l'euro e le valute che ha sostituito.
+IMABS|num_complesso|Valore assoluto di un numero complesso.
+IMAGINARY|num_complesso|Parte immaginaria di un numero complesso.
+IMARGUMENT|num_complesso|Angolo di un numero complesso, in radianti.
+IMCONJUGATE|num_complesso|Coniugato di un numero complesso.
+IMCOS|num_complesso|Coseno di un numero complesso.
+IMCOSH|num_complesso|Coseno iperbolico di un numero complesso.
+IMCOT|num_complesso|Cotangente di un numero complesso.
+IMCSC|num_complesso|Cosecante di un numero complesso.
+IMCSCH|num_complesso|Cosecante iperbolica di un numero complesso.
+IMDIV|num_complesso1;num_complesso2|Quoziente di due numeri complessi.
+IMEXP|num_complesso|e elevato a un numero complesso.
+IMLN|num_complesso|Logaritmo naturale di un numero complesso.
+IMLOG10|num_complesso|Logaritmo in base 10 di un numero complesso.
+IMLOG2|num_complesso|Logaritmo in base 2 di un numero complesso.
+IMPOWER|num_complesso;numero|Un numero complesso elevato a uno reale.
+IMPRODUCT|num_complesso1;[num_complesso2];…|Prodotto di numeri complessi.
+IMREAL|num_complesso|Parte reale di un numero complesso.
+IMSEC|num_complesso|Secante di un numero complesso.
+IMSECH|num_complesso|Secante iperbolica di un numero complesso.
+IMSIN|num_complesso|Seno di un numero complesso.
+IMSINH|num_complesso|Seno iperbolico di un numero complesso.
+IMSQRT|num_complesso|Radice quadrata di un numero complesso.
+IMSUB|num_complesso1;num_complesso2|Differenza di due numeri complessi.
+IMSUM|num_complesso1;[num_complesso2];…|Somma di numeri complessi.
+IMTAN|num_complesso|Tangente di un numero complesso.

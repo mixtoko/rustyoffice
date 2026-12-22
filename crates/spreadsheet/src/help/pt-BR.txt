@@ -1,0 +1,116 @@
+# Brazilian Portuguese arguments and help of the functions: ENGLISH|arguments|help, in the order of en.txt. Only what differs from pt.txt.
+SUMIF|intervalo;critério;[intervalo_soma]|Soma as células que atendem a um critério.
+SUMIFS|intervalo_soma;intervalo_critérios1;critério1;…|Soma as células que atendem a todos os critérios.
+CEILING|número;múltiplo|Arredonda para cima até o múltiplo indicado.
+FLOOR|número;múltiplo|Arredonda para baixo até o múltiplo indicado.
+CEILING.MATH|número;[múltiplo];[modo]|Arredonda para cima até o múltiplo mais próximo.
+FLOOR.MATH|número;[múltiplo];[modo]|Arredonda para baixo até o múltiplo mais próximo.
+INT|número|Arredonda para baixo até o inteiro.
+TRUNC|número;[núm_casas_decimais]|Remove as casas decimais em excesso sem arredondar.
+EVEN|número|Arredonda para cima até o par mais próximo.
+ODD|número|Arredonda para cima até o ímpar mais próximo.
+BASE|número;base;[comprimento_mín]|Número escrito em outra base.
+DECIMAL|texto;base|Número escrito em outra base, convertido em decimal.
+AVERAGEIF|intervalo;critério;[intervalo_média]|Média das células que atendem a um critério.
+AVERAGEIFS|intervalo_média;intervalo_critérios1;critério1;…|Média das células que atendem a todos os critérios.
+COUNTIF|intervalo;critério|Conta as células que atendem a um critério.
+COUNTIFS|intervalo_critérios1;critério1;…|Conta as células que atendem a todos os critérios.
+MAXIFS|intervalo_máx;intervalo_critérios1;critério1;…|O maior valor das células que atendem a todos os critérios.
+MINIFS|intervalo_mín;intervalo_critérios1;critério1;…|O menor valor das células que atendem a todos os critérios.
+MODE.MULT|número1;[número2];…|Os valores mais frequentes, em uma coluna.
+HARMEAN|número1;[número2];…|Média harmônica.
+TRIMMEAN|matriz;porcentagem|Média que exclui os extremos.
+RANK.EQ|número;ref;[ordem]|Posição do número na lista; os empates compartilham a melhor.
+SLOPE|y_conhecidos;x_conhecidos|Inclinação da reta de regressão.
+VLOOKUP|valor_procurado;matriz_tabela;índice_coluna;[procura_aproximada]|Procura na primeira coluna e retorna o valor da mesma linha (FALSO: correspondência exata).
+HLOOKUP|valor_procurado;matriz_tabela;índice_linha;[procura_aproximada]|Procura na primeira linha e retorna o valor da mesma coluna (FALSO: correspondência exata).
+XLOOKUP|valor_procurado;matriz_procura;matriz_retornada;[se_não_encontrado];[modo_correspondência];[modo_procura]|Procura em um intervalo e retorna o elemento correspondente de outro.
+LOOKUP|valor_procurado;vetor_procura;[vetor_resultado]|Procura em uma lista ordenada.
+ADDRESS|núm_linha;núm_coluna;[tipo_ref];[a1];[planilha]|Referência como texto.
+HYPERLINK|endereço;[texto_apresentado]|Link para um endereço.
+FILTER|matriz;incluir;[se_vazio]|As linhas que atendem à condição.
+VSTACK|matriz1;[matriz2];…|Empilha as matrizes umas abaixo das outras.
+TOCOL|matriz;[ignorar];[por_coluna]|Converte a matriz em uma única coluna.
+TOROW|matriz;[ignorar];[por_coluna]|Converte a matriz em uma única linha.
+DROP|matriz;linhas;[colunas]|Remove as primeiras (ou últimas) linhas e colunas.
+FIND|texto_procurado;no_texto;[posição_inicial]|Posição de um texto em outro (distingue maiúsculas de minúsculas).
+SEARCH|texto_procurado;no_texto;[posição_inicial]|Posição de um texto em outro (aceita * e ?).
+TRIM|texto|Remove os espaços em excesso.
+CLEAN|texto|Remove os caracteres não imprimíveis.
+CHAR|número|Caractere com esse código.
+CODE|texto|Código do primeiro caractere.
+UNICHAR|número|Caractere Unicode com esse número.
+UNICODE|texto|Número Unicode do primeiro caractere.
+DAYS360|data_inicial;data_final;[método]|Dias entre duas datas, em um ano de 360 dias.
+WEEKDAY|data;[tipo_retornado]|Dia da semana (1: domingo = 1; 2: segunda-feira = 1).
+WEEKNUM|data;[tipo_retornado]|Número da semana no ano.
+IF|condição;valor_se_verdadeiro;[valor_se_falso]|Um valor se a condição for atendida e outro se não for.
+IFS|condição1;valor_se_verdadeiro1;…|O valor da primeira condição que for atendida.
+IFNA|valor;valor_se_nd|Outro valor se o resultado for #N/DISP.
+AND|valor_lógico1;[valor_lógico2];…|VERDADEIRO se todas forem verdadeiras.
+OR|valor_lógico1;[valor_lógico2];…|VERDADEIRO se alguma for verdadeira.
+XOR|valor_lógico1;[valor_lógico2];…|VERDADEIRO se um número ímpar delas for verdadeiro.
+LET|nome1;valor1;…;cálculo|Dá nomes a valores para usá-los no cálculo.
+ISERR|valor|VERDADEIRO se for um erro diferente de #N/DISP.
+ISNA|valor|VERDADEIRO se for #N/DISP.
+NA||O erro #N/DISP.
+SHEET|[valor]|Número da planilha.
+SHEETS|[referência]|Número de planilhas.
+RATE|núm_períodos;pagamento;valor_atual;[valor_futuro];[pagamento_antecipado];[estimativa]|Taxa de juros por período.
+IRR|valores;[estimativa]|Taxa interna de retorno.
+MIRR|valores;taxa_financiamento;taxa_reinvestimento|Taxa interna de retorno modificada.
+XIRR|valores;datas;[estimativa]|Taxa interna de retorno de pagamentos em datas quaisquer.
+EFFECT|taxa_nominal;períodos_por_ano|Taxa de juros anual efetiva.
+NOMINAL|taxa_efetiva;períodos_por_ano|Taxa de juros anual nominal.
+RRI|núm_períodos;valor_atual;valor_futuro|Taxa de juros equivalente ao crescimento de um investimento.
+FVSCHEDULE|capital;taxas|Valor futuro com taxas de juros variáveis.
+SLN|custo;valor_residual;vida_útil|Depreciação linear.
+SYD|custo;valor_residual;vida_útil;período|Depreciação pela soma dos anos.
+DB|custo;valor_residual;vida_útil;período;[meses]|Depreciação decrescente de taxa fixa.
+DDB|custo;valor_residual;vida_útil;período;[fator]|Depreciação decrescente de taxa dupla.
+VDB|custo;valor_residual;vida_útil;período_inicial;período_final;[fator];[sem_mudança]|Depreciação decrescente entre dois períodos.
+DSUM|base_de_dados;campo;critérios|Soma de um campo nas linhas que atendem aos critérios.
+DCOUNT|base_de_dados;campo;critérios|Conta os números de um campo nas linhas que atendem aos critérios.
+DCOUNTA|base_de_dados;campo;critérios|Conta as células não vazias nas linhas que atendem aos critérios.
+DAVERAGE|base_de_dados;campo;critérios|Média de um campo nas linhas que atendem aos critérios.
+DMAX|base_de_dados;campo;critérios|O maior valor de um campo nas linhas que atendem aos critérios.
+DMIN|base_de_dados;campo;critérios|O menor valor de um campo nas linhas que atendem aos critérios.
+DGET|base_de_dados;campo;critérios|O único valor de um campo que atende aos critérios.
+RAWSUBTRACT|minuendo;subtraendo1;[subtraendo2];…|Subtrai sem eliminar o ruído de arredondamento.
+BINOM.DIST.RANGE|tentativas;probabilidade_sucesso;núm_sucessos;[núm_sucessos2]|Probabilidade de os sucessos caírem em um intervalo.
+FORECAST.ETS.MULT|data_alvo;valores;linha_temporal;[sazonalidade];[completar_dados];[agregação]|Como PREVISAO.ETS.ADIC, com estações que multiplicam em vez de somar.
+EXPAND|matriz;[linhas];[colunas];[preencher_com]|Aumenta uma matriz até o tamanho indicado.
+TRIMRANGE|intervalo;[aparar_linhas];[aparar_colunas]|Remove as linhas e colunas vazias das bordas.
+ARRAYTOTEXT|matriz;[formato]|Os valores de uma matriz em um só texto.
+FINDB|texto_procurado;no_texto;[posição_inicial]|Como PROCURAR, contando os caracteres asiáticos como dois.
+SEARCHB|texto_procurado;no_texto;[posição_inicial]|Como LOCALIZAR, contando os caracteres asiáticos como dois.
+REPLACEB|texto_original;posição_inicial;núm_bytes;texto_novo|Como MUDAR, contando os caracteres asiáticos como dois.
+REGEXEXTRACT|texto;padrão;[modo_retorno];[ignorar_maiúsculas]|O que corresponde a uma expressão regular.
+SCAN|valor_inicial;matriz;função|Como REDUCE, com cada valor intermediário.
+ACCRINT|emissão;primeiro_juro;liquidação;taxa;valor_nominal;frequência;[base_dias];[método_cálculo]|Juros acumulados de um título com pagamentos periódicos.
+ACCRINTM|emissão;liquidação;taxa;[valor_nominal];[base_dias]|Juros acumulados de um título que paga no vencimento.
+AMORDEGRC|custo;data_compra;primeiro_período;valor_residual;período;taxa;[base_dias]|Depreciação decrescente do sistema francês.
+AMORLINC|custo;data_compra;primeiro_período;valor_residual;período;taxa;[base_dias]|Depreciação linear do sistema francês.
+COUPDAYBS|liquidação;vencimento;frequência;[base_dias]|Dias do período do cupom antes da liquidação.
+COUPDAYS|liquidação;vencimento;frequência;[base_dias]|Dias do período do cupom que contém a liquidação.
+COUPDAYSNC|liquidação;vencimento;frequência;[base_dias]|Dias desde a liquidação até o cupom seguinte.
+COUPNCD|liquidação;vencimento;frequência;[base_dias]|Data do cupom seguinte à liquidação.
+COUPNUM|liquidação;vencimento;frequência;[base_dias]|Cupons a pagar.
+COUPPCD|liquidação;vencimento;frequência;[base_dias]|Data do cupom anterior à liquidação.
+DURATION|liquidação;vencimento;cupom;rendimento;frequência;[base_dias]|Duração de Macaulay de um título de renda fixa, em anos.
+MDURATION|liquidação;vencimento;cupom;rendimento;frequência;[base_dias]|Duração modificada de um título de renda fixa.
+INTRATE|liquidação;vencimento;investimento;reembolso;[base_dias]|Taxa de juros de um título totalmente investido.
+ODDFPRICE|liquidação;vencimento;emissão;primeiro_cupom;taxa;rendimento;reembolso;frequência;[base_dias]|Preço de um título de renda fixa com o primeiro período irregular.
+ODDFYIELD|liquidação;vencimento;emissão;primeiro_cupom;taxa;preço;reembolso;frequência;[base_dias]|Rendimento de um título de renda fixa com o primeiro período irregular.
+ODDLPRICE|liquidação;vencimento;último_juro;taxa;rendimento;reembolso;frequência;[base_dias]|Preço de um título de renda fixa com o último período irregular.
+ODDLYIELD|liquidação;vencimento;último_juro;taxa;preço;reembolso;frequência;[base_dias]|Rendimento de um título de renda fixa com o último período irregular.
+PRICE|liquidação;vencimento;taxa;rendimento;reembolso;frequência;[base_dias]|Preço de um título de renda fixa por 100 de valor nominal.
+TBILLEQ|liquidação;vencimento;desconto|Rendimento de uma letra do Tesouro como se fosse um título de renda fixa.
+TBILLPRICE|liquidação;vencimento;desconto|Preço de uma letra do Tesouro.
+TBILLYIELD|liquidação;vencimento;preço|Rendimento de uma letra do Tesouro.
+YIELD|liquidação;vencimento;taxa;preço;reembolso;frequência;[base_dias]|Rendimento de um título de renda fixa com pagamentos periódicos.
+DPRODUCT|base_de_dados;campo;critérios|Multiplica os valores das linhas que atendem aos critérios.
+DSTDEV|base_de_dados;campo;critérios|Desvio padrão de uma amostra das linhas que atendem aos critérios.
+DSTDEVP|base_de_dados;campo;critérios|Desvio padrão de todas as linhas que atendem aos critérios.
+DVAR|base_de_dados;campo;critérios|Variância de uma amostra das linhas que atendem aos critérios.
+DVARP|base_de_dados;campo;critérios|Variância de todas as linhas que atendem aos critérios.
