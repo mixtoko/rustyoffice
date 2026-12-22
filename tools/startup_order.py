@@ -60,7 +60,9 @@ def trace(binary, tracer, out):
     rt = tempfile.mkdtemp(prefix="rustyoffice-order-")
     os.chmod(rt, 0o700)
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
-    env.update(XDG_RUNTIME_DIR=rt, XDG_STATE_HOME=os.path.join(rt, "state"), XDG_CONFIG_HOME=os.path.join(rt, "config"))
+    env.update(XDG_RUNTIME_DIR=rt, XDG_STATE_HOME=os.path.join(rt, "state"), XDG_CONFIG_HOME=os.path.join(rt, "config"),
+               # No session bus: what is opened here must not reach the desktop of whoever runs this.
+               DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent/bus")
     weston = subprocess.Popen(["timeout", "600", "weston", "--backend=headless", "--socket=order", "--width=1600",
                                "--height=1000", "--idle-time=0"], env=env, stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL, start_new_session=True)
