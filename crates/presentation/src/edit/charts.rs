@@ -54,7 +54,7 @@ impl Editor {
         let slide = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
         let theme = self.chart_theme(i, f)?;
         let part = self.put_chart(None, g, Some(book), &theme)?;
-        let (sw, sh) = self.sizes();
+        let (sw, sh) = self.size_of(i);
         let (w, h) = (sw * 0.7, sh * 0.62);
         let c = [(sw - w) / 2., (sh - h) / 2., w, h];
         self.group(|e| {
