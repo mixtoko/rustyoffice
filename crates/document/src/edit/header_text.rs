@@ -149,6 +149,8 @@ impl Editor {
             if !style.is_empty() {
                 prop += &format!("<w:pStyle w:val=\"{}\"/>", ooxml::tree::escape(&style));
             }
+            // The lines of a header go together, as Word's style for it has them.
+            let spacing = if style.is_empty() { "<w:spacing w:before=\"0\" w:after=\"0\"/>" } else { "" };
             let twips = |v: f32| (v * 20.).round() as i32;
             if !single {
                 let ours = [twips(width / 2.), twips(width)];
@@ -161,10 +163,10 @@ impl Editor {
                 } else if stops.iter().any(|t| twips(t.pos) == ours[0]) {
                     prop += &format!("<w:tab w:val=\"clear\" w:pos=\"{}\"/>", ours[0]);
                 }
-                prop += &format!("<w:tab w:val=\"right\" w:pos=\"{}\"/></w:tabs><w:jc w:val=\"left\"/>", ours[1]);
+                prop += &format!("<w:tab w:val=\"right\" w:pos=\"{}\"/></w:tabs>{spacing}<w:jc w:val=\"left\"/>", ours[1]);
             } else {
                 let k = used.iter().position(|u| *u).unwrap_or(0);
-                prop += &format!("<w:jc w:val=\"{}\"/>", ["left", "center", "right"][k]);
+                prop += &format!("{spacing}<w:jc w:val=\"{}\"/>", ["left", "center", "right"][k]);
             }
             body += &format!("<w:p><w:pPr>{prop}</w:pPr>");
             for (z, s) in line.iter().enumerate() {
