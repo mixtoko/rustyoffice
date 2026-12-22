@@ -115,6 +115,20 @@ pub(super) enum Op {
     /// Animation pane, show settings, outline and notes page views, media.
     Extra(OpX),
 }
+/// Name in the "»" menu of a bar of the buttons whose help says more than that.
+pub(super) fn hidden_name(a: Action) -> Option<&'static str> {
+    if a == Action::Image {
+        return Some("Imagen");
+    }
+    let Action::Impress(o) = a else { return None };
+    if let Op::Drawing(d) = o {
+        return stroke::hidden_name(d).or(Some(op_help(o)));
+    }
+    if o == Op::Extra(OpX::Obj(OpO::ListMenu)) {
+        return Some("Lista");
+    }
+    Some(master::TAIL_MENUS.iter().find(|x| x.1 == o).map_or(op_help(o), |x| x.0))
+}
 pub(super) fn op_help(o: Op) -> &'static str {
     match o {
         Op::NewSlideMenu => "Diapositiva nueva (Ctrl+M)",

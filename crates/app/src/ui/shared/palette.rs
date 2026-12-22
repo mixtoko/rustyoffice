@@ -167,7 +167,7 @@ impl App {
                 self.orders_of(a, &crate::lang::tr(name), 0, &mut v);
             }
         }
-        let bars: Vec<Action> = self.areas.iter().map(|z| z.1).collect();
+        let bars: Vec<Action> = self.areas.iter().map(|z| z.1).chain(self.hidden.iter().map(|h| h.0)).collect();
         for a in bars {
             let name = crate::lang::tr(crate::ui::access::tooltip(a)).to_string();
             if name.is_empty() || matches!(a, Action::Close(_) | Action::Next(_) | Action::CloseSearch | Action::ScrollSheetTabs(_)) {
