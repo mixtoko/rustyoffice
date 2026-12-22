@@ -8,9 +8,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
-- Connectors can be written on: choose one and type its label, which stays beside it. Glued to the same side of two shapes, they go round them.
+- Connectors can be written on: choose one and type its label, which stays beside it. Glued to the same side of two shapes, they go round them; an end dropped on a point of a shape stays at it when the shapes move.
 - Drawing scale (File > Page): dimension lines and the status bar give the real measures, in the unit chosen. It is kept in ODG and read from the drawings of LibreOffice. Pages from A0 to A6.
-- The masters and layouts of the master view show their placeholders in the panel.
+- The masters and layouts of the master view show their placeholders in the panel, and the prompt of an empty placeholder no longer shows through a picture put over it.
 - Slides copied from another window can be pasted with the design of the presentation (Ctrl+Shift+V).
 - Text that does not fit its placeholder gets smaller in new presentations, new charts follow the colours of the theme, and typing on the Data page of a chart goes to its cells.
 - ODP, ODG and PPT files keep the language of their text when they are opened and saved, and new text is marked with that of the program.
@@ -24,6 +24,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### In every app
 - In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
+- Buttons that only show a sign (close a tab, zoom, new sheet, tab stops of the ruler, name box) say what they do under the mouse.
 - Texts that were cut, covered or too faint in some languages, in dark mode or in small windows can be read whole: dialogs, the print preview, templates, the box to find and replace, and menu entries that are off.
 - Without a window (`--screenshot`, `--convert`…) nothing outside the program is touched: no file dialogs, downloads, printing, mail or other programs.
 - SmartArt is drawn in RustyWriter and RustyCalc as in RustyImpress, also when the file does not carry its drawing, and is saved in ODT, ODP and ODS as shapes; groups of shapes are drawn in RustyCalc.

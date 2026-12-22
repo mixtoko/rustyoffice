@@ -139,13 +139,13 @@ fn title_and_description_are_two_things() {
 
 #[test]
 fn a_connector_with_a_label_stays_glued() {
-    let page = r#"<draw:rect draw:id="a" draw:name="A" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"/><draw:rect draw:id="b" draw:name="B" svg:x="8cm" svg:y="6cm" svg:width="2cm" svg:height="2cm"/><draw:connector draw:name="C" draw:type="standard" draw:start-shape="a" draw:start-glue-point="1" draw:end-shape="b" draw:end-glue-point="3" svg:x1="3cm" svg:y1="2cm" svg:x2="8cm" svg:y2="7cm" draw:line-skew="1cm"><text:p>Yes</text:p></draw:connector>"#;
+    let page = r#"<draw:rect draw:id="a" draw:name="A" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"/><draw:rect draw:id="b" draw:name="B" svg:x="8cm" svg:y="6cm" svg:width="2cm" svg:height="2cm"/><draw:connector draw:name="C" draw:type="standard" draw:start-shape="a" draw:start-glue-point="1" draw:end-shape="b" draw:end-glue-point="3" svg:x1="3cm" svg:y1="2cm" svg:x2="8cm" svg:y2="7cm" draw:line-skew="1cm" xmlns:ro="urn:rustyoffice:odf" ro:sides=",1"><text:p>Yes</text:p></draw:connector>"#;
     let (pptx, back) = round_trip(&odg("", "", "", page));
     let slide = part(&pptx, "ppt/slides/slide1.xml");
-    assert!(slide.contains(" ends=\"") && slide.contains("fmla=\"val ") && !slide.contains("cxnSp"), "{slide}");
+    assert!(slide.contains(" ends=\"") && slide.contains(" sides=\",1\"") && slide.contains("fmla=\"val ") && !slide.contains("cxnSp"), "{slide}");
     let c = part(&back, "content.xml");
     let c = &c[c.find("<draw:connector").unwrap()..];
-    for s in ["draw:start-shape=", "draw:start-glue-point=\"1\"", "draw:end-shape=", "draw:end-glue-point=\"3\"", "draw:line-skew=\"1cm\"", "Yes"] {
+    for s in ["draw:start-shape=", "draw:start-glue-point=\"1\"", "draw:end-shape=", "draw:end-glue-point=\"3\"", "draw:line-skew=\"1cm\"", "ro:sides=\",1\"", "Yes"] {
         assert!(c.contains(s), "{s}: {c}");
     }
 }

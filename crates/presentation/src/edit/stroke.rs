@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 /// End of a connector glued to a shape: the shape (its element in the slide tree) and the
 /// connection site, with the OOXML rectangle convention: 0 top, 1 left, 2 bottom, 3 right; from
-/// 4 on, a glue point of its own (`glue_site`).
+/// 4 on, a glue point of its own (`glue_site`); plus `FIXED`, a side chosen by hand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Union {
     pub shape: u32,
@@ -191,6 +191,10 @@ pub(crate) fn reconnect(a: &mut Tree) {
         let scan = |k: usize, p: (f32, f32)| targets[k].map_or(p, |(_, g)| g.center());
         // The one of its own it was put on, or the side that faces `p`.
         let place = |end: usize, id: u32, g: &Xf, p: (f32, f32)| {
+            // A side chosen by hand is kept.
+            if let Some((_, k)) = u[end].filter(|x| x.1 >= glue::FIXED) {
+                return (g.position(k % 4), k);
+            }
             let own = u[end].and_then(|x| g.site(x.1, glue.get(&id)?));
             own.unwrap_or_else(|| {
                 let k = round.unwrap_or_else(|| nearest_site(g, p));
@@ -353,7 +357,7 @@ impl Editor {
         let cnvs = self.cnv_of(i, &ids)?;
         let mut k = cnvs.into_iter();
         let glue: Vec<Option<(u32, u8)>> = joins.iter().map(|u| u.and_then(|u| Some((k.next().flatten()?, u.position % 4)))).collect();
-        let own: Vec<String> = joins.iter().map(|u| u.map_or(0, |u| u.position / 4)).map(|k| if k == 0 { String::new() } else { k.to_string() }).collect();
+        let own = [0, 1].map(|k| joins[k].map_or(0, |u| u.position / 4));
         let connector = glue.iter().any(Option::is_some);
         let g = Xf::from_ends(a, b);
         let arrowheads = arrowheads.map(|p| ARROWHEADS.iter().find(|x| x.1 == p).map_or("none", |x| x.1));
@@ -372,7 +376,10 @@ impl Editor {
                         ln += &format!("<{a}:{k} type=\"{t}\" w=\"lg\" len=\"lg\"/>");
                     }
                 }
-                let own = if own.iter().all(String::is_empty) { format!("<{p}:nvPr/>") } else { format!("<{p}:nvPr><{p}:extLst><{p}:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" joins=\"{1}\"/></{p}:ext></{p}:extLst></{p}:nvPr>", page::ODF_URI, own.join(",")) };
+                let own = match glue::joins_text(own) {
+                    t if t.is_empty() => format!("<{p}:nvPr/>"),
+                    t => format!("<{p}:nvPr><{p}:extLst><{p}:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\"{t}/></{p}:ext></{p}:extLst></{p}:nvPr>", page::ODF_URI),
+                };
                 let (name, geo) = if connector || geo.is_some() { ("Conector", geo.unwrap_or("straightConnector1")) } else if arrowheads.iter().any(|p| *p != "none") { ("Flecha", "straightConnector1") } else { ("Línea", "line") };
                 Ok(format!("<{p}:cxnSp><{p}:nvCxnSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvCxnSpPr>{c}</{p}:cNvCxnSpPr>{own}</{p}:nvCxnSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom><{a}:ln w=\"19050\">{ln}</{a}:ln></{p}:spPr>{}</{p}:cxnSp>", xfrm_txt(a, g), style(p, a, 1, 0, "tx1")))
             },
