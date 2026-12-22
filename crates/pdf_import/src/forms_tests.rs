@@ -392,18 +392,31 @@ fn nothing_goes_unencrypted_by_mistake() {
 fn other_programs_open_what_is_filled_in() {
     let run = |program: &str, args: &[&std::ffi::OsStr]| std::process::Command::new(program).args(args).output().ok();
     let d = testdir::TempDir::new("pdf-formulario-cifrado");
-    let p = d.path().join("a.pdf");
+    let (p, before) = (d.path().join("a.pdf"), d.path().join("before.pdf"));
+    let mut opened = std::collections::BTreeSet::new();
     for way in hostile::WAYS {
         for passwords in [["", "owner"], ["user", "owner"]] {
             let b = hostile::protected(&hostile::form(), way, passwords, -4);
             let password = Some(passwords[0]).filter(|p| !p.is_empty());
             let id = read(&b, password).unwrap().fields[0].id;
+            std::fs::write(&before, &b).unwrap();
             std::fs::write(&p, fill(&b, password, &[(id, text_of("Grace Hopper"))], &none).unwrap()).unwrap();
+            if let Ok(keep) = std::env::var("KEEP_FORMS") {
+                std::fs::copy(&p, format!("{keep}/{}-{}.pdf", way.0.replace([' ', ','], "_"), passwords[0])).unwrap();
+            }
             for (k, word) in passwords.iter().enumerate().filter(|x| !x.1.is_empty()) {
                 let flag = ["-upw", "-opw"][k];
                 if let Some(o) = run("pdftotext", &[flag.as_ref(), word.as_ref(), p.as_ref(), "-".as_ref()]) {
                     let (text, err) = (String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned());
                     assert!(o.status.success() && text.contains("Grace Hopper") && text.contains("Some words to mark here") && err.is_empty(), "{} {word}: {text} {err}", way.0);
+                }
+                // Ghostscript does not know all the ways: only what it opened before has to open after.
+                let gs = |p: &std::path::Path| run("gs", &["-q".as_ref(), "-dSAFER".as_ref(), "-dNOPAUSE".as_ref(), "-dBATCH".as_ref(), "-sDEVICE=txtwrite".as_ref(), "-sOutputFile=-".as_ref(), format!("-sPDFPassword={word}").as_ref(), p.as_ref()]).map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
+                let all = |t: &str| t.contains("Some words to mark here");
+                if gs(&before).is_some_and(|t| all(&t)) {
+                    let text = gs(&p).unwrap();
+                    assert!(text.contains("Grace Hopper") && all(&text), "{} {word}: {text}", way.0);
+                    opened.insert(way.0);
                 }
                 if let Some(o) = run("qpdf", &["--check".as_ref(), format!("--password={word}").as_ref(), p.as_ref()]) {
                     assert!(o.status.success(), "{} {word}: {}", way.0, String::from_utf8_lossy(&o.stderr));
@@ -411,6 +424,7 @@ fn other_programs_open_what_is_filled_in() {
             }
         }
     }
+    println!("Ghostscript opened {opened:?}");
 }
 
 /// Protected by LibreOffice with a password for the permissions, with RC4 of 128 bits, that

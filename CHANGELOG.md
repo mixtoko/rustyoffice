@@ -15,7 +15,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The screen no longer goes off during a slide show.
 - Presenter console: a click on the slide does the same as on the show (clips, buttons, next step), the laser pointer follows the pointer over it and has its own button, the slide number being typed is seen, and the notes of each slide begin at their first line, with a mark of how far they go.
 - Text written in the Outline view gets smaller when it does not fit its slide.
-- PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in the PDF itself, which is still a form. Opening one tells it. Scripts of the PDF are not run.
 - Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
