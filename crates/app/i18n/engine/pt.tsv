@@ -223,6 +223,7 @@ El archivo no es una hoja de cálculo.	O ficheiro não é uma folha de cálculo.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alguns nomes de folha foram encurtados ou perderam sinais que o Excel não admite.
 Alguna hoja llega a la última fila.	Alguma folha chega à última linha.
 Se omitió el formato de algunas celdas vacías.	Omitiu-se a formatação de algumas células vazias.
+La hoja es demasiado grande: faltan celdas.	A folha é demasiado grande: faltam células.
 La hoja es demasiado grande: faltan filas.	A folha é demasiado grande: faltam linhas.
 No se conservan algunas filas ocultas vacías.	Algumas linhas ocultas vazias não são mantidas.
 Se omitió el formato de algunas filas vacías.	Omitiu-se a formatação de algumas linhas vazias.

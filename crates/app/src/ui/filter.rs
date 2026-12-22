@@ -42,6 +42,8 @@ impl App {
         let z = match (&h.filter, (r.f0, r.c0) == (r.f1, r.c1)) {
             (Some(_), _) => None,
             (None, true) => Some(sheet::whole_block(&h, f, c)),
+            // Beyond the data there is nothing to filter.
+            (None, false) if r.f0 >= h.used.0 || r.c0 >= h.used.1 => Some(sheet::whole_block(&h, f, c)),
             (None, false) => Some(Range { f1: r.f1.min(h.used.0.max(1) - 1), c1: r.c1.min(h.used.1.max(1) - 1), ..r }),
         };
         self.edit(|e, v| e.filter_values(&mut v.workbook, sheet, z));
