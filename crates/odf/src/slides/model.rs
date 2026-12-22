@@ -361,6 +361,8 @@ impl Char {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Field {
     Number,
+    /// How many slides there are.
+    Count,
     Date,
     Hour,
 }
@@ -516,6 +518,8 @@ pub struct Pres {
     /// Layers of a drawing that are not the standard ones with their usual settings.
     pub layers: Vec<Layer>,
     pub guides: Vec<Guide>,
+    /// Number of the first slide, when it is not 1.
+    pub first: Option<i64>,
     /// Slide show settings and custom shows.
     pub show: super::show::Show,
 }

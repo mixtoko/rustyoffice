@@ -21,6 +21,16 @@ const TO_RANGE: u8 = 12;
 
 /// Filter buttons of tables carry the place of the table above the column.
 pub(super) const TABLE_BUTTON: u32 = 1 << 16;
+pub(super) fn tag(table: usize, col: u32) -> u32 {
+    (table as u32 + 1) * TABLE_BUTTON + col
+}
+/// Table and column of a button; `None` for those of the sheet's filter.
+pub(super) fn tagged(tag: u32) -> Option<(usize, u32)> {
+    Some(((tag / TABLE_BUTTON).checked_sub(1)? as usize, tag % TABLE_BUTTON))
+}
+/// Kinds of chart that suit a pivot table, by their place in the list of charts: all but
+/// scatter, bubbles and stock.
+const PIVOT_KINDS: [u8; 8] = [0, 1, 2, 3, 4, 6, 7, 10];
 
 /// Names of the families of styles, as shown.
 const FAMILY_NAMES: [&str; 3] = ["Claro", "Medio", "Oscuro"];
@@ -111,13 +121,14 @@ impl Content for Design {
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let s = &self.settings;
         let check = |id, text: &str, on| Control::Checkbox { id, text: text.into(), on };
-        let o = Options { header: true, totals: s.totals, banded_rows: s.banded_rows, banded_columns: s.banded_columns, first_column: s.first_column, last_column: s.last_column };
+        let o = Options { header: s.header, totals: s.totals, banded_rows: s.banded_rows, banded_columns: s.banded_columns, first_column: s.first_column, last_column: s.last_column };
         let mut v = vec![
             vec![Control::Label("Nombre".into()), Control::TextField { id: NAME, width: 200. }, Control::Label("Rango".into()), Control::TextField { id: RANGE, width: 120. }],
             vec![
                 Control::Column(
                     250.,
                     vec![
+                        vec![check(HEADER, "Fila de encabezado", s.header)],
                         vec![check(TOTALS, "Fila de totales", s.totals)],
                         vec![check(BANDED_ROWS, "Filas con bandas", s.banded_rows)],
                         vec![check(BANDED_COLUMNS, "Columnas con bandas", s.banded_columns)],
@@ -140,12 +151,17 @@ impl Content for Design {
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         let s = &mut self.settings;
         match a {
+            Act::Toggle(HEADER) => {
+                s.header = !s.header;
+                // The buttons are in the header: they go and come back with it.
+                s.filter_buttons = s.header;
+            }
             Act::Toggle(TOTALS) => s.totals = !s.totals,
             Act::Toggle(BANDED_ROWS) => s.banded_rows = !s.banded_rows,
             Act::Toggle(BANDED_COLUMNS) => s.banded_columns = !s.banded_columns,
             Act::Toggle(FIRST) => s.first_column = !s.first_column,
             Act::Toggle(LAST) => s.last_column = !s.last_column,
-            Act::Toggle(BUTTONS) => s.filter_buttons = !s.filter_buttons,
+            Act::Toggle(BUTTONS) => s.filter_buttons = !s.filter_buttons && s.header,
             Act::Choose(STYLE, i) => self.style = (i as usize).min(table_styles::COUNT),
             Act::Choose(TOTAL, i) => {
                 if let Some(c) = &mut self.column {
@@ -220,8 +236,12 @@ impl App {
         } else {
             vec![op("Tabla…", k, cmd(0))]
         };
+        v.push(op("Segmentación de datos…", "", Action::Data(data::DataAction::Tool(data_tools::Tool::Slicers))));
         if self.pivot_here().is_some() {
-            v.push(op("Gráfico dinámico", "", cmd(3)));
+            v.push(op(format!("{} ▸", crate::lang::tr("Gráfico dinámico")), "", cmd(3)));
+        }
+        if self.chosen_pivot_chart().is_some() {
+            v.push(op(format!("{} ▸", crate::lang::tr("Tipo de gráfico dinámico")), "", cmd(4)));
         }
         v
     }
@@ -229,8 +249,7 @@ impl App {
         match k {
             0 => self.open_new_table(),
             1 => self.open_table_design(),
-            3 => self.insert_pivot_chart(),
-            4 => self.pivot_chart_button(),
+            3 | 4 => self.pivot_chart_menu(k == 4),
             _ => {
                 let Some((i, _, (f, c))) = self.active() else { return };
                 let Some(k) = self.sheet_view().and_then(|v| v.workbook.table_at(i, f, c).map(|x| x.0)) else { return };
@@ -238,10 +257,40 @@ impl App {
             }
         }
     }
-    /// A column chart of the pivot table under the cursor.
-    fn insert_pivot_chart(&mut self) {
+    /// The chosen object, if it is a pivot chart.
+    pub(super) fn chosen_pivot_chart(&mut self) -> Option<usize> {
+        let v = self.sheet_view()?;
+        let n = v.selected?;
+        matches!(&v.sheet()?.objects.get(n)?.content, ::spreadsheet::Content::Chart(g) if g.pivot.is_some()).then_some(n)
+    }
+    /// The kinds of pivot chart, for a new one or to change the chosen one.
+    fn pivot_chart_menu(&mut self, change: bool) {
+        let current = if change { self.chosen_pivot_chart() } else { None }.and_then(|n| match &self.sheet_view()?.sheet()?.objects.get(n)?.content {
+            ::spreadsheet::Content::Chart(g) => Some(ooxml::chart::preset::kind_of(g)),
+            _ => None,
+        });
+        let cmd = |k| Action::Data(data::DataAction::Tool(data_tools::Tool::PivotChart(k, change)));
+        let v = PIVOT_KINDS.iter().map(|k| {
+            let name = ::spreadsheet::objects::CHARTS[*k as usize];
+            if current == Some(*k as usize) { op(format!("{} ✓", crate::lang::tr(name)), "", cmd(*k)) } else { op(name, "", cmd(*k)) }
+        });
+        let v = v.collect();
+        let (x, y) = self.menu_pos;
+        self.open_menu(x, y, v);
+    }
+    /// A chart of the pivot table under the cursor, or another kind for the chosen one.
+    pub(super) fn pivot_chart(&mut self, kind: u8, change: bool) {
+        let kind = kind as usize;
+        if change {
+            let Some(n) = self.chosen_pivot_chart() else { return };
+            self.edit(|e, v| e.set_pivot_chart_kind(&mut v.workbook, v.idx, n, kind));
+            if let Some(v) = self.sheet_view() {
+                v.selected = Some(n);
+            }
+            return;
+        }
         let Some((i, k)) = self.pivot_here() else { return self.notify("Pon el cursor en una tabla dinámica") };
-        if let Some(o) = self.edit(|e, v| e.insert_pivot_chart(&mut v.workbook, i, k, 0)) {
+        if let Some(o) = self.edit(|e, v| e.insert_pivot_chart(&mut v.workbook, i, k, kind)) {
             if let Some(v) = self.sheet_view() {
                 v.selected = Some(o);
             }
@@ -255,10 +304,10 @@ impl App {
         if !h.objects.iter().any(|x| matches!(&x.content, ::spreadsheet::Content::Chart(g) if g.pivot.is_some())) {
             return;
         }
-        let boxes: Vec<(Rect, Vec<String>)> = (0..h.objects.len()).filter_map(|n| Some((v.object_box(n)?, v.workbook.pivot_chart_fields(v.idx, n)?.1))).collect();
-        for (c, names) in boxes {
+        let boxes: Vec<(usize, Rect, Vec<String>)> = (0..h.objects.len()).filter_map(|n| Some((n, v.seen(v.object_box(n)?), v.workbook.pivot_chart_fields(v.idx, n)?.1))).collect();
+        for (n, c, names) in boxes {
             let (mut x, y) = (c[0] + 6., c[1] + 6.);
-            for s in names {
+            for (b, s) in names.into_iter().enumerate() {
                 let w = (self.raw_width(&s, 12., false) + 22.).min(c[0] + c[2] - x - 6.);
                 if w < 30. {
                     break;
@@ -268,16 +317,19 @@ impl App {
                 o.extend(render::frame(x, y, w, 20., 1., 0x9AA0A6));
                 self.raw_clipped(o, &s, x + 5., y + 10., w - 20., 12., t.text);
                 o.push(Command::Polygon { points: vec![(x + w - 12., y + 8.), (x + w - 5., y + 8.), (x + w - 8.5, y + 13.)], color: 0x4B5058 });
-                self.areas.push((q, Action::Data(data::DataAction::Tool(data_tools::Tool::Table(4)))));
+                self.areas.push((q, Action::Data(data::DataAction::Tool(data_tools::Tool::PivotField(n as u16, b as u8)))));
                 x += w + 4.;
             }
         }
     }
-    /// A field button of a pivot chart: its table, ready to change.
-    fn pivot_chart_button(&mut self) {
-        let (x, y) = self.mouse;
+    /// A field button of a pivot chart: the items of that field, to choose which are shown. That
+    /// of a value has none: it leads to its table, ready to change.
+    pub(super) fn pivot_field(&mut self, n: usize, b: usize) {
+        let Some((i, k, d, field)) = self.edit(|e, v| e.pivot_button(&v.workbook, v.idx, n, b)) else { return };
+        if let Some(c) = field {
+            return self.open_pivot_filter(i, k, c, &d);
+        }
         let Some(v) = self.sheet_view() else { return };
-        let Some((n, _)) = v.object_at(x, y) else { return };
         let Some(((j, r), _)) = v.workbook.pivot_chart_fields(v.idx, n) else { return };
         if j != v.idx {
             v.go_to_sheet(j);
@@ -318,12 +370,14 @@ impl App {
         }
     }
     /// Filter buttons over the header of a table: the panel of the column, with its values.
-    pub(super) fn table_filter_panel(&mut self, tag: u32) -> Option<(usize, Vec<::spreadsheet::filter::Choice>, bool)> {
-        let k = (tag / TABLE_BUTTON).checked_sub(1)? as usize;
+    #[allow(clippy::type_complexity)]
+    pub(super) fn table_filter_panel(&mut self, tag: u32) -> Option<(usize, Vec<::spreadsheet::filter::Choice>, bool, [Vec<Option<u32>>; 2])> {
+        let (k, col) = tagged(tag)?;
         let v = self.sheet_view()?;
         let h = v.sheet()?;
-        let (options, missing) = v.workbook.table_filter_options(&h, k, tag % TABLE_BUTTON);
-        Some((k, options, missing))
+        let (options, missing) = v.workbook.table_filter_options(&h, k, col);
+        let colors = v.workbook.table_filter_colors(&h, k, col);
+        Some((k, options, missing, colors))
     }
 }
 

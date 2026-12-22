@@ -16,12 +16,22 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   variants) and Catalan, unpacked only when shown.
 - Indian digit grouping (`12,34,567`): in the en-IN locale, and in any other with the formats `#,##,##0` and `[$-4009]`,
   kept in XLSX and ODS.
+- Slicers of tables and pivot tables in RustyCalc (Data > Slicer), read from and saved to XLSX; columns inserted and
+  deleted across a table, tables without a header row, and pivot charts with a kind and field buttons that filter.
 - Right-to-left text (Arabic, Hebrew, Persian, Urdu) in every app with the Unicode Bidirectional Algorithm: paragraph direction, mirrored alignment, indents,
   lists and tables, cursor and arrows in visual order in RustyWriter; right-to-left sheets in RustyCalc and paragraphs in RustyImpress and RustyDraw; kept in DOCX, ODF, XLSX and PPTX, and searchable in PDF.
+
+### RustyImpress
+- Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
+- Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.
 
 ### RustyDraw
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as
   shapes, images, encrypted PDFs with their password; saved as ODG, never over the PDF.
+- Yellow handles on preset shapes, several shapes resized and rotated together, Shift, Alt and Ctrl while drawing and
+  dragging, Area and Line dialogs, pictures as fill, and shape names and descriptions (also in RustyImpress).
+- Export as Image: PNG, JPG or SVG at any resolution, with a transparent background, one page or all; layers can be
+  renamed, deleted, drawn on and left out of print; moved connector bends are kept in ODG.
 
 ### Performance
 - The program is 11 % smaller (33.0 to 29.3 MB) and its windows take 1 to 2 MB less memory, with the same

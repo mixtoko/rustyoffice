@@ -28,6 +28,12 @@ fn plotted(at: Range, d: &Definition) -> Range {
     r
 }
 
+/// Whether that kind of chart can plot a pivot table: all but those of points (scatter,
+/// bubbles) and stock.
+pub fn suits(kind: usize) -> bool {
+    kind < crate::objects::CHARTS.len() && !matches!(kind, 5 | 8 | 9)
+}
+
 /// The name of the pivot table in what `pivotSource` says: `[Book]Sheet!Name`, `Sheet!Name` or `Name`.
 pub fn source_name(s: &str) -> (&str, Option<String>) {
     let s = s.rsplit_once(']').map_or(s, |x| x.1);
@@ -41,7 +47,7 @@ pub fn source_name(s: &str) -> (&str, Option<String>) {
 }
 
 /// Part, name and buttons of a pivot table as saved: the shown names of its values, then the
-/// fields of rows and columns, by the names of its cache.
+/// fields of rows, columns and filters, by the names of its cache.
 pub(crate) fn buttons(part: &str, t: &ooxml::xml::Node, fields: &[String]) -> (String, String, Vec<String>) {
     let own: Vec<Option<&str>> = t.child("pivotFields").iter().flat_map(|x| x.all_items("pivotField")).map(|f| f.attr("name")).collect();
     let field = |x: usize| own.get(x).copied().flatten().map(String::from).or_else(|| fields.get(x).cloned());
@@ -49,12 +55,13 @@ pub(crate) fn buttons(part: &str, t: &ooxml::xml::Node, fields: &[String]) -> (S
     for axis in ["rowFields", "colFields"] {
         v.extend(t.child(axis).iter().flat_map(|x| x.all_items("field")).filter_map(|f| usize::try_from(f.num::<i64>("x")?).ok()).filter_map(field).take(16));
     }
+    v.extend(t.child("pageFields").iter().flat_map(|x| x.all_items("pageField")).filter_map(|f| f.num::<usize>("fld")).filter_map(field).take(16));
     (part.to_string(), t.attr("name").unwrap_or_default().to_string(), v)
 }
 
 impl Workbook {
-    /// The field buttons of a pivot chart: values, then the fields of the axis and of the
-    /// legend. With the place of the table they belong to.
+    /// The field buttons of a pivot chart: values, then the fields of the axis, of the
+    /// legend and those that filter it. With the place of the table they belong to.
     pub fn pivot_chart_fields(&self, i: usize, o: usize) -> Option<((usize, Range), Vec<String>)> {
         let Content::Chart(g) = &self.sheets.get(i)?.objects.get(o)?.content else { return None };
         let (n, sheet) = source_name(g.pivot.as_deref()?);
@@ -79,7 +86,7 @@ impl Editor {
         let names = crate::pivot::fields(l, d);
         let f = |x: &usize| names.get(*x).cloned().unwrap_or_default();
         let mut v: Vec<String> = d.values.iter().map(|x| crate::labels::label_for(x.1.name(), &f(&x.0))).collect();
-        v.extend(d.rows.iter().chain(&d.columns).map(f));
+        v.extend(d.rows.iter().chain(&d.columns).chain(&d.filters).map(f));
         let part = l.sheets[i].pivot_parts[k].clone();
         let h = std::sync::Arc::make_mut(&mut l.sheets[i]);
         h.pivot_buttons.retain(|x| x.0 != part);
@@ -91,6 +98,9 @@ impl Editor {
         let d = self.read_pivot(l, i, k)?;
         if d.values.is_empty() {
             return Err("La tabla dinámica no tiene ningún valor que dibujar".into());
+        }
+        if !suits(kind) {
+            return Err("Ese tipo de gráfico no vale para una tabla dinámica".into());
         }
         let name = self.pivot_name(l, i, k)?;
         let source = format!("{}!{name}", crate::functions::quote_sheet(&l.sheets[i].name));
@@ -122,6 +132,35 @@ impl Editor {
             }
             Ok(o)
         })
+    }
+    /// Another kind for the pivot chart `o` of sheet `i`.
+    pub fn set_pivot_chart_kind(&mut self, l: &mut Workbook, i: usize, o: usize, kind: usize) -> R<()> {
+        let Some(Content::Chart(g)) = l.sheets.get(i).and_then(|h| h.objects.get(o)).map(|x| &x.content) else { return Err("Ese gráfico ya no existe".into()) };
+        if !suits(kind) {
+            return Err("Ese tipo de gráfico no vale para una tabla dinámica".into());
+        }
+        let mut g = (**g).clone();
+        ooxml::chart::preset::set_kind(&mut g, kind);
+        self.set_chart(l, i, o, &g)
+    }
+    /// What button `b` of the pivot chart `o` of sheet `i` stands for: sheet and place of its
+    /// table, how it is defined and the field, or none if it is that of a value.
+    pub fn pivot_button(&mut self, l: &Workbook, i: usize, o: usize, b: usize) -> R<(usize, usize, Definition, Option<usize>)> {
+        let ((j, r), _) = l.pivot_chart_fields(i, o).ok_or("No se encuentra la tabla dinámica")?;
+        let k = l.sheets[j].pivots.iter().position(|x| *x == r).ok_or("No se encuentra la tabla dinámica")?;
+        let d = self.read_pivot(l, j, k)?;
+        let field = b.checked_sub(d.values.len().min(16)).and_then(|b| d.rows.iter().chain(&d.columns).chain(&d.filters).nth(b).copied());
+        Ok((j, k, d, field))
+    }
+    /// Hides those items of a field of pivot table `k`, by their keys, and shows the others.
+    pub fn filter_pivot(&mut self, l: &mut Workbook, i: usize, k: usize, field: usize, hidden: std::collections::BTreeSet<String>) -> R<()> {
+        let mut d = self.read_pivot(l, i, k)?;
+        if hidden.is_empty() {
+            d.hidden.remove(&field);
+        } else {
+            d.hidden.insert(field, hidden);
+        }
+        self.change_pivot(l, i, k, &d).map(|_| ())
     }
     /// The charts of pivot table `k` of sheet `i` plot it again as it is now.
     pub(crate) fn follow_pivot(&mut self, l: &mut Workbook, i: usize, k: usize) -> R<()> {
@@ -180,6 +219,17 @@ mod tests {
         let x = g(&l);
         assert_eq!(x.pivot.as_deref(), Some("Datos!TablaDinámica1"));
         assert_eq!(crate::edit_chart::data_of(&x).map(|x| x.1), Range::read("E1:F3"));
+        // Another kind, and its button of zones leaves only one.
+        e.set_pivot_chart_kind(&mut l, 0, o, 4).unwrap();
+        assert_eq!((ooxml::chart::preset::kind_of(&g(&l)), g(&l).pivot.as_deref()), (4, Some("Datos!TablaDinámica1")));
+        assert!(e.set_pivot_chart_kind(&mut l, 0, o, 5).is_err() && e.insert_pivot_chart(&mut l, 0, j, 9).is_err());
+        let (i, k, _, field) = e.pivot_button(&l, 0, o, 1).unwrap();
+        assert_eq!((i, k, field, e.pivot_button(&l, 0, o, 0).unwrap().3), (0, j, Some(0), None));
+        let south = crate::pivot::items(&l, &d, 0).into_iter().find(|x| x.text() == "Sur").unwrap().key();
+        e.filter_pivot(&mut l, 0, j, 0, [south].into()).unwrap();
+        assert_eq!((crate::edit_chart::data_of(&g(&l)).map(|x| x.1), ooxml::chart::preset::kind_of(&g(&l))), (Range::read("E1:F2"), 4));
+        e.filter_pivot(&mut l, 0, j, 0, Default::default()).unwrap();
+        assert_eq!(crate::edit_chart::data_of(&g(&l)).map(|x| x.1), Range::read("E1:F3"));
         // A new zone: the chart has one more point after refreshing.
         e.write(&mut l, 0, vec![(4, 0, "Este".into()), (4, 1, "7".into())]).unwrap();
         let mut d2 = e.read_pivot(&l, 0, j).unwrap();

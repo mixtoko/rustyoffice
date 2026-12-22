@@ -288,6 +288,9 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
                 odf::Kind::Drawing => odf::slides::from_pptx_drawing(&ooxml),
             }?;
             let mut warnings = c.warnings;
+            if t == odf::Kind::Sheet && spreadsheet::slicers::any(&ooxml) {
+                warnings.push("OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no".into());
+            }
             // Whatever was not translated on opening does not reach the new file either.
             if odf(own).is_some() {
                 if let Ok((_, mut before)) = read(own) {

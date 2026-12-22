@@ -56,6 +56,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.default = pres.node.child("defaultTextStyle").cloned();
     l.p.layers = super::extras::read_layers(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
+    l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
     if let Some(core) = l.z.read("docProps/core.xml").and_then(|b| Node::read(&b).ok()) {
         l.p.title = core.child("title").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
         l.p.author = core.child("creator").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
@@ -552,6 +553,9 @@ impl<'z, 'b> Reader<'z, 'b> {
         f.description = cnv.and_then(|c| c.attr("descr")).filter(|d| !d.is_empty()).map(String::from);
         f.id = cnv.and_then(|c| c.num::<u32>("id"));
         f.extras = super::extras::read_shape(nv);
+        if let Some(t) = cnv.and_then(|c| c.attr("title")).filter(|t| !t.trim().is_empty()) {
+            f.extras.push(("title".into(), t.to_string()));
+        }
         f.look = super::look::from_pptx(s, nv, &c.theme);
         f.click = cnv.and_then(|n| n.child("hlinkClick")).and_then(|h| self.link(&part.rels, h));
         self.hatch_actual = super::extras::get(&f.extras, "hatch").map(String::from);
@@ -615,6 +619,10 @@ impl<'z, 'b> Reader<'z, 'b> {
                         let prst = g.attr("prst").unwrap_or("rect").to_string();
                         let aj = g.child("avLst").into_iter().flat_map(|l| l.all_items("gd")).filter_map(|d| Some((d.attr("name")?.to_string(), d.attr("fmla")?.strip_prefix("val ")?.trim().parse::<i64>().ok()?))).collect();
                         if s.is("cxnSp") || matches!(prst.as_str(), "line" | "straightConnector1" | "bentConnector2" | "bentConnector3" | "bentConnector4" | "bentConnector5" | "curvedConnector2" | "curvedConnector3" | "curvedConnector4" | "curvedConnector5") {
+                            let aj: Vec<(String, i64)> = aj;
+                            if let Some(a) = aj.first().filter(|a| prst.ends_with("Connector3") && matches!(a.0.as_str(), "adj" | "adj1")) {
+                                f.extras.push(("bend".into(), a.1.to_string()));
+                            }
                             Kind::Connector(prst)
                         } else {
                             Kind::Geom { prst, aj }
@@ -850,6 +858,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                         let t = r.child("t").map(|t| t.text.clone()).unwrap_or_default();
                         let field = match r.attr("type") {
                             Some("slidenum") => Some(Field::Number),
+                            Some("slidecount") => Some(Field::Count),
                             Some(x) if x.starts_with("datetime") => Some(if matches!(x, "datetime10" | "datetime11" | "datetime12" | "datetime13") { Field::Hour } else { Field::Date }),
                             _ => None,
                         };
