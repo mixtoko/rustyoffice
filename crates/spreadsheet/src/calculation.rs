@@ -164,6 +164,9 @@ impl Editor {
 struct Places(BTreeMap<(usize, u32), Vec<(u32, u32)>>);
 /// Steps to look for circles before giving up.
 const MAX_STEPS: u64 = 100_000_000;
+/// The same for repeating them: cells read, and some for each formula. And new text, in bytes.
+const MAX_REPEATS: u64 = 10_000_000;
+const MAX_TEXT: usize = 16 << 20;
 impl Places {
     fn new(v: &[Pos]) -> Places {
         let mut m: BTreeMap<(usize, u32), Vec<(u32, u32)>> = BTreeMap::new();
@@ -293,7 +296,7 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
     }
     let of = |k: &[Part]| -> Vec<Pos> { order.iter().zip(&kind).filter(|x| k.contains(x.1)).map(|x| *x.0).collect() };
     let (mut photos, mut more) = usual(l, &of(&[Part::Before]), graph);
-    let mut work = 0u64;
+    let (mut work, mut text) = (0u64, 0usize);
     let mut bad = Maps::default();
     for (i, h) in l.sheets.iter().enumerate() {
         for (f, c) in h.no_value.iter().filter(|p| order.binary_search(&(i, p.0, p.1)).map_or(true, |k| kind[k] == Part::Before)) {
@@ -316,7 +319,7 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
         let times = if *circle { settings.count } else { 1 };
         let mut good = v.iter().all(|x| x.1.e.is_some() && x.1.matrix.is_none() && !x.1.refs.iter().any(|(h, r)| bad.any_found(*h, r).is_some()));
         for _ in 0..times {
-            if !good || work > MAX_STEPS {
+            if !good || work > MAX_REPEATS {
                 break;
             }
             let mut largest = 0f64;
@@ -327,10 +330,17 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
                     good = false;
                     break;
                 };
-                work += x.count.cells.get() + 1;
+                work += x.count.cells.get() + 10;
                 let new = if new == Value::Empty { Value::Num(0.) } else { new };
                 let old = cell_value(l, h, p.1, p.2);
                 if new != old {
+                    if let Value::Txt(t) = &new {
+                        text += t.len();
+                        if text > MAX_TEXT {
+                            good = false;
+                            break;
+                        }
+                    }
                     largest = largest.max(match (&old, &new) {
                         (Value::Num(a), Value::Num(b)) => (a - b).abs(),
                         _ => f64::INFINITY,
@@ -467,5 +477,17 @@ mod tests {
         assert!((num(&l, "B1") - 2.).abs() < 0.01);
         assert!(num(&l, "C1") > 2e8);
         assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
+    }
+
+    #[test]
+    fn circles_made_to_never_end() {
+        let (mut l, mut e) = book();
+        e.set_calculation(&mut l, Calculation { iterate: true, count: MAX_COUNT, delta: 0., ..Default::default() }).unwrap();
+        let t = testdir::CpuTimer::start();
+        put(&mut l, &mut e, &[("A1", "=A1&A1&\"x\""), ("B1", "=LEN(A1)")]);
+        assert!(matches!(cell_value(&l, &l.sheets[0], 0, 0), Value::Error(_)) || l.sheets[0].no_value.contains(&(0, 0)));
+        e.write(&mut l, 0, (0..5_000).map(|f| (f, 3, format!("=D{}+1", (f + 1) % 5_000 + 1))).collect()).unwrap();
+        assert!(num(&l, "D1") > 0.);
+        assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
     }
 }

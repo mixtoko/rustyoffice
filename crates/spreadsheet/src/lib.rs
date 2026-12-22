@@ -23,6 +23,7 @@ pub mod sparklines;
 pub mod validation;
 pub mod edit_chart;
 pub mod rich;
+pub mod records;
 pub mod calculation;
 #[cfg(test)]
 mod sheet_group_tests;

@@ -161,6 +161,7 @@ impl App {
             "cells" => self.cells_op(super::calc_cells::CellsOp::Menu),
             "insert-cells" => self.cells_op(super::calc_cells::CellsOp::Insert),
             "row-height" => self.cells_op(super::calc_cells::CellsOp::Size(true)),
+            "form" => self.dialog_action(Act::Open(Open::DataForm)),
             "series" => self.dialog_action(Act::Open(Open::Series)),
             "calculation" => self.cells_op(super::calc_cells::CellsOp::Calculation),
             "formulas" => self.cells_op(super::calc_cells::CellsOp::Formulas),

@@ -298,17 +298,19 @@ impl Editor {
         if rest.is_empty() {
             return f(self, l, *first);
         }
+        self.joined(l, |e, l| {
+            let r = f(e, l, *first)?;
+            for i in rest {
+                f(e, l, *i)?;
+            }
+            Ok(r)
+        })
+    }
+    /// Several changes as one step. If one of them cannot be made, none is.
+    pub(crate) fn joined<T>(&mut self, l: &mut Workbook, f: impl FnOnce(&mut Editor, &mut Workbook) -> R<T>) -> R<T> {
         let (done, undone, before) = (std::mem::take(&mut self.done), std::mem::take(&mut self.undone), self.id);
         let nested = std::mem::replace(&mut self.gathering, true);
-        let mut r = f(self, l, *first);
-        for i in rest {
-            if r.is_err() {
-                break;
-            }
-            if let Err(e) = f(self, l, *i) {
-                r = Err(e);
-            }
-        }
+        let r = f(self, l);
         self.gathering = nested;
         if r.is_err() {
             while self.undo(l, false).is_some() {}
@@ -320,9 +322,11 @@ impl Editor {
         }
         self.undone.clear();
         let (after, weight) = (self.id, steps.iter().map(|p| p.weight).sum());
-        let focus = steps.first().map_or((*first, Range::single(0, 0)), |p| p.focus);
+        let focus = steps.first().map_or((0, Range::single(0, 0)), |p| p.focus);
         self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight } });
-        self.forget_old_steps();
+        if !self.gathering {
+            self.forget_old_steps();
+        }
         r
     }
     /// Undoes or redoes. Returns where to look.
