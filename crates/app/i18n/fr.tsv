@@ -3893,6 +3893,19 @@ Se dan por buenas en todos los idiomas	Acceptés dans toutes les langues
 Datos del gráfico	Données du graphique
 Los datos del gráfico están en la hoja «{}»	Les données du graphique sont dans la feuille « {} »
 el gráfico copiado no se entiende	le graphique copié est illisible
+Blanco y negro	Noir et blanc
+Brillo (%)	Luminosité (%)
+Colores	Couleurs
+Contraste (%)	Contraste (%)
+Esa imagen ya no está	Cette image n’est plus là
+Escribe un número de {0} a {1}	Saisissez un nombre de {0} à {1}
+Formato de imagen	Format de l’image
+Formato de imagen…	Format de l’image…
+Los de la imagen	Celles de l’image
+Parte que se oculta por cada lado, en % de la imagen:	Partie masquée de chaque côté, en % de l’image :
+de -100 a 100	de -100 à 100
+eso no es una imagen	ce n’est pas une image
+no puede quedar sin nada que ver	il doit en rester une partie visible
 Agrupar el campo…	Grouper le champ…
 Desagrupar el campo	Dissocier le champ
 Agrupar un campo	Grouper un champ
@@ -3948,3 +3961,9 @@ Según	Selon
 Su nombre	Son nom
 Un campo ya se llama así: elige otro título	Un champ porte déjà ce nom : choisissez un autre titre
 Vacío: el de siempre	Vide : l'habituel
+Eje vertical	Axe vertical
+Etiquetas de datos	Étiquettes de données
+Todo el gráfico	Tout le graphique
+Título del eje horizontal	Titre de l’axe horizontal
+Título del eje secundario	Titre de l’axe secondaire
+Título del eje vertical	Titre de l’axe vertical

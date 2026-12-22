@@ -3893,6 +3893,19 @@ Se dan por buenas en todos los idiomas	Gelten in allen Sprachen als richtig
 Datos del gráfico	Diagrammdaten
 Los datos del gráfico están en la hoja «{}»	Die Daten des Diagramms stehen im Blatt „{}“
 el gráfico copiado no se entiende	das kopierte Diagramm ist nicht lesbar
+Blanco y negro	Schwarzweiß
+Brillo (%)	Helligkeit (%)
+Colores	Farben
+Contraste (%)	Kontrast (%)
+Esa imagen ya no está	Dieses Bild ist nicht mehr da
+Escribe un número de {0} a {1}	Geben Sie eine Zahl von {0} bis {1} ein
+Formato de imagen	Bild formatieren
+Formato de imagen…	Bild formatieren…
+Los de la imagen	Die des Bildes
+Parte que se oculta por cada lado, en % de la imagen:	Auf jeder Seite ausgeblendeter Teil, in % des Bildes:
+de -100 a 100	von -100 bis 100
+eso no es una imagen	das ist kein Bild
+no puede quedar sin nada que ver	ein Teil davon muss sichtbar bleiben
 Agrupar el campo…	Feld gruppieren…
 Desagrupar el campo	Feldgruppierung aufheben
 Agrupar un campo	Ein Feld gruppieren
@@ -3948,3 +3961,9 @@ Según	Nach
 Su nombre	Seinem Namen
 Un campo ya se llama así: elige otro título	Ein Feld heißt schon so: Wählen Sie einen anderen Titel
 Vacío: el de siempre	Leer: der übliche
+Eje vertical	Vertikale Achse
+Etiquetas de datos	Datenbeschriftungen
+Todo el gráfico	Ganzes Diagramm
+Título del eje horizontal	Titel der horizontalen Achse
+Título del eje secundario	Titel der Sekundärachse
+Título del eje vertical	Titel der vertikalen Achse

@@ -3893,6 +3893,19 @@ Se dan por buenas en todos los idiomas	Accepted in every language
 Datos del gráfico	Chart data
 Los datos del gráfico están en la hoja «{}»	The data of the chart is in the sheet “{}”
 el gráfico copiado no se entiende	the copied chart cannot be read
+Blanco y negro	Black and White
+Brillo (%)	Brightness (%)
+Colores	Colours
+Contraste (%)	Contrast (%)
+Esa imagen ya no está	That picture is no longer there
+Escribe un número de {0} a {1}	Enter a number from {0} to {1}
+Formato de imagen	Format Picture
+Formato de imagen…	Format Picture…
+Los de la imagen	Those of the picture
+Parte que se oculta por cada lado, en % de la imagen:	Part hidden on each side, in % of the picture:
+de -100 a 100	from -100 to 100
+eso no es una imagen	that is not a picture
+no puede quedar sin nada que ver	something of it has to remain visible
 Agrupar el campo…	Group Field…
 Desagrupar el campo	Ungroup Field
 Agrupar un campo	Group a Field
@@ -3948,3 +3961,9 @@ Según	According to
 Su nombre	Its name
 Un campo ya se llama así: elige otro título	A field already has that name: choose another title
 Vacío: el de siempre	Empty: the usual one
+Eje vertical	Vertical axis
+Etiquetas de datos	Data labels
+Todo el gráfico	Whole chart
+Título del eje horizontal	Horizontal axis title
+Título del eje secundario	Secondary axis title
+Título del eje vertical	Vertical axis title

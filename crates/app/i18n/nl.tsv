@@ -3829,6 +3829,19 @@ Se dan por buenas en todos los idiomas	In alle talen goedgekeurd
 Datos del gráfico	Grafiekgegevens
 Los datos del gráfico están en la hoja «{}»	De gegevens van de grafiek staan op het blad ‘{}’
 el gráfico copiado no se entiende	de gekopieerde grafiek kan niet worden gelezen
+Blanco y negro	Zwart-wit
+Brillo (%)	Helderheid (%)
+Colores	Kleuren
+Contraste (%)	Contrast (%)
+Esa imagen ya no está	Die afbeelding is er niet meer
+Escribe un número de {0} a {1}	Typ een getal van {0} tot {1}
+Formato de imagen	Afbeelding opmaken
+Formato de imagen…	Afbeelding opmaken…
+Los de la imagen	Die van de afbeelding
+Parte que se oculta por cada lado, en % de la imagen:	Verborgen deel aan elke kant, in % van de afbeelding:
+de -100 a 100	van -100 tot 100
+eso no es una imagen	dat is geen afbeelding
+no puede quedar sin nada que ver	er moet iets van zichtbaar blijven
 Agrupar el campo…	Veld groeperen…
 Desagrupar el campo	Groepering van veld opheffen
 Agrupar un campo	Een veld groeperen
@@ -3884,3 +3897,9 @@ Según	Volgens
 Su nombre	De naam
 Un campo ya se llama así: elige otro título	Een veld heet al zo: kies een andere titel
 Vacío: el de siempre	Leeg: de gewone
+Eje vertical	Verticale as
+Etiquetas de datos	Gegevenslabels
+Todo el gráfico	Hele diagram
+Título del eje horizontal	Titel van horizontale as
+Título del eje secundario	Titel van secundaire as
+Título del eje vertical	Titel van verticale as

@@ -239,12 +239,12 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
         Some(t) => {
             let own = title_text(t).or_else(|| single.then(|| series[0].n.child("tx").map(name_of)).flatten());
             if let Some(s) = own {
-                x += &w.title(&s, Some(t), 13., false);
+                x += &w.title(&s, Some(t), 18., false);
             }
         }
         None if single && !flag(ch, "autoTitleDeleted").unwrap_or(false) => {
             if let Some(s) = series[0].n.child("tx").map(name_of).filter(|s| !s.is_empty()) {
-                x += &w.title(&s, None, 13., false);
+                x += &w.title(&s, None, 18., false);
             }
         }
         None => {}
@@ -406,9 +406,13 @@ impl W<'_> {
     fn font(&self, own: Option<&Node>, size: f64) -> String {
         // The run comes after the defaults, and says more.
         let of = |n: &Node| -> Vec<Node> { n.find("defRPr").into_iter().chain(n.find("r").and_then(|r| r.child("rPr"))).cloned().collect() };
-        let v: Vec<Node> = self.text.map(of).into_iter().flatten().chain(own.map(of).into_iter().flatten()).collect();
+        let mut v: Vec<Node> = self.text.map(of).into_iter().flatten().collect();
+        let common = v.len();
+        v.extend(own.map(of).into_iter().flatten());
         let last = |k: &str| v.iter().rev().find_map(|n| n.attr(k));
-        let size = last("sz").and_then(|s| s.parse::<f64>().ok()).filter(|s| (100. ..=40_000.).contains(s)).map_or(size, |s| s / 100.);
+        let points = |v: &[Node]| v.iter().rev().find_map(|n| n.attr("sz")).and_then(|s| s.parse::<f64>().ok()).filter(|s| (100. ..=40_000.).contains(s)).map(|s| s / 100.);
+        // A title is larger than the rest unless it says its size.
+        let size = points(&v[common..]).or(points(&v[..common]).map(|s| if size > 10. { s * 1.2 } else { s })).unwrap_or(size);
         let mut o = format!(" fo:font-size=\"{0}pt\" style:font-size-asian=\"{0}pt\" style:font-size-complex=\"{0}pt\"", short(size));
         if let Some(b) = last("b") {
             o += if matches!(b, "1" | "true") { " fo:font-weight=\"bold\"" } else { " fo:font-weight=\"normal\"" };
@@ -419,7 +423,12 @@ impl W<'_> {
         if let Some((c, _)) = v.iter().rev().find_map(|n| n.child("solidFill")).and_then(|f| self.color(f)) {
             let _ = write!(o, " fo:color=\"{}\"", hex(c));
         }
-        if let Some(f) = v.iter().rev().find_map(|n| n.child("latin")).and_then(|l| l.attr("typeface")).filter(|f| !f.starts_with('+') && !f.is_empty()) {
+        let name = v.iter().rev().find_map(|n| n.child("latin")).and_then(|l| l.attr("typeface")).map(|f| match f {
+            "+mn-lt" => &*self.theme.minor,
+            "+mj-lt" => &*self.theme.major,
+            f => f,
+        });
+        if let Some(f) = name.filter(|f| !f.starts_with('+') && !f.is_empty()) {
             let _ = write!(o, " fo:font-family=\"{}\"", escaped(&format!("'{}'", ooxml::theme::font_name(f).replace('\'', ""))));
         }
         o
@@ -431,7 +440,11 @@ impl W<'_> {
     }
     fn title(&mut self, s: &str, n: Option<&Node>, size: f64, upright: bool) -> String {
         let t = n.map(|n| n.child("tx").filter(|t| t.child("rich").is_some()).or(n.child("txPr")).unwrap_or(n));
-        let text = self.font(t, size);
+        let mut text = self.font(t, size);
+        // Office makes bold the titles that do not say it.
+        if !text.contains(" fo:font-weight=") {
+            text += " fo:font-weight=\"bold\"";
+        }
         let turn = Self::rotation(t).unwrap_or(if upright { 90 } else { 0 });
         let g = self.looks(n.and_then(|n| n.child("spPr")));
         let style = self.st.name(&format!(" chart:auto-position=\"true\" style:rotation-angle=\"{turn}\""), &g, &text, None);

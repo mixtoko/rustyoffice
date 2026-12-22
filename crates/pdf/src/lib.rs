@@ -8,6 +8,7 @@ pub use tags::{Structure, Role};
 pub use forms::{FormField, FieldKind};
 pub use encryption::pdf as lock;
 pub use options::{Quality, Images, Bookmark, Note, Options};
+use render::look::{Budget, Filter};
 use render::{Figure, Command, Dash, Paint};
 use layout::{Page, PageList};
 use std::collections::{BTreeMap, HashMap};
@@ -190,7 +191,7 @@ impl Writer {
     }
 }
 
-type ImageKey = (usize, [u32; 4], u32, u32);
+type ImageKey = (usize, [u32; 4], u32, u32, Filter);
 struct State<'a> {
     w: Writer,
     op: &'a Options,
@@ -200,6 +201,7 @@ struct State<'a> {
     by_key: HashMap<u64, usize>,
     /// By the address of its data, which is kept so that no other image can take it.
     images: HashMap<ImageKey, (Arc<Vec<u8>>, Option<(usize, bool)>)>,
+    looks: Budget,
     /// Fonts of the metafiles, if there are any.
     metafile_fonts: Option<Box<render::Fonts>>,
     /// For an archive, how the notes look.
@@ -264,7 +266,7 @@ pub fn create_from(page_list: &dyn PageList, op: &Options, cancel: &AtomicBool) 
     let archive = op.archive && op.lock.is_none();
     let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![], grey: op.grey, lock: op.lock.clone(), failed: false };
     let tagger = op.tags.as_ref().map(|s| tags::Tagger::new((**s).clone(), page_list.len()));
-    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: HashMap::new(), images: HashMap::new(), note_drawing: None, metafile_fonts: None, tagger, helv: None, fields: vec![] };
+    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: HashMap::new(), images: HashMap::new(), looks: Default::default(), note_drawing: None, metafile_fonts: None, tagger, helv: None, fields: vec![] };
     let catalog = e.w.reserve();
     let root = e.w.reserve();
     if archive {
@@ -425,7 +427,7 @@ impl State<'_> {
                 }
                 Command::Image { x, y, w, h: a, data, clip } if *w > 0. && *a > 0. => {
                     let r = clip.map(|v| v.clamp(0., 0.99));
-                    let Some((id, whole)) = self.image(data, r, *w, *a) else {
+                    let Some((id, whole)) = self.image(data, r, *w, *a, Filter::default()) else {
                         let _ = writeln!(s, "q .91 .91 .91 rg {} {} {} {} re f Q", n(*x), n(h - y - a), n(*w), n(*a));
                         continue;
                     };
@@ -599,10 +601,10 @@ impl State<'_> {
                 }
                 s.push_str("Q\n");
             }
-            Some(Paint::Image { data, clip, m, alpha }) => {
+            Some(Paint::Image { data, clip, m, alpha, look }) => {
                 let (w, a) = (m[0].hypot(m[1]), m[2].hypot(m[3]));
                 let r = clip.map(|v| v.clamp(0., 0.99));
-                if let Some((id, whole)) = self.image(data, r, w, a) {
+                if let Some((id, whole)) = self.image(data, r, w, a, *look) {
                     drawings.insert(id, ());
                     // With a crop, the unit square is only part of the whole image.
                     let (kx, ky) = if whole { (1. / (1. - r[0] - r[2]).max(0.01), 1. / (1. - r[1] - r[3]).max(0.01)) } else { (1., 1.) };
@@ -775,23 +777,27 @@ impl State<'_> {
         s.push_str(if span { ">]TJ EMC ET\n" } else { ">]TJ ET\n" });
     }
     /// Object of the image, and whether it is embedded whole.
-    fn image(&mut self, d: &Arc<Vec<u8>>, r: [f32; 4], w: f32, h: f32) -> Option<(usize, bool)> {
+    fn image(&mut self, d: &Arc<Vec<u8>>, r: [f32; 4], w: f32, h: f32, look: Filter) -> Option<(usize, bool)> {
         let jpeg = d.starts_with(&[0xFF, 0xD8]);
         let dpi = self.op.images.dpi.clamp(36, 1200) as f32;
         let (pw, ph) = ((w / 72. * dpi).clamp(1., 6000.) as u32, (h / 72. * dpi).clamp(1., 6000.) as u32);
-        let as_is = jpeg && self.op.images.quality == Quality::Lossless && !self.w.grey;
-        let k = if as_is { (Arc::as_ptr(d) as usize, [0; 4], 0, 0) } else { (Arc::as_ptr(d) as usize, r.map(f32::to_bits), pw, ph) };
+        let as_is = look.is_plain() && jpeg && self.op.images.quality == Quality::Lossless && !self.w.grey;
+        let k = if as_is { (Arc::as_ptr(d) as usize, [0; 4], 0, 0, look) } else { (Arc::as_ptr(d) as usize, r.map(f32::to_bits), pw, ph, look) };
         if let Some(i) = self.images.get(&k) {
             return i.1;
         }
+        let allowed = self.looks.allows(d, look);
+        if allowed != look {
+            return self.image(d, r, w, h, allowed);
+        }
         // A JPEG that is not oversized is not recompressed: it would lose quality for nothing.
         let fits = || render::canvas::image_dims(d).is_some_and(|(iw, ih)| iw as f32 * (1. - r[0] - r[2]) <= pw as f32 * 1.1 && ih as f32 * (1. - r[1] - r[3]) <= ph as f32 * 1.1);
-        let direct = as_is || jpeg && fits();
-        let i = self.new_image(d, r, pw, ph, direct);
+        let direct = as_is || look.is_plain() && jpeg && fits();
+        let i = self.new_image(d, r, pw, ph, direct, look);
         self.images.insert(k, (d.clone(), i));
         i
     }
-    fn new_image(&mut self, d: &[u8], r: [f32; 4], pw: u32, ph: u32, direct: bool) -> Option<(usize, bool)> {
+    fn new_image(&mut self, d: &[u8], r: [f32; 4], pw: u32, ph: u32, direct: bool, look: Filter) -> Option<(usize, bool)> {
         use image::{DynamicImage, ExtendedColorType as C};
         let (iw, ih) = render::canvas::image_dims(d)?;
         if iw == 0 || ih == 0 || iw as u64 * ih as u64 > 100_000_000 {
@@ -813,8 +819,8 @@ impl State<'_> {
         let im = render::image_read::decode(d)?;
         let quality = match self.op.images.quality {
             Quality::Jpeg(q) => Some(q),
-            // A photo that has to be made grey would be huge without loss.
-            Quality::Lossless => (self.w.grey && d.starts_with(&[0xFF, 0xD8])).then_some(92),
+            // A photo that has to be changed would be huge without loss.
+            Quality::Lossless => ((self.w.grey || !look.is_plain()) && d.starts_with(&[0xFF, 0xD8])).then_some(92),
         };
         if direct {
             let p = im.into_rgba8();
@@ -827,7 +833,8 @@ impl State<'_> {
         if cw > pw && ch > ph {
             im = render::image_write::resized(im, pw, ph);
         }
-        let p = im.into_rgba8();
+        let mut p = im.into_rgba8();
+        look.apply_rgba(&mut p);
         Some((self.w.image_rgba(p.width(), p.height(), &p, quality), false))
     }
 }
