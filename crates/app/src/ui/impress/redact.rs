@@ -66,7 +66,10 @@ pub(in crate::ui) fn applied(mut t: Job, cancel: &AtomicBool) -> Result<Job, Str
     }
     let _ = plan.said.set(s);
     t.origin = Origin::Pages(Arc::new(pages), vec![]);
-    t.op.only_seen = true;
+    // Whatever else was asked for, nothing that is not on those pages.
+    (t.marks, t.comments, t.bookmarks) = (Marks::Nothing, Comments::No, false);
+    (t.notes, t.topics) = (Arc::default(), Arc::default());
+    o.only_pages(&mut t.op);
     Ok(t)
 }
 

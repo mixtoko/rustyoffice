@@ -241,7 +241,8 @@ BT /F 12 Tf 50 60 Td (Se queda) Tj ET\n";
     b.app.prompt = None;
     b.app.prepare_slides().unwrap();
     let before = plain(&mut b);
-    for w in ["Piezas", "Girado", "Agrupado", "XY", "Blanco", "a.es"] {
+    // The links of a PDF do not come with it.
+    for w in ["Piezas", "Girado", "Agrupado", "XY", "Blanco"] {
         assert!(before.contains(w), "{w} was there");
     }
     assert!(b.app.put_marks(vec![(None, vec![[40., 40., 260., 160.]])]), "{}", note(&b));
@@ -262,4 +263,78 @@ BT /F 12 Tf 50 60 Td (Se queda) Tj ET\n";
             assert!(!im.pixels().any(|p| p[1] > p[0].saturating_add(60)), "{n}: green");
         }
     }
+}
+/// The spaces of a justified line add up to its width, and so measure the word that is not there.
+#[test]
+fn a_justified_paragraph_does_not_measure_the_word() {
+    let of = |name: &str| {
+        let mut b = Bench::new();
+        b.app.new_drawing();
+        write(&mut b, [60., 60., 400., 90.], &format!("El contrato firmó ayer por la tarde doña {name} ante el notario"));
+        let v = b.app.slides().unwrap();
+        v.sel = vec![v.shapes()[0].id];
+        b.app.make(Action::HAlign(3));
+        b.paint();
+        b
+    };
+    let words = |b: &mut Bench| -> Vec<(String, f32, f32)> {
+        let v = b.app.slides().unwrap();
+        let p = v.editor.as_mut().unwrap().unmarked(0, &mut Fonts::default()).unwrap();
+        p.commands.iter().filter_map(|c| if let Command::Text { x, y, shape, .. } = c { Some((shape.text.trim().to_string(), *x, *y)) } else { None }).collect()
+    };
+    let (mut a, mut b) = (of("Marina"), of("Marisa"));
+    let (x, y) = (words(&mut a), words(&mut b));
+    let at = |v: &[(String, f32, f32)], w: &str| v.iter().find(|q| q.0 == w).cloned().unwrap_or_else(|| panic!("{v:?}"));
+    let (p, q) = (at(&x, "Marina"), at(&y, "Marisa"));
+    let (c, d) = (at(&x, "doña"), at(&y, "doña"));
+    assert!(p.2 == q.2 && c.1 != d.1, "it is justified: {x:?}");
+    let area = [p.1.min(q.1) - 1., p.2 - 20., 470., p.2 + 6.];
+    let files = [&mut a, &mut b].map(|b| {
+        assert!(b.app.put_marks(vec![(None, vec![area])]));
+        let (mut t, _) = b.app.redacted_drawing(false).unwrap();
+        t.op.created = Some(1);
+        t.op.title = "x".into();
+        let dir = testdir::TempDir::new("redact-justified");
+        t.target = Target::File(dir.path().join("x.pdf"));
+        super::super::super::paper::compose(t, "x", &AtomicBool::new(false)).unwrap();
+        std::fs::read(dir.path().join("x.pdf")).unwrap()
+    });
+    assert!(said(&files[0]).contains("doña") && files[0] == files[1]);
+}
+/// Whatever the file is asked to have besides its pages, it does not say what was covered.
+#[test]
+fn nothing_besides_the_pages_tells_it() {
+    let mut b = drawing();
+    search(&mut b, "zoraida");
+    let file = |b: &mut Bench, redacted: bool| {
+        let (mut t, _) = b.app.redacted_drawing(false).unwrap();
+        let w = |s: &str| format!("Zoraida {s}");
+        let bbox = [60., 60., 100., 20.];
+        t.op.title = w("title");
+        t.op.author = w("author");
+        t.op.subject = w("subject");
+        t.op.keywords = w("keywords");
+        t.op.bookmarks = vec![pdf::Bookmark { title: w("bookmark"), level: 1, page: 0, y: 10. }];
+        t.op.targets = [("Zoraida-target".to_string(), (0, 10.))].into();
+        t.op.notes = vec![pdf::Note { page: 0, bbox, text: w("note") }];
+        t.op.tags = Some(Arc::new(pdf::Structure::plain("Zoraida-lang")));
+        t.op.forms = Arc::new(vec![pdf::FormField { page: 0, bbox, name: "Zoraida-name".into(), kind: pdf::FieldKind::Choice { items: vec![w("item")], chosen: Some(0), free: true }, read_only: false, size: 10., paragraph: 1 }]);
+        t.op.only_seen = false;
+        t.marks = Marks::Slides(true);
+        t.bookmarks = true;
+        if !redacted {
+            t.redacted = None;
+        }
+        let dir = testdir::TempDir::new("redact-options");
+        t.target = Target::File(dir.path().join("x.pdf"));
+        super::super::super::paper::compose(t, "Zoraida file", &AtomicBool::new(false)).unwrap();
+        said(&std::fs::read(dir.path().join("x.pdf")).unwrap())
+    };
+    let all = file(&mut b, false);
+    for s in ["title", "author", "subject", "keywords", "note", "item"] {
+        assert!(all.contains(&format!("Zoraida {s}")), "the test can find the {s}");
+    }
+    assert!(all.contains("Zoraida-name") && all.contains("Zoraida-lang"));
+    let all = file(&mut b, true);
+    assert!(!all.to_lowercase().contains("zoraida") && all.contains("Lo demás se queda"));
 }
