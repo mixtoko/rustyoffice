@@ -539,3 +539,38 @@ fn filter_is_in_the_data_menu() {
     b.app.data_options(&mut v);
     assert!(v.iter().any(|c| c.order == Some(Action::Filter)));
 }
+#[test]
+fn undoing_gives_a_widened_column_its_width_back() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.enter("123456789");
+    b.go_to("A1");
+    let width = |b: &Bench| b.sheet().sheet().unwrap().width.size(0);
+    let before = width(&b);
+    b.action(Action::Format(3));
+    let wide = width(&b);
+    assert!(wide > before);
+    b.app.sheet_undo(false);
+    assert_eq!((width(&b), b.value("A1").as_str()), (before, "123456789"));
+    b.app.sheet_undo(true);
+    assert_eq!(width(&b), wide);
+    b.app.sheet_undo(false);
+    b.app.sheet_undo(false);
+    assert_eq!(b.value("A1"), "");
+}
+#[test]
+fn filter_buttons_leave_titles_readable() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    for t in ["Importe total facturado", "10", "20"] {
+        b.enter(t);
+    }
+    b.go_to("A1");
+    let width = |b: &Bench| b.sheet().sheet().unwrap().width.size(0);
+    let before = width(&b);
+    b.app.toggle_filter();
+    b.paint();
+    assert!(b.sheet().sheet().unwrap().filter.is_some() && width(&b) > before + 18.);
+    b.app.sheet_undo(false);
+    assert!(b.sheet().sheet().unwrap().filter.is_none() && width(&b) == before);
+}

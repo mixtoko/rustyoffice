@@ -54,7 +54,7 @@ impl Editor {
         if cols == 0 || cells.len() > MAX_TABLE.0 || cols > MAX_TABLE.1 {
             return Err("la tabla no cabe en una diapositiva".into());
         }
-        let (sw, sh) = self.sizes();
+        let (sw, sh) = self.size_of(i);
         let w = sw * 0.8;
         let h = ROW_HEIGHT * cells.len() as f32;
         let c = [(sw - w) / 2., (sh - h).max(0.) / 2., w, h];

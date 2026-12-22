@@ -266,7 +266,6 @@ no es una presentación ni un dibujo	não é uma apresentação nem um desenho
 la forma «{}» se ve como un rectángulo	a forma «{}» é mostrada como um retângulo
 el tamaño de la página no cabe en el motor y se ha ajustado	o tamanho da página está fora dos limites e foi ajustado
 solo se convierten las primeras 5000 diapositivas	só são convertidos os primeiros 5000 diapositivos
-las páginas con otro tamaño usan el de la primera	as páginas de outro tamanho usam o da primeira
 algunas animaciones se cambian por la más parecida	algumas animações são trocadas pela mais parecida
 hay demasiadas formas en una diapositiva	há demasiadas formas num diapositivo
 los objetos 3D no se convierten	os objetos 3D não são convertidos
@@ -840,7 +839,6 @@ el PDF estaba dañado y se ha leído como se ha podido	o PDF estava danificado e
 el PDF está dañado: {}	o PDF está danificado: {}
 el PDF está protegido con contraseña	o PDF está protegido com palavra-passe
 el PDF usa algo que no se puede leer: {}	o PDF usa algo que não se consegue ler: {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	as páginas do PDF são de tamanhos diferentes e ficaram todas com o maior
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	alguma página do PDF é maior do que um desenho permite e não cabe inteira
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	algumas letras do PDF são mostradas com um tipo de letra instalado em vez do seu
 algunos degradados y tramas del PDF se convierten en colores lisos	alguns gradientes e padrões do PDF passam a cores lisas
@@ -976,3 +974,5 @@ la tabla no cabe en una diapositiva	a tabela não cabe num diapositivo
 un CSV solo guarda valores: guárdalo como libro (.xlsx)	um CSV só guarda valores: guarde-o como livro (.xlsx)
 Debajo de la lista hay otras cosas: no cabe otro registro	há outras coisas por baixo da lista: não cabe outro registo
 la fila ya no está	a linha já não existe
+El número de columnas va de 1 a 100	O número de colunas vai de 1 a 100
+Ese alto no vale para los botones	Essa altura não serve para os botões

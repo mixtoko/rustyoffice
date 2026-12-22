@@ -347,6 +347,10 @@ impl App {
                 self.edit_shape();
                 return Some(Drag::No);
             }
+            if times == 2 && self.chosen_slicer().is_some() {
+                self.open_slicer_settings();
+                return Some(Drag::No);
+            }
             return Some(Drag::Object { i, size });
         }
         if v.on_handle(x, y) {
@@ -519,8 +523,13 @@ impl App {
     /// Numbers that no longer fit widen their column, if nobody gave it a width, in the chosen sheets.
     fn grow_columns(&mut self, r: &[Range]) {
         let mut f = std::mem::take(&mut self.fonts);
-        let v: Vec<_> = self.sheet_view().map(|v| v.chosen_sheets().into_iter().map(|i| (i, v.grow_columns(i, r, &mut f))).filter(|x| !x.1.is_empty()).collect()).unwrap_or_default();
+        let v: Vec<_> = self.sheet_view().map(|v| v.chosen_sheets().into_iter().map(|i| (i, v.grow_columns(i, r, &mut f))).collect()).unwrap_or_default();
         self.fonts = f;
+        self.widen(v);
+    }
+    /// Gives those columns of those sheets their width, as part of the last change.
+    pub(super) fn widen(&mut self, mut v: Vec<(usize, Vec<(u32, u32, f32)>)>) {
+        v.retain(|x| !x.1.is_empty());
         if v.is_empty() {
             return;
         }
@@ -873,6 +882,9 @@ impl App {
             let mut v = self.object_options(i);
             if self.on_shape() {
                 v.push(op("Editar la forma…", "", Action::Data(super::data::DataAction::Tool(super::data_tools::Tool::EditShape))));
+            }
+            if self.chosen_slicer().is_some() {
+                v.push(super::slicers::settings_entry());
             }
             v.push(op("Eliminar", "Supr", Action::RemoveObject));
             return self.open_menu(x, y, v);

@@ -45,6 +45,16 @@ impl App {
             (None, false) => Some(Range { f1: r.f1.min(h.used.0.max(1) - 1), c1: r.c1.min(h.used.1.max(1) - 1), ..r }),
         };
         self.edit(|e, v| e.filter_values(&mut v.workbook, sheet, z));
+        if let Some(r) = self.sheet_view().and_then(|v| v.sheet()?.filter.as_ref().map(|g| g.range)) {
+            self.grow_titles(sheet, r);
+        }
+    }
+    /// The titles of columns that have just got a filter button stay readable.
+    pub(super) fn grow_titles(&mut self, sheet: usize, r: Range) {
+        let mut f = std::mem::take(&mut self.fonts);
+        let v = self.sheet_view().map(|v| v.grow_titles(sheet, r, &mut f)).unwrap_or_default();
+        self.fonts = f;
+        self.widen(vec![(sheet, v)]);
     }
     pub(super) fn open_filter(&mut self, col: u32) {
         if !self.can_edit() {

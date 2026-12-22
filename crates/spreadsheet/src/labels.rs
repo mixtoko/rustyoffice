@@ -2,30 +2,31 @@
 //! names), in the locale's language: they stay in the file, as in Excel and LibreOffice.
 use ooxml::regional::Language;
 
-/// Spanish label and its English, French, German, Italian, Portuguese, Brazilian and Catalan.
-const LABELS: [(&str, [&str; 7]); 22] = [
-    ("Total general", ["Grand Total", "Total général", "Gesamtergebnis", "Totale complessivo", "Total geral", "Total geral", "Total general"]),
-    ("Valores", ["Values", "Valeurs", "Werte", "Valori", "Valores", "Valores", "Valors"]),
-    ("(vacío)", ["(blank)", "(vide)", "(Leer)", "(vuoto)", "(vazio)", "(vazio)", "(buit)"]),
-    ("(Todo)", ["(All)", "(Tous)", "(Alle)", "(Tutto)", "(Tudo)", "(Tudo)", "(Tot)"]),
-    ("(Varios elementos)", ["(Multiple Items)", "(Plusieurs éléments)", "(Mehrere Elemente)", "(Più elementi)", "(Vários itens)", "(Vários itens)", "(Diversos elements)"]),
-    ("Hoja", ["Sheet", "Feuille", "Tabelle", "Foglio", "Folha", "Planilha", "Full"]),
-    ("Hoja1", ["Sheet1", "Feuille1", "Tabelle1", "Foglio1", "Folha1", "Planilha1", "Full1"]),
-    ("TablaDinámica", ["PivotTable", "TableDynamique", "PivotTabelle", "TabellaPivot", "TabelaDinâmica", "TabelaDinâmica", "TaulaDinàmica"]),
-    ("Datos", ["Data", "Données", "Daten", "Dati", "Dados", "Dados", "Dades"]),
-    ("Suma", ["Sum", "Somme", "Summe", "Somma", "Soma", "Soma", "Suma"]),
-    ("Cuenta", ["Count", "Nombre", "Anzahl", "Conteggio", "Contagem", "Contagem", "Recompte"]),
-    ("Promedio", ["Average", "Moyenne", "Mittelwert", "Media", "Média", "Média", "Mitjana"]),
-    ("Máx.", ["Max", "Max", "Max", "Max", "Máx.", "Máx.", "Màx."]),
-    ("Mín.", ["Min", "Min", "Min", "Min", "Mín.", "Mín.", "Mín."]),
-    ("Producto", ["Product", "Produit", "Produkt", "Prodotto", "Produto", "Produto", "Producte"]),
-    ("Contar números", ["Count Numbers", "Nombre de nombres", "Anzahl Zahlen", "Conta numeri", "Contar números", "Contar números", "Compta nombres"]),
-    ("DesvEst", ["StdDev", "Ecartype", "StdAbw", "Dev.st", "DesvPad", "DesvPad", "DesvEst"]),
-    ("DesvEstP", ["StdDevp", "Ecartypep", "StdAbwN", "Dev.st.pop", "DesvPadP", "DesvPadP", "DesvEstP"]),
-    ("Var", ["Var", "Var", "Varianz", "Var", "Var", "Var", "Var"]),
-    ("VarP", ["Varp", "Varp", "VarianzN", "Var.pop", "VarP", "VarP", "VarP"]),
-    ("Tabla", ["Table", "Tableau", "Tabelle", "Tabella", "Tabela", "Tabela", "Taula"]),
-    ("Columna", ["Column", "Colonne", "Spalte", "Colonna", "Coluna", "Coluna", "Columna"]),
+/// Spanish label and its English, French, German, Italian, Portuguese, Brazilian, Catalan,
+/// Galician, Basque, Dutch and Polish.
+const LABELS: [(&str, [&str; 11]); 22] = [
+    ("Total general", ["Grand Total", "Total général", "Gesamtergebnis", "Totale complessivo", "Total geral", "Total geral", "Total general", "Total xeral", "Guztira orokorra", "Eindtotaal", "Suma końcowa"]),
+    ("Valores", ["Values", "Valeurs", "Werte", "Valori", "Valores", "Valores", "Valors", "Valores", "Balioak", "Waarden", "Wartości"]),
+    ("(vacío)", ["(blank)", "(vide)", "(Leer)", "(vuoto)", "(vazio)", "(vazio)", "(buit)", "(baleiro)", "(hutsik)", "(leeg)", "(puste)"]),
+    ("(Todo)", ["(All)", "(Tous)", "(Alle)", "(Tutto)", "(Tudo)", "(Tudo)", "(Tot)", "(Todo)", "(Dena)", "(Alles)", "(Wszystko)"]),
+    ("(Varios elementos)", ["(Multiple Items)", "(Plusieurs éléments)", "(Mehrere Elemente)", "(Più elementi)", "(Vários itens)", "(Vários itens)", "(Diversos elements)", "(Varios elementos)", "(Hainbat elementu)", "(Meerdere items)", "(Wiele elementów)"]),
+    ("Hoja", ["Sheet", "Feuille", "Tabelle", "Foglio", "Folha", "Planilha", "Full", "Folla", "Orria", "Blad", "Arkusz"]),
+    ("Hoja1", ["Sheet1", "Feuille1", "Tabelle1", "Foglio1", "Folha1", "Planilha1", "Full1", "Folla1", "Orria1", "Blad1", "Arkusz1"]),
+    ("TablaDinámica", ["PivotTable", "TableDynamique", "PivotTabelle", "TabellaPivot", "TabelaDinâmica", "TabelaDinâmica", "TaulaDinàmica", "TáboaDinámica", "TaulaDinamikoa", "Draaitabel", "TabelaPrzestawna"]),
+    ("Datos", ["Data", "Données", "Daten", "Dati", "Dados", "Dados", "Dades", "Datos", "Datuak", "Gegevens", "Dane"]),
+    ("Suma", ["Sum", "Somme", "Summe", "Somma", "Soma", "Soma", "Suma", "Suma", "Batura", "Som", "Suma"]),
+    ("Cuenta", ["Count", "Nombre", "Anzahl", "Conteggio", "Contagem", "Contagem", "Recompte", "Conta", "Kopurua", "Aantal", "Liczba"]),
+    ("Promedio", ["Average", "Moyenne", "Mittelwert", "Media", "Média", "Média", "Mitjana", "Media", "Batezbestekoa", "Gemiddelde", "Średnia"]),
+    ("Máx.", ["Max", "Max", "Max", "Max", "Máx.", "Máx.", "Màx.", "Máx.", "Max.", "Max.", "Maks."]),
+    ("Mín.", ["Min", "Min", "Min", "Min", "Mín.", "Mín.", "Mín.", "Mín.", "Min.", "Min.", "Min."]),
+    ("Producto", ["Product", "Produit", "Produkt", "Prodotto", "Produto", "Produto", "Producte", "Produto", "Biderkadura", "Product", "Iloczyn"]),
+    ("Contar números", ["Count Numbers", "Nombre de nombres", "Anzahl Zahlen", "Conta numeri", "Contar números", "Contar números", "Compta nombres", "Contar números", "Zenbakien kopurua", "Aantal getallen", "Liczba liczb"]),
+    ("DesvEst", ["StdDev", "Ecartype", "StdAbw", "Dev.st", "DesvPad", "DesvPad", "DesvEst", "DesvEst", "DesbEst", "StDev", "OdchStd"]),
+    ("DesvEstP", ["StdDevp", "Ecartypep", "StdAbwN", "Dev.st.pop", "DesvPadP", "DesvPadP", "DesvEstP", "DesvEstP", "DesbEstP", "StDevP", "OdchStdP"]),
+    ("Var", ["Var", "Var", "Varianz", "Var", "Var", "Var", "Var", "Var", "Bar", "Var", "War"]),
+    ("VarP", ["Varp", "Varp", "VarianzN", "Var.pop", "VarP", "VarP", "VarP", "VarP", "BarP", "VarP", "WarP"]),
+    ("Tabla", ["Table", "Tableau", "Tabelle", "Tabella", "Tabela", "Tabela", "Taula", "Táboa", "Taula", "Tabel", "Tabela"]),
+    ("Columna", ["Column", "Colonne", "Spalte", "Colonna", "Coluna", "Coluna", "Columna", "Columna", "Zutabea", "Kolom", "Kolumna"]),
 ];
 
 /// The text in the locale's language; the Spanish one in Spanish (and for unknown labels).
@@ -39,6 +40,10 @@ pub fn label(es: &'static str) -> &'static str {
         Language::Pt => 4,
         Language::PtBr => 5,
         Language::Ca => 6,
+        Language::Gl => 7,
+        Language::Eu => 8,
+        Language::Nl => 9,
+        Language::Pl => 10,
     };
     LABELS.iter().chain(&crate::report_labels::LABELS).find(|l| l.0 == es).map_or(es, |l| l.1[k])
 }
@@ -50,6 +55,10 @@ pub fn label_for(function: &'static str, field: &str) -> String {
         Language::En => format!("{f} of {field}"),
         Language::De => format!("{f} von {field}"),
         Language::It => format!("{f} di {field}"),
+        Language::Nl => format!("{f} van {field}"),
+        Language::Pl => format!("{f} z {field}"),
+        // The case endings of the field would depend on its name.
+        Language::Eu => format!("{f} - {field}"),
         _ => format!("{f} de {field}"),
     }
 }

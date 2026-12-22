@@ -142,10 +142,11 @@ impl Editor {
     /// it, everything stays where it was.
     pub fn set_slide_size(&mut self, w: f32, h: f32, fit: bool) -> R<()> {
         let before = self.sizes();
-        if !fit || (w, h) == before {
+        if !fit || (w, h) == before && !self.mixed_sizes() {
             return self.poner_tamano(w, h);
         }
         let f = Fit::new(before, (w, h));
+        let was: Vec<(f32, f32)> = (0..self.num()).map(|i| self.size_of(i)).collect();
         self.ensure_masters();
         let size = self.pres.root.child("defaultTextStyle").and_then(|d| d.child("lvl1pPr")).and_then(|l| l.child("defRPr")).and_then(|r| r.attr("sz")).and_then(|v| v.parse::<i64>().ok()).unwrap_or(1800);
         let guides = self.guides();
@@ -155,6 +156,7 @@ impl Editor {
                 let designs = (0..e.state.infos.len()).filter(|k| e.state.infos[*k].class != MasterKind::Theme).map(|k| MASTER + k);
                 let all: Vec<usize> = designs.chain(0..e.num()).collect();
                 for i in all {
+                    let f = was.get(i).map_or(f, |s| Fit::new(*s, (w, h)));
                     let x = e.touch(i)?;
                     let pa = prefix(&mut x.0.root, A, "a");
                     let mut root = std::mem::replace(&mut x.0.root, Elem::new(0, "p:x"));

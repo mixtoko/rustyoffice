@@ -260,7 +260,6 @@ no es una presentación ni un dibujo	het is geen presentatie of tekening
 la forma «{}» se ve como un rectángulo	de vorm “{}” wordt als rechthoek weergegeven
 el tamaño de la página no cabe en el motor y se ha ajustado	het paginaformaat valt buiten het bereik en is aangepast
 solo se convierten las primeras 5000 diapositivas	alleen de eerste 5000 dia's worden geconverteerd
-las páginas con otro tamaño usan el de la primera	pagina's met een ander formaat gebruiken dat van de eerste
 algunas animaciones se cambian por la más parecida	sommige animaties worden vervangen door de meest gelijkende
 hay demasiadas formas en una diapositiva	er staan te veel vormen op een dia
 los objetos 3D no se convierten	3D-objecten worden niet geconverteerd
@@ -822,7 +821,6 @@ el PDF estaba dañado y se ha leído como se ha podido	de PDF was beschadigd en 
 el PDF está dañado: {}	de PDF is beschadigd: {}
 el PDF está protegido con contraseña	de PDF is beveiligd met een wachtwoord
 el PDF usa algo que no se puede leer: {}	de PDF gebruikt iets wat niet kan worden gelezen: {}
-las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	de pagina's van de PDF hebben verschillende formaten en hebben allemaal het grootste gekregen
 alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	een pagina van de PDF is groter dan een tekening toestaat en past er niet helemaal in
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	sommige letters van de PDF worden met een geïnstalleerd lettertype weergegeven in plaats van het eigen
 algunos degradados y tramas del PDF se convierten en colores lisos	sommige kleurverlopen en patronen van de PDF worden effen kleuren
@@ -956,3 +954,5 @@ ese texto no está en el documento	die tekst staat niet in het document
 selecciona lo que hay que censurar	selecteer wat er moet worden gecensureerd
 no hay nada marcado para censurar	er is niets gemarkeerd om te censureren
 escribe el texto que hay que censurar	typ de tekst die moet worden gecensureerd
+El número de columnas va de 1 a 100	Het aantal kolommen ligt tussen 1 en 100
+Ese alto no vale para los botones	Die hoogte is niet geldig voor de knoppen

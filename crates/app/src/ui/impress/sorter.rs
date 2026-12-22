@@ -81,11 +81,11 @@ impl SlidesView {
     }
     fn measure_grid(&mut self, area: Rect) {
         let [x, y, w, h] = area;
-        let (sw, sh) = self.sizes();
+        let ratio = self.cell_ratio();
         let n = ((w - 20.) / CELL_WIDTH).floor().max(1.) as usize;
         let cw = (w - 20.) / n as f32;
         let tw = (cw - 36.).max(20.);
-        let th = tw * sh / sw.max(1.);
+        let th = tw * ratio;
         let rh = th + 40.;
         let rows = self.num().div_ceil(n);
         let r = &mut self.extra.grid;
@@ -101,10 +101,10 @@ impl SlidesView {
     fn paint_grid(&mut self, l: &mut Canvas, painter: &mut Painter, f: &mut Fonts, area: Rect, e: f32, t: &Theme) {
         self.measure_grid(area);
         let r = self.extra.grid;
-        let (wp, hp) = ((r.tw * e).round() as usize, (r.th * e).round() as usize);
-        if self.thumbs_width != (wp, hp) {
+        let cell = ((r.tw * e).round() as usize, (r.th * e).round() as usize);
+        if self.thumbs_width != cell {
             self.thumbnails.clear();
-            self.thumbs_width = (wp, hp);
+            self.thumbs_width = cell;
         }
         let [_, y, _, h] = area;
         l.push_clip(area[0] * e, y * e, area[2] * e, h * e);
@@ -120,29 +120,32 @@ impl SlidesView {
             }
             let show = self.show(i);
             views.push(show);
+            let (num_x, num_y) = (tx + r.tw / 2., ty + r.th + 20.);
+            let [tx, ty, tw, th] = page_sizes::within([tx, ty, r.tw, r.th], self.size_of(i));
+            let (wp, hp) = ((tw * e).round() as usize, (th * e).round() as usize);
             if !self.thumbnails.contains_key(&show) {
                 if let Some(p) = self.page(i, f) {
                     self.thumbnails.insert(show, Map::from_page(&p, wp, hp, 0xFFFFFF, painter));
                 }
             }
             if i == self.current {
-                l.rect((tx - 4.) * e, (ty - 4.) * e, (r.tw + 8.) * e, (r.th + 8.) * e, t.accent);
+                l.rect((tx - 4.) * e, (ty - 4.) * e, (tw + 8.) * e, (th + 8.) * e, t.accent);
             } else if self.is_picked(i) {
-                l.rect((tx - 3.) * e, (ty - 3.) * e, (r.tw + 6.) * e, (r.th + 6.) * e, t.accent);
+                l.rect((tx - 3.) * e, (ty - 3.) * e, (tw + 6.) * e, (th + 6.) * e, t.accent);
             } else {
-                l.rect((tx - 1.) * e, (ty - 1.) * e, (r.tw + 2.) * e, (r.th + 2.) * e, t.line);
+                l.rect((tx - 1.) * e, (ty - 1.) * e, (tw + 2.) * e, (th + 2.) * e, t.line);
             }
             if let Some(m) = self.thumbnails.get(&show) {
                 l.dump((tx * e).round() as i32, (ty * e).round() as i32, m.w, m.h, &m.px);
             }
             let hidden = self.hidden(i);
             if hidden {
-                l.overlay(tx * e, ty * e, r.tw * e, r.th * e, t.bar, 0.55);
-                o.push(Command::Line { x0: tx, y0: ty + r.th, x1: tx + r.tw, y1: ty, thickness: 1., color: t.muted, dash: render::Dash::Solid });
+                l.overlay(tx * e, ty * e, tw * e, th * e, t.bar, 0.55);
+                o.push(Command::Line { x0: tx, y0: ty + th, x1: tx + tw, y1: ty, thickness: 1., color: t.muted, dash: render::Dash::Solid });
             }
             let num = f.shape_text(&face, &(i + 1).to_string());
             let color = if self.is_picked(i) { t.accent } else if hidden { t.muted } else { t.text };
-            o.push(Command::Text { x: tx + (r.tw - num.width * 13.) / 2., y: ty + r.th + 20., size: 13., color, shape: num, rotation: 0. });
+            o.push(Command::Text { x: num_x - num.width * 13. / 2., y: num_y, size: 13., color, shape: num, rotation: 0. });
         }
         if let Gesture::Mini { a, moved: true, .. } = self.gesture {
             let (tx, ty) = if a < n { self.thumb_pos(a) } else { self.thumb_pos(n - 1) };

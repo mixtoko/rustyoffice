@@ -61,6 +61,8 @@ enum What {
     Tables(Vec<Snapshot>, usize, Vec<crate::Table>),
     /// The same on several sheets, in the order it was done.
     Several(Vec<Step>),
+    /// Widths of columns of a sheet that followed from another change.
+    Widths(usize, Vec<(u32, u32, f32)>),
 }
 pub(crate) type Memo = HashMap<(u16, String), u16>;
 type Restyler<'a> = &'a mut dyn FnMut(&mut Editor, &mut Workbook, u16, u32, u32) -> R<u16>;
@@ -240,6 +242,7 @@ impl Editor {
         let weight = match &what {
             What::Cells(v) | What::Tables(v, ..) => v.len() * std::mem::size_of::<Snapshot>() + 100,
             What::Several(v) => v.iter().map(|p| p.weight).sum(),
+            What::Widths(..) => 100,
             What::All(e) => e.workbook.sheets.iter().map(|h| h.cells.len() * 16 + h.texts.len() + h.formulas.len() * 40).sum::<usize>() + 1000,
         };
         self.done.push(Step { before: self.id, after: self.next, what, focus, weight });
@@ -377,7 +380,32 @@ impl Editor {
                 self.late_after(l, &different(l, &now));
                 What::Tables(now, i, old)
             }
+            What::Widths(i, v) => What::Widths(i, self.swap_widths(l, i, &v)),
         }
+    }
+    /// Gives columns those widths. Returns the ones they had.
+    fn swap_widths(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> Vec<(u32, u32, f32)> {
+        let was = v.iter().flat_map(|(a, b, _)| (*a..=*b).map(|c| (c, c, l.sheets[i].width.size(c) as f32))).collect();
+        let csv = self.is_csv();
+        for (a, b, w) in v {
+            Arc::make_mut(&mut l.sheets[i]).width.set(*a, *b, *w);
+            if !csv {
+                self.k[i].cols.push((*a, *b, Some(*w), None));
+            }
+        }
+        was
+    }
+    /// Widths that follow from the last change, undone and done again with it.
+    pub(crate) fn widths_after(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) {
+        let was = self.swap_widths(l, i, v);
+        let Some(last) = self.done.last_mut() else { return };
+        let step = Step { before: last.after, after: last.after, what: What::Widths(i, was), focus: last.focus, weight: 100 };
+        last.weight += step.weight;
+        if let What::Several(v) = &mut last.what {
+            return v.push(step);
+        }
+        let first = Step { before: last.before, after: last.after, what: std::mem::replace(&mut last.what, What::Several(vec![])), focus: last.focus, weight: last.weight };
+        last.what = What::Several(vec![first, step]);
     }
     fn restore(&mut self, l: &mut Workbook, v: Vec<Snapshot>) {
         self.wait_graph(l);
