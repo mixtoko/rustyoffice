@@ -6,7 +6,7 @@ license.workspace=true
 repository.workspace=true
 publish=false
 # Temporary directories, a processor clock and a strict check of saved documents, for the tests of the
-# workspace (dev-dependency only).
+# workspace and for the fuzzer (never a dependency of the program).
 [dependencies]
 # To look inside the documents that the tests check (see package.rs); the workspace already builds it.
 zip.workspace=true
