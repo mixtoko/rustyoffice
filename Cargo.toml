@@ -25,13 +25,15 @@ zip={version="9",default-features=false,features=["deflate-flate2-zlib-rs"]}
 [profile.release]
 lto="fat"
 codegen-units=1
+# 2 and not 3: it vectorises the same loops and inlines a little less, 0.8 MB less code for the
+# same times. With fat LTO the level of `app` is the one the whole program is optimised with.
+opt-level=2
 panic="unwind"
 strip=true
 # Compiled for size: code that runs once per file or per event, where the loops that take time
 # are in other crates. About 3 MB less, with the same startup, memory and typing times.
-# `app` must stay at 3: with fat LTO its level is the one the whole program is optimised with,
-# and at "s" nothing uses vector instructions (painting got 20 to 40 % slower).
-# Measure with tools/binary_size.py and tools/bench.py --against.
+# `app` cannot be "s": at that level nothing uses vector instructions (painting got 20 to 40 %
+# slower). Measure with tools/binary_size.py and tools/bench.py --against.
 [profile.release.package."binary"]
 opt-level="s"
 [profile.release.package."document"]
@@ -89,6 +91,8 @@ opt-level="s"
 opt-level="s"
 [profile.release.package."gif"]
 opt-level="s"
+[profile.release.package."image-webp"]
+opt-level="s"
 [profile.release.package."libloading"]
 opt-level="s"
 [profile.release.package."polling"]
@@ -130,6 +134,9 @@ opt-level="s"
 [profile.release.package."xcursor"]
 opt-level="s"
 [profile.release.package."xkbcommon-dl"]
+opt-level="s"
+# Reading and writing the archive structure; inflating and checksums are in other crates.
+[profile.release.package."zip"]
 opt-level="s"
 [profile.release.package."zbus"]
 opt-level="s"
