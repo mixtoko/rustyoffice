@@ -68,6 +68,9 @@ mod cell_block;
 mod paragraph_tools;
 pub use paragraph_tools::SortParagraphs;
 mod object_tools;
+mod mend;
+#[cfg(test)]
+mod mend_tests;
 pub use object_tools::Depth;
 pub use cell_block::{CellBlock, TablePart};
 pub mod forms;
@@ -152,9 +155,10 @@ struct Step {
     /// What is typed next is merged with this step.
     opened: bool,
 }
-/// Paragraphs copied with their format.
+/// Paragraphs copied with their format, and the part they come from: pictures and links are named
+/// in its relationships.
 #[derive(Clone, Debug)]
-pub struct Clip(pub(crate) Vec<Elem>);
+pub struct Clip(pub(crate) Vec<Elem>, pub(crate) String);
 
 /// Another part edited together with the document: notes, comments, headers and footers.
 /// Its elements carry identifiers from the same main tree, so they are not repeated.
@@ -1007,6 +1011,10 @@ impl Editor {
         a.root = self.tree.copy(&a.root);
         self.others.push(Part { name: n.to_string(), tree: a, dirty: false });
         Some(self.others.len() - 1)
+    }
+    /// Name of the part an element is in, the one whose relationships it uses.
+    pub(crate) fn part_at(&self, id: u32) -> String {
+        self.part_of_id(id).map_or_else(|| self.part.clone(), |i| self.others[i].name.clone())
     }
     /// Part an element is in; `None` if it is the document.
     pub(crate) fn part_of_id(&self, id: u32) -> Option<usize> {
@@ -1883,7 +1891,7 @@ impl Editor {
         if a.p == b.p {
             delete_in(&mut ea, &fa, b.i, len(&fa));
             delete_in(&mut ea, &fa, 0, a.i);
-            return Some(Clip(vec![ea]));
+            return Some(Clip(vec![ea], self.part_at(a.p)));
         }
         if pa != pb {
             return self.copy_cells(sel);
@@ -1894,12 +1902,20 @@ impl Editor {
         let mut v = vec![ea];
         v.extend(middle);
         v.push(eb);
-        Some(Clip(v))
+        Some(Clip(v, self.part_at(a.p)))
     }
     pub fn paste(&mut self, sel: Selection, r: &Clip) -> R<Selection> {
         if self.ranges_of(sel).is_some() {
             return self.as_one(|e| e.emptied(sel)?.map_or(Ok(sel), |d| e.paste(d, r)));
         }
+        let to = self.part_at(sel.1.p);
+        let carried;
+        let r = if to == r.1 {
+            r
+        } else {
+            carried = self.carried(r, &to)?;
+            &carried
+        };
         if let [t] = &r.0[..] {
             if t.is("tbl") {
                 return self.paste_cells(sel, t);
@@ -2670,7 +2686,7 @@ impl Editor {
         let n = (1..).find(|n| ["png", "jpg", "jpeg", "gif", "bmp", "svg"].iter().all(|e| !self.q.exists(&format!("{dir}/media/imagen{n}.{e}")))).unwrap_or(1);
         let kind = if ext == "jpg" { "image/jpeg".into() } else { format!("image/{ext}") };
         self.q.refresh();
-        let part = self.part.clone();
+        let part = self.part_at(sel.1.p);
         let rel = ooxml::parts::add_part(&mut self.q, &part, &format!("{dir}/media/imagen{n}.{ext}"), b, "image", &kind).map_err(err)?;
         let svg = svg.map(|s| ooxml::parts::add_svg(&mut self.q, &part, &format!("{dir}/media/imagen{n}.svg"), s)).transpose().map_err(err)?.unwrap_or_default();
         // Never wider than the text.
@@ -2709,6 +2725,7 @@ impl Editor {
 
     /// The whole document. It is read again to check that it says the same.
     pub fn bytes(&mut self) -> R<Vec<u8>> {
+        self.mend();
         // The alternative version for old programs of a changed box is no longer valid.
         let touched = &self.touched;
         self.tree.root.walk_mut(&mut |x| {

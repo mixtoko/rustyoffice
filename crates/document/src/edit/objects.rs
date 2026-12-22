@@ -291,6 +291,12 @@ impl Editor {
             } else {
                 m.childless()
             };
+            // The prefixes declared in the old one (ours, in every picture just inserted) are used inside.
+            for (k, v) in m.attributes() {
+                if k.starts_with("xmlns") && new.plain_attr(&k).is_none() {
+                    new.set_attr(&k, &v);
+                }
+            }
             // The usual things carry over as is: size, name and figure.
             for h in m.elems() {
                 let passes = if new.is("inline") { matches!(h.local(), "extent" | "effectExtent" | "docPr" | "cNvGraphicFramePr" | "graphic") } else { !h.local().starts_with("wrap") };
@@ -425,7 +431,7 @@ impl Editor {
         let n = (1..).find(|n| !self.q.exists(&format!("{dir}/media/imagen{n}.{ext}"))).unwrap_or(1);
         let kind = if ext == "jpg" { "image/jpeg".into() } else { format!("image/{ext}") };
         self.q.refresh();
-        let part = self.part.clone();
+        let part = self.part_at(id);
         let rel = ooxml::parts::add_part(&mut self.q, &part, &format!("{dir}/media/imagen{n}.{ext}"), data, "image", &kind).map_err(err)?;
         let (w, h) = if swap_size { (before.height, before.width) } else { (before.width, before.height) };
         self.with_drawing(sel, id, |_, d| {
@@ -658,7 +664,7 @@ impl Editor {
                     }
                     let mut w = e.e("t", &[]);
                     w.set_attr("xml:space", "preserve");
-                    w.children.push(Child::T(l.into()));
+                    w.set_text(l);
                     r.children.push(Child::E(w));
                     p.children.push(Child::E(r));
                 }
