@@ -78,7 +78,8 @@ impl Conditional {
                 l.dxfs.len() - 1
             })
         })?;
-        let _ = write!(o, " dxfId=\"{i}\" priority=\"{}\">", self.priority);
+        // In this format only the first rule that is met counts.
+        let _ = write!(o, " stopIfTrue=\"1\" dxfId=\"{i}\" priority=\"{}\">", self.priority);
         for f in formulas.iter().flatten() {
             o.push_str("<formula>");
             xml_escape(&mut o, f);

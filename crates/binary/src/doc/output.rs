@@ -334,6 +334,9 @@ fn rpr(e: &Writer, c: &CharProps, base: &CharProps) -> String {
     if let Some(k) = c.kern.filter(|k| *k <= 3276) {
         let _ = write!(o, "<w:kern w:val=\"{k}\"/>");
     }
+    if let Some(r) = c.raised.filter(|r| (-3276..=3276).contains(r)) {
+        let _ = write!(o, "<w:position w:val=\"{r}\"/>");
+    }
     if let Some(t) = c.size.filter(|t| (2..=3276).contains(t)) {
         let _ = write!(o, "<w:sz w:val=\"{t}\"/><w:szCs w:val=\"{t}\"/>");
     }
@@ -486,6 +489,11 @@ fn sect_pr(s: &Sec, areas: &[Option<String>; 6], even_pages: bool) -> String {
     let _ = write!(o, "<w:type w:val=\"{kind}\"/>");
     let _ = write!(o, "<w:pgSz w:w=\"{}\" w:h=\"{}\"{}/>", s.width, s.height, if s.horizontal { " w:orient=\"landscape\"" } else { "" });
     let _ = write!(o, "<w:pgMar w:top=\"{}\" w:right=\"{}\" w:bottom=\"{}\" w:left=\"{}\" w:header=\"{}\" w:footer=\"{}\" w:gutter=\"0\"/>", s.margin[0], s.margin[1], s.margin[2], s.margin[3], s.header, s.footer);
+    if s.borders.iter().any(|b| b.kind != 0 && b.kind != 0xFF) {
+        let _ = write!(o, "<w:pgBorders w:offsetFrom=\"{}\">", if s.from_page { "page" } else { "text" });
+        ["top", "left", "bottom", "right"].iter().zip(&s.borders).for_each(|(t, b)| border(&mut o, t, b));
+        o.push_str("</w:pgBorders>");
+    }
     const FORMATS: [&str; 5] = ["decimal", "upperRoman", "lowerRoman", "upperLetter", "lowerLetter"];
     let fmt = FORMATS.get(s.page_num_format as usize).copied().unwrap_or("decimal");
     if s.page_num_start.is_some() || fmt != "decimal" {
@@ -499,7 +507,7 @@ fn sect_pr(s: &Sec, areas: &[Option<String>; 6], even_pages: bool) -> String {
         o.push_str("/>");
     }
     if s.columns > 1 {
-        let _ = write!(o, "<w:cols w:num=\"{}\" w:space=\"{}\"/>", s.columns.min(45), s.between);
+        let _ = write!(o, "<w:cols w:num=\"{}\" w:space=\"{}\"{}/>", s.columns.min(45), s.between, if s.line { " w:sep=\"1\"" } else { "" });
     }
     if s.first_line {
         o.push_str("<w:titlePg/>");
@@ -739,7 +747,9 @@ impl Writer<'_, '_> {
                     }
                     1 if c.special || c.image.is_some() => {
                         opener(x, &mut t);
-                        if let Some(p) = c.image {
+                        // After a shape in line it only keeps its place.
+                        let spare = k > 0 && d.text.get(k as usize - 1) == Some(&8) && drawing::in_line(&d.text, k as usize - 1);
+                        if let Some(p) = c.image.filter(|_| !spare) {
                             self.image(x, rels, &rpr, p);
                         }
                     }
