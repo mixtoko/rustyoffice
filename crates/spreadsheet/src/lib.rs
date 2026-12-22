@@ -23,6 +23,8 @@ pub mod sparklines;
 pub mod validation;
 pub mod edit_chart;
 pub mod rich;
+#[cfg(test)]
+mod sheet_group_tests;
 pub use rich::Run;
 pub mod notes;
 pub mod links;

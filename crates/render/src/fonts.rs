@@ -281,6 +281,10 @@ pub fn no_fallback(c: char) -> bool {
 
 pub struct Fonts {
     faces: HashMap<FaceKey, Arc<Face>>,
+    /// The last ones that `find` gave, by the name as it was asked for: a sheet or a slide asks
+    /// for the same few again and again, once for each text.
+    recent: [Option<(FaceKey, Arc<Face>)>; 4],
+    oldest: usize,
     reserved: HashMap<(u32, bool), Option<Arc<Face>>>,
     near: HashMap<StandIn, Arc<Face>>,
     /// The bundled symbol font, regular and bold, opened on first use.
@@ -300,6 +304,8 @@ impl Default for Fonts {
     fn default() -> Self {
         Fonts {
             faces: HashMap::new(),
+            recent: Default::default(),
+            oldest: 0,
             reserved: HashMap::new(),
             near: HashMap::new(),
             symbols: [None, None],
@@ -434,6 +440,15 @@ impl Fonts {
 
     /// The requested font or the best substitute.
     pub fn find(&mut self, name: &str, bold: bool, italic: bool) -> Arc<Face> {
+        if let Some((_, f)) = self.recent.iter().flatten().find(|(k, _)| k.0 == name && k.1 == bold && k.2 == italic) {
+            return f.clone();
+        }
+        let f = self.find_by_name(name, bold, italic);
+        self.recent[self.oldest] = Some(((name.to_string(), bold, italic), f.clone()));
+        self.oldest = (self.oldest + 1) % self.recent.len();
+        f
+    }
+    fn find_by_name(&mut self, name: &str, bold: bool, italic: bool) -> Arc<Face> {
         let name = without_mark(font_name(name));
         let k = (name.to_lowercase(), bold, italic);
         if let Some(c) = self.faces.get(&k) {
@@ -897,6 +912,15 @@ mod tests {
         let mut f = Fonts::default();
         f.find("Fuente Que No Existe", false, true);
         assert_eq!(f.substituted.len(), 1);
+    }
+    #[test]
+    fn recent_fonts_are_the_same() {
+        let mut f = Fonts::default();
+        let names = ["Carlito", "carlito", "Caladea", "Liberation Sans", "Carlito (PDF)", "Nothing Like It"];
+        let first: Vec<_> = names.iter().flat_map(|n| [(false, false), (true, false), (false, true)].map(|(b, i)| (*n, b, i, f.find(n, b, i)))).collect();
+        for (n, b, i, c) in first.iter().chain(first.iter().rev()).chain(first.iter().step_by(2)) {
+            assert!(Arc::ptr_eq(c, &f.find(n, *b, *i)), "{n} {b} {i}");
+        }
     }
     #[test]
     fn names_of_fonts_from_a_pdf() {

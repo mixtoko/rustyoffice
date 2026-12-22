@@ -36,3 +36,20 @@ fn footer_date_and_number_on_all_but_title() {
     assert!(e.undo(false));
     assert_eq!(e.footer(1), Footer::default());
 }
+
+#[test]
+fn new_slides_have_the_footer_of_the_others() {
+    let mut e = Editor::blank();
+    let k = e.layout_with(&["title", "obj"]);
+    let one = e.new_slide(Some(0), k).unwrap();
+    assert_eq!(e.footer(one), Footer::default());
+    let f = Footer { number: true, text: Some("Report".into()), ..Default::default() };
+    e.set_footer(&[0, 1], &f, true).unwrap();
+    // After the title slide, which has none, and at the end.
+    assert_eq!(e.new_slide(Some(0), k).unwrap(), 1);
+    let last = e.new_slide(Some(2), k).unwrap();
+    assert_eq!((e.footer(0), e.footer(1), e.footer(last)), (Footer::default(), f.clone(), f));
+    // In the same step.
+    assert!(e.undo(false));
+    assert_eq!(e.num(), 3);
+}
