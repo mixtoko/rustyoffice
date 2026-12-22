@@ -1,5 +1,6 @@
 //! Pictures of the headers and footers of a sheet (`&G`): a VML drawing where the name of each
 //! shape says which zone it is of.
+use crate::shared_parts::SharedParts;
 use crate::xml::Node;
 use crate::Package;
 use std::collections::HashMap;
@@ -42,23 +43,20 @@ const MAX_BYTES: usize = 256 << 20;
 
 /// What has been read of the headers of a file, by part: a picture or a drawing that many sheets
 /// name is read and kept once.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Known {
     drawings: HashMap<String, Vec<(u8, (f32, f32), String)>>,
-    pictures: HashMap<String, Option<Arc<Vec<u8>>>>,
-    bytes: usize,
+    pictures: SharedParts,
+}
+impl Default for Known {
+    fn default() -> Known {
+        Known { drawings: HashMap::new(), pictures: SharedParts::new(MAX_BYTES) }
+    }
 }
 impl Known {
-    fn picture(&mut self, q: &mut Package, part: &str) -> Option<Arc<Vec<u8>>> {
-        let k = crate::normal(part);
-        if let Some(x) = self.pictures.get(&k) {
-            return x.clone();
-        }
-        let b = if self.bytes < MAX_BYTES { q.part(part).ok() } else { None };
-        let b = b.filter(|b| self.bytes + b.len() <= MAX_BYTES).map(Arc::new);
-        self.bytes += b.as_ref().map_or(0, |b| b.len());
-        self.pictures.insert(k, b.clone());
-        b
+    /// Some picture was left out because of its size.
+    pub fn full(&self) -> bool {
+        self.pictures.full
     }
     /// The pictures of a drawing of headers, by place, each place once.
     pub fn read(&mut self, q: &mut Package, part: &str) -> Vec<Found> {
@@ -68,7 +66,7 @@ impl Known {
             self.drawings.insert(k.clone(), v);
         }
         let list = self.drawings.get(&k).cloned().unwrap_or_default();
-        list.into_iter().filter_map(|(p, size, target)| Some((p, size, self.picture(q, &target)?))).collect()
+        list.into_iter().filter_map(|(p, size, target)| Some((p, size, self.pictures.get(q, &target)?))).collect()
     }
 }
 /// The places of a drawing, with the size and the part of their pictures.
