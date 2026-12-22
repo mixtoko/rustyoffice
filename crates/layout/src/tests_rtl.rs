@@ -117,3 +117,37 @@ fn rtl_tables_start_on_the_right() {
     assert!(x("א") > x("ב") + 50., "{} {}", x("א"), x("ב"));
     assert!(x("א") > 250.);
 }
+
+/// About 300 pages of Arabic take about as long as 300 pages of Latin text.
+/// `cargo test --release -p layout three_hundred -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn three_hundred_pages_of_arabic_and_of_latin() {
+    let words = |w: &[&str], rtl: bool| {
+        let blocks: Vec<Block> = (0..3000)
+            .map(|i| {
+                let t: Vec<&str> = (0..60).map(|k| w[(i * 7 + k) % w.len()]).collect();
+                Block::Paragraph(para(&t.join(" "), rtl))
+            })
+            .collect();
+        let mut d = doc(blocks);
+        d.sections[0].width = 595.;
+        d.sections[0].height = 842.;
+        d
+    };
+    let arabic = words(&["مرحبا", "بالعالم", "هذا", "نص", "تجريبي", "مع", "أرقام", "2026", "وكلمات", "كثيرة", "(بين", "أقواس)"], true);
+    let latin = words(&["Hello", "world", "this", "is", "sample", "text", "with", "numbers", "2026", "and", "many", "(words)"], false);
+    let mut f = Fonts::default();
+    // Fonts and shapes warmed up for both.
+    layout(&arabic, &mut f);
+    layout(&latin, &mut f);
+    let time = |d: &Document, f: &mut Fonts| {
+        let t = std::time::Instant::now();
+        let n = layout(d, f).len();
+        (n, t.elapsed())
+    };
+    let (na, ta) = time(&arabic, &mut f);
+    let (nl, tl) = time(&latin, &mut f);
+    println!("arabic: {na} pages in {ta:?}; latin: {nl} pages in {tl:?}");
+    assert!(na > 200 && nl > 200);
+}
