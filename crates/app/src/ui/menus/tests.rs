@@ -267,3 +267,39 @@ fn names() {
     bad.dedup();
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+/// Find and View were missing in presentations and drawings: their orders are there and work.
+#[test]
+fn find_and_view_in_slides_and_drawings() {
+    for drawing in [false, true] {
+        let mut b = Bench::new();
+        if drawing {
+            b.app.new_drawing();
+        } else {
+            b.app.new_presentation();
+        }
+        b.paint();
+        for a in [Action::Find, Action::Zoom(1), Action::Zoom(-1), Action::Zoom(0)] {
+            assert!(b.app.menu_with(a).is_some(), "{a:?}, drawing: {drawing}");
+        }
+        b.app.make(Action::Impress(super::impress::Op::TextBox));
+        for c in "Un gato".chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+        b.key(Key::Esc, false);
+        b.key(Key::Esc, false);
+        b.app.make(Action::Find);
+        for c in "GATO".chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+        b.paint();
+        let matches = |b: &mut Bench| b.app.slides().unwrap().extra.matches.len();
+        assert_eq!(matches(&mut b), 1, "drawing: {drawing}");
+        b.app.make(Action::ReplaceField);
+        for c in "perro".chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+        b.app.make(Action::Replace(true));
+        b.paint();
+        assert_eq!(matches(&mut b), 0);
+    }
+}

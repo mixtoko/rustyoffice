@@ -300,7 +300,10 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
         })).collect();
     }
     let mut f = Fonts::default();
-    let source = Source::new(font.clone(), t.notes, t.notes_page, &t.topics, selected, t.content, t.comments, &mut f);
+    let mut source = Source::new(font.clone(), t.notes, t.notes_page, &t.topics, selected, t.content, t.comments, &mut f);
+    if let Some(s) = &t.sheets {
+        source.for_paper(s);
+    }
     if source.count() == 0 && !c.load(Relaxed) {
         return Err(if t.comments == Comments::Only { "no hay comentarios en esas páginas".into() } else { "no hay nada que imprimir".into() });
     }

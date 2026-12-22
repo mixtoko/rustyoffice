@@ -1046,6 +1046,24 @@ Ajustes de la escala de tiempo	Configurações da Linha do Tempo
 Estilo nuevo con el color	Novo estilo com a cor
 Insertar escala de tiempo	Inserir Linha do Tempo
 OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	O OpenDocument não tem segmentações de dados nem linhas do tempo: o filtro é salvo, os botões não
+el nombre de esa plantilla no se puede guardar	o nome desse modelo não pode ser salvo
+Todos los documentos abiertos	Todos os documentos abertos
+Empieza en blanco: no se ha podido usar su plantilla ({})	Começa em branco: não foi possível usar o modelo ({})
+En blanco	Em branco
+Los nuevos empiezan con	Os novos começam com
+es de otra aplicación	é de outro aplicativo
+A su tamaño	No tamanho original
+Cartel	Cartaz
+Marcas de corte	Marcas de corte
+Solape	Sobreposição
+{} hojas a lo ancho	{} folhas na largura
+Palabras añadidas…	Palavras adicionadas…
+No has añadido ninguna palabra.	Você não adicionou nenhuma palavra.
+Palabras añadidas	Palavras adicionadas
+Quitada: {}	Removida: {}
+Quitar la palabra	Remover palavra
+Se añaden con el botón derecho sobre una palabra subrayada.	Clique com o botão direito em uma palavra sublinhada para adicioná-la.
+Se dan por buenas en todos los idiomas	Aceitas em todos os idiomas
 Datos del gráfico	Dados do gráfico
 Los datos del gráfico están en la hoja «{}»	Os dados do gráfico estão na planilha “{}”
 el gráfico copiado no se entiende	não é possível ler o gráfico copiado

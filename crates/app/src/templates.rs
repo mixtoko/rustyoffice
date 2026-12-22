@@ -177,6 +177,74 @@ pub fn list_in(d: &Path) -> Vec<Own> {
     v
 }
 
+/// A template or a document used as a base, as the document to start with and its extension.
+pub fn read(path: &Path) -> Result<(Vec<u8>, &'static str), String> {
+    use std::io::Read;
+    let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    // Opening a pipe would wait for ever.
+    if std::fs::metadata(path).is_ok_and(|m| !m.is_file()) {
+        return Err("No es un archivo.".into());
+    }
+    let f = std::fs::File::open(path).map_err(|e| trf!("No se puede leer la plantilla: {}", e))?;
+    let mut b = vec![];
+    f.take(MAX_TEMPLATE + 1).read_to_end(&mut b).map_err(|e| e.to_string())?;
+    if b.len() as u64 > MAX_TEMPLATE {
+        return Err("La plantilla es demasiado grande.".to_string());
+    }
+    to_document(b, &ext)
+}
+
+// ---------- What new documents start with ----------
+
+/// The template new documents of a kind start with, if it is not a blank one.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Start {
+    /// Its place in `BUILTIN`.
+    Builtin(usize),
+    Own(PathBuf),
+}
+/// In the settings, a built-in one goes by its name; the user's, by their path.
+const BUILTIN_MARK: &str = "integrada:";
+fn start_key(k: Kind) -> &'static str {
+    match k {
+        Kind::Writer => "plantilla_textos",
+        Kind::Calc => "plantilla_hojas",
+        Kind::Impress => "plantilla_presentaciones",
+    }
+}
+pub fn start(a: &Settings, k: Kind) -> Option<Start> {
+    let v = a.value(start_key(k))?;
+    match v.strip_prefix(BUILTIN_MARK) {
+        Some(n) => BUILTIN.iter().position(|b| b.kind == k && b.name == n).map(Start::Builtin),
+        None => Some(PathBuf::from(v)).filter(|p| p.is_absolute()).map(Start::Own),
+    }
+}
+/// `None` goes back to the blank one. A path the settings cannot keep as it is is refused.
+pub fn set_start(a: &mut Settings, k: Kind, s: Option<&Start>) -> Result<(), String> {
+    let v = match s {
+        None => {
+            a.remove(start_key(k));
+            return Ok(());
+        }
+        Some(Start::Builtin(i)) => format!("{BUILTIN_MARK}{}", BUILTIN[*i].name),
+        Some(Start::Own(p)) => p.to_str().unwrap_or_default().to_string(),
+    };
+    let mut next = a.clone();
+    next.set(start_key(k), v);
+    if start(&Settings::parse(&next.text()), k).as_ref() != s {
+        return Err("el nombre de esa plantilla no se puede guardar".into());
+    }
+    *a = next;
+    Ok(())
+}
+/// The document to start with.
+pub fn start_bytes(s: &Start, a: &Settings) -> Result<(Vec<u8>, &'static str), String> {
+    match s {
+        Start::Builtin(i) => Ok((builtin(BUILTIN[*i].sketch, a), BUILTIN[*i].kind.ext())),
+        Start::Own(p) => read(p),
+    }
+}
+
 // ---------- Converting between template and document ----------
 
 const TEMPLATE_TYPES: [(&str, &str, &str, &str); 6] = [
