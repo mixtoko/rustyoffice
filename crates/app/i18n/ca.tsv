@@ -3589,7 +3589,6 @@ Trama	Trama
 Invertir el orden	Inverteix l'ordre
 Ver de cerca lo elegido	Amplia la selecció
 Imagen JPG	Imatge JPG
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument no té segmentacions de dades: el filtre es desa, els seus botons no
 Segmentación de datos…	Segmentació de dades…
 Tipo de gráfico dinámico	Tipus de gràfic dinàmic
 Ese tipo de gráfico no vale para una tabla dinámica	Aquest tipus de gràfic no serveix per a una taula dinàmica
@@ -3802,6 +3801,18 @@ Banda	Banda
 Lateral	Lateral
 Esquina	Cantonada
 Noche	Nit
+Escala de tiempo…	Escala de temps…
+Ajustes de la escala de tiempo	Configuració de l'escala de temps
+Campos con fechas para filtrar por periodos	Camps amb dates per filtrar per períodes
+Estilo nuevo con el color	Estil nou amb el color
+Estilo propio	Estil propi
+Insertar escala de tiempo	Insereix una escala de temps
+La tabla dinámica no tiene ningún campo que solo tenga fechas	La taula dinàmica no té cap camp que només tingui dates
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument no té segmentacions de dades ni escales de temps: el filtre es desa, els seus botons no
+Trimestres	Trimestres
+Años	Anys
+Meses	Mesos
+Días	Dies
 Unidad de las cotas	Unitat de les cotes
 la escala son dos números enteros, como 1 : 100	l'escala són dos nombres enters, com 1 : 100
 Datos del gráfico	Dades del gràfic
@@ -3820,3 +3831,4 @@ Parte que se oculta por cada lado, en % de la imagen:	Part que s’amaga per cad
 de -100 a 100	de -100 a 100
 eso no es una imagen	això no és una imatge
 no puede quedar sin nada que ver	n’ha de quedar alguna part visible
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La fórmula depèn de la seva pròpia cel·la (referència circular) i no es pot calcular

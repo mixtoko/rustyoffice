@@ -3,7 +3,7 @@ use ooxml::light_sort::LightSort as _;
 use super::dom::{self, E, H};
 use super::indents::{Indents, To};
 use super::model::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 mod shapes;
 pub(super) use shapes::{each, remap};
@@ -104,6 +104,8 @@ struct Reader<'a> {
     open_marks: Vec<bool>,
     absolute_tabs: bool,
     indents: Option<Indents>,
+    /// The styles that give a list.
+    in_lists: HashSet<String>,
     /// `style:page-number="0"` is page 0: before ODF 1.3 it meant that there was no number.
     page_zero: bool,
     /// A template opens as a new document: LibreOffice gives its fixed dates and times the
@@ -205,6 +207,7 @@ impl<'a> Reader<'a> {
         let mut l = Reader {
             absolute_tabs: false,
             indents: None,
+            in_lists: HashSet::new(),
             page_zero: false,
             template: false,
             open_marks: vec![],
@@ -398,6 +401,8 @@ impl<'a> Reader<'a> {
                     self.list_idx(l).map(|i| (i, own.unwrap_or(1).clamp(1, 9) - 1))
                 }
                 (None, Some(n), Some(o)) => Some((o, n.min(9) - 1)),
+                // Without the list of its parent, if that one has any.
+                _ if e.attr("style:list-style-name") == Some("") => Some((NO_LIST, 0)),
                 _ => None,
             };
             let name = e.attr("style:display-name").map(String::from).unwrap_or_else(|| decode(&id));
@@ -411,6 +416,12 @@ impl<'a> Reader<'a> {
                 pc,
                 list,
             });
+        }
+        self.in_lists = self.doc.styles_in_lists();
+        for s in self.doc.styles.iter_mut().filter(|s| s.list.is_some_and(|l| l.0 == NO_LIST)) {
+            if !s.parent.as_ref().is_some_and(|p| self.in_lists.contains(p)) {
+                s.list = None;
+            }
         }
         let indents = Indents::new(&self.doc, To::Word);
         let mut styles: Vec<PropP> = self.doc.styles.iter().map(|s| indents.style(&self.doc, s)).collect();
@@ -511,7 +522,7 @@ impl<'a> Reader<'a> {
             c.highlight = Some("transparent".into());
         }
         c.small_caps = a("fo:font-variant").map(|v| v == "small-caps");
-        c.caps = a("fo:text-transform").map(|v| v == "uppercase");
+        c.caps = a("fo:text-transform").map(|v| v == "uppercase").or((c.small_caps == Some(true)).then_some(false));
         c.hidden = a("text:display").map(|v| v == "none");
         c.kern = a("style:letter-kerning").map(|v| v == "true");
         c.char_spacing = a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s) });
@@ -1119,6 +1130,11 @@ impl<'a> Reader<'a> {
                     list = Some(ListRef { list: i, instance: self.instance(i, true), level: 0, restart: None, unnumbered: false });
                 }
             }
+        }
+        // Without the list of its style: said with an empty name, or in a heading.
+        let off = auto.and_then(|a| a.attr("style:list-style-name")).is_some_and(str::is_empty) || e.is("text:h") && e.attr("text:is-list-header") == Some("true");
+        if list.is_none() && off && style.as_ref().is_some_and(|s| self.in_lists.contains(s)) {
+            list = Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true });
         }
         if e.is("text:h") {
             let n = e.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 9);

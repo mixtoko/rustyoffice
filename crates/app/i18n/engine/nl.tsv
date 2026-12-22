@@ -961,8 +961,12 @@ Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en
 ese título no puede cambiar más de nivel	die kop kan niet verder van niveau veranderen
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	samengevoegde cellen, validatieregels en voorwaardelijke opmaak worden niet opgeslagen
 el gráfico copiado no se entiende	de gekopieerde grafiek kan niet worden gelezen
+este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	dit bestand is door een eerdere versie geschreven en andere programma's openen het niet: sla het op om het te herstellen
 algunas anotaciones del PDF no se entienden y no se muestran	sommige aantekeningen van de PDF worden niet begrepen en niet getoond
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	sommige ingevulde velden van de PDF zeggen niet hoe ze getekend worden en worden niet getoond
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	de PDF heeft te veel aantekeningen: sommige zijn weggelaten
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	de PDF heeft een XFA-formulier, dat niet begrepen wordt: getoond wordt wat hij voor andere programma's bevat
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	bestanden, geluiden, video's en 3D-objecten bij de pagina's van de PDF blijven niet bewaard
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Tijdlijnen hebben een werkmap nodig die datums vanaf 1900 telt
+Una escala de tiempo necesita un campo que solo tenga fechas	Een tijdlijn heeft een veld met alleen datums nodig
+Todos los periodos	Alle perioden

@@ -109,6 +109,7 @@ pub struct Styles {
     formats: Vec<Format>,
     styles: Vec<Style>,
     pub dxf: Vec<Dxf>,
+    pub slicer_styles: Vec<crate::slicer_styles::SlicerStyle>,
     pub indexed: Vec<Color>,
     pub unknown: usize,
     /// Named cell styles.
@@ -307,24 +308,24 @@ impl Styles {
             });
         }
         e.cell_styles = crate::cell_styles::read(n);
-        e.dxf = list("dxfs")
-            .iter()
-            .map(|d| {
-                let f = d.child("font");
-                let on = |k: &str| f.and_then(|f| f.child(k)).map(|x| x.active());
-                let solid = d.child("fill").and_then(|x| x.child("patternFill")).filter(|x| x.attr("patternType") == Some("solid"));
-                Dxf {
-                    filter: solid.and_then(|x| x.child("fgColor").or(x.child("bgColor"))).and_then(|c| e.color(c)),
-                    fill: d.child("fill").and_then(|x| e.fill(x, true)),
-                    color: f.and_then(|f| f.child("color")).and_then(|c| e.color(c)),
-                    bold: on("b"),
-                    italic: on("i"),
-                    underline: on("u") == Some(true),
-                    strike: on("strike") == Some(true),
-                    border: d.child("border").map(|b| e.read_border(b)),
-                }
-            })
-            .collect();
+        e.dxf = list("dxfs").iter().map(|d| e.read_dxf(d)).collect();
+        e.slicer_styles = crate::slicer_styles::read(&e, n);
         e
+    }
+    /// A differential format.
+    pub(crate) fn read_dxf(&self, d: &Node) -> Dxf {
+        let f = d.child("font");
+        let on = |k: &str| f.and_then(|f| f.child(k)).map(|x| x.active());
+        let solid = d.child("fill").and_then(|x| x.child("patternFill")).filter(|x| x.attr("patternType") == Some("solid"));
+        Dxf {
+            filter: solid.and_then(|x| x.child("fgColor").or(x.child("bgColor"))).and_then(|c| self.color(c)),
+            fill: d.child("fill").and_then(|x| self.fill(x, true)),
+            color: f.and_then(|f| f.child("color")).and_then(|c| self.color(c)),
+            bold: on("b"),
+            italic: on("i"),
+            underline: on("u") == Some(true),
+            strike: on("strike") == Some(true),
+            border: d.child("border").map(|b| self.read_border(b)),
+        }
     }
 }

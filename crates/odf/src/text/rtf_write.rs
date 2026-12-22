@@ -145,6 +145,8 @@ struct Full {
     pp: PropP,
     pc: PropC,
     list: Option<(usize, u8)>,
+    /// Left and first line without those of its lists: for a paragraph that takes the list off.
+    bare: [Option<f32>; 2],
 }
 /// A numbering in use (`\ls`).
 struct Num {
@@ -267,15 +269,19 @@ impl<'a> RtfWriter<'a> {
             chain.push(s);
             at = s.parent.as_deref();
         }
-        let mut f = Full { pp: self.d.default_pp.clone(), pc: self.d.default_rp.clone(), list: None };
+        let mut f = Full { pp: self.d.default_pp.clone(), pc: self.d.default_rp.clone(), list: None, bare: [self.d.default_pp.left, self.d.default_pp.first_line] };
         if chain.first().is_some_and(|s| s.kind == StyleKind::Character) {
             f = Full::default();
         }
         for s in chain.iter().rev() {
             f.list = s.list.or(f.list);
+            if s.list.is_some_and(|l| l.0 == NO_LIST) {
+                [f.pp.left, f.pp.first_line] = f.bare;
+            }
             if let Some(l) = s.list.and_then(|(l, n)| self.d.lists.get(l)?.levels.get(n as usize)) {
                 (f.pp.left, f.pp.first_line) = (Some(l.left), Some(-l.indent));
             }
+            f.bare = [s.pp.left.or(f.bare[0]), s.pp.first_line.or(f.bare[1])];
             over(&mut f.pp, &s.pp);
             f.pc.over(&s.pc);
         }
@@ -706,6 +712,7 @@ impl<'a> RtfWriter<'a> {
         let mut pp = base.pp.clone();
         let mut list = None;
         match &p.list {
+            Some(l) if l.list == NO_LIST => [pp.left, pp.first_line] = base.bare,
             Some(l) => {
                 if let Some(level) = self.d.lists.get(l.list).and_then(|x| x.levels.get(l.level as usize)) {
                     pp.left = Some(level.left);

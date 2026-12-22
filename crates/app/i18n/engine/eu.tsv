@@ -961,8 +961,12 @@ Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en
 ese título no puede cambiar más de nivel	izenburu horrek ezin du maila gehiago aldatu
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	gelaxka konbinatuak, baliozkotze-arauak eta baldintzazko formatuak ez dira gordetzen
 el gráfico copiado no se entiende	kopiatutako grafikoa ezin da irakurri
+este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	fitxategi hau aurreko bertsio batek idatzi zuen eta beste programek ez dute irekitzen: gorde ezazu konpontzeko
 algunas anotaciones del PDF no se entienden y no se muestran	PDFaren ohar batzuk ez dira ulertzen eta ez dira erakusten
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	PDFaren betetako eremu batzuek ez dute esaten nola marrazten diren eta ez dira erakusten
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	PDFak ohar gehiegi ditu: batzuk kanpoan utzi dira
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	PDFak XFA inprimaki bat du, eta ez da ulertzen: beste programentzat dakarrena ikusten da
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	PDFaren orriei erantsitako fitxategi, soinu, bideo eta 3D objektuak ez dira gordetzen
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Denbora-lerroek datak 1900etik zenbatzen dituen liburua behar dute
+Una escala de tiempo necesita un campo que solo tenga fechas	Denbora-lerro batek data soilik duen eremua behar du
+Todos los periodos	Aldi guztiak

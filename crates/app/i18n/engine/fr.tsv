@@ -981,8 +981,12 @@ Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en
 ese título no puede cambiar más de nivel	ce titre ne peut plus changer de niveau
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	les cellules fusionnées, les règles de validation et les mises en forme conditionnelles ne sont pas enregistrées
 el gráfico copiado no se entiende	le graphique copié est illisible
+este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	ce fichier a été écrit par une version antérieure et d'autres programmes ne l'ouvrent pas : enregistrez-le pour le réparer
 algunas anotaciones del PDF no se entienden y no se muestran	certaines annotations du PDF ne sont pas comprises et ne sont pas affichées
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	certains champs remplis du PDF n'indiquent pas comment les dessiner et ne sont pas affichés
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	le PDF contient trop d'annotations : certaines ont été laissées de côté
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	le PDF contient un formulaire XFA, qui n'est pas compris : ce qu'il contient pour les autres programmes est affiché
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	les fichiers, sons, vidéos et objets 3D joints aux pages du PDF ne sont pas conservés
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Les chronologies nécessitent un classeur qui compte les dates à partir de 1900
+Una escala de tiempo necesita un campo que solo tenga fechas	Une chronologie nécessite un champ ne contenant que des dates
+Todos los periodos	Toutes les périodes

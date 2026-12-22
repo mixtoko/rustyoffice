@@ -949,9 +949,12 @@ fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, diagrams: 
             _ => continue,
         };
         // A slicer; its parts say the rest.
-        let slicer = a.child("AlternateContent").or(a.child("graphicFrame")).and_then(|x| x.find("slicer")).and_then(|x| x.attr("name"));
+        let frame = a.child("AlternateContent").or(a.child("graphicFrame"));
+        let timeline = frame.and_then(|x| x.find("timeslicer")).and_then(|x| x.attr("name"));
+        let slicer = frame.and_then(|x| x.find("slicer")).and_then(|x| x.attr("name")).or(timeline);
         if let Some(name) = slicer {
-            let content = Content::Slicer(Arc::new(crate::slicers::Slicer::named(name)));
+            let time = timeline.is_some().then(Default::default);
+            let content = Content::Slicer(Arc::new(crate::slicers::Slicer { time, ..crate::slicers::Slicer::named(name) }));
             // It keeps its size when the rows behind it are hidden.
             let [x, y, w, al] = crate::objects::bbox(h, &anchor);
             h.objects.push(Object { anchor: Anchor::OneCell(crate::objects::point(h, x, y), w, al), content, n: i });

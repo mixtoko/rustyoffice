@@ -1115,7 +1115,7 @@ impl Editor {
             let (part, workbook) = (s.parts[i].clone(), s.workbook_part.clone());
             // Its slicers go with it.
             let caches: Vec<(String, String)> = l.sheets[i].objects.iter().filter_map(|o| if let crate::Content::Slicer(s) = &o.content { Some((s.cache.clone(), s.cache_part.clone())) } else { None }).collect();
-            for r in s.package.relationships(&part).into_values().filter(|r| r.kind == "slicer" && !r.external) {
+            for r in s.package.relationships(&part).into_values().filter(|r| matches!(r.kind.as_str(), "slicer" | "timeline") && !r.external) {
                 remove_part(&mut s.package, &part, &r.target).map_err(err)?;
             }
             remove_part(&mut s.package, &workbook, &part).map_err(err)?;

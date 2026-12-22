@@ -3525,7 +3525,6 @@ Trama	Trama
 Invertir el orden	Inverter a orde
 Ver de cerca lo elegido	Ver de preto o seleccionado
 Imagen JPG	Imaxe JPG
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument non ten segmentacións de datos: o filtro gárdase, os seus botóns non
 Segmentación de datos…	Segmentación de datos…
 Tipo de gráfico dinámico	Tipo de gráfica dinámica
 Ese tipo de gráfico no vale para una tabla dinámica	Ese tipo de gráfica non vale para unha táboa dinámica
@@ -3738,6 +3737,18 @@ Banda	Banda
 Lateral	Lateral
 Esquina	Esquina
 Noche	Noite
+Escala de tiempo…	Escala de tempo…
+Ajustes de la escala de tiempo	Axustes da escala de tempo
+Campos con fechas para filtrar por periodos	Campos con datas para filtrar por períodos
+Estilo nuevo con el color	Estilo novo coa cor
+Estilo propio	Estilo propio
+Insertar escala de tiempo	Inserir escala de tempo
+La tabla dinámica no tiene ningún campo que solo tenga fechas	A táboa dinámica non ten ningún campo que só teña datas
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument non ten segmentacións de datos nin escalas de tempo: o filtro gárdase, os seus botóns non
+Trimestres	Trimestres
+Años	Anos
+Meses	Meses
+Días	Días
 Unidad de las cotas	Unidade das cotas
 la escala son dos números enteros, como 1 : 100	a escala son dous números enteiros, como 1 : 100
 Datos del gráfico	Datos da gráfica
@@ -3756,3 +3767,4 @@ Parte que se oculta por cada lado, en % de la imagen:	Parte que se oculta por ca
 de -100 a 100	de -100 a 100
 eso no es una imagen	iso non é unha imaxe
 no puede quedar sin nada que ver	ten que quedar algunha parte visible
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	A fórmula depende da súa propia cela (referencia circular) e non se pode calcular

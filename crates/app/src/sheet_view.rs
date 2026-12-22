@@ -14,6 +14,7 @@ mod shapes;
 pub mod overlay;
 pub mod spelling;
 pub mod slicers;
+pub mod timelines;
 mod split;
 mod multi;
 mod mirror;
@@ -47,6 +48,7 @@ pub struct SheetView {
     /// Charts already prepared, by sheet, number and size.
     charts: HashMap<(usize, usize), (f32, f32, Vec<Command>)>,
     slicers: slicers::Slicers,
+    pub timelines: timelines::Timelines,
     /// Conditional formatting already computed for the current sheet.
     effects: CondFormats,
     /// What the formulas of that formatting look up, for as long as the workbook is the same.
@@ -152,7 +154,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -200,6 +202,7 @@ impl SheetView {
         }
         self.charts.clear();
         self.slicers.changed();
+        self.timelines.changed();
     }
     /// The cells have changed, or are those of another sheet.
     fn forget_effects(&mut self) {
@@ -219,6 +222,7 @@ impl SheetView {
         self.forget_effects();
         self.charts.clear();
         self.slicers.changed();
+        self.timelines.changed();
         let now = self.names();
         if now != before {
             self.group.clear();
@@ -385,6 +389,7 @@ impl SheetView {
             self.forget_effects();
             self.charts.clear();
             self.slicers.changed();
+        self.timelines.changed();
         }
     }
     pub fn adjacent_sheet(&mut self, d: i32) {
