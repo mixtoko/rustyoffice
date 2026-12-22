@@ -124,6 +124,23 @@ pub fn fit(p: (f32, f32), c: [f32; 4]) -> (f32, f32, f32) {
     (k, c[0] + (c[2] - p.0 * k) / 2., c[1] + (c[3] - p.1 * k) / 2.)
 }
 
+/// Header, date, footer and number of the notes page `i`, on A4.
+pub fn notes_edges(page: &NotesPage, i: usize, f: &mut Fonts) -> Vec<Command> {
+    let (w, h) = A4;
+    let (size, face) = (11., f.find(page.font.as_deref().unwrap_or("Carlito"), false, false));
+    let date = page.date.then(presentation::edit::today_date).unwrap_or_default();
+    let number = if page.number { (i + 1).to_string() } else { String::new() };
+    let mut o = vec![];
+    for (t, right, y) in [(&page.header, false, 34.), (&date, true, 34.), (&page.footer, false, h - 26.), (&number, true, h - 26.)] {
+        if !t.is_empty() {
+            let shape = f.shape_text(&face, t);
+            let x = if right { w - 40. - shape.width * size } else { 40. };
+            o.push(Command::Text { x, y, size, color: 0x404040, shape, rotation: 0. });
+        }
+    }
+    o
+}
+
 /// Output page `i` for the `selected` slides.
 pub fn output(font: &dyn PageList, notes: &[Notes], page: &NotesPage, selected: &[usize], c: Content, i: usize, f: &mut Fonts) -> Option<Page> {
     let n = c.per_page();
@@ -156,16 +173,7 @@ pub fn output(font: &dyn PageList, notes: &[Notes], page: &NotesPage, selected: 
                 let room = b[3].max(h - 54. - b[1]);
                 r.paint(&mut p.commands, b[0], b[1], 0x202020, 0..((room / r.step) as usize).min(r.len()));
             }
-            let (size, face) = (11., f.find(font, false, false));
-            let date = page.date.then(presentation::edit::today_date).unwrap_or_default();
-            let number = if page.number { (i + 1).to_string() } else { String::new() };
-            for (t, right, y) in [(&page.header, false, 34.), (&date, true, 34.), (&page.footer, false, h - 26.), (&number, true, h - 26.)] {
-                if !t.is_empty() {
-                    let shape = f.shape_text(&face, t);
-                    let x = if right { w - 40. - shape.width * size } else { 40. };
-                    p.commands.push(Command::Text { x, y, size, color: 0x404040, shape, rotation: 0. });
-                }
-            }
+            p.commands.extend(notes_edges(page, i, f));
         }
         Content::Booklet(_) => {
             // Three: one column with lines beside to write on. Four or six: two columns.

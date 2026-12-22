@@ -3010,6 +3010,7 @@ la contraseña es demasiado larga o tiene caracteres que no valen	the password i
 las contraseñas no coinciden	the passwords do not match
 no hay páginas impares entre las elegidas	there are no odd pages among the chosen ones
 no hay páginas pares entre las elegidas	there are no even pages among the chosen ones
+las diapositivas elegidas están ocultas	the chosen slides are hidden
 un archivo PDF/A no puede llevar contraseña	a PDF/A file cannot have a password
 {} ppp	{} DPI
 Abrir reciente	Open Recent

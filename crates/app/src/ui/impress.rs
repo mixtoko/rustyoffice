@@ -30,6 +30,7 @@ pub(super) mod media_view;
 pub(super) mod media_file;
 mod media_insert;
 pub(super) mod placing;
+mod undo;
 pub(super) mod wrap;
 pub(crate) use media_insert::EXTENSIONS as MEDIA_EXTENSIONS;
 mod more;
@@ -1063,16 +1064,7 @@ impl App {
         }
         match a {
             Action::Undo | Action::Redo => {
-                self.with_slides(|v, _| {
-                    v.leave_notes()?;
-                    v.leave_text();
-                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                    if !e.undo(a == Action::Redo) {
-                        return Err(if a == Action::Redo { "No hay nada que rehacer" } else { "No hay nada que deshacer" }.into());
-                    }
-                    v.clamp_scroll();
-                    Ok(())
-                });
+                self.undo_slides(a == Action::Redo);
             }
             Action::Copy | Action::Cut => return self.copy_slides(a == Action::Cut),
             Action::All => {

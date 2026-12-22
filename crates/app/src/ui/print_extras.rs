@@ -55,6 +55,8 @@ pub(super) struct Slides {
     pub topics: Vec<super::Topic>,
     /// Which of them is the slide in view.
     pub current: usize,
+    /// Which slide each one is, if some are left out.
+    pub numbers: Vec<usize>,
 }
 /// The slides that are printed, with the hidden ones or without them.
 pub(super) fn slides(v: &mut crate::ui::impress::SlidesView, hidden: bool, f: &mut Fonts) -> Slides {
@@ -64,7 +66,8 @@ pub(super) fn slides(v: &mut crate::ui::impress::SlidesView, hidden: bool, f: &m
     let pages = v.pages_of(&shown, f);
     let topics = if v.is_drawing() { vec![] } else { v.topics(&pages, &shown) };
     let current = shown.iter().position(|&i| i >= v.current).unwrap_or(shown.len().saturating_sub(1));
-    Slides { pages, notes, notes_page, topics, current }
+    let numbers = if shown.len() < v.num() { shown } else { vec![] };
+    Slides { pages, notes, notes_page, topics, current, numbers }
 }
 impl App {
     /// The hidden slides were asked for, or left out: what the dialog has, again.
@@ -73,6 +76,7 @@ impl App {
         let Some(View::Slides(v)) = self.tabs.iter_mut().find(|p| p.id == d.tab).map(|p| &mut p.view) else { return };
         let s = slides(v, d.hidden, &mut self.fonts);
         (d.font, d.notes, d.topics, d.current) = (Some(Arc::new(s.pages) as super::imposition::Pages), Arc::new(s.notes), Arc::new(s.topics), s.current);
+        d.numbers = s.numbers;
         d.redo();
     }
 }
