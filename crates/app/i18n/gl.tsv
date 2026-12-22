@@ -999,7 +999,6 @@ el documento se ha cerrado	o documento pechouse
 falta el nombre	falta o nome
 no hay carpeta de plantillas	non hai cartafol de modelos
 no se puede leer entero	non se pode ler enteiro
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	un CSV non pode ser modelo: gárdeo antes como libro de Excel
 ya hay demasiadas con ese nombre	xa hai demasiados con ese nome
 Plantillas	Modelos
 Carta formal	Carta formal
@@ -2669,7 +2668,6 @@ Cerrar todo	Pechar todo
 Enviar por correo…	Enviar por correo…
 Guardar todo	Gardar todo
 Guardar una copia…	Gardar unha copia…
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	A copia dun CSV é outro CSV: para pasalo a un libro, use Gardar como
 Recargar	Recargar
 Se pierden los cambios que no has guardado.	Pérdense os cambios que non gardou.
 Todo guardado	Todo gardado

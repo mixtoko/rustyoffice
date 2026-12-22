@@ -999,7 +999,6 @@ el documento se ha cerrado	het document is gesloten
 falta el nombre	de naam ontbreekt
 no hay carpeta de plantillas	er is geen sjablonenmap
 no se puede leer entero	het kan niet volledig worden gelezen
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	een CSV-bestand kan geen sjabloon zijn: sla het eerst op als Excel-werkmap
 ya hay demasiadas con ese nombre	er zijn al te veel met die naam
 Plantillas	Sjablonen
 Carta formal	Formele brief
@@ -2669,7 +2668,6 @@ Cerrar todo	Alles sluiten
 Enviar por correo…	Verzenden per e-mail…
 Guardar todo	Alles opslaan
 Guardar una copia…	Kopie opslaan…
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	De kopie van een CSV is weer een CSV: gebruik Opslaan als om er een werkmap van te maken
 Recargar	Opnieuw laden
 Se pierden los cambios que no has guardado.	De wijzigingen die u niet hebt opgeslagen, gaan verloren.
 Todo guardado	Alles opgeslagen

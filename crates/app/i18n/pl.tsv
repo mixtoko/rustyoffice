@@ -999,7 +999,6 @@ el documento se ha cerrado	dokument został zamknięty
 falta el nombre	brakuje nazwy
 no hay carpeta de plantillas	brak folderu szablonów
 no se puede leer entero	nie można odczytać całości
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	plik CSV nie może być szablonem: najpierw zapisz go jako skoroszyt programu Excel
 ya hay demasiadas con ese nombre	jest już zbyt wiele plików o tej nazwie
 Plantillas	Szablony
 Carta formal	List oficjalny
@@ -2669,7 +2668,6 @@ Cerrar todo	Zamknij wszystko
 Enviar por correo…	Wyślij e-mailem…
 Guardar todo	Zapisz wszystko
 Guardar una copia…	Zapisz kopię…
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	Kopia pliku CSV to też plik CSV: aby utworzyć skoroszyt, użyj polecenia Zapisz jako
 Recargar	Wczytaj ponownie
 Se pierden los cambios que no has guardado.	Niezapisane zmiany zostaną utracone.
 Todo guardado	Wszystko zapisano

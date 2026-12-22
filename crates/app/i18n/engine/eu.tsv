@@ -946,3 +946,7 @@ ese archivo no tiene estilos	fitxategi horrek ez du estilorik
 ese archivo usa una variante de formato que aquí no se lee	fitxategi horrek hemen irakurtzen ez den formatu-aldaera bat erabiltzen du
 esos estilos ya están en el documento	estilo horiek dokumentuan daude dagoeneko
 la tabla no cabe en una diapositiva	taula ez da diapositiba batean sartzen
+las fórmulas se guardan como valores	formulak balio gisa gordetzen dira
+los formatos y los gráficos no se guardan	formatuak eta diagramak ez dira gordetzen
+un CSV solo guarda una hoja	CSV batek orri bakarra gordetzen du
+no hay nada que borrar	ez dago ezer ezabatzeko

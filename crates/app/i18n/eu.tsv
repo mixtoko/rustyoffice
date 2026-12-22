@@ -999,7 +999,6 @@ el documento se ha cerrado	dokumentua itxi egin da
 falta el nombre	izena falta da
 no hay carpeta de plantillas	ez dago txantiloien karpetarik
 no se puede leer entero	ezin da osorik irakurri
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	CSV bat ezin da txantiloia izan: gorde ezazu lehenago Excel lan-liburu gisa
 ya hay demasiadas con ese nombre	gehiegi daude dagoeneko izen horrekin
 Plantillas	Txantiloiak
 Carta formal	Gutun formala
@@ -2669,7 +2668,6 @@ Cerrar todo	Itxi dena
 Enviar por correo…	Bidali postaz…
 Guardar todo	Gorde dena
 Guardar una copia…	Gorde kopia bat…
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	CSV baten kopia beste CSV bat da: lan-liburu bihurtzeko, erabili Gorde honela
 Recargar	Birkargatu
 Se pierden los cambios que no has guardado.	Gorde ez dituzun aldaketak galdu egingo dira.
 Todo guardado	Dena gordeta
