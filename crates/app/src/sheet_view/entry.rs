@@ -102,6 +102,8 @@ impl SheetView {
 
 /// Cells looked at when widening columns, at most.
 const MAX_MEASURED: usize = 5000;
+/// A longer title does not widen its column any more.
+const MAX_TITLE: f32 = 240.;
 
 impl SheetView {
     /// Widths for the columns whose numbers would be shown as `###` in these ranges. Only for
@@ -129,6 +131,31 @@ impl SheetView {
             match v.iter_mut().find(|x| x.0 == c) {
                 Some(x) => x.2 = x.2.max(w),
                 None => v.push((c, c, w)),
+            }
+        }
+        self.grown.extend(v.iter().map(|x| (i, x.0)));
+        v
+    }
+    /// Widths for the columns whose title does not fit beside the filter button of row `r.f0`,
+    /// up to [`MAX_TITLE`]; only for those with the default width.
+    pub fn grow_titles(&mut self, i: usize, r: Range, f: &mut Fonts) -> Vec<(u32, u32, f32)> {
+        let Some(h) = self.workbook.sheets.get(i) else { return vec![] };
+        let l = &self.workbook;
+        let mut v = vec![];
+        for (fi, x) in h.in_range(Range { f1: r.f0, ..r }).filter(|x| x.1.kind != Kind::Blank).take(MAX_MEASURED) {
+            let (c, e) = (x.col as u32, l.styles.style(x.style));
+            let now = h.width.size(c) as f32;
+            if e.shrink || e.wrap_text || e.rotation != 0 || now != h.width.default as f32 && !self.grown.contains(&(i, c)) || h.merged_at(fi, c).is_some() {
+                continue;
+            }
+            let fu = l.styles.font(e);
+            let table = super::table(l, h, fi, c).is_some_and(|t| t.bold);
+            let face = f.find(&fu.name, fu.bold || table, fu.italic);
+            let text = l.text(h, x).formatted.text;
+            let needed = text.lines().take(50).map(|s| f.width(&face, s)).fold(0f32, f32::max);
+            let w = (needed * fu.size * 96. / 72. + 7. + e.indent as f32 * 9. + super::FILTER_ROOM).ceil().min(MAX_TITLE);
+            if w > now {
+                v.push((c, c, w));
             }
         }
         self.grown.extend(v.iter().map(|x| (i, x.0)));

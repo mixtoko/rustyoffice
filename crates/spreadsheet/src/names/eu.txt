@@ -1,0 +1,2 @@
+# Basque function names as LibreOffice 26.8 shows them: ENGLISH|LOCAL. Missing: the English name.
+DATE|DATA

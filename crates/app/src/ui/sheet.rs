@@ -519,8 +519,13 @@ impl App {
     /// Numbers that no longer fit widen their column, if nobody gave it a width, in the chosen sheets.
     fn grow_columns(&mut self, r: &[Range]) {
         let mut f = std::mem::take(&mut self.fonts);
-        let v: Vec<_> = self.sheet_view().map(|v| v.chosen_sheets().into_iter().map(|i| (i, v.grow_columns(i, r, &mut f))).filter(|x| !x.1.is_empty()).collect()).unwrap_or_default();
+        let v: Vec<_> = self.sheet_view().map(|v| v.chosen_sheets().into_iter().map(|i| (i, v.grow_columns(i, r, &mut f))).collect()).unwrap_or_default();
         self.fonts = f;
+        self.widen(v);
+    }
+    /// Gives those columns of those sheets their width, as part of the last change.
+    pub(super) fn widen(&mut self, mut v: Vec<(usize, Vec<(u32, u32, f32)>)>) {
+        v.retain(|x| !x.1.is_empty());
         if v.is_empty() {
             return;
         }

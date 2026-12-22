@@ -97,6 +97,7 @@ impl Content for NewTable {
         let (i, r) = dialog::form::range(app, d.text(RANGE))?;
         let (header, style) = (self.header, style_at(self.style));
         app.dialog_edit(|e, v| e.create_table(&mut v.workbook, i, r, header, style.as_deref()))?;
+        app.grow_titles(i, r);
         Ok(())
     }
 }
