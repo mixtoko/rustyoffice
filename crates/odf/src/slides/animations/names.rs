@@ -104,13 +104,30 @@ pub enum Class {
     Exit,
     Emphasis,
     Path,
+    /// An order to a video or a sound.
+    Media,
+}
+/// Orders to a clip: PowerPoint's preset number and command, LibreOffice's command and preset.
+const CALLS: [(u32, &str, &str, &str); 3] = [(1, "playFrom(0.0)", "play", "start"), (2, "togglePause", "toggle-pause", "toggle-pause"), (3, "stop", "stop", "stop")];
+/// LibreOffice's name of a command of PowerPoint.
+pub fn call(cmd: &str) -> Option<&'static str> {
+    Some(match cmd.split('(').next()?.trim() {
+        "play" | "playFrom" | "resume" => "play",
+        "togglePause" => "toggle-pause",
+        "pause" | "stop" => "stop",
+        _ => return None,
+    })
+}
+/// The command as this program knows it, and PowerPoint's preset number and command.
+pub fn pptx_call(name: &str) -> Option<(&'static str, u32, &'static str)> {
+    CALLS.iter().find(|c| c.2 == name).map(|c| (c.2, c.0, c.1))
 }
 impl Class {
     pub fn pptx(self) -> &'static str {
-        ["entr", "exit", "emph", "path"][self as usize]
+        ["entr", "exit", "emph", "path", "mediacall"][self as usize]
     }
     pub fn odp(self) -> &'static str {
-        ["entrance", "exit", "emphasis", "motion-path"][self as usize]
+        ["entrance", "exit", "emphasis", "motion-path", "media-call"][self as usize]
     }
     pub fn of(s: &str) -> Option<Class> {
         Some(match s {
@@ -118,6 +135,7 @@ impl Class {
             "exit" => Class::Exit,
             "emph" | "emphasis" => Class::Emphasis,
             "path" | "motion-path" => Class::Path,
+            "mediacall" | "media-call" => Class::Media,
             _ => return None,
         })
     }
@@ -130,6 +148,7 @@ pub fn preset(c: Class, id: u32) -> String {
         Class::Exit => IN_OUTS.iter().find(|p| p.0 == id).map(|p| format!("ooo-exit-{}", p.2)),
         Class::Emphasis => EMPHASES.iter().find(|p| p.0 == id).map(|p| format!("ooo-emphasis-{}", p.1)),
         Class::Path => PATHS.get((id as usize).wrapping_sub(1)).map(|p| format!("ooo-motionpath-{p}")),
+        Class::Media => CALLS.iter().find(|c| c.0 == id).map(|c| format!("ooo-media-{}", c.3)),
     }
     .unwrap_or_default()
 }
@@ -141,6 +160,7 @@ pub fn preset_id(c: Class, name: &str) -> u32 {
         Class::Exit => IN_OUTS.iter().find(|p| p.2 == n("ooo-exit-")).map(|p| p.0),
         Class::Emphasis => EMPHASES.iter().find(|p| p.1 == n("ooo-emphasis-")).map(|p| p.0),
         Class::Path => PATHS.iter().position(|p| *p == n("ooo-motionpath-")).map(|p| p as u32 + 1),
+        Class::Media => CALLS.iter().find(|p| p.3 == n("ooo-media-")).map(|p| p.0),
     }
     .unwrap_or(0)
 }

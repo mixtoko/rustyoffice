@@ -1006,7 +1006,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             }
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
             let h = ctx.media.get(*middle).cloned().unwrap_or_default();
-            let plugin = f.clip.and_then(|c| ctx.media.get(c.middle)).map(|m| super::media::odp_plugin(m)).unwrap_or_default();
+            let plugin = f.clip.and_then(|c| Some(super::media::odp_plugin(ctx.media.get(c.middle)?, &c.play))).unwrap_or_default();
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{listener}{description}</draw:frame>", position(&f.bbox));
         }
         Kind::Table(t) => {

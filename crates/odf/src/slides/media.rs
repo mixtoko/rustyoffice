@@ -8,6 +8,103 @@ pub struct Clip {
     /// The media file, among the presentation's media.
     pub middle: usize,
     pub video: bool,
+    pub play: Play,
+}
+/// How a clip plays, besides when it starts (that is an effect).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Play {
+    pub looping: bool,
+    pub mute: bool,
+    /// Slides it goes on for, with its own.
+    pub slides: u32,
+    /// Not seen on the slide during the show.
+    pub hide: bool,
+    /// In decibels, from the usual volume.
+    pub volume: i32,
+}
+impl Default for Play {
+    fn default() -> Self {
+        Play { looping: false, mute: false, slides: 1, hide: false, volume: 0 }
+    }
+}
+/// PowerPoint's usual volume, in thousandths of a per cent.
+const VOLUME: f64 = 80_000.;
+/// Parameters of `draw:plugin` for what ODF has no name for; other programs leave them alone.
+const SLIDES: &str = "org.rustyoffice.Slides";
+const HIDE: &str = "org.rustyoffice.HideInShow";
+
+impl Play {
+    fn of_node(m: &Node) -> Play {
+        let c = m.child("cTn");
+        let yes = |k: &str| matches!(m.attr(k), Some("1" | "true"));
+        Play {
+            looping: c.and_then(|c| c.attr("repeatCount")).is_some_and(|r| r == "indefinite" || r.parse::<u32>().is_ok_and(|n| n > 1000)),
+            mute: yes("mute"),
+            slides: m.num::<u32>("numSld").unwrap_or(1).clamp(1, 999),
+            hide: matches!(m.attr("showWhenStopped"), Some("0" | "false")),
+            volume: m.num::<f64>("vol").map_or(0, |v| if v > 0. { (20. * (v / VOLUME).log10()).round().clamp(-40., 2.) as i32 } else { -40 }),
+        }
+    }
+    /// By the parameters of a `draw:plugin`.
+    pub fn from_odp(plugin: &super::dom::El) -> Play {
+        let mut p = Play::default();
+        for x in plugin.all_items("draw:param").take(100) {
+            let v = x.attr("draw:value").unwrap_or_default();
+            match x.attr("draw:name") {
+                Some("Loop") => p.looping = v == "true",
+                Some("Mute") => p.mute = v == "true",
+                Some("VolumeDB") => p.volume = v.parse::<i32>().unwrap_or(0).clamp(-40, 2),
+                Some(SLIDES) => p.slides = v.parse::<u32>().unwrap_or(1).clamp(1, 999),
+                Some(HIDE) => p.hide = v == "true",
+                _ => {}
+            }
+        }
+        p
+    }
+}
+/// How the clips of a slide play, by the `cNvPr` id of each one.
+pub fn plays(sld: &Node) -> std::collections::HashMap<u32, Play> {
+    let mut m = std::collections::HashMap::new();
+    if let Some(t) = sld.child("timing") {
+        t.walk(&mut |e| {
+            if e.is("cMediaNode") && m.len() < 2000 {
+                if let Some(s) = e.path(&["tgtEl", "spTgt"]).and_then(|s| s.num::<u32>("spid")) {
+                    m.entry(s).or_insert_with(|| Play::of_node(e));
+                }
+            }
+        });
+    }
+    m
+}
+/// Tells the clips among some shapes how they play.
+pub fn set_plays(v: &mut [super::model::Shape], m: &std::collections::HashMap<u32, Play>) {
+    for f in v {
+        if let super::model::Kind::Group(h) = &mut f.kind {
+            set_plays(h, m);
+        }
+        if let (Some(c), Some(p)) = (&mut f.clip, f.id.and_then(|i| m.get(&i))) {
+            c.play = *p;
+        }
+    }
+}
+/// The node of a slide's timing that says how a clip plays.
+pub fn pptx_node(c: &Clip, spid: u32, id: u32) -> String {
+    let p = &c.play;
+    let k = if c.video { "video" } else { "audio" };
+    let vol = (VOLUME * 10f64.powf(p.volume as f64 / 20.)).round().clamp(0., 100_000.);
+    let mut a = format!(" vol=\"{}\"", if p.volume <= -40 { 0. } else { vol });
+    if p.mute {
+        a += " mute=\"1\"";
+    }
+    if p.slides > 1 {
+        a += &format!(" numSld=\"{}\"", p.slides);
+    }
+    if p.hide {
+        a += " showWhenStopped=\"0\"";
+    }
+    let again = if p.looping { " repeatCount=\"indefinite\"" } else { "" };
+    let end = if c.video { "" } else { "<p:endCondLst><p:cond evt=\"onStopAudio\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:endCondLst>" };
+    format!("<p:{k}><p:cMediaNode{a}><p:cTn id=\"{id}\"{again} fill=\"hold\" display=\"0\"><p:stCondLst><p:cond delay=\"indefinite\"/></p:stCondLst>{end}</p:cTn><p:tgtEl><p:spTgt spid=\"{spid}\"/></p:tgtEl></p:cMediaNode></p:{k}>")
 }
 
 const P14: &str = "http://schemas.microsoft.com/office/powerpoint/2010/main";
@@ -35,10 +132,20 @@ pub fn pptx_nvpr(c: &Clip, link: &str, media: &str) -> String {
 pub const PPTX_CLICK: &str = "<a:hlinkClick r:id=\"\" action=\"ppaction://media\"/>";
 
 /// The `draw:plugin` LibreOffice writes for a clip.
-pub fn odp_plugin(href: &str) -> String {
+pub fn odp_plugin(href: &str, p: &Play) -> String {
+    let mut more = String::new();
+    if p.slides > 1 {
+        more += &format!("<draw:param draw:name=\"{SLIDES}\" draw:value=\"{}\"/>", p.slides);
+    }
+    if p.hide {
+        more += &format!("<draw:param draw:name=\"{HIDE}\" draw:value=\"true\"/>");
+    }
     format!(
-        "<draw:plugin xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\" draw:mime-type=\"application/vnd.sun.star.media\"><draw:param draw:name=\"Loop\" draw:value=\"false\"/><draw:param draw:name=\"Mute\" draw:value=\"false\"/><draw:param draw:name=\"VolumeDB\" draw:value=\"0\"/><draw:param draw:name=\"Zoom\" draw:value=\"fit\"/></draw:plugin>",
-        super::dom::xml_escape(href)
+        "<draw:plugin xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\" draw:mime-type=\"application/vnd.sun.star.media\"><draw:param draw:name=\"Loop\" draw:value=\"{}\"/><draw:param draw:name=\"Mute\" draw:value=\"{}\"/><draw:param draw:name=\"VolumeDB\" draw:value=\"{}\"/><draw:param draw:name=\"Zoom\" draw:value=\"fit\"/>{more}</draw:plugin>",
+        super::dom::xml_escape(href),
+        p.looping,
+        p.mute,
+        p.volume
     )
 }
 /// Whether a media file is a video, by its extension.
