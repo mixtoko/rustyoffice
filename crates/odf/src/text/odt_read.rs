@@ -477,7 +477,10 @@ impl<'a> Reader<'a> {
         c.kern = a("style:letter-kerning").map(|v| v == "true");
         c.char_spacing = a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s) });
         c.scale = a("style:text-scale").and_then(|s| s.trim_end_matches('%').parse().ok());
-        if let Some(l) = a("fo:language").filter(|l| *l != "zxx" && *l != "none") {
+        if a("fo:language") == Some(NOT_CHECKED) {
+            c.lang = Some(NOT_CHECKED.into());
+        }
+        if let Some(l) = a("fo:language").filter(|l| *l != NOT_CHECKED && *l != "none") {
             c.lang = Some(match a("fo:country").filter(|p| *p != "none") {
                 Some(p) => format!("{l}-{p}"),
                 None => l.to_string(),
@@ -1400,7 +1403,7 @@ impl<'a> Reader<'a> {
                 _ => WrapSide::Both,
             };
             let margin = ["fo:margin-top", "fo:margin-bottom", "fo:margin-left", "fo:margin-right"].map(|k| ga(k).or(ga("fo:margin")).and_then(length).unwrap_or(0.).max(0.));
-            Some(Anchor { x: f.attr("svg:x").and_then(length).unwrap_or(0.), y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin })
+            Some(Anchor { x: f.attr("svg:x").and_then(length).unwrap_or(0.), y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin, depth: f.attr("draw:z-index").and_then(|v| v.parse().ok()) })
         }
     }
 

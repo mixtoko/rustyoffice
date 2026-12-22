@@ -449,6 +449,8 @@ pub struct Anchor {
     /// For `Square`: where the text goes.
     pub side: WrapSide,
     pub behind: bool,
+    /// The higher, the closer: it is drawn over those with less.
+    pub depth: u32,
     /// Top, right, bottom, left.
     pub distance: [f32; 4],
 }

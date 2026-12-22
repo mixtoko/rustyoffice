@@ -305,8 +305,7 @@ impl Editor {
             w.iter_mut().filter(|x| **x >= top - 0.1).for_each(|x| *x -= cut);
             over -= cut * n;
         }
-        self.column_widths(sel.1, &w)?;
-        Ok(sel)
+        self.fixed_widths(sel, &w)
     }
 }
 /// Copied text leaves behind what may only be once in a document.

@@ -57,6 +57,10 @@ mod table_tools;
 mod frames;
 mod find_format;
 mod cell_block;
+mod paragraph_tools;
+pub use paragraph_tools::SortParagraphs;
+mod object_tools;
+pub use object_tools::Depth;
 pub use cell_block::{CellBlock, TablePart};
 pub mod forms;
 pub use frames::FramePosition;
@@ -108,6 +112,8 @@ pub enum CharFormat {
     Raise(f32),
     /// Points added after each letter.
     Spacing(f32),
+    /// Language tag; empty, the one of the document; `zxx`, not checked.
+    Language(String),
     Clear,
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -1954,6 +1960,17 @@ impl Editor {
                     r.remove("shd");
                     if let Some(c) = c {
                         let e = self.e("shd", &[("val", "clear"), ("color", "auto"), ("fill", &format!("{c:06X}"))]);
+                        insert(r, e, R_ORDER);
+                    }
+                }
+                CharFormat::Language(l) => {
+                    r.remove("noProof");
+                    r.remove("lang");
+                    if l == "zxx" {
+                        let e = self.e("noProof", &[]);
+                        insert(r, e, R_ORDER);
+                    } else if !l.is_empty() {
+                        let e = self.e("lang", &[("val", l)]);
                         insert(r, e, R_ORDER);
                     }
                 }

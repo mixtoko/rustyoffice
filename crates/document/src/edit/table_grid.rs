@@ -318,8 +318,12 @@ impl Editor {
         // A merged cell shares it out.
         let covered = if sel.0.p == sel.1.p { (b - a).max(1) as f32 } else { 1. };
         w[a..b].fill(width / covered);
+        self.fixed_widths(sel, &w)
+    }
+    /// The columns get these widths, whatever the table or its text said.
+    pub(super) fn fixed_widths(&mut self, sel: Selection, w: &[f32]) -> R<Selection> {
         self.as_one(|e| {
-            e.column_widths(sel.1, &w)?;
+            e.column_widths(sel.1, w)?;
             // Without this its text could make a column wider.
             let t = e.in_table_of(sel.1.p)?;
             e.step(sel, false, |e| {

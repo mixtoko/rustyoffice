@@ -1,5 +1,6 @@
 //! Splits a Word document into pages. Measurements in points.
 mod art;
+mod depth;
 mod formula;
 mod hyphenation;
 mod pages;
