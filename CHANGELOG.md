@@ -28,6 +28,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   typing, styles updated from the selection, pictures replaced, saved and flipped, and the order of floating objects.
 - List of tracked changes (Review menu): author, date, kind and text of each one, filtered by author or kind, to go to
   it and accept or reject one, several or all of those shown.
+- Accessibility check (Review menu, and before exporting a tagged PDF): alternative texts, table headers, merged cells,
+  heading levels, contrast, links that only show the address, language and title; go to each one and fix it from there.
 ### RustyImpress
 - Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
 - Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.

@@ -8,6 +8,8 @@ repository.workspace=true
 ooxml.workspace=true
 equations.workspace=true
 search.workspace=true
+# Accessibility check (no dependencies).
+accessibility.workspace=true
 # EPUB export; already built for ooxml.
 zip.workspace=true
 [dev-dependencies]

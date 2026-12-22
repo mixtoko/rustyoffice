@@ -24,6 +24,7 @@ mod sections_ui;
 mod frame_ui;
 mod groups_ui;
 pub(super) mod changes_ui;
+pub(super) mod check_ui;
 #[cfg(test)]
 mod changes_tests;
 pub(super) mod tools;
@@ -159,6 +160,8 @@ pub(super) enum Am {
     Tool(tools::Tool),
     /// The list of tracked changes.
     Changes(changes_ui::ChangeOp),
+    /// The accessibility check.
+    Check(check_ui::CheckOp),
     /// The selected paragraphs right to left (`true`) or left to right.
     Direction(bool),
     // Dialog.
@@ -178,6 +181,7 @@ pub(super) struct WriterLayout {
     styles: Option<styles::Panel>,
     nav: Option<navigator::Nav>,
     changes: Option<changes_ui::Panel>,
+    check: Option<check_ui::Panel>,
     dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
     drag_obj: Option<objects::ObjectDrag>,
@@ -197,14 +201,14 @@ impl WriterLayout {
     }
     /// One of the panels on the right is open; there is only room for one.
     fn right_panel(&self) -> bool {
-        self.styles.is_some() || self.changes.is_some()
+        self.styles.is_some() || self.changes.is_some() || self.check.is_some()
     }
     fn close_right_panel(&mut self) {
-        (self.styles, self.changes) = (None, None);
+        (self.styles, self.changes, self.check) = (None, None, None);
     }
     /// First row shown of the panel on the right.
     fn right_from(&mut self) -> Option<&mut usize> {
-        self.styles.as_mut().map(|p| &mut p.from).or(self.changes.as_mut().map(|p| &mut p.from))
+        self.styles.as_mut().map(|p| &mut p.from).or(self.changes.as_mut().map(|p| &mut p.from)).or(self.check.as_mut().map(|p| &mut p.from))
     }
     fn toggle_marks(&mut self) {
         let on = !self.marks();
@@ -264,6 +268,8 @@ impl App {
             let c = self.panel_box(true, ah);
             if self.writer_layout.changes.is_some() {
                 self.paint_changes(o, c, t);
+            } else if self.writer_layout.check.is_some() {
+                self.paint_accessibility(o, c, t);
             } else {
                 self.paint_styles(o, c, t);
             }
@@ -317,6 +323,7 @@ impl App {
             Am::HyphenOptions => self.hyphen_options_dialog(),
             Am::Tool(t) => return self.tool_cmd(t),
             Am::Changes(c) => self.changes_cmd(c),
+            Am::Check(c) => return self.check_cmd(c),
             Am::FramePosition => self.frame_position_dialog(),
             Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),

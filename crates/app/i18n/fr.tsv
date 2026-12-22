@@ -3556,3 +3556,32 @@ Todos los autores	Tous les auteurs
 Todos los tipos	Tous les types
 {} (fila): {}	{} (ligne) : {}
 {} de {} cambios	{} modifications sur {}
+# Accessibility check
+1 aviso	1 avertissement
+Accesibilidad	Accessibilité
+Arreglar	Corriger
+Comprobar de nuevo	Vérifier à nouveau
+Comprobar la accesibilidad	Vérifier l’accessibilité
+Del nivel {} al {}: {}	Du niveau {} au {} : {}
+El documento ha cambiado desde entonces	Le document a changé depuis
+Enlaces que solo muestran la dirección	Liens qui n’affichent que l’adresse
+Ese objeto ya no está	Cet objet n’est plus là
+Exportar igualmente	Exporter quand même
+Falta el idioma del documento	La langue du document manque
+Falta el título del documento	Le titre du document manque
+Hay 1 aviso de accesibilidad	Il y a 1 avertissement d’accessibilité
+Hay {} avisos de accesibilidad	Il y a {} avertissements d’accessibilité
+Idioma del documento	Langue du document
+Imagen u objeto {}	Image ou objet {}
+Imágenes y objetos sin texto alternativo	Images et objets sans texte de remplacement
+Más de {} avisos	Plus de {} avertissements
+No se ha encontrado ningún problema	Aucun problème trouvé
+Poco contraste	Contraste faible
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Les personnes qui lisent le PDF avec un lecteur d’écran peuvent avoir des difficultés.
+Saltos en los niveles de título	Niveaux de titre sautés
+Tablas con celdas combinadas	Tableaux avec cellules fusionnées
+Tablas sin fila de encabezado	Tableaux sans ligne d’en-tête
+Texto del enlace	Texte du lien
+Ver los avisos	Voir les avertissements
+escribe el texto del enlace	saisissez le texte du lien
+{} avisos	{} avertissements
