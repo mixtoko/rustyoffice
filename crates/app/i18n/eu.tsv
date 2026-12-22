@@ -3525,7 +3525,6 @@ Trama	Itzaleztadura
 Invertir el orden	Alderantzikatu ordena
 Ver de cerca lo elegido	Ikusi hautapena gertutik
 Imagen JPG	JPG irudia
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument-ek ez du datu-zatitzailerik: iragazkia gordetzen da, haren botoiak ez
 Segmentación de datos…	Datu-zatitzailea…
 Tipo de gráfico dinámico	Diagrama dinamiko mota
 Ese tipo de gráfico no vale para una tabla dinámica	Diagrama mota horrek ez du balio taula dinamiko baterako
@@ -3738,5 +3737,18 @@ Banda	Banda
 Lateral	Albokoa
 Esquina	Izkina
 Noche	Gaua
+Escala de tiempo…	Denbora-lerroa…
+Ajustes de la escala de tiempo	Denbora-lerroaren ezarpenak
+Campos con fechas para filtrar por periodos	Datak dituzten eremuak, aldika iragazteko
+Estilo nuevo con el color	Estilo berria kolore honekin
+Estilo propio	Estilo propioa
+Insertar escala de tiempo	Txertatu denbora-lerroa
+La tabla dinámica no tiene ningún campo que solo tenga fechas	Taula dinamikoak ez du data soilik duen eremurik
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument-ek ez du datu-zatitzailerik ez denbora-lerrorik: iragazkia gordetzen da, haren botoiak ez
+Trimestres	Hiruhilekoak
+Años	Urteak
+Meses	Hilabeteak
+Días	Egunak
 Unidad de las cotas	Kota-lerroen unitatea
 la escala son dos números enteros, como 1 : 100	eskala bi zenbaki oso dira, 1 : 100 adibidez
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formula bere gelaxkaren mende dago (erreferentzia zirkularra) eta ezin da kalkulatu

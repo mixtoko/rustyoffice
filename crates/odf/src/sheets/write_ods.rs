@@ -419,8 +419,8 @@ impl Xlsx {
         let mut areas: HashMap<usize, String> = HashMap::new();
         let mut titles: HashMap<usize, String> = HashMap::new();
         let mut locals: HashMap<usize, String> = HashMap::new();
-        // Each slicer has a name that only Excel wants.
-        let slicers = w.child("extLst").is_some_and(|x| x.find("slicerCaches").is_some());
+        // Each slicer and timeline has a name that only Excel wants.
+        let slicers = w.child("extLst").is_some_and(|x| x.find("slicerCaches").or(x.find("timelineCacheRefs")).is_some());
         for d in w.child("definedNames").iter().flat_map(|d| d.all_items("definedName")) {
             let (Some(n), f) = (d.attr("name"), d.text.trim()) else { continue };
             let local = d.num::<usize>("localSheetId").filter(|i| *i < self.sheets.len());

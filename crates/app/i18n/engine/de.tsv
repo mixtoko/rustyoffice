@@ -985,3 +985,6 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	einig
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	das PDF hat zu viele Anmerkungen: einige wurden weggelassen
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	das PDF hat ein XFA-Formular, das nicht verstanden wird: gezeigt wird, was es für andere Programme enthält
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	Dateien, Töne, Videos und 3D-Objekte, die an den Seiten des PDF hängen, bleiben nicht erhalten
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Zeitachsen brauchen eine Arbeitsmappe, die Datumswerte ab 1900 zählt
+Una escala de tiempo necesita un campo que solo tenga fechas	Eine Zeitachse braucht ein Feld, das nur Datumswerte enthält
+Todos los periodos	Alle Zeiträume
