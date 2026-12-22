@@ -99,7 +99,7 @@ fn rows_have_a_source() {
     };
     let drawing = |a: &mut App| {
         a.new_drawing();
-        a.make(Action::Impress(super::impress::Op::Extra(super::impress::OpX::Place(super::impress::TEXT_BOX))));
+        a.make(Action::Impress(super::impress::Op::TextBox));
         a.key(Key::Char('h'), Mods::default(), Some("h"));
         a.make(Action::All);
     };

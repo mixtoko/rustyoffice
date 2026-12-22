@@ -363,7 +363,11 @@ impl App {
                     let mark = on.map_or("", |on| if on { "✓ " } else { NO_MARK });
                     v.push(op(format!("{mark}{}", named(name)), keys, a).only_if(can));
                 }
-                Sub(name, ..) => v.push(op(named(name), "", Action::Menus(Go::Sub(at, i as u8)))),
+                Sub(name, inside, from) => {
+                    // Without a table at the cursor there is nothing in them that can be done.
+                    let can = from != [Source::Table] || self.menus_rows(k, inside, from, at).iter().any(|c| c.order.is_some() && !c.off);
+                    v.push(op(named(name), "", Action::Menus(Go::Sub(at, i as u8))).only_if(can));
+                }
                 Rest => {
                     let mut seen: Vec<Action> = vec![];
                     for c in &pool {

@@ -622,7 +622,7 @@ impl App {
                 // Its edges are not those of the menu under it.
                 self.areas.push((b.c, Action::MenuOff));
             }
-            self.draw_menu(o, m, b, aw, ah, t);
+            self.draw_menu(o, m, b, i + 1 == chain.len(), aw, ah, t);
         }
         self.menu = Some(menu);
     }
@@ -671,7 +671,8 @@ impl App {
         let c = [m.x.min(aw - whole - 4.).max(2.), if m.y + h > ah { (ah - h - 2.).max(2.) } else { m.y }, whole, h];
         MenuBox { c, v, ws, by, indent, squeezed: squeeze < 1. }
     }
-    fn draw_menu(&mut self, o: &mut Vec<Command>, m: &Menu, b: MenuBox, aw: f32, ah: f32, t: &Theme) {
+    #[allow(clippy::too_many_arguments)]
+    fn draw_menu(&mut self, o: &mut Vec<Command>, m: &Menu, b: MenuBox, last: bool, aw: f32, ah: f32, t: &Theme) {
         let frame = |o: &mut Vec<Command>, c: Rect| {
             o.push(Command::Overlay { x: c[0] + 2., y: c[1] + 3., w: c[2], h: c[3], color: 0, alpha: 0.18 });
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.bar });
@@ -694,7 +695,7 @@ impl App {
                         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
                     }
                     // The keyboard's entry, visible as such.
-                    if m.which == Some(i) {
+                    if last && m.which == Some(i) {
                         o.extend(render::frame(c[0], c[1], c[2], c[3], 1.5, t.accent));
                     }
                     // Off, but still to be read.

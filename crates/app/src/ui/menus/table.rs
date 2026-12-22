@@ -452,7 +452,7 @@ const FORMAT_DRAW: &[Row] = &[
 // ---------- Tabla, Hoja, Datos, Diapositiva, Presentación, Página ----------
 
 const TABLE_WRITER: &[Row] = &[
-    Do("Tabla…", Action::TableMenu), Line,
+    Do("Insertar tabla", Action::TableMenu), Line,
     Sub("Insertar", &[
         Do("Insertar fila encima", wl(Am::TableBefore(false))), Do("Insertar fila debajo", Action::TableCells(false, false)), Do("Insertar columna a la izquierda", wl(Am::TableBefore(true))), Do("Insertar columna a la derecha", Action::TableCells(true, false)), Line,
         Do("Insertar varias filas o columnas…", wt(Wt::InsertMany)),
