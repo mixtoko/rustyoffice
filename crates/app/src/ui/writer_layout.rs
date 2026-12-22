@@ -28,6 +28,8 @@ pub(super) mod check_ui;
 pub(super) mod load_styles;
 #[cfg(test)]
 mod changes_tests;
+#[cfg(test)]
+mod multi_tests;
 pub(super) mod tools;
 #[cfg(test)]
 mod everyday_tests;

@@ -189,6 +189,9 @@ impl WordView {
     /// The selection as blocks, to give it as HTML when another program asks for it.
     pub fn selection_excerpt(&self) -> Option<document::edit::Excerpt> {
         let s = self.selection().ok().filter(|s| s.0 != s.1)?;
+        if self.has_ranges() {
+            return Some(self.editor()?.excerpt_ranges(&[self.more_texts(), vec![s]].concat()));
+        }
         Some(self.editor()?.excerpt(s))
     }
     /// The document as text (`txt`), as a web page (`html`) or in RTF; `None` for any other extension.
@@ -252,6 +255,11 @@ impl WordView {
             }
             None => None,
         };
+        let more = self.count_ranges();
+        let selected = selected.map(|mut c| {
+            c += more;
+            c
+        });
         Some((total, selected))
     }
     /// Pages, words, characters with and without spaces, and paragraphs of the document, and the

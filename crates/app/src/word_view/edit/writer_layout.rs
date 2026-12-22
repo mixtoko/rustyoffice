@@ -226,11 +226,19 @@ impl WordView {
                 (i, i)
             }
         };
+        let mut more = self.more_texts();
         let e = self.editing.as_mut().ok_or("sin editor")?;
         (e.column, e.pending) = (None, vec![]);
-        let r = op(&mut e.ed, s)?;
+        e.ed.lend_ranges(s, &more);
+        let r = op(&mut e.ed, s);
+        e.ed.drop_ranges();
+        let r = r?;
+        if r != s {
+            more.clear();
+        }
         if e.ed.pending_change() != Change::All || self.pages.len() < BACKGROUND_LAYOUT_FROM {
             self.redo(f, r);
+            self.keep_ranges(more);
             return Ok(());
         }
         // What can be seen, at once, starting from the closest milestone.
@@ -264,6 +272,7 @@ impl WordView {
             }
         });
         self.sel = self.pos_of(r.0).zip(self.pos_of(r.1));
+        self.keep_ranges(more);
         Ok(())
     }
     /// Takes the whole layout if it is ready. Returns if anything changed.
@@ -273,10 +282,12 @@ impl WordView {
         e.background.rx = None;
         e.checkpoints = h;
         let s = self.selection().ok();
+        let more = self.more_texts();
         self.set_pages(p);
         if let Some(s) = s {
             self.sel = self.pos_of(s.0).zip(self.pos_of(s.1));
         }
+        self.keep_ranges(more);
         self.shift(0., 0.);
         true
     }
