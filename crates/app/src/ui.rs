@@ -346,6 +346,8 @@ enum Action {
     RemoveObject,
     FormatMenu,
     CloseMenu,
+    /// An entry of a menu with nothing to do it on.
+    MenuOff,
     // Editing.
     Undo,
     Redo,
@@ -1964,7 +1966,7 @@ impl App {
             | Action::InsertMenu
             | Action::PageMenu
             | Action::TableMenu => self.drop_down(a),
-            Action::CloseMenu => self.menu = None,
+            Action::CloseMenu | Action::MenuOff => self.menu = None,
             Action::ReplaceField => {
                 if self.replacement.take().is_none() {
                     self.replacement = Some(TextField::default());
@@ -2184,6 +2186,7 @@ impl App {
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
         let a = self.area(x, y);
+        let a = self.under_list(a, x, y);
         self.picker_press(a);
         if a.is_none() && self.prompt.is_some() {
             return None;
@@ -2236,6 +2239,9 @@ impl App {
             if a != Some(Action::RenameSheet(i)) {
                 self.confirm_name();
             }
+        }
+        if a == Some(Action::MenuOff) {
+            return None;
         }
         if let Some(a) = a {
             self.menu = None;

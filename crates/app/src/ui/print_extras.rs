@@ -62,11 +62,12 @@ pub(super) struct Slides {
 pub(super) fn slides(v: &mut crate::ui::impress::SlidesView, hidden: bool, f: &mut Fonts) -> Slides {
     let shown = if hidden { (0..v.num()).collect() } else { v.shown() };
     let notes = shown.iter().map(|&i| v.rich_notes_of(i)).collect();
-    let notes_page = v.notes_page();
+    let mut notes_page = v.notes_page();
     let pages = v.pages_of(&shown, f);
     let topics = if v.is_drawing() { vec![] } else { v.topics(&pages, &shown) };
     let current = shown.iter().position(|&i| i >= v.current).unwrap_or(shown.len().saturating_sub(1));
     let numbers = if shown.len() < v.num() { shown } else { vec![] };
+    notes_page.numbers.clone_from(&numbers);
     Slides { pages, notes, notes_page, topics, current, numbers }
 }
 impl App {
@@ -76,7 +77,7 @@ impl App {
         let Some(View::Slides(v)) = self.tabs.iter_mut().find(|p| p.id == d.tab).map(|p| &mut p.view) else { return };
         let s = slides(v, d.hidden, &mut self.fonts);
         (d.font, d.notes, d.topics, d.current) = (Some(Arc::new(s.pages) as super::imposition::Pages), Arc::new(s.notes), Arc::new(s.topics), s.current);
-        d.numbers = s.numbers;
+        (d.numbers, d.notes_page) = (s.numbers, s.notes_page);
         d.redo();
     }
 }

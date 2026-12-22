@@ -256,6 +256,12 @@ impl Picker {
     }
 }
 
+impl State {
+    /// Where what is open drops down from: below its button.
+    pub(super) fn below(&self) -> Option<(f32, f32)> {
+        self.open.as_ref().map(|p| (p.at[0], p.at[1] + p.at[3] + 1.))
+    }
+}
 impl App {
     /// Opens it for the command of a button of the format bar (or a menu entry in its place).
     pub(super) fn pick_for_command(&mut self, a: Action) {
@@ -681,6 +687,25 @@ mod tests {
         fonts(&mut b);
         b.key(Key::Esc, false);
         assert!(b.app.picker.open.is_none() && current(&mut b).0 == "Caladea");
+    }
+    #[test]
+    fn with_a_list_open_another_button_works_at_once() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.paint();
+        let mut press = |a: Action| {
+            b.action(a);
+            (b.app.picker.open.is_some(), b.app.menu.is_some(), b.app.appearance().unwrap().bold)
+        };
+        assert_eq!(press(Action::MenuColor(false)), (true, false, false));
+        assert_eq!(press(Action::Bold), (false, false, true));
+        // From one list to another, and its own button closes it.
+        assert_eq!(press(Action::MenuColor(false)), (true, false, true));
+        assert_eq!(press(Action::InsertMenu), (false, true, true));
+        assert_eq!(press(Action::MenuColor(false)), (true, false, true));
+        assert_eq!(press(Action::MenuColor(false)), (false, false, true));
+        assert_eq!(press(Action::InsertMenu), (false, true, true));
+        assert_eq!(press(Action::InsertMenu), (false, false, true));
     }
     #[test]
     fn any_size_and_color() {

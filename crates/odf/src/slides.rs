@@ -19,6 +19,7 @@ mod fields;
 mod groups;
 mod guides;
 mod hatch;
+pub(crate) mod language;
 mod links;
 mod look;
 pub(crate) mod outlines;
@@ -29,6 +30,7 @@ pub(crate) mod read_odp;
 pub(crate) mod read_pptx;
 pub(crate) mod model;
 mod show;
+pub mod to_writer;
 mod notes_master;
 mod media;
 #[cfg(test)]

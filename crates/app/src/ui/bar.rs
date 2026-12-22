@@ -11,6 +11,14 @@ pub(super) struct Choice {
     pub shortcut: &'static str,
     /// Without a command it is a separator line.
     pub order: Option<Action>,
+    /// Nothing to do it on: seen, but not chosen.
+    pub off: bool,
+}
+impl Choice {
+    /// Greyed out unless it can be done.
+    pub fn only_if(self, can: bool) -> Choice {
+        Choice { off: !can, ..self }
+    }
 }
 #[derive(Clone, Debug)]
 pub(super) enum List {
@@ -29,7 +37,7 @@ pub(super) struct Menu {
     pub which: Option<usize>,
 }
 pub(super) fn op(text: impl Into<String>, shortcut: &'static str, order: Action) -> Choice {
-    Choice { text: text.into(), shortcut, order: Some(order) }
+    Choice { text: text.into(), shortcut, order: Some(order), off: false }
 }
 pub(super) fn rule() -> Choice {
     Choice::default()
@@ -489,24 +497,25 @@ impl App {
                             continue;
                         };
                         let c = [x + 3., yy, w - 6., ROW_H];
-                        if inside(c, self.mouse.0, self.mouse.1) || m.which == Some(k * by + i) {
+                        if !q.off && (inside(c, self.mouse.0, self.mouse.1) || m.which == Some(k * by + i)) {
                             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
                         }
                         // The keyboard's entry, visible as such.
                         if m.which == Some(k * by + i) {
                             o.extend(render::frame(c[0], c[1], c[2], c[3], 1.5, t.accent));
                         }
+                        let color = if q.off { t.line } else { t.text };
                         if is_document_cmd(q.order) {
-                            self.raw_label(o, &q.text, x + 14., yy + ROW_H / 2., SIZE, t.text, false);
+                            self.raw_label(o, &q.text, x + 14., yy + ROW_H / 2., SIZE, color, false);
                         } else {
-                            self.label(o, &q.text, x + 14., yy + ROW_H / 2., SIZE, t.text, false);
+                            self.label(o, &q.text, x + 14., yy + ROW_H / 2., SIZE, color, false);
                         }
                         if !q.shortcut.is_empty() {
                             let k = crate::lang::shortcut(q.shortcut);
                             let a = self.width(&k, 13., false);
-                            self.label(o, &k, x + w - a - 12., yy + ROW_H / 2., 13., t.muted, false);
+                            self.label(o, &k, x + w - a - 12., yy + ROW_H / 2., 13., if q.off { t.line } else { t.muted }, false);
                         }
-                        self.areas.push((c, a));
+                        self.areas.push((c, if q.off { Action::MenuOff } else { a }));
                         yy += ROW_H;
                     }
                 }
@@ -538,6 +547,25 @@ impl App {
             List::Gallery(k) => self.paint_shape_gallery(o, m.x, m.y, k, aw, ah, t),
         }
     }
+    /// Pressing outside a list that has dropped down closes it; if that is on another button, the
+    /// button is pressed as well. Returns what is pressed.
+    pub(super) fn under_list(&mut self, a: Option<Action>, x: f32, y: f32) -> Option<Action> {
+        let picker = Action::Picker(super::picker::Op::Close);
+        let opener = match a {
+            Some(Action::CloseMenu) => self.menu_pos,
+            Some(o) if o == picker => self.picker.below().unwrap_or((0., 0.)),
+            _ => return a,
+        };
+        let Some(k) = self.areas.iter().position(|z| Some(z.1) == a) else { return a };
+        let Some(&(c, under)) = self.areas[..k].iter().rev().find(|z| inside(z.0, x, y)) else { return a };
+        // Its own button only closes it, and so does the document.
+        if (c[0], c[1] + c[3] + 1.) == opener || self.dialog.is_none() && inside(self.content, x, y) {
+            return a;
+        }
+        self.menu = None;
+        self.areas.truncate(k);
+        Some(under)
+    }
     /// Keys while a menu is open. Returns the chosen command.
     pub(super) fn menu_key(&mut self, k: Key) -> Option<Action> {
         let m = self.menu.as_mut()?;
@@ -548,7 +576,7 @@ impl App {
             return None;
         };
         let n = v.len() as i32;
-        let step = |i: i32, d: i32| (1..=n).map(|k| (i + d * k).rem_euclid(n)).find(|i| v[*i as usize].order.is_some()).map(|i| i as usize);
+        let step = |i: i32, d: i32| (1..=n).map(|k| (i + d * k).rem_euclid(n)).find(|i| v[*i as usize].order.is_some() && !v[*i as usize].off).map(|i| i as usize);
         match k {
             Key::Down => m.which = step(m.which.map_or(-1, |c| c as i32), 1),
             Key::Up => m.which = step(m.which.map_or(n, |c| c as i32), -1),

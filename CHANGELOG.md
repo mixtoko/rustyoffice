@@ -4,6 +4,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### RustyImpress and RustyDraw
+- ODP, ODG and PPT files keep the language of their text when they are opened and saved, and new text is marked with that of the program.
+- The date and the footer of new presentations have the right font in LibreOffice.
+- Shapes copied in RustyImpress or RustyDraw paste into RustyWriter as shapes, with their text, instead of as a picture (tables, charts and media still go as a picture).
+- The shapes of a group can be animated on their own: enter the group (F3) and choose the effect.
+- With a list dropped down from the toolbar, a click on another button works at once instead of only closing the list.
+- Arrange greys out what needs a shape chosen, or a group.
+- Printed notes have the number of their slide, not that of the sheet.
+- Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
+
+### In every app
+- The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
+
 ### RustyCalc
 - Equal rows, one after another, keep their cells once: an ODS that repeats a row a million times (a column filled down to
   the end) takes a twentieth of the memory and opens ten times faster, and is saved as short as it was.
@@ -13,6 +26,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Slicer settings (Data > Slicer Settings, or a double click): title, columns, button height, order, values without data and 14 styles.
 - Filter buttons no longer cover the titles of their columns, undo also takes back the column that widened by itself, and
   both axes of scatter and bubble charts write their numbers with the format of the cells.
+
 ### RustyWriter
 - F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
 - The header and footer dialogs have three zones of several lines, with fields, and keep the letters there were.

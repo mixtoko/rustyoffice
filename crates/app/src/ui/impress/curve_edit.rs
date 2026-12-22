@@ -67,6 +67,12 @@ pub(in crate::ui) struct Pen {
     /// The mouse, where the next point would go.
     mouse: Pt,
 }
+impl Pen {
+    /// Forgets the points put, to begin somewhere else.
+    pub(super) fn restart(&mut self) {
+        self.nodes.clear();
+    }
+}
 /// A shape whose points are shown.
 #[derive(Clone, Debug)]
 pub(in crate::ui) struct Points {

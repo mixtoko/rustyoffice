@@ -108,9 +108,9 @@ pub fn to_odf(m: &NotesMaster, style: &str, cm: fn(Emu) -> String) -> String {
 }
 
 /// Shapes of the header, date, footer and number for PowerPoint, and `p:hf`.
-pub fn to_pptx(m: &NotesMaster) -> (String, String) {
-    let field = |id: &str, k: &str, t: &str| format!("<a:fld id=\"{{{id}}}\" type=\"{k}\"><a:rPr lang=\"es-ES\"/><a:t>{t}</a:t></a:fld>");
-    let run = |t: &str| format!("<a:r><a:rPr lang=\"es-ES\"/><a:t>{}</a:t></a:r>", xml_escape(t));
+pub fn to_pptx(m: &NotesMaster, lang: &str) -> (String, String) {
+    let field = |id: &str, k: &str, t: &str| format!("<a:fld id=\"{{{id}}}\" type=\"{k}\"><a:rPr{lang}/><a:t>{t}</a:t></a:fld>");
+    let run = |t: &str| format!("<a:r><a:rPr{lang}/><a:t>{}</a:t></a:r>", xml_escape(t));
     let all = [
         ("hdr", !m.header.is_empty(), "l", run(&m.header)),
         ("dt", m.date, "r", field("1D8BD707-D9CF-40AE-B4C6-C98DA3205C09", "datetime1", "")),
