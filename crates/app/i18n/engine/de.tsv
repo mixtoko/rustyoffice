@@ -851,3 +851,27 @@ no tiene páginas	es hat keine Seiten
 un cifrado distinto del estándar	eine andere als die Standardverschlüsselung
 el PDF es demasiado grande o complejo: se ha dejado fuera una parte	das PDF ist zu groß oder zu komplex: Ein Teil wurde weggelassen
 algunas imágenes del PDF se han guardado con menos resolución para que quepan	einige Bilder des PDF wurden mit geringerer Auflösung gespeichert, damit sie hineinpassen
+# Calc tables
+Es la cabecera de una tabla: escribe un nombre de columna	Das ist die Kopfzeile einer Tabelle: Geben Sie einen Spaltennamen ein
+El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Ein Tabellenname beginnt mit einem Buchstaben oder „_“ und enthält nur Buchstaben, Ziffern, „_“ und Punkte
+El nuevo rango tiene que tocar la tabla	Der neue Bereich muss die Tabelle überlappen
+En ese rango hay otra tabla, una tabla dinámica o celdas combinadas	In diesem Bereich gibt es eine andere Tabelle, eine Pivot-Tabelle oder verbundene Zellen
+Esa columna está fuera de la tabla	Diese Spalte liegt außerhalb der Tabelle
+Esa columna no es de la tabla	Diese Spalte gehört nicht zur Tabelle
+Esa tabla ya no existe	Diese Tabelle gibt es nicht mehr
+Esas celdas ya son parte de una tabla	Diese Zellen gehören bereits zu einer Tabelle
+Ese estilo de tabla no existe	Diese Tabellenformatvorlage gibt es nicht
+Ese filtro no se sabe aplicar a una tabla	Dieser Filter kann nicht auf eine Tabelle angewendet werden
+Hay otra columna con un filtro especial que aquí no se sabe aplicar	Eine andere Spalte hat einen besonderen Filter, der hier nicht angewendet werden kann
+La fila de títulos de la tabla tiene que seguir en su sitio	Die Kopfzeile der Tabelle muss an ihrem Platz bleiben
+La tabla necesita su fila de títulos y al menos una de datos	Die Tabelle braucht ihre Kopfzeile und mindestens eine Datenzeile
+La tabla no cabe en la hoja	Die Tabelle passt nicht in das Blatt
+La tabla no tiene botones de filtro	Die Tabelle hat keine Filterschaltflächen
+No cabe una fila más en la hoja	Im Blatt ist kein Platz für eine weitere Zeile
+Un CSV no guarda tablas: guárdalo como Excel u ODS	Eine CSV-Datei speichert keine Tabellen: Speichern Sie sie als Excel oder ODS
+Una tabla no puede estar encima de una tabla dinámica	Eine Tabelle kann nicht über einer Pivot-Tabelle liegen
+Una tabla no puede tener celdas combinadas: sepáralas antes	Eine Tabelle kann keine verbundenen Zellen haben: Heben Sie die Verbindung zuerst auf
+Una tabla no puede tener fórmulas matriciales de varias celdas	Eine Tabelle kann keine Matrixformeln über mehrere Zellen haben
+Ya hay una tabla o un nombre que se llama así	Es gibt bereits eine Tabelle oder einen Namen mit diesem Namen
+La tabla dinámica no tiene ningún valor que dibujar	Die PivotTable hat keinen Wert zum Darstellen
+La tabla dinámica no tiene nombre	Die PivotTable hat keinen Namen

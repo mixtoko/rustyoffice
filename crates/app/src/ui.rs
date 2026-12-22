@@ -61,6 +61,7 @@ mod compare_tests;
 mod tools;
 mod calc_tools;
 mod calc_cells;
+mod calc_tables;
 pub(crate) mod access;
 mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
@@ -1126,6 +1127,7 @@ impl App {
         self.filter_buttons();
         self.outline_buttons();
         self.paint_over_sheet(&mut o, t);
+        self.paint_pivot_charts(&mut o, t);
         self.paint_over_slides(&mut o, t);
         self.center(&mut o, t);
         self.paint_notes(&mut o, t);

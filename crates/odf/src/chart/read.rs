@@ -207,8 +207,10 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
             }
         }
     }
+    // A pivot chart, as LibreOffice marks it: the name of its pivot table.
+    let pivot = ch.attr("data-pilot-source").filter(|n| !n.is_empty()).map(|n| format!("<c:pivotSource><c:name>{}</c:name><c:fmtId val=\"0\"/></c:pivotSource>", n.replace('&', "&amp;").replace('<', "&lt;"))).unwrap_or_default();
     let mut x = format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<c:chartSpace xmlns:c=\"{NAMESPACE}\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><c:roundedCorners val=\"0\"/><c:chart>"
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<c:chartSpace xmlns:c=\"{NAMESPACE}\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><c:roundedCorners val=\"0\"/>{pivot}<c:chart>"
     );
     // The subtitle goes with the title: Office has a single one.
     let titles: Vec<&Node> = ["title", "subtitle"].iter().filter_map(|k| ch.child(k)).collect();

@@ -851,3 +851,27 @@ no tiene páginas	non ha pagine
 un cifrado distinto del estándar	una cifratura diversa da quella standard
 el PDF es demasiado grande o complejo: se ha dejado fuera una parte	il PDF è troppo grande o complesso: una parte è stata esclusa
 algunas imágenes del PDF se han guardado con menos resolución para que quepan	alcune immagini del PDF sono state salvate a una risoluzione inferiore per farle stare
+# Calc tables
+Es la cabecera de una tabla: escribe un nombre de columna	È l'intestazione di una tabella: scrivi un nome di colonna
+El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Il nome di una tabella inizia con una lettera o «_» e contiene solo lettere, numeri, «_» e punti
+El nuevo rango tiene que tocar la tabla	Il nuovo intervallo deve toccare la tabella
+En ese rango hay otra tabla, una tabla dinámica o celdas combinadas	In quell'intervallo c'è un'altra tabella, una tabella pivot o celle unite
+Esa columna está fuera de la tabla	Quella colonna è fuori dalla tabella
+Esa columna no es de la tabla	Quella colonna non è della tabella
+Esa tabla ya no existe	Quella tabella non esiste più
+Esas celdas ya son parte de una tabla	Quelle celle fanno già parte di una tabella
+Ese estilo de tabla no existe	Quello stile di tabella non esiste
+Ese filtro no se sabe aplicar a una tabla	Quel filtro non si può applicare a una tabella
+Hay otra columna con un filtro especial que aquí no se sabe aplicar	Un'altra colonna ha un filtro speciale che qui non si sa applicare
+La fila de títulos de la tabla tiene que seguir en su sitio	La riga di intestazione della tabella deve restare al suo posto
+La tabla necesita su fila de títulos y al menos una de datos	La tabella ha bisogno della riga di intestazione e di almeno una riga di dati
+La tabla no cabe en la hoja	La tabella non entra nel foglio
+La tabla no tiene botones de filtro	La tabella non ha pulsanti di filtro
+No cabe una fila más en la hoja	Nel foglio non c'è posto per un'altra riga
+Un CSV no guarda tablas: guárdalo como Excel u ODS	Un CSV non conserva le tabelle: salvalo come Excel o ODS
+Una tabla no puede estar encima de una tabla dinámica	Una tabella non può stare sopra una tabella pivot
+Una tabla no puede tener celdas combinadas: sepáralas antes	Una tabella non può avere celle unite: separale prima
+Una tabla no puede tener fórmulas matriciales de varias celdas	Una tabella non può avere formule matriciali su più celle
+Ya hay una tabla o un nombre que se llama así	C'è già una tabella o un nome che si chiama così
+La tabla dinámica no tiene ningún valor que dibujar	La tabella pivot non ha valori da rappresentare
+La tabla dinámica no tiene nombre	La tabella pivot non ha nome

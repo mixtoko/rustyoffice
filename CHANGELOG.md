@@ -10,6 +10,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Digital signatures: signed ODF and OOXML documents are checked on opening (XML-DSig, XAdES; RSA and ECDSA) and shown in
   File > Digital Signatures; File > Sign Digitally signs with a `.p12`/`.pfx` certificate (XAdES-BES, in the layout LibreOffice writes).
 - Fontwork (WordArt) in RustyWriter, RustyImpress and RustyDraw: a gallery of styles, text bent along the 40 OOXML text warps with fill, outline, shadow and adjust handles, kept in PPTX, DOCX, ODP, ODG and ODT and exported to PDF as vectors.
+- Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
+  automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
 
 ### RustyDraw
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as

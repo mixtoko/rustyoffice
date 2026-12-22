@@ -27,7 +27,13 @@ impl Workbook {
     /// Colours of a filter column, in order of appearance: backgrounds and letters. A list is
     /// empty when there is nothing to choose from.
     pub fn filter_colors(&self, h: &Sheet, col: u32) -> [Vec<Option<Color>>; 2] {
-        let Some(g) = &h.filter else { return [vec![], vec![]] };
+        match &h.filter {
+            Some(g) => self.colors_of(h, g, col),
+            None => [vec![], vec![]],
+        }
+    }
+    /// The same for any filter of the sheet.
+    pub(crate) fn colors_of(&self, h: &Sheet, g: &Filter, col: u32) -> [Vec<Option<Color>>; 2] {
         let last = g.range.f1.min(h.used.0.saturating_sub(1));
         [true, false].map(|background| {
             let mut v: Vec<Option<Color>> = vec![];

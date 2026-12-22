@@ -896,7 +896,34 @@ impl Xlsx {
         }
         let filter = w.child("autoFilter").and_then(|a| Some((a, a.attr("ref").and_then(range)?)));
         if let Some((a, r)) = &filter {
-            self.bases.push_str(&database(index, name, *r, a, &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
+            let base = format!("__Anonymous_Sheet_DB__{index}");
+            self.bases.push_str(&database(&base, "", name, *r, a, &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
+        }
+        // Excel tables: named database ranges, as LibreOffice writes them.
+        for t in w.child("tableParts").iter().flat_map(|p| p.all_items("tablePart")).take(1000) {
+            let Some(p) = t.rel("id").and_then(|i| rels.get(i)).filter(|r| r.kind == "table").map(|r| r.target.clone()) else { continue };
+            let Ok(b) = q.part(&p) else { continue };
+            if b.len() > 1 << 20 {
+                continue;
+            }
+            let Ok(t) = Node::read(&b) else { continue };
+            let (Some(n), Some(r)) = (t.attr("displayName").or(t.attr("name")), t.attr("ref").and_then(range)) else { continue };
+            let mut extra = String::new();
+            if t.attr("headerRowCount") == Some("0") {
+                extra.push_str(" table:contains-header=\"false\"");
+            }
+            if t.num::<u32>("totalsRowCount").is_some_and(|k| k > 0) {
+                extra.push_str(" calcext:contains-footer=\"true\"");
+            }
+            let none = Node::default();
+            let (a, buttons) = match t.child("autoFilter") {
+                Some(a) => (a, true),
+                None => (&none, false),
+            };
+            if !buttons {
+                extra.push_str(" table:display-filter-buttons=\"false\"");
+            }
+            self.bases.push_str(&database(n, &extra, name, r, a, &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
         }
 
         // Table header: style, print range, columns.
@@ -2305,11 +2332,9 @@ fn threshold(v: &Node) -> (String, &'static str) {
     (val, t)
 }
 
-fn database(i: usize, sheet: &str, r: (u32, u32, u32, u32), a: &Node, dxf: &dyn Fn(usize) -> Option<Color>) -> String {
-    let mut o = format!(
-        "<table:database-range table:name=\"__Anonymous_Sheet_DB__{i}\" table:target-range-address=\"{}\" table:display-filter-buttons=\"true\"",
-        escaped(&range_address(sheet, &r))
-    );
+fn database(base: &str, extra: &str, sheet: &str, r: (u32, u32, u32, u32), a: &Node, dxf: &dyn Fn(usize) -> Option<Color>) -> String {
+    let buttons = if extra.contains("display-filter-buttons") { "" } else { " table:display-filter-buttons=\"true\"" };
+    let mut o = format!("<table:database-range table:name=\"{}\" table:target-range-address=\"{}\"{buttons}{extra}", escaped(base), escaped(&range_address(sheet, &r)));
     // Each column is a list of alternatives (OR), each a list of conditions (AND).
     let mut columns: Vec<Vec<Vec<String>>> = vec![];
     let cond = |k: u32, op: &str, v: &str, extra: &str| {

@@ -701,12 +701,18 @@ impl ReadState<'_> {
         conditional::sort(&mut h.conditional);
         self.comments(p, h);
         if self.rels.values().any(|r| r.kind == "pivotTable") {
+            // The buttons of pivot charts need the names of the fields: only if there are charts.
+            let charts = p.names().any(|n| n.starts_with("xl/charts/"));
             for r in self.rels.values().filter(|r| r.kind == "pivotTable") {
                 // If it is not known where it is, the whole sheet is protected.
                 let table = p.xml(&r.target).ok();
                 let g = table.as_ref().and_then(|n| Range::read(n.child("location")?.attr("ref")?));
+                let mut fields = vec![];
                 if let (Some(t), Some(g)) = (&table, g) {
-                    h.pivot_layouts.extend(crate::pivot_layout::read(p, &r.target, t, g).map(Arc::new));
+                    h.pivot_layouts.extend(crate::pivot_layout::read(p, &r.target, t, g, charts.then_some(&mut fields)).map(Arc::new));
+                }
+                if let Some(t) = table.as_ref().filter(|_| charts) {
+                    h.pivot_buttons.push(crate::pivot_charts::buttons(&r.target, t, &fields));
                 }
                 h.pivots.push(g.unwrap_or(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }));
                 h.pivot_parts.push(r.target.clone());
@@ -714,7 +720,8 @@ impl ReadState<'_> {
         }
         for t in tables {
             let Some(r) = self.rels.get(&t) else { continue };
-            if let Some(t) = p.xml(&r.target).ok().and_then(|n| table(&n, &self.e.theme)) {
+            let n = p.part(&r.target).ok().filter(|b| b.len() <= crate::tables::MAX_PART).and_then(|b| Node::read(&b).ok());
+            if let Some(t) = n.and_then(|n| crate::tables::read(&n, &r.target, &self.e.dxf)) {
                 h.tables.push(t);
             }
         }
@@ -839,32 +846,6 @@ fn reorder(h: &mut Sheet) {
         h.cells.append(&mut c);
     }
     h.formulas.sort_by_key(|x| (x.0, x.1));
-}
-
-fn table(n: &Node, t: &ooxml::theme::Theme) -> Option<Table> {
-    let style = n.child("tableStyleInfo");
-    let color = style.and_then(|e| e.attr("name")).and_then(|s| {
-        let s = s.strip_prefix("TableStyle")?;
-        let (i, k) = if let Some(k) = s.strip_prefix("Light") {
-            (TableStyleIntensity::Light, k)
-        } else if let Some(k) = s.strip_prefix("Medium") {
-            (TableStyleIntensity::Media, k)
-        } else {
-            (TableStyleIntensity::Dark, s.strip_prefix("Dark")?)
-        };
-        let k: usize = k.parse().ok()?;
-        let a = k.checked_sub(1)? % 7;
-        Some((i, if a == 0 { t.colors[0] } else { t.colors[3 + a] }))
-    });
-    Some(Table {
-        name: n.attr("displayName").or(n.attr("name")).unwrap_or("").into(),
-        columns: n.child("tableColumns").map(|c| c.all_items("tableColumn").map(|c| c.attr("name").unwrap_or("").replace("_x000a_", "\n")).collect()).unwrap_or_default(),
-        range: Range::read(n.attr("ref")?)?,
-        header: n.attr("headerRowCount") != Some("0"),
-        totals: n.num::<u32>("totalsRowCount").unwrap_or(0) > 0,
-        banded_rows: style.is_some_and(|e| e.attr("showRowStripes") == Some("1")),
-        style: color,
-    })
 }
 
 fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sheet) -> Result<(), Error> {

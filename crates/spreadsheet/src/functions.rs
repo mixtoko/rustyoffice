@@ -192,6 +192,8 @@ pub fn to_regional(f: &str, cv: &Conventions) -> String {
                     o.push_str(&name(t, cv));
                 } else if u == "TRUE" || u == "FALSE" {
                     o.push_str(if u == "TRUE" { cv.true_word } else { cv.fake });
+                } else if let Some(x) = t.contains('[').then(|| crate::tables::to_display(t, cv)).flatten() {
+                    o.push_str(&x);
                 } else {
                     o.push_str(t);
                 }
@@ -347,6 +349,8 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool) -
                     o.push_str(&u);
                 } else if i > 0 && crate::parse::read_ref(&v, i.saturating_sub(2)).is_some_and(|r| r.2 == 3) {
                     o.push_str(&u);
+                } else if let Some(x) = n.contains('[').then(|| crate::tables::to_file(n, cv)).flatten() {
+                    o.push_str(&x);
                 } else {
                     o.push_str(n);
                 }
@@ -546,7 +550,7 @@ mod tests {
         assert_eq!(to_spanish("SUM(A1,B2)"), "SUMA(A1;B2)");
         assert_eq!(to_spanish("IF(A1>=1.5,\"a,b\",#N/A)"), "SI(A1>=1,5;\"a,b\";#N/D)");
         assert_eq!(to_spanish("_xlfn.XLOOKUP(1,'Hoja, 1'!A:A,{1,2;3,4})"), "BUSCARX(1;'Hoja, 1'!A:A;{1\\2;3\\4})");
-        assert_eq!(to_spanish("Tabla1[[#This Row],[Coste, €]]*TRUE"), "Tabla1[[#This Row],[Coste, €]]*VERDADERO");
+        assert_eq!(to_spanish("Tabla1[[#This Row],[Coste, €]]*TRUE"), "Tabla1[@[Coste, €]]*VERDADERO");
         assert_eq!(to_spanish("LOG10(A1)+1E+05"), "LOG10(A1)+1E+05");
     }
     #[test]
