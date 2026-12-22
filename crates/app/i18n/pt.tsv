@@ -3949,3 +3949,9 @@ escribe cuántas diapositivas, con esta	escreva quantos diapositivos, incluindo 
 Parar	Parar
 Reproducir	Reproduzir
 Reproducir o parar	Reproduzir ou parar
+Crear una presentación con el esquema	Criar uma apresentação com a estrutura
+Enviar el esquema a RustyWriter	Enviar a estrutura para o RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	O documento não tem títulos: cada Título 1 é um diapositivo, e os títulos abaixo e as listas, os seus marcadores
+Solo se han pasado las primeras {} diapositivas	Só foram criados os primeiros {} diapositivos
+La presentación no tiene títulos ni viñetas que pasar	A apresentação não tem títulos nem marcadores para enviar
+no hay dónde dejar el archivo	não há onde colocar o ficheiro

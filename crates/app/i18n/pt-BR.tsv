@@ -1109,3 +1109,6 @@ Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y s
 Solo, al llegar a la diapositiva	Sozinho, ao chegar ao slide
 Tras varias diapositivas	Após vários slides
 escribe cuántas diapositivas, con esta	escreva quantos slides, incluindo este
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	O documento não tem títulos: cada Título 1 é um slide, e os títulos abaixo e as listas, os seus marcadores
+Solo se han pasado las primeras {} diapositivas	Só foram criados os primeiros {} slides
+no hay dónde dejar el archivo	não há onde colocar o arquivo

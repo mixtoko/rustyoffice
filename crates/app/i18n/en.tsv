@@ -3949,3 +3949,9 @@ escribe cuántas diapositivas, con esta	type how many slides, this one included
 Parar	Stop
 Reproducir	Play
 Reproducir o parar	Play or stop
+Crear una presentación con el esquema	Create a Presentation from the Outline
+Enviar el esquema a RustyWriter	Send the Outline to RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	The document has no headings: each Heading 1 makes a slide, and the headings under it and the lists, its bullets
+Solo se han pasado las primeras {} diapositivas	Only the first {} slides were made
+La presentación no tiene títulos ni viñetas que pasar	The presentation has no titles or bullets to send
+no hay dónde dejar el archivo	there is nowhere to put the file

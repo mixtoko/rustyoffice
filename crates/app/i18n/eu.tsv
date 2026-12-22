@@ -3885,3 +3885,9 @@ escribe cuántas diapositivas, con esta	idatzi zenbat diapositiba, hau barne
 Parar	Gelditu
 Reproducir	Erreproduzitu
 Reproducir o parar	Erreproduzitu edo gelditu
+Crear una presentación con el esquema	Sortu aurkezpen bat eskematik
+Enviar el esquema a RustyWriter	Bidali eskema RustyWriter-era
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Dokumentuak ez du izenbururik: 1. izenburu bakoitza diapositiba bat da, eta azpikoak eta zerrendak, haren buletak
+Solo se han pasado las primeras {} diapositivas	Lehen {} diapositibak bakarrik sortu dira
+La presentación no tiene títulos ni viñetas que pasar	Aurkezpenak ez du bidaltzeko izenbururik edo buletarik
+no hay dónde dejar el archivo	ez dago fitxategia non utzi
