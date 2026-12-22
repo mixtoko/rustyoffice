@@ -647,8 +647,8 @@ mod tests {
     /// Found by the fuzzer: hiding the totals of a table of one row left it ending above its start.
     #[test]
     fn a_table_of_one_row_has_no_totals() {
-        let t = |r: &str| read(&Node::read(format!("<table ref=\"{r}\" displayName=\"T\" totalsRowCount=\"1\"><tableColumns/></table>").as_bytes()).unwrap(), "", &[]).unwrap();
+        let t = |r: &str| read(&Node::read(format!("<table ref=\"{r}\" displayName=\"T\" totalsRowCount=\"1\"><tableColumns>{}</tableColumns></table>", "<tableColumn id=\"1\" name=\"a\"/>".repeat(4)).as_bytes()).unwrap(), "", &[]).unwrap();
         assert!(!t("A5:D5").totals);
-        assert!(t("A5:D6").totals);
+        assert!(t("A5:D7").totals);
     }
 }

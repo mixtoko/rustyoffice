@@ -227,7 +227,8 @@ impl Editor {
                 };
                 let Some(a) = read(e, "from") else { continue };
                 let b = read(e, "to").unwrap_or(a);
-                let r = Range { f0: a.0.min(MAX_ROWS - 1), c0: a.1.min(MAX_COLS - 1), f1: b.0.clamp(a.0, MAX_ROWS - 1), c1: b.1.clamp(a.1, MAX_COLS - 1) };
+                let a = (a.0.min(MAX_ROWS - 1), a.1.min(MAX_COLS - 1));
+                let r = Range { f0: a.0, c0: a.1, f1: b.0.clamp(a.0, MAX_ROWS - 1), c1: b.1.clamp(a.1, MAX_COLS - 1) };
                 // One whose cells go away stays where they were.
                 let to = match op {
                     Op::Move { de, .. } if !inside(r, *de) => continue,
@@ -658,6 +659,7 @@ type Change = (u32, u32, Option<Content>, Option<u16>);
 mod tests {
     use super::*;
     use crate::validation::{Class, Validation};
+    use ooxml::Package;
 
     fn r(s: &str) -> Range {
         Range::read(s).unwrap()
@@ -811,6 +813,35 @@ mod tests {
         assert_eq!((show(&l, "C3"), formula(&l, "A3")), ("x".into(), "A1".into()));
         e.undo(&mut l, false).unwrap();
         assert_eq!(show(&l, "C5"), "x");
+    }
+
+    /// Letters taller than the tallest row, turned, stopped the program; and an object anchored
+    /// below the last row, when cells were inserted.
+    #[test]
+    fn beyond_the_tallest_row_and_the_last_one() {
+        let b = crate::blank::template("H").write().unwrap();
+        let mut q = Package::from_bytes(b).unwrap();
+        let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+        let s = text(&mut q, "xl/styles.xml").replace("<sz val=\"11\"/>", "<sz val=\"409\"/>");
+        let xf = "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>";
+        q.set("xl/styles.xml", s.replace(xf, &xf.replace("/>", "><alignment textRotation=\"90\"/></xf>")).into_bytes());
+        let h = text(&mut q, "xl/worksheets/sheet1.xml").replace("<sheetData/>", "<sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>alto</t></is></c><c r=\"B1\"><v>1</v></c></row></sheetData>");
+        q.set("xl/worksheets/sheet1.xml", h.into_bytes());
+        let b = q.write().unwrap();
+        let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        assert!(l.sheets[0].height.size(0) >= 546.);
+        let mut e = Editor::new(b, false).unwrap();
+        e.insert_chart(&mut l, 0, r("A1:B1"), 0).unwrap();
+        let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let d = q.names().find(|n| n.contains("drawings/drawing") && !n.contains("_rels")).unwrap().to_string();
+        let x = text(&mut q, &d);
+        let (i, j) = (x.find("<xdr:row>").unwrap() + 9, x.find("</xdr:row>").unwrap());
+        q.set(&d, format!("{}4000000{}", &x[..i], &x[j..]).into_bytes());
+        let b = q.write().unwrap();
+        let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        let mut e = Editor::new(b, false).unwrap();
+        e.insert_cells(&mut l, 0, r("A1"), Axis2::Rows).unwrap();
+        assert_eq!(show(&l, "A2"), "alto");
     }
 
     #[test]
