@@ -37,6 +37,13 @@ pub(super) enum Tool {
     PivotField(u16, u8),
     /// New slicers.
     Slicers,
+    /// New timelines.
+    Timelines,
+    /// A step of a timeline: the object and its place.
+    Period(u16, u16),
+    /// The list of kinds of step of a timeline, and one of them.
+    TimeLevels(u16),
+    TimeLevel(u16, u8),
     /// A button of a slicer: the object and its place.
     Slicer(u16, u16),
     ClearSlicer(u16),
@@ -140,6 +147,7 @@ impl App {
             "table-design" => Tool::Table(1),
             "pivot-chart" => Tool::Table(3),
             "slicers" => Tool::Slicers,
+            "timelines" => Tool::Timelines,
             "slicer-settings" => Tool::SlicerSettings,
             "compute-menu" => Tool::Menu(Group::Compute),
             _ => return,
@@ -180,7 +188,11 @@ impl App {
             Tool::Table(k) => self.table_tool(k),
             Tool::PivotChart(k, change) => self.pivot_chart(k, change),
             Tool::PivotField(n, b) => self.pivot_field(n as usize, b as usize),
-            Tool::Slicers => self.open_slicers(),
+            Tool::Slicers => self.open_slicers(false),
+            Tool::Timelines => self.open_slicers(true),
+            Tool::Period(n, k) => self.choose_periods(n as usize, k as usize, k as usize, self.ctrl_pressed),
+            Tool::TimeLevels(n) => self.time_levels(n),
+            Tool::TimeLevel(n, k) => self.time_level(n as usize, k),
             Tool::Slicer(n, k) => self.slicer_click(n as usize, k as usize),
             Tool::ClearSlicer(n) => self.clear_slicer(n as usize),
             Tool::SlicerSettings => self.open_slicer_settings(),

@@ -144,7 +144,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             b.min = b.min.or((mn >= 0.).then_some(0.));
             b.max = b.max.or(Some(1.));
         }
-        Scale::new(&b, mn, mx, marks)
+        Scale { top: g.x.at_end && k == 0, ..Scale::new(&b, mn, mx, marks) }
     });
     let cats = if xy { vec![] } else { categories(g, n) };
     let across = xy.then(|| {

@@ -3525,7 +3525,6 @@ Trama	Kreskowanie
 Invertir el orden	Odwróć kolejność
 Ver de cerca lo elegido	Powiększ zaznaczenie
 Imagen JPG	Obraz JPG
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument nie obsługuje fragmentatorów: filtr zostanie zapisany, a jego przyciski nie
 Segmentación de datos…	Fragmentator…
 Tipo de gráfico dinámico	Typ wykresu przestawnego
 Ese tipo de gráfico no vale para una tabla dinámica	Tego typu wykresu nie można użyć z tabelą przestawną
@@ -3738,5 +3737,18 @@ Banda	Pas
 Lateral	Bok
 Esquina	Narożnik
 Noche	Noc
+Escala de tiempo…	Oś czasu…
+Ajustes de la escala de tiempo	Ustawienia osi czasu
+Campos con fechas para filtrar por periodos	Pola z datami do filtrowania według okresów
+Estilo nuevo con el color	Nowy styl z kolorem
+Estilo propio	Własny styl
+Insertar escala de tiempo	Wstaw oś czasu
+La tabla dinámica no tiene ningún campo que solo tenga fechas	Tabela przestawna nie ma pola zawierającego tylko daty
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument nie ma fragmentatorów ani osi czasu: filtr jest zapisywany, jego przyciski nie
+Trimestres	Kwartały
+Años	Lata
+Meses	Miesiące
+Días	Dni
 Unidad de las cotas	Jednostka linii wymiarowych
 la escala son dos números enteros, como 1 : 100	skala to dwie liczby całkowite, na przykład 1 : 100
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formuła zależy od własnej komórki (odwołanie cykliczne) i nie można jej obliczyć

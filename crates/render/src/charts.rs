@@ -230,6 +230,8 @@ struct Scale {
     /// Decades (or whatever the base is) between marks.
     log: Option<f64>,
     reversed: bool,
+    /// The categories cross it at its top: bars and areas hang from there.
+    top: bool,
 }
 impl Scale {
     fn new(a: &Axis, min: f64, max: f64, marks: f64) -> Scale {
@@ -240,7 +242,7 @@ impl Scale {
             let min = positive(a.min).unwrap_or(if min > 0. { b.powf((min.log(b) + 1e-9).floor()) } else { max / b.powi(4) });
             let (v0, v1) = if min < max { (min, max) } else { (max / b, max) };
             let spans = (v1 / v0).log(b).max(1.);
-            return Scale { v0, v1, step: (spans / marks.max(1.)).ceil().max(1.), log: Some(b), reversed: a.reversed };
+            return Scale { v0, v1, step: (spans / marks.max(1.)).ceil().max(1.), log: Some(b), reversed: a.reversed, top: false };
         }
         let (mut v0, mut v1, mut step) = scale(min, max, (a.min, a.max), marks);
         if let Some(s) = a.step.filter(|s| (v1 - v0) / s <= MAX_MARKS as f64) {
@@ -253,7 +255,7 @@ impl Scale {
             }
             step = s;
         }
-        Scale { v0, v1, step, log: None, reversed: a.reversed }
+        Scale { v0, v1, step, log: None, reversed: a.reversed, top: false }
     }
     fn at(&self, v: f64) -> f32 {
         let k = match self.log {
@@ -272,7 +274,7 @@ impl Scale {
     }
     /// Where bars and areas start.
     fn base(&self) -> f64 {
-        if self.log.is_some() { self.v0 } else { 0f64.clamp(self.v0, self.v1) }
+        if self.top { self.v1 } else if self.log.is_some() { self.v0 } else { 0f64.clamp(self.v0, self.v1) }
     }
     fn marks(&self) -> Vec<f64> {
         match self.log {
@@ -524,6 +526,8 @@ mod tests {
                 assert!(s.v0 < s.v1 && s.marks().len() <= MAX_MARKS + 1 && s.at(3.).is_finite(), "{s:?}");
             }
         }
+        let s = Scale { top: true, ..Scale::new(&Axis::default(), 0., 9., 5.) };
+        assert_eq!((s.base(), s.at(s.base())), (s.v1, 1.));
         let r = Scale::new(&Axis { reversed: true, ..Default::default() }, 0., 9., 5.);
         assert_eq!((r.at(0.), r.at(10.)), (1., 0.));
     }

@@ -965,3 +965,6 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	sommi
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	de PDF heeft te veel aantekeningen: sommige zijn weggelaten
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	de PDF heeft een XFA-formulier, dat niet begrepen wordt: getoond wordt wat hij voor andere programma's bevat
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	bestanden, geluiden, video's en 3D-objecten bij de pagina's van de PDF blijven niet bewaard
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Tijdlijnen hebben een werkmap nodig die datums vanaf 1900 telt
+Una escala de tiempo necesita un campo que solo tenga fechas	Een tijdlijn heeft een veld met alleen datums nodig
+Todos los periodos	Alle perioden

@@ -985,3 +985,6 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	alcun
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	il PDF ha troppe annotazioni: alcune sono state escluse
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	il PDF ha un modulo XFA, che non è compreso: si vede ciò che contiene per gli altri programmi
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	i file, i suoni, i video e gli oggetti 3D allegati alle pagine del PDF non vengono conservati
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Le sequenze temporali richiedono una cartella che conti le date dal 1900
+Una escala de tiempo necesita un campo que solo tenga fechas	Una sequenza temporale richiede un campo che contenga solo date
+Todos los periodos	Tutti i periodi
