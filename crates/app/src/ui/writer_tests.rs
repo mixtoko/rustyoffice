@@ -72,6 +72,8 @@ fn comment_reply_and_delete_with_dialog() {
     let Some(View::Word(v)) = b.app.view() else { panic!() };
     assert_eq!(v.balloons().len(), 1);
     let z = b.app.areas.iter().find(|z| z.1 == Action::Writer(Extra::Balloon(0))).map(|z| z.0).expect("comentario en el margen");
+    b.app.right_click(z[0] + 5., z[1] + 5.);
+    assert!(b.app.menu.take().is_some());
     b.app.press(z[0] + 5., z[1] + 5., Mods::default(), 1);
     assert!(b.app.menu.is_some());
     b.app.make(Action::Writer(Extra::Reply(0)));

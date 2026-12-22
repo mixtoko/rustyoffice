@@ -1022,7 +1022,6 @@ el documento se ha cerrado	il documento è stato chiuso
 falta el nombre	manca il nome
 no hay carpeta de plantillas	non c'è una cartella dei modelli
 no se puede leer entero	non si può leggere per intero
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	un file CSV non può essere un modello: salvalo prima come cartella di lavoro Excel
 ya hay demasiadas con ese nombre	ce ne sono già troppi con quel nome
 Plantillas	Modelli
 Carta formal	Lettera formale
@@ -2065,6 +2064,10 @@ Italiano (Italia)	Italiano (Italia)
 Portugués (Portugal)	Portoghese (Portogallo)
 Portugués (Brasil)	Portoghese (Brasile)
 Catalán (España)	Catalano (Spagna)
+Gallego (España)	Galiziano (Spagna)
+Euskera (España)	Basco (Spagna)
+Neerlandés (Países Bajos)	Olandese (Paesi Bassi)
+Polaco (Polonia)	Polacco (Polonia)
 Español (México)	Spagnolo (Messico)
 Inglés (Australia)	Inglese (Australia)
 Inglés (Canadá)	Inglese (Canada)
@@ -2722,7 +2725,6 @@ Cerrar todo	Chiudi tutto
 Enviar por correo…	Invia per email…
 Guardar todo	Salva tutto
 Guardar una copia…	Salva una copia…
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	La copia di un CSV è un altro CSV: per farne una cartella, usa Salva con nome
 Recargar	Ricarica
 Se pierden los cambios que no has guardado.	Le modifiche non salvate vanno perse.
 Todo guardado	Tutto salvato

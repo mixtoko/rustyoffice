@@ -43,7 +43,7 @@ const fn tool(t: Tool) -> Action {
     Action::WriterLayout(Am::Tool(t))
 }
 /// Offered even without their dictionary.
-const LANGUAGES: [&str; 12] = ["es-ES", "en-US", "en-GB", "fr-FR", "de-DE", "it-IT", "pt-PT", "pt-BR", "ca-ES", "gl-ES", "eu-ES", "nl-NL"];
+const LANGUAGES: [&str; 13] = ["es-ES", "en-US", "en-GB", "fr-FR", "de-DE", "it-IT", "pt-PT", "pt-BR", "ca-ES", "gl-ES", "eu-ES", "nl-NL", "pl-PL"];
 /// Not in any language: it is not checked.
 const NOT_CHECKED: &str = "zxx";
 const NO_CURSOR: &str = "Pon el cursor en el texto del documento";

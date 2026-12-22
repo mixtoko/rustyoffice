@@ -87,6 +87,33 @@ fn typing_with_the_rest_on_its_way() {
     assert!(v.bytes().unwrap() == w.bytes().unwrap());
 }
 
+/// Several selections get their format at once and are still there, on their letters, when the
+/// pages from the other thread arrive.
+#[test]
+fn several_selections_with_the_rest_on_its_way() {
+    let b = long();
+    let mut f = Fonts::default();
+    let (mut v, mut w) = (view(&b, &mut f), view(&b, &mut f));
+    let (tx, rx) = mpsc::channel();
+    v.wake_with(|| move || tx.send(()).unwrap_or_default());
+    let word = |p: TextPos| (p, TextPos { i: p.i + 5, ..p });
+    let (one, last) = (word(place(&w, 3)), word(place(&w, w.pages.len() - 3)));
+    let size = [document::edit::CharFormat::Size(30.)];
+    for v in [&mut v, &mut w] {
+        v.set_sel(last);
+        v.keep_ranges(vec![one]);
+        assert_eq!(v.more_texts(), [one]);
+        v.edit_background(&mut f, |e, s| e.format_value(s, &size)).unwrap();
+        assert_eq!((v.selection().ok(), v.more_texts()), (Some(last), vec![one]));
+    }
+    assert!(v.in_background() && !w.in_background());
+    rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
+    assert!(v.receive_background());
+    assert_eq!((v.selection().ok(), v.more_texts()), (Some(last), vec![one]));
+    assert!(shown(&v.pages) == shown(&w.pages));
+    assert!(v.bytes().unwrap() == w.bytes().unwrap());
+}
+
 /// The first click only lays out what can be seen.
 #[test]
 fn a_click_does_not_wait_for_the_rest() {

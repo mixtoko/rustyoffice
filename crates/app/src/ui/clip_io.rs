@@ -183,8 +183,7 @@ impl App {
             return true;
         }
         let Some((_, _, a)) = self.active() else { return true };
-        let csv = self.sheet_view().is_some_and(|v| v.workbook.csv);
-        let done = self.edit_group(|e, l, i| e.paste_table(l, i, a, &t, !values && !csv));
+        let done = self.edit_group(|e, l, i| e.paste_table(l, i, a, &t, !values));
         if let (Some(r), Some(v)) = (done, self.sheet_view()) {
             v.choose(r);
         }

@@ -73,8 +73,10 @@ impl Editor {
         }
         let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..r };
         let xml = ooxml::chart::write::write(&crate::edit_chart::chart(l, &h, r, kind, None)?, None);
-        // To the right of the data, without covering another one.
-        let (x, mut y) = (h.width.pos(r.c1 + 1) + 20., h.height.pos(r.f0) + 4.);
+        // To the right of the data, and of the columns that go on from them, without covering another one.
+        let used = |c: u32| h.in_range(Range { f0: r.f0, f1: r.f0 + 14, c0: c, c1: c }).any(|x| x.1.kind != crate::Kind::Blank);
+        let c = (r.c1 + 1..r.c1 + 9).find(|c| !used(*c)).unwrap_or(r.c1 + 1);
+        let (x, mut y) = (h.width.pos(c) + 20., h.height.pos(r.f0) + 4.);
         while let Some(c) = h.objects.iter().map(|o| bbox(&h, &o.anchor)).find(|c| c[0] < x + SIZE.0 && c[0] + c[2] > x && c[1] < y + SIZE.1 && c[1] + c[3] > y) {
             y = c[1] + c[3] + 12.;
         }

@@ -265,17 +265,17 @@ impl Editor {
     }
     /// Applies something to the properties of each run of the selection, splitting them at its edges.
     pub(super) fn in_runs(&mut self, s: Selection, f: &mut dyn FnMut(&mut Editor, &mut Elem)) -> R<()> {
-        let (a, b) = self.reach(s);
-        for p in self.spans((a, b)) {
+        for (p, parts) in self.pieces(s) {
             let mut fu = self.fonts(p);
-            let n = len(&fu);
-            let (d, h) = (if p == a.p { a.i } else { 0 }, if p == b.p { b.i } else { n });
             let (pp, i, mut e) = self.place(p)?;
-            isolate(&mut self.tree, &mut e, &mut fu, d);
-            isolate(&mut self.tree, &mut e, &mut fu, h);
+            let n = len(&fu);
+            for (d, h, _) in &parts {
+                isolate(&mut self.tree, &mut e, &mut fu, *d);
+                isolate(&mut self.tree, &mut e, &mut fu, n.min(*h));
+            }
             let mut finished = HashSet::new();
             for (begin, x) in runs(&fu) {
-                if x.id == 0 || begin < d || begin + x.len > h {
+                if x.id == 0 || !parts.iter().any(|(d, h, _)| begin >= *d && begin + x.len <= *h) {
                     continue;
                 }
                 let Some(c) = path(&e, x.id) else { continue };
