@@ -381,6 +381,43 @@ fn dense(c: &[Point], k: f32, step: f32, o: &mut Vec<Point>, budget: &mut usize)
     }
 }
 
+/// Drops the points of a closed outline that stray less than `tol` from the line through
+/// their neighbours (Douglas-Peucker): bending needs dense outlines, painting does not.
+fn simplify(v: Vec<Point>, tol: f32) -> Vec<Point> {
+    let n = v.len();
+    if n < 8 {
+        return v;
+    }
+    let mut keep = vec![false; n + 1];
+    keep[0] = true;
+    keep[n] = true;
+    let at = |i: usize| v[i % n];
+    let mut stack = vec![(0, n)];
+    while let Some((a, b)) = stack.pop() {
+        if b <= a + 1 {
+            continue;
+        }
+        let (p, q) = (at(a), at(b));
+        let (dx, dy) = (q.0 - p.0, q.1 - p.1);
+        let len = dx.hypot(dy);
+        let (mut far, mut k) = (0f32, 0);
+        for i in a + 1..b {
+            let r = at(i);
+            let d = if len > 1e-6 { ((r.0 - p.0) * dy - (r.1 - p.1) * dx).abs() / len } else { (r.0 - p.0).hypot(r.1 - p.1) };
+            if d > far {
+                far = d;
+                k = i;
+            }
+        }
+        if far > tol {
+            keep[k] = true;
+            stack.push((a, k));
+            stack.push((k, b));
+        }
+    }
+    (0..n).filter(|i| keep[*i]).map(|i| v[i]).collect()
+}
+
 /// Text bent along a preset in a box of `w` by `h`. `None` if the preset is not one.
 pub fn warp(f: &mut Fonts, name: &str, adj: &Adjusts, w: f32, h: f32, lines: &[Vec<Run>], op: Options) -> Option<Arc<Warped>> {
     definition(name)?;
@@ -461,7 +498,7 @@ fn bend(c: &mut Cache, name: &str, adj: &Adjusts, w: f32, h: f32, lines: &[Vec<R
                                 (p.0 + ty * up, p.1 - tx * up)
                             })
                             .collect();
-                        letter.push((v, true));
+                        letter.push((simplify(v, (size * 0.003).clamp(0.04, 0.2)), true));
                     }
                     o.letters.push((*style, letter));
                 }
@@ -489,7 +526,7 @@ fn bend(c: &mut Cache, name: &str, adj: &Adjusts, w: f32, h: f32, lines: &[Vec<R
                                 (p.0 + (q.0 - p.0) * b, p.1 + (q.1 - p.1) * b)
                             })
                             .collect();
-                        letter.push((v, true));
+                        letter.push((simplify(v, (size * 0.003).clamp(0.04, 0.2)), true));
                     }
                     o.letters.push((*style, letter));
                 }

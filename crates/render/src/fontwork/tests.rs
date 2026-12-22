@@ -117,3 +117,28 @@ fn every_gallery_style_draws_inside_its_box() {
         }
     }
 }
+
+#[test]
+fn outlines_are_simplified_but_keep_their_shape() {
+    // A square with many points on each side keeps only its corners.
+    let mut v = vec![];
+    for i in 0..40 {
+        v.push((i as f32, 0.));
+    }
+    for i in 0..40 {
+        v.push((40., i as f32));
+    }
+    for i in 0..40 {
+        v.push((40. - i as f32, 40.));
+    }
+    for i in 0..40 {
+        v.push((0., 40. - i as f32));
+    }
+    let s = super::simplify(v, 0.1);
+    assert_eq!(s, [(0., 0.), (40., 0.), (40., 40.), (0., 40.)]);
+    // A circle keeps enough points to stay round.
+    let c: Vec<_> = (0..360).map(|i| ((i as f32).to_radians().cos() * 50., (i as f32).to_radians().sin() * 50.)).collect();
+    let s = super::simplify(c, 0.1);
+    assert!(s.len() > 20 && s.len() < 100, "{}", s.len());
+    assert!(s.iter().all(|p| (p.0.hypot(p.1) - 50.).abs() < 0.01));
+}
