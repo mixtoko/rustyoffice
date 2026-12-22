@@ -3927,6 +3927,22 @@ Texto si no	Tekst anders
 Texto si se cumple	Tekst indien waar
 Valor (nada: vacío)	Waarde (niets: leeg)
 es distinto de	is niet gelijk aan
+Nueva ventana	Nieuw venster
+Cerrar la ventana	Venster sluiten
+No se ha guardado: ese archivo está abierto en otra ventana	Niet opgeslagen: dat bestand is in een ander venster geopend
+Mover el documento a otra ventana	Document naar ander venster verplaatsen
+Mover a otra ventana	Naar ander venster verplaatsen
+Ventana nueva	Nieuw venster
+No se puede mover el documento mientras hay algo en marcha con él	Het document kan niet worden verplaatst terwijl er nog iets mee bezig is
+No se ha movido: la otra ventana tiene un diálogo abierto	Niet verplaatst: het andere venster heeft een dialoogvenster open
+El PDF de «{}» todavía se está haciendo	De pdf van ‘{}’ wordt nog gemaakt
+«{}» todavía se está combinando	‘{}’ wordt nog samengevoegd
+«{}» se está firmando	‘{}’ wordt ondertekend
+Si se cierra ahora, no se termina.	Als u nu sluit, wordt het niet voltooid.
+Si se cierra ahora, se queda sin firmar.	Als u nu sluit, wordt het niet ondertekend.
+No terminarlo	Niet voltooien
+Se cerrará cuando esté terminado	Wordt gesloten zodra het klaar is
+Se cerrará cuando esté firmado	Wordt gesloten zodra het is ondertekend
 Empieza	Begint
 Al acabar la presentación	Aan het einde van de presentatie
 Al pasar de diapositiva	Bij de volgende dia
@@ -3977,5 +3993,6 @@ Título del eje horizontal	Titel van horizontale as
 Título del eje secundario	Titel van secundaire as
 Título del eje vertical	Titel van verticale as
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	De presentatie start zelf te veel video's of geluiden: klik op de ontbrekende
+ese archivo está abierto en otra ventana	dat bestand is in een ander venster geopend
 Láser	Laser
 ✓ Láser	✓ Laser
