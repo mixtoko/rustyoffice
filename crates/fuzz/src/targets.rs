@@ -24,6 +24,8 @@ pub enum Target {
     Metafile,
     /// Photos and other pictures as they are put in a document: EXIF orientation, turned upright.
     Picture,
+    /// Shapes and charts copied in another window.
+    Clipboard,
     /// The charts of ODS, ODT and ODP and of their Office counterparts, converted there and back.
     Odf,
     /// Plain text, Markdown and web pages, read as documents and written back.
@@ -37,7 +39,7 @@ pub enum Target {
     Typing,
 }
 
-pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Odf, Target::Pdf, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
+pub const ALL: &[Target] = &[Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Picture, Target::Clipboard, Target::Odf, Target::Pdf, Target::Signatures, #[cfg(feature = "typing")] Target::Typing];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -50,6 +52,7 @@ impl Target {
             Target::Binary => "binary",
             Target::Metafile => "metafile",
             Target::Picture => "picture",
+            Target::Clipboard => "clipboard",
             Target::Odf => "odf",
             Target::Plain => "plain",
             Target::Pdf => "pdf",
@@ -81,6 +84,7 @@ impl Target {
             Target::Binary => seeds::binary(),
             Target::Metafile => seeds::metafiles(),
             Target::Picture => seeds::pictures(),
+            Target::Clipboard => seeds::clipboard(),
             Target::Odf => seeds::charts(),
             Target::Plain => seeds::plain(),
             Target::Pdf => seeds::pdf(),
@@ -331,7 +335,7 @@ impl Target {
                 "textButtonPour",
                 "val -99999999999",
             ],
-            Target::Binary | Target::Metafile | Target::Picture => &[],
+            Target::Binary | Target::Metafile | Target::Picture | Target::Clipboard => &[],
             Target::Pdf => &[
                 " 0 R", " 99999 0 R", " obj ", "endobj", "stream\n", "\nendstream", "xref\n0 1\n0000000000 65535 f \n", "trailer", "startxref\n0\n", "/Prev 0",
                 "<<", ">>", "[", "]", "(", ")", "<", ">", "\\", "/Length 0", "/Length -1", "/Length 99999999", "/Filter/FlateDecode", "/Filter/LZWDecode",
@@ -499,6 +503,7 @@ impl Runner {
             Target::Binary => self.binary(b),
             Target::Metafile => self.metafile(b),
             Target::Picture => picture(b),
+            Target::Clipboard => self.clipboard(b),
             Target::Odf => odf(b),
             Target::Plain => plain(b),
             Target::Pdf => self.pdf(b),
@@ -508,6 +513,22 @@ impl Runner {
         }
     }
 
+    /// Shapes and charts copied by another program: on a slide, in a sheet and as a drawing.
+    fn clipboard(&mut self, b: &[u8]) -> bool {
+        use presentation::edit::{ClippedChart, Editor};
+        let mut e = Editor::blank();
+        let ok = e.paste_bytes(0, b).is_ok();
+        if ok {
+            let b = e.bytes().expect("what was pasted is saved");
+            let mut q = ooxml::Package::from_bytes(b).expect("and it is a package");
+            let _ = presentation::read(&mut q, &mut self.fonts, &mut |_| {}).expect("that is read");
+        }
+        let _ = Editor::clip_as_drawing(b);
+        if let Some(c) = ClippedChart::read(b) {
+            chart_everywhere(&c);
+        }
+        ok
+    }
     fn svg(&mut self, b: &[u8]) -> bool {
         // As a picture of a document.
         self.metafile(b);
@@ -698,6 +719,19 @@ fn signatures(b: &[u8]) -> bool {
             let _ = signatures::pkcs12::open(b, "");
             false
         }
+    }
+}
+
+/// The chart that arrived, in a sheet and in a document.
+fn chart_everywhere(c: &presentation::edit::ClippedChart) {
+    let mut q = spreadsheet::blank::template("A");
+    let Ok(mut l) = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}) else { return };
+    let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) else { return };
+    let _ = e.copy_of_chart(&mut l, 0, (0, 0), (100., 100.), &c.xml, None);
+    if e.paste_chart(&mut l, 0, (0, 0), (100., 100.), &c.xml, "Data", c.description.as_deref()).is_ok() {
+        let b = e.bytes(&l).expect("a workbook with a pasted chart is saved");
+        let m = spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(b).expect("and it is a package"), &mut |_| {}).expect("that is read");
+        assert_eq!(m.sheets.len(), 2, "with the sheet of its data");
     }
 }
 

@@ -3804,3 +3804,6 @@ Esquina	Corner
 Noche	Night
 Unidad de las cotas	Unit of Dimension Lines
 la escala son dos números enteros, como 1 : 100	the scale is two whole numbers, such as 1 : 100
+Datos del gráfico	Chart data
+Los datos del gráfico están en la hoja «{}»	The data of the chart is in the sheet “{}”
+el gráfico copiado no se entiende	the copied chart cannot be read

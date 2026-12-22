@@ -9,6 +9,7 @@ mod letters;
 mod lists;
 mod brush;
 mod clipboard;
+mod chart_clip;
 pub(crate) mod clip_io;
 pub(crate) mod pictures;
 mod drop_files;
@@ -563,6 +564,8 @@ pub struct App {
     compose: compose::State,
     /// What was copied here: source tab, cells and sheet.
     internal: Option<(u64, ::spreadsheet::edit::Clipboard, usize)>,
+    /// The last chart copied in a workbook.
+    chart_copy: Option<chart_clip::Copied>,
     copy: Option<word::CopiedDoc>,
     /// Formats of the last copy besides text, made when another program asks (`clip_io`).
     outgoing: Option<Arc<dyn crate::clip::Render>>,
@@ -776,6 +779,7 @@ impl App {
             libre_keys: Default::default(),
             compose: Default::default(),
             internal: None,
+            chart_copy: None,
             copy: None,
             outgoing: None,
             menu_pos: (0., 0.),
