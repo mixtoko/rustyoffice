@@ -11,13 +11,15 @@ const DEPTH: usize = 32;
 #[derive(Clone, Copy, PartialEq)]
 enum Sort {
     Date,
+    Time,
     Percent,
     Money,
     Figure,
 }
 fn sort(f: &Format) -> Sort {
     if f.is_date() {
-        Sort::Date
+        // Hours without a day add up and are taken away as amounts are.
+        if f.code().to_lowercase().contains(['d', 'y']) { Sort::Date } else { Sort::Time }
     } else if f.is_percent() {
         Sort::Percent
     } else if f.code().contains(['€', '$', '£', '¥']) {
@@ -30,7 +32,31 @@ fn sort(f: &Format) -> Sort {
 /// Format code that a formula (in English, with or without its `=`) takes from the cells it uses.
 pub(crate) fn code(l: &Workbook, i: usize, formula: &str) -> Option<String> {
     let e = parse(formula.strip_prefix('=').unwrap_or(formula))?;
-    of(l, i, &e, 0).map(|f| f.code().to_string())
+    let f = of(l, i, &e, 0)?;
+    // The total of whole amounts and others with cents shows the cents.
+    Some(if sort(f) == Sort::Money && !f.code().contains(['.', '¥', '?', 'E']) { with_cents(f.code()) } else { f.code().to_string() })
+}
+/// The same format code with two decimals after each number.
+fn with_cents(code: &str) -> String {
+    let mut o = String::with_capacity(code.len() + 6);
+    let (mut quote, mut bracket, mut literal) = (false, false, false);
+    let mut it = code.chars().peekable();
+    while let Some(c) = it.next() {
+        o.push(c);
+        if std::mem::take(&mut literal) {
+            continue;
+        }
+        match c {
+            '"' => quote = !quote,
+            _ if quote => {}
+            '[' => bracket = true,
+            ']' => bracket = false,
+            '\\' | '_' | '*' => literal = true,
+            '0' if !bracket && !matches!(it.peek(), Some('0' | '#' | ',')) => o.push_str(".00"),
+            _ => {}
+        }
+    }
+    o
 }
 fn of<'a>(l: &'a Workbook, i: usize, e: &Expr, depth: usize) -> Option<&'a Format> {
     if depth > DEPTH {
@@ -42,6 +68,8 @@ fn of<'a>(l: &'a Workbook, i: usize, e: &Expr, depth: usize) -> Option<&'a Forma
         Expr::Neg(e) => go(e),
         Expr::Bin(op @ ("+" | "-"), a, b) => sum(*op == "-", go(a), go(b)),
         Expr::Bin("*", a, b) => product(go(a), go(b)),
+        // An empty divisor may turn out to be the total of the amounts.
+        Expr::Bin("/", _, b) if matches!(&**b, Expr::R(r) if empty(l, i, r)) => None,
         Expr::Bin("/", a, b) => match (go(a)?, go(b).map(sort)) {
             (f, None | Some(Sort::Figure | Sort::Percent)) if sort(f) == Sort::Money => Some(f),
             _ => None,
@@ -72,11 +100,13 @@ fn of<'a>(l: &'a Workbook, i: usize, e: &Expr, depth: usize) -> Option<&'a Forma
 }
 fn sum<'a>(minus: bool, a: Option<&'a Format>, b: Option<&'a Format>) -> Option<&'a Format> {
     match (a.map(sort), b.map(sort)) {
-        // Days between two dates.
-        (Some(Sort::Date), Some(Sort::Date)) if minus => None,
+        // Days between two dates, or until today.
+        (_, Some(Sort::Date)) if minus => None,
         (Some(Sort::Percent), Some(Sort::Percent)) => a,
         (Some(Sort::Percent), x) => b.filter(|_| x != Some(Sort::Figure)),
         (x, Some(Sort::Percent)) => a.filter(|_| x != Some(Sort::Figure)),
+        // Hours added to a day are still that day.
+        (Some(Sort::Time), Some(Sort::Date)) => b,
         (Some(Sort::Figure), Some(_)) => b,
         _ => a.or(b),
     }
@@ -89,6 +119,10 @@ fn product<'a>(a: Option<&'a Format>, b: Option<&'a Format>) -> Option<&'a Forma
         (Some(Sort::Percent), Some(Sort::Percent)) => a,
         _ => None,
     }
+}
+fn empty(l: &Workbook, i: usize, r: &CellRef) -> bool {
+    let i = r.sheet.as_ref().map_or(Some(i), |n| l.sheet_index(n));
+    i.and_then(|i| l.sheets.get(i)?.cell(r.a.2, r.a.0)).is_none_or(|x| x.kind == Kind::Blank)
 }
 /// The format of the first number of a range, or of one of its columns.
 fn cells<'a>(l: &'a Workbook, i: usize, r: &CellRef, col: Option<u32>, numbers: bool) -> Option<&'a Format> {
