@@ -55,16 +55,14 @@ pub(crate) fn item_of(name: &str, v: Option<&str>) -> Item {
 }
 
 /// The number of a date like `2024-03-01T00:00:00`.
-fn date(s: &str) -> Option<f64> {
+pub(crate) fn date(s: &str) -> Option<f64> {
     let (day, time) = s.split_once('T').unwrap_or((s, "0:0:0"));
     let mut d = day.splitn(3, '-').map(|x| x.parse::<i64>().ok());
     let (y, m, d) = (d.next()??, d.next()??, d.next()??);
     if !(1900..=9999).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
         return None;
     }
-    // Days from the civil calendar, counted from 1 March of year 0.
-    let (y, m) = if m > 2 { (y, m - 3) } else { (y - 1, m + 9) };
-    let days = y * 365 + y / 4 - y / 100 + y / 400 + (m * 153 + 2) / 5 + d - 1 - 693_899;
+    let days = crate::timelines::day(y, m as u32, d as u32);
     let mut t = time.trim_end_matches('Z').split(':').map(|x| x.parse::<f64>().ok());
     let t = t.next()?? * 3600. + t.next().flatten().unwrap_or(0.) * 60. + t.next().flatten().unwrap_or(0.);
     Some(days as f64 + t / 86400.)
@@ -315,7 +313,7 @@ impl Editor {
             let names = fields(l, d);
             let mut counted = None;
             let cache = if !sliced.is_empty() {
-                counted = Some(s.extend_cache(&g.cache, &calc.items)?);
+                counted = Some(s.extend_cache(&g.cache, &calc.items, &s.timed(l, &g.part, d))?);
                 g.cache.clone()
             } else if shared {
                 let (c, id) = s.new_cache(l, d, &calc)?;
@@ -384,6 +382,7 @@ impl Editor {
             })
             .map_err(err)?;
             Arc::make_mut(&mut l.sheets[sheet]).pivots[k] = location;
+            s.sync_spans(l, &g.part, d)?;
             s.sync_slicers(l, sheet, k, d)?;
             s.follow_pivot(l, sheet, k)
         })
@@ -863,6 +862,13 @@ pub(crate) fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<Definition,
             if x.key() != selected {
                 s.insert(x.key());
             }
+        }
+    }
+    // A filter between dates leaves out what is not in it, also the rows that came after it.
+    for (c, span) in crate::timelines::filters(t) {
+        if c < names.len() {
+            let hidden = crate::timelines::outside(&crate::pivot::items(l, &d, c), span);
+            d.hidden.entry(c).or_default().extend(hidden);
         }
     }
     d.hidden.retain(|_, s| !s.is_empty());

@@ -32,12 +32,17 @@ fn book_rel(q: &mut Package, part: &str) -> Option<(String, Relationship)> {
 /// Writes the chart in new parts of `folder` (`word` or `ppt`). `old` is the part it changes: what
 /// it had and is not known goes along. `free` gives an unused name for folder, base and extension.
 pub fn put(q: &mut Package, folder: &str, old: Option<&str>, g: &Chart, book: Option<Vec<u8>>, theme: &Theme, free: &mut dyn FnMut(&Package, &str, &str, &str) -> String) -> Result<Placed, Error> {
+    let xml = match old {
+        Some(o) => edit::update(&q.part(o)?, g, theme)?,
+        None => in_theme(write::write(g, None), theme).into_bytes(),
+    };
+    put_xml(q, folder, old, xml, book, free)
+}
+/// The same with the part already made.
+pub fn put_xml(q: &mut Package, folder: &str, old: Option<&str>, mut xml: Vec<u8>, book: Option<Vec<u8>>, free: &mut dyn FnMut(&Package, &str, &str, &str) -> String) -> Result<Placed, Error> {
     let part = free(q, &format!("{folder}/charts"), "chart", "xml");
     let mut types = vec![(part.clone(), CONTENT_TYPE.to_string())];
-    let (mut xml, had) = match old {
-        Some(o) => (edit::update(&q.part(o)?, g, theme)?, Some(book_rel(q, o))),
-        None => (in_theme(write::write(g, None), theme).into_bytes(), None),
-    };
+    let had = old.map(|o| book_rel(q, o));
     // Its other relationships (styles, colours, drawings on top) are the same.
     let mut rels: Vec<(String, Relationship, String)> = vec![];
     if let Some(o) = old {

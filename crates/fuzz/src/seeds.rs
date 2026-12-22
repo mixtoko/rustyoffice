@@ -55,6 +55,26 @@ pub fn pictures() -> Vec<Vec<u8>> {
     v
 }
 
+/// Copied shapes: some with a picture, and charts with their workbooks.
+pub fn clipboard() -> Vec<Vec<u8>> {
+    use ooxml::chart::{carry, preset};
+    use presentation::edit::{ClippedChart, Editor};
+    let mut v = vec![];
+    for k in 0..preset::COUNT {
+        let g = preset::sample(k, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+        if let Ok((xml, book)) = carry::detached(None, &g, &Default::default()) {
+            v.push(ClippedChart { xml, book, size: (300., 200.), description: Some("x".into()) }.bytes());
+        }
+    }
+    let mut e = Editor::blank();
+    let picture = pictures().swap_remove(0);
+    if let (Ok(a), Ok(b)) = (e.insert_shape(0, 0, [10., 10., 90., 50.]), e.insert_image(0, picture, "jpg", 40, 24)) {
+        let c = e.copy(0, &[(a, [10., 10., 90., 50.]), (b, [0., 0., 40., 24.])]).and_then(|c| e.clip_bytes(0, &c));
+        v.extend(c);
+    }
+    v
+}
+
 /// Metafiles: one with EMF+ records, and an EMF and a WMF with a record of every kind.
 pub fn metafiles() -> Vec<Vec<u8>> {
     // Small numbers mean something wherever they fall: coordinates, counts, objects, places of
@@ -322,6 +342,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(circles());
     v.extend(repeated_rows());
     v.extend(slicers());
+    v.extend(timeline());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
     v
 }
@@ -533,6 +554,26 @@ fn slicers() -> Vec<Vec<u8>> {
     let _ = e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![0, 1] });
     for o in 1..5 {
         let _ = e.choose_slicer(&mut l, 0, o, 1, false);
+    }
+    e.bytes(&l).into_iter().collect()
+}
+
+/// A pivot table filtered by the timeline of its dates, and a slicer with a style of its own.
+fn timeline() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, pivot, slicers::Settings, Of, Range, Target, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let t = [["Zona", "Fecha", "Uds"], ["Sur", "2025-11-05", "3"], ["Norte", "2026-01-31", "1"], ["Sur", "2026-04-01", "4"]];
+    let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
+    let mut d = pivot::Definition::fresh(0, Range { f0: 0, c0: 0, f1: 3, c1: 2 });
+    (d.rows, d.values) = (vec![0], vec![(2, pivot::Function::Sum)]);
+    let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5));
+    let _ = e.insert_timelines(&mut l, 0, 0, &[1]);
+    let _ = e.choose_span(&mut l, 0, 0, Some((46_023, 46_053)), false);
+    let _ = e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![0] });
+    if let Some(s) = l.slicer(0, 1).map(|s| Settings::of(s)) {
+        let _ = e.paint_slicer(&mut l, 0, 1, &s, "Estilo", 0x7030A0);
     }
     e.bytes(&l).into_iter().collect()
 }

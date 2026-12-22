@@ -3525,7 +3525,6 @@ Trama	Itzaleztadura
 Invertir el orden	Alderantzikatu ordena
 Ver de cerca lo elegido	Ikusi hautapena gertutik
 Imagen JPG	JPG irudia
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument-ek ez du datu-zatitzailerik: iragazkia gordetzen da, haren botoiak ez
 Segmentación de datos…	Datu-zatitzailea…
 Tipo de gráfico dinámico	Diagrama dinamiko mota
 Ese tipo de gráfico no vale para una tabla dinámica	Diagrama mota horrek ez du balio taula dinamiko baterako
@@ -3743,5 +3742,46 @@ En toda la tabla	Taula osoan
 Las citas siguen como estaban: el estilo «{}» no se puede actualizar	Aipamenak zeuden bezala geratzen dira: «{}» estiloa ezin da eguneratu
 Debajo	Azpian
 Encima	Gainean
+Escala de tiempo…	Denbora-lerroa…
+Ajustes de la escala de tiempo	Denbora-lerroaren ezarpenak
+Campos con fechas para filtrar por periodos	Datak dituzten eremuak, aldika iragazteko
+Estilo nuevo con el color	Estilo berria kolore honekin
+Estilo propio	Estilo propioa
+Insertar escala de tiempo	Txertatu denbora-lerroa
+La tabla dinámica no tiene ningún campo que solo tenga fechas	Taula dinamikoak ez du data soilik duen eremurik
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument-ek ez du datu-zatitzailerik ez denbora-lerrorik: iragazkia gordetzen da, haren botoiak ez
+Trimestres	Hiruhilekoak
+Años	Urteak
+Meses	Hilabeteak
+Días	Egunak
 Unidad de las cotas	Kota-lerroen unitatea
 la escala son dos números enteros, como 1 : 100	eskala bi zenbaki oso dira, 1 : 100 adibidez
+menú::Hoja	Orria
+menú::Columnas	Zutabeak
+menú::Conector	Konektorea
+Agrupar y esquema	Taldekatu eta eskema
+Asistente de funciones…	Funtzioen morroia…
+Aumentar la sangría	Handitu koska
+Autosuma	Batura automatikoa
+Conector con flecha	Geziadun konektorea
+Diseño de esta página	Orri honen diseinua
+Formato de página…	Orriaren formatua…
+Girar y voltear	Biratu edo irauli
+Grupo	Taldea
+Gráfico	Diagrama
+Lista de varios niveles y otros estilos	Maila anitzeko zerrenda eta beste estilo batzuk
+Listas	Zerrendak
+Línea de cota	Kota-lerroa
+Marca de agua…	Ur-marka…
+Mostrar u ocultar	Erakutsi edo ezkutatu
+Propiedades de celda	Gelaxkaren propietateak
+Reducir la sangría	Txikitu koska
+Rellenar celdas	Bete gelaxkak
+Seleccionar	Hautatu
+Series con opciones…	Serieak aukerekin…
+Tipo de conector	Konektore mota
+Insertar tabla	Txertatu taula
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formula bere gelaxkaren mende dago (erreferentzia zirkularra) eta ezin da kalkulatu
+Datos del gráfico	Grafikoaren datuak
+Los datos del gráfico están en la hoja «{}»	Grafikoaren datuak «{}» orrian daude
+el gráfico copiado no se entiende	kopiatutako grafikoa ezin da irakurri

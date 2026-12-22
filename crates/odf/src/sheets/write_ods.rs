@@ -294,6 +294,7 @@ struct WriteState<'a> {
     filter: Option<(u32, u32)>,
     /// Columns with their own style: (start, end excluded).
     styled_cols: Vec<(u32, u32)>,
+    groups: super::outline::Groups,
 }
 
 /// Rows written with the same text, one after another: they are left as one that repeats.
@@ -419,8 +420,8 @@ impl Xlsx {
         let mut areas: HashMap<usize, String> = HashMap::new();
         let mut titles: HashMap<usize, String> = HashMap::new();
         let mut locals: HashMap<usize, String> = HashMap::new();
-        // Each slicer has a name that only Excel wants.
-        let slicers = w.child("extLst").is_some_and(|x| x.find("slicerCaches").is_some());
+        // Each slicer and timeline has a name that only Excel wants.
+        let slicers = w.child("extLst").is_some_and(|x| x.find("slicerCaches").or(x.find("timelineCacheRefs")).is_some());
         for d in w.child("definedNames").iter().flat_map(|d| d.all_items("definedName")) {
             let (Some(n), f) = (d.attr("name"), d.text.trim()) else { continue };
             let local = d.num::<usize>("localSheetId").filter(|i| *i < self.sheets.len());
@@ -1064,6 +1065,14 @@ impl Xlsx {
                 t.push_str(&format!("<table:shapes>{shapes}</table:shapes>"));
             }
         }
+        let mut outline: Vec<super::outline::Stretch> = w
+            .child("cols")
+            .iter()
+            .flat_map(|c| c.all_items("col"))
+            .filter_map(|c| Some((c.num::<u32>("min")?.checked_sub(1)?, c.num::<u32>("max")?.min(MAX_COLS), c.num::<u32>("outlineLevel").filter(|n| *n > 0)?, matches!(c.attr("hidden"), Some("1" | "true")))))
+            .collect();
+        outline.light_sort_by_key(|c| c.0);
+        let mut groups = super::outline::Groups::new(&outline);
         // Columns, with the column header if it is a print-titles range.
         let mut col = 0;
         let def = default_width_pt;
@@ -1084,6 +1093,7 @@ impl Xlsx {
         }
         // Split at the print-titles range and at the page breaks.
         let mut points: Vec<u32> = title_cols.map(|(a, z)| vec![a, z + 1]).unwrap_or_default();
+        points.extend(groups.edges());
         points.extend(d.breaks.1.iter().flat_map(|k| [*k, k + 1]));
         if !points.is_empty() {
             let mut v = vec![];
@@ -1100,6 +1110,17 @@ impl Xlsx {
         }
         for (a, z, w, o, s) in pieces {
             let e = self.col_style(w, d.breaks.1.contains(&a));
+            let titles = title_cols.is_some_and(|tc| tc.0 < a && a <= tc.1);
+            if groups.changes(a) {
+                // The header goes inside the groups.
+                if titles {
+                    t.push_str("</table:table-header-columns>");
+                }
+                groups.reach(a, "column", &mut t);
+                if titles {
+                    t.push_str("<table:table-header-columns>");
+                }
+            }
             if title_cols.is_some_and(|tc| tc.0 == a) {
                 t.push_str("<table:table-header-columns>");
             }
@@ -1116,6 +1137,7 @@ impl Xlsx {
                 t.push_str("</table:table-header-columns>");
             }
         }
+        groups.reach(u32::MAX, "column", &mut t);
         // Rows.
         let mut merge_order: Vec<usize> = (0..d.merged.len()).collect();
         merge_order.light_sort_by_key(|i| d.merged[*i].0);
@@ -1133,6 +1155,7 @@ impl Xlsx {
             titles_open: false,
             filter: filter.as_ref().map(|f| (f.1 .0, f.1 .2)),
             styled_cols: vec![],
+            groups: super::outline::Groups::of_rows(&b[begin..end]),
         };
         let styled_cols: Vec<(u32, u32, usize)> =
             w.child("cols").iter().flat_map(|c| c.all_items("col")).filter_map(|c| Some((c.num::<u32>("min")?.checked_sub(1)?, c.num::<u32>("max")?, c.num::<usize>("style").filter(|s| *s > 0)?))).collect();
@@ -1161,6 +1184,7 @@ impl Xlsx {
         if e.titles_open {
             t.push_str("</table:table-header-rows>");
         }
+        e.groups.reach(u32::MAX, "row", &mut t);
         if !locals.is_empty() {
             t.push_str(&format!("<table:named-expressions>{locals}</table:named-expressions>"));
         }
@@ -1418,7 +1442,7 @@ impl Xlsx {
     /// How far everything over the cells stays as it is in row `f`, up to `until`.
     fn same_until(e: &WriteState, f: u32, until: u32) -> u32 {
         let d = e.d;
-        let mut end = until;
+        let mut end = until.min(e.groups.next_edge(f));
         if let Some(i) = e.merge_order.get(e.next_merge) {
             end = end.min(d.merged[*i].0);
         }
@@ -1474,6 +1498,16 @@ impl Xlsx {
     fn row(&mut self, t: &mut String, e: &mut WriteState, f: u32, rep: u32, style: Option<&str>, hidden: bool, cells: &mut [C]) {
         Self::activate_ranges(e, f);
         let d = e.d;
+        if e.groups.changes(f) {
+            // The header goes inside the groups.
+            if e.titles_open {
+                t.push_str("</table:table-header-rows>");
+            }
+            e.groups.reach(f, "row", t);
+            if e.titles_open {
+                t.push_str("<table:table-header-rows>");
+            }
+        }
         if let Some((a, _)) = d.titles {
             if a == f && !e.titles_open {
                 t.push_str("<table:table-header-rows>");
@@ -2064,6 +2098,10 @@ impl Xlsx {
                     None => ((x, y), (w, h), end),
                 };
                 let (content, kind) = if let Some(g) = a.find("graphicFrame") {
+                    // The buttons of a slicer: whoever saves says that they are lost.
+                    if g.find("slicer").is_some() {
+                        continue;
+                    }
                     let chart = g.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external);
                     let part = chart.and_then(|r| q.xml(&r.target).ok());
                     let object = part.filter(|_| self.charts.len() < crate::chart::MAX_CHARTS).and_then(|p| crate::chart::from_ooxml(&p, &self.theme, crate::chart::Data::Sheets(sheet), (w, h)));
@@ -2421,7 +2459,7 @@ fn row_heights(data: &[u8], default: f64) -> RowHeights {
         }
     }
 }
-fn skip_ooxml(l: &mut Reader<&[u8]>) -> Result<(), ooxml::Error> {
+pub(super) fn skip_ooxml(l: &mut Reader<&[u8]>) -> Result<(), ooxml::Error> {
     let mut p = 1;
     while p > 0 {
         match l.next()? {

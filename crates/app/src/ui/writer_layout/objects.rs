@@ -81,6 +81,10 @@ impl App {
     pub(in crate::ui) fn selected_object_id(&self) -> Option<u32> {
         self.writer_layout.object.as_ref().filter(|s| s.tab == self.layout_tab()).map(|s| s.ov.id)
     }
+    /// Its box on the page, in points.
+    pub(in crate::ui) fn chosen_box(&mut self) -> Option<Rect> {
+        self.refreshed_selection().map(|o| o.bbox)
+    }
     pub(in crate::ui) fn object_selected(&self) -> bool {
         self.writer_layout.object.as_ref().is_some_and(|o| o.tab == self.layout_tab())
     }

@@ -60,12 +60,19 @@ pub(super) mod units;
 mod beside;
 mod fontwork;
 mod transform;
-use objects::{obj, OpO};
+use objects::obj;
 pub(super) use stroke::LIBRARY as SHAPE_LIBRARY;
 pub(super) use stroke::{drawing_file_menu, Drawing, OpD};
 pub(super) use more::Mode;
 pub(super) use master::OpP;
 pub(super) use extra::OpX;
+pub(super) use objects::OpO;
+pub(super) use curve_edit::CurveCmd;
+pub(super) use deck::DeckCmd;
+pub(super) use place_shape::TEXT_BOX;
+pub(super) use stroke::draw_shapes::frame as gallery_frame;
+pub(super) use stroke::draw_snap::SnapCmd;
+pub(super) use stroke::{view_items, DrawCmd};
 
 /// Commands specific to presentations.
 #[derive(Clone, Copy, PartialEq, Debug)]

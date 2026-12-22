@@ -1,48 +1,18 @@
-//! The menus without the mouse, as in LibreOffice: F10 opens the first menu of the top bar,
-//! Alt and a letter opens the one with that letter (Alt+A Archivo, Alt+H Herramientas,
-//! Alt+V Ver, Alt+D Datos, Alt+U Ayuda), Left and Right go to the neighbouring menu, and a
-//! letter inside a menu goes to the next entry that starts with it (straight to it when only
-//! one does).
-use ooxml::light_sort::LightSort as _;
+//! The menus without the mouse, as in LibreOffice: F10 opens the first menu of the bar, Alt and
+//! a letter opens the one with that letter (Alt+A Archivo, Alt+E Editar…: they are in
+//! `menus::table`), Left and Right go to the neighbouring menu or into and out of the one inside
+//! an entry, and a letter inside a menu goes to the next entry that starts with it (straight to
+//! it when only one does).
 use super::*;
 use crate::ui::bar::List;
+use crate::ui::menus::Go;
 
-/// The menus of the top bar, and the letter that opens each with Alt in each interface
-/// language (in the order of `Lang::ALL`: es en fr de it pt pt-BR ca gl eu nl pl), as LibreOffice has them.
-fn bar_shortcut(a: Action) -> Option<[char; 12]> {
-    Some(match a {
-        Action::FileMenu => ['a', 'f', 'f', 'd', 'f', 'f', 'a', 'f', 'f', 'f', 'b', 'p'],
-        Action::Spell(spelling::Oo::Tools) => ['h', 't', 'o', 'x', 'r', 't', 't', 'n', 'r', 't', 'x', 'n'],
-        Action::WriterLayout(writer_layout::Am::ViewMenu) | Action::Shared(shared::Cmd::ViewMenu) => ['v', 'v', 'a', 'a', 'v', 'v', 'x', 'v', 'v', 'i', 'l', 'w'],
-        Action::Dialog(dialog::Act::DataMenu) => ['d', 'd', 's', 'n', 'd', 'd', 'd', 'd', 'd', 'd', 'g', 'd'],
-        Action::Help(help::Ay::Menu) => ['u', 'h', 'e', 'h', 'u', 'd', 'u', 'a', 'a', 'l', 'h', 'c'],
-        _ => return None,
-    })
-}
 /// What a menu entry starts with, without the check mark and the spaces before it.
 fn initial(s: &str) -> Option<char> {
     crate::lang::tr(s).trim_start_matches(['✓', ' ']).chars().next().map(|c| c.to_lowercase().next().unwrap_or(c))
 }
 
 impl App {
-    /// The menus of the top bar as painted last, from left to right.
-    fn bar_menus(&self) -> Vec<(Rect, Action)> {
-        let mut v: Vec<(Rect, Action)> = self.areas.iter().filter(|z| bar_shortcut(z.1).is_some() && z.0[1] < TAB_HEIGHT + BAR_HEIGHT).copied().collect();
-        v.light_sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
-        v.dedup_by(|a, b| a.1 == b.1);
-        v
-    }
-    /// Opens a menu of the top bar with its first entry chosen.
-    fn open_from_bar(&mut self, a: Action) -> Option<WindowCommand> {
-        self.menu = None;
-        let r = self.make(a);
-        if let Some(m) = &mut self.menu {
-            if let List::Options(v) = &m.what {
-                m.which = v.iter().position(|o| o.order.is_some());
-            }
-        }
-        r
-    }
     /// Keys for the menus; `None` when they are not for them.
     pub(in crate::ui) fn bar_key(&mut self, k: Key, m: Mods) -> Option<Option<WindowCommand>> {
         let Some(menu) = &self.menu else {
@@ -51,43 +21,61 @@ impl App {
             if busy || self.herr.special_chars.is_some() || self.equation.is_some() || self.data.opened() || self.show.is_some() {
                 return None;
             }
-            let a = match k {
-                Key::F10 if !m.ctrl && !m.alt => self.bar_menus().first()?.1,
-                Key::Char(c) if m.alt && !m.ctrl => {
-                    let k = crate::lang::lang() as usize;
-                    self.bar_menus().into_iter().find(|z| bar_shortcut(z.1).is_some_and(|l| l[k] == c.to_lowercase().next().unwrap_or(c)))?.1
-                }
+            let i = match k {
+                Key::F10 if !m.ctrl && !m.alt => 0,
+                Key::Char(c) if m.alt && !m.ctrl => self.menus_letter(c.to_lowercase().next().unwrap_or(c))?,
                 _ => return None,
             };
-            return Some(self.open_from_bar(a));
+            // Without bars there is no menu to see.
+            return if self.is_full() { None } else { Some(self.open_top(i)) };
         };
         let List::Options(v) = &menu.what else { return None };
         match k {
-            Key::Left | Key::Right | Key::F10 => {
-                let bar = self.bar_menus();
-                // The menu open is one of the bar's if it hangs from one of its buttons.
-                let i = bar.iter().position(|z| (z.0[0] - menu.x).abs() < 1. && (z.0[1] + z.0[3] + 1. - menu.y).abs() < 1.);
-                if k == Key::F10 {
-                    self.menu = None;
-                    return Some(None);
+            Key::F10 => {
+                self.menu = None;
+                Some(None)
+            }
+            // Out of the menu inside another.
+            Key::Left if menu.up.is_some() => {
+                self.menu = self.menu.take().and_then(|m| m.up).map(|u| *u);
+                Some(None)
+            }
+            Key::Right if menu.which.and_then(|i| v[i].order).is_some_and(|a| crate::ui::menus::opens_menu(a) || a == Action::TableMenu) => {
+                let a = menu.which.and_then(|i| v[i].order)?;
+                let from = self.menu.take();
+                let r = self.menu_choice(from, a);
+                self.first_entry();
+                Some(r)
+            }
+            Key::Left | Key::Right => {
+                let n = self.menus_count();
+                // The one of the bar that is open; the «»» counts as the first that it hides.
+                let mut i = None;
+                let mut menu = self.menu.as_ref();
+                while let Some(m) = menu {
+                    if let Some(Go::Top(k)) = m.top {
+                        i = Some(k);
+                        break;
+                    }
+                    menu = m.up.as_deref();
                 }
                 let i = i?;
-                let n = bar.len();
-                let j = if k == Key::Right { (i + 1) % n } else { (i + n - 1) % n };
-                Some(self.open_from_bar(bar[j].1))
+                Some(self.open_top(if k == Key::Right { (i + 1) % n } else { (i + n - 1) % n }))
             }
             Key::Char(c) if !m.ctrl && !m.alt => {
                 let c = c.to_lowercase().next().unwrap_or(c);
                 let n = v.len();
                 let from = menu.which.map_or(0, |i| i + 1);
-                let every: Vec<usize> = (0..n).map(|d| (from + d) % n).filter(|i| v[*i].order.is_some() && initial(&v[*i].text) == Some(c)).collect();
+                let every: Vec<usize> = (0..n).map(|d| (from + d) % n).filter(|i| v[*i].order.is_some() && !v[*i].off && initial(&v[*i].text) == Some(c)).collect();
                 match every[..] {
                     [] => {}
                     // Lists of styles and fonts only move: a letter must not apply one.
                     [i] if !bar::is_document_cmd(v[i].order) => {
-                        let a = v[i].order;
-                        self.menu = None;
-                        return Some(a.and_then(|a| self.make(a)));
+                        let a = v[i].order?;
+                        let from = self.menu.take();
+                        let r = self.menu_choice(from, a);
+                        self.first_entry();
+                        return Some(r);
                     }
                     [i, ..] => {
                         if let Some(m) = &mut self.menu {
@@ -113,45 +101,55 @@ mod tests {
         Some(v[m.which?].text.clone())
     }
 
+    fn press(b: &mut Bench, k: Key) {
+        let t = if let Key::Char(c) = k { Some(c.to_string()) } else { None };
+        b.app.key(k, Mods::default(), t.as_deref());
+        b.paint();
+    }
+
     #[test]
     fn menus_with_keyboard() {
         let mut b = Bench::new();
         b.action(Action::NewDocument);
         let alt = Mods { alt: true, ..Default::default() };
         // F10: the first menu, its first entry.
-        b.app.key(Key::F10, Mods::default(), None);
-        b.paint();
-        assert_eq!(selected(&b).as_deref(), Some("Nuevo libro"));
-        // Right: Herramientas, then Ver, and round to Archivo from the end.
-        b.app.key(Key::Right, Mods::default(), None);
-        b.paint();
-        assert!(selected(&b).is_some_and(|s| s.contains("Ortografía")), "{:?}", selected(&b));
-        b.app.key(Key::Left, Mods::default(), None);
-        b.paint();
-        assert_eq!(selected(&b).as_deref(), Some("Nuevo libro"));
-        b.app.key(Key::Left, Mods::default(), None);
-        b.paint();
-        assert!(b.app.menu.is_some(), "the last menu of the bar");
-        b.app.key(Key::Esc, Mods::default(), None);
+        press(&mut b, Key::F10);
+        let first = selected(&b).unwrap();
+        assert!(first.starts_with("Nuevo"), "{first}");
+        // Right: Editar; Left twice: Ayuda, going round.
+        press(&mut b, Key::Right);
+        assert_eq!(b.app.menu.as_ref().and_then(|m| m.top), Some(Go::Top(1)));
+        press(&mut b, Key::Left);
+        assert_eq!(selected(&b), Some(first));
+        press(&mut b, Key::Left);
+        assert_eq!(b.app.menu.as_ref().and_then(|m| m.top), Some(Go::Top(b.app.menus_count() - 1)));
+        press(&mut b, Key::Esc);
         assert!(b.app.menu.is_none());
-        // Alt+A, and a letter: «Nuevo …» has several, so it moves; «Propiedades…» is alone.
+        // Alt+A, and a letter: «Guardar…» has several, so it moves.
         b.app.key(Key::Char('a'), alt, Some("a"));
         b.paint();
-        assert_eq!(selected(&b).as_deref(), Some("Nuevo libro"));
-        b.app.key(Key::Char('n'), Mods::default(), Some("n"));
-        assert_eq!(selected(&b).as_deref(), Some("Nuevo desde plantilla…"));
-        b.app.key(Key::Char('g'), Mods::default(), Some("g"));
-        b.app.key(Key::Char('g'), Mods::default(), Some("g"));
+        press(&mut b, Key::Char('g'));
+        assert_eq!(selected(&b).as_deref(), Some("Guardar"));
+        press(&mut b, Key::Char('g'));
         assert_eq!(selected(&b).as_deref(), Some("Guardar como…"));
-        b.app.key(Key::Esc, Mods::default(), None);
-        // Alt+H: Herramientas; «Preferencias…» is the only one with P, so it opens.
+        press(&mut b, Key::Esc);
+        // Alt+H: Herramientas. «Idioma» is a menu: into it and out of it, one at a time.
         b.app.key(Key::Char('h'), alt, Some("h"));
         b.paint();
         assert!(selected(&b).is_some_and(|s| s.contains("Ortografía")));
-        b.app.key(Key::Char('p'), Mods::default(), Some("p"));
+        while selected(&b).as_deref() != Some("Idioma") {
+            press(&mut b, Key::Down);
+        }
+        for (into, out) in [(Key::Right, Key::Left), (Key::Enter, Key::Esc)] {
+            press(&mut b, into);
+            assert!(selected(&b).is_some_and(|s| s.contains("Idioma del documento")), "{:?}", selected(&b));
+            press(&mut b, out);
+            assert_eq!(selected(&b).as_deref(), Some("Idioma"));
+        }
+        // «Preferencias…» is the only one with P, so it opens.
+        press(&mut b, Key::Char('p'));
         assert!(b.app.menu.is_none() && b.app.common.dialog.is_some(), "Preferencias… opened");
         // With a dialog open, Alt+A is not for the menus.
-        b.paint();
         assert_eq!(b.app.bar_key(Key::Char('a'), alt), None);
     }
 }

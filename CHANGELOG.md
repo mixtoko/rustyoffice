@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
 - Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
@@ -23,7 +24,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
 
 ### In every app
+- Everything the programs can put in a document, saved in each of their formats, is now checked as strictly as other programs read it, and opened with LibreOffice.
+- `--convert` says what the new format could not keep.
+- A menu bar with File, Edit, View, Insert, Format, Tools and Help, and the menus of each app, in the order of LibreOffice and with their shortcuts. It takes the place of the buttons that opened menus; Save, Slide Show, Open and the theme stay at its right while there is room, and nothing is lost in a narrow window. On macOS the bar at the top of the screen has the same menus.
 - Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without losing quality or growing. The pictures of other people's documents are still drawn as Word and LibreOffice do.
+- Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without compressing it again (except progressive JPEG and a few odd sizes). The pictures of other people's documents are still drawn as Word and LibreOffice do.
+- A copied chart pastes as a chart, with its data, in RustyWriter, RustyCalc, RustyImpress and RustyDraw; other programs get a picture as before. In its own workbook it goes on reading the same cells; in another one its data goes to a new sheet.
 - A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
 - In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
 - Buttons that only show a sign (close a tab, zoom, new sheet, tab stops of the ruler, name box) say what they do under the mouse.
@@ -37,12 +43,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- IFERROR, SUMIFS, COUNTIFS and others of an XLS are saved with the name that other programs know.
+- Grouped rows and columns are kept in ODS, folded or not, both on opening and on saving.
 - The last items of a long list can be reached when choosing the ones a pivot table shows.
 - A CSV is worked on like any other sheet: rows and columns inserted, removed, moved or sorted keep the letters each field had
   in the file, dates and amounts are written as they are shown, and lines stay as wide as each other. What a CSV cannot
   hold is said once, before saving, with the choice of an Excel or ODS file.
 - Inserting a row in a CSV of 200,000 rows takes 15 ms instead of 4 seconds, and lists of more than a million cells can be sorted.
 - Amounts with a plus in a CSV (`+1.250,00`), as many banks write them, are numbers.
+- Timelines of pivot tables (Data > Timeline): years, quarters, months or days, chosen with a click, by dragging or with
+  Shift. They are read from and saved to XLSX; an ODS file keeps the filter, not its buttons.
+- Slicers with a style of the workbook are drawn with it, and Slicer Settings makes new ones from a colour.
+- Bars and areas start where the axes cross when that is the end of the scale, as in Excel and LibreOffice.
+- Hours worked out with `MOD(end-start,1)` are shown as hours, and their total counts past 24 (`37:00`).
+- A formula that depends on its own cell says so, and notices with no room beside the menus are shown whole over the page.
+- Small amounts of a CSV whose large ones have their thousands grouped have the same format, so what is added up from them does too.
 - The help of the functions and their arguments is also in Galician, Basque, Dutch and Polish.
 - Equal rows, one after another, keep their cells once: an ODS that repeats a row a million times (a column filled down to
   the end) takes a twentieth of the memory and opens ten times faster, and is saved as short as it was.
@@ -61,6 +76,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
+- An EPUB with text in another font opens in other programs.
+- A DOCX that a version before 0.4.4 left so that other programs do not open it is said on opening it: saving it repairs it.
+- A paragraph that takes off the list of its style has no number, nor its indent, when it is saved as ODT or RTF.
+- Small capitals of an ODT are seen in LibreOffice.
+- The numbers that paragraphs take from their styles (clauses of a contract, numbered headings) are seen in LibreOffice when a DOCX is saved as ODT.
 - Pictures, tables and charts put in a table cell fit in it, and the page numbers of an index end where the text of its section does.
 - F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
 - The header and footer dialogs have three zones of several lines, with fields, keep the letters there were and can reach

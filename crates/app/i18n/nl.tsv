@@ -3525,7 +3525,6 @@ Trama	Arcering
 Invertir el orden	Volgorde omkeren
 Ver de cerca lo elegido	Inzoomen op selectie
 Imagen JPG	JPG-afbeelding
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument heeft geen slicers: het filter wordt opgeslagen, de knoppen niet
 Segmentación de datos…	Slicer…
 Tipo de gráfico dinámico	Type draaidiagram
 Ese tipo de gráfico no vale para una tabla dinámica	Dat diagramtype is niet geschikt voor een draaitabel
@@ -3743,5 +3742,46 @@ En toda la tabla	In de hele tabel
 Las citas siguen como estaban: el estilo «{}» no se puede actualizar	De citaten blijven zoals ze waren: de stijl ‘{}’ kan niet worden bijgewerkt
 Debajo	Eronder
 Encima	Erboven
+Escala de tiempo…	Tijdlijn…
+Ajustes de la escala de tiempo	Tijdlijninstellingen
+Campos con fechas para filtrar por periodos	Datumvelden om op periode te filteren
+Estilo nuevo con el color	Nieuwe stijl met de kleur
+Estilo propio	Eigen stijl
+Insertar escala de tiempo	Tijdlijn invoegen
+La tabla dinámica no tiene ningún campo que solo tenga fechas	De draaitabel heeft geen veld met alleen datums
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument heeft geen slicers of tijdlijnen: het filter wordt opgeslagen, de knoppen niet
+Trimestres	Kwartalen
+Años	Jaren
+Meses	Maanden
+Días	Dagen
 Unidad de las cotas	Eenheid van maatlijnen
 la escala son dos números enteros, como 1 : 100	de schaal bestaat uit twee gehele getallen, zoals 1 : 100
+menú::Hoja	Blad
+menú::Columnas	Kolommen
+menú::Conector	Verbinding
+Agrupar y esquema	Groeperen en overzicht
+Asistente de funciones…	Functie-assistent…
+Aumentar la sangría	Inspringing vergroten
+Autosuma	AutoSom
+Conector con flecha	Verbinding met pijl
+Diseño de esta página	Indeling van deze pagina
+Formato de página…	Pagina-opmaak…
+Girar y voltear	Draaien of spiegelen
+Grupo	Groep
+Gráfico	Diagram
+Lista de varios niveles y otros estilos	Lijst met meerdere niveaus en andere stijlen
+Listas	Lijsten
+Línea de cota	Maatlijn
+Marca de agua…	Watermerk…
+Mostrar u ocultar	Tonen of verbergen
+Propiedades de celda	Celeigenschappen
+Reducir la sangría	Inspringing verkleinen
+Rellenar celdas	Cellen vullen
+Seleccionar	Selecteren
+Series con opciones…	Reeksen met opties…
+Tipo de conector	Type verbinding
+Insertar tabla	Tabel invoegen
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	De formule hangt af van haar eigen cel (kringverwijzing) en kan niet worden berekend
+Datos del gráfico	Grafiekgegevens
+Los datos del gráfico están en la hoja «{}»	De gegevens van de grafiek staan op het blad ‘{}’
+el gráfico copiado no se entiende	de gekopieerde grafiek kan niet worden gelezen

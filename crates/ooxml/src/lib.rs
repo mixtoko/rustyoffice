@@ -297,6 +297,14 @@ impl Package {
         Some((crc as u64) << 32 | (len & 0xFFFF_FFFF))
     }
 
+    /// Its first bytes, without reading the rest.
+    pub fn head(&mut self, n: &str, len: u64) -> Result<Vec<u8>, Error> {
+        self.with_part(n, |r| {
+            let mut v = Vec::new();
+            r.take(len).read_to_end(&mut v).map_err(Error::from_io)?;
+            Ok(v)
+        })
+    }
     pub fn part(&mut self, n: &str) -> Result<Vec<u8>, Error> {
         self.with_part(n, |r| {
             let mut v = Vec::new();

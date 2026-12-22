@@ -900,8 +900,8 @@ impl Context {
         let object = flags & 0x10 != 0;
         if f.kind == 75 || object {
             f.image = p.image;
-            if object && warn && p.image.is_none() {
-                warning(&mut self.warnings, "los objetos incrustados (OLE) no se ven");
+            if object && warn {
+                warning(&mut self.warnings, if p.image.is_none() { "los objetos incrustados (OLE) no se ven" } else { "los objetos incrustados se convierten en imágenes" });
             }
         }
         letters(f);

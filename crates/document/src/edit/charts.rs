@@ -1,7 +1,7 @@
 //! Charts: new ones, and changing those there are. Each change goes to a new part and the drawing
 //! points to it, so undoing it is undoing the paragraph.
 use super::*;
-use ooxml::chart::{parts, Chart};
+use ooxml::chart::{carry, parts, Chart};
 use std::collections::HashSet;
 
 const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
@@ -39,9 +39,14 @@ impl Editor {
     fn put_chart(&mut self, from: &str, old: Option<&str>, g: &Chart, book: Option<Vec<u8>>) -> R<String> {
         self.q.refresh();
         let theme = self.theme();
+        self.place_chart(from, old, |q, dir, free| parts::put(q, dir, old, g, book, &theme, free))
+    }
+    #[allow(clippy::type_complexity)]
+    fn place_chart(&mut self, from: &str, old: Option<&str>, put: impl FnOnce(&mut Package, &str, &mut dyn FnMut(&Package, &str, &str, &str) -> String) -> Result<parts::Placed, ooxml::Error>) -> R<String> {
+        self.q.refresh();
         let dir = self.part.rsplit_once('/').map_or("word", |d| d.0).to_string();
         let mut free = |q: &Package, dir: &str, base: &str, ext: &str| (1..).map(|n| format!("{dir}/{base}{n}.{ext}")).find(|p| !q.exists(p)).unwrap_or_default();
-        let new = parts::put(&mut self.q, &dir, old, g, book, &theme, &mut free).map_err(err)?;
+        let new = put(&mut self.q, &dir, &mut free).map_err(err)?;
         for (p, t) in &new.types[1..] {
             ooxml::parts::add_type(&mut self.q, p, t).map_err(err)?;
         }
@@ -54,13 +59,40 @@ impl Editor {
     pub fn insert_chart(&mut self, sel: Selection, g: &Chart, book: Vec<u8>) -> R<Selection> {
         let from = self.part_of_id(sel.1.p).map_or_else(|| self.part.clone(), |i| self.others[i].name.clone());
         let rel = self.put_chart(&from, None, g, Some(book))?;
+        self.chart_in_line(sel, &rel, SIZE, None)
+    }
+    /// The same with one that came from somewhere else, at the size (in points) it had there if
+    /// it fits.
+    pub fn paste_chart(&mut self, sel: Selection, xml: &[u8], book: &[u8], size: (f32, f32), description: Option<&str>) -> R<Selection> {
+        self.q.refresh();
+        let theme = self.theme();
+        let (xml, _, book) = carry::received(xml, book, &theme).ok_or("el gráfico copiado no se entiende")?;
+        let from = self.part_of_id(sel.1.p).map_or_else(|| self.part.clone(), |i| self.others[i].name.clone());
+        let rel = self.place_chart(&from, None, |q, dir, free| parts::put_xml(q, dir, None, xml, Some(book), free))?;
+        self.chart_in_line(sel, &rel, size, description)
+    }
+    /// The chart of a drawing to take it somewhere else: its part and its workbook.
+    pub fn copy_chart(&mut self, id: u32) -> Option<(Vec<u8>, Vec<u8>)> {
+        let (g, book) = self.chart(id)?;
+        let part = self.chart_parts(id)?.1;
+        let xml = self.q.part(&part).ok()?;
+        match book {
+            Some(b) => Some((xml, b)),
+            None => {
+                let theme = self.theme();
+                carry::detached(Some(&xml), &g, &theme).ok()
+            }
+        }
+    }
+    fn chart_in_line(&mut self, sel: Selection, rel: &str, (w, h): (f32, f32), description: Option<&str>) -> R<Selection> {
         let max = self.text_width(sel.1.p).max(72.);
-        let k = (max / SIZE.0).min(1.);
-        let (cx, cy) = (objects::emu(SIZE.0 * k), objects::emu(SIZE.1 * k));
+        let k = (max / w.max(1.)).min(1.);
+        let (cx, cy) = (objects::emu(w.max(1.) * k), objects::emu(h.max(1.) * k));
         let n = self.max_docpr() + 1;
+        let descr = description.filter(|d| !d.is_empty()).map(|d| format!(" descr=\"{}\"", ooxml::tree::escape(d))).unwrap_or_default();
         self.insert_drawing(
             sel,
-            &format!("<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{n}\" name=\"Gráfico {n}\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/chart\">{}</a:graphicData></a:graphic></wp:inline></w:drawing>", parts::reference(&rel)),
+            &format!("<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{n}\" name=\"Gráfico {n}\"{descr}/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/chart\">{}</a:graphicData></a:graphic></wp:inline></w:drawing>", parts::reference(rel)),
         )
     }
     /// Leaves the chart as `g` says. Without a workbook, the one it had stays.

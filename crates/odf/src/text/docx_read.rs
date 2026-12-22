@@ -307,6 +307,9 @@ impl L<'_, '_> {
             let pp = e.child("w:pPr").map(para_props_of).unwrap_or_default();
             let list = e.path(&["w:pPr", "w:numPr"]).and_then(|n| {
                 let num = val(n, "w:numId")?;
+                if num == "0" {
+                    return Some((NO_LIST, 0));
+                }
                 let (l, _) = self.nums.get(num)?;
                 Some((*l, val(n, "w:ilvl").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0).min(8)))
             });
@@ -715,12 +718,12 @@ impl L<'_, '_> {
             r.pp = para_props_of(pr);
             if let Some(n) = pr.child("w:numPr") {
                 let level = val(n, "w:ilvl").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0).min(8);
-                if let Some(num) = val(n, "w:numId").filter(|n| *n != "0") {
-                    r.list = self.in_list(num, level);
-                }
-            } else if let Some((l, level)) = r.style.as_deref().and_then(|s| self.doc.style(s)).and_then(|s| s.list) {
-                // Numbering set by the style: it is left in the style.
-                let _ = (l, level);
+                r.list = match val(n, "w:numId") {
+                    Some("0") => Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true }),
+                    Some(num) => self.in_list(num, level),
+                    // The numbering set by the style is left in the style.
+                    None => None,
+                };
             }
             if let Some(m) = pr.child("w:rPr") {
                 r.pc = self.rp_of(m).1;

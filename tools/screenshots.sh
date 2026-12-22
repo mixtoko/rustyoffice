@@ -46,10 +46,10 @@ done
 # Double-click on the first equation opens the equation editor.
 cap "$DOC/report.docx" "$OUT/writer-equation.png" --component rustywriter "${SIZE[@]}" --scroll 1000 --script 'd:690,650'
 # Data > Conditional Formatting.
-cap "$DOC/budget.xlsx" "$OUT/calc-conditional.png" --component rustycalc "${SIZE[@]}" --script 'c:430,330|c:413,51|c:470,109'
+cap "$DOC/budget.xlsx" "$OUT/calc-conditional.png" --component rustycalc "${SIZE[@]}" --script 'c:430,330|n:Format|n:Conditional Formatting'
 # Data > Pivot Table on the Orders sheet: Channel as filter, Region in columns, Product in rows, Revenue summed.
 cap "$DOC/budget.xlsx" "$OUT/calc-pivot.png" --component rustycalc "${SIZE[@]}" --sheet 2 \
-  --script 'c:60,180|c:413,51|c:435,587|c:510,291|k:3|c:510,269|k:2|c:510,357|k:4|c:510,313|k:1'
+  --script 'c:60,180|n:Insert|n:Pivot Table|c:510,291|k:3|c:510,269|k:2|c:510,357|k:4|c:510,313|k:1'
 # Presenter console: start the show, go to slide 3, switch to the console (C).
 cap "$DOC/pitch.pptx" "$OUT/impress-presenter.png" --component rustyimpress "${SIZE[@]}" --script 'k:F5|k:Right|k:Right|k:c'
 

@@ -40,7 +40,7 @@ pub(crate) fn look_at<A: std::fmt::Debug>(w: f32, h: f32, paint: impl FnOnce() -
     let (areas, off) = paint();
     ON.set(false);
     let n = NOTES.with(|n| std::mem::take(&mut *n.borrow_mut()));
-    faults(&areas, [0.; 4], off, &n, w, h)
+    faults(&areas, [0.; 4], off, &n, 1, w, h)
 }
 fn note(f: impl FnOnce(&mut Notes)) {
     if ON.get() {
@@ -111,7 +111,7 @@ fn front<A>(areas: &[(Rect, A)], w: f32, h: f32) -> usize {
     areas.iter().rposition(|z| z.0[0] <= 0. && z.0[1] <= 0. && z.0[2] >= w && z.0[3] >= h).map_or(0, |i| i + 1)
 }
 /// What is wrong on screen: kind and detail.
-fn faults<A: std::fmt::Debug>(all: &[(Rect, A)], content: Rect, off: u32, n: &Notes, w: f32, h: f32) -> Vec<(&'static str, String)> {
+fn faults<A: std::fmt::Debug>(all: &[(Rect, A)], content: Rect, off: u32, n: &Notes, menus: usize, w: f32, h: f32) -> Vec<(&'static str, String)> {
     let mut v = vec![];
     let from = front(all, w, h);
     let window = [0., 0., w, h];
@@ -153,12 +153,14 @@ fn faults<A: std::fmt::Debug>(all: &[(Rect, A)], content: Rect, off: u32, n: &No
             }
         }
     }
-    // Not the ones inside another, such as a sheet of paper in a dialog.
-    let panel = (0..n.panels.len()).rev().find(|&i| !n.panels[..i].iter().any(|q| within(n.panels[i], *q, 0.))).map(|i| &n.panels[i]).filter(|_| from > 0);
+    // Not the ones inside another, such as a sheet of paper in a dialog. A menu inside another
+    // has that one still in view.
+    let whole = (0..n.panels.len()).rev().filter(|&i| !n.panels[..i].iter().any(|q| within(n.panels[i], *q, 0.)));
+    let panels: Vec<&Rect> = whole.take(menus.max(1)).map(|i| &n.panels[i]).filter(|_| from > 0).collect();
     for (i, t) in texts.iter().enumerate() {
         if !within(t.c, window, 1.) {
             v.push(("text outside the window", format!("{:?} {:?}", t.s, t.c)));
-        } else if let Some(p) = panel.filter(|p| !within(t.c, **p, 1.)) {
+        } else if let Some(p) = panels.first().filter(|_| !panels.iter().any(|p| within(t.c, **p, 1.))) {
             v.push(("text outside its dialog", format!("{:?} {:?} {p:?}", t.s, t.c)));
         }
         for u in &texts[i + 1..] {
@@ -279,7 +281,7 @@ impl Walk {
         let (w, h) = (self.size.0 as f32 / e, self.size.1 as f32 / e);
         let from = front(&self.app.areas, w, h);
         let panel = n.panels.iter().copied().max_by(|a, b| (a[2] * a[3]).total_cmp(&(b[2] * b[3])));
-        (faults(&self.app.areas, self.app.content, bar::half(self.app.theme().line, self.app.theme().muted), &n, w, h), n.texts.into_iter().filter(|t| t.seq >= from).map(|t| t.s).collect(), panel)
+        (faults(&self.app.areas, self.app.content, bar::half(self.app.theme().line, self.app.theme().muted), &n, self.app.menu_levels.len(), w, h), n.texts.into_iter().filter(|t| t.seq >= from).map(|t| t.s).collect(), panel)
     }
     /// Saves what is in front, in `d`.
     fn shot(&self, d: &std::path::Path, name: &str, e: f32, panel: Option<Rect>) {
@@ -301,7 +303,7 @@ impl Walk {
             if v.contains(a) || ["Libreoffice", "Theme", "CloseMenu", "MenuOff", "Tab(", "Mail)", "Close"].iter().any(|x| s.starts_with(x) || s == format!("Shared({x}")) {
                 continue;
             }
-            let few = if s.contains("Choose") { 12 } else { 3 };
+            let few = if s.starts_with("Menus") { 99 } else if s.contains("Choose") { 12 } else { 3 };
             let k = seen.entry(s.chars().filter(|c| !c.is_ascii_digit()).collect()).or_default();
             *k += 1;
             if *k <= few {

@@ -72,6 +72,7 @@ mod paragraph_tools;
 pub use paragraph_tools::SortParagraphs;
 mod object_tools;
 mod mend;
+pub use mend::{damaged, DAMAGED};
 #[cfg(test)]
 mod mend_tests;
 pub use object_tools::Depth;
