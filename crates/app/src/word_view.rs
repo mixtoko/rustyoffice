@@ -284,6 +284,9 @@ impl WordView {
     }
     fn byte_at(&self, t: &PageText, x: f32, y: f32) -> usize {
         let d = t.along(x, y);
+        if t.shape.rtl {
+            return crate::word_view::edit::rtl_byte_at(t, d);
+        }
         if t.source.fixed {
             return (d > t.length() / 2.) as usize * t.shape.text.len().max(1);
         }

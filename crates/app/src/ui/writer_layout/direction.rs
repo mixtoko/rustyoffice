@@ -1,0 +1,15 @@
+//! Direction of paragraphs: left to right or right to left, as LibreOffice's buttons.
+use super::*;
+use document::edit::{ParaChange, ParaFormat};
+
+impl App {
+    pub(in super::super) fn paragraph_direction(&mut self, rtl: bool) {
+        let change = ParaFormat::Change(Box::new(ParaChange { rtl: Some(rtl), ..Default::default() }));
+        self.in_word(|v, f| v.edit(f, |e, s| e.paragraphs_with(s, &change)));
+    }
+}
+
+/// The two buttons of the bar, when the paragraph is about right-to-left text.
+pub(in super::super) fn buttons(rtl: Option<bool>) -> impl Iterator<Item = (&'static str, bool, Action)> {
+    rtl.into_iter().flat_map(|r| [("¶→", !r, Action::WriterLayout(Am::Direction(false))), ("←¶", r, Action::WriterLayout(Am::Direction(true)))])
+}

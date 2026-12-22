@@ -142,6 +142,9 @@ impl Engine<'_> {
             Align::Right => disp - total,
             _ => t.indent,
         };
+        // Right to left (`w:bidiVisual`): the first column on the right, and the start is the right.
+        let rtl = t.rows.first().is_some_and(|f| f.rtl);
+        let x = if rtl { disp - total - x } else { x };
         let mut rows: Vec<LaidRow> = vec![];
         // The rules between rows take their place: the widest above each row, and the last one below.
         let shown: Vec<&Row> = t.rows.iter().filter(|f| self.doc.show_changes || !f.deleted).collect();
@@ -196,6 +199,13 @@ impl Engine<'_> {
             }
             if !m.exact {
                 m.height = m.height.max(2.);
+            }
+            if f.rtl {
+                for c in &mut m.cells {
+                    c.x = total - c.x - c.w;
+                    c.borders.swap(1, 3);
+                    c.margin.swap(1, 3);
+                }
             }
             rows.push(m);
         }

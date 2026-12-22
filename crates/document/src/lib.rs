@@ -22,6 +22,8 @@ pub mod table_formula;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod rtl_tests;
+#[cfg(test)]
 mod layout_tests;
 #[cfg(test)]
 mod page_setup_tests;

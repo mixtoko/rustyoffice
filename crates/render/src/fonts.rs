@@ -723,7 +723,7 @@ impl Fonts {
                 continue;
             }
             if rtl {
-                glyphs[begin..].reverse();
+                reverse_clusters(&mut glyphs[begin..]);
             }
             for g in &mut glyphs[begin..] {
                 g.x += x;
@@ -732,7 +732,7 @@ impl Fonts {
         }
         if rtl_all {
             // Every run in logical order, each glyph too: all of it is turned at once.
-            glyphs.reverse();
+            reverse_clusters(&mut glyphs);
             for g in &mut glyphs {
                 g.x += x;
                 x += g.advance;
@@ -743,6 +743,21 @@ impl Fonts {
 
     pub fn width(&mut self, face: &Arc<Face>, text: &str) -> f32 {
         self.shape_text(face, text).width
+    }
+}
+
+/// Right-to-left order of glyphs shaped in logical order: the clusters are turned round, but
+/// the glyphs of each one (a letter and its marks) stay in order, so marks find their base.
+fn reverse_clusters(v: &mut [Glyph]) {
+    v.reverse();
+    let mut i = 0;
+    while i < v.len() {
+        let mut j = i + 1;
+        while j < v.len() && v[j].byte == v[i].byte {
+            j += 1;
+        }
+        v[i..j].reverse();
+        i = j;
     }
 }
 

@@ -786,6 +786,7 @@ impl App {
             paragraph: None,
             list: 0,
             can,
+            rtl: None,
         })
     }
     pub(super) fn content_menu(&mut self, x: f32, y: f32) {

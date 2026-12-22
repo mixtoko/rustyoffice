@@ -314,6 +314,9 @@ impl L<'_> {
                 }
                 "w:b" => c.bold = Some(active(x)),
                 "w:i" => c.italic = Some(active(x)),
+                "w:bCs" => c.bold_complex = Some(active(x)),
+                "w:iCs" => c.italic_complex = Some(active(x)),
+                "w:szCs" => c.size_complex = x.attr("w:val").and_then(|v| v.parse::<f32>().ok()).map(|v| (v / 2.).clamp(1., 1638.)),
                 "w:caps" => c.caps = Some(active(x)),
                 "w:smallCaps" => c.small_caps = Some(active(x)),
                 "w:strike" => c.strike = Some(active(x) as u8),
@@ -355,7 +358,10 @@ impl L<'_> {
                 "w:spacing" => c.char_spacing = x.attr("w:val").and_then(tw),
                 "w:kern" => c.kern = x.attr("w:val").and_then(|v| v.parse::<u32>().ok()).map(|v| v > 0),
                 "w:w" => c.scale = x.attr("w:val").and_then(|v| v.parse::<u16>().ok()).map(|v| v.clamp(1, 600)),
-                "w:lang" => c.lang = x.attr("w:val").map(String::from),
+                "w:lang" => {
+                    c.lang = x.attr("w:val").map(String::from);
+                    c.lang_complex = x.attr("w:bidi").map(String::from);
+                }
                 _ => {}
             }
         }
@@ -1130,6 +1136,7 @@ impl L<'_> {
             });
             r.indent = pr.child("w:tblInd").and_then(|i| i.attr("w:w")).and_then(tw).filter(|v| *v != 0.);
             r.background = pr.child("w:shd").and_then(|s| s.attr("w:fill")).filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
+            r.rtl = pr.child("w:bidiVisual").is_some_and(active);
             if let Some(m) = pr.child("w:tblCellMar") {
                 let v = |k: &str, k2: &str| m.child(k).or(m.child(k2)).and_then(|x| x.attr("w:w")).and_then(tw);
                 fill = Some([v("w:top", "w:top").unwrap_or(0.), v("w:bottom", "w:bottom").unwrap_or(0.), v("w:left", "w:start").unwrap_or(5.4), v("w:right", "w:end").unwrap_or(5.4)]);

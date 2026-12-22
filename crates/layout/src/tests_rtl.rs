@@ -101,3 +101,19 @@ fn latin_paragraphs_do_not_change() {
     assert_eq!(visual_words(&p[0]), ["one", "two", "three"]);
     assert!(p[0].texts.iter().all(|t| !t.shape.rtl));
 }
+
+#[test]
+fn rtl_tables_start_on_the_right() {
+    let cell = |t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(para(t, true))], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, turn: 0, width: None };
+    let row = Row { cells: vec![cell("א"), cell("ב")], rtl: true, ..Default::default() };
+    let mut t = match document::Block::Table(Table { grid: vec![100., 100.], rows: vec![row], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false }) {
+        Block::Table(t) => t,
+        _ => unreachable!(),
+    };
+    t.rows[0].height = 20.;
+    let p = build(&doc(vec![Block::Table(t)]));
+    let x = |s: &str| p[0].texts.iter().find(|t| &*t.shape.text == s).unwrap().x;
+    // The first cell is on the right, against the right margin.
+    assert!(x("א") > x("ב") + 50., "{} {}", x("א"), x("ב"));
+    assert!(x("א") > 250.);
+}

@@ -55,12 +55,17 @@ pub struct PropC {
     pub lang: Option<String>,
     pub shape_outline: Option<bool>,
     pub shadow: Option<bool>,
+    /// Complex scripts (Arabic, Hebrew...): size, bold, italic and language of their own.
+    pub size_complex: Option<f32>,
+    pub bold_complex: Option<bool>,
+    pub italic_complex: Option<bool>,
+    pub lang_complex: Option<String>,
 }
 impl PropC {
     /// Overlays what `o` defines.
     pub fn over(&mut self, o: &PropC) {
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
-        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow);
+        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex);
     }
     pub fn empty(&self) -> bool {
         *self == PropC::default()
@@ -539,6 +544,8 @@ pub struct Table {
     pub columns: Vec<f32>,
     pub rows: Vec<Row>,
     pub background: Option<String>,
+    /// The first column on the right (`w:bidiVisual`, ODF `style:writing-mode="rl-tb"`).
+    pub rtl: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]

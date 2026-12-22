@@ -485,6 +485,15 @@ impl<'a> Reader<'a> {
         }
         c.shape_outline = a("style:text-outline").map(|v| v == "true");
         c.shadow = a("fo:text-shadow").map(|v| v != "none");
+        c.size_complex = a("style:font-size-complex").and_then(|s| size(s, base));
+        c.bold_complex = a("style:font-weight-complex").map(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600));
+        c.italic_complex = a("style:font-style-complex").map(|s| s == "italic" || s == "oblique");
+        if let Some(l) = a("style:language-complex").filter(|l| *l != "zxx" && *l != "none") {
+            c.lang_complex = Some(match a("style:country-complex").filter(|p| *p != "none") {
+                Some(p) => format!("{l}-{p}"),
+                None => l.to_string(),
+            });
+        }
         c
     }
 
@@ -1527,6 +1536,7 @@ impl<'a> Reader<'a> {
             };
             r.indent = p.attr("fo:margin-left").and_then(length).filter(|m| *m != 0.);
             r.background = p.attr("fo:background-color").and_then(hex);
+            r.rtl = p.attr("style:writing-mode").is_some_and(|w| w.starts_with("rl"));
         }
         let break_before = ts.and_then(|p| p.attr("fo:break-before")) == Some("page");
         let mut cols: Vec<(Option<f32>, Option<f32>)> = vec![];
