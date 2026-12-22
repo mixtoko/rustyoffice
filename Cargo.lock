@@ -2637,6 +2637,7 @@ dependencies = [
  "p256",
  "p384",
  "pbkdf2",
+ "pdf_import",
  "rc2",
  "rsa",
  "sha1",
