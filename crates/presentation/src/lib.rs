@@ -5,6 +5,7 @@ pub mod animation_pane;
 pub mod boolean;
 pub mod curve;
 pub mod edit;
+mod embedded;
 mod text_edit;
 mod hatch;
 pub mod fontwork;
@@ -20,6 +21,12 @@ pub use layers::LayerState;
 pub mod template;
 mod table;
 mod text;
+mod names;
+mod notes;
+mod notes_page;
+pub use notes_page::NotesPage;
+pub use notes::{NoteLine, NoteList, NoteLook, Notes};
+pub use names::TOKENS;
 pub mod transition;
 
 use render::figure::GradientStop;
@@ -45,7 +52,9 @@ pub struct Presentation {
     pub pages: Vec<Page>,
     /// Those that are not shown in the slideshow.
     pub hidden_items: Vec<bool>,
-    pub notes: Vec<String>,
+    pub notes: Vec<Notes>,
+    /// How the pages with notes are printed.
+    pub notes_page: NotesPage,
     pub comments: Vec<Arc<Vec<edit::Comment>>>,
     pub warnings: Vec<String>,
     /// How each slide comes in during the slideshow.
@@ -318,8 +327,11 @@ pub struct Cache {
     charts: Charts,
     default: Option<Node>,
     tables: Option<Node>,
+    own_fonts: embedded::Table,
     /// Some slide drawn says how many there are.
     counted: bool,
+    /// Some slide says the name of the file or its author.
+    named: bool,
 }
 /// Charts already read, by their part, with the colours of the theme they were read with.
 type Charts = HashMap<String, ([Color; 12], Arc<ooxml::chart::Chart>)>;
@@ -341,6 +353,9 @@ pub(crate) struct Engine<'a> {
     /// Slides there are, and whether some text said it.
     pub total: usize,
     pub counted: bool,
+    named: bool,
+    /// The slide being drawn, for the field with its title.
+    slide: Option<Arc<Part>>,
     /// Records where each shape and each run of text ends up.
     pub edit: bool,
     /// When typing: only that shape of the slide.
@@ -348,17 +363,19 @@ pub(crate) struct Engine<'a> {
     /// Fontwork whose text is being edited: drawn flat.
     flat: Option<u32>,
     layers: LayerState,
+    own_fonts: embedded::Table,
     /// Groups being edited from inside, the outer one first: the shapes recorded are the last one's.
     scope: Vec<u32>,
 }
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, edit, only: None, flat: None, layers: LayerState::default(), scope: vec![] }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![] }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
-        (c.parts, c.images, c.charts) = (self.parts, self.images, self.charts);
+        (c.parts, c.images, c.charts, c.own_fonts) = (self.parts, self.images, self.charts, self.own_fonts);
         c.counted |= self.counted;
+        c.named |= self.named;
         self.warnings
     }
 }
@@ -1127,6 +1144,10 @@ impl Reader {
     pub(crate) fn counts(&self) -> bool {
         self.cache.counted
     }
+    /// Whether some slide drawn says the name of the file or its author.
+    pub(crate) fn names(&self) -> bool {
+        self.cache.named
+    }
     /// Forgets a master, layout or theme read before, because it was edited.
     pub(crate) fn forget(&mut self, part: &str) {
         let k = part.trim_start_matches('/').to_ascii_lowercase();
@@ -1136,7 +1157,7 @@ impl Reader {
     pub fn new(q: &mut Package, x: &Node, rels: &Relationships) -> Reader {
         let mid = |k: &str, d: f32| x.child("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
         let tables = rels.values().find(|r| r.kind == "tableStyles").and_then(|r| q.xml(&r.target).ok());
-        let cache = Cache { default: x.child("defaultTextStyle").cloned(), tables, ..Default::default() };
+        let cache = Cache { default: x.child("defaultTextStyle").cloned(), tables, own_fonts: embedded::Table::new(x, rels), ..Default::default() };
         Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x), flat: None, scope: vec![], total: 0 }
     }
     /// The colours of a slide, as it names them.
@@ -1182,7 +1203,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     let (width, height) = (l.width, l.height);
     let mut m = Engine::with_cache(q, fonts, &mut l.cache, false);
     m.total = x.child("sldIdLst").map_or(0, |l| l.all_items("sldId").count());
-    let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], comments: vec![], warnings: vec![], transitions: vec![] };
+    let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
     let ids: Vec<String> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| s.rel("id")).filter_map(|i| rels.get(i)).map(|r| r.target.clone()).take(5000).collect();
     let mut repeats = ooxml::Repeats::default();
     for (i, d) in ids.iter().enumerate() {
@@ -1193,7 +1214,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
             m.warnings.insert(format!("la diapositiva {} está dañada", i + 1));
             r.pages.push(page_idx);
             r.hidden_items.push(false);
-            r.notes.push(String::new());
+            r.notes.push(Notes::from(""));
             r.comments.push(Default::default());
             r.transitions.push(Default::default());
             continue;
@@ -1210,17 +1231,16 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
         }
     }
     r.warnings = m.save(&mut l.cache).into_iter().collect();
+    if r.notes.iter().any(|n| !n.text.is_empty()) {
+        r.notes_page = notes_page::of_package(q);
+    }
     Ok(r)
 }
 
-/// Text of the speaker notes of a notes part.
-pub(crate) fn notes_text(n: &Node) -> String {
-    n.path(&["cSld", "spTree"]).into_iter().flat_map(|t| t.all_items("sp")).filter(|s| placeholder(s).is_some_and(|m| m.0 == "body")).filter_map(|s| s.child("txBody")).map(ooxml::chart::dml_text).collect::<Vec<_>>().join("\n").trim().into()
-}
-fn notes(m: &mut Engine, p: &Part) -> String {
-    let Some(d) = p.rels.values().find(|r| r.kind == "notesSlide").map(|r| r.target.clone()) else { return String::new() };
-    let Ok(n) = m.q.xml(&d) else { return String::new() };
-    notes_text(&n)
+fn notes(m: &mut Engine, p: &Part) -> Notes {
+    let Some(d) = p.rels.values().find(|r| r.kind == "notesSlide").map(|r| r.target.clone()) else { return Notes::from("") };
+    let Ok(n) = m.q.xml(&d) else { return Notes::from("") };
+    notes::read(&n, &mut || notes::theme_of(m.q, &d))
 }
 
 /// Whether it is a master, its layout, its master, its theme, and the colours it is drawn with.
@@ -1246,6 +1266,7 @@ fn surroundings(m: &mut Engine, p: &Arc<Part>) -> (bool, Option<Arc<Part>>, Opti
 fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Vec<ShapeView> {
     let (is_master, layout, master, theme, theme_color) = surroundings(m, p);
     let blank = theme_color.colors[1];
+    m.slide = Some(p.clone());
     let mut l = Slide { m, theme: theme_color, styles: theme, master: master.clone(), layout: layout.clone(), rels: p.rels.clone(), number, background: blank, shapes: vec![], last: None, look: Look::default(), cells: vec![] };
     let mut o = Batch::default();
     let bbox = [0., 0., page_idx.width, page_idx.height];

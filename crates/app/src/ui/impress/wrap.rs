@@ -54,6 +54,9 @@ pub(in crate::ui) fn row(text: &str, starts: &[usize], r: usize) -> (usize, usiz
 }
 /// Byte under the point (`x`, `y`) of a field drawn with rows.
 pub(in crate::ui) fn byte_at(f: &mut Fonts, text: &str, e: &bar::DrawnField, x: f32, y: f32) -> usize {
+    if let Some(r) = &e.rich {
+        return r.byte_at(x - e.bbox[0], y - e.y0);
+    }
     let r = (((y - e.y0) / e.step).floor().max(0.) as usize).min(e.wrap.len().saturating_sub(1));
     let (a, b) = row(text, &e.wrap, r);
     let s = f.shape_text(&e.face, &text[a..b]);
@@ -64,69 +67,6 @@ pub(in crate::ui) fn row_around(text: &str, starts: &[usize], a: usize) -> (usiz
     let r = row_of(starts, a);
     let (begin, end) = row(text, starts, r);
     (r, begin, end)
-}
-
-/// Rows of the last text wrapped, by a key of the text and its width.
-#[derive(Default)]
-pub(in crate::ui) struct Rows {
-    key: u64,
-    starts: Vec<usize>,
-}
-impl Rows {
-    /// Rows of `text`, wrapped again only when it or its width changed.
-    pub(in crate::ui) fn of(&mut self, f: &mut Fonts, face: &Arc<Face>, text: &str, w: f32, size: f32) -> Vec<usize> {
-        use std::hash::{Hash, Hasher};
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        (text, w.to_bits(), size.to_bits(), face.key).hash(&mut h);
-        let key = h.finish();
-        if key != self.key || self.starts.is_empty() {
-            (self.key, self.starts) = (key, wrap(f, face, text, w, size));
-        }
-        self.starts.clone()
-    }
-}
-
-impl App {
-    /// Rows of the speaker notes shown in the box `c`.
-    pub(in crate::ui) fn notes_rows(&mut self, text: &str, c: Rect, face: &Arc<Face>, size: f32) -> Vec<usize> {
-        let f = &mut self.fonts;
-        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Slides(v)) => v.extra.notes_rows.of(f, face, text, c[2], size),
-            _ => wrap(f, face, text, c[2], size),
-        }
-    }
-    /// An editable text in rows, with its selection and the cursor's row in sight.
-    #[allow(clippy::too_many_arguments)]
-    pub(in crate::ui) fn paint_wrapped_field(&mut self, o: &mut Vec<Command>, c: &TextField, bbox: Rect, face: &Arc<Face>, size: f32, color: u32, t: &Theme, starts: Vec<usize>) -> bar::DrawnField {
-        let [x, y, w, h] = bbox;
-        let step = face.height() * size;
-        let text = c.text.as_str();
-        let position = |f: &mut Fonts, i: usize| {
-            let r = row_of(&starts, i);
-            let (a, b) = row(text, &starts, r);
-            (r, f.shape_text(face, &text[a..b]).x_of(i.min(b) - a) * size)
-        };
-        let (lc, xc) = position(&mut self.fonts, c.cur);
-        let y0 = y + 1. - ((lc + 1) as f32 * step - h + 2.).max(0.);
-        let first = (((y - y0) / step).floor().max(0.) as usize).min(starts.len());
-        let last = ((((y + h - y0) / step).ceil().max(0.)) as usize + 1).min(starts.len());
-        o.push(Command::Clip { x: x - 1., y, w: w + 2., h });
-        let (sa, sb) = c.range();
-        for r in first..last {
-            let (a, b) = row(text, &starts, r);
-            let shape = self.fonts.shape_text(face, &text[a..b]);
-            let top = y0 + r as f32 * step;
-            if sa != sb && sa <= b && sb > a {
-                let p = if sa > a { shape.x_of(sa - a) * size } else { 0. };
-                let q = if sb < b { shape.x_of(sb - a) * size } else { shape.width * size + size * 0.3 };
-                o.push(Command::Overlay { x: x + p, y: top, w: (q - p).max(0.), h: step, color: t.accent, alpha: 0.3 });
-            }
-            o.push(Command::Text { x, y: top + (face.ascent + face.line_gap) * size, size, color, shape, rotation: 0. });
-        }
-        o.push(Command::Rect { x: x + xc, y: y0 + lc as f32 * step, w: 1.3, h: step, color });
-        o.push(Command::EndClip);
-        bar::DrawnField { bbox, dx: 0., y0, step, size, face: face.clone(), wrap: starts }
-    }
 }
 
 #[cfg(test)]

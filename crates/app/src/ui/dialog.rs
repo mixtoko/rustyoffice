@@ -466,14 +466,18 @@ impl App {
                 d.focus = i;
                 let rows = d.what.rows(&d);
                 let ops = rows.iter().flatten().find_map(|c| match c {
-                    Control::Dropdown { id, options, .. } if *id == i => Some(options.clone()),
+                    Control::Dropdown { id, options, selected, .. } if *id == i => Some((options.clone(), *selected)),
                     _ => None,
                 });
-                if let (Some(v), Some(c)) = (ops, d.bboxes.get(&i).copied()) {
+                if let (Some((v, now)), Some(c)) = (ops, d.bboxes.get(&i).copied()) {
                     let v = v.into_iter().enumerate().map(|(k, s)| op(s, "", Action::Dialog(Act::Choose(i, k as u16)))).collect();
                     self.dialog = Some(d);
                     let (x, y) = (c[0], c[1] + c[3] + 1.);
                     self.open_menu(x, y, v);
+                    // The keyboard starts on what is chosen now.
+                    if let Some(m) = &mut self.menu {
+                        m.which = Some(now);
+                    }
                     return;
                 }
             }

@@ -336,9 +336,58 @@ impl Dictionary {
         }
         let mut views = std::collections::HashSet::new();
         v.retain(|s| s != w && views.insert(s.clone()));
+        // The list is cut short: what sounds the same goes first, then the key beside. Hunspell
+        // tries the neighbouring keys first too.
+        let sound = sounds(w);
+        v.sort_by_cached_key(|s| if sounds(s) == sound { 0 } else if key_beside(w, s) { 1 } else { 2 });
         v.truncate(max);
         v
     }
+}
+
+/// A word as it roughly sounds: without accents, silent `h`, or the letters often mistaken for each
+/// other (b and v, g and j, c, s and z, ll and y). Only used to order suggestions.
+fn sounds(w: &str) -> String {
+    let v: Vec<char> = w.to_lowercase().chars().map(|c| match c {
+        'á' | 'à' | 'â' | 'ä' | 'ã' => 'a',
+        'é' | 'è' | 'ê' | 'ë' => 'e',
+        'í' | 'ì' | 'î' | 'ï' => 'i',
+        'ó' | 'ò' | 'ô' | 'ö' | 'õ' => 'o',
+        'ú' | 'ù' | 'û' | 'ü' => 'u',
+        c => c,
+    }).collect();
+    let mut o = String::with_capacity(w.len());
+    let mut i = 0;
+    while i < v.len() {
+        let soft = matches!(v.get(i + 1), Some('e' | 'i'));
+        match v[i] {
+            'h' => {}
+            'v' => o.push('b'),
+            'z' | 'ç' => o.push('s'),
+            'c' if soft => o.push('s'),
+            'g' if soft => o.push('j'),
+            'l' if v.get(i + 1) == Some(&'l') => {
+                o.push('y');
+                i += 1;
+            }
+            c => o.push(c),
+        }
+        i += 1;
+    }
+    o
+}
+/// One letter changed for the one on the key beside it.
+fn key_beside(a: &str, b: &str) -> bool {
+    const ROWS: [&str; 3] = ["qwertyuiop", "asdfghjklñ", "zxcvbnm"];
+    if a.chars().count() != b.chars().count() {
+        return false;
+    }
+    let mut other = a.chars().zip(b.chars()).filter(|(x, y)| x != y);
+    let (Some((x, y)), None) = (other.next(), other.next()) else { return false };
+    ROWS.iter().any(|r| {
+        let at = |c: char| r.chars().position(|k| c.to_lowercase().eq([k]));
+        at(x).zip(at(y)).is_some_and(|(i, j)| i.abs_diff(j) == 1)
+    })
 }
 
 fn dict_name(aff: &Path) -> String {

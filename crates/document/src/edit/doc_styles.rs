@@ -161,11 +161,11 @@ impl Editor {
         let Child::E(e) = &r.children[k] else { return Err("no existe ese estilo".into()) };
         Ok((i, r.id, k, e.clone()))
     }
-    fn in_use(&self, i: usize, id: &str) -> bool {
+    pub(super) fn in_use(&self, i: usize, id: &str) -> bool {
         self.others[i].tree.root.elems().any(|s| s.attr("styleId").is_some_and(|x| x.eq_ignore_ascii_case(id)))
     }
     /// Free identifier from a name.
-    fn free_id(&self, i: usize, name: &str) -> String {
+    pub(super) fn free_id(&self, i: usize, name: &str) -> String {
         let base: String = name.chars().filter(|c| c.is_ascii_alphanumeric()).take(30).collect();
         let mut id = if base.is_empty() { "Estilo".to_string() } else { base };
         let mut n = 1;

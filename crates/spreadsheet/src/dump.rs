@@ -100,6 +100,11 @@ fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, (f, c): (u32, u32), 
         Kind::Error if x.datum == crate::eval::SPILL as u64 || x.datum == crate::eval::CALC as u64 && array.is_some() => ("e", v("#VALUE!")),
         Kind::Error => ("e", v(ERRORS.get(x.datum as usize).map_or("#VALUE!", |e| e.0))),
         _ if x.formula => ("str", v(&cell_text(l.raw(h, x)))),
+        Kind::SharedStr if l.texts.is_new(x.datum) => {
+            let mut s = format!("<{pre}is>");
+            crate::rich::write(&mut s, pre, l.raw(h, x), l.rich_runs(x).unwrap_or(&[]), cell_text);
+            ("inlineStr", s + &format!("</{pre}is>"))
+        }
         Kind::SharedStr => ("s", v(&x.datum.to_string())),
         Kind::Inline => ("inlineStr", format!("<{pre}is><{pre}t xml:space=\"preserve\">{}</{pre}t></{pre}is>", cell_text(l.raw(h, x)))),
     };

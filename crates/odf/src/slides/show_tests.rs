@@ -7,7 +7,7 @@ fn show_settings_survive_odp_both_ways() {
     for k in 0..3 {
         e.new_slide(Some(k), 1).unwrap();
     }
-    let s = ShowSettings { looping: true, use_timings: false, range: ShowRange::Custom(1), custom: vec![CustomShow { name: "Corta".into(), slides: vec![0, 2] }, CustomShow { name: "Final & cierre".into(), slides: vec![3, 1] }] };
+    let s = ShowSettings { looping: true, pause: 75, use_timings: false, range: ShowRange::Custom(1), custom: vec![CustomShow { name: "Corta".into(), slides: vec![0, 2] }, CustomShow { name: "Final & cierre".into(), slides: vec![3, 1] }] };
     e.set_show_settings(&s).unwrap();
     let odp = from_pptx(&e.bytes().unwrap()).unwrap();
     let content = {
@@ -16,7 +16,7 @@ fn show_settings_survive_odp_both_ways() {
         std::io::Read::read_to_string(&mut z.by_name("content.xml").unwrap(), &mut c).unwrap();
         c
     };
-    assert!(content.contains("presentation:endless=\"true\"") && content.contains("presentation:show=\"Final &amp; cierre\"") && content.contains("presentation:pages=\"page4,page2\""), "{content}");
+    assert!(content.contains("presentation:endless=\"true\" presentation:pause=\"PT00H01M15S\"") && content.contains("presentation:show=\"Final &amp; cierre\"") && content.contains("presentation:pages=\"page4,page2\""), "{content}");
     let mut f = Editor::new(to_pptx(&odp.bytes).unwrap().bytes).unwrap();
     assert_eq!(f.show_settings(), s);
     // Starting from a slide, and the default settings write nothing special.

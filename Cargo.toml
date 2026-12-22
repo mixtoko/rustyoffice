@@ -7,6 +7,7 @@ edition="2021"
 license="MPL-2.0"
 repository="https://github.com/mixtoko/rustyoffice"
 [workspace.dependencies]
+accessibility={path="crates/accessibility"}
 ooxml={path="crates/ooxml"}
 spreadsheet={path="crates/spreadsheet"}
 render={path="crates/render"}
@@ -21,6 +22,7 @@ equations={path="crates/equations"}
 spellcheck={path="crates/spellcheck"}
 search={path="crates/search"}
 encryption={path="crates/encryption"}
+fontfile={path="crates/fontfile"}
 signatures={path="crates/signatures"}
 testdir={path="crates/testdir"}
 zip={version="9",default-features=false,features=["deflate-flate2-zlib-rs"]}

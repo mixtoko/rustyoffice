@@ -345,6 +345,9 @@ en esta forma no se puede escribir	you cannot type in this shape
 no existe esa diapositiva	that slide does not exist
 la forma ya no está	the shape is no longer there
 la presentación no tiene diseños	the presentation has no layouts
+esta diapositiva no tiene un texto que repartir	this slide has no text to split
+las notas están dañadas	the notes are damaged
+el patrón de notas está dañado	the notes master is damaged
 falta el patrón de notas	the notes master is missing
 diapositiva dañada	damaged slide
 el título ya no está	the title is no longer there
@@ -839,7 +842,9 @@ el PDF está dañado: {}	the PDF is damaged: {}
 el PDF está protegido con contraseña	the PDF is protected with a password
 el PDF usa algo que no se puede leer: {}	the PDF uses something that cannot be read: {}
 las páginas del PDF de otro tamaño toman el de la primera	PDF pages of another size take the size of the first one
-los degradados y tramas del PDF se convierten en colores lisos	gradients and patterns of the PDF become plain colours
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	some letters of the PDF are shown with an installed font instead of their own
+algunos degradados y tramas del PDF se convierten en colores lisos	some gradients and patterns of the PDF become plain colours
+algunos recortes del PDF son aproximados	some clipping of the PDF is approximate
 no es un archivo PDF	it is not a PDF file
 una parte del contenido del PDF no se ha podido leer	part of the content of the PDF could not be read
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	a page of the PDF has too many objects: some have been left out
@@ -850,6 +855,12 @@ no tiene páginas	it has no pages
 un cifrado distinto del estándar	an encryption other than the standard one
 el PDF es demasiado grande o complejo: se ha dejado fuera una parte	the PDF is too large or complex: part of it has been left out
 algunas imágenes del PDF se han guardado con menos resolución para que quepan	some images of the PDF have been saved at a lower resolution to fit
+# PDF signatures
+hay datos antes del principio del PDF	there is data before the start of the PDF
+la tabla de referencias cruzadas está rota	the cross-reference table is broken
+no hay tabla de referencias cruzadas	there is no cross-reference table
+un PDF cifrado no se puede firmar todavía	an encrypted PDF cannot be signed yet
+firmarlo cambiaría lo que cubren las firmas anteriores	signing it would change what the earlier signatures cover
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	It is the header of a table: type a column name
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	A table name starts with a letter or “_” and only has letters, numbers, “_” and dots
@@ -932,3 +943,11 @@ ese cambio ya no está	that change is no longer there
 las fórmulas se guardan como valores	formulas are saved as values
 los formatos y los gráficos no se guardan	formats and charts are not saved
 un CSV solo guarda una hoja	a CSV keeps only one sheet
+aquí no hay ningún enlace	there is no link here
+escribe el texto del enlace	type the link text
+este aviso no se arregla solo	this warning cannot be fixed automatically
+ese idioma no vale	that language is not valid
+ese archivo no tiene estilos	that file has no styles
+ese archivo usa una variante de formato que aquí no se lee	that file uses a format variant that is not read here
+esos estilos ya están en el documento	those styles are already in the document
+la tabla no cabe en una diapositiva	the table does not fit on a slide

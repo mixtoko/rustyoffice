@@ -344,6 +344,9 @@ en esta forma no se puede escribir	en aquesta forma no es pot escriure
 no existe esa diapositiva	no existeix aquesta diapositiva
 la forma ya no está	la forma ja no hi és
 la presentación no tiene diseños	la presentació no té dissenys
+esta diapositiva no tiene un texto que repartir	aquesta diapositiva no té cap text per repartir
+las notas están dañadas	les notes estan malmeses
+el patrón de notas está dañado	el patró de notes està malmès
 falta el patrón de notas	falta el patró de notes
 diapositiva dañada	diapositiva malmesa
 el título ya no está	el títol ja no hi és
@@ -838,7 +841,9 @@ el PDF está dañado: {}	el PDF està malmès: {}
 el PDF está protegido con contraseña	el PDF està protegit amb contrasenya
 el PDF usa algo que no se puede leer: {}	el PDF fa servir una cosa que no es pot llegir: {}
 las páginas del PDF de otro tamaño toman el de la primera	les pàgines del PDF d’una altra mida prenen la de la primera
-los degradados y tramas del PDF se convierten en colores lisos	els degradats i les trames del PDF es converteixen en colors llisos
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	algunes lletres del PDF es veuen amb un tipus de lletra instal·lat en lloc del seu
+algunos degradados y tramas del PDF se convierten en colores lisos	alguns degradats i trames del PDF es converteixen en colors llisos
+algunos recortes del PDF son aproximados	alguns retalls del PDF són aproximats
 no es un archivo PDF	no és un fitxer PDF
 una parte del contenido del PDF no se ha podido leer	una part del contingut del PDF no s’ha pogut llegir
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	una pàgina del PDF té massa objectes: se n’han deixat alguns fora
@@ -849,6 +854,12 @@ no tiene páginas	no té pàgines
 un cifrado distinto del estándar	un xifratge diferent de l’estàndard
 el PDF es demasiado grande o complejo: se ha dejado fuera una parte	el PDF és massa gran o complex: se n’ha deixat fora una part
 algunas imágenes del PDF se han guardado con menos resolución para que quepan	algunes imatges del PDF s’han desat amb menys resolució perquè hi càpiguen
+# PDF signatures
+hay datos antes del principio del PDF	hi ha dades abans del començament del PDF
+la tabla de referencias cruzadas está rota	la taula de referències creuades està malmesa
+no hay tabla de referencias cruzadas	no hi ha taula de referències creuades
+un PDF cifrado no se puede firmar todavía	un PDF xifrat encara no es pot signar
+firmarlo cambiaría lo que cubren las firmas anteriores	signar-lo canviaria el que cobreixen les signatures anteriors
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	És la capçalera d'una taula: escriu un nom de columna
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	El nom d'una taula comença per una lletra o «_» i només porta lletres, números, «_» i punts
@@ -931,3 +942,11 @@ ese cambio ya no está	aquest canvi ja no hi és
 las fórmulas se guardan como valores	les fórmules es desen com a valors
 los formatos y los gráficos no se guardan	els formats i els gràfics no es desen
 un CSV solo guarda una hoja	un CSV només desa un full
+aquí no hay ningún enlace	ací no hi ha cap enllaç
+escribe el texto del enlace	escriu el text de l’enllaç
+este aviso no se arregla solo	aquest avís no s’arregla sol
+ese idioma no vale	aquest idioma no val
+ese archivo no tiene estilos	aquest fitxer no té estils
+ese archivo usa una variante de formato que aquí no se lee	aquest fitxer usa una variant de format que ací no es llig
+esos estilos ya están en el documento	aquests estils ja són al document
+la tabla no cabe en una diapositiva	la taula no cap en una diapositiva

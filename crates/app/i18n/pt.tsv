@@ -1509,6 +1509,7 @@ Patrón: {}	Modelo global: {}
 Diseño: {}	Esquema: {}
 Patrón	Modelo global
 Este fondo en todas las diapositivas	Este fundo em todos os diapositivos
+Este fondo en todas las páginas	Este fundo em todas as páginas
 Sin fondo propio	Sem fundo próprio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto faz-se nos diapositivos: feche primeiro a vista de modelo global
 No se ha puesto el fondo: {}	O fundo não foi definido: {}
@@ -2816,6 +2817,15 @@ Cambiar el nombre	Mudar o nome
 Cambiar el nombre…	Mudar o nome…
 Conservar su diseño	Manter o seu design
 Diapositiva resumen	Diapositivo de resumo
+Expandir la diapositiva	Expandir diapositivo
+Patrón de notas…	Modelo de notas…
+Patrón de notas	Modelo de notas
+Como está	Como está
+Pequeña	Pequeno
+Mediana	Médio
+Grande	Grande
+A todo el ancho	A toda a largura
+escribe un tamaño entre 4 y 96	escreva um tamanho entre 4 e 96
 Duplicar este diseño	Duplicar este esquema
 Duplicar este patrón	Duplicar este modelo global
 Elige alguna diapositiva	Escolha algum diapositivo
@@ -2999,6 +3009,7 @@ la contraseña es demasiado larga o tiene caracteres que no valen	a palavra-pass
 las contraseñas no coinciden	as palavras-passe não coincidem
 no hay páginas impares entre las elegidas	não há páginas ímpares entre as escolhidas
 no hay páginas pares entre las elegidas	não há páginas pares entre as escolhidas
+las diapositivas elegidas están ocultas	os diapositivos escolhidos estão ocultos
 un archivo PDF/A no puede llevar contraseña	um ficheiro PDF/A não pode ter palavra-passe
 {} ppp	{} PPP
 Abrir reciente	Abrir recentes
@@ -3391,6 +3402,30 @@ el documento ha cambiado mientras se firmaba	o documento foi alterado enquanto e
 no se pueden quitar las firmas digitales	as assinaturas digitais não podem ser removidas
 Certificados PKCS #12	Certificados PKCS #12
 Elegir el certificado	Escolher o certificado
+# PDF signatures
+Exportado y firmado en {}{}	Exportado e assinado em {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Anule as alterações antes de assinar o PDF: o ficheiro é assinado tal como está
+Después se añadieron otras firmas	Depois foram adicionadas outras assinaturas
+Este PDF no tiene firmas digitales	Este PDF não tem assinaturas digitais
+Exportar como PDF firmado	Exportar como PDF assinado
+Exportar como PDF firmado…	Exportar como PDF assinado…
+Firmar PDF existente…	Assinar PDF existente…
+La contraseña no se guarda. El PDF se firma al exportarlo.	A palavra-passe não é guardada. O PDF é assinado ao exportá-lo.
+Para firmarlo tal como está: Firmar PDF existente…	Para o assinar tal como está: Assinar PDF existente…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	São as assinaturas do ficheiro PDF original: o que for alterado aqui é guardado como desenho, sem elas.
+Un PDF con contraseña no se puede firmar todavía	Um PDF com palavra-passe ainda não pode ser assinado
+Acciones o JavaScript que se ejecutan al abrirlo	Ações ou JavaScript executados ao abri-lo
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Objetos ocultos, que outros programas mostrariam se o índice do ficheiro se danificasse
+Anotaciones que otros programas dibujan sobre las páginas	Anotações que outros programas desenham sobre as páginas
+Antes de firmar el PDF	Antes de assinar o PDF
+Capas que otros programas pueden mostrar u ocultar	Camadas que outros programas podem mostrar ou ocultar
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Assinatura válida; depois da assinatura foram alterados os metadados do PDF ou adicionados dados que não se mostram
+Firmar de todas formas	Assinar mesmo assim
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	O ficheiro PDF é assinado tal como está, com elementos que aqui não se veem e noutros programas sim:
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	Um formulário XFA, que alguns programas mostram em vez das páginas
+Una firma anterior que no es válida	Uma assinatura anterior que não é válida
+{}; después se añadió algo al PDF	{}; depois foi adicionado algo ao PDF
+El PDF tiene restos de una firma que ya no está en el documento	O PDF tem restos de uma assinatura que já não está no documento
 # Calc tables
 Botón de filtro	Botão de filtro
 Convertir en rango	Converter em intervalo
@@ -3603,6 +3638,11 @@ De derecha a izquierda	Da direita para a esquerda
 Hoja de derecha a izquierda	Folha da direita para a esquerda
 Hoja de izquierda a derecha	Folha da esquerda para a direita
 Dirección del texto	Direção do texto
+Diapositivas ocultas	Diapositivos ocultos
+Título de la diapositiva	Título do diapositivo
+Pausa: la presentación vuelve a empezar enseguida	Pausa: a apresentação recomeça dentro de momentos
+Pausa entre repeticiones (s)	Pausa entre repetições (s)
+escribe una pausa entre 0 y {} segundos	escreva uma pausa entre 0 e {} segundos
 Entrar en el grupo	Entrar no grupo
 Salir del grupo	Sair do grupo
 Delante de un objeto…	À frente de um objeto…
@@ -3632,3 +3672,41 @@ Todos los autores	Todos os autores
 Todos los tipos	Todos os tipos
 {} (fila): {}	{} (linha): {}
 {} de {} cambios	{} de {} alterações
+# Accessibility check
+1 aviso	1 aviso
+Accesibilidad	Acessibilidade
+Arreglar	Corrigir
+Comprobar de nuevo	Verificar novamente
+Comprobar la accesibilidad	Verificar a acessibilidade
+Del nivel {} al {}: {}	Do nível {} para o {}: {}
+El documento ha cambiado desde entonces	O documento mudou desde então
+Enlaces que solo muestran la dirección	Ligações que só mostram o endereço
+Ese objeto ya no está	Esse objeto já não está lá
+Exportar igualmente	Exportar mesmo assim
+Falta el idioma del documento	Falta o idioma do documento
+Falta el título del documento	Falta o título do documento
+Hay 1 aviso de accesibilidad	Há 1 aviso de acessibilidade
+Hay {} avisos de accesibilidad	Há {} avisos de acessibilidade
+Idioma del documento	Idioma do documento
+Imagen u objeto {}	Imagem ou objeto {}
+Imágenes y objetos sin texto alternativo	Imagens e objetos sem texto alternativo
+Más de {} avisos	Mais de {} avisos
+No se ha encontrado ningún problema	Nenhum problema encontrado
+Poco contraste	Pouco contraste
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Quem ler o PDF com um leitor de ecrã pode ter problemas.
+Saltos en los niveles de título	Saltos nos níveis de título
+Tablas con celdas combinadas	Tabelas com células unidas
+Tablas sin fila de encabezado	Tabelas sem linha de cabeçalho
+Texto del enlace	Texto da ligação
+Ver los avisos	Ver os avisos
+escribe el texto del enlace	escreva o texto da ligação
+{} avisos	{} avisos
+# Styles of another document
+Cargar	Carregar
+Cargar de un archivo…	Carregar de um ficheiro…
+Cargar estilos de un archivo	Carregar estilos de um ficheiro
+Elige algún estilo	Escolha pelo menos um estilo
+Estilos cargados: {}	Estilos carregados: {}
+Los que usa	Os que usa
+Sustituir los que ya están	Substituir os que já existem
+ya está aquí	já existe

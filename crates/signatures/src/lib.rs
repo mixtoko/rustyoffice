@@ -1,8 +1,8 @@
 //! Digital signatures of documents.
 //!
 //! Verifies the signatures of ODF packages (`META-INF/documentsignatures.xml`) and OOXML
-//! packages (`_xmlsignatures/`), both XML-DSig with XAdES, and signs ODF and OOXML packages with
-//! the key and certificate of a PKCS#12 file. Everything comes from untrusted files: sizes and
+//! packages (`_xmlsignatures/`), both XML-DSig with XAdES, and of PDF files (PAdES, CMS), and
+//! signs all three with the key and certificate of a PKCS#12 file. Everything comes from untrusted files: sizes and
 //! nesting are bounded, nothing panics, and nothing is fetched from the network (no OCSP, no
 //! CRL), so revocation is never known.
 //!
@@ -11,6 +11,7 @@
 //! unique, and the parts of a package that no reference covers are listed.
 pub mod base64;
 pub mod c14n;
+pub mod cms;
 pub mod crypto;
 pub mod date;
 pub mod der;
@@ -18,6 +19,7 @@ pub mod dsig;
 pub mod odf;
 mod oid;
 pub mod package;
+pub mod pades;
 pub mod ooxml;
 pub mod pkcs12;
 pub mod report;
@@ -27,7 +29,7 @@ pub mod xml;
 #[cfg(test)]
 mod testing;
 
-pub use report::{Report, Signature, Status, Trust};
+pub use report::{Added, Report, Signature, Status, Trust};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
@@ -77,7 +79,9 @@ fn is_odf(b: &[u8]) -> bool {
 
 /// Checks the signatures of a document. `store`: the roots to trust (`trust::system()`).
 pub fn verify(b: &[u8], store: Option<&trust::Store>, now: i64) -> Report {
-    if is_odf(b) {
+    if pades::is_pdf(b) {
+        pades::verify(b, store, now)
+    } else if is_odf(b) {
         odf::verify(b, store, now)
     } else {
         ooxml::verify(b, store, now)
@@ -86,7 +90,9 @@ pub fn verify(b: &[u8], store: Option<&trust::Store>, now: i64) -> Report {
 
 /// Adds a signature with the key and certificate of a .p12 file.
 pub fn sign(b: &[u8], id: &pkcs12::Identity, o: &odf::Options) -> Result<Vec<u8>, Error> {
-    if is_odf(b) {
+    if pades::is_pdf(b) {
+        pades::sign(b, id, o)
+    } else if is_odf(b) {
         odf::sign(b, id, o)
     } else {
         ooxml::sign(b, id, o)

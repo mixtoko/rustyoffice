@@ -3,19 +3,26 @@
 //! like any other (`odf::slides::to_pptx`).
 //!
 //! The file is untrusted: sizes, counts, nesting and decompression are bounded, nothing panics
-//! and nothing is fetched. Embedded font programs are not used: text is set in installed fonts
-//! chosen by name and flags.
+//! and nothing is fetched. The text uses the fonts of the file, which go in the drawing
+//! (`embed`), or installed ones chosen by name and flags.
+mod bilevel;
+mod clip;
 mod cmap;
 mod color;
 mod content;
+mod embed;
 mod file;
 mod filters;
 mod font;
 mod image;
 mod object;
 mod odg;
+mod rebuilt;
+mod shade;
+pub mod signed;
 mod tables;
 mod text;
+mod update;
 
 use content::{Interp, Item, M};
 use object::{Dict, Obj};
@@ -179,7 +186,7 @@ impl Document {
     }
 
     /// The items of page `i`, in points from its top left corner, and what was left out.
-    fn items(&self, i: usize) -> (Vec<Item>, Vec<&'static str>) {
+    fn items(&self, i: usize, embed: &std::cell::RefCell<embed::Embed>) -> (Vec<Item>, Vec<&'static str>) {
         let Some(p) = self.pages.get(i) else { return (vec![], vec![]) };
         let [x0, y0, x1, y1] = p.bbox;
         let (w, h) = (x1 - x0, y1 - y0);
@@ -191,7 +198,7 @@ impl Document {
             _ => [1., 0., 0., -1., -x0, y1],
         };
         let size = if p.rotate % 180 == 0 { (w, h) } else { (h, w) };
-        let mut it = Interp::new(&self.file, m, [0., 0., size.0, size.1]);
+        let mut it = Interp::new(&self.file, embed, m, [0., 0., size.0, size.1]);
         let f = &self.file;
         let contents: Vec<Obj> = match p.contents.as_ref().map(|c| f.resolve(c)).as_deref() {
             Some(Obj::Array(a)) => a.to_vec(),
@@ -252,6 +259,7 @@ const TOO_MUCH: &str = "el PDF es demasiado grande o complejo: se ha dejado fuer
 pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) -> Converted {
     *doc.file.cancel.borrow_mut() = opts.cancel.clone();
     let mut w = odg::Writer::new(opts);
+    let embed = std::cell::RefCell::new(embed::Embed::default());
     let mut warnings: Vec<String> = vec![];
     let mut warn = |s: &str| {
         if !warnings.iter().any(|x| x == s) {
@@ -279,18 +287,22 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         if (size.0 - first.0).abs() > 1. || (size.1 - first.1).abs() > 1. {
             warn("las páginas del PDF de otro tamaño toman el de la primera");
         }
-        let (items, notes) = doc.items(i);
+        let (items, notes) = doc.items(i, &embed);
         for n in notes {
             warn(match n {
-                "gradients become plain colours" => "los degradados y tramas del PDF se convierten en colores lisos",
+                "gradients become plain colours" => "algunos degradados y tramas del PDF se convierten en colores lisos",
+                "clipping is not exact" => "algunos recortes del PDF son aproximados",
                 "too many objects" => "una página del PDF tiene demasiados objetos: se han dejado algunos fuera",
                 "too much work" => TOO_MUCH,
                 _ => "una parte del contenido del PDF no se ha podido leer",
             });
         }
-        for n in w.page(&doc.file, size, items) {
+        for n in w.page(&doc.file, &embed.borrow(), size, items) {
             warn(n);
         }
+    }
+    if embed.borrow().full {
+        warn("algunas letras del PDF se ven con una fuente instalada en lugar de la suya");
     }
     if doc.file.exhausted.get() {
         warn(TOO_MUCH);
@@ -302,7 +314,7 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         // Nobody will read it.
         return Converted { odg: vec![], warnings };
     }
-    Converted { odg: w.finish(first), warnings }
+    Converted { odg: w.finish(first, embed.into_inner().finish(&doc.file)), warnings }
 }
 
 /// A whole PDF file as an ODG drawing.
@@ -313,5 +325,7 @@ pub fn to_odg(data: Vec<u8>, password: Option<&str>, opts: &Options) -> Result<C
 
 #[doc(hidden)]
 pub mod hostile;
+#[cfg(test)]
+mod look_tests;
 #[cfg(test)]
 mod tests;

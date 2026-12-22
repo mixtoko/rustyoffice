@@ -8,11 +8,15 @@ use std::fmt::Write;
 /// Custom shows and slides per show kept, at most.
 const MAX_SHOWS: usize = 200;
 const MAX_SLIDES: usize = 5000;
+/// The longest pause between repetitions, in seconds.
+const MAX_PAUSE: u32 = 3600;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Show {
     /// Starts again after the last slide, until Esc.
     pub looping: bool,
+    /// Seconds before it starts again.
+    pub pause: u32,
     /// Slides only change on click: their timings are not used.
     pub manual: bool,
     /// First slide shown (from 0), when it is not the first one.
@@ -35,6 +39,8 @@ pub fn from_pptx(pres: &Node, rids: &[String], props: Option<&Node>) -> Show {
     let Some(pr) = props.and_then(|p| p.child("showPr")) else { return s };
     s.looping = matches!(pr.attr("loop"), Some("1" | "true"));
     s.manual = matches!(pr.attr("useTimings"), Some("0" | "false"));
+    let ext = pr.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(super::extras::URI))).and_then(|e| e.child("odf"));
+    s.pause = ext.and_then(|e| e.num::<u32>("pause")).unwrap_or(0).min(MAX_PAUSE);
     if let Some(r) = pr.child("sldRg") {
         s.start = r.num::<usize>("st").filter(|n| *n > 1 && *n <= rids.len()).map(|n| n - 1);
     }
@@ -62,7 +68,7 @@ pub fn pptx_custom_shows(s: &Show, rids: &[String]) -> String {
 
 /// `p:showPr` for `presProps.xml` (empty if everything is as by default).
 pub fn pptx_show_pr(s: &Show, n: usize) -> String {
-    if !s.looping && !s.manual && s.start.is_none() && s.current.is_none() {
+    if !s.looping && s.pause == 0 && !s.manual && s.start.is_none() && s.current.is_none() {
         return String::new();
     }
     let range = match (s.current.filter(|c| *c < s.custom.len()), s.start) {
@@ -70,7 +76,8 @@ pub fn pptx_show_pr(s: &Show, n: usize) -> String {
         (None, Some(k)) => format!("<p:sldRg st=\"{}\" end=\"{}\"/>", k + 1, n.max(k + 1)),
         _ => "<p:sldAll/>".into(),
     };
-    format!("<p:showPr{}{} showNarration=\"1\"><p:present/>{range}</p:showPr>", if s.looping { " loop=\"1\"" } else { "" }, if s.manual { " useTimings=\"0\"" } else { "" })
+    let ext = if s.pause > 0 { format!("<p:extLst><p:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" pause=\"{1}\"/></p:ext></p:extLst>", super::extras::URI, s.pause) } else { String::new() };
+    format!("<p:showPr{}{} showNarration=\"1\"><p:present/>{range}{ext}</p:showPr>", if s.looping { " loop=\"1\"" } else { "" }, if s.manual { " useTimings=\"0\"" } else { "" })
 }
 
 /// From `office:presentation`, whose pages are named `names` in order.
@@ -79,6 +86,7 @@ pub fn from_odp(pres: &El, names: &[Option<&str>]) -> Show {
     let Some(c) = pres.child("presentation:settings") else { return s };
     let page = |n: &str| names.iter().position(|x| *x == Some(n));
     s.looping = c.attr("presentation:endless") == Some("true");
+    s.pause = c.attr("presentation:pause").and_then(super::read_odp::duration_ms).map_or(0, |ms| ms.div_ceil(1000).min(MAX_PAUSE));
     s.manual = c.attr("presentation:force-manual") == Some("true");
     s.start = c.attr("presentation:start-page").and_then(page).filter(|k| *k > 0);
     for x in c.all_items("presentation:show").take(MAX_SHOWS) {
@@ -93,7 +101,11 @@ pub fn from_odp(pres: &El, names: &[Option<&str>]) -> Show {
 pub fn to_odp(s: &Show, name: &dyn Fn(usize) -> Option<String>) -> String {
     let mut a = String::from(" presentation:mouse-visible=\"true\"");
     if s.looping {
-        a += " presentation:endless=\"true\" presentation:pause=\"PT0S\"";
+        a += " presentation:endless=\"true\"";
+    }
+    if s.looping || s.pause > 0 {
+        // As LibreOffice writes it.
+        let _ = write!(a, " presentation:pause=\"PT{:02}H{:02}M{:02}S\"", s.pause / 3600, s.pause / 60 % 60, s.pause % 60);
     }
     if s.manual {
         a += " presentation:force-manual=\"true\"";

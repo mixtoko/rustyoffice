@@ -4,7 +4,7 @@ use crate::html::{HtmlBlock, HtmlRun};
 
 impl Editor {
     /// Heading style of the document for a level (0 is Heading 1), creating it if there is none.
-    fn heading_style(&mut self, n: u8) -> Option<String> {
+    pub(crate) fn heading_style(&mut self, n: u8) -> Option<String> {
         let name = format!("heading {}", n + 1);
         let styles = self.part_of("styles").and_then(|p| self.q.xml(&p).ok());
         if let Some(e) = &styles {

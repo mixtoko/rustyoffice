@@ -44,6 +44,8 @@ struct Font {
     strike: bool,
     color: Option<Color>,
     position: Option<&'static str>,
+    outline: bool,
+    shadow: bool,
 }
 
 /// What is needed from each `xf`.
@@ -488,6 +490,8 @@ impl Xlsx {
                 "subscript" => Some("sub 58%"),
                 _ => None,
             }),
+            outline: on("outline"),
+            shadow: on("shadow"),
         }
     }
 
@@ -531,6 +535,14 @@ impl Xlsx {
         }
         if let Some(p) = f.position {
             o.push_str(&format!(" style:text-position=\"{p}\""));
+        } else if base.is_some_and(|b| b.position.is_some()) {
+            o.push_str(" style:text-position=\"0% 100%\"");
+        }
+        if distinct(f.outline, base.map(|b| b.outline)) && (f.outline || base.is_some()) {
+            o.push_str(&format!(" style:text-outline=\"{}\"", f.outline));
+        }
+        if distinct(f.shadow, base.map(|b| b.shadow)) && (f.shadow || base.is_some()) {
+            o.push_str(if f.shadow { " fo:text-shadow=\"1pt 1pt\"" } else { " fo:text-shadow=\"none\"" });
         }
         o
     }

@@ -56,6 +56,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.default = pres.node.child("defaultTextStyle").cloned();
     l.p.layers = super::extras::read_layers(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
+    l.p.fonts = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
     if let Some(core) = l.z.read("docProps/core.xml").and_then(|b| Node::read(&b).ok()) {
         l.p.title = core.child("title").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
@@ -128,6 +129,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let rids: Vec<String> = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| s.rel("id")).filter(|i| pres.rels.contains_key(*i)).map(String::from).take(5000).collect();
     let props = pres.rels.values().find(|r| r.kind == "presProps").map(|r| r.target.clone()).and_then(|d| l.part(&d));
     l.p.show = super::show::from_pptx(&pres.node, &rids, props.as_ref().map(|p| &p.node));
+    if let Some(m) = l.of_kind(&pres, "notesMaster") {
+        l.p.notes_master = Some(super::notes_master::from_pptx(&m.node, &pres.node));
+    }
     Ok(l.p)
 }
 
@@ -262,7 +266,12 @@ impl<'z, 'b> Reader<'z, 'b> {
                 }
                 let radial = f.child("path").is_some();
                 let angle = num::<f32>(f.child("lin"), "ang").unwrap_or(0.) / 60_000.;
-                Fill::Gradient(Gradient { stops, angle, radial })
+                let to = f.path(&["path", "fillToRect"]);
+                let at = |a: &str, b: &str| {
+                    let v = |k| num::<f32>(to, k).unwrap_or(0.) / 100_000.;
+                    ((v(a) + 1. - v(b)) / 2.).clamp(0., 1.)
+                };
+                Fill::Gradient(Gradient { stops, angle, radial, center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
             }
             "blipFill" => {
                 let m = f.child("blip").and_then(|b| b.rel("embed")).and_then(|i| self.middle(rels, i))?;
@@ -863,6 +872,9 @@ impl<'z, 'b> Reader<'z, 'b> {
                             Some("slidenum") => Some(Field::Number),
                             Some("slidecount") => Some(Field::Count),
                             Some(x) if x.starts_with("datetime") => Some(if matches!(x, "datetime10" | "datetime11" | "datetime12" | "datetime13") { Field::Hour } else { Field::Date }),
+                            Some("slidename") => Some(Field::PageName),
+                            Some("author") => Some(Field::Author),
+                            Some(k) => FILE_PARTS.iter().position(|p| p.0 == k).map(Field::File),
                             _ => None,
                         };
                         para.runs.push(match field {

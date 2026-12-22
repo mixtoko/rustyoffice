@@ -344,6 +344,9 @@ en esta forma no se puede escribir	nesta forma não se pode escrever
 no existe esa diapositiva	esse diapositivo não existe
 la forma ya no está	a forma já não existe
 la presentación no tiene diseños	a apresentação não tem esquemas
+esta diapositiva no tiene un texto que repartir	este diapositivo não tem texto para repartir
+las notas están dañadas	as notas estão danificadas
+el patrón de notas está dañado	o modelo de notas está danificado
 falta el patrón de notas	falta o modelo de notas
 diapositiva dañada	diapositivo danificado
 el título ya no está	o título já não existe
@@ -838,7 +841,9 @@ el PDF está dañado: {}	o PDF está danificado: {}
 el PDF está protegido con contraseña	o PDF está protegido com palavra-passe
 el PDF usa algo que no se puede leer: {}	o PDF usa algo que não se consegue ler: {}
 las páginas del PDF de otro tamaño toman el de la primera	as páginas do PDF de outro tamanho ficam com o da primeira
-los degradados y tramas del PDF se convierten en colores lisos	os gradientes e padrões do PDF passam a cores lisas
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	algumas letras do PDF são mostradas com um tipo de letra instalado em vez do seu
+algunos degradados y tramas del PDF se convierten en colores lisos	alguns gradientes e padrões do PDF passam a cores lisas
+algunos recortes del PDF son aproximados	alguns recortes do PDF são aproximados
 no es un archivo PDF	não é um ficheiro PDF
 una parte del contenido del PDF no se ha podido leer	uma parte do conteúdo do PDF não foi possível ler
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	uma página do PDF tem demasiados objetos: alguns foram deixados de fora
@@ -849,6 +854,12 @@ no tiene páginas	não tem páginas
 un cifrado distinto del estándar	uma cifra diferente da padrão
 el PDF es demasiado grande o complejo: se ha dejado fuera una parte	o PDF é demasiado grande ou complexo: uma parte foi deixada de fora
 algunas imágenes del PDF se han guardado con menos resolución para que quepan	algumas imagens do PDF foram guardadas com menor resolução para caberem
+# PDF signatures
+hay datos antes del principio del PDF	há dados antes do início do PDF
+la tabla de referencias cruzadas está rota	a tabela de referências cruzadas está danificada
+no hay tabla de referencias cruzadas	não há tabela de referências cruzadas
+un PDF cifrado no se puede firmar todavía	um PDF cifrado ainda não pode ser assinado
+firmarlo cambiaría lo que cubren las firmas anteriores	assiná-lo alteraria o que as assinaturas anteriores cobrem
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	É o cabeçalho de uma tabela: escreva um nome de coluna
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	O nome de uma tabela começa por uma letra ou «_» e só tem letras, números, «_» e pontos
@@ -931,3 +942,11 @@ ese cambio ya no está	essa alteração já não existe
 las fórmulas se guardan como valores	as fórmulas são guardadas como valores
 los formatos y los gráficos no se guardan	os formatos e os gráficos não são guardados
 un CSV solo guarda una hoja	um CSV só guarda uma folha
+aquí no hay ningún enlace	não há nenhuma ligação aqui
+escribe el texto del enlace	escreva o texto da ligação
+este aviso no se arregla solo	este aviso não se corrige sozinho
+ese idioma no vale	esse idioma não é válido
+ese archivo no tiene estilos	esse ficheiro não tem estilos
+ese archivo usa una variante de formato que aquí no se lee	esse ficheiro usa uma variante de formato que aqui não é lida
+esos estilos ya están en el documento	esses estilos já estão no documento
+la tabla no cabe en una diapositiva	a tabela não cabe num diapositivo

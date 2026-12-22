@@ -141,18 +141,52 @@ impl Value {
     }
 }
 
-/// Dictionary order: accents do not count and ñ goes after n.
-fn alphabetical(s: &str) -> impl Iterator<Item = (char, bool)> + '_ {
-    s.chars().map(|c| match c {
-        'á' | 'à' | 'ä' | 'â' | 'ã' => ('a', false),
-        'é' | 'è' | 'ë' | 'ê' => ('e', false),
-        'í' | 'ì' | 'ï' | 'î' => ('i', false),
-        'ó' | 'ò' | 'ö' | 'ô' | 'õ' => ('o', false),
-        'ú' | 'ù' | 'ü' | 'û' => ('u', false),
-        'ç' => ('c', false),
-        'ñ' => ('n', true),
-        c => (c, false),
+/// Dictionary order: signs before digits and digits before letters, accents do not count
+/// and ñ goes after n.
+fn alphabetical(s: impl Iterator<Item = char>) -> impl Iterator<Item = (bool, char, bool)> {
+    s.flat_map(|c| {
+        let double = c == 'ß';
+        let (c, after) = match c {
+            'á' | 'à' | 'ä' | 'â' | 'ã' | 'å' => ('a', false),
+            'é' | 'è' | 'ë' | 'ê' => ('e', false),
+            'í' | 'ì' | 'ï' | 'î' => ('i', false),
+            'ó' | 'ò' | 'ö' | 'ô' | 'õ' | 'ø' => ('o', false),
+            'ú' | 'ù' | 'ü' | 'û' => ('u', false),
+            'ý' | 'ÿ' => ('y', false),
+            'ç' => ('c', false),
+            'ñ' => ('n', true),
+            'ß' => ('s', false),
+            c => (c, false),
+        };
+        let one = (c.is_alphanumeric(), c, after);
+        std::iter::repeat_n(one, 1 + double as usize)
     })
+}
+/// Two texts in dictionary order, whatever their case. Sorting and searching spend their time
+/// here: the first letter that differs usually decides, and nothing is copied.
+fn compare_texts(x: &str, y: &str) -> Ordering {
+    let (p, q) = (x.as_bytes(), y.as_bytes());
+    let same = p.iter().zip(q).take_while(|(a, b)| a.is_ascii() && a.eq_ignore_ascii_case(b)).count();
+    match (p.get(same), q.get(same)) {
+        (None, b) => return if b.is_none() { Ordering::Equal } else { Ordering::Less },
+        (_, None) => return Ordering::Greater,
+        (Some(a), Some(b)) if a.is_ascii() && b.is_ascii() => {
+            let key = |b: &u8| (b.is_ascii_alphanumeric(), b.to_ascii_lowercase());
+            return key(a).cmp(&key(b));
+        }
+        _ => {}
+    }
+    // The lower case of a sigma depends on the letters around it.
+    if x.contains('Σ') || y.contains('Σ') {
+        let (x, y) = (x.to_lowercase(), y.to_lowercase());
+        return alphabetical(x.chars()).cmp(alphabetical(y.chars())).then_with(|| x.cmp(&y));
+    }
+    // What is equal so far is ASCII, so this is a character boundary in both.
+    let (x, y) = (&x[same..], &y[same..]);
+    fn low(s: &str) -> impl Iterator<Item = char> + '_ {
+        s.chars().flat_map(char::to_lowercase)
+    }
+    alphabetical(low(x)).cmp(alphabetical(low(y))).then_with(|| low(x).cmp(low(y)))
 }
 pub fn compare(a: &Value, b: &Value) -> Option<Ordering> {
     let order = |v: &Value| match v {
@@ -167,10 +201,7 @@ pub fn compare(a: &Value, b: &Value) -> Option<Ordering> {
         (Txt(t), Empty) => Some(t.as_str().cmp("")),
         (Empty, Log(y)) => Some(false.cmp(y)),
         (Log(x), Empty) => Some(x.cmp(&false)),
-        (Txt(x), Txt(y)) => {
-            let (x, y) = (x.to_lowercase(), y.to_lowercase());
-            Some(if x.is_ascii() && y.is_ascii() { x.cmp(&y) } else { alphabetical(&x).cmp(alphabetical(&y)).then_with(|| x.cmp(&y)) })
-        }
+        (Txt(x), Txt(y)) => Some(compare_texts(x, y)),
         (Log(x), Log(y)) => Some(x.cmp(y)),
         _ if order(a) == order(b) => {
             // Excel compares with 15 digits: 0.1+0.2 equals 0.3.
@@ -519,6 +550,12 @@ impl<'a> Ctx<'a> {
         }
         None
     }
+    /// A text with a date or a time: a plain number is neither.
+    fn moment(&self, t: &str) -> Option<f64> {
+        let v = self.from_text(t)?;
+        let f1904 = self.workbook.f1904;
+        input::number(t, today(f1904), f1904).filter(|x| !matches!(x.1, input::Class::Number | input::Class::Percent(_) | input::Class::Currency(..) | input::Class::Thousands(_))).map(|_| v)
+    }
     fn text(&self, t: String) -> Value {
         if t.len() > MAX_TEXT && t.chars().count() > MAX_TEXT {
             return Error(VALUE);
@@ -775,9 +812,8 @@ impl<'a> Ctx<'a> {
             v => ("=", v.clone()),
         };
         let pattern: Vec<char> = if let Txt(t) = &val { t.to_lowercase().chars().collect() } else { vec![] };
-        if !matches!(op, "" | "=" | "<>") && (pattern.iter().any(|c| matches!(c, '*' | '?' | '~')) || val == Empty) {
-            self.doubt();
-        }
+        // `">"&A1` with A1 empty compares with the empty text: no number is above or below it.
+        let val = if val == Empty && !matches!(op, "" | "=" | "<>") { Txt(String::new()) } else { val };
         Ok(Criterion { op, val, pattern })
     }
     /// Positions (row, column) inside the first range that meet all the criteria.
@@ -1075,7 +1111,7 @@ impl<'a> Ctx<'a> {
         let full = |x: Value| if x == Empty { Num(0.) } else { x };
         let size = |e: &Expr, rows: bool| {
             let Some(r) = self.range(e) else {
-                let m = self.matrix(e)?;
+                let m = self.unfailed(e)?;
                 return Ok::<_, u8>(Num(if rows { m.f } else { m.c } as f64));
             };
             let (_, r) = r?;
@@ -1230,7 +1266,7 @@ impl<'a> Ctx<'a> {
                 }
                 "CORREL" | "SLOPE" | "INTERCEPT" | "FORECAST" => {
                     let k = (n == "FORECAST") as usize;
-                    let (p, q) = (self.matrix(&a[k])?, self.matrix(&a[k + 1])?);
+                    let (p, q) = (self.unfailed(&a[k])?, self.unfailed(&a[k + 1])?);
                     if p.v.len() != q.v.len() {
                         return Err(ND);
                     }
@@ -1715,11 +1751,11 @@ impl<'a> Ctx<'a> {
                 if (0. ..2_958_466.).contains(&s) { o(s) } else { Err(NUM) }
             }
             "DATEVALUE" => match &x0 {
-                Txt(t) => self.from_text(t).map(|x| Num(x.floor())).ok_or(VALUE),
+                Txt(t) => self.moment(t).map(|x| Num(x.floor())).ok_or(VALUE),
                 _ => Err(VALUE),
             },
             "TIMEVALUE" => match &x0 {
-                Txt(t) => self.from_text(t).map(|x| Num(x.fract())).ok_or(VALUE),
+                Txt(t) => self.moment(t).map(|x| Num(x.fract())).ok_or(VALUE),
                 _ => Err(VALUE),
             },
             "TIME" => {

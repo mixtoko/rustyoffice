@@ -39,6 +39,7 @@ mod area;
 mod arrays;
 mod equation;
 mod sheet;
+mod rich_text;
 mod slicers;
 mod console;
 mod slides;
@@ -119,6 +120,8 @@ pub enum Event {
     Merge(mail_merge::Message),
     /// Other version of a document chosen, or already compared.
     Compare(compare::Message),
+    /// The styles of another document.
+    Styles(writer_layout::load_styles::Loaded),
     /// How search number so-and-so of the solver goes, or its result.
     Solver(u64, dialog::solving::Message),
     /// Printers, print preview and print jobs.
@@ -644,7 +647,9 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
     }
     let e = |e: ooxml::Error| e.to_string();
     let set_fonts = |warnings: &mut Vec<String>, f: &Fonts| {
-        warnings.extend(f.substituted.iter().map(|(a, b)| trf!("la fuente {} no está instalada: se usa {}", a, b)));
+        // LibreOffice names its own symbol fonts for every bullet: another one draws them the same.
+        let bullets = |n: &str| ["starsymbol", "starbats", "opensymbol"].iter().any(|s| n.eq_ignore_ascii_case(s));
+        warnings.extend(f.substituted.iter().filter(|(a, _)| !bullets(a)).map(|(a, b)| trf!("la fuente {} no está instalada: se usa {}", a, b)));
     };
     match class(path) {
         Class::Sheet => {
@@ -693,7 +698,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
                 sender(Event::Slides(id, p));
             }
             let (mut q, conv) = crate::formats::package(path)?;
-            let first_line = |p: Vec<Page>| presentation::Presentation { hidden_items: vec![false; p.len()], notes: vec![String::new(); p.len()], comments: vec![], transitions: vec![Default::default(); p.len()], pages: p, warnings: vec![] };
+            let first_line = |p: Vec<Page>| presentation::Presentation { hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], pages: p, warnings: vec![] };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
             if p.pages.is_empty() {
                 return Err("La presentación no tiene diapositivas.".into());
@@ -884,6 +889,7 @@ impl App {
         self.launch(id, path, closed);
     }
     fn launch(&mut self, id: u64, path: PathBuf, closed: Arc<AtomicBool>) {
+        self.signing.expect(id);
         let em = self.sender.clone();
         let thread = move || {
             // A strange file must never bring the application down.
@@ -1058,6 +1064,7 @@ impl App {
             Event::Dragging(b) => self.dropping = b,
             Event::Merge(m) => return self.merge_event(m),
             Event::Compare(m) => self.compare_event(m),
+            Event::Styles(l) => self.styles_read(l),
             Event::Printer(a) => return self.print_notice(a),
             Event::Solver(n, m) => self.solver_event(n, m),
             Event::Shared(m) => self.shared_event(m),
@@ -1378,6 +1385,7 @@ impl App {
         let c = [fx, y + 1., (aw - fx - 10.).max(10.), FORMULA_HEIGHT - 3.];
         self.areas.push(([fx - 6., y, aw - fx + 6., FORMULA_HEIGHT], Action::TextField(FieldId::Formula)));
         match self.tabs[self.current].cell.as_ref().map(|c| c.field.clone()) {
+            Some(_) if self.paint_rich_line(o, c, t) => {}
             Some(k) => {
                 let face = self.fonts.find("Carlito", false, false);
                 let e = self.paint_field(o, &k, c, &face, SIZE, t.text, t);
@@ -2017,7 +2025,7 @@ impl App {
     fn record(&mut self, which: FieldId, x: f32, y: f32, extend: bool) {
         let Some(e) = self.drawn_fields.iter().find(|e| e.0 == which).map(|e| e.1.clone()) else { return };
         let Some(c) = self.field(which).map(|c| c.clone()) else { return };
-        let i = self.byte_at(&c, &e, x, y);
+        let i = self.rich_byte_at(which, x, y).unwrap_or_else(|| self.byte_at(&c, &e, x, y));
         if let Some(c) = self.field(which) {
             c.set(i, extend);
         }
@@ -2170,6 +2178,7 @@ impl App {
         if self.show.is_some() {
             return self.show_window_click(x, y);
         }
+        self.layout_before(false);
         self.mouse = (x, y);
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
@@ -2408,6 +2417,9 @@ impl App {
         if self.prompt.is_none() && self.dialog.is_none() && self.field_word_menu(x, y) {
             return;
         }
+        if self.prompt.is_none() && self.dialog.is_none() && self.letters_context(x, y) {
+            return;
+        }
         if self.prompt.is_some() || self.dialog.is_some() || !self.confirm_cell(0, 0) {
             return;
         }
@@ -2540,6 +2552,7 @@ impl App {
         if self.show.is_some() {
             return self.show_key(k, m);
         }
+        self.layout_before(self.is_typing(k, m));
         if let Some(r) = self.shared_panel_key(k, m, text) {
             return r;
         }
@@ -2615,6 +2628,10 @@ impl App {
         if let Some(r) = self.layout_key(k, m, text) {
             return r;
         }
+        // With nothing to make bold, Ctrl+N is a new document as in every other program.
+        if k == Key::Char('n') && m.ctrl && !m.alt && self.tabs.is_empty() {
+            return self.make(Action::NewCustom);
+        }
         // What always applies.
         let bound = self.key_always(k, m);
         if let Ok(Some(a)) = bound {
@@ -2651,7 +2668,9 @@ impl App {
             return self.merge_key(k, m, text);
         }
         if self.is_editing() {
-            return self.cell_key(k, m, text);
+            let r = self.cell_key(k, m, text);
+            self.follow_letters();
+            return r;
         }
         if k == Key::F5 && self.is_presentation() {
             return self.present(m.shift);

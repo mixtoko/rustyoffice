@@ -408,3 +408,18 @@ fn the_last_line_of_a_page_does_not_need_its_spacing() {
     d.sections[0].height -= step * 0.2;
     assert_eq!(build(&d).len(), 2);
 }
+
+/// The line of a form starts where its text ends; dots are aligned between lines.
+#[test]
+fn a_line_to_write_on_touches_its_text() {
+    let start = |leader: char| {
+        let mut a = para("Name:");
+        push_run(&mut a, RunContent::Tab);
+        a.prop.tabs = vec![TabStop { pos: 300., kind: Align::Right, leader: Some(leader), decimal: false }];
+        let p = build(&doc(vec![Block::Paragraph(a)]));
+        let w = word(&p[0], "Name:");
+        let x = p[0].commands.iter().find_map(|c| if let Command::Text { x, shape, .. } = c { shape.text.starts_with(leader).then(|| x.to_owned()) } else { None }).unwrap();
+        x - (w.x + w.w)
+    };
+    assert!(start('_').abs() < 0.01 && start('.') >= 0., "{} {}", start('_'), start('.'));
+}

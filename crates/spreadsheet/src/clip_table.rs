@@ -4,6 +4,7 @@
 //! and web pages turned into cells. The HTML is untrusted data: size, cell and span limits.
 use crate::edit::{Content, Editor, R, MAX_CELLS};
 use crate::eval::Value;
+use crate::rich::{only_partial, Piece, Rich};
 use crate::styles::HAlign;
 use crate::stylize::Restyle;
 use crate::{Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
@@ -98,6 +99,8 @@ pub struct CopiedCell {
     pub look: u16,
     /// Rows and columns it covers when it starts a merge.
     pub span: Option<(u32, u32)>,
+    /// Its text in HTML, when its letters have several formats.
+    pub rich: Option<Box<str>>,
 }
 
 /// A copied range: made once on copying, it gives the text right away and the HTML only when
@@ -144,6 +147,7 @@ impl Table {
                 (t.looks.len() - 1) as u16
             })
         };
+        let rich = |x: &crate::Cell| l.rich_runs(x).map(|r| crate::rich::runs_html(l.raw(h, x), r, l.styles.font(l.styles.style(x.style))).into());
         let single = r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(r.f0, r.c0) == Some(r);
         if single {
             t.single = true;
@@ -152,7 +156,7 @@ impl Table {
             if let Some(x) = h.cell(r.f0, r.c0) {
                 let s = l.text(h, x);
                 let look = look_of(x.style, s.formatted.color, s.number.is_some(), &mut t);
-                row.push(CopiedCell { col: 0, text: s.formatted.text.replace('\u{2007}', " "), number: s.number, look, span: None });
+                row.push(CopiedCell { col: 0, text: s.formatted.text.replace('\u{2007}', " "), number: s.number, look, span: None, rich: rich(x) });
             }
             t.rows.push(row);
             t.widths.push(h.width.size(r.c0) as f32);
@@ -179,7 +183,7 @@ impl Table {
                 let look = look_of(x.style, s.formatted.color, s.number.is_some(), &mut t);
                 let c = x.col as u32;
                 let span = merges.iter().find(|m| m.f0 == f && m.c0 == c).map(|m| (m.f1.min(f1) - m.f0 + 1, m.c1.min(c1) - m.c0 + 1));
-                row.push(CopiedCell { col: c - r.c0, text, number: s.number, look, span });
+                row.push(CopiedCell { col: c - r.c0, text, number: s.number, look, span, rich: rich(x) });
             }
             // Merges whose first cell is empty still cover their area.
             let empty: Vec<Range> = merges.iter().filter(|m| m.f0 == f && !row.iter().any(|x: &CopiedCell| x.col == m.c0 - r.c0)).copied().collect();
@@ -292,12 +296,19 @@ impl Table {
                             // LibreOffice and Excel read the exact value back from these.
                             o += &format!(" sdval=\"{v}\" x:num=\"{v}\"");
                         }
-                        let css = self.looks.get(x.look as usize).map(Look::css).unwrap_or_default();
+                        let css = match self.looks.get(x.look as usize) {
+                            // Each part says how its letters are.
+                            Some(k) if x.rich.is_some() => Look { fill: k.fill, align: k.align, ..Default::default() }.css(),
+                            k => k.map(Look::css).unwrap_or_default(),
+                        };
                         if !css.is_empty() {
                             o += &format!(" style=\"{css}\"");
                         }
                         o += ">";
-                        o += &escape(&x.text).replace('\n', "<br>");
+                        match &x.rich {
+                            Some(r) => o += r,
+                            None => o += &escape(&x.text).replace('\n', "<br>"),
+                        }
                         o += "</td>";
                         c += x.span.map_or(1, |s| s.1.max(1));
                     }
@@ -318,7 +329,7 @@ impl Table {
     }
 }
 
-fn escape(s: &str) -> String {
+pub(crate) fn escape(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
     for c in s.chars() {
         match c {
@@ -344,6 +355,8 @@ pub struct PastedCell {
     /// The exact value, when the program wrote it apart from the text shown.
     pub number: Option<f64>,
     pub look: Look,
+    /// Where the letters change, and what is said of them; empty if they are all the same.
+    pub runs: Vec<(usize, Piece)>,
 }
 /// Cells by row and column, after spreading the merged ones.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -631,6 +644,96 @@ struct Building {
     shown: usize,
     marks: [usize; 4],
     colors: HashMap<u32, usize>,
+    pieces: Vec<(usize, Piece)>,
+}
+/// Letters of an element inside a cell, over those of the ones around it.
+fn piece_css(p: &mut Piece, css: &str) {
+    for d in css.split(';') {
+        let Some((k, v)) = d.split_once(':') else { continue };
+        let (k, v) = (k.trim().to_ascii_lowercase(), v.trim());
+        let low = v.to_ascii_lowercase();
+        match k.as_str() {
+            "font-weight" => p.marks[0] = Some(low.starts_with("bold") || low.parse::<u32>().is_ok_and(|n| n >= 600)),
+            "font-style" => p.marks[1] = Some(low.starts_with("italic") || low.starts_with("oblique")),
+            "text-decoration" | "text-decoration-line" => {
+                if low.contains("underline") {
+                    p.marks[2] = Some(true);
+                }
+                if low.contains("line-through") {
+                    p.marks[3] = Some(true);
+                }
+            }
+            "color" => p.color = color(&low).or(p.color),
+            "font-family" => {
+                let n = v.split(',').next().unwrap_or("").trim().trim_matches(['\'', '"']);
+                if !n.is_empty() && n.len() < 100 && !n.starts_with('-') && !matches!(n, "inherit" | "serif" | "sans-serif" | "monospace") {
+                    p.font = Some(n.into());
+                }
+            }
+            "font-size" => {
+                let n = |u: &str| low.strip_suffix(u).and_then(|n| n.trim().parse::<f32>().ok());
+                p.size = n("pt").or_else(|| n("px").map(|x| x * 0.75)).map(|s| (s * 10.).round() / 10.).filter(|s| (1. ..=409.).contains(s)).or(p.size);
+            }
+            "vertical-align" => match low.as_str() {
+                "super" => p.position = Some(1),
+                "sub" => p.position = Some(-1),
+                "baseline" => p.position = Some(0),
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+}
+/// Parts with their own letters in a cell of another program.
+const MAX_PIECES: usize = 1000;
+
+/// Text of some HTML without tables, to go inside a cell, and what it says of its letters.
+pub fn read_fragment(html: &str) -> Option<(String, Vec<(usize, Piece)>)> {
+    // Around the text, so that its spaces and what all of it has are not lost.
+    const EDGE: char = '\u{E000}';
+    let mut n = html.len().min(4096);
+    while !html.is_char_boundary(n) {
+        n -= 1;
+    }
+    let head = html[..n].to_ascii_lowercase();
+    // What browsers and programs mark as copied, when they do.
+    let a = html.find("<!--StartFragment-->").map_or_else(|| head.find("<body").and_then(|i| head[i..].find('>').map(|k| i + k + 1)).unwrap_or(0), |i| i + 20);
+    let b = html.find("<!--EndFragment-->").filter(|b| *b >= a).unwrap_or(html.len());
+    let body = html.get(a..b)?;
+    let lower = body.to_ascii_lowercase();
+    if body.len() > MAX_HTML / 2 || ["<table", "<td", "<th", "</td", "</t"].iter().any(|t| lower.contains(t)) {
+        return None;
+    }
+    let c = read_html(&format!("<table><tr><td>{EDGE}{body}{EDGE}</td></tr></table>"))?.rows.into_iter().next()?.into_iter().next()?;
+    let c = c?;
+    // A paragraph starts in a line of its own.
+    let text = c.text.strip_prefix(EDGE)?.trim_start_matches('\n');
+    let e = c.text.len() - text.len();
+    let text = text.trim_end_matches([EDGE, '\n']).to_string();
+    let mut runs: Vec<(usize, Piece)> = c.runs.into_iter().map(|(a, p)| (a.saturating_sub(e), p)).filter(|x| x.0 < text.len()).collect();
+    // Two at the start: the one of the edge and the one of the text.
+    while runs.len() > 1 && runs[1].0 == 0 {
+        runs.remove(0);
+    }
+    Some((text, runs))
+}
+
+/// The parts of a text that has lost `skip` bytes in front and has `len`. Empty if they are alike.
+fn pieces(v: Vec<(usize, Piece)>, skip: usize, len: usize) -> Vec<(usize, Piece)> {
+    let mut o: Vec<(usize, Piece)> = vec![];
+    for (a, p) in v {
+        let a = a.saturating_sub(skip);
+        if a >= len {
+            break;
+        }
+        match o.last_mut() {
+            Some(u) if u.0 == a => u.1 = p,
+            _ => o.push((a, p)),
+        }
+    }
+    only_partial(&mut o);
+    o.dedup_by(|b, a| a.1 == b.1);
+    if o.len() < 2 { vec![] } else { o }
 }
 
 /// Reads the first table of some HTML; `None` if it has none (then it is pasted as text).
@@ -652,7 +755,7 @@ pub fn read_html(html: &str) -> Option<Pasted> {
     let mut row: Option<usize> = None;
     let mut cell: Option<Building> = None;
     // Inline formatting open inside the cell: (tag, bold, italic, underline, strike, colour).
-    let mut inline: Vec<(String, [bool; 4], Option<u32>)> = vec![];
+    let mut inline: Vec<(String, [bool; 4], Option<u32>, Piece)> = vec![];
     let mut skip = 0usize;
     let mut i = start;
     let b = html.as_bytes();
@@ -667,7 +770,9 @@ pub fn read_html(html: &str) -> Option<Pasted> {
         if let Some((k, _)) = c.colors.iter().find(|x| *x.1 >= n) {
             look.color = Some(*k);
         }
-        let text = c.text.trim_matches(|c: char| c == ' ' || c == '\n' || c == '\r' || c == '\t').to_string();
+        let blank = |c: char| c == ' ' || c == '\n' || c == '\r' || c == '\t';
+        let text = c.text.trim_matches(blank).to_string();
+        let runs = if c.pieces.len() > 1 { pieces(c.pieces, c.text.len() - c.text.trim_start_matches(blank).len(), text.len()) } else { vec![] };
         let row = &mut grid[f];
         let mut col = row.len();
         while busy.get(col).is_some_and(|b| *b > f) {
@@ -685,7 +790,7 @@ pub fn read_html(html: &str) -> Option<Pasted> {
         if row.len() < col + cs {
             row.resize(col + cs, None);
         }
-        row[col] = Some(PastedCell { text, number: c.number, look });
+        row[col] = Some(PastedCell { text, number: c.number, look, runs });
         if rs > 1 {
             if busy.len() < col + cs {
                 busy.resize(col + cs, 0);
@@ -722,7 +827,14 @@ pub fn read_html(html: &str) -> Option<Pasted> {
                 if let Some(k) = col {
                     *c.colors.entry(k).or_default() += n;
                 }
-                if c.text.len() < MAX_CELL_TEXT {
+                if c.text.len() < MAX_CELL_TEXT && !t.is_empty() {
+                    let mut p = inline.last().map(|x| x.3.clone()).unwrap_or_default();
+                    for (m, on) in p.marks.iter_mut().zip([c.look.bold, c.look.italic, c.look.underline, c.look.strike]) {
+                        *m = m.or(on.then_some(true));
+                    }
+                    if c.pieces.len() < MAX_PIECES && c.pieces.last().is_none_or(|x| x.1 != p) {
+                        c.pieces.push((c.text.len(), p));
+                    }
                     let room = MAX_CELL_TEXT - c.text.len();
                     let k = (0..=t.len().min(room)).rev().find(|k| t.is_char_boundary(*k)).unwrap_or(0);
                     c.text += &t[..k];
@@ -814,7 +926,7 @@ pub fn read_html(html: &str) -> Option<Pasted> {
                 if number.is_some() && look.align == Some(HAlign::Right) {
                     look.align = None;
                 }
-                cell = Some(Building { text: String::new(), look, number, span: (span("rowspan"), span("colspan")), shown: 0, marks: [0; 4], colors: HashMap::new() });
+                cell = Some(Building { text: String::new(), look, number, span: (span("rowspan"), span("colspan")), shown: 0, marks: [0; 4], colors: HashMap::new(), pieces: vec![] });
             }
             ("td" | "th", true) if depth == 1 => {
                 if let (Some(c), Some(f)) = (cell.take(), row) {
@@ -856,7 +968,28 @@ pub fn read_html(html: &str) -> Option<Pasted> {
                 if let Some(s) = attr(&a, "style") {
                     apply_css(&mut l, s);
                 }
-                inline.push((n.to_string(), [l.bold, l.italic, l.underline, l.strike], l.color));
+                // What it says goes on top of what those around it do.
+                let mut p = inline.last().map(|x| x.3.clone()).unwrap_or_default();
+                if let Some(c) = attr(&a, "class") {
+                    c.split_whitespace().take(MAX_CLASSES).filter_map(|c| rules.get(c)).for_each(|r| piece_css(&mut p, r));
+                }
+                match n {
+                    "b" | "strong" => p.marks[0] = Some(true),
+                    "i" | "em" => p.marks[1] = Some(true),
+                    "u" | "ins" => p.marks[2] = Some(true),
+                    "s" | "strike" | "del" => p.marks[3] = Some(true),
+                    "sup" => p.position = Some(1),
+                    "sub" => p.position = Some(-1),
+                    _ => {}
+                }
+                if let Some(f) = attr(&a, "face") {
+                    piece_css(&mut p, &format!("font-family:{}", f.replace(';', "")));
+                }
+                p.color = attr(&a, "color").and_then(color).or(p.color);
+                if let Some(s) = attr(&a, "style") {
+                    piece_css(&mut p, s);
+                }
+                inline.push((n.to_string(), [l.bold, l.italic, l.underline, l.strike], l.color, p));
             }
             (n, true) if cell.is_some() => {
                 if let Some(k) = inline.iter().rposition(|x| x.0 == n) {
@@ -898,6 +1031,7 @@ impl Editor {
         let mut memo: HashMap<(u16, usize, Option<std::borrow::Cow<'static, str>>), u16> = HashMap::new();
         // Formats told apart by what they are: thousands of cells may share a handful.
         let mut looks: HashMap<String, usize> = HashMap::new();
+        let mut letters: HashMap<u16, std::sync::Arc<crate::rich::RunFont>> = HashMap::new();
         let mut v = Vec::with_capacity((rows * cols) as usize);
         for (df, row) in t.rows.iter().enumerate() {
             for (dc, x) in row.iter().enumerate() {
@@ -940,6 +1074,19 @@ impl Editor {
                 } else {
                     None
                 };
+                if formats && !csv && !x.runs.is_empty() && matches!(&content.value, Value::Txt(t) if *t == x.text) {
+                    let s = style.unwrap_or(base);
+                    let letters = match letters.get(&s) {
+                        Some(k) => k.clone(),
+                        None => {
+                            let k = self.letters_of(l, s)?;
+                            letters.insert(s, k.clone());
+                            k
+                        }
+                    };
+                    let r = Rich::with_pieces(&x.text, &x.runs, letters);
+                    content = self.rich_content(l, s, content, &r)?.0;
+                }
                 v.push((f, c, Some(content), style.filter(|s| *s != base)));
             }
         }

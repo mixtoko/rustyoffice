@@ -84,6 +84,12 @@ impl App {
     }
     /// `compare=FILE`, `combine=FILE` and `insert=FILE`, for screenshots.
     pub(crate) fn compare_cmd(&mut self, s: &str) -> bool {
+        if let Some(p) = s.strip_prefix("styles=") {
+            if let Some(WindowCommand::Files(id, _)) = self.ask_styles() {
+                self.read_styles(id, p.into());
+            }
+            return true;
+        }
         let (task, path) = match s.split_once('=') {
             Some(("compare", p)) => (Task::Compare, p),
             Some(("combine", p)) => (Task::Combine, p),

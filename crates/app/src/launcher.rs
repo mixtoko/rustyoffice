@@ -36,6 +36,8 @@ pub struct Launcher {
     areas: Vec<(Rect, Button)>,
     mouse: (f32, f32),
     selected: Option<usize>,
+    /// Button of the panel the keyboard is on (Tab).
+    focus: Option<Button>,
     /// Scroll offset of the list, in pixels.
     down: f32,
     /// Visible height of the list in the last draw.
@@ -68,6 +70,7 @@ impl Launcher {
             areas: vec![],
             mouse: (-1., -1.),
             selected: None,
+            focus: None,
             down: 0.,
             list_height: 0.,
             note: None,
@@ -214,6 +217,9 @@ impl Launcher {
             let c = [12., y, PANEL - 24., 42.];
             if inside(c, self.mouse.0, self.mouse.1) {
                 o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
+            }
+            if self.focus == Some(b) {
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 2., t.accent));
             }
             match b {
                 Button::New(k) => icon(o, k, 22., y + 9., 24.),
@@ -478,7 +484,8 @@ impl crate::window::Screen for Launcher {
                 _ => String::new(),
             }))
             .collect();
-        let focus = self.selected.and_then(|i| self.areas.iter().position(|z| z.1 == Button::Row(i)));
+        let on = self.focus.or(self.selected.map(Button::Row));
+        let focus = on.and_then(|b| self.areas.iter().position(|z| z.1 == b));
         crate::ui::access::simple_tree(&self.title(), &names, focus)
     }
     fn access_action(&mut self, r: accesskit::ActionRequest) -> Option<WindowCommand> {
@@ -514,6 +521,31 @@ impl crate::window::Screen for Launcher {
         let move_to = |e: Option<usize>, d: isize| -> Option<usize> {
             (n > 0).then(|| e.map_or(if d > 0 { 0 } else { n - 1 }, |e| (e as isize + d).clamp(0, n as isize - 1) as usize))
         };
+        match k {
+            // Through the buttons of the panel and then the list, and around.
+            Key::Tab => {
+                let ring: Vec<Option<Button>> = self.areas.iter().map(|z| z.1).filter(|b| matches!(b, Button::New(_) | Button::Templates | Button::Open | Button::Donate)).map(Some).chain((n > 0).then_some(None)).collect();
+                let now = if self.focus.is_none() && self.selected.is_none() { None } else { ring.iter().position(|b| *b == self.focus) };
+                let k = ring.len();
+                if k == 0 {
+                    return None;
+                }
+                let next = match now {
+                    Some(i) => (i + if m.shift { k - 1 } else { 1 }) % k,
+                    None if m.shift => k - 1,
+                    None => 0,
+                };
+                self.focus = ring[next];
+                self.selected = if self.focus.is_none() { Some(0) } else { None };
+                if self.focus.is_none() {
+                    self.into_view();
+                }
+                return None;
+            }
+            Key::Enter | Key::Char(' ') if self.focus.is_some() => return self.focus.and_then(|b| self.make(b)),
+            Key::Down | Key::Up | Key::PageDown | Key::PageUp | Key::Home | Key::End => self.focus = None,
+            _ => {}
+        }
         match k {
             Key::Char('o') if m.ctrl => return Some(WindowCommand::Dialog),
             Key::Char('q' | 'w') if m.ctrl => return Some(WindowCommand::Quit),
@@ -662,6 +694,28 @@ mod tests {
         assert_eq!(l.with_token(), Some(WindowCommand::Quit));
         assert!(dispatch::FORWARDED.lock().unwrap().contains(&(Component::Calc, vec![p.clone()])));
         std::fs::remove_file(p).unwrap();
+    }
+    #[test]
+    fn the_panel_with_the_keyboard() {
+        let (mut l, _rx) = launcher(list(2));
+        paint(&mut l);
+        let press = |l: &mut Launcher, k: Key, shift: bool| {
+            let o = l.key(k, Mods { shift, ..Mods::default() }, None);
+            paint(l);
+            o
+        };
+        for _ in 0..3 {
+            press(&mut l, Key::Tab, false);
+        }
+        assert_eq!(l.focus, Some(Button::New(Component::Impress)));
+        assert_eq!(press(&mut l, Key::Enter, false), Some(WindowCommand::ActivationToken));
+        assert_eq!(l.pending[0].0, Component::Impress);
+        press(&mut l, Key::Down, false);
+        assert_eq!((l.focus, l.selected), (None, Some(0)), "the arrows are for the list");
+        press(&mut l, Key::Tab, false);
+        assert_eq!((l.focus, l.selected), (Some(Button::New(Component::Writer)), None));
+        press(&mut l, Key::Tab, true);
+        assert_eq!((l.focus, l.selected), (None, Some(0)));
     }
     #[test]
     fn support_link_only_with_address() {

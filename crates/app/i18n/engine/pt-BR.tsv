@@ -4,6 +4,7 @@ El archivo está dañado o no es válido: {}.	O arquivo está danificado ou não
 El archivo tiene contraseña o usa un formato antiguo con otra extensión.	O arquivo tem senha ou usa um formato antigo com outra extensão.
 El archivo tiene contraseña.	O arquivo tem senha.
 No se pudo leer el archivo: {}.	Não foi possível ler o arquivo: {}.
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	algumas letras do PDF aparecem com uma fonte instalada em vez da sua
 no tienes permiso	você não tem permissão
 no tienes permiso para escribir en esa carpeta	você não tem permissão para gravar nessa pasta
 el archivo es de solo lectura	o arquivo é somente leitura
@@ -178,6 +179,9 @@ en esta forma no se puede escribir	nesta forma não é possível escrever
 no existe esa diapositiva	esse slide não existe
 la forma ya no está	a forma não existe mais
 la presentación no tiene diseños	a apresentação não tem layouts
+esta diapositiva no tiene un texto que repartir	este slide não tem texto para dividir
+las notas están dañadas	as anotações estão danificadas
+el patrón de notas está dañado	o mestre de anotações está danificado
 falta el patrón de notas	falta o slide mestre de notas
 diapositiva dañada	slide danificado
 el título ya no está	o título não existe mais
@@ -463,3 +467,8 @@ Número total de diapositivas	Número total de slides
 las fórmulas se guardan como valores	as fórmulas são salvas como valores
 los formatos y los gráficos no se guardan	os formatos e os gráficos não são salvos
 un CSV solo guarda una hoja	um CSV só guarda uma planilha
+aquí no hay ningún enlace	não há nenhum link aqui
+escribe el texto del enlace	escreva o texto do link
+ese archivo no tiene estilos	esse arquivo não tem estilos
+ese archivo usa una variante de formato que aquí no se lee	esse arquivo usa uma variante de formato que não é lida aqui
+la tabla no cabe en una diapositiva	a tabela não cabe em um slide

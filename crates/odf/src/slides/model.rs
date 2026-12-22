@@ -46,6 +46,8 @@ pub struct Gradient {
     /// Direction it advances, as in OOXML: 0 from left to right, 90 from top to bottom.
     pub angle: f32,
     pub radial: bool,
+    /// Centre of a radial one, in fractions of the shape.
+    pub center: (f32, f32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -356,6 +358,17 @@ impl Char {
         }
         c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link);
     }
+    /// Only what each of these letters says too: the others would inherit the rest.
+    pub fn shared(mut self, runs: &[Run]) -> Char {
+        for r in runs {
+            let (Run::Text(_, c) | Run::Field(_, _, c) | Run::Break(c)) = r;
+            macro_rules! c {
+                ($($k:ident),*) => {$( if c.$k.is_none() { self.$k = None; } )*};
+            }
+            c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link);
+        }
+        self
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -365,7 +378,14 @@ pub enum Field {
     Count,
     Date,
     Hour,
+    /// The name of the slide.
+    PageName,
+    /// The name of the file: which part of it, in `FILE_PARTS`.
+    File(usize),
+    Author,
 }
+/// Kinds of file name: the type of the field in PPTX (LibreOffice's) and `text:display` in ODF.
+pub const FILE_PARTS: [(&str, &str); 4] = [("file", "full"), ("file1", "path"), ("file2", "name"), ("file3", "name-and-extension")];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Run {
@@ -522,6 +542,9 @@ pub struct Pres {
     pub first: Option<i64>,
     /// Slide show settings and custom shows.
     pub show: super::show::Show,
+    /// Fonts the file carries.
+    pub fonts: Vec<super::embedded::Font>,
+    pub notes_master: Option<super::notes_master::NotesMaster>,
 }
 
 /// A chart, already translated for the format it goes to.

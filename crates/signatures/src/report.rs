@@ -16,6 +16,17 @@ pub enum Status {
     Invalid,
 }
 
+/// What a PDF got after a signature, in incremental updates that leave its pages as they were.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Added {
+    #[default]
+    Nothing,
+    /// Other signatures.
+    Signatures,
+    /// Metadata or data no reader shows.
+    Other,
+}
+
 #[derive(Clone, Debug)]
 pub struct Signature {
     /// Who signed: the common name of the certificate that made the signature (or that the
@@ -38,6 +49,8 @@ pub struct Signature {
     pub xades: bool,
     /// Why it is not valid, in English, for the details.
     pub detail: Option<String>,
+    /// A PDF: what was appended to the file after this signature.
+    pub added: Added,
 }
 
 impl Signature {
@@ -75,6 +88,7 @@ impl Signature {
             description: c.description.clone(),
             xades: c.xades,
             detail,
+            added: Added::Nothing,
         }
     }
     /// The certificate is outside its validity now.
@@ -91,11 +105,15 @@ pub struct Report {
     pub problem: Option<String>,
     /// Signatures beyond those checked (a document has at most 16).
     pub skipped: usize,
+    /// A PDF has a signature that is no longer one of the document: an update left it out.
+    pub removed: bool,
+    /// The signatures of a PDF file (shown in RustyDraw as a drawing converted from it).
+    pub pdf: bool,
 }
 
 impl Report {
     pub fn is_signed(&self) -> bool {
-        !self.signatures.is_empty() || self.problem.is_some()
+        !self.signatures.is_empty() || self.problem.is_some() || self.removed
     }
     /// The worst status of all.
     pub fn worst(&self) -> Option<Status> {

@@ -9,6 +9,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   fillable forms from the document's form fields and tagged, accessible PDFs (PDF/UA) with their structure.
 - Digital signatures: signed ODF and OOXML documents are checked on opening (XML-DSig, XAdES; RSA and ECDSA) and shown in
   File > Digital Signatures; File > Sign Digitally signs with a `.p12`/`.pfx` certificate (XAdES-BES, in the layout LibreOffice writes).
+- PDF signatures (PAdES): signed PDFs are checked when RustyDraw opens them, and any document can be exported as a
+  signed PDF (File > Export as Signed PDF…) or an existing PDF signed again in an incremental update.
 - Fontwork (WordArt) in RustyWriter, RustyImpress and RustyDraw: a gallery of styles, text bent along the 40 OOXML text warps with fill, outline, shadow and adjust handles, kept in PPTX, DOCX, ODP, ODG and ODT and exported to PDF as vectors.
 - Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
   automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
@@ -22,6 +24,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   lists and tables, cursor and arrows in visual order in RustyWriter; right-to-left sheets in RustyCalc and paragraphs in RustyImpress and RustyDraw; kept in DOCX, ODF, XLSX and PPTX, and searchable in PDF.
 - RustyCalc: insert sheets from another file, duplicated sheets keep their charts, images and notes, show or hide grid lines, headers and zeros,
   value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
+- RustyCalc: format part of the text of a cell (font, size, color, bold, italic, underline, strikethrough, superscript, subscript) while editing it,
+  in the cell or in the input line; kept in XLSX, ODS and HTML copy and paste, and by find and replace.
 
 ### RustyCalc
 - CSV files are edited as any other workbook: numbers, amounts, percentages, dates and times are values that sort, add up and take
@@ -41,13 +45,23 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   typing, styles updated from the selection, pictures replaced, saved and flipped, and the order of floating objects.
 - List of tracked changes (Review menu): author, date, kind and text of each one, filtered by author or kind, to go to
   it and accept or reject one, several or all of those shown.
+- Accessibility check (Review menu, and before exporting a tagged PDF): alternative texts, table headers, merged cells,
+  heading levels, contrast, links that only show the address, language and title; go to each one and fix it from there.
+- Styles from another document (DOCX, ODT and the rest it opens): choose which ones, and whether they replace those already here;
+  the styles and lists they need come with them.
 ### RustyImpress
 - Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
 - Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.
+- Find and replace changes formats too, as in RustyWriter (also in RustyCalc); hidden slides can go into the PDF and the print job.
+- Fields for the slide title, the file and its author, in texts and footers; a pause between the rounds of a show that loops.
+- Speaker notes with bold, italics, colour and lists, in the console and on paper too, and a basic notes master; a slide expanded into one for each topic.
+- The look of the end of a paragraph no longer reaches its other letters when a presentation is saved as ODP.
 
 ### RustyDraw
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as
   shapes, images, encrypted PDFs with their password; saved as ODG, never over the PDF.
+- Imported PDFs look like the original: text drawn with the fonts embedded in the file (kept in the drawing), clipping paths,
+  gradients, patterns, and scanned pages in fax (CCITT) and JBIG2.
 - Yellow handles on preset shapes, several shapes resized and rotated together, Shift, Alt and Ctrl while drawing and
   dragging, Area and Line dialogs, pictures as fill, and shape names and descriptions (also in RustyImpress).
 - Export as Image: PNG, JPG or SVG at any resolution, with a transparent background, one page or all; layers can be
@@ -65,9 +79,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Long sheets take a fraction of the memory to export or print (600,000 rows: 128 MB instead of 590): pages are drawn while the file is written.
 - Large documents answer sooner: running totals, `COUNTIFS`, `SUMIFS` and `COUNTIF` with `<` or `>` over whole columns, conditional formats that
   count, typing at the end of a long text document, and the first change and every save of an ODF file.
+- Neither a key nor the first click waits for a whole text document: Enter, Backspace and undo lay out the pages in view and the rest follows in another thread. Documents that
+  say "page X of Y" were laid out whole, twice, with every key.
+- RustyCalc compares two texts without copying them: sorting, lookups and criteria over columns of text take less time.
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
 
 ### Fixed
+- RustyImpress and RustyDraw: the lists of fonts, sizes and colours open; the drawing toolbar has the letter size and a » menu; pictures, tables and charts
+  take the empty placeholder; Ctrl+Enter, Shift+Enter and Page Up/Down work as in LibreOffice; a shape pasted over itself goes a little aside; spelling is
+  right inside tables; what is typed over a text keeps its look; drawings have page backgrounds. The launcher is fully usable from the keyboard.
 - RustyCalc functions compared with LibreOffice over tens of thousands of formulas: range operators between functions, lookups in unsorted or computed
   lists, empty cells given as arguments, limits of statistical functions, dates before March 1900 and many error codes.
 - Number formats with text among the digits (telephone numbers, `##\,##\,##0`) keep it when saving as ODS.

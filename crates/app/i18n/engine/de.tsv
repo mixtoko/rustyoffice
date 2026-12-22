@@ -344,6 +344,9 @@ en esta forma no se puede escribir	in diese Form kann nicht geschrieben werden
 no existe esa diapositiva	diese Folie existiert nicht
 la forma ya no está	die Form ist nicht mehr vorhanden
 la presentación no tiene diseños	die Präsentation hat keine Layouts
+esta diapositiva no tiene un texto que repartir	diese Folie hat keinen Text zum Aufteilen
+las notas están dañadas	die Notizen sind beschädigt
+el patrón de notas está dañado	der Notizenmaster ist beschädigt
 falta el patrón de notas	der Notizenmaster fehlt
 diapositiva dañada	beschädigte Folie
 el título ya no está	der Titel ist nicht mehr vorhanden
@@ -838,7 +841,9 @@ el PDF está dañado: {}	das PDF ist beschädigt: {}
 el PDF está protegido con contraseña	das PDF ist mit einem Kennwort geschützt
 el PDF usa algo que no se puede leer: {}	das PDF verwendet etwas, das nicht gelesen werden kann: {}
 las páginas del PDF de otro tamaño toman el de la primera	PDF-Seiten anderer Größe übernehmen die Größe der ersten
-los degradados y tramas del PDF se convierten en colores lisos	Verläufe und Muster des PDF werden zu einfarbigen Flächen
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	einige Buchstaben des PDF werden mit einer installierten statt mit ihrer eigenen Schrift angezeigt
+algunos degradados y tramas del PDF se convierten en colores lisos	einige Verläufe und Muster des PDF werden zu einfarbigen Flächen
+algunos recortes del PDF son aproximados	einige Beschneidungen des PDF sind nur angenähert
 no es un archivo PDF	es ist keine PDF-Datei
 una parte del contenido del PDF no se ha podido leer	ein Teil des PDF-Inhalts konnte nicht gelesen werden
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	eine Seite des PDF hat zu viele Objekte: Einige wurden weggelassen
@@ -849,6 +854,12 @@ no tiene páginas	es hat keine Seiten
 un cifrado distinto del estándar	eine andere als die Standardverschlüsselung
 el PDF es demasiado grande o complejo: se ha dejado fuera una parte	das PDF ist zu groß oder zu komplex: Ein Teil wurde weggelassen
 algunas imágenes del PDF se han guardado con menos resolución para que quepan	einige Bilder des PDF wurden mit geringerer Auflösung gespeichert, damit sie hineinpassen
+# PDF signatures
+hay datos antes del principio del PDF	vor dem Anfang des PDF stehen Daten
+la tabla de referencias cruzadas está rota	die Querverweistabelle ist beschädigt
+no hay tabla de referencias cruzadas	es gibt keine Querverweistabelle
+un PDF cifrado no se puede firmar todavía	ein verschlüsseltes PDF kann noch nicht signiert werden
+firmarlo cambiaría lo que cubren las firmas anteriores	das Signieren würde ändern, was die früheren Signaturen abdecken
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	Das ist die Kopfzeile einer Tabelle: Geben Sie einen Spaltennamen ein
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Ein Tabellenname beginnt mit einem Buchstaben oder „_“ und enthält nur Buchstaben, Ziffern, „_“ und Punkte
@@ -931,3 +942,11 @@ ese cambio ya no está	diese Änderung gibt es nicht mehr
 las fórmulas se guardan como valores	Formeln werden als Werte gespeichert
 los formatos y los gráficos no se guardan	Formate und Diagramme werden nicht gespeichert
 un CSV solo guarda una hoja	eine CSV enthält nur eine Tabelle
+aquí no hay ningún enlace	hier ist kein Link
+escribe el texto del enlace	geben Sie den Linktext ein
+este aviso no se arregla solo	dieser Hinweis lässt sich nicht automatisch beheben
+ese idioma no vale	diese Sprache ist ungültig
+ese archivo no tiene estilos	diese Datei hat keine Formatvorlagen
+ese archivo usa una variante de formato que aquí no se lee	diese Datei verwendet eine Formatvariante, die hier nicht gelesen wird
+esos estilos ya están en el documento	diese Formatvorlagen sind bereits im Dokument
+la tabla no cabe en una diapositiva	die Tabelle passt nicht auf eine Folie

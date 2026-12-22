@@ -111,7 +111,7 @@ fn percent(s: &str) -> Option<f32> {
     };
     v.is_finite().then(|| v.clamp(0., 20.))
 }
-fn numeral(n: i64, kind: &str) -> String {
+pub(crate) fn numeral(n: i64, kind: &str) -> String {
     let f = if kind.starts_with("alphaLc") {
         "lowerLetter"
     } else if kind.starts_with("alphaUc") {
@@ -205,7 +205,7 @@ impl Slide<'_, '_> {
             bold,
             italic,
             scale,
-            face: self.m.fonts.find(&family, bold, italic),
+            face: self.m.face(&family, bold, italic),
             color: color.unwrap_or_else(|| self.theme.colors[0]),
             rise: rise * size,
             base: rise,
@@ -260,6 +260,10 @@ impl Slide<'_, '_> {
                 "fld" if r.attr("type") == Some("slidecount") => {
                     self.m.counted = true;
                     self.m.total.to_string()
+                }
+                "fld" if r.attr("type").is_some_and(crate::names::is_name) => {
+                    let shown = self.m.name_field(r.attr("type").unwrap_or_default(), self.number);
+                    shown.unwrap_or_else(|| original.to_string())
                 }
                 // Automatic dates show today's, as when the presentation is shown.
                 "fld" if r.attr("type").is_some_and(|t| t.starts_with("datetime")) => r.attr("type").and_then(crate::edit::date_field).unwrap_or_default(),
@@ -388,7 +392,7 @@ impl Slide<'_, '_> {
             }
             // The bullet of an ordinary font is drawn with it: Carlito's is huge.
             if let Some(n) = child("buFont").and_then(|f| f.attr("typeface")).filter(|n| !n.starts_with('+') && !n.contains("dings") && *n != "Symbol") {
-                l.face = self.m.fonts.find(n, false, false);
+                l.face = self.m.face(n, false, false);
             }
             let f = self.m.fonts.shape_text(&l.face, &t);
             (l, f)

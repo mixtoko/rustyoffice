@@ -566,3 +566,22 @@ fn long_chains_recompute_whole() {
     assert_eq!((ve(&l, 0, "B3999"), ve(&l, 0, "C4001")), ("4009".into(), "5100".into()));
     assert!(ve(&l, 0, "B9000").starts_with('#') && ve(&l, 0, "C1").starts_with('#'));
 }
+
+/// A big file is checked on another thread while something else is done with it.
+#[test]
+fn nothing_comes_out_of_a_wrong_file() {
+    let (mut l, mut e) = empty();
+    let mut x = 7u64;
+    let v = (0..40_000u32).map(|i| {
+        x = x.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (i / 8, i % 8, (x >> 20).to_string())
+    });
+    e.write(&mut l, 0, v.collect()).unwrap();
+    let (b, seen) = e.bytes_and(&l, |b| b.to_vec()).unwrap();
+    assert!(b.len() > 256 << 10 && b == seen);
+    assert_eq!(b, e.bytes(&l).unwrap());
+    // On screen there is something that has not been written.
+    let mut other = l.clone();
+    std::sync::Arc::make_mut(&mut other.sheets[0]).set_value(3, 3, Value::Num(1.5));
+    assert!(e.bytes_and(&other, |_| ()).unwrap_err().contains("D4"));
+}

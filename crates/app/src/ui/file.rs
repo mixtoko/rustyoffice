@@ -233,6 +233,8 @@ impl App {
         let key = crate::encrypted::for_save(key, p.password.as_ref(), &path).map_err(|e| p.note = Some(trf!("No se ha guardado: {}", e))).ok()?;
         let mut lost = vec![];
         let r = (|| -> Result<bool, String> {
+            // Already in the format of the file, if there was something to do while it was checked.
+            let mut done = None;
             let ooxml = match &mut p.view {
                 View::Sheet(v) => {
                     let e = p.editor.as_mut().ok_or("no hay nada que guardar")?;
@@ -256,7 +258,11 @@ impl App {
                         ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
                         return Ok(false);
                     }
-                    e.bytes(&v.workbook)?
+                    let (own, props) = (&p.path, p.props.as_ref().map(|x| &x.0));
+                    let other = crate::formats::target_kind(&path, own).is_some();
+                    let (b, r) = e.bytes_and(&v.workbook, |b| other.then(|| super::tools::properties::for_saving(&path, own, props, b.to_vec())))?;
+                    done = r;
+                    b
                 }
                 View::Word(v) => {
                     // Text or web page: a copy, and the document stays the one it was.
@@ -272,7 +278,10 @@ impl App {
                 _ => return Err("no hay nada que guardar".into()),
             };
             let b;
-            (b, lost) = super::tools::properties::for_saving(&path, &p.path, p.props.as_ref().map(|x| &x.0), ooxml)?;
+            (b, lost) = match done {
+                Some(r) => r?,
+                None => super::tools::properties::for_saving(&path, &p.path, p.props.as_ref().map(|x| &x.0), ooxml)?,
+            };
             let b = super::modify::write(b, &mut wanted, &mut lost)?;
             let b = super::signing::strip(b)?;
             let b = crate::encrypted::seal(key.as_ref(), b)?;
@@ -299,6 +308,7 @@ impl App {
                 });
                 p.path = path;
                 p.title = name;
+                super::impress::names::tell(p);
                 p.mark_saved();
                 let id = p.id;
                 self.forget_copy(id);

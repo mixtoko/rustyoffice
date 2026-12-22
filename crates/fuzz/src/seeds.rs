@@ -229,6 +229,15 @@ pub fn slides() -> Vec<Vec<u8>> {
         }
         v.push(pptx);
     }
+    // A drawing with a font inside, as ODG and as PPTX.
+    use pdf_import::hostile::{embedded_font, squares, EMBEDDED};
+    if let Ok(c) = pdf_import::to_odg(embedded_font(&squares(12), "FontFile2", "", EMBEDDED), None, &Default::default()) {
+        if let Ok(p) = odf::slides::to_pptx(&c.odg) {
+            v.push(p.bytes);
+        }
+        v.push(c.odg);
+    }
+    v.extend(pdf_import::hostile::drawings().into_iter().map(|d| d.1));
     v.extend(fontwork_slides());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.odp").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.pptx").to_vec());
@@ -701,10 +710,208 @@ pub fn signatures() -> Vec<Vec<u8>> {
         signature_data!("user-3des-rc2.p12").to_vec(),
         signature_data!("user-pbmac1.p12").to_vec(),
         signature_data!("ec.p12").to_vec(),
+        signature_data!("openssl-detached.pdf").to_vec(),
+        signature_data!("openssl-ec.pdf").to_vec(),
+        signature_data!("openssl-sha1.pdf").to_vec(),
+        signature_data!("poppler-cades.pdf").to_vec(),
+        signature_data!("poppler-pkcs7.pdf").to_vec(),
     ];
     v.extend(broken);
     v.push(declared_size(signature_data!("libreoffice-xmlsec1.odt").to_vec()));
+    v.extend(signed_pdfs(&id, &ec, &o));
     v
+}
+
+/// PDFs signed here, once and twice, and with what an attacker would change: the byte range, a
+/// signature cut short, an update after it.
+fn signed_pdfs(id: &signatures::pkcs12::Identity, ec: &signatures::pkcs12::Identity, o: &signatures::odf::Options) -> Vec<Vec<u8>> {
+    let once = signatures::sign(signature_data!("poppler-libreoffice.pdf"), id, o).expect("sign");
+    let twice = signatures::sign(&once, ec, o).expect("sign");
+    let replace = |b: &[u8], from: &[u8], to: &[u8]| -> Vec<u8> {
+        let at = b.windows(from.len()).rposition(|w| w == from).expect("seed");
+        [&b[..at], to, &b[at + from.len()..]].concat()
+    };
+    let range = replace(&once, b"/ByteRange[0 ", b"/ByteRange[1 ");
+    let short = replace(&once, b"/Contents<30", b"/Contents<3)");
+    let mut after = twice.clone();
+    after.extend_from_slice(b"1 0 obj\n<< >>\nendobj\n");
+    let mut v = vec![once, twice, range, short, after];
+    v.extend(tampered_pdfs(id, o));
+    v
+}
+
+/// A PDF of these objects, numbered from 1.
+fn assembled(objs: &[String], trailer: &str) -> Vec<u8> {
+    let mut b = b"%PDF-1.7\n".to_vec();
+    let mut offs = vec![];
+    for (i, o) in objs.iter().enumerate() {
+        offs.push(b.len());
+        b.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let x = b.len();
+    b.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for o in offs {
+        b.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    b.extend_from_slice(format!("trailer\n<</Size {}{trailer}>>\nstartxref\n{x}\n%%EOF\n", objs.len() + 1).as_bytes());
+    b
+}
+
+/// `b` with an incremental update of these objects (classic cross-reference).
+fn updated(b: &[u8], objs: &[(u32, String)]) -> Vec<u8> {
+    let number = |key: &[u8]| -> u32 {
+        let at = b.windows(key.len()).rposition(|w| w == key).expect("seed") + key.len();
+        b[at..].iter().skip_while(|c| c.is_ascii_whitespace()).take_while(|c| c.is_ascii_digit()).fold(0, |n, c| n * 10 + (c - b'0') as u32)
+    };
+    let (size, prev) = (number(b"/Size"), number(b"startxref"));
+    let size = objs.iter().map(|o| o.0 + 1).max().unwrap_or(0).max(size);
+    let mut out = b.to_vec();
+    let mut offs = vec![];
+    for (n, s) in objs {
+        offs.push((*n, out.len()));
+        out.extend_from_slice(format!("{n} 0 obj\n{s}\nendobj\n").as_bytes());
+    }
+    let x = out.len();
+    out.extend_from_slice(b"xref\n");
+    for (n, o) in offs {
+        out.extend_from_slice(format!("{n} 1\n{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<</Size {size}/Root 1 0 R/Prev {prev}>>\nstartxref\n{x}\n%%EOF\n").as_bytes());
+    out
+}
+
+/// Signed PDFs changed afterwards in ways dressed as harmless: content that says it is a
+/// cross-reference stream, the security store or the metadata; the information dictionary
+/// pointing at the content; a reference that pointed nowhere; annotations added or removed.
+fn tampered_pdfs(id: &signatures::pkcs12::Identity, o: &signatures::odf::Options) -> Vec<Vec<u8>> {
+    let content = |dict: &str, amount: &str| {
+        let data = format!("BT /F1 12 Tf 72 700 Td (Pago: {amount} EUR) Tj ET");
+        format!("<<{dict}/Length {}>>\nstream\n{data}\nendstream", data.len())
+    };
+    let doc = |catalog: &str, page: &str, dict: &str, trailer: &str| {
+        let objs = [
+            catalog.to_string(),
+            "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".into(),
+            page.to_string(),
+            content(dict, "100"),
+            "<</Title(t)>>".into(),
+            "<</Font<</F1 7 0 R>>>>".into(),
+            "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>".into(),
+            "<</Type/Annot/Subtype/Stamp/Rect[300 600 500 650]/Contents(ANULADO)>>".into(),
+        ];
+        signatures::sign(&assembled(&objs, trailer), id, o).expect("sign")
+    };
+    let (cat, page) = ("<</Type/Catalog/Pages 2 0 R>>", "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots[8 0 R]>>");
+    let mut v = vec![];
+    for (catalog, dict, trailer) in [
+        (cat, "/Type/XRef", "/Root 1 0 R"),
+        (cat, "/Type/DSS", "/Root 1 0 R"),
+        ("<</Type/Catalog/Pages 2 0 R/DSS 4 0 R>>", "", "/Root 1 0 R"),
+        (cat, "", "/Root 1 0 R/Info 4 0 R"),
+        ("<</Type/Catalog/Pages 2 0 R/Metadata 4 0 R>>", "/Type/Metadata/Subtype/XML", "/Root 1 0 R"),
+    ] {
+        let b = doc(catalog, page, dict, trailer);
+        v.push(updated(&b, &[(4, content(dict, "900"))]));
+    }
+    // A content stream that pointed nowhere, defined after signing.
+    let b = doc(cat, "<</Type/Page/Parent 2 0 R/Contents[4 0 R 99 0 R]/Resources 6 0 R>>", "", "/Root 1 0 R");
+    v.push(updated(&b, &[(99, content("", "900"))]));
+    // Another content that no cross-reference lists, for readers that look for it.
+    let hidden = [assembled(&["<</Type/Catalog/Pages 2 0 R>>".into(), "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".into(), "<</Type/Page/Parent 2 0 R/Contents 4 0 R>>".into(), content("", "100")], "/Root 1 0 R"), format!("4 0 obj\n{}\nendobj\n", content("", "900")).into_bytes()].concat();
+    let hidden = updated(&hidden, &[(5, "<</Title(t)>>".into())]);
+    let hidden = signatures::sign(&hidden, id, o).expect("sign");
+    v.push([&hidden[..], &[b' '; 5000]].concat());
+    v.push([&hidden[..], b"\n"].concat());
+    v.push(updated(&hidden, &[(5, "<</Title(u)>>".into())]));
+    // A FreeText added over the amount, the stamp removed, a visible signature widget, an
+    // invisible one, and an object nothing points to.
+    let b = doc(cat, page, "", "/Root 1 0 R");
+    let free = "<</Type/Annot/Subtype/FreeText/Rect[60 690 300 720]/DA(/Helv 12 Tf 0 g)/Contents(Pago: 900 EUR)>>";
+    let page_with = |annots: &str| format!("<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots[{annots}]>>");
+    v.push(updated(&b, &[(3, page_with("8 0 R 9 0 R 50 0 R")), (50, free.into())]));
+    v.push(updated(&b, &[(3, page_with("9 0 R"))]));
+    for (rect, f) in [("60 690 300 720", 4), ("0 0 0 0", 132)] {
+        v.push(updated(&b, &[
+            (3, page_with("8 0 R 9 0 R 50 0 R")),
+            (50, format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(x)/Rect[{rect}]/F {f}/V 51 0 R/AP<</N 52 0 R>>>>")),
+            (51, "<</Type/Sig/Filter/Adobe.PPKLite/Contents<00>/ByteRange[0 0 0 0]>>".into()),
+            (52, content("/Type/XObject/Subtype/Form/BBox[0 0 240 30]", "900")),
+        ]));
+    }
+    v.push(updated(&b, &[(50, content("", "900"))]));
+    // Objects with a second role that is drawn or run, and the one that may change.
+    let courier = "<</Type/Font/Subtype/Type1/BaseFont/Courier>>";
+    let b = doc(cat, page, "", "/Root 1 0 R/Info 7 0 R");
+    v.push(updated(&b, &[(7, courier.into())]));
+    let b = doc("<</Type/Catalog/Pages 2 0 R/AcroForm 6 0 R>>", page, "", "/Root 1 0 R");
+    v.push(updated(&b, &[(6, "<</Font<</F1 50 0 R>>/Fields[9 0 R]/SigFlags 3>>".into()), (50, courier.into())]));
+    let b = doc("<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[7 0 R]>>>>", page, "", "/Root 1 0 R");
+    v.push(updated(&b, &[(7, "<</Type/Font/Subtype/Type1/BaseFont/Courier/FT/Sig>>".into())]));
+    let b = doc("<</Type/Catalog/Pages 2 0 R/OpenAction 5 0 R/DSS 5 0 R>>", page, "", "/Root 1 0 R");
+    v.push(updated(&b, &[(5, "<</S/JavaScript/JS(1)>>".into())]));
+    v.extend(ambiguous_pdfs(&doc(cat, page, "", "/Root 1 0 R"), &content("/Type/XObject/Subtype/Form/BBox[0 0 400 60]", "900"), &page_with("8 0 R 9 0 R 50 0 R")));
+    v.extend(heavy_pdfs(id, o));
+    v
+}
+
+/// Updates of a signed PDF that two readers may take for different things: numbers that are
+/// almost the same, keys, numbers and cross-references that are there twice, another
+/// generation, a widget without area with something to draw, a signature that is taken out.
+fn ambiguous_pdfs(b: &[u8], drawn: &str, page: &str) -> Vec<Vec<u8>> {
+    let sig = "<</Type/Sig/Filter/Adobe.PPKLite/Contents<00>/ByteRange[0 0 0 0]>>";
+    let widget = |more: &str| updated(b, &[(3, page.into()), (50, format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(x){more}/V 51 0 R/AP<</N 52 0 R>>>>")), (51, sig.into()), (52, drawn.into())]);
+    let change = |x: Vec<u8>, from: &str, to: &str| -> Vec<u8> {
+        let at = x.windows(from.len()).rposition(|w| w == from.as_bytes()).expect("seed");
+        [&x[..at], to.as_bytes(), &x[at + from.len()..]].concat()
+    };
+    let same = updated(b, &[(5, "<</Title(t)>>".into())]);
+    vec![
+        widget("/Rect[60 690 60 690]/F 132"),
+        widget("/Rect[60 690 300 720]/F 32"),
+        widget("/Rect[60 690 300 720]/F 4294967298"),
+        widget("/Rect[60 690 300 720]/Rect[0 0 0 0]/F 4/F 132"),
+        updated(b, &[(3, page.replacen("/Contents", "/MediaBox[0 0 612.00000001 792]/Annots[]/Contents", 1))]),
+        updated(b, &[(1, "<</Type/Catalog/Pages 2 0 R>>".into()), (4, drawn.into())]),
+        change(same.clone(), "5 0 obj", "5 1 obj"),
+        change(same.clone(), "00000 n", "00001 n"),
+        change(same.clone(), "/Root 1 0 R", "/Root 9 0 R/Root 1 0 R"),
+        change(same.clone(), "/Prev", "/XRefStm 99/Prev"),
+        change(same.clone(), "/Size 1", "/Size  "),
+        change(same.clone(), "xref\n5 1\n", "xref\n5 0\n5 1\n"),
+        updated(b, &[(5, "<</Title(t)>>".into()), (5, "<</Title(u)>>".into())]),
+        updated(b, &[(5, "<</Title(t)".into())]),
+        change(same.clone(), "startxref\n", "startxref %a\n"),
+        change(same.clone(), "/Size 1", "/Size 200000000"),
+        [b, &[b' '; 5000][..]].concat(),
+        same,
+    ]
+}
+
+/// Signed PDFs small in bytes with much to follow: an annotation many times below a chain of
+/// large fields, many fields below them, and one list for many pages and fields.
+fn heavy_pdfs(id: &signatures::pkcs12::Identity, o: &signatures::odf::Options) -> Vec<Vec<u8>> {
+    let doc = |form: &str, annots: &str, more: Vec<String>| {
+        let mut objs = vec![
+            format!("<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[{form}]>>>>"),
+            "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_string(),
+            format!("<</Type/Page/Parent 2 0 R/Contents 4 0 R/Annots {annots}>>"),
+            "<</Length 0>>\nstream\n\nendstream".into(),
+            "<</Title(t)>>".into(),
+        ];
+        objs.extend(more);
+        let b = signatures::sign(&assembled(&objs, "/Root 1 0 R/Info 5 0 R"), id, o).expect("sign");
+        updated(&b, &[(5, "<</Title(u)>>".into())])
+    };
+    let numbers = |from: usize, n: usize| (0..n).map(|i| format!("{} 0 R ", from + i)).collect::<String>();
+    let chain: Vec<String> = (0..17).map(|i| format!("<</T(a)/X[{}]/Parent {} 0 R>>", "5 0 R ".repeat(500), 7 + i)).collect();
+    let fields: Vec<String> = (0..1000).map(|_| "<</Parent 6 0 R>>".to_string()).collect();
+    let list = format!("[{}]", "5 0 R ".repeat(8000));
+    let nodes: Vec<String> = (0..1000).map(|_| "<</FT/Sig/T(aaaaaaaa)/Kids 6 0 R>>".to_string()).collect();
+    vec![
+        doc("", &format!("[{}]", "6 0 R ".repeat(8000)), chain.clone()),
+        doc(&numbers(23, 1000), "[]", [chain, fields].concat()),
+        doc(&numbers(7, 1000), "6 0 R", [vec![list], nodes].concat()),
+    ]
 }
 
 /// A package that declares 352 MB for its content, which is 4 KB.
