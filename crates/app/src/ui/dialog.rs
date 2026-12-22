@@ -32,6 +32,7 @@ mod mailings;
 mod names;
 mod pages;
 mod header_footer;
+mod story;
 pub(super) mod form;
 mod analysis;
 mod compute;

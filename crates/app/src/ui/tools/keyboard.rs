@@ -47,7 +47,7 @@ impl App {
         let Some(menu) = &self.menu else {
             // Only where nothing else is asking for keys.
             let busy = self.dialog.is_some() || self.prompt.is_some() || self.imp.dialog.is_some() || self.common.dialog.is_some() || self.writer.dialog.is_some();
-            if busy || self.herr.special_chars.is_some() || self.equation.is_some() || self.header_footer_panel.is_some() || self.data.opened() || self.show.is_some() {
+            if busy || self.herr.special_chars.is_some() || self.equation.is_some() || self.data.opened() || self.show.is_some() {
                 return None;
             }
             let a = match k {

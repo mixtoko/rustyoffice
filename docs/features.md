@@ -20,9 +20,9 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - Different odd and even headers and footers, "Page X of Y" in one step, page borders, a line between columns and a text watermark (saved as Word and LibreOffice do).
 - Line spacing (multiple, exact, at least), keep lines together and page break before, a Tabs dialog with leaders, and restart, continue or start numbering at N.
 - Captions (Figure, Table, Equation, Drawing) numbered with SEQ fields, and a table of figures with page numbers and links.
-- A navigator (Ctrl+F5) with headings, tables, images, comments, bookmarks and named sections that also moves whole chapters.
+- A navigator (F5) with headings, tables, images, comments, bookmarks and named sections that also moves whole chapters and changes their level.
 - Charts (Insert > Chart) with a small grid to type or paste their data, edited later with a double-click; the data travels in a workbook inside the DOCX, as Word does.
-- Headers and footers edited in place (double-click) with page number, page count and date fields.
+- Headers and footers edited in place (double-click) or in a dialog with three zones of several lines, with page number, page count, date, time and file name.
 - Track changes (shown like LibreOffice, recorded with Ctrl+Shift+C, accept or reject one, one and on to the next, or all; and a list of them in a side panel, filtered by author or kind), comparing two versions of a document, merging reviewed copies, and comments in the margin (add, reply, edit, resolve, hide, delete one or all).
 - Accessibility check: missing alternative texts, table headers and merged cells, skipped heading levels, low contrast, links that only show the address, and missing language or title, to go to each and fix it; also offered before exporting PDF/UA.
 - Load styles from another document (DOCX, ODT…), choosing which ones and whether they replace those already there, with the styles and lists they need.

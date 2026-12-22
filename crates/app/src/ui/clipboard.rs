@@ -20,7 +20,6 @@ impl App {
             && self.common.dialog.is_none()
             && self.imp.dialog.is_none()
             && !self.data.opened()
-            && self.header_footer_panel.is_none()
             && self.equation.is_none()
             && self.filter.is_none()
             && self.merge.is_none()
@@ -38,9 +37,6 @@ impl App {
         }
         if self.equation.is_some() {
             return Some(FieldId::Equation);
-        }
-        if self.header_footer_panel.is_some() {
-            return Some(FieldId::Story);
         }
         if self.filter.is_some() {
             return Some(FieldId::Filter);

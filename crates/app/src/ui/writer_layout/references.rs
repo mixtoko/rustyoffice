@@ -105,15 +105,16 @@ impl App {
     pub(in crate::ui) fn edit_with_pages<T>(&mut self, mut f: impl FnMut(&mut Editor, Selection, Pages) -> Result<(Selection, T), String>) -> Option<T> {
         self.in_word(|v, fonts| {
             let mut out = None;
-            let mut pages = v.paragraph_pages();
+            let mut pages = (v.paragraph_pages(), v.page_labels());
             let from = v.editor().map_or(0, |e| e.step_mark());
             for _ in 0..2 {
                 v.edit(fonts, |e, s| {
-                    let (s, x) = f(e, s, &|p| pages.get(&p).copied())?;
+                    e.lend_page_labels(pages.1.clone());
+                    let (s, x) = f(e, s, &|p| pages.0.get(&p).copied())?;
                     out.get_or_insert(x);
                     Ok(s)
                 })?;
-                let now = v.paragraph_pages();
+                let now = (v.paragraph_pages(), v.page_labels());
                 if now == pages {
                     break;
                 }
