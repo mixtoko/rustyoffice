@@ -104,7 +104,8 @@ impl<'a> Package<'a> {
         if f.size() > limit {
             return Err(Problem::Unsupported("part too large".into()));
         }
-        let mut v = Vec::with_capacity(f.size() as usize);
+        // The declared size is the file's word: room for more is made as the bytes come.
+        let mut v = Vec::with_capacity(f.size().min(1 << 20) as usize);
         // A wrong CRC or a truncated stream ends in an error here.
         f.take(limit + 1).read_to_end(&mut v).map_err(|_| Problem::Changed)?;
         if v.len() as u64 > limit {
@@ -200,5 +201,16 @@ mod tests {
             assert_eq!(part_name(u, false), None, "{u}");
         }
         assert_eq!(part_name(&uri_of("Pictures/a b ñ.png"), false).as_deref(), Some("Pictures/a b ñ.png"));
+    }
+    /// Found by the fuzzer: one byte of the size a 5 KB package declares for a part made its
+    /// reader reserve 352 MB.
+    #[test]
+    fn a_declared_size_reserves_nothing() {
+        let mut b = include_bytes!("../tests/data/libreoffice-xmlsec1.odt").to_vec();
+        // The entry of content.xml in the central directory; its size is 22 bytes before the name.
+        let at = b.windows(4).enumerate().filter(|(i, w)| *w == b"PK\x01\x02" && b[i + 46..].starts_with(b"content.xml")).map(|x| x.0).next().unwrap();
+        b[at + 27] = 0x16;
+        let v = Package::open(&b).unwrap().read("content.xml", MAX_PART).unwrap_or_default();
+        assert!(v.capacity() < 4 << 20, "{}", v.capacity());
     }
 }

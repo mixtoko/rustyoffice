@@ -374,6 +374,23 @@ pub fn rezip(entries: &[(String, Vec<u8>)], deflate: bool) -> Vec<u8> {
     w.finish().map(|c| c.into_inner()).unwrap_or_default()
 }
 
+/// Writes another size (packed or not) or checksum in one entry of the central directory: what a
+/// file declares about its parts is not what they hold.
+pub fn zip_sizes(r: &mut Rng, b: &mut [u8]) {
+    let entries: Vec<usize> = b.windows(4).enumerate().filter(|x| x.1 == b"PK\x01\x02" && x.0 + 46 <= b.len()).map(|x| x.0).collect();
+    if entries.is_empty() {
+        return;
+    }
+    let at = *r.pick(&entries) + *r.pick(&[24usize, 24, 24, 20, 16]);
+    if r.one_in(2) {
+        // Only its highest byte: up to 4 GB.
+        b[at + 3] = r.next() as u8;
+    } else {
+        let v = *r.pick(&[0u32, 1, 0xFFFF, 0x3F_FFFF, 0x0FFF_FFFF, 0x1FFF_FFFF, 0x2000_0000, 0x7FFF_FFFF, 0xFFFF_FFFE, 0xFFFF_FFFF]);
+        b[at..at + 4].copy_from_slice(&v.to_le_bytes());
+    }
+}
+
 /// One change to a ZIP package: a part mutated (as XML when it is), dropped, swapped,
 /// truncated or renamed, and the whole re-zipped. Falls back to bytes if it does not unzip.
 pub fn zip_package(r: &mut Rng, b: &mut Vec<u8>, other: &[u8], dict: &[&str]) {
@@ -418,6 +435,9 @@ pub fn zip_package(r: &mut Rng, b: &mut Vec<u8>, other: &[u8], dict: &[&str]) {
     }
     let out = rezip(&e, !r.one_in(4));
     *b = out;
+    if r.one_in(12) {
+        zip_sizes(r, b);
+    }
     if r.one_in(20) {
         bytes(r, b, other);
     }
