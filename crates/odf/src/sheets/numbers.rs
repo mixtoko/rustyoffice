@@ -23,6 +23,20 @@ const LOCALES: &[(&str, &str, u32)] = &[
     ("pt", "BR", 0x0416),
     ("ja", "JP", 0x0411),
     ("zh", "CN", 0x0804),
+    ("en", "IN", 0x4009),
+    ("hi", "IN", 0x0439),
+    ("bn", "IN", 0x0445),
+    ("pa", "IN", 0x0446),
+    ("gu", "IN", 0x0447),
+    ("or", "IN", 0x0448),
+    ("ta", "IN", 0x0449),
+    ("te", "IN", 0x044A),
+    ("kn", "IN", 0x044B),
+    ("ml", "IN", 0x044C),
+    ("as", "IN", 0x044D),
+    ("mr", "IN", 0x044E),
+    ("sa", "IN", 0x044F),
+    ("kok", "IN", 0x0457),
 ];
 
 /// Excel code for an ODF data style; `None` if it is the general one.
@@ -93,6 +107,11 @@ fn literal(t: &str, o: &mut String, pct: bool, date: bool) {
     *o = together;
 }
 
+/// Code of a language and country in Excel's tags.
+fn lcid(language: Option<&str>, country: Option<&str>) -> Option<u32> {
+    LOCALES.iter().find(|l| Some(l.0) == language && Some(l.1) == country).map(|l| l.2)
+}
+
 fn whole(min: usize, groups: bool) -> String {
     if !groups {
         return if min == 0 { "#".into() } else { "0".repeat(min) };
@@ -100,6 +119,21 @@ fn whole(min: usize, groups: bool) -> String {
     let mut s = "#".repeat(4usize.saturating_sub(min)) + &"0".repeat(min);
     let k = s.len() - 3;
     s.insert(k, ',');
+    s
+}
+
+/// `#,##0` as `#,##,##0`, and `0,000000` as `00,00,000`.
+fn lakhs(e: &str) -> String {
+    let digits: Vec<char> = e.chars().filter(|c| *c != ',').collect();
+    let n = digits.len().max(6);
+    let mut s = String::new();
+    for i in 0..n {
+        let right = n - 1 - i;
+        s.push(if i < n - digits.len() { '#' } else { digits[i + digits.len() - n] });
+        if ooxml::regional::separates(right, true) {
+            s.push(',');
+        }
+    }
     s
 }
 
@@ -115,6 +149,12 @@ fn section(n: &Node) -> Option<String> {
     let pct = kind == "percentage-style";
     let date = kind == "date-style" || kind == "time-style";
     let no_cap = n.attr("truncate-on-overflow") == Some("false");
+    // ODF has no sizes for the groups: a style of India has its thousands in lakhs and crores.
+    // Excel takes one locale per section, so with that of a currency the code alone says it.
+    let indian = n.attr("country") == Some("IN") && n.children.iter().any(|h| &*h.name == "number" && h.attr("grouping") == Some("true"));
+    if indian && !n.children.iter().any(|h| &*h.name == "currency-symbol" && lcid(h.attr("language"), h.attr("country")).is_some()) {
+        o.push_str(&format!("[$-{:X}]", lcid(n.attr("language"), Some("IN")).unwrap_or(0x4009)));
+    }
     let mut hours_seen = false;
     let mut found_any = false;
     for h in &n.children {
@@ -132,6 +172,9 @@ fn section(n: &Node) -> Option<String> {
                 let d = num("decimal-places").unwrap_or(0).min(30);
                 let m = num("min-decimal-places").unwrap_or(d).min(d);
                 let mut e = whole(num("min-integer-digits").unwrap_or(1).min(30), h.attr("grouping") == Some("true"));
+                if indian && h.attr("grouping") == Some("true") {
+                    e = lakhs(&e);
+                }
                 // Text placed among the digits (`number:embedded-text`).
                 let mut embedded: Vec<(usize, String)> =
                     h.all_items("embedded-text").filter_map(|t| Some((t.num::<usize>("position")?, t.text.clone()))).collect();
@@ -196,11 +239,7 @@ fn section(n: &Node) -> Option<String> {
             "text" => literal(&h.text, &mut o, pct, date),
             "currency-symbol" => {
                 let s = h.text.trim();
-                let lcid = LOCALES
-                    .iter()
-                    .find(|l| Some(l.0) == h.attr("language") && Some(l.1) == h.attr("country"))
-                    .map(|l| format!("-{:X}", l.2))
-                    .unwrap_or_default();
+                let lcid = lcid(h.attr("language"), h.attr("country")).map(|l| format!("-{l:X}")).unwrap_or_default();
                 if s.is_empty() && lcid.is_empty() {
                     continue;
                 }
@@ -299,6 +338,8 @@ struct Section {
     pieces: Vec<Piece>,
     pct: bool,
     elapsed_hours: bool,
+    /// Language of India whose thousands it has, by its tag or by how the digits are grouped.
+    indian: Option<u32>,
 }
 
 fn split(c: &str) -> Vec<String> {
@@ -328,7 +369,7 @@ fn split(c: &str) -> Vec<String> {
 }
 
 fn parse_section(s: &str) -> Section {
-    let mut x = Section { color: None, cond: None, pieces: vec![], pct: false, elapsed_hours: false };
+    let mut x = Section { color: None, cond: None, pieces: vec![], pct: false, elapsed_hours: false, indian: None };
     let c: Vec<char> = s.chars().collect();
     let mut i = 0;
     let mut lit = String::new();
@@ -381,6 +422,8 @@ fn parse_section(s: &str) -> Section {
                     if !symbol.is_empty() {
                         flush_literal(&mut lit, &mut x.pieces);
                         x.pieces.push(Piece::Currency(symbol.into(), lcid));
+                    } else if ooxml::format::indian_locale(loc) {
+                        x.indian = Some(lcid.unwrap_or(0x4009));
                     }
                 } else if matches!(l.as_str(), "h" | "hh" | "m" | "mm" | "s" | "ss") {
                     flush_literal(&mut lit, &mut x.pieces);
@@ -443,6 +486,9 @@ fn parse_section(s: &str) -> Section {
                 flush_literal(&mut lit, &mut x.pieces);
                 let b: String = c[begin..j].iter().collect();
                 x.pieces.push(block(&b));
+                if ooxml::format::indian_groups(b.split('.').next().unwrap_or("")) {
+                    x.indian = x.indian.or(Some(0x4009));
+                }
                 i = j;
                 continue;
             }
@@ -635,6 +681,10 @@ fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)
         Class::Number => "number-style",
     };
     o.push_str(&format!("<number:{tag} style:name=\"{}\"", escape(name)));
+    if s.indian.is_some() && s.pieces.iter().any(|p| matches!(p, Piece::Digits { groups: true, .. })) {
+        let (l, c) = s.indian.and_then(lang).unwrap_or(("en", "IN"));
+        o.push_str(&format!(" number:language=\"{l}\" number:country=\"{c}\""));
+    }
     if s.elapsed_hours {
         o.push_str(" number:truncate-on-overflow=\"false\"");
     }
@@ -786,6 +836,31 @@ mod tests {
         assert!(matches!(class(&code), Class::Number));
         assert!(t.elapsed().as_secs_f64() < 0.5, "{:?}", t.elapsed());
         assert!(to_odf("N", &"0".repeat(MAX_CODE)).is_some());
+    }
+    /// Lakhs and crores: ODF says them with the language of the style, as LibreOffice does.
+    #[test]
+    fn indian_groups_and_back() {
+        for (c, back, tag) in [
+            ("#,##,##0", "[$-4009]#,##,##0", " number:language=\"en\" number:country=\"IN\""),
+            ("[$-4009]#,##0.00", "[$-4009]#,##,##0.00", " number:language=\"en\" number:country=\"IN\""),
+            ("[$-4000439]#,##0", "[$-439]#,##,##0", " number:language=\"hi\" number:country=\"IN\""),
+            ("[$₹-4009]#,##,##0.00", "[$₹-4009]#,##,##0.00", " number:language=\"en\" number:country=\"IN\""),
+            ("#,##,##0;[Red]-#,##,##0", "[$-4009]#,##,##0;[Red][$-4009]-#,##,##0", "country=\"IN\""),
+            // Neither a currency nor a code without thousands changes how it groups.
+            ("[$₹-4009]#,##0", "[$₹-4009]#,##0", "<number:currency-style style:name=\"N\">"),
+            ("[$-4009]0.0", "0.0", "<number:number-style style:name=\"N\">"),
+        ] {
+            let x = to_odf("N", c).unwrap();
+            assert!(x.contains(tag), "{c}: {x}");
+            let v = to_excel("N", &styles(&x)).unwrap().replace('"', "");
+            assert_eq!(v, back, "{x}");
+            for n in [123456789.5, -1234567.] {
+                assert_eq!(ooxml::format::format_value(n, &v, false), ooxml::format::format_value(n, c, false), "{c} {v}");
+            }
+            // From there on it does not change any more.
+            assert_eq!(to_excel("N", &styles(&to_odf("N", &v).unwrap())).unwrap().replace('"', ""), v);
+        }
+        assert_eq!((lakhs("0,000,000"), lakhs("#,##0"), lakhs("00,000,000")), ("00,00,000".into(), "#,##,##0".into(), "0,00,00,000".into()));
     }
     #[test]
     fn excel_to_odf_and_back() {
