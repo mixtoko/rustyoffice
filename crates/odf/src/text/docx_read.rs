@@ -175,6 +175,7 @@ impl L<'_> {
             self.indent_of_text = setting("compatibilityMode").is_none_or(|m| m < 15);
             self.doc.no_shrink = setting("compatibilityMode").is_none_or(|m| m < 15) || setting("shrinkJustifiedSpaces") == Some(0);
             self.doc.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(r.0)? != 0))).collect();
+            self.doc.endnotes_apart = setting("endnotesApart") == Some(1);
             super::references::docx_note_numbers(&s, &mut self.doc);
             self.merge_source(&s);
             self.doc.forms_only = s.child("w:documentProtection").is_some_and(|p| p.attr("w:edit") == Some("forms") && matches!(p.attr("w:enforcement"), Some("1" | "true" | "on")));
@@ -1348,8 +1349,11 @@ fn field_kind(instr: &str) -> Option<Field> {
     Some(match p.as_str() {
         "PAGE" => Field::Page,
         "NUMPAGES" | "SECTIONPAGES" => Field::Pages,
-        "DATE" => Field::Date,
-        "TIME" => Field::Hour,
+        "DATE" | "TIME" => {
+            let w = ooxml::word_fields::words(instr);
+            let picture = w.iter().position(|x| x == "\\@").and_then(|i| w.get(i + 1)).filter(|p| !p.is_empty()).cloned();
+            if p == "DATE" { Field::Date(picture) } else { Field::Hour(picture) }
+        }
         "TITLE" => Field::Title,
         "SUBJECT" => Field::Subject,
         "AUTHOR" | "LASTSAVEDBY" => Field::Author,

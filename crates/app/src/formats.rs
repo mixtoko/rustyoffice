@@ -53,6 +53,32 @@ pub fn plain(p: &Path) -> Option<document::plain::Format> {
     (!other).then_some(f)
 }
 
+/// An empty file with the extension of a document, as a file manager's "New document" leaves
+/// it: it opens as a blank document of that kind, as in LibreOffice.
+fn empty(p: &Path) -> Option<odf::Kind> {
+    if !std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() == 0) {
+        return None;
+    }
+    match extension(p).as_str() {
+        "odt" | "ott" | "docx" | "docm" | "dotx" | "dotm" => Some(odf::Kind::Text),
+        "ods" | "ots" | "xlsx" | "xlsm" | "xltx" | "xltm" => Some(odf::Kind::Sheet),
+        "odp" | "otp" | "pptx" | "pptm" | "potx" | "potm" => Some(odf::Kind::Presentation),
+        "odg" | "otg" => Some(odf::Kind::Drawing),
+        _ => None,
+    }
+}
+
+/// The OOXML of a blank document of a kind.
+fn blank(k: odf::Kind) -> Result<Vec<u8>, String> {
+    let mut q = match k {
+        odf::Kind::Text => crate::templates::blank_document(&crate::settings::current()),
+        odf::Kind::Sheet => crate::templates::blank_workbook(&crate::settings::current()),
+        odf::Kind::Presentation => presentation::template::fresh(),
+        odf::Kind::Drawing => presentation::template::drawing(),
+    };
+    q.write().map_err(|e| e.to_string())
+}
+
 fn extension(p: &Path) -> String {
     p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
@@ -100,6 +126,9 @@ fn is_compound_file(p: &Path) -> bool {
 /// binary. An encrypted OOXML file goes by its extension, so that it opens in the right place and
 /// says it has a password.
 pub fn kind(p: &Path) -> Option<odf::Kind> {
+    if let Some(k) = empty(p) {
+        return Some(k);
+    }
     if is_compound_file(p) {
         let b = std::fs::read(p).ok().filter(|b| b.len() <= binary::MAX_FILE)?;
         let t = binary::kind(&b)?;
@@ -140,6 +169,11 @@ fn xlsb(p: &Path, b: Vec<u8>, mut warnings: Vec<String>) -> Result<(Vec<u8>, Vec
 /// Reads a file as OOXML: the file itself, or its translation if it is OpenDocument; with its warnings.
 pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
     let b = std::fs::read(p).map_err(|e| e.to_string())?;
+    if b.is_empty() {
+        if let Some(k) = empty(p) {
+            return Ok((blank(k)?, vec![]));
+        }
+    }
     if b.starts_with(&binary::CFB_MAGIC) {
         let mut kind = binary::kind(&b);
         let mut b = b;
@@ -204,7 +238,7 @@ fn noted(mut q: Package) -> Package {
 
 /// Whether what the tab holds is a translation and not the file itself.
 fn translated(p: &Path) -> bool {
-    extension(p) == "xlsb" || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some() || pdf(p)
+    extension(p) == "xlsb" || empty(p).is_some() || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some() || pdf(p)
 }
 
 /// Whether writing to `target` means writing OpenDocument: by the extension or, if it is the tab's
@@ -353,6 +387,33 @@ mod tests {
         assert_eq!(to_ooxml("a.b.ODT"), "a.b.docx");
         assert_eq!(warn_once(&odt, &["x".into()]), Some("x".into()));
         assert_eq!(warn_once(&odt, &["x".into()]), None);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn an_empty_file_opens_as_a_blank_document_of_its_kind() {
+        let d = testdir::TempDir::new("formats-empty");
+        std::fs::create_dir_all(&d).unwrap();
+        for (name, k, part) in [
+            ("a.odt", odf::Kind::Text, "word/document.xml"),
+            ("b.docx", odf::Kind::Text, "word/document.xml"),
+            ("c.ods", odf::Kind::Sheet, "xl/workbook.xml"),
+            ("d.odp", odf::Kind::Presentation, "ppt/presentation.xml"),
+            ("e.odg", odf::Kind::Drawing, "ppt/presentation.xml"),
+        ] {
+            let p = d.join(name);
+            std::fs::write(&p, b"").unwrap();
+            assert_eq!(kind(&p), Some(k), "{name}");
+            let (b, w) = read(&p).unwrap();
+            assert!(w.is_empty() && Package::from_bytes(b.clone()).unwrap().exists(part), "{name}");
+            // Saved in the format of its name.
+            let (out, _) = for_saving(&p, &p, b).unwrap();
+            assert!(Package::from_bytes(out).is_ok(), "{name}");
+        }
+        // Any other empty file is not a document.
+        let t = d.join("f.bin");
+        std::fs::write(&t, b"").unwrap();
+        assert_eq!(kind(&t), None);
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

@@ -167,3 +167,87 @@ fn turned_text_goes_and_comes_back() {
         assert_eq!(x.matches(k).count(), 1, "{k} {x}");
     }
 }
+
+/// What a letter template shows when LibreOffice opens it: the sender comes from the user's
+/// settings, and the fixed date of the template is the date it is opened.
+#[test]
+fn templates_show_todays_date_and_no_stale_sender() {
+    let body = r#"<text:p><text:sender-firstname>Someone</text:sender-firstname>, <text:sender-city text:fixed="true">Kept</text:sender-city></text:p><text:p><text:date text:fixed="true">1/1/2000</text:date></text:p>"#;
+    let b = odt("", "", body, "");
+    let p = |b: &[u8]| {
+        let d = open(&to_docx(b).unwrap().bytes);
+        let v: Vec<_> = d.sections.iter().flat_map(|s| s.blocks.iter()).filter_map(|x| if let document::Block::Paragraph(p) = x { Some(p.clone()) } else { None }).collect();
+        (v[0].text(), v[1].chunks.iter().any(|t| matches!(t.content, RunContent::Field(_))), v[1].text())
+    };
+    let (sender, live, date) = p(&b);
+    assert_eq!(sender, ", Kept");
+    // In a document the fixed date stays.
+    assert!(!live && date.contains("1/1/2000"));
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    q.set("mimetype", b"application/vnd.oasis.opendocument.text-template".to_vec());
+    let (_, live, _) = p(&q.write().unwrap());
+    assert!(live);
+}
+
+/// A page break before a table, which Word keeps in the first paragraph of the table.
+#[test]
+fn a_page_break_before_a_table_survives_both_ways() {
+    let autos = r#"<style:style style:name="Tb" style:family="table"><style:table-properties style:width="10cm" fo:break-before="page"/></style:style>"#;
+    let body = r#"<text:p>Antes</text:p><table:table table:style-name="Tb"><table:table-column/><table:table-row><table:table-cell><text:p>Celda</text:p></table:table-cell></table:table-row></table:table>"#;
+    let x = to_docx(&odt("", autos, body, "")).unwrap().bytes;
+    let d = open(&x);
+    let Some(document::Block::Table(t)) = d.sections[0].blocks.get(1) else { panic!() };
+    let Some(document::Block::Paragraph(p)) = t.rows[0].cells[0].blocks.first() else { panic!() };
+    assert!(p.prop.page_break_before);
+    // And back to ODT, on the table, where LibreOffice looks for it.
+    let o = from_docx(&x).unwrap().bytes;
+    assert!(part(&o, "content.xml").contains("fo:break-before=\"page\""));
+}
+
+/// A date field keeps the format of its ODF style, in Word's picture and back.
+#[test]
+fn date_fields_keep_their_format() {
+    let autos = r#"<number:date-style style:name="N9"><number:month number:textual="true" number:style="long"/><number:text/><number:day/><number:text>, </number:text><number:year number:style="long"/></number:date-style>"#;
+    let body = r#"<text:p><text:date style:data-style-name="N9">December 22, 2026</text:date></text:p>"#;
+    let x = to_docx(&odt("", autos, body, "")).unwrap().bytes;
+    assert!(part(&x, "word/document.xml").contains(r#"DATE \@ &quot;MMMM d, yyyy&quot;"#), "{}", part(&x, "word/document.xml"));
+    let d = open(&x);
+    let f = d.sections[0].blocks.iter().find_map(|b| match b {
+        document::Block::Paragraph(p) => p.chunks.iter().find_map(|t| if let RunContent::Field(f) = &t.content { Some(f.kind.clone()) } else { None }),
+        _ => None,
+    });
+    assert_eq!(f, Some(document::fields::LiveField::Date { picture: Some("MMMM d, yyyy".into()), time: false }));
+    let o = part(&from_docx(&x).unwrap().bytes, "content.xml");
+    assert!(o.contains(r#"<number:month number:textual="true" number:style="long"/><number:text> </number:text><number:day/><number:text>, </number:text><number:year number:style="long"/>"#), "{o}");
+}
+
+/// LibreOffice puts the endnotes of its own texts on a page of their own, unless the text says
+/// `ContinuousEndnotes` (as those from Word do).
+#[test]
+fn endnotes_apart_unless_continuous() {
+    let body = r#"<text:p>a<text:note text:id="n" text:note-class="endnote"><text:note-citation>i</text:note-citation><text:note-body><text:p>nota</text:p></text:note-body></text:note></text:p>"#;
+    for (continuous, apart) in [(None, true), (Some(true), false), (Some(false), true)] {
+        let mut q = ooxml::Package::from_bytes(odt("", "", body, "")).unwrap();
+        if let Some(c) = continuous {
+            q.set("settings.xml", format!(r#"<office:document-settings xmlns:office="o" xmlns:config="c"><config:config-item config:name="ContinuousEndnotes" config:type="boolean">{c}</config:config-item></office:document-settings>"#).into_bytes());
+        }
+        let x = to_docx(&q.write().unwrap()).unwrap().bytes;
+        assert_eq!(open(&x).endnotes_apart, apart, "{continuous:?}");
+        // And so it is saved again in ODT.
+        let s = part(&from_docx(&x).unwrap().bytes, "settings.xml");
+        assert_eq!(s.contains(r#""ContinuousEndnotes" config:type="boolean">true<"#), !apart, "{continuous:?}");
+    }
+}
+
+/// Two frames on the page, one after the other: the second does not take in the first.
+#[test]
+fn frames_on_the_page_stay_apart() {
+    let frame = |name: &str, y: &str, text: &str| format!(r#"<draw:frame draw:name="{name}" text:anchor-type="page" text:anchor-page-number="1" svg:x="2cm" svg:y="{y}" svg:width="10cm"><draw:text-box fo:min-height="1cm"><text:p>{text}</text:p></draw:text-box></draw:frame>"#);
+    let body = format!("{}{}<text:p>Cuerpo</text:p>", frame("A", "2cm", "Primero"), frame("B", "5cm", "Segundo"));
+    let x = to_docx(&odt("", "", &body, "")).unwrap().bytes;
+    let all: String = ooxml::Package::from_bytes(x.clone()).unwrap().names().filter(|n| n.starts_with("word/") && n.ends_with(".xml")).map(String::from).collect::<Vec<_>>().iter().map(|n| part(&x, n)).collect();
+    let boxes: Vec<&str> = all.split("<w:txbxContent>").skip(1).collect();
+    assert_eq!(boxes.len(), 2, "{all}");
+    // Neither box holds the other.
+    assert!(boxes.iter().all(|b| b[..b.find("</w:txbxContent>").unwrap()].matches("Primero").count() + b[..b.find("</w:txbxContent>").unwrap()].matches("Segundo").count() == 1));
+}

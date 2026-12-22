@@ -577,10 +577,13 @@ impl<'a, 'b> Odp<'a, 'b> {
         if let Some(e) = m.attr("draw:style-name").and_then(|n| self.style("drawing-page", n, Scope::Styles)) {
             master_def.background = self.fill(&[e], "style:drawing-page-properties", p);
         }
-        // Old-style background, in the "-background" presentation style.
-        if master_def.background.is_none() {
+        // Old-style background, in the "-background" presentation style: LibreOffice shows it
+        // also when the page says it has none.
+        if matches!(master_def.background, None | Some(Fill::Nothing)) {
             let c = self.string("presentation", Some(&format!("{name}-background")), Scope::Styles, true);
-            master_def.background = self.fill(&c, "style:graphic-properties", p);
+            if let Some(f) = self.fill(&c, "style:graphic-properties", p) {
+                master_def.background = Some(f);
+            }
         }
         let level = |suffix: &str| -> Level {
             let c = self.string("presentation", Some(&format!("{name}-{suffix}")), Scope::Styles, true);

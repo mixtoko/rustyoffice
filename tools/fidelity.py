@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Compares what RustyOffice and LibreOffice show for the same files, worst first.
 
-  fidelity.py RUSTYOFFICE_BINARY WORK_DIR FILE... [--save] [--jobs N] [--sheets N] [--json OUT]
+  fidelity.py RUSTYOFFICE_BINARY WORK_DIR FILE... [--save | --import] [--jobs N] [--sheets N] [--json OUT]
 
 Without --save: our PDF of each file (`--pdf`) against LibreOffice's.
 With --save: each file is opened and saved with us in its own format (`--convert`; the ones we
 only read, as OOXML), and LibreOffice's PDF of the saved file is compared with the one of the
 original, which shows what saving loses.
+With --import: the files are PDFs; each is converted to ODG with us (`--convert`) and our PDF of
+that drawing is compared with the PDF itself, which shows what importing a PDF loses.
 
 For each file: pages of each PDF, words that are not on the same page, words missing from the
 whole document and difference between the pages at low resolution. The score is 0 for the same
@@ -54,7 +56,9 @@ def environment(work):
         f.write('<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig>'
                 f'<include>/etc/fonts/fonts.conf</include><dir>{FONTS}</dir>'
                 f'<cachedir>{env["XDG_CACHE_HOME"]}/fontconfig</cachedir></fontconfig>')
-    env.update(FONTCONFIG_FILE=conf, LANG="en_US.UTF-8", LC_ALL="en_US.UTF-8", SAL_USE_VCLPLUGIN="svp", TMPDIR=work)
+    # PAPERSIZE: LibreOffice takes the paper of documents that do not say it from the locale
+    # (Letter in en_US); RustyOffice, A4.
+    env.update(FONTCONFIG_FILE=conf, LANG="en_US.UTF-8", LC_ALL="en_US.UTF-8", PAPERSIZE="a4", SAL_USE_VCLPLUGIN="svp", TMPDIR=work)
     return env
 
 
@@ -71,7 +75,8 @@ def libreoffice(files, work, env, jobs):
     os.makedirs(links, exist_ok=True)
     pdf, pending = {}, {}
     for f in files:
-        k = digest(f)
+        # The same bytes may be different documents by their extension (empty files).
+        k = digest(f) + os.path.splitext(f)[1].replace(".", "-")
         pdf[f] = os.path.join(out, k + ".pdf")
         if not os.path.exists(pdf[f]):
             link = os.path.join(links, k + os.path.splitext(f)[1])
@@ -146,6 +151,7 @@ def main():
     a.add_argument("work")
     a.add_argument("files", nargs="+")
     a.add_argument("--save", action="store_true", help="what opening and saving loses")
+    a.add_argument("--import", dest="imported", action="store_true", help="what importing a PDF loses")
     a.add_argument("--jobs", type=int, default=6)
     a.add_argument("--sheets", type=int, default=0)
     a.add_argument("--json")
@@ -154,7 +160,7 @@ def main():
     files = [os.path.realpath(f) for f in o.files]
     os.makedirs(work, exist_ok=True)
     env = environment(work)
-    tmp = os.path.join(work, "saved" if o.save else "ours")
+    tmp = os.path.join(work, "saved" if o.save else "imported" if o.imported else "ours")
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp)
 
@@ -162,12 +168,20 @@ def main():
         i, f = a
         ext = os.path.splitext(f)[1][1:].lower()
         out = os.path.join(tmp, f"{i}.{SAVED.get(ext, ext) if o.save else 'pdf'}")
-        code, error = run([binary, "--convert" if o.save else "--pdf", f, out], env, 120)
+        if o.imported:
+            odg = os.path.join(tmp, f"{i}.odg")
+            code, error = run([binary, "--convert", f, odg], env, 120)
+            if code != 0 or not os.path.exists(odg):
+                return None, error
+        code, error = run([binary, "--convert" if o.save else "--pdf", odg if o.imported else f, out], env, 120)
         return out if code == 0 and os.path.exists(out) else None, error
 
     with concurrent.futures.ThreadPoolExecutor(o.jobs) as pool:
         made = dict(zip(files, pool.map(ours, enumerate(files))))
-    lo = libreoffice(files + [m[0] for m in made.values() if o.save and m[0]], work, env, o.jobs)
+    if o.imported:
+        lo = {f: f for f in files}
+    else:
+        lo = libreoffice(files + [m[0] for m in made.values() if o.save and m[0]], work, env, o.jobs)
 
     def compare(a):
         i, f = a
@@ -178,7 +192,7 @@ def main():
             return dict(r, note="LibreOffice does not open it", score=-1.0)
         if not first or not os.path.exists(first):
             return r
-        folder = os.path.join(work, "pages", ("s" if o.save else "o") + str(i))
+        folder = os.path.join(work, "pages", ("s" if o.save else "i" if o.imported else "o") + str(i))
         shutil.rmtree(folder, ignore_errors=True)
         try:
             x, y = pages(first, env), pages(lo[f], env)

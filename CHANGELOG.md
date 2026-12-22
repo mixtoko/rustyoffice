@@ -22,6 +22,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   functions folded.
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
 
+### Fixed
+- Closer to LibreOffice when opening and saving: date formats and today's date in templates, page breaks before tables, endnotes on their own page, hidden slides left out of the PDF, old presentation backgrounds, empty files, printed sheet columns, and grouped shapes from DOC files; `tools/fidelity.py --import` measures PDF import.
+
 ## [0.3.0-alpha] - 2026-12-22
 
 ### Highlights

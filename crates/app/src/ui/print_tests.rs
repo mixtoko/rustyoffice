@@ -264,6 +264,31 @@ fn slides_with_notes_and_handouts() {
     let _ = std::fs::remove_dir_all(cups);
 }
 
+/// Hidden slides are not exported nor printed, as in LibreOffice; their notes neither.
+#[test]
+fn hidden_slides_are_left_out_of_the_pdf() {
+    let d = dir("hidden-slides");
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    let id = b.app.tabs[0].id;
+    let page = |i: u32| {
+        let mut p = Page { width: 720., height: 405., ..Default::default() };
+        p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: i });
+        p
+    };
+    let hidden = vec![false, true, false, false, true];
+    let p = presentation::Presentation { pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}")).collect(), comments: vec![], warnings: vec![], transitions: vec![] };
+    b.app.handle_event(Event::Slides(id, p));
+    b.paint();
+    let out = d.join("a.pdf");
+    b.app.export(out.clone());
+    until(&mut b, |a| a.tabs[0].conversion.is_none());
+    assert_eq!(pdf_pages(&std::fs::read(&out).unwrap()), 3);
+    let Some(t) = b.app.basic_job(Target::File(out)) else { panic!() };
+    assert_eq!(*t.notes, ["Nota 0", "Nota 2", "Nota 3"]);
+    let _ = std::fs::remove_dir_all(d);
+}
+
 /// Presses the area of an action, as with the mouse.
 fn press(b: &mut Bench, a: Action) {
     b.app.make(a);

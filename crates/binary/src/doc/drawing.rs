@@ -270,7 +270,7 @@ impl Writer<'_, '_> {
         let mut xfrm = frame(s, [x, y, w, h], degrees);
         if !s.children.is_empty() {
             let r = s.inside;
-            let (tag, ns) = if top { ("wpg:wgp", " xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\"") } else { ("wpg:grpSp", "") };
+            let (tag, ns) = if top { ("wpg:wgp", " xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"") } else { ("wpg:grpSp", "") };
             let _ = write!(o, "<{tag}{ns}><wpg:cNvGrpSpPr/><wpg:grpSpPr>{xfrm}<a:chOff x=\"{}\" y=\"{}\"/><a:chExt cx=\"{}\" cy=\"{}\"/></a:xfrm></wpg:grpSpPr>", r[0], r[1], (r[2] - r[0]).max(1), (r[3] - r[1]).max(1));
             for c in &s.children {
                 let (l, t, r, b) = (c.place[0].min(c.place[2]), c.place[1].min(c.place[3]), c.place[0].max(c.place[2]), c.place[1].max(c.place[3]));

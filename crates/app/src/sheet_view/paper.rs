@@ -216,8 +216,15 @@ impl SheetView {
                         break;
                     }
                     let o = &mut p.commands;
-                    o.push(Command::Clip { x: x0 as f32 - 1., y: (y + (begin - p0) * zd) as f32 - 1., w: w as f32 + 2., h: ((u.1 + u.2 - begin) * zd) as f32 + 2. });
+                    let (cx, cw) = (x0 as f32 - 1., w as f32 + 2.);
+                    o.push(Command::Clip { x: cx, y: (y + (begin - p0) * zd) as f32 - 1., w: cw, h: ((u.1 + u.2 - begin) * zd) as f32 + 2. });
+                    let start = o.len();
                     self.area(h, &vf, &vc, &|q| (x0 + (q - px) * zd) as f32, &|q| (y + (q - p0) * zd) as f32, z, f, o, &crate::LIGHT);
+                    // Texts of the cells beside the page are cut away: in the PDF they would
+                    // still be found and copied.
+                    let mut drawn = o.split_off(start);
+                    drawn.retain(|c| !matches!(c, Command::Text { x, size, shape, rotation, .. } if *rotation == 0. && (*x >= cx + cw || *x + shape.width * *size <= cx)));
+                    o.extend(drawn);
                     o.push(Command::EndClip);
                     row = u.0.max(row) + 1;
                 }
@@ -318,5 +325,22 @@ mod tests {
         assert!(p.iter().all(|pg| has(pg, "Título")));
         // Each data column is printed once, after the titles.
         assert_eq!((1..6).filter(|c| p.iter().any(|pg| has(pg, &format!("dato{c}")))).count(), 5);
+    }
+
+    /// A cell is printed only on the page of its column, not cut away at the edge of the next.
+    #[test]
+    fn each_cell_on_one_page() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..6).map(|c| (0, c, format!("dato{c}"))).collect()).unwrap();
+        e.width(&mut l, 0, 0, 5, 300.).unwrap();
+        let (p, _, _) = SheetView::pages_with(l, true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+        assert!(p.len() >= 3, "{}", p.len());
+        for c in 0..6 {
+            let t = format!("dato{c}");
+            let n = p.iter().filter(|pg| pg.commands.iter().any(|o| matches!(o, Command::Text { shape, .. } if *shape.text == *t))).count();
+            assert_eq!(n, 1, "{t}");
+        }
     }
 }

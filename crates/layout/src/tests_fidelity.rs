@@ -270,3 +270,16 @@ fn turned_cells_inside_others_take_no_longer() {
     build(&doc(inner));
     assert!(time.elapsed().as_secs_f64() < 1., "{:?}", time.elapsed());
 }
+
+/// A page break in the first paragraph of a table moves the whole table to the next page.
+#[test]
+fn a_page_break_in_the_first_cell_goes_before_the_table() {
+    let mut first = para("celda");
+    first.prop.page_break_before = true;
+    let cell = Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(first)], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
+    let row = Row { cells: vec![cell], ..Default::default() };
+    let t = Table { grid: vec![200.], rows: vec![row], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false };
+    let p = build(&doc(vec![Block::Paragraph(para("antes")), Block::Table(t)]));
+    assert_eq!(p.len(), 2);
+    assert!(p[1].texts.iter().any(|x| &*x.shape.text == "celda"));
+}

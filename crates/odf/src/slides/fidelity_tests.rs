@@ -112,3 +112,14 @@ fn a_box_is_made_to_fit_as_its_master_says() {
     assert!(fit(shrinks, "") && fit(shrinks, not));
     assert!(!fit(not, "") && !fit(shrinks, r#"draw:fit-to-size="false""#));
 }
+
+/// The old background of a master, in its "-background" style, even if the page says none.
+#[test]
+fn the_old_master_background_wins_over_no_fill() {
+    let d = String::from_utf8(deck("", "", "", "")).unwrap();
+    let d = d.replacen("<office:automatic-styles>", r##"<office:styles><style:style style:name="M-background" style:family="presentation"><style:graphic-properties draw:fill="solid" draw:fill-color="#666666"/></style:style></office:styles><office:automatic-styles><style:style style:name="Mdp" style:family="drawing-page"><style:drawing-page-properties draw:fill="none"/></style:style>"##, 1);
+    let d = d.replacen(r#"style:page-layout-name="PM1">"#, r#"style:page-layout-name="PM1" draw:style-name="Mdp">"#, 1);
+    let p = super::to_pptx(d.as_bytes()).unwrap().bytes;
+    let m = part(&p, "ppt/slideMasters/slideMaster1.xml");
+    assert!(m.contains("666666"), "{m}");
+}

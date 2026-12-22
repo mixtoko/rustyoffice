@@ -27,12 +27,14 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         l.absolute_tabs = absolute_tabs(b);
         compatibility(&mut l.doc, b);
         l.page_zero = page_zero(&root);
+        l.template = root.attr("office:mimetype").is_some_and(|m| m.ends_with("-template"));
         l.read_all(&root)?;
         return Ok(l.doc);
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
     // The package gives names in lower case.
     let macros = q.names().any(|n| n.starts_with("basic/") || n.starts_with("scripts/"));
+    let template = q.exists("mimetype") && q.part("mimetype").is_ok_and(|m| m.trim_ascii().ends_with(b"-template"));
     let part = |q: &mut ooxml::Package, n: &str| if q.exists(n) { q.part(n).ok() } else { None };
     let (bs, bm) = (part(&mut q, "styles.xml"), part(&mut q, "meta.xml"));
     // A template with only styles is a blank document.
@@ -55,6 +57,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     l.absolute_tabs = absolute_tabs(&settings);
     compatibility(&mut l.doc, &settings);
     l.page_zero = page_zero(&content);
+    l.template = template;
     l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
     l.read_all(&styles)?;
     if macros {
@@ -82,6 +85,8 @@ fn compatibility(d: &mut Doc, settings: &[u8]) {
     d.note_gap = Some(6.2);
     d.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(settings, r.0)?))).collect();
     d.no_expand_break = setting(settings, "DoNotJustifyLinesWithManualBreak").unwrap_or(false);
+    // Not said: as in LibreOffice's own texts, unless it is one from Word.
+    d.endnotes_apart = setting(settings, "ContinuousEndnotes").map_or(d.add_spacing, |c| !c);
 }
 
 #[derive(Clone, Default)]
@@ -96,6 +101,9 @@ struct Reader<'a> {
     absolute_tabs: bool,
     /// `style:page-number="0"` is page 0: before ODF 1.3 it meant that there was no number.
     page_zero: bool,
+    /// A template opens as a new document: LibreOffice gives its fixed dates and times the
+    /// current ones.
+    template: bool,
     doc: Doc,
     q: Option<ooxml::Package>,
     /// The package, as the reader of shapes wants it; `None` in a flat ODT.
@@ -139,7 +147,46 @@ struct Reader<'a> {
 }
 
 fn family_and_name(e: &E) -> Option<(&str, &str)> {
-    Some((e.attr("style:family")?, e.attr("style:name")?))
+    // Date and time styles have no family: they go under their own.
+    let family = if matches!(e.n.as_str(), "number:date-style" | "number:time-style") { Some("data") } else { e.attr("style:family") };
+    Some((family?, e.attr("style:name")?))
+}
+
+/// Word's date picture of an ODF date or time style: `December 22, 2026` is `MMMM d, yyyy`.
+fn date_picture(e: &E) -> Option<String> {
+    let mut o = String::new();
+    for x in e.elems() {
+        let long = x.attr("number:style") == Some("long");
+        match x.n.as_str() {
+            "number:day" => o.push_str(if long { "dd" } else { "d" }),
+            "number:month" if x.attr("number:textual") == Some("true") => o.push_str(if long { "MMMM" } else { "MMM" }),
+            "number:month" => o.push_str(if long { "MM" } else { "M" }),
+            "number:year" => o.push_str(if long { "yyyy" } else { "yy" }),
+            "number:day-of-week" => o.push_str(if long { "dddd" } else { "ddd" }),
+            "number:hours" if e.children("number:am-pm").next().is_some() => o.push_str(if long { "hh" } else { "h" }),
+            "number:hours" => o.push_str(if long { "HH" } else { "H" }),
+            "number:minutes" => o.push_str(if long { "mm" } else { "m" }),
+            "number:seconds" => o.push_str(if long { "ss" } else { "s" }),
+            "number:am-pm" => o.push_str("AM/PM"),
+            "number:text" => {
+                // Empty between two parts, LibreOffice shows them apart.
+                let t = Some(x.text()).filter(|t| !t.is_empty()).unwrap_or_else(|| " ".into());
+                // Letters would be read as parts of the date.
+                if t.chars().any(|c| c.is_alphabetic() || c == '\'') {
+                    o.push('\'');
+                    o.push_str(&t.replace('\'', ""));
+                    o.push('\'');
+                } else {
+                    o.push_str(&t);
+                }
+            }
+            _ => {}
+        }
+        if o.len() > 200 {
+            return None;
+        }
+    }
+    (!o.is_empty()).then_some(o)
 }
 
 impl<'a> Reader<'a> {
@@ -147,6 +194,7 @@ impl<'a> Reader<'a> {
         let mut l = Reader {
             absolute_tabs: false,
             page_zero: false,
+            template: false,
             open_marks: vec![],
             doc: Doc::default(),
             q,
@@ -198,6 +246,11 @@ impl<'a> Reader<'a> {
             for x in s.elems() {
                 match x.n.as_str() {
                     "style:style" => {
+                        if let Some(k) = family_and_name(x) {
+                            l.common.insert(k, x);
+                        }
+                    }
+                    "number:date-style" | "number:time-style" => {
                         if let Some(k) = family_and_name(x) {
                             l.common.insert(k, x);
                         }
@@ -1187,9 +1240,14 @@ impl<'a> Reader<'a> {
             }
             "text:page-number" => field(o, Field::Page, x, ctx),
             "text:page-count" => field(o, Field::Pages, x, ctx),
-            "text:date" | "text:time" if x.attr("text:fixed") == Some("true") => text(o, x.text(), ctx),
-            "text:date" => field(o, Field::Date, x, ctx),
-            "text:time" => field(o, Field::Hour, x, ctx),
+            "text:date" | "text:time" if x.attr("text:fixed") == Some("true") && !self.template => text(o, x.text(), ctx),
+            "text:date" | "text:time" => {
+                let picture = x.attr("style:data-style-name").and_then(|n| self.style_el("data", n)).and_then(date_picture);
+                field(o, if x.is("text:date") { Field::Date(picture) } else { Field::Hour(picture) }, x, ctx)
+            }
+            // The sender's details come from the user's settings, which are not the ones of
+            // whoever wrote the file; LibreOffice without them shows nothing.
+            n if n.starts_with("text:sender-") && x.attr("text:fixed") != Some("true") => {}
             "text:title" => field(o, Field::Title, x, ctx),
             "text:subject" => field(o, Field::Subject, x, ctx),
             "text:initial-creator" | "text:author-name" | "text:creator" => field(o, Field::Author, x, ctx),
@@ -1399,7 +1457,10 @@ impl<'a> Reader<'a> {
         let description = f.child("svg:desc").or(f.child("svg:title")).map(|d| d.text()).unwrap_or_default();
         if let Some(t) = tb {
             let en = self.in_styles;
+            // Frames waiting for a paragraph of the text do not go inside this one.
+            let outside = std::mem::take(&mut self.loose);
             let blocks = self.blocks(t);
+            self.loose = outside;
             self.in_styles = en;
             let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { ga("draw:fill-color").and_then(hex) } else { None });
             let border = ga("fo:border").and_then(border);
@@ -1467,6 +1528,7 @@ impl<'a> Reader<'a> {
             r.indent = p.attr("fo:margin-left").and_then(length).filter(|m| *m != 0.);
             r.background = p.attr("fo:background-color").and_then(hex);
         }
+        let break_before = ts.and_then(|p| p.attr("fo:break-before")) == Some("page");
         let mut cols: Vec<(Option<f32>, Option<f32>)> = vec![];
         let mut rows: Vec<(&'a E, bool)> = vec![];
         self.collect(t, &mut cols, &mut rows, false);
@@ -1505,6 +1567,12 @@ impl<'a> Reader<'a> {
             let missing = r.columns.iter().filter(|c| **c <= 0.).count() as f32;
             let rest = (r.width.unwrap_or(useful) - given).max(missing * 20.) / missing.max(1.);
             r.columns.iter_mut().filter(|c| **c <= 0.).for_each(|c| *c = rest);
+        }
+        // Word has no break before a table: it goes in the first paragraph of the table.
+        if break_before {
+            if let Some(Block::P(p)) = r.rows.first_mut().and_then(|f| f.cells.first_mut()).and_then(|c| c.blocks.first_mut()) {
+                p.pp.page_break_before = Some(true);
+            }
         }
         r
     }

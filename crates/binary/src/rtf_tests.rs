@@ -103,6 +103,8 @@ uno{\super\chftn}{\footnote\pard\plain{\super\chftn} la nota\par}\par \sect\sect
     assert_eq!(n, "1 la nota");
     let p = paragraphs(&d);
     assert_eq!(p[1].chunks[0].prop.link.as_deref(), Some("https://a.es/"));
+    // LibreOffice puts the endnotes of an RTF on a page of their own.
+    assert!(d.endnotes_apart);
 }
 
 #[test]

@@ -595,6 +595,9 @@ pub struct Document {
     pub shrink_spaces: bool,
     /// Height of the line that separates the footnotes, if the document gives it an exact one.
     pub note_gap: Option<f32>,
+    /// The endnotes start a page of their own, as LibreOffice lays out its own texts (and RTF);
+    /// Word puts them right after the text.
+    pub endnotes_apart: bool,
     /// Named sections, in the order they open. Those of a header are also here.
     pub named_sections: Vec<SectionPart>,
     /// Of the footnotes and of the endnotes.

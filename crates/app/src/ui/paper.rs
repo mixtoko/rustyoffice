@@ -83,7 +83,7 @@ impl App {
         let prints = !matches!(target, Target::File(_));
         let (origin, notes) = match &mut p.view {
             View::Word(v) => (Origin::Pages(Arc::new(v.pages.clone()), vec![]), Arc::<Vec<String>>::default()),
-            View::Slides(v) => (Origin::Pages(Arc::new(v.every(&mut self.fonts)), vec![]), Arc::new((0..v.num()).map(|i| v.notes_of(i)).collect())),
+            View::Slides(v) => (Origin::Pages(Arc::new(v.every(&mut self.fonts)), vec![]), Arc::new(v.shown().into_iter().map(|i| v.notes_of(i)).collect())),
             View::Sheet(v) => {
                 let visible = (0..v.workbook.sheets.len()).filter(|i| !v.workbook.sheets[*i].hidden).collect();
                 // When printing, only the sheet in view.
