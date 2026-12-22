@@ -47,6 +47,8 @@ mod effects;
 pub use effects::{fit_crop, MAX_CROP};
 pub(crate) mod adjust;
 pub(crate) mod layers;
+mod inside;
+mod lines;
 mod paint;
 pub use paint::LineChange;
 mod arrange;
@@ -138,6 +140,8 @@ pub struct Editor {
     reader: Reader,
     /// Layer the new shapes of a drawing go to; `None` is the default one.
     pub active_layer: Option<String>,
+    /// The group being edited from inside.
+    inside: Option<inside::Inside>,
     pres_part: String,
     pres: Tree,
     pres_rels: Tree,
@@ -239,6 +243,13 @@ fn tree_of(spt: &Elem) -> Option<&Elem> {
 fn tree_mut(root: &mut Elem) -> Option<&mut Elem> {
     root.child_mut("cSld")?.child_mut("spTree")
 }
+/// Where the shapes being edited are: the slide, or the group that was entered (`inside`).
+fn scoped(x: &Tree) -> Option<&Elem> {
+    x.scope.iter().try_fold(tree_of(&x.root)?, |e, id| e.elems().find(|f| f.id == *id))
+}
+fn scoped_mut(x: &mut Tree) -> Option<&mut Elem> {
+    x.scope.iter().try_fold(tree_mut(&mut x.root)?, |e, id| e.elems_mut().find(|f| f.id == *id))
+}
 /// Prefix of a namespace on the root; if it is missing, it is declared.
 fn prefix(root: &mut Elem, uri: &str, proposed: &str) -> String {
     if let Some(p) = root.namespace(uri) {
@@ -317,6 +328,7 @@ impl Editor {
             q,
             reader,
             active_layer: None,
+            inside: None,
             pres_part,
             pres,
             pres_rels,
@@ -528,6 +540,7 @@ impl Editor {
         self.synchronize();
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.root.to_node();
+        self.reader.scope = self.xml(i)?.0.scope.clone();
         let (p, v, _) = self.reader.draw(&mut self.q, f, &n, rels, number(i), true, None);
         Ok((p, v))
     }
@@ -540,6 +553,7 @@ impl Editor {
         self.synchronize();
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.root.to_node();
+        self.reader.scope = self.xml(i)?.0.scope.clone();
         let (p, v, _) = self.reader.draw(&mut self.q, f, &n, rels, number(i), true, Some(id));
         let mut fv = v.into_iter().next().ok_or("la forma ya no está")?;
         let o = p.commands.get(fv.commands.0..fv.commands.1).map(|s| s.to_vec()).unwrap_or_default();
@@ -579,6 +593,12 @@ impl Editor {
         let next_version = self.next_version;
         match f(self) {
             Ok(x) => {
+                let mut before = before;
+                if self.inside.is_some() {
+                    let raw = self.raw_state();
+                    self.fit_groups(&before);
+                    before = raw.unwrap_or(before);
+                }
                 let e = std::mem::replace(&mut self.state, before);
                 self.step(opened);
                 self.state = e;
@@ -621,8 +641,11 @@ impl Editor {
     }
     pub fn undo(&mut self, redo: bool) -> bool {
         let Some(p) = (if redo { self.undone.pop() } else { self.done.pop() }) else { return false };
-        let other = Step { id: p.id, before: std::mem::replace(&mut self.state, p.before), opened: None };
+        let now = self.raw_state();
+        let state = std::mem::replace(&mut self.state, p.before);
+        let other = Step { id: p.id, before: now.unwrap_or(state), opened: None };
         self.sync_doc();
+        self.sync_scope();
         // A step from before the masters were listed has none: they were as in the file.
         self.complete_masters();
         if !Arc::ptr_eq(&other.before.infos, &self.state.infos) {
@@ -753,7 +776,8 @@ impl Editor {
         let comments: Vec<Comment> = self.comments(i).iter().filter(|c| !c.locked).map(|c| Comment { from: None, ..c.clone() }).collect();
         self.make(None, |e| {
             let d = e.state.slides[i].clone();
-            let (xml, rels) = d.x.as_deref().cloned().ok_or("sin leer")?;
+            let (mut xml, rels) = d.x.as_deref().cloned().ok_or("sin leer")?;
+            xml.scope.clear();
             let mut fresh = e.new_slide_xml(xml, empty_rels(), notes);
             fresh.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
             let r = e.rels_for_copy(&rels, dir_of(&d.part))?;
@@ -847,7 +871,10 @@ impl Editor {
     // ---------- Shapes ----------
 
     fn shape_mut(x: &mut Tree, id: u32) -> R<&mut Elem> {
-        tree_mut(&mut x.root).and_then(|t| t.elems_mut().find(|e| e.id == id)).ok_or_else(|| "la forma ya no está".into())
+        // What is changed for the whole slide, such as its layout, is out of the group entered.
+        let within = scoped(x).is_some_and(|t| t.elems().any(|e| e.id == id));
+        let t = if within { scoped_mut(x) } else { tree_mut(&mut x.root) };
+        t.and_then(|t| t.elems_mut().find(|e| e.id == id)).ok_or_else(|| "la forma ya no está".into())
     }
     /// Sets the place of each shape, in points. Works for moving and for resizing.
     pub fn set_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
@@ -870,7 +897,7 @@ impl Editor {
     pub fn delete_shapes(&mut self, i: usize, ids: &[u32]) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let removed = crate::animation::ids_of(t, ids);
             t.children.retain(|h| !matches!(h, Child::E(f) if ids.contains(&f.id)));
             crate::animation::prune(&mut x.0.root, &removed);
@@ -882,7 +909,7 @@ impl Editor {
     pub fn z_order(&mut self, i: usize, ids: &[u32], front: bool) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let mut v = vec![];
             t.children.retain(|h| match h {
                 Child::E(f) if ids.contains(&f.id) => {
@@ -952,7 +979,7 @@ impl Editor {
     pub fn copy(&mut self, i: usize, shapes: &[(u32, [f32; 4])]) -> R<Clip> {
         let rels = self.rels(i)?;
         let x = &self.xml(i)?.0;
-        let t = tree_of(&x.root).ok_or("diapositiva sin formas")?;
+        let t = scoped(x).ok_or("diapositiva sin formas")?;
         let mut v = vec![];
         let mut text = String::new();
         let mut a = x.clone();
@@ -1031,7 +1058,7 @@ impl Editor {
                     });
                 }
                 new_ones.push(c.id);
-                let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+                let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
                 let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
                 t.children.insert(k, Child::E(c));
             }
@@ -1061,7 +1088,7 @@ impl Editor {
             let mut f = x.0.from_text(&s);
             layers::assign(&mut x.0, &mut f, &pp, active.as_deref());
             let id = f.id;
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
             t.children.insert(k, Child::E(f));
             Ok(id)

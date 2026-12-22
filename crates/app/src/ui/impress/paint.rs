@@ -156,8 +156,14 @@ impl SlidesView {
         let mut moved: Vec<(usize, usize)> = if d != (0., 0.) { self.shapes().iter().filter(|f| self.sel.contains(&f.id)).map(|f| f.commands).collect() } else { vec![] };
         moved.sort_unstable();
         let cmds = &page_idx.commands;
-        if !self.paint_dragging(l, painter, &page_idx, &moved, d, (ke, x0, y0)) {
+        let group = self.group_range().filter(|g| g.0 <= g.1 && g.1 <= cmds.len());
+        if !self.paint_dragging(l, painter, &page_idx, &moved, d, (ke, x0, y0), group) {
             let mut a = 0;
+            let mut cmds = &cmds[..];
+            if let Some(g) = group {
+                group_edit::surroundings(l, painter, cmds, g, (sw, sh), (ke, x0, y0));
+                (a, cmds) = (g.0, &cmds[..g.1]);
+            }
             // What is being moved, in its place in the stack and offset.
             for (i0, i1) in moved {
                 let (i0, i1) = (i0.clamp(a, cmds.len()), i1.clamp(a, cmds.len()));

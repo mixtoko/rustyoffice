@@ -377,7 +377,7 @@ impl State<'_> {
                     let rule = match dash {
                         Dash::Solid => None,
                         Dash::Points => Some(g.max(1.)),
-                        Dash::Dashed => Some(g * 3.),
+                        Dash::Dashed | Dash::Pattern(_) => Some(g * 3.),
                     };
                     if let Some(r) = rule {
                         s.push('[');
@@ -611,6 +611,7 @@ impl State<'_> {
                 Dash::Solid => String::new(),
                 Dash::Points => format!("[{}] 0 d ", n(g2)),
                 Dash::Dashed => format!("[{} {}] 0 d ", n(g2 * 4.), n(g2 * 3.)),
+                Dash::Pattern(v) => format!("[{}] 0 d ", v.iter().map(|k| n(g2 * *k as f32)).collect::<Vec<_>>().join(" ")),
             };
             paint_at(s, t.color, true, self.w.grey);
             let _ = write!(s, " {} w {rule}", n(g2));

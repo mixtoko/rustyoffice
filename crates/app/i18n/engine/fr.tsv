@@ -277,7 +277,6 @@ El archivo no es una presentación de PowerPoint.	Le fichier n'est pas une prés
 alguna diapositiva está dañada y sale vacía	une diapositive est endommagée et s'affiche vide
 las tramas de relleno se ven como color liso	les motifs de remplissage s'affichent en couleur unie
 hay demasiadas formas	il y a trop de formes
-los grupos girados salen sin girar	les groupes pivotés s'affichent sans rotation
 la tinta dibujada a mano no se convierte	l'encre dessinée à la main n'est pas convertie
 alguna imagen enlazada o dañada no se convierte	une image liée ou endommagée n'est pas convertie
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	les vidéos et sons liés en dehors du fichier restent une image fixe
@@ -893,3 +892,8 @@ La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	Le tableau a
 el número va de 0 a 9999	le numéro va de 0 à 9999
 Número total de diapositivas	Nombre total de diapositives
 eso no es un archivo	ce n'est pas un fichier
+las formas de un grupo no se animan por separado	les formes d'un groupe ne s'animent pas séparément
+la forma tiene texto: quítalo antes de dividirla	la forme contient du texte : supprimez-le avant de la diviser
+no hay nada que dividir: elige una línea o una forma con varios lados	rien à diviser : choisissez une ligne ou une forme à plusieurs côtés
+elige dos líneas abiertas o más	choisissez au moins deux lignes ouvertes
+elige otro objeto	choisissez un autre objet

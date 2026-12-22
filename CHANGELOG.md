@@ -28,6 +28,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   dragging, Area and Line dialogs, pictures as fill, and shape names and descriptions (also in RustyImpress).
 - Export as Image: PNG, JPG or SVG at any resolution, with a transparent background, one page or all; layers can be
   renamed, deleted, drawn on and left out of print; moved connector bends are kept in ODG.
+- Groups are edited from inside (F3 or a double click), nested ones too, also in RustyImpress; turned and flipped
+  groups keep their place in ODG and ODP.
+- In front of or behind a chosen object, lines split and connected, position and size in the status bar, grid spacing,
+  centimetres or inches, and dash-dot and long dashes drawn as they are.
 
 ### Performance
 - The program is 11 % smaller (33.0 to 29.3 MB) and its windows take 1 to 2 MB less memory, with the same

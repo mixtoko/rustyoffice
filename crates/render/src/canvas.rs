@@ -124,7 +124,7 @@ impl<'a> Canvas<'a> {
         let chunk = match p {
             Dash::Solid => 0.,
             Dash::Points => g.max(1.),
-            Dash::Dashed => g * 3.,
+            Dash::Dashed | Dash::Pattern(_) => g * 3.,
         };
         if dx == 0. || dy == 0. {
             // Lines aligned with the pixels: sharp.

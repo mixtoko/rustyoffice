@@ -118,7 +118,7 @@ impl SlidesView {
     }
 }
 /// Whether a point falls inside the shape, taking its rotation into account.
-fn over(f: &ShapeView, sx: f32, sy: f32, tol: f32) -> bool {
+pub(super) fn over(f: &ShapeView, sx: f32, sy: f32, tol: f32) -> bool {
     if let Some(d) = super::stroke::connector_distance(f, (sx, sy)) {
         return d <= tol * 1.5;
     }
@@ -213,7 +213,7 @@ fn neighbor(t: &str, i: usize, d: i32, word: bool) -> usize {
 }
 
 impl App {
-    fn slides_view(&mut self) -> Option<(&mut SlidesView, &mut Fonts)> {
+    pub(super) fn slides_view(&mut self) -> Option<(&mut SlidesView, &mut Fonts)> {
         let f = &mut self.fonts;
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Slides(v)) => Some((v, f)),
@@ -318,6 +318,10 @@ impl App {
             }
             v.leave_text();
         }
+        if v.extra.beside.is_some() {
+            self.put_beside((sx, sy));
+            return None;
+        }
         if v.tool().is_some() {
             self.tool_click(sx, sy);
             return None;
@@ -342,6 +346,10 @@ impl App {
             v.gesture = g;
             return None;
         }
+        if !m.shift && self.group_click((sx, sy), times) {
+            return None;
+        }
+        let (v, _) = self.slides_view()?;
         match v.shape_at(sx, sy) {
             Some(id) => {
                 if m.shift {
