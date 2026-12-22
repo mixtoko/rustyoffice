@@ -43,6 +43,9 @@ pub(super) struct List {
     order: OnceCell<[(Vec<usize>, bool); 2]>,
 }
 impl List {
+    pub(super) fn new(v: Vec<Value>) -> List {
+        List { v, exact: OnceCell::new(), order: OnceCell::new() }
+    }
     pub(super) fn exact(&self, x: &Value, last: bool) -> Option<usize> {
         let m = self.exact.get_or_init(|| {
             let mut m: HashMap<Key, (usize, usize)> = HashMap::with_capacity(self.v.len());
@@ -72,10 +75,34 @@ impl List {
         });
         let (p, ok) = &o[k];
         if !ok {
-            return None;
+            return Some(self.by_halves(x));
         }
         let n = p.partition_point(|i| compare(&self.v[*i], x) != Some(Ordering::Greater));
         Some(n.checked_sub(1).map(|j| p[j]).ok_or(ND))
+    }
+    /// Without order there is no good answer, but there is the one the other programs give,
+    /// and formulas that count on it: LOOKUP(2;1/(A1:A9<>"");A1:A9) is the last one with
+    /// something. It halves the list, skipping what is of another kind.
+    fn by_halves(&self, x: &Value) -> Result<usize, u8> {
+        let same = |i: usize| std::mem::discriminant(x) == std::mem::discriminant(&self.v[i]);
+        let (mut lo, mut hi, mut best) = (0, self.v.len(), None);
+        while lo < hi {
+            let middle = lo + (hi - lo - 1) / 2;
+            match (middle..hi).find(|i| same(*i)) {
+                None => hi = middle,
+                Some(i) if compare(&self.v[i], x) == Some(Ordering::Greater) => hi = middle,
+                Some(i) if compare(&self.v[i], x) == Some(Ordering::Equal) => {
+                    // The last one of those that follow it and are equal.
+                    let equal = |j: &usize| same(*j) && compare(&self.v[*j], x) == Some(Ordering::Equal);
+                    return Ok((i..self.v.len()).take_while(equal).last().unwrap_or(i));
+                }
+                Some(i) => {
+                    best = Some(i);
+                    lo = i + 1;
+                }
+            }
+        }
+        best.ok_or(ND)
     }
 }
 
@@ -140,7 +167,7 @@ impl<'a> Ctx<'a> {
     }
     /// The list of a range, kept for the following formulas.
     pub(super) fn cached_list(&self, h: &Sheet, r: Range) -> Result<Rc<List>, u8> {
-        let fresh = |v| Rc::new(List { v, exact: OnceCell::new(), order: OnceCell::new() });
+        let fresh = |v| Rc::new(List::new(v));
         let Some(c) = self.cache else { return Ok(fresh(self.list(h, r)?)) };
         let k = (self.index_of(h), box_of(&r));
         if let Some(l) = c.lists.borrow().get(&k) {
@@ -157,17 +184,17 @@ impl<'a> Ctx<'a> {
             return Err(*e);
         }
         let x = if *x == Empty { &Num(0.) } else { x };
+        if mode > 0 && !last {
+            if let Some(r) = l.approximate(x) {
+                self.spend(if self.cache.is_some() { 1 } else { l.v.len() as u64 });
+                return r;
+            }
+        }
         if self.cache.is_some() {
             let wildcard = wildcards && matches!(x, Txt(t) if t.contains(['*', '?', '~']));
             if mode == 0 && !wildcard {
                 self.spend(1);
                 return l.exact(x, last).ok_or(ND);
-            }
-            if mode > 0 && !last {
-                if let Some(r) = l.approximate(x) {
-                    self.spend(1);
-                    return r;
-                }
             }
         }
         if last {

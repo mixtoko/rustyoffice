@@ -15,6 +15,13 @@ fn sheet(v: &[Value]) -> Sheet {
     }
     h
 }
+/// As recalculating does: arrays in the middle of a formula too.
+fn in_cell(h: &Sheet, f: &str) -> Option<Value> {
+    let l = Workbook::default();
+    let x = Ctx::new(&l, h, (9, 9), (9, 9));
+    x.is_array.set(true);
+    x.compute(&crate::parse::compile_cell(f)?)
+}
 fn calc(h: &Sheet, f: &str) -> Option<Value> {
     let l = Workbook::default();
     Ctx::new(&l, h, (9, 9), (9, 9)).compute(&compile(f)?)
@@ -290,4 +297,64 @@ fn a_lambda_with_a_name_that_calls_itself() {
     e.define_name(&mut l, Some(("Facto", None)), "Facto", None, "=LAMBDA(n;n*100)").unwrap();
     assert_eq!(v(&l, 0), "300");
     assert!(e.write(&mut l, 0, vec![(4, 1, "=Nada(1)".into())]).is_err());
+}
+
+#[test]
+fn searches_without_order() {
+    use Value::*;
+    let mut h = sheet(&[Num(3.), Num(7.5), Num(-2.), Txt("a".into()), Num(12.), Empty, Num(1.)]);
+    h.used = (7, 1);
+    let c = |f: &str| in_cell(&h, f);
+    let n = |x: f64| Some(Num(x));
+    // The last number, and the last one that meets something.
+    assert_eq!((c("LOOKUP(9E+307,A1:A9)"), c("MATCH(9E+307,A:A)")), (n(1.), n(7.)));
+    assert_eq!(c("LOOKUP(2,1/(A1:A7<>\"\"),A1:A7)"), n(1.));
+    assert_eq!(c("LOOKUP(2,1/(A1:A7=\"a\"),ROW(A1:A7))"), n(4.));
+    assert_eq!(c("LOOKUP(2,1/(A1:A7=99),A1:A7)"), Some(Error(ND)));
+    assert_eq!((c("MATCH(1,INDEX((A1:A7>5)*(A1:A7<100),0),0)"), c("MATCH(7.5,A1:A7)")), (n(2.), n(2.)));
+    assert_eq!((c("VLOOKUP(2,{1,\"x\";2,\"y\"},2,FALSE)"), c("HLOOKUP(2,{1,2;3,4},2)")), (Some(Txt("y".into())), n(4.)));
+    assert_eq!((c("LOOKUP(2.5,{1,2,3})"), c("LOOKUP(0,{1,2,3})"), c("MATCH(2,{1,2;3,4},0)")), (n(2.), Some(Error(ND)), Some(Error(ND))));
+    assert_eq!((c("VLOOKUP(3,A1:A7,2)"), c("VLOOKUP(3,A1:A7,1,\"x\")")), (Some(Error(REF)), Some(Error(VALUE))));
+}
+#[test]
+fn reference_operators() {
+    use Value::*;
+    let h = sheet(&[Num(1.), Num(2.), Num(4.), Num(8.), Num(16.)]);
+    let c = |f: &str| in_cell(&h, f);
+    let n = |x: f64| Some(Num(x));
+    assert_eq!((c("SUM(A1:INDEX(A1:A5,3))"), c("SUM(INDEX(A:A,4):A5)"), c("SUM(A1:A2:A4)")), (n(7.), n(24.), n(15.)));
+    assert_eq!((c("SUM(A1:A4 A3:B9)"), c("A1:A9 A2:C2"), c("SUM(A1 A2)")), (n(12.), n(2.), Some(Error(NULL))));
+    assert_eq!((c("SUM((A1:A2,A2:A3))"), c("AREAS((A1:A2,A5,B1))"), c("INDEX((A1:A2,A3:A5),2,1,2)")), (n(9.), n(3.), n(8.)));
+    assert_eq!((c("SUM(CHOOSE(2,A1,A2:A4))"), c("SUM(IF(A1=1,A4:A5,0))"), c("SUM(IF(A1=0,A4:A5,A1))")), (n(14.), n(24.), n(1.)));
+    assert_eq!((c("INDIRECT(\"R3C1\",FALSE)"), c("SUM(INDIRECT(\"R1C1:R[-8]C[-9]\",FALSE))"), c("INDIRECT(\"A3\",FALSE)")), (n(4.), n(3.), Some(Error(REF))));
+    assert_eq!((c("ADDRESS(2,3,1,FALSE)"), c("ADDRESS(2,3,4,FALSE)"), c("ADDRESS(2,3,,TRUE)")), (Some(Txt("R2C3".into())), Some(Txt("R[2]C[3]".into())), Some(Txt("$C$2".into()))));
+    for f in ["A1:", "A1:5", "(A1,2)", "A1 2", "SUM(A1 +)", "(A1,)", "\"a\" A1"] {
+        assert!(compile(f).is_none(), "{f}");
+    }
+    assert!(compile(&format!("A1{}", ":A1".repeat(5000))).is_none());
+    // What it covers is only known when computing it.
+    let l = Workbook::default();
+    let deps = |f: &str| {
+        let mut d = crate::parse::Deps::default();
+        crate::parse::deps(&l, 0, (0, 0), f, 0, &mut d);
+        d.always
+    };
+    assert!(deps("SUM(A1:INDEX(B1:B9,2))") && !deps("SUM(A1:B9)+INDEX(B1:B9,2)"));
+}
+#[test]
+fn empty_cells_are_not_omitted_arguments() {
+    use Value::*;
+    let h = sheet(&[Num(1.)]);
+    let c = |f: &str| in_cell(&h, f);
+    let n = |x: f64| Some(Num(x));
+    assert_eq!((c("CEILING.PRECISE(4.2,A9)"), c("CEILING.PRECISE(4.2)"), c("CEILING.MATH(4.2,,1)"), c("CEILING.MATH(4.2,0)")), (n(0.), n(5.), n(5.), n(0.)));
+    assert_eq!((c("BINOM.DIST(3,10,0,FALSE)"), c("BINOM.DIST(0,10,0,FALSE)"), c("BINOM.DIST(10,10,1,FALSE)")), (n(0.), n(1.), n(1.)));
+    assert_eq!((c("TEXT(5,\"\")"), c("YEAR(A9)"), c("MONTH(A9)"), c("DAY(A9)")), (Some(Txt("".into())), n(1900.), n(1.), n(0.)));
+    assert_eq!((c("EDATE(0,1)"), c("TEXT(0,\"yyyy-mm-dd\")")), (n(31.), Some(Txt("1900-01-00".into()))));
+    assert_eq!((c("NORM.S.DIST(1,\"x\")"), c("SIN(1E+20)"), c("TIME(1E+20,0,0)"), c("VALUE(TRUE)")), (Some(Error(VALUE)), Some(Error(NUM)), Some(Error(NUM)), Some(Error(VALUE))));
+    assert_eq!(c("TEXTJOIN({\"-\",\"/\"},TRUE,1,2,3,4)"), Some(Txt("1-2/3-4".into())));
+    // Searches that would never end, and a tail that needs too many steps.
+    assert_eq!(c("BINOM.INV(1E+300,0.5,0.5)"), Some(Error(NUM)));
+    let Some(Num(t)) = c("T.DIST(1.5,1E+10,TRUE)") else { panic!() };
+    assert!((t - 0.933192798731).abs() < 1e-9, "{t}");
 }
