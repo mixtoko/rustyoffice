@@ -50,9 +50,14 @@ pub(crate) fn rels_of(q: &mut Package, part: &str) -> Rels {
     let Some(t) = q.part(&ooxml::parts::rels_path(part)).ok().and_then(|b| Tree::read(&b).ok()) else { return Rels::new() };
     let dir = part.rsplit_once('/').map_or("", |d| d.0);
     let mut m = Rels::new();
+    // As `Package::relationships` reads them: unprefixed attributes only, the first of each Id.
     for x in t.root.elems().filter(|x| x.is("Relationship")).take(100_000) {
-        let (Some(id), Some(kind), Some(target)) = (x.attr("Id"), x.attr("Type"), x.attr("Target")) else { continue };
-        let external = x.attr("TargetMode").as_deref() == Some("External");
+        let a = |n: &str| x.plain_attr(n);
+        let (Some(id), Some(kind), Some(target)) = (a("Id"), a("Type"), a("Target")) else { continue };
+        if m.contains_key(&id) {
+            continue;
+        }
+        let external = a("TargetMode").as_deref() == Some("External");
         let target = if external { target } else { ooxml::resolve(dir, &target) };
         let print = if external { hash(&target) } else { q.fingerprint(&target).unwrap_or(0) };
         m.insert(id, Rel { kind, target, external, print });

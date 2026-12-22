@@ -302,29 +302,37 @@ impl Content for Sign {
         let (em, tab, certificate) = (app.sender.clone(), self.id, self.certificate.clone());
         // Opening the certificate may take a second or two (its key derivation): not here.
         std::thread::spawn(move || {
-            let id = match ::signatures::pkcs12::open(&b, pw.as_str()) {
-                Ok(id) => id,
-                Err(::signatures::Error::WrongPassword) => return em(Event::Signatures(tab, Message::WrongPassword(certificate))),
-                Err(_) => return em(Event::Signatures(tab, Message::Signed(Err(crate::lang::tr("RustyOffice no sabe leer ese certificado").to_string()), String::new(), certificate))),
-            };
-            drop(pw);
-            let now = ::signatures::date::now();
-            let signer = id.cert.subject.display();
-            let r = if id.cert.valid_at(now) {
-                let o = ::signatures::odf::Options { description: (!comment.is_empty()).then_some(comment), now, utc_offset: ooxml::local_utc_offset(now) };
-                std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| ::signatures::sign(&b, &id, &o).map_err(failed))
-            } else {
-                Err(crate::lang::tr("el certificado ha caducado o aún no es válido").to_string())
-            };
-            // The key goes as soon as it is not needed.
-            drop(id);
-            em(Event::Signatures(tab, Message::Signed(r, signer, certificate)));
+            // Whatever happens in there, the tab must hear back, or signing stays taken.
+            let (em2, certificate2) = (em.clone(), certificate.clone());
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || sign_in_thread(b, pw, comment, path, em, tab, certificate))).is_err() {
+                em2(Event::Signatures(tab, Message::Signed(Err(crate::lang::tr("RustyOffice no sabe leer ese certificado").to_string()), String::new(), certificate2)));
+            }
         });
         Ok(())
     }
     fn cancel(&mut self, _: &mut App, d: &mut Dialog) {
         super::password::wipe(d);
     }
+}
+
+fn sign_in_thread(b: Vec<u8>, pw: encryption::Password, comment: String, path: PathBuf, em: EventSender, tab: u64, certificate: PathBuf) {
+    let id = match ::signatures::pkcs12::open(&b, pw.as_str()) {
+        Ok(id) => id,
+        Err(::signatures::Error::WrongPassword) => return em(Event::Signatures(tab, Message::WrongPassword(certificate))),
+        Err(_) => return em(Event::Signatures(tab, Message::Signed(Err(crate::lang::tr("RustyOffice no sabe leer ese certificado").to_string()), String::new(), certificate))),
+    };
+    drop(pw);
+    let now = ::signatures::date::now();
+    let signer = id.cert.subject.display();
+    let r = if id.cert.valid_at(now) {
+        let o = ::signatures::odf::Options { description: (!comment.is_empty()).then_some(comment), now, utc_offset: ooxml::local_utc_offset(now) };
+        std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| ::signatures::sign(&b, &id, &o).map_err(failed))
+    } else {
+        Err(crate::lang::tr("el certificado ha caducado o aún no es válido").to_string())
+    };
+    // The key goes as soon as it is not needed.
+    drop(id);
+    em(Event::Signatures(tab, Message::Signed(r, signer, certificate)));
 }
 
 impl App {
