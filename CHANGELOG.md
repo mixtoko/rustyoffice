@@ -23,6 +23,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
 
 ### In every app
+- Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without losing quality or growing. The pictures of other people's documents are still drawn as Word and LibreOffice do.
+- A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
 - Without a window (`--screenshot`, `--convert`…) nothing outside the program is touched: no file dialogs, downloads, printing, mail or other programs.
 - SmartArt is drawn in RustyWriter and RustyCalc as in RustyImpress, also when the file does not carry its drawing, and is saved in ODT, ODP and ODS as shapes; groups of shapes are drawn in RustyCalc.
 - Closer to Office and LibreOffice when opening: lighter and darker faces of 3D-looking shapes, smooth lines and labels of charts, brackets of formulas in old documents, page borders, inline shapes and raised pictures of DOC, and conditional formats of XLS and ODS.

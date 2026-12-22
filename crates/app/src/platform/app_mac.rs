@@ -27,6 +27,25 @@ fn shared_app() -> Id {
     unsafe { message!(class(c"NSApplication"), c"sharedApplication"; Id) }
 }
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Point {
+    x: f64,
+    y: f64,
+}
+/// Where the pointer is in the window of a view, in points from its bottom left corner.
+///
+/// # Safety
+/// `view` is a live NSView, on the main thread.
+pub unsafe fn pointer_in(view: Id) -> Option<(f64, f64)> {
+    let w = message!(view, c"window"; Id);
+    if w.is_null() {
+        return None;
+    }
+    let p = message!(w, c"mouseLocationOutsideOfEventStream"; Point);
+    Some((p.x, p.y))
+}
+
 /// `-[NSApplicationDelegate application:openURLs:]`: Finder's "Open" and "Open With".
 extern "C" fn open_urls(_: Id, _: Sel, _: Id, urls: Id) {
     let mut v = vec![];

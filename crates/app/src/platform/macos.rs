@@ -88,6 +88,16 @@ pub fn prepare_event_loop(b: &mut winit::event_loop::EventLoopBuilder<Event>) ->
 pub fn attributes(a: WindowAttributes, _: &ActiveEventLoop, _: &'static str) -> WindowAttributes {
     a
 }
+/// Where the pointer is in the window, in its pixels.
+pub fn pointer(w: &Window) -> Option<(f64, f64)> {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let Ok(RawWindowHandle::AppKit(h)) = w.window_handle().map(|h| h.as_raw()) else { return None };
+    // SAFETY: the view of a live window, on the thread of the event loop.
+    let (x, y) = unsafe { super::app_mac::pointer_in(h.ns_view.as_ptr()) }?;
+    let s = w.scale_factor();
+    // Cocoa counts from the bottom.
+    Some((x * s, w.inner_size().height as f64 - y * s))
+}
 pub fn request_token(_: &Window) -> bool {
     false
 }
