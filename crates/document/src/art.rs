@@ -1,5 +1,6 @@
 //! Drawing shapes that need more than a flat rectangle, ellipse or preset outline: custom
 //! geometry, adjust values, turns, flips, gradients, dashes, arrowheads and see-through colours.
+use ooxml::light_sort::LightSort as _;
 use crate::Drawing;
 use ooxml::theme::{Color, Theme};
 use ooxml::xml::Node;
@@ -113,7 +114,7 @@ pub(crate) fn fill(sp: &Node, theme: &Theme, style: Option<Color>, picture: impl
             let (c, a) = theme.color_alpha(s, None)?;
             Some(((s.num::<f32>("pos").filter(|p| p.is_finite()).unwrap_or(0.) / 100_000.).clamp(0., 1.), c, a as f32))
         }).collect();
-        stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+        stops.light_sort_by(|a, b| a.0.total_cmp(&b.0));
         if stops.is_empty() {
             return None;
         }

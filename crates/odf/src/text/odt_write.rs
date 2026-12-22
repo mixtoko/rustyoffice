@@ -1,6 +1,8 @@
 //! Neutral model to ODT.
+use ooxml::light_sort::LightSort as _;
 use super::docx_write::KNOWN;
 use super::dom::xml_escape;
+use super::indents::{Indents, To};
 use super::model::*;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write;
@@ -139,6 +141,9 @@ struct OdtWriter<'a> {
     insertion: Option<u32>,
     /// Width and height of the text area of the page whose headers are being written.
     area: (f32, f32),
+    indents: Indents,
+    /// The style of the paragraphs that name none.
+    standard: Option<String>,
 }
 
 /// How the styles of the numbers of the lists are called, which are not of the document.
@@ -201,8 +206,11 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         labels: 0,
         insertion: None,
         area: (481.9, 728.5),
+        indents: Indents::new(d, To::Odf),
+        standard: None,
     };
     e.assign_names();
+    e.standard = d.styles.iter().find(|s| e.name(&s.id) == "Standard").map(|s| s.id.clone());
     e.find_outline();
     // Pages first: their headers use the automatic styles of styles.xml.
     let mut pages = String::new();
@@ -303,7 +311,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{n}\" manifest:media-type=\"text/xml\"/>");
     }
     let mut media: Vec<(&usize, &String)> = e.media.iter().collect();
-    media.sort_unstable();
+    media.light_sort();
     for (i, path) in media {
         let kind = match path.rsplit_once('.').map(|x| x.1) {
             Some("jpeg" | "jpg") => "image/jpeg",
@@ -588,7 +596,13 @@ impl OdtWriter<'_> {
             let _ = write!(o, " fo:background-color=\"#{f}\"");
         }
         if let Some(b) = &p.borders {
-            o.push_str(&borders(b, true));
+            let seen = b.clone().map(|b| b.map(|b| b.filter(|b| !super::typography::unseen(b, p.background.as_deref()))));
+            o.push_str(&borders(&seen, true));
+            for (b, k) in b.iter().zip(["top", "bottom", "left", "right"]) {
+                if let Some(Some(b)) = b.as_ref().map(|b| b.as_ref().filter(|b| super::typography::unseen(b, p.background.as_deref()))) {
+                    let _ = write!(o, " fo:padding-{k}=\"{}\"", pt(b.space));
+                }
+            }
         }
         if let Some(v) = p.rtl {
             let _ = write!(o, " style:writing-mode=\"{}\"", if v { "rl-tb" } else { "lr-tb" });
@@ -632,6 +646,7 @@ impl OdtWriter<'_> {
         if dp.rtl.is_none() && d.sections.iter().any(|s| s.page.rtl) {
             dp.rtl = Some(false);
         }
+        self.indents.base(d, &mut dp);
         let (pa, ph) = self.para_props(&dp, None);
         let tab = d.default_tab.map(|t| format!(" style:tab-stop-distance=\"{}\"", pt(t))).unwrap_or_default();
         let (hp, ht) = super::typography::odt_hyphen_attrs(d);
@@ -670,7 +685,7 @@ impl OdtWriter<'_> {
             }
             o.push('>');
             if s.kind == StyleKind::Paragraph {
-                let (a, h) = self.para_props(&s.pp, None);
+                let (a, h) = self.para_props(&self.indents.style(d, s), None);
                 if !a.is_empty() || !h.is_empty() {
                     let _ = write!(o, "<style:paragraph-properties{a}>{h}</style:paragraph-properties>");
                 }
@@ -784,7 +799,7 @@ impl OdtWriter<'_> {
         let top = if header { p.header_dist.min(m[0]) } else { m[0] };
         let bottom = if footer { p.footer_dist.min(m[2]) } else { m[2] };
         // A border sits between the margin and the text: ODF's margin ends where it starts.
-        let stub = |k: usize| p.borders[k].as_ref().map_or(0., |b| b.space + b.width);
+        let stub = |k: usize| p.borders[k].as_ref().map_or(0., |b| b.space + b.whole());
         let mg = [(top - stub(0)).max(0.), (bottom - stub(1)).max(0.), (m[3] - stub(2)).max(0.), (m[1] - stub(3)).max(0.)];
         let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"><style:page-layout-properties fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", pt(p.width), pt(p.height), if p.horizontal { "landscape" } else { "portrait" }, pt(mg[0]), pt(mg[1]), pt(mg[2]), pt(mg[3]));
         if let Some(f) = &p.background {
@@ -973,7 +988,12 @@ impl OdtWriter<'_> {
         let master_page = self.master_page.take();
         let empty = !ins.iter().any(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Field { .. }));
         // A column break takes the place of the page break: the attribute can only appear once.
-        let pp = &if column { PropP { page_break_before: None, ..pp.clone() } } else { pp.clone() };
+        let mut pp = pp.clone();
+        if column {
+            pp.page_break_before = None;
+        }
+        self.indents.paragraph(self.d, &mut pp, p.style.as_deref().or(self.standard.as_deref()), p.list.as_ref());
+        let pp = &pp;
         let (mut a, h) = self.para_props(pp, master_page.as_ref().and_then(|m| m.1));
         if column {
             a.push_str(" fo:break-before=\"column\"");
@@ -1702,7 +1722,7 @@ pub(super) fn odf_format(f: &str) -> Option<&'static str> {
     })
 }
 
-fn roman(mut n: u32) -> String {
+pub(crate) fn roman(mut n: u32) -> String {
     let mut o = String::new();
     for (v, s) in [(1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")] {
         while n >= v {

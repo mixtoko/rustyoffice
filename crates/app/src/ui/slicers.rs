@@ -2,7 +2,6 @@
 use super::data_tools::Tool;
 use super::*;
 use crate::ui::dialog::{Act, Content, Control, Dialog};
-use crate::ui::dialog::paragraph::{measure, read_measure};
 use ::spreadsheet::slicers::{styles, Cross, Settings, DEFAULT_STYLE, MAX_COLUMNS};
 use ::spreadsheet::Of;
 
@@ -73,7 +72,7 @@ impl SlicerDialog {
     }
     fn read(&self, d: &Dialog) -> Result<Settings, String> {
         let columns = d.text(COLUMNS).trim().parse().ok().filter(|n| (1..=MAX_COLUMNS).contains(n)).ok_or("El número de columnas va de 1 a 100")?;
-        let points = read_measure(d.text(HEIGHT), crate::settings::units()).ok_or("El tamaño tiene que ser un número")?;
+        let points = measures::read(d.text(HEIGHT)).filter(|v| (0. ..=1500.).contains(v)).ok_or("El tamaño tiene que ser un número")?;
         let row = points as f64 * 96. / 72.;
         // What was not touched stays exactly as it was.
         let row = if d.text(HEIGHT) == height(self.now.row) { self.now.row } else { row };
@@ -81,7 +80,7 @@ impl SlicerDialog {
     }
 }
 fn height(px: f64) -> String {
-    measure((px * 72. / 96.) as f32, crate::settings::units())
+    measures::show((px * 72. / 96.) as f32)
 }
 impl Content for SlicerDialog {
     fn title(&self) -> String {
@@ -100,7 +99,7 @@ impl Content for SlicerDialog {
         vec![
             vec![Control::Label("Título".into()), Control::TextField { id: CAPTION, width: 220. }],
             vec![Control::Checkbox { id: SHOW, text: "Mostrar el título".into(), on: self.now.show_caption }],
-            vec![Control::Label("Columnas".into()), Control::TextField { id: COLUMNS, width: 60. }, Control::Label("Alto de los botones".into()), Control::TextField { id: HEIGHT, width: 70. }, Control::Label(crate::settings::units().symbol().into())],
+            vec![Control::Label("Columnas".into()), Control::TextField { id: COLUMNS, width: 60. }, Control::Label("Alto de los botones".into()), Control::TextField { id: HEIGHT, width: 70. }, Control::Label(measures::unit().symbol().into())],
             vec![Control::Label("Orden".into()), drop(ORDER, names(&ORDERS), self.now.descending as usize)],
             vec![Control::Label("Valores sin datos".into()), drop(EMPTY, names(&EMPTIES.map(|x| x.0)), EMPTIES.iter().position(|x| x.1 == self.now.cross).unwrap_or(0))],
             vec![Control::Label("Estilo".into())],

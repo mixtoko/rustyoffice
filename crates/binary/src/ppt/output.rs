@@ -8,6 +8,7 @@ use crate::doc::image::blip_;
 use crate::write::{xml_escape, Zip};
 use crate::reading::u32_;
 use crate::{Converted, ConvResult};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -26,10 +27,13 @@ struct Writer<'d, 'a> {
     z: Zip,
     warnings: Vec<String>,
     fields: usize,
+    /// Language of the text that does not say its own.
+    usual: Cow<'static, str>,
 }
 
 pub fn pptx(d: &Doc) -> ConvResult {
-    let mut e = Writer { d, media: HashMap::new(), z: Zip::new(), warnings: d.warnings.clone(), fields: 0 };
+    let usual: Cow<'static, str> = d.language.map_or_else(|| ooxml::text_language().to_string().into(), Cow::Borrowed);
+    let mut e = Writer { d, media: HashMap::new(), z: Zip::new(), warnings: d.warnings.clone(), fields: 0, usual };
     let mut kinds = String::from(HEADER);
     kinds.push_str(r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="bmp" ContentType="image/bmp"/><Default Extension="emf" ContentType="image/x-emf"/><Default Extension="wmf" ContentType="image/x-wmf"/><Default Extension="tiff" ContentType="image/tiff"/>"#);
     let kind = |t: &mut String, p: &str, c: &str| {
@@ -79,7 +83,7 @@ pub fn pptx(d: &Doc) -> ConvResult {
             r.push(("notesSlide", format!("../notesSlides/notesSlide{n}.xml")));
             let mut x = format!("{HEADER}<p:notes {NS}><p:cSld><p:spTree>{GROUP}<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Notas\"/><p:cNvSpPr/><p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>");
             for l in s.notes.lines() {
-                x.push_str("<a:p><a:r><a:rPr lang=\"es-ES\"/><a:t>");
+                let _ = write!(x, "<a:p><a:r><a:rPr lang=\"{}\"/><a:t>", e.usual);
                 xml_escape(&mut x, l);
                 x.push_str("</a:t></a:r></a:p>");
             }
@@ -371,6 +375,7 @@ impl Writer<'_, '_> {
         // Paragraph and character span of each position, advancing both together.
         let (mut ip, mut fp) = (0usize, t.pf.first().map_or(u32::MAX, |p| p.0));
         let (mut ic, mut fc) = (0usize, t.cf.first().map_or(u32::MAX, |c| c.0));
+        let (mut il, mut fl) = (0usize, t.languages.first().map_or(u32::MAX, |l| l.0));
         let mut i = 0;
         while i <= n {
             // A paragraph: from `i` to the next mark (or to the end).
@@ -430,18 +435,26 @@ impl Writer<'_, '_> {
             }
             o.push_str("</a:pPr>");
             let mut last = base.clone();
+            let mut lang = self.usual.to_string();
             let mut k = i;
             while k < end {
                 while k as u32 >= fc && ic + 1 < t.cf.len() {
                     ic += 1;
                     fc = fc.saturating_add(t.cf[ic].0);
                 }
+                while k as u32 >= fl && il + 1 < t.languages.len() {
+                    il += 1;
+                    fl = fl.saturating_add(t.languages[il].0);
+                }
                 let mut cf = base.clone();
                 if let Some(c) = t.cf.get(ic) {
                     cf.overlay(&c.1);
                 }
-                let until = (fc as usize).min(end).max(k + 1);
-                let mut rpr = String::from("<a:rPr lang=\"es-ES\"");
+                // The last span goes on to the end.
+                let same = if il + 1 < t.languages.len() { fl as usize } else { usize::MAX };
+                let until = (fc as usize).min(same).min(end).max(k + 1);
+                lang = t.languages.get(il).and_then(|l| l.1).unwrap_or(&self.usual).to_string();
+                let mut rpr = format!("<a:rPr lang=\"{lang}\"");
                 if let Some(s) = cf.size.filter(|s| (1..=4000).contains(s)) {
                     let _ = write!(rpr, " sz=\"{}\"", s as u32 * 100);
                 }
@@ -503,7 +516,7 @@ impl Writer<'_, '_> {
                 last = cf;
                 k = j;
             }
-            let _ = write!(o, "<a:endParaRPr lang=\"es-ES\"{}/></a:p>", last.size.filter(|s| (1..=4000).contains(s)).map_or(String::new(), |s| format!(" sz=\"{}\"", s as u32 * 100)));
+            let _ = write!(o, "<a:endParaRPr lang=\"{lang}\"{}/></a:p>", last.size.filter(|s| (1..=4000).contains(s)).map_or(String::new(), |s| format!(" sz=\"{}\"", s as u32 * 100)));
             i = end + 1;
             if end == n {
                 break;

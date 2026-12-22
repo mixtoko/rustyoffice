@@ -78,8 +78,8 @@ fn envelope_of_the_document() {
     act(&mut b, Act::Open(Open::Envelope));
     act(&mut b, Act::Choose(WHERE, 1));
     act(&mut b, Act::Choose(SIZE_ID, ENVELOPES.len() as u16));
-    set(&mut b, WIDTH, "200");
-    set(&mut b, HEIGHT_ID, "100");
+    set(&mut b, WIDTH, "200 mm");
+    set(&mut b, HEIGHT_ID, "10");
     act(&mut b, Act::Choose(ORIENTATION, 0));
     act(&mut b, Act::Accept);
     b.wait();

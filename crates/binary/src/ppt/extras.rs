@@ -1,6 +1,6 @@
 //! What PowerPoint 2000 and later keep apart from the text (numbered paragraphs), the ruler of a
 //! text, and the date, footer and number that the slides take from their master.
-use super::{child, children, Shape, Text};
+use super::{child, children, Reader, Shape, Text};
 use crate::reading::{u16_, u32_};
 
 /// Fields whose text the slide gives.
@@ -33,6 +33,42 @@ pub(super) fn ruler(d: &[u8]) -> [(Option<i16>, Option<i16>); 5] {
 }
 
 /// What the tag `name` of a list of tags (0x1388) keeps.
+/// `TextSIException`: the language of a stretch of text.
+pub(super) fn language(l: &mut Reader) -> Option<&'static str> {
+    let m = l.u32();
+    let mut found = None;
+    for b in [1, 2, 4, 0x40] {
+        if m & b != 0 {
+            let v = l.u16();
+            if b == 2 {
+                found = odf::text::language_of(v);
+            }
+        }
+    }
+    if m & 0x20 != 0 {
+        l.u32();
+    }
+    if m & 0x200 != 0 {
+        let n = l.u32() as usize;
+        l.p = l.p.saturating_add(n.saturating_mul(4));
+    }
+    found
+}
+/// `TextSpecialInfoAtom`: characters and language of each stretch.
+pub(super) fn languages(d: &[u8]) -> Vec<(u32, Option<&'static str>)> {
+    let mut l = Reader { b: d, p: 0 };
+    let mut v = vec![];
+    while l.p < d.len() {
+        let n = l.u32();
+        let k = language(&mut l);
+        if n == 0 || l.outside() {
+            break;
+        }
+        v.push((n, k));
+    }
+    v
+}
+
 fn tag<'a>(list: &'a [u8], name: &str) -> Option<&'a [u8]> {
     children(list).filter(|r| r.1 == 0x138A).find_map(|r| {
         let is = child(r.2, 0x0FBA).is_some_and(|n| crate::reading::utf16(&n[..n.len().min(64)]) == name);
@@ -151,6 +187,14 @@ impl Text {
                 break;
             }
         }
+        let mut p = 0;
+        for x in self.languages.iter_mut().map(|x| &mut x.0) {
+            p += *x as usize;
+            if p > at {
+                grow(x);
+                break;
+            }
+        }
     }
 }
 
@@ -158,7 +202,7 @@ impl Text {
 const MAX_FOOTER: (usize, usize) = (2000, 300);
 
 fn is_short(s: &Shape) -> bool {
-    let (chars, more) = s.text.as_ref().map_or((0, 0), |t| (t.chars.len(), t.pf.len() + t.cf.len() + t.fields.len() + t.numbers.len()));
+    let (chars, more) = s.text.as_ref().map_or((0, 0), |t| (t.chars.len(), t.pf.len() + t.cf.len() + t.fields.len() + t.numbers.len() + t.languages.len()));
     s.table.is_none() && chars <= MAX_FOOTER.0 && more + s.art.count() <= MAX_FOOTER.1
 }
 
@@ -210,6 +254,15 @@ mod tests {
         let mut t = Text { cf: (0..18).map(|k| run(1, Some(k % 16))).collect(), ..Default::default() };
         t.number(&(0..18).map(|k| Some((k, 1))).collect::<Vec<_>>());
         assert_eq!(t.number_at(17), Some((17, 1)));
+    }
+
+    #[test]
+    fn language_spans() {
+        // Three letters in English with their spelling checked, one with only a direction, the rest in French.
+        let d = [&le(&[3, 3])[..], &[1, 0, 9, 4], &le(&[1, 0x40])[..], &[1, 0], &le(&[2, 2])[..], &[12, 4]].concat();
+        assert_eq!(languages(&d), [(3, Some("en-US")), (1, None), (2, Some("fr-FR"))]);
+        assert_eq!(languages(&d[..d.len() - 1]).len(), 2);
+        assert!(languages(&[0xFF; 40]).len() < 2);
     }
 
     #[test]

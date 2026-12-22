@@ -1,4 +1,5 @@
 //! DrawingML chart part to ODF chart.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::sheets::formulas::{address_to_odf, addresses, read_ref_odf};
 use crate::sheets::{col_letters, escaped, numbers, short};
@@ -280,7 +281,7 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     if base == Kind::Stock && first.child("upDownBars").is_some() {
         p += " chart:japanese-candle-stick=\"true\"";
     }
-    if series.iter().any(|s| s.kind.is_line() && flag(s.n, "smooth").unwrap_or(false)) {
+    if series.iter().any(|s| s.kind.is_line() && flag(s.n, "smooth").unwrap_or(part.child("roundedCorners").is_some())) {
         p += " chart:interpolation=\"cubic-spline\"";
     }
     if base.is_round() {
@@ -681,7 +682,7 @@ impl W<'_> {
         if varied {
             own.extend(0..count.min(1_000));
         }
-        own.sort_unstable();
+        own.light_sort();
         own.dedup();
         let mut next = 0;
         let skip = |x: &mut String, k: usize| {

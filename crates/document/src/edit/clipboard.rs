@@ -1,9 +1,25 @@
 //! Paste HTML from other applications and copy the selection as HTML.
 use super::*;
-use crate::html::{HtmlBlock, HtmlRun};
+use crate::html::{HtmlBlock, HtmlRun, Merge, PARAGRAPH};
 
 /// Numbered lists of a pasted page that start again at one.
 const MAX_LISTS: usize = 500;
+
+/// The runs of a cell, paragraph by paragraph. There is always one.
+fn paragraphs_of(v: &[HtmlRun]) -> Vec<Vec<HtmlRun>> {
+    let mut o = vec![vec![]];
+    for r in v {
+        for (i, t) in r.text.split(PARAGRAPH).enumerate() {
+            if i > 0 {
+                o.push(vec![]);
+            }
+            if let Some(p) = o.last_mut().filter(|_| !t.is_empty()) {
+                p.push(HtmlRun { text: t.into(), ..r.clone() });
+            }
+        }
+    }
+    o
+}
 
 impl Editor {
     /// Heading style of the document for a level (0 is Heading 1), creating it if there is none.
@@ -24,7 +40,7 @@ impl Editor {
         let mut o: Vec<Child> = vec![];
         let mut link: Option<(String, Elem)> = None;
         for t in v {
-            let mut r = self.run(&t.text.replace('\n', " "), base);
+            let mut r = self.run(&t.text, base);
             let mut f = vec![];
             for (on, x) in [(t.bold, CharFormat::Bold(true)), (t.italic, CharFormat::Italic(true)), (t.underline, CharFormat::Underline(true)), (t.strike, CharFormat::Strike(true))] {
                 if on {
@@ -80,6 +96,7 @@ impl Editor {
         let mut titles: [Option<String>; 3] = Default::default();
         let mut lists: HashMap<_, Option<i64>> = HashMap::new();
         let mut last = None;
+        let mut room = None;
         let mut elems = vec![];
         for b in &v {
             match b {
@@ -117,7 +134,8 @@ impl Editor {
                 }
                 HtmlBlock::Table(rows) => {
                     let cols = rows.iter().map(|f| f.len()).max().unwrap_or(1).clamp(1, 64);
-                    let width = self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(72.);
+                    // All go to the same place: it is measured once.
+                    let width = *room.get_or_insert_with(|| self.text_width(a.p).max(72.));
                     let w = (width * 20. / cols as f32) as i32;
                     let sides: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
                     let mut t = self.xml(&format!(
@@ -126,15 +144,25 @@ impl Editor {
                     ));
                     for f in rows {
                         let mut tr = self.e("tr", &[]);
-                        for k in 0..cols {
-                            let mut tc = self.xml(&format!("<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/></w:tcPr><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr></w:p></w:tc>"));
-                            if let Some(c) = f.get(k) {
-                                let r = self.html_runs(c, base.as_ref())?;
-                                if let Some(p) = tc.elems_mut().find(|x| x.is("p")) {
-                                    p.children.extend(r);
-                                }
+                        let mut k = 0;
+                        while k < cols {
+                            let merge = f.get(k).map_or(Merge::Alone, |c| c.merge);
+                            // As many columns as there are, really taken by it.
+                            let taken = 1 + f.iter().skip(k + 1).take_while(|c| c.merge == Merge::Left).count();
+                            let (n, down) = match merge {
+                                Merge::First(n, down) => (taken.min(n as usize), if down { "<w:vMerge w:val=\"restart\"/>" } else { "" }),
+                                Merge::Up(n) => (taken.min(n as usize), "<w:vMerge/>"),
+                                Merge::Alone | Merge::Left => (1, ""),
+                            };
+                            let across = if n > 1 { format!("<w:gridSpan w:val=\"{n}\"/>") } else { String::new() };
+                            let mut tc = self.xml(&format!("<w:tc><w:tcPr><w:tcW w:w=\"{}\" w:type=\"dxa\"/>{across}{down}</w:tcPr></w:tc>", w * n as i32));
+                            for c in paragraphs_of(f.get(k).map_or(&[], |c| &c.chunks)) {
+                                let mut p = self.xml("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr></w:p>");
+                                p.children.extend(self.html_runs(&c, base.as_ref())?);
+                                tc.children.push(Child::E(p));
                             }
                             tr.children.push(Child::E(tc));
+                            k += n;
                         }
                         t.children.push(Child::E(tr));
                     }

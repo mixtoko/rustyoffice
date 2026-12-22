@@ -6,6 +6,7 @@
 //! the signature itself and end a revision of the file. Whatever was appended later is
 //! compared with that revision (`pdf_import::signed::after`): other signatures and things
 //! that leave the pages as they were are told apart from changes to what was signed.
+use ooxml::light_sort::LightSort as _;
 use crate::crypto::Hash;
 use crate::dsig::{Checked, Problem, Reference};
 use crate::pkcs12::Identity;
@@ -216,7 +217,7 @@ pub fn verify(b: &[u8], store: Option<&Store>, now: i64) -> Report {
     };
     let mut fields = s.fields;
     // Oldest first: in the order they were made.
-    fields.sort_by_key(|f| f.byte_range.get(2).zip(f.byte_range.get(3)).map_or(i64::MAX, |(z, c)| z.saturating_add(*c)));
+    fields.light_sort_by_key(|f| f.byte_range.get(2).zip(f.byte_range.get(3)).map_or(i64::MAX, |(z, c)| z.saturating_add(*c)));
     if fields.len() > MAX_SIGNATURES {
         r.skipped = fields.len() - MAX_SIGNATURES;
         fields.truncate(MAX_SIGNATURES);

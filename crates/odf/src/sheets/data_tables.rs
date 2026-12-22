@@ -1,4 +1,5 @@
 //! Multiple operations: `MULTIPLE.OPERATIONS` in each cell in ODS, one data table in XLSX.
+use ooxml::light_sort::LightSort as _;
 use super::col_letters;
 use super::formulas::{read_ref_odf, Point};
 use std::collections::HashMap;
@@ -128,7 +129,7 @@ impl Found {
             v.push((*place, format!("<f t=\"dataTable\" ref=\"{}:{}\" {kind}/>", a1(*at), a1(last))));
         }
         // From the last one: the places of the others do not move.
-        v.sort_unstable_by_key(|x| std::cmp::Reverse(x.0));
+        v.light_sort_by_key(|x| std::cmp::Reverse(x.0));
         v.iter().for_each(|(p, t)| data.insert_str(*p, t));
         good
     }

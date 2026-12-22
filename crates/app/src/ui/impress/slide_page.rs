@@ -1,6 +1,7 @@
 //! RustyImpress: slide properties (name, size, first number, what is seen of the master) and going
 //! to a slide by its number or name.
-use super::super::dialog::{number, Act, Content, Control, Dialog};
+use super::super::dialog::{Act, Content, Control, Dialog};
+use super::super::measures::{self, show as cm};
 use super::*;
 
 const PT_CM: f32 = 72. / 2.54;
@@ -43,7 +44,6 @@ impl App {
         let on = e.shows_master(i);
         let d = Properties { before: (w, h), size, landscape: w >= h, was: (size, w >= h), fit: true, master: (on, on), i, picked };
         let first = e.first_number().to_string();
-        let cm = |x: f32| format!("{:.2}", x / PT_CM).replace('.', ",");
         self.open_dialog(Box::new(d), vec![(NAME, name), (WIDTH, cm(w)), (HEIGHT, cm(h)), (FIRST, first)], NAME);
     }
     pub(super) fn open_go_to_slide(&mut self) {
@@ -69,8 +69,8 @@ struct Properties {
 impl Properties {
     fn size(&self, d: &Dialog) -> Result<(f32, f32), String> {
         let Some(s) = SIZES.get(self.size) else {
-            let n = |id| number(d.text(id)).map(|x| x as f32 * PT_CM).ok_or_else(|| "el ancho y el alto van en centímetros".to_string());
-            return Ok((n(WIDTH)?, n(HEIGHT)?));
+            let n = |id, was, what| measures::kept(d.text(id), was).ok_or_else(|| trf!("{}: escribe un número", crate::lang::tr(what)));
+            return Ok((n(WIDTH, self.before.0, "Ancho")?, n(HEIGHT, self.before.1, "Alto")?));
         };
         Ok(if self.landscape { (s.1, s.2) } else { (s.2, s.1) })
     }

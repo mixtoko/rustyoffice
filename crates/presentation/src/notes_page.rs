@@ -16,10 +16,14 @@ pub struct NotesPage {
     pub footer: String,
     pub date: bool,
     pub number: bool,
+    /// Number of the first slide.
+    pub first: i64,
+    /// Which slide each page is of, when some are left out.
+    pub numbers: Vec<usize>,
 }
 impl Default for NotesPage {
     fn default() -> Self {
-        NotesPage { size: (540., 720.), slide: [54., 90., 432., 243.], body: [54., 346.5, 432., 283.5], font: None, letters: 12., header: String::new(), footer: String::new(), date: false, number: false }
+        NotesPage { size: (540., 720.), slide: [54., 90., 432., 243.], body: [54., 346.5, 432., 283.5], font: None, letters: 12., header: String::new(), footer: String::new(), date: false, number: false, first: 1, numbers: vec![] }
     }
 }
 
@@ -64,8 +68,9 @@ pub(crate) fn of_package(q: &mut ooxml::Package) -> NotesPage {
     let mut get = || {
         let main = q.primary().ok()?;
         let target = q.relationships(&main).values().find(|r| r.kind == "notesMaster").map(|r| r.target.clone())?;
-        let size = q.xml(&main).ok()?.child("notesSz").map(|s| (emu(s, "cx"), emu(s, "cy")));
-        Some(read(&q.xml(&target).ok()?, size))
+        let x = q.xml(&main).ok()?;
+        let size = x.child("notesSz").map(|s| (emu(s, "cx"), emu(s, "cy")));
+        Some(NotesPage { first: x.num("firstSlideNum").unwrap_or(1), ..read(&q.xml(&target).ok()?, size) })
     };
     get().unwrap_or_default()
 }

@@ -281,6 +281,16 @@ fn macro_buttons_show_their_text() {
     assert!(part(&from_docx(&b).unwrap().bytes, "content.xml").contains("[Click here]"));
 }
 
+#[test]
+fn columns_with_the_same_share_and_a_gap_are_even() {
+    let cols = |gap: &str| {
+        let c = |a: f32, b: f32| format!("<style:column style:rel-width=\"1*\" fo:start-indent=\"{a}cm\" fo:end-indent=\"{b}cm\"/>");
+        let x = format!("<style:columns fo:column-count=\"3\"{gap}>{}{}{}</style:columns>", c(0., 0.4), c(0.4, 0.4), c(0.4, 0.));
+        typography::odt_columns(&super::dom::read(x.as_bytes()).unwrap(), 400.).len()
+    };
+    assert_eq!((cols(" fo:column-gap=\"1.2cm\""), cols("")), (0, 3));
+}
+
 /// Three equal columns were written adding up to 65536, which closes LibreOffice.
 #[test]
 fn relative_column_widths_add_up_to_what_libreoffice_can_hold() {
@@ -395,7 +405,7 @@ fn a_section_keeps_the_line_between_its_columns() {
         let b = odt("", &auto, r#"<text:section text:style-name="S" text:name="s"><text:p>uno</text:p></text:section><text:p>dos</text:p>"#, "");
         part(&to_docx(&b).unwrap().bytes, "word/document.xml").matches("w:sep=").count()
     };
-    assert_eq!((section(r##"<style:column-sep style:width="0.02cm" style:color="#808080"/>"##), section(""), section(r#"<style:column-sep style:style="none"/>"#)), (1, 0, 0));
+    assert_eq!((section(r##"<style:column-sep style:width="0.02cm" style:color="#808080"/>"##), section(""), section(r#"<style:column-sep style:style="none"/>"#), section(r#"<style:column-sep style:style="none" style:width="0.0008in"/>"#)), (1, 0, 0, 1));
 }
 
 #[test]
@@ -408,4 +418,16 @@ fn a_frame_says_whether_it_grows() {
     };
     assert_eq!(frame("", r#" fo:min-height="2cm""#), (true, true, false));
     assert_eq!(frame(r#" svg:height="2cm""#, ""), (false, false, true));
+}
+
+#[test]
+fn padding_and_borders_of_paragraphs_keep_their_place() {
+    let auto = |x: &str| format!(r##"<style:style style:name="P" style:family="paragraph"><style:paragraph-properties fo:margin-left="20pt" fo:background-color="#7b2d26" fo:padding="6pt" {x}/></style:style>"##);
+    for (x, left) in [(r#"fo:border="none""#, 525), (r##"fo:border="1pt solid #00ff00""##, 540)] {
+        let d = to_docx(&odt("", &auto(x), r#"<text:p text:style-name="P">uno</text:p>"#, "")).unwrap().bytes;
+        let w = part(&d, "word/document.xml");
+        assert!(w.contains(r#"w:space="6""#) && w.contains(&format!("w:left=\"{left}\"")), "{w}");
+        let c = part(&from_docx(&d).unwrap().bytes, "content.xml");
+        assert!(c.contains(r#"fo:margin-left="20pt""#) && c.contains(r#"fo:padding-left="6pt""#) && c.contains("none") == (left == 525), "{c}");
+    }
 }

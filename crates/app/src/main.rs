@@ -22,6 +22,7 @@ mod ui;
 mod launcher;
 mod libreoffice;
 mod modify;
+mod outside;
 mod package;
 mod pdf_open;
 mod templates;
@@ -116,7 +117,7 @@ pub const DARK: Theme = Theme {
     warning: 0x5E4A14,
 };
 
-/// There is a real window: recent files are recorded and other components are opened.
+/// There is a real window: recent files are recorded, other components are opened and `outside` lets through.
 /// Screenshots, PDF export and tests touch none of that.
 pub static IN_DESKTOP_SESSION: AtomicBool = AtomicBool::new(false);
 
@@ -326,6 +327,7 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                     Some(WindowCommand::Image(id)) => ui::Event::Image(id, f),
                     Some(WindowCommand::Media(id) | WindowCommand::Sound(id)) => ui::Event::Media(id, f),
                     Some(WindowCommand::Files(id, what)) => ui::Event::Files(id, what, vec![f]),
+                    Some(WindowCommand::Merge(r)) => ui::merge_file(r, f),
                     _ => ui::Event::Open(vec![f]),
                 })
             }
@@ -492,7 +494,10 @@ fn wait_signatures(app: &mut App, rx: &std::sync::mpsc::Receiver<ui::Event>) {
 
 fn save_png(px: &[u32], w: usize, h: usize, output: &str) -> Result<(), String> {
     let b = render::canvas::rgb8(px);
-    image::save_buffer(output, &b, w as u32, h as u32, image::ExtendedColorType::Rgb8).map_err(|e| e.to_string())
+    let kind = image::ExtendedColorType::Rgb8;
+    let jpeg = [".jpg", ".jpeg"].iter().any(|e| output.to_ascii_lowercase().ends_with(e));
+    let b = if jpeg { render::image_write::jpeg(&b, w as u32, h as u32, kind, 75) } else { render::image_write::png(&b, w as u32, h as u32, kind) };
+    std::fs::write(output, b.unwrap_or_default()).map_err(|e| e.to_string())
 }
 
 fn screenshot(a: &[String]) -> Result<(), String> {

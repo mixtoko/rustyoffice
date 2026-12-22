@@ -7,6 +7,8 @@ use document::edit::{Change, Editor, CharFormat, Clip, Selection, TextPos};
 use document::{Align, RunContent, PropC};
 mod writer_layout;
 pub use writer_layout::{ColumnBorder, NavChanges, ObjectView};
+/// A change of the document: it is given the selection and says the new one.
+pub type Operation<'a> = Box<dyn FnOnce(&mut Editor, Selection) -> Result<Selection, String> + 'a>;
 pub(super) mod merge;
 
 mod equation;
@@ -56,6 +58,13 @@ pub(super) fn rtl_byte_at(t: &PageText, d: f32) -> usize {
     }
 }
 
+/// Without a name, that of the system stays.
+fn sign(e: &mut Editor, name: &str) {
+    if !name.trim().is_empty() {
+        e.author = name.trim().into();
+    }
+}
+
 impl WordView {
     /// It can be edited. The pages are the same, and now each text knows where it comes from.
     pub fn set_editor(&mut self, ed: Editor, f: &mut Fonts) {
@@ -84,6 +93,7 @@ impl WordView {
     }
     fn put_editor(&mut self, mut ed: Editor, p: Vec<Page>, checkpoints: layout::Checkpoints) {
         ed.take_change();
+        sign(&mut ed, &crate::settings::user_name());
         ed.form_hint = crate::lang::tr("Escribe aquí").into();
         let equal = p.len() == self.pages.len() && p.iter().zip(&self.pages).all(|(a, b)| a.texts.len() == b.texts.len());
         let sel = self.sel.filter(|_| equal);
@@ -95,6 +105,26 @@ impl WordView {
         let styles = ed.styles();
         self.sel = sel;
         self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), near: 0 }));
+        if self.sel.is_none() {
+            self.start_here();
+        }
+    }
+    /// With the cursor nowhere yet, it goes where the text that is seen begins: menus and keys
+    /// need a place in the document, as if it had been clicked.
+    fn start_here(&mut self) {
+        let page_idx = self.page_at(self.y);
+        let Some(e) = &mut self.editing else { return };
+        let Some(g) = self.pages.get(page_idx) else { return };
+        let Some((txt, _)) = g.texts.iter().enumerate().find(|(_, t)| t.source.p != 0 && !e.ed.in_story(t.source.p)) else { return };
+        let p = Pos { page_idx, txt, byte: 0 };
+        e.near = page_idx;
+        self.sel = Some((p, p));
+    }
+    /// Whose the changes and comments are from now on.
+    pub fn sign_as(&mut self, name: &str) {
+        if let Some(e) = &mut self.editing {
+            sign(&mut e.ed, name);
+        }
     }
     pub fn is_editing(&self) -> bool {
         self.editing.is_some()
@@ -230,16 +260,56 @@ impl WordView {
     pub(super) fn cursor(&self) -> Option<(usize, Rect)> {
         let (a, b) = self.sel?;
         let t = self.pages.get(b.page_idx)?.texts.get(b.txt)?;
-        (a == b && self.editing.is_some() && self.position(b).is_some()).then(|| (b.page_idx, t.part(x_of(t, b.byte), x_of(t, b.byte))))
+        (a == b && self.editing.is_some() && self.position(b).is_some()).then(|| self.place_of(b, t))
+    }
+    /// Page and box of a position. After the page or column break a paragraph ends with, that is
+    /// where what is typed next will be.
+    fn place_of(&self, b: Pos, t: &PageText) -> (usize, Rect) {
+        let here = (b.page_idx, t.part(x_of(t, b.byte), x_of(t, b.byte)));
+        if !t.source.brk || b.byte == 0 {
+            return here;
+        }
+        let body = |t: &&PageText| t.source.p != 0 && self.editing.as_ref().is_some_and(|e| e.ed.in_body(t.source.p));
+        let at = |n: &PageText| [n.x, n.y, here.1[2], here.1[3]];
+        // The next column of the same page.
+        if let Some(n) = self.pages[b.page_idx].texts.iter().skip(b.txt + 1).find(body) {
+            return (b.page_idx, at(n));
+        }
+        // Nothing there yet: where it begins.
+        if let Some(x) = self.next_column(b.page_idx, t) {
+            return (b.page_idx, [x, self.pages[b.page_idx].margin[0], here.1[2], here.1[3]]);
+        }
+        match self.pages.get(b.page_idx + 1) {
+            Some(g) => (b.page_idx + 1, g.texts.iter().find(body).map_or([g.margin[3], g.margin[0], here.1[2], here.1[3]], at)),
+            None => here,
+        }
+    }
+    /// Where the column after a column break begins, if the page has one more.
+    fn next_column(&self, page_idx: usize, t: &PageText) -> Option<f32> {
+        let e = self.editing.as_ref()?;
+        if e.ed.logical(t.source.p).as_bytes().get(t.source.begin as usize) != Some(&0xB) {
+            return None;
+        }
+        let s = e.ed.doc.sections.get(e.ed.section_of(t.source.p))?;
+        let (n, left) = (s.columns.max(1) as usize, self.pages.get(page_idx)?.margin[3]);
+        let equal = ((s.width - s.margin[1] - s.margin[3] - s.column_gap * (n as f32 - 1.)) / n as f32, s.column_gap);
+        let mut x = left;
+        let mut starts = (0..n).map(|i| {
+            let (w, gap) = s.column_widths.get(i).copied().unwrap_or(equal);
+            let at = x;
+            x += w + gap;
+            at
+        });
+        starts.find(|x| *x > t.x + 1.).filter(|_| !s.rtl)
     }
     /// Scrolls just enough for the cursor to be visible.
     pub(super) fn reveal_cursor(&mut self) {
         let Some((_, b)) = self.sel.filter(|_| self.area[3] > 0.) else { return };
         let Some(t) = self.pages.get(b.page_idx).and_then(|g| g.texts.get(b.txt)) else { return };
         let k = self.k();
-        let at = t.part(x_of(t, b.byte), x_of(t, b.byte));
-        let (y, h) = (self.top(b.page_idx) + (at[1] * k) as f64, (at[3] * k) as f64);
-        let x = self.origin(b.page_idx).0 + at[0] * k;
+        let (page_idx, at) = self.place_of(b, t);
+        let (y, h) = (self.top(page_idx) + (at[1] * k) as f64, (at[3] * k) as f64);
+        let x = self.origin(page_idx).0 + at[0] * k;
         let height = self.area[3] as f64;
         if y < self.y + 8. {
             self.scroll_to(true, y - 30.);
@@ -258,6 +328,10 @@ impl WordView {
 
     /// Makes a change and lays out the pages again.
     pub fn edit(&mut self, f: &mut Fonts, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> Result<(), String> {
+        self.edit_boxed(f, Box::new(op))
+    }
+    /// One copy of the code for the many operations there are.
+    pub fn edit_boxed(&mut self, f: &mut Fonts, op: Operation) -> Result<(), String> {
         let s = self.selection()?;
         let more = self.more_texts();
         let e = self.editing.as_mut().ok_or("sin editor")?;
@@ -406,10 +480,6 @@ impl WordView {
 
     // ---------- Formatting of the selection ----------
 
-    pub(crate) fn area(&self, footer: bool) -> Option<(String, bool, bool)> {
-        let e = self.editing.as_ref()?;
-        Some(e.ed.area(self.selection().ok()?.1.p, footer))
-    }
     /// Section the cursor is in.
     pub(crate) fn section(&self) -> Option<&document::Section> {
         let e = self.editing.as_ref()?;
@@ -578,7 +648,18 @@ impl WordView {
                     let (_, oy) = self.origin(b.page_idx);
                     let (ox, _) = self.origin(b.page_idx);
                     let y = oy + (t.y + t.h / 2.) * self.k() + d as f32 * self.area[3] * 0.9;
-                    self.editable_pos(ox + x * self.k(), y)
+                    // The rest of the page may have no text: then it goes on line by line, to the next page.
+                    let height = |p: Pos| self.pages[p.page_idx].texts.get(p.txt).map_or(0., |t| t.y + t.h / 2.) * d as f32;
+                    self.editable_pos(ox + x * self.k(), y).filter(|p| p.page_idx != b.page_idx || height(*p) > height(b) + 1.).or_else(|| {
+                        let mut last = None;
+                        while let Some(p) = self.vertical(last.unwrap_or(b), x, d) {
+                            last = Some(p);
+                            if p.page_idx != b.page_idx {
+                                break;
+                            }
+                        }
+                        last
+                    })
                 } else {
                     self.vertical(b, x, d)
                 }

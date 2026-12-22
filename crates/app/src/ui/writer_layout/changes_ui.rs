@@ -1,6 +1,7 @@
 //! The list of tracked changes, in the panel on the right: who, when and what, filtered by author
 //! or kind, to go to each one and accept or reject one, those marked or all those shown. It is made
 //! once and then only the blocks that change are looked at again.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::ui::writer::short_date;
 use document::edit::{ChangeKind, ListedChange, MAX_LISTED};
@@ -51,7 +52,7 @@ impl Panel {
     }
     fn authors(&self) -> Vec<String> {
         let mut v: Vec<String> = self.list.iter().map(|c| &c.author).collect::<HashSet<_>>().into_iter().cloned().collect();
-        v.sort();
+        v.light_sort();
         v.truncate(u16::MAX as usize - 1);
         v
     }

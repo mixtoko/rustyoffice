@@ -1,4 +1,4 @@
-//! Navigator (Ctrl+F5): headings, tables, images, comments and bookmarks of the body. It is
+//! Navigator (F5): headings, tables, images, comments and bookmarks of the body. It is
 //! built once and then changed by blocks, as they are edited.
 use super::*;
 use crate::word_view::NavChanges;
@@ -142,19 +142,19 @@ impl App {
                         EntryKind::Title(k) => 8. + 12. * k.min(6) as f32,
                         _ => 8.,
                     };
-                    let buttons = if es { 50. } else { 0. };
+                    let buttons = if es { 102. } else { 0. };
                     self.clipped(o, &e.text, c[0] + 12. + indent, y + ROW_H / 2., c[2] - 20. - indent - buttons, if matches!(e.kind, EntryKind::Title(0)) { SIZE } else { 13. }, t.text);
                     self.areas.push((r, Action::WriterLayout(Am::GoTo(*i as u32))));
                     if es {
-                        // Move the whole chapter.
-                        let mut bx = c[0] + c[2] - 54.;
-                        for (s, top) in [("▲", true), ("▼", false)] {
+                        // Move the whole chapter, or change its level.
+                        let mut bx = c[0] + c[2] - 106.;
+                        for (s, a) in [("◀", Am::ChapterLevel(true)), ("▶", Am::ChapterLevel(false)), ("▲", Am::Chapter(true)), ("▼", Am::Chapter(false))] {
                             let b = [bx, y + 1., 24., ROW_H - 2.];
                             if inside(b, self.mouse.0, self.mouse.1) {
                                 o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: t.line });
                             }
                             self.label(o, s, b[0] + 12., b[1] + b[3] / 2., 11., t.text, true);
-                            self.areas.push((b, Action::WriterLayout(Am::Chapter(top))));
+                            self.areas.push((b, Action::WriterLayout(a)));
                             bx += 26.;
                         }
                     }
@@ -177,12 +177,13 @@ impl App {
                     v.go_to(s);
                 }
             }
-            Am::Chapter(top) => {
+            Am::Chapter(up) | Am::ChapterLevel(up) => {
                 let Some(n) = self.writer_layout.nav.take() else { return };
                 let t = self.current_heading(&n).map(|i| n.entries[i].position);
                 self.writer_layout.nav = Some(n);
                 let Some(t) = t else { return };
-                self.edit_word(|e, s| e.move_chapter(s, t.p, if top { -1 } else { 1 }));
+                let d = if up { -1 } else { 1 };
+                self.edit_word(|e, s| if a == Am::Chapter(up) { e.move_chapter(s, t.p, d) } else { e.shift_chapter(s, t.p, d) });
                 // The cursor stays on the heading that moved.
                 if let Some(v) = self.vw_layout() {
                     v.go_to(t);

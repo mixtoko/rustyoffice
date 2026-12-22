@@ -108,6 +108,19 @@ fn color_of(x: Option<&Elem>) -> Option<u32> {
 pub(super) const ANCHOR_ORDER: &[&str] = &["simplePos", "positionH", "positionV", "extent", "effectExtent", "wrapNone", "wrapSquare", "wrapTight", "wrapThrough", "wrapTopAndBottom", "docPr", "cNvGraphicFramePr", "graphic"];
 const SPPR_ORDER: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
 
+/// A drawing made elsewhere, to put in the line.
+pub struct NewGraphic<'a> {
+    pub graphic: &'a str,
+    pub name: &'a str,
+    pub description: Option<&'a str>,
+    /// In EMU.
+    pub size: (i64, i64),
+    /// Data, extension and content type.
+    pub pictures: Vec<(Vec<u8>, String, &'a str)>,
+    /// What the relationships of the pictures are called in it, before their number.
+    pub names: &'a str,
+}
+
 impl Editor {
     /// `w:drawing` element at that position of a paragraph.
     pub fn object_at(&self, s: TextPos) -> Option<u32> {
@@ -495,6 +508,34 @@ impl Editor {
             rel_x = if f.x.is_some() { "page" } else { "column" },
             pos_x = emu(f.x.unwrap_or(0.).clamp(-2000., 4000.)),
             pos_y = emu(f.y.clamp(-4000., 4000.)),
+        );
+        self.insert_drawing(sel, &xml)
+    }
+    /// Room for something put in the line, in points: that of the text of the first section.
+    pub fn room_in_line(&self) -> [f32; 2] {
+        [self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(36.), 600.]
+    }
+    /// Puts a drawing (`a:graphic`) in the line. Its pictures, each with its extension and type,
+    /// are named in it with `names` and their number.
+    pub fn insert_graphic(&mut self, sel: Selection, g: &NewGraphic) -> R<Selection> {
+        let part = self.part.clone();
+        let dir = part.rsplit_once('/').map_or("word", |d| d.0).to_string();
+        self.q.refresh();
+        let mut graphic = g.graphic.to_string();
+        // From the last one: the name of the first starts that of the tenth.
+        for (i, (data, ext, kind)) in g.pictures.iter().enumerate().rev() {
+            let n = (1..).find(|n| !self.q.exists(&format!("{dir}/media/imagen{n}.{ext}"))).unwrap_or(1);
+            let rel = ooxml::parts::add_part(&mut self.q, &part, &format!("{dir}/media/imagen{n}.{ext}"), data.clone(), "image", kind).map_err(err)?;
+            graphic = graphic.replace(&format!("r:embed=\"{}{i}\"", g.names), &format!("r:embed=\"{rel}\""));
+        }
+        let n = self.max_docpr() + 1;
+        let name = if g.name.is_empty() { format!("Dibujo {n}") } else { g.name.to_string() };
+        let xml = format!(
+            "<w:drawing xmlns:wp=\"{WP}\" xmlns:a=\"{A}\" xmlns:wps=\"{WPS}\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{}\" cy=\"{}\"/><wp:docPr id=\"{n}\" name=\"{}\"{}/>{graphic}</wp:inline></w:drawing>",
+            g.size.0.max(0),
+            g.size.1.max(0),
+            ooxml::tree::escape(&name),
+            g.description.map_or(String::new(), |d| format!(" descr=\"{}\"", ooxml::tree::escape(d))),
         );
         self.insert_drawing(sel, &xml)
     }

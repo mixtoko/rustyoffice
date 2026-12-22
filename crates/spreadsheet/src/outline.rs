@@ -1,5 +1,6 @@
 //! Outline: grouped rows and columns (`outlineLevel`), folding them, and Data > Subtotals.
 //! Levels are kept as runs, so nothing here walks every row of the sheet.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{Editor, R};
 use crate::dump::{insert, Changes};
 use crate::{Workbook, Range, MAX_COLS, MAX_ROWS};
@@ -43,7 +44,7 @@ impl Levels {
     /// Raises or lowers by `d` the level of `a..=b`.
     pub(crate) fn change(&mut self, a: u32, b: u32, d: i8) {
         let mut points: Vec<u32> = self.0.iter().flat_map(|t| [t.0, t.1]).chain([a, b + 1]).collect();
-        points.sort_unstable();
+        points.light_sort();
         points.dedup();
         let mut new = Levels::default();
         for w in points.windows(2) {
@@ -199,7 +200,7 @@ impl Editor {
         }
     }
     /// Rows `a..=b` will be written again with their outline attributes.
-    fn mark(&mut self, i: usize, rows: bool, a: u32, b: u32) {
+    pub(crate) fn mark(&mut self, i: usize, rows: bool, a: u32, b: u32) {
         let k = &mut self.k[i];
         k.outline = true;
         if rows {
@@ -208,7 +209,7 @@ impl Editor {
             }
         }
     }
-    fn outline_unlocked(&self, l: &Workbook, i: usize) -> R<()> {
+    pub(crate) fn outline_unlocked(&self, l: &Workbook, i: usize) -> R<()> {
         if self.is_csv() {
             return Err("Un CSV no guarda grupos: guárdalo antes como Excel".into());
         }
@@ -348,88 +349,7 @@ impl Editor {
     }
 }
 
-/// Data > Subtotals: a total row after each change in one column, and an outline.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Subtotals {
-    /// The table, with its header row.
-    pub range: Range,
-    /// Column whose changes start a new group.
-    pub by: u32,
-    /// Code of SUBTOTAL: 9 sum, 3 count, 1 average, 4 max, 5 min, 6 product.
-    pub function: u8,
-    pub columns: Vec<u32>,
-}
-/// Functions offered, by SUBTOTAL code.
-pub const FUNCTIONS: [(u8, &str); 6] = [(9, "Suma"), (3, "Cuenta"), (1, "Promedio"), (4, "Máx."), (5, "Mín."), (6, "Producto")];
-const MAX_GROUPS: usize = 2000;
-
-impl Editor {
-    /// Adds the totals and the outline. Returns where the table ends up.
-    pub fn subtotals(&mut self, l: &mut Workbook, i: usize, s: &Subtotals) -> R<Range> {
-        self.outline_unlocked(l, i)?;
-        let r = s.range;
-        if r.f1 <= r.f0 {
-            return Err("Elige una tabla con títulos y al menos una fila de datos".into());
-        }
-        if s.columns.is_empty() {
-            return Err("Elige al menos una columna que totalizar".into());
-        }
-        if !(r.c0..=r.c1).contains(&s.by) || s.columns.iter().any(|c| !(r.c0..=r.c1).contains(c)) {
-            return Err("Las columnas tienen que ser de la tabla".into());
-        }
-        // Groups of data rows with the same value in `by`, compared without case.
-        let h = l.sheets[i].clone();
-        let key = |f: u32| l.visible(&h, f, s.by).to_lowercase();
-        let mut groups: Vec<(u32, u32, String)> = vec![];
-        for f in r.f0 + 1..=r.f1 {
-            let k = key(f);
-            match groups.last_mut() {
-                Some(g) if g.2.to_lowercase() == k => g.1 = f,
-                _ => groups.push((f, f, l.visible(&h, f, s.by))),
-            }
-            if groups.len() > MAX_GROUPS {
-                return Err(format!("Salen más de {MAX_GROUPS} grupos: ordena antes la tabla por esa columna"));
-            }
-        }
-        let n = groups.len() as u32;
-        let focus = Range { f1: r.f1 + n + 1, ..r };
-        self.whole(l, (i, focus), |e, l| {
-            // One row after each group and one for the grand total, in a single pass.
-            let pos: Vec<u32> = groups.iter().map(|g| g.1 + 1).chain([r.f1 + 1]).collect();
-            e.insert_rows_at(l, i, pos)?;
-            let mut v = vec![];
-            let bold = |e: &mut Editor, l: &mut Workbook, f: u32, c: u32| e.derive(l, l.sheets[i].style(f, c), &crate::Restyle::Bold(true));
-            let total = |e: &mut Editor, l: &mut Workbook, v: &mut Vec<_>, f: u32, text: String, a: u32, b: u32| -> R<()> {
-                let st = bold(e, l, f, s.by)?;
-                v.push((f, s.by, Some(crate::edit::Content::from_value(crate::eval::Value::Txt(text))), Some(st)));
-                for &c in &s.columns {
-                    let col = crate::letters(c);
-                    let x = crate::edit::Content { formula: Some(format!("SUBTOTAL({},{col}{}:{col}{})", s.function, a + 1, b + 1)), ..crate::edit::Content::empty() };
-                    let st = bold(e, l, f, c)?;
-                    v.push((f, c, Some(x), Some(st)));
-                }
-                Ok(())
-            };
-            let mut level = Levels::default();
-            for (j, g) in groups.iter().enumerate() {
-                let (a, b) = (g.0 + j as u32, g.1 + j as u32);
-                let title = format!("{} Total", if g.2.is_empty() { crate::labels::label("(vacío)") } else { &g.2 });
-                total(e, l, &mut v, b + 1, title, a, b)?;
-                level.change(a, b, 1);
-            }
-            let end = r.f1 + n;
-            total(e, l, &mut v, end + 1, crate::labels::label("Total general").to_string(), r.f0 + 1, end)?;
-            e.change_unrecorded(l, vec![(i, v)])?;
-            let h = Arc::make_mut(&mut l.sheets[i]);
-            h.outline.rows.change(r.f0 + 1, end, 1);
-            for t in level.runs() {
-                h.outline.rows.change(t.0, t.1 - 1, 1);
-            }
-            e.mark(i, true, r.f0, end + 1);
-            Ok(focus)
-        })
-    }
-}
+pub use crate::subtotals::{Subtotals, FUNCTIONS};
 
 /// Writes the outline of the sheet into its `cols`, `sheetFormatPr` and `sheetPr`.
 pub(crate) fn dump(a: &mut Tree, pre: &str, e: &Outline, k: &Changes, order: &[&str]) {
@@ -537,16 +457,16 @@ mod tests {
     #[test]
     fn subtotals_with_outline() {
         let (mut l, mut e) = workbook(&["Zona;Ventas;Uds", "Norte;10;1", "norte;5;2", "Sur;20;3", "Este;7;4", "Este;1;5", "fin;;"]);
-        let s = Subtotals { range: Range::read("A1:C6").unwrap(), by: 0, function: 9, columns: vec![1, 2] };
+        let s = Subtotals { range: Range::read("A1:C6").unwrap(), by: 0, function: 9, columns: vec![1, 2], sort: false };
         let r = e.subtotals(&mut l, 0, &s).unwrap();
         assert_eq!(r, Range::read("A1:C10").unwrap());
         let ve = |l: &Workbook, a: &str| {
             let p = crate::cell_ref(a).unwrap();
             l.visible(&l.sheets[0], p.0, p.1)
         };
-        assert_eq!((ve(&l, "A4"), ve(&l, "B4"), ve(&l, "C4")), ("Norte Total".into(), "15".into(), "3".into()));
-        assert_eq!((ve(&l, "A6"), ve(&l, "B6")), ("Sur Total".into(), "20".into()));
-        assert_eq!((ve(&l, "A9"), ve(&l, "B9")), ("Este Total".into(), "8".into()));
+        assert_eq!((ve(&l, "A4"), ve(&l, "B4"), ve(&l, "C4")), ("Total Norte".into(), "15".into(), "3".into()));
+        assert_eq!((ve(&l, "A6"), ve(&l, "B6")), ("Total Sur".into(), "20".into()));
+        assert_eq!((ve(&l, "A9"), ve(&l, "B9")), ("Total Este".into(), "8".into()));
         // The grand total skips the other subtotals.
         assert_eq!((ve(&l, "A10"), ve(&l, "B10"), ve(&l, "A11")), ("Total general".into(), "43".into(), "fin".into()));
         let n = &l.sheets[0].outline.rows;
@@ -580,7 +500,7 @@ mod tests {
         let mut l = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
         let mut e = Editor::new(b, false).unwrap();
         let t = std::time::Instant::now();
-        let s = Subtotals { range: Range { f0: 0, c0: 0, f1: 20_000, c1: 1 }, by: 0, function: 9, columns: vec![1] };
+        let s = Subtotals { range: Range { f0: 0, c0: 0, f1: 20_000, c1: 1 }, by: 0, function: 9, columns: vec![1], sort: false };
         e.subtotals(&mut l, 0, &s).unwrap();
         eprintln!("subtotales de 20.000 filas en 50 grupos: {:?}", t.elapsed());
     }

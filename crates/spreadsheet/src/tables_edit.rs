@@ -1,5 +1,6 @@
 //! Editing Excel tables: making them, their options, totals, size and names, and what typing in
 //! their header or right next to them does.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{err, Axis2, Content, Editor, R};
 use crate::eval::Value;
 use crate::filter::{Criterion, Filter};
@@ -176,7 +177,7 @@ impl Editor {
                 v.extend((r.c0..=r.c1).flat_map(|c| g.readers(&(i, f, c))));
             }
         }
-        v.sort_unstable();
+        v.light_sort();
         v.dedup();
         v.into_iter().for_each(|p| g.change(l, p));
         old
@@ -521,7 +522,7 @@ impl Editor {
         if !start.is_empty() {
             let g = self.take_graph(l);
             start.extend(g.affected(l, &start));
-            start.sort_unstable();
+            start.light_sort();
             start.dedup();
             self.graph = Some(g);
             self.recompute(l, &start, &mut vec![]);

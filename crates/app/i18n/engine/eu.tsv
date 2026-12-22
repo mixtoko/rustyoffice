@@ -275,7 +275,7 @@ alguna imagen enlazada o dañada no se convierte	estekatutako edo hondatutako ir
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	fitxategitik kanpo estekatutako bideoak eta soinuak beren irudi finkoan geratzen dira
 los objetos incrustados se convierten en imágenes	objektu kapsulatuak irudi bihurtzen dira
 algún gráfico no se puede convertir	diagramaren bat ezin da bihurtu
-los diagramas SmartArt no se convierten	SmartArt diagramak ez dira bihurtzen
+los diagramas SmartArt se convierten en grupos de formas	SmartArt diagramak forma-talde bihurtzen dira
 algún objeto incrustado no se convierte	objektu kapsulaturen bat ez da bihurtzen
 los estilos de tabla se aproximan	taula-estiloak gutxi gorabeherakoak dira
 el SVG define entidades propias	SVGak entitate propioak definitzen ditu
@@ -294,7 +294,7 @@ Hay contenido incrustado de otro formato que no se ve.	Ikusten ez den beste form
 Las ecuaciones se convierten en texto sencillo.	Ekuazioak testu soil bihurtzen dira.
 Las formas de dibujo no se guardan en ODT.	Marrazki-formak ez dira ODTn gordetzen.
 Algún gráfico no se pudo guardar en ODT.	Diagramaren bat ezin izan da ODTn gorde.
-Los diagramas SmartArt no se guardan en ODT.	SmartArt diagramak ez dira ODTn gordetzen.
+Los diagramas SmartArt se guardan como grupos de formas.	SmartArt diagramak forma-talde gisa gordetzen dira.
 El documento está anidado demasiado hondo.	Dokumentua sakonegi habiaratuta dago.
 El documento es demasiado grande.	Dokumentua handiegia da.
 No es un documento de texto ODF.	Ez da ODF testu-dokumentu bat.
@@ -370,7 +370,7 @@ las formas copiadas usan algo que no se puede pegar aquí	kopiatutako formek hem
 formas demasiado anidadas, no visibles	forma habiaratuegiak, ez dira ikusten
 hay demasiadas formas: no se ven todas	forma gehiegi daude: ez dira guztiak ikusten
 trazos a mano, no visibles	eskuz egindako trazuak, ez dira ikusten
-SmartArt: se ven sus textos, no su forma	SmartArt: haren testuak ikusten dira, ez forma
+algún diagrama SmartArt no se puede convertir	SmartArt diagramaren bat ezin da bihurtu
 objeto incrustado, no visible	objektu kapsulatua, ez da ikusten
 la forma {} se ve como un rectángulo	{} forma laukizuzen gisa ikusten da
 lo que se escribe debe ser una sola palabra, sin espacios	idazten denak hitz bakarra izan behar du, zuriunerik gabe
@@ -563,7 +563,6 @@ Grupo de formas	Formen taldea
 {} no visible	{}: ez da ikusten
 Rango no válido	Barruti baliogabea
 Esta hoja tiene notas que RustyOffice no sabe mover	Orri honek RustyOffice-k mugitzen ez dakien oharrak ditu
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Errenkada solteen talde gehiegi dira: ordenatu lehenik zutabe horren arabera, edo kendu iragazkia
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	CSV batean oraindik ezin da errenkadarik txertatu edo kendu: gorde Excel gisa
 Son demasiadas de una vez	Gehiegi dira aldi berean
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Orria babestuta dago: blokeatutako gelaxkak daude ezabatuko litzatekeenean
@@ -727,7 +726,7 @@ Alguna forma de dibujo no se ve.	Marrazki-formaren bat ez da ikusten.
 El documento tiene demasiadas formas: algunas no se ven.	Dokumentuak forma gehiegi ditu: batzuk ez dira ikusten.
 Algún dibujo de LibreOffice no se ve.	LibreOffice-ren marrazkiren bat ez da ikusten.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Bihurtu ezin diren eragiketa anizkoitzak daude: haien azken balioa geratzen da.
-Los grupos de formas de Excel no se guardan en ODS.	Excel-en forma-taldeak ez dira ODSn gordetzen.
+Los grupos de formas se guardan en ODS como formas sueltas.	Forma-taldeak forma solte gisa gordetzen dira ODSn.
 El número de intervalos va de 1 a 1000	Tarte kopurua 1 eta 1000 artekoa da
 El periodo va de 2 a la cantidad de números	Periodoa 2 eta zenbaki kopuruaren artekoa da
 Hacen falta al menos dos columnas con varios números	Gutxienez hainbat zenbaki dituzten bi zutabe behar dira
@@ -925,7 +924,7 @@ ese idioma no vale	hizkuntza horrek ez du balio
 La alineación vertical de la página no se guarda en RTF.	Orriaren lerrokatze bertikala ez da RTFn gordetzen.
 Las formas de dibujo no se guardan en RTF.	Marrazki-formak ez dira RTFn gordetzen.
 Algún gráfico no se pudo guardar en RTF.	Diagramaren bat ezin izan da RTFn gorde.
-Los diagramas SmartArt no se guardan en RTF.	SmartArt diagramak ez dira RTFn gordetzen.
+Algún diagrama SmartArt no se pudo guardar.	SmartArt diagramaren bat ezin izan da gorde.
 El formato de los campos de combinación no se guarda en RTF.	Konbinazio-eremuen formatua ez da RTFn gordetzen.
 Alguna forma de dibujo no se guarda en RTF.	Marrazki-formaren bat ez da RTFn gordetzen.
 Alguna forma de un grupo no se guarda en RTF.	Talde bateko formaren bat ez da RTFn gordetzen.
@@ -957,3 +956,6 @@ no hay nada marcado para censurar	ez dago ezer zentsuratzeko markatuta
 escribe el texto que hay que censurar	idatzi zentsuratu beharreko testua
 El número de columnas va de 1 a 100	Zutabe kopurua 1etik 100era doa
 Ese alto no vale para los botones	Altuera horrek ez du balio botoietarako
+La tabla no tiene subtotales	Taulak ez du subtotalik
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Taula batek ezin du subtotalik izan: jarri guztirakoen errenkada bat edo bihurtu lehenbizi barruti
+ese título no puede cambiar más de nivel	izenburu horrek ezin du maila gehiago aldatu

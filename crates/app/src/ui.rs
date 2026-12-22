@@ -13,6 +13,7 @@ pub(crate) mod clip_io;
 pub(crate) mod pictures;
 mod common;
 mod gallery;
+mod measures;
 mod preferences;
 mod recover;
 mod imposition;
@@ -73,6 +74,7 @@ pub(crate) mod access;
 mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
 pub(crate) use mail_merge::dialog as merge_dialog;
+pub(crate) use mail_merge::chosen as merge_file;
 pub(crate) use compare::dialog as compare_dialog;
 use crate::text_field::TextField;
 use crate::sheet_view::SheetView;
@@ -347,6 +349,8 @@ enum Action {
     RemoveObject,
     FormatMenu,
     CloseMenu,
+    /// An entry of a menu with nothing to do it on.
+    MenuOff,
     // Editing.
     Undo,
     Redo,
@@ -392,6 +396,8 @@ enum Action {
     Sort(bool),
     /// Already answered: the whole table or only the selection.
     SortNow(bool, bool),
+    /// Already answered: merges with all the texts together, or only with the first.
+    MergeNow(bool),
     /// Turns the filter on or off.
     Filter,
     FilterMenu(u32),
@@ -400,9 +406,6 @@ enum Action {
     FilterAccept,
     /// Header, or footer, of the pages.
     OpenHeaderFooter(bool),
-    HeaderFooterNumber,
-    /// Closes the panel, accepting or not.
-    Story(bool),
     FilterClose,
     Freeze,
     Sum,
@@ -457,7 +460,6 @@ enum Action {
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum FieldId {
-    Story,
     Equation,
     Cell,
     Formula,
@@ -530,7 +532,6 @@ pub struct App {
     picker: picker::State,
     brush: Option<brush::Brush>,
     filter: Option<filter::Panel>,
-    header_footer_panel: Option<area::HeaderFooterPanel>,
     equation: Option<equation::EquationPanel>,
     merge: Option<Box<mail_merge::Panel>>,
     comparing: compare::Comparing,
@@ -540,6 +541,9 @@ pub struct App {
     prompt: Option<file::Prompt>,
     following: After,
     help: Option<(&'static str, f32, f32)>,
+    /// Where the last one was painted.
+    #[cfg(test)]
+    help_box: Option<Rect>,
     /// Shortcut of what `help` explains.
     help_keys: &'static str,
     /// Spanish with LibreOffice's shortcuts; `None` until the settings are read.
@@ -743,7 +747,6 @@ impl App {
             picker: Default::default(),
             brush: None,
             filter: None,
-            header_footer_panel: None,
             equation: None,
             merge: None,
             comparing: Default::default(),
@@ -754,6 +757,8 @@ impl App {
             prompt: None,
             following: After::Nothing,
             help: None,
+            #[cfg(test)]
+            help_box: None,
             help_keys: "",
             libre_keys: Default::default(),
             compose: Default::default(),
@@ -1008,7 +1013,7 @@ impl App {
                 if std::mem::take(&mut p.reloading) {
                     // It may be being saved right now: keep what was there, without taking the new one as read.
                     (p.unreadable, p.stamp) = (p.stamp, p.previous);
-                    p.note = Some("El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)".into());
+                    p.note = Some("El archivo ha cambiado y no se puede leer: ves la versión anterior".into());
                     return None;
                 }
                 if self.password_failed(i, &e) {
@@ -1031,7 +1036,7 @@ impl App {
                 let p = &mut self.tabs[i];
                 p.conversion = None;
                 p.note = match r {
-                    Ok(f) => match libreoffice::open_external(f.as_os_str()) {
+                    Ok(f) => match crate::outside::open(f.as_os_str()) {
                         Ok(()) => Some("Abierto en el visor de PDF".into()),
                         Err(e) => Some(e),
                     },
@@ -1171,6 +1176,8 @@ impl App {
         if footer > 0. {
             self.footer(&mut o, aw, ah, t);
         }
+        // Under every dialog and menu.
+        self.paint_layout(&mut o, aw, ah, t);
         self.paint_merge(&mut o, aw, ah, t);
         if self.query.is_some() {
             self.find_box(&mut o, aw, self.content[1], t);
@@ -1196,18 +1203,19 @@ impl App {
         self.paint_comment(&mut o, aw, ah, t);
         self.paint_help(&mut o, aw, t);
         self.paint_filter(&mut o, aw, ah, t);
-        self.paint_header_footer(&mut o, aw, ah, t);
         self.paint_equation(&mut o, aw, ah, t);
         self.paint_writer_dialog(&mut o, aw, ah, t);
         self.paint_spell(&mut o, t);
         self.paint_completion(&mut o, t);
-        self.paint_layout(&mut o, aw, ah, t);
+        self.paint_layout_dialog(&mut o, aw, ah, t);
         self.paint_dialog(&mut o, aw, ah, t);
         self.paint_common(&mut o, aw, ah, t);
         self.paint_print(&mut o, aw, ah, t);
         self.paint_data(&mut o, aw, ah, t);
         self.paint_tools(&mut o, aw, ah, t);
         self.paint_shared(&mut o, aw, ah, t);
+        // That of the buttons of those panels, over them.
+        self.paint_help(&mut o, aw, t);
         self.paint_menu(&mut o, aw, ah, t);
         self.paint_picker(&mut o, aw, ah, t);
         self.paint_prompt(&mut o, aw, ah, t);
@@ -1689,7 +1697,7 @@ impl App {
         v
     }
     fn paint_comment(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
-        let Some((s, x, y)) = self.comment.clone().filter(|_| self.menu.is_none() && self.filter.is_none() && self.header_footer_panel.is_none() && self.prompt.is_none() && self.dnd == Drag::No) else { return };
+        let Some((s, x, y)) = self.comment.clone().filter(|_| self.menu.is_none() && self.filter.is_none() && self.prompt.is_none() && self.dnd == Drag::No) else { return };
         let v = self.lines(&s, 300f32.min(aw - 40.), SIZE, 18);
         let w = v.iter().map(|l| self.raw_width(l, SIZE, false)).fold(0f32, f32::max).min(aw - 30.) + 20.;
         let h = v.len() as f32 * 18. + 14.;
@@ -1864,9 +1872,7 @@ impl App {
             Action::Filter => self.toggle_filter(),
             Action::MailMerge(o) => return self.merge_cmd(o),
             Action::OpenHeaderFooter(footer) => self.open_header_footer(footer),
-            Action::HeaderFooterNumber => self.mark_number(),
             Action::PrintDialog(p) => return self.click_print(p),
-            Action::Story(on) => self.close_header_footer(on),
             Action::Equation => {
                 self.open_equation(false);
             }
@@ -1972,7 +1978,7 @@ impl App {
             | Action::InsertMenu
             | Action::PageMenu
             | Action::TableMenu => self.drop_down(a),
-            Action::CloseMenu => self.menu = None,
+            Action::CloseMenu | Action::MenuOff => self.menu = None,
             Action::ReplaceField => {
                 if self.replacement.take().is_none() {
                     self.replacement = Some(TextField::default());
@@ -2017,7 +2023,6 @@ impl App {
             FieldId::Search => self.query.as_mut(),
             FieldId::ReplaceField => self.replacement.as_mut(),
             FieldId::Filter => self.filter.as_mut().map(|p| &mut p.field),
-            FieldId::Story => self.header_footer_panel.as_mut().map(|p| &mut p.field),
             FieldId::Merge => self.merge.as_mut().map(|p| &mut p.filter),
             FieldId::Print(k) => self.print_field(k),
             FieldId::Equation => self.equation.as_mut().map(|p| &mut p.field),
@@ -2193,6 +2198,7 @@ impl App {
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
         let a = self.area(x, y);
+        let a = self.under_list(a, x, y);
         self.picker_press(a);
         if a.is_none() && self.prompt.is_some() {
             return None;
@@ -2245,6 +2251,9 @@ impl App {
             if a != Some(Action::RenameSheet(i)) {
                 self.confirm_name();
             }
+        }
+        if a == Some(Action::MenuOff) {
+            return None;
         }
         if let Some(a) = a {
             self.menu = None;
@@ -2477,7 +2486,7 @@ impl App {
         if self.imp.dialog.is_some() {
             return self.print_wheel(dy);
         }
-        if self.picker_wheel(dy) || self.prompt.is_some() || self.menu.is_some() || self.header_footer_panel.is_some() || self.equation.is_some() || self.writer.dialog.is_some() || self.common_wheel(dy) {
+        if self.picker_wheel(dy) || self.prompt.is_some() || self.menu.is_some() || self.equation.is_some() || self.writer.dialog.is_some() || self.common_wheel(dy) {
             return;
         }
         if self.shared_wheel(dy) {
@@ -2538,8 +2547,6 @@ impl App {
             self.paste_dialog(s);
         } else if self.data.opened() {
             self.paste_data(&line());
-        } else if let Some(p) = &mut self.header_footer_panel {
-            p.field.insert(&line());
         } else if let Some(p) = &mut self.filter {
             p.field.insert(&line());
             p.from = 0;
@@ -2605,9 +2612,6 @@ impl App {
         }
         if self.dialog.is_some() {
             return self.dialog_key(k, m, text).or_else(|| self.run_chosen());
-        }
-        if self.header_footer_panel.is_some() {
-            return self.header_footer_key(k, m, text);
         }
         if self.equation.is_some() {
             return self.equation_key(k, m, text);
@@ -2691,6 +2695,11 @@ impl App {
             let r = self.cell_key(k, m, text);
             self.follow_letters();
             return r;
+        }
+        // As in LibreOffice; the file is read again from the menu.
+        if k == Key::F5 && self.is_word_layout() {
+            self.toggle_nav();
+            return None;
         }
         if k == Key::F5 && self.is_presentation() {
             return self.present(m.shift);
@@ -2975,6 +2984,32 @@ mod tests {
         }
     }
     const CTRL_C: (Key, bool) = (Key::Char('c'), true);
+
+    /// Nothing covers what a button of the bars says under the mouse: the ruler of RustyWriter did.
+    #[test]
+    fn help_of_the_buttons_is_seen_whole() {
+        use bar::FORMAT_BAR_HEIGHT;
+        let new: [(&str, fn(&mut App)); 4] = [("docx", App::new_document), ("xlsx", App::new_workbook), ("pptx", App::new_presentation), ("odg", App::new_drawing)];
+        for (kind, make) in new {
+            let mut b = Bench::new();
+            make(&mut b.app);
+            b.wait();
+            let text = b.app.theme().text;
+            let buttons: Vec<Rect> = b.app.areas.iter().map(|z| z.0).filter(|c| c[1] >= TAB_HEIGHT && c[1] + c[3] <= TAB_HEIGHT + BAR_HEIGHT + FORMAT_BAR_HEIGHT && c[2] < 200.).collect();
+            let mut seen = 0;
+            for c in buttons {
+                b.app.move_to(c[0] + c[2] / 2., c[1] + c[3] / 2.);
+                b.paint();
+                let Some([x, y, w, h]) = b.app.help_box.take() else { continue };
+                // Its left margin, without letters, from top to bottom.
+                for v in 1..h as usize - 1 {
+                    assert_eq!(b.pixel(x as usize + 3, y as usize + v) & 0xFFFFFF, text, "{kind:?}: {c:?} {:?}", [x, y, w, h]);
+                }
+                seen += 1;
+            }
+            assert!(seen > 10, "{kind:?}: {seen}");
+        }
+    }
 
     #[test]
     fn sheet_keyboard_search_and_copy() {

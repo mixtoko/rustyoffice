@@ -420,7 +420,7 @@ impl Editor {
                 h => (String::new(), h.clone()),
             }).collect();
             let num = |s: &str| s.replace('.', "").replace(',', ".").parse::<f64>().ok();
-            v.sort_by(|a, b| {
+            v.light_sort_by(|a, b| {
                 let o = match (num(&a.0), num(&b.0)) {
                     (Some(x), Some(y)) => x.total_cmp(&y),
                     _ => a.0.cmp(&b.0),

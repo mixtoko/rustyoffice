@@ -1,4 +1,5 @@
 //! Any order of the program by its name (Shift+Esc, as in LibreOffice).
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::ui::dialog::{Act, Content, Control, Dialog};
 use std::cell::{Cell, RefCell};
@@ -80,7 +81,7 @@ impl Palette {
             true => (0..self.items.len()).map(|i| (0, i)).collect(),
             false => self.items.iter().enumerate().filter_map(|(i, x)| Some((rank(x, &words)?, i))).collect(),
         };
-        v.sort_unstable();
+        v.light_sort();
         *self.found.borrow_mut() = v.into_iter().map(|x| x.1).collect();
         *self.text.borrow_mut() = Some(text.into());
         self.at.set(0);
@@ -110,7 +111,7 @@ fn opens_menu(a: Action) -> bool {
     s.ends_with("Menu") || matches!(s, "MenuShow" | "Tools")
 }
 /// The menus of the bars, in case they are not in view.
-fn roots() -> [(Action, &'static str); 18] {
+fn roots() -> [(Action, &'static str); 17] {
     use crate::ui::impress::{Op, OpP, OpX};
     use crate::ui::writer::Extra;
     [
@@ -131,7 +132,6 @@ fn roots() -> [(Action, &'static str); 18] {
         (Action::Impress(Op::AnimationMenu), "Animación"),
         (Action::Impress(Op::Extra(OpX::MenuShow)), "Presentar"),
         (Action::Impress(Op::Master(OpP::BackgroundMenu)), "Fondo"),
-        (Action::Impress(Op::Master(OpP::ThemeMenu)), "Tema"),
     ]
 }
 

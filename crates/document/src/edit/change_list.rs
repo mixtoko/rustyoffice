@@ -106,7 +106,7 @@ impl Editor {
             });
         }
         v.retain(|c| self.order.contains_key(&c.paragraph()));
-        v.sort_by_key(|c| self.order.get(&c.paragraph()).copied());
+        v.light_sort_by_key(|c| self.order.get(&c.paragraph()).copied());
         v
     }
     /// The paragraphs of a block of the body and their changes, after changing it.
@@ -162,7 +162,11 @@ impl Editor {
                     });
                     short(&s)
                 }
-                _ => short(text.get(sel.0.i as usize..sel.1.i as usize).unwrap_or("")),
+                _ => match text.get(sel.0.i as usize..sel.1.i as usize).unwrap_or("") {
+                    // Only spaces: they are seen as the formatting marks show them.
+                    t if !t.is_empty() && t.chars().all(|c| matches!(c, ' ' | '\u{a0}')) => short(&"·".repeat(t.chars().count())),
+                    t => short(t),
+                },
             };
             v.push(ListedChange { sel, kind, author: mark.attr("author").unwrap_or_default(), date: mark.attr("date").unwrap_or_default(), text, row, blank });
         }

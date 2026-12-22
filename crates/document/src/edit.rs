@@ -1,4 +1,5 @@
 //! Editing of a document on top of its original XML: only what is touched changes.
+use ooxml::light_sort::LightSort as _;
 use crate::*;
 use ooxml::tree::{insert, Tree, Elem, Child};
 use ooxml::Package;
@@ -26,6 +27,8 @@ pub use sections::{ColumnLayout, NoteNumbering, MAX_SECTION_COLUMNS};
 mod table_grid;
 pub use table_grid::{CellLine, LineKind, Sides};
 mod contents;
+pub mod header_text;
+pub use header_text::HeaderText;
 mod citations;
 pub use references::{RefKind, RefShow, RefTarget, Updated};
 pub use contents::TocOptions;
@@ -78,7 +81,7 @@ pub use typography_edit::{DropCapSettings, FieldKind};
 pub use watermark_edit::PictureWatermark;
 pub use outline::{Entry, EntryKind};
 pub use doc_styles::{display_name, StyleProps, StyleInfo};
-pub use objects::{Wrapper, NewShape, ObjectInfo, ShapeKind};
+pub use objects::{Wrapper, NewGraphic, NewShape, ObjectInfo, ShapeKind};
 pub use table_layout::{CellBorders, CellProps};
 pub use links::{is_valid_target, bookmark_name, NewField};
 pub use paragraph::ParaChange;
@@ -217,6 +220,8 @@ pub struct Editor {
     change: Change,
     /// Several selections at once.
     ranges: ranges::Ranges,
+    /// How the number of each page is written, for the indexes and references (`lend_page_labels`).
+    page_labels: Vec<String>,
     /// Where the last paragraph asked for was, that is nearly always the next one too.
     last: std::sync::Mutex<Place>,
 }
@@ -252,6 +257,31 @@ pub enum Change {
     /// Only the comments, which do not move the text.
     Comments,
     All,
+}
+/// The cells a paragraph is in, the innermost first: its table, its first column and itself.
+/// Each block is looked at once, however many tables are inside others.
+fn cells_around<'a>(blocks: &'a [Block], p: u32, out: &mut Vec<(&'a Table, usize, &'a Cell)>) -> bool {
+    blocks.iter().any(|b| match b {
+        Block::Paragraph(q) => q.id == p,
+        Block::Table(t) => t.rows.iter().any(|r| {
+            let mut at = r.before;
+            r.cells.iter().any(|c| {
+                let from = at;
+                at += c.columns;
+                let has = cells_around(&c.blocks, p, out);
+                if has {
+                    out.push((t, from, c));
+                }
+                has
+            })
+        }),
+    })
+}
+/// Width for the text of the table cell a paragraph is in, when the outermost table has `w`.
+pub(crate) fn room_in_cell(blocks: &[Block], p: u32, w: f32) -> f32 {
+    let mut cells = vec![];
+    cells_around(blocks, p, &mut cells);
+    cells.iter().rev().fold(w, |w, (t, from, c)| (t.column_widths(w).iter().skip(*from).take(c.columns).sum::<f32>() - c.margin[1] - c.margin[3]).max(4.))
 }
 /// The paragraphs of a table without drawings, nested tables included, in reading order.
 fn cell_paragraphs(b: &mut Block, f: &mut dyn FnMut(&mut Paragraph)) {
@@ -779,6 +809,7 @@ impl Editor {
             pending: Pending { all: true, ..Default::default() },
             change: Change::All,
             ranges: Default::default(),
+            page_labels: vec![],
             last: Default::default(),
         };
         e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
@@ -800,7 +831,17 @@ impl Editor {
     /// Reads a single paragraph again if it does not affect the rest. The normal case when typing.
     fn reread_paragraph(&mut self, old: &Elem, new: &Elem) -> Option<(usize, usize)> {
         let pp = |e: &Elem| e.child("pPr").map(|p| format!("{:?}", p.to_node()));
-        if depends(old) || depends(new) || pp(old) != pp(new) {
+        if pp(old) != pp(new) {
+            return None;
+        }
+        // The section that ends in the paragraph is the same: without it, it is like any other.
+        let own = |e: &Elem| {
+            let mut e = e.clone();
+            e.child_mut("pPr").map(|q| q.remove("sectPr"));
+            e
+        };
+        let (old, new) = (&own(old), &own(new));
+        if depends(old) || depends(new) {
             return None;
         }
         let (s, b) = self.doc.sections.iter().enumerate().find_map(|(i, s)| Some((i, s.blocks.iter().position(|b| matches!(b, Block::Paragraph(p) if p.id == new.id))?)))?;
@@ -964,7 +1005,7 @@ impl Editor {
             e.walk(&mut |x| if x.id != e.id && depends(x) && !x.elems().any(depends) { v.push(format!("{:?}", x.to_node())) });
             v
         };
-        if linked(old) != linked(new) || new.child("pPr").is_some_and(depends) {
+        if linked(old) != linked(new) || new.child("pPr").is_some_and(|q| q.elems().any(|x| !x.is("sectPr") && depends(x))) || pp(old) != pp(new) && new.child("pPr").is_some_and(|q| q.child("sectPr").is_some()) {
             return None;
         }
         let note = g.checked_sub(1);
@@ -993,7 +1034,7 @@ impl Editor {
             .filter(|r| !r.external && matches!(r.kind.as_str(), "footnotes" | "endnotes" | "comments" | "commentsExtended" | "header" | "footer"))
             .map(|r| r.target.clone())
             .collect();
-        v.sort_unstable();
+        v.light_sort();
         v.dedup();
         for n in v {
             self.load_part(&n);
@@ -1546,7 +1587,7 @@ impl Editor {
                     b > h || a == d && b == h
                 })
         });
-        match x.filter(|_| !separate && !s.contains(['\t', '\n', '\u{c}']) && !s.is_empty()) {
+        match x.filter(|_| !separate && !s.contains(['\t', '\n', '\u{b}', '\u{c}']) && !s.is_empty()) {
             Some((i, x)) => {
                 let end = i + x.len;
                 delete_in(p, f, end.max(a), b.max(end));
@@ -1684,9 +1725,9 @@ impl Editor {
             if d < 0 && self.paragraph(s.p).is_some_and(|p| p.prop.num.is_some()) {
                 return self.paragraphs_with((s, s), &ParaFormat::List(None));
             }
-            // Going back from the top of a page removes the break first.
+            // Going back from the top of a page or a column removes the break first.
             let before = self.neighbor(s.p, -1).filter(|_| d < 0 && self.in_body(s.p));
-            if let Some(q) = before.filter(|q| self.logical(*q).ends_with('\u{c}')) {
+            if let Some(q) = before.filter(|q| self.logical(*q).ends_with(['\u{b}', '\u{c}'])) {
                 let n = self.len(q);
                 return self.step((s, s), false, |e| e.delete_sel((TextPos { p: q, i: n - 1 }, TextPos { p: q, i: n })).map(|_| (s, s)));
             }
@@ -2220,44 +2261,12 @@ impl Editor {
             Ok(())
         })
     }
-    /// Text of the header or footer in a paragraph, whether it has a page number and whether it has anything else.
-    pub fn area(&self, p: u32, footer: bool) -> (String, bool, bool) {
-        let Some(s) = self.doc.sections.get(self.section_of(p)) else { return Default::default() };
-        let Some(z) = &(if footer { &s.footers } else { &s.headers })[0] else { return Default::default() };
-        let (mut t, mut num, mut more) = (String::new(), false, z.len() > 1);
-        for b in z.iter() {
-            let Block::Paragraph(p) = b else {
-                more = true;
-                continue;
-            };
-            for x in &p.chunks {
-                match &x.content {
-                    RunContent::PageNum => num = true,
-                    RunContent::Text(s) => t.push_str(s),
-                    RunContent::Tab => t.push(' '),
-                    _ => more = true,
-                }
-            }
-            t.push(' ');
-        }
-        (t.trim().to_string(), num, more)
-    }
-    /// Puts a new header or footer in the section at the cursor.
-    pub fn set_header_footer(&mut self, sel: Selection, footer: bool, text: &str, number: bool) -> R<Selection> {
+    /// Puts a new header or footer, with these paragraphs, in the section at the cursor.
+    pub(super) fn put_header(&mut self, sel: Selection, footer: bool, paragraphs: &str) -> R<Selection> {
         let (root, name, kind) = if footer { ("ftr", "pie", "footer") } else { ("hdr", "encabezado", "header") };
         let dir = self.part.rsplit_once('/').map_or("word", |d| d.0).to_string();
         let n = (1..).find(|n| !self.q.exists(&format!("{dir}/{name}{n}.xml"))).unwrap_or(1);
-        let width = self.doc.sections.get(self.section_of(sel.1.p)).map_or(451., |s| s.width - s.margin[1] - s.margin[3]);
-        let text = ooxml::tree::escape(&text.chars().filter(|c| !c.is_control()).take(1000).collect::<String>());
-        let field = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
-        let t = format!("<w:r><w:t xml:space=\"preserve\">{text}</w:t></w:r>");
-        let (prop, inside) = match (text.is_empty(), number) {
-            (false, true) => (format!("<w:tabs><w:tab w:val=\"right\" w:pos=\"{}\"/></w:tabs>", (width * 20.) as i32), format!("{t}<w:r><w:tab/></w:r>{field}")),
-            (false, false) => ("<w:jc w:val=\"center\"/>".into(), t),
-            (true, true) => ("<w:jc w:val=\"center\"/>".into(), field.into()),
-            (true, false) => Default::default(),
-        };
-        let x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:{root} xmlns:w=\"{W}\"><w:p><w:pPr>{prop}</w:pPr>{inside}</w:p></w:{root}>");
+        let x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:{root} xmlns:w=\"{W}\">{paragraphs}</w:{root}>");
         self.q.refresh();
         let part = self.part.clone();
         let mime = format!("application/vnd.openxmlformats-officedocument.wordprocessingml.{kind}+xml");
@@ -2268,6 +2277,14 @@ impl Editor {
             s.children.retain(|h| !matches!(h, Child::E(x) if x.is(&which) && matches!(x.attr("type").as_deref(), None | Some("default"))));
             let x = e.xml(&format!("<w:{which} xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"default\" r:id=\"{rel}\"/>"));
             s.children.insert(0, Child::E(x));
+            Ok(())
+        })
+    }
+    /// The section at the cursor takes its usual header or footer from the one before.
+    pub(super) fn inherit_header(&mut self, sel: Selection, footer: bool) -> R<Selection> {
+        let which = if footer { "footerReference" } else { "headerReference" };
+        self.in_section(sel, |_, s| {
+            s.children.retain(|h| !matches!(h, Child::E(x) if x.is(which) && matches!(x.attr("type").as_deref(), None | Some("default"))));
             Ok(())
         })
     }
@@ -2499,10 +2516,18 @@ impl Editor {
 
     // ---------- Tables and images ----------
 
+    /// The width of the text where a paragraph is: that of the column (the narrowest) if its
+    /// section has several.
+    pub(super) fn text_width(&self, p: u32) -> f32 {
+        let Some(s) = self.doc.sections.get(self.section_of(p)) else { return 451. };
+        let (w, n) = (s.width - s.margin[1] - s.margin[3], s.columns.max(1) as f32);
+        let w = if n <= 1. { w } else { s.column_widths.iter().map(|c| c.0).reduce(f32::min).unwrap_or((w - s.column_gap * (n - 1.)) / n).min(w) };
+        if self.in_table(p) { room_in_cell(&s.blocks, p, w) } else { w }
+    }
     pub fn insert_table(&mut self, sel: Selection, rows: usize, cols: usize) -> R<Selection> {
         let cur = sel.1;
         self.step(sel, false, |e| {
-            let width = e.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(72.);
+            let width = e.text_width(cur.p).max(72.);
             let w = (width * 20. / cols as f32) as i32;
             let cell = format!("<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/></w:tcPr><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr></w:p></w:tc>");
             let sides: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
@@ -2673,10 +2698,11 @@ impl Editor {
         let part = self.part.clone();
         let rel = ooxml::parts::add_part(&mut self.q, &part, &format!("{dir}/media/imagen{n}.{ext}"), b, "image", &kind).map_err(err)?;
         let svg = svg.map(|s| ooxml::parts::add_svg(&mut self.q, &part, &format!("{dir}/media/imagen{n}.svg"), s)).transpose().map_err(err)?.unwrap_or_default();
-        // Never wider than the text.
-        let max = self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(36.);
+        // Never wider than the text, nor taller than the page.
+        let max = self.text_width(sel.1.p).max(36.);
+        let tall = self.doc.sections.get(self.section_of(sel.1.p)).map_or(600., |s| (s.height - s.margin[0] - s.margin[2] - 30.).clamp(36., 600.));
         let (aw, ah) = (w.max(1) as f32 * 0.75, h.max(1) as f32 * 0.75);
-        let k = (max / aw).min(1.).min(600. / ah);
+        let k = (max / aw).min(1.).min(tall / ah);
         let (cx, cy) = ((aw * k * 12700.) as i64, (ah * k * 12700.) as i64);
         const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
         self.step(sel, false, |e| {

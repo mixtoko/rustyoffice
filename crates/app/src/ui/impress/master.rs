@@ -4,7 +4,7 @@
 use super::more::Mode;
 use super::*;
 use presentation::animation::{Start, EMPHASIS};
-use presentation::edit::{MasterKind, Background, MASTER, THEMES};
+use presentation::edit::{MasterKind, Background, MASTER};
 
 /// Orders of the master view, the background and the designs.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -15,7 +15,10 @@ pub(in crate::ui) enum OpP {
     BackgroundImage,
     /// The background of the slide in view, for every slide (through the master).
     BackgroundAll,
-    ThemeMenu,
+    /// Colours and letters of the theme.
+    Colors,
+    /// The gallery of designs.
+    Designs,
     Theme(u8),
     /// The last `n` menus of the toolbar, which did not fit.
     Extra(u8),
@@ -37,7 +40,8 @@ pub(super) const TAIL_MENUS: [(&str, Op); 6] = [("Organizar", Op::ArrangeMenu), 
 pub(super) fn help(o: OpP) -> &'static str {
     match o {
         OpP::BackgroundMenu => "Fondo de la diapositiva",
-        OpP::ThemeMenu => "Colores y fuentes de toda la presentación",
+        OpP::Colors => "Colores y fuentes de toda la presentación",
+        OpP::Designs => "Diseño de toda la presentación, con sus colores, fuentes y patrón",
         OpP::Extra(_) => "Más menús",
         _ => "",
     }
@@ -309,7 +313,8 @@ impl App {
             "fondo-todas" => Op::Master(OpP::BackgroundAll),
             "tema" => Op::Master(OpP::Theme(n)),
             "menu-fondo" => Op::Master(OpP::BackgroundMenu),
-            "menu-tema" => Op::Master(OpP::ThemeMenu),
+            "menu-tema" => Op::Master(OpP::Colors),
+            "disenos" => Op::Master(OpP::Designs),
             "menu-diseno" => Op::LayoutMenu,
             "pie" => Op::Master(OpP::Footer),
             "png-todas" => Op::Master(OpP::PngAll),
@@ -364,10 +369,10 @@ impl App {
                     background_on_all(e, i, Background::Color(c))
                 });
             }
-            OpP::ThemeMenu => {
-                let v = THEMES.iter().enumerate().map(|(k, t)| op(format!("{} · {} / {}", crate::lang::tr(t.0), t.2, t.3), "", Action::Impress(Op::Master(OpP::Theme(k as u8))))).collect();
-                self.menu_op(Op::Master(OpP::ThemeMenu), v);
+            OpP::Colors => {
+                self.open_colors();
             }
+            OpP::Designs => self.open_designs(),
             OpP::Footer => self.open_footer(),
             OpP::Progress(s) => {
                 let ms = (s > 0).then_some(s as u32 * 1000);
@@ -480,7 +485,7 @@ impl App {
         o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: 1., color: t.line });
         let my = n[1] + (n[3] - 30.) / 2.;
         let mut x = n[0] + 10.;
-        for (s, a) in [("Fondo…", Action::Impress(Op::Master(OpP::BackgroundMenu))), ("Colores y fuentes…", Action::Impress(Op::Master(OpP::ThemeMenu))), ("Patrones…", super::deck::deck(super::deck::DeckCmd::MasterMenu))] {
+        for (s, a) in [("Fondo…", Action::Impress(Op::Master(OpP::BackgroundMenu))), ("Colores y fuentes…", Action::Impress(Op::Master(OpP::Colors))), ("Patrones…", super::deck::deck(super::deck::DeckCmd::MasterMenu))] {
             x += self.dialog_button(o, s, x, my, false, a, t) + 8.;
         }
         let w = self.width("Cerrar vista de patrón", SIZE, false) + 28.;

@@ -32,6 +32,7 @@ mod mailings;
 mod names;
 mod pages;
 mod header_footer;
+mod story;
 pub(super) mod form;
 mod analysis;
 mod compute;
@@ -141,6 +142,8 @@ pub(super) enum Control {
     Figure { prst: &'static str, side: f32 },
     /// A style of the Fontwork gallery.
     Fontwork(u8),
+    /// Two slides of a design of RustyImpress.
+    Design(u8),
     /// A table style, and what the table shows of it (`calc_tables`).
     TableStyle(u8, u8),
     /// A slicer style, by its name, and its columns of buttons.
@@ -303,6 +306,15 @@ impl Dialog {
     }
     pub fn text(&self, id: u8) -> &str {
         self.fields.get(&id).map_or("", |c| c.text.as_str())
+    }
+    /// Typing on the tabs of a page that has cells goes to the cells.
+    fn to_grid(&mut self) -> bool {
+        let Some(id) = self.order.iter().find(|x| x.1 == Kind::Grid).map(|x| x.0) else { return false };
+        self.focus = id;
+        if let Some(c) = self.fields.get_mut(&id) {
+            c.all();
+        }
+        true
     }
     pub fn set(&mut self, id: u8, s: &str) {
         self.fields.insert(id, TextField::new(s));
@@ -556,6 +568,10 @@ impl App {
             Key::Up | Key::Down if matches!(kind, Some(Kind::Options | Kind::List)) => choose(if k == Key::Up { -1 } else { 1 }),
             Key::Left | Key::Right if kind == Some(Kind::Tabs) => choose(if k == Key::Left { -1 } else { 1 }),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
+            Key::Char(_) if kind == Some(Kind::Tabs) && d.to_grid() => {
+                d.fields.entry(d.focus).or_default().key(k, m, text);
+                None
+            }
             _ => {
                 if let Some((id, Kind::TextField | Kind::Lines | Kind::Grid, ..)) = focus {
                     d.fields.entry(id).or_default().key(k, m, text);
@@ -576,6 +592,9 @@ impl App {
     }
     pub(super) fn paste_dialog(&mut self, s: &str) {
         let Some(d) = self.dialog.as_mut() else { return };
+        if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Tabs) {
+            d.to_grid();
+        }
         let in_grid = d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Grid);
         if in_grid && s.trim_end().contains(['\t', '\n']) {
             let (tab, s) = (d.tab, grid::Pasted(s.to_string()));
@@ -612,6 +631,7 @@ impl App {
             Control::List { rows, .. } => *rows as f32 * 22. + 4.,
             Control::Preview(m) => m.height,
             Control::Figure { side, .. } => *side,
+            Control::Design(_) => super::impress::designs::SAMPLE.1,
             Control::Fontwork(_) | Control::TableStyle(..) | Control::SlicerStyle(..) => 9. * 22. + 4.,
             Control::Sample(_) => 64.,
             Control::Marks(v) => v.len() as f32 * 16. + 8.,
@@ -685,7 +705,7 @@ impl App {
     fn control(&mut self, o: &mut Vec<Command>, d: &mut Dialog, c: Control, xx: f32, yy: f32, [x, w]: [f32; 2], t: &Theme) -> f32 {
         let ch = Self::control_height(&c);
         match c {
-            Control::Label(s) => self.label(o, &s, xx, yy + ch / 2., SIZE, t.text, false) + 8.,
+            Control::Label(s) => self.label(o, &measures::label(&s), xx, yy + ch / 2., SIZE, t.text, false) + 8.,
             Control::Muted(s) => {
                 self.clipped(o, &s, xx, yy + 10., (x + w - xx - 16.).max(10.), 13., t.muted);
                 0.
@@ -894,6 +914,11 @@ impl App {
             Control::Figure { prst, side } => {
                 super::impress::preview_shape(o, prst, [xx + 20., yy + side * 0.2, side - 40., side * 0.6], 0xBFD5EE, t.text);
                 side + 8.
+            }
+            Control::Design(k) => {
+                let (w, h) = super::impress::designs::SAMPLE;
+                self.paint_design(o, k as usize, [xx, yy, w, h], t);
+                w + 8.
             }
             Control::Fontwork(k) => {
                 self.paint_fontwork_sample(o, k, [xx, yy, 300., 9. * 22. + 4.], t);

@@ -20,7 +20,8 @@ pub(crate) enum Op {
     PrefsTheme(u8),
     PrefsContrast,
     PrefsKeys,
-    PrefInches(bool),
+    MenuUnits,
+    PrefUnits(u8),
     MenuMinutes,
     Minutes(u8),
     LangMenu,
@@ -78,8 +79,8 @@ impl App {
                 self.close_common();
             }
             Op::Preferences => self.open_preferences(),
-            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsKeys | Op::PrefInches(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
-            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang => self.drop_down_preference(o),
+            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsKeys | Op::PrefUnits(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
+            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang | Op::MenuUnits => self.drop_down_preference(o),
             Op::Templates => self.open_templates(None),
             Op::Group(_) | Op::Builtin(_) | Op::Own(_) => return self.choose_template(o),
             Op::TemplatesFolder => return self.templates_folder(),

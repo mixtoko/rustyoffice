@@ -2,6 +2,7 @@
 //! brought here with its design or with the one there is. New masters are parts of the package as
 //! soon as they are made; the list of them is in the state, so it is undone with the rest, and
 //! what no list names any more is left out when saving.
+use ooxml::light_sort::LightSort as _;
 use super::master::{Class, MasterInfo};
 use super::*;
 
@@ -179,7 +180,7 @@ impl Editor {
         Ok(())
     }
     /// The master of a layout, by their places in the package.
-    fn master_of_layout(q: &mut Package, layout: &str) -> Option<String> {
+    pub(super) fn master_of_layout(q: &mut Package, layout: &str) -> Option<String> {
         q.relationships(layout).into_values().find(|r| r.kind == "slideMaster" && !r.external).map(|r| r.target)
     }
     /// What tells a master from another: its theme, shapes and text styles.
@@ -191,20 +192,20 @@ impl Editor {
         Some((q.part(&theme).ok()?, s))
     }
     /// The layout here that takes the place of one of another presentation.
-    fn similar_layout(&self, name: &str, marks: &[(String, Option<String>)]) -> Option<usize> {
+    fn similar_layout(&self, name: &str, marks: &[(String, Option<String>)], valid: &dyn Fn(&Layout) -> bool) -> Option<usize> {
         let kinds = |m: &[(String, Option<String>)]| {
             let mut v: Vec<&str> = m.iter().map(|x| x.0.as_str()).collect();
-            v.sort_unstable();
+            v.light_sort();
             v.iter().map(|s| s.to_string()).collect::<Vec<_>>()
         };
         let k = kinds(marks);
-        let same = |l: &&Layout| kinds(&l.bookmarks) == k;
+        let same = |l: &&Layout| valid(l) && kinds(&l.bookmarks) == k;
         let place = |l: &Layout| self.layouts.iter().position(|x| x.part == l.part);
         if let Some(l) = self.layouts.iter().filter(same).find(|l| l.name == name).or_else(|| self.layouts.iter().find(same)) {
             return place(l);
         }
         // The one with most placeholders in common and fewest of its own.
-        (0..self.layouts.len()).max_by_key(|i| {
+        (0..self.layouts.len()).filter(|i| valid(&self.layouts[*i])).max_by_key(|i| {
             let mut left = k.clone();
             let mut score = 0i32;
             for m in kinds(&self.layouts[*i].bookmarks) {
@@ -238,15 +239,24 @@ impl Editor {
         let fit = self.fit_from(from.sizes());
         let mut c = Carried::default();
         let at = at.min(self.num());
-        let r = self.make(None, |e| {
-            e.import(from, &picked, at, design, fit, &mut c)?;
-            Ok((at..at + picked.len()).collect())
+        let new = at..at + picked.len();
+        let mut r = Ok(());
+        let done = self.all_or_nothing(|e| {
+            r = e.make(None, |e| e.import(from, &picked, at, design, fit, &mut c));
+            r.clone()?;
+            // The places of its texts, by the numbers they have in the layouts here.
+            for i in new.clone().filter(|_| !design) {
+                if let Some(k) = e.layout_of(i) {
+                    e.put_layout(i, k, false)?;
+                }
+            }
+            Ok(())
         });
         if r.is_err() {
             self.drop_carried(&c);
         }
         self.designs_changed();
-        r
+        done.map(|_| new.collect())
     }
     /// How what is on a page of another size is put in this presentation, if it has to be changed.
     fn fit_from(&self, b: (f32, f32)) -> Option<Fit> {
@@ -255,6 +265,65 @@ impl Editor {
         let same = (a.0 - b.0).abs() < 1. && (a.1 - b.1).abs() < 1.;
         (!same && !self.own_sizes).then(|| Fit(k, (a.0 as f64 - b.0 as f64 * k) / 2. * EMU as f64, (a.1 as f64 - b.1 as f64 * k) / 2. * EMU as f64))
     }
+    /// Brings a master with its layouts and theme, made to the size of this presentation.
+    fn carry_master(&mut self, from: &mut Editor, c: &mut Carried, master: &str, fit: Option<Fit>) -> R<String> {
+        let before: HashSet<String> = c.map.values().cloned().collect();
+        let new = self.carry(from, c, master, 0)?;
+        for p in c.map.values().filter(|p| fit.is_some() && !before.contains(*p)) {
+            let page = self.q.part(p).ok().and_then(|b| Tree::read(&b).ok()).filter(|t| t.root.is("sldMaster") || t.root.is("sldLayout"));
+            if let (Some(mut t), Some(f)) = (page, fit) {
+                fit_tree(&mut t, f);
+                self.q.set(p, t.write());
+            }
+        }
+        Ok(new)
+    }
+    /// Gives some slides, or all, the design of another presentation: the master of its first
+    /// slide, each one with the layout most like its own. The masters nobody uses then go.
+    pub fn apply_design(&mut self, from: &mut Editor, slides: Option<&[usize]>) -> R<()> {
+        self.ensure_masters();
+        self.designs_changed();
+        from.ensure_masters();
+        from.designs_changed();
+        self.q.refresh();
+        from.q.refresh();
+        let layout = from.layout_of(0).and_then(|k| from.layouts.get(k)).map(|l| l.part.clone());
+        let master = layout.and_then(|l| Self::master_of_layout(&mut from.q, &l)).or_else(|| from.entries().first().map(|d| d.part.clone())).ok_or("la presentación no tiene patrón")?;
+        let fit = self.fit_from(from.sizes());
+        let picked: Vec<usize> = slides.map_or_else(|| (0..self.num()).collect(), |v| v.iter().copied().filter(|i| *i < self.num()).collect());
+        let mut c = Carried::default();
+        let mut r = Ok(());
+        let done = self.all_or_nothing(|e| {
+            let own: Vec<Option<Layout>> = picked.iter().map(|i| e.layout_of(*i).and_then(|k| e.layouts.get(k)).cloned()).collect();
+            let old: Vec<String> = e.state.infos.iter().filter(|x| x.class == Class::Master).map(|x| x.part.clone()).collect();
+            r = e.make(None, |e| {
+                let new = e.carry_master(from, &mut c, &master, fit)?;
+                e.add_masters(&[new])
+            });
+            r.clone()?;
+            e.designs_changed();
+            let new: HashSet<String> = c.map.values().map(|p| key(p)).collect();
+            for (i, l) in picked.iter().zip(own) {
+                let (name, marks) = l.map_or((String::new(), vec![]), |l| (l.name, l.bookmarks));
+                let k = e.similar_layout(&name, &marks, &|l| new.contains(&key(&l.part))).ok_or("la presentación no tiene diseños")?;
+                e.put_layout(*i, k, false)?;
+            }
+            // From the last one: the others keep their places. All of them if all the slides changed.
+            for p in old.iter().rev() {
+                let Some(k) = e.state.infos.iter().position(|x| x.part == *p) else { continue };
+                let layouts: Vec<String> = e.state.infos.iter().filter(|x| x.class == Class::Layout && x.master == k).map(|x| x.part.clone()).collect();
+                if slides.is_none() && !e.in_use(&layouts) {
+                    e.delete_master(MASTER + k)?;
+                }
+            }
+            Ok(())
+        });
+        if r.is_err() {
+            self.drop_carried(&c);
+        }
+        self.designs_changed();
+        done
+    }
     fn import(&mut self, from: &mut Editor, picked: &[usize], at: usize, design: bool, fit: Option<Fit>, c: &mut Carried) -> R<()> {
         // Layouts of the slides: brought, or their equal here.
         let mut masters = vec![];
@@ -262,7 +331,7 @@ impl Editor {
         for i in picked {
             let layout = from.layout_of(*i).and_then(|k| from.layouts.get(k)).cloned();
             let (name, marks) = layout.as_ref().map_or((String::new(), vec![]), |l| (l.name.clone(), l.bookmarks.clone()));
-            let here = || self.similar_layout(&name, &marks).and_then(|k| self.layouts.get(k)).map(|l| l.part.clone()).ok_or("la presentación no tiene diseños");
+            let here = || self.similar_layout(&name, &marks, &|_| true).and_then(|k| self.layouts.get(k)).map(|l| l.part.clone()).ok_or("la presentación no tiene diseños");
             let Some(l) = layout.as_ref().filter(|_| design) else {
                 layouts.push(here()?);
                 continue;
@@ -280,15 +349,7 @@ impl Editor {
                     layouts.push(t);
                     continue;
                 }
-                let before: HashSet<String> = c.map.values().cloned().collect();
-                let new = self.carry(from, c, &m, 0)?;
-                for p in c.map.values().filter(|p| fit.is_some() && !before.contains(*p)) {
-                    let page = self.q.part(p).ok().and_then(|b| Tree::read(&b).ok()).filter(|t| t.root.is("sldMaster") || t.root.is("sldLayout"));
-                    if let (Some(mut t), Some(f)) = (page, fit) {
-                        fit_tree(&mut t, f);
-                        self.q.set(p, t.write());
-                    }
-                }
+                let new = self.carry_master(from, c, &m, fit)?;
                 masters.push(new);
             }
             layouts.push(c.map.get(&key(&l.part)).cloned().ok_or("la presentación no tiene diseños")?);
@@ -553,7 +614,7 @@ impl Editor {
             let used: HashSet<String> = others.iter().flat_map(|p| self.q.relationships(p).into_values().map(|r| key(&r.target)).chain([key(p)]).collect::<Vec<_>>()).collect();
             gone.retain(|p| !used.contains(&key(p)));
         }
-        gone.sort_unstable();
+        gone.light_sort();
         gone
     }
 }

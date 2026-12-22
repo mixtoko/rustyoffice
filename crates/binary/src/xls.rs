@@ -11,6 +11,7 @@ mod rules;
 #[cfg(test)]
 mod tests_objects;
 
+use ooxml::light_sort::LightSort as _;
 use crate::cfb::Cfb;
 use crate::reading::{cp1252, u16_, u32_, L};
 use crate::ConvResult;
@@ -1066,7 +1067,7 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
         }
     }
     if !sorted {
-        h.cells.sort_by_key(|c| (c.f, c.c));
+        h.cells.light_sort_by_key(|c| (c.f, c.c));
     }
     // A repeated cell keeps the last one.
     h.cells.dedup_by(|b, a| {

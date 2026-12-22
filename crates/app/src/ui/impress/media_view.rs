@@ -28,7 +28,7 @@ pub(in crate::ui) fn play_mark(o: &mut Vec<Command>, cx: f32, cy: f32, r: f32, v
 }
 /// Radius of the mark for a clip of that size on screen.
 pub(in crate::ui) fn mark_radius(w: f32, h: f32) -> f32 {
-    (w.min(h) * 0.18).clamp(8., 36.)
+    (w.min(h) * 0.18).max(8.)
 }
 
 impl SlidesView {

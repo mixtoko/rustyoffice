@@ -1,5 +1,6 @@
 //! OfficeArt: the drawings of the old binary formats. Records, properties and the parts of
 //! DrawingML that are the same in Word and in PowerPoint.
+use ooxml::light_sort::LightSort as _;
 use crate::reading::{i32_, u16_, u32_};
 use std::fmt::Write as _;
 
@@ -179,7 +180,7 @@ pub fn fill(p: &Props, rgb: &dyn Fn(u32) -> Option<u32>, default: u32) -> String
     if x.len() > 6 {
         let n = (u16_(x, 0) as usize).min(MAX_STOPS).min((x.len() - 6) / 8);
         stops.extend((0..n).map(|k| { let t = i32_(x, 10 + 8 * k) as f64 / 65536.; (t.clamp(0., 1.), color(Some(u32_(x, 6 + 8 * k)), front), a0 + (a1 - a0) * t) }));
-        stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+        stops.light_sort_by(|a, b| a.0.total_cmp(&b.0));
     }
     if stops.len() < 2 {
         stops = vec![(0., front, a0), (1., back, a1)];

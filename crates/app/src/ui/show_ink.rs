@@ -2,6 +2,7 @@
 //! points, so they stay in their place on any screen. Finished ones are part of the image of
 //! the slide, and only the one being drawn is painted over it. When the show ends they can be
 //! kept as shapes.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::ui::dialog::{Content, Control, Dialog};
 use presentation::edit::InkStroke;
@@ -67,7 +68,7 @@ impl Ink {
     }
     pub fn take(&mut self) -> Vec<(usize, Vec<InkStroke>)> {
         let mut v: Vec<_> = std::mem::take(&mut self.slides).into_iter().filter(|s| !s.1.is_empty()).collect();
-        v.sort_by_key(|s| s.0);
+        v.light_sort_by_key(|s| s.0);
         v
     }
 }

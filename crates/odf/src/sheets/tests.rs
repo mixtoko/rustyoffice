@@ -1092,3 +1092,26 @@ fn how_it_is_computed_survives_ods() {
     let l = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
     assert_eq!(l.calculation, c);
 }
+
+/// Of the conditions of one format LibreOffice applies the first that is met.
+#[test]
+fn the_first_condition_of_a_format_wins() {
+    let two = |more: &str| format!(r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet><table:table table:name="H"><table:table-row><table:table-cell office:value-type="float" office:value="5"/></table:table-row><calcext:conditional-formats><calcext:conditional-format calcext:target-range-address="H.A1:H.A9"><calcext:condition calcext:apply-style-name="a" calcext:value="&gt;1" calcext:base-cell-address="H.A1"/><calcext:condition calcext:apply-style-name="b" calcext:value="&gt;2" calcext:base-cell-address="H.A1"/>{more}</calcext:conditional-format></calcext:conditional-formats></table:table></office:spreadsheet></office:body></office:document>"#);
+    let stops = |x: String| String::from_utf8(Package::from_bytes(to_xlsx(x.as_bytes()).unwrap().bytes).unwrap().part("xl/worksheets/sheet1.xml").unwrap()).unwrap().matches("stopIfTrue=\"1\"").count();
+    assert_eq!(stops(two("")), 1);
+    // A scale is painted besides.
+    assert_eq!(stops(two(r##"<calcext:color-scale><calcext:color-scale-entry calcext:value="0" calcext:type="minimum" calcext:color="#ff0000"/><calcext:color-scale-entry calcext:value="0" calcext:type="maximum" calcext:color="#00ff00"/></calcext:color-scale>"##)), 0);
+}
+
+/// A format with very many conditions takes a time in proportion to them.
+#[test]
+fn a_format_with_very_many_conditions() {
+    let n = 300_000;
+    let one = r#"<calcext:condition calcext:value="&gt;1"/>"#;
+    let x = format!(r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet><table:table table:name="H"><table:table-row><table:table-cell/></table:table-row><calcext:conditional-formats><calcext:conditional-format calcext:target-range-address="H.A1:H.A9">{}</calcext:conditional-format></calcext:conditional-formats></table:table></office:spreadsheet></office:body></office:document>"#, one.repeat(n));
+    let t = std::time::Instant::now();
+    let b = to_xlsx(x.as_bytes()).unwrap().bytes;
+    assert!(t.elapsed().as_secs() < 40, "{:?}", t.elapsed());
+    let h = String::from_utf8(Package::from_bytes(b).unwrap().part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    assert_eq!((h.matches("<cfRule").count(), h.matches("stopIfTrue=\"1\"").count()), (n, n - 1));
+}

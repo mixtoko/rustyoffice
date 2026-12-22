@@ -48,6 +48,10 @@ pub struct Request {
     pub name: String,
     pub folder: Option<PathBuf>,
 }
+/// The answer to a request without its dialog.
+pub(crate) fn chosen(r: Request, f: PathBuf) -> Event {
+    Event::Merge(Message::Selected(r.id, r.what, f))
+}
 pub enum Message {
     Data { tab: u64, num: u64, r: Result<threads::Loaded, String> },
     Selected(u64, What, PathBuf),

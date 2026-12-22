@@ -547,6 +547,13 @@ impl Editor {
         let (p, v, _) = self.reader.draw(&mut self.q, f, &n, rels, number(i), true, None);
         Ok((p, v))
     }
+    /// The same with the shapes inside groups too, each with the group it is in.
+    pub fn draw_every(&mut self, i: usize, f: &mut Fonts) -> R<(Page, Vec<ShapeView>)> {
+        self.reader.every = true;
+        let r = self.draw(i, f);
+        self.reader.every = false;
+        r
+    }
     /// Only one shape, with what surrounds it: to type without laying out the slide again.
     pub fn draw_shape(&mut self, i: usize, id: u32, f: &mut Fonts) -> R<(Vec<Command>, ShapeView)> {
         self.draw_shape_and_texts(i, id, f).map(|(o, fv, _)| (o, fv))
@@ -594,10 +601,19 @@ impl Editor {
     }
     /// Makes a whole change; if it fails, everything stays as it was.
     fn make<T>(&mut self, opened: Option<(usize, u32)>, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        let mut out = None;
+        self.make_boxed(opened, Box::new(|e| {
+            out = Some(f(e)?);
+            Ok(())
+        }))?;
+        out.ok_or_else(Default::default)
+    }
+    /// One copy of the code for the many changes there are.
+    fn make_boxed(&mut self, opened: Option<(usize, u32)>, f: Box<dyn FnOnce(&mut Self) -> R<()> + '_>) -> R<()> {
         let before = self.state.clone();
         let next_version = self.next_version;
         match f(self) {
-            Ok(x) => {
+            Ok(()) => {
                 let mut before = before;
                 if self.inside.is_some() {
                     let raw = self.raw_state();
@@ -607,7 +623,7 @@ impl Editor {
                 let e = std::mem::replace(&mut self.state, before);
                 self.step(opened);
                 self.state = e;
-                Ok(x)
+                Ok(())
             }
             Err(e) => {
                 (self.state, self.next_version) = (before, next_version.max(self.next_version));

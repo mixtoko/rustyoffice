@@ -1,7 +1,6 @@
 //! CPU painting onto 0x00RRGGBB pixels.
 use crate::{Face, Color, Figure, Command, Dash, Paint};
 use std::collections::HashMap;
-use std::io::Cursor;
 use std::sync::Arc;
 use swash::scale::{Render, ScaleContext, Source, StrikeWith};
 use swash::zeno::{Angle, Format, Transform, Vector};
@@ -48,6 +47,80 @@ fn blend(d: u32, s: u32, a: u32) -> u32 {
 }
 fn red(v: f32) -> i32 {
     v.round().clamp(-1e6, 1e6) as i32
+}
+
+/// A side of a shape: top, bottom, x at the top, slope and direction.
+type Edge = (f32, f32, f32, f32, i32);
+/// The sides that cross some row, from top to bottom, and the rows there are to paint.
+#[inline(never)]
+fn edges(c: &[&[(f32, f32)]], r: Rect) -> Option<(Vec<Edge>, i32, i32)> {
+    let (mut y0, mut y1) = (f32::MAX, f32::MIN);
+    let mut sides: Vec<Edge> = vec![];
+    for p in c {
+        if p.len() < 3 {
+            continue;
+        }
+        for i in 0..p.len() {
+            let (a, b) = (p[i], p[(i + 1) % p.len()]);
+            if ![a.0, a.1, b.0, b.1].iter().all(|v| v.is_finite()) {
+                return None;
+            }
+            if a.1 == b.1 {
+                continue;
+            }
+            let (u, v, s) = if a.1 < b.1 { (a, b, 1) } else { (b, a, -1) };
+            sides.push((u.1, v.1, u.0, (v.0 - u.0) / (v.1 - u.1), s));
+            y0 = y0.min(u.1);
+            y1 = y1.max(v.1);
+        }
+    }
+    let y0 = (y0.floor().max(r.y0 as f32)) as i32;
+    let y1 = (y1.ceil().min(r.y1 as f32)) as i32;
+    if r.is_blank() || y0 >= y1 {
+        return None;
+    }
+    sides.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Some((sides, y0, y1))
+}
+/// A covered stretch of one of the lines of a row: where it begins and ends, and in which pixels.
+struct Run {
+    a: f32,
+    b: f32,
+    i: usize,
+    j: usize,
+    line: i32,
+}
+/// There are few of them, and each line already has its own in order.
+#[inline(never)]
+fn left_to_right(v: &mut [Run]) {
+    if v.len() > 32 {
+        v.sort_by_key(|q| q.i);
+        return;
+    }
+    for k in 1..v.len() {
+        let mut k = k;
+        while k > 0 && v[k - 1].i > v[k].i {
+            v.swap(k - 1, k);
+            k -= 1;
+        }
+    }
+}
+/// Where a row crosses the sides, from left to right. There are nearly always two.
+#[inline]
+fn in_order(xs: &mut [(f32, i32)]) {
+    #[inline(never)]
+    fn many(xs: &mut [(f32, i32)]) {
+        xs.sort_by(|a, b| a.0.total_cmp(&b.0));
+    }
+    match xs {
+        [] | [_] => {}
+        [a, b] => {
+            if a.0.total_cmp(&b.0).is_gt() {
+                std::mem::swap(a, b);
+            }
+        }
+        _ => many(xs),
+    }
 }
 
 impl<'a> Canvas<'a> {
@@ -181,39 +254,30 @@ impl<'a> Canvas<'a> {
     }
     /// Antialiased fill: 4 scanlines per pixel and exact horizontal coverage.
     pub fn polygon(&mut self, p: &[(f32, f32)], color: Color) {
-        self.cover(&[p], false, |_, _, d, a| *d = blend(*d, color, a));
+        self.cover_flat(&[p], false, color, 256);
+    }
+    /// Fills with one colour, at `k` of 256.
+    fn cover_flat(&mut self, c: &[&[(f32, f32)]], nonzero: bool, color: Color, k: u32) {
+        let put = |_, _, d: &mut u32, a: u32| *d = blend(*d, color, a * k >> 8);
+        let whole = 255 * k >> 8;
+        self.cover_runs(c, nonzero, put, |_, _, d| {
+            if whole == 255 {
+                d.fill(color & 0xFFFFFF)
+            } else {
+                d.iter_mut().for_each(|d| *d = blend(*d, color, whole))
+            }
+        });
     }
     /// Walks the covered pixels. With `nonzero`, overlaps do not leave holes.
-    fn cover(&mut self, c: &[&[(f32, f32)]], nonzero: bool, mut put: impl FnMut(i32, i32, &mut u32, u32)) {
+    fn cover(&mut self, c: &[&[(f32, f32)]], nonzero: bool, put: impl Fn(i32, i32, &mut u32, u32)) {
+        self.cover_runs(c, nonzero, &put, |x, y, d| d.iter_mut().enumerate().for_each(|(k, d)| put(x + k as i32, y, d, 255)));
+    }
+    /// The same, with the pixels inside a row that are wholly covered given to `fill` all at once:
+    /// in a big shape they are nearly all.
+    fn cover_runs(&mut self, c: &[&[(f32, f32)]], nonzero: bool, put: impl Fn(i32, i32, &mut u32, u32), fill: impl Fn(i32, i32, &mut [u32])) {
         const S: i32 = 4;
         let r = self.clip;
-        let (mut y0, mut y1) = (f32::MAX, f32::MIN);
-        // Edges that cross some row: top, bottom, x at the top, slope and direction.
-        let mut sides: Vec<(f32, f32, f32, f32, i32)> = vec![];
-        for p in c {
-            if p.len() < 3 {
-                continue;
-            }
-            for i in 0..p.len() {
-                let (a, b) = (p[i], p[(i + 1) % p.len()]);
-                if ![a.0, a.1, b.0, b.1].iter().all(|v| v.is_finite()) {
-                    return;
-                }
-                if a.1 == b.1 {
-                    continue;
-                }
-                let (u, v, s) = if a.1 < b.1 { (a, b, 1) } else { (b, a, -1) };
-                sides.push((u.1, v.1, u.0, (v.0 - u.0) / (v.1 - u.1), s));
-                y0 = y0.min(u.1);
-                y1 = y1.max(v.1);
-            }
-        }
-        let y0 = (y0.floor().max(r.y0 as f32)) as i32;
-        let y1 = (y1.ceil().min(r.y1 as f32)) as i32;
-        if r.is_blank() || y0 >= y1 {
-            return;
-        }
-        sides.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((sides, y0, y1)) = edges(c, r) else { return };
         let n = (r.x1 - r.x0) as usize;
         // Coverage of one row, as wide as the clip: only the touched stretch is cleared after
         // each row, not the whole width (small shapes on a wide window cost a lot otherwise).
@@ -221,6 +285,7 @@ impl<'a> Canvas<'a> {
         cover_buf.clear();
         cover_buf.resize(n + 1, 0.);
         let mut xs: Vec<(f32, i32)> = vec![];
+        let mut runs: Vec<Run> = vec![];
         let (mut active, mut next): (Vec<usize>, usize) = (vec![], 0);
         for y in y0..y1 {
             while next < sides.len() && sides[next].0 < (y + 1) as f32 {
@@ -231,16 +296,16 @@ impl<'a> Canvas<'a> {
             if active.is_empty() {
                 continue;
             }
-            let (mut mn, mut mx) = (n, 0);
+            runs.clear();
             for s in 0..S {
                 let yy = y as f32 + (s as f32 + 0.5) / S as f32;
                 xs.clear();
                 xs.extend(active.iter().map(|i| &sides[*i]).filter(|l| l.0 <= yy && l.1 > yy).map(|l| (l.2 + (yy - l.0) * l.3, l.4)));
-                xs.sort_by(|a, b| a.0.total_cmp(&b.0));
+                in_order(&mut xs);
                 let (mut turns, mut from) = (0, 0f32);
-                for (x, s) in &xs {
+                for (x, d) in &xs {
                     let before = turns != 0;
-                    turns = if nonzero { turns + s } else { 1 - turns };
+                    turns = if nonzero { turns + d } else { 1 - turns };
                     if !before {
                         from = *x;
                         continue;
@@ -250,32 +315,57 @@ impl<'a> Canvas<'a> {
                     }
                     let a = (from - r.x0 as f32).clamp(0., n as f32);
                     let b = (x - r.x0 as f32).clamp(0., n as f32);
-                    if b <= a {
-                        continue;
-                    }
-                    let (i, j) = (a as usize, (b as usize).min(n - 1));
-                    mn = mn.min(i);
-                    mx = mx.max(j + 1);
-                    if i >= j {
-                        cover_buf[i.min(n - 1)] += b - a;
-                    } else {
-                        cover_buf[i] += (i + 1) as f32 - a;
-                        cover_buf[i + 1..j].iter_mut().for_each(|c| *c += 1.);
-                        cover_buf[j] += b - j as f32;
+                    if b > a {
+                        runs.push(Run { a, b, i: (a as usize).min(n - 1), j: (b as usize).min(n - 1), line: s });
                     }
                 }
             }
-            if mn < mx {
-                let x0 = r.x0;
-                let f = self.row(y, x0 + mn as i32, x0 + mx.min(n) as i32);
-                for (k, (d, c)) in f.iter_mut().zip(&cover_buf[mn..]).enumerate() {
-                    let a = (c * 255. / S as f32).min(255.) as u32;
-                    if a > 0 {
-                        put(x0 + (mn + k) as i32, y, d, a);
+            left_to_right(&mut runs);
+            let x0 = r.x0;
+            let mut rest = &runs[..];
+            while let Some(first) = rest.first() {
+                // The runs that touch each other, and what is inside all of them if there is one in each line.
+                let (mut end, mut count, mut lines) = (first.j + 1, 0, 0);
+                let (mut in0, mut in1) = (0, n);
+                while let Some(q) = rest.get(count).filter(|q| q.i < end) {
+                    end = end.max(q.j + 1);
+                    lines |= 1 << q.line;
+                    (in0, in1) = (in0.max(q.i + 1), in1.min(q.j));
+                    count += 1;
+                }
+                let begin = first.i;
+                // Without a stretch worth filling apart, it is empty and at the end.
+                let whole = count == S as usize && lines == (1 << S) - 1 && in1 >= in0 + 8;
+                let (in0, in1) = if whole { (in0, in1) } else { (end, end) };
+                for q in &rest[..count] {
+                    if q.i >= q.j {
+                        cover_buf[q.i] += q.b - q.a;
+                    } else {
+                        cover_buf[q.i] += (q.i + 1) as f32 - q.a;
+                        cover_buf[q.i + 1..q.j.min(in0)].iter_mut().for_each(|c| *c += 1.);
+                        if in1 < q.j {
+                            cover_buf[in1..q.j].iter_mut().for_each(|c| *c += 1.);
+                        }
+                        cover_buf[q.j] += q.b - q.j as f32;
                     }
                 }
-                // Every write of this row falls inside mn..mx.
-                cover_buf[mn..mx].fill(0.);
+                rest = &rest[count..];
+                for (from, to) in [(begin, in0), (in1, end)] {
+                    if from >= to {
+                        continue;
+                    }
+                    let f = self.row(y, x0 + from as i32, x0 + to as i32);
+                    for (k, (d, c)) in f.iter_mut().zip(&cover_buf[from..to]).enumerate() {
+                        let a = (c * 255. / S as f32).min(255.) as u32;
+                        if a > 0 {
+                            put(x0 + (from + k) as i32, y, d, a);
+                        }
+                    }
+                    cover_buf[from..to].fill(0.);
+                }
+                if in0 < in1 {
+                    fill(x0 + in0 as i32, y, self.row(y, x0 + in0 as i32, x0 + in1 as i32));
+                }
             }
         }
         self.cover_buf = cover_buf;
@@ -387,7 +477,9 @@ pub fn recolor(b: &[u8], table: &[Color; 256]) -> Option<Vec<u8>> {
     let mut im = crate::image_read::decode(b)?;
     // It is for backgrounds and decorations: more detail is not noticeable and costs memory.
     if w > 1920 || h > 1920 {
-        im = im.thumbnail(1920, 1920);
+        let k = 1920. / w.max(h) as f64;
+        let side = |n: u32| ((n as f64 * k).round() as u32).max(1);
+        im = crate::image_write::resized(im, side(w), side(h));
     }
     let mut p = im.into_rgba8();
     for q in p.pixels_mut() {
@@ -395,9 +487,7 @@ pub fn recolor(b: &[u8], table: &[Color; 256]) -> Option<Vec<u8>> {
         let c = table[y.min(255) as usize];
         (q[0], q[1], q[2]) = ((c >> 16) as u8, (c >> 8) as u8, c as u8);
     }
-    let mut o = vec![];
-    p.write_to(&mut Cursor::new(&mut o), image::ImageFormat::Png).ok()?;
-    Some(o)
+    crate::image_write::png_of(&p.into())
 }
 
 /// Image turned a quarter of a turn, as JPEG if it was one (photos) and PNG otherwise.
@@ -416,14 +506,10 @@ fn turned(b: &[u8], how: impl FnOnce(image::DynamicImage) -> image::DynamicImage
     let jpeg = crate::image_read::format(b) == Some(image::ImageFormat::Jpeg);
     let im = crate::image_read::decode(b)?;
     let im = how(im);
-    let mut o = vec![];
     if jpeg {
-        let im = image::DynamicImage::ImageRgb8(im.into_rgb8());
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut Cursor::new(&mut o), 92).encode_image(&im).ok()?;
-        Some((o, "jpeg"))
+        Some((crate::image_write::jpeg_of(im.into_rgb8().into(), 92)?, "jpeg"))
     } else {
-        im.write_to(&mut Cursor::new(&mut o), image::ImageFormat::Png).ok()?;
-        Some((o, "png"))
+        Some((crate::image_write::png_of(&im)?, "png"))
     }
 }
 
@@ -459,13 +545,7 @@ fn scale_cmd(b: &[u8], w: i32, h: i32, r: [f32; 4]) -> Option<Scaled> {
     let (cw, ch) = ((iw - x).saturating_sub(k(r[2], iw)).max(1), (ih - y).saturating_sub(k(r[3], ih)).max(1));
     let im = if (x, y, cw, ch) == (0, 0, iw, ih) { im } else { im.crop_imm(x, y, cw, ch) };
     let (w2, h2) = (w as u32, h as u32);
-    let im = if (w2, h2) == (cw, ch) {
-        im
-    } else if w2 <= cw && h2 <= ch {
-        im.thumbnail_exact(w2, h2)
-    } else {
-        im.resize_exact(w2, h2, image::imageops::FilterType::Triangle)
-    };
+    let im = if (w2, h2) == (cw, ch) { im } else { crate::image_write::resized(im, w2, h2) };
     let opaque = !im.color().has_alpha();
     let px = im.into_rgba8().pixels().map(|p| u32::from_be_bytes([p[3], p[0], p[1], p[2]])).collect();
     Some(Scaled { w, h, px, opaque, usage: 0 })
@@ -614,8 +694,7 @@ impl Painter {
         match &g.fill {
             None => {}
             Some(Paint::Solid(color, alpha)) => {
-                let k = op(*alpha);
-                l.cover(&c, false, |_, _, d, a| *d = blend(*d, *color, a * k >> 8));
+                l.cover_flat(&c, false, *color, op(*alpha));
             }
             Some(Paint::Linear { a, b, stops }) => {
                 let t = table(stops);
@@ -668,7 +747,7 @@ impl Painter {
             let g2 = t.thickness.max(1.);
             let v = crate::figure::stroke_outline(&g.contours, g2, t.dash);
             let c: Vec<&[(f32, f32)]> = v.iter().map(|c| &c[..]).collect();
-            l.cover(&c, true, |_, _, d, a| *d = blend(*d, t.color, a * k >> 8));
+            l.cover_flat(&c, true, t.color, k);
         }
     }
 
@@ -729,6 +808,7 @@ impl Painter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Cursor;
     #[test]
     fn rgb_bytes_and_grey() {
         assert_eq!(rgb8(&[0x112233, 0xFFA0B0C0]), [0x11, 0x22, 0x33, 0xA0, 0xB0, 0xC0]);
@@ -767,6 +847,30 @@ mod tests {
         Canvas::new(&mut px, 10, 10).polygon(&[(1.5, 1.), (4., 1.), (4., 4.), (1.5, 4.)], 0xFFFFFF);
         assert!((0x70..0x90).contains(&(px[11] & 255)), "{:x}", px[11]);
         assert_eq!((px[12], px[14], px[42]), (0xFFFFFF, 0, 0));
+    }
+    /// A shape painted whole is the same as painted in strips too narrow to fill any stretch at once.
+    #[test]
+    fn wide_shapes_fill_like_narrow_ones() {
+        let star: Vec<(f32, f32)> = (0..5).map(|i| (i as f32 * 144f32).to_radians().sin_cos()).map(|(s, c)| (100. + 95.3 * s, 60. - 55.7 * c)).collect();
+        let shapes = [star, vec![(3.25, 2.5), (190.6, 10.1), (170.2, 110.8), (12.9, 90.3)], vec![(0., 0.), (200., 0.), (200., 120.), (0., 120.)]];
+        let gradient = Paint::Linear { a: (0., 0.), b: (200., 50.), stops: vec![(0., 0xFF0000, 1.), (1., 0x00FF80, 0.4)] };
+        for points in shapes {
+            for fill in [Paint::Solid(0x3366CC, 1.), Paint::Solid(0xCC6633, 0.35), gradient.clone()] {
+                let g = Command::Figure(Box::new(Figure { contours: vec![(points.clone(), true)], fill: Some(fill), stroke: None }));
+                let draw = |step: usize| {
+                    let mut px: Vec<u32> = (0..200 * 120).map(|i| i * 531 & 0xFFFFFF).collect();
+                    let mut l = Canvas::new(&mut px, 200, 120);
+                    for x in (0..200).step_by(step) {
+                        l.push_clip(x as f32, 0., step as f32, 120.);
+                        Painter::default().paint(&mut l, std::slice::from_ref(&g), 1., 0., 0.);
+                        l.pop_clip();
+                    }
+                    px
+                };
+                let near = |a: u32, b: u32| [0, 8, 16].iter().all(|s| (a >> s & 255).abs_diff(b >> s & 255) <= 1);
+                assert!(draw(200).iter().zip(draw(8)).all(|(a, b)| near(*a, b)));
+            }
+        }
     }
     #[test]
     fn extreme_values() {

@@ -272,11 +272,11 @@ impl SlidesView {
         }
         o.push(Command::Rect { x: lx, y: ly + RULER - 1., w: lw, h: 1., color: t.line });
         o.push(Command::Rect { x: lx + RULER - 1., y: ly, w: 1., h: lh, color: t.line });
-        // Numbers every 1, 2, 5 or 10 cm, never closer than 36 pixels; ticks every one
-        // (or every number) if they are at least 5 pixels apart.
+        // Numbers every 1, 2, 5 or 10 units, never closer than 36 pixels; ticks every one
+        // (or ten to a number, or one) if they are at least 5 pixels apart.
         let cm = units::unit().points() * s.k;
-        let step = [1., 2., 5., 10., 20., 50.].into_iter().find(|p| p * cm >= 36.).unwrap_or(100.);
-        let minor = if cm >= 5. { 1. } else { step };
+        let step = [1., 2., 5., 10., 20., 50., 100., 200., 500.].into_iter().find(|p| p * cm >= 36.).unwrap_or(1000.);
+        let minor = if cm >= 5. { 1. } else if step >= 10. && step / 10. * cm >= 5. { step / 10. } else { step };
         let face = f.find("Carlito", false, false);
         let size = 9.;
         for horizontal in [true, false] {

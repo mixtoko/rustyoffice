@@ -34,6 +34,7 @@ pub(super) mod placing;
 mod undo;
 pub(super) mod wrap;
 pub(crate) use media_insert::EXTENSIONS as MEDIA_EXTENSIONS;
+pub(super) mod designs;
 mod more;
 mod master;
 mod footer;
@@ -499,6 +500,10 @@ impl SlidesView {
             self.leave_text();
             self.sel.clear();
             self.shown_notes = None;
+            // The points of a curve are of the slide where they were put.
+            if let Some(p) = &mut self.extra.curves.pen {
+                p.restart();
+            }
         }
         self.current = i;
         // Make its thumbnail visible.
@@ -661,6 +666,16 @@ impl App {
     }
     /// Changes the current presentation and shows the failure, if any.
     pub(super) fn with_slides<T>(&mut self, f: impl FnOnce(&mut SlidesView, &mut Fonts) -> Result<T, String>) -> Option<T> {
+        let mut out = None;
+        self.with_slides_boxed(Box::new(|v, fonts| {
+            out = Some(f(v, fonts)?);
+            Ok(())
+        }));
+        out
+    }
+    /// One copy of the code for the many changes there are.
+    #[allow(clippy::type_complexity)]
+    fn with_slides_boxed(&mut self, f: Box<dyn FnOnce(&mut SlidesView, &mut Fonts) -> Result<(), String> + '_>) -> Option<()> {
         if let Err(e) = self.prepare_slides() {
             self.notify(e);
             return None;
@@ -885,9 +900,10 @@ impl App {
                 v.push(op("Más formas…", "", deck::deck(deck::DeckCmd::Shapes)));
                 self.menu_op(o, v);
             }
-            Op::ArrangeMenu => self.menu_op(
-                o,
-                vec![
+            Op::ArrangeMenu => {
+                let n = self.affected().len();
+                let (groups, within) = self.slides().map_or((false, false), |v| (v.sel.iter().any(|id| v.shape(*id).is_some_and(|f| f.group)), v.editor.as_ref().is_some_and(|e| e.inside_of().is_some())));
+                let v = vec![
                     op("Traer al frente", "", Action::Impress(Op::ToFront(true))),
                     op("Adelante un puesto", "Ctrl+Mayús+RePág", obj(OpO::Step(true))),
                     op("Atrás un puesto", "Ctrl+Mayús+AvPág", obj(OpO::Step(false))),
@@ -914,8 +930,19 @@ impl App {
                     op("Curvas y puntos…", "", curve_edit::curve(curve_edit::CurveCmd::Menu)),
                     rule(),
                     op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes)),
-                ],
-            ),
+                ];
+                // Each one with what it needs chosen.
+                let can = |a: Option<Action>| match a {
+                    Some(Action::Impress(Op::Group)) => n > 1,
+                    Some(Action::Impress(Op::Ungroup)) => groups,
+                    Some(a) if a == obj(OpO::EnterGroup) => groups,
+                    Some(a) if a == obj(OpO::LeaveGroup) => within,
+                    Some(a) if a == curve_edit::curve(curve_edit::CurveCmd::Menu) => true,
+                    _ => n > 0,
+                };
+                let v = v.into_iter().map(|c| { let on = can(c.order); c.only_if(on) }).collect();
+                self.menu_op(o, v);
+            }
             Op::OutlineMenu => {
                 let v = OUTLINE_COLORS.iter().map(|(n, c)| op(*n, "", Action::Impress(Op::Outline(*c)))).chain([rule(), op("Línea…", "", Action::Impress(Op::Drawing(OpD::Tool(stroke::DrawCmd::LineDialog))))]).collect();
                 self.menu_op(o, v);
@@ -941,6 +968,7 @@ impl App {
             Op::Duplicate => {
                 self.with_slides(|v, _| {
                     v.leave_notes()?;
+                    v.extra.curves.pen = None;
                     let p = v.picked();
                     let c = v.editor.as_mut().ok_or("no se puede editar")?.duplicate_slides(&p)?;
                     v.extra.picked = if c.len() > 1 { c.clone() } else { vec![] };
@@ -1250,7 +1278,7 @@ impl App {
                 let _ = v.go_to(i);
                 v.panel_focus = true;
                 let hidden = v.hidden(i);
-                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), op("Mover al principio", "", deck::deck(deck::DeckCmd::MoveTo(true))), op("Mover al final", "", deck::deck(deck::DeckCmd::MoveTo(false))), op("Ir a la diapositiva…", "", deck::deck(deck::DeckCmd::GoTo)), rule(), op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
+                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), op("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), op("Mover al principio", "", deck::deck(deck::DeckCmd::MoveTo(true))), op("Mover al final", "", deck::deck(deck::DeckCmd::MoveTo(false))), op("Ir a la diapositiva…", "", deck::deck(deck::DeckCmd::GoTo)), rule(), op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
             }
         } else {
             v.panel_focus = false;

@@ -1,5 +1,6 @@
 //! Formulas as the locale shows and types them (`=SUMA(A1;1,5)` or `=SUM(A1,1.5)`),
 //! to and from the file's canonical form, and moving references.
+use ooxml::light_sort::LightSort as _;
 use crate::{letters, MAX_COLS, MAX_ROWS};
 
 use crate::catalog::{by_en_name, by_name, strip_accents};
@@ -463,7 +464,7 @@ fn arguments(e: &crate::parse::Expr, cv: &Conventions) -> Result<(), String> {
 pub fn starting_with(p: &str) -> Vec<String> {
     let p = strip_accents(p);
     let mut v: Vec<String> = crate::catalog::every().iter().filter(|f| f.calculable() && strip_accents(f.name()).starts_with(&p)).map(|f| f.name().to_string()).collect();
-    v.sort_by_key(|x| (x.len(), x.clone()));
+    v.light_sort_by_key(|x| (x.len(), x.clone()));
     v.truncate(8);
     v
 }

@@ -379,9 +379,16 @@ fn place_and_size_in_the_status_bar_and_the_step_of_the_grid() {
     {
         let _inches = units::pretend(Units::Inches);
         assert_eq!(vd(&mut b).place_status(), "     X 1  Y 2 in     0,5 × 1 in");
-        assert_eq!((objects::cm(36.), objects::from_cm(0.5)), ("0,5".to_string(), 36.));
+        assert_eq!(objects::cm(36.), "0,5");
         assert!(units::label("Ancho (cm)").ends_with("(in)"));
     }
+    // A turned line measures what is seen of it, and says no turn.
+    let l = vd(&mut b).editor.as_mut().unwrap().insert_geometry(0, "x", "line", [72., 144., 36., 72.]).unwrap();
+    vd(&mut b).editor.as_mut().unwrap().rotate_shapes(0, &[(l, [72., 144., 36., 72.], 90.)]).unwrap();
+    vd(&mut b).sel = vec![l];
+    b.paint();
+    assert!(vd(&mut b).shape(l).unwrap().line);
+    assert_eq!(vd(&mut b).place_status(), "     X 1,9  Y 5,72 cm     2,54 × 1,27 cm");
     // A grid of a centimetre: what is drawn falls on it.
     b.app.open_grid_step();
     b.app.dialog.as_mut().unwrap().set(10, "1");
@@ -421,4 +428,28 @@ fn the_area_dialog_leaves_a_picture_as_it_is() {
     b.key(Key::Enter, false);
     assert!(b.app.dialog.is_none());
     assert!(slide(&mut b).contains("blipFill"));
+}
+
+#[test]
+fn arrange_offers_only_what_can_be_done() {
+    let mut b = drawing();
+    let mut off = |sel: Vec<u32>| {
+        vd(&mut b).sel = sel;
+        b.app.make(Action::Impress(super::Op::ArrangeMenu));
+        b.paint();
+        let Some(bar::Menu { what: bar::List::Options(v), .. }) = b.app.menu.take() else { panic!() };
+        v.into_iter().filter(|c| c.order.is_some() && !c.off).map(|c| c.text).collect::<Vec<_>>()
+    };
+    assert_eq!(off(vec![]), ["Curvas y puntos…"]);
+    b.paint();
+    let r = draw_stroke(&mut b, 5, (100., 100.), (300., 200.));
+    let mut off = |sel: Vec<u32>| {
+        vd(&mut b).sel = sel;
+        b.app.make(Action::Impress(super::Op::ArrangeMenu));
+        b.key(Key::Down, false);
+        let Some(bar::Menu { what: bar::List::Options(v), which, .. }) = b.app.menu.take() else { panic!() };
+        assert_eq!(which, Some(0));
+        v.into_iter().filter(|c| c.off).map(|c| c.text).collect::<Vec<_>>()
+    };
+    assert_eq!(off(vec![r]), ["Agrupar", "Desagrupar", "Entrar en el grupo", "Salir del grupo"]);
 }

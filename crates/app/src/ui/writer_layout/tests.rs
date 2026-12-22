@@ -75,7 +75,21 @@ fn navigator_refreshes_and_jumps() {
     key(&mut b, Key::End, Mods::default());
     typed(&mut b, "s");
     assert_eq!(b.app.nav_texts(), ["Unos"]);
-    key(&mut b, Key::F5, Mods { ctrl: true, ..Default::default() });
+    // A heading and the ones below it change level together.
+    key(&mut b, Key::Enter, Mods::default());
+    typed(&mut b, "Dos");
+    b.app.edit_word(|e, s| e.paragraphs_with(s, &ParaFormat::Style("+heading 2".into())));
+    b.paint();
+    b.app.writer_layout_cmd(Am::GoTo(0));
+    b.paint();
+    let levels = |b: &mut Bench| vw(b).with_editor(|e| e.titles().iter().map(|t| t.1).collect::<Vec<_>>()).unwrap();
+    assert_eq!(levels(&mut b), [0, 1]);
+    b.app.writer_layout_cmd(Am::ChapterLevel(false));
+    assert_eq!(levels(&mut b), [1, 2]);
+    b.app.writer_layout_cmd(Am::ChapterLevel(true));
+    b.app.writer_layout_cmd(Am::ChapterLevel(true));
+    assert_eq!(levels(&mut b), [0, 1]);
+    key(&mut b, Key::F5, Mods::default());
     assert!(b.app.writer_layout.nav.is_none());
 }
 

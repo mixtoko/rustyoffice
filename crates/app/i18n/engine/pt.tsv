@@ -282,7 +282,7 @@ alguna imagen enlazada o dañada no se convierte	alguma imagem ligada ou danific
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	os vídeos e sons ligados fora do ficheiro ficam como imagem fixa
 los objetos incrustados se convierten en imágenes	os objetos incorporados são convertidos em imagens
 algún gráfico no se puede convertir	um gráfico não pode ser convertido
-los diagramas SmartArt no se convierten	os diagramas SmartArt não são convertidos
+los diagramas SmartArt se convierten en grupos de formas	os diagramas SmartArt são convertidos em grupos de formas
 algún objeto incrustado no se convierte	algum objeto incorporado não é convertido
 los estilos de tabla se aproximan	os estilos de tabela são aproximados
 el SVG define entidades propias	o SVG define entidades próprias
@@ -302,7 +302,7 @@ Hay contenido incrustado de otro formato que no se ve.	Há conteúdo incorporado
 Las ecuaciones se convierten en texto sencillo.	As equações são convertidas em texto simples.
 Las formas de dibujo no se guardan en ODT.	As formas de desenho não são guardadas em ODT.
 Algún gráfico no se pudo guardar en ODT.	Não foi possível guardar um gráfico em ODT.
-Los diagramas SmartArt no se guardan en ODT.	Os diagramas SmartArt não são guardados em ODT.
+Los diagramas SmartArt se guardan como grupos de formas.	Os diagramas SmartArt são guardados como grupos de formas.
 El documento está anidado demasiado hondo.	O documento está aninhado demasiado fundo.
 El documento es demasiado grande.	O documento é demasiado grande.
 No es un documento de texto ODF.	Não é um documento de texto ODF.
@@ -380,7 +380,7 @@ las formas copiadas usan algo que no se puede pegar aquí	as formas copiadas usa
 formas demasiado anidadas, no visibles	formas demasiado aninhadas, não mostradas
 hay demasiadas formas: no se ven todas	há demasiadas formas: nem todas são mostradas
 trazos a mano, no visibles	traços à mão, não mostrados
-SmartArt: se ven sus textos, no su forma	SmartArt: mostram-se os seus textos, não a sua forma
+algún diagrama SmartArt no se puede convertir	algum diagrama SmartArt não pode ser convertido
 objeto incrustado, no visible	objeto incorporado, não mostrado
 la forma {} se ve como un rectángulo	a forma {} é mostrada como um retângulo
 # Spelling and dictionaries
@@ -574,7 +574,6 @@ Grupo de formas	Grupo de formas
 {} no visible	{} não mostrado
 Rango no válido	Intervalo inválido
 Esta hoja tiene notas que RustyOffice no sabe mover	Esta folha tem notas que o RustyOffice não sabe mover
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	São demasiados grupos de linhas soltas: ordene antes por essa coluna ou retire o filtro
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	Num CSV ainda não se podem inserir nem remover linhas: guarde-o como Excel
 Son demasiadas de una vez	São demasiadas de uma vez
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	A folha está protegida: há células bloqueadas no que seria eliminado
@@ -744,7 +743,7 @@ El documento tiene demasiadas formas: algunas no se ven.	O documento tem demasia
 # Calc: data tools
 Algún dibujo de LibreOffice no se ve.	Algum desenho do LibreOffice não se vê.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Há operações múltiplas que não se podem traduzir: fica o último valor.
-Los grupos de formas de Excel no se guardan en ODS.	Os grupos de formas do Excel não são guardados em ODS.
+Los grupos de formas se guardan en ODS como formas sueltas.	Os grupos de formas são guardados em ODS como formas soltas.
 El número de intervalos va de 1 a 1000	O número de intervalos vai de 1 a 1000
 El periodo va de 2 a la cantidad de números	O período vai de 2 à quantidade de números
 Hacen falta al menos dos columnas con varios números	São precisas pelo menos duas colunas com vários números
@@ -948,7 +947,7 @@ ese idioma no vale	esse idioma não é válido
 La alineación vertical de la página no se guarda en RTF.	O alinhamento vertical da página não é guardado em RTF.
 Las formas de dibujo no se guardan en RTF.	As formas de desenho não são guardadas em RTF.
 Algún gráfico no se pudo guardar en RTF.	Um gráfico não pôde ser guardado em RTF.
-Los diagramas SmartArt no se guardan en RTF.	Os diagramas SmartArt não são guardados em RTF.
+Algún diagrama SmartArt no se pudo guardar.	Não foi possível guardar algum diagrama SmartArt.
 El formato de los campos de combinación no se guarda en RTF.	O formato dos campos de impressão em série não é guardado em RTF.
 Alguna forma de dibujo no se guarda en RTF.	Alguma forma de desenho não é guardada em RTF.
 Alguna forma de un grupo no se guarda en RTF.	Alguma forma de um grupo não é guardada em RTF.
@@ -977,3 +976,6 @@ Debajo de la lista hay otras cosas: no cabe otro registro	há outras coisas por 
 la fila ya no está	a linha já não existe
 El número de columnas va de 1 a 100	O número de colunas vai de 1 a 100
 Ese alto no vale para los botones	Essa altura não serve para os botões
+La tabla no tiene subtotales	A tabela não tem subtotais
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Uma tabela não pode ter subtotais: adicione uma linha de totais ou converta-a primeiro em intervalo
+ese título no puede cambiar más de nivel	esse título não pode mudar mais de nível

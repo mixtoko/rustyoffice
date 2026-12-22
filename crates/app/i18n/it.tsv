@@ -63,7 +63,7 @@ Cancelar	Annulla
 Cerrar	Chiudi
 Convirtiendo con LibreOffice…	Conversione con LibreOffice…
 Datos ▾	Dati ▾
-El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	Il file è cambiato e non si può leggere: vedi la versione precedente (F5 riprova)
+El archivo ha cambiado y no se puede leer: ves la versión anterior	Il file è cambiato e non si può leggere: vedi la versione precedente
 El archivo no existe.	Il file non esiste.
 El archivo tiene algo que RustyOffice no sabe leer.	Il file contiene qualcosa che RustyOffice non sa leggere.
 Eliminar hoja	Elimina foglio
@@ -1208,7 +1208,6 @@ El grosor va de 0,25 a 20 puntos	Lo spessore va da 0,25 a 20 punti
 Elipse	Ellisse
 En línea con el texto (como carácter)	In linea con il testo (come carattere)
 Ese tamaño no cabe en una página	Quella dimensione non sta in una pagina
-Ese tamaño no vale	Quella dimensione non è valida
 Esta imagen no se puede girar	Questa immagine non si può ruotare
 Estrecho	Stretto
 Flecha	Freccia
@@ -1859,7 +1858,6 @@ Página	Pagina
 Sin transparencia	Nessuna trasparenza
 Transparencia del 50 %	Trasparenza del 50%
 Transparencia del 75 %	Trasparenza del 75%
-el ancho y el alto van en centímetros	larghezza e altezza sono in centimetri
 Estilo de relleno…	Stile di riempimento…
 Página…	Pagina…
 Líneas horizontales	Linee orizzontali
@@ -2161,7 +2159,6 @@ Separadores alfabéticos	Separatori alfabetici
 Subentrada (opcional)	Sottovoce (facoltativa)
 Índice alfabético	Indice analitico
 Guiones seguidos como máximo (0: sin límite)	Massimo di trattini consecutivi (0: nessun limite)
-La zona va de 0 a 5 cm	La zona va da 0 a 5 cm
 Los guiones seguidos van de 0 a 99	I trattini consecutivi vanno da 0 a 99
 No separar palabras en MAYÚSCULAS	Non sillabare le parole in MAIUSCOLO
 Opciones de separación silábica	Opzioni di sillabazione
@@ -2172,10 +2169,8 @@ Ancho (cm; vacío: automático)	Larghezza (cm; vuoto: automatica)
 Autoformato de tabla	Formattazione automatica tabella
 Autoformato de tabla…	Formattazione automatica tabella…
 Dividir tabla	Dividi tabella
-El ancho va de 0,5 a 100 cm	La larghezza va da 0,5 a 100 cm
 Formato del número	Formato numerico
 Fórmula…	Formula…
-La sangría va de -20 a 50 cm	Il rientro va da -20 a 50 cm
 No hay fórmulas en las tablas	Non ci sono formule nelle tabelle
 Permitir que las filas se partan entre páginas	Consenti la divisione delle righe tra le pagine
 Pon el cursor en una celda de una tabla	Posiziona il cursore in una cella di una tabella
@@ -2192,7 +2187,6 @@ El objeto va en línea con el texto: elige antes otro ajuste	L'oggetto è in lin
 El texto va	Il testo va
 En el lado más ancho	Sul lato più largo
 Horizontal: desde	Orizzontale: da
-La distancia va de -70 a 140 cm	La distanza va da -70 a 140 cm
 Margen	Margine
 Solo antes (a la izquierda)	Solo prima (a sinistra)
 Solo después (a la derecha)	Solo dopo (a destra)
@@ -2539,7 +2533,6 @@ Antes	Prima
 Capítulo	Capitolo
 Después	Dopo
 Escribe la viñeta	Digita il punto elenco
-La sangría va de 0 a 50 cm	Il rientro va da 0 a 50 cm
 Lista a medida	Elenco personalizzato
 Lista a medida…	Elenco personalizzato…
 Nivel {}	Livello {}
@@ -3267,7 +3260,6 @@ Elige una forma	Scegli una forma
 Escribe los anchos así: 5; 8,5	Scrivi le larghezze così: 5; 8,5
 Falta el ancho de alguna columna	Manca la larghezza di una colonna
 Insertar una forma	Inserisci una forma
-La separación va de 0 a 50 cm	La distanza va da 0 a 50 cm
 Las columnas van de 1 a {}	Le colonne vanno da 1 a {}
 Las notas empiezan en un número de 1 a 9999	Le note iniziano da un numero tra 1 e 9999
 Alto de la fila (cm; vacío: el del texto)	Altezza della riga (cm; vuoto: quella del testo)
@@ -3282,7 +3274,6 @@ Entre las filas	Tra le righe
 Grosor (puntos)	Spessore (punti)
 Interiores	Interni
 Lados	Lati
-Las medidas van de 0,1 a 50 cm	Le misure vanno da 0,1 a 50 cm
 Sin línea	Nessuna linea
 Bordes…	Bordi…
 Distribuir columnas	Distribuisci colonne
@@ -3773,3 +3764,36 @@ Elige antes una segmentación pulsando en su título	Prima scegli un filtro dei 
 El número de columnas va de 1 a 100	Il numero di colonne va da 1 a 100
 en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	in PPTX tutte le diapositive hanno la stessa dimensione: gli altri programmi mostreranno quelle diverse con la dimensione delle altre
 Aplicar a	Applica a
+En todas las secciones del documento	In tutte le sezioni del documento
+Ordenar antes por esa columna	Prima ordina per questa colonna
+Quitar los subtotales	Rimuovi i subtotali
+Varias de esas celdas tienen datos	Più celle tra queste contengono dati
+Al combinarlas queda una sola celda.	Unendole resta una sola cella.
+Dejar solo el primero	Mantieni solo il primo
+Juntar los textos	Unisci i testi
+Milímetros	Millimetri
+Puntos (pt)	Punti (pt)
+Pegar con el diseño de aquí	Incolla con lo stile di qui
+Claro 1	Chiaro 1
+Claro 2	Chiaro 2
+Oscuro 1	Scuro 1
+Oscuro 2	Scuro 2
+Énfasis 4	Colore 4
+Énfasis 5	Colore 5
+Énfasis 6	Colore 6
+Hipervínculo visitado	Collegamento visitato
+Colores y fuentes	Colori e caratteri
+Conjunto	Insieme
+De otra presentación…	Da un'altra presentazione…
+Escribe el nombre de una fuente	Scrivi il nome di un carattere
+Fuente de los títulos	Carattere dei titoli
+Fuente del texto	Carattere del testo
+No se ha aplicado el diseño: {}	Lo stile non è stato applicato: {}
+Solo en las {} diapositivas elegidas	Solo nelle {} diapositive scelte
+Diseño de toda la presentación, con sus colores, fuentes y patrón	Stile di tutta la presentazione, con colori, caratteri e schema
+Diseños de diapositiva…	Stili delle diapositive…
+Diseños de diapositiva	Stili delle diapositive
+Banda	Banda
+Lateral	Laterale
+Esquina	Angolo
+Noche	Notte

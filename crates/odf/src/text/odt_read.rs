@@ -1,5 +1,7 @@
 //! ODT (and OTT, and the flat ODT `.fodt`) to the neutral model.
+use ooxml::light_sort::LightSort as _;
 use super::dom::{self, E, H};
+use super::indents::{Indents, To};
 use super::model::*;
 use std::collections::HashMap;
 
@@ -101,6 +103,7 @@ struct Reader<'a> {
     /// Old fields still open, and whether each one is of a form.
     open_marks: Vec<bool>,
     absolute_tabs: bool,
+    indents: Option<Indents>,
     /// `style:page-number="0"` is page 0: before ODF 1.3 it meant that there was no number.
     page_zero: bool,
     /// A template opens as a new document: LibreOffice gives its fixed dates and times the
@@ -201,6 +204,7 @@ impl<'a> Reader<'a> {
     fn new(content: &'a E, styles: &'a E, meta: &'a E, q: Option<ooxml::Package>) -> Reader<'a> {
         let mut l = Reader {
             absolute_tabs: false,
+            indents: None,
             page_zero: false,
             template: false,
             open_marks: vec![],
@@ -340,7 +344,7 @@ impl<'a> Reader<'a> {
                 self.doc.default_rp = self.rp_of(t, 12.);
             }
             if let Some(p) = d.child("style:paragraph-properties") {
-                self.doc.default_pp = self.para_props_of(p, 0.);
+                self.doc.default_pp = self.para_props_of(p, None);
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
             }
         }
@@ -365,7 +369,7 @@ impl<'a> Reader<'a> {
             }
         }
         let mut v: Vec<&'a E> = self.common.values().copied().collect();
-        v.sort_by_key(|e| e.attr("style:name").unwrap_or(""));
+        v.light_sort_by_key(|e| e.attr("style:name").unwrap_or(""));
         for e in v {
             let kind = match e.attr("style:family") {
                 Some("paragraph") => StyleKind::Paragraph,
@@ -382,8 +386,7 @@ impl<'a> Reader<'a> {
             if pc.size.is_some() {
                 pc.size = Some(size);
             }
-            let left = self.left_of(e.attr("style:parent-style-name"), 0);
-            let mut pp = e.child("style:paragraph-properties").map(|p| self.para_props_of(p, left)).unwrap_or_default();
+            let mut pp = e.child("style:paragraph-properties").map(|p| self.para_props_of(p, e.attr("style:parent-style-name"))).unwrap_or_default();
             pp.hyphenate = super::typography::odt_hyphenate(e.child("style:text-properties"));
             let level = e.attr("style:default-outline-level").and_then(|n| n.parse::<u8>().ok()).filter(|n| (1..=10).contains(n));
             if let Some(n) = level {
@@ -409,6 +412,20 @@ impl<'a> Reader<'a> {
                 list,
             });
         }
+        let indents = Indents::new(&self.doc, To::Word);
+        let mut styles: Vec<PropP> = self.doc.styles.iter().map(|s| indents.style(&self.doc, s)).collect();
+        let mut base = self.doc.default_pp.clone();
+        indents.base(&self.doc, &mut base);
+        self.doc.default_pp = base;
+        for (s, mut p) in self.doc.styles.iter_mut().zip(styles.drain(..)) {
+            if s.kind == StyleKind::Paragraph {
+                if !self.absolute_tabs {
+                    move_tabs(&mut p, indents.left_pad(&s.id));
+                }
+                s.pp = p;
+            }
+        }
+        self.indents = Some(indents);
     }
 
     /// Effective font size of a common style (for percentages).
@@ -522,8 +539,39 @@ impl<'a> Reader<'a> {
         c
     }
 
-    /// `left` is the inherited indent, to move the tabs to the page margin.
-    fn para_props_of(&self, p: &E, left: f32) -> PropP {
+    /// The first of a style and its ancestors for which `f` has something.
+    fn inherited<T>(&self, parent: Option<&str>, f: impl Fn(&E) -> Option<T>) -> Option<T> {
+        let mut at = parent.and_then(|n| self.style_el("paragraph", n));
+        for _ in 0..40 {
+            let Some(e) = at else { break };
+            if let Some(v) = e.child("style:paragraph-properties").and_then(&f) {
+                return Some(v);
+            }
+            at = e.attr("style:parent-style-name").and_then(|n| self.style_el("paragraph", n));
+        }
+        self.default_style_el.and_then(|d| d.child("style:paragraph-properties")).and_then(f)
+    }
+    /// Borders, and the padding of a background without them, wherever each one is said.
+    fn paragraph_borders(&self, p: &E, parent: Option<&str>, r: &mut PropP) {
+        use super::typography::{odt_padding, unseen};
+        let says = |p: &E| ["fo:border", "fo:padding"].iter().any(|k| ["", "-left", "-right", "-top", "-bottom"].iter().any(|s| p.attr(&format!("{k}{s}")).is_some()));
+        let is_unseen = |b: &Borders, color: &str| b.iter().flatten().flatten().any(|b| unseen(b, Some(color)));
+        if says(p) {
+            let color = r.background.clone().or_else(|| self.inherited(parent, |e| e.attr("fo:background-color").map(hex)).flatten());
+            r.borders = odt_padding(p, color.as_deref(), borders_of(p));
+            if let (Some(b), Some(c)) = (&r.borders, color) {
+                if is_unseen(b, &c) {
+                    r.background = Some(c);
+                }
+            }
+        } else if let Some(c) = &r.background {
+            // The border that is not seen changes with the background.
+            r.borders = self.inherited(parent, |e| says(e).then(|| odt_padding(e, Some(c), borders_of(e)))).flatten().filter(|b| is_unseen(b, c));
+        }
+    }
+
+    /// `parent` is the style it inherits from; its indent moves the tabs to the page margin.
+    fn para_props_of(&self, p: &E, parent: Option<&str>) -> PropP {
         let a = |k: &str| p.attr(k);
         let mut r = PropP::default();
         r.align = a("fo:text-align").map(|v| match v {
@@ -534,6 +582,8 @@ impl<'a> Reader<'a> {
         });
         r.left = a("fo:margin-left").and_then(length);
         r.right = a("fo:margin-right").and_then(length);
+        r.background = a("fo:background-color").and_then(hex);
+        self.paragraph_borders(p, parent, &mut r);
         r.first_line = a("fo:text-indent").and_then(length);
         r.before = a("fo:margin-top").and_then(length);
         r.after = a("fo:margin-bottom").and_then(length);
@@ -551,7 +601,7 @@ impl<'a> Reader<'a> {
             a("style:line-spacing").and_then(length).map(|e| LineRule::Prop(1. + e / 14.))
         };
         if let Some(t) = p.child("style:tab-stops") {
-            let base = if self.absolute_tabs { 0. } else { r.left.unwrap_or(left) };
+            let base = if self.absolute_tabs { 0. } else { r.left.unwrap_or_else(|| self.left_of(parent, 0)) };
             r.tabs = Some(
                 t.children("style:tab-stop")
                     .filter_map(|x| {
@@ -579,8 +629,6 @@ impl<'a> Reader<'a> {
         r.widow_control = a("fo:widows").or(a("fo:orphans")).map(|v| v != "0");
         r.contextual = a("style:contextual-spacing").map(|v| v == "true");
         r.page_break_before = a("fo:break-before").map(|v| v == "page");
-        r.background = a("fo:background-color").and_then(hex);
-        r.borders = borders_of(p);
         r.rtl = a("style:writing-mode").filter(|w| *w != "page").map(|w| w.starts_with("rl"));
         super::typography::odt_paragraph(p, &mut r);
         r
@@ -714,7 +762,7 @@ impl<'a> Reader<'a> {
             if let Some(b) = borders_of(x) {
                 for (k, i) in [(0, 0), (1, 2), (2, 3), (3, 1)] {
                     if let Some(Some(l)) = &b[k] {
-                        mg[i] += l.space + l.width;
+                        mg[i] += l.space + l.whole();
                         p.borders[k] = Some(l.clone());
                     }
                 }
@@ -1053,8 +1101,7 @@ impl<'a> Reader<'a> {
         if let Some(a) = self.auto("paragraph", n) {
             let parent = a.attr("style:parent-style-name").map(String::from);
             let size = parent.as_deref().map_or(self.doc.default_rp.size.unwrap_or(12.), |p| self.size_of_run(p, 0));
-            let left = self.left_of(parent.as_deref(), 0);
-            let mut pp = a.child("style:paragraph-properties").map(|p| self.para_props_of(p, left)).unwrap_or_default();
+            let mut pp = a.child("style:paragraph-properties").map(|p| self.para_props_of(p, parent.as_deref())).unwrap_or_default();
             pp.hyphenate = super::typography::odt_hyphenate(a.child("style:text-properties"));
             let pc = a.child("style:text-properties").map(|t| self.rp_of(t, size)).unwrap_or_default();
             return (parent, pp, pc, Some(a));
@@ -1078,6 +1125,12 @@ impl<'a> Reader<'a> {
             let from_style = style.as_deref().and_then(|s| self.doc.style(s)).and_then(|s| s.pp.outline);
             if from_style != Some(n) {
                 pp.outline = Some(n);
+            }
+        }
+        if let Some(i) = &self.indents {
+            let pad = i.paragraph(&self.doc, &mut pp, style.as_deref(), list.as_ref());
+            if !self.absolute_tabs {
+                move_tabs(&mut pp, pad);
             }
         }
         let ctx = Ctx { style: None, pc: pc.clone() };
@@ -1864,6 +1917,10 @@ pub fn border(s: &str) -> Option<Border> {
     }
     Some(b)
 }
+/// Tabs count from the text, which is inside the border.
+fn move_tabs(p: &mut PropP, by: f32) {
+    p.tabs.iter_mut().flatten().for_each(|t| t.pos += by);
+}
 fn borders_of(p: &E) -> Option<Borders> {
     let all = p.attr("fo:border");
     let mut r: Borders = Default::default();
@@ -1955,6 +2012,8 @@ fn clip_of(c: &str, (w, h): (f64, f64)) -> Option<[f64; 4]> {
 }
 
 /// Whether some columns have a line between them.
+/// The line between columns. LibreOffice draws it also when its style is `none` if it has a
+/// width, as it writes for the documents of Word.
 fn has_separator(c: &E) -> bool {
-    c.child("style:column-sep").is_some_and(|l| l.attr("style:style") != Some("none") && l.attr("style:width").and_then(length).is_none_or(|w| w > 0.))
+    c.child("style:column-sep").is_some_and(|l| l.attr("style:width").and_then(length).map_or(l.attr("style:style") != Some("none"), |w| w > 0.))
 }

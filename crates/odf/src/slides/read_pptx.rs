@@ -1,4 +1,6 @@
 //! PPTX to the model.
+use ooxml::light_sort::LightSort as _;
+use super::language::Lang;
 use super::model::*;
 use super::Zip;
 use ooxml::theme::Theme;
@@ -36,6 +38,7 @@ struct Reader<'z, 'b> {
     default: Option<Node>,
     shapes: usize,
     charts: crate::chart::Budget,
+    diagrams: ooxml::smartart::Budget,
     /// Exact hatch of the shape being read (`extras`), for its `pattFill`.
     hatch_actual: Option<String>,
     /// The part of each slide, for the links to them.
@@ -47,7 +50,7 @@ struct Reader<'z, 'b> {
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), hatch_actual: None, slide_parts: vec![], table_styles: None, area: None };
+    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), diagrams: Default::default(), hatch_actual: None, slide_parts: vec![], table_styles: None, area: None };
     let primary = l.rels_path("").into_iter().find(|(_, r)| r.kind == "officeDocument").map(|(_, r)| r.target).ok_or("El archivo no es una presentación de PowerPoint.")?;
     let pres = l.part(&primary).ok_or("El archivo no es una presentación de PowerPoint.")?;
     if !pres.node.is("presentation") {
@@ -93,7 +96,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         let c = l.layers(Some(s.clone()), &layout);
         let mut lam = l.slide(&c, master);
         let mut parts: Vec<String> = s.rels.values().filter(|r| r.kind == "comments" && !r.external).map(|r| r.target.clone()).collect();
-        parts.sort_unstable();
+        parts.light_sort();
         for d in parts {
             let who: Vec<_> = ["commentAuthors", "authors"].into_iter().filter_map(|k| l.of_kind(&pres, k)).flat_map(|a| super::comments::authors(&a.node)).collect();
             if let Some(c) = l.part(&d) {
@@ -138,6 +141,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     if let Some(m) = l.of_kind(&pres, "notesMaster") {
         l.p.notes_master = Some(super::notes_master::from_pptx(&m.node, &pres.node));
     }
+    super::language::settle(&mut l.p);
     Ok(l.p)
 }
 
@@ -151,6 +155,7 @@ fn with_map(t: &Theme, m: Option<&Node>) -> Theme {
             }
         }
     }
+    r.unmapped = t.colors.first_chunk().copied();
     r
 }
 
@@ -270,7 +275,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             "solidFill" => Fill::Solid(color(&c.theme, f, ph)?),
             "gradFill" => {
                 let mut stops: Vec<(f32, Color)> = f.child("gsLst").into_iter().flat_map(|l| l.all_items("gs")).take(50).filter_map(|g| Some(((g.num::<f32>("pos").unwrap_or(0.) / 100_000.).clamp(0., 1.), color(&c.theme, g, ph)?))).collect();
-                stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+                stops.light_sort_by(|a, b| a.0.total_cmp(&b.0));
                 if stops.is_empty() {
                     return None;
                 }
@@ -529,7 +534,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     }
                 }
                 "graphicFrame" => {
-                    if let Some(f) = self.frame(s, part, c, step) {
+                    if let Some(f) = self.frame(s, part, c, step, depth) {
                         o.push(f);
                     }
                 }
@@ -743,7 +748,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         Some(f)
     }
 
-    fn frame(&mut self, s: &Node, part: &Part, c: &Layers, step: Step) -> Option<Shape> {
+    fn frame(&mut self, s: &Node, part: &Part, c: &Layers, step: Step, depth: usize) -> Option<Shape> {
         let x = s.child("xfrm")?;
         let mut f = Shape::fresh(Kind::Group(vec![]));
         f.bbox = step.carries(bbox(x));
@@ -770,8 +775,22 @@ impl<'z, 'b> Reader<'z, 'b> {
                 return Some(f);
             }
             self.p.warnings.insert("algún gráfico no se puede convertir".into());
-        } else if d.child("relIds").is_some() {
-            self.p.warnings.insert("los diagramas SmartArt no se convierten".into());
+        } else if let Some(r) = d.child("relIds") {
+            let size = (f.bbox.w as f32 / 12_700., f.bbox.h as f32 / 12_700.);
+            let read = ooxml::smartart::read(r, &mut self.diagrams, &mut |p| self.z.read(p), &|i| part.rels.get(i).filter(|r| !r.external).map(|r| r.target.clone()), size);
+            if let Some(mut a) = read {
+                ooxml::smartart::settle(&mut a.tree);
+                let own = Part { node: Node::default(), rels: a.part.map(|p| self.rels_path(&p)).unwrap_or_default() };
+                let mut children = vec![];
+                self.tree(&a.tree, &own, c, &mut children, Step { sx: 1., sy: 1., dx: f.bbox.x as f64, dy: f.bbox.y as f64 }, depth + 1, false);
+                if !children.is_empty() {
+                    self.p.warnings.insert("los diagramas SmartArt se convierten en grupos de formas".into());
+                    f.bbox = super::read_odp::box_of(&children);
+                    f.kind = Kind::Group(children);
+                    return Some(f);
+                }
+            }
+            self.p.warnings.insert("algún diagrama SmartArt no se puede convertir".into());
         } else {
             self.p.warnings.insert("algún objeto incrustado no se convierte".into());
         }
@@ -989,6 +1008,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             color: r.child("solidFill").and_then(|f| color(&c.theme, f, None)),
             base: r.num::<i32>("baseline").map(|b| b / 1000),
             link,
+            lang: r.attr("lang").and_then(Lang::new),
         }
     }
 }
@@ -1128,7 +1148,7 @@ pub(super) fn paths(g: &Node) -> Vec<Path> {
             }
             m
         };
-        v.push(Path { w, h, cmds, fill: p.attr("fill") != Some("none"), line: !matches!(p.attr("stroke"), Some("0" | "false")) });
+        v.push(Path { w, h, cmds, fill: p.attr("fill") != Some("none"), line: !matches!(p.attr("stroke"), Some("0" | "false")), shade: p.attr("fill").map_or(0., super::outlines::shade_of) });
     }
     v
 }

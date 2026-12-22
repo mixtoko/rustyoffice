@@ -1,5 +1,6 @@
 //! Compact model of an Excel workbook, read-only.
 pub mod parse;
+use ooxml::light_sort::LightSort as _;
 pub use ooxml::key;
 pub mod protection;
 pub mod names;
@@ -38,6 +39,8 @@ mod csv_values;
 pub mod clip_table;
 pub mod pivot;
 pub mod outline;
+pub mod subtotals;
+pub mod merging;
 pub mod goal;
 mod pivot_edit;
 mod pivot_layout;
@@ -204,7 +207,7 @@ fn is_linked(a: &ooxml::chart::Axis) -> bool {
 
 impl Axis {
     pub fn new(default: f64, mut t: Vec<(u32, u32, f32)>) -> Axis {
-        t.sort_by_key(|x| x.0);
+        t.light_sort_by_key(|x| x.0);
         let mut e = Axis { default, runs: Vec::with_capacity(t.len()) };
         for (a, b, s) in t {
             let a = a.max(e.runs.last().map_or(0, |x| x.1));
@@ -284,6 +287,8 @@ pub enum Content {
     Image(Arc<Vec<u8>>),
     Chart(Arc<Chart>),
     Shape(Box<shapes::Shape>),
+    /// Shapes and pictures of a group or of a SmartArt, each with its box as parts of the whole.
+    Group(Arc<Vec<([f32; 4], Content)>>),
     Slicer(Arc<slicers::Slicer>),
     Other(String),
 }

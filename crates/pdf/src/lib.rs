@@ -136,9 +136,7 @@ impl Writer {
             (d.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect(), "DeviceRGB", image::ExtendedColorType::Rgb8)
         };
         if let Some(q) = quality {
-            let mut j = vec![];
-            let e = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut j, q.clamp(1, 100));
-            if image::ImageEncoder::write_image(e, &c, w, h, kind).is_ok() {
+            if let Some(j) = render::image_write::jpeg(&c, w, h, kind, q.clamp(1, 100)) {
                 return self.finish_stream(&format!("{dict}/ColorSpace/{space}/Filter/DCTDecode"), &j);
             }
         }
@@ -827,7 +825,7 @@ impl State<'_> {
         let (cw, ch) = ((iw - x).saturating_sub(c(r[2], iw)).max(1), (ih - y).saturating_sub(c(r[3], ih)).max(1));
         let mut im: DynamicImage = if (x, y, cw, ch) == (0, 0, iw, ih) { im } else { im.crop_imm(x, y, cw, ch) };
         if cw > pw && ch > ph {
-            im = im.thumbnail_exact(pw, ph);
+            im = render::image_write::resized(im, pw, ph);
         }
         let p = im.into_rgba8();
         Some((self.w.image_rgba(p.width(), p.height(), &p, quality), false))

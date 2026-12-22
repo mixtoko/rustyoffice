@@ -7,9 +7,10 @@ mod docx_read;
 pub(crate) mod dom;
 mod formulas;
 mod forms;
+mod indents;
 mod model;
 mod named_sections;
-mod odt_write;
+pub(crate) mod odt_write;
 mod references;
 mod rtf_write;
 mod odt_read;
@@ -24,6 +25,8 @@ mod page_tests;
 mod fidelity_tests;
 #[cfg(test)]
 mod tests_typography;
+#[cfg(test)]
+mod tests_indents;
 #[cfg(test)]
 mod tests_shapes;
 #[cfg(test)]

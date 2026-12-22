@@ -2,7 +2,8 @@
 //! shapes. Only what is touched is changed, so shapes that differ keep what they had.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::draw_cmds::DrawCmd;
-use super::objects::{cm, from_cm, trim};
+use super::super::measures;
+use super::objects::{cm, trim};
 use super::*;
 use presentation::edit::{LineChange, ARROWHEADS, DASHES};
 use presentation::{FillLook, LineLook};
@@ -270,7 +271,7 @@ impl Content for AreaDialog {
         let same = |id: u8| self.was.iter().any(|w| w.0 == id && w.1 == d.text(id).trim());
         let distance = match self.first {
             FillLook::Hatch { distance, .. } if same(DISTANCE) => distance,
-            _ if self.kind == 3 => from_cm(n(DISTANCE, 0.02, 10.)? as f64),
+            _ if self.kind == 3 => measures::between(d.text(DISTANCE), 0.02 * measures::CM..=10. * measures::CM)?,
             _ => 0.,
         };
         let fill = match self.kind {

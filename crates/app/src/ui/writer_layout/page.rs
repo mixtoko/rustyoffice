@@ -1,6 +1,6 @@
 //! Page layout options of RustyWriter: the page dialog, columns and their line, page borders,
 //! page colour, watermark, and odd and even headers.
-use super::dialog::{chosen_color, pick_color, Dialog, Target, Value, COLORS};
+use super::dialog::{length, chosen_color, pick_color, Dialog, Target, Value, COLORS};
 use super::*;
 use document::edit::{NewField, PageSetup, Watermark, NUMBER_FORMATS};
 use document::{Side, BorderStyle, Vertical};
@@ -124,15 +124,15 @@ impl App {
         };
         let fields = vec![
             ("Papel", choose(p, &papers)),
-            ("Ancho (cm)", text(cm(d.width))),
-            ("Alto (cm)", text(cm(d.height))),
+            ("Ancho (cm)", length(d.width)),
+            ("Alto (cm)", length(d.height)),
             ("Orientación", Value::Choose((d.width > d.height) as usize, vec![crate::lang::trc("papel", "Vertical").to_string(), crate::lang::trc("papel", "Horizontal").to_string()])),
-            ("Margen superior (cm)", text(cm(d.margin[0]))),
-            ("Margen inferior (cm)", text(cm(d.margin[2]))),
-            ("Margen izquierdo (cm)", text(cm(d.margin[3]))),
-            ("Margen derecho (cm)", text(cm(d.margin[1]))),
-            ("Encabezado desde el borde (cm)", text(cm(d.header_dist))),
-            ("Pie desde el borde (cm)", text(cm(d.footer_dist))),
+            ("Margen superior (cm)", length(d.margin[0])),
+            ("Margen inferior (cm)", length(d.margin[2])),
+            ("Margen izquierdo (cm)", length(d.margin[3])),
+            ("Margen derecho (cm)", length(d.margin[1])),
+            ("Encabezado desde el borde (cm)", length(d.header_dist)),
+            ("Pie desde el borde (cm)", length(d.footer_dist)),
             ("Números de página", choose(fmt, &fmts)),
             ("Empezar en (vacío: seguir)", text(d.page_num_start.map(|n| n.to_string()).unwrap_or_default())),
             ("Alineación vertical", choose(vertical, &VERTICAL)),
@@ -182,24 +182,26 @@ impl App {
         let num = |i: usize, what: &str| number(&d.text(i)).ok_or(trf!("{}: escribe un número", crate::lang::tr(what)));
         match &d.para {
             Target::Page(before) => {
-                use ooxml::paper::PAPERS;
+                use ooxml::paper::{paper, PAPERS};
                 let mut p = (**before).clone();
-                let (w, h) = (num(1, "Ancho")? * CM, num(2, "Alto")? * CM);
+                // Any size here: what cannot be is said by the editor.
+                let size = |i: usize| d.length(i, -200. * CM..=200. * CM);
+                let (w, h) = (size(1)?, size(2)?);
                 // A paper from the list wins unless the sizes were typed.
                 let typed = (w - before.width).abs() > 0.5 || (h - before.height).abs() > 0.5;
                 (p.width, p.height) = match PAPERS.get(d.selected(0)) {
-                    Some(x) if !typed => (x.1 as f32 / 20., x.2 as f32 / 20.),
+                    Some(x) if !typed && paper(before.width, before.height) != Some(d.selected(0) as u8) => (x.1 as f32 / 20., x.2 as f32 / 20.),
                     _ => (w, h),
                 };
                 let landscape = d.selected(3) == 1;
                 if (p.width > p.height) != landscape {
                     (p.width, p.height) = (p.height, p.width);
                 }
-                for (k, (i, what)) in [(4, "Margen superior"), (7, "Margen derecho"), (5, "Margen inferior"), (6, "Margen izquierdo")].into_iter().enumerate() {
-                    p.margin[k] = num(i, what)? * CM;
+                for (k, i) in [4, 7, 5, 6].into_iter().enumerate() {
+                    p.margin[k] = size(i)?;
                 }
-                p.header_dist = num(8, "Encabezado")? * CM;
-                p.footer_dist = num(9, "Pie")? * CM;
+                p.header_dist = size(8)?;
+                p.footer_dist = size(9)?;
                 p.page_num_format = NUMBER_FORMATS[d.selected(10).min(NUMBER_FORMATS.len() - 1)].1.to_string();
                 p.page_num_start = match d.text(11).trim() {
                     "" => None,

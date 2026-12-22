@@ -1,6 +1,6 @@
 //! Pages turned in the middle of a document, columns of any width, note numbering, whole
 //! documents inserted, and every shape there is.
-use super::dialog::{Dialog, Listing, Target, Value};
+use super::dialog::{length, Dialog, Listing, Target, Value};
 use super::*;
 use crate::ui::impress::SHAPE_LIBRARY as LIBRARY;
 use document::compare::Task;
@@ -40,7 +40,7 @@ impl App {
                 Dialog::new(
                     "Columnas",
                     Target::Columns(c.widths, widths.clone()),
-                    vec![("Columnas", text(c.count.to_string())), ("Separación (cm)", text(cm(c.gap))), ("Anchos (cm), separados por ; (vacío: iguales)", text(widths)), ("Línea entre columnas", Value::Check(c.line))],
+                    vec![("Columnas", text(c.count.to_string())), ("Separación (cm)", length(c.gap)), ("Anchos (cm), separados por ; (vacío: iguales)", text(widths)), ("Línea entre columnas", Value::Check(c.line))],
                     tab,
                 )
             }
@@ -104,12 +104,12 @@ impl App {
         match &d.para {
             Target::Columns(old, shown) => {
                 let count = whole(0, MAX_SECTION_COLUMNS as u32).ok_or_else(|| trf!("Las columnas van de 1 a {}", MAX_SECTION_COLUMNS))? as usize;
-                let gap = number(&d.text(1)).filter(|g| (0. ..=50.).contains(g)).ok_or_else(|| crate::lang::tr("La separación va de 0 a 50 cm").to_string())? * CM;
+                let gap = d.length(1, 0. ..=50. * CM)?;
                 let widths = if d.text(2) == *shown && old.len() == count {
                     old.clone()
                 } else {
                     let t = d.text(2);
-                    let v: Option<Vec<f32>> = t.split(';').filter(|x| !x.trim().is_empty()).map(|x| number(x).map(|w| w * CM)).collect();
+                    let v: Option<Vec<f32>> = t.split(';').filter(|x| !x.trim().is_empty()).map(|x| measures::read(x).filter(|w| (0. ..=100. * CM).contains(w))).collect();
                     let v = v.ok_or_else(|| crate::lang::tr("Escribe los anchos así: 5; 8,5").to_string())?;
                     // The last one takes what is left, so it may be missing.
                     if !v.is_empty() && v.len() + 1 < count {

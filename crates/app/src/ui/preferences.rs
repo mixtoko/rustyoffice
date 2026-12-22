@@ -20,7 +20,7 @@ pub(super) struct Pref {
     lang: String,
     /// Installed dictionaries, as `es-ES`.
     langs: Vec<String>,
-    inches: bool,
+    units: settings::Units,
     font: String,
     size: f32,
     check: bool,
@@ -57,6 +57,14 @@ fn size_text(t: f32) -> String {
     format!("{t}").replace('.', ",")
 }
 
+fn unit_text(u: settings::Units) -> &'static str {
+    match u {
+        settings::Units::Cm => "Centímetros",
+        settings::Units::Mm => "Milímetros",
+        settings::Units::Inches => "Pulgadas",
+        settings::Units::Points => "Puntos (pt)",
+    }
+}
 impl App {
     pub(super) fn open_preferences(&mut self) {
         // Another window of the suite may have changed them.
@@ -81,7 +89,7 @@ impl App {
             libre_keys: a.value(keys::KEY) == Some("libreoffice"),
             lang,
             langs,
-            inches: a.units() == settings::Units::Inches,
+            units: a.units(),
             font: a.font(),
             size: a.size(),
             check,
@@ -110,6 +118,7 @@ impl App {
                 let (kind, text) = if o == Op::FontMenu { (picker::Kind::Font, p.font.clone()) } else { (picker::Kind::Size, size_text(p.size)) };
                 return self.open_picker(kind, picker::Target::Preference, c, &text);
             }
+            Op::MenuUnits => settings::Units::ALL.iter().enumerate().map(|(i, u)| op(mark(*u == p.units, crate::lang::tr(unit_text(*u)).to_string()), "", Action::Common(Op::PrefUnits(i as u8)))).collect(),
             Op::MenuRegional => std::iter::once(None)
                 .chain(Regional::ALL.map(Some))
                 .enumerate()
@@ -137,7 +146,7 @@ impl App {
             Op::PrefsTheme(t) => p.theme = t.min(2),
             Op::PrefsContrast => p.contrast = !p.contrast,
             Op::PrefsKeys => p.libre_keys = !p.libre_keys,
-            Op::PrefInches(s) => p.inches = s,
+            Op::PrefUnits(i) => p.units = settings::Units::ALL[i as usize % 4],
             Op::Minutes(i) => p.minutes = MINUTES.get(i as usize).copied().unwrap_or(p.minutes),
             Op::Lang(i) => p.lang = p.langs.get(i as usize).cloned().unwrap_or_default(),
             Op::Regional(i) => p.regional = (i as usize).checked_sub(1).and_then(|i| Regional::ALL.get(i).copied()),
@@ -169,7 +178,7 @@ impl App {
             a.set("recuperacion_minutos", p.minutes.to_string());
             a.set("guardar_automaticamente", if p.auto { "si" } else { "no" });
             a.set("idioma", &p.lang);
-            a.set("unidades", if p.inches { "pulgadas" } else { "cm" });
+            a.set("unidades", p.units.key());
             a.set("fuente", &p.font);
             a.set("tam", p.size.to_string());
             match p.regional {
@@ -191,7 +200,14 @@ impl App {
                 a.remove(keys::KEY);
             }
         });
+        let name = settings::user_name();
+        for t in &mut self.tabs {
+            if let View::Word(v) = &mut t.view {
+                v.sign_as(&name);
+            }
+        }
         impress::units::forget();
+        measures::forget();
         self.libre_keys.set(Some(p.libre_keys));
         super::tools::contrast::set(p.contrast);
         // The interface speaks the new language from the next frame (RUSTYOFFICE_LANG still wins).
@@ -244,8 +260,8 @@ impl App {
 
     pub(super) fn paint_preferences(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(Dialog::Preferences(p)) = &self.common.dialog else { return };
-        let (name, minutes, auto, theme, lang, inches, font, size, check, autoc, regional) =
-            (p.name.clone(), p.minutes, p.auto, p.theme, p.lang.clone(), p.inches, p.font.clone(), p.size, p.check, p.autocorrect, p.regional);
+        let (name, minutes, auto, theme, lang, units, font, size, check, autoc, regional) =
+            (p.name.clone(), p.minutes, p.auto, p.theme, p.lang.clone(), p.units, p.font.clone(), p.size, p.check, p.autocorrect, p.regional);
         let (contrast, libre_keys) = (p.contrast, p.libre_keys);
         const ROW_H: f32 = 36.;
         let ui_lang = p.ui_lang;
@@ -283,8 +299,7 @@ impl App {
         self.dialog_check(o, "Autocorrección al escribir", xc, row(7.), autoc, Action::Common(Op::PrefsAutocorrect), t);
         // Units and new documents.
         tag(self, o, "Unidades", 8.);
-        let w1 = self.radio(o, "Centímetros", xc, row(8.), !inches, Action::Common(Op::PrefInches(false)), t);
-        self.radio(o, "Pulgadas", xc + w1 + 8., row(8.), inches, Action::Common(Op::PrefInches(true)), t);
+        self.dropdown(o, unit_text(units), xc, row(8.), 190., Action::Common(Op::MenuUnits), t);
         tag(self, o, "Letra de los nuevos", 9.);
         self.dropdown(o, &font, xc, row(9.), 190., Action::Common(Op::FontMenu), t);
         self.dropdown(o, &size_text(size), xc + 198., row(9.), 70., Action::Common(Op::MenuSize), t);
@@ -339,9 +354,10 @@ mod tests {
         b.action(Action::Common(Op::Minutes(3)));
         b.action(Action::Common(Op::PrefAuto));
         b.action(Action::Common(Op::PrefsTheme(1)));
-        b.action(Action::Common(Op::PrefInches(true)));
+        b.action(Action::Common(Op::MenuUnits));
+        b.action(Action::Common(Op::PrefUnits(2)));
         let Some(Dialog::Preferences(p)) = &b.app.common.dialog else { panic!() };
-        assert_eq!((p.name.text.as_str(), p.minutes, p.auto, p.theme, p.inches), ("Ana", 5, true, 1, true));
+        assert_eq!((p.name.text.as_str(), p.minutes, p.auto, p.theme, p.units), ("Ana", 5, true, 1, settings::Units::Inches));
         // Esc cancels without touching anything.
         b.key(Key::Esc, false);
         assert!(b.app.common.dialog.is_none() && !b.app.dark);

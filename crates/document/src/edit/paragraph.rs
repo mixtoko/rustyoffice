@@ -199,7 +199,7 @@ impl Editor {
     /// not wanted. The ones that stay are not rewritten.
     pub(super) fn change_tabs(&mut self, q: &mut Elem, tabs: &[TabStop], now: &[TabStop]) {
         let mut tabs: Vec<TabStop> = tabs.iter().copied().filter(|t| (-1500. ..=1500.).contains(&t.pos)).collect();
-        tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+        tabs.light_sort_by(|a, b| a.pos.total_cmp(&b.pos));
         tabs.dedup_by(|a, b| (a.pos - b.pos).abs() < 0.5);
         tabs.truncate(64);
         let old = q.child("tabs").cloned();
@@ -251,7 +251,7 @@ impl Editor {
         if v.is_empty() {
             return;
         }
-        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.light_sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut t = self.e("tabs", &[]);
         t.children = v.into_iter().map(|x| Child::E(x.1)).collect();
         insert(q, t, PPR_ORDER);
@@ -277,7 +277,14 @@ impl Editor {
     }
     /// Column break at the cursor.
     pub fn column_break(&mut self, sel: Selection) -> R<Selection> {
-        self.write(sel, "\u{b}", &[])
+        if !self.in_body(sel.1.p) || self.in_table(sel.0.p) || self.in_table(sel.1.p) || self.typing_form(sel.1, true).is_some() {
+            return self.write(sel, "\u{b}", &[]);
+        }
+        // It opens a paragraph: at the end of one, its mark would be an empty line on the next column.
+        self.as_one(|e| {
+            let s = if e.normalized(sel).0.i > 0 { e.split(sel)? } else { sel };
+            e.write(s, "\u{b}", &[])
+        })
     }
     /// Splits the document into a new section that starts on another page, with the same settings as the current one.
     pub fn section_break(&mut self, sel: Selection) -> R<Selection> {

@@ -4,6 +4,30 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### RustyImpress and RustyDraw
+- Comments carry the local time, as in PowerPoint.
+- Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
+- Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
+- Slides copied from another window can be pasted with the design of the presentation (Ctrl+Shift+V).
+- Text that does not fit its placeholder gets smaller in new presentations, new charts follow the colours of the theme, and typing on the Data page of a chart goes to its cells.
+- ODP, ODG and PPT files keep the language of their text when they are opened and saved, and new text is marked with that of the program.
+- The date and the footer of new presentations have the right font in LibreOffice.
+- Shapes copied in RustyImpress or RustyDraw paste into RustyWriter as shapes, with their text, instead of as a picture (tables, charts and media still go as a picture).
+- The shapes of a group can be animated on their own: enter the group (F3) and choose the effect.
+- With a list dropped down from the toolbar, a click on another button works at once instead of only closing the list.
+- Arrange greys out what needs a shape chosen, or a group.
+- Printed notes have the number of their slide, not that of the sheet.
+- Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
+
+### In every app
+- Without a window (`--screenshot`, `--convert`…) nothing outside the program is touched: no file dialogs, downloads, printing, mail or other programs.
+- SmartArt is drawn in RustyWriter and RustyCalc as in RustyImpress, also when the file does not carry its drawing, and is saved in ODT, ODP and ODS as shapes; groups of shapes are drawn in RustyCalc.
+- Closer to Office and LibreOffice when opening: lighter and darker faces of 3D-looking shapes, smooth lines and labels of charts, brackets of formulas in old documents, page borders, inline shapes and raised pictures of DOC, and conditional formats of XLS and ODS.
+- Large CSV files open in a third less time, and slides with many big shapes over each other are painted five times faster.
+- The program is 3 MB smaller and its windows take less memory.
+- The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
+- Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
+
 ### RustyCalc
 - Equal rows, one after another, keep their cells once: an ODS that repeats a row a million times (a column filled down to
   the end) takes a twentieth of the memory and opens ten times faster, and is saved as short as it was.
@@ -16,11 +40,48 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Slicer settings (Data > Slicer Settings, or a double click): title, columns, button height, order, values without data and 14 styles.
 - Filter buttons no longer cover the titles of their columns, undo also takes back the column that widened by itself, and
   both axes of scatter and bubble charts write their numbers with the format of the cells.
+- Subtotals sort the table first when it needs it, replace the ones there are, can be taken out, and look like their data;
+  any number of filtered rows can be deleted at once, and the columns of a pivot table fit their totals.
+- The print and PDF dialogs fit a sheet to the width of a page or to one page, and turning the paper shares the cells out again.
+- Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
+  columns at once and never writes over something.
+### RustyWriter
+- Pictures, tables and charts put in a table cell fit in it, and the page numbers of an index end where the text of its section does.
+- F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
+- The header and footer dialogs have three zones of several lines, with fields, keep the letters there were and can reach
+  every section of the document.
+- Indexes and references write page numbers as their section does (i, ii, iii…).
+- Text pasted from a web page keeps merged cells, paragraphs inside cells and line breaks.
+- An index takes the place of the empty paragraph it is asked for in.
+- After a page break at the end of a paragraph, the cursor is shown on the page where typing goes.
+- The handles of a selected object are no longer drawn over dialogs.
+- A document that was just opened has its cursor at the start: menus such as File > Page Setup were empty until the text was clicked.
+- Page Down no longer gets stuck on a page with little text, such as a cover.
+- Typing in the last paragraph of a section takes as little as anywhere else (about ten times less in a document of 15 pages).
+- Tracked changes and comments carry the name set in Preferences, and the local time.
+- A citation is set apart from the word before it, and a bibliography under a heading has no second title.
+- The second citation of the same source in a paragraph no longer stays as «?».
+- A column break leaves what follows in another paragraph, so a heading after it does not take the text before it too.
+- Pictures, tables and charts are inserted as wide as their column at most, and never taller than the page.
+- Accepting the page format without changes no longer modifies the document.
 
 ### RustyDraw
 - PDF import: JPEG 2000 pictures, also as soft masks.
 - Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
   with the real size of every page instead of the largest one for all.
+## [0.4.3-alpha] - 2026-12-22
+
+### Fixed
+- **Data loss in CSV and TSV files.** Inserting or deleting rows or columns, undoing it and doing it again emptied the sheet, and
+  saving then left an empty file. 0.4.0, 0.4.1 and 0.4.2 have this problem: please update.
+
+## [0.4.2-alpha] - 2026-12-22
+
+### Fixed
+- LibreOffice could not open an ODS file with shapes (rectangles, arrows, text boxes…) saved by RustyCalc, also when the file was
+  its own. Opening such a file in this version and saving it again repairs it. 0.3.0, 0.4.0 and 0.4.1 have this problem.
+- In RustyWriter the ruler covered what the buttons of the toolbar say when the mouse is over them; the same help in panels and
+  in the list of recent files was drawn behind them.
 
 ## [0.4.1-alpha] - 2026-12-22
 
@@ -426,6 +487,8 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.4.3-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.3-alpha
+[0.4.2-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.2-alpha
 [0.4.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.1-alpha
 [0.4.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.0-alpha
 [0.3.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.3.0-alpha

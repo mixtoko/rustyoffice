@@ -254,6 +254,15 @@ impl Editor {
         Ok(name)
     }
 
+    /// How the number of each page is written, in order from the first one: `i`, `ii`, `1`… The
+    /// pages that indexes and references are given count from 1. Without this, they are written
+    /// as they are.
+    pub fn lend_page_labels(&mut self, v: Vec<String>) {
+        self.page_labels = v;
+    }
+    pub(super) fn page_label(&self, n: usize) -> String {
+        n.checked_sub(1).and_then(|i| self.page_labels.get(i)).cloned().unwrap_or_else(|| n.to_string())
+    }
     /// Cross-reference at the cursor; `link` makes it lead to its target.
     pub fn insert_cross_reference(&mut self, sel: Selection, t: &RefTarget, show: RefShow, link: bool, page: &dyn Fn(u32) -> Option<usize>) -> R<Selection> {
         let (a, b) = self.target_span(t, show)?;
@@ -349,7 +358,7 @@ impl Editor {
         let Some(z) = known.get(&name.to_lowercase()).filter(|z| !name.starts_with("_Ref") || z.note.is_some() || !z.text.trim().is_empty()) else { return Some(None) };
         let text = |s: &str| Some(s.chars().take(MAX_TEXT).collect::<String>()).filter(|s| !s.trim().is_empty());
         Some(match kind.as_str() {
-            "PAGEREF" => page(z.p).map(|n| n.to_string()),
+            "PAGEREF" => page(z.p).map(|n| self.page_label(n)),
             "NOTEREF" => z.note.as_ref().and_then(|(f, id)| self.doc.notes.iter().position(|n| n.final_ == *f && n.id == *id)).map(|i| self.mark_on_page(i, page)),
             _ if has("\\w") => self.full_number(z.p),
             _ if has("\\r") || has("\\n") => self.paragraph(z.p).and_then(item_number),
@@ -495,8 +504,9 @@ impl Editor {
         *changed += n;
         let mut pending = values;
         set_results(self, &mut x, &mut |i| {
-            let k = pending.iter().position(|v| v.0.trim() == i.trim() && v.1.is_some())?;
-            pending[k].1.take()
+            // In order: the same field may be there twice, and only one of them be out of date.
+            let k = pending.iter().position(|v| v.0.trim() == i.trim())?;
+            pending.remove(k).1
         });
         self.set_paragraph(pp, k, x);
         Ok(())

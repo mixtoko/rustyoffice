@@ -1,5 +1,6 @@
-//! Layout and structure in RustyWriter: the styles panel (F11), the navigator (Ctrl+F5),
+//! Layout and structure in RustyWriter: the styles panel (F11), the navigator (F5),
 //! floating objects and shapes, and the small dialogs they need.
+use super::measures::{show as cm, CM};
 use super::*;
 use crate::word_view::ObjectView;
 use document::edit::{Editor, Selection};
@@ -82,6 +83,8 @@ pub(super) enum Am {
     GoTo(u32),
     Collapse(u8),
     Chapter(bool),
+    /// Its level: one up with `true`.
+    ChapterLevel(bool),
     // Objects.
     WrapMenu,
     Wrap(u8),
@@ -235,7 +238,7 @@ impl App {
             _ => None,
         }
     }
-    fn is_word_layout(&self) -> bool {
+    pub(super) fn is_word_layout(&self) -> bool {
         matches!(self.view(), Some(View::Word(v)) if v.slides.is_none())
     }
     fn layout_tab(&self) -> u64 {
@@ -284,7 +287,6 @@ impl App {
                 self.paint_styles(o, c, t);
             }
         }
-        self.paint_layout_dialog(o, aw, ah, t);
     }
     /// Header of a side panel, with its close button.
     fn panel_header(&mut self, o: &mut Vec<Command>, c: Rect, title: &str, close: Am, t: &Theme) {
@@ -308,7 +310,7 @@ impl App {
                 let c = self.areas.iter().find(|z| z.1 == Action::WriterLayout(Am::ViewMenu)).map(|z| z.0).unwrap_or([self.menu_pos.0, self.menu_pos.1, 0., 0.]);
                 self.menu_pos = (c[0], c[1] + c[3] + 1.);
                 let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
-                let mut v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "Ctrl+F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
+                let mut v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
                 v.extend(self.view_tools());
                 v.push(rule());
                 v.extend(self.view_options());
@@ -321,7 +323,7 @@ impl App {
             Am::Ruler(vertical) => self.ruler_press(vertical),
             Am::RulerTab => self.writer_layout.ruler.next_kind(),
             Am::Apply(_) | Am::Modify(_) | Am::Backspace(_) | Am::NewStyle | Am::Others => self.styles_cmd(a),
-            Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) => self.nav_cmd(a),
+            Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) | Am::ChapterLevel(_) => self.nav_cmd(a),
             Am::Focus(_) | Am::Change(..) | Am::Row(..) | Am::Pick(_) | Am::Color(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
             Am::TableBefore(_) | Am::Merge | Am::Divide | Am::CellsMenu | Am::Cells(..) | Am::Sort | Am::TableToText | Am::TextToTable => self.layout_table_cmd(a),
             Am::Columns(_) | Am::PageColorMenu | Am::PageColor(_) | Am::ColumnLine | Am::EvenOdd | Am::PageXOfY | Am::PageFormat | Am::PageBorders | Am::Watermark => self.layout_page_cmd(a),
@@ -360,7 +362,6 @@ impl App {
         }
         match k {
             Key::F11 if !m.shift => self.toggle_styles(),
-            Key::F5 if m.ctrl => self.toggle_nav(),
             Key::F7 if m.ctrl => self.typography_order(Am::Thesaurus),
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
             Key::Esc if self.writer_layout.ruler.dragging() => self.ruler_cancel(),
@@ -464,13 +465,6 @@ impl App {
     }
 }
 
-/// Points in a centimetre, for the dialogs.
-const CM: f32 = 72. / 2.54;
-fn cm(v: f32) -> String {
-    let s = format!("{:.2}", v / CM);
-    let s = s.trim_end_matches('0').trim_end_matches(['.', ',']);
-    s.replace('.', ",")
-}
 fn number(s: &str) -> Option<f32> {
     s.trim().replace(',', ".").parse::<f32>().ok().filter(|v| v.is_finite())
 }

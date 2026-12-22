@@ -1,7 +1,8 @@
 //! Paragraphs of the texts of shapes: line spacing, space before and after, indents, bullets and
 //! numbers to choose, superscript and subscript.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
-use super::objects::{cm, from_cm, obj, trim, OpO};
+use super::super::measures;
+use super::objects::{cm, obj, trim, OpO};
 use super::*;
 use presentation::edit::{NUMBERS, SIGNS};
 use presentation::{ParaInfo, Spacing};
@@ -131,7 +132,7 @@ impl Content for Paragraph {
             }
             Act::Choose(FIRST, k) => {
                 if self.first == 0 && k > 0 {
-                    d.set(FIRST_VALUE, "0,63");
+                    d.set(FIRST_VALUE, &cm(0.63 * measures::CM));
                 }
                 self.first = k as usize;
             }
@@ -142,6 +143,7 @@ impl Content for Paragraph {
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let changed = |id: u8| !self.was.iter().any(|w| w.0 == id && w.1 == d.text(id).trim());
         let value = |id: u8, max: f64| number(d.text(id)).filter(|v| (0.0..=max).contains(v)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(id).trim(), 0, trim(max as f32)));
+        let length = |id: u8| measures::between(d.text(id), 0. ..=100. * measures::CM);
         let mut v = vec![];
         // The list first: it sets indents of its own, which the ones written here change.
         if self.list != self.before.2 || self.list > SIGNS.len() && changed(START) {
@@ -165,9 +167,9 @@ impl Content for Paragraph {
         if line.is_some() || before.is_some() || after.is_some() {
             v.push(ParaFormat::Spacing { line, before, after });
         }
-        let left = if changed(LEFT) { Some(from_cm(value(LEFT, 100.)?)) } else { None };
+        let left = if changed(LEFT) { Some(length(LEFT)?) } else { None };
         let first = if self.first != self.before.1 || self.first > 0 && changed(FIRST_VALUE) {
-            let x = from_cm(value(FIRST_VALUE, 100.)?);
+            let x = length(FIRST_VALUE)?;
             Some([0., x, -x][self.first % 3])
         } else {
             None

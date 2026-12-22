@@ -3,9 +3,11 @@
 //!
 //! Opening a template (`.dotx`, `.xltx`, `.potx`, `.ott`, `.ots`, `.otp`…) creates a new untitled
 //! document based on it: saving never overwrites it.
+use ooxml::light_sort::LightSort as _;
 use crate::settings::Settings;
 use ooxml::tree::escape as xml_escape;
 use ooxml::Package;
+use presentation::designs::DESIGNS;
 use std::path::{Path, PathBuf};
 
 /// Anything larger than this is not a template.
@@ -55,15 +57,18 @@ pub enum Sketch {
     Quote,
     Expenses,
     Timetable,
-    Light,
-    Dark,
+    /// One of the designs of `presentation::designs`.
+    Slides(u8),
 }
 pub struct Builtin {
     pub name: &'static str,
     pub kind: Kind,
     pub sketch: Sketch,
 }
-pub const BUILTIN: [Builtin; 10] = [
+const fn design(k: usize) -> Builtin {
+    Builtin { name: DESIGNS[k].name, kind: Kind::Impress, sketch: Sketch::Slides(k as u8) }
+}
+pub const BUILTIN: [Builtin; 8 + DESIGNS.len()] = [
     Builtin { name: "Carta formal", kind: Kind::Writer, sketch: Sketch::Letter },
     Builtin { name: "Currículum", kind: Kind::Writer, sketch: Sketch::Curriculum },
     Builtin { name: "Informe", kind: Kind::Writer, sketch: Sketch::Report },
@@ -72,8 +77,14 @@ pub const BUILTIN: [Builtin; 10] = [
     Builtin { name: "Presupuesto", kind: Kind::Calc, sketch: Sketch::Quote },
     Builtin { name: "Gastos mensuales", kind: Kind::Calc, sketch: Sketch::Expenses },
     Builtin { name: "Horario semanal", kind: Kind::Calc, sketch: Sketch::Timetable },
-    Builtin { name: "Presentación clara", kind: Kind::Impress, sketch: Sketch::Light },
-    Builtin { name: "Presentación oscura", kind: Kind::Impress, sketch: Sketch::Dark },
+    design(0),
+    design(1),
+    design(2),
+    design(3),
+    design(4),
+    design(5),
+    design(6),
+    design(7),
 ];
 
 /// The document of a built-in template, with the font and the name from the preferences.
@@ -88,8 +99,7 @@ pub fn builtin(b: Sketch, a: &Settings) -> Vec<u8> {
         Sketch::Quote => xlsx("Presupuesto", &invoice(&n, true), &f, t),
         Sketch::Expenses => xlsx("Gastos", &expenses(), &f, t),
         Sketch::Timetable => xlsx("Horario", &timetable(), &f, t),
-        Sketch::Light => pptx(false, &f, &n),
-        Sketch::Dark => pptx(true, &f, &n),
+        Sketch::Slides(k) => slides(k as usize, &f, &n),
     };
     q.write().unwrap_or_default()
 }
@@ -162,7 +172,7 @@ pub fn list_in(d: &Path) -> Vec<Own> {
             (!name.starts_with('.')).then_some(Own { path, name, kind })
         })
         .collect();
-    v.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    v.light_sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     v.truncate(200);
     v
 }
@@ -446,7 +456,7 @@ impl Sheet {
     }
     fn xml(&self) -> String {
         let mut c: Vec<&(u32, u32, V, u32)> = self.cells.iter().collect();
-        c.sort_by_key(|x| (x.0, x.1));
+        c.light_sort_by_key(|x| (x.0, x.1));
         let mut s = String::from("<sheetData>");
         let mut row = None;
         for (f, k, v, e) in c {
@@ -700,86 +710,18 @@ fn timetable() -> Sheet {
 
 // ---------- RustyImpress ----------
 
-const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
-const PP: &str = "http://schemas.openxmlformats.org/presentationml/2006/main";
-
-fn pptx(dark: bool, font: &str, name: &str) -> Package {
-    let t = "application/vnd.openxmlformats-officedocument";
-    let f = xml_escape(font);
-    let ns = format!("xmlns:a=\"{A}\" xmlns:r=\"{R}\" xmlns:p=\"{PP}\"");
-    let group = "<p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>";
-    let ph = |id: u32, name: &str, kind: &str, bbox: Option<(u64, u64, u64, u64)>, body: &str, lst: &str, anchor: &str| {
-        let xfrm = bbox.map_or(String::new(), |(x, y, w, h)| format!("<a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>"));
-        let anchor = if anchor.is_empty() { String::new() } else { format!(" anchor=\"{anchor}\"") };
-        format!("<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{name}\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph {kind}/></p:nvPr></p:nvSpPr><p:spPr>{xfrm}</p:spPr><p:txBody><a:bodyPr{anchor}/><a:lstStyle>{lst}</a:lstStyle>{body}</p:txBody></p:sp>")
-    };
-    let lang = ooxml::text_language();
-    let text = |s: &str| format!("<a:p><a:r><a:rPr lang=\"{lang}\" dirty=\"0\"/><a:t>{}</a:t></a:r></a:p>", xml_escape(s));
-    let (background, accent, mapping) = if dark {
-        ("1E2430", "4FA3E0", "bg1=\"dk1\" tx1=\"lt1\" bg2=\"dk2\" tx2=\"lt2\"")
-    } else {
-        ("FFFFFF", "1F6FD4", "bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\"")
-    };
-    let bar = format!("<p:sp><p:nvSpPr><p:cNvPr id=\"10\" name=\"Franja\"/><p:cNvSpPr/><p:nvPr userDrawn=\"1\"/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"0\" y=\"6705600\"/><a:ext cx=\"12192000\" cy=\"152400\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val=\"{accent}\"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>");
-    let master_xml = format!(
-        "{X}<p:sldMaster {ns}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"{background}\"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>{group}{}{}{bar}</p:spTree></p:cSld><p:clrMap {mapping} accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:sldLayoutIdLst><p:sldLayoutId id=\"2147483649\" r:id=\"rId1\"/><p:sldLayoutId id=\"2147483650\" r:id=\"rId2\"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr algn=\"l\"><a:spcBef><a:spcPct val=\"0\"/></a:spcBef><a:buNone/><a:defRPr sz=\"4000\" b=\"1\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mj-lt\"/></a:defRPr></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr marL=\"228600\" indent=\"-228600\" algn=\"l\"><a:spcBef><a:spcPts val=\"1000\"/></a:spcBef><a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/><a:defRPr sz=\"2400\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/></a:defRPr></a:lvl1pPr><a:lvl2pPr marL=\"685800\" indent=\"-228600\" algn=\"l\"><a:spcBef><a:spcPts val=\"500\"/></a:spcBef><a:buFont typeface=\"Arial\"/><a:buChar char=\"–\"/><a:defRPr sz=\"2000\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/></a:defRPr></a:lvl2pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr sz=\"1800\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill></a:defRPr></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>",
-        ph(2, "Título", "type=\"title\"", Some((838200, 365125, 10515600, 1325563)), &text("Haz clic para escribir el título"), "", "ctr"),
-        ph(3, "Texto", "type=\"body\" idx=\"1\"", Some((838200, 1825625, 10515600, 4351338)), &text("Haz clic para escribir el texto"), "", ""),
-    );
-    let centered = |sz: u32, b: bool| format!("<a:lvl1pPr marL=\"0\" indent=\"0\" algn=\"ctr\"><a:buNone/><a:defRPr sz=\"{sz}\"{}/></a:lvl1pPr>", if b { " b=\"1\"" } else { "" });
-    let title_slide = |title: &str, sub: &str| {
-        [
-            ph(2, "Título", "type=\"ctrTitle\"", Some((1524000, 1600200, 9144000, 1905000)), &text(title), &centered(5400, true), "b"),
-            ph(3, "Subtítulo", "type=\"subTitle\" idx=\"1\"", Some((1524000, 3657600, 9144000, 1295400)), &text(sub), &centered(2400, false), "t"),
-        ]
-        .concat()
-    };
-    let layout = |kind: &str, name: &str, shapes: &str| format!("{X}<p:sldLayout {ns} type=\"{kind}\" preserve=\"1\"><p:cSld name=\"{name}\"><p:spTree>{group}{shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>");
-    let d1 = layout("title", "Diapositiva de título", &title_slide("Haz clic para escribir el título", "Haz clic para escribir el subtítulo"));
-    let d2 = layout("obj", "Título y contenido", &[ph(2, "Título", "type=\"title\"", None, &text("Haz clic para escribir el título"), "", ""), ph(3, "Contenido", "idx=\"1\"", None, &text("Haz clic para escribir el texto"), "", "")].concat());
-    let slide = format!("{X}<p:sld {ns}><p:cSld><p:spTree>{group}{}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>", title_slide("Título de la presentación", &format!("{name} · {}", long_date())));
-    let color = |n: &str, v: &str| format!("<a:{n}><a:srgbClr val=\"{v}\"/></a:{n}>");
-    let colors = [
-        color("dk1", "000000"),
-        color("lt1", "FFFFFF"),
-        color("dk2", "1F3864"),
-        color("lt2", "E7E6E6"),
-        color("accent1", accent),
-        color("accent2", "ED7D31"),
-        color("accent3", "A5A5A5"),
-        color("accent4", "FFC000"),
-        color("accent5", "5B9BD5"),
-        color("accent6", "70AD47"),
-        color("hlink", "0563C1"),
-        color("folHlink", "954F72"),
-    ]
-    .concat();
-    let fill = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
-    let line = |w: u32| format!("<a:ln w=\"{w}\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:ln>");
-    let theme = format!(
-        "{X}<a:theme xmlns:a=\"{A}\" name=\"Oficina\"><a:themeElements><a:clrScheme name=\"Oficina\">{colors}</a:clrScheme><a:fontScheme name=\"Oficina\"><a:majorFont><a:latin typeface=\"{f}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"{f}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Oficina\"><a:fillStyleLst>{fill}{fill}{fill}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{fill}{fill}{fill}</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>",
-        line(6350),
-        line(12700),
-        line(19050)
-    );
-    let rel = |id: u32, kind: &str, target: &str| format!("<Relationship Id=\"rId{id}\" Type=\"{R}/{kind}\" Target=\"{target}\"/>");
-    let rels = |v: &[String]| format!("{X}<Relationships xmlns=\"{P}/relationships\">{}</Relationships>", v.concat());
-    let pml = format!("{t}.presentationml");
-    Package::new(&[
-        ("[Content_Types].xml", &format!("{X}<Types xmlns=\"{P}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/ppt/presentation.xml\" ContentType=\"{pml}.presentation.main+xml\"/><Override PartName=\"/ppt/slideMasters/slideMaster1.xml\" ContentType=\"{pml}.slideMaster+xml\"/><Override PartName=\"/ppt/slideLayouts/slideLayout1.xml\" ContentType=\"{pml}.slideLayout+xml\"/><Override PartName=\"/ppt/slideLayouts/slideLayout2.xml\" ContentType=\"{pml}.slideLayout+xml\"/><Override PartName=\"/ppt/slides/slide1.xml\" ContentType=\"{pml}.slide+xml\"/><Override PartName=\"/ppt/theme/theme1.xml\" ContentType=\"{t}.theme+xml\"/></Types>")),
-        ("_rels/.rels", &rels(&[rel(1, "officeDocument", "ppt/presentation.xml")])),
-        ("ppt/presentation.xml", &ooxml::in_text_language(format!("{X}<p:presentation {ns} saveSubsetFonts=\"1\"><p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"rId1\"/></p:sldMasterIdLst><p:sldIdLst><p:sldId id=\"256\" r:id=\"rId2\"/></p:sldIdLst><p:sldSz cx=\"12192000\" cy=\"6858000\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle><a:lvl1pPr><a:defRPr lang=\"es-ES\"/></a:lvl1pPr></p:defaultTextStyle></p:presentation>"))),
-        ("ppt/_rels/presentation.xml.rels", &rels(&[rel(1, "slideMaster", "slideMasters/slideMaster1.xml"), rel(2, "slide", "slides/slide1.xml"), rel(3, "theme", "theme/theme1.xml")])),
-        ("ppt/slideMasters/slideMaster1.xml", &master_xml),
-        ("ppt/slideMasters/_rels/slideMaster1.xml.rels", &rels(&[rel(1, "slideLayout", "../slideLayouts/slideLayout1.xml"), rel(2, "slideLayout", "../slideLayouts/slideLayout2.xml"), rel(3, "theme", "../theme/theme1.xml")])),
-        ("ppt/slideLayouts/slideLayout1.xml", &d1),
-        ("ppt/slideLayouts/_rels/slideLayout1.xml.rels", &rels(&[rel(1, "slideMaster", "../slideMasters/slideMaster1.xml")])),
-        ("ppt/slideLayouts/slideLayout2.xml", &d2),
-        ("ppt/slideLayouts/_rels/slideLayout2.xml.rels", &rels(&[rel(1, "slideMaster", "../slideMasters/slideMaster1.xml")])),
-        ("ppt/slides/slide1.xml", &slide),
-        ("ppt/slides/_rels/slide1.xml.rels", &rels(&[rel(1, "slideLayout", "../slideLayouts/slideLayout1.xml")])),
-        ("ppt/theme/theme1.xml", &theme),
-    ])
+/// A design with its cover ready: the title to be written, and who and when.
+fn slides(k: usize, font: &str, name: &str) -> Package {
+    const COVER: &str = "ppt/slides/slide1.xml";
+    let mut q = presentation::designs::designed(k, font);
+    if let Some(mut s) = q.part(COVER).ok().and_then(|b| String::from_utf8(b).ok()) {
+        if let Some(at) = s.rfind("<a:endParaRPr") {
+            let who = if name.trim().is_empty() { long_date() } else { format!("{name} · {}", long_date()) };
+            s.insert_str(at, &format!("<a:r><a:rPr lang=\"{}\"/><a:t>{}</a:t></a:r>", ooxml::text_language(), xml_escape(&who)));
+            q.set(COVER, s.into_bytes());
+        }
+    }
+    q
 }
 
 #[cfg(test)]
@@ -865,7 +807,7 @@ mod tests {
     #[test]
     fn impress_ones_render() {
         let a = settings();
-        for b in [Sketch::Light, Sketch::Dark] {
+        for b in (0..DESIGNS.len() as u8).map(Sketch::Slides) {
             let p = temporal("p.pptx", &builtin(b, &a));
             let mut f = render::Fonts::default();
             let r = presentation::open(&p, &mut f, &mut |_| {});
@@ -891,7 +833,7 @@ mod tests {
         let (pl, ext) = to_template(builtin(Sketch::Expenses, &a), "xlsx").unwrap();
         assert_eq!(ext, "xltx");
         assert_eq!(to_document(pl, "xltx").unwrap().1, "xlsx");
-        assert_eq!(to_template(builtin(Sketch::Light, &a), "pptx").unwrap().1, "potx");
+        assert_eq!(to_template(builtin(Sketch::Slides(0), &a), "pptx").unwrap().1, "potx");
         assert!(to_template(b"x".to_vec(), "csv").is_err());
         assert!(to_document(b"no es un zip".to_vec(), "dotx").is_err());
         assert!(to_document(b"no es un zip".to_vec(), "ott").is_err());

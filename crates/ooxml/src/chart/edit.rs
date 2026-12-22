@@ -646,7 +646,7 @@ fn points(m: &mut Maker, e: &mut Elem, old: &Series, new: &Series, kind: Kind) {
     }
     let mut all = w::own_points(old);
     all.extend(w::own_points(new));
-    all.sort_unstable();
+    all.light_sort();
     all.dedup();
     fn of<T: Copy>(v: &[(usize, T)], i: usize) -> Option<T> {
         v.iter().find(|p| p.0 == i).map(|p| p.1)

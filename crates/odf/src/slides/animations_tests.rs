@@ -332,3 +332,21 @@ fn every_transition_survives_odp_with_its_length_and_sound() {
     let (rel, name) = f.transition_sound(2).unwrap();
     assert_eq!((name.as_str(), f.sound(2, &rel)), ("in.wav", Some(wav())));
 }
+
+#[test]
+fn effects_of_a_shape_of_a_group_survive_odp() {
+    let mut e = Editor::blank();
+    let (a, b) = ([100., 100., 80., 40.], [260., 180., 60., 90.]);
+    let (x, y) = (e.insert_shape(0, 0, a).unwrap(), e.insert_shape(0, 2, b).unwrap());
+    let g = e.group_shapes(0, &[(x, a), (y, b)]).unwrap();
+    e.enter_group(0, g).unwrap();
+    e.set_effect(0, &[y], Some((Effect::Fade, false))).unwrap();
+    e.leave_groups();
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap();
+    let mut e = Editor::new(to_pptx(&odp.bytes).unwrap().bytes).unwrap();
+    let v = e.draw_every(0, &mut render::Fonts::default()).unwrap().1;
+    let l = e.animation_list(0);
+    assert!(l.len() == 1 && l[0].effect == Some(Effect::Fade));
+    let f = v.iter().find(|f| Some(f.id) == l[0].shape).unwrap();
+    assert!(f.within.is_some() && (f.bbox[0] - 260.).abs() < 0.2, "{:?}", f.bbox);
+}

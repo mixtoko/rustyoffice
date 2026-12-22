@@ -1,5 +1,6 @@
 //! Cells of a table: rows and columns also with merged cells, merging and splitting, style,
 //! borders, fill and margins. The table is taken apart into its cells, changed and put back.
+use ooxml::light_sort::LightSort as _;
 use super::more::{empty_cell, num, table_mut};
 use super::*;
 use ooxml::table_styles;
@@ -223,7 +224,7 @@ impl Grid {
             }
             !inside
         });
-        v.sort_by_key(|x| (x.r, x.c));
+        v.light_sort_by_key(|x| (x.r, x.c));
         let mut v = v.into_iter();
         let Some(mut first) = v.next() else { return };
         for x in v {

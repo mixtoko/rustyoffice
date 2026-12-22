@@ -194,3 +194,63 @@ fn every_effect_of_the_catalogue_plays_and_ends_at_rest() {
         assert!(far < W * H / 100, "{x:?} {output}: {far} pixels jump at the end");
     }
 }
+
+/// The red shape and the blue one in a group, with another red one between them that is animated.
+fn grouped(prepare: impl FnOnce(&mut Editor, u32, u32)) -> Bench {
+    show(|e, red, blue| {
+        let (a, b, c) = ([100., 100., 200., 200.], [150., 150., 170., 100.], [250., 100., 100., 200.]);
+        e.set_color(0, &[red], false, Some(0x00FF00)).unwrap();
+        let mid = e.insert_shape(0, 0, b).unwrap();
+        e.set_color(0, &[mid], false, Some(0xFF0000)).unwrap();
+        e.z_step(0, &[mid], false).unwrap();
+        let g = e.group_shapes(0, &[(red, a), (mid, b), (blue, c)]).unwrap();
+        prepare(e, g, mid);
+    })
+}
+
+#[test]
+fn a_shape_of_a_group_moves_among_the_others() {
+    let mut b = grouped(|e, g, mid| {
+        e.enter_group(0, g).unwrap();
+        e.set_effect(0, &[mid], Some((Effect::Fade, false))).unwrap();
+        // The show does not need the group to be left.
+    });
+    let before = frame(&mut b);
+    let blue = count(&before, false);
+    assert!(count(&before, true) == 0 && blue > 0);
+    next(&mut b);
+    let s = scene(&b);
+    assert!(matches!(s.layers[..], [Layer::Moving(_), Layer::Still(..)]), "{}", s.layers.len());
+    let end = at(s, 1e6);
+    assert!(count(&end, true) > 0 && count(&end, false) == blue, "over the green one and under the blue one");
+    b.app.advance_step(60_000);
+    assert_eq!(count(&frame(&mut b), false), blue);
+}
+
+#[test]
+fn a_group_takes_its_shapes_with_it() {
+    let mut b = grouped(|e, g, mid| {
+        e.set_effect(0, &[g], Some((Effect::MotionPath(300, 0), false))).unwrap();
+        e.enter_group(0, g).unwrap();
+        e.set_effect(0, &[mid], Some((Effect::Fade, true))).unwrap();
+        e.leave_groups();
+    });
+    let before = frame(&mut b);
+    let reds = |px: &[u32]| {
+        let v: Vec<usize> = (0..px.len()).filter(|i| px[*i] & 0xFFFFFF == 0xFF0000).map(|i| i % W).collect();
+        (v.iter().min().copied(), v.len())
+    };
+    let (from, n) = reds(&before);
+    next(&mut b);
+    // The group goes as a whole: its shape is still part of it.
+    assert_eq!(scene(&b).layers.len(), 1);
+    b.app.advance_step(60_000);
+    let (to, m) = reds(&frame(&mut b));
+    assert!(to.unwrap().abs_diff(from.unwrap() + W * 3 / 10) <= 1 && m.abs_diff(n) < n / 10 + 20, "{from:?} {to:?} {n} {m}");
+    next(&mut b);
+    // It goes out where the group is now.
+    let first = at(scene(&b), 0.);
+    assert!(reds(&first).0.unwrap().abs_diff(to.unwrap()) <= 1);
+    b.app.advance_step(60_000);
+    assert_eq!(reds(&frame(&mut b)).1, 0);
+}
