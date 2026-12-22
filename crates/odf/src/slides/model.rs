@@ -431,6 +431,8 @@ pub struct Paragraph {
     pub after: Option<Space>,
     /// Right to left (`rtl="1"`, ODF `style:writing-mode="rl-tb"`).
     pub rtl: Option<bool>,
+    /// Where its tabs stop, from the edge of the text.
+    pub tabs: Option<Vec<(Emu, TabKind)>>,
     pub runs: Vec<Run>,
     /// Font at the end of the paragraph (gives empty paragraphs their height).
     pub end: Char,
@@ -450,7 +452,7 @@ impl Paragraph {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
         }
-        c!(align, bullet, margin_left, indent, line_spacing, before, after, rtl);
+        c!(align, bullet, margin_left, indent, line_spacing, before, after, rtl, tabs);
         self.end.overlay(&o.end);
     }
 }
@@ -591,6 +593,17 @@ pub struct Guide {
     pub vertical: bool,
     pub at: Emu,
 }
+
+/// How the text goes at a tab stop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TabKind {
+    Left,
+    Center,
+    Right,
+    Decimal,
+}
+/// Most tab stops of a paragraph.
+pub const MAX_TABS: usize = 64;
 
 /// A drawing layer: whether its shapes are shown, printed and can be changed.
 #[derive(Clone, Debug, PartialEq, Eq)]

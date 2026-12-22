@@ -981,6 +981,19 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, def: Option<&Char>, letters: Optio
         }
         None => {}
     }
+    if let Some(tabs) = &p.tabs {
+        x.raw("<a:tabLst>");
+        for (at, kind) in tabs {
+            let kind = match kind {
+                TabKind::Left => "l",
+                TabKind::Center => "ctr",
+                TabKind::Right => "r",
+                TabKind::Decimal => "dec",
+            };
+            let _ = write!(x.0, "<a:tab pos=\"{}\" algn=\"{kind}\"/>", (*at).clamp(0, 51_206_400));
+        }
+        x.raw("</a:tabLst>");
+    }
     if let Some(d) = def {
         rpr(x, "a:defRPr", d, ctx);
     }
