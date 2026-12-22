@@ -180,6 +180,7 @@ impl App {
             target: crate::ui::paper::Target::Visor,
             protected,
             sign: None,
+            notes_page: Default::default(),
         };
         Ok((job, name))
     }
