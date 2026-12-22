@@ -9,7 +9,7 @@ pub use forms::{FormField, FieldKind};
 pub use encryption::pdf as lock;
 pub use options::{Quality, Images, Bookmark, Note, Options};
 use render::{Figure, Command, Dash, Paint};
-use layout::Page;
+use layout::{Page, PageList};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 use std::io::Write as _;
@@ -200,7 +200,8 @@ struct State<'a> {
     pages: Vec<(usize, f32)>,
     fonts: Vec<Font>,
     by_key: HashMap<u64, usize>,
-    images: HashMap<ImageKey, Option<(usize, bool)>>,
+    /// By the address of its data, which is kept so that no other image can take it.
+    images: HashMap<ImageKey, (Arc<Vec<u8>>, Option<(usize, bool)>)>,
     /// Fonts of the metafiles, if there are any.
     metafile_fonts: Option<Box<render::Fonts>>,
     /// For an archive, how the notes look.
@@ -255,6 +256,12 @@ pub fn create(page_list: &[Page], title: &str, cancel: &AtomicBool) -> Option<Ve
 
 /// Like `create`, with bookmarks, metadata and whatever else is chosen.
 pub fn create_with(page_list: &[Page], op: &Options, cancel: &AtomicBool) -> Option<Vec<u8>> {
+    create_from(&page_list, op, cancel)
+}
+
+/// Like `create_with`, with pages that may be made as they are asked for: each one is asked for
+/// once, in order, and dropped when it is written.
+pub fn create_from(page_list: &dyn PageList, op: &Options, cancel: &AtomicBool) -> Option<Vec<u8>> {
     // An encrypted file is never an archive one: the standard forbids it.
     let archive = op.archive && op.lock.is_none();
     let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![], grey: op.grey, lock: op.lock.clone(), failed: false };
@@ -265,12 +272,13 @@ pub fn create_with(page_list: &[Page], op: &Options, cancel: &AtomicBool) -> Opt
     if archive {
         e.note_drawing = Some(archive::note_drawing(&mut e.w));
     }
-    e.pages = page_list.iter().map(|p| (e.w.reserve(), p.height)).collect();
-    for (i, p) in page_list.iter().enumerate() {
+    e.pages = (0..page_list.len()).map(|i| (e.w.reserve(), page_list.size(i).map_or(0., |s| s.1))).collect();
+    for i in 0..page_list.len() {
         if cancel.load(Relaxed) {
             return None;
         }
-        e.page(p, i, root);
+        let p = page_list.page(i).unwrap_or_default();
+        e.page(&p, i, root);
     }
     let State { mut w, mut fonts, pages, mut tagger, helv, fields, .. } = e;
     fonts.iter_mut().for_each(|f| f.write(&mut w));
@@ -767,13 +775,13 @@ impl State<'_> {
         let as_is = jpeg && self.op.images.quality == Quality::Lossless && !self.w.grey;
         let k = if as_is { (Arc::as_ptr(d) as usize, [0; 4], 0, 0) } else { (Arc::as_ptr(d) as usize, r.map(f32::to_bits), pw, ph) };
         if let Some(i) = self.images.get(&k) {
-            return *i;
+            return i.1;
         }
         // A JPEG that is not oversized is not recompressed: it would lose quality for nothing.
         let fits = || render::canvas::image_dims(d).is_some_and(|(iw, ih)| iw as f32 * (1. - r[0] - r[2]) <= pw as f32 * 1.1 && ih as f32 * (1. - r[1] - r[3]) <= ph as f32 * 1.1);
         let direct = as_is || jpeg && fits();
         let i = self.new_image(d, r, pw, ph, direct);
-        self.images.insert(k, i);
+        self.images.insert(k, (d.clone(), i));
         i
     }
     fn new_image(&mut self, d: &[u8], r: [f32; 4], pw: u32, ph: u32, direct: bool) -> Option<(usize, bool)> {

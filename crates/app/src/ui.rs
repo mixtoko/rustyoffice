@@ -926,6 +926,7 @@ impl App {
         let p = self.tabs.remove(i);
         self.password_closed(&p);
         crate::pdf_open::forget(&p.path);
+        crate::kept::forget(&p.path);
         self.forget_copy(p.id);
         p.closed.store(true, Relaxed);
         if let Some(c) = &p.conversion {

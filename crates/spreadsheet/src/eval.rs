@@ -782,8 +782,8 @@ impl<'a> Ctx<'a> {
     }
     /// Positions (row, column) inside the first range that meet all the criteria.
     fn matching(&self, even_pages: &[Expr]) -> Result<Vec<(u32, u32)>, u8> {
-        let mut remaining: Option<Vec<(u32, u32)>> = None;
         let mut shape = None;
+        let mut pairs = vec![];
         for p in even_pages.chunks(2) {
             let [r, c] = p else { return Err(VALUE) };
             let (h, g) = self.range(r).ok_or(VALUE)??;
@@ -792,6 +792,18 @@ impl<'a> Ctx<'a> {
             if *shape.get_or_insert(t) != t {
                 return Err(VALUE);
             }
+            pairs.push((h, g, c, t));
+        }
+        // Those that an index gives for one of the criteria are the only ones to look at.
+        let mut remaining: Option<Vec<(u32, u32)>> = None;
+        if let Some((i, v)) = pairs.iter().enumerate().find_map(|(i, (h, g, c, _))| Some((i, self.candidates(h, *g, c)?))) {
+            remaining = Some(v);
+            // Texts and logical values are exactly those; among the numbers there may be others.
+            if !matches!(pairs[i].2.val, Num(_)) {
+                pairs.remove(i);
+            }
+        }
+        for (h, g, c, t) in pairs {
             let empty = c.matches(&Empty);
             remaining = Some(match remaining {
                 // Only cells with something are visited, unless the criterion accepts empty ones.
@@ -836,6 +848,9 @@ impl<'a> Ctx<'a> {
                 let c = self.criterion(&self.eval(c))?;
                 if let Some(x) = self.fast_conditional("COUNT", None, r, &c) {
                     return x;
+                }
+                if let Some(n) = self.count_ordered(h, g, &c) {
+                    return Ok(Num(n as f64));
                 }
                 let (mut on, mut views) = (0u64, 0u64);
                 for (_, x) in h.in_range(g) {
@@ -1154,6 +1169,19 @@ impl<'a> Ctx<'a> {
                     let (h, r) = self.range(&a[0]).ok_or(VALUE)??;
                     let filled = h.in_range(r).filter(|(_, c)| value(self.workbook, h, c) != Empty && value(self.workbook, h, c) != Txt(String::new())).count();
                     Num((r.f1 - r.f0 + 1) as f64 * (r.c1 - r.c0 + 1) as f64 - filled as f64)
+                }
+                "SUM" | "AVERAGE" if self.cache.is_some() && a.len() == 1 => {
+                    let (s, k) = match self.running(a) {
+                        Some(r) => r?,
+                        None => return self.aggregate(n, &self.nums(a)?),
+                    };
+                    return match (n, k) {
+                        ("AVERAGE", 0) => Err(DIV0),
+                        _ => {
+                            let r = if n == "SUM" { s } else { s / k as f64 };
+                            if r.is_finite() { Ok(Num(r)) } else { Err(NUM) }
+                        }
+                    };
                 }
                 "SUM" | "MAX" | "MIN" | "AVERAGE" | "PRODUCT" | "SUMSQ" | "MEDIAN" => return self.aggregate(n, &self.nums(a)?),
                 "MODE" | "MODE.SNGL" => return self.aggregate("MODE", &self.nums(a)?),

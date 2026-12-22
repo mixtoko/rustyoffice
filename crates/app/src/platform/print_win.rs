@@ -370,7 +370,7 @@ impl Sink for Dc {
 
 /// Prints the pages, one per side of paper. `output`: to a file, for the printers that make one
 /// ("Microsoft Print to PDF"), instead of asking where. Returns the number of the job.
-pub fn print(e: &Submission, pages: &[layout::Page], output: Option<&Path>, stop: &dyn Fn() -> bool) -> Result<String, Failure> {
+pub fn print(e: &Submission, pages: &dyn layout::PageList, output: Option<&Path>, stop: &dyn Fn() -> bool) -> Result<String, Failure> {
     let before = Failure::Before;
     if pages.is_empty() {
         return Err(before("no hay nada que imprimir".into()));
@@ -385,7 +385,7 @@ pub fn print(e: &Submission, pages: &[layout::Page], output: Option<&Path>, stop
     let mut settings = Settings::new(&printer, &name).map_err(before)?;
     let papers = capability_list(&name, DC_PAPERS, 1);
     choose(settings.mode(), e, &papers, copies);
-    let landscape = |i: Option<usize>| i.and_then(|i| pages.get(i)).map(|p| p.width > p.height);
+    let landscape = |i: Option<usize>| i.and_then(|i| pages.size(i)).map(|p| p.0 > p.1);
     let mut turned = order.first().and_then(|i| landscape(*i)).unwrap_or(false);
     turn(settings.mode(), turned);
     settings.agree(&printer, &name);
@@ -430,9 +430,9 @@ pub fn print(e: &Submission, pages: &[layout::Page], output: Option<&Path>, stop
                 if StartPage(dc.h) <= 0 {
                     return Err(failure());
                 }
-                if let Some(p) = i.and_then(|i| pages.get(i)) {
+                if let Some(p) = i.and_then(|i| pages.page(i)) {
                     let paper = dc.paper();
-                    strips::page(p, &paper, e.grey, &mut painter, &mut dc, stop)?;
+                    strips::page(&p, &paper, e.grey, &mut painter, &mut dc, stop)?;
                     // Pictures scaled to the size of the paper are large.
                     painter.clear_images();
                 }
@@ -499,7 +499,7 @@ mod tests {
             trays(&p.name);
         }
         assert!(v.default.is_none() || v.default.as_ref() == v.list.first().map(|p| &p.name));
-        let r = print(&submission("No printer has this name"), &[strips::tests::sample()], None, &|| false);
+        let r = print(&submission("No printer has this name"), &vec![strips::tests::sample()], None, &|| false);
         assert!(matches!(r, Err(Failure::Before(_))), "{r:?}");
     }
     /// The strips, on a memory bitmap: the same call as on paper.
@@ -545,7 +545,7 @@ mod tests {
         let tmp = testdir::TempDir::new("print-win");
         let f = tmp.join("out.pdf");
         let e = Submission { copies: 2, ..submission(PDF) };
-        let job = print(&e, &[strips::tests::sample(), strips::tests::sample()], Some(&f), &|| false);
+        let job = print(&e, &vec![strips::tests::sample(), strips::tests::sample()], Some(&f), &|| false);
         assert!(job.is_ok(), "{job:?}");
         // The spooler writes it when it can.
         let whole = || std::fs::read(&f).is_ok_and(|b| b.starts_with(b"%PDF") && b.len() > 500);

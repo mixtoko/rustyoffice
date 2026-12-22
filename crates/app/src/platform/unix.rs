@@ -91,6 +91,6 @@ pub fn own_printers() -> Option<crate::ui::printer::Printers> {
 pub fn own_trays(_: &str) -> Option<Vec<crate::ui::printer::Tray>> {
     None
 }
-pub fn own_print(_: &crate::ui::printer::Submission, _: &[layout::Page], _: &dyn Fn() -> bool) -> Option<Result<String, crate::ui::printer::Failure>> {
+pub fn own_print(_: &crate::ui::printer::Submission, _: &dyn layout::PageList, _: &dyn Fn() -> bool) -> Option<Result<String, crate::ui::printer::Failure>> {
     None
 }

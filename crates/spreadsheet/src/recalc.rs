@@ -113,8 +113,13 @@ impl Sheet {
         let k = self.formulas.binary_search_by_key(&(f, c as u16), |x| (x.0, x.1));
         Snapshot { pos, cell: self.cell(f, c).copied(), formula: k.ok().map(|k| self.formulas[k].2.clone()), no_value: self.no_value.contains(&(f, c)), array: self.arrays.at(f, c).map(|a| Box::new(*a)) }
     }
+    /// The formula of a cell as it is kept.
+    pub(crate) fn formula_at(&self, f: u32, c: u32) -> Option<&Formula> {
+        let k = self.formulas.binary_search_by_key(&(f, c as u16), |x| (x.0, x.1)).ok()?;
+        Some(&self.formulas[k].2)
+    }
     pub(crate) fn cell_mut(&mut self, f: u32, c: u32) -> Option<&mut Cell> {
-        let i = self.rows.binary_search_by_key(&f, |x| x.num).ok()?;
+        let i = self.row_index(f)?;
         let end = self.rows.get(i + 1).map_or(self.cells.len(), |x| x.begin as usize);
         let begin = self.rows[i].begin as usize;
         let k = self.cells[begin..end].binary_search_by_key(&c, |x| x.col as u32).ok()?;

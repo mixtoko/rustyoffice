@@ -1,8 +1,10 @@
 //! Pages on sheets of paper: several on each side, brochures, the order they come out in and
 //! the size. The preview shows exactly what is sent, because both are made here.
 use super::imposition::{fit, put, Source};
-use layout::Page;
+use layout::{Page, PageList};
 use render::Fonts;
+use std::borrow::Cow;
+use std::cell::RefCell;
 
 /// Pages on one side of the paper; `None` leaves a gap.
 pub type Side = Vec<Option<usize>>;
@@ -102,8 +104,8 @@ impl Sheets {
         (p.0 - q.0).abs() < 1.5 && (p.1 - q.1).abs() < 1.5
     }
     /// The pages go to the paper in their order and as they are: nothing to copy.
-    pub fn changes_nothing(&self, pages: &[Page]) -> bool {
-        self.slots() == 1 && !self.reverse && self.only.is_none() && pages.iter().all(|p| self.fits((p.width, p.height)))
+    pub fn changes_nothing(&self, pages: &dyn PageList) -> bool {
+        self.slots() == 1 && !self.reverse && self.only.is_none() && (0..pages.len()).all(|i| pages.size(i).is_some_and(|p| self.fits(p)))
     }
     pub fn compose(&self, side: &Side, s: &Source, f: &mut Fonts) -> Page {
         if self.slots() == 1 {
@@ -132,9 +134,56 @@ impl Sheets {
         }
         o
     }
+    /// Size of a side, without making it.
+    fn side_size(&self, side: &Side, s: &Source) -> (f32, f32) {
+        match side.first().copied().flatten().filter(|_| self.slots() == 1).and_then(|i| s.size(i)) {
+            Some(p) if self.fits(p) => p,
+            Some(p) => self.alone(p),
+            None => self.size(),
+        }
+    }
     fn blank(&self) -> Page {
         let (w, h) = self.size();
         Page { width: w, height: h, ..Default::default() }
+    }
+}
+
+/// What comes out, made one side at a time.
+pub struct Composed<'a> {
+    source: &'a Source,
+    /// How they go on the paper, if they go on it.
+    sheets: Option<(&'a Sheets, Vec<Side>)>,
+    fonts: RefCell<Fonts>,
+}
+impl<'a> Composed<'a> {
+    pub fn new(source: &'a Source, sheets: Option<&'a Sheets>) -> Self {
+        Composed { source, sheets: sheets.map(|s| (s, s.sides(source.count()))), fonts: Default::default() }
+    }
+    /// The pages of the document in the order they are going to be needed.
+    pub fn order(&self) -> Vec<usize> {
+        match &self.sheets {
+            Some((_, v)) => v.iter().flatten().flatten().flat_map(|i| self.source.used_by(*i)).copied().collect(),
+            None => (0..self.len()).flat_map(|i| self.source.used_by(i)).copied().collect(),
+        }
+    }
+}
+impl PageList for Composed<'_> {
+    fn len(&self) -> usize {
+        self.sheets.as_ref().map_or(self.source.count(), |s| s.1.len())
+    }
+    fn size(&self, i: usize) -> Option<(f32, f32)> {
+        match &self.sheets {
+            Some((s, v)) => v.get(i).map(|x| s.side_size(x, self.source)),
+            None => self.source.size(i),
+        }
+    }
+    fn page(&self, i: usize) -> Option<Cow<'_, Page>> {
+        let f = &mut *self.fonts.borrow_mut();
+        match &self.sheets {
+            Some((s, v)) => v.get(i).map(|x| s.compose(x, self.source, f)),
+            None => self.source.page(i, f),
+        }
+        .map(Cow::Owned)
     }
 }
 
@@ -144,6 +193,31 @@ mod tests {
     use super::*;
     use std::sync::Arc;
 
+    /// The size said beforehand is that of the side that comes out.
+    #[test]
+    fn sides_know_their_size() {
+        let page = |w, h| Page { width: w, height: h, ..Default::default() };
+        let mut f = Fonts::default();
+        let font = Arc::new(vec![page(595., 842.), page(842., 595.), page(720., 405.)]);
+        for content in [Content::Pages, Content::Notes, Content::Booklet(2)] {
+            for s in [
+                Sheets::default(),
+                Sheets { landscape: true, forced: true, ..Default::default() },
+                Sheets { per_sheet: 2, ..Default::default() },
+                Sheets { reverse: true, duplex: true, ..Default::default() },
+                Sheets { brochure: true, ..Default::default() },
+            ] {
+                let src = Source::new(font.clone(), Arc::default(), &[], vec![2, 0, 1], content, Comments::No, &mut f);
+                let sides = s.sides(src.count());
+                let made: Vec<_> = sides.iter().map(|x| s.compose(x, &src, &mut f)).map(|p| (p.width, p.height)).collect();
+                let out = Composed::new(&src, Some(&s));
+                assert_eq!((0..out.len()).map(|i| out.size(i).unwrap()).collect::<Vec<_>>(), made);
+            }
+            let src = Source::new(font.clone(), Arc::default(), &[], vec![2, 0, 1], content, Comments::No, &mut f);
+            let out = Composed::new(&src, None);
+            assert!((0..src.count()).all(|i| src.page(i, &mut f).map(|p| (p.width, p.height)) == out.size(i)));
+        }
+    }
     fn numbers(v: &[Side]) -> Vec<Vec<usize>> {
         // From 1, and 0 for a gap.
         v.iter().map(|s| s.iter().map(|i| i.map_or(0, |i| i + 1)).collect()).collect()
@@ -185,7 +259,7 @@ mod tests {
         let src = Source::new(font.clone(), Arc::default(), &[], vec![0, 1, 2], Content::Pages, Comments::No, &mut f);
         let s = Sheets::default();
         // Each page keeps its own orientation, and an A4 one is not touched.
-        assert!(s.changes_nothing(&font[..2]) && !s.changes_nothing(&font));
+        assert!(s.changes_nothing(&&font[..2]) && !s.changes_nothing(&*font));
         let v: Vec<Page> = s.sides(3).iter().map(|x| s.compose(x, &src, &mut f)).collect();
         assert_eq!(v.iter().map(|p| (p.width, p.height)).collect::<Vec<_>>(), [(595., 842.), (842., 595.), (841.9, 595.3)]);
         assert_eq!((v[0].commands.len(), v[2].commands.len()), (1, 3));

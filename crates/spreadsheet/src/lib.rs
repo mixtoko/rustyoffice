@@ -259,7 +259,7 @@ impl Axis {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Formula {
     Own(Box<str>),
     Shared(u32),
@@ -473,13 +473,22 @@ impl Sheet {
         &self.cells[self.rows[i].begin as usize..end]
     }
     pub fn row(&self, f: u32) -> &[Cell] {
-        match self.rows.binary_search_by_key(&f, |x| x.num) {
-            Ok(i) => self.row_range(i),
-            Err(_) => &[],
+        self.row_index(f).map_or(&[], |i| self.row_range(i))
+    }
+    /// Where that row is kept. Nearly always there are no gaps above it and it is found at once.
+    pub(crate) fn row_index(&self, f: u32) -> Option<usize> {
+        let i = f.checked_sub(self.rows.first()?.num)? as usize;
+        if self.rows.get(i).is_some_and(|x| x.num == f) {
+            return Some(i);
         }
+        // With gaps it can only be before.
+        self.rows[..i.min(self.rows.len())].binary_search_by_key(&f, |x| x.num).ok()
     }
     pub fn cell(&self, f: u32, c: u32) -> Option<&Cell> {
         let v = self.row(f);
+        if let Some(x) = v.first().and_then(|x| v.get(c.checked_sub(x.col as u32)? as usize)).filter(|x| x.col as u32 == c) {
+            return Some(x);
+        }
         v.binary_search_by_key(&c, |x| x.col as u32).ok().map(|i| &v[i])
     }
     /// All the cells inside the range, in order.
@@ -498,7 +507,7 @@ impl Sheet {
         if let Some(x) = self.cell(f, c) {
             return x.style;
         }
-        if let Ok(i) = self.rows.binary_search_by_key(&f, |x| x.num) {
+        if let Some(i) = self.row_index(f) {
             if let Some(e) = self.rows[i].style {
                 return e;
             }

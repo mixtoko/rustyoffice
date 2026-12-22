@@ -197,6 +197,13 @@ pub fn text(b: &[u8]) -> Result<String, Error> {
     let b = b.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(b);
     std::str::from_utf8(b).map(String::from).map_err(|_| Error::Corrupt("codificación no compatible para editar".into()))
 }
+/// The same without a copy, for what is nearly always UTF-8.
+pub fn into_text(b: Vec<u8>) -> Result<String, Error> {
+    if b.first().is_some_and(|x| *x >= 0xEF) {
+        return text(&b);
+    }
+    String::from_utf8(b).map_err(|_| Error::Corrupt("codificación no compatible para editar".into()))
+}
 
 #[cfg(test)]
 mod tests {

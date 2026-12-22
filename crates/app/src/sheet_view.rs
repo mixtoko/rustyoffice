@@ -47,6 +47,8 @@ pub struct SheetView {
     slicers: slicers::Slicers,
     /// Conditional formatting already computed for the current sheet.
     effects: CondFormats,
+    /// What the formulas of that formatting look up, for as long as the workbook is the same.
+    lookups: spreadsheet::eval::Cache,
     /// Some conditional formatting is still to be computed: a repaint is needed.
     pub partial: bool,
     /// Ranges marked with a dashed outline: what was copied and the reference being typed.
@@ -81,6 +83,7 @@ pub struct SheetView {
 /// Side of an object's resize handle.
 const HANDLE_SIZE: f32 = 9.;
 mod paper;
+pub mod pages;
 mod outline;
 mod zoom;
 pub use outline::OutlineButton;
@@ -141,7 +144,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, est, matches: vec![], colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), effects: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, est, matches: vec![], colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -181,7 +184,7 @@ impl SheetView {
         self.edited = false;
         self.selected = None;
         self.marks.clear();
-        self.effects.clear();
+        self.forget_effects();
         for (i, a) in before.into_iter().enumerate() {
             if !a {
                 self.restore_position(i);
@@ -189,6 +192,11 @@ impl SheetView {
         }
         self.charts.clear();
         self.slicers.changed();
+    }
+    /// The cells have changed, or are those of another sheet.
+    fn forget_effects(&mut self) {
+        self.effects.clear();
+        self.lookups = Default::default();
     }
     /// Sheet names, for `after_edit`.
     pub fn names(&self) -> Vec<String> {
@@ -200,7 +208,7 @@ impl SheetView {
         self.selected = None;
         self.overlay.invalidate();
         self.overlay.arrows.clear();
-        self.effects.clear();
+        self.forget_effects();
         self.charts.clear();
         self.slicers.changed();
         let now = self.names();
@@ -353,7 +361,7 @@ impl SheetView {
             self.idx = i;
             self.selected = None;
             self.overlay.invalidate();
-            self.effects.clear();
+            self.forget_effects();
             self.charts.clear();
             self.slicers.changed();
         }
@@ -588,6 +596,7 @@ impl SheetView {
         // A rule may look at thousands of cells: what is computed is kept, and what there is no time
         // to compute in this frame is left for the next one.
         let (done, is_missing) = (RefCell::new(std::mem::take(&mut self.effects)), StdCell::new(false));
+        let lookups = std::mem::take(&mut self.lookups);
         let start = Instant::now();
         let effect = |f: u32, c: u32| {
             if h.conditional.is_empty() {
@@ -600,7 +609,7 @@ impl SheetView {
                 is_missing.set(true);
                 return None;
             }
-            let e = spreadsheet::conditional::effect(&l, h, f, c);
+            let e = spreadsheet::conditional::effect_with(&l, h, f, c, Some(&lookups));
             done.borrow_mut().insert((f, c), e.clone());
             e
         };
@@ -724,6 +733,7 @@ impl SheetView {
             }
         }
         self.effects = done.into_inner();
+        self.lookups = lookups;
         self.partial |= is_missing.get();
         // Search results.
         let a = self.matches.partition_point(|x| x.0 < vis.f0);

@@ -112,8 +112,11 @@ fn to_odf_name(n: &str) -> String {
         x
     }
     let base = strip_xl_prefix(&u);
-    if let Some(r) = RENAMED.iter().find(|r| strip_xl_prefix(r.1).eq_ignore_ascii_case(base) && !r.0.starts_with("CEIL") && !r.0.starts_with("FLOOR")) {
-        return r.0.into();
+    // Excel's name without prefixes, and Calc's.
+    static NAMES: std::sync::OnceLock<Vec<(&str, &str)>> = std::sync::OnceLock::new();
+    let names = NAMES.get_or_init(|| RENAMED.iter().filter(|r| !r.0.starts_with("CEIL") && !r.0.starts_with("FLOOR")).map(|r| (strip_xl_prefix(r.1), r.0)).collect());
+    if let Some(r) = names.iter().find(|r| r.0 == base) {
+        return r.1.into();
     }
     if matches!(u.as_str(), "CEILING" | "FLOOR") {
         return format!("COM.MICROSOFT.{u}");
