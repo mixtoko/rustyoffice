@@ -1,5 +1,5 @@
 //! The picture of a header or a footer. Excel puts one in each zone (`&G`); LibreOffice has a
-//! background for the whole header, which is drawn at the size its resolution gives.
+//! background for the whole header, whose size comes from its resolution.
 use super::escaped;
 use ooxml::header_pictures;
 use ooxml::xml::Node;
@@ -9,6 +9,10 @@ use std::fmt::Write;
 
 /// Different pictures that are read.
 const MAX: usize = 200;
+/// LibreOffice measures it in hundredths of a millimetre and draws it as if they were twips.
+const LARGER: f64 = 2_540. / 1_440.;
+/// Of a picture that does not say its resolution it takes the pixels as those of the printer.
+const OF_PRINTER: f64 = 600.;
 const ZONES: [&str; 3] = ["left", "center", "right"];
 
 /// One of an ODS: its zone, its part in the XLSX and its size in points.
@@ -33,8 +37,7 @@ pub fn read<'a>(layouts: impl Iterator<Item = (&'a String, &'a Node)>, q: &mut P
             if !known.contains_key(&path) && known.len() < MAX {
                 let bytes = q.part(&path).ok();
                 let found = bytes.and_then(|bytes| {
-                    let (w, h, dx, dy) = crate::slides::dimensions(&bytes)?;
-                    let size = (w as f64 / dx * 72., h as f64 / dy * 72.);
+                    let size = seen(&bytes)?;
                     let ok = |v: f64| v > 0. && v <= header_pictures::MAX_SIDE as f64;
                     let ext = path.rsplit('.').next().filter(|e| matches!(*e, "png" | "jpeg" | "jpg" | "gif" | "bmp")).unwrap_or("png");
                     let target = format!("xl/media/logo{}.{ext}", known.len() + 1);
@@ -130,10 +133,17 @@ fn zone_text(s: &str, zone: usize) -> String {
 pub fn style(name: &str, zone: usize, footer: bool) -> String {
     format!("<style:background-image xlink:href=\"{}\" xlink:type=\"simple\" xlink:actuate=\"onLoad\" style:position=\"{} {}\" style:repeat=\"no-repeat\"/>", escaped(name), if footer { "bottom" } else { "top" }, ZONES[zone.min(2)])
 }
+/// The size at which LibreOffice draws it, in points.
+fn seen(b: &[u8]) -> Option<(f64, f64)> {
+    let (w, h, dx, dy) = crate::slides::dimensions(b)?;
+    let jfif = b.get(6..11) == Some(b"JFIF\0") && matches!(b.get(13), Some(1 | 2));
+    let (dx, dy) = if (dx, dy) == (96., 96.) && !jfif { (OF_PRINTER, OF_PRINTER) } else { (dx, dy) };
+    Some((w as f64 / dx * 72. * LARGER, h as f64 / dy * 72. * LARGER))
+}
 /// The same picture saying the resolution at which it takes up that size, in points.
 fn with_size(b: &[u8], size: (f32, f32)) -> Option<(Vec<u8>, &'static str)> {
     let (w, h, ..) = crate::slides::dimensions(b)?;
-    let per_inch = (w as f64 * 72. / size.0 as f64, h as f64 * 72. / size.1 as f64);
+    let per_inch = (w as f64 * 72. * LARGER / size.0 as f64, h as f64 * 72. * LARGER / size.1 as f64);
     if b.starts_with(b"\x89PNG") {
         let metre = |v: f64| ((v / 0.0254).round() as u32).to_be_bytes();
         let mut c = [&b"pHYs"[..], &metre(per_inch.0), &metre(per_inch.1), &[1]].concat();
@@ -225,8 +235,10 @@ mod tests {
                 let _ = with_size(&b[..n], (10., 10.));
             }
             let (b, _) = with_size(&with_size(&b, (10., 10.)).unwrap().0, (72., 72.)).unwrap();
-            assert_eq!(crate::slides::dimensions(&b).map(|d| (d.2.round(), d.3.round())), Some((40., 20.)));
+            assert!(seen(&b).is_some_and(|d| (d.0 - 72.).abs() < 1.5 && (d.1 - 72.).abs() < 1.5));
         }
+        // Without a resolution it is small, as in LibreOffice.
+        assert_eq!(seen(&png()).map(|d| d.0.round()), Some(8.));
         assert_eq!(with_logo("a&Rb && &P", 2), "&Ca&R&Gb && &P");
         assert_eq!(with_logo("", 0), "&L&G");
     }

@@ -327,7 +327,7 @@ fn header_picture() {
     assert!(sheet(&mut b).objects.is_empty());
     assert_eq!(b.app.dialog.as_ref().unwrap().text(2), "&[Imagen]");
     // Width of the centre of the header; the height goes with it.
-    set(&mut b, 32, "20");
+    set(&mut b, 32, "2");
     dialog(&mut b, Act::Accept);
     let h = sheet(&mut b);
     let x = h.print.logos.get(1).unwrap().clone();

@@ -1,6 +1,7 @@
 //! Headers and footers of a printed sheet: three zones each, with fields, and different ones for
 //! the first page and for even pages.
 use super::*;
+use super::super::measures;
 use ::spreadsheet::header_footer::{from_text, join, to_text, zones, FIELDS};
 use ::spreadsheet::logos::{place, Logo};
 use std::cell::Cell;
@@ -10,14 +11,12 @@ const ZONES: std::ops::RangeInclusive<u8> = 1..=6;
 const FIRST: u8 = 7;
 const EVEN: u8 = 8;
 const PAGES: u8 = 9;
-/// Width and height of the pictures, in millimetres: two for each place.
+/// Width and height of the pictures: two for each place.
 const WIDTH: u8 = 30;
 const HEIGHT: u8 = 31;
 /// Buttons that insert a field.
 const INSERT: u8 = 10;
 
-/// Points in a millimetre.
-const MM: f32 = 72. / 25.4;
 
 fn name(s: &str) -> String {
     crate::lang::tr(s).to_string()
@@ -74,7 +73,7 @@ impl HeaderFooter {
     /// The sides of the pictures as they have been typed: the one that changes takes the other along.
     fn resize(&mut self, d: &Dialog) {
         for (p, x) in &mut self.logos {
-            let typed = |id: u8, now: f32| ::spreadsheet::input::number(d.text(id), 0., false).map(|v| v.0 as f32 * MM).filter(|v| (1. ..=2_000.).contains(v) && (v - now).abs() > 0.06 * MM);
+            let typed = |id: u8, now: f32| measures::kept(d.text(id), now).filter(|v| (1. ..=2_000.).contains(v) && *v != now);
             if let Some(w) = typed(WIDTH + *p * 2, x.size.0) {
                 x.size = (w, w * x.size.1 / x.size.0);
             } else if let Some(h) = typed(HEIGHT + *p * 2, x.size.1) {
@@ -83,8 +82,7 @@ impl HeaderFooter {
         }
     }
     fn sizes(&self) -> Vec<(u8, String)> {
-        let text = |v: f32| crate::regional::decimal(format!("{:.1}", v / MM));
-        self.logos.iter().flat_map(|(p, x)| [(WIDTH + p * 2, text(x.size.0)), (HEIGHT + p * 2, text(x.size.1))]).collect()
+        self.logos.iter().flat_map(|(p, x)| [(WIDTH + p * 2, measures::show(x.size.0)), (HEIGHT + p * 2, measures::show(x.size.1))]).collect()
     }
     /// Header and footer of a kind of page, as Excel writes them.
     fn pair(&self, kind: usize) -> (String, String) {

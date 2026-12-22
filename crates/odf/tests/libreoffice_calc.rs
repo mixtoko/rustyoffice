@@ -223,8 +223,10 @@ fn other_workbooks() {
         let see = |f: u32| l.visible(&l.sheets[0], f, 3);
         assert_eq!((see(0), see(1), see(2)), ("20".into(), "75".into(), "Oeste".into()), "{how}");
         assert_eq!((l.sheets.len(), l.books.list.len()), (1, 1), "{how}");
-        assert_eq!(l.books.path_text(0), dir.join("otro libro.xlsx").display().to_string(), "{how}");
-        assert_eq!(l.editable(&l.sheets[0], 0, 3), format!("='{at}'!B2*2"), "{how}");
+        // LibreOffice may write the way there from the folder of the file.
+        let path = |p: &str| p.trim_start_matches("../").trim_start_matches('/').to_string();
+        assert_eq!(path(&l.books.path_text(0)), path(&dir.join("otro libro.xlsx").display().to_string()), "{how}");
+        assert!(l.editable(&l.sheets[0], 0, 3).ends_with("[otro libro.xlsx]Hoja1'!B2*2"), "{how}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

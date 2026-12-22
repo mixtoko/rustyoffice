@@ -93,7 +93,7 @@ impl Content for Links {
         // Where it leads is said whole: the name alone could be of any file.
         let options = self.list.iter().map(|(k, p, n)| {
             let (name, _) = crate::ui::shared::file_link_lines(Path::new(p));
-            format!("{name}   ·   {}   ·   {}", trf!("{} fórmulas", n), state(*k))
+            format!("{name}   ·   {}   ·   {}", if *n == 1 { crate::lang::tr("1 fórmula").to_string() } else { trf!("{} fórmulas", n) }, state(*k))
         });
         let mut v = vec![vec![Control::List { id: LIST, width: 580., rows: 6, options: options.collect(), selected: self.selected }]];
         if let Some((_, p, _)) = self.list.get(self.selected) {
@@ -126,7 +126,7 @@ impl Content for Links {
             (Act::Button(SOURCE), Some(k)) if app.can_edit() => (app.books.ask, app.books.asking) = (Some(k), true),
             (Act::Button(BREAK), Some(k)) => match app.dialog_edit(|e, v| e.break_book(&mut v.workbook, k)) {
                 Ok(n) => {
-                    d.note = Some(trf!("{} fórmulas convertidas en valores", n));
+                    d.note = Some(if n == 1 { crate::lang::tr("1 fórmula convertida en valor").to_string() } else { trf!("{} fórmulas convertidas en valores", n) });
                     if let Some(v) = app.sheet_view() {
                         self.reread(&v.workbook);
                     }
