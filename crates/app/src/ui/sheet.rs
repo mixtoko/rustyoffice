@@ -211,9 +211,10 @@ impl App {
             return None;
         }
         let señala = self.señalando();
+        let seen = self.sheet_arrow(k);
         let p = self.tabs.get_mut(self.current)?;
         let c = p.cell.as_mut()?;
-        let arrow = match k {
+        let arrow = match seen {
             Key::Left => Some((0, -1)),
             Key::Right => Some((0, 1)),
             Key::Up => Some((-1, 0)),
@@ -806,8 +807,10 @@ impl App {
             v.extend(self.writer_context());
             return self.open_menu(x, y, v);
         }
+        // The menu opens at the mouse; the sheet is asked where it has it.
+        let (sx, rtl) = (self.sheet_x(x, y), self.sheet_rtl());
         let Some(vh) = self.sheet_view() else { return };
-        if let Some((i, _)) = vh.object_at(x, y) {
+        if let Some((i, _)) = vh.object_at(sx, y) {
             vh.selected = Some(i);
             let mut v = self.object_options(i);
             if self.on_shape() {
@@ -816,12 +819,12 @@ impl App {
             v.push(op("Eliminar", "Supr", Action::RemoveObject));
             return self.open_menu(x, y, v);
         }
-        let Some((f, c)) = vh.place(x, y) else { return };
+        let Some((f, c)) = vh.place(sx, y) else { return };
         let Some((r, _)) = vh.selection() else { return };
         // Outside the selection, what was clicked is selected.
         let r = vh.selections().into_iter().find(|r| r.contains(f.unwrap_or(r.f0), c.unwrap_or(r.c0))).unwrap_or(r);
         if !r.contains(f.unwrap_or(r.f0), c.unwrap_or(r.c0)) || f.is_none() && r.f1 - r.f0 < MAX_ROWS - 1 || c.is_none() && r.c1 - r.c0 < MAX_COLS - 1 {
-            vh.press(x, y, false);
+            vh.press(sx, y, false);
         }
         let filtered = vh.sheet().is_some_and(|h| h.filter.is_some());
         let frozen = vh.sheet().is_some_and(|h| h.frozen != (0, 0));
@@ -834,7 +837,7 @@ impl App {
             }
         }
         if c.is_some() {
-            v.extend([op("Insertar columnas a la izquierda", "", Action::Columns(1)), op("Insertar columnas a la derecha", "", Action::Columns(2)), op("Eliminar columnas", "", Action::Columns(-1))]);
+            v.extend([op("Insertar columnas a la izquierda", "", Action::Columns(if rtl { 2 } else { 1 })), op("Insertar columnas a la derecha", "", Action::Columns(if rtl { 1 } else { 2 })), op("Eliminar columnas", "", Action::Columns(-1))]);
         }
         v.push(rule());
         if f.is_none() || c.is_none() {

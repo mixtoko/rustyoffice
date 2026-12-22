@@ -1216,6 +1216,9 @@ impl DocxWriter<'_> {
         if p.header.first_line.is_some() || p.footer.first_line.is_some() {
             o.push_str("<w:titlePg/>");
         }
+        if p.rtl {
+            o.push_str("<w:bidi/>");
+        }
         o + "</w:sectPr>"
     }
 }

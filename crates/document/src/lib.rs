@@ -579,10 +579,20 @@ pub struct Section {
     pub text_borders: bool,
     /// A line between the columns.
     pub column_line: bool,
+    /// Its columns go from right to left (`w:bidi`).
+    pub rtl: bool,
     /// Widths and gaps of unequal columns; empty if they are equal.
     pub column_widths: Vec<(f32, f32)>,
     pub line_numbers: Option<typography::LineNumbers>,
     pub blocks: Vec<Block>,
+}
+impl Section {
+    /// Place and width of a column inside the margins, wherever the section starts from.
+    pub fn column(&self, i: usize) -> (f32, f32) {
+        let room = self.width - self.margin[1] - self.margin[3];
+        let (x, w) = typography::column_box(&self.column_widths, self.columns, self.column_gap, room, i);
+        (if self.rtl { room - x - w } else { x }, w)
+    }
 }
 impl Default for Section {
     fn default() -> Self {
@@ -604,6 +614,7 @@ impl Default for Section {
             borders: [None; 4],
             text_borders: false,
             column_line: false,
+            rtl: false,
             column_widths: vec![],
             line_numbers: None,
             blocks: vec![],

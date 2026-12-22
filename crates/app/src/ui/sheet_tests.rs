@@ -412,3 +412,35 @@ fn right_to_left_sheet_puts_column_a_on_the_right() {
     b.app.make(super::calc_cells::order(super::calc_cells::CellsOp::RightToLeft));
     assert!(!b.sheet().rtl());
 }
+
+#[test]
+fn right_to_left_sheet_arrows_menu_and_paper() {
+    let mut b = Bench::with_data();
+    b.app.make(super::calc_cells::order(super::calc_cells::CellsOp::RightToLeft));
+    b.paint();
+    let at = |b: &Bench, a1: &str| {
+        let r = b.sheet().seen(b.sheet().bbox(::spreadsheet::Range::read(a1).unwrap()));
+        (r[0] + r[2] / 2., r[1] + r[3] / 2.)
+    };
+    let cell = |b: &Bench| b.sheet().selection().unwrap().0;
+    let (x, y) = at(&b, "B2");
+    b.click(x, y);
+    // The arrows go where they point: the next column is on the left.
+    b.key(Key::Left, false);
+    assert_eq!(cell(&b), ::spreadsheet::Range::read("C2").unwrap());
+    b.key(Key::Right, false);
+    b.key(Key::Right, false);
+    assert_eq!(cell(&b), ::spreadsheet::Range::read("A2").unwrap());
+    // The right button chooses the cell that is seen there.
+    let (x, y) = at(&b, "C3");
+    b.app.right_click(x, y);
+    assert_eq!(cell(&b), ::spreadsheet::Range::read("C3").unwrap());
+    b.app.menu = None;
+    // On paper, column A is against the right margin.
+    let book = b.sheet().workbook.clone();
+    let m = book.sheets[0].print.margin;
+    let (pages, ..) = SheetView::pages_with(book, false, &[0], "", &mut b.app.fonts, &Default::default(), None);
+    let x = pages[0].commands.iter().find_map(|c| if let Command::Text { x, .. } = c { Some(*x) } else { None }).unwrap();
+    let right = pages[0].width - m[1];
+    assert!(x < right && x > right - 60., "{x} {right}");
+}

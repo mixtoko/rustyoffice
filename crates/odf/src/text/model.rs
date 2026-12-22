@@ -602,6 +602,8 @@ pub struct Page {
     pub column_gap: f32,
     /// A line between the columns.
     pub col_separator: bool,
+    /// Its columns go from right to left (`w:bidi`, `style:writing-mode="rl-tb"`).
+    pub rtl: bool,
     pub background: Option<String>,
     /// Page number format as Word names it (`lowerRoman`…); `None` is 1, 2, 3.
     pub page_num_format: Option<String>,
@@ -626,6 +628,7 @@ impl Default for Page {
             columns: 1,
             column_gap: 36.,
             col_separator: false,
+            rtl: false,
             background: None,
             page_num_format: None,
             borders: Default::default(),

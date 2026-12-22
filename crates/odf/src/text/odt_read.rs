@@ -189,6 +189,10 @@ fn date_picture(e: &E) -> Option<String> {
     (!o.is_empty()).then_some(o)
 }
 
+fn right_to_left(x: &E) -> bool {
+    x.attr("style:writing-mode").is_some_and(|w| w.starts_with("rl"))
+}
+
 impl<'a> Reader<'a> {
     fn new(content: &'a E, styles: &'a E, meta: &'a E, q: Option<ooxml::Package>) -> Reader<'a> {
         let mut l = Reader {
@@ -334,6 +338,13 @@ impl<'a> Reader<'a> {
                 self.doc.default_pp = self.para_props_of(p, 0.);
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
             }
+        }
+        // Without a direction of its own, a paragraph has that of the page.
+        let page = self.master_page("Standard").or(self.master_pages.first().copied()).and_then(|m| m.attr("style:page-layout-name")).and_then(|l| self.layout(l));
+        if self.doc.default_pp.rtl.is_none() && page.and_then(|l| l.child("style:page-layout-properties")).is_some_and(right_to_left) {
+            self.doc.default_pp.rtl = Some(true);
+        }
+        if let Some(d) = self.default_style_el {
             self.doc.hyphenation = super::typography::odt_hyphenate(d.child("style:text-properties")) == Some(true);
             self.doc.hyphen = super::typography::odt_hyphen_settings(d.child("style:paragraph-properties"), d.child("style:text-properties"));
         }
@@ -556,7 +567,7 @@ impl<'a> Reader<'a> {
         r.page_break_before = a("fo:break-before").map(|v| v == "page");
         r.background = a("fo:background-color").and_then(hex);
         r.borders = borders_of(p);
-        r.rtl = a("style:writing-mode").map(|w| w.starts_with("rl"));
+        r.rtl = a("style:writing-mode").filter(|w| *w != "page").map(|w| w.starts_with("rl"));
         super::typography::odt_paragraph(p, &mut r);
         r
     }
@@ -666,6 +677,7 @@ impl<'a> Reader<'a> {
             for (i, k) in ["fo:margin-top", "fo:margin-right", "fo:margin-bottom", "fo:margin-left"].iter().enumerate() {
                 mg[i] = x.attr(k).or(x.attr("fo:margin")).and_then(length).unwrap_or(mg[i]).max(0.);
             }
+            p.rtl = right_to_left(x);
             if let Some(c) = x.child("style:columns") {
                 p.columns = c.attr("fo:column-count").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 16);
                 p.column_gap = c.attr("fo:column-gap").and_then(length).unwrap_or(p.column_gap);

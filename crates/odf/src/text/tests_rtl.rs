@@ -40,3 +40,28 @@ fn rtl_odt_to_docx_and_back() {
     assert!(content.contains("style:font-size-complex=\"14pt\""));
     assert!(content.contains("style:language-complex=\"ar\""));
 }
+
+#[test]
+fn page_direction_both_ways() {
+    let page = |x: &str| format!("<style:page-layout-properties fo:page-width=\"21cm\" fo:page-height=\"29.7cm\" {x}style:print-orientation=\"portrait\"");
+    let bytes = odt("", "", "<text:p>שלום</text:p>", r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#);
+    let mut q = ooxml::Package::from_bytes(bytes).unwrap();
+    let styles = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+    assert!(styles.contains(&page("")));
+    q.set("styles.xml", styles.replacen(&page(""), &page("style:writing-mode=\"rl-tb\" "), 1).into_bytes());
+    let docx = to_docx(&q.write().unwrap()).unwrap().bytes;
+    let read = |b: &[u8]| {
+        let mut q = ooxml::Package::from_bytes(b.to_vec()).unwrap();
+        let part = q.primary().unwrap();
+        let n = q.xml(&part).unwrap();
+        let d = document::Document::read(&mut q, &part, &n, &mut Default::default()).unwrap();
+        let mut rtl = vec![];
+        document::paragraphs(&d.sections[0].blocks, &mut |p| rtl.push(p.prop.rtl));
+        (d.sections[0].rtl, rtl[0])
+    };
+    // A paragraph that says nothing goes as its page.
+    assert_eq!(read(&docx), (true, true));
+    let odt2 = from_docx(&docx).unwrap().bytes;
+    well_formed(&odt2);
+    assert_eq!(read(&to_docx(&odt2).unwrap().bytes), (true, true));
+}

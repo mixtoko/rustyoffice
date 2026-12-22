@@ -474,6 +474,7 @@ impl L<'_> {
             p.column_gap = c.attr("w:space").and_then(tw).unwrap_or(36.);
             p.col_separator = matches!(c.attr("w:sep"), Some("1" | "true" | "on"));
         }
+        p.rtl = s.child("w:bidi").is_some_and(active);
         p.page_num_start = s.child("w:pgNumType").and_then(|n| n.attr("w:start")).and_then(|v| v.parse().ok());
         p.page_num_format = s.child("w:pgNumType").and_then(|n| n.attr("w:fmt")).filter(|f| super::odt_write::odf_format(f).is_some() && *f != "decimal").map(String::from);
         if let Some(b) = s.child("w:pgBorders") {

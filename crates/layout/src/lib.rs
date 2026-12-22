@@ -122,8 +122,11 @@ impl Page {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PageTable {
     pub bbox: [f32; 4],
+    /// Column edges, from the side of the first column.
     pub borders: Vec<f32>,
     pub p: u32,
+    /// The first column is on the right.
+    pub rtl: bool,
 }
 /// Content with coordinates relative to its corner.
 #[derive(Clone, Debug, Default)]

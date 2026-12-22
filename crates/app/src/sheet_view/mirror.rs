@@ -1,6 +1,7 @@
 //! Sheets read from right to left: column A on the right. The sheet is laid out as always and
 //! mirrored on screen; the mouse is mirrored back before it reaches the sheet.
 use super::SheetView;
+use layout::Page;
 use crate::Rect;
 use render::Command;
 
@@ -16,9 +17,24 @@ impl SheetView {
     pub fn mirror_x(&self, x: f32) -> f32 {
         2. * self.area[0] + self.area[2] - x
     }
+    /// The buttons drawn on the sheet, for the window, are where they are seen.
+    pub(super) fn mirror_buttons(&mut self) {
+        let m = 2. * self.area[0] + self.area[2];
+        let rects = self.buttons.iter_mut().map(|b| &mut b.0).chain(self.outline_buttons.iter_mut().map(|b| &mut b.0));
+        rects.for_each(|r| r[0] = m - r[0] - r[2]);
+    }
     /// Where a rectangle of the sheet is seen.
     pub fn seen(&self, r: Rect) -> Rect {
         if self.rtl() { [self.mirror_x(r[0] + r[2]), r[1], r[2], r[3]] } else { r }
+    }
+}
+
+/// A printed page of a right-to-left sheet: from the right margin.
+pub(super) fn page(p: &mut Page, margin: (f32, f32)) {
+    let area = [margin.0, 0., p.width - margin.0 - margin.1, 0.];
+    commands(&mut p.commands, area);
+    for l in &mut p.links {
+        l.bbox[0] = 2. * area[0] + area[2] - l.bbox[0] - l.bbox[2];
     }
 }
 

@@ -30,6 +30,8 @@ pub(crate) struct LaidTable {
     /// Column edges from `x`, to change their widths, and the first paragraph of the table.
     pub borders: Vec<f32>,
     pub p: u32,
+    /// Its first column is on the right: the edges count from there.
+    pub rtl: bool,
 }
 
 /// Longest line of the text of a turned cell that decides the height of its row.
@@ -248,7 +250,7 @@ impl Engine<'_> {
             Some(*a)
         })).collect();
         let p = t.rows.first().and_then(|f| f.cells.first()).and_then(|c| c.blocks.first()).map_or(0, |b| if let Block::Paragraph(p) = b { p.id } else { 0 });
-        LaidTable { x, rows, borders, p }
+        LaidTable { x, rows, borders, p, rtl: t.rows.first().is_some_and(|f| f.rtl) }
     }
 
     /// The text of a cell turned a quarter, `across` wide and at least `room` high, which the

@@ -327,6 +327,18 @@ impl App {
         ];
         self.open_menu(c[0], c[1] + c[3] + 1., v);
     }
+    /// The sheet in view runs from right to left.
+    pub(super) fn sheet_rtl(&self) -> bool {
+        matches!(self.view(), Some(View::Sheet(v)) if v.rtl())
+    }
+    /// The arrows go where they point: on a right-to-left sheet the next column is on the left.
+    pub(super) fn sheet_arrow(&self, k: Key) -> Key {
+        match k {
+            Key::Left if self.sheet_rtl() => Key::Right,
+            Key::Right if self.sheet_rtl() => Key::Left,
+            k => k,
+        }
+    }
     /// Where the mouse is on the sheet as it is laid out: mirrored on a right-to-left sheet,
     /// inside its view or while something of the sheet is being dragged.
     pub(super) fn sheet_x(&self, x: f32, y: f32) -> f32 {

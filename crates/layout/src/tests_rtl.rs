@@ -118,6 +118,21 @@ fn rtl_tables_start_on_the_right() {
     assert!(x("א") > 250.);
 }
 
+#[test]
+fn right_to_left_section_starts_with_the_right_column() {
+    let mut d = doc((0..80).map(|i| Block::Paragraph(para(&format!("line{i}"), false))).collect());
+    (d.sections[0].columns, d.sections[0].column_gap, d.sections[0].column_line) = (2, 20., true);
+    let first = |d: &Document| {
+        let p = build(d);
+        let x = |w: &str| p[0].texts.iter().find(|t| &*t.shape.text == w).map(|t| t.x).unwrap();
+        let line = p[0].commands.iter().find_map(|c| if let render::Command::Line { x0, .. } = c { Some(*x0) } else { None });
+        (x("line0"), line)
+    };
+    assert_eq!(first(&d), (20., Some(150.)));
+    d.sections[0].rtl = true;
+    assert_eq!(first(&d), (160., Some(150.)));
+}
+
 /// About 300 pages of Arabic take about as long as 300 pages of Latin text.
 /// `cargo test --release -p layout three_hundred -- --ignored --nocapture`
 #[test]

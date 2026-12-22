@@ -216,11 +216,11 @@ impl<'a> Engine<'a> {
     }
     fn col_width(&self) -> f32 {
         let s = self.s();
-        document::typography::column_box(&s.column_widths, s.columns, s.column_gap, s.width - s.margin[1] - s.margin[3], self.col).1
+        s.column(self.col).1
     }
     fn x_col(&self) -> f32 {
         let s = self.s();
-        s.margin[3] + document::typography::column_box(&s.column_widths, s.columns, s.column_gap, s.width - s.margin[1] - s.margin[3], self.col).0
+        s.margin[3] + s.column(self.col).0
     }
     fn page_idx(&mut self) -> &mut PageState {
         self.page_list.last_mut().expect("siempre hay una página abierta")
@@ -969,7 +969,7 @@ impl<'a> Engine<'a> {
         self.paint_row(t, i, &mut d, &mut b, &mut notes, 0., repeat);
         if t.p != 0 {
             let w = t.borders.last().copied().unwrap_or(0.);
-            d.tables.push(crate::PageTable { bbox: [t.x, 0., w, t.rows[i].height], borders: t.borders.clone(), p: t.p });
+            d.tables.push(crate::PageTable { bbox: [t.x, 0., w, t.rows[i].height], borders: t.borders.clone(), p: t.p, rtl: t.rtl });
         }
         let (x, y) = (self.x_col(), self.y);
         b.iter_mut().for_each(|o| crate::translate(o, x, y));
@@ -1406,12 +1406,15 @@ fn page_borders(o: &mut Vec<Command>, s: &Section, [header, footer]: [bool; 2]) 
 
 /// The line between columns, as tall as the text of the columns after the first one.
 fn column_lines(o: &mut Vec<Command>, s: &Section, texts: &[crate::PageText]) {
-    let bbox = |k: usize| document::typography::column_box(&s.column_widths, s.columns, s.column_gap, s.width - s.margin[1] - s.margin[3], k);
+    let bbox = |k: usize| s.column(k);
     // Halfway between the end of a column and the start of the next.
-    let between = |k: usize| s.margin[3] + (bbox(k - 1).0 + bbox(k - 1).1 + bbox(k).0) / 2.;
+    let between = |k: usize| {
+        let (a, b) = if s.rtl { (bbox(k), bbox(k - 1)) } else { (bbox(k - 1), bbox(k)) };
+        s.margin[3] + (a.0 + a.1 + b.0) / 2.
+    };
     let second = between(1);
     let (mut y0, mut y1) = (f32::MAX, f32::MIN);
-    for t in texts.iter().filter(|t| t.x >= second && t.w > 0.) {
+    for t in texts.iter().filter(|t| (t.x >= second) != s.rtl && t.w > 0.) {
         y0 = y0.min(t.y);
         y1 = y1.max(t.y + t.h);
     }
