@@ -24,6 +24,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### In every app
 - In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
+- Buttons that only show a sign (close a tab, zoom, new sheet, tab stops of the ruler, name box) say what they do under the mouse.
 - Texts that were cut, covered or too faint in some languages, in dark mode or in small windows can be read whole: dialogs, the print preview, templates, the box to find and replace, and menu entries that are off.
 - Without a window (`--screenshot`, `--convert`…) nothing outside the program is touched: no file dialogs, downloads, printing, mail or other programs.
 - SmartArt is drawn in RustyWriter and RustyCalc as in RustyImpress, also when the file does not carry its drawing, and is saved in ODT, ODP and ODS as shapes; groups of shapes are drawn in RustyCalc.

@@ -265,7 +265,7 @@ impl Walk {
             }
             Step::Right(x, y) => self.app.right_click(*x, *y),
         }
-        self.app.move_to(1., 1.);
+        self.app.move_to(-9., -9.);
         self.settle();
         true
     }
@@ -332,6 +332,57 @@ fn draw(w: &mut Walk) {
     w.app.suite.component = crate::component::Component::Draw;
     w.app.new_drawing();
 }
+
+// With something chosen, text from right to left, and many tabs.
+fn writer_table(w: &mut Walk) {
+    writer(w);
+    w.app.make(Action::Table(2, 2));
+}
+fn writer_rtl(w: &mut Walk) {
+    w.app.suite.component = crate::component::Component::Writer;
+    w.app.new_document();
+    w.settle();
+    w.typed("مرحبا بالعالم 123\nשלום עולם abc\n");
+    w.app.key(Key::Char('a'), Mods { ctrl: true, ..Default::default() }, None);
+}
+fn writer_tabs(w: &mut Walk) {
+    writer(w);
+    (0..12).for_each(|_| w.app.new_document());
+}
+fn calc_chart(w: &mut Walk) {
+    calc(w);
+    w.app.key(Key::Char('a'), Mods { ctrl: true, ..Default::default() }, None);
+    w.app.make(Action::Chart(0));
+}
+fn calc_rtl(w: &mut Walk) {
+    w.app.suite.component = crate::component::Component::Calc;
+    w.app.new_workbook();
+    w.settle();
+    w.typed("شهر\tמכירות\nيناير\t10\n");
+}
+fn impress_shape(w: &mut Walk) {
+    impress(w);
+    w.app.make(Action::Impress(impress::Op::Shape(2)));
+}
+fn impress_table(w: &mut Walk) {
+    impress(w);
+    w.app.make(Action::Table(2, 2));
+}
+fn draw_shape(w: &mut Walk) {
+    draw(w);
+    w.app.make(Action::Impress(impress::Op::Shape(2)));
+}
+type Start = (&'static str, fn(&mut Walk));
+const MORE: [Start; 8] = [
+    ("writer table", writer_table),
+    ("writer rtl", writer_rtl),
+    ("writer tabs", writer_tabs),
+    ("calc chart", calc_chart),
+    ("calc rtl", calc_rtl),
+    ("impress shape", impress_shape),
+    ("impress table", impress_table),
+    ("draw shape", draw_shape),
+];
 
 /// Language, window, scale and dark theme.
 const OTHERS: [(Lang, (f32, f32), f32, bool); 5] = [
@@ -450,6 +501,9 @@ fn walk() {
         if only.is_empty() || only == n {
             let t = std::time::Instant::now();
             sweep(n, make, (900, 600), depth, &mut f);
+            for (m, make) in MORE.iter().filter(|m| m.0.starts_with(n)) {
+                sweep(m, *make, (900, 600), depth - 1, &mut f);
+            }
             eprintln!("{n}: {} screens, {:.1?}", f.screens, t.elapsed());
         }
     }
@@ -482,4 +536,71 @@ fn hidden_buttons_work() {
             assert_eq!(from_menu, open(&w), "{name}: {a:?}");
         }
     }
+}
+/// The help of every button stays in the window, and those that say nothing by themselves have one.
+#[test]
+fn help_whole() {
+    let mut wrong = vec![];
+    for (name, make) in [("writer", writer as fn(&mut Walk)), ("calc", calc), ("impress", impress), ("draw", draw)] {
+        for size in [(900, 600), (700, 460)] {
+            let mut w = Walk::new(make, size, false);
+            NOTES.with(|n| *n.borrow_mut() = Notes::default());
+            ON.set(true);
+            w.paint(1.);
+            ON.set(false);
+            let texts = NOTES.with(|n| std::mem::take(&mut *n.borrow_mut())).texts;
+            let content = w.app.content;
+            for (c, a) in w.app.areas.clone() {
+                // The bars to scroll and the rulers are not buttons.
+                let s = format!("{a:?}");
+                if s.starts_with("Bar(") || s.contains("(Ruler(") || across(c, content).0 > 1. && across(c, content).1 > 1. || c[2] > 200. {
+                    continue;
+                }
+                let alone = !texts.iter().any(|t| t.s.chars().filter(|c| c.is_alphabetic()).count() > 1 && within(t.c, c, 2.));
+                for l in Lang::ALL {
+                    lang::set_global(l);
+                    w.app.move_to(c[0] + c[2] / 2., c[1] + c[3] / 2.);
+                    w.app.help_box = None;
+                    w.paint(1.);
+                    match w.app.help_box {
+                        Some(b) if !within(b, [0., 0., size.0 as f32, size.1 as f32], 0.) => wrong.push(format!("{name} {l:?} {size:?} {a:?}: {b:?} is outside")),
+                        None if alone && l == Lang::Es => wrong.push(format!("{name} {size:?} {a:?} {c:?}: no help")),
+                        _ => {}
+                    }
+                }
+                lang::set_global(Lang::Es);
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+/// What opens over the window leaves nothing painted when it is closed with Escape.
+#[test]
+fn nothing_left_behind() {
+    let mut wrong = vec![];
+    for (name, make) in [("writer", writer as fn(&mut Walk)), ("calc", calc), ("impress", impress), ("draw", draw)] {
+        let size = (900, 600);
+        let w = Walk::new(make, size, false);
+        for a in w.presses() {
+            let mut w = Walk::new(make, size, false);
+            w.app.move_to(-9., -9.);
+            w.settle();
+            let before = w.px.clone();
+            if !w.step(&Step::Press(a)) || front(&w.app.areas, 900., 600.) == 0 {
+                continue;
+            }
+            for _ in 0..3 {
+                if front(&w.app.areas, 900., 600.) > 0 {
+                    w.app.key(Key::Esc, Mods::default(), None);
+                    w.settle();
+                }
+            }
+            if front(&w.app.areas, 900., 600.) > 0 {
+                wrong.push(format!("{name} {a:?}: Escape does not close it"));
+            } else if let Some(i) = (0..before.len()).find(|&i| before[i] != w.px[i]) {
+                wrong.push(format!("{name} {a:?}: {} pixels are not as before, from {:?}", (0..before.len()).filter(|&i| before[i] != w.px[i]).count(), (i % 900, i / 900)));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
