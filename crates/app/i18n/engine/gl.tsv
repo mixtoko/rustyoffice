@@ -1024,7 +1024,16 @@ usa una función que no se conoce aquí	usa unha función que aquí non se coñe
 Una tabla dinámica admite 256 valores como mucho	Unha táboa dinámica admite 256 valores como máximo
 tiene más de 256 valores	ten máis de 256 valores
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Algunha imaxe das cabeceiras non se gardou: entre todas ocupan demasiado.
+El espacio entre las celdas de una tabla no se guarda en ODT.	O espazo entre as celas dunha táboa non se garda en ODT.
+Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	As táboas con texto arredor gárdanse no seu sitio do texto, sen texto arredor.
+Los cambios de formato registrados se guardan ya aceptados.	Os cambios de formato rexistrados gárdanse xa aceptados.
+Los campos que el formato no tiene se guardan como el texto que enseñan.	Os campos que o formato non ten gárdanse como o texto que amosan.
+Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	As fórmulas que non están soas nunha cela gárdanse en ODT como o seu resultado.
+El espacio entre las celdas de una tabla no se guarda en RTF.	O espazo entre as celas dunha táboa non se garda en RTF.
 algunas transiciones se cambian por un fundido	algunhas transicións cámbianse por un esvaecemento
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	algúns efectos pérdense (reflexos, relevos, sombras interiores ou imaxes en dous tons)
 las líneas diagonales de las celdas se pierden	as liñas diagonais das celas pérdense
 hay imágenes que no se muestran: entre todas ocupan demasiado	hai imaxes que non se mostran: entre todas ocupan demasiado
+Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	As tramas e os degradados das celas gárdanse en ODS como unha cor lisa.
+Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	As iconas elixidas unha a unha nun formato condicional gárdanse en ODS como as do seu xogo.
+Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode facer nunha folla protexida gárdase en ODS só en parte: ordenar, dar formato e os intervalos con permiso non.

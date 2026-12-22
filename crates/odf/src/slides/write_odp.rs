@@ -957,6 +957,15 @@ pub(super) fn numbering(t: &str) -> (&'static str, &'static str, &'static str) {
     (f, pre, suf)
 }
 
+/// How a picture is flipped.
+fn mirror(b: &Rect) -> String {
+    let v = match (b.fh, b.fv) {
+        (true, true) => "horizontal vertical",
+        (true, false) => "horizontal",
+        _ => "vertical",
+    };
+    format!(" style:mirror=\"{v}\"")
+}
 /// Box with rotation: `svg:x`... or `draw:transform`.
 fn position(c: &Rect) -> String {
     let mut s = format!(" svg:width=\"{}\" svg:height=\"{}\"", cm(c.w.max(0)), cm(c.h.max(0)));
