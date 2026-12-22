@@ -1,0 +1,154 @@
+//! Laying out only up to a few pages after a change, and the rest later, gives the same as
+//! laying out everything.
+use super::*;
+use document::*;
+
+fn para(id: u32, words: usize) -> Block {
+    let prop = Arc::new(PropC { font: "Carlito".into(), size: 12., ..Default::default() });
+    let mut p = Paragraph { id, end: prop.clone(), ..Default::default() };
+    p.chunks.push(Run { prop, content: RunContent::Text(format!("{id} {}", "palabra ".repeat(words)).into()) });
+    p.prop.keep_next = id % 11 == 0;
+    p.prop.page_break_before = id % 53 == 0;
+    Block::Paragraph(p)
+}
+fn footer() -> Option<Arc<Vec<Block>>> {
+    let Block::Paragraph(mut p) = para(0, 0) else { unreachable!() };
+    let prop = p.end.clone();
+    p.chunks = [RunContent::PageNum, RunContent::Text(" de ".into()), RunContent::PageCount].map(|content| Run { prop: prop.clone(), content }).into();
+    Some(Arc::new(vec![Block::Paragraph(p)]))
+}
+struct Dice(u64);
+impl Dice {
+    fn throw(&mut self, n: usize) -> usize {
+        self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (self.0 >> 33) as usize % n
+    }
+}
+/// Kinds: 0 plain, 1 with the number of pages in the footer, 2 with two sections and columns,
+/// 3 with the number of pages in the text.
+fn doc(kind: usize) -> Document {
+    let blocks = |a: u32, n: u32| (a..a + n).map(|i| para(i, i as usize * 7 % 45)).collect::<Vec<_>>();
+    let mut s = Section { width: 300., height: 200., margin: [20., 20., 40., 20.], blocks: blocks(1, 160), ..Default::default() };
+    if kind == 1 {
+        s.footers[0] = footer();
+    }
+    if kind == 3 {
+        let f = footer().unwrap();
+        s.blocks.insert(3, f[0].clone());
+    }
+    let mut sections = vec![s];
+    if kind == 2 {
+        sections.push(Section { columns: 2, column_gap: 10., ..Section { blocks: blocks(200, 90), ..sections[0].clone() } });
+        sections.push(Section { blocks: blocks(300, 40), ..sections[0].clone() });
+    }
+    Document { sections, default_tab: 36., ..Default::default() }
+}
+fn shown(p: &[Page]) -> Vec<String> {
+    p.iter().map(|p| format!("{p:?}")).collect()
+}
+
+#[test]
+fn stopping_after_some_pages_and_going_on_is_the_same() {
+    let stop = AtomicBool::new(false);
+    let mut all = [0; 2];
+    for kind in 0..4 {
+        let mut d = doc(kind);
+        let mut f = Fonts::default();
+        let (mut p, mut h) = layout_editable(&d, &mut f);
+        let mut dice = Dice(kind as u64 + 5);
+        let (mut id, mut cuts, mut whole, mut back, mut kept) = (1000, 0, 0, 0, 0);
+        let (mut sec, mut b) = (0, 20);
+        for step in 0..70 {
+            // Mostly near the last change, as when typing.
+            if dice.throw(6) == 0 {
+                sec = dice.throw(d.sections.len());
+                b = dice.throw(d.sections[sec].blocks.len());
+            }
+            let before = d.clone();
+            let blocks = &mut d.sections[sec].blocks;
+            b = b.min(blocks.len() - 2);
+            let was = h.stale();
+            let how = match dice.throw(5) {
+                0 | 1 => {
+                    id += 1;
+                    blocks[b] = para(id, dice.throw(40));
+                    blocks.insert(b + 1, para(id + 5000, dice.throw(40)));
+                    1
+                }
+                2 | 3 if blocks.len() > 60 => {
+                    blocks.remove(b + 1);
+                    -1
+                }
+                _ => {
+                    id += 1;
+                    blocks[b] = para(id, dice.throw(40));
+                    0
+                }
+            };
+            // A layout of the rest that was on its way when something changed further back.
+            let earlier = was.filter(|_| how == 0).map(|_| h.pending().layout(&before, &mut f, &stop).unwrap());
+            let more = Some(dice.throw(3)).filter(|_| dice.throw(8) > 0);
+            let r = relayout_upto(&d, &mut f, (sec, b), how, more, &mut p, &mut h);
+            let (q, g) = layout_editable(&d, &mut f);
+            let (seen, right) = (shown(&p), shown(&q));
+            let place = format!("{kind}, step {step}, section {sec}, block {b}, {how}, {more:?}: {r:?} up to {:?} of {}", h.stale(), q.len());
+            match r {
+                Relaid::Whole => {
+                    whole += 1;
+                    back += was.is_some() as usize;
+                    assert_eq!(h.stale(), None);
+                    assert!(seen == right, "{place}");
+                }
+                Relaid::Cut => {
+                    cuts += 1;
+                    let n = h.stale().unwrap();
+                    assert!(n > 0 && n <= p.len());
+                    // Only the number of pages may be the one from before.
+                    if kind != 1 && kind != 3 || p.len() == q.len() && kind == 1 && h.count == q.len() {
+                        let other = (0..n).find(|i| seen[*i] != right[*i]);
+                        assert!(other.is_none(), "{place}: {other:?}, before {was:?}\n{}\n{}", p[other.unwrap()].text(), q[other.unwrap()].text());
+                    }
+                    let earlier = earlier.filter(|r| h.apart() && !r.whole());
+                    kept += earlier.is_some() as usize;
+                    if earlier.is_some() || dice.throw(3) == 0 {
+                        let r = earlier.map_or_else(|| h.pending().layout(&d, &mut f, &stop).unwrap(), |r| r);
+                        h.complete(&mut p, r);
+                        assert_eq!(h.stale(), None);
+                        assert!(shown(&p) == right, "the rest of {place}");
+                        assert_eq!(h.points.iter().map(|h| h.page_list).collect::<Vec<_>>(), g.points.iter().map(|h| h.page_list).collect::<Vec<_>>());
+                        assert!(h.points.iter().zip(&g.points).all(|(a, b)| a.same(b)), "{place}");
+                    }
+                }
+                Relaid::No => (p, h) = (q, g),
+            }
+        }
+        assert!(cuts > 12 && whole + back > 5, "{kind}: {cuts} {whole} {back}");
+        all = [all[0] + back, all[1] + kept];
+    }
+    assert!(all[0] > 3 && all[1] > 1, "{all:?}");
+}
+
+#[test]
+fn nothing_is_left_of_a_layout_that_was_stopped() {
+    let d = doc(0);
+    let (_, h) = layout_editable(&d, &mut Fonts::default());
+    assert!(h.pending().layout(&d, &mut Fonts::default(), &AtomicBool::new(true)).is_none());
+    assert!(Checkpoints::default().pending().layout(&d, &mut Fonts::default(), &AtomicBool::new(true)).is_none());
+}
+
+/// Enter and Backspace take the same however many pages come after.
+#[test]
+fn a_change_does_not_reach_the_end() {
+    let mut d = doc(0);
+    d.sections[0].blocks = (1..1500).map(|i| para(i * 53 + 1, 25)).collect();
+    let mut f = Fonts::default();
+    let (mut p, mut h) = layout_editable(&d, &mut f);
+    assert!(p.len() > 200);
+    d.sections[0].blocks.insert(31, para(2, 21));
+    assert_eq!(relayout_upto(&d, &mut f, (0, 30), 1, Some(2), &mut p, &mut h), Relaid::Cut);
+    assert!(h.stale().unwrap() < 26, "{:?} of {}", h.stale(), p.len());
+    // Going back leads to the pages that were left.
+    d.sections[0].blocks.remove(31);
+    assert_eq!(relayout_upto(&d, &mut f, (0, 30), -1, Some(2), &mut p, &mut h), Relaid::Whole);
+    assert!(shown(&p) == shown(&layout(&d, &mut f)));
+}

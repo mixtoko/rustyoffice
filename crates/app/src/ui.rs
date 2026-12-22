@@ -2173,6 +2173,7 @@ impl App {
         if self.show.is_some() {
             return self.show_window_click(x, y);
         }
+        self.layout_before(false);
         self.mouse = (x, y);
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
@@ -2544,6 +2545,7 @@ impl App {
         if self.show.is_some() {
             return self.show_key(k, m);
         }
+        self.layout_before(self.is_typing(k, m));
         if let Some(r) = self.shared_panel_key(k, m, text) {
             return r;
         }

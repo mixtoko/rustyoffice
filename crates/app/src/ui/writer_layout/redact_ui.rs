@@ -179,6 +179,7 @@ impl App {
             sheets: None,
             target: crate::ui::paper::Target::Visor,
             protected,
+            sign: None,
         };
         Ok((job, name))
     }

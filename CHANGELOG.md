@@ -64,6 +64,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Long sheets take a fraction of the memory to export or print (600,000 rows: 128 MB instead of 590): pages are drawn while the file is written.
 - Large documents answer sooner: running totals, `COUNTIFS`, `SUMIFS` and `COUNTIF` with `<` or `>` over whole columns, conditional formats that
   count, typing at the end of a long text document, and the first change and every save of an ODF file.
+- No key waits for a whole text document: Enter, Backspace and undo lay out the pages in view and the rest follows in another thread. Documents that
+  say "page X of Y" were laid out whole, twice, with every key.
+- RustyCalc compares two texts without copying them: sorting, lookups and criteria over columns of text take less time.
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
 
 ### Fixed
