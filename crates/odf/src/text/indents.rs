@@ -18,6 +18,8 @@ struct Ends {
     to: [f32; 2],
     /// What border and padding take.
     pad: [f32; 2],
+    /// The left ones without those of lists: what is left when the list is taken off.
+    bare: [f32; 2],
     list: Option<(usize, u8)>,
 }
 
@@ -67,6 +69,9 @@ impl Indents {
                     e.to[0] = level.left;
                 }
             }
+            if l.0 == NO_LIST {
+                (e.from[0], e.to[0]) = (up.bare[0], up.bare[1]);
+            }
             e.list = Some(l);
         }
         let mut write = [None; 2];
@@ -81,6 +86,7 @@ impl Indents {
             (e.from[k], e.to[k]) = (from, if own.is_some() || moved { to } else { e.to[k] });
             write[k] = (own.is_some() || moved).then_some(to);
         }
+        e.bare = [p.left.unwrap_or(up.bare[0]), write[0].unwrap_or(up.bare[1])];
         (e, write)
     }
     fn put(p: &mut PropP, [left, right]: [Option<f32>; 2]) {

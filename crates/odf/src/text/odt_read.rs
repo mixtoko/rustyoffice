@@ -398,6 +398,8 @@ impl<'a> Reader<'a> {
                     self.list_idx(l).map(|i| (i, own.unwrap_or(1).clamp(1, 9) - 1))
                 }
                 (None, Some(n), Some(o)) => Some((o, n.min(9) - 1)),
+                // Without the list of its parent, if that one has any.
+                _ if e.attr("style:list-style-name") == Some("") => Some((NO_LIST, 0)),
                 _ => None,
             };
             let name = e.attr("style:display-name").map(String::from).unwrap_or_else(|| decode(&id));
@@ -411,6 +413,11 @@ impl<'a> Reader<'a> {
                 pc,
                 list,
             });
+        }
+        let parents = |s: &Style| self.doc.list_of_style(s.parent.as_deref()).is_none();
+        let idle: Vec<usize> = (0..self.doc.styles.len()).filter(|i| self.doc.styles[*i].list.is_some_and(|l| l.0 == NO_LIST) && parents(&self.doc.styles[*i])).collect();
+        for i in idle {
+            self.doc.styles[i].list = None;
         }
         let indents = Indents::new(&self.doc, To::Word);
         let mut styles: Vec<PropP> = self.doc.styles.iter().map(|s| indents.style(&self.doc, s)).collect();
@@ -1119,6 +1126,11 @@ impl<'a> Reader<'a> {
                     list = Some(ListRef { list: i, instance: self.instance(i, true), level: 0, restart: None, unnumbered: false });
                 }
             }
+        }
+        // Without the list of its style: said with an empty name, or in a heading.
+        let off = auto.and_then(|a| a.attr("style:list-style-name")).is_some_and(str::is_empty) || e.is("text:h") && e.attr("text:is-list-header") == Some("true");
+        if list.is_none() && off && self.doc.list_of_style(style.as_deref()).is_some() {
+            list = Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true });
         }
         if e.is("text:h") {
             let n = e.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 9);

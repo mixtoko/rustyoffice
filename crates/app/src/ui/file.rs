@@ -372,6 +372,7 @@ impl App {
                 p.path = path;
                 p.title = name;
                 super::impress::names::tell(p);
+                p.warnings.retain(|a| a != document::edit::DAMAGED);
                 p.mark_saved();
                 let id = p.id;
                 self.forget_copy(id);

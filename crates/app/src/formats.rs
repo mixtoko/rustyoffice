@@ -251,7 +251,7 @@ fn noted(mut q: Package, p: &Path) -> Package {
 }
 
 /// Whether what the tab holds is a translation and not the file itself.
-fn translated(p: &Path) -> bool {
+pub fn translated(p: &Path) -> bool {
     extension(p) == "xlsb" || empty(p).is_some() || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some() || pdf(p)
 }
 

@@ -751,6 +751,18 @@ impl Doc {
             self.warnings.push(s.to_string());
         }
     }
+    /// The list that a paragraph style gives, its own or that of an ancestor.
+    pub fn list_of_style(&self, id: Option<&str>) -> Option<(usize, u8)> {
+        let mut at = id.and_then(|i| self.style(i));
+        for _ in 0..40 {
+            let s = at?;
+            if s.list.is_some() {
+                return s.list.filter(|l| l.0 != NO_LIST);
+            }
+            at = s.parent.as_deref().and_then(|p| self.style(p));
+        }
+        None
+    }
     pub fn style(&self, id: &str) -> Option<&Style> {
         self.styles.iter().find(|e| e.id == id)
     }

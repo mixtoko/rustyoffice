@@ -70,6 +70,7 @@ fn from_word_and_back_many_times() {
     let of = |pp: &str| format!("{normal}{}", style("S", "Normal", pp));
     let s = "<w:pStyle w:val=\"S\"/>";
     let num = "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>";
+    let none = "<w:numPr><w:numId w:val=\"0\"/></w:numPr>";
     let both = format!("{BOX}{}", ind(72, 36));
     for (what, defaults, styles, pp, odf) in [
         ("indent in the style", String::new(), of(&ind(72, 36)), format!("{s}{BOX}"), Some((67., 31.))),
@@ -86,11 +87,15 @@ fn from_word_and_back_many_times() {
         ("a list", String::new(), normal.clone(), format!("{num}{BOX}"), Some((45., -5.))),
         ("a list and a style with border", String::new(), of(&both), format!("{s}{num}"), Some((45., 31.))),
         ("the list of the style", String::new(), of(&format!("{num}{BOX}")), s.into(), Some((45., -5.))),
+        ("the list of the style taken off", String::new(), of(&format!("{num}{BOX}")), format!("{s}{none}"), Some((-5., -5.))),
+        ("the list taken off, with its indent", String::new(), of(&format!("{num}{both}")), format!("{s}{none}"), Some((67., 31.))),
+        ("the list taken off without border", String::new(), of(num), format!("{s}{none}"), Some((0., 0.))),
+        ("the list taken off in a style", String::new(), format!("{}{}", of(&format!("{num}{BOX}")), style("T", "S", none)), "<w:pStyle w:val=\"T\"/>".into(), Some((-5., -5.))),
         ("a list without border", String::new(), normal.clone(), num.into(), None),
         ("nothing", String::new(), of(&ind(72, 36)), s.into(), Some((72., 36.))),
     ] {
         let mut d = docx(&defaults, &styles, &pp);
-        let first = in_word(&d);
+        let (first, numbers) = (in_word(&d), marked(&d));
         for turn in 0..4 {
             let o = from_docx(&d).unwrap().bytes;
             if let Some(e) = odf {
@@ -98,8 +103,21 @@ fn from_word_and_back_many_times() {
             }
             d = to_docx(&o).unwrap().bytes;
             near(in_word(&d), first, &format!("{what}, Word, {turn}"));
+            assert_eq!(marked(&d), numbers, "{what}, {turn}");
+        }
+        if what.contains("taken off") {
+            let r = to_rtf(&d, &mut |_, _| None).unwrap().bytes;
+            let r = String::from_utf8(r).unwrap();
+            let p = &r[r.rfind("\\pard").unwrap()..];
+            assert!(!p.contains("\\ls") && !p.contains("\\li1000"), "{what}: {p}");
         }
     }
+}
+/// Whether the first paragraph has a number.
+fn marked(b: &[u8]) -> bool {
+    let d = Document::from_package(&mut Package::from_bytes(b.to_vec()).unwrap()).unwrap();
+    let document::Block::Paragraph(p) = &d.sections[0].blocks[0] else { panic!() };
+    p.mark.is_some()
 }
 
 /// The places measured in what LibreOffice draws.

@@ -312,7 +312,9 @@ fn saving_mends_a_damaged_document_that_has_not_changed() {
     std::fs::write(&path, q.write().unwrap()).unwrap();
     let mut b = Bench::new();
     b.opened(&path);
+    assert_eq!(b.app.tabs[0].warnings, [document::edit::DAMAGED]);
     b.app.make(Action::Save);
+    assert!(b.app.tabs[0].warnings.is_empty());
     let saved = std::fs::read(&path).unwrap();
     testdir::package::check("mended", &saved);
     assert_eq!(b.app.tabs[0].note.as_deref(), Some("Guardado"));

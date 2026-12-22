@@ -339,7 +339,7 @@ impl DocxWriter<'_> {
             }
             o.push_str("<w:qFormat/>");
             if s.kind == StyleKind::Paragraph {
-                let num = s.list.map(|(l, n)| (self.style_num(l), n));
+                let num = s.list.map(|(l, n)| if l == NO_LIST { (0, 0) } else { (self.style_num(l), n) });
                 let p = self.ppr(&s.pp, None, num, None, None, None);
                 if !p.is_empty() {
                     let _ = write!(o, "<w:pPr>{p}</w:pPr>");
@@ -674,7 +674,8 @@ impl DocxWriter<'_> {
             return self.paragraph(&rest, o, rels, sect);
         }
         let (num, ind) = match &p.list {
-            Some(l) if l.unnumbered => (None, self.d.lists.get(l.list).and_then(|x| x.levels.get(l.level as usize)).map(|n| n.left)),
+            // Number zero takes off the list that the style gives.
+            Some(l) if l.unnumbered => (self.d.list_of_style(p.style.as_deref()).map(|_| (0, 0)), self.d.lists.get(l.list).and_then(|x| x.levels.get(l.level as usize)).map(|n| n.left)),
             Some(l) if (l.level as usize) < 9 && l.list < self.d.lists.len() => (Some((self.num(l), l.level)), None),
             _ => (None, None),
         };

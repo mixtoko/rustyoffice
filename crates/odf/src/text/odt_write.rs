@@ -712,6 +712,9 @@ impl OdtWriter<'_> {
             if let Some(n) = s.pp.outline.filter(|n| (1..=10).contains(n)) {
                 let _ = write!(o, " style:default-outline-level=\"{n}\"");
             }
+            if s.list.is_some_and(|l| l.0 == NO_LIST) {
+                o.push_str(" style:list-style-name=\"\"");
+            }
             if let Some((l, k)) = s.list.filter(|(l, _)| Some(*l) != self.outline && *l < self.lists.len()) {
                 let _ = write!(o, " style:list-style-name=\"{}\"", xml_escape(&self.lists[l]));
                 if k > 0 {
@@ -1039,10 +1042,14 @@ impl OdtWriter<'_> {
             a.push_str(" fo:break-before=\"column\"");
         }
         let tp = if empty { self.text_props(&p.pc) } else { String::new() } + super::typography::odt_hyphens(pp);
-        let name = if a.is_empty() && h.is_empty() && tp.is_empty() && master_page.is_none() {
+        let off = p.list.as_ref().is_some_and(|l| l.list == NO_LIST) && self.d.list_of_style(p.style.as_deref()).is_some();
+        let name = if a.is_empty() && h.is_empty() && tp.is_empty() && master_page.is_none() && !off {
             style.clone()
         } else {
-            let mp = master_page.as_ref().map(|m| format!(" style:master-page-name=\"{}\"", xml_escape(&m.0))).unwrap_or_default();
+            let mut mp = master_page.as_ref().map(|m| format!(" style:master-page-name=\"{}\"", xml_escape(&m.0))).unwrap_or_default();
+            if off {
+                mp.push_str(" style:list-style-name=\"\"");
+            }
             let mut c = String::new();
             if !a.is_empty() || !h.is_empty() {
                 let _ = write!(c, "<style:paragraph-properties{a}>{h}</style:paragraph-properties>");
