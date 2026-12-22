@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- Charts pasted from another program, and charts or SmartArt copied again before saving (also by duplicating their slide), are saved as what they are: PowerPoint could call the presentation damaged.
 - The alternative text and the title of a group are kept between ODP and PPTX.
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
@@ -39,6 +40,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Emoji are drawn in colours, with their skin tones, if the system has a font for them: some came out as an odd black sign.
 - Closing while a PDF is being exported, a mail merge is under way or a document is being signed asks first, and can wait for it to finish; if it fails, the document stays open and says why.
 - Several windows of the same program (Window > New Window), without starting it again: the Window menu lists them and goes from one to another. A document can be moved to another window, or to a new one, from that menu or from its tab. A file is open in one window only; opening it again shows that window. Quitting asks about the changes of all of them first, and cancelling leaves every window as it was.
+- The fonts embedded in a presentation, drawing or PDF leave the memory when it is closed: they stayed in it for as long as the program was open.
 - Everything the programs can put in a document, saved in each of their formats, is now checked as strictly as other programs read it, and opened with LibreOffice.
 - `--convert` says what the new format could not keep.
 - A menu bar with File, Edit, View, Insert, Format, Tools and Help, and the menus of each app, in the order of LibreOffice and with their shortcuts. It takes the place of the buttons that opened menus; Save, Slide Show, Open and the theme stay at its right while there is room, and nothing is lost in a narrow window. On macOS the bar at the top of the screen has the same menus.
@@ -72,6 +74,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Dates and amounts filled with Fill > Series, Ctrl+D, Ctrl+J or Ctrl and the handle widen their column, as those of the handle did, and do not come out as ####.
 - Charts of columns that are not together, chosen with Ctrl, as long as they have the same rows; the box with the name of the cell also takes several ranges («A1:A9;D1:D9»).
 - Insert > Chart on a pivot table makes a pivot chart, and those with several fields in columns name their series and leave out subtotals.
+- Find and replace can look in all the sheets of the workbook (Alt+S); what is replaced in them is undone in one step.
+- Importing a CSV: texts of fixed width, cut where you say, and a list of types for each column with "Number", that reads 007, 1.234,50- or (12,50). Dates may come without separators (20261231) or with a time.
+- Lists of your own for the fill handle and for sorting (Tools > Preferences > Fill lists).
+- Importing a CSV with options takes a third of the time and half the memory, and one of more than 1 MB is read without holding up the window. Accents that first appear far into a file that is not UTF-8 are no longer lost, and a date that does not exist stays as the file has it. A last line ending in a separator, with no line break after it, was left out.
+- Saving a CSV with no rows or columns moved takes less than half the time, and about a third less after moving them.
+- A workbook with a character that XML does not allow (U+FFFE or U+FFFF) in a cell can be saved.
 - `_xlfn.IFERROR`, `_xlfn.SUMIFS` and the other functions of Excel 2007 that some files bring with a prefix they should not have are read as what they are, and written in ODS and XLSX as Excel and LibreOffice know them.
 - Pictures in a sheet can be cropped, replaced by another in the same place, made brighter, greyer or more transparent, and given an alternative text (right-click > Format Picture); the crop and colours of the file are now drawn.
 - A CSV or TSV with a single column keeps the commas, semicolons and tabs of its texts: they were read as more columns.
@@ -127,6 +135,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Conditional text in letters: one text or another depending on the data of each record (Insert > Fields > Conditional Text…). Word's `IF` fields, also one inside another, are now followed when merging; in ODT they are LibreOffice's conditional text. Conditions that Word does not have are kept as they are.
 - Deleting a field that has others in its instruction no longer leaves their text behind.
 - Citations and bibliography in ISO 690 (first element and date), MLA (9th edition), Chicago (author-date, 18th edition) and Harvard (Anglia), besides APA and IEEE. Documents of Word that use them are now updated instead of left as they were, and ODT keeps the style.
+- Frames of Word (`w:framePr`: the address of a letter or an envelope, the page number of a header) are drawn where they say, with the text around them, instead of among the paragraphs, and are saved in ODT as text boxes.
+- The page styles of an ODT keep their names when it is saved, instead of becoming «Standard».
 - Works of the same author and year are told apart with a letter (2021a, 2021b), also in APA.
 - The alternative text of a group of shapes is kept when an ODT is opened, and a heading of a list marked as having no number has none.
 - Saving a DOCX as ODT says when the data other programs keep in it (`customXml`) stays out.
@@ -159,7 +169,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - A column break leaves what follows in another paragraph, so a heading after it does not take the text before it too.
 - Pictures, tables and charts are inserted as wide as their column at most, and never taller than the page.
 - Accepting the page format without changes no longer modifies the document.
-- Citations in a style that RustyWriter does not write (MLA, Chicago…) stay as they are when the document is updated with F9, and
+- Citations in a style that RustyWriter does not write (GOST, Turabian…) stay as they are when the document is updated with F9, and
   the style of the document is kept. They were rewritten in APA.
 - Typing in a paragraph with footnotes, in a table with them or in the text of a footnote takes about ten times less in a document
   of 300 pages, and so does Enter in a cell or a footnote.

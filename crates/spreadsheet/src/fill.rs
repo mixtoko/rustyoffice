@@ -36,15 +36,65 @@ pub const LISTS: &[&[&str]] = &[
     &["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"],
 ];
 
+/// The lists of the user, that go after those of the program. Each text, and in lower case.
+type Own = Vec<Vec<(String, String)>>;
+static OWN: std::sync::RwLock<Option<std::sync::Arc<Own>>> = std::sync::RwLock::new(None);
+/// Lists of the user, texts of each one and letters of each text.
+const MOST: (usize, usize, usize) = (200, 1000, 255);
+
+fn own() -> Option<std::sync::Arc<Own>> {
+    OWN.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+/// The lists written one in each line, with their texts between commas or semicolons. A list needs two different ones.
+fn read_own(text: &str) -> Own {
+    let list = |l: &str| {
+        let mut v: Vec<(String, String)> = vec![];
+        let mut seen = std::collections::HashSet::new();
+        for t in l.split([',', ';']).map(str::trim).filter(|t| !t.is_empty() && t.chars().count() <= MOST.2) {
+            let low = t.to_lowercase();
+            if v.len() < MOST.1 && seen.insert(low.clone()) {
+                v.push((t.to_string(), low));
+            }
+        }
+        v
+    };
+    text.lines().map(list).filter(|v| v.len() > 1).take(MOST.0).collect()
+}
+/// Sets the lists of the user, as `own_text` gives them.
+pub fn set_own(text: &str) {
+    let v = read_own(text);
+    *OWN.write().unwrap_or_else(|e| e.into_inner()) = (!v.is_empty()).then(|| v.into());
+}
+/// How those lists are understood, to write them back.
+pub fn clean(text: &str) -> String {
+    read_own(text).iter().map(|l| l.iter().map(|t| t.0.as_str()).collect::<Vec<_>>().join(", ")).collect::<Vec<_>>().join("\n")
+}
+/// The first texts of each list, those of the program and those of the user.
+pub fn names() -> Vec<String> {
+    let name = |v: Vec<&str>, all: usize| format!("{}{}", v.join(", "), if all > v.len() { ", …" } else { "" });
+    let mut o: Vec<String> = LISTS.iter().map(|l| name(l[..3].to_vec(), l.len())).collect();
+    o.extend(own().iter().flat_map(|v| v.iter()).map(|l| name(l.iter().take(3).map(|t| t.0.as_str()).collect(), l.len())));
+    o
+}
+
 /// Position of a text in a list, ignoring case; `only` restricts the search to that list.
 pub fn find(text: &str, only: Option<usize>) -> Option<(usize, usize)> {
     let t = text.trim().to_lowercase();
-    if t.is_empty() || t.len() > 16 {
+    if t.is_empty() {
         return None;
     }
-    order().into_iter().filter(|i| only.is_none_or(|o| o == *i)).find_map(|i| LISTS[i].iter().position(|x| *x == t).map(|p| (i, p)))
+    let own = own();
+    let at = |i: usize| match LISTS.get(i) {
+        Some(_) if t.len() > 16 => None,
+        Some(l) => l.iter().position(|x| *x == t),
+        None => own.as_ref()?.get(i - LISTS.len())?.iter().position(|x| x.1 == t),
+    };
+    match only {
+        Some(i) => at(i).map(|p| (i, p)),
+        None => order().into_iter().find_map(|i| at(i).map(|p| (i, p))),
+    }
 }
-/// The lists, those of the language in use first: "abril" goes on differently in each one.
+/// The lists, those of the user first and then those of the language in use: "abril" goes on differently in each one.
 fn order() -> Vec<usize> {
     use ooxml::regional::Language::*;
     let c = ooxml::regional::current();
@@ -61,7 +111,8 @@ fn order() -> Vec<usize> {
         Nl => 23..25,
         Pl => 25..27,
     };
-    own.clone().chain((0..LISTS.len()).filter(move |i| !own.contains(i))).collect()
+    let user = self::own().map_or(0, |v| v.len());
+    (LISTS.len()..LISTS.len() + user).chain(own.clone()).chain((0..LISTS.len()).filter(move |i| !own.contains(i))).collect()
 }
 
 /// Writes `word` with the capitalisation of `like`.
@@ -79,10 +130,10 @@ fn cased(word: &str, like: &str) -> String {
 
 /// A list series taken from the cells a fill starts from.
 pub(crate) struct Series {
-    list: usize,
+    /// The texts of the list, as they are written with the capitals of `like`.
+    list: Vec<String>,
     first: i64,
     step: i64,
-    like: String,
 }
 impl Series {
     /// All the cells are texts of the same list at a constant distance (one text goes one by one).
@@ -95,18 +146,25 @@ impl Series {
             for t in &texts[1..] {
                 pos.push(find((*t)?, Some(list))?.1 as i64);
             }
-            let n = LISTS[list].len() as i64;
+            let own = list.checked_sub(LISTS.len()).and_then(|k| self::own()?.get(k).cloned());
+            let list: Vec<String> = match own {
+                // As the user wrote them, unless the cell is all in capitals or all in lower case.
+                Some(v) if v[p0].0 == first.trim() => v.into_iter().map(|t| t.0).collect(),
+                Some(v) if v[p0].1 == first.trim() => v.into_iter().map(|t| t.1).collect(),
+                Some(v) => v.into_iter().map(|t| cased(&t.0, first)).collect(),
+                None => LISTS.get(list)?.iter().map(|t| cased(t, first)).collect(),
+            };
+            let n = list.len() as i64;
             let step = if pos.len() == 1 { 1 } else { (pos[1] - pos[0]).rem_euclid(n) };
             if pos.windows(2).any(|w| (w[1] - w[0]).rem_euclid(n) != step) {
                 return None;
             }
-            Some(Series { list, first: p0 as i64, step, like: first.to_string() })
+            Some(Series { list, first: p0 as i64, step })
         })
     }
     /// The text `d` cells away from the first.
     pub(crate) fn at(&self, d: i64) -> String {
-        let l = LISTS[self.list];
-        cased(l[(self.first + self.step * d).rem_euclid(l.len() as i64) as usize], &self.like)
+        self.list[(self.first + self.step * d).rem_euclid(self.list.len() as i64) as usize].clone()
     }
 }
 
@@ -165,6 +223,32 @@ mod tests {
         assert_eq!((s.at(2), s.at(11)), ("Març".into(), "Desembre".into()));
         assert_eq!(Series::of(&[Some("Donnerstag")]).unwrap().at(1), "Freitag");
         assert_eq!(Series::of(&[Some("terça-feira")]).unwrap().at(5), "domingo");
+    }
+    /// The only test that sets them: they are of the whole program.
+    #[test]
+    fn lists_of_the_user() {
+        let text = "Zeta Norte; zeta SUR ,Zeta Este,, zeta norte\nsolo\n\nQa,Qb\r\n";
+        assert_eq!(clean(text), "Zeta Norte, zeta SUR, Zeta Este\nQa, Qb");
+        assert_eq!(clean(&clean(text)), clean(text));
+        set_own(text);
+        let at = |t: &str, d| Series::of(&[Some(t)]).map(|s| s.at(d));
+        assert_eq!((at("Zeta Norte", 1), at("Zeta Norte", 3), at("zeta norte", 1)), (Some("zeta SUR".into()), Some("Zeta Norte".into()), Some("zeta sur".into())));
+        assert_eq!((at("ZETA ESTE", -1), at("Qa", 1), at("lunes", 1)), (Some("ZETA SUR".into()), Some("Qb".into()), Some("martes".into())));
+        let i = LISTS.len();
+        assert_eq!((find("ZETA este", None), find("Qb", Some(i + 1)), find("Qb", Some(i)), find("Qb", Some(i + 9))), (Some((i, 2)), Some((i + 1, 1)), None, None));
+        assert_eq!(names()[i..], ["Zeta Norte, zeta SUR, Zeta Este", "Qa, Qb"]);
+        // Sorting follows them too.
+        use crate::sort_options::{compare_with, SortOptions};
+        let by = SortOptions { custom: Some(i), ..Default::default() };
+        let t = |s: &str| Value::Txt(s.into());
+        assert_eq!(compare_with(&t("Zeta sur"), &t("Zeta este"), &by), std::cmp::Ordering::Less);
+        // One that is no longer there orders as the alphabet does.
+        set_own("");
+        assert_eq!(compare_with(&t("Zeta sur"), &t("Zeta este"), &by), std::cmp::Ordering::Greater);
+        assert_eq!((at("Zeta Norte", 1), names().len()), (None, i));
+        let huge = (0..5000).map(|k| format!("q{k},")).collect::<String>().repeat(3);
+        assert_eq!(read_own(&huge)[0].len(), MOST.1);
+        assert_eq!(read_own(&"a,b\n".repeat(900)).len(), MOST.0);
     }
 }
 
