@@ -520,6 +520,10 @@ impl SlidesView {
     /// After any change in the editor.
     fn touched(&mut self) {
         self.shown_notes = None;
+        if self.notes_field.is_some() {
+            // The format bar says how they look.
+            self.rich_notes_of(self.current);
+        }
         self.clamp_scroll();
     }
     /// Format of the selection, for the bar.
