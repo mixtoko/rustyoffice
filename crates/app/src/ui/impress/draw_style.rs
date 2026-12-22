@@ -23,7 +23,7 @@ const DISTANCE: u8 = 25;
 const BACK: u8 = 26;
 
 fn tag(s: &str) -> Control {
-    Control::Column(170., vec![vec![Control::Label(s.into())]])
+    Control::Column(170., vec![vec![Control::Label(units::label(s))]])
 }
 fn names(v: &[(&str, &str)]) -> Vec<String> {
     v.iter().map(|x| crate::lang::tr(x.0).to_string()).collect()
@@ -64,6 +64,8 @@ struct AreaDialog {
 }
 /// Kinds of area, in the order of the list.
 const KINDS: [&str; 4] = ["Sin relleno", "Color liso", "Degradado", "Trama"];
+/// A picture, or something else that is not made here: only offered to leave it as it is.
+const AS_IS: usize = KINDS.len();
 
 impl App {
     /// The chosen shapes as drawn, ready to edit; it says why if there are none.
@@ -113,7 +115,7 @@ impl App {
             FillLook::Hatch { color, back, angle: a, distance: s, lines } => {
                 (d.kind, d.colors[0], d.back, d.crossed, angle, distance) = (3, color, back, lines > 1, a, s);
             }
-            FillLook::Picture | FillLook::Other => {}
+            FillLook::Picture | FillLook::Other => d.kind = AS_IS,
         }
         let was = vec![(TRANSPARENCY, trim(look.transparency.unwrap_or(0.) * 100.)), (ANGLE, trim(angle)), (DISTANCE, cm(distance))];
         d.was = was.clone();
@@ -210,9 +212,15 @@ impl Content for AreaDialog {
         let list = |s: &[&str]| s.iter().map(|s| crate::lang::tr(s).to_string()).collect::<Vec<_>>();
         let color = |s: &str, id: u8, c: Option<u32>| vec![tag(s), Control::Color { id, color: c }];
         let field = |s: &str, id: u8| vec![tag(s), Control::TextField { id, width: 80. }];
-        let mut v = vec![vec![tag("Relleno"), Control::Dropdown { id: KIND, width: 190., options: list(&KINDS), selected: self.kind }]];
+        let mut kinds = list(&KINDS);
+        match self.first {
+            FillLook::Picture => kinds.extend(list(&["Imagen"])),
+            FillLook::Other => kinds.extend(list(&["Otro"])),
+            _ => {}
+        }
+        let mut v = vec![vec![tag("Relleno"), Control::Dropdown { id: KIND, width: 190., options: kinds, selected: self.kind }]];
         match self.kind {
-            0 => {}
+            0 | AS_IS => {}
             1 => v.push(color("Color", COLOR, Some(self.colors[0]))),
             2 => {
                 v.push(vec![tag("Tipo"), Control::Dropdown { id: RADIAL, width: 190., options: list(&["Lineal", "Radial"]), selected: self.radial as usize }]);
@@ -238,9 +246,9 @@ impl Content for AreaDialog {
     fn touch(&mut self, _app: &mut App, d: &mut Dialog, a: Act) {
         match a {
             Act::Choose(KIND, k) => {
-                let k = k as usize % KINDS.len();
+                let k = (k as usize).min(AS_IS);
                 // The angle of a gradient is not the one of a hatch.
-                if k != self.kind && k >= 2 {
+                if k != self.kind && matches!(k, 2 | 3) {
                     d.set(ANGLE, if k == 2 { "90" } else { "45" });
                 }
                 self.kind = k;
@@ -254,6 +262,9 @@ impl Content for AreaDialog {
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        if self.kind == AS_IS {
+            return Ok(());
+        }
         let n = |id: u8, lo: f64, hi: f64| changed(d, &[], id, lo, hi).map(|x| x.unwrap_or(0.));
         let transparency = if matches!(self.kind, 1 | 2) { n(TRANSPARENCY, 0., 100.)? / 100. } else { 0. };
         let same = |id: u8| self.was.iter().any(|w| w.0 == id && w.1 == d.text(id).trim());

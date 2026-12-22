@@ -33,6 +33,7 @@ fn dash_attr(p: Dash, g: f32) -> String {
         Dash::Solid => String::new(),
         Dash::Points => format!(" stroke-dasharray=\"{} {}\"", n(g), n(g * 2.)),
         Dash::Dashed => format!(" stroke-dasharray=\"{} {}\"", n(g * 4.), n(g * 3.)),
+        Dash::Pattern(v) => format!(" stroke-dasharray=\"{}\"", v.iter().map(|k| n(g * *k as f32)).collect::<Vec<_>>().join(" ")),
     }
 }
 pub(super) fn base64(b: &[u8]) -> String {

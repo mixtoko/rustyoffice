@@ -46,6 +46,9 @@ pub(super) mod action;
 mod comments;
 mod curve_edit;
 mod drag_cache;
+mod group_edit;
+pub(super) mod units;
+mod beside;
 mod fontwork;
 mod transform;
 use objects::{obj, OpO};
@@ -415,6 +418,7 @@ impl SlidesView {
     pub(super) fn ensure(&mut self, f: &mut Fonts) {
         let n = self.num();
         self.clamp_scroll();
+        self.check_group();
         self.sync_fontwork(f);
         let Some(e) = &mut self.editor else {
             self.sheet = None;
@@ -904,6 +908,8 @@ impl App {
                     op("Adelante un puesto", "Ctrl+Mayús+RePág", obj(OpO::Step(true))),
                     op("Atrás un puesto", "Ctrl+Mayús+AvPág", obj(OpO::Step(false))),
                     op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))),
+                    op("Delante de un objeto…", "", obj(OpO::Beside(true))),
+                    op("Detrás de un objeto…", "", obj(OpO::Beside(false))),
                     rule(),
                     op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(objects::PLACE))),
                     op("Recortar imagen", "", obj(OpO::Crop)),
@@ -913,6 +919,8 @@ impl App {
                     rule(),
                     op("Agrupar", "", Action::Impress(Op::Group)),
                     op("Desagrupar", "", Action::Impress(Op::Ungroup)),
+                    op("Entrar en el grupo", "F3", obj(OpO::EnterGroup)),
+                    op("Salir del grupo", "Ctrl+F3", obj(OpO::LeaveGroup)),
                     rule(),
                     op("Girar 90° a la derecha", "", Action::Impress(Op::Rotate(90))),
                     op("Girar 90° a la izquierda", "", Action::Impress(Op::Rotate(-90))),
@@ -1287,7 +1295,7 @@ impl App {
                         o.extend(self.cell_menu());
                         o.push(rule());
                     }
-                    o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false)))]);
+                    o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Delante de un objeto…", "", obj(OpO::Beside(true))), op("Detrás de un objeto…", "", obj(OpO::Beside(false)))]);
                     o.extend(self.shape_options(id));
                     o.push(if multiline { op("Agrupar", "", Action::Impress(Op::Group)) } else { op("Desagrupar", "", Action::Impress(Op::Ungroup)) });
                     o.extend([op("Animación…", "", Action::Impress(Op::AnimationMenu)), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
@@ -1295,6 +1303,7 @@ impl App {
                 None => {
                     v.leave_text();
                     v.sel.clear();
+                    o.extend(group_edit::menu(v));
                     o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), op("Propiedades de la diapositiva…", "", deck::deck(deck::DeckCmd::Properties)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Exportar como imagen PNG…", "", Action::Impress(Op::ExportPng)), rule(), op("Presentar desde el principio", "F5", Action::Present), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
                 }
             }

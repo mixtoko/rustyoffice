@@ -175,7 +175,7 @@ impl Editor {
     /// Layer of a shape; `None` is the default one.
     pub fn capa_de(&mut self, i: usize, id: u32) -> Option<String> {
         let x = self.xml(i).ok()?;
-        let s = tree_of(&x.0.root)?.elems().find(|e| e.id == id)?;
+        let s = scoped(&x.0)?.elems().find(|e| e.id == id)?;
         let nv = s.elems().find(|e| e.local().starts_with("nv"))?;
         let ext = nv.child("nvPr")?.child("extLst")?.elems().find(|e| e.is("ext") && e.attr("uri").as_deref() == Some(ODF_URI))?;
         ext.child("odf")?.attr("layer").filter(|l| !l.is_empty())

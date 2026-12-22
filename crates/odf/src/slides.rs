@@ -14,6 +14,7 @@ pub(crate) mod write_pptx;
 mod geometry;
 pub(crate) mod fontwork;
 mod glue;
+mod groups;
 mod guides;
 mod hatch;
 mod links;

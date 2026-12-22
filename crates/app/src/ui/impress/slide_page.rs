@@ -98,7 +98,7 @@ impl Content for Properties {
         v.push(if self.size < SIZES.len() {
             vec![Control::Label("Orientación".into()), Control::Dropdown { id: ORIENTATION, width: 180., options: vec!["Vertical".into(), "Horizontal".into()], selected: self.landscape as usize }]
         } else {
-            vec![Control::Label("Ancho (cm)".into()), Control::TextField { id: WIDTH, width: 80. }, Control::Label("Alto (cm)".into()), Control::TextField { id: HEIGHT, width: 80. }]
+            vec![Control::Label(units::label("Ancho (cm)")), Control::TextField { id: WIDTH, width: 80. }, Control::Label(units::label("Alto (cm)")), Control::TextField { id: HEIGHT, width: 80. }]
         });
         if self.new_size(d).is_ok_and(|s| s.is_some()) {
             v.push(vec![Control::Checkbox { id: FIT, text: "Ajustar el contenido al tamaño nuevo".into(), on: self.fit }]);

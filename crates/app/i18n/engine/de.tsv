@@ -277,7 +277,6 @@ El archivo no es una presentación de PowerPoint.	Die Datei ist keine PowerPoint
 alguna diapositiva está dañada y sale vacía	eine Folie ist beschädigt und bleibt leer
 las tramas de relleno se ven como color liso	Musterfüllungen werden einfarbig angezeigt
 hay demasiadas formas	es gibt zu viele Formen
-los grupos girados salen sin girar	gedrehte Gruppen werden ungedreht ausgegeben
 la tinta dibujada a mano no se convierte	handgezeichnete Freihandzeichnungen werden nicht umgewandelt
 alguna imagen enlazada o dañada no se convierte	ein verknüpftes oder beschädigtes Bild wird nicht umgewandelt
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	außerhalb der Datei verknüpfte Videos und Töne bleiben ein Standbild
@@ -923,3 +922,8 @@ La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	Die Tabelle 
 el número va de 0 a 9999	die Nummer geht von 0 bis 9999
 Número total de diapositivas	Gesamtzahl der Folien
 eso no es un archivo	das ist keine Datei
+las formas de un grupo no se animan por separado	Formen einer Gruppe lassen sich nicht einzeln animieren
+la forma tiene texto: quítalo antes de dividirla	die Form enthält Text: Entfernen Sie ihn vor dem Aufteilen
+no hay nada que dividir: elige una línea o una forma con varios lados	nichts aufzuteilen: Wählen Sie eine Linie oder eine Form mit mehreren Seiten
+elige dos líneas abiertas o más	wählen Sie mindestens zwei offene Linien
+elige otro objeto	wählen Sie ein anderes Objekt
