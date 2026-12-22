@@ -1611,16 +1611,18 @@ impl<'a> Reader<'a> {
         let img = img?;
         let middle = self.middle(img)?;
         let washout = ga("draw:color-mode") == Some("watermark");
+        let look = if washout { Default::default() } else { ooxml::picture::Look::from_odf(ga) };
         let natural = |m: &(String, Vec<u8>)| crate::slides::dimensions(&m.1).map(|(w, h, x, y)| (w as f64 / x * 72., h as f64 / y * 72.));
         let clip = ga("fo:clip").filter(|_| !washout).and_then(|c| clip_of(c, self.doc.media.get(middle).and_then(natural)?));
         if let Some(clip) = clip {
             use crate::slides::model::{Kind, Rect, Shape};
             let emu = |v: f32| (v as f64 * 12_700.) as i64;
             let bbox = Rect { w: emu(width), h: emu(height), ..Default::default() };
-            let shape = Shape { bbox, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
+            let seen = crate::slides::look::Look { seen: look, ..Default::default() };
+            let shape = Shape { bbox, look: seen, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
             return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor })));
         }
-        Some(Ins::Image(Image { middle, width, height, anchor, description, washout }))
+        Some(Ins::Image(Image { middle, width, height, anchor, description, washout, look }))
     }
 
     fn middle(&mut self, img: &E) -> Option<usize> {
@@ -2019,7 +2021,7 @@ pub(super) fn is_watermark(e: &E) -> bool {
 }
 
 /// `fo:clip` as parts of the picture, which measures that much in points: left, top, right, bottom.
-fn clip_of(c: &str, (w, h): (f64, f64)) -> Option<[f64; 4]> {
+pub(crate) fn clip_of(c: &str, (w, h): (f64, f64)) -> Option<[f64; 4]> {
     let v: Vec<f64> = c.trim().strip_prefix("rect(")?.strip_suffix(')')?.split([',', ' ']).filter(|x| !x.trim().is_empty()).map(|x| length(x.trim()).unwrap_or(0.) as f64).collect();
     let [t, r, b, l] = v[..] else { return None };
     let part = |v: f64, all: f64| if all > 0. { (v / all).clamp(-1., 1.) } else { 0. };
