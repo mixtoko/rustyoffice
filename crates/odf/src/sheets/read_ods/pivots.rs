@@ -7,6 +7,7 @@ use super::super::civil;
 use super::super::pivot::*;
 use super::{date_serial, formulas, Ods, Sheet, MAX_COLS, MAX_ROWS};
 use crate::sheets::{cell, days, escaped};
+use ooxml::groups::{by_name, Steps, Unit};
 use ooxml::xml::{Ev, Node, Reader};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -17,8 +18,6 @@ use std::io::Read;
 const MAX_READ: usize = 1 << 30;
 
 type Area = (u32, u32, u32, u32);
-
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /// The parts ready to be written.
 #[derive(Default)]
@@ -75,7 +74,8 @@ impl Val {
 struct Group {
     xml: String,
     names: Vec<String>,
-    dates: bool,
+    /// Of dates.
+    unit: Option<Unit>,
 }
 
 /// A field of the cache: a column of the source, or a group over one.
@@ -97,14 +97,17 @@ impl Field<'_> {
     }
     fn index_items(&mut self) {
         self.by_name = match &self.group {
-            Some(g) => g.names.iter().enumerate().rev().map(|(i, n)| (n.to_lowercase(), i)).collect(),
+            // The blanks have no name in ODF.
+            Some(g) => g.names.iter().enumerate().rev().map(|(i, n)| (if n == "(blank)" { String::new() } else { n.to_lowercase() }, i)).collect(),
             None => self.items.iter().enumerate().rev().map(|(i, v)| (v.key().1, i)).collect(),
         };
     }
     /// The item ODF calls `name`: numbers may come with a comma and dates in ISO form.
     fn position(&self, name: &str, f1904: bool) -> Option<usize> {
         let at = |k: &str| self.by_name.get(k).copied();
-        at(&name.to_lowercase()).or_else(|| {
+        // Groups of dates have the names of the language of who wrote them.
+        let other = || by_name(self.group.as_ref()?.unit?, name);
+        at(&name.to_lowercase()).or_else(other).or_else(|| {
             let numbers = |k: String| at(&k).filter(|i| self.group.is_none() && matches!(self.items[*i], Val::Num(_)));
             numbers(name.trim().replace(',', ".")).or_else(|| numbers(number(date_serial(name, f1904)?)))
         })
@@ -240,22 +243,25 @@ fn group(n: &Node, base: &[Val], f1904: bool) -> Option<Group> {
             let _ = write!(xml, "<x v=\"{i}\"/>");
         }
         xml.push_str("</discretePr>");
-        return Some(Group { xml, names, dates: false });
+        return Some(Group { xml, names, unit: None });
     }
-    let nums = base.iter().filter_map(|v| if let Val::Num(x) = v { Some(*x) } else { None });
-    let (min, max) = nums.fold((f64::INFINITY, f64::NEG_INFINITY), |m, x| (m.0.min(x), m.1.max(x)));
+    let nums = || base.iter().filter_map(|v| if let Val::Num(x) = v { Some(*x) } else { None });
+    let (min, max) = nums().fold((f64::INFINITY, f64::NEG_INFINITY), |m, x| (m.0.min(x), m.1.max(x)));
     let end = |number_name: &str, date_name: &str| -> Option<f64> {
         let t = n.attr(date_name).or_else(|| n.attr(number_name)).filter(|t| *t != "auto")?;
         t.parse().ok().or_else(|| date_serial(t, f1904))
     };
     let (start, stop) = (end("start", "date-start"), end("end", "date-end"));
     let (auto0, auto1) = (start.is_none(), stop.is_none());
-    let (a, b) = (start.unwrap_or(min), stop.unwrap_or(max));
-    if !a.is_finite() || !b.is_finite() || b < a {
-        return None;
-    }
-    let step = n.num::<f64>("step").filter(|s| s.is_finite() && *s > 0.);
-    let by = n.attr("grouped-by");
+    let unit = match n.attr("grouped-by") {
+        Some(by) => Some(Unit::from_xml(by)?),
+        None => None,
+    };
+    let a = start.unwrap_or(if unit.is_some() { min.floor() } else { min });
+    let b = stop.unwrap_or(if unit.is_some() { max.floor() + 1. } else { max }.max(a));
+    let step = n.num::<f64>("step").filter(|s| s.is_finite() && *s > 0.).unwrap_or(1.);
+    let whole = nums().all(|x| x.fract() == 0.);
+    let steps = Steps::new(unit, a, b, auto1, step, whole, f1904)?;
     xml.push_str("<rangePr");
     if !auto0 {
         xml.push_str(" autoStart=\"0\"");
@@ -263,60 +269,18 @@ fn group(n: &Node, base: &[Val], f1904: bool) -> Option<Group> {
     if !auto1 {
         xml.push_str(" autoEnd=\"0\"");
     }
-    let Some(by) = by else {
-        let step = step.unwrap_or(1.);
-        let count = ((b - a) / step).floor() as usize + 1;
-        if count > MAX_ITEMS {
-            return None;
+    let _ = match unit {
+        None => write!(xml, " startNum=\"{a}\" endNum=\"{b}\" groupInterval=\"{step}\"/>"),
+        Some(u) => {
+            let interval = if u == Unit::Days && steps.step > 1. { format!(" groupInterval=\"{}\"", steps.step) } else { String::new() };
+            write!(xml, " groupBy=\"{}\" startDate=\"{}\" endDate=\"{}\"{interval}/>", u.xml(), iso(a, f1904), iso(b, f1904))
         }
-        let _ = write!(xml, " startNum=\"{a}\" endNum=\"{b}\" groupInterval=\"{step}\"/>");
-        names.push(format!("<{}", number(a)));
-        let whole = a.fract() == 0. && step.fract() == 0.;
-        names.extend((0..count).map(|i| {
-            let x = a + i as f64 * step;
-            format!("{}-{}", number(x), number(if whole { x + step - 1. } else { x + step }))
-        }));
-        names.push(format!(">{}", number(a + count as f64 * step)));
-        return Some(Group { xml, names, dates: false });
     };
-    if !["seconds", "minutes", "hours", "days", "months", "quarters", "years"].contains(&by) {
-        return None;
+    names = steps.names();
+    if auto0 && base.contains(&Val::Empty) {
+        names[0] = "(blank)".into();
     }
-    let stop = if auto1 { b.floor() + 1. } else { b };
-    let _ = write!(xml, " groupBy=\"{by}\" startDate=\"{}\" endDate=\"{}\"", iso(a, f1904), iso(stop, f1904));
-    let interval = step.filter(|s| by == "days" && *s > 1.);
-    if let Some(s) = interval {
-        let _ = write!(xml, " groupInterval=\"{s}\"");
-    }
-    xml.push_str("/>");
-    let day = |v: f64| iso(v, f1904)[..10].to_string();
-    names.push(format!("<{}", day(a)));
-    match by {
-        "years" => {
-            let y = |v: f64| iso(v, f1904)[..4].parse::<u32>().unwrap_or(1900);
-            names.extend((y(a)..=y(stop)).map(|y| y.to_string()));
-        }
-        "quarters" => names.extend((1..=4).map(|q| format!("Q{q}"))),
-        "months" => names.extend(MONTHS.iter().map(|m| m.to_string())),
-        "days" => match interval {
-            Some(s) => {
-                let count = ((b - a) / s).floor() as usize + 1;
-                if count > MAX_ITEMS {
-                    return None;
-                }
-                names.extend((0..count).map(|i| format!("{} - {}", day(a + i as f64 * s), day(a + (i as f64 + 1.) * s - 1.))));
-            }
-            // Every day of a leap year.
-            None => names.extend((0..366).map(|d| {
-                let (_, m, d) = civil(days(2024, 1, 1) + d);
-                format!("{d}-{}", MONTHS[(m as usize).clamp(1, 12) - 1])
-            })),
-        },
-        "hours" => names.extend((0..24).map(|h| format!("{h:02}"))),
-        _ => names.extend((0..60).map(|m| format!(":{m:02}"))),
-    }
-    names.push(format!(">{}", day(stop)));
-    Some(Group { xml, names, dates: true })
+    Some(Group { xml, names, unit })
 }
 
 impl Ods {
@@ -495,9 +459,9 @@ impl Ods {
         );
         for (i, f) in fields.iter().enumerate() {
             let _ = write!(c, "<cacheField name=\"{}\" numFmtId=\"0\"{}>", escaped(&f.name), if f.base.is_some() { " databaseField=\"0\"" } else { "" });
-            let parent = fields.iter().position(|x| x.base == Some(i));
+            let parent = fields.iter().rposition(|x| x.base == Some(i));
             if f.base.is_none() {
-                let dates = f.group.as_ref().is_some_and(|g| g.dates) || parent.is_some_and(|p| fields[p].group.as_ref().is_some_and(|g| g.dates));
+                let dates = f.group.as_ref().is_some_and(|g| g.unit.is_some()) || parent.is_some_and(|p| fields[p].group.as_ref().is_some_and(|g| g.unit.is_some()));
                 shared_items(&mut c, &f.items, dates, f1904);
             }
             if f.group.is_some() || parent.is_some() {

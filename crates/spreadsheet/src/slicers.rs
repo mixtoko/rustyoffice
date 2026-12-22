@@ -310,17 +310,21 @@ pub(crate) fn resolve(q: &mut Package, workbook: &str, l: &mut Workbook, parts: 
             });
             let Some((d, cache)) = d else { continue };
             let Some(c) = crate::pivot::fields(l, d).iter().position(|n| n.eq_ignore_ascii_case(field.trim())) else { continue };
-            let list: Vec<(Item, bool)> = shared_items(q, cache, field).into_iter().map(|x| (x, true)).collect();
+            let list: Vec<(Item, bool)> = shared_items(q, cache, field, false).into_iter().map(|x| (x, true)).collect();
             let mut items = (**items).clone();
             if let Some(t) = &s.time {
                 // What the pivot table shows is what counts, whatever the cache of the timeline says.
-                items = s.of_items(&crate::pivot::items_with_data(l, d, c), d.hidden.get(&c));
-                let wanted = t.span.map(|x| crate::timelines::outside(&crate::pivot::items(l, d, c), x)).unwrap_or_default();
-                if d.hidden.get(&c).cloned().unwrap_or_default() != wanted {
+                let (days, out) = d.days(l, c);
+                items = s.of_items(&days, Some(&out));
+                if !d.spans(l, c, t.span) {
                     if let Content::Slicer(x) = &mut Arc::make_mut(&mut l.sheets[i]).objects[o].content {
                         Arc::make_mut(x).time = Some(crate::timelines::Time { span: None, ..t.clone() });
                     }
                 }
+            }
+            if s.time.is_none() && d.by(c).is_some() {
+                // In the order of the groups and by their names here.
+                items = s.of_items(&crate::pivot::items_with_data(l, d, c).into_iter().map(|x| (x.0, x.1 == Some(true))).collect::<Vec<_>>(), d.hidden.get(&c));
             }
             l.name_items(d, c, &list, &mut items);
             if let Content::Slicer(x) = &mut Arc::make_mut(&mut l.sheets[i]).objects[o].content {
@@ -354,7 +358,7 @@ fn source(q: &mut Package, s: &mut Slicer, c: &Node, pivots: &HashMap<(u32, Stri
     let parts: Vec<String> = c.child("pivotTables").into_iter().flat_map(|p| p.all_items("pivotTable")).filter_map(|p| pivots.get(&(p.num("tabId")?, p.attr("name")?.to_lowercase())).cloned()).take(MAX_SLICERS).collect();
     let Some(first) = parts.first() else { return };
     let field = c.attr("sourceName").unwrap_or_default().to_string();
-    let shared = q.relationships(first).into_values().find(|r| r.kind == "pivotCacheDefinition").map(|r| shared_items(q, &r.target, &field)).unwrap_or_default();
+    let shared = q.relationships(first).into_values().find(|r| r.kind == "pivotCacheDefinition").map(|r| shared_items(q, &r.target, &field, s.time.is_none())).unwrap_or_default();
     let mut v: Vec<(Item, bool, bool)> = tabular
         .and_then(|t| t.child("items"))
         .into_iter()
@@ -375,12 +379,12 @@ fn source(q: &mut Package, s: &mut Slicer, c: &Node, pivots: &HashMap<(u32, Stri
     }
     s.source = Source::Pivot { parts, field, items: Arc::new(v) };
 }
-/// The items a pivot cache has of a field.
-pub(crate) fn shared_items(q: &mut Package, cache: &str, field: &str) -> Vec<Item> {
+/// The items a pivot cache has of a field: with `groups`, those of its groups if it has them.
+pub(crate) fn shared_items(q: &mut Package, cache: &str, field: &str, groups: bool) -> Vec<Item> {
     let Ok(n) = q.xml(cache) else { return vec![] };
     n.child("cacheFields")
         .and_then(|f| f.all_items("cacheField").find(|f| f.attr("name").is_some_and(|n| n.trim().eq_ignore_ascii_case(field.trim()))))
-        .and_then(|f| f.child("sharedItems"))
+        .and_then(|f| f.child("fieldGroup").filter(|_| groups).and_then(|g| g.child("groupItems")).or_else(|| f.child("sharedItems")))
         .map(|s| s.children.iter().take(MAX_ITEMS * 10).map(crate::pivot_edit::item_cache).collect())
         .unwrap_or_default()
 }

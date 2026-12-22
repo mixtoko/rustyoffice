@@ -238,7 +238,7 @@ impl Editor {
                         let c = place(l, &d, field).ok_or("La tabla dinámica ya no tiene ese campo")?;
                         d.hidden.remove(&c);
                         if let Some(v) = &chosen {
-                            d.hidden.insert(c, crate::pivot::items(l, &d, c).iter().map(Item::key).filter(|x| !v.contains(x)).collect());
+                            d.hidden.insert(c, crate::pivot::all_items(l, &d, c).iter().map(Item::key).filter(|x| !v.contains(x)).collect());
                         }
                         s.unrecorded(|s| s.change_pivot(l, j, k, &d))?;
                     }
@@ -630,8 +630,12 @@ impl Editor {
         for (i, o, s) in found {
             let Source::Pivot { parts, field, .. } = &s.source else { continue };
             let Some(c) = place(l, d, field) else { continue };
-            let list = crate::pivot::items_with_data(l, d, c);
-            let mut entries = s.of_items(&list, d.hidden.get(&c));
+            let (list, out) = if s.time.is_some() {
+                d.days(l, c)
+            } else {
+                (crate::pivot::items_with_data(l, d, c).into_iter().map(|x| (x.0, x.1 == Some(true))).collect(), d.hidden.get(&c).cloned().unwrap_or_default())
+            };
+            let mut entries = s.of_items(&list, Some(&out));
             l.name_items(d, c, &list, &mut entries);
             if s.time.is_some() {
                 let source = Source::Pivot { parts: parts.clone(), field: field.clone(), items: Arc::new(entries) };
@@ -642,7 +646,9 @@ impl Editor {
                 }
                 continue;
             }
-            let shared: Vec<String> = shared_items(&mut self.package, &cache, field).iter().map(Item::key).collect();
+            let shared: Vec<String> = shared_items(&mut self.package, &cache, field, true).iter().map(Item::key).collect();
+            // The first group is that of the blanks if there are no dates or numbers before it.
+            let shared: Vec<String> = shared.into_iter().enumerate().map(|(i, k)| if i == 0 && k == "(blank)" { String::new() } else { k }).collect();
             let index: std::collections::HashMap<&str, usize> = shared.iter().enumerate().rev().map(|(x, k)| (k.as_str(), x)).collect();
             let mut x = String::new();
             // At least one has to be selected.
@@ -714,12 +720,18 @@ impl Editor {
         Ok(id)
     }
     /// Makes sure that a pivot cache has those items of its fields, without moving the ones it
-    /// had. Returns the keys of all the items of those fields.
-    pub(crate) fn extend_cache(&mut self, cache: &str, items: &BTreeMap<usize, Vec<Item>>, timed: &BTreeSet<usize>) -> R<Shared> {
+    /// had, and the groups of `d`. Returns the keys of all the items of those fields.
+    pub(crate) fn extend_cache(&mut self, l: &Workbook, cache: &str, d: &Definition, calc: &crate::pivot::Calc, timed: &BTreeSet<usize>) -> R<Shared> {
+        let names = fields(l, d);
+        let moved = if l.f1904 { 1462. } else { 0. };
+        let dates_of: BTreeSet<usize> = timed.iter().copied().chain((0..d.width()).filter(|c| !d.units(*c).is_empty())).collect();
+        let timed = &dates_of;
+        let items: BTreeMap<usize, &Vec<Item>> = calc.items.iter().filter(|x| d.by(*x.0).is_none()).chain(&calc.raw).map(|x| (*x.0, x.1)).collect();
         let (out, grown) = edit(&mut self.package, cache, |a| {
             a.root.set_attr("refreshOnLoad", "1");
             let (mut out, mut grown) = (Shared::new(), false);
-            for (c, wanted) in items {
+            let mut lists: BTreeMap<usize, Vec<Item>> = BTreeMap::new();
+            for (c, wanted) in &items {
                 let mut fresh = vec![];
                 let field = |a: &mut Tree| -> Option<u32> { a.root.child_mut("cacheFields")?.elems_mut().filter(|e| e.is("cacheField")).nth(*c).map(|e| e.id) };
                 let Some(id) = field(a) else { continue };
@@ -732,11 +744,14 @@ impl Editor {
                     }
                 };
                 let as_dates = timed.contains(c) && !shared.elems().any(|e| e.is("d"));
-                let mut all: Vec<Item> = shared.elems().map(|e| crate::pivot_edit::item_of(e.local(), e.attr("v").as_deref())).collect();
+                let mut all: Vec<Item> = shared.elems().map(|e| match crate::pivot_edit::item_of(e.local(), e.attr("v").as_deref()) {
+                    Item::Num(n) if e.is("d") => Item::Num(n - moved),
+                    x => x,
+                }).collect();
                 let dates = as_dates || shared.elems().any(|e| e.is("d"));
                 let mut keys: Vec<String> = all.iter().map(Item::key).collect();
                 let known: HashSet<String> = keys.iter().cloned().collect();
-                for x in wanted {
+                for x in wanted.iter() {
                     if !known.contains(&x.key()) {
                         fresh.push(x.clone());
                     }
@@ -749,9 +764,9 @@ impl Editor {
                     };
                     for x in &fresh {
                         let (n, v) = match x {
-                            Item::Num(n) if dates && *n >= 1. => ("d", Some(crate::timelines::iso_time(*n))),
+                            Item::Num(n) if dates && *n >= 1. => ("d", Some(crate::timelines::iso_time(*n + moved))),
                             Item::Num(n) => ("n", Some(n.to_string())),
-                            Item::Txt(t) => ("s", Some(t.clone())),
+                            Item::Txt(t) | Item::Group(_, t) => ("s", Some(t.clone())),
                             Item::Log(b) => ("b", Some((*b as u8).to_string())),
                             Item::Error(e) => ("e", Some(crate::ERRORS.get(*e as usize).map_or("#N/A", |x| x.0).to_string())),
                             Item::Empty => ("m", None),
@@ -765,7 +780,7 @@ impl Editor {
                     }
                     all.extend(fresh);
                     if timed.contains(c) {
-                        crate::timelines::date_items(&mut shared, &all);
+                        crate::timelines::date_items(&mut shared, &all, l.f1904);
                     }
                     shared.set_attr("count", &all.len().to_string());
                     if !dates {
@@ -785,6 +800,56 @@ impl Editor {
                     }
                 }
                 out.insert(*c, keys);
+                if calc.raw.contains_key(c) {
+                    lists.insert(*c, all);
+                }
+            }
+            // Its groups, and the fields that are only groups.
+            let pre = match a.root.prefix() {
+                "" => String::new(),
+                p => format!("{p}:"),
+            };
+            for f in 0..names.len() {
+                let column = d.column(f);
+                let shared = lists.get(&column).map_or(&[][..], |v| v);
+                let x = crate::pivot::group_xml(d, f, shared, calc, l.f1904).map_err(ooxml::Error::Corrupt)?;
+                let own = (f >= d.width()).then(|| {
+                    let mut e = a.new(&format!("{pre}cacheField"));
+                    e.set_attr("name", &names[f]);
+                    e.set_attr("numFmtId", "0");
+                    e.set_attr("databaseField", "0");
+                    e
+                });
+                let group = (!x.is_empty()).then(|| {
+                    let mut e = a.from_text(&crate::pivot_edit::in_main(&x, &pre));
+                    e.remove_attr(&if pre.is_empty() { "xmlns".to_string() } else { format!("xmlns:{}", pre.trim_end_matches(':')) });
+                    e
+                });
+                let Some(list) = a.root.child_mut("cacheFields") else { break };
+                let here = list.elems().filter(|e| e.is("cacheField")).count();
+                if let Some(own) = own.filter(|_| f >= here) {
+                    list.children.push(Child::E(own));
+                }
+                let Some(e) = list.elems_mut().filter(|e| e.is("cacheField")).nth(f) else { continue };
+                if f >= d.width() {
+                    e.set_attr("name", &names[f]);
+                }
+                e.remove("fieldGroup");
+                if let Some(g) = group {
+                    let at = e.children.iter().position(|x| matches!(x, Child::E(x) if x.is("sharedItems"))).map_or(0, |k| k + 1);
+                    e.children.insert(at, Child::E(g));
+                }
+                if d.by(f).is_some() {
+                    out.insert(f, calc.items.get(&f).into_iter().flatten().map(Item::key).collect());
+                }
+            }
+            if let Some(list) = a.root.child_mut("cacheFields") {
+                let mut k = 0;
+                list.children.retain(|x| {
+                    k += matches!(x, Child::E(e) if e.is("cacheField")) as usize;
+                    k <= names.len()
+                });
+                list.set_attr("count", &names.len().to_string());
             }
             if grown {
                 a.root.set_attr("recordCount", "0");
@@ -811,6 +876,9 @@ pub(crate) fn place(l: &Workbook, d: &Definition, field: &str) -> Option<usize> 
 impl Workbook {
     /// Numbers of a field are shown as its column shows them.
     pub(crate) fn name_items(&self, d: &Definition, c: usize, list: &[(Item, bool)], entries: &mut [Entry]) {
+        if d.by(c).is_some() {
+            return;
+        }
         let h = &self.sheets[d.sheet];
         let col = d.origin.c0 + c as u32;
         let Some(style) = (d.origin.f0 + 1..=d.origin.f1.min(d.origin.f0 + 200)).find_map(|f| h.cell(f, col).filter(|x| x.kind == crate::Kind::Num)).map(|x| x.style) else { return };

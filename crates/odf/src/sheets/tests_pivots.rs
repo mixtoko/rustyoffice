@@ -33,8 +33,13 @@ fn from_libreoffice_to_the_engine() {
     assert_eq!((d.rows, d.columns, d.filters), (vec![0, 1], vec![], vec![2]));
     assert_eq!(d.values, [(4, Function::Count), (5, Function::Sum)]);
     assert_eq!((d.hidden[&1].iter().next().unwrap().as_str(), d.hidden[&2].iter().next().unwrap().as_str()), ("figs", "2025"));
-    // Percentages and groups are kept, but the engine does not compute them.
-    assert!(e.read_pivot(&l, 1, shares).is_err() && e.read_pivot(&l, 1, months).is_err());
+    // Percentages are kept, but the engine does not compute them.
+    assert!(e.read_pivot(&l, 1, shares).is_err());
+    // The months come out as LibreOffice computed them.
+    let seen = |l: &spreadsheet::Workbook| (43..56).map(|f| (6..8).map(|c| l.visible(&l.sheets[1], f, c).to_string()).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>();
+    let before = seen(&l);
+    e.refresh_pivot(&mut l, 1, months).unwrap();
+    assert_eq!(seen(&l)[1..12], before[1..12]);
     let d = e.read_pivot(&l, 1, averages).unwrap();
     assert_eq!((d.total_rows, d.total_columns, d.subtotals), (false, true, false));
     e.refresh_pivot(&mut l, 1, averages).unwrap();
@@ -104,6 +109,61 @@ fn ours_through_ods() {
     assert_eq!(e2.read_pivot(&l2, 1, 0).unwrap(), d);
 }
 
+/// Dates and numbers in groups go to ODF and come back, with what is hidden in them.
+#[test]
+fn groups_through_ods() {
+    use ooxml::groups::Unit::*;
+    let b = spreadsheet::blank::template("Data").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    let rows = ["Fecha;Edad;Uds", "05/11/2024;18;1", "20/12/2024;25;2", "03/01/2025;30;4", "31/03/2025;61;8", ";70;16"];
+    let cells = rows.iter().enumerate().flat_map(|(f, r)| r.split(';').enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect();
+    e.write(&mut l, 0, cells).unwrap();
+    let mut d = Definition::fresh(0, Range::read("A1:C6").unwrap());
+    d.rows = vec![0];
+    d.columns = vec![1];
+    d.values = vec![(2, Function::Sum)];
+    d.group_dates(&l, 0, &[Months, Quarters, Years].into(), None, None, 1.).unwrap();
+    d.group_numbers(&l, 1, Some(20.), Some(60.), 20.).unwrap();
+    d.hidden.insert(0, ["ene".to_string()].into());
+    d.hidden.insert(3, ["".to_string()].into());
+    d.hidden.insert(4, ["2024".to_string()].into());
+    e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
+    let shown = |l: &spreadsheet::Workbook| (0..8).map(|f| (0..8).map(|c| l.visible(&l.sheets[1], f, c).to_string()).collect::<Vec<_>>().join("|")).collect::<Vec<_>>();
+    let x = e.bytes(&l).unwrap();
+    let o = from_xlsx(&x).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    let back = to_xlsx(&o.bytes).unwrap();
+    assert!(back.warnings.is_empty(), "{:?}", back.warnings);
+    testdir::package::check("groups through ods", &back.bytes);
+    let mut l2 = workbook(&back.bytes);
+    let mut e2 = Editor::new(back.bytes, false).unwrap();
+    // The fields that are only groups come in the order of the rows.
+    let same = |r: &Definition| {
+        assert_eq!((&r.rows, r.extra[0].name.as_str(), &r.extra[0].by, &r.extra[1].by, &r.grouped), (&vec![3, 4, 0], "Años", &d.extra[1].by, &d.extra[0].by, &d.grouped));
+        assert_eq!((&r.hidden[&0], &r.hidden[&3], &r.hidden[&4]), (&d.hidden[&0], &d.hidden[&4], &d.hidden[&3]));
+    };
+    same(&e2.read_pivot(&l2, 1, 0).unwrap());
+    e2.refresh_pivot(&mut l2, 1, 0).unwrap();
+    assert_eq!(shown(&l2), shown(&l));
+    // Hidden by whom has its months in another language.
+    let mut q = Package::from_bytes(o.bytes).unwrap();
+    let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    assert!(c.contains("table:name=\"ene\" table:display=\"false\""), "{c}");
+    q.set("content.xml", c.replace("table:name=\"ene\"", "table:name=\"Jan\"").into_bytes());
+    let b = to_xlsx(&q.write().unwrap()).unwrap().bytes;
+    same(&Editor::new(b, false).unwrap().read_pivot(&l2, 1, 0).unwrap());
+}
+
+/// `GRUPOS=dir`: the workbooks of `groups_for_other_apps`, as ODS.
+#[test]
+#[ignore]
+fn groups_for_other_apps() {
+    for f in std::fs::read_dir(std::env::var("GRUPOS").unwrap()).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|x| x == "xlsx")) {
+        std::fs::write(f.with_extension("ods"), from_xlsx(&std::fs::read(&f).unwrap()).unwrap().bytes).unwrap();
+    }
+}
+
 /// Groups made by hand, over a field that is not in the table itself.
 #[test]
 fn groups_by_hand() {
@@ -113,7 +173,7 @@ fn groups_by_hand() {
     let c = part(&x.bytes, "xl/pivotCache/pivotCacheDefinition1.xml");
     assert!(c.contains("<fieldGroup par=\"2\"/>"), "{c}");
     assert!(c.contains("name=\"City2\" numFmtId=\"0\" databaseField=\"0\"><fieldGroup base=\"0\"><discretePr count=\"3\"><x v=\"1\"/><x v=\"0\"/><x v=\"0\"/></discretePr><groupItems count=\"2\"><s v=\"Italy\"/><s v=\"Oslo\"/>"), "{c}");
-    assert!(c.contains("<s v=\"&lt;0\"/><s v=\"0-9\"/><s v=\"10-19\"/><s v=\"20-29\"/>"), "{c}");
+    assert!(c.contains("<s v=\"&lt;0\"/><s v=\"0-9\"/><s v=\"10-19\"/><s v=\"20-30\"/>"), "{c}");
     let t = tables(&from_xlsx(&x.bytes).unwrap().bytes);
     assert!(t.contains("<table:data-pilot-groups table:source-field-name=\"City\"><table:data-pilot-group table:name=\"Italy\"><table:data-pilot-group-member table:name=\"Rome\"/><table:data-pilot-group-member table:name=\"Turin\"/></table:data-pilot-group></table:data-pilot-groups>"), "{t}");
     assert!(t.contains("<table:data-pilot-groups table:start=\"0\" table:end=\"30\" table:step=\"10\"/>"), "{t}");

@@ -51,7 +51,7 @@ fn fields(cache: &Node) -> Vec<Field> {
                 x.items = shared(f);
                 return x;
             };
-            x.items = g.child("groupItems").map(|s| s.children.iter().take(MAX_ITEMS).map(item_name).collect()).unwrap_or_default();
+            x.items = g.child("groupItems").map(|s| s.children.iter().take(MAX_ITEMS).map(item_name).map(|n| if n == "(blank)" { String::new() } else { n }).collect()).unwrap_or_default();
             let base = g.num::<usize>("base").filter(|b| *b < nodes.len()).unwrap_or(i);
             let source = if base == i { String::new() } else { format!(" table:source-field-name=\"{}\"", escaped(nodes[base].attr("name").unwrap_or(""))) };
             if let Some(r) = g.child("rangePr") {
