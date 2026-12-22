@@ -73,6 +73,8 @@ struct L<'b, 'p> {
     default_style: Option<String>,
     /// All the tab stops of each style.
     tabs: HashMap<String, Vec<Tab>>,
+    /// The outline level that each style of paragraph gives, by its name and by its identifier.
+    chapters: HashMap<String, Option<u8>>,
     text_width: f32,
     even_pages: bool,
     /// The alphabetical index being read: whether it has letter headings, and its blocks.
@@ -127,6 +129,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         headers: HashMap::new(),
         default_style: None,
         tabs: HashMap::new(),
+        chapters: HashMap::new(),
         text_width: 451.,
         even_pages: false,
         index: None,
@@ -253,7 +256,7 @@ impl L<'_, '_> {
         if let Some(s) = self.of_kind("styles").and_then(|p| self.xml(&p)) {
             self.styles(&s);
         }
-        self.settle_tabs();
+        self.settle_styles();
         if let Some(x) = self.of_kind("footnotes").and_then(|p| self.xml(&p)) {
             let s = x.children("w:footnote").find(|n| n.attr("w:type") == Some("separator")).and_then(|n| n.path(&["w:p", "w:pPr", "w:spacing"]));
             self.doc.note_gap = s.filter(|s| s.attr("w:lineRule") == Some("exact")).and_then(|s| s.attr("w:line")).and_then(tw);
@@ -356,8 +359,8 @@ impl L<'_, '_> {
         }
     }
 
-    /// The styles say all their tab stops, those they inherit included.
-    fn settle_tabs(&mut self) {
+    /// The styles say all their tab stops, those they inherit included, and who gives a level is noted.
+    fn settle_styles(&mut self) {
         add_tabs(&mut self.doc.default_pp.tabs, &[]);
         let base = self.doc.default_pp.tabs.clone().unwrap_or_default();
         let at: HashMap<String, usize> = self.doc.styles.iter().enumerate().rev().map(|(i, s)| (s.id.clone(), i)).collect();
@@ -378,6 +381,12 @@ impl L<'_, '_> {
                 self.tabs.insert(s.id.clone(), all);
             }
         }
+        let levels = self.doc.outlines();
+        for s in self.doc.styles.iter().rev().filter(|s| s.kind == StyleKind::Paragraph) {
+            for k in [&s.id, &s.name] {
+                self.chapters.insert(k.to_ascii_lowercase(), levels.get(&s.id).copied());
+            }
+        }
     }
     /// The kind of a field, also of those that name a style of the document.
     fn kind(&self, instr: &str) -> Option<Field> {
@@ -390,17 +399,9 @@ impl L<'_, '_> {
             return None;
         }
         let name = w.get(1)?;
-        let named = |n: &str| self.doc.styles.iter().find(|s| s.kind == StyleKind::Paragraph && (s.name.eq_ignore_ascii_case(n) || s.id == n));
+        let named = |n: &str| self.chapters.get(&n.to_ascii_lowercase()).copied();
         // Word writes the names in the language of its menus.
-        let s = named(name).or_else(|| named(&format!("heading {}", name.rsplit(' ').next()?.parse::<u8>().ok()?)))?;
-        let mut at = Some(s);
-        for _ in 0..40 {
-            match at?.pp.outline {
-                Some(n) => return Some(Field::Chapter(n)),
-                None => at = at?.parent.as_deref().and_then(|p| self.doc.style(p)),
-            }
-        }
-        None
+        named(name).or_else(|| named(&format!("heading {}", name.rsplit(' ').next()?.parse::<u8>().ok()?)))?.map(Field::Chapter)
     }
 
     fn font(&self, r: &E, k: &str, theme: &str) -> Option<String> {
@@ -1483,7 +1484,6 @@ impl L<'_, '_> {
     }
 }
 
-/// A VML text path (watermark or old WordArt), with its place on the page.
 /// `#rrggbb`, `#rgb` or one of the usual names, as `RRGGBB`.
 fn vml_color(c: &str) -> Option<String> {
     // A theme colour says its number after it: `#4472c4 [3204]`.
@@ -1546,6 +1546,7 @@ fn vml_anchor(shape: &E, style: &str) -> Option<Anchor> {
         }
     })
 }
+/// A VML text path (watermark or old WordArt), with its place on the page.
 fn vml_label(shape: &E, t: &E, style: &str, width: f32, height: f32) -> Label {
     let datum = |k: &str| style.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k)).map(|x| x.1.trim());
     let text: String = t.attr("string").unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect();

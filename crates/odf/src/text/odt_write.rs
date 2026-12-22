@@ -170,6 +170,7 @@ struct OdtWriter<'a> {
     marks: bool,
     /// What the styles give the text, all together.
     said: HashMap<String, std::rc::Rc<PropC>>,
+    by_id: HashMap<&'a str, &'a Style>,
     cites: super::references::Around,
 }
 
@@ -243,6 +244,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         standard: None,
         marks: false,
         said: HashMap::new(),
+        by_id: d.by_id(),
         cites: super::references::Around::of(d),
     };
     e.assign_names();
@@ -716,10 +718,10 @@ impl OdtWriter<'_> {
             let visible = visible.unwrap_or_else(|| s.name.clone());
             let family = if s.kind == StyleKind::Paragraph { "paragraph" } else { "text" };
             let _ = write!(o, "<style:style style:name=\"{}\" style:display-name=\"{}\" style:family=\"{family}\"", xml_escape(&n), xml_escape(&visible));
-            if let Some(p) = s.parent.as_deref().filter(|p| d.style(p).is_some_and(|x| x.kind == s.kind)) {
+            if let Some(p) = s.parent.as_deref().filter(|p| self.by_id.get(p).is_some_and(|x| x.kind == s.kind)) {
                 let _ = write!(o, " style:parent-style-name=\"{}\"", xml_escape(&self.name(p)));
             }
-            if let Some(p) = s.next.as_deref().filter(|p| d.style(p).is_some()) {
+            if let Some(p) = s.next.as_deref().filter(|p| self.by_id.contains_key(p)) {
                 let _ = write!(o, " style:next-style-name=\"{}\"", xml_escape(&self.name(p)));
             }
             if let Some(n) = s.pp.outline.filter(|n| (1..=10).contains(n)) {
@@ -1119,10 +1121,10 @@ impl OdtWriter<'_> {
             return c.clone();
         }
         let mut chain = vec![];
-        let mut at = self.d.style(id);
+        let mut at = self.by_id.get(id);
         while let Some(s) = at.filter(|_| chain.len() < 40) {
             chain.push(&s.pc);
-            at = s.parent.as_deref().and_then(|p| self.d.style(p));
+            at = s.parent.as_deref().and_then(|p| self.by_id.get(p));
         }
         let mut c = self.d.default_rp.clone();
         chain.into_iter().rev().for_each(|s| c.over(s));
@@ -1738,9 +1740,7 @@ impl OdtWriter<'_> {
                 let span = (c.span.max(1) as usize).min(ncols.saturating_sub(used).max(1));
                 used += span;
                 if c.vmerge == VMerge::Continue {
-                    for _ in 0..span {
-                        o.push_str("<table:covered-table-cell/>");
-                    }
+                    empty_cells("covered-table-cell", span, o);
                     continue;
                 }
                 let mut a = String::new();
@@ -1802,13 +1802,9 @@ impl OdtWriter<'_> {
                 }
                 o.push_str(&b);
                 o.push_str("</table:table-cell>");
-                for _ in 1..span {
-                    o.push_str("<table:covered-table-cell/>");
-                }
+                empty_cells("covered-table-cell", span - 1, o);
             }
-            for _ in used..ncols {
-                o.push_str("<table:table-cell office:value-type=\"string\"><text:p/></table:table-cell>");
-            }
+            empty_cells("table-cell", ncols.saturating_sub(used), o);
             o.push_str("</table:table-row>");
             if i + 1 == header && header < t.rows.len() {
                 o.push_str("</table:table-header-rows>");
@@ -1827,6 +1823,15 @@ fn cell_formula(b: &[Block]) -> Option<(String, String)> {
     })
 }
 
+/// Cells with nothing, or covered by others. More than Word has in a table go together: a row with
+/// thousands would have them written in all the others.
+fn empty_cells(tag: &str, n: usize, o: &mut String) {
+    let (times, more) = if n > 64 { (1, format!(" table:number-columns-repeated=\"{n}\"")) } else { (n, String::new()) };
+    for _ in 0..times {
+        let _ = write!(o, "<table:{tag}{more}");
+        o.push_str(if tag == "table-cell" { " office:value-type=\"string\"><text:p/></table:table-cell>" } else { "/>" });
+    }
+}
 /// The code in the `\\#` switch of a formula.
 fn number_picture(f: &str) -> Option<String> {
     let w = ooxml::word_fields::words(f);

@@ -88,3 +88,15 @@ fn conditional_formats_of_newer_excels() {
     has(&part(&o, "styles.xml"), &["fo:font-weight=\"bold\" fo:color=\"#ff0000\""]);
     assert!(w.is_empty(), "{w:?}");
 }
+
+/// What a file of a few KB can ask for grows with it, not with its square.
+#[test]
+fn many_looks_patterns_and_rules() {
+    let t = testdir::CpuTimer::start();
+    let header: String = (0..100_000).map(|i| format!("&amp;{}&amp;K{:06X}a", 1 + i % 400, i)).collect();
+    let rules: String = (0..30_000).map(|i| format!("<x14:cfRule type=\"expression\" priority=\"{i}\"><xm:f>A1</xm:f><x14:dxf><font><b/></font></x14:dxf></x14:cfRule>")).collect();
+    let rules = format!("<extLst><ext><x14:conditionalFormattings><x14:conditionalFormatting>{rules}<xm:sqref>A1</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>");
+    let styles = format!("<fills>{}</fills><cellXfs>{}</cellXfs>", "<fill><patternFill patternType=\"darkGrid\"/></fill>".repeat(50_000), "<xf fillId=\"99999\"/>".repeat(50_000));
+    from_xlsx(&xlsx(&styles, &format!("<sheetData/><headerFooter><oddHeader>{header}</oddHeader></headerFooter>{rules}"), "")).unwrap();
+    assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+}

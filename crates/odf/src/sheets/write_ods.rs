@@ -79,7 +79,7 @@ struct Xlsx {
     fonts: Vec<Font>,
     fills: Vec<Option<Color>>,
     /// Looks of the texts of the headers and footers, each one a style.
-    header_looks: Vec<super::header_footer::Look>,
+    header_looks: super::header_footer::Looks,
     /// The data of the document.
     data: crate::text::properties::Data,
     borders: Vec<Node>,
@@ -133,7 +133,7 @@ struct Xlsx {
     /// Chart objects: their folder and their `content.xml`.
     charts: Vec<(String, String)>,
     warnings: Vec<String>,
-    used_dxfs: Vec<usize>,
+    used_dxfs: std::collections::BTreeSet<usize>,
     /// How many shapes have been written.
     shapes: usize,
     diagrams: ooxml::smartart::Budget,
@@ -554,7 +554,8 @@ impl Xlsx {
         }
         // The first two are always there: none and one of dots.
         let plain = |f: &Node| f.child("patternFill").and_then(|p| p.attr("patternType")).is_none_or(|k| coverage(k).is_none()) && f.child("gradientFill").is_none();
-        if n.child("fills").iter().flat_map(|x| x.all_items("fill")).enumerate().any(|(i, f)| i > 1 && !plain(f) && self.xfs.iter().any(|x| x.fill == i)) {
+        let used: std::collections::HashSet<usize> = self.xfs.iter().map(|x| x.fill).collect();
+        if n.child("fills").iter().flat_map(|x| x.all_items("fill")).enumerate().any(|(i, f)| i > 1 && used.contains(&i) && !plain(f)) {
             self.warning("Las tramas y los degradados de las celdas se guardan en ODS como un color liso.");
         }
         self.read_cell_styles(n);
@@ -1950,9 +1951,7 @@ impl Xlsx {
                     self.dxfs.len() - 1
                 });
                 let style = own.or_else(|| r.num::<usize>("dxfId")).filter(|i| *i < self.dxfs.len()).map(|i| {
-                    if !self.used_dxfs.contains(&i) {
-                        self.used_dxfs.push(i);
-                    }
+                    self.used_dxfs.insert(i);
                     format!("Excel_Condicional_{i}")
                 });
                 let style = style.unwrap_or_else(|| "Default".into());
@@ -2776,8 +2775,8 @@ mod tests {
     }
     #[test]
     fn headers() {
-        assert_eq!(super::super::header_footer::regions("&CPágina &P", &mut vec![]), "<style:region-center><text:p>Página <text:page-number>1</text:page-number></text:p></style:region-center>");
-        assert!(super::super::header_footer::regions("&L&A&R&D", &mut vec![]).contains("<style:region-left><text:p><text:sheet-name>"));
+        assert_eq!(super::super::header_footer::regions("&CPágina &P", &mut Default::default()), "<style:region-center><text:p>Página <text:page-number>1</text:page-number></text:p></style:region-center>");
+        assert!(super::super::header_footer::regions("&L&A&R&D", &mut Default::default()).contains("<style:region-left><text:p><text:sheet-name>"));
     }
     #[test]
     fn finds_sheetdata() {

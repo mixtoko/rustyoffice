@@ -111,6 +111,7 @@ struct DocxWriter<'a> {
     charts: Vec<Chart>,
     sections: super::named_sections::Controls,
     tabs: HashMap<String, std::rc::Rc<Vec<Tab>>>,
+    by_id: HashMap<&'a str, &'a Style>,
 }
 
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
@@ -139,6 +140,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         charts: vec![],
         sections: Default::default(),
         tabs: HashMap::new(),
+        by_id: d.by_id(),
     };
     e.assign_ids();
     let styles = e.styles();
@@ -362,10 +364,10 @@ impl DocxWriter<'_> {
             let kind = if s.kind == StyleKind::Paragraph { "paragraph" } else { "character" };
             let def = if id == "Normal" { " w:default=\"1\"" } else { "" };
             let _ = write!(o, "<w:style w:type=\"{kind}\"{def} w:styleId=\"{}\"><w:name w:val=\"{}\"/>", xml_escape(&id), xml_escape(name));
-            if let Some(p) = s.parent.as_deref().filter(|p| d.style(p).is_some_and(|x| x.kind == s.kind)) {
+            if let Some(p) = s.parent.as_deref().filter(|p| self.by_id.get(p).is_some_and(|x| x.kind == s.kind)) {
                 let _ = write!(o, "<w:basedOn w:val=\"{}\"/>", xml_escape(&self.id(p)));
             }
-            if let Some(p) = s.next.as_deref().filter(|p| d.style(p).is_some()) {
+            if let Some(p) = s.next.as_deref().filter(|p| self.by_id.contains_key(p)) {
                 let _ = write!(o, "<w:next w:val=\"{}\"/>", xml_escape(&self.id(p)));
             }
             o.push_str("<w:qFormat/>");
@@ -526,7 +528,7 @@ impl DocxWriter<'_> {
         if let Some(t) = self.tabs.get(&key) {
             return t.clone();
         }
-        let mut at = style.and_then(|s| d.style(s));
+        let mut at = style.and_then(|s| self.by_id.get(s));
         let mut found = None;
         for _ in 0..40 {
             let Some(s) = at else { break };
@@ -534,7 +536,7 @@ impl DocxWriter<'_> {
             if found.is_some() {
                 break;
             }
-            at = s.parent.as_deref().and_then(|p| d.style(p));
+            at = s.parent.as_deref().and_then(|p| self.by_id.get(p));
         }
         let t = std::rc::Rc::new(found.or(d.default_pp.tabs.as_ref()).cloned().unwrap_or_default());
         self.tabs.insert(key, t.clone());
