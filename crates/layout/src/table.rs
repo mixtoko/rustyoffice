@@ -45,10 +45,21 @@ impl LaidTable {
     pub fn page_cells(&self, i: usize) -> Vec<crate::PageCell> {
         let f = &self.rows[i];
         let above = i.checked_sub(1).map_or(&[][..], |k| &self.rows[k].cells);
-        let ruled = |x: f32| f.cells.iter().any(|q| q.borders[3].is_some() && (q.x - x).abs() < 0.5 || q.borders[1].is_some() && (q.x + q.w - x).abs() < 0.5);
+        // Sorted, so that a row of many cells does not look at all of them for each one: where a
+        // line goes down, and how far the lines under the row above reach, by where they start.
+        let mut down: Vec<f32> = f.cells.iter().flat_map(|q| [q.borders[3].map(|_| q.x), q.borders[1].map(|_| q.x + q.w)]).flatten().collect();
+        down.sort_by(f32::total_cmp);
+        let ruled = |x: f32| down.get(down.partition_point(|v| *v <= x - 0.5)).is_some_and(|v| *v < x + 0.5);
+        let mut under: Vec<(f32, f32)> = above.iter().filter(|q| q.borders[2].is_some()).map(|q| (q.x, q.x + q.w - 0.5)).collect();
+        under.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut far = f32::MIN;
+        under.iter_mut().for_each(|q| {
+            far = far.max(q.1);
+            q.1 = far;
+        });
         let cell = |(j, c): (usize, &LaidCell)| {
             let height = self.rows[i..].iter().take(c.spans.max(1)).map(|f| f.height).sum();
-            let over = || above.iter().any(|q| q.borders[2].is_some() && q.x < c.x + c.w - 0.5 && c.x < q.x + q.w - 0.5);
+            let over = || under[..under.partition_point(|q| q.0 < c.x + c.w - 0.5)].last().is_some_and(|q| c.x < q.1);
             let bare = if c.union == UnionV::Continue {
                 [false; 4]
             } else {
