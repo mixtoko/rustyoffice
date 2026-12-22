@@ -78,3 +78,22 @@ fn planted_links_are_not_followed() {
     let _ = std::fs::remove_file(&linked);
     let _ = std::fs::remove_file(&victim);
 }
+#[test]
+fn the_same_clip_from_several_shows_at_once() {
+    let d = testdir::TempDir::new("clips-at-once");
+    let clip = [MP3, &[7; 300_000]].concat();
+    for _ in 0..30 {
+        let _ = std::fs::remove_dir_all(&d);
+        let files: Vec<_> = std::thread::scope(|s| {
+            let v: Vec<_> = (0..8).map(|_| s.spawn(|| {
+                let f = write_clip_in(&d, "a.mp3", &clip).unwrap();
+                assert_eq!(std::fs::read(&f).unwrap().len(), clip.len());
+                f
+            })).collect();
+            v.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        assert!(files.iter().all(|f| *f == files[0]));
+        // Nothing else is left.
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
+    }
+}
