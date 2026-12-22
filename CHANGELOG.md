@@ -57,6 +57,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- Find and replace can look in all the sheets of the workbook (Alt+S); what is replaced in them is undone in one step.
+- Importing a CSV: texts of fixed width, cut where you say, and a list of types for each column with "Number", that reads 007, 1.234,50- or (12,50). Dates may come without separators (20261231) or with a time.
+- Lists of your own for the fill handle and for sorting (Tools > Preferences > Fill lists).
 - Pictures in a sheet can be cropped, replaced by another in the same place, made brighter, greyer or more transparent, and given an alternative text (right-click > Format Picture); the crop and colours of the file are now drawn.
 - A CSV or TSV with a single column keeps the commas, semicolons and tabs of its texts: they were read as more columns.
 - Number formats with a section for texts, as the accounting ones, keep it in ODS, and those of LibreOffice show zeros as they should.

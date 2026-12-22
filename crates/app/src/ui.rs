@@ -104,6 +104,8 @@ pub enum Event {
     /// Files dropped on the window, and where, if the system says.
     Dropped(Vec<PathBuf>, Option<(f32, f32)>),
     Workbook(u64, Workbook),
+    /// A CSV read with the options that were chosen.
+    Imported(u64, Result<Box<(Workbook, ::spreadsheet::edit::Editor)>, String>),
     Word(u64, Vec<Page>),
     Slides(u64, presentation::Presentation),
     /// Reading finished, with its warnings.
@@ -126,7 +128,7 @@ pub enum Event {
     Media(u64, PathBuf),
     Files(u64, FilesFor, Vec<PathBuf>),
     /// Result of search number so-and-so.
-    Found(u64, Vec<(u32, u32)>),
+    Found(u64, Vec<(usize, u32, u32)>),
     Dark(bool),
     Dragging(bool),
     Merge(mail_merge::Message),
@@ -767,6 +769,11 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
     }
 }
 
+/// Too many cells to search them without freezing the window.
+fn many_cells(v: &SheetView, sheets: &[usize]) -> bool {
+    sheets.iter().filter_map(|i| v.workbook.sheets.get(*i)).map(|h| h.num_cells()).sum::<usize>() > 50_000
+}
+
 impl App {
     pub fn fresh(sender: EventSender, dark: bool) -> App {
         let spell = spelling::Spelling::fresh(sender.clone());
@@ -1036,6 +1043,7 @@ impl App {
                 }
                 self.summary = None;
             }
+            Event::Imported(id, r) => self.imported(id, r),
             Event::Word(id, p) => {
                 let Some(i) = de(&mut self.tabs, id) else { return None };
                 self.tabs[i].reloading = false;
@@ -1762,12 +1770,13 @@ impl App {
                 v.matches.clear();
                 return;
             };
-            if let Some(h) = v.sheet().filter(|h| !master.empty() && h.num_cells() > 50_000) {
+            let sheets = v.searched();
+            if !master.empty() && many_cells(v, &sheets) {
                 v.matches.clear();
                 let stop = Arc::new(AtomicBool::new(false));
                 let (l, em, n, p) = (v.workbook.clone(), self.sender.clone(), self.search_seq, stop.clone());
                 let thread = move || {
-                    let r = l.find_pattern(&h, &master, &p);
+                    let r = crate::sheet_view::found(&l, &sheets, &master, &p);
                     if !p.load(Relaxed) {
                         em(Event::Found(n, r));
                     }
@@ -1791,13 +1800,15 @@ impl App {
         self.cycle_options();
         let master = self.master_of(&s);
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => match v.sheet().filter(|h| h.num_cells() <= 50_000) {
-                Some(h) => {
-                    v.matches = master.map(|p| v.workbook.find_pattern(&h, &p, &Default::default())).unwrap_or_default();
+            Some(View::Sheet(v)) => {
+                let sheets = v.searched();
+                if many_cells(v, &sheets) {
+                    self.close_search();
+                } else {
+                    v.matches = master.map(|p| crate::sheet_view::found(&v.workbook, &sheets, &p, &Default::default())).unwrap_or_default();
                     v.which = v.which.min(v.matches.len().saturating_sub(1));
                 }
-                None => self.close_search(),
-            },
+            }
             Some(View::Word(v)) => v.find_again(&s),
             Some(View::Slides(_)) => self.find_again_slides(&s),
             _ => {}
