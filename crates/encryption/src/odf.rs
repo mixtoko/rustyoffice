@@ -12,6 +12,7 @@
 //!
 //! Decryption returns the plain package for the ODF readers; encryption turns a plain package
 //! into either layout.
+use ooxml::light_sort::LightSort;
 use crate::primitives::{base64_decode, base64_encode, random, Aes, Hash, Secret};
 use crate::{xml, Error, Result, MAX_SIZE};
 use std::io::{Cursor, Read, Write};
@@ -64,15 +65,15 @@ fn damaged(what: &str) -> Error {
     Error::Damaged(what.into())
 }
 
-fn archive(b: &[u8]) -> Result<zip::ZipArchive<Cursor<&[u8]>>> {
-    let z = zip::ZipArchive::new(Cursor::new(b)).map_err(|_| damaged("not a ZIP package"))?;
+fn archive(b: &[u8]) -> Result<ooxml::Archive<'_>> {
+    let z = ooxml::archive(b).map_err(|_| damaged("not a ZIP package"))?;
     if z.len() > MAX_ENTRIES {
         return Err(damaged("too many entries"));
     }
     Ok(z)
 }
 
-fn read_entry<R: Read + std::io::Seek>(z: &mut zip::ZipArchive<R>, name: &str, max: u64) -> Option<Vec<u8>> {
+fn read_entry(z: &mut ooxml::Archive, name: &str, max: u64) -> Option<Vec<u8>> {
     let f = z.by_name(name).ok()?;
     if f.size() > max {
         return None;
@@ -512,7 +513,7 @@ fn decrypt_with(b: &[u8], keys: &Keys) -> Result<Decrypted> {
         work.push((e, data));
     }
     // A wrong password fails on the first (smallest) entry before trying the rest.
-    work.sort_by_key(|w| w.1.len());
+    work.light_sort_by_key(|w| w.1.len());
     let first = open_entry(work[0].0, keys, &work[0].1)?;
     let rest = in_parallel(&work[1..], |(e, d)| open_entry(e, keys, d))?;
     let mut plain: Vec<(String, Vec<u8>)> = vec![(work[0].0.path.clone(), first)];
@@ -657,7 +658,7 @@ fn verify(out: &[u8], key: &Key) -> Result<()> {
     decrypt_with(out, &keys).map(|_| ()).map_err(|_| damaged("the encrypted package does not open"))
 }
 
-fn mimetype_of(z: &mut zip::ZipArchive<Cursor<&[u8]>>) -> Result<String> {
+fn mimetype_of(z: &mut ooxml::Archive) -> Result<String> {
     let m = read_entry(z, "mimetype", 1024).ok_or_else(|| damaged("no mimetype"))?;
     String::from_utf8(m).map(|s| s.trim().to_string()).map_err(|_| damaged("mimetype"))
 }

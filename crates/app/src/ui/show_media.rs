@@ -2,6 +2,7 @@
 //! slide, and the ones clicked. A sound is played without a window (`sound::Player`), so that it
 //! can stop with its slide, go on over the next ones or start again; a video is opened by the
 //! system's player.
+use ooxml::light_sort::LightSort;
 use super::*;
 use crate::ui::impress::{media_file, media_view};
 use presentation::animation::{Call, Effect};
@@ -195,7 +196,7 @@ impl App {
         p.media.due = later;
         // A look at the effects from the editor is no show.
         let (Some(k), false) = (p.order.get(i).copied(), p.extra.preview) else { return };
-        due.sort_by_key(|o| o.at);
+        due.light_sort_by_key(|o| o.at);
         let mut done: Vec<(Instant, String, Call)> = vec![];
         for o in due {
             let Some(c) = self.show_view().and_then(|v| v.clips(k).iter().find(|c| c.shape == o.shape).cloned()) else { continue };

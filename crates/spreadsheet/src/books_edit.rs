@@ -18,6 +18,8 @@ pub struct Taken {
     /// Sheets that the formulas ask for and are no longer there.
     pub lost: Vec<String>,
     pub(super) names: Vec<String>,
+    /// What was looked for, by sheet in lower case.
+    pub(super) asked: HashMap<String, Index>,
 }
 
 impl Editor {
@@ -54,7 +56,26 @@ impl Editor {
         self.whole(l, focus, |s, l| {
             let mut which = vec![];
             let mut moved = false;
+            // Formulas may have been written since it was read.
+            let now = l.far_places().done();
             for (k, path, t) in v {
+                let mut taken: HashMap<String, Far> = t.sheets.into_iter().map(|h| (h.name.to_lowercase(), h)).collect();
+                if now.iter().filter(|p| p.book == k).any(|p| t.asked.get(&p.sheet.to_lowercase()).is_none_or(|a| a.list != p.ranges.list)) {
+                    let mut new: HashMap<String, Vec<Range>> = HashMap::new();
+                    for (_, f) in l.far_formulas() {
+                        places(&f, |i, sheet, r| {
+                            let low = sheet.to_lowercase();
+                            if i == k && t.asked.get(&low).is_none_or(|a| !a.covers(r)) {
+                                new.entry(low).or_default().push(r);
+                            }
+                        });
+                    }
+                    for (sheet, v) in new {
+                        if let Some(h) = taken.get_mut(&sheet) {
+                            h.missing.more(v);
+                        }
+                    }
+                }
                 let folder = l.books.folder.clone();
                 let b = Arc::make_mut(&mut l.books).list.get_mut(k).filter(|b| b.is_file).ok_or("Ese enlace ya no existe")?;
                 if let Some(p) = path {
@@ -62,7 +83,6 @@ impl Editor {
                     b.moved = true;
                     moved = true;
                 }
-                let mut taken: HashMap<String, Far> = t.sheets.into_iter().map(|h| (h.name.to_lowercase(), h)).collect();
                 // All the names, in their order: the ones that are missing are errors.
                 b.set_sheets(t.names.iter().map(|n| taken.remove(&n.to_lowercase()).unwrap_or_else(|| Far::new(n, false))).collect());
                 b.changed = true;

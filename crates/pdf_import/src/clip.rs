@@ -440,7 +440,7 @@ impl Region {
         // Inside after an odd number of borders.
         let mut inside = ts.iter().filter(|t| **t <= 0.).count() % 2 == 1;
         ts.retain(|t| *t > 0. && *t < 1.);
-        ts.sort_unstable_by(f64::total_cmp);
+        ts.sort_by(f64::total_cmp);
         ts.push(1.);
         let mut from = 0.;
         for t in ts.iter() {

@@ -1,5 +1,6 @@
 //! PDF forms: the form fields of a text document as AcroForm fields that can be filled in,
 //! each with its own appearance over the value printed on the page.
+use ooxml::light_sort::LightSort;
 use crate::{n, string, Writer};
 use document::edit::forms::{FormField as Source, FormKind};
 use layout::Page;
@@ -48,7 +49,7 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
     let mut v = vec![];
     let mut names: HashMap<String, usize> = HashMap::new();
     let mut sorted: Vec<&(Source, String)> = fields.iter().collect();
-    sorted.sort_by_key(|f| (f.0.start.p, f.0.start.i));
+    sorted.light_sort_by_key(|f| (f.0.start.p, f.0.start.i));
     for (f, text) in sorted {
         let Some(list) = by_paragraph.get(&f.start.p) else { continue };
         let (a, b) = (f.start.i, if f.end.p == f.start.p { f.end.i } else { u32::MAX });

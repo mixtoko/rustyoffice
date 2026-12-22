@@ -1,0 +1,9 @@
+[package]
+name="xml"
+version.workspace=true
+edition.workspace=true
+license.workspace=true
+repository.workspace=true
+description="Streaming XML reader with limits, apart so that it is built for speed and there once"
+[dependencies]
+memchr="2"

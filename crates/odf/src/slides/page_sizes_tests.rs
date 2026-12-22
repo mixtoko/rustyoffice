@@ -15,7 +15,8 @@ fn empty_zip() -> Vec<u8> {
 }
 fn odg(p: &Pres) -> Vec<u8> {
     let z = empty_zip();
-    write_odp::write(p, &mut Zip::from_bytes(&z).unwrap(), true).unwrap()
+    let mut z = Zip::from_bytes(&z).unwrap();
+    write_odp::write(p, &mut z, true).unwrap()
 }
 fn read(b: &[u8]) -> Pres {
     read_odp::read(&mut Zip::from_bytes(b).unwrap()).unwrap()

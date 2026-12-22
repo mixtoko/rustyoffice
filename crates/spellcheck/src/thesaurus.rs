@@ -2,6 +2,7 @@
 //!
 //! The index is read once per language, when the thesaurus is first opened; each lookup then
 //! reads only its entry from the data file.
+use ooxml::light_sort::LightSort;
 use crate::dictionaries;
 use std::collections::HashMap;
 use std::io::{BufRead, Read, Seek, SeekFrom};
@@ -145,7 +146,7 @@ pub fn build_index(dat: &[u8]) -> Result<Vec<u8>, String> {
     if entries.is_empty() {
         return Err("el diccionario de sinónimos está vacío".into());
     }
-    entries.sort_by(|a, b| a.0.cmp(b.0));
+    entries.light_sort_by(|a, b| a.0.cmp(b.0));
     entries.dedup_by(|a, b| a.0 == b.0);
     let mut o = format!("{encoding}\n{}\n", entries.len()).into_bytes();
     for (w, at) in entries {

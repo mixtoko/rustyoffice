@@ -6,6 +6,7 @@ license.workspace=true
 repository.workspace=true
 [dependencies]
 ooxml.workspace=true
+pixels.workspace=true
 swash="0.2.11"
 memmap2="0.9"
 # Compressed metafiles (.wmz, .emz).

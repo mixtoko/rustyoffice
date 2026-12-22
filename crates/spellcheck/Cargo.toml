@@ -11,6 +11,7 @@ spellbook={version="0.4.2",default-features=false,features=["default-hasher"]}
 # extensions (.oxt are zip files). Both are already built for other crates of the workspace.
 sha2={version="0.11",default-features=false}
 zip.workspace=true
+ooxml.workspace=true
 [dev-dependencies]
 testdir.workspace=true
 # `--cfg com_check` type-checks the Windows checker on other systems (see system/windows.rs).

@@ -2116,8 +2116,6 @@ Zona de separación (cm)	Hitz-zatiketaren eremua (cm)
 Opciones de separación silábica…	Hitz-zatiketaren aukerak…
 Actualizar fórmulas	Eguneratu formulak
 Ancho (cm; vacío: automático)	Zabalera (cm; hutsik: automatikoa)
-Autoformato de tabla	Taularen formatu automatikoa
-Autoformato de tabla…	Taularen formatu automatikoa…
 Dividir tabla	Zatitu taula
 Formato del número	Zenbakiaren formatua
 Fórmula…	Formula…
@@ -4035,6 +4033,33 @@ Fecha (MDA)	Data (HEU)
 ese archivo está abierto en otra ventana	fitxategi hori beste leiho batean irekita dago
 Láser	Laserra
 ✓ Láser	✓ Laserra
+Cambiar…	Aldatu…
+Asignar	Esleitu
+Cambiar los atajos de teclado	Aldatu laster-teklak
+Cambiar los atajos de teclado…	Aldatu laster-teklak…
+Como de fábrica	Berrezarri
+Todos como de fábrica	Berrezarri guztiak
+Esa tecla no puede ser un atajo	Tekla hori ezin da laster-tekla izan
+Ese atajo no se puede quitar	Laster-tekla hori ezin da kendu
+No caben más atajos propios	Ez da zure laster-tekla gehiago sartzen
+Pulsa la combinación, o Esc para dejarlo	Sakatu konbinazioa, edo Esc uzteko
+Pulsar otro atajo	Sakatu beste laster-tekla bat
+{}: ahora es de «{}», que se quedará sin él	{}: orain «{}» aginduarena da, eta hark galduko du
+{}: está libre	{}: libre dago
+Alt y una letra abre los menús: añade Ctrl	Alt eta letra batek menuak irekitzen ditu: gehitu Ctrl
+Con esa tecla hacen falta Ctrl y Alt	Tekla horrekin Ctrl eta Alt behar dira
+Hace falta Ctrl o una tecla de función	Ctrl edo funtzio-tekla bat behar da
+Bandas	Bandak
+Cuadrícula clara	Sareta argia
+Cuadrícula y encabezado	Sareta eta goiburua
+Estilo de tabla	Taula-estiloa
+en el documento	dokumentuan
+tecla::Izquierda	Ezkerra
+tecla::Derecha	Eskuina
+tecla::Inicio	Hasiera
+tecla::Fin	Amaiera
+tecla::Retroceso	Atzera-tekla
+tecla::Espacio	Zuriunea
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, idazten duzun tamainan; Esc teklak bertan behera uzten du.
 Aquí no se puede dibujar: empieza dentro de la página	Hemen ezin da marraztu: hasi orriaren barruan
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Diagrama baterako, aukeratu errenkada berak dituzten zutabeak, edo zutabe berak dituzten errenkadak

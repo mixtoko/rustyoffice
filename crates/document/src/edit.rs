@@ -83,7 +83,9 @@ pub mod forms;
 pub use frames::FramePosition;
 pub use cell_text::{CellText, MAX_CELL_MARGIN};
 pub use user_fields::Named;
-pub use table_tools::{TableProps, TableStyle, TABLE_STYLES};
+pub use table_tools::TableProps;
+mod table_styles;
+pub use table_styles::{LookInfo, LookKind, TableLook, LOOK_COLORS, LOOK_KINDS};
 pub use alpha_index::{index_lines, parse_xe, IndexLine};
 pub use typography_edit::{DropCapSettings, FieldKind};
 pub use watermark_edit::PictureWatermark;
@@ -2877,6 +2879,7 @@ impl Editor {
             if delete {
                 e.subst(parent, it, 1, vec![]);
             } else {
+                table_styles::forget_places(&mut t);
                 e.subst(parent, it, 1, vec![Child::E(t)]);
             }
             e.near(cur, target)

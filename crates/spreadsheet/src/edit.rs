@@ -1360,8 +1360,10 @@ impl Editor {
             // The first sheet is found by its part: it may have been moved.
             let i = self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0);
             let all = Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
-            for (f, c) in l.sheets[i].in_range(all) {
-                *self.k[i].cells.entry((f, c.col as u32)).or_default() |= CONTENT | STYLE;
+            // All at once: one by one, each would be looked for.
+            let new = l.sheets[i].in_range(all).map(|(f, c)| ((f, c.col as u32), CONTENT | STYLE)).collect();
+            for (p, q) in std::mem::replace(&mut self.k[i].cells, new) {
+                *self.k[i].cells.entry(p).or_default() |= q;
             }
         }
         for i in 0..self.parts.len() {

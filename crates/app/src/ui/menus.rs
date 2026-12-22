@@ -3,6 +3,7 @@
 //! done now, or a name that changes) comes from the menus that each part of the program already
 //! builds, asked for when a menu opens and not before. Whatever they offer that the table does
 //! not place is added where it says `Rest`, so nothing is lost by not being listed.
+use ooxml::light_sort::LightSort;
 use super::bar::{op, rule, Choice, List, Menu as Open, NO_MARK};
 use super::dialog::data::SheetOp;
 use super::*;
@@ -240,7 +241,7 @@ impl App {
             used += w;
             out.push((place, s, a));
         }
-        out.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
+        out.light_sort_by(|a, b| b.0.total_cmp(&a.0));
         for (_, s, a) in out {
             let w = self.width(s, SIZE, false) + 20.;
             end -= w;
@@ -569,6 +570,23 @@ impl App {
         self.menu_pos = (8., TAB_HEIGHT + BAR_HEIGHT);
         self.open_without_button(now)
     }
+}
+/// Every order of the menus of an app that has a name there, with the menu it is in.
+pub(super) fn named_orders(k: Kind) -> Vec<(&'static str, &'static str, Action)> {
+    fn walk(menu: &'static str, v: &'static [Row], o: &mut Vec<(&'static str, &'static str, Action)>) {
+        for r in v {
+            match *r {
+                Do(s, a) | Own(s, a) | Always(s, _, a) if !s.is_empty() => o.push((s, menu, a)),
+                Sub(s, v, _) => walk(s, v, o),
+                _ => {}
+            }
+        }
+    }
+    let mut o = vec![];
+    for t in table::bar(k) {
+        walk(t.0.0, t.1, &mut o);
+    }
+    o
 }
 /// The menus of an app for the bar of the Mac, which does not change with the document: titles,
 /// and the names and orders in them. `None` is a line.

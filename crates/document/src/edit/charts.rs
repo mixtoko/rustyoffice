@@ -14,7 +14,7 @@ fn chart_elem(d: &Elem) -> Option<&Elem> {
 }
 
 impl Editor {
-    fn theme(&mut self) -> ooxml::theme::Theme {
+    pub(super) fn theme(&mut self) -> ooxml::theme::Theme {
         let rels = self.q.relationships(&self.part);
         self.q.theme(&rels)
     }

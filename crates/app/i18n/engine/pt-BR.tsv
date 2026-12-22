@@ -520,3 +520,4 @@ Una tabla dinámica admite 256 valores como mucho	Uma tabela dinâmica aceita no
 tiene más de 256 valores	tem mais de 256 valores
 Los datos XML propios del documento (customXml) no se guardan en ODT.	Os dados XML próprios do documento (customXml) não são salvos em ODT.
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Algumas imagens dos cabeçalhos não foram salvas: juntas, elas ocupam espaço demais.
+hay imágenes que no se muestran: entre todas ocupan demasiado	algumas imagens não são exibidas: juntas, elas ocupam espaço demais

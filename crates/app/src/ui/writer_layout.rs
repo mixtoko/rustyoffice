@@ -18,6 +18,7 @@ mod index_ui;
 mod references;
 mod hyphen_ui;
 mod table_tools;
+mod table_look;
 mod autotext;
 mod drag_text;
 mod table_size;

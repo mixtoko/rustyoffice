@@ -1,6 +1,7 @@
 //! The fields of a form (ISO 32000-2, 12.7): reading them, and filling them in as an update
 //! added after the file, which stays as it was. Nothing of the file is run: the fields that a
 //! script would calculate or format are only told.
+use ooxml::light_sort::LightSort;
 use crate::annots::{get, rect, text};
 use crate::field_look::{clean, make, Fonts, Outlines, Show};
 use crate::file::File;
@@ -274,7 +275,7 @@ impl Read {
             }
         }
         let mut both: Vec<_> = order.into_iter().zip(std::mem::take(&mut out.found)).collect();
-        both.sort_by_key(|x| x.0);
+        both.light_sort_by_key(|x| x.0);
         out.found = both.into_iter().map(|x| x.1).collect();
         out.form.fields = out.found.iter().map(|x| x.field.clone()).collect();
         if let (true, Some(b)) = (out.form.signed, b) {
