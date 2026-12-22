@@ -362,7 +362,7 @@ impl App {
         } else {
             if !by_width {
                 xx += self.label(o, "Comillas:", xx, yy + 11., SIZE, t.muted, false) + 8.;
-            xx += self.button(o, &format!("{q} ▸"), xx, yy - 1., 24., Action::Data(DataAction::CsvOption(1)), t) + 16.;
+                xx += self.button(o, &format!("{q} ▸"), xx, yy - 1., 24., Action::Data(DataAction::CsvOption(1)), t) + 16.;
             }
             xx += self.label(o, "Desde la fila:", xx, yy + 11., SIZE, t.muted, false) + 8.;
             self.panel_field(o, &row, [xx, yy - 1., 60., 24.], 1, focus == Some(1), t);

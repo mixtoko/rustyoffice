@@ -659,6 +659,19 @@ pub(crate) fn input(t: &str, kind: ColumnKind, point: bool) -> String {
         }
     }
 }
+/// All of the file, whose encoding was guessed by its start.
+fn decode_whole(b: Vec<u8>, c: Encoding) -> String {
+    match String::from_utf8(b) {
+        Ok(s) if c == Encoding::Utf8 && !s.starts_with('\u{feff}') => s,
+        Ok(s) => decode_with(s.as_bytes(), c),
+        Err(e) => {
+            let b = e.as_bytes();
+            // The first accent comes later, and nothing in it is UTF-8: it is the usual alternative.
+            let other = c == Encoding::Utf8 && b.utf8_chunks().all(|x| x.valid().is_ascii());
+            decode_with(b, if other { Encoding::Windows1252 } else { c })
+        }
+    }
+}
 /// A workbook with the CSV read with these options, ready to edit.
 pub fn import(b: &[u8], o: &Options, name: &str) -> Result<(Workbook, crate::edit::Editor), String> {
     import_until(b.to_vec(), o, name, &AtomicBool::new(false))
@@ -668,11 +681,7 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
     if b.len() as u64 > MAX {
         return Err("El archivo es demasiado grande".into());
     }
-    let s = match String::from_utf8(b) {
-        Ok(s) if o.code == Encoding::Utf8 && !s.starts_with('\u{feff}') => s,
-        Ok(s) => decode_with(s.as_bytes(), o.code),
-        Err(e) => decode_with(e.as_bytes(), o.code),
-    };
+    let s = decode_whole(b, o.code);
     let mut q = crate::blank::template(name);
     let mut l = Workbook::from_package(&mut q, &mut |_| {}).map_err(|e| e.to_string())?;
     let mut e = crate::edit::Editor::from_package(q).map_err(|e| e.to_string())?;
@@ -705,7 +714,8 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
                     cut = true;
                     break;
                 }
-                match put(&mut e, &mut l, &mut h, &mut looks, (f, col), &input(&t, k, o.point)) {
+                let raw = matches!(k, ColumnKind::Date(_)).then_some(&*t);
+                match put(&mut e, &mut l, &mut h, &mut looks, (f, col), &input(&t, k, o.point), raw) {
                     Ok(()) => {}
                     Err(x) => {
                         result = Err(x);
@@ -747,8 +757,9 @@ pub fn import_until(b: Vec<u8>, o: &Options, name: &str, stop: &AtomicBool) -> R
     }
     Ok((l, e))
 }
-/// Puts in the sheet being made what would be there if that was typed.
-fn put(e: &mut crate::edit::Editor, l: &mut Workbook, h: &mut Sheet, looks: &mut Vec<(Cow<'static, str>, u16)>, (f, c): (u32, u32), t: &str) -> Result<(), String> {
+/// Puts in the sheet being made what would be there if that was typed. `raw` is what stays if it is
+/// only a text: a date that does not exist, as the file has it.
+fn put(e: &mut crate::edit::Editor, l: &mut Workbook, h: &mut Sheet, looks: &mut Vec<(Cow<'static, str>, u16)>, (f, c): (u32, u32), t: &str, raw: Option<&str>) -> Result<(), String> {
     use crate::eval::Value;
     let (x, format) = e.read(l, 0, f, c, t)?;
     let style = match format {
@@ -767,8 +778,9 @@ fn put(e: &mut crate::edit::Editor, l: &mut Workbook, h: &mut Sheet, looks: &mut
         Value::Log(b) => (Kind::Bool, b as u64),
         Value::Error(n) => (Kind::Error, n as u64),
         Value::Txt(t) => {
+            let t = raw.unwrap_or(&t);
             let begin = h.texts.len();
-            h.texts.push_str(&t);
+            h.texts.push_str(t);
             (Kind::Inline, (begin as u64) << 24 | t.len() as u64)
         }
         _ => return Ok(()),
@@ -939,6 +951,25 @@ mod tests {
         let k = |f, c| l.sheets[0].cell(f, c).unwrap().kind;
         assert_eq!([v(&l, 0, 0), v(&l, 0, 1), v(&l, 0, 2), v(&l, 1, 0), v(&l, 1, 1)], ["31/12/2026", "7", "007", "05/01/2026 10:30", "-3,5"]);
         assert!(k(0, 0) == Kind::Num && k(0, 1) == Kind::Num && k(1, 0) == Kind::Num && k(0, 2) != Kind::Num);
+        // Days and times that do not exist stay as they came.
+        let (l, _) = import("2026-02-31;1\n2026-01-05 77:80;1\n".as_bytes(), &o, "n").unwrap();
+        assert_eq!([v(&l, 0, 0), v(&l, 1, 0)], ["2026-02-31", "2026-01-05 77:80"]);
+    }
+    /// The encoding is guessed by the start of the file, that may have no accents.
+    #[test]
+    fn accents_after_the_start() {
+        let start = "uno;dos\n".repeat(9000);
+        let file = |end: &[u8]| [start.as_bytes(), end].concat();
+        let last = |b: &[u8]| {
+            let (o, _) = detect(b);
+            assert_eq!(o.code, Encoding::Utf8);
+            let (l, _) = import(b, &o, "n").unwrap();
+            v(&l, 9000, 0)
+        };
+        assert_eq!(last(&file(b"a\xF1o \x80;x")), "año €");
+        assert_eq!(last(&file("año €;x".as_bytes())), "año €");
+        // Mostly UTF-8: only what is broken is lost.
+        assert_eq!(last(&file(b"a\xC3\xB1o \xF1;x")), "año \u{fffd}");
     }
     #[test]
     fn fixed_width() {
