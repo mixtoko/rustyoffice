@@ -1297,7 +1297,7 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
         };
         let pp = para_attrs(p, !in_list);
         // Raised letters are said by each run: from here, those on the line would inherit it.
-        let tp = font_attrs(&Char { base: p.end.base.filter(|_| p.runs.is_empty()), ..p.end.clone() }, ctx);
+        let tp = font_attrs(&Char { base: p.end.base.filter(|_| p.runs.is_empty()), ..p.end.clone().shared(&p.runs) }, ctx);
         let mut body_style = String::new();
         if !pp.is_empty() {
             let _ = write!(body_style, "<style:paragraph-properties{pp}/>");

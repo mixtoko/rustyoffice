@@ -40,6 +40,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Find and replace changes formats too, as in RustyWriter (also in RustyCalc); hidden slides can go into the PDF and the print job.
 - Fields for the slide title, the file and its author, in texts and footers; a pause between the rounds of a show that loops.
 - Speaker notes with bold, italics, colour and lists, in the console and on paper too, and a basic notes master; a slide expanded into one for each topic.
+- The look of the end of a paragraph no longer reaches its other letters when a presentation is saved as ODP.
 
 ### RustyDraw
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as

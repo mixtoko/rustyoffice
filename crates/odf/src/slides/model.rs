@@ -356,6 +356,17 @@ impl Char {
         }
         c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link);
     }
+    /// Only what each of these letters says too: the others would inherit the rest.
+    pub fn shared(mut self, runs: &[Run]) -> Char {
+        for r in runs {
+            let (Run::Text(_, c) | Run::Field(_, _, c) | Run::Break(c)) = r;
+            macro_rules! c {
+                ($($k:ident),*) => {$( if c.$k.is_none() { self.$k = None; } )*};
+            }
+            c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link);
+        }
+        self
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

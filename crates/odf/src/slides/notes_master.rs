@@ -146,6 +146,7 @@ mod tests {
         e.set_notes(0, "bold red\nitem\nplain").unwrap();
         e.format_notes(0, 0..4, &TextFormat::Bold(true)).unwrap();
         e.format_notes(0, 5..8, &TextFormat::Color(Some(0xFF0000))).unwrap();
+        e.format_notes(0, 16..19, &TextFormat::Italic(true)).unwrap();
         e.format_note_lines(0, 9..10, ParaFormat::Bullet(1)).unwrap();
         let mut x = e.notes_page();
         (x.letters, x.header, x.footer, x.number, x.date, x.font) = (16., "Course & more".into(), "Foot".into(), true, false, Some("Georgia".into()));
@@ -159,6 +160,8 @@ mod tests {
         assert_eq!(n, "bold red\nitem\nplain");
         assert!(n.look_at(2).bold && !n.look_at(7).bold && n.look_at(7).color == Some(0xFF0000), "{n:?}");
         assert!(matches!(n.lines[1].list, NoteList::Bullet(_)) && n.lines[2].list == NoteList::None && n.lines[0].list == NoteList::None, "{n:?}");
+        // The look of the end of a paragraph does not reach its start.
+        assert!(!n.look_at(15).italic && n.look_at(18).italic, "{n:?}");
         let y = g.notes_page();
         assert_eq!((y.letters, &y.font, &y.header, &y.footer, y.number, y.date), (x.letters, &x.font, &x.header, &x.footer, true, false));
         for (a, b) in x.slide.iter().chain(&x.body).zip(y.slide.iter().chain(&y.body)) {
