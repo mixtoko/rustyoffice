@@ -1310,10 +1310,10 @@ impl Editor {
         }
         Ok(())
     }
-    pub fn paragraph(&self, id: u32) -> Option<&Paragraph> {
+    pub fn paragraph<'a>(&'a self, id: u32) -> Option<&'a Paragraph> {
         let is = |b: &Block| matches!(b, Block::Paragraph(p) if p.id == id && id != 0);
         // The one of the last time, and if not those of the body, without looking inside the rest.
-        if let Ok(mut last) = self.last.lock() {
+        if let (true, Ok(mut last)) = (self.groups.get(&id).is_none_or(|g| *g == 0), self.last.lock()) {
             let (s, b) = last.block;
             let found = self.doc.sections.get(s).and_then(|x| x.blocks.get(b)).filter(|b| is(b));
             let found = found.or_else(|| {
@@ -1324,6 +1324,39 @@ impl Editor {
             if let Some(Block::Paragraph(p)) = found {
                 return Some(p);
             }
+        }
+        let inside = |b: &'_ [Block]| -> bool {
+            let mut here = false;
+            paragraphs(b, &mut |p| here |= p.id == id && id != 0);
+            here
+        };
+        let of = |b: &'a [Block]| {
+            let mut r = None;
+            paragraphs(b, &mut |p| if p.id == id && r.is_none() { r = Some(p) });
+            r
+        };
+        // In a note, or in a table: the block of the last time, or the one that has it.
+        match self.groups.get(&id).map(|g| *g as usize) {
+            Some(0) => {
+                if let Ok(mut last) = self.last.lock() {
+                    let (s, b) = last.block;
+                    let found = self.doc.sections.get(s).and_then(|x| x.blocks.get(b..b + 1)).filter(|b| inside(b));
+                    let found = found.or_else(|| {
+                        let (s, b, x) = self.doc.sections.iter().enumerate().find_map(|(s, x)| (0..x.blocks.len()).find(|b| inside(&x.blocks[*b..b + 1])).map(|b| (s, b, &x.blocks[b..b + 1])))?;
+                        last.block = (s, b);
+                        Some(x)
+                    });
+                    if let Some(p) = found.and_then(of) {
+                        return Some(p);
+                    }
+                }
+            }
+            Some(g) => {
+                if let Some(p) = self.doc.notes.get(g - 1).and_then(|n| of(&n.blocks)) {
+                    return Some(p);
+                }
+            }
+            None => {}
         }
         let mut r = None;
         all_paragraphs(&self.doc, &mut |p| {
