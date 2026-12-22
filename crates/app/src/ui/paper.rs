@@ -58,7 +58,12 @@ pub(super) struct Job {
     pub target: Target,
     /// The document has a password: a PDF of it does not stay in the cache.
     pub protected: bool,
+    /// Signs the PDF before it is written (`signing`).
+    pub sign: Option<Signer>,
 }
+
+/// What signs a PDF once it is made.
+pub(super) type Signer = Box<dyn FnOnce(Vec<u8>) -> Result<Vec<u8>, String> + Send>;
 
 /// Said after the name of the file when the sheets have more pages than are made.
 pub(super) const CUT: &str = " (solo las primeras 20000 páginas)";
@@ -66,6 +71,7 @@ pub(super) const CUT: &str = " (solo las primeras 20000 páginas)";
 impl App {
     /// Opens the PDF export options; the file is chosen afterwards.
     pub(super) fn request_pdf(&mut self) -> Option<WindowCommand> {
+        self.signing.plain_export();
         self.confirm_cell(0, 0);
         self.open_print(super::print::Mode::Pdf);
         None
@@ -79,8 +85,10 @@ impl App {
         }
         let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
         let folder = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
-        self.wants_pdf = true;
-        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}.pdf"), folder, pdf: true, purpose: SavePurpose::Plain })
+        // A signed one comes back to be signed.
+        let purpose = if self.signing.signs_export(p.id) { SavePurpose::SignedPdf } else { SavePurpose::Plain };
+        self.wants_pdf = purpose == SavePurpose::Plain;
+        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}.pdf"), folder, pdf: true, purpose })
     }
     /// The plain job: every page (in a workbook, the visible sheets or the one in view).
     pub(super) fn basic_job(&mut self, target: Target) -> Option<Job> {
@@ -99,7 +107,7 @@ impl App {
             }
             _ => return None,
         };
-        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, notes_page: Default::default(), topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op: pdf::Options::with_title(&base), sheets: None, target, protected: p.password.is_some() })
+        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, notes_page: Default::default(), topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op: pdf::Options::with_title(&base), sheets: None, target, protected: p.password.is_some(), sign: None })
     }
     /// Runs the job in another thread.
     pub(super) fn run_job(&mut self, t: Job) {
@@ -133,19 +141,22 @@ impl App {
         }
     }
     pub(super) fn export_pdf(&mut self, path: PathBuf) -> Option<WindowCommand> {
-        // With the dialog options, if they were just chosen for this tab.
+        if let Some(t) = self.pdf_job(path) {
+            self.run_job(t);
+        }
+        None
+    }
+    /// The export of the current tab to `path`: with the dialog options, if they were just
+    /// chosen for this tab.
+    pub(super) fn pdf_job(&mut self, path: PathBuf) -> Option<Job> {
         let id = self.tabs.get(self.current)?.id;
-        let t = match self.imp.pending.take() {
+        match self.imp.pending.take() {
             Some((i, mut t)) if i == id => {
                 t.target = Target::File(path);
                 Some(t)
             }
             _ => self.basic_job(Target::File(path)),
-        };
-        if let Some(t) = t {
-            self.run_job(t);
         }
-        None
     }
     /// For the command line.
     pub fn export(&mut self, path: PathBuf) {
@@ -174,12 +185,15 @@ impl App {
                 return;
             }
         }
+        let signed = self.signing.exported(id);
         let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return };
         p.conversion = None;
         p.note = Some(match r {
             Ok((f, cut)) => {
                 let rest = if cut { CUT } else { "" };
-                if prints {
+                if signed {
+                    trf!("Exportado y firmado en {}{}", f.file_name().unwrap_or_default().to_string_lossy(), crate::lang::tr(rest))
+                } else if prints {
                     match libreoffice::open_external(f.as_os_str()) {
                         Ok(()) => trf!("Abierto en el visor de PDF: imprime desde ahí{}", crate::lang::tr(rest)),
                         Err(e) => e,
@@ -310,6 +324,10 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
         }
     }
     let b = pdf::create_from(pages, &op, c).filter(|_| !c.load(Relaxed)).ok_or("cancelado")?;
+    let b = match t.sign {
+        Some(s) => s(b)?,
+        None => b,
+    };
     let base = file.rsplit_once('.').map_or(file, |x| x.0);
     let path = match &t.target {
         Target::File(r) => r.clone(),

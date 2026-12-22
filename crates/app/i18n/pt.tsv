@@ -2594,6 +2594,7 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Delete
 tecla::AvPág	PgDn
+tecla::RePág	PgUp
 # Charts
 Actualizar	Atualizar
 Agujero (%)	Orifício (%)
@@ -3401,6 +3402,30 @@ el documento ha cambiado mientras se firmaba	o documento foi alterado enquanto e
 no se pueden quitar las firmas digitales	as assinaturas digitais não podem ser removidas
 Certificados PKCS #12	Certificados PKCS #12
 Elegir el certificado	Escolher o certificado
+# PDF signatures
+Exportado y firmado en {}{}	Exportado e assinado em {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Anule as alterações antes de assinar o PDF: o ficheiro é assinado tal como está
+Después se añadieron otras firmas	Depois foram adicionadas outras assinaturas
+Este PDF no tiene firmas digitales	Este PDF não tem assinaturas digitais
+Exportar como PDF firmado	Exportar como PDF assinado
+Exportar como PDF firmado…	Exportar como PDF assinado…
+Firmar PDF existente…	Assinar PDF existente…
+La contraseña no se guarda. El PDF se firma al exportarlo.	A palavra-passe não é guardada. O PDF é assinado ao exportá-lo.
+Para firmarlo tal como está: Firmar PDF existente…	Para o assinar tal como está: Assinar PDF existente…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	São as assinaturas do ficheiro PDF original: o que for alterado aqui é guardado como desenho, sem elas.
+Un PDF con contraseña no se puede firmar todavía	Um PDF com palavra-passe ainda não pode ser assinado
+Acciones o JavaScript que se ejecutan al abrirlo	Ações ou JavaScript executados ao abri-lo
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Objetos ocultos, que outros programas mostrariam se o índice do ficheiro se danificasse
+Anotaciones que otros programas dibujan sobre las páginas	Anotações que outros programas desenham sobre as páginas
+Antes de firmar el PDF	Antes de assinar o PDF
+Capas que otros programas pueden mostrar u ocultar	Camadas que outros programas podem mostrar ou ocultar
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Assinatura válida; depois da assinatura foram alterados os metadados do PDF ou adicionados dados que não se mostram
+Firmar de todas formas	Assinar mesmo assim
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	O ficheiro PDF é assinado tal como está, com elementos que aqui não se veem e noutros programas sim:
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	Um formulário XFA, que alguns programas mostram em vez das páginas
+Una firma anterior que no es válida	Uma assinatura anterior que não é válida
+{}; después se añadió algo al PDF	{}; depois foi adicionado algo ao PDF
+El PDF tiene restos de una firma que ya no está en el documento	O PDF tem restos de uma assinatura que já não está no documento
 # Calc tables
 Botón de filtro	Botão de filtro
 Convertir en rango	Converter em intervalo

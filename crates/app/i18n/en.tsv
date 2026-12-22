@@ -2593,6 +2593,7 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Del
 tecla::AvPág	PgDn
+tecla::RePág	PgUp
 # Charts
 Actualizar	Update
 Agujero (%)	Hole (%)
@@ -3401,6 +3402,30 @@ el documento ha cambiado mientras se firmaba	the document changed while it was b
 no se pueden quitar las firmas digitales	the digital signatures cannot be removed
 Certificados PKCS #12	PKCS #12 Certificates
 Elegir el certificado	Choose the Certificate
+# PDF signatures
+Exportado y firmado en {}{}	Exported and signed to {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Undo the changes before signing the PDF: the file is signed as it is
+Después se añadieron otras firmas	Other signatures were added afterwards
+Este PDF no tiene firmas digitales	This PDF has no digital signatures
+Exportar como PDF firmado	Export as Signed PDF
+Exportar como PDF firmado…	Export as Signed PDF…
+Firmar PDF existente…	Sign Existing PDF…
+La contraseña no se guarda. El PDF se firma al exportarlo.	The password is not saved. The PDF is signed when it is exported.
+Para firmarlo tal como está: Firmar PDF existente…	To sign it as it is: Sign Existing PDF…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	These are the signatures of the original PDF file: whatever is changed here is saved as a drawing, without them.
+Un PDF con contraseña no se puede firmar todavía	A password-protected PDF cannot be signed yet
+Acciones o JavaScript que se ejecutan al abrirlo	Actions or JavaScript run when it opens
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Hidden objects, which other programs would show if the index of the file were damaged
+Anotaciones que otros programas dibujan sobre las páginas	Annotations other programs draw over the pages
+Antes de firmar el PDF	Before Signing the PDF
+Capas que otros programas pueden mostrar u ocultar	Layers other programs can show or hide
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Valid signature; after signing, the metadata of the PDF was changed or data that is not shown was added to it
+Firmar de todas formas	Sign Anyway
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	The PDF file is signed as it is, with things that are not seen here but are in other programs:
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	An XFA form, which some programs show instead of the pages
+Una firma anterior que no es válida	An earlier signature that is not valid
+{}; después se añadió algo al PDF	{}; something was added to the PDF afterwards
+El PDF tiene restos de una firma que ya no está en el documento	The PDF has remains of a signature that is no longer in the document
 # Calc tables
 Botón de filtro	Filter button
 Convertir en rango	Convert to range

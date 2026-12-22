@@ -2594,6 +2594,7 @@ tecla::Mayús	Maj
 tecla::Intro	Retorn
 tecla::Supr	Supr
 tecla::AvPág	AvPàg
+tecla::RePág	RePàg
 # Charts
 Actualizar	Actualitza
 Agujero (%)	Forat (%)
@@ -3401,6 +3402,30 @@ el documento ha cambiado mientras se firmaba	el document ha canviat mentre es si
 no se pueden quitar las firmas digitales	no es poden treure les signatures digitals
 Certificados PKCS #12	Certificats PKCS #12
 Elegir el certificado	Tria el certificat
+# PDF signatures
+Exportado y firmado en {}{}	Exportat i signat a {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Desfés els canvis abans de signar el PDF: el fitxer se signa tal com és
+Después se añadieron otras firmas	Després s'hi van afegir altres signatures
+Este PDF no tiene firmas digitales	Aquest PDF no té signatures digitals
+Exportar como PDF firmado	Exporta com a PDF signat
+Exportar como PDF firmado…	Exporta com a PDF signat…
+Firmar PDF existente…	Signa un PDF existent…
+La contraseña no se guarda. El PDF se firma al exportarlo.	La contrasenya no es desa. El PDF se signa en exportar-lo.
+Para firmarlo tal como está: Firmar PDF existente…	Per signar-lo tal com és: Signa un PDF existent…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Són les signatures del fitxer PDF original: el que es canviï aquí es desa com a dibuix, sense elles.
+Un PDF con contraseña no se puede firmar todavía	Un PDF amb contrasenya encara no es pot signar
+Acciones o JavaScript que se ejecutan al abrirlo	Accions o JavaScript que s'executen en obrir-lo
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Objectes ocults, que altres programes mostrarien si l'índex del fitxer es malmetera
+Anotaciones que otros programas dibujan sobre las páginas	Anotacions que altres programes dibuixen sobre les pàgines
+Antes de firmar el PDF	Abans de signar el PDF
+Capas que otros programas pueden mostrar u ocultar	Capes que altres programes poden mostrar o amagar
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Signatura vàlida; després de signar es van canviar les metadades del PDF o s'hi van afegir dades que no es mostren
+Firmar de todas formas	Signa igualment
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	Se signa el fitxer PDF tal com és, amb coses que aquí no es veuen i en altres programes sí:
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	Un formulari XFA, que alguns programes mostren en lloc de les pàgines
+Una firma anterior que no es válida	Una signatura anterior que no és vàlida
+{}; después se añadió algo al PDF	{}; després s'hi va afegir alguna cosa al PDF
+El PDF tiene restos de una firma que ya no está en el documento	El PDF té restes d'una signatura que ja no és al document
 # Calc tables
 Botón de filtro	Botó de filtre
 Convertir en rango	Converteix en interval

@@ -61,6 +61,18 @@ impl App {
                 self.slides_media(id, PathBuf::from(a));
                 return Some(None);
             }
+            // The dialogs of a shape, and the picture that fills it.
+            "linea" | "area" | "nombres" => {
+                self.slides()?;
+                use stroke::DrawCmd as D;
+                let c = if k == "linea" { D::LineDialog } else if k == "area" { D::AreaDialog } else { D::NamesDialog };
+                return Some(self.impress_op(Op::Drawing(OpD::Tool(c))));
+            }
+            "rellenar-imagen" => {
+                self.ask_picture_fill()?;
+                self.picture_fill_from(Path::new(a));
+                return Some(None);
+            }
             _ => OpX::Obj(self.object_order(k, a)?),
         };
         self.slides()?;

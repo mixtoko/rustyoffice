@@ -122,7 +122,7 @@ impl App {
         self.open_dialog(Box::new(d), was, KIND);
     }
     /// Asks for the picture that will fill what is chosen.
-    pub(super) fn ask_picture_fill(&mut self) -> Option<WindowCommand> {
+    pub(in crate::ui) fn ask_picture_fill(&mut self) -> Option<WindowCommand> {
         let ids: Vec<u32> = self.shapes_to_style()?.iter().filter(|f| !f.line).map(|f| f.id).collect();
         if ids.is_empty() {
             self.notify("Elige antes una forma con relleno");
