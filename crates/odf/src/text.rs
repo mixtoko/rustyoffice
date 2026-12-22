@@ -4,7 +4,7 @@
 mod charts;
 mod docx_write;
 mod docx_read;
-mod dom;
+pub(crate) mod dom;
 mod formulas;
 mod forms;
 mod model;

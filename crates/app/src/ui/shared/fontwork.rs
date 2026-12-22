@@ -88,9 +88,29 @@ impl App {
         }
         self.word_fontwork(&s, &text)
     }
-    fn word_fontwork(&mut self, _s: &render::fontwork::Style, _text: &str) -> Result<(), String> {
-        Err("Aquí no se puede insertar Fontwork".into())
+    /// In a text document: a WordArt next to the cursor.
+    fn word_fontwork(&mut self, s: &render::fontwork::Style, text: &str) -> Result<(), String> {
+        let at = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Word(v)) if v.slides.is_none() => v.cursor_point(),
+            _ => return Err("Aquí no se puede insertar Fontwork".into()),
+        };
+        let (x, y) = at.map_or((None, 0.), |p| (Some(p.0), p.1));
+        let (width, height) = (300., 120.);
+        let f = document::edit::NewFontwork { preset: s.preset.into(), text: text.into(), fill: s.fill, outline: s.outline, shadow: s.shadow, size: letter_size(s.preset, text, width, height), width, height, x, y };
+        self.edit_word(|e, sel| e.insert_fontwork(sel, &f));
+        Ok(())
     }
+}
+
+/// Along a path the letters keep their size: as large as the path is long. Between two paths
+/// they are stretched, and the size only matters for the gaps between lines.
+fn letter_size(preset: &str, text: &str, w: f32, h: f32) -> f32 {
+    let length = match preset {
+        "textArchUp" | "textArchDown" | "textButton" => std::f32::consts::FRAC_PI_4 * (w + h),
+        "textCircle" => std::f32::consts::FRAC_PI_2 * (w + h) * 0.8,
+        _ => return 36.,
+    };
+    (length / (text.chars().count().max(1) as f32 * 0.62)).min(h * 0.5).clamp(8., 200.)
 }
 
 #[cfg(test)]
@@ -119,5 +139,32 @@ mod tests {
         let id = v.sel[0];
         let fontwork = v.shapes().iter().find(|f| f.id == id).and_then(|f| f.fontwork.clone());
         assert_eq!(fontwork.map(|w| w.0), Some("textWave1".to_string()));
+    }
+    #[test]
+    fn goes_into_a_text_document() {
+        let mut b = Bench::new();
+        drop(b.app.make(Action::NewDocument));
+        b.paint();
+        b.app.make(Action::Shared(Cmd::Fontwork));
+        b.paint();
+        b.app.dialog_action(Act::Choose(STYLE, 1));
+        b.paint();
+        b.key(Key::Enter, false);
+        assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
+        assert!(b.app.tabs[0].is_modified());
+        b.paint();
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let d = v.document().unwrap();
+        let mut warps = vec![];
+        document::paragraphs(&d.sections[0].blocks, &mut |p| {
+            for r in &p.chunks {
+                if let document::RunContent::Object(o) = &r.content {
+                    if let document::Drawing::Art(a) = &o.drawing {
+                        warps.extend(a.warp.as_ref().map(|w| w.preset.clone()));
+                    }
+                }
+            }
+        });
+        assert_eq!(warps, ["textArchUp"]);
     }
 }

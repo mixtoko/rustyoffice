@@ -49,6 +49,48 @@ pub(crate) fn draw(a: &Art, w: f32, h: f32) -> (Vec<Command>, Vec<Command>) {
     (under, over)
 }
 
+/// The letters of a WordArt, bent along its warp, in a box of `w` × `h`; `None` if its warp is
+/// not one that is known.
+pub(crate) fn fontwork(a: &Art, w: f32, h: f32, f: &mut render::Fonts) -> Option<Vec<Command>> {
+    let warp = a.warp.as_ref().filter(|x| render::fontwork::is_warp(&x.preset))?;
+    let lines: Vec<Vec<render::fontwork::Run>> = warp
+        .lines
+        .iter()
+        .map(|l| {
+            l.iter()
+                .map(|p| {
+                    let face = f.find(&p.font, p.bold, p.italic);
+                    render::fontwork::Run { shape: f.shape_text(&face, &p.text), size: p.size, style: 0 }
+                })
+                .collect()
+        })
+        .collect();
+    let options = render::fontwork::Options { align: warp.align, ..Default::default() };
+    let bent = render::fontwork::warp(f, &warp.preset, &warp.adj, w, h, &lines, options)?;
+    let (sin, cos) = a.rotation.to_radians().sin_cos();
+    let place = |p: Point| {
+        let x = if a.flip.0 { w / 2. - p.0 } else { p.0 - w / 2. };
+        let y = if a.flip.1 { h / 2. - p.1 } else { p.1 - h / 2. };
+        (x * cos - y * sin + w / 2., x * sin + y * cos + h / 2.)
+    };
+    let stroke = a.line.as_ref().map(|l| Stroke { thickness: l.thickness, color: l.color, alpha: l.alpha, dash: render::Dash::Solid });
+    let fill = a.fill.as_ref().map(|x| paint(x, w, h));
+    let mut o = vec![];
+    if let Some(s) = &warp.shadow {
+        for (_, c) in &bent.letters {
+            let mut q = Figure { contours: c.clone(), fill: Some(Paint::Solid(s.color, s.alpha)), stroke: None };
+            q.transform(&|p| place((p.0 + s.dx, p.1 + s.dy)));
+            o.push(Command::Figure(q.into()));
+        }
+    }
+    for (_, c) in &bent.letters {
+        let mut q = Figure { contours: c.clone(), fill: fill.clone(), stroke };
+        q.transform(&place);
+        o.push(Command::Figure(q.into()));
+    }
+    Some(o)
+}
+
 fn paint(f: &Fill, w: f32, h: f32) -> Paint {
     match f {
         Fill::Solid(c, a) => Paint::Solid(*c, *a),

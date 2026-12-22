@@ -25,6 +25,25 @@ impl in_text::Host for Host<'_, '_> {
         (self.w.master_page, self.w.brk) = saved;
         Some(if b.is_empty() { "<text:p/>".into() } else { b })
     }
+    fn letter(&mut self, id: u32) -> Option<String> {
+        let blocks = &self.texts.iter().find(|t| t.0 == id)?.1;
+        let pc = blocks.iter().filter_map(|b| if let Block::P(p) = b { Some(p) } else { None }).flat_map(|p| &p.ins).find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc) } else { None })?;
+        let mut o = String::from("<style:text-properties");
+        if let Some(f) = &pc.font {
+            let _ = write!(o, " fo:font-family=\"{}\"", crate::slides::dom::xml_escape(f));
+        }
+        if let Some(z) = pc.size.filter(|z| z.is_finite() && *z > 0.) {
+            let _ = write!(o, " fo:font-size=\"{}pt\"", z.min(1000.));
+        }
+        if pc.bold == Some(true) {
+            o += " fo:font-weight=\"bold\"";
+        }
+        if pc.italic == Some(true) {
+            o += " fo:font-style=\"italic\"";
+        }
+        o += "/>";
+        Some(o)
+    }
     fn style(&mut self, properties: &str, inside: &str, top: bool, text: bool) -> String {
         // A shape that comes from `Frame` has the text of the document: styles, fields, lists.
         let parent = text.then_some("Frame");

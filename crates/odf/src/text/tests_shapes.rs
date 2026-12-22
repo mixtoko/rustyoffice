@@ -183,3 +183,46 @@ fn groups_go_and_come_back() {
     let s = (TextPos { p, i: 0 }, TextPos { p, i: 0 });
     assert_eq!(e.ungroup_object(s, g, (100., 80.), p, 70.).unwrap().1.len(), 2);
 }
+
+/// Fontwork of LibreOffice is WordArt in Word, with the paint of the shape on its letters.
+#[test]
+fn fontwork_goes_and_comes_back() {
+    let autos = r##"<style:style style:name="f1" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#c9211e" draw:stroke="solid" svg:stroke-color="#000000" svg:stroke-width="0.03cm" style:wrap="none" style:horizontal-pos="from-left" style:horizontal-rel="paragraph" style:vertical-pos="from-top" style:vertical-rel="paragraph"/></style:style>"##;
+    let body = r#"<text:p>uno<draw:custom-shape text:anchor-type="paragraph" draw:style-name="f1" draw:name="Arte" svg:x="1cm" svg:y="1cm" svg:width="8cm" svg:height="3cm"><text:p>Onda</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:text-path="true" draw:text-path-mode="path" draw:text-path-scale="path" draw:type="fontwork-wave" draw:modifiers="2700 10800"/></draw:custom-shape></text:p>"#;
+    let b = odt("", autos, body, "");
+    let d = to_docx(&b).unwrap();
+    well_formed(&d.bytes);
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&d.bytes)).unwrap();
+    let mut x = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("word/document.xml").unwrap(), &mut x).unwrap();
+    assert!(x.contains("<a:prstTxWarp prst=\"textWave1\">") && x.contains("<w14:textFill><w14:solidFill><w14:srgbClr w14:val=\"C9211E\"/>") && x.contains("<w14:textOutline"), "{x}");
+    // Word draws it bent.
+    let mut q = ooxml::Package::from_bytes(d.bytes.clone()).unwrap();
+    let part = q.primary().unwrap();
+    let n = q.xml(&part).unwrap();
+    let doc = document::Document::read(&mut q, &part, &n, &mut Default::default()).unwrap();
+    let mut warps = vec![];
+    document::paragraphs(&doc.sections[0].blocks, &mut |p| {
+        for c in &p.chunks {
+            if let document::RunContent::Object(o) = &c.content {
+                if let document::Drawing::Art(a) = &o.drawing {
+                    warps.extend(a.warp.as_ref().map(|w| (w.preset.clone(), a.fill.is_some())));
+                }
+            }
+        }
+    });
+    assert_eq!(warps, [("textWave1".to_string(), true)]);
+    // And back to fontwork, with its paint on the shape again.
+    let o = from_docx(&d.bytes).unwrap();
+    well_formed(&o.bytes);
+    let back = odt_read::read(&o.bytes).unwrap();
+    let f = figures(&back);
+    assert_eq!(f.len(), 1);
+    assert_eq!(f[0].shape.text.as_ref().and_then(|t| t.warp.as_ref()).map(|w| w.preset.as_str()), Some("textWave1"));
+    assert!(matches!(f[0].shape.fill, Some(Fill::Solid(c)) if c.rgb == 0xC9211E), "{:?}", f[0].shape.fill);
+    assert_eq!(text(f[0]), "Onda");
+    // The watermarks are still watermarks.
+    let mark = r#"<text:p><draw:custom-shape text:anchor-type="paragraph" draw:name="PowerPlusWaterMarkObject1" draw:style-name="f1" svg:width="15cm" svg:height="4cm"><text:p>BORRADOR</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:text-path="true" draw:type="fontwork-plain-text"/></draw:custom-shape></text:p>"#;
+    let w = odt_read::read(&odt("", autos, mark, "")).unwrap();
+    assert!(figures(&w).is_empty());
+}
