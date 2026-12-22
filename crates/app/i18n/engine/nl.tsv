@@ -994,6 +994,7 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	bevat groepen die onbegrijpelijk zijn
 no se ha podido leer el diccionario personal	het persoonlijke woordenboek kon niet worden gelezen
 el diccionario personal está lleno	het persoonlijke woordenboek is vol
+Los datos XML propios del documento (customXml) no se guardan en ODT.	De eigen XML-gegevens van het document (customXml) worden niet in ODT opgeslagen.
 elige un vídeo o un sonido	kies een video of een geluid
 enseña los valores como diferencias, acumulados o porcentajes de otro elemento	toont de waarden als verschillen, lopende totalen of percentages van een ander item
 se ordena por los valores de una sola columna	is gesorteerd op de waarden van één kolom

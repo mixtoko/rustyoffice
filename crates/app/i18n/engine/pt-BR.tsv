@@ -505,3 +505,4 @@ tiene un valor de un campo que no existe	tem um valor de um campo que não exist
 usa una función que no se conoce aquí	usa uma função que não é conhecida aqui
 Una tabla dinámica admite 256 valores como mucho	Uma tabela dinâmica aceita no máximo 256 valores
 tiene más de 256 valores	tem mais de 256 valores
+Los datos XML propios del documento (customXml) no se guardan en ODT.	Os dados XML próprios do documento (customXml) não são salvos em ODT.

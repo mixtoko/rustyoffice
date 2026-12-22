@@ -466,6 +466,10 @@ impl Node {
         f(self);
         self.children.iter().for_each(|h| h.walk(f));
     }
+    /// Whether it has attributes, besides the declarations of its namespaces.
+    pub fn has_attributes(&self) -> bool {
+        self.attributes.iter().any(|a| !a.0.starts_with("xmlns"))
+    }
     /// Attribute by name, with or without prefix (`val` finds `w:val`).
     pub fn attr(&self, n: &str) -> Option<&str> {
         self.attributes

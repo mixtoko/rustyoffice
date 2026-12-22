@@ -396,11 +396,9 @@ pub fn range_of(s: &str) -> Option<[u16; 4]> {
     Some([f1, f2, c1, c2])
 }
 
-/// The functions of Excel 2007 are new for an XLS, that names them with a prefix; in an XLSX they have
-/// none, and others do not know them with it.
+/// The functions of Excel 2007 have a prefix in an XLS and none in an XLSX.
 fn name_in_xlsx(name: &str) -> String {
-    const IN_2007: [&str; 12] = ["IFERROR", "COUNTIFS", "SUMIFS", "AVERAGEIF", "AVERAGEIFS", "CUBEKPIMEMBER", "CUBEMEMBER", "CUBEMEMBERPROPERTY", "CUBERANKEDMEMBER", "CUBESET", "CUBESETCOUNT", "CUBEVALUE"];
-    name.strip_prefix("_xlfn.").filter(|n| IN_2007.contains(n)).unwrap_or(name).into()
+    ooxml::without_needless_prefix(name).unwrap_or(name).into()
 }
 
 #[cfg(test)]
