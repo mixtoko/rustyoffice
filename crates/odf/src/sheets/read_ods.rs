@@ -2067,7 +2067,7 @@ impl Ods {
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
-        let place = Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, name: String::new(), description: String::new(), content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) };
+        let place = Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, name: String::new(), description: String::new(), seen: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) };
         h.controls.push((place, c));
     }
     /// The controls with their corners, as the XLSX has them.

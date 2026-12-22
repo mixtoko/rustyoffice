@@ -30,7 +30,8 @@ impl SheetView {
             let n = c.text.lines().count().clamp(1, 20);
             let up = y + ((h - n as f32 * line) / 2.).max(0.);
             for (i, t) in c.text.lines().take(n).enumerate() {
-                let long = if center { f.shape_text(&f.find("Carlito", false, false), t).width * size } else { 0. };
+                let font = f.find("Carlito", false, false);
+                let long = if center { f.shape_text(&font, t).width * size } else { 0. };
                 let gap = if center { ((w - long) / 2.).max(0.) } else { 0. };
                 write(f, o, t, [x + left + gap, up + i as f32 * line, (w - left - gap).max(1.), line.min(h)], false, INK, size, false);
             }
@@ -67,7 +68,8 @@ impl SheetView {
                 o.extend(frame(x, y + up, w, (h - up).max(1.), 1., EDGE));
                 let t = c.text.lines().next().unwrap_or("");
                 if !t.is_empty() {
-                    let long = f.shape_text(&f.find("Carlito", false, false), t).width * size;
+                    let font = f.find("Carlito", false, false);
+                    let long = f.shape_text(&font, t).width * size;
                     let long = long.min(w - 12. * z).max(1.);
                     o.push(Command::Rect { x: x + 6. * z, y, w: long + 4. * z, h: line, color: 0xFFFFFF });
                     write(f, o, t, [x + 8. * z, y, long, line], false, INK, size, false);
