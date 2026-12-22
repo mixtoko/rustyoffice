@@ -563,7 +563,8 @@ impl<'a> R<'a> {
                 let a = self.plot.and_then(|p| p.num::<f64>("angle-offset")).filter(|a| a.is_finite()).unwrap_or(90.);
                 let _ = write!(x, "<c:firstSliceAng val=\"{}\"/>", (90. - a).rem_euclid(360.).round() as i64 % 360);
                 if kind == Kind::Ring {
-                    *x += "<c:holeSize val=\"50\"/>";
+                    let hole = self.plot.and_then(|p| p.num::<u32>("hole-size")).filter(|h| (1..=90).contains(h)).unwrap_or(50);
+                    let _ = write!(x, "<c:holeSize val=\"{hole}\"/>");
                 }
             }
             _ => {}

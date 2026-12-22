@@ -441,6 +441,8 @@ impl Xlsx {
         self.active = self.sheets.get(active).cloned().unwrap_or_else(|| self.sheets[0].clone());
         self.books = super::books::Targets::read(q, &w, &rels);
         // Names: print ranges and print titles per sheet, the rest to `named-expressions`.
+        // An XLS says two ranges between parentheses.
+        let plain = |f: &str| f.strip_prefix('(').and_then(|x| x.strip_suffix(')')).unwrap_or(f).to_string();
         let mut areas: HashMap<usize, String> = HashMap::new();
         let mut titles: HashMap<usize, String> = HashMap::new();
         let mut locals: HashMap<usize, String> = HashMap::new();
@@ -452,13 +454,13 @@ impl Xlsx {
             match n {
                 "_xlnm.Print_Area" => {
                     if let Some(i) = local {
-                        areas.insert(i, f.to_string());
+                        areas.insert(i, plain(f));
                     }
                     continue;
                 }
                 "_xlnm.Print_Titles" => {
                     if let Some(i) = local {
-                        titles.insert(i, f.to_string());
+                        titles.insert(i, plain(f));
                     }
                     continue;
                 }

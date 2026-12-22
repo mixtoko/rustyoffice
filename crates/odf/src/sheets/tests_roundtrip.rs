@@ -153,9 +153,9 @@ fn printed_titles_among_groups_and_names() {
     let mut q = Package::from_bytes(b).unwrap();
     let w = String::from_utf8(q.part("xl/workbook.xml").unwrap().to_vec()).unwrap().replace(
         "</sheets>",
-        "</sheets><definedNames><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">S!$A:$C</definedName><definedName name=\"Hers\" comment=\"Not for all\" hidden=\"1\">S!$B$2</definedName><definedName name=\"Tax\" hidden=\"1\">0.21</definedName></definedNames>",
+        "</sheets><definedNames><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">(S!$1:$2,S!$A:$C)</definedName><definedName name=\"Hers\" comment=\"Not for all\" hidden=\"1\">S!$B$2</definedName><definedName name=\"Tax\" hidden=\"1\">0.21</definedName></definedNames>",
     );
     q.set("xl/workbook.xml", w.into_bytes());
     let (_, x, _) = round(&q.write().unwrap());
-    has(&part(&x, "xl/workbook.xml"), &["localSheetId=\"0\">S!$A:$C<", "name=\"Hers\" comment=\"Not for all\" hidden=\"1\">", "name=\"Tax\" hidden=\"1\">"]);
+    has(&part(&x, "xl/workbook.xml"), &["localSheetId=\"0\">S!$1:$2,S!$A:$C<", "name=\"Hers\" comment=\"Not for all\" hidden=\"1\">", "name=\"Tax\" hidden=\"1\">"]);
 }
