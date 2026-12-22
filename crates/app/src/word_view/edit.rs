@@ -273,10 +273,32 @@ impl WordView {
         if let Some(n) = self.pages[b.page_idx].texts.iter().skip(b.txt + 1).find(body) {
             return (b.page_idx, at(n));
         }
+        // Nothing there yet: where it begins.
+        if let Some(x) = self.next_column(b.page_idx, t) {
+            return (b.page_idx, [x, self.pages[b.page_idx].margin[0], here.1[2], here.1[3]]);
+        }
         match self.pages.get(b.page_idx + 1) {
             Some(g) => (b.page_idx + 1, g.texts.iter().find(body).map_or([g.margin[3], g.margin[0], here.1[2], here.1[3]], at)),
             None => here,
         }
+    }
+    /// Where the column after a column break begins, if the page has one more.
+    fn next_column(&self, page_idx: usize, t: &PageText) -> Option<f32> {
+        let e = self.editing.as_ref()?;
+        if e.ed.logical(t.source.p).as_bytes().get(t.source.begin as usize) != Some(&0xB) {
+            return None;
+        }
+        let s = e.ed.doc.sections.get(e.ed.section_of(t.source.p))?;
+        let (n, left) = (s.columns.max(1) as usize, self.pages.get(page_idx)?.margin[3]);
+        let equal = ((s.width - s.margin[1] - s.margin[3] - s.column_gap * (n as f32 - 1.)) / n as f32, s.column_gap);
+        let mut x = left;
+        let mut starts = (0..n).map(|i| {
+            let (w, gap) = s.column_widths.get(i).copied().unwrap_or(equal);
+            let at = x;
+            x += w + gap;
+            at
+        });
+        starts.find(|x| *x > t.x + 1.).filter(|_| !s.rtl)
     }
     /// Scrolls just enough for the cursor to be visible.
     pub(super) fn reveal_cursor(&mut self) {

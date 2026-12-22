@@ -1180,7 +1180,7 @@ fn a_leaflet_in_columns() {
     let s = e.write(s, "dos", &[]).unwrap();
     e.paragraphs_with(s, &ParaFormat::Style("+heading 1".into())).unwrap();
     let styles: Vec<bool> = e.doc.sections[0].blocks.iter().map(|b| matches!(b, Block::Paragraph(p) if p.prop.outline == Some(0))).collect();
-    assert_eq!((texts(&e), styles), (vec!["uno\u{b}".to_string(), "dos".into()], vec![false, true]));
+    assert_eq!((texts(&e), styles), (vec!["uno".to_string(), "\u{b}dos".into()], vec![false, true]));
     let column = e.text_width(s.1.p);
     let all = e.doc.sections[0].width - e.doc.sections[0].margin[1] - e.doc.sections[0].margin[3];
     assert!(column > 72. && column < all / 3., "{column}");
@@ -1189,9 +1189,9 @@ fn a_leaflet_in_columns() {
     let cx: f32 = x.split("cx=\"").nth(1).and_then(|t| t.split('"').next()).unwrap().parse().unwrap();
     assert!((cx / 12700. - column).abs() < 0.1, "{cx}");
     // Going back from the top of the column takes the break away.
-    let s = TextPos { i: 0, ..s.1 };
+    let s = TextPos { i: 1, ..s.1 };
     e.delete_forward(s, -1, false).unwrap();
-    assert_eq!(texts(&e)[0], "uno");
+    assert!(texts(&e)[1].starts_with("dos"));
 }
 
 #[test]

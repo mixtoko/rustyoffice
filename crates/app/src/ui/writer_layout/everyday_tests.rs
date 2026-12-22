@@ -451,3 +451,18 @@ fn a_page_format_accepted_as_it_was_changes_nothing() {
     let m = vw(&mut b).document().unwrap().sections[0].margin;
     assert!((m[0] - 85.05).abs() < 0.1 && m[1] == 85.05, "{m:?}");
 }
+
+#[test]
+fn the_cursor_after_a_column_break_is_in_the_next_column() {
+    let mut b = bench("uno");
+    b.app.edit_word(|e, s| e.columns(s, 3));
+    for column in 1..3 {
+        b.app.edit_word(|e, s| e.column_break(s));
+        let s = vw(&mut b).document().unwrap().sections[0].clone();
+        let w = (s.width - s.margin[1] - s.margin[3] - 2. * s.column_gap) / 3.;
+        let x = vw(&mut b).cursor_point().unwrap().0;
+        assert!((x - s.margin[3] - column as f32 * (w + s.column_gap)).abs() < 1., "{x}");
+        write(&mut b, "a");
+        assert!((vw(&mut b).cursor_point().unwrap().0 - x).abs() < 12.);
+    }
+}

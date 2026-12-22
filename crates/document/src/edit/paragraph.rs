@@ -280,7 +280,11 @@ impl Editor {
         if !self.in_body(sel.1.p) || self.in_table(sel.0.p) || self.in_table(sel.1.p) || self.typing_form(sel.1, true).is_some() {
             return self.write(sel, "\u{b}", &[]);
         }
-        self.split_into(sel, Some("\u{b}"))
+        // It opens a paragraph: at the end of one, its mark would be an empty line on the next column.
+        self.as_one(|e| {
+            let s = if e.normalized(sel).0.i > 0 { e.split(sel)? } else { sel };
+            e.write(s, "\u{b}", &[])
+        })
     }
     /// Splits the document into a new section that starts on another page, with the same settings as the current one.
     pub fn section_break(&mut self, sel: Selection) -> R<Selection> {

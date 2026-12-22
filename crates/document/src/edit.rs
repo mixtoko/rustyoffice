@@ -1830,7 +1830,7 @@ impl Editor {
         if sel.0 == sel.1 && self.len(sel.0.p) == 0 && self.paragraph(sel.0.p).is_some_and(|p| p.prop.num.is_some()) {
             return self.paragraphs_with(sel, &ParaFormat::List(None));
         }
-        self.split_into(sel, None)
+        self.split_into(sel, false)
     }
     /// Page break: it ends its paragraph, and what follows the cursor is another at the top of the next page, so that
     /// its style and format do not reach what stays before. Inside a table, a break in the text.
@@ -1838,18 +1838,17 @@ impl Editor {
         if !self.in_body(sel.1.p) || self.in_table(sel.0.p) || self.in_table(sel.1.p) || self.typing_form(sel.1, true).is_some() {
             return self.write(sel, "\u{c}", &[]);
         }
-        self.split_into(sel, Some("\u{c}"))
+        self.split_into(sel, true)
     }
-    /// Splits the paragraph, with a break before the second part if there is one.
-    pub(super) fn split_into(&mut self, sel: Selection, page: Option<&str>) -> R<Selection> {
+    fn split_into(&mut self, sel: Selection, page: bool) -> R<Selection> {
         self.step(sel, false, |e| {
             let a = e.delete_sel(sel)?;
             e.reread()?;
             let mut at = a.i;
-            if let Some(b) = page {
+            if page {
                 let f = e.fonts(a.p);
                 let (pp, i, mut x) = e.place(a.p)?;
-                e.insert_at(&mut x, &f, a.i, b);
+                e.insert_at(&mut x, &f, a.i, "\u{c}");
                 e.set_paragraph(pp, i, x);
                 e.reread()?;
                 at += 1;
@@ -1859,7 +1858,7 @@ impl Editor {
             let (pp, i, mut x) = e.place(a.p)?;
             let mut d = e.split_at_pos(&mut x, &f, at);
             // The break alone before a heading or a list is neither.
-            if page.is_some() && a.i == 0 {
+            if page && a.i == 0 {
                 x.remove("pPr");
             }
             // After a heading, normal text follows.
