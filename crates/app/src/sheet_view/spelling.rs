@@ -3,14 +3,14 @@
 //! does not fit is checked in the next frame, so scrolling never waits for it.
 use crate::text::{Line, Run};
 use crate::word_view::spelling::{default_lang, wavy, SharedStr, Verdict};
+use ::spellcheck::FastBuildHasher;
 use render::Command;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hash, Hasher};
+use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-type FastBuildHasher = BuildHasherDefault<::spellcheck::FastHasher>;
 /// Misspelled words of a text, as byte ranges.
 pub type Marks = Arc<[(u32, u32)]>;
 /// Longest cell text that is checked as you look at it (F7 checks them all).

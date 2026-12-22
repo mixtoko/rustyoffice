@@ -554,7 +554,7 @@ impl Editor {
         let n = self.xml(i)?.0.root.to_node();
         self.reader.scope = self.xml(i)?.0.scope.clone();
         self.draw_size(i);
-        let (p, v, _) = self.reader.draw(&mut self.q, f, &n, rels, number(i), true, None);
+        let (p, v, _) = self.reader.draw(&mut self.q, f, n, rels, number(i), true, None);
         Ok((p, v))
     }
     /// The same with the shapes inside groups too, each with the group it is in.
@@ -575,7 +575,7 @@ impl Editor {
         let n = self.xml(i)?.0.root.to_node();
         self.reader.scope = self.xml(i)?.0.scope.clone();
         self.draw_size(i);
-        let (p, v, _) = self.reader.draw(&mut self.q, f, &n, rels, number(i), true, Some(id));
+        let (p, v, _) = self.reader.draw(&mut self.q, f, n, rels, number(i), true, Some(id));
         let mut fv = v.into_iter().next().ok_or("la forma ya no está")?;
         let o = p.commands.get(fv.commands.0..fv.commands.1).map(|s| s.to_vec()).unwrap_or_default();
         fv.commands = (0, o.len());
@@ -587,7 +587,7 @@ impl Editor {
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.root.to_node();
         self.draw_size(i);
-        Ok(self.reader.draw(&mut self.q, f, &n, rels, number(i), false, None).0)
+        Ok(self.reader.draw(&mut self.q, f, n, rels, number(i), false, None).0)
     }
 
     // ---------- Undo ----------
@@ -784,6 +784,10 @@ impl Editor {
             self.q.set(&rels_path(&n), r);
         }
         self.q.set(&n, b);
+        // It shares its workbook: when it is on no slide any more it has to go too.
+        if kind.ends_with("drawingml.chart+xml") {
+            self.charts.push(n.clone());
+        }
         self.added.push((n.clone(), kind));
         Ok(n)
     }
@@ -940,7 +944,7 @@ impl Editor {
             t.children.retain(|h| !matches!(h, Child::E(f) if ids.contains(&f.id)));
             crate::animation::prune(&mut x.0.root, &removed);
             stroke::reconnect(&mut x.0);
-            Ok(())
+            e.forget_charts(i)
         })
     }
     /// To the front or to the back, in the order they are in.

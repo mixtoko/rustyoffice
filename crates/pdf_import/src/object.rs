@@ -163,6 +163,7 @@ impl<'a> Lexer<'a> {
     fn peek(&self) -> Option<u8> {
         self.b.get(self.pos).copied()
     }
+    #[inline]
     pub fn skip_white(&mut self) {
         while let Some(c) = self.peek() {
             if is_white(c) {

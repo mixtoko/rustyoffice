@@ -127,7 +127,7 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
         return Err("El archivo es demasiado grande.".into());
     }
     let mut root = dom::read(odf)?;
-    if root.n != "office:document" {
+    if !root.is("office:document") {
         return Err("No es un dibujo ni una presentación de ODF.".into());
     }
     let mut images = vec![];
@@ -148,7 +148,7 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
 /// Replaces each `office:binary-data` with a separate image (`Pictures/planoN.ext`) pointed to by
 /// the `xlink:href` of its element, as in a packaged ODF.
 pub(crate) fn extract_binaries(e: &mut dom::El, outside: &mut Vec<(String, Vec<u8>)>, total: &mut usize) -> Result<(), String> {
-    if let Some(i) = e.h.iter().position(|h| matches!(h, dom::Node::E(x) if x.n == "office:binary-data")) {
+    if let Some(i) = e.h.iter().position(|h| matches!(h, dom::Node::E(x) if x.is("office:binary-data"))) {
         if let dom::Node::E(b) = e.h.remove(i) {
             if let Some(data) = crate::text::base64(&b.text()).filter(|d| !d.is_empty()) {
                 *total += data.len();
@@ -156,7 +156,7 @@ pub(crate) fn extract_binaries(e: &mut dom::El, outside: &mut Vec<(String, Vec<u
                     return Err("El archivo tiene demasiadas imágenes incrustadas.".into());
                 }
                 let n = format!("Pictures/plano{}.{}", outside.len() + 1, crate::text::extension(&data).unwrap_or("png"));
-                e.a.retain(|(k, _)| k != "xlink:href");
+                e.a.retain(|(k, _)| &**k != "xlink:href");
                 e.a.push(("xlink:href".into(), n.clone()));
                 outside.push((n, data));
             }
@@ -180,7 +180,7 @@ fn capitalize(s: String) -> String {
 
 /// Source ZIP: reads parts with limits and copies entries without decompressing them.
 pub(crate) struct Zip<'b> {
-    z: zip::ZipArchive<Cursor<&'b [u8]>>,
+    z: ooxml::Archive<'b>,
     pub names: Vec<String>,
     remaining: u64,
     /// Pictures that were not in it: a pattern drawn, by what it is.
@@ -192,7 +192,7 @@ const MAX_MADE: usize = 200;
 
 impl<'b> Zip<'b> {
     pub(crate) fn from_bytes(b: &'b [u8]) -> Result<Zip<'b>, String> {
-        let z = zip::ZipArchive::new(Cursor::new(b)).map_err(|_| "El archivo está dañado o no es una presentación.".to_string())?;
+        let z = ooxml::archive(b).map_err(|_| "El archivo está dañado o no es una presentación.".to_string())?;
         let mut names = vec![];
         for i in 0..z.len().min(100_000) {
             if let Some(Ok(n)) = z.name_for_index(i) {

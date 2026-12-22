@@ -1,7 +1,7 @@
 //! The slide as images while something is dragged over it: what stays, painted once, and what
 //! moves, as a sprite. So a drag costs the same on a page with three shapes or with thousands.
 use super::*;
-use render::sprite::{Placement, Sprite};
+use render::sprite::{sprite, Placement, Sprite};
 
 /// Orders worth keeping as an image; with fewer, painting them is as fast.
 const MIN_COMMANDS: usize = 60;
@@ -104,13 +104,13 @@ fn make(painter: &mut Painter, page: &Page, moved: &[(usize, usize)], key: Key, 
                 painter.paint(&mut l, &cmds[*a..*b], ke, x0 - r[0] as f32, y0 - r[1] as f32);
             }
         }
-        over.extend(Sprite::of(painter, &all, ke, x0, y0, far).map(|s| (true, s)));
+        over.extend(sprite(painter, &all, ke, x0, y0, far).map(|s| (true, s)));
     } else {
         for (k, (moves, a, b)) in parts.iter().enumerate() {
             if k == 0 && !moves {
                 painter.paint(&mut l, &cmds[*a..*b], ke, x0 - r[0] as f32, y0 - r[1] as f32);
             } else {
-                over.extend(Sprite::of(painter, &cmds[*a..*b], ke, x0, y0, if *moves { far } else { r }).map(|s| (*moves, s)));
+                over.extend(sprite(painter, &cmds[*a..*b], ke, x0, y0, if *moves { far } else { r }).map(|s| (*moves, s)));
             }
         }
     }

@@ -9,6 +9,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Charts pasted from another program, and charts or SmartArt copied again before saving (also by duplicating their slide), are saved as what they are: PowerPoint could call the presentation damaged.
 - The table styles that a presentation brings can be chosen for its other tables.
 - Charts pasted from another program, and charts or SmartArt copied again before saving (also by duplicating their slide), are saved as what they are: PowerPoint could call the presentation damaged. Those saved by 0.4.4 or before are put right when they are saved again.
+- Large presentations and drawings take less memory to open and to save as ODP and ODG.
+- A chart deleted from a slide leaves the file, with its data. If it had been copied, a piece of the copy could stay in it, broken.
 - The alternative text and the title of a group are kept between ODP and PPTX.
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
@@ -80,10 +82,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Closer to Office and LibreOffice when opening: lighter and darker faces of 3D-looking shapes, smooth lines and labels of charts, brackets of formulas in old documents, page borders, inline shapes and raised pictures of DOC, and conditional formats of XLS and ODS.
 - Large CSV files open in a third less time, and slides with many big shapes over each other are painted five times faster.
 - The program is 2 MB smaller, and most windows take 2 to 3 MB less memory.
+- Then another 3.5 MB smaller, and most files open, scroll and are typed in with 5 to 15 % less work; large photos, with 40 % less.
 - The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- XLSB workbooks with thousands of links open in about a second, not in minutes.
 - Shift+F11 inserts a sheet, as the menu and the help said.
 - A picture in the header or footer of the pages (Header and Footer > Picture…), with its size: a logo, for instance. The ones of Excel files are seen and printed too. ODS keeps one in each header and footer.
 - Formulas can read other workbooks: `='[prices.xlsx]Sheet1'!B2`, or as LibreOffice writes them. A file shows the values it was saved with and never opens another one by itself; Edit > Links to Other Workbooks updates them, changes where they lead or turns them into values. Workbooks of the network are not read. Kept in XLSX and ODS.
@@ -96,6 +100,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Importing a CSV with options takes a third of the time and half the memory, and one of more than 1 MB is read without holding up the window. Accents that first appear far into a file that is not UTF-8 are no longer lost, and a date that does not exist stays as the file has it. A last line ending in a separator, with no line break after it, was left out.
 - Saving a CSV with no rows or columns moved takes less than half the time, and about a third less after moving them.
 - A workbook with a character that XML does not allow (U+FFFE or U+FFFF) in a cell can be saved.
+- A workbook with the same picture in many sheets, such as a logo, keeps it in memory once and can be saved as ODS, where it is one file.
 - `_xlfn.IFERROR`, `_xlfn.SUMIFS` and the other functions of Excel 2007 that some files bring with a prefix they should not have are read as what they are, and written in ODS and XLSX as Excel and LibreOffice know them.
 - Pictures in a sheet can be cropped, replaced by another in the same place, made brighter, greyer or more transparent, and given an alternative text (right-click > Format Picture); the crop and colours of the file are now drawn.
 - A CSV or TSV with a single column keeps the commas, semicolons and tabs of its texts: they were read as more columns.

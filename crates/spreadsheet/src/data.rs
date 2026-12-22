@@ -1,5 +1,6 @@
 //! Data tools: fill series, sort by several columns, remove duplicates
 //! and split a text into columns.
+use ooxml::light_sort::LightSort;
 use crate::cells::Side;
 use crate::edit::{Content, Editor, R, MAX_CELLS};
 use crate::eval::{compare, cell_value, Value};
@@ -165,7 +166,7 @@ impl Editor {
         }
         let positions: Vec<u32> = (f0..=r.f1).filter(|f| !h.filtered(*f)).collect();
         let mut rows: Vec<(u32, Vec<Value>)> = positions.iter().map(|&f| (f, keys.iter().map(|k| cell_value(l, h, f, k.0)).collect())).collect();
-        rows.sort_by(|a, b| {
+        rows.light_sort_by(|a, b| {
             for (k, (_, desc)) in keys.iter().enumerate() {
                 let o = order(&a.1[k], &b.1[k]);
                 // Empty ones go last in descending order too.
