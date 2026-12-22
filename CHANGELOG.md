@@ -44,6 +44,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   heading levels, contrast, links that only show the address, language and title; go to each one and fix it from there.
 - Styles from another document (DOCX, ODT and the rest it opens): choose which ones, and whether they replace those already here;
   the styles and lists they need come with them.
+- Several selections at once: Ctrl adds one, and Alt takes a block of lines cut by the same columns; format, copy, delete
+  or type over all of them.
 ### RustyImpress
 - Picture bullets, in PPTX and ODP; pictures that fill shapes keep in ODP and PPTX their size, corner, offset and transparency,
   or appear only once. Old PPT files bring numbered paragraphs, footers, ruler indents, transparency, shadows and textures.

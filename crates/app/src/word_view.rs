@@ -5,6 +5,7 @@ pub mod more;
 mod cells;
 mod drop;
 mod marks;
+mod multi;
 mod paper;
 mod ruler;
 pub mod spelling;
@@ -22,7 +23,7 @@ const FIGURE_SPACE: f32 = 14.;
 /// Pixels per point at 100 %.
 const PX_PER_PT: f32 = 96. / 72.;
 
-#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 struct Pos {
     page_idx: usize,
     txt: usize,
@@ -73,6 +74,8 @@ pub struct WordView {
     cols: u8,
     cells: cells::Cells,
     no_comments: bool,
+    /// Other selections besides `sel`.
+    multi: multi::Multi,
 }
 
 impl WordView {
@@ -244,9 +247,7 @@ impl WordView {
                     mark(&g.texts[*q], *a, *b, if n + j == self.which { 0xFF8C00 } else { 0xFFE000 }, 0.45);
                 }
             }
-            if let Some(c) = &cells {
-                self.paint_cells(c, g, t.accent, &mut overlays);
-            } else if let Some((a, b)) = self.ordered_sel() {
+            for (a, b) in self.ordered_sel().filter(|_| cells.is_none()).into_iter().chain(self.more().iter().copied()) {
                 if a.page_idx <= i && b.page_idx >= i {
                     let q0 = if a.page_idx == i { a.txt } else { 0 };
                     let q1 = if b.page_idx == i { b.txt + 1 } else { g.texts.len() };
@@ -257,6 +258,9 @@ impl WordView {
                         mark(t2, begin, end, t.accent, 0.3);
                     }
                 }
+            }
+            if let Some(c) = &cells {
+                self.paint_cells(c, g, t.accent, &mut overlays);
             }
             if let Some((_, c)) = cursor.filter(|c| c.0 == i) {
                 let g = (1.5 / k).max(1. / (k * e));
@@ -360,12 +364,16 @@ impl WordView {
         } else if y > a[1] + a[3] {
             self.shift(0., (y - a[1] - a[3]) as f64 * 0.6);
         }
+        let several = self.multi.is_of(self.sel);
         let mut to = self.page_pos_at(x, y);
         if to.is_some_and(|p| self.is_stale(p.page_idx)) && self.finish_layout() {
             to = self.page_pos_at(x, y);
         }
         if let (Some(p), Some(s)) = (to, &mut self.sel) {
             s.1 = p;
+        }
+        if several {
+            self.drag_ranges(x, y);
         }
     }
     pub fn with_cursor(&self) -> bool {
@@ -376,7 +384,7 @@ impl WordView {
         if let Some(c) = self.chosen_cells() {
             return self.page_pos_at(x, y).is_some_and(|p| c.contains(&self.pages[p.page_idx].texts[p.txt].source.p));
         }
-        self.ordered_sel().zip(self.page_pos_at(x, y)).is_some_and(|((a, b), p)| a <= p && p <= b)
+        self.ordered_sel().zip(self.page_pos_at(x, y)).is_some_and(|((a, b), p)| a <= p && p <= b || self.in_more(p))
     }
     pub fn has_selection(&self) -> bool {
         self.ordered_sel().is_some()
@@ -387,10 +395,16 @@ impl WordView {
         self.sel = Some((Pos::default(), end));
     }
     pub fn copy(&self) -> String {
+        if self.has_ranges() {
+            return self.ranges_text();
+        }
         let Some((a, b)) = self.ordered_sel() else { return String::new() };
         if let Some(s) = self.copied_cells() {
             return s;
         }
+        self.text_of(a, b)
+    }
+    fn text_of(&self, a: Pos, b: Pos) -> String {
         let mut s = String::new();
         for i in a.page_idx..=b.page_idx {
             for (q, t) in self.pages[i].texts.iter().enumerate() {
