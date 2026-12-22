@@ -119,7 +119,7 @@ pub fn translate(l: &Workbook, rgce: &[u8], extra: &[u8], base: (u16, u16), _is_
             0x23 => {
                 let i = r.u16()? as usize;
                 r.skip(if b8 { 2 } else { 12 })?;
-                p.push(l.names.get(i.checked_sub(1)?)?.name.clone());
+                p.push(function(&l.names.get(i.checked_sub(1)?)?.name));
             }
             0x24 | 0x2C => {
                 let (f, c, rf, rc) = cell(&mut r, b8, k == 0x2C, base)?;
@@ -158,9 +158,9 @@ pub fn translate(l: &Workbook, rgce: &[u8], extra: &[u8], base: (u16, u16), _is_
                 let (workbook, _, _) = *l.externals.get(ixti)?;
                 let (own, addin, names) = l.workbooks.get(workbook as usize)?;
                 let n = if *addin {
-                    names.get(i.checked_sub(1)?)?.clone()
+                    function(names.get(i.checked_sub(1)?)?)
                 } else if *own {
-                    l.names.get(i.checked_sub(1)?)?.name.clone()
+                    function(&l.names.get(i.checked_sub(1)?)?.name)
                 } else {
                     return None;
                 };
@@ -396,6 +396,13 @@ pub fn range_of(s: &str) -> Option<[u16; 4]> {
     Some([f1, f2, c1, c2])
 }
 
+/// The functions of Excel 2007 are new for an XLS, that names them with a prefix; in an XLSX they have
+/// none, and others do not know them with it.
+fn function(name: &str) -> String {
+    const IN_2007: [&str; 12] = ["IFERROR", "COUNTIFS", "SUMIFS", "AVERAGEIF", "AVERAGEIFS", "CUBEKPIMEMBER", "CUBEMEMBER", "CUBEMEMBERPROPERTY", "CUBERANKEDMEMBER", "CUBESET", "CUBESETCOUNT", "CUBEVALUE"];
+    name.strip_prefix("_xlfn.").filter(|n| IN_2007.contains(n)).unwrap_or(name).into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -407,6 +414,10 @@ mod tests {
             workbooks: vec![(true, false, vec![]), (false, true, vec!["_xlfn.IFERROR".into()])],
             ..Default::default()
         }
+    }
+    #[test]
+    fn functions_of_2007_without_prefix() {
+        assert_eq!(["_xlfn.IFERROR", "_xlfn.STDEV.S", "Tasa"].map(function), ["IFERROR", "_xlfn.STDEV.S", "Tasa"]);
     }
     #[test]
     fn basic_tokens() {
