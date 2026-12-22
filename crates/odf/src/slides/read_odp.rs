@@ -34,6 +34,8 @@ struct Odp<'a, 'b> {
     /// Paragraph `xml:id` (or `text:id`) to its shape's number and its position, for effects
     /// that build a text paragraph by paragraph; one page at a time.
     paras: RefCell<HashMap<String, (u32, u32)>>,
+    /// Media of the pictures used as bullets, by the address the file gives them.
+    bullets: HashMap<&'a str, usize>,
     /// The name of each page, for the links to them.
     pages: Vec<String>,
 }
@@ -62,7 +64,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
 
 /// The styles and definitions that the shapes use.
 fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), pages: vec![] };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![] };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -125,6 +127,11 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     if let Some(m) = meta.and_then(|m| m.child("office:meta")) {
         p.title = m.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
         p.author = m.child("dc:creator").or(m.child("meta:initial-creator")).map(|t| t.text()).filter(|t| !t.is_empty());
+    }
+    for root in [content, styles] {
+        for part in ["office:styles", "office:automatic-styles"] {
+            root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));
+        }
     }
     // Masters.
     let master_pages: Vec<&El> = styles.path(&["office:master-styles"]).into_iter().flat_map(|m| m.all_items("style:master-page")).collect();
@@ -501,6 +508,16 @@ impl<'a, 'b> Odp<'a, 'b> {
         self.lists.get(&(a, n)).or_else(|| self.lists.get(&(2, n))).copied()
     }
 
+    fn bullet_pictures(&mut self, e: &'a El, depth: usize, p: &mut Pres) {
+        if e.is("text:list-level-style-image") {
+            if let Some((h, part)) = e.attr("xlink:href").and_then(|h| Some((h, internal_part(h, &self.zip.borrow().names)?))) {
+                self.bullets.insert(h, p.middle(&part));
+            }
+        } else if depth < 8 {
+            e.elems().for_each(|h| self.bullet_pictures(h, depth + 1, p));
+        }
+    }
+
     fn fill(&self, c: &[&El], kind: &str, p: &mut Pres) -> Option<Fill> {
         let alpha = prop(c, kind, "draw:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
         let veil = prop(c, kind, "draw:opacity-name").and_then(|n| self.objects.get(&("draw:opacity", n)));
@@ -531,7 +548,10 @@ impl<'a, 'b> Odp<'a, 'b> {
             "bitmap" => {
                 let img = prop(c, kind, "draw:fill-image-name").and_then(|n| self.objects.get(&("draw:fill-image", n))).and_then(|i| i.attr("xlink:href"));
                 match img.and_then(|h| internal_part(h, &self.zip.borrow().names)) {
-                    Some(h) => Fill::Image { middle: p.middle(&h), tile: !matches!(prop(c, kind, "style:repeat"), Some("stretch" | "no-repeat")) },
+                    Some(h) => {
+                        let own = self.zip.borrow_mut().natural_size(&h);
+                        Fill::Image { middle: p.middle(&h), tile: super::pictures::from_odf(&|k| prop(c, kind, k).map(String::from), own), alpha }
+                    }
                     None => Fill::Nothing,
                 }
             }
@@ -1586,7 +1606,10 @@ fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>
                 Bullet::Num { kind: format!("{base}{end}"), start: x.attr("text:start-value").and_then(|v| v.parse().ok()).unwrap_or(1) }
             }
         }
-        "text:list-level-style-image" => Bullet::CharProps { c: "•".into(), font: None, color: col, size },
+        "text:list-level-style-image" => match x.attr("xlink:href").and_then(|h| o.bullets.get(h)) {
+            Some(m) => Bullet::Image { middle: *m, height: super::pictures::bullet_height(x), size: None },
+            None => Bullet::CharProps { c: "•".into(), font: None, color: col, size },
+        },
         _ => return (None, margin, sang),
     };
     (Some(v), margin, sang)

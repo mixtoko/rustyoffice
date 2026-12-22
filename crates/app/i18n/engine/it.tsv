@@ -42,7 +42,7 @@ no es un documento RTF	non è un documento RTF
 parte del texto usa una codificación asiática antigua que no se lee	una parte del testo usa una vecchia codifica dell'Asia orientale che non viene letta
 el documento es demasiado grande: solo se lee una parte	il documento è troppo grande: ne viene letta solo una parte
 los objetos incrustados se ven como imagen	gli oggetti incorporati vengono mostrati come immagini
-los comentarios no se leen	i commenti non vengono letti
+los comentarios de las notas y los cuadros de texto no se leen	i commenti nelle note e nelle caselle di testo non vengono letti
 No es una hoja de Excel: le falta el libro.	Non è un foglio Excel: manca la cartella di lavoro.
 {} fórmulas no se pudieron traducir y se quedan como valor	{} formule non sono state convertite e restano come valori
 El archivo es demasiado grande para abrirlo con seguridad.	Il file è troppo grande per essere aperto in sicurezza.
@@ -944,6 +944,24 @@ aquí no hay ningún enlace	qui non c’è nessun collegamento
 escribe el texto del enlace	scrivi il testo del collegamento
 este aviso no se arregla solo	questo avviso non si corregge da solo
 ese idioma no vale	quella lingua non è valida
+La alineación vertical de la página no se guarda en RTF.	L'allineamento verticale della pagina non viene salvato in RTF.
+Las formas de dibujo no se guardan en RTF.	Le forme di disegno non vengono salvate in RTF.
+Algún gráfico no se pudo guardar en RTF.	Un grafico non è stato salvato in RTF.
+Los diagramas SmartArt no se guardan en RTF.	I diagrammi SmartArt non vengono salvati in RTF.
+El formato de los campos de combinación no se guarda en RTF.	Il formato dei campi di stampa unione non viene salvato in RTF.
+Alguna forma de dibujo no se guarda en RTF.	Qualche forma di disegno non viene salvata in RTF.
+Alguna forma de un grupo no se guarda en RTF.	Qualche forma di un gruppo non viene salvata in RTF.
+Los gráficos se guardan en RTF como imagen.	I grafici vengono salvati in RTF come immagini.
+Las secciones ocultas se guardan en RTF como texto oculto.	Le sezioni nascoste vengono salvate in RTF come testo nascosto.
+Las secciones con nombre no se guardan en RTF, solo su contenido.	Le sezioni con nome non vengono salvate in RTF, solo il loro contenuto.
+Los controles de contenido se guardan en RTF como campos de formulario.	I controlli contenuto vengono salvati in RTF come campi modulo.
+El origen de datos de la combinación de correspondencia no se guarda en RTF.	L'origine dati della stampa unione non viene salvata in RTF.
+Las fuentes bibliográficas no se guardan en RTF, solo sus citas.	Le fonti bibliografiche non vengono salvate in RTF, solo le loro citazioni.
+El texto curvado se guarda en RTF como texto corriente.	Il testo curvo viene salvato in RTF come testo normale.
+Algún objeto de un grupo no se guarda en RTF.	Qualche oggetto di un gruppo non viene salvato in RTF.
+Algún degradado se simplifica en RTF.	Qualche sfumatura viene semplificata in RTF.
+Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	I riempimenti con immagini o motivi delle forme non vengono salvati in RTF.
+Alguna imagen no se pudo guardar en RTF.	Un'immagine non è stata salvata in RTF.
 ese archivo no tiene estilos	quel file non ha stili
 ese archivo usa una variante de formato que aquí no se lee	quel file usa una variante di formato che qui non si legge
 esos estilos ya están en el documento	quegli stili sono già nel documento

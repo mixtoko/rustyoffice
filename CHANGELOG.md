@@ -28,6 +28,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   in the cell or in the input line; kept in XLSX, ODS and HTML copy and paste, and by find and replace.
 
 ### RustyWriter
+- RTF export keeps headers and footers (first and even pages too), inline and floating pictures, shapes and text boxes,
+  notes, comments, tracked changes with their dates, styles, fields, form fields, columns, table styles, nested tables
+  and equations, and says what RTF cannot hold; opening RTF reads comments, bookmarks, form fields, equations,
+  drop caps, page borders, unequal columns and watermarks.
 - Find and replace changes formats and styles too; whole cells of a table are selected, formatted, copied, pasted and
   merged as a block; several rows or columns at once and columns fitted to their text.
 - Move and sort paragraphs, go to a page, word count dialog, language of the selected text, lists and lines while
@@ -39,6 +43,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Styles from another document (DOCX, ODT and the rest it opens): choose which ones, and whether they replace those already here;
   the styles and lists they need come with them.
 ### RustyImpress
+- Picture bullets, in PPTX and ODP; pictures that fill shapes keep in ODP and PPTX their size, corner, offset and transparency,
+  or appear only once. Old PPT files bring numbered paragraphs, footers, ruler indents, transparency, shadows and textures.
 - Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
 - Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.
 - Find and replace changes formats too, as in RustyWriter (also in RustyCalc); hidden slides can go into the PDF and the print job.
