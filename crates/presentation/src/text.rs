@@ -422,7 +422,8 @@ impl Slide<'_, '_> {
             Ok(p) => Ok((p - scale.1).max(0.1)),
             x => x,
         };
-        let tabs: Vec<f32> = child("tabLst").map(|t| t.all_items("tab").map(|t| emu(t, "pos")).collect()).unwrap_or_default();
+        // Where each stops, and which part of the text up to the next one goes before it.
+        let tabs: Vec<(f32, f32)> = child("tabLst").map(|t| t.all_items("tab").map(|t| (emu(t, "pos"), match t.attr("algn") { Some("r" | "dec") => 1., Some("ctr") => 0.5, _ => 0. })).collect()).unwrap_or_default();
         let tab = Some(length("defTabSz")).filter(|t| *t > 1.).unwrap_or(72.);
         let align = match all_items.iter().find_map(|d| d.attr("algn")) {
             Some("ctr") => 1,
@@ -659,7 +660,7 @@ fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piec
 }
 
 impl Paragraph {
-    fn distribute(&mut self, width: f32, tabs: &[f32], tab: f32) {
+    fn distribute(&mut self, width: f32, tabs: &[(f32, f32)], tab: f32) {
         let v = self.bullet.as_ref().map_or(0., |(l, f)| self.picture.as_ref().map_or(f.width * l.size + l.size * 0.25, |p| p.1));
         // With a bullet the text starts at the margin; if it does not fit, after the bullet.
         let first_line = if self.bullet.is_some() { (self.left + self.indent + v).max(if self.indent < 0. { self.left } else { 0. }) } else { self.left + self.indent };
@@ -675,7 +676,16 @@ impl Paragraph {
                     (x, is_blank) = (left, true);
                 }
                 Piece::Tab => {
-                    let a = tabs.iter().copied().find(|t| *t > x + 0.5).unwrap_or(((x + 0.5) / tab).floor() * tab + tab);
+                    let (stop, before) = tabs.iter().copied().find(|t| t.0 > x + 0.5).unwrap_or((((x + 0.5) / tab).floor() * tab + tab, 0.));
+                    let mut a = stop;
+                    if before > 0. {
+                        let (mut all, mut text) = (0., 0.);
+                        for p in &self.pieces[i + 1..] {
+                            let Piece::Word { useful, width, .. } = p else { break };
+                            (text, all) = (all + useful, all + width);
+                        }
+                        a = (stop - text * before).max(x);
+                    }
                     l.pieces.push((x, i, a - x));
                     x = a;
                 }

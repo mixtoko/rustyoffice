@@ -39,7 +39,9 @@ pub struct SheetView {
     /// The other sheets chosen with it, in order.
     group: Vec<usize>,
     est: Vec<State>,
-    pub matches: Vec<(u32, u32)>,
+    /// Search results in order: sheet, row and column. All of this sheet, unless `everywhere`.
+    pub matches: Vec<(usize, u32, u32)>,
+    pub everywhere: bool,
     /// Texts, numbers and formulas each in a colour of its own.
     pub colors: bool,
     pub which: usize,
@@ -154,7 +156,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, group: vec![], est, matches: vec![], everywhere: false, colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), timelines: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), entry: None, grown: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -767,9 +769,9 @@ impl SheetView {
         self.lookups = lookups;
         self.partial |= is_missing.get();
         // Search results.
-        let a = self.matches.partition_point(|x| x.0 < vis.f0);
-        let b = self.matches.partition_point(|x| x.0 <= vis.f1);
-        for (i, (fi, c)) in self.matches[a..b].iter().enumerate().filter(|(_, x)| x.1 >= vis.c0 && x.1 <= vis.c1) {
+        let a = self.matches.partition_point(|x| (x.0, x.1) < (self.idx, vis.f0));
+        let b = self.matches.partition_point(|x| (x.0, x.1) <= (self.idx, vis.f1));
+        for (i, (_, fi, c)) in self.matches[a..b].iter().enumerate().filter(|(_, x)| x.2 >= vis.c0 && x.2 <= vis.c1) {
             let b = bbox(&in_merge(*fi, *c).unwrap_or(Range { f0: *fi, c0: *c, f1: *fi, c1: *c }));
             let color = if a + i == self.which { 0xFF8C00 } else { 0xFFE000 };
             o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color, alpha: 0.3 });
@@ -1425,30 +1427,63 @@ impl SheetView {
 
     /// With the find options (case, whole words, regular expressions).
     pub fn find_pattern(&mut self, p: &search::Pattern) {
-        let v = self.sheet().map(|h| self.workbook.find_pattern(&h, p, &Default::default())).unwrap_or_default();
-        self.set_matches(v);
+        self.set_matches(found(&self.workbook, &self.searched(), p, &Default::default()));
     }
-    pub fn set_matches(&mut self, v: Vec<(u32, u32)>) {
+    /// The sheets that are searched: this one, or all those in view.
+    pub fn searched(&self) -> Vec<usize> {
+        if !self.everywhere {
+            return vec![self.idx];
+        }
+        (0..self.workbook.sheets.len()).filter(|i| *i == self.idx || !self.workbook.sheets[*i].hidden).collect()
+    }
+    pub fn set_matches(&mut self, v: Vec<(usize, u32, u32)>) {
         self.matches = v;
         let cur = self.est.get(self.idx).map_or((0, 0), |s| s.cur);
-        self.which = self.matches.partition_point(|x| *x < cur);
+        self.which = self.matches.partition_point(|x| *x < (self.idx, cur.0, cur.1));
         if self.which >= self.matches.len() {
             self.which = 0;
         }
-        self.show();
+        // Another sheet waits until it is asked for.
+        if self.is_here() {
+            self.show();
+        }
+    }
+    /// Whether the result it is at is in this sheet, and so in view.
+    pub fn is_here(&self) -> bool {
+        self.matches.get(self.which).is_some_and(|x| x.0 == self.idx)
     }
     pub fn next(&mut self, d: i32) {
         let n = self.matches.len() as i32;
-        if n > 0 {
+        if d > 0 && n > 0 && !self.is_here() {
+            // The one that was waiting.
+            self.show();
+        } else if n > 0 {
             self.which = (self.which as i32 + d).rem_euclid(n) as usize;
             self.show();
         }
     }
     fn show(&mut self) {
-        if let Some((f, c)) = self.matches.get(self.which).copied() {
+        if let Some((i, f, c)) = self.matches.get(self.which).copied() {
+            if i != self.idx {
+                self.go_to_sheet(i);
+            }
             self.go_to_cell(f, c);
         }
     }
+}
+
+/// Search results in those sheets; stops as soon as `stop` is true.
+pub fn found(l: &Workbook, sheets: &[usize], p: &search::Pattern, stop: &std::sync::atomic::AtomicBool) -> Vec<(usize, u32, u32)> {
+    let mut v = vec![];
+    for i in sheets {
+        let Some(h) = l.sheets.get(*i) else { continue };
+        v.extend(l.find_pattern(h, p, stop).into_iter().map(|(f, c)| (*i, f, c)));
+        if v.len() >= search::MAX_MATCHES {
+            v.truncate(search::MAX_MATCHES);
+            break;
+        }
+    }
+    v
 }
 
 fn range(s: &State) -> Range {

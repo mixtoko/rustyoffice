@@ -313,10 +313,17 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let exact = self.hatch_actual.take();
                 match super::hatch::from_pattern(f.attr("prst").unwrap_or(""), fg, bg, exact.as_deref()) {
                     Some(h) => Fill::Trama(h),
-                    None => {
-                        self.p.warnings.insert("las tramas de relleno se ven como color liso".into());
-                        Fill::Solid(fg)
-                    }
+                    None => match self.z.pattern(f.attr("prst").unwrap_or(""), fg.rgb, bg.map(|c| c.rgb)) {
+                        Some(name) => {
+                            let own = self.z.natural_size(&name);
+                            let tile = Node::read(render::pattern::TILE.as_bytes()).ok().map(|t| super::pictures::from_pptx(&t, own));
+                            Fill::Image { middle: self.p.middle(&name), tile, alpha: fg.alpha }
+                        }
+                        None => {
+                            self.p.warnings.insert("las tramas de relleno se ven como color liso".into());
+                            Fill::Solid(fg)
+                        }
+                    },
                 }
             }
             _ => return None,
@@ -989,6 +996,15 @@ impl<'z, 'b> Reader<'z, 'b> {
             before: spacing("spcBef"),
             after: spacing("spcAft"),
             rtl: p.attr("rtl").map(|v| matches!(v, "1" | "true")),
+            tabs: p.child("tabLst").map(|l| {
+                let kind = |t: &Node| match t.attr("algn") {
+                    Some("ctr") => TabKind::Center,
+                    Some("r") => TabKind::Right,
+                    Some("dec") => TabKind::Decimal,
+                    _ => TabKind::Left,
+                };
+                l.all_items("tab").take(MAX_TABS).filter_map(|t| Some((t.num::<Emu>("pos")?, kind(t)))).collect()
+            }),
             ..Default::default()
         }
     }

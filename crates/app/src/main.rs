@@ -271,9 +271,10 @@ fn help() -> &'static str {
 /// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:templates`, `o:preferences` or
 /// `o:save-plantilla` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
 /// `n:NAME` clicks what a screen reader calls so (`N:`, the last one);
-/// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none), `P:FILE`
+/// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none;
+/// several with `;`), `P:FILE`
 /// saves the window as it is now, and `V:FILE` the slide show's own window, as with a second screen.
-fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P, Option<(&str, bool)>)) {
+fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P, Option<(&str, bool)>) -> Option<ui::WindowCommand>) {
     use ui::{Mods, Key, WindowCommand};
     let n = Mods::default();
     // `n:` needs what a screen reader sees.
@@ -288,7 +289,11 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
     for p in g.split('|') {
         let Some((k, v)) = p.split_once(':') else { continue };
         let xy = v.split_once(',').and_then(|(a, b)| Some((a.trim().parse::<f32>().ok()?, b.trim().parse::<f32>().ok()?)));
-        paint(app, None);
+        if let Some(o) = paint(app, None) {
+            // Asked for by work that ended in the background.
+            say!("asks for {o:?}");
+            dialog = Some(o);
+        }
         lat.extend(t.map(|t| t.elapsed()));
         t = Some(std::time::Instant::now());
         let o = match (k.trim(), xy) {
@@ -326,7 +331,7 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P,
                     Some(WindowCommand::SaveAs { id, purpose, .. }) => purpose.answer(id, Some(f)),
                     Some(WindowCommand::Image(id)) => ui::Event::Image(id, f),
                     Some(WindowCommand::Media(id) | WindowCommand::Sound(id)) => ui::Event::Media(id, f),
-                    Some(WindowCommand::Files(id, what)) => ui::Event::Files(id, what, vec![f]),
+                    Some(WindowCommand::Files(id, what)) => ui::Event::Files(id, what, v.split(';').map(Into::into).collect()),
                     Some(WindowCommand::Merge(r)) => ui::merge_file(r, f),
                     _ => ui::Event::Open(vec![f]),
                 })
@@ -544,7 +549,10 @@ fn screenshot(a: &[String]) -> Result<(), String> {
         l.paint(&mut px, w, h, e);
         say!("lanzador listo en {:.1?}", t.elapsed());
         if let Some(g) = op("--script") {
-            script(&mut l, g, &mut |l, _| l.paint(&mut px, w, h, e));
+            script(&mut l, g, &mut |l, _| {
+                l.paint(&mut px, w, h, e);
+                None
+            });
         }
         l.paint(&mut px, w, h, e);
         return save_png(&px, w, h, output);
@@ -589,13 +597,14 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     if let Some(g) = op("--script") {
         // Background results (previews, printers) arrive between steps.
         script(&mut app, g, &mut |a, shot| {
+            let mut asked = None;
             while let Ok(ev) = rx.try_recv() {
-                a.handle_event(ev);
+                asked = a.handle_event(ev).or(asked);
             }
             // Waits for background work (e.g. reading mail merge data) between steps.
             while a.is_loading() {
                 let Ok(x) = rx.recv() else { break };
-                a.handle_event(x);
+                asked = a.handle_event(x).or(asked);
             }
             if matches!(shot, Some((_, true))) {
                 a.separate_show(true);
@@ -606,6 +615,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
             if let Some(e) = shot.and_then(|(f, _)| save_png(&px, w, h, f).err()) {
                 say!("{e}");
             }
+            asked
         });
         wait(&mut app, &mut px)?;
         while let Ok(ev) = rx.try_recv() {

@@ -108,8 +108,8 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         next_inst: 1,
         notes: HashMap::new(),
         endnotes: HashMap::new(),
-        notes_rels: HashMap::new(),
-        endnote_rels: HashMap::new(),
+        notes_rels: Default::default(),
+        endnote_rels: Default::default(),
         comments: HashMap::new(),
         open_comments: Default::default(),
         marks: HashMap::new(),
@@ -151,6 +151,11 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     for s in &mut l.doc.sections {
         s.page.background = color.map(|c| c.to_ascii_uppercase());
         super::typography::join_drop_caps(&mut s.blocks);
+        let width = (s.page.width - s.page.margin[1] - s.page.margin[3]).max(72.);
+        let zones = [&mut s.page.header, &mut s.page.footer].into_iter().flat_map(|z| [z.normal.as_mut(), z.first_line.as_mut(), z.even_pages.as_mut()]).flatten();
+        for v in std::iter::once(&mut s.blocks).chain(zones) {
+            super::frames::join(v, &l.doc.styles, l.doc.default_rp.size.unwrap_or(10.), width);
+        }
     }
     Ok(l.doc)
 }
@@ -529,6 +534,7 @@ impl L<'_, '_> {
             p.col_separator = matches!(c.attr("w:sep"), Some("1" | "true" | "on"));
         }
         p.rtl = s.child("w:bidi").is_some_and(active);
+        p.style_name = s.attr("ro:page").and_then(super::model::page_style_name);
         p.page_num_start = s.child("w:pgNumType").and_then(|n| n.attr("w:start")).and_then(|v| v.parse().ok());
         p.page_num_format = s.child("w:pgNumType").and_then(|n| n.attr("w:fmt")).filter(|f| super::odt_write::odf_format(f).is_some() && *f != "decimal").map(String::from);
         if let Some(b) = s.child("w:pgBorders") {

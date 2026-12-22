@@ -20,6 +20,7 @@ mod jpeg_turn;
 pub mod lighter;
 pub mod look;
 pub mod orientation;
+pub mod pattern;
 pub mod sprite;
 
 pub use figure::{Figure, Paint, Stroke};

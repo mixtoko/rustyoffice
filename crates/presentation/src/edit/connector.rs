@@ -176,6 +176,23 @@ mod tests {
         let (c, rot, fh, fv) = e.site_of(0, id).unwrap();
         Xf { x: c[0], y: c[1], w: c[2], h: c[3], rot, fh, fv }.ends()
     }
+    #[test]
+    fn a_connector_leaves_a_turned_shape_by_the_side_seen() {
+        let mut e = Editor::blank_drawing();
+        let a = e.insert_geometry(0, "a", "rect", [200., 40., 120., 40.]).unwrap();
+        let b = e.insert_geometry(0, "b", "rect", [160., 200., 120., 40.]).unwrap();
+        let c = e.insertar_conector(0, (260., 80.), (220., 200.), ["none", "triangle"], [Some(Union { shape: a, position: 2 }), Some(Union { shape: b, position: 0 })], ConnectorKind::Standard).unwrap();
+        let (_, before, ..) = e.site_of(0, c).unwrap();
+        assert_eq!((before, preset(&mut e, c).as_str()), (90., "bentConnector3"), "down, across and down");
+        let boxes = [(a, [200., 40., 120., 40.]), (b, [160., 200., 120., 40.]), (c, [220., 80., 40., 120.])];
+        let g = e.group_shapes(0, &boxes).unwrap();
+        e.rotate_shapes(0, &[(g, [160., 40., 160., 200.], 90.)]).unwrap();
+        let loose = e.ungroup(0, g).unwrap();
+        // What was the bottom of the first one looks to the left now.
+        let (_, rot, ..) = e.site_of(0, loose[2]).unwrap();
+        assert_eq!((rot, preset(&mut e, loose[2]).as_str()), (0., "bentConnector3"), "across, down and across");
+        assert_eq!(e.joins(0, loose[2]).map(|u| u.unwrap().position), [2, 0]);
+    }
     fn preset(e: &mut Editor, id: u32) -> String {
         let x = e.xml(0).unwrap();
         preset_of(scoped(&x.0).unwrap().elems().find(|f| f.id == id).unwrap()).unwrap()

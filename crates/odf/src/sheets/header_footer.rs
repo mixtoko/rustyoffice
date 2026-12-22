@@ -43,8 +43,11 @@ impl Texts {
 }
 
 /// `headerFooter` of a master page. `text` reads a header with Excel's codes.
-pub fn xlsx(master: &Node, text: &dyn Fn(&Node) -> String) -> String {
-    let get = |k: &str| master.child(k).filter(|c| c.attr("display") != Some("false")).map(text);
+pub fn xlsx(master: &Node, text: &dyn Fn(&Node) -> String, logos: &[Option<super::logos::Logo>]) -> String {
+    let get = |k: &str| {
+        let logo = logos.get(usize::from(k.starts_with("footer"))).and_then(|x| x.as_ref());
+        master.child(k).filter(|c| c.attr("display") != Some("false")).map(text).map(|t| logo.map_or_else(|| t.clone(), |x| super::logos::with_logo(&t, x.zone)))
+    };
     let (header, footer) = (get("header"), get("footer"));
     // Without the usual one the others do not come out either.
     let own = |suffix: &str| {

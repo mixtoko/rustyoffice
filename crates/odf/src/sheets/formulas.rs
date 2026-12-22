@@ -172,7 +172,7 @@ pub struct Point {
     pub row: Option<(u32, bool)>,
 }
 impl Point {
-    fn read(s: &str) -> Option<Point> {
+    pub(super) fn read(s: &str) -> Option<Point> {
         let b = s.as_bytes();
         let mut i = 0;
         let abs_col = b.first() == Some(&b'$');
@@ -359,6 +359,10 @@ fn sheet_and_cell(p: &str) -> Result<(Option<String>, &str), String> {
 
 /// OpenFormula to Excel. Accepts `of:=…`, `oooc:=…`, `msoxl:=…` or just `=…`; returns it without the `=`.
 pub fn to_excel(f: &str) -> Result<String, String> {
+    to_excel_with(f, &mut |_| None)
+}
+/// [`to_excel`] where `far` knows the references to other workbooks.
+pub fn to_excel_with(f: &str, far: &mut dyn FnMut(&str) -> Option<Result<Ref, String>>) -> Result<String, String> {
     let f = f.trim_start();
     if let Some(r) = f.strip_prefix("msoxl:=") {
         return Ok(r.into());
@@ -394,7 +398,8 @@ pub fn to_excel(f: &str) -> Result<String, String> {
                 if j >= b.len() {
                     return Err("falta cerrar un corchete".into());
                 }
-                match read_ref_odf(&s[i + 1..j]) {
+                let inside = &s[i + 1..j];
+                match far(inside).unwrap_or_else(|| read_ref_odf(inside)) {
                     Ok(r) => o.push_str(&r.excel()),
                     Err(e) if e == "#REF!" => o.push_str("#REF!"),
                     Err(e) => return Err(e),
@@ -515,6 +520,10 @@ fn end_error(b: &[u8], i: usize) -> usize {
 /// Excel to OpenFormula, with `of:=` in front. `df` and `dc` shift the relative references
 /// (for Excel's shared formulas, which are written once for many cells).
 pub fn to_odf(f: &str, df: i64, dc: i64) -> Result<String, String> {
+    to_odf_with(f, df, dc, &|_| None)
+}
+/// [`to_odf`] where `far` writes the references to other workbooks (their sheet is `[1]Hoja1`).
+pub fn to_odf_with(f: &str, df: i64, dc: i64, far: &dyn Fn(&Ref) -> Option<String>) -> Result<String, String> {
     let s = f.trim_start_matches('=');
     let b = s.as_bytes();
     let mut o = String::with_capacity(s.len() + 16);
@@ -571,7 +580,6 @@ pub fn to_odf(f: &str, df: i64, dc: i64) -> Result<String, String> {
                 i = end;
                 operand = false;
             }
-            b'[' => return Err("referencias a otros libros".into()),
             b')' => {
                 o.push(')');
                 i += 1;
@@ -583,7 +591,11 @@ pub fn to_odf(f: &str, df: i64, dc: i64) -> Result<String, String> {
                     match r {
                         Some(r) => {
                             o.push('[');
-                            o.push_str(&r.odf());
+                            if r.sheet.as_ref().is_some_and(|h| h.contains('[')) {
+                                o.push_str(&far(&r).ok_or("referencias a otros libros")?);
+                            } else {
+                                o.push_str(&r.odf());
+                            }
                             o.push(']');
                         }
                         None => o.push_str("#REF!"),
@@ -591,6 +603,9 @@ pub fn to_odf(f: &str, df: i64, dc: i64) -> Result<String, String> {
                     i = end;
                     operand = true;
                     continue;
+                }
+                if c == b'[' {
+                    return Err("referencias a otros libros".into());
                 }
                 operand = false;
                 if c.is_ascii_alphabetic() || c == b'_' || c == b'\\' || c >= 0x80 {
@@ -675,8 +690,10 @@ fn read_ref_excel(s: &str, i: usize) -> Result<Option<(Ref, usize)>, String> {
             _ => sheet = Some(n),
         }
         j = k + 2;
-    } else if b[i].is_ascii_alphanumeric() || b[i] == b'_' || b[i] >= 0x80 {
-        let end = name_end(b, i);
+    } else if b[i].is_ascii_alphanumeric() || b[i] == b'_' || b[i] >= 0x80 || b[i] == b'[' {
+        // `[1]Hoja1!`: of another workbook.
+        let book = if b[i] == b'[' { b[i..].iter().position(|c| *c == b']').map_or(b.len(), |k| i + k + 1) } else { i };
+        let end = name_end(b, book);
         if b.get(end) == Some(&b'!') {
             sheet = Some(s[i..end].to_string());
             j = end + 1;
@@ -751,7 +768,7 @@ pub fn addresses(s: &str) -> Vec<&str> {
 /// Excel reference with a sheet (`Sheet1!$A$1:$B$2`) to an ODF address (`$Hoja1.$A$1:.$B$2`).
 pub fn address_to_odf(s: &str) -> Option<String> {
     match read_ref_excel(s.trim(), 0) {
-        Ok(Some((r, end))) if end == s.trim().len() => Some(r.odf()),
+        Ok(Some((r, end))) if end == s.trim().len() && !r.sheet.as_ref().is_some_and(|h| h.contains('[')) => Some(r.odf()),
         _ => None,
     }
 }

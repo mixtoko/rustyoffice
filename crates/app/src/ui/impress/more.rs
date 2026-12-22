@@ -501,6 +501,7 @@ impl App {
         if v.extra.mode != Mode::Normal {
             v.extra.mode = Mode::Normal;
         }
+        v.extra.picked.clear();
         if let Err(e) = v.go_to(h.slide) {
             self.notify(e);
             return;

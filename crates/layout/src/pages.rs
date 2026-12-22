@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 mod drop_cap;
+mod frames;
 mod line_numbers;
 
 /// Indivisible piece of a content stack.
@@ -218,6 +219,9 @@ struct Frame {
 }
 
 fn locate(o: &Object, a: &Anchor, m: &Frame) -> (f32, f32) {
+    locate_axis(a.h, a.v, (o.width, o.height), m)
+}
+fn locate_axis(h: (RelativeTo, Place), v: (RelativeTo, Place), size: (f32, f32), m: &Frame) -> (f32, f32) {
     let axis = |r: RelativeTo, d: Place, page_idx: (f32, f32), mar: (f32, f32), tex: (f32, f32), t: f32| {
         let (begin, size) = match r {
             RelativeTo::Page => page_idx,
@@ -231,8 +235,8 @@ fn locate(o: &Object, a: &Anchor, m: &Frame) -> (f32, f32) {
     };
     let (p, g) = (m.page, m.margin);
     (
-        axis(a.h.0, a.h.1, (p[0], p[2]), (g[0], g[2]), m.column, o.width),
-        axis(a.v.0, a.v.1, (p[1], p[3]), (g[1], g[3]), (m.paragraph, 0.), o.height),
+        axis(h.0, h.1, (p[0], p[2]), (g[0], g[2]), m.column, size.0),
+        axis(v.0, v.1, (p[1], p[3]), (g[1], g[3]), (m.paragraph, 0.), size.1),
     )
 }
 
@@ -1151,7 +1155,13 @@ impl<'a> Engine<'a> {
             Some(Block::Paragraph(p)) => Some(p),
             _ => None,
         };
+        let mut framed = 0;
         for (i, x) in b.iter().enumerate().skip(from) {
+            // Laid out with the first one of its frame.
+            if i < framed {
+                ant = None;
+                continue;
+            }
             if self.page_list.len() >= self.until || self.stopped() {
                 self.cut |= self.until < MAX_PAGES;
                 return;
@@ -1182,6 +1192,13 @@ impl<'a> Engine<'a> {
             match x {
                 // An empty paragraph that only holds the end of its section takes no height.
                 Block::Paragraph(p) if i > 0 && i + 1 == b.len() && ant.is_some() && self.is_section_mark(p, b) => self.section_mark(p),
+                Block::Paragraph(p) if p.prop.frame.is_some() => {
+                    if let Some((f, n)) = frames::run_of(&b[i..]) {
+                        self.place_frame(f, &b[i..i + n]);
+                        framed = i + n;
+                    }
+                    ant = None;
+                }
                 Block::Paragraph(p) => {
                     self.paragraph(p, ant, &b[i + 1..]);
                     ant = Some(p);
@@ -1608,6 +1625,7 @@ impl<'a> Engine<'a> {
                 _ => true,
             });
         }
+        let framed = if clean.iter().any(|b| matches!(b, Block::Paragraph(p) if p.prop.frame.is_some())) { self.frames_apart(&mut clean, w) } else { vec![] };
         let mut d = DrawList::default();
         let mut y = 0.;
         let mut starts = vec![];
@@ -1636,6 +1654,11 @@ impl<'a> Engine<'a> {
             let (x, y) = locate(&o, a, &m);
             let q = self.object(&o.drawing, o.width, o.height);
             background.put(q, x, y);
+        }
+        starts.push(y);
+        for (i, f, q, fw, fh) in framed {
+            let (x, y) = frames::in_margin(&f, (fw, fh), s, w, base + starts[i.min(starts.len() - 1)]);
+            d.put(q, x - s.margin[3], y - base);
         }
         (d, yy)
     }

@@ -1015,6 +1015,20 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	tem grupos que não se entendem
 no se ha podido leer el diccionario personal	não foi possível ler o dicionário pessoal
 el diccionario personal está lleno	o dicionário pessoal está cheio
+Ese libro no está en la lista	Esse livro não está na lista
+Ese nombre de hoja no puede ser	Esse nome de folha não é possível
+no se pudo leer entero	não foi possível lê-lo por inteiro
+son demasiadas celdas	são demasiadas células
+Ese enlace ya no existe	Essa ligação já não existe
+Hay fórmulas de ese libro sin valor: actualízalas antes	Há fórmulas desse livro sem valor: atualize-as antes
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Há nomes definidos que leem esse livro: altere-os ou retire-os antes
+Ese no es el nombre de un libro	Esse não é o nome de um livro
+Solo se leen libros de este equipo, no de la red	Só são lidos livros deste computador, não da rede
+Escribe el enlace en una celda	Escreva a ligação numa célula
+Este libro ya lee demasiados libros	Este livro já lê demasiados livros
+No existe ese libro	Esse livro não existe
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Esta folha tem um desenho de cabeçalho que o RustyOffice não sabe alterar
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	Um ODS só guarda uma imagem em cada cabeçalho ou rodapé.
 escribe el texto que tiene que salir	escreva o texto a mostrar
 no hay nada con ese nombre	não há nada com esse nome
 no se pueden leer las propiedades	não é possível ler as propriedades
@@ -1029,3 +1043,4 @@ tiene un valor de un campo que no existe	tem um valor de um campo que não exist
 usa una función que no se conoce aquí	usa uma função que aqui não se conhece
 Una tabla dinámica admite 256 valores como mucho	Uma tabela dinâmica aceita no máximo 256 valores
 tiene más de 256 valores	tem mais de 256 valores
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Algumas imagens dos cabeçalhos não foram guardadas: em conjunto ocupam demasiado.
