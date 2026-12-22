@@ -979,3 +979,4 @@ El número de columnas va de 1 a 100	The number of columns goes from 1 to 100
 Ese alto no vale para los botones	That height is not valid for the buttons
 La tabla no tiene subtotales	The table has no subtotals
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	A table cannot have subtotals: give it a totals row or convert it to a range first
+ese título no puede cambiar más de nivel	that heading cannot change level any further

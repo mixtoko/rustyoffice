@@ -958,3 +958,4 @@ El número de columnas va de 1 a 100	Liczba kolumn może wynosić od 1 do 100
 Ese alto no vale para los botones	Ta wysokość nie jest dozwolona dla przycisków
 La tabla no tiene subtotales	Tabela nie ma sum częściowych
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Tabela nie może mieć sum częściowych: dodaj wiersz sumy lub najpierw przekształć ją w zakres
+ese título no puede cambiar más de nivel	ten nagłówek nie może już zmienić poziomu
