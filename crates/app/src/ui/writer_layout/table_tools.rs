@@ -16,6 +16,7 @@ impl App {
             op("Actualizar fórmulas", "", Action::WriterLayout(Am::UpdateFormulas)),
             rule(),
             op("Bordes…", "", Action::WriterLayout(Am::TableBorders)),
+            op("Márgenes de las celdas…", "", Action::WriterLayout(Am::CellMargins)),
             op("Ancho de columna y alto de fila…", "", Action::WriterLayout(Am::TableSize)),
             op("Distribuir columnas", "", Action::WriterLayout(Am::Distribute(true))),
             op("Distribuir filas", "", Action::WriterLayout(Am::Distribute(false))),

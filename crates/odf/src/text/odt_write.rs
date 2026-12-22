@@ -932,19 +932,16 @@ impl OdtWriter<'_> {
     }
 
     fn blocks(&mut self, bs: &[Block], o: &mut String) {
-        // Open lists: (list, instance) and how many levels; and whether there is an open item at each level.
+        // Open lists: (list, instance) and how many levels; and what is open at each one: an item, a header or nothing.
         let mut open_call: Option<(usize, u32)> = None;
-        let mut items: Vec<bool> = vec![];
-        let close = |o: &mut String, items: &mut Vec<bool>, until: usize| {
+        let mut items: Vec<Option<&str>> = vec![];
+        let close = |o: &mut String, items: &mut Vec<Option<&str>>, until: usize| {
             while items.len() > until {
-                if items.pop() == Some(true) {
-                    o.push_str("</text:list-item>");
+                // The outer level keeps its item open.
+                if let Some(Some(x)) = items.pop() {
+                    let _ = write!(o, "</{x}>");
                 }
                 o.push_str("</text:list>");
-                if let Some(x) = items.last_mut() {
-                    // The outer level keeps its item open.
-                    let _ = x;
-                }
             }
         };
         for b in bs {
@@ -985,23 +982,24 @@ impl OdtWriter<'_> {
                     self.inst_ids.entry(l.instance).or_insert(id.clone());
                     let _ = write!(o, "<text:list xml:id=\"{id}\" text:style-name=\"{}\"{continues}>", xml_escape(&self.lists[l.list]));
                 } else {
-                    // A deeper level goes inside the open item of the outer level.
-                    if items.last() == Some(&false) {
-                        o.push_str("<text:list-item>");
-                        *items.last_mut().unwrap() = true;
+                    // A deeper level goes inside the open item of the outer level. Without one, in
+                    // a header: an empty item would take a number.
+                    if let Some(x @ None) = items.last_mut() {
+                        o.push_str("<text:list-header>");
+                        *x = Some("text:list-header");
                     }
                     o.push_str("<text:list>");
                 }
-                items.push(false);
+                items.push(None);
             }
-            if items.last() == Some(&true) {
-                o.push_str("</text:list-item>");
+            if let Some(Some(x)) = items.last() {
+                let _ = write!(o, "</{x}>");
             }
             if l.unnumbered {
                 o.push_str("<text:list-header>");
                 self.paragraph(p, o);
                 o.push_str("</text:list-header>");
-                *items.last_mut().unwrap() = false;
+                *items.last_mut().unwrap() = None;
                 continue;
             }
             match l.restart {
@@ -1010,7 +1008,7 @@ impl OdtWriter<'_> {
                 }
                 None => o.push_str("<text:list-item>"),
             }
-            *items.last_mut().unwrap() = true;
+            *items.last_mut().unwrap() = Some("text:list-item");
             self.paragraph(p, o);
         }
         close(o, &mut items, 0);
@@ -1470,7 +1468,7 @@ impl OdtWriter<'_> {
     }
     fn image(&mut self, im: &Image, o: &mut String) {
         let Some(path) = self.media_path(im.middle) else { return };
-        let (st, attrs) = self.frame(im.anchor.as_ref(), if im.washout { " draw:color-mode=\"watermark\"" } else { "" });
+        let (st, attrs) = self.frame(im.anchor.as_ref(), &if im.washout { " draw:color-mode=\"watermark\"".to_string() } else { im.look.odf() });
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(im.anchor.as_ref(), n);

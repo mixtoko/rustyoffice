@@ -2101,6 +2101,7 @@ impl Xlsx {
                     }
                     None => ((x, y), (w, h), end),
                 };
+                let mut style = "grFrame".to_string();
                 let (content, kind) = if let Some(g) = a.find("graphicFrame") {
                     // The buttons of a slicer: whoever saves says that they are lost.
                     if g.find("slicer").is_some() {
@@ -2128,6 +2129,16 @@ impl Xlsx {
                     let Ok(bytes) = q.part(&img.target) else { continue };
                     let ext = img.target.rsplit('.').next().unwrap_or("png").to_ascii_lowercase();
                     let name = format!("Pictures/imagen{}.{ext}", self.images.len() + 1);
+                    let mut seen = blip.map(ooxml::picture::Look::of).unwrap_or_default().odf();
+                    let crop = pic.child("blipFill").map(ooxml::picture::crop_of).unwrap_or_default();
+                    if let Some((w, h)) = Some(crop).filter(|c| *c != [0.; 4]).and_then(|_| super::natural(&bytes)) {
+                        let v = |i: usize, all: f64| cm(crop[i] as f64 * all);
+                        seen.push_str(&format!(" fo:clip=\"rect({}, {}, {}, {})\"", v(1, h), v(2, w), v(3, h), v(0, w)));
+                    }
+                    if !seen.is_empty() {
+                        style = format!("grPicture{}", self.images.len() + 1);
+                        self.auto.push_str(&format!("<style:style style:name=\"{style}\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"{seen}/></style:style>"));
+                    }
                     self.images.push((name.clone(), bytes));
                     (format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>"), "Imagen")
                 } else if let Some(shape) = a.child("sp").or(a.child("cxnSp")) {
@@ -2150,7 +2161,7 @@ impl Xlsx {
                 let description = who.and_then(|w| w.attr("descr")).filter(|d| !d.is_empty()).map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
                 let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
                 let frame = format!(
-                    "<draw:frame draw:z-index=\"{count}\" draw:style-name=\"grFrame\" draw:name=\"{}\"{end} svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\">{content}{description}</draw:frame>",
+                    "<draw:frame draw:z-index=\"{count}\" draw:style-name=\"{style}\" draw:name=\"{}\"{end} svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\">{content}{description}</draw:frame>",
                     escaped(&name),
                     cm(w),
                     cm(h),

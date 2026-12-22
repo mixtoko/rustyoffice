@@ -749,7 +749,10 @@ impl ReadState<'_> {
         if self.rels.values().any(|r| r.kind == "pivotTable") {
             // The buttons of pivot charts need the names of the fields: only if there are charts.
             let charts = p.names().any(|n| n.starts_with("xl/charts/"));
-            for r in self.rels.values().filter(|r| r.kind == "pivotTable") {
+            // Always in the same order, that of their numbers.
+            let mut tables: Vec<_> = self.rels.values().filter(|r| r.kind == "pivotTable").collect();
+            tables.sort_by_key(|r| (r.target.len(), r.target.as_str()));
+            for r in tables {
                 // If it is not known where it is, the whole sheet is protected.
                 let table = p.xml(&r.target).ok();
                 let g = table.as_ref().and_then(|n| Range::read(n.child("location")?.attr("ref")?));
@@ -908,7 +911,14 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
                     b
                 }),
             };
-            d.map_or(Content::Other("Imagen dañada".into()), Content::Image)
+            let Some(data) = d else { return Content::Other("Imagen dañada".into()) };
+            let fill = x.child("blipFill");
+            Content::Image(crate::Picture {
+                data,
+                crop: fill.map(ooxml::picture::crop_of).unwrap_or_default(),
+                look: fill.and_then(|f| f.child("blip")).map(ooxml::picture::Look::of).unwrap_or_default(),
+                description: x.find("cNvPr").and_then(|c| c.attr("descr")).unwrap_or_default().chars().take(4_000).collect(),
+            })
         }
         _ => Content::Other("Imagen externa".into()),
     }

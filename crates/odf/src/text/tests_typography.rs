@@ -132,3 +132,71 @@ fn picture_watermark_through_odt() {
     let (washed, behind, w) = found.expect("picture");
     assert!(washed && behind && w > 300., "{found:?}");
 }
+
+/// Brightness and colours of a picture, whole and cropped, through ODT.
+#[test]
+fn picture_look_through_odt() {
+    use ooxml::picture::{Look, Tone};
+    let png = crate::text::base64("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHgQCAbyTTGkAAAAASUVORK5CYII=").unwrap();
+    let id = |d: &Document| {
+        let mut v = vec![];
+        document::paragraphs(&d.sections[0].blocks, &mut |p| {
+            v.extend(p.chunks.iter().filter_map(|c| match &c.content {
+                RunContent::Object(o) => Some(o.drawing.clone()),
+                _ => None,
+            }));
+        });
+        v
+    };
+    let want = Look { bright: 0.2, contrast: -0.1, tone: Tone::Grey, alpha: 0.6 };
+    for crop in [[0.; 4], [0.25, 0., 0., 0.5]] {
+        let mut e = Editor::blank();
+        let s = (e.start(), e.start());
+        let s = e.insert_image(s, png.clone(), "png", 100, 50).unwrap();
+        let x = e.object_at(e.start()).expect("the picture");
+        let s = e.set_picture_look(s, x, want).unwrap();
+        e.crop_object(s, x, crop).unwrap();
+        assert_eq!(e.object_info(x).unwrap().look, want);
+        let o = from_docx(&e.bytes().unwrap()).unwrap();
+        well_formed(&o.bytes);
+        let d = open(&to_docx(&o.bytes).unwrap().bytes);
+        let v = id(&d);
+        let [document::Drawing::Image { clip, look, .. }] = &v[..] else { panic!("{v:?}") };
+        assert!((look.bright - want.bright).abs() < 0.003 && Look { bright: want.bright, ..*look } == want, "{look:?}");
+        assert!(clip.iter().zip(crop).all(|(a, b)| (a - b).abs() < 0.01), "{clip:?}");
+    }
+}
+#[test]
+fn margins_of_cells_turned_text_and_forms_of_a_date() {
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.insert_table(s, 1, 2).unwrap();
+    e.set_cell_margins(s, [3., 6., 9., 12.], true).unwrap();
+    e.turn_cell_text(s, -1).unwrap();
+    let mut s = (e.start(), e.start());
+    let pictures = document::fields::date_pictures("es-ES");
+    for p in &pictures {
+        s = e.insert_date(s, p, "es-ES", true).unwrap();
+    }
+    let odt = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    well_formed(&odt);
+    let back = to_docx(&odt).unwrap().bytes;
+    let d = open(&back);
+    let Some(document::Block::Table(t)) = d.sections[0].blocks.iter().find(|b| matches!(b, document::Block::Table(_))) else { panic!() };
+    let c = &t.rows[0].cells;
+    assert_eq!((c[0].margin, c[1].margin), ([3., 6., 9., 12.], [3., 6., 9., 12.]));
+    assert_eq!((c[0].turn, c[1].turn), (-1, 0));
+    // Each one says the same date in the same form, whatever quotes it needs.
+    let shown = |p: &str| document::fields::format_date(1_800_000_000, p, "es-ES");
+    let mut again = vec![];
+    document::paragraphs(&d.sections[0].blocks, &mut |p| {
+        for c in &p.chunks {
+            if let RunContent::Field(f) = &c.content {
+                if let document::fields::LiveField::Date { picture: Some(p), .. } = &f.kind {
+                    again.push(shown(p));
+                }
+            }
+        }
+    });
+    assert_eq!(again, pictures.iter().map(|p| shown(p)).collect::<Vec<_>>());
+}

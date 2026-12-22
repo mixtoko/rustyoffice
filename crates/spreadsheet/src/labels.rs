@@ -4,12 +4,20 @@ use ooxml::regional::Language;
 
 /// Spanish label and its English, French, German, Italian, Portuguese, Brazilian, Catalan,
 /// Galician, Basque, Dutch and Polish.
-const LABELS: [(&str, [&str; 11]); 24] = [
+const LABELS: [(&str, [&str; 11]); 31] = [
     ("Total general", ["Grand Total", "Total général", "Gesamtergebnis", "Totale complessivo", "Total geral", "Total geral", "Total general", "Total xeral", "Guztira orokorra", "Eindtotaal", "Suma końcowa"]),
     ("Valores", ["Values", "Valeurs", "Werte", "Valori", "Valores", "Valores", "Valors", "Valores", "Balioak", "Waarden", "Wartości"]),
     // Of a timeline: the letter of the quarters, and everything chosen.
     ("T", ["Q", "T", "Q", "T", "T", "T", "T", "T", "H", "K", "K"]),
     ("Todos los periodos", ["All Periods", "Toutes les périodes", "Alle Zeiträume", "Tutti i periodi", "Todos os períodos", "Todos os períodos", "Tots els períodes", "Todos os períodos", "Aldi guztiak", "Alle perioden", "Wszystkie okresy"]),
+    // Fields of dates in groups.
+    ("Años", ["Years", "Années", "Jahre", "Anni", "Anos", "Anos", "Anys", "Anos", "Urteak", "Jaren", "Lata"]),
+    ("Trimestres", ["Quarters", "Trimestres", "Quartale", "Trimestri", "Trimestres", "Trimestres", "Trimestres", "Trimestres", "Hiruhilekoak", "Kwartalen", "Kwartały"]),
+    ("Meses", ["Months", "Mois", "Monate", "Mesi", "Meses", "Meses", "Mesos", "Meses", "Hilabeteak", "Maanden", "Miesiące"]),
+    ("Días", ["Days", "Jours", "Tage", "Giorni", "Dias", "Dias", "Dies", "Días", "Egunak", "Dagen", "Dni"]),
+    ("Horas", ["Hours", "Heures", "Stunden", "Ore", "Horas", "Horas", "Hores", "Horas", "Orduak", "Uren", "Godziny"]),
+    ("Minutos", ["Minutes", "Minutes", "Minuten", "Minuti", "Minutos", "Minutos", "Minuts", "Minutos", "Minutuak", "Minuten", "Minuty"]),
+    ("Segundos", ["Seconds", "Secondes", "Sekunden", "Secondi", "Segundos", "Segundos", "Segons", "Segundos", "Segundoak", "Seconden", "Sekundy"]),
     ("(vacío)", ["(blank)", "(vide)", "(Leer)", "(vuoto)", "(vazio)", "(vazio)", "(buit)", "(baleiro)", "(hutsik)", "(leeg)", "(puste)"]),
     ("(Todo)", ["(All)", "(Tous)", "(Alle)", "(Tutto)", "(Tudo)", "(Tudo)", "(Tot)", "(Todo)", "(Dena)", "(Alles)", "(Wszystko)"]),
     ("(Varios elementos)", ["(Multiple Items)", "(Plusieurs éléments)", "(Mehrere Elemente)", "(Più elementi)", "(Vários itens)", "(Vários itens)", "(Diversos elements)", "(Varios elementos)", "(Hainbat elementu)", "(Meerdere items)", "(Wiele elementów)"]),

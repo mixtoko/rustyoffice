@@ -3770,7 +3770,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Bete PDFaren inprimakia…
 Formulario guardado en el PDF	Inprimakia PDFan gorde da
 Guardando el formulario…	Inprimakia gordetzen…
-Guardar en el PDF	Gorde PDFan
+Guardar en este PDF	Gorde PDF honetan
+Copia guardada en «{}»	Kopia hemen gorde da: «{}»
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	PDF hau irakurtzeko soilik da edo idatzi ezin duzun karpeta batean dago: kopia batean gordetzen da.
+Está en {}	Hemen dago: {}
+El PDF abierto sigue como estaba.	Irekitako PDFa zegoen bezala geratzen da.
+No hay nada que guardar: los campos están como en el PDF	Ez dago ezer gordetzeko: eremuak PDFan bezala daude
+Se ha guardado «{}»	«{}» gorde da
+ese archivo está abierto en otra pestaña	fitxategi hori beste fitxa batean irekita dago
+una copia va en otro archivo	kopia bat beste fitxategi batean doa
+ya existe {}	{} badago lehendik
+{} relleno	{} beteta
 Marcar	Markatu
 No se puede rellenar: {}	Ezin da bete: {}
 Quien firmó el PDF no permite cambiarlo	PDFa sinatu zuenak ez du aldatzen uzten
@@ -3829,6 +3839,43 @@ Se dan por buenas en todos los idiomas	Hizkuntza guztietan ontzat ematen dira
 Datos del gráfico	Grafikoaren datuak
 Los datos del gráfico están en la hoja «{}»	Grafikoaren datuak «{}» orrian daude
 el gráfico copiado no se entiende	kopiatutako grafikoa ezin da irakurri
+Blanco y negro	Zuri-beltza
+Brillo (%)	Distira (%)
+Colores	Koloreak
+Contraste (%)	Kontrastea (%)
+Esa imagen ya no está	Irudi hori ez dago jada
+Escribe un número de {0} a {1}	Idatzi {0} eta {1} arteko zenbaki bat
+Formato de imagen	Irudiaren formatua
+Formato de imagen…	Irudiaren formatua…
+Los de la imagen	Irudiarenak
+Parte que se oculta por cada lado, en % de la imagen:	Alde bakoitzean ezkutatzen den zatia, irudiaren %-tan:
+de -100 a 100	-100 eta 100 artean
+eso no es una imagen	hori ez da irudi bat
+no puede quedar sin nada que ver	zatiren batek ikusgai geratu behar du
+Agrupar el campo…	Taldekatu eremua…
+Desagrupar el campo	Banandu eremua
+Agrupar un campo	Taldekatu eremu bat
+Agrupar…	Taldekatu…
+Cada	Tarte-tamaina
+Cada cuántos días	Egunak taldeko
+Desde	Hasiera
+Hasta	Amaiera
+Escribe una fecha	Idatzi data bat
+Ese campo no está agrupado	Eremu hori ez dago taldekatuta
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Jarri kurtsorea errenkaden, zutabeen edo iragazkien eremu batean
+Solo se agrupan los campos que tienen únicamente fechas o números	Datak edo zenbakiak soilik dituzten eremuak bakarrik taldeka daitezke
+Vacío: el primero	Hutsik: lehena
+Vacío: el último	Hutsik: azkena
+Horas	Orduak
+Minutos	Minutuak
+Segundos	Segundoak
+Márgenes de las celdas…	Gelaxken marjinak…
+Márgenes de las celdas	Gelaxken marjinak
+Fecha fija o con otra forma…	Data finkoa edo beste formatu batean…
+Que se actualice sola	Automatikoki eguneratu
+Texto en horizontal	Testu horizontala
+Texto girado hacia arriba	Gorantz biratutako testua
+Texto girado hacia abajo	Beherantz biratutako testua
 Insertar páginas de un archivo…	Txertatu orriak fitxategi batetik…
 Insertar páginas de un archivo	Txertatu orriak fitxategi batetik
 Insertar páginas	Txertatu orriak
@@ -3865,3 +3912,9 @@ valores guardados	gordetako balioak
 {} fórmulas	{} formula
 «{}» ya no tiene la hoja «{}»	«{}» liburuak ez du jada «{}» orria
 Tamaño de la imagen (mm)	Irudiaren tamaina (mm)
+Eje vertical	Ardatz bertikala
+Etiquetas de datos	Datuen etiketak
+Todo el gráfico	Diagrama osoa
+Título del eje horizontal	Ardatz horizontalaren titulua
+Título del eje secundario	Bigarren mailako ardatzaren titulua
+Título del eje vertical	Ardatz bertikalaren titulua

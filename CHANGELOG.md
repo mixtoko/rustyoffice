@@ -5,9 +5,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
-- PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in the PDF itself, which is still a form. Opening one tells it. Scripts of the PDF are not run.
-- RustyDraw inserts pages of another drawing or of a PDF (Page > Insert Pages from File…), so PDFs can be joined. The fonts embedded in a PDF go with its pages, also when they are copied to another window.
+- PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in a copy, or in the PDF itself if asked; either is still a form, and filling it in again starts from what was typed. Opening one tells it. Scripts of the PDF are not run.
+- RustyDraw inserts pages of another drawing or of a PDF (Page > Insert Pages from File…), so PDFs can be joined. The fonts embedded in a PDF go with its pages, also when they are copied to another window, and away with them when it is undone.
 - Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
@@ -34,7 +35,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Tools > Language > Added Words lists the words added to the dictionary and takes them out.
 - With many documents open the tabs keep a width that lets their names be read: they scroll with the wheel, a button lists them all, and the whole name shows under the mouse.
 - Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without losing quality or growing. The pictures of other people's documents are still drawn as Word and LibreOffice do.
+- Pictures with their brightness, contrast, greys, black and white or transparency changed in Word, PowerPoint, Excel or LibreOffice are drawn so, and keep it when saved in the other family of formats. Right-click > Format Picture changes it.
 - Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without compressing it again (except progressive JPEG and a few odd sizes). The pictures of other people's documents are still drawn as Word and LibreOffice do.
+- Letters of charts: font, size, bold, italic and colour of the title, the legend, the axes, their titles and the data labels, each on its own or all at once, in the Font page of the chart dialog. Those of files are drawn as they say, and kept in DOCX, XLSX, PPTX and ODF.
+- The letters and line widths of the charts of a sheet follow the zoom.
 - A copied chart pastes as a chart, with its data, in RustyWriter, RustyCalc, RustyImpress and RustyDraw; other programs get a picture as before. In its own workbook it goes on reading the same cells; in another one its data goes to a new sheet.
 - A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
 - In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
@@ -51,6 +55,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyCalc
 - A picture in the header or footer of the pages (Header and Footer > Picture…), with its size: a logo, for instance. The ones of Excel files are seen and printed too. ODS keeps one in each header and footer.
 - Formulas can read other workbooks: `='[prices.xlsx]Sheet1'!B2`, or as LibreOffice writes them. A file shows the values it was saved with and never opens another one by itself; Edit > Links to Other Workbooks updates them, changes where they lead or turns them into values. Workbooks of the network are not read. Kept in XLSX and ODS.
+- Pictures in a sheet can be cropped, replaced by another in the same place, made brighter, greyer or more transparent, and given an alternative text (right-click > Format Picture); the crop and colours of the file are now drawn.
+- A CSV or TSV with a single column keeps the commas, semicolons and tabs of its texts: they were read as more columns.
+- What a merged range covers is no longer lost when opening an ODS, and shows again when the range is split.
+- Sheets with thousands of columns: sorting them, making a table of them or removing their rows takes tenths of a second
+  instead of half a minute or hanging, and a filter put with the selection beyond the data works.
+- A small ODS that says it repeats millions of full cells no longer takes half a gigabyte, and `=1/0:n` no longer closes the program.
 - IFERROR, SUMIFS, COUNTIFS and others of an XLS are saved with the name that other programs know.
 - Grouped rows and columns are kept in ODS, folded or not, both on opening and on saving.
 - The last items of a long list can be reached when choosing the ones a pivot table shows.
@@ -61,6 +71,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Amounts with a plus in a CSV (`+1.250,00`), as many banks write them, are numbers.
 - Timelines of pivot tables (Data > Timeline): years, quarters, months or days, chosen with a click, by dragging or with
   Shift. They are read from and saved to XLSX; an ODS file keeps the filter, not its buttons.
+- Pivot tables by dates and by intervals: Group Field, in the panel or over the table, puts dates by years, quarters, months, days
+  or smaller, several at once, and numbers from, to and every so many. The groups that an Excel or LibreOffice file brings, also
+  those made by hand, can be refreshed, changed and taken away.
+- What is hidden among the dates and numbers of a pivot table is kept hidden when LibreOffice refreshes it in an ODS file.
 - Slicers with a style of the workbook are drawn with it, and Slicer Settings makes new ones from a colour.
 - Bars and areas start where the axes cross when that is the end of the scale, as in Excel and LibreOffice.
 - Hours worked out with `MOD(end-start,1)` are shown as hours, and their total counts past 24 (`37:00`).
@@ -84,6 +98,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
+- Insert > Fields > Fixed Date or Another Format puts the date of today as it is written in the language of the text («22 de
+  diciembre de 2026», with the day of the week, short…), as text that stays or as a field that is updated.
+- Table > Cell Margins changes the room between the edges and the text, in the chosen cells or in the whole table, and
+  Table > Cell Properties turns the text of the cells to read upwards or downwards.
+- Typing after a double click on the header no longer closes the program when the text it was opened from changed meanwhile.
+- A list that starts at its second level keeps its numbers when saved as ODT: the first item of the level above came back as 2.
 - An EPUB with text in another font opens in other programs.
 - A DOCX that a version before 0.4.4 left so that other programs do not open it is said on opening it: saving it repairs it.
 - A paragraph that takes off the list of its style has no number, nor its indent, when it is saved as ODT or RTF.

@@ -1080,7 +1080,8 @@ impl L<'_, '_> {
                 Some(d) => self.medium_at(d)?,
                 None => self.middle(b.attr("r:embed")?)?,
             };
-            let washout = super::typography::dml_washout(b);
+            let look = super::typography::dml_look(b);
+            let washout = look.washed();
             // Cropped, turned or with a border, it is more than a picture.
             let pic = gd.child("pic:pic")?;
             let cut = pic.path(&["pic:blipFill", "a:srcRect"]).is_some_and(|r| r.a.iter().any(|a| a.1.trim_end_matches('%').parse::<f64>().is_ok_and(|v| v != 0.)));
@@ -1093,7 +1094,7 @@ impl L<'_, '_> {
                     return Some(f);
                 }
             }
-            return Some(Ins::Image(Image { middle, width, height, anchor, description, washout }));
+            return Some(Ins::Image(Image { middle, width, height, anchor, description, washout, look }));
         }
         if let Some(w) = gd.child("wps:wsp") {
             if let Some(t) = w.path(&["wps:txbx", "w:txbxContent"]).filter(|_| shapes::is_text_box(w)) {
@@ -1119,7 +1120,7 @@ impl L<'_, '_> {
             if self.paint.is_some() {
                 let middle = self.painted_chart(gd, (width, height));
                 self.doc.warn(if middle.is_some() { "Los gráficos se guardan en RTF como imagen." } else { "Algún gráfico no se pudo guardar en RTF." });
-                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, description, washout: false }));
+                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, description, washout: false, look: Default::default() }));
             }
             if let Some(c) = self.chart(gd, (width, height)) {
                 return Some(c.placed(width, height, anchor, description));
@@ -1191,7 +1192,7 @@ impl L<'_, '_> {
         }
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
         let middle = self.middle(rid)?;
-        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: None, description: String::new(), washout: false })))
+        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: None, description: String::new(), washout: false, look: Default::default() })))
     }
 
     // ---------- Tables ----------

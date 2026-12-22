@@ -1,5 +1,6 @@
 //! Filling in the form of a PDF, which is open as a drawing: a dialog with its fields, some at a
-//! time, and the values written in the PDF itself, as an update added after it.
+//! time, and the values written in a copy of the PDF or in the PDF itself, as an update added
+//! after it.
 use super::super::dialog::{Act, Content, Control, Dialog};
 use super::super::{stamp, EventSender};
 use super::*;
@@ -17,20 +18,35 @@ const SECOND: u8 = 40;
 const ROWS: usize = 5;
 const LINES: usize = 3;
 const WIDTH: f32 = 520.;
+/// The button that saves in the PDF itself.
+const HERE: u8 = 250;
 
 pub enum Message {
     /// The fields of the PDF of the tab, and its file as it was then.
     Read(Result<Form, String>, Stamp),
     /// The PDF filled in, or why not, with what was typed.
     Filled(Result<Vec<u8>, String>, Box<Draft>),
+    /// Where the copy goes, or nowhere.
+    Target(Option<PathBuf>),
+    /// The copy is there, or why not.
+    Copied(Result<PathBuf, String>, Box<Draft>),
 }
+type Changes = Vec<(u32, Value)>;
 type Stamp = Option<super::super::Stamp>;
 
 /// What is going on with the form of a tab.
 #[derive(Default)]
-pub enum Filling {
+pub struct Filling {
+    now: Now,
+    /// What went in the last copy, and the PDF it was filled in from: the next one starts there.
+    last: Option<(Stamp, Changes)>,
+}
+#[derive(Default)]
+enum Now {
     #[default]
     No,
+    /// Where to save a copy is being asked; `true` until the window is told to.
+    Asking(Box<Draft>, bool),
     /// It is being saved.
     Busy,
     /// It could not be saved: what was typed, until it is seen again.
@@ -38,10 +54,10 @@ pub enum Filling {
 }
 impl Filling {
     pub(in crate::ui) fn is_busy(&self) -> bool {
-        matches!(self, Filling::Busy)
+        matches!(self.now, Now::Busy | Now::Asking(..))
     }
     pub(in crate::ui) fn is_back(&self) -> bool {
-        matches!(self, Filling::Back(_))
+        matches!(self.now, Now::Back(_))
     }
 }
 
@@ -79,6 +95,46 @@ fn read(path: &Path) -> Result<Form, String> {
     }
     let b = std::fs::read(path).map_err(|e| e.to_string())?;
     forms::read(&b, None).map_err(|e| told(&e))
+}
+
+/// Whether a file can be written over: it, and the folder where the new one is made first.
+fn writable(path: &Path) -> bool {
+    let path = path.canonicalize().unwrap_or(path.to_path_buf());
+    if std::fs::metadata(&path).is_ok_and(|m| m.permissions().readonly()) {
+        return false;
+    }
+    can_write(&path) && path.parent().is_none_or(can_write)
+}
+#[cfg(unix)]
+fn can_write(p: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(p) = std::ffi::CString::new(p.as_os_str().as_bytes()) else { return false };
+    // SAFETY: a string that ends in zero and lives through the call.
+    unsafe { libc::access(p.as_ptr(), libc::W_OK) == 0 }
+}
+#[cfg(not(unix))]
+fn can_write(_: &Path) -> bool {
+    true
+}
+
+/// The name proposed for the copy of a PDF, that no other file there has.
+fn copy_name(path: &Path) -> String {
+    let base = trf!("{} relleno", path.file_stem().unwrap_or_default().to_string_lossy());
+    let names = std::iter::once(format!("{base}.pdf")).chain((2..1000).map(|n| format!("{base} ({n}).pdf")));
+    names.into_iter().find(|n| path.with_file_name(n).symlink_metadata().is_err()).unwrap_or(format!("{base}.pdf"))
+}
+
+/// Fills in the PDF and writes it in another file, all at once or not at all.
+fn copy(path: &Path, was: Stamp, changes: &[(u32, Value)], to: &Path) -> Result<(), String> {
+    let changed = || Err(crate::lang::tr("el archivo ha cambiado mientras se rellenaba").to_string());
+    if stamp(path) != was {
+        return changed();
+    }
+    let b = fill(path, changes)?;
+    if stamp(path) != was {
+        return changed();
+    }
+    ooxml::save_atomic(to, &b).map_err(|e| e.to_string())
 }
 
 fn fill(path: &Path, changes: &[(u32, Value)]) -> Result<Vec<u8>, String> {
@@ -144,7 +200,39 @@ impl Draft {
             d.set(k, &s);
         }
     }
-    fn changes(&self) -> Vec<(u32, Value)> {
+    /// Puts what was typed the last time.
+    fn put(&mut self, last: &[(u32, Value)]) {
+        for (id, v) in last {
+            let Some(i) = self.form.fields.iter().position(|f| f.id == *id) else { continue };
+            let fits = match (&self.form.fields[i].kind, v) {
+                (Kind::Check, Value::On(_)) | (Kind::Text { .. } | Kind::List { free: true, .. }, Value::Text(_)) => true,
+                (Kind::List { options, .. } | Kind::Radio { options, .. }, Value::Chosen(c)) => c.iter().all(|k| *k < options.len()),
+                _ => false,
+            };
+            if fits {
+                self.values[i] = v.clone();
+            }
+        }
+    }
+    /// What is to be saved, or what is wrong with it.
+    fn check(&mut self, d: &mut Dialog) -> Result<Changes, String> {
+        self.take(d);
+        let changes = self.changes();
+        if changes.is_empty() {
+            return Err("No hay nada que guardar: los campos están como en el PDF".into());
+        }
+        if let Some((i, s)) = self.wrong() {
+            self.go(d, i);
+            d.focus = FIRST + (i - self.from) as u8;
+            return Err(s);
+        }
+        if self.form.signed && !self.told {
+            self.told = true;
+            return Err("El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.".into());
+        }
+        Ok(changes)
+    }
+    fn changes(&self) -> Changes {
         self.form.fields.iter().zip(&self.values).filter(|(f, v)| f.value != **v).map(|(f, v)| (f.id, v.clone())).collect()
     }
     /// The first field with a text that is too long, and why.
@@ -160,6 +248,49 @@ struct Fill {
     id: u64,
     title: String,
     draft: Option<Box<Draft>>,
+    /// The PDF itself can be written.
+    here: bool,
+}
+impl Fill {
+    /// The tab, if what was typed can still go with its file.
+    fn tab<'a>(&self, app: &'a mut App) -> Result<&'a mut Tab, String> {
+        let was = self.draft.as_ref().and_then(|a| a.stamp);
+        let p = app.tabs.iter_mut().find(|p| p.id == self.id).ok_or("La pestaña ya no está abierta")?;
+        if p.filling.is_busy() {
+            return Err("Espera a que acabe de guardarse el formulario".into());
+        }
+        if p.is_modified() || stamp(&p.path) != was {
+            return Err("El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo".into());
+        }
+        Ok(p)
+    }
+    /// Saves in the PDF itself.
+    fn save_here(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let Some(a) = &mut self.draft else { return Ok(()) };
+        let changes = a.check(d)?;
+        let em = app.sender.clone();
+        let p = self.tab(app)?;
+        let path = p.path.clone();
+        let Some(draft) = self.draft.take() else { return Ok(()) };
+        write_away(p, em, draft, move || fill(&path, &changes), Message::Filled);
+        Ok(())
+    }
+}
+
+/// Writes the form of a tab in another thread, with what was typed at hand: it comes back if it
+/// cannot be saved.
+fn write_away<T: 'static>(p: &mut Tab, em: EventSender, draft: Box<Draft>, f: impl FnOnce() -> Result<T, String> + Send + 'static, done: fn(Result<T, String>, Box<Draft>) -> Message) {
+    p.note = Some("Guardando el formulario…".into());
+    p.filling.now = Now::Busy;
+    let draft = std::sync::Arc::new(std::sync::Mutex::new(Some(draft)));
+    let again = draft.clone();
+    let back = |d: &std::sync::Mutex<Option<Box<Draft>>>| d.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let ok = move || {
+        let r = f();
+        done(r, back(&draft).expect("only taken once"))
+    };
+    let failed = move || done(Err(crate::lang::tr("El formulario tiene algo que RustyOffice no sabe leer").to_string()), back(&again).expect("not taken by what failed"));
+    away(em, p.id, ok, failed);
 }
 
 fn name(f: &Field) -> String {
@@ -174,7 +305,10 @@ impl Content for Fill {
         WIDTH + 40.
     }
     fn button(&self) -> Option<&'static str> {
-        Some("Guardar en el PDF")
+        Some("Guardar una copia…")
+    }
+    fn second_button(&self) -> Option<(&'static str, u8)> {
+        self.here.then_some(("Guardar en este PDF", HERE))
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let Some(a) = &self.draft else { return vec![] };
@@ -234,12 +368,22 @@ impl Content for Fill {
         if a.form.xfa {
             v.push(vec![Control::Muted("Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.".into())]);
         }
+        if !self.here {
+            v.push(vec![Control::Muted("Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.".into())]);
+        }
         if a.form.signed {
             v.push(vec![Control::Muted("El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.".into())]);
         }
         v
     }
-    fn touch(&mut self, _: &mut App, d: &mut Dialog, act: Act) {
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, act: Act) {
+        if act == Act::Button(HERE) {
+            if self.here {
+                d.note = self.save_here(app, d).err();
+                d.close = d.note.is_none();
+            }
+            return;
+        }
         let Some(a) = &mut self.draft else { return };
         a.take(d);
         let at = |id: u8, first: u8| (id >= first).then(|| a.from + (id - first) as usize).filter(|i| a.shown().contains(i));
@@ -292,44 +436,12 @@ impl Content for Fill {
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let Some(a) = &mut self.draft else { return Ok(()) };
-        a.take(d);
-        let changes = a.changes();
-        if changes.is_empty() {
-            return Ok(());
+        a.check(d)?;
+        let p = self.tab(app)?;
+        if let Some(draft) = self.draft.take() {
+            p.note = None;
+            p.filling.now = Now::Asking(draft, true);
         }
-        if let Some((i, s)) = a.wrong() {
-            a.go(d, i);
-            d.focus = FIRST + (i - a.from) as u8;
-            return Err(s);
-        }
-        if a.form.signed && !a.told {
-            a.told = true;
-            return Err("El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.".into());
-        }
-        let p = app.tabs.iter_mut().find(|p| p.id == self.id).ok_or("La pestaña ya no está abierta")?;
-        if p.filling.is_busy() {
-            return Err("Espera a que acabe de guardarse el formulario".into());
-        }
-        if p.is_modified() || stamp(&p.path) != a.stamp {
-            return Err("El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo".into());
-        }
-        p.note = Some("Guardando el formulario…".into());
-        let (path, em) = (p.path.clone(), app.sender.clone());
-        let Some(draft) = self.draft.take() else { return Ok(()) };
-        p.filling = Filling::Busy;
-        // What was typed comes back if it cannot be saved.
-        let draft = std::sync::Arc::new(std::sync::Mutex::new(Some(draft)));
-        let again = draft.clone();
-        let back = |d: &std::sync::Mutex<Option<Box<Draft>>>| d.lock().unwrap_or_else(|e| e.into_inner()).take();
-        away(
-            em,
-            self.id,
-            move || {
-                let r = fill(&path, &changes);
-                Message::Filled(r, back(&draft).expect("only taken once"))
-            },
-            move || Message::Filled(Err(crate::lang::tr("El formulario tiene algo que RustyOffice no sabe leer").to_string()), back(&again).expect("not taken by what failed")),
-        );
         Ok(())
     }
 }
@@ -383,10 +495,13 @@ impl App {
         match m {
             Message::Read(Err(e), _) => self.tabs[i].note = Some(trf!("No se puede rellenar: {}", e)),
             // Asked for twice: one is being filled in already.
-            Message::Read(Ok(_), _) if !matches!(self.tabs[i].filling, Filling::No) => {}
+            Message::Read(Ok(_), _) if !matches!(self.tabs[i].filling.now, Now::No) => {}
             Message::Read(Ok(form), now) => {
                 let (locked, xfa) = (form.locked, form.xfa);
-                let draft = Draft::new(form, now);
+                let mut draft = Draft::new(form, now);
+                if let Some((_, last)) = self.tabs[i].filling.last.as_ref().filter(|l| l.0.is_some() && l.0 == now) {
+                    draft.put(last);
+                }
                 self.tabs[i].note = if locked {
                     Some("Quien firmó el PDF no permite cambiarlo".into())
                 } else if draft.values.is_empty() && xfa {
@@ -400,7 +515,7 @@ impl App {
             }
             Message::Filled(r, draft) => {
                 let p = &mut self.tabs[i];
-                p.filling = Filling::No;
+                p.filling.now = Now::No;
                 let written = r.and_then(|b| {
                     // Only over the very file that was read, and only if nothing changed meanwhile.
                     if p.is_modified() || stamp(&p.path) != draft.stamp {
@@ -411,6 +526,7 @@ impl App {
                 p.note = None;
                 match written {
                     Ok(()) => {
+                        p.filling.last = None;
                         // It may have been all that closing was waiting for.
                         let then = self.print_ended(id, true);
                         if then.is_some() {
@@ -428,26 +544,102 @@ impl App {
                         self.choose(current);
                         self.tabs[i].note = Some("Formulario guardado en el PDF".into());
                     }
-                    Err(e) => {
-                        let s = trf!("No se ha guardado: {}", e);
-                        // Kept until it is seen, whatever is in front now.
-                        self.tabs[i].filling = Filling::Back(draft);
-                        self.tabs[i].note = Some(s);
-                        let closing = self.stay_open(id);
-                        if self.dialog.is_none() && self.prompt.is_none() && (closing || self.current == i) {
-                            self.show_unsaved_form(i);
-                        }
+                    Err(e) => self.form_failed(i, draft, trf!("No se ha guardado: {}", e)),
+                }
+            }
+            Message::Target(to) => {
+                let now = std::mem::take(&mut self.tabs[i].filling.now);
+                let Now::Asking(draft, _) = now else {
+                    self.tabs[i].filling.now = now;
+                    return None;
+                };
+                match to.ok_or(String::new()).and_then(|to| self.copy_target(id, to)) {
+                    Ok(to) => {
+                        let em = self.sender.clone();
+                        let p = &mut self.tabs[i];
+                        let (path, was, changes) = (p.path.clone(), draft.stamp, draft.changes());
+                        write_away(p, em, draft, move || copy(&path, was, &changes, &to).map(|_| to), Message::Copied);
                     }
+                    Err(e) if e.is_empty() => self.form_failed(i, draft, "El formulario no se ha guardado".into()),
+                    Err(e) => self.form_failed(i, draft, trf!("No se ha guardado: {}", e)),
+                }
+            }
+            Message::Copied(Err(e), draft) => self.form_failed(i, draft, trf!("No se ha guardado: {}", e)),
+            Message::Copied(Ok(to), draft) => {
+                let p = &mut self.tabs[i];
+                p.filling = Filling { now: Now::No, last: Some((draft.stamp, draft.changes())) };
+                p.note = Some(trf!("Copia guardada en «{}»", to.to_string_lossy()));
+                let then = self.print_ended(id, true);
+                if then.is_some() {
+                    return then;
+                }
+                // Only asked where it is seen, and never over something else.
+                let here = self.tabs.get(self.current).is_some_and(|p| p.id == id);
+                if here && self.dialog.is_none() && self.prompt.is_none() && self.menu.is_none() {
+                    self.prompt = Some(super::super::file::Prompt {
+                        de: None,
+                        text: trf!("Se ha guardado «{}»", to.file_name().unwrap_or_default().to_string_lossy()),
+                        detail: format!("{}\n{}", trf!("Está en {}", to.parent().unwrap_or(&to).to_string_lossy()), crate::lang::tr("El PDF abierto sigue como estaba.")),
+                        buttons: vec![("Abrir", Action::PdfCopy), ("Cerrar", Action::Cancelled)],
+                    });
+                    self.imp.form_copy = Some(to);
                 }
             }
         }
         None
     }
 
+    /// What was typed could not be saved: kept until it is seen, whatever is in front now.
+    fn form_failed(&mut self, i: usize, draft: Box<Draft>, why: String) {
+        let p = &mut self.tabs[i];
+        (p.filling.now, p.note) = (Now::Back(draft), Some(why));
+        let id = p.id;
+        let closing = self.stay_open(id);
+        if self.dialog.is_none() && self.prompt.is_none() && (closing || self.current == i) {
+            self.show_unsaved_form(i);
+        }
+    }
+
+    /// The file for a copy, as it was chosen: a PDF, and none that is open.
+    fn copy_target(&self, id: u64, to: PathBuf) -> Result<PathBuf, String> {
+        let mut to = to;
+        if !to.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
+            to.as_mut_os_string().push(".pdf");
+            // The question about writing over it was for another name.
+            if to.symlink_metadata().is_ok() {
+                return Err(trf!("ya existe {}", to.file_name().unwrap_or_default().to_string_lossy()));
+            }
+        }
+        let real = |p: &Path| p.canonicalize().unwrap_or(p.to_path_buf());
+        match self.tabs.iter().find(|p| real(&p.path) == real(&to)) {
+            Some(p) if p.id == id => Err(crate::lang::tr("una copia va en otro archivo").to_string()),
+            Some(_) => Err(crate::lang::tr("ese archivo está abierto en otra pestaña").to_string()),
+            None => Ok(to),
+        }
+    }
+
+    /// The file chooser for a copy that was asked for in the dialog, once.
+    pub(in crate::ui) fn ask_form_copy(&mut self) -> Option<WindowCommand> {
+        let p = self.tabs.get_mut(self.current)?;
+        let Now::Asking(_, ask @ true) = &mut p.filling.now else { return None };
+        *ask = false;
+        let folder = p.path.parent().filter(|d| d.is_absolute() && can_write(d)).map(Path::to_path_buf);
+        Some(WindowCommand::SaveAs { id: p.id, name: copy_name(&p.path), folder, pdf: false, purpose: SavePurpose::FormCopy })
+    }
+
+    pub(in crate::ui) fn open_form_copy(&mut self) {
+        if let Some(p) = self.imp.form_copy.take() {
+            self.open(p);
+        }
+    }
+
     /// Shows again what was typed and could not be saved, with the reason.
     pub(in crate::ui) fn show_unsaved_form(&mut self, i: usize) {
         let Some(p) = self.tabs.get_mut(i) else { return };
-        let Filling::Back(draft) = std::mem::take(&mut p.filling) else { return };
+        if !p.filling.is_back() {
+            return;
+        }
+        let Now::Back(draft) = std::mem::take(&mut p.filling.now) else { return };
         let why = p.note.take();
         self.show_form(i, draft);
         if let Some(d) = self.dialog.as_mut() {
@@ -458,8 +650,8 @@ impl App {
     fn show_form(&mut self, i: usize, draft: Box<Draft>) {
         self.choose(i);
         let p = &self.tabs[i];
-        let (texts, focus) = (draft.texts(), FIRST);
-        self.open_dialog(Box::new(Fill { id: p.id, title: p.title.clone(), draft: Some(draft) }), texts, focus);
+        let (texts, focus, here) = (draft.texts(), FIRST, writable(&p.path));
+        self.open_dialog(Box::new(Fill { id: p.id, title: p.title.clone(), draft: Some(draft), here }), texts, focus);
     }
 }
 

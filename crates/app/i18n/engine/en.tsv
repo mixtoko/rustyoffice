@@ -223,6 +223,7 @@ El archivo no es una hoja de cálculo.	The file is not a spreadsheet.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Some sheet names were shortened or lost characters that Excel does not allow.
 Alguna hoja llega a la última fila.	Some sheet reaches the last row.
 Se omitió el formato de algunas celdas vacías.	The formatting of some empty cells was left out.
+La hoja es demasiado grande: faltan celdas.	The sheet is too large: cells are missing.
 La hoja es demasiado grande: faltan filas.	The sheet is too large: rows are missing.
 No se conservan algunas filas ocultas vacías.	Some empty hidden rows are not kept.
 Se omitió el formato de algunas filas vacías.	The formatting of some empty rows was left out.
@@ -998,6 +999,20 @@ un formulario cifrado no se puede rellenar todavía	an encrypted form cannot be 
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Timelines need a workbook that counts dates from 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	A timeline needs a field with only dates
 Todos los periodos	All Periods
+Los grupos de un campo no se entienden	The groups of a field cannot be understood
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	A slicer filters this pivot table and others at once: remove it before changing the groups
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	A slicer uses a field of groups that would no longer be there: remove it first
+Cada tramo tiene que ser mayor que cero	Each interval has to be greater than zero
+El final de los grupos va antes que el principio	The end of the groups comes before the start
+Elige al menos una forma de agrupar	Choose at least one way to group
+Ese campo tiene grupos hechos a mano: quítalos antes	That field has groups made by hand: remove them first
+Ese campo ya es un grupo: agrupa el de sus datos	That field is already a group: group the one with its data
+Esos grupos no se entienden	Those groups cannot be understood
+Saldrían demasiados grupos: elige tramos más grandes	There would be too many groups: choose bigger intervals
+Un campo agrupado no tiene ninguna fecha ni número	A grouped field has no dates or numbers
+Un campo agrupado por fechas tiene números que no son fechas	A field grouped by dates has numbers that are not dates
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	A grouped field has texts or errors among its dates or numbers: correct them or ungroup it
+tiene unos grupos que no se entienden	it has groups that cannot be understood
 no se ha podido leer el diccionario personal	the personal dictionary could not be read
 el diccionario personal está lleno	the personal dictionary is full
 Ese libro no está en la lista	That workbook is not in the list

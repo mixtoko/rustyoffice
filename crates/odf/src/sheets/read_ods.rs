@@ -25,6 +25,11 @@ const MAX_CELLS: u64 = 40_000_000;
 /// A few bytes ask for them, and with some more the sheet is too large for the engine to read it.
 /// Fewer in debug builds and in the fuzzer, where a million cells take seconds.
 const MAX_REPEATED_CELLS: u64 = if cfg!(debug_assertions) { 1_500_000 } else { 12_000_000 };
+/// Copies along its row that each cell of the file may ask for, on average, and those that do not
+/// count: with whole rows of them a file of 4 kB took half a gigabyte, and what came out was
+/// too large for the engine to read it.
+const COPIES_PER_CELL: u64 = 1000;
+const FREE_COPIES: u64 = 1_000_000;
 /// Empty formatted rows that are written one by one before we stop doing so.
 const MAX_FORMATTED_ROWS: u64 = 200_000;
 /// How each row starts.
@@ -157,6 +162,9 @@ struct Ods {
     cells: u64,
     /// Those made by repeating a row.
     repeated: u64,
+    /// Cells with something that the file has, and copies along their rows.
+    read: u64,
+    copies: u64,
     formatted_rows: u64,
     warnings: Vec<String>,
     /// Package images that must be copied: path in the ODS → name in the XLSX.
@@ -338,6 +346,9 @@ struct Floating {
     end: Option<(u32, u32, f64, f64)>,
     name: String,
     description: String,
+    /// Of a picture: its brightness and colours, and its `fo:clip`.
+    seen: ooxml::picture::Look,
+    clip: Option<String>,
     content: Placed,
     /// What is on top of what.
     z: u32,
@@ -1453,9 +1464,15 @@ impl Ods {
                     st.attr.read(l);
                     st.content.clear();
                     self.content(l, &mut st.content)?;
+                    // What a merged range covers may still say something: it is seen again when the
+                    // range is split.
+                    let hidden = covered && (!st.attr.formula.is_empty() || !st.attr.kind.is_empty() || !st.content.text.is_empty());
+                    if hidden {
+                        (st.attr.cspan, st.attr.rspan) = (1, 1);
+                    }
                     let a = &st.attr;
                     let n = a.rep.min(MAX_COLS.saturating_sub(col));
-                    if n == 0 || covered {
+                    if n == 0 || covered && !hidden {
                         if covered {
                             for m in std::mem::take(&mut st.content.frames) {
                                 self.frame(h, &m, Some((st.row, col)));
@@ -1526,6 +1543,13 @@ impl Ods {
                             }
                         }
                         cell.s = xf;
+                        self.read += 1;
+                        let fit = 1 + (FREE_COPIES + COPIES_PER_CELL * self.read).min(MAX_REPEATED_CELLS).saturating_sub(self.copies);
+                        if (n as u64) > fit {
+                            self.warning("La hoja es demasiado grande: faltan celdas.");
+                        }
+                        let n = n.min(fit as u32);
+                        self.copies += n as u64 - 1;
                         for j in 0..n {
                             let mut c = CellX { col: col + j, s: xf, kind: cell.kind, matrix: cell.matrix, dynamic: cell.dynamic, ..Default::default() };
                             c.v.push_str(&cell.v);
@@ -1977,6 +2001,18 @@ impl Ods {
             }
             return;
         };
+        let style = m.attr("style-name").filter(|_| matches!(content, Placed::Image(_)));
+        let prop = |k: &str| {
+            let mut n = self.style("graphic", style?);
+            for _ in 0..20 {
+                if let Some(v) = n?.child("graphic-properties").and_then(|e| e.attr(k.rsplit(':').next()?)) {
+                    return Some(v);
+                }
+                n = n?.attr("parent-style-name").and_then(|p| self.style("graphic", p));
+            }
+            None
+        };
+        let (seen, clip) = (ooxml::picture::Look::from_odf(prop), prop("fo:clip").map(|c| c.chars().take(200).collect()));
         let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
         let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
         let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
@@ -1990,6 +2026,8 @@ impl Ods {
             end,
             name: m.attr("name").unwrap_or("").chars().take(250).collect(),
             description: text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect(),
+            seen,
+            clip,
             content,
             z: m.num("z-index").unwrap_or(0),
         });
@@ -2026,6 +2064,8 @@ impl Ods {
             end,
             name: m.attr("name").unwrap_or("").chars().take(250).collect(),
             description: text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect(),
+            seen: Default::default(),
+            clip: None,
             content: Placed::Shape(r.xml),
             z: m.num("z-index").unwrap_or(0),
         });
@@ -2040,7 +2080,7 @@ impl Ods {
     }
 
     /// Anchor of a picture or a chart, with its content in between.
-    fn anchor(h: &Sheet, m: &Floating, id: usize) -> String {
+    fn anchor(h: &Sheet, m: &Floating, id: usize, crop: [f64; 4]) -> String {
         const EMU: f64 = 12_700.;
         // From a point relative to a cell to the cell it falls in.
         let from = m.cell.map(|(f, c)| {
@@ -2067,7 +2107,9 @@ impl Ods {
         } else if chart {
             format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{0}\"><c:chart xmlns:c=\"{0}\" r:id=\"rId{id}\"/></a:graphicData></a:graphic></xdr:graphicFrame>", crate::chart::NAMESPACE)
         } else {
-            format!("<xdr:pic><xdr:nvPicPr>{who}<xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"rId{id}\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>", e(m.x), e(m.y), e(m.w), e(m.h))
+            let v = crop.map(|v| (v * 100_000.).round() as i64);
+            let cut = if v == [0; 4] { String::new() } else { format!("<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", v[0], v[1], v[2], v[3]) };
+            format!("<xdr:pic><xdr:nvPicPr>{who}<xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"rId{id}\">{}</a:blip>{cut}<a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>", m.seen.xml(), e(m.x), e(m.y), e(m.w), e(m.h))
         };
         format!("{open}{body}<xdr:clientData/>{close}")
     }
@@ -2341,7 +2383,12 @@ impl Ods {
                 let mut d = format!("{X}<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"{R}\">");
                 let mut dr = format!("{X}<Relationships xmlns=\"{P}\">");
                 for (j, m) in floating.iter().enumerate() {
-                    d.push_str(&Self::anchor(&h, m, j + 1));
+                    let picture = match &m.content {
+                        Placed::Image(p) if m.clip.is_some() => self.read_images.iter().find(|i| i.0 == *p),
+                        _ => None,
+                    };
+                    let crop = picture.and_then(|i| crate::text::clip_of(m.clip.as_ref()?, super::natural(&i.1)?)).unwrap_or_default();
+                    d.push_str(&Self::anchor(&h, m, j + 1, crop));
                     let (kind, target) = match &m.content {
                         Placed::Shape(_) => continue,
                         Placed::Image(p) => ("image", format!("../media/{}", p.rsplit('/').next().unwrap_or(""))),

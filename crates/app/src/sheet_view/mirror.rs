@@ -46,7 +46,19 @@ pub(super) fn commands(o: &mut [Command], area: Rect) {
             Command::Rect { x, w, .. } | Command::Overlay { x, w, .. } | Command::Image { x, w, .. } | Command::Clip { x, w, .. } => *x = m - *x - *w,
             Command::Line { x0, x1, .. } => (*x0, *x1) = (m - *x0, m - *x1),
             Command::Polygon { points, .. } => points.iter_mut().for_each(|p| p.0 = m - p.0),
-            Command::Figure(f) => f.transform(&|(x, y)| (m - x, y)),
+            Command::Figure(f) => {
+                f.transform(&|(x, y)| (m - x, y));
+                // A picture changes its place, but is not seen in a mirror.
+                if let Some(render::figure::Paint::Image { m, .. }) = &mut f.fill {
+                    *m = [-m[0], -m[1], m[2], m[3], m[4] + m[0], m[5] + m[1]];
+                    if let [(c, true)] = &mut f.contours[..] {
+                        if c.len() == 4 {
+                            c.swap(0, 1);
+                            c.swap(2, 3);
+                        }
+                    }
+                }
+            }
             Command::Text { x, y, size, shape, rotation, .. } => {
                 // It starts where it used to end.
                 let (sn, cs) = rotation.to_radians().sin_cos();
@@ -73,5 +85,11 @@ mod tests {
         assert!(matches!(o[0], Command::Rect { x, .. } if x == 70.));
         assert!(matches!(o[1], Command::Text { x, .. } if (x - (90. - w)).abs() < 1e-3));
         assert!(matches!(o[2], Command::Line { x0, x1, .. } if x0 == 100. && x1 == 90.));
+        // A picture with its own colours goes to the other side, but still reads from left to right.
+        let grey = ooxml::picture::Look { tone: ooxml::picture::Tone::Grey, ..Default::default() };
+        let mut o = [render::look::command([10., 5., 20., 8.], std::sync::Arc::new(vec![]), [0.; 4], grey.into())];
+        commands(&mut o, [0., 0., 100., 50.]);
+        let Command::Figure(f) = &o[0] else { panic!() };
+        assert!(f.is_upright_picture() && matches!(&f.fill, Some(render::figure::Paint::Image { m, .. }) if *m == [20., 0., 0., 8., 70., 5.]), "{f:?}");
     }
 }

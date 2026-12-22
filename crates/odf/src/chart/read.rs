@@ -412,9 +412,11 @@ impl<'a> R<'a> {
             for q in t.all_items("p") {
                 // The format of its first piece, which says more than the one of the title.
                 let own: Vec<&Node> = [*t].into_iter().chain(q.child("span")).collect();
+                // Office makes bold the titles that do not say it.
+                let run = |tag: &str| Some(self.run_of(&own, tag)).map(|r| if r.contains(" b=\"") { r } else { r.replacen(&format!("<a:{tag}"), &format!("<a:{tag} b=\"0\""), 1) }).unwrap_or_default();
                 for l in text(q).lines().filter(|l| !l.trim().is_empty()).take(left) {
                     left -= 1;
-                    let _ = write!(p, "<a:p><a:pPr>{}</a:pPr><a:r>{}<a:t>{}</a:t></a:r></a:p>", self.run_of(&own, "defRPr"), self.run_of(&own, "rPr"), escaped(l));
+                    let _ = write!(p, "<a:p><a:pPr>{}</a:pPr><a:r>{}<a:t>{}</a:t></a:r></a:p>", run("defRPr"), run("rPr"), escaped(l));
                 }
             }
         }

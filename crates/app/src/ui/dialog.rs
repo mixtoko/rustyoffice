@@ -21,7 +21,7 @@ pub(super) use chart::{edit_chart, new_chart};
 mod grid;
 pub(super) use grid::GridOp;
 mod filter_values;
-mod image;
+pub(super) mod image;
 mod letters;
 mod lists;
 #[cfg(test)]
@@ -110,6 +110,9 @@ pub(super) enum Open {
     SheetPrint,
     FunctionWizard,
     NewCellStyle,
+    /// How the chosen picture is seen, and another one in its place.
+    Picture,
+    ReplacePicture,
     /// RustyWriter: an envelope, and sheets of labels or business cards.
     Envelope,
     Labels,
@@ -155,8 +158,8 @@ pub(super) enum Control {
     Sample(Box<super::letters::Letters>),
     /// Marks of the levels of a list: where each starts and its text does, and if it is the one chosen.
     Marks(Vec<(f32, f32, String, bool)>),
-    /// How a chart looks, in that size.
-    Chart(Box<ooxml::chart::Chart>, f32, f32),
+    /// How a chart looks, in that size; the last one is its width in the document, in points.
+    Chart(Box<ooxml::chart::Chart>, f32, f32, f32),
     /// Cells to type in.
     Grid(Box<grid::Grid>),
     /// Rows inside a column of that width, next to the rest.
@@ -223,6 +226,10 @@ pub(super) trait Content {
     /// Label of the other one, when there is an accept button.
     fn cancel_button(&self) -> &'static str {
         "Cancelar"
+    }
+    /// Another way to accept, next to the button for it: its label and the number `touch` gets.
+    fn second_button(&self) -> Option<(&'static str, u8)> {
+        None
     }
     /// Label of the only button, when there is no accept button.
     fn close_button(&self) -> &'static str {
@@ -445,6 +452,9 @@ impl App {
                 Open::SheetPrint => self.open_sheet_print(),
                 Open::FunctionWizard => self.open_function_wizard(),
                 Open::NewCellStyle => self.open_new_cell_style(),
+                Open::Picture => self.open_picture_form(),
+                // It asks for a file: `replace_sheet_image`.
+                Open::ReplacePicture => {}
                 Open::Envelope => self.open_envelope(),
                 Open::Labels => self.open_labels(false),
                 Open::Cards => self.open_labels(true),
@@ -653,7 +663,7 @@ impl App {
             Control::Paper(s) => s.height,
             Control::Muted(s) => 20. + s.matches('\n').count() as f32 * MUTED_LINE,
             Control::Tabs { .. } => 30.,
-            Control::Chart(_, _, h) => *h,
+            Control::Chart(_, _, h, _) => *h,
             Control::Grid(g) => g.height(),
             Control::Column(_, v) => v.iter().map(Self::row_height).sum::<f32>() - 8.,
             _ => HEIGHT,
@@ -694,7 +704,10 @@ impl App {
         let yb = y + h - 42.;
         let mut bx = x + w - 16.;
         let buttons: Vec<(&str, Act)> = match d.what.button() {
-            Some(s) => vec![(s, Act::Accept), (d.what.cancel_button(), Act::Cancel)],
+            Some(s) => {
+                let second = d.what.second_button().map(|(s, id)| (s, Act::Button(id)));
+                [(s, Act::Accept)].into_iter().chain(second).chain([(d.what.cancel_button(), Act::Cancel)]).collect()
+            }
             None => vec![(d.what.close_button(), Act::Cancel)],
         };
         for (i, (s, a)) in buttons.iter().enumerate().rev() {
@@ -702,9 +715,18 @@ impl App {
             bx -= bw;
             let c = [bx, yb, bw, 30.];
             let over = inside(c, self.mouse.0, self.mouse.1);
+            let mut edge = if over { t.text } else { t.line };
+            // The keyboard gets to the one that Enter does not press.
+            if let Act::Button(id) = a {
+                d.order.push((*id, Kind::Button, 0, 0));
+                d.bboxes.insert(*id, c);
+                if d.focus == *id {
+                    edge = t.accent;
+                }
+            }
             let color = if i == 0 { t.accent } else if over { t.over } else { t.field };
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color });
-            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if over { t.text } else { t.line }));
+            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., edge));
             self.label(o, s, bx + bw / 2., yb + 15., SIZE, if i == 0 { 0xFFFFFF } else { t.text }, true);
             self.areas.push((c, Action::Dialog(*a)));
             bx -= 8.;
@@ -770,7 +792,7 @@ impl App {
             Control::Fontwork(_) => 308.,
             Control::TableStyle(..) => 268.,
             Control::SlicerStyle(..) => 198.,
-            Control::Chart(_, w, _) => w + 8.,
+            Control::Chart(_, w, ..) => w + 8.,
             Control::Grid(g) => g.width() + 8.,
             Control::Column(a, _) => *a,
         }
@@ -792,7 +814,7 @@ impl App {
         // A sample gives way in a narrow window.
         for row in rows.iter_mut() {
             let over = self.row_width(row) - (w - 32.);
-            if let Some(Control::Chart(_, cw, _)) = row.iter_mut().find(|c| matches!(c, Control::Chart(..))).filter(|_| over > 0.) {
+            if let Some(Control::Chart(_, cw, ..)) = row.iter_mut().find(|c| matches!(c, Control::Chart(..))).filter(|_| over > 0.) {
                 *cw = (*cw - over).max(120.);
             }
         }
@@ -1076,8 +1098,8 @@ impl App {
                 lists::paint_marks(self, o, [xx, yy, x + w - 16. - xx, ch], &v, t);
                 x + w - 16. - xx
             }
-            Control::Chart(g, cw, ch) => {
-                self.paint_chart_sample(o, &g, [xx, yy, cw, ch], t);
+            Control::Chart(g, cw, ch, real) => {
+                self.paint_chart_sample(o, &g, [xx, yy, cw, ch], real, t);
                 cw + 8.
             }
             Control::Grid(g) => {

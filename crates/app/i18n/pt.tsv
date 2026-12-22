@@ -3834,7 +3834,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Preencher o formulário do PDF…
 Formulario guardado en el PDF	Formulário guardado no PDF
 Guardando el formulario…	A guardar o formulário…
-Guardar en el PDF	Guardar no PDF
+Guardar en este PDF	Guardar neste PDF
+Copia guardada en «{}»	Cópia guardada em «{}»
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Este PDF é só de leitura ou está numa pasta onde não pode escrever: é guardado numa cópia.
+Está en {}	Está em {}
+El PDF abierto sigue como estaba.	O PDF aberto fica como estava.
+No hay nada que guardar: los campos están como en el PDF	Não há nada para guardar: os campos estão como no PDF
+Se ha guardado «{}»	«{}» foi guardado
+ese archivo está abierto en otra pestaña	esse ficheiro está aberto noutro separador
+una copia va en otro archivo	uma cópia vai para outro ficheiro
+ya existe {}	{} já existe
+{} relleno	{} preenchido
 Marcar	Marcar
 No se puede rellenar: {}	Não é possível preencher: {}
 Quien firmó el PDF no permite cambiarlo	Quem assinou o PDF não permite alterá-lo
@@ -3893,6 +3903,43 @@ Se dan por buenas en todos los idiomas	Aceites em todas as línguas
 Datos del gráfico	Dados do gráfico
 Los datos del gráfico están en la hoja «{}»	Os dados do gráfico estão na folha «{}»
 el gráfico copiado no se entiende	não é possível ler o gráfico copiado
+Blanco y negro	Preto e branco
+Brillo (%)	Brilho (%)
+Colores	Cores
+Contraste (%)	Contraste (%)
+Esa imagen ya no está	Essa imagem já não está lá
+Escribe un número de {0} a {1}	Escreva um número de {0} a {1}
+Formato de imagen	Formato da imagem
+Formato de imagen…	Formato da imagem…
+Los de la imagen	As da imagem
+Parte que se oculta por cada lado, en % de la imagen:	Parte ocultada em cada lado, em % da imagem:
+de -100 a 100	de -100 a 100
+eso no es una imagen	isso não é uma imagem
+no puede quedar sin nada que ver	tem de ficar alguma parte visível
+Agrupar el campo…	Agrupar o campo…
+Desagrupar el campo	Desagrupar o campo
+Agrupar un campo	Agrupar um campo
+Agrupar…	Agrupar…
+Cada	A cada
+Cada cuántos días	Dias por grupo
+Desde	De
+Hasta	Até
+Escribe una fecha	Escreva uma data
+Ese campo no está agrupado	Esse campo não está agrupado
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Coloque o cursor num campo das linhas, das colunas ou dos filtros
+Solo se agrupan los campos que tienen únicamente fechas o números	Só se agrupam os campos que têm apenas datas ou números
+Vacío: el primero	Vazio: o primeiro
+Vacío: el último	Vazio: o último
+Horas	Horas
+Minutos	Minutos
+Segundos	Segundos
+Márgenes de las celdas…	Margens das células…
+Márgenes de las celdas	Margens das células
+Fecha fija o con otra forma…	Data fixa ou noutro formato…
+Que se actualice sola	Atualizar automaticamente
+Texto en horizontal	Texto na horizontal
+Texto girado hacia arriba	Texto rodado para cima
+Texto girado hacia abajo	Texto rodado para baixo
 Insertar páginas de un archivo…	Inserir páginas de um ficheiro…
 Insertar páginas de un archivo	Inserir páginas de um ficheiro
 Insertar páginas	Inserir páginas
@@ -3929,3 +3976,9 @@ valores guardados	valores guardados
 {} fórmulas	{} fórmulas
 «{}» ya no tiene la hoja «{}»	«{}» já não tem a folha «{}»
 Tamaño de la imagen (mm)	Tamanho da imagem (mm)
+Eje vertical	Eixo vertical
+Etiquetas de datos	Etiquetas de dados
+Todo el gráfico	Todo o gráfico
+Título del eje horizontal	Título do eixo horizontal
+Título del eje secundario	Título do eixo secundário
+Título del eje vertical	Título do eixo vertical

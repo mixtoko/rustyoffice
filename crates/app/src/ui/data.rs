@@ -19,6 +19,8 @@ pub(super) enum DataAction {
     DItem(Option<u16>),
     DBack,
     DOption(u8),
+    /// Puts a field in groups, or takes them away.
+    DGroups(bool),
     // Outline.
     Group(bool),
     Ungroup(bool),
@@ -85,6 +87,7 @@ impl App {
             DataAction::RemovePivot => self.remove_pivot(),
             DataAction::Collapse => self.toggle_pivot_item(),
             DataAction::DField(_) | DataAction::DBox(_) | DataAction::DRemove(..) | DataAction::DFunction(_) | DataAction::DItem(_) | DataAction::DBack | DataAction::DOption(_) => self.pivot_action(a),
+            DataAction::DGroups(on) => self.pivot_groups(on),
             DataAction::Group(f) => self.group(f, true),
             DataAction::Ungroup(f) => self.group(f, false),
             DataAction::Detail(show) => self.detail(show),
@@ -118,7 +121,7 @@ impl App {
         let in_pivot = self.pivot_here().is_some();
         v.push(op(if in_pivot { "Cambiar la tabla dinámica…" } else { "Tabla dinámica…" }, "", Action::Data(DataAction::Pivot)));
         if in_pivot {
-            v.extend([op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Quitar la tabla dinámica", "", Action::Data(DataAction::RemovePivot))]);
+            v.extend([op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), op("Quitar la tabla dinámica", "", Action::Data(DataAction::RemovePivot))]);
         }
         v.extend([
             rule(),
@@ -144,7 +147,7 @@ impl App {
         if self.pivot_here().is_none() {
             return vec![];
         }
-        vec![op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Cambiar la tabla dinámica…", "", Action::Data(DataAction::Pivot)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), rule()]
+        vec![op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Cambiar la tabla dinámica…", "", Action::Data(DataAction::Pivot)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Agrupar el campo…", "", Action::Data(DataAction::DGroups(true))), op("Desagrupar el campo", "", Action::Data(DataAction::DGroups(false))), rule()]
     }
     pub(super) fn close_data(&mut self) {
         self.data.panel = None;
@@ -263,6 +266,10 @@ impl App {
         };
         if own != here {
             self.data.panel = None;
+            return;
+        }
+        // A dialog opened from a panel is over it.
+        if self.dialog.is_some() {
             return;
         }
         match &self.data.panel {
