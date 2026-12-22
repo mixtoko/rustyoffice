@@ -943,7 +943,7 @@ impl Editor {
             t.children.retain(|h| !matches!(h, Child::E(f) if ids.contains(&f.id)));
             crate::animation::prune(&mut x.0.root, &removed);
             stroke::reconnect(&mut x.0);
-            Ok(())
+            e.forget_charts(i)
         })
     }
     /// To the front or to the back, in the order they are in.

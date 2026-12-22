@@ -471,11 +471,16 @@ impl Tree {
 }
 
 fn has_control(s: &str) -> bool {
-    s.bytes().any(|b| b < 0x20 && !matches!(b, b'\t' | b'\n' | b'\r'))
+    s.bytes().any(|b| b < 0x20 && !matches!(b, b'\t' | b'\n' | b'\r')) || s.contains(['\u{fffe}', '\u{ffff}'])
 }
 /// Text between two elements; comments and such come whole.
 fn good_text(s: &str) -> bool {
-    !has_control(s) && (s.starts_with('<') || !s.contains("]]>") && good_amps(s))
+    !has_control(s)
+        && match s.strip_prefix("<!--") {
+            Some(c) => !c.trim_end_matches("-->").contains("--"),
+            None if s.starts_with('<') => !s.starts_with("<?xml"),
+            None => !s.contains("]]>") && good_amps(s),
+        }
 }
 /// Each `&` starts something every program knows.
 fn good_amps(s: &str) -> bool {
@@ -541,7 +546,7 @@ mod tests {
         let good = |x: &str| Tree::read(x.as_bytes()).unwrap().is_well_formed();
         assert!(good(X));
         assert!(good("<a:b\n x = \"1\"\ty='\"' ñ:z_1.a-b=\"&#x41;&#10;\"><_c/>\u{9}</a:b>"));
-        for x in ["<a\"b\"/>", "<a b=\"2m name=\"x\" c=\"/>", "<a b=\"1\"c=\"2\"/>", "<a b=\"1\" b=\"2\"/>", "<a b/>", "<a b=1/>", "<a 1b=\"\"/>", "<a:b:c/>", "<a>\u{1}</a>", "<a b=\"\u{2}\"/>", "<a b=\"<\"/>", "<a><:b/></a>", "<a>]]></a>", "<a>&b;</a>", "<a>& </a>", "<a>&#1;</a>", "<a>&#x+41;</a>", "<a b=\"&\"/>", "<a xmlns:b=\"\"/>"] {
+        for x in ["<a\"b\"/>", "<a b=\"2m name=\"x\" c=\"/>", "<a b=\"1\"c=\"2\"/>", "<a b=\"1\" b=\"2\"/>", "<a b/>", "<a b=1/>", "<a 1b=\"\"/>", "<a:b:c/>", "<a>\u{1}</a>", "<a b=\"\u{2}\"/>", "<a b=\"<\"/>", "<a><:b/></a>", "<a>]]></a>", "<a><?xml version=\"1.0\"?></a>", "<a><!-- a -- b --></a>", "<a>\u{ffff}</a>", "<a>&b;</a>", "<a>& </a>", "<a>&#1;</a>", "<a>&#x+41;</a>", "<a b=\"&\"/>", "<a xmlns:b=\"\"/>"] {
             assert!(!good(x), "{x}");
         }
     }

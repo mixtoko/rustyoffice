@@ -137,6 +137,13 @@ fn a_chart_and_its_copy_deleted() {
     let back = e.bytes().unwrap();
     check("and back", &back);
     assert_eq!(charts(&back), (1, 1));
+    // Also one that was in the file.
+    let mut e = Editor::new(back).unwrap();
+    let id = e.draw(0, &mut f).unwrap().1.iter().map(|s| s.id).collect::<Vec<_>>().into_iter().find(|s| e.is_chart(0, *s)).unwrap();
+    e.delete_shapes(0, &[id]).unwrap();
+    let none = e.bytes().unwrap();
+    check("the one of the file deleted", &none);
+    assert_eq!(charts(&none), (0, 0));
 }
 
 /// A shape and a chart with their slide duplicated, and a master copied twice, saved by 0.4.4:
