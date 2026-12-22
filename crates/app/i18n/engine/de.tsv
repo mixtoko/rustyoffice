@@ -840,7 +840,8 @@ el PDF estaba dañado y se ha leído como se ha podido	das PDF war beschädigt u
 el PDF está dañado: {}	das PDF ist beschädigt: {}
 el PDF está protegido con contraseña	das PDF ist mit einem Kennwort geschützt
 el PDF usa algo que no se puede leer: {}	das PDF verwendet etwas, das nicht gelesen werden kann: {}
-las páginas del PDF de otro tamaño toman el de la primera	PDF-Seiten anderer Größe übernehmen die Größe der ersten
+las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	die Seiten des PDF sind unterschiedlich groß und wurden alle auf die größte Seitengröße gesetzt
+alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	mindestens eine PDF-Seite ist größer, als eine Zeichnung erlaubt, und passt nicht ganz hinein
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	einige Buchstaben des PDF werden mit einer installierten statt mit ihrer eigenen Schrift angezeigt
 algunos degradados y tramas del PDF se convierten en colores lisos	einige Verläufe und Muster des PDF werden zu einfarbigen Flächen
 algunos recortes del PDF son aproximados	einige Beschneidungen des PDF sind nur angenähert

@@ -623,3 +623,85 @@ fn a_cancelled_conversion_stops() {
     // The whole conversion takes far longer.
     assert!(s < 1.5, "{s:.2} s, cancelled at 0.1");
 }
+
+/// A PDF of pages with these attributes, each with a red square of 10 points whose lower right
+/// corner is at the point given, before turning the page.
+fn sized_pdf(pages: &[(&str, f64, f64)]) -> Vec<u8> {
+    let kids: String = (0..pages.len()).map(|i| format!("{} 0 R ", 3 + 2 * i)).collect();
+    let mut o = vec![b"<</Type/Catalog/Pages 2 0 R>>".to_vec(), format!("<</Type/Pages/Kids[{kids}]/Count {}>>", pages.len()).into_bytes()];
+    for (i, (more, x, y)) in pages.iter().enumerate() {
+        o.push(format!("<</Type/Page/Parent 2 0 R{more}/Contents {} 0 R>>", 4 + 2 * i).into_bytes());
+        o.push(stream("", format!("1 0 0 rg {} {y} 10 10 re f", x - 10.).as_bytes()));
+    }
+    assemble(&o, "/Root 1 0 R")
+}
+fn pages_of(pages: &[(&str, f64, f64)]) -> Converted {
+    to_odg(sized_pdf(pages), None, &Options::default()).unwrap()
+}
+/// Size of the drawing and place of the square of each page.
+fn placed(c: &Converted) -> (String, Vec<String>) {
+    let s = part(&c.odg, "styles.xml");
+    let size = s.split("fo:page-width=\"").nth(1).unwrap().split("/>").next().unwrap().replace("\" fo:page-height=\"", " ").replace('"', "");
+    let x = content_of(&c.odg);
+    let at = |s: &str, k: &str| s.split(&format!("svg:{k}=\"")).nth(1).unwrap().split('"').next().unwrap().to_string();
+    let squares = x.split("<draw:rect ").skip(1).map(|r| ["x", "y", "width", "height"].map(|k| at(r, k)).join(" ")).collect();
+    (size, squares)
+}
+const DIFFER: &str = "las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor";
+const OVERSIZE: &str = "alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera";
+
+#[test]
+fn pages_of_different_sizes_take_the_largest() {
+    // Portrait and landscape: the widest and the tallest, each page from its top left corner.
+    let c = pages_of(&[("/MediaBox[0 0 595 842]", 595., 0.), ("/MediaBox[0 0 842 595]", 842., 0.)]);
+    assert_eq!(placed(&c), ("842pt 842pt".into(), vec!["585pt 832pt 10pt 10pt".into(), "832pt 585pt 10pt 10pt".into()]));
+    assert_eq!(c.warnings, [DIFFER]);
+    let p = odf::slides::to_pptx(&c.odg).unwrap();
+    assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+
+    // The first page alone, shown before the rest, is already of the final size.
+    let doc = Document::open(sized_pdf(&[("/MediaBox[0 0 595 842]", 595., 0.), ("/MediaBox[0 0 842 595]", 842., 0.)]), None).unwrap();
+    assert_eq!(placed(&convert(&doc, 0..1, &Options::default())), ("842pt 842pt".into(), vec!["585pt 832pt 10pt 10pt".into()]));
+}
+
+#[test]
+fn a_rotated_page_counts_as_it_is_shown() {
+    // A quarter turn clockwise: the lower right corner goes to the lower left.
+    let turned = ("/MediaBox[0 0 595 842]/Rotate 90", 595., 0.);
+    let c = pages_of(&[("/MediaBox[0 0 595 842]", 595., 0.), turned]);
+    assert_eq!(placed(&c), ("842pt 842pt".into(), vec!["585pt 832pt 10pt 10pt".into(), "0pt 585pt 10pt 10pt".into()]));
+    assert_eq!(c.warnings, [DIFFER]);
+    // Turned, it is the same size as a landscape one: nothing to tell.
+    let c = pages_of(&[("/MediaBox[0 0 842 595]", 842., 0.), turned]);
+    assert_eq!(placed(&c).0, "842pt 595pt");
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+}
+
+#[test]
+fn an_absurd_page_does_not_enlarge_the_others() {
+    let a4 = ("/MediaBox[0 0 595 842]", 595., 0.);
+    for absurd in ["/MediaBox[0 0 900000 900000]", "/MediaBox[0 0 4033 10]", "/MediaBox[0 0 10 500000]/Rotate 270"] {
+        for pages in [[a4, (absurd, 10., 0.), a4], [(absurd, 10., 0.), a4, a4]] {
+            let c = pages_of(&pages);
+            let (size, squares) = placed(&c);
+            assert_eq!(size, "595pt 842pt", "{absurd}");
+            assert_eq!(squares.iter().filter(|s| *s == "585pt 832pt 10pt 10pt").count(), 2, "{squares:?}");
+            assert_eq!(c.warnings, [OVERSIZE], "{absurd}");
+        }
+    }
+    // Only absurd ones: as large as a drawing can be.
+    let c = pages_of(&[("/MediaBox[0 0 900000 800]", 10., 790.)]);
+    assert_eq!((placed(&c).0.as_str(), &c.warnings[..]), ("4032pt 800pt", &[OVERSIZE.to_string()][..]));
+    // The largest that fits counts.
+    assert_eq!(placed(&pages_of(&[a4, ("/MediaBox[0 0 4032 4032]", 10., 0.)])).0, "4032pt 4032pt");
+}
+
+#[test]
+fn a_difference_nobody_sees_is_not_told() {
+    // Under a millimetre: the largest too, without a word.
+    let c = pages_of(&[("/MediaBox[0 0 595 842]", 595., 0.), ("/MediaBox[0 0 597 841]", 597., 0.)]);
+    assert_eq!(placed(&c).0, "597pt 842pt");
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    let c = pages_of(&[("/MediaBox[0 0 595 842]", 595., 0.), ("/MediaBox[0 0 598 842]", 598., 0.)]);
+    assert_eq!(c.warnings, [DIFFER]);
+}
