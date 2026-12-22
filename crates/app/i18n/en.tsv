@@ -97,6 +97,7 @@ Se ha cancelado la conversión para volver a leer el archivo	The conversion was 
 Sin resultados	No results
 Sin vista propia	No built-in viewer
 Suelta para abrir	Drop to open
+Suelta para abrir, o una imagen para insertarla aquí	Drop to open, or a picture to insert it here
 Tema claro	Light Theme
 Tema oscuro	Dark Theme
 Toda la hoja	Entire sheet
@@ -3771,6 +3772,10 @@ Varias de esas celdas tienen datos	Several of those cells contain data
 Al combinarlas queda una sola celda.	Merging them leaves a single cell.
 Dejar solo el primero	Keep only the first
 Juntar los textos	Join the texts
+Guardar como CSV	Save as CSV
+Guardar como Excel…	Save as Excel…
+Guardar como ODS…	Save as ODS…
+Un CSV no guarda todo lo que tiene esta hoja	A CSV does not keep everything in this sheet
 Milímetros	Millimeters
 Puntos (pt)	Points (pt)
 Pegar con el diseño de aquí	Paste with This Design
@@ -3802,3 +3807,5 @@ En toda la tabla	In the whole table
 Las citas siguen como estaban: el estilo «{}» no se puede actualizar	The citations stay as they were: the style “{}” cannot be updated
 Debajo	Below
 Encima	Above
+Unidad de las cotas	Unit of Dimension Lines
+la escala son dos números enteros, como 1 : 100	the scale is two whole numbers, such as 1 : 100

@@ -1600,7 +1600,8 @@ impl Xlsx {
             t.push_str("/>");
             return;
         }
-        // Formula.
+        // Formula. One that cannot be written.
+        let mut lost = None;
         if let Some(fx) = &c.f {
             let r = if let Some(rest) = fx.strip_prefix('\u{0}') {
                 let mut p = rest.splitn(3, '\u{0}');
@@ -1629,7 +1630,10 @@ impl Xlsx {
                         t.push_str(&format!(" table:number-matrix-columns-spanned=\"{cs}\" table:number-matrix-rows-spanned=\"{fs}\""));
                     }
                 }
-                Err(m) => self.warning(&format!("Hay fórmulas que no se pueden guardar en ODS ({m}): se guarda su valor.")),
+                Err(m) => {
+                    self.warning(&format!("Hay fórmulas que no se pueden guardar en ODS ({m}): se guarda su valor."));
+                    lost = Some(fx.rsplit('\u{0}').next().unwrap_or(fx));
+                }
             }
         }
         // Value. Numbers go without `text:p`: it is optional and LibreOffice formats it again.
@@ -1711,6 +1715,10 @@ impl Xlsx {
                     }
                     t.push('"');
                     number = Some(v);
+                } else if let Some(fx) = lost.filter(|_| c.v.trim().is_empty()) {
+                    // It has no value either: what it says, as text.
+                    t.push_str(" office:value-type=\"string\"");
+                    text = Some(format!("={fx}").into());
                 }
             }
         }

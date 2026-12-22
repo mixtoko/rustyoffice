@@ -92,6 +92,7 @@ Se ha cancelado la conversión para volver a leer el archivo	Anulowano konwersj�
 Sin resultados	Brak wyników
 Sin vista propia	Brak własnego podglądu
 Suelta para abrir	Upuść, aby otworzyć
+Suelta para abrir, o una imagen para insertarla aquí	Upuść, aby otworzyć, lub obraz, aby wstawić go tutaj
 Tema claro	Jasny motyw
 Tema oscuro	Ciemny motyw
 Toda la hoja	Cały arkusz
@@ -3707,6 +3708,10 @@ Varias de esas celdas tienen datos	Kilka z tych komórek zawiera dane
 Al combinarlas queda una sola celda.	Po scaleniu zostaje jedna komórka.
 Dejar solo el primero	Zachowaj tylko pierwszą
 Juntar los textos	Połącz teksty
+Guardar como CSV	Zapisz jako CSV
+Guardar como Excel…	Zapisz jako Excel…
+Guardar como ODS…	Zapisz jako ODS…
+Un CSV no guarda todo lo que tiene esta hoja	Plik CSV nie zachowuje wszystkiego z tego arkusza
 Milímetros	Milimetry
 Puntos (pt)	Punkty (pt)
 Pegar con el diseño de aquí	Wklej z tutejszym projektem
@@ -3738,3 +3743,5 @@ En toda la tabla	W całej tabeli
 Las citas siguen como estaban: el estilo «{}» no se puede actualizar	Cytaty pozostają bez zmian: stylu „{}” nie można zaktualizować
 Debajo	Poniżej
 Encima	Powyżej
+Unidad de las cotas	Jednostka linii wymiarowych
+la escala son dos números enteros, como 1 : 100	skala to dwie liczby całkowite, na przykład 1 : 100

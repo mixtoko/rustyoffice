@@ -7,7 +7,11 @@ repository.workspace=true
 publish=false
 description="Bounded randomized fuzzer for the parsers of untrusted files (stable Rust, no cargo-fuzz)"
 
+[features]
+# The `typing` target: the whole app is compiled for it.
+typing=["dep:app"]
 [dependencies]
+app={path="../app",features=["typing"],optional=true}
 ooxml.workspace=true
 odf.workspace=true
 binary.workspace=true
@@ -17,6 +21,7 @@ document.workspace=true
 presentation.workspace=true
 layout.workspace=true
 render.workspace=true
+image={version="0.25",default-features=false}
 zip.workspace=true
 pdf_import.workspace=true
 signatures.workspace=true

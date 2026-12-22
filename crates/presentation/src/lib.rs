@@ -882,7 +882,7 @@ impl Slide<'_, '_> {
         }
         if let (Some(tr), true) = (stroke, measure::is_measure(s)) {
             let (a, b) = ((g.x + if g.fh { g.w } else { 0. }, g.y + if g.fv { g.h } else { 0. }), (g.x + if g.fh { 0. } else { g.w }, g.y + if g.fv { 0. } else { g.h }));
-            measure::decorate(a, b, tr.thickness, tr.color, self.m.fonts, &mut d.cmds);
+            measure::decorate(a, b, tr.thickness, tr.color, self.m.layers.scale, self.m.fonts, &mut d.cmds);
         }
         if let Some(target) = s.children.first().and_then(|n| n.child("cNvPr")).and_then(|c| c.child("hlinkClick")).and_then(|h| link::target(h, rels)) {
             d.links.push(PageLink { bbox, target });
@@ -890,7 +890,7 @@ impl Slide<'_, '_> {
         let real = s.child("txBody");
         let with_text = real.is_some_and(|t| t.all_items("p").any(|p| p.find("t").is_some_and(|t| !t.text.is_empty()) || p.child("fld").is_some() || p.find("m").is_some()));
         // When editing, every shape accepts text even if it has none.
-        let editable = self.m.edit && s.is("sp");
+        let editable = self.m.edit && (s.is("sp") || s.is("cxnSp") && !measure::is_measure(s));
         let fake = (editable && real.is_none()).then(|| Node::read(b"<txBody><bodyPr anchor='ctr'/><p><pPr algn='ctr'/></p></txBody>").unwrap_or_default());
         let mut recorded = None;
         let mut track = vec![];
@@ -1282,6 +1282,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     let mut l = Reader::new(q, &x, &rels);
     let document = (l.width, l.height);
     let mut m = Engine::with_cache(q, fonts, &mut l.cache, false);
+    m.layers = l.layers.clone();
     m.total = x.child("sldIdLst").map_or(0, |l| l.all_items("sldId").count());
     let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
     let ids: Vec<(String, (f32, f32))> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| Some((rels.get(s.rel("id")?)?.target.clone(), edit::page_size::of_sld_id(s).unwrap_or(document)))).take(5000).collect();

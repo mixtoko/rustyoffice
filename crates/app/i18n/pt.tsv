@@ -95,6 +95,7 @@ Se ha cancelado la conversión para volver a leer el archivo	A conversão foi ca
 Sin resultados	Sem resultados
 Sin vista propia	Sem visualizador próprio
 Suelta para abrir	Largue para abrir
+Suelta para abrir, o una imagen para insertarla aquí	Largue para abrir, ou uma imagem para a inserir aqui
 Tema claro	Tema claro
 Tema oscuro	Tema escuro
 Toda la hoja	Toda a folha
@@ -3771,6 +3772,10 @@ Varias de esas celdas tienen datos	Várias dessas células têm dados
 Al combinarlas queda una sola celda.	Ao uni-las fica uma única célula.
 Dejar solo el primero	Manter só o primeiro
 Juntar los textos	Juntar os textos
+Guardar como CSV	Guardar como CSV
+Guardar como Excel…	Guardar como Excel…
+Guardar como ODS…	Guardar como ODS…
+Un CSV no guarda todo lo que tiene esta hoja	Um CSV não guarda tudo o que esta folha tem
 Milímetros	Milímetros
 Puntos (pt)	Pontos (pt)
 Pegar con el diseño de aquí	Colar com o design daqui
@@ -3802,3 +3807,5 @@ En toda la tabla	Em toda a tabela
 Las citas siguen como estaban: el estilo «{}» no se puede actualizar	As citações ficam como estavam: o estilo «{}» não pode ser atualizado
 Debajo	Abaixo
 Encima	Acima
+Unidad de las cotas	Unidade das cotas
+la escala son dos números enteros, como 1 : 100	a escala são dois números inteiros, como 1 : 100

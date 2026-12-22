@@ -167,7 +167,7 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     meta += "</office:meta></office:document-meta>";
     w.start_file("meta.xml", op).map_err(bad)?;
     w.write_all(meta.as_bytes()).map_err(|e| e.to_string())?;
-    if let Some(s) = super::guides::settings(HEADER, &p.guides) {
+    if let Some(s) = super::guides::settings(HEADER, &p.guides, p.scale) {
         w.start_file("settings.xml", op).map_err(bad)?;
         w.write_all(s.as_bytes()).map_err(|e| e.to_string())?;
         manifest += "<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/>";
@@ -1026,10 +1026,15 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             if f.fill.is_none() {
                 g += " draw:fill=\"none\"";
             }
+            if let Some(t) = f.text.as_ref().filter(|t| t.margins.is_some() || t.wrap.is_some()) {
+                g += &body_attrs(t, false);
+            }
             let length = super::extras::get(&f.extras, "measure").is_some();
             let letters = if length {
-                // As it is drawn here: small letters, centimetres with two decimals.
-                g += " draw:unit=\"cm\" draw:show-unit=\"true\" draw:decimal-places=\"2\"";
+                // As it is drawn here: small letters, two decimals.
+                g += " draw:unit=\"";
+                g += ctx.p.scale.unit.odf();
+                g += "\" draw:show-unit=\"true\" draw:decimal-places=\"2\"";
                 "<style:text-properties fo:font-size=\"10pt\" style:font-size-asian=\"10pt\" style:font-size-complex=\"10pt\"/>"
             } else {
                 ""
@@ -1047,6 +1052,10 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 _ => ("draw:connector", " draw:type=\"standard\""),
             };
             let mut refs = super::connectors::skew(f).filter(|_| tag == "draw:connector").map_or(String::new(), |k| format!(" draw:line-skew=\"{}\"", cm(k)));
+            // Which sides were chosen by hand: ODF always says the side.
+            if let Some(v) = super::extras::get(&f.extras, "sides").filter(|_| f.link.is_some() && tag == "draw:connector") {
+                let _ = write!(refs, " ro:sides=\"{}\"", xml_escape(v));
+            }
             if let Some(e) = &f.link {
                 for (k, l) in [("start", e.begin), ("end", e.end)] {
                     if let Some((id, idx)) = l.filter(|x| ctx.alive.contains(&x.0)) {
@@ -1062,8 +1071,8 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 Some(t) if !length => paragraphs(o, &t.paragraphs, ctx, false, &[]),
                 // The length goes in fields: LibreOffice shows nothing without them.
                 _ if length => {
-                    let v = (x2 - x1).hypot(y2 - y1) / 360_000.;
-                    let _ = write!(o, "<text:p><text:measure text:kind=\"value\">{v:.2}</text:measure><text:measure text:kind=\"unit\">cm</text:measure></text:p>");
+                    let v = ctx.p.scale.value(((x2 - x1).hypot(y2 - y1) / 12_700.) as f32);
+                    let _ = write!(o, "<text:p><text:measure text:kind=\"value\">{v:.2}</text:measure><text:measure text:kind=\"unit\">{}</text:measure></text:p>", ctx.p.scale.unit.name());
                 }
                 _ => o.push_str("<text:p/>"),
             }

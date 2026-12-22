@@ -174,8 +174,8 @@ impl SlidesView {
         }
         // Sample text of empty placeholders, except where text is being typed.
         let type_text = self.text.as_ref().map(|t| t.shape);
-        for fv in self.shapes() {
-            if !fv.track.is_empty() && Some(fv.id) != type_text {
+        for (k, fv) in self.shapes().iter().enumerate() {
+            if !fv.track.is_empty() && Some(fv.id) != type_text && !covered(&self.shapes()[k..]) {
                 let dd = if self.sel.contains(&fv.id) { d } else { (0., 0.) };
                 painter.paint(l, &fv.track, ke, x0 + dd.0 * ke, y0 + dd.1 * ke);
             }
@@ -214,6 +214,9 @@ impl SlidesView {
                     o.push(Command::Rect { x: px - 4., y: py - 4., w: 8., h: 8., color: t.accent });
                     o.push(Command::Rect { x: px - 3., y: py - 3., w: 6., h: 6., color: 0xFFFFFF });
                 }
+                continue;
+            }
+            if fv.line {
                 continue;
             }
             let [x, y, w, h] = fv.bbox;
@@ -482,24 +485,34 @@ impl App {
             L("Presentación".into(), 108., p(Op::Extra(super::OpX::MenuShow))),
             L(trf!("Ver {}%", (v.zoom() * 100.).round()), 86., p(Op::ViewMenu)),
         ]);
-        let v = b;
-        // The menus at the end that do not fit go into a "»" menu.
-        let end = v.len() - super::master::TAIL_MENUS.len();
-        let widths: Vec<f32> = v[end..].iter().map(|b| if let L(_, w, _) = b { *w + 2. } else { 0. }).collect();
-        let mut x = 6.;
-        for (k, b) in v.into_iter().enumerate() {
-            if k >= end {
-                let remaining: f32 = widths[k - end..].iter().sum();
-                if x + remaining > aw - 6. && x + widths[k - end] + 34. > aw - 6. {
-                    let a = p(Op::Master(super::OpP::Extra((widths.len() - (k - end)) as u8)));
-                    let c = self.checkbox(o, x, 30., false, a, t);
-                    self.label(o, "»", c[0] + 15., m, 16., t.text, true);
-                    break;
+        for b in &mut b {
+            if let L(s, w, a) = b {
+                if !bar::is_document_cmd(Some(*a)) {
+                    *w = w.max(self.width(s, SIZE, false) + 26.);
                 }
             }
-            if x > aw - 30. {
-                break;
-            }
+        }
+        let v = b;
+        let widths: Vec<f32> = v
+            .iter()
+            .map(|b| match b {
+                I(..) => 29.,
+                T(s, _, a) => (self.width(super::super::bar::format_letter(s, *a), SIZE, false) + 14.).max(26.) + 1.,
+                L(_, w, _) => w + 2.,
+                Separator => 7.,
+            })
+            .collect();
+        let what: Vec<Option<(Action, bool)>> = v
+            .iter()
+            .map(|b| match b {
+                I(_, on, a) | T(_, on, a) => Some((*a, *on)),
+                L(_, _, a) => Some((*a, false)),
+                Separator => None,
+            })
+            .collect();
+        let out = self.fit_bar(&widths, &what, aw, |a| a == p(Op::InsertMenu));
+        let mut x = 6.;
+        for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
             let (c, a) = match b {
                 Separator => {
                     o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: height - 16., color: t.line });
@@ -552,5 +565,29 @@ impl App {
                 }
             }
         }
+        self.more_buttons(o, x, m, t);
+    }
+}
+
+/// Whether the first shape has another in front over its middle, a picture put on an empty
+/// placeholder for example: its prompt would be read through it.
+fn covered(v: &[ShapeView]) -> bool {
+    let Some((f, rest)) = v.split_first() else { return false };
+    let [x, y, w, h] = f.bbox;
+    let (cx, cy) = (x + w / 2., y + h / 2.);
+    rest.iter().any(|g| !g.line && g.track.is_empty() && cx > g.bbox[0] && cx < g.bbox[0] + g.bbox[2] && cy > g.bbox[1] && cy < g.bbox[1] + g.bbox[3])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn prompts_do_not_show_through_what_covers_them() {
+        let f = |bbox, line| ShapeView { bbox, line, ..Default::default() };
+        let hole = f([0., 0., 100., 100.], false);
+        assert!(covered(&[hole.clone(), f([20., 20., 60., 60.], false)]));
+        assert!(!covered(&[hole.clone(), f([60., 60., 60., 60.], false)]));
+        assert!(!covered(&[hole.clone(), f([0., 0., 100., 100.], true)]));
+        assert!(!covered(&[hole]));
     }
 }

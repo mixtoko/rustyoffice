@@ -92,6 +92,7 @@ Se ha cancelado la conversión para volver a leer el archivo	Bihurketa bertan be
 Sin resultados	Emaitzarik ez
 Sin vista propia	Ikuspegi propiorik ez
 Suelta para abrir	Jaregin irekitzeko
+Suelta para abrir, o una imagen para insertarla aquí	Jaregin irekitzeko, edo irudi bat hemen txertatzeko
 Tema claro	Gai argia
 Tema oscuro	Gai iluna
 Toda la hoja	Orri osoa
@@ -1449,7 +1450,7 @@ no hay documento	ez dago dokumenturik
 Categoría	Kategoria
 Buscar por nombre o código (U+20AC)	Bilatu izenaren edo kodearen arabera (U+20AC)
 Flechas para elegir, Intro inserta y Esc cierra.	Geziak aukeratzeko, Sartu txertatzeko eta Esc ixteko.
-Los primeros son los últimos usados. Intro inserta; Esc cierra.	Lehenak azkena erabilitakoak dira. Sartu teklak txertatu egiten du; Esc teklak itxi.
+Los primeros son los últimos usados. Intro inserta; Esc cierra.	Lehenak azken erabiliak dira. Sartu: txertatu; Esc: itxi.
 Para insertar un carácter, escribe dentro de un cuadro de texto o una forma	Karaktere bat txertatzeko, idatzi testu-koadro edo forma baten barruan
 Alto contraste	Kontraste handia
 Exportar diapositiva como SVG…	Esportatu diapositiba SVG gisa…
@@ -3707,6 +3708,10 @@ Varias de esas celdas tienen datos	Gelaxka horietako batek baino gehiagok datuak
 Al combinarlas queda una sola celda.	Konbinatzean gelaxka bakarra geratzen da.
 Dejar solo el primero	Utzi lehena bakarrik
 Juntar los textos	Elkartu testuak
+Guardar como CSV	Gorde CSV gisa
+Guardar como Excel…	Gorde Excel gisa…
+Guardar como ODS…	Gorde ODS gisa…
+Un CSV no guarda todo lo que tiene esta hoja	CSV batek ez du orri honetako guztia gordetzen
 Milímetros	Milimetroak
 Puntos (pt)	Puntuak (pt)
 Pegar con el diseño de aquí	Itsatsi hemengo diseinuarekin
@@ -3738,3 +3743,5 @@ En toda la tabla	Taula osoan
 Las citas siguen como estaban: el estilo «{}» no se puede actualizar	Aipamenak zeuden bezala geratzen dira: «{}» estiloa ezin da eguneratu
 Debajo	Azpian
 Encima	Gainean
+Unidad de las cotas	Kota-lerroen unitatea
+la escala son dos números enteros, como 1 : 100	eskala bi zenbaki oso dira, 1 : 100 adibidez

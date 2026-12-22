@@ -674,6 +674,36 @@ fn worker(em: EventSender, current_job: Arc<AtomicU64>) -> Option<Sender<Request
     Some(tx)
 }
 
+/// What a row is called.
+fn tag(d: &Dialog, f: Row) -> &'static str {
+    match f {
+        Row::Printer => "Impresora",
+        Row::Copies => "Copias",
+        Row::What => "Imprimir",
+        Row::Content => "Contenido",
+        Row::Pages if d.class == Class::Slides && !d.drawing => "Diapositivas",
+        Row::Pages => "Páginas",
+        Row::Sides => "Caras",
+        Row::Orientation => "Orientación",
+        Row::Paper => "Papel",
+        Row::Fit => "Escala",
+        Row::Tray => "Bandeja",
+        Row::PerSheet => "Por hoja",
+        Row::Images => "Imágenes",
+        Row::Resolution => "Resolución",
+        Row::Subset => "Incluir",
+        Row::Comments => "Comentarios",
+        Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::MayModify | Row::MayAnnotate | Row::MayCopy => "",
+        Row::OpenKey => "Clave para abrir",
+        Row::OwnerKey => "Clave de permisos",
+        Row::OpenAgain | Row::OwnerAgain => "Repetir",
+        Row::MayPrint => "Imprimir",
+        Row::Keywords => "Palabras clave",
+        Row::Title => "Título",
+        Row::Author => "Autor",
+        Row::Subject => "Asunto",
+    }
+}
 impl App {
     pub(super) fn open_print(&mut self, mode: Mode) {
         let Some(p) = self.tabs.get_mut(self.current) else { return };
@@ -1340,6 +1370,8 @@ impl App {
         let name = if preview { "Imprimir" } else { "Exportar como PDF" };
         self.label(o, name, x + 16., y + 22., 17., t.text, false);
         let face = self.fonts.find("Carlito", false, false);
+        let rows: Vec<Row> = d.panes.iter().flat_map(|p| p.1.iter().copied()).collect();
+        let label_w = rows.into_iter().map(|f| self.width(tag(&d, f), SIZE, false) + 18.).fold(LABEL_W, f32::max).min(200.);
         let left = if preview { LEFT_W.min(width) } else { width };
         if tabs > 0. {
             let mut xx = x + 16.;
@@ -1368,41 +1400,15 @@ impl App {
                 o.push(Command::Rect { x: x + 6., y: fy, w: left - 12., h: ROW_H - 2., color: t.over });
                 o.push(Command::Rect { x: x + 6., y: fy, w: 3., h: ROW_H - 2., color: t.accent });
             }
-            let tag = match f {
-                Row::Printer => "Impresora",
-                Row::Copies => "Copias",
-                Row::What => "Imprimir",
-                Row::Content => "Contenido",
-                Row::Pages if d.class == Class::Slides && !d.drawing => "Diapositivas",
-                Row::Pages => "Páginas",
-                Row::Sides => "Caras",
-                Row::Orientation => "Orientación",
-                Row::Paper => "Papel",
-                Row::Fit => "Escala",
-                Row::Tray => "Bandeja",
-                Row::PerSheet => "Por hoja",
-                Row::Images => "Imágenes",
-                Row::Resolution => "Resolución",
-                Row::Subset => "Incluir",
-                Row::Comments => "Comentarios",
-                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::MayModify | Row::MayAnnotate | Row::MayCopy => "",
-                Row::OpenKey => "Clave para abrir",
-                Row::OwnerKey => "Clave de permisos",
-                Row::OpenAgain | Row::OwnerAgain => "Repetir",
-                Row::MayPrint => "Imprimir",
-                Row::Keywords => "Palabras clave",
-                Row::Title => "Título",
-                Row::Author => "Autor",
-                Row::Subject => "Asunto",
-            };
+            let tag = tag(&d, f);
             self.label(o, tag, x + 16., fy + ROW_H / 2. - 1., SIZE, t.text, false);
-            let ox = x + LABEL_W + 8.;
+            let ox = x + label_w + 8.;
             let oy = fy + 3.;
             let row = i as u8;
             self.areas.push(([x + 6., fy, left - 12., ROW_H - 2.], Action::PrintDialog(Press::Choice(row, u8::MAX))));
             if let Some((v, sel)) = d.options(f).filter(|_| Dialog::drops(f)) {
                 let s = v.get(sel).cloned().unwrap_or_default();
-                let c = [ox, oy, (left - LABEL_W - 32.).min(300.), 24.];
+                let c = [ox, oy, (left - label_w - 32.).min(300.), 24.];
                 let over = inside(c, self.mouse.0, self.mouse.1);
                 o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if over { t.over } else { t.field } });
                 o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
@@ -1438,7 +1444,7 @@ impl App {
                 Row::Printer => {
                     let (s, state) = match &d.printers {
                         None => ("Buscando impresoras…".to_string(), None),
-                        Some(i) if i.list.is_empty() => (i.failure.clone().map_or("No hay ninguna impresora".to_string(), |e| trf!("Sin impresoras: {}", e)), None),
+                        Some(i) if i.list.is_empty() => (i.failure.clone().map_or("No hay ninguna impresora".to_string(), |e| trf!("Sin impresoras: {}", crate::lang::message(&e))), None),
                         Some(i) => {
                             let p = &i.list[d.printer.min(i.list.len() - 1)];
                             let default_mark = if i.default.as_ref() == Some(&p.name) { crate::lang::tr(" (predeterminada)") } else { "" };
@@ -1450,7 +1456,7 @@ impl App {
                     if any {
                         xx += self.pill(o, "‹", xx, oy, false, false, Action::PrintDialog(Press::Step(row, -1)), t) + 4.;
                     }
-                    let w = self.width(&s, SIZE, false).min(left - LABEL_W - 120.);
+                    let w = self.width(&s, SIZE, false).min(left - label_w - 120.);
                     self.clipped(o, &s, xx + 4., oy + 12., w + 2., SIZE, t.text);
                     xx += w + 12.;
                     if any {
@@ -1494,7 +1500,7 @@ impl App {
                 }
                 Row::Title | Row::Author | Row::Subject | Row::Keywords | Row::OpenKey | Row::OpenAgain | Row::OwnerKey | Row::OwnerAgain => {
                     let k = Dialog::field_of(f).unwrap_or(1);
-                    let c = [ox, oy, left - LABEL_W - 32., 24.];
+                    let c = [ox, oy, left - label_w - 32., 24.];
                     o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
                     o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
                     let field = d.field(k).cloned().unwrap_or_default();
@@ -1528,10 +1534,14 @@ impl App {
             _ => None,
         };
         if let Some((s, error)) = warning {
+            let lines = self.lines(crate::lang::tr(&s), left - 36., 13., 2);
+            let more = (lines.len() - 1) as f32 * 15.;
             if error {
-                o.push(Command::Rect { x: x + 12., y: yb - 28., w: left - 24., h: 22., color: t.warning });
+                o.push(Command::Rect { x: x + 12., y: yb - 28. - more, w: left - 24., h: 22. + more, color: t.warning });
             }
-            self.clipped(o, &s, x + 18., yb - 17., left - 36., 13., t.text);
+            for (i, l) in lines.iter().enumerate() {
+                self.raw_clipped(o, l, x + 18., yb - 17. - more + i as f32 * 15., left - 36., 13., t.text);
+            }
         }
         let primary = match d.mode {
             Mode::Pdf => "Exportar…",
@@ -1558,17 +1568,17 @@ impl App {
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.workspace });
         let n = d.paper_sheets();
         let title = match (&d.plan, d.font.is_some()) {
-            (_, false) => "Preparando la vista previa…".to_string(),
-            (None, _) => "Nada que imprimir".to_string(),
+            (_, false) => crate::lang::tr("Preparando la vista previa…").to_string(),
+            (None, _) => crate::lang::tr("Nada que imprimir").to_string(),
             (Some(p), _) => match p.sheets.papers(n) {
-                1 if n == 1 => "1 hoja de papel".to_string(),
+                1 if n == 1 => crate::lang::tr("1 hoja de papel").to_string(),
                 h if h == n => trf!("{} hojas de papel", n),
-                1 => "1 hoja de papel, por las dos caras".to_string(),
+                1 => crate::lang::tr("1 hoja de papel, por las dos caras").to_string(),
                 h => trf!("{} hojas de papel, por las dos caras", h),
             },
         };
         let copies = if d.copies > 1 { trf!(" × {} copias", d.copies) } else { String::new() };
-        self.label(o, &format!("{title}{copies}"), c[0] + 10., c[1] + 14., 13., t.muted, false);
+        self.raw_clipped(o, &format!("{title}{copies}"), c[0] + 10., c[1] + 14., c[2] - 14., 13., t.muted);
         let Some(plan) = d.plan.clone() else { return };
         let (hw, hh) = plan.sheets.size();
         let k = (SIDE / hw).min(SIDE / hh);

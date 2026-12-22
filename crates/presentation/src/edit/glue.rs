@@ -25,18 +25,27 @@ pub(crate) fn points(s: &str) -> Vec<(f32, f32)> {
     s.split(';').take(MAX_GLUE).filter_map(|p| p.split_once(',')).filter_map(|(x, y)| Some((x.parse::<f32>().ok()?, y.parse::<f32>().ok()?))).filter(|p| (0. ..=1.).contains(&p.0) && (0. ..=1.).contains(&p.1)).collect()
 }
 /// An attribute of our extension of a shape.
-fn attr(s: &Elem, k: &str) -> Option<String> {
+pub(super) fn attr(s: &Elem, k: &str) -> Option<String> {
     let nv = s.elems().find(|e| e.local().starts_with("nv"))?;
     nv.child("nvPr")?.child("extLst")?.elems().find(|e| e.is("ext") && e.attr("uri").as_deref() == Some(page::ODF_URI))?.child("odf")?.attr(k)
 }
 pub(super) fn glue_of(s: &Elem) -> Vec<(f32, f32)> {
     attr(s, "glue").map_or(vec![], |g| points(&g))
 }
-/// Which own point (from 1, or 0) each end of a connector uses.
+/// Added to the side of a connection that was chosen by hand: it is kept when the shapes move,
+/// instead of taking the side that faces the other end. Past every `glue_site`.
+pub const FIXED: u8 = 160;
+
+/// Which own point (from 1, or 0) each end of a connector uses; `FIXED / 4` for a side chosen by
+/// hand (`sides`, a 1 for each end).
 pub(super) fn joins_attr(s: &Elem) -> [u8; 2] {
-    let Some(v) = attr(s, "joins") else { return [0; 2] };
-    let mut k = v.split(',').map(|n| n.parse::<u8>().ok().filter(|n| *n as usize <= MAX_GLUE).unwrap_or(0));
-    [k.next().unwrap_or(0), k.next().unwrap_or(0)]
+    let two = |k: &str, f: &dyn Fn(&str) -> u8| attr(s, k).map_or([0; 2], |v| {
+        let mut k = v.split(',').map(f);
+        [k.next().unwrap_or(0), k.next().unwrap_or(0)]
+    });
+    let own = two("joins", &|n| n.parse::<u8>().ok().filter(|n| *n as usize <= MAX_GLUE).unwrap_or(0));
+    let sides = two("sides", &|n| if n == "1" { FIXED / 4 } else { 0 });
+    [0, 1].map(|k| if own[k] == 0 { sides[k] } else { own[k] })
 }
 /// Writes the own points used in a connector, or takes the note away.
 pub(super) fn set_joins(a: &mut Tree, s: &mut Elem, own: [u8; 2], pp: &str) {
@@ -44,11 +53,21 @@ pub(super) fn set_joins(a: &mut Tree, s: &mut Elem, own: [u8; 2], pp: &str) {
         return;
     }
     let Some(e) = page::odf_ext_mut(a, s, pp) else { return };
-    if own == [0; 2] {
-        e.remove_attr("joins");
-    } else {
-        e.set_attr("joins", &own.map(|k| if k == 0 { String::new() } else { k.to_string() }).join(","));
+    for (k, v) in joins_values(own) {
+        match v {
+            Some(v) => e.set_attr(k, &v),
+            None => e.remove_attr(k),
+        }
     }
+}
+fn joins_values(own: [u8; 2]) -> [(&'static str, Option<String>); 2] {
+    let text = |v: [String; 2]| Some(v.join(",")).filter(|s| s != ",");
+    let one = |k: u8, fixed: bool| if k == 0 || (k == FIXED / 4) != fixed { String::new() } else if fixed { "1".into() } else { k.to_string() };
+    [("joins", text(own.map(|k| one(k, false)))), ("sides", text(own.map(|k| one(k, true))))]
+}
+/// The same as attributes of a new connector.
+pub(super) fn joins_text(own: [u8; 2]) -> String {
+    joins_values(own).into_iter().filter_map(|(k, v)| Some(format!(" {k}=\"{}\"", v?))).collect()
 }
 /// The side a point is nearest to: 0 top, 1 left, 2 bottom, 3 right.
 fn side(p: (f32, f32)) -> u8 {

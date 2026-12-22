@@ -75,6 +75,7 @@ impl App {
             props: None,
             password: None,
             modify: Default::default(),
+            csv_told: vec![],
         });
         self.choose(self.tabs.len() - 1);
     }
@@ -109,15 +110,65 @@ impl App {
         if crate::formats::read_only(&p.path) {
             return self.save_as();
         }
-        if !p.is_modified() {
+        if !p.is_modified() && !self.damaged() {
             self.notify("No hay cambios que guardar");
             return self.after();
         }
-        let path = p.path.clone();
+        let path = self.tabs.get(self.current)?.path.clone();
         if self.changed_outside(Action::Overwrite, Action::SaveAs) {
             return None;
         }
+        if self.ask_csv() {
+            return None;
+        }
         self.write_to(path)
+    }
+    /// What the CSV of the current tab would lose, if it is saved as one.
+    fn csv_losses(&self) -> Vec<&'static str> {
+        let Some(p) = self.tabs.get(self.current).filter(|p| class(&p.path) == Class::Csv) else { return vec![] };
+        match (&p.view, &p.editor) {
+            (View::Sheet(v), Some(e)) => e.csv_losses(&v.workbook),
+            _ => vec![],
+        }
+    }
+    /// Before saving a CSV that does not keep everything the sheet has: says so, once, and offers
+    /// a workbook. `true`: asked, nothing to do yet.
+    fn ask_csv(&mut self) -> bool {
+        let lost = self.csv_losses();
+        let Some(p) = self.tabs.get(self.current).filter(|p| lost.iter().any(|x| !p.csv_told.contains(x))) else { return false };
+        self.prompt = Some(Prompt {
+            de: Some(p.id),
+            text: "Un CSV no guarda todo lo que tiene esta hoja".into(),
+            detail: lost.iter().map(|t| crate::lang::tr(t)).collect::<Vec<_>>().join("\n"),
+            buttons: vec![("Guardar como Excel…", Action::SaveSheetAs("xlsx")), ("Guardar como ODS…", Action::SaveSheetAs("ods")), ("Guardar como CSV", Action::KeepCsv), ("Cancelar", Action::Cancelled)],
+        });
+        true
+    }
+    pub(super) fn keep_csv(&mut self) -> Option<WindowCommand> {
+        let lost = self.csv_losses();
+        let p = self.tabs.get_mut(self.current)?;
+        p.csv_told.extend(lost);
+        let path = p.path.clone();
+        self.write_to(path)
+    }
+    /// Asks where to save the sheet as a workbook, and goes on with what was being done.
+    pub(super) fn save_sheet_as(&mut self, ext: &str) -> Option<WindowCommand> {
+        let following = self.following;
+        let mut r = self.save_as();
+        self.following = following;
+        if let Some(WindowCommand::SaveAs { name, .. }) = &mut r {
+            *name = Path::new(&*name).with_extension(ext).to_string_lossy().into_owned();
+        }
+        r
+    }
+    /// A DOCX that other programs do not open, written so by an earlier version: saving it mends it.
+    fn damaged(&mut self) -> bool {
+        let docx = |p: &Path| p.extension().is_some_and(|e| ["docx", "docm", "dotx", "dotm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+        // One that asks for a password to be changed is not written over without it.
+        if !self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Word(_)) && !p.is_loading && !p.modify.locked && docx(&p.path)) || !self.load_editing() {
+            return false;
+        }
+        if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) { v.mend() } else { false }
     }
     /// Before writing over the file of the current tab: if it is not the one that was read, asks,
     /// and the answers go on with what was being done. `true`: asked, nothing to do yet.
@@ -247,7 +298,7 @@ impl App {
                             e.set_csv(std::fs::read(&p.path).unwrap_or_default(), own_tabs);
                         }
                         let b = e.csv_bytes(&v.workbook).ok_or("no hay nada que guardar")?;
-                        lost = e.csv_losses(&v.workbook).iter().map(|t| crate::lang::tr(t).to_string()).collect();
+                        lost = e.csv_losses(&v.workbook).iter().filter(|t| !p.csv_told.contains(t)).map(|t| crate::lang::tr(t).to_string()).collect();
                         ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
                         return Ok(true);
                     }
@@ -417,6 +468,9 @@ impl App {
         }
     }
     pub(super) fn overwrite(&mut self) -> Option<WindowCommand> {
+        if self.ask_csv() {
+            return None;
+        }
         let r = self.tabs.get(self.current)?.path.clone();
         self.write_to(r)
     }

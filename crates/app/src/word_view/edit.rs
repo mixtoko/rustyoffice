@@ -150,6 +150,10 @@ impl WordView {
             e.ed.unsaved()
         }
     }
+    /// Whether the document had to be mended to be valid, and so has to be written.
+    pub fn mend(&mut self) -> bool {
+        self.editing.as_mut().is_some_and(|e| e.ed.mend())
+    }
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
         self.editing.as_mut().ok_or("sin cambios")?.ed.bytes()
     }

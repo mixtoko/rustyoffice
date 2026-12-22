@@ -60,6 +60,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     (l.p.width, l.p.height) = (size("cx", 12_192_000), size("cy", 6_858_000));
     l.default = pres.node.child("defaultTextStyle").cloned();
     l.p.layers = super::extras::read_layers(&pres.node);
+    l.p.scale = super::extras::read_scale(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
     l.p.fonts = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
@@ -598,6 +599,15 @@ impl<'z, 'b> Reader<'z, 'b> {
             let side = |k: &str| c.and_then(|c| c.child(k)).and_then(|e| Some((e.num::<u32>("id")?, e.num::<u32>("idx").unwrap_or(0))));
             let e = Link { begin: side("stCxn"), end: side("endCxn") };
             if e.begin.is_some() || e.end.is_some() {
+                f.link = Some(e);
+            }
+        }
+        // A connector with a label is a shape that says it there.
+        if let Some(k) = f.extras.iter().position(|e| e.0 == "ends") {
+            let v = f.extras.remove(k).1;
+            let mut v = v.split(',').map(|e| e.split_once(':').and_then(|(id, k)| Some((id.parse().ok()?, k.parse::<u32>().ok()? % 4))));
+            let e = Link { begin: v.next().flatten(), end: v.next().flatten() };
+            if s.is("sp") && (e.begin.is_some() || e.end.is_some()) {
                 f.link = Some(e);
             }
         }

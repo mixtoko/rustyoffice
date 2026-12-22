@@ -192,10 +192,11 @@ impl App {
         let w = self.width(&r, 13., false);
         self.label(o, &r, x + WIDTH - 12. - w, y + 18., 13., t.muted, false);
         let mut yy = y + 38.;
+        let lw = ["Agrupar por", "Función"].iter().map(|s| self.width(s, SIZE, false)).fold(74., f32::max) + 36.;
         // Two choosers: the column that groups and the function.
         for (k, (rot, value, a)) in [("Agrupar por", names[by].clone(), DataAction::SBy), ("Función", FUNCTIONS[function].1.trim_end_matches('.').to_string(), DataAction::SFunction)].into_iter().enumerate() {
             self.label(o, rot, x + 12., yy + 12., SIZE, t.muted, false);
-            let c = [x + 110., yy, WIDTH - 122., 24.];
+            let c = [x + lw, yy, WIDTH - 12. - lw, 24.];
             let over = inside(c, self.mouse.0, self.mouse.1);
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if over { t.over } else { t.field } });
             o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));

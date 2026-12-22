@@ -2,7 +2,7 @@
 use super::comments::put_at;
 use super::*;
 
-const R_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+pub(super) const R_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
 /// Fields that can be inserted.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -68,9 +68,9 @@ impl Editor {
         }
         pos
     }
-    /// New external relationship of the document.
-    fn relationship(&mut self, target: &str) -> R<String> {
-        let r = ooxml::parts::rels_path(&self.part);
+    /// New external relationship of a part.
+    fn relationship(&mut self, part: &str, target: &str) -> R<String> {
+        let r = ooxml::parts::rels_path(part);
         if !self.q.exists(&r) {
             self.q.set(&r, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
         }
@@ -93,20 +93,23 @@ impl Editor {
         }
         Ok(id)
     }
-    fn link_elem(&mut self, target: &str) -> R<Elem> {
+    fn link_elem(&mut self, part: &str, target: &str) -> R<Elem> {
         let pre = self.pre.clone();
         let mut h = self.e("hyperlink", &[]);
         if let Some(m) = target.strip_prefix('#') {
             h.set_attr(&format!("{pre}:anchor"), m);
         } else {
-            let id = self.relationship(target)?;
+            let id = self.relationship(part, target)?;
+            if part != self.part {
+                h.set_attr("xmlns:r", R_NS);
+            }
             h.set_attr("r:id", &id);
         }
         h.set_attr(&format!("{pre}:history"), "1");
         Ok(h)
     }
     pub(super) fn link_elem_pub(&mut self, target: &str) -> R<Elem> {
-        self.link_elem(target)
+        self.link_elem(&self.part.clone(), target)
     }
     /// Hyperlink on the selection; with nothing selected, changes the one at the cursor or types `text` linked.
     pub fn set_link(&mut self, sel: Selection, target: &str, text: &str) -> R<Selection> {
@@ -115,7 +118,7 @@ impl Editor {
         if a.p != b.p {
             return Err("el enlace tiene que estar dentro de un párrafo".into());
         }
-        let mut h = self.link_elem(&d)?;
+        let mut h = self.link_elem(&self.part_at(a.p), &d)?;
         self.step(sel, false, |e| {
             let (pp, k, mut x) = e.place(a.p)?;
             let f = e.fonts(a.p);

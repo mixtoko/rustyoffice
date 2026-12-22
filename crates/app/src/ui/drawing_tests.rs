@@ -467,3 +467,59 @@ fn the_label_of_a_vertical_connector_is_level() {
 
 #[path = "impress/draw_tools_tests.rs"]
 mod tools;
+
+/// A text box with `s` written in it, in small capitals or not.
+fn written(s: &str, capitals: bool) -> (Bench, u32) {
+    let mut b = drawing();
+    let id = draw_stroke(&mut b, 8, (100., 100.), (500., 200.));
+    if capitals {
+        b.app.key(Key::Char('k'), Mods { ctrl: true, shift: true, alt: false }, None);
+    }
+    for c in s.chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(c.encode_utf8(&mut [0; 4])));
+    }
+    b.paint();
+    (b, id)
+}
+/// `ß` takes two capitals, and what came after it was one letter off: with Arabic digits, inside
+/// one of them. The arrow after that closed the program.
+#[test]
+fn the_cursor_is_never_inside_a_letter() {
+    for s in ["ß A١B c", "ß a١b c", "ßa١b c", "ﬁn á١٢b é e", "é١٢ß١ñ x", "ı ŉ١a", "año 1º"] {
+        for capitals in [false, true] {
+            let (mut b, id) = written(s, capitals);
+            let f = shape(&mut b, id);
+            let t = f.text.clone().unwrap();
+            assert!(!t.checkpoints.is_empty());
+            for h in &t.checkpoints {
+                assert!(s.is_char_boundary(h.begin) && s.is_char_boundary(h.end), "{s} {capitals}: {}..{}", h.begin, h.end);
+                // What is drawn there is those letters, and no others.
+                let own = if capitals { s[h.begin..h.end].to_uppercase() } else { s[h.begin..h.end].into() };
+                assert_eq!(h.shape.text.to_string(), own, "{s} {capitals}: {}..{}", h.begin, h.end);
+            }
+            for x in 0..120 {
+                let at = (f.bbox[0] + x as f32 * 3., center(&f).1);
+                let i = vd(&mut b).pos_at(id, at.0, at.1).i;
+                assert!(s.is_char_boundary(i), "{s} {capitals}: {i}");
+                let p = pant(&mut b, at);
+                for (k, m) in [(Key::Left, Mods { shift: true, ..Mods::default() }), (Key::Right, Mods { ctrl: true, ..Mods::default() })] {
+                    // Once to put the cursor, and twice to choose the word.
+                    for times in 1..=2 {
+                        b.app.press(p.0, p.1, Mods::default(), times);
+                        b.app.release(p.0, p.1);
+                    }
+                    b.app.key(k, m, None);
+                }
+            }
+        }
+    }
+}
+/// Up and down go to the place that is seen above or below.
+#[test]
+fn up_and_down_among_letters_of_several_bytes() {
+    let (mut b, _) = written("ß A١B c ß A١B c", true);
+    for k in [Key::Up, Key::Left, Key::Down, Key::Right, Key::Up, Key::Backspace, Key::Down, Key::Delete] {
+        b.app.key(k, Mods { shift: matches!(k, Key::Left | Key::Right), ..Mods::default() }, None);
+        b.paint();
+    }
+}

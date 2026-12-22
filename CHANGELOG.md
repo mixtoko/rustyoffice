@@ -8,6 +8,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
+- Connectors can be written on: choose one and type its label, which stays beside it. Glued to the same side of two shapes, they go round them; an end dropped on a point of a shape stays at it when the shapes move.
+- Drawing scale (File > Page): dimension lines and the status bar give the real measures, in the unit chosen. It is kept in ODG and read from the drawings of LibreOffice. Pages from A0 to A6.
+- The masters and layouts of the master view show their placeholders in the panel, and the prompt of an empty placeholder no longer shows through a picture put over it.
 - Slides copied from another window can be pasted with the design of the presentation (Ctrl+Shift+V).
 - Text that does not fit its placeholder gets smaller in new presentations, new charts follow the colours of the theme, and typing on the Data page of a chart goes to its cells.
 - ODP, ODG and PPT files keep the language of their text when they are opened and saved, and new text is marked with that of the program.
@@ -20,19 +23,34 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
 
 ### In every app
+- Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without losing quality or growing. The pictures of other people's documents are still drawn as Word and LibreOffice do.
+- A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
+- In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
+- Buttons that only show a sign (close a tab, zoom, new sheet, tab stops of the ruler, name box) say what they do under the mouse.
+- Texts that were cut, covered or too faint in some languages, in dark mode or in small windows can be read whole: dialogs, the print preview, templates, the box to find and replace, and menu entries that are off.
 - Without a window (`--screenshot`, `--convert`…) nothing outside the program is touched: no file dialogs, downloads, printing, mail or other programs.
 - SmartArt is drawn in RustyWriter and RustyCalc as in RustyImpress, also when the file does not carry its drawing, and is saved in ODT, ODP and ODS as shapes; groups of shapes are drawn in RustyCalc.
 - Closer to Office and LibreOffice when opening: lighter and darker faces of 3D-looking shapes, smooth lines and labels of charts, brackets of formulas in old documents, page borders, inline shapes and raised pictures of DOC, and conditional formats of XLS and ODS.
 - Large CSV files open in a third less time, and slides with many big shapes over each other are painted five times faster.
-- The program is 3 MB smaller and its windows take less memory.
+- The program is 2 MB smaller, and most windows take 2 to 3 MB less memory.
 - The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- The last items of a long list can be reached when choosing the ones a pivot table shows.
+- A CSV is worked on like any other sheet: rows and columns inserted, removed, moved or sorted keep the letters each field had
+  in the file, dates and amounts are written as they are shown, and lines stay as wide as each other. What a CSV cannot
+  hold is said once, before saving, with the choice of an Excel or ODS file.
+- Inserting a row in a CSV of 200,000 rows takes 15 ms instead of 4 seconds, and lists of more than a million cells can be sorted.
+- Amounts with a plus in a CSV (`+1.250,00`), as many banks write them, are numbers.
+- The help of the functions and their arguments is also in Galician, Basque, Dutch and Polish.
 - Equal rows, one after another, keep their cells once: an ODS that repeats a row a million times (a column filled down to
   the end) takes a twentieth of the memory and opens ten times faster, and is saved as short as it was.
 - Formulas of an ODS that were written without a result are computed on opening.
 - Deleting a cell of an XLSX that does not say where its cells are no longer moves the ones after it.
+- A formula with a bracket that is not closed, or that reads a table that does not exist, is not accepted. One that ODS
+  has no way to write is kept as text instead of leaving the cell empty.
+- `#CALC!` and `#SPILL!` are no longer read from an ODS as `#VALUE!`.
 - Function names, errors, and the labels of subtotals and pivot tables in Galician, Basque, Dutch and Polish, as LibreOffice shows them.
 - Slicer settings (Data > Slicer Settings, or a double click): title, columns, button height, order, values without data and 14 styles.
 - Filter buttons no longer cover the titles of their columns, undo also takes back the column that widened by itself, and
@@ -66,6 +84,23 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - PDF import: JPEG 2000 pictures, also as soft masks.
 - Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
   with the real size of every page instead of the largest one for all.
+## [0.4.4-alpha] - 2026-12-22
+
+### Fixed
+- **RustyImpress and RustyDraw closed** on a double click right before an accented letter, an "ñ" or any other letter outside plain
+  English. All earlier versions have this problem.
+- **DOCX files that other programs could not open.** RustyWriter wrote them after changing the text wrapping of a picture or chart
+  inserted with it, or after typing `&` in the text of a shape that was already there. Pictures and links put in a header, a footer
+  or a note were also written where other programs do not look for them. To repair such a file, open it in this version and save it.
+  0.4.3 and earlier have this problem.
+- A number too big in a formula (`=1E399`) stopped RustyCalc from saving the workbook.
+
+## [0.4.3-alpha] - 2026-12-22
+
+### Fixed
+- **Data loss in CSV and TSV files.** Inserting or deleting rows or columns, undoing it and doing it again emptied the sheet, and
+  saving then left an empty file. 0.4.0, 0.4.1 and 0.4.2 have this problem: please update.
+
 ## [0.4.2-alpha] - 2026-12-22
 
 ### Fixed
@@ -478,6 +513,8 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.4.4-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.4-alpha
+[0.4.3-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.3-alpha
 [0.4.2-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.2-alpha
 [0.4.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.1-alpha
 [0.4.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.0-alpha

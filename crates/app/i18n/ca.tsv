@@ -95,6 +95,7 @@ Se ha cancelado la conversión para volver a leer el archivo	S'ha cancel·lat la
 Sin resultados	No hi ha resultats
 Sin vista propia	Sense visualitzador propi
 Suelta para abrir	Deixeu anar per a obrir
+Suelta para abrir, o una imagen para insertarla aquí	Deixeu anar per a obrir, o una imatge per a inserir-la ací
 Tema claro	Tema clar
 Tema oscuro	Tema fosc
 Toda la hoja	Tot el full
@@ -3771,6 +3772,10 @@ Varias de esas celdas tienen datos	Diverses d'aquestes cel·les tenen dades
 Al combinarlas queda una sola celda.	En combinar-les queda una sola cel·la.
 Dejar solo el primero	Deixa només el primer
 Juntar los textos	Ajunta els textos
+Guardar como CSV	Desa com a CSV
+Guardar como Excel…	Desa com a Excel…
+Guardar como ODS…	Desa com a ODS…
+Un CSV no guarda todo lo que tiene esta hoja	Un CSV no desa tot el que té aquest full
 Milímetros	Mil·límetres
 Puntos (pt)	Punts (pt)
 Pegar con el diseño de aquí	Enganxa amb el disseny d'aquí
@@ -3802,3 +3807,5 @@ En toda la tabla	En tota la taula
 Las citas siguen como estaban: el estilo «{}» no se puede actualizar	Les cites segueixen com estaven: l’estil «{}» no es pot actualitzar
 Debajo	A sota
 Encima	A sobre
+Unidad de las cotas	Unitat de les cotes
+la escala son dos números enteros, como 1 : 100	l'escala són dos nombres enters, com 1 : 100

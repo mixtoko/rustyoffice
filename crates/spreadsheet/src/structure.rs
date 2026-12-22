@@ -541,7 +541,17 @@ pub(crate) fn dangling(q: &mut Package, part: &str, kind: &str) -> Vec<String> {
 }
 
 impl Editor {
-    /// Applies the operation to the whole workbook and reads it again.
+    /// Inserts or removes rows or columns, and leaves the workbook as it would be read afterwards.
+    fn perform(&mut self, l: &mut Workbook, i: usize, op: &Op) -> R<()> {
+        if self.only_cells(l, i) {
+            self.move_cells(l, op);
+            return Ok(());
+        }
+        self.operate(l, i, op)?;
+        self.write_cut()?;
+        self.reread(l)
+    }
+    /// Applies the operation to the whole workbook.
     fn operate(&mut self, l: &mut Workbook, i: usize, op: &Op) -> R<()> {
         self.dump(l)?;
         let name = l.sheets[i].name.clone();
@@ -826,9 +836,7 @@ impl Editor {
             }
             what.extend(g.affected(l, &start));
             let op = Op::Gone(gone.clone());
-            s.operate(l, i, &op)?;
-            s.write_cut()?;
-            s.reread(l)?;
+            s.perform(l, i, &op)?;
             let what: Vec<Pos> = what
                 .into_iter()
                 .filter_map(|(j, f, c)| if j == i { move_range(Range::single(f, c), &op).map(|r| (j, r.f0, r.c0)) } else { Some((j, f, c)) })
@@ -910,11 +918,7 @@ impl Editor {
                 what.insert(p);
             }
             what.extend(g.affected(l, &start));
-            let run = |s: &mut Editor, l: &mut Workbook| {
-                s.operate(l, i, &op)?;
-                s.write_cut()?;
-                s.reread(l)
-            };
+            let run = |s: &mut Editor, l: &mut Workbook| s.perform(l, i, &op);
             if !rows && h.tables.iter().any(|t| crate::tables_edit::cuts(t.range, en, n)) {
                 s.cutting_tables(l, i, en, n, run)?;
                 s.tidy_slicers(l)?;
@@ -964,8 +968,7 @@ impl Editor {
             let g = self.take_graph(l);
             what.extend(g.affected(l, &start));
         }
-        self.operate(l, i, &op)?;
-        self.reread(l)?;
+        self.perform(l, i, &op)?;
         let what: Vec<Pos> = what
             .into_iter()
             .filter_map(|(j, f, c)| if j == i { move_range(Range::single(f, c), &op).map(|r| (j, r.f0, r.c0)) } else { Some((j, f, c)) })

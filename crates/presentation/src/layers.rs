@@ -16,6 +16,8 @@ pub(crate) fn layer_of(shape: &Node) -> Option<&str> {
 pub struct LayerState {
     pub hidden: Vec<String>,
     pub locked: Vec<String>,
+    /// Not of the layers, but it is kept with them: what the dimension lines say.
+    pub scale: ooxml::drawing_scale::Scale,
 }
 impl LayerState {
     /// Whether the shape is drawn, and whether it can be edited.
@@ -34,6 +36,7 @@ impl LayerState {
     pub(crate) fn of_presentation(pres: &Node) -> LayerState {
         let mut s = LayerState::default();
         let Some(l) = pres.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some("urn:rustyoffice:odf"))).and_then(|e| e.child("layers")) else { return s };
+        s.scale = l.attr("scale").and_then(ooxml::drawing_scale::Scale::read).unwrap_or_default();
         for c in l.all_items("layer").take(256) {
             let Some(n) = c.attr("name").filter(|n| !n.is_empty()) else { continue };
             if c.attr("visible") == Some("0") {

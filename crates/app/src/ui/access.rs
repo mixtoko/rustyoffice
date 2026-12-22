@@ -227,6 +227,8 @@ pub(super) fn tooltip(a: Action) -> &'static str {
         Action::NewSheet => "Insertar hoja",
         Action::Size(-1) => "Letra más pequeña",
         Action::Dialog(dialog::Act::Name(c)) if format!("{c:?}") == "Rect" => "Cuadro de nombre",
+        Action::Dialog(dialog::Act::Name(c)) if format!("{c:?}") == "Menu" => "Nombres",
+        Action::Shared(shared::Cmd::Zoom(_)) => "Zoom",
         Action::Close(_) => "Cerrar",
         Action::CloseSearch => "Cerrar la búsqueda",
         Action::Next(1) => "Siguiente",

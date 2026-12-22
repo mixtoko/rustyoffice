@@ -95,6 +95,7 @@ Se ha cancelado la conversión para volver a leer el archivo	Die Konvertierung w
 Sin resultados	Keine Ergebnisse
 Sin vista propia	Kein eigener Betrachter
 Suelta para abrir	Zum Öffnen loslassen
+Suelta para abrir, o una imagen para insertarla aquí	Zum Öffnen loslassen, oder ein Bild, um es hier einzufügen
 Tema claro	Helles Design
 Tema oscuro	Dunkles Design
 Toda la hoja	Gesamte Tabelle
@@ -3771,6 +3772,10 @@ Varias de esas celdas tienen datos	Mehrere dieser Zellen enthalten Daten
 Al combinarlas queda una sola celda.	Beim Verbinden bleibt nur eine Zelle übrig.
 Dejar solo el primero	Nur den ersten Wert behalten
 Juntar los textos	Texte zusammenfügen
+Guardar como CSV	Als CSV speichern
+Guardar como Excel…	Als Excel speichern…
+Guardar como ODS…	Als ODS speichern…
+Un CSV no guarda todo lo que tiene esta hoja	Eine CSV-Datei speichert nicht alles aus diesem Blatt
 Milímetros	Millimeter
 Puntos (pt)	Punkt (pt)
 Pegar con el diseño de aquí	Mit dem hiesigen Design einfügen
@@ -3802,3 +3807,5 @@ En toda la tabla	In der ganzen Tabelle
 Las citas siguen como estaban: el estilo «{}» no se puede actualizar	Die Zitate bleiben, wie sie waren: Der Stil „{}“ kann nicht aktualisiert werden
 Debajo	Darunter
 Encima	Darüber
+Unidad de las cotas	Einheit der Maßlinien
+la escala son dos números enteros, como 1 : 100	der Maßstab besteht aus zwei ganzen Zahlen, etwa 1 : 100
