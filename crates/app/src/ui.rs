@@ -2863,6 +2863,18 @@ mod tests {
             let e = self.rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
             self.app.handle_event(e);
         }
+        /// Handles events until one that `f` picks has been handled: other threads (layout,
+        /// spelling) may send theirs first.
+        pub fn wait_for(&mut self, f: impl Fn(&Event) -> bool) {
+            loop {
+                let e = self.rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
+                let done = f(&e);
+                self.app.handle_event(e);
+                if done {
+                    return;
+                }
+            }
+        }
         pub fn paint(&mut self) {
             self.app.paint(&mut self.px, 900, 600, 1.);
         }

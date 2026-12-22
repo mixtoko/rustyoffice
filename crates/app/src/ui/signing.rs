@@ -531,7 +531,7 @@ mod tests {
     fn open(b: &mut Bench, p: &Path) {
         b.app.open(p.to_path_buf());
         b.wait();
-        b.wait_event();
+        b.wait_for(|e| matches!(e, Event::Signatures(..)));
     }
     fn report(b: &Bench) -> Option<&Report> {
         b.app.signing.reports.get(&b.app.tabs[b.app.current].id)
@@ -591,7 +591,7 @@ mod tests {
         }
         b.app.make(Action::Dialog(Act::Accept));
         assert!(b.app.dialog.is_none(), "the certificate is opened in another thread");
-        b.wait_event();
+        b.wait_for(|e| matches!(e, Event::Signatures(..)));
         assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.as_deref() == Some("La contraseña no es correcta")));
         b.paint();
         for c in "prueba".chars() {
@@ -599,9 +599,9 @@ mod tests {
         }
         b.app.make(Action::Dialog(Act::Accept));
         assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
-        b.wait_event();
+        b.wait_for(|e| matches!(e, Event::Signatures(..)));
         b.wait();
-        b.wait_event();
+        b.wait_for(|e| matches!(e, Event::Signatures(..)));
         let r = ::signatures::verify(&std::fs::read(&p).unwrap(), None, ::signatures::date::now());
         assert_eq!(r.worst(), Some(Status::Valid), "{r:?}");
         assert!(r.signatures[0].uncovered.is_empty());
