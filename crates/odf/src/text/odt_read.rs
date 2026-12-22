@@ -941,6 +941,9 @@ impl<'a> Reader<'a> {
         self.sections.push(Section { page, continuous, blocks: vec![] });
     }
 
+    fn starts_page(&self, c: &E) -> bool {
+        c.attr("text:style-name").and_then(|s| self.auto("paragraph", s)).and_then(|e| e.attr("style:master-page-name")).is_some_and(|m| !m.is_empty())
+    }
     /// The page a paragraph or table starts, if its style has one.
     fn new_page(&mut self, c: &'a E) {
         let family = if c.n == "table:table" { "table" } else { "paragraph" };
@@ -996,6 +999,11 @@ impl<'a> Reader<'a> {
                     self.cut(p, true);
                 }
             }
+            "text:list" => {
+                let mut v = vec![];
+                self.list(c, 0, None, None, true, &mut v);
+                self.set(v);
+            }
             _ if super::references::odf_index(c).is_some() => {
                 let first = c.child("text:index-body").and_then(|b| b.elems().next());
                 if let Some(p) = first.and_then(|x| if x.is("text:index-title") { x.elems().next() } else { Some(x) }) {
@@ -1049,7 +1057,7 @@ impl<'a> Reader<'a> {
             "text:p" | "text:h" => vec![Block::P(self.paragraph(c, None))],
             "text:list" => {
                 let mut v = vec![];
-                self.list(c, 0, None, None, &mut v);
+                self.list(c, 0, None, None, false, &mut v);
                 v
             }
             "text:numbered-paragraph" => {
@@ -1117,7 +1125,8 @@ impl<'a> Reader<'a> {
         i
     }
 
-    fn list(&mut self, e: &'a E, level: u8, style: Option<String>, inst: Option<(usize, u32)>, v: &mut Vec<Block>) {
+    /// `flow`: it goes in the body, where an item can start another page. What was before it is set.
+    fn list(&mut self, e: &'a E, level: u8, style: Option<String>, inst: Option<(usize, u32)>, flow: bool, v: &mut Vec<Block>) {
         let name = e.attr("text:style-name").map(String::from).or(style);
         let idx = match name.as_deref().and_then(|n| self.list_idx(n)) {
             Some(i) => i,
@@ -1163,11 +1172,16 @@ impl<'a> Reader<'a> {
                     "text:p" | "text:h" => {
                         let en = ListRef { list: idx, instance: inst, level: level.min(9), restart: start.take(), unnumbered: header || !first || is_list_header(x) };
                         first = false;
+                        if flow && self.starts_page(x) {
+                            let before = std::mem::take(v);
+                            self.set(before);
+                            self.new_page(x);
+                        }
                         v.push(Block::P(self.paragraph(x, Some(en))));
                     }
                     "text:list" => {
                         first = false;
-                        self.list(x, level.saturating_add(1), name.clone(), Some((idx, inst)), v)
+                        self.list(x, level.saturating_add(1), name.clone(), Some((idx, inst)), flow, v)
                     }
                     _ => v.extend(self.block(x)),
                 }

@@ -1024,3 +1024,9 @@ usa una función que no se conoce aquí	używa funkcji, która nie jest tu znana
 Una tabla dinámica admite 256 valores como mucho	Tabela przestawna przyjmuje najwyżej 256 wartości
 tiene más de 256 valores	ma więcej niż 256 wartości
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Niektórych obrazów z nagłówków nie zapisano: razem zajmują zbyt dużo miejsca.
+El espacio entre las celdas de una tabla no se guarda en ODT.	Odstęp między komórkami tabeli nie jest zapisywany w ODT.
+Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tabele otoczone tekstem są zapisywane na swoim miejscu w tekście, bez otaczania.
+Los cambios de formato registrados se guardan ya aceptados.	Śledzone zmiany formatowania są zapisywane jako już zaakceptowane.
+Los campos que el formato no tiene se guardan como el texto que enseñan.	Pola, których format nie ma, są zapisywane jako tekst, który pokazują.
+Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formuły, które nie są same w komórce, są zapisywane w ODT jako ich wynik.
+El espacio entre las celdas de una tabla no se guarda en RTF.	Odstęp między komórkami tabeli nie jest zapisywany w RTF.

@@ -126,6 +126,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
+- A section that starts with a numbered heading or an item of a list keeps its page, header and footer when an ODT is opened.
+- DOCX, ODT and RTF keep more of each other: uncommon underlines and list numbers, emphasis marks, embossed and boxed letters, the look of the number of a list, the data of the document and the fields that show it, mirrored margins and gutters, what the old form fields ask, and shapes and pictures that are turned and flipped. What a format has no place for is said on saving. Citations read in LibreOffice as they do here.
 - User fields and properties of the document: a name with its value, shown wherever it is put, which changes everywhere at once (Insert > Fields > User Fields and Properties…). Those of DOCX (`DOCVARIABLE`, `DOCPROPERTY`) and of LibreOffice are read and written, instead of becoming plain text in ODT.
 - Conditional text in letters: one text or another depending on the data of each record (Insert > Fields > Conditional Text…). Word's `IF` fields, also one inside another, are now followed when merging; in ODT they are LibreOffice's conditional text. Conditions that Word does not have are kept as they are.
 - Deleting a field that has others in its instruction no longer leaves their text behind.

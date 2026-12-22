@@ -1024,3 +1024,9 @@ usa una función que no se conoce aquí	gebruikt een functie die hier niet beken
 Una tabla dinámica admite 256 valores como mucho	Een draaitabel kan hoogstens 256 waarden bevatten
 tiene más de 256 valores	heeft meer dan 256 waarden
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Sommige afbeeldingen in de kopteksten zijn niet opgeslagen: samen zijn ze te groot.
+El espacio entre las celdas de una tabla no se guarda en ODT.	De ruimte tussen de cellen van een tabel wordt niet opgeslagen in ODT.
+Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Tabellen met tekst eromheen worden op hun plaats in de tekst opgeslagen, zonder tekst eromheen.
+Los cambios de formato registrados se guardan ya aceptados.	Bijgehouden opmaakwijzigingen worden als al geaccepteerd opgeslagen.
+Los campos que el formato no tiene se guardan como el texto que enseñan.	Velden die de indeling niet kent, worden opgeslagen als de tekst die ze tonen.
+Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formules die niet alleen in een cel staan, worden in ODT opgeslagen als hun resultaat.
+El espacio entre las celdas de una tabla no se guarda en RTF.	De ruimte tussen de cellen van een tabel wordt niet opgeslagen in RTF.

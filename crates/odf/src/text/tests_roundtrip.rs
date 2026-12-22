@@ -183,3 +183,15 @@ fn what_is_left_out_is_said() {
     let b = r#"<w:p><w:r><w:rPr><w:b/><w:rPrChange w:id="1" w:author="A"><w:rPr/></w:rPrChange></w:rPr><w:t>x</w:t></w:r></w:p><w:tbl><w:tblPr><w:tblpPr w:vertAnchor="text"/></w:tblPr><w:tblGrid><w:gridCol w:w="900"/></w:tblGrid><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl><w:p/>"#;
     assert_eq!(body(b).2.len(), 2);
 }
+
+#[test]
+fn a_numbered_heading_starts_a_section() {
+    let page = |w: u32| format!(r#"<w:sectPr><w:pgSz w:w="{w}" w:h="16000"/></w:sectPr>"#);
+    let item = |t: &str, more: &str| format!(r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>{more}</w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>"#);
+    let numbers = r#"<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>"#;
+    // The second section starts in the middle of the list.
+    let b = docx(&(item("one", "") + &item("two", &page(9000)) + &item("three", "") + &page(12000)), "", "", numbers, "");
+    let d = part(&round(&b).1, "word/document.xml");
+    let at = |t: &str| d.find(t).unwrap_or_else(|| panic!("{t}: {d}"));
+    assert!(at("one") < at("w:w=\"9000\"") && at("w:w=\"9000\"") < at("two") && at("two") < at("three") && at("three") < at("w:w=\"12000\""), "{d}");
+}

@@ -1044,3 +1044,9 @@ usa una función que no se conoce aquí	usa una funzione che qui non si conosce
 Una tabla dinámica admite 256 valores como mucho	Una tabella pivot accetta al massimo 256 valori
 tiene más de 256 valores	ha più di 256 valori
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Alcune immagini delle intestazioni non sono state salvate: insieme occupano troppo.
+El espacio entre las celdas de una tabla no se guarda en ODT.	Lo spazio tra le celle di una tabella non viene salvato in ODT.
+Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	Le tabelle con testo intorno vengono salvate al loro posto nel testo, senza testo intorno.
+Los cambios de formato registrados se guardan ya aceptados.	Le modifiche di formato registrate vengono salvate come già accettate.
+Los campos que el formato no tiene se guardan como el texto que enseñan.	I campi che il formato non prevede vengono salvati come il testo che mostrano.
+Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Le formule che non sono sole in una cella vengono salvate in ODT come il loro risultato.
+El espacio entre las celdas de una tabla no se guarda en RTF.	Lo spazio tra le celle di una tabella non viene salvato in RTF.

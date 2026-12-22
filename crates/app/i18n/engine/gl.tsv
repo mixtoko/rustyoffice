@@ -1024,3 +1024,9 @@ usa una función que no se conoce aquí	usa unha función que aquí non se coñe
 Una tabla dinámica admite 256 valores como mucho	Unha táboa dinámica admite 256 valores como máximo
 tiene más de 256 valores	ten máis de 256 valores
 Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Algunha imaxe das cabeceiras non se gardou: entre todas ocupan demasiado.
+El espacio entre las celdas de una tabla no se guarda en ODT.	O espazo entre as celas dunha táboa non se garda en ODT.
+Las tablas con texto alrededor se guardan en su sitio del texto, sin él alrededor.	As táboas con texto arredor gárdanse no seu sitio do texto, sen texto arredor.
+Los cambios de formato registrados se guardan ya aceptados.	Os cambios de formato rexistrados gárdanse xa aceptados.
+Los campos que el formato no tiene se guardan como el texto que enseñan.	Os campos que o formato non ten gárdanse como o texto que amosan.
+Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	As fórmulas que non están soas nunha cela gárdanse en ODT como o seu resultado.
+El espacio entre las celdas de una tabla no se guarda en RTF.	O espazo entre as celas dunha táboa non se garda en RTF.
