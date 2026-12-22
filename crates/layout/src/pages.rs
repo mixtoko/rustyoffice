@@ -1124,6 +1124,7 @@ impl<'a> Engine<'a> {
         };
         for (i, x) in b.iter().enumerate().skip(from) {
             if self.page_list.len() >= self.until || self.stopped() {
+                self.cut |= self.until < MAX_PAGES;
                 return;
             }
             if points && self.record(i) {
@@ -1405,6 +1406,28 @@ impl<'a> Engine<'a> {
         self.total = end;
         let points = self.checkpoints.take().unwrap_or_default();
         Some((v.into_iter().map(|p| self.close(p, false)).collect(), points, shows))
+    }
+    /// The first `n` pages, in a document known to have `count`. Nothing if it ends before.
+    pub fn first(mut self, n: usize, count: usize) -> Option<(Vec<Page>, Vec<Checkpoint>, bool)> {
+        self.total = count;
+        self.checkpoints = Some(vec![]);
+        self.until = (n + 1).min(MAX_PAGES - 1);
+        self.in_body = true;
+        for i in 0..self.doc.sections.len() {
+            self.section(i);
+            if self.cut {
+                break;
+            }
+        }
+        if !self.cut {
+            return None;
+        }
+        // The one left halfway is of no use.
+        self.page_list.pop();
+        let v = std::mem::take(&mut self.page_list);
+        let points = self.checkpoints.take().unwrap_or_default();
+        let pages = v.into_iter().map(|p| self.close(p, false)).collect();
+        Some((pages, points, self.shows_total))
     }
     /// Nobody waits for this any more.
     pub fn stopped(&self) -> bool {
