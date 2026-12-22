@@ -1477,6 +1477,7 @@ impl<'a> Reader<'a> {
             r.indent = p.attr("fo:margin-left").and_then(length).filter(|m| *m != 0.);
             r.background = p.attr("fo:background-color").and_then(hex);
         }
+        let break_before = ts.and_then(|p| p.attr("fo:break-before")) == Some("page");
         let mut cols: Vec<(Option<f32>, Option<f32>)> = vec![];
         let mut rows: Vec<(&'a E, bool)> = vec![];
         self.collect(t, &mut cols, &mut rows, false);
@@ -1515,6 +1516,12 @@ impl<'a> Reader<'a> {
             let missing = r.columns.iter().filter(|c| **c <= 0.).count() as f32;
             let rest = (r.width.unwrap_or(useful) - given).max(missing * 20.) / missing.max(1.);
             r.columns.iter_mut().filter(|c| **c <= 0.).for_each(|c| *c = rest);
+        }
+        // Word has no break before a table: it goes in the first paragraph of the table.
+        if break_before {
+            if let Some(Block::P(p)) = r.rows.first_mut().and_then(|f| f.cells.first_mut()).and_then(|c| c.blocks.first_mut()) {
+                p.pp.page_break_before = Some(true);
+            }
         }
         r
     }

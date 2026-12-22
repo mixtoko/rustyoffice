@@ -188,3 +188,18 @@ fn templates_show_todays_date_and_no_stale_sender() {
     let (_, live, _) = p(&q.write().unwrap());
     assert!(live);
 }
+
+/// A page break before a table, which Word keeps in the first paragraph of the table.
+#[test]
+fn a_page_break_before_a_table_survives_both_ways() {
+    let autos = r#"<style:style style:name="Tb" style:family="table"><style:table-properties style:width="10cm" fo:break-before="page"/></style:style>"#;
+    let body = r#"<text:p>Antes</text:p><table:table table:style-name="Tb"><table:table-column/><table:table-row><table:table-cell><text:p>Celda</text:p></table:table-cell></table:table-row></table:table>"#;
+    let x = to_docx(&odt("", autos, body, "")).unwrap().bytes;
+    let d = open(&x);
+    let Some(document::Block::Table(t)) = d.sections[0].blocks.get(1) else { panic!() };
+    let Some(document::Block::Paragraph(p)) = t.rows[0].cells[0].blocks.first() else { panic!() };
+    assert!(p.prop.page_break_before);
+    // And back to ODT, on the table, where LibreOffice looks for it.
+    let o = from_docx(&x).unwrap().bytes;
+    assert!(part(&o, "content.xml").contains("fo:break-before=\"page\""));
+}

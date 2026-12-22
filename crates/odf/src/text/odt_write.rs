@@ -1365,7 +1365,10 @@ impl OdtWriter<'_> {
         if let Some(f) = &t.background {
             let _ = write!(props, " fo:background-color=\"#{f}\"");
         }
-        if self.brk.take() == Some(Break::Page) {
+        // A break in the first paragraph of the table (as Word has it) is the table's.
+        let first = t.rows.first().and_then(|f| f.cells.first()).and_then(|c| c.blocks.first());
+        let inside = matches!(first, Some(Block::P(p)) if p.pp.page_break_before == Some(true));
+        if self.brk.take() == Some(Break::Page) || inside {
             props.push_str(" fo:break-before=\"page\"");
         }
         let master_page = self.master_page.take();

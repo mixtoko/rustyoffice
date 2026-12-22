@@ -896,6 +896,12 @@ impl<'a> Engine<'a> {
     }
 
     fn table(&mut self, t: &Table) {
+        // A page break in the first paragraph of the table goes before the table, as in Word
+        // and LibreOffice.
+        let first = t.rows.first().and_then(|r| r.cells.first()).and_then(|c| c.blocks.first());
+        if matches!(first, Some(Block::Paragraph(p)) if p.prop.page_break_before) && !self.is_blank {
+            self.new_page();
+        }
         let w = self.col_width();
         let mut t = self.measure_table(t, w);
         let (y, ..) = self.band(self.y, t.rows.first().map_or(10., |f| f.height));
