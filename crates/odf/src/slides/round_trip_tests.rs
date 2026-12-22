@@ -110,6 +110,21 @@ fn cells_with_borders_and_turned_text() {
     let d = t.replace("lnL", "lnTlToBr");
     assert!(super::from_pptx(&deck(&d)).unwrap().warnings.iter().any(|w| w.contains("diagonales")));
     assert!(super::from_pptx(&deck(&t)).unwrap().warnings.is_empty());
+    // Before, the width was written as it is: those files do not get thicker lines.
+    let odp = super::from_pptx(&deck(&t)).unwrap().bytes;
+    let old = relayout(&odp, &|n, x| if n == "meta.xml" { x.replace(&format!("RustyOffice/{}<", env!("CARGO_PKG_VERSION")), "RustyOffice<") } else { x });
+    let width = |b: &[u8]| part(&super::to_pptx(b).unwrap().bytes, "ppt/slides/slide1.xml").split("<a:lnL w=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    assert_eq!((width(&odp), width(&old)), ("19050".into(), "9525".into()));
+}
+/// Thousands of gradients, all different, in one slide.
+#[test]
+fn many_gradients() {
+    let one = |k: u32| shape("", &format!(r#"{RECT}<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="{k:06X}"/></a:gs><a:gs pos="100000"><a:srgbClr val="0000FF"><a:alpha val="20000"/></a:srgbClr></a:gs></a:gsLst><a:lin ang="{}" scaled="0"/></a:gradFill>"#, k * 100), "", "");
+    let b = deck(&(1..=20_000).map(one).collect::<String>());
+    let t = testdir::CpuTimer::start();
+    let x = part(&super::from_pptx(&b).unwrap().bytes, "styles.xml");
+    assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+    assert!(x.contains("draw:name=\"Degradado20000\""));
 }
 
 #[test]

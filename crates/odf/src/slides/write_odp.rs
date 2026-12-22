@@ -74,14 +74,30 @@ impl Auto {
     }
 }
 
+/// Definitions of a kind for `office:styles`, each one only once.
+#[derive(Default)]
+struct Defs {
+    list: Vec<String>,
+    places: HashMap<String, usize>,
+}
+impl Defs {
+    fn place(&mut self, d: String) -> usize {
+        if let Some(i) = self.places.get(&d) {
+            return *i;
+        }
+        self.places.insert(d.clone(), self.list.len());
+        self.list.push(d);
+        self.list.len() - 1
+    }
+}
 /// What is written to `office:styles` from anywhere: gradients, images, arrowheads, dashes.
 #[derive(Default)]
 struct CommonStyles {
-    gradients: Vec<String>,
+    gradients: Defs,
     /// Transparencies that run like a gradient.
-    veils: Vec<String>,
+    veils: Defs,
     /// `draw:hatch` definitions, with `{}` where the name goes.
-    tramas: Vec<String>,
+    tramas: Defs,
     images: Vec<(String, String)>,
     arrowheads: Vec<ArrowHead>,
     dashes: Vec<DashStyle>,
@@ -175,7 +191,8 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     }
     w.start_file("styles.xml", op).map_err(bad)?;
     w.write_all(styles.as_bytes()).map_err(|e| e.to_string())?;
-    let mut meta = format!("{HEADER}<office:document-meta {NS}><office:meta><meta:generator>RustyOffice</meta:generator>");
+    // With its version: `read_odp` has to know the files from before 0.5.
+    let mut meta = format!("{HEADER}<office:document-meta {NS}><office:meta><meta:generator>RustyOffice/{}</meta:generator>", env!("CARGO_PKG_VERSION"));
     if let Some(t) = &p.title {
         let _ = write!(meta, "<dc:title>{}</dc:title>", xml_escape(t));
     }
@@ -514,13 +531,13 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
 /// Gradients, hatches, images, arrowheads and dashes, for `office:styles`.
 fn definitions(com: &CommonStyles) -> String {
     let mut objects = String::new();
-    for (i, g) in com.gradients.iter().enumerate() {
+    for (i, g) in com.gradients.list.iter().enumerate() {
         let _ = write!(objects, "<draw:gradient draw:name=\"Degradado{}\" {g}</draw:gradient>", i + 1);
     }
-    for (i, g) in com.veils.iter().enumerate() {
+    for (i, g) in com.veils.list.iter().enumerate() {
         let _ = write!(objects, "<draw:opacity draw:name=\"Transparencia{}\" {g}</draw:opacity>", i + 1);
     }
-    for (i, t) in com.tramas.iter().enumerate() {
+    for (i, t) in com.tramas.list.iter().enumerate() {
         objects += &t.replace("{}", &format!("Trama{}", i + 1));
     }
     for (n, h) in &com.images {
@@ -600,26 +617,14 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
             for (p, c) in &stops {
                 let _ = write!(d, "<loext:gradient-stop svg:offset=\"{}\" loext:color-type=\"rgb\" loext:color-value=\"{}\"/>", p.clamp(0., 1.), hex(c.rgb));
             }
-            let i = match ctx.com.gradients.iter().position(|x| *x == d) {
-                Some(i) => i,
-                None => {
-                    ctx.com.gradients.push(d);
-                    ctx.com.gradients.len() - 1
-                }
-            };
+            let i = ctx.com.gradients.place(d);
             let mut s = format!(" draw:fill=\"gradient\" draw:fill-gradient-name=\"Degradado{}\"", i + 1);
             if stops.iter().any(|x| (x.1.alpha - begin.alpha).abs() > 0.004) {
                 let mut d = format!("draw:style=\"{style}\" draw:start=\"{}%\" draw:end=\"{}%\" draw:angle=\"{}deg\" draw:border=\"0%\">", (begin.alpha * 100.).round(), (end.alpha * 100.).round(), (angle * 10.).round() / 10.);
                 for (p, c) in &stops {
                     let _ = write!(d, "<loext:opacity-stop svg:offset=\"{}\" svg:stop-opacity=\"{}\"/>", p.clamp(0., 1.), (c.alpha * 1000.).round() / 1000.);
                 }
-                let i = match ctx.com.veils.iter().position(|x| *x == d) {
-                    Some(i) => i,
-                    None => {
-                        ctx.com.veils.push(d);
-                        ctx.com.veils.len() - 1
-                    }
-                };
+                let i = ctx.com.veils.place(d);
                 let _ = write!(s, " draw:opacity=\"100%\" draw:opacity-name=\"Transparencia{}\"", i + 1);
             } else if begin.alpha < 1. {
                 let _ = write!(s, " draw:opacity=\"{}%\"", (begin.alpha * 100.).round());
@@ -628,13 +633,7 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
         }
         Fill::Trama(h) => {
             let d = super::hatch::odf_def("{}", h);
-            let i = match ctx.com.tramas.iter().position(|x| *x == d) {
-                Some(i) => i,
-                None => {
-                    ctx.com.tramas.push(d);
-                    ctx.com.tramas.len() - 1
-                }
-            };
+            let i = ctx.com.tramas.place(d);
             let mut s = format!(" draw:fill=\"hatch\" draw:fill-hatch-name=\"Trama{}\"", i + 1);
             match h.background {
                 Some(c) => {
