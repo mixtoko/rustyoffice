@@ -826,6 +826,7 @@ impl Editor {
             };
             if !rows && h.tables.iter().any(|t| crate::tables_edit::cuts(t.range, en, n)) {
                 s.cutting_tables(l, i, en, n, run)?;
+                s.tidy_slicers(l)?;
             } else {
                 run(s, l)?;
             }
@@ -1025,13 +1026,21 @@ impl Editor {
             every.extend(what);
             s.operate(l, i, &Op::Remove)?;
             let (part, workbook) = (s.parts[i].clone(), s.workbook_part.clone());
+            // Its slicers go with it.
+            let caches: Vec<(String, String)> = l.sheets[i].objects.iter().filter_map(|o| if let crate::Content::Slicer(s) = &o.content { Some((s.cache.clone(), s.cache_part.clone())) } else { None }).collect();
+            for r in s.package.relationships(&part).into_values().filter(|r| r.kind == "slicer" && !r.external) {
+                remove_part(&mut s.package, &part, &r.target).map_err(err)?;
+            }
             remove_part(&mut s.package, &workbook, &part).map_err(err)?;
             s.sheet_xml(|v, _| {
                 v.remove(i);
             })?;
             s.renumber(i, -1)?;
             l.active = l.active.saturating_sub((l.active >= i) as usize);
+            s.drop_caches(l, &caches)?;
             s.reread(l)?;
+            // And those of its tables on other sheets.
+            s.tidy_slicers(l)?;
             let what: Vec<Pos> = every.into_iter().filter(|p| p.0 != i).map(|p| (p.0 - (p.0 > i) as usize, p.1, p.2)).filter(|p| l.sheets[p.0].cell(p.1, p.2).is_some_and(|c| c.formula)).collect();
             s.recompute(l, &what, &mut vec![]);
             Ok(())

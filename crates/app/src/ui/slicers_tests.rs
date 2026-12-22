@@ -1,0 +1,97 @@
+use super::super::tests::Bench;
+use super::*;
+use ::spreadsheet::Range;
+
+fn tool(t: Tool) -> Action {
+    Action::Data(data::DataAction::Tool(t))
+}
+fn act(b: &mut Bench, a: Act) {
+    b.app.dialog_action(a);
+    b.paint();
+}
+/// A table of two columns with a slicer of the first one.
+fn sliced() -> Bench {
+    let mut b = Bench::table();
+    b.app.edit(|e, v| e.create_table(&mut v.workbook, 0, Range::read("A1:B5").unwrap(), true, None)).unwrap();
+    b.paint();
+    b.app.make(tool(Tool::Slicers));
+    b.paint();
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.as_ref().unwrap().note.is_some(), "one column at least");
+    act(&mut b, Act::Choose(FIELDS, 0));
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none());
+    b
+}
+fn hidden(b: &mut Bench) -> Vec<u32> {
+    let h = b.app.sheet_view().unwrap().sheet().unwrap();
+    (1..5).filter(|f| h.filtered(*f)).collect()
+}
+fn buttons(b: &Bench) -> usize {
+    b.app.areas.iter().filter(|z| matches!(z.1, Action::Data(data::DataAction::Tool(Tool::Slicer(0, _))))).count()
+}
+
+#[test]
+fn made_from_the_menu_and_clicked() {
+    let mut b = sliced();
+    let n = buttons(&b);
+    assert!(n > 1);
+    let clear = tool(Tool::ClearSlicer(0));
+    assert!(!b.app.areas.iter().any(|z| z.1 == clear), "nothing to clear yet");
+    b.action(tool(Tool::Slicer(0, 0)));
+    let one = hidden(&mut b);
+    assert!(!one.is_empty() && buttons(&b) == n);
+    // With Ctrl, another one.
+    let c = b.app.areas.iter().find(|z| z.1 == tool(Tool::Slicer(0, 1))).unwrap().0;
+    b.app.move_to(c[0] + 5., c[1] + 5.);
+    b.app.press(c[0] + 5., c[1] + 5., Mods { ctrl: true, ..Mods::default() }, 1);
+    b.app.release(c[0] + 5., c[1] + 5.);
+    b.paint();
+    assert!(hidden(&mut b).len() < one.len());
+    b.action(clear);
+    assert!(hidden(&mut b).is_empty());
+    b.key(Key::Char('z'), true);
+    assert!(!hidden(&mut b).is_empty());
+    // By its title it is chosen, and removed with its key.
+    let c = b.app.sheet_view().unwrap().object_box(0).unwrap();
+    b.click(c[0] + 20., c[1] + 8.);
+    assert_eq!(b.app.sheet_view().unwrap().selected, Some(0));
+    b.key(Key::Delete, false);
+    assert!(b.app.sheet_view().unwrap().sheet().unwrap().objects.is_empty());
+    assert_eq!(buttons(&b), 0);
+}
+
+#[test]
+fn long_ones_scroll_and_odf_says_what_it_loses() {
+    let mut b = sliced();
+    b.app.edit(|e, v| {
+        e.write(&mut v.workbook, 0, (4..60).map(|f| (f, 0, format!("Valor {f}"))).collect())?;
+        e.move_object(&mut v.workbook, 0, 0, [300., 10., 180., 160.])
+    });
+    b.paint();
+    let c = b.app.sheet_view().unwrap().object_box(0).unwrap();
+    let first = |b: &Bench| b.app.areas.iter().find_map(|z| if let Action::Data(data::DataAction::Tool(Tool::Slicer(0, n))) = z.1 { Some(n) } else { None }).unwrap();
+    assert_eq!(first(&b), 0);
+    b.app.move_to(c[0] + 30., c[1] + 60.);
+    b.app.wheel(0., 40., Mods::default());
+    b.paint();
+    assert_eq!(first(&b), 2);
+    b.action(tool(Tool::ScrollSlicer(0, true)));
+    let there = first(&b);
+    assert!(there > 2);
+    b.action(tool(Tool::ScrollSlicer(0, false)));
+    assert!(first(&b) < there);
+    b.action(tool(Tool::Slicer(0, first(&b))));
+    let rows = hidden(&mut b);
+    let x = b.app.edit(|e, v| e.bytes(&v.workbook)).unwrap();
+    let (ods, warnings) = crate::formats::for_saving(std::path::Path::new("a.ods"), std::path::Path::new("a.xlsx"), x).unwrap();
+    assert!(warnings.iter().any(|w| w.contains("segmentaciones")), "{warnings:?}");
+    let p = testdir::shared_file("calc-slicers.ods");
+    std::fs::write(&p, &ods).unwrap();
+    let (back, _) = crate::formats::read(&p).unwrap();
+    std::fs::remove_file(p).unwrap();
+    let mut q = ooxml::Package::from_bytes(back).unwrap();
+    let l = ::spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    assert!(l.sheets[0].objects.is_empty() && l.names.is_empty());
+    assert_eq!((1..5).filter(|f| l.sheets[0].filtered(*f)).collect::<Vec<_>>(), rows);
+}

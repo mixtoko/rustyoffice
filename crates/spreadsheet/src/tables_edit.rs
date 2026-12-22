@@ -664,7 +664,7 @@ impl Editor {
             let mut v = l.sheets[i].tables.clone();
             v.remove(k);
             s.swap_tables(l, i, v);
-            Ok(())
+            s.tidy_slicers(l)
         })
     }
     /// Removes the part of a table and what points to it.

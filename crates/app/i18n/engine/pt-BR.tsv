@@ -448,3 +448,5 @@ una página del PDF tiene demasiados objetos: se han dejado algunos fuera	uma p�
 algunas imágenes del PDF no se han podido leer	não foi possível ler algumas imagens do PDF
 el PDF es demasiado grande o complejo: se ha dejado fuera una parte	o PDF é grande ou complexo demais: uma parte foi deixada de fora
 algunas imágenes del PDF se han guardado con menos resolución para que quepan	algumas imagens do PDF foram salvas com resolução menor para caber
+Un CSV no guarda segmentaciones: guárdalo como Excel	Um CSV não salva segmentações: salve-o como Excel
+La primera fila de la tabla tiene que seguir en su sitio	A primeira linha da tabela tem que ficar no seu lugar

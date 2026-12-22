@@ -68,7 +68,10 @@ pub mod table_styles;
 pub mod tables;
 mod tables_edit;
 pub mod pivot_charts;
+pub mod slicers;
+mod slicers_edit;
 pub use tables_edit::{for_ods, Settings as TableSettings};
+pub use slicers_edit::Of;
 pub mod trace;
 pub mod areas;
 pub mod blank;
@@ -269,6 +272,7 @@ pub enum Content {
     Image(Arc<Vec<u8>>),
     Chart(Arc<Chart>),
     Shape(Box<shapes::Shape>),
+    Slicer(Arc<slicers::Slicer>),
     Other(String),
 }
 /// Position in cells plus offset in pixels.

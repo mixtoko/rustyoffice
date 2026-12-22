@@ -875,3 +875,18 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	Eine Tabelle kan
 Ya hay una tabla o un nombre que se llama así	Es gibt bereits eine Tabelle oder einen Namen mit diesem Namen
 La tabla dinámica no tiene ningún valor que dibujar	Die PivotTable hat keinen Wert zum Darstellen
 La tabla dinámica no tiene nombre	Die PivotTable hat keinen Namen
+Ese gráfico ya no existe	Dieses Diagramm gibt es nicht mehr
+Ese tipo de gráfico no vale para una tabla dinámica	Dieser Diagrammtyp eignet sich nicht für eine Pivot-Tabelle
+objeto no compatible no visible	nicht unterstütztes Objekt nicht sichtbar
+Esa segmentación filtra algo que aquí no se conoce	Dieser Datenschnitt filtert etwas, das hier nicht bekannt ist
+Esa segmentación ya no existe	Diesen Datenschnitt gibt es nicht mehr
+Esa tabla dinámica ya no existe	Diese Pivot-Tabelle gibt es nicht mehr
+Ese valor ya no está	Dieser Wert ist nicht mehr da
+Hay demasiados valores distintos para elegir varios	Es gibt zu viele verschiedene Werte, um mehrere auszuwählen
+La tabla de esa segmentación ya no existe	Die Tabelle dieses Datenschnitts gibt es nicht mehr
+La tabla dinámica de esa segmentación ya no existe	Die Pivot-Tabelle dieses Datenschnitts gibt es nicht mehr
+La tabla dinámica ya no tiene ese campo	Die Pivot-Tabelle hat dieses Feld nicht mehr
+La tabla necesita su fila de encabezado para filtrarse	Die Tabelle braucht ihre Kopfzeile, um gefiltert zu werden
+Un CSV no guarda segmentaciones: guárdalo como Excel	Eine CSV-Datei speichert keine Datenschnitte: Speichern Sie sie als Excel
+La primera fila de la tabla tiene que seguir en su sitio	Die erste Zeile der Tabelle muss an ihrem Platz bleiben
+La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	Die Tabelle hat einen Filter, der hier nicht verschoben werden kann: Entfernen Sie ihn zuerst
