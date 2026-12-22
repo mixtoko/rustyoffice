@@ -3406,6 +3406,7 @@ Para firmarlo tal como está: Firmar PDF existente…	Pour le signer tel quel : 
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Ce sont les signatures du fichier PDF d'origine : ce qui est modifié ici est enregistré comme dessin, sans elles.
 Un PDF con contraseña no se puede firmar todavía	Un PDF protégé par mot de passe ne peut pas encore être signé
 Acciones o JavaScript que se ejecutan al abrirlo	Des actions ou du JavaScript exécutés à l'ouverture
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Des objets cachés, que d'autres programmes afficheraient si l'index du fichier était endommagé
 Anotaciones que otros programas dibujan sobre las páginas	Des annotations que d'autres programmes dessinent sur les pages
 Antes de firmar el PDF	Avant de signer le PDF
 Capas que otros programas pueden mostrar u ocultar	Des calques que d'autres programmes peuvent afficher ou masquer

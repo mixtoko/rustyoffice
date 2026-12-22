@@ -631,6 +631,7 @@ impl App {
                 Unseen::Layers => "Capas que otros programas pueden mostrar u ocultar",
                 Unseen::Xfa => "Un formulario XFA, que algunos programas muestran en lugar de las páginas",
                 Unseen::Actions => "Acciones o JavaScript que se ejecutan al abrirlo",
+                Unseen::Leftovers => "Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara",
             })
             .collect();
         if self.signing.reports.get(&id).is_some_and(|r| r.problem.is_some() || r.skipped > 0 || r.signatures.iter().any(|s| s.status != Status::Valid)) {

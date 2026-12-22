@@ -7,6 +7,7 @@
 //! not here (crate `signatures`): this module only knows the PDF.
 use crate::file::{Entry, File};
 use crate::object::{Dict, Lexer, Obj, Tok};
+use crate::rebuilt::Places;
 use crate::update::{self, Budget, Updates, Why};
 use crate::Error;
 use std::cell::{OnceCell, RefCell};
@@ -451,7 +452,7 @@ fn plain_dict(o: &Obj) -> Option<&Dict> {
 
 /// An annotation that is neither shown nor printed.
 fn hidden(d: &Dict) -> bool {
-    matches!(d.get(b"F"), Some(Obj::Int(f)) if f & 2 != 0)
+    matches!(d.get(b"F"), Some(Obj::Int(f @ 0..=1023)) if f & 2 != 0)
 }
 
 /// A rectangle with no area.
@@ -877,6 +878,10 @@ fn unsigned(f: &File, list: Option<&Obj>, budget: &Budget) -> Result<HashSet<u32
 pub struct Revisions<'a> {
     b: &'a [u8],
     file: OnceCell<Option<File>>,
+    /// The objects in it, listed or not.
+    places: OnceCell<Result<Places, Why>>,
+    /// The file as it is now would be the same without its cross-reference.
+    agrees: OnceCell<Result<(), Why>>,
     budget: Budget,
 }
 
@@ -887,7 +892,7 @@ pub fn after(b: &[u8], end: usize) -> After {
 
 impl<'a> Revisions<'a> {
     pub fn new(b: &'a [u8]) -> Revisions<'a> {
-        Revisions { b, file: OnceCell::new(), budget: Budget::new(MAX_COMPARISON) }
+        Revisions { b, file: OnceCell::new(), places: OnceCell::new(), agrees: OnceCell::new(), budget: Budget::new(MAX_COMPARISON) }
     }
 
     /// What the file has after the revision that ends at `end` (where a signature's byte range
@@ -915,7 +920,7 @@ impl<'a> Revisions<'a> {
         if end > b.len() {
             return no("the signature goes beyond the end of the file");
         }
-        if b[end..].iter().all(|c| crate::object::is_white(*c)) {
+        if end == b.len() {
             return Ok(After::Nothing);
         }
         let shift = header(b);
@@ -927,6 +932,16 @@ impl<'a> Revisions<'a> {
         if !trimmed.ends_with(b"%%EOF") {
             return no("the signature does not end at the end of a revision");
         }
+        let old = &self.open(signed)?;
+        // Whatever comes after may make a reader look for the objects by itself.
+        let places = self.places.get_or_init(|| Places::find(&b[shift..], budget)).as_ref().map_err(Clone::clone)?;
+        places.agree(old, budget)?;
+        if b[end..].iter().all(|c| crate::object::is_white(*c)) {
+            if b.len() - end > update::MAX_WHITE {
+                return no("there is too much white space after the signature");
+            }
+            return Ok(After::Nothing);
+        }
         let new = match self.file.get() {
             Some(f) => f,
             None => {
@@ -935,7 +950,6 @@ impl<'a> Revisions<'a> {
             }
         };
         let Some(new) = new else { return no("the file cannot be read") };
-        let old = &self.open(signed)?;
         let Some(&last) = old.chain.first() else { return no("the signed revision lacks a cross-reference") };
         let Some(k) = new.chain.iter().position(|x| *x == last).filter(|k| new.chain[*k..] == old.chain[..]) else { return no("what follows the signature is not an incremental update") };
         let later = &new.chain[..k];
@@ -945,6 +959,12 @@ impl<'a> Revisions<'a> {
         let updates = &update::read(new, end - shift, later, last, &old.trailer, budget)?;
         if updates.numbers.len() > MAX_COMPARED {
             return no("too many changes to compare");
+        }
+        self.agrees.get_or_init(|| places.agree(new, budget)).as_ref().map_err(Clone::clone)?;
+        // Objects out of the size of the signed revision, which a larger one brings in.
+        let size = |f: &File| f.trailer.get(b"Size").and_then(Obj::as_i64).unwrap_or(0);
+        if size(new) > size(old) && old.entries().iter().any(|(n, e)| *n as i64 >= size(old) && !matches!(e, Entry::At(o) if *o == usize::MAX || old.chain.contains(o))) {
+            return no("the signed revision has objects out of its size");
         }
         self.places(old, new, updates)?;
         let mut r = self.judge(old, new, updates)?;
@@ -1097,7 +1117,7 @@ impl<'a> Revisions<'a> {
                 (Some(_), None) => return no(format!("object {n} was removed")),
                 (Some(o), Some(w)) => {
                     // A key that was twice in it: other readers may have taken the other one.
-                    update::unrepeated(&o, budget)?;
+                    update::clear(&o, budget)?;
                     if let Some(off) = old.offset(n) {
                         update::plain(old, off, budget)?;
                     }
@@ -1143,6 +1163,9 @@ pub enum Unseen {
     Xfa,
     /// Actions (JavaScript among them) run on opening the document or a page.
     Actions,
+    /// Objects no cross-reference lists, or replaced ones, which are seen if the
+    /// cross-reference is lost.
+    Leftovers,
 }
 
 /// What is in the PDF that is not drawn here (see `Unseen`), in that order, each once.
@@ -1202,7 +1225,11 @@ pub fn unseen(b: &[u8]) -> Vec<Unseen> {
             }
         }
     }
-    [Unseen::Annotations, Unseen::Layers, Unseen::Xfa, Unseen::Actions].into_iter().filter(|u| found.contains(u)).collect()
+    let budget = Budget::new(MAX_COMPARISON);
+    if Places::find(f.data(), &budget).and_then(|p| p.agree(&f, &budget)).is_err() {
+        found.insert(Unseen::Leftovers);
+    }
+    [Unseen::Annotations, Unseen::Layers, Unseen::Xfa, Unseen::Actions, Unseen::Leftovers].into_iter().filter(|u| found.contains(u)).collect()
 }
 
 /// What a new signature dictionary says, besides the signature itself.

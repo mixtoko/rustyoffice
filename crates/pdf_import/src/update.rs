@@ -54,9 +54,16 @@ pub(crate) struct Updates {
     pub numbers: HashMap<u32, (usize, u32)>,
 }
 
-/// No dictionary in `o` has the same key twice.
-pub(crate) fn unrepeated(o: &Obj, budget: &Budget) -> Result<(), Why> {
+/// Every reader takes the same from `o`: no dictionary has a key twice, nor is a number too
+/// large for some.
+pub(crate) fn clear(o: &Obj, budget: &Budget) -> Result<(), Why> {
     let mut stack = vec![o];
+    // Others keep whole numbers in 32 bits: a larger one is another number for them.
+    let fits = |o: &Obj| match o {
+        Obj::Int(n) => i32::try_from(*n).is_ok(),
+        Obj::Real(r) => r.abs() < 2147483648.,
+        _ => true,
+    };
     let dict = |d: &Dict| -> Result<(), Why> {
         budget.spend(d.0.len())?;
         // Those with more keys are sorted when they are read, and said to have lost some.
@@ -66,9 +73,15 @@ pub(crate) fn unrepeated(o: &Obj, budget: &Budget) -> Result<(), Why> {
         Ok(())
     };
     while let Some(o) = stack.pop() {
+        if !fits(o) {
+            return no("a number is too large for other readers");
+        }
         match o {
             Obj::Array(a) => {
                 budget.spend(a.len())?;
+                if !a.iter().all(fits) {
+                    return no("a number is too large for other readers");
+                }
                 stack.extend(a.iter().filter(|x| matches!(x, Obj::Array(_) | Obj::Dict(_))));
             }
             Obj::Dict(d) => {
@@ -89,7 +102,7 @@ fn whole(l: &Lexer, o: &Obj, budget: &Budget) -> Result<(), Why> {
     if l.lossy || l.odd || l.cut {
         return no("an object that was changed is not well written");
     }
-    unrepeated(o, budget)
+    clear(o, budget)
 }
 
 /// The object at `off` of a signed revision that is changed later is written in a way every
@@ -169,6 +182,38 @@ fn direct(d: &Dict, keys: &[&[u8]]) -> bool {
     })
 }
 
+/// How a structure stream is encoded, if it says it, is said plainly.
+fn encoded(d: &Dict) -> bool {
+    let fine = |o: &Obj| matches!(o, Obj::Name(_) | Obj::Dict(_));
+    direct(d, &[b"Filter", b"DecodeParms"])
+        && [&b"Filter"[..], b"DecodeParms"].iter().all(|k| match d.get(k) {
+            None => true,
+            Some(Obj::Array(a)) => a.iter().all(fine),
+            Some(o) => fine(o),
+        })
+}
+
+/// The largest object number, and the largest size, that common readers take.
+const LAST_NUMBER: u32 = 8_388_607;
+/// White space together outside objects, at most: more than this can only be there to push the
+/// end of the file away from where readers look for it.
+pub(crate) const MAX_WHITE: usize = 32;
+
+/// After the end of line at the start of `b`, if there is one.
+fn line(b: &[u8]) -> Option<&[u8]> {
+    b.strip_prefix(b"\r\n").or(b.strip_prefix(b"\n")).or(b.strip_prefix(b"\r"))
+}
+
+/// `startxref`, a number and `%%EOF`, each in its line and nothing else: the number and what
+/// follows (after one end of line, if there is one).
+fn tail(b: &[u8]) -> Option<(usize, &[u8])> {
+    let b = line(b.strip_prefix(b"startxref")?)?;
+    let n = b.iter().take_while(|c| c.is_ascii_digit()).count();
+    let at = std::str::from_utf8(&b[..n]).ok().filter(|_| n <= 10)?.parse().ok()?;
+    let b = line(&b[n..])?.strip_prefix(b"%%EOF")?;
+    Some((at, line(b).unwrap_or(b)))
+}
+
 const TRAILER: [&[u8]; 6] = [b"Size", b"Prev", b"W", b"Index", b"Filter", b"DecodeParms"];
 
 /// The entries of a classic table at `off`, each of exactly 20 bytes, and its trailer.
@@ -224,9 +269,9 @@ fn stream(f: &File, off: usize, budget: &Budget) -> Result<(Section, Dict), Why>
     };
     let ints = |k: &[u8]| -> Option<Vec<usize>> { d.get(k)?.as_array()?.iter().map(int).collect() };
     let Some(size) = d.get(b"Size").and_then(int) else { return no(BAD) };
-    let Some(w) = ints(b"W").filter(|w| w.len() == 3 && w.iter().all(|x| *x <= 8) && w[1] > 0) else { return no(BAD) };
+    let Some(w) = ints(b"W").filter(|w| w.len() == 3 && w[0] <= 1 && (1..=4).contains(&w[1]) && w[2] <= 4) else { return no(BAD) };
     let index = if d.get(b"Index").is_some() { ints(b"Index") } else { Some(vec![0, size]) };
-    let Some(index) = index.filter(|x| x.len() % 2 == 0 && direct(d, &TRAILER)) else { return no(BAD) };
+    let Some(index) = index.filter(|x| x.len() % 2 == 0 && direct(d, &TRAILER) && encoded(d)) else { return no(BAD) };
     let Some((data, crate::filters::Codec::None)) = f.decode(st) else { return no(BAD) };
     let row = w.iter().sum::<usize>();
     let total = index.chunks_exact(2).try_fold(0usize, |a, x| a.checked_add(x[1]));
@@ -262,7 +307,7 @@ fn inside(f: &File, s: &Stream, budget: &Budget) -> Result<Vec<u32>, Why> {
         _ => None,
     };
     let (Some(n), Some(first)) = (int(b"N"), int(b"First")) else { return no(BAD) };
-    if !direct(&s.dict, &[b"Filter", b"DecodeParms"]) {
+    if !encoded(&s.dict) {
         return no(BAD);
     }
     let Some((data, crate::filters::Codec::None)) = f.decode(s) else { return no(BAD) };
@@ -303,7 +348,7 @@ pub(crate) fn read(f: &File, end: usize, later: &[usize], last: usize, old: &Dic
     // Object streams: section and number, with the objects said to be in each.
     let mut packed: HashMap<(usize, u32), Vec<(u32, u32)>> = HashMap::new();
     let size = |d: &Dict| match d.get(b"Size") {
-        Some(Obj::Int(n)) if (1..=u32::MAX as i64).contains(n) => Ok(*n as u32),
+        Some(Obj::Int(n)) if (1..=LAST_NUMBER as i64 + 1).contains(n) => Ok(*n as u32),
         _ => no("a trailer does not say its size"),
     };
     let mut least = size(old)?;
@@ -329,7 +374,7 @@ pub(crate) fn read(f: &File, end: usize, later: &[usize], last: usize, old: &Dic
             if !seen.insert(num) {
                 return no("an update defines an object twice");
             }
-            if num >= n && s.stream != Some(num) || num == 0 && e != Entry::At(usize::MAX) {
+            if num > LAST_NUMBER || num >= n && s.stream != Some(num) || num == 0 && e != Entry::At(usize::MAX) {
                 return no("an update defines an object out of its size");
             }
             match e {
@@ -347,6 +392,9 @@ pub(crate) fn read(f: &File, end: usize, later: &[usize], last: usize, old: &Dic
             }
         }
         if let Some(n) = s.stream {
+            if n > LAST_NUMBER {
+                return no("an update defines an object out of its size");
+            }
             // Its own entry may be missing.
             match placed.get(&off) {
                 Some(&(m, 0, j)) if m == n && j == i => {}
@@ -367,11 +415,16 @@ pub(crate) fn read(f: &File, end: usize, later: &[usize], last: usize, old: &Dic
     let mut start = None;
     let mut closed = false;
     loop {
+        let from = pos;
         while b.get(pos).is_some_and(|c| is_white(*c)) {
             pos += 1;
         }
+        if pos - from > if closed { 0 } else { MAX_WHITE } {
+            return no("an update has too much white space");
+        }
         let Some(rest) = b.get(pos..).filter(|r| !r.is_empty()) else { break };
         budget.spend(1)?;
+        closed = false;
         if rest[0] == b'%' {
             let n = rest.iter().position(|c| matches!(c, b'\n' | b'\r')).unwrap_or(rest.len());
             let line = &rest[..n];
@@ -379,18 +432,18 @@ pub(crate) fn read(f: &File, end: usize, later: &[usize], last: usize, old: &Dic
             if [&b"obj"[..], b"xref", b"trailer"].iter().any(|w| line.windows(w.len()).any(|x| x == *w)) {
                 return no("an update has something hidden in a comment");
             }
-            closed |= line.starts_with(b"%%EOF");
             pos += n;
             continue;
         }
-        closed = false;
         if rest.starts_with(b"startxref") {
-            let mut l = Lexer::new(b, pos + 9);
-            match l.token() {
-                Some(Tok::Obj(Obj::Int(n))) if n >= 0 && later.contains(&(n as usize)) => start = Some(n as usize),
+            match tail(rest) {
+                Some((n, after)) if later.contains(&n) => {
+                    start = Some(n);
+                    pos = b.len() - after.len();
+                    closed = true;
+                }
                 _ => return no("an update does not end as it should"),
             }
-            pos = l.pos;
             continue;
         }
         if rest.starts_with(b"xref") {

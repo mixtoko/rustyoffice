@@ -3406,6 +3406,7 @@ Para firmarlo tal como está: Firmar PDF existente…	Per signar-lo tal com és:
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Són les signatures del fitxer PDF original: el que es canviï aquí es desa com a dibuix, sense elles.
 Un PDF con contraseña no se puede firmar todavía	Un PDF amb contrasenya encara no es pot signar
 Acciones o JavaScript que se ejecutan al abrirlo	Accions o JavaScript que s'executen en obrir-lo
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Objectes ocults, que altres programes mostrarien si l'índex del fitxer es malmetera
 Anotaciones que otros programas dibujan sobre las páginas	Anotacions que altres programes dibuixen sobre les pàgines
 Antes de firmar el PDF	Abans de signar el PDF
 Capas que otros programas pueden mostrar u ocultar	Capes que altres programes poden mostrar o amagar

@@ -684,6 +684,13 @@ fn tampered_pdfs(id: &signatures::pkcs12::Identity, o: &signatures::odf::Options
     // A content stream that pointed nowhere, defined after signing.
     let b = doc(cat, "<</Type/Page/Parent 2 0 R/Contents[4 0 R 99 0 R]/Resources 6 0 R>>", "", "/Root 1 0 R");
     v.push(updated(&b, &[(99, content("", "900"))]));
+    // Another content that no cross-reference lists, for readers that look for it.
+    let hidden = [assembled(&["<</Type/Catalog/Pages 2 0 R>>".into(), "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".into(), "<</Type/Page/Parent 2 0 R/Contents 4 0 R>>".into(), content("", "100")], "/Root 1 0 R"), format!("4 0 obj\n{}\nendobj\n", content("", "900")).into_bytes()].concat();
+    let hidden = updated(&hidden, &[(5, "<</Title(t)>>".into())]);
+    let hidden = signatures::sign(&hidden, id, o).expect("sign");
+    v.push([&hidden[..], &[b' '; 5000]].concat());
+    v.push([&hidden[..], b"\n"].concat());
+    v.push(updated(&hidden, &[(5, "<</Title(u)>>".into())]));
     // A FreeText added over the amount, the stamp removed, a visible signature widget, an
     // invisible one, and an object nothing points to.
     let b = doc(cat, page, "", "/Root 1 0 R");
@@ -729,6 +736,7 @@ fn ambiguous_pdfs(b: &[u8], drawn: &str, page: &str) -> Vec<Vec<u8>> {
     vec![
         widget("/Rect[60 690 60 690]/F 132"),
         widget("/Rect[60 690 300 720]/F 32"),
+        widget("/Rect[60 690 300 720]/F 4294967298"),
         widget("/Rect[60 690 300 720]/Rect[0 0 0 0]/F 4/F 132"),
         updated(b, &[(3, page.replacen("/Contents", "/MediaBox[0 0 612.00000001 792]/Annots[]/Contents", 1))]),
         updated(b, &[(1, "<</Type/Catalog/Pages 2 0 R>>".into()), (4, drawn.into())]),
@@ -737,9 +745,13 @@ fn ambiguous_pdfs(b: &[u8], drawn: &str, page: &str) -> Vec<Vec<u8>> {
         change(same.clone(), "/Root 1 0 R", "/Root 9 0 R/Root 1 0 R"),
         change(same.clone(), "/Prev", "/XRefStm 99/Prev"),
         change(same.clone(), "/Size 1", "/Size  "),
-        change(same, "xref\n5 1\n", "xref\n5 0\n5 1\n"),
+        change(same.clone(), "xref\n5 1\n", "xref\n5 0\n5 1\n"),
         updated(b, &[(5, "<</Title(t)>>".into()), (5, "<</Title(u)>>".into())]),
         updated(b, &[(5, "<</Title(t)".into())]),
+        change(same.clone(), "startxref\n", "startxref %a\n"),
+        change(same.clone(), "/Size 1", "/Size 200000000"),
+        [b, &[b' '; 5000][..]].concat(),
+        same,
     ]
 }
 

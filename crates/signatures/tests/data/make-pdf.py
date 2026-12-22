@@ -10,6 +10,9 @@
 #   openssl-sha1.pdf      adbe.pkcs7.sha1: the SHA-1 of the bytes inside the CMS (weak)
 # poppler-*.pdf: the same unsigned PDF signed by pdfsig (adbe.pkcs7.detached and
 # ETSI.CAdES.detached), and the LibreOffice drawing of crates/pdf_import signed by pdfsig.
+# ghostscript.pdf: the same LibreOffice drawing through Ghostscript, unsigned: its objects are
+# in object streams and its cross-reference is a stream. Made with
+#   gs -q -dBATCH -dNOPAUSE -sDEVICE=pdfwrite -dCompatibilityLevel=1.7 -o ghostscript.pdf libreoffice-draw.pdf
 import hashlib
 import os
 import shutil

@@ -2059,6 +2059,7 @@ dependencies = [
  "encryption",
  "flate2",
  "layout",
+ "memchr",
  "odf",
  "ooxml",
  "pdf",

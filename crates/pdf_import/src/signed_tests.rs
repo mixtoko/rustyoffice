@@ -795,7 +795,7 @@ fn bomb(page: &str, form: &str, more: &[String]) -> Vec<u8> {
 fn small_files_do_not_take_long() {
     let page = |a: &str| format!("<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots {a}>>");
     let time = |what: &str, b: Vec<u8>| {
-        let t = std::time::Instant::now();
+        let t = testdir::CpuTimer::start();
         let _ = fields(&b);
         let _ = unseen(&b);
         if let Ok(p) = prepare(&b, &new()) {
@@ -808,8 +808,7 @@ fn small_files_do_not_take_long() {
             let _ = prepare(&once, &new());
         }
         let t = t.elapsed();
-        println!("{what}: {t:?}, {} bytes", b.len());
-        assert!(t.as_secs_f32() < 10., "{what}: {t:?}, {} bytes", b.len());
+        assert!(t.as_secs_f32() < 5., "{what}: {t:?}, {} bytes", b.len());
     };
     // The same annotation many times, below a chain of large fields.
     let filler = "/T(a)/X[".to_string() + &"6 0 R ".repeat(1000) + "]";
@@ -838,7 +837,7 @@ fn small_files_do_not_take_long() {
 fn past_the_work_allowed_it_is_a_change() {
     let b = innocent();
     let x = update(&b, &[(5, "<</Title(a)>>")]);
-    let r = Revisions { b: &x, file: OnceCell::new(), budget: Budget::new(50) };
+    let r = Revisions { b: &x, file: OnceCell::new(), places: OnceCell::new(), agrees: OnceCell::new(), budget: Budget::new(50) };
     assert!(is_changed(r.after(b.len())));
     // And it is shared by all the signatures of the file.
     let r = Revisions::new(&x);
@@ -860,8 +859,221 @@ fn a_large_document_with_all_its_signatures_is_within_the_work_allowed() {
         })
         .collect();
     let r = Revisions::new(&b);
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     assert!(ends[..15].iter().all(|e| r.after(*e) == After::Signatures));
     println!("16 signatures, {} bytes: {:?}, {} of the work left", b.len(), t.elapsed(), r.budget.left() as f64 / MAX_COMPARISON as f64);
     assert!(r.budget.left() > MAX_COMPARISON / 4 * 3);
+}
+
+
+#[test]
+fn numbers_too_large_for_other_readers_are_changes() {
+    let b = innocent();
+    let page = page_with(&b, &["50".into()], true);
+    let seen = content("/Type/XObject/Subtype/Form/BBox[0 0 400 60]", "(Pago: 900 EUR)");
+    let go = |f: &str, more: &str| {
+        let w = format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(x)/Rect[60 690 460 750]/F {f}/V 51 0 R/AP<</N 52 0 R>>>>");
+        after(&update(&b, &[(3, &page), (50, &w), (51, &format!("<</Type/Sig/Contents<00>/ByteRange[0 0 0 0]{more}>>")), (52, &seen)]), b.len())
+    };
+    assert_eq!(go("2", ""), After::Signatures);
+    assert_eq!(go("2", "/X[2147483647 -2147483648]"), After::Signatures);
+    for f in ["4294967298", "2147483650", "-4294967294", "1026", "-2", "2.0", "99999999999999999999999998"] {
+        assert!(is_changed(go(f, "")), "{f}");
+    }
+    for more in ["/X 2147483648", "/X[[4294967298]]", "/X<</Y -2147483649>>", "/X[99999999999999999999]"] {
+        assert!(is_changed(go("2", more)), "{more}");
+    }
+}
+
+/// An innocent document with `more` between its objects and its cross-reference, signed.
+fn with_decoy(more: &str) -> Vec<u8> {
+    let c = content("", PAY);
+    let objs = [CATALOG, PAGES, PAGE, &c, "<<>>", RESOURCES, FONT];
+    let mut b = b"%PDF-1.7\n".to_vec();
+    let mut rows = "0000000000 65535 f \n".to_string();
+    for (i, o) in objs.iter().enumerate() {
+        rows.push_str(&format!("{:010} 00000 n \n", b.len()));
+        b.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    b.extend_from_slice(more.as_bytes());
+    let x = b.len();
+    b.extend_from_slice(format!("xref\n0 8\n{rows}trailer\n<</Size 8/Root 1 0 R/Info 5 0 R>>\nstartxref\n{x}\n%%EOF\n").as_bytes());
+    sign(&b)
+}
+
+#[test]
+fn objects_that_nothing_lists_are_not_what_was_signed() {
+    let fake = content("", "(Pago: 900 EUR)");
+    let other = |b: &[u8]| {
+        let mut all = vec![after(&[b, b"\n"].concat(), b.len()), after(&[b, &[b' '; 5000][..]].concat(), b.len()), after(&update(b, &[(5, "<</Title(a)>>")]), b.len())];
+        if let Ok(p) = prepare(b, &new()) {
+            all.push(after(&p.bytes, b.len()));
+        }
+        all
+    };
+    // Without anything hidden: some white space is nothing, and much is not.
+    let b = with_decoy("% nothing\n");
+    assert_eq!(after(&[&b[..], &[b' '; 32]].concat(), b.len()), After::Nothing);
+    assert!(is_changed(after(&[&b[..], &[b' '; 33]].concat(), b.len())));
+    assert_eq!(other(&b)[2..], [After::Other, After::Signatures]);
+    assert!(unseen(&b).is_empty());
+    for more in [
+        format!("4 0 obj\n{fake}\nendobj\n"),
+        format!("4 1 obj\n{fake}\nendobj\n"),
+        format!("4\0 0\x0c obj{fake}\nendobj\n"),
+        format!("4 % a\n0 obj\n{fake}\nendobj\n"),
+        format!("4 0 % a\nobj\n{fake}\nendobj\n"),
+        format!("4 0obj\n{fake}\nendobj\n"),
+        format!("+4 +0 obj\n{fake}\nendobj\n"),
+        format!("endobj4 0 obj\n{fake}\nendobj\n"),
+        format!("4{}0 obj\n{fake}\nendobj\n", " ".repeat(400)),
+        format!("70 0 obj\n{fake}\nendobj\n"),
+        "70 0 obj\n<</Type/ObjStm/N 1/First 4/Length 6>>\nstream\n4 0 <<>>\nendstream\nendobj\n".into(),
+        "trailer\n<</Root 70 0 R>>\n".into(),
+        "trailer % a\n<</Size 8/Root 5 0 R/Root 1 0 R>>\n".into(),
+    ] {
+        let b = with_decoy(&more);
+        // The signature is of the whole file, whatever is in it.
+        assert_eq!(after(&b, b.len()), After::Nothing);
+        assert!(other(&b).into_iter().all(is_changed), "{more}");
+        assert_eq!(unseen(&b), [Unseen::Leftovers], "{more}");
+        assert!(prepare(&b, &new()).is_err(), "{more}");
+    }
+    // The words in the text are nothing.
+    for more in ["% an object, 3 objects and one obj5\n", "% a trailer\n"] {
+        assert_eq!(other(&with_decoy(more))[2..], [After::Other, After::Signatures], "{more}");
+    }
+}
+
+#[test]
+fn updates_before_the_signature_are_what_it_signs() {
+    // Objects replaced before signing: the last one is the one there is.
+    let c = content("", "(Pago: 90 EUR)");
+    let objs = [CATALOG, PAGES, PAGE, &c, "<<>>", RESOURCES, FONT];
+    let base = assemble(&objs.iter().map(|o| o.as_bytes().to_vec()).collect::<Vec<_>>(), "/Root 1 0 R/Info 5 0 R");
+    let b = update(&base, &[(4, &content("", PAY)), (5, "<</Title(a)>>")]);
+    let b = sign(&update(&b, &[(5, "<</Title(b)>>")]));
+    assert_eq!(after(&[&b[..], b"\n"].concat(), b.len()), After::Nothing);
+    assert_eq!(after(&update(&b, &[(5, "<</Title(c)>>")]), b.len()), After::Other);
+    assert_eq!(after(&sign(&b), b.len()), After::Signatures);
+    // Listed in the first section and taken out later: it comes back if they are lost.
+    let f = File::open(base.clone(), None).unwrap();
+    let mut x = base.clone();
+    let at = x.len();
+    x.extend_from_slice(format!("xref\n7 1\n0000000000 00001 f \ntrailer\n<</Size 8/Root 1 0 R/Prev {}>>\nstartxref\n{at}\n%%EOF\n", f.chain[0]).as_bytes());
+    let b = sign(&x);
+    assert!(is_changed(after(&[&b[..], b"\n"].concat(), b.len())));
+}
+
+/// An update with one object stream of these objects, and its cross-reference stream `me`.
+fn packed(b: &[u8], stream: u32, me: u32, objs: &[(u32, &str)], xref: &str, w: [usize; 3]) -> Vec<u8> {
+    let prev = File::open(b.to_vec(), None).map(|f| f.chain[0]).ok();
+    let (mut index, mut data) = (String::new(), String::new());
+    for (n, o) in objs {
+        index.push_str(&format!("{n} {} ", data.len()));
+        data.push_str(o);
+        data.push(' ');
+    }
+    let mut out = b.to_vec();
+    let mut rows: Vec<(u32, [u64; 3])> = objs.iter().enumerate().map(|(k, (n, _))| (*n, [2, stream as u64, k as u64])).collect();
+    rows.push((stream, [1, out.len() as u64, 0]));
+    out.extend_from_slice(format!("{stream} 0 obj\n<</Type/ObjStm/N {}/First {}/Length {}>>\nstream\n{index}{data}\nendstream\nendobj\n", objs.len(), index.len(), index.len() + data.len()).as_bytes());
+    let x = out.len();
+    rows.push((me, [1, x as u64, 0]));
+    rows.sort_unstable();
+    let numbers: String = rows.iter().map(|r| format!("{} 1 ", r.0)).collect();
+    let data: Vec<u8> = rows.iter().flat_map(|r| (0..3).flat_map(|i| r.1[i].to_be_bytes()[8 - w[i]..].to_vec()).collect::<Vec<_>>()).collect();
+    let prev = prev.map(|p| format!("/Prev {p}")).unwrap_or_default();
+    out.extend_from_slice(format!("{me} 0 obj\n<</Type/XRef/Size {}/W[{} {} {}]/Index[{numbers}]/Root 1 0 R/Info 5 0 R{prev}{xref}/Length {}>>\nstream\n", me + 1, w[0], w[1], w[2], data.len()).as_bytes());
+    out.extend_from_slice(&data);
+    out.extend_from_slice(format!("\nendstream\nendobj\nstartxref\n{x}\n%%EOF\n").as_bytes());
+    out
+}
+
+#[test]
+fn objects_in_streams_are_compared_too() {
+    let direct = [CATALOG, PAGES, PAGE, &content("", PAY), "<<>>", RESOURCES, FONT].iter().map(|o| o.as_bytes().to_vec()).collect::<Vec<_>>();
+    let base = assemble(&direct, "/Root 1 0 R/Info 5 0 R");
+    let whole = |b: &[u8]| after(&[b, b"\n"].concat(), b.len());
+    // Objects moved to a stream, and replaced by those of another: the last ones are taken.
+    let one = packed(&base, 8, 9, &[(6, RESOURCES), (7, FONT)], "", [1, 4, 2]);
+    let courier = "<</Type/Font/Subtype/Type1/BaseFont/Courier>>";
+    let two = packed(&one, 10, 11, &[(7, courier)], "", [1, 4, 2]);
+    for b in [&one, &two] {
+        let b = sign(b);
+        assert_eq!(whole(&b), After::Nothing);
+        assert_eq!(after(&update(&b, &[(5, "<</Title(c)>>")]), b.len()), After::Other);
+        assert_eq!(after(&sign(&b), b.len()), After::Signatures);
+        assert!(unseen(&b).is_empty());
+    }
+    // This reader takes the same when it has to look for them.
+    let mut lost = two.clone();
+    lost.extend_from_slice(&[b' '; 5000]);
+    let f = File::open(lost, None).unwrap();
+    assert!(f.rebuilt);
+    let font = f.get(7).unwrap();
+    assert_eq!(font.as_dict().unwrap().get(b"BaseFont").and_then(Obj::as_name), Some(&b"Courier"[..]));
+    // An object more in the stream than the cross-reference says, before and after signing.
+    let i = one.windows(6).position(|w| w == b"/N 2/F").unwrap();
+    let mut x = one.clone();
+    x[i + 3] = b'1';
+    assert_eq!(whole(&sign(&x)), After::Changed("without its cross-reference the file would be another".into()));
+    // One of them said to be the content of the page.
+    let head = b"stream\n6 0 7 ";
+    let i = one.windows(head.len()).position(|w| w == head).unwrap() + head.len();
+    let mut x = one.clone();
+    x[i - 2] = b'4';
+    assert!(is_changed(whole(&sign(&x))));
+    // A cross-reference stream others would not read.
+    let b = sign(&one);
+    let size = File::open(b.clone(), None).unwrap().trailer.get(b"Size").and_then(Obj::as_i64).unwrap() as u32;
+    let go = |xref: &str, w: [usize; 3]| after(&packed(&b, size, size + 1, &[(5, "<</Title(c)>>")], xref, w), b.len());
+    assert_eq!(go("", [1, 4, 2]), After::Other);
+    assert_eq!(go("", [1, 3, 1]), After::Other);
+    for w in [[8, 4, 1], [4, 4, 2], [2, 4, 2], [1, 8, 2], [1, 4, 8]] {
+        assert!(is_changed(go("", w)), "{w:?}");
+    }
+    for x in ["/Filter null", "/DecodeParms null", "/Filter[null]", "/DecodeParms[null]"] {
+        assert!(is_changed(go(x, [1, 4, 2])), "{x}");
+    }
+}
+
+#[test]
+fn the_end_of_an_update_is_as_everybody_writes_it() {
+    let b = innocent();
+    let x = update(&b, &[(5, "<</Title(a)>>")]);
+    let s = String::from_utf8_lossy(&x[b.len()..]).into_owned();
+    let i = s.rfind("startxref").unwrap();
+    let at = s[i..].split_whitespace().nth(1).unwrap().to_string();
+    let go = |tail: &str| after(&[&b[..], s[..i].as_bytes(), tail.replace('@', &at).as_bytes()].concat(), b.len());
+    for ok in ["startxref\n@\n%%EOF", "startxref\r\n@\r\n%%EOF\r\n", "startxref\r@\r%%EOF\r"] {
+        assert_eq!(go(ok), After::Other, "{ok:?}");
+    }
+    for bad in [
+        "startxref %a\n@\n%%EOF\n", "startxref\x0c\0@\n%%EOF\n", "startxref\n+@\n%%EOF\n", "startxref @\n%%EOF\n", "startxref\n\n@\n%%EOF\n", "startxref\n@ \n%%EOF\n", "startxref\n@\n\n%%EOF\n",
+        "startxref\n@.0\n%%EOF\n", "startxref\n@\n%%EOF \n", "startxref\n@\n%%EOF\n\n", "startxref\n@\n%%EOF%\n", "startxref\n@\n", "startxref\n@\n%%EOF\n%%EOF\n", "startxref\n@\n% a\n%%EOF\n",
+    ] {
+        assert!(is_changed(go(bad)), "{bad:?}");
+    }
+    // Sizes and numbers other readers do not take.
+    let size = |n: u32, size: u32| after(&by_hand(&b, &[(n, 0, 0, "<<>>".into())], "", &|_, p| plain_trailer(size, p)), b.len());
+    assert_eq!(size(8_388_607, 8_388_608), After::Other);
+    for (n, s) in [(5, 2_000_000_000), (5, 2_147_483_647), (5, 8_388_609), (99_999_999, 100_000_000), (8_388_608, 8_388_609)] {
+        assert!(is_changed(size(n, s)), "{n} {s}");
+    }
+    assert!(is_changed(after(&by_hand(&b, &[(5, 0, 0, "<<>>".into())], "2147483648 1\n0000000000 00000 f \n", &plain_trailer), b.len())));
+}
+
+#[test]
+fn a_larger_size_does_not_bring_objects_in() {
+    // Object 7, the font, is out of the size of what is signed.
+    let c = content("", PAY);
+    let base = assemble(&[CATALOG, PAGES, PAGE, &c, "<<>>", RESOURCES, FONT].iter().map(|o| o.as_bytes().to_vec()).collect::<Vec<_>>(), "/Root 1 0 R/Info 5 0 R");
+    let small = String::from_utf8_lossy(&base).replace("/Size 8", "/Size 7");
+    let b: Vec<u8> = [&base[..15], &small.as_bytes()[small.len() - (base.len() - 15)..]].concat();
+    assert!(b.windows(7).any(|w| w == b"/Size 7"));
+    let info = [(5, 0, 0, "<</Title(a)>>".to_string())];
+    let go = |size: u32| after(&by_hand(&b, &info, "", &|_, p| plain_trailer(size, p)), b.len());
+    assert_eq!(go(7), After::Other);
+    assert!(is_changed(go(8)));
 }

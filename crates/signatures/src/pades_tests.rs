@@ -279,11 +279,11 @@ fn poppler_checks_our_signatures() {
     let ours = |b: &[u8]| sign(b, &identity("ec.p12"), &options()).unwrap();
     let theirs = |b: &[u8]| sign_with_poppler(b);
     type Signer<'a> = &'a dyn Fn(&[u8]) -> Vec<u8>;
-    for base in [LIBREOFFICE.to_vec(), data("openssl-detached.pdf"), data("poppler-cades.pdf")] {
-        for order in [[&theirs as Signer, &theirs, &ours], [&ours, &theirs, &ours], [&theirs, &ours, &theirs]] {
+    for base in [LIBREOFFICE.to_vec(), data("openssl-detached.pdf"), data("poppler-cades.pdf"), data("ghostscript.pdf")] {
+        for order in [[&theirs as Signer, &theirs, &ours, &ours], [&ours, &theirs, &ours, &theirs], [&theirs, &ours, &theirs, &theirs], [&ours, &ours, &theirs, &theirs]] {
             let b = order.iter().fold(base.clone(), |b, s| s(&b));
             let r = verify(&b, Some(&store()), crate::date::now());
-            assert!(r.signatures.len() >= 3);
+            assert!(r.signatures.len() >= 4);
             assert!(r.signatures.iter().all(|s| s.status == Status::Valid && s.added != Added::Other), "{:?}", r.signatures.iter().map(|s| (s.status, s.added, s.detail.clone())).collect::<Vec<_>>());
         }
     }

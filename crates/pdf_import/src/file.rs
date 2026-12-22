@@ -385,13 +385,23 @@ fn trailer_part(d: Dict) -> Dict {
         // Objects in object streams, and the trailer of a cross-reference stream. Only the
         // dictionaries are read here: the objects themselves when they are asked for.
         let mut catalog = None;
+        // Where the last of each number is: an object stream after it has a newer one.
+        let mut place: HashMap<u32, usize> = found.iter().copied().collect();
         for &(n, at) in &found {
+            // Not one that was replaced by a later object of its number.
+            if self.xref.get(&n) != Some(&Entry::At(at)) {
+                continue;
+            }
             let Some(d) = self.dict_at(at, n) else { continue };
             match d.get(b"Type").and_then(|t| t.as_name()) {
                 Some(b"ObjStm") => {
                     if let Some((list, _)) = self.object_stream(n) {
                         for (k, (m, _)) in list.iter().enumerate() {
-                            self.xref.entry(*m).or_insert(Entry::In(n, k as u32));
+                            let p = place.entry(*m).or_insert(0);
+                            if *p <= at && *m != n {
+                                *p = at;
+                                self.xref.insert(*m, Entry::In(n, k as u32));
+                            }
                         }
                     }
                     // Its data is not kept: there may be many of them.
@@ -664,7 +674,7 @@ fn trailer_part(d: Dict) -> Dict {
     }
 
     /// The numbers and offsets of the objects of object stream `s`, and its data.
-    fn object_stream(&self, s: u32) -> Option<(Rc<Vec<(u32, usize)>>, Rc<Vec<u8>>)> {
+    pub(crate) fn object_stream(&self, s: u32) -> Option<(Rc<Vec<(u32, usize)>>, Rc<Vec<u8>>)> {
         let idx = self.streams.borrow().get(&s).cloned();
         if let (Some(i), Some(d)) = (&idx, self.kept_data(s)) {
             return Some((i.clone(), d));
