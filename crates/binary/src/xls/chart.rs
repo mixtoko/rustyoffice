@@ -751,7 +751,7 @@ impl Chart {
             }
         }
         // A pie in several colours says those of its points, since the file has no theme.
-        let mut points: BTreeMap<usize, Look> = s.points.iter().map(|(i, k)| (*i as usize, k.clone())).collect();
+        let mut points: BTreeMap<usize, Look> = ooxml::light_sort::small_map(s.points.iter().map(|(i, k)| (*i as usize, k.clone())));
         if g.vary && (round || g.kind == 0x1017) && s.look.fill.is_none() && (round || self.series.len() == 1) {
             let n = s.values.points(l, &mut MAX_POINTS.clone()).0;
             for i in 0..n.min(100) {

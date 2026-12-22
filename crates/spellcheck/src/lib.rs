@@ -399,31 +399,7 @@ fn clear(w: &str) -> String {
     w.chars().filter(|c| !matches!(c, '\u{ad}' | '\u{200d}' | '\u{2060}')).map(|c| if c == '\u{2011}' { '-' } else { c }).collect()
 }
 
-/// Fast hash for short keys (FxHash's): the cache is queried for every word that is drawn
-/// and SipHash would cost more than everything else.
-#[derive(Default, Clone, Copy)]
-pub struct FastHasher(u64);
-impl std::hash::Hasher for FastHasher {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-    fn write(&mut self, b: &[u8]) {
-        let mut c = b.chunks_exact(8);
-        for x in &mut c {
-            self.write_u64(u64::from_le_bytes(x.try_into().unwrap_or_default()));
-        }
-        for x in c.remainder() {
-            self.write_u64(*x as u64);
-        }
-    }
-    fn write_u64(&mut self, x: u64) {
-        self.0 = (self.0.rotate_left(5) ^ x).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
-    }
-    fn write_u8(&mut self, x: u8) {
-        self.write_u64(x as u64)
-    }
-}
-type FastBuildHasher = std::hash::BuildHasherDefault<FastHasher>;
+pub use ooxml::fast_hash::{FastBuildHasher, FastHasher};
 
 /// Dictionary with a cache of what was already checked: each word is looked up only once.
 pub struct SpellChecker {

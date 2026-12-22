@@ -394,7 +394,7 @@ struct CellAttrs {
     source: String,
 }
 impl CellAttrs {
-    fn read<R: Read>(&mut self, l: &Reader<R>) {
+    fn read(&mut self, l: &Reader) {
         self.style.clear();
         self.kind.clear();
         self.value.clear();
@@ -513,7 +513,7 @@ struct ReadState {
     content: Content,
 }
 
-fn skip<R: Read>(l: &mut Reader<R>) -> Result<(), Error> {
+fn skip(l: &mut Reader) -> Result<(), Error> {
     let mut p = 1;
     while p > 0 {
         match l.next()? {
@@ -528,12 +528,12 @@ fn skip<R: Read>(l: &mut Reader<R>) -> Result<(), Error> {
 
 /// Like `Reader::node`, but each piece of text is a child called `#`, so its order relative to
 /// the elements is not lost (`Hola <text:s/>mundo`).
-fn mixed_node<R: Read>(l: &mut Reader<R>) -> Result<Node, Error> {
+fn mixed_node(l: &mut Reader) -> Result<Node, Error> {
     let mut count = 0usize;
     mixed_node_inner(l, &mut count, 0)
 }
 /// Empty element with the attributes of the one open in the reader (`Node` does not allow setting them by hand).
-fn empty_node<R: Read>(l: &Reader<R>) -> Result<Node, Error> {
+fn empty_node(l: &Reader) -> Result<Node, Error> {
     let mut x = Vec::with_capacity(64);
     x.push(b'<');
     x.extend_from_slice(l.name());
@@ -553,7 +553,7 @@ fn empty_node<R: Read>(l: &Reader<R>) -> Result<Node, Error> {
     x.extend_from_slice(b"/>");
     Node::read(&x)
 }
-fn mixed_node_inner<R: Read>(l: &mut Reader<R>, count: &mut usize, depth: usize) -> Result<Node, Error> {
+fn mixed_node_inner(l: &mut Reader, count: &mut usize, depth: usize) -> Result<Node, Error> {
     let mut n = empty_node(l)?;
     loop {
         match l.next()? {
@@ -900,7 +900,7 @@ impl Ods {
         }
     }
 
-    fn body<R: Read>(&mut self, l: &mut Reader<R>) -> Result<(), Error> {
+    fn body(&mut self, l: &mut Reader) -> Result<(), Error> {
         loop {
             match l.next()? {
                 Ev::Open if l.name() == b"spreadsheet" => self.workbook(l)?,
@@ -915,7 +915,7 @@ impl Ods {
         }
     }
 
-    fn workbook<R: Read>(&mut self, l: &mut Reader<R>) -> Result<(), Error> {
+    fn workbook(&mut self, l: &mut Reader) -> Result<(), Error> {
         if l.attr("table:structure-protected").as_deref() == Some("true") {
             let k = |n: &str| l.attr(n).map(|x| x.into_owned());
             let c = super::protection::xlsx_keys(k("table:protection-key").as_deref(), k("table:protection-key-digest-algorithm").as_deref(), k("loext:protection-key-digest-algorithm-2").as_deref(), true);
@@ -1256,7 +1256,7 @@ impl Ods {
 
     // ---------- Sheets ----------
 
-    fn table<R: Read>(&mut self, l: &mut Reader<R>) -> Result<(), Error> {
+    fn table(&mut self, l: &mut Reader) -> Result<(), Error> {
         if let Some(n) = l.attr("table:name").filter(|n| super::books::Books::is_kept(n)).map(|n| n.into_owned()) {
             return self.books.keep(&n, l);
         }
@@ -1392,7 +1392,7 @@ impl Ods {
         Ok(())
     }
 
-    fn column<R: Read>(&mut self, l: &Reader<R>, h: &mut Sheet) {
+    fn column(&mut self, l: &Reader, h: &mut Sheet) {
         let (mut style, mut rep, mut hidden, mut default) = (None, 1u32, false, None);
         for (k, v) in l.attributes() {
             match local(k) {
@@ -1430,7 +1430,7 @@ impl Ods {
         h.cols.get(i).filter(|x| x.begin <= c).map_or(0, |x| x.xf)
     }
 
-    fn row<R: Read>(&mut self, l: &mut Reader<R>, h: &mut Sheet, st: &mut ReadState) -> Result<(), Error> {
+    fn row(&mut self, l: &mut Reader, h: &mut Sheet, st: &mut ReadState) -> Result<(), Error> {
         let (mut style, mut rep, mut vis, mut default) = (None, 1u32, None, None);
         for (k, v) in l.attributes() {
             match local(k) {
@@ -1817,7 +1817,7 @@ impl Ods {
     }
 
     /// Walks what is inside a cell.
-    fn content<R: Read>(&mut self, l: &mut Reader<R>, c: &mut Content) -> Result<(), Error> {
+    fn content(&mut self, l: &mut Reader, c: &mut Content) -> Result<(), Error> {
         let mut depth = 1u32;
         // Open runs: (depth, start, style).
         let mut open: Vec<(u32, usize, String)> = vec![];

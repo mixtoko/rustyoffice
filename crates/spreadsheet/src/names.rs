@@ -41,7 +41,7 @@ pub fn visible(l: &Workbook) -> Vec<&Name> {
     // Each slicer has a name of its own that says nothing.
     let slicers: Vec<&str> = l.sheets.iter().flat_map(|h| &h.objects).filter_map(|o| if let crate::Content::Slicer(s) = &o.content { Some(&*s.cache) } else { None }).collect();
     let mut v: Vec<&Name> = l.names.iter().filter(|n| !(n.formula == "#N/A" && slicers.iter().any(|s| s.eq_ignore_ascii_case(&n.name)))).filter(|n| !n.name.starts_with(OWN) && !n.name.starts_with("_xlfn.")).collect();
-    v.sort_by_cached_key(|n| (n.name.to_lowercase(), n.sheet));
+    v.light_sort_by_cached_key(|n| (n.name.to_lowercase(), n.sheet));
     v
 }
 

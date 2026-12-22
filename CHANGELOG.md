@@ -7,6 +7,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyImpress and RustyDraw
 - The table styles that a presentation brings can be chosen for its other tables.
 - Charts pasted from another program, and charts or SmartArt copied again before saving (also by duplicating their slide), are saved as what they are: PowerPoint could call the presentation damaged. Those saved by 0.4.4 or before are put right when they are saved again.
+- Large presentations and drawings take less memory to open and to save as ODP and ODG.
+- A chart deleted from a slide leaves the file, with its data. If it had been copied, a piece of the copy could stay in it, broken.
 - The alternative text and the title of a group are kept between ODP and PPTX.
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
@@ -78,10 +80,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Closer to Office and LibreOffice when opening: lighter and darker faces of 3D-looking shapes, smooth lines and labels of charts, brackets of formulas in old documents, page borders, inline shapes and raised pictures of DOC, and conditional formats of XLS and ODS.
 - Large CSV files open in a third less time, and slides with many big shapes over each other are painted five times faster.
 - The program is 2 MB smaller, and most windows take 2 to 3 MB less memory.
+- Then another 3.5 MB smaller, and most files open, scroll and are typed in with 5 to 15 % less work; large photos, with 40 % less.
 - The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- XLSB workbooks with thousands of links open in about a second, not in minutes.
 - Shift+F11 inserts a sheet, as the menu and the help said.
 - A picture in the header or footer of the pages (Header and Footer > Picture…), with its size: a logo, for instance. The ones of Excel files are seen and printed too. ODS keeps one in each header and footer.
 - Check boxes, option buttons, lists, bars and buttons over the cells are drawn and printed, and a click on a check box or an option changes its cell. Buttons run nothing: macros are never run. Kept in XLSX and ODS.

@@ -1,5 +1,6 @@
 //! SmartArt: the finished drawing that Office saves next to its data or, without it, a plain one
 //! made from the data.
+use crate::light_sort::LightSort;
 use crate::theme::Theme;
 use crate::tree::escape;
 use crate::xml::Node;
@@ -84,7 +85,7 @@ fn items(data: &Node) -> Vec<Item> {
         .filter_map(|c| Some((c.attr("srcId")?, c.attr("destId")?, c.num("srcOrd").unwrap_or(0))))
         .take(MAX_POINTS * 2)
         .collect();
-    links.sort_by_key(|l| l.2);
+    links.light_sort_by_key(|l| l.2);
     // Each point once: a loop in the links must not go on for ever.
     let mut left: Vec<&str> = points.iter().map(|p| p.0).collect();
     fn of<'a>(id: &str, points: &[(&'a str, &'a Node)], links: &[(&'a str, &'a str, u32)], left: &mut Vec<&'a str>, depth: usize) -> Vec<Item> {

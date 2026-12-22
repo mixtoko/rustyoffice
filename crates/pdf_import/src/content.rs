@@ -66,9 +66,11 @@ pub type M = [f64; 6];
 pub const ID: M = [1., 0., 0., 1., 0., 0.];
 
 /// `a` then `b`.
+#[inline(always)]
 pub fn mul(a: &M, b: &M) -> M {
     [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]]
 }
+#[inline(always)]
 pub fn apply(m: &M, x: f64, y: f64) -> (f64, f64) {
     (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5])
 }

@@ -470,6 +470,15 @@ pub struct Runner {
 /// At most this many slides or sheets are looked at one by one.
 const MAX_EACH: usize = 16;
 
+/// What is written must open in other programs. With `from`, only if what it was made from did:
+/// an edited file keeps the parts it brought, good or bad.
+#[track_caller]
+fn whole(what: &str, from: Option<&[u8]>, b: &[u8]) {
+    if from.is_none_or(|f| testdir::package::problems(f).is_empty()) {
+        testdir::package::check(what, b);
+    }
+}
+
 fn plain(b: &[u8]) -> bool {
     use document::plain::{from_document, to_docx, Format};
     let mut ok = true;
@@ -556,6 +565,7 @@ impl Runner {
         let ok = e.paste_bytes(0, b).is_ok();
         if ok {
             let b = e.bytes().expect("what was pasted is saved");
+            whole("shapes pasted", None, &b);
             let mut q = ooxml::Package::from_bytes(b).expect("and it is a package");
             let _ = presentation::read(&mut q, &mut self.fonts, &mut |_| {}).expect("that is read");
         }
@@ -571,6 +581,7 @@ impl Runner {
         let Ok(im) = odf::slides::svg_import::import(b) else { return false };
         // What Insert > Image does with it: the ODG as a presentation, its first page drawn.
         let Ok(pptx) = odf::slides::to_pptx(&im.odg) else { return false };
+        whole("SVG to PPTX", None, &pptx.bytes);
         let Ok(mut e) = presentation::edit::Editor::new(pptx.bytes) else { return false };
         e.draw(0, &mut self.fonts).is_ok()
     }
@@ -597,15 +608,19 @@ impl Runner {
         let n = doc.page_count().min(MAX_EACH);
         let c = pdf_import::convert(&doc, 0..n, &o);
         let Ok(pptx) = odf::slides::to_pptx(&c.odg) else { return false };
+        whole("PDF to PPTX", None, &pptx.bytes);
         let Ok(mut e) = presentation::edit::Editor::new(pptx.bytes) else { return false };
-        taken_to_another(&mut e);
+        taken_to_another(&mut e, true);
         e.draw(0, &mut self.fonts).is_ok()
     }
 
     fn slides(&mut self, b: &[u8]) -> bool {
         let pptx = match odf::kind(b) {
             Some(odf::Kind::Presentation | odf::Kind::Drawing) => match odf::slides::to_pptx(b) {
-                Ok(c) => c.bytes,
+                Ok(c) => {
+                    whole("ODP to PPTX", Some(b), &c.bytes);
+                    c.bytes
+                }
                 Err(_) => return false,
             },
             _ => b.to_vec(),
@@ -614,7 +629,7 @@ impl Runner {
         let ok = presentation::read(&mut q, &mut self.fonts, &mut |_| {}).is_ok();
         lighter(&pptx);
         if let Ok(mut e) = presentation::edit::Editor::new(pptx.clone()) {
-            taken_to_another(&mut e);
+            taken_to_another(&mut e, testdir::package::problems(&pptx).is_empty());
             for i in 0..e.num().min(MAX_EACH) {
                 let _ = e.effects(i);
                 let list = e.animation_list(i);
@@ -642,10 +657,14 @@ impl Runner {
                     e.undo(false);
                 }
             }
-            let _ = e.bytes();
+            if let Ok(b) = e.bytes() {
+                whole("an edited PPTX", Some(&pptx), &b);
+            }
         }
         // Back to ODP: the animations and transitions written from what PPTX says.
-        let _ = odf::slides::from_pptx(&pptx);
+        if let Ok(c) = odf::slides::from_pptx(&pptx) {
+            whole("PPTX to ODP", Some(&pptx), &c.bytes);
+        }
         ok
     }
 
@@ -657,9 +676,13 @@ impl Runner {
         let _ = layout::layout(&d, &mut self.fonts);
         lighter(b);
         // What saving an edited copy does with it.
-        let _ = odf::text::from_docx(b);
+        if let Ok(c) = odf::text::from_docx(b) {
+            whole("DOCX to ODT", Some(b), &c.bytes);
+        }
         if let Ok(r) = odf::text::to_rtf(b, &mut |_, _| None) {
-            let _ = binary::rtf::to_docx(&r.bytes);
+            if let Ok(c) = binary::rtf::to_docx(&r.bytes) {
+                whole("RTF of a DOCX to DOCX", None, &c.bytes);
+            }
         }
         if !d.named_sections.is_empty() {
             if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {
@@ -670,8 +693,9 @@ impl Runner {
                     let _ = e.remove_named_section(at, &s.name);
                 }
                 let _ = layout::layout_editable(&e.doc, &mut self.fonts);
-                let b = e.bytes().expect("an edited document is saved");
-                document::edit::Editor::new(b).expect("an edited document is read again");
+                let saved = e.bytes().expect("an edited document is saved");
+                whole("an edited DOCX", Some(b), &saved);
+                document::edit::Editor::new(saved).expect("an edited document is read again");
             }
         }
         true
@@ -699,6 +723,7 @@ impl Runner {
         let _ = binary::kind(b);
         if b.starts_with(b"PK") {
             let Ok(c) = binary::xlsb::to_xlsx(b) else { return false };
+            whole("XLSB to XLSX", Some(b), &c.bytes);
             if let Ok(mut q) = Package::from_bytes(c.bytes) {
                 let _ = spreadsheet::Workbook::from_package(&mut q, &mut |_| {});
             }
@@ -711,6 +736,7 @@ impl Runner {
         }
         for c in [binary::doc::to_docx(b), binary::rtf::to_docx(b)].into_iter().flatten() {
             ok = true;
+            whole("DOC or RTF to DOCX", None, &c.bytes);
             if let Ok(mut q) = Package::from_bytes(c.bytes) {
                 if let Some((part, n)) = q.primary().ok().and_then(|p| q.xml(&p).ok().map(|n| (p, n))) {
                     let _ = document::Document::read(&mut q, &part, &n, &mut Default::default());
@@ -719,12 +745,14 @@ impl Runner {
         }
         if let Ok(c) = binary::xls::to_xlsx(b) {
             ok = true;
+            whole("XLS to XLSX", None, &c.bytes);
             if let Ok(mut q) = Package::from_bytes(c.bytes) {
                 let _ = spreadsheet::Workbook::from_package(&mut q, &mut |_| {});
             }
         }
         if let Ok(c) = binary::ppt::to_pptx(b) {
             ok = true;
+            whole("PPT to PPTX", None, &c.bytes);
             if let Ok(mut q) = Package::from_bytes(c.bytes) {
                 let _ = presentation::read(&mut q, &mut self.fonts, &mut |_| {});
             }
@@ -777,6 +805,7 @@ fn chart_everywhere(c: &presentation::edit::ClippedChart) {
     let _ = e.copy_of_chart(&mut l, 0, (0, 0), (100., 100.), &c.xml, None);
     if e.paste_chart(&mut l, 0, (0, 0), (100., 100.), &c.xml, "Data", c.description.as_deref()).is_ok() {
         let b = e.bytes(&l).expect("a workbook with a pasted chart is saved");
+        whole("a pasted chart", None, &b);
         let m = spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(b).expect("and it is a package"), &mut |_| {}).expect("that is read");
         assert_eq!(m.sheets.len(), 2, "with the sheet of its data");
     }
@@ -885,12 +914,16 @@ fn odf(b: &[u8]) -> bool {
         for k in 0..3 {
             if let Ok(c) = from(k, b) {
                 ok = true;
-                let _ = to(&c.bytes);
+                whole("OOXML to ODF", Some(b), &c.bytes);
+                if let Some((_, again)) = to(&c.bytes) {
+                    whole("ODF of an OOXML to OOXML", Some(&c.bytes), &again);
+                }
             }
         }
         return ok;
     }
     let Some((k, office)) = to(b) else { return false };
+    whole("ODF to OOXML", Some(b), &office);
     let Ok(mut q) = Package::from_bytes(office.clone()) else { return false };
     for n in 1..=8 {
         for folder in ["xl", "word", "ppt"] {
@@ -900,7 +933,9 @@ fn odf(b: &[u8]) -> bool {
             }
         }
     }
-    let _ = from(k, &office);
+    if let Ok(c) = from(k, &office) {
+        whole("OOXML of an ODF to ODF", Some(&office), &c.bytes);
+    }
     true
 }
 
@@ -923,8 +958,18 @@ fn chart(x: &ooxml::xml::Node, part: &[u8]) {
     }
 }
 
+/// Saves an edited workbook, and checks it if the one that was opened was `good`.
+#[track_caller]
+fn whole_book(e: &mut spreadsheet::edit::Editor, l: &spreadsheet::Workbook, good: bool) {
+    if let Ok(b) = e.bytes(l) {
+        if good {
+            testdir::package::check("an edited XLSX", &b);
+        }
+    }
+}
+
 /// Clicks on the slicers, changes what they filter and removes them.
-fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
+fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
     for i in 0..l.sheets.len().min(3) {
         let list: Vec<usize> = (0..l.sheets[i].objects.len()).filter(|o| l.slicer(i, *o).is_some()).take(6).collect();
         if list.is_empty() {
@@ -947,21 +992,21 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
             }
         }
         let _ = e.insert(&mut l, i, spreadsheet::edit::Axis2::Columns, 1, -1);
-        let _ = e.bytes(&l);
+        whole_book(e, &l, good);
         for o in list.iter().rev() {
             let _ = e.remove_object(&mut l, i, *o);
         }
-        let _ = e.bytes(&l);
+        whole_book(e, &l, good);
     }
 }
 
 /// Refreshes the pivot tables, changes the groups of their fields and undoes it.
-fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
+fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good: bool) {
     for i in 0..l.sheets.len().min(3) {
         for k in 0..l.sheets[i].pivots().len().min(3) {
             let Ok(d) = e.read_pivot(&l, i, k) else { continue };
             let _ = e.refresh_pivot(&mut l, i, k);
-            let _ = e.bytes(&l);
+            whole_book(e, &l, good);
             let mut n = d.clone();
             for field in d.rows.iter().chain(&d.columns).take(4) {
                 n.order.insert(*field, spreadsheet::pivot::Order { descending: field % 2 == 0, by: (field % 3 > 0).then_some(0) });
@@ -969,7 +1014,7 @@ fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
             }
             n.values.iter_mut().zip([1, 2, 3, 0]).for_each(|(v, s)| v.show = spreadsheet::pivot::Show::ALL[s]);
             let _ = e.change_pivot(&mut l, i, k, &n);
-            let _ = e.bytes(&l);
+            whole_book(e, &l, good);
             for field in 0..spreadsheet::pivot::fields(&l, &d).len().min(6) {
                 let mut n = d.clone();
                 n.ungroup(&l, field);
@@ -982,11 +1027,11 @@ fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
                 };
                 if done.is_ok() {
                     let _ = e.change_pivot(&mut l, i, k, &n);
-                    let _ = e.bytes(&l);
+                    whole_book(e, &l, good);
                 }
             }
             while e.undo(&mut l, false).is_some() {}
-            let _ = e.bytes(&l);
+            whole_book(e, &l, good);
         }
     }
 }
@@ -997,7 +1042,10 @@ const MAX_CELLS: usize = 1 << 19;
 fn sheets(b: &[u8]) -> bool {
     let xlsx = match odf::kind(b) {
         Some(odf::Kind::Sheet) => match odf::sheets::to_xlsx(b) {
-            Ok(c) => c.bytes,
+            Ok(c) => {
+                whole("ODS to XLSX", Some(b), &c.bytes);
+                c.bytes
+            }
             Err(_) => return false,
         },
         _ => b.to_vec(),
@@ -1016,11 +1064,12 @@ fn sheets(b: &[u8]) -> bool {
     if l.sheets.iter().map(|h| h.num_cells()).sum::<usize>() > MAX_CELLS {
         return true;
     }
+    let good = testdir::package::problems(&xlsx).is_empty();
     // Saving: styles and panes are written back from what was read.
     if let Ok(q) = Package::from_bytes(xlsx.clone()) {
         if let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) {
-            let _ = e.bytes(&l);
-            slicers(&mut e, l.clone());
+            whole_book(&mut e, &l, good);
+            slicers(&mut e, l.clone(), good);
         }
     }
     // A click on each control, and all of them saved.
@@ -1055,7 +1104,7 @@ fn sheets(b: &[u8]) -> bool {
     }
     if l.sheets.iter().any(|h| !h.pivots().is_empty()) {
         if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
-            pivots(&mut e, l.clone());
+            pivots(&mut e, l.clone(), good);
         }
     }
     // The tables, as Table Design and their filter buttons change them.
@@ -1073,16 +1122,18 @@ fn sheets(b: &[u8]) -> bool {
                     let _ = e.table_to_range(&mut l, i, 0);
                 }
             }
-            let _ = e.bytes(&l);
+            whole_book(&mut e, &l, good);
         }
     }
-    let _ = odf::sheets::from_xlsx(&xlsx);
+    if let Ok(c) = odf::sheets::from_xlsx(&xlsx) {
+        whole("XLSX to ODS", Some(&xlsx), &c.bytes);
+    }
     true
 }
 
 /// Fills in the first fields of a form, all at once and as whoever writes in them would.
 /// A slide or page taken to another file twice, which is then saved and opened.
-fn taken_to_another(from: &mut presentation::edit::Editor) {
+fn taken_to_another(from: &mut presentation::edit::Editor, good: bool) {
     let mut e = presentation::edit::Editor::blank();
     e.own_sizes = true;
     if e.import_slides(from, &[0], 1, true).is_err() {
@@ -1091,6 +1142,9 @@ fn taken_to_another(from: &mut presentation::edit::Editor) {
     let _ = e.import_slides(from, &[0], 2, true);
     let n = e.num();
     if let Ok(b) = e.bytes() {
+        if good {
+            testdir::package::check("slides taken to another file", &b);
+        }
         let again = presentation::edit::Editor::new(b).expect("a file with slides of another cannot be opened");
         assert_eq!(again.num(), n);
     }

@@ -521,7 +521,7 @@ impl Workbook {
 
 /// The workbooks that a file says it reads, with what it keeps of them.
 pub(crate) fn read(q: &mut Package, workbook: &ooxml::xml::Node, rels: &ooxml::Relationships) -> Books {
-    let folder = q.path.as_deref().map(Path::new).filter(|p| p.is_absolute()).and_then(Path::parent).map(Path::to_path_buf);
+    let folder = q.path.as_deref().map(Path::new).filter(|p| paths::from_root(p)).and_then(Path::parent).map(Path::to_path_buf);
     let mut books = Books { folder, ..Default::default() };
     let Some(refs) = workbook.child("externalReferences") else { return books };
     let (mut cells, mut bytes) = (MAX_KEPT, MAX_TEXT);
@@ -541,7 +541,7 @@ pub(crate) fn read(q: &mut Package, workbook: &ooxml::xml::Node, rels: &ooxml::R
     }
     books
 }
-fn read_part(l: &mut Reader<&mut dyn std::io::Read>, b: &mut Book, rels: &ooxml::Relationships, cells: &mut usize, bytes: &mut usize) -> Result<(), Error> {
+fn read_part(l: &mut Reader, b: &mut Book, rels: &ooxml::Relationships, cells: &mut usize, bytes: &mut usize) -> Result<(), Error> {
     let mut at: Option<usize> = None;
     let mut found: HashMap<usize, Cells> = HashMap::new();
     let r = loop {

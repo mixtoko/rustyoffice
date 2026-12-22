@@ -8,6 +8,7 @@ description="PDF reader for RustyDraw: pages to an editable ODG drawing"
 # Everything here is written for the suite: the only dependencies are the ones it already has.
 [dependencies]
 memchr="2"
+ooxml.workspace=true
 encryption.workspace=true
 fontfile.workspace=true
 # Its operations with shapes, for the clipping paths.
@@ -29,4 +30,3 @@ pdf.workspace=true
 odf.workspace=true
 document.workspace=true
 layout.workspace=true
-ooxml.workspace=true

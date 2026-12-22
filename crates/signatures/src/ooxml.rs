@@ -460,10 +460,10 @@ fn drop_elements(xml: &[u8], tag: &str, drop: impl Fn(&Element) -> bool) -> Resu
 pub fn strip(b: Vec<u8>) -> Result<Vec<u8>, Error> {
     let pkg = Package::open(&b)?;
     let gone: Vec<String> = pkg.names.iter().filter(|n| n.to_ascii_lowercase().starts_with("_xmlsignatures/")).cloned().collect();
+    drop(pkg);
     if gone.is_empty() {
         return Ok(b);
     }
-    drop(pkg);
     let mut q = ooxml::Package::from_bytes(b).map_err(|e| Error::Malformed(e.to_string()))?;
     for n in &gone {
         q.delete(n);

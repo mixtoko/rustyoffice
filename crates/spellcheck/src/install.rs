@@ -8,6 +8,7 @@
 //! the user already has can be installed too; from it only dictionary files with plain names are
 //! taken. Each language goes to `user_root()/<code>/`, written aside first and moved into place
 //! whole, so a failure never leaves half a dictionary.
+use ooxml::light_sort::LightSort;
 use crate::dictionaries::{self, plain_code};
 use crate::{normalize, MAX_FILE};
 use sha2::{Digest, Sha256};
@@ -173,7 +174,7 @@ pub fn install_oxt(file: &Path, root: &Path) -> Result<PathBuf, String> {
         return Err("el archivo es demasiado grande".into());
     }
     let b = std::fs::read(file).map_err(|e| e.to_string())?;
-    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&b[..])).map_err(|_| "no es una extensión de LibreOffice (.oxt) válida".to_string())?;
+    let mut z = ooxml::archive(&b).map_err(|_| "no es una extensión de LibreOffice (.oxt) válida".to_string())?;
     if z.len() > MAX_ENTRIES {
         return Err("la extensión tiene demasiados archivos".into());
     }
@@ -236,7 +237,7 @@ fn main_code(files: &[(Kind, String, Vec<u8>)]) -> Option<String> {
         .map(normalize)
         .filter(|c| plain_code(c))
         .collect();
-    pairs.sort_by_key(|c| {
+    pairs.light_sort_by_key(|c| {
         let l = c.split('_').next().unwrap_or("");
         (*c != format!("{l}_{}", l.to_ascii_uppercase()), c.clone())
     });

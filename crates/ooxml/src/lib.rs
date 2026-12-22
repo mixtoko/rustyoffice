@@ -1,4 +1,5 @@
 //! Common base: OOXML ZIP package, relationships, XML, theme, number formats and charts.
+pub mod fast_hash;
 pub mod key;
 pub mod light_sort;
 pub mod named_section;
@@ -16,13 +17,15 @@ pub mod shared_parts;
 pub mod picture;
 pub mod properties;
 pub mod regional;
-pub mod xml;
 pub mod word_fields;
 pub mod bibliography;
 pub mod condition;
 pub mod custom;
 pub mod table_styles;
 mod pack;
+/// Apart, so that it is built for speed; the rest of this is built for size.
+pub use ::xml;
+pub use xml::Error;
 mod text_language;
 pub mod drawing_scale;
 pub mod groups;
@@ -35,7 +38,7 @@ use std::fs::File;
 use std::io::{BufReader, Cursor, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use xml::{Reader, Node};
+use xml::{Node, Reader, TOO_LARGE_MARK};
 
 /// The functions newer than an XLS, that names them with `_xlfn.`, which an XLSX saves without it. Some
 /// programs leave it in the XLSX too, and there others do not know them so.
@@ -51,41 +54,6 @@ pub fn without_needless_prefix(name: &str) -> Option<&str> {
 
 const MAX_PART: u64 = 512 << 20;
 const MAX_TOTAL: u64 = 1 << 30;
-
-#[derive(Debug, Clone)]
-pub enum Error {
-    Corrupt(String),
-    Protected,
-    Large,
-    Io(String),
-}
-
-impl Error {
-    pub(crate) fn from_io(e: std::io::Error) -> Error {
-        if e.to_string() == TOO_LARGE_MARK {
-            Error::Large
-        } else {
-            Error::Corrupt(format!("no se pudo descomprimir ({e})"))
-        }
-    }
-}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            Error::Corrupt(d) => write!(f, "El archivo está dañado o no es válido: {d}."),
-            Error::Protected => write!(
-                f,
-                "El archivo tiene contraseña o usa un formato antiguo con otra extensión."
-            ),
-            Error::Large => write!(f, "El archivo es demasiado grande para abrirlo con seguridad."),
-            Error::Io(e) => write!(f, "No se pudo leer el archivo: {e}."),
-        }
-    }
-}
-impl std::error::Error for Error {}
-
-const TOO_LARGE_MARK: &str = "oficina: parte demasiado grande";
 
 struct Limited<'a, R> {
     r: R,
@@ -119,6 +87,12 @@ pub type Relationships = std::collections::BTreeMap<String, Relationship>;
 /// Where a package is read from: one kind for all, so that the code that reads them is there once.
 pub trait Font: Read + Seek + Send {}
 impl<T: Read + Seek + Send> Font for T {}
+/// A ZIP file read from anywhere.
+pub type Archive<'a> = zip::ZipArchive<Box<dyn Font + 'a>>;
+/// The ZIP file in `b`.
+pub fn archive(b: &[u8]) -> zip::result::ZipResult<Archive<'_>> {
+    zip::ZipArchive::new(Box::new(Cursor::new(b)))
+}
 
 /// Changed or new parts: name as written and content; with no content, deleted.
 pub type Changes = std::collections::BTreeMap<String, (String, Option<Arc<Vec<u8>>>)>;
@@ -144,7 +118,7 @@ impl Repeats {
 }
 
 pub struct Package {
-    zip: Option<zip::ZipArchive<Box<dyn Font>>>,
+    zip: Option<Archive<'static>>,
     index: HashMap<String, usize>,
     max_part: u64,
     remaining: u64,
@@ -237,7 +211,7 @@ impl Package {
         let put = |z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], op| -> Result<(), zip::result::ZipError> {
             // Big parts are compressed by several threads and copied in.
             if let Some(a) = Some(b).filter(|b| b.len() >= pack::LARGE).and_then(|b| pack::single(n, b)) {
-                return z.raw_copy_file(zip::ZipArchive::new(Cursor::new(&a[..]))?.by_index_raw(0)?);
+                return z.raw_copy_file(archive(&a)?.by_index_raw(0)?);
             }
             z.start_file(n, op)?;
             Ok(z.write_all(b)?)

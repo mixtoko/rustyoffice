@@ -63,6 +63,11 @@ pub fn is_network(target: &str) -> bool {
     let p = path_of(target);
     p.starts_with("//") || p.split('/').any(|n| matches!(n, "gvfs" | ".gvfs")) || !is_drive(&p) && p.split('/').next().is_some_and(|h| h.contains(':'))
 }
+/// Whether it does not hang from another folder. `/folder/x`, as other systems write it, is not
+/// absolute in Windows, that misses its drive, and it has to be kept as it came.
+pub(super) fn from_root(p: &Path) -> bool {
+    p.has_root() || is_drive(&p.to_string_lossy())
+}
 /// Folder, with its last bar, and name.
 pub(super) fn shown(target: &str) -> (String, String) {
     let p = path_of(target);
@@ -94,7 +99,7 @@ fn plain(p: &Path) -> PathBuf {
 /// What tells one workbook from another.
 fn compared(p: &str, folder: Option<&Path>) -> String {
     let q = Path::new(p);
-    let q = if q.is_absolute() || is_drive(p) { q.to_path_buf() } else { folder.map_or_else(|| q.to_path_buf(), |f| f.join(q)) };
+    let q = if from_root(q) { q.to_path_buf() } else { folder.map_or_else(|| q.to_path_buf(), |f| f.join(q)) };
     let s = plain(&q).to_string_lossy().replace('\\', "/");
     if cfg!(windows) { s.to_lowercase() } else { s }
 }
@@ -117,8 +122,7 @@ pub(super) fn to_target(typed: &str, folder: Option<&Path>) -> Result<String, St
         return Err("Solo se leen libros de este equipo, no de la red".into());
     }
     let q = plain(Path::new(&p));
-    let absolute = q.is_absolute() || is_drive(&p);
-    if !absolute {
+    if !from_root(&q) {
         return Ok(encode(&q.to_string_lossy().replace('\\', "/")));
     }
     if let Some(r) = folder.and_then(|f| q.strip_prefix(plain(f)).ok()) {

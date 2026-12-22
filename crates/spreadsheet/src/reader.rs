@@ -1,7 +1,8 @@
+use ooxml::light_sort::LightSort;
 use crate::arrays::{Array, Fill, MAX_ARRAYS};
 use crate::styles::Styles;
 use crate::*;
-use ooxml::xml::{Ev, Reader, Node};
+use ooxml::xml::{number, Ev, Reader, Node};
 use ooxml::{Package, Relationships};
 use std::path::Path;
 
@@ -42,7 +43,7 @@ fn escapes(s: &mut String) {
 }
 
 /// Text of `on` or `is`, with its runs if it has its own formatting. Ignores the phonetic guide.
-fn read_si<R: std::io::Read>(l: &mut Reader<R>, e: &Styles, fonts: &mut crate::rich::Fonts) -> Result<(String, Vec<Run>), Error> {
+fn read_si(l: &mut Reader, e: &Styles, fonts: &mut crate::rich::Fonts) -> Result<(String, Vec<Run>), Error> {
     let (mut t, mut v) = (String::new(), vec![]);
     loop {
         match l.next()? {
@@ -162,7 +163,7 @@ struct ReadState<'a> {
 }
 
 impl ReadState<'_> {
-    fn cells(&self, l: &mut Reader<&mut dyn std::io::Read>, h: &mut Sheet, heights: &mut Vec<(u32, u32, f32)>, autos: &mut Vec<u32>) -> Result<(), Error> {
+    fn cells(&self, l: &mut Reader, h: &mut Sheet, heights: &mut Vec<(u32, u32, f32)>, autos: &mut Vec<u32>) -> Result<(), Error> {
         // A second `sheetData` (only in a broken file) adds rows after the first one's.
         let mut in_order = h.rows.is_empty();
         let r = self.unsorted_cells(l, h, heights, autos, &mut in_order);
@@ -217,7 +218,7 @@ impl ReadState<'_> {
         }
         h.arrays.set(a.anchor(), Some(*a));
     }
-    fn unsorted_cells(&self, l: &mut Reader<&mut dyn std::io::Read>, h: &mut Sheet, heights: &mut Vec<(u32, u32, f32)>, autos: &mut Vec<u32>, in_order: &mut bool) -> Result<(), Error> {
+    fn unsorted_cells(&self, l: &mut Reader, h: &mut Sheet, heights: &mut Vec<(u32, u32, f32)>, autos: &mut Vec<u32>, in_order: &mut bool) -> Result<(), Error> {
         let mut f: Option<u32> = None;
         let mut value: Vec<u8> = vec![];
         // Cells of the arrays: too many are only in a file made to be slow.
@@ -228,7 +229,9 @@ impl ReadState<'_> {
         loop {
             match l.next()? {
                 Ev::Open if l.name() == b"row" => {
-                    let n = match l.attr_num::<u32>("r") {
+                    let [r, custom_format, s, hidden, custom_height, ht, level, collapsed] =
+                        l.attrs([b"r", b"customFormat", b"s", b"hidden", b"customHeight", b"ht", b"outlineLevel", b"collapsed"]);
+                    let n = match r.and_then(number::<u32>) {
                         Some(r) if r >= 1 => r - 1,
                         _ => f.map_or(0, |f| f.saturating_add(1)),
                     };
@@ -237,14 +240,14 @@ impl ReadState<'_> {
                     }
                     f = Some(n);
                     let on = |b: Option<&[u8]>| matches!(b, Some(b"1" | b"true"));
-                    let style = on(l.attr_bool(b"customFormat")).then(|| l.attr_num::<u16>("s")).flatten();
-                    let hidden = on(l.attr_bool(b"hidden"));
-                    let fixed_height = on(l.attr_bool(b"customHeight"));
-                    let ht = l.attr_num::<f32>("ht").filter(|x| x.is_finite());
-                    let level = l.attr_num::<u8>("outlineLevel").unwrap_or(0);
+                    let style = on(custom_format).then(|| s.and_then(number::<u16>)).flatten();
+                    let hidden = on(hidden);
+                    let fixed_height = on(custom_height);
+                    let ht = ht.and_then(number::<f32>).filter(|x| x.is_finite());
+                    let level = level.and_then(number::<u8>).unwrap_or(0);
                     if n < MAX_ROWS {
                         h.outline.rows.add(n, n + 1, level);
-                        if on(l.attr_bool(b"collapsed")) {
+                        if on(collapsed) {
                             h.outline.collapsed_rows.insert(n);
                         }
                     }
@@ -275,17 +278,17 @@ impl ReadState<'_> {
                     while !repeated {
                         match l.next()? {
                             Ev::Open if l.name() == b"c" => {
-                                let c = l
-                                    .attr_bool(b"r")
+                                let [r, s, t_attr, cm] = l.attrs([b"r", b"s", b"t", b"cm"]);
+                                let c = r
                                     .and_then(|r| std::str::from_utf8(r).ok())
                                     .and_then(cell_ref)
                                     .map_or(col, |r| r.1);
-                                let style = l.attr_num::<u16>("s").unwrap_or(0);
+                                let style = s.and_then(number::<u16>).unwrap_or(0);
                                 let mut t = [0u8; 9];
-                                let tb = l.attr_bool(b"t").unwrap_or(b"n");
+                                let tb = t_attr.unwrap_or(b"n");
                                 let nt = tb.len().min(9);
                                 t[..nt].copy_from_slice(&tb[..nt]);
-                                let dynamic = !self.dynamic.is_empty() && l.attr_num::<usize>("cm").is_some_and(|i| i > 0 && self.dynamic.get(i - 1) == Some(&true));
+                                let dynamic = !self.dynamic.is_empty() && cm.and_then(number::<usize>).is_some_and(|i| i > 0 && self.dynamic.get(i - 1) == Some(&true));
                                 let mut array: Option<Box<Array>> = None;
                                 value.clear();
                                 let mut has_v = false;
@@ -813,7 +816,7 @@ impl ReadState<'_> {
             };
             h.used = (h.used.0.max(q.row + 1), h.used.1.max(q.col + 1));
         }
-        h.warnings.sort_unstable();
+        h.warnings.light_sort();
         h.warnings.dedup();
         Ok(())
     }

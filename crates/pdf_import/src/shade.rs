@@ -1,5 +1,6 @@
 //! Axial and radial shadings (ISO 32000-2, 8.7.4.5) as the gradients a drawing has: they run
 //! along the whole box of the shape, so their colours are worked out again for each one.
+use ooxml::light_sort::LightSort;
 use crate::color::{nums, Function, Space};
 use crate::content::{apply, M};
 use crate::file::File;
@@ -185,7 +186,7 @@ impl Shade {
                 v.push((u, self.colors[i]));
             }
         }
-        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.light_sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut tolerance = 2.5;
         loop {
             let r = thin(&v, tolerance);

@@ -216,7 +216,7 @@ impl Editor {
         let n = Tree::read(template::slide(&d.bookmarks).as_bytes()).map_err(err)?.root.to_node();
         let mut rels = Relationships::new();
         rels.insert("rId1".into(), Relationship { kind: "slideLayout".into(), target: d.part.clone(), external: false });
-        let (mut p, v, _) = self.reader.draw(&mut self.q, f, &n, rels, 0, true, None);
+        let (mut p, v, _) = self.reader.draw(&mut self.q, f, n, rels, 0, true, None);
         // The hint texts of the placeholders, as Impress shows them in the master.
         p.commands.extend(v.iter().flat_map(|x| x.track.iter().cloned()));
         Ok((p, v))

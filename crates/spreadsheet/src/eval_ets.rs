@@ -1,5 +1,6 @@
 //! FORECAST.ETS and company: exponential smoothing with trend and seasons (Holt-Winters).
 //! It starts and tunes the constants as LibreOffice does, so that both give the same.
+use ooxml::light_sort::LightSort;
 use super::more::{normal_inv, MAX_MAT};
 use super::*;
 
@@ -45,7 +46,7 @@ impl Model {
             return Err(NUM);
         }
         let mut p: Vec<(f64, f64)> = x.iter().copied().zip(y.iter().copied()).collect();
-        p.sort_by(|a, b| a.0.total_cmp(&b.0));
+        p.light_sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut m = Model { additive: s.additive, ..Default::default() };
         let in_calendar = p[0].0 >= 1. && p[p.len() - 1].0 < 2_958_466.;
         if in_calendar {

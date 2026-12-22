@@ -1,4 +1,5 @@
 //! Pivot tables: computed from their source, in tabular form, like Excel's.
+use ooxml::light_sort::LightSort;
 use crate::eval::Value;
 use crate::filter::Memo;
 use crate::{Sheet, Workbook, Range, Kind};
@@ -371,7 +372,7 @@ pub(crate) fn raw_items(l: &Workbook, d: &Definition, column: usize, most: usize
         }
     }
     let mut v = seen.items;
-    v.sort_by(Item::compare);
+    v.light_sort_by(Item::compare);
     v
 }
 
@@ -487,7 +488,7 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     let mut nums: Vec<f64> = Vec::with_capacity(total * kn);
     let mut full: Vec<bool> = Vec::with_capacity(total * kn);
     let mut cols: Vec<(u32, usize, bool)> = which.iter().enumerate().map(|(j, c)| (o.c0 + *c as u32, j, false)).chain(d.values.iter().enumerate().map(|(k, v)| (o.c0 + v.field as u32, k, true))).collect();
-    cols.sort_by_key(|x| x.0);
+    cols.light_sort_by_key(|x| x.0);
     let mut row_u = vec![0u32; mu];
     let mut row_v = vec![(f64::NAN, false); kn];
     for f in fa..=fb {
@@ -659,10 +660,10 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     let raw = columns.which.iter().zip(&columns.list).filter(|(c, _)| d.grouped.contains_key(c) || d.extra.iter().any(|x| d.column(x.base) == **c));
     let raw = raw.map(|(c, v)| {
         let mut v = v.clone();
-        v.sort_by(Item::compare);
+        v.light_sort_by(Item::compare);
         (*c, v)
     });
-    let mut c = Calc { raw: raw.collect(), items: items.clone(), ..Default::default() };
+    let mut c = Calc { raw: ooxml::light_sort::small_map(raw), items: items.clone(), ..Default::default() };
     let p = d.filters.len() as u32;
     c.page_idx = if p > 0 { p + 1 } else { 0 };
     let header = if col_axis { col_levels as u32 } else { 0 };
