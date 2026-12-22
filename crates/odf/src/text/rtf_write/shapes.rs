@@ -369,6 +369,12 @@ fn line(l: Option<&drawing::Line>) -> String {
         DashStyle::Dash => 6,
         DashStyle::LongDash => 7,
         DashStyle::DashDot => 8,
+        DashStyle::ShortDash => 1,
+        DashStyle::ShortDashDot => 3,
+        DashStyle::ShortDashDotDot => 4,
+        DashStyle::Dot => 5,
+        DashStyle::LongDashDot => 9,
+        DashStyle::LongDashDotDot => 10,
     };
     if dash > 0 {
         o += &property("lineDashing", dash);

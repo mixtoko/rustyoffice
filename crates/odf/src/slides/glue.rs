@@ -3,7 +3,8 @@
 //! size); in the PPTX in memory they travel with the shape (`extras`, key `glue`), and which one
 //! each end of a connector uses, with the connector (key `joins`).
 use super::dom::El;
-use super::model::Shape;
+use super::model::{Kind, Shape};
+use std::collections::HashMap;
 use std::fmt::Write;
 
 /// Most points of a shape.
@@ -27,6 +28,87 @@ pub fn connection(points: &[(u32, f64, f64)], k: usize) -> Option<u32> {
 /// Connection of a file's point `id`.
 pub fn by_id(points: &[(u32, f64, f64)], id: u32) -> Option<u32> {
     connection(points, points.iter().position(|p| p.0 == id)?)
+}
+
+type Sites = &'static [(f64, f64)];
+/// The sites of the preset of a shape, when they are not the four sides.
+pub fn sites(f: &Shape) -> Option<Sites> {
+    match &f.kind {
+        Kind::Geom { prst, .. } => ooxml::shapes::sites(prst),
+        _ => None,
+    }
+}
+/// The connections of a PPTX, which number the sites of each preset in its own way, to the four
+/// sides. What is not in the middle of a side becomes a point of the shape.
+pub fn from_sites(shapes: &mut [Shape]) {
+    type Found = HashMap<u32, (Sites, bool, bool, Vec<(u32, f64, f64)>)>;
+    fn find(v: &[Shape], m: &mut Found) {
+        for f in v {
+            if let (Some(i), Some(s)) = (f.id, sites(f)) {
+                m.insert(i, (s, f.bbox.fh, f.bbox.fv, f.glue.clone()));
+            }
+            if let Kind::Group(h) = &f.kind {
+                find(h, m);
+            }
+        }
+    }
+    fn join(v: &mut [Shape], m: &mut Found) {
+        for f in v {
+            if let Kind::Group(h) = &mut f.kind {
+                join(h, m);
+            }
+            // Those with a label say the side.
+            if f.text.is_some() {
+                continue;
+            }
+            let Some(l) = &mut f.link else { continue };
+            for (id, idx) in [&mut l.begin, &mut l.end].into_iter().flatten() {
+                let Some((s, fh, fv, glue)) = m.get_mut(id) else { continue };
+                let k = (*idx % OWN) as usize;
+                let side = ooxml::shapes::side_of_site(s, k) as u32;
+                if own(*idx).is_some() {
+                    *idx = *idx / OWN * OWN + side;
+                    continue;
+                }
+                *idx = side;
+                let Some(p) = s.get(k).filter(|p| !ooxml::shapes::is_middle(**p)) else { continue };
+                let q = |b: bool, x: f64| if b { 1. - x } else { x };
+                let p = (q(*fh, p.0), q(*fv, p.1));
+                let n = glue.iter().position(|g| (g.1 - p.0).hypot(g.2 - p.1) < 0.01).unwrap_or(glue.len());
+                if n == glue.len() {
+                    if n == MAX {
+                        continue;
+                    }
+                    glue.push((n as u32 + 4, p.0, p.1));
+                }
+                *idx = OWN * (n as u32 + 1) + side;
+            }
+        }
+    }
+    fn put(v: &mut [Shape], m: &Found) {
+        for f in v {
+            if let Some(x) = f.id.and_then(|i| m.get(&i)) {
+                f.glue = x.3.clone();
+            }
+            if let Kind::Group(h) = &mut f.kind {
+                put(h, m);
+            }
+        }
+    }
+    let mut m = HashMap::new();
+    find(shapes, &mut m);
+    if !m.is_empty() {
+        join(shapes, &mut m);
+        put(shapes, &m);
+    }
+}
+/// The number in a PPTX of a connection to `f`.
+pub fn site(f: &Shape, idx: u32) -> u32 {
+    let side = if own(idx).is_some() { idx % OWN } else { idx };
+    let Some(s) = sites(f) else { return side };
+    let q = |b: bool, x: f64| if b { 1. - x } else { x };
+    let there = own(idx).and_then(|k| f.glue.get(k)).and_then(|p| ooxml::shapes::site_at(s, (q(f.bbox.fh, p.1), q(f.bbox.fv, p.2))));
+    there.unwrap_or_else(|| ooxml::shapes::site_of_side(s, side as u8 % 4)) as u32
 }
 
 /// The points of a shape of an ODF.
@@ -95,7 +177,7 @@ pub fn from_extras(f: &mut Shape) {
         if let Some(l) = &mut f.link {
             for end in [&mut l.begin, &mut l.end] {
                 if let (Some(k), Some(e)) = (k.next().flatten(), end) {
-                    e.1 = OWN * k + e.1 % 4;
+                    e.1 = OWN * k + e.1 % 100;
                 }
             }
         }

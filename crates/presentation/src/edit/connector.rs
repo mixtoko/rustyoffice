@@ -148,7 +148,8 @@ impl Editor {
                 let mut f = f.clone();
                 let Some(g) = xf_of(&f) else { continue };
                 let [a, b] = g.ends();
-                let sites = joins_of(&f).map(|u| u.map(|u| u.1));
+                let own = label::sites_of(&x.0.root);
+                let sites = joins_of(&f, &own).map(|u| u.map(|u| u.1));
                 let (g, prst) = route(kind, a, b, sites[0], sites[1]);
                 set_preset(&mut f, &prst);
                 set_xf(&mut x.0, &mut f, g, &pa);

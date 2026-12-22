@@ -189,7 +189,7 @@ fn odg_to_pptx_keeps_shapes() {
     assert!(matches!(&ln.kind, Kind::Connector(p) if p == "line"));
     assert_eq!((ln.bbox.x, ln.bbox.y, ln.bbox.w, ln.bbox.h, ln.bbox.fh, ln.bbox.fv), (cm(2.), cm(12.), cm(8.), cm(1.), false, false));
     let l = ln.line.as_ref().unwrap();
-    assert_eq!((l.begin, l.end, l.dash, l.width, l.color.unwrap().rgb), (Some(ArrowHead::Triangle), Some(ArrowHead::Triangle), DashStyle::Dash, cm(0.2), 0x008000));
+    assert_eq!((l.begin, l.end, l.dash, l.width, l.color.unwrap().rgb), (Some(ArrowHead::Triangle), Some(ArrowHead::Triangle), DashStyle::ShortDash, cm(0.2), 0x008000));
 
     let cam = |n: &str| match &shape(&m, 0, n).kind {
         Kind::Custom(v) => v[0].clone(),
@@ -224,7 +224,7 @@ fn odg_to_pptx_keeps_shapes() {
     assert!(matches!(&c2.kind, Kind::Connector(p) if p == "straightConnector1"));
     assert_eq!(c2.link, Some(Link { begin: Some((id("Caja"), 3)), end: Some((id("Estrella"), 1)) }));
     let xml = part(&c.bytes, "ppt/slides/slide1.xml");
-    assert!(xml.contains(&format!("<a:stCxn id=\"{}\" idx=\"2\"/>", id("Caja"))) && xml.contains(&format!("<a:endCxn id=\"{}\" idx=\"3\"/>", id("Elipse"))), "{xml}");
+    assert!(xml.contains(&format!("<a:stCxn id=\"{}\" idx=\"2\"/>", id("Caja"))) && xml.contains(&format!("<a:endCxn id=\"{}\" idx=\"6\"/>", id("Elipse"))), "{xml}");
 }
 
 #[test]
