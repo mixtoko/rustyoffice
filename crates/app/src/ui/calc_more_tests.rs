@@ -83,7 +83,8 @@ fn invalid_data_is_selected() {
     b.app.edit(|e, v| e.validate(&mut v.workbook, 0, r("A1:A9"), Some(rule))).unwrap();
     run(&mut b, More::Invalid);
     let v: Vec<String> = b.app.sheet_view().unwrap().selections().iter().map(|r| r.a1()).collect();
-    assert_eq!(v, ["A2", "A4"]);
+    // The cursor goes to the first one, which is said the last.
+    assert_eq!(v, ["A4", "A2"]);
 }
 #[test]
 fn a_name_in_the_formula() {
