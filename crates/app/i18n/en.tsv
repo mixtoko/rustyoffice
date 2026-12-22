@@ -3406,6 +3406,13 @@ Pon el cursor dentro de una tabla	Put the cursor inside a table
 Rango	Range
 Total de «{}»	Total of “{}”
 Gráfico dinámico	Pivot chart
+OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument has no slicers: the filter is saved, its buttons are not
+Segmentación de datos…	Slicer…
+Tipo de gráfico dinámico	Pivot chart type
+Ese tipo de gráfico no vale para una tabla dinámica	That chart type cannot be used with a pivot table
+Columnas para filtrar con botones	Columns to filter with buttons
+Insertar segmentación de datos	Insert slicer
+Pon el cursor en una tabla o en una tabla dinámica	Put the cursor in a table or a pivot table
 De izquierda a derecha	Left-to-right
 De derecha a izquierda	Right-to-left
 Hoja de derecha a izquierda	Right-to-left sheet

@@ -38,6 +38,7 @@ mod area;
 mod arrays;
 mod equation;
 mod sheet;
+mod slicers;
 mod console;
 mod slides;
 pub(crate) use slides::sound::allow as allow_show_sounds;
@@ -1128,6 +1129,7 @@ impl App {
         self.outline_buttons();
         self.paint_over_sheet(&mut o, t);
         self.paint_pivot_charts(&mut o, t);
+        self.slicer_areas();
         self.paint_over_slides(&mut o, t);
         self.center(&mut o, t);
         self.paint_notes(&mut o, t);
@@ -2451,6 +2453,9 @@ impl App {
             if dy != 0. {
                 self.zoom(if dy < 0. { 1 } else { -1 });
             }
+            return;
+        }
+        if self.slicer_wheel(dy) {
             return;
         }
         let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (if self.sheet_rtl() { -dx } else { dx }, dy) };

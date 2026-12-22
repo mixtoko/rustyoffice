@@ -16,6 +16,8 @@ pub(super) struct Panel {
     pub from: usize,
     /// The filter of that table of the sheet, not the sheet's.
     table: Option<usize>,
+    /// The items of a field of a pivot table: its sheet, its place and the keys of the items.
+    pivot: Option<(usize, usize, Vec<String>)>,
 }
 const WIDTH: f32 = 270.;
 const ROWS: usize = 10;
@@ -50,16 +52,27 @@ impl App {
         }
         let position = self.areas.iter().find(|z| z.1 == Action::FilterMenu(col)).map_or(self.mouse, |z| (z.0[0], z.0[1] + z.0[3] + 2.));
         let tab = self.tabs[self.current].id;
-        if let Some((k, options, missing)) = self.table_filter_panel(col) {
+        if let Some((k, options, missing, colors)) = self.table_filter_panel(col) {
             let Some(sheet) = self.sheet_view().map(|v| v.idx) else { return };
             let col = col % calc_tables::TABLE_BUTTON;
-            self.filter = Some(Panel { tab, sheet, col, field: TextField::new(""), position, options, missing, colors: [vec![], vec![]], from: 0, table: Some(k) });
+            self.filter = Some(Panel { tab, sheet, col, field: TextField::new(""), position, options, missing, colors, from: 0, table: Some(k), pivot: None });
             return;
         }
         let Some(v) = self.sheet_view() else { return };
         let (sheet, Some(h)) = (v.idx, v.sheet()) else { return };
         let ((options, missing), colors) = (v.workbook.filter_options(&h, col), v.workbook.filter_colors(&h, col));
-        self.filter = Some(Panel { tab, sheet, col, field: TextField::new(""), position, options, missing, colors, from: 0, table: None });
+        self.filter = Some(Panel { tab, sheet, col, field: TextField::new(""), position, options, missing, colors, from: 0, table: None, pivot: None });
+    }
+    /// The items of field `c` of pivot table `k` of sheet `i`, under the mouse.
+    pub(super) fn open_pivot_filter(&mut self, i: usize, k: usize, c: usize, d: &::spreadsheet::pivot::Definition) {
+        let tab = self.tabs[self.current].id;
+        let position = self.areas.iter().rev().find(|z| inside(z.0, self.mouse.0, self.mouse.1)).map_or(self.mouse, |z| (z.0[0], z.0[1] + z.0[3] + 2.));
+        let Some(v) = self.sheet_view() else { return };
+        let items = ::spreadsheet::pivot::items(&v.workbook, d, c);
+        let hidden = d.hidden.get(&c);
+        let keys: Vec<String> = items.iter().map(|x| x.key()).collect();
+        let options = items.iter().zip(&keys).map(|(x, k)| Choice { text: x.text(), visible: !hidden.is_some_and(|h| h.contains(k)) }).collect();
+        self.filter = Some(Panel { tab, sheet: v.idx, col: c as u32, field: TextField::new(""), position, options, missing: false, colors: [vec![], vec![]], from: 0, table: None, pivot: Some((i, k, keys)) });
     }
     pub(super) fn mark_filter(&mut self, which: Option<usize>) {
         let Some(p) = &mut self.filter else { return };
@@ -96,6 +109,11 @@ impl App {
             self.filter = Some(p);
             return;
         }
+        if let Some((i, k, keys)) = p.pivot {
+            let hidden = keys.into_iter().zip(&show).filter(|x| !x.1).map(|x| x.0).collect();
+            self.edit(|e, w| e.filter_pivot(&mut w.workbook, i, k, p.col as usize, hidden));
+            return;
+        }
         let v: Option<Vec<String>> = show.contains(&false).then(|| p.options.iter().zip(&show).filter(|x| *x.1).map(|x| x.0.text.clone()).collect());
         if let Some(k) = p.table {
             self.edit(|e, w| e.filter_table_values(&mut w.workbook, p.sheet, k, p.col, v));
@@ -105,7 +123,10 @@ impl App {
     }
     /// Only the rows with that background, or with letters of that colour.
     pub(super) fn filter_color(&mut self, col: u32, background: bool, color: Option<u32>) {
-        self.edit(|e, v| e.filter_by_color(&mut v.workbook, v.idx, col, background, color));
+        self.edit(|e, v| match calc_tables::tagged(col) {
+            Some((k, col)) => e.filter_table_color(&mut v.workbook, v.idx, k, col, background, color),
+            None => e.filter_by_color(&mut v.workbook, v.idx, col, background, color),
+        });
     }
     pub(super) fn sort_filter(&mut self, desc: bool) {
         let here = self.tabs.get(self.current).map(|p| p.id);
@@ -145,7 +166,7 @@ impl App {
         let v = p.list();
         let (field, from, missing) = (p.field.clone(), p.from.min(v.len().saturating_sub(ROWS)), p.missing);
         let standard = Action::Dialog(dialog::Act::Open(dialog::Open::Standard(p.col.min(u16::MAX as u32 - 1) as u16)));
-        let table = p.table.is_some();
+        let (table, pivot) = (p.table.is_some(), p.pivot.is_some());
         let all_items = !v.is_empty() && v.iter().all(|i| p.options[*i].visible);
         let show: Vec<(Option<usize>, String, bool)> = std::iter::once((None, crate::lang::tr(if field.text.is_empty() { "(Todos)" } else { "(Todo lo encontrado)" }).to_string(), all_items))
             .chain(v.iter().skip(from).take(ROWS).map(|i| {
@@ -153,8 +174,8 @@ impl App {
                 (Some(*i), if x.text.is_empty() { crate::lang::tr("(Vacías)").into() } else { x.text.replace('\n', " ") }, x.visible)
             }))
             .collect();
-        let (colors, col) = (p.colors.clone(), p.col);
-        let height = colors.iter().filter(|c| !c.is_empty()).count() as f32 * 28. + 8. + if table { 2. } else { 3. } * 26. + 8. + 34. + (ROWS + 1) as f32 * 22. + if missing { 22. } else { 0. } + 40.;
+        let (colors, col) = (p.colors.clone(), p.table.map_or(p.col, |k| calc_tables::tag(k, p.col)));
+        let height = colors.iter().filter(|c| !c.is_empty()).count() as f32 * 28. + 8. + if pivot { 0. } else if table { 2. } else { 3. } * 26. + 8. + 34. + (ROWS + 1) as f32 * 22. + if missing { 22. } else { 0. } + 40.;
         let (x, mut y) = (p.position.0.min(aw - WIDTH - 4.).max(2.), p.position.1.min(ah - height - 4.).max(2.));
         self.areas.push(([0., 0., aw, ah], Action::FilterClose));
         o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
@@ -162,11 +183,11 @@ impl App {
         o.extend(render::frame(x, y, WIDTH, height, 1., t.line));
         self.areas.push(([x, y, WIDTH, height], Action::TextField(FieldId::Filter)));
         y += 4.;
-        for (s, d) in [("Ordenar de menor a mayor", false), ("Ordenar de mayor a menor", true)] {
+        for (s, d) in [("Ordenar de menor a mayor", false), ("Ordenar de mayor a menor", true)].into_iter().filter(|_| !pivot) {
             self.button(o, s, x + 4., y, 26., Action::FilterSort(d), t);
             y += 26.;
         }
-        if !table {
+        if !table && !pivot {
             self.button(o, "Filtro estándar…", x + 4., y, 26., standard, t);
             y += 26.;
         }

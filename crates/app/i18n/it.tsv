@@ -3406,6 +3406,13 @@ Pon el cursor dentro de una tabla	Metti il cursore dentro una tabella
 Rango	Intervallo
 Total de «{}»	Totale di «{}»
 Gráfico dinámico	Grafico pivot
+OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument non ha filtri dei dati: il filtro viene salvato, i suoi pulsanti no
+Segmentación de datos…	Filtro dei dati…
+Tipo de gráfico dinámico	Tipo di grafico pivot
+Ese tipo de gráfico no vale para una tabla dinámica	Questo tipo di grafico non è adatto a una tabella pivot
+Columnas para filtrar con botones	Colonne da filtrare con i pulsanti
+Insertar segmentación de datos	Inserisci filtro dei dati
+Pon el cursor en una tabla o en una tabla dinámica	Metti il cursore in una tabella o in una tabella pivot
 De izquierda a derecha	Da sinistra a destra
 De derecha a izquierda	Da destra a sinistra
 Hoja de derecha a izquierda	Foglio da destra a sinistra

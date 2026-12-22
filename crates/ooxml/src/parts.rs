@@ -30,7 +30,8 @@ pub fn add_part(q: &mut Package, from: &str, part: &str, b: Vec<u8>, kind: &str,
     add_type(q, part, content)?;
     add_relationship(q, from, part, kind)
 }
-/// Relationship from a part to another one that is there. Returns its id.
+/// Relationship from a part to another one that is there. Returns its id. The kind is the last
+/// piece of its type, or all of it for those that are not of the standard.
 pub fn add_relationship(q: &mut Package, from: &str, part: &str, kind: &str) -> Result<String, Error> {
     let r = rels_path(from);
     if !q.exists(&r) {
@@ -42,7 +43,7 @@ pub fn add_relationship(q: &mut Package, from: &str, part: &str, kind: &str) -> 
         let pre = a.root.prefix().to_string();
         let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
         e.set_attr("Id", &id);
-        e.set_attr("Type", &format!("http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}"));
+        e.set_attr("Type", &if kind.contains("://") { kind.to_string() } else { format!("http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}") });
         e.set_attr("Target", &format!("/{part}"));
         a.root.children.push(Child::E(e));
         Ok(id)
