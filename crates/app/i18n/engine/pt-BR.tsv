@@ -101,6 +101,7 @@ El archivo no es una hoja de cálculo.	O arquivo não é uma planilha.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alguns nomes de planilha foram encurtados ou perderam caracteres que o Excel não admite.
 Alguna hoja llega a la última fila.	Alguma planilha chega à última linha.
 Se omitió el formato de algunas celdas vacías.	A formatação de algumas células vazias foi omitida.
+La hoja es demasiado grande: faltan celdas.	A planilha é grande demais: faltam células.
 La hoja es demasiado grande: faltan filas.	A planilha é grande demais: faltam linhas.
 Se omitió el formato de algunas filas vacías.	A formatação de algumas linhas vazias foi omitida.
 Las formas y dibujos de LibreOffice no se ven.	As formas e os desenhos do LibreOffice não são exibidos.

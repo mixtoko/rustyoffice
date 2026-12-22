@@ -354,6 +354,35 @@ impl Editor {
         };
         self.insert_field_xml(sel, &instr, &res)
     }
+    /// The language of the text at a place, if it has its own.
+    pub fn language_at(&self, at: TextPos) -> Option<String> {
+        let p = self.paragraph(at.p)?;
+        let mut end = 0;
+        let here = p.chunks.iter().find(|t| {
+            if let crate::RunContent::Text(x) = &t.content {
+                end += x.len() as u32;
+            }
+            at.i <= end
+        });
+        here.into_iter().chain(p.chunks.first()).find_map(|t| crate::lang::name(t.prop.lang)).map(|l| l.to_string())
+    }
+    /// The date of today in one of Word's pictures: as text, or as a field that is updated.
+    pub fn insert_date(&mut self, sel: Selection, picture: &str, language: &str, updated: bool) -> R<Selection> {
+        let shown = crate::fields::now_as(picture, language);
+        if updated {
+            return self.insert_field_xml(sel, &format!("DATE \\@ \"{}\"", picture.replace(['"', '\\'], "")), &shown);
+        }
+        // Its own undo step, apart from what is typed before and after.
+        self.close_step();
+        let s = self.write(sel, &shown, &[])?;
+        self.close_step();
+        Ok(s)
+    }
+    fn close_step(&mut self) {
+        if let Some(u) = self.done.last_mut() {
+            u.opened = false;
+        }
+    }
     pub(super) fn insert_field_xml(&mut self, sel: Selection, instr: &str, res: &str) -> R<Selection> {
         self.step(sel, false, |e| e.put_field(sel, instr, res))
     }

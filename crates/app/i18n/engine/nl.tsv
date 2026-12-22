@@ -217,6 +217,7 @@ El archivo no es una hoja de cálculo.	Het bestand is geen werkblad.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Sommige werkbladnamen zijn ingekort of hebben tekens verloren die Excel niet toestaat.
 Alguna hoja llega a la última fila.	Een werkblad loopt door tot de laatste rij.
 Se omitió el formato de algunas celdas vacías.	De opmaak van sommige lege cellen is weggelaten.
+La hoja es demasiado grande: faltan celdas.	Het werkblad is te groot: er ontbreken cellen.
 La hoja es demasiado grande: faltan filas.	Het werkblad is te groot: er ontbreken rijen.
 No se conservan algunas filas ocultas vacías.	Sommige lege verborgen rijen worden niet bewaard.
 Se omitió el formato de algunas filas vacías.	De opmaak van sommige lege rijen is weggelaten.

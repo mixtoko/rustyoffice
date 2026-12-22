@@ -222,6 +222,7 @@ El archivo no es una hoja de cálculo.	Le fichier n'est pas un classeur.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Certains noms de feuille ont été raccourcis ou ont perdu des caractères qu'Excel n'accepte pas.
 Alguna hoja llega a la última fila.	Une feuille atteint la dernière ligne.
 Se omitió el formato de algunas celdas vacías.	La mise en forme de certaines cellules vides a été omise.
+La hoja es demasiado grande: faltan celdas.	La feuille est trop grande : des cellules sont manquantes.
 La hoja es demasiado grande: faltan filas.	La feuille est trop grande : des lignes sont manquantes.
 No se conservan algunas filas ocultas vacías.	Certaines lignes vides masquées ne sont pas conservées.
 Se omitió el formato de algunas filas vacías.	La mise en forme de certaines lignes vides a été omise.

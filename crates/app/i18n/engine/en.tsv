@@ -223,6 +223,7 @@ El archivo no es una hoja de cálculo.	The file is not a spreadsheet.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Some sheet names were shortened or lost characters that Excel does not allow.
 Alguna hoja llega a la última fila.	Some sheet reaches the last row.
 Se omitió el formato de algunas celdas vacías.	The formatting of some empty cells was left out.
+La hoja es demasiado grande: faltan celdas.	The sheet is too large: cells are missing.
 La hoja es demasiado grande: faltan filas.	The sheet is too large: rows are missing.
 No se conservan algunas filas ocultas vacías.	Some empty hidden rows are not kept.
 Se omitió el formato de algunas filas vacías.	The formatting of some empty rows was left out.

@@ -222,6 +222,7 @@ El archivo no es una hoja de cálculo.	El fitxer no és un full de càlcul.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alguns noms de full s'han abreujat o han perdut signes que Excel no admet.
 Alguna hoja llega a la última fila.	Algun full arriba a l'última fila.
 Se omitió el formato de algunas celdas vacías.	S'ha omès la formatació d'algunes cel·les buides.
+La hoja es demasiado grande: faltan celdas.	El full és massa gran: falten cel·les.
 La hoja es demasiado grande: faltan filas.	El full és massa gran: falten files.
 No se conservan algunas filas ocultas vacías.	No es conserven algunes files ocultes buides.
 Se omitió el formato de algunas filas vacías.	S'ha omès la formatació d'algunes files buides.

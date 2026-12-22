@@ -81,6 +81,9 @@ fn fill_between(pairs: &mut [u32], free: &mut [bool]) {
     }
 }
 
+/// Fields a file may have when its lines are written as wide as each other, unless it had many.
+const MAX_FIELDS: usize = 20_000_000;
+
 struct Writer<'a> {
     origin: &'a Origin,
     l: &'a Workbook,
@@ -127,6 +130,8 @@ impl<'a> Writer<'a> {
                 (w.rows, w.cols) = (f as usize + 1, w.cols.max(c));
             }
         }
+        // Something typed at the far corner of the sheet does not make every line as wide as it.
+        w.even &= w.rows.saturating_mul(w.cols) <= MAX_FIELDS.max(w.tall.saturating_mul(w.full).saturating_mul(4));
         w
     }
     /// Columns up to the last one with something in a row.
@@ -271,7 +276,7 @@ impl<'a> Writer<'a> {
                 continue;
             }
             let t = if x.is_some() { shown(self.l, h, f, c as u32, mark) } else { String::new() };
-            if self.quoted && !t.is_empty() || t.contains([sep, '"', '\n', '\r']) || t.starts_with(' ') || t.ends_with(' ') {
+            if self.quoted && !t.is_empty() || t.contains([sep, '"', '\n', '\r']) || n == 1 && t.contains(crate::csv::SEPARATORS) || t.starts_with(' ') || t.ends_with(' ') {
                 *o += &format!("\"{}\"", t.replace('"', "\"\""));
             } else {
                 o.push_str(&t);

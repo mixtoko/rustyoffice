@@ -65,6 +65,7 @@ mod alpha_index;
 mod hyphen_options;
 mod cell_formulas;
 mod table_tools;
+mod cell_text;
 mod frames;
 mod find_format;
 mod cell_block;
@@ -79,6 +80,7 @@ pub use object_tools::Depth;
 pub use cell_block::{CellBlock, TablePart};
 pub mod forms;
 pub use frames::FramePosition;
+pub use cell_text::{CellText, MAX_CELL_MARGIN};
 pub use table_tools::{TableProps, TableStyle, TABLE_STYLES};
 pub use alpha_index::{index_lines, parse_xe, IndexLine};
 pub use typography_edit::{DropCapSettings, FieldKind};
@@ -1456,6 +1458,16 @@ impl Editor {
         let p = self.ids[self.ids.len() - 1];
         TextPos { p, i: self.len(p) }
     }
+    /// The place itself, or the nearest one before it that is not inside a letter nor past the
+    /// end: what was kept from before a change may be either.
+    pub fn whole_letters(&self, s: TextPos) -> TextPos {
+        let t = self.logical(s.p);
+        let mut i = (s.i as usize).min(t.len());
+        while !t.is_char_boundary(i) {
+            i -= 1;
+        }
+        TextPos { i: i as u32, ..s }
+    }
     /// End of the text `p` is in: the body, or that note, header or footer.
     pub fn end_of(&self, p: u32) -> TextPos {
         let g = self.groups.get(&p);
@@ -1470,8 +1482,9 @@ impl Editor {
     pub fn exists(&self, s: TextPos) -> bool {
         self.order.contains_key(&s.p) && s.i <= self.len(s.p)
     }
-    /// The selection in document order.
+    /// The selection in document order, never inside a letter.
     pub fn normalized(&self, s: Selection) -> Selection {
+        let s = (self.whole_letters(s.0), self.whole_letters(s.1));
         let k = |x: TextPos| (self.order.get(&x.p).copied().unwrap_or(0), x.i);
         if k(s.0) <= k(s.1) { s } else { (s.1, s.0) }
     }
