@@ -284,7 +284,7 @@ impl App {
                     v.extend([op("Responder al comentario…", "", f(Extra::Reply(i))), op("Editar el comentario…", "", f(Extra::EditComment(i))), op("Resolver o reabrir", "", f(Extra::Resolve(i))), op("Eliminar el comentario", "", f(Extra::DeleteComment(i)))]);
                 }
                 v.extend(self.comment_options());
-                v.extend([rule(), self.check_option()]);
+                v.extend([rule(), self.check_option(), self.redact_option()]);
                 v
             }
             Extra::FieldsMenu => {

@@ -3696,3 +3696,21 @@ Estilos cargados: {}	Styles chargés : {}
 Los que usa	Ceux qu’il utilise
 Sustituir los que ya están	Remplacer ceux déjà présents
 ya está aquí	déjà présent
+# Redaction
+Censurar un texto	Caviarder un texte
+Censurar…	Caviarder…
+En un PDF normal se ve y se puede copiar.	Dans un PDF normal, il se voit et peut être copié.
+Exportar censurado	Exporter caviardé
+Exportar un PDF censurado…	Exporter un PDF caviardé…
+Hay texto marcado para censurar	Du texte est marqué pour être caviardé
+Ir a la marca siguiente	Aller à la marque suivante
+Marcados: {}	Marqués : {}
+Marcar o desmarcar la selección	Marquer ou démarquer la sélection
+Marcar un texto en todo el documento…	Marquer un texte dans tout le document…
+No hay nada marcado para censurar	Rien n’est marqué pour être caviardé
+No se ha exportado: queda texto censurado que no se ha podido tapar	Non exporté : du texte à caviarder n’a pas pu être couvert
+Quitar todas las marcas	Supprimer toutes les marques
+Documento censurado	Document caviardé
+censurado	caviardé
+escribe el texto que hay que censurar	saisissez le texte à caviarder
+no hay nada que exportar	il n’y a rien à exporter

@@ -3696,3 +3696,21 @@ Estilos cargados: {}	Styles loaded: {}
 Los que usa	The ones it uses
 Sustituir los que ya están	Replace the ones already here
 ya está aquí	already here
+# Redaction
+Censurar un texto	Redact a text
+Censurar…	Redact…
+En un PDF normal se ve y se puede copiar.	In an ordinary PDF it can be seen and copied.
+Exportar censurado	Export redacted
+Exportar un PDF censurado…	Export a redacted PDF…
+Hay texto marcado para censurar	There is text marked for redaction
+Ir a la marca siguiente	Go to the next mark
+Marcados: {}	Marked: {}
+Marcar o desmarcar la selección	Mark or unmark the selection
+Marcar un texto en todo el documento…	Mark a text in the whole document…
+No hay nada marcado para censurar	There is nothing marked for redaction
+No se ha exportado: queda texto censurado que no se ha podido tapar	Not exported: some redacted text could not be covered
+Quitar todas las marcas	Remove all the marks
+Documento censurado	Redacted document
+censurado	redacted
+escribe el texto que hay que censurar	type the text to redact
+no hay nada que exportar	there is nothing to export

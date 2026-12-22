@@ -38,6 +38,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   the styles and lists they need come with them.
 - Several selections at once: Ctrl adds one, and Alt takes a block of lines cut by the same columns; format, copy, delete
   or type over all of them.
+- Redaction: mark text and objects, by hand or every place that says something, and export a PDF made from a copy of the
+  document without them, checked before it is written.
 ### RustyImpress
 - Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
 - Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.

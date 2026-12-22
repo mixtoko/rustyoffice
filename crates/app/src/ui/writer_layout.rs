@@ -25,6 +25,7 @@ mod frame_ui;
 mod groups_ui;
 pub(super) mod changes_ui;
 pub(super) mod check_ui;
+pub(super) mod redact_ui;
 pub(super) mod load_styles;
 #[cfg(test)]
 mod changes_tests;
@@ -165,6 +166,8 @@ pub(super) enum Am {
     Changes(changes_ui::ChangeOp),
     /// The accessibility check.
     Check(check_ui::CheckOp),
+    /// Redaction.
+    Redact(redact_ui::RedactOp),
     /// The selected paragraphs right to left (`true`) or left to right.
     Direction(bool),
     // Dialog.
@@ -327,6 +330,7 @@ impl App {
             Am::Tool(t) => return self.tool_cmd(t),
             Am::Changes(c) => self.changes_cmd(c),
             Am::Check(c) => return self.check_cmd(c),
+            Am::Redact(r) => return self.redact_cmd(r),
             Am::FramePosition => self.frame_position_dialog(),
             Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),

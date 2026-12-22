@@ -27,6 +27,7 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - Accessibility check: missing alternative texts, table headers and merged cells, skipped heading levels, low contrast, links that only show the address, and missing language or title, to go to each and fix it; also offered before exporting PDF/UA.
 - Load styles from another document (DOCX, ODT…), choosing which ones and whether they replace those already there, with the styles and lists they need.
 - Several selections at once (Ctrl adds one, Alt selects a block of lines) to format, copy, delete or type over.
+- Redaction: mark text or objects and export a PDF without them: they are not covered but taken out, also from the metadata, bookmarks, alternative texts and tags, and wherever else the same words appear.
 - Footnotes and endnotes with their numbering, which can restart on each page or section, and footnotes at the foot of the page, below the text or at the end of the document; hyperlinks (Ctrl+click opens web and mail links), bookmarks, special characters.
 - Cross-references to headings, captions, notes and numbered paragraphs, by text, number or page; a table of contents with its title, levels, leader and links; citations and a bibliography (APA or IEEE) from sources shared with Word and LibreOffice. F9 updates them all, also the ones other programs made.
 - Drag the selected text to move it, with Ctrl to copy it. AutoText (Ctrl+F3): keep a selection under a name and write it anywhere by its name.
