@@ -1,5 +1,5 @@
 //! CSV: numbers, amounts and dates are values shown as they were written, and the rest is text.
-use crate::csv_values::{decimal_mark, same, shown, value, Look};
+use crate::csv_values::{decimal_mark, plain_figure, same, shown, value, Look};
 use crate::styles::{Style, Styles};
 use crate::{Cell, Axis, Error, Row, Sheet, Workbook, Kind, MAX_COLS, MAX_ROWS};
 use std::path::Path;
@@ -97,6 +97,24 @@ fn separator_and_doubt(s: &str) -> (u8, bool) {
 pub fn read(s: String, name: String) -> Workbook {
     read_with(s, name, false)
 }
+/// Keeps the letters of the longest text of a column, for its width.
+fn longest(long: &mut Vec<usize>, c: u32, letters: usize) {
+    if long.len() <= c as usize {
+        long.resize(c as usize + 1, 0);
+    }
+    long[c as usize] = long[c as usize].max(letters);
+}
+/// The style of a look: its position in `looks` plus one, or none if it is plain.
+fn look_style(looks: &mut Vec<Look>, look: Look) -> u16 {
+    if look.is_plain() {
+        return 0;
+    }
+    let i = looks.iter().rposition(|x| *x == look).unwrap_or_else(|| {
+        looks.push(look);
+        looks.len() - 1
+    });
+    i as u16 + 1
+}
 /// With `tabs`, tabs separate the values if there is any.
 pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
     let sep = separator(&s, tabs);
@@ -115,54 +133,58 @@ pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
             cut = true;
             break;
         }
-        let begin = h.texts.len();
-        if b[i] == b'"' {
-            i += 1;
-            loop {
-                let k = b[i..].iter().position(|x| *x == b'"').map_or(b.len(), |k| i + k);
-                h.texts.push_str(&s[i..k]);
-                i = (k + 1).min(b.len());
-                if b.get(i) == Some(&b'"') {
-                    h.texts.push('"');
-                    i += 1;
-                } else {
-                    break;
-                }
-            }
-        }
-        let k = b[i..].iter().position(|x| *x == sep || *x == b'\n').map_or(b.len(), |k| i + k);
-        h.texts.push_str(s[i..k].trim_end_matches('\r'));
-        i = k;
-        let n = h.texts.len() - begin;
-        if c >= MAX_COLS || n >= 1 << 24 || h.cells.len() >= u32::MAX as usize {
-            h.texts.truncate(begin);
-            cut = true;
-        } else if n > 0 {
-            let t = &h.texts[begin..];
-            let number = value(t, mark);
-            if long.len() <= c as usize {
-                long.resize(c as usize + 1, 0);
-            }
+        // Most figures of a file are only digits with some decimals: read where they are.
+        if let Some((v, look, len)) = plain_figure(&b[i..], mark, sep).filter(|_| c < MAX_COLS && h.cells.len() < u32::MAX as usize) {
             if f < 1000 {
-                let l = t.lines().map(|l| l.chars().take(60).count()).max().unwrap_or(0);
-                long[c as usize] = long[c as usize].max(l);
+                longest(&mut long, c, len);
             }
-            let (kind, datum, style) = match number {
-                Some((v, look)) => {
-                    let plain = look.is_plain();
-                    let i = looks.iter().rposition(|x| *x == look).unwrap_or_else(|| {
-                        if !plain {
-                            looks.push(look);
-                        }
-                        looks.len().max(1) - 1
-                    });
-                    h.texts.truncate(begin);
-                    (Kind::Num, v.to_bits(), if plain { 0 } else { i as u16 + 1 })
-                }
-                None => (Kind::Inline, (begin as u64) << 24 | n as u64, 0),
-            };
-            h.cells.push(Cell { datum, col: c as u16, style, kind, formula: false });
+            let style = look_style(&mut looks, look);
+            h.cells.push(Cell { datum: v.to_bits(), col: c as u16, style, kind: Kind::Num, formula: false });
             h.used = (f + 1, h.used.1.max(c + 1));
+            i += len;
+            // Kept apart from the figure: `plain_figure` only stops at a carriage return that ends the line.
+            i += (b.get(i) == Some(&b'\r')) as usize;
+        } else {
+            let begin = h.texts.len();
+            if b[i] == b'"' {
+                i += 1;
+                loop {
+                    let k = b[i..].iter().position(|x| *x == b'"').map_or(b.len(), |k| i + k);
+                    h.texts.push_str(&s[i..k]);
+                    i = (k + 1).min(b.len());
+                    if b.get(i) == Some(&b'"') {
+                        h.texts.push('"');
+                        i += 1;
+                    } else {
+                        break;
+                    }
+                }
+            }
+            let k = b[i..].iter().position(|x| *x == sep || *x == b'\n').map_or(b.len(), |k| i + k);
+            h.texts.push_str(s[i..k].trim_end_matches('\r'));
+            i = k;
+            let n = h.texts.len() - begin;
+            if c >= MAX_COLS || n >= 1 << 24 || h.cells.len() >= u32::MAX as usize {
+                h.texts.truncate(begin);
+                cut = true;
+            } else if n > 0 {
+                let t = &h.texts[begin..];
+                let number = value(t, mark);
+                if f < 1000 {
+                    let l = t.lines().map(|l| l.chars().take(60).count()).max().unwrap_or(0);
+                    longest(&mut long, c, l);
+                }
+                let (kind, datum, style) = match number {
+                    Some((v, look)) => {
+                        let style = look_style(&mut looks, look);
+                        h.texts.truncate(begin);
+                        (Kind::Num, v.to_bits(), style)
+                    }
+                    None => (Kind::Inline, (begin as u64) << 24 | n as u64, 0),
+                };
+                h.cells.push(Cell { datum, col: c as u16, style, kind, formula: false });
+                h.used = (f + 1, h.used.1.max(c + 1));
+            }
         }
         match b.get(i) {
             Some(b'\n') => {
