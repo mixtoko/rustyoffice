@@ -33,18 +33,60 @@ impl Look {
         let f = |v: f32, least: f32, or: f32| if v.is_finite() { (v.clamp(least, 1.) * 1000.).round() / 1000. } else { or };
         Look { bright: f(self.bright, -1., 0.), contrast: f(self.contrast, -1., 0.), alpha: f(self.alpha, 0., 1.), ..self }
     }
+    /// Word's washout, for watermarks.
+    pub fn washed(&self) -> bool {
+        self.bright >= 0.6 && self.contrast <= -0.6
+    }
+    /// Attributes for the `style:graphic-properties` of ODF.
+    pub fn odf(&self) -> String {
+        let l = self.tidy();
+        let mut o = String::new();
+        let mut put = |k: &str, v: f32| o += &format!(" draw:{k}=\"{}%\"", (v * 1000.).round() / 10.);
+        // There the brightness is not subject to the contrast, as it is in Office.
+        let bright = l.bright * (1. + slope(l.contrast)) / 2.;
+        if bright != 0. {
+            put("luminance", bright.clamp(-1., 1.));
+        }
+        if l.contrast != 0. {
+            put("contrast", l.contrast);
+        }
+        if l.alpha < 1. {
+            put("image-opacity", l.alpha);
+        }
+        match l.tone {
+            Tone::Color => {}
+            Tone::Grey => o += " draw:color-mode=\"greyscale\"",
+            Tone::BlackWhite => o += " draw:color-mode=\"mono\"",
+        }
+        o
+    }
+    /// From those attributes, looked for by `prop`.
+    pub fn from_odf<'a>(prop: impl Fn(&str) -> Option<&'a str>) -> Look {
+        let part = |k: &str| prop(k).and_then(|v| v.trim().strip_suffix('%')?.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).map(|v| v / 100.);
+        let mode = prop("draw:color-mode");
+        let (light, dark) = if mode == Some("watermark") { (0.5, -0.7) } else { (0., 0.) };
+        let contrast = (part("draw:contrast").unwrap_or(0.) + dark).clamp(-1., 1.);
+        let bright = (part("draw:luminance").unwrap_or(0.) + light) * 2. / (1. + slope(contrast));
+        let tone = match mode {
+            Some("greyscale") => Tone::Grey,
+            Some("mono") => Tone::BlackWhite,
+            _ => Tone::Color,
+        };
+        Look { bright, contrast, tone, alpha: part("draw:image-opacity").unwrap_or(1.) }.tidy()
+    }
     /// Of an `a:blip`.
     pub fn of(blip: &Node) -> Look {
-        let part = |n: &str, k: &str| blip.child(n).and_then(|e| percent(e.attr(k)?));
-        Look::made(blip.child("grayscl").is_some(), blip.child("biLevel").is_some(), part("lum", "bright"), part("lum", "contrast"), part("alphaModFix", "amt"))
+        Look::said(|e, k| blip.child(e).map(|e| e.attr(k).unwrap_or("").to_string()))
     }
     /// The same, of one that is being edited.
     pub fn of_elem(blip: &Elem) -> Look {
-        let part = |n: &str, k: &str| blip.child(n).and_then(|e| percent(&e.attr(k)?));
-        Look::made(blip.child("grayscl").is_some(), blip.child("biLevel").is_some(), part("lum", "bright"), part("lum", "contrast"), part("alphaModFix", "amt"))
+        Look::said(|e, k| blip.child(e).map(|e| e.attr(k).unwrap_or_default().to_string()))
     }
-    fn made(grey: bool, two: bool, bright: Option<f32>, contrast: Option<f32>, alpha: Option<f32>) -> Look {
-        let tone = if two { Tone::BlackWhite } else if grey { Tone::Grey } else { Tone::Color };
+    /// `get` gives an attribute of a child of the `a:blip`, empty if only the child is there.
+    pub fn said(get: impl Fn(&str, &str) -> Option<String>) -> Look {
+        let part = |e: &str, k: &str| percent(&get(e, k)?);
+        let (bright, contrast, alpha) = (part("lum", "bright"), part("lum", "contrast"), part("alphaModFix", "amt"));
+        let tone = if get("biLevel", "").is_some() { Tone::BlackWhite } else if get("grayscl", "").is_some() { Tone::Grey } else { Tone::Color };
         Look { bright: bright.unwrap_or(0.), contrast: contrast.unwrap_or(0.), tone, alpha: alpha.unwrap_or(1.) }.tidy()
     }
     /// Leaves an `a:blip` as this says. Only what differs is touched.
@@ -100,6 +142,11 @@ impl Look {
         o
     }
 }
+/// How much that contrast stretches the levels.
+pub fn slope(contrast: f32) -> f32 {
+    let c = contrast * 127.;
+    if c >= 0. { 128. / (128. - c) } else { (128. + c) / 128. }
+}
 /// `50000` or `50%`.
 fn percent(s: &str) -> Option<f32> {
     let s = s.trim();
@@ -133,6 +180,17 @@ pub fn put_crop(x: &mut Tree, fill: &mut Elem, c: [f32; 4]) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn odf_and_back() {
+        for l in [Look::default(), Look { bright: 0.2, ..Look::default() }, Look { bright: -0.3, contrast: -0.4, tone: Tone::Grey, alpha: 0.5 }, Look { contrast: 0.6, tone: Tone::BlackWhite, ..Look::default() }] {
+            let x = format!("<a{}/>", l.odf().replace("draw:", "draw_"));
+            let n = Node::read(x.as_bytes()).unwrap();
+            let r = Look::from_odf(|k| n.attr(&k.replace("draw:", "draw_")));
+            assert!((r.bright - l.bright).abs() < 0.003 && (r.contrast, r.tone, r.alpha) == (l.contrast, l.tone, l.alpha), "{l:?} {r:?} {x}");
+        }
+        // LibreOffice's watermark mode.
+        assert!(Look::from_odf(|k| (k == "draw:color-mode").then_some("watermark")).washed());
+    }
     #[test]
     fn what_is_put_is_read() {
         let s = "<p:blipFill xmlns:p=\"p\" xmlns:a=\"a\"><a:blip r:embed=\"r1\"><a:lum bright=\"20000\" contrast=\"-40%\"/><a:hslClr/><a:extLst/></a:blip><a:srcRect l=\"10000\" b=\"-5000\"/><a:stretch/></p:blipFill>";

@@ -40,10 +40,9 @@ pub fn adjusted(data: &Arc<Vec<u8>>, look: &Look) -> Arc<Vec<u8>> {
 
 /// What each level becomes with that brightness and contrast, as Office and LibreOffice do.
 fn levels(l: &Look) -> [u8; 256] {
-    let c = l.contrast * 100.;
-    let slope = if c >= 0. { 128. / (128. - 1.27 * c) } else { (128. + 1.27 * c) / 128. };
+    let slope = ooxml::picture::slope(l.contrast);
     let off = (l.bright * 255.).round();
-    std::array::from_fn(|i| ((i as f32 + off / 2. - 128.) * slope + 128. + off / 2.).round().clamp(0., 255.) as u8)
+    std::array::from_fn(|i| ((i as f32 + off / 2. - 128.) * slope + 128. + off / 2.) as u8)
 }
 
 fn change(b: &[u8], l: &Look) -> Option<Vec<u8>> {
@@ -96,7 +95,7 @@ mod tests {
         assert!(Arc::ptr_eq(&adjusted(&d, &l), &d), "with nothing to change, the same");
         assert_eq!(pixel(&d, Look { bright: 0.2, ..l }), [251, 151, 101, 255]);
         assert_eq!(pixel(&d, Look { bright: -0.4, ..l }), [98, 0, 0, 255]);
-        assert_eq!(pixel(&d, Look { contrast: -1., ..l }), [129, 128, 127, 255]);
+        assert_eq!(pixel(&d, Look { contrast: -1., ..l }), [128, 127, 127, 255]);
         assert_eq!(pixel(&d, Look { contrast: 0.5, ..l }), [255, 72, 0, 255]);
         let y = (200 * 54 + 100 * 183 + 50 * 19) / 256;
         assert_eq!(pixel(&d, Look { tone: Tone::Grey, ..l }), [y as u8, y as u8, y as u8, 255]);

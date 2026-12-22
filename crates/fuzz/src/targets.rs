@@ -756,7 +756,9 @@ fn picture(b: &[u8]) -> bool {
         assert_eq!(size, if o > 4 { (h, w) } else { (w, h) });
         assert!(image_read::decode(&r).is_some(), "a turned picture is decoded");
     } else {
-        let _ = image_read::decode(b);
+        // With other colours, which reads it whole and writes it again.
+        let look = ooxml::picture::Look { bright: 0.2, contrast: -0.3, tone: ooxml::picture::Tone::Grey, alpha: 0.5 };
+        let _ = render::look::adjusted(&std::sync::Arc::new(b.to_vec()), &look);
     }
     true
 }
