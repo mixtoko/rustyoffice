@@ -1,0 +1,197 @@
+use super::*;
+use crate::blank;
+use crate::edit::Editor;
+use crate::tables::Function;
+
+fn book(rows: &[&[&str]]) -> (Workbook, Editor) {
+    let mut q = blank::template("Hoja1");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let v = rows.iter().enumerate().flat_map(|(f, r)| r.iter().enumerate().filter(|x| !x.1.is_empty()).map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect();
+    e.write(&mut l, 0, v).unwrap();
+    (l, e)
+}
+fn shown(l: &Workbook, a: &str) -> String {
+    let (f, c) = crate::cell_ref(a).unwrap();
+    l.visible(&l.sheets[0], f, c)
+}
+fn reread(l: &Workbook, e: &mut Editor) -> (Workbook, Editor, ooxml::Package) {
+    let b = e.bytes(l).unwrap();
+    let mut q = ooxml::Package::from_bytes(b.clone()).unwrap();
+    let m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let q2 = ooxml::Package::from_bytes(b).unwrap();
+    (m, Editor::from_package(q2).unwrap(), q)
+}
+fn sales() -> (Workbook, Editor) {
+    let (mut l, mut e) = book(&[&["Producto", "Uds", "Precio"], &["Pan", "2", "1,5"], &["Leche", "3", "1"], &["Huevos", "1", "2,5"]]);
+    let n = e.create_table(&mut l, 0, Range::read("A1:C4").unwrap(), true, Some("TableStyleMedium2")).unwrap();
+    assert_eq!(n, "Tabla1");
+    (l, e)
+}
+
+#[test]
+fn made_saved_and_read_again() {
+    let (mut l, mut e) = sales();
+    let t = &l.sheets[0].tables[0];
+    assert_eq!((t.columns.clone(), t.range, t.style.as_deref()), (vec!["Producto".to_string(), "Uds".into(), "Precio".into()], Range::read("A1:C4").unwrap(), Some("TableStyleMedium2")));
+    e.write(&mut l, 0, vec![(6, 0, "=SUMA(Tabla1[Uds])".into()), (6, 1, "=Tabla1[[#Encabezados];[Precio]]".into())]).unwrap();
+    assert_eq!((shown(&l, "A7"), shown(&l, "B7")), ("6".into(), "Precio".into()));
+    let (m, _, mut q) = reread(&l, &mut e);
+    assert_eq!(m.sheets[0].tables, l.sheets[0].tables);
+    assert_eq!(m.sheets[0].formula(6, 1).as_deref(), Some("Tabla1[[#Headers],[Precio]]"));
+    let x = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    assert!(x.contains("<tableParts count=\"1\"><tablePart xmlns:r=") && x.contains("r:id=\"rId"), "{x}");
+    let t = String::from_utf8(q.part("xl/tables/table1.xml").unwrap()).unwrap();
+    assert!(t.contains("ref=\"A1:C4\"") && t.contains("<autoFilter ref=\"A1:C4\"/>") && t.contains("TableStyleMedium2"), "{t}");
+    let types = String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap();
+    assert!(types.contains("/xl/tables/table1.xml") && types.contains("table+xml"));
+    // Undone, nothing is left.
+    e.undo(&mut l, false);
+    e.undo(&mut l, false);
+    assert!(l.sheets[0].tables.is_empty());
+    let (m, ..) = reread(&l, &mut e);
+    assert!(m.sheets[0].tables.is_empty());
+}
+
+#[test]
+fn without_header_a_row_of_names_goes_on_top() {
+    let (mut l, mut e) = book(&[&["1", "2"], &["3", "4"]]);
+    e.create_table(&mut l, 0, Range::read("A1:B2").unwrap(), false, None).unwrap();
+    let t = &l.sheets[0].tables[0];
+    assert_eq!((t.range, t.columns.clone()), (Range::read("A1:B3").unwrap(), vec!["Columna1".to_string(), "Columna2".into()]));
+    assert_eq!((shown(&l, "A1"), shown(&l, "A2"), shown(&l, "B3")), ("Columna1".into(), "1".into(), "4".into()));
+    // Not on top of another one.
+    assert!(e.create_table(&mut l, 0, Range::read("B2:C4").unwrap(), true, None).is_err());
+}
+
+#[test]
+fn grows_when_typing_below_and_right() {
+    let (mut l, mut e) = sales();
+    e.write(&mut l, 0, vec![(0, 4, "=SUMA(Tabla1[Uds])".into())]).unwrap();
+    assert_eq!(shown(&l, "E1"), "6");
+    e.write(&mut l, 0, vec![(4, 0, "Sal".into())]).unwrap();
+    assert_eq!(l.sheets[0].tables[0].range, Range::read("A1:C5").unwrap());
+    e.write(&mut l, 0, vec![(4, 1, "4".into())]).unwrap();
+    assert_eq!(shown(&l, "E1"), "10");
+    // Undone, the table is smaller again and the sum too.
+    e.undo(&mut l, false);
+    assert_eq!(shown(&l, "E1"), "6");
+    e.undo(&mut l, false);
+    assert_eq!(l.sheets[0].tables[0].range, Range::read("A1:C4").unwrap());
+    e.undo(&mut l, true);
+    assert_eq!(l.sheets[0].tables[0].range, Range::read("A1:C5").unwrap());
+    // A new column to the right takes its name from the header.
+    e.write(&mut l, 0, vec![(0, 3, "Total".into())]).unwrap();
+    let t = &l.sheets[0].tables[0];
+    assert_eq!((t.range, t.columns[3].as_str()), (Range::read("A1:D5").unwrap(), "Total"));
+    // A formula with [@…] gets the table's name in the file.
+    e.write(&mut l, 0, vec![(1, 3, "=[@Uds]*[@Precio]".into())]).unwrap();
+    assert_eq!(l.sheets[0].formula(1, 3).as_deref(), Some("Tabla1[[#This Row],[Uds]]*Tabla1[[#This Row],[Precio]]"));
+    assert_eq!(shown(&l, "D2"), "3");
+    assert_eq!(l.editable(&l.sheets[0], 1, 3), "=Tabla1[@Uds]*Tabla1[@Precio]");
+    // Typing far from it does nothing to it.
+    e.write(&mut l, 0, vec![(9, 0, "x".into())]).unwrap();
+    assert_eq!(l.sheets[0].tables[0].range, Range::read("A1:D5").unwrap());
+}
+
+#[test]
+fn calculated_columns_fill_new_rows() {
+    let (mut l, mut e) = sales();
+    let mut v = l.sheets[0].tables.clone();
+    v[0].calculated[2] = Some("Tabla1[[#This Row],[Uds]]*10".into());
+    e.unrecorded(|e| e.swap_tables(&mut l, 0, v));
+    e.write(&mut l, 0, vec![(4, 1, "7".into())]).unwrap();
+    assert_eq!(l.sheets[0].formula(4, 2).as_deref(), Some("Tabla1[[#This Row],[Uds]]*10"));
+    assert_eq!(shown(&l, "C5"), "70");
+}
+
+#[test]
+fn renaming_columns_and_tables_follows_the_formulas() {
+    let (mut l, mut e) = sales();
+    e.write(&mut l, 0, vec![(6, 0, "=SUMA(Tabla1[Uds])".into())]).unwrap();
+    // Typing in the header renames the column.
+    e.write(&mut l, 0, vec![(0, 1, "Cantidad".into())]).unwrap();
+    assert_eq!(l.sheets[0].tables[0].columns[1], "Cantidad");
+    assert_eq!(l.sheets[0].formula(6, 0).as_deref(), Some("SUM(Tabla1[Cantidad])"));
+    assert_eq!(shown(&l, "A7"), "6");
+    // A repeated name gets a number.
+    e.write(&mut l, 0, vec![(0, 2, "producto".into())]).unwrap();
+    assert_eq!((l.sheets[0].tables[0].columns[2].as_str(), shown(&l, "C1")), ("producto2", "producto2".to_string()));
+    let mut s = Settings::of(&l.sheets[0].tables[0]);
+    s.name = "Compras".into();
+    e.set_table(&mut l, 0, 0, &s).unwrap();
+    assert_eq!(l.sheets[0].formula(6, 0).as_deref(), Some("SUM(Compras[Cantidad])"));
+    for bad in ["A1", "dos palabras", "1x"] {
+        s.name = bad.into();
+        assert!(e.set_table(&mut l, 0, 0, &s).is_err(), "{bad}");
+    }
+    e.undo(&mut l, false);
+    assert_eq!(l.sheets[0].formula(6, 0).as_deref(), Some("SUM(Tabla1[Cantidad])"));
+}
+
+#[test]
+fn totals_row() {
+    let (mut l, mut e) = sales();
+    e.write(&mut l, 0, vec![(4, 2, "nota".into())]).unwrap();
+    // The table had grown with the note: give it back its size.
+    e.undo(&mut l, false);
+    e.write(&mut l, 0, vec![(5, 2, "nota".into())]).unwrap();
+    let mut s = Settings::of(&l.sheets[0].tables[0]);
+    s.totals = true;
+    e.set_table(&mut l, 0, 0, &s).unwrap();
+    let t = l.sheets[0].tables[0].clone();
+    assert!(t.totals && t.range == Range::read("A1:C5").unwrap());
+    assert_eq!((shown(&l, "A5"), shown(&l, "C5"), shown(&l, "C6")), ("Total".into(), "5".into(), "nota".into()));
+    assert_eq!(l.sheets[0].formula(4, 2).as_deref(), Some("SUBTOTAL(109,Tabla1[Precio])"));
+    e.set_total(&mut l, 0, 0, 1, Total::Function(Function::Average)).unwrap();
+    assert_eq!(shown(&l, "B5"), "2");
+    e.write(&mut l, 0, vec![(7, 0, "=Tabla1[[#Totales];[Uds]]".into())]).unwrap();
+    assert_eq!(shown(&l, "A8"), "2");
+    // Typing below the totals row does not make it grow.
+    e.write(&mut l, 0, vec![(5, 0, "x".into())]).unwrap();
+    assert_eq!(l.sheets[0].tables[0].range, Range::read("A1:C5").unwrap());
+    let (m, ..) = reread(&l, &mut e);
+    assert_eq!(m.sheets[0].tables[0].totals_row, l.sheets[0].tables[0].totals_row);
+    // Off: the row goes.
+    let mut s = Settings::of(&l.sheets[0].tables[0]);
+    s.totals = false;
+    e.set_table(&mut l, 0, 0, &s).unwrap();
+    assert_eq!((l.sheets[0].tables[0].range, shown(&l, "A5")), (Range::read("A1:C4").unwrap(), String::new()));
+}
+
+#[test]
+fn back_to_a_range() {
+    let (mut l, mut e) = sales();
+    e.write(&mut l, 0, vec![(6, 0, "=SUMA(Tabla1[Uds])".into()), (1, 4, "=Tabla1[[#This Row],[Uds]]*2".into())]).unwrap();
+    e.table_to_range(&mut l, 0, 0).unwrap();
+    assert!(l.sheets[0].tables.is_empty());
+    assert_eq!(l.sheets[0].formula(6, 0).as_deref(), Some("SUM($B$2:$B$4)"));
+    assert_eq!(shown(&l, "A7"), "6");
+    // The look stays as formats.
+    let st = l.styles.style(l.sheets[0].style(0, 0));
+    assert_eq!(st.fill, Some(0x4472C4));
+    let (m, _, mut q) = reread(&l, &mut e);
+    assert!(m.sheets[0].tables.is_empty() && !q.exists("xl/tables/table1.xml"));
+    let x = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    assert!(!x.contains("tablePart"), "{x}");
+}
+
+#[test]
+fn resized() {
+    let (mut l, mut e) = sales();
+    e.write(&mut l, 0, vec![(0, 4, "Nota".into())]).unwrap();
+    e.resize_table(&mut l, 0, 0, Range::read("A1:E3").unwrap()).unwrap();
+    let t = &l.sheets[0].tables[0];
+    assert_eq!((t.range, t.columns.len(), t.columns[3].as_str(), t.columns[4].as_str()), (Range::read("A1:E3").unwrap(), 5, "Columna4", "Nota"));
+    assert_eq!(shown(&l, "D1"), "Columna4");
+    assert!(e.resize_table(&mut l, 0, 0, Range::read("A2:E3").unwrap()).is_err());
+}
+
+#[test]
+fn inserted_rows_keep_the_table_whole() {
+    let (mut l, mut e) = sales();
+    e.insert(&mut l, 0, crate::edit::Axis2::Rows, 2, 2).unwrap();
+    assert_eq!(l.sheets[0].tables[0].range, Range::read("A1:C6").unwrap());
+    e.write(&mut l, 0, vec![(8, 0, "=FILAS(Tabla1[Uds])".into())]).unwrap();
+    assert_eq!(shown(&l, "A9"), "5");
+}

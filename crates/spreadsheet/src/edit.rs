@@ -56,6 +56,8 @@ struct State {
 enum What {
     Cells(Vec<Snapshot>),
     All(Box<State>),
+    /// Cells, and the tables of a sheet as they were: those that grew as they were typed in.
+    Tables(Vec<Snapshot>, usize, Vec<crate::Table>),
 }
 pub(crate) type Memo = HashMap<(u16, String), u16>;
 type Restyler<'a> = &'a mut dyn FnMut(&mut Editor, &mut Workbook, u16, u32, u32) -> R<u16>;
@@ -90,6 +92,10 @@ pub struct Editor {
     pub(crate) moving: bool,
     /// The results of the multiple operations are being computed.
     pub(crate) in_tables: bool,
+    /// Some table may differ from its part.
+    pub(crate) tables_dirty: bool,
+    /// The header of a table is being written: its columns are renamed.
+    pub(crate) renaming: bool,
 }
 
 /// Maximum memory for undo.
@@ -149,7 +155,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false }
+        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, renaming: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -204,7 +210,7 @@ impl Editor {
     }
     fn record(&mut self, what: What, focus: (usize, Range)) {
         let weight = match &what {
-            What::Cells(v) => v.len() * std::mem::size_of::<Snapshot>() + 100,
+            What::Cells(v) | What::Tables(v, ..) => v.len() * std::mem::size_of::<Snapshot>() + 100,
             What::All(e) => e.workbook.sheets.iter().map(|h| h.cells.len() * 16 + h.texts.len() + h.formulas.len() * 40).sum::<usize>() + 1000,
         };
         self.done.push(Step { before: self.id, after: self.next, what, focus, weight });
@@ -267,7 +273,14 @@ impl Editor {
             What::All(e) => {
                 let now = self.state(l);
                 self.set_state(l, *e);
+                self.tables_dirty = true;
                 What::All(Box::new(now))
+            }
+            What::Tables(v, i, t) => {
+                let now: Vec<Snapshot> = v.iter().map(|f| l.sheets[f.pos.0].snapshot(f.pos)).collect();
+                let old = self.swap_tables(l, i, t);
+                self.restore(l, v);
+                What::Tables(now, i, old)
             }
         };
         self.id = if redo { p.after } else { p.before };
@@ -303,6 +316,17 @@ impl Editor {
         self.compute = true;
     }
 
+    /// The step made since version `before` also gives back these tables of sheet `i`.
+    pub(crate) fn attach_tables(&mut self, before: u64, i: usize, old: Vec<crate::Table>) {
+        if self.id == before {
+            return;
+        }
+        if let Some(p) = self.done.last_mut() {
+            if let What::Cells(v) = std::mem::replace(&mut p.what, What::Cells(vec![])) {
+                p.what = What::Tables(v, i, old);
+            }
+        }
+    }
     pub(crate) fn record_cells(&mut self, photos: Vec<Snapshot>, focus: (usize, Range)) {
         if !photos.is_empty() {
             self.record(What::Cells(photos), focus);
@@ -449,8 +473,8 @@ impl Editor {
                 if h.pivots.iter().any(|g| g.contains(f, c)) {
                     return Err("Las tablas dinámicas no se pueden cambiar aquí".into());
                 }
-                if !self.moving && h.tables.iter().any(|t| t.header && f == t.range.f0 && t.range.contains(f, c)) {
-                    return Err("Es la cabecera de una tabla: para cambiarla usa «Ver con LibreOffice» o Excel".into());
+                if !self.moving && !self.renaming && h.tables.iter().any(|t| t.header && f == t.range.f0 && t.range.contains(f, c)) {
+                    return Err("Es la cabecera de una tabla: escribe un nombre de columna".into());
                 }
             }
         }
@@ -478,6 +502,7 @@ impl Editor {
         }
         if t.starts_with('=') && t.len() > 1 {
             let x = functions::from_local_with(t, &|n| l.defined(n))?;
+            let x = crate::tables_edit::qualify(l, i, (f, c), x);
             let date = functions::returns_date(&x);
             return Ok((Self::typed_formula(l, i, f, c, x), date.filter(|_| fmt.is_general())));
         }
@@ -523,6 +548,9 @@ impl Editor {
     pub fn write(&mut self, l: &mut Workbook, i: usize, v: Vec<(u32, u32, String)>) -> R<()> {
         if v.len() as u64 > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());
+        }
+        if let Some(r) = self.write_in_tables(l, i, &v) {
+            return r;
         }
         let Some(focus) = bbox(v.iter().map(|x| (x.0, x.1))) else { return Ok(()) };
         let mut r = vec![];
@@ -1165,6 +1193,7 @@ impl Editor {
     /// Moves into the package what has been recorded so far.
     pub(crate) fn dump(&mut self, l: &Workbook) -> R<()> {
         self.package.refresh();
+        self.sync_tables(l)?;
         for i in 0..self.parts.len() {
             if self.k[i].empty() {
                 continue;
@@ -1236,7 +1265,7 @@ impl Editor {
     }
 }
 
-fn bbox(v: impl Iterator<Item = (u32, u32)>) -> Option<Range> {
+pub(crate) fn bbox(v: impl Iterator<Item = (u32, u32)>) -> Option<Range> {
     v.fold(None, |r: Option<Range>, (f, c)| {
         Some(r.map_or(Range::single(f, c), |r| Range { f0: r.f0.min(f), c0: r.c0.min(c), f1: r.f1.max(f), c1: r.c1.max(c) }))
     })

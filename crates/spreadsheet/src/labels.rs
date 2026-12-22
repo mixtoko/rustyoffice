@@ -3,7 +3,7 @@
 use ooxml::regional::Language;
 
 /// Spanish label and its English, French, German, Italian, Portuguese, Brazilian and Catalan.
-const LABELS: [(&str, [&str; 7]); 20] = [
+const LABELS: [(&str, [&str; 7]); 22] = [
     ("Total general", ["Grand Total", "Total général", "Gesamtergebnis", "Totale complessivo", "Total geral", "Total geral", "Total general"]),
     ("Valores", ["Values", "Valeurs", "Werte", "Valori", "Valores", "Valores", "Valors"]),
     ("(vacío)", ["(blank)", "(vide)", "(Leer)", "(vuoto)", "(vazio)", "(vazio)", "(buit)"]),
@@ -24,6 +24,8 @@ const LABELS: [(&str, [&str; 7]); 20] = [
     ("DesvEstP", ["StdDevp", "Ecartypep", "StdAbwN", "Dev.st.pop", "DesvPadP", "DesvPadP", "DesvEstP"]),
     ("Var", ["Var", "Var", "Varianz", "Var", "Var", "Var", "Var"]),
     ("VarP", ["Varp", "Varp", "VarianzN", "Var.pop", "VarP", "VarP", "VarP"]),
+    ("Tabla", ["Table", "Tableau", "Tabelle", "Tabella", "Tabela", "Tabela", "Taula"]),
+    ("Columna", ["Column", "Colonne", "Spalte", "Colonna", "Coluna", "Coluna", "Columna"]),
 ];
 
 /// The text in the locale's language; the Spanish one in Spanish (and for unknown labels).

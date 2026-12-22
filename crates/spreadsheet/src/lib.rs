@@ -64,6 +64,10 @@ pub mod consolidate;
 pub mod solver;
 pub mod analysis;
 pub mod autoformat;
+pub mod table_styles;
+pub mod tables;
+mod tables_edit;
+pub use tables_edit::Settings as TableSettings;
 pub mod trace;
 pub mod areas;
 pub mod blank;
@@ -287,15 +291,29 @@ pub struct Object {
     pub(crate) n: usize,
 }
 
-#[derive(Clone, Debug)]
+/// An Excel table (ListObject): a range with a name, named columns and a style.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Table {
     pub name: String,
+    pub id: u32,
     pub columns: Vec<String>,
+    /// What the totals row shows under each column, in the order of `columns`.
+    pub totals_row: Vec<tables::Total>,
+    /// Formula of each column that is computed for every row, if it is one.
+    pub calculated: Vec<Option<String>>,
     pub range: Range,
     pub header: bool,
     pub totals: bool,
     pub banded_rows: bool,
-    pub style: Option<(TableStyleIntensity, Color)>,
+    pub banded_columns: bool,
+    pub first_column: bool,
+    pub last_column: bool,
+    /// Name of its style (`TableStyleMedium2`); none, plain.
+    pub style: Option<String>,
+    /// Its own autofilter: the buttons in its header and what they hide.
+    pub filter: Option<filter::Filter>,
+    /// Its part in the package.
+    pub(crate) part: String,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TableStyleIntensity {
@@ -702,60 +720,14 @@ impl Workbook {
     }
     /// `Table1[Column]`, `Table1[[#This Row],[Column]]` and similar.
     pub(crate) fn table_ref(&self, t: &str, sheet: usize, cell: (u32, u32)) -> Option<(usize, Range)> {
-        let (n, rest) = t.split_once('[').map_or((t, ""), |(a, b)| (a, b));
+        let (n, body) = tables::split_ref(t).unwrap_or((t, ""));
+        if n.is_empty() && body.is_empty() || self.sheets.iter().all(|h| h.tables.is_empty()) {
+            return None;
+        }
         let inside = |h: usize, x: &Table| if n.is_empty() { h == sheet && x.range.contains(cell.0, cell.1) } else { x.name.eq_ignore_ascii_case(n) };
         let (h, x) = self.sheets.iter().enumerate().find_map(|(i, h)| h.tables.iter().find(|x| inside(i, x)).map(|x| (i, x)))?;
-        let body = rest.strip_suffix(']').unwrap_or(rest);
-        let mut parts = vec![];
-        if body.starts_with('[') {
-            let mut a = String::new();
-            let (mut p, mut xml_escape) = (0, false);
-            for c in body.chars() {
-                match c {
-                    _ if xml_escape => {
-                        a.push(c);
-                        xml_escape = false;
-                    }
-                    '\'' if p > 0 => xml_escape = true,
-                    '[' => p += 1,
-                    ']' => {
-                        p -= 1;
-                        parts.push(std::mem::take(&mut a));
-                    }
-                    ':' if p == 0 => parts.push(":".into()),
-                    ',' | ' ' if p == 0 => {}
-                    c => a.push(c),
-                }
-            }
-        } else if !body.is_empty() {
-            parts.push(body.replace('\'', ""));
-        }
-        let mut r = x.range;
-        let (header, tot) = (x.header as u32, x.totals as u32);
-        let (data0, data1) = (r.f0 + header, (r.f1 + 1).checked_sub(tot + 1)?);
-        let mut rows: Option<(u32, u32)> = None;
-        let mut cols: Option<(u32, u32)> = None;
-        for p in &parts {
-            let f = match p.to_lowercase().as_str() {
-                ":" => continue,
-                "#this row" => (data0..=data1).contains(&cell.0).then_some((cell.0, cell.0))?,
-                "#all" => (r.f0, r.f1),
-                "#data" => (data0, data1),
-                "#headers" => (header > 0).then_some((r.f0, r.f0))?,
-                "#totals" => (tot > 0).then_some((r.f1, r.f1))?,
-                _ => {
-                    let c = r.c0 + x.columns.iter().position(|y| y.to_lowercase() == p.to_lowercase())? as u32;
-                    cols = Some(cols.map_or((c, c), |k| (k.0.min(c), k.1.max(c))));
-                    continue;
-                }
-            };
-            rows = Some(rows.map_or(f, |k| (k.0.min(f.0), k.1.max(f.1))));
-        }
-        (r.f0, r.f1) = rows.unwrap_or((data0, data1));
-        if let Some(c) = cols {
-            (r.c0, r.c1) = c;
-        }
-        (r.f0 <= r.f1).then_some((h, r))
+        let parts = tables::parse_body(body, ooxml::regional::Language::En)?;
+        tables::resolve(x, &parts, cell).map(|r| (h, r))
     }
     pub fn raw<'a>(&'a self, h: &'a Sheet, c: &Cell) -> &'a str {
         match c.kind {

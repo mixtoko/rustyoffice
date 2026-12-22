@@ -1,0 +1,715 @@
+//! Editing Excel tables: making them, their options, totals, size and names, and what typing in
+//! their header or right next to them does.
+use crate::edit::{err, Axis2, Content, Editor, R};
+use crate::eval::Value;
+use crate::filter::Filter;
+use crate::labels::label;
+use crate::recalc::Pos;
+use crate::tables::{self, Total};
+use crate::{areas, Formula, Kind, Name, Range, Sheet, Table, Workbook, MAX_COLS, MAX_ROWS};
+use ooxml::tree::{Child, Tree};
+use ooxml::xml::Node;
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+/// What Table Design changes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    pub name: String,
+    pub style: Option<String>,
+    pub totals: bool,
+    pub banded_rows: bool,
+    pub banded_columns: bool,
+    pub first_column: bool,
+    pub last_column: bool,
+    pub filter_buttons: bool,
+}
+impl Settings {
+    pub fn of(t: &Table) -> Settings {
+        Settings {
+            name: t.name.clone(),
+            style: t.style.clone(),
+            totals: t.totals,
+            banded_rows: t.banded_rows,
+            banded_columns: t.banded_columns,
+            first_column: t.first_column,
+            last_column: t.last_column,
+            filter_buttons: t.filter.is_some(),
+        }
+    }
+}
+
+impl Workbook {
+    /// The table a cell is in, with its place in the sheet.
+    pub fn table_at(&self, i: usize, f: u32, c: u32) -> Option<(usize, &Table)> {
+        self.sheets.get(i)?.tables.iter().enumerate().find(|(_, t)| t.range.contains(f, c))
+    }
+    /// Sheet and place of the table with that name.
+    pub fn table_named(&self, n: &str) -> Option<(usize, usize)> {
+        self.sheets.iter().enumerate().find_map(|(i, h)| h.tables.iter().position(|t| t.name.eq_ignore_ascii_case(n)).map(|k| (i, k)))
+    }
+    /// Names of all the tables, for the name box.
+    pub fn table_names(&self) -> Vec<String> {
+        self.sheets.iter().flat_map(|h| h.tables.iter().map(|t| t.name.clone())).collect()
+    }
+    fn name_taken(&self, n: &str, except: Option<(usize, usize)>) -> bool {
+        self.table_named(n).is_some_and(|x| Some(x) != except) || self.names.iter().any(|x| x.name.eq_ignore_ascii_case(n))
+    }
+}
+
+/// A formula typed inside a table: the references without a table name get its name, as Excel
+/// writes them in the file.
+pub(crate) fn qualify(l: &Workbook, i: usize, at: (u32, u32), x: String) -> String {
+    if !x.contains('[') {
+        return x;
+    }
+    let Some((_, t)) = l.table_at(i, at.0, at.1) else { return x };
+    tables::rewrite(&x, &mut |n, v| n.is_empty().then(|| format!("{}{}", t.name, tables::write_body(v, None)))).unwrap_or(x)
+}
+
+/// First free part with that prefix.
+fn free_part(q: &ooxml::Package, base: &str) -> String {
+    (1..).map(|i| format!("{base}{i}.xml")).find(|p| !q.exists(p)).unwrap_or_default()
+}
+
+/// Formulas that read whole columns of a table: they change when it grows or shrinks.
+fn readers(l: &Workbook) -> Vec<Pos> {
+    let mut v = vec![];
+    for (i, h) in l.sheets.iter().enumerate() {
+        for (f, c, x) in &h.formulas {
+            let t = match x {
+                Formula::Own(t) => t,
+                Formula::Shared(k) => match h.bases.get(k) {
+                    Some(b) => &b.2,
+                    None => continue,
+                },
+            };
+            if t.contains('[') && tables::whole_columns(t) {
+                v.push((i, *f, *c as u32));
+            }
+        }
+    }
+    v
+}
+
+/// Nothing else is in the way of a table taking `r`: another table, a pivot table, merged cells.
+fn free_for(h: &Sheet, r: Range, own: Option<usize>) -> bool {
+    let hit = |x: &Range| areas::intersect(*x, r).is_some();
+    !h.tables.iter().enumerate().any(|(k, t)| Some(k) != own && hit(&t.range)) && !h.pivots.iter().any(hit) && !h.merged.iter().any(hit)
+}
+
+fn text(s: &str) -> Content {
+    Content::from_value(Value::Txt(s.to_string()))
+}
+
+impl Editor {
+    /// Writes into the parts the tables that changed.
+    pub(crate) fn sync_tables(&mut self, l: &Workbook) -> R<()> {
+        if !self.tables_dirty {
+            return Ok(());
+        }
+        self.tables_dirty = false;
+        for h in &l.sheets {
+            for t in &h.tables {
+                if t.part.is_empty() || !self.package.exists(&t.part) {
+                    continue;
+                }
+                let b = self.package.part(&t.part).map_err(err)?;
+                if b.len() > tables::MAX_PART {
+                    continue;
+                }
+                if Node::read(&b).ok().and_then(|n| tables::read(&n, &t.part, &l.styles.dxf)).is_some_and(|x| x == *t) {
+                    continue;
+                }
+                let mut a = Tree::read(&b).map_err(err)?;
+                tables::write(&mut a, t);
+                self.package.set(&t.part, a.write());
+            }
+        }
+        Ok(())
+    }
+    /// Puts `t` as the tables of sheet `i` and gives back the ones it had; the formulas that read
+    /// whole columns follow.
+    pub(crate) fn swap_tables(&mut self, l: &mut Workbook, i: usize, t: Vec<Table>) -> Vec<Table> {
+        let old = std::mem::replace(&mut Arc::make_mut(&mut l.sheets[i]).tables, t);
+        self.tables_dirty = true;
+        if self.graph.is_some() {
+            let v = readers(l);
+            if let Some(g) = self.graph.as_mut() {
+                v.into_iter().for_each(|p| g.change(l, p));
+            }
+        }
+        old
+    }
+    /// Writes contents without the checks that protect the headers of tables.
+    fn put(&mut self, l: &mut Workbook, i: usize, v: Vec<(u32, u32, Content)>) -> R<()> {
+        let Some(focus) = crate::edit::bbox(v.iter().map(|x| (x.0, x.1))) else { return Ok(()) };
+        self.renaming = true;
+        let r = self.unrecorded(|s| s.change(l, i, v.into_iter().map(|(f, c, x)| (f, c, Some(x), None)).collect(), focus));
+        self.renaming = false;
+        r
+    }
+    fn formula_at(l: &Workbook, i: usize, f: u32, c: u32, x: &str) -> Content {
+        Self::typed_formula(l, i, f, c, x.to_string())
+    }
+
+    /// Makes a table of `r`. With `header`, its first row has the names of the columns;
+    /// otherwise a row with names is put on top. Returns its name.
+    pub fn create_table(&mut self, l: &mut Workbook, i: usize, r: Range, header: bool, style: Option<&str>) -> R<String> {
+        if self.is_csv() {
+            return Err("Un CSV no guarda tablas: guárdalo como Excel u ODS".into());
+        }
+        let h = l.sheets.get(i).ok_or("No existe esa hoja")?;
+        crate::protection::allowed(h, crate::protection::Permission::InsertRows)?;
+        if r.f1 >= MAX_ROWS - 1 || r.c1 >= MAX_COLS {
+            return Err("La tabla no cabe en la hoja".into());
+        }
+        if l.sheets.iter().map(|h| h.tables.len()).sum::<usize>() >= tables::MAX_TABLES {
+            return Err("El libro ya tiene demasiadas tablas".into());
+        }
+        let hit = |x: &Range| areas::intersect(*x, r).is_some();
+        if h.tables.iter().any(|t| hit(&t.range)) {
+            return Err("Esas celdas ya son parte de una tabla".into());
+        }
+        if h.pivots.iter().any(hit) {
+            return Err("Una tabla no puede estar encima de una tabla dinámica".into());
+        }
+        if h.merged.iter().any(hit) {
+            return Err("Una tabla no puede tener celdas combinadas: sepáralas antes".into());
+        }
+        if h.arrays.wide().any(|a| !a.is_dynamic() && hit(&a.range)) {
+            return Err("Una tabla no puede tener fórmulas matriciales de varias celdas".into());
+        }
+        let name = tables::free_name(label("Tabla"), &|n| l.name_taken(n, None));
+        let id = l.sheets.iter().flat_map(|h| h.tables.iter().map(|t| t.id)).max().unwrap_or(0) + 1;
+        let style = style.map(String::from);
+        self.whole(l, (i, r), |s, l| {
+            let mut r = r;
+            if !header {
+                // A row of names on top: the cells move down.
+                s.unrecorded(|s| s.insert_cells(l, i, Range { f1: r.f0, ..r }, Axis2::Rows))?;
+                r.f1 += 1;
+            }
+            // The sheet's filter goes: the table has its own.
+            if l.sheets[i].filter.as_ref().is_some_and(|g| areas::intersect(g.range, r).is_some()) {
+                s.unrecorded(|s| s.filter_values(l, i, None))?;
+            }
+            if r.f0 == r.f1 {
+                r.f1 += 1;
+            }
+            let h = &l.sheets[i];
+            let texts: Vec<String> = (r.c0..=r.c1).map(|c| if header { l.visible(h, r.f0, c) } else { String::new() }).collect();
+            let columns = tables::column_names(texts, label("Columna"));
+            let names: Vec<(u32, u32, Content)> = columns.iter().enumerate().map(|(k, n)| (r.f0, r.c0 + k as u32, text(n))).collect();
+            s.put(l, i, names)?;
+            let n = columns.len();
+            let part = free_part(&s.package, "xl/tables/table");
+            let t = Table {
+                name: name.clone(),
+                id,
+                columns,
+                totals_row: vec![Total::None; n],
+                calculated: vec![None; n],
+                range: r,
+                header: true,
+                totals: false,
+                banded_rows: true,
+                banded_columns: false,
+                first_column: false,
+                last_column: false,
+                style,
+                filter: Some(Filter { range: r, criteria: Default::default() }),
+                part: part.clone(),
+            };
+            let sheet = s.parts[i].clone();
+            let rel = crate::structure::add_part(&mut s.package, &sheet, &part, tables::new_part(&t), "table", tables::CONTENT_TYPE).map_err(err)?;
+            s.tail(l, i, |a, pre| {
+                let e = a.from_text(&format!("<{pre}tablePart xmlns:r=\"{REL}\" r:id=\"{rel}\"/>"));
+                if a.root.child("tableParts").is_none() {
+                    let p = a.new(&format!("{pre}tableParts"));
+                    crate::dump::insert(&mut a.root, p, crate::dump::ORDER);
+                }
+                if let Some(p) = a.root.child_mut("tableParts") {
+                    p.children.push(Child::E(e));
+                    let n = p.elems().count();
+                    p.set_attr("count", &n.to_string());
+                }
+                Ok(())
+            })?;
+            let mut v = l.sheets[i].tables.clone();
+            v.push(t);
+            s.swap_tables(l, i, v);
+            Ok(name.clone())
+        })
+    }
+
+    /// Typing in the header of a table or right next to it. `None`: like anywhere else.
+    pub(crate) fn write_in_tables(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, String)]) -> Option<R<()>> {
+        let h = &l.sheets[i];
+        if h.tables.is_empty() || self.renaming || self.is_csv() {
+            return None;
+        }
+        if v.iter().any(|(f, c, _)| h.tables.iter().any(|t| t.header && *f == t.range.f0 && t.range.contains(*f, *c))) {
+            return Some(self.write_headers(l, i, v));
+        }
+        let (new, extra, names) = grow(l, h, v)?;
+        Some(self.write_grown(l, i, v, new, extra, names))
+    }
+    /// The names typed in headers rename their columns, and the formulas that use them.
+    fn write_headers(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, String)]) -> R<()> {
+        let focus = crate::edit::bbox(v.iter().map(|x| (x.0, x.1))).unwrap_or(Range::single(0, 0));
+        let mut v = v.to_vec();
+        self.whole(l, (i, focus), |s, l| {
+            for k in 0..l.sheets[i].tables.len() {
+                let t = l.sheets[i].tables[k].clone();
+                let on = |x: &(u32, u32, String)| t.header && x.0 == t.range.f0 && x.1 >= t.range.c0 && x.1 <= t.range.c1;
+                if !v.iter().any(on) {
+                    continue;
+                }
+                let mut names = t.columns.clone();
+                for x in v.iter().filter(|x| on(x)) {
+                    names[(x.1 - t.range.c0) as usize] = x.2.strip_prefix('\'').unwrap_or(&x.2).to_string();
+                }
+                let names = tables::column_names(names, label("Columna"));
+                for x in v.iter_mut().filter(|x| on(x)) {
+                    x.2 = format!("'{}", names[(x.1 - t.range.c0) as usize]);
+                }
+                for (j, n) in names.iter().enumerate() {
+                    if *n != l.sheets[i].tables[k].columns[j] {
+                        s.rename_column(l, i, k, j, n)?;
+                    }
+                }
+            }
+            s.renaming = true;
+            let r = s.unrecorded(|s| s.write(l, i, v));
+            s.renaming = false;
+            r
+        })
+    }
+    /// Writes what was typed and makes the tables it touches grow, in one step.
+    fn write_grown(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, String)], new: Vec<Table>, extra: Vec<(u32, u32, String)>, names: Vec<(u32, u32, String)>) -> R<()> {
+        let Some(focus) = crate::edit::bbox(v.iter().map(|x| (x.0, x.1))) else { return Ok(()) };
+        let old = self.swap_tables(l, i, new);
+        let id = self.version();
+        let r = (|| {
+            let mut r = vec![];
+            let renamed = |x: &&(u32, u32, String)| !names.iter().any(|y| (y.0, y.1) == (x.0, x.1));
+            for (f, c, t) in v.iter().filter(renamed).chain(&names) {
+                let (x, fmt) = self.read(l, i, *f, *c, t)?;
+                let e = fmt.map(|k| self.derive(l, l.sheets[i].style(*f, *c), &crate::Restyle::Format(k.into()))).transpose()?;
+                r.push((*f, *c, Some(x), e));
+            }
+            for (f, c, x) in &extra {
+                r.push((*f, *c, Some(Self::formula_at(l, i, *f, *c, x)), None));
+            }
+            let rows: Vec<u32> = r.iter().map(|x| x.0).collect();
+            self.renaming = true;
+            let x = self.change(l, i, r, focus);
+            self.renaming = false;
+            x?;
+            self.heights(l, i, rows);
+            Ok(())
+        })();
+        match r {
+            Ok(()) => {
+                self.attach_tables(id, i, old);
+                Ok(())
+            }
+            Err(e) => {
+                self.swap_tables(l, i, old);
+                Err(e)
+            }
+        }
+    }
+
+    /// Writes the formulas that change with `f`, given the sheet and cell of each (the sheet is
+    /// `usize::MAX` for defined names) and its text.
+    fn rewrite_everywhere(&mut self, l: &mut Workbook, f: &dyn Fn(usize, (u32, u32), &str) -> Option<String>) -> R<()> {
+        let mut all = vec![];
+        for (j, h) in l.sheets.iter().enumerate() {
+            let mut v = vec![];
+            for (row, col, _) in &h.formulas {
+                let Some(t) = h.formula(*row, *col as u32).filter(|t| t.contains('[')) else { continue };
+                if let Some(n) = f(j, (*row, *col as u32), &t) {
+                    v.push((*row, *col as u32, Some(Content::rewritten(n)), None));
+                }
+            }
+            if !v.is_empty() {
+                all.push((j, v));
+            }
+        }
+        for j in 0..l.sheets.len() {
+            let mut v = l.sheets[j].tables.clone();
+            let mut changed = false;
+            for t in v.iter_mut() {
+                let at = (t.range.f0 + t.header as u32, t.range.c0);
+                for x in t.calculated.iter_mut().flatten() {
+                    if let Some(n) = f(j, at, x) {
+                        *x = n;
+                        changed = true;
+                    }
+                }
+                for x in t.totals_row.iter_mut() {
+                    if let Total::Custom(y) = x {
+                        if let Some(n) = f(j, (t.range.f1, t.range.c0), y) {
+                            *y = n;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if changed {
+                self.swap_tables(l, j, v);
+            }
+        }
+        let names: Vec<Name> = l.names.iter().filter_map(|n| f(usize::MAX, (0, 0), &n.formula).map(|x| Name { formula: x, ..n.clone() })).collect();
+        for n in names {
+            self.write_names(l, Some(&(n.name.clone(), n.sheet)), Some(&n))?;
+        }
+        self.renaming = true;
+        let r = self.change_unrecorded(l, all);
+        self.renaming = false;
+        r.map(|_| ())
+    }
+
+    /// Gives a column of table `k` another name; whatever names it follows.
+    fn rename_column(&mut self, l: &mut Workbook, i: usize, k: usize, j: usize, new: &str) -> R<()> {
+        let t = l.sheets[i].tables[k].clone();
+        let old = t.columns[j].clone();
+        let mut v = l.sheets[i].tables.clone();
+        v[k].columns[j] = new.to_string();
+        self.swap_tables(l, i, v);
+        self.rewrite_everywhere(l, &|h, at, f| tables::renamed(f, &t, h == i && t.range.contains(at.0, at.1), &t.name, Some((&old, new))))
+    }
+
+    /// Table Design: name, style and what is shown.
+    pub fn set_table(&mut self, l: &mut Workbook, i: usize, k: usize, x: &Settings) -> R<()> {
+        let t = l.sheets.get(i).and_then(|h| h.tables.get(k)).cloned().ok_or("Esa tabla ya no existe")?;
+        let name = x.name.trim().to_string();
+        if name != t.name {
+            if !tables::valid_name(&name) {
+                return Err("El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos".into());
+            }
+            if l.name_taken(&name, Some((i, k))) {
+                return Err("Ya hay una tabla o un nombre que se llama así".into());
+            }
+        }
+        if x.style.as_deref().is_some_and(|s| crate::table_styles::index(s).is_none() && t.style.as_deref() != Some(s)) {
+            return Err("Ese estilo de tabla no existe".into());
+        }
+        self.whole(l, (i, t.range), |s, l| {
+            if name != t.name {
+                let mut v = l.sheets[i].tables.clone();
+                v[k].name = name.clone();
+                s.swap_tables(l, i, v);
+                s.rewrite_everywhere(l, &|_, _, f| tables::renamed(f, &t, false, &name, None))?;
+            }
+            if x.totals != t.totals {
+                s.switch_totals(l, i, k, x.totals)?;
+            }
+            let mut v = l.sheets[i].tables.clone();
+            let n = &mut v[k];
+            n.name = name.clone();
+            n.style = x.style.clone();
+            (n.banded_rows, n.banded_columns, n.first_column, n.last_column) = (x.banded_rows, x.banded_columns, x.first_column, x.last_column);
+            let filtered = n.filter.as_ref().is_some_and(|g| !g.criteria.is_empty());
+            n.filter = match (x.filter_buttons, n.filter.take()) {
+                (true, Some(g)) => Some(g),
+                (true, None) => Some(Filter { range: n.range, criteria: Default::default() }),
+                (false, _) => None,
+            };
+            s.swap_tables(l, i, v);
+            if filtered && !x.filter_buttons {
+                s.show_table_rows(l, i, k);
+            }
+            Ok(())
+        })
+    }
+
+    /// Puts or removes the totals row: below the data, moving down what is under it.
+    fn switch_totals(&mut self, l: &mut Workbook, i: usize, k: usize, on: bool) -> R<()> {
+        let t = l.sheets[i].tables[k].clone();
+        let r = t.range;
+        if !on {
+            let row = Range { f0: r.f1, ..r };
+            let gone: Vec<(u32, u32, Content)> = l.sheets[i].in_range(row).map(|(f, c)| (f, c.col as u32, Content::empty())).collect();
+            self.put(l, i, gone)?;
+            let mut v = l.sheets[i].tables.clone();
+            v[k].totals = false;
+            v[k].range.f1 -= 1;
+            self.swap_tables(l, i, v);
+            return Ok(());
+        }
+        let below = r.f1 + 1;
+        if below >= MAX_ROWS {
+            return Err("No cabe una fila más en la hoja".into());
+        }
+        let band = Range { f0: below, f1: below, ..r };
+        let h = &l.sheets[i];
+        if h.in_range(band).any(|(_, c)| c.kind != Kind::Blank || c.formula) || !free_for(h, band, Some(k)) {
+            self.unrecorded(|s| s.insert_cells(l, i, band, Axis2::Rows))?;
+        }
+        let mut v = l.sheets[i].tables.clone();
+        let n = &mut v[k];
+        n.totals = true;
+        n.range.f1 = below;
+        if n.totals_row.iter().all(|x| *x == Total::None) {
+            let last = n.columns.len() - 1;
+            let numbers = l.sheets[i].in_range(Range { f0: r.f0 + 1, c0: r.c1, ..r }).any(|(_, c)| c.kind == Kind::Num);
+            n.totals_row[last] = Total::Function(if numbers { tables::Function::Sum } else { tables::Function::Count });
+            if last > 0 {
+                n.totals_row[0] = Total::Label(label("Total").to_string());
+            }
+        }
+        let n = n.clone();
+        self.swap_tables(l, i, v);
+        let cells = (0..n.columns.len()).filter_map(|j| self.total_cell(l, i, &n, j)).collect();
+        self.put(l, i, cells)
+    }
+    /// What goes into the totals row under column `j`.
+    fn total_cell(&self, l: &Workbook, i: usize, t: &Table, j: usize) -> Option<(u32, u32, Content)> {
+        let (f, c) = (t.range.f1, t.range.c0 + j as u32);
+        Some(match &t.totals_row[j] {
+            Total::None => (f, c, Content::empty()),
+            Total::Label(s) => (f, c, text(s)),
+            x => (f, c, Self::formula_at(l, i, f, c, &x.formula(&t.name, &t.columns[j])?)),
+        })
+    }
+    /// What the totals row shows under a column of the table.
+    pub fn set_total(&mut self, l: &mut Workbook, i: usize, k: usize, j: usize, x: Total) -> R<()> {
+        let t = l.sheets.get(i).and_then(|h| h.tables.get(k)).cloned().ok_or("Esa tabla ya no existe")?;
+        if j >= t.columns.len() {
+            return Err("Esa columna no es de la tabla".into());
+        }
+        self.whole(l, (i, Range::single(t.range.f1, t.range.c0 + j as u32)), |s, l| {
+            if !t.totals {
+                s.switch_totals(l, i, k, true)?;
+            }
+            let mut v = l.sheets[i].tables.clone();
+            v[k].totals_row[j] = x;
+            let n = v[k].clone();
+            s.swap_tables(l, i, v);
+            let cell = s.total_cell(l, i, &n, j).into_iter().collect();
+            s.put(l, i, cell)
+        })
+    }
+
+    /// Gives the table another range: its header stays in the same row.
+    pub fn resize_table(&mut self, l: &mut Workbook, i: usize, k: usize, r: Range) -> R<()> {
+        let t = l.sheets.get(i).and_then(|h| h.tables.get(k)).cloned().ok_or("Esa tabla ya no existe")?;
+        if r.f0 != t.range.f0 {
+            return Err("La fila de títulos de la tabla tiene que seguir en su sitio".into());
+        }
+        if areas::intersect(r, t.range).is_none() {
+            return Err("El nuevo rango tiene que tocar la tabla".into());
+        }
+        if r.f1 < r.f0 + 1 + t.totals as u32 || r.f1 >= MAX_ROWS || r.c1 >= MAX_COLS {
+            return Err("La tabla necesita su fila de títulos y al menos una de datos".into());
+        }
+        if !free_for(&l.sheets[i], r, Some(k)) {
+            return Err("En ese rango hay otra tabla, una tabla dinámica o celdas combinadas".into());
+        }
+        if r == t.range {
+            return Ok(());
+        }
+        self.whole(l, (i, r), |s, l| {
+            if t.totals {
+                s.switch_totals(l, i, k, false)?;
+            }
+            let t = l.sheets[i].tables[k].clone();
+            let h = &l.sheets[i];
+            let mut n = t.clone();
+            (n.columns, n.totals_row, n.calculated) = (vec![], vec![], vec![]);
+            let mut texts = vec![];
+            for c in r.c0..=r.c1 {
+                match (c >= t.range.c0 && c <= t.range.c1).then(|| (c - t.range.c0) as usize) {
+                    Some(j) => {
+                        texts.push(t.columns[j].clone());
+                        n.totals_row.push(t.totals_row[j].clone());
+                        n.calculated.push(t.calculated[j].clone());
+                    }
+                    None => {
+                        texts.push(l.visible(h, r.f0, c));
+                        n.totals_row.push(Total::None);
+                        n.calculated.push(None);
+                    }
+                }
+            }
+            n.columns = tables::column_names(texts, label("Columna"));
+            let header: Vec<(u32, u32, Content)> = n.columns.iter().enumerate().filter(|(j, c)| l.sheets[i].cell(r.f0, r.c0 + *j as u32).is_none_or(|x| l.raw(h, x) != c.as_str())).map(|(j, c)| (r.f0, r.c0 + j as u32, text(c))).collect();
+            n.range = Range { f1: r.f1 - t.totals as u32, ..r };
+            if let Some(g) = &mut n.filter {
+                g.range = n.range;
+                g.criteria.retain(|c, _| *c >= r.c0 && *c <= r.c1);
+            }
+            let mut v = l.sheets[i].tables.clone();
+            v[k] = n;
+            s.swap_tables(l, i, v);
+            s.put(l, i, header)?;
+            if t.totals {
+                s.switch_totals(l, i, k, true)?;
+            }
+            Ok(())
+        })
+    }
+
+    /// Turns the table into normal cells: its look stays as cell formats and its formulas get
+    /// references to cells.
+    pub fn table_to_range(&mut self, l: &mut Workbook, i: usize, k: usize) -> R<()> {
+        let t = l.sheets.get(i).and_then(|h| h.tables.get(k)).cloned().ok_or("Esa tabla ya no existe")?;
+        let sheet = l.sheets[i].name.clone();
+        self.whole(l, (i, t.range), |s, l| {
+            if t.filter.as_ref().is_some_and(|g| !g.criteria.is_empty()) {
+                s.show_table_rows(l, i, k);
+            }
+            s.bake(l, i, &t)?;
+            s.rewrite_everywhere(l, &|h, at, f| tables::to_a1(f, &t, (h != i).then_some(sheet.as_str()), at, h == i && t.range.contains(at.0, at.1)))?;
+            s.drop_part(l, i, &t)?;
+            let mut v = l.sheets[i].tables.clone();
+            v.remove(k);
+            s.swap_tables(l, i, v);
+            Ok(())
+        })
+    }
+    /// Removes the part of a table and what points to it.
+    fn drop_part(&mut self, l: &mut Workbook, i: usize, t: &Table) -> R<()> {
+        let sheet = self.parts[i].clone();
+        let rel = self.package.relationships(&sheet).into_iter().find(|(_, r)| r.kind == "table" && r.target.eq_ignore_ascii_case(&t.part)).map(|x| x.0);
+        if let Some(rel) = rel {
+            self.tail(l, i, |a, _| {
+                if let Some(p) = a.root.child_mut("tableParts") {
+                    p.children.retain(|x| !matches!(x, Child::E(e) if e.attr("r:id").or_else(|| e.attr("id")).as_deref() == Some(rel.as_str())));
+                    let n = p.elems().count();
+                    p.set_attr("count", &n.to_string());
+                    if n == 0 {
+                        a.root.remove("tableParts");
+                    }
+                }
+                Ok(())
+            })?;
+        }
+        crate::structure::remove_part(&mut self.package, &sheet, &t.part).map_err(err)
+    }
+    /// The look of the table's style as formats of its cells.
+    pub(crate) fn bake(&mut self, l: &mut Workbook, i: usize, t: &Table) -> R<()> {
+        let theme = l.styles.theme.clone();
+        if t.style.as_deref().and_then(crate::table_styles::index).is_none() {
+            return Ok(());
+        }
+        let mut memo = crate::edit::Memo::new();
+        let r = t.range;
+        self.unrecorded(|s| {
+            s.style_with(l, i, r, &mut |s, l, base, f, c| {
+                let Some(x) = crate::table_styles::look(t, &theme, f, c) else { return Ok(base) };
+                let st = l.styles.style(base);
+                let font = l.styles.fonts.get(st.font as usize);
+                let border = l.styles.border(st);
+                let mut v = vec![];
+                if st.fill.is_none() && x.fill.is_some() {
+                    v.push(crate::Restyle::Fill(x.fill));
+                }
+                if font.is_none_or(|f| f.color.is_none_or(|c| c == 0)) && x.color.is_some() {
+                    v.push(crate::Restyle::Color(x.color));
+                }
+                if x.bold && font.is_none_or(|f| !f.bold) {
+                    v.push(crate::Restyle::Bold(true));
+                }
+                use crate::BorderSide::*;
+                for ((side, own), new) in [(Left, &border.left), (Right, &border.right), (Up, &border.up), (Down, &border.bottom)].into_iter().zip(x.borders) {
+                    if own.is_none() && new.is_some() {
+                        v.push(crate::Restyle::Border(side, new));
+                    }
+                }
+                if v.is_empty() {
+                    return Ok(base);
+                }
+                s.restyled(l, &mut memo, base, v)
+            })
+        })
+    }
+    /// Shows the rows the table's filter hid and leaves it without criteria.
+    fn show_table_rows(&mut self, l: &mut Workbook, i: usize, k: usize) {
+        let Some(t) = l.sheets[i].tables.get(k).cloned() else { return };
+        let mut v = l.sheets[i].tables.clone();
+        if let Some(g) = &mut v[k].filter {
+            g.criteria.clear();
+        }
+        self.swap_tables(l, i, v);
+        let (a, b) = (t.range.f0 + 1, t.range.f1);
+        let keep = l.sheets[i].filter.clone();
+        self.set_shown(l, i, keep, (a, b), &|_| true);
+    }
+}
+
+/// The tables after typing `v`, the formulas their new rows get and the names their new columns
+/// get in the header; `None` if none grows.
+#[allow(clippy::type_complexity)]
+fn grow(l: &Workbook, h: &Sheet, v: &[(u32, u32, String)]) -> Option<(Vec<Table>, Vec<(u32, u32, String)>, Vec<(u32, u32, String)>)> {
+    let filled: BTreeSet<(u32, u32)> = v.iter().filter(|x| !x.2.trim().is_empty()).map(|x| (x.0, x.1)).collect();
+    if filled.is_empty() {
+        return None;
+    }
+    let near = |t: &Table| filled.iter().any(|p| p.0 + 1 >= t.range.f0 && p.0 <= t.range.f1 + 1 && p.1 + 1 >= t.range.c0 && p.1 <= t.range.c1 + 1);
+    if !h.tables.iter().any(near) {
+        return None;
+    }
+    let mut out = h.tables.clone();
+    let (mut extra, mut names) = (vec![], vec![]);
+    let mut changed = false;
+    for k in 0..out.len() {
+        let t = out[k].clone();
+        let mut n = t.clone();
+        if !t.totals {
+            let mut f1 = t.range.f1;
+            while f1 + 1 < MAX_ROWS && (t.range.c0..=t.range.c1).any(|c| filled.contains(&(f1 + 1, c))) {
+                f1 += 1;
+            }
+            if f1 > t.range.f1 && free_for(h, Range { f0: t.range.f1 + 1, f1, ..t.range }, Some(k)) {
+                for f in t.range.f1 + 1..=f1 {
+                    for (j, x) in t.calculated.iter().enumerate() {
+                        let c = t.range.c0 + j as u32;
+                        if let Some(x) = x.as_ref().filter(|_| !filled.contains(&(f, c)) && h.cell(f, c).is_none_or(|y| y.kind == Kind::Blank && !y.formula)) {
+                            extra.push((f, c, x.clone()));
+                        }
+                    }
+                }
+                n.range.f1 = f1;
+            }
+        }
+        let mut c1 = t.range.c1;
+        while c1 + 1 < MAX_COLS && (t.range.f0..=n.range.f1).any(|f| filled.contains(&(f, c1 + 1))) {
+            c1 += 1;
+        }
+        if c1 > t.range.c1 && free_for(h, Range { c0: t.range.c1 + 1, c1, ..n.range }, Some(k)) {
+            for c in t.range.c1 + 1..=c1 {
+                let typed = v.iter().find(|x| (x.0, x.1) == (t.range.f0, c)).map(|x| x.2.trim_start_matches('\'').to_string());
+                let shown = typed.clone().unwrap_or_else(|| l.visible(h, t.range.f0, c));
+                let mut all = n.columns.clone();
+                all.push(shown);
+                let name = tables::column_names(all, label("Columna")).pop().unwrap_or_default();
+                if typed.as_deref() != Some(name.as_str()) && (t.header && h.cell(t.range.f0, c).is_none_or(|x| l.raw(h, x) != name)) {
+                    names.push((t.range.f0, c, format!("'{name}")));
+                }
+                n.columns.push(name);
+                n.totals_row.push(Total::None);
+                n.calculated.push(None);
+            }
+            n.range.c1 = c1;
+        }
+        if n.range != t.range {
+            if let Some(g) = &mut n.filter {
+                g.range = Range { f1: n.range.f1 - n.totals as u32, ..n.range };
+            }
+            out[k] = n;
+            changed = true;
+        }
+    }
+    // The name typed into the new header is replaced by the one it gets.
+    changed.then_some((out, extra, names))
+}
+
+#[cfg(test)]
+#[path = "tables_tests.rs"]
+mod tests;
