@@ -3848,7 +3848,7 @@ Marcar	Markieren
 No se puede rellenar: {}	Kann nicht ausgefüllt werden: {}
 Quien firmó el PDF no permite cambiarlo	Wer das PDF signiert hat, erlaubt keine Änderungen
 Rellenar «{}»	„{}“ ausfüllen
-Un PDF con contraseña no se puede rellenar todavía	Ein passwortgeschütztes PDF kann noch nicht ausgefüllt werden
+Los permisos del PDF no dejan rellenar el formulario	Die Berechtigungen des PDF lassen das Ausfüllen des Formulars nicht zu
 el archivo ha cambiado mientras se rellenaba	die Datei hat sich beim Ausfüllen geändert
 «{}» admite {} caracteres como mucho	„{}“ erlaubt höchstens {} Zeichen
 * Hay que rellenarlo	* Pflichtfeld
@@ -3952,24 +3952,27 @@ El formulario de «{}» se está guardando	Das Formular von „{}“ wird gespei
 Si se cierra ahora, se pierde lo que has rellenado.	Wenn Sie jetzt schließen, gehen Ihre Eingaben verloren.
 Se cerrará cuando acabe de guardarse el formulario	Wird geschlossen, sobald das Formular gespeichert ist
 El formulario no se ha guardado	Das Formular wurde nicht gespeichert
-Ordenar el campo…	Feld sortieren…
-% de la columna	% der Spalte
-% de la fila	% der Zeile
-% del total	% der Summe
-Cuántos	Anzahl
-El valor	Der Wert
-Escribe cuántos elementos quieres, de 1 en adelante	Geben Sie ein, wie viele Elemente Sie möchten, mindestens 1
-Los mayores	Die größten
-Los menores	Die kleinsten
-Mostrar como	Anzeigen als
-Opciones del valor	Wertoptionen
-Ordenar por	Sortieren nach
-Ordenar un campo	Feld sortieren
-Pon antes el campo en las filas o en las columnas	Legen Sie das Feld zuerst in die Zeilen oder Spalten
-Según	Nach
-Su nombre	Seinem Namen
-Un campo ya se llama así: elige otro título	Ein Feld heißt schon so: Wählen Sie einen anderen Titel
-Vacío: el de siempre	Leer: der übliche
+Campos de usuario y propiedades…	Benutzerfelder und Eigenschaften…
+Texto según una condición…	Bedingter Text…
+Campos de usuario y propiedades	Benutzerfelder und Eigenschaften
+Texto según una condición	Bedingter Text
+Campo de usuario	Benutzerfeld
+Condición	Bedingung
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Wählen Sie zuerst die Daten unter „Serienbrief…“ oder legen Sie ein Benutzerfeld an
+Escribe el texto que tiene que salir	Geben Sie den anzuzeigenden Text ein
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Dieser Text enthält andere Felder und kann hier nicht geändert werden
+No hay nada con ese nombre	Es gibt nichts mit diesem Namen
+Nuevo…	Neu…
+Ponerlo en el texto	In den Text einfügen
+Propiedad	Eigenschaft
+Propiedad del documento	Dokumenteigenschaft
+Se guarda como	Gespeichert als
+Si el campo	Wenn das Feld
+Solo cambiar su valor	Nur den Wert ändern
+Texto si no	Text andernfalls
+Texto si se cumple	Text, wenn erfüllt
+Valor (nada: vacío)	Wert (nichts: leer)
+es distinto de	ist nicht gleich
 Empieza	Beginnt
 Al acabar la presentación	Am Ende der Präsentation
 Al pasar de diapositiva	Beim Folienwechsel
@@ -3989,6 +3992,30 @@ escribe cuántas diapositivas, con esta	geben Sie die Anzahl der Folien ein, die
 Parar	Anhalten
 Reproducir	Abspielen
 Reproducir o parar	Abspielen oder anhalten
+Ordenar el campo…	Feld sortieren…
+% de la columna	% der Spalte
+% de la fila	% der Zeile
+% del total	% der Summe
+Cuántos	Anzahl
+El valor	Der Wert
+Escribe cuántos elementos quieres, de 1 en adelante	Geben Sie ein, wie viele Elemente Sie möchten, mindestens 1
+Los mayores	Die größten
+Los menores	Die kleinsten
+Mostrar como	Anzeigen als
+Opciones del valor	Wertoptionen
+Ordenar por	Sortieren nach
+Ordenar un campo	Feld sortieren
+Pon antes el campo en las filas o en las columnas	Legen Sie das Feld zuerst in die Zeilen oder Spalten
+Según	Nach
+Su nombre	Seinem Namen
+Un campo ya se llama así: elige otro título	Ein Feld heißt schon so: Wählen Sie einen anderen Titel
+Vacío: el de siempre	Leer: der übliche
+Crear una presentación con el esquema	Präsentation aus der Gliederung erstellen
+Enviar el esquema a RustyWriter	Gliederung an RustyWriter senden
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Das Dokument hat keine Überschriften: Jede Überschrift 1 wird eine Folie, die Überschriften darunter und die Listen werden ihre Aufzählungspunkte
+Solo se han pasado las primeras {} diapositivas	Nur die ersten {} Folien wurden erstellt
+La presentación no tiene títulos ni viñetas que pasar	Die Präsentation hat keine Titel oder Aufzählungen zum Senden
+no hay dónde dejar el archivo	es gibt keinen Ort, um die Datei abzulegen
 Eje vertical	Vertikale Achse
 Etiquetas de datos	Datenbeschriftungen
 Todo el gráfico	Ganzes Diagramm
@@ -4012,3 +4039,5 @@ Estándar	Standard
 Fecha (AMD)	Datum (JMT)
 Fecha (DMA)	Datum (TMJ)
 Fecha (MDA)	Datum (MTJ)
+Láser	Laser
+✓ Láser	✓ Laser

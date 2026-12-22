@@ -1060,7 +1060,7 @@ No hay nada que guardar: los campos están como en el PDF	Não há nada para sal
 Se ha guardado «{}»	“{}” foi salvo
 ese archivo está abierto en otra pestaña	esse arquivo está aberto em outra guia
 una copia va en otro archivo	uma cópia vai para outro arquivo
-Un PDF con contraseña no se puede rellenar todavía	Um PDF com senha ainda não pode ser preenchido
+Los permisos del PDF no dejan rellenar el formulario	As permissões do PDF não permitem preencher o formulário
 el archivo ha cambiado mientras se rellenaba	o arquivo mudou enquanto era preenchido
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Tem também um formulário XFA, que é removido ao salvar porque ficaria com os valores anteriores.
 menú::Hoja	Planilha
@@ -1122,6 +1122,11 @@ El formulario de «{}» se está guardando	O formulário de “{}” está sendo
 Si se cierra ahora, se pierde lo que has rellenado.	Se fechar agora, você perde o que preencheu.
 Se cerrará cuando acabe de guardarse el formulario	Será fechado quando o formulário for salvo
 El formulario no se ha guardado	O formulário não foi salvo
+Al pasar de diapositiva	Ao mudar de slide
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Os vídeos abrem no reprodutor do sistema, que decide quando parar e se repete.
+Solo, al llegar a la diapositiva	Sozinho, ao chegar ao slide
+Tras varias diapositivas	Após vários slides
+escribe cuántas diapositivas, con esta	escreva quantos slides, incluindo este
 Ordenar el campo…	Classificar o campo…
 % de la columna	% da coluna
 % de la fila	% da linha
@@ -1140,11 +1145,9 @@ Según	De acordo com
 Su nombre	Seu nome
 Un campo ya se llama así: elige otro título	Já existe um campo com esse nome: escolha outro título
 Vacío: el de siempre	Vazio: o de sempre
-Al pasar de diapositiva	Ao mudar de slide
-Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Os vídeos abrem no reprodutor do sistema, que decide quando parar e se repete.
-Solo, al llegar a la diapositiva	Sozinho, ao chegar ao slide
-Tras varias diapositivas	Após vários slides
-escribe cuántas diapositivas, con esta	escreva quantos slides, incluindo este
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	O documento não tem títulos: cada Título 1 é um slide, e os títulos abaixo e as listas, os seus marcadores
+Solo se han pasado las primeras {} diapositivas	Só foram criados os primeiros {} slides
+no hay dónde dejar el archivo	não há onde colocar o arquivo
 Etiquetas de datos	Rótulos de dados
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A apresentação inicia sozinha vídeos ou sons demais: clique nos que faltarem
 Al arrastrar una celda con uno de ellos se escriben los siguientes.	Ao arrastar uma célula com um deles, os seguintes são escritos.

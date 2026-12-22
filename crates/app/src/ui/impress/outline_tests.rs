@@ -150,3 +150,23 @@ fn long_notes_and_outline_lines_wrap() {
     b.paint();
     assert_eq!(b.app.slides().unwrap().extra.outline.cur, (0, starts[1]));
 }
+
+/// What is written here fits in the slide, as what is written in it.
+#[test]
+fn long_text_gets_smaller() {
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.paint();
+    b.app.make(Action::Impress(Op::Mode(3)));
+    b.paint();
+    type_text(&mut b, "Plan\nObjetivos\n");
+    key(&mut b, Key::Tab, false);
+    for _ in 0..12 {
+        type_text(&mut b, "Una frase larga de las que no caben en una sola línea de la diapositiva\n");
+    }
+    let mut f = Fonts::default();
+    let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+    let id = e.outline_shapes(1).1.unwrap();
+    let t = e.draw_shape(1, id, &mut f).unwrap().1.text.unwrap();
+    assert!(t.scale < 1. && t.height <= t.bbox[3] + 0.5, "{} {} {}", t.scale, t.height, t.bbox[3]);
+}

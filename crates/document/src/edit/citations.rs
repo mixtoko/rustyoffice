@@ -2,7 +2,7 @@
 //! fields and the `BIBLIOGRAPHY` that lists them.
 use super::references::instruction;
 use super::*;
-pub use ooxml::bibliography::{Citation, Source, Style as CitationStyle};
+pub use ooxml::bibliography::{Citation, STYLES as CITATION_STYLES, Source, Style as CitationStyle};
 use ooxml::bibliography as bib;
 
 fn is_bibliography(i: &str) -> bool {
@@ -39,9 +39,10 @@ impl Editor {
     }
     pub fn citation_style(&mut self) -> CitationStyle {
         let Some(i) = self.sources_part() else { return Default::default() };
-        CitationStyle::read(&self.others[i].tree.root.attr("StyleName").unwrap_or_default()).unwrap_or_default()
+        let root = &self.others[i].tree.root;
+        CitationStyle::of(root.attr("StyleName").as_deref(), root.attr("SelectedStyle").as_deref()).unwrap_or_default()
     }
-    /// The name of the style of the document when it is not one written here, such as MLA. Its
+    /// The name of the style of the document when it is not one written here, such as GOST. Its
     /// citations and its bibliography are left as they are.
     pub fn foreign_citation_style(&mut self) -> Option<String> {
         let i = self.sources_part()?;
@@ -88,7 +89,7 @@ impl Editor {
             Ok(sel)
         })
     }
-    /// APA or IEEE, for the whole document: its citations and its bibliography change with it.
+    /// One of `CITATION_STYLES` for the whole document: its citations and its bibliography change with it.
     pub fn set_citation_style(&mut self, sel: Selection, style: CitationStyle) -> R<Selection> {
         let k = self.new_sources_part()?;
         self.as_one(|e| {
@@ -122,9 +123,9 @@ impl Editor {
             let sel = if glued { e.write(sel, " ", &[])? } else { sel };
             if foreign {
                 // Only this one is written; those there are keep their text.
-                let (sources, _, style, lang) = e.listed(&[]);
-                let find = |t: &str| sources.iter().find(|s| s.tag == t).cloned();
-                return e.insert_field_xml(sel, &instr, &bib::cite(c, &find, &|_| 0, style, &lang));
+                let (sources, order, style, lang) = e.listed(&[]);
+                let t = bib::cite(c, &bib::Cited::new(&sources, &order, style, &lang));
+                return e.insert_field_xml(sel, &instr, &t);
             }
             // Its text comes with the rest: the numbers of the others may move.
             let s = e.insert_field_xml(sel, &instr, "?")?;
@@ -170,13 +171,12 @@ impl Editor {
         let (sources, order, style, lang) = self.listed(&cited);
         let mut n = 0;
         let r = self.step(sel, false, |e| {
-            let find = |t: &str| sources.iter().find(|s| s.tag == t).cloned();
-            let number = |t: &str| order.iter().position(|x| x == t).map_or(0, |i| i + 1);
+            let all = bib::Cited::new(&sources, &order, style, &lang);
             for p in cited.iter().map(|c| c.0).chain(in_notes) {
                 e.refresh_fields(p, &mut n, &mut |_, i| {
                     let c = bib::parse_citation(i)?;
                     // A citation of something unknown keeps the text it had.
-                    c.items.iter().any(|x| find(&x.0).is_some()).then(|| bib::cite(&c, &find, &number, style, &lang))
+                    c.items.iter().any(|x| all.find(&x.0).is_some()).then(|| bib::cite(&c, &all))
                 })?;
             }
             if let Some(z) = list {
@@ -194,7 +194,7 @@ impl Editor {
         let sources = self.sources();
         let style = self.citation_style();
         let mut sorted: Vec<&Source> = sources.iter().collect();
-        sorted.sort_by_cached_key(|s| super::alpha_index::sort_key(&bib::sort_key(s)));
+        sorted.sort_by_cached_key(|s| super::alpha_index::sort_key(&bib::sort_key(s, style)));
         let mut order: Vec<String> = vec![];
         if style == CitationStyle::Ieee {
             for t in cited.iter().flat_map(|c| &c.1) {
@@ -212,15 +212,18 @@ impl Editor {
     }
     fn bibliography_paragraphs(&mut self, sources: &[Source], order: &[String], style: CitationStyle, lang: &str) -> Vec<Elem> {
         let mut out = vec![];
-        for (k, s) in order.iter().filter_map(|t| sources.iter().find(|s| s.tag == *t)).enumerate() {
+        let all = bib::Cited::new(sources, order, style, lang);
+        let mut before = None;
+        for s in order.iter().filter_map(|t| all.find(t)) {
             let tab = if style == CitationStyle::Ieee { "<w:tabs><w:tab w:val=\"left\" w:pos=\"567\"/></w:tabs>" } else { "" };
             let mut p = self.xml(&format!("<w:p><w:pPr>{tab}<w:spacing w:after=\"120\"/><w:ind w:left=\"567\" w:hanging=\"567\"/></w:pPr></w:p>"));
-            for (t, italic) in bib::entry(s, k + 1, style, lang) {
+            for (t, italic) in bib::entry(s, &all, before) {
                 let rpr = italic.then(|| self.xml("<w:rPr><w:i/></w:rPr>"));
                 let r = self.run(&t, rpr.as_ref());
                 p.children.push(Child::E(r));
             }
             out.push(p);
+            before = Some(s);
         }
         if out.is_empty() {
             let mut p = self.xml("<w:p/>");

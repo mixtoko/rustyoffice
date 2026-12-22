@@ -128,6 +128,10 @@ impl Document {
     pub fn encrypted(&self) -> bool {
         self.file.encrypted()
     }
+    /// Whether its permissions let the form be filled in.
+    pub fn may_fill(&self) -> bool {
+        self.file.may_fill()
+    }
 
     fn collect_pages(&mut self) {
         let f = &self.file;

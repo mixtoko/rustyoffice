@@ -978,11 +978,11 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
     }
     match &f.kind {
         Kind::Group(v) => {
-            let _ = write!(o, "<draw:g{name}>{listener}");
+            let _ = write!(o, "<draw:g{name}>{description}{listener}");
             for h in v {
                 shape(o, h, ctx);
             }
-            let _ = write!(o, "{description}</draw:g>");
+            o.push_str("</draw:g>");
         }
         Kind::Image { middle, clip } => {
             if clip.iter().any(|v| *v != 0.) {

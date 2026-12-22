@@ -431,3 +431,36 @@ fn padding_and_borders_of_paragraphs_keep_their_place() {
         assert!(c.contains(r#"fo:margin-left="20pt""#) && c.contains(r#"fo:padding-left="6pt""#) && c.contains("none") == (left == 525), "{c}");
     }
 }
+
+#[test]
+fn a_heading_without_number_inside_a_list() {
+    let auto = r#"<text:list-style style:name="L"><text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix="."/></text:list-style>"#;
+    let heading = |a: &str| format!(r#"<text:h text:outline-level="1"{a}>head</text:h>"#);
+    let off = heading(r#" text:is-list-header="true""#);
+    let numbered = |body: &str| {
+        let d = to_docx(&odt("", auto, body, "")).unwrap().bytes;
+        let back = part(&from_docx(&d).unwrap().bytes, "content.xml");
+        let doc = odt_read::read(&from_docx(&d).unwrap().bytes).unwrap();
+        let model::Block::P(p) = &doc.sections[0].blocks[1] else { panic!("{back}") };
+        p.list.as_ref().is_some_and(|l| !l.unnumbered)
+    };
+    let list = |x: &str| format!(r#"<text:list text:style-name="L"><text:list-item><text:p>one</text:p></text:list-item><text:list-item>{x}</text:list-item></text:list>"#);
+    let alone = |x: &str| format!(r#"<text:p>one</text:p><text:numbered-paragraph text:style-name="L" text:level="1">{x}</text:numbered-paragraph>"#);
+    // LibreOffice looks at it only in headings.
+    let paragraph = r#"<text:p text:is-list-header="true">two</text:p>"#;
+    assert_eq!([list(&off), list(&heading("")), list(paragraph), alone(&off), alone(&heading(""))].map(|b| numbered(&b)), [false, true, true, false, true]);
+}
+
+#[test]
+fn data_parts_of_word_are_told() {
+    let d = to_docx(&odt("", "", "<text:p>uno</text:p>", "")).unwrap().bytes;
+    let warned = |x: &str| {
+        let mut q = ooxml::Package::from_bytes(d.clone()).unwrap();
+        let main = q.primary().unwrap();
+        ooxml::parts::add_part(&mut q, &main, "customXml/item1.xml", x.as_bytes().to_vec(), "customXml", "application/xml").unwrap();
+        from_docx(&q.write().unwrap()).unwrap().warnings.iter().any(|w| w.contains("customXml"))
+    };
+    let sources = r#"<b:Sources xmlns:b="http://schemas.openxmlformats.org/officeDocument/2006/bibliography" SelectedStyle="\APASixthEditionOfficeOnline.xsl" StyleName="APA"/>"#;
+    let empty = r#"<CoverPageProperties xmlns="http://schemas.microsoft.com/office/2006/coverPageProps"><Abstract/></CoverPageProperties>"#;
+    assert_eq!([r#"<client xmlns="x"><name>Ana</name></client>"#, r#"<client id="7"/>"#, "broken", sources, empty].map(warned), [true, true, true, false, false]);
+}

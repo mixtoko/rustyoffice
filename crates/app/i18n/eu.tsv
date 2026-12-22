@@ -3784,7 +3784,7 @@ Marcar	Markatu
 No se puede rellenar: {}	Ezin da bete: {}
 Quien firmó el PDF no permite cambiarlo	PDFa sinatu zuenak ez du aldatzen uzten
 Rellenar «{}»	Bete “{}”
-Un PDF con contraseña no se puede rellenar todavía	Pasahitza duen PDF bat ezin da oraindik bete
+Los permisos del PDF no dejan rellenar el formulario	PDFaren baimenek ez dute inprimakia betetzen uzten
 el archivo ha cambiado mientras se rellenaba	fitxategia aldatu egin da betetzen ari zinela
 «{}» admite {} caracteres como mucho	“{}” eremuak {} karaktere onartzen ditu gehienez
 * Hay que rellenarlo	* Nahitaezkoa
@@ -3888,24 +3888,27 @@ El formulario de «{}» se está guardando	«{}»(r)en formularioa gordetzen ari
 Si se cierra ahora, se pierde lo que has rellenado.	Orain ixten bada, betetakoa galduko da.
 Se cerrará cuando acabe de guardarse el formulario	Formularioa gordetzean itxiko da
 El formulario no se ha guardado	Formularioa ez da gorde
-Ordenar el campo…	Ordenatu eremua…
-% de la columna	Zutabearen %
-% de la fila	Errenkadaren %
-% del total	Guztizkoaren %
-Cuántos	Zenbat
-El valor	Balioa
-Escribe cuántos elementos quieres, de 1 en adelante	Idatzi zenbat elementu nahi dituzun, 1 edo gehiago
-Los mayores	Handienak
-Los menores	Txikienak
-Mostrar como	Erakutsi honela
-Opciones del valor	Balioaren aukerak
-Ordenar por	Ordenatu honen arabera
-Ordenar un campo	Ordenatu eremu bat
-Pon antes el campo en las filas o en las columnas	Jarri lehenengo eremua errenkadetan edo zutabeetan
-Según	Honen arabera
-Su nombre	Bere izena
-Un campo ya se llama así: elige otro título	Eremu batek badu izen hori: aukeratu beste titulu bat
-Vacío: el de siempre	Hutsik: ohikoa
+Campos de usuario y propiedades…	Erabiltzaile-eremuak eta propietateak…
+Texto según una condición…	Baldintapeko testua…
+Campos de usuario y propiedades	Erabiltzaile-eremuak eta propietateak
+Texto según una condición	Baldintapeko testua
+Campo de usuario	Erabiltzaile-eremua
+Condición	Baldintza
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Aukeratu lehenik datuak «Postaren konbinazioa…» aukeran, edo sortu erabiltzaile-eremu bat
+Escribe el texto que tiene que salir	Idatzi agertu behar den testua
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Testu honek beste eremu batzuk ditu barruan: hemen ezin da aldatu
+No hay nada con ese nombre	Ez dago ezer izen horrekin
+Nuevo…	Berria…
+Ponerlo en el texto	Txertatu testuan
+Propiedad	Propietatea
+Propiedad del documento	Dokumentuaren propietatea
+Se guarda como	Honela gordetzen da
+Si el campo	Eremu hau bada
+Solo cambiar su valor	Aldatu balioa soilik
+Texto si no	Testua bestela
+Texto si se cumple	Testua betetzen bada
+Valor (nada: vacío)	Balioa (ezer ez: hutsik)
+es distinto de	desberdina da:
 Empieza	Hasten da
 Al acabar la presentación	Aurkezpena amaitzean
 Al pasar de diapositiva	Diapositiba aldatzean
@@ -3925,6 +3928,30 @@ escribe cuántas diapositivas, con esta	idatzi zenbat diapositiba, hau barne
 Parar	Gelditu
 Reproducir	Erreproduzitu
 Reproducir o parar	Erreproduzitu edo gelditu
+Ordenar el campo…	Ordenatu eremua…
+% de la columna	Zutabearen %
+% de la fila	Errenkadaren %
+% del total	Guztizkoaren %
+Cuántos	Zenbat
+El valor	Balioa
+Escribe cuántos elementos quieres, de 1 en adelante	Idatzi zenbat elementu nahi dituzun, 1 edo gehiago
+Los mayores	Handienak
+Los menores	Txikienak
+Mostrar como	Erakutsi honela
+Opciones del valor	Balioaren aukerak
+Ordenar por	Ordenatu honen arabera
+Ordenar un campo	Ordenatu eremu bat
+Pon antes el campo en las filas o en las columnas	Jarri lehenengo eremua errenkadetan edo zutabeetan
+Según	Honen arabera
+Su nombre	Bere izena
+Un campo ya se llama así: elige otro título	Eremu batek badu izen hori: aukeratu beste titulu bat
+Vacío: el de siempre	Hutsik: ohikoa
+Crear una presentación con el esquema	Sortu aurkezpen bat eskematik
+Enviar el esquema a RustyWriter	Bidali eskema RustyWriter-era
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Dokumentuak ez du izenbururik: 1. izenburu bakoitza diapositiba bat da, eta azpikoak eta zerrendak, haren buletak
+Solo se han pasado las primeras {} diapositivas	Lehen {} diapositibak bakarrik sortu dira
+La presentación no tiene títulos ni viñetas que pasar	Aurkezpenak ez du bidaltzeko izenbururik edo buletarik
+no hay dónde dejar el archivo	ez dago fitxategia non utzi
 Eje vertical	Ardatz bertikala
 Etiquetas de datos	Datuen etiketak
 Todo el gráfico	Diagrama osoa
@@ -3948,3 +3975,5 @@ Estándar	Estandarra
 Fecha (AMD)	Data (UHE)
 Fecha (DMA)	Data (EHU)
 Fecha (MDA)	Data (HEU)
+Láser	Laserra
+✓ Láser	✓ Laserra

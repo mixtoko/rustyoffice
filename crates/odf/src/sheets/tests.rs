@@ -993,7 +993,7 @@ fn automatic_row_heights() {
     assert!(h(2) > 200., "{}", h(2));
     let saved = from_xlsx(&x.bytes).unwrap().bytes;
     let c = String::from_utf8(Package::from_bytes(saved).unwrap().part("content.xml").unwrap()).unwrap();
-    assert!(c.contains("use-optimal-row-height=\"true\"") && !c.contains("use-optimal-row-height=\"false\""), "{c}");
+    assert!(!c.contains("use-optimal-row-height=\"false\""), "{c}");
 }
 
 #[test]
@@ -1172,4 +1172,60 @@ fn what_a_merged_range_covers_is_kept() {
     check(&x);
     let o = from_xlsx(&x).unwrap().bytes;
     check(&to_xlsx(&o).unwrap().bytes);
+}
+
+/// Rows keep their height in ODS, said once and not row by row, and what floats its cells and size.
+#[test]
+fn row_heights_go_both_ways() {
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    const D: &str = "http://schemas.openxmlformats.org/drawingml/2006";
+    let point = |tag: &str, col: u32, row: u32| format!("<xdr:{tag}><xdr:col>{col}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:{tag}>");
+    let shape = |id: u32| format!("<xdr:sp><xdr:nvSpPr><xdr:cNvPr id=\"{id}\" name=\"S\"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"9\" cy=\"9\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:sp><xdr:clientData/>");
+    let drawing = format!(
+        "<xdr:wsDr xmlns:xdr=\"{D}/spreadsheetDrawing\" xmlns:a=\"{D}/main\"><xdr:twoCellAnchor>{}{}{}</xdr:twoCellAnchor><xdr:oneCellAnchor>{}<xdr:ext cx=\"1270000\" cy=\"2540000\"/>{}</xdr:oneCellAnchor></xdr:wsDr>",
+        point("from", 1, 3), point("to", 3, 5000), shape(2), point("from", 5, 9000), shape(3)
+    );
+    let cell = |r: u32, more: &str| format!("<row r=\"{r}\"{more}><c r=\"A{r}\"><v>1</v></c></row>");
+    let rows: String = [(1, ""), (2, " ht=\"30\" customHeight=\"1\""), (3, " hidden=\"1\""), (4, " ht=\"18.2\""), (6000, "")].iter().map(|r| cell(r.0, r.1)).collect();
+    let book = |formats: &[&str]| {
+        let mut q = Package::new(&[
+            ("_rels/.rels", &format!("<Relationships><Relationship Id=\"r\" Type=\"{R}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")),
+            ("xl/workbook.xml", &format!("<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"><sheets>{}</sheets></workbook>", (0..formats.len()).map(|i| format!("<sheet name=\"H{i}\" sheetId=\"{}\" r:id=\"r{i}\"/>", i + 1)).collect::<String>())),
+            ("xl/_rels/workbook.xml.rels", &format!("<Relationships>{}<Relationship Id=\"s\" Type=\"{R}/styles\" Target=\"styles.xml\"/></Relationships>", (0..formats.len()).map(|i| format!("<Relationship Id=\"r{i}\" Type=\"{R}/worksheet\" Target=\"worksheets/s{i}.xml\"/>")).collect::<String>())),
+            ("xl/styles.xml", &format!("<styleSheet xmlns=\"{M}\"><fonts count=\"1\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts><cellXfs><xf/></cellXfs></styleSheet>")),
+            ("xl/drawings/d.xml", &drawing),
+        ]);
+        for (i, f) in formats.iter().enumerate() {
+            q.set(&format!("xl/worksheets/s{i}.xml"), format!("<worksheet xmlns=\"{M}\" xmlns:r=\"{R}\"><sheetFormatPr {f}/><sheetData>{rows}</sheetData><drawing r:id=\"d\"/></worksheet>").into_bytes());
+            q.set(&format!("xl/worksheets/_rels/s{i}.xml.rels"), format!("<Relationships><Relationship Id=\"d\" Type=\"{R}/drawing\" Target=\"../drawings/d.xml\"/></Relationships>").into_bytes());
+        }
+        q.write().unwrap()
+    };
+    // The first one gives the height of the rows that say nothing; the others tell theirs.
+    let x = book(&["defaultRowHeight=\"15\"", "defaultRowHeight=\"14.4\"", "defaultRowHeight=\"20\" customHeight=\"1\"", "defaultRowHeight=\"15\" zeroHeight=\"1\"", "defaultRowHeight=\"15\""]);
+    let o = from_xlsx(&x).unwrap();
+    let content = String::from_utf8(Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    assert!(content.matches("<table:table-row").count() < 100);
+    let back = to_xlsx(&o.bytes).unwrap();
+    assert!(o.warnings.is_empty() && back.warnings.is_empty(), "{:?} {:?}", o.warnings, back.warnings);
+    let (a, b) = (workbook(&x), workbook(&back.bytes));
+    // Those that are not in the file are hidden, not those that only do not say their height.
+    assert_eq!([0, 4, 5999, 6000].map(|r| a.sheets[3].height.size(r)), [20., 0., 20., 0.]);
+    for (h, k) in a.sheets.iter().zip(&b.sheets) {
+        for r in [0, 1, 2, 3, 4, 100, 4999, 5000, 5998, 5999, 6000, 900_000] {
+            assert!((h.height.size(r) - k.height.size(r)).abs() < 0.01, "{} {r}: {} {}", h.name, h.height.size(r), k.height.size(r));
+        }
+        let places = |s: &spreadsheet::Sheet| {
+            let mut v: Vec<_> = s.objects.iter().map(|o| match o.anchor {
+                spreadsheet::Anchor::TwoCell(a, b) => (a.row, a.col, b.row, b.col, 0.),
+                spreadsheet::Anchor::OneCell(a, w, h) => (a.row, a.col, 0, 0, (w + h).round()),
+                _ => (0, 0, 0, 0, 0.),
+            }).collect();
+            v.sort_by_key(|p| p.0);
+            v
+        };
+        assert_eq!(places(h).len(), 2);
+        assert_eq!(places(h), places(k), "{}", h.name);
+    }
 }

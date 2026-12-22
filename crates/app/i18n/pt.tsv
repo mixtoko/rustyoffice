@@ -3848,7 +3848,7 @@ Marcar	Marcar
 No se puede rellenar: {}	Não é possível preencher: {}
 Quien firmó el PDF no permite cambiarlo	Quem assinou o PDF não permite alterá-lo
 Rellenar «{}»	Preencher «{}»
-Un PDF con contraseña no se puede rellenar todavía	Um PDF com palavra-passe ainda não pode ser preenchido
+Los permisos del PDF no dejan rellenar el formulario	As permissões do PDF não deixam preencher o formulário
 el archivo ha cambiado mientras se rellenaba	o ficheiro mudou enquanto era preenchido
 «{}» admite {} caracteres como mucho	«{}» aceita no máximo {} caracteres
 * Hay que rellenarlo	* Obrigatório
@@ -3952,24 +3952,27 @@ El formulario de «{}» se está guardando	O formulário de «{}» está a ser g
 Si se cierra ahora, se pierde lo que has rellenado.	Se fechar agora, perde o que preencheu.
 Se cerrará cuando acabe de guardarse el formulario	Será fechado quando o formulário for guardado
 El formulario no se ha guardado	O formulário não foi guardado
-Ordenar el campo…	Ordenar o campo…
-% de la columna	% da coluna
-% de la fila	% da linha
-% del total	% do total
-Cuántos	Quantos
-El valor	O valor
-Escribe cuántos elementos quieres, de 1 en adelante	Escreva quantos elementos quer, 1 ou mais
-Los mayores	Os maiores
-Los menores	Os menores
-Mostrar como	Mostrar como
-Opciones del valor	Opções do valor
-Ordenar por	Ordenar por
-Ordenar un campo	Ordenar um campo
-Pon antes el campo en las filas o en las columnas	Coloque primeiro o campo nas linhas ou nas colunas
-Según	Segundo
-Su nombre	O seu nome
-Un campo ya se llama así: elige otro título	Já há um campo com esse nome: escolha outro título
-Vacío: el de siempre	Vazio: o habitual
+Campos de usuario y propiedades…	Campos de utilizador e propriedades…
+Texto según una condición…	Texto condicional…
+Campos de usuario y propiedades	Campos de utilizador e propriedades
+Texto según una condición	Texto condicional
+Campo de usuario	Campo de utilizador
+Condición	Condição
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Escolha primeiro os dados em «Impressão em série…», ou crie um campo de utilizador
+Escribe el texto que tiene que salir	Escreva o texto a mostrar
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Este texto tem outros campos dentro: não pode ser alterado aqui
+No hay nada con ese nombre	Não há nada com esse nome
+Nuevo…	Novo…
+Ponerlo en el texto	Inserir no texto
+Propiedad	Propriedade
+Propiedad del documento	Propriedade do documento
+Se guarda como	Guardado como
+Si el campo	Se o campo
+Solo cambiar su valor	Alterar só o valor
+Texto si no	Texto caso contrário
+Texto si se cumple	Texto se for verdade
+Valor (nada: vacío)	Valor (nada: vazio)
+es distinto de	é diferente de
 Empieza	Começa
 Al acabar la presentación	No fim da apresentação
 Al pasar de diapositiva	Ao mudar de diapositivo
@@ -3989,6 +3992,30 @@ escribe cuántas diapositivas, con esta	escreva quantos diapositivos, incluindo 
 Parar	Parar
 Reproducir	Reproduzir
 Reproducir o parar	Reproduzir ou parar
+Ordenar el campo…	Ordenar o campo…
+% de la columna	% da coluna
+% de la fila	% da linha
+% del total	% do total
+Cuántos	Quantos
+El valor	O valor
+Escribe cuántos elementos quieres, de 1 en adelante	Escreva quantos elementos quer, 1 ou mais
+Los mayores	Os maiores
+Los menores	Os menores
+Mostrar como	Mostrar como
+Opciones del valor	Opções do valor
+Ordenar por	Ordenar por
+Ordenar un campo	Ordenar um campo
+Pon antes el campo en las filas o en las columnas	Coloque primeiro o campo nas linhas ou nas colunas
+Según	Segundo
+Su nombre	O seu nome
+Un campo ya se llama así: elige otro título	Já há um campo com esse nome: escolha outro título
+Vacío: el de siempre	Vazio: o habitual
+Crear una presentación con el esquema	Criar uma apresentação com a estrutura
+Enviar el esquema a RustyWriter	Enviar a estrutura para o RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	O documento não tem títulos: cada Título 1 é um diapositivo, e os títulos abaixo e as listas, os seus marcadores
+Solo se han pasado las primeras {} diapositivas	Só foram criados os primeiros {} diapositivos
+La presentación no tiene títulos ni viñetas que pasar	A apresentação não tem títulos nem marcadores para enviar
+no hay dónde dejar el archivo	não há onde colocar o ficheiro
 Eje vertical	Eixo vertical
 Etiquetas de datos	Etiquetas de dados
 Todo el gráfico	Todo o gráfico
@@ -4012,3 +4039,5 @@ Estándar	Padrão
 Fecha (AMD)	Data (AMD)
 Fecha (DMA)	Data (DMA)
 Fecha (MDA)	Data (MDA)
+Láser	Laser
+✓ Láser	✓ Laser

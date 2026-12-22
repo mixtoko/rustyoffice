@@ -34,6 +34,19 @@ impl Pool {
         self.keys.insert(key, n.clone());
         n
     }
+    /// The data style of one of Excel's codes.
+    fn number(&mut self, code: &str) -> Option<String> {
+        let key = format!("number|{code}");
+        if let Some(n) = self.keys.get(&key) {
+            return Some(n.clone());
+        }
+        let n = format!("N{}", self.n + 1);
+        let xml = if code == super::user_fields::BOOLEAN { format!("<number:boolean-style style:name=\"{n}\"><number:boolean/></number:boolean-style>") } else { crate::sheets::numbers::to_odf(&n, code)? };
+        self.xml.push_str(&xml);
+        self.n += 1;
+        self.keys.insert(key, n.clone());
+        Some(n)
+    }
     /// The ODF date or time style of Word's picture (`MMMM d, yyyy`).
     fn data(&mut self, picture: &str, time: bool) -> String {
         let key = format!("data|{time}|{picture}");
@@ -107,6 +120,7 @@ struct OdtWriter<'a> {
     fonts: BTreeSet<String>,
     /// Sequences used (captions), declared at the start of the text.
     sequences: BTreeSet<String>,
+    used_fields: super::user_fields::Used,
     autos_c: Pool,
     autos_s: Pool,
     in_styles: bool,
@@ -182,6 +196,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         names: HashMap::new(),
         fonts: BTreeSet::new(),
         sequences: BTreeSet::new(),
+        used_fields: Default::default(),
         autos_c: Pool::default(),
         autos_s: Pool::default(),
         in_styles: false,
@@ -285,7 +300,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     if body.contains(INDEX_LINK) && !common_styles.contains("style:name=\"Index_20_Link\"") {
         common_styles.push_str("<style:style style:name=\"Index_20_Link\" style:display-name=\"Index Link\" style:family=\"text\"/>");
     }
-    if d.numbered_citations {
+    if d.citation_style == ooxml::bibliography::Style::Ieee {
         common_styles.push_str(super::references::NUMBERED);
     }
     let fonts: String = e.fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", xml_escape(f), xml_escape(&if f.contains(' ') { format!("'{f}'") } else { f.clone() }))).collect();
@@ -296,6 +311,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         let d: String = e.sequences.iter().map(|n| format!("<text:sequence-decl text:display-outline-level=\"0\" text:name=\"{}\"/>", xml_escape(n))).collect();
         format!("<text:sequence-decls>{d}</text:sequence-decls>{changes}")
     };
+    let changes = changes + &e.used_fields.declarations(d);
     let content = format!(
         "{X}<office:document-content {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body><office:text>{changes}{body}</office:text></office:body></office:document-content>",
         e.autos_c.xml
@@ -311,10 +327,13 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     if let Some(t) = &d.author {
         let _ = write!(meta, "<meta:initial-creator>{}</meta:initial-creator>", xml_escape(t));
     }
+    meta.push_str(&super::user_fields::odf_properties(d));
     meta.push_str("</office:meta></office:document-meta>");
     let protect = if d.forms_only { "<config:config-item config:name=\"ProtectForm\" config:type=\"boolean\">true</config:config-item>" } else { "" };
     // LibreOffice passes over it; opened here again, the citations are still left as they are.
-    let cited = d.foreign_citations.as_ref().filter(|_| !d.sources.is_empty()).map_or(String::new(), |f| {
+    use ooxml::bibliography::Style;
+    let own = || (!matches!(d.citation_style, Style::Apa | Style::Ieee)).then(|| (d.citation_style.word().0.to_string(), d.citation_style.word().2.to_string()));
+    let cited = d.foreign_citations.clone().or_else(own).filter(|_| !d.sources.is_empty()).map_or(String::new(), |f| {
         format!("<config:config-item config:name=\"{}\" config:type=\"string\">{}</config:config-item>", super::odt_read::FOREIGN_CITATIONS, xml_escape(&format!("{}|{}", f.0.replace('|', " "), f.1)))
     });
     let settings = format!(
@@ -1081,12 +1100,8 @@ impl OdtWriter<'_> {
     /// A mail merge field. LibreOffice needs a database and a table, even if made up.
     fn merge_field(&self, f: &Field, o: &mut String) {
         let m = self.d.merge_source.clone().unwrap_or_default();
-        let file = m.url.rsplit(['/', '\\']).next().unwrap_or("");
-        let base = file.rsplit_once('.').map_or(file, |x| x.0).replace("%20", " ");
-        let base = if base.is_empty() { "Datos".to_string() } else { base };
-        // A text file has no sheets: its table is the file.
-        let table = if m.sheet.is_empty() { &base } else { &m.sheet };
-        let at = format!("text:database-name=\"{}\" text:table-name=\"{}\" text:table-type=\"table\"", xml_escape(&base), xml_escape(table));
+        let (base, table) = super::user_fields::source_names(&m);
+        let at = format!("text:database-name=\"{}\" text:table-name=\"{}\" text:table-type=\"table\"", xml_escape(&base), xml_escape(&table));
         match f {
             Field::Merge(n) => {
                 let source = if m.url.is_empty() { String::new() } else { format!("<form:connection-resource xlink:href=\"{}\"/>", xml_escape(&m.url)) };
@@ -1191,6 +1206,20 @@ impl OdtWriter<'_> {
                     }
                     spacing = false;
                 }
+                Ins::Field { field: field @ (Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_)), text: t, pc } => {
+                    let s = self.text_style_name(None, pc);
+                    if let Some(s) = &s {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
+                    }
+                    let style = match field {
+                        Field::Property(_, Some(c)) | Field::Variable(_, Some(c)) => self.pool().number(c),
+                        _ => None,
+                    };
+                    o.push_str(&self.used_fields.odf(field, t, style.as_deref(), self.d).unwrap_or_else(|| xml_escape(t)));
+                    if s.is_some() {
+                        o.push_str("</text:span>");
+                    }
+                }
                 Ins::Field { field, text: t, pc } => {
                     let seq;
                     let (e, extra) = match field {
@@ -1217,7 +1246,7 @@ impl OdtWriter<'_> {
                         Field::Author => ("text:initial-creator", ""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
-                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) => unreachable!(),
+                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) | Field::Property(..) | Field::Variable(..) | Field::If(_) | Field::OdfCondition(_) => unreachable!(),
                     };
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {

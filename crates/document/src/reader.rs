@@ -1624,17 +1624,19 @@ impl Document {
         d.forms = l.forms;
         d.named_sections = std::mem::take(&mut l.sections);
         // Title, subject and author only matter to the fields that show them.
-        let (mut alive, mut of_headings) = (false, false);
+        let (mut alive, mut of_headings, mut own) = (false, false, false);
         all_paragraphs(&d, &mut |p| p.chunks.iter().for_each(|t| {
             if let RunContent::Field(f) = &t.content {
                 alive = true;
                 of_headings |= matches!(f.kind, crate::fields::LiveField::StyleRef(_));
+                own |= matches!(f.kind, crate::fields::LiveField::Property(_) | crate::fields::LiveField::Variable { .. });
             }
         }));
         d.shows_headings = of_headings;
         if alive {
             let p = ooxml::properties::read(l.q);
-            d.field_data = crate::fields::FieldData { title: p.title, subject: p.subject, author: p.author, path: None };
+            let custom = if own { crate::fields::Custom::read(l.q, part) } else { Default::default() };
+            d.field_data = crate::fields::FieldData { title: p.title, subject: p.subject, author: p.author, path: None, custom: custom.into() };
         }
         d.warnings = l.warnings.into_iter().collect();
         d.lists = l.n.into();

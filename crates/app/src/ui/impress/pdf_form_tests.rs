@@ -52,8 +52,8 @@ fn a_form_is_offered_and_filled_in_with_the_keyboard() {
 #[test]
 fn letters_that_the_font_does_not_have_are_drawn() {
     let (_d, p, _) = opened("pdf-form-griego");
-    let form = read(&p).unwrap();
-    let b = fill(&p, &[(form.fields[0].id, Value::Text("Ωμέγα".into()))]).unwrap();
+    let form = read(&p, &None).unwrap();
+    let b = fill(&p, &None, &[(form.fields[0].id, Value::Text("Ωμέγα".into()))]).unwrap();
     assert_eq!(forms::read(&b, None).unwrap().fields[0].value, Value::Text("Ωμέγα".into()));
 }
 
@@ -129,7 +129,7 @@ fn saved(b: &mut Bench) -> Option<WindowCommand> {
     b.wait_for(|e| matches!(e, Event::PdfForm(..)))
 }
 fn name_in(p: &Path) -> Value {
-    read(p).unwrap().fields[0].value.clone()
+    read(p, &None).unwrap().fields[0].value.clone()
 }
 
 #[test]
@@ -238,7 +238,7 @@ fn a_copy_is_the_first_choice_and_leaves_the_pdf_alone() {
     assert_eq!(name, "form relleno (3).pdf");
     answer(&mut b, id, Some(folder.join("other")));
     saved(&mut b);
-    let v: Vec<_> = read(&folder.join("other.pdf")).unwrap().fields.into_iter().take(2).map(|f| f.value).collect();
+    let v: Vec<_> = read(&folder.join("other.pdf"), &None).unwrap().fields.into_iter().take(2).map(|f| f.value).collect();
     assert_eq!(v, [Value::Text("Grace H.".into()), Value::On(false)]);
     b.app.reply(Action::PdfCopy);
     b.wait();
@@ -363,4 +363,49 @@ fn the_keyboard_gets_to_the_second_button() {
     assert!(b.app.dialog.is_none());
     saved(&mut b);
     assert_eq!(name_in(&p), Value::Text("Grace".into()));
+}
+
+#[test]
+fn a_protected_form_is_filled_in_if_it_may_be() {
+    let d = testdir::TempDir::new("pdf-form-cifrado");
+    let way = pdf_import::hostile::WAYS[6];
+    let open = |name: &str, user: &str, p: i32| {
+        let path = d.path().join(name);
+        std::fs::write(&path, pdf_import::hostile::protected(&pdf_import::hostile::form(), way, [user, "dueña"], p)).unwrap();
+        let mut b = Bench::new();
+        b.app.open(path.clone());
+        b.wait();
+        (path, b)
+    };
+    // Its permissions do not let it: it is not offered, and it is told if asked for.
+    let (path, mut b) = open("no.pdf", "", !(1 << 5 | 1 << 8));
+    assert!(b.app.tabs[0].note.as_deref().is_none_or(|n| !n.contains("formulario")), "{:?}", b.app.tabs[0].note);
+    let before = std::fs::read(&path).unwrap();
+    ask(&mut b);
+    assert!(b.app.dialog.is_none() && b.app.tabs[0].note.as_deref() == Some("Los permisos del PDF no dejan rellenar el formulario"));
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    // Without a password to open it, a copy.
+    let (path, mut b) = open("sin.pdf", "", !(1 << 5));
+    assert!(b.app.tabs[0].note.as_deref().is_some_and(|n| n.contains("formulario")));
+    ask(&mut b);
+    b.app.dialog.as_mut().unwrap().set(FIRST, "Grace");
+    let (id, folder, name) = asked(&mut b);
+    answer(&mut b, id, Some(folder.join(&name)));
+    saved(&mut b);
+    assert_eq!(name_in(&folder.join(&name)), Value::Text("Grace".into()));
+    assert_eq!(name_in(&path), Value::Text("Ada Lovelace".into()));
+    // With one, in the PDF itself, that is read again with it.
+    let (path, mut b) = open("con.pdf", "clave", -4);
+    b.app.dialog.as_mut().expect("it asks for the password").set(super::super::super::password::FIELD, "clave");
+    b.app.make(Action::Dialog(Act::Accept));
+    b.wait();
+    ask(&mut b);
+    b.app.dialog.as_mut().unwrap().set(FIRST, "Grace");
+    b.app.make(Action::Dialog(Act::Button(HERE)));
+    saved(&mut b);
+    b.wait();
+    assert!(matches!(b.app.tabs[0].view, View::Slides(_)) && b.app.dialog.is_none());
+    let key = b.app.tabs[0].password.clone();
+    assert_eq!(read(&path, &key).unwrap().fields[0].value, Value::Text("Grace".into()));
+    assert!(read(&path, &None).is_err());
 }

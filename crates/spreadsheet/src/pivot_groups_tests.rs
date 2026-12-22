@@ -339,7 +339,7 @@ fn long_chains_of_groups() {
     for (n, fine) in [(15usize, true), (17, false), (2_000, false), (50_000, false)] {
         // The first one is over the zones.
         let first = chain(1, 1).replace("g1", "g3");
-        let t = std::time::Instant::now();
+        let t = testdir::CpuTimer::start();
         let mut q = with_fields(&b, &(first + &chain(4, n - 1)));
         let mut m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
         let mut f = Editor::from_package(q).unwrap();
@@ -353,7 +353,7 @@ fn long_chains_of_groups() {
         d.extra.push(Extra { name: format!("g{k}"), base: if k == 0 { 0 } else { d.width() + k - 1 }, by: By::Names(BTreeMap::new()) });
     }
     d.rows = vec![d.width() + 49_999];
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     assert!(compute(&l, &d).is_err() && e.change_pivot(&mut l, 0, 0, &d).is_err());
     assert!(!d.in_groups(1) && d.units(0).is_empty() && d.column(d.width() + 49_999) == usize::MAX);
     assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
@@ -379,7 +379,7 @@ fn too_many_groups_in_all() {
     q.set(CACHE, t.into_bytes());
     let mut m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
     let mut f = Editor::from_package(q).unwrap();
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     let d = f.read_pivot(&m, 1, 0).unwrap();
     assert!(d.grouped.len() > 990);
     assert!(compute(&m, &d).unwrap_err().contains("demasiados grupos"));

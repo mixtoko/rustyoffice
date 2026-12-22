@@ -238,3 +238,35 @@ fn a_timeline_without_dates_left() {
         }
     }
 }
+
+/// Styles of timelines made in Excel: they are not painted, but they stay in the file.
+#[test]
+fn styles_of_timelines_stay() {
+    const OWN: &str = r#"<x15:timelineStyles defaultTimelineStyle="Mine"><x15:timelineStyle name="Mine"><x15:timelineStyleElements><x15:timelineStyleElement type="selectionLabel" dxfId="0"/></x15:timelineStyleElements></x15:timelineStyle></x15:timelineStyles>"#;
+    let (l, mut e) = bank();
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let name = q.names().find(|n| n.ends_with("styles.xml")).unwrap().to_string();
+    let x = String::from_utf8(q.part(&name).unwrap().to_vec()).unwrap();
+    let own = format!(r#"<ext uri="{{A0A4C193-F2C1-4fcb-8827-314CF55A85BB}}" xmlns:x15="http://schemas.microsoft.com/office/spreadsheetml/2010/11/main"><x15:dxfs count="1"><dxf><font><b/></font></dxf></x15:dxfs></ext><ext uri="{{9260A510-F301-46a8-8635-F512D64BE5F5}}" xmlns:x15="http://schemas.microsoft.com/office/spreadsheetml/2010/11/main">{OWN}</ext>"#);
+    let x = if x.contains("</extLst>") { x.replace("</extLst>", &format!("{own}</extLst>")) } else { x.replace("</styleSheet>", &format!("<extLst>{own}</extLst></styleSheet>")) };
+    assert!(x.contains(OWN));
+    q.set(&name, x.into_bytes());
+    let b = q.write().unwrap();
+    let mut e = Editor::new(b.clone(), false).unwrap();
+    let mut l = Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+    let stays = |l: &Workbook, e: &mut Editor, what: &str| {
+        let b = e.bytes(l).unwrap();
+        testdir::package::check(what, &b);
+        let mut q = Package::from_bytes(b).unwrap();
+        let x = String::from_utf8(q.part(&name).unwrap().to_vec()).unwrap();
+        assert!(x.contains(OWN) && x.contains("<x15:dxfs count=\"1\"><dxf><font><b/></font></dxf></x15:dxfs>"), "{what}: {x}");
+    };
+    stays(&l, &mut e, "as it came");
+    e.write(&mut l, 0, vec![(30, 0, "1/2/2024".into())]).unwrap();
+    stays(&l, &mut e, "a cell");
+    e.create_table(&mut l, 0, Range::read("A1:C6").unwrap(), true, None).unwrap();
+    let (_, v) = e.insert_slicers(&mut l, &crate::Of::Table { sheet: 0, table: 0, columns: vec![1] }).unwrap();
+    let s = Settings::of(l.slicer(0, v[0]).unwrap());
+    e.paint_slicer(&mut l, 0, v[0], &s, "Own", 0x7030A0).unwrap();
+    stays(&l, &mut e, "a style of a slicer");
+}

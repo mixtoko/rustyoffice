@@ -119,12 +119,11 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     let len = if horizontal { a.w } else { a.h };
     let marks = [0, 1].map(|k| (len / (iv[k].t * if horizontal { 5. } else { 1.9 })).clamp(2., 10.) as f64);
     let bubbles = g.groups.iter().any(|q| q.kind == Kind::Bubbles);
-    let mut pct = [false; 2];
-    let scales = [0, 1].map(|k| {
+    let pct = [0, 1].map(|k| g.groups.iter().any(|q| q.secondary as usize == k && q.grouping == Grouping::Pct && q.kind.stacks()));
+    let scale_of = |k: usize, marks: f64| {
         let (mut mn, mut mx) = (f64::MAX, f64::MIN);
         let log = axis(k).log.is_some();
         for (q, v) in g.groups.iter().zip(&data).filter(|x| x.0.secondary as usize == k) {
-            pct[k] |= q.grouping == Grouping::Pct && q.kind.stacks();
             for p in v.iter().flatten().flatten().filter(|p| !log || p.1 > 0.) {
                 mn = mn.min(p.1);
                 mx = mx.max(p.1);
@@ -157,8 +156,9 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             b.min = b.min.or((mn >= 0.).then_some(0.));
             b.max = b.max.or(Some(1.));
         }
-        Scale { top: g.x.at_end && k == 0, ..Scale::new(&b, mn, mx, marks[k]) }
-    });
+        Scale { top: g.x.at_end && k == 0, ..Scale::new(&b, mn, mx, marks) }
+    };
+    let mut scales = [0, 1].map(|k| scale_of(k, marks[k]));
     let cats = if xy { vec![] } else { categories(g, n) };
     let across = xy.then(|| {
         let all = || g.series().flat_map(|s| (0..s.values.len()).map(|i| x_of(s, i))).filter(|v| g.x.log.is_none() || *v > 0.);
@@ -207,7 +207,8 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     }
 
     // Room for the texts at each side: before and after, along each direction.
-    let texts: [Vec<String>; 2] = [0, 1].map(|k| if (k == 0 || second) && shown(axis(k)) { scales[k].texts(axis(k).format.as_deref(), pct[k]) } else { vec![] });
+    let texts_of = |k: usize, s: &Scale| if (k == 0 || second) && shown(axis(k)) { s.texts(axis(k).format.as_deref(), pct[k]) } else { vec![] };
+    let mut texts = [0, 1].map(|k| texts_of(k, &scales[k]));
     let wide = |d: &mut D, v: &[String], ink: &Ink| if v.is_empty() { 0. } else { v.iter().take(200).map(|s| d.width(s, ink)).fold(0., f32::max) + ink.t * 0.6 };
     let mut room = [t * 0.5, t * 0.5, t * 0.5, t * 0.5]; // left, right, top, bottom
     let mut cat_room = 0.;
@@ -250,6 +251,16 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             }
         }
     }
+    // The title and the names may leave less height than it seemed: then, fewer marks.
+    let high = a.h - room[2] - room[3];
+    for (k, e) in [(0, ye), (1, y2e)] {
+        let fit = (high / (iv[k].t * 1.9)).clamp(1., 10.) as f64;
+        if !horizontal && !texts[k].is_empty() && fit < marks[k] {
+            scales[k] = scale_of(k, fit);
+            texts[k] = texts_of(k, &scales[k]);
+            room[e as usize] = room[e as usize].max(wide(d, &texts[k], &iv[k]));
+        }
+    }
     let r = Area { x: a.x + room[0], y: a.y + room[2], w: a.w - room[0] - room[1], h: a.h - room[2] - room[3] };
     if r.w <= t || r.h <= t {
         return;
@@ -273,11 +284,14 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         }
         let e = if k == 0 { ye } else { y2e };
         let (ink, t) = (&iv[k], iv[k].t);
+        let mut last = f32::MAX;
         for (v, text) in marks.iter().zip(&texts[k]) {
             let q = p.at(if e { along } else { 0. }, s.at(*v) * up);
             if horizontal {
                 d.beside(text, q.0, q.1, ink, x.turn.unwrap_or(0.), e);
-            } else {
+            } else if (q.1 - last).abs() >= t * 0.95 {
+                // With the step of the file they may not fit: some are skipped.
+                last = q.1;
                 d.text(text, q.0 + if e { t * 0.4 } else { -t * 0.4 }, q.1 + t * 0.35, ink, !e as u8 as f32);
             }
         }

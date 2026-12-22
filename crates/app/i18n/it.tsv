@@ -3848,7 +3848,7 @@ Marcar	Seleziona
 No se puede rellenar: {}	Impossibile compilare: {}
 Quien firmó el PDF no permite cambiarlo	Chi ha firmato il PDF non permette di modificarlo
 Rellenar «{}»	Compila «{}»
-Un PDF con contraseña no se puede rellenar todavía	Un PDF protetto da password non può ancora essere compilato
+Los permisos del PDF no dejan rellenar el formulario	Le autorizzazioni del PDF non permettono di compilare il modulo
 el archivo ha cambiado mientras se rellenaba	il file è cambiato durante la compilazione
 «{}» admite {} caracteres como mucho	«{}» accetta al massimo {} caratteri
 * Hay que rellenarlo	* Obbligatorio
@@ -3952,24 +3952,27 @@ El formulario de «{}» se está guardando	Il modulo di «{}» è in fase di sal
 Si se cierra ahora, se pierde lo que has rellenado.	Se chiudi ora, perdi ciò che hai compilato.
 Se cerrará cuando acabe de guardarse el formulario	Si chiuderà quando il modulo sarà salvato
 El formulario no se ha guardado	Il modulo non è stato salvato
-Ordenar el campo…	Ordina campo…
-% de la columna	% della colonna
-% de la fila	% della riga
-% del total	% del totale
-Cuántos	Quanti
-El valor	Il valore
-Escribe cuántos elementos quieres, de 1 en adelante	Scrivi quanti elementi vuoi, da 1 in su
-Los mayores	I maggiori
-Los menores	I minori
-Mostrar como	Mostra come
-Opciones del valor	Opzioni del valore
-Ordenar por	Ordina per
-Ordenar un campo	Ordina un campo
-Pon antes el campo en las filas o en las columnas	Metti prima il campo nelle righe o nelle colonne
-Según	In base a
-Su nombre	Il suo nome
-Un campo ya se llama así: elige otro título	Un campo si chiama già così: scegli un altro titolo
-Vacío: el de siempre	Vuoto: il solito
+Campos de usuario y propiedades…	Campi utente e proprietà…
+Texto según una condición…	Testo condizionale…
+Campos de usuario y propiedades	Campi utente e proprietà
+Texto según una condición	Testo condizionale
+Campo de usuario	Campo utente
+Condición	Condizione
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Scegli prima i dati in «Stampa in serie…», oppure crea un campo utente
+Escribe el texto que tiene que salir	Scrivi il testo da mostrare
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Questo testo contiene altri campi: qui non si può modificare
+No hay nada con ese nombre	Non c'è nulla con questo nome
+Nuevo…	Nuovo…
+Ponerlo en el texto	Inseriscilo nel testo
+Propiedad	Proprietà
+Propiedad del documento	Proprietà del documento
+Se guarda como	Conservato come
+Si el campo	Se il campo
+Solo cambiar su valor	Cambia solo il valore
+Texto si no	Testo altrimenti
+Texto si se cumple	Testo se è vero
+Valor (nada: vacío)	Valore (niente: vuoto)
+es distinto de	è diverso da
 Empieza	Inizia
 Al acabar la presentación	Alla fine della presentazione
 Al pasar de diapositiva	Al cambio di diapositiva
@@ -3989,6 +3992,30 @@ escribe cuántas diapositivas, con esta	scrivi quante diapositive, compresa ques
 Parar	Ferma
 Reproducir	Riproduci
 Reproducir o parar	Riproduci o ferma
+Ordenar el campo…	Ordina campo…
+% de la columna	% della colonna
+% de la fila	% della riga
+% del total	% del totale
+Cuántos	Quanti
+El valor	Il valore
+Escribe cuántos elementos quieres, de 1 en adelante	Scrivi quanti elementi vuoi, da 1 in su
+Los mayores	I maggiori
+Los menores	I minori
+Mostrar como	Mostra come
+Opciones del valor	Opzioni del valore
+Ordenar por	Ordina per
+Ordenar un campo	Ordina un campo
+Pon antes el campo en las filas o en las columnas	Metti prima il campo nelle righe o nelle colonne
+Según	In base a
+Su nombre	Il suo nome
+Un campo ya se llama así: elige otro título	Un campo si chiama già così: scegli un altro titolo
+Vacío: el de siempre	Vuoto: il solito
+Crear una presentación con el esquema	Crea una presentazione dalla struttura
+Enviar el esquema a RustyWriter	Invia la struttura a RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Il documento non ha titoli: ogni Titolo 1 diventa una diapositiva, e i titoli sotto e gli elenchi, i suoi punti
+Solo se han pasado las primeras {} diapositivas	Sono state create solo le prime {} diapositive
+La presentación no tiene títulos ni viñetas que pasar	La presentazione non ha titoli né punti da inviare
+no hay dónde dejar el archivo	non c'è un posto dove mettere il file
 Eje vertical	Asse verticale
 Etiquetas de datos	Etichette dati
 Todo el gráfico	Tutto il grafico
@@ -4012,3 +4039,5 @@ Estándar	Standard
 Fecha (AMD)	Data (AMG)
 Fecha (DMA)	Data (GMA)
 Fecha (MDA)	Data (MGA)
+Láser	Laser
+✓ Láser	✓ Laser

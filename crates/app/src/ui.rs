@@ -24,6 +24,7 @@ mod poster;
 mod sheets;
 mod dialog;
 mod outline;
+mod outline_send;
 pub(crate) mod printer;
 pub(crate) mod strips;
 pub(crate) mod menubar;
