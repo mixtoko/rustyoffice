@@ -662,7 +662,7 @@ impl App {
         n.add_action(if role == Role::Tab { Ax::Click } else { Ax::Click });
         match a {
             Action::Tab(i) => n.set_selected(i == self.current),
-            Action::Sheet(i) => n.set_selected(matches!(self.view(), Some(View::Sheet(v)) if v.idx == i)),
+            Action::Sheet(i) => n.set_selected(matches!(self.view(), Some(View::Sheet(v)) if v.idx == i || v.in_group(i))),
             _ => {}
         }
         if let Some(c) = check {

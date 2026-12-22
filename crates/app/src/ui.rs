@@ -39,6 +39,7 @@ mod arrays;
 mod equation;
 mod sheet;
 mod rich_text;
+mod sheet_group;
 mod slicers;
 mod console;
 mod slides;
@@ -1537,8 +1538,10 @@ impl App {
             }
         }
         // Sheet tabs.
+        right -= self.paint_group(o, right, y, t);
         let Some(View::Sheet(v)) = self.view() else { return };
         let idx = v.idx;
+        let group: Vec<usize> = if v.grouped() > 0 { v.chosen_sheets() } else { vec![] };
         let sheets: Vec<(usize, String, Option<u32>)> =
             v.workbook.sheets.iter().enumerate().filter(|h| !h.1.hidden).map(|(i, h)| (i, h.name.clone(), h.tab_color)).collect();
         let widths: Vec<f32> = sheets.iter().map(|h| (self.raw_width(&h.1, SIZE, false) + 20.).min(260.)).collect();
@@ -1566,10 +1569,11 @@ impl App {
             }
             let bbox = [x, y + 1., w.min((right - x).max(20.)), FOOTER_HEIGHT - 2.];
             let over = inside(bbox, self.mouse.0, self.mouse.1);
-            if *i == idx || over {
-                o.push(Command::Rect { x, y: bbox[1], w: bbox[2], h: bbox[3], color: if *i == idx { t.field } else { t.over } });
+            let chosen = *i == idx || group.contains(i);
+            if chosen || over {
+                o.push(Command::Rect { x, y: bbox[1], w: bbox[2], h: bbox[3], color: if chosen { t.field } else { t.over } });
             }
-            if let Some(c) = c.or((*i == idx).then_some(t.accent)) {
+            if let Some(c) = c.filter(|_| group.is_empty() || !chosen).or(chosen.then_some(t.accent)) {
                 o.push(Command::Rect { x, y: y + FOOTER_HEIGHT - 3., w: bbox[2], h: 3., color: c });
             }
             match self.sheet_name.as_ref().filter(|n| n.0 == *i).map(|n| n.1.clone()) {
@@ -2225,6 +2229,11 @@ impl App {
             self.dnd = Drag::TextField(c);
             return None;
         }
+        if let Some(Action::Sheet(i)) = a {
+            if self.press_tab(i, m) {
+                return None;
+            }
+        }
         if let Some((i, _)) = self.sheet_name {
             if a != Some(Action::RenameSheet(i)) {
                 self.confirm_name();
@@ -2784,7 +2793,8 @@ impl App {
                 Key::Enter => v.move_to(if m.shift { -1 } else { 1 }, 0, false, false),
                 Key::Tab => v.move_to(0, if m.shift { -1 } else { 1 }, false, false),
                 Key::PageUp | Key::PageDown if m.ctrl => {
-                    v.adjacent_sheet(if k == Key::PageDown { 1 } else { -1 });
+                    let d = if k == Key::PageDown { 1 } else { -1 };
+                    if m.shift { v.more_sheets(d) } else { v.adjacent_sheet(d) }
                     v.marks.clear();
                     other_sheet = true;
                 }
