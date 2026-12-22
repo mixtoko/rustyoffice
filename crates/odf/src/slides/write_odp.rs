@@ -456,6 +456,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     let standard = level_props(&Level { bullet: None, margin_left: None, indent: None, ..other }, &mut ctx, true);
     let objects = definitions(ctx.com);
     let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, false);
+    let lang = p.lang.map(|l| l.odf()).unwrap_or_default();
     let (pw, ph) = (cm(p.width), cm(p.height));
     let orient = if p.width >= p.height { "landscape" } else { "portrait" };
     // The notes page is only needed in a presentation.
@@ -463,7 +464,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     let pm0 = if drawing { String::new() } else { format!("<style:page-layout style:name=\"PM0\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"portrait\"/></style:page-layout>", cm(nw), cm(nh)) };
     format!(
         "{HEADER}<office:document-styles {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{objects}\
-<style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\"/></style:default-style>\
+<style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\"{lang}/></style:default-style>\
 <style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" fo:padding-top=\"0.125cm\" fo:padding-bottom=\"0.125cm\" fo:padding-left=\"0.25cm\" fo:padding-right=\"0.25cm\"/>{standard}</style:style>\
 {common}</office:styles><office:automatic-styles>{pm0}<style:page-layout style:name=\"PM1\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{pw}\" fo:page-height=\"{ph}\" style:print-orientation=\"{orient}\"/></style:page-layout>{}</office:automatic-styles><office:master-styles>{}{master_pages}</office:master-styles></office:document-styles>",
         ctx.auto.xml(),
@@ -758,6 +759,9 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
     }
     if let Some(b) = l.base.filter(|b| *b != 0) {
         let _ = write!(s, " style:text-position=\"{}% 58%\"", b.clamp(-100, 100));
+    }
+    if let Some(l) = l.lang {
+        s += &l.odf();
     }
     s
 }

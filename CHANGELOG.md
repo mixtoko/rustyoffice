@@ -4,6 +4,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### RustyImpress and RustyDraw
+- ODP, ODG and PPT files keep the language of their text when they are opened and saved, and new text is marked with that of the program.
+- The date and the footer of new presentations have the right font in LibreOffice.
+
 ## [0.4.0-alpha] - 2026-12-22
 
 ### In every app

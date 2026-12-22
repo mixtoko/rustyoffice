@@ -1,4 +1,5 @@
 //! PPTX to the model.
+use super::language::Lang;
 use super::model::*;
 use super::Zip;
 use ooxml::theme::Theme;
@@ -134,6 +135,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     if let Some(m) = l.of_kind(&pres, "notesMaster") {
         l.p.notes_master = Some(super::notes_master::from_pptx(&m.node, &pres.node));
     }
+    super::language::settle(&mut l.p);
     Ok(l.p)
 }
 
@@ -985,6 +987,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             color: r.child("solidFill").and_then(|f| color(&c.theme, f, None)),
             base: r.num::<i32>("baseline").map(|b| b / 1000),
             link,
+            lang: r.attr("lang").and_then(Lang::new),
         }
     }
 }

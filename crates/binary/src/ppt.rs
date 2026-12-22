@@ -344,6 +344,8 @@ pub(crate) struct Text {
     /// Paragraph spans: characters, level and properties.
     pub pf: Vec<(u32, u16, Pf)>,
     pub cf: Vec<(u32, Cf)>,
+    /// Language spans: characters and tag.
+    pub languages: Vec<(u32, Option<&'static str>)>,
     /// Fields (slide number, date) by position.
     pub fields: Vec<(u32, &'static str)>,
     /// Margin and indent of each level in this text.
@@ -366,6 +368,11 @@ fn texts<'a>(regs: impl Iterator<Item = (u16, u16, &'a [u8])>) -> Vec<Text> {
             0x0FA1 => {
                 if let Some(x) = v.last_mut() {
                     text_style(x, d);
+                }
+            }
+            0x0FAA => {
+                if let Some(x) = v.last_mut() {
+                    x.languages = extras::languages(d);
                 }
             }
             0x0FA6 => {
@@ -526,6 +533,8 @@ pub(crate) struct Doc<'a> {
     pub masters: Vec<Master<'a>>,
     pub slides: Vec<Slide<'a>>,
     pub warnings: Vec<String>,
+    /// Language of the text that does not say its own.
+    pub language: Option<&'static str>,
 }
 
 const SCHEME: [u32; 8] = [0xFFFFFF, 0x000000, 0x808080, 0x000000, 0xBBE0E3, 0x333399, 0x009999, 0x99CC00];
@@ -586,7 +595,7 @@ fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a
     let Some(document_atom) = index.document(w) else {
         return Err("La presentación está dañada o es de una versión anterior a PowerPoint 97.".into());
     };
-    let mut d = Doc { width: 9_144_000, height: 6_858_000, fonts: vec![], blips: vec![], photos, masters: vec![], slides: vec![], warnings: vec![] };
+    let mut d = Doc { width: 9_144_000, height: 6_858_000, fonts: vec![], blips: vec![], photos, masters: vec![], slides: vec![], warnings: vec![], language: None };
     if let Some(a) = child(document_atom, 0x03E9) {
         let (x, y) = (i32_(a, 0) as i64, i32_(a, 4) as i64);
         if (100..=1_000_000).contains(&x) && (100..=1_000_000).contains(&y) {
@@ -599,6 +608,7 @@ fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a
         if let Some(f) = child(env, 0x07D5) {
             d.fonts = children(f).filter(|h| h.1 == 0x0FB7).map(|h| crate::reading::utf16(&h.2[..h.2.len().min(64)]).trim_end_matches('\0').split('\0').next().unwrap_or("").to_string()).collect();
         }
+        d.language = child(env, 0x0FA9).and_then(|x| extras::language(&mut Reader { b: x, p: 0 }));
         for (i, t, x) in children(env) {
             if t == 0x0FA3 {
                 read_style(&mut base, i, x);

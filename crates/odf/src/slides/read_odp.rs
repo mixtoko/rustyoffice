@@ -1,6 +1,7 @@
 //! ODP (and OTP) to the model.
 use super::dom::{self, El, Node};
 use super::geometry::{self, Calc};
+use super::language::Lang;
 use super::model::*;
 use super::{transition_from_smil, Zip};
 use std::cell::RefCell;
@@ -298,6 +299,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     }
     let names: Vec<Option<&str>> = pres_el.all_items("draw:page").map(|pg| pg.attr("draw:name")).collect();
     p.show = super::show::from_odp(pres_el, &names);
+    // What the placeholders do not say is in the styles of their master, which take it from here.
+    p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country")));
+    super::language::settle(&mut p);
     Ok(p)
 }
 
@@ -712,6 +716,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 }
             }),
             link: None,
+            lang: Lang::from_odf(a("fo:language"), a("fo:country")),
         }
     }
 

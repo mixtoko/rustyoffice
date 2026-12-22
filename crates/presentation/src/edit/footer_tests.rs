@@ -53,3 +53,15 @@ fn new_slides_have_the_footer_of_the_others() {
     assert!(e.undo(false));
     assert_eq!(e.num(), 3);
 }
+
+/// LibreOffice writes the date and the footer with the letters of the first run of those of the
+/// layout, and with its own when there is none.
+#[test]
+fn layouts_have_letters_for_the_date_and_the_footer() {
+    let mut q = Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("ppt/slideLayouts/slideLayout2.xml").unwrap()).unwrap();
+    for kind in ["dt", "ftr"] {
+        let s = x.split("<p:sp>").find(|s| s.contains(&format!("type=\"{kind}\""))).unwrap();
+        assert!(s.contains("<a:t> </a:t></a:r>"), "{s}");
+    }
+}
