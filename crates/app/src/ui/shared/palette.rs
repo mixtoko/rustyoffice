@@ -27,7 +27,7 @@ pub(in crate::ui) struct Palette {
 }
 
 /// Lower case and without accents, to compare what is typed with a name.
-pub(super) fn folded(s: &str) -> String {
+pub(in crate::ui) fn folded(s: &str) -> String {
     s.chars()
         .flat_map(char::to_lowercase)
         .map(|c| match c {

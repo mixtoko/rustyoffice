@@ -147,6 +147,7 @@ impl App {
     pub fn settings_changed(&mut self) {
         self.reread_spell_settings();
         self.libre_keys.set(None);
+        self.own_keys.forget();
         self.calc.forget_settings();
         let name = crate::settings::user_name();
         for t in &mut self.tabs {

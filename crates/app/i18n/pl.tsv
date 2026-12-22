@@ -2117,8 +2117,6 @@ Zona de separación (cm)	Strefa dzielenia wyrazów (cm)
 Opciones de separación silábica…	Opcje dzielenia wyrazów…
 Actualizar fórmulas	Aktualizuj formuły
 Ancho (cm; vacío: automático)	Szerokość (cm; puste: automatycznie)
-Autoformato de tabla	Autoformatowanie tabeli
-Autoformato de tabla…	Autoformatowanie tabeli…
 Dividir tabla	Podziel tabelę
 Formato del número	Format liczb
 Fórmula…	Formuła…
@@ -3996,3 +3994,30 @@ La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: puls
 ese archivo está abierto en otra ventana	ten plik jest otwarty w innym oknie
 Láser	Laser
 ✓ Láser	✓ Laser
+Cambiar…	Zmień…
+Asignar	Przypisz
+Cambiar los atajos de teclado	Zmień skróty klawiaturowe
+Cambiar los atajos de teclado…	Zmień skróty klawiaturowe…
+Como de fábrica	Przywróć domyślny
+Todos como de fábrica	Przywróć wszystkie domyślne
+Esa tecla no puede ser un atajo	Ten klawisz nie może być skrótem
+Ese atajo no se puede quitar	Tego skrótu nie można usunąć
+No caben más atajos propios	Nie ma miejsca na więcej własnych skrótów
+Pulsa la combinación, o Esc para dejarlo	Naciśnij kombinację albo Esc, aby anulować
+Pulsar otro atajo	Naciśnij inny skrót
+{}: ahora es de «{}», que se quedará sin él	{}: teraz należy do „{}”, które go straci
+{}: está libre	{}: wolny
+Alt y una letra abre los menús: añade Ctrl	Alt i litera otwiera menu: dodaj Ctrl
+Con esa tecla hacen falta Ctrl y Alt	Ten klawisz wymaga Ctrl i Alt
+Hace falta Ctrl o una tecla de función	Potrzebny jest Ctrl albo klawisz funkcyjny
+Bandas	Pasy
+Cuadrícula clara	Jasna siatka
+Cuadrícula y encabezado	Siatka i nagłówek
+Estilo de tabla	Styl tabeli
+en el documento	w dokumencie
+tecla::Izquierda	Lewo
+tecla::Derecha	Prawo
+tecla::Inicio	Home
+tecla::Fin	End
+tecla::Retroceso	Backspace
+tecla::Espacio	Spacja

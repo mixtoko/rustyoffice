@@ -2117,8 +2117,6 @@ Zona de separación (cm)	Afbreekzone (cm)
 Opciones de separación silábica…	Opties voor woordafbreking…
 Actualizar fórmulas	Formules bijwerken
 Ancho (cm; vacío: automático)	Breedte (cm; leeg: automatisch)
-Autoformato de tabla	AutoOpmaak voor tabel
-Autoformato de tabla…	AutoOpmaak voor tabel…
 Dividir tabla	Tabel splitsen
 Formato del número	Getalopmaak
 Fórmula…	Formule…
@@ -3996,3 +3994,30 @@ La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: puls
 ese archivo está abierto en otra ventana	dat bestand is in een ander venster geopend
 Láser	Laser
 ✓ Láser	✓ Laser
+Cambiar…	Wijzigen…
+Asignar	Toewijzen
+Cambiar los atajos de teclado	Sneltoetsen wijzigen
+Cambiar los atajos de teclado…	Sneltoetsen wijzigen…
+Como de fábrica	Herstellen
+Todos como de fábrica	Alles herstellen
+Esa tecla no puede ser un atajo	Die toets kan geen sneltoets zijn
+Ese atajo no se puede quitar	Die sneltoets kan niet worden verwijderd
+No caben más atajos propios	Er is geen ruimte voor meer eigen sneltoetsen
+Pulsa la combinación, o Esc para dejarlo	Druk op de combinatie, of op Esc om te annuleren
+Pulsar otro atajo	Andere sneltoets indrukken
+{}: ahora es de «{}», que se quedará sin él	{}: is nu van ‘{}’, die hem kwijtraakt
+{}: está libre	{}: vrij
+Alt y una letra abre los menús: añade Ctrl	Alt en een letter opent de menu’s: voeg Ctrl toe
+Con esa tecla hacen falta Ctrl y Alt	Die toets heeft Ctrl en Alt nodig
+Hace falta Ctrl o una tecla de función	Ctrl of een functietoets is nodig
+Bandas	Strepen
+Cuadrícula clara	Licht raster
+Cuadrícula y encabezado	Raster en kop
+Estilo de tabla	Tabelstijl
+en el documento	in het document
+tecla::Izquierda	Links
+tecla::Derecha	Rechts
+tecla::Inicio	Home
+tecla::Fin	End
+tecla::Retroceso	Backspace
+tecla::Espacio	Spatie

@@ -2167,8 +2167,6 @@ Zona de separación (cm)	Zona de hifenização (cm)
 Opciones de separación silábica…	Opções de hifenização…
 Actualizar fórmulas	Atualizar fórmulas
 Ancho (cm; vacío: automático)	Largura (cm; vazio: automática)
-Autoformato de tabla	Formatação automática da tabela
-Autoformato de tabla…	Formatação automática da tabela…
 Dividir tabla	Dividir tabela
 Formato del número	Formato do número
 Fórmula…	Fórmula…
@@ -4060,3 +4058,30 @@ La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: puls
 ese archivo está abierto en otra ventana	esse ficheiro está aberto noutra janela
 Láser	Laser
 ✓ Láser	✓ Laser
+Cambiar…	Alterar…
+Asignar	Atribuir
+Cambiar los atajos de teclado	Alterar os atalhos de teclado
+Cambiar los atajos de teclado…	Alterar os atalhos de teclado…
+Como de fábrica	Repor
+Todos como de fábrica	Repor todos
+Esa tecla no puede ser un atajo	Essa tecla não pode ser um atalho
+Ese atajo no se puede quitar	Esse atalho não pode ser removido
+No caben más atajos propios	Não cabem mais atalhos próprios
+Pulsa la combinación, o Esc para dejarlo	Prima a combinação, ou Esc para cancelar
+Pulsar otro atajo	Premir outro atalho
+{}: ahora es de «{}», que se quedará sin él	{}: agora é de «{}», que ficará sem ele
+{}: está libre	{}: está livre
+Alt y una letra abre los menús: añade Ctrl	Alt e uma letra abre os menus: junte Ctrl
+Con esa tecla hacen falta Ctrl y Alt	Essa tecla precisa de Ctrl e Alt
+Hace falta Ctrl o una tecla de función	É preciso Ctrl ou uma tecla de função
+Bandas	Faixas
+Cuadrícula clara	Grelha clara
+Cuadrícula y encabezado	Grelha e cabeçalho
+Estilo de tabla	Estilo de tabela
+en el documento	no documento
+tecla::Izquierda	Esquerda
+tecla::Derecha	Direita
+tecla::Inicio	Home
+tecla::Fin	End
+tecla::Retroceso	Backspace
+tecla::Espacio	Espaço
