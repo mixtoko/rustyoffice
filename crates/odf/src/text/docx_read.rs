@@ -155,6 +155,13 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     Ok(l.doc)
 }
 
+/// Whether a data part says something: Word saves many with all their fields empty.
+fn has_data(x: &ooxml::xml::Node) -> bool {
+    let mut some = false;
+    x.walk(&mut |x| some |= !x.text.trim().is_empty() || x.has_attributes());
+    some
+}
+
 impl L<'_, '_> {
     fn xml(&mut self, n: &str) -> Option<E> {
         let b = self.q.part(n).ok()?;
@@ -214,12 +221,17 @@ impl L<'_, '_> {
         }
         let mut custom: Vec<String> = self.rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.clone()).collect();
         custom.light_sort();
+        let mut found = false;
         for p in custom.iter().take(200) {
-            if let Some(x) = self.q.xml(p).ok().filter(|x| x.is("Sources")) {
+            let x = self.q.xml(p).ok();
+            if x.as_ref().is_none_or(|x| !x.is("Sources") && has_data(x)) {
+                self.doc.warn("Los datos XML propios del documento (customXml) no se guardan en ODT.");
+            }
+            if let Some(x) = x.filter(|x| x.is("Sources") && !found) {
+                found = true;
                 self.doc.sources = ooxml::bibliography::read(&x);
                 self.doc.citation_style = ooxml::bibliography::Style::of(x.attr("StyleName"), x.attr("SelectedStyle")).unwrap_or_default();
                 self.doc.foreign_citations = ooxml::bibliography::foreign_style(x.attr("StyleName"), x.attr("SelectedStyle"));
-                break;
             }
         }
         if let Some(n) = self.of_kind("numbering").and_then(|p| self.xml(&p)) {

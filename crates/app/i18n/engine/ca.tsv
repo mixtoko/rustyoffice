@@ -1019,3 +1019,12 @@ no hay nada con ese nombre	no hi ha res amb aquest nom
 no se pueden leer las propiedades	no es poden llegir les propietats
 Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Els textos segons una condició que porten altres camps a dins queden com a text en ODT.
 Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Els camps d’usuari amb format de nombre o de data es queden com a text en ODT.
+Los datos XML propios del documento (customXml) no se guardan en ODT.	Les dades XML pròpies del document (customXml) no es desen en ODT.
+elige un vídeo o un sonido	tria un vídeo o un so
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	mostra els valors com a diferències, acumulats o percentatges d'un altre element
+se ordena por los valores de una sola columna	s'ordena pels valors d'una sola columna
+se ordena por un valor que no tiene	s'ordena per un valor que no té
+tiene un valor de un campo que no existe	té un valor d'un camp que no existeix
+usa una función que no se conoce aquí	fa servir una funció que aquí no es coneix
+Una tabla dinámica admite 256 valores como mucho	Una taula dinàmica admet 256 valors com a màxim
+tiene más de 256 valores	té més de 256 valors

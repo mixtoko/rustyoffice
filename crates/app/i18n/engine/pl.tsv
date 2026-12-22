@@ -999,3 +999,12 @@ no hay nada con ese nombre	nie ma nic o tej nazwie
 no se pueden leer las propiedades	nie można odczytać właściwości
 Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Teksty warunkowe zawierające inne pola stają się w ODT zwykłym tekstem.
 Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Pola użytkownika z formatem liczby lub daty stają się tekstem w ODT.
+Los datos XML propios del documento (customXml) no se guardan en ODT.	Własne dane XML dokumentu (customXml) nie są zapisywane w ODT.
+elige un vídeo o un sonido	wybierz wideo lub dźwięk
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	pokazuje wartości jako różnice, sumy bieżące lub procenty innego elementu
+se ordena por los valores de una sola columna	jest sortowana według wartości jednej kolumny
+se ordena por un valor que no tiene	jest sortowana według wartości, której nie ma
+tiene un valor de un campo que no existe	ma wartość z pola, które nie istnieje
+usa una función que no se conoce aquí	używa funkcji, która nie jest tu znana
+Una tabla dinámica admite 256 valores como mucho	Tabela przestawna przyjmuje najwyżej 256 wartości
+tiene más de 256 valores	ma więcej niż 256 wartości

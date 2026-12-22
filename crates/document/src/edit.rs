@@ -1468,12 +1468,7 @@ impl Editor {
     /// The place itself, or the nearest one before it that is not inside a letter nor past the
     /// end: what was kept from before a change may be either.
     pub fn whole_letters(&self, s: TextPos) -> TextPos {
-        let t = self.logical(s.p);
-        let mut i = (s.i as usize).min(t.len());
-        while !t.is_char_boundary(i) {
-            i -= 1;
-        }
-        TextPos { i: i as u32, ..s }
+        TextPos { i: self.paragraph(s.p).map_or(0, |p| p.whole_letters(s.i as usize)) as u32, ..s }
     }
     /// End of the text `p` is in: the body, or that note, header or footer.
     pub fn end_of(&self, p: u32) -> TextPos {

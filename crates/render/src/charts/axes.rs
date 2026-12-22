@@ -22,6 +22,12 @@ impl Plot {
     }
 }
 
+/// Room for texts of that width and size under the plot area, turned that much.
+fn depth(long: f32, t: f32, turn: f32) -> f32 {
+    let (sn, cs) = turn.to_radians().sin_cos();
+    if turn == 0. { t * 1.5 } else { long * sn.abs() + t * (0.7 + 0.7 * cs) }
+}
+
 /// A label: its text, its centre, its width and its letters.
 type Written = (String, f32, f32, f32, Ink);
 
@@ -205,6 +211,9 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     let wide = |d: &mut D, v: &[String], ink: &Ink| if v.is_empty() { 0. } else { v.iter().take(200).map(|s| d.width(s, ink)).fold(0., f32::max) + ink.t * 0.6 };
     let mut room = [t * 0.5, t * 0.5, t * 0.5, t * 0.5]; // left, right, top, bottom
     let mut cat_room = 0.;
+    // Degrees the texts under the plot area turn, and how long they may be.
+    let (mut x_turn, mut x_long) = (0f32, 0f32);
+    let tallest = a.h * 0.5;
     if horizontal {
         if shown(&g.x) {
             cat_room = wide(d, &cats, &ix).min(a.w * 0.35 + ix.t * 0.6);
@@ -212,16 +221,32 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         }
         for (k, e) in [(0, ye), (1, y2e)] {
             if !texts[k].is_empty() {
-                room[if e { 2 } else { 3 }] = iv[k].t * 1.5;
+                let turn = axis(k).turn.unwrap_or(0.);
+                let long = wide(d, &texts[k], &iv[k]);
+                room[if e { 2 } else { 3 }] = depth(long, iv[k].t, turn).min(tallest);
             }
         }
     } else {
-        if shown(&g.x) {
-            room[if xe { 2 } else { 3 }] = ix.t * 1.5;
-        }
         for (k, e) in [(0, ye), (1, y2e)] {
             if !texts[k].is_empty() {
                 room[e as usize] = wide(d, &texts[k], &iv[k]);
+            }
+        }
+        if shown(&g.x) {
+            let names = across.as_ref().map(|x| x.texts(g.x.format.as_deref(), false));
+            let names = names.as_ref().unwrap_or(&cats);
+            let long = names.iter().take(500).map(|s| d.width(s, &ix)).fold(0., f32::max);
+            let band = (a.w - room[0] - room[1]) / names.len().max(1) as f32;
+            // Names that do not fit lean, if there is room for them that way.
+            let lean = !xy && long + ix.t * 0.3 > band && band >= ix.t * 1.6;
+            x_turn = g.x.turn.unwrap_or(if lean { 45. } else { 0. });
+            let (sn, cs) = x_turn.to_radians().sin_cos();
+            x_long = if x_turn == 0. { long } else { long.min(((tallest - ix.t) / sn.abs().max(0.01)).max(0.)) };
+            room[if xe { 2 } else { 3 }] = depth(x_long, ix.t, x_turn);
+            // The first one, or the last one, sticks out.
+            if x_turn != 0. {
+                let side = &mut room[((x_turn > 0.) == xe) as usize];
+                *side = side.max((x_long * cs - band / 2.).min(a.w * 0.25));
             }
         }
     }
@@ -251,7 +276,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         for (v, text) in marks.iter().zip(&texts[k]) {
             let q = p.at(if e { along } else { 0. }, s.at(*v) * up);
             if horizontal {
-                d.text(text, q.0, if e { q.1 - t * 0.5 } else { q.1 + t * 1.2 }, ink, 0.5);
+                d.beside(text, q.0, q.1, ink, x.turn.unwrap_or(0.), e);
             } else {
                 d.text(text, q.0 + if e { t * 0.4 } else { -t * 0.4 }, q.1 + t * 0.35, ink, !e as u8 as f32);
             }
@@ -265,7 +290,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         Some(x) => x.at(x_of(s, i)) * along,
         None => center(i),
     };
-    let base_y = if xe { r.y - ix.t * 0.5 } else { r.y + r.h + ix.t * 1.2 };
+    let edge_y = if xe { r.y } else { r.y + r.h };
     if let Some(x) = &across {
         if g.x.minor_grid {
             x.minor().iter().for_each(|v| rule(d, x.at(*v), false, mix(0xFFFFFF, GRID_COLOR, 0.45)));
@@ -276,7 +301,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                 rule(d, x.at(*v), false, g.x.grid_color.unwrap_or(GRID_COLOR));
             }
             if shown(&g.x) {
-                d.text(&s, r.x + x.at(*v) * along, base_y, &ix, 0.5);
+                d.beside(&s, r.x + x.at(*v) * along, edge_y, &ix, x_turn, xe);
             }
         }
     } else {
@@ -294,11 +319,13 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                 d.text(&s, if xe { r.x + r.w + t * 0.4 } else { r.x - t * 0.4 }, q.1 + t * 0.35, &ix, !xe as u8 as f32);
             }
         } else {
-            let max = cats.iter().take(500).map(|s| d.width(s, &ix)).fold(0., f32::max) + ix.t * 0.3;
-            let brk = ((max.min(ix.t * 9.) / band).ceil() as usize).max(1);
+            let sn = x_turn.to_radians().sin().abs();
+            let flat = x_long + ix.t * 0.3;
+            let brk = if x_turn == 0. { flat.min(ix.t * 9.) } else { flat.min(ix.t * 1.15 / sn.max(0.01)) };
+            let brk = ((brk / band).ceil() as usize).max(1);
             for i in (0..n).step_by(brk) {
-                let s = d.crop(&cats[i], &ix, band * brk as f32 * 0.98);
-                d.text(&s, r.x + center(i), base_y, &ix, 0.5);
+                let s = d.crop(&cats[i], &ix, if x_turn == 0. { band * brk as f32 * 0.98 } else { x_long + 0.1 });
+                d.beside(&s, r.x + center(i), edge_y, &ix, x_turn, xe);
             }
         }
     }

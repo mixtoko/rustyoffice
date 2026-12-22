@@ -24,6 +24,7 @@ mod poster;
 mod sheets;
 mod dialog;
 mod outline;
+mod outline_send;
 pub(crate) mod printer;
 pub(crate) mod strips;
 pub(crate) mod menubar;
@@ -542,7 +543,9 @@ pub struct App {
     fonts: Fonts,
     painter: Painter,
     sender: EventSender,
-    next: u64,
+    /// The next number for a tab, or for what is asked of another thread. All the windows of the
+    /// program count together.
+    numbers: std::rc::Rc<std::cell::Cell<u64>>,
     pub dark: bool,
     areas: Vec<(Rect, Action)>,
     content: Rect,
@@ -774,7 +777,7 @@ impl App {
             fonts: Fonts::default(),
             painter: Painter::default(),
             sender,
-            next: 1,
+            numbers: std::rc::Rc::new(std::cell::Cell::new(1)),
             dark,
             areas: vec![],
             content: [0.; 4],
@@ -844,6 +847,10 @@ impl App {
             access: Default::default(),
         }
     }
+    /// A number no other tab of the program has, nor will.
+    fn number(&self) -> u64 {
+        self.numbers.replace(self.numbers.get() + 1)
+    }
     fn theme(&self) -> &'static Theme {
         tools::contrast::theme(self.dark)
     }
@@ -876,8 +883,7 @@ impl App {
                 return self.check();
             }
         }
-        let id = self.next;
-        self.next += 1;
+        let id = self.number();
         let closed = Arc::new(AtomicBool::new(false));
         self.tabs.push(Tab {
             id,
@@ -937,6 +943,7 @@ impl App {
             p.note = Some("Espera a que acabe de guardarse el formulario".into());
             return;
         }
+        let id = self.numbers.replace(self.numbers.get() + 1);
         // Whatever is being converted belongs to the previous version.
         let cancelled = p.conversion.take().map(|c| c.store(true, Relaxed)).is_some();
         (p.cell, self.internal) = (None, None);
@@ -946,9 +953,8 @@ impl App {
         }
         p.closed = Arc::new(AtomicBool::new(false));
         p.previous = p.stamp;
-        (p.id, p.is_loading, p.stamp, p.note) = (self.next, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
+        (p.id, p.is_loading, p.stamp, p.note) = (id, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
         p.reloading = matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
-        self.next += 1;
         let (id, path, closed) = (p.id, p.path.clone(), p.closed.clone());
         self.launch(id, path, closed);
     }
@@ -2964,6 +2970,13 @@ mod tests {
             let (tx, rx) = channel();
             let tx = Mutex::new(tx);
             Bench { app: App::fresh(Arc::new(move |e| drop(tx.lock().unwrap().send(e))), false), rx, px: vec![0; 900 * 600] }
+        }
+        /// Another window of the same program: they share the tab numbers and the recovery copies.
+        pub fn beside(&self) -> Bench {
+            let mut b = Bench::new();
+            b.app.numbers = self.app.numbers.clone();
+            b.app.common.recovery.storage = self.app.common.recovery.storage.clone();
+            b
         }
         pub fn open(&mut self, name: &str, data: &[u8]) {
             static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);

@@ -83,8 +83,58 @@ fn pivot_table_from_menu() {
     b.action(Action::Dialog(super::dialog::Act::DataMenu));
     b.action(Action::Data(DataAction::Pivot));
     b.action(Action::Data(DataAction::DFunction(0)));
+    b.paint();
+    b.app.dialog_action(super::dialog::Act::Choose(1, 1));
+    b.key(Key::Enter, false);
+    b.paint();
     b.action(Action::Data(DataAction::Accept));
     assert_eq!((b.cell("B1"), b.cell("B5")), ("Cuenta de Ventas".into(), "4".into()));
+}
+
+/// Parts of the total, sorted by value and only the biggest ones.
+#[test]
+fn pivot_values_from_the_panel_and_the_menu() {
+    use super::dialog::Act;
+    let mut b = Bench::table();
+    b.a("A1");
+    b.app.open_pivot();
+    b.paint();
+    b.key(Key::Char('3'), false);
+    b.key(Key::Down, false);
+    b.key(Key::Char('4'), false);
+    // It is not on an axis.
+    b.key(Key::Char('o'), false);
+    assert!(b.app.dialog.is_none());
+    b.action(Action::Data(DataAction::DFunction(0)));
+    b.paint();
+    b.app.dialog_action(Act::Choose(2, 1));
+    b.key(Key::Enter, false);
+    b.key(Key::Up, false);
+    b.paint();
+    b.action(Action::Data(DataAction::DOrder));
+    b.paint();
+    for a in [Act::Choose(1, 1), Act::Toggle(2), Act::Choose(3, 1)] {
+        b.app.dialog_action(a);
+    }
+    b.paint();
+    b.app.dialog.as_mut().unwrap().set(4, "2");
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().map(|d| d.note.clone()));
+    b.paint();
+    b.key(Key::Enter, false);
+    let column = |b: &Bench, c: &str| (1..6).map(|f| b.cell(&format!("{c}{f}"))).collect::<Vec<_>>().join("|");
+    let two = (column(&b, "A"), column(&b, "B"));
+    assert_eq!(two, ("Region|Sur|Norte|Total general|".to_string(), "Suma de Ventas|57,14%|42,86%|100,00%|".into()));
+    // All of them again, from the table.
+    b.a("A2");
+    b.app.pivot_order();
+    b.paint();
+    b.app.dialog_action(Act::Choose(3, 0));
+    b.key(Key::Enter, false);
+    assert_eq!(column(&b, "A").split('|').count(), 5);
+    assert_ne!(column(&b, "A"), two.0);
+    b.key(Key::Char('z'), true);
+    assert_eq!((column(&b, "A"), column(&b, "B")), two);
 }
 
 /// Dates in groups from the panel, and changed later from the table itself.

@@ -999,3 +999,12 @@ no hay nada con ese nombre	ez dago ezer izen horrekin
 no se pueden leer las propiedades	ezin dira propietateak irakurri
 Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Barruan beste eremu batzuk dituzten baldintzapeko testuak testu soil bihurtzen dira ODTn.
 Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Zenbaki- edo data-formatua duten erabiltzaile-eremuak testu gisa geratzen dira ODTn.
+Los datos XML propios del documento (customXml) no se guardan en ODT.	Dokumentuaren berezko XML datuak (customXml) ez dira ODTn gordetzen.
+elige un vídeo o un sonido	hautatu bideo bat edo soinu bat
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	balioak diferentzia, metatu edo beste elementu baten ehuneko gisa erakusten ditu
+se ordena por los valores de una sola columna	zutabe bakar baten balioen arabera ordenatzen da
+se ordena por un valor que no tiene	ez duen balio baten arabera ordenatzen da
+tiene un valor de un campo que no existe	existitzen ez den eremu bateko balioa du
+usa una función que no se conoce aquí	hemen ezagutzen ez den funtzio bat erabiltzen du
+Una tabla dinámica admite 256 valores como mucho	Taula dinamiko batek gehienez 256 balio onartzen ditu
+tiene más de 256 valores	256 balio baino gehiago ditu

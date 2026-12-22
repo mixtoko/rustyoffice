@@ -27,6 +27,12 @@ fn ends<'a>(roots: impl Iterator<Item = &'a E>) -> HashSet<&'a str> {
     o
 }
 
+/// A heading that takes no number, even inside an item of a list. Only headings can say it: in a
+/// paragraph LibreOffice does not look at it either.
+fn is_list_header(e: &E) -> bool {
+    e.is("text:h") && e.attr("text:is-list-header") == Some("true")
+}
+
 pub fn read(b: &[u8]) -> Result<Doc, String> {
     let plain = {
         let begin = &b[..b.len().min(512)];
@@ -1050,7 +1056,7 @@ impl<'a> Reader<'a> {
                 let l = c.attr("text:style-name").and_then(|s| self.list_idx(s));
                 let level = c.attr("text:level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 10) - 1;
                 for x in c.elems().filter(|x| x.is("text:p") || x.is("text:h")) {
-                    let en = l.map(|list| ListRef { list, instance: self.instance(list, false), level, restart: None, unnumbered: false });
+                    let en = l.map(|list| ListRef { list, instance: self.instance(list, false), level, restart: None, unnumbered: is_list_header(x) });
                     v.push(Block::P(self.paragraph(x, en)));
                 }
                 v
@@ -1154,7 +1160,7 @@ impl<'a> Reader<'a> {
             for x in it.elems() {
                 match x.n.as_str() {
                     "text:p" | "text:h" => {
-                        let en = ListRef { list: idx, instance: inst, level: level.min(9), restart: start.take(), unnumbered: header || !first };
+                        let en = ListRef { list: idx, instance: inst, level: level.min(9), restart: start.take(), unnumbered: header || !first || is_list_header(x) };
                         first = false;
                         v.push(Block::P(self.paragraph(x, Some(en))));
                     }
@@ -1197,7 +1203,7 @@ impl<'a> Reader<'a> {
             }
         }
         // Without the list of its style: said with an empty name, or in a heading.
-        let off = auto.and_then(|a| a.attr("style:list-style-name")).is_some_and(str::is_empty) || e.is("text:h") && e.attr("text:is-list-header") == Some("true");
+        let off = auto.and_then(|a| a.attr("style:list-style-name")).is_some_and(str::is_empty) || is_list_header(e);
         if list.is_none() && off && style.as_ref().is_some_and(|s| self.in_lists.contains(s)) {
             list = Some(ListRef { list: NO_LIST, instance: 0, level: 0, restart: None, unnumbered: true });
         }

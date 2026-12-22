@@ -579,9 +579,10 @@ impl Ods {
         }
         let _ = write!(o, "/><pivotFields count=\"{}\">", fields.len());
         let mut chosen: HashMap<usize, usize> = HashMap::new();
+        let mut tops = vec![];
         for (i, f) in fields.iter().enumerate() {
             let axis = [(&rows, "axisRow"), (&cols, "axisCol"), (&pages, "axisPage")].iter().find(|a| a.0.contains(&i)).map(|a| a.1);
-            self.pivot_field(&mut o, f, axis, &values, i, &fields, &mut chosen);
+            self.pivot_field(&mut o, f, axis, &values, i, &fields, &mut chosen, &mut tops);
         }
         o.push_str("</pivotFields>");
         for (name, v) in [("rowFields", &rows), ("colFields", &cols)] {
@@ -634,11 +635,15 @@ impl Ods {
                         }
                     }
                 }
-                let _ = write!(o, " baseField=\"{}\" baseItem=\"{}\"/>", base.0, base.1);
+                let percent = v.child("data-pilot-field-reference").and_then(|r| r.attr("type")).is_some_and(|t| t.ends_with("percentage"));
+                let _ = write!(o, " baseField=\"{}\" baseItem=\"{}\"{}/>", base.0, base.1, if percent { " numFmtId=\"10\"" } else { "" });
             }
             o.push_str("</dataFields>");
         }
         o.push_str("<pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\"/>");
+        if !tops.is_empty() {
+            let _ = write!(o, "<filters count=\"{}\">{}</filters>", tops.len(), tops.concat());
+        }
         let mut own = String::new();
         if button {
             own.push_str(" filterButton=\"1\"");
@@ -656,7 +661,7 @@ impl Ods {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn pivot_field(&self, o: &mut String, f: &Field, axis: Option<&str>, values: &[(usize, &Node)], i: usize, fields: &[Field], chosen: &mut HashMap<usize, usize>) {
+    fn pivot_field(&self, o: &mut String, f: &Field, axis: Option<&str>, values: &[(usize, &Node)], i: usize, fields: &[Field], chosen: &mut HashMap<usize, usize>, tops: &mut Vec<String>) {
         let f1904 = self.date1904;
         o.push_str("<pivotField");
         let Some(node) = f.axis else {
@@ -698,11 +703,10 @@ impl Ods {
         if !matches!(sort_mode, "manual" | "none") {
             let _ = write!(o, " sortType=\"{}\"", if sort.and_then(|s| s.attr("order")) == Some("descending") { "descending" } else { "ascending" });
         }
-        if let Some(d) = sub("data-pilot-display-info").filter(|d| yes(d, "enabled")) {
-            let _ = write!(o, " autoShow=\"1\" topAutoShow=\"{}\" itemPageCount=\"{}\"", (d.attr("display-member-mode") != Some("from-bottom")) as u8, d.num::<u32>("member-count").unwrap_or(10).clamp(1, 100_000));
-            if let Some(v) = value_of(Some(d)) {
-                let _ = write!(o, " rankBy=\"{v}\"");
-            }
+        if let Some(d) = sub("data-pilot-display-info").filter(|d| yes(d, "enabled") && matches!(axis, Some("axisRow" | "axisCol")) && !values.is_empty()) {
+            let small = if d.attr("display-member-mode") == Some("from-bottom") { " top=\"0\"" } else { "" };
+            let n = d.num::<u32>("member-count").unwrap_or(10).clamp(1, 100_000);
+            tops.push(format!("<filter fld=\"{i}\" type=\"count\" evalOrder=\"-1\" id=\"{}\" iMeasureFld=\"{}\"><autoFilter ref=\"A1\"><filterColumn colId=\"0\"><top10{small} val=\"{n}\" filterVal=\"{n}\"/></filterColumn></autoFilter></filter>", tops.len() + 1, value_of(Some(d)).unwrap_or(0)));
         }
         let subtotals: Vec<&str> = sub("data-pilot-subtotals").iter().flat_map(|s| s.all_items("data-pilot-subtotal")).filter_map(|s| s.attr("function")).collect();
         if !subtotals.contains(&"auto") {

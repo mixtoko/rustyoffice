@@ -200,6 +200,10 @@ impl<'a> Reader<'a> {
             if let Some(t) = &mut f.text {
                 t.paragraphs.clear();
             }
+            // As in frames, the title when there is no description.
+            if f.description.is_none() {
+                f.description = f.extras.iter().find(|x| x.0 == "title").map(|x| x.1.clone());
+            }
         });
         if let Some(s) = &mut self.shapes {
             (s.media, s.elements) = (media, elements);

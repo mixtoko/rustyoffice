@@ -3974,9 +3974,53 @@ Texto si no	Text si no
 Texto si se cumple	Text si es compleix
 Valor (nada: vacío)	Valor (res: buit)
 es distinto de	és diferent de
+Empieza	Comença
+Al acabar la presentación	En acabar la presentació
+Al pasar de diapositiva	En passar de diapositiva
+Al pulsar sobre él	En fer-hi clic
+Elige antes un audio o un vídeo	Tria abans un àudio o un vídeo
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Els vídeos s'obren al reproductor del sistema, que decideix quan parar i si repeteix.
+Ocultarlo durante la presentación	Amaga'l durant la presentació
+Repetir hasta que se pare	Repeteix fins que s'aturi
+Reproducción del audio	Reproducció de l'àudio
+Reproducción del vídeo	Reproducció del vídeo
+Reproducción del audio o vídeo…	Reproducció de l'àudio o vídeo…
+Se para	S'atura
+Se verá mientras solo empiece al pulsar sobre él.	Es veurà mentre només comenci en fer-hi clic.
+Solo, al llegar a la diapositiva	Sol, en arribar a la diapositiva
+Tras varias diapositivas	Després de diverses diapositives
+escribe cuántas diapositivas, con esta	escriu quantes diapositives, comptant aquesta
+Parar	Atura
+Reproducir	Reprodueix
+Reproducir o parar	Reprodueix o atura
+Ordenar el campo…	Ordena el camp…
+% de la columna	% de la columna
+% de la fila	% de la fila
+% del total	% del total
+Cuántos	Quants
+El valor	El valor
+Escribe cuántos elementos quieres, de 1 en adelante	Escriu quants elements vols, d'1 en endavant
+Los mayores	Els més grans
+Los menores	Els més petits
+Mostrar como	Mostra com a
+Opciones del valor	Opcions del valor
+Ordenar por	Ordena per
+Ordenar un campo	Ordena un camp
+Pon antes el campo en las filas o en las columnas	Posa abans el camp a les files o a les columnes
+Según	Segons
+Su nombre	El seu nom
+Un campo ya se llama así: elige otro título	Un camp ja es diu així: tria un altre títol
+Vacío: el de siempre	Buit: el de sempre
+Crear una presentación con el esquema	Crea una presentació amb l'esquema
+Enviar el esquema a RustyWriter	Envia l'esquema al RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	El document no té títols: cada Títol 1 és una diapositiva, i els de sota i les llistes, els seus pics
+Solo se han pasado las primeras {} diapositivas	Només s'han passat les primeres {} diapositives
+La presentación no tiene títulos ni viñetas que pasar	La presentació no té títols ni pics per passar
+no hay dónde dejar el archivo	no hi ha on deixar el fitxer
 Eje vertical	Eix vertical
 Etiquetas de datos	Etiquetes de dades
 Todo el gráfico	Tot el gràfic
 Título del eje horizontal	Títol de l’eix horitzontal
 Título del eje secundario	Títol de l’eix secundari
 Título del eje vertical	Títol de l’eix vertical
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La presentació posa en marxa massa vídeos o sons pel seu compte: fes clic als que faltin

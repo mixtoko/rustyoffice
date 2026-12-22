@@ -249,6 +249,8 @@ pub struct Axis {
     pub title_font: Font,
     /// That of the texts along it.
     pub font: Font,
+    /// How many degrees those texts turn, to the left, from -90 to 90. `None`: as they fit.
+    pub turn: Option<f32>,
     pub min: Option<f64>,
     pub max: Option<f64>,
     pub step: Option<f64>,
@@ -526,6 +528,7 @@ fn axis(a: Option<&Node>, theme: &Theme) -> Axis {
         title: title(a.child("title")),
         title_font: a.child("title").map(|t| Font::of(t, theme)).unwrap_or_default(),
         font: Font::of(a, theme),
+        turn: a.path(&["txPr", "bodyPr"]).and_then(|b| b.num::<f32>("rot")).map(|r| -r / 60_000.).filter(|r| r.abs() <= 90.).map(|r| if r == 0. { 0. } else { r }),
         min: limit("min"),
         max: limit("max"),
         step: num(a, "majorUnit").filter(|v| *v > 0.),

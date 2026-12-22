@@ -3974,9 +3974,53 @@ Texto si no	Text andernfalls
 Texto si se cumple	Text, wenn erfüllt
 Valor (nada: vacío)	Wert (nichts: leer)
 es distinto de	ist nicht gleich
+Empieza	Beginnt
+Al acabar la presentación	Am Ende der Präsentation
+Al pasar de diapositiva	Beim Folienwechsel
+Al pulsar sobre él	Beim Klicken darauf
+Elige antes un audio o un vídeo	Wählen Sie zuerst ein Audio oder Video aus
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Videos öffnen sich im Player des Systems; dieser bestimmt, wann sie enden und ob sie sich wiederholen.
+Ocultarlo durante la presentación	Während der Präsentation ausblenden
+Repetir hasta que se pare	Bis zum Anhalten wiederholen
+Reproducción del audio	Audiowiedergabe
+Reproducción del vídeo	Videowiedergabe
+Reproducción del audio o vídeo…	Audio- oder Videowiedergabe…
+Se para	Endet
+Se verá mientras solo empiece al pulsar sobre él.	Es bleibt sichtbar, solange es nur beim Klicken darauf beginnt.
+Solo, al llegar a la diapositiva	Von selbst, wenn die Folie erscheint
+Tras varias diapositivas	Nach mehreren Folien
+escribe cuántas diapositivas, con esta	geben Sie die Anzahl der Folien ein, diese eingeschlossen
+Parar	Anhalten
+Reproducir	Abspielen
+Reproducir o parar	Abspielen oder anhalten
+Ordenar el campo…	Feld sortieren…
+% de la columna	% der Spalte
+% de la fila	% der Zeile
+% del total	% der Summe
+Cuántos	Anzahl
+El valor	Der Wert
+Escribe cuántos elementos quieres, de 1 en adelante	Geben Sie ein, wie viele Elemente Sie möchten, mindestens 1
+Los mayores	Die größten
+Los menores	Die kleinsten
+Mostrar como	Anzeigen als
+Opciones del valor	Wertoptionen
+Ordenar por	Sortieren nach
+Ordenar un campo	Feld sortieren
+Pon antes el campo en las filas o en las columnas	Legen Sie das Feld zuerst in die Zeilen oder Spalten
+Según	Nach
+Su nombre	Seinem Namen
+Un campo ya se llama así: elige otro título	Ein Feld heißt schon so: Wählen Sie einen anderen Titel
+Vacío: el de siempre	Leer: der übliche
+Crear una presentación con el esquema	Präsentation aus der Gliederung erstellen
+Enviar el esquema a RustyWriter	Gliederung an RustyWriter senden
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Das Dokument hat keine Überschriften: Jede Überschrift 1 wird eine Folie, die Überschriften darunter und die Listen werden ihre Aufzählungspunkte
+Solo se han pasado las primeras {} diapositivas	Nur die ersten {} Folien wurden erstellt
+La presentación no tiene títulos ni viñetas que pasar	Die Präsentation hat keine Titel oder Aufzählungen zum Senden
+no hay dónde dejar el archivo	es gibt keinen Ort, um die Datei abzulegen
 Eje vertical	Vertikale Achse
 Etiquetas de datos	Datenbeschriftungen
 Todo el gráfico	Ganzes Diagramm
 Título del eje horizontal	Titel der horizontalen Achse
 Título del eje secundario	Titel der Sekundärachse
 Título del eje vertical	Titel der vertikalen Achse
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Die Präsentation startet von selbst zu viele Videos oder Klänge: Klicken Sie auf die fehlenden

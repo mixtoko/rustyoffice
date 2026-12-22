@@ -16,6 +16,8 @@ mod effects;
 mod play;
 #[path = "show_sound.rs"]
 pub(crate) mod sound;
+#[path = "show_media.rs"]
+mod media;
 #[path = "show_triggers.rs"]
 mod triggers;
 #[path = "show_extra.rs"]
@@ -114,6 +116,7 @@ pub(super) struct SlideShow {
     /// Trigger clicks played: (slide, trigger shape, click position where they were played).
     fired: Vec<(usize, u32, usize)>,
     sound: sound::Player,
+    media: media::Media,
 }
 /// A shape, or one paragraph of its text.
 type Part = (u32, Option<u32>);
@@ -131,6 +134,8 @@ struct Anim {
     fired: usize,
     /// What each effect does over time, by its place in the slide.
     timelines: HashMap<u32, Arc<Timeline>>,
+    /// Clips that are not seen in the show.
+    hidden: HashSet<u32>,
 }
 /// Something in progress.
 struct Step {
@@ -229,6 +234,7 @@ impl App {
             extra: Default::default(),
             fired: vec![],
             sound: Default::default(),
+            media: Default::default(),
         });
         self.setup_show(from_here);
         if let Some(k) = self.show.as_ref().and_then(|p| p.order.get(p.i).copied()) {
@@ -272,9 +278,11 @@ impl App {
         let Some(e) = v.editor.as_mut() else { return 0 };
         let mut steps = e.effects(k);
         let triggers = e.triggers(k);
-        if steps.is_empty() && triggers.is_empty() {
+        let hidden = media::hidden(v, k, &triggers);
+        if steps.is_empty() && triggers.is_empty() && hidden.is_empty() {
             return 0;
         }
+        let Some(e) = v.editor.as_mut() else { return 0 };
         let Ok((page, shapes)) = e.draw_every(k, f) else { return 0 };
         // Of the shapes inside groups, only those that do something.
         let acts: HashSet<u32> = steps.iter().flatten().map(|a| a.id).chain(triggers.iter().flat_map(|(t, v)| v.iter().flatten().map(|a| a.id).chain([*t]))).collect();
@@ -290,7 +298,7 @@ impl App {
             steps.extend(clicks);
         }
         let timelines = e.timelines(k, f).into_iter().map(|(n, t)| (n, Arc::new(t))).collect();
-        let mut a = Anim { k, page, ranges, within, steps, trig, fired: fired.len(), timelines };
+        let mut a = Anim { k, page, ranges, within, steps, trig, fired: fired.len(), timelines, hidden };
         triggers::replay(&mut a, &fired);
         let n = a.main();
         if let Some(p) = self.show.as_mut() {
@@ -561,8 +569,9 @@ impl App {
         let now = Instant::now();
         let clock = p.with_console().then(|| p.console.next_tick(now));
         let cursor = (!self.show_cursor_hidden() && p.menu.is_none() && p.extra.question.is_none() && p.extra.ink.tool.is_none() && (p.separate || !p.console.visible)).then(|| p.moved_at + CURSOR_IDLE);
+        let clip = p.media.next().into_iter().chain(p.sound.next()).min();
         let only = p.arrival.and_then(|(_, t, d)| Some(t + d?));
-        [clock, cursor, only, p.extra.next_tick()].into_iter().flatten().min()
+        [clock, cursor, only, clip, p.extra.next_tick()].into_iter().flatten().min()
     }
     /// The screens are to be swapped; asks once.
     pub(super) fn take_show_change(&mut self) -> bool {
@@ -610,6 +619,7 @@ impl App {
     /// Slides with a timing go on by themselves: after it, the next step (effect or slide).
     fn auto_advance(&mut self) {
         self.rehearsal_tick();
+        self.media_tick();
         let Some(p) = self.show.as_ref() else { return };
         let (pos, k) = ((p.i, p.click), p.order.get(p.i).copied());
         // The first effects of a slide can start by themselves when it comes in (once).
