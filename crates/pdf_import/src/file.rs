@@ -98,7 +98,7 @@ impl File {
             f.rebuild();
         }
         if f.root().is_none() {
-            return Err(Error::Damaged("no document catalog".into()));
+            return Err(Error::Damaged("falta el catálogo del documento".into()));
         }
         f.open_crypt(password)?;
         Ok(f)
@@ -358,7 +358,7 @@ impl File {
         let num = |k: &[u8], v: i64| d.get(k).and_then(|o| o.as_i64()).unwrap_or(v);
         let s = |k: &[u8]| d.get(k).and_then(|o| o.as_str()).map(|x| x.to_vec()).unwrap_or_default();
         if d.get(b"Filter").and_then(|f| f.as_name()) != Some(b"Standard") {
-            return Err(Error::Unsupported("security handler other than the standard one".into()));
+            return Err(Error::Unsupported("un cifrado distinto del estándar".into()));
         }
         let v = num(b"V", 0);
         let r = num(b"R", 2);

@@ -831,3 +831,19 @@ La contraseña de las secciones protegidas no se conserva.	Das Kennwort geschüt
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Mit einer anderen Datei verknüpfte Bereiche werden mit ihrem Inhalt gespeichert, ohne die Verknüpfung.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Bereiche, die durch eine Bedingung ausgeblendet werden, bleiben, wie sie jetzt sind.
 Las notas que se numeran por capítulo se cuentan por sección.	Kapitelweise nummerierte Fußnoten werden abschnittsweise gezählt.
+# PDF import
+el PDF es demasiado grande	das PDF ist zu groß
+el PDF estaba dañado y se ha leído como se ha podido	das PDF war beschädigt und wurde so gut wie möglich gelesen
+el PDF está dañado: {}	das PDF ist beschädigt: {}
+el PDF está protegido con contraseña	das PDF ist mit einem Kennwort geschützt
+el PDF usa algo que no se puede leer: {}	das PDF verwendet etwas, das nicht gelesen werden kann: {}
+las páginas del PDF de otro tamaño toman el de la primera	PDF-Seiten anderer Größe übernehmen die Größe der ersten
+los degradados y tramas del PDF se convierten en colores lisos	Verläufe und Muster des PDF werden zu einfarbigen Flächen
+no es un archivo PDF	es ist keine PDF-Datei
+una parte del contenido del PDF no se ha podido leer	ein Teil des PDF-Inhalts konnte nicht gelesen werden
+una página del PDF tiene demasiados objetos: se han dejado algunos fuera	eine Seite des PDF hat zu viele Objekte: Einige wurden weggelassen
+algunas imágenes del PDF no se han podido leer	einige Bilder des PDF konnten nicht gelesen werden
+las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	JPEG-2000-, JBIG2- und Faxbilder des PDF werden nicht importiert
+falta el catálogo del documento	der Dokumentkatalog fehlt
+no tiene páginas	es hat keine Seiten
+un cifrado distinto del estándar	eine andere als die Standardverschlüsselung

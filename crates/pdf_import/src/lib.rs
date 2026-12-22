@@ -97,7 +97,7 @@ impl Document {
         let mut d = Document { file, pages: vec![] };
         d.collect_pages();
         if d.pages.is_empty() {
-            return Err(Error::Damaged("no pages".into()));
+            return Err(Error::Damaged("no tiene páginas".into()));
         }
         Ok(d)
     }

@@ -832,3 +832,19 @@ La contraseña de las secciones protegidas no se conserva.	The password of prote
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Sections linked to another file are saved with their contents, without the link.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Sections hidden by a condition stay as they are now.
 Las notas que se numeran por capítulo se cuentan por sección.	Notes numbered by chapter are counted by section.
+# PDF import
+el PDF es demasiado grande	the PDF is too large
+el PDF estaba dañado y se ha leído como se ha podido	the PDF was damaged and has been read as well as possible
+el PDF está dañado: {}	the PDF is damaged: {}
+el PDF está protegido con contraseña	the PDF is protected with a password
+el PDF usa algo que no se puede leer: {}	the PDF uses something that cannot be read: {}
+las páginas del PDF de otro tamaño toman el de la primera	PDF pages of another size take the size of the first one
+los degradados y tramas del PDF se convierten en colores lisos	gradients and patterns of the PDF become plain colours
+no es un archivo PDF	it is not a PDF file
+una parte del contenido del PDF no se ha podido leer	part of the content of the PDF could not be read
+una página del PDF tiene demasiados objetos: se han dejado algunos fuera	a page of the PDF has too many objects: some have been left out
+algunas imágenes del PDF no se han podido leer	some images of the PDF could not be read
+las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	JPEG 2000, JBIG2 and fax images of the PDF are not imported
+falta el catálogo del documento	the document catalogue is missing
+no tiene páginas	it has no pages
+un cifrado distinto del estándar	an encryption other than the standard one
