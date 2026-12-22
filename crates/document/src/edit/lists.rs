@@ -263,7 +263,7 @@ impl Editor {
                 Some(((1..=9).contains(&n).then_some(n - 1)?, s.attr("styleId")?))
             })
             .collect();
-        v.sort_unstable();
+        v.light_sort();
         v.dedup_by_key(|x| x.0);
         Ok(v)
     }

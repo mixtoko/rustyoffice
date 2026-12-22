@@ -2,6 +2,7 @@
 //! brought here with its design or with the one there is. New masters are parts of the package as
 //! soon as they are made; the list of them is in the state, so it is undone with the rest, and
 //! what no list names any more is left out when saving.
+use ooxml::light_sort::LightSort as _;
 use super::master::{Class, MasterInfo};
 use super::*;
 
@@ -194,7 +195,7 @@ impl Editor {
     fn similar_layout(&self, name: &str, marks: &[(String, Option<String>)]) -> Option<usize> {
         let kinds = |m: &[(String, Option<String>)]| {
             let mut v: Vec<&str> = m.iter().map(|x| x.0.as_str()).collect();
-            v.sort_unstable();
+            v.light_sort();
             v.iter().map(|s| s.to_string()).collect::<Vec<_>>()
         };
         let k = kinds(marks);
@@ -553,7 +554,7 @@ impl Editor {
             let used: HashSet<String> = others.iter().flat_map(|p| self.q.relationships(p).into_values().map(|r| key(&r.target)).chain([key(p)]).collect::<Vec<_>>()).collect();
             gone.retain(|p| !used.contains(&key(p)));
         }
-        gone.sort_unstable();
+        gone.light_sort();
         gone
     }
 }

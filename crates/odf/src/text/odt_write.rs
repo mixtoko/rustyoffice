@@ -1,4 +1,5 @@
 //! Neutral model to ODT.
+use ooxml::light_sort::LightSort as _;
 use super::docx_write::KNOWN;
 use super::dom::xml_escape;
 use super::model::*;
@@ -303,7 +304,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{n}\" manifest:media-type=\"text/xml\"/>");
     }
     let mut media: Vec<(&usize, &String)> = e.media.iter().collect();
-    media.sort_unstable();
+    media.light_sort();
     for (i, path) in media {
         let kind = match path.rsplit_once('.').map(|x| x.1) {
             Some("jpeg" | "jpg") => "image/jpeg",

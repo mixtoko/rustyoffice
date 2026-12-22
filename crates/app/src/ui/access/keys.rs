@@ -58,7 +58,7 @@ impl App {
                 v.push((r, a));
             }
         }
-        v.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+        v.light_sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
         v
     }
     /// F6 forwards (or backwards): the next bar with buttons, and after the last, the document.

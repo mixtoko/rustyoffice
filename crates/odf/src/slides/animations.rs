@@ -3,6 +3,7 @@
 //! what it does (its behaviours: masks, movements, colours…) and the preset it comes from, with its
 //! start, delay, repeats, text by words or letters and sound, on a whole shape or on one paragraph
 //! of its text. A behaviour the other format cannot say is left out, with a warning.
+use ooxml::light_sort::LightSort as _;
 use super::dom::{xml_escape, El};
 use names::Class;
 use ooxml::xml::Node;
@@ -556,7 +557,7 @@ pub fn to_pptx(v: &[Anim], ids: &HashMap<u32, u32>, media: &mut dyn FnMut(usize)
     s += "</p:childTnLst></p:cTn></p:par></p:tnLst>";
     // Texts built paragraph by paragraph say so in the build list.
     let mut built: Vec<(u32, u32)> = v.iter().filter(|x| x.0.para.is_some()).map(|x| (x.1, x.0.class as u32)).collect();
-    built.sort_unstable();
+    built.light_sort();
     built.dedup();
     if !built.is_empty() {
         s += "<p:bldLst>";

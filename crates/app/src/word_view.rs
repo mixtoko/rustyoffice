@@ -13,7 +13,7 @@ mod find_format;
 mod forms;
 mod zoom;
 pub use zoom::{Fit, MAX_COLUMNS};
-pub use edit::{ColumnBorder, NavChanges, ObjectView};
+pub use edit::{ColumnBorder, NavChanges, ObjectView, Operation};
 pub use ruler::RuledPage;
 use crate::{Rect, Theme};
 use render::{Canvas, Command, Painter};

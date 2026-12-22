@@ -226,7 +226,7 @@ impl Editor {
             let Some(k) = self.order.get(&p.id) else { return };
             v.extend(Self::form_spans(p).into_iter().map(|(id, a, b)| (*k, a, b, id, p.id)));
         });
-        v.sort_unstable();
+        v.light_sort();
         // Of each field, its first stretch.
         let mut seen = HashSet::new();
         v.retain(|x| seen.insert(x.3));

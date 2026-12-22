@@ -1,4 +1,5 @@
 //! Any order of the program by its name (Shift+Esc, as in LibreOffice).
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::ui::dialog::{Act, Content, Control, Dialog};
 use std::cell::{Cell, RefCell};
@@ -80,7 +81,7 @@ impl Palette {
             true => (0..self.items.len()).map(|i| (0, i)).collect(),
             false => self.items.iter().enumerate().filter_map(|(i, x)| Some((rank(x, &words)?, i))).collect(),
         };
-        v.sort_unstable();
+        v.light_sort();
         *self.found.borrow_mut() = v.into_iter().map(|x| x.1).collect();
         *self.text.borrow_mut() = Some(text.into());
         self.at.set(0);

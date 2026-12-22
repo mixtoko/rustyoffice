@@ -1,4 +1,5 @@
 //! Tables of a .ppt: PowerPoint keeps them as a group of rectangles with text and of lines.
+use ooxml::light_sort::LightSort as _;
 use super::Shape;
 
 /// Largest table taken as such. The rest stay as loose shapes, which look the same.
@@ -30,7 +31,7 @@ pub(crate) struct Cell<'a> {
 }
 
 fn edges(mut v: Vec<i64>) -> Vec<i64> {
-    v.sort_unstable();
+    v.light_sort();
     v.dedup_by(|b, a| (*b - *a).abs() <= NEAR);
     v
 }

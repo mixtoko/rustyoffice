@@ -1,5 +1,6 @@
 //! Masks of the effects and of the slide transitions (`wipe(left)`, `wheel(4)`, `barn(inVertical)`):
 //! which runs of each row of pixels are already there.
+use ooxml::light_sort::LightSort as _;
 use crate::transition::Direction;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -274,7 +275,7 @@ fn sectors(s: &[(f32, f32)], cx: f32, dy: f32, w: f32, add: &mut dyn FnMut(f32, 
             }
         }
     }
-    r.sort_by(|a, b| a.0.total_cmp(&b.0));
+    r.light_sort_by(|a, b| a.0.total_cmp(&b.0));
     r.into_iter().for_each(|(a, b)| add(a, b));
 }
 

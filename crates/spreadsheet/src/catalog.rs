@@ -2,6 +2,7 @@
 //! What is shown (name, arguments, help) follows the locale: [`Function::name`] and company.
 //! Arguments and help in other languages are in `help/<lang>.txt` (see `help.rs`), in this same order.
 //! Names in other languages come from `names/<lang>.txt`, parsed only for the language in use.
+use ooxml::light_sort::LightSort as _;
 use ooxml::regional::Language;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -780,7 +781,7 @@ pub fn suggestions(p: &str, max: usize) -> Vec<&'static Function> {
         .filter(|(_, f)| f.calculable() && if l == Language::En { f.english.starts_with(&p) } else { strip_accents(f.name_in(l)).starts_with(&p) })
         .map(|(i, f)| (POPULAR.iter().position(|x| *x == f.english).unwrap_or(usize::MAX), i, f))
         .collect();
-    v.sort_by_key(|x| (x.0, x.1));
+    v.light_sort_by_key(|x| (x.0, x.1));
     v.into_iter().take(max).map(|x| x.2).collect()
 }
 

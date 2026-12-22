@@ -1,6 +1,7 @@
 //! Redaction: text and objects are marked in the document, and a copy is made where what is marked
 //! does not exist any more, to export it. Nothing is hidden behind anything: the copy has other text.
 //! A mark is a background colour of its own, so it is saved in any format and undone as any other.
+use ooxml::light_sort::LightSort as _;
 use crate::*;
 use letters::{dense, folded, with_unseen};
 use std::collections::{HashMap, HashSet};
@@ -79,7 +80,7 @@ impl Secrets {
         let words = all.iter().flat_map(|s| s.split(|c| !c.is_alphanumeric())).filter(long).map(|w| w.iter().collect()).collect();
         let mut o: Vec<Vec<char>> = all.into_iter().filter(|s| s.iter().filter(|c| c.is_alphanumeric()).count() >= MIN_LETTERS || named(s)).collect();
         // The longest first: they take in the shorter ones.
-        o.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
+        o.light_sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
         o.dedup();
         Secrets(o, words)
     }

@@ -1,6 +1,7 @@
 //! CMS SignedData (RFC 5652) as PDF signatures use it: one signer, the content outside
 //! (detached) or a digest inside (`adbe.pkcs7.sha1`), signed attributes, and the
 //! certificates of the signer. Reading checks; writing makes what PAdES calls CAdES-BES.
+use ooxml::light_sort::LightSort as _;
 use crate::crypto::{Hash, Scheme};
 use crate::der::{self, write, Reader, Tlv};
 use crate::pkcs12::Identity;
@@ -293,7 +294,7 @@ pub fn sign(digest: &[u8], id: &Identity, now: i64) -> Result<Vec<u8>, Error> {
         attribute(oid::SIGNING_CERT_V2, &write::seq(&[&write::seq(&[&cert_id])])),
     ];
     // DER: the elements of a SET OF in the order of their encodings.
-    attrs.sort();
+    attrs.light_sort();
     let attrs = attrs.concat();
     let value = id.key.sign(&h.digest(&write::tlv(der::SET, &attrs)), true)?;
     let sig_alg = match scheme {

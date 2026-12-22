@@ -2,6 +2,7 @@
 //!
 //! Each sheet is read as a stream; what comes after `sheetData` (merged cells, links, conditional
 //! formatting, validations…) is read first as a small tree, because in ODF it goes inside the cells.
+use ooxml::light_sort::LightSort as _;
 use super::numbers::Class;
 use super::{civil, col_letters, short, xml_escape, escaped, formulas, numbers, push_num};
 use crate::{Converted, ConvResult};
@@ -1054,7 +1055,7 @@ impl Xlsx {
             let width = c.num::<f64>("width").filter(|w| w.is_finite() && *w >= 0.).map_or(default_width_pt, |w| w * 7. * 0.75);
             cols.push((a - 1, z.min(MAX_COLS), width, c.attr("hidden").is_some_and(|h| h == "1" || h == "true"), c.num("style").unwrap_or(0)));
         }
-        cols.sort_by_key(|c| c.0);
+        cols.light_sort_by_key(|c| c.0);
         if let Some(drawing) = w.child("drawing").and_then(|x| x.rel("id")).and_then(|i| rels.get(i)) {
             let path = drawing.target.clone();
             let heights = row_heights(&b[begin..end], default_height);
@@ -1089,7 +1090,7 @@ impl Xlsx {
             for p in pieces {
                 let mut cuts = vec![p.0, p.1];
                 cuts.extend(points.iter().copied().filter(|k| *k > p.0 && *k < p.1));
-                cuts.sort_unstable();
+                cuts.light_sort();
                 cuts.dedup();
                 for w in cuts.windows(2) {
                     v.push((w[0], w[1], p.2, p.3, p.4));
@@ -1117,9 +1118,9 @@ impl Xlsx {
         }
         // Rows.
         let mut merge_order: Vec<usize> = (0..d.merged.len()).collect();
-        merge_order.sort_by_key(|i| d.merged[*i].0);
+        merge_order.light_sort_by_key(|i| d.merged[*i].0);
         let mut validation_order: Vec<usize> = (0..d.validations.len()).collect();
-        validation_order.sort_by_key(|i| d.validations[*i].0 .0);
+        validation_order.light_sort_by_key(|i| d.validations[*i].0 .0);
         let mut e = WriteState {
             d: &d,
             comb: vec![],
@@ -1848,7 +1849,7 @@ impl Xlsx {
             let base = dir(sheet, ranges[0].0, ranges[0].1);
             let target: Vec<String> = ranges.iter().map(|r| range_address(sheet, r)).collect();
             let mut rules: Vec<&Node> = cf.all_items("cfRule").collect();
-            rules.sort_by_key(|r| r.num::<i64>("priority").unwrap_or(0));
+            rules.light_sort_by_key(|r| r.num::<i64>("priority").unwrap_or(0));
             let mut inside = String::new();
             for r in rules {
                 let fs: Vec<String> = r.all_items("formula").map(|f| f.text.clone()).collect();
@@ -2208,7 +2209,7 @@ impl Xlsx {
         let cells = self.cell_styles_xml();
         let font0 = self.fonts.first().cloned().unwrap_or_default();
         let mut fonts: Vec<String> = self.fonts.iter().filter_map(|f| f.name.clone()).collect();
-        fonts.sort_unstable();
+        fonts.light_sort();
         fonts.dedup();
         let decl: String = fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", escaped(f), escaped(&format!("'{f}'")))).collect();
         let mut content = String::with_capacity(self.tables.len() + self.auto.len() + 4096);

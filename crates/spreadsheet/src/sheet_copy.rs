@@ -1,5 +1,6 @@
 //! What hangs from a sheet when it is copied: its drawings with their charts and pictures,
 //! and its notes. Each part gets a copy of its own; pictures are shared.
+use ooxml::light_sort::LightSort as _;
 use crate::structure::{fix_tree, Op};
 use ooxml::parts::{add_type, rels_path};
 use ooxml::tree::{Child, Elem, Tree};
@@ -55,7 +56,7 @@ impl Copier<'_> {
         if ids.is_empty() {
             return Ok(());
         }
-        ids.sort();
+        ids.light_sort();
         // The full type of each one: its last segment is not enough to write it.
         let types: HashMap<String, String> =
             self.q.xml(&rels_path(from))?.all_items("Relationship").filter_map(|x| Some((x.attr("Id")?.to_string(), x.attr("Type")?.to_string()))).collect();

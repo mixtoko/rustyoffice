@@ -167,7 +167,7 @@ fn regroup(g: &mut Chart, (i, j): (usize, usize), model: Group) -> usize {
     }
     g.groups.retain(|q| !q.series.is_empty());
     // The main ones go first: that is how a file says which they are. And lines, over the rest.
-    g.groups.sort_by_key(|q| (q.secondary, q.kind == Kind::Lines));
+    g.groups.light_sort_by_key(|q| (q.secondary, q.kind == Kind::Lines));
     let k = g.series().position(|s| s.name == MARK).unwrap_or(0);
     if let Some(s) = g.series_mut().nth(k) {
         s.name = name;

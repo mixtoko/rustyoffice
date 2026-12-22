@@ -579,7 +579,7 @@ fn read_brush(d: &[u8]) -> Option<Brush> {
         2 => {
             let i = if u32_(d, 8) & 2 != 0 { 40 } else { 16 };
             let (b, _) = read_image(from(d, i))?;
-            let c = crate::image_read::decode(&b)?.thumbnail(1, 1).into_rgb8();
+            let c = crate::image_write::resized(crate::image_read::decode(&b)?, 1, 1).into_rgb8();
             let q = c.pixels().next()?;
             Some(Brush::Solid(u32::from_be_bytes([0, q[0], q[1], q[2]]), 1.))
         }

@@ -1,4 +1,5 @@
 //! One of the two versions: its trees and what identifies each piece of content.
+use ooxml::light_sort::LightSort as _;
 use super::resolve;
 use ooxml::tree::{Elem, Tree};
 use ooxml::Package;
@@ -125,7 +126,7 @@ impl Side {
         let (mut styles, mut numbering) = (None, None);
         let all = q.relationships(&name);
         let mut seen: Vec<_> = all.values().filter(|r| !r.external).collect();
-        seen.sort_by(|a, b| a.target.cmp(&b.target));
+        seen.light_sort_by(|a, b| a.target.cmp(&b.target));
         seen.dedup_by(|a, b| a.target == b.target);
         for r in seen {
             let mut tree = || q.part(&r.target).ok().and_then(|b| Tree::read(&b).ok()).map(|t| t.root);

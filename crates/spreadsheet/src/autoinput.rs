@@ -2,6 +2,7 @@
 //! as LibreOffice Calc does. The index of a column is built once (when typing starts in it)
 //! and bounded: only rows near the one being typed and a limited number of distinct texts,
 //! so a key never costs a scan of the whole column.
+use ooxml::light_sort::LightSort as _;
 use crate::{Workbook, Range, Kind, MAX_ROWS};
 
 /// Rows looked at above and below the row being typed.
@@ -64,7 +65,7 @@ impl ColumnIndex {
 }
 
 fn dedup(v: &mut Vec<(String, String)>) {
-    v.sort_unstable();
+    v.light_sort();
     v.dedup_by(|a, b| a.0 == b.0);
 }
 

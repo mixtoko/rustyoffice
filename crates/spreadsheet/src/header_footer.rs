@@ -1,5 +1,6 @@
 //! Headers and footers in three zones: Excel's codes to and from something a person can read,
 //! a different one for the first page and for even pages, and what each page finally prints.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{Editor, R};
 use crate::{Print, Range, Workbook};
 use ooxml::tree::{Child, Elem, Tree};
@@ -270,7 +271,7 @@ pub(crate) fn write(a: &mut Tree, pre: &str, p: &Print) {
         e.remove(n);
     }
     e.children.extend(new.into_iter().map(Child::E));
-    e.children.sort_by_key(|c| match c {
+    e.children.light_sort_by_key(|c| match c {
         Child::E(x) => ORDER.iter().position(|o| x.is(o)).unwrap_or(ORDER.len()),
         _ => ORDER.len(),
     });

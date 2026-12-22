@@ -1,4 +1,5 @@
 //! Editor of an open workbook: each change is applied to the model and recorded to be saved.
+use ooxml::light_sort::LightSort as _;
 use crate::stylize::{Restyle, Sheets};
 use crate::eval::Value;
 use crate::recalc::{complete_with, Snapshot, Graph, PendingGraph, Pos};
@@ -275,12 +276,22 @@ impl Editor {
     }
     /// A change that is not only cells: the whole state is saved to undo it. If it fails, nothing is left half done.
     pub(crate) fn whole<T>(&mut self, l: &mut Workbook, focus: (usize, Range), f: impl FnOnce(&mut Editor, &mut Workbook) -> R<T>) -> R<T> {
+        let mut out = None;
+        self.whole_boxed(l, focus, Box::new(|e, l| {
+            out = Some(f(e, l)?);
+            Ok(())
+        }))?;
+        out.ok_or_else(Default::default)
+    }
+    /// One copy of the code for the many changes there are.
+    #[allow(clippy::type_complexity)]
+    fn whole_boxed(&mut self, l: &mut Workbook, focus: (usize, Range), f: Box<dyn FnOnce(&mut Editor, &mut Workbook) -> R<()> + '_>) -> R<()> {
         let before = self.state(l);
         self.late.moved();
         match f(self, l) {
-            Ok(x) => {
+            Ok(()) => {
                 self.record(What::All(Box::new(before)), focus);
-                Ok(x)
+                Ok(())
             }
             Err(e) => {
                 self.set_state(l, before);
@@ -561,7 +572,7 @@ impl Editor {
         };
         what.extend(redo);
         what.extend(formulas);
-        what.sort_unstable();
+        what.light_sort();
         what.dedup();
         self.recompute(l, &what, &mut photos);
         if !self.in_tables && l.sheets.iter().any(|h| !h.data_tables.is_empty()) {
@@ -993,7 +1004,7 @@ impl Editor {
         let positions: Vec<u32> = (r.f0..=r.f1).filter(|f| !h.filtered(*f)).collect();
         let mut rows: Vec<(u32, Value)> = positions.iter().copied().map(|f| (f, crate::eval::cell_value(l, h, f, col))).collect();
         let is_blank = |v: &Value| *v == Value::Empty;
-        rows.sort_by(|a, b| {
+        rows.light_sort_by(|a, b| {
             use std::cmp::Ordering::*;
             match (is_blank(&a.1), is_blank(&b.1)) {
                 (true, true) => return Equal,
@@ -1135,7 +1146,7 @@ impl Editor {
                     s.k[i].cols.push((t.0, t.1, None, Some(t.2)));
                     rest.push(t);
                 }
-                rest.sort_unstable();
+                rest.light_sort();
                 hm.col_styles = rest;
             } else {
                 if r.f1 - r.f0 > 20_000 {
@@ -1159,7 +1170,7 @@ impl Editor {
                     s.k[i].rows.entry(f).or_default().1 = true;
                 }
             }
-            v.sort_by_key(|x| (x.0, x.1));
+            v.light_sort_by_key(|x| (x.0, x.1));
             v.dedup_by_key(|x| (x.0, x.1));
             s.change_unrecorded(l, vec![(i, v)]).map(|_| ())
         })
@@ -1204,7 +1215,7 @@ impl Editor {
     }
     /// If the text no longer fits, the row grows, unless the user gave it a height.
     pub(crate) fn heights(&mut self, l: &mut Workbook, i: usize, mut rows: Vec<u32>) {
-        rows.sort_unstable();
+        rows.light_sort();
         rows.dedup();
         for f in rows {
             let h = &l.sheets[i];
@@ -1543,7 +1554,7 @@ impl Sheet {
                 self.used = (self.used.0.max(x.0 + 1), self.used.1.max(x.1 + 1));
             }
         }
-        v.sort_by_key(|x| (x.0, x.1));
+        v.light_sort_by_key(|x| (x.0, x.1));
         let any = |h: &Sheet, f: u32, c: u32| h.formulas.binary_search_by_key(&(f, c as u16), |x| (x.0, x.1));
         // Without new, removed or different formulas there is no need to touch their list.
         if v.iter().any(|x| x.3.as_ref() != self.formula_at(x.0, x.1)) {
@@ -1562,7 +1573,7 @@ impl Sheet {
                 let remove: std::collections::HashSet<(u32, u16)> = v.iter().map(|x| (x.0, x.1 as u16)).collect();
                 self.formulas.retain(|x| !remove.contains(&(x.0, x.1)));
                 self.formulas.extend(v.iter_mut().filter_map(|x| x.3.take().map(|n| (x.0, x.1 as u16, n))));
-                self.formulas.sort_by_key(|x| (x.0, x.1));
+                self.formulas.light_sort_by_key(|x| (x.0, x.1));
             }
         }
         if v.iter().all(|x| x.2.is_some() && self.cell(x.0, x.1).is_some()) {

@@ -1,6 +1,7 @@
 //! Engine side of the Function Wizard: function lists by category and search, splitting a
 //! typed call into its arguments, building it back and computing a formula without writing it.
 //! Everything follows the engine locale (names, separator, decimals).
+use ooxml::light_sort::LightSort as _;
 use crate::catalog::{self, strip_accents, Function};
 use crate::eval::{Ctx, Value};
 use crate::{functions, Workbook, Range};
@@ -29,7 +30,7 @@ pub fn list(category: Option<char>, search: &str, l: Language) -> Vec<&'static F
         };
         v.push((rank, name, f));
     }
-    v.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+    v.light_sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
     v.into_iter().map(|x| x.2).collect()
 }
 

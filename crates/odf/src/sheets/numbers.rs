@@ -1,4 +1,5 @@
 //! Number formats: ODF data styles (`number:*-style`) ↔ Excel codes.
+use ooxml::light_sort::LightSort as _;
 use ooxml::tree::escape;
 use ooxml::xml::Node;
 use std::collections::HashMap;
@@ -175,7 +176,7 @@ fn section(n: &Node) -> Option<String> {
                 // Text placed among the digits (`number:embedded-text`).
                 let mut embedded: Vec<(usize, String)> =
                     h.all_items("embedded-text").filter_map(|t| Some((t.num::<usize>("position")?, t.text.clone()))).collect();
-                embedded.sort_by_key(|x| std::cmp::Reverse(x.0));
+                embedded.light_sort_by_key(|x| std::cmp::Reverse(x.0));
                 embedded.retain(|x| x.0 <= 30);
                 // The first text has a digit before it: what does not fit goes there, not after it.
                 let groups = (h.attr("grouping") == Some("true")).then_some(indian);

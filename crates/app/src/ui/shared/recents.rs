@@ -1,4 +1,5 @@
 //! Recent documents: the pinned ones first, with the preview the file itself carries.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::component::Component;
 use crate::recent;
@@ -104,7 +105,7 @@ impl App {
                 recent::pin(&r.path, r.pinned);
                 // It stays chosen in its new place: pinned ones go first.
                 let path = r.path.clone();
-                p.rows.sort_by_key(|r| !r.pinned);
+                p.rows.light_sort_by_key(|r| !r.pinned);
                 p.at = p.rows.iter().position(|r| r.path == path).unwrap_or(0);
                 self.reveal_recent();
             }

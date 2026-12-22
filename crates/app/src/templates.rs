@@ -3,6 +3,7 @@
 //!
 //! Opening a template (`.dotx`, `.xltx`, `.potx`, `.ott`, `.ots`, `.otp`…) creates a new untitled
 //! document based on it: saving never overwrites it.
+use ooxml::light_sort::LightSort as _;
 use crate::settings::Settings;
 use ooxml::tree::escape as xml_escape;
 use ooxml::Package;
@@ -162,7 +163,7 @@ pub fn list_in(d: &Path) -> Vec<Own> {
             (!name.starts_with('.')).then_some(Own { path, name, kind })
         })
         .collect();
-    v.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    v.light_sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     v.truncate(200);
     v
 }
@@ -446,7 +447,7 @@ impl Sheet {
     }
     fn xml(&self) -> String {
         let mut c: Vec<&(u32, u32, V, u32)> = self.cells.iter().collect();
-        c.sort_by_key(|x| (x.0, x.1));
+        c.light_sort_by_key(|x| (x.0, x.1));
         let mut s = String::from("<sheetData>");
         let mut row = None;
         for (f, k, v, e) in c {

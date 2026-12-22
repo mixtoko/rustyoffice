@@ -1,5 +1,6 @@
 //! AutoText: pieces of text with a name, kept with their format for any document. Ctrl+F3 puts in
 //! the one whose name was just typed, or shows them all; with something selected, it keeps it.
+use ooxml::light_sort::LightSort as _;
 use super::dialog::{Dialog, Listing, Target, Value};
 use super::*;
 use document::edit::TextPos;
@@ -22,7 +23,7 @@ fn path() -> Option<PathBuf> {
 /// One line for each: the name, a tab and the HTML without line breaks.
 fn from_text(s: &str) -> Entries {
     let mut v: Entries = s.lines().filter_map(|l| l.split_once('\t')).filter(|(n, h)| !n.is_empty() && n.chars().count() <= MAX_NAME && h.len() <= MAX_ENTRY).take(MAX_ENTRIES).map(|(n, h)| (n.into(), h.replace("&#10;", "\n"))).collect();
-    v.sort_by_key(|e| e.0.to_lowercase());
+    v.light_sort_by_key(|e| e.0.to_lowercase());
     v
 }
 fn to_text(v: &Entries) -> String {
@@ -93,7 +94,7 @@ impl App {
             let mut v = self.autotexts().clone();
             v.retain(|e| e.0 != name);
             v.push((name.clone(), html.clone()));
-            v.sort_by_key(|e| e.0.to_lowercase());
+            v.light_sort_by_key(|e| e.0.to_lowercase());
             self.keep_autotexts(v)?;
             self.notify(trf!("Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo", name));
             return Ok(());
