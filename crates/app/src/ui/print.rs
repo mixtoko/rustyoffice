@@ -1180,7 +1180,7 @@ impl App {
         }
         op.grey = d.grey;
         let sheets = (!pdf_).then(|| d.paper_layout());
-        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), notes_page: d.notes_page.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some(), sign: None })
+        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), notes_page: d.notes_page.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some(), sign: None, redacted: None })
     }
 
     pub(super) fn print_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {

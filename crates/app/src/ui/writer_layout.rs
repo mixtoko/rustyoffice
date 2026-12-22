@@ -25,11 +25,15 @@ mod frame_ui;
 mod groups_ui;
 pub(super) mod changes_ui;
 pub(super) mod check_ui;
+mod redact_pictures;
+pub(super) mod redact_ui;
 pub(super) mod load_styles;
 #[cfg(test)]
 mod changes_tests;
 #[cfg(test)]
 mod multi_tests;
+#[cfg(test)]
+mod redact_tests;
 pub(super) mod tools;
 #[cfg(test)]
 mod everyday_tests;
@@ -165,6 +169,8 @@ pub(super) enum Am {
     Changes(changes_ui::ChangeOp),
     /// The accessibility check.
     Check(check_ui::CheckOp),
+    /// Redaction.
+    Redact(redact_ui::RedactOp),
     /// The selected paragraphs right to left (`true`) or left to right.
     Direction(bool),
     // Dialog.
@@ -185,6 +191,7 @@ pub(super) struct WriterLayout {
     nav: Option<navigator::Nav>,
     changes: Option<changes_ui::Panel>,
     check: Option<check_ui::Panel>,
+    redaction: redact_ui::State,
     dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
     drag_obj: Option<objects::ObjectDrag>,
@@ -327,6 +334,7 @@ impl App {
             Am::Tool(t) => return self.tool_cmd(t),
             Am::Changes(c) => self.changes_cmd(c),
             Am::Check(c) => return self.check_cmd(c),
+            Am::Redact(r) => return self.redact_cmd(r),
             Am::FramePosition => self.frame_position_dialog(),
             Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),

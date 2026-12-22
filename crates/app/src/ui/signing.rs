@@ -91,6 +91,10 @@ impl State {
     pub(super) fn plain_export(&mut self) {
         (self.export, self.job) = (None, None);
     }
+    /// The next PDF of this tab is to be signed.
+    pub(super) fn sign_next(&mut self, id: u64) {
+        self.export = Some(id);
+    }
     /// The PDF of this tab is going to be signed.
     pub(super) fn signs_export(&self, id: u64) -> bool {
         self.export == Some(id)
@@ -651,6 +655,7 @@ impl App {
     fn export_target(&mut self, id: u64, path: Option<PathBuf>) -> Option<WindowCommand> {
         let Some(path) = path.filter(|_| self.signing.export == Some(id)) else {
             self.signing.plain_export();
+            self.forget_export();
             return None;
         };
         self.signing.export = None;
@@ -666,13 +671,21 @@ impl App {
                 return None;
             }
         }
-        let job = self.pdf_job(path)?;
+        let Some(job) = self.pdf_job(path) else {
+            self.waits_to_be_signed();
+            return None;
+        };
         if job.op.lock.is_some() {
             self.notify("Un PDF con contraseña no se puede firmar todavía");
             return None;
         }
         self.signing.job = Some((id, job));
         Some(certificate_command(id))
+    }
+
+    pub(super) fn sign_export_to(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
+        self.signing.sign_next(id);
+        self.export_target(id, Some(path))
     }
 
     /// The export goes on, signed with that key.

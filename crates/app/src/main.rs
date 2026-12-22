@@ -464,6 +464,9 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
         if !pdf {
             return app.convert_to(&output);
         }
+        if app.has_redaction_marks() {
+            eprintln!("{}", lang::tr("Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa"));
+        }
         app.export(output.clone());
         requested = true;
     }

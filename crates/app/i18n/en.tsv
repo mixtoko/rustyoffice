@@ -3717,6 +3717,28 @@ Sustituir los que ya están	Replace the ones already here
 ya está aquí	already here
 Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el centro	Drag on the slide to draw it, or press Enter to place it in the center
 No se ha abierto: {}	Not opened: {}
+# Redaction
+Censurar un texto	Redact a text
+Censurar…	Redact…
+En un PDF normal se ve y se puede copiar.	In an ordinary PDF it can be seen and copied.
+Exportar censurado	Export redacted
+Exportar un PDF censurado…	Export a redacted PDF…
+Hay texto marcado para censurar	There is text marked for redaction
+Ir a la marca siguiente	Go to the next mark
+Marcados: {}	Marked: {}
+Marcar o desmarcar la selección	Mark or unmark the selection
+Marcar un texto en todo el documento…	Mark a text in the whole document…
+No hay nada marcado para censurar	There is nothing marked for redaction
+No se ha exportado: queda texto censurado que no se ha podido tapar	Not exported: some redacted text could not be covered
+Quitar todas las marcas	Remove all the marks
+Documento censurado	Redacted document
+censurado	redacted
+escribe el texto que hay que censurar	type the text to redact
+no hay nada que exportar	there is nothing to export
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Warning: the document has text marked for redaction, and it is not covered in this PDF
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Pictures not marked: {}; nobody has looked at what they show
+Marcados: {}; puede quedar alguno más sin marcar	Marked: {}; there may be more left unmarked
+Sitios tapados: {}	Places covered: {}
 Hojas elegidas	Selected sheets
 Elegir todas las hojas	Select All Sheets
 Dejar de elegir varias hojas	Deselect Sheets

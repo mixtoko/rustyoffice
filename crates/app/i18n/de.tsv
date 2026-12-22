@@ -3717,6 +3717,28 @@ Sustituir los que ya están	Vorhandene ersetzen
 ya está aquí	bereits vorhanden
 Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el centro	Ziehen Sie auf der Folie, um sie zu zeichnen, oder drücken Sie die Eingabetaste, um sie in die Mitte zu setzen
 No se ha abierto: {}	Nicht geöffnet: {}
+# Redaction
+Censurar un texto	Text schwärzen
+Censurar…	Schwärzen…
+En un PDF normal se ve y se puede copiar.	In einem normalen PDF ist er sichtbar und kopierbar.
+Exportar censurado	Geschwärzt exportieren
+Exportar un PDF censurado…	Geschwärztes PDF exportieren…
+Hay texto marcado para censurar	Es gibt zum Schwärzen markierten Text
+Ir a la marca siguiente	Zur nächsten Markierung
+Marcados: {}	Markiert: {}
+Marcar o desmarcar la selección	Auswahl markieren oder Markierung aufheben
+Marcar un texto en todo el documento…	Text im ganzen Dokument markieren…
+No hay nada marcado para censurar	Es ist nichts zum Schwärzen markiert
+No se ha exportado: queda texto censurado que no se ha podido tapar	Nicht exportiert: Ein Teil des zu schwärzenden Textes konnte nicht abgedeckt werden
+Quitar todas las marcas	Alle Markierungen entfernen
+Documento censurado	Geschwärztes Dokument
+censurado	geschwärzt
+escribe el texto que hay que censurar	geben Sie den zu schwärzenden Text ein
+no hay nada que exportar	es gibt nichts zu exportieren
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Warnung: Das Dokument enthält zum Schwärzen markierten Text, der in diesem PDF nicht abgedeckt ist
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Nicht markierte Bilder: {}; niemand hat geprüft, was darauf zu sehen ist
+Marcados: {}; puede quedar alguno más sin marcar	Markiert: {}; es können weitere unmarkiert geblieben sein
+Sitios tapados: {}	Abgedeckte Stellen: {}
 Hojas elegidas	Ausgewählte Tabellen
 Elegir todas las hojas	Alle Tabellen auswählen
 Dejar de elegir varias hojas	Tabellenauswahl aufheben

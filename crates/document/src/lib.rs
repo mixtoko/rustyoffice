@@ -1,5 +1,6 @@
 //! Model of a Word document with all properties already resolved. Measurements in points.
 pub mod accessibility;
+pub mod redact;
 pub mod art;
 mod styles;
 mod formulas;

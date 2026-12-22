@@ -3676,3 +3676,24 @@ Campos {} a {} de {}	Pola {}–{} z {}
 Registro nuevo	Nowy rekord
 Registro {} de {}	Rekord {} z {}
 Restaurar	Przywróć
+En un PDF normal se ve y se puede copiar.	W zwykłym pliku PDF jest widoczny i można go skopiować.
+Exportar un PDF censurado…	Eksportuj ocenzurowany PDF…
+escribe el texto que hay que censurar	wpisz tekst do ocenzurowania
+Censurar…	Cenzuruj…
+Marcar o desmarcar la selección	Zaznacz lub odznacz wybrany fragment do ocenzurowania
+Ir a la marca siguiente	Przejdź do następnego oznaczenia
+Exportar censurado	Eksportuj ocenzurowany
+No se ha exportado: queda texto censurado que no se ha podido tapar	Nie wyeksportowano: pozostał ocenzurowany tekst, którego nie udało się zakryć
+censurado	ocenzurowany
+No hay nada marcado para censurar	Nic nie oznaczono do ocenzurowania
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Nieoznaczone obrazy: {}; nikt nie sprawdził, co na nich widać
+Censurar un texto	Cenzurowanie tekstu
+Marcados: {}	Oznaczono: {}
+Marcados: {}; puede quedar alguno más sin marcar	Oznaczono: {}; mogły pozostać inne nieoznaczone
+Marcar un texto en todo el documento…	Oznacz tekst w całym dokumencie…
+Quitar todas las marcas	Usuń wszystkie oznaczenia
+Documento censurado	Dokument ocenzurowany
+no hay nada que exportar	nie ma nic do wyeksportowania
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Uwaga: dokument zawiera tekst oznaczony do ocenzurowania, a w tym pliku PDF nie jest on zakryty
+Hay texto marcado para censurar	Jest tekst oznaczony do ocenzurowania
+Sitios tapados: {}	Zakryte miejsca: {}

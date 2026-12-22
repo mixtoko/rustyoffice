@@ -3717,6 +3717,28 @@ Sustituir los que ya están	Substitueix els que ja hi són
 ya está aquí	ja hi és
 Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el centro	Arrossegueu a la diapositiva per a dibuixar-la, o premeu Retorn per a posar-la al centre
 No se ha abierto: {}	No s'ha obert: {}
+# Redaction
+Censurar un texto	Censura un text
+Censurar…	Censura…
+En un PDF normal se ve y se puede copiar.	En un PDF normal es veu i es pot copiar.
+Exportar censurado	Exporta censurat
+Exportar un PDF censurado…	Exporta un PDF censurat…
+Hay texto marcado para censurar	Hi ha text marcat per a censurar
+Ir a la marca siguiente	Vés a la marca següent
+Marcados: {}	Marcats: {}
+Marcar o desmarcar la selección	Marca o desmarca la selecció
+Marcar un texto en todo el documento…	Marca un text en tot el document…
+No hay nada marcado para censurar	No hi ha res marcat per a censurar
+No se ha exportado: queda texto censurado que no se ha podido tapar	No s’ha exportat: queda text censurat que no s’ha pogut tapar
+Quitar todas las marcas	Lleva totes les marques
+Documento censurado	Document censurat
+censurado	censurat
+escribe el texto que hay que censurar	escriu el text que cal censurar
+no hay nada que exportar	no hi ha res per a exportar
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Avís: el document té text marcat per a censurar, i en aquest PDF no es tapa
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Imatges sense marcar: {}; ningú ha mirat el que s’hi veu
+Marcados: {}; puede quedar alguno más sin marcar	Marcats: {}; pot quedar-ne algun més sense marcar
+Sitios tapados: {}	Llocs tapats: {}
 Hojas elegidas	Fulls seleccionats
 Elegir todas las hojas	Selecciona tots els fulls
 Dejar de elegir varias hojas	Desselecciona els fulls

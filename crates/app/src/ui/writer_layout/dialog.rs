@@ -52,6 +52,8 @@ fn height_of(v: &Value) -> f32 {
 /// What the dialog is for.
 pub(super) enum Target {
     NewStyle,
+    /// A text to mark in the whole document.
+    Redact,
     ModifyStyle(String, bool),
     AltText(u32),
     Size(u32, f32),
@@ -459,6 +461,7 @@ impl App {
             Target::IndexEntry | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
             Target::Reference(..) => self.accept_reference(&d),
             Target::DocumentLanguage(_) | Target::LinkText(_) => self.accept_check(&d),
+            Target::Redact => self.accept_redact(&d),
             Target::Contents(_) => self.accept_contents(&d),
             Target::Sources(..) => self.accept_sources(&d),
             Target::Source(..) => self.accept_source(&d),
