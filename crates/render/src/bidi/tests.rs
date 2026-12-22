@@ -116,3 +116,11 @@ fn hebrew_in_latin() {
     assert_eq!(visual(&[1, 1, 2, 2, 1]), vec![4, 2, 3, 1, 0]);
     assert!(mirror('(') == Some(')') && mirror('a').is_none());
 }
+
+#[test]
+fn direction_of_the_first_strong_letter() {
+    assert!(starts_rtl("123 שלום abc"));
+    assert!(!starts_rtl("abc שלום"));
+    assert!(!starts_rtl("12 34"));
+    assert!(starts_rtl("«مرحبا»"));
+}

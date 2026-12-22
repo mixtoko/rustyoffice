@@ -2021,6 +2021,7 @@ impl App {
         let before = self.area(self.mouse.0, self.mouse.1);
         self.mouse = (x, y);
         let now = self.area(x, y);
+        let x = if now.is_none() || self.dnd != Drag::No { self.sheet_x(x, y) } else { x };
         match self.dnd {
             Drag::WriterLayout => {
                 self.layout_drag(x, y);
@@ -2223,6 +2224,8 @@ impl App {
             }
             return self.make(a);
         }
+        let x = self.sheet_x(x, y);
+        self.pressed.0 = x;
         if inside(self.content, x, y) {
             self.focus = None;
             if times == 2 && self.double_click_chart(x, y) {
@@ -2284,6 +2287,7 @@ impl App {
         if self.data_release(x, y) {
             return None;
         }
+        let x = self.sheet_x(x, y);
         let mut a = std::mem::replace(&mut self.dnd, Drag::No);
         match a {
             Drag::Impress => {

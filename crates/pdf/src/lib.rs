@@ -648,6 +648,12 @@ impl State<'_> {
             return;
         }
         let (sn, cs) = rotation.to_radians().sin_cos();
+        // Right-to-left glyphs go in visual order, and shapes share glyphs between letters:
+        // searching and copying get the text in logical order.
+        let actual = render::bidi::has_rtl(&shape.text);
+        if actual {
+            let _ = write!(s, "/Span<</ActualText {}>>BDC ", string(&shape.text));
+        }
         s.push_str("BT ");
         // Font, group, height and expected advance of the open run.
         let mut open_call: Option<(usize, usize, f32, f32)> = None;
@@ -725,6 +731,9 @@ impl State<'_> {
             }
         }
         s.push_str(">]TJ ET\n");
+        if actual {
+            s.push_str("EMC\n");
+        }
     }
     /// Object of the image, and whether it is embedded whole.
     fn image(&mut self, d: &Arc<Vec<u8>>, r: [f32; 4], w: f32, h: f32) -> Option<(usize, bool)> {

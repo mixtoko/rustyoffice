@@ -391,3 +391,24 @@ fn help_while_typing_formulas() {
     b.key(Key::Enter, false);
     assert_eq!(b.value("C1"), "40");
 }
+
+#[test]
+fn right_to_left_sheet_puts_column_a_on_the_right() {
+    let mut b = Bench::with_data();
+    let body = b.sheet().body();
+    let (x, y) = b.center("A1");
+    assert!(x < body[0] + body[2] / 2.);
+    b.app.make(super::calc_cells::order(super::calc_cells::CellsOp::RightToLeft));
+    b.paint();
+    assert!(b.sheet().rtl());
+    // A1 is now seen on the right: a click there chooses it, and one on the left does not.
+    let seen = b.sheet().seen(b.sheet().bbox(::spreadsheet::Range::read("A1").unwrap()));
+    assert!(seen[0] > body[0] + body[2] / 2., "{seen:?} {body:?}");
+    b.click(seen[0] + seen[2] / 2., y);
+    assert_eq!(b.sheet().selection().unwrap().0, ::spreadsheet::Range::read("A1").unwrap());
+    b.click(x, y);
+    assert_ne!(b.sheet().selection().unwrap().0, ::spreadsheet::Range::read("A1").unwrap());
+    // And back.
+    b.app.make(super::calc_cells::order(super::calc_cells::CellsOp::RightToLeft));
+    assert!(!b.sheet().rtl());
+}

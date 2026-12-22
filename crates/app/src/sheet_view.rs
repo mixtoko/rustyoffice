@@ -16,6 +16,7 @@ pub mod overlay;
 pub mod spelling;
 mod split;
 mod multi;
+mod mirror;
 
 #[derive(Clone, Debug)]
 struct State {
@@ -476,6 +477,9 @@ impl SheetView {
         self.paint_outline(&h, &g, [&ff, &mf], [&fc, &mc], &x_of, &y_of, f, &mut o, t);
         o.push(Command::EndClip);
         self.partial |= self.spell.is_missing();
+        if h.rtl {
+            mirror::commands(&mut o, area);
+        }
         p.paint(l, &o, e, 0., 0.);
     }
 
@@ -820,6 +824,7 @@ impl SheetView {
         let width = (b[2] - 2. * pad - indent).max(1.);
         let align = match est.h {
             HAlign::General if est.rotation != 0 && tc.number.is_none() => HAlign::Left,
+            HAlign::General if tc.number.is_none() && !h.rtl && render::bidi::starts_rtl(&text) => HAlign::Right,
             HAlign::General => tc.align,
             a => a,
         };
@@ -954,7 +959,12 @@ impl SheetView {
                 HAlign::Center | HAlign::CenterContinuous => bx + (bw - n.width) / 2.,
                 _ => bx + pad + indent,
             };
+            let k = o.len();
             n.paint(&runs, x, y + n.asc, o);
+            if h.rtl {
+                // The whole sheet is mirrored afterwards: the words of the line keep their order.
+                mirror::commands(&mut o[k..], [x, 0., n.width, 0.]);
+            }
             if marks.is_some() {
                 positions.push((x, y + n.asc));
             }

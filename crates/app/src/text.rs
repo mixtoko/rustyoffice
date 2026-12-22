@@ -26,6 +26,8 @@ pub struct Line {
     pub width: f32,
     pub asc: f32,
     pub desc: f32,
+    /// Right to left: the text begins with Arabic, Hebrew... and its pieces go from right to left.
+    pub rtl: bool,
 }
 impl Line {
     pub fn height(&self) -> f32 {
@@ -80,7 +82,7 @@ pub fn compose(t: &[Run], width: Option<f32>, cap: f32, f: &mut Fonts) -> Vec<Li
         let Some(w) = width else {
             let s: String = r.text.chars().filter(|c| *c != '\n' && *c != '\r').take(4000).collect();
             if !s.is_empty() {
-                let shape = f.shape_text(&r.face, &s);
+                let shape = shaped(f, &r.face, &s);
                 let a = shape.width * r.size;
                 v[0].pieces.push(Piece { x, width: a, run: k, shape });
                 x += a;
@@ -106,7 +108,7 @@ pub fn compose(t: &[Run], width: Option<f32>, cap: f32, f: &mut Fonts) -> Vec<Li
                     let cut = rest.char_indices().nth(chunk).map_or(rest.len(), |c| c.0);
                     let (all, queue) = (rest, &rest[cut..]);
                     let rest_text = &all[..cut];
-                    let shape = f.shape_text(&r.face, rest_text);
+                    let shape = shaped(f, &r.face, rest_text);
                     let a = shape.width * r.size;
                     let sin = if rest_text.ends_with(' ') { f.width(&r.face, rest_text.trim_end()) * r.size } else { a };
                     let mut put = |x: &mut f32, shape: Arc<Shape>, a| {
@@ -132,7 +134,7 @@ pub fn compose(t: &[Run], width: Option<f32>, cap: f32, f: &mut Fonts) -> Vec<Li
                         b -= 1;
                     }
                     let b = if b == 0 { rest.chars().next().map_or(1, char::len_utf8) } else { b };
-                    let shape = f.shape_text(&r.face, &rest[..b]);
+                    let shape = shaped(f, &r.face, &rest[..b]);
                     let a = shape.width * r.size;
                     put(&mut x, shape, a);
                     rest = &rest[b..];
@@ -141,12 +143,71 @@ pub fn compose(t: &[Run], width: Option<f32>, cap: f32, f: &mut Fonts) -> Vec<Li
         }
     }
     v.last_mut().expect("hay línea").measure(t, t.len().saturating_sub(1));
+    if t.iter().any(|r| render::bidi::has_rtl(&r.text)) {
+        bidi_order(t, &mut v);
+    }
     v
+}
+
+/// Shaped in the direction of its text: Latin text takes the cached path.
+fn shaped(f: &mut Fonts, face: &Arc<Face>, s: &str) -> Arc<Shape> {
+    if render::bidi::has_rtl(s) { f.shape_line(face, s, None) } else { f.shape_text(face, s) }
+}
+
+/// Puts the pieces of each line in visual order (UAX #9 on the line, with the direction of
+/// the first strong letter of the whole text).
+fn bidi_order(t: &[Run], v: &mut [Line]) {
+    let all: String = t.iter().map(|r| r.text.as_str()).collect();
+    let (base, _) = render::bidi::levels(&all, None);
+    for l in v.iter_mut() {
+        l.rtl = base == 1;
+        if l.pieces.len() < 2 && base == 0 {
+            continue;
+        }
+        let text: String = l.pieces.iter().map(|p| &*p.shape.text).collect();
+        let (_, mut levels) = render::bidi::levels(&text, Some(base == 1));
+        render::bidi::reset_trailing(&text, &mut levels, base);
+        let mut at = 0;
+        let mut of: Vec<u8> = Vec::with_capacity(l.pieces.len());
+        for p in &l.pieces {
+            let s = &*p.shape.text;
+            let k = s.find(|c: char| !c.is_whitespace()).unwrap_or(0);
+            of.push(levels.get(at + k).copied().unwrap_or(base));
+            at += s.len();
+        }
+        let order = render::bidi::visual(&of);
+        let mut x = 0.;
+        let mut pieces = Vec::with_capacity(l.pieces.len());
+        for i in order {
+            let mut p = l.pieces[i].clone();
+            p.x = x;
+            x += p.width;
+            pieces.push(p);
+        }
+        l.pieces = pieces;
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn right_to_left_words_go_from_right_to_left() {
+        let mut f = Fonts::default();
+        let t = vec![Run { text: "שלום עולם abc".into(), face: f.find("DejaVu Sans", false, false), size: 15., color: 0, underline: false, strike: false, rise: 0. }];
+        for width in [None, Some(500.)] {
+            let v = compose(&t, width, 100., &mut f);
+            assert!(v[0].rtl);
+            let x = |w: &str| v[0].chunks().find(|c| c.2.text.contains(w)).map(|c| c.1).unwrap();
+            if width.is_some() {
+                assert!(x("שלום") > x("עולם") && x("עולם") > x("abc"), "{} {} {}", x("שלום"), x("עולם"), x("abc"));
+            }
+        }
+        // Latin text does not change.
+        let t = vec![Run { text: "uno dos".into(), ..t[0].clone() }];
+        let v = compose(&t, Some(500.), 100., &mut f);
+        assert!(!v[0].rtl && v[0].chunks().next().unwrap().1 == 0.);
+    }
     fn run(s: &str, f: &mut Fonts) -> Vec<Run> {
         vec![Run { text: s.into(), face: f.find("Carlito", false, false), size: 15., color: 0, underline: false, strike: false, rise: 0. }]
     }

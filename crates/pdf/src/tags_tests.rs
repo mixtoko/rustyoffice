@@ -267,3 +267,21 @@ fn write_measured() {
     let op = Options { tags: Some(Arc::new(tags::from_document(&d, "es-ES"))), ..Default::default() };
     std::fs::write(std::env::var("SAMPLE_PDF").unwrap(), create_with(&p, &op, &AtomicBool::new(false)).unwrap()).unwrap();
 }
+
+#[test]
+fn right_to_left_text_is_found_in_logical_order() {
+    let mut f = render::Fonts::default();
+    let c = f.find("DejaVu Sans", false, false);
+    let mut p = Page { width: 300., height: 200., ..Default::default() };
+    let text = "שלום abc";
+    let shape = f.shape_line(&c, text, None);
+    assert!(shape.rtl);
+    p.commands.push(Command::Text { x: 10., y: 30., size: 12., color: 0, shape, rotation: 0. });
+    let latin = f.shape_text(&c, "abc");
+    p.commands.push(Command::Text { x: 10., y: 60., size: 12., color: 0, shape: latin, rotation: 0. });
+    let (_, streams) = read(&create_with(&[p], &Options::default(), &AtomicBool::new(false)).unwrap());
+    let page = streams.iter().find(|s| s.contains("BT")).unwrap();
+    let want: String = text.encode_utf16().map(|u| format!("{u:04X}")).collect();
+    assert!(page.contains(&format!("/Span<</ActualText <FEFF{want}>>>BDC")), "{page}");
+    assert_eq!(page.matches("EMC").count(), 1, "solo el texto de derecha a izquierda");
+}

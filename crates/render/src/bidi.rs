@@ -18,6 +18,16 @@ pub fn has_rtl(s: &str) -> bool {
     s.bytes().any(|b| b >= 0xD6) && s.chars().any(|c| c as u32 >= 0x590 && matches!(c.bidi_class(), R | AL | AN | RLE | RLO | RLI))
 }
 
+/// The first strong letter is right to left (P2/P3 without isolates): the paragraph runs that way.
+/// Latin text answers at once.
+pub fn starts_rtl(s: &str) -> bool {
+    has_rtl(s) && s.chars().map(class).find_map(|k| match k {
+        L => Some(false),
+        R | AL => Some(true),
+        _ => None,
+    }) == Some(true)
+}
+
 /// The class used by the algorithm.
 pub fn class(c: char) -> BidiClass {
     c.bidi_class()

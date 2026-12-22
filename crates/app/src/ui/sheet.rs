@@ -716,7 +716,7 @@ impl App {
         let (View::Sheet(v), Some(c)) = (&p.view, &p.cell) else { return };
         let Some(h) = v.sheet().filter(|_| v.idx == c.sheet) else { return };
         let (f, col) = c.pos;
-        let b = v.bbox(h.merged_at(f, col).unwrap_or(Range::single(f, col)));
+        let b = v.seen(v.bbox(h.merged_at(f, col).unwrap_or(Range::single(f, col))));
         let z = v.body();
         if b[0] >= z[0] + z[2] || b[1] >= z[1] + z[3] || b[0] + b[2] <= z[0] || b[1] + b[3] <= z[1] {
             return self.paint_formula_help(o, t, None);
