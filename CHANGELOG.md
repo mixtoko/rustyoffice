@@ -7,6 +7,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyImpress and RustyDraw
 - ODP, ODG and PPT files keep the language of their text when they are opened and saved, and new text is marked with that of the program.
 - The date and the footer of new presentations have the right font in LibreOffice.
+- Shapes copied in RustyImpress or RustyDraw paste into RustyWriter as shapes, with their text, instead of as a picture (tables, charts and media still go as a picture).
+- The shapes of a group can be animated on their own: enter the group (F3) and choose the effect.
+- With a list dropped down from the toolbar, a click on another button works at once instead of only closing the list.
+- Arrange greys out what needs a shape chosen, or a group.
+- Printed notes have the number of their slide, not that of the sheet.
+- Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
+
+### In every app
+- The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
 
 ## [0.4.0-alpha] - 2026-12-22
 

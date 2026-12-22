@@ -167,21 +167,64 @@ mod tests {
         assert_eq!(shapes(&mut a), before + 1);
     }
 
+    /// The parts of what is in view once saved, one after the other.
+    fn saved(b: &mut Bench, name: &str) -> String {
+        let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+        String::from_utf8(ooxml::Package::from_bytes(bytes).unwrap().part(name).unwrap()).unwrap()
+    }
+
     #[test]
-    fn shapes_with_text_go_into_a_document_as_a_picture() {
-        let mut a = deck();
-        a.app.impress_op(Op::Shape(0));
+    fn shapes_go_into_a_document_as_shapes() {
+        let mut a = Bench::new();
+        a.app.new_drawing();
         a.paint();
-        let mut o = copy(&mut a);
-        // As when there is something written in it.
-        Arc::get_mut(&mut o).unwrap().text = "Sales".into();
+        {
+            let e = a.app.slides().unwrap().editor.as_mut().unwrap();
+            let r = e.insert_shape(0, 0, [100., 100., 200., 100.]).unwrap();
+            e.write(0, r, r, Default::default(), Default::default(), "Sales <1>: plan B y 2.º trim., p. ej. 5 € & I+D", &[]).unwrap();
+            e.insert_shape(0, 2, [350., 200., 900., 100.]).unwrap();
+            let png = clip::encode_png(&image::RgbaImage::from_pixel(4, 3, image::Rgba([1, 2, 3, 255]))).unwrap();
+            e.insert_image(0, png, "png", 40, 30).unwrap();
+        }
+        a.app.slides().unwrap().touched();
+        a.paint();
+        a.app.make(Action::All);
+        a.paint();
+        assert_eq!(a.app.slides().unwrap().sel.len(), 3);
+        let o = copy(&mut a);
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.paint();
+        b.app.paste_from(&mut Memory(Some(o.clone())));
+        b.paint();
+        let x = saved(&mut b, "word/document.xml");
+        assert!(x.contains("<wpg:wgp>") && x.matches("<wps:wsp>").count() == 2 && x.matches("<pic:pic>").count() == 1, "{x}");
+        assert!(x.contains("Sales &lt;1&gt;: plan B y 2.º trim., p. ej. 5 € &amp; I+D") && !x.contains("rustyPicture"), "{x}");
+        // No wider than the text.
+        let cx: i64 = x.split("<wp:extent cx=\"").nth(1).unwrap().split('"').next().unwrap().parse().unwrap();
+        assert!(cx < 7_000_000 && cx > 4_000_000, "{cx}");
+        assert!(saved(&mut b, "word/_rels/document.xml.rels").contains("media/"));
+        // In one step.
+        b.app.make(Action::Undo);
+        assert!(!saved(&mut b, "word/document.xml").contains("wpg:wgp"));
+    }
+
+    #[test]
+    fn what_a_document_has_no_shape_for_goes_as_a_picture() {
+        let mut a = deck();
+        a.app.slides().unwrap().editor.as_mut().unwrap().insert_table(0, 2, 2).unwrap();
+        a.app.slides().unwrap().touched();
+        a.paint();
+        a.app.make(Action::All);
+        a.paint();
+        let o = copy(&mut a);
         let mut b = Bench::new();
         b.app.make(Action::NewDocument);
         b.paint();
         b.app.paste_from(&mut Memory(Some(o)));
         b.paint();
-        let bytes = b.app.tabs[b.app.current].bytes().unwrap();
-        assert!(String::from_utf8_lossy(&bytes).contains("media/"));
+        let x = saved(&mut b, "word/document.xml");
+        assert!(x.matches("<pic:pic").count() == 1 && !x.contains("wps:wsp"), "{x}");
     }
 
     #[test]

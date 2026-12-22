@@ -179,7 +179,7 @@ impl Editor {
         Ok(())
     }
     /// The master of a layout, by their places in the package.
-    fn master_of_layout(q: &mut Package, layout: &str) -> Option<String> {
+    pub(super) fn master_of_layout(q: &mut Package, layout: &str) -> Option<String> {
         q.relationships(layout).into_values().find(|r| r.kind == "slideMaster" && !r.external).map(|r| r.target)
     }
     /// What tells a master from another: its theme, shapes and text styles.

@@ -29,6 +29,7 @@ pub(crate) mod read_odp;
 pub(crate) mod read_pptx;
 pub(crate) mod model;
 mod show;
+pub mod to_writer;
 mod notes_master;
 mod media;
 #[cfg(test)]

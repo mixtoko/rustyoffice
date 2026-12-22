@@ -144,6 +144,21 @@ fn civil(days: i64) -> (i64, u32, u32) {
     let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
+/// A day as each language says it.
+fn day_text(l: crate::lang::Lang, year: Option<i64>, m: u32, d: u32) -> String {
+    let month = crate::lang::in_language(l, MONTHS_ES[m as usize - 1]);
+    let before = l.code() == "eu";
+    let day = match l.code() {
+        "de" => format!("{d}. {month}"),
+        "eu" => format!("{month} {d}"),
+        _ => format!("{d} {month}"),
+    };
+    match year {
+        Some(y) if before => format!("{y} {day}"),
+        Some(y) => format!("{day} {y}"),
+        None => day,
+    }
+}
 /// «hoy, 14:05», «ayer, 9:30», «3 dic» or «3 dic 2025», in local time.
 pub fn date(when_text: u64, now: u64, offset: impl Fn(i64) -> i64) -> String {
     let (c, a) = (when_text as i64, now as i64);
@@ -155,8 +170,8 @@ pub fn date(when_text: u64, now: u64, offset: impl Fn(i64) -> i64) -> String {
     match da - dc {
         0 => trf!("hoy, {}", time),
         1 => trf!("ayer, {}", time),
-        _ if civil(da).0 == y => format!("{d} {}", crate::lang::tr(MONTHS_ES[m as usize - 1])),
-        _ => format!("{d} {} {y}", crate::lang::tr(MONTHS_ES[m as usize - 1])),
+        _ if civil(da).0 == y => day_text(crate::lang::lang(), None, m, d),
+        _ => day_text(crate::lang::lang(), Some(y), m, d),
     }
 }
 pub fn local_date(when_text: u64) -> String {
@@ -240,6 +255,10 @@ mod tests {
         // The offset changes the day: at 23:30 UTC it is already tomorrow in Madrid.
         assert_eq!(date(today + 41400, today + 41400, |_| 3600), "hoy, 0:30");
         assert_eq!(date(today, today + 41400, |_| 3600), "ayer, 13:00");
+        use crate::lang::Lang;
+        assert_eq!(day_text(Lang::De, Some(2025), 12, 21), "21. Dez 2025");
+        assert_eq!(day_text(Lang::Eu, Some(2025), 12, 21), "2025 abe. 21");
+        assert_eq!(day_text(Lang::En, None, 12, 21), "21 Dec");
     }
     #[test]
     fn folder_with_home() {

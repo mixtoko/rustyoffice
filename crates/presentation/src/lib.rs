@@ -97,6 +97,8 @@ pub struct ShapeView {
     pub fontwork: Option<fontwork::Warp>,
     /// Its outline is a preset with adjust handles: preset and the values the file says.
     pub adjust: Option<Box<fontwork::Warp>>,
+    /// The group it is in, when the shapes of all of them were asked for.
+    pub within: Option<u32>,
 }
 impl ShapeView {
     /// How much its text is turned, about the centre of its box.
@@ -372,11 +374,13 @@ pub(crate) struct Engine<'a> {
     own_fonts: embedded::Table,
     /// Groups being edited from inside, the outer one first: the shapes recorded are the last one's.
     scope: Vec<u32>,
+    /// Those of every group are recorded instead.
+    every: bool,
 }
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![] }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts) = (self.parts, self.images, self.charts, self.own_fonts);
@@ -624,7 +628,7 @@ impl Slide<'_, '_> {
         }
         // Whether these are the shapes being edited: the slide's, or those of the group entered.
         let level = self.m.scope.len();
-        let own = bookmarks && depth == level && (level == 0 || self.m.scope[level - 1] == n.id);
+        let own = bookmarks && if self.m.every { depth == 0 || n.is("grpSp") } else { depth == level && (level == 0 || self.m.scope[level - 1] == n.id) };
         for s in &n.children {
             if self.m.shapes == 0 {
                 self.m.warnings.insert("hay demasiadas formas: no se ven todas".into());
@@ -650,23 +654,24 @@ impl Slide<'_, '_> {
             self.cells.clear();
             self.one_shape(s, rels, step, bookmarks, depth, o);
             if points {
-                self.record(s, o, (o0, h0, p0));
+                self.record(s, step, o, (o0, h0, p0));
                 if let Some(f) = self.shapes.last_mut().filter(|f| f.id == s.id) {
                     f.paragraphs = o.para_marks.get(m0..).map(|m| m.to_vec()).unwrap_or_default();
+                    f.within = (depth > 0 && self.m.every).then_some(n.id);
                 }
             }
             o.para_marks.truncate(m0);
         }
     }
     /// What is needed to select, move and type in a shape of the slide.
-    fn record(&mut self, s: &Node, o: &mut Batch, (o0, h0, p0): (usize, usize, usize)) {
+    fn record(&mut self, s: &Node, step: Step, o: &mut Batch, (o0, h0, p0): (usize, usize, usize)) {
         let (site_, mut text, track) = match self.last.take() {
             Some(u) => (Some(u.0), u.1, u.2),
             None => (None, None, vec![]),
         };
         let bbox = match &*s.name {
-            "graphicFrame" => s.child("xfrm").and_then(position),
-            "grpSp" => s.path(&["grpSpPr", "xfrm"]).and_then(position),
+            "graphicFrame" => s.child("xfrm").and_then(position).map(|g| step.carries(g)),
+            "grpSp" => s.path(&["grpSpPr", "xfrm"]).and_then(position).map(|g| step.carries(g)),
             _ => site_,
         };
         let Some(g) = bbox else { return };
@@ -679,7 +684,7 @@ impl Slide<'_, '_> {
         o.checkpoints.truncate(h0);
         o.pars.truncate(p0);
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), fontwork: fontwork::of_shape(s), adjust: edit::adjust::of_shape(s) });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), fontwork: fontwork::of_shape(s), adjust: edit::adjust::of_shape(s), within: None });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -702,6 +707,9 @@ impl Slide<'_, '_> {
                     self.tree(s, rels, p, bookmarks, depth + 1, &mut d);
                     if g.fh || g.fv {
                         mirror(&mut d, g);
+                    }
+                    if self.shapes.len() > recorded {
+                        turn_recorded(&mut self.shapes[recorded..], g, &d.cmds);
                     }
                     if g.rotation != 0. {
                         d.rotate(g.x + g.w / 2., g.y + g.h / 2., g.rotation);
@@ -1095,6 +1103,46 @@ fn text_box(n: &str, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
 }
 
 /// Mirrors a whole group. Letters are not turned back to front.
+/// The shapes recorded inside a group that is flipped or turned, where they end up. `cmds` are its
+/// orders before turning, which leaves out the crops.
+fn turn_recorded(v: &mut [ShapeView], g: TextPos, cmds: &[Command]) {
+    if !g.fh && !g.fv && g.rotation == 0. {
+        return;
+    }
+    let (sin, cos) = g.rotation.to_radians().sin_cos();
+    let (cx, cy) = (g.x + g.w / 2., g.y + g.h / 2.);
+    let place = |b: &mut [f32; 4]| {
+        let (mut x, mut y) = (b[0] + b[2] / 2. - cx, b[1] + b[3] / 2. - cy);
+        (x, y) = (if g.fh { -x } else { x }, if g.fv { -y } else { y });
+        (b[0], b[1]) = (cx + x * cos - y * sin - b[2] / 2., cy + x * sin + y * cos - b[3] / 2.);
+    };
+    let is_crop = |c: &Command| matches!(c, Command::Clip { .. } | Command::EndClip);
+    // How many crops there are before each order.
+    let mut gone = vec![];
+    if g.rotation != 0. && cmds.iter().any(is_crop) {
+        gone.push(0);
+        gone.extend(cmds.iter().scan(0, |n, c| {
+            *n += is_crop(c) as usize;
+            Some(*n)
+        }));
+    }
+    let shift = |r: &mut (usize, usize)| {
+        let less = |i: usize| i - gone.get(i).or(gone.last()).copied().unwrap_or(0);
+        *r = (less(r.0), less(r.1));
+    };
+    for f in v {
+        place(&mut f.bbox);
+        if g.fh != g.fv {
+            f.rotation = -f.rotation;
+        }
+        f.rotation += g.rotation;
+        shift(&mut f.commands);
+        for p in &mut f.paragraphs {
+            place(&mut p.2);
+            shift(&mut p.1);
+        }
+    }
+}
 fn mirror(d: &mut Batch, g: TextPos) {
     let f = |p: (f32, f32)| (if g.fh { 2. * g.x + g.w - p.0 } else { p.0 }, if g.fv { 2. * g.y + g.h - p.1 } else { p.1 });
     for o in &mut d.cmds {
@@ -1173,6 +1221,8 @@ pub struct Reader {
     pub flat: Option<u32>,
     /// Groups being edited from inside, for the next drawing.
     pub(crate) scope: Vec<u32>,
+    /// The next slide drawn records also the shapes inside groups.
+    pub(crate) every: bool,
     /// How many slides there are.
     pub total: usize,
 }
@@ -1195,7 +1245,7 @@ impl Reader {
         let mid = |k: &str, d: f32| x.child("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
         let tables = rels.values().find(|r| r.kind == "tableStyles").and_then(|r| q.xml(&r.target).ok());
         let cache = Cache { default: x.child("defaultTextStyle").cloned(), tables, own_fonts: embedded::Table::new(x, rels), ..Default::default() };
-        Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x), flat: None, scope: vec![], total: 0 }
+        Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x), flat: None, scope: vec![], every: false, total: 0 }
     }
     /// The colours of a slide, as it names them.
     pub(crate) fn theme(&mut self, q: &mut Package, f: &mut Fonts, x: &Node, rels: Relationships) -> Theme {
@@ -1216,6 +1266,7 @@ impl Reader {
         m.layers = self.layers.clone();
         if edit {
             m.scope = std::mem::take(&mut self.scope);
+            m.every = std::mem::take(&mut self.every);
         }
         let mut page_idx = Page { width: self.width, height: self.height, ..Default::default() };
         page_idx.commands.push(Command::Rect { x: 0., y: 0., w: self.width, h: self.height, color: 0xFFFFFF });

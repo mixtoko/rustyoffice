@@ -808,7 +808,7 @@ fn list_level(k: usize, n: &Paragraph, v: Option<&Bullet>, ctx: &mut Ctx) -> Str
 }
 
 /// ODF format, prefix and suffix for a `buAutoNum`.
-fn numbering(t: &str) -> (&'static str, &'static str, &'static str) {
+pub(super) fn numbering(t: &str) -> (&'static str, &'static str, &'static str) {
     let f = if t.starts_with("alphaLc") {
         "a"
     } else if t.starts_with("alphaUc") {

@@ -217,7 +217,7 @@ pub(crate) fn simple_target(r: &ActionRequest) -> Option<(f32, f32)> {
 
 /// Areas that are not controls: the backdrops of dialogs and menus, the scroll bars.
 fn ignored(a: Action) -> bool {
-    matches!(a, Action::Bar(_) | Action::CloseMenu) || format!("{a:?}").contains("Nothing")
+    matches!(a, Action::Bar(_) | Action::CloseMenu | Action::MenuOff) || format!("{a:?}").contains("Nothing")
 }
 /// What a button is called: its tooltip, or what it does when it shows only a symbol.
 pub(super) fn tooltip(a: Action) -> &'static str {
@@ -562,8 +562,13 @@ impl App {
             if !keys.is_empty() {
                 n.set_keyboard_shortcut(crate::lang::shortcut(keys));
             }
-            n.add_action(Ax::Click);
             let id = b.id(("menu item", i, &c.text));
+            if c.off {
+                n.set_disabled();
+                children.push(b.add(id, n));
+                continue;
+            }
+            n.add_action(Ax::Click);
             // Its area: the first one not taken with its command.
             if let Some(k) = l.areas.iter().enumerate().position(|(k, &z)| !taken[k] && self.areas[z].1 == a) {
                 taken[k] = true;

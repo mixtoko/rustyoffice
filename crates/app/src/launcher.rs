@@ -202,6 +202,27 @@ impl Launcher {
         self.raw_label(o, &s, x, y, size, color, bold);
     }
 
+    /// A file name no wider than `w`: what does not fit is left out of the middle, since long names
+    /// often differ only at their end.
+    #[allow(clippy::too_many_arguments)]
+    fn clipped_name(&mut self, o: &mut Vec<Command>, s: &str, x: f32, y: f32, w: f32, size: f32, color: u32) {
+        let c = self.fonts.find("Carlito", false, false);
+        let f = self.fonts.shape_text(&c, s);
+        let room = w / size - 0.8;
+        if f.width * size <= w || room < 4. || s.chars().count() > 300 || s.chars().any(char::is_control) {
+            return self.clipped(o, s, x, y, w, size, color, false);
+        }
+        let (mut a, mut b) = (f.byte_at(room * 0.55).min(s.len()), f.byte_at(f.width - room * 0.45).min(s.len()));
+        while !s.is_char_boundary(a) {
+            a -= 1;
+        }
+        while !s.is_char_boundary(b) {
+            b += 1;
+        }
+        let s = format!("{}…{}", s[..a].trim_end(), s[b.max(a)..].trim_start());
+        self.clipped(o, &s, x, y, w, size, color, false);
+    }
+
     fn panel(&mut self, o: &mut Vec<Command>, ah: f32, t: &Theme) {
         o.push(Command::Rect { x: 0., y: 0., w: PANEL, h: ah, color: t.bar });
         o.push(Command::Rect { x: PANEL - 1., y: 0., w: 1., h: ah, color: t.line });
@@ -298,7 +319,7 @@ impl Launcher {
             let right_side = x0 + w - 24.;
             let name = r.path.file_name().map_or_else(|| r.path.display().to_string(), |n| n.to_string_lossy().into_owned());
             let stub = (right_side - wf - 16. - (x0 + 62.)).max(10.);
-            self.clipped(o, &name, x0 + 62., y + 18., stub, 15., if present { t.text } else { t.muted }, false);
+            self.clipped_name(o, &name, x0 + 62., y + 18., stub, 15., if present { t.text } else { t.muted });
             let place = if present { recent::folder(&r.path) } else { trf!("No está · {}", recent::folder(&r.path)) };
             self.clipped(o, &place, x0 + 62., y + 36., stub, 12.5, t.muted, false);
             if over || self.selected == Some(i) {
@@ -628,6 +649,22 @@ mod tests {
         (0..n).map(|i| Recent { path: d.join(format!("oficina-lanzador-no-existe-{i}.{}", exts[i % 5])), when_text: 1_800_000_000 - i as u64 * 50_000 }).collect()
     }
 
+    #[test]
+    fn long_names_keep_their_end() {
+        let (mut l, _rx) = launcher(vec![]);
+        let mut o = vec![];
+        let mut cut = |s: &str| {
+            l.clipped_name(&mut o, s, 0., 0., 260., 15., 0);
+            let Some(Command::Text { shape, .. }) = o.pop() else { panic!() };
+            (shape.text.to_string(), shape.width * 15. <= 260.)
+        };
+        let base = "Report of the works of the second quarter for the board";
+        let ((a, fits), (b, _)) = (cut(&format!("{base} v1.docx")), cut(&format!("{base} v2.docx")));
+        assert!(fits && a.starts_with("Report of") && a.contains('…') && a.ends_with("v1.docx") && b.ends_with("v2.docx"), "{a} {b}");
+        assert_eq!(cut("short.docx").0, "short.docx");
+        cut(&"é漢".repeat(60));
+        cut(&"שלום עולם ".repeat(12));
+    }
     #[test]
     fn new_and_open() {
         let (mut l, _rx) = launcher(vec![]);
