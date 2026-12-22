@@ -658,6 +658,7 @@ fn updates_with_two_readings_are_changes() {
     let at = b.len();
     assert!(is_changed(go(&format!("5 1\n{at:010} 00000 n \n"), &plain_trailer)));
     assert!(is_changed(go("5 1\n0000000000 00000 f \n", &plain_trailer)));
+    assert!(is_changed(go("6 0\n", &plain_trailer)));
     // Fewer objects than there were, or an object out of the size.
     assert!(is_changed(go("", &|s, p| plain_trailer(s - 1, p))));
     assert!(is_changed(after(&by_hand(&b, &[(50, 0, 0, "<<>>".into())], "", &|_, p| plain_trailer(50, p)), b.len())));

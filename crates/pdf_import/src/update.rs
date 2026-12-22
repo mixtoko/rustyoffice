@@ -227,7 +227,7 @@ fn table(f: &File, off: usize, budget: &Budget) -> Result<(Section, Dict), Why> 
         match l.token() {
             Some(Tok::Keyword(k)) if k == b"trailer" => break,
             Some(Tok::Obj(Obj::Int(first))) if (0..=u32::MAX as i64).contains(&first) => {
-                let Some(Tok::Obj(Obj::Int(n))) = l.token() else { return no(BAD) };
+                let Some(Tok::Obj(Obj::Int(n @ 1..))) = l.token() else { return no(BAD) };
                 l.skip_white();
                 let Some(rows) = usize::try_from(n).ok().and_then(|n| n.checked_mul(20)).and_then(|n| b.get(l.pos..l.pos.checked_add(n)?)) else { return no(BAD) };
                 budget.spend(rows.len() / 20)?;
