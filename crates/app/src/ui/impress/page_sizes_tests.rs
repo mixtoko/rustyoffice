@@ -54,6 +54,20 @@ fn the_dialog_changes_this_page_or_all() {
 }
 
 #[test]
+fn letters_choose_in_a_list() {
+    let mut b = drawing();
+    b.app.make(Action::Impress(Op::Drawing(OpD::Tool(DrawCmd::PageDialog))));
+    b.paint();
+    b.app.dialog.as_mut().unwrap().focus = SIZE;
+    for c in ["A", "3"] {
+        b.app.key(Key::Char(c.to_lowercase().chars().next().unwrap()), Mods::default(), Some(c));
+        b.paint();
+    }
+    b.key(Key::Enter, false);
+    assert_eq!(widths(&mut b), [1191, 842, 842]);
+}
+
+#[test]
 fn thumbnails_are_alike_in_height_and_exports_are_not() {
     let mut b = drawing();
     let e = b.app.slides().unwrap().editor.as_mut().unwrap();

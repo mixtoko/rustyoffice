@@ -276,6 +276,8 @@ pub(super) struct Dialog {
     pub returns: Option<Box<dyn std::any::Any>>,
     /// Only there for the one on top: if this one is cancelled, that one closes too.
     pub only_on_top: bool,
+    /// What is being typed to find an option of a list, and since when.
+    typed: Option<(String, std::time::Instant)>,
 }
 
 const HEIGHT: f32 = 28.;
@@ -299,7 +301,7 @@ impl Dialog {
     }
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
-        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false };
+        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: None };
         if let Some(c) = d.fields.get_mut(&focus) {
             c.all();
         }
@@ -320,6 +322,23 @@ impl Dialog {
         self.fields.get(&id).map_or("", |c| c.text.as_str())
     }
     /// Typing on the tabs of a page that has cells goes to the cells.
+    /// The option of the list with the keyboard that begins with what is typed: letters in a row
+    /// spell it, and the same one again goes to the next option that has it.
+    fn option_typed(&mut self, c: &str) -> Option<Act> {
+        const PAUSE: std::time::Duration = std::time::Duration::from_millis(1200);
+        let (options, now) = self.what.rows(self).into_iter().flatten().find_map(|f| f.inner().into_iter().find_map(|x| match x {
+            Control::Dropdown { id, options, selected, .. } | Control::List { id, options, selected, .. } if *id == self.focus => Some((options.clone(), *selected)),
+            _ => None,
+        }))?;
+        let mut s = self.typed.take().filter(|t| t.1.elapsed() < PAUSE).map(|t| t.0).unwrap_or_default();
+        s += &c.to_lowercase();
+        let n = options.len();
+        let find = |s: &str, from: usize| (0..n).map(|k| (from + k) % n).find(|k| crate::lang::tr(&options[*k]).trim_start_matches(['✓', ' ']).to_lowercase().starts_with(s));
+        let first: String = s.chars().take(1).collect();
+        let k = find(&s, now + (s.chars().count() == 1) as usize).or_else(|| s.chars().all(|c| first.starts_with(c)).then(|| find(&first, now + 1)).flatten());
+        self.typed = Some((s, std::time::Instant::now()));
+        k.map(|k| Act::Choose(self.focus, k as u16))
+    }
     fn to_grid(&mut self) -> bool {
         let Some(id) = self.order.iter().find(|x| x.1 == Kind::Grid).map(|x| x.0) else { return false };
         self.focus = id;
@@ -583,6 +602,7 @@ impl App {
             Key::Up | Key::Down if matches!(kind, Some(Kind::Options | Kind::List)) => choose(if k == Key::Up { -1 } else { 1 }),
             Key::Left | Key::Right if kind == Some(Kind::Tabs) => choose(if k == Key::Left { -1 } else { 1 }),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
+            Key::Char(_) if matches!(kind, Some(Kind::Options | Kind::List)) && !m.ctrl && !m.alt => text.and_then(|t| d.option_typed(t)),
             Key::Char(_) if kind == Some(Kind::Tabs) && d.to_grid() => {
                 d.fields.entry(d.focus).or_default().key(k, m, text);
                 None

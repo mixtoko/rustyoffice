@@ -68,6 +68,10 @@ pub(super) fn empty_cell(a: &mut Tree, tc: &Elem) -> Elem {
     }
     c
 }
+/// How many placeholders of its kind a layout has before `k`.
+fn order_among(marks: &[(String, Option<String>)], k: usize) -> usize {
+    marks[..k].iter().filter(|m| family(&m.0) == family(&marks[k].0)).count()
+}
 pub(super) fn table_mut(f: &mut Elem) -> Option<&mut Elem> {
     f.child_mut("graphic")?.child_mut("graphicData")?.child_mut("tbl")
 }
@@ -111,6 +115,7 @@ impl Editor {
         let lang = crate::text_language();
         let d = self.layouts.get(k).cloned().ok_or("no existe ese diseño")?;
         let part = self.state.slides.get(i).ok_or("no existe esa diapositiva")?.part.clone();
+        let before = self.layout_of(i).and_then(|k| self.layouts.get(k)).map_or(vec![], |l| l.bookmarks.clone());
         self.make(None, |e| {
             let x = e.touch(i)?;
             let dir = dir_of(&part);
@@ -142,12 +147,22 @@ impl Editor {
             let mut used = vec![];
             let mut changes = vec![];
             let mut new_ones = vec![];
-            for (tp, idx) in &d.bookmarks {
-                let para = has.iter().find(|m| !used.contains(&m.0) && m.2.is_some() && m.2 == *idx && family(&m.1) == family(tp)).or_else(|| has.iter().find(|m| !used.contains(&m.0) && family(&m.1) == family(tp)));
-                match para {
+            // Each goes to the place with its number, or to the one with its order: the text of the
+            // right column stays at the right, though a picture took the place of the left one.
+            let mut taken: Vec<Option<u32>> = d.bookmarks.iter().map(|(tp, idx)| Some(has.iter().find(|m| m.2.is_some() && m.2 == *idx && family(&m.1) == family(tp))?.0)).collect();
+            for by_order in [true, false] {
+                for (k, (tp, _)) in d.bookmarks.iter().enumerate().filter(|_| !before.is_empty() || !by_order) {
+                    if taken[k].is_none() {
+                        let own = order_among(&d.bookmarks, k);
+                        taken[k] = has.iter().find(|m| !taken.contains(&Some(m.0)) && family(&m.1) == family(tp) && (!by_order || before.iter().position(|b| b.1 == m.2 && family(&b.0) == family(&m.1)).map(|b| order_among(&before, b)) == Some(own))).map(|m| m.0);
+                    }
+                }
+            }
+            for ((tp, idx), m) in d.bookmarks.iter().zip(taken) {
+                match m {
                     Some(m) => {
-                        used.push(m.0);
-                        changes.push((m.0, tp.clone(), idx.clone()));
+                        used.push(m);
+                        changes.push((m, tp.clone(), idx.clone()));
                     }
                     None if complete => new_ones.push((tp.clone(), idx.clone())),
                     None => {}
@@ -319,6 +334,26 @@ mod tests {
         assert_eq!(matches("Año AÑO año", "año", false), vec![(0, 4), (5, 9), (10, 14)]);
         assert_eq!(matches("Año AÑO año", "año", true), vec![(10, 14)]);
         assert!(matches("abc", "", false).is_empty());
+    }
+
+    #[test]
+    fn the_right_column_stays_at_the_right() {
+        let mut e = Editor::blank();
+        let two = e.layouts.iter().position(|l| l.bookmarks.iter().filter(|b| b.0 == "obj").count() == 2).unwrap();
+        e.change_layout(0, two).unwrap();
+        let mut f = Fonts::default();
+        let v = e.draw(0, &mut f).unwrap().1;
+        let mut columns: Vec<_> = v.iter().filter(|x| x.placeholder.as_deref() == Some("obj")).map(|x| (x.id, x.bbox)).collect();
+        columns.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
+        let [left, right] = columns[..] else { panic!("{columns:?}") };
+        // A picture took the place of the left one, and the presentation gets a design.
+        e.delete_shapes(0, &[left.0]).unwrap();
+        e.apply_design(&mut Editor::from_package(crate::designs::designed(2, "Calibri")).unwrap(), None).unwrap();
+        assert!(bbox(&mut e, 0, right.0)[0] > e.sizes().0 * 0.4, "{:?}", bbox(&mut e, 0, right.0));
+        // The missing one comes back at its place.
+        let k = e.layout_of(0).unwrap();
+        e.change_layout(0, k).unwrap();
+        assert!(bbox(&mut e, 0, right.0)[0] > e.sizes().0 * 0.4);
     }
 
     #[test]

@@ -452,6 +452,10 @@ impl App {
         if !(self.wants_pdf || crate::encrypted::is_plain_format(path)) {
             return None;
         }
+        // A PDF that was given its own password in the export options is not a plain one.
+        if self.imp.pending.as_ref().is_some_and(|(tab, t)| *tab == id && t.op.lock.as_ref().is_some_and(|k| k.asks())) {
+            return None;
+        }
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         self.password.plain = Some((id, path.to_path_buf(), std::mem::take(&mut self.wants_pdf)));
         self.prompt = Some(Question {
@@ -899,6 +903,16 @@ mod tests {
         b.app.handle_event(Event::Save(id, Some(txt.clone())));
         b.app.reply(Action::Password(Op::SavePlain));
         assert_eq!(std::fs::read_to_string(&txt).unwrap().trim(), "Hola");
+        // A PDF with a password of its own is not a plain copy; one that only limits what may be done, is.
+        for (open, owner, asks) in [("clave", "", false), ("", "clave", true)] {
+            let key = |s: &str| (!s.is_empty()).then(|| encryption::Password::take(&mut s.to_string()));
+            let keys = pdf::lock::Keys::new(key(open).as_ref(), key(owner).as_ref(), pdf::lock::Permissions::ALL).unwrap();
+            let mut t = b.app.basic_job(super::super::paper::Target::File(d.join("carta.pdf"))).unwrap();
+            t.op.lock = Some(std::sync::Arc::new(keys));
+            b.app.imp.pending = Some((id, t));
+            assert_eq!(b.app.password_plain_copy(id, &d.join("carta.pdf")).is_some(), asks);
+        }
+        (b.app.imp.pending, b.app.prompt) = (None, None);
         // The document itself is still the protected one.
         assert_eq!(b.app.tabs[0].path, p);
         assert!(b.app.tabs[0].password.is_some());
