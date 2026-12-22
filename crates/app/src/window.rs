@@ -177,7 +177,7 @@ pub trait Screen {
         crate::ui::menubar::basic(Component::from_id(self.id()).unwrap_or_default())
     }
     fn menubar_stamp(&self) -> crate::ui::menubar::Stamp {
-        (crate::lang::lang() as u8, false, 0)
+        (crate::lang::lang() as u8, false, 0, 0)
     }
     fn menubar_order(&mut self, o: crate::ui::menubar::Order) -> Option<WindowCommand> where Self: Sized {
         crate::ui::menubar::basic_order(self, o)
