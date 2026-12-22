@@ -339,7 +339,7 @@ impl Editor {
         }
         let mut xml = xml.ok_or_else(bad)?;
         // They cannot be in a file: others would not open it.
-        xml.retain(|c| c >= ' ' || matches!(c, '\t' | '\n' | '\r'));
+        xml.retain(|c| c >= ' ' && !matches!(c, '\u{fffe}' | '\u{ffff}') || matches!(c, '\t' | '\n' | '\r'));
         // The prefixes here may not be the ones there.
         let root = &self.xml(i)?.0.root;
         let here = [root.prefix().to_string(), root.namespace(A).unwrap_or_else(|| "a".into()), root.namespace(RNS).unwrap_or_else(|| "r".into())];

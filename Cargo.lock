@@ -1224,6 +1224,7 @@ dependencies = [
  "render",
  "signatures",
  "spreadsheet",
+ "testdir",
  "zip",
 ]
 

@@ -154,7 +154,9 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     let content = content(p, &mut com, &media, &sizes, drawing);
     let styles = styles(p, &mut com, &media, &sizes, drawing);
     w.start_file("content.xml", op).map_err(bad)?;
-    w.write_all(content.as_bytes()).map_err(|e| e.to_string())?;
+    for s in content {
+        w.write_all(s.as_bytes()).map_err(|e| e.to_string())?;
+    }
     w.start_file("styles.xml", op).map_err(bad)?;
     w.write_all(styles.as_bytes()).map_err(|e| e.to_string())?;
     let mut meta = format!("{HEADER}<office:document-meta {NS}><office:meta><meta:generator>RustyOffice</meta:generator>");
@@ -200,7 +202,8 @@ fn every(p: &Pres) -> impl Iterator<Item = &Shape> {
     o.into_iter()
 }
 
-fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> String {
+/// In three pieces: the one in the middle, the pages, may be very long to put it together again.
+fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> [String; 3] {
     let mut ctx = Ctx { p, auto: Auto::default(), com, media, sizes, master: 0, master_name: "Patron1".into(), in_master: false, drawing, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
     let mut body = String::new();
     let mut footers = String::new();
@@ -336,11 +339,17 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         body += "</presentation:notes></draw:page>";
     }
     let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, true);
-    format!(
-        "{HEADER}<office:document-content {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body>{}</office:body></office:document-content>",
-        ctx.auto.xml(),
-        if drawing { format!("<office:drawing>{body}</office:drawing>") } else { format!("<office:presentation{}>{footers}{body}{}</office:presentation>", p.first.map_or(String::new(), |n| format!(" ro:first-number=\"{n}\"")), super::show::to_odp(&p.show, &|k| p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1))))) }
-    )
+    let (open, close) = if drawing {
+        ("<office:drawing>".to_string(), "</office:drawing>".to_string())
+    } else {
+        let show = super::show::to_odp(&p.show, &|k| p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1))));
+        (format!("<office:presentation{}>{footers}", p.first.map_or(String::new(), |n| format!(" ro:first-number=\"{n}\""))), format!("{show}</office:presentation>"))
+    };
+    let before = format!(
+        "{HEADER}<office:document-content {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body>{open}",
+        ctx.auto.xml()
+    );
+    [before, body, close + "</office:body></office:document-content>"]
 }
 
 /// Ids of the shapes of a page that some connector names and that are on the page.

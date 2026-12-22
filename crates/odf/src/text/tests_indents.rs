@@ -208,3 +208,10 @@ fn numbers_of_the_styles_are_seen_in_odt() {
     assert_eq!(["one", "two", "three", "four", "five", "uno"].map(depth), [1, 2, 2, 0, 0, 1], "{c}");
     assert!(c.contains("text:continue-list="), "{c}");
 }
+/// A damaged file with a style twice: only one goes, and other programs open what is saved.
+#[test]
+fn a_style_that_is_twice_is_written_once() {
+    let s = "<w:style w:type=\"paragraph\" w:styleId=\"Uno\"><w:name w:val=\"Uno\"/></w:style>";
+    let b = from_docx(&docx("", &s.repeat(2), "<w:pStyle w:val=\"Uno\"/>")).unwrap().bytes;
+    testdir::package::check("a style twice", &b);
+}
