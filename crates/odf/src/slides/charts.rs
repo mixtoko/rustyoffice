@@ -41,9 +41,15 @@ pub(super) fn from_frame(e: &El, z: &mut Zip, budget: &mut Budget) -> Option<Cha
     chart::to_ooxml(&doc, Data::Own).map(|p| ChartPart { xml: p.xml, book: p.book })
 }
 
+const NO_FILL: &str = r#"<c:spPr xmlns:c="c" xmlns:a="a"><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>"#;
+
 /// The object for ODF of the chart part `path`, drawn at that size in EMU.
 pub(super) fn from_part(z: &mut Zip, path: &str, theme: &Theme, budget: &mut Budget, size: (i64, i64)) -> Option<ChartPart> {
-    let n: Node = budget.read(&z.read(path)?)?;
+    let mut n: Node = budget.read(&z.read(path)?)?;
+    if n.child("spPr").is_none() {
+        // On a slide, one that says nothing lets see what is behind; in a sheet it is white.
+        n.children.extend(Node::read(NO_FILL.as_bytes()).ok());
+    }
     let o = chart::from_ooxml(&n, theme, Data::Own, (size.0 as f64 / 12_700., size.1 as f64 / 12_700.))?;
     Some(ChartPart { xml: o.xml, book: None })
 }

@@ -696,6 +696,8 @@ impl App {
             _ => None,
         };
         if let Some(j) = go_to {
+            // Several that were picked are not any more, as in the sorter: deleting would take them all.
+            v.extra.picked.clear();
             if let Err(e) = v.go_to(j) {
                 self.notify(e);
             }

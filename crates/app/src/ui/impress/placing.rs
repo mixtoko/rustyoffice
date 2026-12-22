@@ -34,6 +34,17 @@ pub(in crate::ui) fn centred([_, _, w, h]: [f32; 4], (x, y): (f32, f32), (pw, ph
     [within(x, w, pw), within(y, h, ph), w, h]
 }
 
+/// The box under a title at the top of the page that it would cover, smaller if it has to be.
+fn below([x, y, w, h]: [f32; 4], [tx, ty, tw, th]: [f32; 4], (_, ph): (f32, f32)) -> Option<[f32; 4]> {
+    let (top, bottom) = (ty + th, ph * 0.95);
+    let covers = x < tx + tw && tx < x + w && y < top && ty < y + h;
+    if !covers || top > ph * 0.45 {
+        return None;
+    }
+    let k = ((bottom - top) / h).min(1.);
+    Some([x + w * (1. - k) / 2., top + (bottom - top - h * k) / 2., w * k, h * k])
+}
+
 impl SlidesView {
     /// The empty placeholder that takes an object: the one selected or the first one; dropped on
     /// a point, only what is there.
@@ -66,9 +77,17 @@ impl SlidesView {
         let id = e.group(|e| {
             let id = put(e, i, f)?;
             let Some((old, [x, y, w, h])) = place else {
-                if let Some(at) = at {
-                    let c = e.draw(i, f)?.1.iter().find(|s| s.id == id).map(|s| s.bbox).ok_or("no se puede editar")?;
-                    e.set_boxes(i, &[(id, centred(c, at, page))])?;
+                if at.is_none() && matches!(fit, Fit::Natural(..)) {
+                    return Ok(id);
+                }
+                let shapes = e.draw(i, f)?.1;
+                let c = shapes.iter().find(|s| s.id == id).map(|s| s.bbox).ok_or("no se puede editar")?;
+                let to = match at {
+                    Some(at) => Some(centred(c, at, page)),
+                    None => shapes.iter().find(|s| s.placeholder.as_deref() == Some("title")).and_then(|t| below(c, t.bbox, page)),
+                };
+                if let Some(c) = to {
+                    e.set_boxes(i, &[(id, c)])?;
                 }
                 return Ok(id);
             };
@@ -204,6 +223,30 @@ mod tests {
         key(&mut b, Key::Char('z'), true, false);
         assert_eq!(v(&mut b).shapes()[1].bbox, place);
         assert_eq!(v(&mut b).shapes().len(), 2);
+    }
+    #[test]
+    fn a_chart_does_not_cover_the_title() {
+        let mut b = deck();
+        // The first layout with a title and nothing else.
+        let count = v(&mut b).editor.as_ref().unwrap().layouts().len();
+        let only_title = (0..count).any(|k| {
+            b.app.impress_op(Op::New(k as u8));
+            b.paint();
+            v(&mut b).shapes().iter().map(|f| f.placeholder.as_deref()).eq([Some("title")])
+        });
+        assert!(only_title);
+        let title = v(&mut b).shapes()[0].bbox;
+        b.app.make(Action::Dialog(super::super::super::dialog::Act::Open(super::super::super::dialog::Open::NewChart)));
+        b.paint();
+        key(&mut b, Key::Enter, false, false);
+        assert!(b.app.dialog.is_none());
+        let c = v(&mut b).shapes().last().unwrap().bbox;
+        let page = v(&mut b).sizes();
+        assert!(c[1] >= title[1] + title[3] - 0.1 && c[1] + c[3] <= page.1 && c[3] > page.1 * 0.4, "{c:?} {title:?}");
+        // And it goes to ODP with nothing behind, as it is seen.
+        let odp = odf::slides::from_pptx(&b.app.tabs[0].bytes().unwrap()).unwrap();
+        let object = String::from_utf8(ooxml::Package::from_bytes(odp.bytes).unwrap().part("Chart 1/content.xml").unwrap()).unwrap();
+        assert!(object.contains(r#"<style:style style:name="ch1" style:family="chart"><style:graphic-properties draw:fill="none" draw:stroke="none"/>"#), "{object}");
     }
     #[test]
     fn the_lists_of_fonts_sizes_and_colours_open() {

@@ -402,5 +402,11 @@ mod tests {
         click(&mut b, center(2), ctrl);
         b.app.make(Action::Impress(Op::DeleteSlide));
         assert_eq!(b.app.slides().unwrap().num(), 5);
+        // After going to another one with the keys, only that one is.
+        b.app.make(Action::Impress(Op::Mode(0)));
+        b.app.slides().unwrap().extra.picked = vec![0, 1];
+        b.app.slides().unwrap().go_to(0).unwrap();
+        b.key(Key::PageDown, false);
+        assert_eq!(b.app.slides().unwrap().picked(), [1]);
     }
 }

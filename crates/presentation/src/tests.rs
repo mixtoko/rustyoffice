@@ -54,6 +54,14 @@ fn inherits_position_font_and_color() {
     assert!(g.commands.iter().any(|o| matches!(o, Command::Rect { w, color: 0, .. } if *w == 1.)), "la forma suelta del patrón sí sale");
 }
 #[test]
+fn text_ends_or_is_centred_at_its_tab_stop() {
+    let t = "<a:p><a:pPr><a:tabLst><a:tab pos='1270000' algn='ctr'/><a:tab pos='2286000' algn='r'/></a:tabLst></a:pPr><a:r><a:t>a\tcoffee\t1.50</a:t></a:r></a:p>";
+    let p = make(&shape("", &xf(""), t), "");
+    let v: Vec<_> = p.pages[0].commands.iter().filter_map(|o| if let Command::Text { x, size, shape, .. } = o { Some((*x, x + shape.width * size)) } else { None }).collect();
+    let [a, word, price] = v[..] else { panic!("{v:?}") };
+    assert!(((word.0 + word.1) / 2. - a.0 - 100.).abs() < 0.5 && (price.1 - a.0 - 180.).abs() < 0.5, "{v:?}");
+}
+#[test]
 fn rotations_and_groups() {
     let t = "<a:p><a:r><a:t>Giro</a:t></a:r></a:p>";
     let p = make(&shape("", &xf("rot='5400000'"), t), "");

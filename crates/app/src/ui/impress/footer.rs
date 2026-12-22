@@ -15,6 +15,9 @@ pub(super) const THIS_ONE: u8 = 17;
 /// The first button that puts a field in the text.
 pub(super) const INSERT: u8 = 20;
 
+/// Slides read to learn how the others are.
+const LOOKED_AT: usize = 40;
+
 struct FooterDialog {
     date: bool,
     auto: bool,
@@ -33,15 +36,25 @@ impl App {
             names::tell(p);
         }
         let Some(v) = self.slides() else { return };
-        let i = v.current;
+        let (i, last) = (v.current, v.num().min(LOOKED_AT));
         let Some(e) = v.editor.as_mut() else { return };
-        let p = e.footer(i);
-        let title_slide = e.is_title_slide(i);
+        let mut p = e.footer(i);
+        let mut skip_title_slide = !e.is_title_slide(i);
+        // The title slide usually has none, because the others were asked to have it: those say
+        // what there is, or accepting would take it away from all of them.
+        let others = (0..last).filter(|k| *k != i);
+        if skip_title_slide {
+            skip_title_slide = !others.clone().any(|k| e.is_title_slide(k) && e.footer(k) != Footer::default());
+        } else if p == Footer::default() {
+            if let Some(f) = others.map(|k| e.footer(k)).find(|f| *f != Footer::default()) {
+                (p, skip_title_slide) = (f, true);
+            }
+        }
         let fixed_layout = match &p.date {
             Some(FooterDate::Fixed(s)) => s.clone(),
             _ => today_date(),
         };
-        let d = FooterDialog { date: p.date.is_some(), auto: !matches!(p.date, Some(FooterDate::Fixed(_))), number: p.number, footer: p.text.is_some(), skip_title_slide: !title_slide };
+        let d = FooterDialog { date: p.date.is_some(), auto: !matches!(p.date, Some(FooterDate::Fixed(_))), number: p.number, footer: p.text.is_some(), skip_title_slide };
         self.open_dialog(Box::new(d), vec![(FIXED, fixed_layout), (TEXT, names::shown(&p.text.unwrap_or_default()))], DATE);
     }
 }
