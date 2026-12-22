@@ -18,6 +18,10 @@ pub struct Shadow {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Look {
     pub shadow: Option<Shadow>,
+    /// Light around it: its colour and how far it gets.
+    pub glow: Option<(Color, Emu)>,
+    /// How wide its faded edge is.
+    pub soft: Option<Emu>,
     /// Brightness, colours and transparency of a picture.
     pub seen: ooxml::picture::Look,
     /// The outline of a picture that is not a rectangle, and its adjustments.
@@ -43,6 +47,11 @@ pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
     let mut o = Look::default();
     let pr = s.child("spPr");
     o.shadow = pr.and_then(|p| shadow_of(p, theme));
+    if let Some(e) = pr.and_then(|p| p.child("effectLst")) {
+        let radius = |n: &Node| n.num::<f64>("rad").filter(|v| *v >= 1.).map(|v| v.min(MAX_SIZE) as Emu);
+        o.glow = e.child("glow").and_then(|g| Some((theme.color_alpha(g, None).map(|(rgb, alpha)| Color { rgb, alpha: alpha as f32 })?, radius(g)?)));
+        o.soft = e.child("softEdge").and_then(radius);
+    }
     let locks = nv.children.iter().filter(|c| matches!(&*c.name, "cNvSpPr" | "cNvPicPr")).flat_map(|c| &c.children).any(|l| matches!(l.attr("noChangeAspect"), Some("1" | "true")));
     if locks != picture {
         o.ratio = Some(locks);
@@ -56,12 +65,31 @@ pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
     }
     o
 }
-/// `a:effectLst` with the shadow, or nothing.
+/// Whether a shape has an effect there is not in ODF, or that is not read.
+pub fn loses(s: &Node) -> bool {
+    let Some(pr) = s.child("spPr") else { return false };
+    let shadow = pr.path(&["effectLst", "outerShdw"]).is_some_and(|d| ["sx", "sy"].iter().any(|k| d.num::<i64>(k).is_some_and(|v| v != 100_000)));
+    let effects = pr.child("effectLst").is_some_and(|e| ["innerShdw", "reflection", "prstShdw", "fillOverlay", "blur"].iter().any(|k| e.child(k).is_some()));
+    let solid = pr.child("sp3d").is_some_and(|e| ["bevelT", "bevelB"].iter().any(|k| e.child(k).is_some()) || e.num::<i64>("extrusionH").is_some_and(|v| v > 0));
+    let two = s.path(&["blipFill", "blip"]).is_some_and(|b| b.child("duotone").is_some());
+    shadow || effects || solid || two || pr.child("effectDag").is_some()
+}
+/// `a:effectLst` with the glow, the shadow and the soft edge, or nothing.
 pub fn pptx_effects(l: &Look) -> String {
-    let Some(s) = &l.shadow else { return String::new() };
-    let (x, y) = (s.dx as f64, s.dy as f64);
-    let dir = ((y.atan2(x).to_degrees() + 360.) % 360. * 60_000.).round() as i64 % 21_600_000;
-    format!("<a:effectLst><a:outerShdw blurRad=\"{}\" dist=\"{}\" dir=\"{dir}\" algn=\"ctr\" rotWithShape=\"0\"><a:srgbClr val=\"{:06X}\"><a:alpha val=\"{}\"/></a:srgbClr></a:outerShdw></a:effectLst>", s.blur, x.hypot(y).round() as i64, s.color.rgb & 0xFF_FFFF, (s.color.alpha * 100_000.).round() as i64)
+    let color = |c: &Color| format!("<a:srgbClr val=\"{:06X}\"><a:alpha val=\"{}\"/></a:srgbClr>", c.rgb & 0xFF_FFFF, (c.alpha * 100_000.).round() as i64);
+    let mut o = String::new();
+    if let Some((c, r)) = &l.glow {
+        let _ = write!(o, "<a:glow rad=\"{r}\">{}</a:glow>", color(c));
+    }
+    if let Some(s) = &l.shadow {
+        let (x, y) = (s.dx as f64, s.dy as f64);
+        let dir = ((y.atan2(x).to_degrees() + 360.) % 360. * 60_000.).round() as i64 % 21_600_000;
+        let _ = write!(o, "<a:outerShdw blurRad=\"{}\" dist=\"{}\" dir=\"{dir}\" algn=\"ctr\" rotWithShape=\"0\">{}</a:outerShdw>", s.blur, x.hypot(y).round() as i64, color(&s.color));
+    }
+    if let Some(r) = &l.soft {
+        let _ = write!(o, "<a:softEdge rad=\"{r}\"/>");
+    }
+    if o.is_empty() { o } else { format!("<a:effectLst>{o}</a:effectLst>") }
 }
 /// `a:prstGeom` of a picture.
 pub fn pptx_outline(l: &Look) -> String {
@@ -81,6 +109,12 @@ pub fn odf_style(l: &Look, picture: bool) -> String {
         if s.blur > 0 {
             let _ = write!(o, " loext:shadow-blur=\"{}\"", cm(s.blur));
         }
+    }
+    if let Some((c, r)) = &l.glow {
+        let _ = write!(o, " loext:glow-radius=\"{}\" loext:glow-color=\"#{:06x}\" loext:glow-transparency=\"{}%\"", cm(*r), c.rgb & 0xFF_FFFF, ((1. - c.alpha) * 100.).round());
+    }
+    if let Some(r) = &l.soft {
+        let _ = write!(o, " loext:softedge-radius=\"{}\"", cm(*r));
     }
     if picture {
         o.push_str(&l.seen.odf());
@@ -108,6 +142,8 @@ pub fn from_odf<'a>(e: &El, prop: impl Fn(&str) -> Option<&'a str>) -> Look {
         let rgb = prop("draw:shadow-color").and_then(super::read_odp::color).unwrap_or(0x80_8080);
         o.shadow = Some(Shadow { color: Color { rgb, alpha: percent("draw:shadow-opacity").unwrap_or(1.) }, dx: length("draw:shadow-offset-x"), dy: length("draw:shadow-offset-y"), blur: length("loext:shadow-blur").max(0) });
     }
+    o.glow = Some(length("loext:glow-radius")).filter(|r| *r > 0).map(|r| (Color { rgb: prop("loext:glow-color").and_then(super::read_odp::color).unwrap_or(0), alpha: 1. - percent("loext:glow-transparency").unwrap_or(0.) }, r));
+    o.soft = Some(length("loext:softedge-radius")).filter(|r| *r > 0);
     o.seen = ooxml::picture::Look::from_odf(&prop);
     o.ratio = e.attr("ro:keep-ratio").map(|v| v == "true");
     o.outline = e.attr("ro:outline").and_then(|s| {
