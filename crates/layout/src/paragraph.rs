@@ -607,10 +607,10 @@ impl Engine<'_> {
             let c = self.face_of(&p.end);
             self.f.shape_text(&c, "")
         };
-        // Place and width of each atom, in logical order from the start of the line.
-        let (mut xs, mut ws) = (Vec::with_capacity(at.len()), Vec::with_capacity(at.len()));
-        for (k, (a, x)) in at.iter().zip(&pos).enumerate() {
-            let x = x + shift + a.offset;
+        // Place and width of each atom, asked in logical order, from the start of the line.
+        let mut place = |k: usize| {
+            let a = &at[k];
+            let x = pos[k] + shift + a.offset;
             let mut w = a.width;
             if matches!(a.kind, Kind::Tab) {
                 w = pos.get(k + 1).map_or(0., |s| s - pos[k]);
@@ -625,19 +625,21 @@ impl Engine<'_> {
             if k >= useful && matches!(a.kind, Kind::Space(_)) {
                 w = w.min((right - x).max(0.));
             }
-            xs.push(x);
-            ws.push(w);
-        }
-        if crate::bidi_line::needed(pr.rtl, at) {
+            (x, w)
+        };
+        // Only a line with right-to-left text needs them all before drawing.
+        let visual = crate::bidi_line::needed(pr.rtl, at).then(|| {
+            let (mut xs, ws): (Vec<f32>, Vec<f32>) = (0..at.len()).map(&mut place).unzip();
             crate::bidi_line::reorder(at, &mut xs, &ws, useful, pr.rtl as u8);
             if pr.rtl {
                 for (x, w) in xs.iter_mut().zip(&ws) {
                     *x = col_width - *x - w;
                 }
             }
-        }
+            (xs, ws)
+        });
         for (k, a) in at.iter().enumerate() {
-            let (x, w) = (xs[k], ws[k]);
+            let (x, w) = visual.as_ref().map_or_else(|| place(k), |v| (v.0[k], v.1[k]));
             l.notes.extend(a.note);
             if let Some(c) = a.prop.background.filter(|_| w > 0. && k < useful.max(1)) {
                 l.d.cmds.push(Command::Rect { x, y: base - asc, w, h: asc + desc, color: c });
