@@ -1397,6 +1397,8 @@ impl Editor {
             return Ok((b, t));
         }
         self.dump(l)?;
+        // If the list cannot be put right, the file is as good as it was.
+        let _ = ooxml::untyped::say_types(&mut self.package);
         let b = Arc::new(self.package.write().map_err(err)?);
         // It is read again in full before touching the user's file.
         let check = || -> R<()> {
