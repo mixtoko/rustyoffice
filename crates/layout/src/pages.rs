@@ -499,6 +499,9 @@ impl<'a> Engine<'a> {
                     r.put(q, c[0], c[1]);
                 }
             }
+            Drawing::Art(a) if a.warp.is_some() && render::fontwork::is_warp(a.warp.as_ref().map_or("", |x| x.preset.as_str())) => {
+                r.cmds = crate::art::fontwork(a, w, h, self.f).unwrap_or_default();
+            }
             Drawing::Art(a) => {
                 let (under, over) = crate::art::draw(a, w, h);
                 r.cmds = under;

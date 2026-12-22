@@ -7,6 +7,7 @@ pub mod curve;
 pub mod edit;
 mod text_edit;
 mod hatch;
+pub mod fontwork;
 mod layers;
 mod measure;
 mod link;
@@ -78,6 +79,8 @@ pub struct ShapeView {
     pub look: Look,
     /// Its own glue points, from 0 to 1 of its box without flips.
     pub glue: Vec<(f32, f32)>,
+    /// Its text is bent (fontwork): preset and adjust values.
+    pub fontwork: Option<fontwork::Warp>,
 }
 impl ShapeView {
     /// How much its text is turned, about the centre of its box.
@@ -330,12 +333,14 @@ pub(crate) struct Engine<'a> {
     pub edit: bool,
     /// When typing: only that shape of the slide.
     only: Option<u32>,
+    /// Fontwork whose text is being edited: drawn flat.
+    flat: Option<u32>,
     layers: LayerState,
 }
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), edit, only: None, layers: LayerState::default() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), edit, only: None, flat: None, layers: LayerState::default() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts) = (self.parts, self.images, self.charts);
@@ -618,7 +623,7 @@ impl Slide<'_, '_> {
         o.checkpoints.truncate(h0);
         o.pars.truncate(p0);
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points) });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), fontwork: fontwork::of_shape(s) });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -847,7 +852,19 @@ impl Slide<'_, '_> {
             let rotation = if upright { 0. } else { g.rotation };
             let before = std::mem::replace(&mut self.rels, rels.clone());
             let begin = d.cmds.len();
-            let height = self.text(tx, &h, bbox, &mut d, true);
+            let warp = fontwork::of_bodies(&h.bodies).filter(|_| self.m.flat != Some(s.id));
+            let height = match &warp {
+                Some(w) => {
+                    // Its text is laid out flat as well, for the cursor, but not drawn.
+                    let mut flat = Batch::default();
+                    let height = self.text(tx, &h, bbox, &mut flat, true);
+                    (d.checkpoints, d.pars) = (std::mem::take(&mut flat.checkpoints), std::mem::take(&mut flat.pars));
+                    let own = shadow.filter(|_| fill.is_none() && stroke.is_none());
+                    self.fontwork(tx, &h, w, [g.x, g.y, g.w, g.h], own, &mut d);
+                    height
+                }
+                None => self.text(tx, &h, bbox, &mut d, true),
+            };
             // Without fill or line, the letters are what casts it.
             if let Some(q) = shadow.filter(|_| fill.is_none() && stroke.is_none()) {
                 q.of_text(begin, self.background, rotation, &mut d);
@@ -1075,6 +1092,8 @@ pub struct Reader {
     pub first: i64,
     /// Hidden and locked layers of a drawing.
     pub layers: LayerState,
+    /// A fontwork shape whose text is being edited, drawn flat.
+    pub flat: Option<u32>,
 }
 impl Reader {
     /// Forgets a master, layout or theme read before, because it was edited.
@@ -1087,7 +1106,7 @@ impl Reader {
         let mid = |k: &str, d: f32| x.child("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
         let tables = rels.values().find(|r| r.kind == "tableStyles").and_then(|r| q.xml(&r.target).ok());
         let cache = Cache { default: x.child("defaultTextStyle").cloned(), tables, ..Default::default() };
-        Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x) }
+        Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x), flat: None }
     }
     /// The colours of a slide, as it names them.
     pub(crate) fn theme(&mut self, q: &mut Package, f: &mut Fonts, x: &Node, rels: Relationships) -> Theme {
@@ -1103,6 +1122,7 @@ impl Reader {
         q.refresh();
         let mut m = Engine::with_cache(q, f, &mut self.cache, edit);
         m.only = only;
+        m.flat = self.flat;
         m.layers = self.layers.clone();
         let mut page_idx = Page { width: self.width, height: self.height, ..Default::default() };
         page_idx.commands.push(Command::Rect { x: 0., y: 0., w: self.width, h: self.height, color: 0xFFFFFF });

@@ -3,7 +3,7 @@
 use super::*;
 use crate::{Fit, TextFrame, text::SCALES};
 
-const BODY_ORDER: &[&str] = &["prstTxWarp", "noAutofit", "normAutofit", "spAutoFit", "scene3d", "sp3d", "flatTx", "extLst"];
+pub(super) const BODY_ORDER: &[&str] = &["prstTxWarp", "noAutofit", "normAutofit", "spAutoFit", "scene3d", "sp3d", "flatTx", "extLst"];
 const FITS: [&str; 3] = ["noAutofit", "normAutofit", "spAutoFit"];
 /// Largest place and size of a shape, in points (56 inches, as in PowerPoint).
 pub const MAX_SIDE: f32 = 4032.;

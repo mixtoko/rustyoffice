@@ -29,18 +29,20 @@ pub struct Look {
 const MAX_COLUMNS: u32 = 16;
 const MAX_SIZE: f64 = 100. * CM;
 
+/// The outer shadow in the effects of `pr` (an `spPr`, or the `rPr` of a fontwork).
+pub fn shadow_of(pr: &Node, theme: &Theme) -> Option<Shadow> {
+    let d = pr.child("effectLst")?.child("outerShdw")?;
+    let (rgb, alpha) = theme.color_alpha(d, None)?;
+    let n = |k: &str| d.num::<f64>(k).filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., MAX_SIZE);
+    let a = (d.num::<f64>("dir").filter(|v| v.is_finite()).unwrap_or(0.) / 60_000.).to_radians();
+    Some(Shadow { color: Color { rgb, alpha: alpha as f32 }, dx: (n("dist") * a.cos()).round() as Emu, dy: (n("dist") * a.sin()).round() as Emu, blur: n("blurRad") as Emu })
+}
 /// From the properties of a shape (`p:spPr`) and its non-visual ones.
 pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
     let picture = s.is("pic");
     let mut o = Look::default();
     let pr = s.child("spPr");
-    if let Some(d) = pr.and_then(|p| p.child("effectLst")).and_then(|e| e.child("outerShdw")) {
-        if let Some((rgb, alpha)) = theme.color_alpha(d, None) {
-            let n = |k: &str| d.num::<f64>(k).filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., MAX_SIZE);
-            let a = (d.num::<f64>("dir").filter(|v| v.is_finite()).unwrap_or(0.) / 60_000.).to_radians();
-            o.shadow = Some(Shadow { color: Color { rgb, alpha: alpha as f32 }, dx: (n("dist") * a.cos()).round() as Emu, dy: (n("dist") * a.sin()).round() as Emu, blur: n("blurRad") as Emu });
-        }
-    }
+    o.shadow = pr.and_then(|p| shadow_of(p, theme));
     let locks = nv.children.iter().filter(|c| matches!(&*c.name, "cNvSpPr" | "cNvPicPr")).flat_map(|c| &c.children).any(|l| matches!(l.attr("noChangeAspect"), Some("1" | "true")));
     if locks != picture {
         o.ratio = Some(locks);

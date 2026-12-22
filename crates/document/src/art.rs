@@ -15,6 +15,35 @@ pub struct Art {
     pub fill: Option<Fill>,
     pub line: Option<Line>,
     pub inside: Option<Box<Drawing>>,
+    /// The text is bent (WordArt): then `fill` and `line` are those of its letters.
+    pub warp: Option<Arc<Warp>>,
+}
+/// Text bent along a text warp preset of DrawingML.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Warp {
+    pub preset: String,
+    pub adj: Vec<(String, f64)>,
+    /// The lines of text, each in pieces with their letter.
+    pub lines: Vec<Vec<Piece>>,
+    /// 0 left, 0.5 centre, 1 right.
+    pub align: f32,
+    pub shadow: Option<Shadow>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Piece {
+    pub text: String,
+    pub font: Arc<str>,
+    pub size: f32,
+    pub bold: bool,
+    pub italic: bool,
+}
+/// Points it falls to the right and down, colour and opacity.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shadow {
+    pub dx: f32,
+    pub dy: f32,
+    pub color: Color,
+    pub alpha: f32,
 }
 #[derive(Clone, Debug)]
 pub enum Fill {
@@ -132,7 +161,65 @@ pub(crate) fn art(sp: &Node, fill: Option<Fill>, line: Option<Line>, inside: Opt
     let xf = sp.child("xfrm");
     let geometry = sp.child("custGeom").or_else(|| sp.child("prstGeom")).cloned().unwrap_or_default();
     let rotation = xf.and_then(|x| x.num::<f32>("rot")).filter(|r| r.is_finite()).unwrap_or(0.) / 60_000.;
-    Art { geometry: Arc::new(geometry), rotation: rotation % 360., flip: (on(xf, "flipH"), on(xf, "flipV")), fill, line, inside }
+    Art { geometry: Arc::new(geometry), rotation: rotation % 360., flip: (on(xf, "flipH"), on(xf, "flipV")), fill, line, inside, warp: None }
+}
+
+/// Most characters of a WordArt.
+const MAX_CHARS: usize = 2000;
+
+/// The text warp of a text box of Word (`wps:bodyPr`), with its text, and the paint of its
+/// letters: from the `w:rPr` of the first run that says it.
+pub(crate) fn warp(body: Option<&Node>, blocks: &[crate::Block], txbx: Option<&Node>, theme: &Theme) -> Option<(Warp, Option<Fill>, Option<Line>)> {
+    let w = body?.child("prstTxWarp")?;
+    let preset = w.attr("prst").filter(|p| *p != "textNoShape")?.to_string();
+    let adj = w
+        .child("avLst")
+        .into_iter()
+        .flat_map(|l| l.all_items("gd"))
+        .take(8)
+        .filter_map(|g| Some((g.attr("name")?.to_string(), g.attr("fmla")?.strip_prefix("val ")?.trim().parse::<f64>().ok().filter(|v| v.is_finite())?)))
+        .collect();
+    let mut lines = vec![];
+    let mut align = 0.5;
+    let mut left = MAX_CHARS;
+    for b in blocks.iter().take(64) {
+        let crate::Block::Paragraph(p) = b else { continue };
+        if lines.is_empty() {
+            align = match p.prop.align {
+                crate::Align::Left => 0.,
+                crate::Align::Right => 1.,
+                _ => 0.5,
+            };
+        }
+        let mut line = vec![];
+        for r in &p.chunks {
+            let text = match &r.content {
+                crate::RunContent::Text(t) => t.as_str(),
+                crate::RunContent::Tab => " ",
+                _ => continue,
+            };
+            let text: String = text.chars().filter(|c| !c.is_control()).take(left).collect();
+            left -= text.chars().count();
+            let c = &r.prop;
+            line.push(Piece { text, font: c.font.clone(), size: c.size, bold: c.bold, italic: c.italic });
+        }
+        lines.push(line);
+    }
+    let rpr = txbx.into_iter().flat_map(|t| t.all_items("p")).flat_map(|p| p.all_items("r")).filter_map(|r| r.child("rPr")).find(|r| r.child("textFill").is_some() || r.child("color").is_some());
+    let fill = match rpr.and_then(|r| r.child("textFill")) {
+        Some(f) => self::fill(f, theme, None, |_| None),
+        None => rpr.and_then(|r| r.child("color")).and_then(|c| c.attr("val")).and_then(|v| u32::from_str_radix(v, 16).ok()).map(|c| Fill::Solid(c, 1.)).or(Some(Fill::Solid(0, 1.))),
+    };
+    let outline = rpr.and_then(|r| r.child("textOutline"));
+    let thickness = outline.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / 12_700.).clamp(0.1, 20.));
+    let line = outline.and_then(|l| self::line(Some(l), theme, thickness, None));
+    let shadow = rpr.and_then(|r| r.child("shadow")).and_then(|d| {
+        let (color, alpha) = theme.color_alpha(d, None)?;
+        let n = |k: &str| d.num::<f32>(k).filter(|v| v.is_finite()).unwrap_or(0.);
+        let (dist, dir) = ((n("dist") / 12_700.).clamp(0., 200.), (n("dir") / 60_000.).to_radians());
+        Some(Shadow { dx: dist * dir.cos(), dy: dist * dir.sin(), color, alpha: alpha as f32 })
+    });
+    Some((Warp { preset, adj, lines, align, shadow }, fill, line))
 }
 
 /// Margins of the text, with the part of the shape where it does not fit.

@@ -317,6 +317,7 @@ impl App {
             op("Columnas…", "", f(Extra::ColumnsMenu)),
             op("Secciones con nombre…", "", Action::WriterLayout(super::writer_layout::Am::NamedSections)),
             op("Documento…", "", Action::WriterLayout(super::writer_layout::Am::InsertDocument)),
+            op("Fontwork…", "", Action::Shared(super::shared::Cmd::Fontwork)),
             rule(),
             op("Comentario…", "Ctrl+Alt+C", f(Extra::Comment)),
             op("Nota al pie", "Ctrl+Alt+F", f(Extra::Note(false))),

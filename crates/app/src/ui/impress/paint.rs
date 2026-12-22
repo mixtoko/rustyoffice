@@ -264,6 +264,7 @@ impl SlidesView {
             }
             _ => {}
         }
+        self.warp_marks(o);
     }
     fn text_marks(&self, o: &mut Vec<Command>, fv: &ShapeView) {
         let (Some(t), Some(tv)) = (&self.text, self.current_text_view()) else { return };

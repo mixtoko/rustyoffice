@@ -91,3 +91,27 @@ fn a_free_form_of_four_points_is_not_its_box() {
     });
     assert_eq!(red.unwrap()[0], (140., 100.));
 }
+
+#[test]
+fn fontwork_is_drawn_bent_with_its_run_paint() {
+    let warp = |prst: &str, rpr: &str| format!("<p:sp><p:nvSpPr><p:cNvPr id='2' name='x'/><p:cNvSpPr txBox='1'/><p:nvPr/></p:nvSpPr><p:spPr>{}<a:prstGeom prst='rect'/><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap='none'><a:prstTxWarp prst='{prst}'><a:avLst/></a:prstTxWarp></a:bodyPr><a:p><a:r>{rpr}<a:t>Hola</a:t></a:r></a:p></p:txBody></p:sp>", xf(""));
+    let rpr = "<a:rPr sz='3600'><a:ln w='12700'><a:solidFill><a:srgbClr val='FF0000'/></a:solidFill></a:ln><a:gradFill><a:gsLst><a:gs pos='0'><a:srgbClr val='0000FF'/></a:gs><a:gs pos='100000'><a:srgbClr val='00FF00'/></a:gs></a:gsLst><a:lin ang='5400000'/></a:gradFill><a:effectLst><a:outerShdw dist='38100' dir='2700000'><a:srgbClr val='000000'><a:alpha val='50000'/></a:srgbClr></a:outerShdw></a:effectLst></a:rPr>";
+    let p = make(&warp("textWave1", rpr), "");
+    let g = &p.pages[0];
+    let figures: Vec<&Figure> = g.commands.iter().filter_map(|c| if let Command::Figure(f) = c { Some(&**f) } else { None }).collect();
+    // A shadow under the letters, then four letters with their gradient and outline.
+    let letters: Vec<&&Figure> = figures.iter().filter(|f| matches!(f.fill, Some(Paint::Linear { .. }))).collect();
+    assert_eq!(letters.len(), 4);
+    assert!(letters.iter().all(|f| f.stroke.is_some_and(|s| s.color == 0xFF0000)));
+    assert!(figures.iter().any(|f| matches!(f.fill, Some(Paint::Solid(0, _)))));
+    assert!(!g.commands.iter().any(|c| matches!(c, Command::Text { .. })));
+    // Searchable, though not spell checked.
+    assert_eq!(g.text(), "Hola\n");
+    assert_eq!(g.texts[0].source.lang, document::lang::NO_PROOFING);
+    // The letters fill the box (100 to 300 by 100 to 200 points).
+    let (x0, x1) = letters.iter().flat_map(|f| &f.contours).flat_map(|c| &c.0).fold((f32::MAX, f32::MIN), |a, p| (a.0.min(p.0), a.1.max(p.0)));
+    assert!(x0 < 110. && x1 > 290., "{x0} {x1}");
+    // Without a warp, or with `textNoShape`, it is ordinary text.
+    let p = make(&warp("textNoShape", "<a:rPr sz='3600'/>"), "");
+    assert!(p.pages[0].commands.iter().any(|c| matches!(c, Command::Text { .. })));
+}

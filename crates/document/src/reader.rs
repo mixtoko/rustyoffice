@@ -660,6 +660,15 @@ impl DocReader<'_> {
             }
             None => vec![],
         };
+        // WordArt: the letters, bent, are the drawing.
+        if let (Some(sp), false) = (sp, is_line) {
+            if let Some((w, fill, line)) = crate::art::warp(body, &blocks, n.path(&["txbx", "txbxContent"]), &t) {
+                let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
+                let mut a = crate::art::art(sp, fill, line, Some(Box::new(bbox)));
+                a.warp = Some(Arc::new(w));
+                return Drawing::Art(Box::new(a));
+            }
+        }
         if let Some(sp) = art {
             let fill = if is_line { None } else {
                 crate::art::fill(sp, &t, background, |id| match self.image(id) {

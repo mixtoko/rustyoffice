@@ -62,12 +62,27 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
         Kind::Table(_) | Kind::Chart(_) => {}
         _ => {
             let line = matches!(f.kind, Kind::Connector(_)) || matches!(&f.kind, Kind::Geom { prst, .. } if ooxml::shapes::is_line(prst));
-            let text = f.id.filter(|_| f.text.is_some()).and_then(|i| h.text(i));
+            let mut text = f.id.filter(|_| f.text.is_some()).and_then(|i| h.text(i));
+            // A WordArt's fill, line and shadow are those of its letters.
+            let warp = f.text.as_ref().is_some_and(|t| t.warp.is_some());
+            if let Some(t) = text.as_mut().filter(|_| warp) {
+                let mut p = Xml::default();
+                if let Some(l) = &f.line {
+                    super::line(&mut p, l, "a:ln");
+                }
+                if let Some(r) = f.fill.as_ref().filter(|r| !matches!(r, Fill::Image { .. })) {
+                    fill(&mut p, r, &mut Ctx::new(Rels::default(), &[]));
+                }
+                p.raw(&super::super::look::pptx_effects(&f.look));
+                *t = super::super::fontwork::paint_word_runs(t, &super::super::fontwork::word_paint(&p.0));
+            }
             // Word does not take text in a connector.
             let _ = write!(x.0, "<wps:wsp>{}{}<wps:spPr>", if top { String::new() } else { nv("wps:cNvPr") }, if line && text.is_none() { "<wps:cNvCnPr/>" } else { "<wps:cNvSpPr/>" });
             xfrm(x, &f.bbox, "a:xfrm");
             geometry(x, &f.kind);
-            if !line {
+            if warp {
+                x.raw("<a:noFill/><a:ln><a:noFill/></a:ln>");
+            } else if !line {
                 looks(x, f, h);
             } else if let Some(l) = &f.line {
                 super::line(x, l, "a:ln");

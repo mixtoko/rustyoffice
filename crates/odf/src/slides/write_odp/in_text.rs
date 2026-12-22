@@ -9,6 +9,11 @@ pub trait Host {
     /// An automatic graphic style with those properties; the one on `top` also says how the text
     /// goes around it. `text` is a shape whose text belongs to the document.
     fn style(&mut self, properties: &str, inside: &str, top: bool, text: bool) -> String;
+    /// `style:text-properties` with the letter of the text of the shape with that number, which
+    /// LibreOffice draws fontwork with.
+    fn letter(&mut self, _id: u32) -> Option<String> {
+        None
+    }
 }
 
 /// Gradients, dashes, arrowheads and pictures that the shapes name.
@@ -80,7 +85,8 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
             let margins = f.text.as_ref().map(|t| t.margins.unwrap_or([91_440, 45_720, 91_440, 45_720]));
             let body = Body { margins, anchor: f.text.as_ref().and_then(|t| t.anchor).or(Some(TextAnchor::Top)), ..f.text.clone().unwrap_or_default() };
             let text = f.id.filter(|_| f.text.is_some()).and_then(|i| h.text(i));
-            g += " draw:textarea-horizontal-align=\"justify\"";
+            let warp = body.warp.is_some();
+            g += if warp { " draw:textarea-horizontal-align=\"center\"" } else { " draw:textarea-horizontal-align=\"justify\"" };
             g += &body_attrs(&body, false);
             // Without it LibreOffice shrinks the shape to the text.
             if !matches!(body.fitting, Some(Wrap::Shape)) {
@@ -90,7 +96,14 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
                 let _ = write!(g, " fo:min-height=\"{}\" fo:min-width=\"{}\"", side(f.bbox.h, t + b, m[1] + m[3]), side(f.bbox.w, l + r, m[0] + m[2]));
             }
             let pp = if body.vertical { super::vertical_text(body.upwards) } else { "" };
-            let st = h.style(&g, pp, top, text.is_some());
+            // Fontwork is drawn with the letter of its shape, not of the document's frames.
+            let st = match f.id.filter(|_| warp) {
+                Some(id) => {
+                    let letter = h.letter(id).unwrap_or_default();
+                    h.style(&g, &format!("{pp}{letter}"), top, false)
+                }
+                None => h.style(&g, pp, top, text.is_some()),
+            };
             // The routed connectors go as the shape they are drawn as.
             let as_shape = match k {
                 Kind::Connector(p) => Shape { kind: Kind::Geom { prst: p.clone(), aj: vec![] }, ..f.clone() },

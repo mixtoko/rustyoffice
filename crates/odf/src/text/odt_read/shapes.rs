@@ -31,7 +31,7 @@ pub(super) fn is_shape(n: &str) -> bool {
 fn find<'a>(e: &'a E, in_group: bool, v: &mut Vec<&'a E>) {
     for c in e.elems() {
         if is_shape(&c.n) {
-            if !in_group && !is_fontwork(c) {
+            if !in_group && !is_watermark(c) {
                 v.push(c);
             }
             find(c, c.is("draw:g"), v);

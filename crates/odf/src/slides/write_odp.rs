@@ -1019,7 +1019,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
         }
         _ => {
             let t = f.text.clone().unwrap_or_default();
-            let text_box = f.fill.as_ref().is_none_or(|r| *r == Fill::Nothing) && f.line.as_ref().is_none_or(|l| l.color.is_none()) && matches!(&f.kind, Kind::Geom { prst, .. } if prst == "rect") && f.bbox.rot == 0. && f.text.is_some();
+            let text_box = f.fill.as_ref().is_none_or(|r| *r == Fill::Nothing) && f.line.as_ref().is_none_or(|l| l.color.is_none()) && matches!(&f.kind, Kind::Geom { prst, .. } if prst == "rect") && f.bbox.rot == 0. && f.text.as_ref().is_some_and(|t| t.warp.is_none());
             if f.fill.is_none() {
                 g += " draw:fill=\"none\"";
             }
@@ -1028,7 +1028,12 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             }
             g += &body_attrs(&t, text_box);
             let pp = if t.vertical { vertical_text(t.upwards) } else { "" };
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}", super::look::graphic_properties(&format!(" draw:textarea-horizontal-align=\"justify\"{g}"), Some(&t))));
+            // LibreOffice draws fontwork with the shape's own letter, not that of its text.
+            let tp = match (&t.warp, t.paragraphs.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, l) = r { Some(l) } else { None })) {
+                (Some(_), Some(l)) => format!("<style:text-properties{}/>", font_attrs(&Char { link: None, color: None, ..l.clone() }, ctx)),
+                _ => String::new(),
+            };
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}{tp}", super::look::graphic_properties(&format!(" draw:textarea-horizontal-align=\"{}\"{g}", if t.warp.is_some() { "center" } else { "justify" }), Some(&t))));
             if text_box {
                 let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}><draw:text-box>", position(&f.bbox));
                 paragraphs(o, &t.paragraphs, ctx, false, &[]);
@@ -1103,6 +1108,9 @@ fn path_shape(c: &Path, bbox: &Rect) -> (&'static str, String) {
 /// `draw:enhanced-geometry` with an explicit path, so LibreOffice does not depend on its own shapes.
 pub(super) fn odf_geometry(f: &Shape) -> String {
     let mirror = format!(" draw:mirror-horizontal=\"{}\" draw:mirror-vertical=\"{}\"", f.bbox.fh, f.bbox.fv);
+    if let Some(w) = f.text.as_ref().and_then(|t| t.warp.as_ref()) {
+        return super::fontwork::write(w, &mirror);
+    }
     // The box of the text, always: LibreOffice would take the one of its own shape, in its own units.
     let areas = |prst: &str, w: f64, h: f64| {
         let [l, t, r, b] = ooxml::shapes::text_area(prst).map(|v| v as f64);

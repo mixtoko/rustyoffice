@@ -39,6 +39,8 @@ pub use changes::now;
 mod outline;
 mod doc_styles;
 mod objects;
+mod fontwork;
+pub use fontwork::NewFontwork;
 mod charts;
 mod page_layout;
 mod page_setup;

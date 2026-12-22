@@ -370,3 +370,37 @@ fn columns_and_page_color() {
     while e.undo(false).is_some() {}
     assert_eq!((e.doc.background, e.doc.sections[0].columns), (None, 1));
 }
+
+#[test]
+fn wordart_is_bent_and_painted_by_its_letters() {
+    let mut e = editor_with(&p("texto"));
+    let s = (pos_at(&e, 0, 5), pos_at(&e, 0, 5));
+    let f = NewFontwork { preset: "textWave1".into(), text: "Ola\nmar".into(), fill: (0x729FCF, 0x1C3A5E), outline: Some(0x000000), shadow: true, size: 36., width: 200., height: 80., x: None, y: 0. };
+    e.insert_fontwork(s, &f).unwrap();
+    let check = |d: &Drawing| {
+        let Drawing::Art(a) = d else { panic!("{d:?}") };
+        let w = a.warp.as_ref().unwrap();
+        assert_eq!(w.preset, "textWave1");
+        let lines: Vec<String> = w.lines.iter().map(|l| l.iter().map(|x| x.text.as_str()).collect()).collect();
+        assert_eq!(lines, ["Ola", "mar"]);
+        assert!(matches!(&a.fill, Some(art::Fill::Gradient { stops, .. }) if stops.len() == 2 && stops[0].1 == 0x729FCF));
+        assert_eq!(a.line.as_ref().map(|l| l.color), Some(0));
+        assert!(w.shadow.is_some_and(|s| s.dx > 0. && s.dy > 0.));
+    };
+    check(&object(&e, 0).drawing);
+    let (r, x) = reread(&mut e, "word/document.xml");
+    assert!(x.contains("prstTxWarp") && x.contains("w14:textFill"));
+    let mut found = 0;
+    for s in &r.doc.sections {
+        paragraphs(&s.blocks, &mut |p| {
+            for c in &p.chunks {
+                if let RunContent::Object(o) = &c.content {
+                    check(&o.drawing);
+                    found += 1;
+                }
+            }
+        });
+    }
+    assert_eq!(found, 1);
+    assert!(e.insert_fontwork(s, &NewFontwork { preset: "x\"y".into(), ..f }).is_err());
+}

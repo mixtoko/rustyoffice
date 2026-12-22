@@ -869,7 +869,7 @@ impl<'a> Reader<'a> {
                 self.loose.extend(v);
                 vec![]
             }
-            "draw:custom-shape" if is_fontwork(c) => {
+            "draw:custom-shape" if is_watermark(c) => {
                 let r = self.label(c);
                 self.loose.push(Ins::Label(Box::new(r)));
                 vec![]
@@ -1115,7 +1115,7 @@ impl<'a> Reader<'a> {
                     self.element(y, ctx, o, spacing);
                 }
             }
-            "draw:custom-shape" if is_fontwork(x) => o.push(Ins::Label(Box::new(self.label(x)))),
+            "draw:custom-shape" if is_watermark(x) => o.push(Ins::Label(Box::new(self.label(x)))),
             n if is_shape(n) => {
                 let f = self.figure(x);
                 o.extend(f);
@@ -1786,7 +1786,9 @@ pub fn base64(s: &str) -> Option<Vec<u8>> {
     Some(o)
 }
 
-/// A custom shape that is fontwork text (watermarks).
-fn is_fontwork(e: &E) -> bool {
-    e.child("draw:enhanced-geometry").is_some_and(|g| g.attr("draw:type").is_some_and(|t| t.starts_with("fontwork")) || g.attr("draw:text-path") == Some("true"))
+/// A custom shape that is fontwork text drawn flat across the page: the watermarks of Word and
+/// LibreOffice. Other fontwork is a shape with its text bent.
+pub(super) fn is_watermark(e: &E) -> bool {
+    let fontwork = e.child("draw:enhanced-geometry").is_some_and(|g| g.attr("draw:type").is_some_and(|t| t.starts_with("fontwork")) || g.attr("draw:text-path") == Some("true"));
+    fontwork && e.attr("draw:name").is_some_and(|n| n.starts_with("PowerPlusWaterMarkObject"))
 }
