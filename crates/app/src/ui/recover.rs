@@ -660,6 +660,8 @@ mod tests {
         assert_eq!(a.app.reply(Action::DontSave(After::Window)), Some(WindowCommand::CloseWindow));
         crate::window::Screen::close_down(&mut a.app);
         drop(a);
+        // The copies are removed in their own thread.
+        b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(3));
         assert_eq!(copies(&d).len(), 3, "{:?}", copies(&d));
         // Killed: nobody tidies up.
         std::mem::forget(b);
