@@ -139,3 +139,58 @@ fn a_formula_that_cannot_be_written_stays_as_text() {
     let l = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
     assert_eq!(l.visible(&l.sheets[0], 0, 0), "=[");
 }
+
+/// An XLSX of `n` sheets, each with a drawing of its own with `times` pictures, all the same one.
+fn same_picture(n: usize, times: usize, bytes: usize) -> Vec<u8> {
+    use std::fmt::Write;
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let mut q = spreadsheet::blank::template("H1");
+    let mut picture = render::image_write::png(&[90; 4 * 2 * 3], 4, 2, image::ExtendedColorType::Rgb8).unwrap();
+    picture.resize(bytes, 0);
+    q.set("xl/media/image1.png", picture);
+    let text = |q: &mut ooxml::Package, p: &str| String::from_utf8(q.part(p).unwrap()).unwrap();
+    let sheet = text(&mut q, "xl/worksheets/sheet1.xml").replace("</worksheet>", &format!("<drawing xmlns:r=\"{R}\" r:id=\"d\"/></worksheet>"));
+    let (mut list, mut wb, mut kinds) = (String::new(), String::new(), String::from("<Default Extension=\"png\" ContentType=\"image/png\"/>"));
+    let one = format!("<xdr:oneCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx=\"900000\" cy=\"900000\"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"2\" name=\"Logo\"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"i\"/></xdr:blipFill><xdr:spPr/></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>");
+    for i in 1..=n {
+        q.set(&format!("xl/worksheets/sheet{i}.xml"), sheet.clone().into_bytes());
+        q.set(&format!("xl/worksheets/_rels/sheet{i}.xml.rels"), format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"d\" Type=\"{R}/drawing\" Target=\"../drawings/drawing{i}.xml\"/></Relationships>").into_bytes());
+        q.set(&format!("xl/drawings/drawing{i}.xml"), format!("<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"{R}\">{}</xdr:wsDr>", one.repeat(times)).into_bytes());
+        q.set(&format!("xl/drawings/_rels/drawing{i}.xml.rels"), format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"i\" Type=\"{R}/image\" Target=\"../media/image1.png\"/></Relationships>").into_bytes());
+        let _ = write!(kinds, "<Override PartName=\"/xl/drawings/drawing{i}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawing+xml\"/>");
+        if i > 1 {
+            let _ = write!(kinds, "<Override PartName=\"/xl/worksheets/sheet{i}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>");
+            let _ = write!(list, "<sheet name=\"H{i}\" sheetId=\"{}\" r:id=\"own{i}\" xmlns:r=\"{R}\"/>", i + 50);
+            let _ = write!(wb, "<Relationship Id=\"own{i}\" Type=\"{R}/worksheet\" Target=\"worksheets/sheet{i}.xml\"/>");
+        }
+    }
+    for (p, end, more) in [("xl/workbook.xml", "</sheets>", list), ("xl/_rels/workbook.xml.rels", "</Relationships>", wb), ("[Content_Types].xml", "</Types>", kinds)] {
+        let s = text(&mut q, p).replace(end, &(more + end));
+        q.set(p, s.into_bytes());
+    }
+    q.write().unwrap()
+}
+/// A picture that many drawings show is in memory, and in the ODS, once: a file of a few KB does
+/// not take gigabytes, and in the ODS none is missing.
+#[test]
+fn the_same_picture_in_many_drawings() {
+    let b = same_picture(60, 3, 10 << 20);
+    assert!(b.len() < 1 << 20, "{}", b.len());
+    let t = testdir::CpuTimer::start();
+    let l = workbook(&b);
+    let all: Vec<_> = l.sheets.iter().flat_map(|h| &h.objects).filter_map(|o| match &o.content {
+        spreadsheet::Content::Image(p) => Some(&p.data),
+        _ => None,
+    }).collect();
+    let mut different: Vec<_> = all.iter().map(|d| std::sync::Arc::as_ptr(d)).collect();
+    different.sort_unstable();
+    different.dedup();
+    println!("{} shown, {} in memory, {:?}", all.len(), different.len(), t.elapsed());
+    let o = from_xlsx(&b).unwrap();
+    let mut q = ooxml::Package::from_bytes(o.bytes.clone()).unwrap();
+    let kept = q.names().filter(|n| n.to_lowercase().starts_with("pictures/")).count();
+    let frames = String::from_utf8(q.part("content.xml").unwrap()).unwrap().matches("<draw:image ").count();
+    println!("ods: {frames} shown, {kept} files, {} bytes, {:?}, {:?}", o.bytes.len(), o.warnings, t.elapsed());
+    assert_eq!((all.len(), different.len()), (180, 1));
+    assert_eq!((frames, kept), (180, 1));
+}

@@ -1,5 +1,6 @@
 //! What a pivot table does with its values: how each one is shown, and how they sort the items of
 //! a field or leave only the biggest or the smallest ones.
+use ooxml::light_sort::LightSort;
 use super::{fields, Acc, Definition, Function, ACC};
 use crate::{eval::Value, Workbook};
 use ooxml::tree::escape;
@@ -146,7 +147,10 @@ fn level(d: &Definition, axis: &[usize], at: usize, leaves: Vec<Leaf>) -> Vec<Le
     if let Some(t) = d.top.get(field).filter(|t| t.by < d.values.len()) {
         let v: Vec<f64> = groups.iter().map(|g| value(g, t.by)).collect();
         let mut s: Vec<f64> = v.iter().copied().filter(|x| !x.is_nan()).collect();
-        s.sort_unstable_by(|a, b| if t.smallest { a.total_cmp(b) } else { b.total_cmp(a) });
+        s.sort_by(f64::total_cmp);
+        if !t.smallest {
+            s.reverse();
+        }
         let last = s.get((t.count.max(1) as usize).min(s.len()).wrapping_sub(1)).copied().unwrap_or(f64::NAN);
         let mut k = 0;
         groups.retain(|_| {
@@ -159,7 +163,7 @@ fn level(d: &Definition, axis: &[usize], at: usize, leaves: Vec<Leaf>) -> Vec<Le
             Some(b) => {
                 let mut v: Vec<(f64, Vec<Leaf>)> = groups.into_iter().map(|g| (value(&g, b), g)).collect();
                 // The errors go last; the ties, by their names.
-                v.sort_by(|a, b| a.0.is_nan().cmp(&b.0.is_nan()).then_with(|| if o.descending { b.0.total_cmp(&a.0) } else { a.0.total_cmp(&b.0) }));
+                v.light_sort_by(|a, b| a.0.is_nan().cmp(&b.0.is_nan()).then_with(|| if o.descending { b.0.total_cmp(&a.0) } else { a.0.total_cmp(&b.0) }));
                 groups = v.into_iter().map(|x| x.1).collect();
             }
             None if o.descending => groups.reverse(),

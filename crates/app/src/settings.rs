@@ -136,6 +136,10 @@ impl Settings {
     pub fn remove(&mut self, k: &str) {
         self.mapping.remove(k);
     }
+    /// The settings whose names start like this, in order.
+    pub fn starting<'a>(&'a self, prefix: &'a str) -> impl Iterator<Item = (&'a str, &'a str)> {
+        self.mapping.range(prefix.to_string()..).take_while(move |(k, _)| k.starts_with(prefix)).map(|(k, v)| (k.as_str(), v.as_str()))
+    }
 
     pub fn name(&self) -> String {
         self.value("nombre").map(str::to_string).unwrap_or_else(system_name)

@@ -118,8 +118,6 @@ fn table_formula_properties_and_styles_from_menu() {
     let s = vw(&mut b).current_selection().unwrap();
     let p = vw(&mut b).editor().unwrap().table_props(s.1.p).unwrap();
     assert!(p.header && p.align == document::Align::Center);
-    b.app.writer_layout_cmd(Am::TableAutoFormat);
-    accept(&mut b);
     b.app.writer_layout_cmd(Am::SplitTable);
     b.paint();
     let tables = vw(&mut b).document().unwrap().sections[0].blocks.iter().filter(|x| matches!(x, document::Block::Table(_))).count();

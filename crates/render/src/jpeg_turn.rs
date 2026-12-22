@@ -6,6 +6,7 @@
 //!
 //! Only sequential JPEG in one scan (what cameras and phones write); for the rest, and for
 //! anything odd or broken, `None`, and the caller goes through the pixels.
+use ooxml::light_sort::LightSort;
 
 /// Position in a block (row × 8 + column) of each coefficient, in the order of the file.
 const ZIGZAG: [u8; 64] = [
@@ -526,7 +527,7 @@ fn best_codes(often: &[u32; 256]) -> ([u8; 16], Vec<u8>) {
         count[l] -= 1;
     }
     let mut symbols: Vec<u8> = (0..256).filter(|k| len[*k] > 0).map(|k| k as u8).collect();
-    symbols.sort_by_key(|k| len[*k as usize]);
+    symbols.light_sort_by_key(|k| len[*k as usize]);
     (std::array::from_fn(|k| count[k + 1] as u8), symbols)
 }
 

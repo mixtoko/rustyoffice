@@ -2166,8 +2166,6 @@ Zona de separación (cm)	Zona de partició (cm)
 Opciones de separación silábica…	Opcions de partició de mots…
 Actualizar fórmulas	Actualitza les fórmules
 Ancho (cm; vacío: automático)	Amplada (cm; buit: automàtica)
-Autoformato de tabla	Formatació automàtica de la taula
-Autoformato de tabla…	Formatació automàtica de la taula…
 Dividir tabla	Divideix la taula
 Formato del número	Format del número
 Fórmula…	Fórmula…
@@ -4099,5 +4097,33 @@ Fecha (MDA)	Data (MDA)
 ese archivo está abierto en otra ventana	aquest fitxer està obert en una altra finestra
 Láser	Làser
 ✓ Láser	✓ Làser
+Cambiar…	Canvia…
+Asignar	Assigna
+Cambiar los atajos de teclado	Canvia les dreceres de teclat
+Cambiar los atajos de teclado…	Canvia les dreceres de teclat…
+Como de fábrica	Restableix
+Todos como de fábrica	Restableix-ho tot
+Esa tecla no puede ser un atajo	Aquesta tecla no pot ser una drecera
+Ese atajo no se puede quitar	Aquesta drecera no es pot treure
+No caben más atajos propios	No hi caben més dreceres pròpies
+Pulsa la combinación, o Esc para dejarlo	Prem la combinació, o Esc per deixar-ho
+Pulsar otro atajo	Prem una altra drecera
+{}: ahora es de «{}», que se quedará sin él	{}: ara és de «{}», que la perdrà
+{}: está libre	{}: és lliure
+Alt y una letra abre los menús: añade Ctrl	Alt i una lletra obre els menús: afegeix Ctrl
+Con esa tecla hacen falta Ctrl y Alt	Amb aquesta tecla calen Ctrl i Alt
+Hace falta Ctrl o una tecla de función	Cal Ctrl o una tecla de funció
+Bandas	Bandes
+Cuadrícula clara	Quadrícula clara
+Cuadrícula y encabezado	Quadrícula i capçalera
+Estilo de tabla	Estil de taula
+en el documento	al document
+tecla::Izquierda	Esquerra
+tecla::Derecha	Dreta
+tecla::Inicio	Inici
+tecla::Fin	Fi
+tecla::Retroceso	Retrocés
+tecla::Espacio	Espai
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrossega a la pàgina per dibuixar-la. Un clic la posa amb la mida normal; Retorn, amb la que escriguis; Esc ho deixa.
 Aquí no se puede dibujar: empieza dentro de la página	Aquí no es pot dibuixar: comença dins de la pàgina
+Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Per a un gràfic, trieu columnes amb les mateixes files, o files amb les mateixes columnes

@@ -1476,7 +1476,8 @@ impl Document {
             }
             x.ok()
         };
-        let est = read(q, "styles", "los estilos");
+        // Without a part of styles, those that come without a name.
+        let est = read(q, "styles", "los estilos").or_else(|| extra.get("").cloned());
         let num = read(q, "numbering", "las listas");
         let aj = read(q, "settings", "los ajustes");
         let mut origin = HashMap::new();

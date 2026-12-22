@@ -726,7 +726,7 @@ impl Editor {
         let moved = if l.f1904 { 1462. } else { 0. };
         let dates_of: BTreeSet<usize> = timed.iter().copied().chain((0..d.width()).filter(|c| !d.units(*c).is_empty())).collect();
         let timed = &dates_of;
-        let items: BTreeMap<usize, &Vec<Item>> = calc.items.iter().filter(|x| d.by(*x.0).is_none()).chain(&calc.raw).map(|x| (*x.0, x.1)).collect();
+        let items: BTreeMap<usize, &Vec<Item>> = ooxml::light_sort::small_map(calc.items.iter().filter(|x| d.by(*x.0).is_none()).chain(&calc.raw).map(|x| (*x.0, x.1)));
         let (out, grown) = edit(&mut self.package, cache, |a| {
             a.root.set_attr("refreshOnLoad", "1");
             let (mut out, mut grown) = (Shared::new(), false);

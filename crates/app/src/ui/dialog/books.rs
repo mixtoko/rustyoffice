@@ -23,6 +23,15 @@ pub struct Read {
     target: String,
     book: Result<Workbook, String>,
 }
+/// The values that one of them gives: its number, what the link said, its new source, its name
+/// and the cells.
+struct Got {
+    k: usize,
+    target: String,
+    source: Option<String>,
+    name: String,
+    taken: ::spreadsheet::books::Taken,
+}
 /// Of a job, one by one; without anything, it has finished.
 pub type Message = (u64, u64, Option<Box<Read>>);
 
@@ -34,7 +43,8 @@ pub(in super::super) struct Books {
     /// The file dialog was asked for, for that link.
     ask: Option<usize>,
     asking: bool,
-    read: usize,
+    /// What has been read, until all of it has: it is one step to undo.
+    taken: Vec<Got>,
     failed: Vec<String>,
 }
 
@@ -218,7 +228,7 @@ impl App {
         self.books.num += 1;
         let num = self.books.num;
         self.books.busy = Some(tab);
-        (self.books.read, self.books.failed) = (0, vec![]);
+        (self.books.taken, self.books.failed) = (vec![], vec![]);
         let thread = move || {
             for (k, source, target) in jobs {
                 // A path as it is, and not as a link writes it, where `%` means something.
@@ -242,8 +252,15 @@ impl App {
         let at = self.tabs.iter().position(|p| p.id == tab);
         let Some(r) = r else {
             self.books.busy = None;
+            let taken = std::mem::take(&mut self.books.taken);
+            let mut read = 0;
+            if let Some(i) = at {
+                let here = std::mem::replace(&mut self.current, i);
+                read = self.put_books(taken);
+                self.current = here;
+            }
             let failed = std::mem::take(&mut self.books.failed);
-            let t = match (self.books.read, failed.first()) {
+            let t = match (read, failed.first()) {
                 (_, Some(e)) if failed.len() == 1 => e.clone(),
                 (_, Some(e)) => format!("{} ({})", e, trf!("y {} más", failed.len() - 1)),
                 (1, None) => crate::lang::tr("1 libro actualizado").to_string(),
@@ -260,11 +277,37 @@ impl App {
         let done = self.take_book(*r);
         self.current = here;
         match done {
-            Ok(()) => self.books.read += 1,
+            Ok(x) => self.books.taken.push(x),
             Err(e) => self.books.failed.push(e),
         }
     }
-    fn take_book(&mut self, r: Read) -> Result<(), String> {
+    /// Puts in the workbook everything that has been read. Returns how many are whole.
+    fn put_books(&mut self, v: Vec<Got>) -> usize {
+        let (mut names, mut all) = (vec![], vec![]);
+        for g in v {
+            // Undone or changed meanwhile.
+            if self.sheet_view().is_none_or(|v| v.workbook.books.list.get(g.k).is_none_or(|b| b.target != g.target)) {
+                self.books.failed.push(crate::lang::tr("El vínculo ha cambiado mientras se leía").into());
+                continue;
+            }
+            names.push((g.name, g.taken.lost.first().cloned()));
+            all.push((g.k, g.source, g.taken));
+        }
+        if all.is_empty() {
+            return 0;
+        }
+        if let Err(e) = self.dialog_edit(|e, v| e.update_books(&mut v.workbook, all)) {
+            self.books.failed.push(trf!("No se ha podido leer «{}»: {}", names[0].0, crate::lang::tr(&e)));
+            return 0;
+        }
+        let n = names.len();
+        let lost: Vec<String> = names.into_iter().filter_map(|(name, h)| Some(trf!("«{}» ya no tiene la hoja «{}»", name, h?))).collect();
+        let read = n - lost.len();
+        self.books.failed.extend(lost);
+        read
+    }
+    /// Takes what the formulas ask for from a workbook that has just been read.
+    fn take_book(&mut self, r: Read) -> Result<Got, String> {
         let Some(v) = self.sheet_view() else { return Err(String::new()) };
         let l = &v.workbook;
         // Undone or changed meanwhile.
@@ -275,8 +318,6 @@ impl App {
         let name = crate::ui::shared::file_link_lines(Path::new(&path)).0;
         let fail = |e: &str| trf!("No se ha podido leer «{}»: {}", name, crate::lang::tr(e));
         let taken = r.book.and_then(|b| l.asked_of(r.k).take(&b)).map_err(|e| fail(&e))?;
-        let lost = taken.lost.first().cloned();
-        self.dialog_edit(|e, v| e.update_books(&mut v.workbook, vec![(r.k, r.source, taken)])).map_err(|e| fail(&e))?;
-        lost.map_or(Ok(()), |h| Err(trf!("«{}» ya no tiene la hoja «{}»", name, h)))
+        Ok(Got { k: r.k, target: r.target, source: r.source, name, taken })
     }
 }

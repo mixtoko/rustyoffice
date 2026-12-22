@@ -1,5 +1,6 @@
 //! Citations and bibliography: the sources Word keeps in a `customXml` part, the `CITATION`
 //! fields and the `BIBLIOGRAPHY` that lists them.
+use ooxml::light_sort::LightSort;
 use super::references::instruction;
 use super::*;
 pub use ooxml::bibliography::{Citation, STYLES as CITATION_STYLES, Source, Style as CitationStyle};
@@ -194,7 +195,7 @@ impl Editor {
         let sources = self.sources();
         let style = self.citation_style();
         let mut sorted: Vec<&Source> = sources.iter().collect();
-        sorted.sort_by_cached_key(|s| super::alpha_index::sort_key(&bib::sort_key(s, style)));
+        sorted.light_sort_by_cached_key(|s| super::alpha_index::sort_key(&bib::sort_key(s, style)));
         let mut order: Vec<String> = vec![];
         if style == CitationStyle::Ieee {
             for t in cited.iter().flat_map(|c| &c.1) {

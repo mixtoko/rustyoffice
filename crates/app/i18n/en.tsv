@@ -2166,8 +2166,6 @@ Zona de separación (cm)	Hyphenation zone (cm)
 Opciones de separación silábica…	Hyphenation Options…
 Actualizar fórmulas	Update Formulas
 Ancho (cm; vacío: automático)	Width (cm; empty: automatic)
-Autoformato de tabla	Table AutoFormat
-Autoformato de tabla…	Table AutoFormat…
 Dividir tabla	Split Table
 Formato del número	Number format
 Fórmula…	Formula…
@@ -4099,5 +4097,33 @@ Fecha (MDA)	Date (MDY)
 ese archivo está abierto en otra ventana	that file is open in another window
 Láser	Laser
 ✓ Láser	✓ Laser
+Cambiar…	Change…
+Asignar	Assign
+Cambiar los atajos de teclado	Change Keyboard Shortcuts
+Cambiar los atajos de teclado…	Change Keyboard Shortcuts…
+Como de fábrica	Reset
+Todos como de fábrica	Reset All
+Esa tecla no puede ser un atajo	That key cannot be a shortcut
+Ese atajo no se puede quitar	That shortcut cannot be removed
+No caben más atajos propios	There is no room for more shortcuts of your own
+Pulsa la combinación, o Esc para dejarlo	Press the combination, or Esc to cancel
+Pulsar otro atajo	Press Another Shortcut
+{}: ahora es de «{}», que se quedará sin él	{}: now used by “{}”, which will lose it
+{}: está libre	{}: free
+Alt y una letra abre los menús: añade Ctrl	Alt and a letter opens the menus: add Ctrl
+Con esa tecla hacen falta Ctrl y Alt	That key needs Ctrl and Alt
+Hace falta Ctrl o una tecla de función	It needs Ctrl or a function key
+Bandas	Bands
+Cuadrícula clara	Light Grid
+Cuadrícula y encabezado	Grid and Header
+Estilo de tabla	Table Style
+en el documento	in the document
+tecla::Izquierda	Left
+tecla::Derecha	Right
+tecla::Inicio	Home
+tecla::Fin	End
+tecla::Retroceso	Backspace
+tecla::Espacio	Space
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Drag on the page to draw it. A click puts it at its usual size; Enter lets you type the size; Esc cancels.
 Aquí no se puede dibujar: empieza dentro de la página	You cannot draw here: start inside the page
+Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	For a chart, choose columns with the same rows, or rows with the same columns

@@ -1,4 +1,5 @@
 //! Everything with a horizontal and a vertical axis.
+use ooxml::light_sort::LightSort;
 use super::fit::{moving, Fit};
 use super::*;
 
@@ -356,7 +357,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         (i, first - q.series.len())
     }).collect();
     // Lines are painted on top of bars and areas, and the second axis on top of the first.
-    groups.sort_by_key(|(i, _)| {
+    groups.light_sort_by_key(|(i, _)| {
         let q = &g.groups[*i];
         let k = match q.kind {
             Kind::Area => 0,
@@ -436,7 +437,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                     // The big ones first, so they do not hide the others.
                     let size = |i: usize| s.sizes.get(i).copied().unwrap_or(1.);
                     let mut order: Vec<usize> = (0..v.len()).filter(|i| v[*i].is_some() && size(*i) > 0.).collect();
-                    order.sort_by(|a, b| size(*b).total_cmp(&size(*a)));
+                    ooxml::light_sort::sort_positions(&mut order, &mut |a, b| size(b).total_cmp(&size(a)));
                     for i in order {
                         let Some((_, w)) = v[i] else { continue };
                         let k = if most > 0. { full * (size(i) / most).sqrt() as f32 } else { full };
@@ -707,7 +708,7 @@ fn trends(d: &mut D, s: &Series, c: Color, across: &Option<Scale>, (p, y): (&Plo
         let mut label = vec![];
         let line: Vec<(f64, f64)> = if let TrendKind::Moving(k) = t.kind {
             let mut v = points.clone();
-            v.sort_by(|a, b| a.0.total_cmp(&b.0));
+            v.light_sort_by(|a, b| a.0.total_cmp(&b.0));
             moving(&v, k as usize)
         } else {
             let Some(f) = Fit::new(t, &points) else { continue };

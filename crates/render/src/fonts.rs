@@ -3,6 +3,8 @@
 use crate::catalog::{Fontconfig, Pattern, UnicodeCoverage, FC_FAMILY, FC_SLANT, FC_WEIGHT};
 #[cfg(all(unix, not(target_os = "macos")))]
 use fontconfig::{Fontconfig, Pattern, UnicodeCoverage, FC_FAMILY, FC_SLANT, FC_WEIGHT};
+use ooxml::fast_hash::FastMap;
+use ooxml::light_sort::LightSort;
 use std::collections::{BTreeSet, HashMap};
 use std::ffi::CString;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -299,8 +301,13 @@ pub fn no_fallback(c: char) -> bool {
     carlito.is_some_and(|f| f.charmap().map(c) != 0) || has_symbol(c)
 }
 
+/// Whether `c` is shown as an emoji on its own; others are only before U+FE0F.
+fn is_emoji(c: char) -> bool {
+    matches!(c, '\u{1f1e6}'..='\u{1f1ff}' | '\u{1f300}'..='\u{1f64f}' | '\u{1f680}'..='\u{1f6ff}' | '\u{1f900}'..='\u{1faff}')
+}
+
 pub struct Fonts {
-    faces: HashMap<FaceKey, Arc<Face>>,
+    faces: FastMap<FaceKey, Arc<Face>>,
     /// The last ones that `find` gave, by the name as it was asked for: a sheet or a slide asks
     /// for the same few again and again, once for each text.
     recent: [Option<(FaceKey, Arc<Face>)>; 4],
@@ -309,10 +316,12 @@ pub struct Fonts {
     near: HashMap<StandIn, Arc<Face>>,
     /// The bundled symbol font, regular and bold, opened on first use.
     symbols: [Option<Arc<Face>>; 2],
+    /// The font of emoji, or that there is none, once looked for.
+    emoji: Option<Option<Arc<Face>>>,
     cx: ShapeContext,
-    shapes: HashMap<u64, HashMap<Box<str>, Arc<Shape>>>,
+    shapes: FastMap<u64, FastMap<Box<str>, Arc<Shape>>>,
     /// Per face: the glyph of each character of `FAST_CHARS`, if they never affect each other.
-    fast: HashMap<u64, Box<Fast>>,
+    fast: FastMap<u64, Box<Fast>>,
     num_shapes: usize,
     /// The fonts carried by documents that `shapes` keeps in memory.
     own: Vec<Arc<Face>>,
@@ -325,15 +334,16 @@ pub struct Fonts {
 impl Default for Fonts {
     fn default() -> Self {
         Fonts {
-            faces: HashMap::new(),
+            faces: Default::default(),
             recent: Default::default(),
             oldest: 0,
             reserved: HashMap::new(),
             near: HashMap::new(),
             symbols: [None, None],
+            emoji: None,
             cx: ShapeContext::with_max_entries(16),
-            shapes: HashMap::new(),
-            fast: HashMap::new(),
+            shapes: Default::default(),
+            fast: Default::default(),
             num_shapes: 0,
             own: vec![],
             substituted: BTreeSet::new(),
@@ -362,7 +372,7 @@ pub fn families() -> Vec<String> {
     let mut v = installed();
     v.extend(BUNDLED_FAMILIES.map(String::from));
     v.retain(|f| !f.trim().is_empty() && f.len() <= MAX_FONT_NAME && !f.starts_with('.') && !f.contains(char::is_control));
-    v.sort_by_cached_key(|f| f.to_lowercase());
+    v.light_sort_by_cached_key(|f| f.to_lowercase());
     v.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
     v.truncate(MAX_FAMILIES);
     v
@@ -592,6 +602,18 @@ impl Fonts {
         r
     }
 
+    /// A font of emoji: the first plain one that has them draws a face as an odd black sign.
+    fn emoji(&mut self, c: char) -> Option<Arc<Face>> {
+        self.emoji
+            .get_or_insert_with(|| {
+                candidates(false).iter().filter(|m| m.family.as_deref().is_some_and(|f| f.to_ascii_lowercase().contains("emoji"))).find_map(|m| {
+                    Some(Arc::new(Face::fresh(open(m.path.as_deref()?)?, m.index, m.family.clone()?, false, false)?))
+                })
+            })
+            .clone()
+            .filter(|f| f.has(c))
+    }
+
     pub fn shape_text(&mut self, face: &Arc<Face>, text: &str) -> Arc<Shape> {
         self.shape_kern(face, text, true)
     }
@@ -772,6 +794,18 @@ impl Fonts {
             let common = c.is_whitespace() || c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{fe00}'..='\u{fe0f}');
             let s = c.script();
             let s = if matches!(s, Script::Common | Script::Inherited | Script::Unknown) { None } else { Some(s) };
+            let emoji = (is_emoji(c) && !face.has(c) || c > '\u{a8}' && text[end..].starts_with('\u{fe0f}')).then(|| self.emoji(c)).flatten();
+            if let Some(f) = emoji {
+                let k = faces.iter().position(|x| x.key == f.key).unwrap_or_else(|| {
+                    faces.push(f);
+                    faces.len() - 1
+                });
+                match runs.last_mut() {
+                    Some(u) if u.2 == k => u.1 = end,
+                    _ => runs.push((i, end, k, Script::Latin)),
+                }
+                continue;
+            }
             if let Some(u) = runs.last_mut() {
                 // A space after a fallback run stays in it only if that face has one: the
                 // symbols face has none, and `✓ ` drew a missing-glyph box.
@@ -915,6 +949,22 @@ mod tests {
         assert!(f.substituted.iter().all(|(a, _)| a.len() <= MAX_FONT_NAME));
         assert_eq!(font_name(&n).len(), MAX_FONT_NAME);
         assert_eq!(font_name(&format!("a{}", "ñ".repeat(200))).len(), 255);
+    }
+    /// All the parts of an emoji go to the same font, one of colours if there is one.
+    #[test]
+    fn emoji_have_their_font() {
+        let mut f = Fonts::default();
+        let c = f.find("Carlito", false, false);
+        if f.emoji('🙂').is_none() {
+            return;
+        }
+        let g = f.shape_text(&c, "a 🙂 b 👍🏽 ❤️");
+        assert_eq!(g.faces.len(), 2);
+        assert!(g.faces[1].family.to_lowercase().contains("emoji"));
+        let of = |s: &str| g.glyphs.iter().filter(|q| s.contains(&g.text[q.byte as usize..].chars().next().unwrap().to_string())).all(|q| q.face == 1);
+        assert!(of("🙂👍🏽❤"));
+        // In macOS only the font of emoji has it.
+        assert!(cfg!(target_os = "macos") || !f.shape_text(&c, "❤").faces.last().unwrap().family.to_lowercase().contains("emoji"));
     }
     #[test]
     fn positions() {

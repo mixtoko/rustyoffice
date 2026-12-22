@@ -158,6 +158,8 @@ pub(crate) fn value(t: &str, mark: u8) -> Option<(f64, Look)> {
 const POWERS: [f64; 16] = [1., 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15];
 /// A field of only digits, with a minus and decimals or not, read from the start of `b` in one go,
 /// and its length. The same `value` gives for its text; `None` leaves the field to it.
+// In the loop that reads a file, whoever else calls it: the call costs as much as the figure.
+#[inline(always)]
 pub(crate) fn plain_figure(b: &[u8], mark: u8, sep: u8) -> Option<(f64, Look, usize)> {
     let neg = b.first() == Some(&b'-');
     let begin = neg as usize;
@@ -199,6 +201,7 @@ pub(crate) fn plain_figure(b: &[u8], mark: u8, sep: u8) -> Option<(f64, Look, us
     Some((if neg { -v } else { v }, look, i))
 }
 /// The same as `value`, sooner for what is only digits.
+#[inline(never)]
 pub(crate) fn value_of(t: &str, mark: u8) -> Option<(f64, Look)> {
     match plain_figure(t.as_bytes(), mark, b'\n') {
         Some((v, look, len)) if len == t.len() => Some((v, look)),

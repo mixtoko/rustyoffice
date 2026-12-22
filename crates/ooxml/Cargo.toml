@@ -5,6 +5,7 @@ edition.workspace=true
 license.workspace=true
 repository.workspace=true
 [dependencies]
+xml.workspace=true
 zip.workspace=true
 memchr="2"
 # Already built by zip: compresses the big parts with several threads (see pack.rs).
