@@ -794,7 +794,7 @@ CUPS no está instalado	CUPS n'est pas installé
 Carta	Lettre
 Oficio	Légal
 error desconocido	erreur inconnue
- (solo las primeras 3000 páginas)	 (seulement les 3000 premières pages)
+ (solo las primeras 20000 páginas)	 (seulement les 20000 premières pages)
  (predeterminada)	 (par défaut)
 1 hoja de papel	1 feuille de papier
 {} hojas de papel	{} feuilles de papier

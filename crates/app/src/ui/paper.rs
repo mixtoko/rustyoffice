@@ -57,6 +57,9 @@ pub(super) struct Job {
     pub protected: bool,
 }
 
+/// Said after the name of the file when the sheets have more pages than are made.
+pub(super) const CUT: &str = " (solo las primeras 20000 páginas)";
+
 impl App {
     /// Opens the PDF export options; the file is chosen afterwards.
     pub(super) fn request_pdf(&mut self) -> Option<WindowCommand> {
@@ -157,6 +160,10 @@ impl App {
         self.confirm_cell(0, 0);
         self.open_print(super::print::Mode::Print);
     }
+    /// What to say on the command line when the last export left pages out.
+    pub fn export_was_cut(&self) -> Option<&str> {
+        self.tabs.first().and_then(|p| p.note.as_deref()).filter(|n| n.ends_with(crate::lang::tr(CUT)))
+    }
     pub(super) fn pdf_done(&mut self, id: u64, r: Result<(PathBuf, bool), String>, prints: bool) {
         if let (true, Ok((f, _))) = (prints, &r) {
             if !self.password_printed(id, f) {
@@ -167,7 +174,7 @@ impl App {
         p.conversion = None;
         p.note = Some(match r {
             Ok((f, cut)) => {
-                let rest = if cut { " (solo las primeras 3000 páginas)" } else { "" };
+                let rest = if cut { CUT } else { "" };
                 if prints {
                     match libreoffice::open_external(f.as_os_str()) {
                         Ok(()) => trf!("Abierto en el visor de PDF: imprime desde ahí{}", crate::lang::tr(rest)),

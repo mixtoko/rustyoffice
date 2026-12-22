@@ -855,7 +855,7 @@ impl App {
                 }
             }
             Ok((_, cut, Sent::Printer(imp, work))) => {
-                let rest = if cut { " (solo las primeras 3000 páginas)" } else { "" };
+                let rest = if cut { super::paper::CUT } else { "" };
                 let t = if work.is_empty() { String::new() } else { trf!(" (trabajo {})", work) };
                 trf!("Enviado a {}{}{}", imp, t, crate::lang::tr(rest))
             }
