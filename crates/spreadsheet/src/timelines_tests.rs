@@ -1,6 +1,6 @@
 use super::*;
 use crate::pivot::tests::workbook;
-use crate::pivot::Function;
+use crate::pivot::{Data, Function};
 use crate::{Range, Target};
 use ooxml::Package;
 
@@ -11,7 +11,7 @@ fn bank() -> (Workbook, Editor) {
     let (mut l, mut e) = workbook(BANK);
     let mut d = Definition::fresh(0, Range::read("A1:C6").unwrap());
     d.rows = vec![1];
-    d.values = vec![(2, Function::Sum)];
+    d.values = vec![Data::new(2, Function::Sum)];
     e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
     assert_eq!(l.date_fields(&d), [0]);
     assert!(e.insert_timelines(&mut l, 0, 0, &[1]).is_err());

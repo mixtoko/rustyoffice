@@ -4,7 +4,7 @@ use super::tests::workbook;
 use super::{from_xlsx, to_xlsx};
 use ooxml::Package;
 use spreadsheet::edit::Editor;
-use spreadsheet::pivot::{Definition, Function};
+use spreadsheet::pivot::{Data, Definition, Function};
 use spreadsheet::{Range, Target};
 
 const ODS: &[u8] = include_bytes!("../../tests/fixtures/pivots.ods");
@@ -31,10 +31,17 @@ fn from_libreoffice_to_the_engine() {
     let (averages, regions, shares, months) = (at[0].1, at[1].1, at[2].1, at[3].1);
     let d = e.read_pivot(&l, 1, regions).unwrap();
     assert_eq!((d.rows, d.columns, d.filters), (vec![0, 1], vec![], vec![2]));
-    assert_eq!(d.values, [(4, Function::Count), (5, Function::Sum)]);
+    // With the titles it had.
+    let named = |f, k, n: &str| Data { name: Some(n.into()), ..Data::new(f, k) };
+    assert_eq!(d.values, [named(4, Function::Count, "Recuento - Units"), named(5, Function::Sum, "Suma - Sales")]);
     assert_eq!((d.hidden[&1].iter().next().unwrap().as_str(), d.hidden[&2].iter().next().unwrap().as_str()), ("figs", "2025"));
-    // Percentages are kept, but the engine does not compute them.
-    assert!(e.read_pivot(&l, 1, shares).is_err());
+    // The parts of each column are the ones LibreOffice computed.
+    assert_eq!(e.read_pivot(&l, 1, shares).unwrap().values[0].show, spreadsheet::pivot::Show::OfColumn);
+    let numbers = |l: &spreadsheet::Workbook| (4..9).flat_map(|f| (7..10).map(move |c| (f, c))).map(|(f, c)| l.visible(&l.sheets[1], f, c).replace('\u{a0}', "")).collect::<Vec<_>>();
+    let before = numbers(&l);
+    assert!(before.iter().filter(|t| t.contains('%')).count() > 8, "{before:?}");
+    e.refresh_pivot(&mut l, 1, shares).unwrap();
+    assert_eq!(numbers(&l), before);
     // The months come out as LibreOffice computed them.
     let seen = |l: &spreadsheet::Workbook| (43..56).map(|f| (6..8).map(|c| l.visible(&l.sheets[1], f, c).to_string()).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>();
     let before = seen(&l);
@@ -94,7 +101,7 @@ fn ours_through_ods() {
     e.write(&mut l, 0, cells).unwrap();
     let mut d = Definition::fresh(0, Range::read("A1:C5").unwrap());
     d.rows = vec![0, 1];
-    d.values = vec![(2, Function::Sum), (2, Function::Max)];
+    d.values = vec![Data::new(2, Function::Sum), Data::new(2, Function::Max)];
     d.collapsed.insert(0, ["north".to_string()].into());
     d.hidden.insert(1, ["pears".to_string()].into());
     e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
@@ -122,7 +129,7 @@ fn groups_through_ods() {
     let mut d = Definition::fresh(0, Range::read("A1:C6").unwrap());
     d.rows = vec![0];
     d.columns = vec![1];
-    d.values = vec![(2, Function::Sum)];
+    d.values = vec![Data::new(2, Function::Sum)];
     d.group_dates(&l, 0, &[Months, Quarters, Years].into(), None, None, 1.).unwrap();
     d.group_numbers(&l, 1, Some(20.), Some(60.), 20.).unwrap();
     d.hidden.insert(0, ["ene".to_string()].into());
@@ -153,6 +160,37 @@ fn groups_through_ods() {
     q.set("content.xml", c.replace("table:name=\"ene\"", "table:name=\"Jan\"").into_bytes());
     let b = to_xlsx(&q.write().unwrap()).unwrap().bytes;
     same(&Editor::new(b, false).unwrap().read_pivot(&l2, 1, 0).unwrap());
+}
+
+/// Parts of the total, the order and the biggest ones go to ODS and come back.
+#[test]
+fn values_through_ods() {
+    use spreadsheet::pivot::{Order, Show, Top};
+    let b = spreadsheet::blank::template("Data").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    let rows = ["Zona;Fruta;Uds", "Norte;Pera;10", "Norte;Uva;30", "Sur;Pera;40", "Sur;Kiwi;20", "Este;Uva;60", "Oeste;Kiwi;5"];
+    e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, r)| r.split(';').enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+    let mut d = Definition::fresh(0, Range::read("A1:C7").unwrap());
+    (d.rows, d.columns) = (vec![0], vec![1]);
+    d.values = vec![Data::new(2, Function::Sum), Data { show: Show::OfColumn, name: Some("Parte".into()), ..Data::new(2, Function::Sum) }];
+    d.order.insert(0, Order { descending: true, by: Some(1) });
+    d.order.insert(1, Order { descending: true, by: None });
+    d.top.insert(0, Top { count: 2, smallest: true, by: 0 });
+    e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
+    let shown = |l: &spreadsheet::Workbook| (0..8).map(|f| (0..9).map(|c| l.visible(&l.sheets[1], f, c).to_string()).collect::<Vec<_>>().join("|")).collect::<Vec<_>>();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    let t = tables(&o.bytes);
+    assert!(t.contains("<table:data-pilot-display-info table:enabled=\"true\" table:member-count=\"2\" table:display-member-mode=\"from-bottom\" table:data-field=\"Uds\"/><table:data-pilot-sort-info table:order=\"descending\" table:sort-mode=\"data\" table:data-field=\"Parte\"/>"), "{t}");
+    let back = to_xlsx(&o.bytes).unwrap();
+    assert!(back.warnings.is_empty(), "{:?}", back.warnings);
+    testdir::package::check("values through ods", &back.bytes);
+    let mut l2 = workbook(&back.bytes);
+    let mut e2 = Editor::new(back.bytes, false).unwrap();
+    assert_eq!(e2.read_pivot(&l2, 1, 0).unwrap(), d);
+    e2.refresh_pivot(&mut l2, 1, 0).unwrap();
+    assert_eq!(shown(&l2), shown(&l));
 }
 
 /// A thousand fields in a hundred thousand groups each, many tables of them, and names that no
@@ -204,7 +242,7 @@ fn hidden_dates_and_numbers_through_ods() {
     let mut d = Definition::fresh(0, Range::read("A1:C5").unwrap());
     d.rows = vec![0];
     d.columns = vec![1];
-    d.values = vec![(2, Function::Sum)];
+    d.values = vec![Data::new(2, Function::Sum)];
     let day = |y, m, d| format!("{}", ooxml::format::series(y, m, d, false).unwrap());
     d.hidden.insert(0, [day(2024, 11, 5)].into());
     d.hidden.insert(1, ["3".to_string(), "2,25".into()].into());

@@ -77,6 +77,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pivot tables by dates and by intervals: Group Field, in the panel or over the table, puts dates by years, quarters, months, days
   or smaller, several at once, and numbers from, to and every so many. The groups that an Excel or LibreOffice file brings, also
   those made by hand, can be refreshed, changed and taken away.
+- Pivot tables show each value as a percentage of the total, the row or the column, with any of the eleven functions and a title of
+  its own; the items of a field are sorted by their name or by a value, and only the largest or the smallest ones can be left.
+  Tables that bring this from an XLSX or ODS file can be refreshed and changed.
+- The items a pivot table leaves out for not being among the largest ones are written in XLSX as Excel does, also from ODS.
 - What is hidden among the dates and numbers of a pivot table is kept hidden when LibreOffice refreshes it in an ODS file.
 - Slicers with a style of the workbook are drawn with it, and Slicer Settings makes new ones from a colour.
 - Bars and areas start where the axes cross when that is the end of the scale, as in Excel and LibreOffice.

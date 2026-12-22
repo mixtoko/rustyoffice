@@ -117,15 +117,15 @@ const FEATURES: &[Feature] = &[
         put(e, l, i, &[("E2", &format!("=SUM({n}[Uds])")), ("E3", &format!("=ROWS({n})"))])
     }),
     ("pivot", &[("<table:data-pilot-table ", 1)], &["Norte"], |e, l, i| {
-        use spreadsheet::pivot::{Definition, Function};
+        use spreadsheet::pivot::{Data, Definition, Function};
         put(e, l, i, SALES)?;
-        let d = Definition { rows: vec![0], columns: vec![1], values: vec![(2, Function::Sum)], ..Definition::fresh(i, r("A1:C5")) };
+        let d = Definition { rows: vec![0], columns: vec![1], values: vec![Data::new(2, Function::Sum)], ..Definition::fresh(i, r("A1:C5")) };
         e.create_pivot(l, &d, Target::Cell(i, 0, 5)).map(drop)
     }),
     ("pivot-chart-slicers", &[("<table:data-pilot-table ", 1), ("<chart:chart ", 1)], &["Norte"], |e, l, i| {
-        use spreadsheet::pivot::{Definition, Function};
+        use spreadsheet::pivot::{Data, Definition, Function};
         put(e, l, i, SALES)?;
-        let d = Definition { rows: vec![0], values: vec![(2, Function::Sum)], ..Definition::fresh(i, r("A1:C5")) };
+        let d = Definition { rows: vec![0], values: vec![Data::new(2, Function::Sum)], ..Definition::fresh(i, r("A1:C5")) };
         e.create_pivot(l, &d, Target::Cell(i, 0, 5))?;
         e.insert_pivot_chart(l, i, 0, 0)?;
         e.insert_slicers(l, &Of::Pivot { sheet: i, pivot: 0, fields: vec![0] }).map(drop)

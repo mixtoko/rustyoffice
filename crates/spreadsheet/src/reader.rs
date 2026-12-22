@@ -750,7 +750,7 @@ impl ReadState<'_> {
             let charts = p.names().any(|n| n.starts_with("xl/charts/"));
             // Always in the same order, that of their numbers.
             let mut tables: Vec<_> = self.rels.values().filter(|r| r.kind == "pivotTable").collect();
-            tables.sort_by_key(|r| (r.target.len(), r.target.as_str()));
+            tables.light_sort_by(|a, b| (a.target.len(), &a.target).cmp(&(b.target.len(), &b.target)));
             for r in tables {
                 // If it is not known where it is, the whole sheet is protected.
                 let table = p.xml(&r.target).ok();

@@ -1,7 +1,7 @@
 use super::*;
 use crate::edit::Editor;
 use crate::pivot::tests::{workbook, SALES};
-use crate::pivot::Function;
+use crate::pivot::{Data, Function};
 use crate::{Range, Target};
 
 /// `SALES` as a table, with slicers of its region and its product.
@@ -18,7 +18,7 @@ fn summary() -> (Workbook, Editor) {
     let (mut l, mut e) = workbook(SALES);
     let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
     d.rows = vec![0];
-    d.values = vec![(2, Function::Sum)];
+    d.values = vec![Data::new(2, Function::Sum)];
     e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
     e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![0, 1] }).unwrap();
     (l, e)
@@ -275,7 +275,7 @@ fn a_slicer_over_a_big_table() {
     e.write(&mut l, 0, v).unwrap();
     let r = Range { f0: 0, c0: 0, f1: n, c1: 2 };
     let mut d = Definition::fresh(0, r);
-    (d.rows, d.values) = (vec![0], vec![(2, Function::Sum)]);
+    (d.rows, d.values) = (vec![0], vec![Data::new(2, Function::Sum)]);
     e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
     e.create_table(&mut l, 0, r, true, None).unwrap();
     e.insert_slicers(&mut l, &Of::Table { sheet: 0, table: 0, columns: vec![0, 1] }).unwrap();
