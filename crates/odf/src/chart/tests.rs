@@ -63,7 +63,7 @@ fn columns_keep_everything() {
     assert_eq!(g.y.format.as_deref(), Some("0.00"));
     assert!(g.warnings.is_empty(), "{:?}", g.warnings);
     for (a, b) in original.groups[0].series.iter().zip(&g.groups[0].series) {
-        assert_eq!((&a.name, a.color, &a.categories, &a.values, &a.labels, &a.point_colors), (&b.name, b.color, &b.categories, &b.values, &b.labels, &b.point_colors));
+        assert_eq!((&a.name, a.color, &a.categories, &a.values, &a.labels, &a.point_colors), (&b.name, b.color, &b.categories, &b.values, &ooxml::chart::Labels { font: Default::default(), ..b.labels.clone() }, &b.point_colors));
         // Always absolute, and only once the sheet.
         assert_eq!(a.refs, b.refs);
     }
@@ -285,4 +285,38 @@ fn the_font_of_a_title_survives() {
     let r = n.find("title").and_then(|t| t.find("r")).and_then(|r| r.child("rPr")).unwrap();
     assert_eq!((r.attr("b"), r.find("latin").and_then(|l| l.attr("typeface")), r.find("srgbClr").and_then(|c| c.attr("val"))), (Some("1"), Some("Carlito"), Some("404040")), "{o}");
     assert!(r.attr("sz").is_some());
+}
+
+/// Each text keeps its letters both ways; a title that does not say it is bold, as Office draws it.
+#[test]
+fn letters_go_both_ways() {
+    use ooxml::chart::Font;
+    let part = |g: &ooxml::chart::Chart| Node::read(ooxml::chart::write::write(g, None).as_bytes()).unwrap();
+    let theme = Theme::default();
+    let mut g = ooxml::chart::preset::sample(ooxml::chart::preset::COLUMNS, &["A", "B", "C"], &["1", "2", "3", "4"], &theme);
+    let font = |i: u32| Font { name: Some(format!("F{i} & Co")), size: Some(10.5 + i as f32), bold: Some(i % 2 == 0), italic: Some(true), color: Some(i) };
+    g.title = Some("T".into());
+    (g.legend, g.x.title, g.y.title) = (Some(Pos::Bottom), Some("X".into()), Some("Y".into()));
+    (g.title_font, g.legend_font, g.x.title_font, g.x.font, g.y.font) = (font(1), font(2), font(3), font(4), font(5));
+    for s in g.series_mut() {
+        s.labels.value = true;
+        s.labels.font = font(6);
+    }
+    let there_and_back = |g: &ooxml::chart::Chart| {
+        let o = from_ooxml(&part(g), &theme, Data::Own, (400., 300.)).unwrap();
+        engine(&Node::read(to_ooxml(&Node::read(o.xml.as_bytes()).unwrap(), Data::Own).unwrap().xml.as_bytes()).unwrap(), &theme)
+    };
+    let h = there_and_back(&g);
+    let all = |g: &ooxml::chart::Chart| [&g.title_font, &g.legend_font, &g.x.title_font, &g.x.font, &g.y.font, &g.series().next().unwrap().labels.font].map(Font::clone);
+    assert_eq!(all(&h), all(&g));
+    assert_eq!((h.y.title_font.bold, h.y.title_font.size), (Some(true), Some(10.)));
+    // What the whole chart says is for all, and more in the title.
+    g.font = Font { size: Some(20.), bold: Some(false), ..Default::default() };
+    g.title_font = Font::default();
+    let h = there_and_back(&g);
+    assert_eq!((h.title_font.size, h.title_font.bold, h.y.title_font.size, h.legend_font.size), (Some(24.), Some(false), Some(20.), Some(12.5)));
+    // A title of ODF that does not say it is not bold.
+    let o = from_ooxml(&part(&g), &theme, Data::Own, (400., 300.)).unwrap().xml.replace(" fo:font-weight=\"normal\"", "");
+    let n = to_ooxml(&Node::read(o.as_bytes()).unwrap(), Data::Own).unwrap().xml;
+    assert_eq!(engine(&Node::read(n.as_bytes()).unwrap(), &theme).title_font.bold, Some(false));
 }

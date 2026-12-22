@@ -235,6 +235,18 @@ pub fn check_kept(before: &[u8], after: &[u8]) -> Result<(), String> {
     const CHANGE: [&[u8]; 13] = [b"V", b"I", b"RV", b"AS", b"AP", b"XFA", b"AcroForm", b"Annots", b"Fields", b"SigFlags", b"StructTreeRoot", b"Extensions", b"Version"];
     let open = |b: &[u8]| File::open(b.to_vec(), None).map_err(|e| format!("{e:?}"));
     let (old, new) = (open(before)?, open(after)?);
+    // A string or a dictionary that nobody closes goes on to the end of the file: with something
+    // after it, it says more, though not a byte of it has changed.
+    let open_ended = |n: u32| {
+        let Some(crate::file::Entry::At(at)) = old.entries().get(&n).copied() else { return false };
+        let mut l = Lexer::new(old.data(), at);
+        for _ in 0..3 {
+            l.token();
+        }
+        l.object(0);
+        l.skip_white();
+        l.pos >= old.data().len()
+    };
     let rest = |o: &Obj| match o {
         Obj::Dict(d) => Obj::Dict(Dict(d.0.iter().filter(|(k, _)| !CHANGE.contains(&&k[..])).cloned().collect())),
         o => o.clone(),
@@ -247,7 +259,7 @@ pub fn check_kept(before: &[u8], after: &[u8]) -> Result<(), String> {
             (a, _) => a.is_none(),
         };
         // One that cannot be read for how much there is says nothing.
-        if !same && !old.exhausted.get() && !new.exhausted.get() {
+        if !same && !old.exhausted.get() && !new.exhausted.get() && !open_ended(*n) {
             return Err(format!("object {n} is not the one there was"));
         }
     }
