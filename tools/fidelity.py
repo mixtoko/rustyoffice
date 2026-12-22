@@ -75,7 +75,8 @@ def libreoffice(files, work, env, jobs):
     os.makedirs(links, exist_ok=True)
     pdf, pending = {}, {}
     for f in files:
-        k = digest(f)
+        # The same bytes may be different documents by their extension (empty files).
+        k = digest(f) + os.path.splitext(f)[1].replace(".", "-")
         pdf[f] = os.path.join(out, k + ".pdf")
         if not os.path.exists(pdf[f]):
             link = os.path.join(links, k + os.path.splitext(f)[1])
