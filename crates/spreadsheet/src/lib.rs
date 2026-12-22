@@ -89,6 +89,7 @@ mod tables_edit;
 pub mod pivot_charts;
 pub mod slicers;
 mod slicers_edit;
+pub mod timelines;
 pub use tables_edit::{for_ods, Settings as TableSettings};
 pub use slicers_edit::Of;
 pub mod trace;

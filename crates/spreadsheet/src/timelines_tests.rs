@@ -1,0 +1,115 @@
+use super::*;
+use crate::pivot::tests::workbook;
+use crate::pivot::Function;
+use crate::{Range, Target};
+use ooxml::Package;
+
+const BANK: &[&str] = &["Fecha;Zona;Importe", "05/11/2025;Norte;10", "20/12/2025;Sur;20", "03/01/2026;Norte;30", "31/03/2026;Sur;40", "01/04/2026;Norte;50"];
+
+/// A pivot table by zone at F1 with a timeline of the dates.
+fn bank() -> (Workbook, Editor) {
+    let (mut l, mut e) = workbook(BANK);
+    let mut d = Definition::fresh(0, Range::read("A1:C6").unwrap());
+    d.rows = vec![1];
+    d.values = vec![(2, Function::Sum)];
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
+    assert_eq!(l.date_fields(&d), [0]);
+    assert!(e.insert_timelines(&mut l, 0, 0, &[1]).is_err());
+    assert_eq!(e.insert_timelines(&mut l, 0, 0, &[0]).unwrap(), (0, vec![0]));
+    (l, e)
+}
+fn reread(l: &Workbook, e: &mut Editor) -> (Workbook, Editor, Package) {
+    let b = e.bytes(l).unwrap();
+    let mut q = Package::from_bytes(b.clone()).unwrap();
+    let m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    (m, Editor::from_package(Package::from_bytes(b).unwrap()).unwrap(), q)
+}
+/// The steps: chosen in capitals, without data in brackets.
+fn line(l: &Workbook) -> String {
+    let (v, missing) = l.slicer(0, 0).unwrap().periods();
+    assert!(!missing);
+    let one = |p: &Period| {
+        let t = if p.selected { p.label.to_uppercase() } else { p.label.to_lowercase() };
+        let t = if p.data { t } else { format!("({t})") };
+        p.above.as_ref().map_or(t.clone(), |a| format!("{a}:{t}"))
+    };
+    v.iter().map(one).collect::<Vec<_>>().join(" ")
+}
+fn totals(l: &Workbook) -> Vec<String> {
+    (1..8).map(|f| (l.visible(&l.sheets[0], f, 5), l.visible(&l.sheets[0], f, 6))).take_while(|x| !x.0.is_empty()).map(|x| format!("{} {}", x.0, x.1)).collect()
+}
+
+#[test]
+fn days_and_steps() {
+    for (n, y, m, d) in [(1, 1900, 1, 1), (60 + 1, 1900, 3, 1), (45_658, 2025, 1, 1), (LAST, 9999, 12, 31)] {
+        assert_eq!(day(y, m, d), n);
+    }
+    assert_eq!((step(Level::Quarters, day(2025, 12, 20)), step(Level::Months, day(2024, 2, 29))), ((day(2025, 10, 1), day(2026, 1, 1)), (day(2024, 2, 1), day(2024, 3, 1))));
+    assert_eq!((iso_time(45_658.5), from_iso("2025-01-01T12:00:00")), ("2025-01-01T12:00:00".into(), Some(45_658)));
+}
+
+#[test]
+fn a_pivot_table_filtered_by_dates() {
+    let (mut l, mut e) = bank();
+    assert_eq!(l.slicer(0, 0).unwrap().span_text(), "Todos los periodos");
+    e.time_level(&mut l, 0, 0, Level::Quarters).unwrap();
+    assert_eq!(line(&l), "2025:(T1) (T2) (T3) T4 2026:T1 T2 (T3) (T4)");
+    let quarter = |l: &Workbook, k: usize| l.slicer(0, 0).unwrap().periods().0[k].span;
+    let s = quarter(&l, 4);
+    e.choose_span(&mut l, 0, 0, Some(s), false).unwrap();
+    assert_eq!((line(&l).as_str(), totals(&l)), ("2025:(t1) (t2) (t3) t4 2026:T1 t2 (t3) (t4)", vec!["Norte 30".to_string(), "Sur 40".into(), "Total general 70".into()]));
+    // Up to another one, and back.
+    let s = quarter(&l, 5);
+    e.choose_span(&mut l, 0, 0, Some(s), true).unwrap();
+    assert_eq!((l.slicer(0, 0).unwrap().span_text().as_str(), totals(&l)[0].as_str()), ("T1 2026 – T2 2026", "Norte 80"));
+    e.undo(&mut l, false).unwrap();
+    assert_eq!((l.slicer(0, 0).unwrap().span_text().as_str(), totals(&l)[0].as_str()), ("T1 2026", "Norte 30"));
+    // The file has it all, and opened again it goes on.
+    let (mut m, mut f, mut q) = reread(&l, &mut e);
+    assert_eq!((line(&m), totals(&m), m.slicer(0, 0)), (line(&l), totals(&l), l.slicer(0, 0)));
+    let part = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    let cache = part(&mut q, "xl/timelineCaches/timelineCache1.xml");
+    assert!(cache.contains("filterType=\"dateBetween\"><selection startDate=\"2026-01-01T00:00:00\" endDate=\"2026-03-31T00:00:00\"/><bounds startDate=\"2025-01-01T00:00:00\" endDate=\"2027-01-01T00:00:00\"/>"), "{cache}");
+    let pivot = part(&mut q, "xl/pivotTables/pivotTable1.xml");
+    assert!(pivot.contains("type=\"dateBetween\"") && pivot.contains("val=\"46112\""), "{pivot}");
+    let shared = part(&mut q, "xl/pivotCache/pivotCacheDefinition1.xml");
+    assert!(shared.contains("containsDate=\"1\"") && shared.contains("<d v=\"2026-01-03T00:00:00\"/>"), "{shared}");
+    // A date that arrives inside of the span is counted, and one outside of it is not.
+    f.write(&mut m, 0, vec![(1, 0, "02/02/2026".into()), (4, 0, "09/09/2026".into())]).unwrap();
+    f.refresh_pivot(&mut m, 0, 0).unwrap();
+    assert_eq!(totals(&m), ["Norte 40", "Total general 40"]);
+    // Everything again, and nothing of the filter is left.
+    f.choose_span(&mut m, 0, 0, None, false).unwrap();
+    assert_eq!(totals(&m), ["Norte 90", "Sur 60", "Total general 150"]);
+    let (_, _, mut q) = reread(&m, &mut f);
+    assert!(!part(&mut q, "xl/pivotTables/pivotTable1.xml").contains("<filter"));
+}
+
+/// Its field filtered from the pivot table itself is no longer a span; without the pivot table, or
+/// taken away, nothing of the timeline is left in the file.
+#[test]
+fn a_timeline_and_its_pivot_table() {
+    let (mut l, mut e) = bank();
+    let s = l.slicer(0, 0).unwrap().periods().0[12].span;
+    e.choose_span(&mut l, 0, 0, Some(s), false).unwrap();
+    let mut d = e.read_pivot(&l, 0, 0).unwrap();
+    assert_eq!(d.hidden[&0].len(), 4);
+    let first = d.hidden[&0].first().unwrap().clone();
+    d.hidden.get_mut(&0).unwrap().remove(&first);
+    e.change_pivot(&mut l, 0, 0, &d).unwrap();
+    assert_eq!(l.slicer(0, 0).unwrap().time.as_ref().unwrap().span, None);
+    let (m, ..) = reread(&l, &mut e);
+    assert_eq!((totals(&m), line(&m)), (totals(&l), line(&l)));
+    // A title and a style of its own.
+    let new = Settings { caption: "Cuándo".into(), style: Some("TimeSlicerStyleDark3".into()), ..Settings::of(l.slicer(0, 0).unwrap()) };
+    e.change_slicer(&mut l, 0, 0, &new).unwrap();
+    let (m, _, _) = reread(&l, &mut e);
+    assert_eq!(Settings::of(m.slicer(0, 0).unwrap()), new);
+    for whole in [false, true] {
+        let (mut l, mut e) = (l.clone(), Editor::new(e.bytes(&l).unwrap(), false).unwrap());
+        if whole { e.remove_pivot(&mut l, 0, 0).unwrap() } else { e.remove_object(&mut l, 0, 0).unwrap() };
+        let (m, _, q) = reread(&l, &mut e);
+        assert!(m.sheets[0].objects.is_empty() && m.names.is_empty());
+        assert!(!q.names().any(|n| n.contains("timeline")), "{:?}", q.names().collect::<Vec<_>>());
+    }
+}

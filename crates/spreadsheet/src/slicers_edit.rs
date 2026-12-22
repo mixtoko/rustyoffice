@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write;
 use std::sync::Arc;
 
-const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+pub(crate) const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const RNS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006";
 const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
@@ -31,6 +31,13 @@ const BOOK_PIVOT: &str = "{BBE1A952-AA13-448e-AADC-164F8A28A991}";
 const BOOK_TABLE: &str = "{46BE6895-7355-4a93-B00E-2C351335B9C9}";
 const CACHE_ID: &str = "{725AE2AE-9491-48be-B2B4-4EB974FC3084}";
 const TABLE_CACHE: &str = "{2F2917AC-EB37-4324-AD4E-5DD8C200BD13}";
+
+/// The same for timelines, which only are of pivot tables.
+const SHEET_TIME: &str = "{7E03D99C-DC04-49d9-9315-930204A7B6E9}";
+const BOOK_TIME: &str = "{D0CA8CA8-9F24-4464-BF8E-62219DCF47F9}";
+const RELS_TIME: &str = "http://schemas.microsoft.com/office/2011/relationships";
+/// Size of a new timeline in pixels.
+const SIZE_TIME: (f64, f64) = (350., 143.);
 
 /// What new slicers filter: a table or a pivot table, by its sheet and place, and which of its
 /// columns or fields.
@@ -133,6 +140,9 @@ impl Editor {
         let was = Settings::of(&s);
         if was == *new {
             return Ok(());
+        }
+        if s.time.is_some() {
+            return self.change_timeline(l, i, o, &s, new);
         }
         let focus = crate::Range::single(0, 0);
         self.whole(l, (i, focus), |e, l| {
@@ -269,6 +279,16 @@ impl Editor {
     /// New slicers, side by side at the right of what they filter. Returns their sheet and which
     /// objects they are.
     pub fn insert_slicers(&mut self, l: &mut Workbook, of: &Of) -> R<(usize, Vec<usize>)> {
+        self.insert_filters(l, of, false)
+    }
+    /// The same with timelines, of fields of dates of a pivot table.
+    pub fn insert_timelines(&mut self, l: &mut Workbook, sheet: usize, pivot: usize, fields: &[usize]) -> R<(usize, Vec<usize>)> {
+        if l.f1904 {
+            return Err("Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900".into());
+        }
+        self.insert_filters(l, &Of::Pivot { sheet, pivot, fields: fields.to_vec() }, true)
+    }
+    fn insert_filters(&mut self, l: &mut Workbook, of: &Of, time: bool) -> R<(usize, Vec<usize>)> {
         if self.is_csv() {
             return Err("Un CSV no guarda segmentaciones: guárdalo como Excel".into());
         }
@@ -298,17 +318,24 @@ impl Editor {
                     for c in columns {
                         let t = &l.sheets[i].tables[*table];
                         let (caption, column) = t.columns.get(*c).cloned().zip(t.column_ids.get(*c).copied()).ok_or("Esa columna no es de la tabla")?;
-                        out.push(s.insert_slicer(l, i, range, &caption, Source::Table { table: t.id, column })?);
+                        out.push(s.insert_slicer(l, i, range, &caption, Source::Table { table: t.id, column }, false)?);
                     }
                 }
                 Of::Pivot { pivot, fields: which, .. } => {
                     let d = s.read_pivot(l, i, *pivot)?;
+                    if time && which.iter().any(|c| !l.date_fields(&d).contains(c)) {
+                        return Err("Una escala de tiempo necesita un campo que solo tenga fechas".into());
+                    }
                     s.unrecorded(|s| s.write_pivot(l, i, *pivot, &d, which))?;
                     // Where it is after computing it again.
                     let (range, part, names) = (l.sheets[i].pivots[*pivot], l.sheets[i].pivot_parts[*pivot].clone(), fields(l, &d));
                     for c in which {
                         let field = names.get(*c).cloned().ok_or("La tabla dinámica ya no tiene ese campo")?;
-                        out.push(s.insert_slicer(l, i, range, &field, Source::Pivot { parts: vec![part.clone()], field: field.clone(), items: Default::default() })?);
+                        out.push(s.insert_slicer(l, i, range, &field, Source::Pivot { parts: vec![part.clone()], field: field.clone(), items: Default::default() }, time)?);
+                    }
+                    if time {
+                        // Its dates are written as dates, now that a timeline needs them.
+                        s.unrecorded(|s| s.change_pivot(l, i, *pivot, &d))?;
                     }
                     s.sync_slicers(l, i, *pivot, &d)?;
                 }
@@ -316,33 +343,35 @@ impl Editor {
             Ok((i, out))
         })
     }
-    fn insert_slicer(&mut self, l: &mut Workbook, i: usize, r: crate::Range, caption: &str, source: Source) -> R<usize> {
+    fn insert_slicer(&mut self, l: &mut Workbook, i: usize, r: crate::Range, caption: &str, source: Source, time: bool) -> R<usize> {
+        let size = if time { SIZE_TIME } else { SIZE };
         self.package.refresh();
         let h = l.sheets[i].clone();
         let (x0, y) = (h.width.pos(r.c1 + 1) + 20., h.height.pos(r.f0));
         let mut x = x0;
-        while let Some(c) = h.objects.iter().map(|o| bbox(&h, &o.anchor)).find(|c| c[0] < x + SIZE.0 && c[0] + c[2] > x && c[1] < y + SIZE.1 && c[1] + c[3] > y) {
+        while let Some(c) = h.objects.iter().map(|o| bbox(&h, &o.anchor)).find(|c| c[0] < x + size.0 && c[0] + c[2] > x && c[1] < y + size.1 && c[1] + c[3] > y) {
             x = c[0] + c[2] + 12.;
         }
         let p = point(&h, x, y);
         let (sheet, book) = (self.parts[i].clone(), self.workbook_part.clone());
         // Names that no other slicer, cache or defined name has.
         let (mut names, mut caches) = (HashSet::new(), HashSet::new());
-        for q in self.package.names().filter(|n| n.starts_with("xl/slicer")).map(String::from).collect::<Vec<_>>() {
+        for q in self.package.names().filter(|n| n.starts_with("xl/slicer") || n.starts_with("xl/timeline")).map(String::from).collect::<Vec<_>>() {
             let Ok(n) = self.package.xml(&q) else { continue };
-            if n.is("slicerCacheDefinition") {
+            if n.is("slicerCacheDefinition") || n.is("timelineCacheDefinition") {
                 caches.extend(n.attr("name").map(str::to_lowercase));
             }
-            names.extend(n.all_items("slicer").filter_map(|s| s.attr("name").map(str::to_lowercase)));
+            names.extend(n.children.iter().filter(|s| s.is("slicer") || s.is("timeline")).filter_map(|s| s.attr("name").map(str::to_lowercase)));
         }
         caches.extend(l.names.iter().map(|n| n.name.to_lowercase()));
         let name = unique(caption, &names, " ");
         let clean: String = caption.chars().map(|c| if c.is_alphanumeric() || c == '.' { c } else { '_' }).collect();
-        let cache = unique(&format!("Slicer_{clean}"), &caches, "");
+        let cache = unique(&format!("{}_{clean}", if time { "NativeTimeline" } else { "Slicer" }), &caches, "");
         let of_table = matches!(source, Source::Table { .. });
 
         // What it filters.
-        let mut o = format!("{HEADER}<slicerCacheDefinition xmlns=\"{X14}\" xmlns:mc=\"{MC}\" mc:Ignorable=\"x\" xmlns:x=\"{M}\" name=\"{}\" sourceName=\"{}\">", escape(&cache), escape(caption));
+        let (root, own) = if time { ("timelineCacheDefinition", X15) } else { ("slicerCacheDefinition", X14) };
+        let mut o = format!("{HEADER}<{root} xmlns=\"{own}\" xmlns:mc=\"{MC}\" mc:Ignorable=\"x\" xmlns:x=\"{M}\" name=\"{}\" sourceName=\"{}\">", escape(&cache), escape(caption));
         match &source {
             Source::Table { table, column } => {
                 let _ = write!(o, "<extLst><x:ext uri=\"{TABLE_CACHE}\" xmlns:x15=\"{X15}\"><x15:tableSlicerCache tableId=\"{table}\" column=\"{column}\"/></x:ext></extLst>");
@@ -356,14 +385,20 @@ impl Editor {
                     let _ = write!(o, "<pivotTable tabId=\"{id}\" name=\"{}\"/>", escape(n.attr("name").unwrap_or_default()));
                 }
                 // The items are written when it is filled in.
-                o.push_str("</pivotTables><data><tabular pivotCacheId=\"1\"/></data>");
+                o.push_str("</pivotTables>");
+                o.push_str(if time { "<state minimalRefreshVersion=\"6\" lastRefreshVersion=\"6\" pivotCacheId=\"1\" filterType=\"unknown\"/>" } else { "<data><tabular pivotCacheId=\"1\"/></data>" });
             }
             Source::Unknown => {}
         }
-        o.push_str("</slicerCacheDefinition>");
-        let cache_part = free(&self.package, "xl/slicerCaches/slicerCache");
-        let rel = add_part(&mut self.package, &book, &cache_part, o.into_bytes(), &format!("{RELS}/slicerCache"), "application/vnd.ms-excel.slicerCache+xml").map_err(err)?;
+        let _ = write!(o, "</{root}>");
+        let (kind, rels) = if time { ("timeline", RELS_TIME) } else { ("slicer", RELS) };
+        let cache_part = free(&self.package, &format!("xl/{kind}Caches/{kind}Cache"));
+        let rel = add_part(&mut self.package, &book, &cache_part, o.into_bytes(), &format!("{rels}/{kind}Cache"), &format!("application/vnd.ms-excel.{kind}Cache+xml")).map_err(err)?;
         self.workbook_xml(|a| {
+            if time {
+                let inner = format!("<x15:timelineCacheRef xmlns:x15=\"{X15}\" xmlns:r=\"{RNS}\" r:id=\"{rel}\"/>");
+                return add_extension(a, BOOK_TIME, ("x15", X15), "timelineCacheRefs", &inner);
+            }
             let inner = format!("<x14:slicerCache xmlns:x14=\"{X14}\" xmlns:r=\"{RNS}\" r:id=\"{rel}\"/>");
             let (uri, ns) = if of_table { (BOOK_TABLE, ("x15", X15)) } else { (BOOK_PIVOT, ("x14", X14)) };
             add_extension(a, uri, ns, "slicerCaches", &inner);
@@ -373,10 +408,11 @@ impl Editor {
         self.write_names(l, None, Some(&entry))?;
 
         // Its look, in the part of the sheet for slicers of its kind.
-        let uri = if of_table { SHEET_TABLE } else { SHEET_PIVOT };
-        let look = format!("<slicer xmlns=\"{X14}\" name=\"{}\" cache=\"{}\" caption=\"{}\" rowHeight=\"{ROW}\"/>", escape(&name), escape(&cache), escape(caption));
+        let uri = if time { SHEET_TIME } else if of_table { SHEET_TABLE } else { SHEET_PIVOT };
+        let more = if time { "level=\"2\" selectionLevel=\"2\"".to_string() } else { format!("rowHeight=\"{ROW}\"") };
+        let look = format!("<{kind} xmlns=\"{own}\" name=\"{}\" cache=\"{}\" caption=\"{}\" {more}/>", escape(&name), escape(&cache), escape(caption));
         let known = h.objects.iter().find_map(|o| match &o.content {
-            Content::Slicer(s) if !s.part.is_empty() && matches!(s.source, Source::Table { .. }) == of_table => Some(s.part.clone()),
+            Content::Slicer(s) if !s.part.is_empty() && s.time.is_some() == time && matches!(s.source, Source::Table { .. }) == of_table => Some(s.part.clone()),
             _ => None,
         });
         let part = match known {
@@ -387,7 +423,7 @@ impl Editor {
                     e.remove_attr("xmlns");
                     let pre = a.root.prefix().to_string();
                     if !pre.is_empty() {
-                        e.name = format!("{pre}:slicer").into();
+                        e.name = format!("{pre}:{kind}").into();
                     }
                     // All of them have an identifier, or none does.
                     if let Some(k) = a.root.elems().find_map(|s| s.list().into_iter().find(|x| x.0.ends_with(":uid")).map(|x| x.0.to_string())) {
@@ -401,36 +437,42 @@ impl Editor {
                 part
             }
             None => {
-                let part = free(&self.package, "xl/slicers/slicer");
-                let x = format!("{HEADER}<slicers xmlns=\"{X14}\" xmlns:mc=\"{MC}\" mc:Ignorable=\"x\" xmlns:x=\"{M}\">{}</slicers>", look.replacen(&format!(" xmlns=\"{X14}\""), "", 1));
-                let rel = add_part(&mut self.package, &sheet, &part, x.into_bytes(), &format!("{RELS}/slicer"), "application/vnd.ms-excel.slicer+xml").map_err(err)?;
+                let part = free(&self.package, &format!("xl/{kind}s/{kind}"));
+                let x = format!("{HEADER}<{kind}s xmlns=\"{own}\" xmlns:mc=\"{MC}\" mc:Ignorable=\"x\" xmlns:x=\"{M}\">{}</{kind}s>", look.replacen(&format!(" xmlns=\"{own}\""), "", 1));
+                let rel = add_part(&mut self.package, &sheet, &part, x.into_bytes(), &format!("{rels}/{kind}"), &format!("application/vnd.ms-excel.{kind}+xml")).map_err(err)?;
                 self.tail(l, i, |a, _| {
+                    if time {
+                        add_extension(a, uri, ("x15", X15), "timelineRefs", &format!("<x15:timelineRef xmlns:x15=\"{X15}\" xmlns:r=\"{RNS}\" r:id=\"{rel}\"/>"));
+                        return Ok(());
+                    }
                     add_extension(a, uri, ("x14", X14), "slicerList", &format!("<x14:slicer xmlns:x14=\"{X14}\" xmlns:r=\"{RNS}\" r:id=\"{rel}\"/>"));
                     Ok(())
                 })?;
                 part
             }
         };
-        let n = self.draw_slicer(i, &name, p, of_table)?;
-        let mut s = Slicer { source, caption: caption.into(), ..Slicer::named(&name) };
+        let n = self.draw_slicer(i, &name, p, of_table, time)?;
+        let mut s = Slicer { source, caption: caption.into(), time: time.then(Default::default), ..Slicer::named(&name) };
         (s.cache, s.part, s.cache_part) = (cache, part, cache_part);
         let h = Arc::make_mut(&mut l.sheets[i]);
-        h.objects.push(Object { anchor: Anchor::OneCell(p, SIZE.0, SIZE.1), content: Content::Slicer(Arc::new(s)), n });
+        h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Slicer(Arc::new(s)), n });
         Ok(h.objects.len() - 1)
     }
     /// Its place in the drawing. Programs that do not know slicers show a box with its name.
-    fn draw_slicer(&mut self, i: usize, name: &str, p: Point, of_table: bool) -> R<usize> {
+    fn draw_slicer(&mut self, i: usize, name: &str, p: Point, of_table: bool, time: bool) -> R<usize> {
+        let size = if time { SIZE_TIME } else { SIZE };
         let drawing = self.drawing_part(i)?;
         edit(&mut self.package, &drawing, |a| {
             let mut id = 1;
             a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
-            let (cx, cy) = ((SIZE.0 * EMU) as i64, (SIZE.1 * EMU) as i64);
-            let (need, ns) = if of_table { ("sle15", "http://schemas.microsoft.com/office/drawing/2012/slicer") } else { ("a14", "http://schemas.microsoft.com/office/drawing/2010/main") };
-            let sle = "http://schemas.microsoft.com/office/drawing/2010/slicer";
+            let (cx, cy) = ((size.0 * EMU) as i64, (size.1 * EMU) as i64);
+            let tsle = "http://schemas.microsoft.com/office/drawing/2012/timeslicer";
+            let (need, ns) = if time { ("tsle", tsle) } else if of_table { ("sle15", "http://schemas.microsoft.com/office/drawing/2012/slicer") } else { ("a14", "http://schemas.microsoft.com/office/drawing/2010/main") };
+            let (sle, tag) = if time { (tsle, "timeslicer") } else { ("http://schemas.microsoft.com/office/drawing/2010/slicer", "slicer") };
             let text = escape(name);
             let e = a.from_text(&format!(
                 "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:from><xdr:ext cx=\"{cx}\" cy=\"{cy}\"/>\
-                 <mc:AlternateContent xmlns:mc=\"{MC}\"><mc:Choice xmlns:{need}=\"{ns}\" Requires=\"{need}\"><xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"{id}\" name=\"{text}\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{sle}\"><sle:slicer xmlns:sle=\"{sle}\" name=\"{text}\"/></a:graphicData></a:graphic></xdr:graphicFrame></mc:Choice>\
+                 <mc:AlternateContent xmlns:mc=\"{MC}\"><mc:Choice xmlns:{need}=\"{ns}\" Requires=\"{need}\"><xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"{id}\" name=\"{text}\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{sle}\"><sle:{tag} xmlns:sle=\"{sle}\" name=\"{text}\"/></a:graphicData></a:graphic></xdr:graphicFrame></mc:Choice>\
                  <mc:Fallback><xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr><xdr:cNvPr id=\"0\" name=\"\"/><xdr:cNvSpPr><a:spLocks noTextEdit=\"1\"/></xdr:cNvSpPr></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val=\"FFFFFF\"/></a:solidFill><a:ln w=\"1\"><a:solidFill><a:srgbClr val=\"808080\"/></a:solidFill></a:ln></xdr:spPr><xdr:txBody><a:bodyPr vertOverflow=\"clip\" horzOverflow=\"clip\"/><a:lstStyle/><a:p><a:r><a:rPr sz=\"1100\"/><a:t>{text}</a:t></a:r></a:p></xdr:txBody></xdr:sp></mc:Fallback></mc:AlternateContent><xdr:clientData/></xdr:oneCellAnchor>",
                 p.col,
                 (p.dx * EMU) as i64,
@@ -458,7 +500,7 @@ impl Editor {
             if !left {
                 if let Some(rel) = rel_of(&mut self.package, &sheet, &s.part) {
                     self.tail(l, i, |a, _| {
-                        remove_extension(a, "slicerList", &rel);
+                        remove_extension(a, if s.time.is_some() { "timelineRefs" } else { "slicerList" }, &rel);
                         Ok(())
                     })?;
                 }
@@ -470,9 +512,9 @@ impl Editor {
     /// Removes those caches, by name and part, if no slicer uses them any more.
     pub(crate) fn drop_caches(&mut self, l: &mut Workbook, v: &[(String, String)]) -> R<()> {
         let mut used = HashSet::new();
-        for p in self.package.names().filter(|n| n.starts_with("xl/slicers/")).map(String::from).collect::<Vec<_>>() {
+        for p in self.package.names().filter(|n| n.starts_with("xl/slicers/") || n.starts_with("xl/timelines/")).map(String::from).collect::<Vec<_>>() {
             if let Ok(n) = self.package.xml(&p) {
-                used.extend(n.all_items("slicer").filter_map(|s| s.attr("cache").map(str::to_lowercase)));
+                used.extend(n.children.iter().filter_map(|s| s.attr("cache").map(str::to_lowercase)));
             }
         }
         let book = self.workbook_part.clone();
@@ -481,7 +523,10 @@ impl Editor {
                 continue;
             }
             if let Some(rel) = rel_of(&mut self.package, &book, part) {
-                self.workbook_xml(|a| remove_extension(a, "slicerCaches", &rel))?;
+                self.workbook_xml(|a| {
+                    remove_extension(a, "slicerCaches", &rel);
+                    remove_extension(a, "timelineCacheRefs", &rel);
+                })?;
             }
             remove_part(&mut self.package, &book, part).map_err(err)?;
             if l.names.iter().any(|n| n.sheet.is_none() && n.name.eq_ignore_ascii_case(name)) {
@@ -553,6 +598,14 @@ impl Editor {
         }
         out
     }
+    /// Those that have a timeline: their dates are written as such.
+    pub(crate) fn timed(&self, l: &Workbook, part: &str, d: &Definition) -> BTreeSet<usize> {
+        let of = |s: &Slicer| match &s.source {
+            Source::Pivot { parts, field, .. } if s.time.is_some() && parts.iter().any(|p| p == part) => place(l, d, field),
+            _ => None,
+        };
+        l.sheets.iter().flat_map(|h| &h.objects).filter_map(|o| if let Content::Slicer(s) = &o.content { of(s) } else { None }).collect()
+    }
     /// Brings the slicers of a pivot table up to date with it, in the model and in the file.
     pub(crate) fn sync_slicers(&mut self, l: &mut Workbook, sheet: usize, k: usize, d: &Definition) -> R<()> {
         let part = l.sheets[sheet].pivot_parts[k].clone();
@@ -577,6 +630,15 @@ impl Editor {
             let list = crate::pivot::items_with_data(l, d, c);
             let mut entries = s.of_items(&list, d.hidden.get(&c));
             l.name_items(d, c, &list, &mut entries);
+            if s.time.is_some() {
+                let source = Source::Pivot { parts: parts.clone(), field: field.clone(), items: Arc::new(entries) };
+                let s = Slicer { source: source.clone(), ..(*s).clone() };
+                self.write_state(&s, id)?;
+                if let Content::Slicer(x) = &mut Arc::make_mut(&mut l.sheets[i]).objects[o].content {
+                    Arc::make_mut(x).source = source;
+                }
+                continue;
+            }
             let shared: Vec<String> = shared_items(&mut self.package, &cache, field).iter().map(Item::key).collect();
             let index: std::collections::HashMap<&str, usize> = shared.iter().enumerate().rev().map(|(x, k)| (k.as_str(), x)).collect();
             let mut x = String::new();
@@ -650,7 +712,7 @@ impl Editor {
     }
     /// Makes sure that a pivot cache has those items of its fields, without moving the ones it
     /// had. Returns the keys of all the items of those fields.
-    pub(crate) fn extend_cache(&mut self, cache: &str, items: &BTreeMap<usize, Vec<Item>>) -> R<Shared> {
+    pub(crate) fn extend_cache(&mut self, cache: &str, items: &BTreeMap<usize, Vec<Item>>, timed: &BTreeSet<usize>) -> R<Shared> {
         let (out, grown) = edit(&mut self.package, cache, |a| {
             a.root.set_attr("refreshOnLoad", "1");
             let (mut out, mut grown) = (Shared::new(), false);
@@ -666,8 +728,9 @@ impl Editor {
                         a.new(&if pre.is_empty() { "sharedItems".to_string() } else { format!("{pre}:sharedItems") })
                     }
                 };
+                let as_dates = timed.contains(c) && !shared.elems().any(|e| e.is("d"));
                 let mut all: Vec<Item> = shared.elems().map(|e| crate::pivot_edit::item_of(e.local(), e.attr("v").as_deref())).collect();
-                let dates = shared.elems().any(|e| e.is("d"));
+                let dates = as_dates || shared.elems().any(|e| e.is("d"));
                 let mut keys: Vec<String> = all.iter().map(Item::key).collect();
                 let known: HashSet<String> = keys.iter().cloned().collect();
                 for x in wanted {
@@ -675,7 +738,7 @@ impl Editor {
                         fresh.push(x.clone());
                     }
                 }
-                if !fresh.is_empty() {
+                if !fresh.is_empty() || as_dates {
                     grown = true;
                     let pre = match shared.prefix() {
                         "" => String::new(),
@@ -683,6 +746,7 @@ impl Editor {
                     };
                     for x in &fresh {
                         let (n, v) = match x {
+                            Item::Num(n) if dates && *n >= 1. => ("d", Some(crate::timelines::iso_time(*n))),
                             Item::Num(n) => ("n", Some(n.to_string())),
                             Item::Txt(t) => ("s", Some(t.clone())),
                             Item::Log(b) => ("b", Some((*b as u8).to_string())),
@@ -697,6 +761,9 @@ impl Editor {
                         keys.push(x.key());
                     }
                     all.extend(fresh);
+                    if timed.contains(c) {
+                        crate::timelines::date_items(&mut shared, &all);
+                    }
                     shared.set_attr("count", &all.len().to_string());
                     if !dates {
                         for k in ["containsSemiMixedTypes", "containsNonDate", "containsString", "containsMixedTypes", "containsNumber", "containsInteger", "minValue", "maxValue", "containsBlank", "longText"] {
@@ -707,6 +774,9 @@ impl Editor {
                         }
                     }
                     if let Some(f) = a.root.child_mut("cacheFields").and_then(|f| f.elems_mut().find(|e| e.id == id)) {
+                        if timed.contains(c) {
+                            f.set_attr("numFmtId", "14");
+                        }
                         f.remove("sharedItems");
                         f.children.insert(0, Child::E(shared));
                     }
@@ -730,7 +800,7 @@ impl Editor {
 }
 
 /// The field of the source with that name.
-fn place(l: &Workbook, d: &Definition, field: &str) -> Option<usize> {
+pub(crate) fn place(l: &Workbook, d: &Definition, field: &str) -> Option<usize> {
     let field = field.trim().to_lowercase();
     fields(l, d).iter().position(|n| n.to_lowercase() == field)
 }
