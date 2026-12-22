@@ -480,6 +480,7 @@ Hay otra columna con un filtro especial (por color, por condición…) que aquí
 no existe la función {}	there is no function called {}
 {} todavía no se puede escribir en RustyOffice	{} cannot be typed in RustyOffice yet
 la fórmula no está bien escrita	the formula is not written correctly
+La fórmula lee una tabla que no existe	The formula reads a table that does not exist
 La celda de la fórmula tiene que tener una fórmula	The formula cell must contain a formula
 La celda variable tiene que tener un valor, no una fórmula	The variable cell must contain a value, not a formula
 Escribe el valor buscado	Type the target value
