@@ -994,7 +994,8 @@ ese valor no es para ese campo	dieser Wert passt nicht zu diesem Feld
 no hay letras para escribir ese texto en el formulario	es gibt keine Schrift, um diesen Text in das Formular zu schreiben
 quien firmó el PDF no permite cambiarlo	wer das PDF signiert hat, erlaubt keine Änderungen
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	ein Feld des Formulars wird nicht ganz verstanden und kann nicht ohne Verlust geändert werden
-un formulario cifrado no se puede rellenar todavía	ein verschlüsseltes Formular kann noch nicht ausgefüllt werden
+los permisos del PDF no dejan rellenar el formulario	die Berechtigungen des PDF lassen das Ausfüllen des Formulars nicht zu
+el cifrado del PDF no se puede escribir	die Verschlüsselung des PDF kann nicht geschrieben werden
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Zeitachsen brauchen eine Arbeitsmappe, die Datumswerte ab 1900 zählt
 Una escala de tiempo necesita un campo que solo tenga fechas	Eine Zeitachse braucht ein Feld, das nur Datumswerte enthält
 Todos los periodos	Alle Zeiträume

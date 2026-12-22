@@ -33,6 +33,11 @@ pub enum Message {
 }
 type Changes = Vec<(u32, Value)>;
 type Stamp = Option<super::super::Stamp>;
+/// The password a protected PDF was opened with.
+type Key = Option<crate::encrypted::Protection>;
+fn word(k: &Key) -> Option<&str> {
+    k.as_ref().map(|k| k.password.as_str())
+}
 
 /// What is going on with the form of a tab.
 #[derive(Default)]
@@ -88,13 +93,13 @@ fn told(e: &pdf_import::Error) -> String {
     crate::lang::message(&e.to_string()).into_owned()
 }
 
-fn read(path: &Path) -> Result<Form, String> {
+fn read(path: &Path, key: &Key) -> Result<Form, String> {
     let m = std::fs::metadata(path).map_err(|e| e.to_string())?;
     if m.len() > pdf_import::MAX_FILE as u64 {
         return Err(told(&pdf_import::Error::TooLarge));
     }
     let b = std::fs::read(path).map_err(|e| e.to_string())?;
-    forms::read(&b, None).map_err(|e| told(&e))
+    forms::read(&b, word(key)).map_err(|e| told(&e))
 }
 
 /// Whether a file can be written over: it, and the folder where the new one is made first.
@@ -125,19 +130,19 @@ fn copy_name(path: &Path) -> String {
 }
 
 /// Fills in the PDF and writes it in another file, all at once or not at all.
-fn copy(path: &Path, was: Stamp, changes: &[(u32, Value)], to: &Path) -> Result<(), String> {
+fn copy(path: &Path, key: &Key, was: Stamp, changes: &[(u32, Value)], to: &Path) -> Result<(), String> {
     let changed = || Err(crate::lang::tr("el archivo ha cambiado mientras se rellenaba").to_string());
     if stamp(path) != was {
         return changed();
     }
-    let b = fill(path, changes)?;
+    let b = fill(path, key, changes)?;
     if stamp(path) != was {
         return changed();
     }
     ooxml::save_atomic(to, &b).map_err(|e| e.to_string())
 }
 
-fn fill(path: &Path, changes: &[(u32, Value)]) -> Result<Vec<u8>, String> {
+fn fill(path: &Path, key: &Key, changes: &[(u32, Value)]) -> Result<Vec<u8>, String> {
     let b = std::fs::read(path).map_err(|e| e.to_string())?;
     let fonts = std::cell::RefCell::new(render::Fonts::default());
     let shapes = |s: &str, look: pdf_import::field_look::Face| {
@@ -152,7 +157,7 @@ fn fill(path: &Path, changes: &[(u32, Value)]) -> Result<Vec<u8>, String> {
         }
         Some((w as f64, o))
     };
-    forms::fill(&b, changes, &shapes).map_err(|e| told(&e))
+    forms::fill(&b, word(key), changes, &shapes).map_err(|e| told(&e))
 }
 
 impl Draft {
@@ -270,9 +275,9 @@ impl Fill {
         let changes = a.check(d)?;
         let em = app.sender.clone();
         let p = self.tab(app)?;
-        let path = p.path.clone();
+        let (path, key) = (p.path.clone(), p.password.clone());
         let Some(draft) = self.draft.take() else { return Ok(()) };
-        write_away(p, em, draft, move || fill(&path, &changes), Message::Filled);
+        write_away(p, em, draft, move || fill(&path, &key, &changes), Message::Filled);
         Ok(())
     }
 }
@@ -474,8 +479,6 @@ impl App {
             Some("Espera a que termine de leerse")
         } else if p.is_modified() {
             Some("Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está")
-        } else if p.password.is_some() {
-            Some("Un PDF con contraseña no se puede rellenar todavía")
         } else if stamp(&p.path) != p.stamp {
             Some("El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo")
         } else {
@@ -485,9 +488,9 @@ impl App {
             self.notify(s);
             return;
         }
-        let (path, now): (PathBuf, _) = (p.path.clone(), p.stamp);
+        let (path, key, now): (PathBuf, _, _) = (p.path.clone(), p.password.clone(), p.stamp);
         let failed = move || Message::Read(Err(crate::lang::tr("El formulario tiene algo que RustyOffice no sabe leer").to_string()), now);
-        away(self.sender.clone(), p.id, move || Message::Read(read(&path), now), failed);
+        away(self.sender.clone(), p.id, move || Message::Read(read(&path, &key), now), failed);
     }
 
     pub(in crate::ui) fn pdf_form_event(&mut self, id: u64, m: Message) -> Option<WindowCommand> {
@@ -497,13 +500,15 @@ impl App {
             // Asked for twice: one is being filled in already.
             Message::Read(Ok(_), _) if !matches!(self.tabs[i].filling.now, Now::No) => {}
             Message::Read(Ok(form), now) => {
-                let (locked, xfa) = (form.locked, form.xfa);
+                let (locked, forbidden, xfa) = (form.locked, form.forbidden, form.xfa);
                 let mut draft = Draft::new(form, now);
                 if let Some((_, last)) = self.tabs[i].filling.last.as_ref().filter(|l| l.0.is_some() && l.0 == now) {
                     draft.put(last);
                 }
                 self.tabs[i].note = if locked {
                     Some("Quien firmó el PDF no permite cambiarlo".into())
+                } else if forbidden {
+                    Some("Los permisos del PDF no dejan rellenar el formulario".into())
                 } else if draft.values.is_empty() && xfa {
                     Some("El formulario del PDF es XFA, que RustyOffice no sabe rellenar".into())
                 } else if draft.values.is_empty() {
@@ -557,8 +562,8 @@ impl App {
                     Ok(to) => {
                         let em = self.sender.clone();
                         let p = &mut self.tabs[i];
-                        let (path, was, changes) = (p.path.clone(), draft.stamp, draft.changes());
-                        write_away(p, em, draft, move || copy(&path, was, &changes, &to).map(|_| to), Message::Copied);
+                        let (path, key, was, changes) = (p.path.clone(), p.password.clone(), draft.stamp, draft.changes());
+                        write_away(p, em, draft, move || copy(&path, &key, was, &changes, &to).map(|_| to), Message::Copied);
                     }
                     Err(e) if e.is_empty() => self.form_failed(i, draft, "El formulario no se ha guardado".into()),
                     Err(e) => self.form_failed(i, draft, trf!("No se ha guardado: {}", e)),

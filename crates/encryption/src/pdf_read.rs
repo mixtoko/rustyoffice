@@ -1,8 +1,9 @@
 //! Reading encrypted PDF files: the standard security handler (ISO 32000-2, 7.6.4) from
 //! revision 2 to 6. RC4 with 40 to 128-bit keys, AES-128 (crypt filters `AESV2`) and AES-256
 //! (`AESV3`, revisions 5 and 6). The user password, or the owner's, gives back the file key;
-//! strings and streams are then decrypted object by object.
-use crate::pdf::{hash, prepare};
+//! strings and streams are then decrypted object by object. What is added to a file goes
+//! encrypted with the same key.
+use crate::pdf::{hash, prepare, seal, unseal};
 use crate::primitives::{md5, Aes, Hash, Rc4, Secret};
 use crate::{Error, Result};
 use zeroize::Zeroizing;
@@ -34,6 +35,8 @@ pub struct Handler {
     pub oe: Vec<u8>,
     pub ue: Vec<u8>,
     pub p: i32,
+    /// The encrypted copy of `p` (`/Perms`, revisions 5 and 6).
+    pub perms: Vec<u8>,
     pub encrypt_metadata: bool,
     pub strings: Method,
     pub streams: Method,
@@ -47,6 +50,10 @@ pub struct Decryptor {
     streams: Method,
     /// The password was the owner's.
     pub owner: bool,
+    /// The permissions let whoever opened it fill in its form.
+    fills: bool,
+    /// The version, the revision and the methods go together.
+    known: bool,
 }
 
 impl std::fmt::Debug for Decryptor {
@@ -180,6 +187,76 @@ impl Handler {
     }
 }
 
+impl Handler {
+    /// Whether filling in the form is allowed without the owner's password: bit 6 of `/P`, or 9
+    /// from revision 3 on. The encrypted copy counts too: the other one can be changed by anyone.
+    fn fills(&self, key: &[u8]) -> bool {
+        let bits = if self.r == 2 { 1 << 5 } else { 1 << 5 | 1 << 8 };
+        let mut p = self.p;
+        if let (5.., Some(b), Ok(a)) = (self.r, self.perms.get(..16), Aes::new(key)) {
+            let mut b = b.to_vec();
+            a.ecb_decrypt(&mut b);
+            if &b[9..12] == b"adb" {
+                p &= i32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+            }
+        }
+        p & bits != 0
+    }
+    /// Whether it is one of the ways of encrypting there are, and not a mixture that is read as
+    /// well as can be.
+    fn known(&self) -> bool {
+        let m = [self.strings, self.streams];
+        match (self.v, self.r) {
+            (1 | 2, 2 | 3) => m == [Method::Rc4; 2],
+            (4, 4) => !m.contains(&Method::Aes256),
+            (5, 5 | 6) => m.iter().all(|m| matches!(m, Method::Aes256 | Method::None)),
+            _ => false,
+        }
+    }
+    /// The entries of a file protected like this, for the tests and the fuzzer: the same every
+    /// time, so never for a file of anyone.
+    #[doc(hidden)]
+    pub fn sample(r: i64, length: usize, method: Method, [user, owner]: [&str; 2], p: i32, id: &[u8]) -> Handler {
+        let v = match r { 2 => 1, 3 => 2, 4 => 4, _ => 5 };
+        let mut h = Handler { v, r, length, o: vec![], u: vec![], oe: vec![], ue: vec![], p, perms: vec![], encrypt_metadata: true, strings: method, streams: method, id: id.to_vec() };
+        if r < 5 {
+            let [user, owner] = [user, owner].map(|p| pdf_doc(p).expect("a password that can be written"));
+            h.o = h.owner_entry(&owner, &user);
+            h.u = h.u_r4(&h.key_r4(&user));
+            h.u.resize(32, 0);
+            return h;
+        }
+        let file = [7u8; 32];
+        let entry = |password: &str, salt: u8, u: &[u8]| {
+            let hash = |s: u8| h.hash6(password.as_bytes(), &[s; 8], u).expect("a hash");
+            let mut wrapped = file.to_vec();
+            Aes::new(&hash(salt + 1)).expect("a key").cbc_encrypt(&[0; 16], &mut wrapped);
+            ([&hash(salt)[..], &[salt; 8], &[salt + 1; 8]].concat(), wrapped)
+        };
+        let (u, ue) = entry(user, 1, &[]);
+        let (o, oe) = entry(owner, 3, &u);
+        let mut perms = [&p.to_le_bytes()[..], &[0xFF; 4], b"Tadb", &[5; 4]].concat();
+        Aes::new(&file).expect("a key").cbc_encrypt(&[0; 16], &mut perms);
+        Handler { o, u, oe, ue, perms, ..h }
+    }
+    /// Algorithm 3: `/O` for revisions 2 to 4.
+    fn owner_entry(&self, owner: &[u8], user: &[u8]) -> Vec<u8> {
+        let mut k = md5(&[&padded(owner)]);
+        let n = self.n();
+        if self.r >= 3 {
+            for _ in 0..50 {
+                k = md5(&[&k[..n]]);
+            }
+        }
+        let mut v = padded(user).to_vec();
+        for i in 0..if self.r == 2 { 1 } else { 20u8 } {
+            let x: Vec<u8> = k[..n].iter().map(|b| b ^ i).collect();
+            Rc4::new(&x).apply(&mut v);
+        }
+        v
+    }
+}
+
 impl Decryptor {
     /// The file key from `password` (user or owner); an empty one is tried by whoever reads.
     pub fn open(h: &Handler, password: &str) -> Result<Decryptor> {
@@ -198,7 +275,7 @@ impl Decryptor {
             h.user_r4(&p).map(|k| (k, false)).or_else(|| h.owner_r4(&p).map(|k| (k, true)))
         };
         let (key, owner) = found.ok_or(Error::WrongPassword)?;
-        Ok(Decryptor { key, strings: h.strings, streams: h.streams, owner })
+        Ok(Decryptor { fills: owner || h.fills(&key), known: h.known(), key, strings: h.strings, streams: h.streams, owner })
     }
     /// Algorithm 1: the key of one object.
     fn object_key(&self, num: u32, generation: u16, aes: bool) -> Secret {
@@ -208,6 +285,35 @@ impl Decryptor {
         let mut k = md5(&[&self.key, &n[..3], &g, salt]);
         k.truncate((self.key.len() + 5).min(16));
         k
+    }
+    /// Whether the form of the file may be filled in: with the owner's password, or if the
+    /// permissions say so.
+    pub fn may_fill(&self) -> bool {
+        self.fills
+    }
+    /// The AES key of an object.
+    fn aes_key(&self, m: Method, num: u32, generation: u16) -> Secret {
+        if m == Method::Aes256 { self.key.clone() } else { self.object_key(num, generation, true) }
+    }
+    /// A string (`string`) or the data of a stream to write in object `num`, encrypted as those
+    /// of the file.
+    pub fn encrypt(&self, num: u32, generation: u16, data: &[u8], string: bool) -> Result<Vec<u8>> {
+        if !self.known {
+            return Err(Error::Unsupported("a mixture of PDF encryption methods".into()));
+        }
+        match if string { self.strings } else { self.streams } {
+            // Not encrypted, or the same both ways.
+            Method::None | Method::Rc4 => Ok(self.decrypt(num, generation, data, string)),
+            m => seal(&Aes::new(&self.aes_key(m, num, generation))?, data),
+        }
+    }
+    /// Whether nothing is lost in decrypting it: `decrypt` gives what it can of broken data.
+    pub fn is_whole(&self, num: u32, generation: u16, data: &[u8], string: bool) -> bool {
+        match if string { self.strings } else { self.streams } {
+            Method::None | Method::Rc4 => true,
+            // Some programs leave the empty ones as they are.
+            m => data.is_empty() || unseal(&self.aes_key(m, num, generation), data).is_some(),
+        }
     }
     /// A string (`string`) or the data of a stream of object `num`, decrypted. Broken AES
     /// data gives what could be decrypted, never an error.
@@ -221,8 +327,7 @@ impl Decryptor {
                 v
             }
             Method::Aes128 | Method::Aes256 => {
-                let key = if m == Method::Aes256 { self.key.clone() } else { self.object_key(num, generation, true) };
-                aes_cbc(&key, data)
+                aes_cbc(&self.aes_key(m, num, generation), data)
             }
         }
     }
@@ -263,34 +368,8 @@ mod tests {
         assert!(pdf_doc("a\u{4E2D}").is_none() && pdf_doc("\u{80}").is_none());
     }
 
-    /// Algorithm 3: `/O` for revisions 2 to 4.
-    fn owner_entry(h: &Handler, owner: &[u8], user: &[u8]) -> Vec<u8> {
-        let mut k = md5(&[&padded(owner)]);
-        let n = h.n();
-        if h.r >= 3 {
-            for _ in 0..50 {
-                k = md5(&[&k[..n]]);
-            }
-        }
-        let mut v = padded(user).to_vec();
-        if h.r == 2 {
-            Rc4::new(&k[..n]).apply(&mut v);
-        } else {
-            for i in 0..20u8 {
-                let x: Vec<u8> = k[..n].iter().map(|b| b ^ i).collect();
-                Rc4::new(&x).apply(&mut v);
-            }
-        }
-        v
-    }
     fn handler(r: i64, length: usize, m: Method) -> Handler {
-        let mut h = Handler { v: if r >= 4 { 4 } else { r - 1 }, r, length, o: vec![], u: vec![], oe: vec![], ue: vec![], p: -3904, encrypt_metadata: true, strings: m, streams: m, id: b"0123456789abcdef".to_vec() };
-        h.o = owner_entry(&h, b"jefe", b"clave");
-        let k = h.key_r4(b"clave");
-        let mut u = h.u_r4(&k);
-        u.resize(32, 0);
-        h.u = u;
-        h
+        Handler::sample(r, length, m, ["clave", "jefe"], -3904, b"0123456789abcdef")
     }
 
     #[test]
@@ -304,30 +383,13 @@ mod tests {
             assert_eq!(user.key[..], owner.key[..], "{r}");
             assert_eq!(Decryptor::open(&h, "otra").unwrap_err(), Error::WrongPassword);
             assert_eq!(Decryptor::open(&h, "").unwrap_err(), Error::WrongPassword);
-            // Encrypting is the same operation for RC4; for AES, the reverse of `aes_cbc`.
             let plain = b"BT /F1 12 Tf (Hola) Tj ET".to_vec();
-            let k = user.object_key(7, 0, m == Method::Aes128);
-            let sealed = if m == Method::Rc4 {
-                let mut v = plain.clone();
-                Rc4::new(&k).apply(&mut v);
-                v
-            } else {
-                let pad = 16 - plain.len() % 16;
-                let mut v = vec![9u8; 16];
-                v.extend_from_slice(&plain);
-                v.resize(v.len() + pad, pad as u8);
-                let (iv, body) = v.split_at_mut(16);
-                Aes::new(&k).unwrap().cbc_encrypt(iv, body);
-                v
-            };
+            let sealed = user.encrypt(7, 0, &plain, false).unwrap();
             assert_eq!(user.decrypt(7, 0, &sealed, false), plain);
             assert_ne!(user.decrypt(8, 0, &sealed, false), plain);
         }
         // An empty user password opens without asking.
-        let mut h = handler(3, 16, Method::Rc4);
-        h.o = owner_entry(&h, b"jefe", b"");
-        let k = h.key_r4(b"");
-        h.u = h.u_r4(&k);
+        let h = Handler::sample(3, 16, Method::Rc4, ["", "jefe"], -4, b"");
         assert!(!Decryptor::open(&h, "").unwrap().owner);
     }
 
@@ -341,7 +403,7 @@ mod tests {
             let x = &d[i..i + d[i..].find('>').unwrap()];
             (0..x.len()).step_by(2).map(|j| u8::from_str_radix(&x[j..j + 2], 16).unwrap()).collect::<Vec<u8>>()
         };
-        let h = Handler { v: 5, r: 6, length: 32, o: value("O"), u: value("U"), oe: value("OE"), ue: value("UE"), p: -4, encrypt_metadata: true, strings: Method::Aes256, streams: Method::Aes256, id: vec![] };
+        let h = Handler { v: 5, r: 6, length: 32, o: value("O"), u: value("U"), oe: value("OE"), ue: value("UE"), p: -4, perms: value("Perms"), encrypt_metadata: true, strings: Method::Aes256, streams: Method::Aes256, id: vec![] };
         let sealed = keys.seal(b"stream data").unwrap();
         for (pw, owner) in [("abrir ñ", false), ("dueña", true)] {
             let x = Decryptor::open(&h, pw).unwrap();
@@ -360,5 +422,55 @@ mod tests {
         bad = h.clone();
         bad.r = 9;
         assert!(matches!(Decryptor::open(&bad, ""), Err(Error::Unsupported(_))));
+    }
+
+    /// Every way of encrypting, with the longest and shortest keys.
+    const WAYS: [(i64, usize, Method); 7] = [(2, 5, Method::Rc4), (3, 5, Method::Rc4), (3, 16, Method::Rc4), (4, 16, Method::Rc4), (4, 16, Method::Aes128), (5, 32, Method::Aes256), (6, 32, Method::Aes256)];
+
+    #[test]
+    fn what_is_encrypted_comes_back() {
+        for (r, n, m) in WAYS {
+            let h = handler(r, n, m);
+            for password in ["clave", "jefe"] {
+                let d = Decryptor::open(&h, password).unwrap();
+                assert_eq!(d.owner, password == "jefe", "{r}");
+                for len in [0, 1, 15, 16, 17, 1000] {
+                    let plain = vec![b'x'; len];
+                    let (a, b) = (d.encrypt(300, 2, &plain, true).unwrap(), d.encrypt(300, 2, &plain, true).unwrap());
+                    assert!(d.is_whole(300, 2, &a, true) && d.decrypt(300, 2, &a, true) == plain, "{r} {len}");
+                    if m != Method::Rc4 {
+                        // A vector of its own each time.
+                        assert!(a[..16] != b[..16] && a.len() == 16 + (len / 16 + 1) * 16);
+                        assert!(!d.is_whole(300, 2, &a[..a.len() - 1], true) && !d.is_whole(300, 2, &a[..16], true));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn permissions_to_fill_in_a_form() {
+        for (r, n, m) in WAYS {
+            // All but filling in; and with bit 6, or bit 9, that revision 2 does not have.
+            for (p, yes) in [(!(1 << 5 | 1 << 8), false), (!(1 << 8), true), (!(1 << 5), r > 2)] {
+                let h = Handler::sample(r, n, m, ["", "jefe"], p, b"id");
+                assert_eq!(Decryptor::open(&h, "").unwrap().may_fill(), yes, "{r} {p}");
+                assert!(Decryptor::open(&h, "jefe").unwrap().may_fill());
+                // Changed by hand: it does not open, or the other copy still says no.
+                let changed = Handler { p: -4, ..h };
+                assert!(yes || !Decryptor::open(&changed, "").is_ok_and(|d| d.may_fill()), "{r}");
+            }
+        }
+    }
+
+    #[test]
+    fn mixtures_are_read_and_not_written() {
+        for (v, r, m) in [(1, 2, Method::Aes128), (4, 4, Method::Aes256), (3, 3, Method::Rc4), (2, 4, Method::Rc4), (0, 3, Method::Rc4)] {
+            let mut h = handler(r, 16, m);
+            h.v = v;
+            let d = Decryptor::open(&h, "clave").unwrap();
+            d.decrypt(1, 0, &[1; 40], true);
+            assert!(matches!(d.encrypt(1, 0, b"x", true), Err(Error::Unsupported(_))), "{v} {r}");
+        }
     }
 }

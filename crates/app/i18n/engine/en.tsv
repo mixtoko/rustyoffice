@@ -995,7 +995,8 @@ ese valor no es para ese campo	that value is not for that field
 no hay letras para escribir ese texto en el formulario	there are no letters to write that text in the form
 quien firmó el PDF no permite cambiarlo	whoever signed the PDF does not allow changing it
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	a field of the form is not fully understood and cannot be changed without losing something
-un formulario cifrado no se puede rellenar todavía	an encrypted form cannot be filled in yet
+los permisos del PDF no dejan rellenar el formulario	the permissions of the PDF do not let the form be filled in
+el cifrado del PDF no se puede escribir	the encryption of the PDF cannot be written
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Timelines need a workbook that counts dates from 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	A timeline needs a field with only dates
 Todos los periodos	All Periods
