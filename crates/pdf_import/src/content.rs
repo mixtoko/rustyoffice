@@ -1,9 +1,11 @@
 //! Content streams (ISO 32000-2, 8 and 9): the operators played with a graphics state stack,
 //! giving the text runs, paths and images of a page in page coordinates (points, y down).
 use crate::color::{shading_color, Space};
+use crate::embed::{Embed, Own, ANY, NONE};
 use crate::file::File;
 use crate::font::{Font, Glyph};
 use crate::object::{Dict, Lexer, Obj, Stream, Tok};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 /// Most operators played on one page (forms included).
@@ -89,6 +91,11 @@ pub struct Run {
     pub paint: Paint,
     /// Length of the text up to its first space (the whole run if none).
     pub first_word: f64,
+    /// The font made for the drawing with its letters (`embed::NONE`: an installed one).
+    pub variant: u16,
+    /// The advances of its letters, and that of a space, at size 1.
+    pub ems: f64,
+    pub space: f64,
 }
 
 #[derive(Debug)]
@@ -124,6 +131,7 @@ struct State {
     join: u8,
     clip: Option<[f64; 4]>,
     font: Option<Rc<Font>>,
+    own: Option<Rc<Own>>,
     size: f64,
     char_space: f64,
     word_space: f64,
@@ -135,6 +143,7 @@ struct State {
 
 pub struct Interp<'a> {
     f: &'a File,
+    embed: &'a RefCell<Embed>,
     st: State,
     stack: Vec<State>,
     path: Vec<Seg>,
@@ -181,10 +190,11 @@ fn num(o: &Obj) -> f64 {
 }
 
 impl<'a> Interp<'a> {
-    pub fn new(f: &'a File, ctm: M, page: [f64; 4]) -> Interp<'a> {
+    pub fn new(f: &'a File, embed: &'a RefCell<Embed>, ctm: M, page: [f64; 4]) -> Interp<'a> {
         let black = Paint { rgb: 0, alpha: 1. };
         Interp {
             f,
+            embed,
             st: State {
                 ctm,
                 fill_space: Rc::new(Space::Gray),
@@ -197,6 +207,7 @@ impl<'a> Interp<'a> {
                 join: 0,
                 clip: Some(page),
                 font: None,
+                own: None,
                 size: 0.,
                 char_space: 0.,
                 word_space: 0.,
@@ -503,6 +514,7 @@ impl<'a> Interp<'a> {
             b"Tf" => {
                 self.st.size = n(1);
                 self.st.font = o.first().and_then(|x| x.as_name()).map(|nm| self.font(res, nm));
+                self.st.own = self.st.font.as_ref().and_then(|x| self.embed.borrow_mut().own(self.f, x));
             }
             b"Td" => self.next_line(n(0), n(1)),
             b"TD" => {
@@ -589,7 +601,9 @@ impl<'a> Interp<'a> {
     fn show(&mut self, s: &[u8]) {
         let Some(font) = self.st.font.clone() else { return };
         let mut glyphs = std::mem::take(&mut self.glyphs);
-        font.glyphs(s, &mut glyphs);
+        let own = self.st.own.clone();
+        font.glyphs(s, own.as_deref().map(|o| (o, self.f, self.embed)), &mut glyphs);
+        let space = own.as_ref().map_or(0.25, |o| o.space as f64);
         let (fs, th) = (self.st.size, self.st.scale);
         let visible = !matches!(self.st.mode, 3 | 7);
         let paint = if matches!(self.st.mode, 1 | 5) { self.st.stroke } else { self.st.fill };
@@ -619,20 +633,24 @@ impl<'a> Interp<'a> {
             self.text += g.text.len();
             let fits = run.as_ref().is_some_and(|r| {
                 let (ex, ey) = (r.x + r.width * r.angle.cos(), r.y + r.width * r.angle.sin());
-                (ex - x).hypot(ey - y) < 0.1 * size && (r.size - size).abs() < 0.01 * size && (r.angle - angle).abs() < 0.01
+                (ex - x).hypot(ey - y) < 0.1 * size && (r.size - size).abs() < 0.01 * size && (r.angle - angle).abs() < 0.01 && (r.variant == g.variant || g.variant == ANY || r.variant == ANY)
             });
             if !fits {
                 if let Some(r) = run.take() {
                     self.push_run(r);
                 }
-                run = Some(Run { x, y, angle, size, width: 0., text: String::new(), font: font.clone(), paint, first_word: f64::NAN });
+                run = Some(Run { x, y, angle, size, width: 0., text: String::new(), font: font.clone(), paint, first_word: f64::NAN, variant: g.variant, ems: 0., space });
             }
             let r = run.as_mut().expect("just made");
-            if g.text == " " && r.first_word.is_nan() && !r.text.trim().is_empty() {
+            if r.variant == ANY {
+                r.variant = g.variant;
+            }
+            if &*g.text == " " && r.first_word.is_nan() && !r.text.trim().is_empty() {
                 r.first_word = r.width;
             }
             r.text.push_str(&g.text);
             r.width += step;
+            r.ems += g.width;
         }
         if let Some(r) = run {
             self.push_run(r);
@@ -646,6 +664,9 @@ impl<'a> Interp<'a> {
         }
         if r.first_word.is_nan() {
             r.first_word = r.width;
+        }
+        if r.variant == ANY {
+            r.variant = NONE;
         }
         let inside = self.st.clip.map_or(true, |c| overlaps([r.x - 1., r.y - r.size, r.x + r.width.abs() + 1., r.y + 1.], c));
         if inside && overlaps([r.x - r.width.abs(), r.y - r.width.abs() - r.size, r.x + r.width.abs(), r.y + r.width.abs() + r.size], self.page) {

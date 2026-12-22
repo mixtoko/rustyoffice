@@ -516,6 +516,8 @@ pub struct Pres {
     pub guides: Vec<Guide>,
     /// Slide show settings and custom shows.
     pub show: super::show::Show,
+    /// Fonts the file carries.
+    pub fonts: Vec<super::embedded::Font>,
 }
 
 /// A chart, already translated for the format it goes to.

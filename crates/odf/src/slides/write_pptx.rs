@@ -163,8 +163,12 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     if let Some(master_def) = p.masters.first() {
         level_style(&mut default, "a:lvl1pPr", &master_def.other);
     }
+    for (i, f) in p.fonts.iter().enumerate() {
+        s.binary(&format!("ppt/fonts/font{}.fntdata", i + 1), &fontfile::to_eot(&f.data, &f.family, f.bold, f.italic))?;
+    }
+    let fonts = super::embedded::to_pptx(&p.fonts, |i| pres_rels.set("font", &format!("fonts/font{}.fntdata", i + 1), false));
     let x = format!(
-        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/>{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
+        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/>{fonts}{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
         p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, super::guides::with_ext(super::extras::layers_ext(&p.layers), &p.guides)
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
@@ -183,6 +187,9 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let mut ct = format!("{HEADER}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>");
     if p.charts.iter().any(|c| c.book.is_some()) {
         ct += crate::chart::BOOK_TYPE;
+    }
+    if !p.fonts.is_empty() {
+        ct += "<Default Extension=\"fntdata\" ContentType=\"application/x-fontdata\"/>";
     }
     for e in &exts {
         let _ = write!(ct, "<Default Extension=\"{e}\" ContentType=\"{}\"/>", image_kind(e));

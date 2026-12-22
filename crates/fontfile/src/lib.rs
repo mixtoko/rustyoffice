@@ -23,8 +23,8 @@ pub use write::{NewFont, MAX_LIGATURES};
 pub const MAX_FONT: usize = 16 << 20;
 /// Units to the em of the outlines of CFF and Type 1 fonts.
 pub const UNITS: u16 = cff::UNITS as u16;
-/// Work for one font read whole (see [`rebuild`]): about what the largest real ones take.
-const MAX_WORK: usize = 20_000_000;
+/// Work to give for the fonts of a document (see [`rebuild`]): several of the largest real ones.
+pub const MAX_WORK: usize = 40_000_000;
 
 /// A font program of any of the kinds read.
 #[derive(Debug)]
@@ -99,8 +99,8 @@ impl Program {
 }
 
 /// A font of a document written again with what is used of it here: outlines, characters,
-/// advances and ligatures. `None` if it is of no use.
-pub fn rebuild(data: Vec<u8>, family: &str, bold: bool, italic: bool) -> Option<Vec<u8>> {
+/// advances and ligatures. `None` if it is of no use or `work` ran out.
+pub fn rebuild(data: Vec<u8>, family: &str, bold: bool, italic: bool, work: &mut usize) -> Option<Vec<u8>> {
     let p = Program::parse(data)?;
     // A bare program does not say its characters.
     let t = match &p {
@@ -108,14 +108,13 @@ pub fn rebuild(data: Vec<u8>, family: &str, bold: bool, italic: bool) -> Option<
         Program::Cff(_, Some(t)) => t,
         _ => return None,
     };
-    let mut work = MAX_WORK;
     let mut f = NewFont { family: family.into(), bold, italic, units: p.units(), ..Default::default() };
     (f.ascent, f.descent, f.gap) = t.lines()?;
     let mut new: std::collections::HashMap<u16, Option<u16>> = Default::default();
-    f.glyphs.push((p.outline(0, &mut work).unwrap_or_default(), t.advance(0).unwrap_or(0.5)));
+    f.glyphs.push((p.outline(0, work).unwrap_or_default(), t.advance(0).unwrap_or(0.5)));
     let mut take = |g: u16, f: &mut NewFont| {
         *new.entry(g).or_insert_with(|| {
-            let o = p.outline(g, &mut work)?;
+            let o = p.outline(g, work)?;
             f.glyphs.push((o, t.advance(g)?));
             u16::try_from(f.glyphs.len() - 1).ok()
         })

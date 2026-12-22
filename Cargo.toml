@@ -21,6 +21,7 @@ equations={path="crates/equations"}
 spellcheck={path="crates/spellcheck"}
 search={path="crates/search"}
 encryption={path="crates/encryption"}
+fontfile={path="crates/fontfile"}
 signatures={path="crates/signatures"}
 testdir={path="crates/testdir"}
 zip={version="9",default-features=false,features=["deflate-flate2-zlib-rs"]}

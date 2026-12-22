@@ -1,12 +1,14 @@
 //! Fonts (ISO 32000-2, 9.5 to 9.10), only as far as text needs them: which characters a string
 //! stands for, how wide each one is and what family, weight and slant it asks for. Embedded
-//! font programs are not read: the text is drawn with an installed font.
+//! font programs are read apart (`embed`).
 use crate::cmap::CMap;
-
+use crate::embed::{self, Codes, Own, Source};
 use crate::file::File;
 use crate::object::{Dict, Obj};
 use crate::tables;
+use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
+use std::rc::Rc;
 
 /// Widths a CID font may give (one per glyph of the largest fonts, and some more).
 const MAX_WIDTHS: usize = 1 << 18;
@@ -128,6 +130,8 @@ fn dingbat(c: u8, wingdings: bool) -> Option<char> {
 
 #[derive(Debug, Clone, Default)]
 pub struct Style {
+    /// The family as the file calls it.
+    pub name: String,
     /// Families to try, best first.
     pub families: Vec<String>,
     pub bold: bool,
@@ -138,7 +142,7 @@ pub struct Style {
 
 #[derive(Debug)]
 enum Kind {
-    Simple { text: Vec<Option<String>>, widths: [f32; 256] },
+    Simple { text: Vec<Rc<str>>, widths: [f32; 256] },
     Cid { cmap: Option<CMap>, text: HashMap<u32, String>, widths: HashMap<u32, f32>, dw: f32 },
 }
 
@@ -152,28 +156,60 @@ pub struct Font {
     pub ascent: f32,
     /// The font is Type 3: its size is guessed from its matrix.
     pub type3: bool,
+    /// The program in the file, if there is one.
+    pub source: Option<Source>,
+    /// The code of each character.
+    codes: OnceCell<HashMap<char, u32>>,
+}
+
+/// Codes to characters, as a simple font keeps them.
+fn shared(t: Vec<Option<String>>) -> Vec<Rc<str>> {
+    let none: Rc<str> = "".into();
+    t.into_iter().map(|t| t.map_or_else(|| none.clone(), |t| t.into())).collect()
+}
+
+/// The character of a code of a symbol font, by the name of the font.
+pub fn symbol_text(font: &str, c: u8) -> Option<char> {
+    let low = font.to_ascii_lowercase();
+    if low.contains("wingding") {
+        dingbat(c, true)
+    } else if low.contains("symbol") {
+        symbol(c)
+    } else {
+        (0x21..0x7F).contains(&c).then_some(c as char)
+    }
 }
 
 /// One code of a string.
 pub struct Glyph {
     /// What it stands for (empty if not known).
-    pub text: String,
+    pub text: Rc<str>,
     /// Advance in text space units at size 1.
     pub width: f64,
     /// A single-byte code 32: word spacing applies.
     pub space: bool,
+    /// The font made for the drawing that has it (`embed::NONE` if none).
+    pub variant: u16,
 }
+
+/// The program of a font, and where its letters go.
+pub type Owned<'a> = (&'a Own, &'a File, &'a RefCell<embed::Embed>);
 
 fn num(o: Option<&Obj>) -> Option<f64> {
     o.and_then(|x| x.as_f64())
 }
 
-/// Family candidates and style from a PostScript name (`ABCDEF+TimesNewRomanPS-BoldItalicMT`).
-pub fn style_from_name(name: &str) -> Style {
-    let n = match name.split_once('+') {
+/// The name of a font without the mark of a subset (`ABCDEF+`).
+fn without_tag(name: &str) -> &str {
+    match name.split_once('+') {
         Some((tag, rest)) if tag.len() == 6 && tag.bytes().all(|c| c.is_ascii_uppercase()) => rest,
         _ => name,
-    };
+    }
+}
+
+/// Family candidates and style from a PostScript name (`ABCDEF+TimesNewRomanPS-BoldItalicMT`).
+pub fn style_from_name(name: &str) -> Style {
+    let n = without_tag(name);
     let (fam, sty) = n.split_once(['-', ',']).unwrap_or((n, ""));
     let low = n.to_ascii_lowercase();
     let bold = ["bold", "black", "heavy", "semibold", "demi"].iter().any(|w| low.contains(w));
@@ -214,7 +250,7 @@ pub fn style_from_name(name: &str) -> Style {
         }
     }
     families.extend(alias.iter().map(|s| s.to_string()));
-    Style { families, bold, italic, serif, fixed }
+    Style { name: spaced, families, bold, italic, serif, fixed }
 }
 
 /// A CMap of a font, within what the document has left for them.
@@ -233,11 +269,13 @@ impl Font {
             w[i + 32] = *x as f32 / 1000.;
         }
         Font {
-            kind: Kind::Simple { text: (0..256).map(|c| char::from_u32(tables::WIN_ANSI[c] as u32).filter(|_| tables::WIN_ANSI[c] != 0).map(String::from)).collect(), widths: w },
+            kind: Kind::Simple { text: shared((0..256).map(|c| char::from_u32(tables::WIN_ANSI[c] as u32).filter(|_| tables::WIN_ANSI[c] != 0).map(String::from)).collect()), widths: w },
             style: style_from_name("Helvetica"),
             matrix: [0.001, 0., 0., 0.001, 0., 0.],
             ascent: 0.905,
             type3: false,
+            source: None,
+            codes: OnceCell::new(),
         }
     }
 
@@ -278,6 +316,11 @@ impl Font {
                 // Predefined CMaps of CJK fonts: two bytes, without knowing the CIDs.
                 _ => None,
             };
+            let file = desc_dict.as_ref().and_then(|x| embed::file(f, x));
+            let source = file.map(|file| {
+                let map = cd.get(b"CIDToGIDMap").map(|x| f.resolve(x)).and_then(|o| o.as_stream().and_then(|s| f.decode(s)).map(|x| x.0));
+                Source { file, name: without_tag(&base_font).into(), codes: Codes::Cid { map } }
+            });
             let dw = num(cd.get(b"DW")).unwrap_or(1000.) as f32 / 1000.;
             let mut widths = HashMap::new();
             let mut w_items = 0;
@@ -311,7 +354,7 @@ impl Font {
             }
             // Reading the widths is work, like playing a content.
             f.spend((widths.len() + w_items) * 8);
-            return Font { kind: Kind::Cid { cmap, text: to_unicode.map(|m| m.text).unwrap_or_default(), widths, dw }, style, matrix: [0.001, 0., 0., 0.001, 0., 0.], ascent, type3: false };
+            return Font { kind: Kind::Cid { cmap, text: to_unicode.map(|m| m.text).unwrap_or_default(), widths, dw }, style, matrix: [0.001, 0., 0., 0.001, 0., 0.], ascent, type3: false, source, codes: OnceCell::new() };
         }
 
         // Simple fonts.
@@ -352,6 +395,14 @@ impl Font {
                 (u != 0).then(|| char::from_u32(u as u32).map(String::from)).flatten()
             })
             .collect();
+        // Predefined names are the file's word; the rest, what fonts of its kind have.
+        let given = match enc.as_deref() {
+            Some(Obj::Name(n)) => base_of(n).is_some(),
+            Some(Obj::Dict(e)) => e.get(b"BaseEncoding").and_then(|x| x.as_name()).and_then(base_of).is_some() || (!symbolic && subtype == "TrueType"),
+            _ => false,
+        };
+        let mut guess = vec![!given; 256];
+        let mut names: Vec<(u8, Vec<u8>)> = vec![];
         // Symbolic TrueType fonts are often addressed at U+F0xx: the low byte is the code.
         if let Some(diffs) = diffs {
             let mut c = 0i64;
@@ -360,7 +411,9 @@ impl Font {
                     Obj::Int(n) => c = (*n).clamp(-1, 1 << 16),
                     Obj::Name(n) => {
                         if (0..256).contains(&c) {
+                            names.push((c as u8, n.to_vec()));
                             if let Some(u) = glyph_unicode(n) {
+                                guess[c as usize] = false;
                                 text[c as usize] = Some(u.to_string());
                             } else if base != Base::Symbol {
                                 // Made-up names (`g12`, `glyph3`): nothing known.
@@ -373,13 +426,24 @@ impl Font {
                 }
             }
         }
+        let source = desc_dict.as_ref().filter(|_| !type3).and_then(|x| embed::file(f, x)).map(|file| {
+            let enc = text.iter().map(|t| t.as_deref().and_then(|t| t.chars().next())).collect();
+            Source { file, name: without_tag(&base_font).into(), codes: Codes::Simple { names, enc, given, symbolic, guess: vec![] } }
+        });
         if let Some(m) = to_unicode {
             for (k, v) in m.text {
                 if k < 256 && !v.is_empty() && !v.contains('\0') {
+                    guess[k as usize] = false;
                     text[k as usize] = Some(v);
                 }
             }
         }
+        let source = source.map(|mut s| {
+            if let Codes::Simple { guess: g, .. } = &mut s.codes {
+                *g = guess;
+            }
+            s
+        });
         let matrix = if type3 {
             let m: Vec<f64> = d.get(b"FontMatrix").map(|x| f.resolve(x)).and_then(|a| a.as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect())).unwrap_or_default();
             if m.len() == 6 && m[0].abs() > 1e-9 && m[3].abs() > 1e-9 { [m[0], m[1], m[2], m[3], m[4], m[5]] } else { [0.001, 0., 0., 0.001, 0., 0.] }
@@ -431,16 +495,72 @@ impl Font {
                 }
             }
         }
-        Font { kind: Kind::Simple { text, widths }, style, matrix, ascent: ascent.clamp(0.3, 1.5), type3 }
+        Font { kind: Kind::Simple { text: shared(text), widths }, style, matrix, ascent: ascent.clamp(0.3, 1.5), type3, source, codes: OnceCell::new() }
     }
 
-    /// The codes of a string with their text and width.
-    pub fn glyphs(&self, s: &[u8], out: &mut Vec<Glyph>) {
+    /// Advance of a code, at size 1.
+    pub fn advance(&self, code: u32, cid: u32) -> f64 {
+        match &self.kind {
+            Kind::Simple { widths, .. } => widths.get(code as usize).copied().unwrap_or(0.) as f64,
+            Kind::Cid { widths, dw, .. } => widths.get(&cid).copied().unwrap_or(*dw) as f64,
+        }
+    }
+    fn cid(&self, code: u32) -> u32 {
+        match &self.kind {
+            Kind::Cid { cmap: Some(m), .. } => m.cid(code),
+            _ => code,
+        }
+    }
+    fn codes(&self) -> &HashMap<char, u32> {
+        self.codes.get_or_init(|| {
+            let mut m: HashMap<char, u32> = HashMap::new();
+            let mut add = |t: &str, code: u32| {
+                let mut c = t.chars();
+                if let (Some(c), None) = (c.next(), c.next()) {
+                    m.entry(c).and_modify(|x| *x = code.min(*x)).or_insert(code);
+                }
+            };
+            match &self.kind {
+                Kind::Simple { text, .. } => text.iter().enumerate().for_each(|(i, t)| add(t, i as u32)),
+                Kind::Cid { text, .. } => text.iter().for_each(|(i, t)| add(t, *i)),
+            }
+            m
+        })
+    }
+    /// The code of a character, and its identifier.
+    pub fn code_of(&self, c: char) -> Option<(u32, u32)> {
+        let code = *self.codes().get(&c)?;
+        Some((code, self.cid(code)))
+    }
+    /// Codes, identifiers and characters, in their order: the first ones.
+    pub fn letters(&self, most: usize) -> Vec<(u32, u32, char)> {
+        let mut v: Vec<_> = self.codes().iter().map(|(c, code)| (*code, self.cid(*code), *c)).collect();
+        v.sort_unstable();
+        v.truncate(most);
+        v
+    }
+    /// Advance of the space, at size 1.
+    pub fn space(&self) -> f32 {
+        let own = self.code_of(' ').map(|(code, cid)| self.advance(code, cid) as f32).filter(|w| (0.05..2.).contains(w));
+        own.unwrap_or(if self.style.fixed { 0.6 } else if self.style.serif { 0.25 } else { 0.278 })
+    }
+
+    /// The codes of a string with their text and width. `own`: the program of the font, to put
+    /// the glyphs used in the fonts of the drawing.
+    pub fn glyphs(&self, s: &[u8], own: Option<Owned>, out: &mut Vec<Glyph>) {
         out.clear();
         match &self.kind {
             Kind::Simple { text, widths } => {
                 for &c in s {
-                    out.push(Glyph { text: text[c as usize].clone().unwrap_or_default(), width: widths[c as usize] as f64, space: c == 32 });
+                    if let Some(g) = own.and_then(|o| o.0.seen(c as u32)) {
+                        out.push(g);
+                        continue;
+                    }
+                    let mut g = Glyph { text: text[c as usize].clone(), width: widths[c as usize] as f64, space: c == 32, variant: embed::NONE };
+                    if let Some((o, f, e)) = own {
+                        o.assign(f, e, c as u32, c as u32, &mut g);
+                    }
+                    out.push(g);
                 }
             }
             Kind::Cid { cmap, text, widths, dw } => {
@@ -454,9 +574,18 @@ impl Font {
                         }
                     };
                     i += n.max(1);
+                    let space = n == 1 && code == 32;
+                    if let Some(g) = own.and_then(|o| o.0.seen(code)) {
+                        out.push(Glyph { space, ..g });
+                        continue;
+                    }
                     let cid = cmap.as_ref().map_or(code, |m| m.cid(code));
-                    let t = text.get(&code).cloned().unwrap_or_default();
-                    out.push(Glyph { width: widths.get(&cid).copied().unwrap_or(*dw) as f64, space: n == 1 && code == 32, text: t });
+                    let t = text.get(&code).map_or("", |t| t.as_str()).into();
+                    let mut g = Glyph { width: widths.get(&cid).copied().unwrap_or(*dw) as f64, space, text: t, variant: embed::NONE };
+                    if let Some((o, f, e)) = own {
+                        o.assign(f, e, code, cid, &mut g);
+                    }
+                    out.push(g);
                 }
             }
         }
@@ -494,9 +623,9 @@ mod tests {
     fn standard_widths() {
         let f = Font::fallback();
         let mut g = vec![];
-        f.glyphs(b"Hi ", &mut g);
+        f.glyphs(b"Hi ", None, &mut g);
         assert_eq!(g.len(), 3);
         assert!((g[0].width - 0.722).abs() < 1e-3 && g[2].space);
-        assert_eq!(g[1].text, "i");
+        assert_eq!(&*g[1].text, "i");
     }
 }

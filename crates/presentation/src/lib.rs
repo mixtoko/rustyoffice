@@ -5,6 +5,7 @@ pub mod animation_pane;
 pub mod boolean;
 pub mod curve;
 pub mod edit;
+mod embedded;
 mod text_edit;
 mod hatch;
 pub mod fontwork;
@@ -311,6 +312,7 @@ pub struct Cache {
     charts: Charts,
     default: Option<Node>,
     tables: Option<Node>,
+    own_fonts: embedded::Table,
 }
 /// Charts already read, by their part, with the colours of the theme they were read with.
 type Charts = HashMap<String, ([Color; 12], Arc<ooxml::chart::Chart>)>;
@@ -336,14 +338,15 @@ pub(crate) struct Engine<'a> {
     /// Fontwork whose text is being edited: drawn flat.
     flat: Option<u32>,
     layers: LayerState,
+    own_fonts: embedded::Table,
 }
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), edit, only: None, flat: None, layers: LayerState::default() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts) }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
-        (c.parts, c.images, c.charts) = (self.parts, self.images, self.charts);
+        (c.parts, c.images, c.charts, c.own_fonts) = (self.parts, self.images, self.charts, self.own_fonts);
         self.warnings
     }
 }
@@ -1105,7 +1108,7 @@ impl Reader {
     pub fn new(q: &mut Package, x: &Node, rels: &Relationships) -> Reader {
         let mid = |k: &str, d: f32| x.child("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
         let tables = rels.values().find(|r| r.kind == "tableStyles").and_then(|r| q.xml(&r.target).ok());
-        let cache = Cache { default: x.child("defaultTextStyle").cloned(), tables, ..Default::default() };
+        let cache = Cache { default: x.child("defaultTextStyle").cloned(), tables, own_fonts: embedded::Table::new(x, rels), ..Default::default() };
         Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x), flat: None }
     }
     /// The colours of a slide, as it names them.

@@ -8,6 +8,7 @@ description="PDF reader for RustyDraw: pages to an editable ODG drawing"
 # Everything here is written for the suite: the only dependencies are the ones it already has.
 [dependencies]
 encryption.workspace=true
+fontfile.workspace=true
 zip.workspace=true
 flate2={version="1",default-features=false,features=["zlib-rs"]}
 [dev-dependencies]

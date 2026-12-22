@@ -1943,6 +1943,7 @@ version = "0.3.0"
 dependencies = [
  "document",
  "equations",
+ "fontfile",
  "memchr",
  "ooxml",
  "presentation",
@@ -2064,6 +2065,7 @@ dependencies = [
  "document",
  "encryption",
  "flate2",
+ "fontfile",
  "layout",
  "odf",
  "ooxml",
@@ -2231,6 +2233,7 @@ name = "presentation"
 version = "0.3.0"
 dependencies = [
  "document",
+ "fontfile",
  "layout",
  "ooxml",
  "render",

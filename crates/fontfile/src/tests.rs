@@ -24,8 +24,8 @@ fn written_and_read_again() {
     let mut work = 1000;
     assert_eq!(p.outline(2, &mut work).unwrap(), square(20., 520.));
     // The same font comes out of reading it whole.
-    let again = rebuild(b.clone(), "Test (PDF)", true, false).unwrap();
-    assert_eq!(rebuild(again.clone(), "Test (PDF)", true, false).unwrap(), again);
+    let again = rebuild(b.clone(), "Test (PDF)", true, false, &mut MAX_WORK.clone()).unwrap();
+    assert_eq!(rebuild(again.clone(), "Test (PDF)", true, false, &mut MAX_WORK.clone()).unwrap(), again);
     let Program::TrueType(t) = Program::parse(again).unwrap() else { panic!() };
     assert_eq!(t.by_char('i' as u32), Some(2));
     assert_eq!(t.by_char(0x1F600), Some(3));
@@ -192,7 +192,7 @@ fn damage_does_no_harm() {
                     let _ = p.name(g);
                 }
             }
-            let _ = rebuild(b, "X", false, false);
+            let _ = rebuild(b, "X", false, false, &mut MAX_WORK.clone());
         };
         for i in 0..f.len() {
             for v in [0u8, 1, 0x7F, 0xFF, f[i] ^ 0x80] {

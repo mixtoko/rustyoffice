@@ -1,6 +1,7 @@
 //! The pages as an ODG package: text boxes (`draw:frame` with `draw:text-box`), rectangles,
 //! lines and paths with their styles, and pictures. Lengths are in points.
 use crate::content::{apply, Item, PathItem, Seg, Stroke};
+use crate::embed::{Embed, Made};
 use crate::file::File;
 use crate::image;
 use crate::text::{self, Block};
@@ -107,6 +108,24 @@ fn flush(o: &mut String, n: &mut usize) {
         }
     }
     *n = 0;
+}
+
+/// The declarations of the fonts that go in the drawing.
+fn faces(fonts: &[Made]) -> String {
+    let mut o = String::new();
+    for (i, m) in fonts.iter().enumerate() {
+        // All the styles of a family in one declaration, where its first one is.
+        if fonts[..i].iter().any(|x| x.family == m.family) {
+            continue;
+        }
+        let kind = if m.fixed { "modern\" style:font-pitch=\"fixed" } else if m.serif { "roman" } else { "swiss" };
+        let _ = write!(o, "<style:font-face style:name=\"{0}\" svg:font-family=\"&apos;{0}&apos;\" style:font-family-generic=\"{kind}\"><svg:font-face-src>", esc(&m.family));
+        for (k, x) in fonts.iter().enumerate().filter(|x| x.1.family == m.family) {
+            let _ = write!(o, "<svg:font-face-uri loext:font-style=\"{}\" loext:font-weight=\"{}\" xlink:href=\"Fonts/{}.ttf\" xlink:type=\"simple\"><svg:font-face-format svg:string=\"truetype\"/></svg:font-face-uri>", if x.italic { "italic" } else { "normal" }, if x.bold { "bold" } else { "normal" }, k + 1);
+        }
+        o += "</svg:font-face-src></style:font-face>";
+    }
+    if o.is_empty() { o } else { format!("<office:font-face-decls>{o}</office:font-face-decls>") }
 }
 
 impl<'a> Writer<'a> {
@@ -276,7 +295,7 @@ impl<'a> Writer<'a> {
         let _ = write!(out, "<draw:path draw:style-name=\"{st}\" svg:x=\"{}\" svg:y=\"{}\" svg:width=\"{}\" svg:height=\"{}\" svg:viewBox=\"0 0 {} {}\" svg:d=\"{d}\"/>", pt(b[0]), pt(b[1]), pt(w), pt(h), (w * 100.).round().max(1.), (h * 100.).round().max(1.));
     }
 
-    fn block(&mut self, b: &Block, out: &mut String) {
+    fn block(&mut self, embed: &Embed, b: &Block, out: &mut String) {
         let first = &b.lines[0];
         let multi = b.lines.len() > 1;
         let x = b.lines.iter().map(|l| l.x).fold(f64::MAX, f64::min);
@@ -301,14 +320,14 @@ impl<'a> Writer<'a> {
         let mut spans: Vec<(String, String)> = vec![];
         for (k, l) in b.lines.iter().enumerate() {
             for (j, s) in l.spans.iter().enumerate() {
-                let fam = self.family(&s.font.style);
                 let st = &s.font.style;
+                let (fam, bold, italic) = embed.family(s.variant).map(|v| (v.0.to_string(), v.1, v.2)).unwrap_or_else(|| (self.family(st), st.bold, st.italic));
                 let props = format!(
                     "<style:text-properties fo:font-family=\"{}\" fo:font-size=\"{}\" fo:font-weight=\"{}\" fo:font-style=\"{}\" fo:color=\"{}\"/>",
                     esc(&fam),
                     pt((s.size * 10.).round() / 10.),
-                    if st.bold { "bold" } else { "normal" },
-                    if st.italic { "italic" } else { "normal" },
+                    if bold { "bold" } else { "normal" },
+                    if italic { "italic" } else { "normal" },
                     hex(s.paint.rgb)
                 );
                 let ts = self.style("text", props);
@@ -430,7 +449,7 @@ impl<'a> Writer<'a> {
     }
 
     /// Adds a page. Gives what could not be converted.
-    pub fn page(&mut self, f: &File, size: (f64, f64), items: Vec<Item>) -> Vec<&'static str> {
+    pub fn page(&mut self, f: &File, embed: &Embed, size: (f64, f64), items: Vec<Item>) -> Vec<&'static str> {
         self.npage += 1;
         let mut warnings = vec![];
         let mut out = String::new();
@@ -442,7 +461,7 @@ impl<'a> Writer<'a> {
                 return;
             }
             for b in text::blocks(text::lines(std::mem::take(runs))) {
-                w.block(&b, out);
+                w.block(embed, &b, out);
             }
         };
         let mut pending: Option<PathItem> = None;
@@ -513,8 +532,8 @@ impl<'a> Writer<'a> {
         self.pages.len() + self.auto.len()
     }
 
-    pub fn finish(self, size: (f64, f64)) -> Vec<u8> {
-        const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.3""#;
+    pub fn finish(self, size: (f64, f64), fonts: Vec<Made>) -> Vec<u8> {
+        const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" office:version="1.3""#;
         let styles = format!(
             r#"<?xml version="1.0" encoding="UTF-8"?><office:document-styles {NS}><office:styles>{}</office:styles><office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:margin-top="0pt" fo:margin-bottom="0pt" fo:margin-left="0pt" fo:margin-right="0pt" fo:page-width="{}" fo:page-height="{}"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="PM1"/></office:master-styles></office:document-styles>"#,
             self.dashes,
@@ -522,7 +541,7 @@ impl<'a> Writer<'a> {
             pt(size.1)
         );
         // Put together in place: the pages may be large.
-        let mut content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content {NS}><office:automatic-styles>"#);
+        let mut content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content {NS}>{}<office:automatic-styles>"#, faces(&fonts));
         let tail = "</office:drawing></office:body></office:document-content>";
         content.reserve(self.auto.len() + self.pages.len() + tail.len() + 64);
         content.push_str(&self.auto);
@@ -538,6 +557,8 @@ impl<'a> Writer<'a> {
         for (n, b) in &self.pictures {
             parts.push((n, b));
         }
+        let files: Vec<String> = (1..=fonts.len()).map(|i| format!("Fonts/{i}.ttf")).collect();
+        parts.extend(files.iter().zip(&fonts).map(|(n, m)| (n.as_str(), &m.data[..])));
         for (n, b) in parts {
             // Writing to memory does not fail.
             let _ = z.start_file(n, stored).and_then(|_| z.write_all(b).map_err(Into::into));

@@ -307,7 +307,7 @@ fn widths_of_a_cid_font_to_the_largest_integer() {
     let (d, _) = hostile("cid", crate::hostile::cid_widths(), 2.);
     let fonts = d.file.fonts.borrow();
     let mut g = vec![];
-    fonts.values().next().unwrap().1.glyphs(&[0, 1, 0, 2], &mut g);
+    fonts.values().next().unwrap().1.glyphs(&[0, 1, 0, 2], None, &mut g);
     let w: Vec<f64> = g.iter().map(|g| (g.width * 1000.).round()).collect();
     assert_eq!(w, [2., 3.]);
 }
@@ -322,7 +322,7 @@ fn a_long_to_unicode_is_cut() {
     let fonts = d.file.fonts.borrow();
     let f = fonts.values().next().unwrap();
     let mut g = vec![];
-    f.1.glyphs(&[0, 1, 0, 2], &mut g);
+    f.1.glyphs(&[0, 1, 0, 2], None, &mut g);
     assert!(g.iter().all(|g| g.text.chars().count() <= 32));
 }
 

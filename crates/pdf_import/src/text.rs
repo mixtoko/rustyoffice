@@ -2,6 +2,7 @@
 //! of a paragraph (same left edge, same size, regular spacing, each line full up to where the
 //! next word would not fit) in one wrapping box.
 use crate::content::{Paint, Run};
+use crate::embed;
 use crate::font::Font;
 use std::rc::Rc;
 
@@ -11,6 +12,10 @@ pub struct Span {
     pub font: Rc<Font>,
     pub size: f64,
     pub paint: Paint,
+    pub variant: u16,
+    /// Advances of the text at size 1, by the font of the file, and that of a space.
+    pub ems: f64,
+    space: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -45,9 +50,14 @@ impl Line {
         self.spans.last().and_then(|s| s.text.chars().last())
     }
     fn push(&mut self, text: &str, r: &Run) {
+        // Spaces cut from the start.
+        let ems = r.ems - (r.text.chars().count() - text.chars().count()) as f64 * r.space;
         match self.spans.last_mut() {
-            Some(s) if Rc::ptr_eq(&s.font, &r.font) && (s.size - r.size).abs() < 0.01 * r.size && s.paint == r.paint => s.text.push_str(text),
-            _ => self.spans.push(Span { text: text.to_string(), font: r.font.clone(), size: r.size, paint: r.paint }),
+            Some(s) if Rc::ptr_eq(&s.font, &r.font) && (s.size - r.size).abs() < 0.01 * r.size && s.paint == r.paint && s.variant == r.variant => {
+                s.text.push_str(text);
+                s.ems += ems;
+            }
+            _ => self.spans.push(Span { text: text.to_string(), font: r.font.clone(), size: r.size, paint: r.paint, variant: r.variant, ems, space: r.space }),
         }
     }
 }
@@ -72,6 +82,11 @@ fn gap(l: &Line, r: &Run) -> Option<f64> {
     (g > -0.3 * size && g < 3. * size).then_some(g)
 }
 
+/// Height above the baseline at size 1, in the font it will be drawn with.
+fn ascent(r: &Run) -> f64 {
+    if r.variant == embed::NONE { r.font.ascent as f64 } else { embed::ASCENT as f64 }
+}
+
 /// Runs to lines, in the order of the content (which is almost always the reading order).
 pub fn lines(runs: Vec<Run>) -> Vec<Line> {
     let mut out: Vec<Line> = vec![];
@@ -91,6 +106,7 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
                 if spaced {
                     if let Some(s) = l.spans.last_mut() {
                         s.text.push(' ');
+                        s.ems += s.space;
                     }
                 }
                 if !l.first_done {
@@ -104,14 +120,14 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
                 l.push(&r.text, &r);
                 l.width = (g + l.width + r.width).max(l.width);
                 if l.size < r.size {
-                    l.ascent = r.font.ascent as f64 * r.size;
+                    l.ascent = ascent(&r) * r.size;
                     l.size = r.size;
                 }
             }
             None => {
                 let text = r.text.trim_start();
                 let lead = r.width * (1. - text.chars().count() as f64 / r.text.chars().count().max(1) as f64);
-                let mut l = Line { x: r.x + lead * r.angle.cos(), y: r.y + lead * r.angle.sin(), angle: r.angle, width: r.width - lead, size: r.size, ascent: r.font.ascent as f64 * r.size, spans: vec![], first_word: r.first_word - lead, first_done: text.contains(' ') };
+                let mut l = Line { x: r.x + lead * r.angle.cos(), y: r.y + lead * r.angle.sin(), angle: r.angle, width: r.width - lead, size: r.size, ascent: ascent(&r) * r.size, spans: vec![], first_word: r.first_word - lead, first_done: text.contains(' ') };
                 l.push(text, &r);
                 out.push(l);
             }
@@ -124,7 +140,8 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
             if t < s.text.len() {
                 let gone = s.text[t..].chars().count() as f64;
                 s.text.truncate(t);
-                l.width = (l.width - gone * 0.25 * s.size).max(0.);
+                l.width = (l.width - gone * s.space * s.size).max(0.);
+                s.ems -= gone * s.space;
             }
         }
         l.spans.retain(|s| !s.text.is_empty());
@@ -190,7 +207,7 @@ mod tests {
     fn run(x: f64, y: f64, text: &str, size: f64, font: &Rc<Font>) -> Run {
         let w = text.chars().count() as f64 * size * 0.5;
         let first = text.find(' ').map_or(w, |i| i as f64 * size * 0.5);
-        Run { x, y, angle: 0., size, width: w, text: text.into(), font: font.clone(), paint: Paint { rgb: 0, alpha: 1. }, first_word: first }
+        Run { x, y, angle: 0., size, width: w, text: text.into(), font: font.clone(), paint: Paint { rgb: 0, alpha: 1. }, first_word: first, variant: embed::NONE, ems: w / size, space: 0.5 }
     }
 
     #[test]

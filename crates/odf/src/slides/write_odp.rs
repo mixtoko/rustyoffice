@@ -137,6 +137,12 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
         w.write_all(c.xml.as_bytes()).map_err(|e| e.to_string())?;
         manifest += &crate::chart::manifest(&folder);
     }
+    for (i, f) in p.fonts.iter().enumerate() {
+        let n = super::embedded::path(i);
+        w.start_file(n.as_str(), op).map_err(bad)?;
+        w.write_all(&f.data).map_err(|e| e.to_string())?;
+        let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{n}\" manifest:media-type=\"application/x-font-ttf\"/>");
+    }
     let mut com = CommonStyles::default();
     let content = content(p, &mut com, &media, &sizes, drawing);
     let styles = styles(p, &mut com, &media, &sizes, drawing);
@@ -321,7 +327,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         shape(&mut body, &n, &mut ctx);
         body += "</presentation:notes></draw:page>";
     }
-    let fonts: String = ctx.com.fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", xml_escape(f), xml_escape(&quotes(f)))).collect();
+    let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, true);
     format!(
         "{HEADER}<office:document-content {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body>{}</office:body></office:document-content>",
         ctx.auto.xml(),
@@ -357,7 +363,7 @@ fn odf_point(idx: u32) -> Option<u32> {
     [0, 3, 2, 1].get(idx as usize).copied()
 }
 
-fn quotes(f: &str) -> String {
+pub(super) fn quotes(f: &str) -> String {
     if f.contains(' ') {
         format!("'{f}'")
     } else {
@@ -439,7 +445,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     let other = p.masters.first().map(|x| x.other.clone()).unwrap_or_default();
     let standard = level_props(&Level { bullet: None, margin_left: None, indent: None, ..other }, &mut ctx, true);
     let objects = definitions(ctx.com);
-    let fonts: String = ctx.com.fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", xml_escape(f), xml_escape(&quotes(f)))).collect();
+    let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, false);
     let (pw, ph) = (cm(p.width), cm(p.height));
     let orient = if p.width >= p.height { "landscape" } else { "portrait" };
     // The notes page is only needed in a presentation.
