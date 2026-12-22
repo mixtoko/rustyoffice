@@ -241,7 +241,7 @@ fn passwords() {
 #[test]
 fn fonts_are_chosen_from_the_installed_ones() {
     let installed = |n: &str| n == "DejaVu Serif" || n == "Liberation Sans";
-    let o = Options { installed: Some(&installed) };
+    let o = Options { installed: Some(&installed), ..Default::default() };
     let c = to_odg(assemble(&sample_objects(), "/Root 1 0 R"), None, &o).unwrap();
     let x = content_of(&c.odg);
     assert!(x.contains("\"Liberation Sans\"") && x.contains("\"DejaVu Serif\""), "{x}");
@@ -307,7 +307,7 @@ fn widths_of_a_cid_font_to_the_largest_integer() {
     let (d, _) = hostile("cid", crate::hostile::cid_widths(), 2.);
     let fonts = d.file.fonts.borrow();
     let mut g = vec![];
-    fonts.values().next().unwrap().glyphs(&[0, 1, 0, 2], &mut g);
+    fonts.values().next().unwrap().1.glyphs(&[0, 1, 0, 2], &mut g);
     let w: Vec<f64> = g.iter().map(|g| (g.width * 1000.).round()).collect();
     assert_eq!(w, [2., 3.]);
 }
@@ -322,7 +322,7 @@ fn a_long_to_unicode_is_cut() {
     let fonts = d.file.fonts.borrow();
     let f = fonts.values().next().unwrap();
     let mut g = vec![];
-    f.glyphs(&[0, 1, 0, 2], &mut g);
+    f.1.glyphs(&[0, 1, 0, 2], &mut g);
     assert!(g.iter().all(|g| g.text.chars().count() <= 32));
 }
 
@@ -368,8 +368,26 @@ fn forms_drawn_again_and_again_stop() {
 
 #[test]
 fn a_dictionary_of_many_keys() {
-    let (d, _) = hostile("keys", crate::hostile::many_keys(300_000), 5.);
+    let (d, c) = hostile("keys", crate::hostile::many_keys(300_000), 5.);
     assert_eq!(d.page_count(), 1);
+    // What was cut is said.
+    assert!(c.warnings.iter().any(|w| w.contains("demasiado grande")), "{:?}", c.warnings);
+}
+
+#[test]
+fn a_large_dictionary_keeps_the_last_of_a_key() {
+    let mut x = String::from("<<");
+    for k in 0..100 {
+        x.push_str(&format!("/K{} {k}", k % 60));
+    }
+    x.push_str(">>");
+    let Some(Obj::Dict(mut d)) = crate::object::Lexer::new(x.as_bytes(), 0).object(0) else { panic!() };
+    assert_eq!(d.0.len(), 60);
+    assert_eq!(d.get(b"K5").and_then(|o| o.as_i64()), Some(65));
+    assert_eq!(d.get(b"K59").and_then(|o| o.as_i64()), Some(59));
+    d.insert(b"K5", Obj::Int(1));
+    d.insert(b"Z", Obj::Int(2));
+    assert_eq!((d.get(b"K5").and_then(|o| o.as_i64()), d.get(b"Z").and_then(|o| o.as_i64()), d.0.len()), (Some(1), Some(2), 61));
 }
 
 #[test]
@@ -430,7 +448,107 @@ fn write_hostile_files() {
         ("matrices", infinite_matrices()),
         ("lines", many_lines(200_000)),
         ("inline", two_inline_images()),
+        ("failing-form", failing_form(300, 1_000_000)),
+        ("failing-palette", failing_palette(300, 1_000_000)),
+        ("direct-font", direct_font(262_144, 1_000_000)),
+        ("forms-in-turn", many_forms(4000, 1_000_000)),
     ] {
         std::fs::write(dir.join(format!("{n}.pdf")), b).unwrap();
     }
+}
+
+#[test]
+fn a_form_too_large_is_tried_once() {
+    let (d, c) = hostile("failing form", crate::hostile::failing_form(300, 1_000_000), 20.);
+    assert!(d.file.inflated_bytes() <= 300 << 20, "{}", d.file.inflated_bytes());
+    assert!(!content_of(&c.odg).contains("<draw:frame"));
+}
+
+#[test]
+fn a_palette_too_large_is_tried_once() {
+    let (d, _) = hostile("failing palette", crate::hostile::failing_palette(300, 1_000_000), 20.);
+    assert!(d.file.inflated_bytes() <= 300 << 20, "{}", d.file.inflated_bytes());
+}
+
+#[test]
+fn a_font_written_in_the_resources_is_read_once() {
+    hostile("direct font", crate::hostile::direct_font(262_144, 1_000_000), 20.);
+}
+
+#[test]
+fn thousands_of_forms_drawn_in_turn() {
+    hostile("forms in turn", crate::hostile::many_forms(4000, 1_000_000), 20.);
+}
+
+#[test]
+fn a_long_text_comes_in_whole() {
+    // Some 450 pages of text from the suite's exporter, every page kept.
+    let para = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. ";
+    let text: String = (0..3600).map(|k| format!("{k} {}\n\n", para.repeat(1 + k % 3))).collect();
+    let d = Document::open(suite_pdf(&text, None), None).unwrap();
+    assert!(d.page_count() >= 400, "{}", d.page_count());
+    let c = convert(&d, 0..d.page_count(), &Options::default());
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    let x = content_of(&c.odg);
+    assert_eq!(x.matches("<draw:page ").count(), d.page_count());
+    assert!(x.contains("3599 Lorem"));
+}
+
+#[test]
+fn pictures_that_do_not_fit_get_fewer_pixels() {
+    // 300 pages with a noisy picture each, with a soft mask, in a drawing that holds 8 MB.
+    let (w, h) = (200, 125);
+    let mut seed = 1u32;
+    let mut noise = |n: usize| -> Vec<u8> {
+        (0..n).map(|_| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (seed >> 16) as u8
+        }).collect()
+    };
+    let pages = 300;
+    let mut o = vec![b"<</Type/Catalog/Pages 2 0 R>>".to_vec(), format!("<</Type/Pages/Kids[{}]/Count {pages}/MediaBox[0 0 612 792]>>", (0..pages).map(|k| format!("{} 0 R ", 3 + 4 * k)).collect::<String>()).into_bytes()];
+    for k in 0..pages {
+        let n = 3 + 4 * k;
+        o.push(format!("<</Type/Page/Parent 2 0 R/Resources<</XObject<</I {} 0 R>>>>/Contents {} 0 R>>", n + 2, n + 1).into_bytes());
+        o.push(stream("", b"q 400 0 0 250 100 400 cm /I Do Q"));
+        o.push(stream(&format!("/Type/XObject/Subtype/Image/Width {w}/Height {h}/BitsPerComponent 8/ColorSpace/DeviceRGB/SMask {} 0 R/Filter/FlateDecode", n + 3), &zlib(&noise(w * h * 3))));
+        o.push(stream(&format!("/Type/XObject/Subtype/Image/Width {w}/Height {h}/BitsPerComponent 8/ColorSpace/DeviceGray"), &vec![200; w * h]));
+    }
+    let d = Document::open(assemble(&o, "/Root 1 0 R"), None).unwrap();
+    let c = convert(&d, 0..pages, &Options { picture_budget: 8 << 20, ..Default::default() });
+    let x = content_of(&c.odg);
+    assert_eq!(x.matches("<draw:image ").count(), pages);
+    let mut a = zip::ZipArchive::new(std::io::Cursor::new(&c.odg)).unwrap();
+    let mut total = 0;
+    for i in 0..a.len() {
+        let f = a.by_index(i).unwrap();
+        if f.name().is_ok_and(|n| n.starts_with("Pictures/")) {
+            total += f.size();
+        }
+    }
+    assert!(total <= 8 << 20, "{total}");
+    assert!(c.warnings.iter().any(|w| w.contains("menos resolución")), "{:?}", c.warnings);
+}
+
+#[test]
+fn a_shared_dictionary_of_many_images() {
+    // One /XObject for all the pages, with an image for each (as some scanners write).
+    let pages = 6000;
+    let names: String = (0..pages).map(|k| format!("/I{k} 4 0 R")).collect();
+    let mut o = vec![b"<</Type/Catalog/Pages 2 0 R>>".to_vec(), format!("<</Type/Pages/Kids[{}]/Count {pages}/MediaBox[0 0 612 792]/Resources<</XObject<<{names}>>>>>>", (0..pages).map(|k| format!("{} 0 R ", 5 + k)).collect::<String>()).into_bytes()];
+    o.push(b"<<>>".to_vec());
+    o.push(stream("/Type/XObject/Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray", b"\x80"));
+    for k in 0..pages {
+        o.push(stream("", format!("q 10 0 0 10 0 0 cm /I{k} Do Q").as_bytes()));
+    }
+    // (Pages and their contents: objects 5.. are the contents; the pages follow.)
+    let first_page = o.len() + 1;
+    for k in 0..pages {
+        o.push(format!("<</Type/Page/Parent 2 0 R/Contents {} 0 R>>", 5 + k).into_bytes());
+    }
+    let kids: String = (0..pages).map(|k| format!("{} 0 R ", first_page + k)).collect();
+    o[1] = format!("<</Type/Pages/Kids[{kids}]/Count {pages}/MediaBox[0 0 612 792]/Resources<</XObject<<{names}>>>>>>").into_bytes();
+    let d = Document::open(assemble(&o, "/Root 1 0 R"), None).unwrap();
+    let c = convert(&d, pages - 2..pages, &Options::default());
+    assert_eq!(content_of(&c.odg).matches("<draw:image ").count(), 2);
 }

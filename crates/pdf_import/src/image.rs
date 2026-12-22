@@ -9,13 +9,15 @@ use crate::object::{Dict, Obj, Stream};
 use std::io::Write;
 
 /// Largest image decoded, in pixels.
-const MAX_PIXELS: usize = 32 << 20;
+pub const MAX_PIXELS: usize = 32 << 20;
 /// Largest image decoded, in samples (pixels by components).
 const MAX_SAMPLES: usize = 128 << 20;
 
 pub struct Picture {
     pub data: Vec<u8>,
     pub png: bool,
+    /// Pixels of a PNG written.
+    pub pixels: usize,
 }
 
 /// Samples of an image: `n` bytes per pixel (1 grey, 2 grey and alpha, 3 RGB, 4 RGBA).
@@ -130,6 +132,26 @@ fn affordable(f: &File, w: usize, h: usize, comps: usize) -> bool {
     px <= MAX_PIXELS && n <= MAX_SAMPLES && f.spend_samples(n)
 }
 
+/// The pixels scaled down (nearest neighbour) to at most `max` of them.
+fn smaller(p: Pixels, max: usize) -> Pixels {
+    if p.w * p.h <= max.max(1) {
+        return p;
+    }
+    let k = (max.max(1) as f64 / (p.w * p.h) as f64).sqrt();
+    let (w, h) = (((p.w as f64 * k) as usize).max(1), ((p.h as f64 * k) as usize).max(1));
+    let n = p.n;
+    let mut v = Vec::with_capacity(w * h * n);
+    for y in 0..h {
+        let sy = (y * p.h / h).min(p.h - 1);
+        for x in 0..w {
+            let sx = (x * p.w / w).min(p.w - 1);
+            let at = (sy * p.w + sx) * n;
+            v.extend_from_slice(&p.v[at..at + n]);
+        }
+    }
+    Pixels { w, h, n, v }
+}
+
 fn resample(m: &[u8], mw: usize, mh: usize, w: usize, h: usize) -> Vec<u8> {
     if mw == w && mh == h {
         return m.to_vec();
@@ -146,12 +168,13 @@ fn resample(m: &[u8], mw: usize, mh: usize, w: usize, h: usize) -> Vec<u8> {
 
 /// The picture of an image, flipped (`flip`: horizontally, vertically) and cut to `crop`
 /// (fractions of the image: left, top, right, bottom). `None` if it cannot be shown.
-pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bool, bool), crop: [f64; 4]) -> Result<Picture, &'static str> {
+/// Decoded images of more than `max_pixels` are scaled down to it.
+pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bool, bool), crop: [f64; 4], max_pixels: usize) -> Result<Picture, &'static str> {
     let (data, codec) = f.decode(s).ok_or("an image could not be read")?;
     let d = &s.dict;
     match codec {
         Codec::Dct => {
-            return Ok(Picture { data, png: false });
+            return Ok(Picture { data, png: false, pixels: 0 });
         }
         Codec::None => {}
         _ => return Err("JPEG 2000, JBIG2 and fax images are not imported"),
@@ -203,8 +226,8 @@ pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bo
             px = Pixels { w: px.w, h: px.h, n: n + 1, v };
         }
     }
-    let px = transform(px, flip, crop);
-    Ok(Picture { data: png(&px), png: true })
+    let px = smaller(transform(px, flip, crop), max_pixels);
+    Ok(Picture { data: png(&px), png: true, pixels: px.w * px.h })
 }
 
 fn transform(p: Pixels, flip: (bool, bool), crop: [f64; 4]) -> Pixels {

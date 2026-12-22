@@ -80,6 +80,8 @@ struct PageRef {
 pub struct Document {
     file: file::File,
     pages: Vec<PageRef>,
+    /// The page tree had more pages than are read.
+    pages_cut: bool,
 }
 
 fn rect(f: &file::File, o: Option<&Obj>) -> Option<[f64; 4]> {
@@ -95,7 +97,7 @@ fn rect(f: &file::File, o: Option<&Obj>) -> Option<[f64; 4]> {
 impl Document {
     pub fn open(data: Vec<u8>, password: Option<&str>) -> Result<Document, Error> {
         let file = file::File::open(data, password)?;
-        let mut d = Document { file, pages: vec![] };
+        let mut d = Document { file, pages: vec![], pages_cut: false };
         d.collect_pages();
         if d.pages.is_empty() {
             return Err(Error::Damaged("no tiene páginas".into()));
@@ -122,9 +124,11 @@ impl Document {
         let mut seen: std::collections::HashSet<u32> = Default::default();
         let mut pages = vec![];
         let mut visits = 0;
+        let mut cut = false;
         while let Some((node, inh, depth)) = stack.pop() {
             visits += 1;
             if visits > 4 * MAX_PAGES || pages.len() >= MAX_PAGES || depth > 64 {
+                cut = true;
                 break;
             }
             if let Obj::Ref(n, _) = node {
@@ -164,6 +168,7 @@ impl Document {
             }
         }
         self.pages = pages;
+        self.pages_cut = cut;
     }
 
     /// The size of page `i` as shown, in points.
@@ -223,6 +228,9 @@ pub struct Options<'a> {
     /// Whether a family is installed; without it, the names of the file (or their usual
     /// replacements) are used as they are.
     pub installed: Option<&'a dyn Fn(&str) -> bool>,
+    /// Bytes of pictures a drawing may hold, in place of `odg::MAX_PICTURES` (0: that).
+    #[cfg(test)]
+    pub picture_budget: usize,
 }
 
 pub struct Converted {
@@ -230,9 +238,9 @@ pub struct Converted {
     pub warnings: Vec<String>,
 }
 
-/// Most shapes, pictures and lines of text of a whole document: with their styles and text,
-/// what the ODG reader takes in one file (four million elements and attributes).
-const MAX_DOC_ITEMS: usize = 300_000;
+/// Elements and attributes of the drawing after which no more pages are read (the writer also
+/// leaves out a page that would not fit in what the ODG reader takes).
+const MAX_NODES: usize = 3_000_000;
 /// Most bytes of drawing XML of a whole document (the editor reads it all at once).
 const MAX_XML: usize = 96 << 20;
 const TOO_MUCH: &str = "el PDF es demasiado grande o complejo: se ha dejado fuera una parte";
@@ -250,9 +258,13 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         warn("el PDF estaba dañado y se ha leído como se ha podido");
     }
     let first = doc.page_size(pages.start).unwrap_or((612., 792.));
-    let mut total = 0;
-    for i in pages.start..pages.end.min(doc.page_count()) {
-        if total >= MAX_DOC_ITEMS || w.xml_len() >= MAX_XML {
+    let end = pages.end.min(doc.page_count());
+    if doc.pages_cut {
+        warn(TOO_MUCH);
+    }
+    for i in pages.start..end {
+        w.pages_left = end - i;
+        if w.full || w.nodes() >= MAX_NODES || w.xml_len() >= MAX_XML {
             warn(TOO_MUCH);
             break;
         }
@@ -260,9 +272,7 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         if (size.0 - first.0).abs() > 1. || (size.1 - first.1).abs() > 1. {
             warn("las páginas del PDF de otro tamaño toman el de la primera");
         }
-        let (mut items, notes) = doc.items(i);
-        items.truncate(MAX_DOC_ITEMS - total);
-        total += items.len();
+        let (items, notes) = doc.items(i);
         for n in notes {
             warn(match n {
                 "gradients become plain colours" => "los degradados y tramas del PDF se convierten en colores lisos",
@@ -277,6 +287,9 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
     }
     if doc.file.exhausted.get() {
         warn(TOO_MUCH);
+    }
+    if w.downscaled {
+        warn("algunas imágenes del PDF se han guardado con menos resolución para que quepan");
     }
     Converted { odg: w.finish(first), warnings }
 }

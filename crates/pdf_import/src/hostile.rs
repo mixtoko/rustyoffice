@@ -184,6 +184,31 @@ pub fn two_inline_images() -> Vec<u8> {
     assemble(&o, "")
 }
 
+/// A form that decompresses to more than is allowed, drawn `draws` times.
+pub fn failing_form(mb: usize, draws: usize) -> Vec<u8> {
+    page("0 0 612 792", "/XObject<</X 5 0 R>>", "/X Do\n".repeat(draws).as_bytes(), vec![stream("/Type/XObject/Subtype/Form/BBox[0 0 1 1]/Filter/FlateDecode", &zlib(&vec![b' '; mb << 20]))])
+}
+
+/// An indexed colour space whose table decompresses to more than is allowed, set `uses` times.
+pub fn failing_palette(mb: usize, uses: usize) -> Vec<u8> {
+    page("0 0 612 792", "/ColorSpace<</C [/Indexed/DeviceRGB 255 5 0 R]>>", "/C cs 1 sc\n".repeat(uses).as_bytes(), vec![stream("/Filter/FlateDecode", &zlib(&vec![0u8; mb << 20]))])
+}
+
+/// A font written in the resources (not as an object) with `widths` widths, set `uses` times.
+pub fn direct_font(widths: usize, uses: usize) -> Vec<u8> {
+    let w = "1 ".repeat(widths);
+    let font = format!("<</Type/Font/Subtype/Type0/BaseFont/X/Encoding/Identity-H/DescendantFonts[<</Subtype/CIDFontType2/W[0[{w}]]>>]>>");
+    page("0 0 612 792", &format!("/Font<</B {font}>>"), "BT /B 1 Tf ET\n".repeat(uses).as_bytes(), vec![])
+}
+
+/// `forms` forms, drawn in turn `draws` times in all.
+pub fn many_forms(forms: usize, draws: usize) -> Vec<u8> {
+    let names: String = (0..forms).map(|k| format!("/X{k} {} 0 R", 5 + k)).collect();
+    let content: String = (0..draws).map(|k| format!("/X{} Do\n", k % forms)).collect();
+    let more = (0..forms).map(|k| stream("/Type/XObject/Subtype/Form/BBox[0 0 1 1]", format!("{k} 0 0 rg").as_bytes())).collect();
+    page("0 0 612 792", &format!("/XObject<<{names}>>"), content.as_bytes(), more)
+}
+
 /// All of them, as the fuzzer's seeds (in sizes that keep it fast).
 pub fn all() -> Vec<Vec<u8>> {
     vec![
@@ -199,5 +224,9 @@ pub fn all() -> Vec<Vec<u8>> {
         infinite_matrices(),
         many_lines(2000),
         two_inline_images(),
+        failing_form(300, 2000),
+        failing_palette(300, 2000),
+        direct_font(20_000, 2000),
+        many_forms(400, 20_000),
     ]
 }

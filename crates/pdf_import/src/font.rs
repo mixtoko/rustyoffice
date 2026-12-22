@@ -219,6 +219,7 @@ pub fn style_from_name(name: &str) -> Style {
 
 /// A CMap of a font, within what the document has left for them.
 fn cmap(f: &File, b: &[u8]) -> CMap {
+    f.spend(b.len());
     let m = CMap::parse_within(b, f.font_text_left());
     f.spend_font_text(m.size());
     m
@@ -279,8 +280,10 @@ impl Font {
             };
             let dw = num(cd.get(b"DW")).unwrap_or(1000.) as f32 / 1000.;
             let mut widths = HashMap::new();
+            let mut w_items = 0;
             if let Some(w) = cd.get(b"W").map(|x| f.resolve(x)) {
                 let a = w.as_array().unwrap_or(&[]);
+                w_items = a.len();
                 let mut i = 0;
                 while i + 1 < a.len() && widths.len() < MAX_WIDTHS {
                     let Some(c) = a[i].as_i64() else { break };
@@ -306,6 +309,8 @@ impl Font {
                     }
                 }
             }
+            // Reading the widths is work, like playing a content.
+            f.spend((widths.len() + w_items) * 8);
             return Font { kind: Kind::Cid { cmap, text: to_unicode.map(|m| m.text).unwrap_or_default(), widths, dw }, style, matrix: [0.001, 0., 0., 0.001, 0., 0.], ascent, type3: false };
         }
 
@@ -331,7 +336,7 @@ impl Font {
         };
         let (base, diffs) = match enc.as_deref() {
             Some(Obj::Name(n)) => (base_of(n).unwrap_or(builtin), None),
-            Some(Obj::Dict(e)) => (e.get(b"BaseEncoding").and_then(|x| x.as_name()).and_then(base_of).unwrap_or(builtin), e.get(b"Differences").and_then(|x| x.as_array()).map(|a| a.to_vec())),
+            Some(Obj::Dict(e)) => (e.get(b"BaseEncoding").and_then(|x| x.as_name()).and_then(base_of).unwrap_or(builtin), e.get(b"Differences").and_then(|x| x.as_array()).map(|a| a[..a.len().min(4096)].to_vec())),
             _ => (builtin, None),
         };
         let wingdings = low.contains("wingding");
@@ -403,7 +408,7 @@ impl Font {
         }
         if let Some(ws) = d.get(b"Widths").map(|x| f.resolve(x)) {
             let first = num(d.get(b"FirstChar")).unwrap_or(0.) as i64;
-            for (k, w) in ws.as_array().unwrap_or(&[]).iter().enumerate() {
+            for (k, w) in ws.as_array().unwrap_or(&[]).iter().take(512).enumerate() {
                 let c = first.saturating_add(k as i64);
                 if (0..256).contains(&c) {
                     widths[c as usize] = f.resolve(w).as_f64().unwrap_or(0.) as f32;

@@ -31,18 +31,47 @@ pub struct Stream {
     pub raw: Vec<u8>,
 }
 
-/// Most keys kept from one dictionary (real ones have a few dozen).
-pub const MAX_KEYS: usize = 4096;
+/// Most keys kept from one dictionary: most have a few dozen, but the images or fonts of a
+/// scanned book may be one dictionary with one per page.
+pub const MAX_KEYS: usize = 1 << 17;
+/// Dictionaries with more keys than this are kept sorted, and searched by halves.
+const SORTED: usize = 32;
 
 impl Dict {
-    /// The value of `k`; with the key repeated, the last one (as they are read without a search).
+    /// The value of `k`; with the key repeated, the last one.
     pub fn get(&self, k: &[u8]) -> Option<&Obj> {
+        if self.0.len() > SORTED {
+            return self.0.binary_search_by(|(n, _)| n.as_slice().cmp(k)).ok().map(|i| &self.0[i].1);
+        }
         self.0.iter().rev().find(|(n, _)| n == k).map(|x| &x.1)
     }
     pub fn insert(&mut self, k: &[u8], v: Obj) {
-        match self.0.iter_mut().find(|(n, _)| n == k) {
+        if self.0.len() > SORTED {
+            match self.0.binary_search_by(|(n, _)| n.as_slice().cmp(k)) {
+                Ok(i) => self.0[i].1 = v,
+                Err(i) => self.0.insert(i, (k.to_vec(), v)),
+            }
+            return;
+        }
+        match self.0.iter_mut().rev().find(|(n, _)| n == k) {
             Some(x) => x.1 = v,
             None => self.0.push((k.to_vec(), v)),
+        }
+        self.settle();
+    }
+    /// Once it has more than `SORTED` keys: sorted, each key once (the last value).
+    fn settle(&mut self) {
+        if self.0.len() <= SORTED {
+            return;
+        }
+        // Stable: of the same key, the last one read stays last, and is the one kept.
+        self.0.sort_by(|a, b| a.0.cmp(&b.0));
+        let v = std::mem::take(&mut self.0);
+        for e in v {
+            match self.0.last_mut() {
+                Some(l) if l.0 == e.0 => *l = e,
+                _ => self.0.push(e),
+            }
         }
     }
 }
@@ -119,11 +148,13 @@ pub enum Tok {
 pub struct Lexer<'a> {
     pub b: &'a [u8],
     pub pos: usize,
+    /// A dictionary had more keys than are kept.
+    pub cut: bool,
 }
 
 impl<'a> Lexer<'a> {
     pub fn new(b: &'a [u8], pos: usize) -> Lexer<'a> {
-        Lexer { b, pos: pos.min(b.len()) }
+        Lexer { b, pos: pos.min(b.len()), cut: false }
     }
     fn peek(&self) -> Option<u8> {
         self.b.get(self.pos).copied()
@@ -374,6 +405,8 @@ impl<'a> Lexer<'a> {
                         if let Some(v) = self.object_from(t, depth + 1) {
                             if d.0.len() < MAX_KEYS {
                                 d.0.push((k, v));
+                            } else {
+                                self.cut = true;
                             }
                         }
                     }
@@ -386,6 +419,7 @@ impl<'a> Lexer<'a> {
                 Some(_) => {}
             }
         }
+        d.settle();
         d
     }
 }

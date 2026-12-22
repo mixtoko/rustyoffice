@@ -20,6 +20,16 @@ fn covers(segs: &[Seg], w: f64, h: f64) -> bool {
     b[0] <= 1. && b[1] <= 1. && b[2] >= w - 1. && b[3] >= h - 1.
 }
 
+/// Elements and attributes in some XML (text and values have no `<` nor `="` of their own).
+fn nodes(x: &str) -> usize {
+    let b = x.as_bytes();
+    b.iter().enumerate().filter(|(i, c)| (**c == b'<' && b.get(i + 1) != Some(&b'/')) || (**c == b'=' && b.get(i + 1) == Some(&b'"'))).count()
+}
+
+/// Most elements and attributes of the drawing, with room for the rest of the file below the
+/// four million the ODG reader takes.
+const MAX_NODES: usize = 3_900_000;
+
 /// Most bytes of pictures in one drawing.
 const MAX_PICTURES: usize = 256 << 20;
 
@@ -36,6 +46,15 @@ pub struct Writer<'a> {
     seen: HashMap<(usize, u32, [i64; 6]), String>,
     kept: Vec<std::rc::Rc<crate::object::Stream>>,
     picture_bytes: usize,
+    /// Some pictures were written with fewer pixels to fit.
+    pub downscaled: bool,
+    /// Elements and attributes written, as the ODG reader counts them.
+    nodes: usize,
+    /// Pages still to come, to share what is left for pictures.
+    pub pages_left: usize,
+    /// A page did not fit.
+    pub full: bool,
+    max_pictures: usize,
     families: HashMap<String, String>,
     npage: usize,
 }
@@ -92,7 +111,13 @@ fn flush(o: &mut String, n: &mut usize) {
 
 impl<'a> Writer<'a> {
     pub fn new(opts: &'a Options<'a>) -> Writer<'a> {
-        Writer { opts, styles: HashMap::new(), auto: String::new(), dashes: String::new(), ndash: HashMap::new(), pages: String::new(), pictures: vec![], seen: HashMap::new(), kept: vec![], picture_bytes: 0, families: HashMap::new(), npage: 0 }
+        #[cfg_attr(not(test), allow(unused_mut))]
+        let mut w = Writer { opts, styles: HashMap::new(), auto: String::new(), dashes: String::new(), ndash: HashMap::new(), pages: String::new(), pictures: vec![], seen: HashMap::new(), kept: vec![], picture_bytes: 0, downscaled: false, nodes: 0, pages_left: 1, full: false, max_pictures: MAX_PICTURES, families: HashMap::new(), npage: 0 };
+        #[cfg(test)]
+        if opts.picture_budget > 0 {
+            w.max_pictures = opts.picture_budget;
+        }
+        w
     }
 
     /// The name of an automatic style with these properties (made once).
@@ -107,6 +132,7 @@ impl<'a> Writer<'a> {
             _ => "T",
         };
         let n = format!("{prefix}{}", self.styles.len() + 1);
+        self.nodes += 3 + nodes(&props);
         let _ = write!(self.auto, "<style:style style:name=\"{n}\" style:family=\"{family}\">{props}</style:style>");
         self.styles.insert(key, n.clone());
         n
@@ -353,14 +379,28 @@ impl<'a> Writer<'a> {
         let name = match self.seen.get(&key) {
             Some(n) => n.clone(),
             None => {
-                let p = match image::picture(f, &im.stream, im.paint, im.resources.as_deref(), (flip_h, flip_v), crop) {
-                    Ok(p) => p,
-                    Err(e) => {
-                        if !warnings.contains(&e) {
-                            warnings.push(e);
+                // Each page may take its share of what is left for pictures (what pages without
+                // them leave goes to those after); a larger picture is written with fewer pixels.
+                let left = self.max_pictures.saturating_sub(self.picture_bytes);
+                let share = left / self.pages_left.max(1);
+                let mut most = image::MAX_PIXELS;
+                let mut tries = 0;
+                let p = loop {
+                    let p = match image::picture(f, &im.stream, im.paint, im.resources.as_deref(), (flip_h, flip_v), crop, most) {
+                        Ok(p) => p,
+                        Err(e) => {
+                            if !warnings.contains(&e) {
+                                warnings.push(e);
+                            }
+                            return;
                         }
-                        return;
+                    };
+                    tries += 1;
+                    if p.data.len() <= share || !p.png || tries == 4 || p.pixels <= 4096 {
+                        break p;
                     }
+                    most = ((p.pixels as f64 * share as f64 / p.data.len() as f64 * 0.8) as usize).max(4096);
+                    self.downscaled = true;
                 };
                 if !p.png && (crop != [0., 0., 1., 1.] || flip_v) {
                     // JPEG data is not cut or turned: the whole picture where it would be.
@@ -368,7 +408,7 @@ impl<'a> Writer<'a> {
                     fw = w;
                     fh = h;
                 }
-                if self.picture_bytes + p.data.len() > MAX_PICTURES {
+                if self.picture_bytes + p.data.len() > self.max_pictures {
                     f.exhausted.set(true);
                     return;
                 }
@@ -445,6 +485,14 @@ impl<'a> Writer<'a> {
             self.path(&p, &mut out);
         }
         flush_text(self, &mut runs, &mut out);
+        let n = 3 + nodes(&out);
+        if self.nodes + n > MAX_NODES {
+            // The ODG reader would not take it: this page and those after are left out.
+            self.full = true;
+            f.exhausted.set(true);
+            return vec![];
+        }
+        self.nodes += n;
         let _ = write!(self.pages, "<draw:page draw:name=\"{}\" draw:master-page-name=\"M\">{out}</draw:page>", self.npage);
         warnings.into_iter().map(|w| match w {
             "JPEG 2000, JBIG2 and fax images are not imported" => "las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan",
@@ -452,6 +500,10 @@ impl<'a> Writer<'a> {
         }).collect()
     }
 
+    /// Elements and attributes written so far.
+    pub fn nodes(&self) -> usize {
+        self.nodes
+    }
     /// Bytes of drawing XML so far.
     pub fn xml_len(&self) -> usize {
         self.pages.len() + self.auto.len()

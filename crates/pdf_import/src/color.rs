@@ -23,7 +23,7 @@ pub enum Function {
 }
 
 fn nums(o: Option<&Obj>, f: &File) -> Vec<f64> {
-    o.map(|x| f.resolve(x)).and_then(|a| a.as_array().map(|a| a.iter().take(4096).map(|x| f.resolve(x).as_f64().unwrap_or(0.)).collect())).unwrap_or_default()
+    o.map(|x| f.resolve(x)).and_then(|a| a.as_array().map(|a| a.iter().take(256).map(|x| f.resolve(x).as_f64().unwrap_or(0.)).collect())).unwrap_or_default()
 }
 
 impl Function {
@@ -31,6 +31,7 @@ impl Function {
         if depth > 8 {
             return None;
         }
+        let original = o;
         let o = f.resolve(o);
         let d = o.as_dict()?;
         let dom = nums(d.get(b"Domain"), f);
@@ -46,7 +47,7 @@ impl Function {
                 Some(Function::Stitching { parts, bounds: nums(d.get(b"Bounds"), f), encode: nums(d.get(b"Encode"), f), domain })
             }
             0 => {
-                let s = o.as_stream()?;
+                o.as_stream()?;
                 let size = nums(d.get(b"Size"), f);
                 let bps = d.get(b"BitsPerSample").and_then(|x| x.as_i64()).unwrap_or(8);
                 let range = nums(d.get(b"Range"), f);
@@ -56,7 +57,7 @@ impl Function {
                     return None;
                 }
                 let n = (size[0] as usize).clamp(1, 1 << 16);
-                let (data, _) = f.decode(s)?;
+                let data = f.decode_shared(original)?;
                 let step = bps as usize / 8;
                 let max = if bps == 8 { 255. } else { 65535. };
                 let samples: Vec<f64> = data.chunks_exact(step).take(n * outputs).map(|c| if step == 1 { c[0] as f64 } else { u16::from_be_bytes([c[0], c[1]]) as f64 } / max).collect();
@@ -156,9 +157,11 @@ impl Space {
                     b"Indexed" | b"I" => {
                         let base = a.get(1).map(|x| Space::load(f, x, resources, depth + 1)).unwrap_or(Space::Rgb);
                         let hival = a.get(2).and_then(|x| f.resolve(x).as_i64()).unwrap_or(0).clamp(0, 255) as usize;
-                        let lut = a.get(3).map(|x| f.resolve(x)).map(|l| match &*l {
-                            Obj::Str(s) => s.clone(),
-                            Obj::Stream(s) => f.decode(s).map(|x| x.0).unwrap_or_default(),
+                        // Decoded once however often it is set, and only as much as it can index.
+                        let most = (hival + 1) * base.components().max(1);
+                        let lut = a.get(3).map(|x| match &*f.resolve(x) {
+                            Obj::Str(s) => s[..s.len().min(most)].to_vec(),
+                            Obj::Stream(_) => f.decode_shared(x).map(|d| d[..d.len().min(most)].to_vec()).unwrap_or_default(),
                             _ => vec![],
                         });
                         Space::Indexed { base: Box::new(base), hival, lut: lut.unwrap_or_default() }

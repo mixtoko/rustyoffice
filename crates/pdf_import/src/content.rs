@@ -17,6 +17,17 @@ const MAX_SAVES: usize = 256;
 pub const MAX_ITEMS: usize = 60_000;
 /// Most bytes of text on one page.
 const MAX_PAGE_TEXT: usize = 16 << 20;
+/// Fonts kept for the whole document.
+const MAX_FONTS: usize = 4096;
+
+/// What a font read is kept by.
+#[derive(Hash, PartialEq, Eq)]
+pub enum FontKey {
+    Object(u32),
+    Direct(usize, Vec<u8>),
+    None,
+}
+
 /// Work counted for each operator, besides the bytes of the content.
 const OP_WORK: usize = 16;
 /// Most segments in one path.
@@ -261,20 +272,32 @@ impl<'a> Interp<'a> {
         }
     }
 
-    fn res_get(&self, res: Option<&Rc<Dict>>, kind: &[u8], name: &[u8]) -> Option<Obj> {
+    /// `f` of the resource `name` of `kind`, read in place: a dictionary written in the
+    /// resources may be large, and it is used again and again.
+    fn res_with<T>(&self, res: Option<&Rc<Dict>>, kind: &[u8], name: &[u8], f: impl FnOnce(&Obj) -> T) -> Option<T> {
         let r = res?;
         let cat = self.f.resolve(r.get(kind)?);
-        cat.as_dict()?.get(name).cloned()
+        Some(f(cat.as_dict()?.get(name)?))
     }
 
     fn color(&self, space: &Space, ops: &[Obj], res: Option<&Rc<Dict>>) -> u32 {
         if let Space::Pattern = space {
             // A pattern by name: the middle colour of a shading, grey for a tiling.
             let name = ops.last().and_then(|o| o.as_name());
-            let p = name.and_then(|n| self.res_get(res, b"Pattern", n)).map(|p| self.f.resolve(&p).as_dict().cloned()).flatten();
-            return match p {
-                Some(p) if p.get(b"PatternType").and_then(|x| x.as_i64()) == Some(2) => p.get(b"Shading").map_or(0x808080, |s| shading_color(self.f, s, res.map(|r| &**r))),
-                Some(_) if ops.len() > 1 => Space::Gray.rgb(&[0.5]),
+            let p = name.and_then(|n| {
+                self.res_with(res, b"Pattern", n, |p| {
+                    let p = self.f.resolve(p);
+                    let p = p.as_dict()?;
+                    // A shading has its colour; a tiling, none.
+                    Some(match p.get(b"PatternType").and_then(|x| x.as_i64()) {
+                        Some(2) => Some(p.get(b"Shading").map_or(0x808080, |s| shading_color(self.f, s, res.map(|r| &**r)))),
+                        _ => None,
+                    })
+                })
+            });
+            return match p.flatten() {
+                Some(Some(c)) => c,
+                Some(None) if ops.len() > 1 => Space::Gray.rgb(&[0.5]),
                 _ => 0xC0C0C0,
             };
         }
@@ -354,19 +377,23 @@ impl<'a> Interp<'a> {
                 self.st.dash = if a.iter().all(|x| *x == 0.) { vec![] } else { a };
             }
             b"gs" => {
-                if let Some(g) = o.first().and_then(|x| x.as_name()).and_then(|nm| self.res_get(res, b"ExtGState", nm)) {
-                    let g = self.f.resolve(&g);
-                    if let Some(d) = g.as_dict() {
+                let read = o.first().and_then(|x| x.as_name()).and_then(|nm| {
+                    self.res_with(res, b"ExtGState", nm, |g| {
+                        let g = self.f.resolve(g);
+                        let d = g.as_dict()?;
                         let get = |k: &[u8]| d.get(k).and_then(|x| self.f.resolve(x).as_f64());
-                        if let Some(a) = get(b"ca") {
-                            self.st.fill.alpha = a.clamp(0., 1.) as f32;
-                        }
-                        if let Some(a) = get(b"CA") {
-                            self.st.stroke.alpha = a.clamp(0., 1.) as f32;
-                        }
-                        if let Some(w) = get(b"LW") {
-                            self.st.width = w.abs();
-                        }
+                        Some([get(b"ca"), get(b"CA"), get(b"LW")])
+                    })
+                });
+                if let Some([fill, stroke, width]) = read.flatten() {
+                    if let Some(a) = fill {
+                        self.st.fill.alpha = a.clamp(0., 1.) as f32;
+                    }
+                    if let Some(a) = stroke {
+                        self.st.stroke.alpha = a.clamp(0., 1.) as f32;
+                    }
+                    if let Some(w) = width {
+                        self.st.width = w.abs();
                     }
                 }
             }
@@ -450,8 +477,7 @@ impl<'a> Interp<'a> {
                 }
             }
             b"sh" => {
-                let Some(sh) = o.first().and_then(|x| x.as_name()).and_then(|nm| self.res_get(res, b"Shading", nm)) else { return };
-                let rgb = shading_color(self.f, &sh, res.map(|r| &**r));
+                let Some(rgb) = o.first().and_then(|x| x.as_name()).and_then(|nm| self.res_with(res, b"Shading", nm, |sh| shading_color(self.f, sh, res.map(|r| &**r)))) else { return };
                 // The clip, filled with the middle colour.
                 let Some(c) = self.st.clip else { return };
                 let c = intersect(c, self.page);
@@ -533,23 +559,31 @@ impl<'a> Interp<'a> {
     }
 
     fn font(&mut self, res: Option<&Rc<Dict>>, name: &[u8]) -> Rc<Font> {
-        let Some(o) = self.res_get(res, b"Font", name) else { return Rc::new(Font::fallback()) };
-        let id = if let Obj::Ref(n, _) = o { Some(n) } else { None };
-        if let Some(f) = id.and_then(|n| self.f.fonts.borrow().get(&n).cloned()) {
-            return f;
-        }
-        let d = self.f.resolve(&o);
-        let font = Rc::new(match d.as_dict() {
-            Some(d) => Font::load(self.f, d),
-            None => Font::fallback(),
-        });
-        if let Some(n) = id {
-            let mut fonts = self.f.fonts.borrow_mut();
-            if fonts.len() < 4096 {
-                fonts.insert(n, font.clone());
+        let file = self.f;
+        let found = self.res_with(res, b"Font", name, |o| {
+            // By object number; a font written directly in the resources, by those resources
+            // (kept alive with it, so that their address stays theirs) and its name.
+            let key = match (o, res) {
+                (Obj::Ref(n, _), _) => FontKey::Object(*n),
+                (_, Some(r)) => FontKey::Direct(Rc::as_ptr(r) as usize, name.to_vec()),
+                _ => FontKey::None,
+            };
+            if let Some(f) = file.fonts.borrow().get(&key) {
+                return f.1.clone();
             }
-        }
-        font
+            let d = file.resolve(o);
+            let font = Rc::new(match d.as_dict() {
+                Some(d) => Font::load(file, d),
+                None => Font::fallback(),
+            });
+            // Those that do not fit are read again each time, counted as work (`Font::load`).
+            let mut fonts = file.fonts.borrow_mut();
+            if key != FontKey::None && fonts.len() < MAX_FONTS {
+                fonts.insert(key, (res.cloned(), font.clone()));
+            }
+            font
+        });
+        found.unwrap_or_else(|| Rc::new(Font::fallback()))
     }
 
     fn show(&mut self, s: &[u8]) {
@@ -620,7 +654,8 @@ impl<'a> Interp<'a> {
     }
 
     fn xobject(&mut self, res: Option<&Rc<Dict>>, name: &[u8], depth: usize) {
-        let Some(xr) = self.res_get(res, b"XObject", name) else { return };
+        // A stream is shared, a reference small: nothing else is an XObject.
+        let Some(Some(xr)) = self.res_with(res, b"XObject", name, |o| matches!(o, Obj::Ref(..) | Obj::Stream(_)).then(|| o.clone())) else { return };
         let x = self.f.resolve(&xr);
         let Some(s) = x.as_stream() else { return };
         match s.dict.get(b"Subtype").and_then(|t| t.as_name()) {
@@ -642,7 +677,7 @@ impl<'a> Interp<'a> {
                     let b = [p.iter().map(|q| q.0).fold(f64::MAX, f64::min), p.iter().map(|q| q.1).fold(f64::MAX, f64::min), p.iter().map(|q| q.0).fold(f64::MIN, f64::max), p.iter().map(|q| q.1).fold(f64::MIN, f64::max)];
                     self.st.clip = Some(self.st.clip.map_or(b, |c| intersect(c, b)));
                 }
-                let own = s.dict.get(b"Resources").map(|r| self.f.resolve(r).as_dict().cloned()).flatten().map(Rc::new);
+                let own = s.dict.get(b"Resources").and_then(|r| self.f.resources_of(s, r));
                 let r = own.as_ref().or(res).cloned();
                 self.run(&data, r.as_ref(), depth + 1);
                 self.st = saved.0;

@@ -43,7 +43,14 @@ fn chain(d: &Dict) -> Vec<(Vec<u8>, Option<&Dict>)> {
 }
 
 /// Decodes `raw` with the filters of `d` up to an image codec, which is returned undecoded.
+#[cfg(test)]
 pub fn decode(raw: &[u8], d: &Dict, max: usize) -> Result<(Vec<u8>, Codec), Error> {
+    decode_counting(raw, d, max, &mut 0)
+}
+
+/// [`decode`], adding to `produced` the bytes each filter put out, also when one fails (a
+/// stream too large has put out as much as it was allowed).
+pub fn decode_counting(raw: &[u8], d: &Dict, max: usize, produced: &mut usize) -> Result<(Vec<u8>, Codec), Error> {
     let mut v: Option<Vec<u8>> = None;
     for (name, p) in chain(d) {
         let input = v.as_deref().unwrap_or(raw);
@@ -58,18 +65,30 @@ pub fn decode(raw: &[u8], d: &Dict, max: usize) -> Result<(Vec<u8>, Codec), Erro
         if codec != Codec::None {
             return Ok((v.unwrap_or_else(|| raw.to_vec()), codec));
         }
-        let out = match &name[..] {
-            b"FlateDecode" | b"Fl" => predict(flate(input, cap)?, p, cap)?,
-            b"LZWDecode" | b"LZW" => {
-                let early = p.and_then(|p| p.get(b"EarlyChange")).and_then(|o| o.as_i64()).unwrap_or(1) != 0;
-                predict(lzw(input, early, cap)?, p, cap)?
+        let out = (|| {
+            Ok(match &name[..] {
+                b"FlateDecode" | b"Fl" => predict(flate(input, cap)?, p, cap)?,
+                b"LZWDecode" | b"LZW" => {
+                    let early = p.and_then(|p| p.get(b"EarlyChange")).and_then(|o| o.as_i64()).unwrap_or(1) != 0;
+                    predict(lzw(input, early, cap)?, p, cap)?
+                }
+                b"ASCII85Decode" | b"A85" => ascii85(input),
+                b"ASCIIHexDecode" | b"AHx" => ascii_hex(input),
+                b"RunLengthDecode" | b"RL" => run_length(input, cap)?,
+                b"Crypt" => input.to_vec(),
+                n => return Err(Error::Unsupported(String::from_utf8_lossy(n).into())),
+            })
+        })();
+        let out = match out {
+            Ok(o) => o,
+            Err(e) => {
+                if e == Error::TooLarge {
+                    *produced = produced.saturating_add(cap);
+                }
+                return Err(e);
             }
-            b"ASCII85Decode" | b"A85" => ascii85(input),
-            b"ASCIIHexDecode" | b"AHx" => ascii_hex(input),
-            b"RunLengthDecode" | b"RL" => run_length(input, cap)?,
-            b"Crypt" => input.to_vec(),
-            n => return Err(Error::Unsupported(String::from_utf8_lossy(n).into())),
         };
+        *produced = produced.saturating_add(out.len());
         v = Some(out);
     }
     Ok((v.unwrap_or_else(|| raw.to_vec()), Codec::None))

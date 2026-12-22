@@ -25,8 +25,9 @@ const MAX_INFLATED: usize = 2 << 30;
 const MAX_KEPT: usize = 96 << 20;
 /// Work for the whole document: bytes of content played, and some for each operator.
 const MAX_WORK: usize = 1 << 30;
-/// Samples of the images decoded, for the whole document.
-const MAX_SAMPLES: usize = 512 << 20;
+/// Samples of the images decoded, for the whole document: time, not memory (each image is
+/// let go once written).
+const MAX_SAMPLES: u64 = 8 << 30;
 /// Memory for the text of the fonts (`ToUnicode`), for the whole document.
 const MAX_FONT_TEXT: usize = 128 << 20;
 
@@ -53,17 +54,23 @@ pub struct File {
     pub trailer: Dict,
     cache: RefCell<HashMap<u32, Rc<Obj>>>,
     streams: RefCell<HashMap<u32, Rc<Vec<(u32, usize)>>>>,
-    /// Decoded data of objects, the most recent last, within `MAX_KEPT`.
-    kept: RefCell<Vec<(u32, Rc<Vec<u8>>)>>,
+    /// Decoded data of objects, with when it was last used, within `MAX_KEPT` in all.
+    kept: RefCell<HashMap<u32, (Rc<Vec<u8>>, u64)>>,
+    kept_bytes: Cell<usize>,
+    uses: Cell<u64>,
+    /// Resources of forms, by the form (kept alive with them, so that its address stays its).
+    form_resources: RefCell<HashMap<usize, (Rc<Stream>, Rc<Dict>)>>,
+    /// Objects whose data could not be decoded: not tried again.
+    failed: RefCell<std::collections::HashSet<u32>>,
     copied: Cell<usize>,
     inflated: Cell<usize>,
     work: Cell<usize>,
-    samples: Cell<usize>,
+    samples: Cell<u64>,
     font_text: Cell<usize>,
     /// A budget ran out: part of the document was left out.
     pub exhausted: Cell<bool>,
     /// Fonts read, by object number, shared by all the pages.
-    pub fonts: RefCell<HashMap<u32, Rc<crate::font::Font>>>,
+    pub fonts: RefCell<HashMap<crate::content::FontKey, (Option<Rc<Dict>>, Rc<crate::font::Font>)>>,
     /// Objects being read: a reference to one of them is a loop.
     reading: RefCell<Vec<u32>>,
     crypt: Option<Decryptor>,
@@ -112,6 +119,10 @@ impl File {
             cache: Default::default(),
             streams: Default::default(),
             kept: Default::default(),
+            kept_bytes: Cell::new(0),
+            uses: Cell::new(0),
+            failed: Default::default(),
+            form_resources: Default::default(),
             copied: Cell::new(0),
             inflated: Cell::new(0),
             work: Cell::new(0),
@@ -339,7 +350,7 @@ impl File {
                         }
                     }
                     // Its data is not kept: there may be many of them.
-                    self.kept.borrow_mut().clear();
+                    self.forget_kept();
                     self.cache.borrow_mut().clear();
                 }
                 Some(b"XRef") => {
@@ -438,7 +449,7 @@ impl File {
         // What was read before knowing the key was read encrypted.
         self.cache.borrow_mut().clear();
         self.streams.borrow_mut().clear();
-        self.kept.borrow_mut().clear();
+        self.forget_kept();
         Ok(())
     }
 
@@ -489,6 +500,9 @@ impl File {
         }
         let g = g.clamp(0, 65535) as u16;
         let o = l.object(0)?;
+        if l.cut {
+            self.exhausted.set(true);
+        }
         let o = match (o, l.token()) {
             (Obj::Dict(d), Some(Tok::Keyword(k))) if k == b"stream" => {
                 let mut p = l.pos;
@@ -579,9 +593,16 @@ impl File {
         if let (Some(i), Some(d)) = (&idx, self.kept_data(s)) {
             return Some((i.clone(), d));
         }
+        if self.failed.borrow().contains(&s) {
+            return None;
+        }
         let o = self.get(s)?;
         let st = o.as_stream()?;
-        let data = self.keep(s, self.decode(st)?.0);
+        let Some((data, _)) = self.decode(st) else {
+            self.failed.borrow_mut().insert(s);
+            return None;
+        };
+        let data = self.keep(s, data);
         if let Some(i) = idx {
             return Some((i, data));
         }
@@ -607,42 +628,83 @@ impl File {
             _ => idx.iter().find(|x| x.0 == n)?.1,
         };
         let mut l = Lexer::new(&data, off);
-        l.object(0)
+        let o = l.object(0);
+        if l.cut {
+            self.exhausted.set(true);
+        }
+        o
     }
 
+    fn tick(&self) -> u64 {
+        self.uses.set(self.uses.get() + 1);
+        self.uses.get()
+    }
     fn kept_data(&self, n: u32) -> Option<Rc<Vec<u8>>> {
+        let t = self.tick();
         let mut k = self.kept.borrow_mut();
-        let i = k.iter().position(|x| x.0 == n)?;
-        // The most recent last.
-        let e = k.remove(i);
-        let d = e.1.clone();
-        k.push(e);
-        Some(d)
+        let e = k.get_mut(&n)?;
+        e.1 = t;
+        Some(e.0.clone())
     }
     fn keep(&self, n: u32, d: Vec<u8>) -> Rc<Vec<u8>> {
         let d = Rc::new(d);
+        let t = self.tick();
         let mut k = self.kept.borrow_mut();
-        k.retain(|x| x.0 != n);
-        k.push((n, d.clone()));
-        let mut total: usize = k.iter().map(|x| x.1.len()).sum();
-        while total > MAX_KEPT && k.len() > 1 {
-            total -= k.remove(0).1.len();
+        let mut total = self.kept_bytes.get() + d.len();
+        if let Some(old) = k.insert(n, (d.clone(), t)) {
+            total -= old.0.len();
         }
+        // The least recently used go first (looked for only when something has to go).
+        while total > MAX_KEPT && k.len() > 1 {
+            let Some((&m, _)) = k.iter().filter(|e| *e.0 != n).min_by_key(|e| e.1 .1) else { break };
+            total -= k.remove(&m).map_or(0, |e| e.0.len());
+        }
+        self.kept_bytes.set(total);
         d
+    }
+    /// The resources `r` of the form `s`, read once for all the times it is drawn.
+    pub fn resources_of(&self, s: &Rc<Stream>, r: &Obj) -> Option<Rc<Dict>> {
+        let key = Rc::as_ptr(s) as usize;
+        if let Some(d) = self.form_resources.borrow().get(&key) {
+            return Some(d.1.clone());
+        }
+        let d = Rc::new(self.resolve(r).as_dict()?.clone());
+        let mut m = self.form_resources.borrow_mut();
+        if m.len() < 4096 {
+            m.insert(key, (s.clone(), d.clone()));
+        } else {
+            // Copied again each time: counted as the work it is.
+            drop(m);
+            self.spend(d.0.len().saturating_mul(64));
+        }
+        Some(d)
+    }
+    fn forget_kept(&self) {
+        self.kept.borrow_mut().clear();
+        self.failed.borrow_mut().clear();
+        self.kept_bytes.set(0);
     }
 
     /// The decoded data of a stream given by reference (or directly), kept for the next time:
     /// forms drawn many times and contents shared by pages are decoded once.
     pub fn decode_shared(&self, o: &Obj) -> Option<Rc<Vec<u8>>> {
         let n = if let Obj::Ref(n, _) = o { Some(*n) } else { None };
-        if let Some(d) = n.and_then(|n| self.kept_data(n)) {
-            return Some(d);
+        if let Some(n) = n {
+            if let Some(d) = self.kept_data(n) {
+                return Some(d);
+            }
+            if self.failed.borrow().contains(&n) {
+                return None;
+            }
         }
         let r = self.resolve(o);
-        let (d, codec) = self.decode(r.as_stream()?)?;
-        if codec != filters::Codec::None {
+        let decoded = r.as_stream().and_then(|s| self.decode(s)).filter(|x| x.1 == filters::Codec::None);
+        let Some((d, _)) = decoded else {
+            if let Some(n) = n {
+                self.failed.borrow_mut().insert(n);
+            }
             return None;
-        }
+        };
         Some(match n {
             Some(n) => self.keep(n, d),
             None => Rc::new(d),
@@ -651,7 +713,7 @@ impl File {
 
     #[cfg(test)]
     pub fn kept_bytes(&self) -> usize {
-        self.kept.borrow().iter().map(|x| x.1.len()).sum()
+        self.kept.borrow().values().map(|x| x.0.len()).sum()
     }
     #[cfg(test)]
     pub fn copied_bytes(&self) -> usize {
@@ -668,7 +730,12 @@ impl File {
     }
     /// Counts the samples of an image; false once the document has decoded its share.
     pub fn spend_samples(&self, n: usize) -> bool {
-        self.charge(&self.samples, n, MAX_SAMPLES)
+        let v = self.samples.get().saturating_add(n as u64);
+        self.samples.set(v.min(MAX_SAMPLES));
+        if v > MAX_SAMPLES {
+            self.exhausted.set(true);
+        }
+        v <= MAX_SAMPLES
     }
     /// What is left for the text of the fonts.
     pub fn font_text_left(&self) -> usize {
@@ -706,9 +773,10 @@ impl File {
             self.exhausted.set(true);
             return None;
         }
-        let r = filters::decode(&s.raw, &s.dict, filters::MAX_OUTPUT.min(left)).ok();
-        let used = r.as_ref().map_or(0, |x| x.0.len());
-        self.inflated.set(self.inflated.get() + used);
+        // What came out counts, also when it failed.
+        let mut used = 0;
+        let r = filters::decode_counting(&s.raw, &s.dict, filters::MAX_OUTPUT.min(left), &mut used).ok();
+        self.inflated.set(self.inflated.get().saturating_add(used));
         r
     }
 }
