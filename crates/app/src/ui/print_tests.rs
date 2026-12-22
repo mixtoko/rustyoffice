@@ -444,6 +444,7 @@ fn a_job_the_printer_refuses_is_left_for_the_viewer() {
             sheets: None,
             target: Target::Printer(e, prog.clone()),
             protected,
+            sign: None,
         };
         super::super::paper::compose(job, "x.docx", &AtomicBool::new(false))
     };

@@ -883,6 +883,7 @@ impl App {
         self.launch(id, path, closed);
     }
     fn launch(&mut self, id: u64, path: PathBuf, closed: Arc<AtomicBool>) {
+        self.signing.expect(id);
         let em = self.sender.clone();
         let thread = move || {
             // A strange file must never bring the application down.
