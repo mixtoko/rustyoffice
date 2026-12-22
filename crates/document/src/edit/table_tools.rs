@@ -1,5 +1,5 @@
-//! Table properties (width, alignment, indent, header row, rows split between pages), built-in
-//! table styles applied as direct formatting (AutoFormat), and splitting and joining tables.
+//! Table properties (width, alignment, indent, header row, rows split between pages), and
+//! splitting and joining tables.
 use super::*;
 
 pub(super) const TBLPR_ORDER: &[&str] = &[
@@ -7,7 +7,6 @@ pub(super) const TBLPR_ORDER: &[&str] = &[
     "tblCellMar", "tblLook", "tblCaption", "tblDescription",
 ];
 const TRPR_ORDER: &[&str] = &["cnfStyle", "divId", "gridBefore", "gridAfter", "wBefore", "wAfter", "cantSplit", "trHeight", "tblHeader", "tblCellSpacing", "jc", "hidden"];
-const TCPR_ORDER: &[&str] = &["cnfStyle", "tcW", "gridSpan", "hMerge", "vMerge", "tcBorders", "shd", "noWrap", "tcMar", "textDirection", "tcFitText", "vAlign", "hideMark"];
 
 /// What the table properties dialog shows and changes.
 #[derive(Clone, Debug, PartialEq)]
@@ -23,27 +22,6 @@ pub struct TableProps {
     pub rows_split: bool,
 }
 
-/// A built-in look for a table: header and band colours, borders.
-pub struct TableStyle {
-    pub name: &'static str,
-    pub header_fill: Option<u32>,
-    pub header_text: Option<u32>,
-    pub header_bold: bool,
-    /// Fill of every other row of the body.
-    pub band: Option<u32>,
-    /// Lines between all cells, or only under the header and at the top and bottom.
-    pub grid: bool,
-    pub line: u32,
-}
-pub const TABLE_STYLES: [TableStyle; 6] = [
-    TableStyle { name: "Cuadrícula", header_fill: None, header_text: None, header_bold: true, band: None, grid: true, line: 0x000000 },
-    TableStyle { name: "Gris", header_fill: Some(0xD9D9D9), header_text: None, header_bold: true, band: Some(0xF2F2F2), grid: true, line: 0xA6A6A6 },
-    TableStyle { name: "Azul", header_fill: Some(0x4472C4), header_text: Some(0xFFFFFF), header_bold: true, band: Some(0xD9E2F3), grid: true, line: 0x8EAADB },
-    TableStyle { name: "Verde", header_fill: Some(0x70AD47), header_text: Some(0xFFFFFF), header_bold: true, band: Some(0xE2EFD9), grid: true, line: 0xA8D08D },
-    TableStyle { name: "Naranja", header_fill: Some(0xED7D31), header_text: Some(0xFFFFFF), header_bold: true, band: Some(0xFBE4D5), grid: true, line: 0xF4B083 },
-    TableStyle { name: "Sencilla", header_fill: None, header_text: None, header_bold: true, band: None, grid: false, line: 0x000000 },
-];
-
 fn twips(v: f32) -> String {
     ((v * 20.).round() as i64).to_string()
 }
@@ -53,7 +31,7 @@ fn rows_of(t: &Elem) -> Vec<usize> {
 
 impl Editor {
     /// The table that holds a paragraph: its parent, its place there and a copy.
-    fn table_at(&self, p: u32) -> R<(u32, usize, Elem)> {
+    pub(super) fn table_at(&self, p: u32) -> R<(u32, usize, Elem)> {
         let r = self.root(p);
         let c = r.path(p).ok_or("el cursor no está en el documento")?;
         let k = (1..c.len()).rev().find(|n| r.at_path(&c[..*n]).is_some_and(|x| x.is("tbl"))).ok_or("el cursor no está en una tabla")?;
@@ -157,81 +135,6 @@ impl Editor {
         })
     }
 
-    /// Gives the table at the cursor one of the built-in looks: header and band fills, borders,
-    /// header text. The first row is the header.
-    pub fn autoformat_table(&mut self, sel: Selection, style: usize) -> R<Selection> {
-        let st = TABLE_STYLES.get(style).ok_or("estilo de tabla desconocido")?;
-        let (parent, i, mut t) = self.table_at(sel.1.p)?;
-        self.step(sel, false, |e| {
-            let rs = rows_of(&t);
-            let n = rs.len();
-            for (r, k) in rs.into_iter().enumerate() {
-                let Child::E(f) = &mut t.children[k] else { continue };
-                let header = r == 0;
-                let fill = if header { st.header_fill } else if r % 2 == 0 { st.band } else { None };
-                let cs: Vec<usize> = f.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(x) if x.is("tc"))).map(|x| x.0).collect();
-                for h in cs {
-                    let Child::E(c) = &mut f.children[h] else { continue };
-                    if c.child("tcPr").is_none() {
-                        let x = e.e("tcPr", &[]);
-                        c.children.insert(0, Child::E(x));
-                    }
-                    let pr = c.child_mut("tcPr").expect("recién puesto");
-                    match fill {
-                        Some(color) => e.put(pr, "shd", &[("val", "clear"), ("color", "auto"), ("fill", &format!("{color:06X}"))], TCPR_ORDER),
-                        None => {
-                            pr.remove("shd");
-                        }
-                    }
-                    pr.remove("tcBorders");
-                    let mut b = e.e("tcBorders", &[]);
-                    let color = format!("{:06X}", st.line);
-                    for side in ["top", "left", "bottom", "right"] {
-                        let on = st.grid || match side {
-                            "top" => r <= 1,
-                            "bottom" => header || r + 1 == n,
-                            _ => false,
-                        };
-                        let l = if on { e.e(side, &[("val", "single"), ("sz", if header && side == "bottom" { "8" } else { "4" }), ("space", "0"), ("color", &color)]) } else { e.e(side, &[("val", "nil")]) };
-                        b.children.push(Child::E(l));
-                    }
-                    insert(pr, b, TCPR_ORDER);
-                }
-            }
-            // The header's text: bold and in its colour.
-            let mut runs = vec![];
-            if let Some(Child::E(f)) = rows_of(&t).first().and_then(|k| t.children.get(*k)) {
-                f.walk(&mut |x| {
-                    if x.is("r") {
-                        runs.push(x.id);
-                    }
-                });
-            }
-            for id in runs {
-                let mut adds = vec![];
-                if st.header_bold {
-                    adds.push(e.e("b", &[]));
-                }
-                if let Some(c) = st.header_text {
-                    adds.push(e.e("color", &[("val", &format!("{c:06X}"))]));
-                }
-                let fresh = e.e("rPr", &[]);
-                let Some(run) = t.find_mut(id) else { continue };
-                if run.child("rPr").is_none() {
-                    run.children.insert(0, Child::E(fresh));
-                }
-                let Some(rp) = run.child_mut("rPr") else { continue };
-                rp.remove("b");
-                rp.remove("color");
-                for x in adds {
-                    insert(rp, x, R_ORDER);
-                }
-            }
-            e.subst(parent, i, 1, vec![Child::E(t)]);
-            Ok(sel)
-        })
-    }
-
     /// Splits the table before the cursor's row, with an empty paragraph between the halves.
     pub fn split_table(&mut self, sel: Selection) -> R<Selection> {
         let (parent, i, t) = self.table_at(sel.1.p)?;
@@ -250,6 +153,8 @@ impl Editor {
             for k in b_rows[..cut].iter().rev() {
                 b.children.remove(*k);
             }
+            table_styles::forget_places(&mut a);
+            table_styles::forget_places(&mut b);
             let p = e.e("p", &[]);
             let new = p.id;
             e.subst(parent, i, 1, vec![Child::E(a), Child::E(p), Child::E(b)]);
@@ -279,6 +184,7 @@ impl Editor {
             let mut a = t;
             let rows: Vec<Child> = next.children.iter().filter(|h| matches!(h, Child::E(x) if x.is("tr"))).cloned().collect();
             a.children.extend(rows);
+            table_styles::forget_places(&mut a);
             e.subst(parent, i, j + 1 - i, vec![Child::E(a)]);
             Ok(sel)
         })

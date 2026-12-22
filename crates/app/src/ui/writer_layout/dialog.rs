@@ -109,7 +109,6 @@ pub(super) enum Target {
     /// The HTML to keep under a name, and the list of those kept.
     NewAutoText(String),
     AutoText,
-    TableAutoFormat,
     FramePosition(u32),
     InsertMany,
     SortText,
@@ -518,7 +517,6 @@ impl App {
             Target::Date(..) => self.accept_date(&d),
             Target::Named(..) => self.accept_named(&d),
             Target::Condition(..) => self.accept_condition(&d),
-            Target::TableAutoFormat => self.accept_autoformat(&d),
             Target::FramePosition(id) => self.accept_frame_position(&d, *id),
             Target::InsertMany | Target::SortText | Target::GoToPage => self.accept_tool(&d),
             Target::IndexEntry | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
