@@ -3687,3 +3687,12 @@ Texto del enlace	Link text
 Ver los avisos	See the warnings
 escribe el texto del enlace	type the link text
 {} avisos	{} warnings
+# Styles of another document
+Cargar	Load
+Cargar de un archivo…	Load from a file…
+Cargar estilos de un archivo	Load styles from a file
+Elige algún estilo	Choose at least one style
+Estilos cargados: {}	Styles loaded: {}
+Los que usa	The ones it uses
+Sustituir los que ya están	Replace the ones already here
+ya está aquí	already here

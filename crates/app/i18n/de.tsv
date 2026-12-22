@@ -3687,3 +3687,12 @@ Texto del enlace	Linktext
 Ver los avisos	Hinweise ansehen
 escribe el texto del enlace	geben Sie den Linktext ein
 {} avisos	{} Hinweise
+# Styles of another document
+Cargar	Laden
+Cargar de un archivo…	Aus einer Datei laden…
+Cargar estilos de un archivo	Formatvorlagen aus einer Datei laden
+Elige algún estilo	Wählen Sie mindestens eine Formatvorlage
+Estilos cargados: {}	Geladene Formatvorlagen: {}
+Los que usa	Verwendete
+Sustituir los que ya están	Vorhandene ersetzen
+ya está aquí	bereits vorhanden

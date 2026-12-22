@@ -61,6 +61,8 @@ pub enum FilesFor {
     Sheets,
     /// A file a link leads to.
     Link,
+    /// A document to bring styles from.
+    Styles,
 }
 
 /// `1-3, 5` as positions from 0, in the order written. `None` if it is not understood.
@@ -263,6 +265,9 @@ impl App {
     pub(in crate::ui) fn slides_files(&mut self, id: u64, what: FilesFor, files: Vec<PathBuf>) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
+        if what == FilesFor::Styles {
+            return files.into_iter().next().map_or((), |f| self.read_styles(id, f));
+        }
         if what == FilesFor::Sheets {
             return files.first().map_or((), |f| self.open_sheets_of(f));
         }
@@ -272,6 +277,7 @@ impl App {
         match what {
             FilesFor::Sheets => {}
             FilesFor::Link => self.give_dialog(id, Box::new(files[0].clone())),
+            FilesFor::Styles => {}
             FilesFor::Slides => self.open_import(&files[0]),
             FilesFor::Album => {
                 let mut pictures = files;

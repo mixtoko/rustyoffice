@@ -939,3 +939,6 @@ aquí no hay ningún enlace	there is no link here
 escribe el texto del enlace	type the link text
 este aviso no se arregla solo	this warning cannot be fixed automatically
 ese idioma no vale	that language is not valid
+ese archivo no tiene estilos	that file has no styles
+ese archivo usa una variante de formato que aquí no se lee	that file uses a format variant that is not read here
+esos estilos ya están en el documento	those styles are already in the document

@@ -3687,3 +3687,12 @@ Texto del enlace	Texte du lien
 Ver los avisos	Voir les avertissements
 escribe el texto del enlace	saisissez le texte du lien
 {} avisos	{} avertissements
+# Styles of another document
+Cargar	Charger
+Cargar de un archivo…	Charger depuis un fichier…
+Cargar estilos de un archivo	Charger les styles d’un fichier
+Elige algún estilo	Choisissez au moins un style
+Estilos cargados: {}	Styles chargés : {}
+Los que usa	Ceux qu’il utilise
+Sustituir los que ya están	Remplacer ceux déjà présents
+ya está aquí	déjà présent
