@@ -224,3 +224,21 @@ fn a_new_style_from_a_colour() {
     act(&mut b, Act::Accept);
     assert_eq!(b.app.sheet_view().unwrap().workbook.slicer(0, 0).unwrap().style, Some(own));
 }
+
+/// Why nothing was done can be read whole, also where the bar has no room for it.
+#[test]
+fn a_circular_formula_says_so() {
+    let mut b = Bench::table();
+    b.app.sheet_view().unwrap().go_to_cell(20, 4);
+    for c in "=E21+1".chars() {
+        b.key(Key::Char(c), false);
+    }
+    b.key(Key::Enter, false);
+    let said = b.app.tabs[0].note.clone().unwrap();
+    assert!(said.contains("circular"), "{said}");
+    let (mut o, t) = (vec![], b.app.theme());
+    b.app.paint_note(&mut o, &said, [0., 0., 40., 30.], t);
+    assert!(o.is_empty());
+    b.app.paint_note_over(&mut o, t);
+    assert!(o.iter().filter(|c| matches!(c, Command::Text { .. })).count() > 0);
+}

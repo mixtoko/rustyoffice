@@ -3814,3 +3814,4 @@ Meses	Mois
 Días	Jours
 Unidad de las cotas	Unité des lignes de cote
 la escala son dos números enteros, como 1 : 100	l'échelle est formée de deux nombres entiers, comme 1 : 100
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La formule dépend de sa propre cellule (référence circulaire) et ne peut pas être calculée

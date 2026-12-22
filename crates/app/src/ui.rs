@@ -530,6 +530,8 @@ pub struct App {
     pressed: (f32, f32),
     /// With Ctrl: in spreadsheets, this is the only way to open a link.
     ctrl_pressed: bool,
+    /// A notice that does not fit in the bar (`note`).
+    note_over: Option<String>,
     query: Option<TextField>,
     /// Replacement text, if replacing.
     replacement: Option<TextField>,
@@ -749,6 +751,7 @@ impl App {
             dnd: Drag::No,
             pressed: (0., 0.),
             ctrl_pressed: false,
+            note_over: None,
             query: None,
             replacement: None,
             focus: None,
@@ -1214,6 +1217,7 @@ impl App {
         self.paint_pinned_comments(&mut o, t);
         self.paint_validation(&mut o, aw, ah, t);
         self.paint_comment(&mut o, aw, ah, t);
+        self.paint_note_over(&mut o, t);
         self.paint_help(&mut o, aw, t);
         self.paint_filter(&mut o, aw, ah, t);
         self.paint_equation(&mut o, aw, ah, t);

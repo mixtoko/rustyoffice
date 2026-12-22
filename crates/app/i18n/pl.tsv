@@ -3750,3 +3750,4 @@ Meses	Miesiące
 Días	Dni
 Unidad de las cotas	Jednostka linii wymiarowych
 la escala son dos números enteros, como 1 : 100	skala to dwie liczby całkowite, na przykład 1 : 100
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formuła zależy od własnej komórki (odwołanie cykliczne) i nie można jej obliczyć

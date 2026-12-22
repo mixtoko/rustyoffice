@@ -3814,3 +3814,4 @@ Meses	Months
 Días	Days
 Unidad de las cotas	Unit of Dimension Lines
 la escala son dos números enteros, como 1 : 100	the scale is two whole numbers, such as 1 : 100
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	The formula depends on its own cell (circular reference) and cannot be calculated
