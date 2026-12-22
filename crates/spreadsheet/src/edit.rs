@@ -54,6 +54,8 @@ struct State {
     k: Vec<Changes>,
     styles: Option<Sheets>,
     late: crate::calculation::Late,
+    /// The cells of a workbook made from a CSV were not in its part yet.
+    fresh: bool,
 }
 enum What {
     Cells(Vec<Snapshot>),
@@ -262,7 +264,7 @@ impl Editor {
         }
     }
     fn state(&self, l: &Workbook) -> State {
-        State { workbook: l.clone(), parts: self.parts.clone(), package: self.package.changes.clone(), k: self.k.clone(), styles: self.styles.clone(), late: self.late.clone() }
+        State { workbook: l.clone(), parts: self.parts.clone(), package: self.package.changes.clone(), k: self.k.clone(), styles: self.styles.clone(), late: self.late.clone(), fresh: self.fresh }
     }
     fn set_state(&mut self, l: &mut Workbook, e: State) {
         *l = e.workbook;
@@ -271,6 +273,7 @@ impl Editor {
         self.k = e.k;
         self.styles = e.styles;
         self.late = e.late;
+        self.fresh = e.fresh;
         self.forget_graph();
         self.compute = true;
     }
