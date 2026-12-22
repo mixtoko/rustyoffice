@@ -15,6 +15,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The screen no longer goes off during a slide show.
 - On Windows, the sounds of effects, transitions and clips are heard in the slide show with no other window, and they loop and stop as on the other systems.
 - Presenter console: a click on the slide does the same as on the show (clips, buttons, next step), the laser pointer follows the pointer over it and has its own button, the slide number being typed is seen, and the notes of each slide begin at their first line, with a mark of how far they go.
+- Two slide shows that start the same clip at the same moment no longer get in each other's way, which could leave one of them without it.
 - Text written in the Outline view gets smaller when it does not fit its slide.
 - Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
@@ -40,8 +41,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Posters: Print > Poster puts a page of a text, slide or drawing on several sheets of paper, at its size or 2 to 8 sheets across, with an overlap to glue them and crop marks.
 - New documents can start with a template: choose it in File > New from Template.
 - Tools > Language > Added Words lists the words added to the dictionary and takes them out.
+- The File menu of RustyOffice has the four kinds of new document at the top, whatever is open, and Format > Format Picture is greyed out without a picture chosen.
 - With many documents open the tabs keep a width that lets their names be read: they scroll with the wheel, a button lists them all, and the whole name shows under the mouse.
-- Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without losing quality or growing. The pictures of other people's documents are still drawn as Word and LibreOffice do.
 - Pictures with their brightness, contrast, greys, black and white or transparency changed in Word, PowerPoint, Excel or LibreOffice are drawn so, and keep it when saved in the other family of formats. Right-click > Format Picture changes it.
 - Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without compressing it again (except progressive JPEG and a few odd sizes). The pictures of other people's documents are still drawn as Word and LibreOffice do.
 - Letters of charts: font, size, bold, italic and colour of the title, the legend, the axes, their titles and the data labels, each on its own or all at once, in the Font page of the chart dialog. Those of files are drawn as they say, and kept in DOCX, XLSX, PPTX and ODF.
@@ -49,6 +50,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The numbers of the vertical axis of a low chart no longer overlap, and charts that do not say the size of their letters use 10 points, as in other programs.
 - The letters and line widths of the charts of a sheet follow the zoom.
 - A copied chart pastes as a chart, with its data, in RustyWriter, RustyCalc, RustyImpress and RustyDraw; other programs get a picture as before. In its own workbook it goes on reading the same cells; in another one its data goes to a new sheet.
+- **A lighter copy to send** (File menu): the pictures with 220, 150 or 96 dots per inch and without what is cropped, showing what they take before and after. The open document stays as it is.
 - Sheets saved as ODS keep the height of their rows, also when they come back to XLSX: they came out lower, and charts one under another overlapped. Sheets whose rows are hidden by default keep them hidden.
 - A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
 - In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
