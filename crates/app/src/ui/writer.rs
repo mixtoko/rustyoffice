@@ -298,6 +298,7 @@ impl App {
                     op("Número de página", "", f(Extra::TextField(0))),
                     op("Total de páginas", "", f(Extra::TextField(1))),
                     op("Fecha", "", f(Extra::TextField(2))),
+                    op("Fecha fija o con otra forma…", "", Action::WriterLayout(super::writer_layout::Am::Date)),
                 ];
                 v.extend(super::writer_layout::MORE_FIELDS.iter().enumerate().map(|(i, k)| op(k.0, "", f(Extra::TextField(i as u8 + 3)))));
                 v.extend([

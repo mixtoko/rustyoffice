@@ -1,4 +1,5 @@
 use super::*;
+use crate::write::write;
 use crate::tests::assemble;
 
 fn base() -> Vec<u8> {
@@ -1077,4 +1078,23 @@ fn a_larger_size_does_not_bring_objects_in() {
     let go = |size: u32| after(&by_hand(&b, &info, "", &|_, p| plain_trailer(size, p)), b.len());
     assert_eq!(go(7), After::Other);
     assert!(is_changed(go(8)));
+}
+
+/// A table with more objects than its `/Size` says: signing takes none of their numbers, and
+/// what was signed so is good, also after signing once more.
+#[test]
+fn a_short_size_does_not_hide_objects() {
+    for (stream, size) in [(false, 1), (false, 3), (true, 1), (true, 3)] {
+        let b = crate::hostile::short_size(&base(), size, stream);
+        let once = sign(&b);
+        crate::write::check_kept(&b, &once).unwrap();
+        let s = fields(&once).unwrap();
+        assert!(s.fields[0].problem.is_none(), "{:?}", s.fields[0].problem);
+        assert_eq!(after(&once, end(&s.fields[0])), After::Nothing);
+        let twice = sign(&once);
+        crate::write::check_kept(&once, &twice).unwrap();
+        let s = fields(&twice).unwrap();
+        assert_eq!(after(&twice, end(&s.fields[0])), After::Signatures);
+        assert_eq!(after(&twice, end(&s.fields[1])), After::Nothing);
+    }
 }

@@ -343,6 +343,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(repeated_rows());
     v.extend(slicers());
     v.extend(timeline());
+    v.extend(pivot_groups());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
     v
 }
@@ -405,7 +406,11 @@ fn repeated_rows() -> Vec<Vec<u8>> {
     let content = format!("{X}<office:document-content {o} office:version=\"1.3\"><office:body><office:spreadsheet><table:table table:name=\"H\">{}{}{}{}</table:table><table:database-ranges><table:database-range table:name=\"T\" table:target-range-address=\"H.A9:H.E30\"/></table:database-ranges></office:spreadsheet></office:body></office:document-content>", row(40, &cells), row(1, number), row(300, &cells), row(20, &formula));
     let ods = z(&[("mimetype", "application/vnd.oasis.opendocument.spreadsheet".into()), ("content.xml", content)]);
     let xlsx = odf::sheets::to_xlsx(&ods).map(|x| x.bytes);
-    std::iter::once(ods).chain(xlsx).collect()
+    // Whole rows of the same, a thousand times: 4 kB that took half a gigabyte.
+    let wide = row(3, "<table:table-cell office:value-type=\"string\" table:number-columns-repeated=\"404040\"><text:p>a</text:p></table:table-cell>").repeat(1000);
+    let content = format!("{X}<office:document-content {o} office:version=\"1.3\"><office:body><office:spreadsheet><table:table table:name=\"H\">{wide}</table:table></office:spreadsheet></office:body></office:document-content>");
+    let wide = z(&[("mimetype", "application/vnd.oasis.opendocument.spreadsheet".into()), ("content.xml", content)]);
+    std::iter::once(ods).chain(xlsx).chain([wide]).collect()
 }
 /// Formulas that depend on themselves, to be repeated, computed by hand and by themselves; they
 /// have no result, so they are computed on opening. As XLSX and ODS.
@@ -555,6 +560,29 @@ fn slicers() -> Vec<Vec<u8>> {
     for o in 1..5 {
         let _ = e.choose_slicer(&mut l, 0, o, 1, false);
     }
+    e.bytes(&l).into_iter().collect()
+}
+
+/// Pivot tables with dates, numbers and texts in groups, with slicers of them.
+fn pivot_groups() -> Vec<Vec<u8>> {
+    use ooxml::groups::Unit;
+    use spreadsheet::{edit::Editor, pivot, Of, Range, Target, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let t = [["Zona", "Fecha", "Uds"], ["Sur", "2025-11-05", "3"], ["Norte", "", "1"], ["Oeste", "2026-04-01", "14"]];
+    let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
+    let mut d = pivot::Definition::fresh(0, Range { f0: 0, c0: 0, f1: 3, c1: 2 });
+    (d.rows, d.columns, d.values) = (vec![1], vec![2], vec![(2, pivot::Function::Sum)]);
+    let mut by_hand = d.clone();
+    let _ = d.group_dates(&l, 1, &[Unit::Months, Unit::Quarters, Unit::Years].into(), None, None, 1.);
+    let _ = d.group_numbers(&l, 2, Some(2.), Some(12.), 5.);
+    let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5));
+    let _ = e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![1, 4] });
+    let _ = e.choose_slicer(&mut l, 0, 0, 1, false);
+    by_hand.extra.push(pivot::Extra { name: "Lado".into(), base: 0, by: pivot::By::Names([("sur".to_string(), "Abajo".to_string())].into()) });
+    (by_hand.rows, by_hand.columns) = (vec![3, 0], vec![]);
+    let _ = e.create_pivot(&mut l, &by_hand, Target::NewSheet);
     e.bytes(&l).into_iter().collect()
 }
 

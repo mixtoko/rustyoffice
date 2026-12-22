@@ -327,8 +327,15 @@ fn every(l: &Workbook, h: &Sheet, pre: &str, dynamic: u32, o: &mut String) -> Re
     Ok(())
 }
 
-/// Applies width or style to a span of columns, splitting those that cross it.
-pub(crate) fn columns(a: &mut Tree, pre: &str, c0: u32, c1: u32, width: Option<f32>, style: Option<u16>) {
+/// Columns from one to another, both included, with their width and their style if they change.
+pub(crate) type Columns = (u32, u32, Option<f32>, Option<u16>);
+
+/// Applies widths or styles to spans of columns, splitting those that cross them. All in one go:
+/// a sheet may have thousands of columns, each with its own width.
+pub(crate) fn columns(a: &mut Tree, pre: &str, changes: &[Columns]) {
+    if changes.is_empty() {
+        return;
+    }
     if a.root.child("cols").is_none() {
         let e = a.new(&format!("{pre}cols"));
         insert(&mut a.root, e, ORDER);
@@ -339,6 +346,37 @@ pub(crate) fn columns(a: &mut Tree, pre: &str, c0: u32, c1: u32, width: Option<f
         .filter_map(|c| Some((c.attr("min")?.parse::<u32>().ok()?.checked_sub(1)?, c.attr("max")?.parse::<u32>().ok()?.checked_sub(1)?, c.clone())))
         .collect();
     v.light_sort_by_key(|c| c.0);
+    // One after another: two that share a column are not valid.
+    let mut free = 0;
+    v.retain_mut(|(x, y, _)| {
+        *x = free.max(*x);
+        let any = *x <= *y;
+        if any {
+            free = *y + 1;
+        }
+        any
+    });
+    for c in changes {
+        change_columns(a, pre, &mut v, *c);
+    }
+    let default = a.root.child("sheetFormatPr").and_then(|f| f.attr("defaultColWidth")).unwrap_or_else(|| "9.140625".into());
+    let children: Vec<Child> = v
+        .into_iter()
+        .map(|(x, y, mut e)| {
+            e.set_attr("min", &(x + 1).to_string());
+            e.set_attr("max", &(y + 1).min(MAX_COLS).to_string());
+            // Excel requires the width even if only the style changes.
+            if e.attr("width").is_none() {
+                e.set_attr("width", &default);
+            }
+            Child::E(e)
+        })
+        .collect();
+    if let Some(c) = a.root.child_mut("cols") {
+        c.children = children;
+    }
+}
+fn change_columns(a: &mut Tree, pre: &str, v: &mut Vec<(u32, u32, Elem)>, (c0, c1, width, style): Columns) {
     let change = |e: &mut Elem| {
         if let Some(w) = width {
             if w > 0. {
@@ -354,13 +392,14 @@ pub(crate) fn columns(a: &mut Tree, pre: &str, c0: u32, c1: u32, width: Option<f
             e.set_attr("style", &s.to_string());
         }
     };
+    if c0 > c1 {
+        return;
+    }
+    // Those that have some column of the span.
+    let touched = v.partition_point(|c| c.1 < c0)..v.partition_point(|c| c.0 <= c1);
     let mut r: Vec<(u32, u32, Elem)> = vec![];
     let mut free = c0;
-    for (x, y, e) in v {
-        if y < c0 || x > c1 {
-            r.push((x, y, e));
-            continue;
-        }
+    for (x, y, e) in v.get(touched.clone()).unwrap_or_default().iter().cloned() {
         if x < c0 {
             r.push((x, c0 - 1, e.clone()));
         }
@@ -381,25 +420,11 @@ pub(crate) fn columns(a: &mut Tree, pre: &str, c0: u32, c1: u32, width: Option<f
     if free <= c1 {
         let mut fresh = a.new(&format!("{pre}col"));
         change(&mut fresh);
-        r.push((free, c1, fresh));
+        // Before what is left of one that went on after the span.
+        let at = r.iter().position(|c| c.0 > c1).unwrap_or(r.len());
+        r.insert(at, (free, c1, fresh));
     }
-    r.light_sort_by_key(|c| c.0);
-    let default = a.root.child("sheetFormatPr").and_then(|f| f.attr("defaultColWidth")).unwrap_or_else(|| "9.140625".into());
-    let children: Vec<Child> = r
-        .into_iter()
-        .map(|(x, y, mut e)| {
-            e.set_attr("min", &(x + 1).to_string());
-            e.set_attr("max", &(y + 1).min(MAX_COLS).to_string());
-            // Excel requires the width even if only the style changes.
-            if e.attr("width").is_none() {
-                e.set_attr("width", &default);
-            }
-            Child::E(e)
-        })
-        .collect();
-    if let Some(c) = a.root.child_mut("cols") {
-        c.children = children;
-    }
+    v.splice(touched, r);
 }
 
 /// Head and tail of the sheet as a tree, with a gap where the cells go.
@@ -436,9 +461,7 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
                 let (f, c) = (h.used.0.clamp(1, MAX_ROWS), h.used.1.clamp(1, MAX_COLS));
                 d.set_attr("ref", &format!("A1:{}{f}", letters(c - 1)));
             }
-            for (c0, c1, w, e) in &k.cols {
-                columns(a, pre, *c0, *c1, *w, *e);
-            }
+            columns(a, pre, &k.cols);
             if k.merged {
                 a.root.remove("mergeCells");
                 if !h.merged.is_empty() {

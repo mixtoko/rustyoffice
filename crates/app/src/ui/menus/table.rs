@@ -217,7 +217,7 @@ const FILE_IMPRESS: &[Row] = &[
 const FILE_DRAW: &[Row] = &[
     NEW, TEMPLATES, OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, SAVE_ALL, PASSWORD, RELOAD, Line,
-    PDF, SIGNED_PDF,
+    PDF, SIGNED_PDF, Own("Rellenar el formulario del PDF…", Action::PdfForm),
     Sub("Exportar como imagen", &[
         Do("Exportar como imagen…", dr(DrawCmd::ImageDialog)), Line,
         Do("Exportar la página como PNG…", od(OpD::Export(false))), Do("Exportar la página como SVG…", od(OpD::Export(true))), Line,
@@ -464,7 +464,7 @@ const TABLE_WRITER: &[Row] = &[
     Sub("Tamaño", &[Do("Ancho de columna y alto de fila…", wl(Am::TableSize)), Do("Ancho óptimo de las columnas", wt(Wt::FitColumns)), Do("Distribuir columnas", wl(Am::Distribute(true))), Do("Distribuir filas", wl(Am::Distribute(false)))], TABLES), Line,
     Do("Convertir texto en tabla", wl(Am::TextToTable)), Do("Convertir tabla en texto", wl(Am::TableToText)), Line,
     Do("Fórmula…", wl(Am::TableFormula)), Do("Actualizar fórmulas", wl(Am::UpdateFormulas)), Do("Ordenar filas…", wl(Am::Sort)), Line,
-    Do("Autoformato de tabla…", wl(Am::TableAutoFormat)), Do("Bordes…", wl(Am::TableBorders)), Do("Propiedades de celda", wl(Am::CellsMenu)), Do("Propiedades de la tabla…", wl(Am::TableProps)),
+    Do("Autoformato de tabla…", wl(Am::TableAutoFormat)), Do("Bordes…", wl(Am::TableBorders)), Do("Márgenes de las celdas…", wl(Am::CellMargins)), Do("Propiedades de celda", wl(Am::CellsMenu)), Do("Propiedades de la tabla…", wl(Am::TableProps)),
 ];
 const TABLES: &[Source] = &[Source::Table];
 const SHEET_CALC: &[Row] = &[
@@ -501,7 +501,7 @@ const SHOW_IMPRESS: &[Row] = &[
     Do("Ensayar los tiempos", show(OpX::Rehearse)), Do("Configuración de la presentación…", show(OpX::ShowSettings)), Do("Presentaciones personalizadas…", show(OpX::CustomShows)), Rest,
 ];
 const PAGE_DRAW: &[Row] = &[
-    Always("Página nueva", "Ctrl+M", od(OpD::NewPage)), Always("Duplicar página", "Ctrl+D", im(Im::Duplicate)), Always("Eliminar página", "", im(Im::DeleteSlide)), Line,
+    Always("Página nueva", "Ctrl+M", od(OpD::NewPage)), Always("Duplicar página", "Ctrl+D", im(Im::Duplicate)), Always("Eliminar página", "", im(Im::DeleteSlide)), Always("Insertar páginas de un archivo…", "", deck(DeckCmd::Pages)), Line,
     Always("Mover al principio", "", deck(DeckCmd::MoveTo(true))), Always("Mover al final", "", deck(DeckCmd::MoveTo(false))), Line,
     Always("Página…", "", dr(DrawCmd::PageDialog)), Always("Fondo…", "", master(OpP::BackgroundMenu)), Always("Colores y fuentes…", "", master(OpP::Colors)), Always("Diseño de esta página", "", im(Im::LayoutMenu)), Always("Capas…", "", dr(DrawCmd::LayersDialog)),
 ];

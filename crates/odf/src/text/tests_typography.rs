@@ -166,3 +166,37 @@ fn picture_look_through_odt() {
         assert!(clip.iter().zip(crop).all(|(a, b)| (a - b).abs() < 0.01), "{clip:?}");
     }
 }
+#[test]
+fn margins_of_cells_turned_text_and_forms_of_a_date() {
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.insert_table(s, 1, 2).unwrap();
+    e.set_cell_margins(s, [3., 6., 9., 12.], true).unwrap();
+    e.turn_cell_text(s, -1).unwrap();
+    let mut s = (e.start(), e.start());
+    let pictures = document::fields::date_pictures("es-ES");
+    for p in &pictures {
+        s = e.insert_date(s, p, "es-ES", true).unwrap();
+    }
+    let odt = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    well_formed(&odt);
+    let back = to_docx(&odt).unwrap().bytes;
+    let d = open(&back);
+    let Some(document::Block::Table(t)) = d.sections[0].blocks.iter().find(|b| matches!(b, document::Block::Table(_))) else { panic!() };
+    let c = &t.rows[0].cells;
+    assert_eq!((c[0].margin, c[1].margin), ([3., 6., 9., 12.], [3., 6., 9., 12.]));
+    assert_eq!((c[0].turn, c[1].turn), (-1, 0));
+    // Each one says the same date in the same form, whatever quotes it needs.
+    let shown = |p: &str| document::fields::format_date(1_800_000_000, p, "es-ES");
+    let mut again = vec![];
+    document::paragraphs(&d.sections[0].blocks, &mut |p| {
+        for c in &p.chunks {
+            if let RunContent::Field(f) = &c.content {
+                if let document::fields::LiveField::Date { picture: Some(p), .. } = &f.kind {
+                    again.push(shown(p));
+                }
+            }
+        }
+    });
+    assert_eq!(again, pictures.iter().map(|p| shown(p)).collect::<Vec<_>>());
+}

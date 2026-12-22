@@ -3820,6 +3820,32 @@ Meses	Monate
 Días	Tage
 Unidad de las cotas	Einheit der Maßlinien
 la escala son dos números enteros, como 1 : 100	der Maßstab besteht aus zwei ganzen Zahlen, etwa 1 : 100
+Anteriores	Vorherige
+Siguientes	Nächste
+Campo sin nombre	Feld ohne Namen
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Machen Sie die Änderungen rückgängig, bevor Sie das Formular ausfüllen: Es wird im PDF gespeichert, wie es ist
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	Das PDF ist signiert und die Signaturen könnten ungültig werden. Speichern Sie erneut, um es trotzdem zu ändern.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	Das PDF ist signiert: Durch Änderungen können die Signaturen ungültig werden.
+El PDF no tiene campos que rellenar	Das PDF hat keine Felder zum Ausfüllen
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	Die Datei hat sich geändert: Öffnen Sie sie erneut, bevor Sie sie ausfüllen
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	Das Formular des PDFs ist XFA, das RustyOffice nicht ausfüllen kann
+El formulario tiene algo que RustyOffice no sabe leer	Das Formular enthält etwas, das RustyOffice nicht lesen kann
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Dieses PDF ist ein Formular: Ausfüllen mit Datei > PDF-Formular ausfüllen…
+Rellenar el formulario del PDF…	PDF-Formular ausfüllen…
+Formulario guardado en el PDF	Formular im PDF gespeichert
+Guardando el formulario…	Formular wird gespeichert…
+Guardar en el PDF	Im PDF speichern
+Marcar	Markieren
+No se puede rellenar: {}	Kann nicht ausgefüllt werden: {}
+Quien firmó el PDF no permite cambiarlo	Wer das PDF signiert hat, erlaubt keine Änderungen
+Rellenar «{}»	„{}“ ausfüllen
+Un PDF con contraseña no se puede rellenar todavía	Ein passwortgeschütztes PDF kann noch nicht ausgefüllt werden
+el archivo ha cambiado mientras se rellenaba	die Datei hat sich beim Ausfüllen geändert
+«{}» admite {} caracteres como mucho	„{}“ erlaubt höchstens {} Zeichen
+* Hay que rellenarlo	* Pflichtfeld
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Dieses Formular berechnet oder prüft einige Felder mit Skripten, die RustyOffice nicht ausführt: Prüfen Sie diese Werte selbst.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Es hat Felder, die hier nicht ausgefüllt werden können: Sie bleiben, wie sie sind.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Es hat auch ein XFA-Formular, das beim Speichern entfernt wird, weil es die alten Werte behielte.
 menú::Hoja	Tabelle
 menú::Columnas	Spalten
 menú::Conector	Verbinder
@@ -3880,3 +3906,40 @@ Parte que se oculta por cada lado, en % de la imagen:	Auf jeder Seite ausgeblend
 de -100 a 100	von -100 bis 100
 eso no es una imagen	das ist kein Bild
 no puede quedar sin nada que ver	ein Teil davon muss sichtbar bleiben
+Agrupar el campo…	Feld gruppieren…
+Desagrupar el campo	Feldgruppierung aufheben
+Agrupar un campo	Ein Feld gruppieren
+Agrupar…	Gruppieren…
+Cada	Schrittweite
+Cada cuántos días	Tage je Gruppe
+Desde	Von
+Hasta	Bis
+Escribe una fecha	Geben Sie ein Datum ein
+Ese campo no está agrupado	Dieses Feld ist nicht gruppiert
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Setzen Sie den Cursor auf ein Feld der Zeilen, Spalten oder Filter
+Solo se agrupan los campos que tienen únicamente fechas o números	Nur Felder, die ausschließlich Datumswerte oder Zahlen enthalten, lassen sich gruppieren
+Vacío: el primero	Leer: der erste
+Vacío: el último	Leer: der letzte
+Horas	Stunden
+Minutos	Minuten
+Segundos	Sekunden
+Márgenes de las celdas…	Zellenränder…
+Márgenes de las celdas	Zellenränder
+Fecha fija o con otra forma…	Feste Datumsangabe oder anderes Format…
+Que se actualice sola	Automatisch aktualisieren
+Texto en horizontal	Text waagerecht
+Texto girado hacia arriba	Text nach oben gedreht
+Texto girado hacia abajo	Text nach unten gedreht
+Insertar páginas de un archivo…	Seiten aus Datei einfügen…
+Insertar páginas de un archivo	Seiten aus Datei einfügen
+Insertar páginas	Seiten einfügen
+Dibujos y PDF	Zeichnungen und PDF
+Ese archivo no tiene páginas	Diese Datei hat keine Seiten
+Elige alguna página	Wählen Sie eine Seite aus
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	Die Datei ist gelesen, aber etwas anderes ist geöffnet: Fordern Sie die Seiten erneut an
+Leyendo el archivo…	Datei wird gelesen…
+Espera a que acabe de guardarse el formulario	Warten Sie, bis das Formular gespeichert ist
+El formulario de «{}» se está guardando	Das Formular von „{}“ wird gespeichert
+Si se cierra ahora, se pierde lo que has rellenado.	Wenn Sie jetzt schließen, gehen Ihre Eingaben verloren.
+Se cerrará cuando acabe de guardarse el formulario	Wird geschlossen, sobald das Formular gespeichert ist
+El formulario no se ha guardado	Das Formular wurde nicht gespeichert

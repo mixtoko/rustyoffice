@@ -556,10 +556,14 @@ impl Runner {
             },
             Err(_) => return false,
         };
+        if doc.has_form() {
+            fill_form(b);
+        }
         let n = doc.page_count().min(MAX_EACH);
         let c = pdf_import::convert(&doc, 0..n, &o);
         let Ok(pptx) = odf::slides::to_pptx(&c.odg) else { return false };
         let Ok(mut e) = presentation::edit::Editor::new(pptx.bytes) else { return false };
+        taken_to_another(&mut e);
         e.draw(0, &mut self.fonts).is_ok()
     }
 
@@ -574,6 +578,7 @@ impl Runner {
         let Ok(mut q) = Package::from_bytes(pptx.clone()) else { return false };
         let ok = presentation::read(&mut q, &mut self.fonts, &mut |_| {}).is_ok();
         if let Ok(mut e) = presentation::edit::Editor::new(pptx.clone()) {
+            taken_to_another(&mut e);
             for i in 0..e.num().min(MAX_EACH) {
                 let _ = e.effects(i);
                 let list = e.animation_list(i);
@@ -896,6 +901,34 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
     }
 }
 
+/// Refreshes the pivot tables, changes the groups of their fields and undoes it.
+fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
+    for i in 0..l.sheets.len().min(3) {
+        for k in 0..l.sheets[i].pivots().len().min(3) {
+            let Ok(d) = e.read_pivot(&l, i, k) else { continue };
+            let _ = e.refresh_pivot(&mut l, i, k);
+            let _ = e.bytes(&l);
+            for field in 0..spreadsheet::pivot::fields(&l, &d).len().min(6) {
+                let mut n = d.clone();
+                n.ungroup(&l, field);
+                let _ = e.change_pivot(&mut l, i, k, &n);
+                let column = n.column(field);
+                let done = match n.groupable(&l, column) {
+                    Some((true, ..)) => n.group_dates(&l, column, &ooxml::groups::UNITS.iter().map(|u| u.0).skip(field % 3).step_by(2).collect(), None, None, 1.),
+                    Some((false, min, max)) => n.group_numbers(&l, column, None, None, (max - min) / 7.),
+                    None => continue,
+                };
+                if done.is_ok() {
+                    let _ = e.change_pivot(&mut l, i, k, &n);
+                    let _ = e.bytes(&l);
+                }
+            }
+            while e.undo(&mut l, false).is_some() {}
+            let _ = e.bytes(&l);
+        }
+    }
+}
+
 /// Cells of a workbook that is only read.
 const MAX_CELLS: usize = 1 << 19;
 
@@ -928,6 +961,11 @@ fn sheets(b: &[u8]) -> bool {
             slicers(&mut e, l.clone());
         }
     }
+    if l.sheets.iter().any(|h| !h.pivots().is_empty()) {
+        if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+            pivots(&mut e, l.clone());
+        }
+    }
     // The tables, as Table Design and their filter buttons change them.
     if l.sheets.iter().any(|h| !h.tables.is_empty()) {
         if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
@@ -948,4 +986,42 @@ fn sheets(b: &[u8]) -> bool {
     }
     let _ = odf::sheets::from_xlsx(&xlsx);
     true
+}
+
+/// Fills in the first fields of a form, all at once and as whoever writes in them would.
+/// A slide or page taken to another file twice, which is then saved and opened.
+fn taken_to_another(from: &mut presentation::edit::Editor) {
+    let mut e = presentation::edit::Editor::blank();
+    e.own_sizes = true;
+    if e.import_slides(from, &[0], 1, true).is_err() {
+        return;
+    }
+    let _ = e.import_slides(from, &[0], 2, true);
+    let n = e.num();
+    if let Ok(b) = e.bytes() {
+        let again = presentation::edit::Editor::new(b).expect("a file with slides of another cannot be opened");
+        assert_eq!(again.num(), n);
+    }
+}
+
+fn fill_form(b: &[u8]) {
+    use pdf_import::forms::{self, Kind, Value};
+    let Ok(form) = forms::read(b, None) else { return };
+    let changes: Vec<(u32, Value)> = form.fields.iter().filter(|f| !f.read_only).take(MAX_EACH).map(|f| (f.id, match &f.kind {
+        Kind::Text { most, .. } => Value::Text("Ada (ñ) Ω".chars().take(most.unwrap_or(9)).collect()),
+        Kind::Check => Value::On(f.value != Value::On(true)),
+        Kind::Radio { options, .. } | Kind::List { options, .. } => Value::Chosen(options.iter().enumerate().last().map(|x| x.0).into_iter().collect()),
+    })).collect();
+    let shapes = |s: &str, _: pdf_import::field_look::Face| Some((s.chars().count() as f64 / 2., "0 0 m 0.4 0 l 0.4 0.7 l h\n".to_string()));
+    if let Ok(out) = forms::fill(b, &changes, &shapes) {
+        assert!(out.starts_with(b), "filling in a form changed the file it had");
+        // Comparing is reading it all twice: only the small ones.
+        if b.len() < 1 << 16 {
+            if let Err(e) = pdf_import::check_kept(b, &out) {
+                panic!("filling in a form: {e}");
+            }
+        }
+        // What was filled in can be filled in again.
+        assert!(forms::fill(&out, &changes, &shapes).is_ok(), "a form that was filled in cannot be again");
+    }
 }

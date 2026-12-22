@@ -222,6 +222,7 @@ El archivo no es una hoja de cálculo.	Le fichier n'est pas un classeur.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Certains noms de feuille ont été raccourcis ou ont perdu des caractères qu'Excel n'accepte pas.
 Alguna hoja llega a la última fila.	Une feuille atteint la dernière ligne.
 Se omitió el formato de algunas celdas vacías.	La mise en forme de certaines cellules vides a été omise.
+La hoja es demasiado grande: faltan celdas.	La feuille est trop grande : des cellules sont manquantes.
 La hoja es demasiado grande: faltan filas.	La feuille est trop grande : des lignes sont manquantes.
 No se conservan algunas filas ocultas vacías.	Certaines lignes vides masquées ne sont pas conservées.
 Se omitió el formato de algunas filas vacías.	La mise en forme de certaines lignes vides a été omise.
@@ -987,8 +988,29 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	certa
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	le PDF contient trop d'annotations : certaines ont été laissées de côté
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	le PDF contient un formulaire XFA, qui n'est pas compris : ce qu'il contient pour les autres programmes est affiché
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	les fichiers, sons, vidéos et objets 3D joints aux pages du PDF ne sont pas conservés
+los enlaces del PDF no se conservan	les liens du PDF ne sont pas conservés
+el formulario no queda como se ha rellenado	le formulaire n'est pas tel qu'il a été rempli
+ese valor no es para ese campo	cette valeur ne convient pas à ce champ
+no hay letras para escribir ese texto en el formulario	aucune police ne permet d'écrire ce texte dans le formulaire
+quien firmó el PDF no permite cambiarlo	le signataire du PDF ne permet pas de le modifier
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	un champ du formulaire n'est pas entièrement compris et ne peut être modifié sans perte
+un formulario cifrado no se puede rellenar todavía	un formulaire chiffré ne peut pas encore être rempli
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Les chronologies nécessitent un classeur qui compte les dates à partir de 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Une chronologie nécessite un champ ne contenant que des dates
 Todos los periodos	Toutes les périodes
+Los grupos de un campo no se entienden	Les groupes d’un champ sont incompréhensibles
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Un segment filtre ce tableau croisé dynamique et d’autres à la fois : supprimez-le avant de changer les groupes
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	Un segment utilise un champ de groupes qui n’existerait plus : supprimez-le d’abord
+Cada tramo tiene que ser mayor que cero	Chaque intervalle doit être supérieur à zéro
+El final de los grupos va antes que el principio	La fin des groupes précède le début
+Elige al menos una forma de agrupar	Choisissez au moins une façon de grouper
+Ese campo tiene grupos hechos a mano: quítalos antes	Ce champ a des groupes faits à la main : supprimez-les d’abord
+Ese campo ya es un grupo: agrupa el de sus datos	Ce champ est déjà un groupe : groupez celui de ses données
+Esos grupos no se entienden	Ces groupes sont incompréhensibles
+Saldrían demasiados grupos: elige tramos más grandes	Il y aurait trop de groupes : choisissez des intervalles plus grands
+Un campo agrupado no tiene ninguna fecha ni número	Un champ groupé ne contient ni date ni nombre
+Un campo agrupado por fechas tiene números que no son fechas	Un champ groupé par dates contient des nombres qui ne sont pas des dates
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Un champ groupé contient des textes ou des erreurs parmi ses dates ou nombres : corrigez-les ou dissociez-le
+tiene unos grupos que no se entienden	il contient des groupes incompréhensibles
 no se ha podido leer el diccionario personal	le dictionnaire personnel n'a pas pu être lu
 el diccionario personal está lleno	le dictionnaire personnel est plein

@@ -153,6 +153,24 @@ fn a_full_row_repeated_to_the_end() {
     assert!(!x.warnings.iter().any(|w| w.contains("faltan filas")), "{:?}", x.warnings);
 }
 
+/// Found by the fuzzer: 4 KB with a thousand rows of 16,384 equal cells took half a gigabyte, and
+/// the sheet that came out was too large to be read.
+#[test]
+fn many_full_rows() {
+    let row = |c: u32| format!("<table:table-row table:number-rows-repeated=\"3\"><table:table-cell office:value-type=\"float\" office:value=\"7\" table:number-columns-repeated=\"{c}\"/></table:table-row>");
+    let read = |c: u32, n: usize| to_xlsx(&ods("", &format!("<table:table table:name=\"H\">{}</table:table>", row(c).repeat(n)), "", "")).unwrap();
+    let x = read(404_040, 1000);
+    assert!(x.warnings.iter().any(|w| w.contains("faltan celdas")), "{:?}", x.warnings);
+    let mut q = Package::from_bytes(x.bytes).unwrap();
+    assert!(q.part("xl/worksheets/sheet1.xml").unwrap().len() < 300 << 20);
+    // A sheet of a thousand columns of zeros is whole, and so are some full rows.
+    for (c, n) in [(1000, 400), (16_384, 20)] {
+        let x = read(c, n);
+        assert!(x.warnings.is_empty(), "{:?}", x.warnings);
+        assert_eq!(workbook(&x.bytes).sheets[0].used, (n as u32 * 3, c));
+    }
+}
+
 /// The same sheet thousands of times in the list of an XLSX: 15 KB took more than 1 GB.
 #[test]
 fn a_sheet_listed_thousands_of_times() {
@@ -1140,4 +1158,18 @@ fn picture_look_round_trip() {
         assert!((a.look.bright - b.look.bright).abs() < 0.003);
         assert_eq!(Look { bright: 0., ..a.look }, Look { bright: 0., ..b.look });
     }
+}
+#[test]
+fn what_a_merged_range_covers_is_kept() {
+    let t = r#"<table:table table:name="H"><table:table-row><table:table-cell office:value-type="string" table:number-columns-spanned="3" table:number-rows-spanned="1"><text:p>a</text:p></table:table-cell><table:covered-table-cell office:value-type="string"><text:p>b</text:p></table:covered-table-cell><table:covered-table-cell table:formula="of:=1+1" office:value-type="float" office:value="2"/><table:table-cell office:value-type="string"><text:p>c</text:p></table:table-cell></table:table-row></table:table>"#;
+    let check = |b: &[u8]| {
+        let l = workbook(b);
+        let h = &l.sheets[0];
+        assert_eq!([0, 1, 2, 3].map(|c| l.visible(h, 0, c)), ["a", "b", "2", "c"]);
+        assert_eq!((h.merged.len(), h.formula(0, 2).as_deref()), (1, Some("1+1")));
+    };
+    let x = to_xlsx(&ods("", t, "", "")).unwrap().bytes;
+    check(&x);
+    let o = from_xlsx(&x).unwrap().bytes;
+    check(&to_xlsx(&o).unwrap().bytes);
 }
