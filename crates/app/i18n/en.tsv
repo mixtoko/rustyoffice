@@ -3844,3 +3844,20 @@ La fórmula depende de su propia celda (referencia circular) y no se puede calcu
 Datos del gráfico	Chart data
 Los datos del gráfico están en la hoja «{}»	The data of the chart is in the sheet “{}”
 el gráfico copiado no se entiende	the copied chart cannot be read
+Agrupar el campo…	Group Field…
+Desagrupar el campo	Ungroup Field
+Agrupar un campo	Group a Field
+Agrupar…	Group…
+Cada	Every
+Cada cuántos días	Days in each group
+Desde	From
+Hasta	To
+Escribe una fecha	Type a date
+Ese campo no está agrupado	That field is not grouped
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Put the cursor on a field of the rows, the columns or the filters
+Solo se agrupan los campos que tienen únicamente fechas o números	Only fields with nothing but dates or numbers can be grouped
+Vacío: el primero	Empty: the first one
+Vacío: el último	Empty: the last one
+Horas	Hours
+Minutos	Minutes
+Segundos	Seconds

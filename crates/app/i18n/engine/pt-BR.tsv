@@ -479,3 +479,17 @@ este archivo lo escribió una versión anterior y otros programas no lo abren: g
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As linhas do tempo precisam de uma pasta que conte as datas desde 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Uma linha do tempo precisa de um campo que só tenha datas
 el gráfico copiado no se entiende	não é possível ler o gráfico copiado
+Los grupos de un campo no se entienden	Não é possível entender os grupos de um campo
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Uma segmentação filtra esta tabela dinâmica e outras ao mesmo tempo: remova-a antes de alterar os grupos
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	Uma segmentação usa um campo de grupos que deixaria de existir: remova-a antes
+Cada tramo tiene que ser mayor que cero	Cada intervalo tem de ser maior que zero
+El final de los grupos va antes que el principio	O fim dos grupos vem antes do início
+Elige al menos una forma de agrupar	Escolha pelo menos uma forma de agrupar
+Ese campo tiene grupos hechos a mano: quítalos antes	Esse campo tem grupos feitos à mão: remova-os antes
+Ese campo ya es un grupo: agrupa el de sus datos	Esse campo já é um grupo: agrupe o dos seus dados
+Esos grupos no se entienden	Não é possível entender esses grupos
+Saldrían demasiados grupos: elige tramos más grandes	Haveria grupos demais: escolha intervalos maiores
+Un campo agrupado no tiene ninguna fecha ni número	Um campo agrupado não tem nenhuma data nem número
+Un campo agrupado por fechas tiene números que no son fechas	Um campo agrupado por datas tem números que não são datas
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Um campo agrupado tem textos ou erros entre suas datas ou números: corrija-os ou desagrupe-o
+tiene unos grupos que no se entienden	tem grupos que não podem ser entendidos

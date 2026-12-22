@@ -3780,3 +3780,20 @@ La fórmula depende de su propia celda (referencia circular) y no se puede calcu
 Datos del gráfico	Grafikoaren datuak
 Los datos del gráfico están en la hoja «{}»	Grafikoaren datuak «{}» orrian daude
 el gráfico copiado no se entiende	kopiatutako grafikoa ezin da irakurri
+Agrupar el campo…	Taldekatu eremua…
+Desagrupar el campo	Banandu eremua
+Agrupar un campo	Taldekatu eremu bat
+Agrupar…	Taldekatu…
+Cada	Tarte-tamaina
+Cada cuántos días	Egunak taldeko
+Desde	Hasiera
+Hasta	Amaiera
+Escribe una fecha	Idatzi data bat
+Ese campo no está agrupado	Eremu hori ez dago taldekatuta
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Jarri kurtsorea errenkaden, zutabeen edo iragazkien eremu batean
+Solo se agrupan los campos que tienen únicamente fechas o números	Datak edo zenbakiak soilik dituzten eremuak bakarrik taldeka daitezke
+Vacío: el primero	Hutsik: lehena
+Vacío: el último	Hutsik: azkena
+Horas	Orduak
+Minutos	Minutuak
+Segundos	Segundoak

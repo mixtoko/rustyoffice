@@ -31,6 +31,18 @@ const HEIGHT: f32 = 496.;
 const LIST: usize = 13;
 const BOXES: [&str; 4] = ["Filtros", "Columnas", "Filas", "Valores"];
 
+fn unit_label(u: Unit) -> &'static str {
+    use crate::lang::tr;
+    match u {
+        Unit::Years => tr("Años"),
+        Unit::Quarters => tr("Trimestres"),
+        Unit::Months => tr("Meses"),
+        Unit::Days => tr("Días"),
+        Unit::Hours => tr("Horas"),
+        Unit::Minutes => tr("Minutos"),
+        Unit::Seconds => tr("Segundos"),
+    }
+}
 /// The fields there are, and whether the first value of each one is a number.
 fn names_of(l: &::spreadsheet::Workbook, def: &Definition) -> (Vec<String>, Vec<bool>) {
     let names = din::fields(l, def);
@@ -291,7 +303,7 @@ impl App {
             if now.is_empty() {
                 now = [Unit::Months, Unit::Years].into();
             }
-            items.extend(UNITS.iter().rev().enumerate().map(|(i, u)| Row::Check(10 + i as u8, din::unit_name(u.0), now.contains(&u.0))));
+            items.extend(UNITS.iter().rev().enumerate().map(|(i, u)| Row::Check(10 + i as u8, unit_label(u.0), now.contains(&u.0))));
         }
         items.extend([Row::Text(1, "Desde", 130., "Vacío: el primero"), Row::Text(2, "Hasta", 130., "Vacío: el último"), Row::Text(3, if dates { "Cada cuántos días" } else { "Cada" }, 130., "")]);
         if every <= 0. {

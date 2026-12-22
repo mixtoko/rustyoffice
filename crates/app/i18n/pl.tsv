@@ -3780,3 +3780,20 @@ La fórmula depende de su propia celda (referencia circular) y no se puede calcu
 Datos del gráfico	Dane wykresu
 Los datos del gráfico están en la hoja «{}»	Dane wykresu są w arkuszu „{}”
 el gráfico copiado no se entiende	nie można odczytać skopiowanego wykresu
+Agrupar el campo…	Grupuj pole…
+Desagrupar el campo	Rozgrupuj pole
+Agrupar un campo	Grupowanie pola
+Agrupar…	Grupuj…
+Cada	Co
+Cada cuántos días	Dni w grupie
+Desde	Od
+Hasta	Do
+Escribe una fecha	Wpisz datę
+Ese campo no está agrupado	To pole nie jest zgrupowane
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Umieść kursor w polu wierszy, kolumn lub filtrów
+Solo se agrupan los campos que tienen únicamente fechas o números	Grupować można tylko pola zawierające wyłącznie daty lub liczby
+Vacío: el primero	Puste: pierwszy
+Vacío: el último	Puste: ostatni
+Horas	Godziny
+Minutos	Minuty
+Segundos	Sekundy

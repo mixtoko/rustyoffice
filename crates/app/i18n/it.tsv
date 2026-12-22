@@ -3844,3 +3844,20 @@ La fórmula depende de su propia celda (referencia circular) y no se puede calcu
 Datos del gráfico	Dati del grafico
 Los datos del gráfico están en la hoja «{}»	I dati del grafico sono nel foglio «{}»
 el gráfico copiado no se entiende	il grafico copiato non è leggibile
+Agrupar el campo…	Raggruppa il campo…
+Desagrupar el campo	Separa il campo
+Agrupar un campo	Raggruppa un campo
+Agrupar…	Raggruppa…
+Cada	Ogni
+Cada cuántos días	Giorni per gruppo
+Desde	Da
+Hasta	A
+Escribe una fecha	Scrivi una data
+Ese campo no está agrupado	Quel campo non è raggruppato
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Metti il cursore su un campo delle righe, delle colonne o dei filtri
+Solo se agrupan los campos que tienen únicamente fechas o números	Si raggruppano solo i campi che contengono unicamente date o numeri
+Vacío: el primero	Vuoto: il primo
+Vacío: el último	Vuoto: l’ultimo
+Horas	Ore
+Minutos	Minuti
+Segundos	Secondi

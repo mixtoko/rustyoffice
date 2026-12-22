@@ -990,3 +990,17 @@ los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no s
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As linhas cronológicas precisam de um livro que conte as datas desde 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Uma linha cronológica precisa de um campo que só tenha datas
 Todos los periodos	Todos os períodos
+Los grupos de un campo no se entienden	Não se entendem os grupos de um campo
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Uma segmentação filtra esta tabela dinâmica e outras ao mesmo tempo: remova-a antes de alterar os grupos
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	Uma segmentação usa um campo de grupos que deixaria de existir: remova-a primeiro
+Cada tramo tiene que ser mayor que cero	Cada intervalo tem de ser maior do que zero
+El final de los grupos va antes que el principio	O fim dos grupos vem antes do início
+Elige al menos una forma de agrupar	Escolha pelo menos uma forma de agrupar
+Ese campo tiene grupos hechos a mano: quítalos antes	Esse campo tem grupos feitos à mão: remova-os primeiro
+Ese campo ya es un grupo: agrupa el de sus datos	Esse campo já é um grupo: agrupe o dos seus dados
+Esos grupos no se entienden	Esses grupos não se entendem
+Saldrían demasiados grupos: elige tramos más grandes	Sairiam demasiados grupos: escolha intervalos maiores
+Un campo agrupado no tiene ninguna fecha ni número	Um campo agrupado não tem nenhuma data nem número
+Un campo agrupado por fechas tiene números que no son fechas	Um campo agrupado por datas tem números que não são datas
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Um campo agrupado tem textos ou erros entre as suas datas ou números: corrija-os ou desagrupe-o
+tiene unos grupos que no se entienden	tem grupos que não se entendem

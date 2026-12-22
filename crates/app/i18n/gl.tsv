@@ -3780,3 +3780,20 @@ La fórmula depende de su propia celda (referencia circular) y no se puede calcu
 Datos del gráfico	Datos da gráfica
 Los datos del gráfico están en la hoja «{}»	Os datos da gráfica están na folla «{}»
 el gráfico copiado no se entiende	non se pode ler a gráfica copiada
+Agrupar el campo…	Agrupar o campo…
+Desagrupar el campo	Desagrupar o campo
+Agrupar un campo	Agrupar un campo
+Agrupar…	Agrupar…
+Cada	Cada
+Cada cuántos días	Días por grupo
+Desde	Desde
+Hasta	Ata
+Escribe una fecha	Escribe unha data
+Ese campo no está agrupado	Ese campo non está agrupado
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Pon o cursor nun campo das filas, das columnas ou dos filtros
+Solo se agrupan los campos que tienen únicamente fechas o números	Só se agrupan os campos que teñen unicamente datas ou números
+Vacío: el primero	Baleiro: o primeiro
+Vacío: el último	Baleiro: o último
+Horas	Horas
+Minutos	Minutos
+Segundos	Segundos
