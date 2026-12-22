@@ -267,6 +267,8 @@ pub struct PropP {
     pub outline: Option<u8>,
     /// This paragraph is the frame of a drop cap for the next one.
     pub drop_cap: Option<typography::DropCap>,
+    /// It goes in a box of its own, with those next to it that have the same one.
+    pub frame: Option<Arc<typography::Frame>>,
     /// `w:suppressAutoHyphens`: never hyphenated.
     pub no_hyphenation: bool,
     /// `w:suppressLineNumbers`: its lines are not numbered.
@@ -297,6 +299,7 @@ impl Default for PropP {
             num: None,
             outline: None,
             drop_cap: None,
+            frame: None,
             no_hyphenation: false,
             no_line_numbers: false,
             rtl: false,

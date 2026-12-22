@@ -200,3 +200,46 @@ fn margins_of_cells_turned_text_and_forms_of_a_date() {
     });
     assert_eq!(again, pictures.iter().map(|p| shown(p)).collect::<Vec<_>>());
 }
+
+/// Word's frames are boxes in ODT, in their place and with their text.
+#[test]
+fn frames_of_word_are_boxes() {
+    let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+    let docx = |body: &str, styles: &str| {
+        let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+        q.set("word/document.xml", format!("<w:document {ns}><w:body>{body}</w:body></w:document>").into_bytes());
+        if !styles.is_empty() {
+            q.set("word/styles.xml", format!("<w:styles {ns}>{styles}</w:styles>").into_bytes());
+        }
+        q.write().unwrap()
+    };
+    let p = |pr: &str, t: &str| format!("<w:p><w:pPr>{pr}</w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let content = |b: &[u8]| String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part("content.xml").unwrap()).unwrap();
+    let a = r#"<w:framePr w:w="3600" w:hSpace="180" w:wrap="around" w:vAnchor="page" w:hAnchor="page" w:x="7000" w:y="1500"/>"#;
+    let b = r#"<w:framePr w:wrap="around" w:vAnchor="text" w:hAnchor="margin" w:xAlign="right" w:y="1"/>"#;
+    let style = r#"<w:style w:type="paragraph" w:styleId="Sobre"><w:name w:val="envelope address"/><w:pPr><w:framePr w:w="7920" w:h="1980" w:hRule="exact" w:hSpace="180" w:wrap="auto" w:hAnchor="page" w:xAlign="center" w:yAlign="bottom"/></w:pPr></w:style>"#;
+    let body = [p(a, "Sra. Pérez"), p(a, "Calle Mayor 1"), p("", "Texto"), p(b, "7"), p(r#"<w:pStyle w:val="Sobre"/>"#, "SOBRE")].concat();
+    let out = from_docx(&docx(&body, style)).unwrap().bytes;
+    let x = content(&out);
+    assert_eq!(x.matches("<draw:text-box").count(), 3, "{x}");
+    let of = |t: &str| {
+        let i = x.find(t).unwrap();
+        let i = x[..i].rfind("<draw:frame").unwrap();
+        x[i..i + x[i..].find("</draw:frame>").unwrap()].to_string()
+    };
+    let f = of("Calle Mayor");
+    assert!(f.contains("Sra. Pérez") && f.contains("svg:x=\"347.17pt\"") && f.contains("fo:min-height"), "{f}");
+    assert!(of("SOBRE").contains("svg:height=\"104.66pt\""), "{}", of("SOBRE"));
+    assert!(x.contains("style:vertical-pos=\"bottom\" style:vertical-rel=\"page-content\" style:horizontal-pos=\"center\" style:horizontal-rel=\"page\""), "{x}");
+    // And they open again as boxes, with the text that was not in them apart.
+    let e = Editor::new(to_docx(&out).unwrap().bytes).unwrap();
+    let mut n = 0;
+    document::all_paragraphs(&e.doc, &mut |p| n += p.chunks.iter().filter(|c| matches!(&c.content, document::RunContent::Text(t) if t == "Texto")).count());
+    assert_eq!(n, 1);
+    // Only frames, before a table, many of them and with odd sizes: nothing is lost.
+    let odd = r#"<w:framePr w:w="-1" w:h="NaN" w:hRule="exact" w:x="1e99" w:y="99999999999999999999" w:hSpace="-4" w:xAlign="?"/>"#;
+    let many: String = (0..2000).map(|i| p(&format!("<w:framePr w:x=\"{i}\"/>"), &format!("m{i};"))).collect();
+    let body = p(odd, "raro") + "<w:tbl><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>" + &many;
+    let x = content(&from_docx(&docx(&body, "")).unwrap().bytes);
+    assert!(x.contains("raro") && (0..2000).all(|i| x.contains(&format!(">m{i};<"))));
+}
