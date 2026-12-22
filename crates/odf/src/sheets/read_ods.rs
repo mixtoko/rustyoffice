@@ -19,6 +19,10 @@ const MAX_ROWS: u32 = 1_048_576;
 const MAX_TABLE_COLUMNS: u32 = 1 << 17;
 /// Cells written in the whole workbook: a small file cannot ask for a billion.
 const MAX_CELLS: u64 = 40_000_000;
+/// Of them, those that only a repeated row asks for: eleven whole columns filled down to the end.
+/// A few bytes ask for them, and with some more the sheet is too large for the engine to read it.
+/// Fewer in debug builds and in the fuzzer, where a million cells take seconds.
+const MAX_REPEATED_CELLS: u64 = if cfg!(debug_assertions) { 1_500_000 } else { 12_000_000 };
 /// Empty formatted rows that are written one by one before we stop doing so.
 const MAX_FORMATTED_ROWS: u64 = 200_000;
 const MAX_WARNINGS: usize = 40;
@@ -130,6 +134,8 @@ struct Ods {
     /// (name, local sheet, Excel formula)
     names: Vec<(String, Option<usize>, String)>,
     cells: u64,
+    /// Those made by repeating a row.
+    repeated: u64,
     formatted_rows: u64,
     warnings: Vec<String>,
     /// Package images that must be copied: path in the ODS → name in the XLSX.
@@ -1463,7 +1469,10 @@ impl Ods {
             self.flush_pending(h, st, false);
             for k in 0..rep {
                 self.cells += st.n as u64;
-                if self.cells > MAX_CELLS {
+                if k > 0 {
+                    self.repeated += st.n as u64;
+                }
+                if self.cells > MAX_CELLS || self.repeated > MAX_REPEATED_CELLS {
                     self.warning("La hoja es demasiado grande: faltan filas.");
                     break;
                 }

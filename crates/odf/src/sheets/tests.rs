@@ -138,6 +138,21 @@ fn many_sheets_with_the_same_name_are_cheap() {
     assert_eq!([0, 1, 2999].map(|i| l.sheets[i].name.as_str()), ["Hoja", "Hoja_2", "Hoja_3000"]);
 }
 
+/// Found by the fuzzer: 700 bytes with a filled row repeated a million times took 2 GB, and then
+/// the sheet was too large to be read.
+#[test]
+fn a_full_row_repeated_to_the_end() {
+    let row = |n: u32| format!("<table:table-row table:number-rows-repeated=\"{n}\"><table:table-cell office:value-type=\"float\" office:value=\"7\" table:number-columns-repeated=\"16384\"/></table:table-row>");
+    let x = to_xlsx(&ods("", &format!("<table:table table:name=\"H\">{}</table:table>", row(1_048_576)), "", "")).unwrap();
+    assert!(x.warnings.iter().any(|w| w.contains("faltan filas")), "{:?}", x.warnings);
+    let mut q = Package::from_bytes(x.bytes).unwrap();
+    assert!(q.part("xl/worksheets/sheet1.xml").unwrap().len() < 100 << 20);
+    // A whole column filled is not cut.
+    let one = row(1_048_576).replace("16384", "1");
+    let x = to_xlsx(&ods("", &format!("<table:table table:name=\"H\">{one}</table:table>"), "", "")).unwrap();
+    assert!(x.warnings.is_empty(), "{:?}", x.warnings);
+}
+
 /// The same sheet thousands of times in the list of an XLSX: 15 KB took more than 1 GB.
 #[test]
 fn a_sheet_listed_thousands_of_times() {
