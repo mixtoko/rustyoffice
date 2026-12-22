@@ -1318,15 +1318,9 @@ impl Content for ChartDialog {
                 .is_some(),
             Place::Slide(i, shape) => app
                 .with_slides(|v, f| {
-                    let e = v.editor.as_mut().ok_or("no existe esa diapositiva")?;
                     match shape {
-                        Some(id) => e.set_chart(i, id, g, book, f),
-                        None => {
-                            let id = e.insert_chart(i, g, book.unwrap_or_default(), f)?;
-                            v.leave_text();
-                            v.sel = vec![id];
-                            Ok(())
-                        }
+                        Some(id) => v.editor.as_mut().ok_or("no existe esa diapositiva")?.set_chart(i, id, g, book, f),
+                        None => v.insert_object(f, crate::ui::impress::placing::Fit::Fill, |e, i, f| e.insert_chart(i, g, book.unwrap_or_default(), f)).map(drop),
                     }
                 })
                 .is_some(),

@@ -112,12 +112,7 @@ impl App {
             self.notify(e);
             return;
         }
-        self.with_slides(|v, _| {
-            v.leave_text();
-            let id = v.editor.as_mut().ok_or("no se puede editar")?.insert_media(v.current, b, ext, mime, &name, poster, size)?;
-            v.sel = vec![id];
-            Ok(())
-        });
+        self.with_slides(|v, f| v.insert_object(f, placing::Fit::Natural(size.0.max(1.), size.1.max(1.)), |e, i, _| e.insert_media(i, b, ext, mime, &name, poster, size)));
     }
 }
 

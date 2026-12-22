@@ -299,6 +299,14 @@ fn hidden_slides_are_left_out_of_the_pdf() {
     key(&mut b, Key::Esc, false, None);
     b.app.make(Action::Print);
     assert_eq!((dialog(&b).hidden, dialog(&b).font.as_ref().unwrap().len()), (false, 3));
+    // The range has the numbers the slides show.
+    let d2 = b.app.imp.dialog.as_mut().unwrap();
+    d2.scope = Scope::PageRange;
+    d2.page_range = TextField::new("2-4");
+    assert_eq!(d2.chosen().unwrap(), [1, 2]);
+    d2.page_range = TextField::new("2");
+    assert!(d2.chosen().is_err());
+    d2.scope = Scope::All;
     let row = dialog(&b).rows.iter().position(|x| *x == Row::Hidden).unwrap() as u8;
     press(&mut b, Action::PrintDialog(Press::Toggle(row)));
     assert_eq!(dialog(&b).paper_sheets(), 5);

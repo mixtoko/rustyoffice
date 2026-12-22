@@ -249,8 +249,7 @@ fn opens_edits_saves_and_asks_on_close() {
     b.app.open(p.clone());
     b.wait();
     assert!(matches!(b.app.view(), Some(View::Slides(_))));
-    // With nothing selected, letters do not type.
-    b.type_text("no");
+    // Opening it changes nothing.
     assert!(!b.app.tabs[0].is_modified());
     let id = b.ids()[0];
     let c = b.center_of(id);

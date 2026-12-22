@@ -191,6 +191,8 @@ pub(super) struct Dialog {
     notes_page: presentation::NotesPage,
     topics: Arc<Vec<Topic>>,
     current: usize,
+    /// Number, from 0, of each of the slides there are, when some are left out.
+    numbers: Vec<usize>,
     selected_doc: Option<(usize, usize)>,
     workbook: Option<(Workbook, bool, usize, Option<::spreadsheet::Range>)>,
     requested_pages: u64,
@@ -532,7 +534,13 @@ impl Dialog {
             Scope::All => Ok((0..n).collect()),
             Scope::Current => Ok(vec![self.current.min(n.saturating_sub(1))]),
             Scope::Selection => Ok(self.selected_doc.map_or(vec![], |(a, b)| (a..=b.min(n.saturating_sub(1))).collect())),
-            Scope::PageRange => imposition::page_range(&self.page_range.text, n),
+            Scope::PageRange if self.numbers.is_empty() => imposition::page_range(&self.page_range.text, n),
+            // By the number each slide has in the presentation.
+            Scope::PageRange => {
+                let v = imposition::page_range(&self.page_range.text, self.numbers.last().map_or(0, |i| i + 1))?;
+                let v: Vec<usize> = v.into_iter().filter_map(|i| self.numbers.binary_search(&i).ok()).collect();
+                if v.is_empty() { Err("las diapositivas elegidas están ocultas".into()) } else { Ok(v) }
+            }
         }
     }
     /// How the pages go on the paper.
@@ -642,6 +650,7 @@ impl App {
         let kept = self.imp.remembered.get_or_insert_with(|| crate::settings::current().value(KEPT_KEY).map(Kept::read).unwrap_or_default()).clone();
         let Some(p) = self.tabs.get_mut(self.current) else { return };
         let (mut topics, mut drawing, mut author, mut has_hidden) = (vec![], false, String::new(), false);
+        let mut numbers = vec![];
         let mut notes_page = presentation::NotesPage::default();
         let (class, font, notes, current, selected_doc, workbook) = match &mut p.view {
             // Slides being edited are drawn now (they are cached), with the notes being typed.
@@ -650,6 +659,7 @@ impl App {
                 has_hidden = v.shown().len() < v.num();
                 let s = extras::slides(v, mode == Mode::Pdf && kept.hidden, &mut self.fonts);
                 topics = s.topics;
+                numbers = s.numbers;
                 notes_page = s.notes_page;
                 (Class::Slides, Some(Arc::new(s.pages) as imposition::Pages), Arc::new(s.notes), s.current, None, None)
             }
@@ -772,6 +782,7 @@ impl App {
             notes_page,
             topics: Arc::new(topics),
             current,
+            numbers,
             selected_doc,
             workbook,
             // Unique across dialogs: late results from a closed one are ignored.
@@ -1115,7 +1126,7 @@ impl App {
         };
         let choice = match d.scope {
             Scope::All => Choice::All,
-            Scope::PageRange => Choice::PageRange(d.page_range.text.clone()),
+            Scope::PageRange if d.numbers.is_empty() => Choice::PageRange(d.page_range.text.clone()),
             _ => Choice::List(d.chosen().unwrap_or_default()),
         };
         let pdf_ = d.mode == Mode::Pdf;
