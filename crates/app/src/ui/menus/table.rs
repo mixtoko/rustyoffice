@@ -217,7 +217,7 @@ const FILE_IMPRESS: &[Row] = &[
 const FILE_DRAW: &[Row] = &[
     NEW, TEMPLATES, OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, SAVE_ALL, PASSWORD, RELOAD, Line,
-    PDF, SIGNED_PDF,
+    PDF, SIGNED_PDF, Own("Rellenar el formulario del PDF…", Action::PdfForm),
     Sub("Exportar como imagen", &[
         Do("Exportar como imagen…", dr(DrawCmd::ImageDialog)), Line,
         Do("Exportar la página como PNG…", od(OpD::Export(false))), Do("Exportar la página como SVG…", od(OpD::Export(true))), Line,
@@ -283,7 +283,7 @@ const ZOOM: Row = Always("Zoom", "", Action::Shared(Cmd::Zoom(Zo::Menu)));
 const FULL: Row = Always("Pantalla completa", "Ctrl+Mayús+J", Action::Shared(Cmd::FullScreen));
 
 const VIEW_WRITER: &[Row] = &[
-    Do("Reglas", wl(Am::Rulers)), Do("Marcas de formato", wl(Am::Marks)), Line,
+    Do("Reglas", wl(Am::Rulers)), Do("Marcas de formato", wl(Am::Marks)), Do("Límites de las tablas", wl(Am::CellEdges)), Line,
     Do("Navegador", wl(Am::Navigator)), Do("Estilos", wl(Am::Styles)), Rest, Line,
     DARK, Line, FULL, ZOOM,
 ];
@@ -500,7 +500,7 @@ const SHOW_IMPRESS: &[Row] = &[
     Do("Ensayar los tiempos", show(OpX::Rehearse)), Do("Configuración de la presentación…", show(OpX::ShowSettings)), Do("Presentaciones personalizadas…", show(OpX::CustomShows)), Rest,
 ];
 const PAGE_DRAW: &[Row] = &[
-    Always("Página nueva", "Ctrl+M", od(OpD::NewPage)), Always("Duplicar página", "Ctrl+D", im(Im::Duplicate)), Always("Eliminar página", "", im(Im::DeleteSlide)), Line,
+    Always("Página nueva", "Ctrl+M", od(OpD::NewPage)), Always("Duplicar página", "Ctrl+D", im(Im::Duplicate)), Always("Eliminar página", "", im(Im::DeleteSlide)), Always("Insertar páginas de un archivo…", "", deck(DeckCmd::Pages)), Line,
     Always("Mover al principio", "", deck(DeckCmd::MoveTo(true))), Always("Mover al final", "", deck(DeckCmd::MoveTo(false))), Line,
     Always("Página…", "", dr(DrawCmd::PageDialog)), Always("Fondo…", "", master(OpP::BackgroundMenu)), Always("Colores y fuentes…", "", master(OpP::Colors)), Always("Diseño de esta página", "", im(Im::LayoutMenu)), Always("Capas…", "", dr(DrawCmd::LayersDialog)),
 ];

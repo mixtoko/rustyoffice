@@ -364,7 +364,7 @@ impl WordView {
         self.count.change(c, &e.ed.doc);
         let mut change = |at, blocks| layout::relayout_upto(&e.ed.doc, f, at, blocks, more, &mut p, &mut e.checkpoints);
         let done = match c {
-            Change::Paragraph(i, b) => change((i, b), 0),
+            Change::Paragraph(i, b) | Change::Block(i, b) => change((i, b), 0),
             Change::Split(i, b) => change((i, b), 1),
             Change::Join(i, b) => change((i, b), -1),
             Change::Nothing | Change::Comments => {

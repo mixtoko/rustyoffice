@@ -194,3 +194,56 @@ fn a_citation_after_a_word_and_a_bibliography_under_its_heading() {
     e.insert_bibliography(at(b, 0), "Bibliografía").unwrap();
     assert_eq!(texts(&e)[1..], ["Obras citadas", "Ruiz, L. (2001). Zeta.", "Fin"]);
 }
+
+/// A style that is not written here: nothing of what is cited is written again.
+#[test]
+fn citations_in_another_style_stay_as_they_are() {
+    let mut e = editor_with(&format!("{}{}", p("Según "), p("Fin")));
+    let (a, b) = (nth(&e, 0), nth(&e, 1));
+    e.set_source(at(a, 0), &source("Ruiz", "Ruiz, Luis", "Zeta", "2001")).unwrap();
+    e.set_source(at(a, 0), &source("Alba", "Alba, Ana", "Alfa", "1999")).unwrap();
+    e.insert_citation(at(a, 7), &cite("Ruiz")).unwrap();
+    e.insert_bibliography(at(b, 0), "Bibliografía").unwrap();
+    // As Word leaves it with MLA.
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let name = "customXml/item1.xml";
+    let x = String::from_utf8(q.part(name).unwrap()).unwrap();
+    let mla = "SelectedStyle=\"\\MLASeventhEditionOfficeOnline.xsl\" StyleName=\"MLA\"";
+    let x = x.replace("SelectedStyle=\"\\APASixthEditionOfficeOnline.xsl\" StyleName=\"APA\"", mla);
+    assert!(x.contains(mla), "{x}");
+    q.set(name, x.into_bytes());
+    let name = "word/document.xml";
+    let x = String::from_utf8(q.part(name).unwrap()).unwrap().replace("(Ruiz, 2001)", "(Ruiz)").replace("Ruiz, L. (2001). ", "Ruiz, Luis. ");
+    q.set(name, x.into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    let before = texts(&e);
+    assert_eq!(before[0], "Según (Ruiz)");
+    let s = e.start();
+    let (_, u) = e.update_all((s, s), &|_| Some(1)).unwrap();
+    assert_eq!((u.fields, u.foreign_style.as_deref()), (0, Some("MLA")));
+    assert_eq!(texts(&e), before);
+    // A new one is written, and the others stay.
+    let a = nth(&e, 0);
+    e.insert_citation(at(a, e.len(a)), &cite("Alba")).unwrap();
+    assert_eq!(texts(&e)[0], "Según (Ruiz) (Alba, 1999)");
+    assert_eq!(texts(&e)[1..], before[1..]);
+    let b = e.bytes().unwrap();
+    assert!(String::from_utf8(ooxml::Package::from_bytes(b.clone()).unwrap().part("customXml/item1.xml").unwrap()).unwrap().contains(mla));
+    // Another style only if it is asked for.
+    let mut e = Editor::new(b).unwrap();
+    e.set_citation_style((s, s), CitationStyle::Apa).unwrap();
+    assert_eq!((texts(&e)[0].as_str(), e.foreign_citation_style()), ("Según (Ruiz, 2001) (Alba, 1999)", None));
+}
+
+#[test]
+fn a_picture_stays_with_the_caption_below_it() {
+    let mut e = editor_with(&format!("{}{}", p("Uno"), p("Dos")));
+    let a = nth(&e, 0);
+    e.insert_image(at(a, 3), b"\x89PNG\r\n\x1a\nnada".to_vec(), "png", 100, 50).unwrap();
+    let a = nth(&e, 0);
+    e.insert_caption(at(a, 0), "Figura", "Plano").unwrap();
+    assert!(e.paragraph(nth(&e, 0)).unwrap().prop.keep_next);
+    let b = nth(&e, 2);
+    e.insert_caption(at(b, 0), "Figura", "Sin nada").unwrap();
+    assert!(!e.paragraph(nth(&e, 2)).unwrap().prop.keep_next);
+}

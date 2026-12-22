@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 mod animations;
 mod access;
+mod carry_fonts;
 mod page;
 mod master;
 mod show;

@@ -134,12 +134,13 @@ impl App {
             }
         }
         let Some(u) = self.edit_with_pages(|e, s, page| e.update_all(s, page)) else { return };
-        let Updated { fields, broken, indexes } = u;
+        let Updated { fields, broken, indexes, foreign_style } = u;
         let s = match broken {
             0 if fields + indexes == 0 => crate::lang::tr("Todo estaba al día").to_string(),
             0 => trf!("Campos cambiados: {}. Índices: {}", fields, indexes),
             _ => trf!("Campos cambiados: {}. Índices: {}. Referencias a algo que ya no está: {}", fields, indexes, broken),
         };
+        let s = foreign_style.map_or(s, |n| trf!("Las citas siguen como estaban: el estilo «{}» no se puede actualizar", n));
         self.notify(&s);
     }
 
@@ -214,10 +215,15 @@ impl App {
 
     /// The sources of the document, to cite one or to change them.
     fn sources_dialog(&mut self, cite: bool) {
-        let Some((v, style)) = self.vw_layout().and_then(|v| v.editor_mut()).map(|e| (e.sources(), e.citation_style())) else { return };
+        let Some((v, style)) = self.vw_layout().and_then(|v| v.editor_mut()).map(|e| (e.sources(), (e.citation_style(), e.foreign_citation_style()))) else { return };
         if v.is_empty() {
             return self.source_form(None, vec![], cite);
         }
+        // One that is not written here is kept, unless another is chosen.
+        let mut names = vec!["APA".to_string(), "IEEE".to_string()];
+        let now = if style.1.is_some() { 2 } else { (style.0 == CitationStyle::Ieee) as usize };
+        names.extend(style.1);
+        let styles = Value::Choose(now, names);
         let list = std::iter::once((0, crate::lang::tr("Fuente nueva…").to_string())).chain(v.iter().enumerate().map(|(i, s)| (i as u32 + 1, source_line(s)))).collect();
         let mut l = Listing::new(list);
         l.sel = 1;
@@ -226,7 +232,7 @@ impl App {
             fields.push(("Páginas (opcional)", Value::Text(TextField::new(""))));
         } else {
             fields.push(("Qué hacer", Value::Choose(0, vec!["Modificar".into(), "Quitar".into(), "Solo cambiar el estilo".into()])));
-            fields.push(("Estilo de las citas", Value::Choose((style == CitationStyle::Ieee) as usize, vec!["APA".into(), "IEEE".into()])));
+            fields.push(("Estilo de las citas", styles));
         }
         let tab = self.layout_tab();
         self.open_layout_dialog(Dialog::new(if cite { "Cita" } else { "Fuentes bibliográficas" }, Target::Sources(v, cite), fields, tab));
@@ -249,8 +255,11 @@ impl App {
             }
             return Ok(());
         }
-        let style = if d.selected(2) == 1 { CitationStyle::Ieee } else { CitationStyle::Apa };
-        self.edit_word(|e, s| if e.citation_style() == style { Ok(s) } else { e.set_citation_style(s, style) });
+        let style = [CitationStyle::Apa, CitationStyle::Ieee].get(d.selected(2)).copied();
+        self.edit_word(|e, s| match style {
+            Some(x) if e.citation_style() != x || e.foreign_citation_style().is_some() => e.set_citation_style(s, x),
+            _ => Ok(s),
+        });
         match (what, source) {
             (0, s) => self.source_form(s, v.clone(), false),
             (1, Some(s)) => self.edit_word(|e, sel| {

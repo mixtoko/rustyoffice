@@ -967,6 +967,13 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	sommi
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	de PDF heeft te veel aantekeningen: sommige zijn weggelaten
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	de PDF heeft een XFA-formulier, dat niet begrepen wordt: getoond wordt wat hij voor andere programma's bevat
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	bestanden, geluiden, video's en 3D-objecten bij de pagina's van de PDF blijven niet bewaard
+los enlaces del PDF no se conservan	de koppelingen van de PDF blijven niet behouden
+el formulario no queda como se ha rellenado	het formulier wordt niet zoals het is ingevuld
+ese valor no es para ese campo	die waarde hoort niet bij dat veld
+no hay letras para escribir ese texto en el formulario	er zijn geen letters om die tekst in het formulier te schrijven
+quien firmó el PDF no permite cambiarlo	degene die de PDF heeft ondertekend, staat geen wijzigingen toe
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	een veld van het formulier wordt niet helemaal begrepen en kan niet worden gewijzigd zonder iets te verliezen
+un formulario cifrado no se puede rellenar todavía	een versleuteld formulier kan nog niet worden ingevuld
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Tijdlijnen hebben een werkmap nodig die datums vanaf 1900 telt
 Una escala de tiempo necesita un campo que solo tenga fechas	Een tijdlijn heeft een veld met alleen datums nodig
 Todos los periodos	Alle perioden

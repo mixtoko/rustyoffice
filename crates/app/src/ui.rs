@@ -165,6 +165,10 @@ pub enum Event {
     Access(crate::a11y::Request),
     /// Digital signatures checked, a certificate chosen or a document signed (`ui::signing`).
     Signatures(u64, signing::Message),
+    /// The form of a PDF, read or filled in (`ui::impress::pdf_form`).
+    PdfForm(u64, impress::pdf_form::Message),
+    /// A file to take pages from has been read: its name and what it has.
+    Pages(u64, String, Box<Result<(::presentation::edit::Editor, Vec<String>), String>>),
 }
 pub type EventSender = Arc<dyn Fn(Event) + Send + Sync>;
 
@@ -294,6 +298,8 @@ pub struct Tab {
     pdf: bool,
     /// And it is a print job: ending now would cut it short.
     printing: bool,
+    /// Its form (a PDF) is being saved, or could not be and has something typed.
+    filling: impress::pdf_form::Filling,
     /// Document properties once edited (the engines do not keep them), and whether that
     /// edit is still unsaved.
     props: Option<Box<(ooxml::properties::Properties, bool)>>,
@@ -466,6 +472,8 @@ enum Action {
     /// Passwords of protected files.
     Password(password::Op),
     Signing(signing::Op),
+    /// Fill in the form of the PDF.
+    PdfForm,
     WriterLayout(writer_layout::Am),
     Help(help::Ay),
     /// RustyCalc's Data menu and its panels.
@@ -884,6 +892,7 @@ impl App {
             cell: None,
             pdf: false,
             printing: false,
+            filling: Default::default(),
             props: None,
             password: None,
             modify: Default::default(),
@@ -917,6 +926,10 @@ impl App {
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && !p.path.as_os_str().is_empty()) else { return };
         if p.printing {
             p.note = Some("Espera a que acabe de imprimirse".into());
+            return;
+        }
+        if p.filling.is_busy() {
+            p.note = Some("Espera a que acabe de guardarse el formulario".into());
             return;
         }
         // Whatever is being converted belongs to the previous version.
@@ -1038,6 +1051,7 @@ impl App {
                     v.build_graph = true;
                 }
                 self.modify_ready(i);
+                self.offer_form(i);
                 crate::recent::record(&self.tabs[i].path);
                 if self.query.is_some() && i == self.current {
                     self.find_again();
@@ -1101,6 +1115,8 @@ impl App {
             Event::Media(id, r) => self.slides_media(id, r),
             Event::Files(id, w, r) => self.slides_files(id, w, r),
             Event::Signatures(id, m) => return self.signing_event(id, m),
+            Event::PdfForm(id, m) => return self.pdf_form_event(id, m),
+            Event::Pages(id, name, r) => self.pages_read(id, name, *r),
             Event::Found(n, r) => {
                 if n == self.search_seq && self.searching.take().is_some() {
                     if let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -1172,6 +1188,7 @@ impl App {
             Some(View::Sheet(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
             Some(View::Word(v)) => {
                 v.marks = self.writer_layout.marks();
+                v.cell_edges = self.writer_layout.cell_edges();
                 v.paint(&mut l, &mut self.painter, area, e, t)
             }
             Some(View::Slides(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
@@ -1927,6 +1944,7 @@ impl App {
             Action::Common(o) => return self.common_op(o),
             Action::Password(o) => return self.password_action(o),
             Action::Signing(o) => return self.signing_action(o),
+            Action::PdfForm => self.open_pdf_form(),
             Action::WriterLayout(m) => return self.writer_layout_cmd(m),
             Action::Help(a) => return self.help_cmd(a),
             Action::Complete(i) => {
@@ -2961,14 +2979,14 @@ mod tests {
             self.app.handle_event(e);
         }
         /// Handles events until one that `f` picks has been handled: other threads (layout,
-        /// spelling) may send theirs first.
-        pub fn wait_for(&mut self, f: impl Fn(&Event) -> bool) {
+        /// spelling) may send theirs first. What it asks of the window.
+        pub fn wait_for(&mut self, f: impl Fn(&Event) -> bool) -> Option<WindowCommand> {
             loop {
                 let e = self.rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
                 let done = f(&e);
-                self.app.handle_event(e);
+                let c = self.app.handle_event(e);
                 if done {
-                    return;
+                    return c;
                 }
             }
         }

@@ -987,6 +987,13 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	algun
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	o PDF tem demasiadas anotações: algumas ficaram de fora
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	o PDF tem um formulário XFA, que não é compreendido: vê-se o que traz para os outros programas
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	os ficheiros, sons, vídeos e objetos 3D anexados às páginas do PDF não são conservados
+los enlaces del PDF no se conservan	as ligações do PDF não são conservadas
+el formulario no queda como se ha rellenado	o formulário não fica como foi preenchido
+ese valor no es para ese campo	esse valor não é para esse campo
+no hay letras para escribir ese texto en el formulario	não há letras para escrever esse texto no formulário
+quien firmó el PDF no permite cambiarlo	quem assinou o PDF não permite alterá-lo
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	um campo do formulário não é totalmente compreendido e não pode ser alterado sem perder algo
+un formulario cifrado no se puede rellenar todavía	um formulário cifrado ainda não pode ser preenchido
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As linhas cronológicas precisam de um livro que conte as datas desde 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Uma linha cronológica precisa de um campo que só tenha datas
 Todos los periodos	Todos os períodos

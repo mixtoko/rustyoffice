@@ -500,6 +500,7 @@ impl App {
                 v.extend(self.tools_file_menu());
                 v.extend(self.password_menu());
                 v.extend(self.signing_menu());
+                v.extend(self.form_menu());
                 if !self.tabs.is_empty() {
                     v.extend([rule(), op("Ver con LibreOffice", "", Action::Libreoffice), op("Cerrar", "Ctrl+W", Action::CloseCurrent)]);
                     v.extend(self.close_options());

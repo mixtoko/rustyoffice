@@ -671,6 +671,34 @@ pub fn slow_annotations(size: usize, pages: usize, times: usize) -> Vec<(&'stati
     ]
 }
 
+/// `n` fields that share a list of options, a long text and the page they are in.
+pub fn heavy_fields(n: usize, options: usize, value: usize) -> Vec<u8> {
+    let refs: String = (0..n).map(|k| format!("{} 0 R ", k + 10)).collect();
+    let mut objs = vec![(5, format!("[{refs}]")), (6, format!("[{}]", "[(a)(b)]".repeat(options))), (7, format!("({})", "a b ".repeat(value / 4)))];
+    objs.extend((0..n).map(|k| {
+        let what = if k % 2 == 0 { "/FT/Ch/Opt 6 0 R/V 7 0 R" } else { "/FT/Tx/Ff 4096/V 7 0 R" };
+        (k + 10, format!("<</Subtype/Widget/Rect[0 0 90 90]/T(f{k}){what}>>"))
+    }));
+    let (mut head, mut body) = (String::new(), String::new());
+    for (n, o) in &objs {
+        head += &format!("{n} {} ", body.len());
+        body += &format!("{o} ");
+    }
+    let mut b = b"%PDF-1.7\n".to_vec();
+    for (n, x) in [
+        (1, b"<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields 5 0 R>>>>".to_vec()),
+        (2, b"<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_vec()),
+        (3, b"<</Type/Page/Parent 2 0 R/Annots 5 0 R>>".to_vec()),
+        (4, stream(&format!("/Type/ObjStm/N {}/First {}/Filter/FlateDecode", objs.len(), head.len()), &zlib((head + &body).as_bytes()))),
+    ] {
+        b.extend_from_slice(format!("{n} 0 obj\n").as_bytes());
+        b.extend_from_slice(&x);
+        b.extend_from_slice(b"\nendobj\n");
+    }
+    b.extend_from_slice(b"trailer <</Root 1 0 R>>\n%%EOF\n");
+    b
+}
+
 /// All of them, as the fuzzer's seeds (in sizes that keep it fast).
 pub fn all() -> Vec<Vec<u8>> {
     vec![
@@ -718,6 +746,44 @@ pub fn all() -> Vec<Vec<u8>> {
     ]
     .into_iter()
     .chain(jpx_large().into_iter().map(|(_, b)| b))
+    .chain([heavy_fields(20, 30, 400)])
     .chain(slow_annotations(20_000, 3, 20).into_iter().map(|(_, b)| b))
     .collect()
+}
+
+/// The same file with a `/Size` lower than the objects its table has, as a table or a stream.
+pub fn short_size(b: &[u8], size: u32, stream: bool) -> Vec<u8> {
+    let f = crate::file::File::open(b.to_vec(), None).expect("a good file");
+    let mut at: Vec<(u32, usize)> = f.entries().iter().filter_map(|(n, e)| if let crate::file::Entry::At(o) = e { Some((*n, *o)).filter(|x| x.1 != usize::MAX) } else { None }).collect();
+    at.sort_unstable();
+    let last = at.last().map_or(0, |x| x.0);
+    let mut root = vec![];
+    crate::write::write(f.trailer.get(b"Root").expect("a catalog"), &mut root).expect("a reference");
+    let root = String::from_utf8_lossy(&root).into_owned();
+    let mut out = b[..f.chain[0]].to_vec();
+    let x = out.len();
+    let place = |n: u32| at.iter().find(|a| a.0 == n).map(|a| a.1);
+    if stream {
+        let mut rows = vec![];
+        for n in 0..=last + 1 {
+            let o = if n > last { Some(x) } else { place(n) };
+            rows.push(o.is_some() as u8);
+            rows.extend_from_slice(&(o.unwrap_or(0) as u32).to_be_bytes());
+            rows.extend_from_slice(&[0, 0]);
+        }
+        out.extend_from_slice(format!("{} 0 obj\n<</Type/XRef/Size {size}/W[1 4 2]/Index[0 {}]/Root {root}/Length {}>>stream\n", last + 1, last + 2, rows.len()).as_bytes());
+        out.extend_from_slice(&rows);
+        out.extend_from_slice(b"\nendstream\nendobj\n");
+    } else {
+        out.extend_from_slice(format!("xref\n0 {}\n", last + 1).as_bytes());
+        for n in 0..=last {
+            match place(n) {
+                Some(o) => out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes()),
+                None => out.extend_from_slice(b"0000000000 65535 f \n"),
+            }
+        }
+        out.extend_from_slice(format!("trailer\n<</Size {size}/Root {root}>>\n").as_bytes());
+    }
+    out.extend_from_slice(format!("startxref\n{x}\n%%EOF\n").as_bytes());
+    out
 }

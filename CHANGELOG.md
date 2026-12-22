@@ -6,6 +6,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### RustyImpress and RustyDraw
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
+- PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in the PDF itself, which is still a form. Opening one tells it. Scripts of the PDF are not run.
+- RustyDraw inserts pages of another drawing or of a PDF (Page > Insert Pages from File…), so PDFs can be joined. The fonts embedded in a PDF go with its pages, also when they are copied to another window.
 - Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
@@ -107,6 +109,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - A column break leaves what follows in another paragraph, so a heading after it does not take the text before it too.
 - Pictures, tables and charts are inserted as wide as their column at most, and never taller than the page.
 - Accepting the page format without changes no longer modifies the document.
+- Citations in a style that RustyWriter does not write (MLA, Chicago…) stay as they are when the document is updated with F9, and
+  the style of the document is kept. They were rewritten in APA.
+- Typing in a paragraph with footnotes, in a table with them or in the text of a footnote takes about ten times less in a document
+  of 300 pages, and so does Enter in a cell or a footnote.
+- Typing just after hiding the selected letters no longer fails or replaces the ones that come next.
+- The edges of the cells that have no lines are hinted on screen (View > Table boundaries), a click in the empty part of a cell stays in
+  it, and Borders can be given to the whole table without selecting it.
+- The caption of a table is proposed with its label and above it, and a picture no longer leaves its caption on the next page.
+- A table asked for at the start of a paragraph goes before it.
+- Moving a chapter from the navigator renumbers the references to it in the same step, and a reference to a bookmark takes only
+  the marked text.
+- What is typed after inserting a checkbox is its label, and a space right after one no longer ticks it.
+- ODT files keep which comments are replies and which are resolved, in both directions and with LibreOffice; a new reply goes after
+  the earlier ones.
+- In ODT, tables have the cell margins they have in Word, and the entries of an index are not blue in LibreOffice.
 
 ### RustyDraw
 - PDF import: JPEG 2000 pictures, also as soft masks.

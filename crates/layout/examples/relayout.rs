@@ -46,7 +46,7 @@ fn main() {
             let change = e.take_change();
             let ok = match change {
                 Change::Nothing | Change::Comments => continue,
-                Change::Paragraph(a, b) => layout::relayout(&e.doc, &mut f, a, b, &mut p, &mut h),
+                Change::Paragraph(a, b) | Change::Block(a, b) => layout::relayout(&e.doc, &mut f, a, b, &mut p, &mut h),
                 Change::Split(a, b) => layout::relayout_split(&e.doc, &mut f, a, b, &mut p, &mut h),
                 Change::Join(a, b) => layout::relayout_join(&e.doc, &mut f, a, b, &mut p, &mut h),
                 Change::All => {

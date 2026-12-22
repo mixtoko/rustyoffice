@@ -3737,6 +3737,11 @@ Banda	Band
 Lateral	Zijkant
 Esquina	Hoek
 Noche	Nacht
+Límites de las tablas	Tabelbegrenzingen
+En toda la tabla	In de hele tabel
+Las citas siguen como estaban: el estilo «{}» no se puede actualizar	De citaten blijven zoals ze waren: de stijl ‘{}’ kan niet worden bijgewerkt
+Debajo	Eronder
+Encima	Erboven
 Escala de tiempo…	Tijdlijn…
 Ajustes de la escala de tiempo	Tijdlijninstellingen
 Campos con fechas para filtrar por periodos	Datumvelden om op periode te filteren
@@ -3751,6 +3756,32 @@ Meses	Maanden
 Días	Dagen
 Unidad de las cotas	Eenheid van maatlijnen
 la escala son dos números enteros, como 1 : 100	de schaal bestaat uit twee gehele getallen, zoals 1 : 100
+Anteriores	Vorige
+Siguientes	Volgende
+Campo sin nombre	Veld zonder naam
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Maak de wijzigingen ongedaan voordat u het formulier invult: het wordt opgeslagen in de PDF zoals die is
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	De PDF is ondertekend en de handtekeningen kunnen ongeldig worden. Sla nogmaals op om hem toch te wijzigen.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	De PDF is ondertekend: door wijzigingen kunnen de handtekeningen ongeldig worden.
+El PDF no tiene campos que rellenar	De PDF heeft geen velden om in te vullen
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	Het bestand is gewijzigd: open het opnieuw voordat u het invult
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	Het formulier van de PDF is XFA, dat RustyOffice niet kan invullen
+El formulario tiene algo que RustyOffice no sabe leer	Het formulier bevat iets dat RustyOffice niet kan lezen
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Deze PDF is een formulier: vul het in met Bestand > PDF-formulier invullen…
+Rellenar el formulario del PDF…	PDF-formulier invullen…
+Formulario guardado en el PDF	Formulier opgeslagen in de PDF
+Guardando el formulario…	Formulier opslaan…
+Guardar en el PDF	Opslaan in de PDF
+Marcar	Selecteren
+No se puede rellenar: {}	Kan niet worden ingevuld: {}
+Quien firmó el PDF no permite cambiarlo	Degene die de PDF heeft ondertekend, staat geen wijzigingen toe
+Rellenar «{}»	“{}” invullen
+Un PDF con contraseña no se puede rellenar todavía	Een PDF met een wachtwoord kan nog niet worden ingevuld
+el archivo ha cambiado mientras se rellenaba	het bestand is gewijzigd tijdens het invullen
+«{}» admite {} caracteres como mucho	“{}” staat maximaal {} tekens toe
+* Hay que rellenarlo	* Verplicht
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Dit formulier berekent of controleert sommige velden met scripts, die RustyOffice niet uitvoert: controleer die waarden zelf.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Er zijn velden die hier niet kunnen worden ingevuld: die blijven zoals ze zijn.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Er is ook een XFA-formulier, dat bij het opslaan wordt verwijderd omdat het de oude waarden zou houden.
 menú::Hoja	Blad
 menú::Columnas	Kolommen
 menú::Conector	Verbinding
@@ -3815,3 +3846,16 @@ Vacío: el último	Leeg: de laatste
 Horas	Uren
 Minutos	Minuten
 Segundos	Seconden
+Insertar páginas de un archivo…	Pagina's uit bestand invoegen…
+Insertar páginas de un archivo	Pagina's uit bestand invoegen
+Insertar páginas	Pagina's invoegen
+Dibujos y PDF	Tekeningen en PDF
+Ese archivo no tiene páginas	Dat bestand heeft geen pagina's
+Elige alguna página	Kies een pagina
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	Het bestand is gelezen, maar er is iets anders geopend: vraag de pagina's opnieuw aan
+Leyendo el archivo…	Bestand lezen…
+Espera a que acabe de guardarse el formulario	Wacht tot het formulier is opgeslagen
+El formulario de «{}» se está guardando	Het formulier van ‘{}’ wordt opgeslagen
+Si se cierra ahora, se pierde lo que has rellenado.	Als u nu sluit, gaat verloren wat u hebt ingevuld.
+Se cerrará cuando acabe de guardarse el formulario	Wordt gesloten zodra het formulier is opgeslagen
+El formulario no se ha guardado	Het formulier is niet opgeslagen

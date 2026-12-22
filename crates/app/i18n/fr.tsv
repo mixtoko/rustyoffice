@@ -3801,6 +3801,11 @@ Banda	Bande
 Lateral	Latéral
 Esquina	Coin
 Noche	Nuit
+Límites de las tablas	Limites des tableaux
+En toda la tabla	Dans tout le tableau
+Las citas siguen como estaban: el estilo «{}» no se puede actualizar	Les citations restent telles quelles : le style « {} » ne peut pas être mis à jour
+Debajo	Au-dessous
+Encima	Au-dessus
 Escala de tiempo…	Chronologie…
 Ajustes de la escala de tiempo	Paramètres de la chronologie
 Campos con fechas para filtrar por periodos	Champs de dates pour filtrer par périodes
@@ -3815,6 +3820,32 @@ Meses	Mois
 Días	Jours
 Unidad de las cotas	Unité des lignes de cote
 la escala son dos números enteros, como 1 : 100	l'échelle est formée de deux nombres entiers, comme 1 : 100
+Anteriores	Précédents
+Siguientes	Suivants
+Campo sin nombre	Champ sans nom
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Annulez les modifications avant de remplir le formulaire : il est enregistré dans le PDF tel quel
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	Le PDF est signé et les signatures peuvent ne plus être valides. Enregistrez à nouveau pour le modifier quand même.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	Le PDF est signé : le modifier peut rendre les signatures non valides.
+El PDF no tiene campos que rellenar	Le PDF n'a pas de champs à remplir
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	Le fichier a changé : rouvrez-le avant de le remplir
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	Le formulaire du PDF est de type XFA, que RustyOffice ne sait pas remplir
+El formulario tiene algo que RustyOffice no sabe leer	Le formulaire contient quelque chose que RustyOffice ne sait pas lire
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Ce PDF est un formulaire : remplissez-le avec Fichier > Remplir le formulaire du PDF…
+Rellenar el formulario del PDF…	Remplir le formulaire du PDF…
+Formulario guardado en el PDF	Formulaire enregistré dans le PDF
+Guardando el formulario…	Enregistrement du formulaire…
+Guardar en el PDF	Enregistrer dans le PDF
+Marcar	Sélectionner
+No se puede rellenar: {}	Impossible de remplir : {}
+Quien firmó el PDF no permite cambiarlo	Le signataire du PDF ne permet pas de le modifier
+Rellenar «{}»	Remplir « {} »
+Un PDF con contraseña no se puede rellenar todavía	Un PDF protégé par mot de passe ne peut pas encore être rempli
+el archivo ha cambiado mientras se rellenaba	le fichier a changé pendant le remplissage
+«{}» admite {} caracteres como mucho	« {} » accepte {} caractères au maximum
+* Hay que rellenarlo	* Obligatoire
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Ce formulaire calcule ou vérifie certains champs avec des scripts, que RustyOffice n'exécute pas : vérifiez vous-même ces valeurs.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Il a des champs qui ne peuvent pas être remplis ici : ils restent tels quels.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Il a aussi un formulaire XFA, supprimé à l'enregistrement car il garderait les anciennes valeurs.
 menú::Hoja	Feuille
 menú::Columnas	Colonnes
 menú::Conector	Connecteur
@@ -3879,3 +3910,16 @@ Vacío: el último	Vide : le dernier
 Horas	Heures
 Minutos	Minutes
 Segundos	Secondes
+Insertar páginas de un archivo…	Insérer des pages d’un fichier…
+Insertar páginas de un archivo	Insérer des pages d’un fichier
+Insertar páginas	Insérer des pages
+Dibujos y PDF	Dessins et PDF
+Ese archivo no tiene páginas	Ce fichier n’a pas de pages
+Elige alguna página	Choisissez une page
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	Le fichier est lu, mais autre chose est ouvert : redemandez ses pages
+Leyendo el archivo…	Lecture du fichier…
+Espera a que acabe de guardarse el formulario	Attendez que le formulaire soit enregistré
+El formulario de «{}» se está guardando	Le formulaire de « {} » est en cours d’enregistrement
+Si se cierra ahora, se pierde lo que has rellenado.	Si vous fermez maintenant, ce que vous avez rempli sera perdu.
+Se cerrará cuando acabe de guardarse el formulario	Se fermera quand le formulaire sera enregistré
+El formulario no se ha guardado	Le formulaire n’a pas été enregistré
