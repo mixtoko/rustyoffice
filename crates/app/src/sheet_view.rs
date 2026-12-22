@@ -1448,7 +1448,8 @@ impl SheetView {
             self.show();
         }
     }
-    fn is_here(&self) -> bool {
+    /// Whether the result it is at is in this sheet, and so in view.
+    pub fn is_here(&self) -> bool {
         self.matches.get(self.which).is_some_and(|x| x.0 == self.idx)
     }
     pub fn next(&mut self, d: i32) {

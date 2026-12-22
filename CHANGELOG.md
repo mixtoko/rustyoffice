@@ -65,6 +65,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Find and replace can look in all the sheets of the workbook (Alt+S); what is replaced in them is undone in one step.
 - Importing a CSV: texts of fixed width, cut where you say, and a list of types for each column with "Number", that reads 007, 1.234,50- or (12,50). Dates may come without separators (20261231) or with a time.
 - Lists of your own for the fill handle and for sorting (Tools > Preferences > Fill lists).
+- Importing a CSV with options takes a third of the time and half the memory, and one of more than 1 MB is read without holding up the window. A last line ending in a separator, with no line break after it, was left out.
+- Saving a CSV with no rows or columns moved takes less than half the time, and about a third less after moving them.
+- A workbook with a character that XML does not allow (U+FFFE or U+FFFF) in a cell can be saved.
 - `_xlfn.IFERROR`, `_xlfn.SUMIFS` and the other functions of Excel 2007 that some files bring with a prefix they should not have are read as what they are, and written in ODS and XLSX as Excel and LibreOffice know them.
 - Pictures in a sheet can be cropped, replaced by another in the same place, made brighter, greyer or more transparent, and given an alternative text (right-click > Format Picture); the crop and colours of the file are now drawn.
 - A CSV or TSV with a single column keeps the commas, semicolons and tabs of its texts: they were read as more columns.

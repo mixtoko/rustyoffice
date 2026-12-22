@@ -967,8 +967,13 @@ mod tests {
         let (o, _) = detect(&b);
         // CUT=12 reads it with fixed width, a column every so many letters.
         let cuts = std::env::var("CUT").ok().and_then(|c| c.parse().ok()).map(|c: u32| (1..9).map(|k| k * c).collect());
-        let (l, _) = import(&b, &Options { cuts, ..o }, "x").unwrap();
+        // KINDS=1302 are the types of the columns, by their number.
+        let kinds = std::env::var("KINDS").unwrap_or_default().bytes().map(|k| ColumnKind::ALL[(k - b'0') as usize]).collect();
+        let (l, mut e) = import(&b, &Options { cuts, kinds, ..o }, "x").unwrap();
         eprintln!("importar {} filas: {:?}", l.sheets[0].used.0, t.elapsed());
+        if let Ok(p) = std::env::var("OUT") {
+            std::fs::write(p, e.bytes(&l).unwrap()).unwrap();
+        }
     }
     /// What is imported is as if it had been typed: it is changed, undone, saved and opened again.
     #[test]
@@ -993,6 +998,17 @@ mod tests {
         let r = Workbook::from_package(&mut ooxml::Package::from_bytes(saved).unwrap(), &mut |_| {}).unwrap();
         assert_eq!(v(&r, 3, 1), "7");
         assert_eq!(all(&r).iter().map(|x| x.0.clone()).collect::<Vec<_>>(), all(&l).iter().map(|x| x.0.clone()).collect::<Vec<_>>());
+    }
+    /// Characters that XML does not allow are saved too, imported or typed.
+    #[test]
+    fn characters_that_xml_does_not_allow() {
+        let t = "a\u{FFFF}b\u{FFFE}\u{1}c_x0041_";
+        let (mut l, mut e) = import(t.as_bytes(), &detect(t.as_bytes()).0, "n").unwrap();
+        e.write(&mut l, 0, vec![(1, 0, t.into())]).unwrap();
+        let saved = e.bytes(&l).unwrap();
+        testdir::package::check("odd characters", &saved);
+        let r = Workbook::from_package(&mut ooxml::Package::from_bytes(saved).unwrap(), &mut |_| {}).unwrap();
+        assert_eq!([r.sheets[0].cell(0, 0), r.sheets[0].cell(1, 0)].map(|c| r.raw(&r.sheets[0], c.unwrap()).to_string()), [t, t]);
     }
     /// A line without an end, of separators or of letters, and a sheet that is longer than one can be.
     #[test]

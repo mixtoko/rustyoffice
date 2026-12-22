@@ -975,6 +975,11 @@ impl App {
         let only_look = a.is_empty() && !look.empty();
         let Some(master) = self.master() else { return };
         let Some(v) = self.sheet_view() else { return };
+        // One in another sheet is seen before it is changed.
+        if !all && !v.matches.is_empty() && !v.is_here() {
+            v.next(1);
+            return;
+        }
         let positions: Vec<_> = if all { v.matches.clone() } else { v.matches.get(v.which).copied().into_iter().collect() };
         let total = positions.len();
         let item = |i: usize, f: u32, c: u32| -> Option<super::rich_text::Replaced> {

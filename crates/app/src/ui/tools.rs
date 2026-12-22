@@ -422,6 +422,20 @@ mod tests {
         assert_eq!(state(&b).2, here);
         b.action(Action::ReplaceField);
         write(&mut b, "Sur");
+        // One by one: that of another sheet is shown first, and changed the second time.
+        let (all, _, _) = state(&b);
+        b.action(Action::Replace(false));
+        // It was the only one here: the next one is shown.
+        assert_eq!((state(&b).0, state(&b).2), (all - 1, 1 - here));
+        b.action(Action::Sheet(here));
+        b.action(Action::Replace(false));
+        assert_eq!((state(&b).0, state(&b).2), (all - 1, 1 - here));
+        b.action(Action::Replace(false));
+        assert_eq!(state(&b).0, all - 2);
+        b.action(Action::Undo);
+        b.action(Action::Undo);
+        assert_eq!(state(&b).0, all);
+        b.action(Action::Sheet(here));
         b.action(Action::Replace(true));
         let text = |b: &Bench, i: usize, a: &str| {
             let Some(View::Sheet(v)) = b.app.view() else { panic!("not a sheet") };
