@@ -29,6 +29,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyImpress
 - Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
 - Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.
+- Find and replace changes formats too, as in RustyWriter (also in RustyCalc); hidden slides can go into the PDF and the print job.
 
 ### RustyDraw
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as

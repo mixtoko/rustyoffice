@@ -286,6 +286,23 @@ fn hidden_slides_are_left_out_of_the_pdf() {
     assert_eq!(pdf_pages(&std::fs::read(&out).unwrap()), 3);
     let Some(t) = b.app.basic_job(Target::File(out)) else { panic!() };
     assert_eq!(*t.notes, ["Nota 0", "Nota 2", "Nota 3"]);
+    // Asked for, they go too; printing always starts without them.
+    b.app.make(Action::ExportPdf);
+    go_to(&mut b, Row::Hidden);
+    let row = dialog(&b).rows.iter().position(|x| *x == Row::Hidden).unwrap() as u8;
+    press(&mut b, Action::PrintDialog(Press::Toggle(row)));
+    assert_eq!((dialog(&b).font.as_ref().unwrap().len(), dialog(&b).notes[1].as_str()), (5, "Nota 1"));
+    assert!(dialog(&b).kept() == Kept::read(&dialog(&b).kept().text()) && dialog(&b).kept().hidden);
+    key(&mut b, Key::Esc, false, None);
+    b.app.make(Action::ExportPdf);
+    assert!(dialog(&b).hidden, "remembered");
+    key(&mut b, Key::Esc, false, None);
+    b.app.make(Action::Print);
+    assert_eq!((dialog(&b).hidden, dialog(&b).font.as_ref().unwrap().len()), (false, 3));
+    let row = dialog(&b).rows.iter().position(|x| *x == Row::Hidden).unwrap() as u8;
+    press(&mut b, Action::PrintDialog(Press::Toggle(row)));
+    assert_eq!(dialog(&b).paper_sheets(), 5);
+    key(&mut b, Key::Esc, false, None);
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -388,7 +405,7 @@ fn passwords_and_archive() {
 }
 #[test]
 fn what_is_remembered_survives_anything() {
-    let k = Kept { quality: 1, dpi: 75, bookmarks: false, links: false, comments: Comments::Margin, archive: true, may: [1, 0, 1, 0], tagged: true };
+    let k = Kept { quality: 1, dpi: 75, bookmarks: false, links: false, comments: Comments::Margin, archive: true, may: [1, 0, 1, 0], tagged: true, hidden: true };
     assert_eq!(Kept::read(&k.text()), k);
     for s in ["", "9 9 9 9 9 9 9 9 9 9 9", "x -1 99999999999999", "é"] {
         assert_eq!(Kept::read(s), Kept::default(), "{s}");

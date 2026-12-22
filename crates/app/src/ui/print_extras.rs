@@ -47,6 +47,34 @@ impl App {
     }
 }
 
+/// What is printed of a presentation.
+pub(super) struct Slides {
+    pub pages: Vec<Page>,
+    pub notes: Vec<String>,
+    pub topics: Vec<super::Topic>,
+    /// Which of them is the slide in view.
+    pub current: usize,
+}
+/// The slides that are printed, with the hidden ones or without them.
+pub(super) fn slides(v: &mut crate::ui::impress::SlidesView, hidden: bool, f: &mut Fonts) -> Slides {
+    let shown = if hidden { (0..v.num()).collect() } else { v.shown() };
+    let notes = shown.iter().map(|&i| v.notes_of(i)).collect();
+    let pages = v.pages_of(&shown, f);
+    let topics = if v.is_drawing() { vec![] } else { v.topics(&pages, &shown) };
+    let current = shown.iter().position(|&i| i >= v.current).unwrap_or(shown.len().saturating_sub(1));
+    Slides { pages, notes, topics, current }
+}
+impl App {
+    /// The hidden slides were asked for, or left out: what the dialog has, again.
+    pub(super) fn reread_slides(&mut self) {
+        let Some(d) = self.imp.dialog.as_mut() else { return };
+        let Some(View::Slides(v)) = self.tabs.iter_mut().find(|p| p.id == d.tab).map(|p| &mut p.view) else { return };
+        let s = slides(v, d.hidden, &mut self.fonts);
+        (d.font, d.notes, d.topics, d.current) = (Some(Arc::new(s.pages)), Arc::new(s.notes), Arc::new(s.topics), s.current);
+        d.redo();
+    }
+}
+
 /// Reads in another thread whether a Word file has form fields, without reading it all.
 pub(super) fn look_for_forms(path: PathBuf, em: EventSender, stamp: u64) {
     let word = path.extension().is_some_and(|e| ["docx", "docm", "dotx", "dotm"].iter().any(|x| e.eq_ignore_ascii_case(x)));

@@ -352,8 +352,7 @@ impl SlidesView {
     }
     /// Title and texts of each slide that is printed, to print the outline. Before editing, what
     /// is on the page.
-    pub(super) fn topics(&mut self, pages: &[Page]) -> Vec<imposition::Topic> {
-        let shown = self.shown();
+    pub(super) fn topics(&mut self, pages: &[Page], shown: &[usize]) -> Vec<imposition::Topic> {
         (0..pages.len())
             .map(|i| match &mut self.editor {
                 Some(e) => {
@@ -402,8 +401,12 @@ impl SlidesView {
     /// The pages for the PDF and for printing: those of the slides in `shown`. Those of a drawing
     /// carry the layers that are printed, not those that are seen.
     pub fn every(&mut self, f: &mut Fonts) -> Vec<Page> {
+        let shown = self.shown();
+        self.pages_of(&shown, f)
+    }
+    pub(super) fn pages_of(&mut self, slides: &[usize], f: &mut Fonts) -> Vec<Page> {
         let drawing = self.is_drawing();
-        self.shown().into_iter().filter_map(|i| self.editor.as_mut().filter(|_| drawing).and_then(|e| e.printed(i, f)).or_else(|| self.page(i, f).map(|p| (*p).clone()))).collect()
+        slides.iter().copied().filter_map(|i| self.editor.as_mut().filter(|_| drawing).and_then(|e| e.printed(i, f)).or_else(|| self.page(i, f).map(|p| (*p).clone()))).collect()
     }
     /// The slides that are printed: hidden ones are left out, as LibreOffice does, unless all
     /// of them are hidden.
