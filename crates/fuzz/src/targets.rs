@@ -409,7 +409,25 @@ fn plain(b: &[u8]) -> bool {
         let _ = from_document(&d, f, Some(b), "t");
         ok &= !d.sections.is_empty();
     }
+    pasted(&String::from_utf8_lossy(b));
+    table(b);
     ok
+}
+/// A web page pasted in a document.
+fn pasted(html: &str) {
+    let mut e = document::edit::Editor::blank();
+    let s = e.start();
+    let _ = e.paste_html((s, s), html);
+}
+/// The same bytes as a CSV: opened as a workbook, and written again.
+fn table(b: &[u8]) {
+    let text = spreadsheet::csv::decode(b.to_vec());
+    let mut l = spreadsheet::csv::read(text, "t".into());
+    let mut e = spreadsheet::edit::Editor::from_csv(b.to_vec(), false);
+    if e.to_excel(&mut l).is_ok() {
+        let _ = e.csv_losses(&l);
+        assert!(e.csv_bytes(&l).is_some(), "the CSV is not written");
+    }
 }
 
 impl Runner {

@@ -196,6 +196,9 @@ impl Reader {
         }
         if self.pre && self.cell.is_none() {
             for (i, l) in unescape(s).lines().enumerate() {
+                if self.v.len() >= MAX_BLOCKS {
+                    return;
+                }
                 if i > 0 {
                     self.close_paragraph();
                 }
