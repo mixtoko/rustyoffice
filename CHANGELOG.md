@@ -27,6 +27,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
 
 ### In every app
+- Several windows of the same program (Window > New Window), without starting it again: the Window menu lists them and goes from one to another. A file is open in one window only; opening it again shows that window. Quitting asks about the changes of all of them first, and cancelling leaves every window as it was.
 - Everything the programs can put in a document, saved in each of their formats, is now checked as strictly as other programs read it, and opened with LibreOffice.
 - `--convert` says what the new format could not keep.
 - A menu bar with File, Edit, View, Insert, Format, Tools and Help, and the menus of each app, in the order of LibreOffice and with their shortcuts. It takes the place of the buttons that opened menus; Save, Slide Show, Open and the theme stay at its right while there is room, and nothing is lost in a narrow window. On macOS the bar at the top of the screen has the same menus.

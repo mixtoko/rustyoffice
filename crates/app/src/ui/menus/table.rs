@@ -15,6 +15,7 @@ use crate::ui::lists::Op as Li;
 use crate::ui::shared::{files::Op as Fi, forms::Op as Fo, zoom::Op as Zo, Cmd};
 use crate::ui::spelling::Oo;
 use crate::ui::tools::Hr;
+use crate::ui::windows::Win;
 use crate::ui::writer::Extra as Wr;
 use crate::ui::writer_layout::{changes_ui::ChangeOp, check_ui::CheckOp, redact_ui::RedactOp, tools::Tool as Wt, Am};
 use ::document::compare::Task;
@@ -95,6 +96,7 @@ const SLIDE: Title = Title("Diapositiva", ['d', 's', 'd', 'l', 'd', 'd', 's', 'd
 const SHOW: Title = Title("Presentación", ['p', 'w', 'p', 'p', 'p', 'p', 'p', 'p', 'p', 'a', 'p', 'k']);
 const PAGE: Title = Title("Página", ['p', 'p', 'p', 's', 'p', 'p', 'p', 'p', 'p', 'o', 'p', 'r']);
 const TOOLS: Title = Title("Herramientas", ['h', 't', 'o', 'x', 'r', 't', 't', 'n', 'r', 't', 'x', 'n']);
+const WINDOW: Title = Title("Ventana", ['n', 'n', 'n', 'r', 'n', 'j', 'j', 's', 'x', 'h', 'v', 'o']);
 const HELP: Title = Title("Ayuda", ['u', 'h', 'e', 'h', 'u', 'u', 'u', 'a', 'a', 'l', 'h', 'c']);
 
 // ---------- Menus ----------
@@ -118,6 +120,7 @@ const WRITER: &[Top] = &[
     Top(FORMAT, FORMAT_WRITER, &[]),
     Top(TABLE, TABLE_WRITER, &[Source::Table, Menu(Action::InsertMenu)]),
     Top(TOOLS, TOOLS_WRITER, &[Menu(spell(Oo::Tools))]),
+    Top(WINDOW, WINDOW_ROWS, &[Source::Windows]),
     Top(HELP, HELP_ROWS, &[Menu(Action::Help(help::Ay::Menu))]),
 ];
 const CALC: &[Top] = &[
@@ -129,6 +132,7 @@ const CALC: &[Top] = &[
     Top(SHEET, SHEET_CALC, &[Menu(cells(CellsOp::Menu)), Source::Sheet]),
     Top(DATA, DATA_CALC, &[Menu(Action::Dialog(Act::DataMenu))]),
     Top(TOOLS, TOOLS_CALC, &[Menu(spell(Oo::Tools)), Menu(Action::Dialog(Act::DataMenu))]),
+    Top(WINDOW, WINDOW_ROWS, &[Source::Windows]),
     Top(HELP, HELP_ROWS, &[Menu(Action::Help(help::Ay::Menu))]),
 ];
 const IMPRESS: &[Top] = &[
@@ -140,6 +144,7 @@ const IMPRESS: &[Top] = &[
     Top(SLIDE, SLIDE_IMPRESS, &[]),
     Top(SHOW, SHOW_IMPRESS, &[Menu(show(OpX::MenuShow))]),
     Top(TOOLS, TOOLS_SLIDES, &[Menu(spell(Oo::Tools))]),
+    Top(WINDOW, WINDOW_ROWS, &[Source::Windows]),
     Top(HELP, HELP_ROWS, &[Menu(Action::Help(help::Ay::Menu))]),
 ];
 const DRAW: &[Top] = &[
@@ -150,6 +155,7 @@ const DRAW: &[Top] = &[
     Top(FORMAT, FORMAT_DRAW, &[Menu(im(Im::ArrangeMenu))]),
     Top(PAGE, PAGE_DRAW, &[]),
     Top(TOOLS, TOOLS_SLIDES, &[Menu(spell(Oo::Tools))]),
+    Top(WINDOW, WINDOW_ROWS, &[Source::Windows]),
     Top(HELP, HELP_ROWS, &[Menu(Action::Help(help::Ay::Menu))]),
 ];
 /// Documents that are only looked at.
@@ -158,6 +164,7 @@ const VIEWER: &[Top] = &[
     Top(EDIT, EDIT_VIEWER, &[]),
     Top(VIEW, VIEW_VIEWER, &[]),
     Top(TOOLS, TOOLS_EMPTY, &[Menu(spell(Oo::Tools))]),
+    Top(WINDOW, WINDOW_ROWS, &[Source::Windows]),
     Top(HELP, HELP_ROWS, &[Menu(Action::Help(help::Ay::Menu))]),
 ];
 /// Without a document, or with one that could not be opened.
@@ -165,8 +172,14 @@ const EMPTY: &[Top] = &[
     Top(FILE, FILE_EMPTY, &[Menu(Action::FileMenu)]),
     Top(VIEW, VIEW_EMPTY, &[]),
     Top(TOOLS, TOOLS_EMPTY, &[Menu(spell(Oo::Tools))]),
+    Top(WINDOW, WINDOW_ROWS, &[Source::Windows]),
     Top(HELP, HELP_ROWS, &[Menu(Action::Help(help::Ay::Menu))]),
 ];
+
+// ---------- Ventana ----------
+
+/// The open windows come after the orders.
+const WINDOW_ROWS: &[Row] = &[Always("Nueva ventana", "", Action::Windows(Win::New)), Always("Cerrar la ventana", "", Action::Windows(Win::Close)), Line, Rest];
 
 // ---------- Archivo ----------
 

@@ -1,5 +1,6 @@
 //! Connects the application with the window, the keyboard and the clipboard.
 use crate::ui::{App, Cursor, EventSender, Event, Mods, WindowCommand, Key};
+use crate::ui::windows::{Ask, Program};
 use crate::launcher::Launcher;
 use std::num::NonZeroU32;
 use std::cell::RefCell;
@@ -20,7 +21,7 @@ mod drops;
 mod shell;
 pub use shell::{component, launcher};
 #[cfg(test)]
-pub(crate) use shell::end;
+pub(crate) use shell::{end, who_asks};
 
 /// What the window shows: a component with its tabs, or the launcher.
 pub trait Screen {
@@ -46,7 +47,30 @@ pub trait Screen {
     fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand>;
     fn paste(&mut self, s: &str);
     fn decimal_comma(&self) -> bool;
+    /// A step towards quitting: `WindowCommand::Quit` if nothing here is in the way; otherwise
+    /// it has asked something.
     fn quit(&mut self) -> Option<WindowCommand>;
+    /// The user closes the window.
+    fn close(&mut self) -> Option<WindowCommand> {
+        Some(WindowCommand::CloseWindow)
+    }
+    /// The user wants to quit: what was answered another time does not count.
+    fn forget_answers(&mut self) {}
+    /// It closes, and the program goes on without it.
+    fn close_down(&mut self) {}
+    /// A window more, with this number.
+    fn another(&self, _window: u64, _sender: EventSender) -> Option<Self>
+    where
+        Self: Sized,
+    {
+        None
+    }
+    /// What the windows share, for those that can be several.
+    fn program(&self) -> Option<Rc<Program>> {
+        None
+    }
+    /// Tells the others what it has open.
+    fn publish(&self) {}
     /// The program ends, and `all` says that no window has anything unsaved: what was kept in
     /// case it ended badly goes.
     fn finish(&mut self, _all: bool) {}
@@ -225,6 +249,26 @@ impl Screen for App {
     fn quit(&mut self) -> Option<WindowCommand> {
         App::quit(self)
     }
+    fn close(&mut self) -> Option<WindowCommand> {
+        App::start_closing(self)
+    }
+    fn forget_answers(&mut self) {
+        App::forget_answers(self)
+    }
+    fn close_down(&mut self) {
+        App::close_down(self);
+        self.password_exit();
+        self.shared_exit();
+    }
+    fn another(&self, window: u64, sender: EventSender) -> Option<App> {
+        Some(App::another(self, window, sender))
+    }
+    fn program(&self) -> Option<Rc<Program>> {
+        Some(self.program.clone())
+    }
+    fn publish(&self) {
+        App::publish(self)
+    }
     fn finish(&mut self, all: bool) {
         self.finish_recovery(all)
     }
@@ -342,6 +386,10 @@ struct Frame<P: Screen> {
     native: native::State,
     /// When it asked to wake up.
     tick: Option<Instant>,
+    /// What it asked for about closing it or the program.
+    leaving: Option<WindowCommand>,
+    /// The higher, the later it was used.
+    used: u64,
 }
 
 impl<P: Screen> Frame<P> {
@@ -577,7 +625,8 @@ impl<P: Screen> Frame<P> {
             }
             Some(WindowCommand::Compare { id, task, folder }) => crate::ui::compare_dialog(id, task, folder, self.sender.clone()),
             Some(WindowCommand::Merge(p)) => crate::ui::merge_dialog(p, self.sender.clone()),
-            Some(WindowCommand::Quit) => e.exit(),
+            // It concerns the other windows too: the shell sees to it next.
+            Some(o @ (WindowCommand::Leave | WindowCommand::Quit | WindowCommand::CloseWindow)) => self.leaving = Some(o),
             Some(WindowCommand::ActivationToken) => {
                 // The answer arrives in `ActivationTokenDone`.
                 if self.window.as_ref().is_none_or(|(w, _)| !crate::platform::request_token(w)) {
@@ -644,9 +693,9 @@ impl<P: Screen> Frame<P> {
 
 impl<P: Screen> Frame<P> {
     /// Makes the window, if it has none yet.
-    fn open_window(&mut self, e: &ActiveEventLoop) {
+    fn open_window(&mut self, e: &ActiveEventLoop) -> Result<(), String> {
         if self.window.is_some() {
-            return;
+            return Ok(());
         }
         let ((w, h), (mw, mh)) = self.app.size();
         let id = self.app.id();
@@ -662,18 +711,12 @@ impl<P: Screen> Frame<P> {
             let s = softbuffer::Surface::new(&c, w.clone()).map_err(|e| e.to_string())?;
             Ok((w, s))
         });
-        match s {
-            Ok(v) => {
-                self.access = crate::a11y::before_showing(e, &v.0, &self.sender);
-                self.access_later = self.access.is_none();
-                self.window = Some(v)
-            }
-            Err(m) => {
-                eprintln!("{}: no se puede crear la ventana: {m}", self.app.id());
-                std::process::exit(1);
-            }
-        }
+        let v = s?;
+        self.access = crate::a11y::before_showing(e, &v.0, &self.sender);
+        self.access_later = self.access.is_none();
+        self.window = Some(v);
         self.redraw();
+        Ok(())
     }
     fn user_event(&mut self, e: &ActiveEventLoop, ev: Event) {
         if let Event::Activate(t) = ev {
@@ -692,23 +735,25 @@ impl<P: Screen> Frame<P> {
             return self.run_request(e, o);
         }
         if let Event::Quit = ev {
-            let o = self.app.quit();
-            return self.run_request(e, o);
+            return self.run_request(e, Some(WindowCommand::Leave));
         }
         if matches!(&ev, Event::Open(_) | Event::Dropped(..)) {
-            if let Some((w, _)) = &self.window {
-                // A minimised window takes no focus.
-                if w.is_minimized() == Some(true) {
-                    w.set_minimized(false);
-                }
-                w.focus_window();
-                if !w.has_focus() {
-                    w.request_user_attention(Some(UserAttentionType::Informational));
-                }
-            }
+            self.come_forward(true);
         }
         let o = self.app.handle_event(ev);
         self.run_request(e, o);
+    }
+    /// `notice`: asks for attention if it does not get the focus.
+    fn come_forward(&self, notice: bool) {
+        let Some((w, _)) = &self.window else { return };
+        // A minimised window takes no focus.
+        if w.is_minimized() == Some(true) {
+            w.set_minimized(false);
+        }
+        w.focus_window();
+        if notice && !w.has_focus() {
+            w.request_user_attention(Some(UserAttentionType::Informational));
+        }
     }
     /// Everything that had arrived is dealt with. When to wake up by itself, if ever.
     fn settle(&mut self, e: &ActiveEventLoop) -> Option<Instant> {
@@ -741,7 +786,7 @@ impl<P: Screen> Frame<P> {
         let Some(ev) = self.native_event(e, ev) else { return };
         match ev {
             WindowEvent::CloseRequested => {
-                let o = self.app.quit();
+                let o = self.app.close();
                 self.run_request(e, o);
             }
             WindowEvent::Focused(true) => {

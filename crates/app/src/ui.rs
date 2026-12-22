@@ -70,6 +70,7 @@ mod compare;
 mod compare_tests;
 /// Find options and results, and the other tools every app shares.
 mod tabs;
+pub mod windows;
 mod tools;
 mod calc_tools;
 mod calc_cells;
@@ -197,7 +198,12 @@ pub enum WindowCommand {
     Merge(mail_merge::Request),
     /// Choose another version of a tab, to compare it or to combine its changes.
     Compare { id: u64, task: document::compare::Task, folder: Option<PathBuf> },
+    /// The user wants to quit: all the windows are asked.
+    Leave,
+    /// Nothing in this window prevents quitting (any more).
     Quit,
+    /// Nor closing it.
+    CloseWindow,
     /// Ask for an activation token for the window that is about to open.
     ActivationToken,
     /// Choose a .p12 certificate to sign the tab; it comes back as `Event::Signatures`.
@@ -480,6 +486,7 @@ enum Action {
     Data(data::DataAction),
     /// The menu bar.
     Menus(menus::Go),
+    Windows(windows::Win),
     /// Tools shared by every app (find options and results…).
     Herr(tools::Hr),
     Shared(shared::Cmd),
@@ -540,9 +547,11 @@ pub struct App {
     fonts: Fonts,
     painter: Painter,
     sender: EventSender,
-    /// The next number for a tab, or for what is asked of another thread. All the windows of the
-    /// program count together.
-    numbers: std::rc::Rc<std::cell::Cell<u64>>,
+    /// What the windows of the program share, and the number of this one.
+    pub program: std::rc::Rc<windows::Program>,
+    pub window: u64,
+    /// Tabs whose changes the user said not to save while leaving, and at which version.
+    given_up: Vec<(u64, Option<u64>)>,
     pub dark: bool,
     areas: Vec<(Rect, Action)>,
     content: Rect,
@@ -772,7 +781,9 @@ impl App {
             fonts: Fonts::default(),
             painter: Painter::default(),
             sender,
-            numbers: std::rc::Rc::new(std::cell::Cell::new(1)),
+            program: Default::default(),
+            window: 1,
+            given_up: vec![],
             dark,
             areas: vec![],
             content: [0.; 4],
@@ -841,10 +852,6 @@ impl App {
             access: Default::default(),
         }
     }
-    /// A number no other tab of the program has, nor will.
-    fn number(&self) -> u64 {
-        self.numbers.replace(self.numbers.get() + 1)
-    }
     fn theme(&self) -> &'static Theme {
         tools::contrast::theme(self.dark)
     }
@@ -861,7 +868,7 @@ impl App {
     }
 
     pub fn open(&mut self, path: PathBuf) {
-        if self.redirect(&path) || self.open_csv(&path) || self.open_picture(&path) {
+        if self.redirect(&path) || !crate::templates::is_template(&path) && self.shown_elsewhere(&path) || self.open_csv(&path) || self.open_picture(&path) {
             return;
         }
         if crate::templates::is_template(&path) {
@@ -877,7 +884,7 @@ impl App {
                 return self.check();
             }
         }
-        let id = self.number();
+        let id = self.program.number();
         let closed = Arc::new(AtomicBool::new(false));
         self.tabs.push(Tab {
             id,
@@ -937,7 +944,7 @@ impl App {
             p.note = Some("Espera a que acabe de guardarse el formulario".into());
             return;
         }
-        let id = self.numbers.replace(self.numbers.get() + 1);
+        let id = self.program.number();
         // Whatever is being converted belongs to the previous version.
         let cancelled = p.conversion.take().map(|c| c.store(true, Relaxed)).is_some();
         (p.cell, self.internal) = (None, None);
@@ -1903,6 +1910,7 @@ impl App {
             Action::Herr(h) => return self.tools_op(h),
             Action::Shared(c) => return self.shared_cmd(c),
             Action::Menus(g) => return self.menus_cmd(g),
+            Action::Windows(w) => return self.windows_cmd(w),
             Action::Picker(o) => return self.picker_op(o),
             Action::Letters(o) => self.letters_op(o),
             Action::Lists(o) => self.lists_op(o),
@@ -1927,6 +1935,7 @@ impl App {
             Action::Theme => {
                 self.dark = !self.dark;
                 crate::save_theme(self.dark);
+                self.program.ask(windows::Ask::Dark(self.dark));
             }
             Action::Sheet(i) => {
                 if !self.señalando() && !self.confirm_cell(0, 0) {
@@ -2704,8 +2713,8 @@ impl App {
                 Key::Char('s' | 'g') if m.shift => Action::SaveAs,
                 Key::Char('s' | 'g') => Action::Save,
                 Key::Char('p') => Action::Print,
-                Key::Char('q') => return self.quit(),
-                Key::Char('w') if self.tabs.is_empty() => return Some(WindowCommand::Quit),
+                Key::Char('q') => return Some(WindowCommand::Leave),
+                Key::Char('w') if self.tabs.is_empty() => return Some(WindowCommand::CloseWindow),
                 Key::Char('w') => Action::CloseCurrent,
                 Key::Char('l') if m.shift && matches!(self.view(), Some(View::Sheet(_))) => Action::Filter,
                 Key::Char('f') => Action::Find,
@@ -2967,8 +2976,13 @@ mod tests {
         /// Another window of the same program: they share the tab numbers and the recovery copies.
         pub fn beside(&self) -> Bench {
             let mut b = Bench::new();
-            b.app.numbers = self.app.numbers.clone();
-            b.app.common.recovery.storage = self.app.common.recovery.storage.clone();
+            let n = self.app.program.number() + 1000;
+            let (tx, rx) = channel();
+            let tx = Mutex::new(tx);
+            b.app = self.app.another(n, Arc::new(move |e| drop(tx.lock().unwrap().send(e))));
+            b.rx = rx;
+            self.app.publish();
+            b.app.publish();
             b
         }
         pub fn open(&mut self, name: &str, data: &[u8]) {
@@ -3113,7 +3127,7 @@ mod tests {
         for _ in 0..4 {
             assert_eq!(b.key(Key::Char('w'), true), None);
         }
-        assert_eq!(b.key(Key::Char('w'), true), Some(WindowCommand::Quit));
+        assert_eq!(b.key(Key::Char('w'), true), Some(WindowCommand::CloseWindow));
     }
     #[test]
     fn links_only_web_and_mail() {

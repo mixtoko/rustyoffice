@@ -134,6 +134,12 @@ pub fn request_token(w: &Window) -> bool {
     use winit::platform::startup_notify::WindowExtStartupNotify;
     w.request_activation_token().is_ok()
 }
+/// Asks for one to bring another window of the program forward. X11 needs none.
+pub fn token_for_another(w: &Window) -> Option<winit::event_loop::AsyncRequestSerial> {
+    use winit::platform::startup_notify::WindowExtStartupNotify;
+    surface(w)?;
+    w.request_activation_token().ok()
+}
 /// The window that opens, or the one that gets the files, will use it to come forward.
 pub fn token_received(t: winit::window::ActivationToken) {
     winit::platform::startup_notify::set_activation_token_env(t);

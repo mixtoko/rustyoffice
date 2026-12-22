@@ -478,7 +478,7 @@ impl App {
         let o = self.save_not_export(id, path);
         // If that save did not happen, the password does not wait for another one.
         self.password.pending.retain(|p| p.0 != id);
-        debug_assert!(o.is_none() || matches!(o, Some(WindowCommand::Quit)));
+        debug_assert!(matches!(o, None | Some(WindowCommand::Quit | WindowCommand::CloseWindow)));
     }
     /// Saves the file again in place, without its password to modify or its recommendation.
     fn remove_restrictions(&mut self) -> Option<WindowCommand> {

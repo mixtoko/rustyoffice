@@ -103,6 +103,16 @@ impl Spelling {
     }
 }
 
+impl Spelling {
+    /// With the dictionaries of another window: each is loaded once, and a word ignored or added
+    /// in one is so in all.
+    pub fn share(&mut self, o: &Spelling) {
+        self.rev = o.rev.clone();
+        self.fields.rev = Some(o.rev.clone());
+        self.autocorrect = o.autocorrect;
+    }
+}
+
 /// `$XDG_CONFIG_HOME/rustyoffice/ortografia`, next to the theme. In tests, none.
 fn settings() -> Option<PathBuf> {
     if cfg!(test) {

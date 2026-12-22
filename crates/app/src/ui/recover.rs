@@ -41,7 +41,7 @@ pub(crate) struct Recovery {
     pub last: Option<Duration>,
 }
 
-fn version(p: &Tab) -> Option<u64> {
+pub(super) fn version(p: &Tab) -> Option<u64> {
     match &p.view {
         View::Word(v) => v.version(),
         View::Sheet(_) => p.editor.as_ref().map(|e| e.version()),
@@ -656,8 +656,9 @@ mod tests {
         crate::window::Screen::finish(&mut other.app, true);
         assert_eq!(copies(&d).len(), 5, "{:?}", copies(&d));
         // The first one closes without saving; whatever it still had goes, and nothing else.
-        a.app.make(Action::DontSave(After::Quit));
-        crate::window::Screen::finish(&mut a.app, false);
+        assert_eq!(a.app.start_closing(), None);
+        assert_eq!(a.app.reply(Action::DontSave(After::Window)), Some(WindowCommand::CloseWindow));
+        crate::window::Screen::close_down(&mut a.app);
         drop(a);
         assert_eq!(copies(&d).len(), 3, "{:?}", copies(&d));
         // Killed: nobody tidies up.
@@ -680,10 +681,10 @@ mod tests {
         let f = d.join("uno.docx");
         a.app.save_to(a.app.tabs[0].id, f.clone());
         assert!(!a.app.unsaved() && b.app.unsaved());
-        crate::window::end([&mut a.app, &mut b.app].into_iter());
+        crate::window::end([&mut a.app, &mut b.app].into_iter(), false);
         let pid = std::process::id();
         assert_eq!(copies(&d), [format!("{pid}-{two}.docx"), format!("{pid}-{two}.info"), format!("sesion-{pid}"), "uno.docx".into()]);
-        crate::window::end([&mut a.app, &mut b.app].into_iter());
+        crate::window::end([&mut a.app, &mut b.app].into_iter(), false);
         assert_eq!(copies(&d), ["uno.docx"]);
         std::fs::remove_dir_all(&d).ok();
     }

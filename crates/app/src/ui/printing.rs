@@ -15,7 +15,7 @@ pub(super) struct Waiting {
 
 /// It concerns every tab.
 fn every(t: After) -> bool {
-    matches!(t, After::Quit | After::CloseAll)
+    matches!(t, After::Quit | After::Window | After::CloseAll)
 }
 /// Something is being done with it that closing would lose.
 fn busy(p: &Tab) -> bool {
@@ -111,7 +111,7 @@ impl App {
         }
         self.imp.waiting = None;
         match w.then {
-            After::Quit => return self.quit(),
+            t @ (After::Quit | After::Window) => return self.leave(t),
             After::CloseAll => return self.close_all(),
             After::Close => {
                 if let Some(i) = self.tabs.iter().position(|p| p.id == tab) {

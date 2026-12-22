@@ -3930,3 +3930,6 @@ El formulario de «{}» se está guardando	The form of “{}” is being saved
 Si se cierra ahora, se pierde lo que has rellenado.	If you close it now, what you filled in is lost.
 Se cerrará cuando acabe de guardarse el formulario	It will close when the form has been saved
 El formulario no se ha guardado	The form has not been saved
+Nueva ventana	New Window
+Cerrar la ventana	Close Window
+No se ha guardado: ese archivo está abierto en otra ventana	Not saved: that file is open in another window
