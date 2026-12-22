@@ -122,15 +122,15 @@ fn whole(min: usize, groups: bool) -> String {
     s
 }
 
-/// `#,##0` as `#,##,##0`, and `0,000000` as `00,00,000`.
-fn lakhs(e: &str) -> String {
+/// The integer part `e` with at least `min` digits, its thousands grouped again (`Some`: whether
+/// as in India): `#,##0` as `#,##,##0`.
+fn widen(e: &str, min: usize, groups: Option<bool>) -> String {
     let digits: Vec<char> = e.chars().filter(|c| *c != ',').collect();
-    let n = digits.len().max(6);
+    let n = digits.len().max(min);
     let mut s = String::new();
     for i in 0..n {
-        let right = n - 1 - i;
         s.push(if i < n - digits.len() { '#' } else { digits[i + digits.len() - n] });
-        if ooxml::regional::separates(right, true) {
+        if groups.is_some_and(|indian| ooxml::regional::separates(n - 1 - i, indian)) {
             s.push(',');
         }
     }
@@ -172,13 +172,16 @@ fn section(n: &Node) -> Option<String> {
                 let d = num("decimal-places").unwrap_or(0).min(30);
                 let m = num("min-decimal-places").unwrap_or(d).min(d);
                 let mut e = whole(num("min-integer-digits").unwrap_or(1).min(30), h.attr("grouping") == Some("true"));
-                if indian && h.attr("grouping") == Some("true") {
-                    e = lakhs(&e);
-                }
                 // Text placed among the digits (`number:embedded-text`).
                 let mut embedded: Vec<(usize, String)> =
                     h.all_items("embedded-text").filter_map(|t| Some((t.num::<usize>("position")?, t.text.clone()))).collect();
                 embedded.sort_by_key(|x| std::cmp::Reverse(x.0));
+                embedded.retain(|x| x.0 <= 30);
+                // The first text has a digit before it: what does not fit goes there, not after it.
+                let groups = (h.attr("grouping") == Some("true")).then_some(indian);
+                if indian || !embedded.is_empty() {
+                    e = widen(&e, embedded.first().map_or(0, |x| x.0 + 1).max(if indian { 6 } else { 0 }), groups);
+                }
                 for (p, t) in embedded {
                     let digits = e.chars().filter(|c| matches!(c, '0' | '#')).count();
                     if p <= digits {
@@ -196,6 +199,11 @@ fn section(n: &Node) -> Option<String> {
                         }
                         let mut l = String::new();
                         literal(&t, &mut l, false, false);
+                        // A separator only counts between digits; where it goes is drawn all the same.
+                        if e[..cut].ends_with(',') {
+                            cut -= 1;
+                            e.remove(cut);
+                        }
                         e.insert_str(cut, &l);
                     }
                 }
@@ -321,7 +329,8 @@ pub enum Class {
 #[derive(Clone, Debug, PartialEq)]
 enum Piece {
     Lit(String),
-    Digits { int_part: usize, groups: bool, dec: usize, min_dec: usize, factor: u32 },
+    /// `places`: all the digits of the integer part, 0 for General.
+    Digits { int_part: usize, places: usize, groups: bool, dec: usize, min_dec: usize, factor: u32 },
     Scientific { int_part: usize, dec: usize, exp: usize },
     Fraction { int_part: Option<usize>, num: usize, den: Result<u32, usize> },
     Currency(String, Option<u32>),
@@ -498,7 +507,7 @@ fn parse_section(s: &str) -> Section {
                     let rep = c[i..].iter().take_while(|k| k.to_ascii_lowercase() == l).count();
                     if l == 'g' && c[i..].iter().collect::<String>().to_ascii_lowercase().starts_with("general") {
                         flush_literal(&mut lit, &mut x.pieces);
-                        x.pieces.push(Piece::Digits { int_part: 1, groups: false, dec: 0, min_dec: 0, factor: 0 });
+                        x.pieces.push(Piece::Digits { int_part: 1, places: 0, groups: false, dec: 0, min_dec: 0, factor: 0 });
                         i += 7;
                         continue;
                     }
@@ -579,7 +588,7 @@ fn block(b: &str) -> Piece {
     let factor = b.len() - b.trim_end_matches(',').len();
     let b = b.trim_end_matches(',');
     let (int_part, dec) = b.split_once('.').unwrap_or((b, ""));
-    Piece::Digits { int_part: zeros(int_part), groups: int_part.contains(','), dec: count(dec), min_dec: zeros(dec), factor: factor as u32 }
+    Piece::Digits { int_part: zeros(int_part), places: count(int_part), groups: int_part.contains(','), dec: count(dec), min_dec: zeros(dec), factor: factor as u32 }
 }
 
 impl Section {
@@ -670,6 +679,25 @@ fn lang(lcid: u32) -> Option<(&'static str, &'static str)> {
     LOCALES.iter().find(|l| l.2 == lcid).map(|l| (l.0, l.1))
 }
 
+/// Digits with text among them (`000\-00`, `##\,##\,##0`) as a single number and the texts, each
+/// with how many digits it has to its right. `None` if there is nothing among the digits.
+fn embedded(p: &[Piece]) -> Option<(Piece, Vec<(usize, &str)>, usize)> {
+    let mut texts: Vec<(usize, &str)> = vec![];
+    let Some(&Piece::Digits { mut int_part, mut places, mut groups, mut dec, mut min_dec, mut factor }) = p.first() else { return None };
+    let mut used = 1;
+    while let (true, [Piece::Lit(t), Piece::Digits { int_part: i, places: n, groups: g, dec: d, min_dec: m, factor: f }, ..]) = (places > 0 && dec == 0 && factor == 0, &p[used..]) {
+        if *n == 0 {
+            break;
+        }
+        texts.iter_mut().for_each(|x| x.0 += n);
+        texts.push((*n, t));
+        (int_part, places, groups) = (int_part + i, places + n, groups || *g);
+        (dec, min_dec, factor) = (*d, *m, *f);
+        used += 2;
+    }
+    (!texts.is_empty()).then_some((Piece::Digits { int_part, places, groups, dec, min_dec, factor }, texts, used))
+}
+
 fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)]) {
     let class = s.class();
     let tag = match class {
@@ -710,14 +738,26 @@ fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)
         }
     };
     let mut number_done = false;
-    for p in &s.pieces {
+    let mut skip = 0;
+    for (k, p) in s.pieces.iter().enumerate() {
+        if k < skip {
+            continue;
+        }
+        let joined = if number_done { None } else { embedded(&s.pieces[k..]) };
+        let (p, among) = match &joined {
+            Some((d, t, n)) => {
+                skip = k + n;
+                (d, &t[..])
+            }
+            None => (p, &[][..]),
+        };
         match p {
             Piece::Lit(l) => text.push_str(l),
             Piece::Fill(c) => {
                 close(o, &mut text);
                 o.push_str(&format!("<number:fill-character>{}</number:fill-character>", escape(&c.to_string())));
             }
-            Piece::Digits { int_part, groups, dec, min_dec, factor } if !number_done && !matches!(class, Class::Date | Class::Hour | Class::Text) => {
+            Piece::Digits { int_part, groups, dec, min_dec, factor, .. } if !number_done && !matches!(class, Class::Date | Class::Hour | Class::Text) => {
                 close(o, &mut text);
                 o.push_str(&format!("<number:number number:decimal-places=\"{dec}\" number:min-decimal-places=\"{min_dec}\" number:min-integer-digits=\"{int_part}\""));
                 if *groups {
@@ -726,7 +766,15 @@ fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)
                 if *factor > 0 {
                     o.push_str(&format!(" number:display-factor=\"{}\"", 1000u64.pow((*factor).min(3))));
                 }
-                o.push_str("/>");
+                if among.is_empty() {
+                    o.push_str("/>");
+                } else {
+                    o.push('>');
+                    for (n, t) in among {
+                        o.push_str(&format!("<number:embedded-text number:position=\"{n}\">{}</number:embedded-text>", escape(t)));
+                    }
+                    o.push_str("</number:number>");
+                }
                 number_done = true;
             }
             Piece::Scientific { int_part, dec, exp } if !number_done => {
@@ -860,7 +908,23 @@ mod tests {
             // From there on it does not change any more.
             assert_eq!(to_excel("N", &styles(&to_odf("N", &v).unwrap())).unwrap().replace('"', ""), v);
         }
-        assert_eq!((lakhs("0,000,000"), lakhs("#,##0"), lakhs("00,000,000")), ("00,00,000".into(), "#,##,##0".into(), "0,00,00,000".into()));
+        let w = |e: &str| widen(e, 6, Some(true));
+        assert_eq!((w("0,000,000"), w("#,##0"), w("00,000,000")), ("00,00,000".into(), "#,##,##0".into(), "0,00,00,000".into()));
+    }
+    /// Text among the digits: telephone numbers, and the lakhs Excel only has through conditions.
+    #[test]
+    fn text_among_the_digits_and_back() {
+        for c in ["[>=10000000]##\\,##\\,##\\,##0;[>=100000]##\\,##\\,##0;##,##0", "000\\-00\\-0000", "(000) 000-0000", "#\\.##0.00", "00\" h \"00", "0\"x\"0,000", "[$-4009]#\" lakh \"00,000.0"] {
+            let v = to_excel("N", &styles(&to_odf("N", c).unwrap())).unwrap();
+            for n in [123456789., 1234567.5, -42., 0.] {
+                assert_eq!(ooxml::format::format_value(n, &v, false), ooxml::format::format_value(n, c, false), "{c} → {v}");
+            }
+            assert_eq!(to_odf("N", &v), to_odf("N", c), "{c} → {v}");
+        }
+        // Positions out of measure are left out, and General joins nothing.
+        let n = |p: &str| ida(&format!("<number:number-style style:name='N'><number:number number:decimal-places='0' number:min-integer-digits='1'><number:embedded-text number:position='{p}'>-</number:embedded-text></number:number></number:number-style>"));
+        assert_eq!((n("4000000000"), n("2").replace('"', "")), ("0".into(), "#-#0".into()));
+        assert!(!to_odf("N", "General\" - \"0").unwrap().contains("embedded"));
     }
     #[test]
     fn excel_to_odf_and_back() {

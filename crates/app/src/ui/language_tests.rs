@@ -78,16 +78,16 @@ fn function_help_in_the_interface_language() {
     ] {
         set_global(l);
         let mut b = Bench::new();
-        b.open("a.csv", "1;2\n".as_bytes());
+        b.action(Action::New);
         for c in "=ROUND(".chars() {
-            b.app.text(&c.to_string());
+            b.app.key(Key::Char(c.to_ascii_lowercase()), Mods::default(), Some(&c.to_string()));
         }
         take_drawn();
         b.paint();
         let d = take_drawn();
         assert!(d.iter().any(|x| x.starts_with(help)), "{l:?} tooltip: {d:?}");
         for c in "1;2)".chars() {
-            b.app.text(&c.to_string());
+            b.app.key(Key::Char(c.to_ascii_lowercase()), Mods::default(), Some(&c.to_string()));
         }
         b.app.open_function_wizard();
         b.paint();
