@@ -861,6 +861,8 @@ impl App {
     fn dialog_rows(&mut self, o: &mut Vec<Command>, d: &mut Dialog, rows: Vec<Vec<Control>>, x0: f32, mut yy: f32, frame: [f32; 2], t: &Theme) -> f32 {
         for row in rows {
             let hf = Self::row_height(&row);
+            // A note beside a field goes at the height of its text.
+            let down = if row.iter().any(|c| Self::control_height(c) == HEIGHT) { HEIGHT / 2. - 10. } else { 0. };
             let mut xx = x0;
             let n = row.len();
             for (i, c) in row.into_iter().enumerate() {
@@ -869,7 +871,8 @@ impl App {
                     Control::Column(a, _) if i + 1 < n => [frame[0], (xx + a + 8. - frame[0]).min(frame[1])],
                     _ => frame,
                 };
-                xx += self.control(o, d, c, xx, yy, frame, t);
+                let y = if matches!(c, Control::Muted(_)) { yy + down } else { yy };
+                xx += self.control(o, d, c, xx, y, frame, t);
             }
             yy += hf;
         }
