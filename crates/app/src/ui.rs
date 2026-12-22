@@ -926,6 +926,7 @@ impl App {
         let p = self.tabs.remove(i);
         self.password_closed(&p);
         crate::pdf_open::forget(&p.path);
+        crate::kept::forget(&p.path);
         self.forget_copy(p.id);
         p.closed.store(true, Relaxed);
         if let Some(c) = &p.conversion {
@@ -1504,7 +1505,7 @@ impl App {
         let word = match self.view() {
             Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.current_page() + 1, v.pages.len()) } + &count),
             Some(View::Slides(v)) if v.in_master() => v.master_status(),
-            Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) }),
+            Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) } + &v.place_status()),
             _ => None,
         };
         if let Some(s) = word {

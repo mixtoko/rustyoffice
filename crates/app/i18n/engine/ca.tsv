@@ -277,7 +277,6 @@ El archivo no es una presentación de PowerPoint.	El fitxer no és una presentac
 alguna diapositiva está dañada y sale vacía	alguna diapositiva està malmesa i ix buida
 las tramas de relleno se ven como color liso	els farciments de trama es veuen com a color pla
 hay demasiadas formas	hi ha massa formes
-los grupos girados salen sin girar	els grups girats ixen sense girar
 la tinta dibujada a mano no se convierte	la tinta dibuixada a mà no es converteix
 alguna imagen enlazada o dañada no se convierte	alguna imatge enllaçada o malmesa no es converteix
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	els vídeos i sons enllaçats fora del fitxer es queden en la seua imatge fixa
@@ -923,3 +922,8 @@ La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	La taula té
 el número va de 0 a 9999	el número va de 0 a 9999
 Número total de diapositivas	Nombre total de diapositives
 eso no es un archivo	això no és un fitxer
+las formas de un grupo no se animan por separado	les formes d'un grup no s'animen per separat
+la forma tiene texto: quítalo antes de dividirla	la forma té text: traieu-lo abans de dividir-la
+no hay nada que dividir: elige una línea o una forma con varios lados	no hi ha res per dividir: trieu una línia o una forma amb diversos costats
+elige dos líneas abiertas o más	trieu dues línies obertes o més
+elige otro objeto	trieu un altre objecte

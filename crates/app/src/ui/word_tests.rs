@@ -177,8 +177,8 @@ fn exports_to_pdf() {
     b.typed("Hola");
     b.app.make(Action::New);
     b.paint();
-    // An empty sheet does not produce a blank PDF.
-    for (i, ok) in [(0, true), (1, false)] {
+    // An empty workbook is one blank page, as in LibreOffice.
+    for i in 0..2 {
         b.app.current = i;
         let id = b.app.tabs[i].id;
         assert!(matches!(b.app.choose_pdf(), Some(WindowCommand::SaveAs { pdf: true, .. })));
@@ -189,7 +189,7 @@ fn exports_to_pdf() {
             assert!(t.elapsed().as_secs() < 20);
             b.wait_event();
         }
-        assert_eq!(std::fs::read(&path).is_ok_and(|x| x.starts_with(b"%PDF-")), ok, "{:?}", b.app.tabs[i].note);
+        assert!(std::fs::read(&path).is_ok_and(|x| x.starts_with(b"%PDF-")), "{:?}", b.app.tabs[i].note);
     }
     assert!(b.app.tabs[0].is_modified(), "exportar no es guardar");
     std::fs::remove_dir_all(&dir).unwrap();

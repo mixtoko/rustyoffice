@@ -1,4 +1,6 @@
 //! Excel tables and the named database ranges of OpenDocument: the `table` part made from one.
+use std::cell::OnceCell;
+use std::collections::HashMap;
 
 /// What Excel takes as the name of a table, and does not look like a cell.
 pub(super) fn valid_name(n: &str) -> bool {
@@ -42,29 +44,48 @@ pub(super) fn part(name: &str, (f0, c0, f1, c1): (u32, u32, u32, u32), header: b
         if x.is_empty() { o.push_str("/>") } else { o.push_str(&format!(">{x}</autoFilter>")) }
     }
     // Unique names, as Excel wants them.
-    let mut taken: Vec<String> = vec![];
+    let mut taken = crate::names::Names::default();
     o.push_str(&format!("<tableColumns count=\"{}\">", c1 - c0 + 1));
     for k in 0..=(c1 - c0) {
         let base = names.get(k as usize).map(|s| s.trim().replace(['\n', '\r'], " ")).filter(|s| !s.is_empty()).unwrap_or_else(|| format!("Column{}", k + 1));
-        let mut x = base.clone();
-        let mut i = 2;
-        while taken.iter().any(|t| t.eq_ignore_ascii_case(&x)) {
-            x = format!("{base}{i}");
-            i += 1;
-        }
+        let x = taken.free(base.clone(), |i| format!("{base}{i}"));
         o.push_str(&format!("<tableColumn id=\"{}\" name=\"{}\"/>", k + 1, escaped(&x)));
-        taken.push(x);
     }
     o.push_str("</tableColumns><tableStyleInfo showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\"/></table>");
     o
 }
 
-/// Text of the cells of row `f`, from `c0` to `c1`, in a `sheetData` already written; `shared`
-/// gives the text of a shared string.
-pub(super) fn row_texts(data: &str, f: u32, c0: u32, c1: u32, shared: &dyn Fn(u32) -> Option<String>) -> Vec<String> {
+/// The shared strings by their number; looked up the other way round only if some table needs it.
+pub(super) fn by_number<S>(strings: &HashMap<String, u32, S>) -> impl Fn(u32) -> Option<String> + '_ {
+    let list = OnceCell::new();
+    move |i| {
+        let v: &Vec<&str> = list.get_or_init(|| {
+            let mut v = vec![""; strings.len()];
+            for (s, k) in strings {
+                if let Some(x) = v.get_mut(*k as usize) {
+                    *x = s;
+                }
+            }
+            v
+        });
+        v.get(i as usize).filter(|s| !s.starts_with('\0')).map(|s| s.to_string())
+    }
+}
+
+/// Where each row of a `sheetData` already written starts, to look for many of them.
+pub(super) fn row_starts(data: &str) -> HashMap<u32, usize> {
+    data.match_indices("<row r=\"").filter_map(|(i, k)| Some((data[i + k.len()..].split('"').next()?.parse::<u32>().ok()?.checked_sub(1)?, i))).collect()
+}
+/// Where row `f` starts.
+pub(super) fn row_start(data: &str, f: u32) -> Option<usize> {
+    data.find(&format!("<row r=\"{}\"", f + 1))
+}
+
+/// Text of the cells from `c0` to `c1` of the row that starts at `at` in a `sheetData` already
+/// written; `shared` gives the text of a shared string.
+pub(super) fn row_texts(data: &str, at: Option<usize>, c0: u32, c1: u32, shared: &dyn Fn(u32) -> Option<String>) -> Vec<String> {
     let mut v = vec![String::new(); (c1 - c0 + 1) as usize];
-    let key = format!("<row r=\"{}\"", f + 1);
-    let Some(a) = data.find(&key) else { return v };
+    let Some(a) = at else { return v };
     let row = &data[a..];
     let row = &row[..row.find("</row>").unwrap_or(row.len())];
     for c in row.split("<c r=\"").skip(1) {
@@ -92,6 +113,7 @@ mod tests {
         assert!(p.contains("ref=\"A1:B5\"") && p.contains("totalsRowCount=\"1\"") && p.contains("<autoFilter ref=\"A1:B4\"/>"), "{p}");
         assert!(p.contains("name=\"Mes\"") && p.contains("name=\"mes2\""), "{p}");
         let d = "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"str\"><v>a &amp; b</v></c></row><row r=\"2\">";
-        assert_eq!(row_texts(d, 0, 0, 2, &|i| (i == 0).then(|| "Mes".into())), ["Mes", "a & b", ""]);
+        assert_eq!(row_texts(d, row_start(d, 0), 0, 2, &|i| (i == 0).then(|| "Mes".into())), ["Mes", "a & b", ""]);
+        assert_eq!(row_starts(d).get(&1).copied(), row_start(d, 1));
     }
 }

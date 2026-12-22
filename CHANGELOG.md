@@ -39,12 +39,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   dragging, Area and Line dialogs, pictures as fill, and shape names and descriptions (also in RustyImpress).
 - Export as Image: PNG, JPG or SVG at any resolution, with a transparent background, one page or all; layers can be
   renamed, deleted, drawn on and left out of print; moved connector bends are kept in ODG.
+- Groups are edited from inside (F3 or a double click), nested ones too, also in RustyImpress; turned and flipped
+  groups keep their place in ODG and ODP.
+- In front of or behind a chosen object, lines split and connected, position and size in the status bar, grid spacing,
+  centimetres or inches, and dash-dot and long dashes drawn as they are.
 
 ### Performance
 - The program is 11 % smaller (33.0 to 29.3 MB) and its windows take 1 to 2 MB less memory, with the same
   startup and speed: one JPEG decoder instead of three, the interface built for size in its own package
   (`crates/rustyoffice` links it; build the binary with `cargo build -p rustyoffice`), and identical
   functions folded.
+- Long sheets take a fraction of the memory to export or print (600,000 rows: 128 MB instead of 590): pages are drawn while the file is written.
+- Large documents answer sooner: running totals, `COUNTIFS`, `SUMIFS` and `COUNTIF` with `<` or `>` over whole columns, conditional formats that
+  count, typing at the end of a long text document, and the first change and every save of an ODF file.
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
 
 ### Fixed
@@ -54,6 +61,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The packages bring the licences of the libraries inside the program (`THIRD-PARTY-LICENSES.txt`, written by `tools/third_party.py`).
 - Sheets of more than 3,000 pages are exported and printed whole, up to 20,000 pages, and `--pdf` now says when some are left out.
 - Closer to LibreOffice when opening and saving: date formats and today's date in templates, page breaks before tables, endnotes on their own page, hidden slides left out of the PDF, old presentation backgrounds, empty files, printed sheet columns, and grouped shapes from DOC files; `tools/fidelity.py --import` measures PDF import.
+- Damaged files that hung the program, closed it or took hundreds of MB: thousands of sheets, table columns or slides with the same name or content, a signature that declares a huge size, table ranges written backwards. Also turned text above 325 pt in RustyCalc.
+- Closer to LibreOffice still: placeholders are not printed, running headings, chart axes and titles, clauses numbered with their headings, room around tables, headers and repeated titles of printed sheets, and RTF lists; `tools/fidelity_samples` adds contracts, theses, leaflets, budgets and other everyday documents.
 
 ## [0.3.0-alpha] - 2026-12-22
 

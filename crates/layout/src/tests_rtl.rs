@@ -106,7 +106,7 @@ fn latin_paragraphs_do_not_change() {
 fn rtl_tables_start_on_the_right() {
     let cell = |t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(para(t, true))], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, turn: 0, width: None };
     let row = Row { cells: vec![cell("א"), cell("ב")], rtl: true, ..Default::default() };
-    let mut t = match document::Block::Table(Table { grid: vec![100., 100.], rows: vec![row], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false }) {
+    let mut t = match document::Block::Table(Table { grid: vec![100., 100.], rows: vec![row], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] }) {
         Block::Table(t) => t,
         _ => unreachable!(),
     };

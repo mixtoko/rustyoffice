@@ -1,7 +1,7 @@
 //! References that a formula builds: `A1:INDEX(…)`, crossings, unions, the branch that IF or
 //! CHOOSE takes and the R1C1 notation. And the tables that lookups walk, of cells or computed.
 use super::*;
-use std::rc::Rc;
+use std::sync::Arc;
 
 type Place<'a> = Result<(&'a Sheet, Range), u8>;
 
@@ -129,12 +129,12 @@ impl<'a> Ctx<'a> {
         if let [Error(e)] = m.v[..] { Err(e) } else { Ok(m) }
     }
     /// Row (or column) `i` of a table, as a list.
-    pub(super) fn table_line(&self, t: &Table<'a>, vertical: bool, i: u32) -> Result<Rc<cache::List>, u8> {
+    pub(super) fn table_line(&self, t: &Table<'a>, vertical: bool, i: u32) -> Result<Arc<cache::List>, u8> {
         match t {
             Table::Cells(h, g) => self.cached_list(h, if vertical { Range { c0: g.c0 + i, c1: g.c0 + i, ..*g } } else { Range { f0: g.f0 + i, f1: g.f0 + i, ..*g } }),
             Table::Array(m) => {
                 let i = i as usize;
-                Ok(Rc::new(cache::List::new(if vertical { (0..m.f).map(|f| m.v[f * m.c + i].clone()).collect() } else { m.v[i * m.c..(i + 1) * m.c].to_vec() })))
+                Ok(Arc::new(cache::List::new(if vertical { (0..m.f).map(|f| m.v[f * m.c + i].clone()).collect() } else { m.v[i * m.c..(i + 1) * m.c].to_vec() })))
             }
         }
     }

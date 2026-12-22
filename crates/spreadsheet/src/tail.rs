@@ -13,7 +13,10 @@ impl Editor {
         self.dump(l)?;
         let part = self.parts[i].clone();
         let x = crate::chunks::text(&self.package.part(&part).map_err(err)?).map_err(err)?;
-        let (n, r) = dump::around(&x, |a, pre| Ok(f(a, pre)), |f, _| Ok(f.to_string())).map_err(err)?;
+        let (n, r) = dump::around(&x, |a, pre| Ok(f(a, pre)), |f, _, o| {
+            o.push_str(f);
+            Ok(())
+        }).map_err(err)?;
         let r = r?;
         self.package.set(&part, n.into_bytes());
         Ok(r)

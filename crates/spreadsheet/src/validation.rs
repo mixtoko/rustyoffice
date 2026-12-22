@@ -355,7 +355,10 @@ impl Editor {
                     insert(&mut a.root, b, ORDER);
                     Ok(Some(node))
                 },
-                |f, _| Ok(f.to_string()),
+                |f, _, o| {
+                    o.push_str(f);
+                    Ok(())
+                },
             )
             .map_err(err)?;
             s.package.set(&part, n.into_bytes());

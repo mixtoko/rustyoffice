@@ -231,6 +231,8 @@ const COMMON: &[Entry] = &[
     Entry(Slides, "Ctrl+D", ELSEWHERE, "Duplicar"),
     Entry(Slides, "F4", ELSEWHERE, "Posición y tamaño"),
     Entry(Slides, "F8", ELSEWHERE, "Editar puntos"),
+    Entry(Slides, "F3", ELSEWHERE, "Entrar en el grupo"),
+    Entry(Slides, "Ctrl+F3", ELSEWHERE, "Salir del grupo"),
     Entry(Slides, "Ctrl+Mayús+RePág", ELSEWHERE, "Adelante un puesto"),
     Entry(Slides, "Ctrl+Mayús+AvPág", ELSEWHERE, "Atrás un puesto"),
     Entry(Slides, "Ctrl+Alt+C", ELSEWHERE, "Comentario"),

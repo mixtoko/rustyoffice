@@ -58,7 +58,7 @@ impl Xf {
         Xf { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs(), rot: 0., fh: b.0 < a.0, fv: b.1 < a.1 }
     }
     /// Axis-aligned box around the rotated shape.
-    fn bounding_box(&self) -> [f32; 4] {
+    pub(super) fn bounding_box(&self) -> [f32; 4] {
         let c = [(self.x, self.y), (self.x + self.w, self.y), (self.x + self.w, self.y + self.h), (self.x, self.y + self.h)].map(|p| self.rotated(p));
         let (x0, y0) = c.iter().fold((f32::MAX, f32::MAX), |m, p| (m.0.min(p.0), m.1.min(p.1)));
         let (x1, y1) = c.iter().fold((f32::MIN, f32::MIN), |m, p| (m.0.max(p.0), m.1.max(p.1)));
@@ -176,8 +176,9 @@ fn nearest_site(g: &Xf, p: (f32, f32)) -> u8 {
 /// Moves the glued ends of every connector of a slide to their shapes, choosing on each
 /// shape the site that faces the other end. A shape that is gone ungLues that end.
 pub(crate) fn reconnect(a: &mut Tree) {
-    let Some(t) = tree_of(&a.root) else { return };
-    let bboxes = boxes_by_cnv(t);
+    let Some(t) = scoped(a) else { return };
+    // Those out of the group being edited are still there.
+    let bboxes = boxes_by_cnv(tree_of(&a.root).unwrap_or(t));
     let glue: HashMap<u32, Vec<(f32, f32)>> = t.elems().filter_map(|e| Some((cnv(e)?, glue::glue_of(e)))).filter(|g| !g.1.is_empty()).collect();
     let mut changes = vec![];
     for c in t.elems().filter(|e| e.is("cxnSp")) {
@@ -226,7 +227,7 @@ pub(crate) fn reconnect(a: &mut Tree) {
     let pa = prefix(&mut a.root, A, "a");
     let pp = a.root.prefix().to_string();
     for (id, (g, prst), positions) in changes {
-        let Some(mut f) = tree_of(&a.root).and_then(|t| t.elems().find(|e| e.id == id)).cloned() else { continue };
+        let Some(mut f) = scoped(a).and_then(|t| t.elems().find(|e| e.id == id)).cloned() else { continue };
         if connector::preset_of(&f).is_some_and(|p| p != prst && !matches!(p.as_str(), "line" | "straightConnector1")) {
             connector::set_preset(&mut f, &prst);
         }
@@ -246,7 +247,7 @@ pub(crate) fn reconnect(a: &mut Tree) {
             }
         }
         glue::set_joins(a, &mut f, positions.map(|p| p.map_or(0, |p| p.1 / 4)), &pp);
-        if let Some(d) = tree_mut(&mut a.root).and_then(|t| t.elems_mut().find(|e| e.id == id)) {
+        if let Some(d) = scoped_mut(a).and_then(|t| t.elems_mut().find(|e| e.id == id)) {
             *d = f;
         }
     }
@@ -274,6 +275,46 @@ fn valid(p: (f32, f32)) -> bool {
     p.0.is_finite() && p.1.is_finite() && p.0.abs() < 1e6 && p.1.abs() < 1e6
 }
 
+/// The shapes of a group, with the place where the group shows them.
+pub(super) fn carry_out(x: &mut Tree, group: Elem, pa: &str) -> Vec<Elem> {
+    let g = xf_of(&group).unwrap_or_default();
+    let xf = xfrm_of(&group);
+    let (co, ce) = (xf.and_then(|x| x.child("chOff")), xf.and_then(|x| x.child("chExt")));
+    let (chx, chy, chw, chh) = (num(co, "x") / EMU, num(co, "y") / EMU, num(ce, "cx") / EMU, num(ce, "cy") / EMU);
+    let sx = if chw > 0. { g.w / chw } else { 1. };
+    let sy = if chh > 0. { g.h / chh } else { 1. };
+    let center = g.center();
+    let mut loose = vec![];
+    for h in group.children {
+        let Child::E(mut f) = h else { continue };
+        if !matches!(f.local(), "sp" | "cxnSp" | "pic" | "grpSp" | "graphicFrame" | "AlternateContent") {
+            continue;
+        }
+        for s in sites_mut(&mut f) {
+            let Some(c) = xf_of(s) else { continue };
+            let (cx, cy) = c.center();
+            let mut p = ((cx - chx) * sx + g.x, (cy - chy) * sy + g.y);
+            let (mut fh, mut fv, mut rot) = (c.fh, c.fv, c.rot);
+            if g.fh {
+                p.0 = 2. * center.0 - p.0;
+                fh = !fh;
+                rot = 360. - rot;
+            }
+            if g.fv {
+                p.1 = 2. * center.1 - p.1;
+                fv = !fv;
+                rot = 360. - rot;
+            }
+            let p = rotate_point(p, center, g.rot);
+            let (w, h) = (c.w * sx, c.h * sy);
+            let n = Xf { x: p.0 - w / 2., y: p.1 - h / 2., w, h, rot: (rot + g.rot).rem_euclid(360.), fh, fv };
+            set_xf(x, s, n, pa);
+        }
+        loose.push(f);
+    }
+    loose
+}
+
 impl Editor {
     /// A new drawing: one blank A4 landscape page.
     pub fn blank_drawing() -> Editor {
@@ -291,7 +332,7 @@ impl Editor {
             let mut f = x.0.from_text(&s);
             layers::assign(&mut x.0, &mut f, &pp, active.as_deref());
             let id = f.id;
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
             t.children.insert(k, Child::E(f));
             after(&mut x.0);
@@ -301,7 +342,7 @@ impl Editor {
     /// `cNvPr id` of each shape of a slide by its tree element.
     fn cnv_of(&mut self, i: usize, ids: &[u32]) -> R<Vec<Option<u32>>> {
         let x = self.xml(i)?;
-        let t = tree_of(&x.0.root).ok_or("diapositiva sin formas")?;
+        let t = scoped(&x.0).ok_or("diapositiva sin formas")?;
         Ok(ids.iter().map(|id| t.elems().find(|e| e.id == *id).and_then(cnv)).collect())
     }
     /// A line from `a` to `b` in slide points. `arrowheads`: arrowhead at the start and at the end
@@ -528,7 +569,7 @@ impl Editor {
             let pp = x.0.root.prefix().to_string();
             let pa = prefix(&mut x.0.root, A, "a");
             let n = next_cnv(&x.0.root);
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let ids: Vec<u32> = shapes.iter().map(|f| f.0).collect();
             if t.elems().filter(|f| ids.contains(&f.id)).any(|f| placeholder_of(f).is_some()) {
                 return Err("los marcadores de posición no se pueden agrupar".into());
@@ -571,7 +612,7 @@ impl Editor {
             let mut group = x.0.from_text(&s);
             group.children.extend(children.into_iter().map(Child::E));
             let id = group.id;
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             t.children.insert(position.min(t.children.len()), Child::E(group));
             crate::animation::prune(&mut x.0.root, &removed);
             Ok(id)
@@ -582,46 +623,12 @@ impl Editor {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.id == id && f.is("grpSp"))).ok_or("no es un grupo")?;
             let Child::E(group) = t.children.remove(k) else { return Err("no es un grupo".into()) };
-            let g = xf_of(&group).unwrap_or_default();
-            let xf = xfrm_of(&group);
-            let (co, ce) = (xf.and_then(|x| x.child("chOff")), xf.and_then(|x| x.child("chExt")));
-            let (chx, chy, chw, chh) = (num(co, "x") / EMU, num(co, "y") / EMU, num(ce, "cx") / EMU, num(ce, "cy") / EMU);
-            let sx = if chw > 0. { g.w / chw } else { 1. };
-            let sy = if chh > 0. { g.h / chh } else { 1. };
-            let center = g.center();
-            let mut loose = vec![];
-            for h in group.children {
-                let Child::E(mut f) = h else { continue };
-                if !matches!(f.local(), "sp" | "cxnSp" | "pic" | "grpSp" | "graphicFrame" | "AlternateContent") {
-                    continue;
-                }
-                for s in sites_mut(&mut f) {
-                    let Some(c) = xf_of(s) else { continue };
-                    let (cx, cy) = c.center();
-                    let mut p = ((cx - chx) * sx + g.x, (cy - chy) * sy + g.y);
-                    let (mut fh, mut fv, mut rot) = (c.fh, c.fv, c.rot);
-                    if g.fh {
-                        p.0 = 2. * center.0 - p.0;
-                        fh = !fh;
-                        rot = 360. - rot;
-                    }
-                    if g.fv {
-                        p.1 = 2. * center.1 - p.1;
-                        fv = !fv;
-                        rot = 360. - rot;
-                    }
-                    let p = rotate_point(p, center, g.rot);
-                    let (w, h) = (c.w * sx, c.h * sy);
-                    let n = Xf { x: p.0 - w / 2., y: p.1 - h / 2., w, h, rot: (rot + g.rot).rem_euclid(360.), fh, fv };
-                    set_xf(&mut x.0, s, n, &pa);
-                }
-                loose.push(f);
-            }
+            let loose = carry_out(&mut x.0, group, &pa);
             let ids: Vec<u32> = loose.iter().map(|f| f.id).collect();
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let k = k.min(t.children.len());
             t.children.splice(k..k, loose.into_iter().map(Child::E));
             reconnect(&mut x.0);
@@ -631,13 +638,13 @@ impl Editor {
     /// Place of a shape as written (for lines: their ends come from its flips).
     pub fn site_of(&mut self, i: usize, id: u32) -> Option<([f32; 4], f32, bool, bool)> {
         let x = self.xml(i).ok()?;
-        let g = xf_of(tree_of(&x.0.root)?.elems().find(|e| e.id == id)?)?;
+        let g = xf_of(scoped(&x.0)?.elems().find(|e| e.id == id)?)?;
         Some(([g.x, g.y, g.w, g.h], g.rot, g.fh, g.fv))
     }
     /// What each end of a connector is glued to: the shape's element and the site.
     pub fn joins(&mut self, i: usize, id: u32) -> [Option<Union>; 2] {
         let Ok(x) = self.xml(i) else { return [None, None] };
-        let Some(t) = tree_of(&x.0.root) else { return [None, None] };
+        let Some(t) = scoped(&x.0) else { return [None, None] };
         let Some(c) = t.elems().find(|e| e.id == id) else { return [None, None] };
         joins_of(c).map(|u| {
             let (cid, position) = u?;

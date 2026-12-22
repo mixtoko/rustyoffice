@@ -116,7 +116,11 @@ impl Slide<'_, '_> {
                             }).flatten(),
                         };
                         if let Some(t) = t {
-                            o.cmds.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: t.thickness, color: t.color, dash: t.dash });
+                            o.cmds.push(match t.dash {
+                                // A plain line only has even dashes.
+                                render::Dash::Pattern(_) => Command::Figure(Box::new(render::Figure { contours: vec![(vec![a, b], false)], fill: None, stroke: Some(t) })),
+                                _ => Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: t.thickness, color: t.color, dash: t.dash },
+                            });
                         }
                     }
                 }

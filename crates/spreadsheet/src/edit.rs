@@ -299,7 +299,8 @@ impl Editor {
                 *self.k[i].cells.entry((f.pos.1, f.pos.2)).or_default() |= CONTENT | STYLE;
             }
             let h = Arc::make_mut(&mut l.sheets[i]);
-            let were: Vec<Pos> = v.iter().filter(|f| f.formula.is_some() || h.snapshot(f.pos).formula.is_some()).map(|f| f.pos).collect();
+            // Most only had another result: who reads what is still the same.
+            let were: Vec<Pos> = v.iter().filter(|f| f.formula.as_ref() != h.formula_at(f.pos.1, f.pos.2)).map(|f| f.pos).collect();
             for f in &v {
                 if f.no_value { h.no_value.insert((f.pos.1, f.pos.2)) } else { h.no_value.remove(&(f.pos.1, f.pos.2)) };
             }
@@ -309,11 +310,12 @@ impl Editor {
                     h.arrays.set(p, f.array.as_deref().copied());
                 }
             }
+            let cells: Vec<(u32, u32)> = v.iter().map(|f| (f.pos.1, f.pos.2)).collect();
             h.set_many(v.into_iter().map(|f| (f.pos.1, f.pos.2, f.cell, f.formula)).collect());
             if let Some(g) = &mut self.graph {
                 were.iter().for_each(|p| g.change(l, *p));
             }
-            Arc::make_mut(&mut l.sheets[i]).forget();
+            Arc::make_mut(&mut l.sheets[i]).forget(&cells);
         }
         self.compute = true;
     }
@@ -406,8 +408,9 @@ impl Editor {
                 new_items.push((f, c, cell, formula));
             }
             sets.into_iter().for_each(|(p, a)| h.arrays.set(p, a));
+            let cells: Vec<(u32, u32)> = new_items.iter().map(|x| (x.0, x.1)).collect();
             h.set_many(new_items);
-            h.forget();
+            h.forget(&cells);
         }
         if let Some(g) = &mut self.graph {
             let views: std::collections::HashSet<Pos> = formulas.iter().copied().collect();
@@ -447,6 +450,10 @@ impl Editor {
         let already: std::collections::HashSet<Pos> = photos.iter().map(|f| f.pos).collect();
         let (new, more) = complete_with(l, what, self.graph.as_ref());
         self.mark_arrays(l, &new);
+        let mut moved: BTreeMap<usize, Vec<(u32, u32)>> = BTreeMap::new();
+        for p in new.iter().map(|f| &f.pos).chain(what).chain(&more) {
+            moved.entry(p.0).or_default().push((p.1, p.2));
+        }
         for f in new {
             *self.k[f.pos.0].cells.entry((f.pos.1, f.pos.2)).or_default() |= VALUE;
             if !already.contains(&f.pos) {
@@ -457,8 +464,10 @@ impl Editor {
         for p in what.iter().chain(&more).filter(|p| l.sheets[p.0].no_value.contains(&(p.1, p.2))) {
             *self.k[p.0].cells.entry((p.1, p.2)).or_default() |= VALUE;
         }
-        for i in what.iter().chain(&more).map(|p| p.0).collect::<std::collections::BTreeSet<_>>() {
-            Arc::make_mut(&mut l.sheets[i]).forget();
+        for (i, cells) in moved {
+            if !l.sheets[i].conditional.is_empty() {
+                Arc::make_mut(&mut l.sheets[i]).forget(&cells);
+            }
         }
         self.compute = true;
     }
@@ -1208,9 +1217,7 @@ impl Editor {
                     self.k[i].dynamic = crate::metadata::dynamic_index(&mut self.package, &self.workbook_part).map_err(err)?;
                 }
             }
-            let b = self.package.part(&self.parts[i]).map_err(err)?;
-            let s = crate::chunks::text(&b).map_err(err)?;
-            drop(b);
+            let s = crate::chunks::into_text(self.package.part(&self.parts[i]).map_err(err)?).map_err(err)?;
             let n = dump::sheet(&s, l, &l.sheets[i], &self.k[i]).map_err(err)?;
             self.package.set(&self.parts[i].clone(), n.into_bytes());
             self.k[i] = Changes::default();
@@ -1321,9 +1328,16 @@ fn distinct(a: &Workbook, b: &Workbook) -> Option<String> {
 
 impl Sheet {
     /// Whatever was computed from the data is no longer valid.
-    fn forget(&mut self) {
+    /// Those cells have changed: what the conditional formats that look at them had gathered is
+    /// no longer good.
+    fn forget(&mut self, cells: &[(u32, u32)]) {
+        let Some(all) = bbox(cells.iter().copied()) else { return };
         for r in &mut self.conditional {
-            r.forget();
+            let near: Vec<Range> = r.ranges.iter().filter_map(|g| crate::areas::intersect(*g, all)).collect();
+            // With too much to look at, better to gather it again.
+            if near.len() * cells.len() > 100_000 || cells.iter().any(|c| near.iter().any(|g| g.contains(c.0, c.1))) {
+                r.forget();
+            }
         }
     }
     /// Sets, changes or removes many cells at once.
@@ -1336,8 +1350,8 @@ impl Sheet {
         }
         v.sort_by_key(|x| (x.0, x.1));
         let any = |h: &Sheet, f: u32, c: u32| h.formulas.binary_search_by_key(&(f, c as u16), |x| (x.0, x.1));
-        // Without new or removed formulas there is no need to touch their list.
-        if v.iter().any(|x| x.3.is_some() || any(self, x.0, x.1).is_ok()) {
+        // Without new, removed or different formulas there is no need to touch their list.
+        if v.iter().any(|x| x.3.as_ref() != self.formula_at(x.0, x.1)) {
             if v.len() < 16 {
                 for x in &mut v {
                     match (any(self, x.0, x.1), x.3.take()) {
