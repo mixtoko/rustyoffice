@@ -229,7 +229,12 @@ fn documents_are_saved_again_strictly() {
     let mut bad = vec![];
     for p in &PROGRAMS {
         let dir = testdir::TempDir::new(p.name);
-        for (_, name, saved) in resaved(p, &dir).iter().filter(|x| x.2.path.extension().is_some_and(|e| e != "rtf")) {
+        let all = resaved(p, &dir);
+        // What was already lost on opening an old one is said too.
+        for (_, name, saved) in all.iter().filter(|x| x.1.starts_with("objects.ppt in")) {
+            assert!(!saved.lost.is_empty(), "{name}: nothing is said of its objects");
+        }
+        for (_, name, saved) in all.iter().filter(|x| x.2.path.extension().is_some_and(|e| e != "rtf")) {
             bad.extend(testdir::package::problems(&std::fs::read(&saved.path).unwrap()).into_iter().map(|e| format!("{name}: {e}")));
         }
     }
