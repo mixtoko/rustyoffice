@@ -461,6 +461,7 @@ dependencies = [
  "presentation",
  "render",
  "spreadsheet",
+ "testdir",
  "zip",
 ]
 
@@ -1222,6 +1223,7 @@ dependencies = [
  "render",
  "signatures",
  "spreadsheet",
+ "testdir",
  "zip",
 ]
 
