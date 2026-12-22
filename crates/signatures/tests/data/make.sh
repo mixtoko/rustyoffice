@@ -1,0 +1,44 @@
+#!/bin/sh
+# TEST MATERIAL ONLY: throwaway keys and certificates for the tests of this crate. Nothing here
+# identifies anyone or is trusted anywhere. Regenerate with `sh make.sh` (OpenSSL 3 or later);
+# the tests do not depend on the exact bytes, only on what each file is.
+set -e
+cd "$(dirname "$0")"
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+days=36500
+# A root, an intermediate and an RSA signer under it, like a national CA chain.
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$T/root.key" -out root.pem -days $days \
+  -subj "/C=ES/O=RustyOffice Test/CN=RustyOffice Test Root" -sha256 \
+  -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign,cRLSign
+openssl req -newkey rsa:2048 -nodes -keyout "$T/ca.key" -out "$T/ca.csr" \
+  -subj "/C=ES/O=RustyOffice Test/CN=RustyOffice Test Intermediate"
+printf 'basicConstraints=critical,CA:TRUE,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\n' > "$T/ca.ext"
+openssl x509 -req -in "$T/ca.csr" -CA root.pem -CAkey "$T/root.key" -CAcreateserial -out ca.pem \
+  -days $days -sha256 -extfile "$T/ca.ext"
+printf 'basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,nonRepudiation\n' > "$T/user.ext"
+openssl req -newkey rsa:2048 -nodes -keyout "$T/user.key" -out "$T/user.csr" \
+  -subj "/C=ES/serialNumber=IDCES-00000000T/GN=PRUEBA/SN=FICTICIO/CN=FICTICIO PRUEBA - 00000000T"
+openssl x509 -req -in "$T/user.csr" -CA ca.pem -CAkey "$T/ca.key" -CAcreateserial -out user.pem \
+  -days $days -sha256 -extfile "$T/user.ext"
+# The .p12 files of that signer, as different programs export them.
+openssl pkcs12 -export -inkey "$T/user.key" -in user.pem -certfile ca.pem -name "Prueba" \
+  -passout pass:prueba -out user-aes.p12
+openssl pkcs12 -export -legacy -inkey "$T/user.key" -in user.pem -certfile ca.pem -name "Prueba" \
+  -passout pass:prueba -out user-legacy.p12
+openssl pkcs12 -export -inkey "$T/user.key" -in user.pem -keypbe PBE-SHA1-3DES \
+  -certpbe PBE-SHA1-RC2-128 -macalg sha1 -passout pass:prueba -out user-3des-rc2.p12 2>/dev/null \
+  || openssl pkcs12 -export -legacy -inkey "$T/user.key" -in user.pem -keypbe PBE-SHA1-3DES \
+  -certpbe PBE-SHA1-RC2-128 -macalg sha1 -passout pass:prueba -out user-3des-rc2.p12
+openssl pkcs12 -export -inkey "$T/user.key" -in user.pem -certfile ca.pem -pbmac1_pbkdf2 \
+  -passout pass:prueba -out user-pbmac1.p12
+cp "$T/user.key" user.key
+# An EC P-256 signer, self-signed, and an RSA one already expired.
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout "$T/ec.key" \
+  -out ec.pem -days $days -subj "/CN=RustyOffice Test EC" -sha256
+openssl pkcs12 -export -inkey "$T/ec.key" -in ec.pem -passout pass:prueba -out ec.p12
+cp "$T/ec.key" ec.key
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$T/old.key" -out old.pem \
+  -subj "/CN=RustyOffice Test Expired" -sha256 -not_before 20000101000000Z -not_after 20010101000000Z
+openssl pkcs12 -export -inkey "$T/old.key" -in old.pem -passout pass:prueba -out old.p12
+rm -f *.srl

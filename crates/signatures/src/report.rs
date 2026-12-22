@@ -1,0 +1,99 @@
+//! What the checks of a document's signatures come to, for the interface.
+use crate::dsig::{Checked, Problem};
+use crate::trust::{self, Store};
+pub use crate::trust::{Reason, Trust};
+use crate::x509::Certificate;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Status {
+    /// The signature and everything it references check.
+    Valid,
+    /// It uses something not implemented here: it cannot be said whether it is valid.
+    Unsupported,
+    /// The signature value is right, but something signed has changed since.
+    Changed,
+    /// The signature itself is not right.
+    Invalid,
+}
+
+#[derive(Clone, Debug)]
+pub struct Signature {
+    /// Who signed: the common name of the certificate that made the signature (or that the
+    /// signature names, if none did).
+    pub signer: String,
+    pub issuer: String,
+    pub cert: Option<Certificate>,
+    pub time: Option<i64>,
+    pub status: Status,
+    pub trust: Trust,
+    /// The parts of the package no checked reference covers.
+    pub uncovered: Vec<String>,
+    /// The comment of whoever signed.
+    pub description: Option<String>,
+    /// Signed with XAdES properties (LibreOffice and Office write them).
+    pub xades: bool,
+    /// Why it is not valid, in English, for the details.
+    pub detail: Option<String>,
+}
+
+impl Signature {
+    pub fn from_checked(c: &Checked, uncovered: Vec<String>, store: Option<&Store>, now: i64) -> Signature {
+        let cert = c.signer.clone().or_else(|| c.certs.first().cloned());
+        let refs_problem = c.references.iter().find_map(|r| r.1.as_ref().err());
+        let (status, detail) = if !c.value_ok {
+            (Status::Invalid, Some(if c.certs.is_empty() { "no certificate".to_string() } else { "the signature value does not match".to_string() }))
+        } else if let Some(p) = &c.problem {
+            (Status::Invalid, Some(p.clone()))
+        } else {
+            match refs_problem {
+                None => (Status::Valid, None),
+                Some(Problem::Unsupported(w)) => (Status::Unsupported, Some(w.clone())),
+                Some(Problem::Changed) | Some(Problem::Missing) => {
+                    let which: Vec<&str> = c.references.iter().filter(|r| r.1.is_err()).map(|r| r.0.uri.as_str()).take(8).collect();
+                    (Status::Changed, Some(format!("changed: {}", which.join(", "))))
+                }
+            }
+        };
+        let trust = match (&c.signer, status) {
+            (Some(s), Status::Valid | Status::Changed) => trust::check(s, &c.certs, store, now),
+            _ => Trust::Unchecked,
+        };
+        Signature {
+            signer: cert.as_ref().map(|c| c.subject.display()).unwrap_or_default(),
+            issuer: cert.as_ref().map(|c| c.issuer.display()).unwrap_or_default(),
+            cert,
+            time: c.time,
+            status,
+            trust,
+            uncovered,
+            description: c.description.clone(),
+            xades: c.xades,
+            detail,
+        }
+    }
+    /// The certificate is outside its validity now.
+    pub fn expired(&self, now: i64) -> bool {
+        self.cert.as_ref().is_some_and(|c| !c.valid_at(now))
+    }
+}
+
+/// The signatures of a document.
+#[derive(Clone, Debug, Default)]
+pub struct Report {
+    pub signatures: Vec<Signature>,
+    /// The signatures could not be read at all.
+    pub problem: Option<String>,
+}
+
+impl Report {
+    pub fn is_signed(&self) -> bool {
+        !self.signatures.is_empty() || self.problem.is_some()
+    }
+    /// The worst status of all.
+    pub fn worst(&self) -> Option<Status> {
+        if self.problem.is_some() {
+            return Some(Status::Invalid);
+        }
+        self.signatures.iter().map(|s| s.status).max()
+    }
+}
