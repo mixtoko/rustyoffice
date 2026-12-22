@@ -3740,3 +3740,29 @@ Esquina	Esquina
 Noche	Noite
 Unidad de las cotas	Unidade das cotas
 la escala son dos números enteros, como 1 : 100	a escala son dous números enteiros, como 1 : 100
+Anteriores	Anteriores
+Siguientes	Seguintes
+Campo sin nombre	Campo sen nome
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Desfai os cambios antes de encher o formulario: gárdase no PDF tal como está
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	O PDF está asinado e as sinaturas poden deixar de ser válidas. Garda outra vez para cambialo de todos os xeitos.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	O PDF está asinado: ao cambialo, as sinaturas poden deixar de ser válidas.
+El PDF no tiene campos que rellenar	O PDF non ten campos que encher
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	O ficheiro cambiou: volve abrilo antes de enchelo
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	O formulario do PDF é XFA, que RustyOffice non sabe encher
+El formulario tiene algo que RustyOffice no sabe leer	O formulario ten algo que RustyOffice non sabe ler
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Este PDF é un formulario: énchese en Ficheiro > Encher o formulario do PDF…
+Rellenar el formulario del PDF…	Encher o formulario do PDF…
+Formulario guardado en el PDF	Formulario gardado no PDF
+Guardando el formulario…	Gardando o formulario…
+Guardar en el PDF	Gardar no PDF
+Marcar	Marcar
+No se puede rellenar: {}	Non se pode encher: {}
+Quien firmó el PDF no permite cambiarlo	Quen asinou o PDF non permite cambialo
+Rellenar «{}»	Encher «{}»
+Un PDF con contraseña no se puede rellenar todavía	Un PDF con contrasinal aínda non se pode encher
+el archivo ha cambiado mientras se rellenaba	o ficheiro cambiou mentres se enchía
+«{}» admite {} caracteres como mucho	«{}» admite {} caracteres como máximo
+* Hay que rellenarlo	* Obrigatorio
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Este formulario calcula ou revisa algúns campos con scripts, que RustyOffice non executa: comproba ti eses valores.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Ten campos que non se poden encher aquí: quedan como están.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Ten tamén un formulario XFA, que se quita ao gardar porque quedaría cos valores de antes.

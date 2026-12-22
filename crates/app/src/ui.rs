@@ -161,6 +161,8 @@ pub enum Event {
     Access(crate::a11y::Request),
     /// Digital signatures checked, a certificate chosen or a document signed (`ui::signing`).
     Signatures(u64, signing::Message),
+    /// The form of a PDF, read or filled in (`ui::impress::pdf_form`).
+    PdfForm(u64, impress::pdf_form::Message),
 }
 pub type EventSender = Arc<dyn Fn(Event) + Send + Sync>;
 
@@ -460,6 +462,8 @@ enum Action {
     /// Passwords of protected files.
     Password(password::Op),
     Signing(signing::Op),
+    /// Fill in the form of the PDF.
+    PdfForm,
     WriterLayout(writer_layout::Am),
     Help(help::Ay),
     /// RustyCalc's Data menu and its panels.
@@ -1014,6 +1018,7 @@ impl App {
                     v.build_graph = true;
                 }
                 self.modify_ready(i);
+                self.offer_form(i);
                 crate::recent::record(&self.tabs[i].path);
                 if self.query.is_some() && i == self.current {
                     self.find_again();
@@ -1077,6 +1082,7 @@ impl App {
             Event::Media(id, r) => self.slides_media(id, r),
             Event::Files(id, w, r) => self.slides_files(id, w, r),
             Event::Signatures(id, m) => return self.signing_event(id, m),
+            Event::PdfForm(id, m) => self.pdf_form_event(id, m),
             Event::Found(n, r) => {
                 if n == self.search_seq && self.searching.take().is_some() {
                     if let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -1969,6 +1975,7 @@ impl App {
             Action::Common(o) => return self.common_op(o),
             Action::Password(o) => return self.password_action(o),
             Action::Signing(o) => return self.signing_action(o),
+            Action::PdfForm => self.open_pdf_form(),
             Action::WriterLayout(m) => return self.writer_layout_cmd(m),
             Action::Help(a) => return self.help_cmd(a),
             Action::Complete(i) => {

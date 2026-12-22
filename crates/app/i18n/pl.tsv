@@ -3740,3 +3740,29 @@ Esquina	Narożnik
 Noche	Noc
 Unidad de las cotas	Jednostka linii wymiarowych
 la escala son dos números enteros, como 1 : 100	skala to dwie liczby całkowite, na przykład 1 : 100
+Anteriores	Poprzednie
+Siguientes	Następne
+Campo sin nombre	Pole bez nazwy
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Cofnij zmiany przed wypełnieniem formularza: zapisuje się go w pliku PDF takim, jaki jest
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	Plik PDF jest podpisany i podpisy mogą stracić ważność. Zapisz ponownie, aby mimo to go zmienić.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	Plik PDF jest podpisany: jego zmiana może unieważnić podpisy.
+El PDF no tiene campos que rellenar	Plik PDF nie ma pól do wypełnienia
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	Plik się zmienił: otwórz go ponownie przed wypełnieniem
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	Formularz w pliku PDF to XFA, którego RustyOffice nie umie wypełnić
+El formulario tiene algo que RustyOffice no sabe leer	Formularz zawiera coś, czego RustyOffice nie umie odczytać
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Ten plik PDF to formularz: wypełnia się go w Plik > Wypełnij formularz PDF…
+Rellenar el formulario del PDF…	Wypełnij formularz PDF…
+Formulario guardado en el PDF	Zapisano formularz w pliku PDF
+Guardando el formulario…	Zapisywanie formularza…
+Guardar en el PDF	Zapisz w pliku PDF
+Marcar	Zaznacz
+No se puede rellenar: {}	Nie można wypełnić: {}
+Quien firmó el PDF no permite cambiarlo	Osoba, która podpisała plik PDF, nie pozwala go zmieniać
+Rellenar «{}»	Wypełnij „{}”
+Un PDF con contraseña no se puede rellenar todavía	Pliku PDF z hasłem nie można jeszcze wypełnić
+el archivo ha cambiado mientras se rellenaba	plik zmienił się podczas wypełniania
+«{}» admite {} caracteres como mucho	„{}” przyjmuje najwyżej {} znaków
+* Hay que rellenarlo	* Wymagane
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Ten formularz oblicza lub sprawdza niektóre pola skryptami, których RustyOffice nie uruchamia: sprawdź te wartości samodzielnie.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Ma pola, których nie można tu wypełnić: pozostaną bez zmian.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Ma też formularz XFA, usuwany przy zapisie, bo zachowałby poprzednie wartości.

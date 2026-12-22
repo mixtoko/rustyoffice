@@ -985,3 +985,10 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	certa
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	le PDF contient trop d'annotations : certaines ont été laissées de côté
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	le PDF contient un formulaire XFA, qui n'est pas compris : ce qu'il contient pour les autres programmes est affiché
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	les fichiers, sons, vidéos et objets 3D joints aux pages du PDF ne sont pas conservés
+los enlaces del PDF no se conservan	les liens du PDF ne sont pas conservés
+el formulario no queda como se ha rellenado	le formulaire n'est pas tel qu'il a été rempli
+ese valor no es para ese campo	cette valeur ne convient pas à ce champ
+no hay letras para escribir ese texto en el formulario	aucune police ne permet d'écrire ce texte dans le formulaire
+quien firmó el PDF no permite cambiarlo	le signataire du PDF ne permet pas de le modifier
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	un champ du formulaire n'est pas entièrement compris et ne peut être modifié sans perte
+un formulario cifrado no se puede rellenar todavía	un formulaire chiffré ne peut pas encore être rempli

@@ -15,6 +15,7 @@ mod motion_path;
 mod transition_options;
 mod sorter;
 pub(super) mod deck;
+pub(super) mod pdf_form;
 mod shape_search;
 mod slide_page;
 pub(super) mod rich;

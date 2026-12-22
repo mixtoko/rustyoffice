@@ -671,6 +671,34 @@ pub fn slow_annotations(size: usize, pages: usize, times: usize) -> Vec<(&'stati
     ]
 }
 
+/// `n` fields that share a list of options, a long text and the page they are in.
+pub fn heavy_fields(n: usize, options: usize, value: usize) -> Vec<u8> {
+    let refs: String = (0..n).map(|k| format!("{} 0 R ", k + 10)).collect();
+    let mut objs = vec![(5, format!("[{refs}]")), (6, format!("[{}]", "[(a)(b)]".repeat(options))), (7, format!("({})", "a b ".repeat(value / 4)))];
+    objs.extend((0..n).map(|k| {
+        let what = if k % 2 == 0 { "/FT/Ch/Opt 6 0 R/V 7 0 R" } else { "/FT/Tx/Ff 4096/V 7 0 R" };
+        (k + 10, format!("<</Subtype/Widget/Rect[0 0 90 90]/T(f{k}){what}>>"))
+    }));
+    let (mut head, mut body) = (String::new(), String::new());
+    for (n, o) in &objs {
+        head += &format!("{n} {} ", body.len());
+        body += &format!("{o} ");
+    }
+    let mut b = b"%PDF-1.7\n".to_vec();
+    for (n, x) in [
+        (1, b"<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields 5 0 R>>>>".to_vec()),
+        (2, b"<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_vec()),
+        (3, b"<</Type/Page/Parent 2 0 R/Annots 5 0 R>>".to_vec()),
+        (4, stream(&format!("/Type/ObjStm/N {}/First {}/Filter/FlateDecode", objs.len(), head.len()), &zlib((head + &body).as_bytes()))),
+    ] {
+        b.extend_from_slice(format!("{n} 0 obj\n").as_bytes());
+        b.extend_from_slice(&x);
+        b.extend_from_slice(b"\nendobj\n");
+    }
+    b.extend_from_slice(b"trailer <</Root 1 0 R>>\n%%EOF\n");
+    b
+}
+
 /// All of them, as the fuzzer's seeds (in sizes that keep it fast).
 pub fn all() -> Vec<Vec<u8>> {
     vec![
@@ -718,6 +746,7 @@ pub fn all() -> Vec<Vec<u8>> {
     ]
     .into_iter()
     .chain(jpx_large().into_iter().map(|(_, b)| b))
+    .chain([heavy_fields(20, 30, 400)])
     .chain(slow_annotations(20_000, 3, 20).into_iter().map(|(_, b)| b))
     .collect()
 }

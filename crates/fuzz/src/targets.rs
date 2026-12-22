@@ -530,6 +530,9 @@ impl Runner {
             },
             Err(_) => return false,
         };
+        if doc.has_form() {
+            fill_form(b);
+        }
         let n = doc.page_count().min(MAX_EACH);
         let c = pdf_import::convert(&doc, 0..n, &o);
         let Ok(pptx) = odf::slides::to_pptx(&c.odg) else { return false };
@@ -900,4 +903,21 @@ fn sheets(b: &[u8]) -> bool {
     }
     let _ = odf::sheets::from_xlsx(&xlsx);
     true
+}
+
+/// Fills in the first fields of a form, all at once and as whoever writes in them would.
+fn fill_form(b: &[u8]) {
+    use pdf_import::forms::{self, Kind, Value};
+    let Ok(form) = forms::read(b, None) else { return };
+    let changes: Vec<(u32, Value)> = form.fields.iter().filter(|f| !f.read_only).take(MAX_EACH).map(|f| (f.id, match &f.kind {
+        Kind::Text { most, .. } => Value::Text("Ada (ñ) Ω".chars().take(most.unwrap_or(9)).collect()),
+        Kind::Check => Value::On(f.value != Value::On(true)),
+        Kind::Radio { options, .. } | Kind::List { options, .. } => Value::Chosen(options.iter().enumerate().last().map(|x| x.0).into_iter().collect()),
+    })).collect();
+    let shapes = |s: &str, _: pdf_import::field_look::Face| Some((s.chars().count() as f64 / 2., "0 0 m 0.4 0 l 0.4 0.7 l h\n".to_string()));
+    if let Ok(out) = forms::fill(b, &changes, &shapes) {
+        assert!(out.starts_with(b), "filling in a form changed the file it had");
+        // What was filled in can be filled in again.
+        assert!(forms::fill(&out, &changes, &shapes).is_ok(), "a form that was filled in cannot be again");
+    }
 }

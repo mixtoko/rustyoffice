@@ -1,5 +1,5 @@
 //! PDF files in RustyDraw: translated to an ODG drawing (`pdf_import`) and then to the PPTX the
-//! slide engine edits. A PDF is never written over: saving offers ODG.
+//! slide engine edits. The drawing is never written over the PDF: saving offers ODG.
 //!
 //! The first page is shown before the rest is converted, and the last translation is kept, so
 //! starting to edit or saving a copy does not convert the whole file again.
@@ -16,6 +16,8 @@ struct Last {
     stamp: Stamp,
     pptx: Vec<u8>,
     warnings: Vec<String>,
+    /// It has fields to fill in.
+    form: bool,
 }
 static LAST: Mutex<Option<Last>> = Mutex::new(None);
 
@@ -46,7 +48,7 @@ fn installed() -> impl Fn(&str) -> bool {
 }
 
 /// Pages `pages` of the PDF in `b` as PPTX, with what was lost.
-fn translate(p: &Path, b: Vec<u8>, first_only: bool) -> Result<(Vec<u8>, Vec<String>), String> {
+fn translate(p: &Path, b: Vec<u8>, first_only: bool) -> Result<(Vec<u8>, Vec<String>, bool), String> {
     let doc = crate::encrypted::open_pdf(p, b)?;
     let n = doc.page_count();
     let ok = installed();
@@ -62,7 +64,7 @@ fn translate(p: &Path, b: Vec<u8>, first_only: bool) -> Result<(Vec<u8>, Vec<Str
     }
     let x = odf::slides::to_pptx(&c.odg).map_err(|e| format!("{}{e}", crate::formats::FOREIGN))?;
     warnings.extend(x.warnings);
-    Ok((x.bytes, warnings))
+    Ok((x.bytes, warnings, !first_only && doc.has_form()))
 }
 
 /// The whole PDF as PPTX (from the last translation if the file has not changed).
@@ -75,8 +77,8 @@ pub fn read(p: &Path, b: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
             return Ok((l.pptx.clone(), l.warnings.clone()));
         }
     }
-    let (pptx, warnings) = translate(p, b, false)?;
-    *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some(Last { path, stamp: now, pptx: pptx.clone(), warnings: warnings.clone() });
+    let (pptx, warnings, form) = translate(p, b, false)?;
+    *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some(Last { path, stamp: now, pptx: pptx.clone(), warnings: warnings.clone(), form });
     Ok((pptx, warnings))
 }
 
@@ -91,8 +93,17 @@ pub fn first_page(p: &Path) -> Option<ooxml::Package> {
         return None;
     }
     let b = std::fs::read(p).ok()?;
-    let (pptx, _) = translate(p, b, true).ok()?;
+    let (pptx, ..) = translate(p, b, true).ok()?;
     ooxml::Package::from_bytes(pptx).ok()
+}
+
+/// Whether the PDF just read has fields to fill in.
+pub fn has_form(p: &Path) -> bool {
+    if !crate::formats::pdf(p) {
+        return false;
+    }
+    let path = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
+    LAST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|l| l.path == path && l.form)
 }
 
 /// Forgets the kept translation (the tab was closed).

@@ -1,4 +1,5 @@
 use super::*;
+use crate::write::write;
 use crate::tests::assemble;
 
 fn base() -> Vec<u8> {
