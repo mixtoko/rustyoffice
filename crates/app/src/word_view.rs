@@ -2,6 +2,7 @@
 mod edit;
 pub mod access;
 pub mod more;
+mod cells;
 mod drop;
 mod marks;
 mod paper;
@@ -70,6 +71,8 @@ pub struct WordView {
     shades: forms::Shades,
     fit: Option<Fit>,
     cols: u8,
+    cells: cells::Cells,
+    no_comments: bool,
 }
 
 impl WordView {
@@ -202,6 +205,7 @@ impl WordView {
         let k = self.k();
         let mut i = self.page_at(self.y);
         let cursor = self.cursor();
+        let cells = self.chosen_cells();
         while i < self.pages.len() {
             let (x, y) = self.origin(i);
             if y > ay + ah {
@@ -223,7 +227,7 @@ impl WordView {
                 p.paint(l, &lines, k * e, dx, dy);
                 p.paint(l, above, k * e, dx, dy);
             }
-            let mut overlays: Vec<Command> = g.comments.iter().map(|c| Command::Overlay { x: c.bbox[0], y: c.bbox[1], w: c.bbox[2], h: c.bbox[3], color: 0xFFC400, alpha: 0.25 }).collect();
+            let mut overlays: Vec<Command> = g.comments.iter().filter(|_| !self.no_comments).map(|c| Command::Overlay { x: c.bbox[0], y: c.bbox[1], w: c.bbox[2], h: c.bbox[3], color: 0xFFC400, alpha: 0.25 }).collect();
             spelling::paint(&mut self.misspellings, i, g, self.sel.filter(|s| s.0 == s.1 && self.editing.is_some()).map(|s| s.1), k, &mut overlays);
             self.paint_forms(g, &mut overlays);
             if self.marks {
@@ -240,7 +244,9 @@ impl WordView {
                     mark(&g.texts[*q], *a, *b, if n + j == self.which { 0xFF8C00 } else { 0xFFE000 }, 0.45);
                 }
             }
-            if let Some((a, b)) = self.ordered_sel() {
+            if let Some(c) = &cells {
+                self.paint_cells(c, g, t.accent, &mut overlays);
+            } else if let Some((a, b)) = self.ordered_sel() {
                 if a.page_idx <= i && b.page_idx >= i {
                     let q0 = if a.page_idx == i { a.txt } else { 0 };
                     let q1 = if b.page_idx == i { b.txt + 1 } else { g.texts.len() };
@@ -360,6 +366,9 @@ impl WordView {
     }
     /// Whether the point falls inside what is already selected.
     pub fn in_selection(&self, x: f32, y: f32) -> bool {
+        if let Some(c) = self.chosen_cells() {
+            return self.page_pos_at(x, y).is_some_and(|p| c.contains(&self.pages[p.page_idx].texts[p.txt].source.p));
+        }
         self.ordered_sel().zip(self.page_pos_at(x, y)).is_some_and(|((a, b), p)| a <= p && p <= b)
     }
     pub fn has_selection(&self) -> bool {
@@ -372,6 +381,9 @@ impl WordView {
     }
     pub fn copy(&self) -> String {
         let Some((a, b)) = self.ordered_sel() else { return String::new() };
+        if let Some(s) = self.copied_cells() {
+            return s;
+        }
         let mut s = String::new();
         for i in a.page_idx..=b.page_idx {
             for (q, t) in self.pages[i].texts.iter().enumerate() {

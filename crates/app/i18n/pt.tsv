@@ -1427,7 +1427,7 @@ Opciones	Opções
 Idioma	Idioma
 Añadir o cambiar	Adicionar ou alterar
 Restaurar la tabla	Restaurar a tabela
-Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Ligações e conclusão: só no RustyWriter. Negrito e sublinhado: Writer e Impress.
+Las direcciones, el completado y las listas son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Ligações, conclusão e listas: só no RustyWriter. Negrito e sublinhado: Writer e Impress.
 Poner en mayúscula la primera letra de cada frase	Colocar em maiúscula a primeira letra de cada frase
 Corregir DOs MAyúsculas iniciales	Corrigir DUas INiciais MAiúsculas
 Usar la tabla de reemplazo	Usar a tabela de substituição
@@ -3406,3 +3406,46 @@ Pon el cursor dentro de una tabla	Coloque o cursor dentro de uma tabela
 Rango	Intervalo
 Total de «{}»	Total de «{}»
 Gráfico dinámico	Gráfico dinâmico
+Bajar el párrafo	Mover parágrafo para baixo
+Ir a la página	Ir para a página
+Subir el párrafo	Mover parágrafo para cima
+Formato del texto reemplazado	Formato do texto substituído
+Actualizar desde la selección	Atualizar a partir da seleção
+Aceptar y pasar al siguiente	Aceitar e passar ao seguinte
+Rechazar y pasar al siguiente	Rejeitar e passar ao seguinte
+Ancho óptimo de las columnas	Largura ideal das colunas
+Caracteres	Caracteres
+Caracteres sin espacios	Caracteres sem espaços
+Contar palabras	Contagem de palavras
+Contar palabras…	Contagem de palavras…
+Distinguir mayúsculas	Diferenciar maiúsculas
+Dónde	Onde
+El del documento	O do documento
+Eliminar todos los comentarios	Eliminar todos os comentários
+Escribe un número de 1 a {}	Introduza um número de 1 a {}
+Esta imagen no se puede guardar	Não é possível guardar esta imagem
+Esta imagen no se puede voltear	Não é possível inverter esta imagem
+Fila	Linha
+Guardado en {}	Guardado em {}
+Guardar imagen…	Guardar imagem…
+Idioma del texto elegido…	Idioma do texto selecionado…
+Insertar filas o columnas	Inserir linhas ou colunas
+Insertar varias filas o columnas…	Inserir várias linhas ou colunas…
+Ir a la página (de 1 a {})	Ir para a página (de 1 a {})
+Ir a la página…	Ir para a página…
+Línea horizontal	Linha horizontal
+Menos espacio entre párrafos	Diminuir espaço entre parágrafos
+Más espacio entre párrafos	Aumentar espaço entre parágrafos
+Ninguno (no revisar)	Nenhum (não verificar)
+Orden ▸	Dispor ▸
+Ordenar párrafos	Ordenar parágrafos
+Ordenar párrafos…	Ordenar parágrafos…
+Palabras	Palavras
+Por los números del principio	Pelos números iniciais
+Párrafos	Parágrafos
+Reemplazar imagen…	Substituir imagem…
+Seleccionar ▸	Selecionar ▸
+Ver los comentarios	Mostrar comentários
+imagen	imagem
+tecla::Arriba	Cima
+tecla::Abajo	Baixo

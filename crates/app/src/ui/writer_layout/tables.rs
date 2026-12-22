@@ -38,13 +38,16 @@ impl App {
             rule(),
             op("Insertar fila encima", "", Action::WriterLayout(Am::TableBefore(false))),
             op("Insertar columna a la izquierda", "", Action::WriterLayout(Am::TableBefore(true))),
+        ]
+        .into_iter()
+        .chain(Self::select_options())
+        .chain([
             op("Combinar celdas", "", Action::WriterLayout(Am::Merge)),
             op("Dividir celda", "", Action::WriterLayout(Am::Divide)),
             op("Propiedades de celda ▸", "", Action::WriterLayout(Am::CellsMenu)),
             op("Ordenar filas…", "", Action::WriterLayout(Am::Sort)),
             op("Convertir tabla en texto", "", Action::WriterLayout(Am::TableToText)),
-        ]
-        .into_iter()
+        ])
         .chain(Self::table_tool_options())
         .collect()
     }

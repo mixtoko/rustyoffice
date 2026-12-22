@@ -876,3 +876,12 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	A table cannot h
 Ya hay una tabla o un nombre que se llama así	There is already a table or a name with that name
 La tabla dinámica no tiene ningún valor que dibujar	The pivot table has no value to plot
 La tabla dinámica no tiene nombre	The pivot table has no name
+las celdas elegidas no forman un rectángulo	the selected cells do not form a rectangle
+lo copiado tiene más columnas de las que quedan en la tabla	what was copied has more columns than are left in the table
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	an object in line with the text does not cover others: change its wrapping first
+ahí cambia la sección: no se puede mover al otro lado	the section changes there: it cannot be moved across
+elige los párrafos que quieres ordenar	select the paragraphs you want to sort
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	select consecutive paragraphs, within one cell or text box
+elige solo párrafos, sin tablas	select only paragraphs, without tables
+tras una tabla tiene que quedar un párrafo	a paragraph has to follow a table
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Start a list with “- ” or “1. ”, and draw a line with “---”

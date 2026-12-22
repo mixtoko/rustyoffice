@@ -875,3 +875,12 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	Eine Tabelle kan
 Ya hay una tabla o un nombre que se llama así	Es gibt bereits eine Tabelle oder einen Namen mit diesem Namen
 La tabla dinámica no tiene ningún valor que dibujar	Die PivotTable hat keinen Wert zum Darstellen
 La tabla dinámica no tiene nombre	Die PivotTable hat keinen Namen
+las celdas elegidas no forman un rectángulo	die ausgewählten Zellen bilden kein Rechteck
+lo copiado tiene más columnas de las que quedan en la tabla	das Kopierte hat mehr Spalten, als in der Tabelle übrig sind
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	ein Objekt in der Textzeile verdeckt keine anderen: Ändern Sie zuerst seinen Umlauf
+ahí cambia la sección: no se puede mover al otro lado	dort wechselt der Abschnitt: Verschieben darüber hinaus ist nicht möglich
+elige los párrafos que quieres ordenar	wählen Sie die zu sortierenden Absätze aus
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	wählen Sie aufeinanderfolgende Absätze innerhalb einer Zelle oder eines Textfelds
+elige solo párrafos, sin tablas	wählen Sie nur Absätze ohne Tabellen aus
+tras una tabla tiene que quedar un párrafo	nach einer Tabelle muss ein Absatz stehen
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Mit „- “ oder „1. “ eine Liste beginnen, mit „---“ eine Linie ziehen

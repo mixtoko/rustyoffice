@@ -13,6 +13,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
   automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
 
+### RustyWriter
+- Find and replace changes formats and styles too; whole cells of a table are selected, formatted, copied, pasted and
+  merged as a block; several rows or columns at once and columns fitted to their text.
+- Move and sort paragraphs, go to a page, word count dialog, language of the selected text, lists and lines while
+  typing, styles updated from the selection, pictures replaced, saved and flipped, and the order of floating objects.
+
 ### RustyDraw
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as
   shapes, images, encrypted PDFs with their password; saved as ODG, never over the PDF.

@@ -415,7 +415,7 @@ Ajustar a la rejilla	Encaixar na grade
 Ajustar a la rejilla (y los giros, de 15 en 15 grados)	Encaixar na grade (e a rotação, em passos de 15 graus)
 Opciones de autocorrección	Opções da autocorreção
 Opciones de autocorrección…	Opções da autocorreção…
-Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Links e conclusão: somente no RustyWriter. Negrito e sublinhado: Writer e Impress.
+Las direcciones, el completado y las listas son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Links, conclusão e listas: somente no RustyWriter. Negrito e sublinhado: Writer e Impress.
 Completar palabras	Completar palavras
 no se ha podido guardar la tabla de reemplazo: {}	não foi possível salvar a tabela de substituição: {}
 El predeterminado ({})	O padrão ({})
@@ -928,3 +928,8 @@ No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta 
 Para firmarlo: Archivo > Firmar digitalmente…	Para assiná-lo: Arquivo > Assinar digitalmente…
 Un documento con contraseña no se puede firmar todavía	Um documento com senha ainda não pode ser assinado
 Ya se está firmando un documento	Um documento já está sendo assinado
+Escribe un número de 1 a {}	Digite um número de 1 a {}
+Esta imagen no se puede guardar	Não é possível salvar esta imagem
+Guardado en {}	Salvo em {}
+Guardar imagen…	Salvar imagem…
+Eliminar todos los comentarios	Excluir todos os comentários

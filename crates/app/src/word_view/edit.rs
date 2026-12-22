@@ -347,7 +347,7 @@ impl WordView {
                 CharFormat::Font(s) => c.font = s.as_str().into(),
                 CharFormat::Color(k) => c.color = *k,
                 CharFormat::Background(k) => c.background = *k,
-                CharFormat::Clear => {}
+                CharFormat::Clear | CharFormat::Language(_) => {}
             }
         }
         Some(c)

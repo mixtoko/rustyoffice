@@ -23,6 +23,9 @@ mod table_size;
 mod sections_ui;
 mod frame_ui;
 mod groups_ui;
+pub(super) mod tools;
+#[cfg(test)]
+mod everyday_tests;
 pub(super) use typography_ui::MORE_FIELDS;
 #[cfg(test)]
 mod tests;
@@ -149,6 +152,7 @@ pub(super) enum Am {
     SplitTable,
     JoinTables,
     FramePosition,
+    Tool(tools::Tool),
     // Dialog.
     Focus(u8),
     Change(u8, i8),
@@ -172,6 +176,9 @@ pub(super) struct WriterLayout {
     column: Option<tables::Column>,
     /// Formatting marks are shown; `None` until a document is seen.
     marks: Option<bool>,
+    /// Tab and picture that a file being asked for will replace, or be written to.
+    replacing: Option<(u64, u32)>,
+    saving: Option<(u64, u32)>,
     pub(super) ruler: ruler::Ruler,
 }
 const MARKS_KEY: &str = "marcas_de_formato";
@@ -261,6 +268,7 @@ impl App {
                 self.menu_pos = (c[0], c[1] + c[3] + 1.);
                 let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
                 let mut v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "Ctrl+F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
+                v.extend(self.view_tools());
                 v.push(rule());
                 v.extend(self.view_options());
                 self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
@@ -282,6 +290,7 @@ impl App {
             Am::IndexEntry | Am::AlphabeticalIndex => self.index_dialog(a == Am::AlphabeticalIndex),
             Am::ReferencesMenu | Am::Reference | Am::Contents | Am::Citation | Am::Sources | Am::Bibliography | Am::UpdateAll => self.reference_cmd(a),
             Am::HyphenOptions => self.hyphen_options_dialog(),
+            Am::Tool(t) => return self.tool_cmd(t),
             Am::FramePosition => self.frame_position_dialog(),
             Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),

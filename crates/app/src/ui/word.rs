@@ -121,6 +121,7 @@ impl App {
         }
         if a == Action::Image {
             self.prepare_word().map_err(|e| self.notify(e)).ok()?;
+            self.forget_replacing();
             return Some(WindowCommand::Image(self.tabs[self.current].id));
         }
         // Needed to know the state of the selection.
@@ -186,8 +187,12 @@ impl App {
     pub(super) fn set_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
+        let replaces = self.picture_to_replace(id);
         match super::pictures::from_file(&path, &mut self.fonts) {
             Ok(p) => {
+                if let Some(old) = replaces {
+                    return self.replace_picture(old, p);
+                }
                 self.edit_word(|e, s| e.insert_picture(s, p.bytes, p.svg, p.ext, p.size.0, p.size.1));
                 if let Some(n) = p.note {
                     self.notify(n);
@@ -226,7 +231,7 @@ impl App {
             Key::Enter if m.ctrl => self.edit_word(|e, s| e.write(s, "\u{c}", &[])),
             Key::Enter if m.shift => self.edit_word(|e, s| e.write(s, "\n", &[])),
             Key::Enter => {
-                if !self.accept_completion() {
+                if !self.accept_completion() && !self.auto_line() {
                     self.autocorrect_word("", true);
                     self.edit_word(|e, s| e.split(s));
                 }
@@ -243,7 +248,9 @@ impl App {
                 }
                 self.note_typing(&s);
                 self.in_word(|v, f| v.write(f, &s));
-                self.autocorrect(&s);
+                if !self.auto_list(&s) {
+                    self.autocorrect(&s);
+                }
                 self.note_typed();
             }
             _ => return false,
