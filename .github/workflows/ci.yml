@@ -22,8 +22,9 @@ jobs:
             os: ubuntu-latest
           - name: Windows
             os: windows-latest
+          # Intel: there is often no arm64 machine free. packages.yml runs the program on both.
           - name: macOS
-            os: macos-latest
+            os: macos-15-intel
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

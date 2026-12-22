@@ -192,7 +192,8 @@ jobs:
     needs: [version, icons]
     env:
       RUSTYOFFICE_VERSION: ${{ needs.version.outputs.version }}
-    runs-on: macos-latest
+    # Builds for both architectures; there is often no arm64 machine free.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
