@@ -247,6 +247,8 @@ pub enum Field {
     Date(Option<String>),
     Hour(Option<String>),
     Title,
+    /// The heading of this level the page is in: `STYLEREF 1`, `text:chapter`.
+    Chapter(u8),
     Subject,
     Author,
     File,
@@ -548,6 +550,8 @@ pub struct Table {
     pub columns: Vec<f32>,
     pub rows: Vec<Row>,
     pub background: Option<String>,
+    /// Room above and below, which Word's do not have.
+    pub space: [f32; 2],
     /// The first column on the right (`w:bidiVisual`, ODF `style:writing-mode="rl-tb"`).
     pub rtl: bool,
 }

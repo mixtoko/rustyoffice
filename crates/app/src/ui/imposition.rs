@@ -98,17 +98,19 @@ pub fn scale_cmd(o: &mut Command, k: f32, dx: f32, dy: f32) {
             p(x, y);
             *size *= k;
         }
-        Command::EndClip => {}
+        Command::EndClip | Command::ScreenOnly(_) => {}
     }
 }
 
 /// Puts a whole page, scaled, inside another.
 pub fn put(target: &mut Page, p: &Page, k: f32, dx: f32, dy: f32) {
     target.commands.push(Command::Clip { x: dx, y: dy, w: p.width * k, h: p.height * k });
-    target.commands.extend(p.commands.iter().cloned().map(|mut o| {
+    let mut moved: Vec<Command> = p.commands.iter().cloned().map(|mut o| {
         scale_cmd(&mut o, k, dx, dy);
         o
-    }));
+    }).collect();
+    render::for_paper(&mut moved);
+    target.commands.append(&mut moved);
     target.commands.push(Command::EndClip);
     let move_to = |e: &PageLink| PageLink { bbox: [e.bbox[0] * k + dx, e.bbox[1] * k + dy, e.bbox[2] * k, e.bbox[3] * k], target: e.target.clone() };
     target.links.extend(p.links.iter().map(move_to));
@@ -129,7 +131,9 @@ pub fn output(font: &dyn PageList, notes: &[String], selected: &[usize], c: Cont
         return None;
     }
     if c == Content::Pages {
-        return Some(chunk.swap_remove(0).into_owned());
+        let mut p = chunk.swap_remove(0).into_owned();
+        render::for_paper(&mut p.commands);
+        return Some(p);
     }
     let (w, h) = A4;
     let mut p = Page { width: w, height: h, ..Default::default() };

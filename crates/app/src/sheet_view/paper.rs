@@ -7,13 +7,15 @@ pub(super) const MAX_PAGES: usize = 20_000;
 /// Room for the numbers of the rows and the letters of the columns, in sheet pixels.
 const HEADINGS: (f64, f64) = (42., 20.);
 
-/// Cuts an axis into pieces that fit, respecting manual page breaks.
-fn cuts(e: &Axis, a: u32, b: u32, fits: f64, breaks: &[u32]) -> Vec<(u32, u32)> {
+/// Cuts an axis into pieces that fit, respecting manual page breaks. The titles that repeat take
+/// room only on the pages after them: on their own they are already part of what is printed.
+fn cuts(e: &Axis, a: u32, b: u32, paper: f64, titles: Option<(u32, u32)>, breaks: &[u32]) -> Vec<(u32, u32)> {
     let mut v = vec![];
     let mut begin = a;
     while begin <= b && v.len() < MAX_PAGES {
         // Hidden rows or columns do not start a page.
         let p = e.pos(begin);
+        let fits = (paper - titles.filter(|t| t.1 < begin).map_or(0., |t| e.pos(t.1 + 1) - e.pos(t.0))).max(20.);
         let mut end = if e.pos(b + 1) - p <= fits + 0.5 { b + 1 } else { e.index(p + fits + 0.5, b + 1).max(begin + 1).min(b + 1) };
         if let Some(s) = breaks.iter().filter(|s| **s > begin && **s < end).min() {
             end = *s;
@@ -46,14 +48,11 @@ impl SheetView {
             areas.push(self.content_range(h, f)?);
         }
         let useful = ((im.paper.0 - im.margin[0] - im.margin[1]).max(50.), (im.paper.1 - im.margin[2] - im.margin[3]).max(50.));
-        // Height of the title rows, in sheet pixels.
-        let title_height = |r: &Range| titles.filter(|t| t.0 < r.f1).map_or(0., |t| h.height.pos(t.1 + 1) - h.height.pos(t.0));
-        let title_width = |r: &Range| title_cols.filter(|t| t.0 < r.c1).map_or(0., |t| h.width.pos(t.1 + 1) - h.width.pos(t.0));
         let room = if im.headings { HEADINGS } else { (0., 0.) };
         let dispatch = |r: &Range, k: f32| {
             let z = k as f64 * 0.75;
-            let cols = cuts(&h.width, r.c0, r.c1, (useful.0 as f64 / z - title_width(r) - room.0).max(20.), &im.breaks.1);
-            let rows = cuts(&h.height, r.f0, r.f1, (useful.1 as f64 / z - title_height(r) - room.1).max(20.), &im.breaks.0);
+            let cols = cuts(&h.width, r.c0, r.c1, useful.0 as f64 / z - room.0, title_cols, &im.breaks.1);
+            let rows = cuts(&h.height, r.f0, r.f1, useful.1 as f64 / z - room.1, titles, &im.breaks.0);
             (rows, cols)
         };
         let mut k = im.scale;
@@ -223,7 +222,7 @@ mod tests {
     #[test]
     fn split_into_pages() {
         let e = Axis::new(20., vec![(5, 6, 0.), (10, 11, 500.)]);
-        let v = cuts(&e, 0, 12, 100., &[3]);
+        let v = cuts(&e, 0, 12, 100., None, &[3]);
         assert_eq!(v, [(0, 2), (3, 8), (9, 9), (10, 10), (11, 12)]);
     }
 
@@ -300,6 +299,19 @@ mod tests {
         assert_eq!((1..6).filter(|c| p.iter().any(|pg| has(pg, &format!("dato{c}")))).count(), 5);
     }
 
+    /// The repeated column takes room beside the others, not also where it is one of them.
+    #[test]
+    fn titles_in_the_first_page_take_their_room_once() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..3).map(|c| (0, c, format!("dato{c}"))).collect()).unwrap();
+        e.width(&mut l, 0, 0, 2, 200.).unwrap();
+        e.print_titles(&mut l, 0, None, Some((0, 0))).unwrap();
+        let (p, _, _) = SheetView::pages_with(l, true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+        assert_eq!(p.len(), 1);
+    }
+
     /// A cell is printed only on the page of its column, not cut away at the edge of the next.
     #[test]
     fn each_cell_on_one_page() {
@@ -315,5 +327,20 @@ mod tests {
             let n = p.iter().filter(|pg| pg.commands.iter().any(|o| matches!(o, Command::Text { shape, .. } if *shape.text == *t))).count();
             assert_eq!(n, 1, "{t}");
         }
+    }
+    /// LibreOffice prints a page of a workbook where every sheet is empty, and none of an empty
+    /// sheet beside others that are not.
+    #[test]
+    fn an_empty_workbook_prints_one_page() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.add_sheet(&mut l, 0).unwrap();
+        let pages = |l: &Workbook, only| SheetView::pages_with(l.clone(), true, &[0, 1], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), only).0;
+        let p = pages(&l, None);
+        assert!(p.len() == 1 && p[0].width > 500. && p[0].height > 700., "{}", p.len());
+        assert!(pages(&l, Some(Range { f0: 0, c0: 0, f1: 3, c1: 3 })).is_empty());
+        e.write(&mut l, 1, vec![(0, 0, "text".into())]).unwrap();
+        assert_eq!(pages(&l, None).len(), 1);
     }
 }

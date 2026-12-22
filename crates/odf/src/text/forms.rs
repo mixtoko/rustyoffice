@@ -149,7 +149,19 @@ pub fn from_mark(x: &E) -> Option<Form> {
     };
     Some(Form { name: x.attr("text:name").unwrap_or("").into(), kind, old: true, ..Default::default() })
 }
+/// A `text:placeholder` as a control that shows its hint until it is filled in. Its text is not
+/// printed (`ooxml::word_fields::PLACEHOLDER_TAG`).
+pub fn placeholder(x: &E) -> Form {
+    Form { name: x.attr("text:description").unwrap_or("").into(), tag: ooxml::word_fields::PLACEHOLDER_TAG.into(), hint: true, kind: FormKind::Text, ..Default::default() }
+}
+pub fn is_placeholder(f: &Form) -> bool {
+    f.hint && f.tag == ooxml::word_fields::PLACEHOLDER_TAG
+}
 pub fn odt(f: &Form) -> (String, &'static str) {
+    if is_placeholder(f) {
+        let d = if f.name.is_empty() { String::new() } else { format!(" text:description=\"{}\"", xml_escape(&f.name)) };
+        return (format!("<text:placeholder text:placeholder-type=\"text\"{d}>"), "</text:placeholder>");
+    }
     if f.old {
         let name = xml_escape(&f.name);
         let mark = |kind: &str, v: &[(&str, &str)]| {

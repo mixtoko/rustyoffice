@@ -61,6 +61,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The packages bring the licences of the libraries inside the program (`THIRD-PARTY-LICENSES.txt`, written by `tools/third_party.py`).
 - Sheets of more than 3,000 pages are exported and printed whole, up to 20,000 pages, and `--pdf` now says when some are left out.
 - Closer to LibreOffice when opening and saving: date formats and today's date in templates, page breaks before tables, endnotes on their own page, hidden slides left out of the PDF, old presentation backgrounds, empty files, printed sheet columns, and grouped shapes from DOC files; `tools/fidelity.py --import` measures PDF import.
+- Closer to LibreOffice still: placeholders are not printed, running headings, chart axes and titles, clauses numbered with their headings, room around tables, headers and repeated titles of printed sheets, and RTF lists; `tools/fidelity_samples` adds contracts, theses, leaflets, budgets and other everyday documents.
 
 ## [0.3.0-alpha] - 2026-12-22
 

@@ -11,7 +11,7 @@ const T: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml"
 /// Where Word starts to count what goes over what.
 const BASE_DEPTH: u32 = 251_658_240;
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-const NAMESPACES: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" mc:Ignorable=\"w14\"";
+const NAMESPACES: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:ro=\"urn:rustyoffice:odf\" mc:Ignorable=\"w14 ro\"";
 
 /// Known style names: ODF, Word identifier and Word name.
 pub const KNOWN: &[(&str, &str, &str)] = &[
@@ -745,6 +745,10 @@ impl DocxWriter<'_> {
                             seq.as_str()
                         }
                         Field::Title => " TITLE ",
+                        Field::Chapter(n) => {
+                            seq = format!(" STYLEREF {n} \\* MERGEFORMAT ");
+                            seq.as_str()
+                        }
                         Field::Subject => " SUBJECT ",
                         Field::Author => " AUTHOR ",
                         Field::File => " FILENAME ",
@@ -1013,7 +1017,13 @@ impl DocxWriter<'_> {
     }
 
     fn table(&mut self, t: &Table, o: &mut String, rels: &mut Rels) {
-        o.push_str("<w:tbl><w:tblPr>");
+        o.push_str("<w:tbl><w:tblPr");
+        for (k, v) in ["above", "below"].iter().zip(t.space) {
+            if v > 0. {
+                let _ = write!(o, " ro:{k}=\"{}\"", tw(v));
+            }
+        }
+        o.push('>');
         if t.rtl {
             o.push_str("<w:bidiVisual/>");
         }

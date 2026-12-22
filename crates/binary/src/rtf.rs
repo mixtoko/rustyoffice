@@ -88,6 +88,8 @@ struct Para {
     style: i32,
     align: &'static str,
     left: i32,
+    /// The left indent there was when the list was named.
+    left_before_list: i32,
     right: i32,
     first: i32,
     before: i32,
@@ -114,6 +116,7 @@ impl Default for Para {
             style: 0,
             align: "left",
             left: 0,
+            left_before_list: 0,
             right: 0,
             first: 0,
             before: 0,
@@ -351,6 +354,8 @@ struct State {
     fallback: u8,
     nested_row: bool,
     opened: Opened,
+    /// Font and size given since the last `\plain`.
+    said: [bool; 2],
 }
 /// The border the next `\brdr…` words are about.
 #[derive(Clone, Copy)]
@@ -450,7 +455,7 @@ impl<'a> Reader<'a> {
         Reader {
             b,
             i: 0,
-            state: State { dest: Dest::Text, chars: plain, para: Rc::new(Para::default()), fallback: 1, nested_row: false, opened: Opened::Nothing },
+            state: State { dest: Dest::Text, chars: plain, para: Rc::new(Para::default()), fallback: 1, nested_row: false, opened: Opened::Nothing, said: [false; 2] },
             stack: vec![],
             extra: 0,
             star: false,
@@ -678,6 +683,16 @@ impl<'a> Reader<'a> {
             s.started = true;
         }
     }
+    /// Programs like LibreOffice do not repeat the font and the size of the style in the text, nor
+    /// those of the style it is based on.
+    fn unsaid_as_in(&mut self, style: Chars) {
+        if !self.state.said[0] {
+            self.state.chars.font = style.font;
+        }
+        if !self.state.said[1] {
+            self.state.chars.size = style.size;
+        }
+    }
     fn run_rpr(&mut self, c: Chars) -> Rc<str> {
         let style = self.state.para.style;
         let key = (Chars { change: 0, author: 0, ..c }, style);
@@ -804,6 +819,14 @@ impl<'a> Reader<'a> {
         let num = if p.ls > 0 { self.ls.get(&p.ls).copied().unwrap_or(0) } else { p.num };
         if num != p.num {
             Rc::make_mut(&mut p).num = num;
+        }
+        // LibreOffice writes the indent of the paragraph, names the list and writes again the sum
+        // of both; reading it back, it leaves the one of the list.
+        if p.left_before_list > 0 {
+            let level = num.checked_sub(1).and_then(|n| self.nums.get(n)).and_then(|n| self.lists.get(n.list)).and_then(|l| l.levels.get(p.level as usize));
+            if let Some(left) = level.map(|l| l.left).filter(|l| *l > 0 && p.left == p.left_before_list + l) {
+                Rc::make_mut(&mut p).left = left;
+            }
         }
         let mut x = String::with_capacity(self.story().runs.len() + 160);
         x.push_str("<w:p><w:pPr>");
@@ -1006,6 +1029,9 @@ impl<'a> Reader<'a> {
                 let (id, base, paragraph) = self.style;
                 if paragraph && !self.styles.contains_key(&id) && self.styles.len() < 4000 {
                     let base = base.filter(|b| *b != id && self.styles.contains_key(b));
+                    if let Some(c) = base.and_then(|b| self.styles.get(&b)).map(|s| s.chars) {
+                        self.unsaid_as_in(c);
+                    }
                     let mut para = (*self.state.para).clone();
                     // The headings of Word, whatever the language they were written in.
                     let heading = name.to_lowercase().strip_prefix("heading ").and_then(|n| n.parse::<u8>().ok()).filter(|n| (1..=9).contains(n));
@@ -1293,6 +1319,7 @@ impl<'a> Reader<'a> {
                 // The first word of each entry; the default style may not say its number.
                 if self.state.opened == Opened::Nothing && w != "stylesheet" {
                     self.state.opened = Opened::Style;
+                    self.state.said = [false; 2];
                     self.style = (0, None, true);
                     self.name.clear();
                 }
@@ -1442,8 +1469,14 @@ impl<'a> Reader<'a> {
             "strike" => self.char_flag(STRIKE, on),
             "striked" => self.char_flag(DOUBLE_STRIKE, on),
             "v" => self.char_flag(HIDDEN, on),
-            "f" => self.state.chars.font = self.font_of(v),
-            "fs" => self.state.chars.size = v.clamp(2, 3276) as u16,
+            "f" => {
+                self.state.chars.font = self.font_of(v);
+                self.state.said[0] = true;
+            }
+            "fs" => {
+                self.state.chars.size = v.clamp(2, 3276) as u16;
+                self.state.said[1] = true;
+            }
             "cf" => self.state.chars.color = v.clamp(0, 4095) as u16,
             "cb" | "chcbpat" | "highlight" => self.state.chars.background = v.clamp(0, 4095) as u16,
             "ulnone" => self.state.chars.underline = 0,
@@ -1462,7 +1495,10 @@ impl<'a> Reader<'a> {
             "revised" => self.state.chars.change = on as u8,
             "deleted" => self.state.chars.change = 2 * on as u8,
             "revauth" | "revauthdel" => self.state.chars.author = v.clamp(0, 65_535) as u16,
-            "plain" => self.state.chars = self.plain,
+            "plain" => {
+                self.state.chars = self.plain;
+                self.state.said = [false; 2];
+            }
             // ---- Characters by name ----
             "tab" => match self.state.dest {
                 Dest::Instruction => self.char(' '),
@@ -1508,7 +1544,12 @@ impl<'a> Reader<'a> {
                 self.next_tab = ("left", "none");
                 self.edge = Edge::None;
             }
-            "s" => self.para().style = v,
+            "s" => {
+                self.para().style = v;
+                if let Some(c) = self.styles.get(&v).map(|s| s.chars) {
+                    self.unsaid_as_in(c);
+                }
+            }
             "ql" => self.para().align = "left",
             "qr" => self.para().align = "right",
             "qc" => self.para().align = "center",
@@ -1535,7 +1576,10 @@ impl<'a> Reader<'a> {
                 p.depth = v.clamp(0, MAX_TABLES as i32) as u8;
                 p.in_table = v > 0;
             }
-            "ls" => self.para().ls = v,
+            "ls" => {
+                let p = self.para();
+                (p.ls, p.left_before_list) = (v, p.left);
+            }
             "ilvl" => self.para().level = v.clamp(0, 8) as u8,
             "tqc" => self.next_tab.0 = "center",
             "tqr" => self.next_tab.0 = "right",

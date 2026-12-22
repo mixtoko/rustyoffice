@@ -373,10 +373,14 @@ pub fn odt_columns_xml(p: &Page) -> String {
     }
     let mut o = String::new();
     let n = p.col_widths.len();
+    // LibreOffice keeps the sum in 16 bits and divides by it: rounded up to 65536 it is zero, and
+    // it does not survive.
+    let mut left = 65535;
     for (i, (w, s)) in p.col_widths.iter().enumerate() {
         let start = if i == 0 { 0. } else { p.col_widths[i - 1].1 / 2. };
         let end = if i + 1 == n { 0. } else { s / 2. };
-        let rel = ((w + start + end) / total * 65535.).round() as i64;
+        let rel = if i + 1 == n { left } else { (((w + start + end) / total * 65535.) as i64).clamp(0, left) };
+        left -= rel;
         let _ = write!(o, "<style:column style:rel-width=\"{rel}*\" fo:start-indent=\"{}\" fo:end-indent=\"{}\"/>", pt(start), pt(end));
     }
     o

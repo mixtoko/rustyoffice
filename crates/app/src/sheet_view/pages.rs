@@ -26,6 +26,8 @@ struct Planned {
     /// The number printed on it, and whether it is the first of its sheet.
     number: usize,
     first: bool,
+    /// The only page of a workbook with nothing in it: just its header and footer.
+    blank: bool,
 }
 /// What draws, one page at a time.
 struct Artist {
@@ -71,6 +73,7 @@ impl SheetPages {
         view.e = 96. / 72.;
         let mut artist = Artist { view, fonts: Fonts::default() };
         let (mut plan, mut first) = (vec![], vec![]);
+        let selection = only.is_some();
         for i in sheets {
             if cancel.load(Relaxed) || plan.len() >= MAX_PAGES {
                 break;
@@ -78,6 +81,11 @@ impl SheetPages {
             artist.view.go_to_sheet(*i);
             first.push((*i, plan.len()));
             artist.plan(*i, &mut plan, cancel, only.take());
+        }
+        // A workbook with nothing in it still prints one page, with the header of its first sheet.
+        if let (true, false, Some((sheet, _))) = (plan.is_empty(), selection || cancel.load(Relaxed), first.first().copied()) {
+            plan.push(Planned { sheet, range: Range { f0: 0, c0: 0, f1: 0, c1: 0 }, titles: (None, None), z: 0.75, number: 0, first: false, blank: true });
+            first.iter_mut().skip(1).for_each(|x| x.1 = 1);
         }
         // Numbered one sheet after another.
         let mut number = 0;
@@ -158,7 +166,11 @@ impl Inner {
             a.view.go_to_sheet(p.sheet);
         }
         let h = a.view.sheet()?;
-        let mut page = a.view.on_paper(&h, p.range, p.titles, p.z, &mut a.fonts);
+        let mut page = if p.blank {
+            Page { width: h.print.paper.0, height: h.print.paper.1, ..Default::default() }
+        } else {
+            a.view.on_paper(&h, p.range, p.titles, p.z, &mut a.fonts)
+        };
         // Only title rows and columns are looked at again on other pages.
         if a.view.effects.len() > 20_000 {
             a.view.effects.clear();
@@ -171,18 +183,46 @@ impl Inner {
         let fields = spreadsheet::header_footer::Fields { page: p.number, pages: self.plan.len(), date: &self.date, time: &self.time, file: &self.file, sheet: &h.name };
         // The first one is that of each sheet; even or odd, by its number.
         let (header, footer) = im.header_footer(p.first, p.number);
-        for (s, y) in [(header, im.margin[4] + 8.), (footer, im.paper.1 - im.margin[5])] {
-            for (k, t) in spreadsheet::header_footer::printed(s, &fields).iter().enumerate().filter(|t| !t.1.trim().is_empty()) {
-                let face = f.find("Carlito", false, false);
-                for (j, l) in t.lines().take(6).enumerate() {
-                    let shape = f.shape_text(&face, l);
-                    let an = shape.width * 10.;
-                    let x = match k {
+        let usual = self.workbook.styles.font(self.workbook.styles.style(0)).name.to_string();
+        for (s, foot) in [(header, false), (footer, true)] {
+            for (k, runs) in spreadsheet::header_footer::printed_runs(s, &fields).into_iter().enumerate() {
+                if runs.iter().all(|r| r.text.trim().is_empty()) {
+                    continue;
+                }
+                // Shaped and by lines: height, width and pieces of each one.
+                let mut lines: Vec<(f32, f32, Vec<_>)> = vec![];
+                for r in &runs {
+                    let size = r.size.unwrap_or(10.);
+                    let face = f.find(r.font.as_deref().unwrap_or(&usual), r.bold, r.italic);
+                    for (j, l) in r.text.split('\n').enumerate() {
+                        if j > 0 || lines.is_empty() {
+                            lines.push((size, 0., vec![]));
+                        }
+                        let shape = f.shape_text(&face, l.trim_end_matches('\r'));
+                        let line = lines.last_mut().expect("just added");
+                        let x = line.1;
+                        line.0 = line.0.max(size);
+                        line.1 += shape.width * size;
+                        line.2.push((x, size, r, shape));
+                    }
+                }
+                lines.truncate(6);
+                // The header hangs from its margin and the footer stands on its own.
+                let mut y = if foot { im.paper.1 - im.margin[5] - lines.iter().map(|l| l.0 * 1.2).sum::<f32>() } else { im.margin[4] - lines[0].0 * 0.4 };
+                for (height, wide, pieces) in lines {
+                    y += height * 1.2;
+                    let x0 = match k {
                         0 => im.margin[0],
-                        1 => (im.paper.0 - an) / 2.,
-                        _ => im.paper.0 - im.margin[1] - an,
+                        1 => (im.paper.0 - wide) / 2.,
+                        _ => im.paper.0 - im.margin[1] - wide,
                     };
-                    page.commands.push(Command::Text { x, y: y + j as f32 * 12., size: 10., color: 0, shape, rotation: 0. });
+                    for (x, size, r, shape) in pieces {
+                        let (color, x, w) = (r.color.unwrap_or(0), x0 + x, shape.width * size);
+                        page.commands.push(Command::Text { x, y, size, color, shape, rotation: 0. });
+                        if r.underline {
+                            page.commands.push(Command::Rect { x, y: y + size * 0.1, w, h: size * 0.06, color });
+                        }
+                    }
                 }
             }
         }
@@ -212,7 +252,7 @@ impl Artist {
                         let p = self.view.on_paper(&h, range, titles, z, &mut self.fonts);
                         p.commands.iter().any(|o| !matches!(o, Command::Clip { .. } | Command::EndClip))
                     } {
-                        plan.push(Planned { sheet, range, titles, z, number: 0, first: false });
+                        plan.push(Planned { sheet, range, titles, z, number: 0, first: false, blank: false });
                     }
                 }
             }

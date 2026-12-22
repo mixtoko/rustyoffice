@@ -290,7 +290,7 @@ impl Batch {
                     g.transform(&f);
                     *o = Command::Figure(Box::new(g));
                 }
-                Command::Clip { .. } | Command::EndClip => {}
+                Command::Clip { .. } | Command::EndClip | Command::ScreenOnly(_) => {}
             }
         }
         // Search marks the place, though not the slant.
@@ -1060,7 +1060,7 @@ fn mirror(d: &mut Batch, g: TextPos) {
                 let p = f((*x + a / 2., *y));
                 (*x, *y) = (p.0 - a / 2., p.1);
             }
-            Command::EndClip => {}
+            Command::EndClip | Command::ScreenOnly(_) => {}
         }
     }
     for t in &mut d.texts {

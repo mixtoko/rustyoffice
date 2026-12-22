@@ -872,6 +872,8 @@ impl L<'_> {
                                 let rest: Vec<Ins> = v.iter().filter(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. })).cloned().collect();
                                 o.push(Ins::Field { field: t, text: texts(&v), pc });
                                 o.extend(rest);
+                            } else if let Some(t) = ooxml::word_fields::button_text(&c.instr).filter(|_| !c.result) {
+                                set_text(o, t, style.clone(), pc.clone());
                             }
                         }
                     }
@@ -1140,6 +1142,7 @@ impl L<'_> {
                 "right" | "end" => Align::Right,
                 _ => Align::Left,
             });
+            r.space = ["ro:above", "ro:below"].map(|k| pr.attr(k).and_then(tw).unwrap_or(0.).clamp(0., 1000.));
             r.indent = pr.child("w:tblInd").and_then(|i| i.attr("w:w")).and_then(tw).filter(|v| *v != 0.);
             r.background = pr.child("w:shd").and_then(|s| s.attr("w:fill")).filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
             r.rtl = pr.child("w:bidiVisual").is_some_and(active);
@@ -1369,6 +1372,15 @@ fn field_kind(instr: &str) -> Option<Field> {
             if p == "DATE" { Field::Date(picture) } else { Field::Hour(picture) }
         }
         "TITLE" => Field::Title,
+        // Only the ones ODF has: the text of a heading, named by its level.
+        "STYLEREF" => {
+            let w = ooxml::word_fields::words(instr);
+            let level = w.get(1)?.parse().ok().filter(|n| (1..=9).contains(n))?;
+            if w.iter().skip(2).any(|x| x.starts_with('\\') && x != "\\*") {
+                return None;
+            }
+            Field::Chapter(level)
+        }
         "SUBJECT" => Field::Subject,
         "AUTHOR" | "LASTSAVEDBY" => Field::Author,
         "FILENAME" => Field::File,
