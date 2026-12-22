@@ -204,3 +204,27 @@ fn data_tables_and_scenarios() {
         assert_eq!(s.iter().map(|s| (s.name.as_str(), s.cells.clone())).collect::<Vec<_>>(), ours.sheets[0].scenarios.iter().map(|s| (s.name.as_str(), s.cells.clone())).collect::<Vec<_>>(), "{what}");
     }
 }
+
+/// Another workbook: LibreOffice reads the cells we keep of it, and we the ones it keeps.
+#[test]
+#[ignore]
+fn other_workbooks() {
+    let dir = std::env::temp_dir().join(format!("calc-lo-books-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let other = edited(|_, _| {});
+    std::fs::write(dir.join("otro libro.xlsx"), &other).unwrap();
+    let at = dir.join("[otro libro.xlsx]Hoja1").display().to_string();
+    let x = edited(|e, l| {
+        e.write(l, 0, vec![(0, 3, format!("='{at}'!B2*2")), (1, 3, format!("=SUMA('{at}'!$B$2:$B$6)")), (2, 3, format!("='{at}'!A6"))]).unwrap();
+        let t = l.asked_of(0).take(&book(&other)).unwrap();
+        e.update_books(l, vec![(0, None, t)]).unwrap();
+    });
+    for (how, l) in Lo::new("books").trips(&x) {
+        let see = |f: u32| l.visible(&l.sheets[0], f, 3);
+        assert_eq!((see(0), see(1), see(2)), ("20".into(), "75".into(), "Oeste".into()), "{how}");
+        assert_eq!((l.sheets.len(), l.books.list.len()), (1, 1), "{how}");
+        assert_eq!(l.books.path_text(0), dir.join("otro libro.xlsx").display().to_string(), "{how}");
+        assert_eq!(l.editable(&l.sheets[0], 0, 3), format!("='{at}'!B2*2"), "{how}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

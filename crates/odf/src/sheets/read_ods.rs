@@ -66,6 +66,10 @@ pub fn convert(b: &[u8]) -> ConvResult {
         }
         q.with_part("content.xml", |r| x.document(r, Part::Content)).map_err(|e| e.to_string())?;
         x.read_charts(Some(&mut q));
+        let layouts = [&x.common, &x.auto, &x.auto_styles].into_iter().flat_map(|m| m.iter()).filter(|k| k.0.starts_with("page-layout/"));
+        let (logos, files) = super::logos::read(layouts, &mut q);
+        x.logos = logos;
+        x.read_images.extend(files);
         x.read_images_from(&mut q);
     } else {
         let begin = b.iter().position(|c| !c.is_ascii_whitespace()).unwrap_or(0);
@@ -137,6 +141,8 @@ struct Ods {
 
     sheets: Vec<Sheet>,
     sheet_names: crate::names::Names,
+    books: super::books::Books,
+    logos: super::logos::Layouts,
     sst: Sst,
     x: XlsxStyles,
     xf_cache: Map<u32>,
@@ -578,7 +584,7 @@ fn paragraphs(n: &Node) -> String {
 }
 
 /// Excel error code for the text of a LibreOffice error in several languages.
-fn error_code(t: &str) -> Option<&'static str> {
+pub(super) fn error_code(t: &str) -> Option<&'static str> {
     let t: String = t.trim().chars().filter(|c| !matches!(c, '¡' | '¿')).collect::<String>().to_uppercase();
     Some(match t.as_str() {
         "#NULL!" | "#NULO!" | "#NUL!" => "#NULL!",
@@ -599,7 +605,7 @@ fn error_code(t: &str) -> Option<&'static str> {
 }
 
 /// Excel serial number of an ISO date (`2024-03-15` or `2024-03-15T10:30:00`).
-fn date_serial(s: &str, f1904: bool) -> Option<f64> {
+pub(super) fn date_serial(s: &str, f1904: bool) -> Option<f64> {
     let s = s.trim();
     let (d, t) = s.split_once('T').unwrap_or((s, ""));
     let neg = d.starts_with('-');
@@ -625,7 +631,7 @@ fn date_serial(s: &str, f1904: bool) -> Option<f64> {
 }
 
 /// ISO 8601 duration (`PT10H30M00S`, `-P1DT2H`) in days.
-fn time_serial(s: &str) -> Option<f64> {
+pub(super) fn time_serial(s: &str) -> Option<f64> {
     let s = s.trim();
     let (neg, s) = match s.strip_prefix('-') {
         Some(r) => (true, r),
@@ -1225,6 +1231,9 @@ impl Ods {
     // ---------- Sheets ----------
 
     fn table<R: Read>(&mut self, l: &mut Reader<R>) -> Result<(), Error> {
+        if let Some(n) = l.attr("table:name").filter(|n| super::books::Books::is_kept(n)).map(|n| n.into_owned()) {
+            return self.books.keep(&n, l);
+        }
         let mut h = Sheet { name: l.attr("table:name").map(|s| s.into_owned()).unwrap_or_default(), ..Default::default() };
         if h.name.is_empty() {
             h.name = format!("Hoja{}", self.sheets.len() + 1);
@@ -1825,7 +1834,7 @@ impl Ods {
     /// Value of a cell into `cell`; returns whether it has anything (value or formula).
     fn value(&mut self, a: &CellAttrs, c: &Content, x: &mut CellX, row: u32, col: u32) -> bool {
         if !a.formula.is_empty() {
-            match formulas::to_excel(if a.source.is_empty() { &a.formula } else { &a.source }) {
+            match formulas::to_excel_with(if a.source.is_empty() { &a.formula } else { &a.source }, &mut |r| self.books.reference(r)) {
                 Ok(f) => {
                     x.f = f;
                     if a.merged_cols > 0 || a.merged_rows > 0 {
@@ -2124,7 +2133,7 @@ impl Ods {
                 }),
                 "named-expression" => n.attr("expression").map(|e| {
                     let e = if e.contains(":=") || e.starts_with('=') { e.to_string() } else { format!("of:={e}") };
-                    formulas::to_excel(&e)
+                    formulas::to_excel_with(&e, &mut |r| self.books.reference(r))
                 }),
                 _ => None,
             };
@@ -2364,6 +2373,14 @@ impl Ods {
                 set(&mut z, &format!("xl/comments{notes}.xml"), c.as_bytes(), true)?;
                 set(&mut z, &format!("xl/drawings/vmlDrawing{notes}.vml"), v.as_bytes(), true)?;
             }
+            if let Some(p) = self.page(&h).filter(|p| p.logos.iter().any(Option::is_some) && p.header_footer.contains("&amp;G")) {
+                nrel += 1;
+                let (v, r) = super::logos::vml(&p.logos, &p.header_footer);
+                rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/vmlDrawing\" Target=\"../drawings/vmlDrawingHF{k}.vml\"/>"));
+                extra.push_str(&format!("<legacyDrawingHF r:id=\"rId{nrel}\"/>"));
+                set(&mut z, &format!("xl/drawings/vmlDrawingHF{k}.vml"), v.as_bytes(), true)?;
+                set(&mut z, &format!("xl/drawings/_rels/vmlDrawingHF{k}.vml.rels"), r.as_bytes(), true)?;
+            }
             for (n, (_, table, cache)) in pivots.tables.iter().enumerate().filter(|(_, t)| t.0 == i) {
                 let n = n + 1;
                 nrel += 1;
@@ -2418,9 +2435,15 @@ impl Ods {
         }
         workbook_rels.push_str(&format!("<Relationship Id=\"rId{}\" Type=\"{R}/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId{}\" Type=\"{R}/sharedStrings\" Target=\"sharedStrings.xml\"/></Relationships>", 100_000 + 1, 100_000 + 2));
         let _ = n;
+        let (files, k, r, books_xml) = self.books.parts();
+        kinds.push_str(&k);
+        workbook_rels = workbook_rels.replace("</Relationships>", &format!("{r}</Relationships>"));
+        for (name, x) in files {
+            set(&mut z, &name, x.as_bytes(), true)?;
+        }
         kinds.push_str("</Types>");
         let workbook = format!(
-            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{}<calcPr calcId=\"191029\"{}/>{}</workbook>",
+            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{books_xml}{}<calcPr calcId=\"191029\"{}/>{}</workbook>",
             super::protection::NS_XLSX,
             if self.date1904 { " date1904=\"1\"" } else { "" },
             self.structure.as_deref().unwrap_or(""),
@@ -2784,7 +2807,8 @@ impl Ods {
             };
             header_height = (header_height_of("header-style").unwrap_or(0.), header_height_of("footer-style").unwrap_or(0.));
         }
-        p.header_footer = super::header_footer::xlsx(master_page, &header);
+        p.logos = master_page.attr("page-layout-name").and_then(|n| self.logos.get(&format!("page-layout/{n}"))).cloned().unwrap_or_default();
+        p.header_footer = super::header_footer::xlsx(master_page, &header, &p.logos);
         // In Excel the top margin reaches the body; in ODF, the header.
         p.margins[4] = p.margins[2];
         p.margins[5] = p.margins[3];
@@ -2931,6 +2955,7 @@ struct Page {
     first_line: Option<u32>,
     /// `headerFooter`, already as Excel writes it.
     header_footer: String,
+    logos: [Option<super::logos::Logo>; 2],
 }
 impl Default for Page {
     /// LibreOffice's margins when the document has no page layout.
@@ -2947,6 +2972,7 @@ impl Default for Page {
             rows_first: false,
             first_line: None,
             header_footer: String::new(),
+            logos: Default::default(),
         }
     }
 }

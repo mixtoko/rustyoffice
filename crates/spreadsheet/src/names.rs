@@ -107,7 +107,9 @@ impl Editor {
         if sheet.is_some_and(|h| h >= l.sheets.len()) {
             return Err("No existe esa hoja".into());
         }
-        let r = cell_ref.trim().trim_start_matches('=').trim();
+        self.name_books(l, std::iter::once(cell_ref.trim()))?;
+        let near = l.books.typed(cell_ref, &mut |_| Err("Escribe el enlace en una celda".into()))?;
+        let r = near.as_deref().unwrap_or(cell_ref).trim().trim_start_matches('=').trim();
         if r.is_empty() {
             return Err("Escribe a qué se refiere el nombre".into());
         }
@@ -124,6 +126,9 @@ impl Editor {
         let new = Name { name: name.into(), sheet, formula };
         let before = before.map(|(n, h)| (n.to_string(), h));
         self.whole(l, (l.active, Range::single(0, 0)), |s, l| {
+            let far = l.uncovered(std::iter::once(&*new.formula), &l.far_places());
+            s.books_dirty |= !far.is_empty();
+            l.miss(far);
             s.write_names(l, before.as_ref(), Some(&new))?;
             s.recompute_names(l, &[Some(name), old.as_deref()]);
             Ok(())

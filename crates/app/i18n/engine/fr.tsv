@@ -999,3 +999,17 @@ Una escala de tiempo necesita un campo que solo tenga fechas	Une chronologie né
 Todos los periodos	Toutes les périodes
 no se ha podido leer el diccionario personal	le dictionnaire personnel n'a pas pu être lu
 el diccionario personal está lleno	le dictionnaire personnel est plein
+Ese libro no está en la lista	Ce classeur n’est pas dans la liste
+Ese nombre de hoja no puede ser	Ce nom de feuille n’est pas possible
+no se pudo leer entero	il n’a pas pu être lu en entier
+son demasiadas celdas	il y a trop de cellules
+Ese enlace ya no existe	Ce lien n’existe plus
+Hay fórmulas de ese libro sin valor: actualízalas antes	Des formules de ce classeur n’ont pas de valeur : mettez-les d’abord à jour
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Des noms définis lisent ce classeur : modifiez-les ou supprimez-les d’abord
+Ese no es el nombre de un libro	Ce n’est pas le nom d’un classeur
+Solo se leen libros de este equipo, no de la red	Seuls les classeurs de cet ordinateur sont lus, pas ceux du réseau
+Escribe el enlace en una celda	Écrivez le lien dans une cellule
+Este libro ya lee demasiados libros	Ce classeur lit déjà trop de classeurs
+No existe ese libro	Ce classeur n’existe pas
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Cette feuille a un dessin d’en-tête que RustyOffice ne sait pas modifier
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	Un ODS ne garde qu’une image par en-tête ou pied de page.

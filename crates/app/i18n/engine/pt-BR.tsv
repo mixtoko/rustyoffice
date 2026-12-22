@@ -483,3 +483,15 @@ Una escala de tiempo necesita un campo que solo tenga fechas	Uma linha do tempo 
 no se ha podido leer el diccionario personal	não foi possível ler o dicionário pessoal
 el gráfico copiado no se entiende	não é possível ler o gráfico copiado
 el diccionario personal está lleno	o dicionário pessoal está cheio
+Ese libro no está en la lista	Essa pasta de trabalho não está na lista
+Ese nombre de hoja no puede ser	Esse nome de planilha não é possível
+son demasiadas celdas	são células demais
+Ese enlace ya no existe	Esse vínculo não existe mais
+Hay fórmulas de ese libro sin valor: actualízalas antes	Há fórmulas dessa pasta sem valor: atualize-as antes
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Há nomes definidos que leem essa pasta: altere-os ou remova-os antes
+Ese no es el nombre de un libro	Esse não é o nome de uma pasta de trabalho
+Solo se leen libros de este equipo, no de la red	Só são lidas pastas deste computador, não da rede
+Escribe el enlace en una celda	Escreva o vínculo em uma célula
+Este libro ya lee demasiados libros	Esta pasta já lê pastas demais
+No existe ese libro	Essa pasta de trabalho não existe
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Esta planilha tem um desenho de cabeçalho que o RustyOffice não sabe alterar

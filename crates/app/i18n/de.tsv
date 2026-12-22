@@ -3906,3 +3906,26 @@ El formulario de «{}» se está guardando	Das Formular von „{}“ wird gespei
 Si se cierra ahora, se pierde lo que has rellenado.	Wenn Sie jetzt schließen, gehen Ihre Eingaben verloren.
 Se cerrará cuando acabe de guardarse el formulario	Wird geschlossen, sobald das Formular gespeichert ist
 El formulario no se ha guardado	Das Formular wurde nicht gespeichert
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	liest andere Arbeitsmappen: gezeigt werden die gespeicherten Werte (Bearbeiten > Verknüpfungen mit anderen Arbeitsmappen)
+1 libro actualizado	1 Arbeitsmappe aktualisiert
+{} libros actualizados	{} Arbeitsmappen aktualisiert
+Actualizar todos	Alle aktualisieren
+Cambiar el origen…	Quelle ändern…
+El archivo es demasiado grande	Die Datei ist zu groß
+El vínculo ha cambiado mientras se leía	Die Verknüpfung hat sich beim Lesen geändert
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Liegt auf einem anderen Rechner im Netzwerk: wird nicht gelesen. Die Werte bleiben erhalten.
+Leyendo los otros libros…	Die anderen Arbeitsmappen werden gelesen…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	Die anderen Arbeitsmappen werden nur beim Aktualisieren gelesen. Tun Sie es, wenn Sie diesem Dokument vertrauen.
+Ninguna fórmula lee otro libro.	Keine Formel liest eine andere Arbeitsmappe.
+No es una hoja de cálculo	Es ist keine Tabelle
+No se ha podido leer «{}»: {}	„{}“ konnte nicht gelesen werden: {}
+Romper el vínculo	Verknüpfung lösen
+Tiene contraseña: ábrelo antes en otra pestaña	Es hat ein Passwort: Öffnen Sie es zuerst in einem anderen Tab
+Vínculos con otros libros	Verknüpfungen mit anderen Arbeitsmappen
+Vínculos con otros libros…	Verknüpfungen mit anderen Arbeitsmappen…
+Ya se están leyendo otros libros	Es werden bereits andere Arbeitsmappen gelesen
+sin leer	nicht gelesen
+valores guardados	gespeicherte Werte
+{} fórmulas	{} Formeln
+«{}» ya no tiene la hoja «{}»	„{}“ hat das Blatt „{}“ nicht mehr
+Tamaño de la imagen (mm)	Bildgröße (mm)

@@ -141,6 +141,7 @@ fn iso_date(t: &str, f1904: bool) -> Option<f64> {
 
 struct ReadState<'a> {
     e: &'a Styles,
+    books: &'a crate::books::Books,
     f1904: bool,
     texts: Arc<SharedStrings>,
     rels: Relationships,
@@ -377,7 +378,7 @@ impl ReadState<'_> {
                                                     .map(|b| functions::shift(&b.2, n as i64 - b.0 as i64, c as i64 - b.1 as i64))
                                                     .unwrap_or_default(),
                                             };
-                                            put(h, &format!("={}", functions::to_spanish(&x)))?
+                                            put(h, &format!("={}", self.books.local(&x)))?
                                         }
                                         None => (Kind::Blank, 0),
                                     }
@@ -547,7 +548,7 @@ impl ReadState<'_> {
         h.comments.extend(threads);
     }
     fn sheet(&self, p: &mut Package, part: &str, h: &mut Sheet) -> Result<(), Error> {
-        let mut drawing = None;
+        let (mut drawing, mut logos) = (None, None);
         let mut tables = vec![];
         p.with_part(part, |r| {
             let mut l = Reader::new(r)?;
@@ -568,7 +569,7 @@ impl ReadState<'_> {
                         if !matches!(
                             &name[..],
                             b"sheetPr" | b"sheetProtection" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"scenarios" | b"hyperlinks"
-                                | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"tableParts"
+                                | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"legacyDrawingHF" | b"tableParts"
                                 | b"pageMargins" | b"pageSetup" | b"printOptions" | b"headerFooter" | b"rowBreaks" | b"colBreaks"
                                 | b"extLst" | b"oleObjects" | b"controls" | b"dimension"
                         ) {
@@ -713,6 +714,7 @@ impl ReadState<'_> {
                             b"dataValidations" => h.validations = crate::validation::read(&n),
                             b"autoFilter" => h.filter = crate::filter::Filter::read(&n, &self.e.dxf),
                             b"drawing" => drawing = n.rel("id").map(String::from),
+                            b"legacyDrawingHF" => logos = n.rel("id").map(String::from),
                             b"tableParts" => tables = n.all_items("tablePart").filter_map(|t| Some(t.rel("id")?.to_string())).collect(),
                             b"extLst" => {
                                 if n.find("sparklineGroup").is_some() {
@@ -740,6 +742,9 @@ impl ReadState<'_> {
             Ok(())
         })?;
         conditional::sort(&mut h.conditional);
+        if let Some(id) = logos {
+            h.print.logos = Arc::new(crate::logos::read(p, &self.rels, &id));
+        }
         self.comments(p, h);
         if self.rels.values().any(|r| r.kind == "pivotTable") {
             // The buttons of pivot charts need the names of the fields: only if there are charts.
@@ -1031,6 +1036,7 @@ impl Workbook {
         if q.names().any(|n| n.ends_with("vbaproject.bin")) {
             l.warnings.push("las macros no se ejecutan".into());
         }
+        l.books = Arc::new(crate::books::read(q, &n, &rels));
         let mut parts = vec![];
         for s in n.child("sheets").map(|s| s.children.as_slice()).unwrap_or(&[]) {
             let Some(r) = s.rel("id").and_then(|i| rels.get(i)) else { continue };
@@ -1066,7 +1072,7 @@ impl Workbook {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams };
+            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams };
             let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h) };
             h.truncated = r.is_err();
             match r {

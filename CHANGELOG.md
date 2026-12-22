@@ -49,6 +49,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- A picture in the header or footer of the pages (Header and Footer > Picture…), with its size: a logo, for instance. The ones of Excel files are seen and printed too. ODS keeps one in each header and footer.
+- Formulas can read other workbooks: `='[prices.xlsx]Sheet1'!B2`, or as LibreOffice writes them. A file shows the values it was saved with and never opens another one by itself; Edit > Links to Other Workbooks updates them, changes where they lead or turns them into values. Workbooks of the network are not read. Kept in XLSX and ODS.
 - IFERROR, SUMIFS, COUNTIFS and others of an XLS are saved with the name that other programs know.
 - Grouped rows and columns are kept in ODS, folded or not, both on opening and on saving.
 - The last items of a long list can be reached when choosing the ones a pivot table shows.

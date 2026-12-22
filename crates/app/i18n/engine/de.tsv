@@ -999,3 +999,17 @@ Una escala de tiempo necesita un campo que solo tenga fechas	Eine Zeitachse brau
 Todos los periodos	Alle Zeiträume
 no se ha podido leer el diccionario personal	das persönliche Wörterbuch konnte nicht gelesen werden
 el diccionario personal está lleno	das persönliche Wörterbuch ist voll
+Ese libro no está en la lista	Diese Arbeitsmappe ist nicht in der Liste
+Ese nombre de hoja no puede ser	Dieser Blattname ist nicht möglich
+no se pudo leer entero	konnte nicht vollständig gelesen werden
+son demasiadas celdas	es sind zu viele Zellen
+Ese enlace ya no existe	Diese Verknüpfung gibt es nicht mehr
+Hay fórmulas de ese libro sin valor: actualízalas antes	Einige Formeln dieser Arbeitsmappe haben keinen Wert: Aktualisieren Sie sie zuerst
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Einige definierte Namen lesen diese Arbeitsmappe: Ändern oder entfernen Sie sie zuerst
+Ese no es el nombre de un libro	Das ist nicht der Name einer Arbeitsmappe
+Solo se leen libros de este equipo, no de la red	Es werden nur Arbeitsmappen dieses Rechners gelesen, nicht aus dem Netzwerk
+Escribe el enlace en una celda	Schreiben Sie die Verknüpfung in eine Zelle
+Este libro ya lee demasiados libros	Diese Arbeitsmappe liest bereits zu viele andere
+No existe ese libro	Diese Arbeitsmappe gibt es nicht
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Dieses Blatt hat eine Kopfzeilenzeichnung, die RustyOffice nicht ändern kann
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	Eine ODS-Datei speichert nur ein Bild je Kopf- oder Fußzeile.

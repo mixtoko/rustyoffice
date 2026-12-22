@@ -311,3 +311,39 @@ fn consolidate_analysis_and_look() {
     b.app.key(Key::F9, Mods { shift: true, ..Default::default() }, None);
     assert_eq!(b.app.sheet_view().unwrap().overlay.arrows.len(), 1);
 }
+
+/// The picture of a header: put, sized, seen on the page and taken out.
+#[test]
+fn header_picture() {
+    let dir = testdir::TempDir::new("header-picture");
+    let png = render::image_write::png(&[90; 40 * 20 * 3], 40, 20, image::ExtendedColorType::Rgb8).unwrap();
+    std::fs::write(dir.join("logo.png"), &png).unwrap();
+    let mut b = Bench::table();
+    b.app.open_sheet_header(false);
+    b.paint();
+    let Some(WindowCommand::Image(id)) = b.app.make(Action::Dialog(Act::Button(16))) else { panic!("asks for a picture") };
+    b.app.handle_event(Event::Image(id, dir.join("logo.png")));
+    b.paint();
+    assert!(sheet(&mut b).objects.is_empty());
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(2), "&[Imagen]");
+    // Width of the centre of the header; the height goes with it.
+    set(&mut b, 32, "20");
+    dialog(&mut b, Act::Accept);
+    let h = sheet(&mut b);
+    let x = h.print.logos.get(1).unwrap().clone();
+    assert!((x.size.0 - 56.7).abs() < 0.1 && (x.size.1 - 28.35).abs() < 0.1, "{:?}", x.size);
+    assert_eq!(h.print.header, "&C&G");
+    let l = b.app.sheet_view().unwrap().workbook.clone();
+    let pages = crate::sheet_view::pages::SheetPages::new(l, true, &[0], "x", &std::sync::atomic::AtomicBool::new(false), None);
+    let page = layout::PageList::page(&pages, 0).unwrap().into_owned();
+    let at = page.commands.iter().find_map(|c| if let render::Command::Image { x, y, w, .. } = c { Some((*x, *y, *w)) } else { None }).unwrap();
+    assert!((at.0 + at.2 / 2. - page.width / 2.).abs() < 0.1 && (at.1 - h.print.margin[4]).abs() < 0.1, "{at:?}");
+    // Without its mark there is no picture.
+    b.app.open_sheet_header(false);
+    b.paint();
+    set(&mut b, 2, "");
+    dialog(&mut b, Act::Accept);
+    assert!(sheet(&mut b).print.logos.list.is_empty());
+    b.key(Key::Char('z'), true);
+    assert_eq!(sheet(&mut b).print.logos.list.len(), 1);
+}

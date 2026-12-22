@@ -265,7 +265,8 @@ const EDIT_CALC: &[Row] = &[
     CUT, COPY, PASTE, Always("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), Line,
     ALL, Line,
     FIND, REPLACE, Line,
-    Always("Borrar contenido", "Supr", Action::Backspace), Always("Borrar parte del contenido…", "", more(More::Clear)), Always("Convertir fórmulas en valores", "", more(More::ToValues)),
+    Always("Borrar contenido", "Supr", Action::Backspace), Always("Borrar parte del contenido…", "", more(More::Clear)), Always("Convertir fórmulas en valores", "", more(More::ToValues)), Line,
+    Always("Vínculos con otros libros…", "", opens(Open::Books)),
 ];
 const EDIT_IMPRESS: &[Row] = &[
     UNDO, REDO, REPEAT, Line,

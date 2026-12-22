@@ -343,10 +343,28 @@ impl<'a> Ctx<'a> {
         };
         Some((m(r.2, r.3, self.cell.0, self.base.0, MAX_ROWS)?, m(r.0, r.1, self.cell.1, self.base.1, MAX_COLS)?))
     }
+    /// Cells of another workbook: what is kept of them. If nobody has read them, it is not known.
+    fn far_ref(&self, n: &str, r: &CellRef) -> Result<(&'a Sheet, Range), u8> {
+        let books = &self.workbook.books;
+        let far = crate::books::split(n).and_then(|(k, h)| Some((books.list.get(k).filter(|b| b.is_file)?, books.find(k, h))));
+        let Some((_, Some(h))) = far else {
+            if far.is_none_or(|(b, _)| b.sheets.is_empty()) {
+                self.doubt();
+            }
+            return Err(REF);
+        };
+        let (a, b) = (self.locate(&r.a).ok_or(REF)?, self.locate(&r.b).ok_or(REF)?);
+        let r = bbox(&(a.1, true, a.0, true), &(b.1, true, b.0, true));
+        if h.unknown(r) {
+            self.doubt();
+        }
+        Ok((&h.cells, r))
+    }
     fn ref_after(&self, r: &CellRef) -> Result<(&'a Sheet, Range), u8> {
         let h = match &r.sheet {
             None => self.sheet,
             Some(n) if n.eq_ignore_ascii_case(&self.sheet.name) => self.sheet,
+            Some(n) if n.starts_with('[') => return self.far_ref(n, r),
             Some(n) => {
                 let h = self.workbook.sheet_index(n).ok_or(REF)?;
                 let h = &*self.workbook.sheets[h];
@@ -389,8 +407,8 @@ impl<'a> Ctx<'a> {
                 let r = self.depth(|| self.f_ref(n, a)).unwrap_or(Some(Err(VALUE)));
                 // Where DESREF leads is only known now: it may not be computed yet.
                 if let (Some(Ok((h, g))), Some(p)) = (&r, self.pending_items) {
-                    let i = self.workbook.sheets.iter().position(|x| std::ptr::eq(&**x, *h)).unwrap_or(0);
-                    if let Some((f, c)) = p.any_found(i, g) {
+                    let i = self.workbook.sheets.iter().position(|x| std::ptr::eq(&**x, *h));
+                    if let Some((i, (f, c))) = i.and_then(|i| Some((i, p.any_found(i, g)?))) {
                         self.count.is_missing.set(Some((i, f, c)));
                         self.doubt();
                     }
@@ -715,7 +733,7 @@ impl<'a> Ctx<'a> {
         // Whole columns: going as far as there is data anywhere is enough.
         if r.f1 - r.f0 == MAX_ROWS - 1 {
             r.f1 = match self.own {
-                None => self.workbook.sheets.iter().map(|h| h.used.0).max().unwrap_or(1).max(self.sheet.used.0).max(1) - 1,
+                None => self.workbook.sheets.iter().map(|h| h.used.0).max().unwrap_or(1).max(self.sheet.used.0).max(h.used.0).max(1) - 1,
                 Some(own) => self.rows_with_data(h, r, own),
             };
         }

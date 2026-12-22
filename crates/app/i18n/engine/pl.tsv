@@ -979,3 +979,17 @@ Una escala de tiempo necesita un campo que solo tenga fechas	Oś czasu wymaga po
 Todos los periodos	Wszystkie okresy
 no se ha podido leer el diccionario personal	nie udało się odczytać słownika osobistego
 el diccionario personal está lleno	słownik osobisty jest pełny
+Ese libro no está en la lista	Tego skoroszytu nie ma na liście
+Ese nombre de hoja no puede ser	Taka nazwa arkusza jest niedozwolona
+no se pudo leer entero	nie udało się odczytać całości
+son demasiadas celdas	jest za dużo komórek
+Ese enlace ya no existe	To łącze już nie istnieje
+Hay fórmulas de ese libro sin valor: actualízalas antes	Są formuły tego skoroszytu bez wartości: najpierw je zaktualizuj
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Są zdefiniowane nazwy czytające ten skoroszyt: najpierw je zmień lub usuń
+Ese no es el nombre de un libro	To nie jest nazwa skoroszytu
+Solo se leen libros de este equipo, no de la red	Czytane są tylko skoroszyty z tego komputera, nie z sieci
+Escribe el enlace en una celda	Wpisz łącze w komórce
+Este libro ya lee demasiados libros	Ten skoroszyt czyta już zbyt wiele skoroszytów
+No existe ese libro	Ten skoroszyt nie istnieje
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Ten arkusz ma rysunek nagłówka, którego RustyOffice nie umie zmienić
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	Plik ODS zachowuje tylko jeden obraz w każdym nagłówku i stopce.

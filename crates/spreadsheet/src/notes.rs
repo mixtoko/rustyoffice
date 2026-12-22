@@ -162,7 +162,10 @@ impl Editor {
                 s.package.set(&part, a.write());
             }
             // The box.
-            let vml = match s.part_of(i, "vmlDrawing") {
+            // The other drawing of this kind is that of the headers.
+            let logos = l.sheets[i].print.logos.part.clone();
+            let own = s.package.relationships(&s.parts[i]).iter().find(|r| r.1.kind == "vmlDrawing" && !r.1.external && r.1.target != logos).map(|(id, r)| (id.clone(), r.target.clone()));
+            let vml = match own {
                 Some(p) => p,
                 None => {
                     let p = (1..).map(|k| format!("xl/drawings/vmlDrawing{k}.vml")).find(|p| !s.package.exists(p)).unwrap_or_default();

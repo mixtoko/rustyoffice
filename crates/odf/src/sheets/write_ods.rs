@@ -100,6 +100,8 @@ struct Xlsx {
     written_data: HashMap<u32, String>,
     pages: Vec<(String, String)>,
     tables: String,
+    /// Other workbooks that the formulas read.
+    books: super::books::Targets,
     /// To give other names to the scenarios.
     table_names: crate::names::Names,
     validations: String,
@@ -416,6 +418,7 @@ impl Xlsx {
         self.sheets = sheets.iter().map(|h| h.0.clone()).collect();
         let active = w.path(&["bookViews", "workbookView"]).and_then(|v| v.num::<usize>("activeTab")).unwrap_or(0);
         self.active = self.sheets.get(active).cloned().unwrap_or_else(|| self.sheets[0].clone());
+        self.books = super::books::Targets::read(q, &w, &rels);
         // Names: print ranges and print titles per sheet, the rest to `named-expressions`.
         let mut areas: HashMap<usize, String> = HashMap::new();
         let mut titles: HashMap<usize, String> = HashMap::new();
@@ -445,7 +448,7 @@ impl Xlsx {
             let base = format!("${}.$A$1", sheet_address(&self.sheets[local.unwrap_or(0)]));
             let x = match formulas::address_to_odf(f) {
                 Some(r) => format!("<table:named-range table:name=\"{}\" table:base-cell-address=\"{}\" table:cell-range-address=\"{}\"/>", escaped(n), escaped(&base), escaped(&r)),
-                None => match formulas::to_odf(f, 0, 0) {
+                None => match formulas::to_odf_with(f, 0, 0, &|r| self.books.reference(r)) {
                     Ok(e) => format!("<table:named-expression table:name=\"{}\" table:base-cell-address=\"{}\" table:expression=\"{}\"/>", escaped(n), escaped(&base), escaped(&e)),
                     Err(_) => {
                         self.warning("Algún nombre definido no se pudo traducir.");
@@ -1003,7 +1006,8 @@ impl Xlsx {
         let color = pr.and_then(|p| p.child("tabColor")).and_then(|c| self.color(c));
         let view = w.path(&["sheetViews", "sheetView"]);
         let rtl = view.is_some_and(|v| v.attr("rightToLeft").is_some_and(|x| x == "1" || x == "true"));
-        let master_page = self.page(&w, name);
+        let found = w.child("legacyDrawingHF").and_then(|e| e.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external).map(|r| ooxml::header_pictures::read(q, &r.target)).unwrap_or_default();
+        let master_page = self.page(&w, &found);
         let kt = format!("{hidden}{color:?}{rtl}{master_page}");
         let n = self.table_styles.len() + 1;
         let ta = self.table_styles.entry(kt).or_insert_with(|| format!("ta{n}")).clone();
@@ -1641,16 +1645,16 @@ impl Xlsx {
                 let mut p = rest.splitn(3, '\u{0}');
                 let df: i64 = p.next().and_then(|x| x.parse().ok()).unwrap_or(0);
                 let dc: i64 = p.next().and_then(|x| x.parse().ok()).unwrap_or(0);
-                formulas::to_odf(p.next().unwrap_or(""), df, dc)
+                formulas::to_odf_with(p.next().unwrap_or(""), df, dc, &|r| self.books.reference(r))
             } else {
                 // Another program does not know what `A1#` is.
                 let plain = if self.arrays.is_empty() { None } else { super::arrays::resolved(fx, &self.current, &self.arrays) };
-                if let (Some(_), Ok(x)) = (&plain, formulas::to_odf(fx, 0, 0)) {
+                if let (Some(_), Ok(x)) = (&plain, formulas::to_odf_with(fx, 0, 0, &|r| self.books.reference(r))) {
                     t.push_str(" ro:source=\"");
                     xml_escape(t, &x);
                     t.push('"');
                 }
-                formulas::to_odf(plain.as_ref().unwrap_or(fx), 0, 0)
+                formulas::to_odf_with(plain.as_ref().unwrap_or(fx), 0, 0, &|r| self.books.reference(r))
             };
             match r {
                 Ok(x) => {
@@ -2163,8 +2167,7 @@ impl Xlsx {
     }
 
     /// Page setup of a sheet: creates (or reuses) its master page and returns its name.
-    fn page(&mut self, w: &Node, sheet: &str) -> String {
-        let _ = sheet;
+    fn page(&mut self, w: &Node, found: &[ooxml::header_pictures::Found]) -> String {
         let m = w.child("pageMargins");
         let inches = |k: &str, d: f64| m.and_then(|m| m.num::<f64>(k)).filter(|v| (0.0..10.).contains(v)).unwrap_or(d) * 72.;
         let (left, right, up, bottom, header, footer) = (inches("left", 0.7), inches("right", 0.7), inches("top", 0.75), inches("bottom", 0.75), inches("header", 0.3), inches("footer", 0.3));
@@ -2223,13 +2226,28 @@ impl Xlsx {
         // Header height: the distance from the header margin to the body margin.
         let header_height = (up - header).max(0.);
         let footer_height = (bottom - footer).max(0.);
+        let logos = [false, true].map(|footer| {
+            let (one, lost) = super::logos::chosen(found, &hf, footer);
+            if lost {
+                self.warning("Un ODS solo guarda una imagen en cada encabezado o pie de página.");
+            }
+            one.map_or_else(String::new, |(zone, bytes, ext)| {
+                let name = self.images.iter().find(|i| i.1 == bytes).map(|i| i.0.clone()).unwrap_or_else(|| {
+                    let n = format!("Pictures/imagen{}.{ext}", self.images.len() + 1);
+                    self.images.push((n.clone(), bytes));
+                    n
+                });
+                super::logos::style(&name, zone, footer)
+            })
+        });
         let hf_style = |height: f64, top: bool| {
             let sep = (height * 0.25).min(18.);
             format!(
-                "<style:header-footer-properties fo:min-height=\"{}\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" {}=\"{}\"/>",
+                "<style:header-footer-properties fo:min-height=\"{}\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" {}=\"{}\">{}</style:header-footer-properties>",
                 cm(height),
                 if top { "fo:margin-bottom" } else { "fo:margin-top" },
-                cm(sep)
+                cm(sep),
+                logos[usize::from(!top)]
             )
         };
         let layout = format!(
@@ -2267,6 +2285,9 @@ impl Xlsx {
             // Without a style of its own a frame gets the outline of a drawing.
             content.push_str("<style:style style:name=\"grFrame\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"/></style:style>");
         }
+        if !self.books.tables.is_empty() {
+            content.push_str("<style:style style:name=\"ta_extref\" style:family=\"table\"><style:table-properties table:display=\"false\"/></style:style>");
+        }
         content.push_str("</office:automatic-styles><office:body><office:spreadsheet");
         content.push_str(self.structure.as_deref().unwrap_or(""));
         content.push('>');
@@ -2282,7 +2303,8 @@ impl Xlsx {
         }
         let tables = std::mem::take(&mut self.tables);
         let end = format!(
-            "{}{}{}</office:spreadsheet></office:body></office:document-content>",
+            "{}{}{}{}</office:spreadsheet></office:body></office:document-content>",
+            self.books.tables,
             if self.names.is_empty() { String::new() } else { format!("<table:named-expressions>{}</table:named-expressions>", self.names) },
             if self.bases.is_empty() { String::new() } else { format!("<table:database-ranges>{}</table:database-ranges>", self.bases) },
             if self.pivots.is_empty() { String::new() } else { format!("<table:data-pilot-tables>{}</table:data-pilot-tables>", self.pivots) }

@@ -979,3 +979,17 @@ Una escala de tiempo necesita un campo que solo tenga fechas	Denbora-lerro batek
 Todos los periodos	Aldi guztiak
 no se ha podido leer el diccionario personal	ezin izan da hiztegi pertsonala irakurri
 el diccionario personal está lleno	hiztegi pertsonala beteta dago
+Ese libro no está en la lista	Liburu hori ez dago zerrendan
+Ese nombre de hoja no puede ser	Orri-izen hori ez da posible
+no se pudo leer entero	ezin izan da osorik irakurri
+son demasiadas celdas	gelaxka gehiegi dira
+Ese enlace ya no existe	Esteka hori ez da existitzen jada
+Hay fórmulas de ese libro sin valor: actualízalas antes	Liburu horretako formula batzuek ez dute baliorik: eguneratu lehenago
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Definitutako izen batzuek liburu hori irakurtzen dute: aldatu edo kendu lehenago
+Ese no es el nombre de un libro	Hori ez da liburu baten izena
+Solo se leen libros de este equipo, no de la red	Ordenagailu honetako liburuak bakarrik irakurtzen dira, ez sarekoak
+Escribe el enlace en una celda	Idatzi esteka gelaxka batean
+Este libro ya lee demasiados libros	Liburu honek liburu gehiegi irakurtzen ditu jada
+No existe ese libro	Liburu hori ez da existitzen
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Orri honek RustyOfficek aldatzen ez dakien goiburuko marrazki bat du
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	ODS batek irudi bakarra gordetzen du goiburuko edo orri-oin bakoitzean.

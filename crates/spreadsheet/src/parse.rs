@@ -275,8 +275,8 @@ impl<'a> Parser<'a> {
             }
             Token::Op(_) => return None,
             Token::Ident(t) if t.ends_with('!') => {
-                // Another workbook, or several sheets at once.
-                if t.contains(['[', ':']) {
+                // Several sheets at once, or a name of another workbook.
+                if t.contains(['[', ':']) && crate::books::split(&sheet_name(t)).is_none() {
                     return None;
                 }
                 if matches!(self.v.get(self.i), Some(Token::Error(_))) {

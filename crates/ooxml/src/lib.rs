@@ -10,6 +10,7 @@ pub mod shapes;
 pub mod smartart;
 pub mod theme;
 pub mod paper;
+pub mod header_pictures;
 pub mod properties;
 pub mod regional;
 pub mod xml;

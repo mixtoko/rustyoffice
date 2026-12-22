@@ -3842,3 +3842,26 @@ El formulario de «{}» se está guardando	«{}»(r)en formularioa gordetzen ari
 Si se cierra ahora, se pierde lo que has rellenado.	Orain ixten bada, betetakoa galduko da.
 Se cerrará cuando acabe de guardarse el formulario	Formularioa gordetzean itxiko da
 El formulario no se ha guardado	Formularioa ez da gorde
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	beste liburu batzuk irakurtzen ditu: gordetako balioak ikusten dira (Editatu > Beste liburuekiko estekak)
+1 libro actualizado	Liburu 1 eguneratu da
+{} libros actualizados	{} liburu eguneratu dira
+Actualizar todos	Eguneratu denak
+Cambiar el origen…	Aldatu iturburua…
+El archivo es demasiado grande	Fitxategia handiegia da
+El vínculo ha cambiado mientras se leía	Esteka aldatu egin da irakurtzen ari zen bitartean
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Sareko beste ordenagailu batean dago: ez da irakurtzen. Balioak gordetzen dira.
+Leyendo los otros libros…	Beste liburuak irakurtzen…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	Beste liburuak eguneratzean bakarrik irakurtzen dira. Egin ezazu dokumentu honetaz fidatzen bazara.
+Ninguna fórmula lee otro libro.	Ez dago beste liburu bat irakurtzen duen formularik.
+No es una hoja de cálculo	Ez da kalkulu-orri bat
+No se ha podido leer «{}»: {}	Ezin izan da «{}» irakurri: {}
+Romper el vínculo	Hautsi esteka
+Tiene contraseña: ábrelo antes en otra pestaña	Pasahitza du: ireki lehenago beste fitxa batean
+Vínculos con otros libros	Beste liburuekiko estekak
+Vínculos con otros libros…	Beste liburuekiko estekak…
+Ya se están leyendo otros libros	Beste liburuak irakurtzen ari dira jada
+sin leer	irakurri gabe
+valores guardados	gordetako balioak
+{} fórmulas	{} formula
+«{}» ya no tiene la hoja «{}»	«{}» liburuak ez du jada «{}» orria
+Tamaño de la imagen (mm)	Irudiaren tamaina (mm)

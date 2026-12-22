@@ -288,6 +288,8 @@ impl App {
         let mut wanted = p.modify.for_save(chosen);
         let key = crate::encrypted::for_save(key, p.password.as_ref(), &path).map_err(|e| p.note = Some(trf!("No se ha guardado: {}", e))).ok()?;
         let mut lost = vec![];
+        // The links to other workbooks, which start from the folder of the file.
+        let mut was_in = None;
         let r = (|| -> Result<bool, String> {
             // Already in the format of the file, if there was something to do while it was checked.
             let mut done = None;
@@ -316,6 +318,11 @@ impl App {
                     }
                     let (own, props) = (&p.path, p.props.as_ref().map(|x| &x.0));
                     let other = crate::formats::target_kind(&path, own).is_some();
+                    let books = v.workbook.books.clone();
+                    if let Some(d) = std::path::absolute(&path).ok().as_deref().and_then(Path::parent) {
+                        e.place_books(&mut v.workbook, d);
+                    }
+                    was_in = Some(books);
                     let (b, r) = e.bytes_and(&v.workbook, |b| other.then(|| super::tools::properties::for_saving(&path, own, props, b.to_vec())))?;
                     done = r;
                     b
@@ -352,6 +359,9 @@ impl App {
         })();
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         self.shared.files.lost.clone_from(&lost);
+        if let (Some(old), View::Sheet(v), Some(e)) = (was_in.filter(|_| copying || r.is_err()), &mut p.view, &mut p.editor) {
+            e.restore_books(&mut v.workbook, old);
+        }
         match r {
             Ok(true) if copying => {
                 p.note = Some(trf!("Copia guardada en {}", name));

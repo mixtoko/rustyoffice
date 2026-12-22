@@ -51,6 +51,8 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - Format Cells: numbers, alignment, font, borders, fill, protection.
 - Several formats in the text of a cell: while editing, in the cell or in the input line, select a part and give it bold, italic, underline, strikethrough, colour, font, size, superscript or subscript. Kept when copying, replacing and saving in XLSX and ODS.
 - Data form (Data > Form): a list one record at a time, to go through it, change it, add records with the formulas and formats of the last one, and delete them.
+- Pictures in the headers and footers of the pages, such as a logo, in each zone and with their size: seen, printed and kept in XLSX; in ODS, one in each header or footer.
+- Formulas that read other workbooks (`='[prices.xlsx]Sheet1'!B2`, XLSX, ODS, XLS or CSV), kept in XLSX and ODS with their last values. Opening a file never reads another one: Edit > Links to Other Workbooks updates them, changes their source or breaks the link. Only files of this computer, not of the network.
 - Automatic or manual calculation (Cells > Calculation Options): by hand, F9 computes what is pending, which the status bar shows, and Ctrl+Shift+F9 everything; circular references can be iterated, with a number of steps and a minimum change. Kept in XLSX and ODS.
 - Several sheets at once: Ctrl or Shift on their tabs (or Ctrl+Shift+Page Up/Down) and what is typed, deleted, formatted, pasted, inserted or removed goes to all of them, undone in one step; they can be printed or exported on their own.
 - Conditional formatting with colour scales, icon sets and data bars (with axis and negative values).

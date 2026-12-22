@@ -1000,3 +1000,17 @@ Una escala de tiempo necesita un campo que solo tenga fechas	A timeline needs a 
 Todos los periodos	All Periods
 no se ha podido leer el diccionario personal	the personal dictionary could not be read
 el diccionario personal está lleno	the personal dictionary is full
+Ese libro no está en la lista	That workbook is not in the list
+Ese nombre de hoja no puede ser	That sheet name is not possible
+no se pudo leer entero	it could not be read whole
+son demasiadas celdas	there are too many cells
+Ese enlace ya no existe	That link no longer exists
+Hay fórmulas de ese libro sin valor: actualízalas antes	Some formulas of that workbook have no value: update them first
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Some defined names read that workbook: change or remove them first
+Ese no es el nombre de un libro	That is not the name of a workbook
+Solo se leen libros de este equipo, no de la red	Only workbooks of this computer are read, not of the network
+Escribe el enlace en una celda	Write the link in a cell
+Este libro ya lee demasiados libros	This workbook already reads too many workbooks
+No existe ese libro	That workbook does not exist
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	This sheet has a header drawing that RustyOffice cannot change
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	An ODS only keeps one picture in each header or footer.

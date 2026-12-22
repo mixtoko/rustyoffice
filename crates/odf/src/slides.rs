@@ -277,7 +277,7 @@ pub(crate) fn dimensions(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
             let m = b[i + 1];
             let len = be16(i + 2)? as usize;
             if m == 0xE0 && b.get(i + 4..i + 9) == Some(b"JFIF\0") {
-                let (u, x, y) = (b[i + 11], be16(i + 12)? as f64, be16(i + 14)? as f64);
+                let (u, x, y) = (*b.get(i + 11)?, be16(i + 12)? as f64, be16(i + 14)? as f64);
                 if x > 1. && y > 1. && (u == 1 || u == 2) {
                     let f = if u == 2 { 2.54 } else { 1. };
                     (dx, dy) = (x * f, y * f);

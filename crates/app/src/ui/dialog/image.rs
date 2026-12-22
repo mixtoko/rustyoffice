@@ -12,6 +12,10 @@ impl App {
     pub(in super::super) fn set_sheet_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
+        // For the dialog that asked for it.
+        if self.dialog.is_some() {
+            return self.give_dialog(id, Box::new(path));
+        }
         let Some((sheet, _, cell)) = self.active() else { return };
         match super::super::pictures::from_file(&path, &mut self.fonts) {
             Ok(p) => {
