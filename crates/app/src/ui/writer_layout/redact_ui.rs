@@ -430,4 +430,26 @@ pub(super) mod tests {
         assert!(b.app.tabs[b.app.current].note.as_ref().is_some_and(|n| n.contains(&trf!("Sitios tapados: {}", 2)) && n.len() > 60));
         assert!(b.app.writer_layout.redaction.made.is_none());
     }
+    #[test]
+    fn a_mail_merge_asks_too() {
+        let mut b = secret_document();
+        let id = b.app.tabs[b.app.current].id;
+        assert!(!b.app.marks_ask_merge(id, What::Pdf));
+        b.app.edit_word(|e, s| e.mark_redactions(s, "mireia").map(|r| r.0));
+        assert!(b.app.marks_ask_merge(id, What::Pdf) && b.app.prompt.is_some());
+        b.app.reply(Action::Cancelled);
+        assert!(b.app.marks_ask_merge(id, What::Folder));
+        // Once answered, that one goes on, and only that one.
+        assert!(!b.app.marks_ask_merge(id, What::Folder) && b.app.marks_ask_merge(id, What::Folder));
+    }
+    #[test]
+    fn pages_are_looked_at_again() {
+        let s = Secrets::new(["zoraida"]);
+        let link = |t: &str| Page { links: vec![layout::PageLink { bbox: [0.; 4], target: t.into() }], ..Default::default() };
+        let mut f = None;
+        assert!(says(&link("https://a.es/zor%61ida"), &s, &mut f) && !says(&link("https://a.es/"), &s, &mut f));
+        let svg = |t: &str| Command::Image { x: 0., y: 0., w: 50., h: 50., data: Arc::new(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"50\" height=\"50\"><text x=\"5\" y=\"20\">{t}</text></svg>").into_bytes()), clip: [0.; 4] };
+        let page = |t| Page { width: 90., height: 90., commands: vec![svg(t)], ..Default::default() };
+        assert!(says(&page("Zoraida"), &s, &mut f) && !says(&page("Lorena"), &s, &mut f));
+    }
 }
