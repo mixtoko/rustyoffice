@@ -54,7 +54,7 @@ impl App {
 }
 
 /// Box of a shape as drawn, rotation included.
-fn extent(f: &ShapeView) -> [f32; 4] {
+pub(super) fn extent(f: &ShapeView) -> [f32; 4] {
     let [x, y, w, h] = f.bbox;
     if f.rotation == 0. {
         return [x, y, x + w, y + h];

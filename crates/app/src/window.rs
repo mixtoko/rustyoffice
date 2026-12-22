@@ -76,6 +76,7 @@ pub trait Screen {
         None
     }
     fn wheel_separate(&mut self, _dy: f64) {}
+    fn release_separate(&mut self) {}
     fn finish_show(&mut self) -> Option<WindowCommand> {
         None
     }
@@ -249,6 +250,9 @@ impl Screen for App {
     }
     fn click_separate(&mut self, x: f32, y: f32, right_click: bool) -> Option<WindowCommand> {
         App::click_separate(self, x, y, right_click)
+    }
+    fn release_separate(&mut self) {
+        App::release_separate(self)
     }
     fn wheel_separate(&mut self, dy: f64) {
         App::wheel_separate(self, dy)
@@ -542,7 +546,8 @@ impl<P: Screen> Frame<P> {
                         "ods" => d.add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]).add_filter(crate::lang::tr("Texto con tabuladores (solo esta hoja)"), &["tsv", "tab"]),
                         "csv" => d.add_filter(crate::lang::tr("CSV"), &["csv"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]),
                         "odg" => d.add_filter(crate::lang::tr("Dibujo ODF"), &["odg"]).add_filter(crate::lang::tr("PDF"), &["pdf"]).add_filter(crate::lang::tr("Imagen PNG (esta página)"), &["png"]).add_filter(crate::lang::tr("Imagen SVG (esta página)"), &["svg"]),
-                        "png" => d.add_filter(crate::lang::tr("Imagen PNG"), &["png"]).add_filter(crate::lang::tr("Imagen SVG"), &["svg"]),
+                        "png" => d.add_filter(crate::lang::tr("Imagen PNG"), &["png"]).add_filter(crate::lang::tr("Imagen JPG"), &["jpg", "jpeg"]).add_filter(crate::lang::tr("Imagen SVG"), &["svg"]),
+                        "jpg" => d.add_filter(crate::lang::tr("Imagen JPG"), &["jpg", "jpeg"]).add_filter(crate::lang::tr("Imagen PNG"), &["png"]),
                         "svg" => d.add_filter(crate::lang::tr("Imagen SVG"), &["svg"]).add_filter(crate::lang::tr("Imagen PNG"), &["png"]),
                         e => d.add_filter(crate::lang::tr("Mismo formato"), &[e]),
                     };
@@ -575,6 +580,7 @@ impl<P: Screen> Frame<P> {
                     let r = match what {
                         crate::ui::FilesFor::Slides => d.set_title(crate::lang::tr("Importar diapositivas")).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Sheets => d.set_title(crate::lang::tr("Insertar hojas de un archivo")).add_filter(crate::lang::tr(crate::component::Component::Calc.token().kinds), crate::component::Component::Calc.token().extensions).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Link => d.set_title(crate::lang::tr("Elegir un archivo")).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Album => d.set_title(crate::lang::tr("Álbum de fotos")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_files(),
                     };
                     if let Some(r) = r {
@@ -664,6 +670,10 @@ impl<P: Screen> Frame<P> {
                     _ => None,
                 };
                 self.run_request(e, o);
+            }
+            WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
+                self.app.release_separate();
+                self.redraw();
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let dy = match delta {

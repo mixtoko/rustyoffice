@@ -3473,6 +3473,90 @@ vacío: la que siga	vide : celle qui suit
 Insertar hojas de un archivo	Insérer des feuilles d’un fichier
 Insertar un nombre…	Insérer un nom…
 El libro no tiene nombres	Le classeur n’a pas de noms
+Línea…	Ligne…
+Calidad (1 a 100)	Qualité (1 à 100)
+Esta página	Cette page
+Exportada la imagen {}	Image {} exportée
+Exportadas {} páginas junto a {}	{} pages exportées à côté de {}
+Exportar como imagen	Exporter comme image
+Exportar como imagen…	Exporter comme image…
+Fondo transparente	Arrière-plan transparent
+JPG, para fotos	JPG, pour les photos
+PNG, sin pérdidas	PNG, sans perte
+Por el alto (píxeles)	Par la hauteur (pixels)
+Por el ancho (píxeles)	Par la largeur (pixels)
+Por la resolución (ppp)	Par la résolution (ppp)
+Qué	Quoi
+SVG, vectorial	SVG, vectoriel
+no se puede exportar	l'export est impossible
+{} × {} píxeles	{} × {} pixels
+Cambiar nombre	Renommer
+Las formas de una capa eliminada pasan a la capa por defecto	Les formes d'un calque supprimé passent au calque par défaut
+Las formas nuevas van a	Les nouvelles formes vont dans
+La descripción es lo que oye quien usa un lector de pantalla	La description est ce qu'entendent les utilisateurs de lecteurs d'écran
+Nombre y descripción	Nom et description
+Nombre y descripción…	Nom et description…
+Rellenar con una imagen…	Remplir avec une image…
+Área…	Remplissage…
+Color de las líneas	Couleur des lignes
+Color del borde	Couleur du bord
+Color del centro	Couleur du centre
+Con línea	Avec ligne
+Degradado	Dégradé
+Elige antes una forma con relleno	Choisissez d'abord une forme avec un remplissage
+Esta forma no tiene una línea propia	Cette forme n'a pas de ligne propre
+Final	Fin
+Líneas cruzadas	Lignes croisées
+No se ha puesto la imagen: {}	L'image n'a pas été placée : {}
+Primer color	Première couleur
+Principio	Début
+Segundo color	Deuxième couleur
+Trama	Hachures
+Área	Remplissage
+Invertir el orden	Inverser l'ordre
+Ver de cerca lo elegido	Zoomer sur la sélection
+Imagen JPG	Image JPG
+OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument n'a pas de segments : le filtre est enregistré, pas ses boutons
+Segmentación de datos…	Segment…
+Tipo de gráfico dinámico	Type de graphique croisé dynamique
+Ese tipo de gráfico no vale para una tabla dinámica	Ce type de graphique ne convient pas à une table dynamique
+Columnas para filtrar con botones	Colonnes à filtrer avec des boutons
+Insertar segmentación de datos	Insérer un segment
+Pon el cursor en una tabla o en una tabla dinámica	Placez le curseur dans un tableau ou une table dynamique
+Pluma	Stylo
+✓ Pluma	✓ Stylo
+Ir a la diapositiva…	Aller à la diapositive…
+Mover al final	Déplacer à la fin
+Mover al principio	Déplacer au début
+Propiedades de la diapositiva…	Propriétés de la diapositive…
+Eso no es un archivo	Ce n'est pas un fichier
+Se pregunta siempre antes de abrirlo	Une confirmation est toujours demandée avant de l'ouvrir
+Un archivo	Un fichier
+Ajustar el contenido al tamaño nuevo	Ajuster le contenu à la nouvelle taille
+El tamaño y la numeración son de toda la presentación.	La taille et la numérotation valent pour toute la présentation.
+Ir a la diapositiva	Aller à la diapositive
+Mostrar los objetos del patrón	Afficher les objets du masque
+Número de la primera diapositiva	Numéro de la première diapositive
+Número o nombre	Numéro ou nom
+Pantalla 16:10	Écran 16:10
+Pantalla 4:3	Écran 4:3
+Propiedades de la diapositiva	Propriétés de la diapositive
+el número va de 0 a 9999	le numéro va de 0 à 9999
+Borrar los trazos (E)	Effacer les traits (E)
+Conservar	Conserver
+Has dibujado en una diapositiva durante la presentación.	Vous avez dessiné sur une diapositive pendant la présentation.
+Has dibujado en {} diapositivas durante la presentación.	Vous avez dessiné sur {} diapositives pendant la présentation.
+Los trazos se quedan como líneas que se pueden cambiar.	Les traits restent sous forme de lignes modifiables.
+Marcador (Ctrl+I)	Surligneur (Ctrl+I)
+Pluma (Ctrl+P)	Stylo (Ctrl+P)
+Quitar el último trazo (Ctrl+Z)	Retirer le dernier trait (Ctrl+Z)
+¿Conservar lo dibujado?	Conserver les dessins ?
+Dibujar ›	Dessiner ›
+Ir a la diapositiva {}	Aller à la diapositive {}
+Pantalla blanca (W)	Écran blanc (W)
+Pantalla negra (B)	Écran noir (B)
+Puntero láser (L)	Pointeur laser (L)
+Elegir un archivo	Choisir un fichier
 De izquierda a derecha	De gauche à droite
 De derecha a izquierda	De droite à gauche
 Hoja de derecha a izquierda	Feuille de droite à gauche

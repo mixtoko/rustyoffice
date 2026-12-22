@@ -12,14 +12,24 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Fontwork (WordArt) in RustyWriter, RustyImpress and RustyDraw: a gallery of styles, text bent along the 40 OOXML text warps with fill, outline, shadow and adjust handles, kept in PPTX, DOCX, ODP, ODG and ODT and exported to PDF as vectors.
 - Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
   automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
+- Slicers of tables and pivot tables in RustyCalc (Data > Slicer), read from and saved to XLSX; columns inserted and
+  deleted across a table, tables without a header row, and pivot charts with a kind and field buttons that filter.
 - Right-to-left text (Arabic, Hebrew, Persian, Urdu) in every app with the Unicode Bidirectional Algorithm: paragraph direction, mirrored alignment, indents,
   lists and tables, cursor and arrows in visual order in RustyWriter; right-to-left sheets in RustyCalc and paragraphs in RustyImpress and RustyDraw; kept in DOCX, ODF, XLSX and PPTX, and searchable in PDF.
 - RustyCalc: insert sheets from another file, duplicated sheets keep their charts, images and notes, show or hide grid lines, headers and zeros,
   value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
 
+### RustyImpress
+- Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
+- Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.
+
 ### RustyDraw
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as
   shapes, images, encrypted PDFs with their password; saved as ODG, never over the PDF.
+- Yellow handles on preset shapes, several shapes resized and rotated together, Shift, Alt and Ctrl while drawing and
+  dragging, Area and Line dialogs, pictures as fill, and shape names and descriptions (also in RustyImpress).
+- Export as Image: PNG, JPG or SVG at any resolution, with a transparent background, one page or all; layers can be
+  renamed, deleted, drawn on and left out of print; moved connector bends are kept in ODG.
 
 ### Performance
 - The program is 11 % smaller (33.0 to 29.3 MB) and its windows take 1 to 2 MB less memory, with the same
@@ -31,6 +41,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - RustyCalc functions compared with LibreOffice over tens of thousands of formulas: range operators between functions, lookups in unsorted or computed
   lists, empty cells given as arguments, limits of statistical functions, dates before March 1900 and many error codes.
+- The packages bring the licences of the libraries inside the program (`THIRD-PARTY-LICENSES.txt`, written by `tools/third_party.py`).
 - Sheets of more than 3,000 pages are exported and printed whole, up to 20,000 pages, and `--pdf` now says when some are left out.
 - Closer to LibreOffice when opening and saving: date formats and today's date in templates, page breaks before tables, endnotes on their own page, hidden slides left out of the PDF, old presentation backgrounds, empty files, printed sheet columns, and grouped shapes from DOC files; `tools/fidelity.py --import` measures PDF import.
 

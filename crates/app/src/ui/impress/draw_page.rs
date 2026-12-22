@@ -34,7 +34,9 @@ fn cmd(c: DrawCmd) -> Action {
 
 impl App {
     pub(super) fn fill_menu(&mut self) {
-        let v = FILLS.iter().enumerate().map(|(k, e)| e.map_or_else(rule, |(n, _)| op(n, "", cmd(DrawCmd::Fill(k as u8))))).collect();
+        let v: Vec<bar::Choice> = FILLS.iter().enumerate().map(|(k, e)| e.map_or_else(rule, |(n, _)| op(n, "", cmd(DrawCmd::Fill(k as u8)))))
+            .chain([rule(), op("Área…", "", cmd(DrawCmd::AreaDialog)), op("Rellenar con una imagen…", "", cmd(DrawCmd::PictureFill))])
+            .collect();
         self.menu_op(Op::Drawing(OpD::Tool(DrawCmd::FillMenu)), v);
     }
     pub(super) fn set_fill(&mut self, k: u8, ids: Vec<u32>) {

@@ -81,6 +81,7 @@ impl App {
     }
     /// The plain job: every page (in a workbook, the visible sheets or the one in view).
     pub(super) fn basic_job(&mut self, target: Target) -> Option<Job> {
+        self.load_drawing();
         let p = self.tabs.get_mut(self.current)?;
         let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0).to_string();
         let prints = !matches!(target, Target::File(_));

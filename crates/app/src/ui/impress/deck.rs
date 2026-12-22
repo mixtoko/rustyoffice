@@ -39,6 +39,11 @@ pub(in crate::ui) enum DeckCmd {
     RenameMaster,
     DeleteMaster,
     MasterMenu,
+    /// Name, size and numbers of the slides.
+    Properties,
+    GoTo,
+    /// Takes the picked slides to the start or the end.
+    MoveTo(bool),
 }
 pub(super) fn deck(c: DeckCmd) -> Action {
     obj(OpO::Deck(c))
@@ -54,6 +59,8 @@ pub enum FilesFor {
     Album,
     /// Sheets of another workbook.
     Sheets,
+    /// A file a link leads to.
+    Link,
 }
 
 /// `1-3, 5` as positions from 0, in the order written. `None` if it is not understood.
@@ -157,6 +164,19 @@ impl App {
                 return Some(WindowCommand::Image(id));
             }
             DeckCmd::Shapes => self.open_shape_search(),
+            DeckCmd::Properties => self.open_slide_properties(),
+            DeckCmd::GoTo => self.open_go_to_slide(),
+            DeckCmd::MoveTo(start) => {
+                self.with_slides(|v, _| {
+                    v.leave_notes()?;
+                    let p = v.picked();
+                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
+                    let gap = if start { 0 } else { e.num() };
+                    let at = e.move_slides(&p, gap)?;
+                    v.extra.picked = if p.len() > 1 { (at..at + p.len()).collect() } else { vec![] };
+                    v.go_to(at)
+                });
+            }
             DeckCmd::MasterMenu => {
                 let class = self.slides().and_then(|v| Some(v.editor.as_ref()?.masters().get(v.current.checked_sub(MASTER)?)?.class));
                 let is_master = class == Some(MasterKind::Master);
@@ -251,6 +271,7 @@ impl App {
         }
         match what {
             FilesFor::Sheets => {}
+            FilesFor::Link => self.give_dialog(id, Box::new(files[0].clone())),
             FilesFor::Slides => self.open_import(&files[0]),
             FilesFor::Album => {
                 let mut pictures = files;

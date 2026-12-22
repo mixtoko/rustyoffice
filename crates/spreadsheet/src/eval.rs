@@ -346,6 +346,9 @@ impl<'a> Ctx<'a> {
                 if let Some((h, r)) = self.workbook.table_ref(n, i, self.cell) {
                     return Some(Ok((if h == i { self.sheet } else { &self.workbook.sheets[h] }, r)));
                 }
+                if let Some(e) = self.workbook.table_ref_error(n) {
+                    return Some(Err(e));
+                }
                 let d = self.workbook.name(n, i)?;
                 let e = crate::parse::parse(&d.formula)?;
                 (matches!(e, Expr::R(_)) || da_ref(&e)).then(|| self.abs().range_of(&e)).flatten()

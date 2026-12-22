@@ -896,3 +896,22 @@ Son demasiados nombres de una vez	There are too many names at once
 Esa hoja no se ha podido leer entera	That sheet could not be read entirely
 Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	The two workbooks count dates from different days: they cannot be joined
 La hoja tiene una tabla dinámica: no se puede duplicar	The sheet has a pivot table: it cannot be duplicated
+esta forma no tiene puntos de ajuste	this shape has no adjustment points
+Ese gráfico ya no existe	That chart no longer exists
+Ese tipo de gráfico no vale para una tabla dinámica	That chart type cannot be used with a pivot table
+objeto no compatible no visible	unsupported object not shown
+Esa segmentación filtra algo que aquí no se conoce	That slicer filters something that is not known here
+Esa segmentación ya no existe	That slicer no longer exists
+Esa tabla dinámica ya no existe	That pivot table no longer exists
+Ese valor ya no está	That value is no longer there
+Hay demasiados valores distintos para elegir varios	There are too many different values to choose several
+La tabla de esa segmentación ya no existe	The table of that slicer no longer exists
+La tabla dinámica de esa segmentación ya no existe	The pivot table of that slicer no longer exists
+La tabla dinámica ya no tiene ese campo	The pivot table no longer has that field
+La tabla necesita su fila de encabezado para filtrarse	The table needs its header row to be filtered
+Un CSV no guarda segmentaciones: guárdalo como Excel	A CSV cannot hold slicers: save it as Excel
+La primera fila de la tabla tiene que seguir en su sitio	The first row of the table has to stay where it is
+La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	The table has a filter that cannot be moved here: remove it first
+el número va de 0 a 9999	the number goes from 0 to 9999
+Número total de diapositivas	Total number of slides
+eso no es un archivo	that is not a file

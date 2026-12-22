@@ -68,7 +68,7 @@ fn hostile() {
     assert_eq!(calc(&h, &format!("1{}", "+1".repeat(900))), Some(Value::Num(901.)));
     let f = format!("{}1{}", "ABS(".repeat(50), ")".repeat(50));
     assert_eq!(calc(&h, &f), Some(Value::Num(1.)));
-    let t = Instant::now();
+    let t = testdir::CpuTimer::start();
     assert_eq!(calc(&h, &format!("{}1{}", "ISERROR(".repeat(50), ")".repeat(50))), Some(Value::Log(false)));
     assert!(t.elapsed().as_secs() < 2);
 }

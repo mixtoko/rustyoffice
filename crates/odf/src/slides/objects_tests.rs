@@ -148,7 +148,7 @@ fn names_of_pages_in_links() {
     assert_eq!(f("#Diapositiva 2").as_deref(), Some("#slide:1"));
     assert_eq!(f("#page#action?jump=endshow").as_deref(), Some("#show:endshow"));
     assert_eq!(f("https://example.org").as_deref(), Some("https://example.org"));
-    for bad in ["#Diapositiva 9", "#otra", "#7", "file:///etc/passwd", "#action?jump=quit"] {
+    for bad in ["#Diapositiva 9", "#otra", "#7", "inside.pdf", "javascript:x", "#action?jump=quit"] {
         assert_eq!(f(bad), None, "{bad}");
     }
 }
@@ -168,4 +168,64 @@ fn write_sample() {
         }
     }
     std::fs::write(format!("{d}/objects.txt"), seen(sample()).join("\n")).unwrap();
+}
+
+#[test]
+fn links_to_files() {
+    let mut e = Editor::blank();
+    let files = ["report 1.pdf", "../data/b.xlsx#Sheet1", "file:///home/ana/c.odt", "C:\\docs\\d.docx"];
+    let ids: Vec<u32> = files.iter().map(|f| {
+        let id = e.insert_shape(0, 0, [10., 10., 100., 50.]).unwrap();
+        e.set_click_action(0, &[id], Some(&ClickAction::File(f.to_string()))).unwrap();
+        id
+    }).collect();
+    let body = e.draw(0, &mut Default::default()).unwrap().1.iter().find(|s| s.id == ids[0]).unwrap().text.as_ref().unwrap().body;
+    let (body, end) = e.write(0, ids[0], body, BodyPos::default(), BodyPos::default(), "text", &[]).unwrap();
+    e.link(0, ids[0], body, BodyPos::default(), end, Some(&ClickAction::File("t.pdf".into()))).unwrap();
+    assert!(e.set_click_action(0, &[ids[0]], Some(&ClickAction::File("javascript:x".into()))).is_err());
+    let targets = |b: Vec<u8>| -> Vec<String> {
+        let mut e = Editor::new(b).unwrap();
+        let p = e.draw(0, &mut Default::default()).unwrap().0;
+        p.links.iter().filter_map(|l| match e.action_of(&l.target)? {
+            ClickAction::File(f) => Some(f),
+            _ => None,
+        }).collect()
+    };
+    let pptx = e.bytes().unwrap();
+    let first = targets(pptx.clone());
+    assert_eq!(first.len(), 5);
+    let odp = from_pptx(&pptx).unwrap().bytes;
+    let x = draw_tests::part(&odp, "content.xml");
+    // In ODF the document counts as a folder.
+    for h in ["\"../report%201.pdf\"", "\"../../data/b.xlsx#Sheet1\"", "\"file:///home/ana/c.odt\"", "\"file:///C:/docs/d.docx\"", "\"../t.pdf\""] {
+        assert!(x.contains(&format!("xlink:href={h}")), "{h}");
+    }
+    let back = to_pptx(&odp).unwrap().bytes;
+    let mut again = targets(back);
+    again.sort();
+    let mut want = vec!["report%201.pdf", "../data/b.xlsx#Sheet1", "file:///home/ana/c.odt", "file:///C:/docs/d.docx", "t.pdf"];
+    want.sort();
+    assert_eq!(again, want);
+}
+#[test]
+fn numbers_of_the_slides() {
+    let mut e = Editor::blank();
+    let id = e.insert_text_box(0, [50., 50., 300., 40.]).unwrap();
+    let body = e.draw(0, &mut Default::default()).unwrap().1.iter().find(|s| s.id == id).unwrap().text.as_ref().unwrap().body;
+    let start = presentation::edit::BodyPos::default();
+    let (body, end) = e.insert_field(0, id, body, start, start, TextField::Number, &[]).unwrap();
+    e.insert_field(0, id, body, end, end, TextField::Count, &[]).unwrap();
+    e.duplicate(0).unwrap();
+    e.set_first_number(7).unwrap();
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    let x = draw_tests::part(&odp, "content.xml");
+    assert!(x.contains("ro:first-number=\"7\"") && x.contains("<text:page-count>"));
+    let mut e = Editor::new(to_pptx(&odp).unwrap().bytes).unwrap();
+    assert_eq!(e.first_number(), 7);
+    let text = |e: &mut Editor| e.draw(1, &mut Default::default()).unwrap().0.text();
+    assert!(text(&mut e).contains("82"));
+    // It is written again when there are more.
+    let before = e.version(1);
+    e.duplicate(0).unwrap();
+    assert!(e.version(1) != before && text(&mut e).contains("83"));
 }

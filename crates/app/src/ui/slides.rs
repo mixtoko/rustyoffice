@@ -20,6 +20,10 @@ pub(crate) mod sound;
 mod triggers;
 #[path = "show_extra.rs"]
 mod extra;
+#[path = "show_ink.rs"]
+pub(super) mod ink;
+#[path = "show_ask.rs"]
+mod ask;
 #[path = "transitions.rs"]
 mod transitions;
 #[cfg(test)]
@@ -57,13 +61,21 @@ pub(super) enum ShowCmd {
     Char(i8),
     /// Opens the list of slides in the menu.
     GoToMenu,
+    /// Opens the pen's list in the menu.
+    PenMenu,
+    Pen(ink::PenCmd),
 }
 
 pub(super) struct ShowMenu {
     x: f32,
     y: f32,
-    /// The slide list is open beside it.
-    go_to: bool,
+    /// The list open beside it.
+    sub: Option<Sub>,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Sub {
+    Slides,
+    Pen,
 }
 
 /// Running slide show.
@@ -98,7 +110,7 @@ pub(super) struct SlideShow {
     /// Show position whose first effects already started by themselves.
     auto_hecho: Option<usize>,
     /// Preview, settings and rehearsal of the show.
-    extra: extra::ShowExtra,
+    pub(super) extra: extra::ShowExtra,
     /// Trigger clicks played: (slide, trigger shape, click position where they were played).
     fired: Vec<(usize, u32, usize)>,
     sound: sound::Player,
@@ -223,8 +235,9 @@ impl App {
         Some(WindowCommand::Fullscreen(true))
     }
     pub(super) fn end_show(&mut self) -> Option<WindowCommand> {
-        let p = self.show.take()?;
+        let mut p = self.show.take()?;
         self.finish_rehearsal(&p);
+        let strokes = p.extra.ink.take();
         let i = *p.order.get(p.i.min(p.order.len() - 1))?;
         if let Some(View::Slides(v)) = self.tabs.iter_mut().find(|x| x.id == p.tab).map(|p| &mut p.view) {
             let _ = v.go_to(i);
@@ -232,6 +245,7 @@ impl App {
         if let Some(t) = self.tabs.iter_mut().find(|x| x.id == p.tab) {
             t.leave_editing();
         }
+        self.ask_to_keep_ink(p.tab, strokes);
         Some(WindowCommand::Fullscreen(false))
     }
     pub(super) fn show_view(&mut self) -> Option<&mut SlidesView> {
@@ -385,7 +399,7 @@ impl App {
     }
     pub(super) fn show_cmd(&mut self, m: ShowCmd) -> Option<WindowCommand> {
         let p = self.show.as_mut()?;
-        if m != ShowCmd::GoToMenu {
+        if !matches!(m, ShowCmd::GoToMenu | ShowCmd::PenMenu) {
             p.menu = None;
         }
         match m {
@@ -396,7 +410,11 @@ impl App {
                 let c = if m == ShowCmd::Black { 0 } else { 0xFFFFFF };
                 p.screen = if p.screen == Some(c) { None } else { Some(c) };
             }
-            ShowCmd::Laser => p.laser = !p.laser,
+            ShowCmd::Laser => {
+                p.laser = !p.laser;
+                p.extra.ink.tool = None;
+            }
+            ShowCmd::Pen(c) => self.pen_cmd(c),
             ShowCmd::Console => {
                 if !p.separate {
                     p.console.visible = !p.console.visible;
@@ -407,19 +425,39 @@ impl App {
             ShowCmd::Pause => p.console.pause(),
             ShowCmd::Restart => p.console.reset(),
             ShowCmd::Char(d) => p.console.letter(d),
-            ShowCmd::GoToMenu => {
+            ShowCmd::GoToMenu | ShowCmd::PenMenu => {
+                let sub = Some(if m == ShowCmd::PenMenu { Sub::Pen } else { Sub::Slides });
                 if let Some(x) = &mut p.menu {
-                    x.go_to = !x.go_to;
+                    x.sub = if x.sub == sub { None } else { sub };
                 }
             }
         }
         None
     }
-    pub(super) fn show_key(&mut self, k: Key) -> Option<WindowCommand> {
+    pub(super) fn show_key(&mut self, k: Key, m: Mods) -> Option<WindowCommand> {
         let p = self.show.as_mut()?;
+        if p.extra.question.is_some() {
+            return match k {
+                Key::Enter => self.answer_question(true),
+                Key::Esc => self.answer_question(false),
+                _ => None,
+            };
+        }
+        if m.ctrl {
+            use ink::{PenCmd, Tool};
+            match k {
+                Key::Char('p') => self.pen_cmd(PenCmd::Tool(Tool::Pen)),
+                Key::Char('i') => self.pen_cmd(PenCmd::Tool(Tool::Marker)),
+                Key::Char('z') => self.pen_cmd(PenCmd::Undo),
+                _ => {}
+            }
+            return None;
+        }
         match k {
             Key::Esc if p.menu.is_some() => p.menu = None,
             Key::Esc if !p.number.is_empty() => p.number.clear(),
+            Key::Esc if p.extra.ink.tool.is_some() => p.extra.ink.tool = None,
+            Key::Char('e') => self.pen_cmd(ink::PenCmd::Clear),
             Key::Esc | Key::F5 => return self.end_show(),
             Key::Char(c) if c.is_ascii_digit() => {
                 if p.number.len() < 5 {
@@ -449,14 +487,20 @@ impl App {
     pub(super) fn show_click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
         let p = self.show.as_mut()?;
         p.mouse = (x, y);
+        if p.extra.question.is_some() {
+            return self.question_click(x, y);
+        }
         if p.menu.is_some() {
             let m = self.show_menu_option(x, y);
             if let Some(p) = self.show.as_mut() {
-                if m != Some(ShowCmd::GoToMenu) {
+                if !matches!(m, Some(ShowCmd::GoToMenu | ShowCmd::PenMenu)) {
                     p.menu = None;
                 }
             }
             return m.and_then(|m| self.show_cmd(m));
+        }
+        if self.ink_press(x, y, false) {
+            return None;
         }
         if let Some(o) = self.media_click(x, y) {
             return o;
@@ -473,16 +517,19 @@ impl App {
         if let Some(p) = self.show.as_mut() {
             p.mouse = (x, y);
             p.moved_at = Instant::now();
-            p.menu = Some(ShowMenu { x, y, go_to: false });
+            if p.extra.question.is_none() {
+                p.menu = Some(ShowMenu { x, y, sub: None });
+            }
         }
     }
     /// The pointer moved over the show. Whether to repaint.
     pub(super) fn show_mouse_move(&mut self, x: f32, y: f32) -> bool {
+        let drawn = self.ink_move(x, y);
         let Some(p) = self.show.as_mut() else { return false };
         let still = p.moved_at.elapsed() >= CURSOR_IDLE;
         p.mouse = (x, y);
         p.moved_at = Instant::now();
-        p.laser || p.menu.is_some() || still
+        drawn || p.laser || p.menu.is_some() || p.extra.question.is_some() || still
     }
     pub(super) fn show_wheel(&mut self, dy: f64) {
         if dy == 0. {
@@ -496,14 +543,14 @@ impl App {
     }
     /// The pointer should be hidden over the show.
     pub(super) fn show_cursor_hidden(&self) -> bool {
-        self.show.as_ref().is_some_and(|p| p.menu.is_none() && (p.laser || p.moved_at.elapsed() >= CURSOR_IDLE) && (p.separate || !p.console.visible))
+        self.show.as_ref().is_some_and(|p| p.menu.is_none() && p.extra.question.is_none() && p.extra.ink.tool.is_none() && (p.laser || p.moved_at.elapsed() >= CURSOR_IDLE) && (p.separate || !p.console.visible))
     }
     /// When something has to change by itself: the console clock or hiding the pointer.
     pub(super) fn show_next_tick(&self) -> Option<Instant> {
         let p = self.show.as_ref()?;
         let now = Instant::now();
         let clock = p.with_console().then(|| p.console.next_tick(now));
-        let cursor = (!self.show_cursor_hidden() && p.menu.is_none() && (p.separate || !p.console.visible)).then(|| p.moved_at + CURSOR_IDLE);
+        let cursor = (!self.show_cursor_hidden() && p.menu.is_none() && p.extra.question.is_none() && p.extra.ink.tool.is_none() && (p.separate || !p.console.visible)).then(|| p.moved_at + CURSOR_IDLE);
         let only = p.arrival.and_then(|(_, t, d)| Some(t + d?));
         [clock, cursor, only, p.extra.next_tick()].into_iter().flatten().min()
     }
@@ -527,6 +574,11 @@ impl App {
     }
     /// A slide of the show drawn full screen.
     fn show_bitmap(&mut self, k: usize, click: usize, w: usize, h: usize) -> Option<Map> {
+        let mut m = self.clean_bitmap(k, click, w, h)?;
+        self.ink_on_map(k, &mut m);
+        Some(m)
+    }
+    fn clean_bitmap(&mut self, k: usize, click: usize, w: usize, h: usize) -> Option<Map> {
         self.show_steps(k);
         if let Some(a) = self.show.as_ref().and_then(|p| p.anim.as_ref()).filter(|a| a.k == k) {
             return Some(play::still(a, click, w, h, &mut self.painter));
@@ -667,6 +719,17 @@ impl App {
         }
         ready
     }
+    /// The step in progress `ms` milliseconds later: tests do not wait for the clock, which
+    /// also runs while the machine does something else.
+    #[cfg(test)]
+    pub(super) fn advance_step(&mut self, ms: u64) {
+        let d = Duration::from_millis(ms);
+        match self.show.as_mut().and_then(|p| p.step.as_mut()).map(|s| &mut s.run) {
+            Some(Run::Transition { maps: Some(m), .. }) => m.2 -= d,
+            Some(Run::Effects { scene: Some(s), .. }) => s.advance(d),
+            _ => panic!("nothing is playing"),
+        }
+    }
     /// One frame of a transition or of a click's effects. True when it is over.
     fn show_frame(&mut self, l: &mut Canvas) -> bool {
         let Some(Step { a, run }) = self.show.as_mut().and_then(|p| p.step.as_mut()) else { return true };
@@ -698,27 +761,29 @@ impl App {
         let Some(p) = self.show.as_ref() else { return };
         let (tw, th) = p.size;
         let number = p.number.clone();
-        let menu = p.menu.as_ref().map(|m| (m.x, m.y, m.go_to));
+        let menu = p.menu.as_ref().map(|m| (m.x, m.y, m.sub));
         let (laser, mouse) = (p.laser, p.mouse);
         let mut o = vec![];
+        self.ink_overlay(&mut o);
         if !number.is_empty() {
-            let s = format!("Ir a la diapositiva {number}");
+            let s = trf!("Ir a la diapositiva {}", number);
             let w = self.width(&s, 18., false) + 32.;
             o.push(Command::Overlay { x: 20., y: th - 64., w, h: 40., color: 0, alpha: 0.7 });
             self.label(&mut o, &s, 36., th - 44., 18., 0xFFFFFF, false);
         }
-        if let Some((mx, my, go_to)) = menu {
+        if let Some((mx, my, sub)) = menu {
             let items = self.show_menu_items();
             let (x, y) = menu_pos(mx, my, items.len(), MENU_WIDTH, tw, th);
             self.show_menu_box(&mut o, x, y, MENU_WIDTH, &items, mouse);
-            if go_to {
-                let list = self.show_go_to_list();
+            if let Some(sub) = sub {
+                let list = self.sub_items(sub);
                 let (lx, ly) = menu_pos(x + MENU_WIDTH - 4., y + 2. * MENU_ROW_H, list.len(), MENU_WIDTH, tw, th);
                 self.show_menu_box(&mut o, lx, ly, MENU_WIDTH, &list, mouse);
             }
         }
         self.rehearsal_overlay(&mut o, th);
         self.media_overlay(&mut o);
+        self.paint_question(&mut o);
         if laser && mouse.0 >= 0. && menu.is_none() {
             let (x, y) = mouse;
             o.push(Command::Overlay { x: x - 9., y: y - 9., w: 18., h: 18., color: LASER, alpha: 0.25 });
@@ -732,21 +797,28 @@ impl App {
     /// Items of the show's right-click menu.
     fn show_menu_items(&self) -> Vec<(String, Option<ShowCmd>)> {
         let Some(p) = self.show.as_ref() else { return vec![] };
-        let mark = |b: bool| if b { "✓ " } else { "" };
+        let mark = |b: bool, s: &str| format!("{}{}", if b { "✓ " } else { "" }, crate::lang::tr(s));
         let mut v = vec![
             ("Siguiente".into(), Some(ShowCmd::Next)),
             ("Anterior".into(), Some(ShowCmd::Previous)),
-            ("Ir a la diapositiva ›".into(), Some(ShowCmd::GoToMenu)),
+            (mark(false, "Ir a la diapositiva ›"), Some(ShowCmd::GoToMenu)),
             (String::new(), None),
-            (format!("{}Pantalla negra (B)", mark(p.screen == Some(0))), Some(ShowCmd::Black)),
-            (format!("{}Pantalla blanca (W)", mark(p.screen == Some(0xFFFFFF))), Some(ShowCmd::Blank)),
-            (format!("{}Puntero láser (L)", mark(p.laser)), Some(ShowCmd::Laser)),
+            (mark(p.screen == Some(0), "Pantalla negra (B)"), Some(ShowCmd::Black)),
+            (mark(p.screen == Some(0xFFFFFF), "Pantalla blanca (W)"), Some(ShowCmd::Blank)),
+            (mark(p.laser, "Puntero láser (L)"), Some(ShowCmd::Laser)),
+            (mark(p.extra.ink.tool.is_some(), "Dibujar ›"), Some(ShowCmd::PenMenu)),
         ];
         if !p.separate {
             v.push(("Consola del presentador (C)".into(), Some(ShowCmd::Console)));
         }
         v.extend([(String::new(), None), ("Terminar la presentación".into(), Some(ShowCmd::Finish))]);
         v
+    }
+    fn sub_items(&mut self, sub: Sub) -> Vec<(String, Option<ShowCmd>)> {
+        match sub {
+            Sub::Slides => self.show_go_to_list(),
+            Sub::Pen => self.pen_items(),
+        }
     }
     /// Slides around the current one, for "Go to slide".
     fn show_go_to_list(&mut self) -> Vec<(String, Option<ShowCmd>)> {
@@ -784,11 +856,11 @@ impl App {
         let p = self.show.as_ref()?;
         let (tw, th) = p.size;
         let m = p.menu.as_ref()?;
-        let (mx, my, go_to) = (m.x, m.y, m.go_to);
+        let (mx, my, sub) = (m.x, m.y, m.sub);
         let items = self.show_menu_items();
         let (ax, ay) = menu_pos(mx, my, items.len(), MENU_WIDTH, tw, th);
-        if go_to {
-            let list = self.show_go_to_list();
+        if let Some(sub) = sub {
+            let list = self.sub_items(sub);
             let (lx, ly) = menu_pos(ax + MENU_WIDTH - 4., ay + 2. * MENU_ROW_H, list.len(), MENU_WIDTH, tw, th);
             if let Some(m) = item_at(&list, lx, ly, MENU_WIDTH, x, y) {
                 return Some(m);
@@ -833,10 +905,13 @@ impl App {
         if self.show.as_ref().is_some_and(|p| p.with_console()) {
             let before = self.area(self.mouse.0, self.mouse.1);
             self.mouse = (x, y);
-            let c = if self.area(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow };
-            return (before != self.area(x, y), c);
+            let c = if self.area(x, y).is_some() { Cursor::Hand } else { self.pen_cursor(x, y) };
+            return (self.ink_move(x, y) || before != self.area(x, y), c);
         }
         let redraw = self.show_mouse_move(x, y);
+        if self.show.as_ref().is_some_and(|p| p.extra.ink.tool.is_some() && p.menu.is_none()) {
+            return (redraw, Cursor::Crosshair);
+        }
         (redraw, if self.show_link(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow })
     }
     pub(super) fn show_window_click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
@@ -888,6 +963,9 @@ impl App {
             return None;
         }
         self.show_click(x, y)
+    }
+    pub fn release_separate(&mut self) {
+        self.ink_release();
     }
     pub fn wheel_separate(&mut self, dy: f64) {
         self.show_wheel(dy);

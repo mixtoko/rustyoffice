@@ -13,6 +13,7 @@ mod decorations;
 mod shapes;
 pub mod overlay;
 pub mod spelling;
+mod slicers;
 mod split;
 mod multi;
 mod mirror;
@@ -43,6 +44,7 @@ pub struct SheetView {
     e: f32,
     /// Charts already prepared, by sheet, number and size.
     charts: HashMap<(usize, usize), (f32, f32, Vec<Command>)>,
+    slicers: slicers::Slicers,
     /// Conditional formatting already computed for the current sheet.
     effects: CondFormats,
     /// Some conditional formatting is still to be computed: a repaint is needed.
@@ -139,7 +141,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, est, matches: vec![], colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), effects: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, est, matches: vec![], colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), effects: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -186,6 +188,7 @@ impl SheetView {
             }
         }
         self.charts.clear();
+        self.slicers.changed();
     }
     /// Sheet names, for `after_edit`.
     pub fn names(&self) -> Vec<String> {
@@ -199,6 +202,7 @@ impl SheetView {
         self.overlay.arrows.clear();
         self.effects.clear();
         self.charts.clear();
+        self.slicers.changed();
         let now = self.names();
         if now.len() != before.len() {
             let new = |h: &Arc<Sheet>| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), others: vec![], zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. };
@@ -351,6 +355,7 @@ impl SheetView {
             self.overlay.invalidate();
             self.effects.clear();
             self.charts.clear();
+            self.slicers.changed();
         }
     }
     pub fn adjacent_sheet(&mut self, d: i32) {
@@ -1090,6 +1095,7 @@ impl SheetView {
                 }
             }
             Content::Shape(s) => shapes::draw(s, b, z, f, o),
+            Content::Slicer(s) => self.draw_slicer(i, s, b, z, f, o),
             Content::Other(n) => render::stub(o, f, x, y, w, h, n),
         }
     }

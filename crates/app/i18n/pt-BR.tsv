@@ -945,5 +945,33 @@ Insertar hojas de un archivo…	Inserir planilhas de um arquivo…
 La copia no lleva las tablas, las segmentaciones ni los controles	A cópia não inclui as tabelas, as segmentações nem os controles
 Insertar hojas de un archivo	Inserir planilhas de um arquivo
 El libro no tiene nombres	A pasta não tem nomes
+Cambiar nombre	Renomear
+La descripción es lo que oye quien usa un lector de pantalla	A descrição é o que ouve quem usa um leitor de tela
+Las formas de una capa eliminada pasan a la capa por defecto	As formas de uma camada excluída passam para a camada padrão
+Por el alto (píxeles)	Pela altura (pixels)
+Por el ancho (píxeles)	Pela largura (pixels)
+{} × {} píxeles	{} × {} pixels
+Color del borde	Cor da borda
+Trama	Hachura
+OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	O OpenDocument não tem segmentações de dados: o filtro é salvo, os seus botões não
+Pon el cursor en una tabla o en una tabla dinámica	Coloque o cursor em uma tabela ou em uma tabela dinâmica
+Pantalla 16:10	Tela 16:10
+Pantalla 4:3	Tela 4:3
+Pantalla blanca (W)	Tela branca (W)
+Pantalla negra (B)	Tela preta (B)
+Un archivo	Um arquivo
+Eso no es un archivo	Isso não é um arquivo
+Elegir un archivo	Escolher um arquivo
+Ir a la diapositiva…	Ir para o slide…
+Ir a la diapositiva	Ir para o slide
+Ir a la diapositiva {}	Ir para o slide {}
+Propiedades de la diapositiva	Propriedades do slide
+Propiedades de la diapositiva…	Propriedades do slide…
+Número de la primera diapositiva	Número do primeiro slide
+Mostrar los objetos del patrón	Mostrar os objetos do slide mestre
+Has dibujado en una diapositiva durante la presentación.	Você desenhou em um slide durante a apresentação.
+Has dibujado en {} diapositivas durante la presentación.	Você desenhou em {} slides durante a apresentação.
+¿Conservar lo dibujado?	Manter o que você desenhou?
+Se pregunta siempre antes de abrirlo	Sempre se pergunta antes de abri-lo
 Hoja de derecha a izquierda	Planilha da direita para a esquerda
 Hoja de izquierda a derecha	Planilha da esquerda para a direita

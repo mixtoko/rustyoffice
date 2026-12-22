@@ -23,7 +23,7 @@ for id in $("$BIN" --components); do
   done
   iconutil -c icns "$S" -o "$APP/Contents/Resources/$id.icns"
 done
-cp LICENSE crates/render/fonts/LICENSE-* "$APP/Contents/Resources/licenses/"
+cp LICENSE THIRD-PARTY-LICENSES.txt crates/render/fonts/LICENSE-* "$APP/Contents/Resources/licenses/"
 # Ad hoc signature: Apple Silicon refuses to run unsigned code. It is not a Developer ID,
 # so Gatekeeper still asks the first time (see README).
 codesign --force --sign - --timestamp=none "$APP"

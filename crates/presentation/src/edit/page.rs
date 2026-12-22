@@ -24,6 +24,8 @@ pub(crate) struct Doc {
     pub size: Option<(f32, f32)>,
     pub layers: Option<Vec<Layer>>,
     pub guides: Option<Vec<Guide>>,
+    /// Number of the first slide.
+    pub first: Option<i64>,
 }
 
 /// Layers carried in `p:presentation`'s extension.
@@ -43,6 +45,7 @@ impl Editor {
     pub(crate) fn sync_doc(&mut self) {
         let (w, h) = self.state.doc.as_ref().and_then(|d| d.size).unwrap_or_else(|| self.file_size());
         (self.reader.width, self.reader.height) = (w, h);
+        self.reader.first = self.state.doc.as_ref().and_then(|d| d.first).unwrap_or_else(|| self.pres.root.attr("firstSlideNum").and_then(|v| v.parse().ok()).unwrap_or(1));
         let l = self.layers();
         self.reader.layers = crate::LayerState { hidden: l.iter().filter(|l| !l.visible).map(|l| l.name.clone()).collect(), locked: l.iter().filter(|l| l.locked).map(|l| l.name.clone()).collect() };
     }
@@ -56,6 +59,11 @@ impl Editor {
                 // A custom size: PowerPoint's names (A4, letter…) no longer apply.
                 s.remove_attr("type");
             }
+        }
+        match d.first {
+            Some(1) => pres.root.remove_attr("firstSlideNum"),
+            Some(n) => pres.root.set_attr("firstSlideNum", &n.to_string()),
+            None => {}
         }
         if let Some(v) = &d.guides {
             glue::write_guides(pres, v);
@@ -77,7 +85,7 @@ impl Editor {
             }
         }
     }
-    fn change_doc(&mut self, f: impl FnOnce(&mut Doc)) -> R<()> {
+    pub(super) fn change_doc(&mut self, f: impl FnOnce(&mut Doc)) -> R<()> {
         self.make(None, |e| {
             let mut d = e.state.doc.as_deref().cloned().unwrap_or_default();
             f(&mut d);
