@@ -111,3 +111,17 @@ fn formulas_never_computed() {
     let l = workbook(&to_xlsx(&sheet(&rows, "")).unwrap().bytes);
     assert_eq!(texts(&l, &[0], 3), ["21|42|"]);
 }
+
+/// What says nothing to ODF and has no value is still what somebody wrote.
+#[test]
+fn a_formula_that_cannot_be_written_stays_as_text() {
+    let x = to_xlsx(&sheet(&row(1, &number(1)), "")).unwrap().bytes;
+    let mut q = Package::from_bytes(x).unwrap();
+    let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    let (a, b) = (s.find("<v>").unwrap(), s.find("</v>").unwrap() + 4);
+    q.set("xl/worksheets/sheet1.xml", format!("{}<f>[</f>{}", &s[..a], &s[b..]).into_bytes());
+    let o = from_xlsx(&q.write().unwrap()).unwrap();
+    assert_eq!(o.warnings.len(), 1);
+    let l = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    assert_eq!(l.visible(&l.sheets[0], 0, 0), "=[");
+}

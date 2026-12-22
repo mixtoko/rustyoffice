@@ -251,6 +251,12 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool) -
             continue;
         }
         if brackets > 0 {
+            // A bracket of the name itself is written after an apostrophe.
+            if x == '\'' && c.get(i + 1).is_some_and(|y| matches!(y, '[' | ']' | '#' | '\'')) {
+                t.extend([x, c[i + 1]]);
+                i += 2;
+                continue;
+            }
             brackets += (x == '[') as i32 - (x == ']') as i32;
             t.push(x);
             i += 1;
@@ -307,6 +313,9 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool) -
     }
     if q.is_some() {
         return Err(message(cv, "falta cerrar unas comillas".into(), "a quotation mark is not closed".into()));
+    }
+    if brackets > 0 {
+        return Err(message(cv, "la fórmula no está bien escrita".into(), "the formula is not well formed".into()));
     }
     if t.contains(['@', '\u{1}']) {
         t = crate::arrays::without_signs(&t);
@@ -552,6 +561,13 @@ mod tests {
         assert_eq!(to_spanish("_xlfn.XLOOKUP(1,'Hoja, 1'!A:A,{1,2;3,4})"), "BUSCARX(1;'Hoja, 1'!A:A;{1\\2;3\\4})");
         assert_eq!(to_spanish("Tabla1[[#This Row],[Coste, €]]*TRUE"), "Tabla1[@[Coste, €]]*VERDADERO");
         assert_eq!(to_spanish("LOG10(A1)+1E+05"), "LOG10(A1)+1E+05");
+    }
+    #[test]
+    fn brackets_are_closed() {
+        for f in ["=[", "=T[a", "=SUM(T[[a])", "=[*\"x\"", "=T['[a"] {
+            assert!(from_local(f).is_err(), "{f}");
+        }
+        assert_eq!(from_local("=T['[a']]").as_deref(), Ok("T['[a']]"));
     }
     #[test]
     fn moves() {

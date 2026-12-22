@@ -9,6 +9,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   the end) takes a twentieth of the memory and opens ten times faster, and is saved as short as it was.
 - Formulas of an ODS that were written without a result are computed on opening.
 - Deleting a cell of an XLSX that does not say where its cells are no longer moves the ones after it.
+- A formula with a bracket that is not closed is not accepted, and one that ODS has no way to write is kept as text
+  instead of leaving the cell empty.
 - Function names, errors, and the labels of subtotals and pivot tables in Galician, Basque, Dutch and Polish, as LibreOffice shows them.
 - Slicer settings (Data > Slicer Settings, or a double click): title, columns, button height, order, values without data and 14 styles.
 - Filter buttons no longer cover the titles of their columns, undo also takes back the column that widened by itself, and
