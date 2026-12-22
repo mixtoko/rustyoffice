@@ -3834,7 +3834,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Fill In the PDF Form…
 Formulario guardado en el PDF	Form saved in the PDF
 Guardando el formulario…	Saving the form…
-Guardar en el PDF	Save in the PDF
+Guardar en este PDF	Save in This PDF
+Copia guardada en «{}»	Copy saved in “{}”
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	This PDF is read-only or is in a folder where you cannot write: it is saved in a copy.
+Está en {}	It is in {}
+El PDF abierto sigue como estaba.	The open PDF stays as it was.
+No hay nada que guardar: los campos están como en el PDF	There is nothing to save: the fields are as in the PDF
+Se ha guardado «{}»	“{}” has been saved
+ese archivo está abierto en otra pestaña	that file is open in another tab
+una copia va en otro archivo	a copy goes in another file
+ya existe {}	{} already exists
+{} relleno	{} filled in
 Marcar	Select
 No se puede rellenar: {}	Cannot be filled in: {}
 Quien firmó el PDF no permite cambiarlo	Whoever signed the PDF does not allow changing it

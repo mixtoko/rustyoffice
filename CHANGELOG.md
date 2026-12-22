@@ -7,6 +7,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyImpress and RustyDraw
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
+- PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in a copy, or in the PDF itself if asked; either is still a form, and filling it in again starts from what was typed. Opening one tells it. Scripts of the PDF are not run.
+- RustyDraw inserts pages of another drawing or of a PDF (Page > Insert Pages from File…), so PDFs can be joined. The fonts embedded in a PDF go with its pages, also when they are copied to another window, and away with them when it is undone.
 - Videos and sounds can start by themselves, on a click, with or after the effect before them, or from another shape; sounds loop, go on over the next slides and stop when told, and the clip can be hidden in the show (Audio or Video Playback… in its menu and in Format). Kept in PPTX and ODP.
 - File > Send the Outline to RustyWriter makes a document of the titles and bullets, and File > Create a Presentation from the Outline in RustyWriter makes a slide of each Heading 1, with the headings under it and the lists as bullets.
 - PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in the PDF itself, which is still a form. Opening one tells it. Scripts of the PDF are not run.
@@ -40,6 +42,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pictures with their brightness, contrast, greys, black and white or transparency changed in Word, PowerPoint, Excel or LibreOffice are drawn so, and keep it when saved in the other family of formats. Right-click > Format Picture changes it.
 - Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without compressing it again (except progressive JPEG and a few odd sizes). The pictures of other people's documents are still drawn as Word and LibreOffice do.
 - Letters of charts: font, size, bold, italic and colour of the title, the legend, the axes, their titles and the data labels, each on its own or all at once, in the Font page of the chart dialog. Those of files are drawn as they say, and kept in DOCX, XLSX, PPTX and ODF.
+- The labels under a chart can be turned (Axes page of its dialog), and lean on their own when they do not fit instead of being skipped.
 - The letters and line widths of the charts of a sheet follow the zoom.
 - A copied chart pastes as a chart, with its data, in RustyWriter, RustyCalc, RustyImpress and RustyDraw; other programs get a picture as before. In its own workbook it goes on reading the same cells; in another one its data goes to a new sheet.
 - A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
@@ -57,6 +60,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyCalc
 - Pictures in a sheet can be cropped, replaced by another in the same place, made brighter, greyer or more transparent, and given an alternative text (right-click > Format Picture); the crop and colours of the file are now drawn.
 - A CSV or TSV with a single column keeps the commas, semicolons and tabs of its texts: they were read as more columns.
+- Number formats with a section for texts, as the accounting ones, keep it in ODS, and those of LibreOffice show zeros as they should.
 - What a merged range covers is no longer lost when opening an ODS, and shows again when the range is split.
 - Sheets with thousands of columns: sorting them, making a table of them or removing their rows takes tenths of a second
   instead of half a minute or hanging, and a filter put with the selection beyond the data works.

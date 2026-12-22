@@ -3834,7 +3834,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Compila il modulo del PDF…
 Formulario guardado en el PDF	Modulo salvato nel PDF
 Guardando el formulario…	Salvataggio del modulo…
-Guardar en el PDF	Salva nel PDF
+Guardar en este PDF	Salva in questo PDF
+Copia guardada en «{}»	Copia salvata in «{}»
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Questo PDF è di sola lettura o si trova in una cartella in cui non puoi scrivere: viene salvato in una copia.
+Está en {}	Si trova in {}
+El PDF abierto sigue como estaba.	Il PDF aperto resta com'era.
+No hay nada que guardar: los campos están como en el PDF	Non c'è niente da salvare: i campi sono come nel PDF
+Se ha guardado «{}»	«{}» è stato salvato
+ese archivo está abierto en otra pestaña	quel file è aperto in un'altra scheda
+una copia va en otro archivo	una copia va in un altro file
+ya existe {}	{} esiste già
+{} relleno	{} compilato
 Marcar	Seleziona
 No se puede rellenar: {}	Impossibile compilare: {}
 Quien firmó el PDF no permite cambiarlo	Chi ha firmato il PDF non permette di modificarlo

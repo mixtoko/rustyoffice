@@ -3770,7 +3770,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Encher o formulario do PDF…
 Formulario guardado en el PDF	Formulario gardado no PDF
 Guardando el formulario…	Gardando o formulario…
-Guardar en el PDF	Gardar no PDF
+Guardar en este PDF	Gardar neste PDF
+Copia guardada en «{}»	Copia gardada en «{}»
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Este PDF é de só lectura ou está nun cartafol onde non podes escribir: gárdase nunha copia.
+Está en {}	Está en {}
+El PDF abierto sigue como estaba.	O PDF aberto segue como estaba.
+No hay nada que guardar: los campos están como en el PDF	Non hai nada que gardar: os campos están como no PDF
+Se ha guardado «{}»	Gardouse «{}»
+ese archivo está abierto en otra pestaña	ese ficheiro está aberto noutra lapela
+una copia va en otro archivo	unha copia vai noutro ficheiro
+ya existe {}	{} xa existe
+{} relleno	{} cuberto
 Marcar	Marcar
 No se puede rellenar: {}	Non se pode encher: {}
 Quien firmó el PDF no permite cambiarlo	Quen asinou o PDF non permite cambialo

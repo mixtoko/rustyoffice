@@ -63,6 +63,8 @@ pub fn to_excel(name: &str, styles: &HashMap<String, Node>) -> Option<String> {
         // What Calc writes for "positive;negative" and "positive;negative;zero".
         [">=0"] | [">0"] => format!("{};{}", another(&maps[0].1), custom),
         [">0", "<0"] => format!("{};{};{}", another(&maps[0].1), another(&maps[1].1), custom),
+        // The style itself is that of texts.
+        [">0", "<0", "=0"] => format!("{};{};{};{}", another(&maps[0].1), another(&maps[1].1), another(&maps[2].1), custom),
         _ => {
             let mut v: Vec<String> = maps.iter().zip(&cs).take(2).map(|(m, c)| format!("[{c}]{}", another(&m.1))).collect();
             v.push(custom);
@@ -647,9 +649,12 @@ pub fn to_odf(name: &str, code: &str) -> Option<String> {
         return None;
     }
     let mut secs: Vec<Section> = split(code).iter().map(|s| parse_section(s)).collect();
-    // The fourth section is for text: ODF does not have it.
-    secs.truncate(3);
     let explicit = secs.iter().any(|s| s.cond.is_some());
+    // The fourth section is for text: the main style is that of texts, and links the other three.
+    if explicit || secs.get(3).is_some_and(|s| s.class() != Class::Text) {
+        secs.truncate(3);
+    }
+    secs.truncate(4);
     let mut o = String::new();
     let n = secs.len();
     if n == 1 {
@@ -665,6 +670,7 @@ pub fn to_odf(name: &str, code: &str) -> Option<String> {
             (None, 0, 2, _) => "value()>=0".into(),
             (None, 0, _, _) => "value()>0".into(),
             (None, 1, _, _) => "value()<0".into(),
+            (None, 2, _, _) => "value()=0".into(),
             _ => continue,
         };
         // Excel shows the absolute value in the negative section.
@@ -875,6 +881,12 @@ mod tests {
         let m = "<number:currency-style style:name='NP0'><number:number number:decimal-places='2' number:min-integer-digits='1' number:grouping='true'/><number:text> </number:text><number:currency-symbol number:language='es' number:country='ES'>€</number:currency-symbol></number:currency-style>\
             <number:currency-style style:name='N'><style:text-properties fo:color='#ff0000'/><number:text>-</number:text><number:number number:decimal-places='2' number:min-integer-digits='1' number:grouping='true'/><number:text> </number:text><number:currency-symbol number:language='es' number:country='ES'>€</number:currency-symbol><style:map style:condition='value()&gt;=0' style:apply-style-name='NP0'/></number:currency-style>";
         assert_eq!(ida(m), "#,##0.00 [$€-C0A];[Red]-#,##0.00 [$€-C0A]");
+    }
+    #[test]
+    fn the_section_of_texts() {
+        for (c, back) in [("0.0;-0.0;0;(@)", "0.0;-0.0;0;(@)"), ("#,##0 ;-#,##0 ;- ; @ ", "#,##0 ;-#,##0 ;- ; @"), ("0;-0;0;\"x\"", "0;-0;0"), ("[>5]0;[<2]0.0;0.00;@", "[>5]0;[<2]0.0;0.00")] {
+            assert_eq!(ida(&to_odf("N", c).unwrap()), back, "{c}");
+        }
     }
     /// Found by the fuzzer: a format code of a megabyte took seconds to convert.
     #[test]

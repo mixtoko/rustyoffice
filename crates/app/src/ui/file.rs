@@ -55,8 +55,7 @@ impl App {
         }
     }
     pub(super) fn add_tab(&mut self, title: String, view: View) {
-        let id = self.next;
-        self.next += 1;
+        let id = self.number();
         self.tabs.push(Tab {
             id,
             title,
@@ -455,10 +454,7 @@ impl App {
             return None;
         }
         match self.tabs.iter().position(|p| p.is_modified()) {
-            None => {
-                self.finish_recovery();
-                Some(WindowCommand::Quit)
-            }
+            None => Some(WindowCommand::Quit),
             Some(i) => {
                 self.choose(i);
                 self.ask_save(Action::DontSave(After::Quit), Action::SaveThen(After::Quit));

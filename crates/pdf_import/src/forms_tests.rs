@@ -209,3 +209,23 @@ fn a_short_size_does_not_hide_objects() {
     let id = read(&b, None).unwrap().fields[0].id;
     assert!(fill(&b, &[(id, text_of("x"))], &none).is_err());
 }
+
+/// A string without its end, in an object that is not touched: it takes in what is added after
+/// the file, but none of its bytes change. What does change is still told.
+#[test]
+fn a_string_without_end_is_not_a_change() {
+    let b = hostile::form();
+    let at = b.windows(12).position(|w| w == b"Check\nthis)/").unwrap();
+    let mut open = b.clone();
+    open[at + 10] = b' ';
+    let id = field(&read(&open, None).unwrap(), "Your name").id;
+    let out = fill(&open, &[(id, text_of("Grace"))], &none).unwrap();
+    assert!(out.starts_with(&open));
+    crate::write::check_kept(&open, &out).unwrap();
+    // The table of the new file with another annotation in the place of a good one.
+    let f = File::open(b.clone(), None).unwrap();
+    let mut up = Update::new(&b, &f).unwrap();
+    up.objs.insert(17, (0, b"<</Type/Annot/Subtype/Ink/Rect[0 0 1 1]>>".to_vec()));
+    let (changed, _) = up.finish("x").unwrap();
+    assert!(crate::write::check_kept(&b, &changed).unwrap_err().contains("object 17"));
+}

@@ -126,6 +126,8 @@ struct State {
     show: Option<Arc<show::Stored>>,
     /// The notes master, once changed.
     notes_master: Option<Arc<Tree>>,
+    /// The embedded fonts brought with slides of other files (`carry_fonts`).
+    fonts: Arc<Vec<Arc<carry_fonts::Family>>>,
 }
 struct Step {
     id: u64,
@@ -180,6 +182,8 @@ pub struct Editor {
     layouts: Vec<Layout>,
     /// Parts added to the package with their content type (images, copies of charts).
     added: Vec<(String, String)>,
+    /// Of them, the fonts.
+    font_parts: Vec<String>,
     /// Parts of the charts that were made or replaced.
     charts: Vec<String>,
     /// Part names already used, so none is repeated.
@@ -362,6 +366,7 @@ impl Editor {
             next_rid,
             layouts: vec![],
             added: vec![],
+            font_parts: vec![],
             charts: vec![],
             used,
             written: vec![],
@@ -675,6 +680,9 @@ impl Editor {
         self.complete_masters();
         if !Arc::ptr_eq(&other.before.infos, &self.state.infos) {
             self.designs_changed();
+        }
+        if !Arc::ptr_eq(&other.before.fonts, &self.state.fonts) {
+            self.reread_fonts();
         }
         // The step saves the state of the other side and keeps its number.
         if redo {
@@ -1325,7 +1333,8 @@ impl Editor {
             }
         }
         self.write_designs(&mut pres, &mut pres_rels);
-        let orphans = self.orphan_designs();
+        let mut orphans = self.orphan_designs();
+        orphans.extend(self.orphan_fonts());
         // Relationships of the presentation: deleted ones out, new ones in.
         let rels_p = list_rels(&pres_rels, &pdir);
         let remove: Vec<String> = rels_p.iter().filter(|(_, r)| r.kind == "slide" && !current.contains(&key(&r.target))).map(|r| r.0.clone()).collect();
@@ -1342,6 +1351,7 @@ impl Editor {
             pres_rels.root.children.push(Child::E(e));
             new_ct.push((d.part.clone(), CT_SLIDE.into()));
         }
+        self.write_fonts(&mut pres, &mut pres_rels);
         // Notes master, if new notes are needed and there is none.
         let new_notes = self.state.slides.iter().any(|d| d.notes.is_some()) || self.state.notes_master.is_some();
         let mut notes_master = rels_p.values().find(|r| r.kind == "notesMaster").map(|r| r.target.clone());
