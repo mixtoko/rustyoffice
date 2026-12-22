@@ -272,6 +272,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.push(xlsx);
     v.extend(arrays());
     v.extend(tables());
+    v.extend(odd_workbooks());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
     v
 }
@@ -322,6 +323,31 @@ fn tables() -> Vec<Vec<u8>> {
     let Ok(xlsx) = e.bytes(&l) else { return vec![] };
     let ods = odf::sheets::from_xlsx(&xlsx).map(|o| o.bytes);
     ods.into_iter().chain([xlsx]).collect()
+}
+
+/// Workbooks that once hung or stopped the program: an ODS with sheets, columns of a table and
+/// ranges that repeat their name, one of these written backwards; and an XLSX with the same sheet
+/// twice in the list and turned letters taller than a row.
+fn odd_workbooks() -> Vec<Vec<u8>> {
+    let o = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\"";
+    let cell = "<table:table-cell office:value-type=\"string\" table:number-columns-repeated=\"40\"><text:p>a</text:p></table:table-cell>";
+    let sheet = format!("<table:table table:name=\"H\"><table:table-row table:number-rows-repeated=\"3\">{cell}</table:table-row></table:table>");
+    let ranges: String = ["H.A1:H.AN3", "H.C3:H.A1", "H_2.A1:H_2.B2"].iter().map(|a| format!("<table:database-range table:name=\"Tabla_x\" table:target-range-address=\"{a}\" table:display-filter-buttons=\"true\"/>")).collect();
+    let ods = z(&[
+        ("mimetype", "application/vnd.oasis.opendocument.spreadsheet".into()),
+        ("content.xml", format!("{X}<office:document-content {o} office:version=\"1.3\"><office:body><office:spreadsheet>{}<table:database-ranges>{ranges}</table:database-ranges></office:spreadsheet></office:body></office:document-content>", sheet.repeat(3))),
+    ]);
+    let mut q = spreadsheet::blank::template("Uno");
+    for (part, from, to) in [
+        ("xl/styles.xml", "<sz val=\"11\"/>", "<sz val=\"409\"/>"),
+        ("xl/styles.xml", "borderId=\"0\" xfId=\"0\"/>", "borderId=\"0\" xfId=\"0\"><alignment textRotation=\"90\"/></xf>"),
+        ("xl/worksheets/sheet1.xml", "<sheetData/>", "<sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>alto</t></is></c></row></sheetData>"),
+        ("xl/workbook.xml", "</sheets>", "<sheet name=\"Dos\" sheetId=\"2\" r:id=\"rId1\"/></sheets>"),
+    ] {
+        let Ok(s) = q.part(part) else { return vec![] };
+        q.set(part, String::from_utf8_lossy(&s).replace(from, to).into_bytes());
+    }
+    std::iter::once(ods).chain(q.write().ok()).collect()
 }
 
 /// A slide with Fontwork of several bends, one with its handles moved, as PPTX and ODP.
@@ -701,6 +727,9 @@ mod tests {
         assert_eq!(f.len(), 2);
         assert!(has(&f[0], "fontwork-") && has(&f[1], "prstTxWarp") && has(&f[1], "<a:gd"));
         assert!(has(&fontwork_text().unwrap(), "prstTxWarp"));
+        let o = odd_workbooks();
+        assert_eq!(o.len(), 2);
+        assert!(has(&o[1], "409") && has(&o[1], "textRotation") && has(&o[1], "Dos"));
         assert!(has(&pivot_chart().unwrap(), "pivotSource"));
     }
 }

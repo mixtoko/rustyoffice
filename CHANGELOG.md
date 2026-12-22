@@ -26,6 +26,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - Closer to LibreOffice when opening and saving: date formats and today's date in templates, page breaks before tables, endnotes on their own page, hidden slides left out of the PDF, old presentation backgrounds, empty files, printed sheet columns, and grouped shapes from DOC files; `tools/fidelity.py --import` measures PDF import.
+- Damaged files that hung the program, closed it or took hundreds of MB: thousands of sheets, table columns or slides with the same name or content, a signature that declares a huge size, table ranges written backwards. Also turned text above 325 pt in RustyCalc.
 
 ## [0.3.0-alpha] - 2026-12-22
 

@@ -22,6 +22,7 @@ that arithmetic overflows and broken invariants show up as panics. Options:
 | `--work DIR` | `target/fuzz` | Where crashing inputs and the run's small state files go. Keep it out of `/tmp`. |
 | `--hang S` | 5 (30 for `encryption` and `signatures`) | An input that takes longer is reported as a hang. Encrypted files may ask for ten million key-derivation rounds, the limit of [MS-OFFCRYPTO] and the cap of the ODF reader, which takes several seconds by design; a .p12 file has the same cap. |
 | `--mem-mb MB` | 2048 | Heap one input may allocate; beyond it allocations fail (and abort). |
+| `--heavy-mb MB` | 256 | Heap beyond which an input is reported as `HEAVY` and saved. |
 
 Other modes:
 
@@ -40,12 +41,12 @@ to eight while it derives keys).
 | `svg` | `odf::slides::svg_import::import`, then `to_pptx` and the editor draws the page | `crates/fuzz/seeds/*.svg` and SVG in code |
 | `plain` | `document::plain::to_docx` as text, Markdown and web page, and `from_document` back | Texts in code |
 | `encryption` | `encryption::office::decrypt_checked` / `decrypt`, `encryption::odf::decrypt`, with the right password and a wrong one; `encryption::modify`: read, check, change and remove the password to modify | Agile OOXML, ODF per entry and whole package, all with low work factors (`encrypt_with_spin`, `encrypt_with_cost`); the Standard-encrypted LibreOffice test file; files with a password to modify |
-| `slides` | ODP through `odf::slides::to_pptx`; `presentation::read`; the editor's animation list, effects and pane edits; `odf::slides::from_pptx` | A deck with every animation effect and transitions (as PPTX and ODP), the `odf` test files |
-| `sheets` | ODS through `odf::sheets::to_xlsx`; `spreadsheet::Workbook::from_package`; saving with `spreadsheet::edit::Editor`; `odf::sheets::from_xlsx` | Named cell styles, split and frozen panes (as XLSX and ODS), the `binary` test file |
-| `docx` | `document::Document::read`, `layout::layout`, `odf::text::from_docx` | Fields of every kind, drop caps, line numbering; the `binary` test file |
-| `odf` | `odf::sheets`, `odf::text` and `odf::slides` in both directions, twice; `ooxml::chart::read` | A sheet with a chart of each kind, a text and a slide with one, in ODF and in Office |
+| `slides` | ODP through `odf::slides::to_pptx`; `presentation::read`; the editor's animation list, effects and pane edits; `odf::slides::from_pptx` | A deck with every animation effect and transitions, Fontwork bends (as PPTX and ODP), the `odf` test files |
+| `sheets` | ODS through `odf::sheets::to_xlsx`; `spreadsheet::Workbook::from_package`; saving with `spreadsheet::edit::Editor`; `odf::sheets::from_xlsx` | Named cell styles, split and frozen panes, tables with structured references, totals and filters (as XLSX and ODS), spilled formulas, workbooks with repeated names and sheets, the `binary` test file |
+| `docx` | `document::Document::read`, `layout::layout`, `odf::text::from_docx` | Fields of every kind, drop caps, line numbering, named sections, WordArt; the `binary` test file |
+| `odf` | `odf::sheets`, `odf::text` and `odf::slides` in both directions, twice; `ooxml::chart::read` | A sheet with a chart of each kind, a pivot chart, a text and a slide with one, in ODF and in Office |
 | `metafile` | `render::metafile`: size, commands, painted whole and cropped, and expanded for a PDF | An EMF with EMF+ records, and an EMF and a WMF with a record of each kind |
-| `signatures` | `signatures::verify` with a trusted root, and `signatures::strip`, on packages; `signatures::pkcs12::open` with the right password and an empty one, then `signatures::sign` and a check that the result verifies | ODT, ODT signed twice (RSA and ECDSA) and DOCX signed with the test keys, a signature laid out by LibreOffice, and the test .p12 files (AES/PBKDF2, RC2-40 with 3DES, 3DES with RC2-128, PBMAC1, EC) |
+| `signatures` | `signatures::verify` with a trusted root, and `signatures::strip`, on packages; `signatures::pkcs12::open` with the right password and an empty one, then `signatures::sign` and a check that the result verifies | ODT, ODT signed twice (RSA and ECDSA) and DOCX signed with the test keys, a signature laid out by LibreOffice, and the test .p12 files (AES/PBKDF2, RC2-40 with 3DES, 3DES with RC2-128, PBMAC1, EC); a package whose directory declares a signature of 350 MB |
 | `binary` | `binary::kind`, `doc::to_docx`, `xls::to_xlsx`, `xlsb::to_xlsx`, `ppt::to_pptx`, and the engines on their output | The `binary` test files (.doc, .xls, .xlsb, .ppt, .rtf) |
 | `pdf` | `pdf_import::Document::open` (with no password and with the seeds' one), `pdf_import::convert`, then `odf::slides::to_pptx` and the editor draws the first page | A PDF written by hand without compression (fonts, forms, images, shadings, inline images), the LibreOffice PDFs of the import tests, one of them encrypted, and `pdf_import::hostile` (files that once took gigabytes or minutes: long `ToUnicode`, streams without `endstream`, object streams, nested forms, huge images, numbers at the end of the integers...) |
 
@@ -58,7 +59,8 @@ to eight while it derives keys).
   dropped, duplicated up to a thousand times, nested into themselves up to 50,000 levels, moved,
   their end tag lost; DOCTYPEs, entities and stray tokens inserted; the text cut.
 - ZIP: unzip, mutate one part (as XML when it is), drop, swap, truncate or rename parts, and
-  zip again (`mimetype` stored first, as ODF requires).
+  zip again (`mimetype` stored first, as ODF requires); sometimes the sizes and checksums of
+  the central directory are forged.
 - Compound files (OLE2/CFB): the root streams taken out, one mutated by kind (BIFF records of
   `Workbook`, PowerPoint records, the FIB of `WordDocument`, the XML descriptor of
   `EncryptionInfo`) and the file written again; or the container broken in place: header
@@ -81,7 +83,7 @@ Files in the work directory:
 - `TARGET-panic-HASH.bin`: the smallest input seen for each place in the code that panicked.
 - `TARGET-hang-SEED-ITERATION.bin`: an input that took too long.
 - `TARGET-signalN-SEED-ITERATION.bin`: an input that killed the child.
-- `TARGET-heavy.bin`: the input that took the most heap so far, once one goes beyond 256 MB
+- `TARGET-heavy.bin`: the input that took the most heap so far, once one goes beyond `--heavy-mb`
   (printed as `HEAVY`). Not an error by itself, but worth a look: a small file should not make
   the reader allocate what it declares.
 - `TARGET.current`, `TARGET.stats`: state of the running child (removed at the end).
