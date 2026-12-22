@@ -48,8 +48,10 @@ pub(crate) fn tree(name: &str, shapes: &str) -> String {
 fn footers() -> String {
     let y = HEIGHT - 365_125 - 270_000;
     let foot = |id, name, kind, idx, x, w, align| {
-        let style = format!("<a:lstStyle><a:lvl1pPr algn=\"{align}\"><a:defRPr sz=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"><a:lumMod val=\"65000\"/><a:lumOff val=\"35000\"/></a:schemeClr></a:solidFill></a:defRPr></a:lvl1pPr></a:lstStyle>");
-        ph(id, name, kind, Some(idx), Some((x, y, w, 365_125)), " anchor=\"ctr\"", "").replace("<a:lstStyle/>", &style)
+        let style = format!("<a:lstStyle><a:lvl1pPr algn=\"{align}\"><a:defRPr sz=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"><a:lumMod val=\"65000\"/><a:lumOff val=\"35000\"/></a:schemeClr></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl1pPr></a:lstStyle>");
+        let shape = ph(id, name, kind, Some(idx), Some((x, y, w, 365_125)), " anchor=\"ctr\"", "").replace("<a:lstStyle/>", &style);
+        // LibreOffice shows the number of the master, not that of the slide: it has to have one.
+        if kind == "sldNum" { shape.replace("<a:p>", "<a:p><a:fld id=\"{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}\" type=\"slidenum\"><a:rPr lang=\"es-ES\"/><a:t>‹#›</a:t></a:fld>") } else { shape }
     };
     foot(4, "Fecha", "dt", 10, 838_200, 2_743_200, "l") + &foot(5, "Pie de página", "ftr", 11, 4_038_600, 4_114_800, "ctr") + &foot(6, "Número de diapositiva", "sldNum", 12, 8_610_600, 2_743_200, "r")
 }
@@ -206,6 +208,7 @@ mod tests {
         let (_, v) = e.draw(0, &mut render::Fonts::default()).unwrap();
         let n = v.last().unwrap();
         let (b, h) = (n.bbox, n.text.as_ref().unwrap().checkpoints.first().unwrap_or_else(|| panic!("{n:?}")));
+        assert_eq!(super::footers().matches("type=\"slidenum\"").count(), 1);
         assert!(h.size == 12. && h.x > b[0] + b[2] * 0.9, "{b:?} {}", h.x);
     }
 }

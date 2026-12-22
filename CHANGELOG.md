@@ -70,6 +70,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
 
 ### Fixed
+- RustyImpress and RustyDraw in daily use: new slides follow the footer of the others, a slide expanded keeps the look of its letters, a format asked for
+  while typing notes goes to what comes next, copied shapes go into RustyWriter as they look and at their size, and the slide number and
+  dimension lines are seen in LibreOffice too; templates are chosen with the arrows and Enter.
 - RustyImpress and RustyDraw: the lists of fonts, sizes and colours open; the drawing toolbar has the letter size and a » menu; pictures, tables and charts
   take the empty placeholder; Ctrl+Enter, Shift+Enter and Page Up/Down work as in LibreOffice; a shape pasted over itself goes a little aside; spelling is
   right inside tables; what is typed over a text keeps its look; drawings have page backgrounds. The launcher is fully usable from the keyboard.
