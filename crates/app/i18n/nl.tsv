@@ -3770,7 +3770,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	PDF-formulier invullen…
 Formulario guardado en el PDF	Formulier opgeslagen in de PDF
 Guardando el formulario…	Formulier opslaan…
-Guardar en el PDF	Opslaan in de PDF
+Guardar en este PDF	Opslaan in deze PDF
+Copia guardada en «{}»	Kopie opgeslagen in ‘{}’
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Deze PDF is alleen-lezen of staat in een map waarin u niet kunt schrijven: hij wordt opgeslagen in een kopie.
+Está en {}	In {}
+El PDF abierto sigue como estaba.	De geopende PDF blijft zoals hij was.
+No hay nada que guardar: los campos están como en el PDF	Er is niets om op te slaan: de velden zijn zoals in de PDF
+Se ha guardado «{}»	‘{}’ is opgeslagen
+ese archivo está abierto en otra pestaña	dat bestand is geopend in een ander tabblad
+una copia va en otro archivo	een kopie hoort in een ander bestand
+ya existe {}	{} bestaat al
+{} relleno	{} ingevuld
 Marcar	Selecteren
 No se puede rellenar: {}	Kan niet worden ingevuld: {}
 Quien firmó el PDF no permite cambiarlo	Degene die de PDF heeft ondertekend, staat geen wijzigingen toe
@@ -3896,9 +3906,53 @@ El formulario de «{}» se está guardando	Het formulier van ‘{}’ wordt opge
 Si se cierra ahora, se pierde lo que has rellenado.	Als u nu sluit, gaat verloren wat u hebt ingevuld.
 Se cerrará cuando acabe de guardarse el formulario	Wordt gesloten zodra het formulier is opgeslagen
 El formulario no se ha guardado	Het formulier is niet opgeslagen
+Empieza	Begint
+Al acabar la presentación	Aan het einde van de presentatie
+Al pasar de diapositiva	Bij de volgende dia
+Al pulsar sobre él	Als erop wordt geklikt
+Elige antes un audio o un vídeo	Kies eerst een audio of video
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Video's openen in de speler van het systeem, die bepaalt wanneer ze stoppen en of ze herhalen.
+Ocultarlo durante la presentación	Verbergen tijdens de presentatie
+Repetir hasta que se pare	Herhalen tot het wordt gestopt
+Reproducción del audio	Audio afspelen
+Reproducción del vídeo	Video afspelen
+Reproducción del audio o vídeo…	Audio of video afspelen…
+Se para	Stopt
+Se verá mientras solo empiece al pulsar sobre él.	Het blijft zichtbaar zolang het alleen begint als erop wordt geklikt.
+Solo, al llegar a la diapositiva	Vanzelf, als de dia verschijnt
+Tras varias diapositivas	Na meerdere dia's
+escribe cuántas diapositivas, con esta	typ hoeveel dia's, deze meegerekend
+Parar	Stoppen
+Reproducir	Afspelen
+Reproducir o parar	Afspelen of stoppen
+Ordenar el campo…	Veld sorteren…
+% de la columna	% van de kolom
+% de la fila	% van de rij
+% del total	% van het totaal
+Cuántos	Hoeveel
+El valor	De waarde
+Escribe cuántos elementos quieres, de 1 en adelante	Typ hoeveel items u wilt, 1 of meer
+Los mayores	De grootste
+Los menores	De kleinste
+Mostrar como	Weergeven als
+Opciones del valor	Waardeopties
+Ordenar por	Sorteren op
+Ordenar un campo	Veld sorteren
+Pon antes el campo en las filas o en las columnas	Zet het veld eerst in de rijen of kolommen
+Según	Volgens
+Su nombre	De naam
+Un campo ya se llama así: elige otro título	Een veld heet al zo: kies een andere titel
+Vacío: el de siempre	Leeg: de gewone
+Crear una presentación con el esquema	Presentatie maken van het overzicht
+Enviar el esquema a RustyWriter	Overzicht naar RustyWriter sturen
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Het document heeft geen koppen: elke Kop 1 wordt een dia, en de koppen eronder en de lijsten worden de opsommingstekens
+Solo se han pasado las primeras {} diapositivas	Alleen de eerste {} dia's zijn gemaakt
+La presentación no tiene títulos ni viñetas que pasar	De presentatie heeft geen titels of opsommingen om te sturen
+no hay dónde dejar el archivo	er is geen plek om het bestand neer te zetten
 Eje vertical	Verticale as
 Etiquetas de datos	Gegevenslabels
 Todo el gráfico	Hele diagram
 Título del eje horizontal	Titel van horizontale as
 Título del eje secundario	Titel van secundaire as
 Título del eje vertical	Titel van verticale as
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	De presentatie start zelf te veel video's of geluiden: klik op de ontbrekende

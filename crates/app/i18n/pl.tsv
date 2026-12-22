@@ -3770,7 +3770,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Wypełnij formularz PDF…
 Formulario guardado en el PDF	Zapisano formularz w pliku PDF
 Guardando el formulario…	Zapisywanie formularza…
-Guardar en el PDF	Zapisz w pliku PDF
+Guardar en este PDF	Zapisz w tym pliku PDF
+Copia guardada en «{}»	Kopię zapisano w „{}”
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Ten plik PDF jest tylko do odczytu lub znajduje się w folderze, w którym nie można zapisywać: zapisuje się go w kopii.
+Está en {}	Znajduje się w {}
+El PDF abierto sigue como estaba.	Otwarty plik PDF pozostaje bez zmian.
+No hay nada que guardar: los campos están como en el PDF	Nie ma czego zapisać: pola są takie jak w pliku PDF
+Se ha guardado «{}»	Zapisano „{}”
+ese archivo está abierto en otra pestaña	ten plik jest otwarty w innej karcie
+una copia va en otro archivo	kopia musi trafić do innego pliku
+ya existe {}	{} już istnieje
+{} relleno	{} wypełniony
 Marcar	Zaznacz
 No se puede rellenar: {}	Nie można wypełnić: {}
 Quien firmó el PDF no permite cambiarlo	Osoba, która podpisała plik PDF, nie pozwala go zmieniać
@@ -3896,9 +3906,53 @@ El formulario de «{}» se está guardando	Formularz „{}” jest zapisywany
 Si se cierra ahora, se pierde lo que has rellenado.	Jeśli zamkniesz teraz, wpisane dane zostaną utracone.
 Se cerrará cuando acabe de guardarse el formulario	Zamknie się po zapisaniu formularza
 El formulario no se ha guardado	Formularz nie został zapisany
+Empieza	Zaczyna się
+Al acabar la presentación	Po zakończeniu pokazu
+Al pasar de diapositiva	Przy zmianie slajdu
+Al pulsar sobre él	Po kliknięciu na nim
+Elige antes un audio o un vídeo	Najpierw wybierz dźwięk lub wideo
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Wideo otwiera się w odtwarzaczu systemowym, który decyduje o zatrzymaniu i powtarzaniu.
+Ocultarlo durante la presentación	Ukryj podczas pokazu
+Repetir hasta que se pare	Powtarzaj do zatrzymania
+Reproducción del audio	Odtwarzanie dźwięku
+Reproducción del vídeo	Odtwarzanie wideo
+Reproducción del audio o vídeo…	Odtwarzanie dźwięku lub wideo…
+Se para	Zatrzymuje się
+Se verá mientras solo empiece al pulsar sobre él.	Pozostaje widoczny, dopóki zaczyna się tylko po kliknięciu na nim.
+Solo, al llegar a la diapositiva	Samoczynnie, gdy pojawi się slajd
+Tras varias diapositivas	Po kilku slajdach
+escribe cuántas diapositivas, con esta	wpisz liczbę slajdów, łącznie z tym
+Parar	Zatrzymaj
+Reproducir	Odtwórz
+Reproducir o parar	Odtwórz lub zatrzymaj
+Ordenar el campo…	Sortuj pole…
+% de la columna	% kolumny
+% de la fila	% wiersza
+% del total	% sumy
+Cuántos	Ile
+El valor	Wartość
+Escribe cuántos elementos quieres, de 1 en adelante	Wpisz, ile elementów chcesz, co najmniej 1
+Los mayores	Największe
+Los menores	Najmniejsze
+Mostrar como	Pokaż jako
+Opciones del valor	Opcje wartości
+Ordenar por	Sortuj według
+Ordenar un campo	Sortowanie pola
+Pon antes el campo en las filas o en las columnas	Najpierw umieść pole w wierszach lub kolumnach
+Según	Według
+Su nombre	Nazwy
+Un campo ya se llama así: elige otro título	Pole już się tak nazywa: wybierz inny tytuł
+Vacío: el de siempre	Puste: zwykły
+Crear una presentación con el esquema	Utwórz prezentację z konspektu
+Enviar el esquema a RustyWriter	Wyślij konspekt do RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Dokument nie ma nagłówków: każdy Nagłówek 1 to slajd, a nagłówki pod nim i listy to jego punkty
+Solo se han pasado las primeras {} diapositivas	Utworzono tylko pierwszych {} slajdów
+La presentación no tiene títulos ni viñetas que pasar	Prezentacja nie ma tytułów ani punktów do wysłania
+no hay dónde dejar el archivo	nie ma gdzie umieścić pliku
 Eje vertical	Oś pionowa
 Etiquetas de datos	Etykiety danych
 Todo el gráfico	Cały wykres
 Título del eje horizontal	Tytuł osi poziomej
 Título del eje secundario	Tytuł osi pomocniczej
 Título del eje vertical	Tytuł osi pionowej
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Prezentacja sama uruchamia zbyt wiele filmów lub dźwięków: kliknij te, których brakuje

@@ -146,6 +146,14 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     Ok(l.p)
 }
 
+/// The alternative text and the title of a shape or group, from its `cNvPr`.
+fn labels(c: Option<&Node>, f: &mut Shape) {
+    f.description = c.and_then(|c| c.attr("descr")).filter(|d| !d.is_empty()).map(String::from);
+    if let Some(t) = c.and_then(|c| c.attr("title")).filter(|t| !t.trim().is_empty()) {
+        f.extras.push(("title".into(), t.to_string()));
+    }
+}
+
 /// Theme with the colours in the order given by the master's colour map.
 fn with_map(t: &Theme, m: Option<&Node>) -> Theme {
     let mut r = t.clone();
@@ -500,6 +508,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
         let (animaciones, approx) = super::animations::from_pptx(&s.node, &mut Effects { r: self, rels: &s.rels, theme: &c.theme });
         l.animations = animaciones;
+        super::media::set_plays(&mut l.shapes, &super::media::plays(&s.node));
         if approx {
             self.p.warnings.insert("algunas animaciones se cambian por la más parecida".into());
         }
@@ -558,6 +567,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     let mut f = Shape::fresh(Kind::Group(vec![]));
                     f.name = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.attr("name")).unwrap_or("").into();
                     f.id = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.num::<u32>("id"));
+                    labels(s.path(&["nvGrpSpPr", "cNvPr"]), &mut f);
                     f.click = s.path(&["nvGrpSpPr", "cNvPr", "hlinkClick"]).and_then(|h| self.link(&part.rels, h));
                     f.bbox = super::read_odp::box_of(&children);
                     f.kind = Kind::Group(children);
@@ -584,12 +594,9 @@ impl<'z, 'b> Reader<'z, 'b> {
             return None;
         }
         f.name = cnv.and_then(|c| c.attr("name")).unwrap_or("").into();
-        f.description = cnv.and_then(|c| c.attr("descr")).filter(|d| !d.is_empty()).map(String::from);
         f.id = cnv.and_then(|c| c.num::<u32>("id"));
         f.extras = super::extras::read_shape(nv);
-        if let Some(t) = cnv.and_then(|c| c.attr("title")).filter(|t| !t.trim().is_empty()) {
-            f.extras.push(("title".into(), t.to_string()));
-        }
+        labels(cnv, &mut f);
         f.look = super::look::from_pptx(s, nv, &c.theme);
         f.click = cnv.and_then(|n| n.child("hlinkClick")).and_then(|h| self.link(&part.rels, h));
         self.hatch_actual = super::extras::get(&f.extras, "hatch").map(String::from);
@@ -645,7 +652,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let v = |k: &str| num::<f64>(r, k).unwrap_or(0.) / 100_000.;
                 f.kind = Kind::Image { middle: m, clip: [v("l"), v("t"), v("r"), v("b")] };
                 if let Some((ids, video)) = nv.child("nvPr").and_then(super::media::pptx_ids) {
-                    f.clip = ids.iter().find_map(|i| self.middle(&part.rels, i)).map(|middle| super::media::Clip { middle, video });
+                    f.clip = ids.iter().find_map(|i| self.middle(&part.rels, i)).map(|middle| super::media::Clip { middle, video, play: Default::default() });
                     if f.clip.is_none() {
                         self.p.warnings.insert("los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija".into());
                     }

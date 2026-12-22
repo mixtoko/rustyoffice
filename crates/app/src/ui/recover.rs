@@ -9,7 +9,9 @@ use super::dialog::{Content, Control, Dialog as Form};
 use super::password::FIELD;
 use super::*;
 use crate::recovery::{Store, Orphan, Info};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// With nothing touched for this long, a copy can be made without getting in the way.
@@ -18,7 +20,8 @@ const IDLE: Duration = Duration::from_secs(2);
 #[derive(Default)]
 pub(crate) struct Recovery {
     /// Without a store nothing is copied (tests, `--screenshot`, `--pdf`).
-    pub storage: Option<Store>,
+    /// All the windows of the program share it.
+    pub storage: Option<Rc<RefCell<Store>>>,
     /// Copies of what a tab had before going back to what was saved: its new number and the old one.
     before: Vec<(u64, u64)>,
     /// Copied version of each tab.
@@ -95,7 +98,7 @@ impl App {
         let drawing = self.suite.component == crate::component::Component::Draw;
         let kind = |e: &str| if e == "csv" { Some(crate::templates::Kind::Calc) } else { crate::templates::Kind::from_ext(e) };
         let h: Vec<Orphan> = a.orphans().into_iter().filter(|h| if drawing { h.info.ext == "odg" } else { own.is_none() || kind(&h.info.ext) == own }).collect();
-        self.common.recovery.storage = Some(a);
+        self.common.recovery.storage = Some(Rc::new(RefCell::new(a)));
         if !h.is_empty() {
             self.common.dialog = Some(Dialog::Recover(h));
         }
@@ -110,7 +113,7 @@ impl App {
         if p.is_modified() {
             version(p) != r.copied.get(&p.id).copied()
         } else {
-            a.has(p.id)
+            a.borrow().has(p.id)
         }
     }
     /// After each drawing: if there are uncopied changes, arms the timer.
@@ -221,9 +224,9 @@ impl App {
         let (restrict, password) = (p.modify.for_copy(), p.password.clone());
         // If it cannot, it waits for the next change: never in a loop.
         self.common.recovery.copied.insert(id, v.unwrap_or(0));
-        match (b, self.common.recovery.storage.as_mut()) {
+        match (b, &self.common.recovery.storage) {
             // Encrypted where it is written, like its document: never in the clear on disk.
-            (Ok(b), Some(a)) => a.save_with(id, info, b, move |b| crate::encrypted::seal(password.as_ref(), restrict(b)).ok()),
+            (Ok(b), Some(a)) => a.borrow_mut().save_with(id, info, b, move |b| crate::encrypted::seal(password.as_ref(), restrict(b)).ok()),
             (Err(e), _) => self.tabs[i].note = Some(trf!("No se ha podido hacer la copia de recuperación: {}", e)),
             _ => {}
         }
@@ -236,7 +239,8 @@ impl App {
         let (gone, rest) = std::mem::take(&mut r.before).into_iter().partition(|x| x.0 == id);
         r.before = rest;
         let gone: Vec<(u64, u64)> = gone;
-        if let Some(a) = &mut r.storage {
+        if let Some(a) = &r.storage {
+            let mut a = a.borrow_mut();
             a.delete(id);
             gone.iter().for_each(|x| a.delete(x.1));
         }
@@ -247,12 +251,18 @@ impl App {
         r.before.iter_mut().filter(|x| x.0 == old).for_each(|x| x.0 = new);
         r.before.push((new, old));
     }
-    /// Normal shutdown: no copy is left.
-    pub(crate) fn finish_recovery(&mut self) {
-        if let Some(a) = &mut self.common.recovery.storage {
-            a.finalize();
+    /// The program ends. With nothing unsaved in any window (`all`) no copy is left; otherwise
+    /// only those of this one go, if it has nothing unsaved itself: the rest will be offered.
+    pub(crate) fn finish_recovery(&mut self, all: bool) {
+        let Some(a) = self.common.recovery.storage.clone() else { return };
+        if all {
+            a.borrow_mut().finalize();
+            self.common.recovery.copied.clear();
+        } else if !self.unsaved() {
+            let ids: Vec<u64> = self.tabs.iter().map(|p| p.id).collect();
+            ids.into_iter().for_each(|id| self.forget_copy(id));
+            a.borrow_mut().wait(Duration::from_secs(3));
         }
-        self.common.recovery.copied.clear();
     }
 
     pub(super) fn answer_recovery(&mut self, o: Op) -> Option<WindowCommand> {
@@ -276,7 +286,7 @@ impl App {
             Op::Discard(i) => {
                 let h = every.get(i as usize)?;
                 if let Some(a) = &self.common.recovery.storage {
-                    a.discard(h);
+                    a.borrow().discard(h);
                 }
                 (vec![i as usize], None)
             }
@@ -299,7 +309,7 @@ impl App {
             }
             Op::DiscardAll => {
                 if let Some(a) = &self.common.recovery.storage {
-                    every.iter().for_each(|h| a.discard(h));
+                    every.iter().for_each(|h| a.borrow().discard(h));
                 }
                 ((0..every.len()).collect(), None)
             }
@@ -360,7 +370,7 @@ impl App {
         let id = self.tab_from_bytes(title, &h.info.ext, b)?;
         let i = self.tabs.iter().position(|p| p.id == id).ok_or("no se ha abierto")?;
         // From now on it belongs to this session: nobody else will offer it, and it stays protected until it is saved.
-        let r = self.common.recovery.storage.as_mut().ok_or("sin carpeta de recuperación").and_then(|a| a.adopt(h, id).map_err(|_| "otra ventana ya la ha recuperado"));
+        let r = self.common.recovery.storage.as_ref().ok_or("sin carpeta de recuperación").and_then(|a| a.borrow_mut().adopt(h, id).map_err(|_| "otra ventana ya la ha recuperado"));
         if let Err(e) = r {
             self.close(i);
             return Err(e.into());
@@ -514,7 +524,7 @@ mod tests {
     fn tic(b: &mut Bench) {
         b.app.common.recovery.activity = None;
         b.app.handle_event(Event::Recover);
-        b.app.common.recovery.storage.as_mut().unwrap().wait(Duration::from_secs(5));
+        b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(5));
     }
     fn copies(d: &Path) -> Vec<String> {
         let mut v: Vec<String> = std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
@@ -551,7 +561,7 @@ mod tests {
         // Closing without saving deletes it.
         b.app.request_close(0);
         b.app.make(Action::DontSave(After::Close));
-        b.app.common.recovery.storage.as_mut().unwrap().wait(Duration::from_secs(5));
+        b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(5));
         assert!(copies(&d).is_empty(), "{:?}", copies(&d));
         let _ = before;
         std::fs::remove_dir_all(&d).ok();
@@ -577,7 +587,7 @@ mod tests {
         tic(&mut b);
         assert!(!b.app.tabs[0].is_modified() && copies(&d).contains(&copy), "{:?}", copies(&d));
         b.app.save_to(b.app.tabs[0].id, t.join("a.docx"));
-        b.app.common.recovery.storage.as_mut().unwrap().wait(Duration::from_secs(5));
+        b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(5));
         assert!(copies(&d).is_empty(), "{:?}", copies(&d));
         std::fs::remove_dir_all(&d).ok();
     }
@@ -602,13 +612,79 @@ mod tests {
         let id = b.app.tabs[0].id;
         b.app.save_to(id, f.clone());
         assert!(!b.app.tabs[0].is_modified());
-        b.app.common.recovery.storage.as_mut().unwrap().wait(Duration::from_secs(5));
+        b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(5));
         assert_eq!(copies(&d).len(), 4, "{:?}", copies(&d));
         // Quitting with the document discarded leaves nothing from the session.
         b.app.choose(1);
         b.app.make(Action::DontSave(After::Quit));
         assert_eq!(b.app.quit(), Some(WindowCommand::Quit));
+        crate::window::Screen::finish(&mut b.app, true);
         assert_eq!(copies(&d), ["libro.xlsx"]);
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    fn dirty(b: &mut Bench, text: &str) -> u64 {
+        b.app.new_document();
+        b.paint();
+        b.app.key(Key::Char('h'), Mods::default(), Some(text));
+        tic(b);
+        b.app.tabs.last().unwrap().id
+    }
+    /// PID of a process that has ended.
+    #[cfg(unix)]
+    fn dead() -> u32 {
+        let mut h = std::process::Command::new("true").spawn().unwrap();
+        h.wait().unwrap();
+        h.id()
+    }
+    /// Closing a window leaves alone the copies of the others, which are offered if the program
+    /// is killed next.
+    #[cfg(unix)]
+    #[test]
+    fn a_window_closes_and_the_program_is_killed() {
+        let d = folder("dos-ventanas");
+        let mut a = Bench::new();
+        a.app.start_recovery_with(Store::with_pid(d.clone(), dead(), 1));
+        let mut b = a.beside();
+        let (one, two) = (dirty(&mut a, "uno"), dirty(&mut b, "dos"));
+        assert_ne!(one, two, "each tab of the program has its own number");
+        assert_eq!(copies(&d).len(), 5, "{:?}", copies(&d));
+        // Another process of the same program is open, and it comes and goes.
+        let mut other = Bench::new();
+        other.app.start_recovery_with(Store::with_pid(d.clone(), std::process::id(), 0));
+        dirty(&mut other, "tres");
+        crate::window::Screen::finish(&mut other.app, true);
+        assert_eq!(copies(&d).len(), 5, "{:?}", copies(&d));
+        // The first one closes without saving; whatever it still had goes, and nothing else.
+        a.app.make(Action::DontSave(After::Quit));
+        crate::window::Screen::finish(&mut a.app, false);
+        drop(a);
+        assert_eq!(copies(&d).len(), 3, "{:?}", copies(&d));
+        // Killed: nobody tidies up.
+        std::mem::forget(b);
+        let v = Store::new(d.clone()).orphans();
+        assert_eq!(v.len(), 1);
+        assert!(v[0].copy.to_string_lossy().ends_with(&format!("-{two}.docx")), "{v:?}");
+        std::fs::remove_dir_all(&d).ok();
+    }
+    /// The end of the program: with something unsaved somewhere (a Mac that shuts down), that is
+    /// kept; with nothing, everything goes.
+    #[test]
+    fn the_end_with_two_windows() {
+        let d = folder("fin");
+        let mut a = Bench::new();
+        a.app.start_recovery_with(Store::new(d.clone()));
+        let mut b = a.beside();
+        let (_, two) = (dirty(&mut a, "uno"), dirty(&mut b, "dos"));
+        // Saved, with its copy not yet removed.
+        let f = d.join("uno.docx");
+        a.app.save_to(a.app.tabs[0].id, f.clone());
+        assert!(!a.app.unsaved() && b.app.unsaved());
+        crate::window::end([&mut a.app, &mut b.app].into_iter());
+        let pid = std::process::id();
+        assert_eq!(copies(&d), [format!("{pid}-{two}.docx"), format!("{pid}-{two}.info"), format!("sesion-{pid}"), "uno.docx".into()]);
+        crate::window::end([&mut a.app, &mut b.app].into_iter());
+        assert_eq!(copies(&d), ["uno.docx"]);
         std::fs::remove_dir_all(&d).ok();
     }
 
@@ -668,7 +744,7 @@ mod tests {
         assert!(!b.app.tabs[i].is_modified());
         assert_ne!(std::fs::read(&original).unwrap(), saved);
         // Nothing from the dead session.
-        b.app.common.recovery.storage.as_mut().unwrap().wait(Duration::from_secs(5));
+        b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(5));
         assert!(!copies(&d).iter().any(|n| n.contains(&dead.to_string())), "{:?}", copies(&d));
         assert!(Store::new(d.clone()).orphans().is_empty());
         std::fs::remove_dir_all(&d).ok();

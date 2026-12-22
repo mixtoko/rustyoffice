@@ -3834,7 +3834,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Compila il modulo del PDF…
 Formulario guardado en el PDF	Modulo salvato nel PDF
 Guardando el formulario…	Salvataggio del modulo…
-Guardar en el PDF	Salva nel PDF
+Guardar en este PDF	Salva in questo PDF
+Copia guardada en «{}»	Copia salvata in «{}»
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Questo PDF è di sola lettura o si trova in una cartella in cui non puoi scrivere: viene salvato in una copia.
+Está en {}	Si trova in {}
+El PDF abierto sigue como estaba.	Il PDF aperto resta com'era.
+No hay nada que guardar: los campos están como en el PDF	Non c'è niente da salvare: i campi sono come nel PDF
+Se ha guardado «{}»	«{}» è stato salvato
+ese archivo está abierto en otra pestaña	quel file è aperto in un'altra scheda
+una copia va en otro archivo	una copia va in un altro file
+ya existe {}	{} esiste già
+{} relleno	{} compilato
 Marcar	Seleziona
 No se puede rellenar: {}	Impossibile compilare: {}
 Quien firmó el PDF no permite cambiarlo	Chi ha firmato il PDF non permette di modificarlo
@@ -3960,9 +3970,53 @@ El formulario de «{}» se está guardando	Il modulo di «{}» è in fase di sal
 Si se cierra ahora, se pierde lo que has rellenado.	Se chiudi ora, perdi ciò che hai compilato.
 Se cerrará cuando acabe de guardarse el formulario	Si chiuderà quando il modulo sarà salvato
 El formulario no se ha guardado	Il modulo non è stato salvato
+Empieza	Inizia
+Al acabar la presentación	Alla fine della presentazione
+Al pasar de diapositiva	Al cambio di diapositiva
+Al pulsar sobre él	Facendo clic su di esso
+Elige antes un audio o un vídeo	Scegli prima un audio o un video
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	I video si aprono nel lettore del sistema, che decide quando fermarsi e se ripetere.
+Ocultarlo durante la presentación	Nascondilo durante la presentazione
+Repetir hasta que se pare	Ripeti finché non viene fermato
+Reproducción del audio	Riproduzione dell'audio
+Reproducción del vídeo	Riproduzione del video
+Reproducción del audio o vídeo…	Riproduzione dell'audio o del video…
+Se para	Si ferma
+Se verá mientras solo empiece al pulsar sobre él.	Resta visibile finché inizia solo facendo clic su di esso.
+Solo, al llegar a la diapositiva	Da solo, all'arrivo della diapositiva
+Tras varias diapositivas	Dopo diverse diapositive
+escribe cuántas diapositivas, con esta	scrivi quante diapositive, compresa questa
+Parar	Ferma
+Reproducir	Riproduci
+Reproducir o parar	Riproduci o ferma
+Ordenar el campo…	Ordina campo…
+% de la columna	% della colonna
+% de la fila	% della riga
+% del total	% del totale
+Cuántos	Quanti
+El valor	Il valore
+Escribe cuántos elementos quieres, de 1 en adelante	Scrivi quanti elementi vuoi, da 1 in su
+Los mayores	I maggiori
+Los menores	I minori
+Mostrar como	Mostra come
+Opciones del valor	Opzioni del valore
+Ordenar por	Ordina per
+Ordenar un campo	Ordina un campo
+Pon antes el campo en las filas o en las columnas	Metti prima il campo nelle righe o nelle colonne
+Según	In base a
+Su nombre	Il suo nome
+Un campo ya se llama así: elige otro título	Un campo si chiama già così: scegli un altro titolo
+Vacío: el de siempre	Vuoto: il solito
+Crear una presentación con el esquema	Crea una presentazione dalla struttura
+Enviar el esquema a RustyWriter	Invia la struttura a RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Il documento non ha titoli: ogni Titolo 1 diventa una diapositiva, e i titoli sotto e gli elenchi, i suoi punti
+Solo se han pasado las primeras {} diapositivas	Sono state create solo le prime {} diapositive
+La presentación no tiene títulos ni viñetas que pasar	La presentazione non ha titoli né punti da inviare
+no hay dónde dejar el archivo	non c'è un posto dove mettere il file
 Eje vertical	Asse verticale
 Etiquetas de datos	Etichette dati
 Todo el gráfico	Tutto il grafico
 Título del eje horizontal	Titolo dell’asse orizzontale
 Título del eje secundario	Titolo dell’asse secondario
 Título del eje vertical	Titolo dell’asse verticale
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La presentazione avvia da sola troppi video o suoni: fai clic su quelli mancanti

@@ -85,7 +85,7 @@ impl Editor {
     fn note_buttons(&mut self, l: &mut Workbook, i: usize, k: usize, name: &str, d: &Definition) {
         let names = crate::pivot::fields(l, d);
         let f = |x: &usize| names.get(*x).cloned().unwrap_or_default();
-        let mut v: Vec<String> = d.values.iter().map(|x| crate::labels::label_for(x.1.name(), &f(&x.0))).collect();
+        let mut v: Vec<String> = crate::pivot::titles(l, d);
         v.extend(d.rows.iter().chain(&d.columns).chain(&d.filters).map(f));
         let part = l.sheets[i].pivot_parts[k].clone();
         let h = std::sync::Arc::make_mut(&mut l.sheets[i]);
@@ -192,7 +192,7 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pivot::Function;
+    use crate::pivot::{Data, Function};
 
     #[test]
     fn names_of_the_source() {
@@ -209,7 +209,7 @@ mod tests {
         let rows = [["Zona", "Ventas"], ["Norte", "10"], ["Sur", "20"], ["Norte", "5"]];
         e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
         let mut d = Definition::fresh(0, Range::read("A1:B4").unwrap());
-        (d.rows, d.values) = (vec![0], vec![(1, Function::Sum)]);
+        (d.rows, d.values) = (vec![0], vec![Data::new(1, Function::Sum)]);
         let (j, _) = e.create_pivot(&mut l, &d, crate::pivot_edit::Target::Cell(0, 0, 4)).unwrap();
         let o = e.insert_pivot_chart(&mut l, 0, j, 0).unwrap();
         let g = |l: &Workbook| match &l.sheets[0].objects[o].content {

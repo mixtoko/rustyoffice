@@ -2,7 +2,7 @@
 //! with RustyCalc's own engine: revenue by product (rows) and region (columns), from the
 //! "Orders" sheet into the "Pivot" sheet.
 //! Usage: `cargo run --example pivot_sample -p spreadsheet -- budget.xlsx`
-use spreadsheet::pivot::{Definition, Function};
+use spreadsheet::pivot::{Data, Definition, Function};
 use spreadsheet::edit::Editor;
 use spreadsheet::{Target, Workbook, Range};
 
@@ -19,7 +19,7 @@ fn main() {
     // Columns of Orders: Date, Region, Product, Channel, Units, Revenue.
     d.rows = vec![2];
     d.columns = vec![1];
-    d.values = vec![(5, Function::Sum)];
+    d.values = vec![Data::new(5, Function::Sum)];
     e.create_pivot(&mut l, &d, Target::Cell(target, 2, 0)).expect("create the pivot table");
     let b = e.bytes(&l).expect("save");
     std::fs::write(&path, in_english(&b)).expect("write the workbook");

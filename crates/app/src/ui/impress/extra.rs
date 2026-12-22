@@ -20,6 +20,8 @@ pub(in crate::ui) enum OpX {
     Rehearse,
     /// Insert > Audio or Video…
     InsertMedia,
+    /// When the clip picked starts, and how it goes on.
+    MediaOptions,
     /// Draws a shape of `SHAPES`, or a text box, with the mouse.
     Place(u8),
     /// Orders on objects (`objects`).
@@ -56,6 +58,7 @@ impl App {
             "otro-efecto" => OpX::AddEffect,
             "dibujar-trayectoria" => OpX::DrawPath,
             "opciones-transicion" => OpX::TransitionOptions,
+            "opciones-medio" => OpX::MediaOptions,
             // The file a chooser would give, for scripts.
             "insertar-medio" => {
                 let id = self.tabs.get(self.current)?.id;
@@ -86,6 +89,7 @@ impl App {
             OpX::AddEffect => self.open_add_effect(),
             OpX::DrawPath => self.draw_path(None),
             OpX::TransitionOptions => self.open_transition_options(),
+            OpX::MediaOptions => self.open_media_options(),
             OpX::MenuShow => self.menu_show(),
             OpX::ShowSettings => self.open_show_settings(),
             OpX::CustomShows => self.open_custom_shows(),

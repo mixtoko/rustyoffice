@@ -83,6 +83,10 @@ fn to_excel_name(n: &str) -> String {
     if let Some(r) = RENAMED.iter().chain(ALSO).find(|r| r.0 == u) {
         return r.1.into();
     }
+    // LibreOffice does not know IFERROR and others with a prefix, and writes them as it found them.
+    if let Some(x) = ooxml::without_needless_prefix(&u) {
+        return x.into();
+    }
     if let Some(x) = u.strip_prefix("COM.MICROSOFT.") {
         return format!("_xlfn.{x}");
     }
@@ -112,6 +116,7 @@ fn to_odf_name(n: &str) -> String {
         x
     }
     let base = strip_xl_prefix(&u);
+    let n = ooxml::without_needless_prefix(n).unwrap_or(n);
     // Excel's name without prefixes, and Calc's.
     static NAMES: std::sync::OnceLock<Vec<(&str, &str)>> = std::sync::OnceLock::new();
     let names = NAMES.get_or_init(|| RENAMED.iter().filter(|r| !r.0.starts_with("CEIL") && !r.0.starts_with("FLOOR")).map(|r| (strip_xl_prefix(r.1), r.0)).collect());
@@ -127,7 +132,7 @@ fn to_odf_name(n: &str) -> String {
         x = r;
         prefix = true;
     }
-    if !prefix {
+    if !prefix || x == n.to_ascii_uppercase() {
         return n.into();
     }
     if NEW_FUNCS.contains(&x) || x.starts_with("ORG.") {
@@ -837,6 +842,16 @@ mod tests {
             let odf = to_odf(&x, 0, 0).unwrap();
             // Three have two names in Excel and one in LibreOffice, or the other way round.
             assert_eq!(to_excel(&odf).unwrap(), x, "{odf}");
+        }
+    }
+    #[test]
+    fn needless_prefixes() {
+        for f in ["IFERROR", "SUMIFS", "COUNTIFS", "AVERAGEIF", "NETWORKDAYS.INTL", "ISO.CEILING"] {
+            let odf = to_odf(&format!("{f}(1)"), 0, 0).unwrap();
+            assert_eq!(to_odf(&format!("_xlfn.{f}(1)"), 0, 0).unwrap(), odf);
+            assert_eq!(to_excel(&odf).unwrap(), format!("{f}(1)"));
+            assert!(spreadsheet::catalog::by_en_name(f).unwrap().prefix.is_empty());
+            assert_eq!(to_excel(&format!("of:=_xlfn.{}(1)", f.to_lowercase())).unwrap(), format!("{f}(1)"));
         }
     }
     #[test]

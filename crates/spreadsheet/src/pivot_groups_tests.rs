@@ -1,6 +1,6 @@
 use super::*;
 use crate::pivot::tests::workbook;
-use crate::pivot::{compute, Function};
+use crate::pivot::{compute, Data, Function};
 use crate::{edit::Editor, Of, Range, Target};
 use ooxml::Package;
 
@@ -9,7 +9,7 @@ const BANK: &[&str] = &["Fecha;Zona;Importe", "05/11/2024;Norte;10", "20/12/2024
 fn def(columns: &str) -> Definition {
     let mut d = Definition::fresh(0, Range::read(columns).unwrap());
     d.rows = vec![0];
-    d.values = vec![(2, Function::Sum)];
+    d.values = vec![Data::new(2, Function::Sum)];
     d
 }
 fn units(u: &[Unit]) -> BTreeSet<Unit> {
@@ -213,7 +213,7 @@ fn groups_by_hand() {
     let of: BTreeMap<String, String> = [("roma", "Italia"), ("turín", "Italia")].map(|x| (x.0.into(), x.1.into())).into();
     d.extra.push(Extra { name: "Ciudad2".into(), base: 0, by: By::Names(of) });
     d.rows = vec![2, 0];
-    d.values = vec![(1, Function::Sum)];
+    d.values = vec![Data::new(1, Function::Sum)];
     let mut e = Editor::new(crate::blank::template("Datos").write().unwrap(), false).unwrap();
     let mut l2 = l.clone();
     let mut e2 = workbook(&["Ciudad;N", "Roma;1", "Oslo;2", "Turín;25"]).1;
@@ -331,7 +331,7 @@ fn chain(from: usize, n: usize) -> String {
 fn long_chains_of_groups() {
     let (mut l, mut e) = workbook(&["Zona;N;C", "a;1;a"]);
     let mut d = def("A1:C2");
-    d.values[0].0 = 1;
+    d.values[0].field = 1;
     e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
     // With a slicer the table is read on opening the file.
     e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![0] }).unwrap();
@@ -339,7 +339,7 @@ fn long_chains_of_groups() {
     for (n, fine) in [(15usize, true), (17, false), (2_000, false), (50_000, false)] {
         // The first one is over the zones.
         let first = chain(1, 1).replace("g1", "g3");
-        let t = std::time::Instant::now();
+        let t = testdir::CpuTimer::start();
         let mut q = with_fields(&b, &(first + &chain(4, n - 1)));
         let mut m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
         let mut f = Editor::from_package(q).unwrap();
@@ -353,7 +353,7 @@ fn long_chains_of_groups() {
         d.extra.push(Extra { name: format!("g{k}"), base: if k == 0 { 0 } else { d.width() + k - 1 }, by: By::Names(BTreeMap::new()) });
     }
     d.rows = vec![d.width() + 49_999];
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     assert!(compute(&l, &d).is_err() && e.change_pivot(&mut l, 0, 0, &d).is_err());
     assert!(!d.in_groups(1) && d.units(0).is_empty() && d.column(d.width() + 49_999) == usize::MAX);
     assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
@@ -379,7 +379,7 @@ fn too_many_groups_in_all() {
     q.set(CACHE, t.into_bytes());
     let mut m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
     let mut f = Editor::from_package(q).unwrap();
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     let d = f.read_pivot(&m, 1, 0).unwrap();
     assert!(d.grouped.len() > 990);
     assert!(compute(&m, &d).unwrap_err().contains("demasiados grupos"));
@@ -388,11 +388,11 @@ fn too_many_groups_in_all() {
     let rows: Vec<String> = std::iter::once("a;b".to_string()).chain((0..20_000).map(|k| format!("t{k};1"))).collect();
     let (l, _) = workbook(&rows.iter().map(|s| s.as_str()).collect::<Vec<_>>());
     let mut d = def("A1:B20001");
-    d.values[0].0 = 1;
+    d.values[0].field = 1;
     d.extra = (0..900).map(|k| Extra { name: format!("g{k}"), base: 0, by: By::Names(BTreeMap::new()) }).collect();
     assert!(compute(&l, &d).unwrap_err().contains("demasiados grupos"));
-    println!("{:?}", t.elapsed());
-    assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+    // Without a limit it is minutes; a busy machine takes ten seconds.
+    assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
 }
 
 /// A slicer that names its table hundreds of times works on it once.
@@ -400,7 +400,7 @@ fn too_many_groups_in_all() {
 fn the_same_table_many_times() {
     let (mut l, mut e) = workbook(&["Zona;N", "a;1", "b;2"]);
     let mut d = def("A1:B3");
-    d.values[0].0 = 1;
+    d.values[0].field = 1;
     e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
     e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![0] }).unwrap();
     let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();

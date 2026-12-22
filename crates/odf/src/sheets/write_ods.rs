@@ -96,6 +96,9 @@ struct Xlsx {
     row_styles: HashMap<String, String>,
     /// Height and whether it is fixed, of each row style written.
     row_defs: HashMap<String, (Option<f64>, bool)>,
+    /// Height of the rows that say nothing, in points: that of the first sheet. It goes once, in the
+    /// default style of the rows.
+    row_default: Option<f64>,
     table_styles: HashMap<String, String>,
     written_data: HashMap<u32, String>,
     pages: Vec<(String, String)>,
@@ -290,6 +293,10 @@ struct WriteState<'a> {
     validation_order: Vec<usize>,
     /// Row style (custom format) for the gaps.
     row_style: Option<usize>,
+    /// Style of the rows without a height of their own, if the default style is not theirs.
+    default_row: Option<String>,
+    /// The rows that are not in the file are hidden.
+    default_hidden: bool,
     titles_open: bool,
     filter: Option<(u32, u32)>,
     /// Columns with their own style: (start, end excluded).
@@ -1041,6 +1048,12 @@ impl Xlsx {
         let format = w.child("sheetFormatPr");
         let default_fixed = format.is_some_and(|f| matches!(f.attr("customHeight"), Some("1" | "true")));
         let default_height = format.and_then(|f| f.num::<f64>("defaultRowHeight")).filter(|h| *h > 0. && *h < 410.).unwrap_or(15.);
+        // Rows that are not in the file are hidden.
+        let default_hidden = format.is_some_and(|f| matches!(f.attr("zeroHeight"), Some("1" | "true")));
+        if self.row_default.is_none() && !default_fixed {
+            self.row_default = Some(default_height);
+        }
+        let default_row = if default_fixed || self.row_default.is_none_or(|h| (h - default_height).abs() > SAME_HEIGHT) { Some(self.row_style(default_height, default_fixed)) } else { None };
         let default_width_pt = format
             .and_then(|f| f.num::<f64>("defaultColWidth"))
             .map(|w| w * 7.)
@@ -1059,7 +1072,7 @@ impl Xlsx {
         cols.light_sort_by_key(|c| c.0);
         if let Some(drawing) = w.child("drawing").and_then(|x| x.rel("id")).and_then(|i| rels.get(i)) {
             let path = drawing.target.clone();
-            let heights = row_heights(&b[begin..end], default_height);
+            let heights = row_heights(&b[begin..end], default_height, default_hidden);
             let shapes = self.drawing(q, &path, name, &mut d.frames, &cols, default_width_pt, &heights);
             if !shapes.is_empty() {
                 t.push_str(&format!("<table:shapes>{shapes}</table:shapes>"));
@@ -1152,6 +1165,8 @@ impl Xlsx {
             merge_order,
             validation_order,
             row_style: None,
+            default_row,
+            default_hidden,
             titles_open: false,
             filter: filter.as_ref().map(|f| (f.1 .0, f.1 .2)),
             styled_cols: vec![],
@@ -1163,7 +1178,7 @@ impl Xlsx {
         let data = &b[begin..end];
         let mut next = 0u32;
         if !data.is_empty() {
-            self.rows(data, &mut t, &mut e, &mut next, (default_height, default_fixed), &styled_cols)?;
+            self.rows(data, &mut t, &mut e, &mut next, default_height, &styled_cols)?;
         }
         // What is left of merged ranges, validations and comments after the last row.
         let close_deco = d
@@ -1178,6 +1193,8 @@ impl Xlsx {
             .max()
             .unwrap_or(0)
             .min(MAX_ROWS);
+        // The rest of the rows, when they are not as those of other sheets.
+        let close_deco = if e.default_row.is_some() || e.default_hidden { MAX_ROWS } else { close_deco };
         if close_deco > next {
             self.gaps(&mut t, &mut e, next, close_deco, &styled_cols);
         }
@@ -1271,7 +1288,7 @@ impl Xlsx {
         self.views.push_str(&o);
     }
 
-    fn rows(&mut self, data: &[u8], t: &mut String, e: &mut WriteState, next: &mut u32, (default_height, default_fixed): (f64, bool), styled_cols: &[(u32, u32, usize)]) -> Result<(), ooxml::Error> {
+    fn rows(&mut self, data: &[u8], t: &mut String, e: &mut WriteState, next: &mut u32, default_height: f64, styled_cols: &[(u32, u32, usize)]) -> Result<(), ooxml::Error> {
         let mut l = Reader::new(data)?;
         // Shared formulas: index → (row, column, text).
         let mut shared: HashMap<u32, (u32, u32, String)> = HashMap::new();
@@ -1404,9 +1421,8 @@ impl Xlsx {
                     }
                     let height_style = match (height, fixed) {
                         (Some(a), true) => Some(self.row_style(a, true)),
-                        (Some(a), false) if (a - default_height).abs() > 0.3 => Some(self.row_style(a, false)),
-                        _ if (default_height - 15.).abs() > 0.3 => Some(self.row_style(default_height, default_fixed)),
-                        _ => None,
+                        (Some(a), false) if (a - default_height).abs() > SAME_HEIGHT => Some(self.row_style(a, false)),
+                        _ => e.default_row.clone(),
                     };
                     e.row_style = style.and_then(|s| self.cell_style(s));
                     let begin = t.len();
@@ -1489,7 +1505,8 @@ impl Xlsx {
             let single = starts || d.comments.range((f, 0)..(f + 1, 0)).next().is_some() || d.frames.range((f, 0)..(f + 1, 0)).next().is_some() || d.breaks.0.contains(&f);
             let n = if single { 1 } else { end - f };
             let mut empty = vec![];
-            self.row(t, e, f, n, None, false, &mut empty);
+            let style = e.default_row.clone();
+            self.row(t, e, f, n, style.as_deref(), e.default_hidden, &mut empty);
             f += n;
         }
     }
@@ -2373,8 +2390,9 @@ impl Xlsx {
         }
         common.push_str(&self.named_styles_xml());
         let markers = if self.shapes > 0 { super::shapes::MARKER } else { "" };
+        let rows = self.row_default.map(|h| format!("<style:default-style style:family=\"table-row\"><style:table-row-properties style:row-height=\"{h}pt\" style:use-optimal-row-height=\"true\"/></style:default-style>")).unwrap_or_default();
         let styles = format!(
-            "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles>{markers}<style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/><style:text-properties{text0}/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}<style:text-properties{text0}/></style:style>{common}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
+            "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles>{markers}{rows}<style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/><style:text-properties{text0}/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}<style:text-properties{text0}/></style:style>{common}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
             data0.as_ref().map(|d| format!(" style:data-style-name=\"{d}\"")).unwrap_or_default(),
             if c0.is_empty() { String::new() } else { format!("<style:table-cell-properties{c0}/>") },
             if p0.is_empty() { String::new() } else { format!("<style:paragraph-properties{p0}/>") },
@@ -2432,6 +2450,8 @@ impl Xlsx {
     }
 }
 
+/// Two heights closer than this, in points, are the same.
+const SAME_HEIGHT: f64 = 0.05;
 /// Rows with a height of their own, to know where what floats falls.
 struct RowHeights {
     /// (row, its top, its height), sorted.
@@ -2448,8 +2468,8 @@ impl RowHeights {
     }
 }
 /// Only for sheets with drawings: it goes through the rows once more.
-fn row_heights(data: &[u8], default: f64) -> RowHeights {
-    let mut h = RowHeights { rows: vec![], default };
+fn row_heights(data: &[u8], default: f64, hidden: bool) -> RowHeights {
+    let mut h = RowHeights { rows: vec![], default: if hidden { 0. } else { default } };
     let Ok(mut l) = Reader::new(data) else { return h };
     let mut auto = 0;
     loop {
@@ -2457,9 +2477,10 @@ fn row_heights(data: &[u8], default: f64) -> RowHeights {
             Ok(Ev::Open) if l.name() == b"row" => {
                 let f = l.attr_num::<u32>("r").filter(|r| *r >= 1 && *r <= MAX_ROWS).map_or(auto, |r| r - 1);
                 auto = f + 1;
+                let zero = hidden;
                 let hidden = matches!(l.attr_bool(b"hidden"), Some(b"1" | b"true"));
                 let own = l.attr_num::<f64>("ht").filter(|x| (0. ..410.).contains(x));
-                let own = if hidden { Some(0.) } else { own.filter(|x| (x - default).abs() > 0.01) };
+                let own = if hidden { Some(0.) } else { own.filter(|x| (x - default).abs() > 0.01).or(zero.then_some(default)) };
                 if let Some(x) = own.filter(|_| h.rows.last().is_none_or(|r| r.0 < f)) {
                     let top = h.top(f);
                     h.rows.push((f, top, x));

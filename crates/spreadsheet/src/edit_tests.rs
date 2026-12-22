@@ -611,3 +611,25 @@ fn a_number_too_big_does_not_stop_saving() {
     let m = Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
     assert_eq!(shown(&m), before);
 }
+
+/// Columns of a damaged file that share some: the first one has them, on opening and after saving.
+#[test]
+fn columns_over_each_other() {
+    let (mut l, mut e) = empty();
+    e.width(&mut l, 0, 0, 0, 70.).unwrap();
+    let b = e.bytes(&l).unwrap();
+    let mut q = Package::from_bytes(b).unwrap();
+    let n = q.names().find(|n| n.ends_with("sheet1.xml")).unwrap().to_string();
+    let x = String::from_utf8(q.part(&n).unwrap().to_vec()).unwrap();
+    let (i, j) = (x.find("<cols>").unwrap(), x.find("</cols>").unwrap());
+    // The second one starts before; the one in the middle has no style of its own.
+    let cols = "<cols><col min=\"4\" max=\"9\" width=\"30\" style=\"1\"/><col min=\"2\" max=\"5\" width=\"20\"/><col min=\"3\" max=\"3\" width=\"40\"/>";
+    q.set(&n, format!("{}{cols}{}", &x[..i], &x[j..]).into_bytes());
+    let looks = |l: &Workbook| (0..10).map(|c| (l.sheets[0].width.size(c), l.sheets[0].style(50, c))).collect::<Vec<_>>();
+    let (mut l, mut e) = open(&q.write().unwrap());
+    let before = looks(&l);
+    assert_eq!(before[1..9].iter().map(|x| x.0).collect::<Vec<_>>(), [140., 140., 140., 140., 210., 210., 210., 210.]);
+    assert_eq!(before[1..9].iter().map(|x| x.1).collect::<Vec<_>>(), [0, 0, 0, 0, 1, 1, 1, 1]);
+    e.width(&mut l, 0, 12, 12, 70.).unwrap();
+    assert_eq!(looks(&open(&e.bytes(&l).unwrap()).0), before);
+}

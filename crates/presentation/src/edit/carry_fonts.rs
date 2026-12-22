@@ -1,6 +1,7 @@
 //! The embedded fonts that slides brought from another file use. Those taken from a PDF have
 //! only some letters, with codes of their own: two files may name different ones the same, so
 //! they are told apart by what they are, and the one that comes gets another name.
+//! They are part of what is undone: the list of the file is not touched until it is saved.
 use super::designs::Carried;
 use super::*;
 use std::collections::HashMap;
@@ -12,7 +13,7 @@ const MAX_COMPARED: usize = 64 << 20;
 const SLOTS: [&str; 4] = ["regular", "bold", "italic", "boldItalic"];
 
 /// An embedded family: its name as written, and the part of each of `SLOTS`.
-struct Family {
+pub(super) struct Family {
     name: String,
     parts: [Option<String>; 4],
     font: Elem,
@@ -20,8 +21,8 @@ struct Family {
 /// What the fonts of a family are, without keeping them.
 type Print = [Option<(usize, u64)>; 4];
 
-fn families(e: &Editor) -> Vec<Family> {
-    let Some(list) = e.pres.root.child("embeddedFontLst") else { return vec![] };
+/// Those of the file, and those brought.
+fn families(e: &Editor) -> Vec<Arc<Family>> {
     let rels = list_rels(&e.pres_rels, dir_of(&e.pres_part));
     let rp = e.pres.root.namespace(RNS).unwrap_or("r".into());
     let read = |x: &Elem| {
@@ -30,9 +31,10 @@ fn families(e: &Editor) -> Vec<Family> {
             let id = x.child(k)?.attr(&format!("{rp}:id"))?;
             rels.get(&id).filter(|r| !r.external && e.q.exists(&r.target)).map(|r| r.target.clone())
         };
-        Some(Family { name: font.attr("typeface")?, parts: SLOTS.map(part), font: font.clone() })
+        Some(Arc::new(Family { name: font.attr("typeface")?, parts: SLOTS.map(part), font: font.clone() }))
     };
-    list.elems().filter(|x| x.is("embeddedFont")).take(MAX_FAMILIES).filter_map(read).collect()
+    let own = e.pres.root.child("embeddedFontLst").into_iter().flat_map(|l| l.elems()).filter(|x| x.is("embeddedFont"));
+    own.take(MAX_FAMILIES).filter_map(read).chain(e.state.fonts.iter().cloned()).collect()
 }
 
 /// The size and the sum of a font, but for its name: the same one renamed is the same.
@@ -119,14 +121,14 @@ impl Editor {
         // Only those with the mark of a PDF are compared: another name always is the same font.
         let marked = |f: &Family| render::fonts::without_mark(&f.name) != f.name;
         let mut left = MAX_COMPARED;
-        let here: Vec<&Family> = ours.iter().filter(|f| marked(f)).collect();
+        let here: Vec<&Family> = ours.iter().map(|f| &**f).filter(|f| marked(f)).collect();
         let mut same: HashMap<Print, String> = HashMap::new();
         for (f, p) in here.iter().zip(prints(&mut self.q, &here, &mut left)) {
             if let Some(p) = p {
                 same.entry(p).or_insert_with(|| f.name.clone());
             }
         }
-        let coming = prints(&mut from.q, &theirs.iter().collect::<Vec<_>>(), &mut { MAX_COMPARED });
+        let coming = prints(&mut from.q, &theirs.iter().map(|f| &**f).collect::<Vec<_>>(), &mut { MAX_COMPARED });
         let mut new = vec![];
         for (f, print) in theirs.iter().zip(coming) {
             let low = f.name.to_lowercase();
@@ -155,40 +157,18 @@ impl Editor {
         if new.is_empty() {
             return Ok(names);
         }
-        let pp = self.pres.root.prefix().to_string();
-        let rp = self.pres.root.namespace(RNS).unwrap_or_else(|| prefix(&mut self.pres.root, RNS, "r"));
-        let dir = dir_of(&self.pres_part).to_string();
-        let mut made = vec![];
+        let mut fonts = self.state.fonts.to_vec();
         let mut work = fontfile::MAX_WORK;
         for (f, name) in new {
-            let mut e = self.pres.new(&format!("{pp}:embeddedFont"));
-            let mut font = self.pres.new(&format!("{pp}:font"));
-            font.set_attr("typeface", &name);
-            for a in ["panose", "pitchFamily", "charset"] {
-                if let Some(v) = f.font.attr(a) {
-                    font.set_attr(a, &v);
-                }
-            }
-            e.children.push(Child::E(font));
-            for (k, p) in SLOTS.iter().zip(&f.parts) {
+            let mut parts = [const { None }; 4];
+            for ((k, p), to) in SLOTS.iter().zip(&f.parts).zip(&mut parts) {
                 let Some(p) = p else { continue };
-                let p = if name == f.name { Some(self.carry(from, c, p, 0)?) } else { self.renamed_font(from, c, p, &name, *k, &mut work)? };
-                let Some(p) = p else { continue };
-                let id = add_rel(&mut self.pres_rels, &dir, "font", &p, false);
-                let mut s = self.pres.new(&format!("{pp}:{k}"));
-                s.set_attr(&format!("{rp}:id"), &id);
-                e.children.push(Child::E(s));
+                *to = if name == f.name { Some(self.carry(from, c, p, 0)?) } else { self.renamed_font(from, c, p, &name, k, &mut work)? };
             }
-            made.push(Child::E(e));
+            self.font_parts.extend(parts.iter().flatten().cloned());
+            fonts.push(Arc::new(Family { name, parts, font: f.font.clone() }));
         }
-        match self.pres.root.child_mut("embeddedFontLst") {
-            Some(l) => l.children.extend(made),
-            None => {
-                let mut l = self.pres.new(&format!("{pp}:embeddedFontLst"));
-                l.children = made;
-                insert(&mut self.pres.root, l, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz", "smartTags", "embeddedFontLst", "custShowLst", "photoAlbum", "custDataLst", "kinsoku", "defaultTextStyle", "modifyVerifier", "extLst"]);
-            }
-        }
+        self.state.fonts = Arc::new(fonts);
         self.reread_fonts();
         Ok(names)
     }
@@ -213,8 +193,51 @@ impl Editor {
     }
     /// The table of embedded fonts, after the list changed.
     pub(super) fn reread_fonts(&mut self) {
-        let rels = list_rels(&self.pres_rels, dir_of(&self.pres_part));
-        self.reader.cache.own_fonts = crate::embedded::Table::new(&self.pres.root.to_node(), &rels);
+        let (mut pres, mut rels) = (self.pres.clone(), self.pres_rels.clone());
+        self.write_fonts(&mut pres, &mut rels);
+        self.reader.cache.own_fonts = crate::embedded::Table::new(&pres.root.to_node(), &list_rels(&rels, dir_of(&self.pres_part)));
+    }
+    /// Puts the fonts brought in the list, in copies of `presentation.xml` and its relationships.
+    pub(super) fn write_fonts(&self, pres: &mut Tree, pres_rels: &mut Tree) {
+        if self.state.fonts.is_empty() {
+            return;
+        }
+        let pp = pres.root.prefix().to_string();
+        let rp = prefix(&mut pres.root, RNS, "r");
+        let dir = dir_of(&self.pres_part);
+        let mut made = vec![];
+        for f in self.state.fonts.iter() {
+            let mut e = pres.new(&format!("{pp}:embeddedFont"));
+            let mut font = pres.new(&format!("{pp}:font"));
+            font.set_attr("typeface", &f.name);
+            for a in ["panose", "pitchFamily", "charset"] {
+                if let Some(v) = f.font.attr(a) {
+                    font.set_attr(a, &v);
+                }
+            }
+            e.children.push(Child::E(font));
+            for (k, p) in SLOTS.iter().zip(&f.parts) {
+                let Some(p) = p else { continue };
+                let id = add_rel(pres_rels, dir, "font", p, false);
+                let mut s = pres.new(&format!("{pp}:{k}"));
+                s.set_attr(&format!("{rp}:id"), &id);
+                e.children.push(Child::E(s));
+            }
+            made.push(Child::E(e));
+        }
+        match pres.root.child_mut("embeddedFontLst") {
+            Some(l) => l.children.extend(made),
+            None => {
+                let mut l = pres.new(&format!("{pp}:embeddedFontLst"));
+                l.children = made;
+                insert(&mut pres.root, l, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz", "smartTags", "embeddedFontLst", "custShowLst", "photoAlbum", "custDataLst", "kinsoku", "defaultTextStyle", "modifyVerifier", "extLst"]);
+            }
+        }
+    }
+    /// The fonts brought that are no longer in the list: undoing may ask for them.
+    pub(super) fn orphan_fonts(&self) -> Vec<String> {
+        let alive: HashSet<&String> = self.state.fonts.iter().flat_map(|f| f.parts.iter().flatten()).collect();
+        self.font_parts.iter().filter(|p| !alive.contains(p)).cloned().collect()
     }
 }
 
@@ -252,7 +275,7 @@ mod tests {
         e
     }
     fn names(e: &Editor) -> Vec<String> {
-        families(e).into_iter().map(|f| f.name).collect()
+        families(e).iter().map(|f| f.name.clone()).collect()
     }
     fn used(e: &mut Editor, i: usize) -> HashSet<String> {
         let mut o = HashSet::new();
@@ -278,6 +301,53 @@ mod tests {
         o.import_slides(&mut r, &[1], 1, true).unwrap();
         assert_eq!(names(&o).len(), 4);
         assert!(used(&mut o, 1).contains("garamond (pdf)"));
+    }
+
+    #[test]
+    fn undoing_takes_the_fonts_away_and_redoing_brings_them_back() {
+        let mut e = using(&[("Garamond (PDF)", 0.5)]);
+        e.mark_saved();
+        let clean = e.bytes().unwrap();
+        let mut o = using(&[("Garamond (PDF)", 0.7), ("Arial (PDF)", 0.6)]);
+        e.import_slides(&mut o, &[0], 1, true).unwrap();
+        let all = ["Garamond (PDF)", "Garamond (PDF 2)", "Arial (PDF)"];
+        assert_eq!(names(&e), all);
+        let with = e.bytes().unwrap();
+        let parts = |b: &[u8]| {
+            let mut e = Editor::new(b.to_vec()).unwrap();
+            let there: Vec<bool> = (1..5).map(|i| e.q.exists(&format!("ppt/fonts/font{i}.fntdata"))).collect();
+            let kinds = String::from_utf8(e.q.part("[Content_Types].xml").unwrap()).unwrap().matches("/ppt/fonts/").count();
+            (names(&e), there, kinds)
+        };
+        for _ in 0..2 {
+            assert!(e.undo(false));
+            assert_eq!(names(&e), all[..1]);
+            assert!(!e.is_modified());
+            let b = e.bytes().unwrap();
+            assert_eq!(parts(&b), parts(&clean));
+            // Saved without them in between, they still come back.
+            assert!(e.undo(true));
+            assert_eq!(names(&e), all);
+            assert!(families(&e).iter().all(|f| f.parts[0].is_some()));
+            assert_eq!(parts(&e.bytes().unwrap()), parts(&with));
+        }
+        // Undone and brought again, or others in their place: no name is spent.
+        e.undo(false);
+        let mut other = using(&[("Garamond (PDF)", 0.9)]);
+        e.import_slides(&mut other, &[0], 1, true).unwrap();
+        assert_eq!(names(&e), all[..2]);
+        let r = Editor::new(e.bytes().unwrap()).unwrap();
+        assert_eq!(names(&r), all[..2]);
+        // One that fails leaves none.
+        let mut e = using(&[("Garamond (PDF)", 0.5)]);
+        let mut o = using(&[("Garamond (PDF)", 0.7)]);
+        let r = e.make(None, |e| {
+            e.carry_fonts(&mut o, &[0], &mut Carried::default())?;
+            assert_eq!(names(e).len(), 2);
+            Err::<(), _>("no".into())
+        });
+        assert!(r.is_err());
+        assert_eq!(names(&e), all[..1]);
     }
 
     #[test]

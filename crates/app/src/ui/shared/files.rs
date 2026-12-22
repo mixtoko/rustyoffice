@@ -18,6 +18,9 @@ pub(in crate::ui) enum Op {
     Recent,
     /// A text document as an EPUB book.
     ExportEpub,
+    /// The outline of a text document as a new presentation, and the other way round.
+    OutlineToSlides,
+    OutlineToText,
 }
 #[derive(Default)]
 pub(in crate::ui) struct State {
@@ -47,6 +50,10 @@ impl App {
         }
         if matches!(&p.view, View::Word(v) if v.slides.is_none()) {
             more.push(op("Exportar a EPUB…", "", own(Op::ExportEpub)));
+            more.push(op("Crear una presentación con el esquema", "", own(Op::OutlineToSlides)));
+        }
+        if matches!(&p.view, View::Slides(v) if !v.is_drawing()) {
+            more.push(op("Enviar el esquema a RustyWriter", "", own(Op::OutlineToText)));
         }
         more.push(op("Enviar por correo…", "", Action::Shared(Cmd::Mail)));
         v.splice(at..at, more);
@@ -71,6 +78,8 @@ impl App {
             Op::Revert => self.revert(),
             Op::Recent => self.open_recent(),
             Op::ExportEpub => return self.request_epub(),
+            Op::OutlineToSlides => self.outline_to_slides(),
+            Op::OutlineToText => self.outline_to_text(),
         }
         None
     }

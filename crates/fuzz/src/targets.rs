@@ -927,6 +927,14 @@ fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
             let Ok(d) = e.read_pivot(&l, i, k) else { continue };
             let _ = e.refresh_pivot(&mut l, i, k);
             let _ = e.bytes(&l);
+            let mut n = d.clone();
+            for field in d.rows.iter().chain(&d.columns).take(4) {
+                n.order.insert(*field, spreadsheet::pivot::Order { descending: field % 2 == 0, by: (field % 3 > 0).then_some(0) });
+                n.top.insert(*field, spreadsheet::pivot::Top { count: 2, smallest: field % 2 == 1, by: 0 });
+            }
+            n.values.iter_mut().zip([1, 2, 3, 0]).for_each(|(v, s)| v.show = spreadsheet::pivot::Show::ALL[s]);
+            let _ = e.change_pivot(&mut l, i, k, &n);
+            let _ = e.bytes(&l);
             for field in 0..spreadsheet::pivot::fields(&l, &d).len().min(6) {
                 let mut n = d.clone();
                 n.ungroup(&l, field);

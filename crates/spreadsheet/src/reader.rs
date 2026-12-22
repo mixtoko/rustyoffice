@@ -323,7 +323,7 @@ impl ReadState<'_> {
                                                 formula = match on {
                                                     Some(i) => {
                                                         if !x.is_empty() {
-                                                            h.bases.insert(i, (n, c as u16, x.into()));
+                                                            h.bases.insert(i, (n, c as u16, if x.contains('_') { crate::arrays::known_names(x) } else { x }.into()));
                                                         }
                                                         Some(Formula::Shared(i))
                                                     }
@@ -449,7 +449,7 @@ impl ReadState<'_> {
                         h.fixed_heights.push(n);
                     }
                     if valid {
-                        let t = if hidden { Some(0.) } else { ht.map(|x| (x * 96. / 72.).clamp(0., 546.)).or((auto > h.height.default as f32).then_some(auto)) };
+                        let t = if hidden { Some(0.) } else { ht.map(|x| (x * 96. / 72.).clamp(0., 546.)).or((auto > h.height.default.max(h.listed_height.unwrap_or(0.) as f64) as f32).then_some(auto)).or(h.listed_height) };
                         if let Some(x) = ht.filter(|_| hidden) {
                             h.previous_heights.insert(n, (x * 96. / 72.).clamp(1., 546.));
                         }
@@ -655,7 +655,8 @@ impl ReadState<'_> {
                                 if let Some(x) = n.num::<f64>("defaultRowHeight").filter(|x| *x > 0. && *x < 410.) {
                                     h.height = Axis::new(x * 96. / 72., vec![]);
                                 }
-                                if n.attr("zeroHeight") == Some("1") {
+                                if matches!(n.attr("zeroHeight"), Some("1" | "true")) {
+                                    h.listed_height = Some(h.height.default as f32);
                                     h.height = Axis::new(0., vec![]);
                                 }
                                 if let Some(x) = n.num::<f64>("defaultColWidth").filter(|x| *x >= 0. && *x < 256.) {
@@ -667,12 +668,16 @@ impl ReadState<'_> {
                             }
                             b"cols" => {
                                 let mut v = vec![];
-                                for c in n.all_items("col") {
-                                    let (Some(a), Some(b)) = (c.num::<u32>("min"), c.num::<u32>("max")) else { continue };
-                                    if a == 0 || b < a || a > MAX_COLS {
+                                let mut all: Vec<_> = n.all_items("col").filter_map(|c| Some((c.num::<u32>("min")?, c.num::<u32>("max")?, c))).filter(|c| c.0 > 0).collect();
+                                all.light_sort_by_key(|c| c.0);
+                                let mut free = 1;
+                                for (a, b, c) in all {
+                                    // Two that share a column are not valid: the first one has it, as when saving.
+                                    let (a, b) = (a.max(free), b.min(MAX_COLS));
+                                    if b < a {
                                         continue;
                                     }
-                                    let b = b.min(MAX_COLS);
+                                    free = b + 1;
                                     let hidden = c.attr("hidden") == Some("1");
                                     let w = c.num::<f32>("width").filter(|w| w.is_finite()).map_or(default_width as f32, |w| (w * 7.).round());
                                     if hidden && w > 0. {
@@ -746,7 +751,7 @@ impl ReadState<'_> {
             let charts = p.names().any(|n| n.starts_with("xl/charts/"));
             // Always in the same order, that of their numbers.
             let mut tables: Vec<_> = self.rels.values().filter(|r| r.kind == "pivotTable").collect();
-            tables.sort_by_key(|r| (r.target.len(), r.target.as_str()));
+            tables.light_sort_by(|a, b| (a.target.len(), &a.target).cmp(&(b.target.len(), &b.target)));
             for r in tables {
                 // If it is not known where it is, the whole sheet is protected.
                 let table = p.xml(&r.target).ok();
@@ -1238,6 +1243,18 @@ mod tests {
         assert_eq!(l.rich_runs(h.cell(0, 1).unwrap()).unwrap()[1].begin, 2);
         assert_eq!(l.styles.style(1).fill, Some(0xFF0000));
         assert!(h.height.size(0) > 30.);
+    }
+    #[test]
+    fn functions_of_2007_lose_a_prefix_they_never_had() {
+        let l = workbook("<sheetData><row r='1'><c r='A1'><f>_xlfn.IFERROR(1/0,\"_xlfn.SUM(\")&amp;_xlfn.STDEV.S(1,2)</f></c><c r='B1'><f t='shared' ref='B1:B2' si='0'>_xlfn.SUMIFS(C1,D1,1)</f></c><c r='C1'><f>_xlfn.FOO(1)</f></c></row><row r='2'><c r='B2'><f t='shared' si='0'/></c></row></sheetData>", &[], "");
+        let f = |r, c| l.sheets[0].formula(r, c).unwrap();
+        assert_eq!(f(0, 0), "IFERROR(1/0,\"_xlfn.SUM(\")&_xlfn.STDEV.S(1,2)");
+        assert_eq!((f(0, 1), f(1, 1), f(0, 2)), ("SUMIFS(C1,D1,1)".into(), "SUMIFS(C2,D2,1)".into(), "_xlfn.FOO(1)".into()));
+        // Thousands of prefixes without a function.
+        let many = "_xlfn.".repeat(200_000);
+        let t = testdir::CpuTimer::start();
+        assert_eq!(crate::arrays::known_names(many.clone()), many);
+        assert!(t.elapsed().as_secs() < 2, "{:?}", t.elapsed());
     }
     #[test]
     fn formulas() {

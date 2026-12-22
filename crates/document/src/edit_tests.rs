@@ -1261,6 +1261,14 @@ fn places_inside_a_letter_and_past_the_end() {
     assert_eq!(e.logical(s.p), "añé");
     e.delete((at(4), at(2))).unwrap();
     assert_eq!(e.logical(s.p), "aé");
+    // The same as in its text as a whole, also beside what is not text.
+    let e = editor_with("<w:p><w:r><w:tab/><w:t>é</w:t><w:tab/><w:br/><w:t>a</w:t></w:r><w:r><w:t>»</w:t><w:tab/></w:r></w:p>");
+    let s = e.start();
+    let t = e.logical(s.p);
+    for i in 0..t.len() + 3 {
+        let near = (0..=i.min(t.len())).rev().find(|i| t.is_char_boundary(*i)).unwrap();
+        assert_eq!(e.whole_letters(TextPos { i: i as u32, ..s }).i as usize, near, "{i}");
+    }
 }
 
 /// At the start of a paragraph a table goes before it, so one can be put above a title.

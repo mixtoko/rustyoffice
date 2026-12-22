@@ -3834,7 +3834,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Fill In the PDF Form…
 Formulario guardado en el PDF	Form saved in the PDF
 Guardando el formulario…	Saving the form…
-Guardar en el PDF	Save in the PDF
+Guardar en este PDF	Save in This PDF
+Copia guardada en «{}»	Copy saved in “{}”
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	This PDF is read-only or is in a folder where you cannot write: it is saved in a copy.
+Está en {}	It is in {}
+El PDF abierto sigue como estaba.	The open PDF stays as it was.
+No hay nada que guardar: los campos están como en el PDF	There is nothing to save: the fields are as in the PDF
+Se ha guardado «{}»	“{}” has been saved
+ese archivo está abierto en otra pestaña	that file is open in another tab
+una copia va en otro archivo	a copy goes in another file
+ya existe {}	{} already exists
+{} relleno	{} filled in
 Marcar	Select
 No se puede rellenar: {}	Cannot be filled in: {}
 Quien firmó el PDF no permite cambiarlo	Whoever signed the PDF does not allow changing it
@@ -3960,9 +3970,53 @@ El formulario de «{}» se está guardando	The form of “{}” is being saved
 Si se cierra ahora, se pierde lo que has rellenado.	If you close it now, what you filled in is lost.
 Se cerrará cuando acabe de guardarse el formulario	It will close when the form has been saved
 El formulario no se ha guardado	The form has not been saved
+Empieza	Starts
+Al acabar la presentación	When the slide show ends
+Al pasar de diapositiva	When the slide changes
+Al pulsar sobre él	When it is clicked
+Elige antes un audio o un vídeo	Choose an audio or a video first
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Videos open in the system's player, which decides when to stop and whether to repeat.
+Ocultarlo durante la presentación	Hide it during the slide show
+Repetir hasta que se pare	Repeat until it is stopped
+Reproducción del audio	Audio Playback
+Reproducción del vídeo	Video Playback
+Reproducción del audio o vídeo…	Audio or Video Playback…
+Se para	Stops
+Se verá mientras solo empiece al pulsar sobre él.	It stays in view as long as it only starts when it is clicked.
+Solo, al llegar a la diapositiva	By itself, when the slide appears
+Tras varias diapositivas	After several slides
+escribe cuántas diapositivas, con esta	type how many slides, this one included
+Parar	Stop
+Reproducir	Play
+Reproducir o parar	Play or stop
+Ordenar el campo…	Sort Field…
+% de la columna	% of column
+% de la fila	% of row
+% del total	% of total
+Cuántos	How many
+El valor	The value
+Escribe cuántos elementos quieres, de 1 en adelante	Type how many items you want, 1 or more
+Los mayores	The largest
+Los menores	The smallest
+Mostrar como	Show as
+Opciones del valor	Value Options
+Ordenar por	Sort by
+Ordenar un campo	Sort a Field
+Pon antes el campo en las filas o en las columnas	Put the field in the rows or the columns first
+Según	According to
+Su nombre	Its name
+Un campo ya se llama así: elige otro título	A field already has that name: choose another title
+Vacío: el de siempre	Empty: the usual one
+Crear una presentación con el esquema	Create a Presentation from the Outline
+Enviar el esquema a RustyWriter	Send the Outline to RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	The document has no headings: each Heading 1 makes a slide, and the headings under it and the lists, its bullets
+Solo se han pasado las primeras {} diapositivas	Only the first {} slides were made
+La presentación no tiene títulos ni viñetas que pasar	The presentation has no titles or bullets to send
+no hay dónde dejar el archivo	there is nowhere to put the file
 Eje vertical	Vertical axis
 Etiquetas de datos	Data labels
 Todo el gráfico	Whole chart
 Título del eje horizontal	Horizontal axis title
 Título del eje secundario	Secondary axis title
 Título del eje vertical	Vertical axis title
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	The presentation starts too many videos or sounds by itself: click on the ones left out

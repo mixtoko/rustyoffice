@@ -3770,7 +3770,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Bete PDFaren inprimakia…
 Formulario guardado en el PDF	Inprimakia PDFan gorde da
 Guardando el formulario…	Inprimakia gordetzen…
-Guardar en el PDF	Gorde PDFan
+Guardar en este PDF	Gorde PDF honetan
+Copia guardada en «{}»	Kopia hemen gorde da: «{}»
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	PDF hau irakurtzeko soilik da edo idatzi ezin duzun karpeta batean dago: kopia batean gordetzen da.
+Está en {}	Hemen dago: {}
+El PDF abierto sigue como estaba.	Irekitako PDFa zegoen bezala geratzen da.
+No hay nada que guardar: los campos están como en el PDF	Ez dago ezer gordetzeko: eremuak PDFan bezala daude
+Se ha guardado «{}»	«{}» gorde da
+ese archivo está abierto en otra pestaña	fitxategi hori beste fitxa batean irekita dago
+una copia va en otro archivo	kopia bat beste fitxategi batean doa
+ya existe {}	{} badago lehendik
+{} relleno	{} beteta
 Marcar	Markatu
 No se puede rellenar: {}	Ezin da bete: {}
 Quien firmó el PDF no permite cambiarlo	PDFa sinatu zuenak ez du aldatzen uzten
@@ -3896,9 +3906,53 @@ El formulario de «{}» se está guardando	«{}»(r)en formularioa gordetzen ari
 Si se cierra ahora, se pierde lo que has rellenado.	Orain ixten bada, betetakoa galduko da.
 Se cerrará cuando acabe de guardarse el formulario	Formularioa gordetzean itxiko da
 El formulario no se ha guardado	Formularioa ez da gorde
+Empieza	Hasten da
+Al acabar la presentación	Aurkezpena amaitzean
+Al pasar de diapositiva	Diapositiba aldatzean
+Al pulsar sobre él	Gainean klik egitean
+Elige antes un audio o un vídeo	Hautatu lehenik audio edo bideo bat
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Bideoak sistemaren erreproduzigailuan irekitzen dira; hark erabakitzen du noiz gelditu eta errepikatu ala ez.
+Ocultarlo durante la presentación	Ezkutatu aurkezpenean
+Repetir hasta que se pare	Errepikatu gelditu arte
+Reproducción del audio	Audioaren erreprodukzioa
+Reproducción del vídeo	Bideoaren erreprodukzioa
+Reproducción del audio o vídeo…	Audioaren edo bideoaren erreprodukzioa…
+Se para	Gelditzen da
+Se verá mientras solo empiece al pulsar sobre él.	Ikusgai egongo da gainean klik egitean soilik hasten den bitartean.
+Solo, al llegar a la diapositiva	Bere kabuz, diapositibara iristean
+Tras varias diapositivas	Hainbat diapositibaren ondoren
+escribe cuántas diapositivas, con esta	idatzi zenbat diapositiba, hau barne
+Parar	Gelditu
+Reproducir	Erreproduzitu
+Reproducir o parar	Erreproduzitu edo gelditu
+Ordenar el campo…	Ordenatu eremua…
+% de la columna	Zutabearen %
+% de la fila	Errenkadaren %
+% del total	Guztizkoaren %
+Cuántos	Zenbat
+El valor	Balioa
+Escribe cuántos elementos quieres, de 1 en adelante	Idatzi zenbat elementu nahi dituzun, 1 edo gehiago
+Los mayores	Handienak
+Los menores	Txikienak
+Mostrar como	Erakutsi honela
+Opciones del valor	Balioaren aukerak
+Ordenar por	Ordenatu honen arabera
+Ordenar un campo	Ordenatu eremu bat
+Pon antes el campo en las filas o en las columnas	Jarri lehenengo eremua errenkadetan edo zutabeetan
+Según	Honen arabera
+Su nombre	Bere izena
+Un campo ya se llama así: elige otro título	Eremu batek badu izen hori: aukeratu beste titulu bat
+Vacío: el de siempre	Hutsik: ohikoa
+Crear una presentación con el esquema	Sortu aurkezpen bat eskematik
+Enviar el esquema a RustyWriter	Bidali eskema RustyWriter-era
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Dokumentuak ez du izenbururik: 1. izenburu bakoitza diapositiba bat da, eta azpikoak eta zerrendak, haren buletak
+Solo se han pasado las primeras {} diapositivas	Lehen {} diapositibak bakarrik sortu dira
+La presentación no tiene títulos ni viñetas que pasar	Aurkezpenak ez du bidaltzeko izenbururik edo buletarik
+no hay dónde dejar el archivo	ez dago fitxategia non utzi
 Eje vertical	Ardatz bertikala
 Etiquetas de datos	Datuen etiketak
 Todo el gráfico	Diagrama osoa
 Título del eje horizontal	Ardatz horizontalaren titulua
 Título del eje secundario	Bigarren mailako ardatzaren titulua
 Título del eje vertical	Ardatz bertikalaren titulua
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Aurkezpenak bideo edo soinu gehiegi abiarazten ditu bere kabuz: egin klik falta direnetan
