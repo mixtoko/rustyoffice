@@ -9,7 +9,7 @@ pub(super) use access::Ctl;
 mod cell;
 mod cells;
 mod conditional;
-mod data;
+pub(super) mod data;
 mod data_form;
 pub(super) use data::block_of;
 mod format;

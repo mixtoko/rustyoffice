@@ -1030,7 +1030,7 @@ pub(super) mod draw_style;
 #[path = "draw_cmds.rs"]
 mod draw_cmds;
 pub(in crate::ui) use draw_cmds::connector_distance;
-pub(in crate::ui) use draw_cmds::DrawCmd;
+pub(in crate::ui) use draw_cmds::{view_items, DrawCmd};
 #[path = "draw_svg.rs"]
 mod draw_svg;
 #[path = "draw_snap.rs"]

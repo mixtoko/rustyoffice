@@ -127,7 +127,7 @@ pub fn note_recent(p: &Path) {
 extern "C" fn order(_: Id, _: Sel, item: Id) {
     // SAFETY: AppKit passes the NSMenuItem that was chosen.
     unsafe {
-        let Ok(tag) = u8::try_from(message!(item, c"tag"; isize)) else { return };
+        let Ok(tag) = u16::try_from(message!(item, c"tag"; isize)) else { return };
         // With a panel in front (the one to save, say) its fields take the usual orders and the
         // document behind gets none.
         let window = message!(shared_app(), c"keyWindow"; Id);
@@ -210,6 +210,45 @@ unsafe fn new_menu(title: &str) -> Id {
     let m = message!(class(c"NSMenu"), c"alloc"; Id);
     message!(m, c"initWithTitle:", ns_string(title) => Id; Id)
 }
+/// Puts its entries in a menu.
+///
+/// # Safety
+/// As in `add`.
+unsafe fn fill(menu: Id, items: &[Item]) {
+    let nil: Id = std::ptr::null_mut();
+    for i in items {
+        match i {
+            Item::Rule => {
+                let r = message!(class(c"NSMenuItem"), c"separatorItem"; Id);
+                message!(menu, c"addItem:", r => Id; ());
+            }
+            Item::Order { text, order, keys } => {
+                add(menu, text, Some(c"order:"), target(), order.0 as isize, *keys);
+            }
+            Item::System { text, selector, keys } => {
+                add(menu, text, Some(selector), nil, 0, *keys);
+            }
+            Item::Recent { text } => {
+                let e = add(menu, text, None, nil, 0, None);
+                let sub = new_menu(text);
+                message!(sub, c"setDelegate:", target() => Id; ());
+                if !e.is_null() {
+                    message!(e, c"setSubmenu:", sub => Id; ());
+                }
+                message!(sub, c"release"; ());
+            }
+            Item::Sub { text, items } => {
+                let e = add(menu, text, None, nil, 0, None);
+                let sub = new_menu(text);
+                fill(sub, items);
+                if !e.is_null() {
+                    message!(e, c"setSubmenu:", sub => Id; ());
+                }
+                message!(sub, c"release"; ());
+            }
+        }
+    }
+}
 /// Builds the bar.
 ///
 /// # Safety
@@ -219,29 +258,7 @@ unsafe fn build(menus: &[Menu], app: Id) -> Id {
     let bar = new_menu("");
     for m in menus {
         let menu = new_menu(&m.title);
-        for i in &m.items {
-            match i {
-                Item::Rule => {
-                    let r = message!(class(c"NSMenuItem"), c"separatorItem"; Id);
-                    message!(menu, c"addItem:", r => Id; ());
-                }
-                Item::Order { text, order, keys } => {
-                    add(menu, text, Some(c"order:"), target(), order.0 as isize, *keys);
-                }
-                Item::System { text, selector, keys } => {
-                    add(menu, text, Some(selector), nil, 0, *keys);
-                }
-                Item::Recent { text } => {
-                    let e = add(menu, text, None, nil, 0, None);
-                    let sub = new_menu(text);
-                    message!(sub, c"setDelegate:", target() => Id; ());
-                    if !e.is_null() {
-                        message!(e, c"setSubmenu:", sub => Id; ());
-                    }
-                    message!(sub, c"release"; ());
-                }
-            }
-        }
+        fill(menu, &m.items);
         let e = add(bar, &m.title, None, nil, 0, None);
         if !e.is_null() {
             message!(e, c"setSubmenu:", menu => Id; ());

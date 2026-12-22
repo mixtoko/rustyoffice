@@ -448,7 +448,6 @@ impl App {
             I(Icon::Brush, brush, Action::Letters(letters::Op::Brush)),
             Separator,
             L("Nueva".into(), 66., p(Op::NewSlideMenu)),
-            L("Insertar".into(), 78., p(Op::InsertMenu)),
             Separator,
             L(e.font.clone(), 112., Action::FontsMenu),
             T("−", false, Action::Size(-1)),
@@ -482,8 +481,6 @@ impl App {
             L("Diseño".into(), 72., p(Op::LayoutMenu)),
             L("Animación".into(), 94., p(Op::AnimationMenu)),
             L("Transición".into(), 94., p(Op::TransitionMenu)),
-            L("Presentación".into(), 108., p(Op::Extra(super::OpX::MenuShow))),
-            L(trf!("Ver {}%", (v.zoom() * 100.).round()), 86., p(Op::ViewMenu)),
         ]);
         for b in &mut b {
             if let L(s, w, a) = b {
@@ -510,7 +507,7 @@ impl App {
                 Separator => None,
             })
             .collect();
-        let out = self.fit_bar(&widths, &what, aw, |a| a == p(Op::InsertMenu));
+        let out = self.fit_bar(&widths, &what, aw, |_| false);
         let mut x = 6.;
         for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
             let (c, a) = match b {
