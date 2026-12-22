@@ -732,8 +732,13 @@ impl DocxWriter<'_> {
                         Field::Next => " NEXT ",
                         Field::Page => " PAGE ",
                         Field::Pages => " NUMPAGES ",
-                        Field::Date => " DATE ",
-                        Field::Hour => " TIME ",
+                        Field::Date(None) => " DATE ",
+                        Field::Hour(None) => " TIME ",
+                        Field::Date(Some(p)) | Field::Hour(Some(p)) => {
+                            let name = if matches!(field, Field::Date(_)) { "DATE" } else { "TIME" };
+                            seq = xml_escape(&format!(" {name} \\@ \"{}\" ", p.replace('"', "")));
+                            seq.as_str()
+                        }
                         Field::Title => " TITLE ",
                         Field::Subject => " SUBJECT ",
                         Field::Author => " AUTHOR ",

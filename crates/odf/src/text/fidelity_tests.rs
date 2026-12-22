@@ -203,3 +203,20 @@ fn a_page_break_before_a_table_survives_both_ways() {
     let o = from_docx(&x).unwrap().bytes;
     assert!(part(&o, "content.xml").contains("fo:break-before=\"page\""));
 }
+
+/// A date field keeps the format of its ODF style, in Word's picture and back.
+#[test]
+fn date_fields_keep_their_format() {
+    let autos = r#"<number:date-style style:name="N9"><number:month number:textual="true" number:style="long"/><number:text> </number:text><number:day/><number:text>, </number:text><number:year number:style="long"/></number:date-style>"#;
+    let body = r#"<text:p><text:date style:data-style-name="N9">December 22, 2026</text:date></text:p>"#;
+    let x = to_docx(&odt("", autos, body, "")).unwrap().bytes;
+    assert!(part(&x, "word/document.xml").contains(r#"DATE \@ &quot;MMMM d, yyyy&quot;"#), "{}", part(&x, "word/document.xml"));
+    let d = open(&x);
+    let f = d.sections[0].blocks.iter().find_map(|b| match b {
+        document::Block::Paragraph(p) => p.chunks.iter().find_map(|t| if let RunContent::Field(f) = &t.content { Some(f.kind.clone()) } else { None }),
+        _ => None,
+    });
+    assert_eq!(f, Some(document::fields::LiveField::Date { picture: Some("MMMM d, yyyy".into()), time: false }));
+    let o = part(&from_docx(&x).unwrap().bytes, "content.xml");
+    assert!(o.contains(r#"<number:month number:textual="true" number:style="long"/><number:text> </number:text><number:day/><number:text>, </number:text><number:year number:style="long"/>"#), "{o}");
+}

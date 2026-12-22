@@ -236,8 +236,9 @@ pub enum RefShow {
 pub enum Field {
     Page,
     Pages,
-    Date,
-    Hour,
+    /// With Word's picture (`\@ "dd/MM/yyyy"`), if it has one.
+    Date(Option<String>),
+    Hour(Option<String>),
     Title,
     Subject,
     Author,

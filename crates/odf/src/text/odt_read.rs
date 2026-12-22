@@ -145,7 +145,45 @@ struct Reader<'a> {
 }
 
 fn family_and_name(e: &E) -> Option<(&str, &str)> {
-    Some((e.attr("style:family")?, e.attr("style:name")?))
+    // Date and time styles have no family: they go under their own.
+    let family = if matches!(e.n.as_str(), "number:date-style" | "number:time-style") { Some("data") } else { e.attr("style:family") };
+    Some((family?, e.attr("style:name")?))
+}
+
+/// Word's date picture of an ODF date or time style: `December 22, 2026` is `MMMM d, yyyy`.
+fn date_picture(e: &E) -> Option<String> {
+    let mut o = String::new();
+    for x in e.elems() {
+        let long = x.attr("number:style") == Some("long");
+        match x.n.as_str() {
+            "number:day" => o.push_str(if long { "dd" } else { "d" }),
+            "number:month" if x.attr("number:textual") == Some("true") => o.push_str(if long { "MMMM" } else { "MMM" }),
+            "number:month" => o.push_str(if long { "MM" } else { "M" }),
+            "number:year" => o.push_str(if long { "yyyy" } else { "yy" }),
+            "number:day-of-week" => o.push_str(if long { "dddd" } else { "ddd" }),
+            "number:hours" if e.children("number:am-pm").next().is_some() => o.push_str(if long { "hh" } else { "h" }),
+            "number:hours" => o.push_str(if long { "HH" } else { "H" }),
+            "number:minutes" => o.push_str(if long { "mm" } else { "m" }),
+            "number:seconds" => o.push_str(if long { "ss" } else { "s" }),
+            "number:am-pm" => o.push_str("AM/PM"),
+            "number:text" => {
+                let t = x.text();
+                // Letters would be read as parts of the date.
+                if t.chars().any(|c| c.is_alphabetic() || c == '\'') {
+                    o.push('\'');
+                    o.push_str(&t.replace('\'', ""));
+                    o.push('\'');
+                } else {
+                    o.push_str(&t);
+                }
+            }
+            _ => {}
+        }
+        if o.len() > 200 {
+            return None;
+        }
+    }
+    (!o.is_empty()).then_some(o)
 }
 
 impl<'a> Reader<'a> {
@@ -205,6 +243,11 @@ impl<'a> Reader<'a> {
             for x in s.elems() {
                 match x.n.as_str() {
                     "style:style" => {
+                        if let Some(k) = family_and_name(x) {
+                            l.common.insert(k, x);
+                        }
+                    }
+                    "number:date-style" | "number:time-style" => {
                         if let Some(k) = family_and_name(x) {
                             l.common.insert(k, x);
                         }
@@ -1195,8 +1238,10 @@ impl<'a> Reader<'a> {
             "text:page-number" => field(o, Field::Page, x, ctx),
             "text:page-count" => field(o, Field::Pages, x, ctx),
             "text:date" | "text:time" if x.attr("text:fixed") == Some("true") && !self.template => text(o, x.text(), ctx),
-            "text:date" => field(o, Field::Date, x, ctx),
-            "text:time" => field(o, Field::Hour, x, ctx),
+            "text:date" | "text:time" => {
+                let picture = x.attr("style:data-style-name").and_then(|n| self.style_el("data", n)).and_then(date_picture);
+                field(o, if x.is("text:date") { Field::Date(picture) } else { Field::Hour(picture) }, x, ctx)
+            }
             // The sender's details come from the user's settings, which are not the ones of
             // whoever wrote the file; LibreOffice without them shows nothing.
             n if n.starts_with("text:sender-") && x.attr("text:fixed") != Some("true") => {}

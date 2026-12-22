@@ -1348,8 +1348,11 @@ fn field_kind(instr: &str) -> Option<Field> {
     Some(match p.as_str() {
         "PAGE" => Field::Page,
         "NUMPAGES" | "SECTIONPAGES" => Field::Pages,
-        "DATE" => Field::Date,
-        "TIME" => Field::Hour,
+        "DATE" | "TIME" => {
+            let w = ooxml::word_fields::words(instr);
+            let picture = w.iter().position(|x| x == "\\@").and_then(|i| w.get(i + 1)).filter(|p| !p.is_empty()).cloned();
+            if p == "DATE" { Field::Date(picture) } else { Field::Hour(picture) }
+        }
         "TITLE" => Field::Title,
         "SUBJECT" => Field::Subject,
         "AUTHOR" | "LASTSAVEDBY" => Field::Author,
