@@ -164,15 +164,11 @@ impl App {
     /// A DOCX that other programs do not open, written so by an earlier version: saving it mends it.
     fn damaged(&mut self) -> bool {
         let docx = |p: &Path| p.extension().is_some_and(|e| ["docx", "docm", "dotx", "dotm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
-        if !self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Word(_)) && !p.is_loading && docx(&p.path)) || !self.load_editing() {
+        // One that asks for a password to be changed is not written over without it.
+        if !self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Word(_)) && !p.is_loading && !p.modify.locked && docx(&p.path)) || !self.load_editing() {
             return false;
         }
-        let Some(p) = self.tabs.get_mut(self.current) else { return false };
-        let r = if let View::Word(v) = &mut p.view { v.mend() } else { false };
-        if !r {
-            p.leave_editing();
-        }
-        r
+        if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) { v.mend() } else { false }
     }
     /// Before writing over the file of the current tab: if it is not the one that was read, asks,
     /// and the answers go on with what was being done. `true`: asked, nothing to do yet.
