@@ -230,7 +230,7 @@ impl App {
         self.set_spelling(p.check, p.autocorrect);
         if old_lang != p.lang && !cfg!(test) {
             // Texts without a language of their own are checked again with the new one.
-            crate::word_view::spelling::refresh_default_lang();
+            ooxml::set_text_language(&crate::word_view::spelling::refresh_default_lang());
             for t in &mut self.tabs {
                 match &mut t.view {
                     View::Word(v) => v.misspellings.forget(),

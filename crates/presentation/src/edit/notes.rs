@@ -10,10 +10,11 @@ const TYPED: u32 = u32::MAX - 1;
 
 /// The text body of the notes placeholder; made if there is none.
 fn body_id(a: &mut Tree) -> Option<u32> {
+    let lang = crate::text_language();
     let place = |a: &Tree| tree_of(&a.root).and_then(|t| t.elems().find(|s| placeholder_of(s).is_some_and(|m| m.0 == "body")).map(|s| (s.id, s.child("txBody").map(|b| b.id))));
     let pa = prefix(&mut a.root, A, "a");
     let pp = a.root.prefix().to_string();
-    let empty = format!("<{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/><{pa}:p><{pa}:endParaRPr lang=\"es-ES\"/></{pa}:p></{pp}:txBody>");
+    let empty = format!("<{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/><{pa}:p><{pa}:endParaRPr lang=\"{lang}\"/></{pa}:p></{pp}:txBody>");
     match place(a) {
         Some((_, Some(b))) => return Some(b),
         Some((shape, None)) => {
@@ -46,7 +47,7 @@ fn position(tx: &Elem, mut at: usize) -> BodyPos {
 fn fresh() -> Tree {
     let ps = "<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Imagen de diapositiva 1\"/><p:cNvSpPr><a:spLocks noGrp=\"1\" noRot=\"1\" noChangeAspect=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"sldImg\"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp><p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"Notas 2\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody></p:sp>";
     let x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<p:notes {NS}>{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>", template::tree("", ps));
-    Tree::read(x.as_bytes()).expect("own notes")
+    Tree::read(crate::in_text_language(x).as_bytes()).expect("own notes")
 }
 
 impl Editor {

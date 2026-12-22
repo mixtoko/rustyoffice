@@ -158,12 +158,13 @@ impl Editor {
     }
     /// Writes lines in the first placeholder of one of those kinds.
     fn fill_placeholder(&mut self, i: usize, kinds: &[&str], lines: &[String]) -> R<()> {
+        let lang = crate::text_language();
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pa = prefix(&mut x.0.root, A, "a");
             let Some(id) = tree_of(&x.0.root).and_then(|t| t.elems().find(|f| placeholder_of(f).is_some_and(|m| kinds.contains(&m.0.as_str()))).map(|f| f.id)) else { return Ok(()) };
             let body = Self::body(&mut x.0, id, 0)?;
-            let paragraphs: Vec<Elem> = lines.iter().map(|l| x.0.from_text(&format!("<{pa}:p><{pa}:r><{pa}:rPr lang=\"es-ES\"/><{pa}:t>{}</{pa}:t></{pa}:r></{pa}:p>", ooxml::tree::escape(l)))).collect();
+            let paragraphs: Vec<Elem> = lines.iter().map(|l| x.0.from_text(&format!("<{pa}:p><{pa}:r><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:r></{pa}:p>", ooxml::tree::escape(l)))).collect();
             let t = x.0.root.find_mut(body).ok_or("el texto ya no está")?;
             t.children.retain(|h| !matches!(h, Child::E(p) if p.is("p")));
             t.children.extend(paragraphs.into_iter().map(Child::E));

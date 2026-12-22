@@ -11,9 +11,11 @@ use ooxml::regional::{self, Language, Regional};
 /// Key of the preferences file; `system` (or nothing) is the default.
 pub const KEY: &str = "configuracion_regional";
 
-/// Decides and puts in force the engine's locale.
+/// Decides and puts in force the engine's locale, and the language new text is marked with.
 pub fn apply() {
-    regional::set_global(decide(&crate::settings::current()));
+    let a = crate::settings::current();
+    regional::set_global(decide(&a));
+    ooxml::set_text_language(&a.lang());
 }
 
 pub fn decide(a: &crate::settings::Settings) -> Regional {

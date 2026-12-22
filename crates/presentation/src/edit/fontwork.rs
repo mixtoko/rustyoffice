@@ -33,6 +33,7 @@ impl Editor {
     }
     /// A new fontwork shape with `text` in the gallery style `s`, in the box `c`.
     pub fn insert_fontwork(&mut self, i: usize, s: &Style, text: &str, c: [f32; 4]) -> R<u32> {
+        let lang = crate::text_language();
         if !render::fontwork::is_warp(s.preset) {
             return Err("no es un estilo de Fontwork".into());
         }
@@ -51,7 +52,7 @@ impl Editor {
         self.put(i, |p, a, _, n| {
             let xf = xf.replace("<a:", &format!("<{a}:")).replace("</a:", &format!("</{a}:"));
             let paint = run_paint(s, a);
-            let rpr = |tag: &str, inner: &str| format!("<{a}:{tag} lang=\"es-ES\" sz=\"{sz}\" b=\"1\" dirty=\"0\">{paint}{inner}</{a}:{tag}>");
+            let rpr = |tag: &str, inner: &str| format!("<{a}:{tag} lang=\"{lang}\" sz=\"{sz}\" b=\"1\" dirty=\"0\">{paint}{inner}</{a}:{tag}>");
             let font = format!("<{a}:latin typeface=\"Liberation Sans\"/>");
             format!(
                 "<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"Fontwork {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{xf}<{a}:prstGeom prst=\"rect\"><{a}:avLst/></{a}:prstGeom><{a}:noFill/></{p}:spPr><{p}:txBody><{a}:bodyPr wrap=\"none\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"ctr\" rtlCol=\"0\"><{a}:prstTxWarp prst=\"{}\"><{a}:avLst/></{a}:prstTxWarp><{a}:noAutofit/></{a}:bodyPr><{a}:lstStyle/><{a}:p><{a}:pPr algn=\"ctr\"/><{a}:r>{}<{a}:t>{}</{a}:t></{a}:r>{}</{a}:p></{p}:txBody></{p}:sp>",

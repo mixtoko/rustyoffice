@@ -105,7 +105,7 @@ pub(crate) fn notes_master() -> String {
     let shapes = ph(2, "Imagen de la diapositiva", "sldImg", Some(2), Some((685_800, 1_143_000, 5_486_400, 3_086_100)), "", "").replace("<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody>", "")
         + &ph(3, "Notas", "body", Some(3), Some((685_800, 4_400_550, 5_486_400, 3_600_450)), "", "");
     let level = "<a:lvl1pPr marL=\"0\" algn=\"l\" defTabSz=\"914400\"><a:defRPr sz=\"1200\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/></a:defRPr></a:lvl1pPr>";
-    format!("{HEADER}<p:notesMaster {NS}>{}<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:notesStyle>{level}</p:notesStyle></p:notesMaster>", tree("", &shapes))
+    crate::in_text_language(format!("{HEADER}<p:notesMaster {NS}>{}<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:notesStyle>{level}</p:notesStyle></p:notesMaster>", tree("", &shapes)))
 }
 pub(crate) fn notes_theme() -> String {
     theme("Notas")
@@ -127,7 +127,7 @@ pub(crate) fn slide(bookmarks: &[(String, Option<String>)]) -> String {
         let body = if matches!(t.as_str(), "pic" | "chart" | "tbl" | "dgm" | "media" | "clipArt") { String::new() } else { "<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody>".into() };
         shapes += &format!("<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{name} {}\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph{kind}{idx}/></p:nvPr></p:nvSpPr><p:spPr/>{body}</p:sp>", id - 1);
     }
-    format!("{HEADER}<p:sld {NS}>{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>", tree("", &shapes))
+    crate::in_text_language(format!("{HEADER}<p:sld {NS}>{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>", tree("", &shapes)))
 }
 
 /// Package of a new presentation with a title slide.
@@ -176,9 +176,9 @@ fn build(width: i64, height: i64, drawing: bool) -> Package {
         ("_rels/.rels".into(), rels(&[("rId1", "officeDocument", "ppt/presentation.xml"), ("rId2", "extended-properties", "docProps/app.xml")]).replace("</Relationships>", "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/></Relationships>")),
         ("docProps/app.xml".into(), app),
         ("docProps/core.xml".into(), core),
-        ("ppt/presentation.xml".into(), pres),
+        ("ppt/presentation.xml".into(), crate::in_text_language(pres)),
         ("ppt/_rels/presentation.xml.rels".into(), pres_rels),
-        ("ppt/slideMasters/slideMaster1.xml".into(), master(drawing)),
+        ("ppt/slideMasters/slideMaster1.xml".into(), crate::in_text_language(master(drawing))),
         ("ppt/slideMasters/_rels/slideMaster1.xml.rels".into(), master_rels),
         ("ppt/slides/slide1.xml".into(), first_line),
         ("ppt/slides/_rels/slide1.xml.rels".into(), rels(&[("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml")])),
@@ -191,7 +191,7 @@ fn build(width: i64, height: i64, drawing: bool) -> Package {
         ("ppt/tableStyles.xml".into(), format!("{HEADER}<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}\"/>")),
     ];
     for (i, k) in layouts.iter().enumerate() {
-        v.push((format!("ppt/slideLayouts/slideLayout{}.xml", i + 1), layout(*k, drawing)));
+        v.push((format!("ppt/slideLayouts/slideLayout{}.xml", i + 1), crate::in_text_language(layout(*k, drawing))));
         v.push((format!("ppt/slideLayouts/_rels/slideLayout{}.xml.rels", i + 1), layout_rels.clone()));
     }
     let r: Vec<(&str, &str)> = v.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
