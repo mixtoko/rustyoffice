@@ -880,6 +880,9 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, def: Option<&Char>, ctx: Option<&m
             Align::Just => " algn=\"just\"",
         };
     }
+    if let Some(r) = p.rtl {
+        a += if r { " rtl=\"1\"" } else { " rtl=\"0\"" };
+    }
     let _ = write!(x.0, "<{tag}{a}>");
     if let Some(e) = &p.line_spacing {
         space(x, "a:lnSpc", e);

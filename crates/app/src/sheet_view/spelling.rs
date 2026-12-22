@@ -158,7 +158,7 @@ impl SheetMisspellings {
 /// Underlines the misspelled words of a cell drawn as `ls` (lines of `runs`, whose texts
 /// joined are the cell's text). `x0` and `bases` are where each line was drawn.
 #[allow(clippy::too_many_arguments)]
-pub fn underline_misspelled(er: &SheetMisspellings, m: &Marks, ls: &[Line], runs: &[Run], positions: &[(f32, f32)], cell: (u32, u32), px: f32, o: &mut Vec<Command>) {
+pub fn underline_misspelled(er: &SheetMisspellings, m: &Marks, ls: &[Line], runs: &[Run], positions: &[(f32, f32)], (cell, mirrored): ((u32, u32), bool), px: f32, o: &mut Vec<Command>) {
     // Where each run starts in the cell's text, and where its next piece is.
     let mut begin = Vec::with_capacity(runs.len());
     let mut n = 0;
@@ -168,7 +168,7 @@ pub fn underline_misspelled(er: &SheetMisspellings, m: &Marks, ls: &[Line], runs
     }
     let mut van: Vec<usize> = vec![0; runs.len()];
     for (l, &(x, base)) in ls.iter().zip(positions) {
-        for (k, px0, shape) in l.chunks() {
+        for (k, px0, shape) in l.logical() {
             let Some(t) = runs.get(k) else { continue };
             let s: &str = &shape.text;
             // Line breaks are not drawn: skip them to find the piece in its run.
@@ -188,6 +188,9 @@ pub fn underline_misspelled(er: &SheetMisspellings, m: &Marks, ls: &[Line], runs
                     continue;
                 }
                 let (xa, xb) = (x + px0 + shape.x_of(lo - a0) * t.size, x + px0 + shape.x_of(hi - a0) * t.size);
+                let (xa, xb) = (xa.min(xb), xa.max(xb));
+                // As the words of the line in a sheet that is mirrored afterwards.
+                let (xa, xb) = if mirrored { (2. * x + l.width - xb, 2. * x + l.width - xa) } else { (xa, xb) };
                 wavy(o, xa, xb, base + t.size * 0.16, px);
                 er.seen.borrow_mut().push(SeenWord { bbox: [xa, base - t.size, xb - xa, t.size * 1.3], row: cell.0, col: cell.1, a: a as u32, b: b as u32 });
             }
