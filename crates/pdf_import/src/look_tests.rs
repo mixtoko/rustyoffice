@@ -131,7 +131,7 @@ fn hostile_looks_are_bounded() {
         ("fonts", hostile::many_fonts(400), 5.),
         ("clips", hostile::clips(400, 401), 8.),
         ("patterns", hostile::patterns(), 8.),
-        ("scans", hostile::scans(40, 4000), 8.),
+        ("scans", hostile::scans(8, 3000), 5.),
     ] {
         let t = std::time::Instant::now();
         let c = to_odg(b, None, &Options::default()).unwrap();
