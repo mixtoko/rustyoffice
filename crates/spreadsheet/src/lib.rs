@@ -372,6 +372,8 @@ pub struct Sheet {
     pub zeros: bool,
     /// Cells show their formulas instead of the results.
     pub show_formulas: bool,
+    /// Column A on the right (`sheetView rightToLeft`).
+    pub rtl: bool,
     pub zoom: f32,
     pub tab_color: Option<Color>,
     pub filter: Option<filter::Filter>,
@@ -436,6 +438,7 @@ impl Default for Sheet {
             headers: true,
             zeros: true,
             show_formulas: false,
+            rtl: false,
             zoom: 1.,
             tab_color: None,
             filter: None,

@@ -137,6 +137,9 @@ impl Editor {
             self.k[to].cols.push((*a, *b, None, Some(st)));
         }
         let n = Arc::make_mut(&mut l.sheets[to]);
+        (n.rtl, n.gridlines, n.headers, n.zeros) = (h.rtl, h.gridlines, h.headers, h.zeros);
+        self.k[to].rtl = h.rtl;
+        self.k[to].view = !(h.gridlines && h.headers && h.zeros);
         for (a, b, t) in h.height.list().filter(|x| x.0 < h.used.0.min(MAX_ROWS)) {
             for f in a..b.min(h.used.0) {
                 let own = t == 0. || h.fixed_heights.binary_search(&f).is_ok();

@@ -29,6 +29,7 @@ pub struct Changes {
     pub show_formulas: bool,
     /// What the view shows: grid lines, headers and zeros.
     pub view: bool,
+    pub rtl: bool,
     /// What marks a formula as a dynamic array in this file (`cm`).
     pub dynamic: u32,
     /// Relationship to its drawing, if it is new.
@@ -36,7 +37,7 @@ pub struct Changes {
 }
 impl Changes {
     pub fn empty(&self) -> bool {
-        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.show_formulas && !self.view && self.drawing.is_none()
+        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.show_formulas && !self.view && !self.rtl && self.drawing.is_none()
     }
 }
 
@@ -401,17 +402,22 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
                     e.set_attr("customHeight", "1");
                 }
             }
-            if k.show_formulas || k.view {
+            if k.show_formulas || k.view || k.rtl {
                 if a.root.child("sheetViews").is_none() {
                     let e = a.from_text(&format!("<{pre}sheetViews><{pre}sheetView workbookViewId=\"0\"/></{pre}sheetViews>"));
                     insert(&mut a.root, e, ORDER);
                 }
                 if let Some(v) = a.root.child_mut("sheetViews").and_then(|v| v.child_mut("sheetView")) {
-                    if h.show_formulas { v.set_attr("showFormulas", "1") } else { v.remove_attr("showFormulas") }
+                    if k.show_formulas {
+                        if h.show_formulas { v.set_attr("showFormulas", "1") } else { v.remove_attr("showFormulas") }
+                    }
                     if k.view {
                         for (n, on) in [("showGridLines", h.gridlines), ("showRowColHeaders", h.headers), ("showZeros", h.zeros)] {
                             if on { v.remove_attr(n) } else { v.set_attr(n, "0") }
                         }
+                    }
+                    if k.rtl {
+                        if h.rtl { v.set_attr("rightToLeft", "1") } else { v.remove_attr("rightToLeft") }
                     }
                 }
             }

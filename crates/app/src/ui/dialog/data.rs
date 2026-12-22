@@ -92,6 +92,8 @@ impl App {
         if hidden_items {
             v.push(op("Mostrar hojas ocultas…", "", opener(Open::ShowSheets)));
         }
+        let rtl = self.sheet_view().is_some_and(|v| v.rtl());
+        v.push(super::super::calc_cells::rtl_entry(rtl));
         v.extend(self.protect_option(Some(i)));
     }
     /// Entries of the «Datos» menu that belong to this module.

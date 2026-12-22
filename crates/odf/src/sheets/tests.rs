@@ -937,3 +937,16 @@ fn what_the_view_shows() {
     e.show_in_view(&mut l, 0, Shows::Gridlines, false).unwrap();
     assert_eq!(round(&mut e, &l), (false, false, false));
 }
+#[test]
+fn right_to_left_sheet_survives_ods() {
+    let mut q = Package::from_bytes(xlsx()).unwrap();
+    let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap().replace("<sheetView tabSelected=\"1\"", "<sheetView rightToLeft=\"1\" tabSelected=\"1\"");
+    q.set("xl/worksheets/sheet1.xml", s.into_bytes());
+    let b = q.write().unwrap();
+    assert!(workbook(&b).sheets[0].rtl);
+    let o = from_xlsx(&b).unwrap();
+    let content = String::from_utf8(Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    assert!(content.contains("style:writing-mode=\"rl-tb\""));
+    let back = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    assert!(back.sheets[0].rtl && !back.sheets[1].rtl);
+}

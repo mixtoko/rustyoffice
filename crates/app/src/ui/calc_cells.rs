@@ -20,6 +20,8 @@ pub(in super::super) enum CellsOp {
     Fill(Side),
     Series,
     Formulas,
+    /// Column A on the right, or back on the left.
+    RightToLeft,
     /// Freezes the first row (`true`) or the first column.
     FreezeFirst(bool),
     Recalculate,
@@ -129,6 +131,10 @@ impl App {
             CellsOp::Formulas => {
                 let on = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| !h.show_formulas);
                 self.edit(|e, v| e.show_formulas(&mut v.workbook, sheet, on));
+            }
+            CellsOp::RightToLeft => {
+                let on = self.sheet_view().is_some_and(|v| !v.rtl());
+                self.edit(|e, v| e.right_to_left(&mut v.workbook, sheet, on));
             }
             CellsOp::FreezeFirst(row) => {
                 self.edit(|e, v| {
@@ -316,10 +322,33 @@ impl App {
             entry(if frozen == (1, 0) { "Movilizar la primera fila" } else { "Inmovilizar la primera fila" }, "", CellsOp::FreezeFirst(true)),
             entry(if frozen == (0, 1) { "Movilizar la primera columna" } else { "Inmovilizar la primera columna" }, "", CellsOp::FreezeFirst(false)),
             entry(if formulas { "Mostrar los resultados" } else { "Mostrar las fórmulas" }, "Ctrl+`", CellsOp::Formulas),
+            rtl_entry(self.sheet_view().is_some_and(|v| v.rtl())),
             entry("Volver a calcular", "F9", CellsOp::Recalculate),
             op(format!("{} ▸", crate::lang::tr("Más órdenes de celdas")), "", calc_more::order(calc_more::More::CellsMenu)),
         ];
         self.open_menu(c[0], c[1] + c[3] + 1., v);
+    }
+    /// The sheet in view runs from right to left.
+    pub(super) fn sheet_rtl(&self) -> bool {
+        matches!(self.view(), Some(View::Sheet(v)) if v.rtl())
+    }
+    /// The arrows go where they point: on a right-to-left sheet the next column is on the left.
+    pub(super) fn sheet_arrow(&self, k: Key) -> Key {
+        match k {
+            Key::Left if self.sheet_rtl() => Key::Right,
+            Key::Right if self.sheet_rtl() => Key::Left,
+            k => k,
+        }
+    }
+    /// Where the mouse is on the sheet as it is laid out: mirrored on a right-to-left sheet,
+    /// inside its view or while something of the sheet is being dragged.
+    pub(super) fn sheet_x(&self, x: f32, y: f32) -> f32 {
+        let Some(View::Sheet(v)) = self.view() else { return x };
+        if matches!(self.dnd, Drag::Bar { .. } | Drag::TextField(_) | Drag::WriterLayout | Drag::Text | Drag::Impress) {
+            return x;
+        }
+        let dragging = matches!(self.dnd, Drag::Selection | Drag::Border { .. } | Drag::Fill(_) | Drag::Cells { .. } | Drag::Object { .. } | Drag::ArrowHead | Drag::Split { .. } | Drag::Break);
+        if v.rtl() && (dragging || inside(v.body(), x, y) || inside(v.view_area(), x, y)) { v.mirror_x(x) } else { x }
     }
     /// Sizes and hiding, for the right button on the headers.
     pub(super) fn size_entries(rows: bool) -> Vec<bar::Choice> {
@@ -414,4 +443,9 @@ impl App {
             }
         }
     }
+}
+
+/// The entry that turns the sheet round.
+pub(super) fn rtl_entry(rtl: bool) -> bar::Choice {
+    entry(if rtl { "Hoja de izquierda a derecha" } else { "Hoja de derecha a izquierda" }, "", CellsOp::RightToLeft)
 }

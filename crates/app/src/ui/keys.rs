@@ -128,6 +128,8 @@ const LIBREOFFICE: &[Entry] = &[
     Entry(Writer, "Ctrl+5", heading(5), "Título 5"),
 ];
 const COMMON: &[Entry] = &[
+    Entry(Writer, "Ctrl+Mayús+A", Action::WriterLayout(Am::Direction(false)), "De izquierda a derecha"),
+    Entry(Writer, "Ctrl+Mayús+D", Action::WriterLayout(Am::Direction(true)), "De derecha a izquierda"),
     Entry(All, "Ctrl+Mayús+N", Action::NewCustom, "Nuevo"),
     Entry(All, "Ctrl+O", Action::Open, "Abrir"),
     Entry(All, "Ctrl+Mayús+S", Action::SaveAs, "Guardar como"),
