@@ -328,6 +328,7 @@ impl Engine<'_> {
                 }
                 RunContent::Object(o) => {
                     let c = face(self);
+                    let o = &self.grown(o);
                     let mut a = loose(Kind::Object(o.clone()), &t.prop, c, true);
                     if o.anchor.is_none() {
                         a.width = o.width;

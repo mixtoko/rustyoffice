@@ -1423,7 +1423,7 @@ impl OdtWriter<'_> {
         let n = self.next_frame;
         self.next_frame += 1;
         let z = self.z_index(c.anchor.as_ref(), n);
-        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Cuadro{n}\"{attrs} svg:width=\"{}\" draw:z-index=\"{z}\"><draw:text-box fo:min-height=\"{}\">", pt(c.width), pt(c.height));
+        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Cuadro{n}\"{attrs} svg:width=\"{}\"{} draw:z-index=\"{z}\"><draw:text-box{}>", pt(c.width), if c.grows { String::new() } else { format!(" svg:height=\"{}\"", pt(c.height)) }, if c.grows { format!(" fo:min-height=\"{}\"", pt(c.height)) } else { String::new() });
         let saved = (self.master_page.take(), self.brk.take());
         let mut b = String::new();
         self.blocks(&c.blocks, &mut b);

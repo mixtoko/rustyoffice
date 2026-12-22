@@ -20,6 +20,10 @@ pub(crate) struct Piece {
     floating: bool,
     /// What its last line does not need at the end of a page.
     lead: f32,
+    /// A line that is not left alone, without the next one, at the end of a page.
+    pub tied: bool,
+    /// The row of a table inside a cell, still to be drawn (`table::drawn`).
+    pub row: Option<Box<crate::table::LaidTable>>,
 }
 #[derive(Clone, Copy)]
 struct Excluded {
@@ -168,6 +172,8 @@ pub(crate) struct Engine<'a> {
     pub in_cell: bool,
     /// Inside a turned cell.
     pub in_turned: bool,
+    /// The text of a box is being measured, to see how tall it is.
+    pub in_grown: bool,
     /// Only recorded if it is going to be edited.
     pub checkpoints: Option<Vec<Checkpoint>>,
     /// When laying out again: what changes, and the earlier milestones.
@@ -254,6 +260,7 @@ impl<'a> Engine<'a> {
             depth: 0,
             in_cell: false,
             in_turned: false,
+            in_grown: false,
             checkpoints: None,
             query: None,
             found: None,
@@ -408,6 +415,10 @@ impl<'a> Engine<'a> {
     // ---------- Unpaginated stacks: cells, boxes, headers and notes ----------
 
     pub(crate) fn stack_up(&mut self, b: &[Block], w: f32) -> Vec<Piece> {
+        self.stack_waiting(b, w).into_iter().map(crate::table::drawn).collect()
+    }
+    /// The same, with the rows of the tables that can be split still to be drawn.
+    pub(crate) fn stack_waiting(&mut self, b: &[Block], w: f32) -> Vec<Piece> {
         self.depth += 1;
         let cell = std::mem::take(&mut self.in_cell);
         let room = std::mem::replace(&mut self.room, f32::INFINITY);
@@ -440,9 +451,13 @@ impl<'a> Engine<'a> {
                         let mut borders = vec![];
                         let n = t.rows.len();
                         for i in 0..n {
+                            if let Some(row) = t.alone(i) {
+                                v.push(crate::table::waiting(row));
+                                continue;
+                            }
                             let mut z = Piece { height: t.rows[i].height, ..Default::default() };
                             let mut notes = vec![];
-                            self.paint_row(&mut t, i, &mut z.d, &mut borders, &mut notes, 0., false);
+                            Engine::paint_row(&mut t, i, &mut z.d, &mut borders, &mut notes, 0., false);
                             z.d.cmds.append(&mut borders);
                             z.notes = notes;
                             v.push(z);
@@ -489,7 +504,7 @@ impl<'a> Engine<'a> {
         let (before, after) = (before + room.0, after + room.1);
         for (k, l) in ls.into_iter().enumerate() {
             let (a, d) = (if k == 0 { before } else { 0. }, if k + 1 == n { after } else { 0. });
-            let mut z = Piece { height: a + l.height + d, lead: l.lead, notes: l.notes, ..Default::default() };
+            let mut z = Piece { height: a + l.height + d, lead: l.lead, notes: l.notes, tied: k + 1 < n && (p.prop.keep_lines || p.prop.widow_control && k == 0), ..Default::default() };
             decorations(p, &mut z.d.cmds, 0., a, w, l.height, k == 0 && su, k + 1 == n && sd);
             z.d.put(l.d, 0., a);
             for o in &l.floats {
@@ -540,6 +555,19 @@ impl<'a> Engine<'a> {
         l
     }
 
+    /// The object with the height of its text, if it is a box that grows with it.
+    pub(crate) fn grown(&mut self, o: &Arc<Object>) -> Arc<Object> {
+        let Drawing::Grows(d) = &o.drawing else { return o.clone() };
+        let Drawing::Rect { blocks, margin, .. } = &**d else { return o.clone() };
+        // One inside another does not measure: each level would double the work.
+        if std::mem::replace(&mut self.in_grown, true) {
+            return o.clone();
+        }
+        let height = self.stack_up(blocks, (o.width - margin[1] - margin[3]).max(4.)).iter().map(|p| p.height).sum::<f32>() + margin[0] + margin[2];
+        self.in_grown = false;
+        if height <= o.height + 0.1 { o.clone() } else { Arc::new(Object { height: height.min(4000.), ..Object::clone(o) }) }
+    }
+
     pub(crate) fn object(&mut self, d: &Drawing, w: f32, h: f32) -> DrawList {
         let mut r = DrawList::default();
         self.depth += 1;
@@ -554,6 +582,7 @@ impl<'a> Engine<'a> {
                 r = self.object(d, w, h);
                 r.cmds.push(Command::Overlay { x: 0., y: 0., w, h, color: 0xFFFFFF, alpha: document::watermark::WASHOUT });
             }
+            Drawing::Grows(d) => r = self.object(d, w, h),
             Drawing::Turned(d, turn) => r = self.object(d, h, w).turned(*turn, h, w),
             Drawing::Label(t) => label(&mut r.cmds, self.f, t, w, h),
             Drawing::Line { thickness, color, rise } => {
@@ -1068,7 +1097,7 @@ impl<'a> Engine<'a> {
     fn row(&mut self, t: &mut crate::table::LaidTable, i: usize, borders: &mut Vec<Command>, repeat: bool) {
         let mut d = DrawList::default();
         let (mut b, mut notes) = (vec![], vec![]);
-        self.paint_row(t, i, &mut d, &mut b, &mut notes, 0., repeat);
+        Engine::paint_row(t, i, &mut d, &mut b, &mut notes, 0., repeat);
         if t.p != 0 {
             let w = t.borders.last().copied().unwrap_or(0.);
             d.tables.push(crate::PageTable { bbox: [t.x, 0., w, t.rows[i].height], borders: t.borders.clone(), p: t.p, rtl: t.rtl });
