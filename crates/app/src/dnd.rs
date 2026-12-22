@@ -155,6 +155,7 @@ mod tests {
             v.extend(t.as_bytes());
             v.resize(v.len() + 4 - t.len() % 4, 0);
         }
+        let mut input = s.try_clone().ok()?;
         let mut out = |object: u32, code: u32, args: &[u8]| {
             let mut v = object.to_ne_bytes().to_vec();
             v.extend(((args.len() as u32 + 8) << 16 | code).to_ne_bytes());
@@ -162,7 +163,6 @@ mod tests {
             s.write_all(&v).ok()
         };
         let words = |v: &[u32]| v.iter().flat_map(|x| x.to_ne_bytes()).collect::<Vec<u8>>();
-        let mut input = s.try_clone().ok()?;
         let mut kinds = std::collections::HashMap::from([(1, "wl_display".to_string())]);
         let mut surfaces = vec![];
         loop {
@@ -228,7 +228,7 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel();
         // SAFETY: the connection lives until the end of the test, and the thread only answers to it.
         unsafe { listen(cx.backend().display_ptr().cast(), move |s, e| drop(tx.send((s, e)))) };
-        let mut next = || rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
+        let next = || rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
         assert!(matches!(next(), (s, Event::Dragging(true)) if s == one));
         assert!(matches!(next(), (s, Event::Dragging(false)) if s == one));
         assert!(matches!(next(), (s, Event::Dragging(true)) if s == two));
