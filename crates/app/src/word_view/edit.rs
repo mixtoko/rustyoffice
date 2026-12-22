@@ -154,7 +154,7 @@ impl WordView {
         }
         a..b + 1
     }
-    fn pos_of(&self, s: TextPos) -> Option<Pos> {
+    pub(super) fn pos_of(&self, s: TextPos) -> Option<Pos> {
         if !self.editing.as_ref().is_some_and(|e| e.ed.in_story(s.p)) {
             return self.pos_in(s, self.pages_of(s.p));
         }

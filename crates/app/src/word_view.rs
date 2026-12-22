@@ -60,6 +60,8 @@ pub struct WordView {
     extra: f32,
     /// The headers and footers are being edited, not the body.
     in_story: bool,
+    /// Where the cursor was in the body before that.
+    before_story: Option<document::edit::TextPos>,
     count: more::WordCounts,
     /// Unknown words on each page.
     pub misspellings: spelling::Misspellings,

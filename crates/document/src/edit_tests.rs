@@ -1064,3 +1064,21 @@ fn format_and_drop_cap_are_one_step() {
     e.undo(false).unwrap();
     assert_eq!(xml(&mut e), was);
 }
+#[test]
+fn a_page_break_starts_a_paragraph() {
+    let mut e = editor_with(&p("unodos"));
+    let was = xml(&mut e);
+    let at = pos_at(&e, 0, 3);
+    let s = e.page_break((at, at)).unwrap();
+    assert_eq!(xml(&mut e).matches("<w:pageBreakBefore/>").count(), 1);
+    assert!(e.paragraph(s.1.p).unwrap().text() == "dos" && s.1.i == 0);
+    // Going back removes the break first and joins the paragraphs after.
+    let s = e.delete_forward(s.1, -1, false).unwrap();
+    assert!(!xml(&mut e).contains("pageBreakBefore"));
+    e.delete_forward(s.1, -1, false).unwrap();
+    assert_eq!(e.paragraph(pos_at(&e, 0, 0).p).unwrap().text(), "unodos");
+    for _ in 0..3 {
+        e.undo(false).unwrap();
+    }
+    assert_eq!(xml(&mut e), was);
+}

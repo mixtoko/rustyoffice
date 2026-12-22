@@ -269,3 +269,55 @@ fn style_from_the_selection() {
     document::paragraphs(&vw(&mut b).document().unwrap().sections[0].blocks, &mut |p| sizes.extend(p.chunks.first().map(|c| c.prop.size)));
     assert_eq!(sizes, [40., 40.]);
 }
+
+#[test]
+fn leaving_the_header_goes_back_to_the_text() {
+    let mut b = bench("cuerpo");
+    let mut n = 0;
+    // With Escape, with its button and with a click on the page.
+    let mut round = |b: &mut Bench, out: &dyn Fn(&mut Bench)| {
+        let r = vw(b).to_screen(0, [300., 20., 0., 0.]);
+        b.app.writer_double_click(r[0], r[1]);
+        b.paint();
+        assert!(vw(b).editing_story());
+        write(b, "h");
+        out(b);
+        b.paint();
+        assert!(!vw(b).editing_story());
+        n += 1;
+        write(b, "x");
+        let v = vw(b);
+        let s = v.current_selection().unwrap();
+        let e = v.editor().unwrap();
+        assert!(e.in_body(s.1.p), "{n}");
+    };
+    round(&mut b, &|b| {
+        b.app.key(Key::Esc, Mods::default(), None);
+    });
+    round(&mut b, &|b| {
+        b.app.writer_op(super::super::writer::Extra::ExitHeaderFooter);
+    });
+    round(&mut b, &|b| {
+        let r = vw(b).to_screen(0, [300., 250., 0., 0.]);
+        b.app.press(r[0], r[1], Mods::default(), 1);
+        b.app.release(r[0], r[1]);
+    });
+}
+#[test]
+fn the_cursor_and_its_page_follow_a_page_break() {
+    let mut b = bench("");
+    write(&mut b, "Portada");
+    b.app.key(Key::Enter, Mods { ctrl: true, ..Default::default() }, None);
+    b.paint();
+    assert_eq!((vw(&mut b).cursor_page(), vw(&mut b).shown_page()), (2, 1));
+    // The style of the title does not reach the cover.
+    b.app.make(Action::Style(1));
+    write(&mut b, "Uno");
+    let styles: Vec<_> = {
+        let v = vw(&mut b);
+        let mut r = vec![];
+        document::paragraphs(&v.document().unwrap().sections[0].blocks, &mut |p| r.push((p.text(), p.prop.outline)));
+        r
+    };
+    assert_eq!(styles, [("Portada".to_string(), None), ("Uno".to_string(), Some(0))]);
+}

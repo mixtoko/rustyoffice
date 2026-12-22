@@ -1652,6 +1652,17 @@ impl Editor {
             if d < 0 && self.paragraph(s.p).is_some_and(|p| p.prop.num.is_some()) {
                 return self.paragraphs_with((s, s), &ParaFormat::List(None));
             }
+            // Going back from the top of a page removes the break first.
+            if d < 0 && self.place(s.p)?.2.child("pPr").and_then(|q| q.child("pageBreakBefore")).is_some_and(|x| !matches!(x.attr("val").as_deref(), Some("0" | "false" | "off"))) {
+                return self.step((s, s), false, |e| {
+                    let (pp, i, mut x) = e.place(s.p)?;
+                    if let Some(q) = x.child_mut("pPr") {
+                        q.remove("pageBreakBefore");
+                    }
+                    e.set_paragraph(pp, i, x);
+                    Ok((s, s))
+                });
+            }
             let Some(other) = self.neighbor(s.p, d) else { return Ok((s, s)) };
             let (a, b) = if d < 0 { (other, s.p) } else { (s.p, other) };
             let ((pa, ia, _), (pb, ib, _)) = (self.place(a)?, self.place(b)?);
@@ -1761,6 +1772,17 @@ impl Editor {
         if sel.0 == sel.1 && self.len(sel.0.p) == 0 && self.paragraph(sel.0.p).is_some_and(|p| p.prop.num.is_some()) {
             return self.paragraphs_with(sel, &ParaFormat::List(None));
         }
+        self.split_into(sel, false)
+    }
+    /// Page break: what follows the cursor becomes a paragraph of its own at the top of the next page, so that its
+    /// style and format do not reach what stays before. Inside a table, a break in the text.
+    pub fn page_break(&mut self, sel: Selection) -> R<Selection> {
+        if !self.in_body(sel.1.p) || self.in_table(sel.0.p) || self.in_table(sel.1.p) || self.typing_form(sel.1, true).is_some() {
+            return self.write(sel, "\u{c}", &[]);
+        }
+        self.split_into(sel, true)
+    }
+    fn split_into(&mut self, sel: Selection, page: bool) -> R<Selection> {
         self.step(sel, false, |e| {
             let a = e.delete_sel(sel)?;
             e.reread()?;
@@ -1778,6 +1800,16 @@ impl Editor {
                     q.children.push(Child::E(s));
                     q.children.extend(sect_pr.map(Child::E));
                     d.children.insert(0, Child::E(q));
+                }
+            }
+            if page {
+                if d.child("pPr").is_none() {
+                    let q = e.e("pPr", &[]);
+                    d.children.insert(0, Child::E(q));
+                }
+                let y = e.e("pageBreakBefore", &[]);
+                if let Some(q) = d.child_mut("pPr") {
+                    insert(q, y, PPR_ORDER);
                 }
             }
             let s = TextPos { p: d.id, i: 0 };
