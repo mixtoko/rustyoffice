@@ -98,6 +98,8 @@ pub struct Editor {
     pub(crate) cut: Vec<crate::Table>,
     /// The header of a table is being written: its columns are renamed.
     pub(crate) renaming: bool,
+    /// Texts with several formats of the cells whose whole format is being changed.
+    pub(crate) restyled: crate::rich::Restyled,
 }
 
 /// Maximum memory for undo.
@@ -157,7 +159,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, cut: vec![], renaming: false }
+        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, cut: vec![], renaming: false, restyled: Default::default() }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -378,7 +380,17 @@ impl Editor {
                 let style = e.unwrap_or_else(|| h.style(f, c));
                 let mut q = if snapshot.cell.map_or(style != 0, |k| k.style != style) { STYLE } else { 0 };
                 let (cell, formula) = match x {
-                    None => (snapshot.cell.map(|k| Cell { style, ..k }), snapshot.formula.clone()),
+                    None => {
+                        let mut cell = snapshot.cell.map(|k| Cell { style, ..k });
+                        if let (Some(k), Some(x)) = (&mut cell, self.restyled.get(&p)) {
+                            q |= CONTENT;
+                            (k.kind, k.datum) = match x {
+                                crate::rich::After::Shared(d) => (Kind::SharedStr, *d),
+                                crate::rich::After::Plain(t) => (Kind::Inline, h.save_text(t)),
+                            };
+                        }
+                        (cell, snapshot.formula.clone())
+                    }
                     Some(x) => {
                         q |= CONTENT;
                         changed.push(p);
@@ -930,7 +942,10 @@ impl Editor {
     /// Changes the format of a range. `what` says what to change in each cell.
     pub fn style(&mut self, l: &mut Workbook, i: usize, r: Range, what: &dyn Fn(u32, u32) -> Vec<Restyle>) -> R<()> {
         let mut memo = Memo::new();
-        self.style_with(l, i, r, &mut |s, l, base, f, c| s.restyled(l, &mut memo, base, what(f, c)))
+        self.restyle_runs(l, i, &[r], &|_, f, c| what(f, c));
+        let done = self.style_with(l, i, r, &mut |s, l, base, f, c| s.restyled(l, &mut memo, base, what(f, c)));
+        self.restyled.clear();
+        done
     }
     /// Style that results from changing another; the ones already seen are not looked for again.
     pub(crate) fn restyled(&mut self, l: &mut Workbook, memo: &mut Memo, base: u16, what: Vec<Restyle>) -> R<u16> {
@@ -1282,6 +1297,14 @@ pub(crate) fn bbox(v: impl Iterator<Item = (u32, u32)>) -> Option<Range> {
     })
 }
 
+/// The formats of the letters change at the same places.
+fn same_runs(a: Option<&[crate::Run]>, b: Option<&[crate::Run]>) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (a, b) => a.unwrap_or(&[]).iter().map(|r| r.begin).eq(b.unwrap_or(&[]).iter().map(|r| r.begin)),
+    }
+}
+
 /// First difference between what is visible and what has been saved.
 fn distinct(a: &Workbook, b: &Workbook) -> Option<String> {
     if a.sheets.len() != b.sheets.len() {
@@ -1302,7 +1325,7 @@ fn distinct(a: &Workbook, b: &Workbook) -> Option<String> {
                     let sv = |h: &Sheet| h.no_value.contains(&(*f, c.col as u32));
                     let value = sv(x) || sv(y) || c.kind == Kind::Error && d.kind == Kind::Error || match (c.kind, d.kind) {
                         (Kind::Num, Kind::Num) => c.datum == d.datum,
-                        (Kind::Inline | Kind::SharedStr, Kind::Inline | Kind::SharedStr) => a.raw(x, c) == b.raw(y, d),
+                        (Kind::Inline | Kind::SharedStr, Kind::Inline | Kind::SharedStr) => a.raw(x, c) == b.raw(y, d) && same_runs(a.rich_runs(c), b.rich_runs(d)),
                         (s, t) => s == t && c.datum == d.datum,
                     };
                     pos && value

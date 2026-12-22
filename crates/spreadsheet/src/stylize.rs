@@ -108,6 +108,19 @@ impl Sheets {
     fn elem(&self, list: &str, i: usize) -> Option<Elem> {
         self.tree.root.child(list)?.elems().nth(i).cloned()
     }
+    /// The items of the font of a style, as they are written in a run of text.
+    pub fn font_items(&self, style: u16) -> Vec<(Box<str>, Box<str>)> {
+        let x = self.elem("cellXfs", style as usize).or_else(|| self.elem("cellXfs", 0));
+        let id = x.and_then(|x| x.attr("fontId")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+        let Some(f) = self.elem("fonts", id).or_else(|| self.elem("fonts", 0)) else { return vec![] };
+        f.elems()
+            .filter(|e| matches!(e.local(), "b" | "i" | "strike" | "condense" | "extend" | "outline" | "shadow" | "u" | "vertAlign" | "sz" | "color" | "name" | "family" | "charset" | "scheme"))
+            .map(|e| {
+                let a: String = e.attributes().iter().filter(|a| !a.0.contains(':')).map(|a| format!(" {}=\"{}\"", a.0, ooxml::tree::escape(&a.1))).collect();
+                (if e.local() == "name" { "rFont" } else { e.local() }.into(), a.into())
+            })
+            .collect()
+    }
     /// Adds the element if there is no equal one. Returns its position.
     fn put(&mut self, list: &str, e: Elem) -> Result<usize, String> {
         let t = |e: &Elem| {

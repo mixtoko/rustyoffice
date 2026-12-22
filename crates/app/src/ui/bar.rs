@@ -226,7 +226,10 @@ impl App {
         if self.has_letters_menu() {
             v.push(T("x²", e.position != 0, Action::Letters(letters::Op::Menu)));
         }
-        if e.paragraph.is_none() {
+        if self.editing_letters() {
+            // In the place of the borders, which are of the whole cell.
+            v.push(T("x²", e.position != 0, Action::Letters(letters::Op::Menu)));
+        } else if e.paragraph.is_none() {
             v.push(I(Icon::Borders, false, Action::BordersMenu));
         }
         v.extend([Separator, I(Icon::Left, e.align == 0, Action::HAlign(0)), I(Icon::Center, e.align == 1, Action::HAlign(1)), I(Icon::Right, e.align == 2, Action::HAlign(2))]);

@@ -115,7 +115,7 @@ impl App {
                 let mut new = v.workbook.edit_text(&h, f, c);
                 let d = new.len().checked_sub(raw.len()).filter(|&d| new[d..] == raw).ok_or("la celda no se puede cambiar")?;
                 new.replace_range(a + d..b + d, fresh);
-                if self.edit(|e, v| e.write(&mut v.workbook, sheet, vec![(f, c, new)])).is_none() {
+                if self.edit(|e, v| e.correct(&mut v.workbook, sheet, f, c, new)).is_none() {
                     return Err("no se ha podido cambiar la celda".into());
                 }
                 self.mark();

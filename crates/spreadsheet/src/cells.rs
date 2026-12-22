@@ -350,7 +350,10 @@ impl Editor {
                 drop(h);
                 let Some(focus) = bounds(v) else { return Ok(()) };
                 let rows = o.keys().map(|p| p.0).collect::<std::collections::BTreeSet<u32>>().into_iter().take(5000).collect();
-                self.change(l, i, o.into_iter().map(|(p, e)| (p.0, p.1, None, Some(e))).collect(), focus)?;
+                self.restyle_runs(l, i, v, what);
+                let done = self.change(l, i, o.into_iter().map(|(p, e)| (p.0, p.1, None, Some(e))).collect(), focus);
+                self.restyled.clear();
+                done?;
                 self.heights(l, i, rows);
                 Ok(())
             }
@@ -364,8 +367,10 @@ impl Editor {
         }
         let (al, an) = block.size;
         let r = if (r.f0, r.c0) == (r.f1, r.c1) { Range { f1: (r.f0 + al - 1).min(MAX_ROWS - 1), c1: (r.c0 + an - 1).min(MAX_COLS - 1), ..r } } else { r };
-        self.style_with(l, i, r, &mut |_, _, _, f, c| Ok(block.styles[(((f - r.f0) % al) * an + (c - r.c0) % an) as usize]))?;
-        Ok(r)
+        self.restyle_runs(l, i, &[r], &|_, _, _| vec![Restyle::Clear]);
+        let done = self.style_with(l, i, r, &mut |_, _, _, f, c| Ok(block.styles[(((f - r.f0) % al) * an + (c - r.c0) % an) as usize]));
+        self.restyled.clear();
+        done.map(|_| r)
     }
     pub fn paint_formats(&mut self, l: &mut Workbook, i: usize, v: &[Range], block: &Look) -> R<()> {
         self.many(l, i, v, |s, l, k| s.paint_format(l, i, v[k], block).map(drop))

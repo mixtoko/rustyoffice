@@ -38,6 +38,7 @@ mod area;
 mod arrays;
 mod equation;
 mod sheet;
+mod rich_text;
 mod slicers;
 mod console;
 mod slides;
@@ -1378,6 +1379,7 @@ impl App {
         let c = [fx, y + 1., (aw - fx - 10.).max(10.), FORMULA_HEIGHT - 3.];
         self.areas.push(([fx - 6., y, aw - fx + 6., FORMULA_HEIGHT], Action::TextField(FieldId::Formula)));
         match self.tabs[self.current].cell.as_ref().map(|c| c.field.clone()) {
+            Some(_) if self.paint_rich_line(o, c, t) => {}
             Some(k) => {
                 let face = self.fonts.find("Carlito", false, false);
                 let e = self.paint_field(o, &k, c, &face, SIZE, t.text, t);
@@ -2017,7 +2019,7 @@ impl App {
     fn record(&mut self, which: FieldId, x: f32, y: f32, extend: bool) {
         let Some(e) = self.drawn_fields.iter().find(|e| e.0 == which).map(|e| e.1.clone()) else { return };
         let Some(c) = self.field(which).map(|c| c.clone()) else { return };
-        let i = self.byte_at(&c, &e, x, y);
+        let i = self.rich_byte_at(which, x, y).unwrap_or_else(|| self.byte_at(&c, &e, x, y));
         if let Some(c) = self.field(which) {
             c.set(i, extend);
         }
@@ -2408,6 +2410,9 @@ impl App {
         if self.prompt.is_none() && self.dialog.is_none() && self.field_word_menu(x, y) {
             return;
         }
+        if self.prompt.is_none() && self.dialog.is_none() && self.letters_context(x, y) {
+            return;
+        }
         if self.prompt.is_some() || self.dialog.is_some() || !self.confirm_cell(0, 0) {
             return;
         }
@@ -2647,7 +2652,9 @@ impl App {
             return self.merge_key(k, m, text);
         }
         if self.is_editing() {
-            return self.cell_key(k, m, text);
+            let r = self.cell_key(k, m, text);
+            self.follow_letters();
+            return r;
         }
         if k == Key::F5 && self.is_presentation() {
             return self.present(m.shift);
