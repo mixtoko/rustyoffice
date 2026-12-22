@@ -234,6 +234,17 @@ pub enum View {
     Word(Box<WordView>),
     Slides(Box<impress::SlidesView>),
 }
+
+// A tab let go (closed, or its window) stops what is still being read for it.
+impl Drop for Tab {
+    fn drop(&mut self) {
+        self.closed.store(true, Relaxed);
+        if let Some(c) = &self.conversion {
+            c.store(true, Relaxed);
+        }
+    }
+}
+
 pub struct Tab {
     id: u64,
     pub path: PathBuf,
@@ -666,6 +677,10 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
         }
         Class::Presentations => {
             let mut f = Fonts::default();
+            // A PDF: its first page is on screen while the rest is converted.
+            if let Some(p) = crate::pdf_open::first_page(path).and_then(|mut q| presentation::read(&mut q, &mut f, &mut |_| {}).ok()) {
+                sender(Event::Slides(id, p));
+            }
             let (mut q, conv) = crate::formats::package(path)?;
             let first_line = |p: Vec<Page>| presentation::Presentation { hidden_items: vec![false; p.len()], notes: vec![String::new(); p.len()], comments: vec![], transitions: vec![Default::default(); p.len()], pages: p, warnings: vec![] };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
@@ -860,7 +875,7 @@ impl App {
         let em = self.sender.clone();
         let thread = move || {
             // A strange file must never bring the application down.
-            let (r, m) = crate::modify::watch(|| catch_unwind(AssertUnwindSafe(|| read(id, &path, &em, &closed))));
+            let (r, m) = crate::modify::watch(|| catch_unwind(AssertUnwindSafe(|| crate::pdf_open::stopped_by(closed.clone(), || read(id, &path, &em, &closed)))));
             if matches!(r, Ok(Ok(Some(_)))) {
                 em(Event::Modify(id, m));
             }
@@ -898,6 +913,7 @@ impl App {
         }
         let p = self.tabs.remove(i);
         self.password_closed(&p);
+        crate::pdf_open::forget(&p.path);
         self.forget_copy(p.id);
         p.closed.store(true, Relaxed);
         if let Some(c) = &p.conversion {

@@ -90,6 +90,7 @@ Presentar	Präsentation starten
 Reemplazar	Ersetzen
 Reemplazar por	Ersetzen durch
 RustyOffice todavía no tiene vista propia para este formato.	RustyOffice kann dieses Format noch nicht selbst anzeigen.
+Se ha cancelado la conversión	Die Konvertierung wurde abgebrochen
 Se ha cancelado la conversión para volver a leer el archivo	Die Konvertierung wurde abgebrochen, um die Datei neu zu laden
 Sin resultados	Keine Ergebnisse
 Sin vista propia	Kein eigener Betrachter
@@ -3329,3 +3330,4 @@ Lata	Dose
 Octógono	Achteck
 Onda inversa	Umgekehrte Welle
 Sonrisa	Lächeln
+el PDF tiene {} páginas: solo se abren las {} primeras	Das PDF hat {} Seiten: Nur die ersten {} werden geöffnet

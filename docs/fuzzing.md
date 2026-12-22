@@ -46,6 +46,7 @@ to eight while it derives keys).
 | `odf` | `odf::sheets`, `odf::text` and `odf::slides` in both directions, twice; `ooxml::chart::read` | A sheet with a chart of each kind, a text and a slide with one, in ODF and in Office |
 | `metafile` | `render::metafile`: size, commands, painted whole and cropped, and expanded for a PDF | An EMF with EMF+ records, and an EMF and a WMF with a record of each kind |
 | `binary` | `binary::kind`, `doc::to_docx`, `xls::to_xlsx`, `xlsb::to_xlsx`, `ppt::to_pptx`, and the engines on their output | The `binary` test files (.doc, .xls, .xlsb, .ppt, .rtf) |
+| `pdf` | `pdf_import::Document::open` (with no password and with the seeds' one), `pdf_import::convert`, then `odf::slides::to_pptx` and the editor draws the first page | A PDF written by hand without compression (fonts, forms, images, shadings, inline images), the LibreOffice PDFs of the import tests, one of them encrypted, and `pdf_import::hostile` (files that once took gigabytes or minutes: long `ToUnicode`, streams without `endstream`, object streams, nested forms, huge images, numbers at the end of the integers...) |
 
 ## Mutators
 

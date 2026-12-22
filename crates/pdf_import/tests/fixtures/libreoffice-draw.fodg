@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.graphics">
+<office:styles>
+<draw:stroke-dash draw:name="D" draw:style="rect" draw:dots1="1" draw:dots1-length="0.3cm" draw:distance="0.2cm"/>
+</office:styles>
+<office:automatic-styles>
+<style:page-layout style:name="PM"><style:page-layout-properties fo:margin-top="0cm" fo:margin-bottom="0cm" fo:margin-left="0cm" fo:margin-right="0cm" fo:page-width="21cm" fo:page-height="14.8cm"/></style:page-layout>
+<style:style style:name="r" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#ff6600" draw:stroke="solid" svg:stroke-color="#000080" svg:stroke-width="0.1cm"/></style:style>
+<style:style style:name="e" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#33aa33" draw:stroke="none"/></style:style>
+<style:style style:name="d" style:family="graphic"><style:graphic-properties draw:fill="none" draw:stroke="dash" draw:stroke-dash="D" svg:stroke-color="#cc0000" svg:stroke-width="0.05cm"/></style:style>
+<style:style style:name="t" style:family="graphic"><style:graphic-properties draw:fill="none" draw:stroke="none" draw:auto-grow-height="true" fo:padding="0cm"/></style:style>
+<style:style style:name="i" style:family="graphic"><style:graphic-properties draw:fill="none" draw:stroke="none"/></style:style>
+<style:style style:name="T1" style:family="text"><style:text-properties fo:font-family="Liberation Sans" fo:font-size="24pt" fo:font-weight="bold" fo:color="#1f3864"/></style:style>
+<style:style style:name="T2" style:family="text"><style:text-properties fo:font-family="Liberation Serif" fo:font-size="12pt"/></style:style>
+<style:style style:name="T3" style:family="text"><style:text-properties fo:font-family="Liberation Serif" fo:font-size="12pt" fo:font-style="italic"/></style:style>
+</office:automatic-styles>
+<office:master-styles><style:master-page style:name="M" style:page-layout-name="PM"/></office:master-styles>
+<office:body><office:drawing><draw:page draw:name="p1" draw:master-page-name="M">
+<draw:frame draw:style-name="t" svg:x="1.5cm" svg:y="1cm" svg:width="18cm" svg:height="1.2cm"><draw:text-box><text:p><text:span text:style-name="T1">Informe trimestral</text:span></text:p></draw:text-box></draw:frame>
+<draw:frame draw:style-name="t" svg:x="1.5cm" svg:y="2.6cm" svg:width="9cm" svg:height="3cm"><draw:text-box><text:p><text:span text:style-name="T2">Las ventas crecieron en todas las regiones durante el trimestre, con un aumento </text:span><text:span text:style-name="T3">especialmente notable</text:span><text:span text:style-name="T2"> en el norte, donde se abrieron dos tiendas nuevas y se amplió el horario.</text:span></text:p></draw:text-box></draw:frame>
+<draw:rect draw:style-name="r" svg:x="12cm" svg:y="2.6cm" svg:width="4cm" svg:height="2cm"/>
+<draw:ellipse draw:style-name="e" svg:x="17cm" svg:y="2.6cm" svg:width="3cm" svg:height="3cm"/>
+<draw:line draw:style-name="d" svg:x1="1.5cm" svg:y1="7cm" svg:x2="19.5cm" svg:y2="7cm"/>
+<draw:path draw:style-name="r" svg:x="1.5cm" svg:y="8cm" svg:width="6cm" svg:height="3cm" svg:viewBox="0 0 6000 3000" svg:d="M0 3000C1000 0 5000 0 6000 3000Z"/>
+<draw:frame draw:style-name="i" svg:x="9cm" svg:y="8cm" svg:width="4cm" svg:height="3cm"><draw:image><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAACAAAAAYCAIAAAAUMWhjAAAAK0lEQVR4nGNkYNjCwcBAO8TCwMVAUzBqwagFoxaMWjBqwagFoxaMWkAdAADMNALwJJdRvQAAAABJRU5ErkJggg==</office:binary-data></draw:image></draw:frame>
+<draw:frame draw:style-name="i" svg:x="14cm" svg:y="8cm" svg:width="4cm" svg:height="3cm"><draw:image><office:binary-data>/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAYACADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDgIbD2q/DYe1a8Nh7VfhsPavrKmLOLBY7bUyYbD2q/DYe1a0Nh7VoQ2HtXnVMWfZ4LHbalaGw9q0IbD2oorzKlSR+P4KtPQvw2HtV+Gw9qKK86rUkfZ4KtPQ//2Q==</office:binary-data></draw:image></draw:frame>
+</draw:page></office:drawing></office:body></office:document>

@@ -13,6 +13,7 @@ render={path="crates/render"}
 document={path="crates/document"}
 layout={path="crates/layout"}
 pdf={path="crates/pdf"}
+pdf_import={path="crates/pdf_import"}
 presentation={path="crates/presentation"}
 odf={path="crates/odf"}
 binary={path="crates/binary"}

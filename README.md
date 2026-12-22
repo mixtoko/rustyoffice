@@ -30,7 +30,7 @@
 | **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx`, `.txt`, `.md`, `.html` |
 | **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.xlsb`, `.csv`, `.tsv`, `.tab` |
 | **RustyImpress** | presentations | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
-| **RustyDraw** | drawings and diagrams | `.odg` (also opens `.otg` and `.fodg`) |
+| **RustyDraw** | drawings and diagrams | `.odg` (also opens `.otg`, `.fodg` and `.pdf`) |
 | **RustyOffice** | launcher | new document, open, recent files |
 
 Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed. Shapes, charts and pivot tables cross between both families, and old `.xls` files bring their pictures, shapes, charts, conditional formatting and validation.
@@ -213,6 +213,7 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - Line width, dash and arrowheads, fill and outline colour, rotation with a handle or by 90°, flips, grouping, align and distribute, snap to grid (also 15° rotation steps).
 - Zoom with Ctrl+wheel and scrolling, undo and redo for everything.
 - Saves ODG; exports PDF (all pages), and the current page or the selection as PNG or SVG; Insert > Image also takes SVG files as editable shapes.
+- **Opens PDF files to edit them**, like LibreOffice Draw: each page becomes a drawing page, with the text in editable boxes (lines of a paragraph joined in one box, fonts matched to installed ones by name, bold, italic and colour), the vector paths as shapes and the images as pictures. Encrypted PDFs ask for their password. The PDF is never overwritten: saving offers ODG, and it exports to PDF again. It is never the default program for PDF.
 </details>
 
 ### In every app
@@ -312,6 +313,7 @@ RustyOffice is an alpha: it is used for real documents every day, but expect rou
 - Find by format finds text with a format, but replacing only changes the text, not the format. Links to files are not kept in slides.
 - Windows and macOS builds are new and less tested than Linux.
 - Tagged PDFs only claim PDF/UA when every picture has alternative text, and have not been checked with a PDF/UA validator; slides are tagged as paragraphs in drawing order. PDF forms are left out of PDF/A files (their fonts are not embedded) and dates are plain text fields. EPUB books have no embedded fonts, equations as MathML or charts (only their alternative text).
+- PDF import does not use the fonts embedded in the PDF (it picks an installed one by name), clips shapes only by their bounding box, turns gradients and patterns into plain colours, leaves JPEG 2000, JBIG2 and fax images out, and gives every page the size of the first one.
 
 ## Contributing
 Contributions are welcome in English or Spanish: see [CONTRIBUTING.md](CONTRIBUTING.md). Development follows git flow: **pull requests go to `develop`**. Code and comments are in English; interface strings are written in Spanish and translated in `crates/app/i18n/<lang>.tsv` (`tools/i18n_extract.py` lists what each language lacks).

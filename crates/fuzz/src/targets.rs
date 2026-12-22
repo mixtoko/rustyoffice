@@ -26,9 +26,11 @@ pub enum Target {
     Odf,
     /// Plain text, Markdown and web pages, read as documents and written back.
     Plain,
+    /// PDF import of RustyDraw: the file, its pages as an ODG, and that ODG as the editor reads it.
+    Pdf,
 }
 
-pub const ALL: [Target; 9] = [Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf];
+pub const ALL: [Target; 10] = [Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf, Target::Pdf];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -42,6 +44,7 @@ impl Target {
             Target::Metafile => "metafile",
             Target::Odf => "odf",
             Target::Plain => "plain",
+            Target::Pdf => "pdf",
         }
     }
     pub fn from_name(n: &str) -> Option<Target> {
@@ -67,6 +70,7 @@ impl Target {
             Target::Metafile => seeds::metafiles(),
             Target::Odf => seeds::charts(),
             Target::Plain => seeds::plain(),
+            Target::Pdf => seeds::pdf(),
         }
     }
     /// Values the format gives meaning to, for the XML mutator.
@@ -258,6 +262,17 @@ impl Target {
                 "notBeside",
             ],
             Target::Binary | Target::Metafile => &[],
+            Target::Pdf => &[
+                " 0 R", " 99999 0 R", " obj ", "endobj", "stream\n", "\nendstream", "xref\n0 1\n0000000000 65535 f \n", "trailer", "startxref\n0\n", "/Prev 0",
+                "<<", ">>", "[", "]", "(", ")", "<", ">", "\\", "/Length 0", "/Length -1", "/Length 99999999", "/Filter/FlateDecode", "/Filter/LZWDecode",
+                "/Filter[/ASCIIHexDecode/ASCII85Decode/RunLengthDecode]", "/DecodeParms<</Predictor 15/Columns 99999/Colors 4>>", "/Type/ObjStm/N 99999/First 0",
+                "/Kids[1 0 R 1 0 R]", "/Count 99999", "/MediaBox[0 0 0 0]", "/MediaBox[0 0 1e308 -1e308]", "/Rotate 91", "/Resources 1 0 R", "/Parent 1 0 R",
+                "/Encrypt<</Filter/Standard/V 2/R 3/Length 128/O<00>/U<00>/P -1>>", "/Width 99999/Height 99999", "/BitsPerComponent 16", "/ColorSpace[/Indexed/DeviceRGB 255<00>]",
+                "/Subtype/Form/BBox[0 0 1 1]", "/XObject<</X 1 0 R>>", "/Font<</F 1 0 R>>", "/Encoding<</Differences[0/a/b]>>", "/ToUnicode 1 0 R", "/Subtype/Type0/Encoding/Identity-H",
+                "/Subtype/Type3/CharProcs<</a 1 0 R>>/FontMatrix[1 0 0 1 0 0]", "q ", " Q", "1e308 0 0 1e308 0 0 cm ", "BT ", " ET", "/F 1e9 Tf ", "(abc) Tj ", "[(a) -99999 (b)] TJ ", "/X Do ",
+                "0 0 m 1 1 l S ", "0 0 1 1 re f ", "0 0 1 1 2 2 c h B* ", "W n ", "/P sh ", "[1 0] 0 d ", "BI /W 1 /H 1 /BPC 8 /CS /G ID a EI ", "1 0 0 rg ", "/P scn ", "%%EOF",
+                "begincodespacerange <00><FF> endcodespacerange", "1 beginbfrange <00><FF><0041> endbfrange", "1 beginbfchar <01><D83DDE00> endbfchar",
+            ],
             Target::Plain => &["**", "***", "_", "~~", "`", "```", "<b>", "</b>", "[", "](", ")", "![", "> ", "- ", "1. ", "| a |", "|-|", "\n\n", "    ", "&#x0;", "<table>", "<td>", "</td>", "<pre>", "<ul><li>", "rowspan=1000 ", "colspan=1000 ", "<!--", "$$"],
             Target::Odf => &[
                 "chart:bar",
@@ -298,6 +313,13 @@ impl Target {
         match self {
             Target::Svg => mutate::xml(r, b, self.dict()),
             Target::Plain if k < 5 => mutate::xml(r, b, self.dict()),
+            Target::Pdf if k < 4 => {
+                // A token of the format somewhere, in place of a few bytes or between them.
+                let at = r.below(b.len() + 1);
+                let cut = (at + r.below(8)).min(b.len());
+                let t = r.pick(self.dict()).as_bytes();
+                b.splice(at..cut, t.iter().copied());
+            }
             _ if zip => mutate::zip_package(r, b, other, self.dict()),
             _ if cfb => mutate::compound(r, b, other, self.dict()),
             _ => mutate::bytes(r, b, other),
@@ -347,6 +369,7 @@ impl Runner {
             Target::Metafile => self.metafile(b),
             Target::Odf => odf(b),
             Target::Plain => plain(b),
+            Target::Pdf => self.pdf(b),
         }
     }
 
@@ -356,6 +379,25 @@ impl Runner {
         let Ok(im) = odf::slides::svg_import::import(b) else { return false };
         // What Insert > Image does with it: the ODG as a presentation, its first page drawn.
         let Ok(pptx) = odf::slides::to_pptx(&im.odg) else { return false };
+        let Ok(mut e) = presentation::edit::Editor::new(pptx.bytes) else { return false };
+        e.draw(0, &mut self.fonts).is_ok()
+    }
+
+    fn pdf(&mut self, b: &[u8]) -> bool {
+        // As the app opens it: with no password, then with the seed's; the pages as an ODG for the editor.
+        let installed = |n: &str| n.starts_with("Liberation");
+        let o = pdf_import::Options { installed: Some(&installed), ..Default::default() };
+        let doc = match pdf_import::Document::open(b.to_vec(), None) {
+            Ok(d) => d,
+            Err(pdf_import::Error::Password { .. }) => match pdf_import::Document::open(b.to_vec(), Some(seeds::PDF_PASSWORD)) {
+                Ok(d) => d,
+                Err(_) => return false,
+            },
+            Err(_) => return false,
+        };
+        let n = doc.page_count().min(MAX_EACH);
+        let c = pdf_import::convert(&doc, 0..n, &o);
+        let Ok(pptx) = odf::slides::to_pptx(&c.odg) else { return false };
         let Ok(mut e) = presentation::edit::Editor::new(pptx.bytes) else { return false };
         e.draw(0, &mut self.fonts).is_ok()
     }

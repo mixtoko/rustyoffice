@@ -23,6 +23,7 @@ mod launcher;
 mod libreoffice;
 mod modify;
 mod package;
+mod pdf_open;
 mod templates;
 mod platform;
 mod recent;

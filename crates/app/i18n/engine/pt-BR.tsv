@@ -438,3 +438,13 @@ La contraseña de las secciones protegidas no se conserva.	A senha das seções 
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	As seções vinculadas a outro arquivo são salvas com o seu conteúdo, sem o vínculo.
 Las secciones que se ocultan con una condición se quedan como están ahora.	As seções que são ocultadas por uma condição ficam como estão agora.
 Las notas que se numeran por capítulo se cuentan por sección.	As notas numeradas por capítulo são contadas por seção.
+# PDF import
+el PDF es demasiado grande	o PDF é grande demais
+el PDF está protegido con contraseña	o PDF está protegido por senha
+el PDF usa algo que no se puede leer: {}	o PDF usa algo que não pode ser lido: {}
+no es un archivo PDF	não é um arquivo PDF
+una parte del contenido del PDF no se ha podido leer	não foi possível ler uma parte do conteúdo do PDF
+una página del PDF tiene demasiados objetos: se han dejado algunos fuera	uma página do PDF tem objetos demais: alguns foram deixados de fora
+algunas imágenes del PDF no se han podido leer	não foi possível ler algumas imagens do PDF
+el PDF es demasiado grande o complejo: se ha dejado fuera una parte	o PDF é grande ou complexo demais: uma parte foi deixada de fora
+algunas imágenes del PDF se han guardado con menos resolución para que quepan	algumas imagens do PDF foram salvas com resolução menor para caber

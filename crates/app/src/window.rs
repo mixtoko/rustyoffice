@@ -509,7 +509,7 @@ impl<P: Screen> Frame<P> {
                     if c != Component::Office {
                         d = d.add_filter(crate::lang::tr(c.token().kinds), c.token().extensions);
                     }
-                    let d = d.add_filter(crate::lang::tr("Todos los documentos"), &crate::component::all_extensions()).add_filter(crate::lang::tr("Todos los archivos"), &["*"]).pick_files();
+                    let d = d.add_filter(crate::lang::tr("Todos los documentos"), &crate::component::open_extensions()).add_filter(crate::lang::tr("Todos los archivos"), &["*"]).pick_files();
                     if let Some(v) = d {
                         em(Event::Open(v))
                     }

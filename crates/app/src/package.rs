@@ -16,6 +16,11 @@ fn offered(c: Component) -> Vec<&'static str> {
     if c == Component::Writer {
         v.extend(TEXT_EXTS.iter().filter(|x| !c.token().extensions.contains(x)));
     }
+    // PDF files open in RustyDraw to be edited. Only in "Open with" on Windows and macOS: Linux
+    // desktop files do not get it, where the first program found can end up being the default.
+    if c == Component::Draw {
+        v.push("pdf");
+    }
     v
 }
 
@@ -67,6 +72,7 @@ fn uti(ext: &str) -> Option<&'static str> {
         "pot" => "com.microsoft.powerpoint.pot",
         "odg" => "org.oasis-open.opendocument.graphics",
         "otg" => "org.oasis-open.opendocument.graphics-template",
+        "pdf" => "com.adobe.pdf",
         _ => return None,
     })
 }
@@ -300,6 +306,8 @@ mod tests {
     fn msi() {
         let s = wix();
         assert!(s.contains("Key=\"Software\\Classes\\.xlsx\\OpenWithProgids\" Name=\"RustyOffice.rustycalc\" Value=\"\" Type=\"string\""));
+        // PDF only in "Open with", under RustyDraw.
+        assert!(s.contains("Key=\"Software\\Classes\\.pdf\\OpenWithProgids\" Name=\"RustyOffice.rustydraw\""));
         assert!(s.contains("Value=\"&quot;[INSTALLFOLDER]rustyoffice.exe&quot; --component rustyimpress &quot;%1&quot;\""));
         // Nothing writes the extension's own default value.
         assert!(!s.lines().any(|l| l.contains("Classes\\.") && !l.contains("OpenWithProgids")));

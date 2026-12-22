@@ -213,6 +213,7 @@ dependencies = [
  "odf",
  "ooxml",
  "pdf",
+ "pdf_import",
  "presentation",
  "qrcodegen",
  "render",
@@ -1089,6 +1090,7 @@ dependencies = [
  "layout",
  "odf",
  "ooxml",
+ "pdf_import",
  "presentation",
  "render",
  "spreadsheet",
@@ -1892,6 +1894,22 @@ dependencies = [
  "render",
  "swash",
  "testdir",
+]
+
+[[package]]
+name = "pdf_import"
+version = "0.3.0"
+dependencies = [
+ "document",
+ "encryption",
+ "flate2",
+ "layout",
+ "odf",
+ "ooxml",
+ "pdf",
+ "render",
+ "testdir",
+ "zip",
 ]
 
 [[package]]

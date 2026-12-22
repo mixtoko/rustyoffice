@@ -31,7 +31,14 @@ fn is_rtf(p: &Path) -> bool {
 }
 /// Formats the app opens but does not save its edits to.
 pub fn read_only(p: &Path) -> bool {
-    legacy(p) || extension(p) == "rtf"
+    legacy(p) || matches!(extension(p).as_str(), "rtf" | "pdf") || pdf(p)
+}
+
+/// A PDF, by content: opened in RustyDraw as a drawing, never written over.
+/// The header must be at the start, unless the name says `.pdf` (then junk may come before it).
+pub fn pdf(p: &Path) -> bool {
+    let mut begin = vec![];
+    std::fs::File::open(p).and_then(|f| f.take(1024).read_to_end(&mut begin)).is_ok() && pdf_import::is_pdf(&begin, extension(p) == "pdf")
 }
 
 /// Plain text, Markdown or a web page: by extension, unless the content is of another format.
@@ -111,6 +118,9 @@ pub fn kind(p: &Path) -> Option<odf::Kind> {
     if is_rtf(p) {
         return Some(odf::Kind::Text);
     }
+    if pdf(p) {
+        return Some(odf::Kind::Drawing);
+    }
     if extension(p) == "xlsb" {
         return Some(odf::Kind::Sheet);
     }
@@ -155,6 +165,9 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
         let c = binary::rtf::to_docx(&b).map_err(|e| format!("{FOREIGN}{e}"))?;
         return Ok((c.bytes, c.warnings));
     }
+    if pdf_import::is_pdf(&b, extension(p) == "pdf") {
+        return crate::pdf_open::read(p, b);
+    }
     match odf(p) {
         None => match plain(p) {
             Some(f) => document::plain::to_docx(&b, f),
@@ -191,7 +204,7 @@ fn noted(mut q: Package) -> Package {
 
 /// Whether what the tab holds is a translation and not the file itself.
 fn translated(p: &Path) -> bool {
-    extension(p) == "xlsb" || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some()
+    extension(p) == "xlsb" || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some() || pdf(p)
 }
 
 /// Whether writing to `target` means writing OpenDocument: by the extension or, if it is the tab's

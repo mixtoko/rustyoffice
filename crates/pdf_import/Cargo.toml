@@ -1,0 +1,20 @@
+[package]
+name="pdf_import"
+version.workspace=true
+edition.workspace=true
+license.workspace=true
+repository.workspace=true
+description="PDF reader for RustyDraw: pages to an editable ODG drawing"
+# Everything here is written for the suite: the only dependencies are the ones it already has.
+[dependencies]
+encryption.workspace=true
+zip.workspace=true
+flate2={version="1",default-features=false,features=["zlib-rs"]}
+[dev-dependencies]
+testdir.workspace=true
+pdf.workspace=true
+odf.workspace=true
+document.workspace=true
+layout.workspace=true
+render.workspace=true
+ooxml.workspace=true

@@ -9,6 +9,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   fillable forms from the document's form fields and tagged, accessible PDFs (PDF/UA) with their structure.
 - Fontwork (WordArt) in RustyWriter, RustyImpress and RustyDraw: a gallery of styles, text bent along the 40 OOXML text warps with fill, outline, shadow and adjust handles, kept in PPTX, DOCX, ODP, ODG and ODT and exported to PDF as vectors.
 
+### RustyDraw
+- Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as
+  shapes, images, encrypted PDFs with their password; saved as ODG, never over the PDF.
+
 ## [0.3.0-alpha] - 2026-12-22
 
 ### Highlights

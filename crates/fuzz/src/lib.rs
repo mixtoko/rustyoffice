@@ -120,4 +120,8 @@ mod tests {
     fn metafile() {
         quick(Target::Metafile, 300);
     }
+    #[test]
+    fn pdf() {
+        quick(Target::Pdf, 300);
+    }
 }

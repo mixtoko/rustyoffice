@@ -18,3 +18,4 @@ presentation.workspace=true
 layout.workspace=true
 render.workspace=true
 zip.workspace=true
+pdf_import.workspace=true

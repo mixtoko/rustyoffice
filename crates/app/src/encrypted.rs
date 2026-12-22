@@ -288,6 +288,28 @@ pub fn open_odf(path: &Path, b: Vec<u8>) -> Result<Vec<u8>, String> {
     Ok(d.bytes)
 }
 
+/// A PDF, opened with the password of the key ring if it needs one (an empty user password
+/// needs none).
+pub fn open_pdf(path: &Path, b: Vec<u8>) -> Result<pdf_import::Document, String> {
+    let known = lookup(path);
+    match pdf_import::Document::open(b, known.as_ref().map(|k| k.password.as_str())) {
+        Ok(d) => {
+            if !d.encrypted() {
+                forget(path);
+            }
+            Ok(d)
+        }
+        Err(pdf_import::Error::Password { wrong: false }) => Err(format!("{NEEDS}{NEEDS_TEXT}")),
+        Err(pdf_import::Error::Password { wrong: true }) => {
+            if let Some(k) = &known {
+                forget_if(path, k);
+            }
+            Err(format!("{WRONG}{WRONG_TEXT}"))
+        }
+        Err(e) => Err(format!("{}{e}", crate::formats::FOREIGN)),
+    }
+}
+
 /// What goes to disk: `b` encrypted with `protection`, or as it is without one. A protected
 /// document is never written in the clear: a format without encryption is an error. The result
 /// has been checked to open with the key.

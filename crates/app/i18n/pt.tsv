@@ -90,6 +90,7 @@ Presentar	Iniciar apresentação
 Reemplazar	Substituir
 Reemplazar por	Substituir por
 RustyOffice todavía no tiene vista propia para este formato.	O RustyOffice ainda não consegue mostrar este formato por si próprio.
+Se ha cancelado la conversión	A conversão foi cancelada
 Se ha cancelado la conversión para volver a leer el archivo	A conversão foi cancelada para voltar a ler o ficheiro
 Sin resultados	Sem resultados
 Sin vista propia	Sem visualizador próprio
@@ -3329,3 +3330,4 @@ Lata	Lata
 Octógono	Octógono
 Onda inversa	Onda inversa
 Sonrisa	Sorriso
+el PDF tiene {} páginas: solo se abren las {} primeras	o PDF tem {} páginas: só se abrem as {} primeiras
