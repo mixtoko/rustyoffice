@@ -1161,7 +1161,7 @@ impl App {
         }
         self.paint_merge(&mut o, aw, ah, t);
         if self.query.is_some() {
-            self.find_box(&mut o, aw, y, t);
+            self.find_box(&mut o, aw, self.content[1], t);
         }
         if self.show_warnings {
             self.warnings_list(&mut o, aw, ah, t);
@@ -1503,7 +1503,7 @@ impl App {
         right -= 10.;
         let count = self.writer_count().map(|c| format!("     {c}")).unwrap_or_default();
         let word = match self.view() {
-            Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.current_page() + 1, v.pages.len()) } + &count),
+            Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.shown_page() + 1, v.pages.len()) } + &count),
             Some(View::Slides(v)) if v.in_master() => v.master_status(),
             Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) } + &v.place_status()),
             _ => None,
@@ -2528,7 +2528,7 @@ impl App {
     }
     /// In a spreadsheet, the numeric keypad's comma is the decimal separator.
     pub fn decimal_comma(&self) -> bool {
-        self.focus.is_none() && matches!(self.view(), Some(View::Sheet(v)) if !v.workbook.csv)
+        self.focus.is_none() && matches!(self.view(), Some(View::Sheet(_)))
     }
 
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
@@ -2762,8 +2762,7 @@ impl App {
                 Key::Right => v.move_to(0, 1, m.shift, m.ctrl),
                 Key::Up => v.move_to(-1, 0, m.shift, m.ctrl),
                 Key::Down => v.move_to(1, 0, m.shift, m.ctrl),
-                Key::Enter => v.move_to(if m.shift { -1 } else { 1 }, 0, false, false),
-                Key::Tab => v.move_to(0, if m.shift { -1 } else { 1 }, false, false),
+                Key::Enter | Key::Tab => v.advance(k == Key::Enter, m.shift),
                 Key::PageUp | Key::PageDown if m.ctrl => {
                     v.adjacent_sheet(if k == Key::PageDown { 1 } else { -1 });
                     v.marks.clear();

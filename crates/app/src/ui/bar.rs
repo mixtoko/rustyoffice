@@ -344,7 +344,9 @@ impl App {
         // These come out of another menu, in the same place.
         let continues = matches!(a, Action::TableMenu | Action::PageMenu | Action::ChartMenu);
         let Some(c) = self.areas.iter().find(|z| z.1 == a).map(|z| z.0).or(continues.then_some([0.; 4])) else { return };
-        let (x, y) = if continues { self.menu_pos } else { (c[0], c[1] + c[3] + 1.) };
+        // The chart button of the toolbar has its own place.
+        let button = c[3] > 0. && a == Action::ChartMenu && c[1] < TAB_HEIGHT + BAR_HEIGHT + FORMAT_BAR_HEIGHT && (inside(c, self.mouse.0, self.mouse.1) || self.menu_pos == (0., 0.));
+        let (x, y) = if continues && !button { self.menu_pos } else { (c[0], c[1] + c[3] + 1.) };
         self.menu_pos = (x, y);
         let any = matches!(self.view(), Some(View::Sheet(_) | View::Word(_)));
         let v = match a {

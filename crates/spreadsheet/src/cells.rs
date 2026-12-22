@@ -526,6 +526,19 @@ impl Editor {
             Ok(())
         })
     }
+    /// Widths that follow from the last change: undone with it or left as they are, without a step of their own.
+    pub fn grow_widths(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> R<()> {
+        crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatColumns)?;
+        let csv = self.is_csv();
+        for (a, b, w) in v {
+            let w = w.clamp(0., 1790.);
+            Arc::make_mut(&mut l.sheets[i]).width.set(*a, *b, w);
+            if !csv {
+                self.k[i].cols.push((*a, *b, Some(w), None));
+            }
+        }
+        Ok(())
+    }
     /// Hides several spans of rows or columns, or brings back the hidden ones with their size.
     pub fn show_rows(&mut self, l: &mut Workbook, i: usize, rows: bool, v: &[(u32, u32)], show: bool) -> R<()> {
         let (Some(first), Some(end)) = (v.first(), v.last()) else { return Ok(()) };
