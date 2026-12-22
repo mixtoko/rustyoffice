@@ -271,6 +271,67 @@ fn deleted_columns_leave_the_table() {
 }
 
 #[test]
+fn header_row_off_and_on() {
+    let (mut l, mut e) = sales();
+    e.write(&mut l, 0, vec![(6, 0, "=SUMA(Tabla1[Uds])".into()), (6, 1, "=Tabla1[[#Encabezados];[Uds]]".into()), (6, 2, "=FILAS(Tabla1[#Todo])".into())]).unwrap();
+    e.filter_table_values(&mut l, 0, 0, 1, Some(vec!["2".into()])).unwrap();
+    let set = |e: &mut Editor, l: &mut Workbook, on: bool| {
+        let mut s = Settings::of(&l.sheets[0].tables[0]);
+        (s.header, s.filter_buttons) = (on, on);
+        e.set_table(l, 0, 0, &s).unwrap();
+    };
+    set(&mut e, &mut l, false);
+    let t = &l.sheets[0].tables[0];
+    assert_eq!((t.range, t.header, t.filter.is_none(), t.columns[1].as_str()), (Range::read("A2:C4").unwrap(), false, true, "Uds"));
+    assert_eq!((shown(&l, "B1"), shown(&l, "A7"), shown(&l, "B7"), shown(&l, "C7")), ("".into(), "6".into(), "#¡REF!".into(), "3".into()));
+    assert!(l.sheets[0].height.size(2) > 0.);
+    let (m, _, mut q) = reread(&l, &mut e);
+    assert_eq!(m.sheets[0].tables, l.sheets[0].tables);
+    let x = String::from_utf8(q.part("xl/tables/table1.xml").unwrap()).unwrap();
+    assert!(x.contains("headerRowCount=\"0\"") && !x.contains("autoFilter"), "{x}");
+    // Its first row is one of data, and it still grows without inventing names in the cells.
+    e.write(&mut l, 0, vec![(4, 1, "4".into()), (1, 3, "x".into())]).unwrap();
+    let t = &l.sheets[0].tables[0];
+    assert_eq!((t.range, t.columns[3].as_str(), shown(&l, "A7"), shown(&l, "D2")), (Range::read("A2:D5").unwrap(), "Columna4", "10".to_string(), "x".to_string()));
+    // Back in the row that was left empty.
+    set(&mut e, &mut l, true);
+    let t = &l.sheets[0].tables[0];
+    assert_eq!((t.range, shown(&l, "B1"), shown(&l, "D1"), shown(&l, "B7"), shown(&l, "C7")), (Range::read("A1:D5").unwrap(), "Uds".to_string(), "Columna4".to_string(), "Uds".to_string(), "5".to_string()));
+    assert_eq!(t.filter.as_ref().map(|g| g.range), Some(t.range));
+    // With something above, the table moves down.
+    set(&mut e, &mut l, false);
+    e.write(&mut l, 0, vec![(0, 2, "nota".into())]).unwrap();
+    // Typing right above does not make it grow.
+    set(&mut e, &mut l, true);
+    let t = &l.sheets[0].tables[0];
+    assert_eq!((t.range, shown(&l, "C1"), shown(&l, "B2"), shown(&l, "B3")), (Range::read("A2:D6").unwrap(), "nota".to_string(), "Uds".to_string(), "2".to_string()));
+    let (m, ..) = reread(&l, &mut e);
+    assert_eq!(m.sheets[0].tables, l.sheets[0].tables);
+    e.undo(&mut l, false);
+    assert_eq!((l.sheets[0].tables[0].range, l.sheets[0].tables[0].header), (Range::read("A2:D5").unwrap(), false));
+}
+
+#[test]
+fn filtered_by_color() {
+    let (mut l, mut e) = sales();
+    e.style(&mut l, 0, Range::read("A3").unwrap(), &|_, _| vec![crate::Restyle::Fill(Some(0xFF0000))]).unwrap();
+    let c = l.table_filter_colors(&l.sheets[0], 0, 0);
+    assert_eq!(c, [vec![None, Some(0xFF0000)], vec![]]);
+    e.filter_table_color(&mut l, 0, 0, 0, true, Some(0xFF0000)).unwrap();
+    assert!(l.sheets[0].filtered(1) && !l.sheets[0].filtered(2) && l.sheets[0].filtered(3));
+    // Together with another column.
+    e.filter_table_values(&mut l, 0, 0, 1, Some(vec!["2".into()])).unwrap();
+    assert!((1..4).all(|f| l.sheets[0].filtered(f)));
+    let (m, _, mut q) = reread(&l, &mut e);
+    assert_eq!(m.sheets[0].tables, l.sheets[0].tables);
+    let x = String::from_utf8(q.part("xl/tables/table1.xml").unwrap()).unwrap();
+    assert!(x.contains("<filterColumn colId=\"0\"><colorFilter dxfId=\"0\"/></filterColumn><filterColumn colId=\"1\">"), "{x}");
+    e.undo(&mut l, false);
+    e.undo(&mut l, false);
+    assert!((1..4).all(|f| !l.sheets[0].filtered(f)));
+}
+
+#[test]
 fn filtered_by_its_buttons() {
     let (mut l, mut e) = sales();
     e.write(&mut l, 0, vec![(6, 0, "=SUBTOTAL(109;Tabla1[Uds])".into())]).unwrap();

@@ -19,6 +19,8 @@ const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relatio
 pub struct Settings {
     pub name: String,
     pub style: Option<String>,
+    /// The row with the names of the columns.
+    pub header: bool,
     pub totals: bool,
     pub banded_rows: bool,
     pub banded_columns: bool,
@@ -31,6 +33,7 @@ impl Settings {
         Settings {
             name: t.name.clone(),
             style: t.style.clone(),
+            header: t.header,
             totals: t.totals,
             banded_rows: t.banded_rows,
             banded_columns: t.banded_columns,
@@ -42,6 +45,24 @@ impl Settings {
 }
 
 impl Workbook {
+    /// Formulas that read the names of the columns of a table, or the whole of it.
+    fn named_rows(&self, name: &str) -> Vec<Pos> {
+        let mut v = vec![];
+        for (i, h) in self.sheets.iter().enumerate() {
+            for (f, c, _) in &h.formulas {
+                let Some(t) = h.formula(*f, *c as u32).filter(|t| t.contains("#Headers") || t.contains("#All")) else { continue };
+                let mut hit = false;
+                tables::rewrite(&t, &mut |n, _| {
+                    hit |= n.eq_ignore_ascii_case(name);
+                    None
+                });
+                if hit {
+                    v.push((i, *f, *c as u32));
+                }
+            }
+        }
+        v
+    }
     /// The table a cell is in, with its place in the sheet.
     pub fn table_at(&self, i: usize, f: u32, c: u32) -> Option<(usize, &Table)> {
         self.sheets.get(i)?.tables.iter().enumerate().find(|(_, t)| t.range.contains(f, c))
@@ -55,6 +76,13 @@ impl Workbook {
         match h.tables.get(k).and_then(|t| t.filter.as_ref()) {
             Some(g) => self.options_of(h, g, col),
             None => (vec![], false),
+        }
+    }
+    /// Colours of a column of table `k`: backgrounds and letters.
+    pub fn table_filter_colors(&self, h: &Sheet, k: usize, col: u32) -> [Vec<Option<ooxml::theme::Color>>; 2] {
+        match h.tables.get(k).and_then(|t| t.filter.as_ref()) {
+            Some(g) => self.colors_of(h, g, col),
+            None => [vec![], vec![]],
         }
     }
     /// Names of all the tables, for the name box.
@@ -129,6 +157,9 @@ impl Editor {
         for (a, b) in old.iter().zip(&l.sheets[i].tables) {
             if (a.range, a.totals, a.header) == (b.range, b.totals, b.header) {
                 continue;
+            }
+            if a.header != b.header {
+                v.extend(l.named_rows(&b.name));
             }
             let r = a.range;
             for f in [r.f1, r.f1.saturating_sub(1).max(r.f0)] {
@@ -404,6 +435,9 @@ impl Editor {
                 s.swap_tables(l, i, v);
                 s.rewrite_everywhere(l, &|_, _, f| tables::renamed(f, &t, false, &name, None))?;
             }
+            if x.header != t.header {
+                s.switch_header(l, i, k, x.header)?;
+            }
             if x.totals != t.totals {
                 s.switch_totals(l, i, k, x.totals)?;
             }
@@ -413,7 +447,8 @@ impl Editor {
             n.style = x.style.clone();
             (n.banded_rows, n.banded_columns, n.first_column, n.last_column) = (x.banded_rows, x.banded_columns, x.first_column, x.last_column);
             let filtered = n.filter.as_ref().is_some_and(|g| !g.criteria.is_empty());
-            n.filter = match (x.filter_buttons, n.filter.take()) {
+            // The buttons are in the header.
+            n.filter = match (x.filter_buttons && x.header, n.filter.take()) {
                 (true, Some(g)) => Some(g),
                 (true, None) => Some(Filter { range: n.range, criteria: Default::default() }),
                 (false, _) => None,
@@ -441,6 +476,47 @@ impl Editor {
             }
             Ok(())
         })
+    }
+    /// Puts the row with the names of the columns, in the empty row above the table or moving the
+    /// table down, or removes it: the columns keep their names.
+    fn switch_header(&mut self, l: &mut Workbook, i: usize, k: usize, on: bool) -> R<()> {
+        let t = l.sheets[i].tables[k].clone();
+        if on {
+            let above = t.range.f0.checked_sub(1).map(|f| Range { f0: f, f1: f, ..t.range });
+            let h = &l.sheets[i];
+            let free = above.is_some_and(|r| !h.in_range(r).any(|(_, c)| c.kind != Kind::Blank || c.formula) && free_for(h, r, Some(k)));
+            if !free {
+                self.unrecorded(|s| s.insert_cells(l, i, Range { f1: t.range.f0, ..t.range }, Axis2::Rows))?;
+            }
+            let mut v = l.sheets[i].tables.clone();
+            let n = &mut v[k];
+            (n.header, n.range.f0) = (true, n.range.f0 - 1);
+            let n = n.clone();
+            self.swap_tables(l, i, v);
+            let names = n.columns.iter().enumerate().map(|(j, c)| (n.range.f0, n.range.c0 + j as u32, text(c))).collect();
+            self.put(l, i, names)?;
+        } else {
+            if t.filter.as_ref().is_some_and(|g| !g.criteria.is_empty()) {
+                self.show_table_rows(l, i, k);
+            }
+            let row = Range { f1: t.range.f0, ..t.range };
+            let gone = l.sheets[i].in_range(row).map(|(f, c)| (f, c.col as u32, Content::empty())).collect();
+            self.put(l, i, gone)?;
+            let mut v = l.sheets[i].tables.clone();
+            let n = &mut v[k];
+            (n.header, n.range.f0, n.filter) = (false, t.range.f0 + 1, None);
+            self.swap_tables(l, i, v);
+        }
+        let mut start = l.named_rows(&t.name);
+        if !start.is_empty() {
+            let g = self.take_graph(l);
+            start.extend(g.affected(l, &start));
+            start.sort_unstable();
+            start.dedup();
+            self.graph = Some(g);
+            self.recompute(l, &start, &mut vec![]);
+        }
+        Ok(())
     }
     /// Puts or removes the totals row: below the data, moving down what is under it.
     fn switch_totals(&mut self, l: &mut Workbook, i: usize, k: usize, on: bool) -> R<()> {
@@ -471,7 +547,7 @@ impl Editor {
         n.range.f1 = below;
         if n.totals_row.iter().all(|x| *x == Total::None) {
             let last = n.columns.len() - 1;
-            let numbers = l.sheets[i].in_range(Range { f0: r.f0 + 1, c0: r.c1, ..r }).any(|(_, c)| c.kind == Kind::Num);
+            let numbers = l.sheets[i].in_range(Range { f0: r.f0 + t.header as u32, c0: r.c1, ..r }).any(|(_, c)| c.kind == Kind::Num);
             n.totals_row[last] = Total::Function(if numbers { tables::Function::Sum } else { tables::Function::Count });
             if last > 0 {
                 n.totals_row[0] = Total::Label(label("Total").to_string());
@@ -514,12 +590,12 @@ impl Editor {
     pub fn resize_table(&mut self, l: &mut Workbook, i: usize, k: usize, r: Range) -> R<()> {
         let t = l.sheets.get(i).and_then(|h| h.tables.get(k)).cloned().ok_or("Esa tabla ya no existe")?;
         if r.f0 != t.range.f0 {
-            return Err("La fila de títulos de la tabla tiene que seguir en su sitio".into());
+            return Err("La primera fila de la tabla tiene que seguir en su sitio".into());
         }
         if areas::intersect(r, t.range).is_none() {
             return Err("El nuevo rango tiene que tocar la tabla".into());
         }
-        if r.f1 < r.f0 + 1 + t.totals as u32 || r.f1 >= MAX_ROWS || r.c1 >= MAX_COLS {
+        if r.f1 < r.f0 + t.header as u32 + t.totals as u32 || r.f1 >= MAX_ROWS || r.c1 >= MAX_COLS {
             return Err("La tabla necesita su fila de títulos y al menos una de datos".into());
         }
         if !free_for(&l.sheets[i], r, Some(k)) {
@@ -547,7 +623,7 @@ impl Editor {
                         n.calculated.push(t.calculated[j].clone());
                     }
                     None => {
-                        texts.push(l.visible(h, r.f0, c));
+                        texts.push(if t.header { l.visible(h, r.f0, c) } else { String::new() });
                         n.column_ids.push(id);
                         id += 1;
                         n.totals_row.push(Total::None);
@@ -556,7 +632,7 @@ impl Editor {
                 }
             }
             n.columns = tables::column_names(texts, label("Columna"));
-            let header: Vec<(u32, u32, Content)> = n.columns.iter().enumerate().filter(|(j, c)| l.sheets[i].cell(r.f0, r.c0 + *j as u32).is_none_or(|x| l.raw(h, x) != c.as_str())).map(|(j, c)| (r.f0, r.c0 + j as u32, text(c))).collect();
+            let header: Vec<(u32, u32, Content)> = n.columns.iter().enumerate().filter(|(j, c)| t.header && l.sheets[i].cell(r.f0, r.c0 + *j as u32).is_none_or(|x| l.raw(h, x) != c.as_str())).map(|(j, c)| (r.f0, r.c0 + j as u32, text(c))).collect();
             n.range = Range { f1: r.f1 - t.totals as u32, ..r };
             if let Some(g) = &mut n.filter {
                 g.range = n.range;
@@ -661,6 +737,15 @@ impl Editor {
     pub fn filter_table_values(&mut self, l: &mut Workbook, i: usize, k: usize, col: u32, show: Option<Vec<String>>) -> R<()> {
         self.filter_table(l, i, k, col, show.map(|v| Criterion::Values(v.iter().map(|t| t.trim().to_lowercase()).collect())))
     }
+    /// Shows only the rows of table `k` whose cell in that column has that background or letter
+    /// colour.
+    pub fn filter_table_color(&mut self, l: &mut Workbook, i: usize, k: usize, col: u32, background: bool, color: Option<ooxml::theme::Color>) -> R<()> {
+        let r = l.sheets.get(i).and_then(|h| h.tables.get(k)).ok_or("Esa tabla ya no existe")?.range;
+        self.whole(l, (i, Range { f1: r.f0, ..r }), |s, l| {
+            let dxf = s.with_dxfs(l, |t| t.filter_dxf(color))?;
+            s.unrecorded(|s| s.filter_table(l, i, k, col, Some(Criterion::Color { background, color, dxf })))
+        })
+    }
     /// Filters a column of table `k` by a criterion, or shows all of it.
     pub fn filter_table(&mut self, l: &mut Workbook, i: usize, k: usize, col: u32, x: Option<Criterion>) -> R<()> {
         let t = l.sheets.get(i).and_then(|h| h.tables.get(k)).cloned().ok_or("Esa tabla ya no existe")?;
@@ -671,14 +756,14 @@ impl Editor {
         }
         match &x {
             Some(Criterion::Conditions { list, .. }) if list.is_empty() || list.len() > 2 => return Err("Un filtro lleva una o dos condiciones".into()),
-            Some(Criterion::Other | Criterion::Color { .. }) => return Err("Ese filtro no se sabe aplicar a una tabla".into()),
+            Some(Criterion::Other) => return Err("Ese filtro no se sabe aplicar a una tabla".into()),
             _ => {}
         }
         match x {
             Some(x) => g.criteria.insert(col, x),
             None => g.criteria.remove(&col),
         };
-        if g.criteria.values().any(|x| matches!(x, Criterion::Other | Criterion::Color { .. })) {
+        if g.criteria.values().any(|x| matches!(x, Criterion::Other)) {
             return Err("Hay otra columna con un filtro especial que aquí no se sabe aplicar".into());
         }
         self.whole(l, (i, Range { f1: t.range.f0, ..t.range }), |s, l| {
@@ -892,8 +977,8 @@ fn grow(l: &Workbook, h: &Sheet, v: &[(u32, u32, String)]) -> Option<(Vec<Table>
         }
         if c1 > t.range.c1 && free_for(h, Range { c0: t.range.c1 + 1, c1, ..n.range }, Some(k)) {
             for c in t.range.c1 + 1..=c1 {
-                let typed = v.iter().find(|x| (x.0, x.1) == (t.range.f0, c)).map(|x| x.2.trim_start_matches('\'').to_string());
-                let shown = typed.clone().unwrap_or_else(|| l.visible(h, t.range.f0, c));
+                let typed = v.iter().find(|x| t.header && (x.0, x.1) == (t.range.f0, c)).map(|x| x.2.trim_start_matches('\'').to_string());
+                let shown = typed.clone().unwrap_or_else(|| if t.header { l.visible(h, t.range.f0, c) } else { String::new() });
                 let mut all = n.columns.clone();
                 all.push(shown);
                 let name = tables::column_names(all, label("Columna")).pop().unwrap_or_default();

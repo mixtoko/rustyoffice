@@ -31,6 +31,10 @@ pub(super) enum Tool {
     Autoformat,
     /// New table, Table Design, convert to range (`calc_tables`).
     Table(u8),
+    /// A pivot chart of that kind, or that kind for the chosen one.
+    PivotChart(u8, bool),
+    /// Field button of a pivot chart: the object and the button.
+    PivotField(u16, u8),
 }
 /// The menus.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -125,6 +129,7 @@ impl App {
             "table-look" => Tool::Autoformat,
             "table" => Tool::Table(0),
             "table-design" => Tool::Table(1),
+            "pivot-chart" => Tool::Table(3),
             "compute-menu" => Tool::Menu(Group::Compute),
             _ => return,
         };
@@ -136,7 +141,7 @@ impl App {
         }
         let Some((i, r, _)) = self.active() else { return };
         // The view and the menus work on a sheet that cannot be changed.
-        if !matches!(t, Tool::Menu(_) | Tool::BreakView | Tool::ClearTraces) && !self.can_edit() {
+        if !matches!(t, Tool::Menu(_) | Tool::Table(3 | 4) | Tool::BreakView | Tool::ClearTraces) && !self.can_edit() {
             return;
         }
         match t {
@@ -162,6 +167,8 @@ impl App {
             Tool::Analysis => self.open_analysis(),
             Tool::Autoformat => self.open_autoformat(),
             Tool::Table(k) => self.table_tool(k),
+            Tool::PivotChart(k, change) => self.pivot_chart(k, change),
+            Tool::PivotField(n, b) => self.pivot_field(n as usize, b as usize),
             Tool::Menu(g) => self.tool_menu(g),
             Tool::BreakView => {
                 if let Some(v) = self.sheet_view() {

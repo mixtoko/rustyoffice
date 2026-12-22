@@ -71,6 +71,37 @@ fn filtered_from_the_header() {
 }
 
 #[test]
+fn header_row_and_colors() {
+    let mut b = Bench::table();
+    table_key(&mut b);
+    act(&mut b, Act::Accept);
+    b.app.edit(|e, v| e.style(&mut v.workbook, 0, Range::read("A3").unwrap(), &|_, _| vec![::spreadsheet::Restyle::Fill(Some(0xFFFF00))]));
+    b.action(Action::FilterMenu(TABLE_BUTTON));
+    let color = Action::Data(data::DataAction::Tool(data_tools::Tool::FilterColor(TABLE_BUTTON, true, Some(0xFFFF00))));
+    assert!(b.app.areas.iter().any(|z| z.1 == color), "its colours are offered");
+    b.action(color);
+    let h = sheet(&mut b);
+    assert_eq!((0..5).filter(|f| h.height.size(*f) > 0.).collect::<Vec<_>>(), [0, 2]);
+    // Without the header the filter goes, and with it again its buttons are back.
+    for on in [false, true] {
+        b.app.sheet_view().unwrap().choose(Range::read("B3").unwrap());
+        b.app.open_table_design();
+        b.paint();
+        act(&mut b, Act::Toggle(HEADER));
+        let d = b.app.dialog.as_mut().unwrap();
+        let r = sheet_range(d.text(RANGE));
+        act(&mut b, Act::Accept);
+        assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
+        let t = sheet(&mut b).tables[0].clone();
+        assert_eq!((t.header, t.filter.is_some(), t.range.f0), (on, on, if on { r.f0 - 1 } else { r.f0 + 1 }));
+    }
+    assert_eq!(seen(&mut b, "A1"), "Region");
+}
+fn sheet_range(s: &str) -> Range {
+    Range::read(s).unwrap()
+}
+
+#[test]
 fn every_style_has_a_preview() {
     let mut b = Bench::table();
     let mut o = vec![];
@@ -122,10 +153,33 @@ fn pivot_chart_with_its_buttons_and_in_ods() {
     (d.rows, d.values) = (vec![0], vec![(1, ::spreadsheet::pivot::Function::Sum)]);
     b.app.edit(|e, v| e.create_pivot(&mut v.workbook, &d, ::spreadsheet::Target::Cell(0, 0, 4))).unwrap();
     b.app.sheet_view().unwrap().choose(Range::read("E2").unwrap());
-    b.app.make(Action::Data(data::DataAction::Tool(data_tools::Tool::Table(3))));
+    let tool = |t| Action::Data(data::DataAction::Tool(t));
+    // Bars from its menu, and then lines.
+    b.app.make(tool(data_tools::Tool::Table(3)));
     b.paint();
-    let buttons = b.app.areas.iter().filter(|z| z.1 == Action::Data(data::DataAction::Tool(data_tools::Tool::Table(4)))).count();
+    assert!(b.app.areas.iter().any(|z| z.1 == tool(data_tools::Tool::PivotChart(1, false))));
+    b.action(tool(data_tools::Tool::PivotChart(1, false)));
+    let kind = |b: &mut Bench| match &sheet(b).objects[0].content {
+        ::spreadsheet::Content::Chart(g) => ooxml::chart::preset::kind_of(g),
+        _ => panic!(),
+    };
+    assert_eq!(kind(&mut b), 1);
+    b.app.make(tool(data_tools::Tool::PivotChart(2, true)));
+    b.paint();
+    assert_eq!(kind(&mut b), 2);
+    let buttons = b.app.areas.iter().filter(|z| matches!(z.1, Action::Data(data::DataAction::Tool(data_tools::Tool::PivotField(0, _))))).count();
     assert_eq!(buttons, 2, "value and axis fields");
+    // The button of the axis filters it: without the first item, one row less.
+    let rows = |b: &mut Bench| sheet(b).pivots()[0].f1;
+    let before = rows(&mut b);
+    b.action(tool(data_tools::Tool::PivotField(0, 1)));
+    assert!(b.app.filter.is_some());
+    b.app.mark_filter(Some(0));
+    b.app.accept_filter();
+    b.paint();
+    assert_eq!((rows(&mut b), b.app.filter.is_none()), (before - 1, true));
+    b.key(Key::Char('z'), true);
+    assert_eq!(rows(&mut b), before);
     let x = b.app.edit(|e, v| e.bytes(&v.workbook)).unwrap();
     let (ods, _) = crate::formats::for_saving(std::path::Path::new("a.ods"), std::path::Path::new("a.xlsx"), x).unwrap();
     let mut q = ooxml::Package::from_bytes(ods.clone()).unwrap();
