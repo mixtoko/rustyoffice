@@ -155,6 +155,37 @@ fn groups_through_ods() {
     same(&Editor::new(b, false).unwrap().read_pivot(&l2, 1, 0).unwrap());
 }
 
+/// Dates and numbers are called as their cells show them, which is what LibreOffice looks for.
+#[test]
+fn hidden_dates_and_numbers_through_ods() {
+    let b = spreadsheet::blank::template("Data").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    let rows = ["Fecha;Precio;Uds", "05/11/2024;1,5;1", "20/12/2024;2,25;2", "03/01/2025;2,254;4", "31/03/2025;3;8"];
+    let cells = rows.iter().enumerate().flat_map(|(f, r)| r.split(';').enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect();
+    e.write(&mut l, 0, cells).unwrap();
+    e.style(&mut l, 0, Range::read("A2:A5").unwrap(), &|_, _| vec![spreadsheet::Restyle::Format("dd/mm/yy".into())]).unwrap();
+    e.style(&mut l, 0, Range::read("B2:B5").unwrap(), &|_, _| vec![spreadsheet::Restyle::Format("0.00".into())]).unwrap();
+    let mut d = Definition::fresh(0, Range::read("A1:C5").unwrap());
+    d.rows = vec![0];
+    d.columns = vec![1];
+    d.values = vec![(2, Function::Sum)];
+    let day = |y, m, d| format!("{}", ooxml::format::series(y, m, d, false).unwrap());
+    d.hidden.insert(0, [day(2024, 11, 5)].into());
+    d.hidden.insert(1, ["3".to_string(), "2,25".into()].into());
+    e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
+    assert_eq!(e.read_pivot(&l, 1, 0).unwrap(), d);
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let mut q = Package::from_bytes(o.bytes.clone()).unwrap();
+    let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    assert!(c.contains("table:name=\"05/11/24\" table:display=\"false\"") && c.contains("table:name=\"3,00\" table:display=\"false\""), "{c}");
+    // Two that are shown as 2,25 keep all their figures.
+    assert!(c.contains("table:name=\"2.25\" table:display=\"false\""), "{c}");
+    let back = to_xlsx(&o.bytes).unwrap().bytes;
+    let l = workbook(&back);
+    assert_eq!(Editor::new(back, false).unwrap().read_pivot(&l, 1, 0).unwrap().hidden, d.hidden);
+}
+
 /// `GRUPOS=dir`: the workbooks of `groups_for_other_apps`, as ODS.
 #[test]
 #[ignore]

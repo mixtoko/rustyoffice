@@ -161,9 +161,9 @@ fn strings(xml: &str) -> Vec<String> {
 }
 
 /// Calls with each cell of a range that has something, from the rows already written.
-fn cells(h: &Sheet, r: Area, texts: &[String], f: &mut dyn FnMut(u32, u32, Val)) {
+fn cells(h: &Sheet, r: Area, texts: &[String], f: &mut dyn FnMut(u32, u32, Val, usize)) {
     let Ok(mut l) = Reader::new(wrapped(h.rows())) else { return };
-    let (mut row, mut col, mut kind) = (0u32, 0u32, 0u8);
+    let (mut row, mut col, mut kind, mut style) = (0u32, 0u32, 0u8, 0usize);
     let mut next = 0;
     loop {
         match l.next() {
@@ -179,6 +179,7 @@ fn cells(h: &Sheet, r: Area, texts: &[String], f: &mut dyn FnMut(u32, u32, Val))
                     let letters: Option<String> = l.attr("r").map(|x| x.chars().take_while(char::is_ascii_alphabetic).collect());
                     col = letters.map_or(next, |x| super::super::col_number(&x).unwrap_or(u32::MAX));
                     next = col.saturating_add(1);
+                    style = l.attr_num::<usize>("s").unwrap_or(0);
                     kind = match l.attr_bool(b"t") {
                         Some(b"s") => b's',
                         Some(b"str" | b"inlineStr") => b't',
@@ -197,7 +198,7 @@ fn cells(h: &Sheet, r: Area, texts: &[String], f: &mut dyn FnMut(u32, u32, Val))
                         _ => t.trim().parse().map_or(Val::Empty, Val::Num),
                     };
                     if v != Val::Txt(String::new()) && v != Val::Empty {
-                        f(row, col, v);
+                        f(row, col, v, style);
                     }
                 }
                 _ => {}
@@ -216,8 +217,13 @@ fn iso(v: f64, f1904: bool) -> String {
     format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }
 
+/// A number as its cell shows it.
+fn shown(code: Option<&ooxml::format::Format>, v: f64, f1904: bool) -> String {
+    code.map_or_else(|| ooxml::format::general(v, 11), |c| c.number(v, f1904).text)
+}
+
 /// Reads `data-pilot-groups` over the items of its source field.
-fn group(n: &Node, base: &[Val], f1904: bool) -> Option<Group> {
+fn group(n: &Node, base: &[Val], shown: &dyn Fn(f64) -> String, f1904: bool) -> Option<Group> {
     let mut xml = String::new();
     let mut names = vec![];
     if n.child("data-pilot-group").is_some() {
@@ -236,7 +242,8 @@ fn group(n: &Node, base: &[Val], f1904: bool) -> Option<Group> {
                 Val::Bool(b) => if *b { "TRUE" } else { "FALSE" }.into(),
                 Val::Empty => String::new(),
             };
-            let i = group_of.get(t.as_str()).copied().unwrap_or_else(|| {
+            let as_shown = || if let Val::Num(x) = v { group_of.get(shown(*x).as_str()) } else { None };
+            let i = group_of.get(t.as_str()).or_else(as_shown).copied().unwrap_or_else(|| {
                 names.push(t);
                 names.len() - 1
             });
@@ -253,7 +260,9 @@ fn group(n: &Node, base: &[Val], f1904: bool) -> Option<Group> {
     };
     let (start, stop) = (end("start", "date-start"), end("end", "date-end"));
     let (auto0, auto1) = (start.is_none(), stop.is_none());
-    let unit = match n.attr("grouped-by") {
+    // LibreOffice says that days go in groups of several by leaving the unit out.
+    let dated = n.attr("date-start").or(n.attr("date-end")).is_some();
+    let unit = match n.attr("grouped-by").or(dated.then_some("days")) {
         Some(by) => Some(Unit::from_xml(by)?),
         None => None,
     };
@@ -284,6 +293,11 @@ fn group(n: &Node, base: &[Val], f1904: bool) -> Option<Group> {
 }
 
 impl Ods {
+    /// The number format of a cell style already written, unless it is the general one.
+    fn format_of(&self, s: usize) -> Option<ooxml::format::Format> {
+        let id: u32 = self.x.xfs.get(s)?.split("numFmtId=\"").nth(1)?.split('"').next()?.parse().ok()?;
+        self.x.formats.iter().find(|f| f.0 == id).map(|f| f.1.as_str()).or_else(|| ooxml::format::builtin(id)).filter(|c| !c.eq_ignore_ascii_case("general")).map(ooxml::format::Format::parse)
+    }
     /// Translates the pivot tables. The sheets have to be complete.
     pub(super) fn pivot_parts(&mut self) -> Pivots {
         let mut out = Pivots::default();
@@ -341,7 +355,7 @@ impl Ods {
         }
         // The columns of the source are the first fields.
         let mut fields: Vec<Field> = (0..width).map(|_| Field::default()).collect();
-        cells(&self.sheets[source_sheet], (sr.0, sr.1, sr.0, sr.3), texts, &mut |_, c, v| {
+        cells(&self.sheets[source_sheet], (sr.0, sr.1, sr.0, sr.3), texts, &mut |_, c, v, _| {
             fields[(c - sr.1) as usize].name = match v {
                 Val::Txt(t) | Val::Err(t) => t,
                 Val::Num(x) => number(x),
@@ -422,8 +436,12 @@ impl Ods {
         // Their items, from the source.
         let mut seen: Vec<HashMap<(u8, String), Val>> = vec![HashMap::new(); width];
         let mut filled = vec![0u32; width];
-        cells(&self.sheets[source_sheet], (sr.0 + 1, sr.1, sr.2, sr.3), texts, &mut |_, c, v| {
+        let mut styles: Vec<Option<usize>> = vec![None; width];
+        cells(&self.sheets[source_sheet], (sr.0 + 1, sr.1, sr.2, sr.3), texts, &mut |_, c, v, s| {
             let i = (c - sr.1) as usize;
+            if matches!(v, Val::Num(_)) {
+                styles[i].get_or_insert(s);
+            }
             filled[i] += 1;
             if fields[i].needs_items && seen[i].len() < MAX_ITEMS {
                 seen[i].entry(v.key()).or_insert(v);
@@ -442,13 +460,31 @@ impl Ods {
         }
         for (i, g) in grouped {
             let base = fields[i].base.unwrap_or(i);
-            match group(g, &fields[base].items, f1904) {
+            let code = styles.get(base).copied().flatten().and_then(|s| self.format_of(s));
+            match group(g, &fields[base].items, &|v| shown(code.as_ref(), v, f1904), f1904) {
                 Some(x) => fields[i].group = Some(x),
                 None => return Err("Los grupos de una tabla dinámica no se entienden: se ve como datos normales y no se conserva al guardar."),
             }
         }
 
-        fields.iter_mut().for_each(Field::index_items);
+        for (i, f) in fields.iter_mut().enumerate() {
+            f.index_items();
+            // LibreOffice calls the numbers and dates as their cells show them.
+            let code = styles.get(i).copied().flatten().and_then(|s| self.format_of(s));
+            if f.group.is_none() {
+                let mut by_shown: HashMap<String, Option<usize>> = HashMap::new();
+                for (k, v) in f.items.iter().enumerate() {
+                    if let Val::Num(v) = v {
+                        by_shown.entry(shown(code.as_ref(), *v, f1904).to_lowercase()).and_modify(|x| *x = None).or_insert(Some(k));
+                    }
+                }
+                for (t, k) in by_shown {
+                    if let Some(k) = k {
+                        f.by_name.entry(t).or_insert(k);
+                    }
+                }
+            }
+        }
 
         // ---------- The cache ----------
         let mut c = format!(
@@ -500,7 +536,7 @@ impl Ods {
         }
         // What the values are called there.
         let mut labels: Vec<String> = vec![];
-        cells(&self.sheets[target_sheet], (top, tr.1, tr.2.min(top + 200), tr.3), texts, &mut |_, _, v| {
+        cells(&self.sheets[target_sheet], (top, tr.1, tr.2.min(top + 200), tr.3), texts, &mut |_, _, v, _| {
             if let Val::Txt(t) = v {
                 if labels.len() < 2000 && !labels.contains(&t) {
                     labels.push(t);
