@@ -952,7 +952,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     if e.is("draw:polygon") {
                         cmds.push(Cmd::Z);
                     }
-                    Path { w: vw, h: vh, cmds, fill: true, line: true }
+                    Path { w: vw, h: vh, cmds, fill: true, line: true, shade: 0. }
                 };
                 // As in LibreOffice, only what is closed has an inside.
                 if e.is("draw:polyline") || !closed(&c.cmds) {
@@ -976,7 +976,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     cmds.push(if i == 0 { Cmd::M(x, y) } else { Cmd::L(x, y) });
                 }
                 cmds.push(Cmd::Z);
-                f.kind = Kind::Custom(vec![Path { w, h, cmds, fill: true, line: true }]);
+                f.kind = Kind::Custom(vec![Path { w, h, cmds, fill: true, line: true, shade: 0. }]);
             }
             _ => return None,
         }

@@ -169,6 +169,8 @@ pub struct Path {
     pub cmds: Vec<Cmd>,
     pub fill: bool,
     pub line: bool,
+    /// Lighter (above 0) or darker (below) than the fill of the shape.
+    pub shade: f32,
 }
 
 #[derive(Clone, Debug, PartialEq)]

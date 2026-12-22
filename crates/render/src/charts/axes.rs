@@ -457,7 +457,8 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                     let usual = match q.kind {
                         Kind::Bars { .. } if !stacked => LabelPos::Outside,
                         Kind::Bars { .. } | Kind::Area | Kind::Bubbles => LabelPos::Center,
-                        _ => LabelPos::Top,
+                        // As Office does when the file does not say.
+                        _ => LabelPos::Right,
                     };
                     let pos = l.pos.unwrap_or(usual);
                     let w = d.width(&text, t);
