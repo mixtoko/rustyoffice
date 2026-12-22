@@ -38,6 +38,8 @@ const OP_WORK: usize = 16;
 const MAX_SEGS: usize = 500_000;
 /// Most times the cell of a pattern is drawn to fill something.
 const MAX_TILES: f64 = 400.;
+/// The same inside the cell of another one; deeper, it is a plain colour.
+const MAX_INNER_TILES: f64 = 16.;
 /// What a path may stick out of the box of the clip without being cut, in points.
 const SLACK: f64 = 0.75;
 const PLAIN: &str = "gradients become plain colours";
@@ -195,6 +197,8 @@ pub struct Interp<'a> {
     page: [f64; 4],
     /// The space patterns are in: that of the page, or of the form.
     base: M,
+    /// Patterns being drawn, one inside another.
+    tiles: usize,
 }
 
 fn bbox_of(segs: &[Seg]) -> Option<[f64; 4]> {
@@ -284,6 +288,7 @@ impl<'a> Interp<'a> {
             warnings: vec![],
             page,
             base: ctm,
+            tiles: 0,
         }
     }
 
@@ -549,7 +554,12 @@ impl<'a> Interp<'a> {
         let (x0, x1) = range(p.map(|p| p.0), t.bbox[0], t.bbox[2], t.step.0);
         let (y0, y1) = range(p.map(|p| p.1), t.bbox[1], t.bbox[3], t.step.1);
         let count = (x1 - x0 + 1.).max(0.) * (y1 - y0 + 1.).max(0.);
-        if !(count <= MAX_TILES && x0.abs().max(x1.abs()).max(y0.abs()).max(y1.abs()) < 1e9) {
+        let most = match self.tiles {
+            0 => MAX_TILES,
+            1 => MAX_INNER_TILES,
+            _ => return false,
+        };
+        if !(count <= most && x0.abs().max(x1.abs()).max(y0.abs()).max(y1.abs()) < 1e9) {
             return false;
         }
         if count == 0. {
@@ -564,6 +574,7 @@ impl<'a> Interp<'a> {
         (self.st.width, self.st.dash) = (1., vec![]);
         (self.st.fill_space, self.st.stroke_space) = (Rc::new(Space::Gray), Rc::new(Space::Gray));
         let clean = self.st.clone();
+        self.tiles += 1;
         for y in y0 as i64..=y1 as i64 {
             for x in x0 as i64..=x1 as i64 {
                 self.st = clean.clone();
@@ -580,6 +591,7 @@ impl<'a> Interp<'a> {
                 self.stack.clear();
             }
         }
+        self.tiles -= 1;
         (self.st, self.stack, self.tm, self.tlm, self.base, self.path) = saved;
         true
     }

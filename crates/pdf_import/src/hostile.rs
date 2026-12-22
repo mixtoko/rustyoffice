@@ -318,6 +318,12 @@ pub fn patterns() -> Vec<u8> {
     )
 }
 
+/// A pattern filled with itself, and nothing else.
+pub fn pattern_in_itself() -> Vec<u8> {
+    let cell = stream("/PatternType 1/PaintType 1/BBox[0 0 40 40]/XStep 40/YStep 40/Resources<</Pattern<</P 5 0 R>>>>", b"/Pattern cs /P scn 0 0 40 40 re f 5 5 m 20 30 l 30 5 l f");
+    page("0 0 612 792", "/Pattern<</P 5 0 R>>", b"/Pattern cs /P scn 0 0 612 792 re f", vec![cell])
+}
+
 /// Scans: fax in its three kinds and JBIG2, with data that means little or a lot of work.
 pub fn scans(images: usize, side: usize) -> Vec<u8> {
     let names: String = (0..images).map(|k| format!("/I{k} {} 0 R", 6 + k)).collect();
@@ -378,6 +384,7 @@ pub fn all() -> Vec<Vec<u8>> {
         many_fonts(30),
         clips(16, 41),
         patterns(),
+        pattern_in_itself(),
         scans(8, 800),
     ]
 }

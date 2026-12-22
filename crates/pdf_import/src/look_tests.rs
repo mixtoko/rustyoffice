@@ -131,6 +131,7 @@ fn hostile_looks_are_bounded() {
         ("fonts", hostile::many_fonts(400), 5.),
         ("clips", hostile::clips(400, 401), 8.),
         ("patterns", hostile::patterns(), 8.),
+        ("a pattern in itself", hostile::pattern_in_itself(), 2.),
         ("scans", hostile::scans(8, 3000), 5.),
     ] {
         let t = std::time::Instant::now();
