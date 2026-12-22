@@ -668,12 +668,16 @@ impl ReadState<'_> {
                             }
                             b"cols" => {
                                 let mut v = vec![];
-                                for c in n.all_items("col") {
-                                    let (Some(a), Some(b)) = (c.num::<u32>("min"), c.num::<u32>("max")) else { continue };
-                                    if a == 0 || b < a || a > MAX_COLS {
+                                let mut all: Vec<_> = n.all_items("col").filter_map(|c| Some((c.num::<u32>("min")?, c.num::<u32>("max")?, c))).filter(|c| c.0 > 0).collect();
+                                all.light_sort_by_key(|c| c.0);
+                                let mut free = 1;
+                                for (a, b, c) in all {
+                                    // Two that share a column are not valid: the first one has it, as when saving.
+                                    let (a, b) = (a.max(free), b.min(MAX_COLS));
+                                    if b < a {
                                         continue;
                                     }
-                                    let b = b.min(MAX_COLS);
+                                    free = b + 1;
                                     let hidden = c.attr("hidden") == Some("1");
                                     let w = c.num::<f32>("width").filter(|w| w.is_finite()).map_or(default_width as f32, |w| (w * 7.).round());
                                     if hidden && w > 0. {
@@ -747,7 +751,7 @@ impl ReadState<'_> {
             let charts = p.names().any(|n| n.starts_with("xl/charts/"));
             // Always in the same order, that of their numbers.
             let mut tables: Vec<_> = self.rels.values().filter(|r| r.kind == "pivotTable").collect();
-            tables.sort_by_key(|r| (r.target.len(), r.target.as_str()));
+            tables.light_sort_by(|a, b| (a.target.len(), &a.target).cmp(&(b.target.len(), &b.target)));
             for r in tables {
                 // If it is not known where it is, the whole sheet is protected.
                 let table = p.xml(&r.target).ok();

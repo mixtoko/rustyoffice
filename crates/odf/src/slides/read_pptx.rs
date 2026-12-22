@@ -500,6 +500,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         }
         let (animaciones, approx) = super::animations::from_pptx(&s.node, &mut Effects { r: self, rels: &s.rels, theme: &c.theme });
         l.animations = animaciones;
+        super::media::set_plays(&mut l.shapes, &super::media::plays(&s.node));
         if approx {
             self.p.warnings.insert("algunas animaciones se cambian por la más parecida".into());
         }
@@ -645,7 +646,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 let v = |k: &str| num::<f64>(r, k).unwrap_or(0.) / 100_000.;
                 f.kind = Kind::Image { middle: m, clip: [v("l"), v("t"), v("r"), v("b")] };
                 if let Some((ids, video)) = nv.child("nvPr").and_then(super::media::pptx_ids) {
-                    f.clip = ids.iter().find_map(|i| self.middle(&part.rels, i)).map(|middle| super::media::Clip { middle, video });
+                    f.clip = ids.iter().find_map(|i| self.middle(&part.rels, i)).map(|middle| super::media::Clip { middle, video, play: Default::default() });
                     if f.clip.is_none() {
                         self.p.warnings.insert("los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija".into());
                     }

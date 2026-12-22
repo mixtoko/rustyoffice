@@ -1014,3 +1014,11 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	sie enthält Gruppen, die nicht verständlich sind
 no se ha podido leer el diccionario personal	das persönliche Wörterbuch konnte nicht gelesen werden
 el diccionario personal está lleno	das persönliche Wörterbuch ist voll
+elige un vídeo o un sonido	wählen Sie ein Video oder einen Ton aus
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	zeigt ihre Werte als Differenzen, laufende Summen oder Prozentsätze eines anderen Elements
+se ordena por los valores de una sola columna	ist nach den Werten einer einzelnen Spalte sortiert
+se ordena por un valor que no tiene	ist nach einem Wert sortiert, den sie nicht hat
+tiene un valor de un campo que no existe	hat einen Wert aus einem Feld, das es nicht gibt
+usa una función que no se conoce aquí	verwendet eine hier unbekannte Funktion
+Una tabla dinámica admite 256 valores como mucho	Eine Pivot-Tabelle nimmt höchstens 256 Werte auf
+tiene más de 256 valores	hat mehr als 256 Werte

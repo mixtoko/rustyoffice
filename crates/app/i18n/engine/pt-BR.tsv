@@ -498,3 +498,10 @@ Un campo agrupado por fechas tiene números que no son fechas	Um campo agrupado 
 Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Um campo agrupado tem textos ou erros entre suas datas ou números: corrija-os ou desagrupe-o
 tiene unos grupos que no se entienden	tem grupos que não podem ser entendidos
 el diccionario personal está lleno	o dicionário pessoal está cheio
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	mostra os valores como diferenças, acumulados ou porcentagens de outro item
+se ordena por los valores de una sola columna	é classificada pelos valores de uma única coluna
+se ordena por un valor que no tiene	é classificada por um valor que não tem
+tiene un valor de un campo que no existe	tem um valor de um campo que não existe
+usa una función que no se conoce aquí	usa uma função que não é conhecida aqui
+Una tabla dinámica admite 256 valores como mucho	Uma tabela dinâmica aceita no máximo 256 valores
+tiene más de 256 valores	tem mais de 256 valores

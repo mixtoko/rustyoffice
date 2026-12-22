@@ -59,7 +59,7 @@ impl Anim {
         self.steps.len() - self.trig.len()
     }
     fn animated(&self, p: Part) -> bool {
-        self.steps.iter().flatten().any(|a| (a.id, a.para) == p)
+        p.1.is_none() && self.hidden.contains(&p.0) || self.steps.iter().flatten().any(|a| (a.id, a.para) == p && !matches!(a.effect, animation::Effect::Media(_)))
     }
     /// What a part goes with: the shape of a paragraph, the group of a shape.
     fn holder(&self, p: Part) -> Option<Part> {
@@ -71,7 +71,7 @@ impl Anim {
         let rest = State::at(b, self.page.width, self.page.height);
         let mut l = Look { state: rest, rest, tints: vec![] };
         l.state.visible = animation::visible_part(&self.steps, part.0, part.1, 0);
-        for a in self.steps.iter().take(click).flatten().filter(|a| (a.id, a.para) == part) {
+        for a in self.steps.iter().take(click).flatten().filter(|a| (a.id, a.para) == part && !matches!(a.effect, animation::Effect::Media(_))) {
             let Some(t) = self.timelines.get(&a.node).filter(|t| !t.endless()) else {
                 if !a.effect.emphasis() {
                     l.state.visible = !a.output;
@@ -84,6 +84,7 @@ impl Anim {
             }
             l.state.mask = None;
         }
+        l.state.visible &= part.1.is_some() || !self.hidden.contains(&part.0);
         // The paragraphs of a shape go where it goes, and the shapes of a group too.
         if let Some(q) = self.holder(part) {
             let s = self.look(q, click);
