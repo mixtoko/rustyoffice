@@ -2116,8 +2116,6 @@ Zona de separación (cm)	Hitz-zatiketaren eremua (cm)
 Opciones de separación silábica…	Hitz-zatiketaren aukerak…
 Actualizar fórmulas	Eguneratu formulak
 Ancho (cm; vacío: automático)	Zabalera (cm; hutsik: automatikoa)
-Autoformato de tabla	Taularen formatu automatikoa
-Autoformato de tabla…	Taularen formatu automatikoa…
 Dividir tabla	Zatitu taula
 Formato del número	Zenbakiaren formatua
 Fórmula…	Formula…
@@ -3905,6 +3903,29 @@ El formulario de «{}» se está guardando	«{}»(r)en formularioa gordetzen ari
 Si se cierra ahora, se pierde lo que has rellenado.	Orain ixten bada, betetakoa galduko da.
 Se cerrará cuando acabe de guardarse el formulario	Formularioa gordetzean itxiko da
 El formulario no se ha guardado	Formularioa ez da gorde
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	beste liburu batzuk irakurtzen ditu: gordetako balioak ikusten dira (Editatu > Beste liburuekiko estekak)
+1 libro actualizado	Liburu 1 eguneratu da
+{} libros actualizados	{} liburu eguneratu dira
+Actualizar todos	Eguneratu denak
+Cambiar el origen…	Aldatu iturburua…
+El archivo es demasiado grande	Fitxategia handiegia da
+El vínculo ha cambiado mientras se leía	Esteka aldatu egin da irakurtzen ari zen bitartean
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Sareko beste ordenagailu batean dago: ez da irakurtzen. Balioak gordetzen dira.
+Leyendo los otros libros…	Beste liburuak irakurtzen…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	Beste liburuak eguneratzean bakarrik irakurtzen dira. Egin ezazu dokumentu honetaz fidatzen bazara.
+Ninguna fórmula lee otro libro.	Ez dago beste liburu bat irakurtzen duen formularik.
+No es una hoja de cálculo	Ez da kalkulu-orri bat
+No se ha podido leer «{}»: {}	Ezin izan da «{}» irakurri: {}
+Romper el vínculo	Hautsi esteka
+Tiene contraseña: ábrelo antes en otra pestaña	Pasahitza du: ireki lehenago beste fitxa batean
+Vínculos con otros libros	Beste liburuekiko estekak
+Vínculos con otros libros…	Beste liburuekiko estekak…
+Ya se están leyendo otros libros	Beste liburuak irakurtzen ari dira jada
+sin leer	irakurri gabe
+valores guardados	gordetako balioak
+{} fórmulas	{} formula
+«{}» ya no tiene la hoja «{}»	«{}» liburuak ez du jada «{}» orria
+Tamaño de la imagen (mm)	Irudiaren tamaina (mm)
 Campos de usuario y propiedades…	Erabiltzaile-eremuak eta propietateak…
 Texto según una condición…	Baldintapeko testua…
 Campos de usuario y propiedades	Erabiltzaile-eremuak eta propietateak
@@ -3991,6 +4012,7 @@ Todo el gráfico	Diagrama osoa
 Título del eje horizontal	Ardatz horizontalaren titulua
 Título del eje secundario	Bigarren mailako ardatzaren titulua
 Título del eje vertical	Ardatz bertikalaren titulua
+1 fórmula	formula 1
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Aurkezpenak bideo edo soinu gehiegi abiarazten ditu bere kabuz: egin klik falta direnetan
 Al arrastrar una celda con uno de ellos se escriben los siguientes.	Horietako bat duen gelaxka arrastatzean, hurrengoak idazten dira.
 Ancho fijo	Zabalera finkoa
@@ -4026,3 +4048,33 @@ Ese archivo está abierto: elige otro para el PDF censurado	Fitxategi hori ireki
 En el archivo se ve y se puede copiar.	Fitxategian ikusi eta kopia daiteke.
 Enviar igualmente	Bidali hala ere
 Hay zonas marcadas para censurar	Zentsuratzeko markatutako eremuak daude
+Cambiar…	Aldatu…
+Asignar	Esleitu
+Cambiar los atajos de teclado	Aldatu laster-teklak
+Cambiar los atajos de teclado…	Aldatu laster-teklak…
+Como de fábrica	Berrezarri
+Todos como de fábrica	Berrezarri guztiak
+Esa tecla no puede ser un atajo	Tekla hori ezin da laster-tekla izan
+Ese atajo no se puede quitar	Laster-tekla hori ezin da kendu
+No caben más atajos propios	Ez da zure laster-tekla gehiago sartzen
+Pulsa la combinación, o Esc para dejarlo	Sakatu konbinazioa, edo Esc uzteko
+Pulsar otro atajo	Sakatu beste laster-tekla bat
+{}: ahora es de «{}», que se quedará sin él	{}: orain «{}» aginduarena da, eta hark galduko du
+{}: está libre	{}: libre dago
+Alt y una letra abre los menús: añade Ctrl	Alt eta letra batek menuak irekitzen ditu: gehitu Ctrl
+Con esa tecla hacen falta Ctrl y Alt	Tekla horrekin Ctrl eta Alt behar dira
+Hace falta Ctrl o una tecla de función	Ctrl edo funtzio-tekla bat behar da
+Bandas	Bandak
+Cuadrícula clara	Sareta argia
+Cuadrícula y encabezado	Sareta eta goiburua
+Estilo de tabla	Taula-estiloa
+en el documento	dokumentuan
+tecla::Izquierda	Ezkerra
+tecla::Derecha	Eskuina
+tecla::Inicio	Hasiera
+tecla::Fin	Amaiera
+tecla::Retroceso	Atzera-tekla
+tecla::Espacio	Zuriunea
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastatu orrian marrazteko. Klik batek ohiko tamainan jartzen du; Sartu teklak, idazten duzun tamainan; Esc teklak bertan behera uzten du.
+Aquí no se puede dibujar: empieza dentro de la página	Hemen ezin da marraztu: hasi orriaren barruan
+Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Diagrama baterako, aukeratu errenkada berak dituzten zutabeak, edo zutabe berak dituzten errenkadak

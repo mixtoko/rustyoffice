@@ -1015,6 +1015,20 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	té uns grups que no s’entenen
 no se ha podido leer el diccionario personal	no s'ha pogut llegir el diccionari personal
 el diccionario personal está lleno	el diccionari personal és ple
+Ese libro no está en la lista	Aquest llibre no és a la llista
+Ese nombre de hoja no puede ser	Aquest nom de full no pot ser
+no se pudo leer entero	no s’ha pogut llegir sencer
+son demasiadas celdas	són massa cel·les
+Ese enlace ya no existe	Aquest enllaç ja no existeix
+Hay fórmulas de ese libro sin valor: actualízalas antes	Hi ha fórmules d’aquest llibre sense valor: actualitza-les abans
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Hi ha noms definits que llegeixen aquest llibre: canvia’ls o treu-los abans
+Ese no es el nombre de un libro	Aquest no és el nom d’un llibre
+Solo se leen libros de este equipo, no de la red	Només es llegeixen llibres d’aquest equip, no de la xarxa
+Escribe el enlace en una celda	Escriu l’enllaç en una cel·la
+Este libro ya lee demasiados libros	Aquest llibre ja llegeix massa llibres
+No existe ese libro	Aquest llibre no existeix
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Aquest full té un dibuix de capçalera que RustyOffice no sap canviar
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	Un ODS només desa una imatge a cada capçalera o peu de pàgina.
 escribe el texto que tiene que salir	escriu el text que ha de sortir
 no hay nada con ese nombre	no hi ha res amb aquest nom
 no se pueden leer las propiedades	no es poden llegir les propietats
@@ -1031,3 +1045,4 @@ Una tabla dinámica admite 256 valores como mucho	Una taula dinàmica admet 256 
 tiene más de 256 valores	té més de 256 valors
 ahí no se puede marcar	aquí no es pot marcar
 hay una marca de censura cuyo sitio no se sabe	hi ha una marca de censura que no se sap on és
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Alguna imatge de les capçaleres no s’ha desat: entre totes ocupen massa.

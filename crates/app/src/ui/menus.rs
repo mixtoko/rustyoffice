@@ -570,6 +570,23 @@ impl App {
         self.open_without_button(now)
     }
 }
+/// Every order of the menus of an app that has a name there, with the menu it is in.
+pub(super) fn named_orders(k: Kind) -> Vec<(&'static str, &'static str, Action)> {
+    fn walk(menu: &'static str, v: &'static [Row], o: &mut Vec<(&'static str, &'static str, Action)>) {
+        for r in v {
+            match *r {
+                Do(s, a) | Own(s, a) | Always(s, _, a) if !s.is_empty() => o.push((s, menu, a)),
+                Sub(s, v, _) => walk(s, v, o),
+                _ => {}
+            }
+        }
+    }
+    let mut o = vec![];
+    for t in table::bar(k) {
+        walk(t.0.0, t.1, &mut o);
+    }
+    o
+}
 /// The menus of an app for the bar of the Mac, which does not change with the document: titles,
 /// and the names and orders in them. `None` is a line.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]

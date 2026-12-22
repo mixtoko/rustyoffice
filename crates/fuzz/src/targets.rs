@@ -296,6 +296,20 @@ impl Target {
                 "Table1[[#Totals],[Luz]]",
                 "Table1[#All]",
                 "Table1[[[[[",
+                "[1]Hoja1!A1",
+                "'[2]Hoja 1'!A1:C9",
+                "[1]Hoja1:H!A1",
+                "[99999]H!A1",
+                "[1]!nombre",
+                "of:=['file:///d/o.xlsx'#$Hoja1.A1:.C3]",
+                "of:=[''#$H.A1]",
+                "'file:///d/o.xlsx'#$Hoja1",
+                "file:///d/o.xlsx",
+                "../../o.ods",
+                "http://x.com/o.ods",
+                "\\\\srv\\o.xlsx",
+                "externalLinkPath",
+                "refreshError",
                 "Table1['[']'#'@]",
                 "TableStyleMedium2",
                 "table:display-filter-buttons",
@@ -1014,6 +1028,23 @@ fn sheets(b: &[u8]) -> bool {
         if let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) {
             let _ = e.bytes(&l);
             slicers(&mut e, l.clone());
+        }
+    }
+    // The links to other workbooks: as if they led to this one, somewhere else, and broken.
+    if !l.books.is_empty() {
+        if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+            let mut l = l.clone();
+            let _ = (l.far_uses(), l.far_waiting());
+            for k in 0..l.books.list.len().min(MAX_EACH) {
+                let _ = l.books.path_text(k);
+                if let Ok(t) = l.asked_of(k).take(&l) {
+                    let _ = e.update_books(&mut l, vec![(k, (k == 1).then(|| "/x/y.xlsx".into()), t)]);
+                }
+            }
+            e.place_books(&mut l, std::path::Path::new("/a/b"));
+            let _ = e.bytes(&l);
+            let _ = e.break_book(&mut l, 0);
+            let _ = e.bytes(&l);
         }
     }
     if l.sheets.iter().any(|h| !h.pivots().is_empty()) {

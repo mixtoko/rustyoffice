@@ -2116,8 +2116,6 @@ Zona de separación (cm)	Strefa dzielenia wyrazów (cm)
 Opciones de separación silábica…	Opcje dzielenia wyrazów…
 Actualizar fórmulas	Aktualizuj formuły
 Ancho (cm; vacío: automático)	Szerokość (cm; puste: automatycznie)
-Autoformato de tabla	Autoformatowanie tabeli
-Autoformato de tabla…	Autoformatowanie tabeli…
 Dividir tabla	Podziel tabelę
 Formato del número	Format liczb
 Fórmula…	Formuła…
@@ -3905,6 +3903,29 @@ El formulario de «{}» se está guardando	Formularz „{}” jest zapisywany
 Si se cierra ahora, se pierde lo que has rellenado.	Jeśli zamkniesz teraz, wpisane dane zostaną utracone.
 Se cerrará cuando acabe de guardarse el formulario	Zamknie się po zapisaniu formularza
 El formulario no se ha guardado	Formularz nie został zapisany
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	czyta inne skoroszyty: widać zapisane wartości (Edycja > Łącza do innych skoroszytów)
+1 libro actualizado	Zaktualizowano 1 skoroszyt
+{} libros actualizados	Zaktualizowane skoroszyty: {}
+Actualizar todos	Aktualizuj wszystkie
+Cambiar el origen…	Zmień źródło…
+El archivo es demasiado grande	Plik jest za duży
+El vínculo ha cambiado mientras se leía	Łącze zmieniło się podczas odczytu
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Jest na innym komputerze w sieci: nie jest czytany. Jego wartości zostają.
+Leyendo los otros libros…	Czytanie innych skoroszytów…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	Inne skoroszyty są czytane tylko przy aktualizacji. Zrób to, jeśli ufasz temu dokumentowi.
+Ninguna fórmula lee otro libro.	Żadna formuła nie czyta innego skoroszytu.
+No es una hoja de cálculo	To nie jest arkusz kalkulacyjny
+No se ha podido leer «{}»: {}	Nie udało się odczytać „{}”: {}
+Romper el vínculo	Przerwij łącze
+Tiene contraseña: ábrelo antes en otra pestaña	Ma hasło: najpierw otwórz go w innej karcie
+Vínculos con otros libros	Łącza do innych skoroszytów
+Vínculos con otros libros…	Łącza do innych skoroszytów…
+Ya se están leyendo otros libros	Inne skoroszyty są już czytane
+sin leer	nieprzeczytany
+valores guardados	zapisane wartości
+{} fórmulas	formuły: {}
+«{}» ya no tiene la hoja «{}»	„{}” nie ma już arkusza „{}”
+Tamaño de la imagen (mm)	Rozmiar obrazu (mm)
 Campos de usuario y propiedades…	Pola użytkownika i właściwości…
 Texto según una condición…	Tekst warunkowy…
 Campos de usuario y propiedades	Pola użytkownika i właściwości
@@ -3991,6 +4012,7 @@ Todo el gráfico	Cały wykres
 Título del eje horizontal	Tytuł osi poziomej
 Título del eje secundario	Tytuł osi pomocniczej
 Título del eje vertical	Tytuł osi pionowej
+1 fórmula	1 formuła
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Prezentacja sama uruchamia zbyt wiele filmów lub dźwięków: kliknij te, których brakuje
 Al arrastrar una celda con uno de ellos se escriben los siguientes.	Przeciągnięcie komórki z jednym z nich wpisuje następne.
 Ancho fijo	Stała szerokość
@@ -4026,3 +4048,33 @@ Ese archivo está abierto: elige otro para el PDF censurado	Ten plik jest otwart
 En el archivo se ve y se puede copiar.	W pliku to widać i można skopiować.
 Enviar igualmente	Wyślij mimo to
 Hay zonas marcadas para censurar	Są obszary zaznaczone do ocenzurowania
+Cambiar…	Zmień…
+Asignar	Przypisz
+Cambiar los atajos de teclado	Zmień skróty klawiaturowe
+Cambiar los atajos de teclado…	Zmień skróty klawiaturowe…
+Como de fábrica	Przywróć domyślny
+Todos como de fábrica	Przywróć wszystkie domyślne
+Esa tecla no puede ser un atajo	Ten klawisz nie może być skrótem
+Ese atajo no se puede quitar	Tego skrótu nie można usunąć
+No caben más atajos propios	Nie ma miejsca na więcej własnych skrótów
+Pulsa la combinación, o Esc para dejarlo	Naciśnij kombinację albo Esc, aby anulować
+Pulsar otro atajo	Naciśnij inny skrót
+{}: ahora es de «{}», que se quedará sin él	{}: teraz należy do „{}”, które go straci
+{}: está libre	{}: wolny
+Alt y una letra abre los menús: añade Ctrl	Alt i litera otwiera menu: dodaj Ctrl
+Con esa tecla hacen falta Ctrl y Alt	Ten klawisz wymaga Ctrl i Alt
+Hace falta Ctrl o una tecla de función	Potrzebny jest Ctrl albo klawisz funkcyjny
+Bandas	Pasy
+Cuadrícula clara	Jasna siatka
+Cuadrícula y encabezado	Siatka i nagłówek
+Estilo de tabla	Styl tabeli
+en el documento	w dokumencie
+tecla::Izquierda	Lewo
+tecla::Derecha	Prawo
+tecla::Inicio	Home
+tecla::Fin	End
+tecla::Retroceso	Backspace
+tecla::Espacio	Spacja
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Przeciągnij po stronie, aby narysować. Kliknięcie wstawia kształt w zwykłym rozmiarze; Enter pozwala wpisać rozmiar; Esc anuluje.
+Aquí no se puede dibujar: empieza dentro de la página	Tutaj nie można rysować: zacznij wewnątrz strony
+Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Do wykresu wybierz kolumny z tymi samymi wierszami albo wiersze z tymi samymi kolumnami

@@ -214,7 +214,10 @@ impl Cache {
 
 impl<'a> Ctx<'a> {
     pub(super) fn index_of(&self, h: &Sheet) -> usize {
-        self.workbook.sheets.iter().position(|x| std::ptr::eq(&**x, h)).unwrap_or(usize::MAX)
+        self.workbook.sheets.iter().position(|x| std::ptr::eq(&**x, h)).unwrap_or_else(|| {
+            // One of another workbook: it does not move while the formulas are computed.
+            std::ptr::from_ref(h) as usize | 1 << (usize::BITS - 1)
+        })
     }
     /// The list of a range, kept for the following formulas.
     pub(super) fn cached_list(&self, h: &Sheet, r: Range) -> Result<Arc<List>, u8> {
@@ -554,7 +557,8 @@ mod tests {
                 }
             }
             assert_eq!(!cache.texts.borrow().is_empty(), ordered);
-            cache.invalidate((usize::MAX, 5, 0));
+            let i = Ctx::new(&l, &h, (9, 9), (9, 9)).index_of(&h);
+            cache.invalidate((i, 5, 0));
             assert!(cache.texts.borrow().is_empty());
         }
     }

@@ -148,6 +148,14 @@ impl App {
         let v = self.sheet_view()?;
         ::spreadsheet::edit::Editor::pivot_at(&v.workbook, sheet, f, c).map(|k| (sheet, k))
     }
+    /// The pivot table all of what is selected is in.
+    pub(super) fn on_pivot(&mut self) -> Option<usize> {
+        let (sheet, k) = self.pivot_here()?;
+        let v = self.ranges();
+        let l = &self.sheet_view()?.workbook;
+        let at = |f, c| ::spreadsheet::edit::Editor::pivot_at(l, sheet, f, c) == Some(k);
+        v.iter().all(|r| at(r.f0, r.c0) && at(r.f1, r.c1)).then_some(k)
+    }
     pub(super) fn open_pivot(&mut self) {
         let Some((sheet, r, (f, c))) = self.sheet_and_selection() else { return };
         let changes = self.pivot_here();

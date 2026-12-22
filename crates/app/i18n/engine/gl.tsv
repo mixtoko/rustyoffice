@@ -995,6 +995,20 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	ten uns grupos que non se entenden
 no se ha podido leer el diccionario personal	non se puido ler o dicionario persoal
 el diccionario personal está lleno	o dicionario persoal está cheo
+Ese libro no está en la lista	Ese libro non está na lista
+Ese nombre de hoja no puede ser	Ese nome de folla non pode ser
+no se pudo leer entero	non se puido ler enteiro
+son demasiadas celdas	son demasiadas celas
+Ese enlace ya no existe	Esa ligazón xa non existe
+Hay fórmulas de ese libro sin valor: actualízalas antes	Hai fórmulas dese libro sen valor: actualízaas antes
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Hai nomes definidos que len ese libro: cámbiaos ou quítaos antes
+Ese no es el nombre de un libro	Ese non é o nome dun libro
+Solo se leen libros de este equipo, no de la red	Só se len libros deste equipo, non da rede
+Escribe el enlace en una celda	Escribe a ligazón nunha cela
+Este libro ya lee demasiados libros	Este libro xa le demasiados libros
+No existe ese libro	Non existe ese libro
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Esta folla ten un debuxo de cabeceira que RustyOffice non sabe cambiar
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	Un ODS só garda unha imaxe en cada cabeceira ou pé de páxina.
 escribe el texto que tiene que salir	escribe o texto que ten que saír
 no hay nada con ese nombre	non hai nada con ese nome
 no se pueden leer las propiedades	non se poden ler as propiedades
@@ -1011,3 +1025,4 @@ Una tabla dinámica admite 256 valores como mucho	Unha táboa dinámica admite 2
 tiene más de 256 valores	ten máis de 256 valores
 ahí no se puede marcar	aí non se pode marcar
 hay una marca de censura cuyo sitio no se sabe	hai unha marca de censura da que non se sabe o sitio
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Algunha imaxe das cabeceiras non se gardou: entre todas ocupan demasiado.

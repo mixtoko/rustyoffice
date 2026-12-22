@@ -2166,8 +2166,6 @@ Zona de separación (cm)	Hyphenation zone (cm)
 Opciones de separación silábica…	Hyphenation Options…
 Actualizar fórmulas	Update Formulas
 Ancho (cm; vacío: automático)	Width (cm; empty: automatic)
-Autoformato de tabla	Table AutoFormat
-Autoformato de tabla…	Table AutoFormat…
 Dividir tabla	Split Table
 Formato del número	Number format
 Fórmula…	Formula…
@@ -3969,6 +3967,29 @@ El formulario de «{}» se está guardando	The form of “{}” is being saved
 Si se cierra ahora, se pierde lo que has rellenado.	If you close it now, what you filled in is lost.
 Se cerrará cuando acabe de guardarse el formulario	It will close when the form has been saved
 El formulario no se ha guardado	The form has not been saved
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	it reads other workbooks: the stored values are shown (Edit > Links to Other Workbooks)
+1 libro actualizado	1 workbook updated
+{} libros actualizados	{} workbooks updated
+Actualizar todos	Update All
+Cambiar el origen…	Change Source…
+El archivo es demasiado grande	The file is too large
+El vínculo ha cambiado mientras se leía	The link changed while it was being read
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	It is on another computer of the network: it is not read. Its values are kept.
+Leyendo los otros libros…	Reading the other workbooks…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	The other workbooks are only read when you update. Do it if you trust this document.
+Ninguna fórmula lee otro libro.	No formula reads another workbook.
+No es una hoja de cálculo	It is not a spreadsheet
+No se ha podido leer «{}»: {}	“{}” could not be read: {}
+Romper el vínculo	Break Link
+Tiene contraseña: ábrelo antes en otra pestaña	It has a password: open it first in another tab
+Vínculos con otros libros	Links to Other Workbooks
+Vínculos con otros libros…	Links to Other Workbooks…
+Ya se están leyendo otros libros	Other workbooks are already being read
+sin leer	not read
+valores guardados	stored values
+{} fórmulas	{} formulas
+«{}» ya no tiene la hoja «{}»	“{}” no longer has the sheet “{}”
+Tamaño de la imagen (mm)	Picture size (mm)
 Campos de usuario y propiedades…	User fields and properties…
 Texto según una condición…	Conditional text…
 Campos de usuario y propiedades	User fields and properties
@@ -4055,6 +4076,7 @@ Todo el gráfico	Whole chart
 Título del eje horizontal	Horizontal axis title
 Título del eje secundario	Secondary axis title
 Título del eje vertical	Vertical axis title
+1 fórmula	1 formula
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	The presentation starts too many videos or sounds by itself: click on the ones left out
 Al arrastrar una celda con uno de ellos se escriben los siguientes.	Dragging a cell with one of them writes the ones that follow.
 Ancho fijo	Fixed width
@@ -4090,3 +4112,33 @@ Ese archivo está abierto: elige otro para el PDF censurado	That file is open: c
 En el archivo se ve y se puede copiar.	In the file it can be seen and copied.
 Enviar igualmente	Send Anyway
 Hay zonas marcadas para censurar	There are areas marked for redaction
+Cambiar…	Change…
+Asignar	Assign
+Cambiar los atajos de teclado	Change Keyboard Shortcuts
+Cambiar los atajos de teclado…	Change Keyboard Shortcuts…
+Como de fábrica	Reset
+Todos como de fábrica	Reset All
+Esa tecla no puede ser un atajo	That key cannot be a shortcut
+Ese atajo no se puede quitar	That shortcut cannot be removed
+No caben más atajos propios	There is no room for more shortcuts of your own
+Pulsa la combinación, o Esc para dejarlo	Press the combination, or Esc to cancel
+Pulsar otro atajo	Press Another Shortcut
+{}: ahora es de «{}», que se quedará sin él	{}: now used by “{}”, which will lose it
+{}: está libre	{}: free
+Alt y una letra abre los menús: añade Ctrl	Alt and a letter opens the menus: add Ctrl
+Con esa tecla hacen falta Ctrl y Alt	That key needs Ctrl and Alt
+Hace falta Ctrl o una tecla de función	It needs Ctrl or a function key
+Bandas	Bands
+Cuadrícula clara	Light Grid
+Cuadrícula y encabezado	Grid and Header
+Estilo de tabla	Table Style
+en el documento	in the document
+tecla::Izquierda	Left
+tecla::Derecha	Right
+tecla::Inicio	Home
+tecla::Fin	End
+tecla::Retroceso	Backspace
+tecla::Espacio	Space
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Drag on the page to draw it. A click puts it at its usual size; Enter lets you type the size; Esc cancels.
+Aquí no se puede dibujar: empieza dentro de la página	You cannot draw here: start inside the page
+Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	For a chart, choose columns with the same rows, or rows with the same columns

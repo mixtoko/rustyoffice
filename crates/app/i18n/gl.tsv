@@ -2116,8 +2116,6 @@ Zona de separación (cm)	Zona de guionización (cm)
 Opciones de separación silábica…	Opcións de guionización…
 Actualizar fórmulas	Actualizar fórmulas
 Ancho (cm; vacío: automático)	Largura (cm; baleiro: automática)
-Autoformato de tabla	Formato automático de táboa
-Autoformato de tabla…	Formato automático de táboa…
 Dividir tabla	Dividir táboa
 Formato del número	Formato numérico
 Fórmula…	Fórmula…
@@ -3905,6 +3903,29 @@ El formulario de «{}» se está guardando	O formulario de «{}» estase gardand
 Si se cierra ahora, se pierde lo que has rellenado.	Se se pecha agora, pérdese o que encheu.
 Se cerrará cuando acabe de guardarse el formulario	Pecharase cando remate de gardarse o formulario
 El formulario no se ha guardado	O formulario non se gardou
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	le outros libros: vense os valores gardados (Editar > Ligazóns con outros libros)
+1 libro actualizado	1 libro actualizado
+{} libros actualizados	{} libros actualizados
+Actualizar todos	Actualizar todos
+Cambiar el origen…	Cambiar a orixe…
+El archivo es demasiado grande	O ficheiro é grande de máis
+El vínculo ha cambiado mientras se leía	A ligazón cambiou mentres se lía
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Está noutro equipo da rede: non se le. Consérvanse os seus valores.
+Leyendo los otros libros…	Lendo os outros libros…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	Os outros libros só se len ao actualizar. Faino se te fías deste documento.
+Ninguna fórmula lee otro libro.	Ningunha fórmula le outro libro.
+No es una hoja de cálculo	Non é unha folla de cálculo
+No se ha podido leer «{}»: {}	Non se puido ler «{}»: {}
+Romper el vínculo	Romper a ligazón
+Tiene contraseña: ábrelo antes en otra pestaña	Ten contrasinal: ábreo antes noutra lapela
+Vínculos con otros libros	Ligazóns con outros libros
+Vínculos con otros libros…	Ligazóns con outros libros…
+Ya se están leyendo otros libros	Xa se están lendo outros libros
+sin leer	sen ler
+valores guardados	valores gardados
+{} fórmulas	{} fórmulas
+«{}» ya no tiene la hoja «{}»	«{}» xa non ten a folla «{}»
+Tamaño de la imagen (mm)	Tamaño da imaxe (mm)
 Campos de usuario y propiedades…	Campos de usuario e propiedades…
 Texto según una condición…	Texto segundo unha condición…
 Campos de usuario y propiedades	Campos de usuario e propiedades
@@ -3991,6 +4012,7 @@ Todo el gráfico	Toda a gráfica
 Título del eje horizontal	Título do eixe horizontal
 Título del eje secundario	Título do eixe secundario
 Título del eje vertical	Título do eixe vertical
+1 fórmula	1 fórmula
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A presentación pon en marcha demasiados vídeos ou sons pola súa conta: preme nos que falten
 Al arrastrar una celda con uno de ellos se escriben los siguientes.	Ao arrastrar unha cela cun deles escríbense os seguintes.
 Ancho fijo	Largura fixa
@@ -4026,3 +4048,33 @@ Ese archivo está abierto: elige otro para el PDF censurado	Ese ficheiro está a
 En el archivo se ve y se puede copiar.	No ficheiro vese e pódese copiar.
 Enviar igualmente	Enviar igualmente
 Hay zonas marcadas para censurar	Hai zonas marcadas para censurar
+Cambiar…	Cambiar…
+Asignar	Asignar
+Cambiar los atajos de teclado	Cambiar os atallos de teclado
+Cambiar los atajos de teclado…	Cambiar os atallos de teclado…
+Como de fábrica	Restablecer
+Todos como de fábrica	Restablecer todos
+Esa tecla no puede ser un atajo	Esa tecla non pode ser un atallo
+Ese atajo no se puede quitar	Ese atallo non se pode quitar
+No caben más atajos propios	Non caben máis atallos propios
+Pulsa la combinación, o Esc para dejarlo	Preme a combinación, ou Esc para deixalo
+Pulsar otro atajo	Premer outro atallo
+{}: ahora es de «{}», que se quedará sin él	{}: agora é de «{}», que quedará sen el
+{}: está libre	{}: está libre
+Alt y una letra abre los menús: añade Ctrl	Alt e unha letra abre os menús: engade Ctrl
+Con esa tecla hacen falta Ctrl y Alt	Con esa tecla fan falta Ctrl e Alt
+Hace falta Ctrl o una tecla de función	Fai falta Ctrl ou unha tecla de función
+Bandas	Bandas
+Cuadrícula clara	Grella clara
+Cuadrícula y encabezado	Grella e cabeceira
+Estilo de tabla	Estilo de táboa
+en el documento	no documento
+tecla::Izquierda	Esquerda
+tecla::Derecha	Dereita
+tecla::Inicio	Inicio
+tecla::Fin	Fin
+tecla::Retroceso	Retroceso
+tecla::Espacio	Espazo
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Arrastra na páxina para debuxala. Un clic pona co tamaño normal; Intro, co que escribas; Esc déixao.
+Aquí no se puede dibujar: empieza dentro de la página	Aquí non se pode debuxar: comeza dentro da páxina
+Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Para unha gráfica, escolla columnas coas mesmas filas, ou filas coas mesmas columnas

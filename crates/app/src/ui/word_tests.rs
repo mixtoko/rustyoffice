@@ -150,8 +150,14 @@ fn edit_an_open_one_and_save_it() {
     let mut b = Bench::new();
     b.app.open(p.clone());
     b.wait();
-    // Without a cursor, keys do not type anything.
+    // Without a cursor, space and the arrows only move the page; letters are typed where the text begins.
+    b.typed(" ");
+    b.key(Key::Down, false);
+    assert!(!b.app.tabs[0].is_modified() && !b.vw().with_cursor());
+    b.key(Key::End, true);
     b.typed("no");
+    assert!(b.app.tabs[0].is_modified());
+    b.key(Key::Char('z'), true);
     assert!(!b.app.tabs[0].is_modified());
     let c = b.app.content;
     b.click(c[0] + c[2] / 2., c[1] + 200.);

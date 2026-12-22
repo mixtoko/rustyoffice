@@ -26,7 +26,6 @@ pub mod template;
 mod table;
 mod text;
 mod names;
-mod pattern;
 mod notes;
 mod notes_page;
 pub use notes_page::NotesPage;
@@ -610,6 +609,22 @@ impl Slide<'_, '_> {
             _ => return None,
         })
     }
+    /// The copies that cover `area` of a picture to repeat, or of a pattern that is drawn as one.
+    fn tiled(&mut self, layers: &[&Node], fill: Option<&Paint>, area: [f32; 4]) -> Option<Vec<Paint>> {
+        if let Some(v) = fill.and_then(|f| tiles(layers.iter().find_map(|p| p.path(&["blipFill", "tile"]))?, f, area)) {
+            return Some(v);
+        }
+        let f = layers.iter().find_map(|p| p.children.iter().find(|c| matches!(&*c.name, "noFill" | "solidFill" | "gradFill" | "blipFill" | "pattFill" | "grpFill"))).filter(|f| f.is("pattFill"))?;
+        let of = |k: &str| f.child(k).and_then(|c| self.theme.color_dml(c));
+        let (prst, front, behind) = (f.attr("prst")?, of("fgClr").unwrap_or(0), of("bgClr"));
+        let left = &mut self.m.patterns;
+        let made = self.m.images.entry(format!("{prst} {front:06x} {behind:?}")).or_insert_with(|| {
+            *left = left.checked_sub(1)?;
+            render::pattern::picture(prst, front, behind)
+        }).clone()?;
+        let fill = Paint::Image { data: made, clip: [0.; 4], m: [1., 0., 0., 1., 0., 0.], alpha: 1., look: Default::default() };
+        tiles(&Node::read(render::pattern::TILE.as_bytes()).ok()?, &fill, area)
+    }
     pub(crate) fn stroke(&self, layers: &[&Node], style: Option<(usize, Option<Color>)>) -> Option<Stroke> {
         let base = style.filter(|e| e.0 > 0).and_then(|(i, c)| Some((self.format("lnStyleLst", i - 1)?, c)));
         let paints = |n: &Node, ph| -> Option<Option<(Color, f64)>> {
@@ -835,19 +850,7 @@ impl Slide<'_, '_> {
                 keep_ratio: s.children.first().is_some_and(|n| n.children.iter().flat_map(|c| &c.children).any(|l| is_true(l.attr("noChangeAspect")))),
             };
         }
-        let tiled = fill.as_ref().and_then(|f| tiles(sp.iter().find_map(|p| p.path(&["blipFill", "tile"]))?, f, [g.x, g.y, g.w, g.h]));
-        let tiled = tiled.or_else(|| {
-            let f = sp.iter().find_map(|p| p.children.iter().find(|c| matches!(&*c.name, "noFill" | "solidFill" | "gradFill" | "blipFill" | "pattFill" | "grpFill"))).filter(|f| f.is("pattFill"))?;
-            let of = |k: &str| f.child(k).and_then(|c| self.theme.color_dml(c));
-            let (prst, front, behind) = (f.attr("prst")?, of("fgClr").unwrap_or(0), of("bgClr"));
-            let left = &mut self.m.patterns;
-            let made = self.m.images.entry(format!("{prst} {front:06x} {behind:?}")).or_insert_with(|| {
-                *left = left.checked_sub(1)?;
-                pattern::picture(prst, front, behind)
-            }).clone()?;
-            let fill = Paint::Image { data: made, clip: [0.; 4], m: [1., 0., 0., 1., 0., 0.], alpha: 1., look: Default::default() };
-            tiles(&Node::read(pattern::TILE.as_bytes()).ok()?, &fill, [g.x, g.y, g.w, g.h])
-        });
+        let tiled = self.tiled(&sp, fill.as_ref(), [g.x, g.y, g.w, g.h]);
         // Over a pattern or a picture there are no shades to paint.
         let plain = tiled.is_none() && !matches!(fill, Some(Paint::Image { .. }));
         for t in v.into_iter().filter(|t| plain || t.shade == 0. || t.line) {
@@ -1368,6 +1371,7 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
         } else {
             None
         };
+        let painted = f.clone();
         match f {
             Some(Paint::Solid(c, _)) => {
                 l.background = c;
@@ -1381,6 +1385,15 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
                 o.cmds.push(Command::Figure(Box::new(Figure { contours: vec![(vec![(0., 0.), (page_idx.width, 0.), (page_idx.width, page_idx.height), (0., page_idx.height)], true)], fill: Some(f), stroke: None })));
             }
             None => {}
+        }
+        // Repeated over the page, or with the lines of a hatch, as in a shape.
+        let page = vec![(vec![(0., 0.), (page_idx.width, 0.), (page_idx.width, page_idx.height), (0., page_idx.height)], true)];
+        let hatch = b.child("bgPr").and_then(|b| b.child("pattFill")).and_then(|f| hatch::of_pattern(f.attr("prst")?, l.theme.color_alpha(f.child("fgClr")?, None)?.0, b));
+        if let Some(h) = hatch {
+            hatch::lines(&page, &h, &mut o.cmds);
+        } else if let Some(v) = b.child("bgPr").and_then(|b| l.tiled(&[b], painted.as_ref(), bbox)) {
+            o.cmds.clear();
+            o.cmds.extend(v.into_iter().map(|p| Command::Figure(Box::new(Figure { contours: page.clone(), fill: Some(p), stroke: None }))));
         }
     }
     let background = l.background;
@@ -1434,6 +1447,21 @@ fn tiles(tile: &Node, fill: &Paint, [x, y, w, h]: [f32; 4]) -> Option<Vec<Paint>
 mod tile_tests {
     use super::*;
 
+    #[test]
+    fn a_pattern_covers_the_background_too() {
+        let commands = |prst: &str| {
+            let mut q = template::fresh();
+            let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+            let bg = format!("<p:cSld><p:bg><p:bgPr><a:pattFill prst=\"{prst}\"><a:fgClr><a:srgbClr val=\"FF0000\"/></a:fgClr><a:bgClr><a:srgbClr val=\"FFFFFF\"/></a:bgClr></a:pattFill><a:effectLst/></p:bgPr></p:bg>");
+            assert!(x.contains("<p:cSld>"), "{x}");
+            q.set("ppt/slides/slide1.xml", x.replacen("<p:cSld>", &bg, 1).into_bytes());
+            let mut e = edit::Editor::from_package(q).unwrap();
+            e.draw(0, &mut Fonts::default()).unwrap().0.commands
+        };
+        let tiles = commands("lgCheck").iter().filter(|c| matches!(c, Command::Figure(f) if matches!(f.fill, Some(Paint::Image { .. })))).count();
+        assert!(tiles > 100, "{tiles}");
+        assert!(commands("ltUpDiag").len() > commands("solid").len());
+    }
     #[test]
     fn a_tiled_picture_covers_the_shape() {
         // A BMP of 40 x 20.

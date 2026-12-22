@@ -10,6 +10,7 @@ pub mod shapes;
 pub mod smartart;
 pub mod theme;
 pub mod paper;
+pub mod header_pictures;
 pub mod picture;
 pub mod properties;
 pub mod regional;
@@ -23,6 +24,7 @@ mod pack;
 mod text_language;
 pub mod drawing_scale;
 pub mod groups;
+pub mod untyped;
 pub use text_language::{in_text_language, set_text_language, text_language};
 
 use std::collections::HashMap;
@@ -109,7 +111,8 @@ pub struct Relationship {
     pub target: String,
     pub external: bool,
 }
-pub type Relationships = HashMap<String, Relationship>;
+/// By Id: a damaged file may have several of a kind, and each look at them has to find the same one.
+pub type Relationships = std::collections::BTreeMap<String, Relationship>;
 
 /// Where a package is read from: one kind for all, so that the code that reads them is there once.
 pub trait Font: Read + Seek + Send {}
@@ -344,36 +347,41 @@ impl Package {
 
     /// Relationships of a part; empty if it has none. `""` gives the package's own.
     pub fn relationships(&mut self, part: &str) -> Relationships {
-        let (dir, base) = part.rsplit_once('/').unwrap_or(("", part));
-        let r = if dir.is_empty() { format!("_rels/{base}.rels") } else { format!("{dir}/_rels/{base}.rels") };
-        let Ok(n) = self.xml(&r) else { return HashMap::new() };
-        // Only the attributes as the format writes them, and the first relationship of each Id:
-        // what a signature of the package covers (see crate `signatures`).
-        let mut m = HashMap::new();
-        for (id, r) in n.all_items("Relationship").filter_map(|x| {
-            let external = x.plain_attr("TargetMode") == Some("External");
-            let d = x.plain_attr("Target")?;
-            Some((
-                x.plain_attr("Id")?.to_string(),
-                Relationship {
-                    kind: x.plain_attr("Type")?.rsplit('/').next()?.to_string(),
-                    target: if external { d.into() } else { resolve(dir, d) },
-                    external,
-                },
-            ))
-        }) {
+        let mut m = Relationships::new();
+        for (id, r) in self.relationship_list(part) {
             m.entry(id).or_insert(r);
         }
         m
     }
+    /// The same as they are in the file, with those that repeat an Id.
+    fn relationship_list(&mut self, part: &str) -> Vec<(String, Relationship)> {
+        let (dir, base) = part.rsplit_once('/').unwrap_or(("", part));
+        let r = if dir.is_empty() { format!("_rels/{base}.rels") } else { format!("{dir}/_rels/{base}.rels") };
+        let Ok(n) = self.xml(&r) else { return vec![] };
+        // Only the attributes as the format writes them, and the first relationship of each Id:
+        // what a signature of the package covers (see crate `signatures`).
+        n.all_items("Relationship")
+            .filter_map(|x| {
+                let external = x.plain_attr("TargetMode") == Some("External");
+                let d = x.plain_attr("Target")?;
+                Some((
+                    x.plain_attr("Id")?.to_string(),
+                    Relationship {
+                        kind: x.plain_attr("Type")?.rsplit('/').next()?.to_string(),
+                        target: if external { d.into() } else { resolve(dir, d) },
+                        external,
+                    },
+                ))
+            })
+            .collect()
+    }
 
-    /// Main part (`officeDocument`).
+    /// Main part (`officeDocument`): the first one that is there, if the file has several.
     pub fn primary(&mut self) -> Result<String, Error> {
-        self.relationships("")
-            .into_values()
-            .find(|r| r.kind == "officeDocument")
-            .map(|r| r.target)
-            .ok_or_else(|| Error::Corrupt("falta el documento principal".into()))
+        let mut seen = std::collections::HashSet::new();
+        let v: Vec<String> = self.relationship_list("").into_iter().filter(|x| seen.insert(x.0.clone()) && x.1.kind == "officeDocument").map(|x| x.1.target).collect();
+        let there = v.iter().map(|t| normal(t)).position(|t| self.names().any(|n| n == t));
+        v.into_iter().nth(there.unwrap_or(0)).ok_or_else(|| Error::Corrupt("falta el documento principal".into()))
     }
 
     pub fn theme(&mut self, rels: &Relationships) -> theme::Theme {
@@ -522,6 +530,21 @@ pub fn is_file_link(u: &str) -> bool {
 mod tests {
     use super::*;
     use std::io::Write;
+    /// The one that is there, and always the same one, whatever the file says first.
+    #[test]
+    fn several_main_parts() {
+        let r = |id: &str, to: &str| format!("<Relationship Id=\"{id}\" Type=\"http://x/officeDocument\" Target=\"{to}\"/>");
+        for (rels, main) in [
+            (r("b", "GONE") + &r("a", "w/one.xml") + &r("c", "w/two.xml"), "w/one.xml"),
+            (r("z", "/W/Two.xml") + &r("a", "w/one.xml"), "W/Two.xml"),
+            (r("a", "w/two.xml") + &r("a", "w/one.xml"), "w/two.xml"),
+            (r("a", "GONE") + &r("b", "GONE2"), "GONE"),
+        ] {
+            let b = Package::new(&[("_rels/.rels", &format!("<Relationships>{rels}</Relationships>")), ("w/one.xml", "<a/>"), ("w/two.xml", "<a/>")]).write().unwrap();
+            let mut q = Package::from_bytes(b).unwrap();
+            assert_eq!(q.primary().unwrap(), main);
+        }
+    }
     #[test]
     fn relationships_are_read_as_written() {
         let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="t/hyperlink" Target="https://good.example/" TargetMode="External"/><x:Relationship xmlns:x="urn:x" Id="rId1" Type="t/hyperlink" Target="https://evil.example/" TargetMode="External"/><Relationship xmlns:x="urn:x" x:Id="rId2" x:Type="t/hyperlink" x:Target="https://evil.example/"/></Relationships>"#;

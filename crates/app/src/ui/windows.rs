@@ -81,7 +81,7 @@ impl Event {
     pub fn tab(&self) -> Option<u64> {
         use Event::*;
         match self {
-            Workbook(id, _) | Imported(id, _) | Word(id, _) | Slides(id, _) | Ready(id, _) | RegexError(id, _) | Modify(id, _) | ModifyChecked(id, ..) | Converted(id, _) | Pdf(id, ..) | Save(id, _) | SaveFor(id, ..) | Image(id, _) | Media(id, _) | Files(id, ..) | WriterLayout(id) | Signatures(id, _) | PdfForm(id, _) | Pages(id, ..) => Some(*id),
+            Workbook(id, _) | Imported(id, _) | Word(id, _) | Slides(id, _) | Ready(id, _) | RegexError(id, _) | Modify(id, _) | ModifyChecked(id, ..) | Converted(id, _) | Pdf(id, ..) | Save(id, _) | SaveFor(id, ..) | Image(id, _) | Media(id, _) | Files(id, ..) | WriterLayout(id) | Signatures(id, _) | PdfForm(id, _) | Pages(id, ..) | Books((id, ..)) => Some(*id),
             Printer(print::Warning::Printed(id, _)) | Compare(compare::Message::Chosen(id, ..) | compare::Message::Done { tab: id, .. }) => Some(*id),
             _ => None,
         }
@@ -147,6 +147,7 @@ impl App {
     pub fn settings_changed(&mut self) {
         self.reread_spell_settings();
         self.libre_keys.set(None);
+        self.own_keys.forget();
         self.calc.forget_settings();
         let name = crate::settings::user_name();
         for t in &mut self.tabs {

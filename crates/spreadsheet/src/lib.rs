@@ -6,6 +6,7 @@ pub mod protection;
 pub mod names;
 pub mod pages;
 pub mod header_footer;
+pub mod logos;
 pub mod catalog;
 mod help;
 pub mod wizard;
@@ -26,6 +27,7 @@ pub mod edit_chart;
 pub mod rich;
 pub mod records;
 pub mod calculation;
+pub mod books;
 #[cfg(test)]
 mod sheet_group_tests;
 pub use rich::Run;
@@ -620,6 +622,8 @@ pub struct Print {
     /// The ones of even pages and of the first page, if they have their own.
     pub even: Option<header_footer::Pair>,
     pub first: Option<header_footer::Pair>,
+    /// The pictures of their zones.
+    pub logos: std::sync::Arc<logos::Logos>,
     /// The number of its first page; without it, they go on from the sheet before.
     pub first_page: Option<u32>,
     /// Manual breaks: the row or column starts a page.
@@ -654,7 +658,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, first_page: None, breaks: (vec![], vec![]) }
+        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, logos: Default::default(), first_page: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {
@@ -696,6 +700,8 @@ pub struct Workbook {
     pub workbook_keys: key::Keys,
     pub warnings: Vec<String>,
     pub calculation: calculation::Calculation,
+    /// Other workbooks that the formulas read.
+    pub books: Arc<books::Books>,
 }
 
 #[derive(Clone, Debug)]
@@ -901,7 +907,7 @@ impl Workbook {
     fn shown_formula(&self, h: &Sheet, f: u32, c: u32, x: String) -> String {
         let i = self.sheets.iter().position(|s| std::ptr::eq(&**s, h)).unwrap_or(0);
         let x = if h.arrays.at(f, c).is_none() { arrays::mark_single(self, i, (f, c), &x).unwrap_or(x) } else { x };
-        format!("={}", functions::to_local(&x))
+        format!("={}", self.books.local(&x))
     }
     /// Like `editable`, but writing it as it is into the cell leaves it the same.
     pub fn edit_text(&self, h: &Sheet, f: u32, c: u32) -> String {

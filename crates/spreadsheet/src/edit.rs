@@ -109,6 +109,8 @@ pub struct Editor {
     pub(crate) in_tables: bool,
     /// Some table may differ from its part.
     pub(crate) tables_dirty: bool,
+    /// Some link to another workbook may differ from its part.
+    pub(crate) books_dirty: bool,
     /// Tables some columns are being inserted into or deleted from, as they will be.
     pub(crate) cut: Vec<crate::Table>,
     /// The header of a table is being written: its columns are renamed.
@@ -188,7 +190,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, late: Default::default(), computing: false }
+        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, books_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false, late: Default::default(), computing: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -280,6 +282,7 @@ impl Editor {
         self.fresh = e.fresh;
         // The tables may have been written to parts that are now what they were.
         self.tables_dirty = true;
+        self.books_dirty = true;
         self.forget_graph();
         self.compute = true;
     }
@@ -490,6 +493,13 @@ impl Editor {
         if self.graph.is_none() && l.sheets.iter().any(|h| !h.formulas.is_empty()) && all.iter().any(|t| t.1.iter().any(|x| x.2.is_some())) {
             self.graph = Some(Graph::new(l));
         }
+        let far = |x: &&(u32, u32, Option<Content>, Option<u16>)| x.2.as_ref().is_some_and(|x| x.array != Fills::Same && x.formula.as_ref().is_some_and(|t| t.contains('[')));
+        if !l.books.is_empty() && all.iter().any(|t| t.1.iter().any(|x| far(&x))) {
+            let new = all.iter().flat_map(|t| t.1.iter().filter(far)).filter_map(|x| x.2.as_ref()?.formula.as_deref());
+            let v = l.uncovered(new);
+            self.books_dirty |= !v.is_empty();
+            l.miss(v);
+        }
         let mut photos: Vec<Snapshot> = vec![];
         let (mut changed, mut formulas): (Vec<Pos>, Vec<Pos>) = (vec![], vec![]);
         let mut redo: Vec<Pos> = vec![];
@@ -537,7 +547,7 @@ impl Editor {
                             self.compute = true;
                         }
                         let (kind, datum) = match (&x.formula, x.shared, x.value) {
-                            (Some(t), ..) => (Kind::Inline, h.save_text(&format!("={}", functions::to_spanish(t)))),
+                            (Some(t), ..) => (Kind::Inline, h.save_text(&format!("={}", l.books.local(t)))),
                             (_, Some(d), _) => (Kind::SharedStr, d),
                             (_, _, Value::Num(n)) => (Kind::Num, n.to_bits()),
                             (_, _, Value::Log(b)) => (Kind::Bool, b as u64),
@@ -660,7 +670,8 @@ impl Editor {
             return txt(r);
         }
         if t.starts_with('=') && t.len() > 1 {
-            let x = functions::from_local_with(t, &|n| l.defined(n))?;
+            let near = l.books.typed(t, &mut |_| Err("No existe ese libro".into()))?;
+            let x = functions::from_local_with(near.as_deref().unwrap_or(t), &|n| l.defined(n))?;
             let x = crate::tables_edit::qualify(l, i, (f, c), x);
             if crate::tables_edit::no_table(l, &x) {
                 return Err("La fórmula lee una tabla que no existe".into());
@@ -711,6 +722,7 @@ impl Editor {
         if v.len() as u64 > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());
         }
+        self.name_books(l, v.iter().map(|x| &*x.2))?;
         if let Some(r) = self.write_in_tables(l, i, &v) {
             return r;
         }
@@ -934,6 +946,8 @@ impl Editor {
     /// Text from another program: rows with tabs.
     pub fn paste_text(&mut self, l: &mut Workbook, i: usize, en: (u32, u32), t: &str) -> R<Range> {
         let rows = crate::csv::table(t, b'\t');
+        // One that cannot be is left as text.
+        rows.iter().flatten().for_each(|t| drop(self.name_books(l, std::iter::once(&**t))));
         let mut v = vec![];
         for (f, row) in rows.into_iter().enumerate() {
             for (c, t) in row.into_iter().enumerate() {
@@ -1341,6 +1355,7 @@ impl Editor {
     pub(crate) fn dump(&mut self, l: &Workbook) -> R<()> {
         self.package.refresh();
         self.sync_tables(l)?;
+        self.sync_books(l)?;
         if std::mem::take(&mut self.fresh) {
             // The first sheet is found by its part: it may have been moved.
             let i = self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0);
@@ -1382,6 +1397,8 @@ impl Editor {
             return Ok((b, t));
         }
         self.dump(l)?;
+        // If the list cannot be put right, the file is as good as it was.
+        let _ = ooxml::untyped::say_types(&mut self.package);
         let b = Arc::new(self.package.write().map_err(err)?);
         // It is read again in full before touching the user's file.
         let check = || -> R<()> {

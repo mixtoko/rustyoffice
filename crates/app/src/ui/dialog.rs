@@ -30,6 +30,7 @@ pub(super) use lists::{BEFORE as LIST_BEFORE, ON as LIST_ON, START as LIST_START
 pub(super) use letters::{SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 mod mailings;
 mod names;
+pub(super) mod books;
 mod pages;
 mod header_footer;
 mod story;
@@ -101,6 +102,8 @@ pub(super) enum Open {
     Unprotect(Option<u16>),
     /// Manage Names.
     Names,
+    /// Links to other workbooks.
+    Books,
     /// Standard filter on a column; `u16::MAX` is the cursor's.
     Standard(u16),
     /// Scale, fit to pages and print titles of the sheet.
@@ -149,6 +152,8 @@ pub(super) enum Control {
     Design(u8),
     /// A table style, and what the table shows of it (`calc_tables`).
     TableStyle(u8, u8),
+    /// How the cells of a table look, row by row.
+    TableSample(Vec<Vec<CellLook>>),
     /// A slicer style, by its name, and its columns of buttons; of a timeline if there are none.
     SlicerStyle(Option<String>, u32),
     /// Sample of some letters with all their format.
@@ -170,6 +175,15 @@ impl Control {
             c => vec![c],
         }
     }
+}
+/// A cell of the sample of a table: its fill, its lines (top, right, bottom and left, with their
+/// thickness in points) and its letters.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub(super) struct CellLook {
+    pub fill: Option<u32>,
+    pub borders: [Option<(f32, u32)>; 4],
+    pub color: Option<u32>,
+    pub bold: bool,
 }
 /// Preview of a cell with its format.
 #[derive(Clone, Default)]
@@ -276,6 +290,8 @@ pub(super) struct Dialog {
     pub returns: Option<Box<dyn std::any::Any>>,
     /// Only there for the one on top: if this one is cancelled, that one closes too.
     pub only_on_top: bool,
+    /// What is being typed to find an option of a list, and since when.
+    typed: Option<(String, std::time::Instant)>,
 }
 
 const HEIGHT: f32 = 28.;
@@ -299,7 +315,7 @@ impl Dialog {
     }
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
-        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false };
+        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: None };
         if let Some(c) = d.fields.get_mut(&focus) {
             c.all();
         }
@@ -316,8 +332,29 @@ impl Dialog {
         self.what = q;
         r
     }
+    /// What was chosen in a list when it was painted last.
+    pub fn choice(&self, id: u8) -> usize {
+        self.order.iter().find(|x| x.0 == id).map_or(0, |x| x.2)
+    }
     pub fn text(&self, id: u8) -> &str {
         self.fields.get(&id).map_or("", |c| c.text.as_str())
+    }
+    /// The option of the list with the keyboard that begins with what is typed: letters in a row
+    /// spell it, and the same one again goes to the next option that has it.
+    fn option_typed(&mut self, c: &str) -> Option<Act> {
+        const PAUSE: std::time::Duration = std::time::Duration::from_millis(1200);
+        let (options, now) = self.what.rows(self).into_iter().flatten().find_map(|f| f.inner().into_iter().find_map(|x| match x {
+            Control::Dropdown { id, options, selected, .. } | Control::List { id, options, selected, .. } if *id == self.focus => Some((options.clone(), *selected)),
+            _ => None,
+        }))?;
+        let mut s = self.typed.take().filter(|t| t.1.elapsed() < PAUSE).map(|t| t.0).unwrap_or_default();
+        s += &c.to_lowercase();
+        let n = options.len();
+        let find = |s: &str, from: usize| (0..n).map(|k| (from + k) % n).find(|k| crate::lang::tr(&options[*k]).trim_start_matches(['✓', ' ']).to_lowercase().starts_with(s));
+        let first: String = s.chars().take(1).collect();
+        let k = find(&s, now + (s.chars().count() == 1) as usize).or_else(|| s.chars().all(|c| first.starts_with(c)).then(|| find(&first, now + 1)).flatten());
+        self.typed = Some((s, std::time::Instant::now()));
+        k.map(|k| Act::Choose(self.focus, k as u16))
     }
     /// Typing on the tabs of a page that has cells goes to the cells.
     fn to_grid(&mut self) -> bool {
@@ -330,6 +367,34 @@ impl Dialog {
     }
     pub fn set(&mut self, id: u8, s: &str) {
         self.fields.insert(id, TextField::new(s));
+    }
+}
+
+/// The sample of a table, on paper.
+fn paint_looks(o: &mut Vec<Command>, v: &[Vec<CellLook>], c: Rect, t: &Theme) {
+    o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: 0xFFFFFF });
+    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
+    let (x0, y0, h) = (c[0] + 14., c[1] + 14., (c[3] - 28.) / v.len().max(1) as f32);
+    let place = |f: usize, k: usize, n: usize| {
+        let w = (c[2] - 28.) / n as f32;
+        [x0 + k as f32 * w, y0 + f as f32 * h, w, h]
+    };
+    let each = || v.iter().enumerate().flat_map(|(f, r)| r.iter().enumerate().map(move |(k, x)| (place(f, k, r.len()), x)));
+    // The lines go over the fills of the cells beside them.
+    for ([x, y, w, h], q) in each() {
+        if let Some(color) = q.fill {
+            o.push(Command::Rect { x, y, w, h, color });
+        }
+        // The text, as a short bar.
+        let thick = if q.bold { 3. } else { 2. };
+        o.push(Command::Rect { x: x + w * 0.2, y: y + (h - thick) / 2., w: w * 0.6, h: thick, color: q.color.unwrap_or(0x404040) });
+    }
+    for ([x, y, w, h], q) in each() {
+        for (s, a, z) in q.borders.iter().zip([((x, y), (x + w, y)), ((x + w, y), (x + w, y + h)), ((x, y + h), (x + w, y + h)), ((x, y), (x, y + h))]).map(|(s, l)| (s, l.0, l.1)) {
+            if let Some((wide, color)) = *s {
+                o.push(Command::Line { x0: a.0, y0: a.1, x1: z.0, y1: z.1, thickness: (wide * 1.33).clamp(1., 3.), color, dash: render::Dash::Solid });
+            }
+        }
     }
 }
 
@@ -444,6 +509,7 @@ impl App {
                 Open::Protect(i) => self.open_protect(i, true),
                 Open::Unprotect(i) => self.open_protect(i, false),
                 Open::Names => self.open_names(),
+                Open::Books => self.open_books(),
                 Open::Standard(c) => self.open_standard_filter(c),
                 Open::SheetPrint => self.open_sheet_print(),
                 Open::FunctionWizard => self.open_function_wizard(),
@@ -583,6 +649,7 @@ impl App {
             Key::Up | Key::Down if matches!(kind, Some(Kind::Options | Kind::List)) => choose(if k == Key::Up { -1 } else { 1 }),
             Key::Left | Key::Right if kind == Some(Kind::Tabs) => choose(if k == Key::Left { -1 } else { 1 }),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
+            Key::Char(_) if matches!(kind, Some(Kind::Options | Kind::List)) && !m.ctrl && !m.alt => text.and_then(|t| d.option_typed(t)),
             Key::Char(_) if kind == Some(Kind::Tabs) && d.to_grid() => {
                 d.fields.entry(d.focus).or_default().key(k, m, text);
                 None
@@ -652,7 +719,7 @@ impl App {
             Control::Preview(m) => m.height,
             Control::Figure { side, .. } => *side,
             Control::Design(_) => super::impress::designs::SAMPLE.1,
-            Control::Fontwork(_) | Control::TableStyle(..) | Control::SlicerStyle(..) => 9. * 22. + 4.,
+            Control::Fontwork(_) | Control::TableStyle(..) | Control::TableSample(_) | Control::SlicerStyle(..) => 9. * 22. + 4.,
             Control::Sample(_) => 64.,
             Control::Marks(v) => v.len() as f32 * 16. + 8.,
             Control::Lines { rows, .. } => *rows as f32 * LINE + 8.,
@@ -786,7 +853,7 @@ impl App {
             Control::Figure { side, .. } => side + 8.,
             Control::Design(_) => super::impress::designs::SAMPLE.0 + 8.,
             Control::Fontwork(_) => 308.,
-            Control::TableStyle(..) => 268.,
+            Control::TableStyle(..) | Control::TableSample(_) => 268.,
             Control::SlicerStyle(..) => 198.,
             Control::Chart(_, w, ..) => w + 8.,
             Control::Grid(g) => g.width() + 8.,
@@ -1121,6 +1188,10 @@ impl App {
             }
             Control::TableStyle(k, b) => {
                 self.paint_table_style(o, k, b, [xx, yy, 260., 9. * 22. + 4.], t);
+                268.
+            }
+            Control::TableSample(v) => {
+                paint_looks(o, &v, [xx, yy, 260., 9. * 22. + 4.], t);
                 268.
             }
             Control::SlicerStyle(style, columns) => {

@@ -1454,6 +1454,8 @@ impl Editor {
             aside.push((key(&n), self.q.changes.get(&key(&n)).cloned()));
             self.q.delete(&n);
         }
+        // If the list cannot be put right, the file is as good as it was.
+        let _ = ooxml::untyped::say_types(&mut self.q);
         let b = self.q.write().map_err(err);
         for (n, before) in aside {
             match before {

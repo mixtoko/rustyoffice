@@ -141,6 +141,8 @@ pub enum Event {
     Styles(writer_layout::load_styles::Loaded),
     /// How search number so-and-so of the solver goes, or its result.
     Solver(u64, dialog::solving::Message),
+    /// Other workbooks that the formulas of a sheet read.
+    Books(dialog::books::Message),
     /// Printers, print preview and print jobs.
     Printer(print::Warning),
     /// Which recent files are still in place, for the launcher.
@@ -587,6 +589,9 @@ pub struct App {
     merge: Option<Box<mail_merge::Panel>>,
     comparing: compare::Comparing,
     solving: dialog::solving::Solving,
+    books: dialog::books::Books,
+    /// The dialog that is open wants a picture from a file.
+    dialog_picture: bool,
     dialog: Option<dialog::Dialog>,
     data: data::Data,
     prompt: Option<file::Prompt>,
@@ -600,6 +605,8 @@ pub struct App {
     help_keys: &'static str,
     /// Spanish with LibreOffice's shortcuts; `None` until the settings are read.
     libre_keys: std::cell::Cell<Option<bool>>,
+    /// The user's own, and the dialog that waits for one.
+    own_keys: keys::State,
     compose: compose::State,
     /// What was copied here: source tab, cells and sheet.
     internal: Option<(u64, ::spreadsheet::edit::Clipboard, usize)>,
@@ -717,13 +724,17 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
     match class(path) {
         Class::Sheet => {
             let (mut q, conv) = crate::formats::package(path)?;
-            let l = Workbook::from_package(&mut q, &mut |l| {
+            let mut l = Workbook::from_package(&mut q, &mut |l| {
                 if !closed.load(Relaxed) {
                     sender(Event::Workbook(id, l.clone()))
                 }
             })
             .map_err(e)?;
+            l.set_folder(path);
             let mut warnings = conv;
+            if l.books.list.iter().any(|b| b.is_file) {
+                warnings.push("lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)".into());
+            }
             warnings.extend(l.warnings.iter().cloned());
             for h in &l.sheets {
                 warnings.extend(h.warnings.iter().map(|a| format!("{}: {a}", h.name)));
@@ -819,6 +830,8 @@ impl App {
             merge: None,
             comparing: Default::default(),
             solving: Default::default(),
+            books: Default::default(),
+            dialog_picture: false,
             dialog: None,
             data: Default::default(),
             calc: Default::default(),
@@ -830,6 +843,7 @@ impl App {
             help_box: None,
             help_keys: "",
             libre_keys: Default::default(),
+            own_keys: Default::default(),
             compose: Default::default(),
             internal: None,
             chart_copy: None,
@@ -1159,6 +1173,7 @@ impl App {
             Event::Styles(l) => self.styles_read(l),
             Event::Printer(a) => return self.print_notice(a),
             Event::Solver(n, m) => self.solver_event(n, m),
+            Event::Books(m) => self.books_event(m),
             Event::Shared(m) => self.shared_event(m),
             Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit => {}
             #[cfg(all(unix, not(target_os = "macos")))]
@@ -1905,7 +1920,7 @@ impl App {
                     return Some(o);
                 }
                 self.dialog_action(d);
-                return self.run_chosen();
+                return self.books_file().or_else(|| self.run_chosen());
             }
             Action::Filter => self.toggle_filter(),
             Action::MailMerge(o) => return self.merge_cmd(o),
@@ -2192,6 +2207,7 @@ impl App {
                         Cursor::Cell
                     }
                 }
+                Some(View::Word(_)) if self.draws_shape() => Cursor::Crosshair,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
                 Some(View::Word(v)) if v.link_at(x, y).is_some() => Cursor::Hand,
                 Some(View::Word(v)) if v.over_text(x, y) => Cursor::Text,
@@ -2639,6 +2655,11 @@ impl App {
             return self.show_key(k, m);
         }
         self.layout_before(self.is_typing(k, m));
+        let (k, m, text) = match self.own_key(k, m) {
+            keys::Own::Not => (k, m, text),
+            keys::Own::Key(k, m) => (k, m, None),
+            keys::Own::Done(r) => return r,
+        };
         if let Some(r) = self.shared_panel_key(k, m, text) {
             return r;
         }
@@ -2953,6 +2974,8 @@ mod sheet_tests;
 mod data_tests;
 #[cfg(test)]
 mod data_tools_tests;
+#[cfg(test)]
+mod books_tests;
 #[cfg(test)]
 mod calc_tests;
 #[cfg(test)]
