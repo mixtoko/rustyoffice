@@ -961,7 +961,6 @@ Por el ancho (píxeles)	Pela largura (pixels)
 {} × {} píxeles	{} × {} pixels
 Color del borde	Cor da borda
 Trama	Hachura
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	O OpenDocument não tem segmentações de dados: o filtro é salvo, os seus botões não
 Pon el cursor en una tabla o en una tabla dinámica	Coloque o cursor em uma tabela ou em uma tabela dinâmica
 Pantalla 16:10	Tela 16:10
 Pantalla 4:3	Tela 4:3
@@ -1042,3 +1041,8 @@ Formato de página…	Formatar página…
 Girar y voltear	Girar ou inverter
 Línea de cota	Linha de dimensão
 Reducir la sangría	Diminuir recuo
+Escala de tiempo…	Linha do Tempo…
+Ajustes de la escala de tiempo	Configurações da Linha do Tempo
+Estilo nuevo con el color	Novo estilo com a cor
+Insertar escala de tiempo	Inserir Linha do Tempo
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	O OpenDocument não tem segmentações de dados nem linhas do tempo: o filtro é salvo, os botões não

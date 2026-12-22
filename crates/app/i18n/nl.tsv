@@ -3525,7 +3525,6 @@ Trama	Arcering
 Invertir el orden	Volgorde omkeren
 Ver de cerca lo elegido	Inzoomen op selectie
 Imagen JPG	JPG-afbeelding
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument heeft geen slicers: het filter wordt opgeslagen, de knoppen niet
 Segmentación de datos…	Slicer…
 Tipo de gráfico dinámico	Type draaidiagram
 Ese tipo de gráfico no vale para una tabla dinámica	Dat diagramtype is niet geschikt voor een draaitabel
@@ -3738,6 +3737,18 @@ Banda	Band
 Lateral	Zijkant
 Esquina	Hoek
 Noche	Nacht
+Escala de tiempo…	Tijdlijn…
+Ajustes de la escala de tiempo	Tijdlijninstellingen
+Campos con fechas para filtrar por periodos	Datumvelden om op periode te filteren
+Estilo nuevo con el color	Nieuwe stijl met de kleur
+Estilo propio	Eigen stijl
+Insertar escala de tiempo	Tijdlijn invoegen
+La tabla dinámica no tiene ningún campo que solo tenga fechas	De draaitabel heeft geen veld met alleen datums
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument heeft geen slicers of tijdlijnen: het filter wordt opgeslagen, de knoppen niet
+Trimestres	Kwartalen
+Años	Jaren
+Meses	Maanden
+Días	Dagen
 Unidad de las cotas	Eenheid van maatlijnen
 la escala son dos números enteros, como 1 : 100	de schaal bestaat uit twee gehele getallen, zoals 1 : 100
 menú::Hoja	Blad
@@ -3765,3 +3776,4 @@ Seleccionar	Selecteren
 Series con opciones…	Reeksen met opties…
 Tipo de conector	Type verbinding
 Insertar tabla	Tabel invoegen
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	De formule hangt af van haar eigen cel (kringverwijzing) en kan niet worden berekend

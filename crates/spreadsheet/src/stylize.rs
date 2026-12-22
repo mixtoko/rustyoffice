@@ -177,16 +177,34 @@ impl Sheets {
     /// without a colour it means no background, or the automatic colour.
     pub fn filter_dxf(&mut self, color: Option<u32>) -> Result<usize, String> {
         let pre = self.pre();
-        if self.tree.root.child("dxfs").is_none() {
-            let e = self.tree.from_text(&format!("<{pre}dxfs count=\"0\"/>"));
-            insert(&mut self.tree.root, e, ORDER);
-        }
         let fill = match color.map(|c| c & 0xFFFFFF) {
             Some(c) => format!("<{pre}patternFill patternType=\"solid\"><{pre}fgColor rgb=\"FF{c:06X}\"/><{pre}bgColor rgb=\"FF{c:06X}\"/></{pre}patternFill>"),
             None => format!("<{pre}patternFill patternType=\"none\"/>"),
         };
         let e = self.tree.from_text(&format!("<{pre}dxf><{pre}fill>{fill}</{pre}fill></{pre}dxf>"));
+        self.add_dxf(e)
+    }
+    /// A differential format, and its place in the list.
+    pub(crate) fn add_dxf(&mut self, e: Elem) -> Result<usize, String> {
+        let pre = self.pre();
+        if self.tree.root.child("dxfs").is_none() {
+            let l = self.tree.from_text(&format!("<{pre}dxfs count=\"0\"/>"));
+            insert(&mut self.tree.root, l, ORDER);
+        }
         self.put("dxfs", e)
+    }
+    pub(crate) fn add_table_style(&mut self, x: &str) {
+        let pre = self.pre();
+        if self.tree.root.child("tableStyles").is_none() {
+            let l = self.tree.from_text(&format!("<{pre}tableStyles count=\"0\"/>"));
+            insert(&mut self.tree.root, l, ORDER);
+        }
+        let e = self.tree.from_text(x);
+        if let Some(l) = self.tree.root.child_mut("tableStyles") {
+            l.children.push(Child::E(e));
+            let n = l.elems().count();
+            l.set_attr("count", &n.to_string());
+        }
     }
     fn code(&self, id: u32) -> String {
         let own = self.tree.root.child("numFmts").and_then(|l| l.elems().find(|f| f.attr("numFmtId").and_then(|i| i.parse().ok()) == Some(id)).and_then(|f| f.attr("formatCode")));

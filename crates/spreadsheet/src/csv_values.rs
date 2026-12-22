@@ -41,6 +41,13 @@ impl Look {
     pub fn is_plain(self) -> bool {
         matches!(self, Look::Number { decimals: 0, grouped: false, with: With::Nothing })
     }
+    /// The same with its thousands grouped.
+    pub fn grouped(self) -> Option<Look> {
+        match self {
+            Look::Number { decimals, with, .. } if !self.is_plain() => Some(Look::Number { decimals, with, grouped: true }),
+            _ => None,
+        }
+    }
     /// Format code; `None` is General.
     pub fn code(self) -> Option<String> {
         Some(match self {
@@ -301,7 +308,11 @@ pub(crate) fn same(l: &Workbook, h: &Sheet, f: u32, x: Option<&Cell>, t: &str, m
         None => t.is_empty(),
         Some(x) => match x.kind {
             Kind::Blank => t.is_empty(),
-            Kind::Num => value(t, mark).is_some_and(|v| v.0 == f64::from_bits(x.datum) && formats.alike(l, x.style, v.1)),
+            Kind::Num => value(t, mark).is_some_and(|v| {
+                // Below a thousand there is nothing to group.
+                let twin = || v.1.grouped().filter(|_| v.0.abs() < 1000.);
+                v.0 == f64::from_bits(x.datum) && (formats.alike(l, x.style, v.1) || twin().is_some_and(|g| formats.alike(l, x.style, g)))
+            }),
             _ => l.visible(h, f, x.col as u32) == t,
         },
     }

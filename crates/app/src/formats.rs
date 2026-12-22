@@ -301,7 +301,7 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
             }?;
             let mut warnings = c.warnings;
             if t == odf::Kind::Sheet && spreadsheet::slicers::any(&ooxml) {
-                warnings.push("OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no".into());
+                warnings.push("OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no".into());
             }
             // Whatever was not translated on opening does not reach the new file either.
             if odf(own).is_some() {

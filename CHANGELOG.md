@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
 - Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
@@ -44,6 +45,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   hold is said once, before saving, with the choice of an Excel or ODS file.
 - Inserting a row in a CSV of 200,000 rows takes 15 ms instead of 4 seconds, and lists of more than a million cells can be sorted.
 - Amounts with a plus in a CSV (`+1.250,00`), as many banks write them, are numbers.
+- Timelines of pivot tables (Data > Timeline): years, quarters, months or days, chosen with a click, by dragging or with
+  Shift. They are read from and saved to XLSX; an ODS file keeps the filter, not its buttons.
+- Slicers with a style of the workbook are drawn with it, and Slicer Settings makes new ones from a colour.
+- Bars and areas start where the axes cross when that is the end of the scale, as in Excel and LibreOffice.
+- Hours worked out with `MOD(end-start,1)` are shown as hours, and their total counts past 24 (`37:00`).
+- A formula that depends on its own cell says so, and notices with no room beside the menus are shown whole over the page.
+- Small amounts of a CSV whose large ones have their thousands grouped have the same format, so what is added up from them does too.
 - The help of the functions and their arguments is also in Galician, Basque, Dutch and Polish.
 - Equal rows, one after another, keep their cells once: an ODS that repeats a row a million times (a column filled down to
   the end) takes a twentieth of the memory and opens ten times faster, and is saved as short as it was.
