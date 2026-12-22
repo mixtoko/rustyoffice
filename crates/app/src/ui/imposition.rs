@@ -3,6 +3,8 @@
 use render::{Fonts, Command};
 use layout::{Page, PageLink, PageList};
 use presentation::{Notes, NotesPage};
+use super::poster::Tiles;
+use super::sheets::Sheets;
 use std::sync::Arc;
 
 /// Pages shared between threads; those of a workbook are drawn as they are asked for.
@@ -242,6 +244,8 @@ pub struct Source {
     pub comments: Comments,
     /// Pages written for the occasion: the outline, or the comments.
     extra: Vec<Page>,
+    /// Each page on several sheets.
+    tiles: Option<Tiles>,
 }
 impl Source {
     pub fn new(font: Pages, notes: Arc<Vec<Notes>>, page: NotesPage, topics: &[Topic], selected: Vec<usize>, content: Content, comments: Comments, f: &mut Fonts) -> Source {
@@ -250,20 +254,31 @@ impl Source {
             (_, Comments::End | Comments::Only) => comment_pages(font.ready().unwrap_or(&[]), &selected, f),
             _ => vec![],
         };
-        Source { font, notes, page, selected, content, comments, extra }
+        Source { font, notes, page, selected, content, comments, extra, tiles: None }
     }
     fn own(&self) -> usize {
         if self.content == Content::Outline || self.comments == Comments::Only { 0 } else { self.content.how_many(self.selected.len()) }
     }
     pub fn count(&self) -> usize {
+        self.tiles.as_ref().map_or_else(|| self.whole(), Tiles::count)
+    }
+    fn whole(&self) -> usize {
         self.own() + self.extra.len()
+    }
+    /// Splits the pages, if that is how they go on the paper.
+    pub fn for_paper(&mut self, s: &Sheets) {
+        self.tiles = None;
+        self.tiles = s.poster.map(|p| Tiles::new(p, s.size(), (0..self.whole()).filter_map(|i| self.size(i))));
     }
     /// They are the pages of the document, all of them and just as they are.
     pub fn as_is(&self) -> bool {
-        self.content == Content::Pages && matches!(self.comments, Comments::No | Comments::Notes) && self.selected.len() == self.font.len() && self.selected.iter().enumerate().all(|(k, i)| k == *i)
+        self.tiles.is_none() && self.content == Content::Pages && matches!(self.comments, Comments::No | Comments::Notes) && self.selected.len() == self.font.len() && self.selected.iter().enumerate().all(|(k, i)| k == *i)
     }
     /// Size of a page that comes out, without making it.
     pub fn size(&self, i: usize) -> Option<(f32, f32)> {
+        if let Some(t) = &self.tiles {
+            return (i < t.count()).then(|| t.size());
+        }
         let n = self.own();
         if i >= n {
             return self.extra.get(i - n).map(|p| (p.width, p.height));
@@ -275,10 +290,17 @@ impl Source {
     }
     /// Pages of the document that go on that one.
     pub fn used_by(&self, i: usize) -> &[usize] {
+        let i = self.tiles.as_ref().map_or(Some(i), |t| t.page_of(i)).unwrap_or(usize::MAX);
         let n = self.content.per_page();
         if i >= self.own() { &[] } else { &self.selected[(i * n).min(self.selected.len())..((i + 1) * n).min(self.selected.len())] }
     }
     pub fn page(&self, i: usize, f: &mut Fonts) -> Option<Page> {
+        match &self.tiles {
+            Some(t) => t.sheet(i, &self.whole_page(t.page_of(i)?, f)?, f),
+            None => self.whole_page(i, f),
+        }
+    }
+    fn whole_page(&self, i: usize, f: &mut Fonts) -> Option<Page> {
         let n = self.own();
         if i >= n {
             return self.extra.get(i - n).cloned();

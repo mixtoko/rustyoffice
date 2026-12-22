@@ -3841,6 +3841,24 @@ Series con opciones…	Séries avec options…
 Tipo de conector	Type de connecteur
 Insertar tabla	Insérer un tableau
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La formule dépend de sa propre cellule (référence circulaire) et ne peut pas être calculée
+el nombre de esa plantilla no se puede guardar	le nom de ce modèle ne peut pas être enregistré
+Todos los documentos abiertos	Tous les documents ouverts
+Empieza en blanco: no se ha podido usar su plantilla ({})	Document vierge : son modèle n'a pas pu être utilisé ({})
+En blanco	Vierge
+Los nuevos empiezan con	Les nouveaux commencent par
+es de otra aplicación	il appartient à une autre application
+A su tamaño	À sa taille
+Cartel	Affiche
+Marcas de corte	Traits de coupe
+Solape	Recouvrement
+{} hojas a lo ancho	{} feuilles en largeur
+Palabras añadidas…	Mots ajoutés…
+No has añadido ninguna palabra.	Vous n'avez ajouté aucun mot.
+Palabras añadidas	Mots ajoutés
+Quitada: {}	Supprimé : {}
+Quitar la palabra	Supprimer le mot
+Se añaden con el botón derecho sobre una palabra subrayada.	Clic droit sur un mot souligné pour l'ajouter.
+Se dan por buenas en todos los idiomas	Acceptés dans toutes les langues
 Datos del gráfico	Données du graphique
 Los datos del gráfico están en la hoja «{}»	Les données du graphique sont dans la feuille « {} »
 el gráfico copiado no se entiende	le graphique copié est illisible

@@ -115,6 +115,12 @@ fn personal_dictionary() {
     p.add("Ábaco").unwrap();
     let q = Personal::load(Some(r.clone()));
     assert!(q.contains("Folio") && q.contains("otra") && q.contains("Ábaco") && q.len() == 4);
+    // Taking one out leaves the others, also those of another window.
+    std::fs::write(&r, "Folio\nxyzzy\notra\nnueva\n").unwrap();
+    p.remove("xyzzy").unwrap();
+    p.remove("no está").unwrap();
+    assert_eq!((std::fs::read_to_string(&r).unwrap().as_str(), p.words()), ("Folio\nnueva\notra\n", vec!["Folio".to_string(), "nueva".into(), "otra".into()]));
+    assert!(!p.contains("xyzzy"));
     // No leftover temporary files.
     assert_eq!(std::fs::read_dir(r.parent().unwrap()).unwrap().count(), 1);
     let _ = std::fs::remove_dir_all(&d);

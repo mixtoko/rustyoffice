@@ -620,7 +620,7 @@ impl SlidesView {
 impl App {
     pub fn new_presentation(&mut self) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Presentación {}", n))).unwrap_or(1);
-        self.add_tab(trf!("Presentación {}", n), View::Slides(Box::new(SlidesView::fresh(Editor::blank()))));
+        self.begin(crate::templates::Kind::Impress, trf!("Presentación {}", n), |a, title| a.add_tab(title, View::Slides(Box::new(SlidesView::fresh(Editor::blank())))));
     }
     pub(super) fn set_slides(&mut self, i: usize, p: presentation::Presentation) {
         let Some(t) = self.tabs.get_mut(i) else { return };
