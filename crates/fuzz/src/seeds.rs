@@ -499,7 +499,8 @@ pub fn signatures() -> Vec<Vec<u8>> {
         ]);
         signatures::sign(&q.write().expect("zip"), &id, &o).expect("sign")
     };
-    vec![
+    let broken = broken_signatures(&odt);
+    let mut v = vec![
         odt,
         twice,
         docx,
@@ -509,5 +510,39 @@ pub fn signatures() -> Vec<Vec<u8>> {
         signature_data!("user-3des-rc2.p12").to_vec(),
         signature_data!("user-pbmac1.p12").to_vec(),
         signature_data!("ec.p12").to_vec(),
-    ]
+    ];
+    v.extend(broken);
+    v
+}
+
+/// Signatures with what once made the reader panic: a non-ASCII encoding name, a certificate
+/// time and a date zone with a multibyte character.
+fn broken_signatures(odt: &[u8]) -> Vec<Vec<u8>> {
+    const PART: &str = "META-INF/documentsignatures.xml";
+    let with = |f: &dyn Fn(&str) -> String| -> Vec<u8> {
+        let mut q = ooxml::Package::from_bytes(odt.to_vec()).expect("seed");
+        let x = String::from_utf8(q.part(PART).expect("seed")).expect("seed");
+        q.set(PART, f(&x).into_bytes());
+        q.write().expect("seed")
+    };
+    let encoding = with(&|x| x.replacen("encoding=\"UTF-8\"", "encoding=\u{e9}", 1));
+    let zone = with(&|x| {
+        let i = x.find("<dc:date").and_then(|i| x[i..].find('>').map(|j| i + j + 1)).expect("seed");
+        let j = i + x[i..].find('<').expect("seed");
+        format!("{}2026-12-22T10:00:00+0\u{e9}00{}", &x[..i], &x[j..])
+    });
+    let time = with(&|x| {
+        let i = x.find("<X509Certificate>").expect("seed") + "<X509Certificate>".len();
+        let j = i + x[i..].find('<').expect("seed");
+        let mut der = signatures::base64::decode(&x[i..j]).expect("seed");
+        // The first UTCTime: its year, two digits, becomes a two-byte character.
+        if let Some(k) = der.windows(2).position(|w| w == [0x17, 0x0d]) {
+            der[k + 2..k + 4].copy_from_slice("\u{e9}".as_bytes());
+        }
+        format!("{}{}{}", &x[..i], signatures::base64::encode(&der), &x[j..])
+    });
+    let v = vec![encoding, zone, time];
+    let original = with(&|x| x.to_string());
+    assert!(v.iter().all(|b| *b != original), "every seed changes the signature");
+    v
 }
