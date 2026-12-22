@@ -283,7 +283,7 @@ const ZOOM: Row = Always("Zoom", "", Action::Shared(Cmd::Zoom(Zo::Menu)));
 const FULL: Row = Always("Pantalla completa", "Ctrl+Mayús+J", Action::Shared(Cmd::FullScreen));
 
 const VIEW_WRITER: &[Row] = &[
-    Do("Reglas", wl(Am::Rulers)), Do("Marcas de formato", wl(Am::Marks)), Line,
+    Do("Reglas", wl(Am::Rulers)), Do("Marcas de formato", wl(Am::Marks)), Do("Límites de las tablas", wl(Am::CellEdges)), Line,
     Do("Navegador", wl(Am::Navigator)), Do("Estilos", wl(Am::Styles)), Rest, Line,
     DARK, Line, FULL, ZOOM,
 ];

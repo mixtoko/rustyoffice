@@ -115,7 +115,7 @@ impl WordCounts {
                     _ => self.total = None,
                 }
             }
-            Change::Join(..) | Change::All => self.total = None,
+            Change::Block(..) | Change::Join(..) | Change::All => self.total = None,
         }
     }
     fn total(&mut self, d: &Document) -> Count {

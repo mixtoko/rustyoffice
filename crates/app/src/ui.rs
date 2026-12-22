@@ -1188,6 +1188,7 @@ impl App {
             Some(View::Sheet(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
             Some(View::Word(v)) => {
                 v.marks = self.writer_layout.marks();
+                v.cell_edges = self.writer_layout.cell_edges();
                 v.paint(&mut l, &mut self.painter, area, e, t)
             }
             Some(View::Slides(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),

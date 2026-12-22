@@ -381,7 +381,9 @@ impl Editor {
         match page {
             Some(n) => self.insert_field_xml(sel, &format!("PAGEREF {name} \\h"), &self.page_label(n)),
             None => {
-                let t: String = self.paragraph(s.p).map(|p| p.text()).unwrap_or_default().trim().chars().take(200).collect();
+                // What is marked; if only a place is, its paragraph.
+                let marked = self.bookmark_text(name);
+                let t = marked.unwrap_or_else(|| self.paragraph(s.p).map(|p| p.text()).unwrap_or_default().trim().chars().take(200).collect());
                 let t = if t.is_empty() { name.to_string() } else { t };
                 self.insert_field_xml(sel, &format!("REF {name} \\h"), &t)
             }

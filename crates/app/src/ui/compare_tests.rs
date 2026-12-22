@@ -138,3 +138,33 @@ fn insert_a_document() {
     b.app.make(Action::Undo);
     assert_eq!(text(&b), ["Uno"]);
 }
+
+/// Somebody else's document, with a thread and a resolved comment, compared with an earlier version.
+#[test]
+fn comparing_keeps_the_comments() {
+    let dir = testdir::TempDir::new("compare-comments");
+    std::fs::create_dir_all(&*dir).unwrap();
+    let mut e = docx(&["El plazo es de veinte días", "El precio es cerrado"]);
+    let first = e.start().p;
+    let second = e.neighbor(first, 1).unwrap();
+    let on = |p, a, b| (document::edit::TextPos { p, i: a }, document::edit::TextPos { p, i: b });
+    e.set_comment(on(first, 3, 8), "¿Desde cuándo?").unwrap();
+    e.reply(on(first, 0, 0), 0, "Desde la firma").unwrap();
+    e.set_comment(on(second, 3, 9), "Confirmado").unwrap();
+    let last = e.doc.comments.iter().position(|c| c.text == "Confirmado").unwrap();
+    e.resolve_comment(on(first, 0, 0), last, true).unwrap();
+    let old = dir.join("old.docx");
+    std::fs::write(&old, docx(&["El plazo es de treinta días", "El precio es cerrado"]).bytes().unwrap()).unwrap();
+    let own = dir.join("own.docx");
+    std::fs::write(&own, e.bytes().unwrap()).unwrap();
+    let mut b = Bench::new();
+    b.app.open(own);
+    b.wait();
+    choose(&mut b, Task::Compare, &old);
+    assert_eq!(text(&b)[0].matches("treinta").count(), 1);
+    b.app.make(Action::Writer(Extra::DecideAll(true)));
+    assert_eq!(text(&b), ["El plazo es de veinte días", "El precio es cerrado"]);
+    let Some(View::Word(v)) = b.app.view() else { panic!() };
+    let c: Vec<_> = v.editor().unwrap().doc.comments.iter().map(|c| (c.text.clone(), c.parent, c.resolved)).collect();
+    assert_eq!(c, e.doc.comments.iter().map(|c| (c.text.clone(), c.parent, c.resolved)).collect::<Vec<_>>());
+}
