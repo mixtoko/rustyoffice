@@ -76,3 +76,36 @@ fn every_style_has_a_preview() {
     assert!(o.len() > 61 * 35);
     assert_eq!(style_names().len(), table_styles::COUNT + 1);
 }
+
+/// A book with a table, a totals row and formulas that read it, saved as ODS and read again.
+fn ods_round_trip() -> (Vec<u8>, ::spreadsheet::Workbook) {
+    let mut b = Bench::table();
+    b.app.edit(|e, v| e.create_table(&mut v.workbook, 0, Range::read("A1:B5").unwrap(), true, Some("TableStyleMedium9"))).unwrap();
+    b.app.edit(|e, v| e.set_total(&mut v.workbook, 0, 0, 1, Total::Function(::spreadsheet::tables::Function::Sum))).unwrap();
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(8, 0, "=SUMA(Tabla1[Ventas])".into()), (1, 4, "=Tabla1[@Ventas]*2".into())])).unwrap();
+    let x = b.app.edit(|e, v| e.bytes(&v.workbook)).unwrap();
+    let (ods, _) = crate::formats::for_saving(std::path::Path::new("a.ods"), std::path::Path::new("a.xlsx"), x).unwrap();
+    let p = testdir::shared_file("calc-tables-round-trip.ods");
+    std::fs::write(&p, &ods).unwrap();
+    let (back, _) = crate::formats::read(&p).unwrap();
+    std::fs::remove_file(p).unwrap();
+    let mut q = ooxml::Package::from_bytes(back).unwrap();
+    (ods, ::spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap())
+}
+
+#[test]
+fn saved_as_ods_and_read_again() {
+    let (ods, l) = ods_round_trip();
+    let content = {
+        let mut q = ooxml::Package::from_bytes(ods).unwrap();
+        String::from_utf8(q.part("content.xml").unwrap()).unwrap()
+    };
+    assert!(content.contains("table:database-range table:name=\"Tabla1\" table:target-range-address=\"Hoja1.A1:Hoja1.B6\" table:display-filter-buttons=\"true\" calcext:contains-footer=\"true\""), "{content}");
+    assert!(!content.contains("Tabla1["), "references to cells, as LibreOffice understands");
+    let h = &l.sheets[0];
+    let t = &h.tables[0];
+    assert_eq!((t.name.as_str(), t.range, t.totals, t.columns.clone()), ("Tabla1", Range::read("A1:B6").unwrap(), true, vec!["Region".to_string(), "Ventas".into()]));
+    assert_eq!((l.visible(h, 8, 0), l.visible(h, 5, 1), l.visible(h, 1, 4)), ("42".into(), "42".into(), "20".into()));
+    // The style stays as formats of the cells.
+    assert!(l.styles.style(h.style(0, 0)).fill.is_some());
+}

@@ -246,7 +246,10 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
         Some(t) => {
             let c = match t {
                 odf::Kind::Text => odf::text::from_docx(&ooxml),
-                odf::Kind::Sheet => odf::sheets::from_xlsx(&ooxml),
+                odf::Kind::Sheet => match spreadsheet::for_ods(&ooxml)? {
+                    Some(b) => odf::sheets::from_xlsx(&b),
+                    None => odf::sheets::from_xlsx(&ooxml),
+                },
                 odf::Kind::Presentation => odf::slides::from_pptx(&ooxml),
                 odf::Kind::Drawing => odf::slides::from_pptx_drawing(&ooxml),
             }?;

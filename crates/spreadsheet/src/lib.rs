@@ -67,7 +67,7 @@ pub mod autoformat;
 pub mod table_styles;
 pub mod tables;
 mod tables_edit;
-pub use tables_edit::Settings as TableSettings;
+pub use tables_edit::{for_ods, Settings as TableSettings};
 pub mod trace;
 pub mod areas;
 pub mod blank;

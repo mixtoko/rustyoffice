@@ -697,6 +697,29 @@ impl Editor {
     }
 }
 
+/// The workbook ready for OpenDocument, which has no tables of its own: their style stays as
+/// formats of the cells and the formulas get references to cells. `None` if it has no tables.
+pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
+    let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(err)?;
+    if !q.names().any(|n| n.starts_with("xl/tables/")) {
+        return Ok(None);
+    }
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).map_err(err)?;
+    if l.sheets.iter().all(|h| h.tables.is_empty()) {
+        return Ok(None);
+    }
+    let mut e = Editor::from_package(q).map_err(err)?;
+    for i in 0..l.sheets.len() {
+        let sheet = l.sheets[i].name.clone();
+        for k in 0..l.sheets[i].tables.len() {
+            let t = l.sheets[i].tables[k].clone();
+            e.bake(&mut l, i, &t)?;
+            e.rewrite_everywhere(&mut l, &|h, at, f| tables::to_a1(f, &t, (h != i).then_some(sheet.as_str()), at, h == i && t.range.contains(at.0, at.1)))?;
+        }
+    }
+    e.bytes(&l).map(Some)
+}
+
 /// The tables after typing `v`, the formulas their new rows get and the names their new columns
 /// get in the header; `None` if none grows.
 #[allow(clippy::type_complexity)]
