@@ -37,6 +37,7 @@ mod pivot_edit;
 mod pivot_layout;
 mod places;
 pub use pivot_edit::Target;
+mod inherit;
 pub mod input;
 pub mod styles;
 pub mod eval;

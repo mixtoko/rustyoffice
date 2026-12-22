@@ -500,7 +500,7 @@ impl Editor {
     }
 
     /// Understands what the user typed. Also returns the format that suits it.
-    pub(crate) fn read(&self, l: &Workbook, i: usize, f: u32, c: u32, t: &str) -> R<(Content, Option<&'static str>)> {
+    pub(crate) fn read(&self, l: &Workbook, i: usize, f: u32, c: u32, t: &str) -> R<(Content, Option<std::borrow::Cow<'static, str>>)> {
         if t.chars().take(32_768).count() > 32_767 {
             return Err("Una celda admite como mucho 32.767 caracteres".into());
         }
@@ -521,8 +521,8 @@ impl Editor {
         if t.starts_with('=') && t.len() > 1 {
             let x = functions::from_local_with(t, &|n| l.defined(n))?;
             let x = crate::tables_edit::qualify(l, i, (f, c), x);
-            let date = functions::returns_date(&x);
-            return Ok((Self::typed_formula(l, i, f, c, x), date.filter(|_| fmt.is_general())));
+            let suits = fmt.is_general().then(|| functions::returns_date(&x).map(Into::into).or_else(|| crate::inherit::code(l, i, &x).map(Into::into))).flatten();
+            return Ok((Self::typed_formula(l, i, f, c, x), suits));
         }
         let s = t.trim();
         let cv = ooxml::regional::current();
@@ -558,7 +558,7 @@ impl Editor {
                 DateTime => "dd/mm/yyyy h:mm",
             };
             let v = if k == Number && fmt.is_percent() { v / 100. } else { v };
-            return Ok((Content::from_value(Value::Num(v)), (!code.is_empty() && fmt.is_general()).then_some(code)));
+            return Ok((Content::from_value(Value::Num(v)), (!code.is_empty() && fmt.is_general()).then_some(code.into())));
         }
         txt(t)
     }

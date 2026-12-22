@@ -895,7 +895,7 @@ impl Editor {
             self.table_styles()?;
         }
         let csv = self.csv.is_some();
-        let mut memo: HashMap<(u16, usize, Option<&'static str>), u16> = HashMap::new();
+        let mut memo: HashMap<(u16, usize, Option<std::borrow::Cow<'static, str>>), u16> = HashMap::new();
         // Formats told apart by what they are: thousands of cells may share a handful.
         let mut looks: HashMap<String, usize> = HashMap::new();
         let mut v = Vec::with_capacity((rows * cols) as usize);
@@ -920,7 +920,7 @@ impl Editor {
                 let style = if formats || fmt.is_some() {
                     let n = looks.len();
                     let k = *looks.entry(format!("{:?}", x.look)).or_insert(n);
-                    let key = (base, if formats { k } else { usize::MAX }, fmt);
+                    let key = (base, if formats { k } else { usize::MAX }, fmt.clone());
                     match memo.get(&key) {
                         Some(s) => Some(*s),
                         None => {

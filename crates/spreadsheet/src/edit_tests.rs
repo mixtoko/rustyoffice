@@ -251,11 +251,11 @@ fn csv_as_workbook() {
     e.write(&mut l, 0, vec![(4, 0, "4/3/2026".into()), (4, 2, "=SUMA(C2:C4)".into())]).unwrap();
     assert_eq!(e.csv_losses(&l).len(), 1);
     e.style(&mut l, 0, r("A1"), &|_, _| vec![Restyle::Bold(true)]).unwrap();
-    assert_eq!((ve(&l, 0, "C5"), e.csv_losses(&l).len()), ("1247,5".into(), 2));
+    assert_eq!((ve(&l, 0, "C5"), e.csv_losses(&l).len()), ("1.247,50".into(), 2));
     assert_eq!(all(&saved(&mut e, &l)), all(&l));
     let text = String::from_utf8(e.csv_bytes(&l).unwrap()).unwrap();
     assert!(text.starts_with(std::str::from_utf8(b).unwrap()), "{text}");
-    assert!(text.ends_with("\n04/03/2026;;1247,5\n"), "{text}");
+    assert!(text.ends_with("\n04/03/2026;;1.247,50\n"), "{text}");
     while e.undo(&mut l, false).is_some() {}
     assert_eq!(e.csv_bytes(&l).unwrap(), b);
     // With points in the file, what is new is written with points; deleted columns go away.
@@ -268,6 +268,27 @@ fn csv_as_workbook() {
     assert_eq!((ve(&l, 0, "A2"), e.csv_bytes(&l).unwrap()), ("3,8".into(), b"a,b,c\n3.75,2.25,x\n".to_vec()));
     e.write(&mut l, 0, vec![(0, 2, String::new()), (1, 2, String::new())]).unwrap();
     assert_eq!(e.csv_bytes(&l).unwrap(), b"a,b\n3.75,2.25\n");
+}
+
+/// A formula in a cell without a format takes the one of what it adds up.
+#[test]
+fn formulas_take_the_format_of_their_cells() {
+    let (mut l, mut e) = empty();
+    let mut put = |a: &str, t: &str| {
+        let p = crate::cell_ref(a).unwrap();
+        e.write(&mut l, 0, vec![(p.0, p.1, t.into())]).unwrap();
+        ve(&l, 0, a)
+    };
+    for (a, t) in [("A1", "importe"), ("A2", "10,50 €"), ("A3", "2 €"), ("B2", "01/02/2026"), ("B3", "15/02/2026"), ("C2", "21%"), ("D2", "3")] {
+        put(a, t);
+    }
+    let v = ["=SUMA(A1:A3)", "=A2*C2", "=A2+A2*C2", "=A2/D2", "=A2/A3", "=B2+30", "=B3-B2", "=D2*2", "=BUSCARV(\"x\";A1:B3;2;0)", "=SI(D2>1;A2;0)", "=100+C2", "=C2+C2"];
+    let got: Vec<String> = v.iter().map(|t| put("F1", "") + &put(&format!("G{}", v.iter().position(|x| x == t).unwrap() + 1), t)).collect();
+    assert_eq!(got, ["12,50 €", "2,21 €", "12,71 €", "3,50 €", "5,25", "03/03/2026", "14", "6", "#N/D", "10,50 €", "100,21", "42%"]);
+    // A cell with its own format keeps it.
+    e.style(&mut l, 0, r("H1"), &|_, _| vec![Restyle::Format("0.000".into())]).unwrap();
+    e.write(&mut l, 0, vec![(0, 7, "=A2".into())]).unwrap();
+    assert_eq!(ve(&l, 0, "H1"), "10,500");
 }
 
 /// Many random changes: what is saved is always what is visible, and undo goes back to the start.

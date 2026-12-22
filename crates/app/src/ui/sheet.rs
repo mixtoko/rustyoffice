@@ -152,6 +152,7 @@ impl App {
     }
     /// Ends the edit and moves the cursor. Returns `false` if what was typed is not valid and must be fixed.
     pub(super) fn confirm_cell(&mut self, df: i64, dc: i64) -> bool {
+        self.accept_autoinput();
         let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.take()) else { return true };
         let (f, col) = c.pos;
         let text = c.field.text.clone();
