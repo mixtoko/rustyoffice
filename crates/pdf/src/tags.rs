@@ -255,9 +255,10 @@ struct Out {
 }
 /// What is known of a page while it is written.
 pub(crate) struct PageTags {
-    /// The texts of the page by their shape (which repeated words share): where each one is,
-    /// its paragraph and the number of that paragraph on the page.
-    texts: HashMap<usize, Vec<([f32; 3], u32, u32)>>,
+    /// Paragraph of each text of the page, and the number of that paragraph on the page.
+    texts: Vec<(u32, u32)>,
+    /// Texts and their commands come in the same order: where the last one was found.
+    cursor: usize,
     mcid: u32,
     /// Element of each MCID.
     parents: Vec<u32>,
@@ -312,46 +313,48 @@ impl Tagger {
         }
     }
     pub(crate) fn begin_page(&self, p: &Page, page: usize) -> PageTags {
-        let mut texts = HashMap::with_capacity(p.texts.len());
+        let mut texts = Vec::with_capacity(p.texts.len());
         // Paragraph of each run of texts up to an end of paragraph: what has no paragraph of
         // its own (a list marker, a note's mark) is part of the one it is drawn with.
-        let mut group: Vec<u32> = vec![];
-        let mut first = 0;
-        for t in &p.texts {
+        let (mut first, mut from, mut k) = (0, 0, 0);
+        for (i, t) in p.texts.iter().enumerate() {
             if first == 0 {
                 first = t.source.p;
             }
-            if t.following == After::Paragraph {
-                group.push(first);
-                first = 0;
+            texts.push((t.source.p, k));
+            if t.following == After::Paragraph || i + 1 == p.texts.len() {
+                for x in &mut texts[from..] {
+                    if x.0 == 0 {
+                        x.0 = first;
+                    }
+                }
+                (first, from, k) = (0, i + 1, k + 1);
             }
         }
-        group.push(first);
-        let mut k = 0;
-        for t in &p.texts {
-            let para = if t.source.p == 0 { group[k] } else { t.source.p };
-            texts.entry(std::sync::Arc::as_ptr(&t.shape) as usize).or_insert_with(Vec::new).push(([t.x, t.y, t.h], para, k as u32));
-            if t.following == After::Paragraph {
-                k += 1;
-            }
-        }
-        PageTags { texts, mcid: 0, parents: vec![], open: None, page }
+        PageTags { texts, cursor: 0, mcid: 0, parents: vec![], open: None, page }
+    }
+    /// The text of the page a text command draws: the same shape (repeated words share it) at
+    /// the same place, looked for near the last one found.
+    fn text_of(p: &Page, t: &mut PageTags, shape: &std::sync::Arc<render::Shape>, x: f32) -> Option<(u32, u32)> {
+        const NEAR: usize = 256;
+        let n = p.texts.len();
+        let is = |i: usize| std::sync::Arc::ptr_eq(&p.texts[i].shape, shape) && (p.texts[i].x - x).abs() < 0.05;
+        let ahead = t.cursor..n.min(t.cursor + NEAR);
+        let found = ahead.clone().find(|i| is(*i)).or_else(|| (t.cursor.saturating_sub(NEAR)..t.cursor).rev().find(|i| is(*i))).or_else(|| (0..n).find(|i| !ahead.contains(i) && is(*i)))?;
+        t.cursor = found + 1;
+        t.texts.get(found).copied()
     }
     /// The figure an object of the page is, if a point falls inside it.
     fn figure_at(&self, p: &Page, x: f32, y: f32) -> Option<u32> {
         p.objects.iter().rev().filter(|o| x >= o.bbox[0] - 0.5 && y >= o.bbox[1] - 0.5 && x <= o.bbox[0] + o.bbox[2] + 0.5 && y <= o.bbox[1] + o.bbox[3] + 0.5).find_map(|o| self.s.figures.get(&(o.source.p, o.source.begin)).copied())
     }
     /// What a command belongs to.
-    pub(crate) fn tag_of(&mut self, o: &render::Command, p: &Page, t: &PageTags, links: bool) -> Option<Tag> {
+    pub(crate) fn tag_of(&mut self, o: &render::Command, p: &Page, t: &mut PageTags, links: bool) -> Option<Tag> {
         use render::Command as C;
         let (x, y) = match o {
             C::Clip { .. } | C::EndClip => return None,
             C::Text { shape, x, y, size, .. } => {
-                let found = t.texts.get(&(std::sync::Arc::as_ptr(shape) as usize)).and_then(|v| {
-                    let at = |q: &[f32; 3]| (q[0] - *x).abs() < 0.05 && *y >= q[1] - 1. && *y <= q[1] + q[2] + 1.;
-                    v.iter().find(|e| at(&e.0)).or_else(|| (v.len() == 1).then(|| &v[0])).map(|e| (e.1, e.2))
-                });
-                if let Some((para, k)) = found {
+                if let Some((para, k)) = Self::text_of(p, t, shape, *x) {
                     if self.s.artifacts.contains(&para) {
                         return Some(Tag::Artifact);
                     }

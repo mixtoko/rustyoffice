@@ -227,3 +227,43 @@ fn write_form_docx() {
     let mut e = form_document();
     std::fs::write(std::env::var("SAMPLE_DOCX").unwrap(), e.bytes().unwrap()).unwrap();
 }
+
+/// Time of a tagged export against a plain one, and of the EPUB, on a real-sized file:
+/// `RUSTYOFFICE_MEASURE=doc.docx cargo test --release -p pdf measure_tags -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn measure_tags() {
+    let Some(r) = std::env::var_os("RUSTYOFFICE_MEASURE") else { return };
+    let d = document::edit::Editor::new(std::fs::read(&r).unwrap()).unwrap().doc;
+    let p = laid_out(&d);
+    let median = |f: &mut dyn FnMut() -> usize| {
+        let mut v: Vec<(std::time::Duration, usize)> = (0..7).map(|_| {
+            let t = std::time::Instant::now();
+            let n = f();
+            (t.elapsed(), n)
+        }).collect();
+        v.sort();
+        v[3]
+    };
+    let plain = median(&mut || create_with(&p, &Options::default(), &AtomicBool::new(false)).unwrap().len());
+    let tagged = median(&mut || {
+        let op = Options { tags: Some(Arc::new(tags::from_document(&d, "es-ES"))), ..Default::default() };
+        create_with(&p, &op, &AtomicBool::new(false)).unwrap().len()
+    });
+    let structure = median(&mut || tags::from_document(&d, "es-ES").nodes.len());
+    let s = Arc::new(tags::from_document(&d, "es-ES"));
+    let prebuilt = median(&mut || create_with(&p, &Options { tags: Some(s.clone()), ..Default::default() }, &AtomicBool::new(false)).unwrap().len());
+    eprintln!("estructura {:?} ({} nodos), escritura con ella hecha {:?}", structure.0, structure.1, prebuilt.0);
+    let epub = median(&mut || document::epub::write(&d, &document::epub::EpubOptions { cover: true, ..Default::default() }).unwrap().len());
+    eprintln!("{} páginas: PDF {:?} ({} B), etiquetado {:?} ({} B, {:+.1} %), EPUB {:?} ({} B)", p.len(), plain.0, plain.1, tagged.0, tagged.1, (tagged.0.as_secs_f64() / plain.0.as_secs_f64() - 1.) * 100., epub.0, epub.1);
+}
+
+#[test]
+#[ignore]
+fn write_measured() {
+    let Some(r) = std::env::var_os("RUSTYOFFICE_MEASURE") else { return };
+    let d = document::edit::Editor::new(std::fs::read(&r).unwrap()).unwrap().doc;
+    let p = laid_out(&d);
+    let op = Options { tags: Some(Arc::new(tags::from_document(&d, "es-ES"))), ..Default::default() };
+    std::fs::write(std::env::var("SAMPLE_PDF").unwrap(), create_with(&p, &op, &AtomicBool::new(false)).unwrap()).unwrap();
+}
