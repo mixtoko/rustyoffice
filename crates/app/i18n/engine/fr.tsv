@@ -1014,3 +1014,4 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	il contient des groupes incompréhensibles
 no se ha podido leer el diccionario personal	le dictionnaire personnel n'a pas pu être lu
 el diccionario personal está lleno	le dictionnaire personnel est plein
+Los datos XML propios del documento (customXml) no se guardan en ODT.	Les données XML propres au document (customXml) ne sont pas enregistrées en ODT.

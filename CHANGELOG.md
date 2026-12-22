@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- The alternative text and the title of a group are kept between ODP and PPTX.
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
 - PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in a copy, or in the PDF itself if asked; either is still a form, and filling it in again starts from what was typed. Opening one tells it. Scripts of the PDF are not run.
@@ -53,6 +54,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- `_xlfn.IFERROR`, `_xlfn.SUMIFS` and the other functions of Excel 2007 that some files bring with a prefix they should not have are read as what they are, and written in ODS and XLSX as Excel and LibreOffice know them.
 - Pictures in a sheet can be cropped, replaced by another in the same place, made brighter, greyer or more transparent, and given an alternative text (right-click > Format Picture); the crop and colours of the file are now drawn.
 - A CSV or TSV with a single column keeps the commas, semicolons and tabs of its texts: they were read as more columns.
 - What a merged range covers is no longer lost when opening an ODS, and shows again when the range is split.
@@ -96,6 +98,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
+- The alternative text of a group of shapes is kept when an ODT is opened, and a heading of a list marked as having no number has none.
+- Saving a DOCX as ODT says when the data other programs keep in it (`customXml`) stays out.
 - Insert > Fields > Fixed Date or Another Format puts the date of today as it is written in the language of the text («22 de
   diciembre de 2026», with the day of the week, short…), as text that stays or as a field that is updated.
 - Table > Cell Margins changes the room between the edges and the text, in the chosen cells or in the whole table, and

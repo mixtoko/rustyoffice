@@ -498,3 +498,4 @@ Un campo agrupado por fechas tiene números que no son fechas	Um campo agrupado 
 Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Um campo agrupado tem textos ou erros entre suas datas ou números: corrija-os ou desagrupe-o
 tiene unos grupos que no se entienden	tem grupos que não podem ser entendidos
 el diccionario personal está lleno	o dicionário pessoal está cheio
+Los datos XML propios del documento (customXml) no se guardan en ODT.	Os dados XML próprios do documento (customXml) não são salvos em ODT.

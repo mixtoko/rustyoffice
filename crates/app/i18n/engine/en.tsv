@@ -1015,3 +1015,4 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	it has groups that cannot be understood
 no se ha podido leer el diccionario personal	the personal dictionary could not be read
 el diccionario personal está lleno	the personal dictionary is full
+Los datos XML propios del documento (customXml) no se guardan en ODT.	The document's own XML data (customXml) is not saved in ODT.

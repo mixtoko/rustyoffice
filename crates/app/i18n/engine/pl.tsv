@@ -994,3 +994,4 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	zawiera grupy, których nie można zrozumieć
 no se ha podido leer el diccionario personal	nie udało się odczytać słownika osobistego
 el diccionario personal está lleno	słownik osobisty jest pełny
+Los datos XML propios del documento (customXml) no se guardan en ODT.	Własne dane XML dokumentu (customXml) nie są zapisywane w ODT.

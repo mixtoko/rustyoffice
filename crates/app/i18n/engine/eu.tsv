@@ -994,3 +994,4 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	ulertzen ez diren taldeak ditu
 no se ha podido leer el diccionario personal	ezin izan da hiztegi pertsonala irakurri
 el diccionario personal está lleno	hiztegi pertsonala beteta dago
+Los datos XML propios del documento (customXml) no se guardan en ODT.	Dokumentuaren berezko XML datuak (customXml) ez dira ODTn gordetzen.
