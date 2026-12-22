@@ -83,6 +83,8 @@ pub(super) enum Source {
     Sheet,
     /// The view of a drawing.
     Drawing,
+    /// The windows of the program.
+    Windows,
 }
 
 /// A name of the table in the language of the interface; some say in which context.
@@ -287,6 +289,7 @@ impl App {
                 self.sheet_options(i, &mut v);
                 v
             }
+            Source::Windows => self.windows_options(),
             Source::Drawing => match self.view() {
                 Some(View::Slides(v)) => impress::view_items(v),
                 _ => vec![],
@@ -401,7 +404,7 @@ impl App {
         let tops = table::bar(k);
         let place = |app: &App, g: Go| app.areas.iter().find(|z| z.1 == Action::Menus(g)).map(|z| (z.0[0], z.0[1] + z.0[3] + 1.));
         let v = match g {
-            Go::Quit => return self.quit(),
+            Go::Quit => return Some(WindowCommand::Leave),
             Go::More => (0..tops.len() as u8).filter(|i| place(self, Go::Top(*i)).is_none()).map(|i| op(self.menus_title(i), "›", Action::Menus(Go::Top(i)))).collect(),
             Go::Top(i) => {
                 let m = tops.get(i as usize)?;

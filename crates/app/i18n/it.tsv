@@ -3997,6 +3997,22 @@ Texto si no	Testo altrimenti
 Texto si se cumple	Testo se è vero
 Valor (nada: vacío)	Valore (niente: vuoto)
 es distinto de	è diverso da
+Nueva ventana	Nuova finestra
+Cerrar la ventana	Chiudi la finestra
+No se ha guardado: ese archivo está abierto en otra ventana	Non salvato: il file è aperto in un'altra finestra
+Mover el documento a otra ventana	Sposta il documento in un'altra finestra
+Mover a otra ventana	Sposta in un'altra finestra
+Ventana nueva	Nuova finestra
+No se puede mover el documento mientras hay algo en marcha con él	Impossibile spostare il documento mentre è in corso un'operazione
+No se ha movido: la otra ventana tiene un diálogo abierto	Non spostato: l'altra finestra ha una finestra di dialogo aperta
+El PDF de «{}» todavía se está haciendo	Il PDF di «{}» è ancora in fase di creazione
+«{}» todavía se está combinando	La stampa unione di «{}» è ancora in corso
+«{}» se está firmando	«{}» è in corso di firma
+Si se cierra ahora, no se termina.	Se chiudi ora, non verrà completato.
+Si se cierra ahora, se queda sin firmar.	Se chiudi ora, non verrà firmato.
+No terminarlo	Non completare
+Se cerrará cuando esté terminado	Si chiuderà al termine
+Se cerrará cuando esté firmado	Si chiuderà una volta firmato
 Empieza	Inizia
 Al acabar la presentación	Alla fine della presentazione
 Al pasar de diapositiva	Al cambio di diapositiva
@@ -4048,5 +4064,6 @@ Título del eje secundario	Titolo dell’asse secondario
 Título del eje vertical	Titolo dell’asse verticale
 1 fórmula	1 formula
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La presentazione avvia da sola troppi video o suoni: fai clic su quelli mancanti
+ese archivo está abierto en otra ventana	il file è aperto in un'altra finestra
 Láser	Laser
 ✓ Láser	✓ Laser

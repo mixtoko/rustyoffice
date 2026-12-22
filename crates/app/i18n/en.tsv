@@ -3997,6 +3997,22 @@ Texto si no	Otherwise, text
 Texto si se cumple	Text if so
 Valor (nada: vacío)	Value (nothing: empty)
 es distinto de	is not equal to
+Nueva ventana	New Window
+Cerrar la ventana	Close Window
+No se ha guardado: ese archivo está abierto en otra ventana	Not saved: that file is open in another window
+Mover el documento a otra ventana	Move Document to Another Window
+Mover a otra ventana	Move to Another Window
+Ventana nueva	New Window
+No se puede mover el documento mientras hay algo en marcha con él	The document cannot be moved while something is in progress with it
+No se ha movido: la otra ventana tiene un diálogo abierto	Not moved: the other window has a dialog open
+El PDF de «{}» todavía se está haciendo	The PDF of “{}” is still being made
+«{}» todavía se está combinando	“{}” is still being merged
+«{}» se está firmando	“{}” is being signed
+Si se cierra ahora, no se termina.	If you close it now, it will not be finished.
+Si se cierra ahora, se queda sin firmar.	If you close it now, it will not be signed.
+No terminarlo	Do Not Finish
+Se cerrará cuando esté terminado	It will close when it is finished
+Se cerrará cuando esté firmado	It will close when it is signed
 Empieza	Starts
 Al acabar la presentación	When the slide show ends
 Al pasar de diapositiva	When the slide changes
@@ -4048,5 +4064,6 @@ Título del eje secundario	Secondary axis title
 Título del eje vertical	Vertical axis title
 1 fórmula	1 formula
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	The presentation starts too many videos or sounds by itself: click on the ones left out
+ese archivo está abierto en otra ventana	that file is open in another window
 Láser	Laser
 ✓ Láser	✓ Laser

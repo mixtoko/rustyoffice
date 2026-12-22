@@ -106,6 +106,9 @@ pub fn pointer(w: &Window) -> Option<(f64, f64)> {
 pub fn request_token(_: &Window) -> bool {
     false
 }
+pub fn token_for_another(_: &Window) -> Option<winit::event_loop::AsyncRequestSerial> {
+    None
+}
 pub fn token_received(_: winit::window::ActivationToken) {}
 pub fn activation(_: &ActiveEventLoop, w: &Window, _: String) -> bool {
     w.focus_window();

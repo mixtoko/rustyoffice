@@ -62,6 +62,15 @@ impl State {
     pub fn loaded(&mut self, id: u64) {
         self.seen.retain(|i| *i != id);
     }
+    /// The tab goes to another window. Returns whether it had its zoom.
+    pub fn take(&mut self, id: u64) -> bool {
+        let n = self.seen.len();
+        self.loaded(id);
+        self.seen.len() < n
+    }
+    pub fn put(&mut self, id: u64) {
+        self.seen.push(id);
+    }
     fn last(&mut self, key: &'static str) -> Option<Choice> {
         if let Some(x) = self.last.iter().find(|x| x.0 == key) {
             return x.1;
