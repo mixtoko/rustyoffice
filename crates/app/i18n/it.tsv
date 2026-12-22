@@ -1111,7 +1111,6 @@ Las hojas se guardarán así como CSV	I fogli verranno salvati come CSV così
 No hay nada que leer con estas opciones	Non c'è niente da leggere con queste opzioni
 Opciones al guardar como CSV	Opzioni di salvataggio CSV
 Otro	Altro
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Fai clic sull'intestazione di una colonna, o premi Spazio, per cambiarne il tipo. ← → selezionano una colonna.
 Separador:	Separatore:
 Simples '	Singole '
 Tabulador	Tabulazione
@@ -3970,6 +3969,29 @@ El formulario de «{}» se está guardando	Il modulo di «{}» è in fase di sal
 Si se cierra ahora, se pierde lo que has rellenado.	Se chiudi ora, perdi ciò che hai compilato.
 Se cerrará cuando acabe de guardarse el formulario	Si chiuderà quando il modulo sarà salvato
 El formulario no se ha guardado	Il modulo non è stato salvato
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	legge altre cartelle di lavoro: si vedono i valori salvati (Modifica > Collegamenti ad altre cartelle)
+1 libro actualizado	1 cartella aggiornata
+{} libros actualizados	{} cartelle aggiornate
+Actualizar todos	Aggiorna tutti
+Cambiar el origen…	Cambia origine…
+El archivo es demasiado grande	Il file è troppo grande
+El vínculo ha cambiado mientras se leía	Il collegamento è cambiato durante la lettura
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Si trova su un altro computer della rete: non viene letto. I suoi valori restano.
+Leyendo los otros libros…	Lettura delle altre cartelle…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	Le altre cartelle vengono lette solo quando si aggiorna. Fallo se ti fidi di questo documento.
+Ninguna fórmula lee otro libro.	Nessuna formula legge un’altra cartella.
+No es una hoja de cálculo	Non è un foglio di calcolo
+No se ha podido leer «{}»: {}	Impossibile leggere «{}»: {}
+Romper el vínculo	Interrompi collegamento
+Tiene contraseña: ábrelo antes en otra pestaña	Ha una password: aprilo prima in un’altra scheda
+Vínculos con otros libros	Collegamenti ad altre cartelle
+Vínculos con otros libros…	Collegamenti ad altre cartelle…
+Ya se están leyendo otros libros	Altre cartelle sono già in lettura
+sin leer	non letto
+valores guardados	valori salvati
+{} fórmulas	{} formule
+«{}» ya no tiene la hoja «{}»	«{}» non ha più il foglio «{}»
+Tamaño de la imagen (mm)	Dimensioni dell’immagine (mm)
 Campos de usuario y propiedades…	Campi utente e proprietà…
 Texto según una condición…	Testo condizionale…
 Campos de usuario y propiedades	Campi utente e proprietà
@@ -4056,7 +4078,27 @@ Todo el gráfico	Tutto il grafico
 Título del eje horizontal	Titolo dell’asse orizzontale
 Título del eje secundario	Titolo dell’asse secondario
 Título del eje vertical	Titolo dell’asse verticale
+1 fórmula	1 formula
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La presentazione avvia da sola troppi video o suoni: fai clic su quelli mancanti
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	Trascinando una cella con uno di essi si scrivono i successivi.
+Ancho fijo	Larghezza fissa
+Buscar en todas las hojas (Alt+S)	Cerca in tutti i fogli (Alt+S)
+Columnas en las letras:	Colonne alle lettere:
+Editar las listas…	Modifica elenchi…
+Hojas	Fogli
+Listas para rellenar	Elenchi di riempimento
+Los días y los meses ya están. También sirven para ordenar.	Giorni e mesi ci sono già. Servono anche per ordinare.
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Fai clic sul titolo di una colonna per sceglierne il tipo. Con la tastiera, ← → e Spazio.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Fai clic tra due lettere per aggiungere o togliere una colonna, e sul titolo per sceglierne il tipo.
+Una lista en cada línea, con sus textos separados por comas:	Un elenco per riga, con i testi separati da virgole:
+Una lista necesita al menos dos textos: {}	Un elenco richiede almeno due testi: {}
+Estándar	Standard
+Fecha (AMD)	Data (AMG)
+Fecha (DMA)	Data (GMA)
+Fecha (MDA)	Data (MGA)
 ese archivo está abierto en otra ventana	il file è aperto in un'altra finestra
 Láser	Laser
 ✓ Láser	✓ Laser
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Trascina sulla pagina per disegnarla. Un clic la inserisce con le dimensioni consuete; Invio permette di scriverle; Esc annulla.
+Aquí no se puede dibujar: empieza dentro de la página	Qui non si può disegnare: inizia dentro la pagina
+Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Per un grafico, scegli colonne con le stesse righe o righe con le stesse colonne

@@ -170,7 +170,9 @@ impl App {
                 _ => {}
             }
         }
-        self.edit_group(|e, l, i| e.fill_sides(l, i, &v, side));
+        if self.edit_group(|e, l, i| e.fill_sides(l, i, &v, side)).is_some() {
+            self.grow_columns(&v);
+        }
     }
     pub(super) fn optimal_widths(&mut self, v: &[(u32, u32)]) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };

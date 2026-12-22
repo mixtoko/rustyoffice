@@ -1087,7 +1087,6 @@ Las hojas se guardarán así como CSV	W ten sposób arkusze będą zapisywane ja
 No hay nada que leer con estas opciones	Przy tych opcjach nie ma nic do odczytania
 Opciones al guardar como CSV	Opcje zapisu CSV
 Otro	Inny
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Kliknij nagłówek kolumny lub naciśnij spację, aby zmienić jej typ. ← → wybierają kolumnę.
 Separador:	Separator:
 Simples '	Pojedynczy '
 Tabulador	Tabulator
@@ -3906,6 +3905,29 @@ El formulario de «{}» se está guardando	Formularz „{}” jest zapisywany
 Si se cierra ahora, se pierde lo que has rellenado.	Jeśli zamkniesz teraz, wpisane dane zostaną utracone.
 Se cerrará cuando acabe de guardarse el formulario	Zamknie się po zapisaniu formularza
 El formulario no se ha guardado	Formularz nie został zapisany
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	czyta inne skoroszyty: widać zapisane wartości (Edycja > Łącza do innych skoroszytów)
+1 libro actualizado	Zaktualizowano 1 skoroszyt
+{} libros actualizados	Zaktualizowane skoroszyty: {}
+Actualizar todos	Aktualizuj wszystkie
+Cambiar el origen…	Zmień źródło…
+El archivo es demasiado grande	Plik jest za duży
+El vínculo ha cambiado mientras se leía	Łącze zmieniło się podczas odczytu
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Jest na innym komputerze w sieci: nie jest czytany. Jego wartości zostają.
+Leyendo los otros libros…	Czytanie innych skoroszytów…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	Inne skoroszyty są czytane tylko przy aktualizacji. Zrób to, jeśli ufasz temu dokumentowi.
+Ninguna fórmula lee otro libro.	Żadna formuła nie czyta innego skoroszytu.
+No es una hoja de cálculo	To nie jest arkusz kalkulacyjny
+No se ha podido leer «{}»: {}	Nie udało się odczytać „{}”: {}
+Romper el vínculo	Przerwij łącze
+Tiene contraseña: ábrelo antes en otra pestaña	Ma hasło: najpierw otwórz go w innej karcie
+Vínculos con otros libros	Łącza do innych skoroszytów
+Vínculos con otros libros…	Łącza do innych skoroszytów…
+Ya se están leyendo otros libros	Inne skoroszyty są już czytane
+sin leer	nieprzeczytany
+valores guardados	zapisane wartości
+{} fórmulas	formuły: {}
+«{}» ya no tiene la hoja «{}»	„{}” nie ma już arkusza „{}”
+Tamaño de la imagen (mm)	Rozmiar obrazu (mm)
 Campos de usuario y propiedades…	Pola użytkownika i właściwości…
 Texto según una condición…	Tekst warunkowy…
 Campos de usuario y propiedades	Pola użytkownika i właściwości
@@ -3992,7 +4014,27 @@ Todo el gráfico	Cały wykres
 Título del eje horizontal	Tytuł osi poziomej
 Título del eje secundario	Tytuł osi pomocniczej
 Título del eje vertical	Tytuł osi pionowej
+1 fórmula	1 formuła
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Prezentacja sama uruchamia zbyt wiele filmów lub dźwięków: kliknij te, których brakuje
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	Przeciągnięcie komórki z jednym z nich wpisuje następne.
+Ancho fijo	Stała szerokość
+Buscar en todas las hojas (Alt+S)	Szukaj we wszystkich arkuszach (Alt+S)
+Columnas en las letras:	Kolumny od znaków:
+Editar las listas…	Edytuj listy…
+Hojas	Arkusze
+Listas para rellenar	Listy wypełniania
+Los días y los meses ya están. También sirven para ordenar.	Dni i miesiące już są. Służą też do sortowania.
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Kliknij tytuł kolumny, aby wybrać jej typ. Z klawiatury: ← → i spacja.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Kliknij między dwoma znakami, aby dodać lub usunąć kolumnę, a tytuł, aby wybrać typ.
+Una lista en cada línea, con sus textos separados por comas:	Jedna lista w wierszu, teksty rozdzielone przecinkami:
+Una lista necesita al menos dos textos: {}	Lista wymaga co najmniej dwóch tekstów: {}
+Estándar	Standardowy
+Fecha (AMD)	Data (RMD)
+Fecha (DMA)	Data (DMR)
+Fecha (MDA)	Data (MDR)
 ese archivo está abierto en otra ventana	ten plik jest otwarty w innym oknie
 Láser	Laser
 ✓ Láser	✓ Laser
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Przeciągnij po stronie, aby narysować. Kliknięcie wstawia kształt w zwykłym rozmiarze; Enter pozwala wpisać rozmiar; Esc anuluje.
+Aquí no se puede dibujar: empieza dentro de la página	Tutaj nie można rysować: zacznij wewnątrz strony
+Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Do wykresu wybierz kolumny z tymi samymi wierszami albo wiersze z tymi samymi kolumnami

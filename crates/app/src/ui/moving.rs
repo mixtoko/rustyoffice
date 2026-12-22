@@ -27,7 +27,7 @@ impl App {
         let busy = p.is_loading || p.reloading || matches!(p.view, View::Loading) || p.conversion.is_some() || p.printing || p.filling.is_busy();
         // The answer to a file being chosen may depend on what was asked here: how to export
         // it, whether to redact it.
-        let exporting = self.wants_pdf || self.imp.pending.is_some() || self.imp.waiting.is_some() || self.signing.busy(p.id);
+        let exporting = self.wants_pdf || self.imp.pending.is_some() || self.imp.waiting.is_some() || self.signing.busy(p.id) || self.books.busy == Some(p.id);
         !(busy || exporting || self.show.is_some() || self.modal() || self.comparing() || self.solving.running() || self.combining())
     }
     /// Takes the tab in view out of this window. `None`, saying why, if it cannot be now.

@@ -183,7 +183,12 @@ pub(crate) struct Zip<'b> {
     z: zip::ZipArchive<Cursor<&'b [u8]>>,
     pub names: Vec<String>,
     remaining: u64,
+    /// Pictures that were not in it: a pattern drawn, by what it is.
+    made: Vec<(String, Vec<u8>)>,
 }
+
+/// Most patterns drawn as pictures.
+const MAX_MADE: usize = 200;
 
 impl<'b> Zip<'b> {
     pub(crate) fn from_bytes(b: &'b [u8]) -> Result<Zip<'b>, String> {
@@ -194,10 +199,26 @@ impl<'b> Zip<'b> {
                 names.push(n.to_string());
             }
         }
-        Ok(Zip { z, names, remaining: 2 << 30 })
+        Ok(Zip { z, names, remaining: 2 << 30, made: vec![] })
+    }
+    /// The pattern as a picture to repeat, and the name it goes by from here on.
+    pub fn pattern(&mut self, prst: &str, front: render::Color, behind: Option<render::Color>) -> Option<String> {
+        // No entry of a file can be called so.
+        let name = format!("\0{prst} {front:06x} {behind:06x?}.png");
+        if !self.made.iter().any(|m| m.0 == name) {
+            let b = Some(self.made.len()).filter(|n| *n < MAX_MADE).and_then(|_| render::pattern::picture(prst, front, behind))?;
+            self.made.push((name.clone(), b.to_vec()));
+        }
+        Some(name)
+    }
+    fn made(&self, n: &str) -> Option<&Vec<u8>> {
+        self.made.iter().find(|m| m.0 == n).map(|m| &m.1)
     }
     /// Contents of a part (without the leading slash), or nothing if it is missing, encrypted or huge.
     pub fn read(&mut self, n: &str) -> Option<Vec<u8>> {
+        if let Some(b) = self.made(n) {
+            return Some(b.clone());
+        }
         let n = n.trim_start_matches('/');
         let i = self.z.index_for_name(n).or_else(|| self.names.iter().position(|x| x.eq_ignore_ascii_case(n)).and_then(|k| self.z.index_for_name(&self.names[k].clone())))?;
         let e = self.z.by_index(i).ok()?;
@@ -219,6 +240,11 @@ impl<'b> Zip<'b> {
     }
     /// Copies an entry to the output ZIP under another name, without decompressing it.
     pub fn copy(&mut self, n: &str, a: &str, w: &mut zip::ZipWriter<Cursor<Vec<u8>>>) -> bool {
+        if let Some(b) = self.made(n) {
+            // It is a PNG: there is nothing left to compress.
+            let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+            return w.start_file(a, stored).is_ok() && std::io::Write::write_all(w, b).is_ok();
+        }
         let Some(i) = self.z.index_for_name(n.trim_start_matches('/')) else { return false };
         match self.z.by_index_raw(i) {
             Ok(e) if !e.encrypted() => w.raw_copy_file_rename(e, a).is_ok(),
@@ -227,10 +253,11 @@ impl<'b> Zip<'b> {
     }
     /// Natural size of an image in EMU, from its header and its resolution (96 dpi if it does not say).
     pub fn natural_size(&mut self, n: &str) -> Option<(i64, i64)> {
-        let i = self.z.index_for_name(n)?;
-        let e = self.z.by_index(i).ok()?;
-        let mut b = Vec::new();
-        e.take(4 << 20).read_to_end(&mut b).ok()?;
+        let mut b = self.made(n).cloned().unwrap_or_default();
+        if b.is_empty() {
+            let i = self.z.index_for_name(n)?;
+            self.z.by_index(i).ok()?.take(4 << 20).read_to_end(&mut b).ok()?;
+        }
         if ooxml::parts::is_svg(&b) {
             let (w, h) = render::metafile::size(&b)?;
             return Some(((w * 9_525.) as i64, (h * 9_525.) as i64));
@@ -277,7 +304,7 @@ pub(crate) fn dimensions(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
             let m = b[i + 1];
             let len = be16(i + 2)? as usize;
             if m == 0xE0 && b.get(i + 4..i + 9) == Some(b"JFIF\0") {
-                let (u, x, y) = (b[i + 11], be16(i + 12)? as f64, be16(i + 14)? as f64);
+                let (u, x, y) = (*b.get(i + 11)?, be16(i + 12)? as f64, be16(i + 14)? as f64);
                 if x > 1. && y > 1. && (u == 1 || u == 2) {
                     let f = if u == 2 { 2.54 } else { 1. };
                     (dx, dy) = (x * f, y * f);

@@ -47,6 +47,12 @@ impl Xf {
         };
         self.rotated(p)
     }
+    /// The side of the page a connection looks to, which is another one if the shape is turned.
+    fn seen(&self, k: u8) -> u8 {
+        // Clockwise: top, right, bottom, left.
+        let quarters = (self.rot / 90.).round() as i32;
+        (k as i32 - quarters).rem_euclid(4) as u8
+    }
     /// Ends of a line drawn in this box: its flips say which corner is the start.
     pub fn ends(&self) -> [(f32, f32); 2] {
         let a = (if self.fh { self.x + self.w } else { self.x }, if self.fv { self.y + self.h } else { self.y });
@@ -186,7 +192,9 @@ pub(crate) fn reconnect(a: &mut Tree) {
         let targets = u.map(|x| x.and_then(|(id, _)| bboxes.get(&id).copied().map(|g| (id, g))));
         let kind = connector::preset_of(c).and_then(|p| connector::ConnectorKind::of_preset(&p)).unwrap_or_default();
         // Glued to the same side of both, which is never the nearest: somebody wanted it so.
-        let round = connector::same_side(u.map(|u| u.map(|u| u.1))).filter(|_| kind != connector::ConnectorKind::Straight && targets.iter().all(Option::is_some));
+        // The sides as they are seen, with their shapes turned.
+        let seen = |ends: [Option<(u32, u8)>; 2]| [0, 1].map(|k| Some(targets[k]?.1.seen(ends[k]?.1)));
+        let round = connector::same_side(seen(u)).filter(|_| kind != connector::ConnectorKind::Straight && targets.iter().all(Option::is_some));
         // First guess each end from the other shape's centre (or the free end).
         let scan = |k: usize, p: (f32, f32)| targets[k].map_or(p, |(_, g)| g.center());
         // The one of its own it was put on, or the side that faces `p`.
@@ -197,7 +205,7 @@ pub(crate) fn reconnect(a: &mut Tree) {
             }
             let own = u[end].and_then(|x| g.site(x.1, glue.get(&id)?));
             own.unwrap_or_else(|| {
-                let k = round.unwrap_or_else(|| nearest_site(g, p));
+                let k = u[end].filter(|_| round.is_some()).map_or_else(|| nearest_site(g, p), |x| x.1 % 4);
                 (g.position(k), k)
             })
         };
@@ -219,7 +227,7 @@ pub(crate) fn reconnect(a: &mut Tree) {
             p0 = p;
             positions[0] = Some((id, k));
         }
-        let sites = positions.map(|p| p.map(|s| s.1));
+        let sites = seen(positions);
         let (mut g, prst) = connector::route(kind, p0, p1, sites[0], sites[1]);
         let mut bend = None;
         if let Some(side) = connector::same_side(sites).filter(|_| kind != connector::ConnectorKind::Straight) {

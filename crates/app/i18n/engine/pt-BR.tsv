@@ -499,6 +499,18 @@ Un campo agrupado por fechas tiene números que no son fechas	Um campo agrupado 
 Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Um campo agrupado tem textos ou erros entre suas datas ou números: corrija-os ou desagrupe-o
 tiene unos grupos que no se entienden	tem grupos que não podem ser entendidos
 el diccionario personal está lleno	o dicionário pessoal está cheio
+Ese libro no está en la lista	Essa pasta de trabalho não está na lista
+Ese nombre de hoja no puede ser	Esse nome de planilha não é possível
+son demasiadas celdas	são células demais
+Ese enlace ya no existe	Esse vínculo não existe mais
+Hay fórmulas de ese libro sin valor: actualízalas antes	Há fórmulas dessa pasta sem valor: atualize-as antes
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Há nomes definidos que leem essa pasta: altere-os ou remova-os antes
+Ese no es el nombre de un libro	Esse não é o nome de uma pasta de trabalho
+Solo se leen libros de este equipo, no de la red	Só são lidas pastas deste computador, não da rede
+Escribe el enlace en una celda	Escreva o vínculo em uma célula
+Este libro ya lee demasiados libros	Esta pasta já lê pastas demais
+No existe ese libro	Essa pasta de trabalho não existe
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Esta planilha tem um desenho de cabeçalho que o RustyOffice não sabe alterar
 enseña los valores como diferencias, acumulados o porcentajes de otro elemento	mostra os valores como diferenças, acumulados ou porcentagens de outro item
 se ordena por los valores de una sola columna	é classificada pelos valores de uma única coluna
 se ordena por un valor que no tiene	é classificada por um valor que não tem
@@ -507,3 +519,4 @@ usa una función que no se conoce aquí	usa uma função que não é conhecida a
 Una tabla dinámica admite 256 valores como mucho	Uma tabela dinâmica aceita no máximo 256 valores
 tiene más de 256 valores	tem mais de 256 valores
 Los datos XML propios del documento (customXml) no se guardan en ODT.	Os dados XML próprios do documento (customXml) não são salvos em ODT.
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Algumas imagens dos cabeçalhos não foram salvas: juntas, elas ocupam espaço demais.

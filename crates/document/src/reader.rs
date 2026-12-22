@@ -1481,7 +1481,7 @@ impl Document {
         let aj = read(q, "settings", "los ajustes");
         let mut origin = HashMap::new();
         let mut note_gap = None;
-        let mut notes_rels = [HashMap::new(), HashMap::new()];
+        let mut notes_rels = [Default::default(), Default::default()];
         for (i, t) in ["footnotes", "endnotes"].iter().enumerate() {
             let Some(x) = read(q, t, "las notas") else { continue };
             notes_rels[i] = de(t).map(|p| q.relationships(&p)).unwrap_or_default();

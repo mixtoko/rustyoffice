@@ -292,6 +292,20 @@ impl Target {
                 "Table1[[#Totals],[Luz]]",
                 "Table1[#All]",
                 "Table1[[[[[",
+                "[1]Hoja1!A1",
+                "'[2]Hoja 1'!A1:C9",
+                "[1]Hoja1:H!A1",
+                "[99999]H!A1",
+                "[1]!nombre",
+                "of:=['file:///d/o.xlsx'#$Hoja1.A1:.C3]",
+                "of:=[''#$H.A1]",
+                "'file:///d/o.xlsx'#$Hoja1",
+                "file:///d/o.xlsx",
+                "../../o.ods",
+                "http://x.com/o.ods",
+                "\\\\srv\\o.xlsx",
+                "externalLinkPath",
+                "refreshError",
                 "Table1['[']'#'@]",
                 "TableStyleMedium2",
                 "table:display-filter-buttons",
@@ -488,6 +502,23 @@ fn pasted(html: &str) {
 }
 /// The same bytes as a CSV: opened as a workbook, and written again.
 fn table(b: &[u8]) {
+    // Imported with options: the types of the columns and the cuts come from the file itself.
+    {
+        use spreadsheet::csv::{self, ColumnKind};
+        let (mut o, _) = csv::detect(b);
+        let at = |i: usize| b.get(i).copied().unwrap_or(0) as usize;
+        o.kinds = (0..6).map(|i| ColumnKind::ALL[at(i) % ColumnKind::ALL.len()]).collect();
+        (o.point, o.join) = (at(6) % 2 == 1, at(7) % 2 == 1);
+        let sample = csv::decode_with(&b[..b.len().min(64 << 10)], o.code);
+        let cuts = csv::suggest_cuts(&sample, 0);
+        for cuts in [None, Some(cuts), Some((0..9).map(|i| at(i) as u32).collect())] {
+            o.cuts = cuts;
+            if let Ok((l, mut e)) = csv::import(b, &o, "t") {
+                let r = e.bytes(&l).map(|_| ());
+                assert!(r.is_ok(), "an imported CSV is not saved: {r:?} {:?} {:?} {:?}", o.cuts, o.kinds, String::from_utf8_lossy(&b[..b.len().min(300)]));
+            }
+        }
+    }
     let text = spreadsheet::csv::decode(b.to_vec());
     let mut l = spreadsheet::csv::read(text, "t".into());
     let mut e = spreadsheet::edit::Editor::from_csv(b.to_vec(), false);
@@ -1039,6 +1070,23 @@ fn sheets(b: &[u8]) -> bool {
         if let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) {
             whole_book(&mut e, &l, good);
             slicers(&mut e, l.clone(), good);
+        }
+    }
+    // The links to other workbooks: as if they led to this one, somewhere else, and broken.
+    if !l.books.is_empty() {
+        if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+            let mut l = l.clone();
+            let _ = (l.far_uses(), l.far_waiting());
+            for k in 0..l.books.list.len().min(MAX_EACH) {
+                let _ = l.books.path_text(k);
+                if let Ok(t) = l.asked_of(k).take(&l) {
+                    let _ = e.update_books(&mut l, vec![(k, (k == 1).then(|| "/x/y.xlsx".into()), t)]);
+                }
+            }
+            e.place_books(&mut l, std::path::Path::new("/a/b"));
+            let _ = e.bytes(&l);
+            let _ = e.break_book(&mut l, 0);
+            let _ = e.bytes(&l);
         }
     }
     if l.sheets.iter().any(|h| !h.pivots().is_empty()) {

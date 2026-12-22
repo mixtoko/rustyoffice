@@ -1015,6 +1015,20 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	ha dei gruppi che non si capiscono
 no se ha podido leer el diccionario personal	non è stato possibile leggere il dizionario personale
 el diccionario personal está lleno	il dizionario personale è pieno
+Ese libro no está en la lista	Quella cartella non è nell’elenco
+Ese nombre de hoja no puede ser	Quel nome di foglio non è possibile
+no se pudo leer entero	non è stato possibile leggerlo per intero
+son demasiadas celdas	sono troppe celle
+Ese enlace ya no existe	Quel collegamento non esiste più
+Hay fórmulas de ese libro sin valor: actualízalas antes	Ci sono formule di quella cartella senza valore: aggiornale prima
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Ci sono nomi definiti che leggono quella cartella: cambiali o toglili prima
+Ese no es el nombre de un libro	Quello non è il nome di una cartella
+Solo se leen libros de este equipo, no de la red	Si leggono solo cartelle di questo computer, non della rete
+Escribe el enlace en una celda	Scrivi il collegamento in una cella
+Este libro ya lee demasiados libros	Questa cartella ne legge già troppe altre
+No existe ese libro	Quella cartella non esiste
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Questo foglio ha un disegno di intestazione che RustyOffice non sa modificare
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	Un ODS conserva una sola immagine per ogni intestazione o piè di pagina.
 escribe el texto que tiene que salir	scrivi il testo da mostrare
 no hay nada con ese nombre	non c'è nulla con questo nome
 no se pueden leer las propiedades	impossibile leggere le proprietà
@@ -1029,3 +1043,4 @@ tiene un valor de un campo que no existe	ha un valore di un campo che non esiste
 usa una función que no se conoce aquí	usa una funzione che qui non si conosce
 Una tabla dinámica admite 256 valores como mucho	Una tabella pivot accetta al massimo 256 valori
 tiene más de 256 valores	ha più di 256 valori
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Alcune immagini delle intestazioni non sono state salvate: insieme occupano troppo.

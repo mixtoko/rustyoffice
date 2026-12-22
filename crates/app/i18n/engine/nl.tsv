@@ -995,6 +995,20 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	bevat groepen die onbegrijpelijk zijn
 no se ha podido leer el diccionario personal	het persoonlijke woordenboek kon niet worden gelezen
 el diccionario personal está lleno	het persoonlijke woordenboek is vol
+Ese libro no está en la lista	Die werkmap staat niet in de lijst
+Ese nombre de hoja no puede ser	Die bladnaam kan niet
+no se pudo leer entero	het kon niet volledig worden gelezen
+son demasiadas celdas	het zijn te veel cellen
+Ese enlace ya no existe	Die koppeling bestaat niet meer
+Hay fórmulas de ese libro sin valor: actualízalas antes	Er zijn formules van die werkmap zonder waarde: werk ze eerst bij
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Er zijn gedefinieerde namen die die werkmap lezen: wijzig of verwijder ze eerst
+Ese no es el nombre de un libro	Dat is niet de naam van een werkmap
+Solo se leen libros de este equipo, no de la red	Alleen werkmappen van deze computer worden gelezen, niet van het netwerk
+Escribe el enlace en una celda	Schrijf de koppeling in een cel
+Este libro ya lee demasiados libros	Deze werkmap leest al te veel werkmappen
+No existe ese libro	Die werkmap bestaat niet
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Dit blad heeft een koptekstafbeelding die RustyOffice niet kan wijzigen
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	Een ODS bewaart maar één afbeelding per kop- of voettekst.
 escribe el texto que tiene que salir	typ de tekst die moet verschijnen
 no hay nada con ese nombre	er is niets met die naam
 no se pueden leer las propiedades	de eigenschappen kunnen niet worden gelezen
@@ -1009,3 +1023,4 @@ tiene un valor de un campo que no existe	heeft een waarde uit een veld dat niet 
 usa una función que no se conoce aquí	gebruikt een functie die hier niet bekend is
 Una tabla dinámica admite 256 valores como mucho	Een draaitabel kan hoogstens 256 waarden bevatten
 tiene más de 256 valores	heeft meer dan 256 waarden
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Sommige afbeeldingen in de kopteksten zijn niet opgeslagen: samen zijn ze te groot.

@@ -413,7 +413,8 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
         if op.sentence_case && all_lower {
             let previous = body[..t0].trim_end_matches(|c: char| c.is_whitespace() || "¿¡\"«“'‘(-—–".contains(c));
             let starts = previous.is_empty() && start;
-            let after_full_stop = previous.ends_with(['.', '!', '?', '…']) && !is_abbreviation(previous);
+            // After an ellipsis the sentence may go on: «empezó a las 9… y acabó».
+            let after_full_stop = previous.ends_with(['.', '!', '?']) && !previous.ends_with("..") && !is_abbreviation(previous);
             if starts || after_full_stop {
                 let m: Vec<char> = v[0].to_uppercase().collect();
                 w.splice(0..1, m);
@@ -553,7 +554,7 @@ mod tests {
     fn sentence_capital() {
         let o = only("mayuscula_frase");
         let f = |s| type_chars(s, &o, "es", Place::Text).0;
-        assert_eq!(f("hola mundo. que tal? bien! y tú… vale "), "Hola mundo. Que tal? Bien! Y tú… Vale ");
+        assert_eq!(f("hola mundo. que tal? bien! y tú… vale... pues "), "Hola mundo. Que tal? Bien! Y tú… vale... pues ");
         // Abbreviations, initials and what is not a word keep their case.
         assert_eq!(f("vino el sr. pérez, la j. garcía etc. y más. www.ejemplo.com. 3 pisos. iPhone "), "Vino el sr. pérez, la j. garcía etc. y más. www.ejemplo.com. 3 pisos. iPhone ");
         assert_eq!(f("¿qué tal? «bien» "), "¿Qué tal? «Bien» ");
@@ -648,7 +649,7 @@ mod tests {
 
     #[test]
     fn all_together_and_minimal() {
-        assert_eq!(es("tambien. teh HOla ... fin "), "También. Teh Hola … Fin ");
+        assert_eq!(es("tambien. teh HOla ... fin "), "También. Teh Hola … fin ");
         // The change is only what differs: the separator and the rest stay.
         let o = Options::default();
         let c = on_type("la camion ", &o, &Table::default_value("es"), "es", Place::Text, false).unwrap();

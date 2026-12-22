@@ -209,9 +209,18 @@ fn header_and_footer() {
     b.app.make(Action::Dialog(Act::Button(17)));
     assert!(b.app.dialog.is_none());
     assert!(!footer(&mut b, 2).number && footer(&mut b, 1).number);
-    // Through ODP and back.
+    // Opened from the title slide it says what the others have: accepting does not take it away.
+    vl(&mut b).go_to(0).unwrap();
+    b.app.make(Action::Impress(Op::Master(OpP::Footer)));
+    b.app.key(Key::Enter, Mods::default(), None);
+    assert_eq!(footer(&mut b, 0), Footer::default());
+    assert_eq!((footer(&mut b, 1), footer(&mut b, 2)), (expected.clone(), expected.clone()));
+    // Through ODP and back. With no colour of its own, LibreOffice would give the boxes its blue.
     let bytes = b.app.tabs[0].bytes().unwrap();
     let odp = odf::slides::from_pptx(&bytes).unwrap();
+    let styles = String::from_utf8(ooxml::Package::from_bytes(odp.bytes.clone()).unwrap().part("styles.xml").unwrap()).unwrap();
+    let own = styles.split("-backgroundobjects\"><style:graphic-properties").skip(1).map(|x| x.split('>').next().unwrap()).collect::<Vec<_>>();
+    assert!(!own.is_empty() && own.iter().all(|x| x.contains("draw:fill=\"none\"") && x.contains("draw:stroke=\"none\"")), "{own:?}");
     let mut e = Editor::new(odf::slides::to_pptx(&odp.bytes).unwrap().bytes).unwrap();
     assert_eq!(e.footer(1), expected);
     assert_eq!(e.footer(0), Footer::default());
