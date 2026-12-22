@@ -5,5 +5,8 @@ edition.workspace=true
 license.workspace=true
 repository.workspace=true
 publish=false
-# Temporary directories and a processor clock for the tests of the workspace (dev-dependency only, no dependencies).
+# Temporary directories, a processor clock and a strict check of saved documents, for the tests of the
+# workspace (dev-dependency only).
 [dependencies]
+# To look inside the documents that the tests check (see package.rs); the workspace already builds it.
+zip.workspace=true

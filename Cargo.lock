@@ -1400,6 +1400,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "interop"
+version = "0.4.2"
+dependencies = [
+ "app",
+ "document",
+ "equations",
+ "odf",
+ "ooxml",
+ "presentation",
+ "render",
+ "spreadsheet",
+ "testdir",
+]
+
+[[package]]
 name = "jni"
 version = "0.22.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2930,6 +2945,9 @@ dependencies = [
 [[package]]
 name = "testdir"
 version = "0.4.2"
+dependencies = [
+ "zip",
+]
 
 [[package]]
 name = "thiserror"

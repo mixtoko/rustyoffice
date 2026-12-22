@@ -304,6 +304,12 @@ impl Editor {
             } else {
                 m.childless()
             };
+            // The prefixes declared in the old one (ours, in every picture just inserted) are used inside.
+            for (k, v) in m.attributes() {
+                if k.starts_with("xmlns") && new.plain_attr(&k).is_none() {
+                    new.set_attr(&k, &v);
+                }
+            }
             // The usual things carry over as is: size, name and figure.
             for h in m.elems() {
                 let passes = if new.is("inline") { matches!(h.local(), "extent" | "effectExtent" | "docPr" | "cNvGraphicFramePr" | "graphic") } else { !h.local().starts_with("wrap") };
@@ -699,7 +705,7 @@ impl Editor {
                     }
                     let mut w = e.e("t", &[]);
                     w.set_attr("xml:space", "preserve");
-                    w.children.push(Child::T(l.into()));
+                    w.set_text(l);
                     r.children.push(Child::E(w));
                     p.children.push(Child::E(r));
                 }

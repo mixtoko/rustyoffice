@@ -994,8 +994,12 @@ impl<'a, 'b> Odp<'a, 'b> {
 
     fn geometry(&self, g: &El, bbox: &Rect, p: &mut Pres) -> Kind {
         let equations = g.all_items("draw:equation").filter_map(|e| Some((e.attr("draw:name")?, e.attr("draw:formula")?))).take(2000).collect();
+        // The shape of a curved text is only that of its text.
+        let curved = g.attr("draw:text-path") == Some("true");
         outline(&|k| g.attr(k), equations, bbox, &mut |w| {
-            p.warnings.insert(w);
+            if !curved {
+                p.warnings.insert(w);
+            }
         })
     }
 

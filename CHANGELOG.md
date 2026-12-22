@@ -15,9 +15,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
 
 ### In every app
+- Everything the programs can put in a document, saved in each of their formats, is now checked as strictly as other programs read it, and opened with LibreOffice.
+- `--convert` says what the new format could not keep.
 - The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
 
 ### RustyCalc
+- Grouped rows and columns are kept in ODS, folded or not, both on opening and on saving.
 - Equal rows, one after another, keep their cells once: an ODS that repeats a row a million times (a column filled down to
   the end) takes a twentieth of the memory and opens ten times faster, and is saved as short as it was.
 - Formulas of an ODS that were written without a result are computed on opening.
@@ -28,6 +31,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   both axes of scatter and bubble charts write their numbers with the format of the cells.
 
 ### RustyWriter
+- A DOCX where an inserted picture had text around it, or a shape with `&` or `<` in its text, did not open in other programs. Neither did an EPUB with text in another font.
+- Small capitals of an ODT are seen in LibreOffice.
 - F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
 - The header and footer dialogs have three zones of several lines, with fields, and keep the letters there were.
 - Indexes and references write page numbers as their section does (i, ii, iii…).

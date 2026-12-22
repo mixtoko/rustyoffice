@@ -504,7 +504,8 @@ impl OdtWriter<'_> {
         if let Some(v) = c.small_caps {
             let _ = write!(o, " fo:font-variant=\"{}\"", if v { "small-caps" } else { "normal" });
         }
-        if let Some(v) = c.caps {
+        // LibreOffice keeps both in one property and the last one wins: no capitals would undo the small ones.
+        if let Some(v) = c.caps.filter(|v| *v || c.small_caps != Some(true)) {
             let _ = write!(o, " fo:text-transform=\"{}\"", if v { "uppercase" } else { "none" });
         }
         if c.hidden == Some(true) {
@@ -969,7 +970,8 @@ impl OdtWriter<'_> {
     }
 
     fn single_para(&mut self, p: &Paragraph, pp: &PropP, ins: &[Ins], o: &mut String, column: bool) {
-        let style = p.style.as_deref().map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
+        // A style that is not there (that of our comments, in a document without one) is the normal one, as in Word.
+        let style = p.style.as_deref().filter(|s| self.names.contains_key(*s)).map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
         let master_page = self.master_page.take();
         let empty = !ins.iter().any(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Field { .. }));
         // A column break takes the place of the page break: the attribute can only appear once.
@@ -1025,7 +1027,7 @@ impl OdtWriter<'_> {
         }
     }
     fn text_style_name(&mut self, style: Option<&str>, pc: &PropC) -> Option<String> {
-        let parent = style.map(|s| self.name(s));
+        let parent = style.filter(|s| self.names.contains_key(*s)).map(|s| self.name(s));
         if pc.empty() {
             return parent;
         }

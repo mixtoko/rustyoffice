@@ -494,7 +494,7 @@ impl<'a> Reader<'a> {
             c.highlight = Some("transparent".into());
         }
         c.small_caps = a("fo:font-variant").map(|v| v == "small-caps");
-        c.caps = a("fo:text-transform").map(|v| v == "uppercase");
+        c.caps = a("fo:text-transform").map(|v| v == "uppercase").or((c.small_caps == Some(true)).then_some(false));
         c.hidden = a("text:display").map(|v| v == "none");
         c.kern = a("style:letter-kerning").map(|v| v == "true");
         c.char_spacing = a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s) });

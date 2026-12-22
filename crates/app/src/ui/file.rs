@@ -199,7 +199,8 @@ impl App {
         self.write_to(path)
     }
     /// Save As for the command line: the open document to `path`, in the format of its extension.
-    pub fn convert_to(&mut self, path: &Path) -> Result<(), String> {
+    /// Returns what that format could not take.
+    pub fn convert_to(&mut self, path: &Path) -> Result<Vec<String>, String> {
         let Some(p) = self.tabs.first() else { return Err(String::new()) };
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let (custom, valid) = own_formats(p);
@@ -212,7 +213,7 @@ impl App {
         self.save_to(id, path.to_path_buf());
         let p = &self.tabs[0];
         match stamp(path) {
-            after if after.is_some() && (after != before || p.path == path) => Ok(()),
+            after if after.is_some() && (after != before || p.path == path) => Ok(std::mem::take(&mut self.shared.files.lost)),
             _ => Err(p.note.clone().unwrap_or_default()),
         }
     }
@@ -295,6 +296,7 @@ impl App {
             Ok(true)
         })();
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        self.shared.files.lost.clone_from(&lost);
         match r {
             Ok(true) if copying => {
                 p.note = Some(trf!("Copia guardada en {}", name));
