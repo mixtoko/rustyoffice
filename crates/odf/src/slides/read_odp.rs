@@ -113,7 +113,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             dates.insert(n, (d.attr("presentation:source") != Some("current-date")).then(|| d.text()));
         }
     }
-    let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), ..Default::default() };
+    let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
     if let Some(m) = meta.and_then(|m| m.child("office:meta")) {
         p.title = m.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
         p.author = m.child("dc:creator").or(m.child("meta:initial-creator")).map(|t| t.text()).filter(|t| !t.is_empty());
@@ -1149,6 +1149,10 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     "text:page-number" => {
                         o.push(Run::Field(Field::Number, x.text(), con(letter)));
+                        *space = false;
+                    }
+                    "text:page-count" => {
+                        o.push(Run::Field(Field::Count, x.text(), con(letter)));
                         *space = false;
                     }
                     "text:date" | "presentation:date-time" => {

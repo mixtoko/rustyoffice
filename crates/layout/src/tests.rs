@@ -57,7 +57,7 @@ fn megabyte_word_in_a_narrow_column() {
     let t: String = (0..60_000).map(|i| char::from(b'a' + (i % 26) as u8)).collect();
     let mut d = doc(vec![Block::Paragraph(para(&t))]);
     d.sections[0].margin = [20., 20., 20., 240.];
-    let time = std::time::Instant::now();
+    let time = testdir::CpuTimer::start();
     let p = build(&d);
     let took = time.elapsed();
     assert_eq!(p.iter().map(|p| p.text()).collect::<String>().split_whitespace().collect::<String>(), t);

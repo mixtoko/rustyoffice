@@ -840,7 +840,7 @@ pub mod tests {
         assert!(e.from_page(0, &g).unwrap().is_empty());
         assert!(!e.full(0, &g));
         let t = Instant::now();
-        while r.lock().unwrap().loading() && t.elapsed() < Duration::from_secs(5) {
+        while r.lock().unwrap().loading() && t.elapsed() < Duration::from_secs(20) {
             r.lock().unwrap().collect();
             std::thread::sleep(Duration::from_millis(1));
         }

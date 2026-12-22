@@ -447,6 +447,22 @@ pub fn is_safe_link(u: &str) -> bool {
     ["http://", "https://", "mailto:"].iter().any(|p| l.starts_with(p))
         && !u.chars().any(|c| c.is_control())
 }
+/// The target of a link that names a file, with or without its folder. It is only kept: whoever
+/// opens it checks where it leads.
+pub fn is_file_link(u: &str) -> bool {
+    let u = u.trim();
+    if u.is_empty() || u.len() > 4096 || u.starts_with(['#', '?']) || u.chars().any(|c| c.is_control()) {
+        return false;
+    }
+    if u.get(..5).is_some_and(|s| s.eq_ignore_ascii_case("file:")) {
+        return u.len() > 5;
+    }
+    // Any other scheme is not a file, but a drive (`C:`) is.
+    match u.split(['/', '\\', '#', '?']).next().unwrap_or("").split_once(':') {
+        Some((drive, rest)) => drive.len() == 1 && drive.as_bytes()[0].is_ascii_alphabetic() && rest.is_empty() && u.len() > 3,
+        None => true,
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -532,6 +548,12 @@ mod tests {
     #[test]
     fn links() {
         assert!(is_safe_link("https://a.es") && is_safe_link("mailto:a@b.es"));
+        for t in ["a.pdf", "../x/a b.odt", "file:///home/a.pdf", "C:\\x\\a.docx", "/home/a.pdf", "a.pdf#page=2"] {
+            assert!(is_file_link(t), "{t}");
+        }
+        for t in ["", " ", "#x", "file:", "https://a.es", "mailto:a@b.es", "javascript:x", "smb://a/b", "C:x", "a\nb.pdf"] {
+            assert!(!is_file_link(t), "{t:?}");
+        }
         assert!(!is_safe_link("file:///etc/passwd") && !is_safe_link("javascript:x") && !is_safe_link("-x"));
     }
 }

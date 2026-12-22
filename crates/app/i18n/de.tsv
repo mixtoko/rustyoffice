@@ -3449,6 +3449,47 @@ Trama	Schraffur
 Invertir el orden	Reihenfolge umkehren
 Ver de cerca lo elegido	Auswahl heranzoomen
 Imagen JPG	JPG-Bild
+OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument kennt keine Datenschnitte: Der Filter wird gespeichert, seine Schaltflächen nicht
+Segmentación de datos…	Datenschnitt…
+Tipo de gráfico dinámico	PivotChart-Typ
+Ese tipo de gráfico no vale para una tabla dinámica	Dieser Diagrammtyp eignet sich nicht für eine Pivot-Tabelle
+Columnas para filtrar con botones	Spalten, die mit Schaltflächen gefiltert werden
+Insertar segmentación de datos	Datenschnitt einfügen
+Pon el cursor en una tabla o en una tabla dinámica	Setzen Sie den Cursor in eine Tabelle oder eine Pivot-Tabelle
+Pluma	Stift
+✓ Pluma	✓ Stift
+Ir a la diapositiva…	Gehe zu Folie…
+Mover al final	Ans Ende verschieben
+Mover al principio	An den Anfang verschieben
+Propiedades de la diapositiva…	Folieneigenschaften…
+Eso no es un archivo	Das ist keine Datei
+Se pregunta siempre antes de abrirlo	Vor dem Öffnen wird immer nachgefragt
+Un archivo	Eine Datei
+Ajustar el contenido al tamaño nuevo	Inhalt an die neue Größe anpassen
+El tamaño y la numeración son de toda la presentación.	Größe und Nummerierung gelten für die ganze Präsentation.
+Ir a la diapositiva	Gehe zu Folie
+Mostrar los objetos del patrón	Objekte des Masters anzeigen
+Número de la primera diapositiva	Nummer der ersten Folie
+Número o nombre	Nummer oder Name
+Pantalla 16:10	Bildschirm 16:10
+Pantalla 4:3	Bildschirm 4:3
+Propiedades de la diapositiva	Folieneigenschaften
+el número va de 0 a 9999	die Nummer geht von 0 bis 9999
+Borrar los trazos (E)	Striche löschen (E)
+Conservar	Behalten
+Has dibujado en una diapositiva durante la presentación.	Sie haben während der Präsentation auf eine Folie gezeichnet.
+Has dibujado en {} diapositivas durante la presentación.	Sie haben während der Präsentation auf {} Folien gezeichnet.
+Los trazos se quedan como líneas que se pueden cambiar.	Die Striche bleiben als bearbeitbare Linien.
+Marcador (Ctrl+I)	Textmarker (Strg+I)
+Pluma (Ctrl+P)	Stift (Strg+P)
+Quitar el último trazo (Ctrl+Z)	Letzten Strich entfernen (Strg+Z)
+¿Conservar lo dibujado?	Zeichnungen behalten?
+Dibujar ›	Zeichnen ›
+Ir a la diapositiva {}	Gehe zu Folie {}
+Pantalla blanca (W)	Weißer Bildschirm (W)
+Pantalla negra (B)	Schwarzer Bildschirm (B)
+Puntero láser (L)	Laserpointer (L)
+Elegir un archivo	Datei auswählen
 De izquierda a derecha	Von links nach rechts
 De derecha a izquierda	Von rechts nach links
 Hoja de derecha a izquierda	Tabelle von rechts nach links

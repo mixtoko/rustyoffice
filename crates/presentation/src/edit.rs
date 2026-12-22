@@ -37,6 +37,9 @@ pub use insert::{AlbumPicture, TextField};
 pub(crate) use glue::points as glue_points;
 pub use glue::{glue_site, Guide};
 mod transfer;
+mod ink;
+mod resize;
+pub use ink::InkStroke;
 mod frame;
 mod fontwork;
 pub use frame::{FrameChange, MAX_SIDE};
@@ -376,7 +379,12 @@ impl Editor {
         self.state.slides.len()
     }
     pub fn version(&self, i: usize) -> u64 {
-        self.d(i).map_or(0, |d| d.show + (self.state.generation << 32))
+        self.d(i).map_or(0, |d| self.version_of(d))
+    }
+    fn version_of(&self, d: &Slide) -> u64 {
+        // Adding a slide changes those that say how many there are.
+        let total = if self.reader.counts() { (self.num() as u64) << 50 } else { 0 };
+        d.show + (self.state.generation << 32) + total
     }
     /// End of the text of a body.
     pub fn text_end(&mut self, i: usize, body: u32) -> BodyPos {
@@ -384,7 +392,7 @@ impl Editor {
         BodyPos { p: l.len().saturating_sub(1), i: l.last().copied().unwrap_or(0) }
     }
     pub fn versions(&self) -> Vec<u64> {
-        self.state.slides.iter().chain(&self.state.masters).map(|d| d.show + (self.state.generation << 32)).collect()
+        self.state.slides.iter().chain(&self.state.masters).map(|d| self.version_of(d)).collect()
     }
     pub fn layouts(&self) -> Vec<String> {
         let several = self.layouts.windows(2).any(|p| p[0].master != p[1].master);
@@ -595,6 +603,17 @@ impl Editor {
         self.close_group();
         r
     }
+    /// A group that leaves nothing done if it fails.
+    pub fn all_or_nothing(&mut self, f: impl FnOnce(&mut Self) -> R<()>) -> R<()> {
+        let n = self.done.len();
+        let last = self.done.last().map(|p| p.id);
+        let r = self.group(f);
+        if r.is_err() && (self.done.len() > n || self.done.last().map(|p| p.id) != last) {
+            self.undo(false);
+            self.undone.pop();
+        }
+        r
+    }
     pub fn close_group(&mut self) {
         if let Some(p) = self.done.last_mut() {
             p.opened = None;
@@ -761,6 +780,21 @@ impl Editor {
                 x.0.root.set_attr("show", "0");
             } else {
                 x.0.root.remove_attr("show");
+            }
+            Ok(())
+        })
+    }
+    /// Whether what its master and layout have is seen on the slide.
+    pub fn shows_master(&mut self, i: usize) -> bool {
+        self.xml(i).is_ok_and(|x| !matches!(x.0.root.attr("showMasterSp").as_deref(), Some("0" | "false")))
+    }
+    pub fn show_master(&mut self, i: usize, on: bool) -> R<()> {
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            if on {
+                x.0.root.remove_attr("showMasterSp");
+            } else {
+                x.0.root.set_attr("showMasterSp", "0");
             }
             Ok(())
         })

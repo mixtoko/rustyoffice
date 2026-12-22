@@ -17,7 +17,7 @@ const LINES: usize = 6;
 
 /// The name of the file alone, and then its folder. What does not fit is taken from the middle:
 /// the beginning and the end are what says where it leads and what it is.
-fn lines(p: &Path) -> (String, Vec<String>) {
+pub(in crate::ui) fn lines(p: &Path) -> (String, Vec<String>) {
     let clean = |s: String, max: usize| {
         let v: Vec<char> = s.chars().map(|c| if file_link::is_hidden_mark(c) { '?' } else { c }).collect();
         if v.len() <= max {
@@ -72,6 +72,10 @@ impl App {
     /// Once the dialog has closed: in another tab, or with its program.
     pub(in crate::ui) fn open_linked(&mut self) {
         let Some(f) = self.shared.file_to_open.take() else { return };
+        self.open_file_of_link(f);
+    }
+    /// One that has been checked and asked about.
+    pub(in crate::ui) fn open_file_of_link(&mut self, f: PathBuf) {
         if file_link::own(&f) {
             return self.open(f);
         }

@@ -134,7 +134,7 @@ fn huge_repeats_are_cheap() {
       <table:table-row><table:table-cell office:value-type="float" office:value="1"/><table:table-cell table:style-name="Default" table:number-columns-repeated="16383"/></table:table-row>
       <table:table-row table:style-name="ro1" table:number-rows-repeated="1048575"><table:table-cell table:number-columns-repeated="16384"/></table:table-row></table:table>
       <table:table table:name="G"><table:table-row table:number-rows-repeated="1000000"><table:table-cell table:style-name="ce1" table:number-columns-repeated="16384"/></table:table-row><table:table-row><table:table-cell office:value-type="string"><text:p>fin</text:p></table:table-cell></table:table-row></table:table>"#;
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     let x = to_xlsx(&ods(auto, body, "", "")).unwrap();
     assert!(t.elapsed().as_secs_f64() < 2., "{:?}", t.elapsed());
     assert!(x.bytes.len() < 200_000, "{}", x.bytes.len());
