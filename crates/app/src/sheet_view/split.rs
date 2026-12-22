@@ -109,6 +109,7 @@ impl SheetView {
     /// The mouse wheel scrolls the pane under the mouse.
     pub fn scroll_at(&mut self, (mx, my): (f32, f32), dx: f64, dy: f64) {
         let Some(h) = self.sheet() else { return };
+        let mx = if h.rtl { self.mirror_x(mx) } else { mx };
         if !self.is_split() {
             return self.shift(dx, dy);
         }

@@ -928,3 +928,5 @@ No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta 
 Para firmarlo: Archivo > Firmar digitalmente…	Para assiná-lo: Arquivo > Assinar digitalmente…
 Un documento con contraseña no se puede firmar todavía	Um documento com senha ainda não pode ser assinado
 Ya se está firmando un documento	Um documento já está sendo assinado
+Hoja de derecha a izquierda	Planilha da direita para a esquerda
+Hoja de izquierda a derecha	Planilha da esquerda para a direita

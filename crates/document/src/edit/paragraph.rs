@@ -23,6 +23,8 @@ pub struct ParaChange {
     pub borders: Option<Borders>,
     pub background: Option<Option<Color>>,
     pub tabs: Option<Vec<TabStop>>,
+    /// Right to left (`w:bidi`).
+    pub rtl: Option<bool>,
 }
 
 impl ParaChange {
@@ -49,6 +51,7 @@ impl ParaChange {
             borders: d(&a.borders, &b.borders),
             background: d(&a.background, &b.background),
             tabs: d(&a.tabs, &b.tabs),
+            rtl: d(&a.rtl, &b.rtl),
         }
     }
     pub fn is_empty(&self) -> bool {
@@ -184,6 +187,12 @@ impl Editor {
         }
         if let Some(v) = &d.tabs {
             self.change_tabs(q, v, &now.tabs);
+        }
+        if let Some(v) = d.rtl {
+            q.remove("bidi");
+            // The style may say right to left: a no is written too.
+            let x = if v { self.e("bidi", &[]) } else { self.e("bidi", &[("val", "0")]) };
+            insert(q, x, PPR_ORDER);
         }
     }
     /// Leaves a paragraph with exactly those tab stops, clearing the ones of its style that are

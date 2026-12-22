@@ -401,15 +401,33 @@ impl OdtWriter<'_> {
         }
         if let Some(t) = c.size {
             let t = pt(t);
-            let _ = write!(o, " fo:font-size=\"{t}\" style:font-size-asian=\"{t}\" style:font-size-complex=\"{t}\"");
+            let _ = write!(o, " fo:font-size=\"{t}\" style:font-size-asian=\"{t}\"");
         }
+        if let Some(t) = c.size_complex.or(c.size) {
+            let _ = write!(o, " style:font-size-complex=\"{}\"", pt(t));
+        }
+        let weight = |b: bool| if b { "bold" } else { "normal" };
         if let Some(b) = c.bold {
-            let v = if b { "bold" } else { "normal" };
-            let _ = write!(o, " fo:font-weight=\"{v}\" style:font-weight-asian=\"{v}\" style:font-weight-complex=\"{v}\"");
+            let v = weight(b);
+            let _ = write!(o, " fo:font-weight=\"{v}\" style:font-weight-asian=\"{v}\"");
         }
+        if let Some(b) = c.bold_complex.or(c.bold) {
+            let _ = write!(o, " style:font-weight-complex=\"{}\"", weight(b));
+        }
+        let slant = |b: bool| if b { "italic" } else { "normal" };
         if let Some(b) = c.italic {
-            let v = if b { "italic" } else { "normal" };
-            let _ = write!(o, " fo:font-style=\"{v}\" style:font-style-asian=\"{v}\" style:font-style-complex=\"{v}\"");
+            let v = slant(b);
+            let _ = write!(o, " fo:font-style=\"{v}\" style:font-style-asian=\"{v}\"");
+        }
+        if let Some(b) = c.italic_complex.or(c.italic) {
+            let _ = write!(o, " style:font-style-complex=\"{}\"", slant(b));
+        }
+        if let Some(l) = &c.lang_complex {
+            let (a, b) = l.split_once('-').unwrap_or((l, ""));
+            let _ = write!(o, " style:language-complex=\"{}\"", xml_escape(a));
+            if !b.is_empty() {
+                let _ = write!(o, " style:country-complex=\"{}\"", xml_escape(b));
+            }
         }
         if let Some(u) = c.underline {
             let (style, extra) = match u {
@@ -588,7 +606,12 @@ impl OdtWriter<'_> {
     fn common(&mut self) -> String {
         let d = self.d;
         let mut o = String::new();
-        let (pa, ph) = self.para_props(&d.default_pp, None);
+        let mut dp = d.default_pp.clone();
+        // A paragraph that says nothing follows its page in ODF, and never in Word.
+        if dp.rtl.is_none() && d.sections.iter().any(|s| s.page.rtl) {
+            dp.rtl = Some(false);
+        }
+        let (pa, ph) = self.para_props(&dp, None);
         let tab = d.default_tab.map(|t| format!(" style:tab-stop-distance=\"{}\"", pt(t))).unwrap_or_default();
         let (hp, ht) = super::typography::odt_hyphen_attrs(d);
         let tp = self.text_props(&d.default_rp) + super::typography::odt_default_hyphens(d) + &ht;
@@ -734,6 +757,9 @@ impl OdtWriter<'_> {
         let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"><style:page-layout-properties fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", pt(p.width), pt(p.height), if p.horizontal { "landscape" } else { "portrait" }, pt(mg[0]), pt(mg[1]), pt(mg[2]), pt(mg[3]));
         if let Some(f) = &p.background {
             let _ = write!(pages, " fo:background-color=\"#{f}\"");
+        }
+        if p.rtl {
+            pages.push_str(" style:writing-mode=\"rl-tb\"");
         }
         if let Some(f) = p.page_num_format.as_deref().and_then(odf_format) {
             let _ = write!(pages, " style:num-format=\"{f}\"");
@@ -1429,6 +1455,9 @@ impl OdtWriter<'_> {
         }
         if let Some(f) = &t.background {
             let _ = write!(props, " fo:background-color=\"#{f}\"");
+        }
+        if t.rtl {
+            props.push_str(" style:writing-mode=\"rl-tb\"");
         }
         // A break in the first paragraph of the table (as Word has it) is the table's.
         let first = t.rows.first().and_then(|f| f.cells.first()).and_then(|c| c.blocks.first());

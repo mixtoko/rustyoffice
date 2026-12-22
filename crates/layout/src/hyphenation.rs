@@ -19,7 +19,7 @@ impl Engine<'_> {
     /// and the rest. `None` if the word has no hyphenation point that fits.
     pub(crate) fn hyphenate_atom(&mut self, a: &Atom, room: f32) -> Option<[Atom; 3]> {
         let Kind::Text(f) = &a.kind else { return None };
-        if a.source.fixed || a.prop.lang == document::lang::NO_PROOFING || room <= 0. {
+        if a.source.fixed || a.level % 2 == 1 || a.prop.lang == document::lang::NO_PROOFING || room <= 0. {
             return None;
         }
         let text = f.text.to_string();
@@ -75,7 +75,7 @@ impl Engine<'_> {
                 let face = self.face_of(prop);
                 let hyphen = self.f.shape_text(&face, "-");
                 let at = SourcePos { begin: source.begin + if source.fixed { 0 } else { (from - 2) as u32 }, ..source };
-                v.push(Atom { width: hyphen.width * prop.size, kind: Kind::Hyphen(hyphen, true), cut: true, prop: prop.clone(), face, size: prop.size, rise: prop.raise, note: None, offset: 0., source: at });
+                v.push(Atom { width: hyphen.width * prop.size, kind: Kind::Hyphen(hyphen, true), cut: true, prop: prop.clone(), face, size: prop.size, rise: prop.raise, note: None, offset: 0., source: at, level: 0 });
             }
             if !piece.is_empty() {
                 let at = SourcePos { begin: source.begin + if source.fixed { 0 } else { from as u32 }, ..source };
