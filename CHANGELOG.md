@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
 - Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.

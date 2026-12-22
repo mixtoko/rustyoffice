@@ -981,3 +981,8 @@ La tabla no tiene subtotales	The table has no subtotals
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	A table cannot have subtotals: give it a totals row or convert it to a range first
 ese título no puede cambiar más de nivel	that heading cannot change level any further
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	merged cells, validation rules and conditional formats are not saved
+algunas anotaciones del PDF no se entienden y no se muestran	some annotations of the PDF are not understood and are not shown
+algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	some filled-in fields of the PDF do not say how they are drawn and are not shown
+el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	the PDF has too many annotations: some have been left out
+el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	the PDF has an XFA form, which is not understood: what it carries for other programs is shown
+los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	files, sounds, videos and 3D objects attached to the pages of the PDF are not kept

@@ -1,5 +1,6 @@
 //! The pages as an ODG package: text boxes (`draw:frame` with `draw:text-box`), rectangles,
 //! lines and paths with their styles, and pictures. Lengths are in points.
+use crate::annots::Note;
 use crate::content::{apply, bbox_of, Item, PathItem, Seg, Stroke};
 use crate::embed::{self, Embed, Made};
 use crate::file::File;
@@ -35,7 +36,7 @@ const MAX_NODES: usize = 3_900_000;
 const MAX_PICTURES: usize = 256 << 20;
 
 /// The namespaces of the files written.
-pub(crate) const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" xmlns:ro="urn:rustyoffice:odf" office:version="1.3""#;
+pub(crate) const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" xmlns:ro="urn:rustyoffice:odf" office:version="1.3""#;
 
 pub struct Writer<'a> {
     opts: &'a Options<'a>,
@@ -534,8 +535,8 @@ impl<'a> Writer<'a> {
         let _ = write!(out, "<draw:frame draw:style-name=\"{gs}\" {place} svg:width=\"{}\" svg:height=\"{}\"><draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/></draw:frame>", pt(fw), pt(fh));
     }
 
-    /// Adds a page. Gives what could not be converted.
-    pub fn page(&mut self, f: &File, embed: &Embed, size: (f64, f64), items: Vec<Item>) -> Vec<&'static str> {
+    /// Adds a page, with its notes as comments. Gives what could not be converted.
+    pub fn page(&mut self, f: &File, embed: &Embed, size: (f64, f64), items: Vec<Item>, notes: &[Note]) -> Vec<&'static str> {
         self.npage += 1;
         let mut warnings = vec![];
         let mut out = String::new();
@@ -597,12 +598,27 @@ impl<'a> Writer<'a> {
                     flush_text(self, &mut runs, &mut out);
                     self.image(f, &im, &mut warnings, &mut out);
                 }
+                Item::Break => flush_text(self, &mut runs, &mut out),
             }
         }
         if let Some(p) = pending.take() {
             self.path(&p, &mut out);
         }
         flush_text(self, &mut runs, &mut out);
+        for n in notes {
+            if out.len() > room {
+                f.exhausted.set(true);
+                break;
+            }
+            let _ = write!(out, "<office:annotation svg:x=\"{}\" svg:y=\"{}\"><dc:creator>{}</dc:creator>", pt(n.at.0), pt(n.at.1), esc(&n.author));
+            if !n.date.is_empty() {
+                let _ = write!(out, "<dc:date>{}</dc:date>", n.date);
+            }
+            for l in n.text.split('\n') {
+                let _ = write!(out, "<text:p>{}</text:p>", esc(l));
+            }
+            out += "</office:annotation>";
+        }
         let n = 3 + nodes(&out);
         if self.nodes + n > MAX_NODES {
             // The ODG reader would not take it: this page and those after are left out.

@@ -58,6 +58,7 @@ fn small_files_ask_for_little() {
         ("a clip too large to cut", through_a_zigzag(6000, 200, &format!("10 10 500 700 re f {line}")), true),
         ("characters that are not there", missing_cids(2000), false),
         ("many small cuts", small_cuts(1000), true),
+        ("annotations that lead to themselves", tangled_annotations(120, 300), true),
         ("empty cells", empty_tiles(100_000), false),
     ];
     cases.extend(jpx_large().into_iter().map(|(n, b)| (n, b, true)));
