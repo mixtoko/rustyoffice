@@ -364,6 +364,21 @@ pub fn jbig2_table(lines: usize) -> Vec<u8> {
     jbig2_page(&shared, &[])
 }
 
+/// The same table after a segment that does not say where it ends, with its end mark also among
+/// the places of its pixels: who takes that one for the end finds a harmless segment instead.
+pub fn jbig2_hidden_table(lines: usize) -> Vec<u8> {
+    let mut shared = vec![0, 0, 0, 1, 38, 0, 1, 255, 255, 255, 255];
+    shared.extend([0; 18]);
+    shared.extend([0xFF, 0xAC, 0, 0, 0, 0]);
+    shared.extend([0, 0, 0, 0, 62, 0, 0, 255, 255, 255, 240]);
+    shared.extend([0xFF, 0xAC, 0, 0, 0, 1]);
+    let table = [&[0u8][..], &i32::MIN.to_be_bytes(), &i32::MAX.to_be_bytes(), &vec![0u8; lines / 4]].concat();
+    shared.extend([0, 0, 0, 2, 53, 0, 0]);
+    shared.extend((table.len() as u32).to_be_bytes());
+    shared.extend(table);
+    jbig2_page(&shared, &[])
+}
+
 /// A JBIG2 picture of 64 by 64 with some shared data, and segments of its own after the first.
 fn jbig2_page(shared: &[u8], own: &[u8]) -> Vec<u8> {
     let mut data = vec![0, 0, 0, 0, 48, 0, 1, 0, 0, 0, 19, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -512,6 +527,7 @@ pub fn all() -> Vec<Vec<u8>> {
         pattern_in_itself(),
         scans(8, 800),
         jbig2_table(1 << 20),
+        jbig2_hidden_table(1 << 20),
         jbig2_dictionaries(200),
         last_codes(300),
         through_a_zigzag(1400, 3000, "0 0 612 792 re f\n"),

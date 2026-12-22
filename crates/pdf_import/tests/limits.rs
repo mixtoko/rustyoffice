@@ -46,6 +46,7 @@ fn small_files_ask_for_little() {
     let line = "0 300 m 612 310 l S\n";
     let mut cases = vec![
         ("table of codes", jbig2_table(33 << 20), false),
+        ("a table of codes that is not seen", jbig2_hidden_table(24 << 20), false),
         ("dictionaries that keep their state", jbig2_dictionaries(20_000), false),
         ("last codes", last_codes(4096), false),
         ("boxes through a clip", through_a_zigzag(1400, 59_000, boxes), true),

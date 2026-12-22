@@ -45,68 +45,94 @@ struct Plan {
     gives: HashMap<u32, u64>,
 }
 
-impl Plan {
-    /// Whether some segments are within the limits, with those seen before.
-    fn takes(&mut self, b: &[u8]) -> bool {
-        let mut at = 0;
-        while at < b.len() {
-            match self.segment(b, &mut at) {
-                Some(true) => {}
-                Some(false) => return false,
-                // Cut short, or nothing the decoder understands: it stops here too.
-                None => return true,
-            }
-        }
-        true
-    }
+/// A segment as the decoder will read it.
+struct Segment<'b> {
+    number: u32,
+    kind: u8,
+    /// The numbers of others, of `size` bytes each.
+    names: &'b [u8],
+    size: usize,
+    data: &'b [u8],
+}
 
-    fn segment(&mut self, b: &[u8], at: &mut usize) -> Option<bool> {
+fn number(x: &[u8]) -> u32 {
+    x.iter().fold(0, |a, b| a << 8 | *b as u32)
+}
+
+impl<'b> Segment<'b> {
+    /// The segment at `at`, which goes on to the next one. It has to be cut where the decoder
+    /// cuts it: otherwise what is looked at is not what is decoded.
+    fn read(b: &'b [u8], at: &mut usize) -> Option<Segment<'b>> {
         fn cut<'b>(b: &'b [u8], at: &mut usize, n: usize) -> Option<&'b [u8]> {
             let x = b.get(*at..at.checked_add(n)?)?;
             *at += n;
             Some(x)
         }
-        let be = |x: &[u8]| x.iter().fold(0u32, |a, b| a << 8 | *b as u32);
-        let number = be(cut(b, at, 4)?);
+        let own = number(cut(b, at, 4)?);
         let flags = cut(b, at, 1)?[0];
         let first = cut(b, at, 1)?[0];
         let named = match first >> 5 {
             7 => {
-                let n = ((first as u32 & 0x1F) << 24 | be(cut(b, at, 3)?)) as usize;
+                let n = ((first as u32 & 0x1F) << 24 | number(cut(b, at, 3)?)) as usize;
                 cut(b, at, (n + 1).div_ceil(8))?;
                 n
             }
             n => n as usize,
         };
-        let size = if number <= 256 { 1 } else if number <= 65_536 { 2 } else { 4 };
+        let size = if own <= 256 { 1 } else if own <= 65_536 { 2 } else { 4 };
         let names = cut(b, at, named.checked_mul(size)?)?;
         cut(b, at, if flags & 0x40 != 0 { 4 } else { 1 })?;
-        let len = be(cut(b, at, 4)?);
-        self.segments += 1;
-        self.named += named;
-        if self.segments > MAX_SEGMENTS || self.named > MAX_NAMED {
-            return Some(false);
-        }
+        let len = number(cut(b, at, 4)?);
         let data = if len == u32::MAX {
-            // It ends where its data says: after two bytes that depend on how it is coded.
+            // It ends where its data says: after two bytes that depend on how it is coded, and
+            // that may also be among the places of the pixels around, which go before.
             let head = b.get(*at..)?;
-            let mmr = *head.get(17)? & 1 != 0;
-            let end = if mmr { [0, 0] } else { [0xFF, 0xAC] };
-            let k = head.get(18..)?.windows(2).position(|w| w == end)?;
-            cut(b, at, 18 + k + 6)?
+            let coding = *head.get(17)?;
+            let (end, places) = match (coding & 1 != 0, coding >> 1 & 3) {
+                (true, _) => ([0, 0], 0),
+                (_, 0) if coding & 0x10 != 0 => ([0xFF, 0xAC], 24),
+                (_, 0) => ([0xFF, 0xAC], 8),
+                _ => ([0xFF, 0xAC], 2),
+            };
+            let from = 18 + places;
+            let k = head.get(from..)?.windows(2).position(|w| w == end)?;
+            cut(b, at, from + k + 6)?
         } else {
             cut(b, at, len as usize)?
         };
-        let given: u64 = names.chunks_exact(size).map(|n| self.gives.get(&be(n)).copied().unwrap_or(0)).sum();
-        match flags & 0x3F {
+        Some(Segment { number: own, kind: flags & 0x3F, names, size, data })
+    }
+}
+
+impl Plan {
+    /// Whether some segments are within the limits, with those seen before.
+    fn takes(&mut self, b: &[u8]) -> bool {
+        let (mut v, mut at) = (vec![], 0);
+        // Cut short, or nothing the decoder understands: it stops there too.
+        while let Some(s) = (at < b.len()).then(|| Segment::read(b, &mut at)).flatten() {
+            self.segments += 1;
+            self.named += s.names.len() / s.size;
+            if self.segments > MAX_SEGMENTS || self.named > MAX_NAMED {
+                return false;
+            }
+            v.push(s);
+        }
+        // They are decoded in the order of their numbers, not in that of the file.
+        v.sort_by_key(|s| s.number);
+        v.iter().all(|s| self.takes_segment(s))
+    }
+
+    fn takes_segment(&mut self, s: &Segment) -> bool {
+        let given: u64 = s.names.chunks_exact(s.size).map(|n| self.gives.get(&number(n)).copied().unwrap_or(0)).sum();
+        match s.kind {
             53 => {
-                self.tables += data.len();
-                if data.len() > MAX_TABLE || self.tables > MAX_TABLES {
-                    return Some(false);
+                self.tables += s.data.len();
+                if s.data.len() > MAX_TABLE || self.tables > MAX_TABLES {
+                    return false;
                 }
             }
             0 => {
-                let kind = data.get(..2).map_or(0, be);
+                let kind = s.data.get(..2).map_or(0, number);
                 // The places of the pixels around go before the counts.
                 let mut skip = 2;
                 if kind & 1 == 0 {
@@ -115,16 +141,16 @@ impl Plan {
                 if kind & 2 != 0 && kind >> 12 & 1 == 0 {
                     skip += 4;
                 }
-                let exported = data.get(skip..skip + 4).map_or(0, be) as u64;
+                let exported = s.data.get(skip..skip + 4).map_or(0, number) as u64;
                 self.states += (kind & 0x200 != 0) as usize;
                 self.symbols += given + exported;
                 // The first of a number is the one found.
-                self.gives.insert(number, exported.max(self.gives.get(&number).copied().unwrap_or(0)));
+                self.gives.insert(s.number, exported.max(self.gives.get(&s.number).copied().unwrap_or(0)));
             }
             4 | 6 | 7 => self.symbols += given,
             _ => {}
         }
-        Some(self.symbols <= MAX_SYMBOLS && self.states <= MAX_STATES)
+        self.symbols <= MAX_SYMBOLS && self.states <= MAX_STATES
     }
 }
 
@@ -360,5 +386,26 @@ mod tests {
         open.extend([1, 9, 9, 0, 0, 0, 0, 0, 1]);
         assert!(!takes(&[open, segment(2, 53, &[], &[0; 5000])]));
         assert!(!takes(&vec![segment(1, 62, &[], &[]); MAX_SEGMENTS + 1]));
+        // The decoder looks for that end after the places of the pixels around: one among them
+        // does not hide what follows inside a segment that would be let through.
+        for (coding, places) in [(0u8, 8), (0x10, 24), (2, 2)] {
+            let mut open = segment(1, 38, &[], &[]);
+            let k = open.len() - 4;
+            open[k..].fill(0xFF);
+            open.extend([0; 17]);
+            open.push(coding);
+            let mut around = vec![0xFF, 0xAC, 0, 0, 0, 0];
+            around.resize(places.max(6), 0);
+            open.extend(around);
+            open.extend([0xFF, 0xAC, 0, 0, 0, 1]);
+            assert!(!takes(&[open, segment(2, 53, &[], &[0; 5000])]), "{coding}");
+        }
+        // It decodes them by their numbers, wherever they are in the file.
+        let mut back = chain(5);
+        back.reverse();
+        assert!(!takes(&back));
+        let mut back = vec![dict(0, &[], 1 << 18)];
+        back.splice(0..0, (0..8).map(|k| segment(k + 1, 6, &[0], &[])));
+        assert!(!takes(&back));
     }
 }
