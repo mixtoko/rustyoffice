@@ -1,8 +1,11 @@
 //! Temporary directories for tests that clean up after themselves, and a clock for the tests
-//! that check that something is quick ([`CpuTimer`]).
+//! that check that something is quick ([`CpuTimer`]). [`package`] checks a saved document as strictly
+//! as other programs do.
 //!
 //! [`TempDir`] is a fresh directory removed when it is dropped. [`shared`] is one directory per
 //! test process for helpers that return a path outliving their scope; it is removed at exit.
+
+pub mod package;
 
 use std::ops::Deref;
 use std::path::{Path, PathBuf};

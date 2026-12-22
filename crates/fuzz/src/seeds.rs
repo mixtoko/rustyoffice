@@ -32,6 +32,29 @@ fn types(over: &[(&str, &str)]) -> String {
     s + "</Types>"
 }
 
+/// Photos taken with the camera on its side, with every kind of EXIF data and each way of storing them.
+pub fn pictures() -> Vec<Vec<u8>> {
+    use render::image_write;
+    let px: Vec<u8> = (0..40 * 24 * 3u32).map(|i| (i % 120 * 2 + i / 120 * 3) as u8).collect();
+    let rgb = image::ExtendedColorType::Rgb8;
+    let exif = |o: u8| [&b"II\x2A\0\x08\0\0\0\x02\0\x00\x01\x03\0\x01\0\0\0\x28\0\0\0\x12\x01\x03\0\x01\0\0\0"[..], &[o, 0, 0, 0, 0, 0, 0, 0]].concat();
+    let in_jpeg = |j: Vec<u8>, o: u8| [&j[..2], b"\xFF\xE1\0\x2E", b"Exif\0\0", &exif(o), &j[2..]].concat();
+    // The length of the segment: itself, the mark and the data.
+    assert_eq!(exif(1).len() + 8, 0x2E);
+    let jpeg = image_write::jpeg(&px, 40, 24, rgb, 85).unwrap_or_default();
+    let grey = image_write::jpeg(&px[..40 * 24], 40, 24, image::ExtendedColorType::L8, 85).unwrap_or_default();
+    let mut png = image_write::png(&px, 40, 24, rgb).unwrap_or_default();
+    // Its checksum is right, or the decoder would not go on.
+    let mut c = [&b"eXIf"[..], &exif(8)].concat();
+    let crc = !c.iter().fold(!0u32, |r, b| (0..8).fold(r ^ *b as u32, |r, _| (r >> 1) ^ if r & 1 == 1 { 0xEDB8_8320 } else { 0 }));
+    c.splice(0..0, (exif(8).len() as u32).to_be_bytes());
+    c.extend(crc.to_be_bytes());
+    png.splice(33..33, c);
+    let mut v: Vec<Vec<u8>> = (2..=8).map(|o| in_jpeg(jpeg.clone(), o)).collect();
+    v.extend([in_jpeg(grey, 6), png, include_bytes!("../../render/tests/photo_on_its_side.jpg").to_vec()]);
+    v
+}
+
 /// Metafiles: one with EMF+ records, and an EMF and a WMF with a record of every kind.
 pub fn metafiles() -> Vec<Vec<u8>> {
     // Small numbers mean something wherever they fall: coordinates, counts, objects, places of

@@ -147,6 +147,21 @@ pub fn activation(e: &ActiveEventLoop, w: &Window, t: String) -> bool {
     }
     false
 }
+/// Where the pointer is in a window of X11, in its pixels, while files are dropped on it: winit
+/// does not say. The connection is opened only for this.
+pub fn pointer(w: &Window) -> Option<(f64, f64)> {
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use x11rb::protocol::xproto::ConnectionExt;
+    let id = match w.window_handle().map(|h| h.as_raw()) {
+        Ok(RawWindowHandle::Xlib(h)) => h.window as u32,
+        Ok(RawWindowHandle::Xcb(h)) => h.window.get(),
+        _ => return None,
+    };
+    x11rb::xcb_ffi::load_libxcb().ok()?;
+    let (c, _) = x11rb::xcb_ffi::XCBConnection::connect(None).ok()?;
+    let p = c.query_pointer(id).ok()?.reply().ok()?;
+    p.same_screen.then_some((p.win_x as f64, p.win_y as f64))
+}
 /// Control, the key for shortcuts.
 pub fn ctrl(m: ModifiersState) -> bool {
     m.control_key()

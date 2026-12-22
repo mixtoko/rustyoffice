@@ -128,12 +128,25 @@ fn pre(tx: &Elem) -> String {
 fn name(pre: &str, l: &str) -> String {
     if pre.is_empty() { l.into() } else { format!("{pre}:{l}") }
 }
-fn cut(s: &str, i: usize) -> usize {
+/// The byte `i` of a text, or that of the letter it falls inside; at most its length.
+pub fn whole(s: &str, i: usize) -> usize {
     let mut i = i.min(s.len());
     while !s.is_char_boundary(i) {
         i -= 1;
     }
     i
+}
+/// The place in the text, or the letter it falls inside.
+fn between(tx: &Elem, at: BodyPos) -> BodyPos {
+    match para(tx, at.p) {
+        Some(p) => BodyPos { p: at.p, i: whole(&logical(p), at.i) },
+        None => at,
+    }
+}
+/// The two places in order, each one between two letters.
+fn ordered(tx: &Elem, a: BodyPos, b: BodyPos) -> (BodyPos, BodyPos) {
+    let (a, b) = (between(tx, a), between(tx, b));
+    if a <= b { (a, b) } else { (b, a) }
 }
 /// Child and start of each element of the paragraph.
 fn runs(p: &Elem) -> Vec<(usize, usize, usize)> {
@@ -200,7 +213,7 @@ fn chunk(a: &mut Tree, pre: &str, rpr: Elem, s: &str) -> Elem {
 fn split_run(a: &mut Tree, p: &mut Elem, i: usize, k: usize) {
     let Some(r) = elem(p, i).filter(|r| r.is("r")) else { return };
     let t = r.child("t").map_or(String::new(), |t| t.text());
-    let k = cut(&t, k);
+    let k = whole(&t, k);
     if k == 0 || k >= t.len() {
         return;
     }
@@ -237,7 +250,7 @@ fn insert_at(a: &mut Tree, p: &mut Elem, i: usize, s: &str, format: &[TextFormat
         if let Some(&(k, a0, _)) = before.or(after) {
             let r = elem_mut(p, k).expect("trozo");
             let mut t = r.child("t").map_or(String::new(), |t| t.text());
-            let j = cut(&t, i - a0);
+            let j = whole(&t, i - a0);
             t.insert_str(j, s);
             if r.child("t").is_none() {
                 let n = a.new(&name(pre, "t"));
@@ -264,7 +277,7 @@ fn insert_at(a: &mut Tree, p: &mut Elem, i: usize, s: &str, format: &[TextFormat
 /// A field (`kind` and identifier) at a position, showing `s`. Returns where it ends.
 pub fn write_field(a: &mut Tree, tx: &mut Elem, at: BodyPos, s: &str, (kind, id): (&str, &str), format: &[TextFormat], pre: &str) -> BodyPos {
     let Some(p) = para_mut(tx, at.p) else { return at };
-    let i = cut(&logical(p), at.i);
+    let i = whole(&logical(p), at.i);
     let k = isolate(a, p, i);
     let neighbor = p.children[..k].iter().rev().chain(&p.children[k..]).find_map(|h| match h {
         Child::E(e) if e.is("r") || e.is("fld") => e.child("rPr"),
@@ -300,7 +313,7 @@ fn delete_in(ar: &mut Tree, p: &mut Elem, a: usize, b: usize, pre: &str) {
         match x.local() {
             "r" => {
                 let t = x.child("t").map_or(String::new(), |t| t.text());
-                let (i, j) = (cut(&t, a.max(s) - s), cut(&t, b.min(e) - s));
+                let (i, j) = (whole(&t, a.max(s) - s), whole(&t, b.min(e) - s));
                 let n = format!("{}{}", &t[..i], &t[j..]);
                 if n.is_empty() {
                     last = x.child("rPr").cloned();
@@ -415,7 +428,7 @@ pub(crate) fn with_body<T>(a: &mut Tree, body: u32, f: impl FnOnce(&mut Tree, &m
 
 pub(crate) fn write(a: &mut Tree, tx: &mut Elem, pos: BodyPos, s: &str, format: &[TextFormat], pre: &str) -> BodyPos {
     let s = s.replace("\r\n", "\n").replace(['\r', '\u{2029}'], "\n").replace('\u{b}', " ");
-    let mut pos = pos;
+    let mut pos = between(tx, pos);
     for (k, line) in s.split('\n').enumerate() {
         if k > 0 {
             pos = split(a, tx, pos, pre);
@@ -432,7 +445,7 @@ pub(crate) fn write(a: &mut Tree, tx: &mut Elem, pos: BodyPos, s: &str, format: 
 
 /// Writes over a range: the new text looks like the first letter it replaces.
 pub(crate) fn replace(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, s: &str, format: &[TextFormat], pre: &str) -> BodyPos {
-    let (from, until) = if from <= until { (from, until) } else { (until, from) };
+    let (from, until) = ordered(tx, from, until);
     let look = para(tx, from.p).and_then(|p| {
         let k = runs(p).into_iter().find(|(_, a, b)| *a <= from.i && from.i < *b)?.0;
         elem(p, k)?.child("rPr").cloned()
@@ -450,7 +463,7 @@ pub(crate) fn replace(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos
     end
 }
 pub(crate) fn delete(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, pre: &str) -> BodyPos {
-    let (from, until) = if from <= until { (from, until) } else { (until, from) };
+    let (from, until) = ordered(tx, from, until);
     if from.p == until.p {
         if let Some(p) = para_mut(tx, from.p) {
             let mut p2 = p.clone();
@@ -485,6 +498,7 @@ fn child_len_total(p: &Elem) -> usize {
 
 /// A line break within the paragraph. Returns the position after it.
 pub(crate) fn line_break(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
+    let pos = between(tx, pos);
     let Some(p) = para_mut(tx, pos.p) else { return pos };
     let i = pos.i.min(p.elems().map(child_len).sum());
     let before = runs(p).iter().rev().find(|(k, a0, _)| *a0 < i && elem(p, *k).is_some_and(|x| x.is("r"))).and_then(|(k, ..)| elem(p, *k)?.child("rPr").cloned());
@@ -499,6 +513,7 @@ pub(crate) fn line_break(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -
     BodyPos { p: pos.p, i: i + 1 }
 }
 pub(crate) fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
+    let pos = between(tx, pos);
     let idx = paragraphs(tx);
     let Some(&k) = idx.get(pos.p) else { return pos };
     let Some(Child::E(mut p)) = tx.children.get(k).cloned() else { return pos };
@@ -551,7 +566,7 @@ pub(crate) fn letter_case(tx: &mut Elem, from: BodyPos, until: BodyPos, case: do
     for pi in from.p..=until.p {
         let Some(p) = para_mut(tx, pi) else { break };
         let t = logical(p);
-        let (d, h) = (if pi == from.p { cut(&t, from.i) } else { 0 }, if pi == until.p { cut(&t, until.i) } else { t.len() });
+        let (d, h) = (if pi == from.p { whole(&t, from.i) } else { 0 }, if pi == until.p { whole(&t, until.i) } else { t.len() });
         let mut grown = 0isize;
         for (k, a, b) in runs(p) {
             let (x, y) = (d.max(a), h.min(b));
@@ -575,7 +590,7 @@ pub(crate) fn letters_at(tx: &Elem, pos: BodyPos) -> Option<&Elem> {
 }
 /// The same with any change of the run properties.
 pub(crate) fn format_with(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, pre: &str, f: &mut dyn FnMut(&mut Tree, &mut Elem)) {
-    let (from, until) = if from <= until { (from, until) } else { (until, from) };
+    let (from, until) = ordered(tx, from, until);
     for pi in from.p..=until.p {
         let Some(p) = para_mut(tx, pi) else { break };
         let mut p2 = p.clone();
@@ -725,8 +740,8 @@ pub fn text_between(tx: &Elem, from: BodyPos, until: BodyPos) -> String {
     let mut o = String::new();
     for (k, p) in tx.elems().filter(|e| e.is("p")).enumerate().skip(from.p).take(until.p + 1 - from.p) {
         let s = logical(p);
-        let a = if k == from.p { cut(&s, from.i) } else { 0 };
-        let b = if k == until.p { cut(&s, until.i) } else { s.len() };
+        let a = if k == from.p { whole(&s, from.i) } else { 0 };
+        let b = if k == until.p { whole(&s, until.i) } else { s.len() };
         if k > from.p {
             o.push('\n');
         }
@@ -844,5 +859,38 @@ mod tests {
         with_body_of(&mut a, |a, t, p| write(a, t, BodyPos { p: 9, i: 99 }, "x", &[], p));
         with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 99 }, BodyPos { p: 5, i: 0 }, p));
         with_body_of(&mut a, |a, t, p| split(a, t, BodyPos { p: 0, i: 999 }, p));
+    }
+    /// A place inside a letter is the one before it, whatever is done there.
+    #[test]
+    fn places_inside_a_letter() {
+        const T: &str = "aé١ß";
+        type Op = fn(&mut Tree, &mut Elem, BodyPos, BodyPos, &str) -> BodyPos;
+        let ops: [Op; 6] = [
+            |a, t, x, _, p| write(a, t, x, "ñ", &[], p),
+            |a, t, x, y, p| replace(a, t, x, y, "ñ", &[TextFormat::Bold(true)], p),
+            |a, t, x, y, p| delete(a, t, x, y, p),
+            |a, t, x, _, p| line_break(a, t, x, p),
+            |a, t, x, _, p| split(a, t, x, p),
+            |a, t, x, y, p| {
+                format_value(a, t, x, y, &TextFormat::Italic(true), p);
+                letter_case(t, x, y, document::edit::LetterCase::Upper)
+            },
+        ];
+        for (n, op) in ops.iter().enumerate() {
+            for (x, y) in (0..=T.len() + 1).flat_map(|x| (0..=T.len() + 1).map(move |y| (x, y))) {
+                let done = |x: usize, y: usize| {
+                    let mut a = body(P);
+                    with_body_of(&mut a, |a, t, p| {
+                        let end = BodyPos { p: 0, i: usize::MAX };
+                        replace(a, t, BodyPos::default(), end, T, &[], p)
+                    });
+                    let r = with_body_of(&mut a, |a, t, p| op(a, t, BodyPos { p: 0, i: x }, BodyPos { p: 0, i: y }, p));
+                    (r, text(&a.root))
+                };
+                let (r, s) = done(x, y);
+                assert_eq!((r, s.clone()), done(whole(T, x), whole(T, y)), "{n}: {x}..{y}");
+                assert!(s.split('\n').nth(r.p).is_some_and(|s| s.is_char_boundary(r.i)) || n == 3, "{n}: {x}..{y}");
+            }
+        }
     }
 }
