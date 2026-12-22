@@ -1131,11 +1131,6 @@ impl<'a, 'b> Odp<'a, 'b> {
         p.end = letter.clone();
         let mut space = true;
         self.runs(e, &letter, None, &mut p.runs, &mut space, 0, b.scope);
-        // Trailing spaces are not visible.
-        if let Some(Run::Text(t, _)) = p.runs.last_mut() {
-            let n = t.trim_end_matches(' ').len();
-            t.truncate(n);
-        }
         p.runs.retain(|t| !matches!(t, Run::Text(s, _) if s.is_empty()));
         p
     }

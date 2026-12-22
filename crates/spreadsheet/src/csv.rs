@@ -45,6 +45,10 @@ pub fn decode(b: Vec<u8>) -> String {
     }
 }
 
+/// Signs that may separate the fields. On a line with a single field nothing says which one does, so a
+/// field with any of them goes between quotes: it would be read as several.
+pub(crate) const SEPARATORS: [char; 4] = [';', '\t', ',', '|'];
+
 /// The separator that repeats most, consistently, in the first lines.
 fn separator(s: &str, tabs: bool) -> u8 {
     if tabs && !s.starts_with("sep=") && s.contains('\t') { b'\t' } else { separator_and_doubt(s).0 }
@@ -333,27 +337,7 @@ pub fn locale_separator() -> u8 {
 }
 /// A sheet as CSV, with what is shown in each cell.
 pub fn export(l: &Workbook, i: usize) -> Vec<u8> {
-    let h = &l.sheets[i];
-    let sep = locale_separator() as char;
-    let mut s = String::from("\u{feff}");
-    for f in 0..h.used.0 {
-        let row = h.row(f);
-        let n = row.iter().filter(|c| c.kind != Kind::Blank).map(|c| c.col as u32 + 1).max().unwrap_or(0);
-        for c in 0..n {
-            if c > 0 {
-                s.push(sep);
-            }
-            let t = l.visible(h, f, c);
-            let t = t.trim();
-            if t.contains([sep, '"', '\n', '\r']) {
-                s += &format!("\"{}\"", t.replace('"', "\"\""));
-            } else {
-                s += t;
-            }
-        }
-        s += "\r\n";
-    }
-    s.into_bytes()
+    export_with(l, i, &Output::default())
 }
 
 // ---------- Import with options, like the dialog of Calc ----------
@@ -611,7 +595,7 @@ pub fn export_with(l: &Workbook, i: usize, o: &Output) -> Vec<u8> {
             let t = l.visible(h, f, c);
             let t = t.trim();
             let text = h.cell(f, c).is_some_and(|x| x.kind != Kind::Num);
-            if t.contains([sep, '"', '\n', '\r']) || o.always_quote && text && !t.is_empty() {
+            if t.contains([sep, '"', '\n', '\r']) || n == 1 && t.contains(SEPARATORS) || o.always_quote && text && !t.is_empty() {
                 s += &format!("\"{}\"", t.replace('"', "\"\""));
             } else {
                 s += t;

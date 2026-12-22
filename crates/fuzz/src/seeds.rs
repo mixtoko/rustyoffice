@@ -361,7 +361,11 @@ fn repeated_rows() -> Vec<Vec<u8>> {
     let content = format!("{X}<office:document-content {o} office:version=\"1.3\"><office:body><office:spreadsheet><table:table table:name=\"H\">{}{}{}{}</table:table><table:database-ranges><table:database-range table:name=\"T\" table:target-range-address=\"H.A9:H.E30\"/></table:database-ranges></office:spreadsheet></office:body></office:document-content>", row(40, &cells), row(1, number), row(300, &cells), row(20, &formula));
     let ods = z(&[("mimetype", "application/vnd.oasis.opendocument.spreadsheet".into()), ("content.xml", content)]);
     let xlsx = odf::sheets::to_xlsx(&ods).map(|x| x.bytes);
-    std::iter::once(ods).chain(xlsx).collect()
+    // Whole rows of the same, a thousand times: 4 kB that took half a gigabyte.
+    let wide = row(3, "<table:table-cell office:value-type=\"string\" table:number-columns-repeated=\"404040\"><text:p>a</text:p></table:table-cell>").repeat(1000);
+    let content = format!("{X}<office:document-content {o} office:version=\"1.3\"><office:body><office:spreadsheet><table:table table:name=\"H\">{wide}</table:table></office:spreadsheet></office:body></office:document-content>");
+    let wide = z(&[("mimetype", "application/vnd.oasis.opendocument.spreadsheet".into()), ("content.xml", content)]);
+    std::iter::once(ods).chain(xlsx).chain([wide]).collect()
 }
 /// Formulas that depend on themselves, to be repeated, computed by hand and by themselves; they
 /// have no result, so they are computed on opening. As XLSX and ODS.

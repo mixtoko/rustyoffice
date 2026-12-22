@@ -147,3 +147,23 @@ fn a_plus_before_an_amount() {
     let v = |t: &str| crate::csv_values::value(t, b',').map(|x| x.0);
     assert_eq!((v("+1.250,50"), v("+3,20 €"), v("+34600111222"), v("+5"), v("+1/2/2026")), (Some(1250.5), Some(3.2), None, None, None));
 }
+
+/// With a single column no separator is written, and one inside the text would be taken for it.
+#[test]
+fn a_single_column_keeps_the_signs_that_separate() {
+    let (mut l, mut e) = open(b"a\r\nb\r\n");
+    e.write(&mut l, 0, vec![(0, 0, "x, y".into()), (1, 0, "z;".into())]).unwrap();
+    assert_eq!(text(&l, &e), "\"x, y\"\r\n\"z;\"\r\n");
+    let other = crate::csv::read(crate::csv::decode(crate::csv::export(&l, 0)), "a".into());
+    assert_eq!([0, 1].map(|f| other.visible(&other.sheets[0], f, 0)), ["x, y", "z;"]);
+}
+
+/// Every line as wide as the last cell would be 17,000 million fields.
+#[test]
+fn a_cell_at_the_far_corner_does_not_fill_the_file() {
+    let (mut l, mut e) = open(b"a;b\r\nc;d\r\n");
+    e.write(&mut l, 0, vec![(crate::MAX_ROWS - 1, crate::MAX_COLS - 1, "x".into())]).unwrap();
+    let b = e.csv_bytes(&l).unwrap();
+    assert!(b.len() < 4_000_000, "{}", b.len());
+    assert!(b.starts_with(b"a;b\r\nc;d\r\n") && b.ends_with(b";x\r\n"));
+}

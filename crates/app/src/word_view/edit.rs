@@ -666,7 +666,9 @@ impl WordView {
                 .or(Some(b))
             }
             Key::Home | Key::End if ctrl => {
-                let s = if k == Key::Home { e.ed.start() } else { e.ed.end_of(self.position(b).map_or(0, |s| s.p)) };
+                // Those of the text it is in: a header has its own.
+                let p = self.position(b).map_or(0, |s| s.p);
+                let s = if k == Key::Home { e.ed.start_of(p) } else { e.ed.end_of(p) };
                 self.pos_of(s)
             }
             Key::Home => self.line(b).first().map(|i| Pos { txt: *i, byte: 0, ..b }),

@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
 - Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
@@ -35,6 +36,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- A CSV or TSV with a single column keeps the commas, semicolons and tabs of its texts: they were read as more columns.
+- What a merged range covers is no longer lost when opening an ODS, and shows again when the range is split.
+- Sheets with thousands of columns: sorting them, making a table of them or removing their rows takes tenths of a second
+  instead of half a minute or hanging, and a filter put with the selection beyond the data works.
+- A small ODS that says it repeats millions of full cells no longer takes half a gigabyte, and `=1/0:n` no longer closes the program.
 - The last items of a long list can be reached when choosing the ones a pivot table shows.
 - A CSV is worked on like any other sheet: rows and columns inserted, removed, moved or sorted keep the letters each field had
   in the file, dates and amounts are written as they are shown, and lines stay as wide as each other. What a CSV cannot
@@ -59,6 +65,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
+- Typing after a double click on the header no longer closes the program when the text it was opened from changed meanwhile,
+  and Ctrl+Home inside a header or a note goes to its start.
+- A list that starts at its second level keeps its numbers when saved as ODT: the first item of the level above came back as 2.
 - Pictures, tables and charts put in a table cell fit in it, and the page numbers of an index end where the text of its section does.
 - F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
 - The header and footer dialogs have three zones of several lines, with fields, keep the letters there were and can reach

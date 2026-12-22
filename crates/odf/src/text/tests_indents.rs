@@ -153,3 +153,15 @@ fn tabs_inside_a_border() {
         o = from_docx(&d).unwrap().bytes;
     }
 }
+
+/// A list that starts at its second level: the first one has no item, so nothing is counted there.
+#[test]
+fn a_list_that_starts_deeper_does_not_count_the_level_above() {
+    let num = |i: u32| format!("<w:numPr><w:ilvl w:val=\"{i}\"/><w:numId w:val=\"1\"/></w:numPr>");
+    let pp = format!("{}</w:pPr><w:r><w:t>deep</w:t></w:r></w:p><w:p><w:pPr>{}", num(1), num(0));
+    let b = from_docx(&docx("", &style("Normal", "", ""), &pp)).unwrap().bytes;
+    let mut q = Package::from_bytes(b).unwrap();
+    let x = String::from_utf8(q.part("content.xml").unwrap().to_vec()).unwrap();
+    let tags: Vec<&str> = x.split('<').filter(|t| t.starts_with("text:list") && !t.starts_with("text:list-")|| t.starts_with("text:list-item") || t.starts_with("text:list-header")).map(|t| t.split([' ', '>']).next().unwrap()).collect();
+    assert_eq!(tags, ["text:list", "text:list-header", "text:list", "text:list-item", "text:list-item"]);
+}
