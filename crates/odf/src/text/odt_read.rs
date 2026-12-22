@@ -27,12 +27,14 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         l.absolute_tabs = absolute_tabs(b);
         compatibility(&mut l.doc, b);
         l.page_zero = page_zero(&root);
+        l.template = root.attr("office:mimetype").is_some_and(|m| m.ends_with("-template"));
         l.read_all(&root)?;
         return Ok(l.doc);
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
     // The package gives names in lower case.
     let macros = q.names().any(|n| n.starts_with("basic/") || n.starts_with("scripts/"));
+    let template = q.exists("mimetype") && q.part("mimetype").is_ok_and(|m| m.trim_ascii().ends_with(b"-template"));
     let part = |q: &mut ooxml::Package, n: &str| if q.exists(n) { q.part(n).ok() } else { None };
     let (bs, bm) = (part(&mut q, "styles.xml"), part(&mut q, "meta.xml"));
     // A template with only styles is a blank document.
@@ -55,6 +57,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     l.absolute_tabs = absolute_tabs(&settings);
     compatibility(&mut l.doc, &settings);
     l.page_zero = page_zero(&content);
+    l.template = template;
     l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
     l.read_all(&styles)?;
     if macros {
@@ -96,6 +99,9 @@ struct Reader<'a> {
     absolute_tabs: bool,
     /// `style:page-number="0"` is page 0: before ODF 1.3 it meant that there was no number.
     page_zero: bool,
+    /// A template opens as a new document: LibreOffice gives its fixed dates and times the
+    /// current ones.
+    template: bool,
     doc: Doc,
     q: Option<ooxml::Package>,
     /// The package, as the reader of shapes wants it; `None` in a flat ODT.
@@ -147,6 +153,7 @@ impl<'a> Reader<'a> {
         let mut l = Reader {
             absolute_tabs: false,
             page_zero: false,
+            template: false,
             open_marks: vec![],
             doc: Doc::default(),
             q,
@@ -1187,9 +1194,12 @@ impl<'a> Reader<'a> {
             }
             "text:page-number" => field(o, Field::Page, x, ctx),
             "text:page-count" => field(o, Field::Pages, x, ctx),
-            "text:date" | "text:time" if x.attr("text:fixed") == Some("true") => text(o, x.text(), ctx),
+            "text:date" | "text:time" if x.attr("text:fixed") == Some("true") && !self.template => text(o, x.text(), ctx),
             "text:date" => field(o, Field::Date, x, ctx),
             "text:time" => field(o, Field::Hour, x, ctx),
+            // The sender's details come from the user's settings, which are not the ones of
+            // whoever wrote the file; LibreOffice without them shows nothing.
+            n if n.starts_with("text:sender-") && x.attr("text:fixed") != Some("true") => {}
             "text:title" => field(o, Field::Title, x, ctx),
             "text:subject" => field(o, Field::Subject, x, ctx),
             "text:initial-creator" | "text:author-name" | "text:creator" => field(o, Field::Author, x, ctx),

@@ -167,3 +167,24 @@ fn turned_text_goes_and_comes_back() {
         assert_eq!(x.matches(k).count(), 1, "{k} {x}");
     }
 }
+
+/// What a letter template shows when LibreOffice opens it: the sender comes from the user's
+/// settings, and the fixed date of the template is the date it is opened.
+#[test]
+fn templates_show_todays_date_and_no_stale_sender() {
+    let body = r#"<text:p><text:sender-firstname>Someone</text:sender-firstname>, <text:sender-city text:fixed="true">Kept</text:sender-city></text:p><text:p><text:date text:fixed="true">1/1/2000</text:date></text:p>"#;
+    let b = odt("", "", body, "");
+    let p = |b: &[u8]| {
+        let d = open(&to_docx(b).unwrap().bytes);
+        let v: Vec<_> = d.sections.iter().flat_map(|s| s.blocks.iter()).filter_map(|x| if let document::Block::Paragraph(p) = x { Some(p.clone()) } else { None }).collect();
+        (v[0].text(), v[1].chunks.iter().any(|t| matches!(t.content, RunContent::Field(_))), v[1].text())
+    };
+    let (sender, live, date) = p(&b);
+    assert_eq!(sender, ", Kept");
+    // In a document the fixed date stays.
+    assert!(!live && date.contains("1/1/2000"));
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    q.set("mimetype", b"application/vnd.oasis.opendocument.text-template".to_vec());
+    let (_, live, _) = p(&q.write().unwrap());
+    assert!(live);
+}
