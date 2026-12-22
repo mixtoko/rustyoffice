@@ -217,7 +217,7 @@ const FILE_IMPRESS: &[Row] = &[
 const FILE_DRAW: &[Row] = &[
     NEW, TEMPLATES, OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, SAVE_ALL, PASSWORD, RELOAD, Line,
-    PDF, SIGNED_PDF,
+    PDF, SIGNED_PDF, Own("Rellenar el formulario del PDF…", Action::PdfForm),
     Sub("Exportar como imagen", &[
         Do("Exportar como imagen…", dr(DrawCmd::ImageDialog)), Line,
         Do("Exportar la página como PNG…", od(OpD::Export(false))), Do("Exportar la página como SVG…", od(OpD::Export(true))), Line,
