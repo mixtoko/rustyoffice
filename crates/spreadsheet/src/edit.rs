@@ -76,6 +76,13 @@ pub(crate) struct Step {
 pub struct Editor {
     pub(crate) package: Package,
     pub(crate) csv: Option<csv::Origin>,
+    /// The CSV it was before being edited as a workbook.
+    from_csv: Option<csv::Origin>,
+    /// Every cell is new: none is in its part yet.
+    fresh: bool,
+    fresh_part: String,
+    /// Parts of the workbook made from a CSV.
+    plain_parts: usize,
     pub(crate) parts: Vec<String>,
     pub(crate) workbook_part: String,
     pub(crate) k: Vec<Changes>,
@@ -163,7 +170,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false }
+        Editor { package, csv: None, from_csv: None, fresh: false, fresh_part: String::new(), plain_parts: 0, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -564,7 +571,7 @@ impl Editor {
     }
 
     /// Understands what the user typed. Also returns the format that suits it.
-    pub(crate) fn read(&self, l: &Workbook, i: usize, f: u32, c: u32, t: &str) -> R<(Content, Option<&'static str>)> {
+    pub(crate) fn read(&self, l: &Workbook, i: usize, f: u32, c: u32, t: &str) -> R<(Content, Option<std::borrow::Cow<'static, str>>)> {
         if t.chars().take(32_768).count() > 32_767 {
             return Err("Una celda admite como mucho 32.767 caracteres".into());
         }
@@ -585,8 +592,8 @@ impl Editor {
         if t.starts_with('=') && t.len() > 1 {
             let x = functions::from_local_with(t, &|n| l.defined(n))?;
             let x = crate::tables_edit::qualify(l, i, (f, c), x);
-            let date = functions::returns_date(&x);
-            return Ok((Self::typed_formula(l, i, f, c, x), date.filter(|_| fmt.is_general())));
+            let suits = (fmt.is_general() && !crate::inherit::is_days(l, i, &x)).then(|| functions::returns_date(&x).map(Into::into).or_else(|| crate::inherit::code(l, i, &x).map(Into::into))).flatten();
+            return Ok((Self::typed_formula(l, i, f, c, x), suits));
         }
         let s = t.trim();
         let cv = ooxml::regional::current();
@@ -622,7 +629,7 @@ impl Editor {
                 DateTime => "dd/mm/yyyy h:mm",
             };
             let v = if k == Number && fmt.is_percent() { v / 100. } else { v };
-            return Ok((Content::from_value(Value::Num(v)), (!code.is_empty() && fmt.is_general()).then_some(code)));
+            return Ok((Content::from_value(Value::Num(v)), (!code.is_empty() && fmt.is_general()).then_some(code.into())));
         }
         txt(t)
     }
@@ -640,7 +647,7 @@ impl Editor {
             let (x, fmt) = self.read(l, i, f, c, &t)?;
             let mut e = fmt.map(|k| self.derive(l, l.sheets[i].style(f, c), &Restyle::Format(k.into()))).transpose()?;
             if self.csv.is_some() {
-                e = Some(csv::is_number(&t) as u16);
+                e = Some(0);
             }
             r.push((f, c, Some(x), e));
         }
@@ -1281,6 +1288,14 @@ impl Editor {
     pub(crate) fn dump(&mut self, l: &Workbook) -> R<()> {
         self.package.refresh();
         self.sync_tables(l)?;
+        if std::mem::take(&mut self.fresh) {
+            // The first sheet is found by its part: it may have been moved.
+            let i = self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0);
+            let all = Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
+            for (f, c) in l.sheets[i].in_range(all) {
+                *self.k[i].cells.entry((f, c.col as u32)).or_default() |= CONTENT | STYLE;
+            }
+        }
         for i in 0..self.parts.len() {
             if self.k[i].empty() {
                 continue;
@@ -1309,7 +1324,7 @@ impl Editor {
     /// is only returned if the file is right.
     pub fn bytes_and<T>(&mut self, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<(Vec<u8>, T)> {
         if let Some(c) = &self.csv {
-            let b = c.write(l, &self.k[0]);
+            let b = c.write(l, 0);
             let t = then(&b);
             return Ok((b, t));
         }
@@ -1337,33 +1352,63 @@ impl Editor {
         };
         Ok((Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), t))
     }
-    /// Turns what was a CSV into Excel.
-    pub fn to_excel(&mut self, l: &mut Workbook) -> R<()> {
-        if self.csv.is_none() {
-            return Ok(());
+    /// The CSV it came from with the first sheet as it is now, if it came from one.
+    pub fn csv_bytes(&self, l: &Workbook) -> Option<Vec<u8>> {
+        let i = self.parts.iter().position(|p| *p == self.fresh_part).unwrap_or(0);
+        self.csv.as_ref().or(self.from_csv.as_ref()).map(|c| c.write(l, i))
+    }
+    /// The CSV that is on disk, for a workbook that was one (a recovered copy).
+    pub fn set_csv(&mut self, b: Vec<u8>, tabs: bool) {
+        self.from_csv = Some(csv::Origin::new(b, tabs));
+    }
+    pub fn was_csv(&self) -> bool {
+        self.from_csv.is_some()
+    }
+    /// What a CSV of this workbook does not keep.
+    pub fn csv_losses(&self, l: &Workbook) -> Vec<&'static str> {
+        let mut v = vec![];
+        if l.sheets.len() > 1 {
+            v.push("un CSV solo guarda una hoja");
         }
+        if l.sheets.iter().any(|h| !h.formulas.is_empty()) {
+            v.push("las fórmulas se guardan como valores");
+        }
+        let dressed = |e: &crate::styles::Style| e.font != 0 || e.fill.is_some() || e.border != 0;
+        if self.package.names().count() > self.plain_parts || l.sheets.iter().any(|h| h.cells.iter().any(|c| c.style != 0 && dressed(l.styles.style(c.style)))) {
+            v.push("los formatos y los gráficos no se guardan");
+        }
+        v
+    }
+    /// Turns what was a CSV into a workbook, with everything that can be done in one. It counts as the same state:
+    /// with no changes before, it has none now.
+    pub fn to_excel(&mut self, l: &mut Workbook) -> R<()> {
+        let Some(origin) = self.csv.take() else { return Ok(()) };
         let mut q = crate::blank::template(&l.sheets[0].name);
         let mut n = Workbook::from_package(&mut q, &mut |_| {}).map_err(err)?;
         let mut e = Editor::from_package(q).map_err(err)?;
-        let h = &l.sheets[0];
-        let v: Vec<(u32, u32, Option<Content>, Option<u16>)> = (0..h.rows.len())
-            .flat_map(|k| h.row_range(k).iter().map(move |c| (h.rows[k].num, c)))
-            .map(|(f, c)| {
-                let t = l.raw(h, c);
-                // Only clear numbers: «00123» or a phone number stay as text.
-                let decimal = ooxml::regional::current().decimal;
-                let light = !(t.len() > 1 && t.starts_with('0') && t[1..].chars().next() != Some(decimal)) && t.len() < 16;
-                let x = input::number(t, 0., false).filter(|x| light && matches!(x.1, input::Class::Number)).map_or_else(|| Value::Txt(t.into()), |x| Value::Num(x.0));
-                (f, c.col as u32, Some(Content::from_value(x)), None)
-            })
-            .collect();
-        e.change_unrecorded(&mut n, vec![(0, v)])?;
-        Arc::make_mut(&mut n.sheets[0]).width = h.width.clone();
+        let mut styles = vec![0u16];
+        for i in 1..l.styles.count() {
+            let code = l.styles.format(i as u16).code().to_string();
+            styles.push(e.derive(&mut n, 0, &Restyle::Format(code))?);
+        }
+        let mut h = std::mem::take(&mut l.sheets[0]);
+        {
+            let h = Arc::make_mut(&mut h);
+            h.warnings.clear();
+            for c in &mut h.cells {
+                c.style = styles.get(c.style as usize).copied().unwrap_or(0);
+            }
+            h.print = n.sheets[0].print.clone();
+        }
         for (a, b, w) in h.width.list() {
             e.k[0].cols.push((a, b - 1, Some(w), None));
         }
-        e.next = self.next + 1;
-        e.id = self.next;
+        n.sheets[0] = h;
+        e.fresh = true;
+        e.fresh_part = e.parts[0].clone();
+        e.plain_parts = e.package.names().count();
+        (e.id, e.next, e.saved) = (self.id, self.next, self.saved);
+        e.from_csv = Some(origin);
         *self = e;
         *l = n;
         Ok(())

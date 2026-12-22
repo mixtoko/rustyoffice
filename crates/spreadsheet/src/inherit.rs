@@ -1,0 +1,151 @@
+//! The format of a formula typed in a cell with none: amounts added up are still amounts, and a
+//! date plus some days is a date.
+use crate::parse::{parse, CellRef, Expr};
+use crate::{Kind, Workbook};
+use ooxml::format::Format;
+
+/// Rows looked at to find the first number of a range, below its title.
+const ROWS: u32 = 8;
+const DEPTH: usize = 32;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Sort {
+    Date,
+    Time,
+    Percent,
+    Money,
+    Figure,
+}
+fn sort(f: &Format) -> Sort {
+    if f.is_date() {
+        // Hours without a day add up and are taken away as amounts are.
+        if f.code().to_lowercase().contains(['d', 'y']) { Sort::Date } else { Sort::Time }
+    } else if f.is_percent() {
+        Sort::Percent
+    } else if f.code().contains(['€', '$', '£', '¥']) {
+        Sort::Money
+    } else {
+        Sort::Figure
+    }
+}
+
+/// Format code that a formula (in English, with or without its `=`) takes from the cells it uses.
+pub(crate) fn code(l: &Workbook, i: usize, formula: &str) -> Option<String> {
+    let e = parse(formula.strip_prefix('=').unwrap_or(formula))?;
+    let f = of(l, i, &e, 0)?;
+    // The total of whole amounts and others with cents shows the cents.
+    Some(if sort(f) == Sort::Money && !f.code().contains(['.', '¥', '?', 'E']) { with_cents(f.code()) } else { f.code().to_string() })
+}
+/// Days between two dates, or until today: a number, though it is made of dates.
+pub(crate) fn is_days(l: &Workbook, i: usize, formula: &str) -> bool {
+    matches!(parse(formula.strip_prefix('=').unwrap_or(formula)), Some(Expr::Bin("-", _, b)) if is_day(l, i, &b, 0))
+}
+fn is_day(l: &Workbook, i: usize, e: &Expr, depth: usize) -> bool {
+    match e {
+        Expr::F(n, _) if matches!(n.as_str(), "TODAY" | "NOW" | "DATE" | "EDATE" | "EOMONTH" | "WORKDAY" | "DATEVALUE") => true,
+        _ => of(l, i, e, depth + 1).is_some_and(|f| sort(f) == Sort::Date),
+    }
+}
+/// The same format code with two decimals after each number.
+fn with_cents(code: &str) -> String {
+    let mut o = String::with_capacity(code.len() + 6);
+    let (mut quote, mut bracket, mut literal) = (false, false, false);
+    let mut it = code.chars().peekable();
+    while let Some(c) = it.next() {
+        o.push(c);
+        if std::mem::take(&mut literal) {
+            continue;
+        }
+        match c {
+            '"' => quote = !quote,
+            _ if quote => {}
+            '[' => bracket = true,
+            ']' => bracket = false,
+            '\\' | '_' | '*' => literal = true,
+            '0' if !bracket && !matches!(it.peek(), Some('0' | '#' | ',')) => o.push_str(".00"),
+            _ => {}
+        }
+    }
+    o
+}
+fn of<'a>(l: &'a Workbook, i: usize, e: &Expr, depth: usize) -> Option<&'a Format> {
+    if depth > DEPTH {
+        return None;
+    }
+    let go = |e: &Expr| of(l, i, e, depth + 1);
+    match e {
+        Expr::R(r) => cells(l, i, r, None, false),
+        Expr::Neg(e) => go(e),
+        Expr::Bin("-", _, b) if is_day(l, i, b, depth) => None,
+        Expr::Bin("+" | "-", a, b) => sum(go(a), go(b)),
+        Expr::Bin("*", a, b) => product(go(a), go(b)),
+        // An empty divisor may turn out to be the total of the amounts.
+        Expr::Bin("/", _, b) if matches!(&**b, Expr::R(r) if empty(l, i, r)) => None,
+        Expr::Bin("/", a, b) => match (go(a)?, go(b).map(sort)) {
+            (f, None | Some(Sort::Figure | Sort::Percent)) if sort(f) == Sort::Money => Some(f),
+            _ => None,
+        },
+        Expr::F(n, v) => match n.as_str() {
+            "SUM" | "MIN" | "MAX" | "AVERAGE" | "MEDIAN" | "LARGE" | "SMALL" | "ROUND" | "ROUNDUP" | "ROUNDDOWN" | "ABS" | "IFERROR" | "IFNA" | "SUMIFS" | "AVERAGEIFS" | "MAXIFS" | "MINIFS" => go(v.first()?),
+            "SUBTOTAL" => go(v.get(1)?),
+            "SUMIF" | "AVERAGEIF" => go(v.get(2).or(v.first())?),
+            "IF" => go(v.get(1)?).or_else(|| go(v.get(2)?)),
+            "SUMPRODUCT" => v.iter().map(go).reduce(product)?,
+            "XLOOKUP" => match v.get(2)? {
+                Expr::R(r) => cells(l, i, r, None, true),
+                _ => None,
+            },
+            "VLOOKUP" => match (v.get(1)?, v.get(2)?) {
+                (Expr::R(r), Expr::V(crate::eval::Value::Num(n))) if *n >= 1. => cells(l, i, r, Some(*n as u32 - 1), true),
+                _ => None,
+            },
+            "INDEX" => match (v.first()?, v.get(2)) {
+                (Expr::R(r), None) => cells(l, i, r, None, true),
+                (Expr::R(r), Some(Expr::V(crate::eval::Value::Num(n)))) if *n >= 1. => cells(l, i, r, Some(*n as u32 - 1), true),
+                _ => None,
+            },
+            _ => None,
+        },
+        _ => None,
+    }
+}
+fn sum<'a>(a: Option<&'a Format>, b: Option<&'a Format>) -> Option<&'a Format> {
+    match (a.map(sort), b.map(sort)) {
+        (Some(Sort::Percent), Some(Sort::Percent)) => a,
+        (Some(Sort::Percent), x) => b.filter(|_| x != Some(Sort::Figure)),
+        (x, Some(Sort::Percent)) => a.filter(|_| x != Some(Sort::Figure)),
+        // Hours added to a day are still that day.
+        (Some(Sort::Time), Some(Sort::Date)) => b,
+        (Some(Sort::Figure), Some(_)) => b,
+        _ => a.or(b),
+    }
+}
+fn product<'a>(a: Option<&'a Format>, b: Option<&'a Format>) -> Option<&'a Format> {
+    match (a.map(sort), b.map(sort)) {
+        (Some(Sort::Money), Some(Sort::Money)) => None,
+        (Some(Sort::Money), _) => a,
+        (_, Some(Sort::Money)) => b,
+        (Some(Sort::Percent), Some(Sort::Percent)) => a,
+        _ => None,
+    }
+}
+fn empty(l: &Workbook, i: usize, r: &CellRef) -> bool {
+    let i = r.sheet.as_ref().map_or(Some(i), |n| l.sheet_index(n));
+    i.and_then(|i| l.sheets.get(i)?.cell(r.a.2, r.a.0)).is_none_or(|x| x.kind == Kind::Blank)
+}
+/// The format of the first number of a range, or of one of its columns.
+fn cells<'a>(l: &'a Workbook, i: usize, r: &CellRef, col: Option<u32>, numbers: bool) -> Option<&'a Format> {
+    let i = match &r.sheet {
+        Some(n) => l.sheet_index(n)?,
+        None => i,
+    };
+    let h = l.sheets.get(i)?;
+    let (f0, f1) = (r.a.2.min(r.b.2), r.a.2.max(r.b.2));
+    let c = r.a.0.min(r.b.0) + col.unwrap_or(0);
+    if c > r.a.0.max(r.b.0) {
+        return None;
+    }
+    let one = f0 == f1 && !numbers;
+    let x = (f0..=f1.min(f0 + ROWS)).filter_map(|f| h.cell(f, c)).find(|x| one || x.kind == Kind::Num || x.formula)?;
+    Some(l.styles.format(x.style)).filter(|f| !f.is_general() && !f.is_text())
+}

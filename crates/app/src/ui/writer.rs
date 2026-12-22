@@ -103,7 +103,7 @@ pub(super) fn short_date(f: &str) -> String {
 }
 
 impl App {
-    fn text_view(&mut self) -> Option<&mut WordView> {
+    pub(super) fn text_view(&mut self) -> Option<&mut WordView> {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Word(v)) if v.slides.is_none() => Some(v),
             _ => None,

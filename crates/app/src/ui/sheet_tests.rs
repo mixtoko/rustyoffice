@@ -444,3 +444,80 @@ fn right_to_left_sheet_arrows_menu_and_paper() {
     let right = pages[0].width - m[1];
     assert!(x < right && x > right - 60., "{x} {right}");
 }
+
+/// A CSV with amounts and dates is a list like any other: totals, sorting with its titles, formulas and formats.
+#[test]
+fn csv_is_edited_as_a_workbook() {
+    let dir = testdir::TempDir::new("sheet-csv-list");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("v.csv");
+    let text = "fecha;unidades\n05/11/2026;10\n12/01/2026;9\n03/02/2026;1\n";
+    std::fs::write(&path, text).unwrap();
+    let mut b = Bench::new();
+    b.app.open(path.clone());
+    b.wait();
+    b.go_to("C2");
+    b.enter("=SUMA(B2:B4)");
+    assert_eq!(b.value("C2"), "20");
+    b.go_to("A3");
+    b.action(Action::Bold);
+    assert_eq!(b.note(), "");
+    b.key(Key::Char('z'), true);
+    b.key(Key::Char('z'), true);
+    assert!(!b.app.title().starts_with('\u{2022}'));
+    b.go_to("B3");
+    b.app.make(Action::Sort(false));
+    let column = |b: &Bench, c: &str| (1..5).map(|f| b.value(&format!("{c}{f}"))).collect::<Vec<_>>().join(" ");
+    assert_eq!(column(&b, "B"), "unidades 1 9 10");
+    b.go_to("A3");
+    b.app.make(Action::Sort(false));
+    assert_eq!(column(&b, "A"), "fecha 12/01/2026 03/02/2026 05/11/2026");
+    b.key(Key::Char('s'), true);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "fecha;unidades\n12/01/2026;9\n03/02/2026;1\n05/11/2026;10\n");
+    assert_eq!(b.note(), "Guardado");
+    // What a CSV does not keep is said when saving.
+    b.go_to("C2");
+    b.enter("=SUMA(B2:B4)");
+    b.key(Key::Char('s'), true);
+    assert!(b.note().contains("valores"), "{}", b.note());
+    assert!(std::fs::read_to_string(&path).unwrap().contains("12/01/2026;9;20\n"));
+}
+#[test]
+fn enter_goes_back_to_where_the_row_began() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.go_to("B2");
+    for s in ["Luz", "60"] {
+        b.write(s);
+        b.key(Key::Tab, false);
+    }
+    b.enter("x");
+    b.write("Agua");
+    b.key(Key::Enter, false);
+    assert_eq!((b.value("D2"), b.value("B3")), ("x".into(), "Agua".into()));
+    // Inside a chosen range, Enter goes round it.
+    let (from, to) = (b.center("F1"), b.center("G2"));
+    b.drag(from, to);
+    for s in ["1", "2", "3", "4", "5"] {
+        b.enter(s);
+    }
+    assert_eq!(["F1", "F2", "G1", "G2"].map(|a| b.value(a)), ["5", "2", "3", "4"]);
+}
+#[test]
+fn a_format_that_does_not_fit_widens_its_column() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.enter("123456789");
+    b.go_to("A1");
+    b.action(Action::Format(3));
+    let v = b.sheet();
+    let h = v.sheet().unwrap();
+    assert!(h.width.size(0) > h.width.size(1), "{}", b.value("A1"));
+}
+#[test]
+fn filter_is_in_the_data_menu() {
+    let mut b = Bench::with_data();
+    let mut v = vec![];
+    b.app.data_options(&mut v);
+    assert!(v.iter().any(|c| c.order == Some(Action::Filter)));
+}

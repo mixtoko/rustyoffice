@@ -96,6 +96,20 @@ mod tests {
     }
 
     #[test]
+    fn typing_in_several_sheets_formats_and_widens_each() {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        b.app.make(Action::NewSheet);
+        b.app.make(order(CellsOp::Group(true)));
+        typing(&mut b, "5 €");
+        typing(&mut b, "=A1*1000000000");
+        let v = b.app.sheet_view().unwrap();
+        for h in &v.workbook.sheets {
+            assert!(v.workbook.visible(h, 1, 0).ends_with('€'), "{}", v.workbook.visible(h, 1, 0));
+            assert!(h.width.size(0) as f32 > h.width.default as f32);
+        }
+    }
+    #[test]
     fn tabs_are_chosen_and_edited_together() {
         let mut b = Bench::new();
         b.action(Action::New);

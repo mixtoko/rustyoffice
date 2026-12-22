@@ -941,6 +941,9 @@ no hay nada que dividir: elige una línea o una forma con varios lados	nothing t
 elige dos líneas abiertas o más	choose two or more open lines
 elige otro objeto	choose another object
 ese cambio ya no está	that change is no longer there
+las fórmulas se guardan como valores	formulas are saved as values
+los formatos y los gráficos no se guardan	formats and charts are not saved
+un CSV solo guarda una hoja	a CSV keeps only one sheet
 aquí no hay ningún enlace	there is no link here
 escribe el texto del enlace	type the link text
 este aviso no se arregla solo	this warning cannot be fixed automatically
@@ -966,4 +969,5 @@ Alguna imagen no se pudo guardar en RTF.	A picture could not be saved in RTF.
 ese archivo no tiene estilos	that file has no styles
 ese archivo usa una variante de formato que aquí no se lee	that file uses a format variant that is not read here
 esos estilos ya están en el documento	those styles are already in the document
+no hay nada que borrar	there is nothing to delete
 la tabla no cabe en una diapositiva	the table does not fit on a slide
