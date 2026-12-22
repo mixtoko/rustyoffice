@@ -1,6 +1,6 @@
 //! Links the program. The code is in the `app` package (crate `rustyoffice`), which release builds
 //! optimise for size: with fat LTO the optimisation level of this package is the one the whole
-//! program goes through, so it stays at 2 and the loops of the other crates keep their vector
+//! program goes through, so it stays at 3 and the loops of the other crates keep their vector
 //! instructions, while the interface code, which runs once per event, is about 20 % smaller.
 //!
 //! Also lays out the startup code first in release builds for ELF targets (see `startup.ld`
