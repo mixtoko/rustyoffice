@@ -39,6 +39,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Accessibility check (Review menu, and before exporting a tagged PDF): alternative texts, table headers, merged cells,
   heading levels, contrast, links that only show the address, language and title; go to each one and fix it from there.
 ### RustyImpress
+- Picture bullets, in PPTX and ODP; pictures that fill shapes keep in ODP and PPTX their size, corner, offset and transparency,
+  or appear only once. Old PPT files bring numbered paragraphs, footers, ruler indents, transparency, shadows and textures.
 - Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
 - Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.
 
