@@ -153,6 +153,19 @@ fn fields(cache: &Node, named: &dyn Fn(usize, &Node) -> Option<String>) -> Vec<F
         .collect()
 }
 
+/// Only the items with the biggest or the smallest values.
+struct Top {
+    count: u32,
+    smallest: bool,
+    by: usize,
+}
+impl Top {
+    fn read(f: &Node) -> Option<Top> {
+        let ten = f.find("top10").filter(|x| f.attr("type") == Some("count") && !on(x, "percent"))?;
+        Some(Top { count: ten.num::<f64>("val").filter(|v| *v >= 1.)? as u32, smallest: off(ten, "top"), by: f.num("iMeasureFld").unwrap_or(0) })
+    }
+}
+
 impl Xlsx {
     /// Adds the pivot tables of a sheet.
     pub(super) fn pivots(&mut self, q: &mut Package, sheet: &str, rels: &Relationships) {
@@ -240,7 +253,9 @@ impl Xlsx {
         let loc = t.child("location").ok_or(BAD)?;
         let at: Area = loc.attr("ref").and_then(range).ok_or(BAD)?;
         let own = t.child("extLst").and_then(|e| e.all_items("ext").find(|e| e.attr("uri") == Some(EXT))).and_then(|e| e.child("odf"));
-        if t.child("filters").is_some_and(|f| !f.children.is_empty()) {
+        let filters: Vec<&Node> = t.child("filters").iter().flat_map(|f| f.all_items("filter")).collect();
+        let tops: HashMap<usize, Top> = filters.iter().filter_map(|f| Some((f.num("fld")?, Top::read(f)?))).collect();
+        if tops.len() < filters.len() {
             self.warning("Los filtros por etiqueta o por valor de una tabla dinámica no se guardan en ODS.");
         }
         let axis = |n: &str| -> Vec<Option<usize>> {
@@ -316,7 +331,7 @@ impl Xlsx {
                 match f {
                     Some(f) if !calculated(*f) => {
                         written.insert(*f);
-                        self.pivot_field(&mut o, orientation, &fields, *f, table_fields.get(*f).copied(), &values, "");
+                        self.pivot_field(&mut o, orientation, &fields, *f, table_fields.get(*f).copied(), &values, tops.get(f), "");
                     }
                     Some(_) => {}
                     None => {
@@ -335,12 +350,12 @@ impl Xlsx {
             // The position counts in the items of the table, that point to those of the cache.
             let page = item.and_then(|i| x?.child("items")?.all_items("item").nth(i)?.num::<usize>("x")).and_then(|x| fields[*f].items.get(x));
             let page = page.map(|p| format!(" table:selected-page=\"{}\"", escaped(p))).unwrap_or_default();
-            self.pivot_field(&mut o, "page", &fields, *f, x, &values, &page);
+            self.pivot_field(&mut o, "page", &fields, *f, x, &values, None, &page);
         }
         // Fields out of the axes keep their groups and hidden items.
         for (i, x) in table_fields.iter().enumerate() {
             if !written.contains(&i) && !calculated(i) && (!fields[i].groups.is_empty() || x.child("items").is_some_and(|l| l.children.iter().any(|e| on(e, "h")))) {
-                self.pivot_field(&mut o, "hidden", &fields, i, Some(x), &values, "");
+                self.pivot_field(&mut o, "hidden", &fields, i, Some(x), &values, None, "");
             }
         }
         for v in &values {
@@ -380,7 +395,7 @@ impl Xlsx {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn pivot_field(&mut self, o: &mut String, orientation: &str, fields: &[Field], i: usize, x: Option<&Node>, values: &[&Node], extra: &str) {
+    fn pivot_field(&mut self, o: &mut String, orientation: &str, fields: &[Field], i: usize, x: Option<&Node>, values: &[&Node], top: Option<&Top>, extra: &str) {
         let f = &fields[i];
         let _ = write!(o, "<table:data-pilot-field table:source-field-name=\"{}\" table:orientation=\"{orientation}\" table:used-hierarchy=\"-1\" table:function=\"auto\"{extra}", escaped(&f.name));
         if let Some(n) = x.and_then(|x| x.attr("name")).filter(|n| *n != f.name) {
@@ -426,10 +441,18 @@ impl Xlsx {
         if !m.is_empty() {
             let _ = write!(o, "<table:data-pilot-members>{m}</table:data-pilot-members>");
         }
-        let value_name = |v: usize| values.get(v).and_then(|v| fields.get(v.num::<usize>("fld")?)).map(|f| f.name.clone());
-        if on(x, "autoShow") {
-            let _ = write!(o, "<table:data-pilot-display-info table:enabled=\"true\" table:member-count=\"{}\" table:display-member-mode=\"{}\"", x.num::<u32>("itemPageCount").unwrap_or(10), if off(x, "topAutoShow") { "from-bottom" } else { "from-top" });
-            if let Some(n) = x.num::<usize>("rankBy").and_then(value_name) {
+        let value_name = |k: usize| {
+            let v = values.get(k)?;
+            let fld = v.num::<usize>("fld")?;
+            // Of several with the same column, the title says which one.
+            let title = v.attr("name").filter(|_| values.iter().position(|v| v.num("fld") == Some(fld)) != Some(k));
+            title.map(String::from).or_else(|| Some(fields.get(fld)?.name.clone()))
+        };
+        // The filter, or as Excel 2003 said it.
+        let old = on(x, "autoShow").then(|| Top { count: x.num("itemPageCount").unwrap_or(10), smallest: off(x, "topAutoShow"), by: x.num("rankBy").unwrap_or(0) });
+        if let Some(t) = top.or(old.as_ref()) {
+            let _ = write!(o, "<table:data-pilot-display-info table:enabled=\"true\" table:member-count=\"{}\" table:display-member-mode=\"{}\"", t.count, if t.smallest { "from-bottom" } else { "from-top" });
+            if let Some(n) = value_name(t.by) {
                 let _ = write!(o, " table:data-field=\"{}\"", escaped(&n));
             }
             o.push_str("/>");

@@ -3908,6 +3908,30 @@ escribe cuántas diapositivas, con esta	idatzi zenbat diapositiba, hau barne
 Parar	Gelditu
 Reproducir	Erreproduzitu
 Reproducir o parar	Erreproduzitu edo gelditu
+Ordenar el campo…	Ordenatu eremua…
+% de la columna	Zutabearen %
+% de la fila	Errenkadaren %
+% del total	Guztizkoaren %
+Cuántos	Zenbat
+El valor	Balioa
+Escribe cuántos elementos quieres, de 1 en adelante	Idatzi zenbat elementu nahi dituzun, 1 edo gehiago
+Los mayores	Handienak
+Los menores	Txikienak
+Mostrar como	Erakutsi honela
+Opciones del valor	Balioaren aukerak
+Ordenar por	Ordenatu honen arabera
+Ordenar un campo	Ordenatu eremu bat
+Pon antes el campo en las filas o en las columnas	Jarri lehenengo eremua errenkadetan edo zutabeetan
+Según	Honen arabera
+Su nombre	Bere izena
+Un campo ya se llama así: elige otro título	Eremu batek badu izen hori: aukeratu beste titulu bat
+Vacío: el de siempre	Hutsik: ohikoa
+Crear una presentación con el esquema	Sortu aurkezpen bat eskematik
+Enviar el esquema a RustyWriter	Bidali eskema RustyWriter-era
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Dokumentuak ez du izenbururik: 1. izenburu bakoitza diapositiba bat da, eta azpikoak eta zerrendak, haren buletak
+Solo se han pasado las primeras {} diapositivas	Lehen {} diapositibak bakarrik sortu dira
+La presentación no tiene títulos ni viñetas que pasar	Aurkezpenak ez du bidaltzeko izenbururik edo buletarik
+no hay dónde dejar el archivo	ez dago fitxategia non utzi
 Eje vertical	Ardatz bertikala
 Etiquetas de datos	Datuen etiketak
 Todo el gráfico	Diagrama osoa
@@ -3915,3 +3939,5 @@ Título del eje horizontal	Ardatz horizontalaren titulua
 Título del eje secundario	Bigarren mailako ardatzaren titulua
 Título del eje vertical	Ardatz bertikalaren titulua
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Aurkezpenak bideo edo soinu gehiegi abiarazten ditu bere kabuz: egin klik falta direnetan
+Láser	Laserra
+✓ Láser	✓ Laserra

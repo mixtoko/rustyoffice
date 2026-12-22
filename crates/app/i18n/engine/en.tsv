@@ -1016,4 +1016,12 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	it has groups that cannot be understood
 no se ha podido leer el diccionario personal	the personal dictionary could not be read
 el diccionario personal está lleno	the personal dictionary is full
+Los datos XML propios del documento (customXml) no se guardan en ODT.	The document's own XML data (customXml) is not saved in ODT.
 elige un vídeo o un sonido	choose a video or a sound
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	shows its values as differences, running totals or percentages of another item
+se ordena por los valores de una sola columna	is sorted by the values of a single column
+se ordena por un valor que no tiene	is sorted by a value it does not have
+tiene un valor de un campo que no existe	has a value from a field that does not exist
+usa una función que no se conoce aquí	uses a function that is not known here
+Una tabla dinámica admite 256 valores como mucho	A pivot table takes 256 values at most
+tiene más de 256 valores	has more than 256 values

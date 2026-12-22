@@ -128,15 +128,18 @@ pub(in crate::ui) fn safe_extension(part: &str, bytes: &[u8]) -> Option<&'static
 
 /// The private folder for clips: under XDG_RUNTIME_DIR or the user's cache folder.
 fn base_dir() -> Option<PathBuf> {
+    folder("rustyoffice-media")
+}
+fn folder(name: &str) -> Option<PathBuf> {
     // The tests' clips go with the tests' folder, not into the user's runtime folder.
     #[cfg(test)]
-    let d = Some(testdir::shared().join("rustyoffice-media"));
+    let d = Some(testdir::shared().join(name));
     #[cfg(not(test))]
     let d = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .or_else(crate::platform::base_cache)
-        .map(|p| p.join("rustyoffice-media"));
+        .map(|p| p.join(name));
     d
 }
 /// Creates (or checks) the folder: a real folder, the user's own and only theirs.
@@ -192,17 +195,38 @@ pub(in crate::ui) fn write_clip_in(dir: &Path, part: &str, bytes: &[u8]) -> Resu
         Ok(_) => std::fs::remove_file(&f).map_err(|e| e.to_string())?,
         Err(_) => {}
     }
+    write_new(&f, bytes)?;
+    Ok(f.to_string_lossy().into_owned())
+}
+/// How long a file for another window is kept: that window reads it when it opens.
+const SENT: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// Writes a file made here for another window of the program. `name` has no folders.
+pub(in crate::ui) fn write_to_send(name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    let dir = folder("rustyoffice-sent").ok_or("no hay dónde dejar el archivo")?;
+    private_dir(&dir)?;
+    for e in std::fs::read_dir(&dir).into_iter().flatten().flatten().take(10_000) {
+        if e.metadata().is_ok_and(|m| !m.is_dir() && m.modified().is_ok_and(|t| t.elapsed().is_ok_and(|t| t > SENT))) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    let f = dir.join(name);
+    if std::fs::symlink_metadata(&f).is_ok() {
+        std::fs::remove_file(&f).map_err(|e| e.to_string())?;
+    }
+    write_new(&f, bytes)?;
+    Ok(f)
+}
+fn write_new(f: &Path, bytes: &[u8]) -> Result<(), String> {
     // `create_new` fails on anything already there, links too: nothing outside is written.
     let mut o = std::fs::OpenOptions::new();
     o.write(true).create_new(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
-    let r = o.open(&f).and_then(|mut w| w.write_all(bytes));
-    if let Err(e) = r {
-        let _ = std::fs::remove_file(&f);
-        return Err(e.to_string());
-    }
-    Ok(f.to_string_lossy().into_owned())
+    o.open(f).and_then(|mut w| w.write_all(bytes)).map_err(|e| {
+        let _ = std::fs::remove_file(f);
+        e.to_string()
+    })
 }
 /// Removes the clips of earlier shows (a player that still has one open keeps reading it).
 #[cfg_attr(test, allow(dead_code))]

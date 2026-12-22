@@ -338,7 +338,8 @@ fn docx(body: &str, font: &str, size: f32) -> Package {
         style("Heading2", "heading 2", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"200\" w:after=\"60\"/><w:outlineLvl w:val=\"1\"/>", &format!("<w:b/><w:bCs/><w:color w:val=\"2F5496\"/><w:sz w:val=\"{0}\"/><w:szCs w:val=\"{0}\"/>", x(1.18))),
     ]
     .concat();
-    let numbering = format!("{X}<w:numbering xmlns:w=\"{W}\"><w:abstractNum w:abstractNumId=\"0\"><w:multiLevelType w:val=\"hybridMultilevel\"/><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"•\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"720\" w:hanging=\"360\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"{f}\" w:hAnsi=\"{f}\"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num></w:numbering>");
+    let levels: String = (0..9).map(|l| format!("<w:lvl w:ilvl=\"{l}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"{}\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"{}\" w:hanging=\"360\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"{f}\" w:hAnsi=\"{f}\"/></w:rPr></w:lvl>", ["•", "–"][l % 2], 720 + 360 * l)).collect();
+    let numbering = format!("{X}<w:numbering xmlns:w=\"{W}\"><w:abstractNum w:abstractNumId=\"0\"><w:multiLevelType w:val=\"hybridMultilevel\"/>{levels}</w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num></w:numbering>");
     Package::new(&[
         ("[Content_Types].xml", &format!("{X}<Types xmlns=\"{P}/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"{t}.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"{t}.styles+xml\"/><Override PartName=\"/word/numbering.xml\" ContentType=\"{t}.numbering+xml\"/></Types>")),
         ("_rels/.rels", &format!("{X}<Relationships xmlns=\"{P}/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"word/document.xml\"/></Relationships>")),
@@ -372,7 +373,15 @@ fn just(t: &str) -> String {
     para("", "<w:jc w:val=\"both\"/>", "", t)
 }
 fn bullet(t: &str) -> String {
-    para("", "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr><w:spacing w:after=\"60\"/>", "", t)
+    bullet_at(0, t)
+}
+fn bullet_at(level: u8, t: &str) -> String {
+    para("", &format!("<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"1\"/></w:numPr><w:spacing w:after=\"60\"/>", level.min(8)), "", t)
+}
+/// A document with an outline: titles, and bullets with their level.
+pub fn outline_document(v: &[(String, Vec<(u8, String)>)], a: &Settings) -> Package {
+    let body: String = v.iter().flat_map(|(t, l)| std::iter::once(para("Heading1", "", "", t)).chain(l.iter().map(|(n, s)| bullet_at(*n, s)))).collect();
+    docx(&body, &a.font(), a.size())
 }
 /// Table with thin borders; the first row bold and shaded if `with_header`.
 fn table(widths: &[u32], rows: &[&[&str]], with_header: bool) -> String {
