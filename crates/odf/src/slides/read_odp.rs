@@ -730,6 +730,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     f.name = e.attr("draw:name").unwrap_or("").into();
                     f.id = id_odf(e).map(|i| self.id(i));
                     f.click = super::links::from_listeners(e, &self.pages);
+                    labels(e, &mut f);
                     f.bbox = box_of(&children);
                     f.kind = Kind::Group(children);
                     o.push(f);
@@ -781,11 +782,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         f.glue = super::glue::read(e);
         self.paragraph_ids(e, &mut f);
         f.placeholder = placeholder;
-        let label = |k: &str| e.child(k).map(|d| d.text()).filter(|d| !d.is_empty());
-        f.description = label("svg:desc");
-        if let Some(t) = label("svg:title") {
-            f.extras.push(("title".into(), t));
-        }
+        labels(e, &mut f);
         f.fill = self.fill(&custom, "style:graphic-properties", p);
         if let Some(Fill::Trama(h)) = &f.fill {
             f.extras.push(("hatch".into(), super::hatch::spec(h)));
@@ -1341,6 +1338,14 @@ fn move_to(c: &mut Path, dx: f64, dy: f64) {
     }
 }
 
+/// The alternative text and the title of a shape or group.
+fn labels(e: &El, f: &mut Shape) {
+    let label = |k: &str| e.child(k).map(|d| d.text()).filter(|d| !d.is_empty());
+    f.description = label("svg:desc");
+    if let Some(t) = label("svg:title") {
+        f.extras.push(("title".into(), t));
+    }
+}
 pub fn box_of(v: &[Shape]) -> Rect {
     let (mut x0, mut y0, mut x1, mut y1) = (Emu::MAX, Emu::MAX, Emu::MIN, Emu::MIN);
     for f in v {
