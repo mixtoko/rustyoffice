@@ -464,3 +464,6 @@ fn the_label_of_a_vertical_connector_is_level() {
     }
     assert_eq!(std::fs::read_dir(&d).unwrap().count(), before);
 }
+
+#[path = "impress/draw_tools_tests.rs"]
+mod tools;

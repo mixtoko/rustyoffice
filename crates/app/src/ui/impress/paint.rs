@@ -221,7 +221,7 @@ impl SlidesView {
                 continue;
             }
             if !type_text && self.gesture == Gesture::Nothing || matches!(self.gesture, Gesture::Move { .. }) && !type_text {
-                for (px, py) in self.handles(fv) {
+                for (px, py) in self.handles(fv).into_iter().filter(|_| self.sel.len() == 1) {
                     let (px, py) = (px + d.0 * s.k, py + d.1 * s.k);
                     o.push(Command::Rect { x: px - 4., y: py - 4., w: 8., h: 8., color: t.accent });
                     o.push(Command::Rect { x: px - 3., y: py - 3., w: 6., h: 6., color: 0xFFFFFF });
@@ -265,6 +265,7 @@ impl SlidesView {
             _ => {}
         }
         self.warp_marks(o);
+        self.together_marks(o, d, t);
     }
     fn text_marks(&self, o: &mut Vec<Command>, fv: &ShapeView) {
         let (Some(t), Some(tv)) = (&self.text, self.current_text_view()) else { return };

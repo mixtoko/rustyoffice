@@ -34,6 +34,9 @@ pub struct Look {
     /// What a picture hides on each side (left, top, right, bottom), as a part of itself.
     pub crop: Option<[f32; 4]>,
     pub keep_ratio: bool,
+    /// Its line and its fill as shown.
+    pub line: Option<crate::look::LineLook>,
+    pub fill: crate::look::FillLook,
 }
 
 /// Radius of the corners of a rectangle of that size.

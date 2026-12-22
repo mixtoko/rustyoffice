@@ -4,6 +4,7 @@
 mod catalog;
 #[cfg(any(windows, clip_check))]
 mod font_registry;
+pub mod adjust;
 pub mod bidi;
 pub mod figure;
 pub mod fonts;

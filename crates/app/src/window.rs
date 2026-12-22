@@ -546,7 +546,8 @@ impl<P: Screen> Frame<P> {
                         "ods" => d.add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]).add_filter(crate::lang::tr("Texto con tabuladores (solo esta hoja)"), &["tsv", "tab"]),
                         "csv" => d.add_filter(crate::lang::tr("CSV"), &["csv"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]),
                         "odg" => d.add_filter(crate::lang::tr("Dibujo ODF"), &["odg"]).add_filter(crate::lang::tr("PDF"), &["pdf"]).add_filter(crate::lang::tr("Imagen PNG (esta página)"), &["png"]).add_filter(crate::lang::tr("Imagen SVG (esta página)"), &["svg"]),
-                        "png" => d.add_filter(crate::lang::tr("Imagen PNG"), &["png"]).add_filter(crate::lang::tr("Imagen SVG"), &["svg"]),
+                        "png" => d.add_filter(crate::lang::tr("Imagen PNG"), &["png"]).add_filter(crate::lang::tr("Imagen JPG"), &["jpg", "jpeg"]).add_filter(crate::lang::tr("Imagen SVG"), &["svg"]),
+                        "jpg" => d.add_filter(crate::lang::tr("Imagen JPG"), &["jpg", "jpeg"]).add_filter(crate::lang::tr("Imagen PNG"), &["png"]),
                         "svg" => d.add_filter(crate::lang::tr("Imagen SVG"), &["svg"]).add_filter(crate::lang::tr("Imagen PNG"), &["png"]),
                         e => d.add_filter(crate::lang::tr("Mismo formato"), &[e]),
                     };

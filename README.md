@@ -178,6 +178,7 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 - Shapes: select, move, resize, rotate with a handle or by 90°, group and ungroup, copy and paste between slides and between RustyImpress and RustyDraw windows (still editable), front and back, fill and outline. Copied shapes also go to other programs as a transparent PNG, and with nothing chosen the slide copies as a picture.
 - Position, Size and Effects (F4): exact position, size and rotation with an optional fixed ratio, text margins, autofit, columns, wrapping and vertical alignment, shadow, transparency and rounded corners. Pictures crop with the mouse or by numbers.
 - Bring forward and send backward one step, the format brush on shapes and texts, duplicate with an offset (Ctrl+D repeats the last one) or several copies at once.
+- Yellow handles that adjust preset shapes, several shapes resized or rotated together, Area and Line dialogs, a picture as fill, and a name, title and description for each shape.
 - Bézier curves, polygons and polylines, drawn by clicking and dragging. Edit Points (F8) moves, adds and deletes points, makes them corner, smooth or symmetric, and opens or closes the curve; any shape converts to a curve. Merge, subtract, intersect or combine shapes.
 - Align, distribute and give the same width or height; snap to a grid, to other shapes and to fixed guides, which are dragged with the mouse and saved in PPTX, ODP and ODG.
 - In-place text with formatting, bullets and numbering to choose from, levels, line and paragraph spacing, indents, and every character format of the documents (superscript, small capitals, spacing, kinds of underline, highlight, letter case); text boxes, images (which can be replaced by another in the same place), and a library of about 120 shapes with search by name.
@@ -210,11 +211,13 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - Curves, polygons, point editing and combining shapes, as in RustyImpress; own glue points on any shape for the connectors (right click).
 - A shape gallery with about 120 shapes: basic shapes, symbols, block arrows, flowchart, callouts and stars.
 - Fills: plain colour, linear and radial gradients, hatches and transparency.
-- Layers: show or hide, lock, add, and move shapes between them (kept in ODG).
+- Area and Line dialogs: colours of the gradient, hatch and angle, a picture as fill, exact width, transparency, dashes and arrowheads.
+- Layers: show or hide, print or not, lock, add, rename, delete, choose the one new shapes go to, and move shapes between them (kept in ODG).
 - Rulers in centimetres, snap to other shapes and to the page with guide lines; fixed guides, dragged from the rulers.
-- Line width, dash and arrowheads, fill and outline colour, rotation with a handle or by 90°, flips, grouping, align and distribute, snap to grid (also 15° rotation steps).
+- Line width, dash and arrowheads, fill and outline colour, rotation with a handle or by 90°, flips, grouping, align and distribute, snap to grid (also 15° rotation steps). Several shapes resize and rotate together from one frame.
+- Yellow handles to adjust any preset shape; Shift for squares and straight lines, Alt to draw or size from the centre, Ctrl+drag to leave a copy, and a double click on a tool to draw several shapes.
 - Zoom with Ctrl+wheel and scrolling, undo and redo for everything.
-- Saves ODG; exports PDF (all pages), and the current page or the selection as PNG or SVG; Insert > Image also takes SVG files as editable shapes.
+- Saves ODG; exports PDF (all pages), and the current page, every page or the selection as PNG, JPG or SVG, at a resolution or size and with a transparent background if wanted; Insert > Image also takes SVG files as editable shapes.
 - **Opens PDF files to edit them**, like LibreOffice Draw: each page becomes a drawing page, with the text in editable boxes (lines of a paragraph joined in one box, fonts matched to installed ones by name, bold, italic and colour), the vector paths as shapes and the images as pictures. Encrypted PDFs ask for their password. The PDF is never overwritten: saving offers ODG, and it exports to PDF again. It is never the default program for PDF.
 </details>
 

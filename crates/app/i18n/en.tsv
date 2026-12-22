@@ -3406,6 +3406,49 @@ Pon el cursor dentro de una tabla	Put the cursor inside a table
 Rango	Range
 Total de «{}»	Total of “{}”
 Gráfico dinámico	Pivot chart
+Línea…	Line…
+Calidad (1 a 100)	Quality (1 to 100)
+Esta página	This page
+Exportada la imagen {}	Image {} exported
+Exportadas {} páginas junto a {}	{} pages exported next to {}
+Exportar como imagen	Export as Image
+Exportar como imagen…	Export as Image…
+Fondo transparente	Transparent background
+JPG, para fotos	JPG, for photos
+PNG, sin pérdidas	PNG, lossless
+Por el alto (píxeles)	By height (pixels)
+Por el ancho (píxeles)	By width (pixels)
+Por la resolución (ppp)	By resolution (dpi)
+Qué	What
+SVG, vectorial	SVG, vector
+no se puede exportar	it cannot be exported
+{} × {} píxeles	{} × {} pixels
+Cambiar nombre	Rename
+Las formas de una capa eliminada pasan a la capa por defecto	The shapes of a deleted layer go to the default layer
+Las formas nuevas van a	New shapes go to
+La descripción es lo que oye quien usa un lector de pantalla	The description is what people using a screen reader hear
+Nombre y descripción	Name and Description
+Nombre y descripción…	Name and Description…
+Rellenar con una imagen…	Fill with an Image…
+Área…	Area…
+Color de las líneas	Line color
+Color del borde	Edge color
+Color del centro	Center color
+Con línea	With line
+Degradado	Gradient
+Elige antes una forma con relleno	First choose a shape with a fill
+Esta forma no tiene una línea propia	This shape has no line of its own
+Final	End
+Líneas cruzadas	Crossed lines
+No se ha puesto la imagen: {}	The image was not placed: {}
+Primer color	First color
+Principio	Start
+Segundo color	Second color
+Trama	Hatching
+Área	Area
+Invertir el orden	Reverse Order
+Ver de cerca lo elegido	Zoom to Selection
+Imagen JPG	JPG image
 OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument has no slicers: the filter is saved, its buttons are not
 Segmentación de datos…	Slicer…
 Tipo de gráfico dinámico	Pivot chart type

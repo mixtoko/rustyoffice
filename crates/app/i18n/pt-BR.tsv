@@ -928,6 +928,14 @@ No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta 
 Para firmarlo: Archivo > Firmar digitalmente…	Para assiná-lo: Arquivo > Assinar digitalmente…
 Un documento con contraseña no se puede firmar todavía	Um documento com senha ainda não pode ser assinado
 Ya se está firmando un documento	Um documento já está sendo assinado
+Cambiar nombre	Renomear
+La descripción es lo que oye quien usa un lector de pantalla	A descrição é o que ouve quem usa um leitor de tela
+Las formas de una capa eliminada pasan a la capa por defecto	As formas de uma camada excluída passam para a camada padrão
+Por el alto (píxeles)	Pela altura (pixels)
+Por el ancho (píxeles)	Pela largura (pixels)
+{} × {} píxeles	{} × {} pixels
+Color del borde	Cor da borda
+Trama	Hachura
 OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	O OpenDocument não tem segmentações de dados: o filtro é salvo, os seus botões não
 Pon el cursor en una tabla o en una tabla dinámica	Coloque o cursor em uma tabela ou em uma tabela dinâmica
 Pantalla 16:10	Tela 16:10
