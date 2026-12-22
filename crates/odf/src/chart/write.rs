@@ -461,7 +461,9 @@ impl W<'_> {
         let gone = n.is_some_and(|n| flag(n, "delete").unwrap_or(false));
         let round = base.is_round();
         let mut p = format!(" chart:display-label=\"{}\"", !gone && v("tickLblPos") != Some("none"));
-        if gone || round || n.and_then(|n| n.path(&["spPr", "ln", "noFill"])).is_some() {
+        // LibreOffice hides the labels of an axis that is not visible; one without a line has none
+        // in its style.
+        if gone || round {
             p += " chart:visible=\"false\"";
         }
         for (k, c) in [("min", "minimum"), ("max", "maximum")] {
@@ -501,6 +503,12 @@ impl W<'_> {
             (_, Some("max")) => p += " chart:axis-position=\"end\"",
             (_, Some("min")) => p += " chart:axis-position=\"start\"",
             _ => p += " chart:axis-position=\"0\"",
+        }
+        if dimension == "x" && matches!(base, Kind::Line | Kind::Area) {
+            // Said by the axis of the values, which crosses this one.
+            let id = v("axId");
+            let on_marks = area.all_items("valAx").find(|a| id.is_some() && val(a, "crossAx") == id).and_then(|a| val(a, "crossBetween")) == Some("midCat");
+            let _ = write!(p, " loext:major-origin=\"{}\"", if on_marks { "0" } else { "0.5" });
         }
         if let Some(b) = bars {
             let num = |k: &str| b.child(k).and_then(|g| g.num::<i64>("val"));
