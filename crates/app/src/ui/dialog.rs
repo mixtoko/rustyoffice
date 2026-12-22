@@ -221,6 +221,10 @@ pub(super) trait Content {
     fn cancel_button(&self) -> &'static str {
         "Cancelar"
     }
+    /// Another way to accept, next to the button for it: its label and the number `touch` gets.
+    fn second_button(&self) -> Option<(&'static str, u8)> {
+        None
+    }
     /// Label of the only button, when there is no accept button.
     fn close_button(&self) -> &'static str {
         "Cerrar"
@@ -690,7 +694,10 @@ impl App {
         let yb = y + h - 42.;
         let mut bx = x + w - 16.;
         let buttons: Vec<(&str, Act)> = match d.what.button() {
-            Some(s) => vec![(s, Act::Accept), (d.what.cancel_button(), Act::Cancel)],
+            Some(s) => {
+                let second = d.what.second_button().map(|(s, id)| (s, Act::Button(id)));
+                [(s, Act::Accept)].into_iter().chain(second).chain([(d.what.cancel_button(), Act::Cancel)]).collect()
+            }
             None => vec![(d.what.close_button(), Act::Cancel)],
         };
         for (i, (s, a)) in buttons.iter().enumerate().rev() {
@@ -698,9 +705,18 @@ impl App {
             bx -= bw;
             let c = [bx, yb, bw, 30.];
             let over = inside(c, self.mouse.0, self.mouse.1);
+            let mut edge = if over { t.text } else { t.line };
+            // The keyboard gets to the one that Enter does not press.
+            if let Act::Button(id) = a {
+                d.order.push((*id, Kind::Button, 0, 0));
+                d.bboxes.insert(*id, c);
+                if d.focus == *id {
+                    edge = t.accent;
+                }
+            }
             let color = if i == 0 { t.accent } else if over { t.over } else { t.field };
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color });
-            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if over { t.text } else { t.line }));
+            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., edge));
             self.label(o, s, bx + bw / 2., yb + 15., SIZE, if i == 0 { 0xFFFFFF } else { t.text }, true);
             self.areas.push((c, Action::Dialog(*a)));
             bx -= 8.;

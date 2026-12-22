@@ -474,6 +474,8 @@ enum Action {
     Signing(signing::Op),
     /// Fill in the form of the PDF.
     PdfForm,
+    /// Open the copy of it that was filled in.
+    PdfCopy,
     WriterLayout(writer_layout::Am),
     Help(help::Ay),
     /// RustyCalc's Data menu and its panels.
@@ -1945,6 +1947,7 @@ impl App {
             Action::Password(o) => return self.password_action(o),
             Action::Signing(o) => return self.signing_action(o),
             Action::PdfForm => self.open_pdf_form(),
+            Action::PdfCopy => self.open_form_copy(),
             Action::WriterLayout(m) => return self.writer_layout_cmd(m),
             Action::Help(a) => return self.help_cmd(a),
             Action::Complete(i) => {

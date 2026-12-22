@@ -3834,7 +3834,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	PDF-Formular ausfüllen…
 Formulario guardado en el PDF	Formular im PDF gespeichert
 Guardando el formulario…	Formular wird gespeichert…
-Guardar en el PDF	Im PDF speichern
+Guardar en este PDF	In diesem PDF speichern
+Copia guardada en «{}»	Kopie gespeichert in „{}“
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Dieses PDF ist schreibgeschützt oder liegt in einem Ordner, in den Sie nicht schreiben können: Es wird in einer Kopie gespeichert.
+Está en {}	In {}
+El PDF abierto sigue como estaba.	Das geöffnete PDF bleibt, wie es war.
+No hay nada que guardar: los campos están como en el PDF	Es gibt nichts zu speichern: Die Felder sind wie im PDF
+Se ha guardado «{}»	„{}“ wurde gespeichert
+ese archivo está abierto en otra pestaña	diese Datei ist in einem anderen Tab geöffnet
+una copia va en otro archivo	eine Kopie braucht eine andere Datei
+ya existe {}	{} existiert bereits
+{} relleno	{} ausgefüllt
 Marcar	Markieren
 No se puede rellenar: {}	Kann nicht ausgefüllt werden: {}
 Quien firmó el PDF no permite cambiarlo	Wer das PDF signiert hat, erlaubt keine Änderungen

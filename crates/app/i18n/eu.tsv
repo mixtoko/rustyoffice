@@ -3770,7 +3770,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Bete PDFaren inprimakia…
 Formulario guardado en el PDF	Inprimakia PDFan gorde da
 Guardando el formulario…	Inprimakia gordetzen…
-Guardar en el PDF	Gorde PDFan
+Guardar en este PDF	Gorde PDF honetan
+Copia guardada en «{}»	Kopia hemen gorde da: «{}»
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	PDF hau irakurtzeko soilik da edo idatzi ezin duzun karpeta batean dago: kopia batean gordetzen da.
+Está en {}	Hemen dago: {}
+El PDF abierto sigue como estaba.	Irekitako PDFa zegoen bezala geratzen da.
+No hay nada que guardar: los campos están como en el PDF	Ez dago ezer gordetzeko: eremuak PDFan bezala daude
+Se ha guardado «{}»	«{}» gorde da
+ese archivo está abierto en otra pestaña	fitxategi hori beste fitxa batean irekita dago
+una copia va en otro archivo	kopia bat beste fitxategi batean doa
+ya existe {}	{} badago lehendik
+{} relleno	{} beteta
 Marcar	Markatu
 No se puede rellenar: {}	Ezin da bete: {}
 Quien firmó el PDF no permite cambiarlo	PDFa sinatu zuenak ez du aldatzen uzten
