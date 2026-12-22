@@ -312,6 +312,17 @@ const FEATURES: &[Feature] = &[
         e.title_page(s, true)?;
         e.even_and_odd_headers(s, true).map(drop)
     }),
+    ("header-picture", &[("<draw:image", 1)], &["Logotipo"], |e| {
+        let s = line(e, "Con logotipo")?;
+        e.set_header_text(s, false, &HeaderText { zones: ["Cabecera con logotipo".into(), String::new(), String::new()], more: false })?;
+        let mut p = 0;
+        for z in e.doc.sections[0].headers.iter().flatten() {
+            paragraphs(z, &mut |q| p = q.id);
+        }
+        let t = TextPos { p, i: 0 };
+        let s = e.insert_picture((t, t), PNG.to_vec(), None, "png", 60, 40)?;
+        e.set_link(s, "https://example.org/", "sitio").map(drop)
+    }),
     ("sections", &[("fo:column-count=\"3\"", 1), ("landscape", 1)], &["columnas", "apaisado"], |e| {
         let s = line(e, "Antes")?;
         let s = e.section_break(s)?;
