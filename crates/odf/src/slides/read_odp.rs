@@ -1807,6 +1807,14 @@ fn closed(cmds: &[Cmd]) -> bool {
 fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
     let style = g.attr("draw:style").unwrap_or("linear");
     let border = g.attr("draw:border").and_then(pct).unwrap_or(0.).clamp(0., 100.) / 100.;
+    let angle = ((90. - degrees(g.attr("draw:angle").unwrap_or("0"))) % 360. + 360.) % 360.;
+    // This one starts in the middle, so its border is outside.
+    if style == "axial" {
+        let at = |p: f32, side: f32| 0.5 + side * p * (1. - border) / 2.;
+        let mut v: Vec<(f32, Color)> = stops.iter().rev().map(|(p, c)| (at(*p, -1.), *c)).collect();
+        v.extend(stops.iter().map(|(p, c)| (at(*p, 1.), *c)));
+        return Gradient { stops: v, angle: angle as f32, radial: false, square: false, center: (0.5, 0.5) };
+    }
     // The border is the unblended part at the start.
     if border > 0. {
         for p in &mut stops {
@@ -1814,20 +1822,14 @@ fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
         }
         stops.insert(0, (0., stops[0].1));
     }
-    let angle = ((90. - degrees(g.attr("draw:angle").unwrap_or("0"))) % 360. + 360.) % 360.;
     match style {
-        "axial" => {
-            let mut v: Vec<(f32, Color)> = stops.iter().map(|(p, c)| (p / 2., *c)).collect();
-            v.extend(stops.iter().rev().map(|(p, c)| (1. - p / 2., *c)));
-            Gradient { stops: v, angle: angle as f32, radial: false, center: (0.5, 0.5) }
-        }
         "radial" | "ellipsoid" | "square" | "rectangular" => {
             // In ODF the start colour is on the outside; in OOXML the first stop is the centre.
             let v = stops.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
             let at = |k: &str| g.attr(k).and_then(pct).map_or(0.5, |p| (p / 100.).clamp(0., 1.));
-            Gradient { stops: v, angle: 0., radial: true, center: (at("draw:cx"), at("draw:cy")) }
+            Gradient { stops: v, angle: 0., radial: true, square: matches!(style, "square" | "rectangular"), center: (at("draw:cx"), at("draw:cy")) }
         }
-        _ => Gradient { stops, angle: angle as f32, radial: false, center: (0.5, 0.5) },
+        _ => Gradient { stops, angle: angle as f32, radial: false, square: false, center: (0.5, 0.5) },
     }
 }
 

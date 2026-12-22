@@ -585,7 +585,7 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
             }
             let (begin, end) = (stops[0].1, stops[stops.len() - 1].1);
             let at = |v: f32| (v.clamp(0., 1.) * 1000.).round() / 10.;
-            let style = if g.radial { format!("radial\" draw:cx=\"{}%\" draw:cy=\"{}%", at(g.center.0), at(g.center.1)) } else { "linear".into() };
+            let style = if g.radial { format!("{}\" draw:cx=\"{}%\" draw:cy=\"{}%", if g.square { "rectangular" } else { "radial" }, at(g.center.0), at(g.center.1)) } else { "linear".into() };
             let angle = if g.radial { 0. } else { ((90. - g.angle as f64) % 360. + 360.) % 360. };
             let mut d = format!("draw:style=\"{style}\" draw:start-color=\"{}\" draw:end-color=\"{}\" draw:start-intensity=\"100%\" draw:end-intensity=\"100%\" draw:angle=\"{}deg\" draw:border=\"0%\">", hex(begin.rgb), hex(end.rgb), (angle * 10.).round() / 10.);
             for (p, c) in &stops {
@@ -1334,9 +1334,12 @@ pub(super) fn odf_geometry(f: &Shape) -> String {
         return super::fontwork::write(w, &mirror);
     }
     // The box of the text, always: LibreOffice would take the one of its own shape, in its own units.
-    let areas = |prst: &str, w: f64, h: f64| {
-        let [l, t, r, b] = ooxml::shapes::text_area(prst).map(|v| v as f64);
-        format!(" draw:text-areas=\"{} {} {} {}\"", (w * l).round(), (h * t).round(), (w * (1. - r)).round(), (h * (1. - b)).round())
+    let areas = |prst: &str, w: f64, h: f64, aj: &dyn Fn(&str) -> Option<f32>| {
+        let a = render::presets::text_area(prst, aj, w as f32, h as f32).map(|a| a.map(f64::from)).unwrap_or_else(|| {
+            let [l, t, r, b] = ooxml::shapes::text_area(prst).map(|v| v as f64);
+            [w * l, h * t, w * (1. - r), h * (1. - b)]
+        });
+        format!(" draw:text-areas=\"{} {} {} {}\"", a[0].round(), a[1].round(), a[2].round(), a[3].round())
     };
     // Hundredths of a millimetre.
     let (w, h) = ((f.bbox.w as f64 / 360.).max(1.), (f.bbox.h as f64 / 360.).max(1.));
@@ -1345,7 +1348,7 @@ pub(super) fn odf_geometry(f: &Shape) -> String {
             let (bw, bh) = (v[0].w.max(1e-6), v[0].h.max(1e-6));
             let path: Vec<String> = v.iter().map(|c| geometry::odf_path_str(c, w / c.w.max(1e-6), h / c.h.max(1e-6))).collect();
             let _ = (bw, bh);
-            let areas = f.area.map_or_else(|| areas("", w, h), |[l, t, r, b]| format!(" draw:text-areas=\"{} {} {} {}\"", (w * l).round(), (h * t).round(), (w * (1. - r)).round(), (h * (1. - b)).round()));
+            let areas = f.area.map_or_else(|| areas("", w, h, &|_| None), |[l, t, r, b]| format!(" draw:text-areas=\"{} {} {} {}\"", (w * l).round(), (h * t).round(), (w * (1. - r)).round(), (h * (1. - b)).round()));
             format!("<draw:enhanced-geometry svg:viewBox=\"0 0 {} {}\"{areas} draw:type=\"non-primitive\"{mirror} draw:enhanced-path=\"{}\"/>", w.round(), h.round(), path.join(" "))
         }
         Kind::Geom { prst, aj } => {
@@ -1376,7 +1379,7 @@ pub(super) fn odf_geometry(f: &Shape) -> String {
                 path += "N ";
             }
             let mods = if aj.is_empty() { String::new() } else { format!(" draw:modifiers=\"{}\"", aj.iter().map(|a| a.1.to_string()).collect::<Vec<_>>().join(" ")) };
-            format!("<draw:enhanced-geometry svg:viewBox=\"0 0 {} {}\"{} draw:type=\"{}\"{mods}{mirror} draw:enhanced-path=\"{}\"/>", w.round(), h.round(), areas(prst, w, h), xml_escape(&kind), path.trim_end())
+            format!("<draw:enhanced-geometry svg:viewBox=\"0 0 {} {}\"{} draw:type=\"{}\"{mods}{mirror} draw:enhanced-path=\"{}\"/>", w.round(), h.round(), areas(prst, w, h, &query), xml_escape(&kind), path.trim_end())
         }
         _ => format!("<draw:enhanced-geometry svg:viewBox=\"0 0 21600 21600\" draw:text-areas=\"0 0 21600 21600\" draw:type=\"rectangle\"{mirror} draw:enhanced-path=\"M 0 0 L 21600 0 21600 21600 0 21600 Z N\"/>"),
     }

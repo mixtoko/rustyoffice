@@ -225,3 +225,23 @@ fn text_made_to_fit_keeps_its_scale() {
     let s = shape("", RECT, "", "<a:r><a:t>a</a:t></a:r>").replace("<a:bodyPr/>", "<a:bodyPr><a:normAutofit fontScale=\"70000\" lnSpcReduction=\"20000\"/></a:bodyPr>");
     kept(&s, &["ro:font-scale=\"70\" ro:line-reduction=\"20\""], &["<a:normAutofit fontScale=\"70000\" lnSpcReduction=\"20000\"/>"]);
 }
+
+#[test]
+fn a_gradient_from_the_centre_keeps_its_shape() {
+    let f = |path: &str| format!(r#"{RECT}<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="FF0000"/></a:gs><a:gs pos="100000"><a:srgbClr val="0000FF"/></a:gs></a:gsLst><a:path path="{path}"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path></a:gradFill>"#);
+    kept(&shape("", &f("rect"), "", ""), &["draw:style=\"rectangular\""], &["<a:path path=\"rect\">"]);
+    kept(&shape("", &f("circle"), "", ""), &["draw:style=\"radial\""], &["<a:path path=\"circle\">"]);
+}
+
+/// The start colour of an axial gradient is the one in the middle, and its border is outside.
+#[test]
+fn an_axial_gradient_starts_in_the_middle() {
+    let o = super::from_pptx(&deck(&shape("", &format!(r#"{RECT}<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="AA0000"/></a:gs><a:gs pos="100000"><a:srgbClr val="0000AA"/></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/></a:gradFill>"#), "", ""))).unwrap().bytes;
+    let o = relayout(&o, &|_, x| match (x.find("<loext:gradient-stop"), x.find("</draw:gradient>")) {
+        (Some(a), Some(b)) if a < b => (x[..a].to_string() + &x[b..]).replace("draw:style=\"linear\" draw:start", "draw:style=\"axial\" draw:start").replace("draw:border=\"0%\"", "draw:border=\"20%\""),
+        _ => x,
+    });
+    let p = part(&super::to_pptx(&o).unwrap().bytes, "ppt/slides/slide1.xml");
+    let stops: Vec<&str> = p.split("<a:gs pos=\"").skip(1).map(|t| &t[..t.find("\"/>").unwrap()]).collect();
+    assert_eq!(stops, ["10000\"><a:srgbClr val=\"0000AA", "50000\"><a:srgbClr val=\"AA0000", "50000\"><a:srgbClr val=\"AA0000", "90000\"><a:srgbClr val=\"0000AA"]);
+}
