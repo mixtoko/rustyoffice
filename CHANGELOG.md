@@ -26,6 +26,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### In every app
 - Everything the programs can put in a document, saved in each of their formats, is now checked as strictly as other programs read it, and opened with LibreOffice.
 - `--convert` says what the new format could not keep.
+- A menu bar with File, Edit, View, Insert, Format, Tools and Help, and the menus of each app, in the order of LibreOffice and with their shortcuts. It takes the place of the buttons that opened menus; Save, Slide Show, Open and the theme stay at its right while there is room, and nothing is lost in a narrow window. On macOS the bar at the top of the screen has the same menus.
 - Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without losing quality or growing. The pictures of other people's documents are still drawn as Word and LibreOffice do.
 - Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without compressing it again (except progressive JPEG and a few odd sizes). The pictures of other people's documents are still drawn as Word and LibreOffice do.
 - A copied chart pastes as a chart, with its data, in RustyWriter, RustyCalc, RustyImpress and RustyDraw; other programs get a picture as before. In its own workbook it goes on reading the same cells; in another one its data goes to a new sheet.

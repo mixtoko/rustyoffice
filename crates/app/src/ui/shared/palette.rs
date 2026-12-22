@@ -106,35 +106,8 @@ fn opens_menu(a: Action) -> bool {
     if matches!(a, Action::RecentMenu(_) | Action::FontsMenu | Action::StylesMenu | Action::FilterMenu(_) | Action::TableMenu) {
         return false;
     }
-    let s = format!("{a:?}");
-    let s = s.trim_end_matches(')').rsplit('(').next().unwrap_or("");
-    s.ends_with("Menu") || matches!(s, "MenuShow" | "Tools")
+    crate::ui::menus::opens_menu(a)
 }
-/// The menus of the bars, in case they are not in view.
-fn roots() -> [(Action, &'static str); 17] {
-    use crate::ui::impress::{Op, OpP, OpX};
-    use crate::ui::writer::Extra;
-    [
-        (Action::FileMenu, "Archivo"),
-        (Action::Spell(spelling::Oo::Tools), "Herramientas"),
-        (Action::WriterLayout(writer_layout::Am::ViewMenu), "Ver"),
-        (Action::Shared(Cmd::ViewMenu), "Ver"),
-        (Action::Dialog(Act::DataMenu), "Datos"),
-        (crate::ui::calc_cells::order(crate::ui::calc_cells::CellsOp::Menu), "Celdas"),
-        (Action::InsertMenu, "Insertar"),
-        (Action::Writer(Extra::ReviewMenu), "Revisar"),
-        (Action::Help(help::Ay::Menu), "Ayuda"),
-        (Action::Impress(Op::ViewMenu), "Ver"),
-        (Action::Impress(Op::InsertMenu), "Insertar"),
-        (Action::Impress(Op::ArrangeMenu), "Organizar"),
-        (Action::Impress(Op::LayoutMenu), "Diseño"),
-        (Action::Impress(Op::TransitionMenu), "Transición"),
-        (Action::Impress(Op::AnimationMenu), "Animación"),
-        (Action::Impress(Op::Extra(OpX::MenuShow)), "Presentar"),
-        (Action::Impress(Op::Master(OpP::BackgroundMenu)), "Fondo"),
-    ]
-}
-
 impl App {
     /// Keys that open the palette wherever nothing else is asking for them.
     pub(super) fn palette_key(&mut self, k: Key, m: Mods) -> bool {
@@ -152,20 +125,9 @@ impl App {
     fn every_order(&mut self) -> Vec<Item> {
         let (pos, note, menu) = (self.menu_pos, self.tabs.get(self.current).and_then(|p| p.note.clone()), self.menu.take());
         let mut v: Vec<(String, String, Action)> = vec![];
-        let word = matches!(self.view(), Some(View::Word(_)));
-        let slides = matches!(self.view(), Some(View::Slides(_)));
-        let any = matches!(self.view(), Some(View::Sheet(_) | View::Word(_) | View::Slides(_)));
-        for (a, name) in roots() {
-            let here = match a {
-                Action::WriterLayout(_) | Action::InsertMenu | Action::Writer(_) => word,
-                Action::Dialog(_) => matches!(self.view(), Some(View::Sheet(_))),
-                Action::Shared(_) => any && !word && !slides,
-                Action::Impress(_) => slides,
-                _ => true,
-            };
-            if here {
-                self.orders_of(a, &crate::lang::tr(name), 0, &mut v);
-            }
+        for i in 0..self.menus_count() {
+            let name = plain(self.menus_title(i));
+            self.orders_of(Action::Menus(crate::ui::menus::Go::Top(i)), &name, 0, &mut v);
         }
         let bars: Vec<Action> = self.areas.iter().map(|z| z.1).chain(self.hidden.iter().map(|h| h.0)).collect();
         for a in bars {
@@ -184,9 +146,15 @@ impl App {
             p.note = note;
         }
         let mut seen: Vec<Action> = vec![];
-        let mut out = vec![];
+        let mut out: Vec<Item> = vec![];
         for (name, from, order) in v {
-            if name.is_empty() || seen.contains(&order) || order == Action::Shared(Cmd::Palette) {
+            if name.is_empty() || order == Action::Shared(Cmd::Palette) {
+                continue;
+            }
+            if let Some(i) = seen.iter().position(|a| *a == order) {
+                // Found by what its button says too.
+                out[i].all.push(' ');
+                out[i].all.push_str(&folded(&name));
                 continue;
             }
             seen.push(order);
@@ -343,7 +311,7 @@ mod tests {
         for (new, has, has_not) in [
             (Action::New, vec!["insertar celdas", "volver a calcular", "inmovilizar la primera fila", "filtro", "sumar", "zoom", "imprimir", "propiedades"], "nota al pie"),
             (Action::NewDocument, vec!["referencia cruzada", "bibliografia", "actualizar indices y referencias", "numeracion de las notas", "texto automatico", "documento", "reglas", "dos paginas", "nota al pie", "negrita", "ortografia", "indice alfabetico"], "filtro"),
-            (Action::Impress(crate::ui::impress::Op::NewPresentation), vec!["mas formas", "campo", "rejilla y guias", "presentar", "negrita", "clasificador"], "nota al pie"),
+            (Action::Impress(crate::ui::impress::Op::NewPresentation), vec!["mas formas", "campo", "rejilla y guias", "presentacion", "negrita", "clasificador"], "nota al pie"),
         ] {
             let mut b = Bench::new();
             b.app.make(new);
@@ -351,7 +319,7 @@ mod tests {
             let (tabs, changed) = (b.app.tabs.len(), b.app.tabs[0].is_modified());
             let v = b.app.every_order();
             for h in has {
-                assert!(v.iter().any(|i| i.name.contains(h)), "{h} in {new:?}: {:?}", v.iter().map(|i| &i.name).collect::<Vec<_>>());
+                assert!(v.iter().any(|i| i.all.contains(h)), "{h} in {new:?}: {:?}", v.iter().map(|i| &i.name).collect::<Vec<_>>());
             }
             assert!(!v.iter().any(|i| i.name == has_not), "{has_not}");
             assert!(v.len() > 60, "{}", v.len());

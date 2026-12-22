@@ -246,10 +246,10 @@ fn f6_goes_round_the_bars() {
     let f = t.state().focus().unwrap();
     assert_eq!(label(&f), "Archivo");
     // The keyboard's button is outlined in the picture.
-    assert!(matches!(b.app.access.pane, Some((Pane::Top, Action::FileMenu))));
+    assert!(matches!(b.app.access.pane, Some((Pane::Top, Action::Menus(menus::Go::Top(0))))));
     b.app.key(Key::Right, Mods::default(), None);
     let t = tree(&mut b);
-    assert_eq!(label(&t.state().focus().unwrap()), "Abrir");
+    assert_eq!(label(&t.state().focus().unwrap()), "Editar");
     b.app.key(Key::Left, Mods::default(), None);
     b.app.key(Key::Enter, Mods::default(), None);
     let t = tree(&mut b);

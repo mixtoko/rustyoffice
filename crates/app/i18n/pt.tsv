@@ -3815,6 +3815,31 @@ Meses	Meses
 Días	Dias
 Unidad de las cotas	Unidade das cotas
 la escala son dos números enteros, como 1 : 100	a escala são dois números inteiros, como 1 : 100
+menú::Hoja	Folha
+menú::Columnas	Colunas
+menú::Conector	Conector
+Agrupar y esquema	Agrupar e destacar
+Asistente de funciones…	Assistente de funções…
+Aumentar la sangría	Aumentar avanço
+Autosuma	Soma automática
+Conector con flecha	Conector com seta
+Diseño de esta página	Esquema desta página
+Formato de página…	Formato da página…
+Girar y voltear	Rodar ou inverter
+Grupo	Grupo
+Gráfico	Gráfico
+Lista de varios niveles y otros estilos	Lista multinível e outros estilos
+Listas	Listas
+Línea de cota	Linha de cota
+Marca de agua…	Marca d'água…
+Mostrar u ocultar	Mostrar ou ocultar
+Propiedades de celda	Propriedades da célula
+Reducir la sangría	Diminuir avanço
+Rellenar celdas	Preencher células
+Seleccionar	Selecionar
+Series con opciones…	Séries com opções…
+Tipo de conector	Tipo de conector
+Insertar tabla	Inserir tabela
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	A fórmula depende da própria célula (referência circular) e não pode ser calculada
 Datos del gráfico	Dados do gráfico
 Los datos del gráfico están en la hoja «{}»	Os dados do gráfico estão na folha «{}»

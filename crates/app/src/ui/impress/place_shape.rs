@@ -6,7 +6,7 @@ use super::stroke::Herr;
 use super::*;
 
 /// The text box, among the numbers of `SHAPES`.
-pub(super) const TEXT_BOX: u8 = u8::MAX;
+pub(in crate::ui) const TEXT_BOX: u8 = u8::MAX;
 
 /// The menu's order to draw a shape.
 pub(super) fn draw(k: u8) -> Action {

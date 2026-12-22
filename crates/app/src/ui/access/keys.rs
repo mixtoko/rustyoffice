@@ -126,11 +126,7 @@ impl App {
                 self.move_to(x, y);
                 let r = self.press(x, y, Mods::default(), 1).or(self.release(x, y));
                 // A menu that opens has its first entry ready for the arrows.
-                if let Some(m) = &mut self.menu {
-                    if let bar::List::Options(o) = &m.what {
-                        m.which = o.iter().position(|x| x.order.is_some());
-                    }
-                }
+                self.first_entry();
                 return Some(r);
             }
             _ => {}
