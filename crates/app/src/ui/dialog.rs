@@ -321,7 +321,6 @@ impl Dialog {
     pub fn text(&self, id: u8) -> &str {
         self.fields.get(&id).map_or("", |c| c.text.as_str())
     }
-    /// Typing on the tabs of a page that has cells goes to the cells.
     /// The option of the list with the keyboard that begins with what is typed: letters in a row
     /// spell it, and the same one again goes to the next option that has it.
     fn option_typed(&mut self, c: &str) -> Option<Act> {
@@ -339,6 +338,7 @@ impl Dialog {
         self.typed = Some((s, std::time::Instant::now()));
         k.map(|k| Act::Choose(self.focus, k as u16))
     }
+    /// Typing on the tabs of a page that has cells goes to the cells.
     fn to_grid(&mut self) -> bool {
         let Some(id) = self.order.iter().find(|x| x.1 == Kind::Grid).map(|x| x.0) else { return false };
         self.focus = id;
