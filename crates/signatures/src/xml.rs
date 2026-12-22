@@ -29,13 +29,44 @@ fn bad(w: impl Into<String>) -> Error {
     Error::Malformed(format!("XML: {}", w.into()))
 }
 
+/// A namespace URI, shared by every name in its scope (one long URI is not copied for each).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Ns(std::sync::Arc<str>);
+
+impl std::ops::Deref for Ns {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+impl From<&str> for Ns {
+    fn from(s: &str) -> Ns {
+        Ns(s.into())
+    }
+}
+impl Ns {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+impl PartialEq<str> for Ns {
+    fn eq(&self, o: &str) -> bool {
+        &*self.0 == o
+    }
+}
+impl PartialEq<&str> for Ns {
+    fn eq(&self, o: &&str) -> bool {
+        &*self.0 == *o
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Attr {
     /// As written: `prefix:local` or `local`.
     pub name: String,
     pub value: String,
     /// The namespace of a prefixed attribute; empty for unprefixed ones.
-    pub ns: String,
+    pub ns: Ns,
 }
 
 impl Attr {
@@ -51,7 +82,7 @@ impl Attr {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Start {
     pub name: String,
-    pub ns: String,
+    pub ns: Ns,
     /// The namespace declarations of this element, (prefix, URI); "" is the default one.
     pub decls: Vec<(String, String)>,
     /// The other attributes.
@@ -84,7 +115,7 @@ pub struct Parser<'a> {
     /// Names of the open elements, and how many declarations each pushed.
     open: Vec<(String, usize)>,
     /// Namespace bindings in scope, innermost last.
-    bindings: Vec<(String, String)>,
+    bindings: Vec<(Ns, Ns)>,
     limits: Limits,
     nodes: usize,
     root_seen: bool,
@@ -193,15 +224,23 @@ impl<'a> Parser<'a> {
         self.bindings.iter().rev().find(|b| b.0 == prefix).map(|b| b.1.as_str()).or(if prefix.is_empty() { Some("") } else { None })
     }
 
+    pub(crate) fn resolve_ns(&self, prefix: &str) -> Option<Ns> {
+        match self.bindings.iter().rev().find(|b| b.0 == prefix) {
+            _ if prefix == "xml" => Some(Ns::from(XML_NS)),
+            Some(b) => Some(b.1.clone()),
+            None => prefix.is_empty().then(Ns::default),
+        }
+    }
+
     /// Every binding in scope, innermost value for each prefix, sorted by prefix.
-    pub fn scope(&self) -> Vec<(String, String)> {
-        let mut v: Vec<(String, String)> = vec![];
+    pub fn scope(&self) -> Vec<(Ns, Ns)> {
+        let mut v: Vec<(Ns, Ns)> = vec![];
         for (p, u) in self.bindings.iter().rev() {
-            if !v.iter().any(|x| &x.0 == p) {
+            if !v.iter().any(|x| x.0 == *p) {
                 v.push((p.clone(), u.clone()));
             }
         }
-        v.sort();
+        v.sort_by(|a, b| a.0.as_str().cmp(b.0.as_str()));
         v
     }
 
@@ -399,20 +438,20 @@ impl<'a> Parser<'a> {
                 }
                 decls.push((p.to_string(), v.into_owned()));
             } else {
-                attrs.push(Attr { name: n.to_string(), value: v.into_owned(), ns: String::new() });
+                attrs.push(Attr { name: n.to_string(), value: v.into_owned(), ns: Ns::default() });
             }
         }
         // The xml prefix may be declared (to its only URI): it is not rendered by C14N.
         decls.retain(|d| d.0 != "xml");
-        self.bindings.extend(decls.iter().cloned());
+        self.bindings.extend(decls.iter().map(|(p, u)| (Ns(p.as_str().into()), Ns(u.as_str().into()))));
         self.open.push((name.to_string(), decls.len()));
         self.root_seen = true;
         let prefix = name.split_once(':').map_or("", |x| x.0);
-        let ns = self.resolve(prefix).ok_or_else(|| bad("unbound prefix"))?.to_string();
+        let ns = self.resolve_ns(prefix).ok_or_else(|| bad("unbound prefix"))?;
         for a in &mut attrs {
             let p = a.prefix();
             if !p.is_empty() {
-                a.ns = self.resolve(p).ok_or_else(|| bad("unbound prefix"))?.to_string();
+                a.ns = self.resolve_ns(p).ok_or_else(|| bad("unbound prefix"))?;
             }
         }
         for (j, a) in attrs.iter().enumerate() {
@@ -432,11 +471,12 @@ impl<'a> Parser<'a> {
 pub struct Element {
     pub start: Start,
     pub children: Vec<Node>,
-    /// The namespaces in scope here (each prefix once, sorted), for canonicalizing a subset.
-    pub scope: Vec<(String, String)>,
+    /// The namespaces in scope here (each prefix once, sorted), for canonicalizing a subset;
+    /// shared with the parent when the element declares none.
+    pub scope: std::sync::Arc<[(Ns, Ns)]>,
     /// Attributes in the xml namespace inherited from the ancestors (C14N 1.0 copies them to
     /// the apex of a subset).
-    pub inherited_xml: Vec<Attr>,
+    pub inherited_xml: std::sync::Arc<[Attr]>,
 }
 
 #[derive(Clone, Debug)]
@@ -512,24 +552,48 @@ pub struct Document {
     pub after: Vec<Node>,
 }
 
+/// Bytes of namespace scopes and inherited xml attributes copied while building a tree, at
+/// most (or 16 times the input, if more): documents declare their namespaces once.
+const MAX_COPIED: usize = 64 << 20;
+
 impl Document {
     pub fn parse(b: &[u8], limits: Limits) -> Result<Document, Error> {
         let mut p = Parser::new(b, limits)?;
         let mut stack: Vec<Element> = vec![];
         let (mut before, mut after, mut root) = (vec![], vec![], None);
+        let mut copied = 0usize;
         while let Some(e) = p.next()? {
             let node = match e {
                 Event::Start(s) => {
-                    let mut inherited_xml: Vec<Attr> = stack.last().map(|x| x.inherited_xml.clone()).unwrap_or_default();
-                    if let Some(parent) = stack.last() {
-                        for a in parent.start.attrs.iter().filter(|a| a.ns == XML_NS) {
-                            inherited_xml.retain(|x| x.local() != a.local());
-                            inherited_xml.push(a.clone());
+                    // Shared with the parent unless something changes here, and what is
+                    // copied has a ceiling: a long URI or xml attribute is not copied into
+                    // every descendant.
+                    let parent = stack.last();
+                    let inherited_xml = match parent {
+                        Some(parent) if parent.start.attrs.iter().any(|a| a.ns == XML_NS) => {
+                            let mut v = parent.inherited_xml.to_vec();
+                            for a in parent.start.attrs.iter().filter(|a| a.ns == XML_NS) {
+                                v.retain(|x| x.local() != a.local());
+                                v.push(a.clone());
+                            }
+                            copied += v.iter().map(|a| a.name.len() + a.value.len()).sum::<usize>();
+                            v.into()
                         }
+                        Some(parent) => parent.inherited_xml.clone(),
+                        None => std::sync::Arc::from([]),
+                    };
+                    let scope = match parent {
+                        Some(parent) if s.decls.is_empty() => parent.scope.clone(),
+                        _ => {
+                            let v = p.scope();
+                            copied += v.len() * std::mem::size_of::<(Ns, Ns)>();
+                            v.into()
+                        }
+                    };
+                    if copied > MAX_COPIED.max(16 * b.len()) {
+                        return Err(Error::Unsupported("too many namespace declarations".into()));
                     }
-                    let empty = s.empty;
-                    stack.push(Element { start: s, children: vec![], scope: p.scope(), inherited_xml });
-                    let _ = empty;
+                    stack.push(Element { start: s, children: vec![], scope, inherited_xml });
                     continue;
                 }
                 Event::End => {
@@ -564,6 +628,27 @@ mod tests {
             v.push(e);
         }
         Ok(v)
+    }
+
+    /// One long namespace URI is shared by the elements in its scope, not copied into each.
+    #[test]
+    fn a_long_namespace_is_not_copied_for_each_element() {
+        let uri = "u".repeat(1 << 20);
+        let x = format!("<a xmlns='{uri}' xml:lang='{uri}'><c>{}</c></a>", "<b/>".repeat(4000));
+        let d = Document::parse(x.as_bytes(), Limits::SIGNATURE).unwrap();
+        let Some(Node::Element(c)) = d.root.children.first() else { panic!() };
+        let mut same = true;
+        c.walk(&mut |e| {
+            same &= std::sync::Arc::ptr_eq(&e.start.ns.0, &d.root.start.ns.0)
+                && std::sync::Arc::ptr_eq(&e.scope, &d.root.scope)
+                && (std::ptr::eq(e, c) || std::sync::Arc::ptr_eq(&e.inherited_xml, &c.inherited_xml))
+        });
+        assert!(same && d.root.ns().len() == 1 << 20 && c.inherited_xml.len() == 1);
+        // A new declaration on every element is refused before it adds up.
+        let many = format!("<a xmlns:p='{uri}'>{}</a>", "<b xmlns:q='v'/>".repeat(100_000));
+        assert!(Document::parse(many.as_bytes(), Limits::SIGNATURE).is_ok());
+        let many = format!("<a {}>{}</a>", (0..120).map(|i| format!("xmlns:p{i}='v'")).collect::<Vec<_>>().join(" "), "<b xmlns:q='v'/>".repeat(100_000));
+        assert!(Document::parse(many.as_bytes(), Limits::SIGNATURE).is_err());
     }
 
     #[test]

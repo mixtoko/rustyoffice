@@ -541,7 +541,9 @@ fn broken_signatures(odt: &[u8]) -> Vec<Vec<u8>> {
         }
         format!("{}{}{}", &x[..i], signatures::base64::encode(&der), &x[j..])
     });
-    let v = vec![encoding, zone, time];
+    // A long namespace and xml attribute in scope of every element of the signature.
+    let long = with(&|x| x.replacen("<Signature ", &format!("<Signature xmlns:l=\"{0}\" xml:lang=\"{0}\" ", "u".repeat(64 << 10)), 1));
+    let v = vec![encoding, zone, time, long];
     let original = with(&|x| x.to_string());
     assert!(v.iter().all(|b| *b != original), "every seed changes the signature");
     v

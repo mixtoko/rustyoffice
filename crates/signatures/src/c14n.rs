@@ -4,7 +4,7 @@
 //! Two inputs: a whole document, canonicalized while it is read and written straight into the
 //! hash (the parts of a package can be large), and an element of a parsed tree with everything
 //! below it, which is what a same-document reference (`#id`) selects.
-use crate::xml::{Attr, Element, Event, Limits, Node, Parser, Start, XML_NS};
+use crate::xml::{Attr, Element, Event, Limits, Node, Ns, Parser, Start, XML_NS};
 use crate::Error;
 use std::io::Write;
 
@@ -102,7 +102,7 @@ impl<'p> Writer<'p> {
     /// `scope`: the URI bound to a prefix at this element. `all`: the namespaces in scope, for
     /// the apex of a subset in inclusive canonicalization; else only the element's own
     /// declarations are candidates. `inherited`: xml attributes to add to the apex.
-    fn start(&mut self, out: &mut Vec<u8>, e: &Start, scope: &dyn Fn(&str) -> Option<String>, all: Option<&[(String, String)]>, inherited: &[Attr]) {
+    fn start(&mut self, out: &mut Vec<u8>, e: &Start, scope: &dyn Fn(&str) -> Option<Ns>, all: Option<&[(Ns, Ns)]>, inherited: &[Attr]) {
         let mut ns: Vec<(String, String)> = vec![];
         let consider = |p: &str, u: &str, ns: &mut Vec<(String, String)>| {
             if p == "xml" || ns.iter().any(|x| x.0 == p) {
@@ -137,7 +137,7 @@ impl<'p> Writer<'p> {
             }
         } else {
             match all {
-                Some(all) => all.iter().for_each(|(p, u)| consider(p, u, &mut ns)),
+                Some(all) => all.iter().for_each(|(p, u)| consider(&**p, &**u, &mut ns)),
                 None => e.decls.iter().for_each(|(p, u)| consider(p, u, &mut ns)),
             }
         }
@@ -199,7 +199,7 @@ pub fn document(b: &[u8], m: Method, prefixes: &[String], out: &mut dyn Write) -
         let outside = p.depth() == 0;
         match e {
             Event::Start(s) => {
-                let scope = |x: &str| p.resolve(x).map(str::to_string);
+                let scope = |x: &str| p.resolve_ns(x);
                 w.start(&mut buf, &s, &scope, None, &[]);
             }
             Event::End => {
@@ -244,11 +244,11 @@ pub fn element(e: &Element, m: Method, prefixes: &[String], comments: bool) -> V
     let mut w = Writer::new(m, prefixes);
     let scope_of = |e: &Element| {
         let s = e.scope.clone();
-        move |p: &str| -> Option<String> {
+        move |p: &str| -> Option<Ns> {
             if p == "xml" {
-                return Some(XML_NS.into());
+                return Some(Ns::from(XML_NS));
             }
-            s.iter().find(|x| x.0 == p).map(|x| x.1.clone()).or(if p.is_empty() { Some(String::new()) } else { None })
+            s.iter().find(|x| x.0 == p).map(|x| x.1.clone()).or(if p.is_empty() { Some(Ns::default()) } else { None })
         }
     };
     let apex_scope = scope_of(e);
