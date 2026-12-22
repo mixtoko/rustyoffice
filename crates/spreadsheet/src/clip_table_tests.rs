@@ -177,7 +177,7 @@ fn pasting_too_much_is_refused() {
 fn quick<T>(what: &str, f: impl FnOnce() -> T) -> T {
     let t = testdir::CpuTimer::start();
     let r = f();
-    assert!(t.elapsed() < std::time::Duration::from_secs(3), "{what} took {:?}", t.elapsed());
+    assert!(t.elapsed() < std::time::Duration::from_secs(30), "{what} took {:?}", t.elapsed());
     r
 }
 

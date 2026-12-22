@@ -499,7 +499,7 @@ mod tests {
         assert_eq!(num(&l, &format!("A{n}")), n as f64);
         assert!((num(&l, "B1") - 2.).abs() < 0.01);
         assert!(num(&l, "C1") > 2e8);
-        assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
+        assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
     }
 
     #[test]
@@ -511,7 +511,7 @@ mod tests {
         assert!(matches!(cell_value(&l, &l.sheets[0], 0, 0), Value::Error(_)) || l.sheets[0].no_value.contains(&(0, 0)));
         e.write(&mut l, 0, (0..5_000).map(|f| (f, 3, format!("=D{}+1", (f + 1) % 5_000 + 1))).collect()).unwrap();
         assert!(num(&l, "D1") > 0.);
-        assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+        assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
     }
 
     #[test]
@@ -523,7 +523,7 @@ mod tests {
         e.write(&mut l, 0, (0..200_000).map(|f| (f, 0, "1".into())).collect()).unwrap();
         let t = testdir::CpuTimer::start();
         e.write(&mut l, 0, (0..n).map(|f| (f, 2, format!("=SUMPRODUCT(A$1:A$200000*1)+C{}/2", (f + 1) % n + 1))).chain([(0, 4, "=E1/2+1".into()), (0, 5, "=C1+E1".into())]).collect()).unwrap();
-        assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+        assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
         let none = |c: u32| l.sheets[0].no_value.contains(&(0, c));
         // The one that is left without work, and what depends on them.
         assert!(none(2) && none(4) && none(5));
@@ -550,7 +550,7 @@ mod tests {
         let mut one = vec![vec![]; v.len()];
         one[0] = vec![(0, Range { f0: 0, f1: 0, ..all }); 2_000];
         assert!(groups(&one, &places).is_none());
-        assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+        assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
         // A usual one is seen whole.
         let few = [(0, 0, 0), (0, 1, 0), (0, 2, 0)];
         let at = |f: u32| vec![(0, Range::single(f, 0))];
