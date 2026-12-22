@@ -4,6 +4,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### In every app
+- Typing a word of a single capital letter («Plan B», «A las cinco») no longer closes the program (with autocorrection on).
+
 ### RustyWriter
 - F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
 - The header and footer dialogs have three zones of several lines, with fields, and keep the letters there were.
