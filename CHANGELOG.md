@@ -9,6 +9,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   fillable forms from the document's form fields and tagged, accessible PDFs (PDF/UA) with their structure.
 - Digital signatures: signed ODF and OOXML documents are checked on opening (XML-DSig, XAdES; RSA and ECDSA) and shown in
   File > Digital Signatures; File > Sign Digitally signs with a `.p12`/`.pfx` certificate (XAdES-BES, in the layout LibreOffice writes).
+- PDF signatures (PAdES): signed PDFs are checked when RustyDraw opens them, and any document can be exported as a
+  signed PDF (File > Export as Signed PDF…) or an existing PDF signed again in an incremental update.
 - Fontwork (WordArt) in RustyWriter, RustyImpress and RustyDraw: a gallery of styles, text bent along the 40 OOXML text warps with fill, outline, shadow and adjust handles, kept in PPTX, DOCX, ODP, ODG and ODT and exported to PDF as vectors.
 - Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
   automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
@@ -28,6 +30,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   merged as a block; several rows or columns at once and columns fitted to their text.
 - Move and sort paragraphs, go to a page, word count dialog, language of the selected text, lists and lines while
   typing, styles updated from the selection, pictures replaced, saved and flipped, and the order of floating objects.
+- List of tracked changes (Review menu): author, date, kind and text of each one, filtered by author or kind, to go to
+  it and accept or reject one, several or all of those shown.
 ### RustyImpress
 - Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
 - Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.

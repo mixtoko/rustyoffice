@@ -189,7 +189,7 @@ impl<'a> Ctx<'a> {
     }
     /// Pairs of numbers from two arrays of the same size.
     pub(super) fn even_pages(&self, a: &Expr, b: &Expr) -> Result<Vec<(f64, f64)>, u8> {
-        let (p, q) = (self.matrix(a)?, self.matrix(b)?);
+        let (p, q) = (self.unfailed(a)?, self.unfailed(b)?);
         if p.v.len() != q.v.len() {
             return Err(ND);
         }
@@ -646,11 +646,11 @@ impl<'a> Ctx<'a> {
         let num = |i: usize| self.number(&self.eval(&a[i]));
         // From Monday to Sunday, which days are not worked.
         let mut end = [false, false, false, false, false, true, true];
-        match a.get(2).map(|e| self.eval(e)) {
-            None | Some(Empty) => {}
+        match a.get(2).filter(|e| !matches!(e, Expr::V(Empty))).map(|e| self.eval(e)) {
+            None => {}
             Some(Error(e)) => return Err(e),
             Some(Txt(t)) => {
-                if t.len() != 7 || !t.bytes().all(|b| b == b'0' || b == b'1') || t == "1111111" {
+                if t.len() != 7 || !t.bytes().all(|b| b == b'0' || b == b'1') || (t == "1111111" && n == "WORKDAY.INTL") {
                     return Err(VALUE);
                 }
                 for (i, b) in t.bytes().enumerate() {

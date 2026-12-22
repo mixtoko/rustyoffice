@@ -851,6 +851,12 @@ no tiene páginas	non ha pagine
 un cifrado distinto del estándar	una cifratura diversa da quella standard
 el PDF es demasiado grande o complejo: se ha dejado fuera una parte	il PDF è troppo grande o complesso: una parte è stata esclusa
 algunas imágenes del PDF se han guardado con menos resolución para que quepan	alcune immagini del PDF sono state salvate a una risoluzione inferiore per farle stare
+# PDF signatures
+hay datos antes del principio del PDF	ci sono dati prima dell'inizio del PDF
+la tabla de referencias cruzadas está rota	la tabella dei riferimenti incrociati è danneggiata
+no hay tabla de referencias cruzadas	non c'è una tabella dei riferimenti incrociati
+un PDF cifrado no se puede firmar todavía	un PDF cifrato non può ancora essere firmato
+firmarlo cambiaría lo que cubren las firmas anteriores	firmarlo cambierebbe ciò che coprono le firme precedenti
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	È l'intestazione di una tabella: scrivi un nome di colonna
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Il nome di una tabella inizia con una lettera o «_» e contiene solo lettere, numeri, «_» e punti
@@ -929,3 +935,4 @@ la forma tiene texto: quítalo antes de dividirla	la forma contiene testo: rimuo
 no hay nada que dividir: elige una línea o una forma con varios lados	niente da dividere: scegli una linea o una forma con più lati
 elige dos líneas abiertas o más	scegli due o più linee aperte
 elige otro objeto	scegli un altro oggetto
+ese cambio ya no está	quella modifica non c’è più

@@ -833,8 +833,10 @@ impl<'a, 'b> Odp<'a, 'b> {
                     f.text.get_or_insert_with(Default::default).warp = Some(w);
                 }
                 if let Some(g) = g {
-                    f.bbox.fh ^= g.attr("draw:mirror-horizontal") == Some("true");
-                    f.bbox.fv ^= g.attr("draw:mirror-vertical") == Some("true");
+                    let [h, v] = ["draw:mirror-horizontal", "draw:mirror-vertical"].map(|k| g.attr(k) == Some("true"));
+                    f.bbox.fh ^= h;
+                    f.bbox.fv ^= v;
+                    f.bbox.rot = super::groups::mirrored_turn(f.bbox.rot, h != v);
                 }
             }
             "draw:rect" | "draw:caption" => {
