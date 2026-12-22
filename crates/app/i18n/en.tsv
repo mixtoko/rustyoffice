@@ -3953,9 +3953,29 @@ El formulario de «{}» se está guardando	The form of “{}” is being saved
 Si se cierra ahora, se pierde lo que has rellenado.	If you close it now, what you filled in is lost.
 Se cerrará cuando acabe de guardarse el formulario	It will close when the form has been saved
 El formulario no se ha guardado	The form has not been saved
+Empieza	Starts
+Al acabar la presentación	When the slide show ends
+Al pasar de diapositiva	When the slide changes
+Al pulsar sobre él	When it is clicked
+Elige antes un audio o un vídeo	Choose an audio or a video first
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Videos open in the system's player, which decides when to stop and whether to repeat.
+Ocultarlo durante la presentación	Hide it during the slide show
+Repetir hasta que se pare	Repeat until it is stopped
+Reproducción del audio	Audio Playback
+Reproducción del vídeo	Video Playback
+Reproducción del audio o vídeo…	Audio or Video Playback…
+Se para	Stops
+Se verá mientras solo empiece al pulsar sobre él.	It stays in view as long as it only starts when it is clicked.
+Solo, al llegar a la diapositiva	By itself, when the slide appears
+Tras varias diapositivas	After several slides
+escribe cuántas diapositivas, con esta	type how many slides, this one included
+Parar	Stop
+Reproducir	Play
+Reproducir o parar	Play or stop
 Eje vertical	Vertical axis
 Etiquetas de datos	Data labels
 Todo el gráfico	Whole chart
 Título del eje horizontal	Horizontal axis title
 Título del eje secundario	Secondary axis title
 Título del eje vertical	Vertical axis title
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	The presentation starts too many videos or sounds by itself: click on the ones left out

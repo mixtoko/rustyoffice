@@ -2,13 +2,12 @@
 use crate::ui::{App, Cursor, EventSender, Event, Mods, WindowCommand, Key};
 use crate::launcher::Launcher;
 use std::num::NonZeroU32;
+use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
-use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::{Key as WinitKey, NamedKey};
 use winit::window::{CursorIcon, UserAttentionType, Window, WindowId};
 use crate::component::Component;
@@ -18,6 +17,10 @@ mod x11;
 mod access;
 mod native;
 mod drops;
+mod shell;
+pub use shell::{component, launcher};
+#[cfg(test)]
+pub(crate) use shell::end;
 
 /// What the window shows: a component with its tabs, or the launcher.
 pub trait Screen {
@@ -44,6 +47,9 @@ pub trait Screen {
     fn paste(&mut self, s: &str);
     fn decimal_comma(&self) -> bool;
     fn quit(&mut self) -> Option<WindowCommand>;
+    /// The program ends, and `all` says that no window has anything unsaved: what was kept in
+    /// case it ended badly goes.
+    fn finish(&mut self, _all: bool) {}
     /// On exit: drops the documents before closing the connection.
     fn flush(&mut self);
     /// The token requested with `WindowCommand::ActivationToken` is here (or cannot be had).
@@ -219,11 +225,10 @@ impl Screen for App {
     fn quit(&mut self) -> Option<WindowCommand> {
         App::quit(self)
     }
+    fn finish(&mut self, all: bool) {
+        self.finish_recovery(all)
+    }
     fn flush(&mut self) {
-        // The Dock of a Mac quits without coming through `quit`.
-        if !self.unsaved() {
-            self.finish_recovery();
-        }
         self.password_exit();
         self.shared_exit();
         self.tabs.clear()
@@ -308,11 +313,15 @@ impl Screen for App {
     }
 }
 
+/// One window: what it shows, and the state of its mouse, its keys and its screen.
 struct Frame<P: Screen> {
+    /// What events from other threads are addressed with (`shell::To`).
+    number: u64,
     app: P,
     sender: EventSender,
     window: Option<(Rc<Window>, Surface)>,
-    clipboard: crate::platform::Clipboard,
+    /// The program has one, whatever the number of windows.
+    clipboard: Rc<RefCell<crate::platform::Clipboard>>,
     mods: Mods,
     mouse: (f32, f32),
     click: (Instant, (f32, f32), u32),
@@ -322,8 +331,6 @@ struct Frame<P: Screen> {
     /// Files being dropped: they come one by one and go together.
     dropped: Vec<std::path::PathBuf>,
     measure: Option<Instant>,
-    /// Single-instance socket, removed on exit.
-    socket: Option<PathBuf>,
     /// The slide show's own window on a second screen; the main one shows the presenter console.
     separate: Option<(Rc<Window>, Surface)>,
     presenter_mouse: (f32, f32),
@@ -333,72 +340,8 @@ struct Frame<P: Screen> {
     access: Option<crate::a11y::Adapter>,
     access_later: bool,
     native: native::State,
-}
-
-/// Opens a component's window with its files.
-pub fn component(c: Component, files: Vec<PathBuf>, dark: Option<bool>, start: Instant, socket: Option<PathBuf>, listen: impl FnOnce(EventSender)) -> Result<(), String> {
-    run(
-        |em, dark| {
-            let mut app = App::fresh(em, dark);
-            app.suite.component = c;
-            app.start_recovery();
-            // Reading starts before the window exists.
-            files.into_iter().for_each(|a| app.open(a));
-            app
-        },
-        dark,
-        start,
-        socket,
-        listen,
-    )
-}
-/// Opens the launcher.
-pub fn launcher(dark: Option<bool>, start: Instant, socket: Option<PathBuf>, listen: impl FnOnce(EventSender)) -> Result<(), String> {
-    run(Launcher::new, dark, start, socket, listen)
-}
-
-fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool>, start: Instant, socket: Option<PathBuf>, listen: impl FnOnce(EventSender)) -> Result<(), String> {
-    crate::ui::allow_show_sounds();
-    let mut b = EventLoop::<Event>::with_user_event();
-    let event_loop = crate::platform::prepare_event_loop(&mut b).build().map_err(|e| format!("no hay escritorio gráfico: {e}"))?;
-    event_loop.set_control_flow(ControlFlow::Wait);
-    let p = std::sync::Mutex::new(event_loop.create_proxy());
-    let sender: EventSender = Arc::new(move |e| {
-        let _ = p.lock().unwrap_or_else(|e| e.into_inner()).send_event(e);
-    });
-    let app = create(sender.clone(), dark.unwrap_or(false));
-    listen(sender.clone());
-    crate::platform::external_documents(sender.clone());
-    if dark.is_none() {
-        let em = sender.clone();
-        std::thread::spawn(move || {
-            if let Some(o) = crate::system_theme() {
-                em(Event::Dark(o))
-            }
-        });
-    }
-    let mut m = Frame {
-        app,
-        sender,
-        window: None,
-        clipboard: Default::default(),
-        mods: Mods::default(),
-        mouse: (-1., -1.),
-        click: (start, (-9., -9.), 0),
-        button: false,
-        cursor: CursorIcon::Default,
-        title: String::new(),
-        dropped: vec![],
-        measure: std::env::var_os("RUSTYOFFICE_MEASURE").or_else(|| std::env::var_os("OFICINA_MEDIR")).map(|_| start),
-        socket,
-        separate: None,
-        presenter_mouse: (-1., -1.),
-        hidden: false,
-        access: None,
-        access_later: true,
-        native: Default::default(),
-    };
-    event_loop.run_app(&mut m).map_err(|e| e.to_string())
+    /// When it asked to wake up.
+    tick: Option<Instant>,
 }
 
 impl<P: Screen> Frame<P> {
@@ -527,10 +470,10 @@ impl<P: Screen> Frame<P> {
                 // The text now; the other formats (HTML, pictures, shapes) when someone asks.
                 let extra = self.app.take_extra();
                 if !s.is_empty() || extra.is_some() {
-                    self.clipboard.copy(crate::clip::Offer::new(s, extra));
+                    self.clipboard.borrow_mut().copy(crate::clip::Offer::new(s, extra));
                 }
             }
-            Some(WindowCommand::Paste) => self.app.paste_from(&mut self.clipboard),
+            Some(WindowCommand::Paste) => self.app.paste_from(&mut *self.clipboard.borrow_mut()),
             Some(WindowCommand::OpenExternal(d)) => {
                 let _ = crate::outside::open(std::ffi::OsStr::new(&d));
             }
@@ -699,9 +642,9 @@ impl<P: Screen> Frame<P> {
     }
 }
 
-
-impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
-    fn resumed(&mut self, e: &ActiveEventLoop) {
+impl<P: Screen> Frame<P> {
+    /// Makes the window, if it has none yet.
+    fn open_window(&mut self, e: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
         }
@@ -729,9 +672,6 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
                 eprintln!("{}: no se puede crear la ventana: {m}", self.app.id());
                 std::process::exit(1);
             }
-        }
-        if let Some((w, _)) = &self.window {
-            self.clipboard.connect(e, w, self.sender.clone());
         }
         self.redraw();
     }
@@ -770,34 +710,25 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
         let o = self.app.handle_event(ev);
         self.run_request(e, o);
     }
-    fn about_to_wait(&mut self, e: &ActiveEventLoop) {
+    /// Everything that had arrived is dealt with. When to wake up by itself, if ever.
+    fn settle(&mut self, e: &ActiveEventLoop) -> Option<Instant> {
         self.give_dropped(e);
         if let Some(o) = self.app.show_command() {
             self.run_request(e, Some(o));
         }
-        // Idle means no timer at all; the presenter console asks for one tick a second.
-        e.set_control_flow(match self.app.next_tick() {
-            Some(t) => ControlFlow::WaitUntil(t),
-            None => ControlFlow::Wait,
-        });
+        self.tick = self.app.next_tick();
+        self.tick
     }
-    fn new_events(&mut self, _: &ActiveEventLoop, c: winit::event::StartCause) {
-        if let winit::event::StartCause::ResumeTimeReached { .. } = c {
-            self.set_cursor();
-            if let Some((w, _)) = &self.window {
-                w.request_redraw();
-            }
+    /// The time it had asked for has come.
+    fn wake(&mut self) {
+        self.set_cursor();
+        if let Some((w, _)) = &self.window {
+            w.request_redraw();
         }
     }
-    fn exiting(&mut self, _: &ActiveEventLoop) {
-        self.app.flush();
-        if let Some(r) = &self.socket {
-            let _ = std::fs::remove_file(r);
-        }
-        // Ends before the connection the other threads use is closed.
-        self.clipboard.release();
-        crate::platform::at_exit();
-        std::process::exit(0);
+    /// Whether the event is for this window, or for that of its slide show.
+    fn has_window(&self, id: WindowId) -> bool {
+        [&self.window, &self.separate].into_iter().flatten().any(|(w, _)| w.id() == id)
     }
     fn window_event(&mut self, e: &ActiveEventLoop, id: WindowId, ev: WindowEvent) {
         if self.separate.as_ref().is_some_and(|a| a.0.id() == id) && self.presenter_event(e, &ev) {

@@ -834,9 +834,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     let m = p.middle(&h);
                     // A video or sound: LibreOffice's plugin next to its poster frame.
-                    if let Some(c) = e.child("draw:plugin").and_then(|x| x.attr("xlink:href")).and_then(|h| internal_part(h, &self.zip.borrow().names)) {
+                    if let Some((x, c)) = e.child("draw:plugin").and_then(|x| Some((x, internal_part(x.attr("xlink:href")?, &self.zip.borrow().names)?))) {
                         let middle = p.middle(&c);
-                        f.clip = Some(super::media::Clip { middle, video: super::media::is_video(&p.media[middle].ext) });
+                        f.clip = Some(super::media::Clip { middle, video: super::media::is_video(&p.media[middle].ext), play: super::media::Play::from_odp(x) });
                     }
                     let clip = prop(&string, "style:graphic-properties", "fo:clip").and_then(|c| self.clip(c, &h)).unwrap_or([0.; 4]);
                     f.kind = Kind::Image { middle: m, clip };

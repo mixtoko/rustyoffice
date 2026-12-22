@@ -106,8 +106,8 @@ fn full(kind: Kind) -> Chart {
         (q.angle, q.counterclockwise) = (90., true);
         (q.series[0].explosion, q.series[0].point_explosion) = (5, vec![(2, 30)]);
     } else {
-        g.x = Axis { title: Some("X".into()), title_font: font(3), font: font(4), reversed: true, format: Some("0.0".into()), grid: true, ticks: Ticks::Low, ..Default::default() };
-        g.y = Axis { title: Some("Y".into()), title_font: Font { bold: Some(false), ..Default::default() }, font: font(5), min: Some(-2.), max: Some(100.), step: Some(20.), log: Some(10.), format: Some("0%".into()), grid: true, minor_grid: true, ..Default::default() };
+        g.x = Axis { title: Some("X".into()), title_font: font(3), font: font(4), turn: Some(45.), reversed: true, format: Some("0.0".into()), grid: true, ticks: Ticks::Low, ..Default::default() };
+        g.y = Axis { title: Some("Y".into()), title_font: Font { bold: Some(false), ..Default::default() }, font: font(5), turn: Some(0.), min: Some(-2.), max: Some(100.), step: Some(20.), log: Some(10.), format: Some("0%".into()), grid: true, minor_grid: true, ..Default::default() };
     }
     if kind == (Kind::Circular { stub: true }) {
         (q.hole, q.inwards) = (70, true);
@@ -338,6 +338,7 @@ fn letters_keep_what_they_had() {
     g.x.font.name = Some("Otra".into());
     g.groups[0].series[0].labels.font.bold = Some(true);
     g.font.size = Some(11.);
+    (g.x.turn, g.y.turn) = (Some(-30.), Some(90.));
     let r = String::from_utf8(edit::update(around.as_bytes(), &g, &theme).unwrap()).unwrap();
     assert_eq!(of(r.as_bytes()), g, "{r}");
     for k in ["<a:bodyPr rot=\"5\"/>", "algn=\"l\"", "u=\"sng\"", "<a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"E\"/>", "i=\"1\" b=\"0\"", "<c:mine/>", "<a:bodyPr rot=\"9\"/>", "<c:showLeaderLines val=\"1\"/>", "<c:legendEntry>", "<c:crossAx val=\"2\"/></c:catAx>"] {
@@ -347,6 +348,7 @@ fn letters_keep_what_they_had() {
     // And back to saying nothing.
     g.title_font = Font::default();
     g.x.font = Font::default();
+    g.x.turn = None;
     let r = edit::update(r.as_bytes(), &g, &theme).unwrap();
     assert_eq!(of(&r), g);
 }

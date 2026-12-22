@@ -575,7 +575,7 @@ pub(super) fn axis(a: &Axis, f: Frame, values: bool, ids: (String, String), seco
         o,
         "<c:majorTickMark val=\"none\"/><c:minorTickMark val=\"none\"/><c:tickLblPos val=\"{}\"/>{}<c:crossAx val=\"{other}\"/><c:crosses val=\"{}\"/>",
         ticks(a.ticks),
-        a.font.text_format(),
+        a.font.turned_format(a.turn),
         if a.at_end { "max" } else { "autoZero" }
     );
     if tag == "valAx" {

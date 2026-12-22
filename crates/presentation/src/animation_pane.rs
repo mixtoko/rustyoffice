@@ -4,7 +4,7 @@
 //! (also the ones not understood here); only the click and group nodes around them, and the
 //! trigger sequences, are rebuilt from the start of each effect (on click, with the previous one,
 //! after the previous one).
-use crate::animation::{click_xml, duration, effect_of, children_of, children_of_mut, primary, delay, targets_of, trigger_of, Effect, Start, Texts, every_shape, own_id};
+use crate::animation::{click_xml, duration, effect_of, children_of, children_of_mut, primary, delay, targets_of, trigger_of, Call, Effect, Start, Texts, every_shape, own_id};
 use crate::anim::options::{self, Options};
 use ooxml::tree::{insert, Tree, Elem, Child};
 use std::collections::{BTreeMap, BTreeSet};
@@ -284,6 +284,9 @@ pub fn set_effect(a: &mut Tree, k: usize, effect: Effect, output: bool) -> R<()>
     let p = a.root.prefix().to_string();
     edit(a, |v, tree, n| {
         let old = &v.get(k).ok_or("no hay ese efecto")?.ef;
+        if matches!(old.child("cTn").and_then(effect_of), Some((Effect::Media(_), _))) {
+            return Err(CANNOT.into());
+        }
         let key = block_key(old, &v[k].trig);
         let paragraphs = targets_of(old).into_iter().next().is_some_and(|t| t.1.is_some());
         let todos: Vec<usize> = if paragraphs { (0..v.len()).filter(|j| block_key(&v[*j].ef, &v[*j].trig) == key).collect() } else { vec![k] };
@@ -442,6 +445,48 @@ fn block(v: &[Item], k: usize) -> R<Vec<usize>> {
     Ok(if paragraphs { (0..v.len()).filter(|j| block_key(&v[*j].ef, &v[*j].trig) == key).collect() } else { vec![k] })
 }
 
+/// The first effect of the slide's clicks that plays the clip `spid`: its position, start and
+/// whether it is the one the slide comes in with.
+pub(crate) fn plays(root: &Elem, spid: &str) -> Option<(usize, Start)> {
+    let v = primary(root).and_then(children_of).and_then(flat)?;
+    let k = v.iter().position(|(e, _)| e.child("cTn").and_then(effect_of).is_some_and(|x| x.0 == Effect::Media(Call::Play)) && targets_of(e).iter().any(|t| t.0 == spid))?;
+    Some((k, v[k].1))
+}
+/// Plays the clip `spid`, of that length, in the slide's clicks: as the first thing (`first`) or
+/// after what there is. The effect that already did goes (`None`: only that).
+pub(crate) fn set_plays(a: &mut Tree, spid: &str, start: Option<(Start, bool)>, length: u32) -> R<()> {
+    if !editable(&a.root) {
+        return Err(CANNOT.into());
+    }
+    let was = plays(&a.root, spid);
+    if was.is_none() && start.is_none() {
+        return Ok(());
+    }
+    let p = a.root.prefix().to_string();
+    let s = ooxml::tree::escape(spid);
+    edit(a, |v, tree, n| {
+        // Where it was, unless it has to be the first or no longer is.
+        let old = was.map(|(k, _)| (k, v.remove(k)));
+        let Some((start, first)) = start else { return Ok(()) };
+        let main = v.iter().position(|x| x.trig.is_some()).unwrap_or(v.len());
+        let at = match &old {
+            _ if first => 0,
+            Some((k, _)) if *k > 0 => (*k).min(main),
+            _ => main,
+        };
+        let ef = match old {
+            Some((_, x)) => x.ef,
+            None => {
+                let (a, b) = (*n, *n + 1);
+                *n += 2;
+                tree.from_text(&format!("<{p}:par><{p}:cTn id=\"{a}\" presetID=\"1\" presetClass=\"mediacall\" presetSubtype=\"0\" fill=\"hold\" nodeType=\"afterEffect\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst><{p}:cmd type=\"call\" cmd=\"playFrom(0.0)\"><{p}:cBhvr><{p}:cTn id=\"{b}\" dur=\"{}\" fill=\"hold\"/><{p}:tgtEl><{p}:spTgt spid=\"{s}\"/></{p}:tgtEl></{p}:cBhvr></{p}:cmd></{p}:childTnLst></{p}:cTn></{p}:par>", length.max(1)))
+            }
+        };
+        v.insert(at, Item { ef, start, trig: None });
+        Ok(())
+    })
+}
+
 /// Repeats, rewinding, smooth ends and text by words or letters of effect `k`.
 pub fn set_options(a: &mut Tree, k: usize, o: &Options) -> R<()> {
     edit(a, |v, tree, _| {
@@ -588,7 +633,7 @@ fn edit(a: &mut Tree, f: impl FnOnce(&mut Vec<Item>, &mut Tree, &mut u32) -> R<(
         return Err(CANNOT.into());
     }
     let seqs: Vec<(Option<String>, u32, u32, Vec<Start>)> = sequences(&a.root).into_iter().map(|(t, s, l)| (t, s.id, l.id, flat(l).map(|v| v.into_iter().map(|x| x.1).collect()).unwrap_or_default())).collect();
-    if seqs.is_empty() {
+    if seqs.is_empty() && a.root.child_mut("timing").and_then(crate::animation::root_list).is_none() {
         return Err("esta diapositiva no tiene animaciones".into());
     }
     let main_seq = seqs.iter().find(|s| s.0.is_none()).map(|s| s.1);

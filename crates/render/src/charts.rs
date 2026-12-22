@@ -88,6 +88,23 @@ impl D<'_> {
         let y = y + shape.width * ink.t / 2.;
         self.o.push(Command::Text { x, y, size: ink.t, color: ink.color, shape, rotation: 90. });
     }
+    /// A text under a mark of the axis (or over it, if the axis is on `top`), turned that many
+    /// degrees to the left. `edge` is the side of the plot area.
+    fn beside(&mut self, s: &str, x: f32, edge: f32, ink: &Ink, turn: f32, top: bool) {
+        let t = ink.t;
+        if turn == 0. {
+            return self.text(s, x, if top { edge - t * 0.5 } else { edge + t * 1.2 }, ink, 0.5);
+        }
+        let shape = self.f.shape_text(&ink.face, s);
+        let (sn, cs) = turn.to_radians().sin_cos();
+        // The nearest end, at half the height of the letters.
+        let (mut x, mut y) = (x + sn * t * 0.35, if top { edge - t * 0.5 } else { edge + t * 0.5 } + cs * t * 0.35);
+        if (turn > 0.) != top {
+            x -= shape.width * t * cs;
+            y += shape.width * t * sn;
+        }
+        self.o.push(Command::Text { x, y, size: t, color: ink.color, shape, rotation: turn });
+    }
     fn line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, g: f32, color: Color) {
         self.o.push(Command::Line { x0, y0, x1, y1, thickness: g, color, dash: Dash::Solid });
     }
@@ -600,7 +617,7 @@ mod tests {
             errors: [ErrorSize::Fixed(1.), ErrorSize::Percent(5.), ErrorSize::Deviation(1.), ErrorSize::StandardError, ErrorSize::Custom(vec![Some(1.)], vec![])].map(|size| ErrorBars { horizontal: kind.is_xy(), plus: true, minus: true, cap: true, size, color: None }).to_vec(),
             ..Default::default()
         };
-        let axis = |log| Axis { title: Some("x".into()), reversed: true, log, grid: true, minor_grid: true, ..Default::default() };
+        let axis = |log| Axis { title: Some("x".into()), reversed: true, log, grid: true, minor_grid: true, turn: log.map(|_| -90.).or(Some(33.)), font: Font { size: Some(4000.), ..Default::default() }, ..Default::default() };
         let q = Group { kind, series: vec![s.clone(), s], angle: 77., counterclockwise: true, markers: true, vary: true, candles: true, ..Default::default() };
         Chart { groups: vec![q.clone(), Group { secondary: true, ..q }], legend: Some(Pos::Bottom), x: axis(None), y: axis(None), y2: axis(Some(10.)), ..Default::default() }
     }
@@ -618,6 +635,7 @@ mod tests {
                             for c in draw(g, 0., 0., w, h, &mut f) {
                                 let ok = match &c {
                                     Command::Rect { x, y, w, h, .. } => [x, y, w, h].iter().all(|v| v.is_finite()),
+                                    Command::Text { x, y, size, .. } => [x, y, size].iter().all(|v| v.is_finite()),
                                     Command::Line { x0, y0, x1, y1, .. } => [x0, y0, x1, y1].iter().all(|v| v.is_finite()),
                                     Command::Polygon { points, .. } => points.iter().all(|p| p.0.is_finite() && p.1.is_finite()),
                                     Command::Figure(g) => g.contours.iter().flat_map(|c| &c.0).all(|p| p.0.is_finite() && p.1.is_finite()),
@@ -647,6 +665,30 @@ mod tests {
         }
         assert_eq!(f.charts.v.len(), MAX_KEPT);
         assert_eq!(f.charts.cmds, f.charts.v.iter().map(|e| e.cmds.len()).sum::<usize>());
+    }
+    #[test]
+    fn letters_and_turns_are_seen() {
+        let mut f = Fonts::default();
+        let s = Series { name: "S".into(), values: vec![Some(1.), Some(2.)], categories: vec!["A name".into(), "Another".into()], ..Default::default() };
+        let mut g = Chart { title: Some("T".into()), groups: vec![Group { series: vec![s], ..Default::default() }], ..Default::default() };
+        let texts = |g: &Chart, unit: f32, f: &mut Fonts| -> Vec<(f32, Color, f32)> { draw_at(g, [0., 0., 400. * unit, 300. * unit], unit, f).iter().filter_map(|c| if let Command::Text { size, color, rotation, .. } = c { Some((*size, *color, *rotation)) } else { None }).collect() };
+        assert_eq!(texts(&g, 1., &mut f)[0], (18., GRAY, 0.));
+        // What the chart says is for all, and each one may say more. Points are points.
+        g.font = Font { size: Some(12.), color: Some(5), ..Default::default() };
+        g.x.font.color = Some(6);
+        g.x.turn = Some(30.);
+        for unit in [1., 2.] {
+            let v = texts(&g, unit, &mut f);
+            assert!((v[0].0 - 14.4 * unit).abs() < 0.01 && v[0].1 == 5);
+            assert_eq!(v.iter().filter(|t| **t == (12. * unit, 6, 30.)).count(), 2, "{v:?}");
+        }
+        // Names that do not fit lean on their own, unless the file says they do not.
+        g.x = Axis::default();
+        g.groups[0].series[0].categories = vec!["A name far longer than its place".into(); 2];
+        g.groups[0].series[0].values = vec![Some(1.); 6];
+        assert!(texts(&g, 1., &mut f).iter().any(|t| t.2 == 45.));
+        g.x.turn = Some(0.);
+        assert!(texts(&g, 1., &mut f).iter().all(|t| t.2 == 0.));
     }
     #[test]
     fn options_are_seen() {

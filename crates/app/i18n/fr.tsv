@@ -3953,9 +3953,29 @@ El formulario de «{}» se está guardando	Le formulaire de « {} » est en cour
 Si se cierra ahora, se pierde lo que has rellenado.	Si vous fermez maintenant, ce que vous avez rempli sera perdu.
 Se cerrará cuando acabe de guardarse el formulario	Se fermera quand le formulaire sera enregistré
 El formulario no se ha guardado	Le formulaire n’a pas été enregistré
+Empieza	Démarre
+Al acabar la presentación	À la fin du diaporama
+Al pasar de diapositiva	Au changement de diapositive
+Al pulsar sobre él	En cliquant dessus
+Elige antes un audio o un vídeo	Choisissez d'abord un son ou une vidéo
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Les vidéos s'ouvrent dans le lecteur du système, qui décide quand s'arrêter et s'il répète.
+Ocultarlo durante la presentación	Le masquer pendant le diaporama
+Repetir hasta que se pare	Répéter jusqu'à l'arrêt
+Reproducción del audio	Lecture du son
+Reproducción del vídeo	Lecture de la vidéo
+Reproducción del audio o vídeo…	Lecture du son ou de la vidéo…
+Se para	S'arrête
+Se verá mientras solo empiece al pulsar sobre él.	Il reste visible tant qu'il ne démarre qu'en cliquant dessus.
+Solo, al llegar a la diapositiva	Tout seul, à l'arrivée de la diapositive
+Tras varias diapositivas	Après plusieurs diapositives
+escribe cuántas diapositivas, con esta	saisissez le nombre de diapositives, celle-ci comprise
+Parar	Arrêter
+Reproducir	Lire
+Reproducir o parar	Lire ou arrêter
 Eje vertical	Axe vertical
 Etiquetas de datos	Étiquettes de données
 Todo el gráfico	Tout le graphique
 Título del eje horizontal	Titre de l’axe horizontal
 Título del eje secundario	Titre de l’axe secondaire
 Título del eje vertical	Titre de l’axe vertical
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La présentation lance trop de vidéos ou de sons d'elle-même : cliquez sur ceux qui manquent
