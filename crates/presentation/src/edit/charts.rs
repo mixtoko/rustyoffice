@@ -38,6 +38,14 @@ impl Editor {
     }
     /// Writes a chart in new parts and returns that of the chart.
     fn put_chart(&mut self, old: Option<&str>, g: &Chart, book: Option<Vec<u8>>, theme: &Theme) -> R<String> {
+        self.place_chart(old, |q, free| parts::put(q, "ppt", old, g, book, theme, free))
+    }
+    /// One that came from somewhere else, as `carry::received` gives it.
+    pub(super) fn put_carried(&mut self, xml: Vec<u8>, book: Vec<u8>) -> R<String> {
+        self.place_chart(None, |q, free| parts::put_xml(q, "ppt", None, xml, Some(book), free))
+    }
+    #[allow(clippy::type_complexity)]
+    fn place_chart(&mut self, old: Option<&str>, put: impl FnOnce(&mut Package, &mut dyn FnMut(&Package, &str, &str, &str) -> String) -> Result<parts::Placed, ooxml::Error>) -> R<String> {
         self.q.refresh();
         let used = &mut self.used;
         let mut free = |_: &Package, dir: &str, base: &str, ext: &str| {
@@ -45,7 +53,7 @@ impl Editor {
             used.insert(key(&n));
             n
         };
-        let new = parts::put(&mut self.q, "ppt", old, g, book, theme, &mut free).map_err(err)?;
+        let new = put(&mut self.q, &mut free).map_err(err)?;
         self.added.extend(new.types);
         self.charts.push(new.part.clone());
         self.charts.extend(old.map(String::from));

@@ -1402,6 +1402,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "interop"
+version = "0.4.4"
+dependencies = [
+ "app",
+ "document",
+ "equations",
+ "odf",
+ "ooxml",
+ "presentation",
+ "render",
+ "spreadsheet",
+ "testdir",
+]
+
+[[package]]
 name = "jni"
 version = "0.22.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

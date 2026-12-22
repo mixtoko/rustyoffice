@@ -45,7 +45,7 @@ fn values_formulas_and_format() {
     assert_eq!(f(5, 3), "Datos!A1*2+Datos!B2");
     assert_eq!(v(5, 3), "42,21");
     assert_eq!(f(6, 0), "VLOOKUP(\"Pera & uva <dulce>\",A2:B4,2,FALSE)");
-    assert_eq!(f(6, 1), "_xlfn.IFERROR(1/0,\"error\")");
+    assert_eq!(f(6, 1), "IFERROR(1/0,\"error\")");
     assert_eq!(f(6, 2), "Impuesto*B2");
     assert_eq!(f(6, 4), "AVERAGE(B:B)");
     assert_eq!(f(6, 5), "SUMPRODUCT({1,2;3,4},{1,1;1,1})");

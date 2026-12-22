@@ -50,20 +50,7 @@ fn rich() -> Vec<u8> {
 
 /// Every XML part parses and no element repeats an attribute.
 pub fn well_formed(b: &[u8]) {
-    let mut q = ooxml::Package::from_bytes(b.to_vec()).unwrap();
-    let names: Vec<String> = q.names().map(String::from).collect();
-    for n in names.iter().filter(|n| n.ends_with(".xml") || n.ends_with(".rels")) {
-        let x = q.part(n).unwrap();
-        let e = dom::read(&x).unwrap_or_else(|e| panic!("{n}: {e}"));
-        fn inspect(e: &dom::E, n: &str) {
-            let mut seen = std::collections::HashSet::new();
-            for (k, _) in &e.a {
-                assert!(seen.insert(k), "{n}: <{}> repite {k}", e.n);
-            }
-            e.elems().for_each(|x| inspect(x, n));
-        }
-        inspect(&e, n);
-    }
+    testdir::package::check("the document", b);
 }
 
 fn doc_texts(d: &Document) -> Vec<String> {

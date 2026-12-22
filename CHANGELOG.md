@@ -24,12 +24,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
 
 ### In every app
+- Everything the programs can put in a document, saved in each of their formats, is now checked as strictly as other programs read it, and opened with LibreOffice.
+- `--convert` says what the new format could not keep.
 - A menu bar with File, Edit, View, Insert, Format, Tools and Help, and the menus of each app, in the order of LibreOffice and with their shortcuts. It takes the place of the buttons that opened menus; Save, Slide Show, Open and the theme stay at its right while there is room, and nothing is lost in a narrow window. On macOS the bar at the top of the screen has the same menus.
 - Posters: Print > Poster puts a page of a text, slide or drawing on several sheets of paper, at its size or 2 to 8 sheets across, with an overlap to glue them and crop marks.
 - New documents can start with a template: choose it in File > New from Template.
 - Tools > Language > Added Words lists the words added to the dictionary and takes them out.
 - With many documents open the tabs keep a width that lets their names be read: they scroll with the wheel, a button lists them all, and the whole name shows under the mouse.
 - Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without losing quality or growing. The pictures of other people's documents are still drawn as Word and LibreOffice do.
+- Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without compressing it again (except progressive JPEG and a few odd sizes). The pictures of other people's documents are still drawn as Word and LibreOffice do.
+- A copied chart pastes as a chart, with its data, in RustyWriter, RustyCalc, RustyImpress and RustyDraw; other programs get a picture as before. In its own workbook it goes on reading the same cells; in another one its data goes to a new sheet.
 - A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
 - In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
 - Buttons that only show a sign (close a tab, zoom, new sheet, tab stops of the ruler, name box) say what they do under the mouse.
@@ -43,6 +47,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- IFERROR, SUMIFS, COUNTIFS and others of an XLS are saved with the name that other programs know.
+- Grouped rows and columns are kept in ODS, folded or not, both on opening and on saving.
 - The last items of a long list can be reached when choosing the ones a pivot table shows.
 - A CSV is worked on like any other sheet: rows and columns inserted, removed, moved or sorted keep the letters each field had
   in the file, dates and amounts are written as they are shown, and lines stay as wide as each other. What a CSV cannot
@@ -74,6 +80,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
+- An EPUB with text in another font opens in other programs.
+- A DOCX that a version before 0.4.4 left so that other programs do not open it is said on opening it: saving it repairs it.
+- A paragraph that takes off the list of its style has no number, nor its indent, when it is saved as ODT or RTF.
+- Small capitals of an ODT are seen in LibreOffice.
+- The numbers that paragraphs take from their styles (clauses of a contract, numbered headings) are seen in LibreOffice when a DOCX is saved as ODT.
 - Pictures, tables and charts put in a table cell fit in it, and the page numbers of an index end where the text of its section does.
 - F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
 - The header and footer dialogs have three zones of several lines, with fields, keep the letters there were and can reach

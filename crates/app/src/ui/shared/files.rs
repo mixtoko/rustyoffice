@@ -20,6 +20,8 @@ pub(in crate::ui) enum Op {
 pub(in crate::ui) struct State {
     /// What is being written is a copy, and the tab stays with its own file.
     pub copying: bool,
+    /// What the last file written could not take.
+    pub lost: Vec<String>,
     /// Tab in view when saving all of them began.
     back: Option<u64>,
 }

@@ -430,7 +430,8 @@ fn cut_again(c: &Channel, t: Turn, q: &[u16; 64], (w, h): (usize, usize), across
                 })
             });
             let f = both_ways(&m, &s);
-            o.push(std::array::from_fn(|k| (f[k / 8][k % 8] * inverse[k]).round().clamp(-1023., 1023.) as i16));
+            // The mean of a black block goes one further than the rest may.
+            o.push(std::array::from_fn(|k| (f[k / 8][k % 8] * inverse[k]).round().clamp(if k == 0 { -1024. } else { -1023. }, 1023.) as i16));
         }
     }
     o

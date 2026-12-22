@@ -232,6 +232,8 @@ pub fn package(p: &Path) -> Result<(Package, Vec<String>), String> {
     // One with a password is not left around.
     if odf(p).is_some() && !crate::encrypted::is_known(p) {
         crate::kept::read(p, before, &warnings, &b, start.elapsed());
+    } else if translated(p) {
+        crate::kept::said(p, before, &warnings);
     }
     Package::from_shared(b).map(|q| (noted(q, p), warnings)).map_err(|e| e.to_string())
 }
@@ -249,7 +251,7 @@ fn noted(mut q: Package, p: &Path) -> Package {
 }
 
 /// Whether what the tab holds is a translation and not the file itself.
-fn translated(p: &Path) -> bool {
+pub fn translated(p: &Path) -> bool {
     extension(p) == "xlsb" || empty(p).is_some() || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some() || pdf(p)
 }
 
@@ -304,17 +306,19 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
                 warnings.push("OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no".into());
             }
             // Whatever was not translated on opening does not reach the new file either.
-            if odf(own).is_some() {
-                if let Some(mut before) = crate::kept::warnings(own).or_else(|| read(own).ok().map(|x| x.1)) {
-                    before.retain(|a| !warnings.contains(a));
-                    warnings.splice(0..0, before);
-                }
+            let known = crate::kept::warnings(own).or_else(|| odf(own).and_then(|_| read(own).ok()).map(|x| x.1));
+            if let Some(mut before) = known {
+                before.retain(|a| !warnings.contains(a));
+                warnings.splice(0..0, before);
             }
             Ok((odf::vector::with_png(c.bytes), warnings))
         }
         // What was translated on opening is stored uncompressed, to open fast; on disk, compressed.
         None if translated(own) => {
-            let warnings = if own_page_sizes(&ooxml) { vec!["en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás".into()] } else { vec![] };
+            let mut warnings = crate::kept::warnings(own).unwrap_or_default();
+            if own_page_sizes(&ooxml) {
+                warnings.push("en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás".into());
+            }
             Ok((recompress(&ooxml)?, warnings))
         }
         None => Ok((ooxml, vec![])),
