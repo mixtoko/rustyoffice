@@ -2818,6 +2818,15 @@ Cambiar el nombre	Renommer
 Cambiar el nombre…	Renommer…
 Conservar su diseño	Conserver leur mise en forme
 Diapositiva resumen	Diapositive de résumé
+Expandir la diapositiva	Développer la diapositive
+Patrón de notas…	Masque des notes…
+Patrón de notas	Masque des notes
+Como está	Inchangée
+Pequeña	Petite
+Mediana	Moyenne
+Grande	Grande
+A todo el ancho	Pleine largeur
+escribe un tamaño entre 4 y 96	saisissez une taille entre 4 et 96
 Duplicar este diseño	Dupliquer cette disposition
 Duplicar este patrón	Dupliquer ce masque
 Elige alguna diapositiva	Choisissez au moins une diapositive
@@ -3629,6 +3638,11 @@ De derecha a izquierda	De droite à gauche
 Hoja de derecha a izquierda	Feuille de droite à gauche
 Hoja de izquierda a derecha	Feuille de gauche à droite
 Dirección del texto	Orientation du texte
+Diapositivas ocultas	Diapositives masquées
+Título de la diapositiva	Titre de la diapositive
+Pausa: la presentación vuelve a empezar enseguida	Pause : le diaporama recommence dans un instant
+Pausa entre repeticiones (s)	Pause entre les répétitions (s)
+escribe una pausa entre 0 y {} segundos	saisissez une pause entre 0 et {} secondes
 Entrar en el grupo	Entrer dans le groupe
 Salir del grupo	Quitter le groupe
 Delante de un objeto…	Devant un objet…
@@ -3658,3 +3672,45 @@ Todos los autores	Tous les auteurs
 Todos los tipos	Tous les types
 {} (fila): {}	{} (ligne) : {}
 {} de {} cambios	{} modifications sur {}
+# Accessibility check
+1 aviso	1 avertissement
+Accesibilidad	Accessibilité
+Arreglar	Corriger
+Comprobar de nuevo	Vérifier à nouveau
+Comprobar la accesibilidad	Vérifier l’accessibilité
+Del nivel {} al {}: {}	Du niveau {} au {} : {}
+El documento ha cambiado desde entonces	Le document a changé depuis
+Enlaces que solo muestran la dirección	Liens qui n’affichent que l’adresse
+Ese objeto ya no está	Cet objet n’est plus là
+Exportar igualmente	Exporter quand même
+Falta el idioma del documento	La langue du document manque
+Falta el título del documento	Le titre du document manque
+Hay 1 aviso de accesibilidad	Il y a 1 avertissement d’accessibilité
+Hay {} avisos de accesibilidad	Il y a {} avertissements d’accessibilité
+Idioma del documento	Langue du document
+Imagen u objeto {}	Image ou objet {}
+Imágenes y objetos sin texto alternativo	Images et objets sans texte de remplacement
+Más de {} avisos	Plus de {} avertissements
+No se ha encontrado ningún problema	Aucun problème trouvé
+Poco contraste	Contraste faible
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Les personnes qui lisent le PDF avec un lecteur d’écran peuvent avoir des difficultés.
+Saltos en los niveles de título	Niveaux de titre sautés
+Tablas con celdas combinadas	Tableaux avec cellules fusionnées
+Tablas sin fila de encabezado	Tableaux sans ligne d’en-tête
+Texto del enlace	Texte du lien
+Ver los avisos	Voir les avertissements
+escribe el texto del enlace	saisissez le texte du lien
+{} avisos	{} avertissements
+# Styles of another document
+Cargar	Charger
+Cargar de un archivo…	Charger depuis un fichier…
+Cargar estilos de un archivo	Charger les styles d’un fichier
+Elige algún estilo	Choisissez au moins un style
+Estilos cargados: {}	Styles chargés : {}
+Los que usa	Ceux qu’il utilise
+Sustituir los que ya están	Remplacer ceux déjà présents
+ya está aquí	déjà présent
+Hojas elegidas	Feuilles sélectionnées
+Elegir todas las hojas	Sélectionner toutes les feuilles
+Dejar de elegir varias hojas	Désélectionner les feuilles
+{} hojas a la vez  ×	{} feuilles à la fois  ×

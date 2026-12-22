@@ -356,7 +356,7 @@ impl App {
     }
     /// Double click on a border: just the size the content needs.
     fn autofit(&mut self, rows: bool, i: u32) {
-        let Some((sheet, r, _)) = self.active() else { return };
+        let Some((_, r, _)) = self.active() else { return };
         if rows {
             // With several rows selected, all of them.
             let spans = ::spreadsheet::areas::spans(&self.ranges(), true);
@@ -367,7 +367,7 @@ impl App {
         // With several columns selected, all of them.
         let spans = ::spreadsheet::areas::spans(&self.ranges(), false);
         let v = if r.f1 - r.f0 == MAX_ROWS - 1 && spans.iter().any(|x| (x.0..=x.1).contains(&i)) { spans } else { vec![(i, i)] };
-        self.optimal_widths(sheet, &v);
+        self.optimal_widths(&v);
     }
     fn fill_down(&mut self, r: Range) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
@@ -887,12 +887,15 @@ impl App {
         if self.searching.is_none() && matches!(self.view(), Some(View::Word(_))) {
             return self.word_replace(&a, all);
         }
-        if de.is_empty() || self.searching.is_some() {
+        let look = self.shared.new_format.clone();
+        if self.searching.is_some() || de.is_empty() && (self.shared.format.empty() || a.is_empty() && look.empty()) {
             return;
         }
         if matches!(self.view(), Some(View::Slides(_))) {
-            return self.slides_replace(&a, all);
+            return self.slides_replace(&a, &look, all);
         }
+        // With a look and no text, only the look changes.
+        let only_look = a.is_empty() && !look.empty();
         let Some(master) = self.master() else { return };
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
@@ -901,17 +904,22 @@ impl App {
         let total = positions.len();
         let new_items: Vec<_> = positions
             .into_iter()
-            .filter(|(f, c)| !super::arrays::filled(&h, *f, *c))
+            .filter(|(f, c)| only_look || !super::arrays::filled(&h, *f, *c))
             .filter_map(|(f, c)| {
+                if only_look {
+                    return Some((f, c, None));
+                }
                 let t = v.workbook.edit_text(&h, f, c);
-                let n = master.replace(&t, &a).0;
+                // With nothing written to look for, all of the cell.
+                let (n, k) = if master.no_text() { (a.clone(), 1) } else { master.replace(&t, &a) };
                 // In a text with several formats, only its pieces change.
-                let pieces = h.cell(f, c).and_then(|x| v.workbook.rich_runs(x)).map(|_| (master.replacements(&t, &a), t.clone()));
-                (n != t).then_some((f, c, n, pieces))
+                let pieces = h.cell(f, c).filter(|_| !master.no_text()).and_then(|x| v.workbook.rich_runs(x)).map(|_| (master.replacements(&t, &a), t.clone()));
+                (n != t || k > 0 && !look.empty()).then(|| (f, c, (n != t).then_some((n, pieces))))
             })
             .collect();
         let n = new_items.len();
-        if n > 0 && self.edit(|e, v| super::rich_text::replaced(e, v, sheet, new_items)).is_none() {
+        let place = v.matches.get(v.which).copied();
+        if n > 0 && self.edit(|e, v| super::rich_text::replaced(e, v, sheet, new_items, &look)).is_none() {
             return;
         }
         if n < total {
@@ -920,8 +928,9 @@ impl App {
             self.notify(if n == 1 { "1 celda cambiada".into() } else { trf!("{} celdas cambiadas", n) });
         }
         if !all {
-            // The replaced one leaves the list: the next takes its place.
-            self.next(if n > 0 { 0 } else { 1 });
+            // The replaced one leaves the list and the next takes its place, unless it is still a result.
+            let stays = self.sheet_view().is_some_and(|v| v.matches.get(v.which).copied() == place);
+            self.next(stays as i32);
         }
     }
     pub(super) fn confirm_name(&mut self) {

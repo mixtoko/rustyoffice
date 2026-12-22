@@ -24,6 +24,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   lists and tables, cursor and arrows in visual order in RustyWriter; right-to-left sheets in RustyCalc and paragraphs in RustyImpress and RustyDraw; kept in DOCX, ODF, XLSX and PPTX, and searchable in PDF.
 - RustyCalc: insert sheets from another file, duplicated sheets keep their charts, images and notes, show or hide grid lines, headers and zeros,
   value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
+- RustyCalc: several sheets selected at once (Ctrl or Shift on their tabs): edits, formats, rows and columns go to all of them in one undo step, and they print
+  and export on their own.
 - RustyCalc: format part of the text of a cell (font, size, color, bold, italic, underline, strikethrough, superscript, subscript) while editing it,
   in the cell or in the input line; kept in XLSX, ODS and HTML copy and paste, and by find and replace.
 
@@ -34,9 +36,17 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   typing, styles updated from the selection, pictures replaced, saved and flipped, and the order of floating objects.
 - List of tracked changes (Review menu): author, date, kind and text of each one, filtered by author or kind, to go to
   it and accept or reject one, several or all of those shown.
+- Accessibility check (Review menu, and before exporting a tagged PDF): alternative texts, table headers, merged cells,
+  heading levels, contrast, links that only show the address, language and title; go to each one and fix it from there.
+- Styles from another document (DOCX, ODT and the rest it opens): choose which ones, and whether they replace those already here;
+  the styles and lists they need come with them.
 ### RustyImpress
 - Draw on the slides during the show with a pen or a highlighter, and keep the strokes as shapes; links to files, opened after asking.
 - Slide properties (name, size with the content made to fit, first number, master objects), go to a slide by number or name, move slides to the start or the end, and a field with the number of slides.
+- Find and replace changes formats too, as in RustyWriter (also in RustyCalc); hidden slides can go into the PDF and the print job.
+- Fields for the slide title, the file and its author, in texts and footers; a pause between the rounds of a show that loops.
+- Speaker notes with bold, italics, colour and lists, in the console and on paper too, and a basic notes master; a slide expanded into one for each topic.
+- The look of the end of a paragraph no longer reaches its other letters when a presentation is saved as ODP.
 
 ### RustyDraw
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as
@@ -58,6 +68,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Long sheets take a fraction of the memory to export or print (600,000 rows: 128 MB instead of 590): pages are drawn while the file is written.
 - Large documents answer sooner: running totals, `COUNTIFS`, `SUMIFS` and `COUNTIF` with `<` or `>` over whole columns, conditional formats that
   count, typing at the end of a long text document, and the first change and every save of an ODF file.
+- Neither a key nor the first click waits for a whole text document: Enter, Backspace and undo lay out the pages in view and the rest follows in another thread. Documents that
+  say "page X of Y" were laid out whole, twice, with every key.
+- RustyCalc compares two texts without copying them: sorting, lookups and criteria over columns of text take less time.
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
 
 ### Fixed

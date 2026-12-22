@@ -24,6 +24,8 @@ mod sections_ui;
 mod frame_ui;
 mod groups_ui;
 pub(super) mod changes_ui;
+pub(super) mod check_ui;
+pub(super) mod load_styles;
 #[cfg(test)]
 mod changes_tests;
 pub(super) mod tools;
@@ -159,6 +161,8 @@ pub(super) enum Am {
     Tool(tools::Tool),
     /// The list of tracked changes.
     Changes(changes_ui::ChangeOp),
+    /// The accessibility check.
+    Check(check_ui::CheckOp),
     /// The selected paragraphs right to left (`true`) or left to right.
     Direction(bool),
     // Dialog.
@@ -178,6 +182,7 @@ pub(super) struct WriterLayout {
     styles: Option<styles::Panel>,
     nav: Option<navigator::Nav>,
     changes: Option<changes_ui::Panel>,
+    check: Option<check_ui::Panel>,
     dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
     drag_obj: Option<objects::ObjectDrag>,
@@ -197,14 +202,14 @@ impl WriterLayout {
     }
     /// One of the panels on the right is open; there is only room for one.
     fn right_panel(&self) -> bool {
-        self.styles.is_some() || self.changes.is_some()
+        self.styles.is_some() || self.changes.is_some() || self.check.is_some()
     }
     fn close_right_panel(&mut self) {
-        (self.styles, self.changes) = (None, None);
+        (self.styles, self.changes, self.check) = (None, None, None);
     }
     /// First row shown of the panel on the right.
     fn right_from(&mut self) -> Option<&mut usize> {
-        self.styles.as_mut().map(|p| &mut p.from).or(self.changes.as_mut().map(|p| &mut p.from))
+        self.styles.as_mut().map(|p| &mut p.from).or(self.changes.as_mut().map(|p| &mut p.from)).or(self.check.as_mut().map(|p| &mut p.from))
     }
     fn toggle_marks(&mut self) {
         let on = !self.marks();
@@ -264,6 +269,8 @@ impl App {
             let c = self.panel_box(true, ah);
             if self.writer_layout.changes.is_some() {
                 self.paint_changes(o, c, t);
+            } else if self.writer_layout.check.is_some() {
+                self.paint_accessibility(o, c, t);
             } else {
                 self.paint_styles(o, c, t);
             }
@@ -317,6 +324,7 @@ impl App {
             Am::HyphenOptions => self.hyphen_options_dialog(),
             Am::Tool(t) => return self.tool_cmd(t),
             Am::Changes(c) => self.changes_cmd(c),
+            Am::Check(c) => return self.check_cmd(c),
             Am::FramePosition => self.frame_position_dialog(),
             Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),
@@ -391,10 +399,31 @@ impl App {
     /// The whole layout made in another thread is ready.
     pub(super) fn layout_ready(&mut self, id: u64) {
         if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) {
-            if let View::Word(v) = &mut p.view {
-                v.receive_background();
+            let View::Word(v) = &mut p.view else { return };
+            if v.receive_background() && self.query.is_some() && self.tabs.get(self.current).is_some_and(|p| p.id == id) {
+                self.find_again_here();
             }
         }
+    }
+    /// Before any input. In a long document, what is typed only lays out what can be seen and the
+    /// rest comes from another thread; whatever is not `typing` may need all the pages.
+    pub(super) fn layout_before(&mut self, typing: bool) {
+        let em = &self.sender;
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
+        let View::Word(v) = &mut p.view else { return };
+        let id = p.id;
+        v.wake_with(|| {
+            let em = em.clone();
+            move || em(Event::WriterLayout(id))
+        });
+        if !typing && v.finish_layout() && self.query.is_some() {
+            self.find_again_here();
+        }
+    }
+    /// The keys used while typing, that never wait for the whole document.
+    pub(super) fn is_typing(&self, k: Key, m: Mods) -> bool {
+        let plain = matches!(k, Key::Enter | Key::Backspace | Key::Delete | Key::Tab | Key::Left | Key::Right | Key::Up | Key::Down) || matches!(k, Key::Char(_)) && !m.ctrl;
+        self.focus.is_none() && !m.alt && (plain || m.ctrl && matches!(k, Key::Char('z' | 'y' | 's' | 'b' | 'i' | 'u')))
     }
     /// A change that may touch the whole document: the visible pages at once, the rest after.
     fn edit_in_background(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> bool {
@@ -402,11 +431,9 @@ impl App {
             self.notify(e);
             return false;
         }
-        let em = self.sender.clone();
         let Some(p) = self.tabs.get_mut(self.current) else { return false };
-        let id = p.id;
         let View::Word(v) = &mut p.view else { return false };
-        match v.edit_background(&mut self.fonts, op, move || em(Event::WriterLayout(id))) {
+        match v.edit_background(&mut self.fonts, op) {
             Ok(()) => {
                 v.refresh_styles();
                 p.note = None;

@@ -124,7 +124,7 @@ impl App {
             }
             CellsOp::Optimal(false) => {
                 let v = self.spans(false);
-                self.optimal_widths(sheet, &v);
+                self.optimal_widths(&v);
             }
             CellsOp::Shift { insert, axis } => {
                 let Some((_, r, _)) = self.only_range() else { return };
@@ -167,7 +167,7 @@ impl App {
         }
         self.edit_group(|e, l, i| e.fill_sides(l, i, &v, side));
     }
-    pub(super) fn optimal_widths(&mut self, sheet: usize, v: &[(u32, u32)]) {
+    pub(super) fn optimal_widths(&mut self, v: &[(u32, u32)]) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
         let mut f = std::mem::take(&mut self.fonts);
         // Those after the last one in use have nothing to measure.

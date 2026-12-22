@@ -344,6 +344,9 @@ en esta forma no se puede escribir	in diese Form kann nicht geschrieben werden
 no existe esa diapositiva	diese Folie existiert nicht
 la forma ya no está	die Form ist nicht mehr vorhanden
 la presentación no tiene diseños	die Präsentation hat keine Layouts
+esta diapositiva no tiene un texto que repartir	diese Folie hat keinen Text zum Aufteilen
+las notas están dañadas	die Notizen sind beschädigt
+el patrón de notas está dañado	der Notizenmaster ist beschädigt
 falta el patrón de notas	der Notizenmaster fehlt
 diapositiva dañada	beschädigte Folie
 el título ya no está	der Titel ist nicht mehr vorhanden
@@ -934,3 +937,10 @@ no hay nada que dividir: elige una línea o una forma con varios lados	nichts au
 elige dos líneas abiertas o más	wählen Sie mindestens zwei offene Linien
 elige otro objeto	wählen Sie ein anderes Objekt
 ese cambio ya no está	diese Änderung gibt es nicht mehr
+aquí no hay ningún enlace	hier ist kein Link
+escribe el texto del enlace	geben Sie den Linktext ein
+este aviso no se arregla solo	dieser Hinweis lässt sich nicht automatisch beheben
+ese idioma no vale	diese Sprache ist ungültig
+ese archivo no tiene estilos	diese Datei hat keine Formatvorlagen
+ese archivo usa una variante de formato que aquí no se lee	diese Datei verwendet eine Formatvariante, die hier nicht gelesen wird
+esos estilos ya están en el documento	diese Formatvorlagen sind bereits im Dokument

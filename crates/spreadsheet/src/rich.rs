@@ -468,6 +468,11 @@ pub enum Typed {
     Plain(String),
     Rich(Rich),
 }
+impl From<&str> for Typed {
+    fn from(t: &str) -> Typed {
+        Typed::Plain(t.into())
+    }
+}
 impl Typed {
     fn text(&self) -> &str {
         match self {

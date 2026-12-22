@@ -2818,6 +2818,15 @@ Cambiar el nombre	Mudar o nome
 Cambiar el nombre…	Mudar o nome…
 Conservar su diseño	Manter o seu design
 Diapositiva resumen	Diapositivo de resumo
+Expandir la diapositiva	Expandir diapositivo
+Patrón de notas…	Modelo de notas…
+Patrón de notas	Modelo de notas
+Como está	Como está
+Pequeña	Pequeno
+Mediana	Médio
+Grande	Grande
+A todo el ancho	A toda a largura
+escribe un tamaño entre 4 y 96	escreva um tamanho entre 4 e 96
 Duplicar este diseño	Duplicar este esquema
 Duplicar este patrón	Duplicar este modelo global
 Elige alguna diapositiva	Escolha algum diapositivo
@@ -3629,6 +3638,11 @@ De derecha a izquierda	Da direita para a esquerda
 Hoja de derecha a izquierda	Folha da direita para a esquerda
 Hoja de izquierda a derecha	Folha da esquerda para a direita
 Dirección del texto	Direção do texto
+Diapositivas ocultas	Diapositivos ocultos
+Título de la diapositiva	Título do diapositivo
+Pausa: la presentación vuelve a empezar enseguida	Pausa: a apresentação recomeça dentro de momentos
+Pausa entre repeticiones (s)	Pausa entre repetições (s)
+escribe una pausa entre 0 y {} segundos	escreva uma pausa entre 0 e {} segundos
 Entrar en el grupo	Entrar no grupo
 Salir del grupo	Sair do grupo
 Delante de un objeto…	À frente de um objeto…
@@ -3658,3 +3672,45 @@ Todos los autores	Todos os autores
 Todos los tipos	Todos os tipos
 {} (fila): {}	{} (linha): {}
 {} de {} cambios	{} de {} alterações
+# Accessibility check
+1 aviso	1 aviso
+Accesibilidad	Acessibilidade
+Arreglar	Corrigir
+Comprobar de nuevo	Verificar novamente
+Comprobar la accesibilidad	Verificar a acessibilidade
+Del nivel {} al {}: {}	Do nível {} para o {}: {}
+El documento ha cambiado desde entonces	O documento mudou desde então
+Enlaces que solo muestran la dirección	Ligações que só mostram o endereço
+Ese objeto ya no está	Esse objeto já não está lá
+Exportar igualmente	Exportar mesmo assim
+Falta el idioma del documento	Falta o idioma do documento
+Falta el título del documento	Falta o título do documento
+Hay 1 aviso de accesibilidad	Há 1 aviso de acessibilidade
+Hay {} avisos de accesibilidad	Há {} avisos de acessibilidade
+Idioma del documento	Idioma do documento
+Imagen u objeto {}	Imagem ou objeto {}
+Imágenes y objetos sin texto alternativo	Imagens e objetos sem texto alternativo
+Más de {} avisos	Mais de {} avisos
+No se ha encontrado ningún problema	Nenhum problema encontrado
+Poco contraste	Pouco contraste
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Quem ler o PDF com um leitor de ecrã pode ter problemas.
+Saltos en los niveles de título	Saltos nos níveis de título
+Tablas con celdas combinadas	Tabelas com células unidas
+Tablas sin fila de encabezado	Tabelas sem linha de cabeçalho
+Texto del enlace	Texto da ligação
+Ver los avisos	Ver os avisos
+escribe el texto del enlace	escreva o texto da ligação
+{} avisos	{} avisos
+# Styles of another document
+Cargar	Carregar
+Cargar de un archivo…	Carregar de um ficheiro…
+Cargar estilos de un archivo	Carregar estilos de um ficheiro
+Elige algún estilo	Escolha pelo menos um estilo
+Estilos cargados: {}	Estilos carregados: {}
+Los que usa	Os que usa
+Sustituir los que ya están	Substituir os que já existem
+ya está aquí	já existe
+Hojas elegidas	Folhas selecionadas
+Elegir todas las hojas	Selecionar todas as folhas
+Dejar de elegir varias hojas	Desmarcar as folhas
+{} hojas a la vez  ×	{} folhas ao mesmo tempo  ×

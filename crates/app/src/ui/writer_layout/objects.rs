@@ -115,7 +115,7 @@ impl App {
                 return true;
             }
         }
-        let _ = self.prepare_word();
+        let _ = self.click_word();
         let id = self.layout_tab();
         let Some(v) = self.vw_layout() else { return false };
         let Some(ov) = v.object_at_point(x, y) else {

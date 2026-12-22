@@ -1303,19 +1303,39 @@ impl Editor {
     }
     /// The file with all the changes, already checked.
     pub fn bytes(&mut self, l: &Workbook) -> R<Vec<u8>> {
+        self.bytes_and(l, |_| ()).map(|x| x.0)
+    }
+    /// The same, giving the file to `then` while it is still being checked: whatever comes of it
+    /// is only returned if the file is right.
+    pub fn bytes_and<T>(&mut self, l: &Workbook, then: impl FnOnce(&[u8]) -> T) -> R<(Vec<u8>, T)> {
         if let Some(c) = &self.csv {
-            return Ok(c.write(l, &self.k[0]));
+            let b = c.write(l, &self.k[0]);
+            let t = then(&b);
+            return Ok((b, t));
         }
         self.dump(l)?;
         let b = Arc::new(self.package.write().map_err(err)?);
         // It is read again in full before touching the user's file.
-        let mut q = Package::from_shared(b.clone()).map_err(err)?;
-        let r = Workbook::from_package(&mut q, &mut |_| {}).map_err(err)?;
-        if let Some(d) = distinct(l, &r) {
-            return Err(format!("La comprobación ha fallado en {d} y no se ha guardado nada"));
-        }
-        drop(q);
-        Ok(Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
+        let check = || -> R<()> {
+            let mut q = Package::from_shared(b.clone()).map_err(err)?;
+            let r = Workbook::from_package(&mut q, &mut |_| {}).map_err(err)?;
+            match distinct(l, &r) {
+                Some(d) => Err(format!("La comprobación ha fallado en {d} y no se ha guardado nada")),
+                None => Ok(()),
+            }
+        };
+        // Below this a thread is not worth it.
+        let t = if b.len() < 256 << 10 {
+            check()?;
+            then(&b)
+        } else {
+            std::thread::scope(|s| {
+                let h = std::thread::Builder::new().name("check".into()).stack_size(16 << 20).spawn_scoped(s, &check).map_err(|e| e.to_string())?;
+                let t = then(&b);
+                h.join().unwrap_or_else(|p| std::panic::resume_unwind(p)).map(|_| t)
+            })?
+        };
+        Ok((Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()), t))
     }
     /// Turns what was a CSV into Excel.
     pub fn to_excel(&mut self, l: &mut Workbook) -> R<()> {

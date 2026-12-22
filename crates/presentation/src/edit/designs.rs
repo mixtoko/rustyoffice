@@ -295,7 +295,7 @@ impl Editor {
         // The slides get their names first: they may link to each other.
         let mut new = vec![];
         for i in picked {
-            let notes = Some(from.notes(*i)).filter(|n| !n.is_empty());
+            let notes = from.notes_copy(*i);
             let comments: Vec<Comment> = from.comments(*i).iter().filter(|c| !c.locked).map(|c| Comment { from: None, ..c.clone() }).collect();
             let part = from.d(*i).ok_or("no existe esa diapositiva")?.part.clone();
             let (xml, rels) = from.xml(*i)?.clone();

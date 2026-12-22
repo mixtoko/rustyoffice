@@ -32,6 +32,7 @@ pub(in crate::ui) enum Tool {
     SavePicture,
     // Styles.
     UpdateStyle,
+    LoadStyles,
     // Review.
     DeleteComments,
     HideComments,
@@ -48,7 +49,7 @@ const NOT_CHECKED: &str = "zxx";
 const NO_CURSOR: &str = "Pon el cursor en el texto del documento";
 
 /// Languages for a text: those with a dictionary and the usual ones.
-fn languages(installed: &[String]) -> Vec<String> {
+pub(super) fn languages(installed: &[String]) -> Vec<String> {
     let mut v: Vec<String> = vec![];
     for l in installed.iter().map(|c| c.replace('_', "-")).chain(LANGUAGES.iter().map(|c| c.to_string())) {
         if !v.contains(&l) {
@@ -229,6 +230,7 @@ impl App {
                 return Some(WindowCommand::Image(tab));
             }
             Tool::SavePicture => return self.ask_picture_name(),
+            Tool::LoadStyles => return self.ask_styles(),
             Tool::UpdateStyle => {
                 let id = self.vw_layout().and_then(|v| {
                     let s = v.cursor_pos()?;

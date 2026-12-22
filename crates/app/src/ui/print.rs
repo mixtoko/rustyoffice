@@ -58,6 +58,8 @@ enum Row {
     Tagged,
     /// The form fields, fillable.
     Forms,
+    /// The hidden slides too. Only there when there are some.
+    Hidden,
     OpenKey,
     OpenAgain,
     OwnerKey,
@@ -170,6 +172,7 @@ pub(super) struct Dialog {
     archive: bool,
     tagged: bool,
     forms: bool,
+    hidden: bool,
     /// Printing allowed to whoever only has the password to open: 0 no, 1 as a draft, 2 yes.
     may_print: u8,
     may_modify: bool,
@@ -184,13 +187,14 @@ pub(super) struct Dialog {
     // Document data.
     font: Option<imposition::Pages>,
     sheets: Vec<(String, usize)>,
-    notes: Arc<Vec<String>>,
+    notes: Arc<Vec<presentation::Notes>>,
+    notes_page: presentation::NotesPage,
     topics: Arc<Vec<Topic>>,
     current: usize,
     selected_doc: Option<(usize, usize)>,
     workbook: Option<(Workbook, bool, usize, Option<::spreadsheet::Range>)>,
     /// The sheets chosen at once, or the one in view.
-    chosen: Vec<usize>,
+    group: Vec<usize>,
     requested_pages: u64,
     outline: Option<Outline>,
     error: Option<String>,
@@ -237,13 +241,15 @@ struct Kept {
     /// Print, modify, annotate and copy.
     may: [u8; 4],
     tagged: bool,
+    /// Hidden slides.
+    hidden: bool,
 }
 /// Fields from this one on are passwords.
 pub(super) const KEYS: u8 = 5;
 const KEPT_KEY: &str = "pdf_opciones";
 impl Default for Kept {
     fn default() -> Self {
-        Kept { quality: 0, dpi: 300, bookmarks: true, links: true, comments: Comments::No, archive: false, may: [2, 1, 1, 1], tagged: false }
+        Kept { quality: 0, dpi: 300, bookmarks: true, links: true, comments: Comments::No, archive: false, may: [2, 1, 1, 1], tagged: false, hidden: false }
     }
 }
 impl Kept {
@@ -251,12 +257,12 @@ impl Kept {
         let comments = Comments::ALL.iter().position(|c| *c == self.comments).unwrap_or(0);
         let mut v = vec![self.quality as u32, self.dpi, self.bookmarks as u32, self.links as u32, comments as u32, self.archive as u32];
         v.extend(self.may.map(u32::from));
-        v.push(self.tagged as u32);
+        v.extend([self.tagged as u32, self.hidden as u32]);
         v.iter().map(u32::to_string).collect::<Vec<_>>().join(" ")
     }
     /// What cannot be understood stays as from the factory.
     fn read(s: &str) -> Kept {
-        let v: Vec<Option<u32>> = s.split(' ').take(11).map(|x| x.parse().ok()).collect();
+        let v: Vec<Option<u32>> = s.split(' ').take(12).map(|x| x.parse().ok()).collect();
         let n = |i: usize, max: u32| v.get(i).copied().flatten().filter(|x| *x <= max);
         let d = Kept::default();
         Kept {
@@ -268,6 +274,7 @@ impl Kept {
             archive: n(5, 1).map_or(d.archive, |x| x == 1),
             may: std::array::from_fn(|i| n(6 + i, d.may[i] as u32).map_or(d.may[i], |x| x as u8)),
             tagged: n(10, 1).map_or(d.tagged, |x| x == 1),
+            hidden: n(11, 1).map_or(d.hidden, |x| x == 1),
         }
     }
 }
@@ -286,6 +293,7 @@ impl Dialog {
             archive: self.archive,
             may: [self.may_print, self.may_modify as u8, self.may_annotate as u8, self.may_copy as u8],
             tagged: self.tagged,
+            hidden: self.hidden,
         }
     }
     fn printer_name(&self) -> Option<&str> {
@@ -357,7 +365,7 @@ impl Dialog {
     fn options(&self, f: Row) -> Option<(Vec<String>, usize)> {
         let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         Some(match f {
-            Row::What => (v(&[if self.chosen.len() > 1 { "Hojas elegidas" } else { "Hoja activa" }, "Selección", "Todo el libro"]), self.what as usize),
+            Row::What => (v(&[if self.group.len() > 1 { "Hojas elegidas" } else { "Hoja activa" }, "Selección", "Todo el libro"]), self.what as usize),
             Row::Content => (
                 CONTENTS
                     .iter()
@@ -473,6 +481,7 @@ impl Dialog {
             Row::Archive => Some(&mut self.archive),
             Row::Tagged => Some(&mut self.tagged),
             Row::Forms => Some(&mut self.forms),
+            Row::Hidden => Some(&mut self.hidden),
             Row::MayModify => Some(&mut self.may_modify),
             Row::MayAnnotate => Some(&mut self.may_annotate),
             Row::MayCopy => Some(&mut self.may_copy),
@@ -557,7 +566,7 @@ impl Dialog {
         match self.selected() {
             Ok(_) if self.mode == Mode::Pdf => {}
             Ok(selected) => {
-                let source = Source::new(font, self.notes.clone(), &self.topics, selected, self.content, self.comments, &mut Fonts::default());
+                let source = Source::new(font, self.notes.clone(), self.notes_page.clone(), &self.topics, selected, self.content, self.comments, &mut Fonts::default());
                 let sheets = self.paper_layout();
                 let sides = sheets.sides(source.count());
                 self.plan = Some(Arc::new(Plan { generation: self.generation, source, sheets, sides, grey: self.grey }));
@@ -632,23 +641,22 @@ impl App {
             return;
         }
         self.load_drawing();
+        let kept = self.imp.remembered.get_or_insert_with(|| crate::settings::current().value(KEPT_KEY).map(Kept::read).unwrap_or_default()).clone();
         let Some(p) = self.tabs.get_mut(self.current) else { return };
-        let (mut topics, mut drawing, mut author) = (vec![], false, String::new());
+        let (mut topics, mut drawing, mut author, mut has_hidden) = (vec![], false, String::new(), false);
+        let mut notes_page = presentation::NotesPage::default();
         let (class, font, notes, current, selected_doc, workbook) = match &mut p.view {
             // Slides being edited are drawn now (they are cached), with the notes being typed.
             View::Slides(v) => {
-                let shown = v.shown();
-                let notes = Arc::new(shown.iter().map(|&i| v.notes_of(i)).collect());
                 drawing = v.is_drawing();
-                let font = v.every(&mut self.fonts);
-                if !drawing {
-                    topics = v.topics(&font);
-                }
-                let current = shown.iter().position(|&i| i >= v.current).unwrap_or(shown.len().saturating_sub(1));
-                (Class::Slides, Some(Arc::new(font) as imposition::Pages), notes, current, None, None)
+                has_hidden = v.shown().len() < v.num();
+                let s = extras::slides(v, mode == Mode::Pdf && kept.hidden, &mut self.fonts);
+                topics = s.topics;
+                notes_page = s.notes_page;
+                (Class::Slides, Some(Arc::new(s.pages) as imposition::Pages), Arc::new(s.notes), s.current, None, None)
             }
             View::Word(v) => {
-                let notes = Arc::<Vec<String>>::default();
+                let notes = Arc::default();
                 author = v.document().map(|d| d.field_data.author.clone()).unwrap_or_default();
                 (if v.slides.is_some() { Class::Slides } else { Class::Text }, Some(Arc::new(v.pages.clone()) as imposition::Pages), notes, v.current_page(), v.selected_pages(), None)
             }
@@ -674,6 +682,9 @@ impl App {
             _ => {}
         }
         rows.extend([Row::Pages, Row::Subset]);
+        if has_hidden {
+            rows.push(Row::Hidden);
+        }
         let panes = if mode == Mode::Print {
             if class == Class::Text {
                 rows.push(Row::Comments);
@@ -705,8 +716,7 @@ impl App {
         };
         let first_line = font.as_ref().and_then(|f| f.size(0));
         let natural = first_line.is_some_and(|(w, h)| w > h);
-        let kept = self.imp.remembered.get_or_insert_with(|| crate::settings::current().value(KEPT_KEY).map(Kept::read).unwrap_or_default()).clone();
-        let chosen = match self.view() {
+        let group = match self.view() {
             Some(View::Sheet(v)) => v.chosen_sheets().into_iter().collect::<std::collections::BTreeSet<_>>().into_iter().collect(),
             _ => vec![],
         };
@@ -728,7 +738,7 @@ impl App {
             typed_copies: false,
             interleaved: true,
             // Printing: the sheet in view; exporting: the whole workbook, as before.
-            what: if mode == Mode::Print || chosen.len() > 1 { 0 } else { 2 },
+            what: if mode == Mode::Print || group.len() > 1 { 0 } else { 2 },
             content: Content::Pages,
             scopes,
             scope: Scope::All,
@@ -752,6 +762,7 @@ impl App {
             tagged: kept.tagged,
             // Like LibreOffice: on when the document has fields.
             forms: has_forms,
+            hidden: mode == Mode::Pdf && kept.hidden,
             may_print: kept.may[0],
             may_modify: kept.may[1] == 1,
             may_annotate: kept.may[2] == 1,
@@ -764,11 +775,12 @@ impl App {
             font,
             sheets: vec![],
             notes,
+            notes_page,
             topics: Arc::new(topics),
             current,
             selected_doc,
             workbook,
-            chosen,
+            group,
             // Unique across dialogs: late results from a closed one are ignored.
             requested_pages: stamp << 20,
             outline: None,
@@ -785,7 +797,7 @@ impl App {
         if mode == Mode::Pdf && d.comment_places().contains(&kept.comments) {
             d.comments = kept.comments;
         }
-        if d.class == Class::Sheet && d.chosen.len() < 2 && d.workbook.as_ref().is_some_and(|l| l.3.is_some()) && mode == Mode::Print {
+        if d.class == Class::Sheet && d.group.len() < 2 && d.workbook.as_ref().is_some_and(|l| l.3.is_some()) && mode == Mode::Print {
             // With several cells selected, LibreOffice offers to print the selection.
             d.what = 1;
         }
@@ -825,7 +837,7 @@ impl App {
         let (n, em, file) = (d.requested_pages, self.sender.clone(), self.tabs.get(self.current).map(|p| p.title.clone()).unwrap_or_default());
         let sheets: Vec<usize> = match d.what {
             2 => (0..workbook.sheets.len()).filter(|i| !workbook.sheets[*i].hidden).collect(),
-            0 if !d.chosen.is_empty() => d.chosen.clone(),
+            0 if !d.group.is_empty() => d.group.clone(),
             _ => vec![idx],
         };
         let only = if d.what == 1 { sel } else { None };
@@ -983,6 +995,10 @@ impl App {
                 if let Some(m) = d.mark(row) {
                     *m = !*m;
                 }
+                if row == Row::Hidden {
+                    self.reread_slides();
+                    return None;
+                }
                 if matches!(row, Row::Grey | Row::Reverse) {
                     d.redo();
                 }
@@ -1086,6 +1102,10 @@ impl App {
                 let _ = crate::settings::change(|a| a.set(KEPT_KEY, kept));
             }
             self.imp.pending = Some((tab, t));
+            // Meant for everybody: what would get in their way, while it can still be put right.
+            if tagged && self.ask_before_export() {
+                return None;
+            }
             return self.choose_pdf();
         }
         self.run_job(t);
@@ -1098,7 +1118,7 @@ impl App {
             (None, Some((workbook, edited, idx, sel))) => {
                 let sheets = match d.what {
                     2 => (0..workbook.sheets.len()).filter(|i| !workbook.sheets[*i].hidden).collect(),
-                    0 if !d.chosen.is_empty() => d.chosen.clone(),
+                    0 if !d.group.is_empty() => d.group.clone(),
                     _ => vec![*idx],
                 };
                 Origin::Workbook { workbook: workbook.clone(), edited: *edited, sheets, only: if d.what == 1 { *sel } else { None } }
@@ -1149,7 +1169,7 @@ impl App {
         }
         op.grey = d.grey;
         let sheets = (!pdf_).then(|| d.paper_layout());
-        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some(), sign: None })
+        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), notes_page: d.notes_page.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some(), sign: None })
     }
 
     pub(super) fn print_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
@@ -1313,7 +1333,7 @@ impl App {
                 Row::Resolution => "Resolución",
                 Row::Subset => "Incluir",
                 Row::Comments => "Comentarios",
-                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::MayModify | Row::MayAnnotate | Row::MayCopy => "",
+                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::MayModify | Row::MayAnnotate | Row::MayCopy => "",
                 Row::OpenKey => "Clave para abrir",
                 Row::OwnerKey => "Clave de permisos",
                 Row::OpenAgain | Row::OwnerAgain => "Repetir",
@@ -1398,7 +1418,7 @@ impl App {
                     self.label(o, "Intercaladas", xx + 20., oy + 12., 13., if d.copies > 1 { t.text } else { t.muted }, false);
                     self.areas.push(([xx - 4., oy, 120., 24.], Action::PrintDialog(Press::Interleaved)));
                 }
-                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::MayModify | Row::MayAnnotate | Row::MayCopy => {
+                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::Hidden | Row::MayModify | Row::MayAnnotate | Row::MayCopy => {
                     let s = match (f, d.class) {
                         (Row::Bookmarks, _) if d.drawing => "Marcadores con las páginas",
                         (Row::Bookmarks, Class::Text) => "Marcadores con los títulos",
@@ -1410,6 +1430,7 @@ impl App {
                         (Row::Archive, _) => "Archivo de larga duración (PDF/A-2b)",
                         (Row::Tagged, _) => "Accesibilidad universal (PDF/UA)",
                         (Row::Forms, _) => "Crear formulario PDF",
+                        (Row::Hidden, _) => "Diapositivas ocultas",
                         (Row::MayModify, _) => "Permitir cambiar el documento",
                         (Row::MayAnnotate, _) => "Permitir comentar y rellenar formularios",
                         _ => "Permitir copiar texto e imágenes",
