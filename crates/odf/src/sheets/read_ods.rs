@@ -1540,7 +1540,7 @@ impl Ods {
             if left < rep {
                 self.warning("La hoja es demasiado grande: faltan filas.");
             }
-            let tail = if left > repeats::MANY { Self::copy(h, st, fmt) } else { None };
+            let tail = if left > repeats::MANY || left > 1 && st.n >= repeats::WIDE { Self::copy(h, st, fmt) } else { None };
             for k in 0..if tail.is_some() { 1 } else { left } {
                 Self::write_row(h, st, st.row + k, fmt);
             }

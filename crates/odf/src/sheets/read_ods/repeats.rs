@@ -9,6 +9,8 @@ use std::io::Read;
 
 /// From this many copies on.
 pub(super) const MANY: u32 = 16;
+/// Cells of a row that is worth it however few copies it has.
+pub(super) const WIDE: usize = 1024;
 /// Empty cells written to fill a gap, at most.
 pub(super) const MAX_GAP: u32 = 64;
 
