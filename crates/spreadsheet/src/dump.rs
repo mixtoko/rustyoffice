@@ -233,7 +233,8 @@ fn rows_in_threads(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, tou
                 let (a, b) = (touched.partition_point(|f| *f < starts[i].1), next.map_or(touched.len(), |x| touched.partition_point(|f| *f < x.1)));
                 let touched = &touched[a..b];
                 scope.spawn(move || {
-                    let mut o = String::with_capacity(part.len() + 4096);
+                    // With room to spare: growing would take twice as much for a moment.
+                    let mut o = String::with_capacity(part.len() + part.len() / 8 + 4096);
                     some_rows(part, l, h, pre, k, touched, Some(next.map_or(u32::MAX, |x| x.1)), &mut o).ok()?.then_some(o)
                 })
             })
@@ -241,7 +242,7 @@ fn rows_in_threads(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, tou
         hs.into_iter().map(|h| h.join().ok().flatten()).collect()
     });
     let parts: Vec<String> = parts.into_iter().collect::<Option<_>>()?;
-    o.reserve(parts.iter().map(|x| x.len()).sum());
+    o.reserve_exact(parts.iter().map(|x| x.len()).sum());
     parts.into_iter().for_each(|x| o.push_str(&x));
     Some(())
 }
