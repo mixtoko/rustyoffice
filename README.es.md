@@ -32,7 +32,7 @@ Las capturas están en inglés; la interfaz sale en español si el sistema está
 | **RustyWriter** | textos | `.docx`, `.docm`, `.dotx`, `.txt`, `.md`, `.html` |
 | **RustyCalc** | hojas de cálculo | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv`, `.tab` |
 | **RustyImpress** | presentaciones | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
-| **RustyDraw** | dibujos y diagramas | `.odg` (también abre `.otg` y `.fodg`) |
+| **RustyDraw** | dibujos y diagramas | `.odg` (también abre `.otg`, `.fodg` y `.pdf`) |
 | **RustyOffice** | lanzador | documento nuevo, abrir y recientes |
 
 Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) y los `.rtf` se abren en su programa con una traducción en memoria y se pueden editar; al guardar se ofrece el formato moderno en vez de sobrescribirlos. Los archivos OpenDocument (`.odt`, `.ods`, `.odp`, `.odg`) se abren y se guardan con la misma traducción en memoria; lo que no se pueda traducir se abre con LibreOffice, si está instalado. Las formas, los gráficos y las tablas dinámicas pasan de una familia a otra, y los `.xls` antiguos traen sus imágenes, formas, gráficos, formato condicional y validación.
@@ -211,6 +211,7 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - Grosor, trazo y puntas de línea, color de relleno y de contorno, giro con el tirador o de 90 en 90°, volteos, agrupar, alinear y distribuir, ajustar a la rejilla (también el giro, de 15 en 15°).
 - Zoom con Ctrl+rueda y desplazamiento, deshacer y rehacer para todo.
 - Guarda ODG; exporta a PDF (todas las páginas) y la página actual o la selección a PNG o SVG; Insertar > Imagen también acepta SVG como formas editables.
+- **Abre archivos PDF para editarlos**, como LibreOffice Draw: cada página pasa a ser una página de dibujo, con el texto en cuadros editables (las líneas de un párrafo unidas en un cuadro, las fuentes buscadas entre las instaladas por su nombre, negrita, cursiva y color), los trazados vectoriales como formas y las imágenes como imágenes. Los PDF cifrados piden su contraseña. El PDF nunca se sobrescribe: al guardar se ofrece ODG, y se puede volver a exportar a PDF. Nunca es el programa predeterminado para PDF.
 </details>
 
 ### En todos los programas
@@ -300,6 +301,7 @@ RustyOffice es una alfa: se usa a diario con documentos reales, pero aún tiene 
 - OpenDocument es más reciente que los formatos de Office y está menos probado: guarda una copia de los `.odt`, `.ods` y `.odp` importantes.
 - La ayuda y los nombres de los argumentos de las funciones de RustyCalc solo existen en español e inglés; los demás idiomas ven la ayuda en inglés. No se agrupan los millares a la india (lakhs).
 - Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux.
+- Al importar un PDF no se usan las fuentes que lleva dentro (se elige una instalada por su nombre), los recortes solo se aplican por su rectángulo, los degradados y tramas pasan a colores lisos, las imágenes JPEG 2000, JBIG2 y de fax se quedan fuera y todas las páginas toman el tamaño de la primera.
 
 ## Contribuir
 Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.md](CONTRIBUTING.md). El desarrollo sigue git flow: **las pull requests van a `develop`**. El código y los comentarios están en inglés; los textos de la interfaz se escriben en español y se traducen en `crates/app/i18n/<idioma>.tsv` (`tools/i18n_extract.py` dice qué le falta a cada idioma).

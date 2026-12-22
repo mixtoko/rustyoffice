@@ -4,6 +4,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### RustyDraw
+- Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as
+  shapes, images, encrypted PDFs with their password; saved as ODG, never over the PDF.
+
 ## [0.3.0-alpha] - 2026-12-22
 
 ### Highlights
