@@ -237,7 +237,7 @@ pub fn slides() -> Vec<Vec<u8>> {
         }
         v.push(c.odg);
     }
-    v.extend(pdf_import::hostile::drawings().into_iter().map(|d| d.1));
+    v.extend(pdf_import::hostile::drawings(16).into_iter().map(|d| d.1));
     v.extend(fontwork_slides());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.odp").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.pptx").to_vec());

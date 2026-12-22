@@ -146,6 +146,7 @@ impl App {
         match self.view()? {
             View::Word(v) if v.slides.is_none() => v.letters().map(|c| of_document(&c)),
             View::Slides(v) => v.letters(),
+            View::Sheet(_) => self.cell_letters(),
             _ => None,
         }
     }
@@ -158,6 +159,8 @@ impl App {
             self.in_word(|w, f| w.format_values(f, &v));
         } else if self.is_presentation() {
             self.change_slide_letters(v);
+        } else {
+            self.change_cell_letters(v);
         }
     }
     /// Changes the case of what is selected, or of the word at the cursor.
@@ -181,6 +184,7 @@ impl App {
         match a {
             Op::Brush => return self.take_brush(),
             Op::Case(c) => return self.change_case(c),
+            _ if self.sheet_letters_op(a) => return,
             Op::Menu => return self.letters_menu(),
             _ => {}
         }

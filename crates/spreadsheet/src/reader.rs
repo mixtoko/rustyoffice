@@ -42,32 +42,30 @@ fn escapes(s: &mut String) {
 }
 
 /// Text of `on` or `is`, with its runs if it has its own formatting. Ignores the phonetic guide.
-fn read_si<R: std::io::Read>(l: &mut Reader<R>, e: &Styles) -> Result<(String, Vec<Run>), Error> {
+fn read_si<R: std::io::Read>(l: &mut Reader<R>, e: &Styles, fonts: &mut crate::rich::Fonts) -> Result<(String, Vec<Run>), Error> {
     let (mut t, mut v) = (String::new(), vec![]);
-    let mut font = None;
     loop {
         match l.next()? {
             Ev::Open => match l.name() {
                 b"t" => {
-                    let x = l.text_until_end()?;
-                    if let Some(f) = font.take() {
-                        v.push(Run { begin: t.len(), font: f });
-                    }
+                    let mut x = l.text_until_end()?;
+                    escapes(&mut x);
                     t.push_str(&x);
                 }
                 b"r" => {
                     let n = l.node()?;
-                    let f = n.child("rPr").map(|r| e.read_font(r));
-                    if f.is_some() || !v.is_empty() {
-                        // Without its own formatting the cell's one is used: marked with size 0.
-                        let f = f.unwrap_or(Font { size: 0., ..Default::default() });
+                    let p = n.child("rPr");
+                    if p.is_some() || !v.is_empty() {
+                        // Without its own formatting the cell's one is used.
                         if v.is_empty() && !t.is_empty() {
-                            v.push(Run { begin: 0, font: Font { size: 0., ..Default::default() } });
+                            v.push(Run { begin: 0, font: fonts.read(None, e) });
                         }
-                        v.push(Run { begin: t.len(), font: f });
+                        v.push(Run { begin: t.len(), font: fonts.read(p, e) });
                     }
                     if let Some(x) = n.child("t") {
-                        t.push_str(&x.text);
+                        let mut x = x.text.clone();
+                        escapes(&mut x);
+                        t.push_str(&x);
                     }
                 }
                 _ => {
@@ -79,9 +77,6 @@ fn read_si<R: std::io::Read>(l: &mut Reader<R>, e: &Styles) -> Result<(String, V
             Ev::Text => {}
         }
     }
-    if v.is_empty() {
-        escapes(&mut t);
-    }
     Ok((t, v))
 }
 
@@ -89,10 +84,11 @@ fn read_shared_strings(p: &mut Package, part: &str, e: &Styles) -> Result<Shared
     p.with_part(part, |r| {
         let mut l = Reader::new(r)?;
         let mut t = SharedStrings::default();
+        let mut fonts = Default::default();
         loop {
             match l.next()? {
                 Ev::Open if l.name() == b"si" => {
-                    let (s, v) = read_si(&mut l, e)?;
+                    let (s, v) = read_si(&mut l, e, &mut fonts)?;
                     if t.arena.len() + s.len() > MAX_TEXTS {
                         return Err(large_range());
                     }
@@ -108,6 +104,7 @@ fn read_shared_strings(p: &mut Package, part: &str, e: &Styles) -> Result<Shared
         }
         t.arena.shrink_to_fit();
         t.end.shrink_to_fit();
+        t.file = t.end.len() as u32;
         Ok(t)
     })
 }
@@ -151,6 +148,10 @@ struct ReadState<'a> {
     dynamic: &'a [bool],
     /// Dynamic arrays with an error: with this program they may have a result.
     retry: std::cell::RefCell<Vec<(u32, u32)>>,
+    /// Texts with several formats written in their own cells.
+    #[allow(clippy::type_complexity)]
+    rich: std::cell::RefCell<Vec<(u32, u32, String, Vec<Run>)>>,
+    fonts: std::cell::RefCell<crate::rich::Fonts>,
 }
 
 impl ReadState<'_> {
@@ -308,7 +309,13 @@ impl ReadState<'_> {
                                                     None => Some(Formula::Own(x.into())),
                                                 };
                                             }
-                                            b"is" => own = Some(read_si(l, self.e)?.0),
+                                            b"is" => {
+                                                let (x, runs) = read_si(l, self.e, &mut self.fonts.borrow_mut())?;
+                                                if !runs.is_empty() {
+                                                    self.rich.borrow_mut().push((n, c, x.clone(), runs));
+                                                }
+                                                own = Some(x);
+                                            }
                                             _ => {
                                                 l.text_until_end()?;
                                             }
@@ -754,7 +761,11 @@ impl ReadState<'_> {
 pub(crate) fn auto_height(styles: &Styles, texts: &SharedStrings, h: &Sheet, c: &Cell, width: f64) -> f32 {
     let e = styles.style(c.style);
     let font = styles.font(e);
-    let t = font.size;
+    let t = match texts.rich_runs.get(&(c.datum as u32)).filter(|_| c.kind == Kind::SharedStr) {
+        // The tallest of its letters.
+        Some(v) => v.iter().map(|r| r.font.size).fold(font.size, f32::max),
+        None => font.size,
+    };
     let px = t * 96. / 72.;
     let line = px * 1.25 + 1.7;
     let (a, n) = ((c.datum >> 24) as usize, (c.datum & 0xFF_FFFF) as usize);
@@ -1006,7 +1017,7 @@ impl Workbook {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default() };
+            let rd = ReadState { e: &l.styles, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default() };
             let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h) };
             h.truncated = r.is_err();
             match r {
@@ -1015,7 +1026,18 @@ impl Workbook {
                 Err(e) => h.warnings.push(format!("hoja dañada, se muestra lo que se pudo leer ({e})")),
             }
             h.loaded = true;
+            let rich = rd.rich.take();
             retry.extend(rd.retry.into_inner().into_iter().filter(|p| h.formula(p.0, p.1).is_some()).map(|p| (i, p.0, p.1)));
+            if !rich.is_empty() {
+                // Written whole in their cells: they are kept with the shared ones.
+                let texts = Arc::make_mut(&mut l.texts);
+                for (f, c, t, runs) in rich {
+                    let Some(x) = h.cell_mut(f, c).filter(|x| x.kind == Kind::Inline && !x.formula) else { continue };
+                    if let Some(d) = texts.add(&t, runs) {
+                        (x.kind, x.datum) = (Kind::SharedStr, d);
+                    }
+                }
+            }
             l.sheets[i] = Arc::new(h);
             if k == 0 && parts.len() > 1 {
                 advance(&l);

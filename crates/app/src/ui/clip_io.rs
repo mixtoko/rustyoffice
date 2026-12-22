@@ -131,6 +131,9 @@ impl App {
                 return;
             }
         }
+        if self.paste_letters(text.as_deref(), c) {
+            return;
+        }
         match text {
             Some(s) => {
                 let h = if self.wants_html() { c.html().or_else(|| c.rtf_as_html()) } else { None };
