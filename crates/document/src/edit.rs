@@ -32,7 +32,7 @@ pub use header_text::HeaderText;
 mod citations;
 pub use references::{RefKind, RefShow, RefTarget, Updated};
 pub use contents::TocOptions;
-pub use citations::{Citation, CitationStyle, Source};
+pub use citations::{CITATION_STYLES, Citation, CitationStyle, Source};
 mod formulas;
 mod notes;
 mod paragraph;

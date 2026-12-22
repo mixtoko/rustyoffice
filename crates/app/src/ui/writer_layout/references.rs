@@ -2,7 +2,7 @@
 //! bringing it all up to date (F9).
 use super::dialog::{Dialog, Listing, Target, Value};
 use super::*;
-use document::edit::{Citation, CitationStyle, RefKind, RefShow, RefTarget, Source, TocOptions, Updated};
+use document::edit::{CITATION_STYLES, Citation, RefKind, RefShow, RefTarget, Source, TocOptions, Updated};
 
 /// Fields of the reference dialog.
 const KIND: usize = 0;
@@ -221,8 +221,8 @@ impl App {
             return self.source_form(None, vec![], cite);
         }
         // One that is not written here is kept, unless another is chosen.
-        let mut names = vec!["APA".to_string(), "IEEE".to_string()];
-        let now = if style.1.is_some() { 2 } else { (style.0 == CitationStyle::Ieee) as usize };
+        let mut names: Vec<String> = CITATION_STYLES.iter().map(|s| s.1.to_string()).collect();
+        let now = if style.1.is_some() { names.len() } else { CITATION_STYLES.iter().position(|s| s.0 == style.0).unwrap_or(0) };
         names.extend(style.1);
         let styles = Value::Choose(now, names);
         let list = std::iter::once((0, crate::lang::tr("Fuente nueva…").to_string())).chain(v.iter().enumerate().map(|(i, s)| (i as u32 + 1, source_line(s)))).collect();
@@ -256,7 +256,7 @@ impl App {
             }
             return Ok(());
         }
-        let style = [CitationStyle::Apa, CitationStyle::Ieee].get(d.selected(2)).copied();
+        let style = CITATION_STYLES.get(d.selected(2)).map(|s| s.0);
         self.edit_word(|e, s| match style {
             Some(x) if e.citation_style() != x || e.foreign_citation_style().is_some() => e.set_citation_style(s, x),
             _ => Ok(s),

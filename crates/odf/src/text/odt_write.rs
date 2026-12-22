@@ -287,7 +287,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     if body.contains(INDEX_LINK) && !common_styles.contains("style:name=\"Index_20_Link\"") {
         common_styles.push_str("<style:style style:name=\"Index_20_Link\" style:display-name=\"Index Link\" style:family=\"text\"/>");
     }
-    if d.numbered_citations {
+    if d.citation_style == ooxml::bibliography::Style::Ieee {
         common_styles.push_str(super::references::NUMBERED);
     }
     let fonts: String = e.fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", xml_escape(f), xml_escape(&if f.contains(' ') { format!("'{f}'") } else { f.clone() }))).collect();
@@ -318,7 +318,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     meta.push_str("</office:meta></office:document-meta>");
     let protect = if d.forms_only { "<config:config-item config:name=\"ProtectForm\" config:type=\"boolean\">true</config:config-item>" } else { "" };
     // LibreOffice passes over it; opened here again, the citations are still left as they are.
-    let cited = d.foreign_citations.as_ref().filter(|_| !d.sources.is_empty()).map_or(String::new(), |f| {
+    use ooxml::bibliography::Style;
+    let own = || (!matches!(d.citation_style, Style::Apa | Style::Ieee)).then(|| (d.citation_style.word().0.to_string(), d.citation_style.word().2.to_string()));
+    let cited = d.foreign_citations.clone().or_else(own).filter(|_| !d.sources.is_empty()).map_or(String::new(), |f| {
         format!("<config:config-item config:name=\"{}\" config:type=\"string\">{}</config:config-item>", super::odt_read::FOREIGN_CITATIONS, xml_escape(&format!("{}|{}", f.0.replace('|', " "), f.1)))
     });
     let settings = format!(

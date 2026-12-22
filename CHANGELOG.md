@@ -95,6 +95,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - User fields and properties of the document: a name with its value, shown wherever it is put, which changes everywhere at once (Insert > Fields > User Fields and Properties…). Those of DOCX (`DOCVARIABLE`, `DOCPROPERTY`) and of LibreOffice are read and written, instead of becoming plain text in ODT.
 - Conditional text in letters: one text or another depending on the data of each record (Insert > Fields > Conditional Text…). Word's `IF` fields, also one inside another, are now followed when merging; in ODT they are LibreOffice's conditional text. Conditions that Word does not have are kept as they are.
 - Deleting a field that has others in its instruction no longer leaves their text behind.
+- Citations and bibliography in ISO 690 (first element and date), MLA (9th edition), Chicago (author-date, 18th edition) and Harvard (Anglia), besides APA and IEEE. Documents of Word that use them are now updated instead of left as they were, and ODT keeps the style.
+- Works of the same author and year are told apart with a letter (2021a, 2021b), also in APA.
 - Insert > Fields > Fixed Date or Another Format puts the date of today as it is written in the language of the text («22 de
   diciembre de 2026», with the day of the week, short…), as text that stays or as a field that is updated.
 - Table > Cell Margins changes the room between the edges and the text, in the chosen cells or in the whole table, and

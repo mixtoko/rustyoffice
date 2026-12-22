@@ -75,7 +75,11 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     compatibility(&mut l.doc, &settings);
     l.page_zero = page_zero(&content);
     l.template = template;
-    l.doc.foreign_citations = foreign_citations(&settings);
+    match named_citations(&settings) {
+        Some(Ok(s)) => l.doc.citation_style = s,
+        Some(Err(f)) => l.doc.foreign_citations = Some(f),
+        None => {}
+    }
     l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
     l.read_all(&styles)?;
     if macros {
@@ -103,13 +107,17 @@ fn item(settings: &[u8], name: &str) -> Option<String> {
     let i = s.find(&format!("\"{name}\""))?;
     Some(s[i..].split('<').next()?.rsplit('>').next()?.to_string())
 }
-/// The style of Word the citations were written with, if it is not one of ours.
-fn foreign_citations(settings: &[u8]) -> Option<(String, String)> {
+/// The style the citations were written with, if LibreOffice has nothing to say it: one of ours,
+/// or the name and the style sheet of another one of Word.
+fn named_citations(settings: &[u8]) -> Option<Result<ooxml::bibliography::Style, (String, String)>> {
     let x = item(settings, FOREIGN_CITATIONS)?;
     let x = ooxml::xml::Node::read(format!("<x>{x}</x>").as_bytes()).ok()?.text;
     let (name, sheet) = x.split_once('|').unwrap_or((&x, ""));
     let short = |s: &str| s.chars().take(200).collect::<String>();
-    ooxml::bibliography::foreign_style(Some(&short(name)), Some(&short(sheet)))
+    Some(match ooxml::bibliography::foreign_style(Some(&short(name)), Some(&short(sheet))) {
+        Some(f) => Err(f),
+        None => Ok(ooxml::bibliography::Style::read(&short(name))?),
+    })
 }
 
 fn compatibility(d: &mut Doc, settings: &[u8]) {
@@ -296,7 +304,9 @@ impl<'a> Reader<'a> {
         }
         // In the flat ODT everything is under the same root: the automatic styles apply everywhere.
         let plain = std::ptr::eq(content, styles);
-        l.doc.numbered_citations = styles.child("office:styles").and_then(|s| s.child("text:bibliography-configuration")).and_then(|x| x.attr("text:numbered-entries")) == Some("true");
+        if styles.child("office:styles").and_then(|s| s.child("text:bibliography-configuration")).and_then(|x| x.attr("text:numbered-entries")) == Some("true") {
+            l.doc.citation_style = ooxml::bibliography::Style::Ieee;
+        }
         if let Some(s) = styles.child("office:styles") {
             for x in s.elems() {
                 match x.n.as_str() {

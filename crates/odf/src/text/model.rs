@@ -742,7 +742,7 @@ pub struct Doc {
     pub note_numbers: [NoteNumbers; 2],
     /// Bibliographic sources, and whether they are cited by number.
     pub sources: Vec<ooxml::bibliography::Source>,
-    pub numbered_citations: bool,
+    pub citation_style: ooxml::bibliography::Style,
     /// Name and style sheet of a style of Word that is not written here.
     pub foreign_citations: Option<(String, String)>,
 }
