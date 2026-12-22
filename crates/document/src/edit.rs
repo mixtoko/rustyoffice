@@ -3005,6 +3005,8 @@ impl Editor {
         self.parsed_parts();
         self.save_tracking();
         let had = self.without_old_charts()?;
+        // If the list cannot be put right, the file is as good as it was.
+        let _ = ooxml::untyped::say_types(&mut self.q);
         let b = self.q.write().map_err(err);
         if let Some(c) = had {
             self.q.changes = c;
