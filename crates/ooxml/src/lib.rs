@@ -235,7 +235,7 @@ impl Package {
         f: impl FnOnce(&mut dyn Read) -> Result<T, Error>,
     ) -> Result<T, Error> {
         if let Some((_, b)) = self.changes.get(&normal(n)) {
-            let b = b.clone().ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
+            let b = b.as_ref().ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
             return f(&mut &b[..]);
         }
         let i = *self

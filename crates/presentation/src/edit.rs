@@ -1343,14 +1343,14 @@ impl Editor {
         }
         self.clean_up();
         self.restore_charts(had);
-        let b = b?;
+        let b = Arc::new(b?);
         self.check(&b)?;
-        Ok(b)
+        Ok(Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
     }
     /// Reads back what was written: the slide list must come out the same and each slide must read.
-    fn check(&self, b: &[u8]) -> R<()> {
+    fn check(&self, b: &Arc<Vec<u8>>) -> R<()> {
         let bad = || "al comprobar el archivo no salía lo mismo; no se ha tocado el original".to_string();
-        let mut q = Package::from_bytes(b.to_vec()).map_err(err)?;
+        let mut q = Package::from_shared(b.clone()).map_err(err)?;
         let p = q.primary().map_err(err)?;
         let x = q.xml(&p).map_err(err)?;
         let rels = q.relationships(&p);

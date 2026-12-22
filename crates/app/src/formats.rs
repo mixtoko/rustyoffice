@@ -226,8 +226,19 @@ pub fn package(p: &Path) -> Result<(Package, Vec<String>), String> {
     if !translated(p) {
         return Package::open(p).map(|q| (noted(q), vec![])).map_err(|e| e.to_string());
     }
+    let (before, start) = (crate::kept::stamp(p), std::time::Instant::now());
     let (b, warnings) = read(p)?;
-    Package::from_bytes(b).map(|q| (noted(q), warnings)).map_err(|e| e.to_string())
+    let b = std::sync::Arc::new(b);
+    // One with a password is not left around.
+    if odf(p).is_some() && !crate::encrypted::is_known(p) {
+        crate::kept::read(p, before, &warnings, &b, start.elapsed());
+    }
+    Package::from_shared(b).map(|q| (noted(q), warnings)).map_err(|e| e.to_string())
+}
+
+/// The OOXML of a file that is already open, to start editing it.
+pub fn read_again(p: &Path) -> Result<Vec<u8>, String> {
+    crate::kept::take(p).map_or_else(|| read(p).map(|x| x.0), Ok)
 }
 
 /// A package about to be read by a tab: what it says about changing it is noted.
@@ -290,7 +301,7 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
             let mut warnings = c.warnings;
             // Whatever was not translated on opening does not reach the new file either.
             if odf(own).is_some() {
-                if let Ok((_, mut before)) = read(own) {
+                if let Some(mut before) = crate::kept::warnings(own).or_else(|| read(own).ok().map(|x| x.1)) {
                     before.retain(|a| !warnings.contains(a));
                     warnings.splice(0..0, before);
                 }
