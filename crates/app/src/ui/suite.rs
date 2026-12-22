@@ -24,7 +24,8 @@ impl App {
         if own == Component::Office {
             return false;
         }
-        match Component::from_path(path) {
+        // A picture is a drawing here, whatever its name says.
+        match Component::from_path(path).or_else(|| super::pictures::is_picture(path).then_some(Component::Draw)) {
             Some(c) if c != own => {
                 let v = vec![std::path::absolute(path).unwrap_or(path.to_path_buf())];
                 // May take a while if the other window does not respond.

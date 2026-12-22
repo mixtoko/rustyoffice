@@ -30,6 +30,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   and export on their own.
 - RustyCalc: format part of the text of a cell (font, size, color, bold, italic, underline, strikethrough, superscript, subscript) while editing it,
   in the cell or in the input line; kept in XLSX, ODS and HTML copy and paste, and by find and replace.
+- RustyDraw opens pictures (PNG, JPEG, GIF, BMP, WebP, TIFF and SVG, this one as shapes) as a new drawing of their proportions;
+  shapes and text boxes of RustyImpress's Insert menu are drawn with the mouse where they go.
 
 ### RustyCalc
 - CSV files are edited as any other workbook: numbers, amounts, percentages, dates and times are values that sort, add up and take
