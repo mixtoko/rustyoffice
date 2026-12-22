@@ -168,6 +168,40 @@ mod tests {
     }
 
     #[test]
+    fn shapes_with_text_go_into_a_document_as_a_picture() {
+        let mut a = deck();
+        a.app.impress_op(Op::Shape(0));
+        a.paint();
+        let mut o = copy(&mut a);
+        // As when there is something written in it.
+        Arc::get_mut(&mut o).unwrap().text = "Sales".into();
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.paint();
+        b.app.paste_from(&mut Memory(Some(o)));
+        b.paint();
+        let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+        assert!(String::from_utf8_lossy(&bytes).contains("media/"));
+    }
+
+    #[test]
+    fn everything_is_chosen_in_a_file_just_opened() {
+        let mut a = deck();
+        a.app.impress_op(Op::Shape(0));
+        a.paint();
+        let n = shapes(&mut a);
+        let bytes = a.app.tabs[a.app.current].bytes().unwrap();
+        let t = testdir::TempDir::new("choose-all");
+        std::fs::write(t.join("a.pptx"), bytes).unwrap();
+        let mut b = Bench::new();
+        b.app.open(t.join("a.pptx"));
+        b.wait();
+        b.paint();
+        b.app.make(Action::All);
+        assert_eq!(b.app.slides().unwrap().sel.len(), n);
+    }
+
+    #[test]
     fn with_nothing_chosen_the_slide_is_copied_as_a_picture() {
         let mut a = deck();
         a.paint();

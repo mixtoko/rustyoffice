@@ -145,7 +145,9 @@ impl App {
     }
     /// An image where the text is only its address, or no text at all.
     fn paste_picture_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
-        if !text.is_none_or(just_a_link) {
+        // Shapes of ours go as they look, not as the text in them (which "without format" gives).
+        let shapes = !self.values_only && c.has(clip::SHAPES);
+        if !shapes && !text.is_none_or(just_a_link) {
             return false;
         }
         match c.image() {
