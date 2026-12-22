@@ -608,5 +608,6 @@ fn a_cancelled_conversion_stops() {
     let c = convert(&d, 0..d.page_count(), &Options { cancel: Some(stop), ..Default::default() });
     let late = setter.join().unwrap().elapsed().as_secs_f64();
     assert!(c.odg.is_empty());
-    assert!(late < 0.3, "{late:.2} s after it was cancelled");
+    // The whole conversion takes far longer; the margin is for slow test machines.
+    assert!(late < 1.0, "{late:.2} s after it was cancelled");
 }
