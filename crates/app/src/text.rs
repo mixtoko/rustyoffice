@@ -1,4 +1,5 @@
 //! Text with several formats on one or more lines, for cells and the interface.
+use ooxml::light_sort::LightSort as _;
 use render::{Face, Shape, Fonts, Command, Dash};
 use std::sync::Arc;
 
@@ -43,7 +44,7 @@ impl Line {
     /// The same, in the order of the text.
     pub fn logical(&self) -> Vec<(usize, f32, &Arc<Shape>)> {
         let mut v: Vec<&Piece> = self.pieces.iter().collect();
-        v.sort_by_key(|p| p.at);
+        v.light_sort_by_key(|p| p.at);
         v.into_iter().map(|p| (p.run, p.x, &p.shape)).collect()
     }
     pub fn paint(&self, t: &[Run], x: f32, base: f32, o: &mut Vec<Command>) {

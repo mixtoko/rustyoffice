@@ -1,4 +1,5 @@
 //! Pivot tables of the XLSX as `table:data-pilot-table`.
+use ooxml::light_sort::LightSort as _;
 use super::super::pivot::*;
 use super::{dir, escaped, range, range_address, Xlsx};
 use ooxml::xml::Node;
@@ -104,7 +105,7 @@ impl Xlsx {
     pub(super) fn pivots(&mut self, q: &mut Package, sheet: &str, rels: &Relationships) {
         let mut parts: Vec<&str> = rels.values().filter(|r| r.kind == "pivotTable").map(|r| r.target.as_str()).collect();
         // `pivotTable10` after `pivotTable9`.
-        parts.sort_by_key(|p| (p.len(), *p));
+        parts.light_sort_by_key(|p| (p.len(), *p));
         for p in parts.into_iter().take(MAX_TABLES) {
             match self.pivot(q, sheet, p) {
                 Ok(x) => self.pivots.push_str(&x),

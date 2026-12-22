@@ -1,5 +1,6 @@
 //! Paragraph: indents, spacing, how it breaks between pages, tab stops, borders, background and
 //! drop cap. Only what is touched changes, in one step, in all the selected paragraphs.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::settings::Units;
 use document::edit::{DropCapSettings, ParaChange};
@@ -157,7 +158,7 @@ impl Form {
         let pos = same.map_or(pos, |i| self.now.tabs.remove(i).pos);
         let (_, kind, decimal) = KINDS[self.kind];
         self.now.tabs.push(TabStop { pos, kind, decimal, leader: LEADERS[self.leader].1 });
-        self.now.tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+        self.now.tabs.light_sort_by(|a, b| a.pos.total_cmp(&b.pos));
         self.stop = self.now.tabs.iter().position(|t| t.pos == pos).unwrap_or(0);
         Ok(())
     }

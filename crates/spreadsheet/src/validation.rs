@@ -1,4 +1,5 @@
 //! Data validation: what can be typed into a cell, and the drop-down list.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{err, Editor, R};
 use crate::eval::{compare, compile, Ctx, Value};
 use crate::dump::{around, insert, ORDER};
@@ -288,7 +289,7 @@ impl Workbook {
                 }
             }
         }
-        o.sort_unstable();
+        o.light_sort();
         o.dedup();
         (o, true)
     }

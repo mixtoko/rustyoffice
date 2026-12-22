@@ -6,6 +6,7 @@
 //! replaced in their sectors and the marks of encryption cleared: the readers take it as any
 //! other. Offsets and sizes come from the file: they are checked, and no byte is visited more
 //! than a fixed number of times.
+use ooxml::light_sort::LightSort as _;
 use crate::cfb::Cfb;
 use crate::reading::{u16_, u32_};
 use crate::{doc, ppt, xls, Kind};
@@ -235,7 +236,7 @@ fn ppt_header(c: &Cfb) -> Option<Header> {
 /// can take: up to the next one.
 fn regions(mut v: Vec<(usize, u32)>, len: usize) -> Vec<(usize, usize, u32)> {
     v.retain(|x| x.0 < len);
-    v.sort_unstable();
+    v.light_sort();
     v.dedup_by_key(|x| x.0);
     (0..v.len()).map(|k| (v[k].0, v.get(k + 1).map_or(len, |n| n.0), v[k].1)).collect()
 }

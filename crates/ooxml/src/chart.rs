@@ -1,4 +1,5 @@
 //! Reading DrawingML charts from the data stored in the file.
+use crate::light_sort::LightSort as _;
 use crate::format::Format;
 use crate::theme::{tint, Color, Theme};
 use crate::xml::Node;
@@ -712,7 +713,7 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
         }
         g.groups.push(q);
     }
-    g.warnings.sort_unstable();
+    g.warnings.light_sort();
     g.warnings.dedup();
     g
 }

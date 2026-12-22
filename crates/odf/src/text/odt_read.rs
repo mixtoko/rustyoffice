@@ -1,4 +1,5 @@
 //! ODT (and OTT, and the flat ODT `.fodt`) to the neutral model.
+use ooxml::light_sort::LightSort as _;
 use super::dom::{self, E, H};
 use super::model::*;
 use std::collections::HashMap;
@@ -365,7 +366,7 @@ impl<'a> Reader<'a> {
             }
         }
         let mut v: Vec<&'a E> = self.common.values().copied().collect();
-        v.sort_by_key(|e| e.attr("style:name").unwrap_or(""));
+        v.light_sort_by_key(|e| e.attr("style:name").unwrap_or(""));
         for e in v {
             let kind = match e.attr("style:family") {
                 Some("paragraph") => StyleKind::Paragraph,

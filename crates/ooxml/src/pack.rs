@@ -1,7 +1,7 @@
 //! Compression of the big parts of a package with several threads. The text of a sheet with
 //! 100,000 rows or of a long document took most of the time of a save in one thread.
+use crate::light_sort::LightSort as _;
 use flate2::{Compress, Compression, FlushCompress, Status};
-use std::io::Cursor;
 
 /// Text compressed by each thread at a time. Every piece starts without knowing the previous
 /// one, so small pieces would compress worse; at this size it is under 1 %.
@@ -26,7 +26,7 @@ fn deflate(b: &[u8], last: bool) -> Option<Vec<u8>> {
 
 /// A ZIP with only the part `name`, to be copied as it is into the package. `None` if something
 /// fails, it is empty or it does not fit in the headers: then it is written the usual way.
-pub(crate) fn single(name: &str, b: &[u8]) -> Option<zip::ZipArchive<Cursor<Vec<u8>>>> {
+pub(crate) fn single(name: &str, b: &[u8]) -> Option<Vec<u8>> {
     let size = u32::try_from(b.len()).ok()?;
     let len = u16::try_from(name.len()).ok()?;
     if b.is_empty() {
@@ -51,7 +51,7 @@ pub(crate) fn single(name: &str, b: &[u8]) -> Option<zip::ZipArchive<Cursor<Vec<
         (v, crc.sum())
     });
     let mut parts: Vec<(usize, Vec<u8>)> = parts?.into_iter().flatten().collect();
-    parts.sort_unstable_by_key(|p| p.0);
+    parts.light_sort_by_key(|p| p.0);
     let packed = u32::try_from(parts.iter().map(|p| p.1.len()).sum::<usize>()).ok()?;
 
     // Fields common to the local header and the central directory: version, flags (UTF-8 name),
@@ -83,12 +83,13 @@ pub(crate) fn single(name: &str, b: &[u8]) -> Option<zip::ZipArchive<Cursor<Vec<
     z.extend(end.to_le_bytes());
     z.extend(directory.to_le_bytes());
     z.extend([0, 0]);
-    zip::ZipArchive::new(Cursor::new(z)).ok()
+    Some(z)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Cursor;
     use std::io::Read;
 
     #[test]
@@ -107,7 +108,8 @@ mod tests {
         assert!(single("a", b"").is_none());
         for b in [b"a".to_vec(), text[..PIECE].to_vec(), text[..PIECE + 1].to_vec(), text, noise(2 * PIECE), noise(3 * PIECE + 77)] {
             for name in ["xl/worksheets/sheet1.xml", "año/ñ.xml"] {
-                let mut z = single(name, &b).unwrap();
+                let z = single(name, &b).unwrap();
+                let mut z = zip::ZipArchive::new(Cursor::new(&z[..])).unwrap();
                 let mut o = zip::ZipWriter::new(Cursor::new(vec![]));
                 o.raw_copy_file(z.by_index_raw(0).unwrap()).unwrap();
                 let mut z = zip::ZipArchive::new(o.finish().unwrap()).unwrap();

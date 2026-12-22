@@ -144,6 +144,48 @@ pub(crate) fn value(t: &str, mark: u8) -> Option<(f64, Look)> {
     Some((v + h.map_or(0., |x| x.1.0), Look::Date(look)))
 }
 const POWERS: [f64; 16] = [1., 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15];
+/// A field of only digits, with a minus and decimals or not, read from the start of `b` in one go,
+/// and its length. The same `value` gives for its text; `None` leaves the field to it.
+pub(crate) fn plain_figure(b: &[u8], mark: u8, sep: u8) -> Option<(f64, Look, usize)> {
+    let neg = b.first() == Some(&b'-');
+    let begin = neg as usize;
+    let (mut i, mut whole) = (begin, 0u64);
+    let digit = |i: usize| b.get(i).map(|x| x.wrapping_sub(b'0')).filter(|d| *d < 10);
+    // Seventeen at most: more than fifteen are not a number, and none of these overflows.
+    while let Some(d) = digit(i).filter(|_| i < 17) {
+        whole = whole * 10 + d as u64;
+        i += 1;
+    }
+    let int = i - begin;
+    if int == 0 || int > 1 && b[begin] == b'0' {
+        return None;
+    }
+    let mut decimals = 0;
+    if mark != sep && b.get(i) == Some(&mark) {
+        let first = i + 1;
+        i = first;
+        while let Some(d) = digit(i).filter(|_| i < 19) {
+            whole = whole * 10 + d as u64;
+            i += 1;
+        }
+        decimals = i - first;
+        if decimals == 0 {
+            return None;
+        }
+    }
+    let ends = match b.get(i) {
+        None | Some(b'\n') => true,
+        Some(b'\r') => matches!(b.get(i + 1), None | Some(b'\n')),
+        Some(x) => *x == sep,
+    };
+    if !ends || int + decimals > 15 || sep.is_ascii_digit() || sep == b'-' {
+        return None;
+    }
+    let v = if decimals == 0 { whole as f64 } else { whole as f64 / POWERS[decimals] };
+    let general = b[i - 1] != b'0' && i - begin <= 10;
+    let look = Look::Number { decimals: if general { 0 } else { decimals as u8 }, grouped: false, with: With::Nothing };
+    Some((if neg { -v } else { v }, look, i))
+}
 /// Digits with their decimals, and thousands if they are grouped as they should.
 fn figure(t: &str, mark: u8) -> Option<(f64, u8, bool)> {
     let (int, dec) = match t.split_once(mark as char) {
@@ -275,5 +317,33 @@ mod tests {
             let t = format!("{int}.{dec}");
             assert_eq!(value(&t, b'.').map(|v| v.0), t.parse().ok().filter(|_| t.len() <= 16), "{t}");
         }
+    }
+    /// Reading a figure where it is gives what reading its text does, and leaves the rest.
+    #[test]
+    fn plain_figures_are_the_same_values() {
+        let numbers = ["0", "-0", "7", "-7", "10", "05", "0.5", "-0.50", "00.5", "1.", ".5", "-", "--1", "-.5", "1.2.3", "9208.34", "4483.50", "12345678.9",
+            "1234567.89", "123456789012345", "1234567890123456", "12345678901234567890123", "0.12345678901234", "0.123456789012345", "1,234", "1 ", "5%", "1e5", "2024-01-02", "", "x", "1\r"];
+        for mark in [b'.', b','] {
+            for sep in [b';', b',', b'\t'] {
+                for n in numbers {
+                    let n = if mark == b',' { n.replace('.', ",") } else { n.to_string() };
+                    if n.contains(sep as char) {
+                        continue;
+                    }
+                    for end in ["", "\n", "\r\n", ";", ",", "\t"] {
+                        let t = format!("{n}{end}{}", if end.is_empty() { "" } else { "1" });
+                        let field = t.split([sep as char, '\n']).next().unwrap_or("").trim_end_matches('\r');
+                        if let Some((v, look, len)) = plain_figure(t.as_bytes(), mark, sep) {
+                            assert_eq!(field.len(), len, "{t:?}");
+                            let slow = value(field, mark).map(|x| (x.0.to_bits(), x.1));
+                            assert_eq!(slow, Some((v.to_bits(), look)), "{t:?}");
+                        }
+                    }
+                }
+            }
+        }
+        assert!(plain_figure(b"4483.50,x", b'.', b',').is_some_and(|x| x.0 == 4483.5 && x.2 == 7));
+        assert!(plain_figure(b"-12\r\n", b'.', b',').is_some_and(|x| x.0 == -12. && x.2 == 3));
+        assert!(plain_figure(b"5012", b'.', b'0').is_none());
     }
 }

@@ -1,6 +1,7 @@
 //! Charts: their kind, data, elements, axes and series. The same dialog for spreadsheets, where
 //! the data is in the cells, and for documents and slides, where it is typed here and travels in
 //! a workbook inside the file.
+use ooxml::light_sort::LightSort as _;
 use super::grid::{Grid, GridOp, Pasted};
 use super::*;
 use ::spreadsheet::edit_chart::{by_rows, data_of, with_data};
@@ -621,7 +622,7 @@ impl ChartDialog {
                         Some(p) => {
                             s.point_explosion.retain(|x| x.0 != p);
                             s.point_explosion.push((p, v));
-                            s.point_explosion.sort_unstable();
+                            s.point_explosion.light_sort();
                         }
                         None => {
                             s.explosion = v;
@@ -950,7 +951,7 @@ impl ChartDialog {
                         Some(p) => {
                             s.point_colors.retain(|x| x.0 != p);
                             s.point_colors.extend(c.map(|c| (p, c)));
-                            s.point_colors.sort_unstable();
+                            s.point_colors.light_sort();
                         }
                         None => s.color = c,
                     }

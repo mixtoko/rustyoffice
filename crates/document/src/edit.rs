@@ -1,4 +1,5 @@
 //! Editing of a document on top of its original XML: only what is touched changes.
+use ooxml::light_sort::LightSort as _;
 use crate::*;
 use ooxml::tree::{insert, Tree, Elem, Child};
 use ooxml::Package;
@@ -998,7 +999,7 @@ impl Editor {
             .filter(|r| !r.external && matches!(r.kind.as_str(), "footnotes" | "endnotes" | "comments" | "commentsExtended" | "header" | "footer"))
             .map(|r| r.target.clone())
             .collect();
-        v.sort_unstable();
+        v.light_sort();
         v.dedup();
         for n in v {
             self.load_part(&n);

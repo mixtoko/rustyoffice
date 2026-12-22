@@ -33,7 +33,7 @@ impl Editor {
                 }
             }
         });
-        v.sort_by_key(|x| x.1);
+        v.light_sort_by_key(|x| x.1);
         Ok(v)
     }
     /// Moves an object in front of the others or behind them.

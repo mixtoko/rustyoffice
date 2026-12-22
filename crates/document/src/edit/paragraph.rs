@@ -199,7 +199,7 @@ impl Editor {
     /// not wanted. The ones that stay are not rewritten.
     pub(super) fn change_tabs(&mut self, q: &mut Elem, tabs: &[TabStop], now: &[TabStop]) {
         let mut tabs: Vec<TabStop> = tabs.iter().copied().filter(|t| (-1500. ..=1500.).contains(&t.pos)).collect();
-        tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+        tabs.light_sort_by(|a, b| a.pos.total_cmp(&b.pos));
         tabs.dedup_by(|a, b| (a.pos - b.pos).abs() < 0.5);
         tabs.truncate(64);
         let old = q.child("tabs").cloned();
@@ -251,7 +251,7 @@ impl Editor {
         if v.is_empty() {
             return;
         }
-        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.light_sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut t = self.e("tabs", &[]);
         t.children = v.into_iter().map(|x| Child::E(x.1)).collect();
         insert(q, t, PPR_ORDER);

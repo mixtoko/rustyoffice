@@ -8,6 +8,7 @@
 //!
 //! Everything that touches the disk goes through a thread of its own, in order: writing, flushing and
 //! renaming do not slow down the interface, and a deletion never overtakes an earlier write.
+use ooxml::light_sort::LightSort as _;
 use crate::settings::{write_atomic, Settings};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -265,7 +266,7 @@ impl Store {
                 _ => {}
             }
         }
-        v.sort_by(|a, b| b.info.date.cmp(&a.info.date).then(a.copy.cmp(&b.copy)));
+        v.light_sort_by(|a, b| b.info.date.cmp(&a.info.date).then(a.copy.cmp(&b.copy)));
         v
     }
     fn session_alive(&self, pid: u32) -> bool {

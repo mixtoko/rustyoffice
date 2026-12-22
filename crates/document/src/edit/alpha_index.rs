@@ -73,11 +73,11 @@ pub fn index_lines(entries: &[(String, String, Option<usize>)], letters: bool) -
             v.push(IndexLine::Letter(l.clone()));
             letter = l;
         }
-        pages.sort_unstable();
+        pages.light_sort();
         pages.dedup();
         v.push(IndexLine::Entry(main, 0, pages));
         for (_, (s, mut p)) in subs {
-            p.sort_unstable();
+            p.light_sort();
             p.dedup();
             v.push(IndexLine::Entry(s, 1, p));
         }

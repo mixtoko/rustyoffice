@@ -1,6 +1,7 @@
 //! Slicers of Excel: a box over the sheet with a button for each value of a column of a table, or
 //! of a field of a pivot table, that filters it when clicked. What is chosen is not kept here: it
 //! is the filter of the table, or the hidden items of the pivot table.
+use ooxml::light_sort::LightSort as _;
 use crate::filter::{Filter, Memo, Sieve};
 use crate::pivot::Item;
 use crate::{Content, Table, Workbook};
@@ -110,7 +111,7 @@ impl Slicer {
             v.reverse();
         }
         match self.cross {
-            Cross::AtBottom => v.sort_by_key(|x| !x.data),
+            Cross::AtBottom => v.light_sort_by_key(|x| !x.data),
             Cross::InPlace => {}
             Cross::None => v.iter_mut().for_each(|x| x.data = true),
         }
@@ -197,7 +198,7 @@ impl Workbook {
                 v[k].1.data = others.passes(f);
             }
         }
-        v.sort_by(|x, y| x.0.cmp(&y.0).then_with(|| x.1.key.cmp(&y.1.key)));
+        v.light_sort_by(|x, y| x.0.cmp(&y.0).then_with(|| x.1.key.cmp(&y.1.key)));
         (v.into_iter().map(|x| x.1).collect(), missing)
     }
     /// Columns of a table, to choose the slicers from.
@@ -223,7 +224,7 @@ pub(crate) fn resolve(q: &mut Package, workbook: &str, l: &mut Workbook, parts: 
     q.refresh();
     let targets = |q: &mut Package, from: &str, kind: &str| -> Vec<String> {
         let mut v: Vec<String> = q.relationships(from).into_values().filter(|r| r.kind == kind && !r.external).map(|r| r.target).collect();
-        v.sort();
+        v.light_sort();
         v.truncate(MAX_SLICERS);
         v
     };
@@ -338,7 +339,7 @@ fn source(q: &mut Package, s: &mut Slicer, c: &Node, pivots: &HashMap<(u32, Stri
         .take(MAX_ITEMS)
         .filter_map(|i| Some((shared.get(i.num::<usize>("x")?)?.clone(), yes(i.attr("s"), false), !yes(i.attr("nd"), false))))
         .collect();
-    v.sort_by(|a, b| a.0.compare(&b.0));
+    v.light_sort_by(|a, b| a.0.compare(&b.0));
     let mut v: Vec<Entry> = v.into_iter().map(|(x, selected, data)| Entry { text: x.text(), key: x.key(), selected, data }).collect();
     s.order(&mut v);
     s.source = Source::Pivot { parts, field, items: Arc::new(v) };

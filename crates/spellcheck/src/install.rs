@@ -172,8 +172,8 @@ pub fn install_oxt(file: &Path, root: &Path) -> Result<PathBuf, String> {
     if m.len() > MAX_ARCHIVE {
         return Err("el archivo es demasiado grande".into());
     }
-    let f = std::fs::File::open(file).map_err(|e| e.to_string())?;
-    let mut z = zip::ZipArchive::new(f).map_err(|_| "no es una extensión de LibreOffice (.oxt) válida".to_string())?;
+    let b = std::fs::read(file).map_err(|e| e.to_string())?;
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&b[..])).map_err(|_| "no es una extensión de LibreOffice (.oxt) válida".to_string())?;
     if z.len() > MAX_ENTRIES {
         return Err("la extensión tiene demasiados archivos".into());
     }

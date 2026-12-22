@@ -1,5 +1,6 @@
 //! What a .doc has around its text: floating pictures and shapes (OfficeArt), text boxes and
 //! comments.
+use ooxml::light_sort::LightSort as _;
 use super::output::{warning, Rels, Writer, HEADER, W};
 use super::{chunk, image, plc, Fib};
 use crate::art::{self, Props, Shape};
@@ -158,7 +159,7 @@ impl<'a> Around<'a> {
             }
             self.marks.push((cp, 2, k));
         }
-        self.marks.sort_unstable();
+        self.marks.light_sort();
     }
 }
 

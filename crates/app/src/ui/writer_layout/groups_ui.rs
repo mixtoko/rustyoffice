@@ -1,5 +1,6 @@
 //! Several floating objects chosen at once (Shift and a click on each), to group them, and a
 //! group to take it apart.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 
 impl App {
@@ -63,7 +64,7 @@ impl App {
         // From the lowest to the one on top.
         let Some(g) = v.pages.get(page) else { return };
         let order = |o: &ObjectView| g.objects.iter().position(|x| (x.source.p, x.source.begin) == (o.position.p, o.position.i));
-        all.sort_by_key(order);
+        all.light_sort_by_key(order);
         let corner = |k: usize| all.iter().map(|o| o.bbox[k]).fold(f32::MAX, f32::min);
         let (x, y) = (corner(0), corner(1));
         // It hangs from the paragraph next to it, like when it is moved.

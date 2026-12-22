@@ -1,4 +1,5 @@
 //! DrawingML chart part to ODF chart.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::sheets::formulas::{address_to_odf, addresses, read_ref_odf};
 use crate::sheets::{col_letters, escaped, numbers, short};
@@ -681,7 +682,7 @@ impl W<'_> {
         if varied {
             own.extend(0..count.min(1_000));
         }
-        own.sort_unstable();
+        own.light_sort();
         own.dedup();
         let mut next = 0;
         let skip = |x: &mut String, k: usize| {

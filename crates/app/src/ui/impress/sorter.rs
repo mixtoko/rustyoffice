@@ -1,5 +1,6 @@
 //! Slide sorter: every slide as a thumbnail, to reorder by dragging. The master view, which
 //! edits on the normal canvas, has its own module (`master`).
+use ooxml::light_sort::LightSort as _;
 use super::more::Mode;
 use super::*;
 
@@ -26,7 +27,7 @@ impl SlidesView {
         if !p.contains(&self.current) {
             return vec![self.current];
         }
-        p.sort_unstable();
+        p.light_sort();
         p.dedup();
         p
     }

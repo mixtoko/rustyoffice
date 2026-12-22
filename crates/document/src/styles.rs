@@ -1,4 +1,5 @@
 //! Word styles: inheritance and application of properties.
+use ooxml::light_sort::LightSort as _;
 use crate::*;
 use ooxml::theme::{hex, mix, Theme};
 use ooxml::xml::Node;
@@ -383,7 +384,7 @@ impl Styles {
                             },
                         });
                     }
-                    p.tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+                    p.tabs.light_sort_by(|a, b| a.pos.total_cmp(&b.pos));
                     p.tabs.truncate(200);
                 }
                 "numPr" => {
