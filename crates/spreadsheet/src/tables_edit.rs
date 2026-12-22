@@ -2,7 +2,7 @@
 //! their header or right next to them does.
 use crate::edit::{err, Axis2, Content, Editor, R};
 use crate::eval::Value;
-use crate::filter::Filter;
+use crate::filter::{Criterion, Filter};
 use crate::labels::label;
 use crate::recalc::Pos;
 use crate::tables::{self, Total};
@@ -49,6 +49,13 @@ impl Workbook {
     /// Sheet and place of the table with that name.
     pub fn table_named(&self, n: &str) -> Option<(usize, usize)> {
         self.sheets.iter().enumerate().find_map(|(i, h)| h.tables.iter().position(|t| t.name.eq_ignore_ascii_case(n)).map(|k| (i, k)))
+    }
+    /// Values of a column of table `k` that its other columns let through.
+    pub fn table_filter_options(&self, h: &Sheet, k: usize, col: u32) -> (Vec<crate::filter::Choice>, bool) {
+        match h.tables.get(k).and_then(|t| t.filter.as_ref()) {
+            Some(g) => self.options_of(h, g, col),
+            None => (vec![], false),
+        }
     }
     /// Names of all the tables, for the name box.
     pub fn table_names(&self) -> Vec<String> {
@@ -637,9 +644,36 @@ impl Editor {
             g.criteria.clear();
         }
         self.swap_tables(l, i, v);
-        let (a, b) = (t.range.f0 + 1, t.range.f1);
-        let keep = l.sheets[i].filter.clone();
-        self.set_shown(l, i, keep, (a, b), &|_| true);
+        self.shown_or_hidden(l, i, (t.range.f0 + 1, t.range.f1), &|_| true);
+    }
+    /// Filters a column of table `k` by a criterion, or shows all of it.
+    pub fn filter_table(&mut self, l: &mut Workbook, i: usize, k: usize, col: u32, x: Option<Criterion>) -> R<()> {
+        let t = l.sheets.get(i).and_then(|h| h.tables.get(k)).cloned().ok_or("Esa tabla ya no existe")?;
+        crate::protection::allowed(&l.sheets[i], crate::protection::Permission::Filter)?;
+        let Some(mut g) = t.filter.clone() else { return Err("La tabla no tiene botones de filtro".into()) };
+        if col < g.range.c0 || col > g.range.c1 {
+            return Err("Esa columna está fuera de la tabla".into());
+        }
+        match &x {
+            Some(Criterion::Conditions { list, .. }) if list.is_empty() || list.len() > 2 => return Err("Un filtro lleva una o dos condiciones".into()),
+            Some(Criterion::Other | Criterion::Color { .. }) => return Err("Ese filtro no se sabe aplicar a una tabla".into()),
+            _ => {}
+        }
+        match x {
+            Some(x) => g.criteria.insert(col, x),
+            None => g.criteria.remove(&col),
+        };
+        if g.criteria.values().any(|x| matches!(x, Criterion::Other | Criterion::Color { .. })) {
+            return Err("Hay otra columna con un filtro especial que aquí no se sabe aplicar".into());
+        }
+        self.whole(l, (i, Range { f1: t.range.f0, ..t.range }), |s, l| {
+            let mut v = l.sheets[i].tables.clone();
+            v[k].filter = Some(g.clone());
+            s.swap_tables(l, i, v);
+            let (a, b, show) = l.shown_rows(i, Some(&g), g.range);
+            s.shown_or_hidden(l, i, (a, b), &|f| show[(f - a) as usize]);
+            Ok(())
+        })
     }
 }
 

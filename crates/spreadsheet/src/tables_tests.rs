@@ -195,3 +195,26 @@ fn inserted_rows_keep_the_table_whole() {
     e.write(&mut l, 0, vec![(8, 0, "=FILAS(Tabla1[Uds])".into())]).unwrap();
     assert_eq!(shown(&l, "A9"), "5");
 }
+
+#[test]
+fn filtered_by_its_buttons() {
+    let (mut l, mut e) = sales();
+    e.write(&mut l, 0, vec![(6, 0, "=SUBTOTAL(109;Tabla1[Uds])".into())]).unwrap();
+    let (v, _) = l.table_filter_options(&l.sheets[0], 0, 0);
+    assert_eq!(v.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(), ["Huevos", "Leche", "Pan"]);
+    e.filter_table(&mut l, 0, 0, 0, Some(crate::filter::Criterion::Values(["pan".to_string(), "leche".to_string()].into()))).unwrap();
+    assert!(l.sheets[0].filtered(3) && !l.sheets[0].filtered(1) && !l.sheets[0].filtered(2));
+    assert_eq!(shown(&l, "A7"), "5");
+    let (m, ..) = reread(&l, &mut e);
+    assert_eq!(m.sheets[0].tables[0].filter, l.sheets[0].tables[0].filter);
+    assert!(m.sheets[0].height.size(3) == 0.);
+    // Without buttons all the rows come back.
+    let mut s = Settings::of(&l.sheets[0].tables[0]);
+    s.filter_buttons = false;
+    e.set_table(&mut l, 0, 0, &s).unwrap();
+    assert!(l.sheets[0].tables[0].filter.is_none() && l.sheets[0].height.size(3) > 0.);
+    e.undo(&mut l, false);
+    assert!(l.sheets[0].height.size(3) == 0.);
+    e.undo(&mut l, false);
+    assert!(l.sheets[0].height.size(3) > 0. && l.sheets[0].tables[0].filter.as_ref().unwrap().criteria.is_empty());
+}
