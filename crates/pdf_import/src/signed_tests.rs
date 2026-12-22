@@ -41,7 +41,11 @@ fn update(b: &[u8], objs: &[(u32, &str)]) -> Vec<u8> {
     for (n, o) in offs {
         out.extend_from_slice(format!("{n} 1\n{o:010} 00000 n \n").as_bytes());
     }
-    out.extend_from_slice(format!("trailer\n<</Size {size}/Root 1 0 R/Prev {prev}>>\nstartxref\n{x}\n%%EOF\n").as_bytes());
+    let info = match f.trailer.get(b"Info") {
+        Some(Obj::Ref(i, g)) => format!("/Info {i} {g} R"),
+        _ => String::new(),
+    };
+    out.extend_from_slice(format!("trailer\n<</Size {size}/Root 1 0 R{info}/Prev {prev}>>\nstartxref\n{x}\n%%EOF\n").as_bytes());
     out
 }
 
@@ -93,7 +97,7 @@ fn changes_after_signing_are_told_apart() {
     // The page given other resources.
     let x = update(&b, &[(3, "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Rotate 90>>")]);
     assert!(matches!(after(&x, e), After::Changed(_)));
-    // A comment added to the page: added, not changed.
+    // A comment added to the page: other readers show it over the page, so it is a change.
     let f = File::open(b.clone(), None).unwrap();
     let size = f.trailer.get(b"Size").and_then(Obj::as_i64).unwrap() as u32;
     let page = f.get(3).unwrap();
@@ -105,7 +109,7 @@ fn changes_after_signing_are_told_apart() {
     let page = format!("<</Type/Page/Parent 2 0 R/Contents 4 0 R/Annots{}>>", String::from_utf8_lossy(&v));
     let note = "<</Type/Annot/Subtype/Text/Rect[0 0 10 10]/Contents(hola)>>";
     let x = update(&b, &[(3, page.as_str()), (size, note)]);
-    assert_eq!(after(&x, e), After::Other);
+    assert!(matches!(after(&x, e), After::Changed(_)));
     // The information dictionary changed: added.
     let x = update(&b, &[(5, "<</Title(otro)>>")]);
     assert_eq!(after(&x, e), After::Other);
@@ -247,4 +251,191 @@ fn text_strings() {
     assert_eq!(text(b"h\xF1"), "hñ");
     assert_eq!(text_string("a(b)\\"), b"(a\\(b\\)\\\\)".to_vec());
     assert_eq!(text_string("ñ"), b"<FEFF00F1>".to_vec());
+}
+
+/// The signed revision of a document made of these objects (1 is the catalog, 3 the page),
+/// and `after` for an update made on it by `change`, which gets the signed file and its `/Size`.
+fn tampered(objs: &[&str], trailer: &str, change: &dyn Fn(&[u8], u32) -> Vec<(u32, String)>) -> After {
+    let base = assemble(&objs.iter().map(|o| o.as_bytes().to_vec()).collect::<Vec<_>>(), trailer);
+    assert!(crate::Document::open(base.clone(), None).is_ok());
+    let b = sign(&base);
+    let size = File::open(b.clone(), None).unwrap().trailer.get(b"Size").and_then(Obj::as_i64).unwrap() as u32;
+    let c = change(&b, size);
+    let x = update(&b, &c.iter().map(|(n, s)| (*n, s.as_str())).collect::<Vec<_>>());
+    after(&x, b.len())
+}
+
+const CATALOG: &str = "<</Type/Catalog/Pages 2 0 R>>";
+const PAGES: &str = "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>";
+const PAGE: &str = "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R>>";
+const RESOURCES: &str = "<</Font<</F1 7 0 R>>>>";
+const FONT: &str = "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>";
+const PAY: &str = "(Pago: 100 EUR)";
+
+fn content(dict: &str, text: &str) -> String {
+    let data = format!("BT /F1 12 Tf 72 700 Td {text} Tj ET");
+    format!("<<{dict}/Length {}>>\nstream\n{data}\nendstream", data.len())
+}
+
+/// The content says 900 now.
+fn nine_hundred(_: &[u8], _: u32, dict: &str) -> Vec<(u32, String)> {
+    vec![(4, content(dict, "(Pago: 900 EUR)"))]
+}
+
+/// The page of the signed file with these annotations after the ones it has.
+fn page_with(b: &[u8], extra: &[String], keep: bool) -> String {
+    let f = File::open(b.to_vec(), None).unwrap();
+    let page = f.get(3).unwrap();
+    let mut d = page.as_dict().unwrap().clone();
+    let mut a = match d.get(b"Annots").map(|x| f.resolve(x).clone()) {
+        Some(Obj::Array(a)) if keep => a,
+        _ => vec![],
+    };
+    for e in extra {
+        a.push(Obj::Ref(e.parse().unwrap(), 0));
+    }
+    d.insert(b"Annots", Obj::Array(a));
+    let mut v = vec![];
+    write(&Obj::Dict(d), &mut v).unwrap();
+    String::from_utf8(v).unwrap()
+}
+
+fn is_changed(a: After) -> bool {
+    matches!(a, After::Changed(_))
+}
+
+#[test]
+fn objects_dressed_as_harmless_ones_are_still_what_the_page_shows() {
+    let c100 = |dict: &str| content(dict, PAY);
+    // v0, v1: the content stream says it is a cross-reference stream, or a security store.
+    for dict in ["/Type/XRef", "/Type/DSS"] {
+        let a = tampered(&[CATALOG, PAGES, PAGE, &c100(dict), "<<>>", RESOURCES, FONT], "/Root 1 0 R", &|b, s| nine_hundred(b, s, dict));
+        assert!(is_changed(a.clone()), "{dict}: {a:?}");
+    }
+    // v2: the resources say they are a structure element, and the font changes.
+    let a = tampered(&[CATALOG, PAGES, PAGE, &c100(""), "<<>>", "<</Type/StructElem/Font<</F1 7 0 R>>>>", FONT], "/Root 1 0 R", &|_, s| {
+        vec![(6, format!("<</Type/StructElem/Font<</F1 {s} 0 R>>>>")), (s, "<</Type/Font/Subtype/Type1/BaseFont/Courier>>".into())]
+    });
+    assert!(is_changed(a.clone()), "v2: {a:?}");
+    // v3: the security store of the catalog is the content.
+    let a = tampered(&["<</Type/Catalog/Pages 2 0 R/DSS 4 0 R>>", PAGES, PAGE, &c100(""), "<<>>", RESOURCES, FONT], "/Root 1 0 R", &|b, s| nine_hundred(b, s, ""));
+    assert!(is_changed(a.clone()), "v3: {a:?}");
+    // v4: the form is the resources of the page.
+    let a = tampered(&["<</Type/Catalog/Pages 2 0 R/AcroForm 6 0 R>>", PAGES, PAGE, &c100(""), "<<>>", RESOURCES, FONT], "/Root 1 0 R", &|b, s| {
+        let f = File::open(b.to_vec(), None).unwrap();
+        let mut d = f.get(6).unwrap().as_dict().unwrap().clone();
+        d.insert(b"Font", Obj::Dict(Dict(vec![(b"F1".to_vec(), Obj::Ref(s, 0))])));
+        let mut v = vec![];
+        write(&Obj::Dict(d), &mut v).unwrap();
+        vec![(6, String::from_utf8(v).unwrap()), (s, "<</Type/Font/Subtype/Type1/BaseFont/Courier>>".into())]
+    });
+    assert!(is_changed(a.clone()), "v4: {a:?}");
+    // v5: the information dictionary of the trailer is the content.
+    let a = tampered(&[CATALOG, PAGES, PAGE, &c100(""), "<<>>", RESOURCES, FONT], "/Root 1 0 R/Info 4 0 R", &|b, s| nine_hundred(b, s, ""));
+    assert!(is_changed(a.clone()), "v5: {a:?}");
+    // v6: the content says it is the metadata, and the catalog says so too.
+    let a = tampered(&["<</Type/Catalog/Pages 2 0 R/Metadata 4 0 R>>", PAGES, PAGE, &c100("/Type/Metadata/Subtype/XML"), "<<>>", RESOURCES, FONT], "/Root 1 0 R", &|b, s| nine_hundred(b, s, "/Type/Metadata/Subtype/XML"));
+    assert!(is_changed(a.clone()), "v6: {a:?}");
+    // v7: the font says it is a signature field without a signature, even in the form.
+    for cat in [CATALOG, "<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[7 0 R]>>>>"] {
+        let a = tampered(&[cat, PAGES, PAGE, &c100(""), "<<>>", RESOURCES, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica/FT/Sig>>"], "/Root 1 0 R", &|_, _| {
+            vec![(7, "<</Type/Font/Subtype/Type1/BaseFont/Courier/FT/Sig/V 5 0 R>>".into())]
+        });
+        assert!(is_changed(a.clone()), "v7 {cat}: {a:?}");
+    }
+    // v8: the page points at an object that did not exist, defined after signing.
+    let a = tampered(&[CATALOG, PAGES, "<</Type/Page/Parent 2 0 R/Contents[4 0 R 99 0 R]/Resources 6 0 R>>", &c100(""), "<<>>", RESOURCES, FONT], "/Root 1 0 R", &|_, _| {
+        vec![(99, content("", "(Pago: 900 EUR)"))]
+    });
+    assert!(is_changed(a.clone()), "v8: {a:?}");
+}
+
+#[test]
+fn annotations_added_or_removed_after_signing_are_changes() {
+    let page = "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots[8 0 R]>>";
+    let stamp = "<</Type/Annot/Subtype/Stamp/Rect[300 600 500 650]/Name/Void/Contents(ANULADO)>>";
+    let c = content("", PAY);
+    let objs = [CATALOG, PAGES, page, &c, "<<>>", RESOURCES, FONT, stamp];
+    let free_text = "<</Type/Annot/Subtype/FreeText/Rect[60 690 300 720]/DA(/Helv 12 Tf 0 g)/Contents(Pago: 900 EUR)>>";
+    // v9: a FreeText over the amount, in the direct list of annotations.
+    let a = tampered(&objs, "/Root 1 0 R", &|b, s| vec![(3, page_with(b, &[s.to_string()], true)), (s, free_text.into())]);
+    assert!(is_changed(a.clone()), "v9: {a:?}");
+    // v10: the stamp removed.
+    let a = tampered(&objs, "/Root 1 0 R", &|b, _| vec![(3, page_with(b, &[], false))]);
+    assert!(is_changed(a.clone()), "v10: {a:?}");
+    // v11: a signature widget that is visible.
+    let a = tampered(&objs, "/Root 1 0 R", &|b, s| {
+        vec![
+            (3, page_with(b, &[s.to_string()], true)),
+            (s, format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(x)/Rect[60 690 300 720]/F 4/V {} 0 R/AP<</N {} 0 R>>>>", s + 1, s + 2)),
+            (s + 1, "<</Type/Sig/Filter/Adobe.PPKLite/Contents<00>/ByteRange[0 0 0 0]>>".into()),
+            (s + 2, content("/Type/XObject/Subtype/Form/BBox[0 0 240 30]", "(Pago: 900 EUR)")),
+        ]
+    });
+    assert!(is_changed(a.clone()), "v11: {a:?}");
+    // The same widget, invisible: another signature.
+    let a = tampered(&objs, "/Root 1 0 R", &|b, s| {
+        vec![
+            (3, page_with(b, &[s.to_string()], true)),
+            (s, format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(x)/Rect[0 0 0 0]/F 132/V {} 0 R>>", s + 1)),
+            (s + 1, "<</Type/Sig/Filter/Adobe.PPKLite/Contents<00>/ByteRange[0 0 0 0]>>".into()),
+        ]
+    });
+    assert_eq!(a, After::Signatures);
+    // v12: objects nothing points to: not shown, but there.
+    let a = tampered(&objs, "/Root 1 0 R", &|_, s| vec![(s, content("", "(Pago: 900 EUR)"))]);
+    assert_eq!(a, After::Other);
+    // The form changed in a way other readers use.
+    let a = tampered(&["<</Type/Catalog/Pages 2 0 R/AcroForm 9 0 R>>", PAGES, page, &c, "<<>>", RESOURCES, FONT, stamp, "<</Fields[]>>"], "/Root 1 0 R", &|b, _| {
+        let f = File::open(b.to_vec(), None).unwrap();
+        let mut d = f.get(9).unwrap().as_dict().unwrap().clone();
+        d.insert(b"NeedAppearances", Obj::Bool(true));
+        let mut v = vec![];
+        write(&Obj::Dict(d), &mut v).unwrap();
+        vec![(9, String::from_utf8(v).unwrap())]
+    });
+    assert!(is_changed(a.clone()), "form: {a:?}");
+}
+
+#[test]
+fn signing_after_a_signature_keeps_it_whatever_the_document_is() {
+    let c = content("", PAY);
+    for objs in [
+        vec![CATALOG, PAGES, PAGE, &c, "<<>>", RESOURCES, FONT],
+        vec!["<</Type/Catalog/Pages 2 0 R/AcroForm 8 0 R>>", PAGES, "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots 9 0 R>>", &c, "<<>>", RESOURCES, FONT, "<</Fields 10 0 R/SigFlags 1>>", "[]", "[]"],
+    ] {
+        let base = assemble(&objs.iter().map(|o| o.as_bytes().to_vec()).collect::<Vec<_>>(), "/Root 1 0 R/Info 5 0 R");
+        let once = sign(&base);
+        let twice = sign(&once);
+        let thrice = sign(&twice);
+        let g = fields(&thrice).unwrap();
+        assert_eq!(g.fields.len(), 3);
+        assert_eq!(after(&thrice, end(&g.fields[0])), After::Signatures);
+        assert_eq!(after(&thrice, end(&g.fields[1])), After::Signatures);
+        // The information dictionary changed too: something else added.
+        let x = update(&thrice, &[(5, "<</Title(otro)>>")]);
+        assert_eq!(after(&x, end(&g.fields[0])), After::Other);
+    }
+}
+
+#[test]
+fn a_form_that_the_page_also_draws_is_not_signed_again() {
+    let c = content("", PAY);
+    let objs = ["<</Type/Catalog/Pages 2 0 R/AcroForm 6 0 R>>", PAGES, PAGE, &c, "<<>>", RESOURCES, FONT];
+    let base = assemble(&objs.iter().map(|o| o.as_bytes().to_vec()).collect::<Vec<_>>(), "/Root 1 0 R");
+    let once = sign(&base);
+    assert!(matches!(prepare(&once, &new()), Err(Error::Unsupported(_))));
+}
+
+#[test]
+fn what_is_not_drawn_here_is_told_before_signing() {
+    assert!(unseen(&base()).is_empty());
+    // Our own invisible signature is not something to tell.
+    assert!(unseen(&sign(&base())).is_empty());
+    let c = content("", PAY);
+    let stamp = "<</Type/Annot/Subtype/Stamp/Rect[300 600 500 650]/AP<</N 9 0 R>>>>";
+    let objs = ["<</Type/Catalog/Pages 2 0 R/OpenAction<</S/JavaScript/JS(app.alert(1))>>/OCProperties<</OCGs[]/D<<>>>>/AcroForm<</Fields[]/XFA 10 0 R>>>>", PAGES, "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots[8 0 R]>>", &c, "<<>>", RESOURCES, FONT, stamp, "<</Type/XObject/Subtype/Form/BBox[0 0 200 50]/Length 0>>\nstream\n\nendstream", "<</Length 0>>\nstream\n\nendstream"];
+    let b = assemble(&objs.iter().map(|o| o.as_bytes().to_vec()).collect::<Vec<_>>(), "/Root 1 0 R");
+    assert_eq!(unseen(&b), [Unseen::Annotations, Unseen::Layers, Unseen::Xfa, Unseen::Actions]);
+    assert!(unseen(b"%PDF-1.7 junk").is_empty());
 }

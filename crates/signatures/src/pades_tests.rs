@@ -88,6 +88,14 @@ fn changes_after_signing_are_noticed() {
     let r = verify(&x, None, now());
     assert_eq!(r.worst(), Some(Status::Changed), "{r:?}");
     assert_eq!(r.signatures[0].detail.as_deref(), Some("a page was changed"));
+    // The content of the page (object 2) replaced, saying it is a cross-reference stream.
+    let mut x = b.clone();
+    let at = x.len();
+    x.extend_from_slice(b"2 0 obj\n<</Type/XRef/Length 27>>\nstream\nBT 72 700 Td (900) Tj ET  \nendstream\nendobj\n");
+    let xref = x.len();
+    x.extend_from_slice(format!("xref\n2 1\n{at:010} 00000 n \ntrailer\n<</Size {size}/Root {}/Prev {prev}>>\nstartxref\n{xref}\n%%EOF\n", root(&b)).as_bytes());
+    let r = verify(&x, None, now());
+    assert_eq!(r.worst(), Some(Status::Changed), "{:?}", r.signatures[0].detail);
 }
 
 /// The `/Root` of the last trailer, as written.
@@ -170,4 +178,18 @@ fn poppler_checks_our_signatures() {
     assert_eq!(text.matches("Signature Validation: Signature is Valid.").count(), 2, "{text}");
     assert_eq!(text.matches("Certificate Validation: Certificate is Trusted.").count(), 2, "{text}");
     assert!(text.contains("ETSI.CAdES.detached") && text.contains("Total document signed"), "{text}");
+    // poppler signs after ours: ours still hold, with a signature added after them.
+    if !have("pk12util") {
+        return;
+    }
+    let p12 = d.path().join("user.p12");
+    std::fs::write(&p12, data("user-aes.p12")).unwrap();
+    assert!(run(&["pk12util", "-i", p12.to_str().unwrap(), "-d", &db, "-W", "prueba"]).status.success());
+    let on_top = d.path().join("on-top.pdf");
+    let out = run(&["pdfsig", "-nssdir", &db, "-add-signature", "-nick", "Prueba", "-etsi-cades-b", p.to_str().unwrap(), on_top.to_str().unwrap()]);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let r = verify(&std::fs::read(&on_top).unwrap(), Some(&store()), crate::date::now());
+    assert_eq!(r.signatures.len(), 3);
+    assert!(r.signatures.iter().all(|s| s.status == Status::Valid), "{:?}", r.signatures.iter().map(|s| (s.status, s.detail.clone())).collect::<Vec<_>>());
+    assert_eq!(r.signatures.iter().map(|s| s.added.clone()).collect::<Vec<_>>(), [Added::Signatures, Added::Signatures, Added::Nothing]);
 }

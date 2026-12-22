@@ -857,3 +857,4 @@ hay datos antes del principio del PDF	there is data before the start of the PDF
 la tabla de referencias cruzadas está rota	the cross-reference table is broken
 no hay tabla de referencias cruzadas	there is no cross-reference table
 un PDF cifrado no se puede firmar todavía	an encrypted PDF cannot be signed yet
+firmarlo cambiaría lo que cubren las firmas anteriores	signing it would change what the earlier signatures cover

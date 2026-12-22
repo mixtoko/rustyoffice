@@ -856,3 +856,4 @@ hay datos antes del principio del PDF	il y a des données avant le début du PDF
 la tabla de referencias cruzadas está rota	la table de références croisées est endommagée
 no hay tabla de referencias cruzadas	il n'y a pas de table de références croisées
 un PDF cifrado no se puede firmar todavía	un PDF chiffré ne peut pas encore être signé
+firmarlo cambiaría lo que cubren las firmas anteriores	le signer modifierait ce que couvrent les signatures précédentes

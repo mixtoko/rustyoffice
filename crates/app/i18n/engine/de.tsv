@@ -856,3 +856,4 @@ hay datos antes del principio del PDF	vor dem Anfang des PDF stehen Daten
 la tabla de referencias cruzadas está rota	die Querverweistabelle ist beschädigt
 no hay tabla de referencias cruzadas	es gibt keine Querverweistabelle
 un PDF cifrado no se puede firmar todavía	ein verschlüsseltes PDF kann noch nicht signiert werden
+firmarlo cambiaría lo que cubren las firmas anteriores	das Signieren würde ändern, was die früheren Signaturen abdecken
