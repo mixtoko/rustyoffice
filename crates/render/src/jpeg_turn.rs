@@ -250,7 +250,7 @@ fn read(b: &[u8]) -> Option<Photo> {
             }
             0xC0 | 0xC1 => {
                 let n = *s.get(5)? as usize;
-                if !p.channels.is_empty() || s[0] != 8 || !(1..=4).contains(&n) || s.len() != 6 + 3 * n {
+                if !p.channels.is_empty() || s[0] != 8 || !matches!(n, 1 | 3 | 4) || s.len() != 6 + 3 * n {
                     return None;
                 }
                 p.frame = m;
@@ -636,7 +636,8 @@ pub(crate) fn upright(b: &[u8], orientation: u8) -> Option<Vec<u8>> {
         }
         turn_density(&mut p.kept);
     }
-    write(&p)
+    // One that was odd to begin with could be read before and not now.
+    write(&p).filter(|b| crate::image_read::dimensions(b) == Some((p.w as u32, p.h as u32)))
 }
 
 /// The dots per inch across are now those down.

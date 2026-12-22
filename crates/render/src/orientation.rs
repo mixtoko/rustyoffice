@@ -109,7 +109,8 @@ fn turn(b: &[u8], o: u8) -> Option<Vec<u8>> {
         return Some(j);
     }
     let (w, h) = crate::image_read::dimensions(b)?;
-    if w as u64 * h as u64 > crate::canvas::MAX_PIXELS {
+    // Few bytes that say they are a huge picture are not worth its memory.
+    if w as u64 * h as u64 > crate::canvas::MAX_PIXELS.min(b.len() as u64 * 4000) {
         return None;
     }
     let mut im = crate::image_read::decode(b)?;
