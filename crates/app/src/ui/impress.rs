@@ -1068,6 +1068,11 @@ impl App {
             }
             Action::Copy | Action::Cut => return self.copy_slides(a == Action::Cut),
             Action::All => {
+                // Just opened, there is no editor yet.
+                if let Err(e) = self.load_slides() {
+                    self.notify(e);
+                    return None;
+                }
                 let f = &mut self.fonts;
                 let v = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                     Some(View::Slides(v)) => v,

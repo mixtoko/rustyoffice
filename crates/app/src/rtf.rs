@@ -6,7 +6,7 @@ pub fn from_docx(docx: &[u8]) -> odf::ConvResult {
     let mut fonts = render::Fonts::default();
     let mut paint = |c: &ooxml::chart::Chart, (w, h): (f32, f32)| {
         let commands = render::charts::draw(c, 0., 0., w, h, &mut fonts);
-        paint_png(&commands, [0., 0., w, h])
+        paint_png(&commands, [0., 0., w, h], 72.)
     };
     odf::text::to_rtf(docx, &mut paint)
 }

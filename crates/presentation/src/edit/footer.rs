@@ -45,6 +45,33 @@ impl Editor {
         }
         p
     }
+    /// The footer a slide put after another one should have: that of the slide before or, if that
+    /// is the title slide, of the one that comes next.
+    pub(super) fn footer_around(&mut self, before: Option<usize>) -> Footer {
+        let at = before.map_or(0, |b| b);
+        for i in [Some(at), before.map(|b| b + 1)].into_iter().flatten().filter(|i| *i < self.num()).collect::<Vec<_>>() {
+            let f = self.footer(i);
+            if f != Footer::default() {
+                return f;
+            }
+            if !self.is_title_slide(i) {
+                break;
+            }
+        }
+        Footer::default()
+    }
+    /// Puts it on the new slide `i`, as far as its layout has places for it.
+    pub(super) fn follow_footer(&mut self, i: usize, mut f: Footer) -> R<()> {
+        if f == Footer::default() || self.is_title_slide(i) {
+            return Ok(());
+        }
+        let has = self.footer_idx(i);
+        let place = |k: &str| has.iter().any(|x| x.0 == k);
+        f.number &= place("sldNum");
+        f.date = f.date.filter(|_| place("dt"));
+        f.text = f.text.filter(|_| place("ftr"));
+        if f == Footer::default() { Ok(()) } else { self.set_footer(&[i], &f, true) }
+    }
     /// Whether slide `i` is a title slide (its layout is, or it has a centred title).
     pub fn is_title_slide(&mut self, i: usize) -> bool {
         let has = self.xml(i).is_ok_and(|x| tree_of(&x.0.root).is_some_and(|t| t.elems().any(|f| ph_type(f).as_deref() == Some("ctrTitle"))));

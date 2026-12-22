@@ -188,6 +188,51 @@ pub fn encode_png(im: &image::RgbaImage) -> Option<Vec<u8>> {
     Some(o)
 }
 
+/// Position right after the size of a PNG, where the resolution goes.
+const AFTER_HEADER: usize = 33;
+
+/// The PNG saying how many of its pixels go in an inch, so that it is pasted at its real size.
+pub fn with_resolution(mut png: Vec<u8>, ppi: f32) -> Vec<u8> {
+    let per_metre = (ppi / 0.0254).round() as u32;
+    if png.len() < AFTER_HEADER || !(1. ..1e6).contains(&ppi) {
+        return png;
+    }
+    let mut c = b"pHYs".to_vec();
+    c.extend_from_slice(&per_metre.to_be_bytes());
+    c.extend_from_slice(&per_metre.to_be_bytes());
+    c.push(1);
+    let crc = !c.iter().fold(!0u32, |r, b| (0..8).fold(r ^ *b as u32, |r, _| (r >> 1) ^ if r & 1 == 1 { 0xEDB8_8320 } else { 0 }));
+    c.splice(0..0, 9u32.to_be_bytes());
+    c.extend_from_slice(&crc.to_be_bytes());
+    png.splice(AFTER_HEADER..AFTER_HEADER, c);
+    png
+}
+
+/// Size in pixels of 1/96 inch at which to paste an image of `size`, from the resolution a PNG
+/// gives; without it, its own size.
+pub fn pasted_size(b: &[u8], size: (u32, u32)) -> (u32, u32) {
+    let be32 = |i: usize| Some(u32::from_be_bytes(b.get(i..i.checked_add(4)?)?.try_into().ok()?));
+    let find = || {
+        if !b.starts_with(b"\x89PNG") {
+            return None;
+        }
+        let mut i = 8usize;
+        loop {
+            match b.get(i.checked_add(4)?..i.checked_add(8)?)? {
+                b"pHYs" if b.get(i + 16) == Some(&1) => return Some((be32(i + 8)?, be32(i + 12)?)),
+                b"IDAT" => return None,
+                _ => i = i.checked_add(12)?.checked_add(be32(i)? as usize)?,
+            }
+        }
+    };
+    let side = |n: u32, per_metre: u32| ((n as f64 * 96. / (per_metre as f64 * 0.0254)).round() as u32).max(1);
+    match find() {
+        // From 20 to 5000 pixels an inch: anything else is a mistake.
+        Some((x, y)) if (800..200_000).contains(&x) && (800..200_000).contains(&y) => (side(size.0, x), side(size.1, y)),
+        _ => size,
+    }
+}
+
 /// Text another program left: UTF-8 or UTF-16 with its byte order mark (some browsers), without
 /// the NUL some programs add at the end.
 pub fn decode_text(v: &[u8]) -> Option<String> {
@@ -396,6 +441,17 @@ mod tests {
             self.0.fetch_add(1, Ordering::SeqCst);
             (mime == HTML).then(|| b"<b>x</b>".to_vec())
         }
+    }
+
+    #[test]
+    fn a_png_with_its_resolution_keeps_its_real_size() {
+        let png = encode_png(&image::RgbaImage::new(150, 75)).unwrap();
+        assert_eq!(pasted_size(&png, (150, 75)), (150, 75));
+        let b = with_resolution(png, 144.);
+        assert_eq!(pasted_size(&b, (150, 75)), (100, 50));
+        // Still a good PNG for everyone (its checksum included).
+        assert_eq!(image::load_from_memory(&b).unwrap().width(), 150);
+        assert_eq!(pasted_size(&b[..40], (150, 75)), (150, 75));
     }
 
     #[test]

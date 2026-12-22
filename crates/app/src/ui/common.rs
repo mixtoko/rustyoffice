@@ -109,7 +109,7 @@ impl App {
             Dialog::Preferences(_) => Some(Op::PrefsAccept),
             Dialog::TemplateName { .. } => Some(Op::TemplateAccept),
             Dialog::Recover(_) => Some(Op::RecoverAll),
-            Dialog::Templates(_) => None,
+            Dialog::Templates(g) => g.accept(),
         };
         let r = match k {
             Key::Esc => self.common_op(Op::Close),
