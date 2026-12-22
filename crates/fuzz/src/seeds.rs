@@ -850,6 +850,8 @@ pub fn pdf() -> Vec<Vec<u8>> {
         include_bytes!("../../pdf_import/tests/fixtures/libreoffice-password.pdf").to_vec(),
     ];
     v.extend(pdf_import::hostile::all());
+    // Those of `all` open without a password.
+    v.extend([3, 7].map(|k| pdf_import::hostile::protected(&pdf_import::hostile::form(), pdf_import::hostile::WAYS[k], [PDF_PASSWORD, "owner"], -4)));
     v
 }
 

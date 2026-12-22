@@ -994,7 +994,8 @@ ese valor no es para ese campo	quel valore non è adatto a quel campo
 no hay letras para escribir ese texto en el formulario	non ci sono caratteri per scrivere quel testo nel modulo
 quien firmó el PDF no permite cambiarlo	chi ha firmato il PDF non permette di modificarlo
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	un campo del modulo non è compreso del tutto e non si può modificare senza perdere qualcosa
-un formulario cifrado no se puede rellenar todavía	un modulo cifrato non può ancora essere compilato
+los permisos del PDF no dejan rellenar el formulario	le autorizzazioni del PDF non permettono di compilare il modulo
+el cifrado del PDF no se puede escribir	la cifratura del PDF non può essere scritta
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Le sequenze temporali richiedono una cartella che conti le date dal 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Una sequenza temporale richiede un campo che contenga solo date
 Todos los periodos	Tutti i periodi
