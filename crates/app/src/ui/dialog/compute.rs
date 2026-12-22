@@ -71,7 +71,7 @@ impl App {
         let titles = r.f1 > r.f0 && (r.c0..=r.c1).any(|c| text(r.f0, c) && !text(r.f0 + 1, c));
         Some((r, titles))
     }
-    fn go_to_new_sheet(&mut self, i: usize) {
+    pub(in super::super) fn go_to_new_sheet(&mut self, i: usize) {
         if let Some(v) = self.sheet_view() {
             v.go_to_sheet(i);
         }

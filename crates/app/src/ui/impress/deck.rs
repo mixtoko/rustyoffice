@@ -52,6 +52,8 @@ pub(super) fn slide_menu() -> [bar::Choice; 4] {
 pub enum FilesFor {
     Slides,
     Album,
+    /// Sheets of another workbook.
+    Sheets,
 }
 
 /// `1-3, 5` as positions from 0, in the order written. `None` if it is not understood.
@@ -241,10 +243,14 @@ impl App {
     pub(in crate::ui) fn slides_files(&mut self, id: u64, what: FilesFor, files: Vec<PathBuf>) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
+        if what == FilesFor::Sheets {
+            return files.first().map_or((), |f| self.open_sheets_of(f));
+        }
         if self.slides().is_none() || files.is_empty() {
             return;
         }
         match what {
+            FilesFor::Sheets => {}
             FilesFor::Slides => self.open_import(&files[0]),
             FilesFor::Album => {
                 let mut pictures = files;

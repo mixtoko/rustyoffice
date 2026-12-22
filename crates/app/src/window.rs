@@ -574,6 +574,7 @@ impl<P: Screen> Frame<P> {
                     let d = rfd::FileDialog::new();
                     let r = match what {
                         crate::ui::FilesFor::Slides => d.set_title(crate::lang::tr("Importar diapositivas")).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Sheets => d.set_title(crate::lang::tr("Insertar hojas de un archivo")).add_filter(crate::lang::tr(crate::component::Component::Calc.token().kinds), crate::component::Component::Calc.token().extensions).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Album => d.set_title(crate::lang::tr("Álbum de fotos")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_files(),
                     };
                     if let Some(r) = r {

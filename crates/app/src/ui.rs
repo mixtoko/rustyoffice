@@ -1833,6 +1833,9 @@ impl App {
         match a {
             Action::Writer(m) => return self.writer_op(m),
             Action::Dialog(d) => {
+                if let Some(o) = self.sheets_file(d) {
+                    return Some(o);
+                }
                 self.dialog_action(d);
                 return self.run_chosen();
             }
@@ -2813,6 +2816,8 @@ mod data_tools_tests;
 mod calc_tests;
 #[cfg(test)]
 mod cells_tests;
+#[cfg(test)]
+mod calc_more_tests;
 #[cfg(test)]
 mod word_tests;
 #[cfg(test)]

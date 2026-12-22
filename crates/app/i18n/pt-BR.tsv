@@ -928,3 +928,20 @@ No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta 
 Para firmarlo: Archivo > Firmar digitalmente…	Para assiná-lo: Arquivo > Assinar digitalmente…
 Un documento con contraseña no se puede firmar todavía	Um documento com senha ainda não pode ser assinado
 Ya se está firmando un documento	Um documento já está sendo assinado
+1 celda no cumple su validación: está seleccionada	1 célula não atende à sua validação: está selecionada
+Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Algo não veio com as planilhas: gráficos, imagens, tabelas ou fórmulas que usam outras planilhas dessa pasta (vem o resultado)
+Con sus fórmulas y formatos, detrás de la hoja actual.	Com suas fórmulas e formatos, depois da planilha atual.
+Desordenar las filas	Embaralhar as linhas
+Destacar valores	Realçar valores
+Eliminar todos los comentarios	Excluir todos os comentários
+La hoja no tiene validación de datos	A planilha não tem validação de dados
+Las primeras {} celdas que no cumplen su validación están seleccionadas	As primeiras {} células que não atendem à sua validação estão selecionadas
+Líneas de la cuadrícula	Linhas de grade
+Son demasiadas celdas: no se han podido mirar todas	São células demais: não foi possível verificar todas
+Todas las hojas	Todas as planilhas
+Todos los datos cumplen su validación	Todos os dados atendem à sua validação
+{} celdas no cumplen su validación: están seleccionadas	{} células não atendem à sua validação: estão selecionadas
+Insertar hojas de un archivo…	Inserir planilhas de um arquivo…
+La copia no lleva las tablas, las segmentaciones ni los controles	A cópia não inclui as tabelas, as segmentações nem os controles
+Insertar hojas de un archivo	Inserir planilhas de um arquivo
+El libro no tiene nombres	A pasta não tem nomes

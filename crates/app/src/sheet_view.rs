@@ -328,6 +328,18 @@ impl SheetView {
             s.others.clear();
         }
     }
+    /// Several ranges at once, from the first one.
+    pub fn choose_all(&mut self, mut v: Vec<Range>) {
+        if v.is_empty() {
+            return;
+        }
+        let first = v.remove(0);
+        self.choose(first);
+        if let Some(s) = self.est.get_mut(self.idx) {
+            s.others = v;
+        }
+        self.focus();
+    }
     pub fn sheet(&self) -> Option<Arc<Sheet>> {
         self.workbook.sheets.get(self.idx).cloned()
     }

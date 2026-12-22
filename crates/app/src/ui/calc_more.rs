@@ -23,10 +23,21 @@ pub(in super::super) enum More {
     Titles,
     /// Every note of the sheet: shown, hidden or deleted.
     Notes(Option<bool>),
+    /// Selects what its validation would not let in.
+    Invalid,
+    /// Asks for a workbook to insert its sheets.
+    FromFile,
+    /// The list of names to insert, and the one with that position.
+    Names,
+    Name(u16),
 }
 pub(super) const fn order(a: More) -> Action {
     Action::Dialog(Act::Calc(CalcAct::More(a)))
 }
+
+/// Names in the menu, and invalid cells selected, at most.
+const MAX_NAMES: usize = 200;
+const MAX_INVALID: usize = 500;
 
 /// Different each time: only for the numbers a person asks for at random.
 pub(super) fn seed() -> u64 {
@@ -55,6 +66,17 @@ impl App {
             }
             return;
         }
+        if let More::Name(k) = a {
+            return self.insert_name(k as usize);
+        }
+        if a == More::Names {
+            let v = self.names_menu();
+            if v.is_empty() {
+                return self.notify("El libro no tiene nombres");
+            }
+            let (x, y) = self.name_place();
+            return self.open_menu(x, y, v);
+        }
         if a == More::CellsMenu {
             let (x, y) = self.menu_pos;
             let v = self.more_cells_menu();
@@ -65,7 +87,8 @@ impl App {
         }
         let Some((i, r, _)) = self.active() else { return };
         match a {
-            More::CellsMenu | More::Colors => {}
+            More::CellsMenu | More::Colors | More::FromFile | More::Names | More::Name(_) => {}
+            More::Invalid => self.select_invalid(),
             More::Show(w) => {
                 let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
                 let on = match w {
@@ -104,11 +127,104 @@ impl App {
             More::Titles => self.open_titles(i, r),
         }
     }
+    /// The names that this sheet can use.
+    fn names_menu(&self) -> Vec<bar::Choice> {
+        let Some(View::Sheet(v)) = self.view() else { return vec![] };
+        let mut names: Vec<(usize, &::spreadsheet::Name)> = v.workbook.names.iter().enumerate().filter(|(k, n)| *k <= u16::MAX as usize && !n.name.starts_with('_') && n.sheet.is_none_or(|s| s == v.idx)).collect();
+        names.sort_by_key(|n| n.1.name.to_lowercase());
+        names.truncate(MAX_NAMES);
+        names.into_iter().map(|(k, n)| op(n.name.clone(), "", order(More::Name(k as u16)))).collect()
+    }
+    /// Under the cell.
+    fn name_place(&mut self) -> (f32, f32) {
+        let Some((_, _, (f, c))) = self.active() else { return self.menu_pos };
+        self.sheet_view().map_or((0., 0.), |v| {
+            let b = v.bbox(Range::single(f, c));
+            (b[0], b[1] + b[3])
+        })
+    }
+    /// A name in the formula being typed, or in a new one.
+    fn insert_name(&mut self, k: usize) {
+        let Some(n) = self.sheet_view().and_then(|v| v.workbook.names.get(k).map(|n| n.name.clone())) else { return };
+        if !self.is_editing() && !self.start_cell(Some("=")) {
+            return;
+        }
+        let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) else { return };
+        if c.field.text.is_empty() {
+            c.field.insert("=");
+        }
+        c.field.insert(&n);
+        self.mark();
+    }
+    fn select_invalid(&mut self) {
+        let Some(v) = self.sheet_view() else { return };
+        if v.sheet().is_none_or(|h| h.validations.is_empty()) {
+            return self.notify("La hoja no tiene validación de datos");
+        }
+        let (found, all) = v.workbook.invalid_cells(v.idx, MAX_INVALID);
+        if found.is_empty() {
+            return self.notify(if all { "Todos los datos cumplen su validación" } else { "Son demasiadas celdas: no se han podido mirar todas" });
+        }
+        let n = found.len();
+        v.choose_all(found.into_iter().map(|(f, c)| Range::single(f, c)).collect());
+        self.notify(match (n, all) {
+            (1, true) => "1 celda no cumple su validación: está seleccionada".to_string(),
+            (n, true) => trf!("{} celdas no cumplen su validación: están seleccionadas", n),
+            (n, false) => trf!("Las primeras {} celdas que no cumplen su validación están seleccionadas", n),
+        });
+    }
+    /// The order that needs a file, which is not for the dialogs.
+    pub(super) fn sheets_file(&mut self, a: Act) -> Option<WindowCommand> {
+        if a != Act::Calc(CalcAct::More(More::FromFile)) || !self.can_edit() || !self.confirm_cell(0, 0) {
+            return None;
+        }
+        self.sheet_view()?;
+        Some(WindowCommand::Files(self.tabs.get(self.current)?.id, FilesFor::Sheets))
+    }
+    /// Which sheets of that workbook to insert.
+    pub(super) fn open_sheets_of(&mut self, path: &std::path::Path) {
+        if self.sheet_view().is_none() {
+            return;
+        }
+        let read = || {
+            let b = crate::formats::read(path)?.0;
+            let text = |e: ooxml::Error| e.to_string();
+            let l = ::spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).map_err(text)?, &mut |_| {}).map_err(text)?;
+            Ok((l, ::spreadsheet::edit::Editor::new(b, false).map_err(text)?))
+        };
+        let read: Result<_, String> = catch_unwind(AssertUnwindSafe(read)).unwrap_or_else(|_| Err("no se ha podido leer".into()));
+        let (from, mut other) = match read {
+            Ok(x) => x,
+            Err(e) => {
+                let e = e.strip_prefix(crate::formats::FOREIGN).unwrap_or(&e).to_string();
+                return self.notify(trf!("No se puede importar: {}", e));
+            }
+        };
+        let mut names = vec![crate::lang::tr("Todas las hojas").to_string()];
+        names.extend(from.sheets.iter().map(|h| h.name.clone()));
+        let one = from.sheets.len() == 1;
+        let items = vec![Item::Choice(1, "Hoja", names, one as usize), Item::Note("Con sus fórmulas y formatos, detrás de la hoja actual.")];
+        let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
+            let which: Vec<usize> = match v.choice(1) {
+                0 => (0..from.sheets.len()).collect(),
+                k => vec![k - 1],
+            };
+            let (i, lost) = app.dialog_edit(|e, w| e.import_sheets(&mut w.workbook, w.idx, &from, &mut other, &which))?;
+            app.go_to_new_sheet(i);
+            if lost {
+                app.notify("Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)");
+            }
+            Ok(())
+        };
+        let mut f = Form::new("Insertar hojas de un archivo", items, Box::new(apply));
+        f.width = 420.;
+        self.open_form(f, vec![]);
+    }
     fn more_cells_menu(&self) -> Vec<bar::Choice> {
         let o = |s: &'static str, a: More| op(s, "", order(a));
         let mut v = vec![o("Borrar parte del contenido…", More::Clear), o("Convertir fórmulas en valores", More::ToValues), rule()];
         v.extend(letters::CASES.iter().map(|c| o(c.0, More::Case(c.1))));
-        v.extend([rule(), o("Números al azar…", More::Random), o("Desordenar las filas", More::Shuffle), o("Crear nombres con los títulos…", More::Titles)]);
+        v.extend([rule(), o("Números al azar…", More::Random), o("Desordenar las filas", More::Shuffle), o("Crear nombres con los títulos…", More::Titles), o("Insertar un nombre…", More::Names), o("Seleccionar los datos no válidos", More::Invalid)]);
         if matches!(self.view(), Some(View::Sheet(v)) if v.sheet().is_some_and(|h| !h.comments.is_empty())) {
             v.extend([rule(), o("Mostrar todos los comentarios", More::Notes(Some(true))), o("Ocultar todos los comentarios", More::Notes(Some(false))), o("Eliminar todos los comentarios", More::Notes(None))]);
         }
