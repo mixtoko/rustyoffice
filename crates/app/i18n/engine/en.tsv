@@ -948,3 +948,4 @@ ese archivo no tiene estilos	that file has no styles
 ese archivo usa una variante de formato que aquí no se lee	that file uses a format variant that is not read here
 esos estilos ya están en el documento	those styles are already in the document
 la tabla no cabe en una diapositiva	the table does not fit on a slide
+un CSV solo guarda valores: guárdalo como libro (.xlsx)	a CSV file only keeps values: save it as a workbook (.xlsx)

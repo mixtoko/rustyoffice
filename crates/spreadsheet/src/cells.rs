@@ -298,11 +298,12 @@ impl Editor {
     pub fn recalculate(&mut self, l: &mut Workbook) -> R<()> {
         const ALIVE: [&str; 8] = ["NOW", "TODAY", "RAND", "OFFSET", "INDIRECT", "INFO", "CELL", "SUBTOTAL"];
         self.wait_graph(l);
-        let mut start = vec![];
+        let (mut start, all) = self.take_late();
+        start.retain(|p| l.sheets.get(p.0).is_some_and(|h| h.formula_at(p.1, p.2).is_some()));
         for (i, h) in l.sheets.iter().enumerate() {
             for (f, c, _) in &h.formulas {
                 let (f, c) = (*f, *c as u32);
-                if h.no_value.contains(&(f, c)) || h.formula(f, c).is_some_and(|t| ALIVE.iter().any(|x| t.to_uppercase().contains(x))) {
+                if all || h.no_value.contains(&(f, c)) || h.formula(f, c).is_some_and(|t| ALIVE.iter().any(|x| t.to_uppercase().contains(x))) {
                     start.push((i, f, c));
                 }
             }
@@ -316,7 +317,9 @@ impl Editor {
         what.extend(start);
         what.sort_unstable();
         what.dedup();
+        let asked = std::mem::replace(&mut self.computing, true);
         self.recompute(l, &what, &mut vec![]);
+        self.computing = asked;
         Ok(())
     }
 

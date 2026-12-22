@@ -48,6 +48,7 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - Pivot tables, subtotals and new sheets get labels in the locale's language ("Sum of", "Grand Total", "Sheet1"); CSV uses its separator and decimal point.
 - Format Cells: numbers, alignment, font, borders, fill, protection.
 - Several formats in the text of a cell: while editing, in the cell or in the input line, select a part and give it bold, italic, underline, strikethrough, colour, font, size, superscript or subscript. Kept when copying, replacing and saving in XLSX and ODS.
+- Automatic or manual calculation (Cells > Calculation Options): by hand, F9 computes what is pending, which the status bar shows, and Ctrl+Shift+F9 everything; circular references can be iterated, with a number of steps and a minimum change. Kept in XLSX and ODS.
 - Several sheets at once: Ctrl or Shift on their tabs (or Ctrl+Shift+Page Up/Down) and what is typed, deleted, formatted, pasted, inserted or removed goes to all of them, undone in one step; they can be printed or exported on their own.
 - Conditional formatting with colour scales, icon sets and data bars (with axis and negative values).
 - Sparklines (line, column, win or loss) and shapes with text, arrows and callouts: insert, move and edit; kept in XLSX and ODS.

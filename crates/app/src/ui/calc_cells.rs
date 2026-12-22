@@ -25,6 +25,8 @@ pub(in super::super) enum CellsOp {
     /// Freezes the first row (`true`) or the first column.
     FreezeFirst(bool),
     Recalculate,
+    /// How the workbook is computed: the dialog, or by hand and by itself.
+    Calculation,
     /// All the sheets are chosen at once, or only the one in view.
     Group(bool),
 }
@@ -91,6 +93,9 @@ impl App {
         if let CellsOp::Group(all) = a {
             return self.group_sheets(all);
         }
+        if a == CellsOp::Calculation {
+            return self.open_calculation();
+        }
         if a == CellsOp::Recalculate {
             self.confirm_cell(0, 0);
             self.edit(|e, v| e.recalculate(&mut v.workbook));
@@ -101,7 +106,7 @@ impl App {
         }
         let Some((sheet, r, _)) = self.active() else { return };
         match a {
-            CellsOp::Menu | CellsOp::Recalculate | CellsOp::Group(_) => {}
+            CellsOp::Menu | CellsOp::Recalculate | CellsOp::Calculation | CellsOp::Group(_) => {}
             CellsOp::Insert | CellsOp::Delete => {
                 let insert = a == CellsOp::Insert;
                 let Some((_, r, _)) = self.only_range() else { return };
@@ -332,6 +337,7 @@ impl App {
             entry(if formulas { "Mostrar los resultados" } else { "Mostrar las fórmulas" }, "Ctrl+`", CellsOp::Formulas),
             rtl_entry(self.sheet_view().is_some_and(|v| v.rtl())),
             entry("Volver a calcular", "F9", CellsOp::Recalculate),
+            entry("Opciones de cálculo…", "", CellsOp::Calculation),
             op(format!("{} ▸", crate::lang::tr("Más órdenes de celdas")), "", calc_more::order(calc_more::More::CellsMenu)),
         ];
         self.open_menu(c[0], c[1] + c[3] + 1., v);

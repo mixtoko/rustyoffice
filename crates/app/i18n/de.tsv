@@ -3716,3 +3716,14 @@ Hojas elegidas	Ausgewählte Tabellen
 Elegir todas las hojas	Alle Tabellen auswählen
 Dejar de elegir varias hojas	Tabellenauswahl aufheben
 {} hojas a la vez  ×	{} Tabellen gleichzeitig  ×
+Opciones de cálculo…	Berechnungsoptionen…
+Opciones de cálculo	Berechnungsoptionen
+Cambio mínimo	Minimale Änderung
+Cálculos pendientes (F9)	Berechnungen ausstehend (F9)
+El cambio mínimo no puede ser negativo	Die minimale Änderung darf nicht negativ sein
+Las repeticiones van de 1 a {}	Die Schritte reichen von 1 bis {}
+Manual (con F9)	Manuell (mit F9)
+Repeticiones	Schritte
+Repetir las referencias circulares	Zirkuläre Bezüge iterieren
+como mucho	höchstens
+para seguir repitiendo	um weiter zu iterieren
