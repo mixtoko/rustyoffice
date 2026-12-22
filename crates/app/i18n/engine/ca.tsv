@@ -1014,3 +1014,12 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	té uns grups que no s’entenen
 no se ha podido leer el diccionario personal	no s'ha pogut llegir el diccionari personal
 el diccionario personal está lleno	el diccionari personal és ple
+Los datos XML propios del documento (customXml) no se guardan en ODT.	Les dades XML pròpies del document (customXml) no es desen en ODT.
+elige un vídeo o un sonido	tria un vídeo o un so
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	mostra els valors com a diferències, acumulats o percentatges d'un altre element
+se ordena por los valores de una sola columna	s'ordena pels valors d'una sola columna
+se ordena por un valor que no tiene	s'ordena per un valor que no té
+tiene un valor de un campo que no existe	té un valor d'un camp que no existeix
+usa una función que no se conoce aquí	fa servir una funció que aquí no es coneix
+Una tabla dinámica admite 256 valores como mucho	Una taula dinàmica admet 256 valors com a màxim
+tiene más de 256 valores	té més de 256 valors

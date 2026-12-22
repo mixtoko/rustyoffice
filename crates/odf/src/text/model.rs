@@ -368,6 +368,7 @@ pub struct Image {
     pub description: String,
     /// Washed out, as a picture watermark.
     pub washout: bool,
+    pub look: ooxml::picture::Look,
 }
 /// A chart, already translated for the format it goes to.
 #[derive(Clone, Debug, Default, PartialEq)]

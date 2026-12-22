@@ -3834,7 +3834,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Remplir le formulaire du PDF…
 Formulario guardado en el PDF	Formulaire enregistré dans le PDF
 Guardando el formulario…	Enregistrement du formulaire…
-Guardar en el PDF	Enregistrer dans le PDF
+Guardar en este PDF	Enregistrer dans ce PDF
+Copia guardada en «{}»	Copie enregistrée dans « {} »
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Ce PDF est en lecture seule ou se trouve dans un dossier où vous ne pouvez pas écrire : il est enregistré dans une copie.
+Está en {}	Dans {}
+El PDF abierto sigue como estaba.	Le PDF ouvert reste tel qu'il était.
+No hay nada que guardar: los campos están como en el PDF	Il n'y a rien à enregistrer : les champs sont comme dans le PDF
+Se ha guardado «{}»	« {} » a été enregistré
+ese archivo está abierto en otra pestaña	ce fichier est ouvert dans un autre onglet
+una copia va en otro archivo	une copie va dans un autre fichier
+ya existe {}	{} existe déjà
+{} relleno	{} rempli
 Marcar	Sélectionner
 No se puede rellenar: {}	Impossible de remplir : {}
 Quien firmó el PDF no permite cambiarlo	Le signataire du PDF ne permet pas de le modifier
@@ -3893,6 +3903,19 @@ Se dan por buenas en todos los idiomas	Acceptés dans toutes les langues
 Datos del gráfico	Données du graphique
 Los datos del gráfico están en la hoja «{}»	Les données du graphique sont dans la feuille « {} »
 el gráfico copiado no se entiende	le graphique copié est illisible
+Blanco y negro	Noir et blanc
+Brillo (%)	Luminosité (%)
+Colores	Couleurs
+Contraste (%)	Contraste (%)
+Esa imagen ya no está	Cette image n’est plus là
+Escribe un número de {0} a {1}	Saisissez un nombre de {0} à {1}
+Formato de imagen	Format de l’image
+Formato de imagen…	Format de l’image…
+Los de la imagen	Celles de l’image
+Parte que se oculta por cada lado, en % de la imagen:	Partie masquée de chaque côté, en % de l’image :
+de -100 a 100	de -100 à 100
+eso no es una imagen	ce n’est pas une image
+no puede quedar sin nada que ver	il doit en rester une partie visible
 Agrupar el campo…	Grouper le champ…
 Desagrupar el campo	Dissocier le champ
 Agrupar un campo	Grouper un champ
@@ -3946,3 +3969,47 @@ Si se cierra ahora, se queda sin firmar.	Si vous fermez maintenant, il ne sera p
 No terminarlo	Ne pas terminer
 Se cerrará cuando esté terminado	Il se fermera une fois terminé
 Se cerrará cuando esté firmado	Il se fermera une fois signé
+Empieza	Démarre
+Al acabar la presentación	À la fin du diaporama
+Al pasar de diapositiva	Au changement de diapositive
+Al pulsar sobre él	En cliquant dessus
+Elige antes un audio o un vídeo	Choisissez d'abord un son ou une vidéo
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Les vidéos s'ouvrent dans le lecteur du système, qui décide quand s'arrêter et s'il répète.
+Ocultarlo durante la presentación	Le masquer pendant le diaporama
+Repetir hasta que se pare	Répéter jusqu'à l'arrêt
+Reproducción del audio	Lecture du son
+Reproducción del vídeo	Lecture de la vidéo
+Reproducción del audio o vídeo…	Lecture du son ou de la vidéo…
+Se para	S'arrête
+Se verá mientras solo empiece al pulsar sobre él.	Il reste visible tant qu'il ne démarre qu'en cliquant dessus.
+Solo, al llegar a la diapositiva	Tout seul, à l'arrivée de la diapositive
+Tras varias diapositivas	Après plusieurs diapositives
+escribe cuántas diapositivas, con esta	saisissez le nombre de diapositives, celle-ci comprise
+Parar	Arrêter
+Reproducir	Lire
+Reproducir o parar	Lire ou arrêter
+Ordenar el campo…	Trier le champ…
+% de la columna	% de la colonne
+% de la fila	% de la ligne
+% del total	% du total
+Cuántos	Combien
+El valor	La valeur
+Escribe cuántos elementos quieres, de 1 en adelante	Saisissez le nombre d'éléments voulus, 1 ou plus
+Los mayores	Les plus grands
+Los menores	Les plus petits
+Mostrar como	Afficher comme
+Opciones del valor	Options de la valeur
+Ordenar por	Trier par
+Ordenar un campo	Trier un champ
+Pon antes el campo en las filas o en las columnas	Placez d'abord le champ dans les lignes ou les colonnes
+Según	Selon
+Su nombre	Son nom
+Un campo ya se llama así: elige otro título	Un champ porte déjà ce nom : choisissez un autre titre
+Vacío: el de siempre	Vide : l'habituel
+Eje vertical	Axe vertical
+Etiquetas de datos	Étiquettes de données
+Todo el gráfico	Tout le graphique
+Título del eje horizontal	Titre de l’axe horizontal
+Título del eje secundario	Titre de l’axe secondaire
+Título del eje vertical	Titre de l’axe vertical
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La présentation lance trop de vidéos ou de sons d'elle-même : cliquez sur ceux qui manquent

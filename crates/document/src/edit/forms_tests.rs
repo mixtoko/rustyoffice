@@ -252,7 +252,7 @@ fn next_one_among_many_and_together() {
     let lock = "<w:lock w:val=\"contentLocked\"/>";
     let many: String = (0..N).map(|i| format!("<w:p>{}</w:p>", one(if i == 0 || i == N - 1 { "" } else { lock }, "x"))).collect();
     let e = editor(&many, None);
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     let f = e.next_form((e.start(), e.start()), false).unwrap();
     assert_eq!(f.start.p, e.final_().p);
     assert_eq!(e.next_form((f.start, f.end), true).unwrap().start, e.start());

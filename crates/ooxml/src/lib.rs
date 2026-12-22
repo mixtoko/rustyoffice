@@ -10,6 +10,7 @@ pub mod shapes;
 pub mod smartart;
 pub mod theme;
 pub mod paper;
+pub mod picture;
 pub mod properties;
 pub mod regional;
 pub mod xml;
@@ -29,6 +30,18 @@ use std::io::{BufReader, Cursor, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use xml::{Reader, Node};
+
+/// The functions newer than an XLS, that names them with `_xlfn.`, which an XLSX saves without it. Some
+/// programs leave it in the XLSX too, and there others do not know them so.
+const NEEDLESS_PREFIX: [&str; 15] = [
+    "IFERROR", "COUNTIFS", "SUMIFS", "AVERAGEIF", "AVERAGEIFS", "CUBEKPIMEMBER", "CUBEMEMBER", "CUBEMEMBERPROPERTY", "CUBERANKEDMEMBER", "CUBESET", "CUBESETCOUNT", "CUBEVALUE",
+    "NETWORKDAYS.INTL", "WORKDAY.INTL", "ISO.CEILING",
+];
+/// The name of one of those functions without the prefix it should not have in an XLSX.
+pub fn without_needless_prefix(name: &str) -> Option<&str> {
+    let n = name.get(..6).filter(|p| p.eq_ignore_ascii_case("_xlfn.")).and(name.get(6..))?;
+    NEEDLESS_PREFIX.iter().any(|x| x.eq_ignore_ascii_case(n)).then_some(n)
+}
 
 const MAX_PART: u64 = 512 << 20;
 const MAX_TOTAL: u64 = 1 << 30;

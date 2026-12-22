@@ -3834,7 +3834,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Preencher o formulário do PDF…
 Formulario guardado en el PDF	Formulário guardado no PDF
 Guardando el formulario…	A guardar o formulário…
-Guardar en el PDF	Guardar no PDF
+Guardar en este PDF	Guardar neste PDF
+Copia guardada en «{}»	Cópia guardada em «{}»
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Este PDF é só de leitura ou está numa pasta onde não pode escrever: é guardado numa cópia.
+Está en {}	Está em {}
+El PDF abierto sigue como estaba.	O PDF aberto fica como estava.
+No hay nada que guardar: los campos están como en el PDF	Não há nada para guardar: os campos estão como no PDF
+Se ha guardado «{}»	«{}» foi guardado
+ese archivo está abierto en otra pestaña	esse ficheiro está aberto noutro separador
+una copia va en otro archivo	uma cópia vai para outro ficheiro
+ya existe {}	{} já existe
+{} relleno	{} preenchido
 Marcar	Marcar
 No se puede rellenar: {}	Não é possível preencher: {}
 Quien firmó el PDF no permite cambiarlo	Quem assinou o PDF não permite alterá-lo
@@ -3893,6 +3903,19 @@ Se dan por buenas en todos los idiomas	Aceites em todas as línguas
 Datos del gráfico	Dados do gráfico
 Los datos del gráfico están en la hoja «{}»	Os dados do gráfico estão na folha «{}»
 el gráfico copiado no se entiende	não é possível ler o gráfico copiado
+Blanco y negro	Preto e branco
+Brillo (%)	Brilho (%)
+Colores	Cores
+Contraste (%)	Contraste (%)
+Esa imagen ya no está	Essa imagem já não está lá
+Escribe un número de {0} a {1}	Escreva um número de {0} a {1}
+Formato de imagen	Formato da imagem
+Formato de imagen…	Formato da imagem…
+Los de la imagen	As da imagem
+Parte que se oculta por cada lado, en % de la imagen:	Parte ocultada em cada lado, em % da imagem:
+de -100 a 100	de -100 a 100
+eso no es una imagen	isso não é uma imagem
+no puede quedar sin nada que ver	tem de ficar alguma parte visível
 Agrupar el campo…	Agrupar o campo…
 Desagrupar el campo	Desagrupar o campo
 Agrupar un campo	Agrupar um campo
@@ -3946,3 +3969,47 @@ Si se cierra ahora, se queda sin firmar.	Se fechar agora, não ficará assinado.
 No terminarlo	Não concluir
 Se cerrará cuando esté terminado	Fecha quando estiver concluído
 Se cerrará cuando esté firmado	Fecha quando estiver assinado
+Empieza	Começa
+Al acabar la presentación	No fim da apresentação
+Al pasar de diapositiva	Ao mudar de diapositivo
+Al pulsar sobre él	Ao clicar nele
+Elige antes un audio o un vídeo	Escolha primeiro um áudio ou um vídeo
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Os vídeos abrem no leitor do sistema, que decide quando parar e se repete.
+Ocultarlo durante la presentación	Ocultá-lo durante a apresentação
+Repetir hasta que se pare	Repetir até ser parado
+Reproducción del audio	Reprodução do áudio
+Reproducción del vídeo	Reprodução do vídeo
+Reproducción del audio o vídeo…	Reprodução do áudio ou vídeo…
+Se para	Para
+Se verá mientras solo empiece al pulsar sobre él.	Continua visível enquanto só começar ao clicar nele.
+Solo, al llegar a la diapositiva	Sozinho, ao chegar ao diapositivo
+Tras varias diapositivas	Após vários diapositivos
+escribe cuántas diapositivas, con esta	escreva quantos diapositivos, incluindo este
+Parar	Parar
+Reproducir	Reproduzir
+Reproducir o parar	Reproduzir ou parar
+Ordenar el campo…	Ordenar o campo…
+% de la columna	% da coluna
+% de la fila	% da linha
+% del total	% do total
+Cuántos	Quantos
+El valor	O valor
+Escribe cuántos elementos quieres, de 1 en adelante	Escreva quantos elementos quer, 1 ou mais
+Los mayores	Os maiores
+Los menores	Os menores
+Mostrar como	Mostrar como
+Opciones del valor	Opções do valor
+Ordenar por	Ordenar por
+Ordenar un campo	Ordenar um campo
+Pon antes el campo en las filas o en las columnas	Coloque primeiro o campo nas linhas ou nas colunas
+Según	Segundo
+Su nombre	O seu nome
+Un campo ya se llama así: elige otro título	Já há um campo com esse nome: escolha outro título
+Vacío: el de siempre	Vazio: o habitual
+Eje vertical	Eixo vertical
+Etiquetas de datos	Etiquetas de dados
+Todo el gráfico	Todo o gráfico
+Título del eje horizontal	Título do eixo horizontal
+Título del eje secundario	Título do eixo secundário
+Título del eje vertical	Título do eixo vertical
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A apresentação inicia sozinha demasiados vídeos ou sons: clique nos que faltarem

@@ -1,6 +1,6 @@
 //! Drawing charts from their stored data.
 use crate::{Color, Command, Dash, Face, Figure, Fonts, Paint};
-use ooxml::chart::{Axis, Blanks, Chart, ErrorBars, ErrorSize, Group, Grouping, Kind, LabelPos, Labels, Pos, Series, Symbol, Ticks, TrendKind};
+use ooxml::chart::{Axis, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind, LabelPos, Labels, Pos, Series, Symbol, Ticks, TrendKind};
 use ooxml::format::Format;
 use ooxml::theme::mix;
 use std::collections::VecDeque;
@@ -26,7 +26,8 @@ pub struct Cache {
 }
 struct Entry {
     chart: Chart,
-    size: (f32, f32),
+    /// Width, height and what a point measures.
+    size: (f32, f32, f32),
     /// The decimal sign is that of the language.
     language: &'static str,
     /// At the origin.
@@ -38,11 +39,20 @@ const MAX_KEPT_CMDS: usize = 100_000;
 struct D<'a> {
     o: Vec<Command>,
     f: &'a mut Fonts,
-    c: Arc<Face>,
-    n: Arc<Face>,
-    /// Normal text size.
+    /// Size of a text that does not say it, that everything else is in proportion to.
     t: f32,
+    /// What a point (1/72 inch) measures.
+    unit: f32,
+    /// The largest letters that make sense in this chart.
+    most: f32,
     labels: usize,
+}
+/// How some texts are written.
+#[derive(Clone)]
+struct Ink {
+    face: Arc<Face>,
+    t: f32,
+    color: Color,
 }
 #[derive(Clone, Copy)]
 struct Area {
@@ -53,22 +63,47 @@ struct Area {
 }
 
 impl D<'_> {
-    fn width(&mut self, s: &str, t: f32) -> f32 {
-        let c = self.c.clone();
-        self.f.width(&c, s) * t
+    /// The letters of some texts: what they say, or else what the chart does. Titles are larger than
+    /// the rest by `factor`, and `bold` if nobody says otherwise.
+    fn ink(&mut self, own: &Font, all: &Font, factor: f32, bold: bool) -> Ink {
+        let f = own.over(all);
+        let size = own.size.map(|s| s * self.unit).or(all.size.map(|s| s * self.unit * factor.min(1.2)));
+        Ink {
+            face: self.f.find(f.name.as_deref().unwrap_or("Carlito"), f.bold.unwrap_or(bold), f.italic.unwrap_or(false)),
+            t: size.map_or(self.t * factor, |t| t.clamp(1., self.most)),
+            color: f.color.unwrap_or(GRAY),
+        }
+    }
+    fn width(&mut self, s: &str, ink: &Ink) -> f32 {
+        self.f.width(&ink.face, s) * ink.t
     }
     /// `anchor`: 0 left, 0.5 centre, 1 right.
-    #[allow(clippy::too_many_arguments)]
-    fn text(&mut self, s: &str, x: f32, y: f32, t: f32, anchor: f32, color: Color, bold: bool) {
-        let c = if bold { self.n.clone() } else { self.c.clone() };
-        let shape = self.f.shape_text(&c, s);
-        let x = x - shape.width * t * anchor;
-        self.o.push(Command::Text { x, y, size: t, color, shape, rotation: 0. });
+    fn text(&mut self, s: &str, x: f32, y: f32, ink: &Ink, anchor: f32) {
+        let shape = self.f.shape_text(&ink.face, s);
+        let x = x - shape.width * ink.t * anchor;
+        self.o.push(Command::Text { x, y, size: ink.t, color: ink.color, shape, rotation: 0. });
     }
-    fn vertical(&mut self, s: &str, x: f32, y: f32, t: f32) {
-        let shape = self.f.shape_text(&self.c.clone(), s);
-        let y = y + shape.width * t / 2.;
-        self.o.push(Command::Text { x, y, size: t, color: GRAY, shape, rotation: 90. });
+    fn vertical(&mut self, s: &str, x: f32, y: f32, ink: &Ink) {
+        let shape = self.f.shape_text(&ink.face, s);
+        let y = y + shape.width * ink.t / 2.;
+        self.o.push(Command::Text { x, y, size: ink.t, color: ink.color, shape, rotation: 90. });
+    }
+    /// A text under a mark of the axis (or over it, if the axis is on `top`), turned that many
+    /// degrees to the left. `edge` is the side of the plot area.
+    fn beside(&mut self, s: &str, x: f32, edge: f32, ink: &Ink, turn: f32, top: bool) {
+        let t = ink.t;
+        if turn == 0. {
+            return self.text(s, x, if top { edge - t * 0.5 } else { edge + t * 1.2 }, ink, 0.5);
+        }
+        let shape = self.f.shape_text(&ink.face, s);
+        let (sn, cs) = turn.to_radians().sin_cos();
+        // The nearest end, at half the height of the letters.
+        let (mut x, mut y) = (x + sn * t * 0.35, if top { edge - t * 0.5 } else { edge + t * 0.5 } + cs * t * 0.35);
+        if (turn > 0.) != top {
+            x -= shape.width * t * cs;
+            y += shape.width * t * sn;
+        }
+        self.o.push(Command::Text { x, y, size: t, color: ink.color, shape, rotation: turn });
     }
     fn line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, g: f32, color: Color) {
         self.o.push(Command::Line { x0, y0, x1, y1, thickness: g, color, dash: Dash::Solid });
@@ -82,7 +117,7 @@ impl D<'_> {
     }
     /// Size of a point (1/72 inch) on this chart, in proportion to its texts.
     fn point(&self) -> f32 {
-        self.t * 0.08
+        self.t * 0.1
     }
     /// Thickness of the line of a series.
     fn stroke_of(&self, s: &Series) -> f32 {
@@ -124,15 +159,15 @@ impl D<'_> {
         };
         self.o.push(Command::Polygon { points: points.into_iter().map(|p| (x + p.0 * k, y + p.1 * k)).collect(), color });
     }
-    fn crop(&mut self, s: &str, t: f32, max: f32) -> String {
-        if self.width(s, t) <= max {
+    fn crop(&mut self, s: &str, ink: &Ink, max: f32) -> String {
+        if self.width(s, ink) <= max {
             return s.into();
         }
         let mut v: Vec<char> = s.chars().take(200).collect();
         while v.len() > 1 {
             v.pop();
             let p: String = v.iter().collect::<String>() + "…";
-            if self.width(&p, t) <= max {
+            if self.width(&p, ink) <= max {
                 return p;
             }
         }
@@ -184,6 +219,29 @@ impl Writer {
         }
         // On one line: a title is the place for long texts.
         o.join(&self.separator).replace(['\n', '\r'], " ").chars().take(200).collect()
+    }
+}
+
+/// The letters of the labels of a series, and of the points that have others.
+struct Inks {
+    all: Ink,
+    own: Vec<(usize, Ink)>,
+    /// Without a colour of their own, those over a bar or a slice take the one that is read there.
+    colored: bool,
+}
+impl Inks {
+    fn new(d: &mut D, s: &Series, all: &Font) -> Inks {
+        let of = s.labels.font.over(all);
+        let own = s.point_labels.iter().filter_map(|(i, l)| Some((*i, &l.as_ref()?.font))).filter(|x| !x.1.is_empty() && *x.1 != s.labels.font);
+        let own = own.take(MAX_LABELS).map(|(i, f)| (i, d.ink(f, &of, 1., false))).collect();
+        Inks { all: d.ink(&s.labels.font, all, 1., false), own, colored: s.labels.font.color.is_some() }
+    }
+    fn of(&self, i: usize) -> &Ink {
+        self.own.iter().find(|x| x.0 == i).map_or(&self.all, |x| &x.1)
+    }
+    fn inside(&self, i: usize, over: Color) -> Ink {
+        let ink = self.of(i).clone();
+        if self.colored || ink.color != self.all.color { ink } else { Ink { color: contrast(over), ..ink } }
     }
 }
 
@@ -307,16 +365,21 @@ fn categories(g: &Chart, n: usize) -> Vec<String> {
     (0..n).map(|i| g.series().find_map(|s| s.categories.get(i).filter(|c| !c.is_empty()).cloned()).unwrap_or_else(|| (i + 1).to_string())).collect()
 }
 
-/// The chart, in that place. The last ones are kept.
+/// The chart, in that place, measured in points. The last ones are kept.
 pub fn draw(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec<Command> {
+    draw_at(g, [x, y, w, h], 1., f)
+}
+/// The same, where a point measures `unit`.
+pub fn draw_at(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Command> {
     let language = ooxml::regional::current().code;
-    let found = f.charts.v.iter().position(|e| e.size == (w, h) && e.language == language && e.chart == *g);
+    let size = (w, h, unit);
+    let found = f.charts.v.iter().position(|e| e.size == size && e.language == language && e.chart == *g);
     let e = match found.and_then(|i| f.charts.v.remove(i)) {
         Some(e) => e,
         None => {
-            let cmds = draw_new(g, 0., 0., w, h, f);
+            let cmds = make(g, [0., 0., w, h], unit, f);
             f.charts.cmds += cmds.len();
-            Entry { chart: g.clone(), size: (w, h), language, cmds }
+            Entry { chart: g.clone(), size, language, cmds }
         }
     };
     let mut o = e.cmds.clone();
@@ -328,24 +391,14 @@ pub fn draw(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec<Com
     }
     o
 }
-/// The same, always from the start.
+/// The same as `draw`, always from the start.
 pub fn draw_new(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec<Command> {
-    let mut o = draw_gray(g, x, y, w, h, f);
-    if let Some(c) = g.text {
-        for q in &mut o {
-            if let Command::Text { color, .. } = q {
-                if *color == GRAY {
-                    *color = c;
-                }
-            }
-        }
-    }
-    o
+    make(g, [x, y, w, h], 1., f)
 }
-fn draw_gray(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec<Command> {
-    let (c, n) = (f.find("Carlito", false, false), f.find("Carlito", true, false));
-    let t = (w.min(h) / 22.).clamp(7., 12.);
-    let mut d = D { o: vec![], f, c, n, t, labels: MAX_LABELS };
+fn make(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Command> {
+    // Ten points, as in the other programs, or less if the chart is small.
+    let t = (w.min(h) / 22.).clamp(5.5 * unit, 10. * unit);
+    let mut d = D { o: vec![], f, t, unit, most: (w.min(h) / 3.).max(1.), labels: MAX_LABELS };
     d.o.push(Command::Clip { x, y, w: w + 1., h: h + 1. });
     if !g.transparent {
         d.o.push(Command::Rect { x, y, w, h, color: 0xFFFFFF });
@@ -354,10 +407,11 @@ fn draw_gray(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec<Co
     let m = t * 0.8;
     let mut a = Area { x: x + m, y: y + m, w: w - 2. * m, h: h - 2. * m };
     if let Some(s) = g.shown_title() {
-        let tt = t * 1.4;
+        let ink = d.ink(&g.title_font, &g.font, 1.8, true);
+        let tt = ink.t;
         for l in s.lines().take(3) {
-            let l = d.crop(l, tt, a.w);
-            d.text(&l, a.x + a.w / 2., a.y + tt, tt, 0.5, GRAY, false);
+            let l = d.crop(l, &ink, a.w);
+            d.text(&l, a.x + a.w / 2., a.y + tt, &ink, 0.5);
             a.y += tt * 1.3;
             a.h -= tt * 1.3;
         }
@@ -366,7 +420,8 @@ fn draw_gray(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec<Co
     }
     let circular = g.groups.iter().find(|q| q.kind.is_round());
     if let Some(p) = g.legend {
-        legend(&mut d, &mut a, p, &entries(g, circular));
+        let ink = d.ink(&g.legend_font, &g.font, 1., false);
+        legend(&mut d, &mut a, p, &entries(g, circular), &ink);
     }
     if a.w > t * 3. && a.h > t * 3. {
         match circular {
@@ -411,15 +466,15 @@ fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample
     e
 }
 
-fn legend(d: &mut D, a: &mut Area, p: Pos, e: &[(String, Sample)]) {
-    let t = d.t;
+fn legend(d: &mut D, a: &mut Area, p: Pos, e: &[(String, Sample)], ink: &Ink) {
+    let t = ink.t;
     let side = matches!(p, Pos::Right | Pos::Left);
     let max = if side { a.w * 0.33 } else { a.w };
     let e: Vec<(String, Sample, f32)> = e
         .iter()
         .map(|(s, c)| {
-            let s = d.crop(s, t, max - t * 1.6);
-            let an = d.width(&s, t) + t * 2.2;
+            let s = d.crop(s, ink, max - t * 1.6);
+            let an = d.width(&s, ink) + t * 2.2;
             (s, *c, an)
         })
         .collect();
@@ -437,7 +492,7 @@ fn legend(d: &mut D, a: &mut Area, p: Pos, e: &[(String, Sample)]) {
                 }
             }
         }
-        d.text(s, x + t, y, t, 0., GRAY, false);
+        d.text(s, x + t, y, ink, 0.);
     };
     if side {
         let an = e.iter().map(|x| x.2).fold(0., f32::max);
@@ -562,7 +617,7 @@ mod tests {
             errors: [ErrorSize::Fixed(1.), ErrorSize::Percent(5.), ErrorSize::Deviation(1.), ErrorSize::StandardError, ErrorSize::Custom(vec![Some(1.)], vec![])].map(|size| ErrorBars { horizontal: kind.is_xy(), plus: true, minus: true, cap: true, size, color: None }).to_vec(),
             ..Default::default()
         };
-        let axis = |log| Axis { title: Some("x".into()), reversed: true, log, grid: true, minor_grid: true, ..Default::default() };
+        let axis = |log| Axis { title: Some("x".into()), reversed: true, log, grid: true, minor_grid: true, turn: log.map(|_| -90.).or(Some(33.)), font: Font { size: Some(4000.), ..Default::default() }, ..Default::default() };
         let q = Group { kind, series: vec![s.clone(), s], angle: 77., counterclockwise: true, markers: true, vary: true, candles: true, ..Default::default() };
         Chart { groups: vec![q.clone(), Group { secondary: true, ..q }], legend: Some(Pos::Bottom), x: axis(None), y: axis(None), y2: axis(Some(10.)), ..Default::default() }
     }
@@ -580,6 +635,7 @@ mod tests {
                             for c in draw(g, 0., 0., w, h, &mut f) {
                                 let ok = match &c {
                                     Command::Rect { x, y, w, h, .. } => [x, y, w, h].iter().all(|v| v.is_finite()),
+                                    Command::Text { x, y, size, .. } => [x, y, size].iter().all(|v| v.is_finite()),
                                     Command::Line { x0, y0, x1, y1, .. } => [x0, y0, x1, y1].iter().all(|v| v.is_finite()),
                                     Command::Polygon { points, .. } => points.iter().all(|p| p.0.is_finite() && p.1.is_finite()),
                                     Command::Figure(g) => g.contours.iter().flat_map(|c| &c.0).all(|p| p.0.is_finite() && p.1.is_finite()),
@@ -609,6 +665,30 @@ mod tests {
         }
         assert_eq!(f.charts.v.len(), MAX_KEPT);
         assert_eq!(f.charts.cmds, f.charts.v.iter().map(|e| e.cmds.len()).sum::<usize>());
+    }
+    #[test]
+    fn letters_and_turns_are_seen() {
+        let mut f = Fonts::default();
+        let s = Series { name: "S".into(), values: vec![Some(1.), Some(2.)], categories: vec!["A name".into(), "Another".into()], ..Default::default() };
+        let mut g = Chart { title: Some("T".into()), groups: vec![Group { series: vec![s], ..Default::default() }], ..Default::default() };
+        let texts = |g: &Chart, unit: f32, f: &mut Fonts| -> Vec<(f32, Color, f32)> { draw_at(g, [0., 0., 400. * unit, 300. * unit], unit, f).iter().filter_map(|c| if let Command::Text { size, color, rotation, .. } = c { Some((*size, *color, *rotation)) } else { None }).collect() };
+        assert_eq!(texts(&g, 1., &mut f)[0], (18., GRAY, 0.));
+        // What the chart says is for all, and each one may say more. Points are points.
+        g.font = Font { size: Some(12.), color: Some(5), ..Default::default() };
+        g.x.font.color = Some(6);
+        g.x.turn = Some(30.);
+        for unit in [1., 2.] {
+            let v = texts(&g, unit, &mut f);
+            assert!((v[0].0 - 14.4 * unit).abs() < 0.01 && v[0].1 == 5);
+            assert_eq!(v.iter().filter(|t| **t == (12. * unit, 6, 30.)).count(), 2, "{v:?}");
+        }
+        // Names that do not fit lean on their own, unless the file says they do not.
+        g.x = Axis::default();
+        g.groups[0].series[0].categories = vec!["A name far longer than its place".into(); 2];
+        g.groups[0].series[0].values = vec![Some(1.); 6];
+        assert!(texts(&g, 1., &mut f).iter().any(|t| t.2 == 45.));
+        g.x.turn = Some(0.);
+        assert!(texts(&g, 1., &mut f).iter().all(|t| t.2 == 0.));
     }
     #[test]
     fn options_are_seen() {

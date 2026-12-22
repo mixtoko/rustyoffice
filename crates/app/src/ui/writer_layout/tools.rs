@@ -147,6 +147,7 @@ impl App {
             v.extend([op("Voltear horizontalmente", "", tool(Tool::Flip(false))), op("Voltear verticalmente", "", tool(Tool::Flip(true)))]);
         }
         if image {
+            v.push(op("Formato de imagen…", "", Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::Picture))));
             v.extend([op("Reemplazar imagen…", "", tool(Tool::ReplacePicture)), op("Guardar imagen…", "", tool(Tool::SavePicture))]);
         }
         v

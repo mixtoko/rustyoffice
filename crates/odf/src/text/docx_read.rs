@@ -155,6 +155,13 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
     Ok(l.doc)
 }
 
+/// Whether a data part says something: Word saves many with all their fields empty.
+fn has_data(x: &ooxml::xml::Node) -> bool {
+    let mut some = false;
+    x.walk(&mut |x| some |= !x.text.trim().is_empty() || x.has_attributes());
+    some
+}
+
 impl L<'_, '_> {
     fn xml(&mut self, n: &str) -> Option<E> {
         let b = self.q.part(n).ok()?;
@@ -211,12 +218,17 @@ impl L<'_, '_> {
         }
         let mut custom: Vec<String> = self.rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.clone()).collect();
         custom.light_sort();
+        let mut found = false;
         for p in custom.iter().take(200) {
-            if let Some(x) = self.q.xml(p).ok().filter(|x| x.is("Sources")) {
+            let x = self.q.xml(p).ok();
+            if x.as_ref().is_none_or(|x| !x.is("Sources") && has_data(x)) {
+                self.doc.warn("Los datos XML propios del documento (customXml) no se guardan en ODT.");
+            }
+            if let Some(x) = x.filter(|x| x.is("Sources") && !found) {
+                found = true;
                 self.doc.sources = ooxml::bibliography::read(&x);
                 self.doc.numbered_citations = x.attr("StyleName").is_some_and(|n| ooxml::bibliography::Style::read(n) == Some(ooxml::bibliography::Style::Ieee));
                 self.doc.foreign_citations = ooxml::bibliography::foreign_style(x.attr("StyleName"), x.attr("SelectedStyle"));
-                break;
             }
         }
         if let Some(n) = self.of_kind("numbering").and_then(|p| self.xml(&p)) {
@@ -1080,7 +1092,8 @@ impl L<'_, '_> {
                 Some(d) => self.medium_at(d)?,
                 None => self.middle(b.attr("r:embed")?)?,
             };
-            let washout = super::typography::dml_washout(b);
+            let look = super::typography::dml_look(b);
+            let washout = look.washed();
             // Cropped, turned or with a border, it is more than a picture.
             let pic = gd.child("pic:pic")?;
             let cut = pic.path(&["pic:blipFill", "a:srcRect"]).is_some_and(|r| r.a.iter().any(|a| a.1.trim_end_matches('%').parse::<f64>().is_ok_and(|v| v != 0.)));
@@ -1093,7 +1106,7 @@ impl L<'_, '_> {
                     return Some(f);
                 }
             }
-            return Some(Ins::Image(Image { middle, width, height, anchor, description, washout }));
+            return Some(Ins::Image(Image { middle, width, height, anchor, description, washout, look }));
         }
         if let Some(w) = gd.child("wps:wsp") {
             if let Some(t) = w.path(&["wps:txbx", "w:txbxContent"]).filter(|_| shapes::is_text_box(w)) {
@@ -1119,7 +1132,7 @@ impl L<'_, '_> {
             if self.paint.is_some() {
                 let middle = self.painted_chart(gd, (width, height));
                 self.doc.warn(if middle.is_some() { "Los gráficos se guardan en RTF como imagen." } else { "Algún gráfico no se pudo guardar en RTF." });
-                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, description, washout: false }));
+                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, description, washout: false, look: Default::default() }));
             }
             if let Some(c) = self.chart(gd, (width, height)) {
                 return Some(c.placed(width, height, anchor, description));
@@ -1191,7 +1204,7 @@ impl L<'_, '_> {
         }
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
         let middle = self.middle(rid)?;
-        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: None, description: String::new(), washout: false })))
+        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: None, description: String::new(), washout: false, look: Default::default() })))
     }
 
     // ---------- Tables ----------

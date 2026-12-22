@@ -3834,7 +3834,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Compila il modulo del PDF…
 Formulario guardado en el PDF	Modulo salvato nel PDF
 Guardando el formulario…	Salvataggio del modulo…
-Guardar en el PDF	Salva nel PDF
+Guardar en este PDF	Salva in questo PDF
+Copia guardada en «{}»	Copia salvata in «{}»
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Questo PDF è di sola lettura o si trova in una cartella in cui non puoi scrivere: viene salvato in una copia.
+Está en {}	Si trova in {}
+El PDF abierto sigue como estaba.	Il PDF aperto resta com'era.
+No hay nada que guardar: los campos están como en el PDF	Non c'è niente da salvare: i campi sono come nel PDF
+Se ha guardado «{}»	«{}» è stato salvato
+ese archivo está abierto en otra pestaña	quel file è aperto in un'altra scheda
+una copia va en otro archivo	una copia va in un altro file
+ya existe {}	{} esiste già
+{} relleno	{} compilato
 Marcar	Seleziona
 No se puede rellenar: {}	Impossibile compilare: {}
 Quien firmó el PDF no permite cambiarlo	Chi ha firmato il PDF non permette di modificarlo
@@ -3893,6 +3903,19 @@ Se dan por buenas en todos los idiomas	Accettate in tutte le lingue
 Datos del gráfico	Dati del grafico
 Los datos del gráfico están en la hoja «{}»	I dati del grafico sono nel foglio «{}»
 el gráfico copiado no se entiende	il grafico copiato non è leggibile
+Blanco y negro	Bianco e nero
+Brillo (%)	Luminosità (%)
+Colores	Colori
+Contraste (%)	Contrasto (%)
+Esa imagen ya no está	Quell’immagine non c’è più
+Escribe un número de {0} a {1}	Scrivi un numero da {0} a {1}
+Formato de imagen	Formato immagine
+Formato de imagen…	Formato immagine…
+Los de la imagen	Quelli dell’immagine
+Parte que se oculta por cada lado, en % de la imagen:	Parte nascosta su ogni lato, in % dell’immagine:
+de -100 a 100	da -100 a 100
+eso no es una imagen	questa non è un’immagine
+no puede quedar sin nada que ver	deve restarne visibile una parte
 Agrupar el campo…	Raggruppa il campo…
 Desagrupar el campo	Separa il campo
 Agrupar un campo	Raggruppa un campo
@@ -3946,3 +3969,47 @@ Si se cierra ahora, se queda sin firmar.	Se chiudi ora, non verrà firmato.
 No terminarlo	Non completare
 Se cerrará cuando esté terminado	Si chiuderà al termine
 Se cerrará cuando esté firmado	Si chiuderà una volta firmato
+Empieza	Inizia
+Al acabar la presentación	Alla fine della presentazione
+Al pasar de diapositiva	Al cambio di diapositiva
+Al pulsar sobre él	Facendo clic su di esso
+Elige antes un audio o un vídeo	Scegli prima un audio o un video
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	I video si aprono nel lettore del sistema, che decide quando fermarsi e se ripetere.
+Ocultarlo durante la presentación	Nascondilo durante la presentazione
+Repetir hasta que se pare	Ripeti finché non viene fermato
+Reproducción del audio	Riproduzione dell'audio
+Reproducción del vídeo	Riproduzione del video
+Reproducción del audio o vídeo…	Riproduzione dell'audio o del video…
+Se para	Si ferma
+Se verá mientras solo empiece al pulsar sobre él.	Resta visibile finché inizia solo facendo clic su di esso.
+Solo, al llegar a la diapositiva	Da solo, all'arrivo della diapositiva
+Tras varias diapositivas	Dopo diverse diapositive
+escribe cuántas diapositivas, con esta	scrivi quante diapositive, compresa questa
+Parar	Ferma
+Reproducir	Riproduci
+Reproducir o parar	Riproduci o ferma
+Ordenar el campo…	Ordina campo…
+% de la columna	% della colonna
+% de la fila	% della riga
+% del total	% del totale
+Cuántos	Quanti
+El valor	Il valore
+Escribe cuántos elementos quieres, de 1 en adelante	Scrivi quanti elementi vuoi, da 1 in su
+Los mayores	I maggiori
+Los menores	I minori
+Mostrar como	Mostra come
+Opciones del valor	Opzioni del valore
+Ordenar por	Ordina per
+Ordenar un campo	Ordina un campo
+Pon antes el campo en las filas o en las columnas	Metti prima il campo nelle righe o nelle colonne
+Según	In base a
+Su nombre	Il suo nome
+Un campo ya se llama así: elige otro título	Un campo si chiama già così: scegli un altro titolo
+Vacío: el de siempre	Vuoto: il solito
+Eje vertical	Asse verticale
+Etiquetas de datos	Etichette dati
+Todo el gráfico	Tutto il grafico
+Título del eje horizontal	Titolo dell’asse orizzontale
+Título del eje secundario	Titolo dell’asse secondario
+Título del eje vertical	Titolo dell’asse verticale
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La presentazione avvia da sola troppi video o suoni: fai clic su quelli mancanti

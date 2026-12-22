@@ -335,7 +335,11 @@ impl Target {
                 "textButtonPour",
                 "val -99999999999",
             ],
-            Target::Binary | Target::Metafile | Target::Picture | Target::Clipboard => &[],
+            Target::Clipboard => &[
+                "c:pt", "c:ptCount", "c:numCache", "c:strCache", "c:f", "c:ser", "c:barChart", "c:pieChart", "c:scatterChart", "c:bubbleChart", "c:surfaceChart", "c:valAx", "c:crossAx", "c:externalData", "c:userShapes",
+                "c:pivotSource", "c:extLst", "mc:AlternateContent", "Sheet1!$A$1:$XFD$1048576", "[1]Hoja!$A$1", "NaN", "INF", "r:id", "r:embed", "rId1",
+            ],
+            Target::Binary | Target::Metafile | Target::Picture => &[],
             Target::Pdf => &[
                 " 0 R", " 99999 0 R", " obj ", "endobj", "stream\n", "\nendstream", "xref\n0 1\n0000000000 65535 f \n", "trailer", "startxref\n0\n", "/Prev 0",
                 "<<", ">>", "[", "]", "(", ")", "<", ">", "\\", "/Length 0", "/Length -1", "/Length 99999999", "/Filter/FlateDecode", "/Filter/LZWDecode",
@@ -398,6 +402,7 @@ impl Target {
                 let t = r.pick(self.dict()).as_bytes();
                 b.splice(at..cut, t.iter().copied());
             }
+            Target::Clipboard if b.starts_with(mutate::CLIPPED) => mutate::clipped(r, b, other, self.dict()),
             _ if zip => mutate::zip_package(r, b, other, self.dict()),
             _ if cfb => mutate::compound(r, b, other, self.dict()),
             _ => mutate::bytes(r, b, other),
@@ -756,7 +761,9 @@ fn picture(b: &[u8]) -> bool {
         assert_eq!(size, if o > 4 { (h, w) } else { (w, h) });
         assert!(image_read::decode(&r).is_some(), "a turned picture is decoded");
     } else {
-        let _ = image_read::decode(b);
+        // With other colours, which reads it whole and writes it again.
+        let look = ooxml::picture::Look { bright: 0.2, contrast: -0.3, tone: ooxml::picture::Tone::Grey, alpha: 0.5 };
+        let _ = render::look::adjusted(&std::sync::Arc::new(b.to_vec()), look.into());
     }
     true
 }
@@ -900,6 +907,14 @@ fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
         for k in 0..l.sheets[i].pivots().len().min(3) {
             let Ok(d) = e.read_pivot(&l, i, k) else { continue };
             let _ = e.refresh_pivot(&mut l, i, k);
+            let _ = e.bytes(&l);
+            let mut n = d.clone();
+            for field in d.rows.iter().chain(&d.columns).take(4) {
+                n.order.insert(*field, spreadsheet::pivot::Order { descending: field % 2 == 0, by: (field % 3 > 0).then_some(0) });
+                n.top.insert(*field, spreadsheet::pivot::Top { count: 2, smallest: field % 2 == 1, by: 0 });
+            }
+            n.values.iter_mut().zip([1, 2, 3, 0]).for_each(|(v, s)| v.show = spreadsheet::pivot::Show::ALL[s]);
+            let _ = e.change_pivot(&mut l, i, k, &n);
             let _ = e.bytes(&l);
             for field in 0..spreadsheet::pivot::fields(&l, &d).len().min(6) {
                 let mut n = d.clone();

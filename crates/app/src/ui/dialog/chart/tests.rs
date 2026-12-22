@@ -63,7 +63,7 @@ fn every_page_of_every_kind() {
         act(&mut b, Act::Open(Open::NewChart));
         act(&mut b, Act::Choose(KIND, k as u16));
         no_note(&b);
-        for t in 0..5 {
+        for t in 0..TABS.len() as u16 {
             act(&mut b, Act::Choose(TAB, t));
             // Everything that can be touched, twice: as it was.
             let v: Vec<(u8, Kind, usize, usize)> = dialog(&b).order.iter().filter(|x| ![TAB, KIND, SWAP, DELETE_COLUMN, DELETE_ROW].contains(&x.0)).copied().collect();
@@ -196,6 +196,10 @@ fn the_chart_of_a_sheet() {
     no_note(&b);
     assert_eq!(drawings(&mut b)[0].series().count(), 2, "nothing until it is accepted");
     act(&mut b, Act::Choose(TAB, 3));
+    write(&mut b, A_TURN, "91");
+    act(&mut b, Act::Choose(AXIS, 1));
+    assert!(dialog(&b).note.is_some());
+    write(&mut b, A_TURN, "-45");
     act(&mut b, Act::Choose(AXIS, 1));
     write(&mut b, A_MAX, "10");
     write(&mut b, A_MIN, "20");
@@ -212,6 +216,7 @@ fn the_chart_of_a_sheet() {
     let g = drawings(&mut b).remove(0);
     let s: Vec<&Series> = g.series().collect();
     assert_eq!((s.len(), s[0].name.as_str(), g.y.max, g.y.min), (3, "ene", Some(10.), Some(-1.5)));
+    assert_eq!((g.x.turn, g.y.turn), (Some(-45.), None));
     assert!(s[0].trends[0].equation && s[0].errors[0].size == ErrorSize::Percent(10.));
     // Its cells still move it, and one step undoes everything.
     act(&mut b, Act::Open(Open::Chart));
@@ -228,4 +233,68 @@ fn the_chart_of_a_sheet() {
     b.key(Key::Char('z'), true);
     let g = drawings(&mut b).remove(0);
     assert!(g.series().count() == 2 && g.y.max.is_none() && g.series().all(|s| s.trends.is_empty()));
+}
+
+#[test]
+fn letters_are_chosen_in_every_app() {
+    for app in 0..3 {
+        let mut b = Bench::new();
+        if app == 0 {
+            b.app.make(Action::New);
+            b.paint();
+            b.app.paste("mes\ta\tb\nene\t1\t5\nfeb\t2\t6\n");
+            b.app.make(Action::Chart(0));
+            b.paint();
+            act(&mut b, Act::Open(Open::Chart));
+        } else {
+            if app == 2 {
+                b.app.suite.component = crate::component::Component::Impress;
+                b.app.open(crate::dispatch::NEW_DOC.into());
+            } else {
+                b.app.make(Action::NewDocument);
+            }
+            b.paint();
+            act(&mut b, Act::Open(Open::NewChart));
+        }
+        act(&mut b, Act::Choose(TAB, 2));
+        write(&mut b, TITLE, "Año");
+        act(&mut b, Act::Toggle(L_VALUE));
+        act(&mut b, Act::Choose(TAB, 5));
+        // Everything first, and then the title and the categories.
+        act(&mut b, Act::Toggle(ITALIC));
+        write(&mut b, FONT, "Liberation Serif");
+        write(&mut b, SIZE, "9");
+        act(&mut b, Act::Choose(TEXT, 1));
+        assert_eq!((dialog(&b).text(FONT), dialog(&b).text(SIZE)), ("Liberation Serif", "10,8"));
+        write(&mut b, SIZE, "5000");
+        act(&mut b, Act::Accept);
+        assert!(dialog(&b).note.is_some());
+        write(&mut b, SIZE, "22,5");
+        act(&mut b, Act::Toggle(BOLD));
+        act(&mut b, Act::Color(INK, Some(0x123456)));
+        act(&mut b, Act::Choose(TEXT, 4));
+        write(&mut b, FONT, "Liberation Mono");
+        act(&mut b, Act::Accept);
+        assert!(b.app.dialog.is_none(), "{app}");
+        let g = if app == 0 { drawings(&mut b).remove(0) } else { doc_chart(&mut b).unwrap().0 };
+        assert_eq!(g.font, Font { name: Some("Liberation Serif".into()), size: Some(9.), italic: Some(true), ..Default::default() }, "{app}");
+        assert_eq!(g.title_font, Font { size: Some(22.5), bold: Some(false), color: Some(0x123456), ..Default::default() });
+        assert_eq!(g.x.font, Font { name: Some("Liberation Mono".into()), ..Default::default() });
+        // For all of it, nobody keeps theirs.
+        if app == 0 {
+            act(&mut b, Act::Open(Open::Chart));
+        } else {
+            assert!(app != 2 || b.app.chosen_chart());
+            if app == 1 {
+                continue;
+            }
+            act(&mut b, Act::Open(Open::Chart));
+        }
+        act(&mut b, Act::Choose(TAB, 5));
+        write(&mut b, FONT, "");
+        act(&mut b, Act::Color(INK, Some(0xFF)));
+        act(&mut b, Act::Accept);
+        let g = if app == 0 { drawings(&mut b).remove(0) } else { doc_chart(&mut b).unwrap().0 };
+        assert_eq!((g.font.name.clone(), g.x.font.name.clone(), g.title_font.color, g.font.color), (None, None, None, Some(0xFF)));
+    }
 }

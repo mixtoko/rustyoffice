@@ -41,6 +41,15 @@ pub fn bbox(h: &Sheet, a: &Anchor) -> [f64; 4] {
     }
 }
 
+fn picture_type(ext: &str) -> R<&'static str> {
+    Ok(match ext {
+        "png" => "image/png",
+        "jpeg" | "jpg" => "image/jpeg",
+        "gif" => "image/gif",
+        "bmp" => "image/bmp",
+        _ => return Err("Esa imagen no es PNG, JPEG, GIF ni BMP".into()),
+    })
+}
 /// The top left corner of a cell.
 fn corner((f, c): (u32, u32)) -> Point {
     Point { col: c.min(MAX_COLS - 1), dx: 0., row: f.min(MAX_ROWS - 1), dy: 0. }
@@ -215,13 +224,7 @@ impl Editor {
         if l.sheets[i].protected {
             return Err("La hoja está protegida".into());
         }
-        let kind = match ext {
-            "png" => "image/png",
-            "jpeg" | "jpg" => "image/jpeg",
-            "gif" => "image/gif",
-            "bmp" => "image/bmp",
-            _ => return Err("Esa imagen no es PNG, JPEG, GIF ni BMP".into()),
-        };
+        let kind = picture_type(ext)?;
         if w == 0 || al == 0 {
             return Err("La imagen está vacía".into());
         }
@@ -232,18 +235,8 @@ impl Editor {
         self.whole(l, (i, Range::single(f, c)), |s, l| {
             s.package.refresh();
             let drawing = s.drawing_part(i)?;
-            let q = &mut s.package;
-            let free = |q: &ooxml::Package, n: &str, e: &str| (1..).map(|k| format!("xl/{n}{k}.{e}")).find(|p| !q.exists(p)).unwrap_or_default();
-            let part = free(q, "media/image", if ext == "jpg" { "jpeg" } else { ext });
-            let rel = add_part(q, &drawing, &part, data.to_vec(), "image", kind).map_err(err)?;
-            let svg = match svg {
-                Some(b) => {
-                    let part = free(q, "media/image", "svg");
-                    ooxml::parts::add_svg(q, &drawing, &part, b).map_err(err)?
-                }
-                None => String::new(),
-            };
-            let n = edit(q, &drawing, |a| {
+            let (rel, svg) = s.picture_parts(&drawing, &data, svg, ext, kind)?;
+            let n = edit(&mut s.package, &drawing, |a| {
                 let mut id = 1;
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
                 let (cx, cy) = ((size.0 * EMU) as i64, (size.1 * EMU) as i64);
@@ -256,9 +249,111 @@ impl Editor {
             })
             .map_err(err)?;
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Image(data), n });
+            h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Image(crate::Picture::new(data)), n });
             Ok(h.objects.len() - 1)
         })
+    }
+    /// The picture that is object `k`.
+    pub fn picture(l: &Workbook, i: usize, k: usize) -> Option<&crate::Picture> {
+        match &l.sheets.get(i)?.objects.get(k)?.content {
+            Content::Image(p) => Some(p),
+            _ => None,
+        }
+    }
+    /// Leaves a picture as `new` says, except for its bytes. What is still seen of it stays where
+    /// it was.
+    pub fn set_picture(&mut self, l: &mut Workbook, i: usize, k: usize, new: &crate::Picture) -> R<()> {
+        let old = Self::picture(l, i, k).ok_or("eso no es una imagen")?.clone();
+        // The file may hide more than what can be asked for here.
+        let c = if new.crop == old.crop { old.crop } else { new.crop.map(|v| if v.is_finite() { v.clamp(0., 0.9) } else { 0. }) };
+        if c != old.crop && (c[0] + c[2] > 0.95 || c[1] + c[3] > 0.95) {
+            return Err("no puede quedar sin nada que ver".into());
+        }
+        let (look, descr) = (new.look.tidy(), new.description.chars().filter(|c| !c.is_control()).take(4_000).collect::<String>());
+        if (c, look, &descr) == (old.crop, old.look, &old.description) {
+            return Ok(());
+        }
+        let a = old.crop.map(f64::from);
+        let r = c.map(f64::from);
+        let [x, y, w, h] = bbox(&l.sheets[i], &l.sheets[i].objects[k].anchor);
+        let (fw, fh) = (w / (1. - a[0] - a[2]).max(0.05), h / (1. - a[1] - a[3]).max(0.05));
+        let to = [x + (r[0] - a[0]) * fw, y + (r[1] - a[1]) * fh, fw * (1. - r[0] - r[2]), fh * (1. - r[1] - r[3])];
+        self.whole(l, (i, Range::single(0, 0)), |s, l| {
+            s.unrecorded(|s| {
+                s.touch_object(l, i, k, |t, n, h| {
+                    let mut root = std::mem::replace(&mut t.root, Elem::new(0, ""));
+                    let done = root.elems_mut().nth(n).and_then(|e| e.child_mut("pic")).and_then(|p| {
+                        let f = p.child_mut("blipFill")?;
+                        if c != old.crop {
+                            ooxml::picture::put_crop(t, f, c);
+                        }
+                        look.put(t, f.child_mut("blip")?);
+                        if descr != old.description {
+                            let e = p.child_mut("nvPicPr")?.child_mut("cNvPr")?;
+                            if descr.is_empty() { e.remove_attr("descr") } else { e.set_attr("descr", &descr) }
+                        }
+                        Some(())
+                    });
+                    t.root = root;
+                    done?;
+                    h.objects[k].content = Content::Image(crate::Picture { data: old.data.clone(), crop: c, look, description: descr });
+                    Some(())
+                })?;
+                if c != old.crop { s.move_object(l, i, k, to) } else { Ok(()) }
+            })
+        })
+    }
+    /// Another picture in the place of one: as wide as it was, with its own proportion.
+    #[allow(clippy::too_many_arguments)]
+    pub fn replace_picture(&mut self, l: &mut Workbook, i: usize, k: usize, b: Vec<u8>, svg: Option<Vec<u8>>, ext: &str, (w, h): (u32, u32)) -> R<()> {
+        let old = Self::picture(l, i, k).ok_or("eso no es una imagen")?.clone();
+        let kind = picture_type(ext)?;
+        if w == 0 || h == 0 {
+            return Err("La imagen está vacía".into());
+        }
+        if l.sheets[i].protected {
+            return Err("La hoja está protegida".into());
+        }
+        let [x, y, bw, _] = bbox(&l.sheets[i], &l.sheets[i].objects[k].anchor);
+        let data = Arc::new(b);
+        self.whole(l, (i, Range::single(0, 0)), |s, l| {
+            s.unrecorded(|s| {
+                let drawing = s.drawing(i).ok_or("no se encuentra el dibujo")?;
+                let (rel, svg) = s.picture_parts(&drawing, &data, svg, ext, kind)?;
+                s.touch_object(l, i, k, |t, n, h| {
+                    let new = (!svg.is_empty()).then(|| t.from_text(&svg.replacen("<a:extLst", &format!("<a:extLst xmlns:a=\"{DML}/main\""), 1)));
+                    let f = t.root.elems_mut().nth(n)?.child_mut("pic")?.child_mut("blipFill")?;
+                    // The crop was that of the old one, and so were the other forms of it.
+                    f.remove("srcRect");
+                    let b = f.child_mut("blip")?;
+                    let name = b.attributes().into_iter().map(|a| a.0).find(|a| a.ends_with(":embed")).unwrap_or_else(|| "r:embed".into());
+                    b.attributes().iter().filter(|a| a.0.ends_with(":link")).for_each(|a| b.remove_attr(&a.0));
+                    b.set_attr(&name, &rel);
+                    b.remove("extLst");
+                    b.children.extend(new.map(ooxml::tree::Child::E));
+                    h.objects[k].content = Content::Image(crate::Picture { data: data.clone(), crop: [0.; 4], ..old });
+                    Some(())
+                })?;
+                s.move_object(l, i, k, [x, y, bw, bw * h as f64 / w as f64])
+            })
+        })
+    }
+    /// Puts a picture in the file: its relationship from the drawing, and what goes in its `a:blip`
+    /// for the SVG it was made from.
+    fn picture_parts(&mut self, drawing: &str, data: &[u8], svg: Option<Vec<u8>>, ext: &str, kind: &str) -> R<(String, String)> {
+        self.package.refresh();
+        let q = &mut self.package;
+        let free = |q: &ooxml::Package, n: &str, e: &str| (1..).map(|k| format!("xl/{n}{k}.{e}")).find(|p| !q.exists(p)).unwrap_or_default();
+        let part = free(q, "media/image", if ext == "jpg" { "jpeg" } else { ext });
+        let rel = add_part(q, drawing, &part, data.to_vec(), "image", kind).map_err(err)?;
+        let svg = match svg {
+            Some(b) => {
+                let part = free(q, "media/image", "svg");
+                ooxml::parts::add_svg(q, drawing, &part, b).map_err(err)?
+            }
+            None => String::new(),
+        };
+        Ok((rel, svg))
     }
     pub(crate) fn touch_object(&mut self, l: &mut Workbook, i: usize, k: usize, f: impl FnOnce(&mut Tree, usize, &mut Sheet) -> Option<()>) -> R<()> {
         if l.sheets[i].protected {
@@ -404,5 +499,61 @@ mod image_tests {
         assert!(q.exists("xl/media/image1.png") && q.exists("xl/media/image2.png"));
         e.undo(&mut l, false).unwrap();
         assert_eq!(l.sheets[0].objects.len(), 1);
+    }
+
+    fn saved(e: &mut Editor, l: &Workbook) -> (ooxml::Package, Workbook) {
+        let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+        let m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        (q, m)
+    }
+    #[test]
+    fn crop_look_and_replace() {
+        use ooxml::picture::{Look, Tone};
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let png = b"\x89PNG\r\n\x1a\nfalso".to_vec();
+        e.insert_picture(&mut l, 0, (2, 1), png.clone(), Some(b"<svg/>".to_vec()), "png", (200, 100)).unwrap();
+        let at = |l: &Workbook| bbox(&l.sheets[0], &l.sheets[0].objects[0].anchor).map(|v| v.round());
+        let [x, y, w, h] = at(&l);
+        assert_eq!((w, h), (200., 100.));
+        let mut p = Editor::picture(&l, 0, 0).unwrap().clone();
+        // As it is: not a step to undo.
+        let before = e.can();
+        e.set_picture(&mut l, 0, 0, &p).unwrap();
+        assert_eq!(e.can(), before);
+        p.crop = [0.25, 0., 0.25, 0.5];
+        p.look = Look { bright: 0.2, contrast: -0.1, tone: Tone::Grey, alpha: 0.6 };
+        p.description = "Una <casa> & \"árbol\"".into();
+        e.set_picture(&mut l, 0, 0, &p).unwrap();
+        // What is seen stays where it was.
+        assert_eq!(at(&l), [x + 50., y, 100., 50.]);
+        let (_, m) = saved(&mut e, &l);
+        let r = Editor::picture(&m, 0, 0).unwrap();
+        assert_eq!((r.crop, r.look, &r.description, at(&m)), (p.crop, p.look, &p.description, at(&l)));
+        assert!(e.set_picture(&mut l, 0, 0, &crate::Picture { crop: [0.5, 0., 0.5, 0.], ..p.clone() }).is_err());
+        // In one step, there and back.
+        e.undo(&mut l, false).unwrap();
+        assert_eq!((at(&l), Editor::picture(&l, 0, 0).unwrap().crop), ([x, y, w, h], [0.; 4]));
+        e.undo(&mut l, true).unwrap();
+        e.set_picture(&mut l, 0, 0, &crate::Picture { crop: [0.; 4], ..p.clone() }).unwrap();
+        assert_eq!(at(&l), [x, y, w, h]);
+        e.undo(&mut l, false).unwrap();
+        // Another: as wide, whole, and with the rest as it was.
+        let new = b"\xFF\xD8\xFFfalso".to_vec();
+        assert!(e.replace_picture(&mut l, 0, 0, new.clone(), None, "tiff", (10, 30)).is_err());
+        e.replace_picture(&mut l, 0, 0, new.clone(), None, "jpg", (10, 30)).unwrap();
+        assert_eq!(at(&l), [x + 50., y, 100., 300.]);
+        let (mut q, m) = saved(&mut e, &l);
+        let r = Editor::picture(&m, 0, 0).unwrap();
+        assert_eq!((&*r.data, r.crop, r.look, &r.description), (&new, [0.; 4], p.look, &p.description));
+        let d = q.names().find(|n| n.starts_with("xl/drawings/drawing")).map(String::from).unwrap();
+        assert!(!String::from_utf8_lossy(&q.part(&d).unwrap()).contains("svgBlip"), "the drawing of the old one is not shown again");
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(*Editor::picture(&l, 0, 0).unwrap().data, png);
+        // With an SVG too.
+        e.replace_picture(&mut l, 0, 0, png.clone(), Some(b"<svg a=\"\"/>".to_vec()), "png", (30, 30)).unwrap();
+        let (mut q, m) = saved(&mut e, &l);
+        assert!(Editor::picture(&m, 0, 0).is_some() && String::from_utf8_lossy(&q.part(&d).unwrap()).contains("svgBlip"));
     }
 }

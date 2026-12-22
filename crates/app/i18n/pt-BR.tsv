@@ -1032,13 +1032,35 @@ Diseños de diapositiva…	Designs de slide…
 Diseños de diapositiva	Designs de slide
 Banda	Faixa
 En todas las secciones del documento	Em todas as seções do documento
+Datos del gráfico	Dados do gráfico
+Los datos del gráfico están en la hoja «{}»	Os dados do gráfico estão na planilha “{}”
+el gráfico copiado no se entiende	não é possível ler o gráfico copiado
+Blanco y negro	Preto e branco
+Brillo (%)	Brilho (%)
+Colores	Cores
+Contraste (%)	Contraste (%)
+Esa imagen ya no está	Essa imagem não está mais lá
+Escribe un número de {0} a {1}	Digite um número de {0} a {1}
+Formato de imagen	Formatar imagem
+Formato de imagen…	Formatar imagem…
+Los de la imagen	As da imagem
+Parte que se oculta por cada lado, en % de la imagen:	Parte ocultada em cada lado, em % da imagem:
+de -100 a 100	de -100 a 100
+eso no es una imagen	isso não é uma imagem
+no puede quedar sin nada que ver	precisa sobrar alguma parte visível
 Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Desfaça as alterações antes de preencher o formulário: ele é salvo no PDF como está
 El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	O PDF está assinado e as assinaturas podem deixar de ser válidas. Salve outra vez para alterá-lo mesmo assim.
 El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	O arquivo mudou: abra-o novamente antes de preenchê-lo
 Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Este PDF é um formulário: preencha-o em Arquivo > Preencher o formulário do PDF…
 Formulario guardado en el PDF	Formulário salvo no PDF
 Guardando el formulario…	Salvando o formulário…
-Guardar en el PDF	Salvar no PDF
+Guardar en este PDF	Salvar neste PDF
+Copia guardada en «{}»	Cópia salva em “{}”
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Este PDF é somente leitura ou está em uma pasta onde você não pode escrever: ele é salvo em uma cópia.
+No hay nada que guardar: los campos están como en el PDF	Não há nada para salvar: os campos estão como no PDF
+Se ha guardado «{}»	“{}” foi salvo
+ese archivo está abierto en otra pestaña	esse arquivo está aberto em outra guia
+una copia va en otro archivo	uma cópia vai para outro arquivo
 Un PDF con contraseña no se puede rellenar todavía	Um PDF com senha ainda não pode ser preenchido
 el archivo ha cambiado mientras se rellenaba	o arquivo mudou enquanto era preenchido
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Tem também um formulário XFA, que é removido ao salvar porque ficaria com os valores anteriores.
@@ -1074,9 +1096,6 @@ Quitada: {}	Removida: {}
 Quitar la palabra	Remover palavra
 Se añaden con el botón derecho sobre una palabra subrayada.	Clique com o botão direito em uma palavra sublinhada para adicioná-la.
 Se dan por buenas en todos los idiomas	Aceitas em todos os idiomas
-Datos del gráfico	Dados do gráfico
-Los datos del gráfico están en la hoja «{}»	Os dados do gráfico estão na planilha “{}”
-el gráfico copiado no se entiende	não é possível ler o gráfico copiado
 Agrupar el campo…	Agrupar o campo…
 Desagrupar el campo	Desagrupar o campo
 Agrupar un campo	Agrupar um campo
@@ -1113,3 +1132,28 @@ El PDF de «{}» todavía se está haciendo	O PDF de “{}” ainda está sendo 
 Si se cierra ahora, se queda sin firmar.	Se fechar agora, não será assinado.
 Se cerrará cuando esté terminado	Fechará quando estiver concluído
 Se cerrará cuando esté firmado	Fechará quando estiver assinado
+Al pasar de diapositiva	Ao mudar de slide
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Os vídeos abrem no reprodutor do sistema, que decide quando parar e se repete.
+Solo, al llegar a la diapositiva	Sozinho, ao chegar ao slide
+Tras varias diapositivas	Após vários slides
+escribe cuántas diapositivas, con esta	escreva quantos slides, incluindo este
+Ordenar el campo…	Classificar o campo…
+% de la columna	% da coluna
+% de la fila	% da linha
+% del total	% do total
+Cuántos	Quantos
+El valor	O valor
+Escribe cuántos elementos quieres, de 1 en adelante	Digite quantos itens você quer, 1 ou mais
+Los mayores	Os maiores
+Los menores	Os menores
+Mostrar como	Mostrar como
+Opciones del valor	Opções do valor
+Ordenar por	Classificar por
+Ordenar un campo	Classificar um campo
+Pon antes el campo en las filas o en las columnas	Coloque antes o campo nas linhas ou nas colunas
+Según	De acordo com
+Su nombre	Seu nome
+Un campo ya se llama así: elige otro título	Já existe um campo com esse nome: escolha outro título
+Vacío: el de siempre	Vazio: o de sempre
+Etiquetas de datos	Rótulos de dados
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A apresentação inicia sozinha vídeos ou sons demais: clique nos que faltarem

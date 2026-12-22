@@ -154,13 +154,13 @@ impl<'a> Ctx<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pivot::{tests::{workbook, SALES}, Definition, Function};
+    use crate::pivot::{tests::{workbook, SALES}, Data, Definition, Function};
 
     #[test]
     fn columns_fit_their_totals() {
         let (mut l, mut e) = workbook(&["Zona;Mes;Importe", "Sur;a;1234567891", "Sur;b;2", "Norte;b;3"]);
         let mut d = Definition::fresh(0, Range::read("A1:C4").unwrap());
-        (d.rows, d.columns, d.values) = (vec![0], vec![1], vec![(2, Function::Sum)]);
+        (d.rows, d.columns, d.values) = (vec![0], vec![1], vec![Data::new(2, Function::Sum)]);
         let (i, r) = e.create_pivot(&mut l, &d, crate::pivot_edit::Target::NewSheet).unwrap();
         let w = |l: &Workbook, c: u32| l.sheets[i].width.size(r.c0 + c);
         assert!(w(&l, 1) >= 80. && w(&l, 2) < w(&l, 1), "{} {}", w(&l, 1), w(&l, 2));
@@ -172,7 +172,7 @@ mod tests {
     fn finds_what_the_table_shows() {
         let (mut l, mut e) = workbook(SALES);
         let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
-        (d.rows, d.columns, d.values) = (vec![0], vec![1], vec![(2, Function::Sum)]);
+        (d.rows, d.columns, d.values) = (vec![0], vec![1], vec![Data::new(2, Function::Sum)]);
         e.create_pivot(&mut l, &d, crate::pivot_edit::Target::Cell(0, 10, 0)).unwrap();
         let r = l.sheets[0].pivots[0];
         let q = |l: &Workbook, f: &str| {
@@ -192,7 +192,7 @@ mod tests {
     fn nested_and_with_several_values() {
         let (mut l, mut e) = workbook(SALES);
         let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
-        (d.rows, d.values, d.subtotals) = (vec![0, 1], vec![(2, Function::Sum), (3, Function::Sum)], true);
+        (d.rows, d.values, d.subtotals) = (vec![0, 1], vec![Data::new(2, Function::Sum), Data::new(3, Function::Sum)], true);
         e.create_pivot(&mut l, &d, crate::pivot_edit::Target::Cell(0, 10, 0)).unwrap();
         let q = |f: &str| Ctx::new(&l, &l.sheets[0], (0, 20), (0, 20)).compute(&crate::parse::compile(f).unwrap());
         assert_eq!(q("GETPIVOTDATA(\"Unidades\",A11)"), Some(Num(15.)));

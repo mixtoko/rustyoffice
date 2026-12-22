@@ -8,6 +8,9 @@ use crate::Error;
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const SPACE: &[&str] = &["date1904", "lang", "roundedCorners", "AlternateContent", "style", "clrMapOvr", "pivotSource", "protection", "chart", "spPr", "txPr", "externalData", "printSettings", "userShapes", "extLst"];
 const CHART: &[&str] = &["title", "autoTitleDeleted", "pivotFmts", "view3D", "floor", "sideWall", "backWall", "plotArea", "legend", "plotVisOnly", "dispBlanksAs", "showDLblsOverMax", "extLst"];
+const TITLE: &[&str] = &["tx", "layout", "overlay", "spPr", "txPr", "extLst"];
+const LEGEND: &[&str] = &["legendPos", "legendEntry", "layout", "overlay", "spPr", "txPr", "extLst"];
+const LABELS: &[&str] = &["idx", "dLbl", "delete", "layout", "tx", "numFmt", "spPr", "txPr", "dLblPos", "showLegendKey", "showVal", "showCatName", "showSerName", "showPercent", "showBubbleSize", "separator", "showLeaderLines", "leaderLines", "extLst"];
 const AXIS: &[&str] = &["axId", "scaling", "delete", "axPos", "majorGridlines", "minorGridlines", "title", "numFmt", "majorTickMark", "minorTickMark", "tickLblPos", "spPr", "txPr", "crossAx", "crosses", "crossesAt", "crossBetween", "auto", "lblOffset", "baseTimeUnit", "majorUnit", "majorTimeUnit", "minorUnit", "minorTimeUnit", "dispUnits", "extLst"];
 const SERIES: &[&str] = &["idx", "order", "tx", "spPr", "invertIfNegative", "pictureOptions", "marker", "explosion", "dPt", "dLbls", "trendline", "errBars", "cat", "xVal", "val", "yVal", "shape", "smooth", "bubbleSize", "bubble3D", "extLst"];
 const POINT: &[&str] = &["idx", "invertIfNegative", "marker", "bubble3D", "explosion", "spPr", "pictureOptions", "extLst"];
@@ -17,14 +20,14 @@ const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFi
 const SHAPE: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
 
 /// Makes fragments with the prefix and the namespaces of a part.
-struct Maker<'a> {
+pub(super) struct Maker<'a> {
     a: &'a mut Tree,
     chart: String,
     /// The drawing namespace has its usual prefix at the root.
     dml: bool,
 }
 impl Maker<'_> {
-    fn make(&mut self, s: &str) -> Elem {
+    pub(super) fn make(&mut self, s: &str) -> Elem {
         let end = s.find(['>', '/', ' ']).unwrap_or(s.len());
         let own = |uri: &str, p: &str, s: &str| if s.contains(&format!("<{p}:")) { format!(" xmlns:{p}=\"{uri}\"") } else { String::new() };
         let spaces = own(w::NAMESPACE, "c", s) + &own(w::DML, "a", s);
@@ -44,7 +47,7 @@ impl Maker<'_> {
         e
     }
     /// Puts `s` instead of the children with its name, or removes them.
-    fn put(&mut self, e: &mut Elem, name: &str, s: Option<&str>, order: &[&str]) {
+    pub(super) fn put(&mut self, e: &mut Elem, name: &str, s: Option<&str>, order: &[&str]) {
         e.remove(name);
         if let Some(s) = s {
             let x = self.make(s);
@@ -74,9 +77,7 @@ pub fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>, Error>
     if root.child("chart").is_none() {
         return Err(Error::Corrupt("no es un gráfico".into()));
     }
-    if (old.text, old.size) != (new.text, new.size) {
-        text(&mut m, &mut root, new);
-    }
+    font::put(&mut m, &mut root, &new.font, theme, SPACE);
     if old.transparent != new.transparent {
         let mut sp = root.child("spPr").cloned().unwrap_or_else(|| m.make("<c:spPr/>"));
         FILLS.iter().for_each(|f| {
@@ -98,9 +99,14 @@ pub fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>, Error>
             // It keeps its looks; where it was put by hand no longer holds.
             (Some(l), Some(p)) => {
                 l.remove("layout");
-                m.val(l, "legendPos", Some(w::legend_pos(p)), &["legendPos", "legendEntry", "layout", "overlay"]);
+                m.val(l, "legendPos", Some(w::legend_pos(p)), LEGEND);
             }
-            (_, p) => m.put(c, "legend", p.map(w::legend).as_deref(), CHART),
+            (_, p) => m.put(c, "legend", p.map(|p| w::legend(p, &new.legend_font)).as_deref(), CHART),
+        }
+    }
+    for (k, f, order) in [("title", &new.title_font, TITLE), ("legend", &new.legend_font, LEGEND)] {
+        if let Some(e) = c.child_mut(k) {
+            font::put(&mut m, e, f, theme, order);
         }
     }
     if old.blanks != new.blanks {
@@ -111,7 +117,7 @@ pub fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>, Error>
         insert(c, e, CHART);
     }
     if let Some(area) = c.child_mut("plotArea") {
-        plot(&mut m, area, &old, new);
+        plot(&mut m, area, &old, new, theme);
     }
     a.root = root;
     Ok(a.write())
@@ -136,32 +142,6 @@ pub(super) fn link(part: &[u8], id: &str) -> Result<Vec<u8>, Error> {
     Ok(a.write())
 }
 
-/// Colour and size of all the texts.
-fn text(m: &mut Maker, root: &mut Elem, new: &Chart) {
-    if root.child("txPr").is_none() {
-        m.put(root, "txPr", Some("<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr/></a:pPr><a:endParaRPr lang=\"en-US\"/></a:p></c:txPr>"), SPACE);
-    }
-    let fill = new.text.map(|c| m.make(&w::fill(c)));
-    if let Some(t) = root.child_mut("txPr") {
-        let mut done = false;
-        t.walk_mut(&mut |r| {
-            if r.is("defRPr") && !done {
-                done = true;
-                match new.size {
-                    Some(s) => r.set_attr("sz", &((s * 100.) as u32).to_string()),
-                    None => r.remove_attr("sz"),
-                }
-                FILLS.iter().for_each(|f| {
-                    r.remove(f);
-                });
-                if let Some(f) = &fill {
-                    r.children.insert(0, Child::E(f.clone()));
-                }
-            }
-        });
-    }
-}
-
 /// Changes the text of a title, with the letters of its first run.
 fn retitle(m: &mut Maker, parent: &mut Elem, s: Option<&str>, cell: Option<&str>, order: &[&str]) {
     let Some(s) = s else {
@@ -169,9 +149,9 @@ fn retitle(m: &mut Maker, parent: &mut Elem, s: Option<&str>, cell: Option<&str>
         return;
     };
     let Some(t) = parent.child_mut("title") else {
-        return m.put(parent, "title", Some(&w::title(s, cell)), order);
+        return m.put(parent, "title", Some(&w::title(s, cell, &Font::default())), order);
     };
-    let mut tx = m.make(&w::title_text(s, cell));
+    let mut tx = m.make(&w::title_text(s, cell, &Font::default()));
     if let (Some(o), Some(n)) = (t.child("tx").and_then(|x| x.child("rich")), tx.child_mut("rich")) {
         let first = o.elems().find(|e| e.is("p"));
         let look = first.and_then(|p| p.child("r")).and_then(|r| r.child("rPr"));
@@ -208,7 +188,7 @@ fn ids(e: &Elem) -> Vec<String> {
     e.elems().filter(|x| x.is("axId")).filter_map(|x| x.attr("val")).collect()
 }
 
-fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart) {
+fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart, theme: &Theme) {
     let groups: Vec<Elem> = area.elems().filter(|e| known(e)).cloned().collect();
     let sers: Vec<Elem> = groups.iter().flat_map(|g| g.elems().filter(|e| e.is("ser"))).cloned().collect();
     // How each series was, with the group it was in.
@@ -247,7 +227,7 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart) {
             let x = match from {
                 Some((k, (oq, os, _))) => {
                     let mut x = sers[k].clone();
-                    reseries(m, &mut x, (oq, os), (q, s));
+                    reseries(m, &mut x, (oq, os), (q, s), theme);
                     for t in ["idx", "order"] {
                         // Repeated numbers would be the same series for Office.
                         if new.series().count() != sers.len() {
@@ -274,10 +254,10 @@ fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart) {
     area.children.retain(|h| !matches!(h, Child::E(e) if known(e)));
     let at = at.min(area.children.len());
     area.children.splice(at..at, fresh.into_iter().map(Child::E));
-    axes(m, area, (old, before), (new, after), keep, &pairs);
+    axes(m, area, (old, before), (new, after), keep, &pairs, theme);
 }
 
-fn axes(m: &mut Maker, area: &mut Elem, (old, before): (&Chart, w::Frame), (new, after): (&Chart, w::Frame), keep: bool, pairs: &[Option<Vec<String>>; 2]) {
+fn axes(m: &mut Maker, area: &mut Elem, (old, before): (&Chart, w::Frame), (new, after): (&Chart, w::Frame), keep: bool, pairs: &[Option<Vec<String>>; 2], theme: &Theme) {
     let place = |area: &mut Elem, v: Vec<Elem>| {
         let i = area.children.iter().rposition(|h| matches!(h, Child::E(e) if known(e) || is_axis(e))).map_or(0, |i| i + 1);
         area.children.splice(i..i, v.into_iter().map(Child::E));
@@ -339,7 +319,7 @@ fn axes(m: &mut Maker, area: &mut Elem, (old, before): (&Chart, w::Frame), (new,
     }
     for (id, o, n, values, second) in todo {
         let Some(e) = axis_mut(area, &id) else { continue };
-        reaxis(m, e, o, &n);
+        reaxis(m, e, o, &n, theme);
         if before.horizontal != after.horizontal {
             m.val(e, "axPos", Some(w::side(after, values, second)), AXIS);
         }
@@ -364,7 +344,7 @@ fn orient(m: &mut Maker, e: &mut Elem, reversed: bool) {
     }
 }
 
-fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis) {
+fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis, theme: &Theme) {
     if old == new {
         return;
     }
@@ -394,6 +374,13 @@ fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis) {
     }
     if old.title != new.title {
         retitle(m, e, new.title.as_deref(), None, AXIS);
+    }
+    if let Some(t) = e.child_mut("title") {
+        font::put(m, t, &new.title_font, theme, TITLE);
+    }
+    font::put(m, e, &new.font, theme, AXIS);
+    if old.turn != new.turn {
+        font::turn(m, e, new.turn, AXIS);
     }
     if old.format != new.format {
         m.put(e, "numFmt", Some(&w::format(new.format.as_deref())), AXIS);
@@ -499,7 +486,7 @@ fn looks(e: Option<&Elem>) -> String {
     o
 }
 
-fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new): (&Group, &Series)) {
+fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new): (&Group, &Series), theme: &Theme) {
     let (ka, kb) = (oq.kind, q.kind);
     let moved = std::mem::discriminant(&ka) != std::mem::discriminant(&kb) || ka != kb;
     // What does not exist in the new kind would make the file invalid.
@@ -604,12 +591,22 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
     } else {
         points(m, e, old, new, kb);
     }
-    if old.labels != new.labels || old.point_labels != new.point_labels || oq.grouping != q.grouping || moved {
+    if plain(old) != plain(new) || new.labels.font != old.labels.font && e.child("dLbls").is_none() || oq.grouping != q.grouping || moved {
         let had = looks(e.child("dLbls"));
         let s = w::labels(new, kb, q.grouping, &had);
         // Without them, but in a group where all have them.
         let s = s.or_else(|| old.labels.any().then(|| "<c:dLbls><c:delete val=\"1\"/></c:dLbls>".into()));
         relabel(m, e, s);
+    }
+    // Their letters on their own: the rest of what they had stays.
+    if let Some(d) = e.child_mut("dLbls").filter(|d| d.child("delete").is_none()) {
+        font::put(m, d, &new.labels.font, theme, LABELS);
+        for p in d.elems_mut().filter(|p| p.is("dLbl")) {
+            let i = p.child("idx").and_then(|k| k.attr("val")).and_then(|v| v.trim().parse::<usize>().ok());
+            if let Some((_, Some(l))) = new.point_labels.iter().find(|l| Some(l.0) == i) {
+                font::put(m, p, &l.font, theme, LABELS);
+            }
+        }
     }
     if w::has_trends(kb) {
         if old.trends != new.trends {
@@ -620,6 +617,11 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
             replace(m, e, "errBars", new.errors.iter().map(|x| (w::errors(x, kb), same(x))).collect());
         }
     }
+}
+/// The labels without their letters.
+fn plain(s: &Series) -> (Labels, Vec<(usize, Option<Labels>)>) {
+    let bare = |l: &Labels| Labels { font: Font::default(), ..l.clone() };
+    (bare(&s.labels), s.point_labels.iter().map(|(i, l)| (*i, l.as_ref().map(bare))).collect())
 }
 fn relabel(m: &mut Maker, e: &mut Elem, s: Option<String>) {
     e.remove("dLbls");
