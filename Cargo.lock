@@ -1112,6 +1112,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fontfile"
+version = "0.3.0"
+dependencies = [
+ "swash",
+]
+
+[[package]]
 name = "foreign-types"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
