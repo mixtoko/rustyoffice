@@ -9,6 +9,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   fillable forms from the document's form fields and tagged, accessible PDFs (PDF/UA) with their structure.
 - Digital signatures: signed ODF and OOXML documents are checked on opening (XML-DSig, XAdES; RSA and ECDSA) and shown in
   File > Digital Signatures; File > Sign Digitally signs with a `.p12`/`.pfx` certificate (XAdES-BES, in the layout LibreOffice writes).
+- PDF signatures (PAdES): signed PDFs are checked when RustyDraw opens them, and any document can be exported as a
+  signed PDF (File > Export as Signed PDF…) or an existing PDF signed again in an incremental update.
 - Fontwork (WordArt) in RustyWriter, RustyImpress and RustyDraw: a gallery of styles, text bent along the 40 OOXML text warps with fill, outline, shadow and adjust handles, kept in PPTX, DOCX, ODP, ODG and ODT and exported to PDF as vectors.
 
 ### RustyDraw
