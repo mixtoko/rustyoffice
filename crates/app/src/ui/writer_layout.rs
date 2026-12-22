@@ -399,10 +399,31 @@ impl App {
     /// The whole layout made in another thread is ready.
     pub(super) fn layout_ready(&mut self, id: u64) {
         if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) {
-            if let View::Word(v) = &mut p.view {
-                v.receive_background();
+            let View::Word(v) = &mut p.view else { return };
+            if v.receive_background() && self.query.is_some() && self.tabs.get(self.current).is_some_and(|p| p.id == id) {
+                self.find_again_here();
             }
         }
+    }
+    /// Before any input. In a long document, what is typed only lays out what can be seen and the
+    /// rest comes from another thread; whatever is not `typing` may need all the pages.
+    pub(super) fn layout_before(&mut self, typing: bool) {
+        let em = &self.sender;
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
+        let View::Word(v) = &mut p.view else { return };
+        let id = p.id;
+        v.wake_with(|| {
+            let em = em.clone();
+            move || em(Event::WriterLayout(id))
+        });
+        if !typing && v.finish_layout() && self.query.is_some() {
+            self.find_again_here();
+        }
+    }
+    /// The keys used while typing, that never wait for the whole document.
+    pub(super) fn is_typing(&self, k: Key, m: Mods) -> bool {
+        let plain = matches!(k, Key::Enter | Key::Backspace | Key::Delete | Key::Tab | Key::Left | Key::Right | Key::Up | Key::Down) || matches!(k, Key::Char(_)) && !m.ctrl;
+        self.focus.is_none() && !m.alt && (plain || m.ctrl && matches!(k, Key::Char('z' | 'y' | 's' | 'b' | 'i' | 'u')))
     }
     /// A change that may touch the whole document: the visible pages at once, the rest after.
     fn edit_in_background(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> bool {
@@ -410,11 +431,9 @@ impl App {
             self.notify(e);
             return false;
         }
-        let em = self.sender.clone();
         let Some(p) = self.tabs.get_mut(self.current) else { return false };
-        let id = p.id;
         let View::Word(v) = &mut p.view else { return false };
-        match v.edit_background(&mut self.fonts, op, move || em(Event::WriterLayout(id))) {
+        match v.edit_background(&mut self.fonts, op) {
             Ok(()) => {
                 v.refresh_styles();
                 p.note = None;

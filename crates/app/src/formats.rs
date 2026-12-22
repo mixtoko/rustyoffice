@@ -254,7 +254,7 @@ fn translated(p: &Path) -> bool {
 
 /// Whether writing to `target` means writing OpenDocument: by the extension or, if it is the tab's
 /// own file, by what it was.
-fn target_kind(target: &Path, own: &Path) -> Option<odf::Kind> {
+pub fn target_kind(target: &Path, own: &Path) -> Option<odf::Kind> {
     match extension(target).as_str() {
         "odt" | "ott" => Some(odf::Kind::Text),
         "ods" | "ots" => Some(odf::Kind::Sheet),
