@@ -24,7 +24,7 @@ impl App {
                 let send = self.sender.clone();
                 std::thread::spawn(move || {
                     // No window opens in the tests.
-                    let r = if cfg!(test) { Ok(()) } else { crate::platform::compose_mail(&f) };
+                    let r = if cfg!(test) { Ok(()) } else { crate::outside::compose_mail(&f) };
                     send(Event::Shared(Message::Mail(id, f, r)));
                 });
             }

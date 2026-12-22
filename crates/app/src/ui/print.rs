@@ -925,7 +925,7 @@ impl App {
                 // Without a tab there is nobody to print it for.
                 let of = if stopped { u64::MAX } else { id };
                 if self.password_printed(of, &f) {
-                    match libreoffice::open_external(f.as_os_str()) {
+                    match crate::outside::open(f.as_os_str()) {
                         Ok(()) => trf!("La impresora no lo admite ({}): se abre en el visor de PDF", crate::lang::message(&why)),
                         Err(_) => trf!("No se ha impreso: {}", why),
                     }

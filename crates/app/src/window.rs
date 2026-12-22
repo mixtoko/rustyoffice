@@ -508,7 +508,7 @@ impl<P: Screen> Frame<P> {
                 let em = self.sender.clone();
                 let c = Component::from_id(self.app.id()).unwrap_or_default();
                 std::thread::spawn(move || {
-                    let mut d = rfd::FileDialog::new().set_title(crate::lang::tr("Abrir"));
+                    let mut d = crate::outside::FileDialog::new().set_title(crate::lang::tr("Abrir"));
                     // Its own formats first; the rest can be chosen too and go to their component.
                     if c != Component::Office {
                         d = d.add_filter(crate::lang::tr(c.token().kinds), c.token().extensions);
@@ -528,12 +528,12 @@ impl<P: Screen> Frame<P> {
             }
             Some(WindowCommand::Paste) => self.app.paste_from(&mut self.clipboard),
             Some(WindowCommand::OpenExternal(d)) => {
-                let _ = crate::libreoffice::open_external(std::ffi::OsStr::new(&d));
+                let _ = crate::outside::open(std::ffi::OsStr::new(&d));
             }
             Some(WindowCommand::SaveAs { id, name, folder, pdf, purpose }) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
-                    let mut d = rfd::FileDialog::new().set_title(crate::lang::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(crate::platform::rules::file_name(&name, cfg!(windows)));
+                    let mut d = crate::outside::FileDialog::new().set_title(crate::lang::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(crate::platform::rules::file_name(&name, cfg!(windows)));
                     let ext = name.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
                         "pdf" => d.add_filter(crate::lang::tr("PDF"), &["pdf"]),
@@ -560,7 +560,7 @@ impl<P: Screen> Frame<P> {
             Some(WindowCommand::Image(id)) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
-                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar imagen")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_file() {
+                    if let Some(r) = crate::outside::FileDialog::new().set_title(crate::lang::tr("Insertar imagen")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_file() {
                         em(Event::Image(id, r))
                     }
                 });
@@ -568,7 +568,7 @@ impl<P: Screen> Frame<P> {
             Some(WindowCommand::Media(id)) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
-                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar audio o vídeo")).add_filter(crate::lang::tr("Vídeos y sonidos"), crate::ui::MEDIA_EXTENSIONS).pick_file() {
+                    if let Some(r) = crate::outside::FileDialog::new().set_title(crate::lang::tr("Insertar audio o vídeo")).add_filter(crate::lang::tr("Vídeos y sonidos"), crate::ui::MEDIA_EXTENSIONS).pick_file() {
                         em(Event::Media(id, r))
                     }
                 });
@@ -576,7 +576,7 @@ impl<P: Screen> Frame<P> {
             Some(WindowCommand::Files(id, what)) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
-                    let d = rfd::FileDialog::new();
+                    let d = crate::outside::FileDialog::new();
                     let r = match what {
                         crate::ui::FilesFor::Slides => d.set_title(crate::lang::tr("Importar diapositivas")).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Sheets => d.set_title(crate::lang::tr("Insertar hojas de un archivo")).add_filter(crate::lang::tr(crate::component::Component::Calc.token().kinds), crate::component::Component::Calc.token().extensions).pick_file().map(|f| vec![f]),
@@ -595,7 +595,7 @@ impl<P: Screen> Frame<P> {
             Some(WindowCommand::Certificate { id, folder }) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
-                    let d = rfd::FileDialog::new().set_title(crate::lang::tr("Elegir el certificado")).add_filter(crate::lang::tr("Certificados PKCS #12"), &["p12", "pfx"]);
+                    let d = crate::outside::FileDialog::new().set_title(crate::lang::tr("Elegir el certificado")).add_filter(crate::lang::tr("Certificados PKCS #12"), &["p12", "pfx"]);
                     if let Some(r) = folder.map_or(d.clone(), |f| d.set_directory(f)).pick_file() {
                         em(Event::Signatures(id, crate::ui::signing::Message::Certificate(r)))
                     }
@@ -604,7 +604,7 @@ impl<P: Screen> Frame<P> {
             Some(WindowCommand::Sound(id)) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
-                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Elegir un sonido")).add_filter(crate::lang::tr("Sonidos WAV"), &["wav"]).pick_file() {
+                    if let Some(r) = crate::outside::FileDialog::new().set_title(crate::lang::tr("Elegir un sonido")).add_filter(crate::lang::tr("Sonidos WAV"), &["wav"]).pick_file() {
                         em(Event::Media(id, r))
                     }
                 });
