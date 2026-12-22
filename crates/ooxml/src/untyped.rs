@@ -5,12 +5,15 @@ use crate::tree::{Child, Tree};
 use crate::{resolve, Error, Package};
 use std::collections::HashMap;
 
-const TYPE: &str = "application/vnd.openxmlformats-officedocument.";
-const RELATIONS: [&str; 2] = ["http://schemas.openxmlformats.org/officeDocument/2006/relationships/", "http://purl.oclc.org/ooxml/officeDocument/relationships/"];
+const OFFICIAL: [&str; 2] = ["http://schemas.openxmlformats.org/officeDocument/2006/relationships/", "http://purl.oclc.org/ooxml/officeDocument/relationships/"];
+
+/// The drawing Office keeps of a diagram is an extension of its own.
+const MICROSOFT: [&str; 2] = ["http://schemas.microsoft.com/office/2007/relationships/"; 2];
 
 struct Kind {
-    /// Of the relationships that point to the part.
+    /// Of the relationships that point to the part, and how their type begins.
     relation: &'static str,
+    base: [&'static str; 2],
     content: &'static str,
     /// The element it must have, and its namespace: the usual one and the strict one.
     root: &'static str,
@@ -20,15 +23,17 @@ const CHART: [&str; 2] = ["http://schemas.openxmlformats.org/drawingml/2006/char
 const DIAGRAM: [&str; 2] = ["http://schemas.openxmlformats.org/drawingml/2006/diagram", "http://purl.oclc.org/ooxml/drawingml/diagram"];
 const SLIDES: [&str; 2] = ["http://schemas.openxmlformats.org/presentationml/2006/main", "http://purl.oclc.org/ooxml/presentationml/main"];
 const DRAWING: [&str; 2] = ["http://schemas.openxmlformats.org/drawingml/2006/main", "http://purl.oclc.org/ooxml/drawingml/main"];
-const KINDS: [Kind; 8] = [
-    Kind { relation: "chart", content: "drawingml.chart+xml", root: "chartSpace", spaces: CHART },
-    Kind { relation: "diagramData", content: "drawingml.diagramData+xml", root: "dataModel", spaces: DIAGRAM },
-    Kind { relation: "diagramLayout", content: "drawingml.diagramLayout+xml", root: "layoutDef", spaces: DIAGRAM },
-    Kind { relation: "diagramQuickStyle", content: "drawingml.diagramStyle+xml", root: "styleDef", spaces: DIAGRAM },
-    Kind { relation: "diagramColors", content: "drawingml.diagramColors+xml", root: "colorsDef", spaces: DIAGRAM },
-    Kind { relation: "slideLayout", content: "presentationml.slideLayout+xml", root: "sldLayout", spaces: SLIDES },
-    Kind { relation: "slideMaster", content: "presentationml.slideMaster+xml", root: "sldMaster", spaces: SLIDES },
-    Kind { relation: "theme", content: "theme+xml", root: "theme", spaces: DRAWING },
+const DRAWN: [&str; 2] = ["http://schemas.microsoft.com/office/drawing/2008/diagram"; 2];
+const KINDS: [Kind; 9] = [
+    Kind { relation: "chart", base: OFFICIAL, content: "openxmlformats-officedocument.drawingml.chart+xml", root: "chartSpace", spaces: CHART },
+    Kind { relation: "diagramData", base: OFFICIAL, content: "openxmlformats-officedocument.drawingml.diagramData+xml", root: "dataModel", spaces: DIAGRAM },
+    Kind { relation: "diagramLayout", base: OFFICIAL, content: "openxmlformats-officedocument.drawingml.diagramLayout+xml", root: "layoutDef", spaces: DIAGRAM },
+    Kind { relation: "diagramQuickStyle", base: OFFICIAL, content: "openxmlformats-officedocument.drawingml.diagramStyle+xml", root: "styleDef", spaces: DIAGRAM },
+    Kind { relation: "diagramColors", base: OFFICIAL, content: "openxmlformats-officedocument.drawingml.diagramColors+xml", root: "colorsDef", spaces: DIAGRAM },
+    Kind { relation: "slideLayout", base: OFFICIAL, content: "openxmlformats-officedocument.presentationml.slideLayout+xml", root: "sldLayout", spaces: SLIDES },
+    Kind { relation: "slideMaster", base: OFFICIAL, content: "openxmlformats-officedocument.presentationml.slideMaster+xml", root: "sldMaster", spaces: SLIDES },
+    Kind { relation: "theme", base: OFFICIAL, content: "openxmlformats-officedocument.theme+xml", root: "theme", spaces: DRAWING },
+    Kind { relation: "diagramDrawing", base: MICROSOFT, content: "ms-office.drawingml.diagramDrawing+xml", root: "drawing", spaces: DRAWN },
 ];
 
 impl Kind {
@@ -71,7 +76,7 @@ pub fn say_types(q: &mut Package) -> Result<(), Error> {
             }
             let target = resolve(dir.trim_end_matches('/'), target);
             let Some((name, kind)) = parts.get_mut(&plain(&target)) else { continue };
-            let of = x.attr("Type").and_then(|t| RELATIONS.iter().find_map(|r| t.strip_prefix(r))).and_then(|t| KINDS.iter().find(|k| k.relation == t));
+            let of = x.attr("Type").and_then(|t| KINDS.iter().find(|k| k.base.iter().any(|b| t.strip_prefix(b) == Some(k.relation))));
             *kind = of.filter(|o| name.is_empty() || kind.is_some_and(|k| k.relation == o.relation));
             *name = target;
         }
@@ -86,7 +91,7 @@ pub fn say_types(q: &mut Package) -> Result<(), Error> {
     for (n, k) in found {
         let mut e = t.new(&if pre.is_empty() { "Override".into() } else { format!("{pre}:Override") });
         e.set_attr("PartName", &format!("/{n}"));
-        e.set_attr("ContentType", &format!("{TYPE}{}", k.content));
+        e.set_attr("ContentType", &format!("application/vnd.{}", k.content));
         t.root.children.push(Child::E(e));
     }
     q.set(LIST, t.write());
@@ -98,7 +103,7 @@ mod tests {
     use super::*;
     use crate::parts::rels_path;
 
-    const R: &str = RELATIONS[0];
+    const R: &str = OFFICIAL[0];
     const C: &str = "<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"/>";
     /// The list of types after it, for a chart in `a/chart1.xml` with these relationships.
     fn after(types: &str, rels: &[(&str, &str)], body: &str) -> (String, String) {
@@ -117,12 +122,15 @@ mod tests {
     fn a_chart_gets_its_type() {
         let xml = "<Default Extension=\"xml\" ContentType=\"application/xml\"/>";
         let chart = format!("{R}chart");
-        for (rel, body) in [(chart.clone(), C.to_string()), (format!("{}chart", RELATIONS[1]), C.replace(CHART[0], CHART[1]).replace("c:", "").replace("xmlns:c", "xmlns"))] {
+        for (rel, body) in [(chart.clone(), C.to_string()), (format!("{}chart", OFFICIAL[1]), C.replace(CHART[0], CHART[1]).replace("c:", "").replace("xmlns:c", "xmlns"))] {
             assert_eq!(after(xml, &[(&rel, "../a/chart1.xml")], &body), after(xml, &[(&rel, "/a/chart1.xml")], &body));
             let (before, now) = after(xml, &[(&rel, "Chart1.xml"), (&rel, "/a/chart1.xml")], &body);
             let new = "<Override PartName=\"/a/chart1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>";
             assert_eq!(now, before.replace("</Types>", &format!("{new}</Types>")));
         }
+        let drawn = "<d:drawing xmlns:d=\"http://schemas.microsoft.com/office/drawing/2008/diagram\"/>";
+        let (before, now) = after(xml, &[(&format!("{}diagramDrawing", MICROSOFT[0]), "Chart1.xml")], drawn);
+        assert_eq!(now, before.replace("</Types>", "<Override PartName=\"/a/Chart1.xml\" ContentType=\"application/vnd.ms-office.drawingml.diagramDrawing+xml\"/></Types>"));
         let o = |t: &str| format!("{xml}<Override PartName=\"/A/chart1.xml\" ContentType=\"{t}\"/>");
         let other = format!("{R}theme");
         for (types, rels, body, why) in [
@@ -136,6 +144,8 @@ mod tests {
             (xml.into(), vec![(&chart, "Chart1.xml"), ("http://x/chart", "Chart1.xml")], C, "one that is not known"),
             (xml.into(), vec![("http://x/chart", "Chart1.xml"), (&chart, "Chart1.xml")], C, "one that is not known, first"),
             (xml.into(), vec![("http://x/chart", "Chart1.xml")], C, "a relationship of others"),
+            (xml.into(), vec![(&format!("{R}diagramDrawing"), "Chart1.xml")], drawn, "a drawing by an official relationship"),
+            (xml.into(), vec![(&format!("{}diagramDrawing", MICROSOFT[0]), "Chart1.xml")], C, "a drawing with another root"),
             (xml.into(), vec![(&chart, "Chart1.xml"), (&other, "Chart%31.xml")], C, "a name that is escaped"),
             (xml.into(), vec![(&chart, "Chart1.xml")], "<c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"/>", "another root"),
             (xml.into(), vec![(&chart, "Chart1.xml")], "<c:chartSpace xmlns:c=\"x\"/>", "another namespace"),

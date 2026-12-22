@@ -82,7 +82,7 @@ fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 
         for (sec, mapping) in [("office:automatic-styles", style_scope), ("office:styles", 2)] {
             for e in root.all_items(sec).flat_map(|s| s.elems()) {
                 let name = e.attr("style:name").or(e.attr("draw:name"));
-                match (e.n.as_str(), name) {
+                match (&*e.n, name) {
                     ("style:style", Some(n)) => {
                         let k = (e.attr("style:family").unwrap_or(""), n);
                         match mapping {
@@ -470,7 +470,7 @@ fn text_paragraphs<'e>(e: &'e El, o: &mut Vec<Option<&'e str>>, depth: usize) {
         return;
     }
     for c in e.elems() {
-        match c.n.as_str() {
+        match &*c.n {
             "text:p" | "text:h" => o.push(c.attr("xml:id").or(c.attr("text:id")).filter(|i| !i.is_empty())),
             "draw:text-box" | "text:list" | "text:list-item" | "text:list-header" => text_paragraphs(c, o, depth + 1),
             _ => {}
@@ -766,7 +766,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 p.warnings.insert("hay demasiadas formas en una diapositiva".into());
                 return;
             }
-            match e.n.as_str() {
+            match &*e.n {
                 "draw:g" => {
                     let mut children = vec![];
                     self.shapes(e, style_scope, p, &mut children, depth + 1);
@@ -858,7 +858,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             cu.paragraphs = pars;
             f.text = Some(cu);
         };
-        match e.n.as_str() {
+        match &*e.n {
             "draw:frame" => {
                 let chart = super::charts::from_frame(e, &mut self.zip.borrow_mut(), &mut self.charts.borrow_mut());
                 if let Some(tb) = e.child("draw:text-box") {
@@ -965,7 +965,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 let v = |k: &str| e.attr(k).and_then(length).unwrap_or(0);
                 let (x1, y1, x2, y2) = (v("svg:x1"), v("svg:y1"), v("svg:x2"), v("svg:y2"));
                 f.bbox = Rect { x: x1.min(x2), y: y1.min(y2), w: (x2 - x1).abs(), h: (y2 - y1).abs(), rot: 0., fh: x2 < x1, fv: y2 < y1 };
-                let prst = match (e.n.as_str(), e.attr("draw:type")) {
+                let prst = match (&*e.n, e.attr("draw:type")) {
                     ("draw:line", _) => "line",
                     (_, Some("line")) => "straightConnector1",
                     (_, Some("curve")) => "curvedConnector3",
@@ -1141,7 +1141,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             if o.len() > 10_000 {
                 return;
             }
-            match e.n.as_str() {
+            match &*e.n {
                 "text:p" | "text:h" => o.push(self.paragraph(e, b, 0, None, b.body)),
                 "text:list" => {
                     let l = e.attr("text:style-name").and_then(|n| self.list(n, b.scope)).or(list).or(b.list);
@@ -1163,7 +1163,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             }
             let start = it.attr("text:start-value").and_then(|v| v.parse::<u32>().ok());
             for e in it.elems() {
-                match e.n.as_str() {
+                match &*e.n {
                     "text:p" | "text:h" => {
                         let mut p = self.paragraph(e, b, level.min(8), if header { None } else { l }, header);
                         if let (Some(i), Some(Bullet::Num { start, .. })) = (start, &mut p.bullet) {
@@ -1240,7 +1240,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     set(o, s, con(letter));
                 }
-                Node::E(x) => match x.n.as_str() {
+                Node::E(x) => match &*x.n {
                     "text:span" => {
                         let mut l = self.letter(&self.string("text", x.attr("text:style-name"), style_scope, true));
                         l.overlay(letter);
@@ -1715,7 +1715,7 @@ fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>
     let col = tp.filter(|t| t.attr("style:use-window-font-color") != Some("true")).and_then(|t| t.attr("fo:color")).and_then(color).map(Color::from_rgb);
     let size = tp.and_then(|t| t.attr("fo:font-size")).and_then(pct).map(|p| p / 100.);
     let font = tp.and_then(|t| t.attr("fo:font-family").map(unquote).or_else(|| t.attr("style:font-name").map(|n| o.fonts.get(n).cloned().unwrap_or_else(|| n.to_string()))));
-    let v = match x.n.as_str() {
+    let v = match &*x.n {
         "text:list-level-style-bullet" => match x.attr("text:bullet-char") {
             Some(c) if !c.is_empty() => Bullet::CharProps { c: c.chars().next().map(String::from).unwrap_or_default(), font, color: col, size },
             _ => Bullet::Nothing,
