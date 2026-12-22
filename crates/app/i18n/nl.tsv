@@ -3785,7 +3785,7 @@ Marcar	Selecteren
 No se puede rellenar: {}	Kan niet worden ingevuld: {}
 Quien firmó el PDF no permite cambiarlo	Degene die de PDF heeft ondertekend, staat geen wijzigingen toe
 Rellenar «{}»	“{}” invullen
-Un PDF con contraseña no se puede rellenar todavía	Een PDF met een wachtwoord kan nog niet worden ingevuld
+Los permisos del PDF no dejan rellenar el formulario	De machtigingen van de PDF staan het invullen van het formulier niet toe
 el archivo ha cambiado mientras se rellenaba	het bestand is gewijzigd tijdens het invullen
 «{}» admite {} caracteres como mucho	“{}” staat maximaal {} tekens toe
 * Hay que rellenarlo	* Verplicht
@@ -3852,6 +3852,23 @@ Parte que se oculta por cada lado, en % de la imagen:	Verborgen deel aan elke ka
 de -100 a 100	van -100 tot 100
 eso no es una imagen	dat is geen afbeelding
 no puede quedar sin nada que ver	er moet iets van zichtbaar blijven
+Guardar una copia más ligera…	Kleinere kopie opslaan…
+Guardar una copia más ligera	Kleinere kopie opslaan
+220 puntos por pulgada (para imprimir)	220 punten per inch (om af te drukken)
+150 puntos por pulgada (para la pantalla)	150 punten per inch (voor het scherm)
+96 puntos por pulgada (para el correo)	96 punten per inch (voor e-mail)
+Dejar la que tienen	Laten zoals het is
+Resolución de las imágenes	Resolutie van de afbeeldingen
+Quitar lo que está recortado	Bijgesneden delen verwijderen
+Las imágenes ocupan	De afbeeldingen beslaan
+En la copia ocuparán	In de kopie beslaan ze
+{} (cambian {} de {})	{} ({} van {} veranderen)
+Las imágenes no se pueden aligerar más con estas opciones	Met deze opties kunnen de afbeeldingen niet kleiner worden
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Kopie opgeslagen in {0}: de afbeeldingen gaan van {1} naar {2}
+Calculando…	Bezig met berekenen…
+Aún se está calculando	De berekening loopt nog
+Este documento no tiene imágenes	Dit document bevat geen afbeeldingen
+Copia guardada, pero en ese formato las imágenes no se aligeran	Kopie opgeslagen, maar in die indeling worden de afbeeldingen niet kleiner
 Agrupar el campo…	Veld groeperen…
 Desagrupar el campo	Groepering van veld opheffen
 Agrupar un campo	Een veld groeperen
@@ -3912,6 +3929,43 @@ valores guardados	opgeslagen waarden
 {} fórmulas	{} formules
 «{}» ya no tiene la hoja «{}»	‘{}’ heeft het blad ‘{}’ niet meer
 Tamaño de la imagen (mm)	Afmeting van afbeelding (mm)
+Campos de usuario y propiedades…	Gebruikersvelden en eigenschappen…
+Texto según una condición…	Voorwaardelijke tekst…
+Campos de usuario y propiedades	Gebruikersvelden en eigenschappen
+Texto según una condición	Voorwaardelijke tekst
+Campo de usuario	Gebruikersveld
+Condición	Voorwaarde
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Kies eerst de gegevens bij ‘Afdruk samenvoegen…’, of maak een gebruikersveld
+Escribe el texto que tiene que salir	Typ de tekst die moet verschijnen
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Deze tekst bevat andere velden: hier kan hij niet worden gewijzigd
+No hay nada con ese nombre	Er is niets met die naam
+Nuevo…	Nieuw…
+Ponerlo en el texto	In de tekst invoegen
+Propiedad	Eigenschap
+Propiedad del documento	Documenteigenschap
+Se guarda como	Bewaard als
+Si el campo	Als het veld
+Solo cambiar su valor	Alleen de waarde wijzigen
+Texto si no	Tekst anders
+Texto si se cumple	Tekst indien waar
+Valor (nada: vacío)	Waarde (niets: leeg)
+es distinto de	is niet gelijk aan
+Nueva ventana	Nieuw venster
+Cerrar la ventana	Venster sluiten
+No se ha guardado: ese archivo está abierto en otra ventana	Niet opgeslagen: dat bestand is in een ander venster geopend
+Mover el documento a otra ventana	Document naar ander venster verplaatsen
+Mover a otra ventana	Naar ander venster verplaatsen
+Ventana nueva	Nieuw venster
+No se puede mover el documento mientras hay algo en marcha con él	Het document kan niet worden verplaatst terwijl er nog iets mee bezig is
+No se ha movido: la otra ventana tiene un diálogo abierto	Niet verplaatst: het andere venster heeft een dialoogvenster open
+El PDF de «{}» todavía se está haciendo	De pdf van ‘{}’ wordt nog gemaakt
+«{}» todavía se está combinando	‘{}’ wordt nog samengevoegd
+«{}» se está firmando	‘{}’ wordt ondertekend
+Si se cierra ahora, no se termina.	Als u nu sluit, wordt het niet voltooid.
+Si se cierra ahora, se queda sin firmar.	Als u nu sluit, wordt het niet ondertekend.
+No terminarlo	Niet voltooien
+Se cerrará cuando esté terminado	Wordt gesloten zodra het klaar is
+Se cerrará cuando esté firmado	Wordt gesloten zodra het is ondertekend
 Empieza	Begint
 Al acabar la presentación	Aan het einde van de presentatie
 Al pasar de diapositiva	Bij de volgende dia
@@ -3964,3 +4018,6 @@ Título del eje vertical	Titel van verticale as
 1 fórmula	1 formule
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	De presentatie start zelf te veel video's of geluiden: klik op de ontbrekende
 RustyOffice no ejecuta macros: este botón no hace nada	RustyOffice voert geen macro’s uit: deze knop doet niets
+ese archivo está abierto en otra ventana	dat bestand is in een ander venster geopend
+Láser	Laser
+✓ Láser	✓ Laser

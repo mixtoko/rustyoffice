@@ -994,7 +994,8 @@ ese valor no es para ese campo	dieser Wert passt nicht zu diesem Feld
 no hay letras para escribir ese texto en el formulario	es gibt keine Schrift, um diesen Text in das Formular zu schreiben
 quien firmó el PDF no permite cambiarlo	wer das PDF signiert hat, erlaubt keine Änderungen
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	ein Feld des Formulars wird nicht ganz verstanden und kann nicht ohne Verlust geändert werden
-un formulario cifrado no se puede rellenar todavía	ein verschlüsseltes Formular kann noch nicht ausgefüllt werden
+los permisos del PDF no dejan rellenar el formulario	die Berechtigungen des PDF lassen das Ausfüllen des Formulars nicht zu
+el cifrado del PDF no se puede escribir	die Verschlüsselung des PDF kann nicht geschrieben werden
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Zeitachsen brauchen eine Arbeitsmappe, die Datumswerte ab 1900 zählt
 Una escala de tiempo necesita un campo que solo tenga fechas	Eine Zeitachse braucht ein Feld, das nur Datumswerte enthält
 Todos los periodos	Alle Zeiträume
@@ -1028,6 +1029,11 @@ Este libro ya lee demasiados libros	Diese Arbeitsmappe liest bereits zu viele an
 No existe ese libro	Diese Arbeitsmappe gibt es nicht
 Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Dieses Blatt hat eine Kopfzeilenzeichnung, die RustyOffice nicht ändern kann
 Un ODS solo guarda una imagen en cada encabezado o pie de página.	Eine ODS-Datei speichert nur ein Bild je Kopf- oder Fußzeile.
+escribe el texto que tiene que salir	geben Sie den anzuzeigenden Text ein
+no hay nada con ese nombre	es gibt nichts mit diesem Namen
+no se pueden leer las propiedades	die Eigenschaften können nicht gelesen werden
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Bedingte Texte, die andere Felder enthalten, werden in ODT zu einfachem Text.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Benutzerfelder mit Zahlen- oder Datumsformat werden in ODT zu Text.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	Die eigenen XML-Daten des Dokuments (customXml) werden in ODT nicht gespeichert.
 elige un vídeo o un sonido	wählen Sie ein Video oder einen Ton aus
 enseña los valores como diferencias, acumulados o porcentajes de otro elemento	zeigt ihre Werte als Differenzen, laufende Summen oder Prozentsätze eines anderen Elements
@@ -1037,3 +1043,4 @@ tiene un valor de un campo que no existe	hat einen Wert aus einem Feld, das es n
 usa una función que no se conoce aquí	verwendet eine hier unbekannte Funktion
 Una tabla dinámica admite 256 valores como mucho	Eine Pivot-Tabelle nimmt höchstens 256 Werte auf
 tiene más de 256 valores	hat mehr als 256 Werte
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Einige Bilder der Kopfzeilen wurden nicht gespeichert: Zusammen sind sie zu groß.

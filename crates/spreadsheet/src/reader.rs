@@ -155,6 +155,8 @@ struct ReadState<'a> {
     fonts: std::cell::RefCell<crate::rich::Fonts>,
     /// What is left of the diagrams of the file, for all its sheets.
     diagrams: &'a std::cell::RefCell<ooxml::smartart::Budget>,
+    /// The pictures of the headers, for all its sheets.
+    logos: &'a std::cell::RefCell<ooxml::header_pictures::Known>,
 }
 
 impl ReadState<'_> {
@@ -751,7 +753,7 @@ impl ReadState<'_> {
         })?;
         conditional::sort(&mut h.conditional);
         if let Some(id) = logos {
-            h.print.logos = Arc::new(crate::logos::read(p, &self.rels, &id));
+            h.print.logos = Arc::new(crate::logos::read(p, &mut self.logos.borrow_mut(), &self.rels, &id));
         }
         if let Some(r) = notes.and_then(|i| self.rels.get(&i)).filter(|r| !r.external) {
             h.controls = Arc::new(ooxml::form_controls::read(p, &r.target, &self.rels, controls.as_ref()).unwrap_or_default());
@@ -1096,12 +1098,12 @@ impl Workbook {
         let mut order: Vec<usize> = (0..parts.len()).collect();
         order.swap(0, l.active);
         let mut repeats = ooxml::Repeats::default();
-        let diagrams = Default::default();
+        let (diagrams, logos) = Default::default();
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams };
+            let rd = ReadState { e: &l.styles, books: &l.books, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams, logos: &logos };
             let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h) };
             h.truncated = r.is_err();
             match r {

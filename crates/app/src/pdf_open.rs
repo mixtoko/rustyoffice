@@ -65,7 +65,7 @@ fn translate(p: &Path, b: Vec<u8>, first_only: bool) -> Result<(Vec<u8>, Vec<Str
     }
     let x = odf::slides::to_pptx(&c.odg).map_err(|e| format!("{}{e}", crate::formats::FOREIGN))?;
     warnings.extend(x.warnings);
-    Ok((x.bytes, warnings, !first_only && doc.has_form()))
+    Ok((x.bytes, warnings, !first_only && doc.has_form() && doc.may_fill()))
 }
 
 /// The whole PDF as PPTX (from the last translation if the file has not changed).
@@ -108,7 +108,7 @@ pub fn first_page(p: &Path) -> Option<ooxml::Package> {
     ooxml::Package::from_bytes(pptx).ok()
 }
 
-/// Whether the PDF just read has fields to fill in.
+/// Whether the PDF just read has fields that may be filled in.
 pub fn has_form(p: &Path) -> bool {
     if !crate::formats::pdf(p) {
         return false;

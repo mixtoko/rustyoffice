@@ -3785,7 +3785,7 @@ Marcar	Markatu
 No se puede rellenar: {}	Ezin da bete: {}
 Quien firmó el PDF no permite cambiarlo	PDFa sinatu zuenak ez du aldatzen uzten
 Rellenar «{}»	Bete “{}”
-Un PDF con contraseña no se puede rellenar todavía	Pasahitza duen PDF bat ezin da oraindik bete
+Los permisos del PDF no dejan rellenar el formulario	PDFaren baimenek ez dute inprimakia betetzen uzten
 el archivo ha cambiado mientras se rellenaba	fitxategia aldatu egin da betetzen ari zinela
 «{}» admite {} caracteres como mucho	“{}” eremuak {} karaktere onartzen ditu gehienez
 * Hay que rellenarlo	* Nahitaezkoa
@@ -3852,6 +3852,23 @@ Parte que se oculta por cada lado, en % de la imagen:	Alde bakoitzean ezkutatzen
 de -100 a 100	-100 eta 100 artean
 eso no es una imagen	hori ez da irudi bat
 no puede quedar sin nada que ver	zatiren batek ikusgai geratu behar du
+Guardar una copia más ligera…	Gorde kopia arinago bat…
+Guardar una copia más ligera	Gorde kopia arinago bat
+220 puntos por pulgada (para imprimir)	220 puntu hazbeteko (inprimatzeko)
+150 puntos por pulgada (para la pantalla)	150 puntu hazbeteko (pantailarako)
+96 puntos por pulgada (para el correo)	96 puntu hazbeteko (postarako)
+Dejar la que tienen	Utzi duten bezala
+Resolución de las imágenes	Irudien bereizmena
+Quitar lo que está recortado	Kendu moztuta dagoena
+Las imágenes ocupan	Irudiek hartzen dute
+En la copia ocuparán	Kopian hartuko dute
+{} (cambian {} de {})	{0} ({2} iruditik {1} aldatzen dira)
+Las imágenes no se pueden aligerar más con estas opciones	Irudiak ezin dira gehiago arindu aukera hauekin
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Kopia {0} fitxategian gorde da: irudiak {1}-tik {2}-ra pasatu dira
+Calculando…	Kalkulatzen…
+Aún se está calculando	Oraindik kalkulatzen ari da
+Este documento no tiene imágenes	Dokumentu honek ez du irudirik
+Copia guardada, pero en ese formato las imágenes no se aligeran	Kopia gorde da, baina formatu horretan irudiak ez dira arintzen
 Agrupar el campo…	Taldekatu eremua…
 Desagrupar el campo	Banandu eremua
 Agrupar un campo	Taldekatu eremu bat
@@ -3912,6 +3929,43 @@ valores guardados	gordetako balioak
 {} fórmulas	{} formula
 «{}» ya no tiene la hoja «{}»	«{}» liburuak ez du jada «{}» orria
 Tamaño de la imagen (mm)	Irudiaren tamaina (mm)
+Campos de usuario y propiedades…	Erabiltzaile-eremuak eta propietateak…
+Texto según una condición…	Baldintapeko testua…
+Campos de usuario y propiedades	Erabiltzaile-eremuak eta propietateak
+Texto según una condición	Baldintapeko testua
+Campo de usuario	Erabiltzaile-eremua
+Condición	Baldintza
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Aukeratu lehenik datuak «Postaren konbinazioa…» aukeran, edo sortu erabiltzaile-eremu bat
+Escribe el texto que tiene que salir	Idatzi agertu behar den testua
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Testu honek beste eremu batzuk ditu barruan: hemen ezin da aldatu
+No hay nada con ese nombre	Ez dago ezer izen horrekin
+Nuevo…	Berria…
+Ponerlo en el texto	Txertatu testuan
+Propiedad	Propietatea
+Propiedad del documento	Dokumentuaren propietatea
+Se guarda como	Honela gordetzen da
+Si el campo	Eremu hau bada
+Solo cambiar su valor	Aldatu balioa soilik
+Texto si no	Testua bestela
+Texto si se cumple	Testua betetzen bada
+Valor (nada: vacío)	Balioa (ezer ez: hutsik)
+es distinto de	desberdina da:
+Nueva ventana	Leiho berria
+Cerrar la ventana	Itxi leihoa
+No se ha guardado: ese archivo está abierto en otra ventana	Ez da gorde: fitxategi hori beste leiho batean irekita dago
+Mover el documento a otra ventana	Eraman dokumentua beste leiho batera
+Mover a otra ventana	Eraman beste leiho batera
+Ventana nueva	Leiho berria
+No se puede mover el documento mientras hay algo en marcha con él	Ezin da dokumentua mugitu harekin zerbait abian dagoen bitartean
+No se ha movido: la otra ventana tiene un diálogo abierto	Ez da mugitu: beste leihoak elkarrizketa-koadro bat dauka irekita
+El PDF de «{}» todavía se está haciendo	«{}» dokumentuaren PDFa oraindik egiten ari da
+«{}» todavía se está combinando	«{}» oraindik konbinatzen ari da
+«{}» se está firmando	«{}» sinatzen ari da
+Si se cierra ahora, no se termina.	Orain itxiz gero, ez da amaituko.
+Si se cierra ahora, se queda sin firmar.	Orain itxiz gero, sinatu gabe geratuko da.
+No terminarlo	Ez amaitu
+Se cerrará cuando esté terminado	Amaitutakoan itxiko da
+Se cerrará cuando esté firmado	Sinatutakoan itxiko da
 Empieza	Hasten da
 Al acabar la presentación	Aurkezpena amaitzean
 Al pasar de diapositiva	Diapositiba aldatzean
@@ -3964,3 +4018,6 @@ Título del eje vertical	Ardatz bertikalaren titulua
 1 fórmula	formula 1
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Aurkezpenak bideo edo soinu gehiegi abiarazten ditu bere kabuz: egin klik falta direnetan
 RustyOffice no ejecuta macros: este botón no hace nada	RustyOffice-k ez du makrorik exekutatzen: botoi honek ez du ezer egiten
+ese archivo está abierto en otra ventana	fitxategi hori beste leiho batean irekita dago
+Láser	Laserra
+✓ Láser	✓ Laserra

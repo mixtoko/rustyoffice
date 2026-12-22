@@ -995,7 +995,8 @@ ese valor no es para ese campo	that value is not for that field
 no hay letras para escribir ese texto en el formulario	there are no letters to write that text in the form
 quien firmó el PDF no permite cambiarlo	whoever signed the PDF does not allow changing it
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	a field of the form is not fully understood and cannot be changed without losing something
-un formulario cifrado no se puede rellenar todavía	an encrypted form cannot be filled in yet
+los permisos del PDF no dejan rellenar el formulario	the permissions of the PDF do not let the form be filled in
+el cifrado del PDF no se puede escribir	the encryption of the PDF cannot be written
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Timelines need a workbook that counts dates from 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	A timeline needs a field with only dates
 Todos los periodos	All Periods
@@ -1029,6 +1030,11 @@ Este libro ya lee demasiados libros	This workbook already reads too many workboo
 No existe ese libro	That workbook does not exist
 Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	This sheet has a header drawing that RustyOffice cannot change
 Un ODS solo guarda una imagen en cada encabezado o pie de página.	An ODS only keeps one picture in each header or footer.
+escribe el texto que tiene que salir	type the text to show
+no hay nada con ese nombre	there is nothing with that name
+no se pueden leer las propiedades	the properties cannot be read
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Conditional texts with other fields inside become plain text in ODT.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	User fields with a number or date format become plain text in ODT.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	The document's own XML data (customXml) is not saved in ODT.
 elige un vídeo o un sonido	choose a video or a sound
 enseña los valores como diferencias, acumulados o porcentajes de otro elemento	shows its values as differences, running totals or percentages of another item
@@ -1038,3 +1044,4 @@ tiene un valor de un campo que no existe	has a value from a field that does not 
 usa una función que no se conoce aquí	uses a function that is not known here
 Una tabla dinámica admite 256 valores como mucho	A pivot table takes 256 values at most
 tiene más de 256 valores	has more than 256 values
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Some header pictures were not saved: together they take up too much.

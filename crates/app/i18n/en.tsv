@@ -3849,7 +3849,7 @@ Marcar	Select
 No se puede rellenar: {}	Cannot be filled in: {}
 Quien firmó el PDF no permite cambiarlo	Whoever signed the PDF does not allow changing it
 Rellenar «{}»	Fill In «{}»
-Un PDF con contraseña no se puede rellenar todavía	A password-protected PDF cannot be filled in yet
+Los permisos del PDF no dejan rellenar el formulario	The permissions of the PDF do not let the form be filled in
 el archivo ha cambiado mientras se rellenaba	the file has changed while it was being filled in
 «{}» admite {} caracteres como mucho	«{}» takes {} characters at most
 * Hay que rellenarlo	* Required
@@ -3916,6 +3916,23 @@ Parte que se oculta por cada lado, en % de la imagen:	Part hidden on each side, 
 de -100 a 100	from -100 to 100
 eso no es una imagen	that is not a picture
 no puede quedar sin nada que ver	something of it has to remain visible
+Guardar una copia más ligera…	Save a Lighter Copy…
+Guardar una copia más ligera	Save a Lighter Copy
+220 puntos por pulgada (para imprimir)	220 dots per inch (for printing)
+150 puntos por pulgada (para la pantalla)	150 dots per inch (for the screen)
+96 puntos por pulgada (para el correo)	96 dots per inch (for mail)
+Dejar la que tienen	Leave it as it is
+Resolución de las imágenes	Resolution of the pictures
+Quitar lo que está recortado	Remove what is cropped
+Las imágenes ocupan	The pictures take
+En la copia ocuparán	In the copy they will take
+{} (cambian {} de {})	{} ({} of {} change)
+Las imágenes no se pueden aligerar más con estas opciones	The pictures cannot be made lighter with these options
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Copy saved in {0}: the pictures go from {1} to {2}
+Calculando…	Calculating…
+Aún se está calculando	It is still being calculated
+Este documento no tiene imágenes	This document has no pictures
+Copia guardada, pero en ese formato las imágenes no se aligeran	Copy saved, but in that format the pictures are not made lighter
 Agrupar el campo…	Group Field…
 Desagrupar el campo	Ungroup Field
 Agrupar un campo	Group a Field
@@ -3976,6 +3993,43 @@ valores guardados	stored values
 {} fórmulas	{} formulas
 «{}» ya no tiene la hoja «{}»	“{}” no longer has the sheet “{}”
 Tamaño de la imagen (mm)	Picture size (mm)
+Campos de usuario y propiedades…	User fields and properties…
+Texto según una condición…	Conditional text…
+Campos de usuario y propiedades	User fields and properties
+Texto según una condición	Conditional text
+Campo de usuario	User field
+Condición	Condition
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	First choose the data in “Mail Merge…”, or create a user field
+Escribe el texto que tiene que salir	Type the text to show
+Este texto lleva otros campos dentro: aquí no se puede cambiar	This text has other fields inside: it cannot be changed here
+No hay nada con ese nombre	There is nothing with that name
+Nuevo…	New…
+Ponerlo en el texto	Insert it in the text
+Propiedad	Property
+Propiedad del documento	Document property
+Se guarda como	Kept as
+Si el campo	If the field
+Solo cambiar su valor	Only change its value
+Texto si no	Otherwise, text
+Texto si se cumple	Text if so
+Valor (nada: vacío)	Value (nothing: empty)
+es distinto de	is not equal to
+Nueva ventana	New Window
+Cerrar la ventana	Close Window
+No se ha guardado: ese archivo está abierto en otra ventana	Not saved: that file is open in another window
+Mover el documento a otra ventana	Move Document to Another Window
+Mover a otra ventana	Move to Another Window
+Ventana nueva	New Window
+No se puede mover el documento mientras hay algo en marcha con él	The document cannot be moved while something is in progress with it
+No se ha movido: la otra ventana tiene un diálogo abierto	Not moved: the other window has a dialog open
+El PDF de «{}» todavía se está haciendo	The PDF of “{}” is still being made
+«{}» todavía se está combinando	“{}” is still being merged
+«{}» se está firmando	“{}” is being signed
+Si se cierra ahora, no se termina.	If you close it now, it will not be finished.
+Si se cierra ahora, se queda sin firmar.	If you close it now, it will not be signed.
+No terminarlo	Do Not Finish
+Se cerrará cuando esté terminado	It will close when it is finished
+Se cerrará cuando esté firmado	It will close when it is signed
 Empieza	Starts
 Al acabar la presentación	When the slide show ends
 Al pasar de diapositiva	When the slide changes
@@ -4028,3 +4082,6 @@ Título del eje vertical	Vertical axis title
 1 fórmula	1 formula
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	The presentation starts too many videos or sounds by itself: click on the ones left out
 RustyOffice no ejecuta macros: este botón no hace nada	RustyOffice does not run macros: this button does nothing
+ese archivo está abierto en otra ventana	that file is open in another window
+Láser	Laser
+✓ Láser	✓ Laser

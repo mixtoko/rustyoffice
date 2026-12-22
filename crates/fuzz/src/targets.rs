@@ -562,16 +562,20 @@ impl Runner {
         // As the app opens it: with no password, then with the seed's; the pages as an ODG for the editor.
         let installed = |n: &str| n.starts_with("Liberation");
         let o = pdf_import::Options { installed: Some(&installed), ..Default::default() };
+        let mut password = None;
         let doc = match pdf_import::Document::open(b.to_vec(), None) {
             Ok(d) => d,
             Err(pdf_import::Error::Password { .. }) => match pdf_import::Document::open(b.to_vec(), Some(seeds::PDF_PASSWORD)) {
-                Ok(d) => d,
+                Ok(d) => {
+                    password = Some(seeds::PDF_PASSWORD);
+                    d
+                }
                 Err(_) => return false,
             },
             Err(_) => return false,
         };
         if doc.has_form() {
-            fill_form(b);
+            fill_form(b, password);
         }
         let n = doc.page_count().min(MAX_EACH);
         let c = pdf_import::convert(&doc, 0..n, &o);
@@ -591,6 +595,7 @@ impl Runner {
         };
         let Ok(mut q) = Package::from_bytes(pptx.clone()) else { return false };
         let ok = presentation::read(&mut q, &mut self.fonts, &mut |_| {}).is_ok();
+        lighter(&pptx);
         if let Ok(mut e) = presentation::edit::Editor::new(pptx.clone()) {
             taken_to_another(&mut e);
             for i in 0..e.num().min(MAX_EACH) {
@@ -633,6 +638,7 @@ impl Runner {
         let Ok(n) = q.xml(&part) else { return false };
         let Ok(d) = document::Document::read(&mut q, &part, &n, &mut Default::default()) else { return false };
         let _ = layout::layout(&d, &mut self.fonts);
+        lighter(b);
         // What saving an edited copy does with it.
         let _ = odf::text::from_docx(b);
         if let Ok(r) = odf::text::to_rtf(b, &mut |_, _| None) {
@@ -759,6 +765,16 @@ fn chart_everywhere(c: &presentation::edit::ClippedChart) {
     }
 }
 
+/// The lighter copy of a document of Office: all of it can be read again.
+fn lighter(b: &[u8]) {
+    let Ok(mut q) = Package::from_bytes(b.to_vec()) else { return };
+    let o = render::lighter::Options { dpi: Some(96), drop_hidden: true };
+    if render::lighter::lighter(&mut q, &o, &[]).is_ok_and(|r| r.changed > 0) {
+        let b = q.write().expect("a lighter copy is written");
+        Package::from_bytes(b).expect("a lighter copy is read");
+    }
+}
+
 /// What inserting a picture does with it, and then drawing it.
 fn picture(b: &[u8]) -> bool {
     use render::{image_read, orientation};
@@ -778,6 +794,13 @@ fn picture(b: &[u8]) -> bool {
         // With other colours, which reads it whole and writes it again.
         let look = ooxml::picture::Look { bright: 0.2, contrast: -0.3, tone: ooxml::picture::Tone::Grey, alpha: 0.5 };
         let _ = render::look::adjusted(&std::sync::Arc::new(b.to_vec()), look.into());
+        // Cropped in a slide, and then in a lighter copy.
+        let mut e = presentation::edit::Editor::blank();
+        let ext = if b.starts_with(b"\x89PNG") { "png" } else { "jpeg" };
+        if let Ok(id) = e.insert_image(0, b.to_vec(), ext, w, h) {
+            let _ = e.set_crop(0, id, [0.2, 0.1, 0.3, 0.], [10., 10., 100., 50.]);
+            lighter(&e.bytes().expect("a slide with a picture is saved"));
+        }
     }
     true
 }
@@ -1056,24 +1079,25 @@ fn taken_to_another(from: &mut presentation::edit::Editor) {
     }
 }
 
-fn fill_form(b: &[u8]) {
+fn fill_form(b: &[u8], password: Option<&str>) {
     use pdf_import::forms::{self, Kind, Value};
-    let Ok(form) = forms::read(b, None) else { return };
+    let Ok(form) = forms::read(b, password) else { return };
     let changes: Vec<(u32, Value)> = form.fields.iter().filter(|f| !f.read_only).take(MAX_EACH).map(|f| (f.id, match &f.kind {
         Kind::Text { most, .. } => Value::Text("Ada (ñ) Ω".chars().take(most.unwrap_or(9)).collect()),
         Kind::Check => Value::On(f.value != Value::On(true)),
         Kind::Radio { options, .. } | Kind::List { options, .. } => Value::Chosen(options.iter().enumerate().last().map(|x| x.0).into_iter().collect()),
     })).collect();
     let shapes = |s: &str, _: pdf_import::field_look::Face| Some((s.chars().count() as f64 / 2., "0 0 m 0.4 0 l 0.4 0.7 l h\n".to_string()));
-    if let Ok(out) = forms::fill(b, &changes, &shapes) {
+    if let Ok(out) = forms::fill(b, password, &changes, &shapes) {
         assert!(out.starts_with(b), "filling in a form changed the file it had");
+        assert!(!form.forbidden, "filling in a form that may not be");
         // Comparing is reading it all twice: only the small ones.
         if b.len() < 1 << 16 {
-            if let Err(e) = pdf_import::check_kept(b, &out) {
+            if let Err(e) = pdf_import::check_kept(b, &out, password) {
                 panic!("filling in a form: {e}");
             }
         }
         // What was filled in can be filled in again.
-        assert!(forms::fill(&out, &changes, &shapes).is_ok(), "a form that was filled in cannot be again");
+        assert!(forms::fill(&out, password, &changes, &shapes).is_ok(), "a form that was filled in cannot be again");
     }
 }

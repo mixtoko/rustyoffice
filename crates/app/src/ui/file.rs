@@ -7,7 +7,10 @@ use ::spreadsheet::edit::Editor;
 pub enum After {
     Nothing,
     Close,
+    /// Quit, once every window has been asked.
     Quit,
+    /// Close this window.
+    Window,
     /// Go on with the other tabs that have changes: save them, or close them.
     SaveAll,
     CloseAll,
@@ -55,7 +58,7 @@ impl App {
         }
     }
     pub(super) fn add_tab(&mut self, title: String, view: View) {
-        let id = self.number();
+        let id = self.program.number();
         self.tabs.push(Tab {
             id,
             title,
@@ -250,6 +253,11 @@ impl App {
             self.following = After::Nothing;
             return None;
         }
+        if self.in_another_window(&path) {
+            self.notify("No se ha guardado: ese archivo está abierto en otra ventana");
+            self.following = After::Nothing;
+            return None;
+        }
         self.write_to(path)
     }
     /// Save As for the command line: the open document to `path`, in the format of its extension.
@@ -283,6 +291,8 @@ impl App {
         let output = self.data.output.clone();
         let copying = self.shared.files.copying;
         let (key, chosen) = self.take_pending_password();
+        let mut lighter = self.shared.files.lighter.take();
+        let lightening = lighter.is_some();
         let p = self.tabs.get_mut(self.current)?;
         let mut wanted = p.modify.for_save(chosen);
         let key = crate::encrypted::for_save(key, p.password.as_ref(), &path).map_err(|e| p.note = Some(trf!("No se ha guardado: {}", e))).ok()?;
@@ -316,7 +326,7 @@ impl App {
                         return Ok(false);
                     }
                     let (own, props) = (&p.path, p.props.as_ref().map(|x| &x.0));
-                    let other = crate::formats::target_kind(&path, own).is_some();
+                    let other = lighter.is_none() && crate::formats::target_kind(&path, own).is_some();
                     let books = v.workbook.books.clone();
                     if let Some(d) = std::path::absolute(&path).ok().as_deref().and_then(Path::parent) {
                         e.place_books(&mut v.workbook, d);
@@ -345,6 +355,10 @@ impl App {
                 View::Slides(v) => v.bytes()?,
                 _ => return Err("no hay nada que guardar".into()),
             };
+            let ooxml = match lighter.take() {
+                Some(l) => l.of(ooxml)?,
+                None => ooxml,
+            };
             let b;
             (b, lost) = match done {
                 Some(r) => r?,
@@ -361,6 +375,7 @@ impl App {
         if let (Some(old), View::Sheet(v), Some(e)) = (was_in.filter(|_| copying || r.is_err()), &mut p.view, &mut p.editor) {
             e.restore_books(&mut v.workbook, old);
         }
+        self.shared.files.lightened = r.as_ref().ok().filter(|_| lightening).map(|_| lighter.is_none());
         match r {
             Ok(true) if copying => {
                 p.note = Some(trf!("Copia guardada en {}", name));
@@ -419,7 +434,7 @@ impl App {
                 }
                 None
             }
-            After::Quit => self.quit(),
+            t @ (After::Quit | After::Window) => self.leave(t),
             After::SaveAll => self.save_all(),
             After::CloseAll => self.close_all(),
         }
@@ -452,30 +467,16 @@ impl App {
     pub fn unsaved(&self) -> bool {
         self.any_printing() || self.tabs.iter().any(|p| p.cell.is_some() || p.is_modified())
     }
-    /// Quits if nothing is left unsaved or half printed; if something is, shows it and asks.
+    /// Quits if nothing is left unsaved or half printed here; if something is, shows it and asks.
     pub fn quit(&mut self) -> Option<WindowCommand> {
-        while let Some(i) = self.tabs.iter().position(|p| p.cell.is_some()) {
-            self.choose(i);
-            if !self.confirm_cell(0, 0) {
-                return None;
-            }
-        }
-        if self.ask_printing(None, After::Quit) {
-            return None;
-        }
-        match self.tabs.iter().position(|p| p.is_modified()) {
-            None => Some(WindowCommand::Quit),
-            Some(i) => {
-                self.choose(i);
-                self.ask_save(Action::DontSave(After::Quit), Action::SaveThen(After::Quit));
-                None
-            }
-        }
+        self.leave(After::Quit)
     }
     pub(super) fn dont_save(&mut self, t: After) -> Option<WindowCommand> {
+        if matches!(t, After::Quit | After::Window) {
+            return self.give_up(t);
+        }
         self.close(self.current);
         match t {
-            After::Quit => self.quit(),
             After::CloseAll => self.close_all(),
             _ => None,
         }

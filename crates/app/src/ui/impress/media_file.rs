@@ -189,13 +189,22 @@ pub(in crate::ui) fn write_clip_in(dir: &Path, part: &str, bytes: &[u8]) -> Resu
     bytes.hash(&mut h);
     let f = dir.join(format!("{:016x}.{ext}", h.finish()));
     // The same clip already written (a plain file of ours with that size) is used again;
-    // anything else there goes, a link included (removing a link never touches its target).
-    match std::fs::symlink_metadata(&f) {
-        Ok(m) if m.file_type().is_file() && m.len() == bytes.len() as u64 => return Ok(f.to_string_lossy().into_owned()),
-        Ok(_) => std::fs::remove_file(&f).map_err(|e| e.to_string())?,
-        Err(_) => {}
+    // anything else there goes, a link included (replacing a link never touches its target).
+    let there = || std::fs::symlink_metadata(&f).is_ok_and(|m| m.file_type().is_file() && m.len() == bytes.len() as u64);
+    if !there() {
+        // Another show may be writing the same one: nobody sees it half written.
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let own = dir.join(format!("{:016x}-{}-{n}.tmp", h.finish(), std::process::id()));
+        write_new(&own, bytes)?;
+        if let Err(e) = std::fs::rename(&own, &f) {
+            let _ = std::fs::remove_file(&own);
+            // On Windows, one that is playing cannot be replaced, nor has to be.
+            if !there() {
+                return Err(e.to_string());
+            }
+        }
     }
-    write_new(&f, bytes)?;
     Ok(f.to_string_lossy().into_owned())
 }
 /// How long a file for another window is kept: that window reads it when it opens.

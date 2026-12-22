@@ -994,7 +994,8 @@ ese valor no es para ese campo	esse valor não é para esse campo
 no hay letras para escribir ese texto en el formulario	não há letras para escrever esse texto no formulário
 quien firmó el PDF no permite cambiarlo	quem assinou o PDF não permite alterá-lo
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	um campo do formulário não é totalmente compreendido e não pode ser alterado sem perder algo
-un formulario cifrado no se puede rellenar todavía	um formulário cifrado ainda não pode ser preenchido
+los permisos del PDF no dejan rellenar el formulario	as permissões do PDF não deixam preencher o formulário
+el cifrado del PDF no se puede escribir	a cifragem do PDF não pode ser escrita
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As linhas cronológicas precisam de um livro que conte as datas desde 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Uma linha cronológica precisa de um campo que só tenha datas
 Todos los periodos	Todos os períodos
@@ -1028,6 +1029,11 @@ Este libro ya lee demasiados libros	Este livro já lê demasiados livros
 No existe ese libro	Esse livro não existe
 Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Esta folha tem um desenho de cabeçalho que o RustyOffice não sabe alterar
 Un ODS solo guarda una imagen en cada encabezado o pie de página.	Um ODS só guarda uma imagem em cada cabeçalho ou rodapé.
+escribe el texto que tiene que salir	escreva o texto a mostrar
+no hay nada con ese nombre	não há nada com esse nome
+no se pueden leer las propiedades	não é possível ler as propriedades
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Os textos condicionais com outros campos dentro passam a texto simples em ODT.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Os campos de utilizador com formato de número ou de data ficam como texto em ODT.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	Os dados XML próprios do documento (customXml) não são guardados em ODT.
 elige un vídeo o un sonido	escolha um vídeo ou um som
 enseña los valores como diferencias, acumulados o porcentajes de otro elemento	mostra os valores como diferenças, acumulados ou percentagens de outro elemento
@@ -1037,3 +1043,4 @@ tiene un valor de un campo que no existe	tem um valor de um campo que não exist
 usa una función que no se conoce aquí	usa uma função que aqui não se conhece
 Una tabla dinámica admite 256 valores como mucho	Uma tabela dinâmica aceita no máximo 256 valores
 tiene más de 256 valores	tem mais de 256 valores
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Algumas imagens dos cabeçalhos não foram guardadas: em conjunto ocupam demasiado.

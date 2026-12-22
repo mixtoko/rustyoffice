@@ -273,6 +273,7 @@ impl App {
         if v.extra.outline.lines.is_empty() {
             return Some(false);
         }
+        let before = v.editor.as_ref().map(|e| e.versions());
         let r = match self.outline_edit(k, m, text) {
             Ok(r) => r,
             Err(e) => {
@@ -284,6 +285,15 @@ impl App {
             let o = &v.extra.outline;
             if let Some(ln) = o.lines.get(o.cur.0) {
                 v.current = ln.slide.min(v.num().saturating_sub(1));
+            }
+        }
+        // Text that no longer fits its place gets smaller, as when it is written in the slide.
+        if let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            let i = v.current;
+            if let Some(e) = v.editor.as_mut().filter(|e| Some(e.versions()) != before) {
+                if let Some(b) = e.outline_shapes(i).1 {
+                    let _ = e.refit(i, b, &mut self.fonts);
+                }
             }
         }
         Some(r)

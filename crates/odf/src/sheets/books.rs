@@ -49,6 +49,8 @@ struct Book {
     url: String,
     /// Name, and its cells if they are known.
     sheets: Vec<(String, Option<String>)>,
+    /// Where each one is.
+    index: HashMap<String, usize>,
 }
 impl Books {
     fn number(&mut self, url: &str) -> Option<usize> {
@@ -59,19 +61,20 @@ impl Books {
             return None;
         }
         self.at.insert(url.into(), self.list.len());
-        self.list.push(Book { url: url.into(), sheets: vec![] });
+        self.list.push(Book { url: url.into(), sheets: vec![], index: HashMap::new() });
         Some(self.list.len() - 1)
     }
     fn sheet(&mut self, k: usize, name: &str) -> Option<usize> {
-        let v = &mut self.list[k].sheets;
-        if let Some(i) = v.iter().position(|h| h.0 == name) {
-            return Some(i);
+        let b = &mut self.list[k];
+        if let Some(i) = b.index.get(name) {
+            return Some(*i);
         }
-        if v.len() >= MAX_SHEETS {
+        if b.sheets.len() >= MAX_SHEETS {
             return None;
         }
-        v.push((name.into(), None));
-        Some(v.len() - 1)
+        b.index.insert(name.into(), b.sheets.len());
+        b.sheets.push((name.into(), None));
+        Some(b.sheets.len() - 1)
     }
     /// A reference to another workbook, without its brackets, as Excel writes it.
     pub fn reference(&mut self, s: &str) -> Option<Result<Ref, String>> {

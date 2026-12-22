@@ -974,7 +974,8 @@ ese valor no es para ese campo	ta wartość nie pasuje do tego pola
 no hay letras para escribir ese texto en el formulario	brak liter, by wpisać ten tekst w formularzu
 quien firmó el PDF no permite cambiarlo	osoba, która podpisała plik PDF, nie pozwala go zmieniać
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	pole formularza nie jest w pełni zrozumiałe i nie można go zmienić bez utraty czegoś
-un formulario cifrado no se puede rellenar todavía	zaszyfrowanego formularza nie można jeszcze wypełnić
+los permisos del PDF no dejan rellenar el formulario	uprawnienia pliku PDF nie pozwalają wypełnić formularza
+el cifrado del PDF no se puede escribir	szyfrowania pliku PDF nie można zapisać
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Osie czasu wymagają skoroszytu, który liczy daty od 1900 roku
 Una escala de tiempo necesita un campo que solo tenga fechas	Oś czasu wymaga pola zawierającego tylko daty
 Todos los periodos	Wszystkie okresy
@@ -1008,6 +1009,11 @@ Este libro ya lee demasiados libros	Ten skoroszyt czyta już zbyt wiele skoroszy
 No existe ese libro	Ten skoroszyt nie istnieje
 Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Ten arkusz ma rysunek nagłówka, którego RustyOffice nie umie zmienić
 Un ODS solo guarda una imagen en cada encabezado o pie de página.	Plik ODS zachowuje tylko jeden obraz w każdym nagłówku i stopce.
+escribe el texto que tiene que salir	wpisz tekst do wyświetlenia
+no hay nada con ese nombre	nie ma nic o tej nazwie
+no se pueden leer las propiedades	nie można odczytać właściwości
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Teksty warunkowe zawierające inne pola stają się w ODT zwykłym tekstem.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Pola użytkownika z formatem liczby lub daty stają się tekstem w ODT.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	Własne dane XML dokumentu (customXml) nie są zapisywane w ODT.
 elige un vídeo o un sonido	wybierz wideo lub dźwięk
 enseña los valores como diferencias, acumulados o porcentajes de otro elemento	pokazuje wartości jako różnice, sumy bieżące lub procenty innego elementu
@@ -1017,3 +1023,4 @@ tiene un valor de un campo que no existe	ma wartość z pola, które nie istniej
 usa una función que no se conoce aquí	używa funkcji, która nie jest tu znana
 Una tabla dinámica admite 256 valores como mucho	Tabela przestawna przyjmuje najwyżej 256 wartości
 tiene más de 256 valores	ma więcej niż 256 wartości
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Niektórych obrazów z nagłówków nie zapisano: razem zajmują zbyt dużo miejsca.

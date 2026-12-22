@@ -117,6 +117,8 @@ struct Xlsx {
     active: String,
     sheets: Vec<String>,
     images: Vec<(String, Vec<u8>)>,
+    /// The pictures of the headers, as they were and as they are written.
+    logos: (ooxml::header_pictures::Known, super::logos::Copies),
     /// Chart objects: their folder and their `content.xml`.
     charts: Vec<(String, String)>,
     warnings: Vec<String>,
@@ -1015,7 +1017,7 @@ impl Xlsx {
         let color = pr.and_then(|p| p.child("tabColor")).and_then(|c| self.color(c));
         let view = w.path(&["sheetViews", "sheetView"]);
         let rtl = view.is_some_and(|v| v.attr("rightToLeft").is_some_and(|x| x == "1" || x == "true"));
-        let found = w.child("legacyDrawingHF").and_then(|e| e.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external).map(|r| ooxml::header_pictures::read(q, &r.target)).unwrap_or_default();
+        let found = w.child("legacyDrawingHF").and_then(|e| e.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external).map(|r| self.logos.0.read(q, &r.target)).unwrap_or_default();
         let master_page = self.page(&w, &found);
         let kt = format!("{hidden}{color:?}{rtl}{master_page}");
         let n = self.table_styles.len() + 1;
@@ -2272,14 +2274,11 @@ impl Xlsx {
             if lost {
                 self.warning("Un ODS solo guarda una imagen en cada encabezado o pie de página.");
             }
-            one.map_or_else(String::new, |(zone, bytes, ext)| {
-                let name = self.images.iter().find(|i| i.1 == bytes).map(|i| i.0.clone()).unwrap_or_else(|| {
-                    let n = format!("Pictures/imagen{}.{ext}", self.images.len() + 1);
-                    self.images.push((n.clone(), bytes));
-                    n
-                });
-                super::logos::style(&name, zone, footer)
-            })
+            let name = one.and_then(|x| self.logos.1.name(x, &mut self.images));
+            if self.logos.1.full {
+                self.warning("Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.");
+            }
+            one.zip(name).map_or_else(String::new, |(x, name)| super::logos::style(&name, x.0 as usize % 3, footer))
         });
         let hf_style = |height: f64, top: bool| {
             let sep = (height * 0.25).min(18.);

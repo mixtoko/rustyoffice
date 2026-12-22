@@ -974,7 +974,8 @@ ese valor no es para ese campo	balio hori ez da eremu horretarako
 no hay letras para escribir ese texto en el formulario	ez dago testu hori inprimakian idazteko letrarik
 quien firmó el PDF no permite cambiarlo	PDFa sinatu zuenak ez du aldatzen uzten
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	inprimakiaren eremu bat ez da osorik ulertzen eta ezin da aldatu zerbait galdu gabe
-un formulario cifrado no se puede rellenar todavía	zifratutako inprimaki bat ezin da oraindik bete
+los permisos del PDF no dejan rellenar el formulario	PDFaren baimenek ez dute inprimakia betetzen uzten
+el cifrado del PDF no se puede escribir	PDFaren zifratzea ezin da idatzi
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Denbora-lerroek datak 1900etik zenbatzen dituen liburua behar dute
 Una escala de tiempo necesita un campo que solo tenga fechas	Denbora-lerro batek data soilik duen eremua behar du
 Todos los periodos	Aldi guztiak
@@ -1008,6 +1009,11 @@ Este libro ya lee demasiados libros	Liburu honek liburu gehiegi irakurtzen ditu 
 No existe ese libro	Liburu hori ez da existitzen
 Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Orri honek RustyOfficek aldatzen ez dakien goiburuko marrazki bat du
 Un ODS solo guarda una imagen en cada encabezado o pie de página.	ODS batek irudi bakarra gordetzen du goiburuko edo orri-oin bakoitzean.
+escribe el texto que tiene que salir	idatzi agertu behar den testua
+no hay nada con ese nombre	ez dago ezer izen horrekin
+no se pueden leer las propiedades	ezin dira propietateak irakurri
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Barruan beste eremu batzuk dituzten baldintzapeko testuak testu soil bihurtzen dira ODTn.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Zenbaki- edo data-formatua duten erabiltzaile-eremuak testu gisa geratzen dira ODTn.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	Dokumentuaren berezko XML datuak (customXml) ez dira ODTn gordetzen.
 elige un vídeo o un sonido	hautatu bideo bat edo soinu bat
 enseña los valores como diferencias, acumulados o porcentajes de otro elemento	balioak diferentzia, metatu edo beste elementu baten ehuneko gisa erakusten ditu
@@ -1017,3 +1023,4 @@ tiene un valor de un campo que no existe	existitzen ez den eremu bateko balioa d
 usa una función que no se conoce aquí	hemen ezagutzen ez den funtzio bat erabiltzen du
 Una tabla dinámica admite 256 valores como mucho	Taula dinamiko batek gehienez 256 balio onartzen ditu
 tiene más de 256 valores	256 balio baino gehiago ditu
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Goiburuetako irudiren bat ez da gorde: denen artean gehiegi hartzen dute.

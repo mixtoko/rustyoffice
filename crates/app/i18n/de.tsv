@@ -3849,7 +3849,7 @@ Marcar	Markieren
 No se puede rellenar: {}	Kann nicht ausgefüllt werden: {}
 Quien firmó el PDF no permite cambiarlo	Wer das PDF signiert hat, erlaubt keine Änderungen
 Rellenar «{}»	„{}“ ausfüllen
-Un PDF con contraseña no se puede rellenar todavía	Ein passwortgeschütztes PDF kann noch nicht ausgefüllt werden
+Los permisos del PDF no dejan rellenar el formulario	Die Berechtigungen des PDF lassen das Ausfüllen des Formulars nicht zu
 el archivo ha cambiado mientras se rellenaba	die Datei hat sich beim Ausfüllen geändert
 «{}» admite {} caracteres como mucho	„{}“ erlaubt höchstens {} Zeichen
 * Hay que rellenarlo	* Pflichtfeld
@@ -3916,6 +3916,23 @@ Parte que se oculta por cada lado, en % de la imagen:	Auf jeder Seite ausgeblend
 de -100 a 100	von -100 bis 100
 eso no es una imagen	das ist kein Bild
 no puede quedar sin nada que ver	ein Teil davon muss sichtbar bleiben
+Guardar una copia más ligera…	Kleinere Kopie speichern…
+Guardar una copia más ligera	Kleinere Kopie speichern
+220 puntos por pulgada (para imprimir)	220 Punkte pro Zoll (zum Drucken)
+150 puntos por pulgada (para la pantalla)	150 Punkte pro Zoll (für den Bildschirm)
+96 puntos por pulgada (para el correo)	96 Punkte pro Zoll (für E-Mail)
+Dejar la que tienen	Unverändert lassen
+Resolución de las imágenes	Auflösung der Bilder
+Quitar lo que está recortado	Zugeschnittenes entfernen
+Las imágenes ocupan	Die Bilder belegen
+En la copia ocuparán	In der Kopie belegen sie
+{} (cambian {} de {})	{} ({} von {} werden geändert)
+Las imágenes no se pueden aligerar más con estas opciones	Mit diesen Optionen lassen sich die Bilder nicht weiter verkleinern
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Kopie in {0} gespeichert: Die Bilder schrumpfen von {1} auf {2}
+Calculando…	Wird berechnet…
+Aún se está calculando	Die Berechnung läuft noch
+Este documento no tiene imágenes	Dieses Dokument enthält keine Bilder
+Copia guardada, pero en ese formato las imágenes no se aligeran	Kopie gespeichert, aber in diesem Format werden die Bilder nicht verkleinert
 Agrupar el campo…	Feld gruppieren…
 Desagrupar el campo	Feldgruppierung aufheben
 Agrupar un campo	Ein Feld gruppieren
@@ -3976,6 +3993,43 @@ valores guardados	gespeicherte Werte
 {} fórmulas	{} Formeln
 «{}» ya no tiene la hoja «{}»	„{}“ hat das Blatt „{}“ nicht mehr
 Tamaño de la imagen (mm)	Bildgröße (mm)
+Campos de usuario y propiedades…	Benutzerfelder und Eigenschaften…
+Texto según una condición…	Bedingter Text…
+Campos de usuario y propiedades	Benutzerfelder und Eigenschaften
+Texto según una condición	Bedingter Text
+Campo de usuario	Benutzerfeld
+Condición	Bedingung
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Wählen Sie zuerst die Daten unter „Serienbrief…“ oder legen Sie ein Benutzerfeld an
+Escribe el texto que tiene que salir	Geben Sie den anzuzeigenden Text ein
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Dieser Text enthält andere Felder und kann hier nicht geändert werden
+No hay nada con ese nombre	Es gibt nichts mit diesem Namen
+Nuevo…	Neu…
+Ponerlo en el texto	In den Text einfügen
+Propiedad	Eigenschaft
+Propiedad del documento	Dokumenteigenschaft
+Se guarda como	Gespeichert als
+Si el campo	Wenn das Feld
+Solo cambiar su valor	Nur den Wert ändern
+Texto si no	Text andernfalls
+Texto si se cumple	Text, wenn erfüllt
+Valor (nada: vacío)	Wert (nichts: leer)
+es distinto de	ist nicht gleich
+Nueva ventana	Neues Fenster
+Cerrar la ventana	Fenster schließen
+No se ha guardado: ese archivo está abierto en otra ventana	Nicht gespeichert: Diese Datei ist in einem anderen Fenster geöffnet
+Mover el documento a otra ventana	Dokument in ein anderes Fenster verschieben
+Mover a otra ventana	In ein anderes Fenster verschieben
+Ventana nueva	Neues Fenster
+No se puede mover el documento mientras hay algo en marcha con él	Das Dokument kann nicht verschoben werden, solange noch ein Vorgang läuft
+No se ha movido: la otra ventana tiene un diálogo abierto	Nicht verschoben: Im anderen Fenster ist ein Dialog geöffnet
+El PDF de «{}» todavía se está haciendo	Das PDF von „{}“ wird noch erstellt
+«{}» todavía se está combinando	Der Seriendruck von „{}“ läuft noch
+«{}» se está firmando	„{}“ wird signiert
+Si se cierra ahora, no se termina.	Wenn Sie jetzt schließen, wird es nicht fertig.
+Si se cierra ahora, se queda sin firmar.	Wenn Sie jetzt schließen, wird es nicht signiert.
+No terminarlo	Nicht fertigstellen
+Se cerrará cuando esté terminado	Wird geschlossen, sobald es fertig ist
+Se cerrará cuando esté firmado	Wird geschlossen, sobald es signiert ist
 Empieza	Beginnt
 Al acabar la presentación	Am Ende der Präsentation
 Al pasar de diapositiva	Beim Folienwechsel
@@ -4028,3 +4082,6 @@ Título del eje vertical	Titel der vertikalen Achse
 1 fórmula	1 Formel
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Die Präsentation startet von selbst zu viele Videos oder Klänge: Klicken Sie auf die fehlenden
 RustyOffice no ejecuta macros: este botón no hace nada	RustyOffice führt keine Makros aus: Diese Schaltfläche tut nichts
+ese archivo está abierto en otra ventana	diese Datei ist in einem anderen Fenster geöffnet
+Láser	Laser
+✓ Láser	✓ Laser

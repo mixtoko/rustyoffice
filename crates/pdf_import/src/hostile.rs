@@ -2,6 +2,8 @@
 //! before its limit was added. The tests check that they no longer do, and the fuzzer starts
 //! from them.
 use crate::odg::NS;
+use crate::object::{Dict, Obj, Stream};
+use encryption::pdf_read::{Decryptor, Handler, Method};
 use std::io::Write;
 
 fn zlib(b: &[u8]) -> Vec<u8> {
@@ -617,6 +619,91 @@ pub fn form() -> Vec<u8> {
     assemble(&o, "")
 }
 
+/// How a file is protected: revision, method, bytes of the key, and whether the objects that can
+/// go in a compressed one are there.
+pub type Way = (&'static str, i64, Method, usize, bool);
+pub const WAYS: [Way; 9] = [
+    ("RC4, 40 bits", 2, Method::Rc4, 5, false),
+    ("RC4, 128 bits", 3, Method::Rc4, 16, false),
+    ("RC4 with crypt filters", 4, Method::Rc4, 16, false),
+    ("AES-128", 4, Method::Aes128, 16, false),
+    ("AES-128, packed", 4, Method::Aes128, 16, true),
+    ("AES-256, revision 5", 5, Method::Aes256, 32, false),
+    ("AES-256", 6, Method::Aes256, 32, false),
+    ("AES-256, packed", 6, Method::Aes256, 32, true),
+    ("RC4, 128 bits, packed", 3, Method::Rc4, 16, true),
+];
+
+/// The file `b` protected with two passwords, the user's and the owner's, and permissions `p`.
+pub fn protected(b: &[u8], (_, r, method, length, packed): Way, passwords: [&str; 2], p: i32) -> Vec<u8> {
+    use crate::write::{stream, write};
+    let id = b"0123456789abcdef";
+    let h = Handler::sample(r, length, method, passwords, p, id);
+    let key = Decryptor::open(&h, passwords[0]).expect("its password");
+    let f = crate::file::File::open(b.to_vec(), None).expect("a file");
+    let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02X}")).collect::<String>();
+    let mut numbers: Vec<u32> = f.entries().keys().copied().filter(|n| *n > 0).collect();
+    numbers.sort_unstable();
+    let last = numbers.last().copied().unwrap_or(0);
+    let (mut o, mut rows) = (b"%PDF-1.7\n".to_vec(), std::collections::BTreeMap::new());
+    let mut put = |n: u32, body: &[u8]| {
+        rows.insert(n, (1u8, o.len() as u32, 0u8));
+        o.extend_from_slice(format!("{n} 0 obj\n").as_bytes());
+        o.extend_from_slice(body);
+        o.extend_from_slice(b"\nendobj\n");
+    };
+    let sealed = |x: &Obj, n: u32| {
+        let mut v = vec![];
+        match crate::file::seal(&key, x, n, 0, 0).expect("it can be encrypted") {
+            Obj::Stream(s) => stream(&s, &mut v),
+            x => write(&x, &mut v),
+        }.expect("it can be written");
+        v
+    };
+    let (mut head, mut inside, mut within) = (String::new(), vec![], vec![]);
+    for n in numbers {
+        let Some(x) = f.get(n) else { continue };
+        if packed && !matches!(*x, Obj::Stream(_)) {
+            head += &format!("{n} {} ", inside.len());
+            write(&x, &mut inside).expect("it can be written");
+            inside.push(b' ');
+            within.push(n);
+        } else {
+            put(n, &sealed(&x, n));
+        }
+    }
+    let (encrypt, pack) = (last + 1, last + 2);
+    let filters = match method {
+        _ if r < 4 => String::new(),
+        m => format!("/CF<</StdCF<</CFM/{}/AuthEvent/DocOpen/Length {length}>>>>/StmF/StdCF/StrF/StdCF", match m { Method::Rc4 => "V2", Method::Aes128 => "AESV2", _ => "AESV3" }),
+    };
+    let more = if r > 4 { format!("/OE<{}>/UE<{}>/Perms<{}>", hex(&h.oe), hex(&h.ue), hex(&h.perms)) } else { String::new() };
+    put(encrypt, format!("<</Filter/Standard/V {}/R {r}/Length {}/P {p}/O<{}>/U<{}>{more}{filters}>>", h.v, length * 8, hex(&h.o), hex(&h.u)).as_bytes());
+    let trailer = format!("/Root 1 0 R/Encrypt {encrypt} 0 R/ID[<{0}><{0}>]", hex(id));
+    if packed {
+        let dict = Dict(vec![(b"Type".to_vec(), Obj::Name(b"ObjStm".to_vec())), (b"N".to_vec(), Obj::Int(within.len() as i64)), (b"First".to_vec(), Obj::Int(head.len() as i64))]);
+        put(pack, &sealed(&Obj::Stream(std::rc::Rc::new(Stream { dict, raw: [head.as_bytes(), &inside].concat() })), pack));
+        rows.extend(within.iter().enumerate().map(|(k, n)| (*n, (2, pack, k as u8))));
+    }
+    let at = o.len();
+    if packed {
+        rows.insert(pack + 1, (1, at as u32, 0));
+        let index: String = rows.keys().map(|n| format!("{n} 1 ")).collect();
+        let data: Vec<u8> = rows.values().flat_map(|(t, a, k)| [&[*t][..], &a.to_be_bytes(), &[*k]].concat()).collect();
+        o.extend_from_slice(format!("{} 0 obj\n<</Type/XRef/Size {}/W[1 4 1]/Index[{index}]{trailer}/Length {}>>stream\n", pack + 1, pack + 2, data.len()).as_bytes());
+        o.extend_from_slice(&data);
+        o.extend_from_slice(b"\nendstream\nendobj\n");
+    } else {
+        o.extend_from_slice(b"xref\n0 1\n0000000000 65535 f \n");
+        for (n, (_, a, _)) in &rows {
+            o.extend_from_slice(format!("{n} 1\n{a:010} 00000 n \n").as_bytes());
+        }
+        o.extend_from_slice(format!("trailer\n<</Size {}{trailer}>>\n", encrypt + 1).as_bytes());
+    }
+    o.extend_from_slice(format!("startxref\n{at}\n%%EOF\n").as_bytes());
+    o
+}
+
 /// Fields and annotations that lead to themselves, and one list of them for many pages.
 pub fn tangled_annotations(pages: usize, annots: usize) -> Vec<u8> {
     let kids: String = (0..pages).map(|k| format!("{} 0 R ", k + 8)).collect();
@@ -747,6 +834,7 @@ pub fn all() -> Vec<Vec<u8>> {
     .into_iter()
     .chain(jpx_large().into_iter().map(|(_, b)| b))
     .chain([heavy_fields(20, 30, 400)])
+    .chain(WAYS.map(|w| protected(&form(), w, ["", "owner"], -4)))
     .chain(slow_annotations(20_000, 3, 20).into_iter().map(|(_, b)| b))
     .collect()
 }

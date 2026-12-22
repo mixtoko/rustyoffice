@@ -53,18 +53,23 @@ impl Editor {
         let focus = (l.active, Range::single(0, 0));
         self.whole(l, focus, |s, l| {
             let mut which = vec![];
+            let mut moved = false;
             for (k, path, t) in v {
                 let folder = l.books.folder.clone();
                 let b = Arc::make_mut(&mut l.books).list.get_mut(k).filter(|b| b.is_file).ok_or("Ese enlace ya no existe")?;
                 if let Some(p) = path {
                     b.target = paths::to_target(&p, folder.as_deref())?;
                     b.moved = true;
+                    moved = true;
                 }
                 let mut taken: HashMap<String, Far> = t.sheets.into_iter().map(|h| (h.name.to_lowercase(), h)).collect();
                 // All the names, in their order: the ones that are missing are errors.
                 b.set_sheets(t.names.iter().map(|n| taken.remove(&n.to_lowercase()).unwrap_or_else(|| Far::new(n, false))).collect());
                 b.changed = true;
                 which.push(k);
+            }
+            if moved {
+                Arc::make_mut(&mut l.books).forget();
             }
             s.books_dirty = true;
             s.recompute_books(l, &which);
@@ -123,6 +128,7 @@ impl Editor {
             while books.list.last().is_some_and(|b| b.added && used.get(books.list.len() - 1) == Some(&0)) {
                 books.list.pop();
             }
+            books.forget();
             Ok(())
         })?;
         Ok(v.len())
@@ -138,9 +144,12 @@ impl Editor {
 
     /// The file was not saved there after all: the links go back to how they were.
     pub fn restore_books(&mut self, l: &mut Workbook, old: Arc<crate::books::Books>) {
-        l.books = old;
-        // What was written of them, for the other place, is written again.
-        Arc::make_mut(&mut l.books).list.iter_mut().filter(|b| b.is_file).for_each(|b| b.changed = true);
+        let written = std::mem::replace(&mut l.books, old);
+        // What was written of them, for the other place, is written again: also where they are.
+        for (i, b) in Arc::make_mut(&mut l.books).list.iter_mut().enumerate().filter(|x| x.1.is_file) {
+            b.changed = true;
+            b.moved |= written.list.get(i).is_none_or(|w| w.moved || w.target != b.target);
+        }
         self.books_dirty = true;
     }
 

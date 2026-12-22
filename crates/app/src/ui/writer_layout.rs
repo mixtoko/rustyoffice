@@ -22,6 +22,7 @@ mod autotext;
 mod drag_text;
 mod table_size;
 mod cell_ui;
+mod named_ui;
 mod sections_ui;
 mod frame_ui;
 mod groups_ui;
@@ -166,6 +167,10 @@ pub(super) enum Am {
     CellMargins,
     /// The date of today, in the form chosen.
     Date,
+    /// The user fields and the properties of the document.
+    Named,
+    /// Text that depends on the data.
+    Condition,
     TableBorders,
     /// The same width for the columns (true), or the same height for the rows.
     Distribute(bool),
@@ -223,6 +228,10 @@ impl WriterLayout {
     }
     pub(super) fn cell_edges(&mut self) -> bool {
         *self.cell_edges.get_or_insert_with(|| crate::settings::current().value(EDGES_KEY) != Some("no"))
+    }
+    /// What the files being chosen for a picture are for.
+    pub(super) fn files_asked(&mut self) -> (&mut Option<(u64, u32)>, &mut Option<(u64, u32)>) {
+        (&mut self.replacing, &mut self.saving)
     }
     fn toggle_cell_edges(&mut self) {
         let on = !self.cell_edges();
@@ -361,6 +370,8 @@ impl App {
             Am::AutoText => self.autotext_cmd(),
             Am::CellMargins => self.cell_margins_dialog(),
             Am::Date => self.date_dialog(),
+            Am::Named => self.named_dialog(),
+            Am::Condition => self.condition_dialog(),
             Am::Direction(rtl) => self.paragraph_direction(rtl),
             Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
             Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),

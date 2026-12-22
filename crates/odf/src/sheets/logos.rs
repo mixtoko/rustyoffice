@@ -98,9 +98,9 @@ pub fn vml(pair: &[Option<Logo>; 2], hf: &str) -> (String, String) {
     (o + "</xml>", rels + "</Relationships>")
 }
 
-/// The background of a header (or footer) of an ODS, from the pictures of an XLSX: its zone and
-/// its bytes, with the resolution that gives them the size they had; and whether others are lost.
-pub fn chosen(found: &[header_pictures::Found], texts: &super::header_footer::Texts, footer: bool) -> (Option<(usize, Vec<u8>, &'static str)>, bool) {
+/// The background of a header (or footer) of an ODS, from the pictures of an XLSX: and
+/// whether others are lost.
+pub fn chosen<'a>(found: &'a [header_pictures::Found], texts: &super::header_footer::Texts, footer: bool) -> (Option<&'a header_pictures::Found>, bool) {
     let k = usize::from(footer);
     let kinds = [Some(&texts.usual), texts.even.as_ref(), texts.first.as_ref()];
     let mut shown = found.iter().filter(|x| {
@@ -109,8 +109,41 @@ pub fn chosen(found: &[header_pictures::Found], texts: &super::header_footer::Te
     });
     let Some(first) = shown.next() else { return (None, false) };
     let lost = shown.any(|x| x.0 % 3 != first.0 % 3 || x.2 != first.2 || x.1 != first.1);
-    let sized = with_size(&first.2, first.1);
-    (sized.map(|(b, ext)| (first.0 as usize % 3, b, ext)), lost)
+    (Some(first), lost)
+}
+
+/// Bytes of the copies that are written.
+const MAX_COPIES: usize = 256 << 20;
+/// Those already written: the same picture at another size is another file.
+#[derive(Default)]
+pub struct Copies {
+    known: HashMap<(usize, [u32; 2]), Option<String>>,
+    bytes: usize,
+    /// Some did not fit.
+    pub full: bool,
+}
+impl Copies {
+    /// The name of the file of that picture, which goes to `files` if it was not there.
+    pub fn name(&mut self, x: &header_pictures::Found, files: &mut Vec<(String, Vec<u8>)>) -> Option<String> {
+        // Where it is tells which one it is: they are kept for as long as the file is written.
+        let k = (std::sync::Arc::as_ptr(&x.2) as usize, [x.1 .0.to_bits(), x.1 .1.to_bits()]);
+        if let Some(n) = self.known.get(&k) {
+            return n.clone();
+        }
+        let fits = self.bytes.saturating_add(x.2.len()) <= MAX_COPIES;
+        self.full |= !fits;
+        let made = if fits { with_size(&x.2, x.1) } else { None };
+        let name = made.map(|(b, ext)| {
+            self.bytes += b.len();
+            files.iter().find(|i| i.1 == b).map(|i| i.0.clone()).unwrap_or_else(|| {
+                let n = format!("Pictures/imagen{}.{ext}", files.len() + 1);
+                files.push((n.clone(), b));
+                n
+            })
+        });
+        self.known.insert(k, name.clone());
+        name
+    }
 }
 /// The text of a zone, with its codes.
 fn zone_text(s: &str, zone: usize) -> String {
@@ -226,6 +259,55 @@ mod tests {
         // The background is of all the pages.
         assert_eq!(l.sheets[0].print.logos.list.iter().map(|x| x.0).collect::<Vec<_>>(), [0, 12]);
         assert_eq!(l.sheets[0].print.first.as_ref().unwrap().0, "&L&G&CPortada");
+    }
+    /// A picture that compresses to nothing, named by many sheets, is in memory once.
+    #[test]
+    fn the_same_in_many_sheets() {
+        const N: usize = 300;
+        let b = xlsx(("&L&G", ""), None, vec![(0, png(), (72., 30.))]);
+        let mut q = Package::from_bytes(b).unwrap();
+        let text = |q: &mut Package, p: &str| String::from_utf8(q.part(p).unwrap()).unwrap();
+        let names: Vec<String> = q.names().map(String::from).collect();
+        let media = names.iter().find(|n| n.starts_with("xl/media/")).unwrap().clone();
+        let vml = names.iter().find(|n| n.to_lowercase().ends_with(".vml")).unwrap().clone();
+        let mut big = png();
+        big.resize(20 << 20, 0);
+        q.set(&media, big);
+        let sheet = text(&mut q, "xl/worksheets/sheet1.xml");
+        let rels = text(&mut q, "xl/worksheets/_rels/sheet1.xml.rels");
+        let drawing = text(&mut q, &vml);
+        let drawing_rels = text(&mut q, &ooxml::parts::rels_path(&vml));
+        let (mut list, mut wb, mut kinds) = (String::new(), String::new(), String::new());
+        for i in 2..=N {
+            q.set(&format!("xl/worksheets/sheet{i}.xml"), sheet.clone().into_bytes());
+            // Each one with its drawing, at a size of its own.
+            let own = format!("xl/drawings/own{i}.vml");
+            q.set(&own, drawing.replace("72pt", &format!("{}pt", 72 + i)).replace("72.00pt", &format!("{}pt", 72 + i)).into_bytes());
+            q.set(&ooxml::parts::rels_path(&own), drawing_rels.clone().into_bytes());
+            // As the relationship writes it: those of the package are in lower case.
+            let end = rels.find(".vml").unwrap() + 4;
+            let name = &rels[rels[..end].rfind('/').unwrap() + 1..end];
+            q.set(&format!("xl/worksheets/_rels/sheet{i}.xml.rels"), rels.replace(name, &format!("own{i}.vml")).into_bytes());
+            let _ = write!(list, "<sheet name=\"H{i}\" sheetId=\"{}\" r:id=\"own{i}\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"/>", i + 50);
+            let _ = write!(wb, "<Relationship Id=\"own{i}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{i}.xml\"/>");
+            let _ = write!(kinds, "<Override PartName=\"/xl/worksheets/sheet{i}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>");
+        }
+        for (p, end, more) in [("xl/workbook.xml", "</sheets>", list), ("xl/_rels/workbook.xml.rels", "</Relationships>", wb), ("[Content_Types].xml", "</Types>", kinds)] {
+            let s = text(&mut q, p).replace(end, &(more + end));
+            q.set(p, s.into_bytes());
+        }
+        let b = q.write().unwrap();
+        assert!(b.len() < 2 << 20, "{}", b.len());
+        let l = workbook(&b);
+        let first = l.sheets[0].print.logos.get(0).unwrap().data.clone();
+        assert!(l.sheets.len() == N && first.len() == 20 << 20);
+        assert!(l.sheets.iter().all(|h| h.print.logos.get(0).is_some_and(|x| Arc::ptr_eq(&x.data, &first))));
+        drop(l);
+        // In an ODS each size is a file: only those that fit, and it is said.
+        let o = from_xlsx(&b).unwrap();
+        assert!(o.warnings.iter().any(|a| a.contains("ocupan demasiado")), "{:?}", o.warnings);
+        let n = Package::from_bytes(o.bytes).unwrap().names().filter(|n| n.starts_with("pictures/") || n.starts_with("Pictures/")).count();
+        assert!((2..=12).contains(&n), "{n}");
     }
     #[test]
     fn odd_pictures() {

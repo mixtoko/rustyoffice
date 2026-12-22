@@ -8,6 +8,11 @@ impl<P: Screen> Frame<P> {
     pub(super) fn selection_changed(&mut self) {
         if self.clipboard.borrow().has_primary() {
             let has = self.app.has_text_selection();
+            // Nothing selected here does not undo what is selected in another window.
+            if !has && self.primary.get() != self.number {
+                return;
+            }
+            self.primary.set(if has { self.number } else { 0 });
             self.clipboard.borrow_mut().selection_changed(has);
         }
     }
@@ -18,11 +23,20 @@ impl<P: Screen> Frame<P> {
             return false;
         }
         // Ours is taken before the click moves the cursor away from it.
-        let own = if self.clipboard.borrow().owns_primary() { self.app.primary_text() } else { None };
+        // That of another window of the program, `Shell` left it here.
+        let own = match self.primary_there.take() {
+            None if self.clipboard.borrow().owns_primary() && self.primary.get() == self.number => self.app.primary_text(),
+            t => t,
+        };
         if !self.app.place_for_primary_paste(x, y) {
             return false;
         }
-        let t = own.or_else(|| self.clipboard.borrow_mut().read_primary());
+        let t = match own {
+            // Reading our own through the desktop would wait for ourselves.
+            None if self.clipboard.borrow().owns_primary() => None,
+            None => self.clipboard.borrow_mut().read_primary(),
+            t => t,
+        };
         if let Some(t) = t {
             self.app.paste(&t);
         }

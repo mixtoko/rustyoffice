@@ -41,6 +41,8 @@ pub(super) struct Console {
     pub(super) slide: Rect,
     /// Position in the show last scrolled into view.
     seen: usize,
+    /// Position in the show whose notes are in view.
+    noted: usize,
 }
 
 impl Console {
@@ -60,6 +62,7 @@ impl Console {
             notes: [0.; 4],
             slide: [0.; 4],
             seen: usize::MAX,
+            noted: usize::MAX,
         }
     }
     pub(super) fn elapsed(&self) -> Duration {
@@ -140,7 +143,13 @@ impl App {
         let (is_paused, elapsed) = (p.console.is_paused(), p.console.elapsed());
         let notes_size = p.console.size;
         let pen = p.extra.ink.tool.is_some();
+        let laser = p.laser;
+        let typed = p.number.clone();
         let Some((sw, sh)) = self.show_size() else { return false };
+        // The notes of another slide begin at their first line.
+        if let Some(p) = self.show.as_mut().filter(|p| p.console.noted != i) {
+            (p.console.noted, p.console.notes_scroll) = (i, 0.);
+        }
         let steps = k.map_or(0, |k| self.show_steps(k));
         let mut o = vec![];
 
@@ -153,6 +162,8 @@ impl App {
             (Some(_), None) if steps > 0 => trf!("Diapositiva {} de {} · clic {} de {}", i + 1, n, click, steps),
             (Some(_), None) => trf!("Diapositiva {} de {}", i + 1, n),
         };
+        // The number being typed to jump to its slide.
+        let place = if typed.is_empty() { place } else { trf!("Ir a la diapositiva {}", typed) };
         self.clipped(&mut o, &place, 16., TOP_HEIGHT / 2., (aw * 0.33).max(40.), 18., TEXT);
         let stopwatch = clock(elapsed);
         let cw = self.width(&stopwatch, 30., false);
@@ -174,7 +185,7 @@ impl App {
         o.push(Command::Rect { x: 0., y: strip[1], w: aw, h: 1., color: t.line });
         let mut x = 12.;
         let black = screen == Some(0);
-        let mut v: Vec<(&str, ShowCmd)> = vec![("◀  Anterior", ShowCmd::Previous), ("Siguiente  ▶", ShowCmd::Next), (if black { "Volver de negro" } else { "Pantalla negra" }, ShowCmd::Black), (if pen { "✓ Pluma" } else { "Pluma" }, ShowCmd::Pen(super::slides::ink::PenCmd::Tool(super::slides::ink::Tool::Pen))), ("A−", ShowCmd::Char(-1)), ("A+", ShowCmd::Char(1))];
+        let mut v: Vec<(&str, ShowCmd)> = vec![("◀  Anterior", ShowCmd::Previous), ("Siguiente  ▶", ShowCmd::Next), (if black { "Volver de negro" } else { "Pantalla negra" }, ShowCmd::Black), (if pen { "✓ Pluma" } else { "Pluma" }, ShowCmd::Pen(super::slides::ink::PenCmd::Tool(super::slides::ink::Tool::Pen))), (if laser { "✓ Láser" } else { "Láser" }, ShowCmd::Laser), ("A−", ShowCmd::Char(-1)), ("A+", ShowCmd::Char(1))];
         v.push(if separate { ("Cambiar pantallas", ShowCmd::Change) } else { ("Ver la presentación (C)", ShowCmd::Console) });
         v.push(("Terminar", ShowCmd::Finish));
         for (s, m) in v {
@@ -276,6 +287,11 @@ impl App {
             }
         }
         o.push(Command::EndClip);
+        // Notes that go on beyond their box say so.
+        if excess > 0. && notes[3] > 0. {
+            let bar = (notes[3] * notes[3] / (notes[3] + excess)).max(24.).min(notes[3]);
+            o.push(Command::Rect { x: notes[0] + notes[2] - 5., y: notes[1] + (notes[3] - bar) * scroll_off / excess, w: 4., h: bar, color: MUTED });
+        }
         self.painter.paint(l, &o, e, 0., 0.);
         o.clear();
 
@@ -361,10 +377,24 @@ impl App {
         if self.ink_press(x, y, true) {
             return None;
         }
-        match self.area(x, y) {
-            Some(Action::Impress(o @ Op::SlideShow(_))) => self.show_op(o),
-            _ => None,
+        if let Some(Action::Impress(o @ Op::SlideShow(_))) = self.area(x, y) {
+            return self.show_op(o);
         }
+        // On the slide in view, the same as on the show: its clips, its buttons or the next step.
+        let (x, y) = self.console_to_show(x, y)?;
+        self.show_click(x, y)
+    }
+    /// Where a point of the slide in the console is in the show. Not while the show asks something.
+    pub(super) fn console_to_show(&mut self, x: f32, y: f32) -> Option<(f32, f32)> {
+        let p = self.show.as_ref()?;
+        let (c, (w, h)) = (p.console.slide, p.size);
+        if !inside(c, x, y) || w <= 0. || p.asks() {
+            return None;
+        }
+        let k = *p.order.get(p.i)?;
+        let (sw, sh) = self.show_view()?.size_of(k);
+        let s = (w / sw.max(1.)).min(h / sh.max(1.));
+        Some(((w - sw * s) / 2. + (x - c[0]) / c[2] * sw * s, (h - sh * s) / 2. + (y - c[1]) / c[3] * sh * s))
     }
     /// The wheel in the console: the strip or the notes scroll; elsewhere it moves the show.
     pub(super) fn console_wheel(&mut self, dy: f64) {
@@ -380,3 +410,7 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "console_tests.rs"]
+mod tests;

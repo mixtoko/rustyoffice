@@ -126,7 +126,7 @@ impl Editor {
         let new = Name { name: name.into(), sheet, formula };
         let before = before.map(|(n, h)| (n.to_string(), h));
         self.whole(l, (l.active, Range::single(0, 0)), |s, l| {
-            let far = l.uncovered(std::iter::once(&*new.formula), &l.far_places());
+            let far = l.uncovered(std::iter::once(&*new.formula));
             s.books_dirty |= !far.is_empty();
             l.miss(far);
             s.write_names(l, before.as_ref(), Some(&new))?;
