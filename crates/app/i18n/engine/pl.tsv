@@ -950,3 +950,6 @@ las fórmulas se guardan como valores	formuły są zapisywane jako wartości
 los formatos y los gráficos no se guardan	formaty i wykresy nie są zapisywane
 un CSV solo guarda una hoja	plik CSV przechowuje tylko jeden arkusz
 no hay nada que borrar	nie ma nic do usunięcia
+un CSV solo guarda valores: guárdalo como libro (.xlsx)	plik CSV przechowuje tylko wartości: zapisz go jako skoroszyt (.xlsx)
+Debajo de la lista hay otras cosas: no cabe otro registro	Pod listą są inne dane: nie zmieści się kolejny rekord
+la fila ya no está	tego wiersza już nie ma
