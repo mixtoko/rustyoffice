@@ -3,7 +3,8 @@
 use super::*;
 use crate::ui::dialog::{Act, Content, Control, Dialog};
 use render::lighter::{lighter, Options, Report};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 const DPI: u8 = 1;
 const HIDDEN: u8 = 2;
@@ -52,8 +53,15 @@ impl Ready {
     }
 }
 
+/// They are made one at a time, and only the last one asked for: each may take hundreds of MB.
+#[derive(Default)]
+struct Turn {
+    last: AtomicU64,
+    one: Mutex<()>,
+}
 struct Ask {
     tab: u64,
+    turn: Arc<Turn>,
     source: Arc<Source>,
     dpi: usize,
     drop_hidden: bool,
@@ -70,11 +78,22 @@ impl Ask {
         app.shared.lighter_number += 1;
         self.number = app.shared.lighter_number;
         self.outcome = None;
-        let (source, options, number, send) = (self.source.clone(), self.options(), self.number, app.sender.clone());
+        self.turn.last.store(self.number, Ordering::Relaxed);
+        let (source, turn, options, number, send) = (self.source.clone(), self.turn.clone(), self.options(), self.number, app.sender.clone());
         std::thread::spawn(move || {
+            let _one = turn.one.lock().unwrap_or_else(|e| e.into_inner());
+            if turn.last.load(Ordering::Relaxed) != number {
+                return;
+            }
             let r = source.make(&options);
             send(Event::Shared(Message::Lighter(number, Box::new(r))));
         });
+    }
+}
+impl Drop for Ask {
+    fn drop(&mut self) {
+        // Nobody waits for those that have not begun.
+        self.turn.last.store(0, Ordering::Relaxed);
     }
 }
 /// `3,8 MB`, with the decimal sign of the user.
@@ -170,7 +189,7 @@ impl App {
             // The text of a CSV.
             Ok(b) if !b.starts_with(b"PK") => self.notify(NONE),
             Ok(bytes) => {
-                let mut a = Ask { tab, source: Arc::new(Source { bytes, shown }), dpi: 1, drop_hidden: true, outcome: None, number: 0 };
+                let mut a = Ask { tab, turn: Default::default(), source: Arc::new(Source { bytes, shown }), dpi: 1, drop_hidden: true, outcome: None, number: 0 };
                 a.start(self);
                 self.open_dialog(Box::new(a), vec![], DPI);
             }

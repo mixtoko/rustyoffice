@@ -60,8 +60,17 @@ pub fn lighter(q: &mut Package, o: &Options, shown: &[(Arc<Vec<u8>>, f64, f64)])
     let mut media: BTreeMap<String, Medium> = BTreeMap::new();
     // Each part with the relationships of its pictures.
     let mut parts: Vec<(String, HashMap<String, String>)> = vec![];
+    // What is there for something else too, which would be left without it.
+    let mut others: Vec<String> = vec![];
     for p in owners {
-        let ids: HashMap<String, String> = q.relationships(&p).into_iter().filter(|(_, r)| r.kind == "image" && !r.external).map(|(i, r)| (i, r.target)).collect();
+        let mut ids: HashMap<String, String> = HashMap::new();
+        for (i, r) in q.relationships(&p).into_iter().filter(|(_, r)| !r.external) {
+            if r.kind == "image" {
+                ids.insert(i, r.target);
+            } else {
+                others.push(r.target);
+            }
+        }
         if ids.is_empty() {
             continue;
         }
@@ -86,6 +95,7 @@ pub fn lighter(q: &mut Package, o: &Options, shown: &[(Arc<Vec<u8>>, f64, f64)])
         });
         parts.push((p, ids));
     }
+    others.iter().for_each(|t| mark(&mut media, t));
     let mut r = Report::default();
     let mut done: HashMap<String, Done> = HashMap::new();
     let all: Vec<(&String, &Medium)> = media.iter().collect();
@@ -452,6 +462,18 @@ mod tests {
         lighter(&mut q, &Options { dpi: Some(100), drop_hidden: false }, &[]).unwrap();
         assert_eq!(size(&mut q, "a.jpg"), (200, 100));
         assert!(text(&mut q).contains("srcRect"));
+    }
+    #[test]
+    fn what_something_else_uses_stays() {
+        const RELS: &str = "ppt/slides/_rels/slide1.xml.rels";
+        for (kind, changed) in [("image", 1), ("video", 0)] {
+            let b = jpeg(400, 200);
+            let mut q = slide(&pic("rId1", CROP, 100, 50), &[("a.jpg", b.clone())]);
+            let r = String::from_utf8(q.part(RELS).unwrap()).unwrap();
+            q.set(RELS, r.replace("</Rel", &format!("<Relationship Id=\"rId9\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}\" Target=\"../media/A.jpg\"/></Rel")).into_bytes());
+            assert_eq!(lighter(&mut q, &Options { dpi: None, drop_hidden: true }, &[]).unwrap().changed, changed, "{kind}");
+            assert_eq!(q.part("ppt/media/a.jpg").unwrap() == b, changed == 0);
+        }
     }
     #[test]
     fn groups_fills_and_given_sizes() {
