@@ -371,3 +371,6 @@ gl-ES
 it-IT
 nl-NL
 pt-PT
+(vacío)
+Dark
+Other

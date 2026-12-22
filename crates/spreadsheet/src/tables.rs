@@ -77,9 +77,10 @@ pub(crate) fn read(n: &Node, part: &str, dxfs: &[crate::styles::Dxf]) -> Option<
     if range.f1 < range.f0 + header as u32 + totals as u32 && range.f1 != range.f0 {
         return None;
     }
-    let (mut columns, mut totals_row, mut calculated) = (vec![], vec![], vec![]);
+    let (mut columns, mut ids, mut totals_row, mut calculated) = (vec![], vec![], vec![], vec![]);
     for c in n.child("tableColumns").into_iter().flat_map(|c| c.all_items("tableColumn")) {
         columns.push(c.attr("name").unwrap_or("").replace("_x000a_", "\n").replace("_x000d_", "\r"));
+        ids.push(c.num::<u32>("id"));
         let text = |k: &str| c.child(k).map(|x| x.text.trim().trim_start_matches('=').to_string());
         totals_row.push(match (c.attr("totalsRowFunction"), c.attr("totalsRowLabel")) {
             (Some("custom"), _) => text("totalsRowFormula").map_or(Total::None, Total::Custom),
@@ -96,6 +97,7 @@ pub(crate) fn read(n: &Node, part: &str, dxfs: &[crate::styles::Dxf]) -> Option<
     }
     while columns.len() < width {
         columns.push(format!("Column{}", columns.len() + 1));
+        ids.push(None);
         totals_row.push(Total::None);
         calculated.push(None);
     }
@@ -103,6 +105,7 @@ pub(crate) fn read(n: &Node, part: &str, dxfs: &[crate::styles::Dxf]) -> Option<
         name: n.attr("displayName").or(n.attr("name")).unwrap_or("").into(),
         id: n.num("id").unwrap_or(0),
         columns,
+        column_ids: distinct_ids(ids),
         totals_row,
         calculated,
         range,
@@ -116,6 +119,21 @@ pub(crate) fn read(n: &Node, part: &str, dxfs: &[crate::styles::Dxf]) -> Option<
         filter: n.child("autoFilter").and_then(|f| Filter::read(f, dxfs)),
         part: part.into(),
     })
+}
+
+/// The ids of the columns, which have to be distinct: those missing or repeated get a new one.
+fn distinct_ids(v: Vec<Option<u32>>) -> Vec<u32> {
+    let mut next = v.iter().flatten().copied().max().unwrap_or(0);
+    let mut seen = std::collections::HashSet::new();
+    v.into_iter()
+        .map(|x| match x.filter(|x| *x > 0 && seen.insert(*x)) {
+            Some(x) => x,
+            None => {
+                next = next.saturating_add(1);
+                next
+            }
+        })
+        .collect()
 }
 
 /// Names in the file: line breaks as `_x000a_`.
@@ -159,21 +177,18 @@ pub(crate) fn write(a: &mut Tree, t: &Table) {
     if a.root.child("sortState").and_then(|s| s.attr("ref")).and_then(|s| Range::read(&s)).is_some_and(|s| !crate::areas::inside(t.range, s)) {
         a.root.remove("sortState");
     }
-    // The columns: those that were there keep what is not understood here.
+    // The columns: those that were there, by their id, keep what is not understood here.
     let old: Vec<ooxml::tree::Elem> = a.root.child("tableColumns").map(|c| c.elems().filter(|e| e.is("tableColumn")).cloned().collect()).unwrap_or_default();
-    let mut ids: u32 = old.iter().filter_map(|e| e.attr("id")?.parse().ok()).max().unwrap_or(0);
+    let ids = distinct_ids(old.iter().map(|e| e.attr("id")?.trim().parse().ok()).collect());
     let mut cols = a.new(&format!("{pre}tableColumns"));
     cols.set_attr("count", &t.columns.len().to_string());
     for (k, name) in t.columns.iter().enumerate() {
-        let mut e = match old.get(k) {
-            Some(e) => e.clone(),
-            None => {
-                ids += 1;
-                let mut e = a.new(&format!("{pre}tableColumn"));
-                e.set_attr("id", &ids.to_string());
-                e
-            }
+        let id = t.column_ids.get(k).copied().unwrap_or(k as u32 + 1);
+        let mut e = match ids.iter().position(|x| *x == id) {
+            Some(j) => old[j].clone(),
+            None => a.new(&format!("{pre}tableColumn")),
         };
+        e.set_attr("id", &id.to_string());
         e.set_attr("name", &file_name(name));
         for k in ["totalsRowFunction", "totalsRowLabel"] {
             e.remove_attr(k);
@@ -227,6 +242,10 @@ impl Table {
         let a = self.range.f0 + self.header as u32;
         let b = (self.range.f1 + 1).checked_sub(self.totals as u32 + 1)?;
         (a <= b).then_some((a, b))
+    }
+    /// An id no column has.
+    pub(crate) fn free_id(&self) -> u32 {
+        self.column_ids.iter().copied().max().unwrap_or(0).saturating_add(1)
     }
     /// Column of the table with that name, without caring about capitals.
     pub fn column(&self, n: &str) -> Option<u32> {
@@ -460,6 +479,44 @@ pub(crate) fn renamed(formula: &str, t: &Table, here: bool, name: &str, column: 
     })
 }
 
+/// A formula after some columns of the table go away: what named them is `#REF!`, and a span of
+/// columns that started or ended in one keeps those that are left.
+pub(crate) fn without_columns(formula: &str, t: &Table, here: bool, gone: &dyn Fn(usize) -> bool) -> Option<String> {
+    let place = |c: &str| t.column(c).map(|c| (c - t.range.c0) as usize);
+    rewrite(formula, &mut |n, v| {
+        if !names_table(n, t, here) {
+            return None;
+        }
+        if (0..t.columns.len()).all(gone) {
+            return Some("#REF!".into());
+        }
+        let (mut out, mut changed, mut k) = (vec![], false, 0);
+        while k < v.len() {
+            if let (Part::Column(a), Some(Part::To), Some(Part::Column(b))) = (&v[k], v.get(k + 1), v.get(k + 2)) {
+                let (Some(x), Some(y)) = (place(a), place(b)) else { return None };
+                let left: Vec<usize> = (x.min(y)..=x.max(y)).filter(|j| !gone(*j)).collect();
+                let (Some(p), Some(q)) = (left.first(), left.last()) else { return Some("#REF!".into()) };
+                let (p, q) = if x <= y { (*p, *q) } else { (*q, *p) };
+                changed |= (p, q) != (x, y);
+                out.push(Part::Column(t.columns[p].clone()));
+                if p != q {
+                    out.extend([Part::To, Part::Column(t.columns[q].clone())]);
+                }
+                k += 3;
+                continue;
+            }
+            if let Part::Column(c) = &v[k] {
+                if place(c).is_some_and(gone) {
+                    return Some("#REF!".into());
+                }
+            }
+            out.push(v[k].clone());
+            k += 1;
+        }
+        changed.then(|| format!("{n}{}", write_body(&out, None)))
+    })
+}
+
 /// A formula with each reference to the table replaced by its cells (`$B$2:$B$9`, or `B5` for
 /// the row of the cell), as seen from cell `at` of sheet `here`.
 pub(crate) fn to_a1(formula: &str, t: &Table, own_sheet: Option<&str>, at: (u32, u32), here: bool) -> Option<String> {
@@ -553,6 +610,7 @@ mod tests {
             name: "Ventas".into(),
             id: 1,
             columns: vec!["Producto".into(), "Precio total".into(), "Uds".into()],
+            column_ids: vec![1, 2, 3],
             totals_row: vec![Total::Label("Total".into()), Total::Function(Function::Sum), Total::None],
             calculated: vec![None, None, None],
             range: Range::read("B2:D10").unwrap(),
@@ -608,6 +666,18 @@ mod tests {
         assert_eq!(a("Ventas[#Totals]", (0, 0)), "$B$10:$D$10");
         assert_eq!(a("Ventas[[#Headers],[Producto]:[Uds]]", (0, 0)), "$B$2:$D$2");
         assert_eq!(to_a1("Ventas[Uds]", &t, Some("Mi hoja"), (0, 0), false).unwrap(), "'Mi hoja'!$D$3:$D$9");
+    }
+
+    #[test]
+    fn deleted_columns_in_formulas() {
+        let t = table();
+        let f = |x: &str, v: &[usize]| without_columns(x, &t, false, &|k| v.contains(&k));
+        assert_eq!(f("SUM(Ventas[Uds])", &[1]), None);
+        assert_eq!(f("SUM(Ventas[Uds])+1", &[2]).unwrap(), "SUM(#REF!)+1");
+        assert_eq!(f("SUM(Ventas[[Producto]:[Uds]])", &[2]).unwrap(), "SUM(Ventas[[Producto]:[Precio total]])");
+        assert_eq!(f("SUM(Ventas[[#All],[Producto]:[Uds]])", &[0, 1]).unwrap(), "SUM(Ventas[[#All],[Uds]])");
+        assert_eq!(f("SUM(Ventas[[Producto]:[Uds]])", &[1]), None);
+        assert_eq!(f("ROWS(Ventas[#All])+Otra[Uds]", &[0, 1, 2]).unwrap(), "ROWS(#REF!)+Otra[Uds]");
     }
 
     #[test]

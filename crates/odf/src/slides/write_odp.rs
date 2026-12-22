@@ -325,7 +325,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
     format!(
         "{HEADER}<office:document-content {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body>{}</office:body></office:document-content>",
         ctx.auto.xml(),
-        if drawing { format!("<office:drawing>{body}</office:drawing>") } else { format!("<office:presentation>{footers}{body}{}</office:presentation>", super::show::to_odp(&p.show, &|k| p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1))))) }
+        if drawing { format!("<office:drawing>{body}</office:drawing>") } else { format!("<office:presentation{}>{footers}{body}{}</office:presentation>", p.first.map_or(String::new(), |n| format!(" ro:first-number=\"{n}\"")), super::show::to_odp(&p.show, &|k| p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1))))) }
     )
 }
 
@@ -1306,6 +1306,7 @@ fn runs(o: &mut String, v: &[Run], ctx: &mut Ctx) {
                 start = false;
                 let x = match c {
                     Field::Number => format!("<text:page-number text:select-page=\"current\">{}</text:page-number>", xml_escape(s)),
+                    Field::Count => format!("<text:page-count>{}</text:page-count>", xml_escape(s)),
                     Field::Date => format!("<text:date>{}</text:date>", xml_escape(s)),
                     Field::Hour => format!("<text:time>{}</text:time>", xml_escape(s)),
                 };

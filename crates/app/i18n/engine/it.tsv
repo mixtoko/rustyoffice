@@ -883,3 +883,21 @@ elige párrafos seguidos, sin salir de una celda ni de un cuadro	seleziona parag
 elige solo párrafos, sin tablas	seleziona solo paragrafi, senza tabelle
 tras una tabla tiene que quedar un párrafo	dopo una tabella deve esserci un paragrafo
 Empezar una lista con «- » o «1. », y trazar una línea con «---»	Inizia un elenco con “- ” o “1. ” e traccia una linea con “---”
+Ese gráfico ya no existe	Questo grafico non esiste più
+Ese tipo de gráfico no vale para una tabla dinámica	Questo tipo di grafico non è adatto a una tabella pivot
+objeto no compatible no visible	oggetto non supportato non visibile
+Esa segmentación filtra algo que aquí no se conoce	Questo filtro dei dati filtra qualcosa che qui non è noto
+Esa segmentación ya no existe	Questo filtro dei dati non esiste più
+Esa tabla dinámica ya no existe	Questa tabella pivot non esiste più
+Ese valor ya no está	Questo valore non c'è più
+Hay demasiados valores distintos para elegir varios	Ci sono troppi valori diversi per sceglierne più di uno
+La tabla de esa segmentación ya no existe	La tabella di questo filtro dei dati non esiste più
+La tabla dinámica de esa segmentación ya no existe	La tabella pivot di questo filtro dei dati non esiste più
+La tabla dinámica ya no tiene ese campo	La tabella pivot non ha più questo campo
+La tabla necesita su fila de encabezado para filtrarse	La tabella ha bisogno della riga di intestazione per essere filtrata
+Un CSV no guarda segmentaciones: guárdalo como Excel	Un CSV non conserva i filtri dei dati: salvalo come Excel
+La primera fila de la tabla tiene que seguir en su sitio	La prima riga della tabella deve restare al suo posto
+La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	La tabella ha un filtro che qui non si può spostare: rimuovilo prima
+el número va de 0 a 9999	il numero va da 0 a 9999
+Número total de diapositivas	Numero totale di diapositive
+eso no es un archivo	quello non è un file

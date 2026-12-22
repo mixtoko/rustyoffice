@@ -875,6 +875,15 @@ fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sh
             "absoluteAnchor" => Anchor::OneCell(crate::objects::point(h, length("pos", "x"), length("pos", "y")), length("ext", "cx"), length("ext", "cy")),
             _ => continue,
         };
+        // A slicer; its parts say the rest.
+        let slicer = a.child("AlternateContent").or(a.child("graphicFrame")).and_then(|x| x.find("slicer")).and_then(|x| x.attr("name"));
+        if let Some(name) = slicer {
+            let content = Content::Slicer(Arc::new(crate::slicers::Slicer::named(name)));
+            // It keeps its size when the rows behind it are hidden.
+            let [x, y, w, al] = crate::objects::bbox(h, &anchor);
+            h.objects.push(Object { anchor: Anchor::OneCell(crate::objects::point(h, x, y), w, al), content, n: i });
+            continue;
+        }
         let content = if let Some(x) = a.child("pic") {
             // Without its PNG, the SVG it was made from.
             match x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b))).and_then(|i| rels.get(i)) {
@@ -1004,6 +1013,7 @@ impl Workbook {
                 advance(&l);
             }
         }
+        crate::slicers::resolve(q, &part, &mut l, &parts);
         let mut sin: Vec<_> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.no_value.iter().map(move |p| (i, p.0, p.1))).collect();
         if !retry.is_empty() {
             sin.extend(recalc::Graph::new(&l).affected(&l, &retry));

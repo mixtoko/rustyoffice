@@ -82,11 +82,11 @@ fn what_repeats_until_the_end_of_the_slide_goes_on_and_lets_clicks_through() {
         e.set_effect(0, &[red], Some((Effect::Rotate, false))).unwrap();
         e.set_animation_options(0, 0, &Options { repeat: Repeat::UntilSlideEnd, ..Options::default() }).unwrap();
         e.set_effect(0, &[blue], Some((Effect::Fade, false))).unwrap();
-        e.set_animation_timing(0, 0, 0, Some(200)).unwrap();
+        e.set_animation_timing(0, 0, 0, Some(20_000)).unwrap();
     });
     next(&mut b);
     assert!(scene(&b).endless && b.app.animating());
-    std::thread::sleep(Duration::from_millis(230));
+    b.app.advance_step(23_000);
     frame(&mut b);
     assert!(b.app.animating(), "it keeps turning");
     assert!(!b.app.show.as_ref().unwrap().busy(), "and the next click is free");
@@ -95,19 +95,19 @@ fn what_repeats_until_the_end_of_the_slide_goes_on_and_lets_clicks_through() {
     // The one that goes on is still in the scene, begun before it.
     let s = scene(&b);
     assert_eq!(s.plays.len(), 2);
-    assert!(s.plays[0].since < -200.);
+    assert!(s.plays[0].since < -20_000.);
 }
 
 #[test]
 fn nothing_is_asked_for_once_it_stops() {
     let mut b = show(|e, red, _| {
         e.set_effect(0, &[red], Some((Effect::Wipe(Direction::Left), false))).unwrap();
-        e.set_animation_timing(0, 0, 0, Some(100)).unwrap();
+        e.set_animation_timing(0, 0, 0, Some(60_000)).unwrap();
     });
     assert!(!b.app.animating());
     next(&mut b);
     assert!(b.app.animating());
-    std::thread::sleep(Duration::from_millis(130));
+    b.app.advance_step(60_000);
     frame(&mut b);
     assert!(!b.app.animating());
 }
@@ -130,12 +130,12 @@ fn rewinding_leaves_things_as_they_were() {
     let mut b = show(|e, red, _| {
         e.set_effect(0, &[red], Some((Effect::MotionPath(0, 300), false))).unwrap();
         e.set_animation_options(0, 0, &Options { rewind: true, smooth_start: true, smooth_end: true, ..Options::default() }).unwrap();
-        e.set_animation_timing(0, 0, 0, Some(100)).unwrap();
+        e.set_animation_timing(0, 0, 0, Some(60_000)).unwrap();
     });
     let before = frame(&mut b);
     next(&mut b);
-    assert!(at(scene(&b), 60.) != before);
-    std::thread::sleep(Duration::from_millis(130));
+    assert!(at(scene(&b), 36_000.) != before);
+    b.app.advance_step(60_000);
     assert!(frame(&mut b) == before);
 }
 

@@ -45,6 +45,8 @@ pub(in crate::ui) struct Extra {
     pub background_image: bool,
     /// A sound was asked for by a dialog: the chooser still has to open (`true`) or already has.
     pub sound: Option<bool>,
+    /// A dialog asked for a file to link to, and its chooser still has to open.
+    pub link_file: bool,
     /// The motion path being drawn is for this shape, and for this effect if it already has one.
     pub path: Option<(u32, Option<usize>)>,
     /// The next PNG export writes every slide.
@@ -261,6 +263,7 @@ impl App {
                     rule(),
                     op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu))),
                     op("Colores y fuentes…", "", Action::Impress(Op::Master(super::OpP::ThemeMenu))),
+                    op("Propiedades de la diapositiva…", "", super::deck::deck(super::deck::DeckCmd::Properties)),
                     op("Editar el patrón", "", Action::Impress(Op::Mode(2))),
                 ]);
                 self.menu_op(o, o2);

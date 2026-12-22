@@ -266,7 +266,7 @@ fn turned_cells_inside_others_take_no_longer() {
         let cell = Cell { turn: 1, blocks: inner, columns: 1, union: UnionV::No, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
         inner = vec![Block::Table(Table { grid: vec![60.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false }), Block::Paragraph(para("x"))];
     }
-    let time = std::time::Instant::now();
+    let time = testdir::CpuTimer::start();
     build(&doc(inner));
     assert!(time.elapsed().as_secs_f64() < 1., "{:?}", time.elapsed());
 }

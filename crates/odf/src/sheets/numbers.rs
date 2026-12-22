@@ -781,7 +781,7 @@ mod tests {
     #[test]
     fn huge_codes_are_general() {
         let code = "M0 0L1 1".repeat(125_000);
-        let t = std::time::Instant::now();
+        let t = testdir::CpuTimer::start();
         assert_eq!(to_odf("N", &code), None);
         assert!(matches!(class(&code), Class::Number));
         assert!(t.elapsed().as_secs_f64() < 0.5, "{:?}", t.elapsed());

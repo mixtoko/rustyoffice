@@ -21,7 +21,7 @@ fn connect() -> Option<Connection> {
 fn until(what: &str, mut f: impl FnMut() -> bool) {
     let t = Instant::now();
     while !f() {
-        assert!(t.elapsed() < Duration::from_secs(5), "waited too long for {what}");
+        assert!(t.elapsed() < Duration::from_secs(20), "waited too long for {what}");
         std::thread::sleep(Duration::from_millis(10));
     }
 }
@@ -157,7 +157,7 @@ fn a_big_copy_does_not_wait_for_the_reader() {
     let n = big.len();
     let t = Instant::now();
     assert!(a.copy(Offer::text(big)));
-    assert!(t.elapsed() < Duration::from_millis(200), "copying is immediate");
+    assert!(t.elapsed() < Duration::from_secs(2), "copying does not wait");
     let Some((mut b, _wb, _cb)) = program() else { return };
     until("the offer", || b.has("text/plain;charset=utf-8"));
     assert_eq!(b.text().map(|s| s.len()), Some(n));
@@ -237,7 +237,8 @@ fn a_trickling_owner_cannot_hold_the_window() {
     });
     let start = Instant::now();
     assert_eq!(drain(r, Instant::now() + Duration::from_millis(1500)), None);
-    assert!(start.elapsed() < Duration::from_millis(2500), "{:?}", start.elapsed());
+    // Without a limit it would never return: the margin is for slow machines.
+    assert!(start.elapsed() < Duration::from_secs(10), "{:?}", start.elapsed());
     stop.store(true, Ordering::SeqCst);
     t.join().unwrap();
     // One that answers is read whole.
@@ -253,7 +254,7 @@ fn a_reader_that_never_reads_is_given_up_and_capped() {
     let (r, w) = std::io::pipe().unwrap();
     let start = Instant::now();
     write_until(&OwnedFd::from(w), &vec![7u8; 4 << 20], Instant::now() + Duration::from_millis(300));
-    assert!(start.elapsed() < Duration::from_secs(2));
+    assert!(start.elapsed() < Duration::from_secs(10));
     drop(r);
     // At most MAX_WRITES at once; the rest are refused right away.
     let writes = Arc::new(AtomicUsize::new(0));

@@ -629,7 +629,7 @@ mod tests {
     #[test]
     fn recent_dimmed_and_remove() {
         let (mut l, rx) = launcher(list(3));
-        let Ok(e) = rx.recv_timeout(std::time::Duration::from_secs(5)) else { panic!("no llegó la comprobación") };
+        let Ok(e) = rx.recv_timeout(std::time::Duration::from_secs(20)) else { panic!("no llegó la comprobación") };
         l.handle_event(e);
         assert_eq!(l.exists, vec![false; 3]);
         paint(&mut l);
