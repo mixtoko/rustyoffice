@@ -162,14 +162,14 @@ fn typing_in_notes_and_cells() {
         v.edit(&mut f, |e, _| e.write((cell, cell), "in the cell", &[])).unwrap();
         v.edit(&mut f, |e, _| e.insert_note((s, s), false)).unwrap();
         v.finish_layout();
-        let note = v.selection().unwrap().1;
         v.edit(&mut f, |e, s| e.write(s, "the text of the note", &[])).unwrap();
-        places.extend([TextPos { i: 3, ..cell }, TextPos { i: 5, ..note }, s]);
+        let note = v.selection().unwrap().1;
+        places.extend([TextPos { i: 3, ..cell }, TextPos { i: 5, ..note }, note, s]);
     }
     v.finish_layout();
     for at in places {
         v.set_sel((at, at));
-        for (i, c) in "xexbbezyzxzz".chars().enumerate() {
+        for (i, c) in "xexbbezyzxzzeeexbb".chars().enumerate() {
             match c {
                 'e' => v.edit(&mut f, |e, s| e.split(s)).unwrap(),
                 'b' => v.edit(&mut f, |e, s| e.delete_forward(s.1, -1, false)).unwrap(),

@@ -1334,9 +1334,17 @@ fn paragraphs_with_notes_are_read_alone() {
         let s = e.write(s, "y", &[]).unwrap();
         assert_eq!((e.take_change(), e.reread_alone), (Change::Paragraph(0, block), true));
         let s = e.delete((TextPos { i: 0, ..s.1 }, s.1)).unwrap();
-        e.delete_forward(s.1, -1, false).unwrap();
+        let s = e.delete_forward(s.1, -1, false).unwrap();
         e.take_change();
         assert!(e.reread_alone);
+        // Several in a row: an empty paragraph is cut in two.
+        let end = TextPos { i: e.len(s.1.p), p: s.1.p };
+        let mut at = (end, end);
+        for _ in 0..3 {
+            at = e.split(at).unwrap();
+            assert_eq!((e.take_change(), e.reread_alone), (Change::Block(0, block), true));
+        }
+        (0..3).for_each(|_| assert!(e.undo(false).is_some()));
         (0..4).for_each(|_| assert!(e.undo(false).is_some()));
         assert_eq!((marks(&e), xml(&mut e)), before);
         e.take_change();

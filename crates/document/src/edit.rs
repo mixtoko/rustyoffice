@@ -1066,7 +1066,7 @@ impl Editor {
             _ => {}
         }
         // Only valid if reading it alone gives the same as reading it in place.
-        if current.iter().any(|b| matches!(b, Block::Paragraph(p) if p.fonts.is_empty())) || format!("{a:?}") != format!("{current:?}") {
+        if format!("{a:?}") != format!("{current:?}") {
             return None;
         }
         self.doc.notes[i].blocks.splice(k..k + old.len(), n);
