@@ -175,7 +175,7 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 - Several masters: add, duplicate, rename and delete masters and layouts (right click on the master panel).
 - Import slides from another presentation (all or some, with their design or with yours), copy slides between windows with Ctrl+C and Ctrl+V, a photo album from a set of pictures, and a summary slide with the titles.
 - Insert > Header and Footer: automatic or fixed date, slide number and footer text, optionally not on the title slide.
-- Date, time, slide number and number of slides as fields anywhere in a text.
+- Date, time, slide number, number of slides, slide title, file name and author as fields anywhere in a text, and the last three in the footer too.
 - Slide properties: a name, screen, paper or custom size with the content made to fit, the number of the first slide, and whether the slide shows the objects of its master. Go to a slide by its number or name.
 - Shapes: select, move, resize, rotate with a handle or by 90°, group and ungroup, copy and paste between slides and between RustyImpress and RustyDraw windows (still editable), front and back, fill and outline. Copied shapes also go to other programs as a transparent PNG, and with nothing chosen the slide copies as a picture.
 - Position, Size and Effects (F4): exact position, size and rotation with an optional fixed ratio, text margins, autofit, columns, wrapping and vertical alignment, shadow, transparency and rounded corners. Pictures crop with the mouse or by numbers.

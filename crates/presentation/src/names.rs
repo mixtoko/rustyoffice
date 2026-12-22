@@ -62,7 +62,7 @@ impl Engine<'_> {
 mod tests {
     use super::*;
     use crate::edit::{BodyPos, Editor, Footer, TextField};
-    use document::Fonts;
+    use render::Fonts;
 
     #[test]
     fn parts_of_a_path() {
@@ -73,15 +73,7 @@ mod tests {
     }
 
     fn drawn(e: &mut Editor, i: usize) -> String {
-        let p = e.draw(i, &mut Fonts::default()).unwrap().0;
-        let mut s = String::new();
-        for c in &p.commands {
-            if let render::Command::Text { text, .. } = c {
-                s += text;
-                s.push(' ');
-            }
-        }
-        s
+        e.draw(i, &mut Fonts::default()).unwrap().0.text()
     }
 
     #[test]

@@ -87,11 +87,11 @@ impl Editor {
                         n += 1;
                     }
                     if let Some(s) = footer.text.as_deref().filter(|s| !s.is_empty()) {
-                        let body = pieces(s).iter().map(|x| match x {
+                        let body: String = pieces(s).iter().map(|x| match x {
                             Ok(t) => r(t),
                             Err(k) => format!("<{pa}:fld id=\"{}\" type=\"{}\"><{pa}:rPr lang=\"es-ES\"/><{pa}:t>{}</{pa}:t></{pa}:fld>", IDS[*k], crate::TOKENS[*k].1, ooxml::tree::escape(&shown[*k])),
-                        });
-                        new_items.push(ph("ftr", "Pie de página", n, body.collect()));
+                        }).collect();
+                        new_items.push(ph("ftr", "Pie de página", n, body));
                         n += 1;
                     }
                     if footer.number {
