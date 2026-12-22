@@ -86,6 +86,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
+- Insert > Fields > Fixed Date or Another Format puts the date of today as it is written in the language of the text («22 de
+  diciembre de 2026», with the day of the week, short…), as text that stays or as a field that is updated.
+- Table > Cell Margins changes the room between the edges and the text, in the chosen cells or in the whole table, and
+  Table > Cell Properties turns the text of the cells to read upwards or downwards.
 - An EPUB with text in another font opens in other programs.
 - A DOCX that a version before 0.4.4 left so that other programs do not open it is said on opening it: saving it repairs it.
 - A paragraph that takes off the list of its style has no number, nor its indent, when it is saved as ODT or RTF.
