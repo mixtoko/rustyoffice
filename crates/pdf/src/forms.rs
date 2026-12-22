@@ -83,18 +83,14 @@ pub fn from_fields(fields: &[(Source, String)], pages: &[Page]) -> Vec<FormField
             FormKind::List { items, free } => FieldKind::Choice { chosen: items.iter().position(|x| x == text), items: items.clone(), free: *free },
             _ => FieldKind::Text(if f.hint { String::new() } else { text.clone() }),
         };
-        // Room to click and type when it shows nothing; a check box is a square.
+        // Room to click and type when it shows nothing; a check box covers its whole symbol.
         let min = match &kind {
-            FieldKind::Check(_) => bbox[3].min(bbox[2].max(size)),
+            FieldKind::Check(_) => size * 0.8,
             _ if bbox[2] < size => size * 4.,
             _ => 0.,
         };
         if bbox[2] < min {
             bbox[2] = min;
-        }
-        if let FieldKind::Check(_) = kind {
-            let side = bbox[2].min(bbox[3]);
-            bbox = [bbox[0], bbox[1] + (bbox[3] - side) / 2., side, side];
         }
         let base = clean(&f.name);
         let k = names.entry(base.clone()).or_insert(0);
