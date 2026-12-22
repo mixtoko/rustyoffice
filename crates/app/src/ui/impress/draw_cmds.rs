@@ -24,6 +24,9 @@ pub(in crate::ui) enum DrawCmd {
     LayersDialog,
     /// The line tool, drawing a dimension line.
     MeasureTool,
+    LineDialog,
+    AreaDialog,
+    PictureFill,
     /// The chosen shapes as an image: PNG, or SVG if true.
     ExportSelection(bool),
     /// Shows the rulers, or not.
@@ -118,6 +121,7 @@ impl App {
                 self.drawing_op(OpD::Herr(TOOLS.iter().position(|h| *h == Herr::Shape).unwrap_or(0) as u8));
                 let d = self.slides()?.drawing.as_mut()?;
                 d.forma_lib = Some(e);
+                d.locked = false;
                 d.grupo_formas = cat;
             }
             DrawCmd::FillMenu => self.fill_menu(),
@@ -129,6 +133,9 @@ impl App {
                 let d = self.slides()?.drawing.as_mut()?;
                 d.hide_rulers = !d.hide_rulers;
             }
+            DrawCmd::LineDialog => self.open_line_dialog(),
+            DrawCmd::AreaDialog => self.open_area_dialog(),
+            DrawCmd::PictureFill => return self.ask_picture_fill(),
             DrawCmd::MeasureTool => {
                 self.drawing_op(OpD::Herr(TOOLS.iter().position(|h| *h == Herr::Line).unwrap_or(0) as u8));
                 self.slides()?.drawing.as_mut()?.measure = true;

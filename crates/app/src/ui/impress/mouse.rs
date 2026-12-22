@@ -3,7 +3,7 @@ use super::paint::{rotate, cursor_pos};
 use super::*;
 
 /// The rotation handle, after the eight sizing ones.
-const ROTATION_HANDLE: u8 = 8;
+pub(super) const ROTATION_HANDLE: u8 = 8;
 /// Arrow key step, in points: 0.1 inch, or one point with Ctrl or Alt.
 const STEP: f32 = 7.2;
 
@@ -61,6 +61,12 @@ impl SlidesView {
         }
         if let Some(c) = self.curve_cursor(x, y) {
             return c;
+        }
+        if let Some(c) = self.together_cursor(x, y) {
+            return c;
+        }
+        if self.warp_grip(x, y).is_some() {
+            return Cursor::Hand;
         }
         if self.crop_grip(x, y).is_some() || self.grip_at(x, y).is_some() {
             return Cursor::Crosshair;
@@ -245,6 +251,9 @@ impl App {
             return None;
         }
         self.dnd = Drag::Impress;
+        if let Some(v) = self.slides() {
+            v.extra.mods = m;
+        }
         if self.curve_click(x, y, m, times) {
             return None;
         }
@@ -313,7 +322,7 @@ impl App {
             self.tool_click(sx, sy);
             return None;
         }
-        if let Some(g) = v.warp_grip(x, y).or_else(|| v.grip_at(x, y)) {
+        if let Some(g) = v.warp_grip(x, y).or_else(|| v.grip_at(x, y)).or_else(|| v.together_grip(x, y)) {
             v.gesture = g;
             return None;
         }
@@ -383,7 +392,8 @@ impl App {
         let Some((v, _)) = self.slides_view() else { return (false, Cursor::Arrow) };
         let (sx, sy) = v.to_slide(x, y);
         let c = match v.gesture.clone() {
-            Gesture::Move { from, shift, write, .. } => {
+            Gesture::Move { from, write, .. } => {
+                let shift = v.extra.mods.shift;
                 let d = if still { (0., 0.) } else { (sx - from.0, sy - from.1) };
                 // With Shift, only horizontally or vertically.
                 let d = if shift { if d.0.abs() > d.1.abs() { (d.0, 0.) } else { (0., d.1) } } else { d };
@@ -392,8 +402,9 @@ impl App {
                 v.gesture = Gesture::Move { from, d, shift, write };
                 Cursor::Hand
             }
-            Gesture::Size { id, handle, bbox0, from, shift, .. } => {
-                let bbox = v.snap_box(resized_box(bbox0, handle, (sx - from.0, sy - from.1), shift), handle);
+            Gesture::Size { id, handle, bbox0, from, .. } => {
+                let shift = v.extra.mods.shift != v.shape(id).is_some_and(|f| f.look.keep_ratio);
+                let bbox = v.snap_box(transform::resized(bbox0, handle, (sx - from.0, sy - from.1), shift, v.extra.mods.alt), handle);
                 v.gesture = Gesture::Size { id, handle, bbox0, bbox, from, shift };
                 Cursor::Crosshair
             }
@@ -416,7 +427,8 @@ impl App {
                 v.gesture = Gesture::Mini { de, a, moved: moved || !still };
                 Cursor::Hand
             }
-            Gesture::Rotate { id, g0, shift, .. } => {
+            Gesture::Rotate { id, g0, .. } => {
+                let shift = v.extra.mods.shift;
                 if let Some(f) = v.shape(id) {
                     let [fx, fy, fw, fh] = f.bbox;
                     let (cx, cy) = (fx + fw / 2., fy + fh / 2.);
@@ -448,6 +460,7 @@ impl App {
             Gesture::Nothing => Cursor::Arrow,
             Gesture::Create { .. } | Gesture::Freehand { .. } | Gesture::Endpoint { .. } => self.drawing_drag(sx, sy),
             Gesture::Curve(_) => self.curve_drag(x, y),
+            Gesture::SizeAll { .. } | Gesture::TurnAll { .. } => v.together_drag(sx, sy),
             Gesture::Warp { .. } => {
                 v.warp_drag(sx, sy);
                 Cursor::Hand
@@ -468,6 +481,7 @@ impl App {
                 let pos = v.pos_at(id, from.0, from.1);
                 v.write_to(id, Some(pos), pos);
             }
+            Gesture::Move { d, .. } if d != (0., 0.) && v.extra.mods.ctrl => self.copy_dragged(d),
             Gesture::Move { d, .. } if d != (0., 0.) => {
                 let bboxes: Vec<(u32, [f32; 4])> = v.sel.iter().filter_map(|id| v.shape(*id)).map(|f| (f.id, [f.bbox[0] + d.0, f.bbox[1] + d.1, f.bbox[2], f.bbox[3]])).collect();
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_boxes(v.current, &bboxes));
@@ -506,6 +520,7 @@ impl App {
             }
             g @ Gesture::Crop { .. } => self.crop_release(g),
             Gesture::Curve(g) => self.curve_release(g),
+            g @ (Gesture::SizeAll { .. } | Gesture::TurnAll { .. }) => self.together_release(g),
             Gesture::Warp { id, k, to } => self.warp_release(id, k, to),
             Gesture::Guide { k, vertical, at } => self.guide_release(k, vertical, at),
             Gesture::Comment { k, d, .. } => self.comment_release(k, d),

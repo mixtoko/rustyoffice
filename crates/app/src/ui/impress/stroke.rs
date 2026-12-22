@@ -97,6 +97,8 @@ pub(in crate::ui) struct Drawing {
     pub grupo_formas: u8,
     /// The line tool draws dimension lines.
     pub measure: bool,
+    /// The tool was taken with a double click: it serves for more than one shape.
+    pub locked: bool,
     /// Shapes waiting for the save dialog to be exported as an image.
     pub export_sel: Vec<u32>,
     pub hide_rulers: bool,
@@ -319,6 +321,7 @@ impl SlidesView {
         }
         match &self.gesture {
             Gesture::Create { from, until } => {
+                let (from, until) = &self.created(*from, *until);
                 let (a, b) = (p(*from), p(*until));
                 match d.herr {
                     Herr::Line | Herr::Arrow | Herr::Connector => {
@@ -413,6 +416,7 @@ impl App {
                 let drawing = v.drawing.as_mut()?;
                 drawing.herr = TOOLS.get(k as usize).copied().unwrap_or_default();
                 drawing.measure = false;
+                drawing.locked = false;
                 v.extra.curves = Default::default();
             }
             OpD::ShapesMenu => {
@@ -420,7 +424,8 @@ impl App {
                 self.open_shape_gallery(group);
             }
             OpD::WidthMenu => {
-                let v = list(WIDTHS.iter().enumerate().map(|(k, g)| (format!("{} pt", g.to_string().replace('.', ",")), od(OpD::Width(k as u8)))).collect());
+                let mut v = list(WIDTHS.iter().enumerate().map(|(k, g)| (format!("{} pt", g.to_string().replace('.', ",")), od(OpD::Width(k as u8)))).collect());
+                v.extend([rule(), op("Línea…", "", od(OpD::Tool(draw_cmds::DrawCmd::LineDialog)))]);
                 self.menu_op(Op::Drawing(d), v);
             }
             OpD::Width(k) => {
@@ -428,7 +433,8 @@ impl App {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_line(v.current, &ids, Some(g), None));
             }
             OpD::DashMenu => {
-                let v = list(DASHES.iter().enumerate().map(|(k, g)| (g.0.to_string(), od(OpD::DashStyle(k as u8)))).collect());
+                let mut v = list(DASHES.iter().enumerate().map(|(k, g)| (g.0.to_string(), od(OpD::DashStyle(k as u8)))).collect());
+                v.extend([rule(), op("Línea…", "", od(OpD::Tool(draw_cmds::DrawCmd::LineDialog)))]);
                 self.menu_op(Op::Drawing(d), v);
             }
             OpD::DashStyle(k) => {
@@ -436,7 +442,8 @@ impl App {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_line(v.current, &ids, None, Some(g)));
             }
             OpD::ArrowheadsMenu => {
-                let v = list(ENDS.iter().enumerate().map(|(k, g)| (g.0.to_string(), od(OpD::Arrowheads(k as u8)))).collect());
+                let mut v = list(ENDS.iter().enumerate().map(|(k, g)| (g.0.to_string(), od(OpD::Arrowheads(k as u8)))).collect());
+                v.extend([rule(), op("Línea…", "", od(OpD::Tool(draw_cmds::DrawCmd::LineDialog)))]);
                 self.menu_op(Op::Drawing(d), v);
             }
             OpD::Arrowheads(k) => {
@@ -493,9 +500,19 @@ impl App {
         if v.extra.path.take().is_none() {
             if let Some(d) = v.drawing.as_mut() {
                 d.herr = Herr::Choose;
+                d.locked = false;
             }
         }
         v.gesture = Gesture::Nothing;
+        true
+    }
+    /// Double click on a tool of the bar: it stays for several shapes. `false` if it was not one.
+    pub(in crate::ui) fn lock_tool(&mut self, a: Action) -> bool {
+        if !matches!(a, Action::Impress(Op::Drawing(OpD::Herr(1..) | OpD::Tool(draw_cmds::DrawCmd::MeasureTool)))) {
+            return false;
+        }
+        let Some(d) = self.slides().and_then(|v| v.drawing.as_mut()).filter(|d| d.herr != Herr::Choose) else { return false };
+        d.locked = true;
         true
     }
     /// Press with a drawing tool.
@@ -515,15 +532,16 @@ impl App {
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return Cursor::Arrow };
         let k = v.position.k.max(0.01);
         let p = v.snap((sx, sy));
+        let (shift, linear) = (v.extra.mods.shift && v.tool() != Some(Herr::Connector), matches!(v.tool(), Some(Herr::Line | Herr::Arrow)));
         match &mut v.gesture {
-            Gesture::Create { until, .. } => *until = p,
+            Gesture::Create { from, until } => *until = if shift { transform::straight(*from, p, linear) } else { p },
             Gesture::Freehand { points } => {
                 let u = points.last().copied().unwrap_or((sx, sy));
                 if (u.0 - sx).hypot(u.1 - sy) * k >= 2. && points.len() < 20_000 {
                     points.push((sx, sy));
                 }
             }
-            Gesture::Endpoint { point, .. } => *point = p,
+            Gesture::Endpoint { point, other, .. } => *point = if shift { transform::straight(*other, p, true) } else { p },
             _ => {}
         }
         Cursor::Crosshair
@@ -550,6 +568,7 @@ impl App {
                 } else {
                     (from.0 + 100., from.1 + 70.)
                 };
+                let (from, until) = if short { (from, until) } else { v.created(from, until) };
                 let bbox = [from.0.min(until.0), from.1.min(until.1), (until.0 - from.0).abs().max(1.), (until.1 - from.1).abs().max(1.)];
                 let mut joins = [None, None];
                 let (mut a, mut b) = (from, until);
@@ -588,7 +607,8 @@ impl App {
                 let fonts = &mut self.fonts;
                 if let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                     // Like Draw: one shape per tool pick.
-                    if let Some(d) = v.drawing.as_mut() {
+                    // A tool taken with a double click stays until Esc.
+                    if let Some(d) = v.drawing.as_mut().filter(|d| !d.locked) {
                         d.herr = Herr::Choose;
                         d.measure = false;
                     }
@@ -617,7 +637,7 @@ impl App {
                     v.sel = vec![id];
                     Ok(())
                 });
-                if let Some(d) = self.slides().and_then(|v| v.drawing.as_mut()) {
+                if let Some(d) = self.slides().and_then(|v| v.drawing.as_mut()).filter(|d| !d.locked) {
                     d.herr = Herr::Choose;
                 }
             }
@@ -916,6 +936,8 @@ mod draw_export;
 mod draw_layers;
 #[path = "draw_page.rs"]
 mod draw_page;
+#[path = "draw_style.rs"]
+pub(super) mod draw_style;
 #[path = "draw_cmds.rs"]
 mod draw_cmds;
 pub(in crate::ui) use draw_cmds::connector_distance;

@@ -287,6 +287,9 @@ impl App {
         if matches!(self.dnd, Drag::Fill(_) | Drag::Cells { .. }) {
             self.calc.press_ctrl = m.ctrl;
         }
+        if self.dnd == Drag::Impress {
+            self.slides_modifiers(m);
+        }
     }
 
     // ---------- Menu and keys ----------

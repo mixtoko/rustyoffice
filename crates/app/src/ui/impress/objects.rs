@@ -152,6 +152,9 @@ impl App {
         if !f.cells.is_empty() {
             return o;
         }
+        if f.look.crop.is_none() {
+            o.extend(super::stroke::draw_style::items(f.line));
+        }
         if v.sel.len() > 1 {
             o.push(op("Combinar formas…", "", super::curve_edit::curve(CurveCmd::CombineMenu)));
         } else if f.look.crop.is_none() {

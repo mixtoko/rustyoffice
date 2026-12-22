@@ -46,6 +46,7 @@ mod comments;
 mod curve_edit;
 mod drag_cache;
 mod fontwork;
+mod transform;
 use objects::{obj, OpO};
 pub(super) use stroke::LIBRARY as SHAPE_LIBRARY;
 pub(super) use stroke::{drawing_file_menu, Drawing, OpD};
@@ -205,6 +206,10 @@ pub(super) enum Gesture {
     Curve(curve_edit::Grab),
     /// Moving adjust handle `k` of a fontwork shape, now at `to` (slide points).
     Warp { id: u32, k: u8, to: (f32, f32) },
+    /// Resizing several shapes by the box around them.
+    SizeAll { handle: u8, box0: [f32; 4], bbox: [f32; 4], from: (f32, f32) },
+    /// Turning several shapes about the centre of the box around them.
+    TurnAll { box0: [f32; 4], g: f32 },
 }
 /// Where each thing ended up in the last drawing.
 #[derive(Clone, Copy, Debug, Default)]
@@ -917,7 +922,7 @@ impl App {
                 ],
             ),
             Op::OutlineMenu => {
-                let v = OUTLINE_COLORS.iter().map(|(n, c)| op(*n, "", Action::Impress(Op::Outline(*c)))).collect();
+                let v = OUTLINE_COLORS.iter().map(|(n, c)| op(*n, "", Action::Impress(Op::Outline(*c)))).chain([rule(), op("Línea…", "", Action::Impress(Op::Drawing(OpD::Tool(stroke::DrawCmd::LineDialog))))]).collect();
                 self.menu_op(o, v);
             }
             Op::TransitionMenu => {
@@ -1218,7 +1223,7 @@ impl App {
     pub(super) fn slides_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
-        if self.change_picture_from(&path) || self.background_image_from(&path) || self.import_svg(&path) {
+        if self.change_picture_from(&path) || self.picture_fill_from(&path) || self.background_image_from(&path) || self.import_svg(&path) {
             return;
         }
         match super::pictures::plain_image(&path) {
