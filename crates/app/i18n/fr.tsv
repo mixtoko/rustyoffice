@@ -2595,6 +2595,7 @@ tecla::Mayús	Maj
 tecla::Intro	Entrée
 tecla::Supr	Suppr
 tecla::AvPág	Pg. suiv
+tecla::RePág	Pg. préc
 # Charts
 Actualizar	Actualiser
 Agujero (%)	Trou (%)

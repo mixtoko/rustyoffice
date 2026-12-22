@@ -2595,6 +2595,7 @@ tecla::Mayús	Maj
 tecla::Intro	Retorn
 tecla::Supr	Supr
 tecla::AvPág	AvPàg
+tecla::RePág	RePàg
 # Charts
 Actualizar	Actualitza
 Agujero (%)	Forat (%)

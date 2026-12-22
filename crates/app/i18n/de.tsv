@@ -2595,6 +2595,7 @@ tecla::Mayús	Umschalt
 tecla::Intro	Eingabe
 tecla::Supr	Entf
 tecla::AvPág	Bild ab
+tecla::RePág	Bild auf
 # Charts
 Actualizar	Aktualisieren
 Agujero (%)	Loch (%)
