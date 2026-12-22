@@ -1065,7 +1065,7 @@ impl Workbook {
             parts.push(r.target.clone());
         }
         let names = n.child("definedNames").map(|d| d.all_items("definedName").filter_map(|d| {
-            Some(Name { name: d.attr("name")?.into(), sheet: d.num("localSheetId"), formula: d.text.trim().into() })
+            Some(Name { name: d.attr("name")?.into(), sheet: d.num("localSheetId"), formula: crate::arrays::known_names(d.text.trim().into()) })
         }).collect());
         l.names = Arc::new(names.unwrap_or_default());
         if let Some(p) = n.child("workbookProtection") {
@@ -1258,6 +1258,13 @@ mod tests {
         let f = |r, c| l.sheets[0].formula(r, c).unwrap();
         assert_eq!(f(0, 0), "IFERROR(1/0,\"_xlfn.SUM(\")&_xlfn.STDEV.S(1,2)");
         assert_eq!((f(0, 1), f(1, 1), f(0, 2)), ("SUMIFS(C1,D1,1)".into(), "SUMIFS(C2,D2,1)".into(), "_xlfn.FOO(1)".into()));
+        // Also in names, conditional formats and validations.
+        let sheet = "<sheetData/><conditionalFormatting sqref='A1'><cfRule type='expression' priority='1'><formula>_xlfn.IFERROR(A1,0)</formula></cfRule></conditionalFormatting>\
+            <dataValidations count='1'><dataValidation type='custom' sqref='B1'><formula1>_xlfn.COUNTIFS(A1,1)=1</formula1></dataValidation></dataValidations>";
+        let l = workbook(sheet, &[], "<definedNames><definedName name='n'>_xlfn.SUMIFS(Uno!$A$1,Uno!$B$1,1)+_xlfn.STDEV.S(1,2)</definedName></definedNames>");
+        assert_eq!(l.names[0].formula, "SUMIFS(Uno!$A$1,Uno!$B$1,1)+_xlfn.STDEV.S(1,2)");
+        assert_eq!(l.sheets[0].validations[0].f1, "COUNTIFS(A1,1)=1");
+        assert!(format!("{:?}", l.sheets[0].conditional).contains("\"IFERROR(A1,0)\""));
         // Thousands of prefixes without a function.
         let many = "_xlfn.".repeat(200_000);
         let t = testdir::CpuTimer::start();

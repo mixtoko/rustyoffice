@@ -90,7 +90,7 @@ pub fn read(n: &Node) -> Vec<Validation> {
         }
         let on = |a: &str| d.attr(a).is_some_and(|x| x == "1" || x == "true");
         let t = |a: &str| d.attr(a).unwrap_or("").to_string();
-        let f = |a: &str| d.child(a).map(|x| x.text.trim().to_string()).unwrap_or_default();
+        let f = |a: &str| d.child(a).map(|x| crate::arrays::known_names(x.text.trim().into())).unwrap_or_default();
         v.push(Validation {
             ranges,
             class: Class::from_name(d.attr("type").unwrap_or("none")),
