@@ -37,6 +37,10 @@ enum Order {
 }
 
 impl Look {
+    /// Shown as it is with no format.
+    pub fn is_plain(self) -> bool {
+        matches!(self, Look::Number { decimals: 0, grouped: false, with: With::Nothing })
+    }
     /// Format code; `None` is General.
     pub fn code(self) -> Option<String> {
         Some(match self {
@@ -97,7 +101,8 @@ fn small(t: &str) -> Option<u32> {
 /// separator of the file. Codes with leading zeros and long card or account numbers are text.
 pub(crate) fn value(t: &str, mark: u8) -> Option<(f64, Look)> {
     let t = t.trim();
-    if t.is_empty() || t.len() > 40 || !t.bytes().any(|b| b.is_ascii_digit()) {
+    // Most text is told by its first byte: figures start with a digit, a minus or a symbol.
+    if !t.bytes().next().is_some_and(|b| b.is_ascii_digit() || matches!(b, b'-' | b'$' | 0x80..)) || t.len() > 40 || !t.bytes().any(|b| b.is_ascii_digit()) {
         return None;
     }
     let (neg, r) = match t.strip_prefix('-') {
@@ -138,6 +143,7 @@ pub(crate) fn value(t: &str, mark: u8) -> Option<(f64, Look)> {
     look.time = h.map(|(c, x)| (c, x.1, x.2));
     Some((v + h.map_or(0., |x| x.1.0), Look::Date(look)))
 }
+const POWERS: [f64; 16] = [1., 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15];
 /// Digits with their decimals, and thousands if they are grouped as they should.
 fn figure(t: &str, mark: u8) -> Option<(f64, u8, bool)> {
     let (int, dec) = match t.split_once(mark as char) {
@@ -162,7 +168,9 @@ fn figure(t: &str, mark: u8) -> Option<(f64, u8, bool)> {
     if !digits(int) || int.len() > 1 && int.starts_with('0') || int.len() + dec.len() > 15 {
         return None;
     }
-    let v = if dec.is_empty() { int.parse().ok()? } else { format!("{int}.{dec}").parse().ok()? };
+    // Up to fifteen digits and a power of ten are exact, and so their quotient is the nearest number.
+    let whole = int.bytes().chain(dec.bytes()).fold(0u64, |n, b| n * 10 + (b - b'0') as u64);
+    let v = if dec.is_empty() { whole as f64 } else { whole as f64 / POWERS[dec.len()] };
     Some((v, dec.len() as u8, grouped))
 }
 fn time(t: &str) -> Option<(f64, bool, bool)> {
@@ -252,4 +260,20 @@ pub(crate) fn shown(l: &Workbook, h: &Sheet, f: u32, c: u32, mark: u8) -> String
     }
     let (from, to) = if mark == b'.' { (',', '.') } else { ('.', ',') };
     t.chars().map(|c| if c == from { to } else if c == to { from } else { c }).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// The short way to read a figure gives the same number as the standard library.
+    #[test]
+    fn figures_are_the_nearest_number() {
+        let mut n = 7u64;
+        for i in 0..20_000 {
+            n = n.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            let (int, dec) = (n >> 40 & 0xFFFFFF, format!("{:0w$}", n % 1_000_000, w = 6 + i % 3));
+            let t = format!("{int}.{dec}");
+            assert_eq!(value(&t, b'.').map(|v| v.0), t.parse().ok().filter(|_| t.len() <= 16), "{t}");
+        }
+    }
 }

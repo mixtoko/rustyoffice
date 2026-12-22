@@ -149,7 +149,7 @@ pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
             }
             let (kind, datum, style) = match number {
                 Some((v, look)) => {
-                    let plain = look.code().is_none();
+                    let plain = look.is_plain();
                     let i = looks.iter().rposition(|x| *x == look).unwrap_or_else(|| {
                         if !plain {
                             looks.push(look);
