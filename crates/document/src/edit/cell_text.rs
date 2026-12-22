@@ -83,7 +83,9 @@ impl Editor {
     /// without a height gets one that its text fits in: LibreOffice hides it otherwise.
     pub fn turn_cell_text(&mut self, sel: Selection, turn: i8) -> R<Selection> {
         let c = self.chosen(sel)?;
-        let heights: Vec<(usize, i64)> = c.rows.iter().filter_map(|k| if let Child::E(f) = &c.t.table.children[*k] { Some((*k, self.height_when_turned(f, (c.from, c.to)))) } else { None }).collect();
+        // Looked up once: asking for each paragraph would go through the table every time.
+        let shown = self.shown();
+        let heights: Vec<(usize, i64)> = c.rows.iter().filter_map(|k| if let Child::E(f) = &c.t.table.children[*k] { Some((*k, height_when_turned(&shown, f, (c.from, c.to)))) } else { None }).collect();
         self.step(sel, false, |e| {
             let InTable { parent, i, mut table, .. } = c.t;
             for (k, h) in heights {
@@ -109,24 +111,9 @@ impl Editor {
             Ok(sel)
         })
     }
-    /// Room for the longest line of those cells of a row once turned, in twips, by the size of
-    /// its letters: at least a word, at most a third of a page.
-    fn height_when_turned(&self, f: &Elem, (from, to): (usize, usize)) -> i64 {
-        let mut most = 40f32;
-        for ((a, b), c) in places(f).into_iter().zip(cells(f)) {
-            if a < to && from < b {
-                c.walk(&mut |x| {
-                    if let Some(p) = Some(x).filter(|x| x.is("p")).and_then(|x| self.paragraph(x.id)) {
-                        let size = p.chunks.iter().map(|t| t.prop.size).fold(0f32, f32::max);
-                        most = most.max(p.text().chars().take(200).count() as f32 * size * 0.6 + 8.);
-                    }
-                });
-            }
-        }
-        (most.min(250.) * 20.).round() as i64
-    }
     /// The properties of the cells of some rows that touch these columns of the grid.
     fn each_cell(&mut self, table: &mut Elem, chosen: &[usize], (from, to): (usize, usize), mut change: impl FnMut(&mut Self, &mut Elem)) {
+        let chosen: HashSet<usize> = chosen.iter().copied().collect();
         let of: Vec<usize> = rows(table).map(|x| x.0).filter(|k| chosen.contains(k)).collect();
         for k in of {
             let Child::E(f) = &mut table.children[k] else { continue };
@@ -142,6 +129,23 @@ impl Editor {
             }
         }
     }
+}
+
+/// Room for the longest line of those cells of a row once turned, in twips, by the size of
+/// its letters: at least a word, at most a third of a page.
+fn height_when_turned(shown: &HashMap<u32, &Paragraph>, f: &Elem, (from, to): (usize, usize)) -> i64 {
+    let mut most = 40f32;
+    for ((a, b), c) in places(f).into_iter().zip(cells(f)) {
+        if a < to && from < b {
+            c.walk(&mut |x| {
+                if let Some(p) = Some(x).filter(|x| x.is("p")).and_then(|x| shown.get(&x.id)) {
+                    let size = p.chunks.iter().map(|t| t.prop.size).fold(0f32, f32::max);
+                    most = most.max(p.text().chars().take(200).count() as f32 * size * 0.6 + 8.);
+                }
+            });
+        }
+    }
+    (most.min(250.) * 20.).round() as i64
 }
 
 #[cfg(test)]
@@ -203,5 +207,34 @@ mod tests {
         e.undo(false).unwrap();
         assert_eq!(turns(&e), [0, 1, 0, -1]);
         assert!(e.turn_cell_text(at(e.neighbor(v[3], 1).unwrap()), 1).is_err());
+    }
+    /// `cargo test -p document long_table -- --ignored --nocapture` says how long it takes.
+    #[test]
+    #[ignore = "it measures"]
+    fn a_column_of_a_long_table() {
+        let row: String = (0..4).map(|c| format!("<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr><w:p><w:r><w:t>celda {c}</w:t></w:r></w:p></w:tc>")).collect();
+        for n in [1000, 5000] {
+            let mut e = Editor::blank();
+            let x = format!("<w:tbl xmlns:w=\"{W}\"><w:tblGrid>{}</w:tblGrid>{}</w:tbl>", "<w:gridCol w:w=\"2000\"/>".repeat(4), format!("<w:tr>{row}</w:tr>").repeat(n));
+            let b = String::from_utf8(e.tree.write()).unwrap().replace("<w:body>", &format!("<w:body>{x}"));
+            e.q.set(&e.part.clone(), b.into_bytes());
+            let mut e = Editor::new(e.q.write().unwrap()).unwrap();
+            let first = e.start().p;
+            let s = e.select_cells(first, TablePart::Column).unwrap();
+            let mut time = |what: &str, f: &mut dyn FnMut(&mut Editor)| {
+                let t = std::time::Instant::now();
+                f(&mut e);
+                println!("{n} rows, {what}: {:.0} ms", t.elapsed().as_secs_f64() * 1000.);
+            };
+            time("nothing but choosing", &mut |e| drop(e.chosen(s).unwrap()));
+            time("reading it all", &mut |e| {
+                e.pending.all = true;
+                e.reread().unwrap()
+            });
+            time("turned", &mut |e| { e.turn_cell_text(s, 1).unwrap(); });
+            time("margins", &mut |e| { e.set_cell_margins(s, [3.; 4], false).unwrap(); });
+            time("back", &mut |e| { e.turn_cell_text(s, 0).unwrap(); });
+            time("cell_text", &mut |e| { e.cell_text(s.1.p).unwrap(); });
+        }
     }
 }
