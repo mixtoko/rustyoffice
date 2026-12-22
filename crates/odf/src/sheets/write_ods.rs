@@ -2499,7 +2499,6 @@ impl Xlsx {
 
 /// Two heights closer than this, in points, are the same.
 const SAME_HEIGHT: f64 = 0.05;
-/// Rows with a height of their own, to know where what floats falls.
 /// Where a column begins, in points. `cols`: first, last (from 1), width, hidden and style.
 fn column_left(cols: &[(u32, u32, f64, bool, usize)], default: f64, c: u32) -> f64 {
     let (mut x, mut done) = (0., 0);
@@ -2514,6 +2513,7 @@ fn column_left(cols: &[(u32, u32, f64, bool, usize)], default: f64, c: u32) -> f
     }
     x + (c.saturating_sub(done)) as f64 * default
 }
+/// Rows with a height of their own, to know where what floats falls.
 struct RowHeights {
     /// (row, its top, its height), sorted.
     rows: Vec<(u32, f64, f64)>,

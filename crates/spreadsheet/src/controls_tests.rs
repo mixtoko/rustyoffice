@@ -105,3 +105,16 @@ fn hostile_controls() {
     assert!(l.sheets[0].controls.is_empty());
     e.bytes(&l).unwrap();
 }
+/// The copy of a sheet has its own controls: a click on one leaves the others as they were.
+#[test]
+fn a_copied_sheet_has_its_own() {
+    for parts in [&[][..], &[(1, "objectType=\"CheckBox\"")]] {
+        let (mut l, mut e) = open(book(&shape(1, "Checkbox", BOX, "", "Suelta"), parts).write().unwrap());
+        let (to, _) = e.copy_sheet(&mut l, 0).unwrap();
+        assert_eq!(to, 1);
+        assert_eq!(l.sheets[1].controls.len(), 1);
+        assert!(e.press_control(&mut l, 1, 0).unwrap());
+        let (m, _) = open(e.bytes(&l).unwrap());
+        assert_eq!([0, 1].map(|i| m.control_state(i, 0)), [State::Off, State::On], "{parts:?}");
+    }
+}

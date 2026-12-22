@@ -155,7 +155,7 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
             words(t, &mut says);
         }
         // The lines of the file are not those of the text.
-        let says = says.split(BREAK).map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n").trim().to_string();
+        let says = says.split(BREAK).map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n").trim().chars().take(MAX_TEXT).collect();
         v.push(Control {
             kind,
             anchor,
@@ -242,5 +242,8 @@ fn a_drawing_with_controls() {
     assert_eq!(v.iter().map(|c| c.kind).collect::<Vec<_>>(), [Kind::Check, Kind::Group, Kind::Radio, Kind::Radio, Kind::Radio]);
     let c = &v[0];
     assert_eq!((c.text.as_str(), c.state, c.link.as_str(), c.printed, c.anchor), ("Una casilla\nmás", State::On, "$B$2", false, [1, 15, 2, 10, 3, 15, 6, 4]));
+    // A line of megabytes would be measured at each paint.
+    q.set("d.vml", format!("<xml xmlns:v=\"v\" xmlns:x=\"x\">{}</xml>", shape(1, "Button", "1, 15, 2, 10, 3, 15, 6, 4", "", &"o".repeat(3_000_000))).into_bytes());
+    assert_eq!(read(&mut q, "d.vml", &Default::default(), None).unwrap()[0].text.len(), MAX_TEXT);
     assert_eq!(v[2..].iter().map(|c| (c.group, c.order, c.link.as_str())).collect::<Vec<_>>(), [(2, 1, "C9"), (0, 1, ""), (2, 2, "C9")]);
 }
