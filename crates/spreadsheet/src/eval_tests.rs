@@ -291,3 +291,83 @@ fn a_lambda_with_a_name_that_calls_itself() {
     assert_eq!(v(&l, 0), "300");
     assert!(e.write(&mut l, 0, vec![(4, 1, "=Nada(1)".into())]).is_err());
 }
+/// The same with the indexes of a recalculation as without them, over values made to confuse
+/// them: numbers that differ in the last bits, texts that look like numbers, errors, gaps.
+#[test]
+fn indexes_change_nothing() {
+    let mut seed = 7u64;
+    let mut next = |n: u64| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) % n
+    };
+    for errors in [0, 1] {
+        let v: Vec<Value> = (0..400)
+            .map(|i| match next(14 + errors) {
+                0 => Empty,
+                1 => Txt("Pan".into()),
+                2 => Txt("pan ".into()),
+                3 => Txt("5".into()),
+                4 => Log(true),
+                5 => Num(0.1 + 0.2),
+                6 => Num(0.3),
+                7 => Num(9.99999999999999 * (1. + next(9) as f64 * f64::EPSILON)),
+                8 => Num(-0.),
+                9 => Num(1e300),
+                14 if i > 200 => Error(DIV0),
+                _ => Num(next(9) as f64 - 3.5 + next(2) as f64 / 2.),
+            })
+            .collect();
+        let h = sheet(&v);
+        let l = Workbook { sheets: vec![Arc::new(h)], ..Default::default() };
+        let h = &l.sheets[0];
+        let cache = Cache::default();
+        let mut all = vec![];
+        for q in ["5", "0.3", "10", "9.99999999999999", "0", "-3.5", "1E+300", "2", "77"] {
+            for o in ["", "=", "<", ">", "<=", ">=", "<>"] {
+                // One equality alone goes by 15 digits, which is not the same in the last bits.
+                if !(q.len() > 4 || q == "10") || !matches!(o, "" | "=") {
+                    all.push(format!("COUNTIF(A1:A400,\"{o}{q}\")"));
+                    all.push(format!("SUMIF(A1:A400,\"{o}{q}\")"));
+                }
+                all.push(format!("COUNTIFS(A1:A400,\"{o}{q}\",A1:A400,\">0\")"));
+                all.push(format!("SUMIFS(A1:A400,A1:A400,\"<9\",A1:A400,\"{o}{q}\")"));
+            }
+        }
+        for q in ["pan", "PAN ", "p*", "true", "", "="] {
+            all.extend(["COUNTIFS(A1:A400,\"{}\",A1:A400,\"{}\")", "MAXIFS(A1:A400,A1:A400,\"{}\",A1:A400,\"<>7\")", "AVERAGEIF(A1:A400,\"{}\")"].map(|t| t.replace("{}", q)));
+        }
+        for n in [1, 40, 41, 90, 60, 300, 400] {
+            all.extend([format!("SUM(A$1:A{n})"), format!("AVERAGE(A$1:A{n})"), format!("SUM(A{n}:A400)")]);
+        }
+        for turn in 0..3 {
+            for f in &all {
+                let e = compile(f).unwrap();
+                let get = |cache| {
+                    let mut c = Ctx::new(&l, h, (9, 9), (9, 9));
+                    c.cache = cache;
+                    c.compute(&e)
+                };
+                let (a, b) = (get(None), get(Some(&cache)));
+                let same = match (&a, &b) {
+                    (Some(Num(x)), Some(Num(y))) => x.to_bits() == y.to_bits(),
+                    _ => a == b,
+                };
+                assert!(same, "{f}, turn {turn}: {a:?} and {b:?}");
+            }
+        }
+    }
+}
+/// What was indexed is forgotten when a cell of its range changes.
+#[test]
+fn indexes_follow_the_cells() {
+    // Each B adds to the column that the next one reads.
+    let (mut l, all) = with_formulas(300, |i| if i == 0 { "A1".into() } else { format!("SUM(B$1:B{i})-COUNTIF(B$1:B$1,\">0\")*COUNTIFS(B$1:B{i},\">=0\",A$1:A{i},1)") });
+    complete(&mut l, &all);
+    let mut b: Vec<f64> = vec![1.];
+    for _ in 1..300 {
+        b.push(sum(&b) - b.iter().filter(|x| **x >= 0.).count() as f64);
+    }
+    for (i, x) in b.iter().enumerate() {
+        assert_eq!(cell_value(&l, &l.sheets[0], i as u32, 1), Num(*x), "row {i}");
+    }
+}
