@@ -263,8 +263,9 @@ impl App {
                     Ok((View::Word(Box::new(v)), None))
                 }
                 Some(Kind::Calc) if ext == "csv" => {
-                    let l = ::spreadsheet::csv::read(::spreadsheet::csv::decode(b.clone()), title.clone());
-                    let e = ::spreadsheet::edit::Editor::new(b, true).map_err(|e| e.to_string())?;
+                    let mut l = ::spreadsheet::csv::read(::spreadsheet::csv::decode(b.clone()), title.clone());
+                    let mut e = ::spreadsheet::edit::Editor::new(b, true).map_err(|e| e.to_string())?;
+                    e.to_excel(&mut l)?;
                     Ok((View::Sheet(Box::new(SheetView::fresh(l))), Some(e)))
                 }
                 Some(Kind::Calc) => {

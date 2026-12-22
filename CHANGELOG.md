@@ -23,7 +23,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: insert sheets from another file, duplicated sheets keep their charts, images and notes, show or hide grid lines, headers and zeros,
   value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
 
+### RustyCalc
+- CSV files are edited as any other workbook: numbers, amounts, percentages, dates and times are values that sort, add up and take
+  formulas, formats, filters, pivot tables and charts; saving the CSV rewrites only what changed and says what a CSV does not keep.
+- Enter goes back to the column where the row was begun with Tab, and goes round the chosen range; columns widen when a format makes a number not fit.
+
 ### RustyWriter
+- Esc, the Close button or a click on the page leave the header and go back to the text; a page break starts a new paragraph,
+  so a heading after it does not change what comes before.
 - Find and replace changes formats and styles too; whole cells of a table are selected, formatted, copied, pasted and
   merged as a block; several rows or columns at once and columns fitted to their text.
 - Move and sort paragraphs, go to a page, word count dialog, language of the selected text, lists and lines while

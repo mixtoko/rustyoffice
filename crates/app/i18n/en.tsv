@@ -1023,7 +1023,6 @@ el documento se ha cerrado	the document has been closed
 falta el nombre	the name is missing
 no hay carpeta de plantillas	there is no templates folder
 no se puede leer entero	it cannot be read completely
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	a CSV file cannot be a template: save it as an Excel workbook first
 ya hay demasiadas con ese nombre	there are already too many with that name
 Plantillas	Templates
 Carta formal	Formal Letter
@@ -2719,7 +2718,6 @@ Cerrar todo	Close all
 Enviar por correo…	Send by email…
 Guardar todo	Save all
 Guardar una copia…	Save a copy…
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	The copy of a CSV is another CSV: to turn it into a workbook, use Save as
 Recargar	Reload
 Se pierden los cambios que no has guardado.	The changes you have not saved are lost.
 Todo guardado	Everything saved

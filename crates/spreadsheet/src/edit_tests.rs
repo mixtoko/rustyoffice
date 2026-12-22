@@ -235,6 +235,41 @@ fn csv() {
     assert_eq!(all(&saved(&mut e, &l)), all(&l));
 }
 
+/// A CSV is a normal workbook while it is edited, and saving it only touches what changed.
+#[test]
+fn csv_as_workbook() {
+    let b = b"fecha;concepto;importe;parte;tel\n05/01/2026;Luz;1.234,50;12,5%;0034\n3/2/2026;Agua;20,00 \xe2\x82\xac;5%;912\n2026-03-01T08:05;=SUM(A1);-7;1e5;1.2.3\n";
+    let mut l = crate::csv::read(crate::csv::decode(b.to_vec()), "a".into());
+    let shown: String = (1..4).flat_map(|f| (0..5).map(move |c| (f, c))).map(|(f, c)| l.visible(&l.sheets[0], f, c) + "|").collect();
+    assert_eq!(shown, "05/01/2026|Luz|1.234,50|12,5%|0034|3/2/2026|Agua|20,00 \u{20ac}|5%|912|2026-03-01T08:05|=SUM(A1)|-7|1e5|1.2.3|");
+    let mut e = Editor::new(b.to_vec(), true).unwrap();
+    e.to_excel(&mut l).unwrap();
+    assert!(!e.is_modified() && e.csv_losses(&l).is_empty());
+    assert_eq!(e.csv_bytes(&l).unwrap(), b);
+    assert_eq!((cell_value(&l, &l.sheets[0], 1, 0), cell_value(&l, &l.sheets[0], 1, 3), ve(&l, 0, "B4")), (Value::Num(46027.), Value::Num(0.125), "=SUM(A1)".into()));
+    // Values, formulas and formats, as in any workbook; the XLSX has them all.
+    e.write(&mut l, 0, vec![(4, 0, "4/3/2026".into()), (4, 2, "=SUMA(C2:C4)".into())]).unwrap();
+    assert_eq!(e.csv_losses(&l).len(), 1);
+    e.style(&mut l, 0, r("A1"), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+    assert_eq!((ve(&l, 0, "C5"), e.csv_losses(&l).len()), ("1247,5".into(), 2));
+    assert_eq!(all(&saved(&mut e, &l)), all(&l));
+    let text = String::from_utf8(e.csv_bytes(&l).unwrap()).unwrap();
+    assert!(text.starts_with(std::str::from_utf8(b).unwrap()), "{text}");
+    assert!(text.ends_with("\n04/03/2026;;1247,5\n"), "{text}");
+    while e.undo(&mut l, false).is_some() {}
+    assert_eq!(e.csv_bytes(&l).unwrap(), b);
+    // With points in the file, what is new is written with points; deleted columns go away.
+    let mut l = crate::csv::read("a,b,c\n1.5,2.25,x\n".into(), "a".into());
+    let mut e = Editor::new(b"a,b,c\n1.5,2.25,x\n".to_vec(), true).unwrap();
+    e.to_excel(&mut l).unwrap();
+    e.write(&mut l, 0, vec![(1, 0, "3,75".into())]).unwrap();
+    assert_eq!(e.csv_bytes(&l).unwrap(), b"a,b,c\n3.75,2.25,x\n");
+    e.style(&mut l, 0, r("A2"), &|_, _| vec![Restyle::Format("0.0".into())]).unwrap();
+    assert_eq!((ve(&l, 0, "A2"), e.csv_bytes(&l).unwrap()), ("3,8".into(), b"a,b,c\n3.75,2.25,x\n".to_vec()));
+    e.write(&mut l, 0, vec![(0, 2, String::new()), (1, 2, String::new())]).unwrap();
+    assert_eq!(e.csv_bytes(&l).unwrap(), b"a,b\n3.75,2.25\n");
+}
+
 /// Many random changes: what is saved is always what is visible, and undo goes back to the start.
 #[test]
 fn random_edits() {

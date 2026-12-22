@@ -1,0 +1,255 @@
+//! What the fields of a CSV are: numbers, amounts, dates and times become values with the format
+//! that shows them as they were written, and the rest stays as text. Going back, a field whose
+//! value has not changed is written with its original letters.
+use crate::{Cell, Kind, Sheet, Workbook};
+use ooxml::regional::current;
+
+/// How a value was written.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Look {
+    /// Decimals, whether thousands are grouped and what comes with the figure.
+    Number { decimals: u8, grouped: bool, with: With },
+    Date(Date),
+    /// Two digits for the hour, and seconds.
+    Time(bool, bool),
+}
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum With {
+    Nothing,
+    Percent(bool),
+    /// Symbol, before the figure, with a space between.
+    Symbol(char, bool, bool),
+}
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct Date {
+    order: Order,
+    sep: u8,
+    /// Two digits for the day and the month, and for the year.
+    pads: [bool; 3],
+    /// A time after it, with what separates them, two digits for the hour and seconds.
+    time: Option<(u8, bool, bool)>,
+}
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Order {
+    Dmy,
+    Mdy,
+    Ymd,
+}
+
+impl Look {
+    /// Format code; `None` is General.
+    pub fn code(self) -> Option<String> {
+        Some(match self {
+            Look::Number { decimals: 0, grouped: false, with: With::Nothing } => return None,
+            Look::Number { decimals, grouped, with } => {
+                let mut s = String::from(if grouped { "#,##0" } else { "0" });
+                if decimals > 0 {
+                    s.push('.');
+                    s.extend(std::iter::repeat_n('0', decimals as usize));
+                }
+                match with {
+                    With::Nothing => s,
+                    With::Percent(space) => s + if space { "\\ %" } else { "%" },
+                    With::Symbol(c, true, space) => format!("\"{c}\"{}{s}", if space { "\\ " } else { "" }),
+                    With::Symbol(c, false, space) => format!("{s}{}\"{c}\"", if space { "\\ " } else { "" }),
+                }
+            }
+            Look::Time(two, seconds) => clock(two, seconds).into(),
+            Look::Date(d) => {
+                let (day, month, year) = (if d.pads[0] { "dd" } else { "d" }, if d.pads[1] { "mm" } else { "m" }, if d.pads[2] { "yy" } else { "yyyy" });
+                let v = match d.order {
+                    Order::Dmy => [day, month, year],
+                    Order::Mdy => [month, day, year],
+                    Order::Ymd => [year, month, day],
+                };
+                let sep = match d.sep {
+                    b'/' => "/",
+                    b'-' => "-",
+                    _ => "\\.",
+                };
+                let s = v.join(sep);
+                match d.time {
+                    None => s,
+                    Some((b'T', two, seconds)) => format!("{s}\"T\"{}", clock(two, seconds)),
+                    Some((_, two, seconds)) => format!("{s}\\ {}", clock(two, seconds)),
+                }
+            }
+        })
+    }
+}
+fn clock(two: bool, seconds: bool) -> &'static str {
+    match (two, seconds) {
+        (false, false) => "h:mm",
+        (true, false) => "hh:mm",
+        (false, true) => "h:mm:ss",
+        (true, true) => "hh:mm:ss",
+    }
+}
+
+fn digits(t: &str) -> bool {
+    !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())
+}
+fn small(t: &str) -> Option<u32> {
+    if t.len() <= 2 && digits(t) { t.parse().ok() } else { None }
+}
+
+/// The value of a field and how it was written, if it is not just text. `mark` is the decimal
+/// separator of the file. Codes with leading zeros and long card or account numbers are text.
+pub(crate) fn value(t: &str, mark: u8) -> Option<(f64, Look)> {
+    let t = t.trim();
+    if t.is_empty() || t.len() > 40 || !t.bytes().any(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let (neg, r) = match t.strip_prefix('-') {
+        Some(r) => (true, r),
+        None => (false, t),
+    };
+    let mut with = With::Nothing;
+    let mut n = r;
+    if let Some(x) = r.strip_suffix('%') {
+        with = With::Percent(x.ends_with(' '));
+        n = x.trim_end();
+    } else if let Some(c) = r.chars().next().filter(|c| matches!(c, '€' | '$' | '£')) {
+        let x = &r[c.len_utf8()..];
+        with = With::Symbol(c, true, x.starts_with(' '));
+        n = x.trim_start();
+    } else if let Some(c) = r.chars().next_back().filter(|c| matches!(c, '€' | '$' | '£')) {
+        let x = &r[..r.len() - c.len_utf8()];
+        with = With::Symbol(c, false, x.ends_with([' ', '\u{a0}']));
+        n = x.trim_end();
+    }
+    if let Some((v, decimals, grouped)) = figure(n, mark) {
+        let v = if matches!(with, With::Percent(_)) { v / 100. } else { v };
+        // What the general format shows the same has no format, so that it hides no decimals typed later.
+        let general = with == With::Nothing && !grouped && !n.ends_with('0') && n.len() <= 10;
+        return Some((if neg { -v } else { v }, Look::Number { decimals: if general { 0 } else { decimals }, grouped, with }));
+    }
+    if neg || with != With::Nothing {
+        return None;
+    }
+    if let Some((v, two, seconds)) = time(t) {
+        return Some((v, Look::Time(two, seconds)));
+    }
+    let (d, h) = match t.find([' ', 'T']) {
+        Some(i) => (&t[..i], Some((t.as_bytes()[i], time(&t[i + 1..])?))),
+        None => (t, None),
+    };
+    let (v, mut look) = date(d)?;
+    look.time = h.map(|(c, x)| (c, x.1, x.2));
+    Some((v + h.map_or(0., |x| x.1.0), Look::Date(look)))
+}
+/// Digits with their decimals, and thousands if they are grouped as they should.
+fn figure(t: &str, mark: u8) -> Option<(f64, u8, bool)> {
+    let (int, dec) = match t.split_once(mark as char) {
+        Some((a, b)) if digits(b) => (a, b),
+        Some(_) => return None,
+        None => (t, ""),
+    };
+    let group = if mark == b',' { '.' } else { ',' };
+    let grouped = int.contains(group);
+    let joined;
+    let int = if grouped {
+        let mut p = int.split(group);
+        if !p.next().is_some_and(|x| digits(x) && x.len() <= 3 && !x.starts_with('0')) || !p.all(|x| x.len() == 3 && digits(x)) {
+            return None;
+        }
+        joined = int.replace(group, "");
+        joined.as_str()
+    } else {
+        int
+    };
+    // Fifteen digits are all a number holds.
+    if !digits(int) || int.len() > 1 && int.starts_with('0') || int.len() + dec.len() > 15 {
+        return None;
+    }
+    let v = if dec.is_empty() { int.parse().ok()? } else { format!("{int}.{dec}").parse().ok()? };
+    Some((v, dec.len() as u8, grouped))
+}
+fn time(t: &str) -> Option<(f64, bool, bool)> {
+    let mut p = t.split(':');
+    let (h, m, s) = (p.next()?, p.next()?, p.next());
+    if p.next().is_some() || m.len() != 2 || s.is_some_and(|s| s.len() != 2) {
+        return None;
+    }
+    let (hours, minutes, seconds) = (small(h)?, small(m)?, s.map_or(Some(0), small)?);
+    if hours > 23 || minutes > 59 || seconds > 59 {
+        return None;
+    }
+    Some(((hours * 3600 + minutes * 60 + seconds) as f64 / 86400., h.len() == 2, s.is_some()))
+}
+fn date(t: &str) -> Option<(f64, Date)> {
+    let sep = t.bytes().find(|b| !b.is_ascii_digit())?;
+    if !matches!(sep, b'/' | b'-' | b'.') {
+        return None;
+    }
+    let mut p = t.split(sep as char);
+    let v = [p.next()?, p.next()?, p.next()?];
+    if p.next().is_some() {
+        return None;
+    }
+    // A year in front is always year, month and day; otherwise it is as the locale writes it.
+    let (order, [d, m, y]) = match v {
+        [a, b, c] if a.len() == 4 => (Order::Ymd, [c, b, a]),
+        [a, b, c] if current().day_first => (Order::Dmy, [a, b, c]),
+        [a, b, c] => (Order::Mdy, [b, a, c]),
+    };
+    let year = match y.len() {
+        4 if digits(y) => y.parse().ok()?,
+        2 => small(y).map(|n| if n < 30 { 2000 + n as i64 } else { 1900 + n as i64 })?,
+        _ => return None,
+    };
+    let v = ooxml::format::series(year, small(m)?, small(d)?, false)?;
+    Some((v, Date { order, sep, pads: [d.len() == 2, m.len() == 2, y.len() == 2], time: None }))
+}
+
+/// The decimal separator of a file, from its first fields; without a clue, the one that goes
+/// with its field separator.
+pub(crate) fn decimal_mark(s: &str, sep: u8) -> u8 {
+    let (mut comma, mut point) = (0, 0);
+    let mut end = s.len().min(64 * 1024);
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    for t in s[..end].split([sep as char, '\n', '"']) {
+        let t = t.trim().trim_start_matches('-').trim_end_matches(['%', '€', '$', '£']).trim_end();
+        let Some(i) = t.rfind([',', '.']).filter(|i| *i > 0 && t.len() < 30) else { continue };
+        let (a, b) = (&t[..i], &t[i + 1..]);
+        // Three digits may be thousands.
+        if digits(b) && b.len() != 3 && a.bytes().all(|x| x.is_ascii_digit() || matches!(x, b'.' | b',')) && !a.contains(t.as_bytes()[i] as char) {
+            if t.as_bytes()[i] == b',' { comma += 1 } else { point += 1 }
+        }
+    }
+    match (comma, point) {
+        (0, 0) if sep == b',' => b'.',
+        (0, 0) => current().decimal as u8,
+        (c, p) if c == p => current().decimal as u8,
+        (c, p) => if c > p { b',' } else { b'.' },
+    }
+}
+
+/// Whether a cell still is what this field said.
+pub(crate) fn same(l: &Workbook, h: &Sheet, f: u32, x: Option<&Cell>, t: &str, mark: u8) -> bool {
+    match x {
+        None => t.is_empty(),
+        Some(x) => match x.kind {
+            Kind::Blank => t.is_empty(),
+            Kind::Num => value(t, mark).is_some_and(|v| v.0 == f64::from_bits(x.datum)),
+            _ => l.visible(h, f, x.col as u32) == t,
+        },
+    }
+}
+/// What a cell shows, with the decimal separator of the file. A figure that its format rounds goes whole.
+pub(crate) fn shown(l: &Workbook, h: &Sheet, f: u32, c: u32, mark: u8) -> String {
+    let t = l.visible(h, f, c);
+    let local = current().decimal;
+    let Some(x) = h.cell(f, c).filter(|x| x.kind == Kind::Num && !l.styles.format(x.style).is_date()) else { return t };
+    let n = f64::from_bits(x.datum);
+    if value(&t, local as u8).is_none_or(|v| (v.0 - n).abs() > n.abs() * 1e-12) {
+        return n.to_string().replace('.', (mark as char).encode_utf8(&mut [0; 4]));
+    }
+    if local as u32 == mark as u32 {
+        return t;
+    }
+    let (from, to) = if mark == b'.' { (',', '.') } else { ('.', ',') };
+    t.chars().map(|c| if c == from { to } else if c == to { from } else { c }).collect()
+}

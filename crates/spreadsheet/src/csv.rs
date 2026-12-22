@@ -1,5 +1,6 @@
-//! CSV: the text is shown as it is, with numbers on the right.
-use crate::styles::{HAlign, Style, Styles};
+//! CSV: numbers, amounts and dates are values shown as they were written, and the rest is text.
+use crate::csv_values::{decimal_mark, same, shown, value, Look};
+use crate::styles::{Style, Styles};
 use crate::{Cell, Axis, Error, Row, Sheet, Workbook, Kind, MAX_COLS, MAX_ROWS};
 use std::path::Path;
 use std::sync::Arc;
@@ -93,15 +94,6 @@ fn separator_and_doubt(s: &str) -> (u8, bool) {
     (sep, min == 0 && !same)
 }
 
-pub(crate) fn is_number(t: &str) -> bool {
-    let t = t.trim().trim_end_matches(['%', '€', '$']).trim_end();
-    let t = t.strip_prefix(['-', '+']).unwrap_or(t);
-    !t.is_empty()
-        && t.len() < 30
-        && t.as_bytes()[0].is_ascii_digit()
-        && t.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'.' | b','))
-}
-
 pub fn read(s: String, name: String) -> Workbook {
     read_with(s, name, false)
 }
@@ -114,6 +106,9 @@ pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
     let (mut f, mut c) = (0u32, 0u32);
     let mut long: Vec<usize> = vec![];
     let mut cut = false;
+    let mark = decimal_mark(&s[i..], sep);
+    // The looks found: the position of each one is that of its style, less one.
+    let mut looks: Vec<Look> = vec![];
     h.rows.push(Row { num: 0, begin: 0, style: None });
     while i < b.len() {
         if f >= MAX_ROWS {
@@ -144,7 +139,7 @@ pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
             cut = true;
         } else if n > 0 {
             let t = &h.texts[begin..];
-            let num = is_number(t);
+            let number = value(t, mark);
             if long.len() <= c as usize {
                 long.resize(c as usize + 1, 0);
             }
@@ -152,13 +147,21 @@ pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
                 let l = t.lines().map(|l| l.chars().take(60).count()).max().unwrap_or(0);
                 long[c as usize] = long[c as usize].max(l);
             }
-            h.cells.push(Cell {
-                datum: (begin as u64) << 24 | n as u64,
-                col: c as u16,
-                style: num as u16,
-                kind: Kind::Inline,
-                formula: false,
-            });
+            let (kind, datum, style) = match number {
+                Some((v, look)) => {
+                    let plain = look.code().is_none();
+                    let i = looks.iter().rposition(|x| *x == look).unwrap_or_else(|| {
+                        if !plain {
+                            looks.push(look);
+                        }
+                        looks.len().max(1) - 1
+                    });
+                    h.texts.truncate(begin);
+                    (Kind::Num, v.to_bits(), if plain { 0 } else { i as u16 + 1 })
+                }
+                None => (Kind::Inline, (begin as u64) << 24 | n as u64, 0),
+            };
+            h.cells.push(Cell { datum, col: c as u16, style, kind, formula: false });
             h.used = (f + 1, h.used.1.max(c + 1));
         }
         match b.get(i) {
@@ -184,8 +187,12 @@ pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
         h.warnings.push("el CSV supera el tamaño de una hoja y se muestra cortado".into());
     }
     let mut e = Styles::basic(Default::default());
-    e.add(Style::default());
-    e.add(Style { h: HAlign::Right, ..Default::default() });
+    let format = e.add_format("General");
+    e.add(Style { format, ..Default::default() });
+    for x in looks {
+        let format = e.add_format(&x.code().unwrap_or_default());
+        e.add(Style { format, ..Default::default() });
+    }
     Workbook { sheets: vec![Arc::new(h)], styles: Arc::new(e), csv: true, ..Default::default() }
 }
 
@@ -237,7 +244,28 @@ pub struct Origin {
     s: String,
     code: Code,
     sep: u8,
+    mark: u8,
     brk: &'static str,
+}
+/// What a field says, without its quotes.
+fn unquoted(t: &str) -> std::borrow::Cow<'_, str> {
+    let b = t.as_bytes();
+    if b.first() != Some(&b'"') {
+        return t.into();
+    }
+    let (mut o, mut i) = (String::with_capacity(t.len()), 1);
+    loop {
+        let k = b[i..].iter().position(|x| *x == b'"').map_or(b.len(), |k| i + k);
+        o.push_str(&t[i..k]);
+        i = (k + 1).min(b.len());
+        if b.get(i) != Some(&b'"') {
+            break;
+        }
+        o.push('"');
+        i += 1;
+    }
+    o.push_str(&t[i..]);
+    o.into()
 }
 impl Origin {
     pub fn new(b: Vec<u8>, tabs: bool) -> Origin {
@@ -250,56 +278,79 @@ impl Origin {
         };
         let s = decode(b);
         let brk = if s.contains("\r\n") { "\r\n" } else { "\n" };
-        Origin { sep: separator(&s, tabs), s, code, brk }
+        let sep = separator(&s, tabs);
+        let begin = if s.starts_with("sep=") { s.find('\n').map_or(s.len(), |x| x + 1) } else { 0 };
+        Origin { mark: decimal_mark(&s[begin..], sep), sep, s, code, brk }
     }
-    pub fn write(&self, l: &Workbook, k: &crate::dump::Changes) -> Vec<u8> {
-        let (s, b, h) = (&self.s, self.s.as_bytes(), &l.sheets[0]);
-        let mut o = String::with_capacity(s.len() + 1024);
-        let mut i = if s.starts_with("sep=") { s.find('\n').map_or(b.len(), |x| x + 1) } else { 0 };
-        o.push_str(&s[..i]);
-        let rows: std::collections::BTreeSet<u32> = k.cells.keys().map(|x| x.0).collect();
-        let mut rows = rows.into_iter().peekable();
-        let sep = self.sep as char;
-        let field = |c: u32, f: u32| {
-            let t = h.cell(f, c).map_or("", |x| l.raw(h, x));
-            if t.contains([sep, '"', '\n', '\r']) || t.starts_with(' ') || t.ends_with(' ') { format!("\"{}\"", t.replace('"', "\"\"")) } else { t.to_string() }
-        };
-        let row = |f: u32, old: &[&str]| {
-            let last = h.row(f).iter().filter(|c| c.kind != Kind::Blank).map(|c| c.col as usize + 1).max().unwrap_or(0);
-            let v: Vec<String> = (0..old.len().max(last))
-                .map(|c| match old.get(c) {
-                    Some(t) if !k.cells.contains_key(&(f, c as u32)) => t.to_string(),
-                    _ => field(c as u32, f),
-                })
-                .collect();
-            v.join(&sep.to_string())
-        };
-        let mut f = 0;
-        while i < b.len() {
-            let begin = i;
-            let mut v = vec![];
-            loop {
-                let z = field_end(b, i, self.sep);
-                v.push(s[i..z].trim_end_matches('\r'));
-                i = z;
-                if b.get(i) != Some(&self.sep) {
-                    break;
-                }
-                i += 1;
-            }
-            if rows.next_if_eq(&f).is_some() {
-                o.push_str(&row(f, &v));
-                o.push_str(if s[..i].ends_with('\r') { "\r" } else { "" });
-                o.push_str(if i < b.len() { "\n" } else { "" });
-            } else {
-                o.push_str(&s[begin..(i + 1).min(b.len())]);
+    /// The fields of the line that starts at `i`, and where it ends.
+    fn line(&self, mut i: usize) -> (Vec<&str>, usize) {
+        let b = self.s.as_bytes();
+        let mut v = vec![];
+        loop {
+            let z = field_end(b, i, self.sep);
+            v.push(self.s[i..z].trim_end_matches('\r'));
+            i = z;
+            if b.get(i) != Some(&self.sep) {
+                return (v, i);
             }
             i += 1;
+        }
+    }
+    /// The file with sheet `n` as it is now: what has not changed keeps its own letters.
+    pub fn write(&self, l: &Workbook, n: usize) -> Vec<u8> {
+        let (s, b, h) = (&self.s, self.s.as_bytes(), &l.sheets[n]);
+        let mut o = String::with_capacity(s.len() + 1024);
+        let begin = if s.starts_with("sep=") { s.find('\n').map_or(b.len(), |x| x + 1) } else { 0 };
+        o.push_str(&s[..begin]);
+        let sep = self.sep as char;
+        let row = |f: u32, old: &[&str], cut: usize, o: &mut String| {
+            let last = h.row(f).iter().filter(|c| c.kind != Kind::Blank).map(|c| c.col as usize + 1).max().unwrap_or(0);
+            for c in 0..old.len().saturating_sub(cut).max(last) {
+                if c > 0 {
+                    o.push(sep);
+                }
+                if let Some(t) = old.get(c).filter(|t| same(l, h, f, h.cell(f, c as u32), &unquoted(t), self.mark)) {
+                    o.push_str(t);
+                    continue;
+                }
+                let t = if h.cell(f, c as u32).is_some() { shown(l, h, f, c as u32, self.mark) } else { String::new() };
+                if t.contains([sep, '"', '\n', '\r']) || t.starts_with(' ') || t.ends_with(' ') {
+                    *o += &format!("\"{}\"", t.replace('"', "\"\""));
+                } else {
+                    o.push_str(&t);
+                }
+            }
+        };
+        // Columns deleted since then leave no empty fields behind.
+        let (mut i, mut wide) = (begin, 0);
+        while i < b.len() {
+            let (v, end) = self.line(i);
+            wide = wide.max(v.iter().rposition(|t| !t.is_empty()).map_or(0, |c| c + 1));
+            i = end + 1;
+        }
+        let (mut rows, mut cols) = (0, 0);
+        for f in 0..h.used.0 {
+            if let Some(c) = h.row(f).iter().rfind(|c| c.kind != Kind::Blank) {
+                (rows, cols) = (f + 1, cols.max(c.col as usize + 1));
+            }
+        }
+        let cut = wide.saturating_sub(cols);
+        let (mut i, mut f) = (begin, 0);
+        while i < b.len() {
+            let (v, end) = self.line(i);
+            // Rows deleted from the end, neither.
+            if f < rows || v.iter().all(|t| t.is_empty()) {
+                row(f, &v, cut, &mut o);
+                o.push_str(if s[..end].ends_with('\r') { "\r" } else { "" });
+                o.push_str(if end < b.len() { "\n" } else { "" });
+            }
+            i = end + 1;
             f += 1;
         }
         // New rows, below what was there.
-        for n in rows {
-            let t = row(n, &[]);
+        for n in f..rows {
+            let mut t = String::new();
+            row(n, &[], 0, &mut t);
             if t.is_empty() {
                 continue;
             }
@@ -677,7 +728,7 @@ mod tests {
         assert_eq!(l.sheets[0].used, (2, 2));
         assert_eq!(v(&read("a,b\n1,2".into(), "".into()), 1, 1), "2");
         assert_eq!(v(&read("a\tb".into(), "".into()), 0, 1), "b");
-        assert_eq!(l.sheets[0].cell(1, 0).unwrap().style, 1);
+        assert_eq!(l.sheets[0].cell(1, 0).unwrap().kind, Kind::Num);
     }
     #[test]
     fn tabs_win_when_the_name_says_so() {
@@ -719,7 +770,7 @@ mod tests {
     fn export_options() {
         let l = read("a;1,5\n\"x\ty\";€\n".into(), "n".into());
         let o = Output { sep: b'\t', code: Encoding::Iso885915, always_quote: true };
-        assert_eq!(export_with(&l, 0, &o), b"\"a\"\t\"1,5\"\r\n\"x\ty\"\t\"\xa4\"\r\n".to_vec());
+        assert_eq!(export_with(&l, 0, &o), b"\"a\"\t1,5\r\n\"x\ty\"\t\"\xa4\"\r\n".to_vec());
     }
     /// CSV=/path/file.csv cargo test --release -p spreadsheet time_import -- --ignored --nocapture
     #[test]

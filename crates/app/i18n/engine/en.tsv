@@ -929,3 +929,6 @@ no hay nada que dividir: elige una línea o una forma con varios lados	nothing t
 elige dos líneas abiertas o más	choose two or more open lines
 elige otro objeto	choose another object
 ese cambio ya no está	that change is no longer there
+las fórmulas se guardan como valores	formulas are saved as values
+los formatos y los gráficos no se guardan	formats and charts are not saved
+un CSV solo guarda una hoja	a CSV keeps only one sheet
