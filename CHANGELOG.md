@@ -4,9 +4,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### RustyCalc
+- Function names, errors, and the labels of subtotals and pivot tables in Galician, Basque, Dutch and Polish, as LibreOffice shows them.
+- Slicer settings (Data > Slicer Settings, or a double click): title, columns, button height, order, values without data and 14 styles.
+- Filter buttons no longer cover the titles of their columns, undo also takes back the column that widened by itself, and
+  both axes of scatter and bubble charts write their numbers with the format of the cells.
+
 ### RustyDraw
 - Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
   with the real size of every page instead of the largest one for all.
+
+## [0.4.1-alpha] - 2026-12-22
+
+### Fixed
+- With autocorrection on, as it is by default, typing a word of a single capital letter and a space ("Plan B and", "A letter")
+  closed the program, in RustyWriter and in RustyCalc. The earlier versions do it too: please update.
 
 ## [0.4.0-alpha] - 2026-12-22
 
@@ -406,6 +418,7 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.4.1-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.1-alpha
 [0.4.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.4.0-alpha
 [0.3.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.3.0-alpha
 [0.2.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.2.0-alpha

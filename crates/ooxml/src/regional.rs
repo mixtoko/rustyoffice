@@ -39,6 +39,10 @@ pub enum Language {
     Pt,
     PtBr,
     Ca,
+    Gl,
+    Eu,
+    Nl,
+    Pl,
 }
 
 /// Everything that depends on the locale, decided once.
@@ -252,8 +256,6 @@ pub static CA_ES: Conventions = Conventions {
     ..ES_ES
 };
 
-/// Galician and Basque have no table of function names yet: they take the Spanish ones, the
-/// best known there. Dates and months are their own.
 pub static GL_ES: Conventions = Conventions {
     regional: Regional::GlEs,
     code: "gl-ES",
@@ -261,9 +263,14 @@ pub static GL_ES: Conventions = Conventions {
     days: ["domingo", "luns", "martes", "mércores", "xoves", "venres", "sábado"],
     months_short: ["xan", "feb", "mar", "abr", "mai", "xuñ", "xul", "ago", "set", "out", "nov", "dec"],
     days_short: ["dom", "lun", "mar", "mér", "xov", "ven", "sáb"],
+    true_word: "VERDADEIRO",
+    fake: "FALSO",
+    errors: ["#NULL!", "#DIV/0!", "#VALOR!", "#REF!", "#NOME?", "#NUM!", "#N/D", "#DERRAMAR!", "#CALC!"],
+    language: Language::Gl,
     ..ES_ES
 };
-/// Year first when shown (`2026/12/22`); typed dates without the year are still day first.
+/// The names of functions are the English ones but for one, as in LibreOffice; the Spanish ones
+/// are understood too. Year first when shown (`2026/12/22`); typed dates without the year are still day first.
 pub static EU_ES: Conventions = Conventions {
     regional: Regional::EuEs,
     code: "eu-ES",
@@ -272,10 +279,13 @@ pub static EU_ES: Conventions = Conventions {
     months_short: ["urt.", "ots.", "mar.", "api.", "mai.", "eka.", "uzt.", "abu.", "ira.", "urr.", "aza.", "abe."],
     days_short: ["ig.", "al.", "ar.", "az.", "og.", "or.", "lr."],
     short_date: "yyyy/mm/dd",
+    true_word: "TRUE",
+    fake: "FALSE",
+    errors: ["#NULUA!", "#DIV/0!", "#BALIOA!", "#ERREF!", "#IZENA?", "#ZBKIA!", "#E/E", "#SPILL!", "#CALC!"],
+    language: Language::Eu,
     long_date: "yyyy\"(e)ko \"mmmm\"ren \"d\"(a)\"",
     ..ES_ES
 };
-/// Dutch and Polish have no table of function names yet: they take the English ones.
 pub static NL_NL: Conventions = Conventions {
     regional: Regional::NlNl,
     code: "nl-NL",
@@ -289,6 +299,11 @@ pub static NL_NL: Conventions = Conventions {
     days: ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"],
     months_short: ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"],
     days_short: ["zo", "ma", "di", "wo", "do", "vr", "za"],
+    true_word: "WAAR",
+    fake: "ONWAAR",
+    errors: ["#LEEG!", "#DELING.DOOR.0!", "#WAARDE!", "#VERW!", "#NAAM?", "#GETAL!", "#N/B", "#OVERLOPEN!", "#CALC!"],
+    english: false,
+    language: Language::Nl,
     currency: "€",
     short_date: "dd-mm-yyyy",
     long_date: "d mmmm yyyy",
@@ -304,6 +319,10 @@ pub static PL_PL: Conventions = Conventions {
     days: ["niedziela", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"],
     months_short: ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"],
     days_short: ["niedz.", "pon.", "wt.", "śr.", "czw.", "pt.", "sob."],
+    true_word: "PRAWDA",
+    fake: "FAŁSZ",
+    errors: ["#ZERO!", "#DZIEL/0!", "#ARG!", "#ADR!", "#NAZWA?", "#LICZBA!", "#N/D", "#ROZLANIE!", "#CALC!"],
+    language: Language::Pl,
     currency: "zł",
     currency_first: false,
     short_date: "dd.mm.yyyy",

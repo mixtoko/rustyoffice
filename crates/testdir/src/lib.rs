@@ -89,6 +89,8 @@ pub fn shared_file(name: &str) -> PathBuf {
 /// Measures the processor time this thread uses, for tests that check that something is not
 /// slow: what other programs and tests take from the machine does not count. Only for work done
 /// in the calling thread. Where there is no such clock (Windows), the time that passes.
+/// `RUSTYOFFICE_TEST_SLOWNESS=10` says that this machine is ten times slower than usual, and the
+/// time is divided by it: the limits are there to catch what never ends, not to compare machines.
 #[derive(Clone, Copy, Debug)]
 pub struct CpuTimer(Duration);
 
@@ -97,8 +99,13 @@ impl CpuTimer {
         CpuTimer(thread_time())
     }
     pub fn elapsed(&self) -> Duration {
-        thread_time().saturating_sub(self.0)
+        thread_time().saturating_sub(self.0).div_f64(slowness())
     }
+}
+
+fn slowness() -> f64 {
+    static FACTOR: OnceLock<f64> = OnceLock::new();
+    *FACTOR.get_or_init(|| std::env::var("RUSTYOFFICE_TEST_SLOWNESS").ok().and_then(|v| v.parse().ok()).filter(|v| (1. ..=100.).contains(v)).unwrap_or(1.))
 }
 
 #[cfg(all(any(target_os = "linux", target_os = "macos"), target_pointer_width = "64"))]

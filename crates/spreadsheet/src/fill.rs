@@ -46,13 +46,9 @@ pub fn find(text: &str, only: Option<usize>) -> Option<(usize, usize)> {
 }
 /// The lists, those of the language in use first: "abril" goes on differently in each one.
 fn order() -> Vec<usize> {
-    use ooxml::regional::{Language::*, Regional};
+    use ooxml::regional::Language::*;
     let c = ooxml::regional::current();
     let own = match c.language {
-        _ if c.regional == Regional::GlEs => 19..21,
-        _ if c.regional == Regional::EuEs => 21..23,
-        _ if c.regional == Regional::NlNl => 23..25,
-        _ if c.regional == Regional::PlPl => 25..27,
         Es => 0..4,
         En => 4..8,
         Fr => 8..10,
@@ -60,6 +56,10 @@ fn order() -> Vec<usize> {
         It => 13..15,
         Pt | PtBr => 15..17,
         Ca => 17..19,
+        Gl => 19..21,
+        Eu => 21..23,
+        Nl => 23..25,
+        Pl => 25..27,
     };
     own.clone().chain((0..LISTS.len()).filter(move |i| !own.contains(i))).collect()
 }
