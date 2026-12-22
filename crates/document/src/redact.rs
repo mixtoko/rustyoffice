@@ -355,7 +355,7 @@ impl Walk {
             Drawing::Image { data, .. } => clean_image(data),
             Drawing::Rect { blocks, .. } => self.blocks(blocks, false, depth + 1),
             Drawing::Group(v) => v.iter_mut().for_each(|x| self.drawing(&mut x.1, depth + 1)),
-            Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) => self.drawing(d, depth + 1),
+            Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) => self.drawing(d, depth + 1),
             Drawing::Art(a) => {
                 if let Some(art::Fill::Picture(b)) = &mut a.fill {
                     clean_image(b);
@@ -364,7 +364,8 @@ impl Walk {
                     self.drawing(d, depth + 1);
                 }
             }
-            _ => {}
+            // One by one: a new kind of drawing has to be thought about here.
+            Drawing::Figure { inside: None, .. } | Drawing::Chart(_) | Drawing::Label(_) | Drawing::Stub(_) | Drawing::Line { .. } => {}
         }
     }
 }
@@ -524,6 +525,24 @@ mod tests {
             let mut d = d;
             w.drawing(&mut d, 0);
             assert_eq!(matches!(d, Drawing::Rect { .. }), gone);
+        }
+    }
+    #[test]
+    fn boxes_of_every_kind() {
+        let blocks = editor_with(&format!("<w:p><w:r>{M}<w:t>Zoraida</w:t></w:r><w:r><w:t xml:space=\"preserve\"> y zoraida</w:t></w:r></w:p>")).doc.sections[0].blocks.clone();
+        let text = |b: &[Block]| {
+            let mut s = String::new();
+            paragraphs(b, &mut |p| p.chunks.iter().for_each(|t| if let RunContent::Text(x) = &t.content { s.push_str(x) }));
+            s
+        };
+        assert_eq!(text(&blocks), "Zoraida y zoraida");
+        let bbox = || Box::new(Drawing::Rect { blocks: blocks.clone(), background: None, border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false });
+        let figure = Drawing::Figure { geometry: "rect".into(), background: None, border: None, inside: Some(bbox()) };
+        for d in [*bbox(), Drawing::Grows(bbox()), Drawing::Turned(bbox(), 1), Drawing::Washout(bbox()), figure, Drawing::Group(vec![([0.; 4], Drawing::Grows(bbox()))])] {
+            let mut d = d;
+            let mut w = Walk { secrets: Secrets::new(["zoraida"]), covered: 0, notes: HashSet::new() };
+            w.drawing(&mut d, 0);
+            assert!(w.covered == 2 && !format!("{d:?}").to_lowercase().contains("zoraida"), "{d:?}");
         }
     }
 }
