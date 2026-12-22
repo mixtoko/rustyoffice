@@ -64,6 +64,20 @@ fn page_borders_columns_and_watermark_round_trip() {
     assert!(!r.is_empty() && r.iter().all(|r| r.watermark && r.text == "BORRADOR" && (r.rotation - 45.).abs() < 0.1 && (r.opacity - 0.5).abs() < 0.01 && r.color == 0xC0C0C0 && &*r.font == "Carlito"), "{r:?}");
 }
 
+/// Word does not take more than 31 points from the text: beyond, it goes from the edge of the paper.
+#[test]
+fn wide_padding_of_a_page_border() {
+    let mut q = ooxml::Package::from_bytes(odt("", "", "<text:p>Hola</text:p>", "<style:master-page style:name=\"Standard\" style:page-layout-name=\"pm1\"/>")).unwrap();
+    let st = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+    let layout = "<style:page-layout style:name=\"pm1\"><style:page-layout-properties fo:page-width=\"595pt\" fo:page-height=\"842pt\" fo:margin=\"24pt\" fo:border=\"4.5pt double #7f6000\" style:border-line-width=\"1.5pt 1.5pt 1.5pt\" fo:padding=\"42pt\"/></style:page-layout>";
+    let (a, b) = (st.find("<style:page-layout style:name=\"pm1\"").unwrap(), st.rfind("</style:page-layout>").unwrap() + "</style:page-layout>".len());
+    q.set("styles.xml", format!("{}{layout}{}", &st[..a], &st[b..]).into_bytes());
+    let d = open(&to_docx(&q.write().unwrap()).unwrap().bytes);
+    let s = &d.sections[0];
+    assert!(!s.text_borders && s.margin.iter().all(|m| (m - 70.5).abs() < 0.1), "{:?}", s.margin);
+    assert!(s.borders.iter().flatten().all(|b| (b.space - 24.).abs() < 0.6), "{:?}", s.borders);
+}
+
 #[test]
 fn libreoffice_watermark() {
     // As LibreOffice writes it (Format > Watermark).

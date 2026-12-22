@@ -281,6 +281,16 @@ fn macro_buttons_show_their_text() {
     assert!(part(&from_docx(&b).unwrap().bytes, "content.xml").contains("[Click here]"));
 }
 
+#[test]
+fn columns_with_the_same_share_and_a_gap_are_even() {
+    let cols = |gap: &str| {
+        let c = |a: f32, b: f32| format!("<style:column style:rel-width=\"1*\" fo:start-indent=\"{a}cm\" fo:end-indent=\"{b}cm\"/>");
+        let x = format!("<style:columns fo:column-count=\"3\"{gap}>{}{}{}</style:columns>", c(0., 0.4), c(0.4, 0.4), c(0.4, 0.));
+        typography::odt_columns(&super::dom::read(x.as_bytes()).unwrap(), 400.).len()
+    };
+    assert_eq!((cols(" fo:column-gap=\"1.2cm\""), cols("")), (0, 3));
+}
+
 /// Three equal columns were written adding up to 65536, which closes LibreOffice.
 #[test]
 fn relative_column_widths_add_up_to_what_libreoffice_can_hold() {
@@ -395,7 +405,7 @@ fn a_section_keeps_the_line_between_its_columns() {
         let b = odt("", &auto, r#"<text:section text:style-name="S" text:name="s"><text:p>uno</text:p></text:section><text:p>dos</text:p>"#, "");
         part(&to_docx(&b).unwrap().bytes, "word/document.xml").matches("w:sep=").count()
     };
-    assert_eq!((section(r##"<style:column-sep style:width="0.02cm" style:color="#808080"/>"##), section(""), section(r#"<style:column-sep style:style="none"/>"#)), (1, 0, 0));
+    assert_eq!((section(r##"<style:column-sep style:width="0.02cm" style:color="#808080"/>"##), section(""), section(r#"<style:column-sep style:style="none"/>"#), section(r#"<style:column-sep style:style="none" style:width="0.0008in"/>"#)), (1, 0, 0, 1));
 }
 
 #[test]

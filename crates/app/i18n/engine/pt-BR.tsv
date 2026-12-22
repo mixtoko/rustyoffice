@@ -150,7 +150,7 @@ La alineación vertical de la página no se guarda en ODT.	O alinhamento vertica
 Hay contenido incrustado de otro formato que no se ve.	Há conteúdo incorporado de outro formato que não é exibido.
 Las formas de dibujo no se guardan en ODT.	As formas de desenho não são salvas em ODT.
 Algún gráfico no se pudo guardar en ODT.	Não foi possível salvar um gráfico em ODT.
-Los diagramas SmartArt no se guardan en ODT.	Os diagramas SmartArt não são salvos em ODT.
+Los diagramas SmartArt se guardan como grupos de formas.	Os diagramas SmartArt são salvos como grupos de formas.
 El documento está anidado demasiado hondo.	O documento está aninhado fundo demais.
 El documento es demasiado grande.	O documento é grande demais.
 Las macros no se ejecutan ni se conservan al guardar.	As macros não são executadas nem mantidas ao salvar.
@@ -195,7 +195,7 @@ son demasiados datos para copiar	há dados demais para copiar
 formas demasiado anidadas, no visibles	formas aninhadas demais, não exibidas
 hay demasiadas formas: no se ven todas	há formas demais: nem todas são exibidas
 trazos a mano, no visibles	traços à mão, não exibidos
-SmartArt: se ven sus textos, no su forma	SmartArt: seus textos são exibidos, não sua forma
+algún diagrama SmartArt no se puede convertir	algum diagrama SmartArt não pode ser convertido
 objeto incrustado, no visible	objeto incorporado, não exibido
 la forma {} se ve como un rectángulo	a forma {} é exibida como um retângulo
 lo que se escribe debe ser una sola palabra, sin espacios	o que se escreve precisa ser uma única palavra, sem espaços
@@ -400,7 +400,7 @@ Las fórmulas matriciales de varias celdas no pueden ir en una tabla	As fórmula
 Las fórmulas matriciales no pueden ocupar celdas combinadas	As fórmulas matriciais não podem ocupar células mescladas
 Un CSV no guarda fórmulas: guárdalo como Excel para usarlas	Um CSV não salva fórmulas: salve-o como Excel para usá-las
 # Calc: data tools
-Los grupos de formas de Excel no se guardan en ODS.	Os grupos de formas do Excel não são salvos em ODS.
+Los grupos de formas se guardan en ODS como formas sueltas.	Os grupos de formas são salvos em ODS como formas avulsas.
 Un CSV solo tiene una hoja: guárdalo como Excel u ODS	Um CSV só tem uma planilha: salve-o como Excel ou ODS
 El resultado no cabe en la hoja	O resultado não cabe na planilha
 La fórmula tiene que estar en la esquina de arriba a la izquierda	A fórmula precisa estar no canto superior esquerdo
@@ -473,3 +473,5 @@ ese archivo no tiene estilos	esse arquivo não tem estilos
 ese archivo usa una variante de formato que aquí no se lee	esse arquivo usa uma variante de formato que não é lida aqui
 no hay nada que borrar	não há nada para excluir
 la tabla no cabe en una diapositiva	a tabela não cabe em um slide
+los diagramas SmartArt se convierten en grupos de formas	os diagramas SmartArt são convertidos em grupos de formas
+Algún diagrama SmartArt no se pudo guardar.	Não foi possível salvar algum diagrama SmartArt.

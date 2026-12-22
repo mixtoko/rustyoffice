@@ -1947,64 +1947,97 @@ impl Xlsx {
                 }
                 _ => continue,
             };
-            let (content, kind) = if let Some(g) = a.find("graphicFrame") {
-                let chart = g.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external);
-                let part = chart.and_then(|r| q.xml(&r.target).ok());
-                let object = part.filter(|_| self.charts.len() < crate::chart::MAX_CHARTS).and_then(|p| crate::chart::from_ooxml(&p, &self.theme, crate::chart::Data::Sheets(sheet), (w, h)));
-                let Some(c) = object else {
-                    self.warning("Algún gráfico no se pudo guardar en ODS.");
+            // What a group or a SmartArt has, one by one.
+            let anchored = |n: Node| {
+                let mut a = Node::default();
+                a.children.push(n);
+                a
+            };
+            let mut own = None;
+            let several = if let Some(g) = a.child("grpSp") {
+                Some(ooxml::smartart::members(g))
+            } else if let Some(r) = a.child("graphicFrame").and_then(|g| g.find("relIds")) {
+                let Some((v, part)) = ooxml::smartart::shapes(r, q, &rels, (w as f32, h as f32)) else {
+                    self.warning("Algún diagrama SmartArt no se pudo guardar.");
                     continue;
                 };
-                let name = format!("Chart {}", self.charts.len() + 1);
-                let ranges = if c.ranges.is_empty() { String::new() } else { format!(" draw:notify-on-update-of-ranges=\"{}\"", escaped(&c.ranges.join(" "))) };
-                let x = format!("<draw:object{ranges} xlink:href=\"./{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");
-                self.charts.push((name, c.xml));
-                (x, "Gráfico")
-            } else if let Some(pic) = a.find("pic") {
-                let blip = pic.find("blip");
-                let svg = blip.and_then(ooxml::parts::svg_blip).and_then(|i| rels.get(i)).filter(|r| !r.external && q.part(&r.target).is_ok_and(|b| render::svg::readable(&b)));
-                let Some(img) = svg.or(blip.and_then(|b| b.rel("embed")).and_then(|i| rels.get(i))) else { continue };
-                if img.external {
-                    continue;
-                }
-                let Ok(bytes) = q.part(&img.target) else { continue };
-                let ext = img.target.rsplit('.').next().unwrap_or("png").to_ascii_lowercase();
-                let name = format!("Pictures/imagen{}.{ext}", self.images.len() + 1);
-                self.images.push((name.clone(), bytes));
-                (format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>"), "Imagen")
-            } else if let Some(shape) = a.child("sp").or(a.child("cxnSp")) {
-                self.shapes += 1;
-                let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
-                let name = shape.find("cNvPr").and_then(|w| w.attr("name")).unwrap_or("");
-                let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.images.len() + self.charts.len() + self.shapes });
-                self.auto.push_str(&styles);
-                match cell {
-                    Some(c) => frames.entry(c).or_default().push_str(&xml),
-                    None => o.push_str(&xml),
-                }
-                continue;
+                own = part.map(|p| q.relationships(&p));
+                Some(v)
             } else {
-                if a.child("grpSp").is_some() {
-                    self.warning("Los grupos de formas de Excel no se guardan en ODS.");
-                }
-                continue;
+                None
             };
-            let count = self.images.len() + self.charts.len() + self.shapes;
-            let who = a.find("cNvPr");
-            let name = who.and_then(|w| w.attr("name")).filter(|n| !n.is_empty()).map(String::from).unwrap_or_else(|| format!("{kind} {count}"));
-            let description = who.and_then(|w| w.attr("descr")).filter(|d| !d.is_empty()).map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
-            let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
-            let frame = format!(
-                "<draw:frame draw:z-index=\"{count}\" draw:style-name=\"grFrame\" draw:name=\"{}\"{end} svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\">{content}{description}</draw:frame>",
-                escaped(&name),
-                cm(w),
-                cm(h),
-                cm(x),
-                cm(y)
-            );
-            match cell {
-                Some(c) => frames.entry(c).or_default().push_str(&frame),
-                None => o.push_str(&frame),
+            let rels = own.as_ref().unwrap_or(&rels);
+            if several.is_some() {
+                self.warning("Los grupos de formas se guardan en ODS como formas sueltas.");
+            }
+            let pieces: Vec<(Option<[f32; 4]>, Node)> = match several {
+                Some(v) => v.into_iter().map(|(p, n)| (Some(p), anchored(n))).collect(),
+                None => vec![(None, a.clone())],
+            };
+            for (part, a) in &pieces {
+                let ((x, y), (w, h), end) = match part {
+                    Some(p) => {
+                        let p = p.map(|v| v as f64);
+                        ((x + p[0] * w, y + p[1] * h), (p[2] * w, p[3] * h), None)
+                    }
+                    None => ((x, y), (w, h), end),
+                };
+                let (content, kind) = if let Some(g) = a.find("graphicFrame") {
+                    let chart = g.find("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external);
+                    let part = chart.and_then(|r| q.xml(&r.target).ok());
+                    let object = part.filter(|_| self.charts.len() < crate::chart::MAX_CHARTS).and_then(|p| crate::chart::from_ooxml(&p, &self.theme, crate::chart::Data::Sheets(sheet), (w, h)));
+                    let Some(c) = object else {
+                        self.warning("Algún gráfico no se pudo guardar en ODS.");
+                        continue;
+                    };
+                    let name = format!("Chart {}", self.charts.len() + 1);
+                    let ranges = if c.ranges.is_empty() { String::new() } else { format!(" draw:notify-on-update-of-ranges=\"{}\"", escaped(&c.ranges.join(" "))) };
+                    let x = format!("<draw:object{ranges} xlink:href=\"./{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");
+                    self.charts.push((name, c.xml));
+                    (x, "Gráfico")
+                } else if let Some(pic) = a.find("pic") {
+                    let blip = pic.find("blip");
+                    let svg = blip.and_then(ooxml::parts::svg_blip).and_then(|i| rels.get(i)).filter(|r| !r.external && q.part(&r.target).is_ok_and(|b| render::svg::readable(&b)));
+                    let Some(img) = svg.or(blip.and_then(|b| b.rel("embed")).and_then(|i| rels.get(i))) else { continue };
+                    if img.external {
+                        continue;
+                    }
+                    let Ok(bytes) = q.part(&img.target) else { continue };
+                    let ext = img.target.rsplit('.').next().unwrap_or("png").to_ascii_lowercase();
+                    let name = format!("Pictures/imagen{}.{ext}", self.images.len() + 1);
+                    self.images.push((name.clone(), bytes));
+                    (format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>"), "Imagen")
+                } else if let Some(shape) = a.child("sp").or(a.child("cxnSp")) {
+                    self.shapes += 1;
+                    let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
+                    let name = shape.find("cNvPr").and_then(|w| w.attr("name")).unwrap_or("");
+                    let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.images.len() + self.charts.len() + self.shapes });
+                    self.auto.push_str(&styles);
+                    match cell {
+                        Some(c) => frames.entry(c).or_default().push_str(&xml),
+                        None => o.push_str(&xml),
+                    }
+                    continue;
+                } else {
+                    continue;
+                };
+                let count = self.images.len() + self.charts.len() + self.shapes;
+                let who = a.find("cNvPr");
+                let name = who.and_then(|w| w.attr("name")).filter(|n| !n.is_empty()).map(String::from).unwrap_or_else(|| format!("{kind} {count}"));
+                let description = who.and_then(|w| w.attr("descr")).filter(|d| !d.is_empty()).map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
+                let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
+                let frame = format!(
+                    "<draw:frame draw:z-index=\"{count}\" draw:style-name=\"grFrame\" draw:name=\"{}\"{end} svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\">{content}{description}</draw:frame>",
+                    escaped(&name),
+                    cm(w),
+                    cm(h),
+                    cm(x),
+                    cm(y)
+                );
+                match cell {
+                    Some(c) => frames.entry(c).or_default().push_str(&frame),
+                    None => o.push_str(&frame),
+                }
             }
         }
         o
