@@ -556,6 +556,10 @@ fn signatures(b: &[u8]) -> bool {
         }
         return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
     }
+    if signatures::pades::is_pdf(b) {
+        let r = signatures::verify(b, Some(&seeds::signature_roots()), now);
+        return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
+    }
     match signatures::pkcs12::open(b, seeds::P12_PASSWORD) {
         Ok(id) => {
             let o = signatures::odf::Options { now, ..Default::default() };

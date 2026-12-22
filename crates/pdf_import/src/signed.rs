@@ -150,7 +150,7 @@ fn signature(f: &File, pos: usize, shift: usize, field: &mut Field) {
             field.gap = Some((a + shift, z + shift));
         }
         Some(_) => field.problem = Some("the signature is not a hex string".into()),
-        None => field.problem = Some("there is no signature".into()),
+        None => field.problem = Some("the signature is missing".into()),
     }
 }
 
@@ -417,7 +417,7 @@ pub fn after(b: &[u8], end: usize) -> After {
     if old.rebuilt || new.rebuilt {
         return changed("the cross-reference of the file is broken");
     }
-    let Some(&last) = old.chain.first() else { return changed("the signed revision has no cross-reference") };
+    let Some(&last) = old.chain.first() else { return changed("the signed revision lacks a cross-reference") };
     let Some(k) = new.chain.iter().position(|x| *x == last) else { return changed("what follows the signature is not an incremental update") };
     if new.trailer.get(b"Root") != old.trailer.get(b"Root") || new.trailer.get(b"Encrypt") != old.trailer.get(b"Encrypt") {
         return changed("the document catalog was replaced");

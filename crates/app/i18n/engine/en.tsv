@@ -852,3 +852,8 @@ no tiene páginas	it has no pages
 un cifrado distinto del estándar	an encryption other than the standard one
 el PDF es demasiado grande o complejo: se ha dejado fuera una parte	the PDF is too large or complex: part of it has been left out
 algunas imágenes del PDF se han guardado con menos resolución para que quepan	some images of the PDF have been saved at a lower resolution to fit
+# PDF signatures
+hay datos antes del principio del PDF	there is data before the start of the PDF
+la tabla de referencias cruzadas está rota	the cross-reference table is broken
+no hay tabla de referencias cruzadas	there is no cross-reference table
+un PDF cifrado no se puede firmar todavía	an encrypted PDF cannot be signed yet

@@ -3393,3 +3393,17 @@ el documento ha cambiado mientras se firmaba	das Dokument hat sich während des 
 no se pueden quitar las firmas digitales	die digitalen Signaturen können nicht entfernt werden
 Certificados PKCS #12	PKCS-#12-Zertifikate
 Elegir el certificado	Zertifikat auswählen
+# PDF signatures
+Exportado y firmado en {}{}	Exportiert und signiert in {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Machen Sie die Änderungen rückgängig, bevor Sie das PDF signieren: Die Datei wird so signiert, wie sie ist
+Después se añadieron otras firmas	Danach wurden weitere Signaturen hinzugefügt
+Este PDF no tiene firmas digitales	Dieses PDF hat keine digitalen Signaturen
+Exportar como PDF firmado	Als signiertes PDF exportieren
+Exportar como PDF firmado…	Als signiertes PDF exportieren…
+Firma válida; después de firmar se añadieron al PDF anotaciones u otros datos que no cambian las páginas	Gültige Signatur; nach dem Signieren wurden dem PDF Anmerkungen oder andere Daten hinzugefügt, die die Seiten nicht ändern
+Firmado por {}: firma válida, pero después se añadió algo al PDF	Signiert von {}: gültige Signatur, aber danach wurde dem PDF etwas hinzugefügt
+Firmar PDF existente…	Vorhandenes PDF signieren…
+La contraseña no se guarda. El PDF se firma al exportarlo.	Das Passwort wird nicht gespeichert. Das PDF wird beim Exportieren signiert.
+Para firmarlo tal como está: Firmar PDF existente…	Um es so zu signieren, wie es ist: Vorhandenes PDF signieren…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Dies sind die Signaturen der ursprünglichen PDF-Datei: Was hier geändert wird, wird als Zeichnung gespeichert, ohne sie.
+Un PDF con contraseña no se puede firmar todavía	Ein passwortgeschütztes PDF kann noch nicht signiert werden

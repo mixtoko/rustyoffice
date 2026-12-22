@@ -851,3 +851,8 @@ no tiene páginas	es hat keine Seiten
 un cifrado distinto del estándar	eine andere als die Standardverschlüsselung
 el PDF es demasiado grande o complejo: se ha dejado fuera una parte	das PDF ist zu groß oder zu komplex: Ein Teil wurde weggelassen
 algunas imágenes del PDF se han guardado con menos resolución para que quepan	einige Bilder des PDF wurden mit geringerer Auflösung gespeichert, damit sie hineinpassen
+# PDF signatures
+hay datos antes del principio del PDF	vor dem Anfang des PDF stehen Daten
+la tabla de referencias cruzadas está rota	die Querverweistabelle ist beschädigt
+no hay tabla de referencias cruzadas	es gibt keine Querverweistabelle
+un PDF cifrado no se puede firmar todavía	ein verschlüsseltes PDF kann noch nicht signiert werden

@@ -556,9 +556,31 @@ pub fn signatures() -> Vec<Vec<u8>> {
         signature_data!("user-3des-rc2.p12").to_vec(),
         signature_data!("user-pbmac1.p12").to_vec(),
         signature_data!("ec.p12").to_vec(),
+        signature_data!("openssl-detached.pdf").to_vec(),
+        signature_data!("openssl-ec.pdf").to_vec(),
+        signature_data!("openssl-sha1.pdf").to_vec(),
+        signature_data!("poppler-cades.pdf").to_vec(),
+        signature_data!("poppler-pkcs7.pdf").to_vec(),
     ];
     v.extend(broken);
+    v.extend(signed_pdfs(&id, &ec, &o));
     v
+}
+
+/// PDFs signed here, once and twice, and with what an attacker would change: the byte range, a
+/// signature cut short, an update after it.
+fn signed_pdfs(id: &signatures::pkcs12::Identity, ec: &signatures::pkcs12::Identity, o: &signatures::odf::Options) -> Vec<Vec<u8>> {
+    let once = signatures::sign(signature_data!("poppler-libreoffice.pdf"), id, o).expect("sign");
+    let twice = signatures::sign(&once, ec, o).expect("sign");
+    let replace = |b: &[u8], from: &[u8], to: &[u8]| -> Vec<u8> {
+        let at = b.windows(from.len()).rposition(|w| w == from).expect("seed");
+        [&b[..at], to, &b[at + from.len()..]].concat()
+    };
+    let range = replace(&once, b"/ByteRange[0 ", b"/ByteRange[1 ");
+    let short = replace(&once, b"/Contents<30", b"/Contents<3)");
+    let mut after = twice.clone();
+    after.extend_from_slice(b"1 0 obj\n<< >>\nendobj\n");
+    vec![once, twice, range, short, after]
 }
 
 /// Signatures with what once made the reader panic: a non-ASCII encoding name, a certificate

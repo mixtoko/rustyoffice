@@ -3393,3 +3393,17 @@ el documento ha cambiado mientras se firmaba	the document changed while it was b
 no se pueden quitar las firmas digitales	the digital signatures cannot be removed
 Certificados PKCS #12	PKCS #12 Certificates
 Elegir el certificado	Choose the Certificate
+# PDF signatures
+Exportado y firmado en {}{}	Exported and signed to {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Undo the changes before signing the PDF: the file is signed as it is
+Después se añadieron otras firmas	Other signatures were added afterwards
+Este PDF no tiene firmas digitales	This PDF has no digital signatures
+Exportar como PDF firmado	Export as Signed PDF
+Exportar como PDF firmado…	Export as Signed PDF…
+Firma válida; después de firmar se añadieron al PDF anotaciones u otros datos que no cambian las páginas	Valid signature; after signing, annotations or other data that do not change the pages were added to the PDF
+Firmado por {}: firma válida, pero después se añadió algo al PDF	Signed by {}: valid signature, but something was added to the PDF afterwards
+Firmar PDF existente…	Sign Existing PDF…
+La contraseña no se guarda. El PDF se firma al exportarlo.	The password is not saved. The PDF is signed when it is exported.
+Para firmarlo tal como está: Firmar PDF existente…	To sign it as it is: Sign Existing PDF…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	These are the signatures of the original PDF file: whatever is changed here is saved as a drawing, without them.
+Un PDF con contraseña no se puede firmar todavía	A password-protected PDF cannot be signed yet
