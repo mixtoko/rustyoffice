@@ -65,7 +65,7 @@ pub fn parse_iso_zone(s: &str) -> Option<(i64, bool)> {
     let zone = !rest.is_empty();
     let offset = match rest {
         "" | "Z" => 0,
-        _ if rest.len() == 6 && (rest.starts_with('+') || rest.starts_with('-')) && &rest[3..4] == ":" => {
+        _ if rest.len() == 6 && rest.is_ascii() && (rest.starts_with('+') || rest.starts_with('-')) && &rest[3..4] == ":" => {
             let v = rest[1..3].parse::<i64>().ok()? * 3600 + rest[4..6].parse::<i64>().ok()? * 60;
             if rest.starts_with('-') { -v } else { v }
         }
@@ -77,6 +77,11 @@ pub fn parse_iso_zone(s: &str) -> Option<(i64, bool)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn zones_with_other_characters_are_refused() {
+        assert_eq!(parse_iso("2026-12-22T10:00:00+0é00"), None);
+        assert_eq!(parse_iso("2026-12-22T10:00:00é"), None);
+    }
     #[test]
     fn round_trips() {
         for t in [0, 951782400, 1798000000, -86400] {

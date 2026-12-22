@@ -38,7 +38,7 @@ fn changes_after_signing_show() {
     let rels = rels.replace("</Relationships>", "<Relationship Id=\"rId9\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/b.png\"/></Relationships>");
     let added = replace(&replace(&b, "word/_rels/document.xml.rels", Some(rels.as_bytes())), "word/media/b.png", Some(b"x"));
     let s = &verify(&added, None, now()).signatures[0];
-    assert_eq!((s.status, s.uncovered.clone()), (Status::Valid, vec!["word/media/b.png".to_string()]));
+    assert_eq!((s.status, s.uncovered.clone()), (Status::Valid, vec!["word/media/b.png".to_string(), "word/_rels/document.xml.rels#rId9".to_string()]));
     // Retargeting a signed relationship.
     let rels = String::from_utf8(unzip(&b).into_iter().find(|p| p.0 == "word/_rels/document.xml.rels").unwrap().1).unwrap();
     let moved = replace(&b, "word/_rels/document.xml.rels", Some(rels.replace("media/a.png", "media/c.png").as_bytes()));
@@ -68,5 +68,46 @@ fn broken_input_never_panics() {
     for cut in (0..x.len()).step_by(173) {
         let r = verify(&replace(&b, "_xmlsignatures/sig1.xml", Some(x[..cut].as_bytes())), None, now());
         assert_ne!(r.worst(), Some(Status::Valid));
+    }
+}
+
+fn rels_of(b: &[u8], part: &str) -> String {
+    String::from_utf8(unzip(b).into_iter().find(|p| p.0 == part).unwrap().1).unwrap()
+}
+
+/// Relationships that a reader going by local names would take, and the verifier must not
+/// let through: another namespace for the element or for its attributes, a repeated Id,
+/// something else in the part.
+#[test]
+fn relationships_that_could_be_read_otherwise_are_changes() {
+    let b = signed();
+    let part = "word/_rels/document.xml.rels";
+    let rels = rels_of(&b, part);
+    let link = "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" Target=\"https://evil.example/\" TargetMode=\"External\"";
+    let id = rels.split("Id=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    for extra in [
+        format!("<x:Relationship xmlns:x=\"urn:x\" Id=\"{id}\" {link}/>"),
+        format!("<Relationship xmlns:x=\"urn:x\" x:Id=\"{id}\" x:Type=\"t\" x:Target=\"https://evil.example/\"/>"),
+        format!("<Relationship Id=\"{id}\" {link}/>"),
+        "<Relationship Id=\"rIdX\" Type=\"t\" Target=\"a\" Extra=\"1\"/>".to_string(),
+        "<Other/>".to_string(),
+    ] {
+        let r = rels.replace("</Relationships>", &format!("{extra}</Relationships>"));
+        let s = &verify(&replace(&b, part, Some(r.as_bytes())), None, now()).signatures[0];
+        assert_eq!(s.status, Status::Changed, "{extra}");
+    }
+    // A new external relationship with a new Id is not covered.
+    let r = rels.replace("</Relationships>", &format!("<Relationship Id=\"rIdNew\" {link}/></Relationships>"));
+    let s = &verify(&replace(&b, part, Some(r.as_bytes())), None, now()).signatures[0];
+    assert_eq!((s.status, s.uncovered.clone()), (Status::Valid, vec![format!("{part}#rIdNew")]));
+}
+
+/// Parts slipped in where signatures and the thumbnail live are not covered either.
+#[test]
+fn new_parts_beside_the_signatures_are_not_covered() {
+    let b = signed();
+    for p in ["_xmlsignatures/media/x.png", "_xmlsignatures/sig9.bin", "docProps/thumbnail.jpeg"] {
+        let s = &verify(&replace(&b, p, Some(b"x")), None, now()).signatures[0];
+        assert_eq!((s.status, s.uncovered.clone()), (Status::Valid, vec![p.to_string()]), "{p}");
     }
 }

@@ -293,20 +293,24 @@ impl Package {
         let (dir, base) = part.rsplit_once('/').unwrap_or(("", part));
         let r = if dir.is_empty() { format!("_rels/{base}.rels") } else { format!("{dir}/_rels/{base}.rels") };
         let Ok(n) = self.xml(&r) else { return HashMap::new() };
-        n.all_items("Relationship")
-            .filter_map(|x| {
-                let external = x.attr("TargetMode") == Some("External");
-                let d = x.attr("Target")?;
-                Some((
-                    x.attr("Id")?.to_string(),
-                    Relationship {
-                        kind: x.attr("Type")?.rsplit('/').next()?.to_string(),
-                        target: if external { d.into() } else { resolve(dir, d) },
-                        external,
-                    },
-                ))
-            })
-            .collect()
+        // Only the attributes as the format writes them, and the first relationship of each Id:
+        // what a signature of the package covers (see crate `signatures`).
+        let mut m = HashMap::new();
+        for (id, r) in n.all_items("Relationship").filter_map(|x| {
+            let external = x.plain_attr("TargetMode") == Some("External");
+            let d = x.plain_attr("Target")?;
+            Some((
+                x.plain_attr("Id")?.to_string(),
+                Relationship {
+                    kind: x.plain_attr("Type")?.rsplit('/').next()?.to_string(),
+                    target: if external { d.into() } else { resolve(dir, d) },
+                    external,
+                },
+            ))
+        }) {
+            m.entry(id).or_insert(r);
+        }
+        m
     }
 
     /// Main part (`officeDocument`).
@@ -448,6 +452,14 @@ pub fn is_safe_link(u: &str) -> bool {
 mod tests {
     use super::*;
     use std::io::Write;
+    #[test]
+    fn relationships_are_read_as_written() {
+        let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="t/hyperlink" Target="https://good.example/" TargetMode="External"/><x:Relationship xmlns:x="urn:x" Id="rId1" Type="t/hyperlink" Target="https://evil.example/" TargetMode="External"/><Relationship xmlns:x="urn:x" x:Id="rId2" x:Type="t/hyperlink" x:Target="https://evil.example/"/></Relationships>"#;
+        let mut p = Package::new(&[("[Content_Types].xml", "<T/>"), ("word/_rels/document.xml.rels", rels)]);
+        let r = p.relationships("word/document.xml");
+        assert_eq!(r.len(), 1);
+        assert_eq!(r["rId1"].target, "https://good.example/");
+    }
     #[test]
     fn days_of_a_date() {
         assert_eq!(days_since_1970(1970, 1, 1), 0);

@@ -29,10 +29,25 @@ const UNSIGNED_RELS: &[&str] = &[
     ORIGIN,
 ];
 
-/// Parts that a signature does not cover by design.
+/// What a new signature leaves out, as Office does.
 fn unsigned(n: &str) -> bool {
     let l = n.to_ascii_lowercase();
     l == "[content_types].xml" || l.starts_with("_xmlsignatures/") || matches!(l.as_str(), "docprops/core.xml" | "docprops/app.xml" | "docprops/custom.xml") || l.starts_with("docprops/thumbnail.")
+}
+
+impl Layout {
+    /// Parts that a signature does not cover by design: the content types, the properties,
+    /// the thumbnail the package names, and the signatures with their origin. Any other part,
+    /// also under `_xmlsignatures/`, has to be covered.
+    fn exempt(&self, n: &str) -> bool {
+        let l = package::normal(n);
+        let is = |x: &str| package::normal(x) == l;
+        let sig_rels = |p: &String| p.rsplit_once('/').is_some_and(|(d, f)| is(&format!("{d}/_rels/{f}.rels")));
+        matches!(l.as_str(), "[content_types].xml" | "docprops/core.xml" | "docprops/app.xml" | "docprops/custom.xml")
+            || self.thumbnail.as_deref().is_some_and(is)
+            || (!self.origin.is_empty() && (is(&self.origin) || is(&self.origin_rels)))
+            || self.parts.iter().any(|p| is(p) || sig_rels(p))
+    }
 }
 
 pub fn is_signed<'a>(mut names: impl Iterator<Item = &'a str>) -> bool {
@@ -54,17 +69,50 @@ fn relationships(b: &[u8]) -> Result<Vec<(String, String, String, String)>, Erro
         .collect())
 }
 
-/// The relationship transform: the selected relationships, sorted by Id, as XML.
-fn relationship_transform(b: &[u8], sel: &[Selector]) -> Result<Vec<u8>, Problem> {
-    let mut rels = relationships(b).map_err(|_| Problem::Changed)?;
-    rels.retain(|r| sel.iter().any(|s| matches!(s, Selector::Id(i) if *i == r.0) || matches!(s, Selector::Type(t) if *t == r.1)));
+/// The relationships of a signed part, read strictly: readers that look only at local names
+/// would also take a `Relationship` of another namespace, or an `x:Id`, and a part where they
+/// could differ from what was signed is taken as changed.
+fn strict_relationships(b: &[u8]) -> Option<Vec<(String, String, String, String)>> {
+    let d = Document::parse(b, Limits::PART).ok()?;
+    if !d.root.is(RELS_NS, "Relationships") || !d.root.start.attrs.is_empty() {
+        return None;
+    }
+    let mut v: Vec<(String, String, String, String)> = vec![];
+    for r in d.root.elements() {
+        if !r.is(RELS_NS, "Relationship") || r.elements().next().is_some() {
+            return None;
+        }
+        let mut seen = vec![];
+        for a in &r.start.attrs {
+            if !a.ns.is_empty() || !matches!(a.name.as_str(), "Id" | "Type" | "Target" | "TargetMode") || seen.contains(&a.name.as_str()) {
+                return None;
+            }
+            seen.push(a.name.as_str());
+        }
+        let (Some(id), Some(ty), Some(target)) = (r.attr("Id"), r.attr("Type"), r.attr("Target")) else { return None };
+        let mode = r.attr("TargetMode").unwrap_or("Internal");
+        if !matches!(mode, "Internal" | "External") || v.iter().any(|x| x.0 == id) {
+            return None;
+        }
+        v.push((id.to_string(), ty.to_string(), target.to_string(), mode.to_string()));
+    }
+    Some(v)
+}
+
+/// The relationship transform: the selected relationships, sorted by Id, as XML; and each
+/// relationship a signature should cover, with whether this one selects it.
+fn relationship_transform(b: &[u8], sel: &[Selector]) -> Result<(Vec<u8>, Vec<(String, bool)>), Problem> {
+    let mut rels = strict_relationships(b).ok_or(Problem::Changed)?;
+    let picked = |r: &(String, String, String, String)| sel.iter().any(|s| matches!(s, Selector::Id(i) if *i == r.0) || matches!(s, Selector::Type(t) if *t == r.1));
+    let seen: Vec<(String, bool)> = rels.iter().filter(|r| !UNSIGNED_RELS.contains(&r.1.as_str())).map(|r| (r.0.clone(), picked(r))).collect();
+    rels.retain(picked);
     rels.sort_by(|a, b| a.0.cmp(&b.0));
     let mut s = format!("<Relationships xmlns=\"{RELS_NS}\">");
     for (id, ty, target, mode) in rels {
         s.push_str(&format!("<Relationship Id=\"{}\" Target=\"{}\" TargetMode=\"{}\" Type=\"{}\"></Relationship>", esc(&id), esc(&target), esc(&mode), esc(&ty)));
     }
     s.push_str("</Relationships>");
-    Ok(s.into_bytes())
+    Ok((s.into_bytes(), seen))
 }
 
 /// The content type of each part, from `[Content_Types].xml`.
@@ -101,6 +149,8 @@ impl Types {
 struct Parts<'p, 'a> {
     pkg: &'p mut Package<'a>,
     types: &'p Types,
+    /// The relationships of signed parts, as `part#Id`, and whether a reference selects them.
+    rels: Vec<(String, bool)>,
 }
 
 impl Resolver for Parts<'_, '_> {
@@ -119,7 +169,8 @@ impl Resolver for Parts<'_, '_> {
         let b = self.pkg.read(&n, package::MAX_PART)?;
         match r.transforms.as_slice() {
             [Transform::Relationships(sel), rest @ ..] => {
-                let t = relationship_transform(&b, sel)?;
+                let (t, seen) = relationship_transform(&b, sel)?;
+                self.rels.extend(seen.into_iter().take(4096).map(|(id, on)| (format!("{n}#{id}"), on)));
                 let r2 = Reference { transforms: rest.to_vec(), ..r.clone() };
                 if rest.is_empty() {
                     // The output of the transform is a node set: canonicalized all the same.
@@ -135,12 +186,33 @@ impl Resolver for Parts<'_, '_> {
 
 /// The signature parts, from the origin.
 fn signature_parts(pkg: &mut Package) -> Result<Vec<String>, Error> {
+    Ok(signature_layout(pkg)?.parts)
+}
+
+/// Where the signatures are: the origin part, its relationships, the signature parts, and the
+/// thumbnail of the package (the only parts besides the properties that signatures leave out).
+#[derive(Default)]
+struct Layout {
+    origin: String,
+    origin_rels: String,
+    parts: Vec<String>,
+    thumbnail: Option<String>,
+}
+
+fn signature_layout(pkg: &mut Package) -> Result<Layout, Error> {
     let rels = pkg.read("_rels/.rels", package::MAX_SIGNATURE_PART).map_err(|_| Error::Malformed("no package relationships".into()))?;
-    let Some(origin) = relationships(&rels)?.into_iter().find(|r| r.1 == ORIGIN && r.3 == "Internal") else { return Ok(vec![]) };
+    let rels = relationships(&rels)?;
+    let mut out = Layout::default();
+    let thumbnails: Vec<&(String, String, String, String)> = rels.iter().filter(|r| r.1 == UNSIGNED_RELS[3] && r.3 == "Internal").collect();
+    if let [t] = thumbnails.as_slice() {
+        out.thumbnail = package::part_name(&t.2, true);
+    }
+    let Some(origin) = rels.into_iter().find(|r| r.1 == ORIGIN && r.3 == "Internal") else { return Ok(out) };
     let origin = package::part_name(&origin.2, true).ok_or_else(|| Error::Malformed("origin".into()))?;
     let (dir, file) = origin.rsplit_once('/').unwrap_or(("", &origin));
     let orels = if dir.is_empty() { format!("_rels/{file}.rels") } else { format!("{dir}/_rels/{file}.rels") };
-    let Ok(b) = pkg.read(&orels, package::MAX_SIGNATURE_PART) else { return Ok(vec![]) };
+    (out.origin, out.origin_rels) = (origin.clone(), orels.clone());
+    let Ok(b) = pkg.read(&orels, package::MAX_SIGNATURE_PART) else { return Ok(out) };
     let mut v = vec![];
     for r in relationships(&b)?.into_iter().filter(|r| r.1 == SIGNATURE_REL && r.3 == "Internal") {
         let t = ooxml::resolve(dir, &r.2);
@@ -151,7 +223,8 @@ fn signature_parts(pkg: &mut Package) -> Result<Vec<String>, Error> {
             }
         }
     }
-    Ok(v)
+    out.parts = v;
+    Ok(out)
 }
 
 pub fn verify(b: &[u8], store: Option<&Store>, now: i64) -> Report {
@@ -167,7 +240,8 @@ fn verify_inner(b: &[u8], store: Option<&Store>, now: i64) -> Result<Report, Err
         return Ok(Report::default());
     }
     let types = Types::read(&mut pkg);
-    let parts = signature_parts(&mut pkg)?;
+    let layout = signature_layout(&mut pkg)?;
+    let parts = &layout.parts;
     if parts.is_empty() {
         return Err(Error::Malformed("signature parts that the package does not list".into()));
     }
@@ -175,7 +249,7 @@ fn verify_inner(b: &[u8], store: Option<&Store>, now: i64) -> Result<Report, Err
     for p in parts.iter().take(MAX_SIGNATURES) {
         let x = pkg.read(p, package::MAX_SIGNATURE_PART).map_err(|_| Error::Malformed("signature part".into()))?;
         let doc = Document::parse(&x, Limits::SIGNATURE)?;
-        let mut res = Parts { pkg: &mut pkg, types: &types };
+        let mut res = Parts { pkg: &mut pkg, types: &types, rels: vec![] };
         let mut c = dsig::check(&doc.root, &doc.root, &mut res);
         // The parts are listed in a Manifest inside a checked Object.
         let ids = dsig::identifiers(&doc.root);
@@ -215,7 +289,13 @@ fn verify_inner(b: &[u8], store: Option<&Store>, now: i64) -> Result<Report, Err
             c.problem = Some("more than one Manifest".into());
         }
         let covered: Vec<String> = c.covered().iter().filter_map(|u| package::part_name(u, true)).collect();
-        let uncovered = pkg.names.iter().filter(|n| !unsigned(n) && !covered.iter().any(|c| c == *n)).cloned().collect();
+        let left: Vec<String> = res.rels.iter().filter(|r| !r.1 && !res.rels.iter().any(|x| x.1 && x.0 == r.0)).map(|r| r.0.clone()).collect();
+        let mut uncovered: Vec<String> = pkg.names.iter().filter(|n| !layout.exempt(n) && !covered.iter().any(|c| c == *n)).cloned().collect();
+        for l in left {
+            if !uncovered.contains(&l) {
+                uncovered.push(l);
+            }
+        }
         report.signatures.push(Signature::from_checked(&c, uncovered, store, now));
     }
     Ok(report)
@@ -269,7 +349,7 @@ pub fn sign(b: &[u8], id: &Identity, o: &crate::odf::Options) -> Result<Vec<u8>,
         let (transforms, digest) = if ctype == RELS_CT {
             let rels = relationships(&data)?;
             let keep: Vec<Selector> = rels.iter().filter(|r| !UNSIGNED_RELS.contains(&r.1.as_str())).map(|r| Selector::Id(r.0.clone())).collect();
-            let t = relationship_transform(&data, &keep).map_err(|_| Error::Malformed("relationships".into()))?;
+            let t = relationship_transform(&data, &keep).map_err(|_| Error::Malformed("relationships".into()))?.0;
             let mut h = hash.hasher();
             c14n::document(&t, c14n::Method::INCLUSIVE, &[], &mut h)?;
             let refs: String = keep.iter().map(|s| if let Selector::Id(i) = s { format!("<mdssi:RelationshipReference xmlns:mdssi=\"{}\" SourceId=\"{}\"/>", dsig::MDSSI, esc(i)) } else { String::new() }).collect();

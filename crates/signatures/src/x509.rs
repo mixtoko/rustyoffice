@@ -323,6 +323,10 @@ fn name(t: &Tlv) -> Result<Name, Error> {
 /// UTCTime or GeneralizedTime, in seconds since 1970.
 pub fn time(t: &Tlv) -> Result<i64, Error> {
     let s = std::str::from_utf8(t.value).map_err(|_| bad("time"))?;
+    // Digits only: a multibyte character would split the slices below.
+    if !s.bytes().all(|c| c.is_ascii_digit() || matches!(c, b'Z' | b'.')) {
+        return Err(bad("time"));
+    }
     let s = s.strip_suffix('Z').ok_or_else(|| bad("time not in UTC"))?;
     let (y, rest) = match t.tag {
         der::UTC_TIME if s.len() == 12 || s.len() == 10 => {
@@ -366,6 +370,13 @@ mod tests {
         assert!(ec.signed_by(&ec));
     }
 
+    #[test]
+    fn times_with_other_characters_are_refused() {
+        for (tag, v) in [(der::UTC_TIME, "é0101000000Z"), (der::GENERALIZED_TIME, "20é1010100000Z"), (der::UTC_TIME, "26010100000éZ")] {
+            let b = der::write::tlv(tag, v.as_bytes());
+            assert!(time(&Reader::new(&b).read().unwrap()).is_err());
+        }
+    }
     #[test]
     fn decimal_serials() {
         assert_eq!(decimal(&[0x01, 0x00]), "256");

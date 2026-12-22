@@ -173,8 +173,9 @@ impl<'a> Parser<'a> {
             let decl = &s[5..end];
             if let Some(i) = decl.find("encoding") {
                 let v = decl[i + 8..].trim_start().trim_start_matches('=').trim_start();
-                let q = v.chars().next().unwrap_or('"');
-                let enc = v[1.min(v.len())..].split(q).next().unwrap_or("");
+                let mut chars = v.chars();
+                let q = chars.next().unwrap_or('"');
+                let enc = chars.as_str().split(q).next().unwrap_or("");
                 if !enc.eq_ignore_ascii_case("utf-8") && !enc.eq_ignore_ascii_case("utf8") {
                     return Err(Error::Unsupported(format!("XML encoding {}", enc.chars().take(20).collect::<String>())));
                 }
@@ -565,6 +566,12 @@ mod tests {
         Ok(v)
     }
 
+    #[test]
+    fn declarations_with_other_characters_do_not_panic() {
+        for d in ["<?xml version=\"1.0\" encoding=é?><a/>", "<?xml encoding=éé?><a/>", "<?xml encoding?><a/>"] {
+            assert!(Document::parse(d.as_bytes(), Limits::SIGNATURE).is_err(), "{d}");
+        }
+    }
     #[test]
     fn namespaces_and_values() {
         let d = Document::parse(br#"<?xml version="1.0" encoding="UTF-8"?><a xmlns="urn:a" xmlns:b="urn:b" b:x="1&amp;&#x9;
