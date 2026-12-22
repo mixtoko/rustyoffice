@@ -4,12 +4,14 @@ use super::sheets::Sheets;
 use super::outline::Outline;
 use super::printer::{Submission, Programs};
 use super::*;
+use crate::sheet_view::pages::SheetPages;
+use layout::PageList;
 use std::collections::HashMap;
 
 /// What is needed to lay out the pages in another thread.
 pub(super) enum Origin {
     /// Ready pages and, for a workbook, each sheet's name and first page.
-    Pages(Arc<Vec<Page>>, Vec<(String, usize)>),
+    Pages(imposition::Pages, Vec<(String, usize)>),
     Workbook { workbook: Workbook, edited: bool, sheets: Vec<usize>, only: Option<::spreadsheet::Range> },
 }
 /// Which source pages come out.
@@ -211,9 +213,10 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
         Origin::Pages(p, h) => (p, h, false),
         Origin::Workbook { workbook, edited, sheets, only } => {
             let names: Vec<String> = workbook.sheets.iter().map(|h| h.name.clone()).collect();
-            let (p, cut, first) = SheetView::pages_with(workbook, edited, &sheets, file, &mut Fonts::default(), c, only);
-            let h = first.into_iter().filter_map(|(i, k)| Some((names.get(i)?.clone(), k))).collect();
-            (Arc::new(p), h, cut)
+            let p = SheetPages::new(workbook, edited, &sheets, file, c, only);
+            let h = p.first.iter().filter_map(|(i, k)| Some((names.get(*i)?.clone(), *k))).collect();
+            let cut = p.cut;
+            (Arc::new(p) as imposition::Pages, h, cut)
         }
     };
     let n = font.len();
@@ -238,7 +241,7 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
         Marks::Text(ready, file, edited) => {
             let e = match (ready, file) {
                 (Some(e), _) => e,
-                (None, r) if !edited.is_empty() => super::outline::from_edited(&edited, r.as_deref(), &font),
+                (None, r) if !edited.is_empty() => super::outline::from_edited(&edited, r.as_deref(), font.ready().unwrap_or(&[])),
                 (None, Some(r)) => std::fs::read(r).map_err(|e| e.to_string()).and_then(super::outline::from_file).unwrap_or_default(),
                 _ => Outline::default(),
             };
@@ -261,14 +264,15 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
         Marks::Slides(drawing) => {
             let content = t.content;
             op.bookmarks = selected.iter().enumerate().map(|(k, i)| {
-                let title = first_text(&font[*i]).map_or(if drawing { trf!("Página {}", i + 1) } else { trf!("Diapositiva {}", i + 1) }, |s| format!("{}. {s}", i + 1));
+                let title = font.page(*i).and_then(|p| first_text(&p)).map_or(if drawing { trf!("Página {}", i + 1) } else { trf!("Diapositiva {}", i + 1) }, |s| format!("{}. {s}", i + 1));
                 pdf::Bookmark { title, level: 1, page: content.place(k), y: 0. }
             }).collect();
         }
     }
     if t.comments == Comments::Notes && direct {
         // One note per comment, where it starts, signed by its author.
-        op.notes = selected.iter().enumerate().flat_map(|(k, i)| font[*i].balloons.iter().map(move |g| {
+        let ready = font.ready().unwrap_or(&[]);
+        op.notes = selected.iter().enumerate().filter_map(|(k, i)| Some((k, ready.get(*i)?))).flat_map(|(k, p)| p.balloons.iter().map(move |g| {
             let c = &g.data;
             let text = if c.author.trim().is_empty() { c.text.clone() } else { format!("{}: {}", c.author.trim(), c.text) };
             pdf::Note { page: k, bbox: [g.x, g.y, 14., g.h.max(14.)], text }
@@ -279,20 +283,18 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
     if source.count() == 0 && !c.load(Relaxed) {
         return Err(if t.comments == Comments::Only { "no hay comentarios en esas páginas".into() } else { "no hay nada que imprimir".into() });
     }
-    // Pages are only copied when they do not all come out as they are.
-    let finished: Vec<Page>;
-    let pages: &[Page] = match &t.sheets {
-        _ if c.load(Relaxed) => &[],
-        None if source.as_is() => &font,
-        None => {
-            finished = (0..source.count()).filter_map(|i| source.page(i, &mut f)).collect();
-            &finished
-        }
-        Some(s) if source.as_is() && s.changes_nothing(&font) => &font,
-        Some(s) => {
-            finished = s.sides(source.count()).iter().map(|side| s.compose(side, &source, &mut f)).collect();
-            &finished
-        }
+    // Pages are only copied when they do not all come out as they are, and they are made while
+    // the ones before them are written.
+    let composed = match &t.sheets {
+        _ if c.load(Relaxed) => return Err("cancelado".into()),
+        None if source.as_is() => None,
+        Some(s) if source.as_is() && s.changes_nothing(&*font) => None,
+        s => Some(super::sheets::Composed::new(&source, s.as_ref())),
+    };
+    font.go_ahead(composed.as_ref().map_or_else(|| (0..n).collect(), |c| c.order()));
+    let pages: &dyn PageList = match &composed {
+        Some(c) => c,
+        None => &*font,
     };
     let mut refused = None;
     if let Target::Printer(e, prog) = &t.target {
@@ -305,7 +307,7 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
             None => {}
         }
     }
-    let b = pdf::create_with(pages, &op, c).filter(|_| !c.load(Relaxed)).ok_or("cancelado")?;
+    let b = pdf::create_from(pages, &op, c).filter(|_| !c.load(Relaxed)).ok_or("cancelado")?;
     let base = file.rsplit_once('.').map_or(file, |x| x.0);
     let path = match &t.target {
         Target::File(r) => r.clone(),

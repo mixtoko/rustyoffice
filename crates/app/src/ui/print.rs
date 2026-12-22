@@ -1,5 +1,6 @@
 //! Print dialog (with preview) and export-to-PDF dialog with options.
 use super::imposition::{self, Comments, Content, Source, Topic};
+use crate::sheet_view::pages::SheetPages;
 use super::sheets::{Sheets, Side};
 use super::outline::Outline;
 use super::printer::{Sides, Submission, Printers, Paper, Programs, Tray};
@@ -98,7 +99,7 @@ pub enum Warning {
     /// The trays of the printer with that name.
     Trays(u64, String, Vec<Tray>),
     /// Workbook pages for the preview, with each sheet's first page.
-    Pages(u64, Arc<Vec<Page>>, Vec<(String, usize)>),
+    Pages(u64, imposition::Pages, Vec<(String, usize)>),
     Outline(u64, Outline),
     /// The file of a text document has form fields.
     Forms(u64, bool),
@@ -181,7 +182,7 @@ pub(super) struct Dialog {
     /// To open and to lift the restrictions, each typed twice. Wiped when the dialog closes.
     keys: [TextField; 4],
     // Document data.
-    font: Option<Arc<Vec<Page>>>,
+    font: Option<imposition::Pages>,
     sheets: Vec<(String, usize)>,
     notes: Arc<Vec<String>>,
     topics: Arc<Vec<Topic>>,
@@ -640,12 +641,12 @@ impl App {
                     topics = v.topics(&font);
                 }
                 let current = shown.iter().position(|&i| i >= v.current).unwrap_or(shown.len().saturating_sub(1));
-                (Class::Slides, Some(Arc::new(font)), notes, current, None, None)
+                (Class::Slides, Some(Arc::new(font) as imposition::Pages), notes, current, None, None)
             }
             View::Word(v) => {
                 let notes = Arc::<Vec<String>>::default();
                 author = v.document().map(|d| d.field_data.author.clone()).unwrap_or_default();
-                (if v.slides.is_some() { Class::Slides } else { Class::Text }, Some(Arc::new(v.pages.clone())), notes, v.current_page(), v.selected_pages(), None)
+                (if v.slides.is_some() { Class::Slides } else { Class::Text }, Some(Arc::new(v.pages.clone()) as imposition::Pages), notes, v.current_page(), v.selected_pages(), None)
             }
             View::Sheet(v) => {
                 let sel = v.selection().map(|s| s.0).filter(|r| r.f0 != r.f1 || r.c0 != r.c1);
@@ -698,7 +699,7 @@ impl App {
             Class::Text | Class::Slides => vec![Scope::All, Scope::Current, Scope::PageRange],
             Class::Sheet => vec![Scope::All, Scope::PageRange],
         };
-        let first_line = font.as_ref().and_then(|f| f.first()).map(|g| (g.width, g.height));
+        let first_line = font.as_ref().and_then(|f| f.size(0));
         let natural = first_line.is_some_and(|(w, h)| w > h);
         let kept = self.imp.remembered.get_or_insert_with(|| crate::settings::current().value(KEPT_KEY).map(Kept::read).unwrap_or_default()).clone();
         let mut d = Dialog {
@@ -820,10 +821,15 @@ impl App {
         let only = if d.what == 1 { sel } else { None };
         std::thread::spawn(move || {
             let names: Vec<String> = workbook.sheets.iter().map(|h| h.name.clone()).collect();
-            let r = catch_unwind(AssertUnwindSafe(|| SheetView::pages_with(workbook, edited, &sheets, &file, &mut Fonts::default(), &AtomicBool::new(false), only)));
-            let (p, _, first) = r.unwrap_or_default();
-            let h = first.into_iter().filter_map(|(i, k)| Some((names.get(i)?.clone(), k))).collect();
-            em(Event::Printer(Warning::Pages(n, Arc::new(p), h)));
+            let r = catch_unwind(AssertUnwindSafe(|| SheetPages::new(workbook, edited, &sheets, &file, &AtomicBool::new(false), only)));
+            let (p, h): (imposition::Pages, _) = match r {
+                Ok(p) => {
+                    let h = p.first.iter().filter_map(|(i, k)| Some((names.get(*i)?.clone(), *k))).collect();
+                    (Arc::new(p), h)
+                }
+                Err(_) => (Arc::new(Vec::<Page>::new()), vec![]),
+            };
+            em(Event::Printer(Warning::Pages(n, p, h)));
         });
     }
     pub(super) fn print_notice(&mut self, a: Warning) -> Option<WindowCommand> {
@@ -883,8 +889,8 @@ impl App {
             Warning::Trays(s, name, v) if s == d.stamp && d.printer_name() == Some(name.as_str()) => d.set_trays(v),
             Warning::Pages(n, p, h) if n == d.requested_pages => {
                 if d.class == Class::Sheet && d.font.is_none() {
-                    if let Some(g) = p.first() {
-                        (d.natural, d.landscape, d.paper) = (g.width > g.height, g.width > g.height, Paper::from_size(g.width, g.height));
+                    if let Some((w, h)) = p.size(0) {
+                        (d.natural, d.landscape, d.paper) = (w > h, w > h, Paper::from_size(w, h));
                     }
                     (d.font, d.sheets) = (Some(p), h);
                     d.redo();

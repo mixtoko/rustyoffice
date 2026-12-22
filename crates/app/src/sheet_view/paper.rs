@@ -3,7 +3,7 @@ use super::*;
 use layout::{PageLink, Page};
 
 /// More makes no sense on paper, and this avoids filling up memory.
-const MAX_PAGES: usize = 20_000;
+pub(super) const MAX_PAGES: usize = 20_000;
 
 /// Cuts an axis into pieces that fit, respecting manual page breaks.
 fn cuts(e: &Axis, a: u32, b: u32, fits: f64, breaks: &[u32]) -> Vec<(u32, u32)> {
@@ -25,27 +25,12 @@ fn cuts(e: &Axis, a: u32, b: u32, fits: f64, breaks: &[u32]) -> Vec<(u32, u32)> 
 }
 
 impl SheetView {
-    /// Pages of the requested sheets. Also returns whether it was cut short for being too long.
-    /// `only` replaces the print area of the first sheet (printing the selection); also returns each sheet's first page.
-    #[allow(clippy::too_many_arguments)]
-    pub fn pages_with(workbook: Workbook, edited: bool, sheets: &[usize], file: &str, f: &mut Fonts, cancel: &std::sync::atomic::AtomicBool, mut only: Option<Range>) -> (Vec<Page>, bool, Vec<(usize, usize)>) {
-        let mut v = SheetView::fresh(workbook);
-        (v.paper, v.edited) = (true, edited);
-        // Thin line of three quarters of a point.
-        v.e = 96. / 72.;
-        let mut every = vec![];
-        let mut first = vec![];
-        for i in sheets {
-            if cancel.load(std::sync::atomic::Ordering::Relaxed) || every.len() >= MAX_PAGES {
-                break;
-            }
-            v.go_to_sheet(*i);
-            first.push((*i, every.len()));
-            v.one_sheet(f, &mut every, cancel, only.take());
-        }
-        v.page_headers(file, f, &mut every, &first);
-        let cut = every.len() >= MAX_PAGES;
-        (every, cut, first)
+    /// Every page of the requested sheets, drawn; whether it was cut short, and each sheet's first page.
+    #[cfg(test)]
+    pub fn pages_with(workbook: Workbook, edited: bool, sheets: &[usize], file: &str, _: &mut Fonts, cancel: &std::sync::atomic::AtomicBool, only: Option<Range>) -> (Vec<Page>, bool, Vec<(usize, usize)>) {
+        use layout::PageList;
+        let p = super::pages::SheetPages::new(workbook, edited, sheets, file, cancel, only);
+        ((0..p.len()).filter_map(|i| p.page(i)).map(|p| p.into_owned()).collect(), p.cut, p.first)
     }
     /// The pages of a sheet. `only` replaces the print area.
     pub(super) fn page_layout(&self, h: &Arc<Sheet>, only: Option<Range>, f: &mut Fonts) -> Option<overlay::PageLayout> {
@@ -86,64 +71,6 @@ impl SheetView {
         });
         Some(overlay::PageLayout { areas: areas.collect(), scale: k })
     }
-    fn one_sheet(&mut self, f: &mut Fonts, every: &mut Vec<Page>, cancel: &std::sync::atomic::AtomicBool, only: Option<Range>) {
-        let Some(h) = self.sheet() else { return };
-        let titles = self.workbook.print_area(self.idx).1;
-        let title_cols = self.workbook.repeated_columns(self.idx);
-        let Some(overlay::PageLayout { areas, scale: k }) = self.page_layout(&h, only, f) else { return };
-        for (_, rows, cols) in &areas {
-            for (c0, c1) in cols {
-                for (f0, f1) in rows {
-                    if every.len() >= MAX_PAGES || cancel.load(std::sync::atomic::Ordering::Relaxed) {
-                        return;
-                    }
-                    let t = titles.filter(|t| t.1 < *f0);
-                    let tc = title_cols.filter(|t| t.1 < *c0);
-                    let p = self.on_paper(&h, Range { f0: *f0, c0: *c0, f1: *f1, c1: *c1 }, (t, tc), k * 0.75, f);
-                    // Pages that would be blank are not used.
-                    if p.commands.iter().any(|o| !matches!(o, Command::Clip { .. } | Command::EndClip)) {
-                        every.push(p);
-                    }
-                }
-            }
-        }
-    }
-    /// The header and the footer of the pages, which are numbered one sheet after another.
-    fn page_headers(&mut self, file: &str, f: &mut Fonts, every: &mut [Page], first: &[(usize, usize)]) {
-        let total = every.len();
-        let face = f.find("Carlito", false, false);
-        let (now, local) = (spreadsheet::eval::now(false), |v: f64, id: u32| ooxml::format::Format::builtin(id).number(v, false).text);
-        let (date, time) = (local(now, 14), local(now, 20));
-        let mut page = 0;
-        for (n, (sheet, from)) in first.iter().enumerate() {
-            let Some(h) = self.workbook.sheets.get(*sheet).cloned() else { continue };
-            let im = &h.print;
-            let to = first.get(n + 1).map_or(total, |x| x.1);
-            if let Some(k) = im.first_page {
-                page = k as usize - 1;
-            }
-            for (i, p) in every[*from..to].iter_mut().enumerate() {
-                page += 1;
-                let fields = spreadsheet::header_footer::Fields { page, pages: total, date: &date, time: &time, file, sheet: &h.name };
-                // The first one is that of each sheet; even or odd, by its number.
-                let (header, footer) = im.header_footer(i == 0, page);
-                for (s, y) in [(header, im.margin[4] + 8.), (footer, im.paper.1 - im.margin[5])] {
-                    for (k, t) in spreadsheet::header_footer::printed(s, &fields).iter().enumerate().filter(|t| !t.1.trim().is_empty()) {
-                        for (j, l) in t.lines().take(6).enumerate() {
-                            let shape = f.shape_text(&face, l);
-                            let an = shape.width * 10.;
-                            let x = match k {
-                                0 => im.margin[0],
-                                1 => (im.paper.0 - an) / 2.,
-                                _ => im.paper.0 - im.margin[1] - an,
-                            };
-                            p.commands.push(Command::Text { x, y: y + j as f32 * 12., size: 10., color: 0, shape, rotation: 0. });
-                        }
-                    }
-                }
-            }
-        }
-    }
     /// Up to where there is something to show, counting what spills out of its cell.
     fn content_range(&self, h: &Arc<Sheet>, f: &mut Fonts) -> Option<Range> {
         let (mut fi, mut co): (Option<u32>, Option<u32>) = (None, None);
@@ -180,7 +107,7 @@ impl SheetView {
         Some(Range { f0: 0, c0: 0, f1: fi?, c1: co? })
     }
     /// One page: the range `r`, with the title rows above it and the title columns at its left.
-    fn on_paper(&mut self, h: &Arc<Sheet>, r: Range, (titles, title_cols): (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, f: &mut Fonts) -> Page {
+    pub(super) fn on_paper(&mut self, h: &Arc<Sheet>, r: Range, (titles, title_cols): (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, f: &mut Fonts) -> Page {
         let im = &h.print;
         let mut p = Page { width: im.paper.0, height: im.paper.1, ..Default::default() };
         let zd = z as f64;
