@@ -93,19 +93,34 @@ pub(crate) fn date_items(shared: &mut Elem, all: &[Item]) {
         e.name = format!("{pre}d").into();
         e.set_attr("v", &iso_time(v));
     }
-    for k in ["containsMixedTypes", "containsNumber", "containsInteger", "minValue", "maxValue", "containsSemiMixedTypes", "containsBlank"] {
+    for k in ["containsMixedTypes", "containsNumber", "containsInteger", "minValue", "maxValue", "containsSemiMixedTypes", "containsBlank", "containsNonDate", "containsDate", "containsString", "minDate", "maxDate"] {
         shared.remove_attr(k);
     }
+    let is_day = |n: f64| (1. ..LAST as f64 + 1.).contains(&n);
+    let days = || all.iter().filter_map(|x| if let Item::Num(n) = x { Some(*n) } else { None }).filter(|n| is_day(*n));
+    let (Some(a), Some(b)) = (days().reduce(f64::min), days().reduce(f64::max)) else {
+        for (k, v) in crate::pivot_edit::shared_attrs(all) {
+            shared.set_attr(k, &v);
+        }
+        return;
+    };
     let blank = all.contains(&Item::Empty);
-    if blank { shared.set_attr("containsBlank", "1") } else { shared.set_attr("containsSemiMixedTypes", "0") };
-    for (k, v) in [("containsNonDate", "0"), ("containsDate", "1"), ("containsString", "0")] {
-        shared.set_attr(k, v);
-    }
-    let days = || all.iter().filter_map(|x| if let Item::Num(n) = x { Some(*n) } else { None });
-    if let (Some(a), Some(b)) = (days().reduce(f64::min), days().reduce(f64::max)) {
-        shared.set_attr("minDate", &iso_time(a));
-        shared.set_attr("maxDate", &iso(b.floor() as i64 + 1));
-    }
+    let texts = all.iter().any(|x| matches!(x, Item::Txt(_) | Item::Log(_) | Item::Error(_)));
+    let numbers = all.iter().any(|x| matches!(x, Item::Num(n) if !is_day(*n)));
+    let mut set = |on: bool, k: &str, v: &str| {
+        if on {
+            shared.set_attr(k, v);
+        }
+    };
+    set(!blank && !texts, "containsSemiMixedTypes", "0");
+    set(!numbers && !texts, "containsNonDate", "0");
+    set(true, "containsDate", "1");
+    set(!texts, "containsString", "0");
+    set(blank, "containsBlank", "1");
+    set(numbers || texts, "containsMixedTypes", "1");
+    set(numbers, "containsNumber", "1");
+    set(true, "minDate", &iso_time(a));
+    set(true, "maxDate", &iso(b.floor() as i64 + 1));
 }
 fn from_iso(s: &str) -> Option<i64> {
     crate::pivot_edit::date(s).map(|n| n.floor() as i64).filter(|n| (1..=LAST).contains(n))
@@ -351,13 +366,25 @@ impl Editor {
         })
         .map_err(err)
     }
-    /// The state of a timeline in its cache: what is chosen and from when to when there are dates.
-    pub(crate) fn write_state(&mut self, s: &Slicer, id: u32) -> R<()> {
-        let (Some(t), Source::Pivot { items, .. }) = (&s.time, &s.source) else { return Ok(()) };
+    /// The state of a timeline in its cache: what is chosen, tied to the filter of field `c` of the
+    /// pivot table of that sheet, and from when to when there are dates.
+    pub(crate) fn write_state(&mut self, s: &Slicer, id: u32, sheet: usize, c: usize) -> R<()> {
+        let (Some(t), Source::Pivot { parts, items, .. }) = (&s.time, &s.source) else { return Ok(()) };
         if !self.package.exists(&s.cache_part) {
             return Ok(());
         }
         let days = || items.iter().filter_map(|e| day_of(&e.key));
+        let mut tie: Vec<(&str, String)> = vec![];
+        if let (Some(_), Some(p)) = (t.span, parts.first()) {
+            let n = self.package.xml(p).map_err(err)?;
+            let filter = n.child("filters").and_then(|x| x.all_items("filter").find(|f| f.attr("type") == Some("dateBetween") && f.num("fld") == Some(c))?.num::<u32>("id"));
+            let book = self.workbook_part.clone();
+            let tab = self.package.xml(&book).map_err(err)?.child("sheets").and_then(|s| s.all_items("sheet").nth(sheet)?.num::<u32>("sheetId"));
+            if let (Some(f), Some(tab), Some(name)) = (filter, tab, n.attr("name")) {
+                tie = vec![("filterId", f.to_string()), ("filterTabId", tab.to_string()), ("filterPivotName", name.to_string())];
+            }
+            tie.push(("singleRangeFilterState", "1".into()));
+        }
         let bounds = days().min().zip(days().max()).map(|(a, b)| (step(Level::Years, a).0, step(Level::Years, b).1));
         edit(&mut self.package, &s.cache_part, |a| {
             let pre = match a.root.prefix() {
@@ -385,8 +412,16 @@ impl Editor {
             }
             x.set_attr("pivotCacheId", &id.to_string());
             x.set_attr("filterType", if t.span.is_some() { "dateBetween" } else { "unknown" });
-            for n in ["selection", "bounds"] {
-                x.remove(n);
+            for k in ["filterId", "filterTabId", "filterPivotName", "singleRangeFilterState"] {
+                x.remove_attr(k);
+            }
+            for (k, v) in &tie {
+                x.set_attr(k, v);
+            }
+            x.remove("selection");
+            // It cannot go without its bounds: with no dates left, those it had.
+            if bounds.is_some() {
+                x.remove("bounds");
             }
             x.children.splice(0..0, selection.into_iter().chain(bounds));
             Ok(())

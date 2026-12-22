@@ -69,7 +69,7 @@ fn a_pivot_table_filtered_by_dates() {
     assert_eq!((line(&m), totals(&m), m.slicer(0, 0)), (line(&l), totals(&l), l.slicer(0, 0)));
     let part = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
     let cache = part(&mut q, "xl/timelineCaches/timelineCache1.xml");
-    assert!(cache.contains("filterType=\"dateBetween\"><selection startDate=\"2026-01-01T00:00:00\" endDate=\"2026-03-31T00:00:00\"/><bounds startDate=\"2025-01-01T00:00:00\" endDate=\"2027-01-01T00:00:00\"/>"), "{cache}");
+    assert!(cache.contains("<selection startDate=\"2026-01-01T00:00:00\" endDate=\"2026-03-31T00:00:00\"/><bounds startDate=\"2025-01-01T00:00:00\" endDate=\"2027-01-01T00:00:00\"/>"), "{cache}");
     let pivot = part(&mut q, "xl/pivotTables/pivotTable1.xml");
     assert!(pivot.contains("type=\"dateBetween\"") && pivot.contains("val=\"46112\""), "{pivot}");
     let shared = part(&mut q, "xl/pivotCache/pivotCacheDefinition1.xml");
@@ -124,6 +124,7 @@ fn a_slicer_style_of_its_own() {
         let s = Settings { columns: 2, ..Settings::of(l.slicer(0, o).unwrap()) };
         e.paint_slicer(&mut l, 0, o, &s, "Mi estilo", color).unwrap();
     }
+    testdir::package::check("slicer styles", &e.bytes(&l).unwrap());
     let (mut m, mut f, _) = reread(&l, &mut e);
     for l in [&l, &m] {
         assert_eq!((l.slicer(0, 0).unwrap().style.as_deref(), l.slicer(0, 1).unwrap().style.as_deref(), l.slicer(0, 0).unwrap().columns), (Some("Mi estilo 1"), Some("Mi estilo 2"), 2));
@@ -167,4 +168,73 @@ fn sample_for_other_apps() {
     g.x = ooxml::chart::Axis { title: Some("Meses".into()), at_end: true, ..g.x };
     e.set_chart(&mut l, i, k, &g).unwrap();
     std::fs::write(std::env::var("SAMPLE").unwrap(), e.bytes(&l).unwrap()).unwrap();
+}
+
+/// The state of the timeline, the filter of the pivot table and its hidden items say the same.
+#[test]
+fn the_three_parts_of_a_filter_agree() {
+    let (mut l, mut e) = bank();
+    // Another filter was there first.
+    edit(&mut e.package, "xl/pivotTables/pivotTable1.xml", |a| {
+        write_filters(a, &[(2, Some((1, 9)))]);
+        Ok(())
+    })
+    .unwrap();
+    let s = l.slicer(0, 0).unwrap().periods().0[12].span;
+    e.choose_span(&mut l, 0, 0, Some(s), false).unwrap();
+    let parts = |l: &Workbook, e: &mut Editor| {
+        let b = e.bytes(l).unwrap();
+        testdir::package::check("a timeline", &b);
+        let mut q = Package::from_bytes(b).unwrap();
+        (q.xml("xl/timelineCaches/timelineCache1.xml").unwrap(), q.xml("xl/pivotTables/pivotTable1.xml").unwrap(), q.xml("xl/workbook.xml").unwrap(), q.xml("xl/pivotCache/pivotCacheDefinition1.xml").unwrap())
+    };
+    let (cache, pivot, book, shared) = parts(&l, &mut e);
+    let state = cache.child("state").unwrap();
+    let filter = pivot.child("filters").unwrap().all_items("filter").find(|f| f.attr("fld") == Some("0")).unwrap();
+    assert_ne!(filter.attr("id"), Some("1"), "the other one has it");
+    assert_eq!(state.attr("filterId"), filter.attr("id"));
+    assert_eq!(state.attr("filterPivotName"), pivot.attr("name"));
+    assert_eq!(state.attr("filterTabId"), book.find("sheet").unwrap().attr("sheetId"));
+    assert_eq!((state.attr("filterType"), state.attr("singleRangeFilterState")), (Some("dateBetween"), Some("1")));
+    assert_eq!(filters(&pivot).into_iter().find(|f| f.0 == 0).unwrap().1, s);
+    let selection = state.child("selection").unwrap();
+    assert_eq!((from_iso(selection.attr("startDate").unwrap()), from_iso(selection.attr("endDate").unwrap())), (Some(s.0), Some(s.1)));
+    // Hidden is just what is not in the span.
+    let dates: Vec<i64> = shared.child("cacheFields").unwrap().children[0].child("sharedItems").unwrap().children.iter().map(|d| from_iso(d.attr("v").unwrap()).unwrap()).collect();
+    let items = pivot.child("pivotFields").unwrap().children[0].child("items").unwrap();
+    let mut seen = 0;
+    for x in items.children.iter().filter(|x| x.attr("x").is_some()) {
+        let d = dates[x.num::<usize>("x").unwrap()];
+        assert_eq!(x.attr("h") == Some("1"), d < s.0 || d > s.1, "{d}");
+        seen += 1;
+    }
+    assert_eq!(seen, 5);
+    // Without a span nothing is tied.
+    e.choose_span(&mut l, 0, 0, None, false).unwrap();
+    let (cache, ..) = parts(&l, &mut e);
+    let state = cache.child("state").unwrap();
+    assert!(["filterId", "filterTabId", "filterPivotName", "singleRangeFilterState"].iter().all(|k| state.attr(k).is_none()) && state.child("selection").is_none() && state.child("bounds").is_some());
+}
+
+/// The dates of the source are erased, or turn into text: the timeline goes on having bounds.
+#[test]
+fn a_timeline_without_dates_left() {
+    for t in ["", "nada"] {
+        for chosen in [false, true] {
+            let (mut l, mut e) = bank();
+            if chosen {
+                let s = l.slicer(0, 0).unwrap().periods().0[12].span;
+                e.choose_span(&mut l, 0, 0, Some(s), false).unwrap();
+            }
+            e.write(&mut l, 0, (1..6).map(|f| (f, 0, t.to_string())).collect()).unwrap();
+            e.refresh_pivot(&mut l, 0, 0).unwrap();
+            let b = e.bytes(&l).unwrap();
+            testdir::package::check("no dates", &b);
+            let mut q = Package::from_bytes(b.clone()).unwrap();
+            let state = q.xml("xl/timelineCaches/timelineCache1.xml").unwrap();
+            let bounds = state.child("state").unwrap().child("bounds").unwrap();
+            assert_eq!(bounds.attr("startDate"), Some("2025-01-01T00:00:00"));
+            assert!(Workbook::from_package(&mut q, &mut |_| {}).unwrap().slicer(0, 0).unwrap().periods().0.is_empty());
+        }
+    }
 }

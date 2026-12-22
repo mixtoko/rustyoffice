@@ -389,7 +389,7 @@ impl Editor {
                 }
                 // The items are written when it is filled in.
                 o.push_str("</pivotTables>");
-                o.push_str(if time { "<state minimalRefreshVersion=\"6\" lastRefreshVersion=\"6\" pivotCacheId=\"1\" filterType=\"unknown\"/>" } else { "<data><tabular pivotCacheId=\"1\"/></data>" });
+                o.push_str(if time { "<state minimalRefreshVersion=\"6\" lastRefreshVersion=\"6\" pivotCacheId=\"1\" filterType=\"unknown\"><bounds startDate=\"2000-01-01T00:00:00\" endDate=\"2001-01-01T00:00:00\"/></state>" } else { "<data><tabular pivotCacheId=\"1\"/></data>" });
             }
             Source::Unknown => {}
         }
@@ -636,7 +636,7 @@ impl Editor {
             if s.time.is_some() {
                 let source = Source::Pivot { parts: parts.clone(), field: field.clone(), items: Arc::new(entries) };
                 let s = Slicer { source: source.clone(), ..(*s).clone() };
-                self.write_state(&s, id)?;
+                self.write_state(&s, id, sheet, c)?;
                 if let Content::Slicer(x) = &mut Arc::make_mut(&mut l.sheets[i]).objects[o].content {
                     Arc::make_mut(x).source = source;
                 }
