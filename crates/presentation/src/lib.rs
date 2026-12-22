@@ -5,6 +5,7 @@ pub mod animation;
 pub mod animation_pane;
 pub mod boolean;
 pub mod curve;
+pub mod designs;
 pub mod edit;
 mod embedded;
 mod text_edit;
@@ -1192,6 +1193,7 @@ fn with_map(t: &Theme, m: Option<&Node>) -> Theme {
                 r.colors[i] = c;
             }
         }
+        r.unmapped = t.colors.first_chunk().copied();
     }
     r
 }

@@ -12,7 +12,9 @@ fn chart_elem(f: &Elem) -> Option<&Elem> {
 }
 
 impl Editor {
-    fn chart_theme(&mut self, i: usize, f: &mut Fonts) -> R<Theme> {
+    /// The colours and letters a chart of the slide goes with.
+    pub fn chart_theme(&mut self, i: usize, f: &mut Fonts) -> R<Theme> {
+        self.synchronize();
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.root.to_node();
         self.q.refresh();

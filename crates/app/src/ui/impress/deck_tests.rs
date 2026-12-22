@@ -90,8 +90,13 @@ fn slides_go_to_another_window() {
     b.app.paste_from(&mut Memory(Some(o.clone())));
     b.paint();
     assert_eq!(count(&mut b), (3, 2));
-    b.app.paste_from(&mut Memory(Some(o)));
+    b.app.paste_from(&mut Memory(Some(o.clone())));
     assert_eq!(count(&mut b), (5, 2), "the design came with the first ones");
+    let mut c = bench();
+    c.app.make(Action::PasteValues);
+    c.app.paste_from(&mut Memory(Some(o)));
+    assert_eq!(count(&mut c), (3, 1), "with the design there is");
+    assert!(!c.app.values_only);
     // Damaged bytes do nothing.
     assert_eq!(b.app.paste_slides_from(&[MAGIC, b"xx"].concat()), Some(false));
     assert_eq!(b.app.paste_slides_from(b"xx"), None);

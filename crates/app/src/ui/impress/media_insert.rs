@@ -51,8 +51,9 @@ impl App {
         let mut px = vec![0x2B2B2Bu32; w * h];
         let mut l = Canvas::new(&mut px, w, h);
         let mut o = vec![];
-        let (cx, cy) = (w as f32 / 2., h as f32 / 2. - 24.);
-        super::media_view::play_mark(&mut o, cx, cy, if video { 60. } else { 48. }, video);
+        let (cx, cy) = (w as f32 / 2., h as f32 / 2.);
+        // Where and as large as the mark drawn over it, which hides it.
+        super::media_view::play_mark(&mut o, cx, cy, super::media_view::mark_radius(w as f32, h as f32), video);
         let tw = self.raw_width(name, 22., false).min(w as f32 - 40.);
         self.raw_clipped(&mut o, name, cx - tw / 2., h as f32 - 52., w as f32 - 40., 22., 0xE6E6E6);
         self.painter.paint(&mut l, &o, 1., 0., 0.);
@@ -111,7 +112,10 @@ impl App {
             self.notify(e);
             return;
         }
-        self.with_slides(|v, f| v.insert_object(f, placing::Fit::Natural(size.0.max(1.), size.1.max(1.)), |e, i, _| e.insert_media(i, b, ext, mime, &name, poster, size)));
+        // The card has no size of its own: a video takes all the room there is for it.
+        let k = if mime.starts_with("video/") { 8. } else { 1. };
+        let fit = placing::Fit::Natural(size.0.max(1.) * k, size.1.max(1.) * k);
+        self.with_slides(|v, f| v.insert_object(f, fit, |e, i, _| e.insert_media(i, b, ext, mime, &name, poster, size)));
     }
 }
 
