@@ -111,6 +111,17 @@ mod tests {
         let q = d.join("b.pdf");
         std::fs::write(&q, b"not a pdf").unwrap();
         assert!(!crate::formats::pdf(&q));
+        // Text that mentions the header near its start is still text; a PDF after some junk,
+        // named so, is a PDF.
+        let md = d.join("notes.md");
+        std::fs::write(&md, b"# Notes\n\nA file starts with %PDF-1.7 and then...\n").unwrap();
+        assert!(!crate::formats::pdf(&md) && crate::formats::kind(&md) != Some(odf::Kind::Drawing));
+        assert!(crate::formats::read(&md).is_ok());
+        let junk = d.join("c.pdf");
+        let mut b = b"junk before\n".to_vec();
+        b.extend_from_slice(include_bytes!("../../pdf_import/tests/fixtures/libreoffice-draw.pdf"));
+        std::fs::write(&junk, b).unwrap();
+        assert!(crate::formats::pdf(&junk));
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

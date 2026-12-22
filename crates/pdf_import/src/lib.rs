@@ -61,9 +61,10 @@ impl From<file::Error> for Error {
     }
 }
 
-/// Whether the bytes start like a PDF (the header may come after some junk).
-pub fn is_pdf(b: &[u8]) -> bool {
-    b[..b.len().min(1024)].windows(5).any(|w| w == b"%PDF-")
+/// Whether the bytes are a PDF: the header at the start, or, for a file named `.pdf`
+/// (`named`), after some junk in the first kilobyte, as readers accept.
+pub fn is_pdf(b: &[u8], named: bool) -> bool {
+    b.starts_with(b"%PDF-") || (named && b[..b.len().min(1024)].windows(5).any(|w| w == b"%PDF-"))
 }
 
 struct PageRef {
@@ -114,7 +115,9 @@ impl Document {
         let cat = f.catalog();
         let Some(root) = cat.get(b"Pages").cloned() else { return };
         // (node, inherited resources, media box, crop box, rotation)
-        type Inherited = (Option<Obj>, Option<[f64; 4]>, Option<[f64; 4]>, i64);
+        type Inherited = (Option<Rc<Dict>>, Option<[f64; 4]>, Option<[f64; 4]>, i64);
+        // Resources read once, shared by the pages that use them.
+        let mut shared: std::collections::HashMap<u32, Rc<Dict>> = Default::default();
         let mut stack: Vec<(Obj, Inherited, usize)> = vec![(root, (None, None, None, 0), 0)];
         let mut seen: std::collections::HashSet<u32> = Default::default();
         let mut pages = vec![];
@@ -131,7 +134,20 @@ impl Document {
             }
             let o = f.resolve(&node);
             let Some(d) = o.as_dict() else { continue };
-            let res = d.get(b"Resources").cloned().or(inh.0.clone());
+            let res = match d.get(b"Resources") {
+                Some(r @ Obj::Ref(n, _)) => match shared.get(n) {
+                    Some(x) => Some(x.clone()),
+                    None => {
+                        let x = f.resolve(r).as_dict().cloned().map(Rc::new);
+                        if let Some(x) = &x {
+                            shared.insert(*n, x.clone());
+                        }
+                        x
+                    }
+                },
+                Some(r) => r.as_dict().cloned().map(Rc::new),
+                None => inh.0.clone(),
+            };
             let media = rect(f, d.get(b"MediaBox")).or(inh.1);
             let crop = rect(f, d.get(b"CropBox")).or(inh.2);
             let rotate = d.get(b"Rotate").and_then(|x| f.resolve(x).as_i64()).unwrap_or(inh.3);
@@ -140,8 +156,7 @@ impl Document {
             if is_page {
                 let media = media.unwrap_or([0., 0., 612., 792.]);
                 let bbox = crop.map(|c| content::intersect(c, media)).filter(|c| c[2] - c[0] >= 1. && c[3] - c[1] >= 1.).unwrap_or(media);
-                let resources = res.map(|r| f.resolve(&r).as_dict().cloned()).flatten().map(Rc::new);
-                pages.push(PageRef { resources, contents: d.get(b"Contents").cloned(), bbox, rotate: rotate.rem_euclid(360) / 90 * 90 });
+                pages.push(PageRef { resources: res, contents: d.get(b"Contents").cloned(), bbox, rotate: rotate.rem_euclid(360) / 90 * 90 });
             } else if let Some(k) = kids.as_ref().and_then(|k| k.as_array()) {
                 for kid in k.iter().rev().take(MAX_PAGES) {
                     stack.push((kid.clone(), (res.clone(), media, crop, rotate), depth + 1));
@@ -175,14 +190,20 @@ impl Document {
         let f = &self.file;
         let contents: Vec<Obj> = match p.contents.as_ref().map(|c| f.resolve(c)).as_deref() {
             Some(Obj::Array(a)) => a.to_vec(),
-            Some(o @ Obj::Stream(_)) => vec![o.clone()],
+            // By reference, so that pages sharing it decode it once.
+            Some(Obj::Stream(_)) => p.contents.iter().cloned().collect(),
             _ => vec![],
         };
         // The streams of a page are one content: joined with a space between them.
+        // A single stream is played as it is (and kept, when pages share it).
         let mut data = vec![];
-        for c in contents.iter().take(10_000) {
-            if let Some(s) = f.resolve(c).as_stream() {
-                if let Some((b, _)) = f.decode(s) {
+        if let [c] = &contents[..] {
+            if let Some(b) = f.decode_shared(c) {
+                it.run(&b, p.resources.as_ref(), 0);
+            }
+        } else {
+            for c in contents.iter().take(10_000) {
+                if let Some(b) = f.decode_shared(c) {
                     if data.len() + b.len() > filters::MAX_OUTPUT {
                         break;
                     }
@@ -190,8 +211,8 @@ impl Document {
                     data.push(b'\n');
                 }
             }
+            it.run(&data, p.resources.as_ref(), 0);
         }
-        it.run(&data, p.resources.as_ref(), 0);
         (std::mem::take(&mut it.items), it.warnings)
     }
 }
@@ -209,6 +230,12 @@ pub struct Converted {
     pub warnings: Vec<String>,
 }
 
+/// Most shapes, pictures and lines of text of a whole document.
+const MAX_DOC_ITEMS: usize = 1_000_000;
+/// Most bytes of drawing XML of a whole document (the editor reads it all at once).
+const MAX_XML: usize = 96 << 20;
+const TOO_MUCH: &str = "el PDF es demasiado grande o complejo: se ha dejado fuera una parte";
+
 /// Pages `pages` of the document as an ODG drawing.
 pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) -> Converted {
     let mut w = odg::Writer::new(opts);
@@ -222,22 +249,33 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
         warn("el PDF estaba dañado y se ha leído como se ha podido");
     }
     let first = doc.page_size(pages.start).unwrap_or((612., 792.));
+    let mut total = 0;
     for i in pages.start..pages.end.min(doc.page_count()) {
+        if total >= MAX_DOC_ITEMS || w.xml_len() >= MAX_XML {
+            warn(TOO_MUCH);
+            break;
+        }
         let size = doc.page_size(i).unwrap_or(first);
         if (size.0 - first.0).abs() > 1. || (size.1 - first.1).abs() > 1. {
             warn("las páginas del PDF de otro tamaño toman el de la primera");
         }
-        let (items, notes) = doc.items(i);
+        let (mut items, notes) = doc.items(i);
+        items.truncate(MAX_DOC_ITEMS - total);
+        total += items.len();
         for n in notes {
             warn(match n {
                 "gradients become plain colours" => "los degradados y tramas del PDF se convierten en colores lisos",
                 "too many objects" => "una página del PDF tiene demasiados objetos: se han dejado algunos fuera",
+                "too much work" => TOO_MUCH,
                 _ => "una parte del contenido del PDF no se ha podido leer",
             });
         }
         for n in w.page(&doc.file, size, items) {
             warn(n);
         }
+    }
+    if doc.file.exhausted.get() {
+        warn(TOO_MUCH);
     }
     Converted { odg: w.finish(first), warnings }
 }
@@ -248,5 +286,7 @@ pub fn to_odg(data: Vec<u8>, password: Option<&str>, opts: &Options) -> Result<C
     Ok(convert(&d, 0..d.page_count(), opts))
 }
 
+#[doc(hidden)]
+pub mod hostile;
 #[cfg(test)]
 mod tests;

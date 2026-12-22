@@ -847,3 +847,4 @@ las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	les images JPEG 2
 falta el catálogo del documento	le catalogue du document est absent
 no tiene páginas	il n’a aucune page
 un cifrado distinto del estándar	un chiffrement autre que le standard
+el PDF es demasiado grande o complejo: se ha dejado fuera una parte	le PDF est trop volumineux ou complexe : une partie a été laissée de côté

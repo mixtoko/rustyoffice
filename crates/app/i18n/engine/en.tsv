@@ -848,3 +848,4 @@ las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	JPEG 2000, JBIG2 
 falta el catálogo del documento	the document catalogue is missing
 no tiene páginas	it has no pages
 un cifrado distinto del estándar	an encryption other than the standard one
+el PDF es demasiado grande o complejo: se ha dejado fuera una parte	the PDF is too large or complex: part of it has been left out

@@ -31,9 +31,13 @@ pub struct Stream {
     pub raw: Vec<u8>,
 }
 
+/// Most keys kept from one dictionary (real ones have a few dozen).
+pub const MAX_KEYS: usize = 4096;
+
 impl Dict {
+    /// The value of `k`; with the key repeated, the last one (as they are read without a search).
     pub fn get(&self, k: &[u8]) -> Option<&Obj> {
-        self.0.iter().find(|(n, _)| n == k).map(|x| &x.1)
+        self.0.iter().rev().find(|(n, _)| n == k).map(|x| &x.1)
     }
     pub fn insert(&mut self, k: &[u8], v: Obj) {
         match self.0.iter_mut().find(|(n, _)| n == k) {
@@ -368,8 +372,8 @@ impl<'a> Lexer<'a> {
                     // A keyword where a value should be is skipped.
                     Some(t) => {
                         if let Some(v) = self.object_from(t, depth + 1) {
-                            if d.0.len() < MAX_ITEMS {
-                                d.insert(&k, v)
+                            if d.0.len() < MAX_KEYS {
+                                d.0.push((k, v));
                             }
                         }
                     }

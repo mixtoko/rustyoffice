@@ -1,0 +1,203 @@
+//! Small files built to exhaust the reader: each one asked for gigabytes, minutes or a panic
+//! before its limit was added. The tests check that they no longer do, and the fuzzer starts
+//! from them.
+use std::io::Write;
+
+fn zlib(b: &[u8]) -> Vec<u8> {
+    let mut e = flate2::write::ZlibEncoder::new(vec![], flate2::Compression::best());
+    // Writing to memory does not fail.
+    let _ = e.write_all(b);
+    e.finish().unwrap_or_default()
+}
+fn stream(dict: &str, data: &[u8]) -> Vec<u8> {
+    let mut v = format!("<<{dict}/Length {}>>\nstream\n", data.len()).into_bytes();
+    v.extend_from_slice(data);
+    v.extend_from_slice(b"\nendstream");
+    v
+}
+/// A PDF from its objects (numbered from 1), with a cross-reference table.
+pub fn assemble(objects: &[Vec<u8>], trailer: &str) -> Vec<u8> {
+    let mut b = b"%PDF-1.7\n".to_vec();
+    let mut offs = vec![];
+    for (i, o) in objects.iter().enumerate() {
+        offs.push(b.len());
+        b.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+        b.extend_from_slice(o);
+        b.extend_from_slice(b"\nendobj\n");
+    }
+    let x = b.len();
+    b.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
+    for o in offs {
+        b.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    b.extend_from_slice(format!("trailer\n<</Size {}/Root 1 0 R{trailer}>>\nstartxref\n{x}\n%%EOF\n", objects.len() + 1).as_bytes());
+    b
+}
+/// One page with `content`, its resources (written as a dictionary) and more objects from 5 on.
+fn page(media: &str, resources: &str, content: &[u8], more: Vec<Vec<u8>>) -> Vec<u8> {
+    let mut o = vec![
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        format!("<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[{media}]>>").into_bytes(),
+        format!("<</Type/Page/Parent 2 0 R/Resources<<{resources}>>/Contents 4 0 R>>").into_bytes(),
+        stream("/Filter/FlateDecode", &zlib(content)),
+    ];
+    o.extend(more);
+    assemble(&o, "")
+}
+
+/// A CID font whose `/W` covers from -1 to the largest integer.
+pub fn cid_widths() -> Vec<u8> {
+    page("0 0 612 792", "/Font<</F 5 0 R>>", b"BT /F 12 Tf 72 700 Td <00010002> Tj ET", vec![
+        b"<</Type/Font/Subtype/Type0/BaseFont/X/Encoding/Identity-H/DescendantFonts[6 0 R]>>".to_vec(),
+        b"<</Type/Font/Subtype/CIDFontType2/BaseFont/X/W[-1 9223372036854775807 500 0[1 2 3]]>>".to_vec(),
+    ])
+}
+
+/// A `ToUnicode` that gives thirty thousand characters to one code and to a range of all of them.
+pub fn long_to_unicode() -> Vec<u8> {
+    let long = "0041".repeat(30_000);
+    let cmap = format!("1 begincodespacerange <0000> <FFFF> endcodespacerange 1 beginbfchar <0001> <{long}> endbfchar 1 beginbfrange <0000> <FFFF> <{long}> endbfrange");
+    page("0 0 612 792", "/Font<</F 5 0 R>>", b"BT /F 12 Tf 72 700 Td <0001000100010001> Tj ET", vec![
+        format!("<</Type/Font/Subtype/Type0/BaseFont/X/Encoding/Identity-H/DescendantFonts[<</Subtype/CIDFontType2>>]/ToUnicode 6 0 R>>").into_bytes(),
+        stream("/Filter/FlateDecode", &zlib(cmap.as_bytes())),
+    ])
+}
+
+/// Thousands of streams without `endstream`, in a file whose cross-reference is lost.
+pub fn streams_without_end(n: usize) -> Vec<u8> {
+    let mut b = b"%PDF-1.7\n1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj\n2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj\n3 0 obj <</Type/Page/Parent 2 0 R/Contents 4 0 R>> endobj\n".to_vec();
+    for k in 0..n {
+        b.extend_from_slice(format!("{} 0 obj <</Length 99999999>> stream\n0 0 1 1 re f\n", k + 4).as_bytes());
+    }
+    b.extend_from_slice(b"trailer <</Root 1 0 R>>\n%%EOF\n");
+    b
+}
+
+/// Object streams of 16 MB each once decompressed, found by rebuilding the cross-reference.
+pub fn object_streams(n: usize) -> Vec<u8> {
+    let mut o = vec![b"<</Type/Catalog/Pages 2 0 R>>".to_vec(), b"<</Type/Pages/Kids[3 0 R]/Count 1>>".to_vec(), b"<</Type/Page/Parent 2 0 R>>".to_vec()];
+    for k in 0..n {
+        let mut data = format!("{} 0 ", 1000 + k).into_bytes();
+        data.resize(16 << 20, b' ');
+        data.extend_from_slice(b"<<>>");
+        o.push(stream("/Type/ObjStm/N 1/First 0/Filter/FlateDecode", &zlib(&data)));
+    }
+    // Without a cross-reference: the reader has to look at every object.
+    let mut b = assemble(&o, "");
+    let x = b.windows(5).rposition(|w| w == b"xref\n").unwrap_or(0);
+    b.truncate(x);
+    b.extend_from_slice(b"trailer <</Root 1 0 R>>\n%%EOF\n");
+    b
+}
+
+/// `pages` pages that share a content of `shapes` rectangles.
+pub fn many_pages(pages: usize, shapes: usize) -> Vec<u8> {
+    let kids: String = (0..pages).map(|k| format!("{} 0 R ", 5 + k)).collect();
+    let content = "0 0 1 1 re f\n".repeat(shapes);
+    let mut o = vec![
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        format!("<</Type/Pages/Kids[{kids}]/Count {pages}/MediaBox[0 0 612 792]>>").into_bytes(),
+        b"<<>>".to_vec(),
+        stream("/Filter/FlateDecode", &zlib(content.as_bytes())),
+    ];
+    for _ in 0..pages {
+        o.push(b"<</Type/Page/Parent 2 0 R/Contents 4 0 R>>".to_vec());
+    }
+    assemble(&o, "")
+}
+
+/// A form of `spaces` blank bytes, drawn three times by each of ten nested forms.
+pub fn nested_forms(spaces: usize) -> Vec<u8> {
+    let levels = 10;
+    let mut more = vec![];
+    for k in 0..levels {
+        // Form k is object 5 + k and draws form k + 1 three times.
+        let next = 5 + k + 1;
+        more.push(stream(&format!("/Type/XObject/Subtype/Form/BBox[0 0 612 792]/Resources<</XObject<</X {next} 0 R>>>>/Filter/FlateDecode"), &zlib(b"/X Do /X Do /X Do")));
+    }
+    more.push(stream("/Type/XObject/Subtype/Form/BBox[0 0 612 792]/Filter/FlateDecode", &zlib(&vec![b' '; spaces])));
+    page("0 0 612 792", "/XObject<</X 5 0 R>>", b"/X Do", more)
+}
+
+/// A dictionary of `n` keys.
+pub fn many_keys(n: usize) -> Vec<u8> {
+    let mut d = String::from("<</Type/Page/Parent 2 0 R");
+    for k in 0..n {
+        d.push_str(&format!("/K{k} {k}"));
+    }
+    d.push_str(">>");
+    assemble(&[b"<</Type/Catalog/Pages 2 0 R>>".to_vec(), b"<</Type/Pages/Kids[3 0 R]/Count 1>>".to_vec(), d.into_bytes()], "")
+}
+
+/// An image of 8192×8192 in 32 colourants with one row of data.
+pub fn huge_image() -> Vec<u8> {
+    let names: String = (0..32).map(|k| format!("/C{k}")).collect();
+    let row = vec![0x55u8; 8192 * 32 / 8];
+    page("0 0 612 792", "/XObject<</I 5 0 R>>", b"q 500 0 0 500 50 50 cm /I Do Q", vec![stream(
+        &format!("/Type/XObject/Subtype/Image/Width 8192/Height 8192/BitsPerComponent 1/ColorSpace[/DeviceN[{names}]/DeviceRGB<</FunctionType 2/Domain[0 1]/C0[0 0 0]/C1[1 1 1]/N 1>>]/Filter/FlateDecode"),
+        &zlib(&row),
+    )])
+}
+
+/// Numbers at the end of the integers where the reader adds to them.
+pub fn huge_numbers() -> Vec<u8> {
+    let mut b = page("0 0 612 792", "/Font<</F 5 0 R>>", b"BT /F 12 Tf 72 700 Td (ab) Tj ET", vec![
+        b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/FirstChar 9223372036854775807/Widths[1 2 3]/Encoding<</Differences[9223372036854775807/a/b/c]>>>>".to_vec(),
+    ]);
+    // A section of the cross-reference that starts at the largest number.
+    let at = b.len();
+    b.extend_from_slice(format!("xref\n9223372036854775807 2\n0000000000 65535 f \n0000000009 00000 n \ntrailer <</Size 3/Root 1 0 R/Prev {}>>\nstartxref\n{at}\n%%EOF\n", b.windows(5).rposition(|w| w == b"xref\n").unwrap_or(0)).as_bytes());
+    // And a cross-reference stream whose `/Index` starts there too.
+    let rows = [1u8, 0, 9, 0];
+    let x = b.len();
+    b.extend_from_slice(format!("99 0 obj <</Type/XRef/Size 3/W[1 2 1]/Index[9223372036854775807 1 0 1]/Root 1 0 R/Prev {at}/Length {}>> stream\n", rows.len()).as_bytes());
+    b.extend_from_slice(&rows);
+    b.extend_from_slice(format!("\nendstream endobj\nstartxref\n{x}\n%%EOF\n").as_bytes());
+    b
+}
+
+/// Matrices that reach infinity, around text and a picture.
+pub fn infinite_matrices() -> Vec<u8> {
+    page("0 0 612 792", "/Font<</F 5 0 R>>", b"q 1e300 1e300 1e300 1e300 0 0 cm 1e300 0 0 1e300 0 0 cm BT /F 12 Tf (x) Tj ET BI /W 1 /H 1 /BPC 8 /CS /G ID \x80 EI Q", vec![b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>".to_vec()])
+}
+
+/// `n` lines of one short word, each below the other, which make a single paragraph.
+pub fn many_lines(n: usize) -> Vec<u8> {
+    let mut c = String::from("BT /F 0.2 Tf 10 59990 Td 0.24 TL ");
+    for _ in 0..n {
+        c.push_str("(a) ' ");
+    }
+    c.push_str("ET");
+    page("0 0 1000 60000", "/Font<</F 5 0 R>>", c.as_bytes(), vec![b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>".to_vec()])
+}
+
+/// Two pages with an inline image each, of different colours.
+pub fn two_inline_images() -> Vec<u8> {
+    let o = vec![
+        b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
+        b"<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2/MediaBox[0 0 612 792]>>".to_vec(),
+        b"<</Type/Page/Parent 2 0 R/Contents 4 0 R>>".to_vec(),
+        stream("", b"q 100 0 0 100 50 50 cm BI /W 1 /H 1 /BPC 8 /CS /RGB ID \xff\x00\x00 EI Q"),
+        b"<</Type/Page/Parent 2 0 R/Contents 6 0 R>>".to_vec(),
+        stream("", b"q 100 0 0 100 50 50 cm BI /W 1 /H 1 /BPC 8 /CS /RGB ID \x00\x00\xff EI Q"),
+    ];
+    assemble(&o, "")
+}
+
+/// All of them, as the fuzzer's seeds (in sizes that keep it fast).
+pub fn all() -> Vec<Vec<u8>> {
+    vec![
+        cid_widths(),
+        long_to_unicode(),
+        streams_without_end(3000),
+        object_streams(8),
+        many_pages(2000, 2_000),
+        nested_forms(1 << 20),
+        many_keys(20_000),
+        huge_image(),
+        huge_numbers(),
+        infinite_matrices(),
+        many_lines(2000),
+        two_inline_images(),
+    ]
+}

@@ -458,8 +458,8 @@ pub fn binary() -> Vec<Vec<u8>> {
 pub const PDF_PASSWORD: &str = "clave";
 
 /// PDF: the ones LibreOffice exported for the import tests (one encrypted with
-/// [`PDF_PASSWORD`]), and one written by hand without compression, with an object of each kind
-/// the importer reads, so that mutations land on them.
+/// [`PDF_PASSWORD`]), one written by hand without compression, with an object of each kind
+/// the importer reads, so that mutations land on them, and the importer's hostile files.
 pub fn pdf() -> Vec<Vec<u8>> {
     let content = "q 1 0 0 rg 10 10 100 50 re f Q 0 0 1 RG 2 w [4 2] 0 d 10 100 m 50 150 90 150 130 100 c S \
         BT /F1 12 Tf 1 0 0 1 20 700 Tm (Hello) Tj [(W) 80 (orld)] TJ T* (more) ' ET \
@@ -489,10 +489,13 @@ pub fn pdf() -> Vec<Vec<u8>> {
         f.extend_from_slice(format!("{a:010} 00000 n \n").as_bytes());
     }
     f.extend_from_slice(format!("trailer\n<</Size {}/Root 1 0 R>>\nstartxref\n{x}\n%%EOF\n", objects.len() + 1).as_bytes());
-    vec![
+    // And the files that once exhausted the reader, so that mutations start next to its limits.
+    let mut v = vec![
         f,
         include_bytes!("../../pdf_import/tests/fixtures/libreoffice-draw.pdf").to_vec(),
         include_bytes!("../../pdf_import/tests/fixtures/libreoffice-writer.pdf").to_vec(),
         include_bytes!("../../pdf_import/tests/fixtures/libreoffice-password.pdf").to_vec(),
-    ]
+    ];
+    v.extend(pdf_import::hostile::all());
+    v
 }

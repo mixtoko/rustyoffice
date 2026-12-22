@@ -7,6 +7,12 @@ use std::collections::HashMap;
 const MAX_MAPPINGS: usize = 1 << 20;
 /// Longest range expanded one by one.
 const MAX_RANGE: u32 = 1 << 16;
+/// Longest text of one code, in UTF-16 units (ligatures and decomposed letters are short).
+const MAX_UNITS: usize = 32;
+/// Memory one CMap may take: its text, and some for each mapping.
+const MAX_SIZE: usize = 16 << 20;
+/// Memory counted for each mapping besides its text.
+const ENTRY: usize = 48;
 
 #[derive(Default, Debug)]
 pub struct CMap {
@@ -16,19 +22,27 @@ pub struct CMap {
     /// CID ranges kept as ranges: (low, high, first CID).
     pub cid_ranges: Vec<(u32, u32, u32)>,
     pub text: HashMap<u32, String>,
+    /// Memory taken, and what it may take.
+    size: usize,
+    budget: usize,
 }
 
 fn code(s: &[u8]) -> u32 {
     s.iter().take(4).fold(0u32, |a, b| a << 8 | *b as u32)
 }
 fn utf16(s: &[u8]) -> String {
-    let u: Vec<u16> = s.chunks(2).map(|c| if c.len() == 2 { u16::from_be_bytes([c[0], c[1]]) } else { c[0] as u16 }).collect();
+    let u: Vec<u16> = s.chunks(2).take(MAX_UNITS).map(|c| if c.len() == 2 { u16::from_be_bytes([c[0], c[1]]) } else { c[0] as u16 }).collect();
     String::from_utf16_lossy(&u)
 }
 
 impl CMap {
+    #[cfg(test)]
     pub fn parse(b: &[u8]) -> CMap {
-        let mut m = CMap::default();
+        CMap::parse_within(b, MAX_SIZE)
+    }
+    /// Reads a CMap taking at most `budget` bytes (and `MAX_SIZE`); what does not fit is left out.
+    pub fn parse_within(b: &[u8], budget: usize) -> CMap {
+        let mut m = CMap { budget: budget.min(MAX_SIZE), ..CMap::default() };
         let mut l = Lexer::new(b, 0);
         let mut stack: Vec<Obj> = vec![];
         let mut n = 0usize;
@@ -70,7 +84,7 @@ impl CMap {
                                 match &p[2] {
                                     Obj::Str(d) => {
                                         // The last UTF-16 unit counts up.
-                                        let mut u: Vec<u16> = d.chunks(2).map(|c| if c.len() == 2 { u16::from_be_bytes([c[0], c[1]]) } else { c[0] as u16 }).collect();
+                                        let mut u: Vec<u16> = d.chunks(2).take(MAX_UNITS).map(|c| if c.len() == 2 { u16::from_be_bytes([c[0], c[1]]) } else { c[0] as u16 }).collect();
                                         for c in lo..=hi {
                                             m.put_text(c, String::from_utf16_lossy(&u));
                                             if let Some(x) = u.last_mut() {
@@ -92,7 +106,7 @@ impl CMap {
                         b"endcidchar" => {
                             for p in stack.chunks_exact(2) {
                                 if let (Some(a), Some(c)) = (p[0].as_str(), p[1].as_i64()) {
-                                    if m.cids.len() < MAX_MAPPINGS && c >= 0 {
+                                    if m.cids.len() < MAX_MAPPINGS && c >= 0 && m.take(ENTRY) {
                                         m.cids.insert(code(a), c as u32);
                                     }
                                 }
@@ -101,7 +115,7 @@ impl CMap {
                         b"endcidrange" => {
                             for p in stack.chunks_exact(3) {
                                 if let (Some(lo), Some(hi), Some(c)) = (p[0].as_str(), p[1].as_str(), p[2].as_i64()) {
-                                    if m.cid_ranges.len() < MAX_MAPPINGS && c >= 0 && code(hi) >= code(lo) {
+                                    if m.cid_ranges.len() < MAX_MAPPINGS && c >= 0 && code(hi) >= code(lo) && m.take(ENTRY) {
                                         m.cid_ranges.push((code(lo), code(hi), c as u32));
                                     }
                                 }
@@ -128,9 +142,20 @@ impl CMap {
         m
     }
     fn put_text(&mut self, c: u32, s: String) {
-        if self.text.len() < MAX_MAPPINGS {
+        if self.text.len() < MAX_MAPPINGS && self.take(ENTRY + s.len()) {
             self.text.insert(c, s);
         }
+    }
+    fn take(&mut self, n: usize) -> bool {
+        let ok = self.size + n <= self.budget;
+        if ok {
+            self.size += n;
+        }
+        ok
+    }
+    /// Memory it takes, roughly.
+    pub fn size(&self) -> usize {
+        self.size
     }
     /// The next code in `b` and its length, by the code space ranges (2 bytes without them).
     pub fn next_code(&self, b: &[u8]) -> (u32, usize) {
@@ -152,7 +177,7 @@ impl CMap {
         if let Some(x) = self.cids.get(&c) {
             return *x;
         }
-        self.cid_ranges.iter().find(|r| c >= r.0 && c <= r.1).map_or(c, |r| r.2 + (c - r.0))
+        self.cid_ranges.iter().find(|r| c >= r.0 && c <= r.1).map_or(c, |r| r.2.wrapping_add(c - r.0))
     }
 }
 
@@ -178,5 +203,11 @@ mod tests {
         assert_eq!(one.next_code(&[0x41, 0x81, 0x40]), (0x41, 1));
         assert_eq!(one.next_code(&[0x81, 0x40]), (0x8140, 2));
         let _ = CMap::parse(b"<00> <FFFFFFFF> <0041> endbfrange beginbfrange [ [ [ endbfchar");
+        // A text of thousands of characters for each code is cut, and the whole has a ceiling.
+        let long = format!("1 beginbfchar <01> <{}> endbfchar 1 beginbfrange <0000> <FFFF> <{}> endbfrange", "0041".repeat(30_000), "0042".repeat(30_000));
+        let m = CMap::parse(long.as_bytes());
+        assert_eq!(m.text[&1].len(), MAX_UNITS);
+        assert!(m.size() <= MAX_SIZE && m.text.values().map(|t| t.len()).sum::<usize>() <= MAX_SIZE);
+        assert!(CMap::parse_within(long.as_bytes(), 1000).text.len() < 20);
     }
 }

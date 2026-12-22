@@ -291,3 +291,144 @@ fn password_from_libreoffice() {
     let c = to_odg(fixture("libreoffice-password.pdf"), Some("clave"), &Options::default()).unwrap();
     assert!(content_of(&c.odg).contains("Título de la carta"));
 }
+
+/// Converts a hostile file, which has to end quickly and without panicking.
+fn hostile(name: &str, b: Vec<u8>, seconds: f64) -> (Document, Converted) {
+    let t = std::time::Instant::now();
+    let d = Document::open(b, None).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let c = convert(&d, 0..d.page_count(), &Options::default());
+    let s = t.elapsed().as_secs_f64();
+    assert!(s < seconds, "{name}: {s:.1} s");
+    (d, c)
+}
+
+#[test]
+fn widths_of_a_cid_font_to_the_largest_integer() {
+    let (d, _) = hostile("cid", crate::hostile::cid_widths(), 2.);
+    let fonts = d.file.fonts.borrow();
+    let mut g = vec![];
+    fonts.values().next().unwrap().glyphs(&[0, 1, 0, 2], &mut g);
+    let w: Vec<f64> = g.iter().map(|g| (g.width * 1000.).round()).collect();
+    assert_eq!(w, [2., 3.]);
+}
+
+#[test]
+fn a_long_to_unicode_is_cut() {
+    let (d, c) = hostile("tounicode", crate::hostile::long_to_unicode(), 5.);
+    let x = content_of(&c.odg);
+    // Each code stands for at most 32 characters.
+    // (The range counts up its last character: 31 «A» and a «B».)
+    assert!(x.contains(&format!("{}B", "A".repeat(31))) && !x.contains(&"A".repeat(32)), "{x}");
+    let fonts = d.file.fonts.borrow();
+    let f = fonts.values().next().unwrap();
+    let mut g = vec![];
+    f.glyphs(&[0, 1, 0, 2], &mut g);
+    assert!(g.iter().all(|g| g.text.chars().count() <= 32));
+}
+
+#[test]
+fn streams_without_endstream_are_copied_once() {
+    let b = crate::hostile::streams_without_end(3000);
+    let n = b.len();
+    let (d, _) = hostile("endstream", b, 5.);
+    assert!(d.file.rebuilt);
+    // Each stream ends where the next object begins.
+    for k in [4u32, 500, 3003] {
+        let o = d.file.get(k).unwrap();
+        assert_eq!(o.as_stream().unwrap().raw, b"0 0 1 1 re f", "{k}");
+    }
+    assert!(d.file.copied_bytes() < 2 * n);
+}
+
+#[test]
+fn object_streams_are_not_all_kept() {
+    let (d, _) = hostile("objstm", crate::hostile::object_streams(12), 20.);
+    assert!(d.file.kept_bytes() <= 96 << 20);
+    // A wrong number of them still finds its object.
+    assert!(d.file.get(1005).is_some());
+    assert!(d.file.kept_bytes() <= 96 << 20);
+}
+
+#[test]
+fn the_whole_document_has_a_ceiling() {
+    let (_, c) = hostile("pages", crate::hostile::many_pages(2000, 300_000), 30.);
+    assert!(c.odg.len() < 200 << 20, "{}", c.odg.len());
+    assert!(c.warnings.iter().any(|w| w.contains("demasiado grande o complejo")), "{:?}", c.warnings);
+}
+
+#[test]
+fn forms_drawn_again_and_again_stop() {
+    let (d, c) = hostile("forms", crate::hostile::nested_forms(1 << 20), 30.);
+    // The form was decompressed once.
+    assert!(d.file.inflated_bytes() < 4 << 20, "{}", d.file.inflated_bytes());
+    assert!(c.warnings.iter().any(|w| w.contains("demasiado grande o complejo")), "{:?}", c.warnings);
+}
+
+#[test]
+fn a_dictionary_of_many_keys() {
+    let (d, _) = hostile("keys", crate::hostile::many_keys(300_000), 5.);
+    assert_eq!(d.page_count(), 1);
+}
+
+#[test]
+fn a_huge_image_with_little_data() {
+    let (_, c) = hostile("image", crate::hostile::huge_image(), 3.);
+    assert!(!content_of(&c.odg).contains("<draw:image "));
+}
+
+#[test]
+fn numbers_at_the_end_of_the_integers() {
+    hostile("numbers", crate::hostile::huge_numbers(), 2.);
+}
+
+#[test]
+fn infinite_matrices_write_nothing_odd() {
+    let (_, c) = hostile("matrices", crate::hostile::infinite_matrices(), 2.);
+    let x = content_of(&c.odg);
+    assert!(!x.contains("NaN") && !x.contains("inf"), "{x}");
+}
+
+#[test]
+fn a_paragraph_of_many_lines_is_linear() {
+    let (_, c) = hostile("lines", crate::hostile::many_lines(190_000), 20.);
+    assert!(content_of(&c.odg).contains("<draw:text-box>"));
+}
+
+#[test]
+fn inline_images_of_different_pages_stay_apart() {
+    let (_, c) = hostile("inline", crate::hostile::two_inline_images(), 2.);
+    assert_eq!(content_of(&c.odg).matches("Pictures/").count(), 2);
+    assert!(part_bytes(&c.odg, "Pictures/1.png") != part_bytes(&c.odg, "Pictures/2.png"));
+}
+
+fn part_bytes(z: &[u8], name: &str) -> Vec<u8> {
+    let mut a = zip::ZipArchive::new(std::io::Cursor::new(z)).unwrap();
+    let mut v = vec![];
+    std::io::Read::read_to_end(&mut a.by_name(name).unwrap(), &mut v).unwrap();
+    v
+}
+
+/// Writes the hostile files at full size to `$PDF_HOSTILE_DIR`, to try them with the program.
+#[test]
+#[ignore]
+fn write_hostile_files() {
+    let Some(dir) = std::env::var_os("PDF_HOSTILE_DIR") else { return };
+    let dir = std::path::PathBuf::from(dir);
+    use crate::hostile::*;
+    for (n, b) in [
+        ("cid-widths", cid_widths()),
+        ("to-unicode", long_to_unicode()),
+        ("no-endstream", streams_without_end(20_000)),
+        ("object-streams", object_streams(36)),
+        ("pages", many_pages(2000, 300_000)),
+        ("forms", nested_forms(200 << 20)),
+        ("keys", many_keys(300_000)),
+        ("image", huge_image()),
+        ("numbers", huge_numbers()),
+        ("matrices", infinite_matrices()),
+        ("lines", many_lines(200_000)),
+        ("inline", two_inline_images()),
+    ] {
+        std::fs::write(dir.join(format!("{n}.pdf")), b).unwrap();
+    }
+}

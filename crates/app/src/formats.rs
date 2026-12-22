@@ -35,9 +35,10 @@ pub fn read_only(p: &Path) -> bool {
 }
 
 /// A PDF, by content: opened in RustyDraw as a drawing, never written over.
+/// The header must be at the start, unless the name says `.pdf` (then junk may come before it).
 pub fn pdf(p: &Path) -> bool {
     let mut begin = vec![];
-    std::fs::File::open(p).and_then(|f| f.take(1024).read_to_end(&mut begin)).is_ok() && pdf_import::is_pdf(&begin) && !begin.starts_with(b"PK")
+    std::fs::File::open(p).and_then(|f| f.take(1024).read_to_end(&mut begin)).is_ok() && pdf_import::is_pdf(&begin, extension(p) == "pdf")
 }
 
 /// Plain text, Markdown or a web page: by extension, unless the content is of another format.
@@ -164,7 +165,7 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
         let c = binary::rtf::to_docx(&b).map_err(|e| format!("{FOREIGN}{e}"))?;
         return Ok((c.bytes, c.warnings));
     }
-    if pdf_import::is_pdf(&b) && !b.starts_with(b"PK") {
+    if pdf_import::is_pdf(&b, extension(p) == "pdf") {
         return crate::pdf_open::read(p, b);
     }
     match odf(p) {

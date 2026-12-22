@@ -2,10 +2,14 @@
 //! stands for, how wide each one is and what family, weight and slant it asks for. Embedded
 //! font programs are not read: the text is drawn with an installed font.
 use crate::cmap::CMap;
+
 use crate::file::File;
 use crate::object::{Dict, Obj};
 use crate::tables;
 use std::collections::HashMap;
+
+/// Widths a CID font may give (one per glyph of the largest fonts, and some more).
+const MAX_WIDTHS: usize = 1 << 18;
 
 /// Unicode of a glyph name: the Adobe list, `uniXXXX`, `uXXXX[XX]`.
 pub fn glyph_unicode(n: &[u8]) -> Option<char> {
@@ -213,6 +217,13 @@ pub fn style_from_name(name: &str) -> Style {
     Style { families, bold, italic, serif, fixed }
 }
 
+/// A CMap of a font, within what the document has left for them.
+fn cmap(f: &File, b: &[u8]) -> CMap {
+    let m = CMap::parse_within(b, f.font_text_left());
+    f.spend_font_text(m.size());
+    m
+}
+
 impl Font {
     /// A font nobody described: Helvetica.
     pub fn fallback() -> Font {
@@ -233,7 +244,7 @@ impl Font {
         let name = |o: Option<&Obj>| o.map(|x| f.resolve(x)).and_then(|x| x.as_name().map(|n| String::from_utf8_lossy(n).into_owned()));
         let subtype = name(d.get(b"Subtype")).unwrap_or_default();
         let base_font = name(d.get(b"BaseFont")).unwrap_or_default();
-        let to_unicode = d.get(b"ToUnicode").map(|x| f.resolve(x)).and_then(|o| o.as_stream().and_then(|s| f.decode(s)).map(|x| CMap::parse(&x.0)));
+        let to_unicode = d.get(b"ToUnicode").map(|x| f.resolve(x)).and_then(|o| o.as_stream().and_then(|s| f.decode(s)).map(|x| cmap(f, &x.0)));
         let (desc_dict, cid_dict) = if subtype == "Type0" {
             let des = d.get(b"DescendantFonts").map(|x| f.resolve(x)).and_then(|a| a.as_array().and_then(|a| a.first().cloned()));
             let des = des.map(|x| f.resolve(&x).as_dict().cloned()).flatten();
@@ -262,7 +273,7 @@ impl Font {
             let enc = d.get(b"Encoding").map(|x| f.resolve(x));
             let cmap = match enc.as_deref() {
                 Some(Obj::Name(n)) if n.starts_with(b"Identity") => None,
-                Some(Obj::Stream(s)) => f.decode(s).map(|x| CMap::parse(&x.0)),
+                Some(Obj::Stream(s)) => f.decode(s).map(|x| cmap(f, &x.0)),
                 // Predefined CMaps of CJK fonts: two bytes, without knowing the CIDs.
                 _ => None,
             };
@@ -271,19 +282,22 @@ impl Font {
             if let Some(w) = cd.get(b"W").map(|x| f.resolve(x)) {
                 let a = w.as_array().unwrap_or(&[]);
                 let mut i = 0;
-                while i + 1 < a.len() && widths.len() < 1 << 18 {
+                while i + 1 < a.len() && widths.len() < MAX_WIDTHS {
                     let Some(c) = a[i].as_i64() else { break };
                     match f.resolve(&a[i + 1]).as_array() {
                         Some(list) => {
-                            for (k, x) in list.iter().enumerate() {
+                            for (k, x) in list.iter().enumerate().take(MAX_WIDTHS.saturating_sub(widths.len())) {
                                 widths.insert((c as u32).wrapping_add(k as u32), x.as_f64().unwrap_or(0.) as f32 / 1000.);
                             }
                             i += 2;
                         }
                         None => {
                             let (Some(hi), Some(wv)) = (a[i + 1].as_i64(), a.get(i + 2).and_then(|x| x.as_f64())) else { break };
-                            if hi >= c && hi - c < 1 << 16 {
+                            if c >= 0 && hi.checked_sub(c).is_some_and(|d| (0..1 << 16).contains(&d)) {
                                 for k in c..=hi {
+                                    if widths.len() >= MAX_WIDTHS {
+                                        break;
+                                    }
                                     widths.insert(k as u32, wv as f32 / 1000.);
                                 }
                             }
@@ -338,7 +352,7 @@ impl Font {
             let mut c = 0i64;
             for o in diffs.iter().take(4096) {
                 match o {
-                    Obj::Int(n) => c = *n,
+                    Obj::Int(n) => c = (*n).clamp(-1, 1 << 16),
                     Obj::Name(n) => {
                         if (0..256).contains(&c) {
                             if let Some(u) = glyph_unicode(n) {
@@ -390,7 +404,7 @@ impl Font {
         if let Some(ws) = d.get(b"Widths").map(|x| f.resolve(x)) {
             let first = num(d.get(b"FirstChar")).unwrap_or(0.) as i64;
             for (k, w) in ws.as_array().unwrap_or(&[]).iter().enumerate() {
-                let c = first + k as i64;
+                let c = first.saturating_add(k as i64);
                 if (0..256).contains(&c) {
                     widths[c as usize] = f.resolve(w).as_f64().unwrap_or(0.) as f32;
                 }

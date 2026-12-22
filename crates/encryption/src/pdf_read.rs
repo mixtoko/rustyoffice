@@ -55,9 +55,32 @@ impl std::fmt::Debug for Decryptor {
     }
 }
 
-/// A password as revisions 2 to 4 take it: PDFDocEncoding, which for what can be typed is Latin-1.
-fn latin1(p: &str) -> Secret {
-    Zeroizing::new(p.chars().map(|c| if (c as u32) < 256 { c as u8 } else { b'?' }).take(32).collect())
+/// Characters of PDFDocEncoding that differ from Latin-1: those of 0x18 to 0x1F and of 0x80
+/// to 0xA0 (ISO 32000-2, annex D.2).
+const PDF_DOC: [(u8, char); 48] = [
+    (0x18, '\u{02D8}'), (0x19, '\u{02C7}'), (0x1A, '\u{02C6}'), (0x1B, '\u{02D9}'), (0x1C, '\u{02DD}'), (0x1D, '\u{02DB}'), (0x1E, '\u{02DA}'), (0x1F, '\u{02DC}'),
+    (0x80, '\u{2022}'), (0x81, '\u{2020}'), (0x82, '\u{2021}'), (0x83, '\u{2026}'), (0x84, '\u{2014}'), (0x85, '\u{2013}'), (0x86, '\u{0192}'), (0x87, '\u{2044}'),
+    (0x88, '\u{2039}'), (0x89, '\u{203A}'), (0x8A, '\u{2212}'), (0x8B, '\u{2030}'), (0x8C, '\u{201E}'), (0x8D, '\u{201C}'), (0x8E, '\u{201D}'), (0x8F, '\u{2018}'),
+    (0x90, '\u{2019}'), (0x91, '\u{201A}'), (0x92, '\u{2122}'), (0x93, '\u{FB01}'), (0x94, '\u{FB02}'), (0x95, '\u{0141}'), (0x96, '\u{0152}'), (0x97, '\u{0160}'),
+    (0x98, '\u{0178}'), (0x99, '\u{017D}'), (0x9A, '\u{0131}'), (0x9B, '\u{0142}'), (0x9C, '\u{0153}'), (0x9D, '\u{0161}'), (0x9E, '\u{017E}'), (0xA0, '\u{20AC}'),
+    // Latin-1 characters that PDFDocEncoding does not have at their own place.
+    (0, '\u{18}'), (0, '\u{19}'), (0, '\u{1A}'), (0, '\u{1B}'), (0, '\u{1C}'), (0, '\u{1D}'), (0, '\u{1E}'), (0, '\u{1F}'),
+];
+
+/// A password as revisions 2 to 4 take it: in PDFDocEncoding. `None` if it has a character
+/// that encoding cannot write (no other password can then be the same).
+fn pdf_doc(p: &str) -> Option<Secret> {
+    let mut v = Zeroizing::new(Vec::with_capacity(32));
+    for c in p.chars().take(32) {
+        let b = match PDF_DOC.iter().find(|x| x.1 == c) {
+            Some(&(0, _)) => return None,
+            Some(&(b, _)) => b,
+            None if (c as u32) < 0x80 || (0xA1..0x100).contains(&(c as u32)) => c as u8,
+            None => return None,
+        };
+        v.push(b);
+    }
+    Some(v)
 }
 
 fn padded(p: &[u8]) -> [u8; 32] {
@@ -171,7 +194,7 @@ impl Decryptor {
                 None => h.unwrap6(&p, false)?.map(|k| (k, false)),
             }
         } else {
-            let p = latin1(password);
+            let Some(p) = pdf_doc(password) else { return Err(Error::WrongPassword) };
             h.user_r4(&p).map(|k| (k, false)).or_else(|| h.owner_r4(&p).map(|k| (k, true)))
         };
         let (key, owner) = found.ok_or(Error::WrongPassword)?;
@@ -231,6 +254,14 @@ mod tests {
     use super::*;
     use crate::pdf::{Keys, Permissions};
     use crate::Password;
+
+    #[test]
+    fn passwords_in_pdf_doc_encoding() {
+        assert_eq!(pdf_doc("a€ñ").as_deref().map(|v| v.as_slice()), Some(&[b'a', 0xA0, 0xF1][..]));
+        assert_eq!(pdf_doc("“x”").as_deref().map(|v| v.as_slice()), Some(&[0x8D, b'x', 0x8E][..]));
+        // What the encoding cannot write is no other password, such as `a?`.
+        assert!(pdf_doc("a\u{4E2D}").is_none() && pdf_doc("\u{80}").is_none());
+    }
 
     /// Algorithm 3: `/O` for revisions 2 to 4.
     fn owner_entry(h: &Handler, owner: &[u8], user: &[u8]) -> Vec<u8> {

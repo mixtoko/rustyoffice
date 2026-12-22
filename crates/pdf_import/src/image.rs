@@ -9,7 +9,9 @@ use crate::object::{Dict, Obj, Stream};
 use std::io::Write;
 
 /// Largest image decoded, in pixels.
-const MAX_PIXELS: usize = 64 << 20;
+const MAX_PIXELS: usize = 32 << 20;
+/// Largest image decoded, in samples (pixels by components).
+const MAX_SAMPLES: usize = 128 << 20;
 
 pub struct Picture {
     pub data: Vec<u8>,
@@ -31,11 +33,10 @@ fn get(d: &Dict, k: &[u8], f: &File) -> Option<i64> {
 /// `bpc`-bit samples of each row to bytes 0..=255 (or the raw index for `index`).
 fn unpack(data: &[u8], w: usize, h: usize, comps: usize, bpc: usize, index: bool) -> Option<Vec<u8>> {
     let row = (w * comps * bpc).div_ceil(8);
-    if data.len() < row * h {
-        // Short data: what is missing is black, as most readers do.
-        if data.len() < row {
-            return None;
-        }
+    // Short data: what is missing is black, as most readers do; but not when there is next to
+    // nothing (a few bytes must not become a huge picture).
+    if data.len() < row || data.len().saturating_mul(100) < row.saturating_mul(h) {
+        return None;
     }
     let mut out = Vec::with_capacity(w * h * comps);
     let max = ((1u32 << bpc.min(16)) - 1) as f32;
@@ -67,6 +68,9 @@ fn samples(f: &File, d: &Dict, data: &[u8], res: Option<&Dict>) -> Option<Pixels
     }
     let bpc = get(d, b"BitsPerComponent", f).unwrap_or(8).clamp(1, 16) as usize;
     let space = d.get(b"ColorSpace").map(|c| Space::load(f, c, res, 0)).unwrap_or(Space::Gray);
+    if !affordable(f, w, h, space.components()) {
+        return None;
+    }
     let decode: Vec<f64> = d.get(b"Decode").map(|x| f.resolve(x)).and_then(|a| a.as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect())).unwrap_or_default();
     let comps = space.components();
     let index = matches!(space, Space::Indexed { .. });
@@ -79,11 +83,13 @@ fn samples(f: &File, d: &Dict, data: &[u8], res: Option<&Dict>) -> Option<Pixels
             // Through the colour space, one pixel at a time (with a cache for indexed ones).
             let mut v = Vec::with_capacity(w * h * 3);
             let mut lut: Vec<Option<u32>> = vec![None; 256];
+            let mut c: Vec<f64> = Vec::with_capacity(comps);
             for p in raw.chunks_exact(comps) {
                 let rgb = if index {
                     *lut[p[0] as usize].get_or_insert_with(|| s.rgb(&[p[0] as f64]))
                 } else {
-                    let c: Vec<f64> = p.iter().map(|x| *x as f64 / 255.).collect();
+                    c.clear();
+                    c.extend(p.iter().map(|x| *x as f64 / 255.));
                     s.rgb(&c)
                 };
                 v.extend_from_slice(&[(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]);
@@ -103,7 +109,7 @@ fn alpha(f: &File, s: &Stream, w: usize, h: usize, stencil: bool) -> Option<Vec<
     let d = &s.dict;
     let mw = get(d, b"Width", f)?.clamp(1, 1 << 20) as usize;
     let mh = get(d, b"Height", f)?.clamp(1, 1 << 20) as usize;
-    if mw.saturating_mul(mh) > MAX_PIXELS {
+    if !affordable(f, mw, mh, 1) {
         return None;
     }
     let bpc = if stencil { 1 } else { get(d, b"BitsPerComponent", f).unwrap_or(8).clamp(1, 16) as usize };
@@ -114,6 +120,14 @@ fn alpha(f: &File, s: &Stream, w: usize, h: usize, stencil: bool) -> Option<Vec<
         m.iter_mut().for_each(|x| *x = 255 - *x);
     }
     Some(resample(&m, mw, mh, w, h))
+}
+
+/// Whether an image of `w`×`h` with `comps` components may be decoded, counting it against
+/// what the document may decode in all.
+fn affordable(f: &File, w: usize, h: usize, comps: usize) -> bool {
+    let px = w.saturating_mul(h);
+    let n = px.saturating_mul(comps.max(1));
+    px <= MAX_PIXELS && n <= MAX_SAMPLES && f.spend_samples(n)
 }
 
 fn resample(m: &[u8], mw: usize, mh: usize, w: usize, h: usize) -> Vec<u8> {
@@ -146,7 +160,7 @@ pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bo
     let mut px = if stencil {
         let w = get(d, b"Width", f).unwrap_or(0).clamp(0, 1 << 20) as usize;
         let h = get(d, b"Height", f).unwrap_or(0).clamp(0, 1 << 20) as usize;
-        if w == 0 || h == 0 || w * h > MAX_PIXELS {
+        if w == 0 || h == 0 || !affordable(f, w, h, 4) {
             return Err("an image is too large");
         }
         let m = unpack(&data, w, h, 1, 1, false).ok_or("an image could not be read")?;

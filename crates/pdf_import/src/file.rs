@@ -4,7 +4,7 @@
 use crate::filters;
 use crate::object::{Dict, Lexer, Obj, Stream, Tok};
 use encryption::pdf_read::{Decryptor, Handler, Method};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -16,6 +16,19 @@ const MAX_OBJECTS: usize = 8 << 20;
 const MAX_SECTIONS: usize = 64;
 /// Most objects in one object stream.
 const MAX_IN_STREAM: usize = 1 << 20;
+/// Bytes of stream data copied out of the file, beyond its own size (streams whose length is
+/// wrong may overlap).
+const MAX_COPIED_EXTRA: usize = 64 << 20;
+/// Bytes decompressed in all, for the whole document.
+const MAX_INFLATED: usize = 2 << 30;
+/// Decompressed data kept for reuse (object streams, forms, shared contents).
+const MAX_KEPT: usize = 96 << 20;
+/// Work for the whole document: bytes of content played, and some for each operator.
+const MAX_WORK: usize = 1 << 30;
+/// Samples of the images decoded, for the whole document.
+const MAX_SAMPLES: usize = 512 << 20;
+/// Memory for the text of the fonts (`ToUnicode`), for the whole document.
+const MAX_FONT_TEXT: usize = 128 << 20;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Entry {
@@ -40,7 +53,17 @@ pub struct File {
     pub trailer: Dict,
     cache: RefCell<HashMap<u32, Rc<Obj>>>,
     streams: RefCell<HashMap<u32, Rc<Vec<(u32, usize)>>>>,
-    stream_data: RefCell<HashMap<u32, Rc<Vec<u8>>>>,
+    /// Decoded data of objects, the most recent last, within `MAX_KEPT`.
+    kept: RefCell<Vec<(u32, Rc<Vec<u8>>)>>,
+    copied: Cell<usize>,
+    inflated: Cell<usize>,
+    work: Cell<usize>,
+    samples: Cell<usize>,
+    font_text: Cell<usize>,
+    /// A budget ran out: part of the document was left out.
+    pub exhausted: Cell<bool>,
+    /// Fonts read, by object number, shared by all the pages.
+    pub fonts: RefCell<HashMap<u32, Rc<crate::font::Font>>>,
     /// Objects being read: a reference to one of them is a loop.
     reading: RefCell<Vec<u32>>,
     crypt: Option<Decryptor>,
@@ -88,7 +111,14 @@ impl File {
             trailer: Dict::default(),
             cache: Default::default(),
             streams: Default::default(),
-            stream_data: Default::default(),
+            kept: Default::default(),
+            copied: Cell::new(0),
+            inflated: Cell::new(0),
+            work: Cell::new(0),
+            samples: Cell::new(0),
+            font_text: Cell::new(0),
+            exhausted: Cell::new(false),
+            fonts: Default::default(),
             reading: Default::default(),
             crypt: None,
             encrypt_obj: None,
@@ -183,7 +213,7 @@ impl File {
                 let save = l.pos;
                 match (l.token(), l.token()) {
                     (Some(Tok::Obj(Obj::Int(s))), Some(Tok::Obj(Obj::Int(n)))) if s >= 0 && n >= 0 => {
-                        if self.xref.len() + n as usize > MAX_OBJECTS {
+                        if n as u64 > (MAX_OBJECTS - self.xref.len().min(MAX_OBJECTS)) as u64 {
                             return None;
                         }
                         l.skip_white();
@@ -191,7 +221,7 @@ impl File {
                             // `oooooooooo ggggg n` with any line ending; read by tokens.
                             let (o, _g, t) = (l.token(), l.token(), l.token());
                             let (Some(Tok::Obj(Obj::Int(o))), Some(Tok::Keyword(t))) = (o, t) else { break };
-                            let num = s + k;
+                            let Some(num) = s.checked_add(k) else { break };
                             if t == b"n" && o > 0 && num <= u32::MAX as i64 {
                                 self.xref.entry(num as u32).or_insert(Entry::At(o as usize));
                             } else if num <= u32::MAX as i64 {
@@ -225,7 +255,7 @@ impl File {
         if s.dict.get(b"Type").and_then(|t| t.as_name()) != Some(b"XRef") {
             return None;
         }
-        let (data, _) = filters::decode(&s.raw, &s.dict, filters::MAX_OUTPUT).ok()?;
+        let (data, _) = self.decode(s)?;
         let w: Vec<usize> = s.dict.get(b"W")?.as_array()?.iter().map(|x| x.as_i64().unwrap_or(0).clamp(0, 8) as usize).collect();
         if w.len() < 3 {
             return None;
@@ -247,7 +277,7 @@ impl File {
                 let Some(r) = rows.next() else { break };
                 let t = if w[0] == 0 { 1 } else { field(r, 0, w[0]) };
                 let (a, c) = (field(r, w[0], w[1]), field(r, w[0] + w[1], w[2]));
-                let num = start + k;
+                let num = start.saturating_add(k);
                 if num > u32::MAX as i64 || self.xref.len() >= MAX_OBJECTS {
                     continue;
                 }
@@ -274,25 +304,10 @@ impl File {
         while let Some(k) = b[i..].windows(3).position(|w| w == b"obj") {
             let at = i + k;
             i = at + 3;
-            // Back over `N G `.
-            let mut j = at;
-            let back = |j: &mut usize, digits: bool| {
-                let e = *j;
-                while *j > 0 && (if digits { b[*j - 1].is_ascii_digit() } else { crate::object::is_white(b[*j - 1]) }) {
-                    *j -= 1;
+            if let Some(h) = header_before(b, at) {
+                if found.len() < MAX_OBJECTS {
+                    found.push(h);
                 }
-                e - *j
-            };
-            if back(&mut j, false) == 0 || back(&mut j, true) == 0 || back(&mut j, false) == 0 {
-                continue;
-            }
-            let ns = j;
-            if back(&mut j, true) == 0 || (j > 0 && b[j - 1].is_ascii_alphanumeric()) {
-                continue;
-            }
-            let Ok(n) = std::str::from_utf8(&b[j..ns]).unwrap_or("").trim().parse::<u32>() else { continue };
-            if found.len() < MAX_OBJECTS {
-                found.push((n, j));
             }
         }
         for (n, at) in &found {
@@ -311,18 +326,21 @@ impl File {
             i += k + 7;
         }
         self.trailer = t;
-        // Objects in object streams, and the trailer of a cross-reference stream.
-        let nums: Vec<u32> = found.iter().map(|x| x.0).collect();
-        for n in nums {
-            let Some(o) = self.get(n) else { continue };
-            let Some(d) = o.as_dict() else { continue };
+        // Objects in object streams, and the trailer of a cross-reference stream. Only the
+        // dictionaries are read here: the objects themselves when they are asked for.
+        let mut catalog = None;
+        for &(n, at) in &found {
+            let Some(d) = self.dict_at(at, n) else { continue };
             match d.get(b"Type").and_then(|t| t.as_name()) {
                 Some(b"ObjStm") => {
-                    if let Some(list) = self.stream_index(n) {
+                    if let Some((list, _)) = self.object_stream(n) {
                         for (k, (m, _)) in list.iter().enumerate() {
                             self.xref.entry(*m).or_insert(Entry::In(n, k as u32));
                         }
                     }
+                    // Its data is not kept: there may be many of them.
+                    self.kept.borrow_mut().clear();
+                    self.cache.borrow_mut().clear();
                 }
                 Some(b"XRef") => {
                     for k in [&b"Root"[..], b"Info", b"Encrypt", b"ID"] {
@@ -331,21 +349,18 @@ impl File {
                         }
                     }
                 }
+                Some(b"Catalog") => catalog = Some(n),
                 _ => {}
             }
         }
         if self.root().is_none() {
-            let mut catalog = None;
-            for (n, _) in &found {
-                if self.get(*n).and_then(|o| o.as_dict().and_then(|d| d.get(b"Type")).and_then(|t| t.as_name()).map(|t| t == b"Catalog")) == Some(true) {
-                    catalog = Some(*n);
-                }
-            }
             if let Some(n) = catalog {
                 self.trailer.insert(b"Root", Obj::Ref(n, 0));
             }
         }
         self.cache.borrow_mut().clear();
+        // What was copied while looking is gone.
+        self.copied.set(0);
     }
 
     fn open_crypt(&mut self, password: Option<&str>) -> Result<(), Error> {
@@ -381,9 +396,7 @@ impl File {
         let (strings, streams) = if v >= 4 {
             let (a, la) = method(d.get(b"StrF").and_then(|o| o.as_name()).or(Some(b"Identity")));
             let (b, lb) = method(d.get(b"StmF").and_then(|o| o.as_name()).or(Some(b"Identity")));
-            if let Some(l) = la.or(lb) {
-                length = l;
-            }
+            length = filter_key_length(la.or(lb), d.get(b"Length").map(|_| length), [a, b]);
             (a, b)
         } else {
             (Method::Rc4, Method::Rc4)
@@ -425,7 +438,7 @@ impl File {
         // What was read before knowing the key was read encrypted.
         self.cache.borrow_mut().clear();
         self.streams.borrow_mut().clear();
-        self.stream_data.borrow_mut().clear();
+        self.kept.borrow_mut().clear();
         Ok(())
     }
 
@@ -498,9 +511,9 @@ impl File {
                 let end = if fits(len) {
                     p + len as usize
                 } else {
-                    // A wrong length: up to the next `endstream`, without the line end before.
-                    let e = b[p..].windows(9).position(|w| w == b"endstream").map_or(b.len(), |k| p + k);
-                    let mut e = e;
+                    // A wrong length: up to the next `endstream`, without the line end before;
+                    // without one, up to where the next object begins.
+                    let mut e = stream_end(b, p);
                     if e > p && b[e - 1] == b'\n' {
                         e -= 1;
                     }
@@ -509,7 +522,14 @@ impl File {
                     }
                     e
                 };
-                let mut raw = b[p..end.min(b.len())].to_vec();
+                let end = end.min(b.len());
+                let copied = self.copied.get() + (end - p);
+                if copied > b.len().saturating_add(MAX_COPIED_EXTRA) {
+                    self.exhausted.set(true);
+                    return None;
+                }
+                self.copied.set(copied);
+                let mut raw = b[p..end].to_vec();
                 if decrypt && Some(n) != self.encrypt_obj {
                     if let Some(c) = &self.crypt {
                         let xref = d.get(b"Type").and_then(|t| t.as_name()) == Some(b"XRef");
@@ -553,14 +573,18 @@ impl File {
         }
     }
 
-    /// The numbers and offsets of the objects of object stream `s`.
-    fn stream_index(&self, s: u32) -> Option<Rc<Vec<(u32, usize)>>> {
-        if let Some(x) = self.streams.borrow().get(&s) {
-            return Some(x.clone());
+    /// The numbers and offsets of the objects of object stream `s`, and its data.
+    fn object_stream(&self, s: u32) -> Option<(Rc<Vec<(u32, usize)>>, Rc<Vec<u8>>)> {
+        let idx = self.streams.borrow().get(&s).cloned();
+        if let (Some(i), Some(d)) = (&idx, self.kept_data(s)) {
+            return Some((i.clone(), d));
         }
         let o = self.get(s)?;
         let st = o.as_stream()?;
-        let (data, _) = filters::decode(&st.raw, &st.dict, filters::MAX_OUTPUT).ok()?;
+        let data = self.keep(s, self.decode(st)?.0);
+        if let Some(i) = idx {
+            return Some((i, data));
+        }
         let n = st.dict.get(b"N").and_then(|x| x.as_i64()).unwrap_or(0).clamp(0, MAX_IN_STREAM as i64) as usize;
         let first = st.dict.get(b"First").and_then(|x| x.as_i64()).unwrap_or(0).max(0) as usize;
         let mut l = Lexer::new(&data, 0);
@@ -573,12 +597,10 @@ impl File {
         }
         let v = Rc::new(v);
         self.streams.borrow_mut().insert(s, v.clone());
-        self.stream_data.borrow_mut().insert(s, Rc::new(data));
-        Some(v)
+        Some((v, data))
     }
     fn in_stream(&self, s: u32, k: u32, n: u32) -> Option<Obj> {
-        let idx = self.stream_index(s)?;
-        let data = self.stream_data.borrow().get(&s)?.clone();
+        let (idx, data) = self.object_stream(s)?;
         // By index, or by number when the index is wrong.
         let off = match idx.get(k as usize) {
             Some(&(m, off)) if m == n => off,
@@ -588,9 +610,106 @@ impl File {
         l.object(0)
     }
 
+    fn kept_data(&self, n: u32) -> Option<Rc<Vec<u8>>> {
+        let mut k = self.kept.borrow_mut();
+        let i = k.iter().position(|x| x.0 == n)?;
+        // The most recent last.
+        let e = k.remove(i);
+        let d = e.1.clone();
+        k.push(e);
+        Some(d)
+    }
+    fn keep(&self, n: u32, d: Vec<u8>) -> Rc<Vec<u8>> {
+        let d = Rc::new(d);
+        let mut k = self.kept.borrow_mut();
+        k.retain(|x| x.0 != n);
+        k.push((n, d.clone()));
+        let mut total: usize = k.iter().map(|x| x.1.len()).sum();
+        while total > MAX_KEPT && k.len() > 1 {
+            total -= k.remove(0).1.len();
+        }
+        d
+    }
+
+    /// The decoded data of a stream given by reference (or directly), kept for the next time:
+    /// forms drawn many times and contents shared by pages are decoded once.
+    pub fn decode_shared(&self, o: &Obj) -> Option<Rc<Vec<u8>>> {
+        let n = if let Obj::Ref(n, _) = o { Some(*n) } else { None };
+        if let Some(d) = n.and_then(|n| self.kept_data(n)) {
+            return Some(d);
+        }
+        let r = self.resolve(o);
+        let (d, codec) = self.decode(r.as_stream()?)?;
+        if codec != filters::Codec::None {
+            return None;
+        }
+        Some(match n {
+            Some(n) => self.keep(n, d),
+            None => Rc::new(d),
+        })
+    }
+
+    #[cfg(test)]
+    pub fn kept_bytes(&self) -> usize {
+        self.kept.borrow().iter().map(|x| x.1.len()).sum()
+    }
+    #[cfg(test)]
+    pub fn copied_bytes(&self) -> usize {
+        self.copied.get()
+    }
+    #[cfg(test)]
+    pub fn inflated_bytes(&self) -> usize {
+        self.inflated.get()
+    }
+
+    /// Counts `n` units of work; false once the document has used its share.
+    pub fn spend(&self, n: usize) -> bool {
+        self.charge(&self.work, n, MAX_WORK)
+    }
+    /// Counts the samples of an image; false once the document has decoded its share.
+    pub fn spend_samples(&self, n: usize) -> bool {
+        self.charge(&self.samples, n, MAX_SAMPLES)
+    }
+    /// What is left for the text of the fonts.
+    pub fn font_text_left(&self) -> usize {
+        MAX_FONT_TEXT.saturating_sub(self.font_text.get())
+    }
+    pub fn spend_font_text(&self, n: usize) {
+        self.charge(&self.font_text, n, MAX_FONT_TEXT);
+    }
+    fn charge(&self, c: &Cell<usize>, n: usize, max: usize) -> bool {
+        let v = c.get().saturating_add(n);
+        c.set(v.min(max));
+        if v > max {
+            self.exhausted.set(true);
+        }
+        v <= max
+    }
+
+    /// `N G obj <<…>>` at `off`, only the dictionary (no stream data is copied).
+    fn dict_at(&self, off: usize, n: u32) -> Option<Dict> {
+        let mut l = Lexer::new(&self.data, off);
+        let (Some(Tok::Obj(Obj::Int(num))), Some(Tok::Obj(Obj::Int(_))), Some(Tok::Keyword(k))) = (l.token(), l.token(), l.token()) else { return None };
+        if num != n as i64 || k != b"obj" {
+            return None;
+        }
+        match l.object(0)? {
+            Obj::Dict(d) => Some(d),
+            _ => None,
+        }
+    }
+
     /// The decoded data of a stream, up to an image codec.
     pub fn decode(&self, s: &Stream) -> Option<(Vec<u8>, filters::Codec)> {
-        filters::decode(&s.raw, &s.dict, filters::MAX_OUTPUT).ok()
+        let left = MAX_INFLATED.saturating_sub(self.inflated.get());
+        if left == 0 {
+            self.exhausted.set(true);
+            return None;
+        }
+        let r = filters::decode(&s.raw, &s.dict, filters::MAX_OUTPUT.min(left)).ok();
+        let used = r.as_ref().map_or(0, |x| x.0.len());
+        self.inflated.set(self.inflated.get() + used);
+        r
     }
 }
 
@@ -614,4 +733,75 @@ fn filter_is_identity_crypt(d: &Dict) -> bool {
         _ => None,
     };
     p.and_then(|p| p.get(b"Name")).and_then(|n| n.as_name()).is_none_or(|n| n == b"Identity")
+}
+
+/// The object header `N G obj` whose keyword starts at `at`: its number and where it starts.
+fn header_before(b: &[u8], at: usize) -> Option<(u32, usize)> {
+    let mut j = at;
+    let back = |j: &mut usize, digits: bool| {
+        let e = *j;
+        while *j > 0 && (if digits { b[*j - 1].is_ascii_digit() } else { crate::object::is_white(b[*j - 1]) }) {
+            *j -= 1;
+        }
+        e - *j
+    };
+    if back(&mut j, false) == 0 || back(&mut j, true) == 0 || back(&mut j, false) == 0 {
+        return None;
+    }
+    let ns = j;
+    if back(&mut j, true) == 0 || (j > 0 && b[j - 1].is_ascii_alphanumeric()) {
+        return None;
+    }
+    let n = std::str::from_utf8(&b[j..ns]).ok()?.trim().parse::<u32>().ok()?;
+    Some((n, j))
+}
+
+/// Where a stream starting at `p` ends when its length is wrong: at `endstream`, or else at
+/// the `endobj` or the header of the next object, the trailer, or at the end of the file.
+fn stream_end(b: &[u8], p: usize) -> usize {
+    let mut i = p;
+    while let Some(k) = b[i..].iter().position(|c| matches!(c, b'e' | b'o' | b't' | b'x')) {
+        let at = i + k;
+        i = at + 1;
+        let rest = &b[at..];
+        let line = at == 0 || matches!(b[at - 1], b'\n' | b'\r');
+        if rest.starts_with(b"endstream") || rest.starts_with(b"endobj") || (line && (rest.starts_with(b"trailer") || rest.starts_with(b"xref"))) {
+            let mut e = at;
+            while e > p && matches!(b[e - 1], b'\n' | b'\r') && !rest.starts_with(b"end") {
+                e -= 1;
+            }
+            return e;
+        }
+        if rest.starts_with(b"obj") {
+            if let Some((_, h)) = header_before(b, at) {
+                if h >= p {
+                    return h;
+                }
+            }
+        }
+    }
+    b.len()
+}
+
+/// Bytes of the key of crypt filters (V 4): their `/Length`, or the handler's; without either,
+/// 128 bits, which AESV2 always has.
+fn filter_key_length(filter: Option<usize>, handler: Option<usize>, methods: [Method; 2]) -> usize {
+    if methods.contains(&Method::Aes128) {
+        return 16;
+    }
+    filter.or(handler).unwrap_or(16)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_of_crypt_filters() {
+        assert_eq!(filter_key_length(None, None, [Method::Aes128, Method::Aes128]), 16);
+        assert_eq!(filter_key_length(Some(5), None, [Method::Aes128, Method::None]), 16);
+        assert_eq!(filter_key_length(None, None, [Method::Rc4, Method::Rc4]), 16);
+        assert_eq!(filter_key_length(None, Some(5), [Method::Rc4, Method::Rc4]), 5);
+        assert_eq!(filter_key_length(Some(7), Some(5), [Method::Rc4, Method::Rc4]), 7);
+    }
 }

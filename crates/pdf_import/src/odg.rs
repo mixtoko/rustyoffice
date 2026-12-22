@@ -20,6 +20,9 @@ fn covers(segs: &[Seg], w: f64, h: f64) -> bool {
     b[0] <= 1. && b[1] <= 1. && b[2] >= w - 1. && b[3] >= h - 1.
 }
 
+/// Most bytes of pictures in one drawing.
+const MAX_PICTURES: usize = 256 << 20;
+
 pub struct Writer<'a> {
     opts: &'a Options<'a>,
     styles: HashMap<String, String>,
@@ -28,8 +31,11 @@ pub struct Writer<'a> {
     ndash: HashMap<String, String>,
     pages: String,
     pictures: Vec<(String, Vec<u8>)>,
-    /// Pictures already written, by stream and colour.
+    /// Pictures already written, by stream and colour; the streams are kept so that their
+    /// addresses stay theirs.
     seen: HashMap<(usize, u32, [i64; 6]), String>,
+    kept: Vec<std::rc::Rc<crate::object::Stream>>,
+    picture_bytes: usize,
     families: HashMap<String, String>,
     npage: usize,
 }
@@ -86,7 +92,7 @@ fn flush(o: &mut String, n: &mut usize) {
 
 impl<'a> Writer<'a> {
     pub fn new(opts: &'a Options<'a>) -> Writer<'a> {
-        Writer { opts, styles: HashMap::new(), auto: String::new(), dashes: String::new(), ndash: HashMap::new(), pages: String::new(), pictures: vec![], seen: HashMap::new(), families: HashMap::new(), npage: 0 }
+        Writer { opts, styles: HashMap::new(), auto: String::new(), dashes: String::new(), ndash: HashMap::new(), pages: String::new(), pictures: vec![], seen: HashMap::new(), kept: vec![], picture_bytes: 0, families: HashMap::new(), npage: 0 }
     }
 
     /// The name of an automatic style with these properties (made once).
@@ -300,6 +306,9 @@ impl<'a> Writer<'a> {
         // Layout puts half a line gap above a single line; a paragraph has its exact height.
         let top_gap = if multi { top_gap } else { top_gap + 0.033 * first.size };
         let (bx, by) = if first.angle.abs() < 0.001 { (x, first.y - top_gap) } else { (first.x, first.y) };
+        if !first.angle.is_finite() {
+            return;
+        }
         let place = if first.angle.abs() < 0.001 {
             format!("svg:x=\"{}\" svg:y=\"{}\"", pt(bx), pt(by))
         } else {
@@ -312,6 +321,9 @@ impl<'a> Writer<'a> {
 
     fn image(&mut self, f: &File, im: &crate::content::ImageItem, warnings: &mut Vec<&'static str>, out: &mut String) {
         let m = im.m;
+        if !m.iter().all(|v| v.is_finite()) {
+            return;
+        }
         let (a, b, c, d) = (m[0], m[1], m[2], m[3]);
         let angle = b.atan2(a);
         let (w, h) = (a.hypot(b), c.hypot(d));
@@ -356,9 +368,15 @@ impl<'a> Writer<'a> {
                     fw = w;
                     fh = h;
                 }
+                if self.picture_bytes + p.data.len() > MAX_PICTURES {
+                    f.exhausted.set(true);
+                    return;
+                }
+                self.picture_bytes += p.data.len();
                 let n = format!("Pictures/{}.{}", self.pictures.len() + 1, if p.png { "png" } else { "jpg" });
                 self.pictures.push((n.clone(), p.data));
                 self.seen.insert(key, n.clone());
+                self.kept.push(im.stream.clone());
                 n
             }
         };
@@ -434,6 +452,11 @@ impl<'a> Writer<'a> {
         }).collect()
     }
 
+    /// Bytes of drawing XML so far.
+    pub fn xml_len(&self) -> usize {
+        self.pages.len() + self.auto.len()
+    }
+
     pub fn finish(self, size: (f64, f64)) -> Vec<u8> {
         const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.3""#;
         let styles = format!(
@@ -442,7 +465,16 @@ impl<'a> Writer<'a> {
             pt(size.0),
             pt(size.1)
         );
-        let content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content {NS}><office:automatic-styles>{}</office:automatic-styles><office:body><office:drawing>{}</office:drawing></office:body></office:document-content>"#, self.auto, self.pages);
+        // Put together in place: the pages may be large.
+        let mut content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content {NS}><office:automatic-styles>"#);
+        let tail = "</office:drawing></office:body></office:document-content>";
+        content.reserve(self.auto.len() + self.pages.len() + tail.len() + 64);
+        content.push_str(&self.auto);
+        content.push_str("</office:automatic-styles><office:body><office:drawing>");
+        let pages = self.pages;
+        content.push_str(&pages);
+        drop(pages);
+        content.push_str(tail);
         let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
         let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
         // Read again at once: compressing would only cost time.

@@ -33,6 +33,8 @@ pub struct Block {
     /// Distance between baselines, for a paragraph of several lines.
     pub step: f64,
     pub justify: bool,
+    /// Where its longest line ends.
+    right: f64,
 }
 
 impl Line {
@@ -75,7 +77,7 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
     let mut out: Vec<Line> = vec![];
     for r in runs {
         // The same text drawn again a hair away (a fake bold): once is enough.
-        let dup = out.iter().rev().take(4).any(|l| l.spans.iter().any(|s| s.text.trim_end() == r.text.trim_end()) && (l.x - r.x).abs() < 0.15 * r.size && (l.y - r.y).abs() < 0.15 * r.size);
+        let dup = out.iter().rev().take(4).any(|l| l.spans.iter().rev().take(8).any(|s| s.text.trim_end() == r.text.trim_end()) && (l.x - r.x).abs() < 0.15 * r.size && (l.y - r.y).abs() < 0.15 * r.size);
         if dup {
             continue;
         }
@@ -144,16 +146,18 @@ pub fn blocks(lines: Vec<Line>) -> Vec<Block> {
                 if b.lines.len() == 1 {
                     b.step = l.y - b.lines[0].y;
                 }
+                b.right = b.right.max(l.end());
                 b.lines.push(l);
                 continue;
             }
         }
-        out.push(Block { lines: vec![l], step: 0., justify: false });
+        let right = l.end();
+        out.push(Block { lines: vec![l], step: 0., justify: false, right });
     }
     for b in &mut out {
         let n = b.lines.len();
         if n >= 3 {
-            let right = b.lines.iter().map(|l| l.end()).fold(f64::MIN, f64::max);
+            let right = b.right;
             b.justify = b.lines[..n - 1].iter().all(|l| (right - l.end()).abs() < 1.5);
         }
     }
@@ -174,7 +178,7 @@ fn joins(b: &Block, l: &Line) -> bool {
         return false;
     }
     // The previous line was full: the first word of this one would not have fitted after it.
-    let right = b.lines.iter().map(|x| x.end()).fold(l.end(), f64::max);
+    let right = b.right.max(l.end());
     p.end() + 0.25 * size + l.first_word > right - 0.5
 }
 

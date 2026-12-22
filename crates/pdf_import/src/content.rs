@@ -4,7 +4,6 @@ use crate::color::{shading_color, Space};
 use crate::file::File;
 use crate::font::{Font, Glyph};
 use crate::object::{Dict, Lexer, Obj, Stream, Tok};
-use std::collections::HashMap;
 use std::rc::Rc;
 
 /// Most operators played on one page (forms included).
@@ -13,8 +12,13 @@ const MAX_OPS: usize = 5_000_000;
 const MAX_FORMS: usize = 12;
 /// Deepest `q` stack.
 const MAX_SAVES: usize = 256;
-/// Most items on one page.
-pub const MAX_ITEMS: usize = 200_000;
+/// Most items on one page (the editor keeps 20,000 shapes of a slide; runs of text join into
+/// fewer boxes).
+pub const MAX_ITEMS: usize = 60_000;
+/// Most bytes of text on one page.
+const MAX_PAGE_TEXT: usize = 16 << 20;
+/// Work counted for each operator, besides the bytes of the content.
+const OP_WORK: usize = 16;
 /// Most segments in one path.
 const MAX_SEGS: usize = 500_000;
 
@@ -129,7 +133,7 @@ pub struct Interp<'a> {
     tlm: M,
     pub items: Vec<Item>,
     ops: usize,
-    fonts: HashMap<u32, Rc<Font>>,
+    text: usize,
     glyphs: Vec<Glyph>,
     pub warnings: Vec<&'static str>,
     /// Bounding box of the page, to drop what is entirely outside.
@@ -198,7 +202,7 @@ impl<'a> Interp<'a> {
             tlm: ID,
             items: vec![],
             ops: 0,
-            fonts: HashMap::new(),
+            text: 0,
             glyphs: vec![],
             warnings: vec![],
             page,
@@ -221,6 +225,10 @@ impl<'a> Interp<'a> {
 
     /// Plays a content stream with its resources.
     pub fn run(&mut self, content: &[u8], res: Option<&Rc<Dict>>, depth: usize) {
+        if !self.f.spend(content.len()) {
+            self.warn("too much work");
+            return;
+        }
         let mut l = Lexer::new(content, 0);
         let mut ops: Vec<Obj> = Vec::with_capacity(8);
         while let Some(t) = l.token() {
@@ -229,6 +237,10 @@ impl<'a> Interp<'a> {
                     self.ops += 1;
                     if self.ops > MAX_OPS {
                         self.warn("too many operators");
+                        return;
+                    }
+                    if !self.f.spend(OP_WORK) {
+                        self.warn("too much work");
                         return;
                     }
                     if k == b"BI" {
@@ -523,8 +535,8 @@ impl<'a> Interp<'a> {
     fn font(&mut self, res: Option<&Rc<Dict>>, name: &[u8]) -> Rc<Font> {
         let Some(o) = self.res_get(res, b"Font", name) else { return Rc::new(Font::fallback()) };
         let id = if let Obj::Ref(n, _) = o { Some(n) } else { None };
-        if let Some(f) = id.and_then(|n| self.fonts.get(&n)) {
-            return f.clone();
+        if let Some(f) = id.and_then(|n| self.f.fonts.borrow().get(&n).cloned()) {
+            return f;
         }
         let d = self.f.resolve(&o);
         let font = Rc::new(match d.as_dict() {
@@ -532,8 +544,9 @@ impl<'a> Interp<'a> {
             None => Font::fallback(),
         });
         if let Some(n) = id {
-            if self.fonts.len() < 4096 {
-                self.fonts.insert(n, font.clone());
+            let mut fonts = self.f.fonts.borrow_mut();
+            if fonts.len() < 4096 {
+                fonts.insert(n, font.clone());
             }
         }
         font
@@ -562,9 +575,14 @@ impl<'a> Interp<'a> {
             let end = apply(&mul(&self.tm, &self.st.ctm), 0., 0.);
             let step = (end.0 - x).hypot(end.1 - y);
             let angle = trm[1].atan2(trm[0]);
-            if size < 0.1 || size > 5000. {
+            if !(0.1..=5000.).contains(&size) || !angle.is_finite() || !step.is_finite() {
                 continue;
             }
+            if self.text + g.text.len() > MAX_PAGE_TEXT {
+                self.warn("too many objects");
+                break;
+            }
+            self.text += g.text.len();
             let fits = run.as_ref().is_some_and(|r| {
                 let (ex, ey) = (r.x + r.width * r.angle.cos(), r.y + r.width * r.angle.sin());
                 (ex - x).hypot(ey - y) < 0.1 * size && (r.size - size).abs() < 0.01 * size && (r.angle - angle).abs() < 0.01
@@ -602,8 +620,8 @@ impl<'a> Interp<'a> {
     }
 
     fn xobject(&mut self, res: Option<&Rc<Dict>>, name: &[u8], depth: usize) {
-        let Some(x) = self.res_get(res, b"XObject", name) else { return };
-        let x = self.f.resolve(&x);
+        let Some(xr) = self.res_get(res, b"XObject", name) else { return };
+        let x = self.f.resolve(&xr);
         let Some(s) = x.as_stream() else { return };
         match s.dict.get(b"Subtype").and_then(|t| t.as_name()) {
             Some(b"Image") => self.image(s.clone(), res),
@@ -612,7 +630,7 @@ impl<'a> Interp<'a> {
                     self.warn("forms nested too deep");
                     return;
                 }
-                let Some((data, _)) = self.f.decode(s) else { return };
+                let Some(data) = self.f.decode_shared(&xr) else { return };
                 let saved = (self.st.clone(), self.stack.len(), self.tm, self.tlm);
                 let m: Vec<f64> = s.dict.get(b"Matrix").and_then(|a| a.as_array()).map(|a| a.iter().map(num).collect()).unwrap_or_default();
                 if m.len() == 6 && m.iter().all(|v| v.is_finite()) {
