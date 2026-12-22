@@ -177,6 +177,32 @@ impl Editor {
         });
         m
     }
+    /// Every form field, in no particular order, with its text: what a PDF form is made of.
+    /// Only the first stretch of a field that spans several paragraphs.
+    pub fn all_forms(&self) -> Vec<(FormField, String)> {
+        if !self.doc.forms {
+            return vec![];
+        }
+        let mut v = vec![];
+        let mut seen = HashSet::new();
+        all_paragraphs(&self.doc, &mut |p| {
+            let spans = Self::form_spans(p);
+            if spans.is_empty() {
+                return;
+            }
+            let t = p.logical();
+            for (id, a, b) in spans {
+                if v.len() >= 5000 || !seen.insert(id) {
+                    continue;
+                }
+                let text = t.get(a as usize..b as usize).unwrap_or("");
+                if let Some(f) = self.describe(id, TextPos { p: p.id, i: a }, TextPos { p: p.id, i: b }, text) {
+                    v.push((f, text.to_string()));
+                }
+            }
+        });
+        v
+    }
     /// The field at a position, also at its edges.
     pub fn form_at(&self, s: TextPos) -> Option<FormField> {
         if !self.doc.forms {

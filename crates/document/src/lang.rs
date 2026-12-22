@@ -36,6 +36,24 @@ pub fn name(n: u16) -> Option<Arc<str>> {
     TABLE.lock().ok()?.get(i).cloned()
 }
 
+/// Language tag most used in the text of the body.
+pub fn main_language(d: &crate::Document) -> Option<String> {
+    let mut count: std::collections::HashMap<u16, usize> = Default::default();
+    for s in &d.sections {
+        crate::paragraphs(&s.blocks, &mut |p| {
+            for t in &p.chunks {
+                if let crate::RunContent::Text(x) = &t.content {
+                    *count.entry(t.prop.lang).or_default() += x.len();
+                }
+            }
+        });
+    }
+    let (n, _) = count.into_iter().filter(|(n, _)| *n >= 2).max_by_key(|(n, c)| (*c, *n))?;
+    let tag = name(n)?;
+    let ok = !tag.is_empty() && tag.len() < 36 && tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    ok.then(|| tag.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

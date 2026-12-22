@@ -8,6 +8,8 @@ use super::*;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicU64;
 use std::sync::mpsc::{channel, Sender};
+#[path = "print_extras.rs"]
+mod extras;
 
 const ROW_H: f32 = 32.;
 const LABEL_W: f32 = 116.;
@@ -51,6 +53,10 @@ enum Row {
     Grey,
     Reverse,
     Archive,
+    /// Tagged PDF (PDF/UA).
+    Tagged,
+    /// The form fields, fillable.
+    Forms,
     OpenKey,
     OpenAgain,
     OwnerKey,
@@ -94,6 +100,8 @@ pub enum Warning {
     /// Workbook pages for the preview, with each sheet's first page.
     Pages(u64, Arc<Vec<Page>>, Vec<(String, usize)>),
     Outline(u64, Outline),
+    /// The file of a text document has form fields.
+    Forms(u64, bool),
     Thumbnail(u64, usize, (u32, u32), Arc<Vec<u8>>),
     Printed(u64, Result<Done, String>),
 }
@@ -159,6 +167,8 @@ pub(super) struct Dialog {
     links: bool,
     comments: Comments,
     archive: bool,
+    tagged: bool,
+    forms: bool,
     /// Printing allowed to whoever only has the password to open: 0 no, 1 as a draft, 2 yes.
     may_print: u8,
     may_modify: bool,
@@ -223,13 +233,14 @@ struct Kept {
     archive: bool,
     /// Print, modify, annotate and copy.
     may: [u8; 4],
+    tagged: bool,
 }
 /// Fields from this one on are passwords.
 pub(super) const KEYS: u8 = 5;
 const KEPT_KEY: &str = "pdf_opciones";
 impl Default for Kept {
     fn default() -> Self {
-        Kept { quality: 0, dpi: 300, bookmarks: true, links: true, comments: Comments::No, archive: false, may: [2, 1, 1, 1] }
+        Kept { quality: 0, dpi: 300, bookmarks: true, links: true, comments: Comments::No, archive: false, may: [2, 1, 1, 1], tagged: false }
     }
 }
 impl Kept {
@@ -237,11 +248,12 @@ impl Kept {
         let comments = Comments::ALL.iter().position(|c| *c == self.comments).unwrap_or(0);
         let mut v = vec![self.quality as u32, self.dpi, self.bookmarks as u32, self.links as u32, comments as u32, self.archive as u32];
         v.extend(self.may.map(u32::from));
+        v.push(self.tagged as u32);
         v.iter().map(u32::to_string).collect::<Vec<_>>().join(" ")
     }
     /// What cannot be understood stays as from the factory.
     fn read(s: &str) -> Kept {
-        let v: Vec<Option<u32>> = s.split(' ').take(10).map(|x| x.parse().ok()).collect();
+        let v: Vec<Option<u32>> = s.split(' ').take(11).map(|x| x.parse().ok()).collect();
         let n = |i: usize, max: u32| v.get(i).copied().flatten().filter(|x| *x <= max);
         let d = Kept::default();
         Kept {
@@ -252,6 +264,7 @@ impl Kept {
             comments: n(4, 3).map_or(d.comments, |x| Comments::ALL[x as usize]),
             archive: n(5, 1).map_or(d.archive, |x| x == 1),
             may: std::array::from_fn(|i| n(6 + i, d.may[i] as u32).map_or(d.may[i], |x| x as u8)),
+            tagged: n(10, 1).map_or(d.tagged, |x| x == 1),
         }
     }
 }
@@ -269,6 +282,7 @@ impl Dialog {
             comments: self.comments,
             archive: self.archive,
             may: [self.may_print, self.may_modify as u8, self.may_annotate as u8, self.may_copy as u8],
+            tagged: self.tagged,
         }
     }
     fn printer_name(&self) -> Option<&str> {
@@ -454,6 +468,8 @@ impl Dialog {
             Row::Grey => Some(&mut self.grey),
             Row::Reverse => Some(&mut self.reverse),
             Row::Archive => Some(&mut self.archive),
+            Row::Tagged => Some(&mut self.tagged),
+            Row::Forms => Some(&mut self.forms),
             Row::MayModify => Some(&mut self.may_modify),
             Row::MayAnnotate => Some(&mut self.may_annotate),
             Row::MayCopy => Some(&mut self.may_copy),
@@ -635,6 +651,7 @@ impl App {
             }
             _ => return,
         };
+        let has_forms = mode == Mode::Pdf && class == Class::Text && extras::has_forms(&self.tabs[self.current]);
         let p = &self.tabs[self.current];
         let title = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0).to_string();
         let (tab, path, edited) = (p.id, p.path.clone(), matches!(&p.view, View::Word(v) if v.is_editing()));
@@ -661,7 +678,13 @@ impl App {
             if class != Class::Slides {
                 rows.push(Row::Comments);
             }
-            rows.extend([Row::Bookmarks, Row::Links, Row::Archive]);
+            rows.extend([Row::Bookmarks, Row::Links, Row::Archive, Row::Tagged]);
+            if has_forms {
+                rows.push(Row::Forms);
+            } else if class == Class::Text && !edited {
+                // Whether it has fields is known by reading the file, meanwhile.
+                extras::look_for_forms(path.clone(), self.sender.clone(), stamp);
+            }
             vec![
                 ("General", rows),
                 ("Metadatos", vec![Row::Title, Row::Author, Row::Subject, Row::Keywords]),
@@ -715,6 +738,9 @@ impl App {
             links: kept.links,
             comments: Comments::No,
             archive: kept.archive,
+            tagged: kept.tagged,
+            // Like LibreOffice: on when the document has fields.
+            forms: has_forms,
             may_print: kept.may[0],
             may_modify: kept.may[1] == 1,
             may_annotate: kept.may[2] == 1,
@@ -863,6 +889,7 @@ impl App {
                 }
             }
             Warning::Outline(s, e) if s == d.stamp => d.outline = Some(e),
+            Warning::Forms(s, true) if s == d.stamp => d.offer_forms(),
             Warning::Thumbnail(g, i, px, b) if g == d.generation => {
                 d.requested.remove(&(i, px));
                 d.finished.insert(i, (px, b));
@@ -1023,9 +1050,13 @@ impl App {
             // No printers (yet): open it in the viewer.
             (Mode::Print, _) => Target::Visor,
         };
+        let (tagged, forms) = (d.mode == Mode::Pdf && d.tagged, d.mode == Mode::Pdf && d.forms);
         let mut t = self.job_for(d, target)?;
         t.op.lock = lock;
         let (mode, tab, kept) = (d.mode, d.tab, d.kept());
+        if tagged || forms {
+            self.pdf_extras(&mut t, tagged, forms);
+        }
         if let Target::Printer(e, _) = &t.target {
             self.imp.printer = Some(e.printer.clone());
         }
@@ -1260,7 +1291,7 @@ impl App {
                 Row::Resolution => "Resolución",
                 Row::Subset => "Incluir",
                 Row::Comments => "Comentarios",
-                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::MayModify | Row::MayAnnotate | Row::MayCopy => "",
+                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::MayModify | Row::MayAnnotate | Row::MayCopy => "",
                 Row::OpenKey => "Clave para abrir",
                 Row::OwnerKey => "Clave de permisos",
                 Row::OpenAgain | Row::OwnerAgain => "Repetir",
@@ -1345,7 +1376,7 @@ impl App {
                     self.label(o, "Intercaladas", xx + 20., oy + 12., 13., if d.copies > 1 { t.text } else { t.muted }, false);
                     self.areas.push(([xx - 4., oy, 120., 24.], Action::PrintDialog(Press::Interleaved)));
                 }
-                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::MayModify | Row::MayAnnotate | Row::MayCopy => {
+                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::Tagged | Row::Forms | Row::MayModify | Row::MayAnnotate | Row::MayCopy => {
                     let s = match (f, d.class) {
                         (Row::Bookmarks, _) if d.drawing => "Marcadores con las páginas",
                         (Row::Bookmarks, Class::Text) => "Marcadores con los títulos",
@@ -1355,6 +1386,8 @@ impl App {
                         (Row::Grey, _) => "Escala de grises",
                         (Row::Reverse, _) => "Orden inverso",
                         (Row::Archive, _) => "Archivo de larga duración (PDF/A-2b)",
+                        (Row::Tagged, _) => "Accesibilidad universal (PDF/UA)",
+                        (Row::Forms, _) => "Crear formulario PDF",
                         (Row::MayModify, _) => "Permitir cambiar el documento",
                         (Row::MayAnnotate, _) => "Permitir comentar y rellenar formularios",
                         _ => "Permitir copiar texto e imágenes",

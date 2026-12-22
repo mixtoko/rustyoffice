@@ -11,6 +11,7 @@ pub mod compare;
 mod numbering;
 pub mod blank;
 pub mod export;
+pub mod epub;
 pub mod plain;
 pub mod rtf;
 pub mod html;
@@ -458,6 +459,8 @@ pub struct Object {
     /// `None` if it goes in the line of text.
     pub anchor: Option<Anchor>,
     pub drawing: Drawing,
+    /// Alternative text, for readers that cannot see it.
+    pub alt: String,
 }
 #[derive(Clone, Debug)]
 pub enum Drawing {

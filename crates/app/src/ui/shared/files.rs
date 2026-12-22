@@ -13,6 +13,8 @@ pub(in crate::ui) enum Op {
     Revert,
     /// The panel of recent documents.
     Recent,
+    /// A text document as an EPUB book.
+    ExportEpub,
 }
 #[derive(Default)]
 pub(in crate::ui) struct State {
@@ -35,6 +37,9 @@ impl App {
         if !p.path.as_os_str().is_empty() {
             more.push(if p.is_modified() { op("Volver a la versión guardada…", "", own(Op::Reload)) } else { op("Recargar", if matches!(p.view, View::Slides(_)) { "" } else { "F5" }, own(Op::Reload)) });
         }
+        if matches!(&p.view, View::Word(v) if v.slides.is_none()) {
+            more.push(op("Exportar a EPUB…", "", own(Op::ExportEpub)));
+        }
         more.push(op("Enviar por correo…", "", Action::Shared(Cmd::Mail)));
         v.splice(at..at, more);
     }
@@ -55,8 +60,16 @@ impl App {
             Op::Reload => self.ask_reload(),
             Op::Revert => self.revert(),
             Op::Recent => self.open_recent(),
+            Op::ExportEpub => return self.request_epub(),
         }
         None
+    }
+    /// The save dialog for a book; the answer goes through Save As, which writes a copy.
+    fn request_epub(&mut self) -> Option<WindowCommand> {
+        let p = self.tabs.get(self.current).filter(|p| !p.is_loading && matches!(&p.view, View::Word(v) if v.slides.is_none()))?;
+        let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
+        let folder = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
+        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}.epub"), folder, pdf: false, purpose: SavePurpose::Plain })
     }
     /// The file chosen for a copy.
     pub(in crate::ui) fn save_copy_to(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {

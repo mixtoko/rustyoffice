@@ -186,7 +186,7 @@ impl WordView {
     }
     /// The document as text (`txt`), as a web page (`html`) or in RTF; `None` for any other extension.
     pub fn export(&self, ext: &str, title: &str) -> Option<Result<Vec<u8>, String>> {
-        if !matches!(ext, "txt" | "html" | "htm" | "md" | "rtf") {
+        if !matches!(ext, "txt" | "html" | "htm" | "md" | "rtf" | "epub") {
             return None;
         }
         let Some(e) = self.editor() else { return Some(Err("el documento no se puede leer para exportarlo".into())) };
@@ -195,6 +195,7 @@ impl WordView {
             "txt" => document::export::plain_text(&e.doc),
             "rtf" => document::rtf::rtf(&e.doc),
             "md" => return Some(Ok(document::plain::from_document(&e.doc, document::plain::Format::Markdown, None, t).0)),
+            "epub" => return Some(document::epub::write(&e.doc, &epub_options(&e.doc, t))),
             _ => document::export::html(&e.doc, t),
         }
         .into_bytes()))
@@ -402,4 +403,12 @@ mod tests {
         assert_eq!(with_regional(Regional::FrFr, || thousands(1695)), "1\u{a0}695");
         assert_eq!(thousands(1695), "1.695");
     }
+}
+
+/// The book's data: the document's own title and author, else the file name; the language of
+/// the interface when the text does not say one; the first image as the cover.
+fn epub_options(d: &document::Document, file: &str) -> document::epub::EpubOptions {
+    let title = if d.field_data.title.trim().is_empty() { file.to_string() } else { d.field_data.title.clone() };
+    let modified = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.as_secs());
+    document::epub::EpubOptions { title, author: d.field_data.author.clone(), lang: crate::lang::lang().code().into(), cover: true, modified }
 }

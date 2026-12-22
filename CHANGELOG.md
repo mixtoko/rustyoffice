@@ -4,6 +4,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- RustyWriter exports EPUB 3 books (File > Export as EPUB, `--convert x.docx y.epub`); PDF export can make
+  fillable forms from the document's form fields and tagged, accessible PDFs (PDF/UA) with their structure.
+
 ## [0.3.0-alpha] - 2026-12-22
 
 ### Highlights
