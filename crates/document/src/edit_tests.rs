@@ -2,12 +2,12 @@ use crate::edit::*;
 use crate::*;
 use ooxml::Package;
 
-fn editor_with(body: &str) -> Editor {
+pub(crate) fn editor_with(body: &str) -> Editor {
     let mut q = crate::blank::template();
     q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
     Editor::new(q.write().unwrap()).unwrap()
 }
-fn texts(e: &Editor) -> Vec<String> {
+pub(crate) fn texts(e: &Editor) -> Vec<String> {
     let mut v = vec![];
     for s in &e.doc.sections {
         paragraphs(&s.blocks, &mut |p| v.push(p.logical()));

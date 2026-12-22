@@ -2594,6 +2594,7 @@ tecla::Mayús	Maiusc
 tecla::Intro	Invio
 tecla::Supr	Canc
 tecla::AvPág	Pag giù
+tecla::RePág	Pag su
 # Charts
 Actualizar	Aggiorna
 Agujero (%)	Foro (%)
@@ -3392,6 +3393,30 @@ el documento ha cambiado mientras se firmaba	il documento è cambiato mentre ven
 no se pueden quitar las firmas digitales	le firme digitali non possono essere rimosse
 Certificados PKCS #12	Certificati PKCS #12
 Elegir el certificado	Scegli il certificato
+# PDF signatures
+Exportado y firmado en {}{}	Esportato e firmato in {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Annulla le modifiche prima di firmare il PDF: il file viene firmato così com'è
+Después se añadieron otras firmas	In seguito sono state aggiunte altre firme
+Este PDF no tiene firmas digitales	Questo PDF non ha firme digitali
+Exportar como PDF firmado	Esporta come PDF firmato
+Exportar como PDF firmado…	Esporta come PDF firmato…
+Firmar PDF existente…	Firma PDF esistente…
+La contraseña no se guarda. El PDF se firma al exportarlo.	La password non viene salvata. Il PDF viene firmato durante l'esportazione.
+Para firmarlo tal como está: Firmar PDF existente…	Per firmarlo così com'è: Firma PDF esistente…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Sono le firme del file PDF originale: ciò che si modifica qui viene salvato come disegno, senza di esse.
+Un PDF con contraseña no se puede firmar todavía	Un PDF protetto da password non può ancora essere firmato
+Acciones o JavaScript que se ejecutan al abrirlo	Azioni o JavaScript eseguiti all'apertura
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Oggetti nascosti, che altri programmi mostrerebbero se l'indice del file si danneggiasse
+Anotaciones que otros programas dibujan sobre las páginas	Annotazioni che altri programmi disegnano sulle pagine
+Antes de firmar el PDF	Prima di firmare il PDF
+Capas que otros programas pueden mostrar u ocultar	Livelli che altri programmi possono mostrare o nascondere
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Firma valida; dopo la firma sono stati modificati i metadati del PDF o vi sono stati aggiunti dati che non si vedono
+Firmar de todas formas	Firma comunque
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	Il file PDF viene firmato così com'è, con elementi che qui non si vedono ma in altri programmi sì:
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	Un modulo XFA, che alcuni programmi mostrano al posto delle pagine
+Una firma anterior que no es válida	Una firma precedente che non è valida
+{}; después se añadió algo al PDF	{}; in seguito è stato aggiunto qualcosa al PDF
+El PDF tiene restos de una firma que ya no está en el documento	Il PDF contiene i resti di una firma che non è più nel documento
 # Calc tables
 Botón de filtro	Pulsante filtro
 Convertir en rango	Converti in intervallo
@@ -3615,3 +3640,50 @@ Distancia entre puntos (cm)	Distanza tra i punti (cm)
 Dividir en líneas	Dividi in linee
 Conectar líneas	Collega linee
 Imagen	Immagine
+# List of tracked changes
+Aceptar {}	Accetta {}
+Autor: todos ▾	Autore: tutti ▾
+Autor: {} ▾	Autore: {} ▾
+Cambios registrados	Modifiche registrate
+Eliminado	Eliminato
+Insertado	Inserito
+Lista de cambios	Elenco delle modifiche
+Movido	Spostato
+Ningún cambio es de esos	Nessuna modifica corrisponde
+Rechazar {}	Rifiuta {}
+Sin autor	Senza autore
+Tipo: todos ▾	Tipo: tutti ▾
+Tipo: {} ▾	Tipo: {} ▾
+Todos los autores	Tutti gli autori
+Todos los tipos	Tutti i tipi
+{} (fila): {}	{} (riga): {}
+{} de {} cambios	{} modifiche su {}
+# Accessibility check
+1 aviso	1 avviso
+Accesibilidad	Accessibilità
+Arreglar	Correggi
+Comprobar de nuevo	Controlla di nuovo
+Comprobar la accesibilidad	Controlla l’accessibilità
+Del nivel {} al {}: {}	Dal livello {} al {}: {}
+El documento ha cambiado desde entonces	Il documento è cambiato da allora
+Enlaces que solo muestran la dirección	Collegamenti che mostrano solo l’indirizzo
+Ese objeto ya no está	Quell’oggetto non c’è più
+Exportar igualmente	Esporta comunque
+Falta el idioma del documento	Manca la lingua del documento
+Falta el título del documento	Manca il titolo del documento
+Hay 1 aviso de accesibilidad	C’è 1 avviso di accessibilità
+Hay {} avisos de accesibilidad	Ci sono {} avvisi di accessibilità
+Idioma del documento	Lingua del documento
+Imagen u objeto {}	Immagine o oggetto {}
+Imágenes y objetos sin texto alternativo	Immagini e oggetti senza testo alternativo
+Más de {} avisos	Più di {} avvisi
+No se ha encontrado ningún problema	Nessun problema trovato
+Poco contraste	Contrasto basso
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Chi legge il PDF con uno screen reader può avere problemi.
+Saltos en los niveles de título	Livelli di titolo saltati
+Tablas con celdas combinadas	Tabelle con celle unite
+Tablas sin fila de encabezado	Tabelle senza riga di intestazione
+Texto del enlace	Testo del collegamento
+Ver los avisos	Vedi gli avvisi
+escribe el texto del enlace	scrivi il testo del collegamento
+{} avisos	{} avvisi

@@ -19,6 +19,45 @@ pub(super) struct Background {
     all: bool,
     /// The navigator has seen this editor.
     seen: bool,
+    review: Feed,
+}
+/// What the list of changes has not seen yet: blocks as they are numbered now.
+#[derive(Default)]
+struct Feed {
+    /// Somebody looks at it, and everything there was then is known.
+    on: bool,
+    blocks: Vec<(usize, usize)>,
+}
+impl Feed {
+    fn change(&mut self, c: Change) {
+        if !self.on {
+            return;
+        }
+        let (s, b) = match c {
+            Change::Nothing | Change::Comments => return,
+            Change::All => return *self = Feed::default(),
+            Change::Paragraph(s, b) => (s, b),
+            Change::Split(s, b) => {
+                self.blocks.iter_mut().filter(|x| x.0 == s && x.1 > b).for_each(|x| x.1 += 1);
+                self.add(s, b + 1);
+                (s, b)
+            }
+            Change::Join(s, b) => {
+                self.blocks.retain(|x| *x != (s, b + 1));
+                self.blocks.iter_mut().filter(|x| x.0 == s && x.1 > b).for_each(|x| x.1 -= 1);
+                (s, b)
+            }
+        };
+        self.add(s, b);
+        if self.blocks.len() > MAX_CHANGES {
+            *self = Feed::default();
+        }
+    }
+    fn add(&mut self, s: usize, b: usize) {
+        if !self.blocks.contains(&(s, b)) {
+            self.blocks.push((s, b));
+        }
+    }
 }
 struct Job {
     rx: mpsc::Receiver<layout::Rest>,
@@ -34,6 +73,7 @@ impl Drop for Job {
 }
 impl Background {
     pub(super) fn change(&mut self, c: Change) {
+        self.review.change(c);
         match c {
             Change::Nothing => {}
             Change::Paragraph(s, b) if self.changes.len() < MAX_CHANGES => {
@@ -98,6 +138,20 @@ impl WordView {
         (f.all, f.seen) = (false, true);
         f.changes.clear();
         r
+    }
+
+    /// Blocks changed since the list of changes last looked. `None`: everything.
+    pub fn review_news(&mut self) -> Option<Vec<(usize, usize)>> {
+        let f = &mut self.editing.as_mut()?.background.review;
+        let known = std::mem::replace(&mut f.on, true);
+        let v = std::mem::take(&mut f.blocks);
+        known.then_some(v)
+    }
+    /// Next time the list is told that everything changed.
+    pub fn review_again(&mut self) {
+        if let Some(e) = &mut self.editing {
+            e.background.review = Feed::default();
+        }
     }
 
     // ---------- Objects ----------

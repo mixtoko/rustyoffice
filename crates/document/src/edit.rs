@@ -7,6 +7,7 @@ mod merge;
 mod mailings;
 
 mod changes;
+mod change_list;
 mod letter_case;
 pub use letter_case::LetterCase;
 mod brush;
@@ -36,8 +37,10 @@ mod clipboard;
 mod excerpt;
 pub use excerpt::Excerpt;
 pub use changes::now;
+pub use change_list::{ChangeKind, ListedChange, MAX_LISTED};
 mod outline;
 mod doc_styles;
+mod doc_language;
 mod objects;
 mod fontwork;
 pub use fontwork::NewFontwork;

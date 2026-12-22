@@ -221,6 +221,11 @@ impl Target {
                 "barWipe",
                 "topToBottom",
                 "slow",
+                "<p:grpSp>",
+                "<a:chOff x=\"0\" y=\"0\"/>",
+                "<a:chExt cx=\"0\" cy=\"0\"/>",
+                "rot=\"5400000\"",
+                "flipH=\"1\"",
                 "textArchUp",
                 "textCircle",
                 "textDeflateInflateDeflate",
@@ -476,6 +481,22 @@ impl Runner {
                     let _ = e.move_animation(i, 0, list.len() - 1);
                     let _ = e.delete_animation(i, 0);
                 }
+                // Groups edited from inside, as deep as they go.
+                for _ in 0..4 {
+                    let Ok((_, v)) = e.draw(i, &mut self.fonts) else { break };
+                    let Some(g) = v.iter().find(|f| f.group) else { break };
+                    if e.enter_group(i, g.id).is_err() {
+                        break;
+                    }
+                }
+                if e.inside_of().is_some() {
+                    if let Some(f) = e.draw(i, &mut self.fonts).ok().and_then(|(_, v)| v.into_iter().next()) {
+                        let _ = e.split_lines(i, &[f.id]);
+                        let _ = e.delete_shapes(i, &[f.id]);
+                    }
+                    e.leave_groups();
+                    e.undo(false);
+                }
             }
             let _ = e.bytes();
         }
@@ -575,6 +596,15 @@ fn signatures(b: &[u8]) -> bool {
         if signed {
             let _ = signatures::strip(b.to_vec());
         }
+        return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
+    }
+    if signatures::pades::is_pdf(b) {
+        let start = std::time::Instant::now();
+        let r = signatures::verify(b, Some(&seeds::signature_roots()), now);
+        // What is asked before signing it, and the update that is to be signed.
+        let _ = pdf_import::signed::unseen(b);
+        let _ = pdf_import::signed::prepare(b, &pdf_import::signed::New { reserve: 64, ..Default::default() });
+        assert!(start.elapsed().as_secs() < 10, "the signatures of a PDF take too long");
         return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
     }
     match signatures::pkcs12::open(b, seeds::P12_PASSWORD) {

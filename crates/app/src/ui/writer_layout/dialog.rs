@@ -100,6 +100,10 @@ pub(super) enum Target {
     /// What can be pointed at, and the kind listed.
     Reference(Vec<document::edit::RefTarget>, usize),
     Contents(Box<document::edit::TocOptions>),
+    /// The languages offered.
+    DocumentLanguage(Vec<String>),
+    /// Where the link is.
+    LinkText(document::edit::Selection),
     /// The sources there are, and whether one is going to be cited.
     Sources(Vec<document::edit::Source>, bool),
     /// The source being changed (none if it is new), the others, and whether to cite it.
@@ -454,6 +458,7 @@ impl App {
             Target::InsertMany | Target::SortText | Target::GoToPage => self.accept_tool(&d),
             Target::IndexEntry | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
             Target::Reference(..) => self.accept_reference(&d),
+            Target::DocumentLanguage(_) | Target::LinkText(_) => self.accept_check(&d),
             Target::Contents(_) => self.accept_contents(&d),
             Target::Sources(..) => self.accept_sources(&d),
             Target::Source(..) => self.accept_source(&d),

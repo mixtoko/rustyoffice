@@ -28,7 +28,7 @@ pub fn now() -> String {
 
 /// What a change holds.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Blank {
+pub(super) enum Blank {
     /// Inserted, deleted or moved text: the element that wraps it.
     Wrapper(u32),
     /// Changed format of a run.
@@ -328,13 +328,17 @@ impl Editor {
     }
     /// The change a paragraph is in entirely: its row, or itself.
     fn whole(&self, p: u32, e: &Elem) -> Option<Blank> {
-        if self.in_changed_row(p).is_some() {
-            return self.in_changed_row(p).map(|r| Blank::Row(r.0));
+        if let Some(r) = self.in_changed_row(p) {
+            return Some(Blank::Row(r.0));
         }
-        let m = resolve::mark_change(e)?;
+        Self::changed_whole(e).then_some(Blank::Whole)
+    }
+    /// The paragraph and its mark are the same change.
+    fn changed_whole(e: &Elem) -> bool {
+        let Some(m) = resolve::mark_change(e) else { return false };
         let same = |x: &Elem| is_rev(x) && deletes(x) == deletes(m) && x.attr("author") == m.attr("author");
         let holds = |x: &Elem| same(x) || matches!(x.local(), "pPr" | "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd" | "proofErr") || matches!(x.local(), "hyperlink" | "fldSimple") && x.elems().all(same);
-        (e.elems().all(holds) && e.elems().any(|x| !x.is("pPr"))).then_some(Blank::Whole)
+        e.elems().all(holds) && e.elems().any(|x| !x.is("pPr"))
     }
     /// Inserted or deleted row a paragraph is in, and whether it is its first paragraph.
     fn in_changed_row(&self, p: u32) -> Option<(u32, bool)> {
@@ -354,11 +358,17 @@ impl Editor {
     }
     /// What a change spans in its paragraph.
     fn scope(&self, p: u32, b: Blank) -> Selection {
-        let f = self.fonts(p);
-        let end = len(&f);
+        match self.root(p).find(p) {
+            Some(e) => Self::scope_in(e, &self.fonts(p), b),
+            None => (TextPos { p, i: 0 }, TextPos { p, i: 0 }),
+        }
+    }
+    fn scope_in(e: &Elem, f: &[Font], b: Blank) -> Selection {
+        let p = e.id;
+        let end = len(f);
         let r = |id: u32| -> Option<(u32, u32)> {
-            let e = self.root(p).find(id)?;
-            let v: Vec<(u32, u32)> = runs(&f).filter(|(_, x)| x.id != 0 && e.find(x.id).is_some()).map(|(a, x)| (a, a + x.len)).collect();
+            let e = e.find(id)?;
+            let v: Vec<(u32, u32)> = runs(f).filter(|(_, x)| x.id != 0 && e.find(x.id).is_some()).map(|(a, x)| (a, a + x.len)).collect();
             Some((v.iter().map(|x| x.0).min()?, v.iter().map(|x| x.1).max()?))
         };
         let (a, b) = match b {
@@ -372,11 +382,16 @@ impl Editor {
     fn changes_of(&self, p: u32) -> Vec<(Selection, Blank)> {
         let Some(para) = self.paragraph(p) else { return vec![] };
         let Some(e) = self.root(p).find(p) else { return vec![] };
-        if let Some((r, first)) = self.in_changed_row(p) {
-            return if first { vec![(self.scope(p, Blank::Row(r)), Blank::Row(r))] } else { vec![] };
+        Self::changes_in(para, e, self.in_changed_row(p))
+    }
+    /// The same, knowing already the paragraph and the changed row it is in (and if it is its first paragraph).
+    pub(super) fn changes_in(para: &Paragraph, e: &Elem, row: Option<(u32, bool)>) -> Vec<(Selection, Blank)> {
+        let all = |b: Blank| vec![(Self::scope_in(e, &para.fonts, b), b)];
+        if let Some((r, first)) = row {
+            return if first { all(Blank::Row(r)) } else { vec![] };
         }
-        if self.whole(p, e).is_some() {
-            return vec![(self.scope(p, Blank::Whole), Blank::Whole)];
+        if Self::changed_whole(e) {
+            return all(Blank::Whole);
         }
         let mut v = vec![];
         if e.child("pPr").and_then(|x| x.child("pPrChange")).is_some() {
@@ -396,10 +411,10 @@ impl Editor {
                 }
             }
         }
-        if self.mark_of(p).is_some() {
+        if resolve::mark_change(e).is_some() {
             v.push(Blank::Mark);
         }
-        v.into_iter().map(|b| (self.scope(p, b), b)).collect()
+        v.into_iter().map(|b| (Self::scope_in(e, &para.fonts, b), b)).collect()
     }
     /// Next change from a position (or previous, with negative `d`), wrapping around at the end.
     pub fn next_change(&self, from: TextPos, d: i32) -> Option<Selection> {
@@ -454,7 +469,7 @@ impl Editor {
         let a = if self.exists(a) { a } else { r };
         Ok(self.next_change(a, 1).filter(|x| x.0.p == a.p && x.0.i == a.i).unwrap_or((a, a)))
     }
-    fn resolve(&mut self, p: u32, b: Blank, accept: bool) -> R<()> {
+    pub(super) fn resolve(&mut self, p: u32, b: Blank, accept: bool) -> R<()> {
         if let Blank::Row(r) = b {
             let t = self.root(r);
             let c = t.path(r).ok_or("no se encuentra la fila")?;
@@ -470,7 +485,11 @@ impl Editor {
             }
             return Ok(());
         }
-        let (pp, i, mut e) = self.place(p)?;
+        let at = self.place(p)?;
+        self.resolve_at(at, b, accept)
+    }
+    /// A change that is not a row, in a paragraph taken from its place.
+    pub(super) fn resolve_at(&mut self, (pp, i, mut e): (u32, usize, Elem), b: Blank, accept: bool) -> R<()> {
         let merges = match b {
             Blank::Wrapper(id) => {
                 resolve_wrapper(&mut e, id, accept);
@@ -514,12 +533,12 @@ impl Editor {
             }
         }
         if merges {
-            if let Some((pb, ib, mut eb)) = self.neighbor(p, 1).and_then(|q| self.place(q).ok()).filter(|x| x.0 == pp && x.1 == i + 1) {
-                let _ = pb;
+            let next = self.root(pp).find(pp).and_then(|x| x.children.get(i + 1)).and_then(|h| if let Child::E(x) = h { x.is("p").then(|| x.clone()) } else { None });
+            if let Some(mut eb) = next {
                 take_mark(&mut e, &eb);
                 self.join_at(&mut e, &mut eb, false, false);
                 self.touched.insert(e.id);
-                self.subst(pp, i, ib - i + 1, vec![Child::E(e)]);
+                self.subst(pp, i, 2, vec![Child::E(e)]);
                 return Ok(());
             }
         }

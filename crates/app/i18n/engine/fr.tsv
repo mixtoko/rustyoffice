@@ -849,6 +849,12 @@ no tiene páginas	il n’a aucune page
 un cifrado distinto del estándar	un chiffrement autre que le standard
 el PDF es demasiado grande o complejo: se ha dejado fuera una parte	le PDF est trop volumineux ou complexe : une partie a été laissée de côté
 algunas imágenes del PDF se han guardado con menos resolución para que quepan	certaines images du PDF ont été enregistrées avec une résolution réduite pour tenir
+# PDF signatures
+hay datos antes del principio del PDF	il y a des données avant le début du PDF
+la tabla de referencias cruzadas está rota	la table de références croisées est endommagée
+no hay tabla de referencias cruzadas	il n'y a pas de table de références croisées
+un PDF cifrado no se puede firmar todavía	un PDF chiffré ne peut pas encore être signé
+firmarlo cambiaría lo que cubren las firmas anteriores	le signer modifierait ce que couvrent les signatures précédentes
 # Calc tables
 Es la cabecera de una tabla: escribe un nombre de columna	C'est l'en-tête d'un tableau : saisissez un nom de colonne
 El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Le nom d'un tableau commence par une lettre ou « _ » et ne contient que des lettres, des chiffres, « _ » et des points
@@ -927,3 +933,8 @@ la forma tiene texto: quítalo antes de dividirla	la forme contient du texte : s
 no hay nada que dividir: elige una línea o una forma con varios lados	rien à diviser : choisissez une ligne ou une forme à plusieurs côtés
 elige dos líneas abiertas o más	choisissez au moins deux lignes ouvertes
 elige otro objeto	choisissez un autre objet
+ese cambio ya no está	cette modification n’existe plus
+aquí no hay ningún enlace	il n’y a pas de lien ici
+escribe el texto del enlace	saisissez le texte du lien
+este aviso no se arregla solo	cet avertissement ne se corrige pas tout seul
+ese idioma no vale	cette langue n’est pas valable

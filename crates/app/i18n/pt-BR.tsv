@@ -928,6 +928,12 @@ No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta 
 Para firmarlo: Archivo > Firmar digitalmente…	Para assiná-lo: Arquivo > Assinar digitalmente…
 Un documento con contraseña no se puede firmar todavía	Um documento com senha ainda não pode ser assinado
 Ya se está firmando un documento	Um documento já está sendo assinado
+# PDF signatures
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Desfaça as alterações antes de assinar o PDF: o arquivo é assinado como está
+La contraseña no se guarda. El PDF se firma al exportarlo.	A senha não é salva. O PDF é assinado ao exportá-lo.
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	São as assinaturas do arquivo PDF original: o que for alterado aqui é salvo como desenho, sem elas.
+Un PDF con contraseña no se puede firmar todavía	Um PDF com senha ainda não pode ser assinado
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	O arquivo PDF é assinado como está, com elementos que aqui não aparecem e em outros programas sim:
 1 celda no cumple su validación: está seleccionada	1 célula não atende à sua validação: está selecionada
 Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Algo não veio com as planilhas: gráficos, imagens, tabelas ou fórmulas que usam outras planilhas dessa pasta (vem o resultado)
 Con sus fórmulas y formatos, detrás de la hoja actual.	Com suas fórmulas e formatos, depois da planilha atual.
@@ -981,3 +987,11 @@ Hoja de derecha a izquierda	Planilha da direita para a esquerda
 Hoja de izquierda a derecha	Planilha da esquerda para a direita
 Distancia de la rejilla…	Espaçamento da grade…
 Rejilla	Grade
+Cambios registrados	Alterações registradas
+Eliminado	Excluído
+Enlaces que solo muestran la dirección	Links que só mostram o endereço
+Ese objeto ya no está	Esse objeto não está mais lá
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Quem ler o PDF com um leitor de tela pode ter problemas.
+Tablas con celdas combinadas	Tabelas com células mescladas
+Texto del enlace	Texto do link
+escribe el texto del enlace	escreva o texto do link

@@ -23,6 +23,10 @@ mod table_size;
 mod sections_ui;
 mod frame_ui;
 mod groups_ui;
+pub(super) mod changes_ui;
+pub(super) mod check_ui;
+#[cfg(test)]
+mod changes_tests;
 pub(super) mod tools;
 #[cfg(test)]
 mod everyday_tests;
@@ -154,6 +158,10 @@ pub(super) enum Am {
     JoinTables,
     FramePosition,
     Tool(tools::Tool),
+    /// The list of tracked changes.
+    Changes(changes_ui::ChangeOp),
+    /// The accessibility check.
+    Check(check_ui::CheckOp),
     /// The selected paragraphs right to left (`true`) or left to right.
     Direction(bool),
     // Dialog.
@@ -172,6 +180,8 @@ pub(super) enum Am {
 pub(super) struct WriterLayout {
     styles: Option<styles::Panel>,
     nav: Option<navigator::Nav>,
+    changes: Option<changes_ui::Panel>,
+    check: Option<check_ui::Panel>,
     dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
     drag_obj: Option<objects::ObjectDrag>,
@@ -188,6 +198,17 @@ const MARKS_KEY: &str = "marcas_de_formato";
 impl WriterLayout {
     pub(super) fn marks(&mut self) -> bool {
         *self.marks.get_or_insert_with(|| crate::settings::current().value(MARKS_KEY) == Some("si"))
+    }
+    /// One of the panels on the right is open; there is only room for one.
+    fn right_panel(&self) -> bool {
+        self.styles.is_some() || self.changes.is_some() || self.check.is_some()
+    }
+    fn close_right_panel(&mut self) {
+        (self.styles, self.changes, self.check) = (None, None, None);
+    }
+    /// First row shown of the panel on the right.
+    fn right_from(&mut self) -> Option<&mut usize> {
+        self.styles.as_mut().map(|p| &mut p.from).or(self.changes.as_mut().map(|p| &mut p.from)).or(self.check.as_mut().map(|p| &mut p.from))
     }
     fn toggle_marks(&mut self) {
         let on = !self.marks();
@@ -221,7 +242,7 @@ impl App {
             c[0] += PANEL_WIDTH;
             c[2] -= PANEL_WIDTH;
         }
-        if self.writer_layout.styles.is_some() && c[2] > PANEL_WIDTH + 200. {
+        if self.writer_layout.right_panel() && c[2] > PANEL_WIDTH + 200. {
             c[2] -= PANEL_WIDTH;
         }
         self.reserve_ruler();
@@ -243,8 +264,15 @@ impl App {
         if self.writer_layout.nav.is_some() && self.content[0] >= PANEL_WIDTH {
             self.paint_nav(o, self.panel_box(false, ah), t);
         }
-        if self.writer_layout.styles.is_some() && self.content[0] + self.content[2] + SCROLLBAR_WIDTH < aw - 1. {
-            self.paint_styles(o, self.panel_box(true, ah), t);
+        if self.writer_layout.right_panel() && self.content[0] + self.content[2] + SCROLLBAR_WIDTH < aw - 1. {
+            let c = self.panel_box(true, ah);
+            if self.writer_layout.changes.is_some() {
+                self.paint_changes(o, c, t);
+            } else if self.writer_layout.check.is_some() {
+                self.paint_accessibility(o, c, t);
+            } else {
+                self.paint_styles(o, c, t);
+            }
         }
         self.paint_layout_dialog(o, aw, ah, t);
     }
@@ -294,6 +322,8 @@ impl App {
             Am::ReferencesMenu | Am::Reference | Am::Contents | Am::Citation | Am::Sources | Am::Bibliography | Am::UpdateAll => self.reference_cmd(a),
             Am::HyphenOptions => self.hyphen_options_dialog(),
             Am::Tool(t) => return self.tool_cmd(t),
+            Am::Changes(c) => self.changes_cmd(c),
+            Am::Check(c) => return self.check_cmd(c),
             Am::FramePosition => self.frame_position_dialog(),
             Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),
@@ -352,9 +382,9 @@ impl App {
             }
             return true;
         }
-        if self.writer_layout.styles.is_some() && inside(self.panel_box(true, height), x, y) {
-            if let Some(p) = &mut self.writer_layout.styles {
-                p.from = (p.from as i32 + n).max(0) as usize;
+        if self.writer_layout.right_panel() && inside(self.panel_box(true, height), x, y) {
+            if let Some(from) = self.writer_layout.right_from() {
+                *from = (*from as i32 + n).max(0) as usize;
             }
             return true;
         }
