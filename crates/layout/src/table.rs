@@ -30,6 +30,8 @@ pub(crate) struct LaidTable {
     /// Column edges from `x`, to change their widths, and the first paragraph of the table.
     pub borders: Vec<f32>,
     pub p: u32,
+    /// Its first column is on the right: the edges count from there.
+    pub rtl: bool,
 }
 
 /// Longest line of the text of a turned cell that decides the height of its row.
@@ -142,6 +144,9 @@ impl Engine<'_> {
             Align::Right => disp - total,
             _ => t.indent,
         };
+        // Right to left (`w:bidiVisual`): the first column on the right, and the start is the right.
+        let rtl = t.rows.first().is_some_and(|f| f.rtl);
+        let x = if rtl { disp - total - x } else { x };
         let mut rows: Vec<LaidRow> = vec![];
         // The rules between rows take their place: the widest above each row, and the last one below.
         let shown: Vec<&Row> = t.rows.iter().filter(|f| self.doc.show_changes || !f.deleted).collect();
@@ -197,6 +202,13 @@ impl Engine<'_> {
             if !m.exact {
                 m.height = m.height.max(2.);
             }
+            if f.rtl {
+                for c in &mut m.cells {
+                    c.x = total - c.x - c.w;
+                    c.borders.swap(1, 3);
+                    c.margin.swap(1, 3);
+                }
+            }
             rows.push(m);
         }
         // Vertical merges: how many rows they span and whether their text forces the last one to grow.
@@ -238,7 +250,7 @@ impl Engine<'_> {
             Some(*a)
         })).collect();
         let p = t.rows.first().and_then(|f| f.cells.first()).and_then(|c| c.blocks.first()).map_or(0, |b| if let Block::Paragraph(p) = b { p.id } else { 0 });
-        LaidTable { x, rows, borders, p }
+        LaidTable { x, rows, borders, p, rtl: t.rows.first().is_some_and(|f| f.rtl) }
     }
 
     /// The text of a cell turned a quarter, `across` wide and at least `room` high, which the

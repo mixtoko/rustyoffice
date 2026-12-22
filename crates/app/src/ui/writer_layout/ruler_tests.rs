@@ -124,11 +124,11 @@ fn in_a_column_it_counts_from_the_column() {
     let v = vw(&mut b);
     let mut r = v.ruled_page().unwrap();
     let w = r.width - r.margin[1] - r.margin[3];
-    assert_eq!(v.ruled_box(&r, 1, 36., &[]), Some((r.margin[3], r.margin[3] + w)));
+    assert_eq!(v.ruled_box(&r, 1, 36., &[], false), Some((r.margin[3], r.margin[3] + w)));
     // In the second of two columns.
     let (p, _, y) = r.cursor.unwrap();
     r.cursor = Some((p, r.margin[3] + w * 0.75, y));
-    let (a, z) = v.ruled_box(&r, 2, 36., &[]).unwrap();
+    let (a, z) = v.ruled_box(&r, 2, 36., &[], false).unwrap();
     assert!((a - (r.margin[3] + w / 2. + 18.)).abs() < 0.1 && (z - r.margin[3] - w).abs() < 0.1, "{a} {z}");
 }
 

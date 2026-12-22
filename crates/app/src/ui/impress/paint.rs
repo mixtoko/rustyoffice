@@ -439,7 +439,7 @@ impl App {
         use B::*;
         let p = Action::Impress;
         let size = if e.size > 0. { format!("{}", (e.size * 10.).round() / 10.).replace('.', ",") } else { String::new() };
-        let v = vec![
+        let b = vec![
             I(Icon::Undo, false, Action::Undo),
             I(Icon::Redo, false, Action::Redo),
             I(Icon::Brush, brush, Action::Letters(letters::Op::Brush)),
@@ -464,6 +464,10 @@ impl App {
             I(Icon::Center, e.align == 1, Action::HAlign(1)),
             I(Icon::Right, e.align == 2, Action::HAlign(2)),
             I(Icon::Justify, e.align == 3, Action::HAlign(3)),
+        ];
+        let mut b = b;
+        b.extend(super::super::writer_layout::direction::buttons(e.rtl).map(|(s, on, a)| T(s, on, a)));
+        b.extend([
             Separator,
             I(Icon::Bullets, e.list == 1, Action::ListText(false)),
             I(Icon::Numbers, e.list == 2, Action::ListText(true)),
@@ -477,7 +481,8 @@ impl App {
             L("Transición".into(), 94., p(Op::TransitionMenu)),
             L("Presentación".into(), 108., p(Op::Extra(super::OpX::MenuShow))),
             L(trf!("Ver {}%", (v.zoom() * 100.).round()), 86., p(Op::ViewMenu)),
-        ];
+        ]);
+        let v = b;
         // The menus at the end that do not fit go into a "»" menu.
         let end = v.len() - super::master::TAIL_MENUS.len();
         let widths: Vec<f32> = v[end..].iter().map(|b| if let L(_, w, _) = b { *w + 2. } else { 0. }).collect();
