@@ -37,8 +37,8 @@ La lista completa, programa por programa. El [README](../README.es.md) tiene la 
 - Letra capital; separación silábica automática y sinónimos (Ctrl+F7) con los diccionarios de guiones y MyThes de LibreOffice; numeración de líneas; columnas de distinto ancho; marca de agua con imagen.
 - Opciones de separación silábica (zona, guiones seguidos, sin mayúsculas), guiones opcionales (Ctrl+-), guiones que no se separan (Ctrl+Mayús+-) y espacios que no se separan (Ctrl+Mayús+Espacio).
 - Índice alfabético: se marcan entradas y subentradas (Insertar > Entrada de índice) y se crea o actualiza el índice con números de página y letras de cabecera; se guarda como campos `XE`/`INDEX` de Word y como índice alfabético de LibreOffice.
-- Campos: fecha (con las formas de siempre en el idioma del texto, fija o al día), hora, autor, título, asunto, nombre de archivo, página y total de páginas, al día al abrir, imprimir y exportar a PDF.
-- Combinar correspondencia con datos de Excel, ODS o CSV, con vista previa, en un documento nuevo, un PDF o un PDF por registro.
+- Campos: fecha (con las formas de siempre en el idioma del texto, fija o al día), hora, autor, título, asunto, nombre de archivo, página y total de páginas, al día al abrir, imprimir y exportar a PDF. Campos de usuario y propiedades propias del documento, cuyo valor cambia en todas partes a la vez.
+- Combinar correspondencia con datos de Excel, ODS o CSV, con vista previa, en un documento nuevo, un PDF o un PDF por registro. Texto según una condición (`IF`, el texto condicional de LibreOffice).
 - Sobres (DL, C6, C6/C5, C5, C4, #10 o a medida) en el documento o aparte; hojas de etiquetas y tarjetas de visita con las medidas de las hojas Avery habituales o a medida, todas iguales, una sola o con un registro distinto de la combinación en cada una.
 - Ecuaciones de Word (OMML) y de OpenDocument (MathML), en línea o en su propio párrafo, en pantalla, en PDF y al imprimir. Insertar > Ecuación y el doble clic abren un editor con la sintaxis de LibreOffice Math, vista previa al momento y una paleta.
 

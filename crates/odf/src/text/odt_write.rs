@@ -107,6 +107,7 @@ struct OdtWriter<'a> {
     fonts: BTreeSet<String>,
     /// Sequences used (captions), declared at the start of the text.
     sequences: BTreeSet<String>,
+    used_fields: super::user_fields::Used,
     autos_c: Pool,
     autos_s: Pool,
     in_styles: bool,
@@ -182,6 +183,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         names: HashMap::new(),
         fonts: BTreeSet::new(),
         sequences: BTreeSet::new(),
+        used_fields: Default::default(),
         autos_c: Pool::default(),
         autos_s: Pool::default(),
         in_styles: false,
@@ -296,6 +298,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         let d: String = e.sequences.iter().map(|n| format!("<text:sequence-decl text:display-outline-level=\"0\" text:name=\"{}\"/>", xml_escape(n))).collect();
         format!("<text:sequence-decls>{d}</text:sequence-decls>{changes}")
     };
+    let changes = changes + &e.used_fields.declarations(d);
     let content = format!(
         "{X}<office:document-content {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body><office:text>{changes}{body}</office:text></office:body></office:document-content>",
         e.autos_c.xml
@@ -311,6 +314,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     if let Some(t) = &d.author {
         let _ = write!(meta, "<meta:initial-creator>{}</meta:initial-creator>", xml_escape(t));
     }
+    meta.push_str(&super::user_fields::odf_properties(d));
     meta.push_str("</office:meta></office:document-meta>");
     let protect = if d.forms_only { "<config:config-item config:name=\"ProtectForm\" config:type=\"boolean\">true</config:config-item>" } else { "" };
     // LibreOffice passes over it; opened here again, the citations are still left as they are.
@@ -1083,12 +1087,8 @@ impl OdtWriter<'_> {
     /// A mail merge field. LibreOffice needs a database and a table, even if made up.
     fn merge_field(&self, f: &Field, o: &mut String) {
         let m = self.d.merge_source.clone().unwrap_or_default();
-        let file = m.url.rsplit(['/', '\\']).next().unwrap_or("");
-        let base = file.rsplit_once('.').map_or(file, |x| x.0).replace("%20", " ");
-        let base = if base.is_empty() { "Datos".to_string() } else { base };
-        // A text file has no sheets: its table is the file.
-        let table = if m.sheet.is_empty() { &base } else { &m.sheet };
-        let at = format!("text:database-name=\"{}\" text:table-name=\"{}\" text:table-type=\"table\"", xml_escape(&base), xml_escape(table));
+        let (base, table) = super::user_fields::source_names(&m);
+        let at = format!("text:database-name=\"{}\" text:table-name=\"{}\" text:table-type=\"table\"", xml_escape(&base), xml_escape(&table));
         match f {
             Field::Merge(n) => {
                 let source = if m.url.is_empty() { String::new() } else { format!("<form:connection-resource xlink:href=\"{}\"/>", xml_escape(&m.url)) };
@@ -1193,6 +1193,16 @@ impl OdtWriter<'_> {
                     }
                     spacing = false;
                 }
+                Ins::Field { field: field @ (Field::Property(_) | Field::Variable(_) | Field::If(_) | Field::OdfCondition(_)), text: t, pc } => {
+                    let s = self.text_style_name(None, pc);
+                    if let Some(s) = &s {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
+                    }
+                    o.push_str(&self.used_fields.odf(field, t, self.d).unwrap_or_else(|| xml_escape(t)));
+                    if s.is_some() {
+                        o.push_str("</text:span>");
+                    }
+                }
                 Ins::Field { field, text: t, pc } => {
                     let seq;
                     let (e, extra) = match field {
@@ -1219,7 +1229,7 @@ impl OdtWriter<'_> {
                         Field::Author => ("text:initial-creator", ""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
-                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) => unreachable!(),
+                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) | Field::Property(_) | Field::Variable(_) | Field::If(_) | Field::OdfCondition(_) => unreachable!(),
                     };
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {

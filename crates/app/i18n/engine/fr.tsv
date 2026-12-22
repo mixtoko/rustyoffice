@@ -999,3 +999,7 @@ Una escala de tiempo necesita un campo que solo tenga fechas	Une chronologie né
 Todos los periodos	Toutes les périodes
 no se ha podido leer el diccionario personal	le dictionnaire personnel n'a pas pu être lu
 el diccionario personal está lleno	le dictionnaire personnel est plein
+escribe el texto que tiene que salir	saisissez le texte à afficher
+no hay nada con ese nombre	rien ne porte ce nom
+no se pueden leer las propiedades	impossible de lire les propriétés
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Les textes conditionnels contenant d'autres champs deviennent du texte simple en ODT.

@@ -979,3 +979,7 @@ Una escala de tiempo necesita un campo que solo tenga fechas	Denbora-lerro batek
 Todos los periodos	Aldi guztiak
 no se ha podido leer el diccionario personal	ezin izan da hiztegi pertsonala irakurri
 el diccionario personal está lleno	hiztegi pertsonala beteta dago
+escribe el texto que tiene que salir	idatzi agertu behar den testua
+no hay nada con ese nombre	ez dago ezer izen horrekin
+no se pueden leer las propiedades	ezin dira propietateak irakurri
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Barruan beste eremu batzuk dituzten baldintzapeko testuak testu soil bihurtzen dira ODTn.

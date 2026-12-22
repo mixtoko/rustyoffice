@@ -979,3 +979,7 @@ Una escala de tiempo necesita un campo que solo tenga fechas	Een tijdlijn heeft 
 Todos los periodos	Alle perioden
 no se ha podido leer el diccionario personal	het persoonlijke woordenboek kon niet worden gelezen
 el diccionario personal está lleno	het persoonlijke woordenboek is vol
+escribe el texto que tiene que salir	typ de tekst die moet verschijnen
+no hay nada con ese nombre	er is niets met die naam
+no se pueden leer las propiedades	de eigenschappen kunnen niet worden gelezen
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Voorwaardelijke teksten met andere velden erin worden gewone tekst in ODT.

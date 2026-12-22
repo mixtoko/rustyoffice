@@ -6,8 +6,10 @@
 use crate::*;
 use ooxml::tree::{escape, insert, Tree, Elem, Child};
 use ooxml::Package;
+use ooxml::condition::{self, Condition};
 use ooxml::word_fields::words;
 pub use ooxml::word_fields::merge_instruction as instruction;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub const MAX_RECORDS: usize = 100_000;
@@ -109,6 +111,8 @@ pub struct Field {
     pub shift: Case,
     /// It is `NEXT` and shows nothing: what follows belongs to the next record.
     pub next: bool,
+    /// It is an `IF` with merge fields inside, and gives one of its two texts.
+    pub condition: Option<Box<Condition>>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub enum Case {
@@ -118,6 +122,14 @@ pub enum Case {
     Lowercase,
     First,
     Words,
+}
+/// Reads an `IF`, with its nested fields between marks, if it depends on the data or on what the
+/// document keeps. Any other stays as it is.
+fn parse_condition(instr: &str) -> Option<Field> {
+    let c = condition::parse(instr)?;
+    let mut alive = false;
+    c.each_field(&mut |i| alive |= parse_field(i).is_some_and(|f| !f.next) || matches!(crate::fields::parse(i), Some(crate::fields::LiveField::Property(_) | crate::fields::LiveField::Variable(_))));
+    alive.then(|| Field { condition: Some(Box::new(c)), ..Default::default() })
 }
 /// Reads `MERGEFIELD Name \b "Sr. " \* Upper`, or `NEXT`. `None` if it is another field.
 pub fn parse_field(instr: &str) -> Option<Field> {
@@ -197,7 +209,30 @@ impl Field {
         if self.next {
             return String::new();
         }
+        if let Some(c) = &self.condition {
+            return c.evaluate(&|i| parse_field(i).map(|f| f.value_in(d, row)));
+        }
         d.column(&self.name).map(|c| self.value(d.cell(row, c))).unwrap_or_default()
+    }
+    /// Names of the data it uses: its own, or those of its condition.
+    fn names(&self, f: &mut dyn FnMut(&str)) {
+        match &self.condition {
+            Some(c) => c.each_field(&mut |i| {
+                if let Some(x) = parse_field(i).filter(|x| !x.next) {
+                    f(&x.name)
+                }
+            }),
+            None if !self.next => f(&self.name),
+            None => {}
+        }
+    }
+}
+
+/// Gives the conditions what the document keeps now, which may not be what their fields showed.
+pub(crate) fn refresh_conditions<'a>(v: impl Iterator<Item = &'a mut Field>, own: crate::fields::Custom) {
+    let d = crate::fields::FieldData { custom: own.into(), ..Default::default() };
+    for c in v.filter_map(|f| f.condition.as_mut()) {
+        c.refresh(&|i| d.of(i, ooxml::regional::current().code));
     }
 }
 
@@ -229,12 +264,30 @@ pub(crate) fn xml_fields(p: &Elem) -> Vec<XmlField> {
     struct Open {
         instr: String,
         result: bool,
+        /// What it shows, which is part of the instruction it is in.
+        shown: String,
         /// Only the outer one, if it is a merge field.
         xml: Option<XmlField>,
     }
     struct Est {
         v: Vec<XmlField>,
         stack: Vec<Open>,
+    }
+    fn close(z: &mut Est) {
+        let Some(a) = z.stack.pop() else { return };
+        if let Some(o) = z.stack.last_mut() {
+            if o.result {
+                o.shown.push_str(&a.shown);
+            } else if o.instr.len() + a.instr.len() + a.shown.len() < condition::MAX_INSTRUCTION {
+                o.instr.push_str(&condition::nested(&a.instr, &a.shown));
+            } else {
+                // Too long to be read: it stays as it is.
+                o.instr = "?".repeat(condition::MAX_INSTRUCTION);
+            }
+        } else if let (Some(mut x), Some(c)) = (a.xml, parse_condition(&a.instr).or_else(|| parse_field(&condition::without_nested(&a.instr)))) {
+            x.field = c;
+            z.v.push(x);
+        }
     }
     fn run(r: &Elem, z: &mut Est) {
         let rpr = r.child("rPr");
@@ -248,7 +301,7 @@ pub(crate) fn xml_fields(p: &Elem) -> Vec<XmlField> {
                 "fldChar" => match y.attr("fldCharType").as_deref() {
                     Some("begin") if z.stack.len() < 20 => {
                         let xml = z.stack.is_empty().then(|| XmlField { field: Field::default(), first: r.id, rest: vec![], texts: vec![], rpr: rpr.cloned() });
-                        z.stack.push(Open { instr: String::new(), result: false, xml });
+                        z.stack.push(Open { instr: String::new(), result: false, shown: String::new(), xml });
                     }
                     Some("separate") => {
                         if let Some(a) = z.stack.last_mut() {
@@ -256,26 +309,27 @@ pub(crate) fn xml_fields(p: &Elem) -> Vec<XmlField> {
                         }
                     }
                     Some("end") => {
-                        if let Some(a) = z.stack.pop() {
-                            if let (Some(mut x), Some(c)) = (a.xml, parse_field(&a.instr)) {
-                                x.field = c;
-                                z.v.push(x);
-                            }
-                        }
+                        close(z);
                     }
                     _ => {}
                 },
                 "instrText" => {
-                    if let Some(a) = z.stack.last_mut().filter(|a| !a.result && a.instr.len() < 10_000) {
-                        a.instr.push_str(&y.text());
+                    if let Some(a) = z.stack.last_mut().filter(|a| !a.result && a.instr.len() < condition::MAX_INSTRUCTION) {
+                        a.instr.push_str(&condition::unmarked(&y.text()));
                     }
                 }
-                "t" if z.stack.len() == 1 && z.stack[0].result => {
-                    if let Some(c) = z.stack[0].xml.as_mut() {
-                        if c.texts.is_empty() {
-                            c.rpr = rpr.cloned();
+                "t" if z.stack.last().is_some_and(|a| a.result) => {
+                    if let Some(a) = z.stack.last_mut().filter(|a| a.xml.is_none() && a.shown.len() < condition::MAX_INSTRUCTION) {
+                        a.shown.push_str(&y.text());
+                    }
+                    // Those of a field in the result of another are part of it.
+                    if z.stack.iter().all(|a| a.result) {
+                        if let Some(c) = z.stack[0].xml.as_mut() {
+                            if c.texts.is_empty() {
+                                c.rpr = rpr.cloned();
+                            }
+                            c.texts.push(y.id);
                         }
-                        c.texts.push(y.id);
                     }
                 }
                 _ => {}
@@ -302,6 +356,15 @@ pub(crate) fn xml_fields(p: &Elem) -> Vec<XmlField> {
                     });
                     z.v.push(k);
                 }
+                // One inside another: it goes with it.
+                "fldSimple" if z.stack.len() < 20 => {
+                    if let Some(c) = z.stack.first_mut().and_then(|a| a.xml.as_mut()) {
+                        c.rest.push(x.id);
+                    }
+                    z.stack.push(Open { instr: condition::unmarked(&x.attr("instr").unwrap_or_default()), result: true, shown: String::new(), xml: None });
+                    inspect(x, z);
+                    close(z);
+                }
                 "r" => run(x, z),
                 _ => inspect(x, z),
             }
@@ -323,6 +386,10 @@ pub fn substitute(p: &Paragraph, changes: &[(u32, u32, String)]) -> Paragraph {
         let mut i = a;
         while i < b {
             while k < changes.len() && changes[k].1 <= i {
+                // One that shows nothing now, such as a condition.
+                if changes[k].0 == changes[k].1 {
+                    value(&mut v, &t.prop, &changes[k].2);
+                }
                 k += 1;
             }
             let until = match changes.get(k) {
@@ -347,6 +414,9 @@ pub fn substitute(p: &Paragraph, changes: &[(u32, u32, String)]) -> Paragraph {
             }
             i = until;
         }
+    }
+    for c in changes[k..].iter().filter(|c| c.0 == c.1) {
+        value(&mut v, p.chunks.last().map_or(&p.end, |t| &t.prop), &c.2);
     }
     Paragraph { chunks: v, fonts: vec![], ..p.clone() }
 }
@@ -552,6 +622,8 @@ struct Cursor<'a> {
     data: &'a Data,
     /// Column of each field.
     cols: &'a [Option<usize>],
+    /// The same for the names used in conditions.
+    names: &'a HashMap<String, Option<usize>>,
     rows: &'a [usize],
     at: usize,
 }
@@ -562,6 +634,14 @@ impl Cursor<'_> {
         if c.next {
             self.at += 1;
             return String::new();
+        }
+        if let Some(x) = &c.condition {
+            let row = self.rows.get(self.at);
+            return x.evaluate(&|i| {
+                let f = parse_field(i)?;
+                let col = self.names.get(&f.name).copied().flatten();
+                Some(col.zip(row).map(|(c, r)| f.value(self.data.cell(*r, c))).unwrap_or_default())
+            });
         }
         match (self.cols.get(k).copied().flatten(), self.rows.get(self.at)) {
             (Some(col), Some(row)) => c.value(self.data.cell(*row, col)),
@@ -778,6 +858,10 @@ impl Template {
         clear(body);
         let mut fields = vec![];
         mark(body, &pre, &mut fields);
+        if fields.iter().any(|c| c.condition.is_some()) {
+            let own = Package::from_bytes(package.clone()).map(|mut q| crate::fields::Custom::read(&mut q, part)).unwrap_or_default();
+            refresh_conditions(fields.iter_mut(), own);
+        }
         mark_cells(body, &fields);
         let mut v: Vec<Elem> = std::mem::take(&mut body.children).into_iter().filter_map(|h| if let Child::E(e) = h { Some(e) } else { None }).collect();
         let mut section = match v.last() {
@@ -832,10 +916,12 @@ impl Template {
     /// Names of the fields it uses, without repeats.
     pub fn names(&self) -> Vec<String> {
         let mut v: Vec<String> = vec![];
-        for c in self.fields.iter().filter(|c| !c.next) {
-            if !v.iter().any(|x| key(x) == key(&c.name)) {
-                v.push(c.name.clone());
-            }
+        for c in &self.fields {
+            c.names(&mut |n| {
+                if !v.iter().any(|x| key(x) == key(n)) {
+                    v.push(n.to_string());
+                }
+            });
         }
         v
     }
@@ -897,6 +983,12 @@ impl Template {
             return Err("no hay registros elegidos".into());
         }
         let cols: Vec<Option<usize>> = self.fields.iter().map(|c| d.column(&c.name)).collect();
+        let mut names = HashMap::new();
+        for c in self.fields.iter().filter(|c| c.condition.is_some()) {
+            c.names(&mut |n| {
+                names.entry(n.to_string()).or_insert_with(|| d.column(n));
+            });
+        }
         let mut o = String::with_capacity(self.before.len() + self.after.len() + 4096 * rows.len().min(10_000));
         o.push_str(&self.before);
         let mut id = 100_000u32;
@@ -905,7 +997,7 @@ impl Template {
             if !advance(i) {
                 return Err("cancelado".into());
             }
-            let mut c = Cursor { data: d, cols: &cols, rows, at: i };
+            let mut c = Cursor { data: d, cols: &cols, names: &names, rows, at: i };
             self.write(&self.body, &mut c, &mut id, &mut o);
             self.write(if i + by < rows.len() { &self.break_end } else { &self.end }, &mut c, &mut id, &mut o);
             if o.len() > MAX_OUTPUT {

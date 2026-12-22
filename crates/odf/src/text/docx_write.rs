@@ -294,6 +294,11 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     core.push_str("</cp:coreProperties>");
     parts.push(("docProps/core.xml".into(), core.into_bytes()));
+    if !d.properties.is_empty() {
+        use ooxml::custom;
+        parts.push((custom::PART.into(), custom::to_xml(&d.properties).into_bytes()));
+        let _ = write!(kinds, "<Override PartName=\"/{}\" ContentType=\"{}\"/>", custom::PART, custom::CONTENT_TYPE);
+    }
     let mut ct = format!("{X}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>");
     if books {
         ct.push_str(crate::chart::BOOK_TYPE);
@@ -314,7 +319,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     ct.push_str(&kinds);
     ct.push_str("<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/></Types>");
-    let root = format!("{X}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"word/document.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/></Relationships>");
+    let own = if d.properties.is_empty() { String::new() } else { format!("<Relationship Id=\"rId3\" Type=\"{}\" Target=\"{}\"/>", ooxml::custom::REL, ooxml::custom::PART) };
+    let root = format!("{X}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"word/document.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/>{own}</Relationships>");
     parts.insert(0, ("_rels/.rels".into(), root.into_bytes()));
     parts.insert(0, ("[Content_Types].xml".into(), ct.into_bytes()));
     super::zip(parts, false)
@@ -431,7 +437,7 @@ impl DocxWriter<'_> {
         for (k, v) in &self.d.rules {
             let _ = write!(o, "<w:compatSetting w:name=\"{k}\" w:uri=\"urn:rustyoffice\" w:val=\"{}\"/>", *v as u8);
         }
-        o + "<w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>"
+        o + "<w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat>" + &super::user_fields::doc_vars(self.d) + "</w:settings>"
     }
 
     fn numbering(&self) -> String {
@@ -752,6 +758,12 @@ impl DocxWriter<'_> {
                     self.run(o, &r, &format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(text)));
                     o.push_str("</w:fldSimple>");
                 }
+                Ins::Field { field: Field::If(c), text, pc } => {
+                    let r = rpr(pc, None);
+                    for x in super::user_fields::condition_runs(c, text) {
+                        self.run(o, &r, &x);
+                    }
+                }
                 Ins::Field { field, text, pc } => {
                     let seq;
                     let instr = match field {
@@ -786,7 +798,11 @@ impl DocxWriter<'_> {
                         Field::Author => " AUTHOR ",
                         Field::File => " FILENAME ",
                         Field::Words => " NUMWORDS ",
-                        Field::IndexEntry { .. } | Field::Formula(_) => unreachable!(),
+                        Field::Property(_) | Field::Variable(_) | Field::OdfCondition(_) => {
+                            seq = xml_escape(&super::user_fields::instruction(field).unwrap_or_default());
+                            seq.as_str()
+                        }
+                        Field::IndexEntry { .. } | Field::Formula(_) | Field::If(_) => unreachable!(),
                     };
                     let r = rpr(pc, None);
                     let _ = write!(o, "<w:fldSimple w:instr=\"{instr}\">");

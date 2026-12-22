@@ -299,6 +299,8 @@ impl App {
                     op("Total de páginas", "", f(Extra::TextField(1))),
                     op("Fecha", "", f(Extra::TextField(2))),
                     op("Fecha fija o con otra forma…", "", Action::WriterLayout(super::writer_layout::Am::Date)),
+                    op("Campos de usuario y propiedades…", "", Action::WriterLayout(super::writer_layout::Am::Named)),
+                    op("Texto según una condición…", "", Action::WriterLayout(super::writer_layout::Am::Condition)),
                 ];
                 v.extend(super::writer_layout::MORE_FIELDS.iter().enumerate().map(|(i, k)| op(k.0, "", f(Extra::TextField(i as u8 + 3)))));
                 v.extend([

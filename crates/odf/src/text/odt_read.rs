@@ -186,6 +186,8 @@ struct Reader<'a> {
     /// Open index marks that span text: identifier, where the text starts and the keys.
     index_marks: Vec<(String, usize, Option<String>, Option<String>)>,
     pointed: super::references::Pointed,
+    /// The database and the table of the merge fields, once looked for.
+    source: Option<Option<String>>,
 }
 
 fn family_and_name(e: &E) -> Option<(&str, &str)> {
@@ -281,6 +283,7 @@ impl<'a> Reader<'a> {
             open: vec![],
             index_marks: vec![],
             pointed: super::references::Pointed::read(content),
+            source: None,
         };
         for root in [styles, content] {
             if let Some(f) = root.child("office:font-face-decls") {
@@ -348,6 +351,7 @@ impl<'a> Reader<'a> {
         let meta = self.meta.child("office:meta").unwrap_or(self.meta);
         self.doc.title = meta.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
         self.doc.author = meta.child("meta:initial-creator").or_else(|| meta.child("dc:creator")).map(|t| t.text()).filter(|t| !t.is_empty());
+        super::user_fields::read_declared(self.content, meta, &mut self.doc);
         // Starting page: the one of the first paragraph, the standard one or the first there is.
         let first_line = self.master_pages.iter().find(|m| m.attr("style:name") == Some("Standard")).or(self.master_pages.first()).and_then(|m| m.attr("style:name")).unwrap_or("Standard").to_string();
         self.page = self.page_of(&first_line);
@@ -1464,6 +1468,13 @@ impl<'a> Reader<'a> {
                     },
                 }
             }
+            "text:user-field-get" | "text:user-field-input" | "text:user-defined" | "text:conditional-text" => {
+                let table = if x.is("text:conditional-text") { self.source_table() } else { None };
+                match super::user_fields::odf_field(x, &self.doc, table.as_deref()) {
+                    Some(f) => field(o, f, x, ctx),
+                    None => self.inline(x, ctx, o, spacing),
+                }
+            }
             "text:ruby" => {
                 if let Some(b) = x.child("text:ruby-base") {
                     self.inline(b, ctx, o, spacing);
@@ -1497,6 +1508,14 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// How the names of the columns of the data start in the conditions: `Datos.Hoja1`.
+    fn source_table(&mut self) -> Option<String> {
+        if self.source.is_none() {
+            let x = self.content.find("text:database-display");
+            self.source = Some(x.and_then(|x| Some(format!("{}.{}", x.attr("text:database-name")?, x.attr("text:table-name")?))));
+        }
+        self.source.clone().flatten()
+    }
     fn ctx_span(&mut self, ctx: &Ctx, n: Option<&str>) -> Ctx {
         let mut c = ctx.clone();
         let Some(n) = n else { return c };

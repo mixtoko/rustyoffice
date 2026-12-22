@@ -165,6 +165,7 @@ impl App {
     }
     /// Another kind of target: its list, and what can be shown of it.
     pub(super) fn refresh_reference_dialog(&mut self) {
+        self.refresh_named_dialog();
         let Some(d) = &mut self.writer_layout.dialog else { return };
         let k = d.selected(KIND);
         let Target::Reference(v, shown) = &mut d.para else { return };

@@ -1000,3 +1000,7 @@ Una escala de tiempo necesita un campo que solo tenga fechas	A timeline needs a 
 Todos los periodos	All Periods
 no se ha podido leer el diccionario personal	the personal dictionary could not be read
 el diccionario personal está lleno	the personal dictionary is full
+escribe el texto que tiene que salir	type the text to show
+no hay nada con ese nombre	there is nothing with that name
+no se pueden leer las propiedades	the properties cannot be read
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Conditional texts with other fields inside become plain text in ODT.

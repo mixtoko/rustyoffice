@@ -295,6 +295,14 @@ pub enum Field {
     Merge(String),
     /// The next record of the mail merge: `NEXT`, `text:database-next`.
     Next,
+    /// A property the document makes up: `DOCPROPERTY`, `text:user-defined`.
+    Property(String),
+    /// A user field: `DOCVARIABLE`, `text:user-field-get`.
+    Variable(String),
+    /// Text that depends on a condition: `IF`, `text:conditional-text`.
+    If(Box<ooxml::condition::Condition>),
+    /// One of OpenDocument that `IF` does not have, with its two texts.
+    OdfCondition(Box<[String; 3]>),
     /// A table formula in Word's syntax, without `=` (`SUM(ABOVE) \# "0.00"`); in ODF it is
     /// the cell's `table:formula`.
     Formula(String),
@@ -725,6 +733,9 @@ pub struct Doc {
     pub line_numbering: Option<LineNumbering>,
     pub hyphen: HyphenSettings,
     pub merge_source: Option<MergeSource>,
+    /// The user fields, and the properties the document makes up.
+    pub variables: Vec<(String, String)>,
+    pub properties: Vec<ooxml::custom::Property>,
     /// Only its form fields can be changed.
     pub forms_only: bool,
     /// Of the footnotes and of the endnotes.

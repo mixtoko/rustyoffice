@@ -82,6 +82,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
+- User fields and properties of the document: a name with its value, shown wherever it is put, which changes everywhere at once (Insert > Fields > User Fields and Properties…). Those of DOCX (`DOCVARIABLE`, `DOCPROPERTY`) and of LibreOffice are read and written, instead of becoming plain text in ODT.
+- Conditional text in letters: one text or another depending on the data of each record (Insert > Fields > Conditional Text…). Word's `IF` fields, also one inside another, are now followed when merging; in ODT they are LibreOffice's conditional text. Conditions that Word does not have are kept as they are.
+- Deleting a field that has others in its instruction no longer leaves their text behind.
 - Insert > Fields > Fixed Date or Another Format puts the date of today as it is written in the language of the text («22 de
   diciembre de 2026», with the day of the week, short…), as text that stays or as a field that is updated.
 - Table > Cell Margins changes the room between the edges and the text, in the chosen cells or in the whole table, and

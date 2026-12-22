@@ -999,3 +999,7 @@ Una escala de tiempo necesita un campo que solo tenga fechas	Una sequenza tempor
 Todos los periodos	Tutti i periodi
 no se ha podido leer el diccionario personal	non è stato possibile leggere il dizionario personale
 el diccionario personal está lleno	il dizionario personale è pieno
+escribe el texto que tiene que salir	scrivi il testo da mostrare
+no hay nada con ese nombre	non c'è nulla con questo nome
+no se pueden leer las propiedades	impossibile leggere le proprietà
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	I testi condizionali con altri campi all'interno diventano testo semplice in ODT.

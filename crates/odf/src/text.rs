@@ -15,6 +15,7 @@ mod references;
 mod rtf_write;
 mod odt_read;
 mod typography;
+mod user_fields;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -37,6 +38,8 @@ mod tests_tools;
 mod tests_format;
 #[cfg(test)]
 mod references_tests;
+#[cfg(test)]
+mod user_fields_tests;
 use crate::{Converted, ConvResult};
 pub(crate) use odt_read::{base64, extension};
 

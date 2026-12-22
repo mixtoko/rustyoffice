@@ -1170,6 +1170,9 @@ fn instruction(f: &Field) -> String {
         Field::Next => " NEXT ".into(),
         Field::Formula(f) => format!(" ={f} "),
         Field::IndexEntry { main, sub } => ooxml::word_fields::xe_instruction(main, sub),
+        Field::Property(_) | Field::Variable(_) => super::user_fields::instruction(f).unwrap_or_default(),
+        // With fields inside its instruction, or without any program that knows it.
+        Field::If(_) | Field::OdfCondition(_) => String::new(),
         Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) => String::new(),
     }
 }

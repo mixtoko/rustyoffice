@@ -528,7 +528,7 @@ impl Editor {
     pub fn step_mark(&self) -> u64 {
         self.next
     }
-    fn steps_since(&self, mark: u64) -> usize {
+    pub(super) fn steps_since(&self, mark: u64) -> usize {
         self.done.iter().rev().take_while(|s| s.id >= mark).count()
     }
     /// Joins the steps made since the mark into one.

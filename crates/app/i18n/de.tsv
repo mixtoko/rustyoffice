@@ -3913,3 +3913,24 @@ El formulario de «{}» se está guardando	Das Formular von „{}“ wird gespei
 Si se cierra ahora, se pierde lo que has rellenado.	Wenn Sie jetzt schließen, gehen Ihre Eingaben verloren.
 Se cerrará cuando acabe de guardarse el formulario	Wird geschlossen, sobald das Formular gespeichert ist
 El formulario no se ha guardado	Das Formular wurde nicht gespeichert
+Campos de usuario y propiedades…	Benutzerfelder und Eigenschaften…
+Texto según una condición…	Bedingter Text…
+Campos de usuario y propiedades	Benutzerfelder und Eigenschaften
+Texto según una condición	Bedingter Text
+Campo de usuario	Benutzerfeld
+Condición	Bedingung
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Wählen Sie zuerst die Daten unter „Serienbrief…“ oder legen Sie ein Benutzerfeld an
+Escribe el texto que tiene que salir	Geben Sie den anzuzeigenden Text ein
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Dieser Text enthält andere Felder und kann hier nicht geändert werden
+No hay nada con ese nombre	Es gibt nichts mit diesem Namen
+Nuevo…	Neu…
+Ponerlo en el texto	In den Text einfügen
+Propiedad	Eigenschaft
+Propiedad del documento	Dokumenteigenschaft
+Se guarda como	Gespeichert als
+Si el campo	Wenn das Feld
+Solo cambiar su valor	Nur den Wert ändern
+Texto si no	Text andernfalls
+Texto si se cumple	Text, wenn erfüllt
+Valor (nada: vacío)	Wert (nichts: leer)
+es distinto de	ist nicht gleich

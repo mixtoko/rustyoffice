@@ -52,9 +52,9 @@ impl WordView {
             (self.x, self.y) = (x, y);
             return Ok(());
         }
-        let e = self.editing.as_ref().ok_or("Pon el cursor en el documento para poder combinarlo")?;
+        let e = self.editing.as_mut().ok_or("Pon el cursor en el documento para poder combinarlo")?;
         let mut fields: HashMap<u32, Vec<FieldView>> = HashMap::new();
-        for c in e.ed.merge_fields() {
+        for c in e.ed.merge_fields_now() {
             fields.entry(c.p).or_default().push(c);
         }
         if fields.is_empty() {
