@@ -623,7 +623,7 @@ impl App {
         o.push(Command::EndClip);
         self.compose.field = Some([(x + xc - dx).clamp(x, x + w), y0 + lc as f32 * step, 1.3, step]);
         super::access::field(bbox, &c.text);
-        DrawnField { bbox, dx, y0, step, size, face: face.clone(), wrap: vec![] }
+        DrawnField { bbox, dx, y0, step, size, face: face.clone(), wrap: vec![], rich: None }
     }
     /// Position in the text under the mouse.
     pub(super) fn byte_at(&mut self, c: &TextField, e: &DrawnField, x: f32, y: f32) -> usize {
@@ -654,6 +654,8 @@ pub(super) struct DrawnField {
     pub face: Arc<Face>,
     /// Where its rows start when wrapped; empty, one row per line.
     pub wrap: Vec<usize>,
+    /// The same rows when their letters do not all look the same.
+    pub rich: Option<Arc<super::impress::rich::Rich>>,
 }
 
 /// Format of the selection, for the bar.

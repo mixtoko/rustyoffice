@@ -15,6 +15,7 @@ pub enum FooterDate {
 pub struct Footer {
     pub date: Option<FooterDate>,
     pub number: bool,
+    /// With its fields as `&[title]`, `&[file]` and `&[author]`.
     pub text: Option<String>,
 }
 
@@ -33,7 +34,7 @@ impl Editor {
         for f in tree_of(&x.0.root).into_iter().flat_map(|t| t.elems()) {
             match ph_type(f).as_deref() {
                 Some("sldNum") => p.number = true,
-                Some("ftr") => p.text = Some(text_of(f)),
+                Some("ftr") => p.text = Some(with_tokens(f)),
                 Some("dt") => {
                     let mut auto = false;
                     f.walk(&mut |e| auto |= e.is("fld") && e.attr("type").is_some_and(|t| t.starts_with("datetime")));
@@ -60,6 +61,7 @@ impl Editor {
         let slides: Vec<usize> = slides.iter().copied().filter(|i| *i < n).collect();
         self.group(|e| {
             for i in slides {
+                let shown = crate::TOKENS.map(|(_, kind)| if p.text.is_some() { e.name_shown(i, kind) } else { String::new() });
                 let footer = if skip_title_slide && e.is_title_slide(i) { Footer::default() } else { p.clone() };
                 let idx = e.footer_idx(i);
                 e.make(None, |e| {
@@ -85,7 +87,11 @@ impl Editor {
                         n += 1;
                     }
                     if let Some(s) = footer.text.as_deref().filter(|s| !s.is_empty()) {
-                        new_items.push(ph("ftr", "Pie de página", n, r(s)));
+                        let body: String = pieces(s).iter().map(|x| match x {
+                            Ok(t) => r(t),
+                            Err(k) => format!("<{pa}:fld id=\"{}\" type=\"{}\"><{pa}:rPr lang=\"es-ES\"/><{pa}:t>{}</{pa}:t></{pa}:fld>", IDS[*k], crate::TOKENS[*k].1, ooxml::tree::escape(&shown[*k])),
+                        }).collect();
+                        new_items.push(ph("ftr", "Pie de página", n, body));
                         n += 1;
                     }
                     if footer.number {
@@ -119,6 +125,46 @@ impl Editor {
         }
         v
     }
+}
+
+/// Identifiers of the fields of `TOKENS`.
+const IDS: [&str; 3] = ["{3B360DDE-403A-4F61-87CB-A24DFB672976}", "{6F7A00F0-ECDB-4B11-B633-F725D1D13621}", "{25C4D441-E854-42F5-BAD9-8E8D633D9C50}"];
+
+/// A footer's text in stretches of plain text and fields (their place in `TOKENS`).
+fn pieces(s: &str) -> Vec<Result<&str, usize>> {
+    let mut v = vec![];
+    let (mut from, mut at) = (0, 0);
+    while let Some(k) = s[at..].find("&[").map(|k| at + k) {
+        at = k + 2;
+        let Some(f) = crate::TOKENS.iter().position(|t| s[at..].strip_prefix(t.0).is_some_and(|r| r.starts_with(']'))) else { continue };
+        if from < k {
+            v.push(Ok(&s[from..k]));
+        }
+        at += crate::TOKENS[f].0.len() + 1;
+        from = at;
+        v.push(Err(f));
+    }
+    if from < s.len() {
+        v.push(Ok(&s[from..]));
+    }
+    v
+}
+
+/// The text of a footer, with its fields as tokens.
+fn with_tokens(f: &Elem) -> String {
+    let mut s = String::new();
+    f.walk(&mut |e| {
+        if e.is("r") {
+            s += &e.child("t").map(|t| t.text()).unwrap_or_default();
+        } else if e.is("fld") {
+            let kind = e.attr("type").unwrap_or_default();
+            match crate::TOKENS.iter().find(|t| t.1 == kind) {
+                Some(t) => s += &format!("&[{}]", t.0),
+                None => s += &e.child("t").map(|t| t.text()).unwrap_or_default(),
+            }
+        }
+    });
+    s
 }
 
 fn text_of(f: &Elem) -> String {

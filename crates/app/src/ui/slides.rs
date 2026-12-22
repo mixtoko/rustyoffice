@@ -105,7 +105,7 @@ pub(super) struct SlideShow {
     /// Logical size of the show screen, for the menu.
     size: (f32, f32),
     /// Since when the current step is shown, and after how long it goes on by itself.
-    arrival: Option<((usize, usize), Instant, Option<Duration>)>,
+    pub(super) arrival: Option<((usize, usize), Instant, Option<Duration>)>,
     change: bool,
     /// Show position whose first effects already started by themselves.
     auto_hecho: Option<usize>,
@@ -320,7 +320,9 @@ impl App {
         let p = self.show.as_ref()?;
         let mut n = i as i64 + d as i64;
         // Looping: after the last slide comes the first again.
-        if d > 0 && p.extra.looping && n >= p.order.len() as i64 {
+        // Or a black screen before it, if there is a pause.
+        let end = p.order.len() as i64 + !p.extra.pause.is_zero() as i64;
+        if d > 0 && p.extra.looping && n >= end {
             n = 0;
         }
         // After the last one there is a black screen, and then the show exits.
@@ -614,7 +616,9 @@ impl App {
         }
         let Some(p) = self.show.as_ref() else { return };
         if p.arrival.is_none_or(|l| l.0 != pos) {
-            let d = match self.show.as_ref().and_then(|p| p.extra.wait()) {
+            let pause = Some(p.extra.pause).filter(|d| k.is_none() && p.extra.looping && !d.is_zero());
+            let d = match p.extra.wait() {
+                _ if pause.is_some() => pause,
                 Some(d) => d,
                 None => k.and_then(|k| self.show_view()?.editor.as_mut()?.advance(k)).map(|ms| Duration::from_millis(ms as u64)),
             };
@@ -672,7 +676,9 @@ impl App {
             (None, None) => {
                 l.rect(0., 0., wf, hf, 0);
                 let mut o = vec![];
-                self.label(&mut o, "Fin de la presentación. Pulsa para salir.", wf / e / 2., 24., 15., 0xB0B0B0, true);
+                let looping = self.show.as_ref().is_some_and(|p| p.extra.looping);
+                let text = if looping { "Pausa: la presentación vuelve a empezar enseguida" } else { "Fin de la presentación. Pulsa para salir." };
+                self.label(&mut o, text, wf / e / 2., 24., 15., 0xB0B0B0, true);
                 self.painter.paint(l, &o, e, 0., 0.);
             }
         }

@@ -2818,6 +2818,15 @@ Cambiar el nombre	Umbenennen
 Cambiar el nombre…	Umbenennen …
 Conservar su diseño	Ihr Design beibehalten
 Diapositiva resumen	Zusammenfassungsfolie
+Expandir la diapositiva	Folie erweitern
+Patrón de notas…	Notizenmaster…
+Patrón de notas	Notizenmaster
+Como está	Unverändert
+Pequeña	Klein
+Mediana	Mittel
+Grande	Groß
+A todo el ancho	Ganze Breite
+escribe un tamaño entre 4 y 96	geben Sie eine Größe zwischen 4 und 96 ein
 Duplicar este diseño	Dieses Layout duplizieren
 Duplicar este patrón	Diesen Master duplizieren
 Elige alguna diapositiva	Wählen Sie mindestens eine Folie
@@ -3629,6 +3638,11 @@ De derecha a izquierda	Von rechts nach links
 Hoja de derecha a izquierda	Tabelle von rechts nach links
 Hoja de izquierda a derecha	Tabelle von links nach rechts
 Dirección del texto	Textrichtung
+Diapositivas ocultas	Ausgeblendete Folien
+Título de la diapositiva	Folientitel
+Pausa: la presentación vuelve a empezar enseguida	Pause: Die Präsentation beginnt gleich von vorn
+Pausa entre repeticiones (s)	Pause zwischen Wiederholungen (s)
+escribe una pausa entre 0 y {} segundos	geben Sie eine Pause zwischen 0 und {} Sekunden ein
 Entrar en el grupo	Gruppe betreten
 Salir del grupo	Gruppe verlassen
 Delante de un objeto…	Vor ein Objekt…

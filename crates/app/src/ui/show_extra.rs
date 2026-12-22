@@ -16,6 +16,8 @@ pub(in crate::ui) struct ShowExtra {
     pub pending: Option<bool>,
     /// After the last slide, the first one again (until Esc).
     pub looping: bool,
+    /// Black screen before that.
+    pub pause: Duration,
     /// Slides do not go on by their timings.
     pub manual: bool,
     pub rehearsal: Option<Rehearsal>,
@@ -61,7 +63,7 @@ impl App {
         let Some(s) = v.editor.as_mut().map(|e| e.show_settings()) else { return };
         let hidden_items: Vec<bool> = (0..n).map(|i| v.hidden(i)).collect();
         let Some(p) = self.show.as_mut() else { return };
-        (p.extra.looping, p.extra.manual) = (s.looping, !s.use_timings);
+        (p.extra.looping, p.extra.manual, p.extra.pause) = (s.looping, !s.use_timings, Duration::from_secs(s.pause.into()));
         if from_here {
             return;
         }
