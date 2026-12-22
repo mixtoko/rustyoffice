@@ -6,7 +6,7 @@ use crate::ui::file::Prompt;
 use crate::ui::mail_merge::{Oc, What};
 use crate::ui::paper::{Choice, Job, Marks, Origin};
 use crate::ui::imposition::{Comments, Content};
-use document::redact::{has_marks, redact, Redacted, Secrets};
+use document::redact::{has_marks, redact, Redacted, Secrets, MARK};
 use super::redact_pictures::{said, Pictures};
 use layout::After;
 
@@ -49,8 +49,23 @@ impl App {
     pub(in crate::ui) fn redact_option(&self) -> bar::Choice {
         op("Censurar…", "", order(RedactOp::Menu))
     }
-    pub(crate) fn has_redaction_marks(&self) -> bool {
-        self.tabs.get(self.current).is_some_and(|p| matches!(&p.view, View::Word(v) if v.slides.is_none() && v.document().is_some_and(has_marks)))
+    pub(crate) fn has_redaction_marks(&mut self) -> bool {
+        let writer = |a: &Self| matches!(a.tabs.get(a.current).map(|p| &p.view), Some(View::Word(v)) if v.slides.is_none());
+        if !writer(self) {
+            return false;
+        }
+        let Some(View::Word(v)) = self.tabs.get(self.current).map(|p| &p.view) else { return false };
+        if v.document().is_none() {
+            // Just opened, only its pages are there: the marks of the text are seen in them, those of a picture are not.
+            let mut drawn = v.pages.iter().flat_map(|p| &p.commands);
+            if drawn.clone().any(|c| matches!(c, Command::Rect { color, .. } | Command::Overlay { color, .. } if *color == MARK)) {
+                return true;
+            }
+            if !drawn.any(|c| matches!(c, Command::Image { .. } | Command::Figure(_))) || self.load_word().is_err() {
+                return false;
+            }
+        }
+        matches!(self.tabs.get(self.current).map(|p| &p.view), Some(View::Word(v)) if v.document().is_some_and(has_marks))
     }
     fn ask_about_marks(&mut self, buttons: Vec<(&'static str, Action)>) {
         self.prompt = Some(Prompt {
@@ -295,19 +310,27 @@ pub(super) mod tests {
     use super::*;
     use std::io::Read;
 
-    /// Everything a PDF says: as it is written, its streams inflated, and its texts in hexadecimal.
-    pub fn said(b: &[u8]) -> String {
+    /// The streams of a PDF, without compression.
+    pub fn inflated(b: &[u8]) -> Vec<Vec<u8>> {
         let find = |from: usize, w: &[u8]| b[from..].windows(w.len()).position(|x| x == w).map(|i| i + from);
-        let mut all = b.to_vec();
+        let mut o = vec![];
         let mut at = 0;
         while let Some(i) = find(at, b"stream") {
             let from = i + 6 + b[i + 6..].iter().take_while(|c| matches!(c, b'\r' | b'\n')).count();
             let mut s = vec![];
             if flate2::read::ZlibDecoder::new(&b[from..]).read_to_end(&mut s).is_ok() {
-                all.push(b'\n');
-                all.extend(s);
+                o.push(s);
             }
             at = find(from, b"endstream").map_or(b.len(), |e| e + 9);
+        }
+        o
+    }
+    /// Everything a PDF says: as it is written, its streams inflated, and its texts in hexadecimal.
+    pub fn said(b: &[u8]) -> String {
+        let mut all = b.to_vec();
+        for s in inflated(b) {
+            all.push(b'\n');
+            all.extend(s);
         }
         let plain = String::from_utf8_lossy(&all).into_owned();
         // UTF-16 strings of the dictionaries.
@@ -429,6 +452,37 @@ pub(super) mod tests {
         b.app.pdf_done(id, Ok((to, false)), false);
         assert!(b.app.tabs[b.app.current].note.as_ref().is_some_and(|n| n.contains(&trf!("Sitios tapados: {}", 2)) && n.len() > 60));
         assert!(b.app.writer_layout.redaction.made.is_none());
+    }
+    #[test]
+    fn asks_in_a_document_just_opened() {
+        let dir = testdir::TempDir::new("redact-open");
+        let (from, to) = (dir.path().join("a.docx"), dir.path().join("a.pdf"));
+        let mut b = secret_document();
+        for (marks, what) in [(false, ""), (true, "the picture"), (true, "mireia")] {
+            if what == "mireia" {
+                b.app.edit_word(|e, s| e.mark_redactions(s, what).map(|r| r.0));
+            } else if marks {
+                b.app.edit_word(|e, s| {
+                    let at = |i: u32| document::edit::TextPos { i, ..s.0 };
+                    let i = (0..e.end_of(s.0.p).i).find(|i| e.object_at(at(*i)).is_some()).expect("a picture");
+                    let sel = (at(i), at(i + 1));
+                    e.toggle_redaction(sel)?;
+                    Ok(s)
+                });
+            }
+            std::fs::write(&from, vw(&mut b).bytes().unwrap()).unwrap();
+            let mut c = crate::ui::tests::Bench::new();
+            c.app.open(from.clone());
+            c.wait();
+            assert!(vw(&mut c).document().is_none());
+            assert_eq!(c.app.has_redaction_marks(), marks, "{what}");
+            let id = c.app.tabs[c.app.current].id;
+            if marks {
+                assert!(c.app.save_to(id, to.clone()).is_none() && c.app.prompt.is_some() && !to.exists());
+                // The answer reads the document to redact it.
+                assert!(c.app.reply(order(RedactOp::Export)).is_some() && c.app.imp.pending.as_ref().is_some_and(|p| p.1.redacted.is_some()));
+            }
+        }
     }
     #[test]
     fn a_mail_merge_asks_too() {

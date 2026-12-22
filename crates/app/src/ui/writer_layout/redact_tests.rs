@@ -1,7 +1,7 @@
 //! A document with the same name everywhere one can be: once it is redacted, no part of the PDF has it.
 use super::super::tests::Bench;
 use super::redact_ui::RedactOp;
-use super::redact_ui::tests::{pdf_of, said};
+use super::redact_ui::tests::{inflated, pdf_of, said};
 use super::tools_tests::{accept, bench, set, vw};
 use super::*;
 
@@ -119,4 +119,130 @@ fn it_is_in_no_part_of_the_pdf() {
     let low = pdf.to_ascii_lowercase();
     let wide: Vec<u8> = "quintanilla".bytes().flat_map(|c| [0, c]).collect();
     assert!(![b"quintanilla".as_slice(), &wide].iter().any(|w| low.windows(w.len()).any(|x| x == *w)));
+}
+
+/// The bytes after each `key` of a dictionary, if it is a string: as written or in hexadecimal.
+fn values(b: &[u8], key: &str) -> Vec<Vec<u8>> {
+    let mut o = vec![];
+    for (i, _) in b.windows(key.len()).enumerate().filter(|x| x.1 == key.as_bytes()) {
+        let rest = &b[i + key.len()..];
+        let rest = &rest[rest.iter().take_while(|c| **c == b' ').count()..];
+        match rest {
+            [b'<', b'<', ..] => {}
+            [b'<', r @ ..] => {
+                let h: Vec<u8> = r.iter().take_while(|c| **c != b'>').filter_map(|c| (*c as char).to_digit(16)).map(|d| d as u8).collect();
+                o.push(h.chunks(2).map(|c| c[0] << 4 | c.get(1).unwrap_or(&0)).collect());
+            }
+            [b'(', r @ ..] => {
+                let (mut v, mut deep, mut k) = (vec![], 1, 0);
+                while k < r.len() {
+                    match r[k] {
+                        b'\\' if r.get(k + 1).is_some_and(|c| (b'0'..b'8').contains(c)) => {
+                            let d: Vec<u8> = r[k + 1..].iter().take(3).take_while(|c| (b'0'..b'8').contains(c)).copied().collect();
+                            v.push(d.iter().fold(0u32, |a, c| a * 8 + (*c - b'0') as u32) as u8);
+                            k += d.len();
+                        }
+                        b'\\' => {
+                            k += 1;
+                            v.extend(r.get(k));
+                        }
+                        c => {
+                            deep += (c == b'(') as i32 - (c == b')') as i32;
+                            if deep == 0 {
+                                break;
+                            }
+                            v.push(c);
+                        }
+                    }
+                    k += 1;
+                }
+                o.push(v);
+            }
+            _ => {}
+        }
+    }
+    o
+}
+fn text_of(v: &[u8]) -> String {
+    let wide = |v: &[u8]| String::from_utf16_lossy(&v.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>());
+    if v.starts_with(&[0xFE, 0xFF]) { wide(&v[2..]) } else { String::from_utf8_lossy(v).into_owned() }
+}
+/// What each part of a PDF says, taken from its own bytes, inflated: no reader of ours in between.
+fn parts(pdf: &[u8], name: &str) -> Vec<(&'static str, String)> {
+    let streams = inflated(pdf);
+    let mut all = pdf.to_vec();
+    streams.iter().for_each(|s| all.extend(s));
+    let is = |s: &[u8], w: &[u8]| s.windows(w.len()).any(|x| x == w);
+    let hex = |s: &str| -> Vec<u8> { (0..s.len() / 2).filter_map(|i| u8::from_str_radix(s.get(i * 2..i * 2 + 2)?, 16).ok()).collect() };
+    // The glyphs of each font with their letters, as its ToUnicode says.
+    let mut fonts: Vec<std::collections::HashMap<Vec<u8>, String>> = vec![];
+    for s in streams.iter().filter(|s| is(s, b"beginbfchar") || is(s, b"beginbfrange")) {
+        let s = String::from_utf8_lossy(s);
+        assert!(!s.contains("beginbfrange"), "this test does not read them");
+        let mut m = std::collections::HashMap::new();
+        for b in s.split("beginbfchar").skip(1) {
+            let v: Vec<Vec<u8>> = b.split("endbfchar").next().unwrap().split('<').skip(1).filter_map(|x| x.split('>').next()).map(hex).collect();
+            for c in v.chunks_exact(2) {
+                m.insert(c[0].clone(), text_of(&[&[0xFE, 0xFF], &c[1][..]].concat()));
+            }
+        }
+        fonts.push(m);
+    }
+    assert!(!fonts.is_empty(), "the fonts say their letters");
+    let letters = fonts.iter().flat_map(|m| m.values().cloned()).collect::<Vec<_>>().join("\n");
+    // Every string of the pages with each of the fonts: with its own one, it is what is read.
+    let mut content = String::new();
+    for s in streams.iter().filter(|s| is(s, b" Tf")) {
+        let s = String::from_utf8_lossy(s);
+        for m in &fonts {
+            let bytes = m.keys().next().map_or(2, Vec::len);
+            for t in s.split("BT").skip(1) {
+                let glyphs = t.split("ET").next().unwrap().split('<').skip(1).filter_map(|x| x.split('>').next()).filter(|x| x.bytes().all(|c| c.is_ascii_hexdigit())).flat_map(hex).collect::<Vec<_>>();
+                content.extend(glyphs.chunks_exact(bytes).filter_map(|c| m.get(c)).map(String::as_str));
+                content.push('\n');
+            }
+        }
+    }
+    let of = |keys: &[&str]| keys.iter().flat_map(|k| values(&all, k)).map(|v| text_of(&v)).collect::<Vec<_>>().join("\n");
+    let xmp: String = streams.iter().map(|s| &s[..]).chain([pdf]).filter(|s| is(s, b"<x:xmpmeta")).map(|s| { let s = String::from_utf8_lossy(s); s[s.find("<x:xmpmeta").unwrap()..].split("</x:xmpmeta").next().unwrap().to_string() }).collect();
+    vec![
+        ("content", content),
+        ("ToUnicode", letters),
+        ("titles and bookmarks", of(&["/Title"])),
+        ("metadata", of(&["/Author", "/Subject", "/Keywords", "/Creator", "/Producer"]) + &xmp),
+        ("tags", of(&["/Alt", "/ActualText", "/E", "/T", "/Lang", "/ID"])),
+        ("links", of(&["/URI", "/Contents", "/Dest", "/D", "/TU"])),
+        ("files", of(&["/F", "/UF", "/Desc"]) + "\n" + name),
+        ("everything", String::from_utf8_lossy(&all).into_owned()),
+    ]
+}
+
+#[test]
+fn inflated_bytes_of_every_part() {
+    let of = |text: &str| {
+        let mut b = open_it();
+        b.app.writer_layout_cmd(Am::Redact(RedactOp::All));
+        set(&mut b, 0, text);
+        accept(&mut b);
+        let (pdf, name) = pdf_of(&mut b);
+        parts(&pdf, &name)
+    };
+    // The same document with something else covered: there the name is in every part, so it is looked for well.
+    let with = of("Texto a la vista");
+    let part = |v: &[(&str, String)], n: &str| v.iter().find(|p| p.0 == n).unwrap().1.clone();
+    for n in ["content", "titles and bookmarks", "tags", "links", "files"] {
+        assert!(part(&with, n).contains(NAME), "{n}: {:?}", part(&with, n));
+    }
+    // The heading and the title of the file.
+    assert!(part(&with, "titles and bookmarks").lines().any(|l| l == NAME) && part(&with, "titles and bookmarks").contains("Caso de Quin"));
+    // Only the name has a Q: covered, not even its glyph stays in the font.
+    assert!(part(&with, "ToUnicode").contains('Q'));
+    let without = of(NAME);
+    assert!(part(&without, "content").replace('\n', " ").contains("Texto a la vista") && !part(&without, "ToUnicode").contains('Q'));
+    for (n, s) in without {
+        let s = s.to_lowercase();
+        for w in ["quintanilla", "quinta", "nilla"] {
+            assert!(!s.contains(w), "{n}: {w}");
+        }
+    }
 }
