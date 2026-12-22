@@ -869,6 +869,26 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
         o.push_str("</draw:a>");
     }
 }
+/// The date and the footer of a master are the places for what each slide declares, which is not
+/// seen without these fields. `from` is where the paragraphs of the frame start.
+fn declared(o: &mut String, from: usize, class: Class) {
+    let field = match class {
+        Class::Date => "<presentation:date-time/>",
+        Class::Footer => "<presentation:footer/>",
+        _ => return,
+    };
+    if let (Class::Date, Some(a)) = (class, o[from..].find("<text:date>")) {
+        if let Some(n) = o[from + a..].find("</text:date>") {
+            o.replace_range(from + a..from + a + n + "</text:date>".len(), field);
+        }
+        return;
+    }
+    // Only if there is no text of its own.
+    let blank = o[from..].split('<').all(|p| p.split_once('>').is_none_or(|x| x.1.trim().is_empty())) && !o[from..].contains("<text:page-number");
+    if let Some(end) = o[from..].find("</text:p>").filter(|_| blank) {
+        o.insert_str(from + end, field);
+    }
+}
 fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listener, description): (&str, &str, &str, &str)) {
     // Graphic properties.
     let mut g = super::look::odf_style(&f.look, matches!(f.kind, Kind::Image { .. }));
@@ -906,7 +926,11 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                         }
                     };
                     let levels: Vec<Option<Paragraph>> = (0..9).map(level).collect();
+                    let from = o.len();
                     paragraphs(o, &t.paragraphs, ctx, body, &levels);
+                    if ctx.in_master && !ctx.drawing {
+                        declared(o, from, m.class);
+                    }
                 }
                 o.push_str("</draw:text-box>");
             }
