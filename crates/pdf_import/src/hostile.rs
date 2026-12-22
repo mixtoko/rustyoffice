@@ -750,3 +750,40 @@ pub fn all() -> Vec<Vec<u8>> {
     .chain(slow_annotations(20_000, 3, 20).into_iter().map(|(_, b)| b))
     .collect()
 }
+
+/// The same file with a `/Size` lower than the objects its table has, as a table or a stream.
+pub fn short_size(b: &[u8], size: u32, stream: bool) -> Vec<u8> {
+    let f = crate::file::File::open(b.to_vec(), None).expect("a good file");
+    let mut at: Vec<(u32, usize)> = f.entries().iter().filter_map(|(n, e)| if let crate::file::Entry::At(o) = e { Some((*n, *o)).filter(|x| x.1 != usize::MAX) } else { None }).collect();
+    at.sort_unstable();
+    let last = at.last().map_or(0, |x| x.0);
+    let mut root = vec![];
+    crate::write::write(f.trailer.get(b"Root").expect("a catalog"), &mut root).expect("a reference");
+    let root = String::from_utf8_lossy(&root).into_owned();
+    let mut out = b[..f.chain[0]].to_vec();
+    let x = out.len();
+    let place = |n: u32| at.iter().find(|a| a.0 == n).map(|a| a.1);
+    if stream {
+        let mut rows = vec![];
+        for n in 0..=last + 1 {
+            let o = if n > last { Some(x) } else { place(n) };
+            rows.push(o.is_some() as u8);
+            rows.extend_from_slice(&(o.unwrap_or(0) as u32).to_be_bytes());
+            rows.extend_from_slice(&[0, 0]);
+        }
+        out.extend_from_slice(format!("{} 0 obj\n<</Type/XRef/Size {size}/W[1 4 2]/Index[0 {}]/Root {root}/Length {}>>stream\n", last + 1, last + 2, rows.len()).as_bytes());
+        out.extend_from_slice(&rows);
+        out.extend_from_slice(b"\nendstream\nendobj\n");
+    } else {
+        out.extend_from_slice(format!("xref\n0 {}\n", last + 1).as_bytes());
+        for n in 0..=last {
+            match place(n) {
+                Some(o) => out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes()),
+                None => out.extend_from_slice(b"0000000000 65535 f \n"),
+            }
+        }
+        out.extend_from_slice(format!("trailer\n<</Size {size}/Root {root}>>\n").as_bytes());
+    }
+    out.extend_from_slice(format!("startxref\n{x}\n%%EOF\n").as_bytes());
+    out
+}

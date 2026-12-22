@@ -380,7 +380,8 @@ pub fn draw(f: &File, it: &mut Interp, list: &Obj, m: &M, turn: i64) -> Vec<Note
         it.items.push(Item::Break);
         let was = std::mem::take(&mut it.multiplied);
         let alpha = get(f, d, b"CA").and_then(|x| x.as_f64()).unwrap_or(1.).clamp(0., 1.) as f32;
-        let own = appearance(f, d);
+        // LibreOffice leaves that of a field with nothing inside, for the reader to make.
+        let own = appearance(f, d).filter(|o| kind != b"Widget" || !crate::field_look::blank(f, o));
         let mut marker = false;
         if let Some(form) = &own {
             if let Some(p) = placed(f, form, r) {

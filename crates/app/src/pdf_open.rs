@@ -16,10 +16,11 @@ struct Last {
     stamp: Stamp,
     pptx: Vec<u8>,
     warnings: Vec<String>,
-    /// It has fields to fill in.
-    form: bool,
 }
 static LAST: Mutex<Option<Last>> = Mutex::new(None);
+/// The PDFs read with fields to fill in: more than one may be opened at a time.
+static FORMS: Mutex<Vec<(PathBuf, Stamp)>> = Mutex::new(vec![]);
+const MAX_FORMS: usize = 64;
 
 thread_local! {
     /// Set when the tab whose file this thread reads is closed.
@@ -78,7 +79,17 @@ pub fn read(p: &Path, b: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
         }
     }
     let (pptx, warnings, form) = translate(p, b, false)?;
-    *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some(Last { path, stamp: now, pptx: pptx.clone(), warnings: warnings.clone(), form });
+    {
+        let mut forms = FORMS.lock().unwrap_or_else(|e| e.into_inner());
+        forms.retain(|x| x.0 != path);
+        if form {
+            if forms.len() >= MAX_FORMS {
+                forms.remove(0);
+            }
+            forms.push((path.clone(), now));
+        }
+    }
+    *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some(Last { path, stamp: now, pptx: pptx.clone(), warnings: warnings.clone() });
     Ok((pptx, warnings))
 }
 
@@ -103,12 +114,13 @@ pub fn has_form(p: &Path) -> bool {
         return false;
     }
     let path = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
-    LAST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|l| l.path == path && l.form)
+    FORMS.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|x| x.0 == path)
 }
 
 /// Forgets the kept translation (the tab was closed).
 pub fn forget(p: &Path) {
     let path = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
+    FORMS.lock().unwrap_or_else(|e| e.into_inner()).retain(|x| x.0 != path);
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
     if last.as_ref().is_some_and(|l| l.path == path) {
         *last = None;

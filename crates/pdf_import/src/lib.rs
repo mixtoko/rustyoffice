@@ -28,6 +28,8 @@ mod tables;
 mod text;
 mod update;
 mod write;
+#[doc(hidden)]
+pub use write::check_kept;
 
 use content::{Interp, Item, M};
 use object::{Dict, Obj};

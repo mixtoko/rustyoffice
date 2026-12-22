@@ -453,6 +453,14 @@ pub fn clean(s: &str) -> String {
     s.replace("\r\n", "\n").chars().map(|c| if c == '\r' { '\n' } else if c == '\t' { ' ' } else { c }).filter(|c| *c == '\n' || !c.is_control()).collect()
 }
 
+/// Whether an appearance draws nothing at all: only the marks of where a text goes.
+pub fn blank(f: &File, o: &Obj) -> bool {
+    let o = f.resolve(o);
+    // Longer than that, compressed or not, it has something.
+    let Some(s) = o.as_stream().filter(|s| s.raw.len() <= 64) else { return false };
+    f.decode(s).is_some_and(|(b, _)| b.len() <= 256 && b.split(u8::is_ascii_whitespace).all(|w| matches!(w, b"" | b"/Tx" | b"BMC" | b"EMC" | b"q" | b"Q")))
+}
+
 /// The appearance of a field that has a text and does not say how it is drawn, for whoever only
 /// looks: nothing if it has none, and an error if there is no way to draw it. `d`: the widget; what it does not say is looked for in the fields above it.
 pub fn missing(f: &File, d: &Dict, r: [f64; 4], fonts: &mut Fonts) -> Result<Option<Stream>, ()> {

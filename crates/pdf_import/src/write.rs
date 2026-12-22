@@ -125,13 +125,16 @@ impl<'a> Update<'a> {
         }
         let prev = *f.chain.first().ok_or_else(|| Error::Damaged("no hay tabla de referencias cruzadas".into()))?;
         let size = f.trailer.get(b"Size").and_then(Obj::as_i64).filter(|s| (1..(1 << 30)).contains(s)).ok_or_else(|| Error::Damaged("falta /Size".into()))? as u32;
+        // The table may have more objects than it says, free ones too: none is written over.
+        let used = f.entries().keys().max().copied().unwrap_or(0);
+        let next = used.checked_add(1).map(|n| n.max(size)).filter(|n| *n < 1 << 30).ok_or(Error::TooLarge)?;
         let Some(Obj::Ref(rn, rg)) = f.trailer.get(b"Root").cloned() else { return Err(Error::Damaged("falta el catálogo del documento".into())) };
         let stream_xref = {
             let mut l = Lexer::new(b, prev);
             l.skip_white();
             !b[l.pos..].starts_with(b"xref")
         };
-        Ok(Update { b, f, objs: Objects::new(), next: size, root: (rn, rg), prev, stream_xref })
+        Ok(Update { b, f, objs: Objects::new(), next, root: (rn, rg), prev, stream_xref })
     }
 
     /// Adds a new object and gives its number.
@@ -222,4 +225,31 @@ impl<'a> Update<'a> {
         let _ = write!(out, "startxref\n{xref_at}\n%%EOF\n");
         Ok((out, offsets))
     }
+}
+
+/// Checks that an update only changed what filling in or signing changes: each object there was
+/// is as it was, but for some keys of the dictionaries of fields, pages and the catalog.
+/// For the tests and the fuzzer.
+#[doc(hidden)]
+pub fn check_kept(before: &[u8], after: &[u8]) -> Result<(), String> {
+    const CHANGE: [&[u8]; 13] = [b"V", b"I", b"RV", b"AS", b"AP", b"XFA", b"AcroForm", b"Annots", b"Fields", b"SigFlags", b"StructTreeRoot", b"Extensions", b"Version"];
+    let open = |b: &[u8]| File::open(b.to_vec(), None).map_err(|e| format!("{e:?}"));
+    let (old, new) = (open(before)?, open(after)?);
+    let rest = |o: &Obj| match o {
+        Obj::Dict(d) => Obj::Dict(Dict(d.0.iter().filter(|(k, _)| !CHANGE.contains(&&k[..])).cloned().collect())),
+        o => o.clone(),
+    };
+    for n in old.entries().keys() {
+        let (a, b) = (old.get(*n), new.get(*n));
+        let same = match (a.as_deref(), b.as_deref()) {
+            (Some(a), Some(b)) => a == b || rest(a) == rest(b),
+            // What could not be read before is nothing to keep.
+            (a, _) => a.is_none(),
+        };
+        // One that cannot be read for how much there is says nothing.
+        if !same && !old.exhausted.get() && !new.exhausted.get() {
+            return Err(format!("object {n} is not the one there was"));
+        }
+    }
+    Ok(())
 }

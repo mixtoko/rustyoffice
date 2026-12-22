@@ -170,6 +170,8 @@ fn fields_that_lead_to_themselves_end() {
 #[test]
 fn a_form_of_libreoffice() {
     let b = include_bytes!("../tests/fixtures/libreoffice-form.pdf");
+    // It leaves the appearances empty: the values are seen all the same.
+    assert!(drawn(b).0.contains("Ada"));
     let form = read(b, None).unwrap();
     let changes: Vec<_> = form.fields.iter().map(|f| (f.id, match &f.kind {
         Kind::Text { .. } => text_of("Grace ñ"),
@@ -182,4 +184,28 @@ fn a_form_of_libreoffice() {
     assert!(after.fields.iter().zip(&changes).all(|(f, c)| f.value == c.1));
     let (xml, _) = drawn(&out);
     assert!(xml.matches("Grace ñ").count() == 2 && xml.contains("*******") && xml.contains("dos"), "{xml}");
+}
+
+/// A table with more objects than its `/Size` says: the new ones do not take their numbers.
+#[test]
+fn a_short_size_does_not_hide_objects() {
+    for stream in [false, true] {
+        for size in [1, 5, 9] {
+            let b = hostile::short_size(&hostile::form(), size, stream);
+            let form = read(&b, None).unwrap();
+            assert!(form.fields.len() == 5, "{form:?}");
+            let out = fill(&b, &[(field(&form, "Your name").id, text_of("Grace")), (field(&form, "notes").id, text_of("two"))], &none).unwrap();
+            crate::write::check_kept(&b, &out).unwrap();
+            let again = fill(&out, &[(field(&form, "country").id, Value::Chosen(vec![0]))], &none).unwrap();
+            crate::write::check_kept(&out, &again).unwrap();
+        }
+    }
+    // A number so high that no other fits after it.
+    let mut b = hostile::form();
+    let at = b.windows(9).rposition(|w| w == b"startxref").unwrap();
+    let x = b.len();
+    let prev = String::from_utf8_lossy(&b[at + 9..]).split_whitespace().next().unwrap().to_string();
+    b.extend_from_slice(format!("xref\n4294967295 1\n0000000000 65535 f \ntrailer\n<</Size 30/Root 1 0 R/Prev {prev}>>\nstartxref\n{x}\n%%EOF\n").as_bytes());
+    let id = read(&b, None).unwrap().fields[0].id;
+    assert!(fill(&b, &[(id, text_of("x"))], &none).is_err());
 }

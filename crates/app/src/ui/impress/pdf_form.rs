@@ -26,6 +26,25 @@ pub enum Message {
 }
 type Stamp = Option<super::super::Stamp>;
 
+/// What is going on with the form of a tab.
+#[derive(Default)]
+pub enum Filling {
+    #[default]
+    No,
+    /// It is being saved.
+    Busy,
+    /// It could not be saved: what was typed, until it is seen again.
+    Back(Box<Draft>),
+}
+impl Filling {
+    pub(in crate::ui) fn is_busy(&self) -> bool {
+        matches!(self, Filling::Busy)
+    }
+    pub(in crate::ui) fn is_back(&self) -> bool {
+        matches!(self, Filling::Back(_))
+    }
+}
+
 /// A form being filled in.
 pub struct Draft {
     form: Form,
@@ -288,12 +307,16 @@ impl Content for Fill {
             return Err("El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.".into());
         }
         let p = app.tabs.iter_mut().find(|p| p.id == self.id).ok_or("La pestaña ya no está abierta")?;
+        if p.filling.is_busy() {
+            return Err("Espera a que acabe de guardarse el formulario".into());
+        }
         if p.is_modified() || stamp(&p.path) != a.stamp {
             return Err("El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo".into());
         }
         p.note = Some("Guardando el formulario…".into());
         let (path, em) = (p.path.clone(), app.sender.clone());
         let Some(draft) = self.draft.take() else { return Ok(()) };
+        p.filling = Filling::Busy;
         // What was typed comes back if it cannot be saved.
         let draft = std::sync::Arc::new(std::sync::Mutex::new(Some(draft)));
         let again = draft.clone();
@@ -330,7 +353,12 @@ impl App {
 
     pub(in crate::ui) fn open_pdf_form(&mut self) {
         let Some(p) = self.tabs.get(self.current).filter(|p| crate::formats::pdf(&p.path)) else { return };
-        let refuse = if p.is_loading {
+        if p.filling.is_back() {
+            return self.show_unsaved_form(self.current);
+        }
+        let refuse = if p.filling.is_busy() {
+            Some("Espera a que acabe de guardarse el formulario")
+        } else if p.is_loading {
             Some("Espera a que termine de leerse")
         } else if p.is_modified() {
             Some("Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está")
@@ -350,10 +378,12 @@ impl App {
         away(self.sender.clone(), p.id, move || Message::Read(read(&path), now), failed);
     }
 
-    pub(in crate::ui) fn pdf_form_event(&mut self, id: u64, m: Message) {
-        let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
+    pub(in crate::ui) fn pdf_form_event(&mut self, id: u64, m: Message) -> Option<WindowCommand> {
+        let i = self.tabs.iter().position(|p| p.id == id)?;
         match m {
             Message::Read(Err(e), _) => self.tabs[i].note = Some(trf!("No se puede rellenar: {}", e)),
+            // Asked for twice: one is being filled in already.
+            Message::Read(Ok(_), _) if !matches!(self.tabs[i].filling, Filling::No) => {}
             Message::Read(Ok(form), now) => {
                 let (locked, xfa) = (form.locked, form.xfa);
                 let draft = Draft::new(form, now);
@@ -370,6 +400,7 @@ impl App {
             }
             Message::Filled(r, draft) => {
                 let p = &mut self.tabs[i];
+                p.filling = Filling::No;
                 let written = r.and_then(|b| {
                     // Only over the very file that was read, and only if nothing changed meanwhile.
                     if p.is_modified() || stamp(&p.path) != draft.stamp {
@@ -380,25 +411,47 @@ impl App {
                 p.note = None;
                 match written {
                     Ok(()) => {
+                        // It may have been all that closing was waiting for.
+                        let then = self.print_ended(id, true);
+                        if then.is_some() {
+                            return then;
+                        }
+                        let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return None };
                         let current = self.current;
                         self.choose(i);
                         self.reload();
+                        // The tab has another number now, and a question about it follows it.
+                        let new = self.tabs[i].id;
+                        if let Some(q) = self.prompt.as_mut().filter(|q| q.de == Some(id)) {
+                            q.de = Some(new);
+                        }
                         self.choose(current);
                         self.tabs[i].note = Some("Formulario guardado en el PDF".into());
                     }
                     Err(e) => {
                         let s = trf!("No se ha guardado: {}", e);
-                        if self.dialog.is_none() && self.current == i {
-                            self.show_form(i, draft);
-                            if let Some(d) = self.dialog.as_mut() {
-                                d.note = Some(s);
-                            }
-                        } else {
-                            self.tabs[i].note = Some(s);
+                        // Kept until it is seen, whatever is in front now.
+                        self.tabs[i].filling = Filling::Back(draft);
+                        self.tabs[i].note = Some(s);
+                        let closing = self.stay_open(id);
+                        if self.dialog.is_none() && self.prompt.is_none() && (closing || self.current == i) {
+                            self.show_unsaved_form(i);
                         }
                     }
                 }
             }
+        }
+        None
+    }
+
+    /// Shows again what was typed and could not be saved, with the reason.
+    pub(in crate::ui) fn show_unsaved_form(&mut self, i: usize) {
+        let Some(p) = self.tabs.get_mut(i) else { return };
+        let Filling::Back(draft) = std::mem::take(&mut p.filling) else { return };
+        let why = p.note.take();
+        self.show_form(i, draft);
+        if let Some(d) = self.dialog.as_mut() {
+            d.note = Some(why.unwrap_or_else(|| "El formulario no se ha guardado".into()));
         }
     }
 

@@ -114,3 +114,76 @@ fn many_fields_go_by_pages() {
     b.wait_for(|e| matches!(e, Event::PdfForm(..)));
     assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some() && d.text(FIRST) == "one"));
 }
+
+/// The form with another name typed, being saved: what comes of it has not been told yet.
+fn saving(name: &str) -> (testdir::TempDir, PathBuf, Bench) {
+    let (d, p, mut b) = opened(name);
+    ask(&mut b);
+    b.app.dialog.as_mut().unwrap().set(FIRST, "Grace");
+    b.app.make(Action::Dialog(Act::Accept));
+    assert!(b.app.dialog.is_none() && b.app.unsaved());
+    (d, p, b)
+}
+/// Waits for the form to be saved, and what the app does then.
+fn saved(b: &mut Bench) -> Option<WindowCommand> {
+    b.wait_for(|e| matches!(e, Event::PdfForm(..)))
+}
+fn name_in(p: &Path) -> Value {
+    read(p).unwrap().fields[0].value.clone()
+}
+
+#[test]
+fn closing_or_quitting_waits_for_the_form() {
+    use super::super::super::file::After;
+    for then in [After::Close, After::Quit, After::CloseAll] {
+        let (_d, p, mut b) = saving("pdf-form-cerrar");
+        let r = match then {
+            After::Close => b.app.make(Action::CloseCurrent),
+            After::Quit => b.app.quit(),
+            _ => b.app.close_all(),
+        };
+        assert!(r.is_none() && b.app.tabs.len() == 1 && b.app.prompt.is_some());
+        // Reading it again, or filling it in again, would not be the same tab.
+        b.app.reload();
+        assert!(b.app.tabs[0].filling.is_busy());
+        assert!(b.app.reply(Action::PrintEnd(then, false)).is_none() && b.app.tabs.len() == 1);
+        let r = saved(&mut b);
+        assert_eq!(r, (then == After::Quit).then_some(WindowCommand::Quit));
+        assert!(then == After::Quit || b.app.tabs.is_empty());
+        assert_eq!(name_in(&p), Value::Text("Grace".into()));
+    }
+    // It was saved while the question was there.
+    let (_d, p, mut b) = saving("pdf-form-tarde");
+    assert!(b.app.quit().is_none());
+    assert!(saved(&mut b).is_none());
+    assert_eq!(b.app.reply(Action::PrintEnd(After::Quit, false)), Some(WindowCommand::Quit));
+    assert_eq!(name_in(&p), Value::Text("Grace".into()));
+}
+
+#[test]
+fn a_form_that_fails_while_closing_is_not_lost() {
+    use super::super::super::file::After;
+    for answered in [false, true] {
+        let (_d, p, mut b) = saving("pdf-form-falla");
+        std::fs::write(&p, b"%PDF-other").unwrap();
+        assert!(b.app.quit().is_none());
+        if answered {
+            b.app.reply(Action::PrintEnd(After::Quit, false));
+        }
+        assert!(saved(&mut b).is_none() && b.app.prompt.is_none());
+        let d = b.app.dialog.as_ref().expect("it is shown again");
+        assert!(d.note.is_some() && d.text(FIRST) == "Grace");
+    }
+    // With something else in front it waits, and quitting shows it before anything is lost.
+    let (_d, p, mut b) = saving("pdf-form-luego");
+    std::fs::write(&p, b"%PDF-other").unwrap();
+    b.app.make(Action::NewDocument);
+    assert!(saved(&mut b).is_none());
+    assert!(b.app.dialog.is_none() && b.app.unsaved() && b.app.tabs[0].note.is_some());
+    assert!(b.app.quit().is_none());
+    assert!(b.app.current == 0 && b.app.dialog.as_ref().is_some_and(|d| d.note.is_some() && d.text(FIRST) == "Grace"));
+    // Seen and left: now it goes.
+    b.app.key(Key::Esc, Mods::default(), None);
+    assert!(b.app.dialog.is_none() && !b.app.unsaved());
+    assert_eq!(b.app.quit(), Some(WindowCommand::Quit));
+}
