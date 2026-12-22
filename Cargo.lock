@@ -1117,6 +1117,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fontfile"
+version = "0.3.0"
+dependencies = [
+ "swash",
+]
+
+[[package]]
 name = "foreign-types"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1289,6 +1296,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 dependencies = [
  "foldhash",
+]
+
+[[package]]
+name = "hayro-ccitt"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7386a71562102ab9cdf8c0d48b30112f0fcd44660539c6b671a1d48a91c58833"
+
+[[package]]
+name = "hayro-jbig2"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6401fb0161ebf988b07b23e5b65589f130b3aa4cc812d474af5792729f468af6"
+dependencies = [
+ "hayro-ccitt",
 ]
 
 [[package]]
@@ -1942,6 +1964,7 @@ version = "0.3.0"
 dependencies = [
  "document",
  "equations",
+ "fontfile",
  "memchr",
  "ooxml",
  "presentation",
@@ -2063,12 +2086,18 @@ dependencies = [
  "document",
  "encryption",
  "flate2",
+ "fontfile",
+ "hayro-ccitt",
+ "hayro-jbig2",
+ "image",
  "layout",
  "memchr",
  "odf",
  "ooxml",
  "pdf",
+ "presentation",
  "render",
+ "swash",
  "testdir",
  "zip",
 ]
@@ -2231,6 +2260,7 @@ name = "presentation"
 version = "0.3.0"
 dependencies = [
  "document",
+ "fontfile",
  "layout",
  "ooxml",
  "render",

@@ -14,6 +14,25 @@ use swash::{CacheKey, FontRef};
 enum Data {
     Fixed(&'static [u8]),
     Map(memmap2::Mmap),
+    Owned(Vec<u8>),
+}
+impl Data {
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Data::Fixed(b) => b,
+            Data::Map(m) => m,
+            Data::Owned(v) => v,
+        }
+    }
+}
+/// An installed font looked for only if a character needs it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct StandIn {
+    family: String,
+    /// If that one is not installed: `serif`, `monospace`.
+    generic: Option<&'static str>,
+    bold: bool,
+    italic: bool,
 }
 pub struct Face {
     data: Data,
@@ -30,6 +49,8 @@ pub struct Face {
     pub descent: f32,
     pub line_gap: f32,
     pub x_height: f32,
+    /// For a font carried by a document: what draws the characters it lacks.
+    stand_in: Option<StandIn>,
 }
 impl std::fmt::Debug for Face {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
@@ -39,11 +60,7 @@ impl std::fmt::Debug for Face {
 impl Face {
     fn fresh(data: Data, index: usize, family: String, bold: bool, italic: bool) -> Option<Face> {
         static KEY: AtomicU64 = AtomicU64::new(1);
-        let b: &[u8] = match &data {
-            Data::Fixed(b) => b,
-            Data::Map(m) => m,
-        };
-        let f = FontRef::from_index(b, index)?;
+        let f = FontRef::from_index(data.bytes(), index)?;
         let m = f.metrics(&[]);
         let em = m.units_per_em as f32;
         if em <= 0. {
@@ -65,15 +82,12 @@ impl Face {
             descent: m.descent / em,
             line_gap: m.leading / em,
             x_height: if m.x_height > 0. { m.x_height / em } else { 0.5 },
+            stand_in: None,
             data,
         })
     }
     pub fn font(&self) -> FontRef<'_> {
-        let data: &[u8] = match &self.data {
-            Data::Fixed(b) => b,
-            Data::Map(m) => m,
-        };
-        FontRef { data, offset: self.offset, key: self.cache }
+        FontRef { data: self.data.bytes(), offset: self.offset, key: self.cache }
     }
     fn has(&self, c: char) -> bool {
         self.font().charmap().map(c) != 0
@@ -111,6 +125,14 @@ fn font_name(n: &str) -> &str {
         i -= 1;
     }
     &n[..i]
+}
+
+/// The name of a font without the mark of the fonts taken from a PDF: `Garamond (PDF 2)` is
+/// `Garamond` where the document that carries it is not at hand.
+pub fn without_mark(n: &str) -> &str {
+    let Some((base, mark)) = n.trim_end().rsplit_once(" (PDF") else { return n };
+    let own = mark.strip_suffix(')').is_some_and(|m| m.is_empty() || m.strip_prefix(' ').is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())));
+    if own && !base.is_empty() { base } else { n }
 }
 
 #[derive(Debug)]
@@ -260,6 +282,7 @@ pub fn no_fallback(c: char) -> bool {
 pub struct Fonts {
     faces: HashMap<FaceKey, Arc<Face>>,
     reserved: HashMap<(u32, bool), Option<Arc<Face>>>,
+    near: HashMap<StandIn, Arc<Face>>,
     /// The bundled symbol font, regular and bold, opened on first use.
     symbols: [Option<Arc<Face>>; 2],
     cx: ShapeContext,
@@ -278,6 +301,7 @@ impl Default for Fonts {
         Fonts {
             faces: HashMap::new(),
             reserved: HashMap::new(),
+            near: HashMap::new(),
             symbols: [None, None],
             cx: ShapeContext::with_max_entries(16),
             shapes: HashMap::new(),
@@ -410,7 +434,7 @@ impl Fonts {
 
     /// The requested font or the best substitute.
     pub fn find(&mut self, name: &str, bold: bool, italic: bool) -> Arc<Face> {
-        let name = font_name(name);
+        let name = without_mark(font_name(name));
         let k = (name.to_lowercase(), bold, italic);
         if let Some(c) = self.faces.get(&k) {
             return c.clone();
@@ -445,6 +469,30 @@ impl Fonts {
         let face = face.or_else(|| fixed_layout("carlito")).expect("la fuente incluida es válida");
         self.faces.insert(k, face.clone());
         face
+    }
+
+    /// A font carried by a document. The characters it lacks are drawn with the installed one of
+    /// the same name, or with one like `generic` (a name fontconfig knows) if there is none.
+    /// The bytes are given to the font engine as they are: they must come from
+    /// `fontfile::rebuild` or `fontfile::NewFont`, not from the file.
+    pub fn embedded(data: Vec<u8>, family: &str, bold: bool, italic: bool, generic: Option<&'static str>) -> Option<Arc<Face>> {
+        let mut f = Face::fresh(Data::Owned(data), 0, family.into(), bold, italic)?;
+        f.stand_in = Some(StandIn { family: without_mark(family).into(), generic, bold, italic });
+        Some(Arc::new(f))
+    }
+    fn near(&mut self, s: &StandIn) -> Arc<Face> {
+        if let Some(f) = self.near.get(s) {
+            return f.clone();
+        }
+        // The document has its font: nothing is reported as missing.
+        let before = self.substituted.clone();
+        let mut f = self.find(&s.family, s.bold, s.italic);
+        if let Some(g) = s.generic.filter(|_| self.substituted.iter().any(|x| x.0 == font_name(&s.family))) {
+            f = self.find(g, s.bold, s.italic);
+        }
+        self.substituted = before;
+        self.near.insert(s.clone(), f.clone());
+        f
     }
 
     /// A system font only if it is installed under that name. Does not record substitutions.
@@ -674,7 +722,8 @@ impl Fonts {
             } else if let Some(k) = faces.iter().position(|x| x.has(c)) {
                 k
             } else {
-                match self.reserved(c, face.fake_bold || face.weight == Some(700.)) {
+                let near = face.stand_in.as_ref().map(|s| self.near(s)).filter(|f| f.has(c));
+                match near.or_else(|| self.reserved(c, face.fake_bold || face.weight == Some(700.))) {
                     Some(r) if faces.len() < 255 => {
                         faces.push(r);
                         faces.len() - 1
@@ -848,6 +897,12 @@ mod tests {
         let mut f = Fonts::default();
         f.find("Fuente Que No Existe", false, true);
         assert_eq!(f.substituted.len(), 1);
+    }
+    #[test]
+    fn names_of_fonts_from_a_pdf() {
+        for (n, base) in [("Lato (PDF)", "Lato"), ("Lato (PDF 12)", "Lato"), ("Lato (PDF x)", "Lato (PDF x)"), (" (PDF)", " (PDF)"), ("Lato", "Lato")] {
+            assert_eq!(super::without_mark(n), base);
+        }
     }
     /// fontconfig 0.11 inverts `UnicodeCoverage` (see `candidates`): the "NoTrim" list must be
     /// the shorter one. If this fails, a fixed fontconfig is in use and `CROP` must be `Trim`.
