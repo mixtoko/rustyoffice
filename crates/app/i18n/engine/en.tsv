@@ -841,7 +841,8 @@ el PDF estaba dañado y se ha leído como se ha podido	the PDF was damaged and h
 el PDF está dañado: {}	the PDF is damaged: {}
 el PDF está protegido con contraseña	the PDF is protected with a password
 el PDF usa algo que no se puede leer: {}	the PDF uses something that cannot be read: {}
-las páginas del PDF de otro tamaño toman el de la primera	PDF pages of another size take the size of the first one
+las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	the pages of the PDF are of different sizes and have all been given the largest one
+alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	some page of the PDF is larger than a drawing can be and does not fit whole
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	some letters of the PDF are shown with an installed font instead of their own
 algunos degradados y tramas del PDF se convierten en colores lisos	some gradients and patterns of the PDF become plain colours
 algunos recortes del PDF son aproximados	some clipping of the PDF is approximate
