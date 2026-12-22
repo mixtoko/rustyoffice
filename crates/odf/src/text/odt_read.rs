@@ -534,6 +534,14 @@ impl<'a> Reader<'a> {
         });
         r.left = a("fo:margin-left").and_then(length);
         r.right = a("fo:margin-right").and_then(length);
+        r.background = a("fo:background-color").and_then(hex);
+        r.borders = super::typography::odt_padding(p, r.background.as_deref(), borders_of(p));
+        // The indents of Word go to the text, with the border outside; here, to the border.
+        for (k, v) in [(2, &mut r.left), (3, &mut r.right)] {
+            if let Some(b) = r.borders.as_ref().and_then(|b| b[k].as_ref()?.as_ref()) {
+                *v = Some(v.unwrap_or(if k == 2 { left } else { 0. }) + b.space + b.whole());
+            }
+        }
         r.first_line = a("fo:text-indent").and_then(length);
         r.before = a("fo:margin-top").and_then(length);
         r.after = a("fo:margin-bottom").and_then(length);
@@ -579,8 +587,6 @@ impl<'a> Reader<'a> {
         r.widow_control = a("fo:widows").or(a("fo:orphans")).map(|v| v != "0");
         r.contextual = a("style:contextual-spacing").map(|v| v == "true");
         r.page_break_before = a("fo:break-before").map(|v| v == "page");
-        r.background = a("fo:background-color").and_then(hex);
-        r.borders = borders_of(p);
         r.rtl = a("style:writing-mode").filter(|w| *w != "page").map(|w| w.starts_with("rl"));
         super::typography::odt_paragraph(p, &mut r);
         r

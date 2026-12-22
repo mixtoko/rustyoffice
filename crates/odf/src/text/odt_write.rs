@@ -551,7 +551,12 @@ impl OdtWriter<'_> {
                 o.push_str(" loext:word-spacing-minimum=\"75%\" loext:word-spacing-maximum=\"133%\"");
             }
         }
-        for (v, k) in [(p.left, "fo:margin-left"), (p.right, "fo:margin-right"), (p.first_line, "fo:text-indent"), (p.before, "fo:margin-top"), (p.after, "fo:margin-bottom")] {
+        // Measured to the border, not to the text.
+        let to_border = |v: Option<f32>, k: usize| match p.borders.as_ref().and_then(|b| b[k].as_ref()?.as_ref()) {
+            Some(b) => Some(v.unwrap_or(0.) - b.space - b.whole()),
+            None => v,
+        };
+        for (v, k) in [(to_border(p.left, 2), "fo:margin-left"), (to_border(p.right, 3), "fo:margin-right"), (p.first_line, "fo:text-indent"), (p.before, "fo:margin-top"), (p.after, "fo:margin-bottom")] {
             if let Some(v) = v {
                 let _ = write!(o, " {k}=\"{}\"", pt(v));
             }
@@ -588,7 +593,13 @@ impl OdtWriter<'_> {
             let _ = write!(o, " fo:background-color=\"#{f}\"");
         }
         if let Some(b) = &p.borders {
-            o.push_str(&borders(b, true));
+            let seen = b.clone().map(|b| b.map(|b| b.filter(|b| !super::typography::unseen(b, p.background.as_deref()))));
+            o.push_str(&borders(&seen, true));
+            for (b, k) in b.iter().zip(["top", "bottom", "left", "right"]) {
+                if let Some(Some(b)) = b.as_ref().map(|b| b.as_ref().filter(|b| super::typography::unseen(b, p.background.as_deref()))) {
+                    let _ = write!(o, " fo:padding-{k}=\"{}\"", pt(b.space));
+                }
+            }
         }
         if let Some(v) = p.rtl {
             let _ = write!(o, " style:writing-mode=\"{}\"", if v { "rl-tb" } else { "lr-tb" });
