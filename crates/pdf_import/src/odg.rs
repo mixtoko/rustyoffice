@@ -1,0 +1,385 @@
+//! The pages as an ODG package: text boxes (`draw:frame` with `draw:text-box`), rectangles,
+//! lines and paths with their styles, and pictures. Lengths are in points.
+use crate::content::{apply, Item, PathItem, Seg, Stroke};
+use crate::file::File;
+use crate::image;
+use crate::text::{self, Block};
+use crate::Options;
+use std::collections::HashMap;
+use std::fmt::Write;
+use std::io::Write as _;
+
+pub struct Writer<'a> {
+    opts: &'a Options<'a>,
+    styles: HashMap<String, String>,
+    auto: String,
+    dashes: String,
+    ndash: HashMap<String, String>,
+    pages: String,
+    pictures: Vec<(String, Vec<u8>)>,
+    /// Pictures already written, by stream and colour.
+    seen: HashMap<(usize, u32, [i64; 6]), String>,
+    families: HashMap<String, String>,
+    npage: usize,
+}
+
+fn pt(v: f64) -> String {
+    let v = if v.is_finite() { v } else { 0. };
+    let s = format!("{v:.2}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    format!("{}pt", if s == "-0" || s.is_empty() { "0" } else { s })
+}
+fn hex(c: u32) -> String {
+    format!("#{:06x}", c & 0xFF_FFFF)
+}
+fn esc(s: &str) -> String {
+    let mut o = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '&' => o.push_str("&amp;"),
+            '<' => o.push_str("&lt;"),
+            '>' => o.push_str("&gt;"),
+            '"' => o.push_str("&quot;"),
+            // Not allowed in XML, or not text.
+            c if (c as u32) < 0x20 || ('\u{fffe}'..='\u{ffff}').contains(&c) => o.push(' '),
+            c => o.push(c),
+        }
+    }
+    o
+}
+/// Spaces kept as they are: runs of them become `text:s`.
+fn spaces(s: &str) -> String {
+    let e = esc(s);
+    let mut o = String::with_capacity(e.len());
+    let mut n = 0;
+    for c in e.chars() {
+        if c == ' ' {
+            n += 1;
+            continue;
+        }
+        flush(&mut o, &mut n);
+        o.push(c);
+    }
+    flush(&mut o, &mut n);
+    o
+}
+fn flush(o: &mut String, n: &mut usize) {
+    if *n > 0 {
+        o.push(' ');
+        if *n > 1 {
+            let _ = write!(o, "<text:s text:c=\"{}\"/>", *n - 1);
+        }
+    }
+    *n = 0;
+}
+
+impl<'a> Writer<'a> {
+    pub fn new(opts: &'a Options<'a>) -> Writer<'a> {
+        Writer { opts, styles: HashMap::new(), auto: String::new(), dashes: String::new(), ndash: HashMap::new(), pages: String::new(), pictures: vec![], seen: HashMap::new(), families: HashMap::new(), npage: 0 }
+    }
+
+    /// The name of an automatic style with these properties (made once).
+    fn style(&mut self, family: &str, props: String) -> String {
+        let key = format!("{family}|{props}");
+        if let Some(n) = self.styles.get(&key) {
+            return n.clone();
+        }
+        let prefix = match family {
+            "graphic" => "gr",
+            "paragraph" => "P",
+            _ => "T",
+        };
+        let n = format!("{prefix}{}", self.styles.len() + 1);
+        let _ = write!(self.auto, "<style:style style:name=\"{n}\" style:family=\"{family}\">{props}</style:style>");
+        self.styles.insert(key, n.clone());
+        n
+    }
+
+    fn family(&mut self, f: &crate::font::Style) -> String {
+        let key = f.families.join("|") + if f.serif { "|s" } else { "" } + if f.fixed { "|m" } else { "" };
+        if let Some(x) = self.families.get(&key) {
+            return x.clone();
+        }
+        let generic: &[&str] = if f.fixed {
+            &["Liberation Mono", "DejaVu Sans Mono", "Courier New"]
+        } else if f.serif {
+            &["Liberation Serif", "Times New Roman", "DejaVu Serif"]
+        } else {
+            &["Liberation Sans", "Arial", "DejaVu Sans"]
+        };
+        let chosen = match self.opts.installed {
+            Some(ok) => f.families.iter().map(|s| s.as_str()).chain(generic.iter().copied()).find(|n| ok(n)).map(String::from),
+            None => None,
+        };
+        let chosen = chosen.or_else(|| f.families.first().cloned()).unwrap_or_else(|| generic[0].to_string());
+        self.families.insert(key, chosen.clone());
+        chosen
+    }
+
+    fn dash(&mut self, s: &Stroke) -> Option<String> {
+        if s.dash.is_empty() {
+            return None;
+        }
+        let d = &s.dash;
+        let (a, gap, b) = match d.len() {
+            1 => (d[0], d[0], None),
+            2 | 3 => (d[0], d[1], None),
+            _ => (d[0], (d[1] + d[3]) / 2., Some(d[2])),
+        };
+        let mut props = format!("draw:style=\"rect\" draw:dots1=\"1\" draw:dots1-length=\"{}\" draw:distance=\"{}\"", pt(a.max(0.1)), pt(gap.max(0.1)));
+        if let Some(b) = b {
+            let _ = write!(props, " draw:dots2=\"1\" draw:dots2-length=\"{}\"", pt(b.max(0.1)));
+        }
+        if let Some(n) = self.ndash.get(&props) {
+            return Some(n.clone());
+        }
+        let n = format!("Dash{}", self.ndash.len() + 1);
+        let _ = write!(self.dashes, "<draw:stroke-dash draw:name=\"{n}\" {props}/>");
+        self.ndash.insert(props, n.clone());
+        Some(n)
+    }
+
+    fn path_style(&mut self, p: &PathItem) -> String {
+        let mut g = String::new();
+        match p.fill {
+            Some(f) => {
+                let _ = write!(g, " draw:fill=\"solid\" draw:fill-color=\"{}\"", hex(f.rgb));
+                if f.alpha < 1. {
+                    let _ = write!(g, " draw:opacity=\"{:.0}%\"", f.alpha * 100.);
+                }
+            }
+            None => g.push_str(" draw:fill=\"none\""),
+        }
+        match &p.stroke {
+            Some(s) => {
+                let dash = self.dash(s);
+                let _ = write!(g, " draw:stroke=\"{}\" svg:stroke-color=\"{}\" svg:stroke-width=\"{}\"", if dash.is_some() { "dash" } else { "solid" }, hex(s.paint.rgb), pt(s.width));
+                if let Some(d) = dash {
+                    let _ = write!(g, " draw:stroke-dash=\"{d}\"");
+                }
+                if s.paint.alpha < 1. {
+                    let _ = write!(g, " svg:stroke-opacity=\"{:.0}%\"", s.paint.alpha * 100.);
+                }
+                let _ = write!(g, " svg:stroke-linecap=\"{}\"", ["butt", "round", "square"][s.cap as usize % 3]);
+                let _ = write!(g, " draw:stroke-linejoin=\"{}\"", ["miter", "round", "bevel"][s.join as usize % 3]);
+            }
+            None => g.push_str(" draw:stroke=\"none\""),
+        }
+        self.style("graphic", format!("<style:graphic-properties{g}/>"))
+    }
+
+    fn path(&mut self, p: &PathItem, out: &mut String) {
+        let st = self.path_style(p);
+        let pts: Vec<(f64, f64)> = p.segs.iter().flat_map(|s| match *s {
+            Seg::M(x, y) | Seg::L(x, y) => vec![(x, y)],
+            Seg::C(a, b, c, d, x, y) => vec![(a, b), (c, d), (x, y)],
+            Seg::Z => vec![],
+        }).collect();
+        let Some(b) = pts.iter().fold(None, |b: Option<[f64; 4]>, p| Some(b.map_or([p.0, p.1, p.0, p.1], |b| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]))) else { return };
+        // An axis-aligned rectangle, and a single straight line, are shapes of their own.
+        let lines: Vec<(f64, f64)> = p.segs.iter().filter_map(|s| if let Seg::M(x, y) | Seg::L(x, y) = *s { Some((x, y)) } else { None }).collect();
+        let only_lines = p.segs.iter().all(|s| !matches!(s, Seg::C(..))) && p.segs.iter().filter(|s| matches!(s, Seg::M(..))).count() == 1;
+        if only_lines && lines.len() == 2 && p.fill.is_none() {
+            let _ = write!(out, "<draw:line draw:style-name=\"{st}\" svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\"/>", pt(lines[0].0), pt(lines[0].1), pt(lines[1].0), pt(lines[1].1));
+            return;
+        }
+        let mut corners = lines.clone();
+        if corners.len() == 5 && corners[0] == corners[4] {
+            corners.pop();
+        }
+        let rect = only_lines && corners.len() == 4 && (0..4).all(|i| {
+            let (a, c) = (corners[i], corners[(i + 1) % 4]);
+            (a.0 - c.0).abs() < 0.01 || (a.1 - c.1).abs() < 0.01
+        }) && b[2] - b[0] > 0.01 && b[3] - b[1] > 0.01;
+        if rect {
+            let _ = write!(out, "<draw:rect draw:style-name=\"{st}\" svg:x=\"{}\" svg:y=\"{}\" svg:width=\"{}\" svg:height=\"{}\"/>", pt(b[0]), pt(b[1]), pt(b[2] - b[0]), pt(b[3] - b[1]));
+            return;
+        }
+        let (w, h) = ((b[2] - b[0]).max(0.01), (b[3] - b[1]).max(0.01));
+        let u = |v: f64, o: f64| ((v - o) * 100.).round() as i64;
+        let mut d = String::with_capacity(p.segs.len() * 12);
+        for s in &p.segs {
+            let _ = match *s {
+                Seg::M(x, y) => write!(d, "M{} {}", u(x, b[0]), u(y, b[1])),
+                Seg::L(x, y) => write!(d, "L{} {}", u(x, b[0]), u(y, b[1])),
+                Seg::C(a, bb, c, dd, x, y) => write!(d, "C{} {} {} {} {} {}", u(a, b[0]), u(bb, b[1]), u(c, b[0]), u(dd, b[1]), u(x, b[0]), u(y, b[1])),
+                Seg::Z => write!(d, "Z"),
+            };
+        }
+        let _ = write!(out, "<draw:path draw:style-name=\"{st}\" svg:x=\"{}\" svg:y=\"{}\" svg:width=\"{}\" svg:height=\"{}\" svg:viewBox=\"0 0 {} {}\" svg:d=\"{d}\"/>", pt(b[0]), pt(b[1]), pt(w), pt(h), (w * 100.).round().max(1.), (h * 100.).round().max(1.));
+    }
+
+    fn block(&mut self, b: &Block, out: &mut String) {
+        let first = &b.lines[0];
+        let multi = b.lines.len() > 1;
+        let x = b.lines.iter().map(|l| l.x).fold(f64::MAX, f64::min);
+        let right = b.lines.iter().map(|l| l.x + l.width).fold(f64::MIN, f64::max);
+        let width = if multi { (right - x) * 1.01 + 1. } else { first.width.max(1.) };
+        let top_gap = first.ascent;
+        let height = if multi { b.step * b.lines.len() as f64 } else { first.size * 1.17 };
+        let frame = if multi {
+            "<style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\" fo:padding=\"0pt\" draw:auto-grow-height=\"true\" draw:auto-grow-width=\"false\" draw:textarea-vertical-align=\"top\" fo:min-height=\"0pt\"/>"
+        } else {
+            "<style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\" fo:padding=\"0pt\" draw:auto-grow-height=\"true\" draw:auto-grow-width=\"true\" fo:wrap-option=\"no-wrap\" draw:textarea-vertical-align=\"top\" fo:min-height=\"0pt\"/>"
+        };
+        let gs = self.style("graphic", frame.into());
+        let mut para = String::from("<style:paragraph-properties");
+        if multi {
+            let _ = write!(para, " fo:line-height=\"{}\"", pt(b.step));
+        }
+        para.push_str(if b.justify { " fo:text-align=\"justify\"" } else { " fo:text-align=\"start\"" });
+        para.push_str("/>");
+        let ps = self.style("paragraph", para);
+        let mut body = String::new();
+        for (k, l) in b.lines.iter().enumerate() {
+            for (j, s) in l.spans.iter().enumerate() {
+                let fam = self.family(&s.font.style);
+                let st = &s.font.style;
+                let props = format!(
+                    "<style:text-properties fo:font-family=\"{}\" fo:font-size=\"{}\" fo:font-weight=\"{}\" fo:font-style=\"{}\" fo:color=\"{}\"/>",
+                    esc(&fam),
+                    pt((s.size * 10.).round() / 10.),
+                    if st.bold { "bold" } else { "normal" },
+                    if st.italic { "italic" } else { "normal" },
+                    hex(s.paint.rgb)
+                );
+                let ts = self.style("text", props);
+                let mut t = s.text.clone();
+                // Lines of one paragraph are joined by a space, or by nothing after a hyphen.
+                if k > 0 && j == 0 {
+                    let prev = b.lines[k - 1].spans.last().map(|s| s.text.ends_with('-')).unwrap_or(false);
+                    if !prev {
+                        t.insert(0, ' ');
+                    }
+                }
+                let _ = write!(body, "<text:span text:style-name=\"{ts}\">{}</text:span>", spaces(&t));
+            }
+        }
+        let (bx, by) = if first.angle.abs() < 0.001 { (x, first.y - top_gap) } else { (first.x, first.y) };
+        let place = if first.angle.abs() < 0.001 {
+            format!("svg:x=\"{}\" svg:y=\"{}\"", pt(bx), pt(by))
+        } else {
+            let (s, c) = first.angle.sin_cos();
+            let (cx, cy) = (first.x + top_gap * s, first.y - top_gap * c);
+            format!("draw:transform=\"rotate({:.6}) translate({} {})\"", -first.angle, pt(cx), pt(cy))
+        };
+        let _ = write!(out, "<draw:frame draw:style-name=\"{gs}\" {place} svg:width=\"{}\" svg:height=\"{}\"><draw:text-box><text:p text:style-name=\"{ps}\">{body}</text:p></draw:text-box></draw:frame>", pt(width), pt(height));
+    }
+
+    fn image(&mut self, f: &File, im: &crate::content::ImageItem, warnings: &mut Vec<&'static str>, out: &mut String) {
+        let m = im.m;
+        let (a, b, c, d) = (m[0], m[1], m[2], m[3]);
+        let angle = b.atan2(a);
+        let (w, h) = (a.hypot(b), c.hypot(d));
+        if w < 0.01 || h < 0.01 {
+            return;
+        }
+        // Row 0 of the image is at v = 1. Unflipped, "down" in the picture is (-sin, cos).
+        let (s, co) = angle.sin_cos();
+        let flip_v = -(c * -s + d * co) < 0.;
+        let flip_h = false;
+        let axis = angle.abs() < 0.001;
+        let (top_left, mut fw, mut fh) = if flip_v { (apply(&m, 0., 0.), w, h) } else { (apply(&m, 0., 1.), w, h) };
+        let mut crop = [0., 0., 1., 1.];
+        let mut origin = top_left;
+        if let (Some(cl), true) = (im.clip, axis) {
+            // Cut to the clip's box, as fractions of the frame.
+            let (x0, y0) = top_left;
+            crop = [((cl[0] - x0) / fw).clamp(0., 1.), ((cl[1] - y0) / fh).clamp(0., 1.), ((cl[2] - x0) / fw).clamp(0., 1.), ((cl[3] - y0) / fh).clamp(0., 1.)];
+            if crop[2] <= crop[0] || crop[3] <= crop[1] {
+                return;
+            }
+            origin = (x0 + crop[0] * fw, y0 + crop[1] * fh);
+            fw *= crop[2] - crop[0];
+            fh *= crop[3] - crop[1];
+        }
+        let key = (std::rc::Rc::as_ptr(&im.stream) as usize, im.paint.rgb, crop.map(|v| (v * 1e4) as i64).into_iter().chain([flip_v as i64, 0]).collect::<Vec<_>>().try_into().unwrap_or([0; 6]));
+        let name = match self.seen.get(&key) {
+            Some(n) => n.clone(),
+            None => {
+                let p = match image::picture(f, &im.stream, im.paint, im.resources.as_deref(), (flip_h, flip_v), crop) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        if !warnings.contains(&e) {
+                            warnings.push(e);
+                        }
+                        return;
+                    }
+                };
+                if !p.png && (crop != [0., 0., 1., 1.] || flip_v) {
+                    // JPEG data is not cut or turned: the whole picture where it would be.
+                    origin = top_left;
+                    fw = w;
+                    fh = h;
+                }
+                let n = format!("Pictures/{}.{}", self.pictures.len() + 1, if p.png { "png" } else { "jpg" });
+                self.pictures.push((n.clone(), p.data));
+                self.seen.insert(key, n.clone());
+                n
+            }
+        };
+        let gs = self.style("graphic", "<style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/>".into());
+        let place = if axis { format!("svg:x=\"{}\" svg:y=\"{}\"", pt(origin.0), pt(origin.1)) } else { format!("draw:transform=\"rotate({:.6}) translate({} {})\"", -angle, pt(origin.0), pt(origin.1)) };
+        let _ = write!(out, "<draw:frame draw:style-name=\"{gs}\" {place} svg:width=\"{}\" svg:height=\"{}\"><draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/></draw:frame>", pt(fw), pt(fh));
+    }
+
+    /// Adds a page. Gives what could not be converted.
+    pub fn page(&mut self, f: &File, _index: usize, items: Vec<Item>) -> Vec<&'static str> {
+        self.npage += 1;
+        let mut warnings = vec![];
+        let mut out = String::new();
+        // Text is gathered in reading order; shapes and pictures keep their place in the stack,
+        // with the text of each stretch of runs where its first run was.
+        let mut runs = vec![];
+        let flush_text = |w: &mut Writer, runs: &mut Vec<crate::content::Run>, out: &mut String| {
+            if runs.is_empty() {
+                return;
+            }
+            for b in text::blocks(text::lines(std::mem::take(runs))) {
+                w.block(&b, out);
+            }
+        };
+        for it in items {
+            match it {
+                Item::Text(r) => runs.push(r),
+                Item::Path(p) => {
+                    flush_text(self, &mut runs, &mut out);
+                    self.path(&p, &mut out);
+                }
+                Item::Image(im) => {
+                    flush_text(self, &mut runs, &mut out);
+                    self.image(f, &im, &mut warnings, &mut out);
+                }
+            }
+        }
+        flush_text(self, &mut runs, &mut out);
+        let _ = write!(self.pages, "<draw:page draw:name=\"{}\" draw:master-page-name=\"M\">{out}</draw:page>", self.npage);
+        warnings.into_iter().map(|w| match w {
+            "JPEG 2000, JBIG2 and fax images are not imported" => "las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan",
+            _ => "algunas imágenes del PDF no se han podido leer",
+        }).collect()
+    }
+
+    pub fn finish(self, size: (f64, f64)) -> Vec<u8> {
+        const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.3""#;
+        let styles = format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?><office:document-styles {NS}><office:styles>{}</office:styles><office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:margin-top="0pt" fo:margin-bottom="0pt" fo:margin-left="0pt" fo:margin-right="0pt" fo:page-width="{}" fo:page-height="{}"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="PM1"/></office:master-styles></office:document-styles>"#,
+            self.dashes,
+            pt(size.0),
+            pt(size.1)
+        );
+        let content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content {NS}><office:automatic-styles>{}</office:automatic-styles><office:body><office:drawing>{}</office:drawing></office:body></office:document-content>"#, self.auto, self.pages);
+        let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+        let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        // Read again at once: compressing would only cost time.
+        let mut parts: Vec<(&str, &[u8])> = vec![("mimetype", b"application/vnd.oasis.opendocument.graphics"), ("content.xml", content.as_bytes()), ("styles.xml", styles.as_bytes())];
+        for (n, b) in &self.pictures {
+            parts.push((n, b));
+        }
+        for (n, b) in parts {
+            // Writing to memory does not fail.
+            let _ = z.start_file(n, stored).and_then(|_| z.write_all(b).map_err(Into::into));
+        }
+        z.finish().map(|c| c.into_inner()).unwrap_or_default()
+    }
+}

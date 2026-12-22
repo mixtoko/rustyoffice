@@ -1,0 +1,252 @@
+//! PDF import for RustyDraw: each page of a PDF becomes a drawing page of an ODG package, with
+//! its text in editable boxes, its vector paths as shapes and its pictures. The ODG is then read
+//! like any other (`odf::slides::to_pptx`).
+//!
+//! The file is untrusted: sizes, counts, nesting and decompression are bounded, nothing panics
+//! and nothing is fetched. Embedded font programs are not used: text is set in installed fonts
+//! chosen by name and flags.
+mod cmap;
+mod color;
+mod content;
+mod file;
+mod filters;
+mod font;
+mod image;
+mod object;
+mod odg;
+mod tables;
+mod text;
+
+use content::{Interp, Item, M};
+use object::{Dict, Obj};
+use std::rc::Rc;
+
+pub use file::MAX_FILE;
+
+/// Most pages read.
+const MAX_PAGES: usize = 20_000;
+
+#[derive(Debug, PartialEq)]
+pub enum Error {
+    /// Not a PDF file.
+    NotPdf,
+    /// Encrypted: the password is needed (`wrong`: the one given does not open it).
+    Password { wrong: bool },
+    TooLarge,
+    Unsupported(String),
+    Damaged(String),
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Error::NotPdf => write!(f, "no es un archivo PDF"),
+            Error::Password { .. } => write!(f, "el PDF está protegido con contraseña"),
+            Error::TooLarge => write!(f, "el PDF es demasiado grande"),
+            Error::Unsupported(s) => write!(f, "el PDF usa algo que no se puede leer: {s}"),
+            Error::Damaged(s) => write!(f, "el PDF está dañado: {s}"),
+        }
+    }
+}
+
+impl From<file::Error> for Error {
+    fn from(e: file::Error) -> Error {
+        match e {
+            file::Error::NotPdf => Error::NotPdf,
+            file::Error::TooLarge => Error::TooLarge,
+            file::Error::Password(wrong) => Error::Password { wrong },
+            file::Error::Unsupported(s) => Error::Unsupported(s),
+            file::Error::Damaged(s) => Error::Damaged(s),
+        }
+    }
+}
+
+/// Whether the bytes start like a PDF (the header may come after some junk).
+pub fn is_pdf(b: &[u8]) -> bool {
+    b[..b.len().min(1024)].windows(5).any(|w| w == b"%PDF-")
+}
+
+struct PageRef {
+    resources: Option<Rc<Dict>>,
+    contents: Option<Obj>,
+    /// Visible box, in default user space.
+    bbox: [f64; 4],
+    rotate: i64,
+}
+
+/// An open PDF: its structure and the list of pages; the content of a page is only read when
+/// it is converted.
+pub struct Document {
+    file: file::File,
+    pages: Vec<PageRef>,
+}
+
+fn rect(f: &file::File, o: Option<&Obj>) -> Option<[f64; 4]> {
+    let o = f.resolve(o?);
+    let a: Vec<f64> = o.as_array()?.iter().map(|x| f.resolve(x).as_f64().unwrap_or(0.)).collect();
+    if a.len() != 4 {
+        return None;
+    }
+    let r = [a[0].min(a[2]), a[1].min(a[3]), a[0].max(a[2]), a[1].max(a[3])];
+    (r[2] - r[0] >= 1. && r[3] - r[1] >= 1. && r.iter().all(|v| v.abs() < 1e6)).then_some(r)
+}
+
+impl Document {
+    pub fn open(data: Vec<u8>, password: Option<&str>) -> Result<Document, Error> {
+        let file = file::File::open(data, password)?;
+        let mut d = Document { file, pages: vec![] };
+        d.collect_pages();
+        if d.pages.is_empty() {
+            return Err(Error::Damaged("no pages".into()));
+        }
+        Ok(d)
+    }
+
+    pub fn page_count(&self) -> usize {
+        self.pages.len()
+    }
+    pub fn encrypted(&self) -> bool {
+        self.file.encrypted()
+    }
+
+    fn collect_pages(&mut self) {
+        let f = &self.file;
+        let cat = f.catalog();
+        let Some(root) = cat.get(b"Pages").cloned() else { return };
+        // (node, inherited resources, media box, crop box, rotation)
+        type Inherited = (Option<Obj>, Option<[f64; 4]>, Option<[f64; 4]>, i64);
+        let mut stack: Vec<(Obj, Inherited, usize)> = vec![(root, (None, None, None, 0), 0)];
+        let mut seen: std::collections::HashSet<u32> = Default::default();
+        let mut pages = vec![];
+        let mut visits = 0;
+        while let Some((node, inh, depth)) = stack.pop() {
+            visits += 1;
+            if visits > 4 * MAX_PAGES || pages.len() >= MAX_PAGES || depth > 64 {
+                break;
+            }
+            if let Obj::Ref(n, _) = node {
+                if !seen.insert(n) {
+                    continue;
+                }
+            }
+            let o = f.resolve(&node);
+            let Some(d) = o.as_dict() else { continue };
+            let res = d.get(b"Resources").cloned().or(inh.0.clone());
+            let media = rect(f, d.get(b"MediaBox")).or(inh.1);
+            let crop = rect(f, d.get(b"CropBox")).or(inh.2);
+            let rotate = d.get(b"Rotate").and_then(|x| f.resolve(x).as_i64()).unwrap_or(inh.3);
+            let kids = d.get(b"Kids").map(|k| f.resolve(k));
+            let is_page = d.get(b"Type").and_then(|t| t.as_name()) == Some(b"Page") || kids.as_ref().and_then(|k| k.as_array()).is_none();
+            if is_page {
+                let media = media.unwrap_or([0., 0., 612., 792.]);
+                let bbox = crop.map(|c| content::intersect(c, media)).filter(|c| c[2] - c[0] >= 1. && c[3] - c[1] >= 1.).unwrap_or(media);
+                let resources = res.map(|r| f.resolve(&r).as_dict().cloned()).flatten().map(Rc::new);
+                pages.push(PageRef { resources, contents: d.get(b"Contents").cloned(), bbox, rotate: rotate.rem_euclid(360) / 90 * 90 });
+            } else if let Some(k) = kids.as_ref().and_then(|k| k.as_array()) {
+                for kid in k.iter().rev().take(MAX_PAGES) {
+                    stack.push((kid.clone(), (res.clone(), media, crop, rotate), depth + 1));
+                }
+            }
+        }
+        self.pages = pages;
+    }
+
+    /// The size of page `i` as shown, in points.
+    pub fn page_size(&self, i: usize) -> Option<(f64, f64)> {
+        let p = self.pages.get(i)?;
+        let (w, h) = (p.bbox[2] - p.bbox[0], p.bbox[3] - p.bbox[1]);
+        Some(if p.rotate % 180 == 0 { (w, h) } else { (h, w) })
+    }
+
+    /// The items of page `i`, in points from its top left corner, and what was left out.
+    fn items(&self, i: usize) -> (Vec<Item>, Vec<&'static str>) {
+        let Some(p) = self.pages.get(i) else { return (vec![], vec![]) };
+        let [x0, y0, x1, y1] = p.bbox;
+        let (w, h) = (x1 - x0, y1 - y0);
+        // Default user space to the page, y down, after the rotation.
+        let m: M = match p.rotate {
+            90 => [0., 1., 1., 0., -y0, -x0],
+            180 => [-1., 0., 0., 1., x1, -y0],
+            270 => [0., -1., -1., 0., y1, x1],
+            _ => [1., 0., 0., -1., -x0, y1],
+        };
+        let size = if p.rotate % 180 == 0 { (w, h) } else { (h, w) };
+        let mut it = Interp::new(&self.file, m, [0., 0., size.0, size.1]);
+        let f = &self.file;
+        let contents: Vec<Obj> = match p.contents.as_ref().map(|c| f.resolve(c)).as_deref() {
+            Some(Obj::Array(a)) => a.to_vec(),
+            Some(o @ Obj::Stream(_)) => vec![o.clone()],
+            _ => vec![],
+        };
+        // The streams of a page are one content: joined with a space between them.
+        let mut data = vec![];
+        for c in contents.iter().take(10_000) {
+            if let Some(s) = f.resolve(c).as_stream() {
+                if let Some((b, _)) = f.decode(s) {
+                    if data.len() + b.len() > filters::MAX_OUTPUT {
+                        break;
+                    }
+                    data.extend_from_slice(&b);
+                    data.push(b'\n');
+                }
+            }
+        }
+        it.run(&data, p.resources.as_ref(), 0);
+        (std::mem::take(&mut it.items), it.warnings)
+    }
+}
+
+/// How fonts are chosen.
+#[derive(Default)]
+pub struct Options<'a> {
+    /// Whether a family is installed; without it, the names of the file (or their usual
+    /// replacements) are used as they are.
+    pub installed: Option<&'a dyn Fn(&str) -> bool>,
+}
+
+pub struct Converted {
+    pub odg: Vec<u8>,
+    pub warnings: Vec<String>,
+}
+
+/// Pages `pages` of the document as an ODG drawing.
+pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) -> Converted {
+    let mut w = odg::Writer::new(opts);
+    let mut warnings: Vec<String> = vec![];
+    let mut warn = |s: &str| {
+        if !warnings.iter().any(|x| x == s) {
+            warnings.push(s.to_string());
+        }
+    };
+    if doc.file.rebuilt {
+        warn("el PDF estaba dañado y se ha leído como se ha podido");
+    }
+    let first = doc.page_size(pages.start).unwrap_or((612., 792.));
+    for i in pages.start..pages.end.min(doc.page_count()) {
+        let size = doc.page_size(i).unwrap_or(first);
+        if (size.0 - first.0).abs() > 1. || (size.1 - first.1).abs() > 1. {
+            warn("las páginas del PDF de otro tamaño toman el de la primera");
+        }
+        let (items, notes) = doc.items(i);
+        for n in notes {
+            warn(match n {
+                "gradients become plain colours" => "los degradados y tramas del PDF se convierten en colores lisos",
+                "too many objects" => "una página del PDF tiene demasiados objetos: se han dejado algunos fuera",
+                _ => "una parte del contenido del PDF no se ha podido leer",
+            });
+        }
+        for n in w.page(&doc.file, i, items) {
+            warn(n);
+        }
+    }
+    Converted { odg: w.finish(first), warnings }
+}
+
+/// A whole PDF file as an ODG drawing.
+pub fn to_odg(data: Vec<u8>, password: Option<&str>, opts: &Options) -> Result<Converted, Error> {
+    let d = Document::open(data, password)?;
+    Ok(convert(&d, 0..d.page_count(), opts))
+}
+
+#[cfg(test)]
+mod tests;

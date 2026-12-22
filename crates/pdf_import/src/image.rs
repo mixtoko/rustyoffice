@@ -1,0 +1,288 @@
+//! Image XObjects and inline images to files a drawing can hold: JPEG data as it is, the rest
+//! decoded to 8-bit samples and written as PNG, with soft masks, stencil masks and colour-key
+//! masks as alpha.
+use crate::color::Space;
+use crate::content::Paint;
+use crate::file::File;
+use crate::filters::Codec;
+use crate::object::{Dict, Obj, Stream};
+use std::io::Write;
+
+/// Largest image decoded, in pixels.
+const MAX_PIXELS: usize = 64 << 20;
+
+pub struct Picture {
+    pub data: Vec<u8>,
+    pub png: bool,
+}
+
+/// Samples of an image: `n` bytes per pixel (1 grey, 2 grey and alpha, 3 RGB, 4 RGBA).
+struct Pixels {
+    w: usize,
+    h: usize,
+    n: usize,
+    v: Vec<u8>,
+}
+
+fn get(d: &Dict, k: &[u8], f: &File) -> Option<i64> {
+    d.get(k).and_then(|x| f.resolve(x).as_i64())
+}
+
+/// `bpc`-bit samples of each row to bytes 0..=255 (or the raw index for `index`).
+fn unpack(data: &[u8], w: usize, h: usize, comps: usize, bpc: usize, index: bool) -> Option<Vec<u8>> {
+    let row = (w * comps * bpc).div_ceil(8);
+    if data.len() < row * h {
+        // Short data: what is missing is black, as most readers do.
+        if data.len() < row {
+            return None;
+        }
+    }
+    let mut out = Vec::with_capacity(w * h * comps);
+    let max = ((1u32 << bpc.min(16)) - 1) as f32;
+    for y in 0..h {
+        let r = data.get(y * row..(y * row + row).min(data.len())).unwrap_or(&[]);
+        for i in 0..w * comps {
+            let v = match bpc {
+                8 => r.get(i).copied().unwrap_or(0) as u32,
+                16 => r.get(2 * i).copied().unwrap_or(0) as u32,
+                1 | 2 | 4 => {
+                    let bit = i * bpc;
+                    let b = r.get(bit / 8).copied().unwrap_or(0) as u32;
+                    (b >> (8 - bpc - bit % 8)) & ((1 << bpc) - 1)
+                }
+                _ => return None,
+            };
+            out.push(if index || bpc == 8 || bpc == 16 { v as u8 } else { (v as f32 / max * 255.).round() as u8 });
+        }
+    }
+    Some(out)
+}
+
+/// The image's samples, by its colour space, with its own Decode array.
+fn samples(f: &File, d: &Dict, data: &[u8], res: Option<&Dict>) -> Option<Pixels> {
+    let w = get(d, b"Width", f)?.clamp(0, 1 << 20) as usize;
+    let h = get(d, b"Height", f)?.clamp(0, 1 << 20) as usize;
+    if w == 0 || h == 0 || w.saturating_mul(h) > MAX_PIXELS {
+        return None;
+    }
+    let bpc = get(d, b"BitsPerComponent", f).unwrap_or(8).clamp(1, 16) as usize;
+    let space = d.get(b"ColorSpace").map(|c| Space::load(f, c, res, 0)).unwrap_or(Space::Gray);
+    let decode: Vec<f64> = d.get(b"Decode").map(|x| f.resolve(x)).and_then(|a| a.as_array().map(|a| a.iter().filter_map(|x| x.as_f64()).collect())).unwrap_or_default();
+    let comps = space.components();
+    let index = matches!(space, Space::Indexed { .. });
+    let raw = unpack(data, w, h, comps, bpc, index)?;
+    let inverted = decode.len() >= 2 && decode[0] > decode[1];
+    let px = match &space {
+        Space::Gray => Pixels { w, h, n: 1, v: if inverted { raw.iter().map(|x| 255 - x).collect() } else { raw } },
+        Space::Rgb => Pixels { w, h, n: 3, v: raw },
+        s => {
+            // Through the colour space, one pixel at a time (with a cache for indexed ones).
+            let mut v = Vec::with_capacity(w * h * 3);
+            let mut lut: Vec<Option<u32>> = vec![None; 256];
+            for p in raw.chunks_exact(comps) {
+                let rgb = if index {
+                    *lut[p[0] as usize].get_or_insert_with(|| s.rgb(&[p[0] as f64]))
+                } else {
+                    let c: Vec<f64> = p.iter().map(|x| *x as f64 / 255.).collect();
+                    s.rgb(&c)
+                };
+                v.extend_from_slice(&[(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]);
+            }
+            Pixels { w, h, n: 3, v }
+        }
+    };
+    Some(px)
+}
+
+/// A mask (soft or stencil) as one byte of alpha per pixel at `w`×`h`.
+fn alpha(f: &File, s: &Stream, w: usize, h: usize, stencil: bool) -> Option<Vec<u8>> {
+    let (data, codec) = f.decode(s)?;
+    if codec != Codec::None {
+        return None;
+    }
+    let d = &s.dict;
+    let mw = get(d, b"Width", f)?.clamp(1, 1 << 20) as usize;
+    let mh = get(d, b"Height", f)?.clamp(1, 1 << 20) as usize;
+    if mw.saturating_mul(mh) > MAX_PIXELS {
+        return None;
+    }
+    let bpc = if stencil { 1 } else { get(d, b"BitsPerComponent", f).unwrap_or(8).clamp(1, 16) as usize };
+    let mut m = unpack(&data, mw, mh, 1, bpc, false)?;
+    let decode = d.get(b"Decode").and_then(|x| x.as_array()).and_then(|a| a.first()).and_then(|x| x.as_f64()).unwrap_or(0.);
+    // A stencil /Mask hides where it is 1; a soft mask is the alpha itself.
+    if stencil == (decode == 0.) {
+        m.iter_mut().for_each(|x| *x = 255 - *x);
+    }
+    Some(resample(&m, mw, mh, w, h))
+}
+
+fn resample(m: &[u8], mw: usize, mh: usize, w: usize, h: usize) -> Vec<u8> {
+    if mw == w && mh == h {
+        return m.to_vec();
+    }
+    let mut o = Vec::with_capacity(w * h);
+    for y in 0..h {
+        let sy = (y * mh / h).min(mh - 1);
+        for x in 0..w {
+            o.push(m[sy * mw + (x * mw / w).min(mw - 1)]);
+        }
+    }
+    o
+}
+
+/// The picture of an image, flipped (`flip`: horizontally, vertically) and cut to `crop`
+/// (fractions of the image: left, top, right, bottom). `None` if it cannot be shown.
+pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bool, bool), crop: [f64; 4]) -> Result<Picture, &'static str> {
+    let (data, codec) = f.decode(s).ok_or("an image could not be read")?;
+    let d = &s.dict;
+    match codec {
+        Codec::Dct => {
+            return Ok(Picture { data, png: false });
+        }
+        Codec::None => {}
+        _ => return Err("JPEG 2000, JBIG2 and fax images are not imported"),
+    }
+    let stencil = d.get(b"ImageMask").is_some_and(|x| *f.resolve(x) == Obj::Bool(true));
+    let mut px = if stencil {
+        let w = get(d, b"Width", f).unwrap_or(0).clamp(0, 1 << 20) as usize;
+        let h = get(d, b"Height", f).unwrap_or(0).clamp(0, 1 << 20) as usize;
+        if w == 0 || h == 0 || w * h > MAX_PIXELS {
+            return Err("an image is too large");
+        }
+        let m = unpack(&data, w, h, 1, 1, false).ok_or("an image could not be read")?;
+        let painted_is_zero = d.get(b"Decode").and_then(|x| x.as_array()).and_then(|a| a.first()).and_then(|x| x.as_f64()).unwrap_or(0.) == 0.;
+        let (r, g, b) = ((paint.rgb >> 16) as u8, (paint.rgb >> 8) as u8, paint.rgb as u8);
+        let a = (paint.alpha * 255.) as u8;
+        let v = m.iter().flat_map(|x| [r, g, b, if (*x == 0) == painted_is_zero { a } else { 0 }]).collect();
+        Pixels { w, h, n: 4, v }
+    } else {
+        samples(f, d, &data, res).ok_or("an image could not be read")?
+    };
+    if !stencil {
+        let (w, h) = (px.w, px.h);
+        let mask = match d.get(b"SMask").map(|x| f.resolve(x)) {
+            Some(m) if m.as_stream().is_some() => alpha(f, m.as_stream().expect("checked"), w, h, false),
+            _ => match d.get(b"Mask").map(|x| f.resolve(x)).as_deref() {
+                Some(Obj::Stream(m)) => alpha(f, m, w, h, true),
+                Some(Obj::Array(a)) => {
+                    // Colour-key masking, on the samples before decoding.
+                    let ranges: Vec<i64> = a.iter().filter_map(|x| x.as_i64()).collect();
+                    let bpc = get(d, b"BitsPerComponent", f).unwrap_or(8).clamp(1, 16) as usize;
+                    let space = d.get(b"ColorSpace").map(|c| Space::load(f, c, res, 0)).unwrap_or(Space::Gray);
+                    let comps = space.components();
+                    let index = matches!(space, Space::Indexed { .. });
+                    unpack(&data, w, h, comps, bpc, true).filter(|_| ranges.len() >= 2 * comps).map(|raw| {
+                        let scale = |v: u8| if bpc < 8 && !index { v as i64 } else { v as i64 };
+                        raw.chunks_exact(comps).map(|p| if p.iter().enumerate().all(|(k, v)| (ranges[2 * k]..=ranges[2 * k + 1]).contains(&scale(*v))) { 0 } else { 255 }).collect()
+                    })
+                }
+                _ => None,
+            },
+        };
+        if let Some(m) = mask {
+            let n = px.n;
+            let mut v = Vec::with_capacity(px.w * px.h * (n + 1));
+            for (p, a) in px.v.chunks_exact(n).zip(m) {
+                v.extend_from_slice(p);
+                v.push(a);
+            }
+            px = Pixels { w: px.w, h: px.h, n: n + 1, v };
+        }
+    }
+    let px = transform(px, flip, crop);
+    Ok(Picture { data: png(&px), png: true })
+}
+
+fn transform(p: Pixels, flip: (bool, bool), crop: [f64; 4]) -> Pixels {
+    let (w, h, n) = (p.w, p.h, p.n);
+    let x0 = ((crop[0] * w as f64).floor().max(0.) as usize).min(w - 1);
+    let y0 = ((crop[1] * h as f64).floor().max(0.) as usize).min(h - 1);
+    let x1 = ((crop[2] * w as f64).ceil() as usize).clamp(x0 + 1, w);
+    let y1 = ((crop[3] * h as f64).ceil() as usize).clamp(y0 + 1, h);
+    if !flip.0 && !flip.1 && (x0, y0, x1, y1) == (0, 0, w, h) {
+        return p;
+    }
+    let mut v = Vec::with_capacity((x1 - x0) * (y1 - y0) * n);
+    for y in y0..y1 {
+        let sy = if flip.1 { h - 1 - y } else { y };
+        for x in x0..x1 {
+            let sx = if flip.0 { w - 1 - x } else { x };
+            let i = (sy * w + sx) * n;
+            v.extend_from_slice(&p.v[i..i + n]);
+        }
+    }
+    Pixels { w: x1 - x0, h: y1 - y0, n, v }
+}
+
+fn crc32(parts: &[&[u8]]) -> u32 {
+    static T: std::sync::OnceLock<[u32; 256]> = std::sync::OnceLock::new();
+    let t = T.get_or_init(|| {
+        let mut t = [0u32; 256];
+        for (n, x) in t.iter_mut().enumerate() {
+            let mut c = n as u32;
+            for _ in 0..8 {
+                c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+            }
+            *x = c;
+        }
+        t
+    });
+    let mut c = 0xFFFF_FFFFu32;
+    for p in parts {
+        for b in *p {
+            c = t[((c ^ *b as u32) & 0xFF) as usize] ^ (c >> 8);
+        }
+    }
+    c ^ 0xFFFF_FFFF
+}
+
+fn png(p: &Pixels) -> Vec<u8> {
+    let color = match p.n {
+        1 => 0,
+        2 => 4,
+        3 => 2,
+        _ => 6,
+    };
+    let mut raw = Vec::with_capacity((p.w * p.n + 1) * p.h);
+    for r in p.v.chunks_exact(p.w * p.n) {
+        raw.push(0);
+        raw.extend_from_slice(r);
+    }
+    let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+    // Writing to memory does not fail.
+    let _ = z.write_all(&raw);
+    let idat = z.finish().unwrap_or_default();
+    let mut o = b"\x89PNG\r\n\x1a\n".to_vec();
+    let mut chunk = |kind: &[u8], data: &[u8]| {
+        o.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        o.extend_from_slice(kind);
+        o.extend_from_slice(data);
+        o.extend_from_slice(&crc32(&[kind, data]).to_be_bytes());
+    };
+    let mut ihdr = vec![];
+    ihdr.extend_from_slice(&(p.w as u32).to_be_bytes());
+    ihdr.extend_from_slice(&(p.h as u32).to_be_bytes());
+    ihdr.extend_from_slice(&[8, color, 0, 0, 0]);
+    chunk(b"IHDR", &ihdr);
+    chunk(b"IDAT", &idat);
+    chunk(b"IEND", &[]);
+    o
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn crc_and_png() {
+        assert_eq!(crc32(&[b"IEND"]), 0xAE42_6082);
+        let p = Pixels { w: 2, h: 1, n: 3, v: vec![255, 0, 0, 0, 0, 255] };
+        let b = png(&p);
+        assert!(b.starts_with(b"\x89PNG") && b.ends_with(&[0xAE, 0x42, 0x60, 0x82]));
+        assert_eq!(unpack(&[0b1010_0000], 3, 1, 1, 1, false).unwrap(), [255, 0, 255]);
+        assert_eq!(unpack(&[0x1F], 2, 1, 1, 4, true).unwrap(), [1, 15]);
+        let t = transform(Pixels { w: 2, h: 2, n: 1, v: vec![1, 2, 3, 4] }, (true, false), [0., 0.5, 1., 1.]);
+        assert_eq!((t.w, t.h, t.v), (2, 1, vec![4, 3]));
+        assert_eq!(resample(&[0, 255], 2, 1, 4, 1), [0, 0, 255, 255]);
+    }
+}
