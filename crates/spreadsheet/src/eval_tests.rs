@@ -355,11 +355,16 @@ fn empty_cells_are_not_omitted_arguments() {
     assert_eq!(c("TEXTJOIN({\"-\",\"/\"},TRUE,1,2,3,4)"), Some(Txt("1-2/3-4".into())));
     // A plain number is neither a date nor a time; a week without working days counts none.
     assert_eq!((c("DATEVALUE(\"7\")"), c("TIMEVALUE(\"3\")"), c("TIMEVALUE(\"10:30\")")), (Some(Error(VALUE)), Some(Error(VALUE)), n(0.4375)));
+    assert!(matches!(c("DATEVALUE(\"15/3\")"), Some(Num(_))) || matches!(c("DATEVALUE(\"3/15\")"), Some(Num(_))));
     assert_eq!((c("NETWORKDAYS.INTL(45000,45010,\"1111111\")"), c("WORKDAY.INTL(45000,3,\"1111111\")"), c("NETWORKDAYS.INTL(45000,45010,A9)"), c("NETWORKDAYS.INTL(45000,45010,)")), (n(0.), Some(Error(VALUE)), Some(Error(NUM)), n(8.)));
     // An argument that fails is not a table of one cell.
     for f in ["ROWS(1/0)", "COLUMNS(1/0)", "MATCH(1,1/0,1)", "VLOOKUP(1,1/0,1,0)", "XMATCH(1,1/0)", "LOOKUP(1,1/0)", "CORREL(1/0,A1:A8)", "COVAR(A1:A8,1/0)", "PROB(1/0,A1:A8,1)"] {
         assert_eq!(c(f), Some(Error(DIV0)), "{f}");
     }
+    for f in ["\"_a\"<\"1\"", "\">5\"<\"1\"", "\"a_b\"<\"a1\"", "\"ß\"<\"st\"", "\"ß\">\"sr\"", "\"ø\"<\"p\"", "\"1\"<\"a\"", "\"nz\"<\"ña\""] {
+        assert_eq!(c(f), Some(Log(true)), "{f}");
+    }
+    assert_eq!(c("LOGNORM.INV(0.3,-1,A9)"), Some(Error(NUM)));
     // Searches that would never end, and a tail that needs too many steps.
     assert_eq!(c("BINOM.INV(1E+300,0.5,0.5)"), Some(Error(NUM)));
     let Some(Num(t)) = c("T.DIST(1.5,1E+10,TRUE)") else { panic!() };
@@ -444,4 +449,15 @@ fn indexes_follow_the_cells() {
     for (i, x) in b.iter().enumerate() {
         assert_eq!(cell_value(&l, &l.sheets[0], i as u32, 1), Num(*x), "row {i}");
     }
+}
+
+#[test]
+fn criteria_with_nothing_to_compare_with() {
+    use Value::*;
+    let h = sheet(&[Num(1.), Num(-2.), Txt("uva".into()), Txt("pe*".into())]);
+    let c = |f: &str| in_cell(&h, f);
+    let n = |x: f64| Some(Num(x));
+    assert_eq!((c("COUNTIF(A1:A4,\">=\"&A9)"), c("COUNTIF(A1:A4,\"<\"&A9)"), c("SUMIF(A1:A4,\">\"&A9)")), (n(2.), n(0.), n(0.)));
+    // Wildcards are only for what is equal or different.
+    assert_eq!((c("COUNTIF(A1:A4,\">pe*\")"), c("COUNTIF(A1:A4,\">=pe*\")")), (n(1.), n(2.)));
 }
