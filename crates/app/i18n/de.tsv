@@ -116,6 +116,7 @@ El archivo ya no está en su sitio	Die Datei ist nicht mehr vorhanden
 Espera a que termine de leerse para editar	Warten Sie zum Bearbeiten, bis das Laden abgeschlossen ist
 Guardado	Gespeichert
 Guardado, aunque puede faltar algo: {}	Gespeichert, aber möglicherweise fehlt etwas: {}
+Puede faltar algo: {}	Möglicherweise fehlt etwas: {}
 Libro {}	Tabellendokument {}
 No guardar	Nicht speichern
 No hay cambios que guardar	Es gibt keine Änderungen zum Speichern
@@ -1510,6 +1511,7 @@ Patrón: {}	Master: {}
 Diseño: {}	Layout: {}
 Patrón	Master
 Este fondo en todas las diapositivas	Diesen Hintergrund auf allen Folien
+Este fondo en todas las páginas	Diesen Hintergrund auf allen Seiten
 Sin fondo propio	Kein eigener Hintergrund
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Das geschieht auf den Folien: Schließen Sie zuerst die Masteransicht
 No se ha puesto el fondo: {}	Der Hintergrund wurde nicht gesetzt: {}
@@ -2818,6 +2820,15 @@ Cambiar el nombre	Umbenennen
 Cambiar el nombre…	Umbenennen …
 Conservar su diseño	Ihr Design beibehalten
 Diapositiva resumen	Zusammenfassungsfolie
+Expandir la diapositiva	Folie erweitern
+Patrón de notas…	Notizenmaster…
+Patrón de notas	Notizenmaster
+Como está	Unverändert
+Pequeña	Klein
+Mediana	Mittel
+Grande	Groß
+A todo el ancho	Ganze Breite
+escribe un tamaño entre 4 y 96	geben Sie eine Größe zwischen 4 und 96 ein
 Duplicar este diseño	Dieses Layout duplizieren
 Duplicar este patrón	Diesen Master duplizieren
 Elige alguna diapositiva	Wählen Sie mindestens eine Folie
@@ -3001,6 +3012,7 @@ la contraseña es demasiado larga o tiene caracteres que no valen	das Kennwort i
 las contraseñas no coinciden	die Kennwörter stimmen nicht überein
 no hay páginas impares entre las elegidas	unter den gewählten gibt es keine ungeraden Seiten
 no hay páginas pares entre las elegidas	unter den gewählten gibt es keine geraden Seiten
+las diapositivas elegidas están ocultas	Die gewählten Folien sind ausgeblendet
 un archivo PDF/A no puede llevar contraseña	eine PDF/A-Datei kann kein Kennwort haben
 {} ppp	{} DPI
 Abrir reciente	Benutzte Dokumente
@@ -3629,6 +3641,11 @@ De derecha a izquierda	Von rechts nach links
 Hoja de derecha a izquierda	Tabelle von rechts nach links
 Hoja de izquierda a derecha	Tabelle von links nach rechts
 Dirección del texto	Textrichtung
+Diapositivas ocultas	Ausgeblendete Folien
+Título de la diapositiva	Folientitel
+Pausa: la presentación vuelve a empezar enseguida	Pause: Die Präsentation beginnt gleich von vorn
+Pausa entre repeticiones (s)	Pause zwischen Wiederholungen (s)
+escribe una pausa entre 0 y {} segundos	geben Sie eine Pause zwischen 0 und {} Sekunden ein
 Entrar en el grupo	Gruppe betreten
 Salir del grupo	Gruppe verlassen
 Delante de un objeto…	Vor ein Objekt…

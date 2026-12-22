@@ -35,9 +35,14 @@ impl App {
                 crate::ui::impress::wrap::row_around(text, &e.wrap, a)
             };
             let b = b.min(end);
-            let shape = self.fonts.shape_text(k, &text[begin..end]);
             let x = e.bbox[0] - e.dx;
-            let (xa, xb) = (x + shape.x_of(a - begin) * e.size, x + shape.x_of(b - begin) * e.size);
+            let (xa, xb) = match &e.rich {
+                Some(r) => (x + r.x_in(l, a), x + r.x_in(l, b)),
+                None => {
+                    let shape = self.fonts.shape_text(k, &text[begin..end]);
+                    (x + shape.x_of(a - begin) * e.size, x + shape.x_of(b - begin) * e.size)
+                }
+            };
             let base = e.y0 + l as f32 * e.step + (k.ascent + k.line_gap) * e.size;
             if base < e.bbox[1] || base - e.size > e.bbox[1] + e.bbox[3] {
                 continue;
@@ -115,7 +120,7 @@ impl App {
                 let mut new = v.workbook.edit_text(&h, f, c);
                 let d = new.len().checked_sub(raw.len()).filter(|&d| new[d..] == raw).ok_or("la celda no se puede cambiar")?;
                 new.replace_range(a + d..b + d, fresh);
-                if self.edit(|e, v| e.write(&mut v.workbook, sheet, vec![(f, c, new)])).is_none() {
+                if self.edit(|e, v| e.correct(&mut v.workbook, sheet, f, c, new)).is_none() {
                     return Err("no se ha podido cambiar la celda".into());
                 }
                 self.mark();

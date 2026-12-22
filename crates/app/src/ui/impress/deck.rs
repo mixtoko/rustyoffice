@@ -27,6 +27,10 @@ pub(in crate::ui) enum DeckCmd {
     /// Asks for the pictures of an album.
     Album,
     Summary,
+    /// A slide for each topic of the one in view.
+    Expand,
+    /// The look of the pages with notes.
+    NotesMaster,
     /// The Field menu, and one from it.
     FieldMenu,
     Field(u8),
@@ -49,8 +53,8 @@ pub(super) fn deck(c: DeckCmd) -> Action {
     obj(OpO::Deck(c))
 }
 /// The end of the New Slide menu.
-pub(super) fn slide_menu() -> [bar::Choice; 4] {
-    [rule(), op("Importar diapositivas…", "", deck(DeckCmd::Import)), op("Álbum de fotos…", "", deck(DeckCmd::Album)), op("Diapositiva resumen", "", deck(DeckCmd::Summary))]
+pub(super) fn slide_menu() -> [bar::Choice; 5] {
+    [rule(), op("Importar diapositivas…", "", deck(DeckCmd::Import)), op("Álbum de fotos…", "", deck(DeckCmd::Album)), op("Diapositiva resumen", "", deck(DeckCmd::Summary)), op("Expandir la diapositiva", "", deck(DeckCmd::Expand))]
 }
 /// What a file that was asked for is for.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -150,6 +154,18 @@ impl App {
                     Ok(())
                 });
             }
+            DeckCmd::Expand => {
+                self.with_slides(|v, _| {
+                    v.leave_text();
+                    let i = v.current;
+                    v.editor.as_mut().ok_or("no se puede editar")?.expand_slide(i)?;
+                    v.extra.picked.clear();
+                    v.sel.clear();
+                    v.current = i + 1;
+                    Ok(())
+                });
+            }
+            DeckCmd::NotesMaster => self.open_notes_master(),
             DeckCmd::FieldMenu => {
                 let v = Field::ALL.iter().enumerate().map(|(k, f)| op(f.0, "", deck(DeckCmd::Field(k as u8)))).collect();
                 self.menu_op(Op::Extra(OpX::Obj(OpO::Deck(c))), v);
@@ -224,6 +240,9 @@ impl App {
         });
     }
     fn insert_field(&mut self, field: Field) {
+        if let Some(p) = self.tabs.get_mut(self.current) {
+            names::tell(p);
+        }
         let writing = self.slides().is_some_and(|v| v.text.is_some());
         if writing {
             return self.in_text(|e, i, t| {

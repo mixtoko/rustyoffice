@@ -164,7 +164,7 @@ impl WordView {
             last
         };
         let v = v.into_iter().filter_map(|s| Some((find(s.0, false)?, find(s.1, true)?))).filter(|s| s.0 < s.1).collect();
-        self.set_ranges(v, None);
+        self.set_ranges(v, self.multi.corner);
     }
     /// Point of the screen where a position of the document is.
     #[cfg(test)]

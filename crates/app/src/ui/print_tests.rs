@@ -238,7 +238,7 @@ fn slides_with_notes_and_handouts() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: i });
         p
     };
-    let p = presentation::Presentation { pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}")).collect(), comments: vec![], warnings: vec![], transitions: vec![] };
+    let p = presentation::Presentation { pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("laminas-lp", "Laser\\n", "Laser");
@@ -277,7 +277,7 @@ fn hidden_slides_are_left_out_of_the_pdf() {
         p
     };
     let hidden = vec![false, true, false, false, true];
-    let p = presentation::Presentation { pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}")).collect(), comments: vec![], warnings: vec![], transitions: vec![] };
+    let p = presentation::Presentation { pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let out = d.join("a.pdf");
@@ -286,6 +286,31 @@ fn hidden_slides_are_left_out_of_the_pdf() {
     assert_eq!(pdf_pages(&std::fs::read(&out).unwrap()), 3);
     let Some(t) = b.app.basic_job(Target::File(out)) else { panic!() };
     assert_eq!(*t.notes, ["Nota 0", "Nota 2", "Nota 3"]);
+    // Asked for, they go too; printing always starts without them.
+    b.app.make(Action::ExportPdf);
+    go_to(&mut b, Row::Hidden);
+    let row = dialog(&b).rows.iter().position(|x| *x == Row::Hidden).unwrap() as u8;
+    press(&mut b, Action::PrintDialog(Press::Toggle(row)));
+    assert_eq!((dialog(&b).font.as_ref().unwrap().len(), dialog(&b).notes[1].text.as_str()), (5, "Nota 1"));
+    assert!(dialog(&b).kept() == Kept::read(&dialog(&b).kept().text()) && dialog(&b).kept().hidden);
+    key(&mut b, Key::Esc, false, None);
+    b.app.make(Action::ExportPdf);
+    assert!(dialog(&b).hidden, "remembered");
+    key(&mut b, Key::Esc, false, None);
+    b.app.make(Action::Print);
+    assert_eq!((dialog(&b).hidden, dialog(&b).font.as_ref().unwrap().len()), (false, 3));
+    // The range has the numbers the slides show.
+    let d2 = b.app.imp.dialog.as_mut().unwrap();
+    d2.scope = Scope::PageRange;
+    d2.page_range = TextField::new("2-4");
+    assert_eq!(d2.chosen().unwrap(), [1, 2]);
+    d2.page_range = TextField::new("2");
+    assert!(d2.chosen().is_err());
+    d2.scope = Scope::All;
+    let row = dialog(&b).rows.iter().position(|x| *x == Row::Hidden).unwrap() as u8;
+    press(&mut b, Action::PrintDialog(Press::Toggle(row)));
+    assert_eq!(dialog(&b).paper_sheets(), 5);
+    key(&mut b, Key::Esc, false, None);
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -304,7 +329,7 @@ fn the_paper_is_laid_out_here_and_the_preview_shows_it() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: 0xFF0000 + i });
         p
     };
-    let p = presentation::Presentation { pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![String::new(); 7], comments: vec![], warnings: vec![], transitions: vec![] };
+    let p = presentation::Presentation { pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![Default::default(); 7], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("folleto-lp", "Laser\\n", "Laser");
@@ -388,7 +413,7 @@ fn passwords_and_archive() {
 }
 #[test]
 fn what_is_remembered_survives_anything() {
-    let k = Kept { quality: 1, dpi: 75, bookmarks: false, links: false, comments: Comments::Margin, archive: true, may: [1, 0, 1, 0], tagged: true };
+    let k = Kept { quality: 1, dpi: 75, bookmarks: false, links: false, comments: Comments::Margin, archive: true, may: [1, 0, 1, 0], tagged: true, hidden: true };
     assert_eq!(Kept::read(&k.text()), k);
     for s in ["", "9 9 9 9 9 9 9 9 9 9 9", "x -1 99999999999999", "é"] {
         assert_eq!(Kept::read(s), Kept::default(), "{s}");
@@ -436,6 +461,7 @@ fn a_job_the_printer_refuses_is_left_for_the_viewer() {
             odd: None,
             content: Content::Pages,
             notes: Arc::default(),
+            notes_page: Default::default(),
             topics: Arc::default(),
             marks: Marks::Nothing,
             comments: Comments::No,

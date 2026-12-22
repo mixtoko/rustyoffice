@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Compares what RustyOffice and LibreOffice show for the same files, worst first.
 
-  fidelity.py RUSTYOFFICE_BINARY WORK_DIR FILE... [--save | --import] [--jobs N] [--sheets N] [--json OUT]
+  fidelity.py RUSTYOFFICE_BINARY WORK_DIR FILE... [--save [--as EXT] | --import] [--jobs N] [--sheets N] [--json OUT]
 
 Without --save: our PDF of each file (`--pdf`) against LibreOffice's.
 With --save: each file is opened and saved with us in its own format (`--convert`; the ones we
 only read, as OOXML), and LibreOffice's PDF of the saved file is compared with the one of the
-original, which shows what saving loses.
+original, which shows what saving loses. --as EXT saves all of them in that format (rtf, odt...).
 With --import: the files are PDFs; each is converted to ODG with us (`--convert`) and our PDF of
 that drawing is compared with the PDF itself, which shows what importing a PDF loses.
 
@@ -151,6 +151,7 @@ def main():
     a.add_argument("work")
     a.add_argument("files", nargs="+")
     a.add_argument("--save", action="store_true", help="what opening and saving loses")
+    a.add_argument("--as", dest="saved_as", metavar="EXT", help="with --save, the format they are saved in")
     a.add_argument("--import", dest="imported", action="store_true", help="what importing a PDF loses")
     a.add_argument("--jobs", type=int, default=6)
     a.add_argument("--sheets", type=int, default=0)
@@ -167,7 +168,7 @@ def main():
     def ours(a):
         i, f = a
         ext = os.path.splitext(f)[1][1:].lower()
-        out = os.path.join(tmp, f"{i}.{SAVED.get(ext, ext) if o.save else 'pdf'}")
+        out = os.path.join(tmp, f"{i}.{o.saved_as or SAVED.get(ext, ext) if o.save else 'pdf'}")
         if o.imported:
             odg = os.path.join(tmp, f"{i}.odg")
             code, error = run([binary, "--convert", f, odg], env, 120)

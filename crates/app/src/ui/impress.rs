@@ -17,6 +17,10 @@ mod sorter;
 pub(super) mod deck;
 mod shape_search;
 mod slide_page;
+pub(super) mod rich;
+mod notes_text;
+mod notes_master;
+pub(super) mod names;
 pub(super) use stroke::draw_shapes::preview as preview_shape;
 mod extra;
 mod show_settings;
@@ -25,6 +29,8 @@ mod notes_page;
 pub(super) mod media_view;
 pub(super) mod media_file;
 mod media_insert;
+pub(super) mod placing;
+mod undo;
 pub(super) mod wrap;
 pub(crate) use media_insert::EXTENSIONS as MEDIA_EXTENSIONS;
 mod more;
@@ -231,7 +237,8 @@ pub(super) struct TextPos {
 pub struct SlidesView {
     read_cells: Vec<Arc<Page>>,
     hidden_items: Vec<bool>,
-    notes: Vec<String>,
+    notes: Vec<presentation::Notes>,
+    read_notes_page: presentation::NotesPage,
     read_comments: Vec<Arc<Vec<presentation::edit::Comment>>>,
     transitions: Vec<Transition>,
     pub(super) editor: Option<Editor>,
@@ -249,7 +256,7 @@ pub struct SlidesView {
     /// Notes being typed.
     pub(super) notes_field: Option<TextField>,
     /// Notes of the slide in view, already read.
-    shown_notes: Option<(usize, String)>,
+    shown_notes: Option<(usize, presentation::Notes)>,
     pub(super) position: TextPos,
     clip: Option<Clip>,
     pub(super) panel_focus: bool,
@@ -267,6 +274,7 @@ impl SlidesView {
             read_cells: p.pages.into_iter().map(Arc::new).collect(),
             hidden_items: p.hidden_items,
             notes: p.notes,
+            read_notes_page: p.notes_page,
             read_comments: p.comments,
             transitions: p.transitions,
             editor: None,
@@ -292,7 +300,7 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { pages: vec![], hidden_items: vec![], notes: vec![], comments: vec![], warnings: vec![], transitions: vec![] });
+        let mut v = Self::from_read(presentation::Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] });
         v.editor = Some(e);
         v
     }
@@ -328,35 +336,13 @@ impl SlidesView {
             None => self.transitions.get(i).copied().unwrap_or_default(),
         }
     }
-    /// Notes of a slide, including whatever is being typed.
-    pub fn notes_of(&mut self, i: usize) -> String {
-        if i == self.current {
-            if let Some(c) = &self.notes_field {
-                return c.text.clone();
-            }
-            if let Some((j, s)) = &self.shown_notes {
-                if *j == i {
-                    return s.clone();
-                }
-            }
-        }
-        let s = match &mut self.editor {
-            Some(e) => e.notes(i),
-            None => self.notes.get(i).cloned().unwrap_or_default(),
-        };
-        if i == self.current {
-            self.shown_notes = Some((i, s.clone()));
-        }
-        s
-    }
     /// Title of a slide, if it can be read.
     pub(super) fn title(&mut self, i: usize) -> String {
         self.editor.as_mut().map(|e| e.title(i)).unwrap_or_default()
     }
     /// Title and texts of each slide that is printed, to print the outline. Before editing, what
     /// is on the page.
-    pub(super) fn topics(&mut self, pages: &[Page]) -> Vec<imposition::Topic> {
-        let shown = self.shown();
+    pub(super) fn topics(&mut self, pages: &[Page], shown: &[usize]) -> Vec<imposition::Topic> {
         (0..pages.len())
             .map(|i| match &mut self.editor {
                 Some(e) => {
@@ -405,8 +391,12 @@ impl SlidesView {
     /// The pages for the PDF and for printing: those of the slides in `shown`. Those of a drawing
     /// carry the layers that are printed, not those that are seen.
     pub fn every(&mut self, f: &mut Fonts) -> Vec<Page> {
+        let shown = self.shown();
+        self.pages_of(&shown, f)
+    }
+    pub(super) fn pages_of(&mut self, slides: &[usize], f: &mut Fonts) -> Vec<Page> {
         let drawing = self.is_drawing();
-        self.shown().into_iter().filter_map(|i| self.editor.as_mut().filter(|_| drawing).and_then(|e| e.printed(i, f)).or_else(|| self.page(i, f).map(|p| (*p).clone()))).collect()
+        slides.iter().copied().filter_map(|i| self.editor.as_mut().filter(|_| drawing).and_then(|e| e.printed(i, f)).or_else(|| self.page(i, f).map(|p| (*p).clone()))).collect()
     }
     /// The slides that are printed: hidden ones are left out, as LibreOffice does, unless all
     /// of them are hidden.
@@ -465,7 +455,7 @@ impl SlidesView {
         }
         let n = o.len();
         p.commands.splice(a..b, o);
-        spelling::replace_texts(p, h.shapes[k].text.as_ref(), texts);
+        spelling::replace_texts(p, &h.shapes[k], texts);
         let d = n as isize - (b - a) as isize;
         fv.commands = (a, a + n);
         h.shapes[k] = fv;
@@ -487,21 +477,12 @@ impl SlidesView {
         }
     }
     pub fn is_modified(&self) -> bool {
-        self.editor.as_ref().is_some_and(|e| e.is_modified()) || self.notes_field.as_ref().is_some_and(|c| Some(&c.text) != self.shown_notes.as_ref().map(|n| &n.1))
+        self.editor.as_ref().is_some_and(|e| e.is_modified()) || self.notes_field.as_ref().is_some_and(|c| self.shown_notes.as_ref().is_none_or(|n| n.1.text != c.text))
     }
     pub fn mark_saved(&mut self) {
         if let Some(e) = &mut self.editor {
             e.mark_saved();
         }
-    }
-    /// Hands the notes being typed to the editor.
-    pub(super) fn leave_notes(&mut self) -> Result<(), String> {
-        let Some(c) = self.notes_field.take() else { return Ok(()) };
-        let i = self.current;
-        let e = self.editor.as_mut().ok_or("no se puede editar")?;
-        let r = e.set_notes(i, &c.text);
-        self.shown_notes = None;
-        r
     }
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
         self.leave_notes()?;
@@ -541,12 +522,19 @@ impl SlidesView {
     /// After any change in the editor.
     fn touched(&mut self) {
         self.shown_notes = None;
+        if self.notes_field.is_some() {
+            // The format bar says how they look.
+            self.rich_notes_of(self.current);
+        }
         self.clamp_scroll();
     }
     /// Format of the selection, for the bar.
     pub(super) fn appearance(&self) -> bar::Appearance {
         let mut a = bar::Appearance { font: "Calibri".into(), size: 18., ..Default::default() };
         a.can = self.editor.as_ref().map_or((false, false), |e| e.can());
+        if let Some(c) = &self.notes_field {
+            return self.notes_appearance(c, a);
+        }
         let ids: Vec<u32> = match &self.text {
             Some(t) => vec![t.shape],
             None => self.sel.clone(),
@@ -666,6 +654,7 @@ impl App {
                 }
                 v.editor = Some(e);
                 v.sheet = None;
+                names::tell(p);
                 Ok(())
             }
             Err(e) => {
@@ -1052,6 +1041,9 @@ impl App {
     pub(super) fn slides_cmd(&mut self, a: Action) -> Option<WindowCommand> {
         let notes = self.slides().is_some_and(|v| v.notes_field.is_some());
         if notes {
+            if self.format_notes(a) {
+                return None;
+            }
             let v = self.slides()?;
             let c = v.notes_field.as_mut()?;
             match a {
@@ -1072,16 +1064,7 @@ impl App {
         }
         match a {
             Action::Undo | Action::Redo => {
-                self.with_slides(|v, _| {
-                    v.leave_notes()?;
-                    v.leave_text();
-                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                    if !e.undo(a == Action::Redo) {
-                        return Err(if a == Action::Redo { "No hay nada que rehacer" } else { "No hay nada que deshacer" }.into());
-                    }
-                    v.clamp_scroll();
-                    Ok(())
-                });
+                self.undo_slides(a == Action::Redo);
             }
             Action::Copy | Action::Cut => return self.copy_slides(a == Action::Cut),
             Action::All => {
@@ -1108,12 +1091,9 @@ impl App {
                 return Some(WindowCommand::Image(self.tabs[self.current].id));
             }
             Action::Table(f, c) => {
-                self.with_slides(|v, _| {
-                    v.leave_text();
-                    let id = v.editor.as_mut().ok_or("no se puede editar")?.insert_table(v.current, f as usize, c as usize)?;
-                    v.sel = vec![id];
-                    Ok(())
-                });
+                if let Some(id) = self.with_slides(|v, l| v.insert_object(l, placing::Fit::Width(presentation::edit::ROW_HEIGHT * f as f32), |e, i, _| e.insert_table(i, f as usize, c as usize))) {
+                    self.type_in(id);
+                }
             }
             Action::Color(true, c) if self.fill_cells(c) => {}
             Action::Color(true, c) => {
@@ -1239,12 +1219,7 @@ impl App {
         }
         match super::pictures::plain_image(&path) {
             Ok((b, w, h, ext)) => {
-                self.with_slides(|v, _| {
-                    v.leave_text();
-                    let id = v.editor.as_mut().ok_or("no se puede editar")?.insert_image(v.current, b, ext, w, h)?;
-                    v.sel = vec![id];
-                    Ok(())
-                });
+                self.with_slides(|v, f| v.insert_object(f, placing::Fit::pixels(w, h), |e, i, _| e.insert_image(i, b, ext, w, h)));
             }
             Err(e) => self.notify(trf!("No se ha insertado: {}", e)),
         }
@@ -1330,11 +1305,11 @@ impl App {
         v.sel.clear();
         let i = v.current;
         let s = v.notes_of(i);
-        let k = paint::notes_byte_at(&s, v.position.notes, x, y, f);
+        let n = v.position.notes;
+        let k = paint::notes_byte_at(v, n, x, y, f);
         let mut c = TextField::new(&s);
         c.set(k, false);
         v.notes_field = Some(c);
-        v.shown_notes = Some((i, s));
     }
 }
 

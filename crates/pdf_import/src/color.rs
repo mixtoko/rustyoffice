@@ -22,7 +22,7 @@ pub enum Function {
     Sampled { samples: Vec<f64>, size: usize, outputs: usize, domain: [f64; 2], range: Vec<f64> },
 }
 
-fn nums(o: Option<&Obj>, f: &File) -> Vec<f64> {
+pub fn nums(o: Option<&Obj>, f: &File) -> Vec<f64> {
     o.map(|x| f.resolve(x)).and_then(|a| a.as_array().map(|a| a.iter().take(256).map(|x| f.resolve(x).as_f64().unwrap_or(0.)).collect())).unwrap_or_default()
 }
 
@@ -91,10 +91,12 @@ impl Function {
             Function::Sampled { samples, size, outputs, domain, range } => {
                 let x = x.max(domain[0]).min(domain[1]);
                 let t = if domain[1] > domain[0] { (x - domain[0]) / (domain[1] - domain[0]) } else { 0. };
-                let i = ((t * (*size - 1) as f64).round() as usize).min(size - 1);
+                let t = if t.is_finite() { t.clamp(0., 1.) * (*size - 1) as f64 } else { 0. };
+                let i = (t as usize).min(size - 1);
+                let (j, t) = ((i + 1).min(size - 1), t - i as f64);
                 (0..*outputs).map(|o| {
                     let (lo, hi) = (range[2 * o], range[2 * o + 1]);
-                    lo + samples[i * outputs + o] * (hi - lo)
+                    lo + (samples[i * outputs + o] * (1. - t) + samples[j * outputs + o] * t) * (hi - lo)
                 }).collect()
             }
         }

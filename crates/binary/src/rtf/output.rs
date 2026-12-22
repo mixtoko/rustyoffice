@@ -5,7 +5,7 @@ use crate::write::{xml_escape, Zip};
 use std::fmt::Write as _;
 
 const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-pub const NS: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture""#;
+pub const NS: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office""#;
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
 /// Most distinct cell edges in one table: beyond, the table goes on as another one.
 const MAX_EDGES: usize = 256;
@@ -23,7 +23,7 @@ fn fill(o: &mut String, colors: &[Option<u32>], i: u16) {
     color(o, colors, i);
     o.push_str("\"/>");
 }
-fn border(o: &mut String, colors: &[Option<u32>], tag: &str, b: &Border) {
+pub(super) fn border(o: &mut String, colors: &[Option<u32>], tag: &str, b: &Border) {
     if b.kind == "nil" {
         let _ = write!(o, "<w:{tag} w:val=\"nil\"/>");
         return;
@@ -36,14 +36,16 @@ fn border(o: &mut String, colors: &[Option<u32>], tag: &str, b: &Border) {
 fn flag(o: &mut String, tag: &str, v: bool) {
     let _ = write!(o, "<w:{tag}{}/>", if v { "" } else { " w:val=\"0\"" });
 }
-fn fonts(o: &mut String, name: &str) {
-    for (k, a) in ["<w:rFonts w:ascii=\"", "\" w:hAnsi=\"", "\" w:cs=\""].iter().enumerate() {
-        o.push_str(a);
-        xml_escape(o, name);
-        if k == 2 {
-            o.push_str("\"/>");
+fn fonts(o: &mut String, name: &str, complex: Option<&str>, asia: Option<&str>) {
+    o.push_str("<w:rFonts");
+    for (a, n) in [("ascii", Some(name)), ("hAnsi", Some(name)), ("eastAsia", asia), ("cs", Some(complex.unwrap_or(name)))] {
+        if let Some(n) = n {
+            let _ = write!(o, " w:{a}=\"");
+            xml_escape(o, n);
+            o.push('"');
         }
     }
+    o.push_str("/>");
 }
 
 const UNDERLINES: [&str; 18] = ["none", "single", "words", "double", "dotted", "thick", "dash", "dotDash", "dotDotDash", "wave", "dottedHeavy", "dashedHeavy", "dashDotHeavy", "dashDotDotHeavy", "wavyHeavy", "dashLong", "wavyDouble", "dashLongHeavy"];
@@ -52,12 +54,13 @@ impl Reader<'_> {
     /// Character properties that differ from `base`.
     pub(super) fn rpr(&self, c: &Chars, base: &Chars, always_font: bool) -> String {
         let mut o = String::new();
-        if c.font != base.font || always_font {
-            if let Some(f) = self.fonts.get(c.font as usize).filter(|f| !f.name.is_empty()) {
-                fonts(&mut o, &f.name);
+        let name = |i: u16| self.fonts.get(i as usize).map(|f| f.name.as_str()).filter(|n| !n.is_empty());
+        if (c.font, c.font_complex, c.font_asia) != (base.font, base.font_complex, base.font_asia) || always_font {
+            if let Some(f) = name(c.font) {
+                fonts(&mut o, f, name(c.font_complex).filter(|_| c.font_complex != 0), name(c.font_asia).filter(|_| c.font_asia != 0));
             }
         }
-        for (k, tag) in [(BOLD, "b"), (ITALIC, "i"), (CAPS, "caps"), (SMALL_CAPS, "smallCaps"), (STRIKE, "strike"), (DOUBLE_STRIKE, "dstrike"), (HIDDEN, "vanish")] {
+        for (k, tag) in [(BOLD, "b"), (ITALIC, "i"), (CAPS, "caps"), (SMALL_CAPS, "smallCaps"), (STRIKE, "strike"), (DOUBLE_STRIKE, "dstrike"), (HIDDEN, "vanish"), (OUTLINE, "outline"), (SHADOW, "shadow"), (NO_PROOF, "noProof"), (BOLD_COMPLEX, "bCs"), (ITALIC_COMPLEX, "iCs")] {
             if (c.flags ^ base.flags) & k != 0 {
                 flag(&mut o, tag, c.flags & k != 0);
             }
@@ -76,11 +79,20 @@ impl Reader<'_> {
         if c.raised != base.raised {
             let _ = write!(o, "<w:position w:val=\"{}\"/>", c.raised);
         }
-        if c.size != base.size {
-            let _ = write!(o, "<w:sz w:val=\"{0}\"/><w:szCs w:val=\"{0}\"/>", c.size);
+        if c.scale != base.scale {
+            let _ = write!(o, "<w:w w:val=\"{}\"/>", if c.scale == 0 { 100 } else { c.scale });
         }
-        if c.underline != base.underline {
-            let _ = write!(o, "<w:u w:val=\"{}\"/>", UNDERLINES[c.underline as usize % UNDERLINES.len()]);
+        if (c.size, c.size_complex) != (base.size, base.size_complex) {
+            let _ = write!(o, "<w:sz w:val=\"{}\"/><w:szCs w:val=\"{}\"/>", c.size, if c.size_complex == 0 { c.size } else { c.size_complex });
+        }
+        if (c.underline, c.under_color) != (base.underline, base.under_color) {
+            let _ = write!(o, "<w:u w:val=\"{}\"", UNDERLINES[c.underline as usize % UNDERLINES.len()]);
+            if c.under_color != 0 {
+                o.push_str(" w:color=\"");
+                color(&mut o, &self.colors, c.under_color);
+                o.push('"');
+            }
+            o.push_str("/>");
         }
         if c.background != base.background {
             fill(&mut o, &self.colors, c.background);
@@ -88,17 +100,25 @@ impl Reader<'_> {
         if c.vertical != base.vertical {
             let _ = write!(o, "<w:vertAlign w:val=\"{}\"/>", ["baseline", "superscript", "subscript"][c.vertical as usize % 3]);
         }
-        if c.lang != base.lang && c.lang != 0 {
-            if let Some(l) = language(c.lang) {
-                let _ = write!(o, "<w:lang w:val=\"{l}\"/>");
+        let said = |v: u16, b: u16| language(v).filter(|_| v != b);
+        if let (l, b @ Some(_)) | (l @ Some(_), b) = (said(c.lang, base.lang), said(c.lang_complex, base.lang_complex)) {
+            o.push_str("<w:lang");
+            for (k, v) in [("val", l), ("bidi", b)] {
+                if let Some(v) = v {
+                    let _ = write!(o, " w:{k}=\"{v}\"");
+                }
             }
+            o.push_str("/>");
         }
         o
     }
 
     /// Paragraph properties that differ from `base` (without its style name).
     pub(super) fn ppr(&self, o: &mut String, p: &Para, base: &Para) {
-        for (k, tag) in [(KEEP_NEXT, "keepNext"), (KEEP_LINES, "keepLines"), (PAGE_BREAK, "pageBreakBefore"), (WIDOWS, "widowControl")] {
+        if p.drop.0 > 0 && p.drop.1 > 0 {
+            let _ = write!(o, "<w:framePr w:dropCap=\"{}\" w:lines=\"{}\" w:hSpace=\"{}\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"{}\"/>", if p.drop.1 == 1 { "drop" } else { "margin" }, p.drop.0, p.drop.2, if p.drop.1 == 1 { "text" } else { "page" });
+        }
+        for (k, tag) in [(KEEP_NEXT, "keepNext"), (KEEP_LINES, "keepLines"), (PAGE_BREAK, "pageBreakBefore"), (WIDOWS, "widowControl"), (NO_LINES, "suppressLineNumbers"), (NO_HYPHENS, "suppressAutoHyphens"), (RTL, "bidi")] {
             if (p.flags ^ base.flags) & k != 0 {
                 flag(o, tag, p.flags & k != 0);
             }
@@ -151,8 +171,14 @@ impl Reader<'_> {
         if (p.flags ^ base.flags) & CONTEXTUAL != 0 {
             flag(o, "contextualSpacing", p.flags & CONTEXTUAL != 0);
         }
-        if p.align != base.align {
-            let _ = write!(o, "<w:jc w:val=\"{}\"/>", p.align);
+        // The sides of RTF are those of the page, and in Word, of the paragraph.
+        let align = |p: &Para| match (p.align, p.flags & RTL != 0) {
+            ("left", true) => "right",
+            ("right", true) => "left",
+            (a, _) => a,
+        };
+        if align(p) != align(base) {
+            let _ = write!(o, "<w:jc w:val=\"{}\"/>", align(p));
         }
         if p.outline != base.outline && p.outline != NOT_SAID {
             let _ = write!(o, "<w:outlineLvl w:val=\"{}\"/>", p.outline.min(9));
@@ -195,6 +221,9 @@ impl Reader<'_> {
         let Some(first) = rows.first() else { return };
         let gap = first.def.gap.clamp(0, 2000);
         o.push_str("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/>");
+        if first.def.rtl {
+            o.push_str("<w:bidiVisual/>");
+        }
         if first.def.align != "left" {
             let _ = write!(o, "<w:jc w:val=\"{}\"/>", first.def.align);
         }
@@ -209,7 +238,7 @@ impl Reader<'_> {
             }
             o.push_str("</w:tblBorders>");
         }
-        let _ = write!(o, "<w:tblLayout w:type=\"fixed\"/><w:tblCellMar><w:left w:w=\"{gap}\" w:type=\"dxa\"/><w:right w:w=\"{gap}\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid>");
+        let _ = write!(o, "<w:tblLayout w:type=\"fixed\"/><w:tblCellMar><w:left w:w=\"{gap}\" w:type=\"dxa\"/><w:right w:w=\"{}\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid>", first.def.right.unwrap_or(gap));
         for w in grid.windows(2) {
             let _ = write!(o, "<w:gridCol w:w=\"{}\"/>", w[1] - w[0]);
         }
@@ -311,14 +340,12 @@ impl Reader<'_> {
             "<w:pgMar w:top=\"{}\" w:right=\"{}\" w:bottom=\"{}\" w:left=\"{}\" w:header=\"{}\" w:footer=\"{}\" w:gutter=\"0\"/>",
             margin(s.margins[0]), margin(s.margins[1]), margin(s.margins[2]), margin(s.margins[3]), margin(s.header), margin(s.footer)
         );
-        if let Some(n) = s.first_page {
-            let _ = write!(o, "<w:pgNumType w:start=\"{n}\"/>");
-        }
-        if s.columns > 1 {
-            let _ = write!(o, "<w:cols w:num=\"{}\" w:space=\"{}\"{}/>", s.columns.min(45), s.gap.clamp(0, 31_680), if s.line { " w:sep=\"1\"" } else { "" });
-        }
+        self.section_more(&mut o, s);
         if s.title {
             o.push_str("<w:titlePg/>");
+        }
+        if s.rtl {
+            o.push_str("<w:bidi/>");
         }
         o.push_str("</w:sectPr>");
         o
@@ -343,10 +370,14 @@ impl Reader<'_> {
                 let _ = write!(o, "<w:basedOn w:val=\"S{b}\"/>");
             }
             let mut p = String::new();
+            if let Some(l) = self.ls.get(&s.para.ls) {
+                let _ = write!(p, "<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"{l}\"/></w:numPr>", s.para.level.min(8));
+            }
             self.ppr(&mut p, &s.para, base.map_or(&self.default_para, |b| &b.1.para));
             let r = self.rpr(&s.chars, base.map_or(&self.plain, |b| &b.1.chars), false);
             let _ = write!(o, "<w:qFormat/><w:pPr>{p}</w:pPr><w:rPr>{r}</w:rPr></w:style>");
         }
+        self.character_styles(&mut o);
         o.push_str("</w:styles>");
         o
     }
@@ -377,12 +408,18 @@ impl Reader<'_> {
                 }
                 o.push_str("<w:lvlText w:val=\"");
                 xml_escape(&mut o, &n.text);
-                let _ = write!(o, "\"/><w:lvlJc w:val=\"{}\"/><w:pPr><w:ind w:left=\"{}\"", ["left", "center", "right"][n.align as usize % 3], n.left);
+                let _ = write!(o, "\"/><w:lvlJc w:val=\"{}\"/><w:pPr>{}<w:ind w:left=\"{}\"", ["left", "center", "right"][n.align as usize % 3], n.tab.map(|t| format!("<w:tabs><w:tab w:val=\"num\" w:pos=\"{t}\"/></w:tabs>")).unwrap_or_default(), n.left);
                 let _ = if n.first < 0 { write!(o, " w:hanging=\"{}\"/>", n.first.unsigned_abs()) } else { write!(o, " w:firstLine=\"{}\"/>", n.first) };
                 o.push_str("</w:pPr>");
-                if let Some(f) = n.font.and_then(|f| self.fonts.get(f as usize)).filter(|f| !f.name.is_empty()) {
+                let font = n.font.and_then(|f| self.fonts.get(f as usize)).filter(|f| !f.name.is_empty());
+                if font.is_some() || n.chars.is_some() {
                     o.push_str("<w:rPr>");
-                    fonts(&mut o, &f.name);
+                    if let Some(f) = font {
+                        fonts(&mut o, &f.name, None, None);
+                    }
+                    if let Some(c) = &n.chars {
+                        o.push_str(&self.rpr(c, &Chars { font: 0, ..self.plain }, false));
+                    }
                     o.push_str("</w:rPr>");
                 }
                 o.push_str("</w:lvl>");
@@ -415,7 +452,8 @@ impl Reader<'_> {
         part(&mut z, "styles.xml", "styles", &self.styles(), Some("styles"))?;
         // LibreOffice puts the endnotes of an RTF on a page of their own.
         let apart = "<w:compatSetting w:name=\"endnotesApart\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>";
-        let settings = format!("{HEADER}<w:settings {NS}><w:defaultTabStop w:val=\"{}\"/>{}<w:compat>{}{apart}</w:compat></w:settings>", self.tab.clamp(1, 31_680), if self.facing { "<w:evenAndOddHeaders/>" } else { "" }, if self.html_spacing { "" } else { "<w:doNotUseHTMLParagraphAutoSpacing/>" });
+        let [first, tabs, notes] = self.settings();
+        let settings = format!("{HEADER}<w:settings {NS}>{first}<w:defaultTabStop w:val=\"{}\"/>{tabs}{}{notes}<w:compat>{}{apart}</w:compat></w:settings>", self.tab.clamp(1, 31_680), if self.facing { "<w:evenAndOddHeaders/>" } else { "" }, if self.html_spacing { "" } else { "<w:doNotUseHTMLParagraphAutoSpacing/>" });
         part(&mut z, "settings.xml", "settings", &settings, Some("settings"))?;
         if !self.lists.is_empty() {
             part(&mut z, "numbering.xml", "numbering", &self.numbering(), Some("numbering"))?;
@@ -429,6 +467,11 @@ impl Reader<'_> {
             part(&mut z, &format!("{name}.xml"), name, &x, Some(name))?;
             put_rels(&mut z, &format!("word/_rels/{name}.xml.rels"), r)?;
         }
+        if !self.extra_data.comments.is_empty() {
+            let x = format!("{HEADER}<w:comments {NS}>{}</w:comments>", self.extra_data.comments);
+            part(&mut z, "comments.xml", "comments", &x, Some("comments"))?;
+            put_rels(&mut z, "word/_rels/comments.xml.rels", &self.extra_data.comment_rels)?;
+        }
         for (name, xml, r) in &self.areas {
             let tag = if name.starts_with('h') { "hdr" } else { "ftr" };
             // Their relationship is made when they are read, as the section names it.
@@ -436,15 +479,28 @@ impl Reader<'_> {
             put_rels(&mut z, &format!("word/_rels/{name}.rels"), r)?;
         }
         let end = self.sect_pr(&self.section);
-        let body = format!("{HEADER}<w:document {NS}><w:body>{}{end}</w:body></w:document>", self.stories[0].out);
+        let background = self.extra_data.background.map(|c| format!("<w:background w:color=\"{c:06X}\"/>")).unwrap_or_default();
+        let body = format!("{HEADER}<w:document {NS}>{background}<w:body>{}{end}</w:body></w:document>", self.stories[0].out);
         part(&mut z, "document.xml", "document.main", &body, None)?;
         put_rels(&mut z, "word/_rels/document.xml.rels", &rels)?;
         for (n, b) in &self.media {
             z.set(&format!("word/media/{n}"), b)?;
         }
+        let (title, author) = (&self.extra_data.title, &self.extra_data.author);
+        let mut core = String::new();
+        if !title.is_empty() || !author.is_empty() {
+            let mut x = format!("{HEADER}<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>");
+            xml_escape(&mut x, title);
+            x.push_str("</dc:title><dc:creator>");
+            xml_escape(&mut x, author);
+            x.push_str("</dc:creator></cp:coreProperties>");
+            z.set("docProps/core.xml", x.as_bytes())?;
+            kinds.push_str("<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>");
+            core.push_str("<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/>");
+        }
         kinds.push_str("</Types>");
         z.set("[Content_Types].xml", kinds.as_bytes())?;
-        z.set("_rels/.rels", format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}officeDocument\" Target=\"word/document.xml\"/></Relationships>").as_bytes())?;
+        z.set("_rels/.rels", format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}officeDocument\" Target=\"word/document.xml\"/>{core}</Relationships>").as_bytes())?;
         z.end()
     }
 }
@@ -461,30 +517,12 @@ fn put_rels(z: &mut Zip, name: &str, r: &Rels) -> Result<(), String> {
     z.set(name, o.as_bytes())
 }
 
-/// A picture in the line, sized in EMU.
-pub(super) fn drawing(n: usize, id: &str, w: i64, h: i64) -> String {
-    format!("<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{w}\" cy=\"{h}\"/><wp:docPr id=\"{n}\" name=\"Picture {n}\"/><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"Picture {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{id}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>")
+/// A picture in the line, sized in EMU. `light` and `cut`: what goes in `a:blip` and after it.
+pub(super) fn drawing(n: usize, id: &str, w: i64, h: i64, alt: &str, light: &str, cut: &str) -> String {
+    format!("<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{w}\" cy=\"{h}\"/><wp:docPr id=\"{n}\" name=\"Picture {n}\" descr=\"{alt}\"/><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"Picture {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{id}\">{light}</a:blip>{cut}<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>")
 }
 
-/// The languages the spell checker knows, by their Windows number.
+/// The languages, by their Windows number.
 fn language(n: u16) -> Option<&'static str> {
-    Some(match n {
-        1027 => "ca-ES",
-        1031 => "de-DE",
-        1033 => "en-US",
-        1034 | 3082 => "es-ES",
-        2058 => "es-MX",
-        11274 => "es-AR",
-        1036 => "fr-FR",
-        1040 => "it-IT",
-        1043 => "nl-NL",
-        1045 => "pl-PL",
-        1046 => "pt-BR",
-        1049 => "ru-RU",
-        1069 => "eu-ES",
-        1110 => "gl-ES",
-        2057 => "en-GB",
-        2070 => "pt-PT",
-        _ => return None,
-    })
+    odf::text::language_of(n)
 }

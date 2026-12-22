@@ -116,6 +116,7 @@ El archivo ya no está en su sitio	Il file non è più al suo posto
 Espera a que termine de leerse para editar	Attendi la fine del caricamento per modificare
 Guardado	Salvato
 Guardado, aunque puede faltar algo: {}	Salvato, anche se potrebbe mancare qualcosa: {}
+Puede faltar algo: {}	Potrebbe mancare qualcosa: {}
 Libro {}	Foglio elettronico {}
 No guardar	Non salvare
 No hay cambios que guardar	Non ci sono modifiche da salvare
@@ -1510,6 +1511,7 @@ Patrón: {}	Schema: {}
 Diseño: {}	Layout: {}
 Patrón	Schema
 Este fondo en todas las diapositivas	Questo sfondo su tutte le diapositive
+Este fondo en todas las páginas	Questo sfondo su tutte le pagine
 Sin fondo propio	Nessuno sfondo proprio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Questo si fa nelle diapositive: chiudi prima la vista schema
 No se ha puesto el fondo: {}	Lo sfondo non è stato impostato: {}
@@ -2818,6 +2820,15 @@ Cambiar el nombre	Rinomina
 Cambiar el nombre…	Rinomina…
 Conservar su diseño	Mantieni il loro design
 Diapositiva resumen	Diapositiva di riepilogo
+Expandir la diapositiva	Espandi diapositiva
+Patrón de notas…	Schema note…
+Patrón de notas	Schema note
+Como está	Così com’è
+Pequeña	Piccola
+Mediana	Media
+Grande	Grande
+A todo el ancho	A tutta larghezza
+escribe un tamaño entre 4 y 96	scrivi una dimensione tra 4 e 96
 Duplicar este diseño	Duplica questo layout
 Duplicar este patrón	Duplica questo schema
 Elige alguna diapositiva	Scegli almeno una diapositiva
@@ -3001,6 +3012,7 @@ la contraseña es demasiado larga o tiene caracteres que no valen	la password è
 las contraseñas no coinciden	le password non coincidono
 no hay páginas impares entre las elegidas	non ci sono pagine dispari tra quelle scelte
 no hay páginas pares entre las elegidas	non ci sono pagine pari tra quelle scelte
+las diapositivas elegidas están ocultas	le diapositive scelte sono nascoste
 un archivo PDF/A no puede llevar contraseña	un file PDF/A non può avere una password
 {} ppp	{} DPI
 Abrir reciente	Apri recenti
@@ -3629,6 +3641,11 @@ De derecha a izquierda	Da destra a sinistra
 Hoja de derecha a izquierda	Foglio da destra a sinistra
 Hoja de izquierda a derecha	Foglio da sinistra a destra
 Dirección del texto	Direzione del testo
+Diapositivas ocultas	Diapositive nascoste
+Título de la diapositiva	Titolo della diapositiva
+Pausa: la presentación vuelve a empezar enseguida	Pausa: la presentazione ricomincia tra poco
+Pausa entre repeticiones (s)	Pausa tra le ripetizioni (s)
+escribe una pausa entre 0 y {} segundos	scrivi una pausa tra 0 e {} secondi
 Entrar en el grupo	Entra nel gruppo
 Salir del grupo	Esci dal gruppo
 Delante de un objeto…	Davanti a un oggetto…

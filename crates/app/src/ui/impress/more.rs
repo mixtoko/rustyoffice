@@ -60,7 +60,7 @@ pub(in crate::ui) struct Extra {
     /// A plain click on one of several picked slides: if it is not dragged, only it stays.
     pub pick_one: bool,
     /// The speaker notes in view, wrapped.
-    pub notes_rows: super::wrap::Rows,
+    pub notes_rows: super::rich::Cache,
     /// The picture being cropped with the mouse.
     pub crop: Option<u32>,
     /// Shift, Alt and Ctrl during a drag.
@@ -303,6 +303,7 @@ impl App {
                     op(mark(Mode::Master, "Patrón de diapositivas"), "", Action::Impress(Op::Mode(2))),
                     op(mark(Mode::Outline, "Esquema"), "", Action::Impress(Op::Mode(3))),
                     op(mark(Mode::NotesPage, "Página de notas"), "", Action::Impress(Op::Mode(4))),
+                    op("Patrón de notas…", "", super::deck::deck(super::deck::DeckCmd::NotesMaster)),
                     rule(),
                     op("Rejilla y guías…", "", super::objects::obj(super::objects::OpO::Snap(super::stroke::draw_snap::SnapCmd::Menu))),
                     op("Acercar", "Ctrl++", Action::Zoom(1)),
@@ -500,7 +501,7 @@ impl App {
             t.anchor = h.from;
         }
     }
-    pub(in crate::ui) fn slides_replace(&mut self, by: &str, all: bool) {
+    pub(in crate::ui) fn slides_replace(&mut self, by: &str, look: &search::Format, all: bool) {
         let s = self.query.as_ref().map(|b| b.text.clone()).unwrap_or_default();
         self.find_again_slides(&s);
         let Some(v) = self.slides() else { return };
@@ -511,15 +512,19 @@ impl App {
         let Some(master) = self.master_of(&s) else { return };
         let Some(n) = self.with_slides(|v, _| {
             v.leave_text();
-            v.editor.as_mut().ok_or("no se puede editar")?.replace_pattern(&h, &master, by)
+            v.editor.as_mut().ok_or("no se puede editar")?.replace_look(&h, &master, by, look)
         }) else {
             return;
         };
         let s = self.query.as_ref().map(|b| b.text.clone()).unwrap_or_default();
         self.find_again_slides(&s);
         if all {
-            self.notify(if n == 1 { "1 cambio".into() } else { format!("{n} cambios") });
+            self.notify(if n == 1 { "1 cambio".into() } else { trf!("{} cambios", n) });
         } else {
+            // One that only took a look is still a result: on to the next.
+            if let Some(x) = self.slides().map(|v| &mut v.extra).filter(|x| x.matches.get(x.which) == h.first()) {
+                x.which = (x.which + 1) % x.matches.len();
+            }
             self.show_match();
         }
     }

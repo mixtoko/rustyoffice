@@ -65,6 +65,8 @@ struct Paragraph {
     pieces: Vec<Piece>,
     lines: Vec<Line>,
     bullet: Option<(Char, Arc<Shape>)>,
+    /// The picture that takes the place of the bullet, with its width and height.
+    picture: Option<(Arc<Vec<u8>>, f32, f32)>,
     left: f32,
     indent: f32,
     before: f32,
@@ -111,7 +113,7 @@ fn percent(s: &str) -> Option<f32> {
     };
     v.is_finite().then(|| v.clamp(0., 20.))
 }
-fn numeral(n: i64, kind: &str) -> String {
+pub(crate) fn numeral(n: i64, kind: &str) -> String {
     let f = if kind.starts_with("alphaLc") {
         "lowerLetter"
     } else if kind.starts_with("alphaUc") {
@@ -205,7 +207,7 @@ impl Slide<'_, '_> {
             bold,
             italic,
             scale,
-            face: self.m.fonts.find(&family, bold, italic),
+            face: self.m.face(&family, bold, italic),
             color: color.unwrap_or_else(|| self.theme.colors[0]),
             rise: rise * size,
             base: rise,
@@ -260,6 +262,10 @@ impl Slide<'_, '_> {
                 "fld" if r.attr("type") == Some("slidecount") => {
                     self.m.counted = true;
                     self.m.total.to_string()
+                }
+                "fld" if r.attr("type").is_some_and(crate::names::is_name) => {
+                    let shown = self.m.name_field(r.attr("type").unwrap_or_default(), self.number);
+                    shown.unwrap_or_else(|| original.to_string())
                 }
                 // Automatic dates show today's, as when the presentation is shown.
                 "fld" if r.attr("type").is_some_and(|t| t.starts_with("datetime")) => r.attr("type").and_then(crate::edit::date_field).unwrap_or_default(),
@@ -388,10 +394,17 @@ impl Slide<'_, '_> {
             }
             // The bullet of an ordinary font is drawn with it: Carlito's is huge.
             if let Some(n) = child("buFont").and_then(|f| f.attr("typeface")).filter(|n| !n.starts_with('+') && !n.contains("dings") && *n != "Symbol") {
-                l.face = self.m.fonts.find(n, false, false);
+                l.face = self.m.face(n, false, false);
             }
             let f = self.m.fonts.shape_text(&l.face, &t);
             (l, f)
+        });
+        let picture = bullet.as_ref().zip(bullet_node.filter(|b| b.is("buBlip"))).and_then(|((l, _), b)| {
+            // Inherited, the part of its picture; its own, the relationship of this slide.
+            let data = if b.text.is_empty() { self.m.image(&self.rels.clone(), b.child("blip")?.rel("embed")?) } else { self.m.image_part(&b.text) }?;
+            let (w, h, _) = render::canvas::image_size(&data)?;
+            let high = l.size * 0.7;
+            Some((data, high * (w as f32 / h.max(1) as f32).clamp(0.05, 20.), high))
         });
         let spacing = |k: &str, m: &Self| {
             let _ = m;
@@ -426,7 +439,7 @@ impl Slide<'_, '_> {
             ParaInfo { align, rtl, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start }
         });
         let bidi = rtl || pieces.iter().any(|p| matches!(p, Piece::Word { text, .. } if render::bidi::has_rtl(text)));
-        let mut q = Paragraph { letters, pieces, lines: vec![], bullet, left, indent, before, after, align, inter, para: 0, logical, info, is_blank: None, rtl, bidi };
+        let mut q = Paragraph { letters, pieces, lines: vec![], bullet, picture, left, indent, before, after, align, inter, para: 0, logical, info, is_blank: None, rtl, bidi };
         q.distribute(width, &tabs, tab);
         for l in &mut q.lines {
             let mut measure = |x: &Char| {
@@ -640,7 +653,7 @@ fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piec
 
 impl Paragraph {
     fn distribute(&mut self, width: f32, tabs: &[f32], tab: f32) {
-        let v = self.bullet.as_ref().map_or(0., |(l, f)| f.width * l.size + l.size * 0.25);
+        let v = self.bullet.as_ref().map_or(0., |(l, f)| self.picture.as_ref().map_or(f.width * l.size + l.size * 0.25, |p| p.1));
         // With a bullet the text starts at the margin; if it does not fit, after the bullet.
         let first_line = if self.bullet.is_some() { (self.left + self.indent + v).max(if self.indent < 0. { self.left } else { 0. }) } else { self.left + self.indent };
         let mut l = Line::default();
@@ -698,7 +711,11 @@ impl Paragraph {
         } * if self.rtl { -1. } else { 1. };
         let visual = self.bidi.then(|| self.visual(l, w, f)).unwrap_or_default();
         let count = if self.bidi { visual.len() } else { l.pieces.len() };
-        if let (true, Some((b, shape))) = (first_line, &self.bullet) {
+        if let (true, Some((data, wide, high))) = (first_line, &self.picture) {
+            let at = (self.left + self.indent).max(0.).min(begin);
+            let middle = base - (l.asc - l.desc) / 2.;
+            o.cmds.push(Command::Image { x: dx + if self.rtl { w - at - wide } else { at }, y: middle - high / 2., w: *wide, h: *high, data: data.clone(), clip: [0.; 4] });
+        } else if let (true, Some((b, shape))) = (first_line, &self.bullet) {
             let at = (self.left + self.indent).max(0.).min(begin);
             let bx = dx + if self.rtl { w - at - shape.width * b.size } else { at };
             o.cmds.push(Command::Text { x: bx, y: base, size: b.size, color: b.color, shape: shape.clone(), rotation: 0. });

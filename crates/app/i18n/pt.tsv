@@ -116,6 +116,7 @@ El archivo ya no está en su sitio	O ficheiro já não está no mesmo sítio
 Espera a que termine de leerse para editar	Aguarde até terminar o carregamento para editar
 Guardado	Guardado
 Guardado, aunque puede faltar algo: {}	Guardado, embora possa faltar algo: {}
+Puede faltar algo: {}	Pode faltar algo: {}
 Libro {}	Folha de cálculo {}
 No guardar	Não guardar
 No hay cambios que guardar	Não há alterações para guardar
@@ -1510,6 +1511,7 @@ Patrón: {}	Modelo global: {}
 Diseño: {}	Esquema: {}
 Patrón	Modelo global
 Este fondo en todas las diapositivas	Este fundo em todos os diapositivos
+Este fondo en todas las páginas	Este fundo em todas as páginas
 Sin fondo propio	Sem fundo próprio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto faz-se nos diapositivos: feche primeiro a vista de modelo global
 No se ha puesto el fondo: {}	O fundo não foi definido: {}
@@ -2818,6 +2820,15 @@ Cambiar el nombre	Mudar o nome
 Cambiar el nombre…	Mudar o nome…
 Conservar su diseño	Manter o seu design
 Diapositiva resumen	Diapositivo de resumo
+Expandir la diapositiva	Expandir diapositivo
+Patrón de notas…	Modelo de notas…
+Patrón de notas	Modelo de notas
+Como está	Como está
+Pequeña	Pequeno
+Mediana	Médio
+Grande	Grande
+A todo el ancho	A toda a largura
+escribe un tamaño entre 4 y 96	escreva um tamanho entre 4 e 96
 Duplicar este diseño	Duplicar este esquema
 Duplicar este patrón	Duplicar este modelo global
 Elige alguna diapositiva	Escolha algum diapositivo
@@ -3001,6 +3012,7 @@ la contraseña es demasiado larga o tiene caracteres que no valen	a palavra-pass
 las contraseñas no coinciden	as palavras-passe não coincidem
 no hay páginas impares entre las elegidas	não há páginas ímpares entre as escolhidas
 no hay páginas pares entre las elegidas	não há páginas pares entre as escolhidas
+las diapositivas elegidas están ocultas	os diapositivos escolhidos estão ocultos
 un archivo PDF/A no puede llevar contraseña	um ficheiro PDF/A não pode ter palavra-passe
 {} ppp	{} PPP
 Abrir reciente	Abrir recentes
@@ -3629,6 +3641,11 @@ De derecha a izquierda	Da direita para a esquerda
 Hoja de derecha a izquierda	Folha da direita para a esquerda
 Hoja de izquierda a derecha	Folha da esquerda para a direita
 Dirección del texto	Direção do texto
+Diapositivas ocultas	Diapositivos ocultos
+Título de la diapositiva	Título do diapositivo
+Pausa: la presentación vuelve a empezar enseguida	Pausa: a apresentação recomeça dentro de momentos
+Pausa entre repeticiones (s)	Pausa entre repetições (s)
+escribe una pausa entre 0 y {} segundos	escreva uma pausa entre 0 e {} segundos
 Entrar en el grupo	Entrar no grupo
 Salir del grupo	Sair do grupo
 Delante de un objeto…	À frente de um objeto…

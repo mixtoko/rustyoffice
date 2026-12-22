@@ -116,6 +116,7 @@ El archivo ya no está en su sitio	El fitxer ja no és al seu lloc
 Espera a que termine de leerse para editar	Espereu que acabi de carregar-se per a editar-lo
 Guardado	Desat
 Guardado, aunque puede faltar algo: {}	S'ha desat, tot i que pot faltar alguna cosa: {}
+Puede faltar algo: {}	Pot faltar alguna cosa: {}
 Libro {}	Full de càlcul {}
 No guardar	No desis
 No hay cambios que guardar	No hi ha canvis per desar
@@ -1510,6 +1511,7 @@ Patrón: {}	Mestre: {}
 Diseño: {}	Disposició: {}
 Patrón	Mestre
 Este fondo en todas las diapositivas	Aquest fons a totes les diapositives
+Este fondo en todas las páginas	Aquest fons a totes les pàgines
 Sin fondo propio	Sense fons propi
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Això es fa a les diapositives: primer tanqueu la visualització mestra
 No se ha puesto el fondo: {}	No s'ha posat el fons: {}
@@ -2818,6 +2820,15 @@ Cambiar el nombre	Canvia el nom
 Cambiar el nombre…	Canvia el nom…
 Conservar su diseño	Conserva’n el disseny
 Diapositiva resumen	Diapositiva de resum
+Expandir la diapositiva	Expandeix la diapositiva
+Patrón de notas…	Patró de notes…
+Patrón de notas	Patró de notes
+Como está	Com està
+Pequeña	Petita
+Mediana	Mitjana
+Grande	Gran
+A todo el ancho	A tota l’amplada
+escribe un tamaño entre 4 y 96	escriviu una mida entre 4 i 96
 Duplicar este diseño	Duplica aquest disseny
 Duplicar este patrón	Duplica aquest patró
 Elige alguna diapositiva	Tria alguna diapositiva
@@ -3001,6 +3012,7 @@ la contraseña es demasiado larga o tiene caracteres que no valen	la contrasenya
 las contraseñas no coinciden	les contrasenyes no coincideixen
 no hay páginas impares entre las elegidas	no hi ha pàgines senars entre les triades
 no hay páginas pares entre las elegidas	no hi ha pàgines parells entre les triades
+las diapositivas elegidas están ocultas	les diapositives triades estan amagades
 un archivo PDF/A no puede llevar contraseña	un fitxer PDF/A no pot dur contrasenya
 {} ppp	{} ppp
 Abrir reciente	Obre recent
@@ -3629,6 +3641,11 @@ De derecha a izquierda	De dreta a esquerra
 Hoja de derecha a izquierda	Full de dreta a esquerra
 Hoja de izquierda a derecha	Full d'esquerra a dreta
 Dirección del texto	Direcció del text
+Diapositivas ocultas	Diapositives ocultes
+Título de la diapositiva	Títol de la diapositiva
+Pausa: la presentación vuelve a empezar enseguida	Pausa: la presentació torna a començar de seguida
+Pausa entre repeticiones (s)	Pausa entre repeticions (s)
+escribe una pausa entre 0 y {} segundos	escriu una pausa entre 0 i {} segons
 Entrar en el grupo	Entra al grup
 Salir del grupo	Surt del grup
 Delante de un objeto…	Davant d'un objecte…

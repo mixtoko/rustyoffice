@@ -98,7 +98,7 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<&'e E>, n: &mut u32, lost: &mut bool, dep
     }
 }
 
-impl L<'_> {
+impl L<'_, '_> {
     /// A shape or group: `e` is `wps:wsp` or `wpg:wgp`.
     pub(super) fn figure(&mut self, e: &E, size: (f32, f32), anchor: Option<Anchor>, name: &str, description: String) -> Option<Ins> {
         let (mut texts, mut n, mut lost) = (vec![], 0, false);

@@ -131,6 +131,9 @@ impl App {
                 return;
             }
         }
+        if self.paste_letters(text.as_deref(), c) {
+            return;
+        }
         match text {
             Some(s) => {
                 let h = if self.wants_html() { c.html().or_else(|| c.rtf_as_html()) } else { None };
@@ -204,7 +207,44 @@ impl App {
                 }
             }
         }
-        self.paste_picture_from(text, c)
+        self.paste_table_on_slide(text, c) || self.paste_picture_from(text, c)
+    }
+    /// Cells copied from a spreadsheet are a table on the slide, not lines with tabs. When there
+    /// is more than the table (a piece of a web page) nothing is left out: it goes as text.
+    fn paste_table_on_slide(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
+        use presentation::edit::{NewCell, MAX_TABLE, ROW_HEIGHT};
+        let Some(text) = text.filter(|t| t.contains('\t')) else { return false };
+        if !c.has(clip::HTML) || !self.can_edit() {
+            return false;
+        }
+        let Some(t) = c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html(&h))) else { return false };
+        let cells: Vec<Vec<NewCell>> = t
+            .rows
+            .into_iter()
+            .map(|r| {
+                r.into_iter()
+                    .map(|c| {
+                        let Some(c) = c else { return NewCell::default() };
+                        use ::spreadsheet::styles::HAlign::{Center, Left, Right};
+                        let align = match c.look.align {
+                            Some(Left) => "l",
+                            Some(Center) => "ctr",
+                            Some(Right) => "r",
+                            _ if c.number.is_some() => "r",
+                            _ => "l",
+                        };
+                        NewCell { text: c.text, bold: c.look.bold, italic: c.look.italic, color: c.look.color, fill: c.look.fill, align }
+                    })
+                    .collect()
+            })
+            .collect();
+        let bare = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
+        let all: String = cells.iter().flatten().map(|c| bare(&c.text)).collect();
+        if cells.len() > MAX_TABLE.0 || cells.iter().any(|r| r.len() > MAX_TABLE.1) || all != bare(text) {
+            return false;
+        }
+        let high = ROW_HEIGHT * cells.len() as f32;
+        self.with_slides(|v, l| v.insert_object(l, super::impress::placing::Fit::Width(high), |e, i, _| e.insert_cells(i, &cells))).is_some()
     }
 
     /// Ctrl+C on a chart or picture of a sheet: the picture as it is, or the chart drawn.
@@ -280,6 +320,24 @@ mod tests {
         clip::encode_png(&image::RgbaImage::from_pixel(4, 3, image::Rgba([1, 2, 3, 255]))).unwrap()
     }
 
+    #[test]
+    fn cells_are_a_table_on_a_slide() {
+        let mut b = sheet();
+        type_in(&mut b, "Zona\t2,5\n");
+        b.app.key(Key::Home, Mods::default(), None);
+        type_in(&mut b, "Norte\t3\n");
+        b.app.make(Action::All);
+        let o = copy(&mut b);
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        b.paint();
+        b.app.paste_from(&mut Memory(Some(o)));
+        b.paint();
+        let Some(View::Slides(v)) = b.app.view() else { panic!() };
+        let t = v.shapes().iter().find(|f| !f.cells.is_empty()).expect("a table");
+        assert_eq!(t.cells.len(), 4);
+        assert!(v.text.is_none());
+    }
     #[test]
     fn cells_go_out_as_text_and_an_html_table() {
         let mut b = sheet();

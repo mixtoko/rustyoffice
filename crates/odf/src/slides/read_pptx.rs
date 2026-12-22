@@ -41,11 +41,13 @@ struct Reader<'z, 'b> {
     /// The part of each slide, for the links to them.
     slide_parts: Vec<String>,
     /// Table styles of the file.
+    /// Size of the shape whose fill is being read.
+    area: Option<[Emu; 2]>,
     table_styles: Option<Rc<Part>>,
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), hatch_actual: None, slide_parts: vec![], table_styles: None };
+    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), hatch_actual: None, slide_parts: vec![], table_styles: None, area: None };
     let primary = l.rels_path("").into_iter().find(|(_, r)| r.kind == "officeDocument").map(|(_, r)| r.target).ok_or("El archivo no es una presentación de PowerPoint.")?;
     let pres = l.part(&primary).ok_or("El archivo no es una presentación de PowerPoint.")?;
     if !pres.node.is("presentation") {
@@ -56,6 +58,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.default = pres.node.child("defaultTextStyle").cloned();
     l.p.layers = super::extras::read_layers(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
+    l.p.fonts = super::embedded::from_pptx(&pres.node, l.z, |id| pres.rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
     l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
     if let Some(core) = l.z.read("docProps/core.xml").and_then(|b| Node::read(&b).ok()) {
         l.p.title = core.child("title").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
@@ -128,6 +131,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let rids: Vec<String> = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| s.rel("id")).filter(|i| pres.rels.contains_key(*i)).map(String::from).take(5000).collect();
     let props = pres.rels.values().find(|r| r.kind == "presProps").map(|r| r.target.clone()).and_then(|d| l.part(&d));
     l.p.show = super::show::from_pptx(&pres.node, &rids, props.as_ref().map(|p| &p.node));
+    if let Some(m) = l.of_kind(&pres, "notesMaster") {
+        l.p.notes_master = Some(super::notes_master::from_pptx(&m.node, &pres.node));
+    }
     Ok(l.p)
 }
 
@@ -215,7 +221,11 @@ impl<'z, 'b> Reader<'z, 'b> {
         if let Some(p) = self.parts.get(n) {
             return p.clone();
         }
-        let r = self.z.read(n).and_then(|b| Node::read(&b).ok()).map(|node| Rc::new(Part { node, rels: self.rels_path(n) }));
+        let r = self.z.read(n).and_then(|b| Node::read(&b).ok()).map(|mut node| {
+            let rels = self.rels_path(n);
+            super::pictures::name_bullets(&mut node, &|id| rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
+            Rc::new(Part { node, rels })
+        });
         self.parts.insert(n.into(), r.clone());
         r
     }
@@ -262,11 +272,22 @@ impl<'z, 'b> Reader<'z, 'b> {
                 }
                 let radial = f.child("path").is_some();
                 let angle = num::<f32>(f.child("lin"), "ang").unwrap_or(0.) / 60_000.;
-                Fill::Gradient(Gradient { stops, angle, radial })
+                let to = f.path(&["path", "fillToRect"]);
+                let at = |a: &str, b: &str| {
+                    let v = |k| num::<f32>(to, k).unwrap_or(0.) / 100_000.;
+                    ((v(a) + 1. - v(b)) / 2.).clamp(0., 1.)
+                };
+                Fill::Gradient(Gradient { stops, angle, radial, center: if radial { (at("l", "r"), at("t", "b")) } else { (0.5, 0.5) } })
             }
             "blipFill" => {
                 let m = f.child("blip").and_then(|b| b.rel("embed")).and_then(|i| self.middle(rels, i))?;
-                Fill::Image { middle: m, tile: f.child("tile").is_some() }
+                let tile = f.child("tile").map(|t| {
+                    let own = self.z.natural_size(&self.p.media[m].origin.clone());
+                    super::pictures::from_pptx(t, own)
+                });
+                let tile = tile.or_else(|| super::pictures::once(f.path(&["stretch", "fillRect"])?, self.area?));
+                let alpha = f.path(&["blip", "alphaModFix"]).and_then(|a| a.num::<f32>("amt")).map_or(1., |a| (a / 100_000.).clamp(0., 1.));
+                Fill::Image { middle: m, tile, alpha }
             }
             "pattFill" => {
                 let fg = f.child("fgClr").and_then(|x| color(&c.theme, x, ph)).unwrap_or(Color::from_rgb(0));
@@ -636,6 +657,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             }
         }
         // Fill: its own, the inherited one or the one from the shape style.
+        self.area = Some([f.bbox.w, f.bbox.h]);
         let blip = if s.is("pic") { None } else { s.child("blipFill").map(|b| wrap(b.clone())) };
         f.fill = match blip {
             Some(b) => self.fill(&b, c, &part.rels, None),
@@ -650,6 +672,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                 r
             }
         };
+        self.area = None;
         if f.fill.is_none() && !s.is("pic") {
             if let Some(r) = style("fillRef") {
                 let ph = c.theme.color_alpha(r, None).map(|x| x.0);
@@ -863,6 +886,9 @@ impl<'z, 'b> Reader<'z, 'b> {
                             Some("slidenum") => Some(Field::Number),
                             Some("slidecount") => Some(Field::Count),
                             Some(x) if x.starts_with("datetime") => Some(if matches!(x, "datetime10" | "datetime11" | "datetime12" | "datetime13") { Field::Hour } else { Field::Date }),
+                            Some("slidename") => Some(Field::PageName),
+                            Some("author") => Some(Field::Author),
+                            Some(k) => FILE_PARTS.iter().position(|p| p.0 == k).map(Field::File),
                             _ => None,
                         };
                         para.runs.push(match field {
@@ -882,7 +908,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         super::links::from_pptx(h, |id| rels.get(id).map(|r| (r.target.clone(), r.external)), |part| self.slide_parts.iter().position(|p| p == part))
     }
 
-    fn ppr(&self, p: &Node, c: &Layers) -> Paragraph {
+    fn ppr(&mut self, p: &Node, c: &Layers) -> Paragraph {
         let spacing = |k: &str| -> Option<Space> {
             let e = p.child(k)?;
             if let Some(v) = e.child("spcPct").and_then(|x| x.num::<f32>("val")) {
@@ -902,8 +928,12 @@ impl<'z, 'b> Reader<'z, 'b> {
             });
         } else if let Some(b) = p.child("buAutoNum") {
             v = Some(Bullet::Num { kind: b.attr("type").unwrap_or("arabicPeriod").into(), start: b.num("startAt").unwrap_or(1) });
-        } else if p.child("buBlip").is_some() {
-            v = Some(Bullet::CharProps { c: "•".into(), font: None, color: None, size: None });
+        } else if let Some(b) = p.child("buBlip") {
+            // Its part, which `name_bullets` left there.
+            v = Some(match self.z.exists(&b.text).then(|| self.p.middle(&b.text)).filter(|_| !b.text.is_empty()) {
+                Some(middle) => Bullet::Image { middle, height: None, size: p.child("buSzPct").and_then(|x| x.num::<f32>("val")).map(|v| v / 100_000.) },
+                None => Bullet::CharProps { c: "•".into(), font: None, color: None, size: None },
+            });
         }
         Paragraph {
             align: p.attr("algn").map(|a| match a {

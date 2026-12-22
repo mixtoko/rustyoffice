@@ -1,8 +1,10 @@
 //! Rich Text Format, read into DOCX in one pass: text in any code page, character and paragraph
 //! formatting, styles, lists (new and old ones), tables (nested, merged cells), sections with
-//! headers and footers, footnotes, fields and links, tracked changes and PNG, JPEG and BMP
-//! pictures. The input is untrusted: groups do not recurse, and what grows is limited.
+//! headers and footers, footnotes, comments, bookmarks, fields and links, equations, tracked
+//! changes and PNG, JPEG and BMP pictures. The input is untrusted: groups do not recurse, and what grows is limited.
 mod codepage;
+mod math;
+mod more;
 mod output;
 mod shape;
 
@@ -28,13 +30,18 @@ pub fn is_rtf(b: &[u8]) -> bool {
     b.starts_with(b"{\\rtf")
 }
 
-const BOLD: u8 = 1;
-const ITALIC: u8 = 2;
-const CAPS: u8 = 4;
-const SMALL_CAPS: u8 = 8;
-const STRIKE: u8 = 16;
-const DOUBLE_STRIKE: u8 = 32;
-const HIDDEN: u8 = 64;
+const BOLD: u16 = 1;
+const ITALIC: u16 = 2;
+const CAPS: u16 = 4;
+const SMALL_CAPS: u16 = 8;
+const STRIKE: u16 = 16;
+const DOUBLE_STRIKE: u16 = 32;
+const HIDDEN: u16 = 64;
+const OUTLINE: u16 = 128;
+const SHADOW: u16 = 256;
+const NO_PROOF: u16 = 512;
+const BOLD_COMPLEX: u16 = 1024;
+const ITALIC_COMPLEX: u16 = 2048;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 struct Chars {
@@ -42,7 +49,7 @@ struct Chars {
     font: u16,
     /// Half points.
     size: u16,
-    flags: u8,
+    flags: u16,
     underline: u8,
     /// Superscript 1, subscript 2.
     vertical: u8,
@@ -55,6 +62,19 @@ struct Chars {
     /// Inserted 1, deleted 2.
     change: u8,
     author: u16,
+    /// As Word packs it.
+    date: u32,
+    /// Number of its character style.
+    style: u16,
+    /// Of the scripts written from right to left and of the Asian ones; 0, the same.
+    font_complex: u16,
+    size_complex: u16,
+    font_asia: u16,
+    lang_complex: u16,
+    /// 0, that of the text.
+    under_color: u16,
+    /// Per cent; 0, as it is.
+    scale: u16,
 }
 
 const NOT_SAID: u8 = 10;
@@ -63,6 +83,9 @@ const KEEP_LINES: u8 = 2;
 const PAGE_BREAK: u8 = 4;
 const WIDOWS: u8 = 8;
 const CONTEXTUAL: u8 = 16;
+const RTL: u8 = 32;
+const NO_LINES: u8 = 64;
+const NO_HYPHENS: u8 = 128;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct Border {
@@ -109,6 +132,8 @@ struct Para {
     level: u8,
     /// `w:numId`, when it is a list item.
     num: usize,
+    /// Drop cap: its lines, whether it goes in the text (1) or in the margin, and its distance.
+    drop: (u8, u8, u16),
 }
 impl Default for Para {
     fn default() -> Self {
@@ -133,6 +158,7 @@ impl Default for Para {
             ls: 0,
             level: 0,
             num: 0,
+            drop: (0, 0, 0),
         }
     }
 }
@@ -163,12 +189,15 @@ struct RowDef {
     header: bool,
     keep: bool,
     align: &'static str,
+    /// Margin at the right of the cells, if it is not that of the left.
+    right: Option<i32>,
+    rtl: bool,
     /// Top, left, bottom, right, inside horizontal and vertical.
     borders: [Option<Border>; 6],
 }
 impl Default for RowDef {
     fn default() -> Self {
-        RowDef { cells: vec![], left: 0, gap: 0, height: 0, header: false, keep: false, align: "left", borders: [None; 6] }
+        RowDef { cells: vec![], left: 0, gap: 0, height: 0, header: false, keep: false, align: "left", right: None, rtl: false, borders: [None; 6] }
     }
 }
 struct RowDone {
@@ -207,6 +236,7 @@ enum StoryKind {
     Note(bool),
     Area,
     TextBox,
+    Comment,
 }
 /// A run of blocks: the body, a header, a note, a text box.
 struct Story {
@@ -245,12 +275,21 @@ struct Section {
     title: bool,
     landscape: bool,
     first_page: Option<i32>,
+    /// How its pages are numbered, if not with figures.
+    format: &'static str,
+    /// Width of each column and the gap after it, and the one being said.
+    widths: Vec<(i32, i32)>,
+    column: usize,
+    lines: more::Lines,
+    /// Top, left, bottom, right.
+    borders: [Option<Border>; 4],
+    rtl: bool,
     /// Header (all, even, first) and footer.
     areas: [Option<String>; 6],
 }
 impl Default for Section {
     fn default() -> Self {
-        Section { width: 12240, height: 15840, margins: [1440, 1800, 1440, 1800], header: 720, footer: 720, columns: 1, gap: 720, line: false, start: "nextPage", title: false, landscape: false, first_page: None, areas: Default::default() }
+        Section { width: 12240, height: 15840, margins: [1440, 1800, 1440, 1800], header: 720, footer: 720, columns: 1, gap: 720, line: false, start: "nextPage", title: false, landscape: false, first_page: None, format: "", widths: vec![], column: 0, lines: Default::default(), borders: [None; 4], rtl: false, areas: Default::default() }
     }
 }
 
@@ -274,6 +313,8 @@ struct ListLevel {
     left: i32,
     first: i32,
     font: Option<u16>,
+    chars: Option<Chars>,
+    tab: Option<i32>,
 }
 #[derive(Default)]
 struct List {
@@ -301,6 +342,9 @@ struct Picture {
     height: i64,
     goal: [i64; 2],
     scale: [i64; 2],
+    /// Left, top, right, bottom.
+    crop: [i64; 4],
+    props: Vec<(String, String)>,
 }
 
 /// Where text goes.
@@ -317,7 +361,14 @@ enum Dest {
     Overrides,
     Authors,
     Picture,
+    /// Properties of a picture (`\picprop`).
+    PictureMore,
     Instruction,
+    /// A short text, and what it is goes in what is open.
+    Name,
+    Info,
+    Form,
+    Math,
     /// A drawing.
     Shape,
     ShapeName,
@@ -344,6 +395,10 @@ enum Opened {
     LevelText,
     Override,
     Old,
+    Name(more::Name),
+    Comment,
+    Background,
+    Math(math::Math),
 }
 #[derive(Clone)]
 struct State {
@@ -356,6 +411,8 @@ struct State {
     opened: Opened,
     /// Font and size given since the last `\plain`.
     said: [bool; 2],
+    /// The script the words of `\af` are about: the complex ones 1, the Asian ones 2.
+    assoc: u8,
 }
 /// The border the next `\brdr…` words are about.
 #[derive(Clone, Copy)]
@@ -365,6 +422,7 @@ enum Edge {
     Box,
     Cell(usize),
     Row(usize),
+    Page(usize),
 }
 
 struct Reader<'a> {
@@ -392,7 +450,8 @@ struct Reader<'a> {
     styles: BTreeMap<i32, Style>,
     /// Style, author or list text being read.
     name: String,
-    style: (i32, Option<i32>, bool),
+    /// Number, the one it is based on and whether it is of paragraph (1), of character (2) or none.
+    style: (i32, Option<i32>, u8),
     authors: Vec<String>,
     lists: Vec<List>,
     list_ids: HashMap<i32, usize>,
@@ -429,6 +488,10 @@ struct Reader<'a> {
     areas: Vec<(String, String, Rels)>,
     media: Vec<(String, Vec<u8>)>,
     rpr: HashMap<(Chars, i32), Rc<str>>,
+    extra_data: more::Extra,
+    /// Number and date of the comment being read.
+    comment: (Option<String>, Option<String>),
+    equation: math::Equation,
     warnings: Vec<String>,
 }
 
@@ -455,7 +518,7 @@ impl<'a> Reader<'a> {
         Reader {
             b,
             i: 0,
-            state: State { dest: Dest::Text, chars: plain, para: Rc::new(Para::default()), fallback: 1, nested_row: false, opened: Opened::Nothing, said: [false; 2] },
+            state: State { dest: Dest::Text, chars: plain, para: Rc::new(Para::default()), fallback: 1, nested_row: false, opened: Opened::Nothing, said: [false; 2], assoc: 0 },
             stack: vec![],
             extra: 0,
             star: false,
@@ -473,7 +536,7 @@ impl<'a> Reader<'a> {
             rgb: None,
             styles: BTreeMap::new(),
             name: String::new(),
-            style: (0, None, true),
+            style: (0, None, 1),
             authors: vec![],
             lists: vec![],
             list_ids: HashMap::new(),
@@ -505,6 +568,9 @@ impl<'a> Reader<'a> {
             areas: vec![],
             media: vec![],
             rpr: HashMap::new(),
+            extra_data: Default::default(),
+            comment: Default::default(),
+            equation: Default::default(),
             warnings: vec![],
         }
     }
@@ -565,7 +631,7 @@ impl<'a> Reader<'a> {
         self.skip -= skipped;
         v = &v[skipped..];
         match self.state.dest {
-            Dest::Skip | Dest::Shape => {}
+            Dest::Skip | Dest::Shape | Dest::Info | Dest::Form | Dest::Math | Dest::PictureMore => {}
             Dest::Picture => {
                 let p = &mut self.picture;
                 for c in v {
@@ -632,6 +698,7 @@ impl<'a> Reader<'a> {
                 xml_escape(&mut self.story().text, s);
             }
             Dest::Instruction if self.instruction.len() < 4096 => self.instruction.push(c),
+            Dest::Name => self.name_char(c),
             Dest::ShapeName | Dest::ShapeValue => self.shape_char(self.state.dest == Dest::ShapeName, c),
             Dest::Fonts => {
                 if c == ';' {
@@ -695,12 +762,20 @@ impl<'a> Reader<'a> {
     }
     fn run_rpr(&mut self, c: Chars) -> Rc<str> {
         let style = self.state.para.style;
-        let key = (Chars { change: 0, author: 0, ..c }, style);
+        let key = (Chars { change: 0, author: 0, date: 0, ..c }, style);
         if let Some(x) = self.rpr.get(&key) {
             return x.clone();
         }
         let base = self.styles.get(&style).map_or(self.plain, |s| s.chars);
-        let r = self.rpr(&key.0, &base, false);
+        let mut r = String::new();
+        let base = match (c.style > 0).then(|| self.styled(&base, c.style)).flatten() {
+            Some(b) => {
+                let _ = write!(r, "<w:rStyle w:val=\"C{}\"/>", c.style);
+                b
+            }
+            None => base,
+        };
+        r += &self.rpr(&key.0, &base, false);
         let r: Rc<str> = if r.is_empty() { "".into() } else { format!("<w:rPr>{r}</w:rPr>").into() };
         if self.rpr.len() > 20_000 {
             self.rpr.clear();
@@ -732,12 +807,13 @@ impl<'a> Reader<'a> {
             a
         });
         let id = self.i;
+        let date = (c.date != 0).then(|| more::date(c.date)).flatten().map(|d| format!(" w:date=\"{d}\"")).unwrap_or_default();
         let s = self.story();
         let before = s.runs.len();
         s.started = true;
         let tag = if c.change == 2 { "del" } else { "ins" };
         if let Some(a) = &author {
-            let _ = write!(s.runs, "<w:{tag} w:id=\"{id}\" w:author=\"{a}\">");
+            let _ = write!(s.runs, "<w:{tag} w:id=\"{id}\" w:author=\"{a}\"{date}>");
         }
         f(&mut s.runs);
         if author.is_some() {
@@ -834,9 +910,13 @@ impl<'a> Reader<'a> {
         if style.is_some() && p.style != 0 {
             let _ = write!(x, "<w:pStyle w:val=\"S{}\"/>", p.style);
         }
-        self.ppr(&mut x, &p, style.map_or(&self.default_para, |s| &s.para));
+        let of_style = style.map_or(&self.default_para, |s| &s.para);
+        if of_style.ls > 0 && p.num == 0 && self.ls.contains_key(&of_style.ls) {
+            x.push_str("<w:numPr><w:numId w:val=\"0\"/></w:numPr>");
+        }
+        self.ppr(&mut x, &p, of_style);
         // The size of an empty line is the one of its mark.
-        if self.story().runs.is_empty() {
+        if !self.story().started {
             let r = self.run_rpr(self.state.chars);
             x.push_str(&r);
         }
@@ -967,15 +1047,30 @@ impl<'a> Reader<'a> {
             Opened::Instruction => {
                 self.state.dest = Dest::Text;
                 let i = std::mem::take(&mut self.instruction);
+                let form = self.form_data();
                 if let Some(f) = self.fields.last_mut().filter(|f| !**f && !i.trim().is_empty()) {
                     *f = true;
                     let mut x = String::from("<w:instrText xml:space=\"preserve\">");
                     xml_escape(&mut x, &i);
                     x.push_str("</w:instrText>");
-                    self.element("<w:fldChar w:fldCharType=\"begin\"/>");
+                    if form.is_empty() {
+                        self.element("<w:fldChar w:fldCharType=\"begin\"/>");
+                    } else {
+                        self.element(&format!("<w:fldChar w:fldCharType=\"begin\">{form}</w:fldChar>"));
+                    }
                     self.element(&x);
                     self.element("<w:fldChar w:fldCharType=\"separate\"/>");
                 }
+            }
+            Opened::Name(k) => self.end_name(k),
+            Opened::Math(m) => self.end_math(m),
+            Opened::Background => self.extra_data.in_background = false,
+            Opened::Comment => {
+                self.finish_story();
+                let Some(s) = self.stories.pop() else { return };
+                self.state = outer;
+                self.end_comment(s);
+                return;
             }
             Opened::Picture => self.end_picture(matches!(outer.dest, Dest::Shape | Dest::ShapeValue)),
             Opened::Note(end) => {
@@ -1023,11 +1118,23 @@ impl<'a> Reader<'a> {
                 self.state = outer;
                 return self.end_shape();
             }
+            Opened::Property if self.state.dest == Dest::PictureMore => {
+                let (n, v) = std::mem::take(&mut self.property);
+                if self.picture.props.len() < 64 {
+                    self.picture.props.push((n.trim().to_string(), v));
+                }
+            }
             Opened::Property => self.end_property(),
             Opened::Style => {
                 let name = std::mem::take(&mut self.name).trim().to_string();
-                let (id, base, paragraph) = self.style;
-                if paragraph && !self.styles.contains_key(&id) && self.styles.len() < 4000 {
+                let (id, base, kind) = self.style;
+                if kind == 2 && (1..=65_535).contains(&id) && !name.is_empty() && self.extra_data.char_styles.len() < 4000 {
+                    let chars = Chars { change: 0, ..self.state.chars };
+                    if chars != self.plain || name != "Default Paragraph Font" {
+                        self.extra_data.char_styles.entry(id as u16).or_insert(Style { name: name.clone(), base: None, para: Para::default(), chars });
+                    }
+                }
+                if kind == 1 && !self.styles.contains_key(&id) && self.styles.len() < 4000 {
                     let base = base.filter(|b| *b != id && self.styles.contains_key(b));
                     if let Some(c) = base.and_then(|b| self.styles.get(&b)).map(|s| s.chars) {
                         self.unsaid_as_in(c);
@@ -1038,17 +1145,21 @@ impl<'a> Reader<'a> {
                     if let Some(n) = heading.filter(|_| para.outline == NOT_SAID) {
                         para.outline = n - 1;
                     }
-                    (para.num, para.ls) = (0, 0);
+                    para.num = 0;
                     let name = if name.is_empty() { format!("Style {id}") } else { name };
                     self.styles.insert(id, Style { name, base, para, chars: Chars { change: 0, ..self.state.chars } });
                 }
-                self.style = (0, None, true);
+                self.style = (0, None, 1);
             }
             Opened::ListLevel => {
                 let (p, font) = (self.state.para.clone(), self.state.chars.font);
+                let chars = Chars { font: 0, change: 0, ..self.state.chars };
+                let plain = Chars { font: 0, ..self.plain };
                 if let Some(l) = self.lists.last_mut().and_then(|l| l.levels.last_mut()) {
                     (l.left, l.first) = (p.left, p.first);
                     l.font = (l.format == 23 && font != 0).then_some(font);
+                    l.chars = (chars != plain).then_some(chars);
+                    l.tab = p.tabs.first().map(|t| t.pos);
                 }
             }
             Opened::LevelText => {
@@ -1137,7 +1248,24 @@ impl<'a> Reader<'a> {
         }
         self.flush_text();
         let c = self.state.chars;
-        self.push_run(c, |o| o.push_str(&output::drawing(n, &id, w, h)));
+        // The goal is of the whole picture, and what is cut goes out of it.
+        let mut cut = String::new();
+        let (mut w, mut h) = (w, h);
+        if p.crop.iter().any(|c| *c != 0) && p.goal[0] > 0 && p.goal[1] > 0 {
+            let part = [0, 1, 2, 3].map(|k| (p.crop[k] as f64 / p.goal[k % 2] as f64).clamp(-1., 0.95));
+            let left = [1. - part[0] - part[2], 1. - part[1] - part[3]];
+            if left[0] > 0.01 && left[1] > 0.01 {
+                (w, h) = ((w as f64 * left[0]) as i64, (h as f64 * left[1]) as i64);
+                let v = part.map(|p| (p * 100_000.).round() as i64);
+                cut = format!("<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", v[0], v[1], v[2], v[3]);
+            }
+        }
+        let said = |k: &str| p.props.iter().find(|x| x.0 == k).map(|x| x.1.as_str());
+        let number = |k: &str| said(k).and_then(|v| v.trim().parse::<i64>().ok());
+        let light = crate::art::light(number("pictureContrast"), number("pictureBrightness"));
+        let mut alt = String::new();
+        xml_escape(&mut alt, said("wzDescription").unwrap_or("").trim_end_matches('\0'));
+        self.push_run(c, |o| o.push_str(&output::drawing(n, &id, w, h, &alt, &light, &cut)));
     }
 
     /// A backslash: a symbol or a word.
@@ -1250,7 +1378,7 @@ impl<'a> Reader<'a> {
         let p = self.para();
         p.flags = if on { p.flags | k } else { p.flags & !k };
     }
-    fn char_flag(&mut self, k: u8, on: bool) {
+    fn char_flag(&mut self, k: u16, on: bool) {
         let f = &mut self.state.chars.flags;
         *f = if on { *f | k } else { *f & !k };
     }
@@ -1269,6 +1397,7 @@ impl<'a> Reader<'a> {
             Edge::Box => self.para().borders.iter_mut().for_each(go),
             Edge::Cell(k) => go(&mut self.cell_def().borders[k]),
             Edge::Row(k) => go(&mut self.row_def().borders[k]),
+            Edge::Page(k) => go(&mut self.section.borders[k]),
         }
     }
     fn font_of(&mut self, id: i32) -> u16 {
@@ -1320,14 +1449,15 @@ impl<'a> Reader<'a> {
                 if self.state.opened == Opened::Nothing && w != "stylesheet" {
                     self.state.opened = Opened::Style;
                     self.state.said = [false; 2];
-                    self.style = (0, None, true);
+                    self.style = (0, None, 1);
                     self.name.clear();
                 }
                 match w {
                     "s" => self.style.0 = v,
                     "sbasedon" => self.style.1 = Some(v),
                     "snext" | "slink" => {}
-                    _ if other => self.style.2 = false,
+                    "cs" => (self.style.0, self.style.2) = (v, 2),
+                    _ if other => self.style.2 = 0,
                     _ => return false,
                 }
             }
@@ -1398,10 +1528,32 @@ impl<'a> Reader<'a> {
                     "pichgoal" => p.goal[1] = long,
                     "picscalex" => p.scale[0] = long,
                     "picscaley" => p.scale[1] = long,
-                    "picprop" | "blipuid" => self.state.dest = Dest::Skip,
+                    "piccropl" => p.crop[0] = long,
+                    "piccropt" => p.crop[1] = long,
+                    "piccropr" => p.crop[2] = long,
+                    "piccropb" => p.crop[3] = long,
+                    "picprop" => self.state.dest = Dest::PictureMore,
+                    "blipuid" => self.state.dest = Dest::Skip,
                     _ => {}
                 }
             }
+            Dest::PictureMore => match w {
+                "sp" if self.state.opened == Opened::Nothing => {
+                    self.state.opened = Opened::Property;
+                    self.property = Default::default();
+                }
+                "sn" => self.state.dest = Dest::ShapeName,
+                "sv" => self.state.dest = Dest::ShapeValue,
+                _ => {}
+            },
+            Dest::Info => return self.info_word(w),
+            Dest::Form => return self.form_word(w, v),
+            Dest::Math => return self.math_word(w, v),
+            Dest::Name if matches!(self.state.opened, Opened::Math(math::Math::Run)) => return self.math_word(w, v),
+            Dest::Name => match w {
+                "u" | "uc" | "tab" | "emdash" | "endash" | "bullet" | "lquote" | "rquote" | "ldblquote" | "rdblquote" => return false,
+                _ => {}
+            },
             Dest::Shape => self.shape_word(w, v),
             Dest::ShapeName | Dest::ShapeValue => match w {
                 "pict" if self.state.opened == Opened::Nothing => self.start_picture(),
@@ -1458,6 +1610,9 @@ impl<'a> Reader<'a> {
         let on = v != 0 || n.is_none();
         let text = self.state.dest == Dest::Text;
         let short = |v: i32| v.clamp(-31_680, 31_680);
+        if self.more_word(w, n) {
+            return;
+        }
         match w {
             // ---- Characters ----
             "u" => self.unicode(v),
@@ -1498,10 +1653,11 @@ impl<'a> Reader<'a> {
             "plain" => {
                 self.state.chars = self.plain;
                 self.state.said = [false; 2];
+                self.state.assoc = 0;
             }
             // ---- Characters by name ----
             "tab" => match self.state.dest {
-                Dest::Instruction => self.char(' '),
+                Dest::Instruction | Dest::Name => self.char(' '),
                 _ => self.element("<w:tab/>"),
             },
             "line" | "softline" => self.element("<w:br/>"),
@@ -1735,13 +1891,17 @@ impl<'a> Reader<'a> {
                 self.fields.push(false);
                 self.state.opened = Opened::Field;
             }
+            "formfield" if self.state.dest == Dest::Instruction => self.state.dest = Dest::Form,
+            "mmath" if text => self.start_math(),
             "fldinst" if text => {
+                self.new_form();
                 self.instruction.clear();
                 self.state.dest = Dest::Instruction;
                 self.state.opened = Opened::Instruction;
             }
             "fldrslt" => {
-                if self.state.dest != Dest::Text {
+                // What a list shows is already in its data.
+                if self.state.dest != Dest::Text || std::mem::take(&mut self.extra_data.chooses) {
                     self.state.dest = Dest::Skip;
                 }
             }
@@ -1767,7 +1927,7 @@ impl<'a> Reader<'a> {
             "colortbl" => self.state.dest = Dest::Colors,
             "stylesheet" => {
                 self.state.dest = Dest::Styles;
-                self.style = (0, None, true);
+                self.style = (0, None, 1);
             }
             "listtable" => self.state.dest = Dest::Lists,
             "listoverridetable" => self.state.dest = Dest::Overrides,
@@ -1777,13 +1937,9 @@ impl<'a> Reader<'a> {
             }
             "object" => self.warn("los objetos incrustados se ven como imagen"),
             // ---- What is not for reading ----
-            "info" | "filetbl" | "nonshppict" | "listtext" | "pntext" | "nonesttables" | "tc" | "tcn" | "xe" | "rxe" | "txe" | "ftnsep" | "ftnsepc" | "ftncn" | "aftnsep" | "aftnsepc" | "aftncn" | "private" | "template" | "falt" | "panose" | "fname" | "fontemb" => self.state.dest = Dest::Skip,
+            "filetbl" | "nonshppict" | "listtext" | "pntext" | "nonesttables" | "tc" | "tcn" | "rxe" | "txe" | "ftnsep" | "ftnsepc" | "ftncn" | "aftnsep" | "aftnsepc" | "aftncn" | "private" | "template" | "falt" | "panose" | "fname" | "fontemb" => self.state.dest = Dest::Skip,
             "upr" => {
                 self.before_upr = self.state.dest;
-                self.state.dest = Dest::Skip;
-            }
-            "annotation" => {
-                self.warn("los comentarios no se leen");
                 self.state.dest = Dest::Skip;
             }
             _ if star => self.state.dest = Dest::Skip,

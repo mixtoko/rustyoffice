@@ -1,17 +1,19 @@
 //! What the styles panel, the navigator and the floating objects need from the open document,
 //! and the whole layout in another thread after a change that touches everything (a style).
 use super::*;
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::{mpsc, Arc};
 
 /// Documents shorter than this are laid out again at once: it takes less than a frame.
-const BACKGROUND_LAYOUT_FROM: usize = 40;
+pub(super) const BACKGROUND_LAYOUT_FROM: usize = 40;
 /// Changes kept for the navigator; with more, it is rebuilt.
 const MAX_CHANGES: usize = 64;
 
 /// Layout being made in another thread, and changes not yet seen by the navigator.
 #[derive(Default)]
 pub(super) struct Background {
-    rx: Option<mpsc::Receiver<(Vec<Page>, layout::Checkpoints)>>,
+    job: Option<Job>,
+    wake: Option<Arc<dyn Fn() + Send + Sync>>,
     changes: Vec<(usize, usize)>,
     /// The navigator has to be built again.
     all: bool,
@@ -57,10 +59,20 @@ impl Feed {
         }
     }
 }
+struct Job {
+    rx: mpsc::Receiver<layout::Rest>,
+    /// Set when nobody wants it any more, so that it does not go on to the end.
+    stop: Arc<AtomicBool>,
+    /// Something changed since, outside the pages it was asked for.
+    amended: bool,
+}
+impl Drop for Job {
+    fn drop(&mut self) {
+        self.stop.store(true, Relaxed);
+    }
+}
 impl Background {
     pub(super) fn change(&mut self, c: Change) {
-        // Any other change makes the pending layout useless (the next one is done here).
-        self.rx = None;
         self.review.change(c);
         match c {
             Change::Nothing => {}
@@ -215,10 +227,16 @@ impl WordView {
 
     // ---------- Layout in another thread ----------
 
-    /// Like `edit`, but if everything has to be laid out again in a long document, the visible
-    /// pages are laid out at once and the rest in another thread; `wake` is called when it
-    /// is ready (then `receive_background`).
-    pub fn edit_background(&mut self, f: &mut Fonts, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>, wake: impl FnOnce() + Send + 'static) -> Result<(), String> {
+    /// What to call when a layout made in another thread is ready (then `receive_background`).
+    /// Without it everything is laid out at once.
+    pub fn wake_with<F: Fn() + Send + Sync + 'static>(&mut self, wake: impl FnOnce() -> F) {
+        if let Some(e) = self.editing.as_mut().filter(|e| e.background.wake.is_none()) {
+            e.background.wake = Some(Arc::new(wake()));
+        }
+    }
+    /// Like `edit` for a change that may touch the whole document: it does not need a cursor, and
+    /// what is on the screen stays there.
+    pub fn edit_background(&mut self, f: &mut Fonts, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> Result<(), String> {
         let s = match self.selection() {
             Ok(s) => s,
             Err(_) => {
@@ -236,64 +254,121 @@ impl WordView {
         if r != s {
             more.clear();
         }
-        if e.ed.pending_change() != Change::All || self.pages.len() < BACKGROUND_LAYOUT_FROM {
+        if e.ed.pending_change() != Change::All || !self.may_wait() {
             self.redo(f, r);
             self.keep_ranges(more);
             return Ok(());
         }
-        // What can be seen, at once, starting from the closest milestone.
-        let from = self.page_at(self.y);
-        let mut until = from;
-        while until + 1 < self.pages.len() && self.top(until + 1) < self.y + self.area[3] as f64 {
-            until += 1;
-        }
         let e = self.editing.as_mut().ok_or("sin editor")?;
         let c = e.ed.take_change();
         e.background.change(c);
-        if let Some((d, v)) = layout::preview(&e.ed.doc, f, from, until - from + 1, &e.checkpoints) {
+        let from = self.page_at(self.y);
+        self.look(f, from, self.pages_seen());
+        self.rest_in_background();
+        self.sel = self.pos_of(r.0).zip(self.pos_of(r.1));
+        self.keep_ranges(more);
+        Ok(())
+    }
+    /// The document is long enough for its layout to be noticed, and someone is told when it is ready.
+    pub(super) fn may_wait(&self) -> bool {
+        self.pages.len() >= BACKGROUND_LAYOUT_FROM && self.editing.as_ref().is_some_and(|e| e.background.wake.is_some())
+    }
+    /// How many pages may be seen at once.
+    pub(super) fn pages_seen(&self) -> usize {
+        self.page_at(self.y + self.area[3] as f64) - self.page_at(self.y) + self.columns()
+    }
+    /// Those pages laid out from the closest milestone, whatever changed: an approximation.
+    pub(super) fn look(&mut self, f: &mut Fonts, from: usize, n: usize) {
+        let Some(e) = &mut self.editing else { return };
+        if let Some((d, v)) = layout::preview(&e.ed.doc, f, from, n, &e.checkpoints) {
             for (i, p) in v.into_iter().enumerate() {
                 if let Some(x) = self.pages.get_mut(d + i) {
                     *x = p;
                 }
             }
         }
-        // Until the whole layout arrives, the next change lays out everything here.
-        e.checkpoints = Default::default();
-        let doc = e.ed.doc.clone();
+        e.checkpoints.distrust();
+    }
+    /// Lays out in another thread the pages that are not right, if there are any.
+    pub(super) fn rest_in_background(&mut self) {
+        let Some(e) = &mut self.editing else { return };
+        e.background.job = None;
+        if e.checkpoints.stale().is_none() {
+            return;
+        }
+        let Some(wake) = e.background.wake.clone() else { return };
+        let (doc, pending) = (e.ed.doc.clone(), e.checkpoints.pending());
         let (tx, rx) = mpsc::channel();
-        e.background.rx = Some(rx);
+        let stop = Arc::new(AtomicBool::new(false));
+        e.background.job = Some(Job { rx, stop: stop.clone(), amended: false });
         std::thread::spawn(move || {
             // Its own fonts: the shapes cached here are not shared with the window.
-            let mut f = Fonts::default();
-            let r = layout::layout_editable(&doc, &mut f);
+            let r = pending.layout(&doc, &mut Fonts::default(), &stop);
             drop(doc);
-            if tx.send(r).is_ok() {
+            if r.is_some_and(|r| tx.send(r).is_ok()) {
                 wake();
             }
         });
-        self.sel = self.pos_of(r.0).zip(self.pos_of(r.1));
-        self.keep_ranges(more);
-        Ok(())
     }
-    /// Takes the whole layout if it is ready. Returns if anything changed.
+    /// Takes the layout of the other thread if it is ready. Returns if anything changed.
     pub fn receive_background(&mut self) -> bool {
-        let Some(e) = &mut self.editing else { return false };
-        let Some(Ok((p, h))) = e.background.rx.as_ref().map(|r| r.try_recv()) else { return false };
-        e.background.rx = None;
-        e.checkpoints = h;
+        let Some(j) = self.editing.as_ref().and_then(|e| e.background.job.as_ref()) else { return false };
+        match j.rx.try_recv() {
+            // Everything had to be laid out, and something has changed since.
+            Ok(r) if r.whole() && j.amended => {
+                self.rest_in_background();
+                return false;
+            }
+            Ok(r) => self.put_rest(Some(r)),
+            Err(mpsc::TryRecvError::Empty) => return false,
+            // It could not finish: here it is found out why.
+            Err(mpsc::TryRecvError::Disconnected) => self.put_rest(None),
+        }
+        true
+    }
+    /// All the pages are needed now: waits for those being laid out. Returns if there were any.
+    pub fn finish_layout(&mut self) -> bool {
+        let Some(j) = self.editing.as_ref().and_then(|e| e.background.job.as_ref()) else { return false };
+        let r = j.rx.recv().ok().filter(|r| !r.whole() || !j.amended);
+        self.put_rest(r);
+        true
+    }
+    /// After a change: what is being laid out is still good, or is started again.
+    pub(super) fn after_change(&mut self, c: Change) {
+        let Some(e) = &mut self.editing else { return };
+        let apart = matches!(c, Change::Paragraph(..)) && e.checkpoints.apart();
+        match &mut e.background.job {
+            Some(j) if apart => j.amended = true,
+            Some(_) if c == Change::Nothing => {}
+            _ => self.rest_in_background(),
+        }
+    }
+    fn put_rest(&mut self, r: Option<layout::Rest>) {
         let s = self.selection().ok();
         let more = self.more_texts();
+        let mut p = std::mem::take(&mut self.pages);
+        let Some(e) = &mut self.editing else { return };
+        e.background.job = None;
+        match r {
+            Some(r) => e.checkpoints.complete(&mut p, r),
+            None => (p, e.checkpoints) = layout::layout_editable(&e.ed.doc, &mut Fonts::default()),
+        }
+        let y = self.y;
         self.set_pages(p);
         if let Some(s) = s {
             self.sel = self.pos_of(s.0).zip(self.pos_of(s.1));
         }
         self.keep_ranges(more);
+        self.scroll_to(true, y);
         self.shift(0., 0.);
-        true
+    }
+    /// The right one of that page is still being made.
+    pub fn is_stale(&self, page: usize) -> bool {
+        self.in_background() && self.editing.as_ref().is_some_and(|e| e.checkpoints.stale().is_some_and(|n| page >= n))
     }
     /// A layout is being made in another thread.
     pub fn in_background(&self) -> bool {
-        self.editing.as_ref().is_some_and(|e| e.background.rx.is_some())
+        self.editing.as_ref().is_some_and(|e| e.background.job.is_some())
     }
 }
 

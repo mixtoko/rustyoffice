@@ -130,6 +130,7 @@ impl Editor {
         let Some((v, focus)) = chosen(v) else { return Ok(()) };
         let h = &l.sheets[i];
         let mut x = vec![];
+        let mut rich: Vec<(usize, u64, String)> = vec![];
         for (f, k) in v.iter().flat_map(|r| h.in_range(*r)) {
             if k.formula || !matches!(k.kind, Kind::SharedStr | Kind::Inline) || h.array(f, k.col as u32).is_some() {
                 continue;
@@ -138,9 +139,15 @@ impl Editor {
             let new = change(t);
             if new != t {
                 if l.rich_runs(k).is_some() {
-                    return Err("Hay celdas con letras de varios formatos: no se cambian aquí".into());
+                    rich.push((x.len(), k.datum, new.clone()));
                 }
                 x.push((f, k.col as u32, Some(Content::from_value(Value::Txt(new))), None));
+            }
+        }
+        for (n, d, new) in rich {
+            let d = l.same_runs_for(d, &new).ok_or("Hay celdas con letras de varios formatos: no se cambian aquí")?;
+            if let Some(Some(c)) = x.get_mut(n).map(|x| x.2.as_mut()) {
+                c.shared = Some(d);
             }
         }
         self.change(l, i, x, focus)

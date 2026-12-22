@@ -42,7 +42,7 @@ no es un documento RTF	kein RTF-Dokument
 parte del texto usa una codificación asiática antigua que no se lee	ein Teil des Textes verwendet eine alte ostasiatische Kodierung, die nicht gelesen wird
 el documento es demasiado grande: solo se lee una parte	das Dokument ist zu groß: Es wird nur ein Teil gelesen
 los objetos incrustados se ven como imagen	eingebettete Objekte werden als Bilder angezeigt
-los comentarios no se leen	Kommentare werden nicht gelesen
+los comentarios de las notas y los cuadros de texto no se leen	Kommentare in Fuß- und Endnoten und Textfeldern werden nicht gelesen
 No es una hoja de Excel: le falta el libro.	Keine Excel-Tabelle: Die Arbeitsmappe fehlt.
 {} fórmulas no se pudieron traducir y se quedan como valor	{} Formeln konnten nicht umgewandelt werden und bleiben als Werte erhalten
 El archivo es demasiado grande para abrirlo con seguridad.	Die Datei ist zu groß, um sie sicher zu öffnen.
@@ -344,6 +344,9 @@ en esta forma no se puede escribir	in diese Form kann nicht geschrieben werden
 no existe esa diapositiva	diese Folie existiert nicht
 la forma ya no está	die Form ist nicht mehr vorhanden
 la presentación no tiene diseños	die Präsentation hat keine Layouts
+esta diapositiva no tiene un texto que repartir	diese Folie hat keinen Text zum Aufteilen
+las notas están dañadas	die Notizen sind beschädigt
+el patrón de notas está dañado	der Notizenmaster ist beschädigt
 falta el patrón de notas	der Notizenmaster fehlt
 diapositiva dañada	beschädigte Folie
 el título ya no está	der Titel ist nicht mehr vorhanden
@@ -837,8 +840,11 @@ el PDF estaba dañado y se ha leído como se ha podido	das PDF war beschädigt u
 el PDF está dañado: {}	das PDF ist beschädigt: {}
 el PDF está protegido con contraseña	das PDF ist mit einem Kennwort geschützt
 el PDF usa algo que no se puede leer: {}	das PDF verwendet etwas, das nicht gelesen werden kann: {}
-las páginas del PDF de otro tamaño toman el de la primera	PDF-Seiten anderer Größe übernehmen die Größe der ersten
-los degradados y tramas del PDF se convierten en colores lisos	Verläufe und Muster des PDF werden zu einfarbigen Flächen
+las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	die Seiten des PDF sind unterschiedlich groß und wurden alle auf die größte Seitengröße gesetzt
+alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	mindestens eine PDF-Seite ist größer, als eine Zeichnung erlaubt, und passt nicht ganz hinein
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	einige Buchstaben des PDF werden mit einer installierten statt mit ihrer eigenen Schrift angezeigt
+algunos degradados y tramas del PDF se convierten en colores lisos	einige Verläufe und Muster des PDF werden zu einfarbigen Flächen
+algunos recortes del PDF son aproximados	einige Beschneidungen des PDF sind nur angenähert
 no es un archivo PDF	es ist keine PDF-Datei
 una parte del contenido del PDF no se ha podido leer	ein Teil des PDF-Inhalts konnte nicht gelesen werden
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	eine Seite des PDF hat zu viele Objekte: Einige wurden weggelassen
@@ -938,7 +944,26 @@ aquí no hay ningún enlace	hier ist kein Link
 escribe el texto del enlace	geben Sie den Linktext ein
 este aviso no se arregla solo	dieser Hinweis lässt sich nicht automatisch beheben
 ese idioma no vale	diese Sprache ist ungültig
+La alineación vertical de la página no se guarda en RTF.	Die vertikale Seitenausrichtung wird in RTF nicht gespeichert.
+Las formas de dibujo no se guardan en RTF.	Zeichnungsformen werden in RTF nicht gespeichert.
+Algún gráfico no se pudo guardar en RTF.	Ein Diagramm konnte nicht in RTF gespeichert werden.
+Los diagramas SmartArt no se guardan en RTF.	SmartArt-Diagramme werden in RTF nicht gespeichert.
+El formato de los campos de combinación no se guarda en RTF.	Das Format der Seriendruckfelder wird in RTF nicht gespeichert.
+Alguna forma de dibujo no se guarda en RTF.	Eine Zeichnungsform wird in RTF nicht gespeichert.
+Alguna forma de un grupo no se guarda en RTF.	Eine Form einer Gruppe wird in RTF nicht gespeichert.
+Los gráficos se guardan en RTF como imagen.	Diagramme werden in RTF als Bilder gespeichert.
+Las secciones ocultas se guardan en RTF como texto oculto.	Ausgeblendete Bereiche werden in RTF als verborgener Text gespeichert.
+Las secciones con nombre no se guardan en RTF, solo su contenido.	Benannte Bereiche werden in RTF nicht gespeichert, nur ihr Inhalt.
+Los controles de contenido se guardan en RTF como campos de formulario.	Inhaltssteuerelemente werden in RTF als Formularfelder gespeichert.
+El origen de datos de la combinación de correspondencia no se guarda en RTF.	Die Datenquelle des Seriendrucks wird in RTF nicht gespeichert.
+Las fuentes bibliográficas no se guardan en RTF, solo sus citas.	Literaturquellen werden in RTF nicht gespeichert, nur ihre Zitate.
+El texto curvado se guarda en RTF como texto corriente.	Gebogener Text wird in RTF als normaler Text gespeichert.
+Algún objeto de un grupo no se guarda en RTF.	Ein Objekt einer Gruppe wird in RTF nicht gespeichert.
+Algún degradado se simplifica en RTF.	Ein Farbverlauf wird in RTF vereinfacht.
+Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Bild- und Musterfüllungen von Formen werden in RTF nicht gespeichert.
+Alguna imagen no se pudo guardar en RTF.	Ein Bild konnte nicht in RTF gespeichert werden.
 ese archivo no tiene estilos	diese Datei hat keine Formatvorlagen
 ese archivo usa una variante de formato que aquí no se lee	diese Datei verwendet eine Formatvariante, die hier nicht gelesen wird
 esos estilos ya están en el documento	diese Formatvorlagen sind bereits im Dokument
 no hay nada que borrar	es gibt nichts zu löschen
+la tabla no cabe en una diapositiva	die Tabelle passt nicht auf eine Folie
