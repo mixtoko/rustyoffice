@@ -92,24 +92,6 @@ fn family(f: &str) -> String {
     format!("\"{f}\", {generic}")
 }
 
-/// Language tag most used in the text of the body.
-fn main_language(d: &Document) -> Option<String> {
-    let mut count: HashMap<u16, usize> = HashMap::new();
-    for s in &d.sections {
-        paragraphs(&s.blocks, &mut |p| {
-            for t in &p.chunks {
-                if let RunContent::Text(x) = &t.content {
-                    *count.entry(t.prop.lang).or_default() += x.len();
-                }
-            }
-        });
-    }
-    let (n, _) = count.into_iter().filter(|(n, _)| *n >= 2).max_by_key(|(n, c)| (*c, *n))?;
-    let tag = lang::name(n)?;
-    let ok = !tag.is_empty() && tag.len() < 36 && tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-    ok.then(|| tag.to_string())
-}
-
 /// Year, month, day, hour, minute and second of a time in seconds since 1970.
 fn civil(t: u64) -> [u64; 6] {
     let z = t / 86_400 + 719_468;
@@ -549,7 +531,7 @@ fn page(title: &str, lang: &str, body: &str, kind: &str) -> String {
 pub fn write(d: &Document, op: &EpubOptions) -> Result<Vec<u8>, String> {
     let title = [op.title.trim(), d.field_data.title.trim()].into_iter().find(|t| !t.is_empty()).unwrap_or("Documento").to_string();
     let author = [op.author.trim(), d.field_data.author.trim()].into_iter().find(|t| !t.is_empty()).unwrap_or("").to_string();
-    let lang = main_language(d).unwrap_or_else(|| if op.lang.trim().is_empty() { "es-ES".into() } else { op.lang.trim().to_string() });
+    let lang = lang::main_language(d).unwrap_or_else(|| if op.lang.trim().is_empty() { "es-ES".into() } else { op.lang.trim().to_string() });
     let text_width = d.sections.first().map_or(0., |s| s.width - s.margin[1] - s.margin[3]);
     let mut w = Writer { d, chapters: vec![], images: vec![], by_data: HashMap::new(), classes: BTreeMap::new(), by_style: HashMap::new(), toc: vec![], break_pending: false, text_width, depth: 0, in_note: false };
     // The cover: an image at the very start.
@@ -662,7 +644,7 @@ pub fn write(d: &Document, op: &EpubOptions) -> Result<Vec<u8>, String> {
 fn pack(container: &str, files: Vec<(String, Vec<u8>, bool)>, images: &[Image]) -> Result<Vec<u8>, String> {
     use std::io::Write;
     use zip::write::SimpleFileOptions;
-    let bad = |e: &dyn std::fmt::Display| format!("no se pudo empaquetar: {e}");
+    let bad = |e: &dyn std::fmt::Display| format!("No se pudo empaquetar: {e}");
     let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     let stored = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     let deflated = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);

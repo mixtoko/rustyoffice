@@ -220,3 +220,10 @@ fn write_form() {
     let op = Options { forms: Arc::new(forms::from_fields(&e.all_forms(), &p)), ..Default::default() };
     std::fs::write(std::env::var("SAMPLE_PDF").unwrap(), create_with(&p, &op, &AtomicBool::new(false)).unwrap()).unwrap();
 }
+
+#[test]
+#[ignore]
+fn write_form_docx() {
+    let mut e = form_document();
+    std::fs::write(std::env::var("SAMPLE_DOCX").unwrap(), e.bytes().unwrap()).unwrap();
+}
