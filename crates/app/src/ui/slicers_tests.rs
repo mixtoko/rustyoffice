@@ -148,7 +148,7 @@ fn timed() -> Bench {
         e.write(l, 0, rows.iter().enumerate().flat_map(|(f, t)| t.split(';').enumerate().map(move |(c, x)| (f as u32, 10 + c as u32, x.to_string()))).collect())?;
         let mut d = ::spreadsheet::pivot::Definition::fresh(0, Range::read("K1:M6").unwrap());
         d.rows = vec![1];
-        d.values = vec![(2, ::spreadsheet::pivot::Function::Sum)];
+        d.values = vec![::spreadsheet::pivot::Data::new(2, ::spreadsheet::pivot::Function::Sum)];
         e.create_pivot(l, &d, ::spreadsheet::Target::Cell(0, 8, 0))?;
         v.go_to_cell(9, 0);
         Ok(())

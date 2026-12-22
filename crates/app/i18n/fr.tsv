@@ -3976,6 +3976,49 @@ valores guardados	valeurs enregistrées
 {} fórmulas	{} formules
 «{}» ya no tiene la hoja «{}»	« {} » n’a plus la feuille « {} »
 Tamaño de la imagen (mm)	Taille de l’image (mm)
+Empieza	Démarre
+Al acabar la presentación	À la fin du diaporama
+Al pasar de diapositiva	Au changement de diapositive
+Al pulsar sobre él	En cliquant dessus
+Elige antes un audio o un vídeo	Choisissez d'abord un son ou une vidéo
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Les vidéos s'ouvrent dans le lecteur du système, qui décide quand s'arrêter et s'il répète.
+Ocultarlo durante la presentación	Le masquer pendant le diaporama
+Repetir hasta que se pare	Répéter jusqu'à l'arrêt
+Reproducción del audio	Lecture du son
+Reproducción del vídeo	Lecture de la vidéo
+Reproducción del audio o vídeo…	Lecture du son ou de la vidéo…
+Se para	S'arrête
+Se verá mientras solo empiece al pulsar sobre él.	Il reste visible tant qu'il ne démarre qu'en cliquant dessus.
+Solo, al llegar a la diapositiva	Tout seul, à l'arrivée de la diapositive
+Tras varias diapositivas	Après plusieurs diapositives
+escribe cuántas diapositivas, con esta	saisissez le nombre de diapositives, celle-ci comprise
+Parar	Arrêter
+Reproducir	Lire
+Reproducir o parar	Lire ou arrêter
+Ordenar el campo…	Trier le champ…
+% de la columna	% de la colonne
+% de la fila	% de la ligne
+% del total	% du total
+Cuántos	Combien
+El valor	La valeur
+Escribe cuántos elementos quieres, de 1 en adelante	Saisissez le nombre d'éléments voulus, 1 ou plus
+Los mayores	Les plus grands
+Los menores	Les plus petits
+Mostrar como	Afficher comme
+Opciones del valor	Options de la valeur
+Ordenar por	Trier par
+Ordenar un campo	Trier un champ
+Pon antes el campo en las filas o en las columnas	Placez d'abord le champ dans les lignes ou les colonnes
+Según	Selon
+Su nombre	Son nom
+Un campo ya se llama así: elige otro título	Un champ porte déjà ce nom : choisissez un autre titre
+Vacío: el de siempre	Vide : l'habituel
+Crear una presentación con el esquema	Créer une présentation à partir du plan
+Enviar el esquema a RustyWriter	Envoyer le plan à RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Le document n'a pas de titres : chaque Titre 1 donne une diapositive, et les titres suivants et les listes, ses puces
+Solo se han pasado las primeras {} diapositivas	Seules les {} premières diapositives ont été créées
+La presentación no tiene títulos ni viñetas que pasar	La présentation n'a ni titres ni puces à envoyer
+no hay dónde dejar el archivo	il n'y a pas d'endroit où mettre le fichier
 Eje vertical	Axe vertical
 Etiquetas de datos	Étiquettes de données
 Todo el gráfico	Tout le graphique
@@ -3983,3 +4026,4 @@ Título del eje horizontal	Titre de l’axe horizontal
 Título del eje secundario	Titre de l’axe secondaire
 Título del eje vertical	Titre de l’axe vertical
 1 fórmula	1 formule
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La présentation lance trop de vidéos ou de sons d'elle-même : cliquez sur ceux qui manquent

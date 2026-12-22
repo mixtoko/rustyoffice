@@ -3976,6 +3976,49 @@ valores guardados	valores guardados
 {} fórmulas	{} fórmulas
 «{}» ya no tiene la hoja «{}»	«{}» já não tem a folha «{}»
 Tamaño de la imagen (mm)	Tamanho da imagem (mm)
+Empieza	Começa
+Al acabar la presentación	No fim da apresentação
+Al pasar de diapositiva	Ao mudar de diapositivo
+Al pulsar sobre él	Ao clicar nele
+Elige antes un audio o un vídeo	Escolha primeiro um áudio ou um vídeo
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Os vídeos abrem no leitor do sistema, que decide quando parar e se repete.
+Ocultarlo durante la presentación	Ocultá-lo durante a apresentação
+Repetir hasta que se pare	Repetir até ser parado
+Reproducción del audio	Reprodução do áudio
+Reproducción del vídeo	Reprodução do vídeo
+Reproducción del audio o vídeo…	Reprodução do áudio ou vídeo…
+Se para	Para
+Se verá mientras solo empiece al pulsar sobre él.	Continua visível enquanto só começar ao clicar nele.
+Solo, al llegar a la diapositiva	Sozinho, ao chegar ao diapositivo
+Tras varias diapositivas	Após vários diapositivos
+escribe cuántas diapositivas, con esta	escreva quantos diapositivos, incluindo este
+Parar	Parar
+Reproducir	Reproduzir
+Reproducir o parar	Reproduzir ou parar
+Ordenar el campo…	Ordenar o campo…
+% de la columna	% da coluna
+% de la fila	% da linha
+% del total	% do total
+Cuántos	Quantos
+El valor	O valor
+Escribe cuántos elementos quieres, de 1 en adelante	Escreva quantos elementos quer, 1 ou mais
+Los mayores	Os maiores
+Los menores	Os menores
+Mostrar como	Mostrar como
+Opciones del valor	Opções do valor
+Ordenar por	Ordenar por
+Ordenar un campo	Ordenar um campo
+Pon antes el campo en las filas o en las columnas	Coloque primeiro o campo nas linhas ou nas colunas
+Según	Segundo
+Su nombre	O seu nome
+Un campo ya se llama así: elige otro título	Já há um campo com esse nome: escolha outro título
+Vacío: el de siempre	Vazio: o habitual
+Crear una presentación con el esquema	Criar uma apresentação com a estrutura
+Enviar el esquema a RustyWriter	Enviar a estrutura para o RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	O documento não tem títulos: cada Título 1 é um diapositivo, e os títulos abaixo e as listas, os seus marcadores
+Solo se han pasado las primeras {} diapositivas	Só foram criados os primeiros {} diapositivos
+La presentación no tiene títulos ni viñetas que pasar	A apresentação não tem títulos nem marcadores para enviar
+no hay dónde dejar el archivo	não há onde colocar o ficheiro
 Eje vertical	Eixo vertical
 Etiquetas de datos	Etiquetas de dados
 Todo el gráfico	Todo o gráfico
@@ -3983,3 +4026,4 @@ Título del eje horizontal	Título do eixo horizontal
 Título del eje secundario	Título do eixo secundário
 Título del eje vertical	Título do eixo vertical
 1 fórmula	1 fórmula
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A apresentação inicia sozinha demasiados vídeos ou sons: clique nos que faltarem

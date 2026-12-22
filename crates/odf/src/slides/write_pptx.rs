@@ -226,6 +226,8 @@ struct Ctx<'m> {
     id: u32,
     /// Model id of the slide's shapes (`Shape::id`) to their id in the file.
     ids: HashMap<u32, u32>,
+    /// Clips of the slide that say how they play, by their id in the file.
+    clips: Vec<(u32, super::media::Clip)>,
     used: std::collections::HashSet<u32>,
     /// How many slides there are, for the links to them.
     slides: usize,
@@ -236,7 +238,7 @@ struct Ctx<'m> {
 }
 impl Ctx<'_> {
     fn new<'m>(rels: Rels, media: &'m [String]) -> Ctx<'m> {
-        Ctx { rels, media, id: 1, ids: HashMap::new(), used: Default::default(), slides: 0, theme: Default::default(), area: None }
+        Ctx { rels, media, id: 1, ids: HashMap::new(), clips: vec![], used: Default::default(), slides: 0, theme: Default::default(), area: None }
     }
     fn next(&mut self) -> String {
         self.id += 1;
@@ -452,7 +454,8 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
         }
     }
     let ids = std::mem::take(&mut ctx.ids);
-    x.0 += &super::animations::to_pptx(&l.animations, &ids, &mut |m| ctx.sound(m));
+    let clips = std::mem::take(&mut ctx.clips);
+    x.0 += &super::animations::to_pptx(&l.animations, &clips, &ids, &mut |m| ctx.sound(m));
     ctx.ids = ids;
     x.raw("</p:sld>");
     x.0
@@ -709,6 +712,9 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     };
     let mut cnv = cnv;
     if let (Some(c), Kind::Image { .. }) = (&f.clip, &f.kind) {
+        if c.play != Default::default() {
+            ctx.clips.extend(id.parse().ok().map(|id| (id, *c)));
+        }
         let d = ctx.media.get(c.middle).cloned().unwrap_or_default();
         let link = ctx.rels.set(if c.video { "video" } else { "audio" }, &d, false);
         let media = ctx.rels.set(super::media::REL_MEDIA, &d, false);

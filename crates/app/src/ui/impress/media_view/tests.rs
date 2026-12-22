@@ -2,6 +2,7 @@ use super::*;
 use crate::ui::tests::Bench;
 
 const SOUND: &[u8] = b"ID3 not really a sound";
+const FILM: &[u8] = b"\0\0\0\x18ftypmp42 not really a film";
 
 /// A blank presentation with a sound clip on its first slide.
 fn with_sound() -> Vec<u8> {
@@ -21,14 +22,24 @@ fn with_sound_at(target: &str) -> Vec<u8> {
     q.set("ppt/media/image9.png", b"\x89PNG\r\n\x1a\n".to_vec());
     q.write().unwrap()
 }
+/// A film in the place of the sound.
+fn with_film() -> Vec<u8> {
+    let mut q = ooxml::Package::from_bytes(with_sound_at("../media/media1.mp4\"")).unwrap();
+    for (n, de, a) in [("ppt/slides/slide1.xml", "audioFile", "videoFile"), ("ppt/slides/_rels/slide1.xml.rels", "relationships/audio", "relationships/video")] {
+        let s = String::from_utf8(q.part(n).unwrap()).unwrap().replace(de, a);
+        q.set(n, s.into_bytes());
+    }
+    q.set("ppt/media/media1.mp4", FILM.to_vec());
+    q.write().unwrap()
+}
 
 #[test]
 fn a_click_on_a_clip_in_the_show_plays_it() {
     let mut b = Bench::new();
     // The file stays while the test runs: the editor reads it again.
     let tmp = testdir::TempDir::new("media-view");
-    let p = tmp.join("sound.pptx");
-    std::fs::write(&p, with_sound()).unwrap();
+    let p = tmp.join("film.pptx");
+    std::fs::write(&p, with_film()).unwrap();
     b.app.open(p.clone());
     b.wait();
     assert_eq!(b.app.make(Action::Present), Some(WindowCommand::Fullscreen(true)));
@@ -38,8 +49,8 @@ fn a_click_on_a_clip_in_the_show_plays_it() {
     // The clip is at the top left corner, 100 pt wide on a 960 pt slide.
     let r = b.app.show_click(40., 40.);
     let Some(WindowCommand::OpenExternal(f)) = r else { panic!("{r:?}") };
-    assert_eq!(std::fs::read(&f).unwrap(), SOUND);
-    assert!(f.ends_with(".mp3"));
+    assert_eq!(std::fs::read(&f).unwrap(), FILM);
+    assert!(f.ends_with(".mp4"));
     // Elsewhere, the show goes on.
     assert_ne!(b.app.show_click(600., 300.), Some(WindowCommand::OpenExternal(f)));
     std::fs::remove_file(p).unwrap();

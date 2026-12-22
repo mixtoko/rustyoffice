@@ -1028,3 +1028,12 @@ Este libro ya lee demasiados libros	Este livro já lê demasiados livros
 No existe ese libro	Esse livro não existe
 Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Esta folha tem um desenho de cabeçalho que o RustyOffice não sabe alterar
 Un ODS solo guarda una imagen en cada encabezado o pie de página.	Um ODS só guarda uma imagem em cada cabeçalho ou rodapé.
+Los datos XML propios del documento (customXml) no se guardan en ODT.	Os dados XML próprios do documento (customXml) não são guardados em ODT.
+elige un vídeo o un sonido	escolha um vídeo ou um som
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	mostra os valores como diferenças, acumulados ou percentagens de outro elemento
+se ordena por los valores de una sola columna	ordena-se pelos valores de uma só coluna
+se ordena por un valor que no tiene	ordena-se por um valor que não tem
+tiene un valor de un campo que no existe	tem um valor de um campo que não existe
+usa una función que no se conoce aquí	usa uma função que aqui não se conhece
+Una tabla dinámica admite 256 valores como mucho	Uma tabela dinâmica aceita no máximo 256 valores
+tiene más de 256 valores	tem mais de 256 valores

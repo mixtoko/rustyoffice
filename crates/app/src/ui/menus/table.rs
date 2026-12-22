@@ -194,7 +194,7 @@ const QUIT: Row = Always("Salir", "Ctrl+Q", Action::Menus(Go::Quit));
 const FILE_WRITER: &[Row] = &[
     NEW, TEMPLATES, Do("Nuevas etiquetas…", opens(Open::Labels)), Do("Nuevas tarjetas de visita…", opens(Open::Cards)), OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
-    PDF, SIGNED_PDF, Do("Exportar a EPUB…", file(Fi::ExportEpub)), MAIL, Line,
+    PDF, SIGNED_PDF, Do("Exportar a EPUB…", file(Fi::ExportEpub)), MAIL, Do("Crear una presentación con el esquema", file(Fi::OutlineToSlides)), Line,
     Always("Comparar documento…", "", wr(Wr::Compare(Task::Compare))), Always("Combinar documento…", "", wr(Wr::Compare(Task::Combine))), Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
@@ -210,7 +210,7 @@ const FILE_CALC: &[Row] = &[
 const FILE_IMPRESS: &[Row] = &[
     NEW, TEMPLATES, OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
     SAVE, SAVE_AS, SAVE_COPY, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
-    PDF, SIGNED_PDF, Do("Exportar diapositiva como PNG…", im(Im::ExportPng)), Do("Exportar diapositiva como SVG…", od(OpD::Export(true))), Do("Exportar todas como PNG…", master(OpP::PngAll)), MAIL, Line,
+    PDF, SIGNED_PDF, Do("Exportar diapositiva como PNG…", im(Im::ExportPng)), Do("Exportar diapositiva como SVG…", od(OpD::Export(true))), Do("Exportar todas como PNG…", master(OpP::PngAll)), MAIL, Do("Enviar el esquema a RustyWriter", file(Fi::OutlineToText)), Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
 ];
@@ -438,7 +438,7 @@ const FORMAT_IMPRESS: &[Row] = &[
     TEXT, ALIGN_TEXT, SLIDE_LISTS, Line,
     BRUSH, Line,
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), Line,
-    PLACE, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, CLICK, Line,
+    PLACE, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
     ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, Rest,
 ];
 const FORMAT_DRAW: &[Row] = &[

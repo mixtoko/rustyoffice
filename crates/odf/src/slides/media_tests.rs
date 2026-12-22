@@ -62,3 +62,70 @@ fn videos_survive_odp_both_ways() {
     assert!(clips[0].video);
     assert_eq!(f.media_bytes(&clips[0].part).unwrap(), VIDEO);
 }
+
+/// How every clip of a presentation plays, and the effects of its first slide.
+fn played(b: Vec<u8>) -> (Vec<presentation::edit::MediaPlay>, Vec<Vec<presentation::animation::Effect>>) {
+    let mut e = Editor::new(b).unwrap();
+    let c = e.media(0);
+    (c.iter().map(|c| e.media_play(0, c.shape)).collect(), e.effects(0).iter().map(|c| c.iter().map(|a| a.effect).collect()).collect())
+}
+
+#[test]
+fn how_clips_play_goes_both_ways() {
+    use presentation::animation::{Call, Effect, Start};
+    use presentation::edit::{MediaPlay, MediaStart, ALL_SLIDES};
+    let mut e = Editor::new(with_video()).unwrap();
+    let film = e.media(0)[0].shape;
+    let png = b"\x89PNG\r\n\x1a\n".to_vec();
+    let song = e.insert_media(0, b"ID3 a song".to_vec(), "mp3", "audio/mpeg", "song.mp3", png.clone(), (100., 60.)).unwrap();
+    // One that only loops when clicked, without any effect.
+    let other = e.insert_media(0, b"ID3 another".to_vec(), "mp3", "audio/mpeg", "other.mp3", png, (100., 60.)).unwrap();
+    let shape = e.insert_shape(0, 0, [10., 10., 50., 50.]).unwrap();
+    e.set_effect(0, &[shape], Some((Effect::Fade, false))).unwrap();
+    e.set_media_play(0, song, &MediaPlay { start: MediaStart::Auto, looping: true, slides: ALL_SLIDES, hide: true }).unwrap();
+    e.set_media_play(0, film, &MediaPlay { start: MediaStart::Effect(Start::AfterPrevious), ..Default::default() }).unwrap();
+    e.set_media_play(0, other, &MediaPlay { looping: true, slides: 3, ..Default::default() }).unwrap();
+    let pptx = e.bytes().unwrap();
+    let want = played(pptx.clone());
+    assert_eq!(want.1, [vec![Effect::Media(Call::Play)], vec![Effect::Fade, Effect::Media(Call::Play)]]);
+    let odp = from_pptx(&pptx).unwrap();
+    assert!(!odp.warnings.iter().any(|a| a.contains("animaciones")), "{:?}", odp.warnings);
+    let mut z = zip::ZipArchive::new(Cursor::new(&odp.bytes)).unwrap();
+    let mut c = String::new();
+    z.by_name("content.xml").unwrap().read_to_string(&mut c).unwrap();
+    assert!(c.contains("anim:command=\"play\"") && c.contains("presentation:preset-class=\"media-call\" presentation:preset-id=\"ooo-media-start\""), "{c}");
+    assert!(c.contains("draw:name=\"Loop\" draw:value=\"true\""), "{c}");
+    let back = to_pptx(&odp.bytes).unwrap();
+    assert!(!back.warnings.iter().any(|a| a.contains("animaciones")), "{:?}", back.warnings);
+    assert_eq!(played(back.bytes), want);
+}
+
+#[test]
+fn what_libreoffice_writes_of_a_clip_is_read() {
+    // As it converts them: the preset has no name.
+    let base = from_pptx(&with_video()).unwrap().bytes;
+    let mut z = zip::ZipArchive::new(Cursor::new(base)).unwrap();
+    let mut w = zip::ZipWriter::new(Cursor::new(vec![]));
+    for k in 0..z.len() {
+        let mut f = z.by_index(k).unwrap();
+        let n = f.name().unwrap().to_string();
+        let mut b = vec![];
+        f.read_to_end(&mut b).unwrap();
+        if n == "content.xml" {
+            let mut s = String::from_utf8(b).unwrap();
+            let at = s[..s.find("<draw:plugin").unwrap()].rfind("<draw:frame").unwrap();
+            s.insert_str(at + "<draw:frame".len(), " xml:id=\"clip\" draw:id=\"clip\"");
+            let node = |start: &str, cmd: &str| format!("<anim:par smil:begin=\"0s\" smil:fill=\"hold\"><anim:par smil:begin=\"0s\" smil:fill=\"hold\"><anim:par smil:begin=\"0s\" smil:fill=\"hold\" presentation:node-type=\"{start}\" presentation:preset-class=\"media-call\" presentation:preset-id=\"\"><anim:command smil:dur=\"2s\" smil:fill=\"hold\" smil:targetElement=\"clip\" anim:command=\"{cmd}\"/></anim:par></anim:par></anim:par>");
+            let anim = format!("<anim:par presentation:node-type=\"timing-root\"><anim:seq presentation:node-type=\"main-sequence\">{}{}{}</anim:seq><anim:audio smil:begin=\"indefinite\" smil:repeatCount=\"indefinite\"/></anim:par>", node("after-previous", "play"), node("on-click", "stop"), node("on-click", "verb"));
+            let end = s.find("</draw:page>").unwrap();
+            s.insert_str(s[..end].rfind("<presentation:notes").unwrap_or(end), &anim);
+            b = s.into_bytes();
+        }
+        w.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+        w.write_all(&b).unwrap();
+    }
+    let (plays, effects) = played(to_pptx(&w.finish().unwrap().into_inner()).unwrap().bytes);
+    use presentation::animation::{Call, Effect};
+    assert_eq!(plays[0].start, presentation::edit::MediaStart::Auto);
+    assert_eq!(effects, [vec![Effect::Media(Call::Play)], vec![Effect::Media(Call::Stop)]]);
+}

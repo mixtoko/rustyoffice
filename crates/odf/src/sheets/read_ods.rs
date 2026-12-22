@@ -125,6 +125,9 @@ struct Ods {
     /// Data styles by name.
     data: HashMap<String, Node>,
     default: Option<Node>,
+    /// Height that the file gives to the rows that say none, in points. LibreOffice never writes it
+    /// and fits them to their letters; this program does, for the sheet to keep its measures.
+    row_default: Option<f64>,
     fonts: HashMap<String, String>,
     views: HashMap<String, View>,
     active: Option<String>,
@@ -321,7 +324,10 @@ struct Sheet {
     /// The scenarios of this sheet, already in XLSX.
     scenarios: String,
     header: (Option<(u32, u32)>, Option<(u32, u32)>),
-    default_height: Option<f64>,
+    /// That of the rows after the last one, and whether it is fixed.
+    default_height: Option<(f64, bool)>,
+    /// The rows after the last one are hidden.
+    default_hidden: bool,
     filter: Option<(u32, u32, u32, u32, String)>,
     filtered: bool,
     /// Named database ranges, which are Excel tables: their `table` part without its id.
@@ -493,6 +499,10 @@ struct ReadState {
     spans: Vec<((u32, u32, u32, u32), u32)>,
     /// Empty formatted rows waiting.
     pending_items: Vec<(u32, u32, RowFormat)>,
+    /// Long blocks of them that were not written.
+    dropped: Vec<RowFormat>,
+    /// There are empty rows, seen and without a format.
+    plain: bool,
     /// Validation per cell already written: (name, row, c0, c1).
     val: Vec<(String, u32, u32, u32)>,
     y: f64,
@@ -832,6 +842,8 @@ impl Ods {
             if n == "default-style" {
                 if h.attr("family") == Some("table-cell") {
                     self.default = Some(h);
+                } else if h.attr("family") == Some("table-row") {
+                    self.row_default = h.child("table-row-properties").and_then(|p| p.attr("row-height")).and_then(points).filter(|a| *a > 0. && *a < 410.);
                 }
                 continue;
             }
@@ -1131,7 +1143,7 @@ impl Ods {
             let size = p.get("font-size").and_then(points).filter(|s| *s > 0. && *s < 410.).unwrap_or(10.);
             // The lines of Calibri are somewhat lower.
             let calibri = p.get("font-name").or(p.get("font-family")).is_some_and(|n| ["Calibri", "Carlito"].contains(&n.trim_matches(['\'', '"'])));
-            self.row_height = size.max(1.) * if calibri { 1.2524 } else { 1.28 };
+            self.row_height = self.row_default.unwrap_or(size.max(1.) * if calibri { 1.2524 } else { 1.28 });
         }
         let style_id = self.style_id(name);
         let font = self.font_xml(&p, false);
@@ -1436,7 +1448,8 @@ impl Ods {
         }
         let default_row_height = self.row_height;
         // One that fits its text and says some more, as Excel leaves them, will be fitted.
-        if !fmt.fixed && fmt.height.is_some_and(|a| (-0.6..1.3).contains(&(a - default_row_height))) {
+        let fitted = if self.row_default.is_some() { -0.05..0.05 } else { -0.6..1.3 };
+        if !fmt.fixed && fmt.height.is_some_and(|a| fitted.contains(&(a - default_row_height))) {
             fmt.height = None;
         }
         if vis.as_deref().is_some_and(|v| v != b"visible") {
@@ -1604,6 +1617,8 @@ impl Ods {
             let fmt = RowFormat { folded: false, ..fmt };
             if fmt != RowFormat::default() && rep > first {
                 st.pending_items.push((st.row + first, rep - first, fmt));
+            } else if rep > first {
+                st.plain = true;
             }
         } else {
             self.flush_pending(h, st, false);
@@ -1650,11 +1665,15 @@ impl Ods {
             let huge = n as u64 > 4096 || self.formatted_rows + n as u64 > MAX_FORMATTED_ROWS;
             if huge {
                 if end && i == last && !fmt.hidden && fmt.xf.is_none() {
-                    h.default_height = fmt.height;
-                } else if fmt.hidden {
-                    self.warning("No se conservan algunas filas ocultas vacías.");
+                    h.default_height = fmt.height.map(|a| (a, fmt.fixed));
+                    st.dropped.retain(|x| x.height != fmt.height || x.hidden || x.xf.is_some());
+                } else if end && i == last && fmt.hidden && fmt.xf.is_none() && !st.plain {
+                    h.default_hidden = true;
+                    st.dropped.retain(|x| !x.hidden);
                 } else {
-                    self.warning("Se omitió el formato de algunas filas vacías.");
+                    // What the default says is not lost: it is known at the end.
+                    st.dropped.truncate(100);
+                    st.dropped.push(fmt);
                 }
                 continue;
             }
@@ -1665,6 +1684,9 @@ impl Ods {
                 Self::write_row(h, st, f + k, fmt);
             }
             st.n = saved_n;
+        }
+        for x in if end { std::mem::take(&mut st.dropped) } else { vec![] } {
+            self.warning(if x.hidden { "No se conservan algunas filas ocultas vacías." } else { "Se omitió el formato de algunas filas vacías." });
         }
     }
 
@@ -2618,10 +2640,13 @@ impl Ods {
             o.push_str(&format!("<selection pane=\"{panel}\" activeCell=\"{cur}\" sqref=\"{cur}\"/>"));
         }
         o.push_str("</sheetView></sheetViews>");
-        let height = h.default_height.unwrap_or(self.row_height);
+        let (height, fixed) = h.default_height.unwrap_or((self.row_height, false));
         o.push_str(&format!("<sheetFormatPr defaultRowHeight=\"{}\"", short(height)));
-        if h.default_height.is_some() {
+        if fixed {
             o.push_str(" customHeight=\"1\"");
+        }
+        if h.default_hidden {
+            o.push_str(" zeroHeight=\"1\"");
         }
         for (n, m) in [("outlineLevelRow", h.outline.0.max), ("outlineLevelCol", h.outline.1.max)] {
             if m > 0 {

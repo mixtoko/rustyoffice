@@ -438,15 +438,38 @@ pub(crate) fn without_signs(f: &str) -> String {
     (0..close[v.len()]).for_each(|_| o.push(')'));
     o
 }
-/// The other way round, to show it. `None`: it has none of those functions.
+/// Names of functions as Excel writes them. IFERROR, SUMIFS and others have no
+/// prefix, but files that were an XLS may bring them with it, and Excel does not know them so.
 /// LibreOffice does not know `_xlfn.SINGLE` nor `_xlfn.ANCHORARRAY`: it writes them in lower
 /// case, and with the error they give there.
 pub(crate) fn known_names(f: String) -> String {
+    let f = if f.contains(PREFIX) { without_needless(&f).unwrap_or(f) } else { f };
     if !f.contains("_xlfn.anchorarray(") && !f.contains("_xlfn.single(") {
         return f;
     }
     f.replace("_xlfn.anchorarray(", "_xlfn.ANCHORARRAY(").replace("_xlfn.single(", "_xlfn.SINGLE(")
 }
+const PREFIX: &str = "_xlfn.";
+/// The formula without the prefixes that should not be there; `None` if it has none of them.
+fn without_needless(f: &str) -> Option<String> {
+    use ooxml::without_needless_prefix as needless;
+    // Most have only prefixes that are needed: seen without cutting them in pieces.
+    f.match_indices(PREFIX).find(|(i, _)| {
+        // As far as the longest of those names goes: there may be thousands of prefixes.
+        let k = f.as_bytes()[*i..].iter().take(32).position(|b| *b == b'(');
+        k.is_some_and(|k| needless(&f[*i..i + k]).is_some())
+    })?;
+    let v = tokens(f);
+    let mut o = String::with_capacity(f.len());
+    for (i, x) in v.iter().enumerate() {
+        match x {
+            Token::Ident(t) if v.get(i + 1) == Some(&Token::Op("(")) => o.push_str(needless(t).unwrap_or(t)),
+            x => o.push_str(x.text()),
+        }
+    }
+    Some(o)
+}
+/// The other way round, to show it. `None`: it has none of those functions.
 pub(crate) fn with_signs(f: &str) -> Option<String> {
     if !f.contains("SINGLE(") && !f.contains("ANCHORARRAY(") {
         return None;

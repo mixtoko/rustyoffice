@@ -1008,3 +1008,12 @@ Este libro ya lee demasiados libros	Deze werkmap leest al te veel werkmappen
 No existe ese libro	Die werkmap bestaat niet
 Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Dit blad heeft een koptekstafbeelding die RustyOffice niet kan wijzigen
 Un ODS solo guarda una imagen en cada encabezado o pie de página.	Een ODS bewaart maar één afbeelding per kop- of voettekst.
+Los datos XML propios del documento (customXml) no se guardan en ODT.	De eigen XML-gegevens van het document (customXml) worden niet in ODT opgeslagen.
+elige un vídeo o un sonido	kies een video of een geluid
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	toont de waarden als verschillen, lopende totalen of percentages van een ander item
+se ordena por los valores de una sola columna	is gesorteerd op de waarden van één kolom
+se ordena por un valor que no tiene	is gesorteerd op een waarde die er niet is
+tiene un valor de un campo que no existe	heeft een waarde uit een veld dat niet bestaat
+usa una función que no se conoce aquí	gebruikt een functie die hier niet bekend is
+Una tabla dinámica admite 256 valores como mucho	Een draaitabel kan hoogstens 256 waarden bevatten
+tiene más de 256 valores	heeft meer dan 256 waarden

@@ -392,6 +392,8 @@ pub struct Sheet {
     pub(crate) bases: std::collections::HashMap<u32, (u32, u16, Box<str>)>,
     pub(crate) col_styles: Vec<(u32, u32, u16)>,
     pub height: Axis,
+    /// Height of the rows of the file that do not say it, when those that are not in it are hidden.
+    pub(crate) listed_height: Option<f32>,
     /// Rows the user gave a height to.
     pub(crate) fixed_heights: Vec<u32>,
     pub width: Axis,
@@ -467,6 +469,7 @@ impl Default for Sheet {
             bases: Default::default(),
             col_styles: vec![],
             height: Axis::new(20., vec![]),
+            listed_height: None,
             fixed_heights: vec![],
             width: Axis::new(64., vec![]),
             merged: vec![],

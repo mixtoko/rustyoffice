@@ -229,8 +229,13 @@ pub fn accept(e: &Listener) -> std::io::Result<Stream> {
     }
 }
 
-pub fn prepare_event_loop(b: &mut winit::event_loop::EventLoopBuilder<crate::ui::Event>) -> &mut winit::event_loop::EventLoopBuilder<crate::ui::Event> {
+pub fn prepare_event_loop<T: 'static>(b: &mut winit::event_loop::EventLoopBuilder<T>) -> &mut winit::event_loop::EventLoopBuilder<T> {
     b
+}
+/// winit says itself on which window files are dropped.
+pub fn listen_drops(_: &ActiveEventLoop, _: impl Fn(usize, crate::ui::Event) + Send + 'static) {}
+pub fn surface(_: &Window) -> Option<usize> {
+    None
 }
 /// Each component is its own app for the taskbar, though they are the same program.
 pub fn attributes(a: WindowAttributes, _: &ActiveEventLoop, id: &'static str) -> WindowAttributes {

@@ -1028,3 +1028,12 @@ Este libro ya lee demasiados libros	Questa cartella ne legge già troppe altre
 No existe ese libro	Quella cartella non esiste
 Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Questo foglio ha un disegno di intestazione che RustyOffice non sa modificare
 Un ODS solo guarda una imagen en cada encabezado o pie de página.	Un ODS conserva una sola immagine per ogni intestazione o piè di pagina.
+Los datos XML propios del documento (customXml) no se guardan en ODT.	I dati XML propri del documento (customXml) non si salvano in ODT.
+elige un vídeo o un sonido	scegli un video o un suono
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	mostra i valori come differenze, totali parziali o percentuali di un altro elemento
+se ordena por los valores de una sola columna	è ordinata per i valori di una sola colonna
+se ordena por un valor que no tiene	è ordinata per un valore che non ha
+tiene un valor de un campo que no existe	ha un valore di un campo che non esiste
+usa una función que no se conoce aquí	usa una funzione che qui non si conosce
+Una tabla dinámica admite 256 valores como mucho	Una tabella pivot accetta al massimo 256 valori
+tiene más de 256 valores	ha più di 256 valori

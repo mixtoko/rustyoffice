@@ -35,13 +35,34 @@ pub enum Effect {
     MotionPath(i16, i16),
     /// Any other motion path: `presetID`, 0 for one drawn by hand.
     Path(u16),
+    /// An order to a video or a sound.
+    Media(Call),
+}
+/// What an effect asks of a video or a sound.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Call {
+    Play,
+    /// Plays it, or stops it if it was playing.
+    Toggle,
+    Stop,
+}
+impl Call {
+    /// By the text of a `p:cmd`: `playFrom(0.0)`, `play`, `togglePause`, `resume`, `pause`, `stop`.
+    fn of(s: &str) -> Option<Call> {
+        match s.split('(').next()?.trim() {
+            "play" | "playFrom" | "resume" => Some(Call::Play),
+            "togglePause" => Some(Call::Toggle),
+            "pause" | "stop" => Some(Call::Stop),
+            _ => None,
+        }
+    }
 }
 /// The colour of an effect that takes it from the theme.
 pub const THEME: u32 = 0xFF00_0000;
 impl Effect {
-    /// Emphasis and motion paths: they do not show or hide the shape.
+    /// Emphasis, motion paths and orders to media: they do not show or hide the shape.
     pub fn emphasis(self) -> bool {
-        matches!(self, Effect::Pulse | Effect::Rotate | Effect::Emphasis(..) | Effect::Color(..)) || self.moves()
+        matches!(self, Effect::Pulse | Effect::Rotate | Effect::Emphasis(..) | Effect::Color(..) | Effect::Media(_)) || self.moves()
     }
     pub fn moves(self) -> bool {
         matches!(self, Effect::MotionPath(..) | Effect::Path(_))
@@ -132,6 +153,7 @@ pub(crate) fn effect_of(c: &Elem) -> Option<(Effect, bool)> {
             };
             return Some((e, false));
         }
+        Some("mediacall") => return Some((Effect::Media(Call::of(&first("cmd")?.attr("cmd")?)?), false)),
         _ => return None,
     };
     Some((presets::in_out(id, num("presetSubtype")), output))
@@ -649,7 +671,25 @@ pub(crate) fn ids_of(t: &Elem, shapes: &[u32]) -> BTreeSet<String> {
 
 /// Removes effects and build entries of shapes that are gone, and whatever is left empty.
 pub(crate) fn prune(root: &mut Elem, removed: &BTreeSet<String>) {
+    // How a clip plays goes with it.
+    if let Some(l) = root.child_mut("timing").and_then(root_list) {
+        l.children.retain(|h| !matches!(h, Child::E(e) if clip_of(e).is_some_and(|s| removed.contains(&s))));
+    }
     remove_class(root, removed, None);
+    if root.child("timing").is_some_and(|t| t.child("tnLst").and_then(|l| l.child("par")).and_then(children_of).is_some_and(|l| l.elems().next().is_none())) {
+        root.children.retain(|h| !matches!(h, Child::E(e) if e.is("timing")));
+    }
+}
+/// The list of a slide's sequences, from its `timing`.
+pub(crate) fn root_list(timing: &mut Elem) -> Option<&mut Elem> {
+    timing.child_mut("tnLst")?.child_mut("par").and_then(children_of_mut)
+}
+/// `cNvPr` id of the clip a node of that list is about (`p:video` or `p:audio`).
+pub(crate) fn clip_of(e: &Elem) -> Option<String> {
+    if !e.is("video") && !e.is("audio") {
+        return None;
+    }
+    e.child("cMediaNode")?.child("tgtEl")?.child("spTgt")?.attr("spid")
 }
 
 /// Removes the effects of some shapes (`cNvPr` ids), only those of a preset class if given.
