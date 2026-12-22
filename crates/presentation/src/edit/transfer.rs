@@ -337,7 +337,9 @@ impl Editor {
                 _ => {}
             }
         }
-        let xml = xml.ok_or_else(bad)?;
+        let mut xml = xml.ok_or_else(bad)?;
+        // They cannot be in a file: others would not open it.
+        xml.retain(|c| c >= ' ' || matches!(c, '\t' | '\n' | '\r'));
         // The prefixes here may not be the ones there.
         let root = &self.xml(i)?.0.root;
         let here = [root.prefix().to_string(), root.namespace(A).unwrap_or_else(|| "a".into()), root.namespace(RNS).unwrap_or_else(|| "r".into())];
@@ -346,7 +348,7 @@ impl Editor {
             return Err(bad());
         }
         let map: Vec<(String, String)> = there.iter().cloned().zip(here.iter().cloned()).collect();
-        let mut t = Tree::read(rename_prefixes(&xml, &map).as_bytes()).map_err(|_| bad())?;
+        let mut t = Tree::read(rename_prefixes(&xml, &map).as_bytes()).ok().filter(Tree::is_well_formed).ok_or_else(bad)?;
         let rp = &here[2];
         // Pictures and media become parts of this presentation.
         let mut relationships = Relationships::new();
@@ -432,6 +434,28 @@ mod tests {
         e.delete_shapes(0, &[r]).unwrap();
         let id = e.paste(0, &clip).unwrap()[0];
         assert_eq!(place(&mut e, 0, id), [100., 100., 200., 100.]);
+    }
+    /// Pasted, it could not be saved any more: what was read again was not the same.
+    #[test]
+    fn what_is_not_well_formed_is_not_pasted() {
+        let mut e = Editor::blank();
+        let r = e.insert_shape(0, 0, [100., 100., 200., 100.]).unwrap();
+        let c = e.copy(0, &[(r, [100., 100., 200., 100.])]).unwrap();
+        let clip = e.clip_bytes(0, &c).unwrap();
+        let xml = std::str::from_utf8(find(&clip, 1).unwrap()).unwrap();
+        let with = |a: &str, b: &str| {
+            assert!(xml.contains(a), "{a}");
+            let mut o = MAGIC.to_vec();
+            record(&mut o, 1, xml.replacen(a, b, 1).as_bytes());
+            o
+        };
+        for (a, b) in [("cNvSpPr", "cNvS\"p\"r"), (" name=\"", "m name=\""), (" name=\"", " a=\"\"name=\""), (" name=\"", " name=\"\" name=\"")] {
+            assert!(e.paste_bytes(0, &with(a, b)).is_err(), "{b}");
+        }
+        // A control character in some text goes, and the rest stays.
+        assert_eq!(e.paste_bytes(0, &with(" name=\"", " name=\"\u{1}")).unwrap().len(), 1);
+        let slide = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
+        assert!(!slide.contains('\u{1}'), "{slide}");
     }
     #[test]
     fn shapes_and_their_pictures_travel_to_another_presentation() {
