@@ -523,6 +523,18 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         v
     }
+    /// The same chain and the space around the text when nobody says it. A shape with no named style
+    /// has `standard`, and LibreOffice puts its own if the file does not have one.
+    fn based(&self, family: &str, chain: &[&'a El]) -> (Vec<&'a El>, [Emu; 4]) {
+        let mut v = chain.to_vec();
+        let named = |e: &&El| e.attr("style:name").and_then(|n| self.common.get(&(family, n))).is_some_and(|c| std::ptr::eq(*c, *e));
+        if family != "graphic" || chain.iter().any(named) {
+            return (v, [0; 4]);
+        }
+        let Some(s) = self.common.get(&("graphic", "standard")) else { return (v, [90_000, 45_000, 90_000, 45_000]) };
+        v.insert(v.iter().position(|e| e.is("style:default-style")).unwrap_or(v.len()), s);
+        (v, [0; 4])
+    }
     fn list(&self, n: &str, style_scope: Scope) -> Option<&'a El> {
         let a = if style_scope == Scope::Content { 0 } else { 1 };
         self.lists.get(&(a, n)).or_else(|| self.lists.get(&(2, n))).copied()
@@ -857,7 +869,8 @@ impl<'a, 'b> Odp<'a, 'b> {
         let with_text = |f: &mut Shape, content: &El| {
             let pars = self.paragraphs(content, &base);
             let mut cu = body_props(&custom);
-            cu.margins = padding(&custom, &string, placeholder.is_some() && style_scope == Scope::Content);
+            let (whole, usual) = self.based(family, &string);
+            cu.margins = padding(&custom, &whole, placeholder.is_some() && style_scope == Scope::Content, usual);
             cu.paragraphs = pars;
             f.text = Some(cu);
         };
@@ -1576,17 +1589,17 @@ fn odf_box(e: &El) -> Rect {
 }
 
 /// The space around the text. `own` are the styles of the shape and `whole`, with those of its
-/// master too; `inherits`, that saying nothing leaves it to the master. What nobody says is 0.
-fn padding(own: &[&El], whole: &[&El], inherits: bool) -> Option<[Emu; 4]> {
+/// master too; `inherits`, that saying nothing leaves it to the master. What nobody says is `usual`.
+fn padding(own: &[&El], whole: &[&El], inherits: bool, usual: [Emu; 4]) -> Option<[Emu; 4]> {
     const SIDES: [&str; 4] = ["fo:padding-left", "fo:padding-top", "fo:padding-right", "fo:padding-bottom"];
     let t = "style:graphic-properties";
     let says = |c: &[&El]| SIDES.iter().chain(&["fo:padding"]).any(|k| prop(c, t, k).is_some());
     if inherits && !says(own) {
         return None;
     }
-    Some(SIDES.map(|k| {
+    Some([0, 1, 2, 3].map(|i| {
         // The nearest style that says that side or all of them.
-        whole.iter().find_map(|e| [k, "fo:padding"].iter().find_map(|k| prop(&[*e], t, k))).and_then(length).unwrap_or(0)
+        whole.iter().find_map(|e| [SIDES[i], "fo:padding"].iter().find_map(|k| prop(&[*e], t, k))).and_then(length).unwrap_or(usual[i])
     }))
 }
 fn is_hidden(e: &El) -> bool {
