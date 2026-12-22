@@ -592,7 +592,7 @@ pub struct Object {
     /// Alternative text, for readers that cannot see it.
     pub alt: String,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub enum Drawing {
     /// Its bytes, the part hidden on each side, and its brightness and colours.
     Image { data: Arc<Vec<u8>>, clip: [f32; 4], look: ooxml::picture::Look },
@@ -614,6 +614,35 @@ pub enum Drawing {
     Turned(Box<Drawing>, i8),
     /// A box that is made taller if its text does not fit.
     Grows(Box<Drawing>),
+}
+/// The bytes of a picture, told from others without writing them all: what is read is compared at
+/// each key as it is shown here.
+pub(crate) struct Bytes<'a>(pub &'a [u8]);
+impl std::fmt::Debug for Bytes<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        let (parts, rest) = self.0.as_chunks::<8>();
+        let mix = |h: u64, v: u64| (h.rotate_left(5) ^ v).wrapping_mul(0x517c_c1b7_2722_0a95);
+        let h = parts.iter().fold(0, |h, p| mix(h, u64::from_le_bytes(*p)));
+        write!(f, "{} bytes {:x}", self.0.len(), rest.iter().fold(h, |h, b| mix(h, *b as u64)))
+    }
+}
+impl std::fmt::Debug for Drawing {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Drawing::Image { data, clip, look } => write!(f, "Image({:?}, {clip:?}, {look:?})", Bytes(data)),
+            Drawing::Chart(c) => write!(f, "Chart({c:?})"),
+            Drawing::Rect { blocks, background, border, margin, vertical, ellipse } => write!(f, "Rect({blocks:?}, {background:?}, {border:?}, {margin:?}, {vertical:?}, {ellipse})"),
+            Drawing::Line { thickness, color, rise } => write!(f, "Line({thickness:?}, {color:?}, {rise})"),
+            Drawing::Group(v) => write!(f, "Group({v:?})"),
+            Drawing::Art(a) => write!(f, "Art({a:?})"),
+            Drawing::Figure { geometry, background, border, inside } => write!(f, "Figure({geometry:?}, {background:?}, {border:?}, {inside:?})"),
+            Drawing::Label(l) => write!(f, "Label({l:?})"),
+            Drawing::Stub(t) => write!(f, "Stub({t:?})"),
+            Drawing::Washout(d) => write!(f, "Washout({d:?})"),
+            Drawing::Turned(d, n) => write!(f, "Turned({d:?}, {n})"),
+            Drawing::Grows(d) => write!(f, "Grows({d:?})"),
+        }
+    }
 }
 
 /// Text drawn as a shape: a watermark or WordArt.

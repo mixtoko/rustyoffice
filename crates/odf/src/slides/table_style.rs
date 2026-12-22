@@ -46,7 +46,7 @@ pub fn look(style: &Node, t: &Theme, on: &[bool; 6], size: (usize, usize), (f, c
         o.borders[k] = parts.iter().find_map(|p| {
             let b = p.path(&["tcStyle", "tcBdr"])?;
             let q = if border || !p.is("wholeTbl") { b.child(outside).or(if border { None } else { b.child(inside) }) } else { b.child(inside) }?;
-            let l = |color, width| Line { color, width, dash: DashStyle::Solid, begin: None, end: None };
+            let l = |color, width| Line { color, width, ..Default::default() };
             match (q.child("ln"), q.child("lnRef")) {
                 (Some(n), _) if n.child("noFill").is_some() => Some(l(None, 0)),
                 (Some(n), _) => Some(l(Some(n.child("solidFill").and_then(rgb)?), n.num::<i64>("w").unwrap_or(12_700).clamp(0, 1_000_000))),
