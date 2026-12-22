@@ -119,8 +119,28 @@ fn personal_dictionary() {
     std::fs::write(&r, "Folio\nxyzzy\notra\nnueva\n").unwrap();
     p.remove("xyzzy").unwrap();
     p.remove("no está").unwrap();
-    assert_eq!((std::fs::read_to_string(&r).unwrap().as_str(), p.words()), ("Folio\nnueva\notra\n", vec!["Folio".to_string(), "nueva".into(), "otra".into()]));
+    assert_eq!((std::fs::read_to_string(&r).unwrap().as_str(), p.words()), ("Folio\notra\nnueva\n", vec!["Folio".to_string(), "nueva".into(), "otra".into()]));
     assert!(!p.contains("xyzzy"));
+    // Comments, lines too long and what is not UTF-8 stay as they were, and what another
+    // window took out does not come back.
+    let long = "x".repeat(crate::MAX_WORD + 1);
+    let odd = [b"# mine\r\nFolio\r\n".as_slice(), long.as_bytes(), b"\nma\xF1ana\nlast"].concat();
+    std::fs::write(&r, &odd).unwrap();
+    p.add("Folio").unwrap();
+    assert_eq!(std::fs::read(&r).unwrap(), odd);
+    p.add("fin").unwrap();
+    assert_eq!(std::fs::read(&r).unwrap(), [odd.as_slice(), b"\nfin\n"].concat());
+    assert!(!p.contains("otra") && p.add("#no").is_err());
+    p.remove("Folio").unwrap();
+    assert_eq!(std::fs::read(&r).unwrap(), [b"# mine\r\n".as_slice(), long.as_bytes(), b"\nma\xF1ana\nlast\nfin\n"].concat());
+    // One too big, or that cannot be read, is left alone.
+    let big = "palabra\n".repeat((5 << 20) / 8);
+    std::fs::write(&r, &big).unwrap();
+    assert!(p.add("nueva").is_err() && p.remove("palabra").is_err());
+    assert_eq!(std::fs::metadata(&r).unwrap().len(), big.len() as u64);
+    std::fs::remove_file(&r).unwrap();
+    std::fs::create_dir(&r).unwrap();
+    assert!(p.add("nueva").is_err() && r.is_dir());
     // No leftover temporary files.
     assert_eq!(std::fs::read_dir(r.parent().unwrap()).unwrap().count(), 1);
     let _ = std::fs::remove_dir_all(&d);
