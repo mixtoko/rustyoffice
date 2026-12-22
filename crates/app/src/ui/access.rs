@@ -262,7 +262,7 @@ fn toggles(a: Action) -> bool {
     matches!(a, Action::Bold | Action::Italic | Action::Underline | Action::Strike | Action::HAlign(_) | Action::ListText(_) | Action::WrapText | Action::Merge | Action::Herr(tools::Hr::Choice(_)))
 }
 fn opens_menu(a: Action) -> bool {
-    matches!(a, Action::FileMenu | Action::StylesMenu | Action::FontsMenu | Action::MenuSize | Action::MenuColor(_) | Action::BordersMenu | Action::ChartMenu | Action::FormatMenu | Action::LineSpacingMenu | Action::InsertMenu | Action::TableMenu | Action::PageMenu | Action::RecentMenu(_)) || format!("{a:?}").contains("Menu")
+    matches!(a, Action::Menus(menus::Go::Top(_) | menus::Go::Sub(..) | menus::Go::More) | Action::FileMenu | Action::StylesMenu | Action::FontsMenu | Action::MenuSize | Action::MenuColor(_) | Action::BordersMenu | Action::ChartMenu | Action::FormatMenu | Action::LineSpacingMenu | Action::InsertMenu | Action::TableMenu | Action::PageMenu | Action::RecentMenu(_)) || format!("{a:?}").contains("Menu")
 }
 fn plain(s: &str) -> String {
     s.replace(['▾', '✓'], "").split_whitespace().collect::<Vec<_>>().join(" ")
@@ -551,6 +551,8 @@ impl App {
         let mut children = vec![];
         let mut focus = None;
         let mut taken = vec![false; l.areas.len()];
+        // Not those of the menus it was opened from, which are still in view.
+        let own = self.menu_levels.last().map_or(0, |l| l.0);
         for (i, c) in v.iter().enumerate() {
             let Some(a) = c.order else { continue };
             let text = if bar::is_document_cmd(c.order) { c.text.clone() } else { crate::lang::tr(&c.text).to_string() };
@@ -571,9 +573,12 @@ impl App {
                 children.push(b.add(id, n));
                 continue;
             }
+            if opens_menu(a) {
+                n.set_has_popup(HasPopup::Menu);
+            }
             n.add_action(Ax::Click);
             // Its area: the first one not taken with its command.
-            if let Some(k) = l.areas.iter().enumerate().position(|(k, &z)| !taken[k] && self.areas[z].1 == a) {
+            if let Some(k) = l.areas.iter().enumerate().position(|(k, &z)| !taken[k] && z >= own && self.areas[z].1 == a) {
                 taken[k] = true;
                 let r = self.areas[l.areas[k]].0;
                 n.set_bounds(bounds(r));
@@ -586,6 +591,9 @@ impl App {
         }
         let _ = notes;
         let mut n = Node::new(Role::Menu);
+        if let Some(s) = self.menu_name(m) {
+            n.set_label(s);
+        }
         n.set_children(children);
         b.add(MENU, n);
         Some((MENU, focus.unwrap_or(MENU)))

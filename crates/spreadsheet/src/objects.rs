@@ -1,5 +1,5 @@
 //! New charts, and moving or removing what floats over the sheet.
-use crate::edit::{Editor, R};
+use crate::edit::{Content as Content2, Editor, R};
 use crate::{Anchor, Content, Sheet, Workbook, Object, Point, Range, MAX_COLS, MAX_ROWS};
 use ooxml::tree::{Tree, Elem};
 use ooxml::parts::{add_part, edit};
@@ -41,6 +41,10 @@ pub fn bbox(h: &Sheet, a: &Anchor) -> [f64; 4] {
     }
 }
 
+/// The top left corner of a cell.
+fn corner((f, c): (u32, u32)) -> Point {
+    Point { col: c.min(MAX_COLS - 1), dx: 0., row: f.min(MAX_ROWS - 1), dy: 0. }
+}
 /// Anchors of the drawing, in the order they are read.
 pub(crate) fn anchor(a: &mut Tree, n: usize) -> Option<&mut Elem> {
     a.root.elems_mut().nth(n)
@@ -80,34 +84,121 @@ impl Editor {
         while let Some(c) = h.objects.iter().map(|o| bbox(&h, &o.anchor)).find(|c| c[0] < x + SIZE.0 && c[0] + c[2] > x && c[1] < y + SIZE.1 && c[1] + c[3] > y) {
             y = c[1] + c[3] + 12.;
         }
-        let p = point(&h, x, y);
+        self.place_chart(l, i, r, point(&h, x, y), SIZE, xml.into_bytes(), None)
+    }
+    /// Puts the part of a chart in the drawing of the sheet.
+    #[allow(clippy::too_many_arguments)]
+    fn place_chart(&mut self, l: &mut Workbook, i: usize, r: Range, p: Point, size: (f64, f64), xml: Vec<u8>, description: Option<&str>) -> R<usize> {
+        let g = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &l.styles.theme);
+        let descr = description.filter(|d| !d.is_empty()).map(|d| format!(" descr=\"{}\"", ooxml::tree::escape(d))).unwrap_or_default();
         self.whole(l, (i, r), |s, l| {
             s.package.refresh();
             let drawing = s.drawing_part(i)?;
             let q = &mut s.package;
             let free = |q: &ooxml::Package, n: &str| (1..).map(|k| format!("xl/{n}{k}.xml")).find(|p| !q.exists(p)).unwrap_or_default();
             let part = free(q, "charts/chart");
-            let rel = add_part(q, &drawing, &part, xml.clone().into_bytes(), "chart", "application/vnd.openxmlformats-officedocument.drawingml.chart+xml").map_err(err)?;
+            let rel = add_part(q, &drawing, &part, xml, "chart", "application/vnd.openxmlformats-officedocument.drawingml.chart+xml").map_err(err)?;
             let n = edit(q, &drawing, |a| {
                 let mut id = 1;
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
                 let e = a.from_text(&format!(
-                    "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:from><xdr:ext cx=\"{}\" cy=\"{}\"/><xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"{id}\" name=\"Gráfico {id}\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{DML}/chart\"><c:chart xmlns:c=\"{DML}/chart\" xmlns:r=\"{REL}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>",
+                    "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:from><xdr:ext cx=\"{}\" cy=\"{}\"/><xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"{id}\" name=\"Gráfico {id}\"{descr}/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{DML}/chart\"><c:chart xmlns:c=\"{DML}/chart\" xmlns:r=\"{REL}\" r:id=\"{rel}\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>",
                     p.col,
                     (p.dx * EMU) as i64,
                     p.row,
                     (p.dy * EMU) as i64,
-                    (SIZE.0 * EMU) as i64,
-                    (SIZE.1 * EMU) as i64
+                    (size.0 * EMU) as i64,
+                    (size.1 * EMU) as i64
                 ));
                 a.root.children.push(ooxml::tree::Child::E(e));
                 Ok(a.root.elems().count() - 1)
             })
             .map_err(err)?;
-            let g = ooxml::chart::read(&Node::read(xml.as_bytes()).map_err(err)?, &l.styles.theme);
             let h = Arc::make_mut(&mut l.sheets[i]);
-            h.objects.push(Object { anchor: Anchor::OneCell(p, SIZE.0, SIZE.1), content: Content::Chart(g.into()), n });
+            h.objects.push(Object { anchor: Anchor::OneCell(p, size.0, size.1), content: Content::Chart(g.into()), n });
             Ok(h.objects.len() - 1)
+        })
+    }
+    /// The part of the chart that is object `k`, to copy it.
+    pub fn chart_source(&mut self, l: &Workbook, i: usize, k: usize) -> Option<(String, Vec<u8>)> {
+        let part = self.chart_part(l, i, k).ok()?;
+        self.package.refresh();
+        let b = self.package.part(&part).ok()?;
+        Some((part, b))
+    }
+    /// Where a chart that was copied is now, by its part.
+    pub fn chart_at(&mut self, l: &Workbook, part: &str) -> Option<(usize, usize)> {
+        let all: Vec<(usize, usize)> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.objects.iter().enumerate().filter(|o| matches!(o.1.content, Content::Chart(_))).map(move |(k, _)| (i, k))).collect();
+        all.into_iter().find(|(i, k)| self.chart_part(l, *i, *k).is_ok_and(|p| p == part))
+    }
+    fn takes_charts(&self, l: &Workbook, i: usize) -> R<()> {
+        if self.is_csv() {
+            return Err("Un CSV no guarda gráficos: guárdalo como Excel para crearlos".into());
+        }
+        if l.sheets[i].protected {
+            return Err("La hoja está protegida".into());
+        }
+        Ok(())
+    }
+    /// A copy of a chart of this workbook, on the cell `at`, that goes on reading the same cells.
+    /// `None` if they are not here. `size` is in pixels.
+    pub fn copy_of_chart(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), size: (f64, f64), part: &[u8], description: Option<&str>) -> R<Option<usize>> {
+        self.takes_charts(l, i)?;
+        let Some(xml) = ooxml::chart::carry::clean(part) else { return Ok(None) };
+        let g = ooxml::chart::read(&Node::read(&xml).map_err(err)?, &l.styles.theme);
+        let here = |r: &String| r.rsplit_once('!').is_some_and(|(n, _)| l.sheet_index(&crate::parse::sheet_name(&format!("{n}!"))).is_some());
+        let mut refs = g.series().flat_map(|s| s.refs.iter().chain([&s.size_ref]).flatten()).chain(&g.title_ref).peekable();
+        if refs.peek().is_none() || !refs.all(here) {
+            return Ok(None);
+        }
+        self.place_chart(l, i, Range::single(at.0, at.1), corner(at), size, xml, description).map(Some)
+    }
+    /// A chart that came with its data, on the cell `at`: the data goes to a new sheet at the end,
+    /// `name` or something like it. Returns the object and the name of the sheet. One step.
+    #[allow(clippy::too_many_arguments)]
+    pub fn paste_chart(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), size: (f64, f64), part: &[u8], name: &str, description: Option<&str>) -> R<(usize, String)> {
+        use ooxml::chart::{carry, data};
+        self.takes_charts(l, i)?;
+        let bad = || "el gráfico copiado no se entiende".to_string();
+        if part.len() > carry::MAX_XML {
+            return Err(bad());
+        }
+        let g = ooxml::chart::read(&Node::read(part).map_err(|_| bad())?, &l.styles.theme);
+        let t = data::table(&g);
+        let cells: Vec<(u32, u32, Option<Content2>, Option<u16>)> = t
+            .rows
+            .iter()
+            .enumerate()
+            .flat_map(|(f, r)| {
+                r.iter().enumerate().filter_map(move |(c, v)| {
+                    // As it is: a text that starts with `=` is not a formula.
+                    let v = match v {
+                        data::Value::Blank => return None,
+                        data::Value::Number(n) => crate::eval::Value::Num(*n),
+                        data::Value::Text(t) => crate::eval::Value::Txt(t.chars().filter(|c| !c.is_control()).take(32_767).collect()),
+                    };
+                    Some((f as u32, c as u32, Some(Content2::from_value(v)), None))
+                })
+            })
+            .collect();
+        if g.series().next().is_none() || cells.is_empty() {
+            return Err(bad());
+        }
+        self.whole(l, (i, Range::single(at.0, at.1)), |s, l| {
+            s.unrecorded(|s| {
+                let last = l.sheets.len() - 1;
+                let n = s.add_sheet(l, last)?;
+                let free = (1..1000).map(|k| if k == 1 { name.to_string() } else { format!("{name} {k}") }).find(|x| s.is_valid_name(l, Some(n), x).is_ok());
+                if let Some(x) = free {
+                    s.rename(l, n, &x)?;
+                }
+                let whole = Range { f0: 0, c0: 0, f1: t.rows.len() as u32 - 1, c1: t.columns.len() as u32 - 1 };
+                s.change(l, n, cells, whole)?;
+                let name = l.sheets[n].name.clone();
+                let xml = carry::with_data(Some(part), &g, &t, &name, &l.styles.theme);
+                let k = s.place_chart(l, i, Range::single(at.0, at.1), corner(at), size, xml, description)?;
+                Ok((k, name))
+            })
         })
     }
     /// Puts a picture with its top-left corner on cell (`f`, `c`), at most 480 pixels wide or

@@ -32,7 +32,7 @@ fn name(c: (u32, u32)) -> String {
 
 impl App {
     /// Entries of a cell's menu for its comment and its link.
-    pub(super) fn note_options(&mut self, v: &mut Vec<bar::Choice>) {
+    pub(in super::super) fn note_options(&mut self, v: &mut Vec<bar::Choice>) {
         let Some((_, _, p)) = self.active() else { return };
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
         let opener = |a: Open| Action::Dialog(Act::Open(a));

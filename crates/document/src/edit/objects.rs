@@ -141,7 +141,7 @@ impl Editor {
     fn drawing(&self, id: u32) -> Option<&Elem> {
         self.root(id).find(id).filter(|e| e.is("drawing"))
     }
-    pub fn alt_text_test(&self, id: u32) -> Option<String> {
+    pub fn alt_text(&self, id: u32) -> Option<String> {
         frame(self.drawing(id)?)?.child("docPr")?.attr("descr")
     }
     pub fn object_info(&self, id: u32) -> Option<ObjectInfo> {
