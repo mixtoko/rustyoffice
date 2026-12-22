@@ -68,8 +68,10 @@ fn change(p: &Path, f: impl FnOnce(&mut Vec<Recent>)) -> std::io::Result<()> {
     let dir = p.parent().ok_or(std::io::ErrorKind::NotFound)?;
     std::fs::create_dir_all(dir)?;
     let c = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join(".lock"))?;
-    // Without waiting forever: if someone else holds it, carry on without it.
-    for _ in 0..50 {
+    // Without waiting forever: if someone else holds it, carry on without it. Tests wait
+    // longer: eight writers syncing to a busy disk can take more than half a second.
+    const TRIES: u32 = if cfg!(test) { 1000 } else { 50 };
+    for _ in 0..TRIES {
         // flock(LOCK_EX | LOCK_NB) on Unix, LockFileEx on Windows.
         if c.try_lock().is_ok() {
             break;
@@ -97,10 +99,29 @@ pub fn record(path: &Path) {
     if !crate::IN_DESKTOP_SESSION.load(Relaxed) || !path.is_absolute() || path.as_os_str().as_encoded_bytes().contains(&b'\n') {
         return;
     }
+    platform::note_recent(path);
     let (Some(p), path) = (file(), path.to_path_buf()) else { return };
     std::thread::spawn(move || {
         let _ = change(&p, |v| set(v, &path, now()));
     });
+}
+/// The most that can be pinned.
+pub const MAX_PINNED: usize = 20;
+fn pins_file() -> Option<PathBuf> {
+    platform::state_base_dir().map(|d| crate::component::folder(&d).join("pinned"))
+}
+/// The documents pinned in the lists, in the order they were pinned.
+pub fn pinned() -> Vec<PathBuf> {
+    pins_file().map(|p| read_from(&p)).unwrap_or_default().into_iter().rev().map(|r| r.path).take(MAX_PINNED).collect()
+}
+/// Pins a document, which then stays however many are opened after it.
+pub fn pin(path: &Path, on: bool) {
+    if !crate::IN_DESKTOP_SESSION.load(Relaxed) || path.as_os_str().as_encoded_bytes().contains(&b'\n') {
+        return;
+    }
+    if let Some(p) = pins_file() {
+        let _ = change(&p, |v| if on { set(v, path, now()) } else { v.retain(|r| r.path != path) });
+    }
 }
 /// Removes one from the list.
 pub fn remove(path: &Path) {
@@ -160,7 +181,7 @@ mod tests {
         if cfg!(windows) { PathBuf::from(format!("C:{s}")) } else { s.into() }
     }
     fn temporal(n: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("oficina-recientes-{n}-{}", std::process::id()));
+        let d = testdir::shared_file(&format!("recent-{n}"));
         let _ = std::fs::remove_dir_all(&d);
         d.join("oficina/recientes")
     }

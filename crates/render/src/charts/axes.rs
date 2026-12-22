@@ -1,0 +1,702 @@
+//! Everything with a horizontal and a vertical axis.
+use super::fit::{moving, Fit};
+use super::*;
+
+/// The plot area. Places are measured along the categories and along the values, from the corner
+/// where both start, so horizontal bars are drawn like the vertical ones.
+#[derive(Clone, Copy)]
+struct Plot {
+    r: Area,
+    horizontal: bool,
+}
+impl Plot {
+    fn along(&self) -> f32 {
+        if self.horizontal { self.r.h } else { self.r.w }
+    }
+    fn up(&self) -> f32 {
+        if self.horizontal { self.r.w } else { self.r.h }
+    }
+    fn at(&self, c: f32, v: f32) -> (f32, f32) {
+        let r = &self.r;
+        if self.horizontal { (r.x + v, r.y + r.h - c) } else { (r.x + c, r.y + r.h - v) }
+    }
+}
+
+/// Start and end values of each point, already stacked.
+fn stack_up(g: &Group, n: usize) -> Vec<Vec<Option<(f64, f64)>>> {
+    let stacked = g.grouping != Grouping::No && g.kind.stacks();
+    let tot: Vec<f64> = if stacked { (0..n).map(|i| g.series.iter().filter_map(|s| s.values.get(i).copied().flatten()).map(f64::abs).sum()).collect() } else { vec![] };
+    let (mut pos, mut neg) = (vec![0f64; n], vec![0f64; n]);
+    g.series
+        .iter()
+        .map(|s| {
+            (0..n)
+                .map(|i| {
+                    let mut v = s.values.get(i).copied().flatten()?;
+                    if !stacked {
+                        return Some((0., v));
+                    }
+                    if g.grouping == Grouping::Pct {
+                        v = if tot[i] > 0. { v / tot[i] } else { 0. };
+                    }
+                    let b = if v >= 0. || g.kind == Kind::Area { &mut pos[i] } else { &mut neg[i] };
+                    let a = *b;
+                    *b += v;
+                    Some((a, *b))
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// How far each error bar goes, down and up, for the value `v` of the point `i`.
+struct Reach<'a> {
+    e: &'a ErrorBars,
+    fixed: f64,
+    /// Standard deviations are measured from the mean, not from each point.
+    mean: Option<f64>,
+}
+impl Reach<'_> {
+    fn new<'a>(e: &'a ErrorBars, values: impl Iterator<Item = f64> + Clone) -> Reach<'a> {
+        let mut center = None;
+        let fixed = match e.size {
+            ErrorSize::Fixed(v) => v,
+            ErrorSize::Deviation(_) | ErrorSize::StandardError => {
+                let n = values.clone().count().max(1) as f64;
+                let mean = values.clone().sum::<f64>() / n;
+                let dev = (values.map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.).max(1.)).sqrt();
+                center = matches!(e.size, ErrorSize::Deviation(_)).then_some(mean);
+                if let ErrorSize::Deviation(k) = e.size { dev * k } else { dev / n.sqrt() }
+            }
+            _ => 0.,
+        };
+        Reach { e, fixed, mean: center }
+    }
+    fn of(&self, i: usize, v: f64) -> (f64, f64) {
+        let own = |x: &[Option<f64>]| x.get(i).or(x.first().filter(|_| x.len() == 1)).copied().flatten().unwrap_or(0.).abs();
+        let (down, up) = match &self.e.size {
+            ErrorSize::Percent(p) => (v.abs() * p / 100., v.abs() * p / 100.),
+            ErrorSize::Custom(plus, minus) => (own(minus), own(plus)),
+            _ => (self.fixed, self.fixed),
+        };
+        let off = self.mean.map_or(0., |m| m - v);
+        (if self.e.minus { down } else { 0. } - off, if self.e.plus { up } else { 0. } + off)
+    }
+}
+
+fn x_of(s: &Series, i: usize) -> f64 {
+    s.xs.get(i).copied().unwrap_or(i as f64 + 1.)
+}
+
+pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
+    let t = d.t;
+    if g.groups.is_empty() {
+        d.text("Gráfico no compatible", a.x + a.w / 2., a.y + a.h / 2., t, 0.5, GRAY, false);
+        return;
+    }
+    let horizontal = g.groups.iter().any(|q| q.kind == Kind::Bars { horizontal: true });
+    let xy = g.groups.iter().all(|q| q.kind.is_xy());
+    // Only areas: from edge to edge.
+    let edge = g.groups.iter().all(|q| q.kind == Kind::Area);
+    let n = g.groups.iter().map(num_cats).max().unwrap_or(0).max(1);
+    let data: Vec<_> = g.groups.iter().map(|q| stack_up(q, n)).collect();
+    let second = g.groups.iter().any(|q| q.secondary);
+    let axis = |k: usize| if k == 1 { &g.y2 } else { &g.y };
+    // Marks for the length there is, more or less.
+    let len = if horizontal { a.w } else { a.h };
+    let marks = (len / (t * if horizontal { 5. } else { 2.6 })).clamp(2., 10.) as f64;
+    let bubbles = g.groups.iter().any(|q| q.kind == Kind::Bubbles);
+    let mut pct = [false; 2];
+    let scales = [0, 1].map(|k| {
+        let (mut mn, mut mx) = (f64::MAX, f64::MIN);
+        let log = axis(k).log.is_some();
+        for (q, v) in g.groups.iter().zip(&data).filter(|x| x.0.secondary as usize == k) {
+            pct[k] |= q.grouping == Grouping::Pct && q.kind.stacks();
+            for p in v.iter().flatten().flatten().filter(|p| !log || p.1 > 0.) {
+                mn = mn.min(p.1);
+                mx = mx.max(p.1);
+            }
+            for (s, v) in q.series.iter().zip(v).filter(|x| !x.0.errors.is_empty()) {
+                for e in s.errors.iter().filter(|e| !e.horizontal) {
+                    let r = Reach::new(e, s.values.iter().flatten().copied());
+                    for (i, p) in v.iter().enumerate() {
+                        let Some(p) = p else { continue };
+                        let (a, b) = r.of(i, s.values[i].unwrap_or(0.));
+                        if !log || p.1 - a > 0. {
+                            mn = mn.min(p.1 - a);
+                        }
+                        mx = mx.max(p.1 + b);
+                    }
+                }
+            }
+            if matches!(q.kind, Kind::Bars { .. } | Kind::Area) && !log {
+                mn = mn.min(0.);
+                mx = mx.max(0.);
+            }
+        }
+        if bubbles && mn < mx && !log {
+            // Room for the bubbles of the edges.
+            let extra = (mx - mn) * 0.12;
+            (mn, mx) = (if mn >= 0. { (mn - extra).max(0.) } else { mn - extra }, mx + extra);
+        }
+        let mut b = axis(k).clone();
+        if pct[k] {
+            b.min = b.min.or((mn >= 0.).then_some(0.));
+            b.max = b.max.or(Some(1.));
+        }
+        Scale::new(&b, mn, mx, marks)
+    });
+    let cats = if xy { vec![] } else { categories(g, n) };
+    let across = xy.then(|| {
+        let all = || g.series().flat_map(|s| (0..s.values.len()).map(|i| x_of(s, i))).filter(|v| g.x.log.is_none() || *v > 0.);
+        let (mut p, mut q) = all().fold((f64::MAX, f64::MIN), |m, v| (m.0.min(v), m.1.max(v)));
+        if g.x.log.is_none() && p < q {
+            // Trend lines that go on past the data.
+            let far = |f: &dyn Fn(&ooxml::chart::Trend) -> f64| g.series().flat_map(|s| &s.trends).map(f).fold(0., f64::max).min((q - p) * 10.);
+            (p, q) = (p - far(&|t| t.backward), q + far(&|t| t.forward));
+        }
+        if bubbles && p < q && g.x.log.is_none() {
+            let extra = (q - p) * 0.08;
+            (p, q) = (if p >= 0. { (p - extra).max(0.) } else { p - extra }, q + extra);
+        }
+        Scale::new(&g.x, p, q, (a.w / (t * 5.)).clamp(2., 10.) as f64)
+    });
+
+    // Which side each axis goes on: at the start (left or bottom) or at the end.
+    let end = |own: &Axis, other_reversed: bool| match own.ticks {
+        Ticks::High => !other_reversed,
+        Ticks::Low => other_reversed,
+        _ => own.at_end != other_reversed,
+    };
+    let (xe, ye) = (end(&g.x, g.y.reversed), end(&g.y, g.x.reversed));
+    let y2e = !ye;
+    let shown = |a: &Axis| !a.hidden && a.ticks != Ticks::None;
+    let mut title = |d: &mut D, s: &Option<String>, vertical: bool, end: bool| {
+        let Some(s) = s.as_ref().map(|s| s.replace('\n', " ")).filter(|s| !s.is_empty()) else { return };
+        let s = d.crop(&s, t, if vertical { a.h } else { a.w });
+        let room = t * 1.6;
+        if vertical {
+            d.vertical(&s, if end { a.x + a.w - t * 0.2 } else { a.x + t }, a.y + a.h / 2., t);
+            a.w -= room;
+            a.x += if end { 0. } else { room };
+        } else {
+            d.text(&s, a.x + a.w / 2., if end { a.y + t } else { a.y + a.h - t * 0.2 }, t, 0.5, GRAY, false);
+            a.h -= room;
+            a.y += if end { room } else { 0. };
+        }
+    };
+    title(d, &g.x.title.clone().filter(|_| !g.x.hidden), horizontal, xe);
+    title(d, &g.y.title.clone().filter(|_| !g.y.hidden), !horizontal, ye);
+    if second {
+        title(d, &g.y2.title.clone().filter(|_| !g.y2.hidden), !horizontal, y2e);
+    }
+
+    // Room for the texts at each side: before and after, along each direction.
+    let texts: [Vec<String>; 2] = [0, 1].map(|k| if (k == 0 || second) && shown(axis(k)) { scales[k].texts(axis(k).format.as_deref(), pct[k]) } else { vec![] });
+    let wide = |d: &mut D, v: &[String]| if v.is_empty() { 0. } else { v.iter().take(200).map(|s| d.width(s, t)).fold(0., f32::max) + t * 0.6 };
+    let mut room = [t * 0.5, t * 0.5, t * 0.5, t * 0.5]; // left, right, top, bottom
+    let mut cat_room = 0.;
+    if horizontal {
+        if shown(&g.x) {
+            cat_room = wide(d, &cats).min(a.w * 0.35 + t * 0.6);
+            room[xe as usize] = cat_room;
+        }
+        for (k, e) in [(0, ye), (1, y2e)] {
+            if !texts[k].is_empty() {
+                room[if e { 2 } else { 3 }] = t * 1.5;
+            }
+        }
+    } else {
+        if shown(&g.x) {
+            room[if xe { 2 } else { 3 }] = t * 1.5;
+        }
+        for (k, e) in [(0, ye), (1, y2e)] {
+            if !texts[k].is_empty() {
+                room[e as usize] = wide(d, &texts[k]);
+            }
+        }
+    }
+    let r = Area { x: a.x + room[0], y: a.y + room[2], w: a.w - room[0] - room[1], h: a.h - room[2] - room[3] };
+    if r.w <= t || r.h <= t {
+        return;
+    }
+    let p = Plot { r, horizontal };
+    let (along, up) = (p.along(), p.up());
+
+    // Grid and texts of the values.
+    let rule = |d: &mut D, k: f32, values: bool, color: Color| {
+        let (a, b) = if values { (p.at(0., k * up), p.at(along, k * up)) } else { (p.at(k * along, 0.), p.at(k * along, up)) };
+        d.line(a.0, a.1, b.0, b.1, 1., color);
+    };
+    for k in [1, 0].into_iter().filter(|k| *k == 0 || second) {
+        let (s, x) = (&scales[k], axis(k));
+        if x.minor_grid {
+            s.minor().iter().for_each(|v| rule(d, s.at(*v), true, mix(0xFFFFFF, x.grid_color.unwrap_or(GRID_COLOR), 0.45)));
+        }
+        let marks = s.marks();
+        if x.grid {
+            marks.iter().for_each(|v| rule(d, s.at(*v), true, x.grid_color.unwrap_or(GRID_COLOR)));
+        }
+        let e = if k == 0 { ye } else { y2e };
+        for (v, text) in marks.iter().zip(&texts[k]) {
+            let q = p.at(if e { along } else { 0. }, s.at(*v) * up);
+            if horizontal {
+                d.text(text, q.0, if e { q.1 - t * 0.5 } else { q.1 + t * 1.2 }, t, 0.5, GRAY, false);
+            } else {
+                d.text(text, q.0 + if e { t * 0.4 } else { -t * 0.4 }, q.1 + t * 0.35, t, !e as u8 as f32, GRAY, false);
+            }
+        }
+    }
+    // Those of the categories, or of the horizontal numbers.
+    let band = along / n as f32;
+    let flip = |c: f32| if g.x.reversed && !xy { along - c } else { c };
+    let center = |i: usize| flip(if edge { if n > 1 { i as f32 / (n - 1) as f32 * along } else { along / 2. } } else { (i as f32 + 0.5) * band });
+    let xpos = |s: &Series, i: usize| match &across {
+        Some(x) => x.at(x_of(s, i)) * along,
+        None => center(i),
+    };
+    let base_y = if xe { r.y - t * 0.5 } else { r.y + r.h + t * 1.2 };
+    if let Some(x) = &across {
+        if g.x.minor_grid {
+            x.minor().iter().for_each(|v| rule(d, x.at(*v), false, mix(0xFFFFFF, GRID_COLOR, 0.45)));
+        }
+        let texts = x.texts(g.x.format.as_deref(), false);
+        for (v, s) in x.marks().iter().zip(texts) {
+            if g.x.grid {
+                rule(d, x.at(*v), false, g.x.grid_color.unwrap_or(GRID_COLOR));
+            }
+            if shown(&g.x) {
+                d.text(&s, r.x + x.at(*v) * along, base_y, t, 0.5, GRAY, false);
+            }
+        }
+    } else {
+        if g.x.grid {
+            let every = (n / MAX_MARKS).max(1);
+            (0..=n).step_by(every).for_each(|i| rule(d, i as f32 / n as f32, false, g.x.grid_color.unwrap_or(GRID_COLOR)));
+        }
+        if !shown(&g.x) {
+        } else if horizontal {
+            let brk = ((t * 1.1 / band).ceil() as usize).max(1);
+            for i in (0..n).step_by(brk) {
+                let s = d.crop(&cats[i], t, cat_room - t * 0.4);
+                let q = p.at(center(i), 0.);
+                d.text(&s, if xe { r.x + r.w + t * 0.4 } else { r.x - t * 0.4 }, q.1 + t * 0.35, t, !xe as u8 as f32, GRAY, false);
+            }
+        } else {
+            let max = cats.iter().take(500).map(|s| d.width(s, t)).fold(0., f32::max) + t * 0.6;
+            let brk = ((max.min(t * 9.) / band).ceil() as usize).max(1);
+            for i in (0..n).step_by(brk) {
+                let s = d.crop(&cats[i], t, band * brk as f32 * 0.98);
+                d.text(&s, r.x + center(i), base_y, t, 0.5, GRAY, false);
+            }
+        }
+    }
+
+    // What leaves the area because of the limits of the axes is cut.
+    let limited = |a: &Axis| a.min.is_some() || a.max.is_some();
+    let cut = limited(&g.x) && xy || limited(&g.y) || second && limited(&g.y2) || g.series().any(|s| !s.trends.is_empty());
+    if cut {
+        d.o.push(Command::Clip { x: r.x - 1., y: r.y - 1., w: r.w + 2., h: r.h + 2. });
+    }
+    let mut first = 0;
+    let mut groups: Vec<(usize, usize)> = g.groups.iter().enumerate().map(|(i, q)| {
+        first += q.series.len();
+        (i, first - q.series.len())
+    }).collect();
+    // Lines are painted on top of bars and areas, and the second axis on top of the first.
+    groups.sort_by_key(|(i, _)| {
+        let q = &g.groups[*i];
+        let k = match q.kind {
+            Kind::Area => 0,
+            Kind::Bars { .. } => 1,
+            _ => 2,
+        };
+        (k, q.secondary)
+    });
+    let mut labels: Vec<(String, f32, f32, f32, Color)> = vec![];
+    // Bars of the same axis share the room of the category.
+    let slots = |q: &Group| if q.grouping == Grouping::No { q.series.len() } else { 1 };
+    let total = |second: bool| g.groups.iter().filter(|q| matches!(q.kind, Kind::Bars { .. }) && q.secondary == second).map(slots).sum::<usize>().max(1);
+    let mut used = [0; 2];
+    for (gi, first) in groups {
+        let q = &g.groups[gi];
+        let side = q.secondary as usize;
+        let s_axis = &scales[side];
+        let up_to = |v: f64| s_axis.at(v) * up;
+        let base = up_to(s_axis.base());
+        if q.kind == Kind::Stock {
+            stock(d, q, &p, band, &center, &up_to);
+        }
+        for (on, s) in q.series.iter().enumerate() {
+            let c = color_of(g, s, first + on);
+            let v = &data[gi][on];
+            let own_color = |i: usize| {
+                let k = s.point_colors.iter().find(|x| x.0 == i).map(|x| x.1);
+                k.unwrap_or_else(|| if q.vary && q.series.len() == 1 && s.color.is_none() { g.palette(i) } else { c })
+            };
+            // Where the labels and the error bars of each point go: along, and from where to where.
+            let mut tops: Vec<(usize, f32, f32, f32)> = vec![];
+            let extras = s.labels.any() || !s.point_labels.is_empty() || !s.errors.is_empty();
+            match q.kind {
+                Kind::Bars { .. } => {
+                    let m = total(q.secondary) as f32;
+                    let overlap = if q.grouping == Grouping::No { q.overlap as f32 / 100. } else { 0. };
+                    let thick = band / (m - (m - 1.) * overlap + q.gap as f32 / 100.).max(0.1);
+                    let step = thick * (1. - overlap);
+                    let k = used[side] + if q.grouping == Grouping::No { on } else { 0 };
+                    let begin = (band - thick - step * (m - 1.)) / 2. + k as f32 * step;
+                    let wide = thick.max(0.6);
+                    let mut last = (f32::MIN, 0., 0.);
+                    for (i, u) in v.iter().enumerate() {
+                        let Some((u, w)) = u else { continue };
+                        let c0 = if g.x.reversed { along - (i as f32 * band + begin) - wide } else { i as f32 * band + begin };
+                        let (v0, v1) = (if *u == 0. { base } else { up_to(*u) }, up_to(*w));
+                        let (lo, hi) = (v0.min(v1), v0.max(v1));
+                        // Many bars on the same dots: those hidden by the last one are not drawn.
+                        if (c0 - last.0).abs() < 0.2 && lo >= last.1 && hi <= last.2 {
+                            continue;
+                        }
+                        last = (c0, lo, hi);
+                        let (a, b) = (p.at(c0, lo), p.at(c0 + wide, hi));
+                        d.o.push(Command::Rect { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs(), color: own_color(i) });
+                        if extras {
+                            tops.push((i, c0 + wide / 2., v0, v1));
+                        }
+                    }
+                }
+                Kind::Area => {
+                    let pts: Vec<(usize, f64, f64)> = v.iter().enumerate().filter_map(|(i, p)| p.map(|p| (i, p.0, p.1))).collect();
+                    if pts.len() > 1 {
+                        let floor = |v: f64| if v == 0. { base } else { up_to(v) };
+                        let mut o: Vec<_> = pts.iter().map(|k| p.at(center(k.0), up_to(k.2))).collect();
+                        o.extend(pts.iter().rev().map(|k| p.at(center(k.0), floor(k.1))));
+                        let c = if q.grouping == Grouping::No && q.series.len() > 1 { mix(0xFFFFFF, c, 0.8) } else { c };
+                        d.o.push(Command::Polygon { points: o, color: c });
+                    }
+                    if extras {
+                        tops.extend(pts.iter().map(|k| (k.0, center(k.0), up_to(k.1), up_to(k.2))));
+                    }
+                }
+                Kind::Bubbles => {
+                    let most = g.groups.iter().filter(|q| q.kind == Kind::Bubbles).flat_map(|q| q.series.iter().flat_map(|s| &s.sizes)).copied().fold(0., f64::max);
+                    let full = r.w.min(r.h) * 0.125;
+                    // The big ones first, so they do not hide the others.
+                    let size = |i: usize| s.sizes.get(i).copied().unwrap_or(1.);
+                    let mut order: Vec<usize> = (0..v.len()).filter(|i| v[*i].is_some() && size(*i) > 0.).collect();
+                    order.sort_by(|a, b| size(*b).total_cmp(&size(*a)));
+                    for i in order {
+                        let Some((_, w)) = v[i] else { continue };
+                        let k = if most > 0. { full * (size(i) / most).sqrt() as f32 } else { full };
+                        let (cx, cy) = p.at(xpos(s, i), up_to(w));
+                        let sides = (k as usize * 2).clamp(12, 60);
+                        let points = (0..sides).map(|j| (cx + k * (j as f32 * TAU / sides as f32).cos(), cy + k * (j as f32 * TAU / sides as f32).sin())).collect();
+                        let stroke = Some(crate::Stroke { thickness: 1., color: 0xFFFFFF, alpha: 1., dash: Dash::Solid });
+                        d.o.push(Command::Figure(Box::new(Figure { contours: vec![(points, true)], fill: Some(Paint::Solid(own_color(i), 0.75)), stroke })));
+                        if extras {
+                            tops.push((i, xpos(s, i), up_to(w), up_to(w)));
+                        }
+                    }
+                }
+                _ => {
+                    let point = |i: usize, w: f64| p.at(xpos(s, i), up_to(w));
+                    line(d, g, q, s, v, c, &own_color, &point);
+                    if extras {
+                        tops.extend(v.iter().enumerate().filter_map(|(i, w)| w.map(|w| (i, xpos(s, i), up_to(w.1), up_to(w.1)))));
+                    }
+                }
+            }
+            for e in &s.errors {
+                let thin = 1f32.max(t * 0.09);
+                let color = e.color.unwrap_or(GRAY);
+                let cap = if e.cap { t * 0.25 } else { 0. };
+                let values = s.values.iter().flatten().copied();
+                let r = if e.horizontal { Reach::new(e, s.xs.iter().copied()) } else { Reach::new(e, values) };
+                for (i, at, _, v1) in tops.iter().take(5_000) {
+                    let (a, b) = match (&across, e.horizontal, v[*i]) {
+                        (Some(x), true, _) => {
+                            let (lo, hi) = r.of(*i, x_of(s, *i));
+                            (p.at(x.at(x_of(s, *i) - lo) * along, *v1), p.at(x.at(x_of(s, *i) + hi) * along, *v1))
+                        }
+                        (_, false, Some((_, w))) => {
+                            let (lo, hi) = r.of(*i, s.values[*i].unwrap_or(0.));
+                            (p.at(*at, up_to(w - lo)), p.at(*at, up_to(w + hi)))
+                        }
+                        _ => continue,
+                    };
+                    d.line(a.0, a.1, b.0, b.1, thin, color);
+                    let flat = e.horizontal != horizontal;
+                    for (k, on) in [(a, e.minus), (b, e.plus)] {
+                        if cap > 0. && on {
+                            if flat {
+                                d.line(k.0, k.1 - cap, k.0, k.1 + cap, thin, color);
+                            } else {
+                                d.line(k.0 - cap, k.1, k.0 + cap, k.1, thin, color);
+                            }
+                        }
+                    }
+                }
+            }
+            if s.labels.any() || !s.point_labels.is_empty() {
+                let format = Some(axis(side).format.as_deref().filter(|_| !pct[side]).unwrap_or("General"));
+                let writer = Writer::new(s, format);
+                let stacked = q.grouping != Grouping::No && q.kind.stacks();
+                let mut last = [f32::MIN; 4];
+                for (i, at, v0, v1) in tops {
+                    if d.labels == 0 {
+                        break;
+                    }
+                    if v[i].is_some_and(|w| !s_axis.holds(w.1)) {
+                        continue;
+                    }
+                    let text = writer.text(s, i, s.values[i], None);
+                    if text.is_empty() {
+                        continue;
+                    }
+                    let l = s.point_labels.iter().find(|p| p.0 == i).and_then(|p| p.1.as_ref()).unwrap_or(&s.labels);
+                    let bar = matches!(q.kind, Kind::Bars { .. });
+                    let usual = match q.kind {
+                        Kind::Bars { .. } if !stacked => LabelPos::Outside,
+                        Kind::Bars { .. } | Kind::Area | Kind::Bubbles => LabelPos::Center,
+                        _ => LabelPos::Top,
+                    };
+                    let pos = l.pos.unwrap_or(usual);
+                    let w = d.width(&text, t);
+                    let sign = if v1 < v0 { -1. } else { 1. };
+                    // Centre of the label.
+                    let half = if horizontal { w / 2. } else { t * 0.4 };
+                    let gap = t * 0.35 + half;
+                    let (mut x, mut y) = match pos {
+                        LabelPos::Center | LabelPos::Best if bar || q.kind == Kind::Area => p.at(at, (v0 + v1) / 2.),
+                        LabelPos::InsideEnd => p.at(at, v1 - sign * gap),
+                        LabelPos::InsideBase => p.at(at, v0 + sign * gap),
+                        LabelPos::Outside => p.at(at, v1 + sign * gap),
+                        _ => p.at(at, v1),
+                    };
+                    match pos {
+                        LabelPos::Top => y -= t * 0.9,
+                        LabelPos::Bottom => y += t * 0.9,
+                        LabelPos::Left => x -= w / 2. + t * 0.6,
+                        LabelPos::Right => x += w / 2. + t * 0.6,
+                        _ => {}
+                    }
+                    let inside = matches!(pos, LabelPos::Center | LabelPos::InsideEnd | LabelPos::InsideBase | LabelPos::Best) && (bar || matches!(q.kind, Kind::Area | Kind::Bubbles));
+                    // One on top of another would not be read.
+                    let b = [x - w / 2., y - t * 0.5, x + w / 2., y + t * 0.5];
+                    if b[0] < last[2] && b[2] > last[0] && b[1] < last[3] && b[3] > last[1] {
+                        continue;
+                    }
+                    last = b;
+                    d.labels -= 1;
+                    labels.push((text, x, y + t * 0.35, w, if inside { contrast(own_color(i)) } else { GRAY }));
+                }
+            }
+            if !s.trends.is_empty() {
+                trends(d, s, c, &across, (&p, s_axis), &center, n, &mut labels);
+            }
+        }
+        if matches!(q.kind, Kind::Bars { .. }) {
+            used[side] += slots(q);
+        }
+    }
+    if cut {
+        d.o.push(Command::EndClip);
+    }
+    // The line of the categories, at zero.
+    if !g.x.hidden {
+        let k = scales[0].at(scales[0].base());
+        rule(d, k, true, 0xBFBFBF);
+    }
+    for (s, x, y, _, c) in labels {
+        d.text(&s, x, y, t, 0.5, c, false);
+    }
+}
+
+/// A line with its marks.
+#[allow(clippy::too_many_arguments)]
+fn line(d: &mut D, g: &Chart, q: &Group, s: &Series, v: &[Option<(f64, f64)>], c: Color, own: &impl Fn(usize) -> Color, at: &impl Fn(usize, f64) -> (f32, f32)) {
+    let wide = d.stroke_of(s);
+    // A single point would not be seen.
+    let marks = q.markers || q.kind == Kind::Dispersion && !s.line && s.marker.is_none() || v.len() <= 1;
+    let lone = v.len() <= 1 && s.marker.is_none_or(|m| m.symbol == Symbol::None);
+    let marked = marks || s.marker.is_some();
+    let mut dots: Vec<(usize, (f32, f32))> = Vec::with_capacity(if marked { v.len() } else { 0 });
+    let show = |i: usize, p: Option<(f64, f64)>| match p {
+        Some(p) => Some(at(i, p.1)),
+        None if g.blanks == Blanks::Zero => Some(at(i, 0.)),
+        None => None,
+    };
+    if s.line {
+        // Without anything special, each stretch on its own; two points on the same dot are one.
+        let plain = !s.dashed && !s.smooth;
+        let one_color = s.point_colors.is_empty();
+        let gap = g.blanks != Blanks::Span;
+        let mut runs: Vec<Vec<(f32, f32)>> = vec![vec![]];
+        let mut ant: Option<(f32, f32)> = None;
+        for (i, p) in v.iter().enumerate() {
+            let Some(p) = show(i, *p) else {
+                if gap && i < s.values.len() {
+                    ant = None;
+                    runs.push(vec![]);
+                }
+                continue;
+            };
+            if marked {
+                dots.push((i, p));
+            }
+            if plain {
+                if let Some(a) = ant {
+                    if (a.0 - p.0).abs() < 0.3 && (a.1 - p.1).abs() < 0.3 {
+                        continue;
+                    }
+                    d.line(a.0, a.1, p.0, p.1, wide, if one_color { c } else { own(i) });
+                }
+            } else if let Some(r) = runs.last_mut() {
+                r.push(p);
+            }
+            ant = Some(p);
+        }
+        if !plain {
+            let runs = runs.into_iter().filter(|r| r.len() > 1).map(|r| (if s.smooth { curve(&r) } else { r }, false)).collect();
+            d.path(runs, wide, c, if s.dashed { Dash::Dashed } else { Dash::Solid });
+        }
+    } else if marked {
+        dots.extend(v.iter().enumerate().filter_map(|(i, p)| Some((i, show(i, *p)?))));
+    }
+    if marked {
+        let dot = Series { marker: None, ..Default::default() };
+        let mut ant = (f32::MIN, f32::MIN);
+        for (i, p) in dots {
+            if (ant.0 - p.0).abs() < 0.3 && (ant.1 - p.1).abs() < 0.3 {
+                continue;
+            }
+            ant = p;
+            d.mark(if lone { &dot } else { s }, marks, i, p, own(i));
+        }
+    }
+}
+
+/// A smooth line through the points.
+fn curve(p: &[(f32, f32)]) -> Vec<(f32, f32)> {
+    // With so many points the stretches are too short for the curve to be seen.
+    if p.len() < 3 || p.len() > 2_000 {
+        return p.to_vec();
+    }
+    let mut o = Vec::with_capacity(p.len() * 8);
+    o.push(p[0]);
+    for i in 0..p.len() - 1 {
+        let (a, b, c, d) = (p[i.saturating_sub(1)], p[i], p[i + 1], p[(i + 2).min(p.len() - 1)]);
+        let steps = ((c.0 - b.0).hypot(c.1 - b.1) / 4.).clamp(2., 24.) as usize;
+        for k in 1..=steps {
+            let t = k as f32 / steps as f32;
+            let f = |a: f32, b: f32, c: f32, d: f32| 0.5 * (2. * b + (c - a) * t + (2. * a - 5. * b + 4. * c - d) * t * t + (3. * b - a - 3. * c + d) * t * t * t);
+            o.push((f(a.0, b.0, c.0, d.0), f(a.1, b.1, c.1, d.1)));
+        }
+    }
+    o
+}
+
+/// The bars of the stock market: from low to high, with the opening and the closing.
+fn stock(d: &mut D, q: &Group, p: &Plot, band: f32, center: &dyn Fn(usize) -> f32, up_to: &dyn Fn(f64) -> f32) {
+    let n = num_cats(q);
+    let four = q.series.len() >= 4;
+    let thin = 1f32.max(d.t * 0.1);
+    let half = (band * 0.2).clamp(1., d.t * 0.8);
+    let dark = 0x404040;
+    for i in 0..n {
+        let v = |k: usize| q.series.get(k).and_then(|s| s.values.get(i).copied().flatten());
+        let all = || (0..q.series.len().min(4)).filter_map(v);
+        let (lo, hi) = all().fold((f64::MAX, f64::MIN), |m, v| (m.0.min(v), m.1.max(v)));
+        if lo > hi {
+            continue;
+        }
+        let c = center(i);
+        let l = |d: &mut D, a: (f32, f32), b: (f32, f32)| d.line(a.0, a.1, b.0, b.1, thin, dark);
+        l(d, p.at(c, up_to(lo)), p.at(c, up_to(hi)));
+        let close = v(if four { 3 } else { 2 });
+        let open = if four { v(0) } else { None };
+        match (open, close) {
+            (Some(o), Some(k)) if q.candles => {
+                let (a, b) = (up_to(o.min(k)), up_to(o.max(k)));
+                let (x, y) = (p.at(c - half, a), p.at(c + half, b));
+                let (x0, y0, w, h) = (x.0.min(y.0), x.1.min(y.1), (x.0 - y.0).abs(), (x.1 - y.1).abs().max(1.));
+                d.o.push(Command::Rect { x: x0, y: y0, w, h, color: if k >= o { 0xFFFFFF } else { dark } });
+                d.o.extend(crate::frame(x0, y0, w, h, thin, dark));
+            }
+            _ => {
+                if let Some(o) = open {
+                    l(d, p.at(c - half, up_to(o)), p.at(c, up_to(o)));
+                }
+                if let Some(k) = close {
+                    l(d, p.at(c, up_to(k)), p.at(c + half, up_to(k)));
+                }
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn trends(d: &mut D, s: &Series, c: Color, across: &Option<Scale>, (p, y): (&Plot, &Scale), center: &dyn Fn(usize) -> f32, n: usize, labels: &mut Vec<(String, f32, f32, f32, Color)>) {
+    let points: Vec<(f64, f64)> = s.values.iter().enumerate().filter_map(|(i, v)| Some((if across.is_some() { x_of(s, i) } else { i as f64 + 1. }, (*v)?))).collect();
+    let (along, up) = (p.along(), p.up());
+    // Categories are at 1, 2, 3…
+    let (c0, c1) = (center(0), if n > 1 { center(1) } else { center(0) + along });
+    let place = |x: f64| match across {
+        Some(a) => a.at(x) * along,
+        None => c0 + (x - 1.) as f32 * (c1 - c0),
+    };
+    for (nth, t) in s.trends.iter().enumerate() {
+        let color = t.color.unwrap_or(c);
+        let wide = (d.t * 0.14).max(1.2);
+        let mut label = vec![];
+        let line: Vec<(f64, f64)> = if let TrendKind::Moving(k) = t.kind {
+            let mut v = points.clone();
+            v.sort_by(|a, b| a.0.total_cmp(&b.0));
+            moving(&v, k as usize)
+        } else {
+            let Some(f) = Fit::new(t, &points) else { continue };
+            if t.equation {
+                label.push(f.equation());
+            }
+            if t.r2 {
+                label.push(f.r2_text());
+            }
+            let (a, b) = points.iter().fold((f64::MAX, f64::MIN), |m, q| (m.0.min(q.0), m.1.max(q.0)));
+            // Only what can be seen.
+            let (from, to) = across.map_or((0.5, n as f64 + 0.5), |a| (a.v0, a.v1));
+            let (a, b) = ((a - t.backward).max(from), (b + t.forward).min(to));
+            let steps = if t.kind == TrendKind::Linear && y.log.is_none() && across.is_none_or(|a| a.log.is_none()) { 1 } else { 80 };
+            (0..=steps).map(|i| a + (b - a) * i as f64 / steps as f64).filter_map(|x| Some((x, f.at(x)?))).collect()
+        };
+        let pts: Vec<(f32, f32)> = line.iter().map(|q| p.at(place(q.0), y.at(q.1) * up)).collect();
+        let last = pts.last().copied();
+        d.path(vec![(pts, false)], wide, color, Dash::Points);
+        if let Some((x, yy)) = last.filter(|_| !label.is_empty()) {
+            let text = label.join("   ");
+            let w = d.width(&text, d.t);
+            let r = &p.r;
+            let x = (x - w / 2.).clamp(r.x + w / 2., (r.x + r.w - w / 2.).max(r.x + w / 2.));
+            let yy = (yy - d.t * 0.8 - nth as f32 * d.t * 1.2).clamp(r.y + d.t, r.y + r.h - d.t * 0.4);
+            labels.push((text, x, yy, w, GRAY));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deviations_are_measured_from_the_mean() {
+        let e = |size| ErrorBars { horizontal: false, plus: true, minus: true, cap: true, size, color: None };
+        let v = [1., 2., 3.];
+        // Every point has the same bar, from 1 to 3.
+        let dev = e(ErrorSize::Deviation(1.));
+        let r = Reach::new(&dev, v.iter().copied());
+        for (i, x) in v.iter().enumerate() {
+            let (a, b) = r.of(i, *x);
+            assert!((x - a - 1.).abs() < 1e-9 && (x + b - 3.).abs() < 1e-9, "{i}: {a} {b}");
+        }
+        let fixed = e(ErrorSize::Fixed(0.5));
+        assert_eq!(Reach::new(&fixed, v.iter().copied()).of(2, 3.), (0.5, 0.5));
+    }
+}

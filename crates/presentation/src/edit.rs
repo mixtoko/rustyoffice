@@ -1,7 +1,7 @@
 //! Editing of a presentation on top of its original XML: each slide is a tree changed in
 //! place; saving rewrites only the parts touched and copies the rest.
 use crate::text_edit::{self, with_body};
-pub use crate::text_edit::{ParaFormat, TextFormat, BodyPos};
+pub use crate::text_edit::{ParaFormat, TextFormat, BodyPos, NUMBERS, SIGNS};
 use crate::template::{self, CT_SLIDE, CT_NOTES, CT_NOTES_MASTER, CT_THEME, NS, REL};
 use crate::transition::{self, Transition};
 use crate::{ShapeView, Reader};
@@ -14,16 +14,40 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 mod animations;
+mod access;
 mod page;
 mod master;
 mod show;
 pub use show::{CustomShow, ShowRange, ShowSettings};
 mod outline;
 mod media;
+mod charts;
+pub mod sounds;
+mod sorter;
 pub use media::MediaClip;
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
 mod stroke;
+mod curves;
+mod designs;
+mod glue;
+mod insert;
+pub(crate) use insert::date_field;
+pub use insert::{AlbumPicture, TextField};
+pub(crate) use glue::points as glue_points;
+pub use glue::{glue_site, Guide};
+mod transfer;
+mod frame;
+pub use frame::{FrameChange, MAX_SIDE};
+mod effects;
+pub use effects::{fit_crop, MAX_CROP};
+mod arrange;
+pub use arrange::Look;
+mod links;
+pub(crate) mod comments;
+pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
+mod cells;
+pub use cells::{Border, CellChange, CellRange, TableLook};
 pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub use footer::{today_date, FooterDate, Footer};
@@ -37,6 +61,8 @@ const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const RNS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const EMU: f32 = 12_700.;
 const MAX_SLIDES: usize = 5000;
+/// Slide and relationship identifiers left free for what an editing session adds.
+const ID_ROOM: u32 = 1 << 20;
 const SPPR_ORDER: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
 const LN_ORDER: &[&str] = &["noFill", "solidFill", "gradFill", "pattFill", "prstDash", "custDash", "round", "bevel", "miter", "headEnd", "tailEnd", "extLst"];
 const SP_ORDER: &[&str] = &["nvSpPr", "nvCxnSpPr", "nvPicPr", "spPr", "style", "txBody", "extLst"];
@@ -53,6 +79,8 @@ struct Slide {
     x: Option<Box<(Tree, Tree)>>,
     /// Notes written here, if they were changed.
     notes: Option<String>,
+    /// Comments, if they were changed here.
+    comments: Option<Arc<Vec<Comment>>>,
     fresh: bool,
     changed: bool,
     /// Changes with every change: used to know what has to be drawn again.
@@ -63,6 +91,10 @@ struct State {
     slides: Vec<Arc<Slide>>,
     /// Masters, layouts and themes, edited as pseudo-slides from `MASTER` on.
     masters: Vec<Arc<Slide>>,
+    /// What each of them is.
+    infos: Arc<Vec<master::MasterInfo>>,
+    /// The list of masters, once changed (`designs`).
+    designs: Option<Arc<Vec<designs::Entry>>>,
     /// Bumped by every change to a master, layout or theme: every slide looks different then.
     generation: u64,
     /// Page size and layers changed here (`page`).
@@ -81,6 +113,8 @@ struct Step {
 pub struct Layout {
     pub part: String,
     pub name: String,
+    /// Name of its master, or its place among them.
+    master: String,
     bookmarks: Vec<(String, Option<String>)>,
 }
 /// Copied shapes, with the relationships they use.
@@ -110,6 +144,8 @@ pub struct Editor {
     layouts: Vec<Layout>,
     /// Parts added to the package with their content type (images, copies of charts).
     added: Vec<(String, String)>,
+    /// Parts of the charts that were made or replaced.
+    charts: Vec<String>,
     /// Part names already used, so none is repeated.
     used: HashSet<String>,
     /// Parts the save rewrites, which have to be cleaned up before saving again.
@@ -119,16 +155,21 @@ pub struct Editor {
     en_memoria: ooxml::Changes,
     /// Slides there were when the file was opened.
     originals: Vec<String>,
-    /// What each pseudo-slide from `MASTER` on is.
+    /// What each pseudo-slide from `MASTER` on was in the file.
     /// Listed the first time they are needed, so opening a file does not parse its masters.
     master_info: Vec<master::MasterInfo>,
     parsed_masters: bool,
+    /// Every master, layout and theme there has been, and how many got a number.
+    design_parts: HashSet<String>,
+    next_master: u32,
     /// Version of each master, layout or theme last put in the package for drawing.
     sync_state: std::collections::HashMap<String, u64>,
     /// What the package had for each edited master, layout or theme (and its relations) before.
     previous: std::collections::HashMap<String, [Option<(String, Option<Arc<Vec<u8>>>)>; 2]>,
     /// Slide show settings as the file had them, read the first time they are needed.
     show_file: Option<show::Stored>,
+    /// Comments of each slide as the file had them, once read.
+    comments_read: std::collections::HashMap<String, Arc<Vec<Comment>>>,
 }
 
 fn key(n: &str) -> String {
@@ -234,9 +275,6 @@ impl Editor {
         if !pres.root.is("presentation") || pres.root.prefix().is_empty() {
             return Err("esta presentación usa una variante de formato que aquí solo se puede ver".into());
         }
-        if pres.root.child("modifyVerifier").is_some() {
-            return Err("la presentación está protegida contra cambios".into());
-        }
         let pres_rels = Tree::read(&q.part(&rels_path(&pres_part)).map_err(err)?).map_err(err)?;
         let kinds = Tree::read(&q.part("[Content_Types].xml").map_err(err)?).map_err(err)?;
         let rels = list_rels(&pres_rels, dir_of(&pres_part));
@@ -251,12 +289,17 @@ impl Editor {
             };
             let Some(r) = rels.get(&rid).filter(|r| !r.external && q.exists(&r.target)) else { return Err("falta una diapositiva".into()) };
             next_sid = next_sid.max(sid);
-            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, fresh: false, changed: false, show: slides.len() as u64 + 1 }));
+            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, comments: None, fresh: false, changed: false, show: slides.len() as u64 + 1 }));
         }
         if slides.len() > MAX_SLIDES {
             return Err("tiene demasiadas diapositivas para editarla".into());
         }
-        let next_rid = pres_rels.root.elems().filter_map(|e| e.attr("Id")?.strip_prefix("rId")?.parse::<u32>().ok()).max().unwrap_or(0) + 1;
+        let next_rid = pres_rels.root.elems().filter_map(|e| e.attr("Id")?.strip_prefix("rId")?.parse::<u32>().ok()).max().unwrap_or(0);
+        // Identifiers at the top of the range leave none for new slides (only in damaged files).
+        if next_sid > u32::MAX - ID_ROOM || next_rid > u32::MAX - ID_ROOM {
+            return Err("la lista de diapositivas está dañada".into());
+        }
+        let next_rid = next_rid + 1;
         let used = q.names().map(key).collect();
         let originals = slides.iter().map(|d| d.part.clone()).collect();
         let n = slides.len() as u64;
@@ -278,26 +321,29 @@ impl Editor {
             next_rid,
             layouts: vec![],
             added: vec![],
+            charts: vec![],
             used,
             written: vec![],
             en_memoria: Default::default(),
             originals,
             master_info: vec![],
             parsed_masters: false,
+            design_parts: Default::default(),
+            next_master: 0,
             sync_state: Default::default(),
             previous: Default::default(),
             show_file: None,
+            comments_read: Default::default(),
         };
         e.layouts = e.read_layouts();
         e.en_memoria = e.q.changes.clone();
         Ok(e)
     }
     fn read_layouts(&mut self) -> Vec<Layout> {
-        let rels = list_rels(&self.pres_rels, dir_of(&self.pres_part));
         let mut v = vec![];
-        let ids: Vec<String> = self.pres.root.child("sldMasterIdLst").into_iter().flat_map(|l| l.elems()).filter_map(|m| m.attr("r:id")).collect();
-        for p in ids.iter().filter_map(|i| rels.get(i)).map(|r| r.target.clone()) {
+        for (n, p) in self.entries().into_iter().map(|d| d.part).enumerate() {
             let Ok(x) = self.q.xml(&p) else { continue };
+            let master = x.child("cSld").and_then(|c| c.attr("name")).filter(|n| !n.is_empty()).map_or_else(|| (n + 1).to_string(), String::from);
             let rp = self.q.relationships(&p);
             for l in x.child("sldLayoutIdLst").into_iter().flat_map(|l| l.all_items("sldLayoutId")).filter_map(|l| rp.get(l.rel("id")?)).take(100) {
                 let Ok(d) = self.q.xml(&l.target) else { continue };
@@ -310,7 +356,7 @@ impl Editor {
                     .map(|p| (p.attr("type").unwrap_or("obj").to_string(), p.attr("idx").map(String::from)))
                     .filter(|m| !matches!(m.0.as_str(), "dt" | "ftr" | "sldNum" | "hdr"))
                     .collect();
-                v.push(Layout { part: l.target.clone(), name, bookmarks });
+                v.push(Layout { part: l.target.clone(), name, master: master.clone(), bookmarks });
             }
         }
         v
@@ -333,7 +379,8 @@ impl Editor {
         self.state.slides.iter().chain(&self.state.masters).map(|d| d.show + (self.state.generation << 32)).collect()
     }
     pub fn layouts(&self) -> Vec<String> {
-        self.layouts.iter().map(|d| d.name.clone()).collect()
+        let several = self.layouts.windows(2).any(|p| p[0].master != p[1].master);
+        self.layouts.iter().map(|d| if several { format!("{} · {}", d.master, d.name) } else { d.name.clone() }).collect()
     }
     pub fn sizes(&self) -> (f32, f32) {
         (self.reader.width, self.reader.height)
@@ -551,6 +598,9 @@ impl Editor {
         self.sync_doc();
         // A step from before the masters were listed has none: they were as in the file.
         self.complete_masters();
+        if !Arc::ptr_eq(&other.before.infos, &self.state.infos) {
+            self.designs_changed();
+        }
         // The step saves the state of the other side and keeps its number.
         if redo {
             self.done.push(Step { id: p.id, ..other });
@@ -604,7 +654,7 @@ impl Editor {
         let (sid, show) = (self.next_sid, self.next_version);
         self.next_sid += 1;
         self.next_version += 1;
-        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, fresh: true, changed: true, show }
+        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, comments: None, fresh: true, changed: true, show }
     }
     /// Empty slide with a layout, after `following` (or at the beginning). Returns its position.
     pub fn new_slide(&mut self, following: Option<usize>, layout: usize) -> R<usize> {
@@ -653,7 +703,7 @@ impl Editor {
     /// Relationships of a copy: what cannot be shared between slides is copied.
     fn rels_for_copy(&mut self, rels: &Tree, dir: &str) -> R<Tree> {
         let mut r = rels.clone();
-        let remove: Vec<u32> = r.root.elems().filter(|e| e.attr("Type").is_some_and(|t| t.ends_with("/notesSlide"))).map(|e| e.id).collect();
+        let remove: Vec<u32> = r.root.elems().filter(|e| e.attr("Type").is_some_and(|t| t.ends_with("/notesSlide") || comments::is_classic(&t))).map(|e| e.id).collect();
         r.root.children.retain(|h| !matches!(h, Child::E(e) if remove.contains(&e.id)));
         let shared = ["slideLayout", "image", "hyperlink", "media", "video", "audio", "slide", "tags", "vmlDrawing"];
         let mut changes = vec![];
@@ -672,10 +722,13 @@ impl Editor {
     pub fn duplicate(&mut self, i: usize) -> R<usize> {
         self.load(i)?;
         let notes = Some(self.notes(i)).filter(|n| !n.is_empty());
+        // Those of newer programs are copied with their part.
+        let comments: Vec<Comment> = self.comments(i).iter().filter(|c| !c.locked).map(|c| Comment { from: None, ..c.clone() }).collect();
         self.make(None, |e| {
             let d = e.state.slides[i].clone();
             let (xml, rels) = d.x.as_deref().cloned().ok_or("sin leer")?;
             let mut fresh = e.new_slide_xml(xml, empty_rels(), notes);
+            fresh.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
             let r = e.rels_for_copy(&rels, dir_of(&d.part))?;
             if let Some(x) = fresh.x.as_deref_mut() {
                 x.1 = r;
@@ -763,6 +816,7 @@ impl Editor {
                 let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
                 for s in sites_mut(&mut f) {
                     set_xfrm(&mut x.0, s, *c, &pa);
+                    frame::scale_table(s, *c);
                 }
                 *Self::shape_mut(&mut x.0, *id)? = f;
             }
@@ -900,11 +954,13 @@ impl Editor {
             let mut next = next_cnv(&x.0.root);
             let busy: Vec<(String, Option<String>)> = tree_of(&x.0.root).into_iter().flat_map(|t| t.elems()).filter_map(placeholder_of).collect();
             let mut new_ones = vec![];
+            let mut numbers: Vec<(String, String)> = vec![];
             for f in &r.shapes {
                 let mut c = x.0.copy(f);
                 let mut pending_items = vec![];
                 c.walk_mut(&mut |el| {
                     if el.is("cNvPr") {
+                        numbers.extend(el.attr("id").map(|old| (old, next.to_string())));
                         el.set_attr("id", &next.to_string());
                         next += 1;
                     }
@@ -936,6 +992,16 @@ impl Editor {
                 let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
                 let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
                 t.children.insert(k, Child::E(c));
+            }
+            // Connectors copied with what they join, join the copies.
+            for id in &new_ones {
+                Self::shape_mut(&mut x.0, *id)?.walk_mut(&mut |el| {
+                    if matches!(el.local(), "stCxn" | "endCxn") {
+                        if let Some(n) = numbers.iter().find(|n| el.attr("id").as_ref() == Some(&n.0)) {
+                            el.set_attr("id", &n.1);
+                        }
+                    }
+                });
             }
             Ok(new_ones)
         })
@@ -1078,40 +1144,17 @@ impl Editor {
     pub fn format_value(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, f: &TextFormat) -> R<u32> {
         self.text(i, shape, body, false, |a, t, p| text_edit::format_value(a, t, from, until, f, p)).map(|r| r.0)
     }
+    /// Several formats of the same letters.
+    pub fn format_values(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, v: &[TextFormat]) -> R<u32> {
+        self.text(i, shape, body, false, |a, t, p| v.iter().for_each(|f| text_edit::format_value(a, t, from, until, f, p))).map(|r| r.0)
+    }
+    /// Changes the case of some letters. Returns the body and where they end now.
+    pub fn letter_case(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, case: document::edit::LetterCase) -> R<(u32, BodyPos)> {
+        self.text(i, shape, body, false, |_, t, _| text_edit::letter_case(t, from, until, case))
+    }
     /// `current`: level and bullet shown now in each paragraph of the range.
     pub fn paragraphs(&mut self, i: usize, shape: u32, body: u32, from: usize, until: usize, f: ParaFormat, current: &[(usize, u8)]) -> R<u32> {
         self.text(i, shape, body, false, |a, t, p| text_edit::paragraphs_with(a, t, from, until, f, current, p)).map(|r| r.0)
-    }
-    /// Puts a web link on a stretch of text (`None` takes it away), with its relationship,
-    /// as one step to undo.
-    pub fn link(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, target: Option<&str>) -> R<u32> {
-        let part = self.state.slides.get(i).ok_or("no existe esa diapositiva")?.part.clone();
-        self.load(i)?;
-        self.make(None, |e| {
-            let x = e.touch(i)?;
-            let f = match target {
-                Some(d) => {
-                    let id = add_rel(&mut x.1, dir_of(&part), "hyperlink", d, true);
-                    let r = prefix(&mut x.0.root, RNS, "r");
-                    TextFormat::Link(Some((format!("{r}:id"), id)))
-                }
-                None => TextFormat::Link(None),
-            };
-            let c = Self::body(&mut x.0, shape, body)?;
-            with_body(&mut x.0, c, |a, t, p| text_edit::format_value(a, t, from, until, &f, p)).ok_or("el texto ya no está")?;
-            Ok(c)
-        })
-    }
-    /// The web address linked at a place of a body.
-    pub fn link_at(&mut self, i: usize, body: u32, pos: BodyPos) -> Option<String> {
-        self.link_range(i, body, pos).map(|x| x.0)
-    }
-    /// The web address linked at a place of a body, and the stretch it covers.
-    pub fn link_range(&mut self, i: usize, body: u32, pos: BodyPos) -> Option<(String, BodyPos, BodyPos)> {
-        let part = self.state.slides.get(i)?.part.clone();
-        let x = self.xml(i).ok()?;
-        let (id, a, b) = text_edit::link_at(x.0.root.find(body)?, pos)?;
-        list_rels(&x.1, dir_of(&part)).into_iter().find(|r| r.0 == id).filter(|r| r.1.external).map(|r| (r.1.target, a, b))
     }
     /// Text between two positions of a body.
     pub fn text_between(&mut self, i: usize, body: u32, from: BodyPos, until: BodyPos) -> String {
@@ -1128,15 +1171,20 @@ impl Editor {
 
     // ---------- Save ----------
 
-    /// The whole presentation, checked before it is accepted.
-    pub fn bytes(&mut self) -> R<Vec<u8>> {
-        self.q.refresh();
+    /// Takes out of the package what the last save put in it: what is read from now on is the
+    /// original again (undoing goes back to it).
+    fn clean_up(&mut self) {
         for n in std::mem::take(&mut self.written) {
             match self.en_memoria.get(&key(&n)) {
                 Some(c) => self.q.changes.insert(key(&n), c.clone()),
                 None => self.q.changes.remove(&key(&n)),
             };
         }
+    }
+    /// The whole presentation, checked before it is accepted.
+    pub fn bytes(&mut self) -> R<Vec<u8>> {
+        self.q.refresh();
+        self.clean_up();
         // Edited masters, layouts and themes are already in the package, as they are drawn.
         self.synchronize();
         let mut written: Vec<String> = vec![];
@@ -1150,13 +1198,15 @@ impl Editor {
         let current: HashSet<String> = self.state.slides.iter().map(|d| key(&d.part)).collect();
         let mut new_ct: Vec<(String, String)> = self.added.clone();
         let mut deleted: Vec<String> = vec![];
-        // Slides that are no longer there, with their notes.
+        self.load_dead_links()?;
+        let mut authors = None;
+        // Slides that are no longer there, with their notes and comments.
         for p in self.originals.clone() {
             if current.contains(&key(&p)) {
                 continue;
             }
-            let notes = self.q.relationships(&p).into_values().find(|r| r.kind == "notesSlide").map(|r| r.target);
-            for n in [Some(p.clone()), notes].into_iter().flatten() {
+            let own: Vec<String> = self.q.relationships(&p).into_values().filter(|r| matches!(r.kind.as_str(), "notesSlide" | "comments") && !r.external).map(|r| r.target).collect();
+            for n in [p.clone()].into_iter().chain(own) {
                 deleted.push(n.clone());
                 self.q.delete(&n);
                 written.push(n.clone());
@@ -1166,10 +1216,24 @@ impl Editor {
                 }
             }
         }
+        self.write_designs(&mut pres, &mut pres_rels);
+        let orphans = self.orphan_designs();
         // Relationships of the presentation: deleted ones out, new ones in.
         let rels_p = list_rels(&pres_rels, &pdir);
         let remove: Vec<String> = rels_p.iter().filter(|(_, r)| r.kind == "slide" && !current.contains(&key(&r.target))).map(|r| r.0.clone()).collect();
         pres_rels.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Id").is_some_and(|i| remove.contains(&i))));
+        // Before anything else takes their identifiers.
+        for d in self.state.slides.iter().filter(|d| d.fresh) {
+            let mut e = pres_rels.new(&{
+                let pre = pres_rels.root.prefix();
+                if pre.is_empty() { "Relationship".to_string() } else { format!("{pre}:Relationship") }
+            });
+            e.set_attr("Id", &d.rid);
+            e.set_attr("Type", &format!("{REL}/slide"));
+            e.set_attr("Target", &relative(&pdir, &d.part));
+            pres_rels.root.children.push(Child::E(e));
+            new_ct.push((d.part.clone(), CT_SLIDE.into()));
+        }
         // Notes master, if new notes are needed and there is none.
         let new_notes = self.state.slides.iter().any(|d| d.notes.is_some());
         let mut notes_master = rels_p.values().find(|r| r.kind == "notesMaster").map(|r| r.target.clone());
@@ -1195,19 +1259,13 @@ impl Editor {
             // `set_attr` would confuse `id` with `r:id`.
             let s = pres.from_text(&format!("<{pp}:sldId id=\"{}\" {rp}:id=\"{}\"/>", d.sid, d.rid));
             list.children.push(Child::E(s));
-            if d.fresh {
-                let mut e = pres_rels.new(&{
-                    let pre = pres_rels.root.prefix();
-                    if pre.is_empty() { "Relationship".to_string() } else { format!("{pre}:Relationship") }
-                });
-                e.set_attr("Id", &d.rid);
-                e.set_attr("Type", &format!("{REL}/slide"));
-                e.set_attr("Target", &relative(&pdir, &d.part));
-                pres_rels.root.children.push(Child::E(e));
-                new_ct.push((d.part.clone(), CT_SLIDE.into()));
-            }
             let Some((xml, rels)) = d.x.as_deref() else { continue };
             let mut rels = rels.clone();
+            let mut xml = std::borrow::Cow::Borrowed(xml);
+            let gone = list_rels(&rels, dir_of(&d.part)).values().any(|r| r.kind == "slide" && !r.external && !current.contains(&key(&r.target))) && links::drop_dead_links(xml.to_mut(), &mut rels, dir_of(&d.part), &current);
+            if let Some(c) = &d.comments {
+                self.write_comments(&d.part, c, &mut rels, &mut authors, &mut pres_rels, &mut new_ct, &mut written, &mut deleted)?;
+            }
             if let Some(text) = &d.notes {
                 let dir = dir_of(&d.part).to_string();
                 let existing = list_rels(&rels, &dir).into_values().find(|r| r.kind == "notesSlide").map(|r| r.target).filter(|n| self.q.exists(n) && !deleted.contains(n));
@@ -1230,22 +1288,29 @@ impl Editor {
                     }
                 }
             }
-            if d.changed || d.fresh || d.notes.is_some() {
+            if d.changed || d.fresh || d.notes.is_some() || d.comments.is_some() || gone {
                 put(&mut self.q, &mut written, &d.part, xml.write());
                 put(&mut self.q, &mut written, &rels_path(&d.part), rels.write());
             }
+        }
+        if let Some((p, a)) = authors {
+            put(&mut self.q, &mut written, &p, a.write());
         }
         pres.root.remove("sldIdLst");
         if !list.children.is_empty() {
             insert(&mut pres.root, list, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz"]);
         }
         self.write_show(&mut pres, &mut pres_rels, &mut new_ct, &mut written)?;
+        self.write_table_styles(&mut pres_rels, &mut new_ct, &mut written)?;
         // Content types.
         let tp = kinds.root.prefix().to_string();
         let name = |l: &str| if tp.is_empty() { l.to_string() } else { format!("{tp}:{l}") };
-        let outside: HashSet<String> = deleted.iter().map(|b| key(b)).collect();
+        let outside: HashSet<String> = deleted.iter().chain(&orphans).map(|b| key(b)).collect();
         kinds.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("Override") && e.attr("PartName").is_some_and(|n| outside.contains(&key(&n)))));
         for (p, t) in new_ct {
+            if outside.contains(&key(&p)) {
+                continue;
+            }
             let ext = p.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
             let by_ext = kinds.root.elems().any(|e| e.is("Default") && e.attr("Extension").is_some_and(|x| x.eq_ignore_ascii_case(&ext)) && e.attr("ContentType").as_deref() == Some(t.as_str()));
             let already = kinds.root.elems().any(|e| e.is("Override") && e.attr("PartName").is_some_and(|n| key(&n) == key(&p)));
@@ -1261,7 +1326,23 @@ impl Editor {
         put(&mut self.q, &mut written, &rels_path(&pres_part), pres_rels.write());
         put(&mut self.q, &mut written, "[Content_Types].xml", kinds.write());
         self.written = written;
-        let b = self.q.write().map_err(err)?;
+        let had = self.without_old_charts();
+        // Masters no longer in the list stay out of the file, but undoing may ask for them.
+        let mut aside = vec![];
+        for n in orphans.iter().flat_map(|p| [p.clone(), rels_path(p)]) {
+            aside.push((key(&n), self.q.changes.get(&key(&n)).cloned()));
+            self.q.delete(&n);
+        }
+        let b = self.q.write().map_err(err);
+        for (n, before) in aside {
+            match before {
+                Some(c) => self.q.changes.insert(n, c),
+                None => self.q.changes.remove(&n),
+            };
+        }
+        self.clean_up();
+        self.restore_charts(had);
+        let b = b?;
         self.check(&b)?;
         Ok(b)
     }

@@ -19,7 +19,8 @@ cargo run --release -q -j"${JOBS:-4}" --example pivot_sample -p spreadsheet -- "
 
 # A throwaway profile: English, a made-up author, the samples as recent files.
 printf 'idioma=en-US\nnombre=Maya Chen\nunidades=cm\n' > "$T/config/rustyoffice/ajustes"
-ahora=$(date +%s)
+# Fixed times of day, so the launcher reads "today" whenever the screenshots are taken.
+ahora=$(date -d 'today 11:40' +%s)
 for f in "report.docx 600" "budget.xlsx 3600" "pitch.pptx 7200" "flowchart.odg 90000"; do
   set -- $f; printf '%s\t%s\n' $((ahora - $2)) "$T/home/Documents/$1"
 done > "$T/state/rustyoffice/recent"
@@ -37,18 +38,18 @@ for theme in "" --dark; do
   s=${theme:+-dark}
   cap - "$OUT/launcher$s.png" --component rustyoffice --size 1520x960 --scale 2 $theme
   # A click in the text, so the toolbar shows the paragraph's style and font.
-  cap "$DOC/report.docx" "$OUT/writer$s.png" --component rustywriter "${SIZE[@]}" --script 'c:600,359' $theme
+  cap "$DOC/report.docx" "$OUT/writer$s.png" --component rustywriter "${SIZE[@]}" --script 'c:610,379' $theme
   cap "$DOC/budget.xlsx" "$OUT/calc$s.png" --component rustycalc "${SIZE[@]}" --script 'c:160,330' $theme
   cap "$DOC/pitch.pptx" "$OUT/impress$s.png" --component rustyimpress "${SIZE[@]}" $theme
   cap "$DOC/flowchart.odg" "$OUT/draw$s.png" --component rustydraw "${SIZE[@]}" $theme
 done
 # Double-click on the first equation opens the equation editor.
-cap "$DOC/report.docx" "$OUT/writer-equation.png" --component rustywriter "${SIZE[@]}" --scroll 1000 --script 'd:680,630'
+cap "$DOC/report.docx" "$OUT/writer-equation.png" --component rustywriter "${SIZE[@]}" --scroll 1000 --script 'd:690,650'
 # Data > Conditional Formatting.
-cap "$DOC/budget.xlsx" "$OUT/calc-conditional.png" --component rustycalc "${SIZE[@]}" --script 'c:430,330|c:295,51|c:350,109'
+cap "$DOC/budget.xlsx" "$OUT/calc-conditional.png" --component rustycalc "${SIZE[@]}" --script 'c:430,330|c:413,51|c:470,109'
 # Data > Pivot Table on the Orders sheet: Channel as filter, Region in columns, Product in rows, Revenue summed.
 cap "$DOC/budget.xlsx" "$OUT/calc-pivot.png" --component rustycalc "${SIZE[@]}" --sheet 2 \
-  --script 'c:60,180|c:295,51|c:316,344|c:510,291|k:3|c:510,269|k:2|c:510,357|k:4|c:510,313|k:1'
+  --script 'c:60,180|c:413,51|c:435,535|c:510,291|k:3|c:510,269|k:2|c:510,357|k:4|c:510,313|k:1'
 # Presenter console: start the show, go to slide 3, switch to the console (C).
 cap "$DOC/pitch.pptx" "$OUT/impress-presenter.png" --component rustyimpress "${SIZE[@]}" --script 'k:F5|k:Right|k:Right|k:c'
 

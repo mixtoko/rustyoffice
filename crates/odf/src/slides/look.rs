@@ -1,0 +1,142 @@
+//! Shadow, transparency and outline of pictures, kept proportions and text columns, between both
+//! formats. What ODF cannot say (the outline of a picture and whether it keeps its proportions)
+//! goes in attributes of RustyOffice's own namespace, which other programs skip.
+use super::dom::El;
+use super::model::{Body, Color, Emu, CM, PT};
+use ooxml::theme::Theme;
+use ooxml::xml::Node;
+use std::fmt::Write as _;
+
+/// The shadow a shape casts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shadow {
+    pub color: Color,
+    pub dx: Emu,
+    pub dy: Emu,
+    pub blur: Emu,
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Look {
+    pub shadow: Option<Shadow>,
+    /// How opaque a picture is, if not whole.
+    pub alpha: Option<f32>,
+    /// The outline of a picture that is not a rectangle, and its adjustments.
+    pub outline: Option<(String, Vec<(String, i64)>)>,
+    /// Said by itself: pictures keep their proportions and the rest do not.
+    pub ratio: Option<bool>,
+}
+/// Most text columns of a shape, as in PowerPoint.
+const MAX_COLUMNS: u32 = 16;
+const MAX_SIZE: f64 = 100. * CM;
+
+/// From the properties of a shape (`p:spPr`) and its non-visual ones.
+pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
+    let picture = s.is("pic");
+    let mut o = Look::default();
+    let pr = s.child("spPr");
+    if let Some(d) = pr.and_then(|p| p.child("effectLst")).and_then(|e| e.child("outerShdw")) {
+        if let Some((rgb, alpha)) = theme.color_alpha(d, None) {
+            let n = |k: &str| d.num::<f64>(k).filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., MAX_SIZE);
+            let a = (d.num::<f64>("dir").filter(|v| v.is_finite()).unwrap_or(0.) / 60_000.).to_radians();
+            o.shadow = Some(Shadow { color: Color { rgb, alpha: alpha as f32 }, dx: (n("dist") * a.cos()).round() as Emu, dy: (n("dist") * a.sin()).round() as Emu, blur: n("blurRad") as Emu });
+        }
+    }
+    let locks = nv.children.iter().filter(|c| matches!(&*c.name, "cNvSpPr" | "cNvPicPr")).flat_map(|c| &c.children).any(|l| matches!(l.attr("noChangeAspect"), Some("1" | "true")));
+    if locks != picture {
+        o.ratio = Some(locks);
+    }
+    if picture {
+        o.alpha = s.path(&["blipFill", "blip", "alphaModFix"]).and_then(|a| a.num::<f32>("amt")).map(|a| (a / 100_000.).clamp(0., 1.)).filter(|a| *a < 0.999);
+        if let Some(g) = pr.and_then(|p| p.child("prstGeom")) {
+            let adjust = g.child("avLst").into_iter().flat_map(|l| l.all_items("gd")).take(8).filter_map(|d| Some((d.attr("name")?.to_string(), d.attr("fmla")?.strip_prefix("val ")?.trim().parse().ok()?))).collect();
+            o.outline = g.attr("prst").filter(|p| *p != "rect").map(|p| (p.to_string(), adjust));
+        }
+    }
+    o
+}
+/// `a:effectLst` with the shadow, or nothing.
+pub fn pptx_effects(l: &Look) -> String {
+    let Some(s) = &l.shadow else { return String::new() };
+    let (x, y) = (s.dx as f64, s.dy as f64);
+    let dir = ((y.atan2(x).to_degrees() + 360.) % 360. * 60_000.).round() as i64 % 21_600_000;
+    format!("<a:effectLst><a:outerShdw blurRad=\"{}\" dist=\"{}\" dir=\"{dir}\" algn=\"ctr\" rotWithShape=\"0\"><a:srgbClr val=\"{:06X}\"><a:alpha val=\"{}\"/></a:srgbClr></a:outerShdw></a:effectLst>", s.blur, x.hypot(y).round() as i64, s.color.rgb & 0xFF_FFFF, (s.color.alpha * 100_000.).round() as i64)
+}
+/// `a:prstGeom` of a picture.
+pub fn pptx_outline(l: &Look) -> String {
+    let (p, v) = l.outline.as_ref().map_or(("rect", &[][..]), |o| (o.0.as_str(), &o.1[..]));
+    let v: String = v.iter().map(|(k, n)| format!("<a:gd name=\"{}\" fmla=\"val {n}\"/>", super::dom::xml_escape(k))).collect();
+    format!("<a:prstGeom prst=\"{}\"><a:avLst>{v}</a:avLst></a:prstGeom>", super::dom::xml_escape(p))
+}
+
+fn cm(v: Emu) -> String {
+    format!("{:.3}cm", v as f64 / CM)
+}
+/// Attributes of `style:graphic-properties`.
+pub fn odf_style(l: &Look, picture: bool) -> String {
+    let mut o = String::new();
+    if let Some(s) = &l.shadow {
+        let _ = write!(o, " draw:shadow=\"visible\" draw:shadow-offset-x=\"{}\" draw:shadow-offset-y=\"{}\" draw:shadow-color=\"#{:06x}\" draw:shadow-opacity=\"{}%\"", cm(s.dx), cm(s.dy), s.color.rgb & 0xFF_FFFF, (s.color.alpha * 100.).round());
+        if s.blur > 0 {
+            let _ = write!(o, " loext:shadow-blur=\"{}\"", cm(s.blur));
+        }
+    }
+    if let Some(a) = l.alpha.filter(|_| picture) {
+        let _ = write!(o, " draw:image-opacity=\"{}%\"", (a * 100.).round());
+    }
+    o
+}
+/// Attributes of the shape itself.
+pub fn odf_own(l: &Look) -> String {
+    let mut o = String::new();
+    if let Some((p, v)) = &l.outline {
+        let v: String = v.iter().map(|(k, n)| format!(" {k}={n}")).collect();
+        let _ = write!(o, " ro:outline=\"{}\"", super::dom::xml_escape(&format!("{p}{v}")));
+    }
+    if let Some(r) = l.ratio {
+        let _ = write!(o, " ro:keep-ratio=\"{r}\"");
+    }
+    o
+}
+/// `prop` looks for an attribute of `style:graphic-properties` in the styles of the shape.
+pub fn from_odf<'a>(e: &El, prop: impl Fn(&str) -> Option<&'a str>) -> Look {
+    let length = |k: &str| prop(k).and_then(super::read_odp::length).unwrap_or(0).clamp(-(MAX_SIZE as i64), MAX_SIZE as i64);
+    let percent = |k: &str| prop(k).and_then(|v| v.trim().strip_suffix('%')?.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).map(|v| (v / 100.).clamp(0., 1.));
+    let mut o = Look::default();
+    if prop("draw:shadow") == Some("visible") {
+        let rgb = prop("draw:shadow-color").and_then(super::read_odp::color).unwrap_or(0x80_8080);
+        o.shadow = Some(Shadow { color: Color { rgb, alpha: percent("draw:shadow-opacity").unwrap_or(1.) }, dx: length("draw:shadow-offset-x"), dy: length("draw:shadow-offset-y"), blur: length("loext:shadow-blur").max(0) });
+    }
+    o.alpha = percent("draw:image-opacity").filter(|a| *a < 0.999);
+    o.ratio = e.attr("ro:keep-ratio").map(|v| v == "true");
+    o.outline = e.attr("ro:outline").and_then(|s| {
+        let word = |s: &str| !s.is_empty() && s.len() <= 40 && s.bytes().all(|b| b.is_ascii_alphanumeric());
+        let mut w = s.split(' ');
+        let p = w.next().filter(|p| word(p))?;
+        Some((p.to_string(), w.take(8).filter_map(|a| a.split_once('=')).filter(|a| word(a.0)).filter_map(|(k, n)| Some((k.to_string(), n.parse().ok()?))).collect()))
+    });
+    o
+}
+
+/// Text columns of `a:bodyPr`: how many and the gap between them.
+pub fn columns_from_pptx(b: &Node) -> Option<(u32, Emu)> {
+    let n = b.num::<u32>("numCol")?.clamp(1, MAX_COLUMNS);
+    Some((n, b.num::<i64>("spcCol").unwrap_or(0).clamp(0, MAX_SIZE as i64)))
+}
+pub fn columns_to_pptx(t: &Body) -> String {
+    t.columns.map_or(String::new(), |(n, gap)| format!(" numCol=\"{n}\" spcCol=\"{gap}\""))
+}
+/// `style:graphic-properties` with these attributes and the columns of its text.
+pub fn graphic_properties(attrs: &str, t: Option<&Body>) -> String {
+    match t.and_then(|t| t.columns).filter(|c| c.0 > 1) {
+        Some((n, gap)) => {
+            let one = "<style:column style:rel-width=\"1*\"/>".repeat(n as usize);
+            format!("<style:graphic-properties{attrs}><style:columns fo:column-count=\"{n}\" fo:column-gap=\"{}\">{one}</style:columns></style:graphic-properties>", cm(gap))
+        }
+        None => format!("<style:graphic-properties{attrs}/>"),
+    }
+}
+pub fn columns_from_odf(styles: &[&El]) -> Option<(u32, Emu)> {
+    let c = styles.iter().find_map(|e| e.child("style:graphic-properties")?.child("style:columns"))?;
+    let n = c.attr("fo:column-count")?.parse::<u32>().ok()?.clamp(1, MAX_COLUMNS);
+    Some((n, c.attr("fo:column-gap").and_then(super::read_odp::length).unwrap_or(0).clamp(0, (1000. * PT) as i64)))
+}

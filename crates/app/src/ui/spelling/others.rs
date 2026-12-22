@@ -29,9 +29,12 @@ impl App {
             if cur.is_some_and(|c| a <= c && c <= b) {
                 continue;
             }
-            let l = text[..a].matches('\n').count();
-            let begin = text[..a].rfind('\n').map_or(0, |i| i + 1);
-            let end = text[a..].find('\n').map_or(text.len(), |i| a + i);
+            let (l, begin, end) = if e.wrap.is_empty() {
+                (text[..a].matches('\n').count(), text[..a].rfind('\n').map_or(0, |i| i + 1), text[a..].find('\n').map_or(text.len(), |i| a + i))
+            } else {
+                crate::ui::impress::wrap::row_around(text, &e.wrap, a)
+            };
+            let b = b.min(end);
             let shape = self.fonts.shape_text(k, &text[begin..end]);
             let x = e.bbox[0] - e.dx;
             let (xa, xb) = (x + shape.x_of(a - begin) * e.size, x + shape.x_of(b - begin) * e.size);
@@ -104,6 +107,9 @@ impl App {
                 let raw = h.cell(f, c).map(|x| v.workbook.raw(&h, x).to_string()).unwrap_or_default();
                 if raw.get(a..b) != Some(w) {
                     return Err("la celda ha cambiado".into());
+                }
+                if super::super::arrays::filled(&h, f, c) {
+                    return Err("la celda no se puede cambiar".into());
                 }
                 // What the cell editor would show: the same text, maybe with a mark before it.
                 let mut new = v.workbook.edit_text(&h, f, c);
@@ -266,7 +272,9 @@ impl App {
                 Place::Slide { i, misspelling, pos }
             }
             Place::Notes { i, a, b } => {
-                let _ = self.prepare_slides();
+                if self.prepare_slides().is_err() {
+                    return Place::Notes { i, a, b };
+                }
                 if let Some(v) = self.slides() {
                     if (v.current == i || v.go_to(i).is_ok()) && v.notes_field.is_none() {
                         v.leave_text();

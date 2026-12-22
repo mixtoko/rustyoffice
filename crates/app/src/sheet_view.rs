@@ -11,8 +11,11 @@ use ooxml::theme::mix;
 use std::sync::Arc;
 
 mod decorations;
+mod shapes;
+pub mod overlay;
 pub mod spelling;
 mod split;
+mod multi;
 
 #[derive(Clone, Debug)]
 struct State {
@@ -21,6 +24,8 @@ struct State {
     y: f64,
     anchor: (u32, u32),
     cur: (u32, u32),
+    /// The other ranges of a multiple selection.
+    others: Vec<Range>,
     zoom: f32,
     /// Scroll of the left and top panes of a split window, in sheet pixels.
     sx: f64,
@@ -66,11 +71,14 @@ pub struct SheetView {
     pub spell: spelling::SheetMisspellings,
     /// Split position while its line is being dragged, before it is applied.
     pub division_tmp: Option<(f32, f32)>,
+    /// Page breaks and traced formulas, drawn over the cells.
+    pub overlay: overlay::Overlay,
 }
 /// Side of an object's resize handle.
 const HANDLE_SIZE: f32 = 9.;
 mod paper;
 mod outline;
+mod zoom;
 pub use outline::OutlineButton;
 type CondFormats = HashMap<(u32, u32), Option<spreadsheet::conditional::Effect>>;
 type Spans = Vec<(u32, f64, f64)>;
@@ -124,12 +132,12 @@ struct Geo {
 
 impl SheetView {
     pub fn fresh(workbook: Workbook) -> Self {
-        let est = workbook.sheets.iter().map(|h| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. }).collect();
+        let est = workbook.sheets.iter().map(|h| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), others: vec![], zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. }).collect();
         let mut idx = workbook.active.min(workbook.sheets.len().saturating_sub(1));
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, est, matches: vec![], which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), effects: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None };
+        let mut v = SheetView { workbook, idx, est, matches: vec![], which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), effects: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -154,6 +162,7 @@ impl SheetView {
         let cur = (if y > 0. && x >= 0. { f } else { 0 }, if x > 0. { c } else { 0 });
         s.anchor = cur;
         s.cur = cur;
+        s.others.clear();
     }
     /// Switches to a more complete version of the same workbook.
     pub fn update(&mut self, l: Workbook) {
@@ -164,6 +173,7 @@ impl SheetView {
         }
         self.graph = None;
         self.workbook = l;
+        self.overlay = Default::default();
         self.edited = false;
         self.selected = None;
         self.marks.clear();
@@ -183,11 +193,13 @@ impl SheetView {
     pub fn after_edit(&mut self, before: &[String]) {
         self.edited = true;
         self.selected = None;
+        self.overlay.invalidate();
+        self.overlay.arrows.clear();
         self.effects.clear();
         self.charts.clear();
         let now = self.names();
         if now.len() != before.len() {
-            let new = |h: &Arc<Sheet>| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. };
+            let new = |h: &Arc<Sheet>| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), others: vec![], zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. };
             self.est = self.workbook.sheets.iter().map(|h| before.iter().position(|n| *n == h.name).and_then(|i| self.est.get(i).cloned()).unwrap_or_else(|| new(h))).collect();
             let i = before.get(self.idx).and_then(|n| now.iter().position(|x| x == n)).unwrap_or(self.idx);
             self.idx = i.min(now.len().saturating_sub(1));
@@ -243,7 +255,7 @@ impl SheetView {
     }
     pub fn on_handle(&self, x: f32, y: f32) -> bool {
         let Some((r, _)) = self.selection() else { return false };
-        if r.f1 - r.f0 == MAX_ROWS - 1 || r.c1 - r.c0 == MAX_COLS - 1 {
+        if r.f1 - r.f0 == MAX_ROWS - 1 || r.c1 - r.c0 == MAX_COLS - 1 || self.multi() {
             return false;
         }
         let (b, c) = (self.bbox(r), self.body());
@@ -308,6 +320,7 @@ impl SheetView {
         if let Some(s) = self.est.get_mut(self.idx) {
             s.anchor = (r.f0, r.c0);
             s.cur = (r.f1, r.c1);
+            s.others.clear();
         }
     }
     pub fn sheet(&self) -> Option<Arc<Sheet>> {
@@ -317,6 +330,7 @@ impl SheetView {
         if i < self.workbook.sheets.len() {
             self.idx = i;
             self.selected = None;
+            self.overlay.invalidate();
             self.effects.clear();
             self.charts.clear();
         }
@@ -470,7 +484,8 @@ impl SheetView {
         let [ax, ay, aw, ah] = self.area;
         let (cw, ch) = g.header;
         let px = 1. / self.e;
-        let r = range(s);
+        let chosen = self.header_spans(s);
+        let within = |v: &[(u32, u32)], i: u32| v.get(v.partition_point(|x| x.1 < i)).is_some_and(|x| x.0 <= i);
         let face = f.find("Carlito", false, false);
         let size = 13. * g.z.max(0.7);
         o.push(Command::Rect { x: ax, y: ay, w: aw, h: ch, color: t.bar });
@@ -498,14 +513,14 @@ impl SheetView {
             o.push(Command::Clip { x, y: ay, w, h: ch });
             for (c, p, q) in vc[k] {
                 let (a, b) = (x_of(fixed_layout, *p), x_of(fixed_layout, p + q));
-                single(o, [a, ay + g.margin.1, b - a, ch - g.margin.1], letters(*c), *c >= r.c0 && *c <= r.c1, true);
+                single(o, [a, ay + g.margin.1, b - a, ch - g.margin.1], letters(*c), within(&chosen.1, *c), true);
             }
             o.push(Command::EndClip);
             let (y, h) = if fixed_layout { (ay + ch, g.fixed.1) } else { (ay + ch + g.fixed.1, ah - ch - g.fixed.1) };
             o.push(Command::Clip { x: ax, y, w: cw, h });
             for (n, p, q) in vf[k] {
                 let (a, b) = (y_of(fixed_layout, *p), y_of(fixed_layout, p + q));
-                single(o, [ax + g.margin.0, a, cw - g.margin.0, b - a], (n + 1).to_string(), *n >= r.f0 && *n <= r.f1, false);
+                single(o, [ax + g.margin.0, a, cw - g.margin.0, b - a], (n + 1).to_string(), within(&chosen.0, *n), false);
             }
             o.push(Command::EndClip);
         }
@@ -568,9 +583,8 @@ impl SheetView {
             if let Some(color) = color.or(force.then_some(0xFFFFFF)) {
                 o.push(Command::Rect { x: b[0] - px, y: b[1] - px, w: b[2] + px, h: b[3] + px, color });
             }
-            if let Some((k, color)) = ef.as_ref().and_then(|e| e.bar) {
-                let w = (b[2] - 4. * px) * k.clamp(0., 1.);
-                o.push(Command::Rect { x: b[0] + px, y: b[1] + px, w, h: b[3] - 3. * px, color });
+            if let Some(m) = ef.as_ref().and_then(|e| e.bar) {
+                decorations::data_bar(o, &m, b, px);
             }
             if let Some((k, i)) = ef.and_then(|e| e.icon) {
                 decorations::icon(o, k, i, b, px);
@@ -596,6 +610,7 @@ impl SheetView {
             }
             paint_fill(r.f0, r.c0, b, o, true);
         }
+        self.paint_under(h, &vis, xd, yd, z, f, o);
         // Texts. Also those of neighbouring cells outside the view that overflow into it.
         for (fi, p, q) in vf {
             let (y, y2) = (yd(*p), yd(p + q));
@@ -728,17 +743,29 @@ impl SheetView {
                 }
             }
         }
+        self.paint_overlay(h, &vis, xd, yd, z, o);
         // Selection.
         let s = &self.est[self.idx];
         let r = self.extend(h, range(s));
+        let several = !s.others.is_empty();
+        if several {
+            self.paint_ranges(h, vis, r, &bbox, px, o, t);
+        }
         if r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0 {
             let b = bbox(&r);
-            if r.f0 != r.f1 || r.c0 != r.c1 {
+            if !several && (r.f0 != r.f1 || r.c0 != r.c1) {
                 o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color: t.accent, alpha: 0.14 });
             }
             o.extend(frame(b[0] - px, b[1] - px, b[2] + px, b[3] + px, 2., t.accent));
-            o.push(Command::Rect { x: b[0] + b[2] - 4., y: b[1] + b[3] - 4., w: 7., h: 7., color: 0xFFFFFF });
-            o.push(Command::Rect { x: b[0] + b[2] - 3., y: b[1] + b[3] - 3., w: 6., h: 6., color: t.accent });
+            if !several {
+                o.push(Command::Rect { x: b[0] + b[2] - 4., y: b[1] + b[3] - 4., w: 7., h: 7., color: 0xFFFFFF });
+                o.push(Command::Rect { x: b[0] + b[2] - 3., y: b[1] + b[3] - 3., w: 6., h: 6., color: t.accent });
+            }
+        }
+        // The array the active cell is part of.
+        if let Some(r) = h.array(s.cur.0, s.cur.1).map(|a| a.range).filter(|r| !r.is_single() && r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0) {
+            let b = bbox(&r);
+            o.extend(frame(b[0] - px, b[1] - px, b[2] + px, b[3] + px, px.max(1.), t.accent));
         }
         for (r, color) in self.marks.iter().copied().chain(self.fill.map(|r| (r, t.accent))) {
             if r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0 {
@@ -756,7 +783,11 @@ impl SheetView {
         let l = &self.workbook;
         let est = l.styles.style(c.style);
         let fu = l.styles.font(est);
-        let tc = l.text(h, c);
+        let mut tc = l.text(h, c);
+        if h.show_formulas && c.formula {
+            // As text: at the left and whole.
+            tc = spreadsheet::CellText { formatted: ooxml::format::Formatted { text: l.edit_text(h, fi, c.col as u32), ..Default::default() }, align: HAlign::Left, number: None };
+        }
         let mut text = tc.formatted.text;
         if text.is_empty() {
             return;
@@ -983,7 +1014,8 @@ impl SheetView {
                 // Prepared at natural size and scaled with the zoom.
                 let k = (self.idx, i);
                 if self.charts.get(&k).is_none_or(|g| (g.0, g.1) != (w, h)) {
-                    let v = if self.edited || Workbook::lacks_cached_values(g) { render::charts::draw(&self.workbook.refreshed_chart(g, self.idx), 0., 0., w, h, f) } else { render::charts::draw(g, 0., 0., w, h, f) };
+                    // With what the cells say: the copy in the file may be older.
+                    let v = render::charts::draw(&self.workbook.refreshed_chart(g, self.idx), 0., 0., w, h, f);
                     if self.charts.len() > 60 {
                         self.charts.clear();
                     }
@@ -995,24 +1027,7 @@ impl SheetView {
                     o.extend(v);
                 }
             }
-            Content::Shape { text, fill, border, color } => {
-                if let Some(c) = fill {
-                    o.push(Command::Rect { x, y, w, h, color: *c });
-                }
-                if let Some(c) = border {
-                    o.extend(frame(x, y, w, h, z, *c));
-                }
-                let face = f.find("Carlito", false, false);
-                let t = [Run { text: text.clone(), face, size: 14.6 * z, color: *color, underline: false, strike: false, rise: 0. }];
-                let ls = compose(&t, Some((w - 12. * z).max(1.)), h, f);
-                o.push(Command::Clip { x, y, w, h });
-                let mut yy = y + 5. * z;
-                for l in ls {
-                    l.paint(&t, x + 6. * z, yy + l.asc, o);
-                    yy += l.height();
-                }
-                o.push(Command::EndClip);
-            }
+            Content::Shape(s) => shapes::draw(s, b, z, f, o),
             Content::Other(n) => render::stub(o, f, x, y, w, h, n),
         }
     }
@@ -1073,6 +1088,7 @@ impl SheetView {
         };
         if !extend {
             s.anchor = a;
+            s.others.clear();
         }
         s.cur = b;
     }
@@ -1124,6 +1140,7 @@ impl SheetView {
         if let Some(s) = self.est.get_mut(self.idx) {
             s.anchor = (f.min(MAX_ROWS - 1), c.min(MAX_COLS - 1));
             s.cur = s.anchor;
+            s.others.clear();
         }
         self.focus();
     }
@@ -1219,6 +1236,7 @@ impl SheetView {
         s.cur = (f, c);
         if !extend {
             s.anchor = s.cur;
+            s.others.clear();
         }
         self.focus();
     }
@@ -1242,57 +1260,20 @@ impl SheetView {
         let s = &mut self.est[self.idx];
         s.anchor = (0, 0);
         s.cur = (MAX_ROWS - 1, MAX_COLS - 1);
+        s.others.clear();
     }
 
-    /// Tab-separated text, as Excel copies it.
-    pub fn copy(&self) -> String {
-        const MAX: usize = 64 << 20;
-        let (Some(h), Some((r, _))) = (self.sheet(), self.selection()) else { return String::new() };
-        let single = r.f0 == r.f1 && r.c0 == r.c1 || self.sheet().and_then(|h| h.merged_at(r.f0, r.c0)) == Some(r);
-        if single {
-            return self.workbook.visible(&h, r.f0, r.c0);
-        }
-        let (f1, c1) = (r.f1.min(h.used.0.saturating_sub(1)), r.c1.min(h.used.1.saturating_sub(1)));
-        let mut s = String::new();
-        for f in r.f0..=f1.max(r.f0) {
-            if f > f1 || s.len() > MAX {
-                break;
-            }
-            // Rows hidden by a filter are not copied.
-            if h.filter.is_some() && h.height.size(f) == 0. {
-                continue;
-            }
-            let mut c = r.c0;
-            for x in h.row(f).iter().filter(|x| x.col as u32 >= r.c0 && x.col as u32 <= c1) {
-                while c < x.col as u32 {
-                    s.push('\t');
-                    c += 1;
-                }
-                let t = self.workbook.text(&h, x).formatted.text.replace('\u{2007}', " ");
-                if t.contains(['\t', '\n', '"']) {
-                    s.push('"');
-                    s += &t.replace('"', "\"\"");
-                    s.push('"');
-                } else {
-                    s += &t;
-                }
-            }
-            while c < c1 {
-                s.push('\t');
-                c += 1;
-            }
-            s.push('\n');
-        }
-        s
-    }
     /// Sum, average and count of the selection.
     pub fn summary(&self) -> Option<String> {
         let (h, (r, _)) = (self.sheet()?, self.selection()?);
-        if r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(r.f0, r.c0) == Some(r) {
+        let several = self.multi();
+        if !several && (r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(r.f0, r.c0) == Some(r)) {
             return None;
         }
         let (mut n, mut k, mut s) = (0u64, 0u64, 0f64);
-        for (_, c) in h.in_range(r) {
+        // What is in two ranges counts once.
+        let ranges = if several { spreadsheet::areas::disjoint(&self.selections()) } else { vec![r] };
+        for (_, c) in ranges.iter().flat_map(|r| h.in_range(*r)) {
             n += (c.kind != Kind::Blank) as u64;
             if let Some(v) = self.workbook.number(c) {
                 k += 1;

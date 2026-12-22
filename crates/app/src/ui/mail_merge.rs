@@ -17,6 +17,8 @@ pub enum Oc {
     Choose,
     Sheet(i8),
     Insert(u16),
+    /// Copies the first label of the sheet to the others.
+    CopyLabel,
     FilterMenu,
     FilterField(u16),
     Toggle(u32),
@@ -82,6 +84,10 @@ pub(super) struct Panel {
     list: Rect,
 }
 impl Panel {
+    #[cfg(test)]
+    pub(super) fn of(&self) -> u64 {
+        self.tab
+    }
     fn new(tab: u64) -> Panel {
         Panel {
             tab,
@@ -183,6 +189,9 @@ impl App {
                 let n = self.merge.as_ref()?.data.as_ref()?.fields.get(i as usize)?.clone();
                 self.edit_word(|e, s| e.insert_merge_field(s, &n));
             }
+            Oc::CopyLabel => {
+                self.edit_word(|e, s| e.copy_first_label(s));
+            }
             Oc::FilterMenu | Oc::NameMenu => {
                 let d = self.merge.as_ref()?.data.clone()?;
                 let c = self.areas.iter().find(|z| z.1 == Action::MailMerge(o)).map(|z| z.0)?;
@@ -223,6 +232,7 @@ impl App {
                         self.merge_note(e);
                         return None;
                     }
+                    self.fill_labels();
                     self.show_merge_record();
                 }
             }
@@ -287,6 +297,10 @@ impl App {
             self.focus = None;
         }
     }
+    #[cfg(test)]
+    pub(super) fn load_labels_data(&mut self, path: PathBuf) {
+        self.load_merge(path, None);
+    }
     fn load_merge(&mut self, path: PathBuf, sheet: Option<String>) {
         let em = self.sender.clone();
         let Some(p) = &mut self.merge else { return };
@@ -311,10 +325,11 @@ impl App {
     fn show_merge_record(&mut self) {
         let Some(p) = &self.merge else { return };
         let (id, d) = (p.tab, p.data.clone());
-        let row = p.selected.get(p.record).map(|f| *f as usize);
-        let r = match (d, row) {
-            (Some(d), Some(f)) => match self.tabs.iter_mut().find(|p| p.id == id).map(|p| &mut p.view) {
-                Some(View::Word(v)) => v.set_preview(&mut self.fonts, &d, f),
+        // The current one, and those after it for the other labels of the sheet.
+        let rows: Vec<usize> = p.selected.iter().skip(p.record).take(1000).map(|f| *f as usize).collect();
+        let r = match (d, rows.first()) {
+            (Some(d), Some(_)) => match self.tabs.iter_mut().find(|p| p.id == id).map(|p| &mut p.view) {
+                Some(View::Word(v)) => v.set_preview(&mut self.fonts, &d, &rows),
                 _ => Ok(()),
             },
             (None, _) => Err("Primero elige los datos".to_string()),
@@ -322,6 +337,13 @@ impl App {
         };
         if let Err(e) = r {
             self.merge_note(e);
+        }
+    }
+    /// Only the first label was written: the others get the same before using them.
+    fn fill_labels(&mut self) {
+        let Some(id) = self.merge.as_ref().map(|p| p.tab) else { return };
+        if self.tabs.get(self.current).is_some_and(|x| x.id == id) && self.merge_view(id).and_then(|v| v.editor()).is_some_and(|e| e.labels_pending()) {
+            self.edit_word(|e, s| e.copy_first_label(s));
         }
     }
     fn request_merge(&mut self, q: What) -> Option<WindowCommand> {
@@ -338,6 +360,7 @@ impl App {
             return None;
         }
         let id = p.tab;
+        self.fill_labels();
         if matches!(q, What::Pdf | What::Folder) && self.password_asks_merge(id, q) {
             return None;
         }
@@ -435,6 +458,7 @@ impl App {
                         v.set_editor(*ed, &mut self.fonts);
                         self.add_tab(format!("Combinado {k}"), View::Word(Box::new(v)));
                         self.password_inherit(id);
+                        self.modify_inherit(id);
                         let s = if n == 1 { "1 copia".to_string() } else { format!("{n} copias") };
                         self.notify(trf!("Documento combinado con {}: guárdalo donde quieras", s));
                         self.merge_note(trf!("Hecho: «Combinado {}», {}", k, s));
@@ -576,6 +600,11 @@ impl App {
             x += cw + 5.;
         }
         y += 30.;
+        if self.merge_view(self.merge.as_ref().map_or(0, |p| p.tab)).and_then(|v| v.editor()).is_some_and(|e| e.label_count().is_some()) {
+            let bw = self.button(o, "Copiar a todas las etiquetas", xi, y - 2., 26., Action::MailMerge(Oc::CopyLabel), t);
+            o.extend(render::frame(xi, y - 2., bw, 26., 1. / self.e, t.line));
+            y += 32.;
+        }
         // Records, with their filter.
         section(self, o, "Registros", y);
         y += 20.;
@@ -689,7 +718,7 @@ impl App {
     }
     fn merge_footer(&mut self, o: &mut Vec<Command>, note: Option<String>, xi: f32, wi: f32, bottom: f32, t: &Theme) {
         if let Some(n) = note {
-            self.clipped(o, &n, xi, bottom - 12., wi, 13., t.text);
+            self.clipped(o, &crate::lang::message(&n), xi, bottom - 12., wi, 13., t.text);
         }
     }
 }

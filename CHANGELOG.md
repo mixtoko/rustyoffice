@@ -4,6 +4,190 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+## [0.3.0-alpha] - 2026-12-22
+
+### Highlights
+- Screen reader support, the interface in five more languages, spell checking on every system,
+  and a clipboard that carries tables, images and shapes to and from other programs.
+- Editable charts in every app, kept as real charts in OOXML and OpenDocument; 523 spreadsheet
+  functions with spilled arrays and `LAMBDA`; cross-references, indexes, sections, envelopes and labels.
+- Passwords to modify and password-protected `.doc`, `.xls` and `.ppt` files; `.xlsb` workbooks and
+  `.rtf` documents open natively; far fewer losses when saving as OpenDocument.
+- Native printing on Windows, a real menu bar on macOS, and new MSI, Snap and Alpine packages.
+
+### RustyWriter
+- Superscript, subscript and a Character dialog (small capitals, capitals, letter spacing, kinds and
+  colour of underline, double strikethrough, hidden text), change case (Shift+F3) and a format brush.
+- A library of bullets and numbers, lists made to measure by level, numbered headings (1, 1.1,
+  1.1.1) tied to the heading styles, and formatting marks (Ctrl+F10).
+- Rulers (View > Rulers) with margins, indents and tab stops to drag, and one Paragraph dialog with
+  spacing, text flow, tab stops with leaders, borders, shading and drop cap; kept in DOCX and ODT.
+- Cross-references to headings, captions, notes and numbered paragraphs, table of contents options,
+  citations and bibliography, all updated with F9 and kept in DOCX and ODT.
+- Table columns change through merged cells; exact widths and heights, even columns and rows, and
+  borders by side. Pages turned for a selection, up to 12 columns of any width, note numbering,
+  Insert > Document, every shape of the drawing gallery, AutoText (Ctrl+F3) and dragging the
+  selected text.
+- Named sections (rename, protect, hide), kept in ODT and DOCX, hidden text included; floating
+  shapes and pictures in groups; notes that restart by page or section, below the text or at the end.
+- Alphabetical index: mark entries and subentries (Insert > Index Entry), then build or update the
+  index with page numbers and letter headings; kept as Word `XE`/`INDEX` fields and LibreOffice
+  alphabetical indexes.
+- Hyphenation options: hyphenation zone, consecutive hyphen limit and no hyphenation of capitals.
+- Soft hyphens (Ctrl+-), non-breaking hyphens (Ctrl+Shift+-) and non-breaking spaces
+  (Ctrl+Shift+Space).
+- Formulas in table cells (`=SUM(ABOVE)`, `=A2*B3`, AVERAGE, MIN, MAX, COUNT, ROUND…) with number
+  formats, updated on demand; kept as Word fields and LibreOffice table formulas.
+- Table Properties (width, alignment, indent, repeated header row, rows breaking across pages),
+  Table AutoFormat with six looks, and split or join tables.
+- Frame position against the page, margin or text, and text wrapping on both sides, only before,
+  only after or on the wider side.
+- Selections through tables copy as HTML tables; RustyCalc cells paste as a table.
+- `.rtf` files open natively, with styles, lists, nested tables, sections, notes, fields, tracked
+  changes, floating pictures, text boxes and shapes; text copies as RTF too, and pastes from
+  programs that only offer RTF.
+- Text turned up or down in table cells and shapes, kept in DOCX and ODT.
+- Review > Compare Document shows the differences with another version (DOCX, ODT, DOC or RTF) as
+  tracked changes, word by word and table row by table row; Merge Document adds the changes
+  recorded in a reviewed copy.
+- Deleted table rows and pictures stay visible, struck out, until the change is accepted.
+- Envelopes (Insert > Envelope), and sheets of labels and business cards (File menu) with the
+  measures of Avery sheets or custom ones; with mail merge, each label takes its own record.
+- Merge fields and their data source are kept in ODT; lists are exported to RTF as real lists.
+
+### RustyCalc
+- Locales fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES, es-MX, en-AU, en-CA and en-IN: separators,
+  dates, month and day names, currency, booleans and error names.
+- Function names as LibreOffice shows them in each language (SOMME, SUMME, SOMMA, SOMA…); English
+  names are always accepted and files keep English formulas.
+- 206 more functions, 523 in all: distributions and tests, bonds, engineering and complex numbers,
+  matrices, exponential smoothing, regular expressions, `GETPIVOTDATA`, and `LAMBDA` with `MAP`,
+  `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`. Results checked against LibreOffice.
+- Formulas with several results spill into their neighbours, with `#SPILL!`, `A1#` and `@`, and array
+  formulas over a range with Ctrl+Shift+Enter; both kept in XLSX and ODS. `GETPIVOTDATA` finds fields
+  and items in compact pivot tables.
+- Ranges copy to other programs as an HTML table with values and basic formatting, plus
+  tab-separated text; HTML tables from spreadsheets and web pages paste as cells.
+- Several ranges at once with Ctrl; cells inserted and deleted in any direction; ranges dragged to move
+  or copy them, with formulas, merged cells, conditional formatting, validation, charts and names corrected.
+- Row height and column width by number or optimal, fill in four directions, more series and lists,
+  format brush, show formulas, paste as link, and the usual spreadsheet shortcuts.
+- Data tools: three-zone headers and footers with fields and first and even pages, page breaks to drag,
+  filters by colour and with criteria in cells, formula tracer and error list, consolidate, scenarios,
+  multiple operations, solver, regression, ANOVA, t and F tests, histogram and table looks.
+- Sparklines and drawn shapes can be inserted and edited, and are kept in XLSX and ODS.
+
+### RustyImpress and RustyDraw
+- Curves, polygons and polylines, point editing (F8), merging and subtracting shapes, own glue points, fixed guides and a searchable shape library.
+- Import slides from other presentations and copy them between windows; several masters; date, time and number fields; change picture; photo album and summary slide.
+- ODP files keep the title and outline styles of their masters when LibreOffice opens them.
+- Exact position, size, rotation, text margins, columns, shadow, transparency and rounded corners (F4); picture cropping; paragraph spacing, indents and numbering; duplicate with offset.
+- The Character dialog, letter case and format brush of the documents also work on slides and drawings.
+- Table styles, cell borders and fills, merged and split cells; links to slides and click actions in the show; slide comments. All kept in PPTX, ODP and ODG.
+- Text animations build paragraph by paragraph (by 1st, 2nd or 3rd level), in the show, PPTX and ODP.
+- Trigger animations start on a click on another shape.
+- Many more entrance, exit and emphasis effects and motion paths (lines, arcs, curves, shapes or
+  drawn by hand), text by words or letters, repeats, auto-reverse, rewind and smooth start and end.
+- Embedded WAV sounds on effects and transitions; blinds, comb, strips, wheel, newsflash and other
+  transitions, with their exact length. All kept in PPTX and ODP.
+- Insert > Audio or Video… embeds a clip, checked by its content, with a poster frame.
+- Multi-selection in the slide sorter and panel: drag, duplicate, delete and hide several slides.
+- Hidden slides are greyed and struck through in the sorter and skipped in the show.
+- Long speaker notes and outline lines wrap.
+- Shapes travel between RustyImpress and RustyDraw windows and stay editable; shapes, slides,
+  charts and pictures copy out as PNG.
+
+### Every app
+- Zoom to the page width, the whole page or an exact percentage, several pages side by side, full
+  screen (Ctrl+Shift+J), command palette (Shift+Esc) and repeat the last command (Ctrl+Shift+Y).
+- Save a copy, save all, close all, go back to the saved version, and pinned recent documents.
+- Form fields in DOCX and ODT can be filled in and created; find by format and style; QR codes;
+  send a copy by email; links to local files open after asking, never programs or network paths.
+- Fewer losses between formats: shapes are kept in ODT and DOCX in both directions; pivot tables in ODS
+  and XLSX, with groups, order and hidden items; `.xls` files bring pictures, shapes, charts,
+  conditional formatting and validation.
+- RustyWriter opens and saves `.txt` (same encoding and line breaks), `.md` and `.html`; RustyCalc,
+  `.tab` besides `.tsv`, always split by tabs. A note says what the format cannot hold.
+- WebP, TIFF and SVG pictures can be inserted from a file; the SVG is kept with a PNG for older programs.
+- The font list has every installed font, drawn with itself, with search and recent ones; any size
+  and any colour.
+- LibreOffice's keyboard shortcuts in each interface language: in English Ctrl+N is now New and
+  Ctrl+K a hyperlink (before, bold and italic). Spanish keeps its own, or takes LibreOffice's in
+  Preferences. Help > Keyboard Shortcuts lists them, and menus and tooltips show the real ones.
+- Charts in RustyWriter and RustyImpress: insert them, type or paste their data and edit them later,
+  with the same dialog as RustyCalc, now with every option: data labels, stacking, axis scales, second
+  axis, markers, trend lines, error bars, colours by point, smooth lines and rows or columns.
+- New kinds of chart: ring, net, bubbles, stock and columns with lines.
+- Print: odd or even pages, reverse order, greyscale, 1 to 16 pages per sheet, brochures, one side at
+  a time, comments in RustyWriter, and handouts and outline in RustyImpress, all seen in the preview.
+- PDF export: PDF/A-2b, image resolution, keywords, and AES-256 passwords and permissions; the
+  options are remembered, the passwords never.
+- Charts are kept as real, editable charts in ODS, ODT and ODP, in both directions: type, series,
+  ranges, titles, axes, legend, labels, colours, position and size. In ODS they follow the cells.
+- Old `.doc`, `.xls` and `.ppt` files with a password open with it (XOR, RC4 and RC4 CryptoAPI) and
+  are saved in the modern format, encrypted with the same password. Workbooks with Excel's default
+  password (`.xls` and `.xlsx`) open without asking.
+- "Password to modify" and "read-only recommended" are honoured in Word, Excel, PowerPoint and
+  OpenDocument files: they open read-only until unlocked, and can be set or removed when saving.
+- Recovery copies and autosave work for documents with a password, encrypted with it.
+- Screen readers through AccessKit: Orca on Linux, NVDA and Narrator on Windows, VoiceOver on
+  macOS, built only when a reader asks. Menus, toolbars, tabs, status bar, dialogs, the Writer
+  page, the active Calc cell and the current slide are exposed; password fields never reveal
+  their content.
+- F6 and Shift+F6 cycle through the bars with a visible focus frame; Shift+F10 and the Menu key
+  open the context menu.
+- Interface in French, German, Italian, Portuguese (Portugal and Brazil) and Catalan (also for
+  Valencian), with LibreOffice's terminology and Alt+letter menu keys in each language.
+- The 600 warnings and errors of the file readers and editors are translated into every
+  interface language, instead of always appearing in Spanish.
+- Spell checking on every system: the system spell checker on Windows 8+ and macOS, Hunspell on
+  Linux. Tools > Languages and Dictionaries downloads LibreOffice's official dictionaries on
+  demand (HTTPS, pinned catalog, SHA-256 per file) or installs them from an `.oxt`.
+- Clipboard with every format on Wayland, X11, Windows and macOS, made only when another program
+  asks; images paste from other programs; PRIMARY selection on Wayland.
+- Printing on Windows without leaving the program: printers, copies, both sides, colour, paper and
+  tray, with the pages drawn at the printer's resolution. CUPS printers offer their trays too.
+- macOS: menu bar with Open Recent, Command in shortcuts, menus and help, and a question before
+  quitting from the Dock with unsaved changes. Windows: recent documents in the Jump List. Both:
+  input methods, the system theme as it changes, and fonts installed anywhere the system looks.
+- WMF, EMF and EMF+ pictures are drawn in every format, as vectors in PDF, and keep their original
+  when saving.
+- Old `.doc` files bring their comments, text boxes, floating pictures and shapes; old `.ppt` files
+  their tables, embedded charts and objects (as pictures), gradients, free forms and transitions.
+- `.xlsb` workbooks open in RustyCalc (values, formulas, formats, names, notes, charts and pictures)
+  and are saved as `.xlsx`.
+- Documents look closer to LibreOffice: line and paragraph spacing, table rules, justified lines,
+  columns, notes, headers, text that shrinks to fit its box, curves and gradients; and less is lost
+  when saving as ODF or opening RTF and XLS. `--convert` saves in another format without a window.
+- SVG pictures inside ODT, ODS, ODP, ODG and Office files are shown and printed as vectors, and data
+  bars with negative values draw their axis, colours and gradient.
+
+### Packages
+- New packages: MSI for Windows (x64 and Arm64; for one user or for everyone, with optional "Open with"
+  entries), Snap and Alpine Linux (x86_64 and aarch64). Draft manifests for Snap and Scoop too.
+- Flat OpenDocument, `.xlsb`, template, text, Markdown and HTML files are declared on every system, and
+  never become the default. The `.deb` and `.rpm` recommend the libraries the window needs.
+- The menus of Linux desktops show the programs in English, or in any language of the interface,
+  instead of always in Spanish.
+
+### Security
+- Foreign clipboard data is parsed under strict limits (size, cells, nesting, time) and can never
+  end the program; formulas in pasted HTML from other programs arrive as text.
+- Dictionary downloads only happen on a click, and nothing downloaded is ever run.
+
+### Performance
+- About 4 MB less memory (PSS) per window: the code that runs at startup is packed at the front of the binary (`tools/startup_order.py`, `crates/app/startup.ld`).
+- `tools/compare_libreoffice.py` evicts the RustyOffice binary from the page cache first, as an installed one is read, instead of counting up to 5 MB of a freshly copied binary.
+- `tools/bench.sh` drops the binaries from the page cache before measuring and takes the median of as many window starts as runs, so a freshly built binary no longer shows up to 2 MB of phantom PSS.
+- The program is 10 % smaller (28.5 to 25.6 MB) with the same startup and memory.
+- Large documents: typing in a table cell or a footnote no longer lays out the whole document again, saving a big workbook takes half as long and recomputing a long column 40 % less. Ctrl+End no longer lands in the last footnote.
+- Fuzzing of the newest readers of untrusted files (`crates/fuzz`, `docs/fuzzing.md`).
+- Tests clean up every temporary file and folder they create.
+
+### Fixed
+- `rustyoffice --help | head` no longer panics on a closed pipe.
+- 23 damaged-file cases found by fuzzing no longer crash, hang or take gigabytes: huge list texts, font names, number formats and header paragraphs, absurd coordinates, ids and dates, ZIP and .doc sizes that ask for memory the file does not have.
+
 ## [0.2.0-alpha] - 2026-12-18
 
 ### Highlights
@@ -92,4 +276,6 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.3.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.3.0-alpha
+[0.2.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.2.0-alpha
 [0.1.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.1.0-alpha

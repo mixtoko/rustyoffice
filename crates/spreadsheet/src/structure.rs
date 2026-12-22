@@ -1,7 +1,8 @@
 //! Changes that move cells or sheets: everything that names them has to be fixed.
+use crate::areas::{inside, intersect, subtract};
 use crate::parse::{read_ref, sheet_name};
 use crate::edit::{err, Editor, Axis2};
-use crate::functions::{quote_sheet, tokens, Token};
+use crate::functions::{quote_sheet, shift, tokens, Token};
 use crate::recalc::Pos;
 use crate::chunks::{with_attrs, children, text, Chunk};
 use crate::dump::{around, insert, Changes};
@@ -20,7 +21,11 @@ pub(crate) enum Op {
     Rename(String),
     Remove,
     /// Moves the references that fit entirely inside the range.
-    Move { de: Range, df: i64, dc: i64 },
+    /// With `areas`, also what hangs from those cells: merged ones, notes, links and rules.
+    Move { de: Range, df: i64, dc: i64, areas: bool },
+    /// Of the columns (axis `Rows`) or rows (axis `Columns`) in `band`, the cells from `en` on
+    /// move `n` places; with a negative `n`, the first ones go away.
+    Cells { axis: Axis2, band: (u32, u32), en: u32, n: i64 },
     /// Inserts one row before each of these rows, in one pass: the same as one insertion
     /// per position from the bottom up. Sorted; a repeated position inserts that many rows.
     Rows(Vec<u32>),
@@ -29,6 +34,66 @@ impl Op {
     /// Moves rows or columns of its own sheet.
     fn moves(&self) -> bool {
         matches!(self, Op::Shift { .. } | Op::Rows(_))
+    }
+    /// Moves some cells of its own sheet and what hangs from them.
+    pub(crate) fn areas(&self) -> bool {
+        matches!(self, Op::Move { areas: true, .. } | Op::Cells { .. })
+    }
+    /// The columns or rows of the band, whole.
+    fn strip(axis: Axis2, band: (u32, u32)) -> Range {
+        match axis {
+            Axis2::Rows => Range { f0: 0, c0: band.0, f1: MAX_ROWS - 1, c1: band.1 },
+            Axis2::Columns => Range { f0: band.0, c0: 0, f1: band.1, c1: MAX_COLS - 1 },
+        }
+    }
+}
+fn moved(r: Range, df: i64, dc: i64) -> Range {
+    let m = |x: u32, d: i64| (x as i64 + d) as u32;
+    Range { f0: m(r.f0, df), f1: m(r.f1, df), c0: m(r.c0, dc), c1: m(r.c1, dc) }
+}
+/// Where a cell ends up. `None` if it goes away or another one is put on top.
+pub(crate) fn place(op: &Op, f: u32, c: u32) -> Option<(u32, u32)> {
+    match op {
+        Op::Move { de, df, dc, .. } => {
+            if de.contains(f, c) {
+                return Some(((f as i64 + df) as u32, (c as i64 + dc) as u32));
+            }
+            (!moved(*de, *df, *dc).contains(f, c)).then_some((f, c))
+        }
+        _ => move_range(Range::single(f, c), op).map(|r| (r.f0, r.c0)),
+    }
+}
+/// What a set of cells with something in common, like a rule, covers afterwards.
+pub(crate) fn areas_after(r: Range, op: &Op) -> Vec<Range> {
+    let join = |part: Option<Range>, mut rest: Vec<Range>| {
+        rest.extend(part);
+        rest
+    };
+    match op {
+        Op::Move { de, df, dc, .. } => {
+            let dest = moved(*de, *df, *dc);
+            let part = intersect(r, *de).map(|x| moved(x, *df, *dc));
+            if part.is_none() && intersect(r, dest).is_none() {
+                return vec![r];
+            }
+            join(part, subtract(r, *de).into_iter().flat_map(|x| subtract(x, dest)).collect())
+        }
+        Op::Cells { axis, band, .. } => {
+            let strip = Op::strip(*axis, *band);
+            match intersect(r, strip) {
+                Some(x) if inside(r, strip) => move_range(x, op).into_iter().collect(),
+                Some(x) if move_range(x, op) != Some(x) => join(move_range(x, op), subtract(r, strip)),
+                _ => vec![r],
+            }
+        }
+        _ => move_range(r, op).into_iter().collect(),
+    }
+}
+/// The same for something that stays in one piece, like merged cells.
+pub(crate) fn whole_after(r: Range, op: &Op) -> Option<Range> {
+    match op {
+        Op::Move { de, df, dc, .. } if !inside(r, *de) => (!inside(r, moved(*de, *df, *dc))).then_some(r),
+        _ => move_range(r, op),
     }
 }
 /// Where row `x` ends up after inserting a row before each of `v`.
@@ -66,10 +131,8 @@ pub(crate) fn move_range(r: Range, op: &Op) -> Option<Range> {
         // A whole column stays whole.
         Op::Rows(_) if r.f0 == 0 && r.f1 == MAX_ROWS - 1 => Some(r),
         Op::Rows(v) => Some(Range { f0: after_rows(v, r.f0), f1: after_rows(v, r.f1), ..r }),
-        Op::Move { de, df, dc } if r.f0 >= de.f0 && r.f1 <= de.f1 && r.c0 >= de.c0 && r.c1 <= de.c1 => {
-            let m = |x: u32, d: i64| (x as i64 + d) as u32;
-            Some(Range { f0: m(r.f0, *df), f1: m(r.f1, *df), c0: m(r.c0, *dc), c1: m(r.c1, *dc) })
-        }
+        Op::Move { de, df, dc, .. } if inside(r, *de) => Some(moved(r, *df, *dc)),
+        Op::Cells { axis, band, en, n } if inside(r, Op::strip(*axis, *band)) => move_range(r, &Op::Shift { axis: *axis, en: *en, n: *n }),
         _ => Some(r),
     }
 }
@@ -82,14 +145,11 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
     let mut i = 0;
     // With a sheet prefix, the position where it starts.
     let mut prefix: Option<(bool, usize)> = None;
-    let source = |x: &Token| match x {
-        Token::Ident(t) | Token::Str(t) | Token::Num(t) | Token::Error(t) | Token::Op(t) => t.clone(),
-    };
     while i < v.len() {
         if let Token::Ident(t) = &v[i] {
             if t.ends_with('!') {
                 let n = sheet_name(t);
-                let es = n.to_lowercase() == sheet.to_lowercase() && !(i > 0 && v[i - 1] == Token::Op(":".into()));
+                let es = n.to_lowercase() == sheet.to_lowercase() && !(i > 0 && v[i - 1] == Token::Op(":"));
                 prefix = Some((es, o.len()));
                 match op {
                     Op::Rename(new) if es => {
@@ -103,12 +163,12 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
                 continue;
             }
         }
-        let func = v.get(i + 1) == Some(&Token::Op("(".into()));
+        let func = v.get(i + 1) == Some(&Token::Op("("));
         let (es, place) = prefix.take().map_or((custom, o.len()), |p| p);
         if let Some((a, b, n)) = read_ref(&v, i).filter(|_| !func) {
             if !es {
                 // From another sheet: copied whole, its second corner too.
-                v[i..i + n].iter().for_each(|x| o.push_str(&source(x)));
+                v[i..i + n].iter().for_each(|x| o.push_str(x.text()));
                 i += n;
                 continue;
             }
@@ -155,11 +215,11 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
                     _ => {}
                 },
             }
-            v[i..i + n].iter().for_each(|x| o.push_str(&source(x)));
+            v[i..i + n].iter().for_each(|x| o.push_str(x.text()));
             i += n;
             continue;
         }
-        o.push_str(&source(&v[i]));
+        o.push_str(v[i].text());
         i += 1;
     }
     changes.then_some(o)
@@ -169,7 +229,7 @@ pub(crate) fn move_refs(f: &str, custom: bool, sheet: &str, de: Range, df: i64, 
     if df == 0 && dc == 0 {
         return fix(f, custom, sheet, &Op::Remove);
     }
-    fix(f, custom, sheet, &Op::Move { de, df, dc })
+    fix(f, custom, sheet, &Op::Move { de, df, dc, areas: false })
 }
 
 use ooxml::parts::{edit, rels_path};
@@ -210,10 +270,71 @@ pub(crate) fn request_calc(q: &mut Package, workbook: &str) -> Result<(), Error>
     })
 }
 
+fn has_formula(e: &Elem) -> bool {
+    matches!(e.local(), "f" | "formula" | "formula1" | "formula2" | "definedName" | "calculatedColumnFormula" | "totalsRowFormula") && e.elems().next().is_none()
+}
+/// A conditional format or a validation: its cells, and its formulas, which are written as the
+/// first cell sees them.
+fn fix_rule(e: &mut Elem, sheet: &str, op: &Op) {
+    let old = Range::list(&e.attr("sqref").or_else(|| e.child("sqref").map(|s| s.text())).unwrap_or_default());
+    let new: Vec<Range> = old.iter().flat_map(|r| areas_after(*r, op)).collect();
+    let text = new.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" ");
+    if e.attr("sqref").is_some() {
+        e.set_attr("sqref", &text);
+    } else if let Some(s) = e.child_mut("sqref") {
+        s.set_text(&text);
+    }
+    let corner = |v: &[Range]| Some((v.iter().map(|r| r.f0).min()?, v.iter().map(|r| r.c0).min()?));
+    let (Some(a), Some(z)) = (corner(&old), corner(&new)) else { return };
+    // Cells that are still there, to look at the formula from: the first is not always one.
+    let after = match op {
+        Op::Shift { en, n, .. } | Op::Cells { en, n, .. } if *n < 0 => Some((*en as i64 - n) as u32),
+        _ => None,
+    };
+    let from: Vec<((u32, u32), (u32, u32))> = old
+        .iter()
+        .take(100)
+        .flat_map(|r| {
+            let r = *r;
+            let rows = [Some(r.f0), after, Some(r.f1)];
+            let cols = [Some(r.c0), after, Some(r.c1)];
+            rows.into_iter().flatten().flat_map(move |f| cols.into_iter().flatten().map(move |c| (f, c))).filter(move |p| r.contains(p.0, p.1))
+        })
+        .filter_map(|p| place(op, p.0, p.1).map(|q| (p, q)))
+        .collect();
+    let rewrite = |t: &str| {
+        let see = |(p, q): &((u32, u32), (u32, u32))| {
+            let d = |x: u32, y: u32| x as i64 - y as i64;
+            let here = shift(t, d(p.0, a.0), d(p.1, a.1));
+            let here = fix(&here, true, sheet, op).unwrap_or(here);
+            shift(&here, d(z.0, q.0), d(z.1, q.1))
+        };
+        let lost = |s: &str| s.matches("#REF!").count();
+        let all = || from.iter().map(see);
+        all().find(|s| lost(s) <= lost(t)).or_else(|| all().next()).or_else(|| fix(t, true, sheet, op))
+    };
+    e.walk_mut(&mut |x| {
+        if has_formula(x) {
+            let t = x.text();
+            if let Some(n) = rewrite(&t).filter(|n| *n != t) {
+                x.set_text(&n);
+            }
+        }
+        if x.is("cfvo") && x.attr("type").as_deref() == Some("formula") {
+            if let Some(n) = x.attr("val").and_then(|t| rewrite(&t)) {
+                x.set_attr("val", &n);
+            }
+        }
+    });
+}
+
 /// Fixes a part with loose formulas: charts, tables, sheet headers.
-fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Result<(), String> {
-    let is_formula = matches!(e.local(), "f" | "formula" | "formula1" | "formula2" | "definedName" | "calculatedColumnFormula" | "totalsRowFormula");
-    if is_formula && e.elems().next().is_none() {
+pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Result<(), String> {
+    if custom && (op.moves() || op.areas()) && matches!(e.local(), "conditionalFormatting" | "dataValidation") {
+        fix_rule(e, sheet, op);
+        return Ok(());
+    }
+    if has_formula(e) {
         let t = e.text();
         if let Some(n) = fix(&t, custom, sheet, op) {
             e.set_text(&n);
@@ -229,10 +350,35 @@ fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Result<(), Stri
             e.set_attr("location", &n);
         }
     }
+    if custom && op.areas() {
+        let list = |t: &str| Range::list(t).into_iter().flat_map(|r| areas_after(r, op)).map(|r| r.a1()).collect::<Vec<_>>().join(" ");
+        match e.local() {
+            "sqref" => {
+                let t = list(&e.text());
+                e.set_text(&t);
+            }
+            "ignoredError" | "protectedRange" => {
+                if let Some(t) = e.attr("sqref") {
+                    e.set_attr("sqref", &list(&t));
+                }
+            }
+            "mergeCell" | "hyperlink" | "comment" | "threadedComment" | "table" | "autoFilter" | "sortState" | "sortCondition" => {
+                if let Some(r) = e.attr("ref").and_then(|t| Range::read(&t)) {
+                    e.set_attr("ref", &whole_after(r, op).map(|r| r.a1()).unwrap_or_default());
+                }
+            }
+            _ => {}
+        }
+    }
     if custom && op.moves() {
         if e.is("sqref") {
             let v: Vec<String> = Range::list(&e.text()).into_iter().filter_map(|r| move_range(r, op)).map(|r| r.a1()).collect();
             e.set_text(&v.join(" "));
+        }
+        if e.is("inputCells") {
+            if let Some(r) = e.attr("r").and_then(|t| Range::read(&t)) {
+                e.set_attr("r", &move_range(r, op).map(|r| r.a1()).unwrap_or_default());
+            }
         }
         for k in ["ref", "sqref", "topLeftCell", "activeCell"] {
             // `r:id` and the like are not cells.
@@ -268,6 +414,11 @@ fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Result<(), Stri
         fix_tree(h, custom, sheet, op)?;
     }
     // Whatever has been left without cells disappears.
+    if e.is("scenario") {
+        e.children.retain(|h| !matches!(h, Child::E(x) if x.is("inputCells") && x.attr("r").as_deref() == Some("")));
+        let n = e.elems().count();
+        e.set_attr("count", &n.to_string());
+    }
     let sin = |x: &Elem| {
         matches!(x.local(), "mergeCell" | "hyperlink" | "autoFilter" | "ignoredError" | "protectedRange" | "comment" | "threadedComment" | "sortState" | "sortCondition") && (x.attr("ref").as_deref() == Some("") || x.attr("sqref").as_deref() == Some(""))
             || matches!(x.local(), "conditionalFormatting" | "dataValidation") && (x.attr("sqref").as_deref() == Some("") || x.child("sqref").is_some_and(|s| s.text().is_empty()))
@@ -326,6 +477,12 @@ fn fix_f(c: &Chunk, pre: &str, _: &Workbook, h: &crate::Sheet, p: (u32, u32), cu
         // Shared ones are written out whole: once moved they are no longer equal to each other.
         let shared = e.attr("t") == Some("shared");
         let Some(t) = h.formula(p.0, p.1) else {
+            if custom && op.moves() && e.attr("t") == Some("dataTable") {
+                let moved = |k: &str| e.attr(k).and_then(Range::read).and_then(|r| move_range(r, op)).map(|r| r.a1());
+                let v: Vec<(&str, Option<String>)> = ["ref", "r1", "r2"].into_iter().filter_map(|k| Some((k, Some(moved(k)?)))).collect();
+                o.push_str(&format!("<{pre}f{}/>", with_attrs(e.attrs, &v)));
+                continue;
+            }
             o.push_str(e.all(c.inside));
             continue;
         };
@@ -342,7 +499,7 @@ fn fix_f(c: &Chunk, pre: &str, _: &Workbook, h: &crate::Sheet, p: (u32, u32), cu
 }
 
 /// Parts of the package that hang from a sheet, by relationship type.
-fn dangling(q: &mut Package, part: &str, kind: &str) -> Vec<String> {
+pub(crate) fn dangling(q: &mut Package, part: &str, kind: &str) -> Vec<String> {
     q.relationships(part).values().filter(|r| r.kind == kind && !r.external).map(|r| r.target.clone()).collect()
 }
 
@@ -396,14 +553,27 @@ impl Editor {
                 }
             }
         }
-        Ok(self.carry_marks(i, &name, op, false)?)
+        if op.areas() {
+            let h = &l.sheets[i];
+            let moves = |r: Range| whole_after(r, op) != Some(r);
+            let point = |p: &crate::Point| moves(Range::single(p.row, p.col));
+            let object = |a: &crate::Anchor| match a {
+                crate::Anchor::TwoCell(a, b) => point(a) || point(b),
+                crate::Anchor::OneCell(a, ..) => point(a),
+            };
+            if h.merged.iter().any(|m| moves(*m)) || h.comments.keys().any(|p| moves(Range::single(p.0, p.1))) || h.tables.iter().any(|t| moves(t.range)) || h.filter.as_ref().is_some_and(|g| moves(g.range)) || h.objects.iter().any(|o| object(&o.anchor)) {
+                return Ok(true);
+            }
+        }
+        self.carry_marks(i, &name, op, false)
     }
     /// Validations and conditional formatting of all the sheets. Returns whether anything changes.
     fn carry_marks(&mut self, i: usize, name: &str, op: &Op, set: bool) -> R<bool> {
         let mut changes = false;
         for (j, part) in self.parts.iter().enumerate() {
             let s = text(&self.package.part(part).map_err(err)?).map_err(err)?;
-            if !s.contains("conditionalFormatting") && !s.contains("dataValidation") {
+            let has = |v: &[&str]| v.iter().any(|x| s.contains(x));
+            if !has(&["conditionalFormatting", "dataValidation"]) && !(j == i && op.areas() && has(&["<mergeCell", ":mergeCell", "hyperlink", "protectedRange", "ignoredError", "sqref>", "autoFilter"])) {
                 continue;
             }
             let mut this_one = false;
@@ -440,6 +610,8 @@ impl Editor {
         self.reread(l)?;
         let g = crate::recalc::Graph::new(l);
         let mut start: Vec<Pos> = l.sheets[i].in_range(dest).map(|(f, c)| (i, f, c.col as u32)).collect();
+        // What the formulas that lost a cell show now.
+        start.extend(l.sheets.iter().enumerate().flat_map(|(j, h)| h.no_value.iter().map(move |p| (j, p.0, p.1))));
         if let Op::Move { de, .. } = op {
             start.extend((de.f0..=de.f1).flat_map(|f| (de.c0..=de.c1).map(move |c| (i, f, c))).take(100_000));
         }
@@ -475,7 +647,9 @@ impl Editor {
             });
             q.set(&p, a.write());
         }
-        if op.moves() {
+        if op.areas() {
+            self.carry_dangling(i, name, op)?;
+        } else if op.moves() {
             let axis = match op {
                 Op::Shift { axis, .. } => axis,
                 _ => &Axis2::Rows,
@@ -609,7 +783,7 @@ impl Editor {
             let (a, b) = side(r);
             if n > 0 { en > a && en <= b } else { a < end && b >= en }
         };
-        if h.matrices.iter().any(|r| (r.f0, r.c0) != (r.f1, r.c1) && short(r)) {
+        if h.arrays.wide().any(|a| !a.is_dynamic() && short(&a.range)) {
             return another("Cortaría una fórmula matricial");
         }
         if !rows && h.filter.as_ref().is_some_and(|g| !g.criteria.is_empty() && short(&g.range)) {
@@ -635,7 +809,8 @@ impl Editor {
             // What changes its result: whoever used what was removed and whoever looks at positions.
             let mut what: BTreeSet<Pos> = BTreeSet::new();
             let g = s.take_graph(l);
-            let mut start: Vec<Pos> = vec![];
+            let mut start: Vec<Pos> = s.fold_arrays(l, i, &short);
+            what.extend(start.iter().copied());
             if n < 0 {
                 start.extend(h.in_range(focus).map(|(f, c)| (i, f, c.col as u32)));
             }
@@ -677,15 +852,17 @@ impl Editor {
         if h.pivots.iter().any(|r| r.f1 >= first_line) {
             return another("Movería una tabla dinámica");
         }
-        if h.matrices.iter().any(|r| (r.f0, r.c0) != (r.f1, r.c1) && pos.iter().any(|p| *p > r.f0 && *p <= r.f1)) {
+        let cut = |r: &Range| pos.iter().any(|p| *p > r.f0 && *p <= r.f1);
+        if h.arrays.wide().any(|a| !a.is_dynamic() && cut(&a.range)) {
             return another("Cortaría una fórmula matricial");
         }
         if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "ctrlProp" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
+        let folded = self.fold_arrays(l, i, &cut);
         let op = Op::Rows(pos);
         // Formulas that look at positions get a new result, and so does whatever uses them.
-        let mut start: Vec<Pos> = vec![];
+        let mut start: Vec<Pos> = folded;
         for (j, h) in l.sheets.iter().enumerate() {
             for (f, c, _) in &h.formulas {
                 let t = h.formula(*f, *c as u32).unwrap_or_default().to_uppercase();

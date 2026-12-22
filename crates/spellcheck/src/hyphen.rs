@@ -252,7 +252,8 @@ mod tests {
 
     #[test]
     fn found_in_folders_and_cached() {
-        let dir = std::env::temp_dir().join(format!("hyph-test-{}", std::process::id()));
+        let tmp = testdir::TempDir::new("hyphen");
+        let dir = tmp.to_path_buf();
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("hyph_xx_YY.dic"), "UTF-8\n1ta\n").unwrap();
         std::fs::write(dir.join("th_xx_YY_v2.idx"), "UTF-8\n").unwrap();

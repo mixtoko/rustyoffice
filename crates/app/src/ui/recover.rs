@@ -5,9 +5,11 @@
 //! (turning the document into bytes) is made in the interface, but only when the user has not
 //! touched anything for a while; writing it to disk happens in another thread.
 use super::common::{Dialog, Op};
+use super::dialog::{Content, Control, Dialog as Form};
+use super::password::FIELD;
 use super::*;
 use crate::recovery::{Store, Orphan, Info};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 /// With nothing touched for this long, a copy can be made without getting in the way.
@@ -17,9 +19,19 @@ const IDLE: Duration = Duration::from_secs(2);
 pub(crate) struct Recovery {
     /// Without a store nothing is copied (tests, `--screenshot`, `--pdf`).
     pub storage: Option<Store>,
+    /// Copies of what a tab had before going back to what was saved: its new number and the old one.
+    before: Vec<(u64, u64)>,
     /// Copied version of each tab.
     copied: HashMap<u64, u64>,
     armed: bool,
+    /// Tabs whose key has been worked out for automatic saving.
+    derived: HashSet<u64>,
+    /// Copies with a password, waiting for it.
+    locked: Vec<Orphan>,
+    /// One was recovered to be saved elsewhere: Save As comes next.
+    save_as: bool,
+    #[cfg(test)]
+    pub autosave: Option<bool>,
     /// Last drawing: someone is using the application.
     pub activity: Option<Instant>,
     /// How long the last copy took to turn into bytes.
@@ -93,8 +105,7 @@ impl App {
     fn pending(&self, p: &Tab) -> bool {
         let r = &self.common.recovery;
         let Some(a) = &r.storage else { return false };
-        // A protected document is never copied in the clear.
-        if p.is_loading || p.password.is_some() {
+        if p.is_loading {
             return false;
         }
         if p.is_modified() {
@@ -141,11 +152,46 @@ impl App {
             return self.arm(IDLE);
         }
         let Some(i) = self.tabs.iter().position(|p| self.pending(p)) else { return };
+        if self.derive_first(i) {
+            return;
+        }
         self.copy_tab(i);
         if self.tabs.iter().any(|p| self.pending(p)) {
             // Whatever the user did in the meantime goes first in the queue.
             self.arm(Duration::ZERO);
         }
+    }
+    /// Automatic saving encrypts in this thread: the key of the password is worked out before,
+    /// in another one, which comes back here. `true`: on its way.
+    fn derive_first(&mut self, i: usize) -> bool {
+        let p = &self.tabs[i];
+        let Some(k) = p.password.as_ref().filter(|_| self.saves_itself(p)) else { return false };
+        let ext = p.path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+        let odf = matches!(ext.as_str(), "odt" | "ott" | "ods" | "ots" | "odp" | "otp" | "odg" | "otg");
+        // Only once: if it did not work, saving says why.
+        if k.is_ready(odf) || self.common.recovery.derived.contains(&p.id) {
+            return false;
+        }
+        let (k, em) = (k.clone(), self.sender.clone());
+        self.common.recovery.derived.insert(p.id);
+        let h = std::thread::Builder::new().name("clave".into()).stack_size(1 << 20).spawn(move || {
+            k.prepare(odf);
+            em(Event::Recover);
+        });
+        self.common.recovery.armed = h.is_ok();
+        h.is_ok()
+    }
+    fn autosaves(&self) -> bool {
+        #[cfg(test)]
+        if let Some(x) = self.common.recovery.autosave {
+            return x;
+        }
+        crate::settings::autosave_enabled()
+    }
+    /// Its file is saved on its own, instead of making a copy.
+    fn saves_itself(&self, p: &Tab) -> bool {
+        let named = !p.path.as_os_str().is_empty() && p.cell.is_none() && matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
+        named && p.is_modified() && self.autosaves() && stamp(&p.path) == p.stamp
     }
     fn copy_tab(&mut self, i: usize) {
         let p = &self.tabs[i];
@@ -153,8 +199,7 @@ impl App {
         if !p.is_modified() {
             return self.forget_copy(id);
         }
-        let named = !p.path.as_os_str().is_empty() && p.cell.is_none() && matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
-        if named && crate::settings::autosave_enabled() && stamp(&p.path) == p.stamp {
+        if self.saves_itself(p) {
             let (before, path) = (self.current, p.path.clone());
             self.current = i;
             self.write_to(path);
@@ -168,11 +213,13 @@ impl App {
         let t = Instant::now();
         let b = p.bytes();
         self.common.recovery.last = Some(t.elapsed());
-        let info = Info { path: p.path.clone(), title: p.title.clone(), ext: copy_ext(p), date: crate::recovery::now(), stamp: p.stamp };
+        let info = Info { path: p.path.clone(), title: p.title.clone(), ext: copy_ext(p), date: crate::recovery::now(), stamp: p.stamp, protected: p.password.as_ref().map(|k| k.whole) };
+        let (restrict, password) = (p.modify.for_copy(), p.password.clone());
         // If it cannot, it waits for the next change: never in a loop.
         self.common.recovery.copied.insert(id, v.unwrap_or(0));
         match (b, self.common.recovery.storage.as_mut()) {
-            (Ok(b), Some(a)) => a.save(id, info, b),
+            // Encrypted where it is written, like its document: never in the clear on disk.
+            (Ok(b), Some(a)) => a.save_with(id, info, b, move |b| crate::encrypted::seal(password.as_ref(), restrict(b)).ok()),
             (Err(e), _) => self.tabs[i].note = Some(trf!("No se ha podido hacer la copia de recuperación: {}", e)),
             _ => {}
         }
@@ -181,12 +228,23 @@ impl App {
     pub(super) fn forget_copy(&mut self, id: u64) {
         let r = &mut self.common.recovery;
         r.copied.remove(&id);
+        r.derived.remove(&id);
+        let (gone, rest) = std::mem::take(&mut r.before).into_iter().partition(|x| x.0 == id);
+        r.before = rest;
+        let gone: Vec<(u64, u64)> = gone;
         if let Some(a) = &mut r.storage {
             a.delete(id);
+            gone.iter().for_each(|x| a.delete(x.1));
         }
     }
+    /// The tab is read again with another number: the copy of what it had goes away with its own.
+    pub(super) fn inherit_copy(&mut self, old: u64, new: u64) {
+        let r = &mut self.common.recovery;
+        r.before.iter_mut().filter(|x| x.0 == old).for_each(|x| x.0 = new);
+        r.before.push((new, old));
+    }
     /// Normal shutdown: no copy is left.
-    pub(super) fn finish_recovery(&mut self) {
+    pub(crate) fn finish_recovery(&mut self) {
         if let Some(a) = &mut self.common.recovery.storage {
             a.finalize();
         }
@@ -200,7 +258,10 @@ impl App {
             Op::Recover(i) | Op::SaveIn(i) => {
                 let h = every.get(i as usize)?;
                 let another = matches!(o, Op::SaveIn(_));
-                match self.recover(h, another) {
+                if h.info.protected.is_some() {
+                    return self.recover_protected(vec![h.clone()], another);
+                }
+                match self.recover(h, another, None) {
                     Ok(()) => (vec![i as usize], if another { self.save_as() } else { None }),
                     Err(e) => {
                         self.notify(trf!("No se ha recuperado «{}»: {}", h.info.title, e));
@@ -217,13 +278,18 @@ impl App {
             }
             Op::RecoverAll => {
                 let mut bad = vec![];
-                for h in &every {
-                    if let Err(e) = self.recover(h, false) {
+                let (locked, plain): (Vec<_>, Vec<_>) = every.iter().cloned().partition(|h| h.info.protected.is_some());
+                for h in &plain {
+                    if let Err(e) = self.recover(h, false, None) {
                         bad.push(format!("«{}»: {e}", h.info.title));
                     }
                 }
                 if !bad.is_empty() {
                     self.notify(format!("No se ha recuperado {}", bad.join(", ")));
+                }
+                if !locked.is_empty() {
+                    self.common.dialog = Some(Dialog::Recover(locked.clone()));
+                    return self.recover_protected(locked, false);
                 }
                 ((0..every.len()).collect(), None)
             }
@@ -247,10 +313,41 @@ impl App {
         }
         order
     }
+    /// Asks for the passwords of these copies, one after another. The list of copies steps
+    /// aside meanwhile, and comes back with those left.
+    fn recover_protected(&mut self, mut v: Vec<Orphan>, elsewhere: bool) -> Option<WindowCommand> {
+        let Some(Dialog::Recover(rest)) = self.common.dialog.take() else { return None };
+        let h = v.remove(0);
+        self.common.recovery.locked = v;
+        let left = rest.into_iter().filter(|x| *x != h).collect();
+        self.ask_copy_password(h, elsewhere, left);
+        None
+    }
+    fn ask_copy_password(&mut self, h: Orphan, elsewhere: bool, left: Vec<Orphan>) {
+        self.open_free_dialog(Box::new(AskCopy { copy: Some(h), elsewhere, left }), vec![(FIELD, String::new())], FIELD);
+        if let Some(d) = self.dialog.as_mut() {
+            super::password::reserve(d);
+        }
+    }
+    /// After recovering a copy with a password: Save As, or the next one that has one.
+    pub(super) fn recover_next(&mut self) -> Option<WindowCommand> {
+        if std::mem::take(&mut self.common.recovery.save_as) {
+            return self.save_as();
+        }
+        if self.dialog.is_none() && !self.common.recovery.locked.is_empty() {
+            let v = std::mem::take(&mut self.common.recovery.locked);
+            return self.recover_protected(v, false);
+        }
+        None
+    }
     /// Opens the copy as a document with unsaved changes, pointing at its original file
     /// (or untitled, to save it elsewhere).
-    fn recover(&mut self, h: &Orphan, elsewhere: bool) -> Result<(), String> {
-        let b = Store::read(h)?;
+    fn recover(&mut self, h: &Orphan, elsewhere: bool, opened: Option<(crate::encrypted::Protection, Vec<u8>)>) -> Result<(), String> {
+        let (protection, b) = match opened {
+            Some((k, b)) => (Some(k), b),
+            None => (None, Store::read(h)?),
+        };
+        let modify = super::modify::State::recovered(&b);
         let title = if elsewhere || h.info.path.as_os_str().is_empty() {
             self.free_title(h.info.title.rsplit_once('.').map_or(h.info.title.as_str(), |x| x.0))
         } else {
@@ -265,11 +362,21 @@ impl App {
             return Err(e.into());
         }
         let p = &mut self.tabs[i];
+        (p.modify, p.password) = (modify, protection);
         if !elsewhere && !h.info.path.as_os_str().is_empty() {
             p.path = h.info.path.clone();
             // If the original changed after the copy, saving will ask before overwriting it.
             p.stamp = h.info.stamp;
+            if let Some(k) = p.password.clone() {
+                crate::encrypted::remember(&p.path, k.clone());
+                // The copy has no room for all the properties of an OpenDocument file.
+                if crate::formats::odf(&h.info.path).is_some() && crate::formats::read(&h.info.path).is_ok() {
+                    self.password_read(i);
+                }
+                self.tabs[i].password.get_or_insert(k);
+            }
         }
+        let p = &mut self.tabs[i];
         match &mut p.view {
             View::Word(v) => v.unsaved(),
             View::Slides(v) => {
@@ -338,13 +445,65 @@ impl App {
     }
 }
 
+/// The password of a recovery copy.
+struct AskCopy {
+    copy: Option<Orphan>,
+    elsewhere: bool,
+    /// The other copies, to go back to their list.
+    left: Vec<Orphan>,
+}
+impl AskCopy {
+    fn back(&mut self, app: &mut App) {
+        if !self.left.is_empty() {
+            app.common.dialog = Some(Dialog::Recover(std::mem::take(&mut self.left)));
+        }
+    }
+}
+impl Content for AskCopy {
+    fn title(&self) -> String {
+        trf!("Contraseña de «{}»", self.copy.as_ref().map_or("", |h| h.info.title.as_str()))
+    }
+    fn width(&self) -> f32 {
+        440.
+    }
+    fn rows(&self, _: &Form) -> Vec<Vec<Control>> {
+        vec![
+            vec![Control::Muted("La copia de recuperación está cifrada con la contraseña del documento.".into())],
+            vec![Control::Label("Contraseña".into()), Control::Key { id: FIELD, width: 300. }],
+        ]
+    }
+    fn button(&self) -> Option<&'static str> {
+        Some("Recuperar")
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Form) -> Result<(), String> {
+        let pw = super::password::take(d, FIELD);
+        if pw.as_str().is_empty() {
+            return Err("Escribe la contraseña".into());
+        }
+        let Some(h) = &self.copy else { return Ok(()) };
+        let k = crate::encrypted::Protection::new(pw, h.info.protected == Some(true));
+        let b = crate::encrypted::open_copy(&Store::read(h)?, &k)?.ok_or(crate::encrypted::WRONG_TEXT)?;
+        app.recover(h, self.elsewhere, Some((k, b)))?;
+        self.back(app);
+        app.common.recovery.save_as = self.elsewhere;
+        (app.sender)(Event::RecoverNext);
+        Ok(())
+    }
+    fn cancel(&mut self, app: &mut App, d: &mut Form) {
+        super::password::wipe(d);
+        self.left.extend(self.copy.take());
+        app.common.recovery.locked.clear();
+        self.back(app);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::tests::Bench;
     use super::*;
 
     fn folder(n: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("oficina-ui-recup-{n}-{}", std::process::id()));
+        let d = testdir::shared_file(&format!("ui-recovery-{n}"));
         let _ = std::fs::remove_dir_all(&d);
         d
     }
@@ -391,6 +550,31 @@ mod tests {
         b.app.common.recovery.storage.as_mut().unwrap().wait(Duration::from_secs(5));
         assert!(copies(&d).is_empty(), "{:?}", copies(&d));
         let _ = before;
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn going_back_keeps_the_copy_until_it_is_saved() {
+        let d = folder("volver");
+        let t = testdir::TempDir::new("volver");
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        b.app.new_document();
+        b.app.save_to(b.app.tabs[0].id, t.join("a.docx"));
+        b.paint();
+        b.app.key(Key::Char('h'), Mods::default(), Some("hola"));
+        b.paint();
+        tic(&mut b);
+        let copy = format!("{}-{}.docx", std::process::id(), b.app.tabs[0].id);
+        assert!(copies(&d).contains(&copy));
+        use crate::ui::shared::{files, Cmd};
+        b.app.make(Action::Shared(Cmd::File(files::Op::Revert)));
+        b.wait();
+        tic(&mut b);
+        assert!(!b.app.tabs[0].is_modified() && copies(&d).contains(&copy), "{:?}", copies(&d));
+        b.app.save_to(b.app.tabs[0].id, t.join("a.docx"));
+        b.app.common.recovery.storage.as_mut().unwrap().wait(Duration::from_secs(5));
+        assert!(copies(&d).is_empty(), "{:?}", copies(&d));
         std::fs::remove_dir_all(&d).ok();
     }
 
@@ -498,7 +682,7 @@ mod tests {
         let mut former = Store::with_pid(d.clone(), dead, 1);
         for (id, t) in [(1, "uno.xlsx"), (2, "dos.xlsx")] {
             let b = crate::templates::builtin(crate::templates::Sketch::Expenses, &Default::default());
-            former.save(id, Info { path: d.join(t), title: t.into(), ext: "xlsx".into(), date: crate::recovery::now(), stamp: None }, b);
+            former.save(id, Info { path: d.join(t), title: t.into(), ext: "xlsx".into(), date: crate::recovery::now(), stamp: None, protected: None }, b);
         }
         former.wait(Duration::from_secs(5));
         let mut b = Bench::new();

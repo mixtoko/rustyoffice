@@ -1,9 +1,12 @@
 //! Splits a Word document into pages. Measurements in points.
+mod art;
 mod formula;
 mod hyphenation;
 mod pages;
 mod paragraph;
+pub use paragraph::{letter_space, wave};
 mod table;
+mod turned;
 
 use render::{Shape, Fonts, Command};
 use document::Document;
@@ -27,6 +30,8 @@ pub struct PageText {
     pub shape: Arc<Shape>,
     pub following: After,
     pub source: SourcePos,
+    /// Turned a quarter, clockwise (1) or anticlockwise (-1): it reads down or up its box.
+    pub turn: i8,
 }
 /// Location of the editable paragraph a text comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -37,6 +42,8 @@ pub struct SourcePos {
     pub begin: u32,
     /// Counts as a single character, whatever it shows.
     pub fixed: bool,
+    /// It is a page or column break.
+    pub brk: bool,
     /// Language of the text, for spell checking (`document::lang`).
     pub lang: u16,
 }
@@ -78,7 +85,11 @@ pub struct PageObject {
 pub struct Page {
     pub width: f32,
     pub height: f32,
+    /// Margins of its section: top, right, bottom, left.
+    pub margin: [f32; 4],
     pub commands: Vec<Command>,
+    /// How many of them go below the floating objects.
+    pub below: usize,
     pub texts: Vec<PageText>,
     pub links: Vec<PageLink>,
     /// Commented text; the target is the comment.
@@ -87,6 +98,8 @@ pub struct Page {
     pub balloons: Vec<Balloon>,
     pub objects: Vec<PageObject>,
     pub tables: Vec<PageTable>,
+    /// Notes referred to on the page (positions in `Document::notes`), when they are numbered by page.
+    pub notes: Vec<usize>,
 }
 impl Page {
     pub fn text(&self) -> String {
@@ -141,30 +154,7 @@ pub fn refresh_balloons(d: &Document, p: &mut [Page]) {
     }
 }
 
-pub fn translate(o: &mut Command, dx: f32, dy: f32) {
-    match o {
-        Command::Rect { x, y, .. }
-        | Command::Overlay { x, y, .. }
-        | Command::Text { x, y, .. }
-        | Command::Image { x, y, .. }
-        | Command::Clip { x, y, .. } => {
-            *x += dx;
-            *y += dy;
-        }
-        Command::Line { x0, y0, x1, y1, .. } => {
-            *x0 += dx;
-            *x1 += dx;
-            *y0 += dy;
-            *y1 += dy;
-        }
-        Command::Polygon { points, .. } => points.iter_mut().for_each(|p| {
-            p.0 += dx;
-            p.1 += dy;
-        }),
-        Command::Figure(g) => g.transform(&|p| (p.0 + dx, p.1 + dy)),
-        Command::EndClip => {}
-    }
-}
+pub use render::translate;
 
 impl DrawList {
     pub fn put(&mut self, mut d: DrawList, dx: f32, dy: f32) {
@@ -219,49 +209,90 @@ pub fn layout(d: &Document, f: &mut Fonts) -> Vec<Page> {
 
 /// `advance` receives the first pages as soon as they are ready, without headers, to show something early.
 pub fn layout_with(d: &Document, f: &mut Fonts, advance: &mut dyn FnMut(Vec<Page>)) -> Vec<Page> {
-    let (p, uses_total) = pages::Engine::new(d, f, None).all(advance);
-    if uses_total {
-        let n = p.len();
-        return pages::Engine::new(d, f, Some(n)).all(&mut |_| {}).0;
-    }
-    p
+    settle(d, f, false, advance).0
 }
 
 /// Places from which layout can resume without starting from the beginning.
 #[derive(Default)]
-pub struct Checkpoints(Vec<pages::Checkpoint>);
+pub struct Checkpoints {
+    points: Vec<pages::Checkpoint>,
+    /// Marks of the notes, if they are numbered by page.
+    marks: Option<Vec<String>>,
+}
 
 /// Like `layout`, but prepares what `relayout` needs.
 pub fn layout_editable(d: &Document, f: &mut Fonts) -> (Vec<Page>, Checkpoints) {
-    let mut m = pages::Engine::new(d, f, None);
-    m.checkpoints = Some(vec![]);
-    let (p, uses_total, h) = m.all_with(&mut |_| {});
-    if uses_total {
-        let n = p.len();
-        return (pages::Engine::new(d, f, Some(n)).all(&mut |_| {}).0, Checkpoints::default());
+    settle(d, f, true, &mut |_| {})
+}
+/// The most times a document is laid out for its notes numbered by page to settle: a longer mark
+/// may move a line, and with it a note, to another page.
+const ROUNDS: usize = 4;
+fn settle(d: &Document, f: &mut Fonts, editable: bool, advance: &mut dyn FnMut(Vec<Page>)) -> (Vec<Page>, Checkpoints) {
+    // The first guess is that each page has one.
+    let first = |_: &document::Note| document::number(d.note_rules[0].start, &d.note_rules[0].format);
+    let mut marks: Option<Vec<String>> = d.notes_by_page().then(|| d.notes.iter().map(first).collect());
+    let mut total = None;
+    let mut round = 0;
+    loop {
+        let mut m = pages::Engine::new(d, f, total);
+        m.marks = marks.clone();
+        if editable && total.is_none() {
+            m.checkpoints = Some(vec![]);
+        }
+        let (p, uses_total, points) = if round == 0 { m.all_with(advance) } else { m.all_with(&mut |_| {}) };
+        round += 1;
+        let next = marks.as_ref().map(|_| d.marks_by_page(p.iter().map(|p| &p.notes[..])));
+        let settled = next == marks || round >= ROUNDS;
+        if settled && (!uses_total || total.is_some()) {
+            return (p, Checkpoints { points, marks });
+        }
+        if uses_total {
+            total = Some(p.len());
+        }
+        marks = next;
     }
-    (p, Checkpoints(h))
 }
 /// Updates the pages after changing a single body paragraph. If everything has to be laid out
 /// again it returns `false`, and the pages stay as they were.
 pub fn relayout(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: &mut [Page], h: &mut Checkpoints) -> bool {
-    pages::Engine::new(d, f, None).relayout(sec, block, p, &mut h.0)
+    resume(d, f, sec, block, p, h)
+}
+
+fn resume(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: &mut [Page], h: &mut Checkpoints) -> bool {
+    if d.notes_by_page() && h.marks.as_ref().is_none_or(|m| m.len() != d.notes.len()) {
+        return false;
+    }
+    let mut m = pages::Engine::new(d, f, None);
+    m.marks = h.marks.clone();
+    m.relayout(sec, block, p, &mut h.points)
 }
 
 /// Like `relayout`, after the paragraph at `block` was cut in two (Enter): the blocks after it
 /// moved one place, so the milestones after it are moved too before looking for one that
 /// did not change.
 pub fn relayout_split(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: &mut [Page], h: &mut Checkpoints) -> bool {
-    for x in &mut h.0 {
+    for x in &mut h.points {
         x.translate(sec, block, 1);
     }
-    pages::Engine::new(d, f, None).relayout(sec, block + 1, p, &mut h.0)
+    resume(d, f, sec, block + 1, p, h)
+}
+
+/// Like `relayout`, after the paragraph after `block` was joined to it (Backspace).
+pub fn relayout_join(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: &mut [Page], h: &mut Checkpoints) -> bool {
+    // The milestone of a page that began with the paragraph that is gone is of no use.
+    h.points.retain(|x| !x.at(sec, block + 1));
+    for x in &mut h.points {
+        x.translate(sec, block, -1);
+    }
+    resume(d, f, sec, block, p, h)
 }
 
 /// The pages from `from` (at most `n`) laid out at once from the closest milestone, as an
 /// approximation while the whole document is laid out again in another thread.
 pub fn preview(d: &Document, f: &mut Fonts, from: usize, n: usize, h: &Checkpoints) -> Option<(usize, Vec<Page>)> {
-    pages::Engine::new(d, f, None).preview(from, n, &h.0)
+    let mut m = pages::Engine::new(d, f, None);
+    m.marks = h.marks.clone();
+    m.preview(from, n, &h.points)
 }
 
 #[cfg(test)]
@@ -270,3 +301,9 @@ mod tests;
 mod layout_object_tests;
 #[cfg(test)]
 mod tests_typography;
+#[cfg(test)]
+mod tests_tools;
+#[cfg(test)]
+mod tests_fidelity;
+#[cfg(test)]
+mod tests_notes;

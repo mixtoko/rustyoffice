@@ -1,0 +1,203 @@
+//! Alphabetical index, table formulas and frames through ODT.
+use super::tests::{odt, well_formed};
+use super::*;
+use document::edit::{Editor, TextPos};
+
+fn part(b: &[u8], n: &str) -> String {
+    String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap().to_vec()).unwrap()
+}
+fn editor(b: &[u8]) -> Editor {
+    Editor::new(b.to_vec()).unwrap()
+}
+
+#[test]
+fn index_from_word_to_odt_and_back() {
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.write(s, "Las manzanas", &[]).unwrap();
+    e.insert_index_entry(s, "Fruta", "manzana").unwrap();
+    e.insert_index_entry(s, "Árbol", "").unwrap();
+    let start = e.start().p;
+    let at = (TextPos { p: start, i: 0 }, TextPos { p: start, i: 0 });
+    e.insert_alphabetical_index(at, "Índice alfabético", true, &|_| Some(2)).unwrap();
+    let docx = e.bytes().unwrap();
+    let o = from_docx(&docx).unwrap();
+    well_formed(&o.bytes);
+    let c = part(&o.bytes, "content.xml");
+    assert!(c.contains("<text:alphabetical-index-mark text:string-value=\"manzana\" text:key1=\"Fruta\"/>"), "{c}");
+    assert!(c.contains("<text:alphabetical-index-mark text:string-value=\"Árbol\"/>"), "{c}");
+    assert!(c.contains("<text:alphabetical-index ") && c.contains("text:alphabetic-separators=\"true\""), "{c}");
+    assert!(c.contains(">manzana, 2<"), "{c}");
+    // Back to Word: the entries and the index are still there.
+    let back = to_docx(&o.bytes).unwrap().bytes;
+    let f = editor(&back);
+    assert!(f.has_alphabetical_index());
+    let mut v: Vec<(String, String)> = f.index_entries().into_iter().map(|(_, a, b)| (a, b)).collect();
+    v.sort();
+    assert_eq!(v, [("Fruta".to_string(), "manzana".to_string()), ("Árbol".into(), String::new())]);
+    let x = part(&back, "word/document.xml");
+    assert_eq!(x.matches("INDEX \\h").count(), 1, "{x}");
+}
+
+#[test]
+fn index_from_libreoffice() {
+    let body = r#"<text:alphabetical-index text:name="Índice alfabético1"><text:alphabetical-index-source text:alphabetic-separators="true"><text:index-title-template>Índice</text:index-title-template></text:alphabetical-index-source><text:index-body><text:index-title><text:p>Índice</text:p></text:index-title><text:p>A</text:p><text:p>agua, 1</text:p></text:index-body></text:alphabetical-index><text:p>El <text:alphabetical-index-mark text:string-value="agua"/>agua y la <text:alphabetical-index-mark-start text:id="m1" text:key1="Frutas"/>pera<text:alphabetical-index-mark-end text:id="m1"/>.</text:p>"#;
+    let b = odt("", "", body, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#);
+    let x = to_docx(&b).unwrap().bytes;
+    let e = editor(&x);
+    assert!(e.has_alphabetical_index());
+    let v: Vec<(String, String)> = e.index_entries().into_iter().map(|(_, a, b)| (a, b)).collect();
+    assert_eq!(v, [("agua".to_string(), String::new()), ("Frutas".into(), "pera".into())]);
+    let t: Vec<String> = e.doc.sections[0].blocks.iter().filter_map(|b| if let document::Block::Paragraph(p) = b { Some(p.text()) } else { None }).collect();
+    assert_eq!(t, ["Índice", "A", "agua, 1", "El agua y la pera."]);
+}
+
+#[test]
+fn hyphenation_options_both_ways() {
+    use document::typography::HyphenOptions;
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.write(s, "Hola\u{AD}mundo", &[]).unwrap();
+    e.set_hyphenation(s, true).unwrap();
+    e.set_hyphen_options(s, HyphenOptions { zone: 12., limit: 3, no_caps: true }).unwrap();
+    let o = from_docx(&e.bytes().unwrap()).unwrap();
+    well_formed(&o.bytes);
+    let st = part(&o.bytes, "styles.xml");
+    assert!(st.contains("fo:hyphenation-ladder-count=\"3\"") && st.contains("loext:hyphenation-zone=\"12pt\"") && st.contains("loext:hyphenation-no-caps=\"true\""), "{st}");
+    assert!(part(&o.bytes, "content.xml").contains("Hola\u{AD}mundo"));
+    let f = editor(&to_docx(&o.bytes).unwrap().bytes);
+    assert_eq!(f.doc.hyphen_options, HyphenOptions { zone: 12., limit: 3, no_caps: true });
+    // A LibreOffice file without a zone keeps LibreOffice's, which is none.
+    let styles = r#"<style:default-style style:family="paragraph"><style:paragraph-properties fo:hyphenation-ladder-count="no-limit"/><style:text-properties fo:hyphenate="true"/></style:default-style>"#;
+    let b = odt(styles, "", "<text:p>Hola</text:p>", r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#);
+    let f = editor(&to_docx(&b).unwrap().bytes);
+    assert_eq!(f.doc.hyphen_options, HyphenOptions { zone: 0., limit: 0, no_caps: false });
+}
+
+#[test]
+fn table_formulas_both_ways() {
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.insert_table(s, 3, 2).unwrap();
+    let mut cells = vec![];
+    let mut q = Some(s.1.p);
+    while let Some(x) = q.filter(|x| e.in_table(*x)) {
+        cells.push(x);
+        q = e.neighbor(x, 1);
+    }
+    let at = |p: u32| (TextPos { p, i: 0 }, TextPos { p, i: 0 });
+    e.write(at(cells[1]), "4", &[]).unwrap();
+    e.write(at(cells[3]), "6", &[]).unwrap();
+    e.insert_table_formula(at(cells[5]), "SUM(ABOVE)", None).unwrap();
+    assert_eq!(e.paragraph(cells[5]).unwrap().text(), "10");
+    let o = from_docx(&e.bytes().unwrap()).unwrap();
+    well_formed(&o.bytes);
+    let c = part(&o.bytes, "content.xml");
+    assert!(c.contains("office:value-type=\"float\" office:value=\"10\" table:formula=\"ooow:sum &lt;B1:B2&gt;\""), "{c}");
+    let f = editor(&to_docx(&o.bytes).unwrap().bytes);
+    let mut f = f;
+    let x = part(&f.bytes().unwrap(), "word/document.xml");
+    assert!(x.contains("=SUM(B1:B2)"), "{x}");
+    // From LibreOffice: the formula is kept and can be updated.
+    let body = r#"<table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row><table:table-cell office:value-type="float" office:value="2"><text:p>2</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="3"><text:p>3</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell table:formula="ooow:&lt;A1&gt;*&lt;B1&gt;" office:value-type="float" office:value="6"><text:p>6</text:p></table:table-cell><table:table-cell table:formula="ooow:sum &lt;A1:B1&gt;" office:value-type="float" office:value="5"><text:p>5</text:p></table:table-cell></table:table-row></table:table><text:p/>"#;
+    let b = odt("", "", body, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#);
+    let mut f = editor(&to_docx(&b).unwrap().bytes);
+    let s = (f.start(), f.start());
+    let (_, n) = f.update_table_formulas(s).unwrap();
+    assert_eq!(n, 2);
+    let x = part(&f.bytes().unwrap(), "word/document.xml");
+    assert!(x.contains("=A1*B1") && x.contains("=SUM(A1:B1)"), "{x}");
+}
+
+#[test]
+fn frame_side_and_position_both_ways() {
+    use document::edit::{FramePosition, NewShape, ShapeKind};
+    use document::{RelativeTo, WrapSide};
+    let mut e = Editor::blank();
+    let a = e.start();
+    e.write((a, a), "texto", &[]).unwrap();
+    let s = (TextPos { i: 5, ..a }, TextPos { i: 5, ..a });
+    let c = NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: Some((0.75, 0)), text: "nota".into(), width: 100., height: 50., x: Some(50.), y: 0. };
+    let s = e.insert_shape(s, &c).unwrap();
+    let id = e.object_at(TextPos { p: a.p, i: 5 }).unwrap();
+    e.set_frame_position(s, id, &FramePosition { h: (RelativeTo::Page, 72.), v: (RelativeTo::Text, 10.), side: WrapSide::Right }).unwrap();
+    let o = from_docx(&e.bytes().unwrap()).unwrap();
+    well_formed(&o.bytes);
+    let c = part(&o.bytes, "content.xml");
+    assert!(c.contains("style:wrap=\"right\"") && c.contains("style:horizontal-rel=\"page\""), "{c}");
+    let mut f = editor(&to_docx(&o.bytes).unwrap().bytes);
+    let x = part(&f.bytes().unwrap(), "word/document.xml");
+    assert!(x.contains("wrapText=\"right\""), "{x}");
+    let id = f.object_at(TextPos { p: f.start().p, i: 5 }).or_else(|| f.object_at(TextPos { p: f.start().p, i: 0 })).unwrap();
+    let p = f.frame_position(id).unwrap();
+    assert_eq!((p.h.0, p.side), (RelativeTo::Page, WrapSide::Right));
+    assert!((p.h.1 - 72.).abs() < 0.5, "{p:?}");
+}
+
+#[test]
+fn labels_with_merge_fields_both_ways() {
+    use document::mailings::{lines, Fill, LABELS};
+    use document::merge::Origin;
+    let sheet = LABELS[4]; // 2 x 7 with a gap
+    let q = sheet.document(document::blank::template(), &lines("«Nombre»\n«Primer apellido»", 9.), Fill::Records, false).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let source = Origin { path: "/datos/mi gente.xlsx".into(), sheet: Some("Hoja1".into()) };
+    e.set_merge_source(Some(&source)).unwrap();
+    let docx = e.bytes().unwrap();
+    let o = from_docx(&docx).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    well_formed(&o.bytes);
+    let c = part(&o.bytes, "content.xml");
+    assert_eq!(c.matches("<text:database-next ").count(), 13, "{c}");
+    assert_eq!(c.matches("text:column-name=\"Primer apellido\"").count(), 14);
+    assert!(c.contains("text:database-name=\"mi gente\" text:table-name=\"Hoja1\""), "{c}");
+    let back = to_docx(&o.bytes).unwrap().bytes;
+    let mut f = editor(&back);
+    // Still a sheet of labels, with the same fields and data.
+    assert_eq!(f.label_count(), Some(14));
+    assert_eq!(f.merge_source(), Some(source));
+    let names = |e: &Editor| e.merge_fields().into_iter().map(|c| (c.field.name, c.ahead)).collect::<Vec<_>>();
+    assert_eq!(names(&f), names(&e));
+    // And the same measures.
+    let table = |e: &Editor| match &e.doc.sections[0].blocks[0] {
+        document::Block::Table(t) => (t.grid.clone(), t.rows.iter().map(|r| (r.height, r.exact)).collect::<Vec<_>>()),
+        _ => panic!(),
+    };
+    let (a, b) = (table(&e), table(&f));
+    assert!(a.0.iter().zip(&b.0).all(|(x, y)| (x - y).abs() < 0.06) && a.0.len() == b.0.len(), "{a:?} {b:?}");
+    assert!(a.1.iter().zip(&b.1).all(|(x, y)| (x.0 - y.0).abs() < 0.06 && x.1 && y.1) && a.1.len() == b.1.len(), "{a:?} {b:?}");
+    let (s, z) = (&e.doc.sections[0], &f.doc.sections[0]);
+    assert!(s.margin.iter().zip(&z.margin).all(|(x, y)| (x - y).abs() < 0.06), "{:?} {:?}", s.margin, z.margin);
+    // A text file keeps no sheet.
+    let csv = Origin { path: "/datos/gente.csv".into(), sheet: None };
+    e.set_merge_source(Some(&csv)).unwrap();
+    let b = to_docx(&from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes;
+    assert_eq!(editor(&b).merge_source(), Some(csv));
+}
+
+#[test]
+fn envelope_both_ways() {
+    use document::mailings::Envelope;
+    let (to_pos, from_pos) = Envelope::positions(229., 162.);
+    let v = Envelope { width: 229., height: 162., to: "Ana\nVigo".into(), from: "Luis".into(), to_pos, from_pos };
+    let mut e = Editor::blank();
+    let s = e.write((e.start(), e.start()), "Querida Ana", &[]).unwrap();
+    e.insert_envelope(s, &v).unwrap();
+    let f = editor(&to_docx(&from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes);
+    assert_eq!(f.doc.sections.len(), 2);
+    let s = &f.doc.sections[0];
+    assert!((s.width - 649.1).abs() < 0.1 && (s.height - 459.2).abs() < 0.1, "{} {}", s.width, s.height);
+    assert_eq!(s.page_num_start, Some(0));
+    assert_eq!(f.envelope(), Some(("Ana\nVigo".into(), "Luis".into())));
+}
+
+#[test]
+fn merge_switches_are_reported() {
+    let mut e = Editor::blank();
+    e.insert_merge_field((e.start(), e.start()), "x").unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap().replace("MERGEFIELD x", "MERGEFIELD x \\* Upper");
+    q.set("word/document.xml", x.into_bytes());
+    let o = from_docx(&q.write().unwrap()).unwrap();
+    assert_eq!(o.warnings.len(), 1);
+}

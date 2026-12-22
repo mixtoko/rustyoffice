@@ -1,16 +1,22 @@
 //! Legacy binary Office formats (Word 97-2003, Excel 97-2003 and PowerPoint 97-2003).
 //!
-//! As with ODF, the engines only speak OOXML: here a `.doc`, `.xls` or `.ppt` is translated
+//! As with ODF, the engines only speak OOXML: here a `.doc`, `.xls`, `.xlsb` or `.ppt` is translated
 //! in memory into its modern equivalent. Reading only: on save, the app offers the
 //! modern format. Whatever is not translated is reported in `warnings`.
+mod art;
 pub mod cfb;
 pub mod doc;
+pub mod modify;
 mod write;
 mod reading;
 pub mod ppt;
+pub mod protected;
+pub mod rtf;
 pub mod xls;
+pub mod xlsb;
 
 pub use odf::{Converted, ConvResult};
+pub use reading::cp1252_byte;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -18,7 +24,7 @@ pub enum Kind {
     Sheet,
     Presentation,
     /// Password protected: an encrypted OOXML (which also comes in a compound file) or a
-    /// legacy binary encrypted with RC4.
+    /// legacy binary (`protected::kind` tells which).
     Encrypted,
 }
 
@@ -28,7 +34,7 @@ pub const CFB_MAGIC: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 /// Larger files are not opened: a real .xls or .doc rarely exceeds a few tens of MB.
 pub const MAX_FILE: usize = 512 << 20;
 
-pub(crate) const ENCRYPTED_MSG: &str = "El archivo tiene contraseña: Oficina todavía no abre archivos cifrados.";
+pub(crate) const ENCRYPTED_MSG: &str = "El archivo tiene contraseña.";
 
 /// Kind of a legacy binary file, from its contents, or `None` if it is not one.
 pub fn kind(b: &[u8]) -> Option<Kind> {

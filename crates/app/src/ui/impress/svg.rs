@@ -87,7 +87,8 @@ pub(super) fn from_page(p: &Page) -> String {
         defs += 1;
         format!("d{defs}")
     };
-    for o in &p.commands {
+    let expanded = render::metafile::expand(&p.commands, &mut None);
+    for o in expanded.as_ref().unwrap_or(&p.commands) {
         match o {
             Command::Rect { x, y, w, h, color: c } => {
                 let _ = writeln!(s, "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"{}\"/>", n(*x), n(*y), n(*w), n(*h), color(*c));

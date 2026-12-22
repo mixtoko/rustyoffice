@@ -248,7 +248,7 @@ fn dimension_line_tool() {
 fn export_the_selection_cropped() {
     let mut b = drawing();
     let (r1, _) = two_boxes(&mut b);
-    let d = std::env::temp_dir().join(format!("rustyoffice-draw-sel-{}", std::process::id()));
+    let d = testdir::TempDir::new("draw-selection");
     std::fs::create_dir_all(&d).unwrap();
     let id = b.app.tabs[0].id;
     // Nothing chosen: says so and asks nothing.
@@ -277,7 +277,7 @@ fn export_the_selection_cropped() {
 fn moving_snaps_to_other_shapes_with_guides() {
     let mut b = drawing();
     let (r1, r2) = two_boxes(&mut b);
-    b.app.drawing_op(OpD::Tool(DrawCmd::Snap));
+    b.app.make(obj(OpO::Snap(stroke::draw_snap::SnapCmd::Shapes)));
     // Box 2 (500, 300) is dragged left so its left edge lands 2 points off box 1's (100).
     vd(&mut b).sel = vec![r2];
     let (a, z) = (screen(&mut b, (560., 350.)), screen(&mut b, (162., 392.)));
@@ -287,7 +287,7 @@ fn moving_snaps_to_other_shapes_with_guides() {
         let t = k as f32 / 5.;
         b.app.move_to(a.0 + (z.0 - a.0) * t, a.1 + (z.1 - a.1) * t);
     }
-    assert!(vd(&mut b).drawing.as_ref().unwrap().guides.iter().any(|g| g.0 && (g.1 - 100.).abs() < 0.01), "a vertical guide at x = 100");
+    assert!(vd(&mut b).extra.snaps.marks.iter().any(|g| g.0 && (g.1 - 100.).abs() < 0.01), "a vertical guide at x = 100");
     b.paint();
     b.app.release(z.0, z.1);
     b.paint();
@@ -296,7 +296,7 @@ fn moving_snaps_to_other_shapes_with_guides() {
     assert!((c[1] - 342.).abs() < 0.01, "nothing to snap to vertically: {c:?}");
     // Switched off, it stays where it is dropped.
     b.app.make(Action::Undo);
-    b.app.drawing_op(OpD::Tool(DrawCmd::Snap));
+    b.app.make(obj(OpO::Snap(stroke::draw_snap::SnapCmd::Shapes)));
     vd(&mut b).sel = vec![r2];
     drag(&mut b, (560., 350.), (162., 392.));
     let c = vd(&mut b).shape(r2).unwrap().bbox;
@@ -307,12 +307,12 @@ fn moving_snaps_to_other_shapes_with_guides() {
 #[test]
 fn svg_files_come_in_as_editable_shapes() {
     let mut b = drawing();
-    let r = std::env::temp_dir().join(format!("rustyoffice-draw-{}.svg", std::process::id()));
+    let tmp = testdir::TempDir::new("draw-svg");
+    let r = tmp.join("shapes.svg");
     std::fs::write(&r, br##"<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="1000"><rect width="1000" height="1000" fill="#336699"/><circle cx="3500" cy="500" r="500" fill="none" stroke="red"/><text>t</text></svg>"##).unwrap();
     let id = b.app.tabs[0].id;
     let Some(WindowCommand::Image(t)) = b.app.make(Action::Image) else { panic!("asks for a file") };
     assert_eq!(t, id);
-    assert!(b.app.inserts_svg(id) && !b.app.inserts_svg(id + 1000), "only drawings and slides offer SVG");
     b.app.handle_event(Event::Image(id, r.clone()));
     std::fs::remove_file(&r).unwrap();
     b.paint();

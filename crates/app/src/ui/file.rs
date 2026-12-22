@@ -8,6 +8,9 @@ pub enum After {
     Nothing,
     Close,
     Quit,
+    /// Go on with the other tabs that have changes: save them, or close them.
+    SaveAll,
+    CloseAll,
 }
 pub(super) struct Prompt {
     /// Tab the question is about.
@@ -18,12 +21,13 @@ pub(super) struct Prompt {
 }
 
 /// Suggested name and folder for the save dialog.
-fn suggestion(p: &Tab) -> (String, Option<PathBuf>) {
+pub(super) fn suggestion(p: &Tab) -> (String, Option<PathBuf>) {
     let dir = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
     let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
     let ext = p.path.extension().map(|e| e.to_string_lossy().to_lowercase());
     let ext = match (&p.view, ext.as_deref()) {
-        (View::Sheet(_), Some(e @ ("xlsm" | "xltx" | "xltm" | "csv"))) | (View::Word(_), Some(e @ ("docm" | "dotx" | "dotm"))) => e.to_string(),
+        (View::Sheet(_), Some(e @ ("xlsm" | "xltx" | "xltm" | "csv" | "tsv" | "tab"))) | (View::Word(_), Some(e @ ("docm" | "dotx" | "dotm"))) => e.to_string(),
+        (View::Word(_), Some(e)) if crate::formats::plain(&p.path).is_some() => e.to_string(),
         (View::Word(_), Some("odt" | "ott")) => "odt".into(),
         (View::Sheet(_), Some("ods" | "ots")) => "ods".into(),
         (View::Word(_), _) => "docx".into(),
@@ -67,8 +71,10 @@ impl App {
             editor: None,
             cell: None,
             pdf: false,
+            printing: false,
             props: None,
             password: None,
+            modify: Default::default(),
         });
         self.choose(self.tabs.len() - 1);
     }
@@ -99,25 +105,32 @@ impl App {
         if p.path.as_os_str().is_empty() {
             return self.save_as();
         }
-        // A legacy .doc/.xls is not overwritten: offer the modern format.
-        if crate::formats::legacy(&p.path) {
+        // A legacy .doc/.xls or an .rtf is not overwritten: offer the modern format.
+        if crate::formats::read_only(&p.path) {
             return self.save_as();
         }
         if !p.is_modified() {
             self.notify("No hay cambios que guardar");
             return self.after();
         }
-        if stamp(&p.path) != p.stamp {
-            let text = if p.path.exists() { "Otro programa ha cambiado el archivo" } else { "El archivo ya no está en su sitio" };
-            self.prompt = Some(Prompt {
-                de: Some(p.id),
-                text: text.into(),
-                detail: "Si lo sobrescribes se pierde lo que tenga ahora.".into(),
-                buttons: vec![("Sobrescribir", Action::Overwrite), ("Guardar como…", Action::SaveAs), ("Cancelar", Action::Cancelled)],
-            });
+        let path = p.path.clone();
+        if self.changed_outside(Action::Overwrite, Action::SaveAs) {
             return None;
         }
-        self.write_to(p.path.clone())
+        self.write_to(path)
+    }
+    /// Before writing over the file of the current tab: if it is not the one that was read, asks,
+    /// and the answers go on with what was being done. `true`: asked, nothing to do yet.
+    pub(super) fn changed_outside(&mut self, overwrite: Action, elsewhere: Action) -> bool {
+        let Some(p) = self.tabs.get(self.current).filter(|p| stamp(&p.path) != p.stamp) else { return false };
+        let text = if p.path.exists() { "Otro programa ha cambiado el archivo" } else { "El archivo ya no está en su sitio" };
+        self.prompt = Some(Prompt {
+            de: Some(p.id),
+            text: text.into(),
+            detail: "Si lo sobrescribes se pierde lo que tenga ahora.".into(),
+            buttons: vec![("Sobrescribir", overwrite), ("Guardar como…", elsewhere), ("Cancelar", Action::Cancelled)],
+        });
+        true
     }
     pub(super) fn save_as(&mut self) -> Option<WindowCommand> {
         if !self.confirm_cell(0, 0) {
@@ -130,11 +143,11 @@ impl App {
         }
         let p = &self.tabs[self.current];
         let (name, folder) = suggestion(p);
-        Some(WindowCommand::SaveAs { id: p.id, name, folder, pdf: false })
+        Some(WindowCommand::SaveAs { id: p.id, name, folder, pdf: false, purpose: SavePurpose::Plain })
     }
     /// Answer from the save dialog.
     pub(super) fn save_to(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
-        if let Some(o) = self.password_save_as(id, &path).or_else(|| self.password_plain_copy(id, &path)) {
+        if let Some(o) = self.password_plain_copy(id, &path) {
             return o;
         }
         let i = self.tabs.iter().position(|p| p.id == id)?;
@@ -160,20 +173,9 @@ impl App {
         if matches!(p.view, View::Slides(_)) && (ext == "png" || ext == "svg") {
             return self.export_image(path);
         }
-        let custom = p.path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-        let sheet = matches!(p.view, View::Sheet(_));
-        let slides = matches!(p.view, View::Slides(_));
-        let valid: &[&str] = match (sheet, custom.as_str()) {
-            (false, "pptm" | "potx" | "potm" | "ppsx" | "ppsm") if slides => &[],
-            _ if matches!(&p.view, View::Slides(v) if v.is_drawing()) => crate::formats::DRAWING_EXTS,
-            _ if slides => crate::formats::SLIDES_EXTS,
-            // A workbook with macros can only be saved as one.
-            (true, "xlsm" | "xltm" | "xltx") | (false, "docm" | "dotm" | "dotx") => &[],
-            (true, _) => crate::formats::SHEET_EXTS,
-            (false, _) => crate::formats::TEXT_EXTS,
-        };
+        let (custom, valid) = own_formats(p);
         let mut path = path;
-        let legacy = crate::formats::legacy(Path::new(&format!("x.{custom}")));
+        let legacy = crate::formats::read_only(Path::new(&format!("x.{custom}")));
         if ext.is_empty() || crate::formats::legacy(&path) || ext != custom && !valid.contains(&ext.as_str()) {
             let e = if custom.is_empty() || legacy { valid[0].to_string() } else { custom.clone() };
             let mut n = path.into_os_string();
@@ -193,28 +195,51 @@ impl App {
         }
         self.write_to(path)
     }
+    /// Save As for the command line: the open document to `path`, in the format of its extension.
+    pub fn convert_to(&mut self, path: &Path) -> Result<(), String> {
+        let Some(p) = self.tabs.first() else { return Err(String::new()) };
+        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let (custom, valid) = own_formats(p);
+        let image = matches!(p.view, View::Slides(_)) && matches!(ext.as_str(), "png" | "svg");
+        if !image && !valid.contains(&ext.as_str()) && (ext != custom || crate::formats::legacy(path)) {
+            let v: Vec<String> = valid.iter().map(|e| format!(".{e}")).collect();
+            return Err(trf!("Este documento no se puede guardar como .{}. Formatos: {}", ext, if v.is_empty() { format!(".{custom}") } else { v.join(", ") }));
+        }
+        let (id, before) = (p.id, stamp(path));
+        self.save_to(id, path.to_path_buf());
+        let p = &self.tabs[0];
+        match stamp(path) {
+            after if after.is_some() && (after != before || p.path == path) => Ok(()),
+            _ => Err(p.note.clone().unwrap_or_default()),
+        }
+    }
     pub(super) fn write_to(&mut self, path: PathBuf) -> Option<WindowCommand> {
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let following = std::mem::replace(&mut self.following, After::Nothing);
-        if !self.can_edit() {
+        if self.lock_refuses(&path) || !self.load_editing() {
             return None;
         }
         let output = self.data.output.clone();
-        let key = self.take_pending_password();
+        let copying = self.shared.files.copying;
+        let (key, chosen) = self.take_pending_password();
         let p = self.tabs.get_mut(self.current)?;
+        let mut wanted = p.modify.for_save(chosen);
         let key = crate::encrypted::for_save(key, p.password.as_ref(), &path).map_err(|e| p.note = Some(trf!("No se ha guardado: {}", e))).ok()?;
         let mut lost = vec![];
         let r = (|| -> Result<bool, String> {
             let ooxml = match &mut p.view {
                 View::Sheet(v) => {
                     let e = p.editor.as_mut().ok_or("no hay nada que guardar")?;
-                    if ext == "csv" && !e.is_csv() {
+                    let tabs = matches!(ext.as_str(), "tsv" | "tab");
+                    let own_tabs = p.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("tsv") || e.eq_ignore_ascii_case("tab"));
+                    if ext == "csv" && (!e.is_csv() || own_tabs) || tabs && !(e.is_csv() && own_tabs) {
                         // A copy: the open workbook stays the one it was.
+                        let output = if tabs { ::spreadsheet::csv::Output { sep: b'\t', ..output.clone() } } else { output.clone() };
                         let b = super::import::export(&v.workbook, v.idx, &output);
                         ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
                         return Ok(false);
                     }
-                    if ext != "csv" && ext != "tsv" && e.is_csv() {
+                    if ext != "csv" && !tabs && e.is_csv() {
                         let before = v.names();
                         e.to_excel(&mut v.workbook)?;
                         v.after_edit(&before);
@@ -223,7 +248,9 @@ impl App {
                 }
                 View::Word(v) => {
                     // Text or web page: a copy, and the document stays the one it was.
-                    if let Some(b) = v.export(&ext, &p.title) {
+                    let own = crate::formats::plain(&p.path);
+                    let same = own.is_some() && own == document::plain::Format::from_extension(&ext);
+                    if let Some(b) = (!same).then(|| v.export(&ext, &p.title)).flatten() {
                         ooxml::save_atomic(&path, &b?).map_err(|e| e.to_string())?;
                         return Ok(false);
                     }
@@ -234,17 +261,24 @@ impl App {
             };
             let b;
             (b, lost) = super::tools::properties::for_saving(&path, &p.path, p.props.as_ref().map(|x| &x.0), ooxml)?;
+            let b = super::modify::write(b, &mut wanted, &mut lost)?;
             let b = crate::encrypted::seal(key.as_ref(), b)?;
             ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
             Ok(true)
         })();
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         match r {
+            Ok(true) if copying => {
+                p.note = Some(trf!("Copia guardada en {}", name));
+                p.leave_editing();
+                None
+            }
             Ok(true) => {
                 crate::recent::record(&path);
                 p.stamp = stamp(&path);
                 crate::encrypted::saved(&p.path, &path, key.as_ref());
                 p.password = key;
+                p.modify.saved(wanted);
                 p.note = Some(match crate::formats::warn_once(&path, &lost) {
                     Some(a) => trf!("Guardado, aunque puede faltar algo: {}", a),
                     None => "Guardado".into(),
@@ -260,11 +294,17 @@ impl App {
             }
             Ok(false) => {
                 let what = if matches!(p.view, View::Word(_)) { "del documento" } else { "de esta hoja" };
-                p.note = Some(trf!("Copia {} guardada en {}", crate::lang::tr(what), name));
+                let mut note = trf!("Copia {} guardada en {}", crate::lang::tr(what), name);
+                if matches!(&p.view, View::Word(v) if v.document().is_some_and(|d| d.has_hidden_sections())) {
+                    note = format!("{note}. {}", crate::lang::tr("Lo que hay en las secciones ocultas no va en ella"));
+                }
+                p.note = Some(note);
+                p.leave_editing();
                 None
             }
             Err(e) => {
                 p.note = Some(trf!("No se ha guardado: {}", e));
+                p.leave_editing();
                 None
             }
         }
@@ -274,10 +314,14 @@ impl App {
         match std::mem::replace(&mut self.following, After::Nothing) {
             After::Nothing => None,
             After::Close => {
-                self.close(self.current);
+                if !self.ask_printing(Some(self.current), After::Close) {
+                    self.close(self.current);
+                }
                 None
             }
             After::Quit => self.quit(),
+            After::SaveAll => self.save_all(),
+            After::CloseAll => self.close_all(),
         }
     }
     /// Closes the tab, asking first if it has changes.
@@ -289,6 +333,9 @@ impl App {
                 return;
             }
         }
+        if self.ask_printing(Some(i), After::Close) {
+            return;
+        }
         if self.tabs.get(i).is_some_and(|p| p.is_modified()) {
             self.choose(i);
             self.ask_save(Action::DontSave(After::Close), Action::SaveThen(After::Close));
@@ -296,18 +343,25 @@ impl App {
             self.close(i);
         }
     }
-    fn ask_save(&mut self, no: Action, on: Action) {
+    pub(super) fn ask_save(&mut self, no: Action, on: Action) {
         let Some(p) = self.tabs.get(self.current) else { return };
         let t = p.title.clone();
         self.prompt = Some(Prompt { de: Some(p.id), text: trf!("¿Guardar los cambios de «{}»?", t), detail: "Si no los guardas, se pierden.".into(), buttons: vec![("Guardar", on), ("No guardar", no), ("Cancelar", Action::Cancelled)] });
     }
-    /// Quits if nothing is left unsaved; if something is, shows it and asks.
+    /// Anything to ask about before quitting.
+    pub fn unsaved(&self) -> bool {
+        self.any_printing() || self.tabs.iter().any(|p| p.cell.is_some() || p.is_modified())
+    }
+    /// Quits if nothing is left unsaved or half printed; if something is, shows it and asks.
     pub fn quit(&mut self) -> Option<WindowCommand> {
         while let Some(i) = self.tabs.iter().position(|p| p.cell.is_some()) {
             self.choose(i);
             if !self.confirm_cell(0, 0) {
                 return None;
             }
+        }
+        if self.ask_printing(None, After::Quit) {
+            return None;
         }
         match self.tabs.iter().position(|p| p.is_modified()) {
             None => {
@@ -323,7 +377,11 @@ impl App {
     }
     pub(super) fn dont_save(&mut self, t: After) -> Option<WindowCommand> {
         self.close(self.current);
-        if t == After::Quit { self.quit() } else { None }
+        match t {
+            After::Quit => self.quit(),
+            After::CloseAll => self.close_all(),
+            _ => None,
+        }
     }
     pub(super) fn overwrite(&mut self) -> Option<WindowCommand> {
         let r = self.tabs.get(self.current)?.path.clone();
@@ -331,6 +389,14 @@ impl App {
     }
     /// Prepares the current tab for editing. If that is not possible, explains why.
     pub(super) fn can_edit(&mut self) -> bool {
+        if let Err(e) = self.check_lock() {
+            self.notify(e);
+            return false;
+        }
+        self.load_editing()
+    }
+    /// The same for what only reads it (saving a copy): also if it was opened read-only.
+    pub(super) fn load_editing(&mut self) -> bool {
         let Some(p) = self.tabs.get_mut(self.current) else { return false };
         if p.is_loading {
             p.note = Some("Espera a que termine de leerse para editar".into());
@@ -354,7 +420,7 @@ impl App {
                     return false;
                 }
                 let csv = class(&p.path) == Class::Csv;
-                match b.map_err(|e| e.to_string()).and_then(|b| Editor::new(b, csv).map_err(|e| e.to_string())) {
+                match b.map_err(|e| e.to_string()).and_then(|b| if csv { Ok(Editor::from_csv(b, ::spreadsheet::csv::prefers_tabs(&p.path))) } else { Editor::new(b, false) }.map_err(|e| e.to_string())) {
                     Ok(mut e) => {
                         if let View::Sheet(v) = &mut p.view {
                             e.receive_graph(v.graph.take());
@@ -368,14 +434,14 @@ impl App {
                 }
                 true
             }
-            View::Word(_) => match self.prepare_word() {
+            View::Word(_) => match self.load_word() {
                 Ok(()) => true,
                 Err(e) => {
                     self.notify(e);
                     false
                 }
             },
-            View::Slides(_) => match self.prepare_slides() {
+            View::Slides(_) => match self.load_slides() {
                 Ok(()) => true,
                 Err(e) => {
                     self.notify(e);
@@ -427,4 +493,20 @@ impl Tab {
             }
         }
     }
+}
+/// The extension a document has, and those it can be saved with besides.
+fn own_formats(p: &Tab) -> (String, &'static [&'static str]) {
+    let custom = p.path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let sheet = matches!(p.view, View::Sheet(_));
+    let slides = matches!(p.view, View::Slides(_));
+    let valid: &'static [&'static str] = match (sheet, custom.as_str()) {
+        (false, "pptm" | "potx" | "potm" | "ppsx" | "ppsm") if slides => &[],
+        _ if matches!(&p.view, View::Slides(v) if v.is_drawing()) => crate::formats::DRAWING_EXTS,
+        _ if slides => crate::formats::SLIDES_EXTS,
+        // A workbook with macros can only be saved as one.
+        (true, "xlsm" | "xltm" | "xltx") | (false, "docm" | "dotm" | "dotx") => &[],
+        (true, _) => crate::formats::SHEET_EXTS,
+        (false, _) => crate::formats::TEXT_EXTS,
+    };
+    (custom, valid)
 }

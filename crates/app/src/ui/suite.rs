@@ -1,17 +1,12 @@
 //! What depends on the component: what is opened here, the new document and the recent files.
 use super::*;
 use crate::component::Component;
-use crate::{recent, dispatch};
+use crate::dispatch;
 
 #[derive(Default)]
 pub struct Suite {
     pub component: Component,
-    /// What the recent files menu shows, in order.
-    recent: Vec<PathBuf>,
 }
-
-/// How many recent files fit in a component's menu.
-const IN_MENU: usize = 12;
 
 impl App {
     /// Takes care of anything other than opening a file here: the new document requested
@@ -50,14 +45,19 @@ impl App {
             Component::Calc => self.new_workbook(),
             Component::Impress => self.new_presentation(),
             Component::Draw => self.new_drawing(),
-            Component::Office => {}
+            // Of the same kind as the one on screen.
+            Component::Office => match self.view() {
+                Some(View::Sheet(_)) => self.new_workbook(),
+                Some(View::Slides(_)) => self.new_presentation(),
+                _ => self.new_document(),
+            },
         }
     }
     /// The first thing in the file menu.
     pub(super) fn new_options(&self) -> Vec<bar::Choice> {
         match self.suite.component {
             Component::Office => vec![op("Nuevo libro", "", Action::New), op("Nuevo documento", "", Action::NewDocument), op("Nueva presentación", "", Action::Impress(super::impress::Op::NewPresentation)), op("Nuevo dibujo", "", Action::Impress(super::impress::Op::Drawing(super::impress::OpD::New))), op("Abrir…", "Ctrl+O", Action::Open)],
-            c => vec![op(c.token().new, "Ctrl+Mayús+N", Action::NewCustom), op("Abrir…", "Ctrl+O", Action::Open), op("Recientes", "›", Action::RecentMenu(false))],
+            c => vec![op(c.token().new, "Ctrl+Mayús+N", Action::NewCustom), op("Abrir…", "Ctrl+O", Action::Open), op("Recientes…", "", Action::RecentMenu(false))],
         }
     }
     /// Title, explanation and buttons of the empty window.
@@ -84,44 +84,15 @@ impl App {
     pub(super) fn suite_cmd(&mut self, a: Action) -> Option<WindowCommand> {
         match a {
             Action::NewCustom => self.new_custom(),
-            Action::RecentMenu(button) => self.recent_menu(button),
-            Action::Recent(i) => {
-                if let Some(p) = self.suite.recent.get(i as usize).cloned() {
-                    self.open(p);
-                }
-            }
+            Action::RecentMenu(_) => return self.shared_cmd(super::shared::Cmd::File(super::shared::files::Op::Recent)),
             _ => {}
         }
         None
     }
-    fn recent_menu(&mut self, button: bool) {
-        let c = self.suite.component;
-        // Only by extension: opening each file to look inside it would delay the menu.
-        self.suite.recent = recent::read().into_iter().map(|r| r.path).filter(|p| Component::from_extension(p) == Some(c)).take(IN_MENU).collect();
-        let mut v: Vec<bar::Choice> = self
-            .suite
-            .recent
-            .iter()
-            .enumerate()
-            .map(|(i, p)| {
-                let name = p.file_name().map_or_else(|| p.display().to_string(), |n| n.to_string_lossy().into_owned());
-                op(format!("{name}   {}", short(&recent::folder(p), 40)), "", Action::Recent(i as u8))
-            })
-            .collect();
-        if v.is_empty() {
-            v.push(op("No hay documentos recientes", "", Action::CloseMenu));
-        }
-        // From the button of the empty window, below it; from the menu, in its place.
-        let (x, y) = match self.areas.iter().find(|z| button && z.1 == Action::RecentMenu(true)) {
-            Some(z) => (z.0[0], z.0[1] + z.0[3] + 1.),
-            None => self.menu_pos,
-        };
-        self.open_menu(x, y, v);
-    }
 }
 
 /// Shortens it to `n` letters by cutting from the start, which says the least.
-fn short(s: &str, n: usize) -> String {
+pub(super) fn short(s: &str, n: usize) -> String {
     let k = s.chars().count();
     if k <= n {
         return s.to_string();

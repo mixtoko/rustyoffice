@@ -1,0 +1,223 @@
+//! Charts between ODF and Office.
+//!
+//! ODF keeps each chart as a subdocument (`Object N/content.xml`, or inline in a flat file): the
+//! `chart:chart` with its styles and a `local-table` with the data. Office keeps it as a DrawingML
+//! chart part, which is what the engines read. Both directions walk one tree and write the other.
+//!
+//! In a spreadsheet the ranges point to its sheets, so the chart follows the cells. In a text
+//! document or a presentation the data lives in the chart itself: the local table on one side, an
+//! embedded workbook on the other.
+use ooxml::xml::Node;
+use ooxml::Package;
+
+mod read;
+#[cfg(test)]
+mod tests;
+mod write;
+#[cfg(test)]
+pub(crate) use tests::{check_sample, sample_object};
+
+pub(crate) use read::to_ooxml;
+pub(crate) use write::from_ooxml;
+
+/// Charts read from one file, and the XML of all of them together.
+pub(crate) const MAX_CHARTS: usize = 500;
+const MAX_XML: usize = 64 << 20;
+/// A single chart: its XML, its series and the values kept in it.
+const MAX_CHART_XML: usize = 16 << 20;
+const MAX_SERIES: usize = 256;
+const MAX_POINTS: usize = 400_000;
+/// Local table, counting repetitions.
+const MAX_ROWS: usize = 32_000;
+const MAX_COLS: usize = 1_000;
+const MAX_CELLS: usize = 400_000;
+
+pub(crate) const NAMESPACE: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+pub(crate) const CONTENT_TYPE: &str = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml";
+pub(crate) const MEDIA_TYPE: &str = "application/vnd.oasis.opendocument.chart";
+
+/// Where the data of a chart lives.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Data<'a> {
+    /// In the cells of the spreadsheet that holds the chart. The name is that of the sheet the
+    /// chart is on, for references without one.
+    Sheets(&'a str),
+    /// In the chart itself.
+    Own,
+}
+
+/// A chart part of an Office file and the workbook with its data, if it has its own.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub(crate) struct Part {
+    pub xml: String,
+    pub book: Option<Vec<u8>>,
+}
+
+/// The `content.xml` of a chart object, and the ranges of the sheets it reads.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub(crate) struct Object {
+    pub xml: String,
+    pub ranges: Vec<String>,
+}
+
+/// What is left to read of the charts of a file.
+#[derive(Debug)]
+pub(crate) struct Budget {
+    charts: usize,
+    bytes: usize,
+}
+impl Default for Budget {
+    fn default() -> Self {
+        Budget { charts: MAX_CHARTS, bytes: MAX_XML }
+    }
+}
+impl Budget {
+    /// Whether another chart of `n` bytes fits.
+    fn takes(&mut self, n: usize) -> bool {
+        if self.charts == 0 || n > MAX_CHART_XML || n > self.bytes {
+            return false;
+        }
+        self.charts -= 1;
+        self.bytes -= n;
+        true
+    }
+    /// The XML of a chart part or object, if it fits.
+    pub fn read(&mut self, b: &[u8]) -> Option<Node> {
+        self.takes(b.len()).then(|| Node::read(b).ok())?
+    }
+    /// The subdocument of an embedded object of an ODF package, by its `xlink:href`.
+    pub fn object(&mut self, q: &mut Package, href: &str) -> Option<Node> {
+        self.read(&q.part(&content_path(href, |p| q.exists(p))?).ok()?)
+    }
+}
+
+/// The `content.xml` that an `xlink:href` points to, inside the package.
+pub(crate) fn content_path(href: &str, exists: impl Fn(&str) -> bool) -> Option<String> {
+    let h = href.trim().trim_start_matches("./").trim_end_matches('/');
+    if h.is_empty() || h.contains("://") || h.starts_with('/') || h.split('/').any(|p| p == "..") {
+        return None;
+    }
+    let plain = format!("{h}/content.xml");
+    if exists(&plain) {
+        return Some(plain);
+    }
+    let decoded = format!("{}/content.xml", unquote(h));
+    exists(&decoded).then_some(decoded)
+}
+
+/// Undoes the `%20` of an address.
+fn unquote(s: &str) -> String {
+    let b = s.as_bytes();
+    let (mut o, mut i) = (Vec::with_capacity(b.len()), 0);
+    while i < b.len() {
+        let hex = |k: usize| b.get(k).and_then(|c| (*c as char).to_digit(16));
+        match (b[i], hex(i + 1), hex(i + 2)) {
+            (b'%', Some(x), Some(y)) => {
+                o.push((x * 16 + y) as u8);
+                i += 3;
+            }
+            (c, ..) => {
+                o.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&o).into_owned()
+}
+
+/// Whether the `content.xml` of an object is a chart (and not, for example, a formula).
+pub(crate) fn is_chart(doc: &Node) -> bool {
+    doc.path(&["body", "chart", "chart"]).is_some()
+}
+
+/// Kinds of chart that both formats have.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Kind {
+    Bar,
+    Line,
+    Area,
+    Pie,
+    Ring,
+    Scatter,
+    Bubble,
+    Radar,
+    FilledRadar,
+    Stock,
+}
+impl Kind {
+    /// Drawn with a line, so the colour of the series is the one of the line.
+    fn is_line(self) -> bool {
+        matches!(self, Kind::Line | Kind::Scatter | Kind::Radar | Kind::Stock)
+    }
+    fn is_round(self) -> bool {
+        matches!(self, Kind::Pie | Kind::Ring)
+    }
+    /// With numbers on both axes.
+    fn is_xy(self) -> bool {
+        matches!(self, Kind::Scatter | Kind::Bubble)
+    }
+}
+
+/// Names of the same thing in ODF and in DrawingML.
+const SYMBOLS: &[(&str, &str)] = &[
+    ("square", "square"),
+    ("diamond", "diamond"),
+    ("arrow-up", "triangle"),
+    ("circle", "circle"),
+    ("x", "x"),
+    ("asterisk", "star"),
+    ("plus", "plus"),
+    ("horizontal-bar", "dash"),
+    // Without an equivalent: the closest one.
+    ("arrow-down", "triangle"),
+    ("arrow-left", "triangle"),
+    ("arrow-right", "triangle"),
+    ("bow-tie", "x"),
+    ("hourglass", "x"),
+    ("star", "star"),
+    ("vertical-bar", "plus"),
+    ("circle", "dot"),
+];
+const TRENDS: &[(&str, &str)] = &[
+    ("linear", "linear"),
+    ("logarithmic", "log"),
+    ("exponential", "exp"),
+    ("power", "power"),
+    ("polynomial", "poly"),
+    ("moving-average", "movingAvg"),
+];
+const BLANKS: &[(&str, &str)] = &[("leave-gap", "gap"), ("use-zero", "zero"), ("ignore", "span")];
+fn to_right(t: &[(&str, &'static str)], k: &str) -> Option<&'static str> {
+    t.iter().find(|x| x.0 == k).map(|x| x.1)
+}
+fn to_left(t: &[(&'static str, &str)], k: &str) -> Option<&'static str> {
+    t.iter().find(|x| x.1 == k).map(|x| x.0)
+}
+
+/// A number as XML writes it, without an exponent or a trailing `.0`.
+fn number(v: f64) -> String {
+    format!("{v}")
+}
+/// `chart:minimum`, `c:max`…: only finite numbers.
+fn finite(s: Option<&str>) -> Option<f64> {
+    s?.trim().parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+/// Mark of what only ODF has, for the way back: `uri` of an extension of the chart part.
+const URI: &str = "urn:rustyoffice:odf";
+
+/// Name of the workbook with the data of the `n`-th chart of a document, beside the `charts` folder.
+pub(crate) fn book_name(n: usize) -> String {
+    format!("Microsoft_Excel_Sheet{n}.xlsx")
+}
+/// Relationships of the chart part, which look for that workbook.
+pub(crate) fn book_rels(n: usize) -> String {
+    format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/package\" Target=\"../embeddings/{}\"/></Relationships>", book_name(n))
+}
+/// Content type of those workbooks.
+pub(crate) const BOOK_TYPE: &str = "<Default Extension=\"xlsx\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\"/>";
+
+/// Manifest entries of a chart object.
+pub(crate) fn manifest(folder: &str) -> String {
+    format!("<manifest:file-entry manifest:full-path=\"{folder}/\" manifest:version=\"1.3\" manifest:media-type=\"{MEDIA_TYPE}\"/><manifest:file-entry manifest:full-path=\"{folder}/content.xml\" manifest:media-type=\"text/xml\"/>")
+}

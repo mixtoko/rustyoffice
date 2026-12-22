@@ -21,8 +21,27 @@ pub const ND: u8 = 6;
 mod more;
 #[path = "eval_cache.rs"]
 mod cache;
+#[path = "eval_stats.rs"]
+mod stats;
+#[path = "eval_engineering.rs"]
+mod engineering;
+#[path = "eval_finance.rs"]
+mod finance;
+#[path = "eval_matrix.rs"]
+mod algebra;
+#[path = "eval_words.rs"]
+mod words;
+#[path = "eval_ets.rs"]
+mod ets;
+#[path = "eval_lambda.rs"]
+mod lambda;
+#[path = "eval_pivotdata.rs"]
+mod pivotdata;
 pub use cache::Cache;
 pub use more::{CALC, SPILL};
+pub(crate) use more::{is_array, is_legacy, variable_name};
+#[path = "eval_lift.rs"]
+mod lift;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -45,10 +64,15 @@ pub struct Ctx<'a> {
     /// LET names in scope.
     vars: RefCell<Vec<(String, more::Bound<'a>)>>,
     /// Array formula: ranges inside operations are computed element by element.
-    pub(crate) is_array: bool,
+    pub(crate) is_array: Cell<bool>,
+    /// Defined names that turned out to be a LAMBDA (or not), to read each one once.
+    functions: RefCell<Vec<Named<'a>>>,
     /// Indexes of the tables being searched, during a recalculation.
     pub(crate) cache: Option<&'a Cache>,
+    /// A dynamic array being computed: the cells it takes now, which are not data for it.
+    pub(crate) own: Option<Range>,
 }
+type Named<'a> = (String, Option<std::rc::Rc<lambda::Closure<'a>>>);
 /// What a calculation has spent.
 #[derive(Default)]
 pub struct Count {
@@ -56,6 +80,10 @@ pub struct Count {
     /// The result cannot be trusted: the formula has to be shown.
     doubtful: Cell<bool>,
     depth: Cell<u32>,
+    /// LAMBDA calls one inside another, and where the stack was at the first one.
+    calls: Cell<(u32, usize)>,
+    /// A LAMBDA calls itself without end.
+    endless: Cell<bool>,
     /// A cell not yet computed that was needed.
     pub(crate) is_missing: Cell<Option<(usize, u32, u32)>>,
 }
@@ -248,9 +276,12 @@ pub(crate) fn wildcard_match(t: &[char], pattern: &[char]) -> bool {
     }
 }
 
+/// Most cells of an array.
+const MAX: u64 = 2_000_000;
+
 impl<'a> Ctx<'a> {
     pub fn new(workbook: &'a Workbook, sheet: &'a Sheet, cell: (u32, u32), base: (u32, u32)) -> Ctx<'a> {
-        Ctx { workbook, sheet, cell, base, count: Default::default(), pending_items: None, vars: Default::default(), is_array: false, cache: None }
+        Ctx { workbook, sheet, cell, base, count: Default::default(), pending_items: None, vars: Default::default(), is_array: Cell::new(false), functions: Default::default(), cache: None, own: None }
     }
     fn locate(&self, r: &Corner) -> Option<(u32, u32)> {
         let m = |x: u32, fixed: bool, a: u32, b: u32, max: u32| {
@@ -364,6 +395,10 @@ impl<'a> Ctx<'a> {
             };
         }
         let (h, g) = ok!(self.range(&a[0])?);
+        if n == "ANCHORARRAY" {
+            // `A1#`: the cells of the array that starts there.
+            return Some(h.arrays.at(g.f0, g.c0).filter(|_| g.is_single()).map(|x| (h, x.range)).ok_or(REF));
+        }
         let (rows, cols) = (g.f1 - g.f0 + 1, g.c1 - g.c0 + 1);
         if n == "INDEX" {
             let (mut f, mut c) = (ok!(num(1, 0.)), ok!(num(2, 0.)));
@@ -467,16 +502,20 @@ impl<'a> Ctx<'a> {
     }
     /// Result, or nothing if it cannot be trusted.
     pub fn compute(&self, e: &Expr) -> Option<Value> {
-        let v = if self.is_array && self.returns_array(e) { self.matrix(e).map_or_else(Error, |m| m.value_at(0, 0)) } else { self.eval(e) };
+        let v = self.compute_any(e);
+        if self.count.endless.get() { Some(Error(NUM)) } else { v }
+    }
+    fn compute_any(&self, e: &Expr) -> Option<Value> {
+        let v = if self.is_array.get() && self.returns_array(e) { self.matrix(e).map_or_else(Error, |m| m.value_at(0, 0)) } else { self.eval(e) };
         (!self.count.doubtful.get()).then_some(v)
     }
     /// Values of an array formula of `rows`×`cols` cells, row by row: a single row or
-    /// column is repeated, as in Excel. Nothing if it cannot be trusted or if the result
-    /// has another size (a dynamic array that grows or shrinks).
+    /// column is repeated and what is missing is #N/A, as in Excel. Nothing if it cannot be
+    /// trusted.
     pub fn compute_array(&self, e: &Expr, rows: usize, cols: usize) -> Option<Vec<Value>> {
         let m = if self.returns_array(e) { self.matrix(e) } else { Ok(Mat { f: 1, c: 1, v: vec![self.eval(e)] }) };
         let m = m.unwrap_or_else(|x| Mat { f: 1, c: 1, v: vec![Error(x)] });
-        if self.count.doubtful.get() || (m.f != rows && m.f != 1) || (m.c != cols && m.c != 1) {
+        if self.count.doubtful.get() {
             return None;
         }
         Some((0..rows).flat_map(|f| (0..cols).map(move |c| (f, c))).map(|(f, c)| m.value_at(f, c)).collect())
@@ -499,6 +538,7 @@ impl<'a> Ctx<'a> {
             },
             _ => match self.range(e) {
                 Some(Ok((h, r))) if r.f0 == r.f1 && r.c0 == r.c1 => cell_value(self.workbook, h, r.f0, r.c0),
+                Some(Ok((h, r))) if !self.is_array.get() => self.crossing(h, r),
                 Some(Ok(_)) => {
                     self.doubt();
                     Error(VALUE)
@@ -517,6 +557,8 @@ impl<'a> Ctx<'a> {
         match self.variable(n) {
             Some(more::Bound::Value(v)) => return v,
             Some(more::Bound::Mat(m)) if m.v.len() == 1 => return m.v[0].clone(),
+            Some(more::Bound::Omitted) => return Empty,
+            Some(more::Bound::Fun(_)) => return Error(CALC),
             Some(_) => {
                 self.doubt();
                 return Error(VALUE);
@@ -585,32 +627,53 @@ impl<'a> Ctx<'a> {
             }),
         }
     }
+    /// Values of the cells of a range.
+    fn range_values(&self, h: &Sheet, mut r: Range) -> Result<Mat, u8> {
+        // Whole columns: going as far as there is data anywhere is enough.
+        if r.f1 - r.f0 == MAX_ROWS - 1 {
+            r.f1 = match self.own {
+                None => self.workbook.sheets.iter().map(|h| h.used.0).max().unwrap_or(1).max(self.sheet.used.0).max(1) - 1,
+                Some(own) => self.rows_with_data(h, r, own),
+            };
+        }
+        let (f, c) = ((r.f1 - r.f0 + 1) as usize, (r.c1 - r.c0 + 1) as usize);
+        if (f * c) as u64 > MAX || !self.spend((f * c) as u64) {
+            self.doubt();
+            return Err(VALUE);
+        }
+        let mut v = vec![Empty; f * c];
+        for (y, x) in h.in_range(r) {
+            v[(y - r.f0) as usize * c + (x.col as u32 - r.c0) as usize] = value(self.workbook, h, x);
+        }
+        Ok(Mat { f, c, v })
+    }
     /// Value of an expression with ranges, element by element.
     fn matrix(&self, e: &Expr) -> Result<Mat, u8> {
-        const MAX: u64 = 2_000_000;
+        let before = self.is_array.replace(true);
+        let r = self.elements(e);
+        self.is_array.set(before);
+        r
+    }
+    fn elements(&self, e: &Expr) -> Result<Mat, u8> {
+        if let Expr::F(n, a) = e {
+            if let Some(r) = self.lifted(e, n, a) {
+                return r;
+            }
+        }
         if let Expr::Name(n) = e {
             match self.variable(n) {
-                Some(more::Bound::Mat(m)) => return Ok(m),
+                Some(more::Bound::Mat(m)) => {
+                    self.spend(m.v.len() as u64);
+                    return Ok(std::rc::Rc::unwrap_or_clone(m));
+                }
                 Some(more::Bound::Value(v)) => return Ok(Mat { f: 1, c: 1, v: vec![v] }),
+                Some(more::Bound::Fun(_)) => return Err(CALC),
                 _ => {}
             }
         }
         if let Some(r) = self.range(e) {
-            let (h, mut r) = r?;
-            // Whole columns: going as far as there is data anywhere is enough.
-            if r.f1 - r.f0 == MAX_ROWS - 1 {
-                r.f1 = self.workbook.sheets.iter().map(|h| h.used.0).max().unwrap_or(1).max(self.sheet.used.0).max(1) - 1;
-            }
-            let (f, c) = ((r.f1 - r.f0 + 1) as usize, (r.c1 - r.c0 + 1) as usize);
-            if (f * c) as u64 > MAX || !self.spend((f * c) as u64) {
-                self.doubt();
-                return Err(VALUE);
-            }
-            let mut v = vec![Empty; f * c];
-            for (y, x) in h.in_range(r) {
-                v[(y - r.f0) as usize * c + (x.col as u32 - r.c0) as usize] = value(self.workbook, h, x);
-            }
-            return Ok(Mat { f, c, v });
+            let (h, r) = r?;
+            return self.range_values(h, r);
         }
         let apply = |v: &[Mat], g: &dyn Fn(&[Value]) -> Value| {
             let (f, c) = (v.iter().map(|m| m.f).max().unwrap_or(1), v.iter().map(|m| m.c).max().unwrap_or(1));
@@ -634,18 +697,11 @@ impl<'a> Ctx<'a> {
             Expr::Bin(o, a, b) => apply(&[self.matrix(a)?, self.matrix(b)?], &|v| self.binary_op(o, &v[0], &v[1])),
             Expr::F(n, a) if more::is_array(n) || n == "LET" => self.extra_array(n, a),
             Expr::F(n, a) if n == "INDEX" && !a.is_empty() && !self.is_reference(&a[0]) => self.array_index(a),
-            Expr::F(n, a) if crate::parse::signature(n).is_some_and(|f| f.2 == 'e') && !a.is_empty() && !matches!(n.as_str(), "IF" | "IFS" | "SWITCH" | "CHOOSE") => {
+            Expr::F(n, a) if crate::parse::signature(n).is_some_and(|f| f.2 == 'e') && !a.is_empty() && !lift::is_lazy(n) => {
                 let m = a.iter().map(|e| self.matrix(e)).collect::<Result<Vec<_>, _>>()?;
                 apply(&m, &|v| self.scale_cmd(n, v))
             }
-            Expr::F(n, a) if n == "IF" => {
-                let m = a.iter().map(|e| self.matrix(e)).collect::<Result<Vec<_>, _>>()?;
-                apply(&m, &|v| match &v[0] {
-                    Error(e) => Error(*e),
-                    x if x.as_bool() => v[1].clone(),
-                    _ => v.get(2).cloned().unwrap_or(Log(false)),
-                })
-            }
+            Expr::F(n, _) if self.is_call(n) => self.cells_of(self.bound(e)),
             e => Ok(Mat { f: 1, c: 1, v: vec![self.eval(e)] }),
         })
         .unwrap_or(Err(VALUE))
@@ -661,7 +717,9 @@ impl<'a> Ctx<'a> {
                     "" => Empty,
                     "true" | "verdadero" => Log(true),
                     "false" | "falso" => Log(false),
-                    l => match crate::ERRORS.iter().position(|e| e.1.eq_ignore_ascii_case(l) || e.0.eq_ignore_ascii_case(l)) {
+                    l if l.eq_ignore_ascii_case(crate::logical(true)) => Log(true),
+                    l if l.eq_ignore_ascii_case(crate::logical(false)) => Log(false),
+                    l => match crate::error_index(l) {
                         Some(i) => Error(i as u8),
                         None => self.from_text(r).map_or(Txt(r.into()), Num),
                     },

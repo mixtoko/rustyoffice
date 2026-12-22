@@ -5,7 +5,7 @@ use super::*;
 use std::time::{Duration, Instant};
 
 fn dir(n: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("oficina-imp-{}-{n}", std::process::id()));
+    let d = testdir::shared_file(&format!("print-{n}"));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -38,8 +38,9 @@ fn typed(b: &mut Bench, s: &str) {
     }
 }
 fn go_to(b: &mut Bench, f: Row) {
-    let i = dialog(b).rows.iter().position(|x| *x == f).unwrap();
-    b.app.imp.dialog.as_mut().unwrap().focus = i;
+    let d = b.app.imp.dialog.as_mut().unwrap();
+    d.focus_row(f);
+    assert!(d.rows[d.focus] == f);
 }
 /// PDF string text as it is written (`<FEFF…>`).
 fn hex(s: &str) -> String {
@@ -107,10 +108,11 @@ fn prints_with_chosen_options() {
     assert_eq!(b.app.tabs[0].note.as_deref(), Some("Enviado a Laser (trabajo Laser-42)"));
     let requested = std::fs::read_to_string(cups.join("pedidos.txt")).unwrap();
     let lp: Vec<&str> = requested.lines().filter(|l| !l.starts_with("lpstat")).collect();
-    assert_eq!(&lp[..14], ["-d", "Laser", "-n", "3", "-t", "t.docx", "-o", "collate=false", "-o", "sides=two-sided-short-edge", "-o", "media=A4", "-o", "number-up=2"]);
-    // Only the chosen page is in the PDF, and the temporary copy is gone.
+    assert_eq!(&lp[..13], ["-d", "Laser", "-n", "3", "-t", "t.docx", "-o", "collate=false", "-o", "sides=two-sided-short-edge", "-o", "media=A4", "--"]);
+    // Only the chosen page is in the PDF, already placed on its landscape sheet, and the temporary copy is gone.
     let pdf = std::fs::read(cups.join("ultimo.pdf")).unwrap();
     assert_eq!(pdf_pages(&pdf), 1);
+    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox[0 0 841.9 595.3]"));
     assert!(!Path::new(lp[lp.len() - 2]).exists());
     let _ = std::fs::remove_dir_all(cups);
     let _ = std::fs::remove_dir_all(d);
@@ -236,7 +238,7 @@ fn slides_with_notes_and_handouts() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: i });
         p
     };
-    let p = presentation::Presentation { pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}")).collect(), warnings: vec![], transitions: vec![] };
+    let p = presentation::Presentation { pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}")).collect(), comments: vec![], warnings: vec![], transitions: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("laminas-lp", "Laser\\n", "Laser");
@@ -249,8 +251,9 @@ fn slides_with_notes_and_handouts() {
     go_to(&mut b, Row::Content);
     key(&mut b, Key::Right, false, None);
     assert_eq!(dialog(&b).paper_sheets(), 7);
-    key(&mut b, Key::Right, false, None);
-    key(&mut b, Key::Right, false, None);
+    for _ in 0..5 {
+        key(&mut b, Key::Right, false, None);
+    }
     assert_eq!(dialog(&b).content, Content::Booklet(6));
     assert!(!dialog(&b).landscape, "los folletos van en vertical");
     assert_eq!(dialog(&b).paper_sheets(), 2);
@@ -259,6 +262,246 @@ fn slides_with_notes_and_handouts() {
     let pdf = std::fs::read(cups.join("ultimo.pdf")).unwrap();
     assert_eq!(pdf_pages(&pdf), 2);
     let _ = std::fs::remove_dir_all(cups);
+}
+
+/// Presses the area of an action, as with the mouse.
+fn press(b: &mut Bench, a: Action) {
+    b.app.make(a);
+    b.paint();
+}
+#[test]
+fn the_paper_is_laid_out_here_and_the_preview_shows_it() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    let id = b.app.tabs[0].id;
+    let page = |i: u32| {
+        let mut p = Page { width: 720., height: 405., ..Default::default() };
+        p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: 0xFF0000 + i });
+        p
+    };
+    let p = presentation::Presentation { pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![String::new(); 7], comments: vec![], warnings: vec![], transitions: vec![] };
+    b.app.handle_event(Event::Slides(id, p));
+    b.paint();
+    let (cups, prog) = fake_programs("folleto-lp", "Laser\\n", "Laser");
+    b.app.imp.programs = prog;
+    b.app.make(Action::Print);
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.printers.is_some()));
+    // The outline, from the list of the row.
+    let row = |b: &Bench, f: Row| dialog(b).rows.iter().position(|x| *x == f).unwrap() as u8;
+    let content = row(&b, Row::Content);
+    press(&mut b, Action::PrintDialog(Press::RowMenu(content)));
+    let choice = Action::PrintDialog(Press::Choice(content, CONTENTS.len() as u8 - 1));
+    assert!(b.app.menu.is_some() && b.app.areas.iter().any(|z| z.1 == choice));
+    b.app.menu = None;
+    press(&mut b, choice);
+    assert_eq!((dialog(&b).content, dialog(&b).paper_sheets()), (Content::Outline, 1));
+    press(&mut b, Action::PrintDialog(Press::Choice(content, 0)));
+    // Odd and even.
+    let subset = row(&b, Row::Subset);
+    press(&mut b, Action::PrintDialog(Press::Choice(subset, 2)));
+    assert_eq!(dialog(&b).paper_sheets(), 3);
+    press(&mut b, Action::PrintDialog(Press::Choice(subset, 0)));
+    // A brochure in greys: eight pages on two sheets, folded by the short edge.
+    let per = row(&b, Row::PerSheet);
+    press(&mut b, Action::PrintDialog(Press::Choice(per, PER_SHEET.len() as u8)));
+    let grey = row(&b, Row::Grey);
+    press(&mut b, Action::PrintDialog(Press::Toggle(grey)));
+    assert_eq!((dialog(&b).paper_sheets(), dialog(&b).faces), (4, Sides::ShortEdge));
+    let plan = dialog(&b).plan.clone().unwrap();
+    assert_eq!(plan.sheets.papers(plan.sides.len()), 2);
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.finished.len() >= 2));
+    key(&mut b, Key::Enter, false, None);
+    until(&mut b, |a| a.tabs[0].conversion.is_none());
+    let pdf = std::fs::read(cups.join("ultimo.pdf")).unwrap();
+    assert_eq!(pdf_pages(&pdf), 4);
+    let requested = std::fs::read_to_string(cups.join("pedidos.txt")).unwrap();
+    assert!(requested.contains("sides=two-sided-short-edge") && requested.contains("print-color-mode=monochrome"));
+    let _ = std::fs::remove_dir_all(cups);
+}
+
+#[test]
+fn passwords_and_archive() {
+    let d = dir("clave");
+    let r = d.join("t.docx");
+    std::fs::write(&r, super::super::outline::tests::docx()).unwrap();
+    let mut b = Bench::new();
+    open(&mut b, &r);
+    b.app.make(Action::ExportPdf);
+    go_to(&mut b, Row::OpenKey);
+    typed(&mut b, "secreta");
+    // Never in what a screen reader is told.
+    b.app.access_tree();
+    assert!(!format!("{:?}", b.app.access_tree()).contains("secreta"));
+    // It has to be repeated, and the dialog goes where it is missing.
+    assert!(key(&mut b, Key::Enter, false, None).is_none());
+    assert!(dialog(&b).error.is_some() && dialog(&b).rows[dialog(&b).focus] == Row::OpenAgain);
+    typed(&mut b, "secreta");
+    assert!(dialog(&b).error.is_none());
+    // PDF/A cannot be encrypted.
+    b.app.imp.dialog.as_mut().unwrap().archive = true;
+    assert!(key(&mut b, Key::Enter, false, None).is_none() && dialog(&b).error.is_some());
+    b.app.imp.dialog.as_mut().unwrap().archive = false;
+    let output = d.join("t.pdf");
+    let save = |b: &mut Bench| {
+        let Some(WindowCommand::SaveAs { id, .. }) = key(b, Key::Enter, false, None) else { panic!("pide el archivo") };
+        b.app.handle_event(Event::Save(id, Some(output.clone())));
+        until(b, |a| a.tabs[0].conversion.is_none());
+        String::from_utf8_lossy(&std::fs::read(&output).unwrap()).into_owned()
+    };
+    let t = save(&mut b);
+    assert!(t.contains("/Encrypt") && t.contains("/AESV3") && !t.contains(&hex("Primero")));
+    // The next time there is no password.
+    b.app.make(Action::ExportPdf);
+    assert!(dialog(&b).keys.iter().all(|k| k.text.is_empty()));
+    assert!(!dialog(&b).kept().text().contains("secreta"));
+    b.app.imp.dialog.as_mut().unwrap().archive = true;
+    let t = save(&mut b);
+    assert!(!t.contains("/Encrypt") && t.contains("/OutputIntents"));
+    b.app.make(Action::ExportPdf);
+    assert!(dialog(&b).archive, "se recuerda");
+    let _ = std::fs::remove_dir_all(d);
+}
+#[test]
+fn what_is_remembered_survives_anything() {
+    let k = Kept { quality: 1, dpi: 75, bookmarks: false, links: false, comments: Comments::Margin, archive: true, may: [1, 0, 1, 0] };
+    assert_eq!(Kept::read(&k.text()), k);
+    for s in ["", "9 9 9 9 9 9 9 9 9 9 9", "x -1 99999999999999", "é"] {
+        assert_eq!(Kept::read(s), Kept::default(), "{s}");
+    }
+}
+
+#[test]
+fn the_tray_is_offered_and_sent() {
+    let (cups, prog) = fake_programs("bandeja", "Vieja\\nLaser\\n", "Laser");
+    let mut b = Bench::new();
+    b.app.imp.programs = prog;
+    b.app.make(Action::NewDocument);
+    b.app.make(Action::Print);
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| !d.trays.is_empty()));
+    go_to(&mut b, Row::Tray);
+    assert_eq!(dialog(&b).options(Row::Tray).unwrap(), (vec!["Automática".to_string(), "Upper".into(), "Manual".into()], 0));
+    key(&mut b, Key::Right, false, None);
+    // Another printer has its own, or none; and back.
+    go_to(&mut b, Row::Printer);
+    key(&mut b, Key::Right, false, None);
+    assert!(!dialog(&b).rows.contains(&Row::Tray) && dialog(&b).tray == 0);
+    key(&mut b, Key::Right, false, None);
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| !d.trays.is_empty()));
+    assert!(dialog(&b).row() == Row::Printer, "the focus stays");
+    go_to(&mut b, Row::Tray);
+    key(&mut b, Key::Right, false, None);
+    key(&mut b, Key::Right, false, None);
+    key(&mut b, Key::Enter, false, None);
+    until(&mut b, |a| a.tabs[0].conversion.is_none());
+    let requested = std::fs::read_to_string(cups.join("pedidos.txt")).unwrap();
+    assert!(requested.contains("InputSlot=Manual"), "{requested}");
+    let _ = std::fs::remove_dir_all(cups);
+}
+#[test]
+fn a_job_the_printer_refuses_is_left_for_the_viewer() {
+    let (cups, mut prog) = fake_programs("rechazo", "Laser\\n", "Laser");
+    std::fs::write(cups.join("lp"), "#!/bin/sh\necho 'lp: The printer is not accepting jobs' >&2\nexit 1\n").unwrap();
+    let page = Page { width: 595.3, height: 841.9, ..Default::default() };
+    let mut send = |viewer: bool, protected: bool| {
+        prog.viewer = Some(viewer);
+        let e = Submission { printer: "Laser".into(), copies: 1, interleaved: true, faces: Sides::OneCell, paper: Paper::A4, tray: None, grey: false, title: "x".into() };
+        let job = Job {
+            origin: Origin::Pages(Arc::new(vec![page.clone()]), vec![]),
+            choice: Choice::All,
+            odd: None,
+            content: Content::Pages,
+            notes: Arc::default(),
+            topics: Arc::default(),
+            marks: Marks::Nothing,
+            comments: Comments::No,
+            bookmarks: false,
+            op: pdf::Options::with_title("x"),
+            sheets: None,
+            target: Target::Printer(e, prog.clone()),
+            protected,
+        };
+        super::super::paper::compose(job, "x.docx", &AtomicBool::new(false))
+    };
+    assert!(send(false, false).is_err_and(|e| e.contains("not accepting")));
+    let Ok((pdf, false, Sent::Refused(why))) = send(true, false) else { panic!("al visor") };
+    assert!(why.contains("not accepting"));
+    assert_eq!(pdf_pages(&std::fs::read(&pdf).unwrap()), 1);
+    let _ = [std::fs::remove_file(&pdf).is_ok(), std::fs::remove_dir(pdf.parent().unwrap()).is_ok()];
+    // That of a protected document is marked from the start, and goes if its tab did.
+    let Ok(r) = send(true, true) else { panic!() };
+    let folder = r.0.parent().unwrap().to_path_buf();
+    assert!(crate::encrypted::is_protected_copy(&folder) && r.0.exists());
+    let mut b = Bench::new();
+    assert!(b.app.handle_event(Event::Printer(Warning::Printed(u64::MAX, Ok(r)))).is_none());
+    assert!(!folder.exists());
+    let _ = std::fs::remove_dir_all(cups);
+}
+
+#[test]
+fn closing_waits_for_the_printer() {
+    use super::super::file::After;
+    let mut b = Bench::new();
+    let sent = || Ok((PathBuf::new(), false, Sent::Printer("Laser".into(), "1".into())));
+    let start = |b: &mut Bench| {
+        let stop = Arc::new(AtomicBool::new(false));
+        let p = &mut b.app.tabs[b.app.current];
+        (p.conversion, p.printing) = (Some(stop.clone()), true);
+        (p.id, stop)
+    };
+    let ends = |b: &mut Bench, id, r| b.app.handle_event(Event::Printer(Warning::Printed(id, r)));
+    b.app.make(Action::NewDocument);
+    // Closing the tab asks, and does nothing if the answer is no.
+    let (id, stop) = start(&mut b);
+    assert!(b.app.unsaved());
+    b.app.make(Action::CloseCurrent);
+    b.paint();
+    assert_eq!((b.app.tabs.len(), b.app.prompt.as_ref().unwrap().buttons.len()), (1, 3));
+    b.app.key(Key::Esc, Mods::default(), None);
+    assert!(b.app.prompt.is_none() && ends(&mut b, id, sent()).is_none());
+    assert!(b.app.tabs.len() == 1 && !b.app.unsaved() && !stop.load(Relaxed));
+    // Reading it again would lose track of the job.
+    let (id, stop) = start(&mut b);
+    b.app.tabs[0].path = "/x.docx".into();
+    b.app.reload();
+    assert!(b.app.tabs[0].id == id && !stop.load(Relaxed));
+    // Waiting: it closes when it has come out, and if it fails it stays to say so.
+    b.app.make(Action::CloseCurrent);
+    assert!(b.app.reply(Action::PrintEnd(After::Close, false)).is_none());
+    assert!(!stop.load(Relaxed) && b.app.tabs.len() == 1);
+    ends(&mut b, id, Err("no".into()));
+    assert!(b.app.tabs.len() == 1 && b.app.tabs[0].note.as_deref().unwrap().contains("no"));
+    let (id, _) = start(&mut b);
+    b.app.make(Action::CloseCurrent);
+    b.app.reply(Action::PrintEnd(After::Close, false));
+    ends(&mut b, id, sent());
+    assert!(b.app.tabs.is_empty());
+    // Quitting waits for every job.
+    b.app.make(Action::NewDocument);
+    let (one, _) = start(&mut b);
+    b.app.make(Action::NewDocument);
+    let (two, _) = start(&mut b);
+    assert!(b.app.quit().is_none());
+    assert!(b.app.reply(Action::PrintEnd(After::Quit, false)).is_none());
+    assert!(ends(&mut b, two, sent()).is_none());
+    assert_eq!(ends(&mut b, one, sent()), Some(WindowCommand::Quit));
+    // Or stops them first, and then waits for them to have stopped.
+    let (id, stop) = start(&mut b);
+    assert!(b.app.quit().is_none());
+    assert!(b.app.reply(Action::PrintEnd(After::Quit, true)).is_none() && stop.load(Relaxed));
+    assert_eq!(ends(&mut b, id, Err("cancelado".into())), Some(WindowCommand::Quit));
+    // Closing them all is the same.
+    let (id, _) = start(&mut b);
+    b.app.close_all();
+    b.app.reply(Action::PrintEnd(After::CloseAll, false));
+    assert_eq!(b.app.tabs.len(), 2);
+    ends(&mut b, id, sent());
+    assert!(b.app.tabs.is_empty());
+    b.app.make(Action::NewDocument);
+    // It ended while the question was there.
+    let (id, _) = start(&mut b);
+    assert!(b.app.quit().is_none());
+    ends(&mut b, id, sent());
+    assert_eq!(b.app.reply(Action::PrintEnd(After::Quit, false)), Some(WindowCommand::Quit));
 }
 
 /// Timing on a real-sized file: `RUSTYOFFICE_MEASURE=doc.docx cargo test -p app measure_export -- --ignored --nocapture`.
@@ -284,7 +527,8 @@ fn measure_export() {
 
         let outline = t.elapsed();
         let Some(WindowCommand::SaveAs { id, .. }) = key(&mut b, Key::Enter, false, None) else { panic!() };
-        let output = std::env::temp_dir().join(format!("oficina-medir-{}.pdf", std::process::id()));
+        let tmp = testdir::TempDir::new("print-measure");
+        let output = tmp.join("measure.pdf");
         let t = Instant::now();
         b.app.handle_event(Event::Save(id, Some(output.clone())));
         until(&mut b, |a| a.tabs[0].conversion.is_none());

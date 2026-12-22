@@ -78,6 +78,11 @@ fn text_format_and_structure() {
 /// Corrupted variants: no panics or hangs, and whatever comes out is readable by `document`.
 #[test]
 fn broken_files() {
+    corrupt(MIXED, 1);
+    corrupt(FLOATING, 3);
+}
+
+fn corrupt(file: &[u8], part: usize) {
     let mut s = 0x2545_F491_4F6C_DD1Du64;
     let mut random = move || {
         s ^= s << 13;
@@ -87,9 +92,9 @@ fn broken_files() {
     };
     let t = std::time::Instant::now();
     let mut read_count = 0;
-    let n: usize = std::env::var("RUSTYOFFICE_CORRUPT_ITERS").ok().and_then(|n| n.parse().ok()).unwrap_or(3000);
+    let n: usize = std::env::var("RUSTYOFFICE_CORRUPT_ITERS").ok().and_then(|n| n.parse().ok()).unwrap_or(3000) / part;
     for k in 0..n {
-        let mut b = MIXED.to_vec();
+        let mut b = file.to_vec();
         for _ in 0..1 + random() % 12 {
             let i = (random() as usize) % b.len();
             let i = if k % 3 == 0 { i % 512 } else { i };
@@ -114,6 +119,97 @@ fn broken_files() {
             }
         }
     }
-    assert!(read_count > 50, "{read_count}");
+    assert!(read_count > 50 / part, "{read_count}");
     assert!(t.elapsed().as_secs() < 60);
+}
+
+/// `floating.doc`, made with LibreOffice from `floating.fodt`: comments, text boxes (also in the
+/// header), floating pictures and shapes, one behind the text, a group and metafiles.
+const FLOATING: &[u8] = include_bytes!("fixtures/floating.doc");
+
+fn part(bytes: &[u8], n: &str) -> Vec<u8> {
+    use std::io::Read;
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let mut s = vec![];
+    z.by_name(n).unwrap().read_to_end(&mut s).unwrap();
+    s
+}
+
+fn objects(b: &[Block]) -> Vec<document::Object> {
+    let mut v = vec![];
+    for p in paragraphs(b) {
+        v.extend(p.chunks.iter().filter_map(|t| if let RunContent::Object(o) = &t.content { Some((**o).clone()) } else { None }));
+    }
+    v
+}
+
+#[test]
+fn comments_with_their_range() {
+    let (d, warnings) = open(FLOATING);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let c: Vec<_> = d.comments.iter().map(|c| (&*c.author, &*c.initials, &*c.date, &*c.text)).collect();
+    assert_eq!(c, [("Ana López", "AL", "2024-05-06T07:08:00Z", "Primer comentario\ncon dos párrafos"), ("Berto", "B", "2024-05-07T09:00:00Z", "Segundo, sin rango")]);
+    let ps = paragraphs(&d.sections[0].blocks);
+    let p = ps.iter().find(|p| p.text().starts_with("Texto comentado")).unwrap();
+    assert_eq!(p.text(), "Texto comentado y más. Fin.");
+    let marked: String = p.chunks.iter().filter(|t| t.prop.comment.as_deref() == Some("0")).filter_map(|t| if let RunContent::Text(s) = &t.content { Some(&**s) } else { None }).collect();
+    assert_eq!(marked, "Texto comentado");
+}
+
+#[test]
+fn floating_shapes_and_boxes() {
+    let (d, _) = open(FLOATING);
+    let v = objects(&d.sections[0].blocks);
+    let floating: Vec<_> = v.iter().filter(|o| o.anchor.is_some()).collect();
+    assert_eq!((v.len(), floating.len()), (7, 6));
+    // The one behind the text, at 1 cm and 24 cm from the corner of the page.
+    let a = floating[0].anchor.as_ref().unwrap();
+    assert!(a.behind);
+    assert!(matches!((&a.h, &a.v), ((document::RelativeTo::Page, document::Place::Offset(x)), (document::RelativeTo::Page, document::Place::Offset(y))) if (x - 28.35).abs() < 1. && (y - 680.3).abs() < 1.), "{a:?}");
+    let groups: Vec<_> = floating.iter().filter_map(|o| if let Drawing::Group(g) = &o.drawing { Some(g) } else { None }).collect();
+    assert_eq!((groups.len(), groups[0].len()), (1, 3));
+    assert!(matches!(&groups[0][0].1, Drawing::Rect { blocks, background: Some(0x729FCF), .. } if paragraphs(blocks)[0].text() == "Uno"));
+    assert!(floating.iter().any(|o| matches!(o.drawing, Drawing::Image { .. })));
+    // The box of the header.
+    let h = objects(d.sections[0].headers[0].as_ref().unwrap());
+    assert!(matches!(&h[0].drawing, Drawing::Rect { blocks, background: Some(0xFFFFCC), .. } if paragraphs(blocks)[0].text() == "Cuadro en la cabecera"), "{h:?}");
+    // Free forms, gradients and turns are in the file for whoever shows them.
+    let c = binary::doc::to_docx(FLOATING).unwrap();
+    let x = String::from_utf8(part(&c.bytes, "word/document.xml")).unwrap();
+    assert_eq!((x.matches("<a:custGeom>").count(), x.matches("<a:gradFill").count(), x.matches("<a:cubicBezTo>").count()), (3, 1, 1));
+    assert!(x.contains("<a:xfrm rot=\"") && x.contains("<a:prstDash"));
+}
+
+#[test]
+fn metafiles_are_kept_whole() {
+    let c = binary::doc::to_docx(FLOATING).unwrap();
+    let q = Package::from_bytes(c.bytes.clone()).unwrap();
+    let names: Vec<String> = q.names().filter(|n| n.ends_with(".emf")).map(String::from).collect();
+    assert_eq!(names.len(), 2);
+    let mut f = render::Fonts::default();
+    for n in names {
+        let b = part(&c.bytes, &n);
+        assert_eq!(u32::from_le_bytes(b[48..52].try_into().unwrap()) as usize, b.len(), "{n} is not whole");
+        assert!(!render::metafile::read(&b, &mut f, 100., 100.).unwrap().is_empty());
+    }
+}
+
+/// `tests/fixtures/tables.fodt` saved by LibreOffice: a row whose properties are too long for
+/// their page, and a table inside another.
+#[test]
+fn rows_with_long_properties_and_nested_tables() {
+    let (d, warnings) = open(include_bytes!("fixtures/tables.doc"));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let tables: Vec<_> = d.sections[0].blocks.iter().filter_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).collect();
+    let texts = |b: &[Block]| paragraphs(b).iter().map(|p| p.text()).collect::<Vec<_>>().join(" ");
+    assert_eq!(tables.len(), 2);
+    let row: Vec<_> = tables[0].rows[0].cells.iter().map(|c| texts(&c.blocks)).collect();
+    assert_eq!(row, (0..8).map(|i| format!("wide {i}")).collect::<Vec<_>>());
+    let margin = |k: usize| tables[0].rows[0].cells[k].margin[3];
+    assert!((margin(0) - 2.8).abs() < 0.3 && (margin(4) - 14.2).abs() < 0.3, "{} {}", margin(0), margin(4));
+    let cell = &tables[1].rows[0].cells[0];
+    let inside = cell.blocks.iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).expect("the inner table");
+    assert_eq!(inside.rows.iter().map(|r| r.cells.len()).collect::<Vec<_>>(), [2, 2]);
+    assert_eq!(texts(&cell.blocks), "before a b c d after");
+    assert_eq!(texts(&tables[1].rows[0].cells[1].blocks), "right");
 }

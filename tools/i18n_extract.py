@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
-"""List the interface strings that still lack an English translation.
+"""List the interface strings that still lack a translation.
 
 Scans the Rust sources of the app (and a few UI tables in other crates) for
 string literals that look like interface text, skips tests and developer
 messages, and compares them with crates/app/i18n/en.tsv (Spanish<TAB>English).
+Then checks every other language table (crates/app/i18n/<lang>.tsv, same
+format, translating the Spanish keys of en.tsv): missing and extra keys,
+placeholders and spaces that differ. A table named like `pt-BR.tsv` is a
+regional overlay of `pt.tsv`: it only holds the lines that differ, so it is
+never short of keys.
 
 Usage:
-  tools/i18n_extract.py            missing entries, ready to paste into en.tsv
+  tools/i18n_extract.py            missing entries, ready to paste into en.tsv,
+                                   then `lang<TAB>key<TAB>problem` for the others
+  tools/i18n_extract.py --lang fr  keys fr.tsv lacks, as `Spanish<TAB>English` to translate
   tools/i18n_extract.py --todas    every UI-looking literal found
   tools/i18n_extract.py --sobran   entries in en.tsv no source uses any more
   tools/i18n_extract.py --templates   format!() strings with Spanish text (--plantillas also works)
@@ -18,20 +25,29 @@ import re
 import sys
 
 RAIZ = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-TABLA = os.path.join(RAIZ, 'crates/app/i18n/en.tsv')
+DIR_TABLAS = os.path.join(RAIZ, 'crates/app/i18n')
+TABLA = os.path.join(DIR_TABLAS, 'en.tsv')
 IGNORAR = os.path.join(RAIZ, 'crates/app/i18n/ignorar.txt')
 FUENTES = ['crates/app/src']
 # UI tables that live outside the app crate (chart types, paper sizes, margins...).
-OTROS = ['crates/spreadsheet/src/objects.rs', 'crates/ooxml/src/paper.rs']
+OTROS = ['crates/spreadsheet/src/objects.rs', 'crates/ooxml/src/paper.rs', 'crates/presentation/src/anim/presets.rs',
+         'crates/presentation/src/transition.rs', 'crates/presentation/src/edit/sounds.rs', 'crates/presentation/src/edit/animations.rs',
+         'crates/ooxml/src/table_styles.rs', 'crates/presentation/src/link.rs']
 
 # Macros whose first literal is a format string, not text drawn as is.
 FORMATO = {'format', 'write', 'writeln', 'format_args'}
 # Developer output: never shown in the window.
 NO_UI = {'println', 'eprintln', 'print', 'eprint', 'panic', 'assert', 'assert_eq', 'assert_ne', 'debug_assert',
          'debug_assert_eq', 'debug_assert_ne', 'unreachable', 'todo', 'unimplemented', 'include_str', 'include_bytes',
-         'concat', 'env', 'matches', 'cfg', 'compile_error', 'expect', 'dbg'}
+         'concat', 'env', 'matches', 'cfg', 'compile_error', 'expect', 'dbg', 'say', 'say_raw'}
 SI_UI = {'tr', 'trf'}
+# Warnings and errors the other crates write in Spanish: `lang::message` translates them.
+DIR_MOTORES = os.path.join(DIR_TABLAS, 'engine')
+SIN_MENSAJES = ('app', 'fuzz', 'testdir')
+FRASE = re.compile(r'[áéíóúñ¿¡«]|\b(el|la|los|las|un|una|no|de|del|se|es|hay|que|con|en|para)\b')
 
+# Key combinations: `lang::shortcut` translates them key by key (`tecla::Mayús`).
+ATAJO = re.compile(r'((Ctrl|Mayús|Alt)\+)+\S+')
 ESPANOL = re.compile(r'[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,}')
 
 
@@ -140,7 +156,7 @@ def contexto(texto, i):
 
 def parece_ui(s):
     t = s.strip()
-    if len(t) < 2 or not ESPANOL.search(t):
+    if len(t) < 2 or ATAJO.fullmatch(t) or not ESPANOL.search(t):
         return False
     # ' > ' is a menu path (File > Save), not markup.
     if any(x in t.replace(' > ', ' ') for x in ('<', '>', '\\', '{', '}', '::', '=', '_', '#', '@')):
@@ -203,6 +219,26 @@ def extraer():
     return ui, plantillas
 
 
+def extraer_motores():
+    """Spanish sentences of the crates without interface, holes as `{}` → first place."""
+    crates = os.path.join(RAIZ, 'crates')
+    fuera = {'spreadsheet/src/catalog.rs', 'spreadsheet/src/labels.rs', 'spreadsheet/src/report_labels.rs', 'ooxml/src/regional.rs', 'ooxml/src/paper.rs', 'ooxml/src/format.rs',
+             'ooxml/src/table_styles.rs'}
+    r = {}
+    for c in sorted(os.listdir(crates)):
+        if c in SIN_MENSAJES:
+            continue
+        for ruta in rs_de([f'crates/{c}/src']):
+            rel = os.path.relpath(ruta, crates)
+            if rel in fuera:
+                continue
+            for s, ctx, _ in literales(open(ruta, encoding='utf-8').read()):
+                if ' ' not in s.strip() or ctx.rstrip('!') in NO_UI or not FRASE.search(s) or re.search(r'[<=|\n]', s):
+                    continue
+                r.setdefault(re.sub(r'\{[^{}]*\}', '{}', s), 'crates/' + rel)
+    return r
+
+
 def leer_tabla(ruta=TABLA):
     tabla = {}
     if os.path.exists(ruta):
@@ -211,8 +247,57 @@ def leer_tabla(ruta=TABLA):
             if not l or l.startswith('#') or '\t' not in l:
                 continue
             es, en = l.split('\t', 1)
-            tabla[es.replace('\\n', '\n')] = en
+            tabla[es.replace('\\\\', '\0').replace('\\n', '\n').replace('\0', '\\')] = en
     return tabla
+
+
+def lineas_tabla(ruta):
+    """(Spanish key, translation, line number) of each entry, escapes kept."""
+    for n, l in enumerate(open(ruta, encoding='utf-8'), 1):
+        l = l.rstrip('\n')
+        if not l or l.startswith('#'):
+            continue
+        es, _, tr = l.partition('\t')
+        yield es, tr, n
+
+
+def huecos(s):
+    """Placeholders of a template: `{}` in order, `{0}`... by number; `{{` `}}` are braces."""
+    s = s.replace('{{', '').replace('}}', '')
+    return sorted(re.findall(r'\{[0-9]*\}', s))
+
+
+def otros_idiomas():
+    """Language tables besides en.tsv, sorted: (code, path)."""
+    for f in sorted(os.listdir(DIR_TABLAS)):
+        if f.endswith('.tsv') and f != 'en.tsv':
+            yield f[:-4], os.path.join(DIR_TABLAS, f)
+
+
+def revisar_idioma(codigo, ruta, claves_en):
+    """Problems of one language table against en.tsv: list of (key, problem)."""
+    mal, vistas = [], set()
+    superpuesta = '-' in codigo
+    for es, tr, n in lineas_tabla(ruta):
+        es = es.replace('\\\\', '\0').replace('\\n', '\n').replace('\0', '\\')  # same unescaping as leer_tabla
+        if es in vistas:
+            mal.append((es, f'line {n}: duplicate'))
+        vistas.add(es)
+        if es not in claves_en:
+            mal.append((es, f'line {n}: extra (not in en.tsv)'))
+            continue
+        if not tr.strip():
+            mal.append((es, f'line {n}: empty translation'))
+            continue
+        if '\t' in tr:
+            mal.append((es, f'line {n}: more than one tab'))
+        if huecos(es) != huecos(tr) and not (huecos(es) == ['{}'] * len(huecos(es)) and len(huecos(tr)) == len(huecos(es))):
+            mal.append((es, f'line {n}: placeholders differ'))
+        if tr.startswith(' ') != es.startswith(' ') or tr.endswith(' ') != es.endswith(' '):
+            mal.append((es, f'line {n}: leading or trailing spaces differ'))
+    if not superpuesta:
+        mal.extend((es, 'missing') for es in claves_en if es not in vistas)
+    return mal
 
 
 def leer_ignorar():
@@ -232,6 +317,14 @@ def main():
         for s in sorted(set(tabla) - set(ui)):
             print(s.replace('\n', '\\n'))
         return
+    if '--lang' in sys.argv:
+        codigo = sys.argv[sys.argv.index('--lang') + 1]
+        ruta = os.path.join(DIR_TABLAS, codigo + '.tsv')
+        hay = {es for es, _, _ in lineas_tabla(ruta)} if os.path.exists(ruta) else set()
+        for es, en, _ in lineas_tabla(TABLA):
+            if es not in hay:
+                print(f'{es}\t{en}')
+        return
     todas = '--todas' in sys.argv
     faltan = 0
     for s, r in sorted(ui.items(), key=lambda x: (x[1], x[0])):
@@ -240,6 +333,28 @@ def main():
         faltan += 1
         print(f'{s.replace(chr(10), "\\n")}\t\t# {r}')
     print(f'# {faltan} {"strings" if todas else "missing"}; {len(tabla)} in en.tsv, {len(ignorar)} ignored', file=sys.stderr)
+    if todas:
+        return
+    motores = leer_tabla(os.path.join(DIR_MOTORES, 'en.tsv'))
+    n = 0
+    for s, r in sorted(extraer_motores().items(), key=lambda x: (x[1], x[0])):
+        if s not in motores and s not in tabla and s not in ignorar:
+            n += 1
+            print(f'engine\t{s}\t# {r}')
+    print(f'# engine: {n} missing; {len(motores)} in engine/en.tsv', file=sys.stderr)
+    for f in sorted(os.listdir(DIR_MOTORES)):
+        if f != 'en.tsv':
+            mal = revisar_idioma(f[:-4], os.path.join(DIR_MOTORES, f), set(motores))
+            for es, problema in mal:
+                print(f'engine/{f[:-4]}\t{es}\t# {problema}')
+            print(f'# engine/{f[:-4]}: {len(mal)} problems', file=sys.stderr)
+    claves_en = {es for es, _, _ in lineas_tabla(TABLA)}
+    for codigo, ruta in otros_idiomas():
+        mal = revisar_idioma(codigo, ruta, claves_en)
+        for es, problema in mal:
+            print(f'{codigo}\t{es}\t# {problema}')
+        faltan_aqui = sum(1 for _, p in mal if p == 'missing')
+        print(f'# {codigo}: {faltan_aqui} missing, {len(mal) - faltan_aqui} other problems', file=sys.stderr)
 
 
 if __name__ == '__main__':

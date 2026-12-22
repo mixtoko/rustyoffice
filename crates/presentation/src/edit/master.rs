@@ -64,59 +64,58 @@ impl Editor {
     pub(super) fn complete_masters(&mut self) {
         if self.state.masters.is_empty() && !self.master_info.is_empty() {
             let base = self.next_version;
-            self.state.masters = self.master_info.iter().enumerate().map(|(k, i)| Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, fresh: false, changed: false, show: base + k as u64 })).collect();
+            self.state.masters = self.master_info.iter().enumerate().map(|(k, i)| Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, comments: None, fresh: false, changed: false, show: base + k as u64 })).collect();
             self.next_version += self.master_info.len() as u64;
+            self.state.infos = Arc::new(self.master_info.clone());
         }
     }
     /// Lists the masters with their layouts and themes, as pseudo-slides.
     fn read_masters(&mut self) {
-        let rels = list_rels(&self.pres_rels, dir_of(&self.pres_part));
-        let ids: Vec<String> = self.pres.root.child("sldMasterIdLst").into_iter().flat_map(|l| l.elems()).filter_map(|m| m.attr("r:id")).collect();
         let mut v: Vec<MasterInfo> = vec![];
         let mut themes = vec![];
-        for p in ids.iter().filter_map(|i| rels.get(i)).map(|r| r.target.clone()) {
-            let Ok(x) = self.q.xml(&p) else { continue };
-            if v.len() >= MAX_MASTERS || v.iter().any(|i| key(&i.part) == key(&p)) {
+        for d in self.entries() {
+            if v.len() >= MAX_MASTERS || v.iter().any(|i| key(&i.part) == key(&d.part)) {
                 continue;
             }
-            let rp = self.q.relationships(&p);
-            let k = v.len();
-            let n_master = v.iter().filter(|i| i.class == Class::Master).count() + 1;
-            let name = x.child("cSld").and_then(|c| c.attr("name")).filter(|n| !n.is_empty()).map_or_else(|| format!("{} {n_master}", tr("Patrón")), String::from);
-            v.push(MasterInfo { part: p.clone(), name, class: Class::Master, master: k });
-            for l in x.child("sldLayoutIdLst").into_iter().flat_map(|l| l.all_items("sldLayoutId")).filter_map(|l| rp.get(l.rel("id")?)).take(100) {
-                if v.len() >= MAX_MASTERS || l.external || !self.q.exists(&l.target) {
-                    continue;
-                }
-                let name = self.layouts.iter().find(|d| key(&d.part) == key(&l.target)).map_or_else(|| tr("Diseño").to_string(), |d| d.name.clone());
-                v.push(MasterInfo { part: l.target.clone(), name, class: Class::Layout, master: k });
-            }
-            if let Some(t) = rp.values().find(|r| r.kind == "theme" && !r.external && self.q.exists(&r.target)) {
-                if !themes.iter().any(|x: &MasterInfo| key(&x.part) == key(&t.target)) {
-                    themes.push(MasterInfo { part: t.target.clone(), name: tr("Tema").into(), class: Class::Theme, master: k });
-                }
-            }
+            let (own, theme) = self.describe_master(&d.part, v.len(), &v);
+            v.extend(own);
+            themes.extend(theme.filter(|t| !themes.iter().any(|x: &MasterInfo| key(&x.part) == key(&t.part))));
         }
         v.extend(themes);
-        let mut slides = vec![];
-        for (k, i) in v.iter().enumerate() {
-            slides.push(Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, fresh: false, changed: false, show: self.next_version }));
-            self.next_version += 1;
-        }
+        self.design_parts = v.iter().map(|i| i.part.clone()).collect();
+        self.next_master = v.len() as u32;
         self.master_info = v;
-        self.state.masters = slides;
+        self.state.masters.clear();
+        self.complete_masters();
+    }
+    /// A master, its layouts and its theme, the first of them in place `k` of the list.
+    pub(super) fn describe_master(&mut self, p: &str, k: usize, before: &[MasterInfo]) -> (Vec<MasterInfo>, Option<MasterInfo>) {
+        let Ok(x) = self.q.xml(p) else { return (vec![], None) };
+        let rp = self.q.relationships(p);
+        let n_master = before.iter().filter(|i| i.class == Class::Master).count() + 1;
+        let name = x.child("cSld").and_then(|c| c.attr("name")).filter(|n| !n.is_empty()).map_or_else(|| format!("{} {n_master}", tr("Patrón")), String::from);
+        let mut v = vec![MasterInfo { part: p.to_string(), name, class: Class::Master, master: k }];
+        for l in x.child("sldLayoutIdLst").into_iter().flat_map(|l| l.all_items("sldLayoutId")).filter_map(|l| rp.get(l.rel("id")?)).take(100) {
+            if before.len() + v.len() >= MAX_MASTERS || l.external || !self.q.exists(&l.target) {
+                continue;
+            }
+            let name = self.layouts.iter().find(|d| key(&d.part) == key(&l.target)).map_or_else(|| tr("Diseño").to_string(), |d| d.name.clone());
+            v.push(MasterInfo { part: l.target.clone(), name, class: Class::Layout, master: k });
+        }
+        let theme = rp.values().find(|r| r.kind == "theme" && !r.external && self.q.exists(&r.target)).map(|t| MasterInfo { part: t.target.clone(), name: tr("Tema").into(), class: Class::Theme, master: k });
+        (v, theme)
     }
     /// Masters, layouts and themes; pseudo-slide `MASTER + k` is entry `k`. Empty until
     /// [`Editor::ensure_masters`] (or [`Editor::master_of`]) lists them.
     pub fn masters(&self) -> &[MasterInfo] {
-        &self.master_info
+        &self.state.infos
     }
     /// The pseudo-slide of the layout a slide uses, or of the first master.
     pub fn master_of(&mut self, i: usize) -> Option<usize> {
         self.ensure_masters();
         let part = self.d(i)?.part.clone();
         let target = list_rels(&self.xml(i).ok()?.1, dir_of(&part)).into_values().find(|r| r.kind == "slideLayout").map(|r| r.target);
-        let k = target.and_then(|d| self.master_info.iter().position(|x| key(&x.part) == key(&d))).or_else(|| self.master_info.iter().position(|x| x.class == Class::Master))?;
+        let k = target.and_then(|d| self.state.infos.iter().position(|x| key(&x.part) == key(&d))).or_else(|| self.state.infos.iter().position(|x| x.class == Class::Master))?;
         Some(MASTER + k)
     }
     /// Puts edited masters, layouts and themes in the package and forgets what was drawn from
@@ -161,7 +160,7 @@ impl Editor {
     /// Background of a slide, layout or master.
     pub fn set_background(&mut self, i: usize, f: Background) -> R<()> {
         self.ensure_masters();
-        if i >= MASTER && self.master_info.get(i - MASTER).is_none_or(|x| x.class == Class::Theme) {
+        if i >= MASTER && self.state.infos.get(i - MASTER).is_none_or(|x| x.class == Class::Theme) {
             return Err("esto no tiene fondo".into());
         }
         let part = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
@@ -215,7 +214,7 @@ impl Editor {
     pub fn set_theme(&mut self, k: usize) -> R<()> {
         self.ensure_masters();
         let (name, colors, titles, text) = *THEMES.get(k).ok_or("no existe ese diseño")?;
-        let themes: Vec<usize> = (0..self.master_info.len()).filter(|j| self.master_info[*j].class == Class::Theme).map(|j| MASTER + j).collect();
+        let themes: Vec<usize> = (0..self.state.infos.len()).filter(|j| self.state.infos[*j].class == Class::Theme).map(|j| MASTER + j).collect();
         if themes.is_empty() {
             return Err("la presentación no tiene tema".into());
         }

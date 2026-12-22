@@ -88,7 +88,7 @@ fn libreoffice_effects_are_read() {
 }
 
 #[test]
-fn unknown_effects_are_approximated_with_a_warning() {
+fn what_cannot_be_said_is_left_out_with_a_warning() {
     let odp = from_pptx(&animated()).unwrap();
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(&odp.bytes)).unwrap();
     let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
@@ -98,12 +98,237 @@ fn unknown_effects_are_approximated_with_a_warning() {
         let mut b = vec![];
         std::io::Read::read_to_end(&mut f, &mut b).unwrap();
         if n == "content.xml" {
-            b = String::from_utf8(b).unwrap().replace("ooo-entrance-fade-in\"", "ooo-entrance-checkerboard\"").into_bytes();
+            b = String::from_utf8(b).unwrap().replacen("<anim:animateTransform ", "<anim:animatePhysics ", 1).into_bytes();
         }
         w.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
         std::io::Write::write_all(&mut w, &b).unwrap();
     }
     let c = to_pptx(&w.finish().unwrap().into_inner()).unwrap();
     assert!(c.warnings.iter().any(|a| a.contains("animaciones")), "{:?}", c.warnings);
-    assert_eq!(rows(c.bytes).len(), 13);
+    // The pulse did nothing else.
+    assert_eq!(rows(c.bytes).len(), 12);
+}
+
+/// A list built paragraph by paragraph and a shape that comes in when a button is clicked.
+fn builds() -> Vec<u8> {
+    let mut e = Editor::blank();
+    let k = e.new_slide(Some(0), 1).unwrap();
+    let o = presentation::edit::OutlineSlide { title: Some("Builds".into()), body: Some(vec![(0, "One".into()), (1, "One a".into()), (0, "Two".into())]) };
+    e.set_outline(k, &o, false).unwrap();
+    let body = e.outline_shapes(k).1.unwrap();
+    e.set_effect(k, &[body], Some((Effect::Fade, false))).unwrap();
+    e.set_text_build(k, 0, Some(1)).unwrap();
+    let star = e.insert_shape(k, 0, [500., 300., 80., 60.]).unwrap();
+    let button = e.insert_shape(k, 0, [500., 400., 80., 40.]).unwrap();
+    e.set_effect(k, &[star], Some((Effect::Zoom, false))).unwrap();
+    e.set_effect(k, &[button], Some((Effect::Pulse, false))).unwrap();
+    e.set_animation_trigger(k, 3, Some(button)).unwrap();
+    e.set_animation_trigger(k, 3, Some(button)).unwrap();
+    e.bytes().unwrap()
+}
+type Built = (Option<Effect>, Start, Option<u32>, Option<String>);
+fn built_rows(pptx: Vec<u8>) -> Vec<Built> {
+    let mut e = Editor::new(pptx).unwrap();
+    e.animation_list(1).into_iter().map(|x| (x.effect, x.start, x.para, x.trigger.map(|_| x.trigger_name))).collect()
+}
+
+#[test]
+fn paragraph_builds_and_triggers_survive_odp_both_ways() {
+    let pptx = builds();
+    let before = built_rows(pptx.clone());
+    assert_eq!(before.iter().map(|r| r.2).collect::<Vec<_>>(), [Some(0), Some(1), Some(2), None, None]);
+    assert!(before[3].3.is_some() && before[3].3 == before[4].3, "{before:?}");
+    let odp = from_pptx(&pptx).unwrap();
+    if let Ok(d) = std::env::var("ODF_VOLCAR") {
+        let _ = std::fs::write(std::path::Path::new(&d).join("builds.odp"), &odp.bytes);
+    }
+    assert!(!odp.warnings.iter().any(|a| a.contains("animaciones")), "{:?}", odp.warnings);
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&odp.bytes)).unwrap();
+    let mut content = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("content.xml").unwrap(), &mut content).unwrap();
+    for x in ["xml:id=\"id2_", "p2\" text:id=", "presentation:node-type=\"interactive-sequence\"", ".click\" smil:fill=\"hold\""] {
+        assert!(content.contains(x), "{x} missing in {content}");
+    }
+    let roundtrip = to_pptx(&odp.bytes).unwrap();
+    assert!(!roundtrip.warnings.iter().any(|a| a.contains("animaciones")), "{:?}", roundtrip.warnings);
+    let x = {
+        let mut z = zip::ZipArchive::new(std::io::Cursor::new(&roundtrip.bytes)).unwrap();
+        let mut s = String::new();
+        std::io::Read::read_to_string(&mut z.by_name("ppt/slides/slide2.xml").unwrap(), &mut s).unwrap();
+        s
+    };
+    assert!(x.contains("build=\"p\"") && x.contains("nodeType=\"interactiveSeq\""), "{x}");
+    let mut after = built_rows(roundtrip.bytes);
+    // Shape names are not the point here.
+    let name = |v: &mut Vec<Built>| v.iter_mut().for_each(|r| r.3 = r.3.as_ref().map(|_| String::new()));
+    let mut b = before.clone();
+    name(&mut b);
+    name(&mut after);
+    assert_eq!(b, after);
+}
+
+/// The paragraphs and the trigger as LibreOffice 25 writes them (paragraphs named by `xml:id`
+/// and `text:id`, the trigger on each click as `idN.click+0s`).
+#[test]
+fn libreoffice_paragraph_builds_and_triggers_are_read() {
+    let odp = from_pptx(&builds()).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&odp.bytes)).unwrap();
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        let n = f.name().unwrap().to_string();
+        let mut b = vec![];
+        std::io::Read::read_to_end(&mut f, &mut b).unwrap();
+        if n == "content.xml" {
+            let s = String::from_utf8(b).unwrap();
+            // LibreOffice's own numbering of the paragraphs and shapes.
+            let s = s.replace("id2_3p", "para").replace("id2_", "shape").replace(".click\"", ".click+0s\"");
+            b = s.into_bytes();
+        }
+        w.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut w, &b).unwrap();
+    }
+    let odp2 = w.finish().unwrap().into_inner();
+    let rows = built_rows(to_pptx(&odp2).unwrap().bytes);
+    assert_eq!(rows.iter().map(|r| (r.2, r.3.is_some())).collect::<Vec<_>>(), [(Some(0), false), (Some(1), false), (Some(2), false), (None, true), (None, true)]);
+}
+
+/// Prints the effects of slide 2 of `$ODP_IN` (a file saved by LibreOffice), for checks by hand.
+#[test]
+#[ignore]
+fn effects_of_a_file() {
+    let Ok(f) = std::env::var("ODP_IN") else { return };
+    let c = to_pptx(&std::fs::read(f).unwrap()).unwrap();
+    println!("{:?} {:?}", built_rows(c.bytes), c.warnings);
+}
+
+fn wav() -> Vec<u8> {
+    let mut w = b"RIFF\x64\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x40\0\0\0".to_vec();
+    w.extend([128; 64]);
+    w
+}
+fn dump(name: &str, b: &[u8]) {
+    if let Ok(d) = std::env::var("ODF_VOLCAR") {
+        let _ = std::fs::write(std::path::Path::new(&d).join(name), b);
+    }
+}
+
+#[test]
+fn the_whole_catalogue_survives_odp_both_ways() {
+    use presentation::anim::presets as p;
+    let mut all: Vec<(Effect, bool)> = vec![];
+    for x in p::IN_OUTS {
+        let first = p::first_choice(p::in_out(x.0, 0));
+        for output in [false, true] {
+            all.push((first, output));
+            all.extend(p::choices(first).iter().map(|c| (p::with_choice(first, c.0), output)));
+        }
+    }
+    for x in p::EMPHASES {
+        let first = p::first_choice(p::emphasis(x.0, 0));
+        all.push((first, false));
+        all.extend(p::choices(first).iter().map(|c| (p::with_choice(first, c.0), false)));
+    }
+    all.extend(p::COLOURS.iter().map(|c| (Effect::Color(c.0, 0x12AB34), false)));
+    all.extend(p::LINES_OUT.iter().map(|l| (Effect::MotionPath(l.2 .0, l.2 .1), false)));
+    all.extend(p::PATHS.iter().map(|x| (Effect::Path(x.0), false)));
+    let mut e = Editor::blank();
+    for (x, output) in &all {
+        let id = e.insert_shape(0, 0, [100., 100., 80., 60.]).unwrap();
+        e.set_effect(0, &[id], Some((*x, *output))).unwrap();
+    }
+    let pptx = e.bytes().unwrap();
+    let before = rows(pptx.clone());
+    assert_eq!(before.iter().map(|r| (r.0.unwrap(), r.1)).collect::<Vec<_>>(), all);
+    let odp = from_pptx(&pptx).unwrap();
+    dump("catalogue.pptx", &pptx);
+    dump("catalogue.odp", &odp.bytes);
+    assert!(odp.warnings.is_empty(), "{:?}", odp.warnings);
+    let back = to_pptx(&odp.bytes).unwrap();
+    assert!(back.warnings.is_empty(), "{:?}", back.warnings);
+    for (a, b) in before.iter().zip(rows(back.bytes)) {
+        assert_eq!(*a, b);
+    }
+}
+
+#[test]
+fn options_drawn_paths_and_sounds_survive_odp_both_ways() {
+    use presentation::anim::options::{Options, Repeat, TextBy};
+    let same = Options { gap: 10, ..Default::default() };
+    let options = [
+        Options { repeat: Repeat::Times(3000), auto_reverse: true, ..same },
+        Options { repeat: Repeat::UntilClick, smooth_start: true, ..same },
+        Options { repeat: Repeat::UntilSlideEnd, smooth_end: true, rewind: true, ..same },
+        Options { text: TextBy::Letter, gap: 20, ..Default::default() },
+        Options { text: TextBy::Word, gap: 50, ..Default::default() },
+    ];
+    let mut e = Editor::blank();
+    for o in &options {
+        let id = e.insert_shape(0, 0, [100., 100., 80., 60.]).unwrap();
+        let z = e.text_end(0, 0);
+        e.write(0, id, 0, z, z, "uno dos", &[]).unwrap();
+        e.set_effect(0, &[id], Some((Effect::Fade, false))).unwrap();
+        let k = e.animation_list(0).len() - 1;
+        e.set_animation_options(0, k, o).unwrap();
+    }
+    let id = e.insert_shape(0, 0, [100., 100., 80., 60.]).unwrap();
+    e.add_drawn_path(0, id, &[(0., 0.), (0.1, 0.05), (0.2, 0.), (0.3, 0.2)]).unwrap();
+    e.set_animation_sound(0, 1, Some((wav(), "un golpe & más.wav".into()))).unwrap();
+    e.set_animation_start(0, 1, Start::AfterPrevious).unwrap();
+    let pptx = e.bytes().unwrap();
+    let path = |b: &[u8]| {
+        let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
+        let mut s = String::new();
+        std::io::Read::read_to_string(&mut z.by_name("ppt/slides/slide1.xml").unwrap(), &mut s).unwrap();
+        s.split("path=\"").nth(1).unwrap().split('"').next().unwrap().to_string()
+    };
+    let odp = from_pptx(&pptx).unwrap();
+    dump("options.pptx", &pptx);
+    dump("options.odp", &odp.bytes);
+    assert!(odp.warnings.is_empty(), "{:?}", odp.warnings);
+    let back = to_pptx(&odp.bytes).unwrap();
+    assert!(back.warnings.is_empty(), "{:?}", back.warnings);
+    assert_eq!(path(&pptx), path(&back.bytes));
+    let mut f = Editor::new(back.bytes).unwrap();
+    let l = f.animation_list(0);
+    for (x, o) in l.iter().zip(&options) {
+        assert_eq!(x.options, *o);
+    }
+    assert_eq!((l[5].effect, l[1].start), (Some(Effect::Path(0)), Start::AfterPrevious));
+    let (rel, name) = l[1].sound.clone().unwrap();
+    assert_eq!(name, "un_golpe___mas.wav");
+    assert_eq!(f.sound(0, &rel).unwrap(), wav());
+}
+
+#[test]
+fn every_transition_survives_odp_with_its_length_and_sound() {
+    use presentation::transition::{Kind, Transition, KINDS};
+    let mut all = vec![];
+    for (kind, _) in KINDS {
+        let ways = kind.directions();
+        all.extend(ways.iter().map(|w| Transition { kind, dir: w.0, ms: 1300 }));
+        if let Kind::Wheel(_) = kind {
+            all.extend([1, 2, 3, 4, 8].map(|n| Transition { kind: Kind::Wheel(n), dir: Direction::Left, ms: 750 }));
+        } else if ways.is_empty() && kind != Kind::Nothing {
+            all.push(Transition { kind, dir: Direction::Left, ms: 500 });
+        }
+    }
+    let mut e = Editor::blank();
+    for (k, t) in all.iter().enumerate() {
+        if k > 0 {
+            assert_eq!(e.new_slide(Some(k - 1), 1).unwrap(), k);
+        }
+        e.set_transition(k, *t).unwrap();
+    }
+    e.set_transition_sound(&[2], Some((wav(), "in.wav".into()))).unwrap();
+    let pptx = e.bytes().unwrap();
+    dump("transitions.pptx", &pptx);
+    let odp = from_pptx(&pptx).unwrap();
+    dump("transitions.odp", &odp.bytes);
+    let mut f = Editor::new(to_pptx(&odp.bytes).unwrap().bytes).unwrap();
+    for (k, t) in all.iter().enumerate() {
+        assert_eq!(f.transition(k), *t, "{k}");
+    }
+    let (rel, name) = f.transition_sound(2).unwrap();
+    assert_eq!((name.as_str(), f.sound(2, &rel)), ("in.wav", Some(wav())));
 }

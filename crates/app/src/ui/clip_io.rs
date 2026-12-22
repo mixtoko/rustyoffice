@@ -1,0 +1,459 @@
+//! What copying hands the clipboard besides text (HTML tables, PNG images, shapes), made only
+//! when another program asks, and pasting that takes the best format the place understands:
+//! tables into RustyCalc cells, shapes and images onto slides, images into documents.
+use super::*;
+use crate::clip::{self, Render, Source};
+use render::{Canvas, Command, Painter};
+
+/// Copied cells: the HTML table is written when someone asks for it.
+pub(super) struct Cells(pub ::spreadsheet::clip_table::Table);
+impl Render for Cells {
+    fn formats(&self) -> Vec<&'static str> {
+        vec![clip::HTML]
+    }
+    fn render(&self, mime: &str) -> Option<Vec<u8>> {
+        (mime == clip::HTML).then(|| self.0.html().into_bytes())
+    }
+}
+/// Copied text of a document, as HTML and RTF with its tables.
+pub(super) struct Prose(pub document::edit::Excerpt);
+impl Render for Prose {
+    fn formats(&self) -> Vec<&'static str> {
+        vec![clip::HTML, clip::RTF]
+    }
+    fn render(&self, mime: &str) -> Option<Vec<u8>> {
+        match mime {
+            _ if self.0.is_empty() => None,
+            clip::HTML => Some(self.0.html().into_bytes()),
+            clip::RTF => Some(self.0.rtf().into_bytes()),
+            _ => None,
+        }
+    }
+}
+/// A picture copied as it is, and as PNG for programs that only take that.
+pub(super) struct Image(pub Arc<Vec<u8>>);
+impl Image {
+    fn mime(&self) -> Option<&'static str> {
+        Some(match render::image_size(&self.0)?.2 {
+            "png" => clip::PNG,
+            "jpg" | "jpeg" => "image/jpeg",
+            "gif" => "image/gif",
+            "bmp" => "image/bmp",
+            _ => return None,
+        })
+    }
+}
+impl Render for Image {
+    fn formats(&self) -> Vec<&'static str> {
+        let mut v = vec![clip::PNG];
+        v.extend(self.mime().filter(|m| *m != clip::PNG));
+        v
+    }
+    fn render(&self, mime: &str) -> Option<Vec<u8>> {
+        if mime == clip::PNG {
+            clip::to_png(&self.0)
+        } else {
+            (self.mime() == Some(mime)).then(|| self.0.to_vec())
+        }
+    }
+}
+/// Something drawn (shapes, a chart): painted into a PNG when it is asked for.
+pub(crate) struct Picture {
+    pub commands: Vec<Command>,
+    /// What to paint, in the units of the commands.
+    pub area: [f32; 4],
+}
+impl Render for Picture {
+    fn formats(&self) -> Vec<&'static str> {
+        vec![clip::PNG]
+    }
+    fn render(&self, mime: &str) -> Option<Vec<u8>> {
+        (mime == clip::PNG).then(|| paint_png(&self.commands, self.area)).flatten()
+    }
+}
+
+/// Paints commands at twice their size (sharp on today's screens, 4096 pixels at most a side)
+/// with their transparency.
+pub(crate) fn paint_png(commands: &[Command], area: [f32; 4]) -> Option<Vec<u8>> {
+    let [x, y, w, h] = area;
+    if !(w > 0. && h > 0. && w.is_finite() && h.is_finite()) {
+        return None;
+    }
+    let k = 2f32.min(4096. / w).min(4096. / h);
+    let (pw, ph) = (((w * k).ceil() as usize).max(1), ((h * k).ceil() as usize).max(1));
+    let mut painter = Painter::default();
+    let mut paint = |background: u32| {
+        let mut px = vec![background; pw * ph];
+        let mut c = Canvas::new(&mut px, pw, ph);
+        painter.paint(&mut c, commands, k, -x * k, -y * k);
+        px
+    };
+    let (black, white) = (paint(0), paint(0xFFFFFF));
+    clip::png_from_two_backgrounds(&black, &white, pw, ph)
+}
+
+/// The text looks like an address or a file, as programs that copy an image often add.
+fn just_a_link(t: &str) -> bool {
+    let t = t.trim();
+    !t.contains(char::is_whitespace) && (t.contains("://") || t.starts_with("data:") || t.starts_with('/'))
+}
+
+impl App {
+    /// The formats of the last copy besides text, taken by the window with the text.
+    pub fn take_extra(&mut self) -> Option<Arc<dyn Render>> {
+        self.outgoing.take()
+    }
+    pub(super) fn offer(&mut self, r: impl Render + 'static) {
+        self.outgoing = Some(Arc::new(r));
+    }
+    /// Nothing over the document and no field or cell being typed in: a paste goes to the
+    /// grid, the slide or the page.
+    fn pastes_on_document(&mut self) -> bool {
+        self.nothing_over() && self.focus.is_none() && self.sheet_name.is_none() && !self.is_editing() && self.common_field().is_none()
+    }
+    /// Pastes what is on the clipboard: the formats the place understands best, else the text.
+    /// Whatever another program put there, a bug reading it never ends the program.
+    pub fn paste_from(&mut self, c: &mut dyn Source) {
+        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.paste_from_unguarded(c))).is_err() {
+            self.notify(crate::lang::tr("No se ha podido hacer"));
+        }
+    }
+    fn paste_from_unguarded(&mut self, c: &mut dyn Source) {
+        let text = c.text();
+        if self.pastes_on_document() {
+            let done = match self.view() {
+                Some(View::Sheet(_)) => self.paste_cells_from(text.as_deref(), c),
+                Some(View::Slides(_)) => self.paste_shapes_from(text.as_deref(), c),
+                Some(View::Word(v)) if v.slides.is_none() => self.paste_picture_from(text.as_deref(), c),
+                _ => false,
+            };
+            if done {
+                return;
+            }
+        }
+        match text {
+            Some(s) => {
+                let h = if self.wants_html() { c.html().or_else(|| c.rtf_as_html()) } else { None };
+                self.paste_with(&s, h);
+            }
+            None => {
+                if let Some(b) = c.image() {
+                    self.paste_image(b);
+                }
+            }
+        }
+    }
+    /// An image where the text is only its address, or no text at all.
+    fn paste_picture_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
+        if !text.is_none_or(just_a_link) {
+            return false;
+        }
+        match c.image() {
+            Some(b) => {
+                self.values_only = false;
+                self.paste_image(b);
+                true
+            }
+            None => false,
+        }
+    }
+    /// A table from another program (spreadsheet, web page, RustyWriter) goes into cells with
+    /// its values and format; what was copied here keeps its own way (formulas, paste special).
+    fn paste_cells_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
+        let id = self.tabs.get(self.current).map(|p| p.id);
+        let clean = |s: &str| s.replace("\r\n", "\n").trim_end().to_string();
+        if let Some(t) = text {
+            if self.internal.as_ref().is_some_and(|x| Some(x.0) == id && clean(&x.1.text) == clean(t)) {
+                return false;
+            }
+        }
+        if !c.has(clip::HTML) {
+            return text.is_none() && self.paste_picture_from(None, c);
+        }
+        let Some(t) = c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html(&h))) else { return false };
+        let values = std::mem::take(&mut self.values_only);
+        if !self.can_edit() {
+            return true;
+        }
+        let Some((sheet, _, a)) = self.active() else { return true };
+        let csv = self.sheet_view().is_some_and(|v| v.workbook.csv);
+        let done = self.edit(|e, v| e.paste_table(&mut v.workbook, sheet, a, &t, !values && !csv));
+        if let (Some(r), Some(v)) = (done, self.sheet_view()) {
+            v.choose(r);
+        }
+        self.internal = None;
+        self.mark();
+        true
+    }
+    /// Shapes copied in another RustyImpress or RustyDraw window keep being shapes; an image
+    /// becomes a picture on the slide.
+    fn paste_shapes_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
+        let Some(v) = self.slides() else { return false };
+        if v.notes_field.is_some() || v.text.is_some() {
+            return false;
+        }
+        if let (Some(t), Some(r)) = (text, v.copied_text()) {
+            if r.trim_end() == t.replace("\r\n", "\n").trim_end() {
+                return false;
+            }
+        }
+        if c.has(clip::SHAPES) {
+            if let Some(b) = c.read(clip::SHAPES) {
+                if self.paste_foreign_shapes(&b) {
+                    return true;
+                }
+            }
+        }
+        self.paste_picture_from(text, c)
+    }
+
+    /// Ctrl+C on a chart or picture of a sheet: the picture as it is, or the chart drawn.
+    pub(super) fn copy_sheet_object(&mut self, cut: bool) -> Option<Option<WindowCommand>> {
+        let fonts = &mut self.fonts;
+        let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
+        let i = v.selected?;
+        let h = v.sheet()?;
+        let o = h.objects.get(i)?;
+        let [_, _, w, hh] = ::spreadsheet::objects::bbox(&h, &o.anchor);
+        let r: Arc<dyn Render> = match &o.content {
+            ::spreadsheet::Content::Image(d) => Arc::new(Image(d.clone())),
+            ::spreadsheet::Content::Chart(g) => {
+                let (w, hh) = (w as f32, hh as f32);
+                let commands = render::charts::draw(&v.workbook.refreshed_chart(g, v.idx), 0., 0., w, hh, fonts);
+                Arc::new(Picture { commands, area: [0., 0., w, hh] })
+            }
+            _ => return Some(None),
+        };
+        self.outgoing = Some(r);
+        if cut {
+            self.sheet_cmd(Action::RemoveObject);
+        }
+        Some(Some(WindowCommand::Copy(String::new())))
+    }
+}
+
+impl App {
+    /// Ctrl+C on a picture chosen in RustyWriter: the picture, not the (empty) text selection.
+    pub(super) fn copy_writer_object(&mut self, cut: bool) -> Option<Option<WindowCommand>> {
+        let (b, _) = self.selected_image()?;
+        self.outgoing = Some(Arc::new(Image(Arc::new(b))));
+        if cut {
+            self.make(Action::WriterLayout(super::writer_layout::Am::DeleteObject));
+        }
+        Some(Some(WindowCommand::Copy(String::new())))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::Bench;
+    use super::*;
+    use crate::clip::{Memory, Offer, Ready};
+
+    fn copy(b: &mut Bench) -> Arc<Offer> {
+        let Some(WindowCommand::Copy(s)) = b.app.make(Action::Copy) else { panic!("nothing copied") };
+        Offer::new(s, b.app.take_extra())
+    }
+    fn sheet() -> Bench {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        b.paint();
+        b
+    }
+    fn type_in(b: &mut Bench, t: &str) {
+        for c in t.chars() {
+            if c == '\n' {
+                b.app.key(Key::Enter, Mods::default(), None);
+            } else if c == '\t' {
+                b.app.key(Key::Tab, Mods::default(), None);
+            } else {
+                b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+            }
+        }
+    }
+    fn cell(b: &mut Bench, f: u32, c: u32) -> String {
+        let Some(View::Sheet(v)) = b.app.view() else { panic!() };
+        let h = v.sheet().unwrap();
+        v.workbook.visible(&h, f, c)
+    }
+    fn png() -> Vec<u8> {
+        clip::encode_png(&image::RgbaImage::from_pixel(4, 3, image::Rgba([1, 2, 3, 255]))).unwrap()
+    }
+
+    #[test]
+    fn cells_go_out_as_text_and_an_html_table() {
+        let mut b = sheet();
+        type_in(&mut b, "uno\t2,5\n");
+        b.app.key(Key::Home, Mods::default(), None);
+        type_in(&mut b, "alto\t3\n");
+        b.app.make(Action::All);
+        let o = copy(&mut b);
+        assert_eq!(o.text, "uno\t2,5\nalto\t3\n");
+        assert_eq!(o.formats().collect::<Vec<_>>(), [clip::HTML]);
+        let h = o.html().unwrap();
+        assert!(h.contains("<td>uno</td><td sdval=\"2.5\" x:num=\"2.5\" style=\"text-align:right;\">2,5</td>"), "{h}");
+    }
+
+    #[test]
+    fn an_html_table_from_another_program_becomes_cells() {
+        let mut b = sheet();
+        let html = "<table><tr><td><b>Mes</b></td><td sdval=\"1234.5\">1.234,50</td></tr><tr><td>abril</td><td style=\"color:#FF0000\">7</td></tr></table>";
+        let mut m = Memory(Some(Offer::new("Mes\t1.234,50\nabril\t7".into(), Some(Arc::new(Ready(clip::HTML, Arc::new(html.as_bytes().to_vec())))))));
+        b.app.paste_from(&mut m);
+        assert_eq!((cell(&mut b, 0, 0), cell(&mut b, 0, 1), cell(&mut b, 1, 1)), ("Mes".into(), "1.234,50".into(), "7".into()));
+        let Some(View::Sheet(v)) = b.app.view() else { panic!() };
+        let h = v.sheet().unwrap();
+        let e = v.workbook.styles.style(h.style(0, 0));
+        assert!(v.workbook.styles.font(e).bold);
+        assert_eq!(v.workbook.styles.font(v.workbook.styles.style(h.style(1, 1))).color, Some(0xFF0000));
+        // Copied here, it pastes as before (formulas and all), not from the HTML.
+        b.app.make(Action::All);
+        let o = copy(&mut b);
+        b.app.key(Key::Down, Mods::default(), None);
+        let mut m = Memory(Some(o));
+        b.app.paste_from(&mut m);
+        assert!(b.app.internal.is_some(), "own copy kept for paste special");
+        // Text without a table still goes in by tabs.
+        let mut t = Memory(Some(Offer::text("a\tb")));
+        b.app.paste_from(&mut t);
+    }
+
+    #[test]
+    fn a_chart_is_copied_as_a_picture() {
+        let mut b = sheet();
+        type_in(&mut b, "1\n2\n3\n");
+        b.app.key(Key::Up, Mods::default(), None);
+        b.app.make(Action::Chart(0));
+        b.paint();
+        let o = copy(&mut b);
+        assert!(o.text.is_empty());
+        let p = o.get(clip::PNG).expect("drawn when asked");
+        let im = image::load_from_memory(&p).unwrap();
+        assert!(im.width() > 100 && im.height() > 50, "{}x{}", im.width(), im.height());
+        // An image pasted into a sheet with no text.
+        let mut m = Memory(Some(Offer::new(String::new(), Some(Arc::new(Ready(clip::PNG, Arc::new(png())))))));
+        b.app.key(Key::Esc, Mods::default(), None);
+        let v = b.app.sheet_view().unwrap();
+        v.selected = None;
+        let before = v.workbook.sheets[v.idx].objects.len();
+        b.app.paste_from(&mut m);
+        let Some(View::Sheet(v)) = b.app.view() else { panic!() };
+        assert_eq!(v.workbook.sheets[v.idx].objects.len(), before + 1);
+    }
+
+    #[test]
+    fn writer_copies_tables_as_html_and_takes_images_without_text() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.app.paste_with("x", Some("<p>antes</p><table><tr><td>a</td><td>b</td></tr></table><p>después</p>".into()));
+        b.paint();
+        b.app.make(Action::All);
+        let o = copy(&mut b);
+        let h = o.html().unwrap();
+        assert!(h.contains("<table") && h.contains("<td><p>a</p></td><td><p>b</p></td>"), "{h}");
+        let mut m = Memory(Some(Offer::new("https://example.com/a.png".into(), Some(Arc::new(Ready(clip::PNG, Arc::new(png())))))));
+        b.app.key(Key::End, Mods { ctrl: true, ..Default::default() }, None);
+        b.app.paste_from(&mut m);
+        let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+        assert!(String::from_utf8_lossy(&bytes).contains("media/") || bytes.windows(4).any(|w| w == b"\x89PNG"), "the image went in");
+    }
+
+    #[test]
+    fn cells_from_rustycalc_become_a_table_in_rustywriter() {
+        let mut c = sheet();
+        type_in(&mut c, "uno\t2,5\n");
+        c.app.key(Key::Home, Mods::default(), None);
+        type_in(&mut c, "alto\t3\n");
+        c.app.make(Action::All);
+        let o = copy(&mut c);
+        let mut w = Bench::new();
+        w.app.make(Action::NewDocument);
+        w.paint();
+        w.app.paste_from(&mut Memory(Some(o)));
+        w.paint();
+        let bytes = w.app.tabs[w.app.current].bytes().unwrap();
+        let mut p = ooxml::Package::from_bytes(bytes).unwrap();
+        let x = String::from_utf8(p.part("word/document.xml").unwrap()).unwrap();
+        assert_eq!(x.matches("<w:tr").count(), 2, "{x}");
+        assert_eq!(x.matches("<w:tc>").count() + x.matches("<w:tc ").count(), 4, "{x}");
+        assert!(x.contains(">2,5<") && x.contains(">alto<"));
+    }
+
+    #[test]
+    fn a_picture_chosen_in_rustywriter_is_copied_as_a_picture() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.paint();
+        b.app.paste_image(png());
+        b.paint();
+        let c = {
+            let Some(View::Word(v)) = b.app.tabs.get_mut(b.app.current).map(|p| &mut p.view) else { panic!() };
+            let o = v.pages[0].objects[0].bbox;
+            v.to_screen(0, o)
+        };
+        let (x, y) = (c[0] + c[2] / 2., c[1] + c[3] / 2.);
+        b.app.move_to(x, y);
+        b.app.press(x, y, Mods::default(), 1);
+        b.app.release(x, y);
+        b.paint();
+        assert!(b.app.object_selected());
+        let o = copy(&mut b);
+        assert!(o.text.is_empty());
+        assert_eq!(o.get(clip::PNG).as_deref(), Some(&png()));
+        // Cutting takes it out of the document.
+        let Some(WindowCommand::Copy(_)) = b.app.make(Action::Cut) else { panic!("nothing cut") };
+        b.paint();
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        assert!(v.pages[0].objects.is_empty());
+    }
+
+    /// A clipboard whose reader breaks, as a parser bug would.
+    struct Broken;
+    impl Source for Broken {
+        fn text(&mut self) -> Option<String> {
+            Some("a\tb".into())
+        }
+        fn has(&mut self, _: &str) -> bool {
+            true
+        }
+        fn read(&mut self, _: &str) -> Option<Vec<u8>> {
+            panic!("a parser bug")
+        }
+    }
+
+    #[test]
+    fn hostile_pastes_never_end_the_program() {
+        let mut b = sheet();
+        // The 79 bytes that used to panic in the table reader.
+        let html = "<style>/* <table> */ .x{}</style><table><tr><td class=x>a</td></tr></table>";
+        b.app.paste_from(&mut Memory(Some(Offer::new("a".into(), Some(Arc::new(Ready(clip::HTML, Arc::new(html.as_bytes().to_vec()))))))));
+        assert_eq!(cell(&mut b, 0, 0), "a");
+        // Whatever breaks while reading, the paste is given up and the window lives on.
+        for mut v in [sheet(), deck_bench(), {
+            let mut w = Bench::new();
+            w.app.make(Action::NewDocument);
+            w
+        }] {
+            v.app.paste_from(&mut Broken);
+            v.paint();
+        }
+    }
+    fn deck_bench() -> Bench {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        b
+    }
+
+    #[test]
+    fn pictures_keep_their_transparency() {
+        let c = vec![Command::Rect { x: 1., y: 1., w: 2., h: 2., color: 0xFF0000 }];
+        let p = paint_png(&c, [0., 0., 4., 4.]).unwrap();
+        let im = image::load_from_memory(&p).unwrap().into_rgba8();
+        assert_eq!(im.dimensions(), (8, 8));
+        assert_eq!(im.get_pixel(0, 0).0[3], 0, "around the shape there is nothing");
+        assert_eq!(im.get_pixel(4, 4).0, [255, 0, 0, 255]);
+        assert!(paint_png(&c, [0., 0., 0., 4.]).is_none());
+        assert!(just_a_link("https://a.es/x.png") && !just_a_link("dos palabras"));
+    }
+}

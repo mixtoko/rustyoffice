@@ -9,6 +9,7 @@
 //! `font()`, `size()`, `recovery_minutes()`, `autosave_enabled()`.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{OnceLock, RwLock};
 
 /// Anything larger than this is not a settings file.
@@ -80,7 +81,7 @@ impl Settings {
         Settings::parse(&s)
     }
     pub fn text(&self) -> String {
-        let mut s = String::from("# Preferencias de Oficina (Folio, Ábaco y Proyector)\n");
+        let mut s = String::from("# RustyOffice settings\n");
         for (k, v) in &self.mapping {
             s.push_str(&format!("{k}={v}\n"));
         }
@@ -98,6 +99,25 @@ impl Settings {
         let v: String = v.into().chars().filter(|c| !c.is_control()).collect();
         self.mapping.insert(k.into(), v);
     }
+    /// A setting with several lines (an address).
+    pub fn lines(&self, k: &str) -> Option<String> {
+        let mut o = String::new();
+        let mut c = self.value(k)?.chars();
+        while let Some(x) = c.next() {
+            match x {
+                '\\' => match c.next() {
+                    Some('n') => o.push('\n'),
+                    Some(y) => o.push(y),
+                    None => {}
+                },
+                x => o.push(x),
+            }
+        }
+        Some(o)
+    }
+    pub fn set_lines(&mut self, k: &str, v: &str) {
+        self.set(k, v.trim_end().replace('\\', "\\\\").replace('\n', "\\n"));
+    }
     pub fn remove(&mut self, k: &str) {
         self.mapping.remove(k);
     }
@@ -112,8 +132,13 @@ impl Settings {
     pub fn autosave(&self) -> bool {
         matches!(self.value("guardar_automaticamente"), Some("si" | "sí" | "1" | "true"))
     }
+    /// Spell checker language: the one chosen, else the spreadsheet locale chosen in
+    /// Preferences (`fr-FR`), else the system's.
     pub fn lang(&self) -> String {
-        self.value("idioma").map(str::to_string).unwrap_or_else(system_language)
+        self.value("idioma")
+            .or_else(|| self.value(crate::regional::KEY).filter(|c| ::ooxml::regional::Regional::from_code(c).is_some()))
+            .map(str::to_string)
+            .unwrap_or_else(system_language)
     }
     pub fn units(&self) -> Units {
         match self.value("unidades") {
@@ -171,8 +196,18 @@ pub fn reread() -> Settings {
     *global().write().unwrap_or_else(|e| e.into_inner()) = a.clone();
     a
 }
+/// If the settings of this process stay in memory.
+static IN_MEMORY: AtomicBool = AtomicBool::new(false);
+/// From now on nothing is saved: a screenshot script must not change the user's settings.
+pub fn keep_in_memory() {
+    IN_MEMORY.store(true, Ordering::Relaxed);
+}
 /// Changes the settings starting from what is on disk, and saves them.
 pub fn change(f: impl FnOnce(&mut Settings)) -> Result<(), String> {
+    if IN_MEMORY.load(Ordering::Relaxed) {
+        f(&mut global().write().unwrap_or_else(|e| e.into_inner()));
+        return Ok(());
+    }
     let mut a = reread();
     f(&mut a);
     if cfg!(test) {
@@ -271,7 +306,7 @@ mod tests {
 
     #[test]
     fn read_and_write() {
-        let d = std::env::temp_dir().join(format!("oficina-ajustes-{}", std::process::id()));
+        let d = testdir::TempDir::new("settings");
         let r = d.join("sub/ajustes");
         // Without a file, the factory defaults.
         let a = Settings::read(&r);
@@ -306,6 +341,11 @@ mod tests {
         assert!(!a.lang().is_empty());
         let a = Settings::parse(&"x=1\n".repeat(5000));
         assert_eq!(a.value("x"), Some("1"));
+        let mut a = Settings::default();
+        a.set_lines("remitente", "Ana \\n 1\nCalle = 2\n\nVigo\n");
+        let b = Settings::parse(&a.text());
+        assert_eq!(b.lines("remitente").as_deref(), Some("Ana \\n 1\nCalle = 2\n\nVigo"));
+        assert_eq!(b.lines("otro"), None);
     }
     #[test]
     fn language_codes() {

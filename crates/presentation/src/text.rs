@@ -1,9 +1,13 @@
 //! Text of shapes: paragraphs with bullets, autofit and alignment.
-use crate::{emu, is_true, Checkpoint, Slide, GlyphInfo, Batch, ParaInfo};
+use crate::{emu, is_true, Checkpoint, Fit, Slide, GlyphInfo, Batch, ParaInfo, Spacing, TextFrame};
 use render::{Face, Color, Shape, Fonts, Command, Dash};
-use layout::{PageLink, PageText, After};
+use layout::{letter_space, wave, PageLink, PageText, After};
+use document::Underline;
 use ooxml::xml::Node;
 use std::sync::Arc;
+
+/// Size of the small capitals.
+const SMALL: f32 = 0.8;
 
 /// Look of a run of text.
 #[derive(Clone)]
@@ -12,8 +16,17 @@ struct Char {
     size: f32,
     color: Color,
     rise: f32,
-    underline: bool,
-    strike: bool,
+    /// Part of the letter size it is raised, as written.
+    base: f32,
+    underline: Option<Underline>,
+    underline_color: Option<Color>,
+    /// 0 none, 1 single, 2 double.
+    strike: u8,
+    /// 0 as written, 1 capitals, 2 small capitals, and if it is a small one of these.
+    caps: u8,
+    small: bool,
+    /// After each letter.
+    spacing: f32,
     background: Option<Color>,
     link: Option<Arc<str>>,
     /// The requested family, not the one used in its place.
@@ -24,8 +37,8 @@ struct Char {
 }
 impl Char {
     fn info(&self) -> GlyphInfo {
-        let size = if self.rise != 0. { self.size / 0.66 } else { self.size };
-        GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline, strike: self.strike, color: self.color }
+        let size = if self.rise != 0. { self.size / 0.66 } else { self.size } / if self.small { SMALL } else { 1. };
+        GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline.is_some(), strike: self.strike > 0, color: self.color, rise: (self.base * 100.).round().clamp(-100., 100.) as i8, line: self.underline, line_color: self.underline_color, double_strike: self.strike == 2, caps: self.caps, spacing: (self.spacing / self.scale * 100.).round() / 100., fill: self.background }
     }
 }
 enum Piece {
@@ -116,6 +129,47 @@ fn numeral(n: i64, kind: &str) -> String {
     }
 }
 
+/// How the text sits in its shape: what the shape says, or else what it inherits.
+pub(crate) fn frame(bodies: &[&Node]) -> TextFrame {
+    let attr = |k: &str| bodies.iter().find_map(|c| c.attr(k));
+    let length = |k: &str, d: f32| bodies.iter().find(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(-500., 4000.);
+    let fit = bodies.iter().find_map(|c| c.children.iter().find_map(|h| match &*h.name {
+        "noAutofit" => Some(Fit::None),
+        "normAutofit" => Some(Fit::Shrink),
+        "spAutoFit" => Some(Fit::Grow),
+        _ => None,
+    }));
+    TextFrame {
+        insets: [length("lIns", 7.2), length("tIns", 3.6), length("rIns", 7.2), length("bIns", 3.6)],
+        fit: fit.unwrap_or_default(),
+        wrap: attr("wrap") != Some("none"),
+        anchor: match attr("anchor") {
+            Some("ctr") => 1,
+            Some("b") => 2,
+            _ => 0,
+        },
+        columns: attr("numCol").and_then(|c| c.parse::<u8>().ok()).unwrap_or(1).clamp(1, 16),
+        gap: length("spcCol", 0.).max(0.),
+    }
+}
+/// Sizes tried to make a text fit: part of the letter size and what the lines lose.
+pub(crate) const SCALES: [(f32, f32); 10] = [(1., 0.), (0.925, 0.1), (0.85, 0.2), (0.775, 0.2), (0.7, 0.2), (0.625, 0.2), (0.55, 0.2), (0.475, 0.2), (0.4, 0.2), (0.25, 0.2)];
+
+/// The size the file says the text is drawn at because it would not fit, and whether it is to be
+/// found here: it asks for the text to fit but whoever wrote it did not say how small.
+fn fit_scale(bodies: &[&Node]) -> ((f32, f32), bool) {
+    let own = bodies.first().and_then(|c| c.child("normAutofit"));
+    let pct = |k: &str| own.and_then(|n| n.attr(k)).and_then(percent);
+    match pct("fontScale") {
+        Some(s) => ((s.clamp(0.1, 1.), pct("lnSpcReduction").unwrap_or(0.).clamp(0., 0.9)), false),
+        None => {
+            // Only if the shape itself asks: a placeholder that inherits it is written with its
+            // scale as soon as it needs one.
+            (SCALES[0], own.is_some())
+        }
+    }
+}
+
 impl Slide<'_, '_> {
     /// `own_items` are the levels that come ahead of the style's colour.
     fn letter(&mut self, r: Option<&Node>, h: &Inheritance, lvl: &[&Node], own_items: usize, scale: f32) -> Char {
@@ -131,7 +185,7 @@ impl Slide<'_, '_> {
             s if s.starts_with("+mn") => self.theme.minor.clone(),
             s => s.to_string(),
         };
-        let link = r.and_then(|r| r.child("hlinkClick")).and_then(|x| x.rel("id")).and_then(|i| self.rels.get(i)).filter(|r| r.external).map(|r| Arc::from(r.target.as_str()));
+        let link = r.and_then(|r| r.child("hlinkClick")).and_then(|h| crate::link::target(h, &self.rels));
         let fill = |d: &&Node| {
             let s = d.child("solidFill").or_else(|| d.child("gradFill").and_then(|g| g.path(&["gsLst", "gs"])))?;
             self.theme.color_alpha(s, None).map(|(c, a)| if a < 1. { ooxml::theme::mix(self.background, c, a) } else { c })
@@ -148,9 +202,22 @@ impl Slide<'_, '_> {
             face: self.m.fonts.find(&family, bold, italic),
             color: color.unwrap_or_else(|| self.theme.colors[0]),
             rise: rise * size,
+            base: rise,
             size: if rise != 0. { size * 0.66 } else { size },
-            underline: link.is_some() || attr("u").is_some_and(|u| u != "none"),
-            strike: attr("strike").is_some_and(|u| u != "noStrike"),
+            underline: attr("u").and_then(Underline::from_drawing).or(link.is_some().then_some(Underline::Simple)),
+            underline_color: defs.iter().find_map(|d| d.path(&["uFill", "solidFill"]).or_else(|| d.path(&["uLn", "solidFill"]))).and_then(|f| self.theme.color_dml(f)),
+            strike: match attr("strike") {
+                None | Some("noStrike") => 0,
+                Some("dblStrike") => 2,
+                _ => 1,
+            },
+            caps: match attr("cap") {
+                Some("all") => 1,
+                Some("small") => 2,
+                _ => 0,
+            },
+            small: false,
+            spacing: attr("spc").and_then(|s| s.parse::<f32>().ok()).filter(|s| s.is_finite()).map_or(0., |s| (s / 100.).clamp(-200., 200.)) * scale,
             background: r.and_then(|r| r.child("highlight")).and_then(|h| self.theme.color_dml(h)),
             link,
         }
@@ -184,7 +251,7 @@ impl Slide<'_, '_> {
                 "r" => r.child("t").map_or(String::new(), |t| t.text.clone()),
                 "fld" if r.attr("type") == Some("slidenum") => self.number.to_string(),
                 // Automatic dates show today's, as when the presentation is shown.
-                "fld" if r.attr("type").is_some_and(|t| t.starts_with("datetime")) => crate::edit::today_date(),
+                "fld" if r.attr("type").is_some_and(|t| t.starts_with("datetime")) => r.attr("type").and_then(crate::edit::date_field).unwrap_or_default(),
                 "fld" => r.child("t").map_or(String::new(), |t| t.text.clone()),
                 "br" => {
                     pieces.push(Piece::Break);
@@ -202,11 +269,17 @@ impl Slide<'_, '_> {
             if t.is_empty() {
                 continue;
             }
-            if rpr.and_then(|r| r.attr("cap")).or_else(|| lvl.iter().find_map(|n| n.child("defRPr")?.attr("cap"))).is_some_and(|c| c == "all" || c == "small") {
+            let l = self.letter(rpr, h, &lvl, own_items, scale.0);
+            // Which letters are drawn as small capitals.
+            let mut low: Vec<bool> = vec![];
+            if l.caps == 2 {
+                low = t.chars().flat_map(|c| c.to_uppercase().map(move |_| c.is_lowercase())).collect();
+            }
+            if l.caps > 0 {
                 t = t.to_uppercase();
             }
             t = t.chars().map(document::symbol).collect();
-            let l = self.letter(rpr, h, &lvl, own_items, scale.0);
+            let small = (l.caps == 2).then(|| Char { size: l.size * SMALL, small: true, ..l.clone() });
             let k = letters.len();
             // Byte of each letter of the original, in case its length changes when drawn.
             let offs: Vec<usize> = if edit { original.char_indices().map(|c| c.0).chain([original.len()]).collect() } else { vec![] };
@@ -223,7 +296,23 @@ impl Slide<'_, '_> {
                         c += 1;
                     }
                     let n0 = pieces.len();
-                    chop(q, k, &l, width, &mut self.m.fonts, &mut pieces);
+                    match &small {
+                        None => chop(q, k, &l, width, &mut self.m.fonts, &mut pieces),
+                        Some(s) => {
+                            // Stretches of the same size.
+                            let is_low = |n: usize| low.get(c + n).copied().unwrap_or(false);
+                            let (mut a, mut now) = (0, is_low(0));
+                            for (n, (b, _)) in q.char_indices().enumerate().chain([(usize::MAX, (q.len(), ' '))]) {
+                                if b == q.len() || is_low(n) != now {
+                                    if a < b {
+                                        let (k, l) = if now { (k + 1, s) } else { (k, &l) };
+                                        chop(&q[a..b], k, l, width, &mut self.m.fonts, &mut pieces);
+                                    }
+                                    (a, now) = (b, !now);
+                                }
+                            }
+                        }
+                    }
                     if edit {
                         for x in &mut pieces[n0..] {
                             if let Piece::Word { text, begin, end, .. } = x {
@@ -238,11 +327,13 @@ impl Slide<'_, '_> {
                 }
             }
             letters.push(l);
+            letters.extend(small);
         }
         let final_ = self.letter(p.child("endParaRPr").filter(|_| letters.is_empty()), h, &lvl, own_items, scale.0);
         let (left, indent) = (length("marL"), length("indent"));
         // Bullet: the first layer that says something wins.
         let bullet = all_items.iter().find_map(|d| d.children.iter().find(|x| matches!(&*x.name, "buNone" | "buChar" | "buAutoNum" | "buBlip")));
+        let bullet_node = bullet;
         let with_text = pieces.iter().any(|p| matches!(p, Piece::Word { .. }));
         let bullet_kind = match bullet.map(|v| &*v.name) {
             Some("buAutoNum") => 2,
@@ -274,7 +365,7 @@ impl Slide<'_, '_> {
         }
         let bullet = text.map(|t| {
             let mut l = letters.first().unwrap_or(&final_).clone();
-            (l.underline, l.strike, l.link, l.background, l.rise) = (false, false, None, None, 0.);
+            (l.underline, l.strike, l.link, l.background, l.rise) = (None, 0, None, None, 0.);
             if let Some(c) = child("buClr").and_then(|c| self.theme.color_dml(c)) {
                 l.color = c;
             }
@@ -311,7 +402,16 @@ impl Slide<'_, '_> {
             Some("just" | "dist") => 3,
             _ => 0,
         };
-        let info = edit.then(|| ParaInfo { align, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info() });
+        let info = edit.then(|| {
+            let space = |k: &str, d: f32| match child(k).and_then(ratio) {
+                Some(Ok(p)) => Spacing::Lines(p),
+                Some(Err(v)) => Spacing::Points(v),
+                None => Spacing::Lines(d),
+            };
+            let sign = bullet_node.and_then(|b| b.attr(if bullet_kind == 2 { "type" } else { "char" })).unwrap_or("").to_string();
+            let start = bullet_node.and_then(|b| b.num::<u32>("startAt")).unwrap_or(1);
+            ParaInfo { align, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start }
+        });
         let mut q = Paragraph { letters, pieces, lines: vec![], bullet, left, indent, before, after, align, inter, para: 0, logical, info, is_blank: None };
         q.distribute(width, &tabs, tab);
         for l in &mut q.lines {
@@ -352,39 +452,47 @@ impl Slide<'_, '_> {
         // When rotated, the margins are still those of the page.
         let (ml, mt, mr, mb) = if rotation == 90. { (mt, mr, mb, ml) } else if rotation == -90. { (mb, ml, mt, mr) } else { (ml, mt, mr, mb) };
         let (x, y, w, a) = (x + ml, y + mt, (w - ml - mr).max(1.), (a - mt - mb).max(0.));
-        let fitting = h.bodies.first().and_then(|c| c.child("normAutofit"));
-        let pct = |k: &str, d: f32| fitting.and_then(|n| n.attr(k)).and_then(percent).unwrap_or(d);
-        let scale = (pct("fontScale", 1.).clamp(0.1, 1.), pct("lnSpcReduction", 0.).clamp(0., 0.9));
+        let (mut scale, search) = fit_scale(&h.bodies);
         let free = body("wrap") == Some("none");
         let cols = body("numCol").and_then(|c| c.parse::<usize>().ok()).unwrap_or(1).clamp(1, 16);
         let stub = if cols > 1 { margin("spcCol", 0.).max(0.) } else { 0. };
         let wc = ((w - stub * (cols - 1) as f32) / cols as f32).max(1.);
-        let mut counts = [0; 9];
-        let mut ps: Vec<Paragraph> = vec![];
-        for (k, p) in tx.all_items("p").enumerate() {
-            if self.m.letters == 0 {
-                break;
-            }
-            let mut q = self.paragraph(p, h, &mut counts, scale, if free { 1e5 } else { wc });
-            q.para = k;
-            self.m.letters = self.m.letters.saturating_sub(1 + q.pieces.len());
-            ps.push(q);
-        }
-        // Line by line: height and what comes before.
         let height_of = |p: &Paragraph, l: &Line| match p.inter {
             Ok(k) => (l.asc + l.desc) * k,
             Err(v) => v,
         };
-        let mut total = 0.;
-        let mut rows: Vec<(usize, usize, f32, f32)> = vec![];
-        for (i, p) in ps.iter().enumerate() {
-            for (j, l) in p.lines.iter().enumerate() {
-                let before = if j == 0 && i > 0 { p.before + ps[i - 1].after } else { 0. };
-                let al = height_of(p, l);
-                rows.push((i, j, before, al));
-                total += before + al;
+        let mut sizes = SCALES[1..].iter();
+        let letters = self.m.letters;
+        let (mut ps, rows, total) = loop {
+            let mut counts = [0; 9];
+            let mut ps: Vec<Paragraph> = vec![];
+            for (k, p) in tx.all_items("p").enumerate() {
+                if self.m.letters == 0 {
+                    break;
+                }
+                let mut q = self.paragraph(p, h, &mut counts, scale, if free { 1e5 } else { wc });
+                q.para = k;
+                self.m.letters = self.m.letters.saturating_sub(1 + q.pieces.len());
+                ps.push(q);
             }
-        }
+            // Line by line: height and what comes before.
+            let mut total = 0.;
+            let mut rows: Vec<(usize, usize, f32, f32)> = vec![];
+            for (i, p) in ps.iter().enumerate() {
+                for (j, l) in p.lines.iter().enumerate() {
+                    let before = if j == 0 && i > 0 { p.before + ps[i - 1].after } else { 0. };
+                    let al = height_of(p, l);
+                    rows.push((i, j, before, al));
+                    total += before + al;
+                }
+            }
+            if !search || total <= a * cols as f32 + 0.5 {
+                break (ps, rows, total);
+            }
+            let Some(next) = sizes.next() else { break (ps, rows, total) };
+            (scale, self.m.letters) = (*next, letters);
+        };
+        self.m.text_scale = scale.0;
         if !paints {
             return if rotation == 0. { total + mt + mb } else { 0. };
         }
@@ -400,6 +508,8 @@ impl Slide<'_, '_> {
         d.pars.extend(ps.iter_mut().filter_map(|p| p.info.take()));
         let y0 = y + if cols == 1 { (a - total) * if total > a && anchor == 0.5 { 0.5 } else if total > a { 0. } else { anchor } } else { 0. };
         let (mut yy, mut col) = (y0, 0);
+        // Where the paragraph being drawn started: its first order and its top.
+        let mut began = (0usize, y0);
         for (k, (i, j, before, al)) in rows.into_iter().enumerate() {
             yy += before;
             if cols > 1 && col + 1 < cols && yy + al > y + a + 0.5 {
@@ -408,11 +518,15 @@ impl Slide<'_, '_> {
             }
             let (p, l) = (&ps[i], &line_para(&ps, i, j));
             let xc = x + dx + (wc + stub) * col as f32;
+            if j == 0 {
+                began = (d.cmds.len(), yy);
+            }
             p.paint(l, (j == 0, k, self.m.edit), xc, wc, yy, al, &mut self.m.fonts, &mut d);
             if j + 1 == p.lines.len() {
                 if let Some(t) = d.texts.last_mut() {
                     t.following = After::Paragraph;
                 }
+                d.para_marks.push((p.para as u32, (began.0, d.cmds.len()), [xc, began.1, wc, (yy + al - began.1).max(0.)]));
             }
             yy += al;
         }
@@ -438,9 +552,10 @@ fn percent_sign(s: &str) -> Option<f32> {
 
 fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piece>) {
     let mut put = |t: &str, short: bool, f: &mut Fonts| {
-        let a = f.width(&l.face, t) * l.size;
+        let measure = |f: &mut Fonts, t: &str| f.width(&l.face, t) * l.size + if l.spacing == 0. { 0. } else { l.spacing * f.shape_text(&l.face, t).glyphs.len() as f32 };
+        let a = measure(f, t);
         let u = t.trim_end_matches(' ');
-        let useful = if u.len() < t.len() { f.width(&l.face, u) * l.size } else { a };
+        let useful = if u.len() < t.len() { measure(f, u) } else { a };
         o.push(Piece::Word { letter: k, text: t.into(), useful, width: a, short, begin: 0, end: 0 });
     };
     let oriental = |c: char| matches!(c as u32, 0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF);
@@ -530,7 +645,7 @@ impl Paragraph {
             let bx = dx + (self.left + self.indent).max(0.).min(begin);
             o.cmds.push(Command::Text { x: bx, y: base, size: b.size, color: b.color, shape: shape.clone(), rotation: 0. });
             // Copied with the text, but without getting in the way when searching.
-            o.texts.push(PageText { x: bx, y, w: shape.width * b.size, h: al, size: b.size, shape: shape.clone(), following: After::Tab, source: Default::default() });
+            o.texts.push(PageText { turn: 0, x: bx, y, w: shape.width * b.size, h: al, size: b.size, shape: shape.clone(), following: After::Tab, source: Default::default() });
         }
         if edit && !l.pieces.iter().any(|q| matches!(self.pieces[q.1], Piece::Word { .. })) {
             // Empty line: the cursor must be able to be here too.
@@ -574,7 +689,7 @@ impl Paragraph {
             if stretch > 0. && t.ends_with(' ') {
                 more += stretch;
             }
-            let shape = f.shape_text(&e.face, &t);
+            let shape = letter_space(&f.shape_text(&e.face, &t), e.spacing / e.size);
             let visible = if i == l.pieces.len() { shape.x_of(t.trim_end_matches(' ').len()) * e.size } else { an };
             if let Some(c) = e.background {
                 o.cmds.push(Command::Rect { x: px, y, w: an, h: al, color: c });
@@ -582,8 +697,29 @@ impl Paragraph {
             let yb = base - e.rise;
             o.cmds.push(Command::Text { x: px, y: yb, size: e.size, color: e.color, shape: shape.clone(), rotation: 0. });
             let g = (e.size / 16.).max(0.5);
-            for yr in [e.underline.then_some(base + e.size * 0.12), e.strike.then_some(yb - e.size * 0.27)].into_iter().flatten() {
-                o.cmds.push(Command::Line { x0: px, y0: yr, x1: px + visible, y1: yr, thickness: g, color: e.color, dash: Dash::Solid });
+            let mut line = |y: f32, thickness: f32, color: Color, dash: Dash| o.cmds.push(Command::Line { x0: px, y0: y, x1: px + visible, y1: y, thickness, color, dash });
+            let through = yb - e.size * 0.27;
+            match e.strike {
+                0 => {}
+                1 => line(through, g, e.color, Dash::Solid),
+                _ => {
+                    line(through - g, g, e.color, Dash::Solid);
+                    line(through + g, g, e.color, Dash::Solid);
+                }
+            }
+            if let Some(u) = e.underline {
+                let (y, c) = (base + e.size * 0.12, e.underline_color.unwrap_or(e.color));
+                match u {
+                    Underline::Simple => line(y, g, c, Dash::Solid),
+                    Underline::Double => {
+                        line(y, g, c, Dash::Solid);
+                        line(y + g * 2., g, c, Dash::Solid);
+                    }
+                    Underline::Points => line(y, g, c, Dash::Points),
+                    Underline::Dashed => line(y, g, c, Dash::Dashed),
+                    Underline::Thick => line(y + g / 2., g * 2., c, Dash::Solid),
+                    Underline::Wave => wave(&mut o.cmds, px, y + g, visible, g, c),
+                }
             }
             if let Some(u) = &e.link {
                 o.links.push(PageLink { bbox: [px, y, an, al], target: u.clone() });
@@ -592,7 +728,25 @@ impl Paragraph {
                 let log = self.logical.get(begin..end).unwrap_or("").to_string();
                 o.checkpoints.push(Checkpoint { para: self.para, begin, end, line: nl, x: px, y, h: al, size: e.size, shape: shape.clone(), log, letter: e.info() });
             }
-            o.texts.push(PageText { x: px, y, w: an, h: al, size: e.size, shape, following: After::Nothing, source: Default::default() });
+            o.texts.push(PageText { turn: 0, x: px, y, w: an, h: al, size: e.size, shape, following: After::Nothing, source: Default::default() });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn how_text_is_made_to_fit() {
+        let read = |x: &str| Node::read(x.as_bytes()).unwrap();
+        let (none, fit, sized, not) = (read("<bodyPr/>"), read("<bodyPr><normAutofit/></bodyPr>"), read("<bodyPr><normAutofit fontScale='70000' lnSpcReduction='20000'/></bodyPr>"), read("<bodyPr><noAutofit/></bodyPr>"));
+        assert_eq!(fit_scale(&[&none]), ((1., 0.), false));
+        assert_eq!(fit_scale(&[&sized, &fit]), ((0.7, 0.2), false));
+        assert_eq!(fit_scale(&[&fit, &none]), ((1., 0.), true));
+        assert_eq!(fit_scale(&[&none, &fit]), ((1., 0.), false));
+        // The size of the layout's sample text says nothing about this one.
+        assert_eq!(fit_scale(&[&none, &sized]), ((1., 0.), false));
+        assert_eq!(fit_scale(&[&not, &fit]), ((1., 0.), false));
     }
 }

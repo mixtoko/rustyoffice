@@ -13,11 +13,7 @@ const DATES_US: [&str; 10] = ["m/d/yyyy", "m/d/yy", "mm/dd/yy", "d-mmm-yy", "d-m
 const DATES_GB: [&str; 10] = ["dd/mm/yyyy", "d/m/yy", "dd/mm/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "d mmmm yyyy", "dddd, d mmmm yyyy", "yyyy-mm-dd", "dd/mm/yyyy hh:mm"];
 /// Date formats as the locale writes them.
 fn dates() -> &'static [&'static str; 10] {
-    match ::ooxml::regional::current().regional {
-        ::ooxml::regional::Regional::EnUs => &DATES_US,
-        ::ooxml::regional::Regional::EnGb => &DATES_GB,
-        _ => &DATES,
-    }
+    super::super::locale_ui::cell_dates(&DATES, &DATES_US, &DATES_GB)
 }
 const HOURS: [&str; 8] = ["h:mm", "h:mm:ss", "hh:mm", "h:mm AM/PM", "h:mm:ss AM/PM", "[h]:mm:ss", "mm:ss", "mm:ss.0"];
 const FRACTIONS: [&str; 9] = ["# ?/?", "# ??/??", "# ???/???", "# ?/2", "# ?/4", "# ?/8", "# ??/16", "# ?/10", "# ??/100"];
@@ -41,6 +37,7 @@ const CODE: u8 = 2;
 const INDENT: u8 = 3;
 const ROTATION: u8 = 4;
 const SIZE: u8 = 5;
+const FONT: u8 = 6;
 
 /// Everything the dialog lets you choose. Compared with how it was so only what was touched changes.
 #[derive(Clone, PartialEq)]
@@ -57,7 +54,6 @@ struct Values {
     wrap_text: bool,
     shrink: bool,
     grouping: bool,
-    font: usize,
     bold: bool,
     italic: bool,
     underline: bool,
@@ -81,7 +77,6 @@ pub(in super::super) struct Format {
     touched: [bool; 8],
     stroke: usize,
     border_color: u32,
-    fonts: Vec<String>,
     code0: String,
     /// Cell value for the preview.
     value: Option<f64>,
@@ -180,7 +175,7 @@ impl Format {
             width: 300.,
             height: 64.,
             text: text.unwrap_or_else(|| if self.text.is_empty() { "AaBbYyZz".into() } else { self.text.clone() }),
-            font: self.fonts.get(v.font).cloned().unwrap_or_default(),
+            font: c.get(&FONT).map(|x| x.text.trim().to_string()).unwrap_or_default(),
             size,
             bold: v.bold,
             italic: v.italic,
@@ -193,6 +188,8 @@ impl Format {
                 HAlign::Right => 2,
                 _ => 0,
             },
+            rotation: if v.grouping { 0. } else { c.get(&ROTATION).and_then(|x| number(&x.text)).unwrap_or(0.).clamp(-90., 90.) as f32 },
+            indent: c.get(&INDENT).and_then(|x| number(&x.text)).unwrap_or(0.).clamp(0., 15.) as f32 * 9.,
             borders: [v.sides[0], v.sides[1], v.sides[2], v.sides[3], v.sides[4], v.sides[5]],
             interior: [v.sides[6], v.sides[7]],
         })
@@ -266,11 +263,12 @@ impl Format {
                 f.push(vec![rot("Vertical    "), list(21, 210., &VERTICAL.map(|x| x.0), v.v_align)]);
                 f.push(vec![bbox(22, "Ajustar texto", v.wrap_text), bbox(23, "Reducir hasta ajustar", v.shrink)]);
                 f.push(vec![rot("Girar (grados, de -90 a 90)"), Control::TextField { id: ROTATION, width: 60. }, bbox(24, "Texto apilado", v.grouping)]);
-                f.push(vec![Control::Preview(self.sample(c, None))]);
+                let mut p = self.sample(c, None);
+                p.height = 110.;
+                f.push(vec![Control::Preview(p)]);
             }
             2 => {
-                let names: Vec<&str> = self.fonts.iter().map(|s| s.as_str()).collect();
-                f.push(vec![rot("Fuente"), list(30, 220., &names, v.font), rot("Tamaño"), Control::TextField { id: SIZE, width: 60. }]);
+                f.push(vec![rot("Fuente"), Control::Combo { id: FONT, width: 240., kind: picker::Kind::Font }, rot("Tamaño"), Control::Combo { id: SIZE, width: 76., kind: picker::Kind::Size }]);
                 f.push(vec![bbox(31, "Negrita", v.bold), bbox(32, "Cursiva", v.italic), bbox(33, "Subrayado", v.underline), bbox(34, "Tachado", v.strike)]);
                 f.push(vec![rot("Posición"), list(35, 150., &POSITIONS, v.position), rot("Color"), Control::Color { id: 36, color: v.color }]);
                 f.push(vec![Control::Preview(self.sample(c, None))]);
@@ -324,10 +322,6 @@ impl App {
             Some(x) if matches!(x.kind, ::spreadsheet::Kind::SharedStr | ::spreadsheet::Kind::Inline) => (None, l.raw(&h, x).chars().take(60).collect()),
             _ => (None, String::new()),
         };
-        let mut fonts: Vec<String> = super::super::sheet::FONTS.iter().map(|s| s.to_string()).collect();
-        if !fonts.contains(&fu.name) {
-            fonts.insert(0, fu.name.clone());
-        }
         let multiple = (range.f0, range.c0) != (range.f1, range.c1);
         let mut v = Values {
             category: 0,
@@ -342,7 +336,6 @@ impl App {
             wrap_text: est.wrap_text,
             shrink: est.shrink,
             grouping: est.rotation == 255,
-            font: fonts.iter().position(|x| *x == fu.name).unwrap_or(0),
             bold: fu.bold,
             italic: fu.italic,
             underline: fu.underline,
@@ -378,10 +371,11 @@ impl App {
             (INDENT, est.indent.to_string()),
             (ROTATION, rotation.to_string()),
             (SIZE, format!("{}", fu.size).replace('.', ",")),
+            (FONT, fu.name.clone()),
         ];
         let stroke = v.sides.iter().flatten().next().map_or(0, |x| STROKES.iter().position(|t| t.1 == x.0).unwrap_or(0));
         let border_color = v.sides.iter().flatten().next().map_or(0, |x| x.1);
-        let fmt = Format { sheet, range, page: 0, before: v.clone(), v, fields0: fields.clone(), touched: [false; 8], stroke, border_color, fonts, code0, value, text, f1904: l.f1904 };
+        let fmt = Format { sheet, range, page: 0, before: v.clone(), v, fields0: fields.clone(), touched: [false; 8], stroke, border_color, code0, value, text, f1904: l.f1904 };
         self.open_dialog(Box::new(fmt), fields, 10);
     }
 }
@@ -434,7 +428,6 @@ fn change(&mut self, d: &mut Dialog, a: Act) -> (usize, usize, String) {
         Act::Toggle(22) => v.wrap_text = !v.wrap_text,
         Act::Toggle(23) => v.shrink = !v.shrink,
         Act::Toggle(24) => v.grouping = !v.grouping,
-        Act::Choose(30, i) => v.font = i as usize,
         Act::Toggle(31) => v.bold = !v.bold,
         Act::Toggle(32) => v.italic = !v.italic,
         Act::Toggle(33) => v.underline = !v.underline,
@@ -526,8 +519,8 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
         let g = number(&field(ROTATION)).filter(|n| (-90. ..=90.).contains(n)).ok_or("El giro va de -90 a 90 grados")?;
         x.push(Restyle::Rotation(if v.grouping { 255 } else { g.round() as i16 }));
     }
-    if v.font != a.font {
-        x.push(Restyle::Font(f.fonts[v.font % f.fonts.len()].clone()));
+    if is_modified(FONT) && !field(FONT).is_empty() {
+        x.push(Restyle::Font(field(FONT)));
     }
     if is_modified(SIZE) {
         let t = number(&field(SIZE)).filter(|n| (1. ..=409.).contains(n)).ok_or("El tamaño va de 1 a 409 puntos")?;
@@ -557,7 +550,10 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
     if x.is_empty() && !touched.contains(&true) {
         return Ok(());
     }
-    let what = move |fi: u32, c: u32| {
+    let ranges = Some(app.ranges()).filter(|v| v.len() > 1).unwrap_or_else(|| vec![r]);
+    let all = ranges.clone();
+    let what = move |n: usize, fi: u32, c: u32| {
+        let r = all[n];
         let mut y = x.clone();
         // Each side of the cell is the outline one or the inner one, depending on where it is.
         let side = |border: bool, ext: usize, int: usize| if border { touched[ext].then_some(sides[ext]) } else { touched[int].then_some(sides[int]) };
@@ -576,7 +572,7 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
         y
     };
     let sheet = f.sheet;
-    app.edit(|e, w| e.style(&mut w.workbook, sheet, r, &what)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_else(|| "No se ha podido aplicar".into()))?;
+    app.edit(|e, w| e.style_many(&mut w.workbook, sheet, &ranges, &what)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_else(|| "No se ha podido aplicar".into()))?;
     Ok(())
 }
 
@@ -598,7 +594,6 @@ mod tests {
             wrap_text: false,
             shrink: false,
             grouping: false,
-            font: 0,
             bold: false,
             italic: false,
             underline: false,

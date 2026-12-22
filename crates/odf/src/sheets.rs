@@ -6,17 +6,30 @@
 //! repeated empty rows and cells cost nothing.
 use crate::ConvResult;
 
-mod formulas;
+pub(crate) mod formulas;
+mod arrays;
 mod read_ods;
 mod write_ods;
+mod pivot;
 mod protection;
-mod numbers;
+mod header_footer;
+mod color_filter;
+mod shapes;
+mod data_bars;
+mod sparklines;
+mod data_tables;
+mod scenarios;
+pub(crate) mod numbers;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod regional_tests;
 #[cfg(test)]
 mod tests_calc_tools;
+#[cfg(test)]
+mod data_tools_tests;
+#[cfg(test)]
+mod tests_pivots;
 
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
 pub fn to_xlsx(odf: &[u8]) -> ConvResult {

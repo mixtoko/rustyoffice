@@ -6,6 +6,8 @@ use super::{transition_from_smil, Zip};
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+pub mod in_text;
+
 #[derive(Clone, Copy, PartialEq)]
 enum Scope {
     Content,
@@ -23,8 +25,14 @@ struct Odp<'a, 'b> {
     fonts: HashMap<&'a str, String>,
     footers: HashMap<&'a str, String>,
     zip: RefCell<&'a mut Zip<'b>>,
+    charts: RefCell<crate::chart::Budget>,
     /// ODF `draw:id` or `xml:id` to a number, so connectors can name their shapes.
     ids: RefCell<HashMap<String, u32>>,
+    /// Paragraph `xml:id` (or `text:id`) to its shape's number and its position, for effects
+    /// that build a text paragraph by paragraph; one page at a time.
+    paras: RefCell<HashMap<String, (u32, u32)>>,
+    /// The name of each page, for the links to them.
+    pages: Vec<String>,
 }
 
 /// What the text inherits from its shape.
@@ -41,12 +49,17 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let content = dom::read(&z.read("content.xml").ok_or("falta content.xml")?)?;
     let styles = z.read("styles.xml").and_then(|b| dom::read(&b).ok()).unwrap_or_default();
     let meta = z.read("meta.xml").and_then(|b| dom::read(&b).ok());
-    read_trees(&content, &styles, meta.as_ref(), z)
+    let settings = z.read("settings.xml").and_then(|b| dom::read(&b).ok());
+    let mut p = read_trees(&content, &styles, meta.as_ref(), z)?;
+    if let Some(s) = settings {
+        p.guides = super::guides::from_odf(&s);
+    }
+    Ok(p)
 }
 
-/// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
-pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), zip: RefCell::new(z), ids: RefCell::new(HashMap::new()) };
+/// The styles and definitions that the shapes use.
+fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), pages: vec![] };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -79,21 +92,28 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             }
         }
     }
+    o
+}
+
+/// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
+pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
+    let mut o = open(content, styles, z);
     // A drawing (ODG) is the same without placeholders, notes or transitions.
     let pres_el = content.path(&["office:body", "office:presentation"]).or_else(|| content.path(&["office:body", "office:drawing"])).ok_or("no es una presentación ni un dibujo")?;
+    o.pages = pres_el.all_items("draw:page").take(5000).map(|pg| pg.attr("draw:name").unwrap_or_default().to_string()).collect();
     for d in pres_el.all_items("presentation:footer-decl") {
         if let Some(n) = d.attr("presentation:name") {
             o.footers.insert(n, d.text());
         }
     }
-    // Fixed dates; the current date is the master's field.
-    let mut dates: HashMap<&str, String> = HashMap::new();
-    for d in pres_el.all_items("presentation:date-time-decl").filter(|d| d.attr("presentation:source") != Some("current-date")) {
+    // Fixed dates; `None` is the current one, the master's field.
+    let mut dates: HashMap<&str, Option<String>> = HashMap::new();
+    for d in pres_el.all_items("presentation:date-time-decl") {
         if let Some(n) = d.attr("presentation:name") {
-            dates.insert(n, d.text());
+            dates.insert(n, (d.attr("presentation:source") != Some("current-date")).then(|| d.text()));
         }
     }
-    let mut p = Pres { layers: super::extras::read_layer_set(styles), ..Default::default() };
+    let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), ..Default::default() };
     if let Some(m) = meta.and_then(|m| m.child("office:meta")) {
         p.title = m.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
         p.author = m.child("dc:creator").or(m.child("meta:initial-creator")).map(|t| t.text()).filter(|t| !t.is_empty());
@@ -119,7 +139,8 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         p.masters.push(Master { name: "Predeterminado".into(), ..master_def });
     }
     if p.width <= 0 || p.height <= 0 {
-        (p.width, p.height) = (10_080_000, 5_670_000);
+        // As LibreOffice: A4 for a drawing.
+        (p.width, p.height) = if pres_el.is("office:drawing") { (21 * CM as Emu, 297 * CM as Emu / 10) } else { (10_080_000, 5_670_000) };
     }
     let (width0, height0) = (p.width, p.height);
     (p.width, p.height) = (p.width.clamp(914_400, 51_206_400), p.height.clamp(914_400, 51_206_400));
@@ -154,9 +175,16 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                     None => None,
                 };
             }
+            if let Some(h) = dp.and_then(|d| d.child("presentation:sound")).and_then(|s| s.attr("xlink:href")) {
+                let name = super::media::file_name(h);
+                match internal_part(&super::media::unhref(h), &o.zip.borrow().names) {
+                    Some(x) => l.transition.get_or_insert_with(Default::default).sound = Some((p.sound(&x, &name), name)),
+                    None => _ = p.warnings.insert("los sonidos que están fuera del archivo no se convierten".into()),
+                }
+            }
             if a("presentation:transition-type") == Some("automatic") {
                 let auto = a("presentation:duration").and_then(duration_ms).unwrap_or(0);
-                l.transition.get_or_insert_with(|| Transition { name: String::new(), attrs: vec![], dur_ms: None, auto_ms: None }).auto_ms = Some(auto);
+                l.transition.get_or_insert_with(|| Transition::default()).auto_ms = Some(auto);
             }
             // Footer, date and number that the master shows on this slide.
             let master_def = p.masters.get(master).cloned().unwrap_or_default();
@@ -167,21 +195,27 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 if let Some(mut f) = master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == class)).cloned() {
                     if class == Class::Footer {
                         let t = pg.attr("presentation:use-footer-name").and_then(|n| o.footers.get(n)).cloned().unwrap_or_default();
-                        if t.is_empty() {
+                        // The master's frame may hold its own text instead of the field.
+                        let own = f.text.as_ref().is_some_and(|c| c.paragraphs.iter().any(|p| !p.text().trim().is_empty()));
+                        if t.is_empty() && !own {
                             continue;
                         }
-                        f.text = Some(Body { paragraphs: vec![Paragraph { runs: vec![Run::Text(t, Char::default())], ..Default::default() }], ..Default::default() });
+                        if !t.is_empty() {
+                            f.text = Some(with_run(f.text, |c| Run::Text(t, c)));
+                        }
                     }
                     if class == Class::Date {
-                        let letter = f.text.as_ref().and_then(|c| c.paragraphs.first()).map(|p| p.end.clone()).unwrap_or_default();
                         let field = f.text.as_ref().is_some_and(|c| c.paragraphs.iter().flat_map(|p| &p.runs).any(|t| matches!(t, Run::Field(..))));
-                        // A fixed date, or else the current one (also when the master's frame is empty).
-                        let run = match pg.attr("presentation:use-date-time-name").and_then(|n| dates.get(n)) {
-                            Some(t) => Some(Run::Text(t.clone(), letter)),
-                            None => (!field).then(|| Run::Field(Field::Date, String::new(), letter)),
+                        // A fixed date or the current one (also when the master's frame is empty). Without
+                        // a declaration there is only the text the master may have.
+                        let body = match pg.attr("presentation:use-date-time-name").and_then(|n| dates.get(n)) {
+                            Some(Some(t)) if !t.trim().is_empty() => Some(with_run(f.text.clone(), |c| Run::Text(t.clone(), c))),
+                            None if !field && f.text.as_ref().is_some_and(|c| c.paragraphs.iter().any(|p| !p.text().trim().is_empty())) => None,
+                            None | Some(Some(_)) => continue,
+                            Some(None) => (!field).then(|| with_run(f.text.clone(), |c| Run::Field(Field::Date, String::new(), c))),
                         };
-                        if let Some(t) = run {
-                            f.text = Some(Body { paragraphs: vec![Paragraph { runs: vec![t], ..Default::default() }], ..Default::default() });
+                        if body.is_some() {
+                            f.text = body;
                         }
                     }
                     f.empty = false;
@@ -195,22 +229,31 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             if let Some(mut t) = t {
                 t.dur_ms = f.attr("smil:dur").and_then(duration_ms).or(l.transition.as_ref().and_then(|x| x.dur_ms));
                 t.auto_ms = l.transition.as_ref().and_then(|x| x.auto_ms);
+                t.sound = l.transition.as_mut().and_then(|x| x.sound.take());
                 l.transition = Some(t);
             }
         }
-        let (animaciones, approx) = super::animations::from_odp(pg, &|s| o.id(s));
+        let master_def = p.masters.get(master).cloned().unwrap_or_default();
+        let mut shapes = vec![];
+        o.paras.borrow_mut().clear();
+        o.shapes(pg, Scope::Content, &mut p, &mut shapes, 0);
+        // After the shapes: effects can name their paragraphs.
+        let (animaciones, approx) = super::animations::from_odp(pg, &mut super::animations::OdpNames {
+            shape: &|s| o.id(s),
+            para: &|s| o.paras.borrow().get(s).copied(),
+            sound: &mut |h| internal_part(&super::media::unhref(h), &o.zip.borrow().names).map(|x| p.sound(&x, &super::media::file_name(h))),
+        });
         l.animations = animaciones;
         if approx {
             p.warnings.insert("algunas animaciones se cambian por la más parecida".into());
         }
-        let master_def = p.masters.get(master).cloned().unwrap_or_default();
-        let mut shapes = vec![];
-        o.shapes(pg, Scope::Content, &mut p, &mut shapes, 0);
         resolve_links(&mut shapes);
         for f in &mut shapes {
             super::model::shrink(f, &master_def);
+            inherit_fit(f, &master_def);
         }
         l.shapes.splice(0..0, shapes);
+        l.comments = super::comments::from_odf(pg);
         if let Some(n) = pg.child("presentation:notes") {
             for fr in n.all_items("draw:frame").filter(|f| f.attr("presentation:class") == Some("notes")) {
                 if let Some(tb) = fr.child("draw:text-box") {
@@ -231,21 +274,24 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
 
 /// End of a connector glued to a shape without saying at which point.
 const NO_POINT: u32 = u32::MAX;
+/// Plus the identifier of one of the shape's own points.
+const OWN_POINT: u32 = 1 << 31;
 
 /// Gives a connection point to the ends that lack one (the nearest side of the shape) and removes
 /// those that point to a shape that is not on the page.
 fn resolve_links(shapes: &mut [Shape]) {
-    fn bboxes(v: &[Shape], m: &mut HashMap<u32, Rect>) {
+    type Site = (Rect, Vec<(u32, f64, f64)>);
+    fn bboxes(v: &[Shape], m: &mut HashMap<u32, Site>) {
         for f in v {
             if let Some(i) = f.id {
-                m.insert(i, f.bbox);
+                m.insert(i, (f.bbox, f.glue.clone()));
             }
             if let Kind::Group(h) = &f.kind {
                 bboxes(h, m);
             }
         }
     }
-    fn continues(v: &mut [Shape], m: &HashMap<u32, Rect>) {
+    fn continues(v: &mut [Shape], m: &HashMap<u32, Site>) {
         for f in v {
             if let Kind::Group(h) = &mut f.kind {
                 continues(h, m);
@@ -254,8 +300,11 @@ fn resolve_links(shapes: &mut [Shape]) {
             let (a, b) = f.bbox.ends();
             let fix_end = |l: Option<(u32, u32)>, p: (f64, f64)| -> Option<(u32, u32)> {
                 let (id, idx) = l?;
-                let c = m.get(&id)?;
-                if idx != NO_POINT {
+                let (c, glue) = m.get(&id)?;
+                if let Some(k) = (idx & OWN_POINT != 0 && idx != NO_POINT).then(|| super::glue::by_id(glue, idx - OWN_POINT)).flatten() {
+                    return Some((id, k));
+                }
+                if idx < OWN_POINT {
                     return Some((id, idx));
                 }
                 let d = |k: u32| c.connection(k).map_or(f64::MAX, |q| (q.0 - p.0).powi(2) + (q.1 - p.1).powi(2));
@@ -364,7 +413,35 @@ fn id_odf(e: &El) -> Option<&str> {
     e.attr("draw:id").or(e.attr("xml:id")).filter(|i| !i.is_empty())
 }
 
+/// Paragraphs of a shape's text in order, with their `xml:id` or `text:id` (nested shapes and
+/// tables are not its text).
+fn text_paragraphs<'e>(e: &'e El, o: &mut Vec<Option<&'e str>>, depth: usize) {
+    if depth > 12 || o.len() > 10_000 {
+        return;
+    }
+    for c in e.elems() {
+        match c.n.as_str() {
+            "text:p" | "text:h" => o.push(c.attr("xml:id").or(c.attr("text:id")).filter(|i| !i.is_empty())),
+            "draw:text-box" | "text:list" | "text:list-item" | "text:list-header" => text_paragraphs(c, o, depth + 1),
+            _ => {}
+        }
+    }
+}
+
 impl<'a, 'b> Odp<'a, 'b> {
+    /// Remembers the named paragraphs of a shape; such a shape gets a number if it had none.
+    fn paragraph_ids(&self, e: &El, f: &mut Shape) {
+        let mut v = vec![];
+        text_paragraphs(e, &mut v, 0);
+        let Some(first) = v.iter().flatten().next() else { return };
+        let id = *f.id.get_or_insert_with(|| self.id(&format!("\u{1}{first}")));
+        let mut m = self.paras.borrow_mut();
+        for (k, p) in v.iter().enumerate() {
+            if let Some(p) = p {
+                m.insert(p.to_string(), (id, k as u32));
+            }
+        }
+    }
     /// Number of an ODF id (the same for whoever defines it and whoever names it).
     fn id(&self, s: &str) -> u32 {
         let mut m = self.ids.borrow_mut();
@@ -400,6 +477,22 @@ impl<'a, 'b> Odp<'a, 'b> {
 
     fn fill(&self, c: &[&El], kind: &str, p: &mut Pres) -> Option<Fill> {
         let alpha = prop(c, kind, "draw:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
+        let veil = prop(c, kind, "draw:opacity-name").and_then(|n| self.objects.get(&("draw:opacity", n)));
+        let fill = self.opaque_fill(c, kind, p, alpha)?;
+        Some(match (fill, veil) {
+            (Fill::Solid(q), Some(v)) => Fill::Gradient(see_through(v, q.rgb)),
+            (Fill::Gradient(mut g), Some(v)) => {
+                // Two gradients at once are not possible: the middle of the transparency.
+                let v = see_through(v, 0).stops;
+                let mean = v.iter().map(|s| s.1.alpha).sum::<f32>() / v.len() as f32;
+                g.stops.iter_mut().for_each(|s| s.1.alpha = mean);
+                Fill::Gradient(g)
+            }
+            (f, _) => f,
+        })
+    }
+
+    fn opaque_fill(&self, c: &[&El], kind: &str, p: &mut Pres, alpha: f32) -> Option<Fill> {
         Some(match prop(c, kind, "draw:fill")? {
             "none" => Fill::Nothing,
             "solid" => Fill::Solid(Color { rgb: prop(c, kind, "draw:fill-color").and_then(color).unwrap_or(0x729FCF), alpha }),
@@ -514,6 +607,10 @@ impl<'a, 'b> Odp<'a, 'b> {
         master_def.other = para_props(&c);
         master_def.other.end = self.letter(&c);
         self.shapes(m, Scope::Styles, p, &mut master_def.shapes, 0);
+        if let Some(c) = m.path(&["loext:theme", "loext:theme-colors"]) {
+            let one = |n: &str| c.all_items("loext:color").find(|x| x.attr("loext:name") == Some(n)).and_then(|x| x.attr("loext:color")).and_then(color);
+            master_def.colors = Some(THEME.map(|(_, n, usual)| one(n).unwrap_or(usual)));
+        }
         master_def
     }
 
@@ -522,17 +619,40 @@ impl<'a, 'b> Odp<'a, 'b> {
         let a = |k: &str| prop(c, t, k);
         let font = a("fo:font-family").map(unquote).or_else(|| a("style:font-name").map(|n| self.fonts.get(n).cloned().unwrap_or_else(|| n.to_string()))).filter(|f| !f.is_empty());
         let alpha = a("loext:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
-        let col = match (a("style:use-window-font-color"), a("fo:color").and_then(color)) {
-            (Some("true"), _) => None,
-            (_, c) => c.map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha } }),
-        };
+        // The nearest style that says something: a colour or the automatic one.
+        let says = |e: &&&El| e.child(t).is_some_and(|p| p.attr("fo:color").is_some() || p.attr("style:use-window-font-color").is_some());
+        let col = c.iter().find(says).and_then(|e| e.child(t)).filter(|p| p.attr("style:use-window-font-color") != Some("true"));
+        let col = col.and_then(|p| color(p.attr("fo:color")?)).map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha } });
         Char {
             font,
             size: a("fo:font-size").and_then(|s| s.trim().strip_suffix("pt")?.trim().parse::<f32>().ok()).filter(|v| *v > 0. && *v < 4000.),
             bold: a("fo:font-weight").map(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)),
             italic: a("fo:font-style").map(|s| s != "normal"),
-            underline: a("style:text-underline-style").map(|s| s != "none"),
-            strike: a("style:text-line-through-style").map(|s| s != "none"),
+            underline: a("style:text-underline-style").map(|s| Under {
+                kind: match s {
+                    "none" => None,
+                    _ if a("style:text-underline-type") == Some("double") => Some("dbl"),
+                    "dotted" => Some("dotted"),
+                    "wave" => Some("wavy"),
+                    s if s.contains("dash") => Some("dash"),
+                    _ if matches!(a("style:text-underline-width"), Some("bold" | "thick")) => Some("heavy"),
+                    _ => Some("sng"),
+                },
+                color: a("style:text-underline-color").and_then(color),
+            }),
+            strike: a("style:text-line-through-style").map(|s| match s {
+                "none" => 0,
+                _ if a("style:text-line-through-type") == Some("double") => 2,
+                _ => 1,
+            }),
+            caps: match (a("fo:font-variant"), a("fo:text-transform")) {
+                (Some("small-caps"), _) => Some(2),
+                (_, Some("uppercase")) => Some(1),
+                (None, None) => None,
+                _ => Some(0),
+            },
+            spacing: a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s).map(|v| v as f32 / 12700.) }),
+            fill: a("fo:background-color").and_then(color),
             color: col,
             base: a("style:text-position").map(|s| {
                 let p = s.split_whitespace().next().unwrap_or("0");
@@ -565,11 +685,17 @@ impl<'a, 'b> Odp<'a, 'b> {
                     let mut f = Shape::fresh(Kind::Group(vec![]));
                     f.name = e.attr("draw:name").unwrap_or("").into();
                     f.id = id_odf(e).map(|i| self.id(i));
+                    f.click = super::links::from_listeners(e, &self.pages);
                     f.bbox = box_of(&children);
                     f.kind = Kind::Group(children);
                     o.push(f);
                 }
-                "draw:a" => self.shapes(e, style_scope, p, o, depth + 1),
+                "draw:a" => {
+                    let n = o.len();
+                    self.shapes(e, style_scope, p, o, depth + 1);
+                    let link = e.attr("xlink:href").and_then(|h| super::links::from_href(h, &self.pages));
+                    o[n..].iter_mut().filter(|f| f.click.is_none()).for_each(|f| f.click = link.clone());
+                }
                 "dr3d:scene" => {
                     p.warnings.insert("los objetos 3D no se convierten".into());
                 }
@@ -608,6 +734,8 @@ impl<'a, 'b> Odp<'a, 'b> {
             f.extras.push(("layer".into(), l.chars().take(200).collect()));
         }
         f.id = id_odf(e).map(|i| self.id(i));
+        f.glue = super::glue::read(e);
+        self.paragraph_ids(e, &mut f);
         f.placeholder = placeholder;
         f.description = e.child("svg:desc").or(e.child("svg:title")).map(|d| d.text()).filter(|d| !d.is_empty());
         f.fill = self.fill(&custom, "style:graphic-properties", p);
@@ -616,6 +744,8 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         f.line = self.line(&custom);
         f.bbox = odf_box(e);
+        f.look = super::look::from_odf(e, |k| prop(&custom, "style:graphic-properties", k));
+        f.click = super::links::from_listeners(e, &self.pages);
         let shape_list = e
             .attr("draw:style-name")
             .and_then(|n| self.style("graphic", n, style_scope))
@@ -631,21 +761,31 @@ impl<'a, 'b> Odp<'a, 'b> {
         };
         match e.n.as_str() {
             "draw:frame" => {
+                let chart = super::charts::from_frame(e, &mut self.zip.borrow_mut(), &mut self.charts.borrow_mut());
                 if let Some(tb) = e.child("draw:text-box") {
                     with_text(&mut f, tb);
+                    // `fo:wrap-option` is for shapes: a box wraps unless it grows sideways.
+                    if let Some(t) = &mut f.text {
+                        t.wrap = Some(prop(&custom, "style:graphic-properties", "draw:auto-grow-width") != Some("true"));
+                    }
                     f.empty = e.attr("presentation:placeholder") == Some("true") && f.text.as_ref().is_none_or(|t| t.paragraphs.iter().all(|p| p.text().is_empty()));
                     if placeholder.is_none() && f.fill.is_none() {
                         f.fill = Some(Fill::Nothing);
                     }
                 } else if let Some(t) = e.child("table:table") {
                     f.kind = Kind::Table(self.table(t, style_scope, p));
-                } else if let Some(img) = image_of(e) {
+                } else if let Some(c) = chart {
+                    f.kind = Kind::Chart(p.charts.len());
+                    p.charts.push(c);
+                    f.fill = None;
+                    f.line = None;
+                } else if let Some(img) = image_of(e, &mut |h| self.zip.borrow_mut().read(h).is_some_and(|b| render::svg::readable(&b))) {
                     let Some(h) = img.attr("xlink:href").and_then(|h| internal_part(h, &self.zip.borrow().names)) else {
                         p.warnings.insert("las imágenes enlazadas fuera del archivo no se convierten".into());
                         return None;
                     };
                     if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() {
-                        p.warnings.insert("los gráficos y objetos incrustados se convierten en imágenes".into());
+                        p.warnings.insert("los objetos incrustados se convierten en imágenes".into());
                     }
                     let m = p.middle(&h);
                     // A video or sound: LibreOffice's plugin next to its poster frame.
@@ -660,7 +800,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                         f.line = f.line.filter(|l| l.color.is_some());
                     }
                 } else if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() || e.child("draw:plugin").is_some() {
-                    p.warnings.insert("los gráficos, objetos y vídeos sin imagen de muestra no se convierten".into());
+                    p.warnings.insert("los objetos y vídeos sin imagen de muestra no se convierten".into());
                     return None;
                 } else if placeholder.is_some() {
                     f.empty = true;
@@ -722,6 +862,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                         let id = self.id(e.attr(shape)?);
                         let idx = match e.attr(point).and_then(|v| v.trim().parse::<u32>().ok()) {
                             Some(k @ 0..=3) => [0, 3, 2, 1][k as usize],
+                            // One of its own: which one, once the shape is known.
+                            Some(k) if k < NO_POINT - OWN_POINT => OWN_POINT + k,
                             _ => NO_POINT,
                         };
                         Some((id, idx))
@@ -749,7 +891,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     Path { w: vw, h: vh, cmds, fill: true, line: true }
                 };
-                if e.is("draw:polyline") {
+                // As in LibreOffice, only what is closed has an inside.
+                if e.is("draw:polyline") || !closed(&c.cmds) {
                     c.fill = false;
                 }
                 move_to(&mut c, -vx, -vy);
@@ -797,49 +940,10 @@ impl<'a, 'b> Odp<'a, 'b> {
     }
 
     fn geometry(&self, g: &El, bbox: &Rect, p: &mut Pres) -> Kind {
-        let kind = g.attr("draw:type").unwrap_or("non-primitive");
-        let mods: Vec<f64> = g.attr("draw:modifiers").unwrap_or("").split_whitespace().filter_map(|x| x.parse().ok()).collect();
-        if let Some(prst) = kind.strip_prefix("ooxml-").filter(|t| *t != "non-primitive") {
-            let names = geometry::adjust_names(prst, mods.len());
-            return Kind::Geom { prst: prst.into(), aj: names.into_iter().zip(mods.iter().map(|m| *m as i64)).collect() };
-        }
-        if let Some((_, prst)) = geometry::NATIVE.iter().find(|n| n.0 == kind) {
-            return Kind::Geom { prst: prst.to_string(), aj: vec![] };
-        }
-        if kind == "round-rectangle" || kind == "round-quadrat" {
-            let m = mods.first().copied().unwrap_or(3600.);
-            return Kind::Geom { prst: "roundRect".into(), aj: vec![("adj".into(), (m / 21600. * 100_000.).clamp(0., 50_000.) as i64)] };
-        }
-        if (kind == "isosceles-triangle" || kind == "triangle") && mods.first().is_none_or(|m| (*m - 10800.).abs() < 1.) {
-            return Kind::Geom { prst: "triangle".into(), aj: vec![] };
-        }
-        let path = g.attr("drawooo:enhanced-path").or(g.attr("draw:enhanced-path")).unwrap_or("");
-        if path.trim().is_empty() || path.trim() == "M" {
-            if kind != "non-primitive" && kind != "ooxml-non-primitive" && !kind.is_empty() {
-                p.warnings.insert(format!("la forma «{kind}» se ve como un rectángulo"));
-            }
-            return Kind::Geom { prst: "rect".into(), aj: vec![] };
-        }
-        let vb: Vec<f64> = g.attr("svg:viewBox").unwrap_or("").split_whitespace().filter_map(|x| x.parse().ok()).collect();
-        // Without its own box, the path is in hundredths of a millimetre of the shape (or in `sub-view-size`).
-        let logical = ((bbox.w as f64 / 360.).max(1.), (bbox.h as f64 / 360.).max(1.));
-        let view = match vb[..] {
-            [x, y, w, h] if w > 0. && h > 0. => [x, y, w, h],
-            _ => match g.attr("drawooo:sub-view-size").map(|s| s.split_whitespace().filter_map(|x| x.parse::<f64>().ok()).collect::<Vec<_>>()).as_deref() {
-                Some([w, h, ..]) if *w > 0. && *h > 0. => [0., 0., *w, *h],
-                _ => [0., 0., logical.0, logical.1],
-            },
-        };
-        let equations_map: HashMap<&str, &str> = g.all_items("draw:equation").filter_map(|e| Some((e.attr("draw:name")?, e.attr("draw:formula")?))).take(2000).collect();
-        let mut c = Calc::new(view, logical, equations_map, mods);
-        let mut v = geometry::odf_path(path, &mut c, view[2], view[3]);
-        for x in &mut v {
-            move_to(x, -view[0], -view[1]);
-        }
-        if v.is_empty() {
-            return Kind::Geom { prst: "rect".into(), aj: vec![] };
-        }
-        Kind::Custom(v)
+        let equations = g.all_items("draw:equation").filter_map(|e| Some((e.attr("draw:name")?, e.attr("draw:formula")?))).take(2000).collect();
+        outline(&|k| g.attr(k), equations, bbox, &mut |w| {
+            p.warnings.insert(w);
+        })
     }
 
     fn table(&self, t: &El, style_scope: Scope, p: &mut Pres) -> Table {
@@ -851,8 +955,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                 tb.cols.push(width(c));
             }
         }
-        tb.first_row = t.attr("table:use-first-row-styles") == Some("true");
-        tb.bands = t.attr("table:use-banding-rows-styles") == Some("true");
+        tb.parts = super::table_style::FLAGS.map(|(_, k)| t.attr(&format!("table:{k}")) == Some("true"));
+        tb.style = t.attr("table:template-name").filter(|n| ooxml::table_styles::known(n).is_some()).map(String::from);
         let rows = t.all_items("table:table-row").chain(t.all_items("table:table-rows").flat_map(|x| x.all_items("table:table-row"))).chain(t.all_items("table:table-header-rows").flat_map(|x| x.all_items("table:table-row")));
         for (i, r) in rows.enumerate() {
             if i >= 1000 {
@@ -1008,8 +1112,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                         self.runs(x, &l, link, o, space, depth + 1, style_scope);
                     }
                     "text:a" => {
-                        let h = x.attr("xlink:href").filter(|h| ooxml::is_safe_link(h));
-                        self.runs(x, letter, h.or(link), o, space, depth + 1, style_scope);
+                        let h = x.attr("xlink:href").and_then(|h| super::links::from_href(h, &self.pages));
+                        self.runs(x, letter, h.as_deref().or(link), o, space, depth + 1, style_scope);
                     }
                     "text:s" => {
                         let n = x.attr("text:c").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).clamp(1, 1000);
@@ -1098,17 +1202,20 @@ fn class_of(c: &str) -> Option<Class> {
     })
 }
 
-/// First viewable image of a frame (skips SVG and metafiles if there is another one).
-fn image_of(e: &El) -> Option<&El> {
+/// The image of a frame: its SVG if all of it is understood; if not, the first one that is not an
+/// SVG or a metafile of LibreOffice.
+fn image_of<'a>(e: &'a El, readable: &mut dyn FnMut(&str) -> bool) -> Option<&'a El> {
     let mut imgs: Vec<&El> = e.all_items("draw:image").collect();
     for o in e.all_items("draw:object").chain(e.all_items("draw:object-ole")) {
         imgs.extend(o.all_items("draw:image"));
     }
     let bad = |i: &&El| i.attr("xlink:href").is_none_or(|h| {
         let h = h.to_ascii_lowercase();
-        h.ends_with(".svg") || h.ends_with(".svm") || h.ends_with(".wmf") || h.ends_with(".emf")
+        h.ends_with(".svg") || h.ends_with(".svm")
     });
-    imgs.iter().find(|i| !bad(i)).or(imgs.first()).copied()
+    let svg = |i: &&&El| i.attr("xlink:href").is_some_and(|h| h.to_ascii_lowercase().ends_with(".svg"));
+    let svg = imgs.iter().find(svg).filter(|i| imgs.len() == 1 || i.attr("xlink:href").is_some_and(|h| readable(h.trim_start_matches("./"))));
+    svg.or(imgs.iter().find(|i| !bad(i))).or(imgs.first()).copied()
 }
 
 /// Path inside the package, only if it exists there.
@@ -1152,13 +1259,92 @@ pub fn box_of(v: &[Shape]) -> Rect {
     for f in v {
         x0 = x0.min(f.bbox.x);
         y0 = y0.min(f.bbox.y);
-        x1 = x1.max(f.bbox.x + f.bbox.w);
-        y1 = y1.max(f.bbox.y + f.bbox.h);
+        x1 = x1.max(f.bbox.x.saturating_add(f.bbox.w));
+        y1 = y1.max(f.bbox.y.saturating_add(f.bbox.h));
     }
     if x0 > x1 {
         return Rect::default();
     }
-    Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0, ..Default::default() }
+    Rect { x: x0, y: y0, w: x1.saturating_sub(x0), h: y1.saturating_sub(y0), ..Default::default() }
+}
+
+/// A coordinate computed in floating point, within the range `length` gives (NaN is 0).
+pub(super) fn emu(v: f64) -> Emu {
+    v.clamp(-1e12, 1e12) as Emu
+}
+
+/// In ODF the text is made to fit as the master says; in PPTX only if the shape says so itself.
+fn inherit_fit(f: &mut Shape, m: &Master) {
+    let (Some(b), Some(t)) = (f.placeholder, &mut f.text) else { return };
+    let kind = |c: Class| if c == Class::Object { Class::Body } else { c };
+    if matches!(t.fitting, None | Some(Wrap::Nothing)) && !t.never_shrinks {
+        let same = m.shapes.iter().find(|s| s.placeholder.is_some_and(|p| kind(p.class) == kind(b.class)));
+        if let Some(w @ Wrap::Shrink(_)) = same.and_then(|s| s.text.as_ref()?.fitting) {
+            t.fitting = Some(w);
+        }
+    }
+}
+
+/// The text of a master's footer or date with another run, keeping its alignment and its font.
+fn with_run(body: Option<Body>, run: impl FnOnce(Char) -> Run) -> Body {
+    let mut b = body.unwrap_or_default();
+    b.paragraphs.truncate(1);
+    if b.paragraphs.is_empty() {
+        b.paragraphs.push(Paragraph::default());
+    }
+    let p = &mut b.paragraphs[0];
+    let letter = match p.runs.first() {
+        Some(Run::Text(_, c) | Run::Break(c) | Run::Field(_, _, c)) => c.clone(),
+        None => p.end.clone(),
+    };
+    p.runs = vec![run(letter)];
+    b
+}
+
+/// The outline of a `draw:enhanced-geometry`, from its attributes and its equations.
+pub(super) fn outline<'a>(attr: &dyn Fn(&str) -> Option<&'a str>, equations: HashMap<&'a str, &'a str>, bbox: &Rect, warn: &mut dyn FnMut(String)) -> Kind {
+    let kind = attr("draw:type").unwrap_or("non-primitive");
+    let mods: Vec<f64> = attr("draw:modifiers").unwrap_or("").split_whitespace().filter_map(|x| x.parse().ok()).collect();
+    if let Some(prst) = kind.strip_prefix("ooxml-").or_else(|| kind.strip_prefix(in_text::PRESET)).filter(|t| *t != "non-primitive") {
+        let names = geometry::adjust_names(prst, mods.len());
+        return Kind::Geom { prst: prst.into(), aj: names.into_iter().zip(mods.iter().map(|m| *m as i64)).collect() };
+    }
+    if let Some((_, prst)) = geometry::NATIVE.iter().find(|n| n.0 == kind) {
+        return Kind::Geom { prst: prst.to_string(), aj: vec![] };
+    }
+    if kind == "round-rectangle" || kind == "round-quadrat" {
+        let m = mods.first().copied().unwrap_or(3600.);
+        return Kind::Geom { prst: "roundRect".into(), aj: vec![("adj".into(), (m / 21600. * 100_000.).clamp(0., 50_000.) as i64)] };
+    }
+    if (kind == "isosceles-triangle" || kind == "triangle") && mods.first().is_none_or(|m| (*m - 10800.).abs() < 1.) {
+        return Kind::Geom { prst: "triangle".into(), aj: vec![] };
+    }
+    let path = attr("drawooo:enhanced-path").or(attr("draw:enhanced-path")).unwrap_or("");
+    if path.trim().is_empty() || path.trim() == "M" {
+        if kind != "non-primitive" && kind != "ooxml-non-primitive" && !kind.is_empty() {
+            warn(format!("la forma «{kind}» se ve como un rectángulo"));
+        }
+        return Kind::Geom { prst: "rect".into(), aj: vec![] };
+    }
+    let vb: Vec<f64> = attr("svg:viewBox").unwrap_or("").split_whitespace().filter_map(|x| x.parse().ok()).collect();
+    // Without its own box, the path is in hundredths of a millimetre of the shape (or in `sub-view-size`).
+    let logical = ((bbox.w as f64 / 360.).max(1.), (bbox.h as f64 / 360.).max(1.));
+    let view = match vb[..] {
+        [x, y, w, h] if w > 0. && h > 0. => [x, y, w, h],
+        _ => match attr("drawooo:sub-view-size").map(|s| s.split_whitespace().filter_map(|x| x.parse::<f64>().ok()).collect::<Vec<_>>()).as_deref() {
+            Some([w, h, ..]) if *w > 0. && *h > 0. => [0., 0., *w, *h],
+            _ => [0., 0., logical.0, logical.1],
+        },
+    };
+    let mut c = Calc::new(view, logical, equations, mods);
+    let mut v = geometry::odf_path(path, &mut c, view[2], view[3]);
+    for x in &mut v {
+        move_to(x, -view[0], -view[1]);
+    }
+    if v.is_empty() {
+        return Kind::Geom { prst: "rect".into(), aj: vec![] };
+    }
+    Kind::Custom(v)
 }
 
 /// Position of a shape, with its rotation (`draw:transform`).
@@ -1210,10 +1396,11 @@ fn odf_box(e: &El) -> Rect {
     let (cx, cy) = (a * w as f64 / 2. + b * h as f64 / 2. + tx, d * w as f64 / 2. + ee * h as f64 / 2. + ty);
     let al = (b / sy.max(1e-9)).atan2(a / sx.max(1e-9));
     let rot = ((-al.to_degrees()) % 360. + 360.) % 360.;
-    c.w = w2 as Emu;
-    c.h = h2 as Emu;
-    c.x = (cx - w2 / 2.).round() as Emu;
-    c.y = (cy - h2 / 2.).round() as Emu;
+    // A huge scale must not turn into coordinates that overflow when added.
+    c.w = emu(w2);
+    c.h = emu(h2);
+    c.x = emu((cx - w2 / 2.).round());
+    c.y = emu((cy - h2 / 2.).round());
     c.rot = if rot.abs() < 0.01 || (360. - rot).abs() < 0.01 { 0. } else { rot };
     c
 }
@@ -1242,8 +1429,12 @@ fn body_props(c: &[&El]) -> Body {
     } else if a("draw:auto-grow-height") == Some("false") {
         cu.fitting = Some(Wrap::Nothing);
     }
+    cu.never_shrinks = a("draw:fit-to-size") == Some("false");
     cu.wrap = a("fo:wrap-option").map(|w| w != "no-wrap");
-    cu.vertical = matches!(prop(c, "style:paragraph-properties", "style:writing-mode"), Some("tb-rl" | "tb"));
+    cu.columns = super::look::columns_from_odf(c);
+    let loext = prop(c, "style:paragraph-properties", "loext:writing-mode").or_else(|| a("loext:writing-mode"));
+    cu.upwards = loext == Some("bt-lr");
+    cu.vertical = cu.upwards || loext == Some("tb-rl90") || matches!(prop(c, "style:paragraph-properties", "style:writing-mode"), Some("tb-rl" | "tb"));
     cu
 }
 
@@ -1329,10 +1520,8 @@ fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>
 }
 
 fn gradient(g: &El, alpha: f32) -> Gradient {
-    let style = g.attr("draw:style").unwrap_or("linear");
     let begin = g.attr("draw:start-color").and_then(color).unwrap_or(0);
     let end = g.attr("draw:end-color").and_then(color).unwrap_or(0xFFFFFF);
-    let border = g.attr("draw:border").and_then(pct).unwrap_or(0.).clamp(0., 100.) / 100.;
     let c = |rgb| Color { rgb, alpha };
     let mut stops: Vec<(f32, Color)> = g
         .all_items("loext:gradient-stop")
@@ -1342,6 +1531,47 @@ fn gradient(g: &El, alpha: f32) -> Gradient {
     if stops.len() < 2 {
         stops = vec![(0., c(begin)), (1., c(end))];
     }
+    blend(g, stops)
+}
+
+/// A colour with the transparency of a `draw:opacity`, which runs like a gradient.
+fn see_through(g: &El, rgb: u32) -> Gradient {
+    let c = |v: f32| Color { rgb, alpha: v.clamp(0., 1.) };
+    let mut stops: Vec<(f32, Color)> = g
+        .all_items("loext:opacity-stop")
+        .filter_map(|s| Some((s.attr("svg:offset")?.parse::<f32>().ok()?.clamp(0., 1.), c(s.attr("svg:stop-opacity")?.parse().ok()?))))
+        .take(50)
+        .collect();
+    if stops.len() < 2 {
+        let v = |k: &str, d: f32| c(g.attr(k).and_then(pct).map_or(d, |p| p / 100.));
+        stops = vec![(0., v("draw:start", 1.)), (1., v("draw:end", 0.))];
+    }
+    blend(g, stops)
+}
+
+/// Whether every part of a path ends where it began.
+fn closed(cmds: &[Cmd]) -> bool {
+    let (mut begin, mut at) = ((0., 0.), (0., 0.));
+    let mut open = false;
+    for c in cmds {
+        match *c {
+            Cmd::M(x, y) => {
+                if open && at != begin {
+                    return false;
+                }
+                (begin, at, open) = ((x, y), (x, y), false);
+            }
+            Cmd::L(x, y) | Cmd::C([.., x, y]) | Cmd::Q([.., x, y]) => (at, open) = ((x, y), true),
+            Cmd::Z => (at, open) = (begin, false),
+        }
+    }
+    !open || at == begin
+}
+
+/// How a gradient runs: its border, its direction and whether it starts at the centre.
+fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
+    let style = g.attr("draw:style").unwrap_or("linear");
+    let border = g.attr("draw:border").and_then(pct).unwrap_or(0.).clamp(0., 100.) / 100.;
     // The border is the unblended part at the start.
     if border > 0. {
         for p in &mut stops {

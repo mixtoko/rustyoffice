@@ -13,7 +13,7 @@ fn c(o: Oc) -> Action {
     Action::MailMerge(o)
 }
 fn temporal(n: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("oficina-comb-{}-{n}", std::process::id()));
+    let d = testdir::shared_file(&format!("mail-merge-{n}"));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d

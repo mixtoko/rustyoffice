@@ -15,8 +15,6 @@ pub(super) struct Choice {
 #[derive(Clone, Debug)]
 pub(super) enum List {
     Options(Vec<Choice>),
-    /// Font or fill colours.
-    Palette(bool),
     /// Size of a new table.
     Grid,
     /// RustyDraw's shape gallery, on a group.
@@ -40,20 +38,12 @@ pub(super) fn rule() -> Choice {
 pub(super) fn is_document_cmd(a: Option<Action>) -> bool {
     matches!(a, Some(Action::Style(_) | Action::Font(_) | Action::StylesMenu | Action::FontsMenu))
 }
-/// N, K, S on the bold, italic and underline buttons are B, I, U in English.
+/// N, K, S on the bold, italic and underline buttons: their initials in each language.
 pub(super) fn format_letter(s: &'static str, a: Action) -> &'static str {
-    if !crate::lang::english() {
-        return s;
-    }
-    match a {
-        Action::Bold => "B",
-        Action::Italic => "I",
-        Action::Underline => "U",
-        _ => s,
-    }
+    crate::ui::locale_ui::format_letter(s, a)
 }
 
-const COLORS: [u32; 40] = [
+pub(super) const COLORS: [u32; 40] = [
     0x000000, 0x404040, 0x7F7F7F, 0xA6A6A6, 0xD9D9D9, 0xF2F2F2, 0xFFFFFF, 0x1F3864, 0x833C0B, 0x385623, //
     0xC00000, 0xFF0000, 0xFFC000, 0xFFFF00, 0x92D050, 0x00B050, 0x00B0F0, 0x0070C0, 0x002060, 0x7030A0, //
     0xF4B6B6, 0xFAD7AC, 0xFFF2CC, 0xFFFFCC, 0xE2EFDA, 0xC6E0B4, 0xDDEBF7, 0xBDD7EE, 0xD9E1F2, 0xE4DFEC, //
@@ -78,6 +68,7 @@ pub(super) enum Icon {
     Indent(bool),
     LineRule,
     Chart,
+    Brush,
 }
 fn line(o: &mut Vec<Command>, a: (f32, f32), b: (f32, f32), g: f32, color: u32) {
     o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: g, color, dash: Dash::Solid });
@@ -128,6 +119,11 @@ impl App {
                 for s in [-1., 1.] {
                     o.push(Command::Polygon { points: vec![(x - 7.5, y + s * 3.), (x - 2.5, y + s * 3.), (x - 5., y + s * 7.)], color });
                 }
+            }
+            Icon::Brush => {
+                line(o, (x + 6., y - 7.), (x + 1.5, y - 1.5), 2.6, color);
+                line(o, (x - 2.5, y - 3.), (x + 3.5, y + 2.), 1.8, color);
+                o.push(Command::Polygon { points: vec![(x - 3.5, y - 1.8), (x + 2.2, y + 3.), (x - 3., y + 7.5), (x - 8., y + 4.)], color: t.accent });
             }
             Icon::Undo | Icon::Redo => {
                 let s = if i == Icon::Undo { 1. } else { -1. };
@@ -182,7 +178,9 @@ impl App {
         }
         if over {
             self.help = Some((help(a), x, c[1] + c[3]));
+            self.help_keys = self.keys_of(a);
         }
+        super::access::pressed(c, active);
         self.areas.push((c, a));
         c
     }
@@ -198,10 +196,16 @@ impl App {
             T(&'static str, bool, Action),
             /// Text with its fixed width and an arrow.
             L(String, f32, Action),
+            /// Arrow of the button before it.
+            More(Action),
             Separator,
         }
         use B::*;
-        let mut v = vec![I(Icon::Undo, false, Action::Undo), I(Icon::Redo, false, Action::Redo), Separator];
+        let mut v = vec![I(Icon::Undo, false, Action::Undo), I(Icon::Redo, false, Action::Redo)];
+        if self.can_copy_format() {
+            v.push(I(Icon::Brush, self.brush.is_some(), Action::Letters(letters::Op::Brush)));
+        }
+        v.push(Separator);
         if let Some(n) = &e.paragraph {
             v.push(L(n.clone(), 120., Action::StylesMenu));
         } else if let Some(n) = self.cell_style_label().filter(|_| aw >= 1120.) {
@@ -219,12 +223,15 @@ impl App {
             I(Icon::Char(e.color), false, Action::MenuColor(false)),
             I(Icon::Fill(e.fill), false, Action::MenuColor(true)),
         ]);
+        if self.has_letters_menu() {
+            v.push(T("x²", e.position != 0, Action::Letters(letters::Op::Menu)));
+        }
         if e.paragraph.is_none() {
             v.push(I(Icon::Borders, false, Action::BordersMenu));
         }
         v.extend([Separator, I(Icon::Left, e.align == 0, Action::HAlign(0)), I(Icon::Center, e.align == 1, Action::HAlign(1)), I(Icon::Right, e.align == 2, Action::HAlign(2))]);
         if e.paragraph.is_some() {
-            v.extend([I(Icon::Justify, e.align == 3, Action::HAlign(3)), Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu), Separator, L("Insertar".into(), 78., Action::InsertMenu), L("Revisar".into(), 78., Action::Writer(super::writer::Extra::ReviewMenu))]);
+            v.extend([I(Icon::Justify, e.align == 3, Action::HAlign(3)), Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), More(Action::Lists(lists::Op::Menu)), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu), Separator, L("Insertar".into(), 78., Action::InsertMenu), L("Revisar".into(), 78., Action::Writer(super::writer::Extra::ReviewMenu))]);
         } else {
             v.extend([
                 I(Icon::Fit, e.wrap_text, Action::WrapText),
@@ -241,6 +248,14 @@ impl App {
                 T("Z↓A", false, Action::Sort(true)),
                 I(Icon::Chart, false, Action::ChartMenu),
             ]);
+        }
+        // In a narrow window the longest boxes shrink, so the menus at the end still fit.
+        if aw < 1120. {
+            for b in &mut v {
+                if let L(_, w, Action::StylesMenu | Action::FontsMenu) = b {
+                    *w = 90.;
+                }
+            }
         }
         for b in v {
             if x > aw - 30. {
@@ -276,6 +291,12 @@ impl App {
                     }
                     x += w + 1.;
                 }
+                More(a) => {
+                    self.checkbox(o, x - 1., 14., false, a, t);
+                    line(o, (x + 3., m - 1.5), (x + 6., m + 1.5), 1.3, t.muted);
+                    line(o, (x + 6., m + 1.5), (x + 9., m - 1.5), 1.3, t.muted);
+                    x += 14.;
+                }
                 L(s, w, a) => {
                     let c = self.checkbox(o, x, w, false, a, t);
                     o.extend(render::frame(c[0], c[1], c[2], c[3], 1. / self.e, t.line));
@@ -297,11 +318,16 @@ impl App {
     }
     /// What the button under the mouse does.
     pub(super) fn paint_help(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
+        let keys = std::mem::take(&mut self.help_keys);
         let Some((s, x, y)) = self.help.take().filter(|a| !a.0.is_empty() && self.menu.is_none()) else { return };
-        let w = self.width(s, 13., false) + 14.;
+        let mut s = std::borrow::Cow::Borrowed(crate::lang::tr(s));
+        if !keys.is_empty() {
+            s = format!("{s} ({})", crate::lang::shortcut(keys)).into();
+        }
+        let w = self.raw_width(&s, 13., false) + 14.;
         let x = x.min(aw - w - 4.).max(2.);
         o.push(Command::Rect { x, y: y + 8., w, h: 22., color: t.text });
-        self.label(o, s, x + 7., y + 19., 13., t.bar, false);
+        self.raw_label(o, &s, x + 7., y + 19., 13., t.bar, false);
     }
 
     // ---------- Menus ----------
@@ -323,6 +349,7 @@ impl App {
             Action::FileMenu => {
                 let mut v = self.new_options();
                 v.insert(1, op("Nuevo desde plantilla…", "", Action::Common(super::common::Op::Templates)));
+                v.splice(2..2, self.mailing_options());
                 if self.is_current_drawing() {
                     v.extend(super::impress::drawing_file_menu());
                 } else if self.is_presentation() {
@@ -330,6 +357,7 @@ impl App {
                 } else if any {
                     v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs)]);
                 }
+                self.file_options(&mut v);
                 if matches!(self.view(), Some(View::Sheet(_) | View::Word(_))) {
                     v.push(op("Guardar como plantilla…", "", Action::Common(super::common::Op::SaveTemplate)));
                 }
@@ -340,11 +368,11 @@ impl App {
                 v.extend(self.password_menu());
                 if !self.tabs.is_empty() {
                     v.extend([rule(), op("Ver con LibreOffice", "", Action::Libreoffice), op("Cerrar", "Ctrl+W", Action::CloseCurrent)]);
+                    v.extend(self.close_options());
                 }
                 v
             }
-            Action::FontsMenu => super::sheet::FONTS.iter().enumerate().map(|(i, f)| op(*f, "", Action::Font(i as u8))).collect(),
-            Action::MenuSize => super::sheet::SIZES.iter().enumerate().map(|(i, f)| op(f.to_string(), "", Action::SetSize(i as u8))).collect(),
+            Action::FontsMenu | Action::MenuSize | Action::MenuColor(_) => return self.pick_for_command(a),
             Action::FormatMenu => (0..super::sheet::FORMATS.len()).map(|i| op(super::sheet::format_label(i), "", Action::Format(i as u8))).collect(),
             Action::BordersMenu => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Action::Borders(i as u8))).collect(),
             Action::ChartMenu => ::spreadsheet::objects::CHARTS.iter().enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8))).collect(),
@@ -355,10 +383,12 @@ impl App {
             },
             Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(format!("{f}").replace('.', ","), "", Action::LineRule(i as u8))).collect(),
             Action::InsertMenu => {
-                let mut v = vec![op("Tabla…", "", Action::TableMenu), op("Imagen…", "", Action::Image), op("Ecuación…", "", Action::Equation), op("Salto de página", "Ctrl+Intro", Action::PageBreak)];
+                let mut v = vec![op("Tabla…", "", Action::TableMenu), op("Imagen…", "", Action::Image), op("Código QR…", "", Action::Shared(super::shared::Cmd::Qr)), op("Ecuación…", "", Action::Equation), op("Salto de página", "Ctrl+Intro", Action::PageBreak)];
                 v.extend(self.writer_insert_menu());
                 if matches!(self.view(), Some(View::Word(_))) {
+                    v.insert(2, super::dialog::new_chart());
                     v.extend(self.layout_insert_options());
+                    v.push(self.envelope_option());
                 }
                 if matches!(self.view(), Some(View::Word(v)) if v.in_table()) {
                     v.extend(super::word::table_options());
@@ -368,10 +398,6 @@ impl App {
             Action::PageMenu => self.page_options(),
             Action::TableMenu => {
                 self.menu = Some(Menu { x, y, what: List::Grid, which: None });
-                return;
-            }
-            Action::MenuColor(fill) => {
-                self.menu = Some(Menu { x, y, what: List::Palette(fill), which: None });
                 return;
             }
             _ => return,
@@ -423,10 +449,14 @@ impl App {
             o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
         };
         match m.what {
-            List::Options(v) => {
+            List::Options(mut v) => {
+                // The real shortcuts, in this language.
+                for x in &mut v {
+                    x.shortcut = self.shown_keys(x.order, x.shortcut);
+                }
                 let mut w = 120f32;
                 for x in &v {
-                    let a = if x.shortcut.is_empty() { 0. } else { self.width(x.shortcut, 13., false) + 24. };
+                    let a = if x.shortcut.is_empty() { 0. } else { self.width(&crate::lang::shortcut(x.shortcut), 13., false) + 24. };
                     let tw = if is_document_cmd(x.order) { self.raw_width(&x.text, SIZE, false) } else { self.width(&x.text, SIZE, false) };
                     w = w.max(tw + a + 32.);
                 }
@@ -460,8 +490,9 @@ impl App {
                             self.label(o, &q.text, x + 14., yy + ROW_H / 2., SIZE, t.text, false);
                         }
                         if !q.shortcut.is_empty() {
-                            let a = self.width(q.shortcut, 13., false);
-                            self.label(o, q.shortcut, x + w - a - 12., yy + ROW_H / 2., 13., t.muted, false);
+                            let k = crate::lang::shortcut(q.shortcut);
+                            let a = self.width(&k, 13., false);
+                            self.label(o, &k, x + w - a - 12., yy + ROW_H / 2., 13., t.muted, false);
                         }
                         self.areas.push((c, a));
                         yy += ROW_H;
@@ -493,19 +524,6 @@ impl App {
                 self.label(o, &s, c[0] + 10., c[1] + 16., SIZE, t.text, false);
             }
             List::Gallery(k) => self.paint_shape_gallery(o, m.x, m.y, k, aw, ah, t),
-            List::Palette(fill) => {
-                let c = [m.x.min(aw - 238.).max(2.), m.y, 234., 4. * 22. + ROW_H + 18.];
-                frame(o, c);
-                let s = if fill { "Sin relleno" } else { "Automático" };
-                self.button(o, s, c[0] + 5., c[1] + 5., ROW_H, Action::Color(fill, None), t);
-                for (i, k) in COLORS.iter().enumerate() {
-                    let q = [c[0] + 8. + (i % 10) as f32 * 22., c[1] + ROW_H + 10. + (i / 10) as f32 * 22., 19., 19.];
-                    o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: *k });
-                    let over = inside(q, self.mouse.0, self.mouse.1);
-                    o.extend(render::frame(q[0], q[1], q[2], q[3], if over { 2. } else { 1. }, if over { t.accent } else { t.line }));
-                    self.areas.push((q, Action::Color(fill, Some(*k))));
-                }
-            }
         }
     }
     /// Keys while a menu is open. Returns the chosen command.
@@ -599,10 +617,15 @@ impl App {
         }
         o.push(Command::Rect { x: x + xc - dx, y: y0 + lc as f32 * step, w: 1.3, h: step, color });
         o.push(Command::EndClip);
-        DrawnField { bbox, dx, y0, step, size, face: face.clone() }
+        self.compose.field = Some([(x + xc - dx).clamp(x, x + w), y0 + lc as f32 * step, 1.3, step]);
+        super::access::field(bbox, &c.text);
+        DrawnField { bbox, dx, y0, step, size, face: face.clone(), wrap: vec![] }
     }
     /// Position in the text under the mouse.
     pub(super) fn byte_at(&mut self, c: &TextField, e: &DrawnField, x: f32, y: f32) -> usize {
+        if !e.wrap.is_empty() {
+            return super::impress::wrap::byte_at(&mut self.fonts, &c.text, e, x, y);
+        }
         let l = ((y - e.y0) / e.step).floor().max(0.) as usize;
         let mut begin = 0;
         let n = c.text.matches('\n').count();
@@ -625,6 +648,8 @@ pub(super) struct DrawnField {
     pub step: f32,
     pub size: f32,
     pub face: Arc<Face>,
+    /// Where its rows start when wrapped; empty, one row per line.
+    pub wrap: Vec<usize>,
 }
 
 /// Format of the selection, for the bar.
@@ -636,6 +661,8 @@ pub(crate) struct Appearance {
     pub italic: bool,
     pub underline: bool,
     pub strike: bool,
+    /// Superscript (1) or subscript (-1).
+    pub position: i8,
     pub color: Option<u32>,
     pub fill: Option<u32>,
     /// 0 left, 1 centre, 2 right, 3 justified.
@@ -649,13 +676,14 @@ pub(crate) struct Appearance {
     pub can: (bool, bool),
 }
 
-fn help(a: Action) -> &'static str {
+pub(super) fn help(a: Action) -> &'static str {
     match a {
-        Action::Undo => "Deshacer (Ctrl+Z)",
-        Action::Redo => "Rehacer (Ctrl+Y)",
-        Action::Bold => "Negrita (Ctrl+N)",
-        Action::Italic => "Cursiva (Ctrl+K)",
-        Action::Underline => "Subrayado (Ctrl+U)",
+        Action::WriterLayout(super::writer_layout::Am::RulerTab) => "Tipo de tabulación que pone la regla",
+        Action::Undo => "Deshacer",
+        Action::Redo => "Rehacer",
+        Action::Bold => "Negrita",
+        Action::Italic => "Cursiva",
+        Action::Underline => "Subrayado",
         Action::MenuColor(false) => "Color de la letra",
         Action::MenuColor(true) => "Color de fondo",
         Action::BordersMenu => "Bordes",
@@ -681,10 +709,13 @@ fn help(a: Action) -> &'static str {
         Action::StylesMenu => "Estilo del párrafo",
         Action::ListText(false) => "Lista con viñetas",
         Action::ListText(true) => "Lista numerada",
+        Action::Lists(_) => "Elegir la lista",
         Action::Indent(-1) => "Menos sangría",
         Action::Indent(_) => "Más sangría",
         Action::LineSpacingMenu => "Espacio entre líneas",
         Action::InsertMenu => "Insertar tabla, imagen o salto",
+        Action::Letters(letters::Op::Menu) => "Más formato de las letras",
+        Action::Letters(letters::Op::Brush) => "Copiar formato (doble clic: varias veces)",
         _ => "",
     }
 }

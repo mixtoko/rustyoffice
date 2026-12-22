@@ -3,12 +3,12 @@
 use super::*;
 
 /// Order of the children of `w:sectPr`.
-const SECTPR_ORDER: &[&str] = &[
+pub(super) const SECTPR_ORDER: &[&str] = &[
     "headerReference", "footerReference", "footnotePr", "endnotePr", "type", "pgSz", "pgMar", "paperSrc", "pgBorders", "lnNumType", "pgNumType", "cols", "formProt", "vAlign", "noEndnote", "titlePg",
     "textDirection", "bidi", "rtlGutter", "docGrid", "printerSettings", "sectPrChange",
 ];
 /// What may come after `evenAndOddHeaders` in the settings.
-const AFTER_EVEN_AND_ODD: &[&str] = &[
+pub(super) const AFTER_EVEN_AND_ODD: &[&str] = &[
     "bookFoldRevPrinting", "bookFoldPrinting", "bookFoldPrintingSheets", "drawingGridHorizontalSpacing", "drawingGridVerticalSpacing", "displayHorizontalDrawingGridEvery", "displayVerticalDrawingGridEvery",
     "doNotUseMarginsForDrawingGridOrigin", "drawingGridHorizontalOrigin", "drawingGridVerticalOrigin", "doNotShadeFormData", "noPunctuationKerning", "characterSpacingControl", "printTwoOnOne",
     "strictFirstAndLastChars", "noLineBreaksAfter", "noLineBreaksBefore", "savePreviewPicture", "doNotValidateAgainstSchema", "saveInvalidXml", "ignoreMixedContent", "alwaysShowPlaceholderText",
@@ -204,56 +204,7 @@ impl Editor {
     /// The tab stops of the chosen paragraphs become exactly `tabs` (those of the style that
     /// are not wanted are cleared).
     pub fn tab_stops(&mut self, sel: Selection, tabs: &[TabStop]) -> R<Selection> {
-        let v = self.spans(self.normalized(sel));
-        if v.is_empty() {
-            return Err("pon el cursor en un párrafo".into());
-        }
-        let mut tabs: Vec<TabStop> = tabs.iter().copied().filter(|t| (0. ..=1500.).contains(&t.pos)).take(64).collect();
-        tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
-        tabs.dedup_by(|a, b| (a.pos - b.pos).abs() < 0.5);
-        self.step(sel, false, |e| {
-            for p in v {
-                let before = e.paragraph(p).map(|x| x.prop.tabs.clone()).unwrap_or_default();
-                let (pp, i, mut x) = e.place(p)?;
-                if x.child("pPr").is_none() {
-                    let q = e.e("pPr", &[]);
-                    x.children.insert(0, Child::E(q));
-                }
-                let mut t = e.e("tabs", &[]);
-                for a in before.iter().filter(|a| !tabs.iter().any(|b| (a.pos - b.pos).abs() < 0.5)) {
-                    let c = e.e("tab", &[("val", "clear"), ("pos", &tw(a.pos))]);
-                    t.children.push(Child::E(c));
-                }
-                for b in &tabs {
-                    let val = match (b.decimal, b.kind) {
-                        (true, _) => "decimal",
-                        (_, Align::Center) => "center",
-                        (_, Align::Right) => "right",
-                        _ => "left",
-                    };
-                    let leader = match b.leader {
-                        Some('.') => Some("dot"),
-                        Some('-') => Some("hyphen"),
-                        Some('_') => Some("underscore"),
-                        _ => None,
-                    };
-                    let pos = tw(b.pos);
-                    let mut c = e.e("tab", &[("val", val), ("pos", &pos)]);
-                    if let Some(l) = leader {
-                        let pre = e.pre.clone();
-                        c.set_attr(&format!("{pre}:leader"), l);
-                    }
-                    t.children.push(Child::E(c));
-                }
-                let Some(q) = x.child_mut("pPr") else { continue };
-                q.remove("tabs");
-                if !t.children.is_empty() {
-                    insert(q, t, PPR_ORDER);
-                }
-                e.set_paragraph(pp, i, x);
-            }
-            Ok(sel)
-        })
+        self.paragraphs_with(sel, &ParaFormat::Change(Box::new(ParaChange { tabs: Some(tabs.to_vec()), ..Default::default() })))
     }
 
     /// Restarts the list of the paragraph at the cursor at `start`, or with `None` makes it
@@ -451,7 +402,7 @@ impl Editor {
         Ok(rel)
     }
 
-    fn setup_settings_part(&mut self) -> R<usize> {
+    pub(super) fn setup_settings_part(&mut self) -> R<usize> {
         let is_blank = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:settings xmlns:w=\"{W}\"/>");
         let p = match self.part_of("settings") {
             Some(p) => p,

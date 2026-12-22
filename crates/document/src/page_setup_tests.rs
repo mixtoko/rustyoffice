@@ -175,16 +175,16 @@ fn tabs_with_leader() {
 fn paragraph_with_exact_spacing_and_breaks() {
     let mut e = editor_with(&p("uno"));
     let s = (e.start(), e.start());
-    let mut d = ParaProps::from_props(&e.paragraph(e.start().p).unwrap().prop);
+    let mut d = e.paragraph(e.start().p).unwrap().prop.clone();
     d.line_spacing = LineRule::Exact(14.);
     d.keep_lines = true;
     d.page_break_before = true;
-    e.paragraphs_with(s, &ParaFormat::Data(d.clone())).unwrap();
+    e.paragraphs_with(s, &ParaFormat::Change(Box::new(ParaChange::between(&PropP::default(), &d)))).unwrap();
     let pr = &e.paragraph(e.start().p).unwrap().prop;
-    assert_eq!(ParaProps::from_props(pr), d);
+    assert_eq!(*pr, d);
     assert!(pr.keep_lines && pr.page_break_before && pr.line_spacing == LineRule::Exact(14.));
     d.line_spacing = LineRule::AtLeast(20.);
-    e.paragraphs_with(s, &ParaFormat::Data(d.clone())).unwrap();
+    e.paragraphs_with(s, &ParaFormat::Change(Box::new(ParaChange::between(&PropP::default(), &d)))).unwrap();
     assert_eq!(e.paragraph(e.start().p).unwrap().prop.line_spacing, LineRule::AtLeast(20.));
 }
 

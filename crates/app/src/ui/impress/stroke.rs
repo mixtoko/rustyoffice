@@ -89,8 +89,6 @@ pub(super) fn help(d: OpD) -> &'static str {
 #[derive(Default, Debug)]
 pub(in crate::ui) struct Drawing {
     pub herr: Herr,
-    /// Snap to the grid, and show it.
-    pub grid: bool,
     /// Kind of the new connectors.
     pub connector: presentation::edit::ConnectorKind,
     /// Shape of the library (`draw_shapes`) for the shapes tool, instead of `shape`.
@@ -101,11 +99,6 @@ pub(in crate::ui) struct Drawing {
     pub measure: bool,
     /// Shapes waiting for the save dialog to be exported as an image.
     pub export_sel: Vec<u32>,
-    /// Moving shapes snaps to the others and to the page (`draw_snap`); off by default, as in
-    /// LibreOffice.
-    pub snap: bool,
-    /// Guide lines of the snap under way, in page points: vertical or not, and where.
-    pub guides: Vec<(bool, f32)>,
     pub hide_rulers: bool,
 }
 
@@ -135,7 +128,11 @@ pub(super) fn is_drawing(path: &Path) -> bool {
 pub(in crate::ui) fn shape_pos(f: &ShapeView, k: u8) -> (f32, f32) {
     let [x, y, w, h] = f.bbox;
     let (cx, cy) = (x + w / 2., y + h / 2.);
+    // From 4 on, its own glue points.
+    let own = (k / 4).checked_sub(1).and_then(|k| f.glue.get(k as usize));
+    let q = |b: bool, v: f32| if b { 1. - v } else { v };
     let p = match k % 4 {
+        _ if own.is_some() => own.map_or((cx, cy), |p| (x + w * q(f.flip.0, p.0), y + h * q(f.flip.1, p.1))),
         0 => (cx, y),
         1 => (x, cy),
         2 => (cx, y + h),
@@ -147,8 +144,12 @@ pub(in crate::ui) fn shape_pos(f: &ShapeView, k: u8) -> (f32, f32) {
         p
     }
 }
+/// Every connection site of a shape: its sides and its own points.
+fn sites(f: &ShapeView) -> impl Iterator<Item = u8> + '_ {
+    (0..4).chain(f.glue.iter().enumerate().map(|(k, p)| presentation::edit::glue_site(k, *p, f.flip)))
+}
 fn nearest_site(f: &ShapeView, p: (f32, f32)) -> u8 {
-    (0..4u8).min_by(|a, b| {
+    sites(f).min_by(|a, b| {
         let d = |k| {
             let q = shape_pos(f, k);
             (q.0 - p.0).hypot(q.1 - p.1)
@@ -211,7 +212,7 @@ pub(in crate::ui) fn distribute(bboxes: &[(u32, [f32; 4])], horizontal: bool) ->
     }
     v
 }
-fn round(v: f32) -> f32 {
+pub(super) fn round(v: f32) -> f32 {
     (v / GRID).round() * GRID
 }
 
@@ -225,17 +226,14 @@ impl SlidesView {
     }
     /// The drawing tool in use, if it is not the selection one.
     pub(super) fn tool(&self) -> Option<Herr> {
-        self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose)
+        // A motion path is drawn like any freehand line.
+        self.extra.path.map(|_| Herr::Freehand).or(self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose))
     }
     pub(super) fn grid(&self) -> bool {
-        self.drawing.as_ref().is_some_and(|d| d.grid)
+        self.extra.snaps.grid
     }
     pub(super) fn snap(&self, p: (f32, f32)) -> (f32, f32) {
-        if self.grid() {
-            (round(p.0), round(p.1))
-        } else {
-            p
-        }
+        (self.snap_axis(true, p.0), self.snap_axis(false, p.1))
     }
     /// Move that leaves the top-left corner of `bbox` on the grid.
     pub(super) fn snap_delta(&self, bbox: Option<[f32; 4]>, d: (f32, f32)) -> (f32, f32) {
@@ -244,23 +242,23 @@ impl SlidesView {
             None => d,
         }
     }
-    /// The edges a handle moves, on the grid.
+    /// The edges a handle moves, on the guides or the grid.
     pub(super) fn snap_box(&self, c: [f32; 4], handle: u8) -> [f32; 4] {
-        if !self.grid() {
+        if !self.grid() && self.guides().is_empty() {
             return c;
         }
         let (mut x0, mut y0, mut x1, mut y1) = (c[0], c[1], c[0] + c[2], c[1] + c[3]);
         if matches!(handle, 0 | 6 | 7) {
-            x0 = round(x0);
+            x0 = self.snap_axis(true, x0);
         }
         if matches!(handle, 2..=4) {
-            x1 = round(x1);
+            x1 = self.snap_axis(true, x1);
         }
         if matches!(handle, 0..=2) {
-            y0 = round(y0);
+            y0 = self.snap_axis(false, y0);
         }
         if matches!(handle, 4..=6) {
-            y1 = round(y1);
+            y1 = self.snap_axis(false, y1);
         }
         [x0, y0, (x1 - x0).max(1.), (y1 - y0).max(1.)]
     }
@@ -296,34 +294,29 @@ impl SlidesView {
     }
     /// Marks of the drawing tools: grid and what is being drawn.
     pub(super) fn drawing_layer(&self, o: &mut Vec<Command>, t: &Theme) {
+        self.path_layer(o, t);
+        self.grid_layer(o);
         let Some(d) = &self.drawing else { return };
         let s = self.position;
         let p = |q: (f32, f32)| (s.ox + q.0 * s.k, s.oy + q.1 * s.k);
-        if d.grid {
-            // Only the visible part, and never denser than one dot every 8 pixels.
-            let (sw, sh) = self.sizes();
-            let step = GRID * (8. / (GRID * s.k)).max(1.).ceil();
-            let l = s.canvas;
-            let (i0, i1) = (((l[0] - s.ox) / s.k / step).floor().max(0.) as i32, ((l[0] + l[2] - s.ox) / s.k / step).ceil().min(sw / step) as i32);
-            let (j0, j1) = (((l[1] - s.oy) / s.k / step).floor().max(0.) as i32, ((l[1] + l[3] - s.oy) / s.k / step).ceil().min(sh / step) as i32);
-            for i in i0..=i1 {
-                for j in j0..=j1 {
-                    let q = p((i as f32 * step, j as f32 * step));
-                    o.push(Command::Rect { x: q.0 - 0.5, y: q.1 - 0.5, w: 1.2, h: 1.2, color: 0x8C939D });
-                }
-            }
-        }
         let line = |o: &mut Vec<Command>, a: (f32, f32), b: (f32, f32), dash| o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.2, color: t.accent, dash });
         let point = |o: &mut Vec<Command>, q: (f32, f32)| {
             o.push(Command::Rect { x: q.0 - 4., y: q.1 - 4., w: 8., h: 8., color: t.accent });
             o.push(Command::Rect { x: q.0 - 2.5, y: q.1 - 2.5, w: 5., h: 5., color: 0xFFFFFF });
         };
         let positions = |o: &mut Vec<Command>, f: &ShapeView| {
-            for k in 0..4 {
+            for k in sites(f) {
                 let q = p(shape_pos(f, k));
                 o.push(Command::Rect { x: q.0 - 3., y: q.1 - 3., w: 6., h: 6., color: 0xD9622B });
             }
         };
+        // The own points of the shape chosen, or of all with the connector tool.
+        for f in self.shapes().iter().filter(|f| !f.glue.is_empty() && (self.sel == [f.id] || d.herr == Herr::Connector)) {
+            for (x, y) in sites(f).skip(4).map(|k| p(shape_pos(f, k))) {
+                line(o, (x - 3.5, y - 3.5), (x + 3.5, y + 3.5), Dash::Solid);
+                line(o, (x - 3.5, y + 3.5), (x + 3.5, y - 3.5), Dash::Solid);
+            }
+        }
         match &self.gesture {
             Gesture::Create { from, until } => {
                 let (a, b) = (p(*from), p(*until));
@@ -373,6 +366,19 @@ impl SlidesView {
 }
 
 impl App {
+    /// Adds a glue point to the chosen shape where the menu was opened, or removes them all.
+    pub(super) fn glue_points(&mut self, add: bool) {
+        let ids = self.affected();
+        let (x, y) = self.menu_pos;
+        self.with_slides(|v, _| {
+            let at = v.to_slide(x, y);
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            if !add {
+                return e.clear_glue_points(v.current, &ids);
+            }
+            e.add_glue_point(v.current, *ids.first().ok_or("Elige antes una forma")?, at)
+        });
+    }
     pub fn new_drawing(&mut self) {
         let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Dibujo {}", n))).unwrap_or(1);
         let mut v = SlidesView::fresh(Editor::blank_drawing());
@@ -407,6 +413,7 @@ impl App {
                 let drawing = v.drawing.as_mut()?;
                 drawing.herr = TOOLS.get(k as usize).copied().unwrap_or_default();
                 drawing.measure = false;
+                v.extra.curves = Default::default();
             }
             OpD::ShapesMenu => {
                 let group = self.slides().and_then(|v| v.drawing.as_ref().map(|d| d.grupo_formas)).unwrap_or(0);
@@ -442,6 +449,7 @@ impl App {
             OpD::AlignMenu => {
                 let mut v: Vec<bar::Choice> = ALIGNMENTS.iter().enumerate().map(|(k, n)| op(*n, "", od(OpD::Align(k as u8)))).collect();
                 v.extend([rule(), op("Distribuir en horizontal", "", od(OpD::Distribute(true))), op("Distribuir en vertical", "", od(OpD::Distribute(false)))]);
+                v.extend(curve_edit::size_items());
                 self.menu_op(Op::Drawing(d), v);
             }
             OpD::Align(_) | OpD::Distribute(_) => {
@@ -458,11 +466,7 @@ impl App {
                 }
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_boxes(v.current, &new_items));
             }
-            OpD::Grid => {
-                if let Some(drawing) = self.slides()?.drawing.as_mut() {
-                    drawing.grid = !drawing.grid;
-                }
-            }
+            OpD::Grid => self.snap_cmd(draw_snap::SnapCmd::Grid),
             OpD::NewPage => {
                 self.with_slides(|v, _| {
                     v.leave_text();
@@ -486,8 +490,10 @@ impl App {
         if k != Key::Esc || v.tool().is_none() {
             return false;
         }
-        if let Some(d) = v.drawing.as_mut() {
-            d.herr = Herr::Choose;
+        if v.extra.path.take().is_none() {
+            if let Some(d) = v.drawing.as_mut() {
+                d.herr = Herr::Choose;
+            }
         }
         v.gesture = Gesture::Nothing;
         true
@@ -597,6 +603,7 @@ impl App {
                     }
                 }
             }
+            Gesture::Freehand { points } if v.extra.path.is_some() => self.finish_path(&points),
             Gesture::Freehand { points } => {
                 if points.len() < 2 {
                     return;
@@ -662,13 +669,13 @@ impl App {
                     o.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()]);
                     o.push(if multiline { op("Agrupar", "", Action::Impress(Op::Group)) } else { op("Desagrupar", "", Action::Impress(Op::Ungroup)) });
                     o.extend([op("Girar 90° a la derecha", "", Action::Impress(Op::Rotate(90))), op("Voltear horizontalmente", "", od(OpD::Flip(true))), op("Alinear…", "", od(OpD::AlignMenu)), rule()]);
-                    o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
+                    o.extend(self.shape_options(id));
+                    o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Adelante un puesto", "Ctrl+Mayús+RePág", objects::obj(objects::OpO::Step(true))), op("Atrás un puesto", "Ctrl+Mayús+AvPág", objects::obj(objects::OpO::Step(false))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
                 }
                 None => {
                     v.leave_text();
                     v.sel.clear();
-                    let grid = v.grid();
-                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op(format!("{}{}", if grid { "✓ " } else { "" }, crate::lang::tr("Ajustar a la rejilla")), "", od(OpD::Grid)), op("Ver la página entera", "Ctrl+0", Action::Zoom(0)), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog)))]);
+                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Ver la página entera", "Ctrl+0", Action::Zoom(0)), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog)))]);
                     o.splice(4..4, draw_cmds::view_items(v));
                 }
             }
@@ -687,9 +694,10 @@ impl App {
         o.push(Command::Rect { x: 0., y: y + height - 1. / self.e, w: aw, h: 1. / self.e, color: t.line });
         let Some(v) = self.slides() else { return };
         let e = v.appearance();
-        let (herr, grid) = v.drawing.as_ref().map_or((Herr::Choose, false), |d| (d.herr, d.grid));
+        let (herr, grid) = (v.drawing.as_ref().map_or(Herr::Choose, |d| d.herr), v.grid());
         let connector = v.drawing.as_ref().map(|d| d.connector).unwrap_or_default();
         let measure = v.drawing.as_ref().is_some_and(|d| d.measure);
+        let drawing_curve = v.extra.curves.pen.is_some() || v.editing_points();
         let m = y + height / 2.;
         enum B {
             I(Icon, Action),
@@ -710,6 +718,7 @@ impl App {
         v.insert(k, D("cota", measure && herr == Herr::Line, od(OpD::Tool(draw_cmds::DrawCmd::MeasureTool))));
         v.extend([
             L("Formas".into(), 74., od(OpD::ShapesMenu)),
+            D("curva", drawing_curve, curve_edit::curve(curve_edit::CurveCmd::Menu)),
             D("img", false, Action::Image),
             Separator,
             I(Icon::Fill(None), Action::MenuColor(true)),
@@ -718,6 +727,7 @@ impl App {
             L("Grosor".into(), 70., od(OpD::WidthMenu)),
             L("Trazo".into(), 62., od(OpD::DashMenu)),
             L("Puntas".into(), 68., od(OpD::ArrowheadsMenu)),
+            I(Icon::Brush, Action::Letters(letters::Op::Brush)),
             Separator,
             L("Organizar".into(), 88., Action::Impress(Op::ArrangeMenu)),
             L("Alinear".into(), 72., od(OpD::AlignMenu)),
@@ -729,6 +739,7 @@ impl App {
             D("S", e.underline, Action::Underline),
             I(Icon::Char(e.color), Action::MenuColor(false)),
             L(e.font.clone(), 104., Action::FontsMenu),
+            D("x²", e.position != 0, Action::Letters(letters::Op::Menu)),
         ]);
         let mut x = 6.;
         for b in v {
@@ -775,6 +786,7 @@ impl App {
                             o.extend(render::frame(cx - 7., cy - 6., 14., 12., 1.3, t.text));
                             o.push(Command::Polygon { points: vec![(cx - 6., cy + 5.), (cx - 1., cy - 1.), (cx + 2., cy + 2.), (cx + 4., cy), (cx + 6., cy + 5.)], color: t.text });
                         }
+                        "curva" => curve_edit::icon(o, cx, cy, t),
                         "color" => {
                             o.extend(render::frame(cx - 6., cy - 7., 12., 10., 1.6, t.text));
                             o.push(Command::Rect { x: cx - 7., y: cy + 5., w: 14., h: 3., color: 0x2F6FB3 });
@@ -912,10 +924,9 @@ pub(in crate::ui) use draw_cmds::DrawCmd;
 #[path = "draw_svg.rs"]
 mod draw_svg;
 #[path = "draw_snap.rs"]
-mod draw_snap;
+pub(in crate::ui) mod draw_snap;
 #[path = "draw_shapes.rs"]
-mod draw_shapes;
-#[cfg(test)]
+pub(in crate::ui) mod draw_shapes;
 pub(in crate::ui) use draw_shapes::LIBRARY;
 
 #[cfg(test)]

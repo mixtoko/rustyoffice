@@ -73,7 +73,7 @@ impl App {
         match Pattern::new(s, self.herr.options) {
             Ok(p) => {
                 self.herr.failure = None;
-                Some(p)
+                Some(p.with_format(self.shared.format.clone()))
             }
             Err(f) => {
                 self.herr.failure = Some(f);
@@ -83,9 +83,13 @@ impl App {
     }
     /// Text documents keep their own copy of the options, which replacing uses.
     pub(super) fn cycle_options(&mut self) {
-        let o = self.herr.options;
+        let (o, f) = (self.herr.options, self.shared.format.clone());
+        if !f.empty() && matches!(self.view(), Some(View::Word(_))) {
+            let _ = self.load_word();
+        }
         if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             v.search = o;
+            v.format = f;
         }
     }
     pub(super) fn tools_op(&mut self, h: Hr) -> Option<WindowCommand> {
@@ -179,6 +183,7 @@ impl App {
                 Key::Char('w') => Hr::Choice(1),
                 Key::Char('r') => Hr::Choice(2),
                 Key::Enter => Hr::FindAll,
+                Key::Char('f') => return Some(self.shared_cmd(shared::Cmd::FindFormat)),
                 _ => return None,
             };
             return Some(self.tools_op(a));
@@ -217,7 +222,8 @@ impl App {
     /// The option toggles, ending at `right`. Returns the width they take.
     pub(super) fn option_buttons(&mut self, o: &mut Vec<Command>, right: f32, y: f32, t: &Theme) -> f32 {
         let b = self.herr.options;
-        let buttons = [("Aa", b.caps, "Distinguir mayúsculas (Alt+C)"), ("«ab»", b.word, "Solo palabras completas (Alt+W)"), (".*", b.regex, "Expresiones regulares (Alt+R)")];
+        let format = !self.shared.format.empty();
+        let buttons = [("Aa", b.caps, "Distinguir mayúsculas (Alt+C)"), ("«ab»", b.word, "Solo palabras completas (Alt+W)"), (".*", b.regex, "Expresiones regulares (Alt+R)"), ("A¶", format, "Buscar por formato y estilo (Alt+F)")];
         let widths: Vec<f32> = buttons.iter().map(|x| self.raw_width(x.0, 13., false) + 12.).collect();
         let total: f32 = widths.iter().sum::<f32>() + 2. * widths.len() as f32;
         let mut bx = right - total;
@@ -234,7 +240,7 @@ impl App {
                 self.help = Some((help, self.mouse.0, self.mouse.1));
             }
             self.raw_label(o, s, bx + 6., y + 13., 13., t.text, false);
-            self.areas.push((c, Action::Herr(Hr::Choice(i as u8))));
+            self.areas.push((c, if i == 3 { Action::Shared(shared::Cmd::FindFormat) } else { Action::Herr(Hr::Choice(i as u8)) }));
             bx += w + 2.;
         }
         total
@@ -448,7 +454,7 @@ mod tests {
 
     #[test]
     fn text_to_rtf_is_a_copy() {
-        let d = std::env::temp_dir().join(format!("oficina-rtf-{}", std::process::id()));
+        let d = testdir::TempDir::new("rtf");
         std::fs::create_dir_all(&d).unwrap();
         let mut b = Bench::new();
         b.action(Action::NewDocument);

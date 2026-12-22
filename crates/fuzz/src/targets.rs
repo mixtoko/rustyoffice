@@ -1,0 +1,598 @@
+//! What each target feeds an input to (the same path the app takes when it opens a file), and
+//! how its inputs are mutated.
+use crate::mutate;
+use crate::rng::Rng;
+use crate::seeds::{self, PASSWORD};
+use ooxml::Package;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// SVG import of RustyDraw (`odf::slides::svg_import`), then the shapes as the editor gets them; and as a picture.
+    Svg,
+    /// Encrypted OOXML (`EncryptionInfo`, Agile and Standard) and ODF (manifest encryption data),
+    /// with the right password and a wrong one.
+    Encryption,
+    /// ODP (SMIL animations and transitions) and PPTX (`p:timing`), read, edited and converted.
+    Slides,
+    /// XLSX and ODS: cell styles, named styles, split and frozen panes; read, saved, converted.
+    Sheets,
+    /// DOCX: fields, drop caps and line numbering, read and laid out.
+    Docx,
+    /// Legacy .doc, .xls and .ppt, translated and read by the engines.
+    Binary,
+    /// WMF, EMF and EMF+ pictures, played to commands and painted.
+    Metafile,
+    /// The charts of ODS, ODT and ODP and of their Office counterparts, converted there and back.
+    Odf,
+    /// Plain text, Markdown and web pages, read as documents and written back.
+    Plain,
+}
+
+pub const ALL: [Target; 9] = [Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf];
+
+impl Target {
+    pub fn name(self) -> &'static str {
+        match self {
+            Target::Svg => "svg",
+            Target::Encryption => "encryption",
+            Target::Slides => "slides",
+            Target::Sheets => "sheets",
+            Target::Docx => "docx",
+            Target::Binary => "binary",
+            Target::Metafile => "metafile",
+            Target::Odf => "odf",
+            Target::Plain => "plain",
+        }
+    }
+    pub fn from_name(n: &str) -> Option<Target> {
+        ALL.into_iter().find(|t| t.name() == n)
+    }
+    /// Seconds after which an input counts as a hang. Encrypted files may legitimately ask for
+    /// up to ten million rounds of key derivation (the limit of [MS-OFFCRYPTO], and the cap of
+    /// the ODF reader), which takes several seconds: only well beyond that is it a hang.
+    pub fn hang_secs(self) -> u64 {
+        match self {
+            Target::Encryption => 30,
+            _ => 5,
+        }
+    }
+    pub fn seeds(self) -> Vec<Vec<u8>> {
+        match self {
+            Target::Svg => seeds::svg(),
+            Target::Encryption => seeds::encryption(),
+            Target::Slides => seeds::slides(),
+            Target::Sheets => seeds::sheets(),
+            Target::Docx => seeds::docx(),
+            Target::Binary => seeds::binary(),
+            Target::Metafile => seeds::metafiles(),
+            Target::Odf => seeds::charts(),
+            Target::Plain => seeds::plain(),
+        }
+    }
+    /// Values the format gives meaning to, for the XML mutator.
+    fn dict(self) -> &'static [&'static str] {
+        match self {
+            Target::Svg => &[
+                "M0 0",
+                "M1e308 1e308L-1e308-1e308",
+                "M0 0A1e308 1e308 0 1 1 1 1",
+                "M0 0a0 0 0 1 1 0 0",
+                "M0 0C1 1 1 1 1 1S2 2 3 3Q4 4 5 5T6 6Z",
+                "M NaN NaN L inf inf",
+                "M0 0" ,
+                "matrix(0 0 0 0 0 0)",
+                "matrix(1e308 0 0 1e308 0 0)",
+                "scale(1e308)",
+                "scale(0)",
+                "rotate(NaN)",
+                "rotate(1e308 1e308 1e308)",
+                "translate(1e308,1e308)",
+                "skewX(90)",
+                "skewY(-90)",
+                "url(#x) none",
+                "#fff",
+                "#ffffffff",
+                "rgb(300%,-5,1e9)",
+                "rgba(1,2)",
+                "0 0 0 0",
+                "0 0 1e-300 1e-300",
+                "-1e308 -1e308 1e308 1e308",
+                "1e308mm",
+                "1e308in",
+                "-5pt",
+                "fill:red;stroke-width:1e308",
+                ";;::;",
+            ],
+            Target::Encryption => &[
+                "SHA1",
+                "SHA256",
+                "SHA384",
+                "SHA512",
+                "MD5",
+                "AES",
+                "RC4",
+                "ChainingModeCFB",
+                "ChainingModeCBC",
+                "10000000",
+                "10000001",
+                "9999999",
+                "128",
+                "192",
+                "256",
+                "16",
+                "64",
+                "AAAA",
+                "AA==",
+                "====",
+                "/////////////////////w==",
+                "PBKDF2",
+                "SHA-512",
+                "ModifyPasswordInfo",
+                "LoadReadonly",
+                "urn:org:documentfoundation:names:experimental:office:manifest:argon2id",
+                "http://www.w3.org/2001/04/xmlenc#aes256-cbc",
+                "http://www.w3.org/2009/xmlenc11#aes256-gcm",
+                "http://www.w3.org/2009/xmlenc11#aes128-gcm",
+                "Blowfish CFB",
+                "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0#sha256-1k",
+                "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0#sha256",
+                "http://www.w3.org/2000/09/xmldsig#sha256",
+                "SHA1/1K",
+                "SHA256/1K",
+                "encrypted-package",
+                "content.xml",
+                "META-INF/manifest.xml",
+                "mimetype",
+            ],
+            Target::Slides => &[
+                "indefinite",
+                "0s",
+                "-1s",
+                "1e308s",
+                "NaNs",
+                "99999999999ms",
+                "0.5s;1s",
+                "next",
+                "id1.begin",
+                "on-click",
+                "with-previous",
+                "after-previous",
+                "main-sequence",
+                "timing-root",
+                "ooo-entrance-fly-in",
+                "ooo-entrance-wipe",
+                "ooo-exit-zoom",
+                "ooo-emphasis-spin",
+                "ooo-motionpath-custom",
+                "from-left",
+                "from-bottom",
+                "M 0 0 L 1e308 NaN",
+                "M 0 0 C 1 1 1 1",
+                "x;y",
+                "0;1;2",
+                "visibility",
+                "hidden",
+                "remove",
+                "freeze",
+                "clickEffect",
+                "afterEffect",
+                "withEffect",
+                "tmRoot",
+                "mainSeq",
+                "entr",
+                "exit",
+                "emph",
+                "path",
+                "barWipe",
+                "topToBottom",
+                "slow",
+            ],
+            Target::Sheets => &[
+                "A1",
+                "XFD1048576",
+                "XFE1048577",
+                "A0",
+                "ZZZZZZ99999999999",
+                "$A$1",
+                "A1:XFD1048576",
+                "bottomRight",
+                "bottomLeft",
+                "topRight",
+                "topLeft",
+                "split",
+                "frozen",
+                "frozenSplit",
+                "[Red]0.00;[Blue]-0.00;\"zero\";@",
+                "General",
+                "yyyy-mm-dd hh:mm:ss.000",
+                "9223372036854775807-12-31T23:59:59",
+                "-0001-02-29",
+                "PT9999999999H",
+                "#,##0.00 €",
+                "Heading 1",
+                "Normal",
+                "4294967295",
+                "HorizontalSplitMode",
+                "VerticalSplitMode",
+                "HorizontalSplitPosition",
+                "VerticalSplitPosition",
+                "ActiveSplitRange",
+                "PositionRight",
+                "PositionBottom",
+                "table:style-name",
+                "Default",
+                "ce1",
+            ],
+            Target::Docx => &[
+                "PAGE \\* roman",
+                "PAGE \\* ALPHABETIC",
+                "PAGE \\* ordtext",
+                "PAGE \\* CardText",
+                "NUMPAGES \\* Hex",
+                "SEQ x \\r 4294967295",
+                "SEQ x \\r -5 \\* roman",
+                "= 1/0",
+                "= 99999999999999999999 * 1e308",
+                "IF \"a\" = \"b\" \"c\" \"d\"",
+                "DATE \\@ \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"",
+                "DATE \\@ \"\"",
+                "TIME \\@ \"HH:mm:ss.000\"",
+                "REF missing",
+                "PAGEREF _Ref1",
+                "STYLEREF 1",
+                "TOC \\o \"1-9\" \\h",
+                "MERGEFIELD",
+                "drop",
+                "margin",
+                "none",
+                "begin",
+                "separate",
+                "end",
+                "newPage",
+                "newSection",
+                "continuous",
+                "lowerRoman",
+                "upperLetter",
+                "decimal",
+                "around",
+                "notBeside",
+            ],
+            Target::Binary | Target::Metafile => &[],
+            Target::Plain => &["**", "***", "_", "~~", "`", "```", "<b>", "</b>", "[", "](", ")", "![", "> ", "- ", "1. ", "| a |", "|-|", "\n\n", "    ", "&#x0;", "<table>", "<td>", "</td>", "<pre>", "<ul><li>", "rowspan=1000 ", "colspan=1000 ", "<!--", "$$"],
+            Target::Odf => &[
+                "chart:bar",
+                "chart:line",
+                "chart:area",
+                "chart:circle",
+                "chart:ring",
+                "chart:scatter",
+                "chart:bubble",
+                "chart:radar",
+                "chart:filled-radar",
+                "chart:stock",
+                "secondary-y",
+                "local-table.$B$2:.$B$5",
+                "local-table.A1:local-table.AMJ1048576",
+                "Datos.B2:Datos.B4 Datos.C2:Datos.C4",
+                "Datos!$A$1:$XFD$1048576",
+                "4294967295",
+                "18446744073709551615",
+                "-1",
+                "NaN",
+                "1e308",
+                "1e308cm",
+                "true",
+                "percentStacked",
+                "named-symbol",
+            ],
+        }
+    }
+    /// One mutation, of the kind the input looks like.
+    pub fn mutate_once(self, r: &mut Rng, b: &mut Vec<u8>, other: &[u8]) {
+        let zip = b.starts_with(b"PK\x03\x04");
+        let cfb = b.starts_with(&binary::CFB_MAGIC);
+        let k = r.below(10);
+        if k == 0 {
+            return mutate::bytes(r, b, other);
+        }
+        match self {
+            Target::Svg => mutate::xml(r, b, self.dict()),
+            Target::Plain if k < 5 => mutate::xml(r, b, self.dict()),
+            _ if zip => mutate::zip_package(r, b, other, self.dict()),
+            _ if cfb => mutate::compound(r, b, other, self.dict()),
+            _ => mutate::bytes(r, b, other),
+        }
+    }
+}
+
+/// What every target keeps between inputs: the fonts (loading them is slow).
+pub struct Runner {
+    fonts: render::Fonts,
+}
+
+impl Default for Runner {
+    fn default() -> Self {
+        Runner { fonts: render::Fonts::default() }
+    }
+}
+
+/// At most this many slides or sheets are looked at one by one.
+const MAX_EACH: usize = 16;
+
+fn plain(b: &[u8]) -> bool {
+    use document::plain::{from_document, to_docx, Format};
+    let mut ok = true;
+    for f in [Format::Text, Format::Markdown, Format::Html] {
+        let Ok((docx, _)) = to_docx(b, f) else { continue };
+        // What is written for a file always has to be a document that is read.
+        let d = Package::from_bytes(docx).ok().and_then(|mut q| document::Document::from_package(&mut q).ok());
+        let d = d.expect("the document of a plain file is not read");
+        let _ = from_document(&d, f, Some(b), "t");
+        ok &= !d.sections.is_empty();
+    }
+    ok
+}
+
+impl Runner {
+    /// Feeds one input to the target. True if it was taken as a valid file (the fuzzer keeps
+    /// those to mutate them further).
+    pub fn run(&mut self, t: Target, b: &[u8]) -> bool {
+        match t {
+            Target::Svg => self.svg(b),
+            Target::Encryption => encryption(b),
+            Target::Slides => self.slides(b),
+            Target::Sheets => sheets(b),
+            Target::Docx => self.docx(b),
+            Target::Binary => self.binary(b),
+            Target::Metafile => self.metafile(b),
+            Target::Odf => odf(b),
+            Target::Plain => plain(b),
+        }
+    }
+
+    fn svg(&mut self, b: &[u8]) -> bool {
+        // As a picture of a document.
+        self.metafile(b);
+        let Ok(im) = odf::slides::svg_import::import(b) else { return false };
+        // What Insert > Image does with it: the ODG as a presentation, its first page drawn.
+        let Ok(pptx) = odf::slides::to_pptx(&im.odg) else { return false };
+        let Ok(mut e) = presentation::edit::Editor::new(pptx.bytes) else { return false };
+        e.draw(0, &mut self.fonts).is_ok()
+    }
+
+    fn slides(&mut self, b: &[u8]) -> bool {
+        let pptx = match odf::kind(b) {
+            Some(odf::Kind::Presentation | odf::Kind::Drawing) => match odf::slides::to_pptx(b) {
+                Ok(c) => c.bytes,
+                Err(_) => return false,
+            },
+            _ => b.to_vec(),
+        };
+        let Ok(mut q) = Package::from_bytes(pptx.clone()) else { return false };
+        let ok = presentation::read(&mut q, &mut self.fonts, &mut |_| {}).is_ok();
+        if let Ok(mut e) = presentation::edit::Editor::new(pptx.clone()) {
+            for i in 0..e.num().min(MAX_EACH) {
+                let _ = e.effects(i);
+                let list = e.animation_list(i);
+                let _ = e.advance(i);
+                if e.animations_editable(i) && !list.is_empty() {
+                    // The pane's edits on what was read.
+                    let _ = e.set_animation_timing(i, list.len() - 1, 1, Some(2));
+                    let _ = e.move_animation(i, 0, list.len() - 1);
+                    let _ = e.delete_animation(i, 0);
+                }
+            }
+            let _ = e.bytes();
+        }
+        // Back to ODP: the animations and transitions written from what PPTX says.
+        let _ = odf::slides::from_pptx(&pptx);
+        ok
+    }
+
+    fn docx(&mut self, b: &[u8]) -> bool {
+        let Ok(mut q) = Package::from_bytes(b.to_vec()) else { return false };
+        let Ok(part) = q.primary() else { return false };
+        let Ok(n) = q.xml(&part) else { return false };
+        let Ok(d) = document::Document::read(&mut q, &part, &n, &mut Default::default()) else { return false };
+        let _ = layout::layout(&d, &mut self.fonts);
+        // What saving an edited copy does with it.
+        let _ = odf::text::from_docx(b);
+        if !d.named_sections.is_empty() {
+            if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {
+                // Shown, each one can be taken away, and what is left is still read.
+                let at = (e.start(), e.start());
+                for s in e.named_sections().into_iter().take(20) {
+                    let _ = e.change_named_section(at, &s.name, &document::NamedSection { hidden: false, protected: false, ..s.clone() });
+                    let _ = e.remove_named_section(at, &s.name);
+                }
+                let _ = layout::layout_editable(&e.doc, &mut self.fonts);
+                let b = e.bytes().expect("an edited document is saved");
+                document::edit::Editor::new(b).expect("an edited document is read again");
+            }
+        }
+        true
+    }
+
+    fn metafile(&mut self, b: &[u8]) -> bool {
+        use render::{Canvas, Command, Painter};
+        let _ = render::metafile::size(b);
+        if !render::metafile::is_metafile(b) {
+            return false;
+        }
+        // As the painter shows it, whole and cropped, and as a PDF takes it.
+        const SIDE: usize = 200;
+        let data = std::sync::Arc::new(b.to_vec());
+        let image = |clip| Command::Image { x: 0., y: 0., w: SIDE as f32, h: SIDE as f32, data: data.clone(), clip };
+        let mut px = vec![0u32; SIDE * SIDE];
+        let mut p = Painter::default();
+        for clip in [[0.; 4], [0.4, 0.1, 0.2, 0.]] {
+            p.paint(&mut Canvas::new(&mut px, SIDE, SIDE), &[image(clip)], 1., 0., 0.);
+        }
+        render::metafile::expand(&[image([0.; 4])], &mut None).is_some()
+    }
+
+    fn binary(&mut self, b: &[u8]) -> bool {
+        let _ = binary::kind(b);
+        if b.starts_with(b"PK") {
+            let Ok(c) = binary::xlsb::to_xlsx(b) else { return false };
+            if let Ok(mut q) = Package::from_bytes(c.bytes) {
+                let _ = spreadsheet::Workbook::from_package(&mut q, &mut |_| {});
+            }
+            return true;
+        }
+        let mut ok = false;
+        if let Ok(plain) = encryption::legacy::decrypt(b, PASSWORD) {
+            // Its marks are cleared, so this goes one level deep.
+            ok = !encryption::legacy::is_encrypted(&plain) && self.binary(&plain);
+        }
+        for c in [binary::doc::to_docx(b), binary::rtf::to_docx(b)].into_iter().flatten() {
+            ok = true;
+            if let Ok(mut q) = Package::from_bytes(c.bytes) {
+                if let Some((part, n)) = q.primary().ok().and_then(|p| q.xml(&p).ok().map(|n| (p, n))) {
+                    let _ = document::Document::read(&mut q, &part, &n, &mut Default::default());
+                }
+            }
+        }
+        if let Ok(c) = binary::xls::to_xlsx(b) {
+            ok = true;
+            if let Ok(mut q) = Package::from_bytes(c.bytes) {
+                let _ = spreadsheet::Workbook::from_package(&mut q, &mut |_| {});
+            }
+        }
+        if let Ok(c) = binary::ppt::to_pptx(b) {
+            ok = true;
+            if let Ok(mut q) = Package::from_bytes(c.bytes) {
+                let _ = presentation::read(&mut q, &mut self.fonts, &mut |_| {});
+            }
+        }
+        ok
+    }
+}
+
+fn encryption(b: &[u8]) -> bool {
+    use encryption::{legacy, odf, office};
+    let mut ok = false;
+    if office::is_encrypted_package(b) || b.starts_with(&binary::CFB_MAGIC) {
+        // The LibreOffice test file has its own password.
+        ok |= match office::decrypt_checked(b, PASSWORD) {
+            Err(encryption::Error::WrongPassword) => office::decrypt_checked(b, "secret").is_ok(),
+            r => r.is_ok(),
+        };
+        let _ = office::decrypt(b, "wrong");
+        ok |= legacy::decrypt(b, PASSWORD).is_ok();
+        let _ = legacy::decrypt_default(b);
+    }
+    if odf::is_encrypted(b) || b.starts_with(b"PK") {
+        ok |= odf::decrypt(b, PASSWORD).is_ok();
+        let _ = odf::decrypt(b, "wröng");
+    }
+    ok | restrictions(b)
+}
+
+/// Password to modify and read-only recommendation: read, checked, changed and removed.
+fn restrictions(b: &[u8]) -> bool {
+    use encryption::modify::{self, Modify, Verifier};
+    let legacy = Modify::from_legacy(b);
+    let _ = Modify::from_odf(b);
+    let Ok(mut q) = Package::from_bytes(b.to_vec()) else { return legacy.any() };
+    let m = modify::read(&mut q);
+    match &m.verifier {
+        // Millions of rounds are allowed, and only cost time.
+        Some(Verifier::Spun { spin: n, .. } | Verifier::Pbkdf2 { iterations: n, .. }) if *n > 5000 => {}
+        Some(v) => {
+            let _ = v.check("clave");
+        }
+        None => {}
+    }
+    for wanted in [Modify::default(), Modify { recommended: !m.recommended, ..m.clone() }, Modify { recommended: true, verifier: Some(Verifier::Short(7)) }] {
+        if let Ok((b, _)) = modify::apply(b.to_vec(), &wanted, None) {
+            if let Ok(mut q) = Package::from_bytes(b) {
+                let _ = modify::read(&mut q);
+            }
+        }
+    }
+    m.any()
+}
+
+/// Every conversion the file allows, twice: what is written must be read without surprises too.
+fn odf(b: &[u8]) -> bool {
+    let to = |b: &[u8]| match odf::kind(b) {
+        Some(odf::Kind::Sheet) => odf::sheets::to_xlsx(b).ok().map(|c| (0, c.bytes)),
+        Some(odf::Kind::Text) => odf::text::to_docx(b).ok().map(|c| (1, c.bytes)),
+        Some(_) => odf::slides::to_pptx(b).ok().map(|c| (2, c.bytes)),
+        None => None,
+    };
+    let from = |k: usize, b: &[u8]| match k {
+        0 => odf::sheets::from_xlsx(b),
+        1 => odf::text::from_docx(b),
+        _ => odf::slides::from_pptx(b),
+    };
+    if odf::kind(b).is_none() {
+        let mut ok = false;
+        for k in 0..3 {
+            if let Ok(c) = from(k, b) {
+                ok = true;
+                let _ = to(&c.bytes);
+            }
+        }
+        return ok;
+    }
+    let Some((k, office)) = to(b) else { return false };
+    let Ok(mut q) = Package::from_bytes(office.clone()) else { return false };
+    for n in 1..=8 {
+        for folder in ["xl", "word", "ppt"] {
+            let name = format!("{folder}/charts/chart{n}.xml");
+            if let (Ok(x), Ok(part)) = (q.xml(&name), q.part(&name)) {
+                chart(&x, &part);
+            }
+        }
+    }
+    let _ = from(k, &office);
+    true
+}
+
+/// Everything that is done with a chart: draw it, change it and write it.
+fn chart(x: &ooxml::xml::Node, part: &[u8]) {
+    use ooxml::chart::{book, data, edit, preset, read, write};
+    let theme = Default::default();
+    let g = read(x, &theme);
+    let _ = render::charts::draw_new(&g, 0., 0., 300., 200., &mut Default::default());
+    let _ = write::write(&g, None);
+    let t = data::table(&g);
+    let _ = book::updated(None, &g, &t, &t);
+    for kind in [preset::LINES, preset::RING, preset::BUBBLES] {
+        let mut n = g.clone();
+        preset::set_kind(&mut n, kind);
+        let _ = preset::set_secondary(&mut n, 0, true);
+        let t = data::table(&n);
+        data::apply(&mut n, &t, data::SHEET);
+        let _ = edit::update(part, &n, &theme);
+    }
+}
+
+fn sheets(b: &[u8]) -> bool {
+    let xlsx = match odf::kind(b) {
+        Some(odf::Kind::Sheet) => match odf::sheets::to_xlsx(b) {
+            Ok(c) => c.bytes,
+            Err(_) => return false,
+        },
+        _ => b.to_vec(),
+    };
+    let Ok(mut q) = Package::from_bytes(xlsx.clone()) else { return false };
+    let Ok(l) = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}) else { return false };
+    for h in l.sheets.iter().take(MAX_EACH) {
+        for f in 0..h.used.0.min(50) {
+            for c in 0..h.used.1.min(30) {
+                let _ = l.visible(h, f, c);
+            }
+        }
+    }
+    // Saving: styles and panes are written back from what was read.
+    if let Ok(q) = Package::from_bytes(xlsx.clone()) {
+        if let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) {
+            let _ = e.bytes(&l);
+        }
+    }
+    let _ = odf::sheets::from_xlsx(&xlsx);
+    true
+}

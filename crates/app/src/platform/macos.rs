@@ -1,11 +1,9 @@
 //! macOS: ~/Library folders, `open`, `defaults`, the general pasteboard and the
 //! "open documents" message Finder sends instead of passing the files as arguments.
 //! Cocoa is reached through the Objective-C runtime that winit already links: no new crates.
-use crate::ui::{EventSender, Event};
-use std::ffi::{c_char, c_void, CStr};
+use crate::ui::{Event, Key, Mods};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
 use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::ModifiersState;
 use winit::window::{Window, WindowAttributes};
@@ -36,6 +34,22 @@ pub fn dark_theme() -> Option<bool> {
     Some(s.status.success() && String::from_utf8_lossy(&s.stdout).trim().eq_ignore_ascii_case("dark"))
 }
 
+/// Whether what there is at `p` comes from another computer.
+pub fn is_remote(p: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(c) = std::ffi::CString::new(p.as_os_str().as_bytes()) else { return true };
+    // SAFETY: a zeroed `statfs` is valid, and it is only read if the call filled it in.
+    unsafe {
+        let mut s: libc::statfs = std::mem::zeroed();
+        // What does not exist is said later.
+        libc::statfs(c.as_ptr(), &mut s) == 0 && s.f_flags as u64 & libc::MNT_LOCAL as u64 == 0
+    }
+}
+/// Opens a new message in the mail program with the file attached; nothing is sent. It waits.
+pub fn compose_mail(f: &Path) -> Result<(), String> {
+    let r = Command::new("/usr/bin/open").args(["-b", "com.apple.mail"]).arg(f).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    if r.is_ok_and(|s| s.success()) { Ok(()) } else { Err(super::NO_MAIL.into()) }
+}
 /// Opens with the default program, without waiting.
 pub fn open_external(what: &std::ffi::OsStr) -> Result<(), String> {
     let mut h = Command::new("/usr/bin/open")
@@ -86,115 +100,20 @@ pub fn activation(_: &ActiveEventLoop, w: &Window, _: String) -> bool {
 pub fn ctrl(m: ModifiersState) -> bool {
     m.control_key() || m.super_key()
 }
+/// What a key means here; `sheet`: in a spreadsheet.
+pub fn key(k: Key, m: ModifiersState, sheet: bool) -> (Key, Mods) {
+    super::rules::mac_key(k, super::rules::Held { shift: m.shift_key(), control: m.control_key(), option: m.alt_key(), command: m.super_key() }, sheet)
+}
+/// Control and a click are a right click.
+pub fn click_is_right(m: ModifiersState) -> bool {
+    m.control_key() && !m.super_key()
+}
+/// Input methods (which on a Mac also make the accents of dead keys) and the changes of theme
+/// come through the window.
+pub const THROUGH_WINDOW: bool = true;
 
-// The Objective-C runtime.
-type Id = *mut c_void;
-type Sel = *const c_void;
-#[link(name = "objc")]
-extern "C" {
-    fn objc_getClass(name: *const c_char) -> Id;
-    fn sel_registerName(name: *const c_char) -> Sel;
-    fn class_addMethod(class: Id, sel: Sel, imp: *const c_void, kinds: *const c_char) -> i8;
-    fn objc_msgSend();
-}
-#[link(name = "AppKit", kind = "framework")]
-extern "C" {
-    static NSPasteboardTypeString: Id;
-}
-fn sel(n: &CStr) -> Sel {
-    // SAFETY: the name is a valid C string.
-    unsafe { sel_registerName(n.as_ptr()) }
-}
-/// `objc_msgSend` with the real signature of each message, as Apple requires on arm64.
-macro_rules! message {
-    ($o:expr, $s:literal $(, $a:expr => $t:ty)* ; $r:ty) => {{
-        let f: unsafe extern "C" fn(Id, Sel $(, $t)*) -> $r = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-        f($o, sel($s) $(, $a)*)
-    }};
-}
+/// Files from the Finder, the menu bar and the Dock (see `app_mac.rs`).
+pub use super::app_mac::{external_documents, install_menu, note_recent, set_unsaved};
 
-static SENDER: OnceLock<EventSender> = OnceLock::new();
-
-/// `-[NSApplicationDelegate application:openURLs:]`: Finder's "Open" and "Open With".
-extern "C" fn open_urls(_: Id, _: Sel, _: Id, urls: Id) {
-    let mut v = vec![];
-    // SAFETY: `urls` is an NSArray of NSURL, as the method's contract says.
-    unsafe {
-        let n = message!(urls, c"count"; usize);
-        for i in 0..n.min(1000) {
-            let u = message!(urls, c"objectAtIndex:", i => usize; Id);
-            if u.is_null() || message!(u, c"isFileURL"; i8) == 0 {
-                continue;
-            }
-            let r = message!(u, c"fileSystemRepresentation"; *const c_char);
-            if !r.is_null() {
-                v.extend(super::path_from_bytes(CStr::from_ptr(r).to_bytes()));
-            }
-        }
-    }
-    if let (Some(em), false) = (SENDER.get(), v.is_empty()) {
-        em(Event::Open(v));
-    }
-}
-/// Adds `application:openURLs:` to winit's application delegate, which does not have it.
-/// Must run after the event loop exists and before it runs, so the first files are not lost.
-pub fn external_documents(em: EventSender) {
-    if SENDER.set(em).is_err() {
-        return;
-    }
-    // SAFETY: winit registers this class when it creates the event loop; the types match `open_urls`.
-    unsafe {
-        let c = objc_getClass(c"WinitApplicationDelegate".as_ptr());
-        if !c.is_null() {
-            class_addMethod(c, sel(c"application:openURLs:"), open_urls as *const c_void, c"v@:@@".as_ptr());
-        }
-    }
-}
-
-/// The general pasteboard. Only used from the main thread, in the event loop.
-#[derive(Default)]
-pub struct Clipboard;
-impl Clipboard {
-    pub fn connect(&mut self, _: &ActiveEventLoop, _: &Window, _: EventSender) {}
-    /// Only text for now.
-    pub fn with_format(&self) -> bool {
-        false
-    }
-    pub fn html(&mut self) -> Option<String> {
-        None
-    }
-    pub fn copy(&mut self, s: String, _: Option<String>) {
-        // SAFETY: AppKit messages with their documented signatures; the string is released afterwards.
-        unsafe {
-            let pb = message!(objc_getClass(c"NSPasteboard".as_ptr()), c"generalPasteboard"; Id);
-            if pb.is_null() {
-                return;
-            }
-            let t = message!(objc_getClass(c"NSString".as_ptr()), c"alloc"; Id);
-            // 4 = NSUTF8StringEncoding.
-            let t = message!(t, c"initWithBytes:length:encoding:", s.as_ptr() => *const u8, s.len() => usize, 4usize => usize; Id);
-            if t.is_null() {
-                return;
-            }
-            message!(pb, c"clearContents"; isize);
-            message!(pb, c"setString:forType:", t => Id, NSPasteboardTypeString => Id; i8);
-            message!(t, c"release"; ());
-        }
-    }
-    pub fn paste(&mut self) -> Option<String> {
-        // SAFETY: as above; the string returned is autoreleased by the event loop's pool.
-        unsafe {
-            let pb = message!(objc_getClass(c"NSPasteboard".as_ptr()), c"generalPasteboard"; Id);
-            if pb.is_null() {
-                return None;
-            }
-            let t = message!(pb, c"stringForType:", NSPasteboardTypeString => Id; Id);
-            if t.is_null() {
-                return None;
-            }
-            let c = message!(t, c"UTF8String"; *const c_char);
-            (!c.is_null()).then(|| CStr::from_ptr(c).to_string_lossy().into_owned())
-        }
-    }
-    pub fn release(&mut self) {}
-}
+/// The general pasteboard, with every format (see `clip_mac.rs`).
+pub use super::clip_mac::Clipboard;

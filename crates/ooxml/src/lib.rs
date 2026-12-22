@@ -1,14 +1,20 @@
 //! Common base: OOXML ZIP package, relationships, XML, theme, number formats and charts.
 pub mod key;
+pub mod named_section;
 pub mod tree;
 pub mod parts;
 pub mod format;
 pub mod chart;
+pub mod shapes;
 pub mod theme;
 pub mod paper;
 pub mod properties;
 pub mod regional;
 pub mod xml;
+pub mod word_fields;
+pub mod bibliography;
+pub mod table_styles;
+mod pack;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -177,6 +183,14 @@ impl Package {
         let bad = |e: &dyn fmt::Display| Error::Io(e.to_string());
         let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let op = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(false);
+        let put = |z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], op| -> Result<(), zip::result::ZipError> {
+            // Big parts are compressed by several threads and copied in.
+            if let Some(mut a) = Some(b).filter(|b| b.len() >= pack::LARGE).and_then(|b| pack::single(n, b)) {
+                return z.raw_copy_file(a.by_index_raw(0)?);
+            }
+            z.start_file(n, op)?;
+            Ok(z.write_all(b)?)
+        };
         let mut written = std::collections::HashSet::new();
         if let Some(a) = &mut self.zip {
             for i in 0..a.len() {
@@ -190,8 +204,7 @@ impl Package {
                         drop(e);
                         // A name repeated in the ZIP is written only once.
                         if written.insert(k) {
-                            z.start_file(n, op).map_err(|e| bad(&e))?;
-                            z.write_all(b).map_err(|e| bad(&e))?;
+                            put(&mut z, &n, b, op).map_err(|e| bad(&e))?;
                         }
                     }
                 }
@@ -200,13 +213,16 @@ impl Package {
         // `[Content_Types].xml` starts with a character that sorts before letters.
         for (k, (n, b)) in &self.changes {
             if let Some(b) = b.as_ref().filter(|_| !written.contains(k) && !self.index.contains_key(k)) {
-                z.start_file(n.as_str(), op).map_err(|e| bad(&e))?;
-                z.write_all(b).map_err(|e| bad(&e))?;
+                put(&mut z, n, b, op).map_err(|e| bad(&e))?;
             }
         }
         Ok(z.finish().map_err(|e| bad(&e))?.into_inner())
     }
 
+    /// Parts bigger than this are not read.
+    pub fn limit_parts(&mut self, bytes: u64) {
+        self.max_part = self.max_part.min(bytes);
+    }
     pub fn names(&self) -> impl Iterator<Item = &str> {
         let removed = |k: &String| self.changes.get(k).is_some_and(|c| c.1.is_none());
         let new_items = self.changes.iter().filter(|(k, c)| c.1.is_some() && !self.index.contains_key(*k)).map(|(k, _)| k);
@@ -232,6 +248,23 @@ impl Package {
             return Err(Error::Large);
         }
         f(&mut Limited { r: e, remaining: self.max_part, total: &mut self.remaining })
+    }
+
+    /// Checksum and size of a part, without decompressing it: to tell whether two are the same.
+    pub fn fingerprint(&mut self, n: &str) -> Option<u64> {
+        let k = normal(n);
+        let (crc, len) = match self.changes.get(&k) {
+            Some((_, b)) => {
+                let b = b.as_ref()?;
+                (crc32(b), b.len() as u64)
+            }
+            None => {
+                let i = *self.index.get(&k)?;
+                let e = self.zip.as_mut()?.by_index_raw(i).ok()?;
+                (e.crc32(), e.size())
+            }
+        };
+        Some((crc as u64) << 32 | (len & 0xFFFF_FFFF))
     }
 
     pub fn part(&mut self, n: &str) -> Result<Vec<u8>, Error> {
@@ -292,6 +325,26 @@ impl Package {
             .map(|n| theme::Theme::read(&n))
             .unwrap_or_default()
     }
+}
+
+/// The checksum ZIP uses.
+fn crc32(b: &[u8]) -> u32 {
+    const T: [u32; 256] = {
+        let mut t = [0u32; 256];
+        let mut i = 0;
+        while i < 256 {
+            let mut c = i as u32;
+            let mut k = 0;
+            while k < 8 {
+                c = if c & 1 != 0 { c >> 1 ^ 0xEDB8_8320 } else { c >> 1 };
+                k += 1;
+            }
+            t[i] = c;
+            i += 1;
+        }
+        t
+    };
+    !b.iter().fold(!0, |c, x| c >> 8 ^ T[((c ^ *x as u32) & 0xFF) as usize])
 }
 
 /// Seconds to add to universal time to get local time.
@@ -406,7 +459,7 @@ mod tests {
     }
 
     fn tmp(n: &str, b: &[u8]) -> std::path::PathBuf {
-        let p = std::env::temp_dir().join(format!("oficina-ooxml-{}-{n}", std::process::id()));
+        let p = testdir::shared_file(&format!("ooxml-{n}"));
         std::fs::write(&p, b).unwrap();
         p
     }

@@ -16,6 +16,35 @@ mod system;
 #[cfg(unix)]
 #[path = "platform/unix.rs"]
 mod unix;
+// The Windows and macOS clipboards; `--cfg clip_check` type-checks them on Linux too.
+#[cfg(any(windows, clip_check))]
+#[path = "platform/clip_win.rs"]
+mod clip_win;
+#[cfg(any(windows, clip_check))]
+#[cfg_attr(not(windows), allow(dead_code))]
+#[path = "platform/mail_win.rs"]
+mod mail_win;
+#[cfg(any(target_os = "macos", clip_check))]
+#[path = "platform/clip_mac.rs"]
+mod clip_mac;
+
+// The rest of what needs raw calls, checked the same way.
+#[cfg(any(windows, clip_check))]
+#[path = "platform/print_win.rs"]
+mod print_win;
+#[cfg(any(windows, clip_check))]
+#[path = "platform/shell_win.rs"]
+mod shell_win;
+#[cfg(any(target_os = "macos", clip_check))]
+#[path = "platform/app_mac.rs"]
+mod app_mac;
+#[cfg(any(target_os = "macos", clip_check))]
+#[path = "platform/objc.rs"]
+mod objc;
+pub mod rules;
+
+/// When there is no mail program that takes the file.
+const NO_MAIL: &str = "No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado";
 
 pub use system::*;
 #[cfg(unix)]
@@ -92,7 +121,8 @@ mod tests {
     #[test]
     fn instance_round_trip() {
         use std::io::{Read, Write};
-        let s = std::env::temp_dir().join(format!("rustyoffice-plataforma-{}.sock", std::process::id()));
+        let tmp = testdir::TempDir::new("platform");
+        let s = tmp.join("test.sock");
         let _ = std::fs::remove_file(&s);
         let l = bind(&s).unwrap();
         let h = std::thread::spawn(move || {

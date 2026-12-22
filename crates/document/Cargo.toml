@@ -9,4 +9,5 @@ ooxml.workspace=true
 equations.workspace=true
 search.workspace=true
 [dev-dependencies]
+testdir.workspace=true
 zip.workspace=true

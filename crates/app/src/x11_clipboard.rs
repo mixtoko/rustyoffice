@@ -6,7 +6,9 @@
 //! sent to one of its windows would be lost there. A single thread sleeps on the socket and only
 //! wakes for selection traffic, so being idle costs nothing. Nothing is opened until the first
 //! copy, paste or selection (see `Lazy`).
+use crate::clip::{self, Offer};
 use crate::ui::{EventSender, Event};
+use std::collections::HashMap;
 use std::ffi::CString;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
@@ -20,6 +22,8 @@ use x11rb::{CURRENT_TIME, NONE};
 const MAX_READ: usize = 64 << 20;
 /// How long another program may stay silent before a paste gives up.
 const PATIENCE: Duration = Duration::from_millis(1000);
+/// The most one read may take in all, however the owner trickles its pieces.
+const READ_LIMIT: Duration = Duration::from_secs(4);
 /// A transfer in pieces nobody asks to continue is dropped after this.
 const STALE: Duration = Duration::from_secs(10);
 
@@ -38,10 +42,12 @@ x11rb::atom_manager! {
         TEXT_PLAIN_UTF8: b"text/plain;charset=utf-8",
         TEXT_PLAIN: b"text/plain",
         HTML: b"text/html",
+        RTF: b"text/rtf",
         PNG: b"image/png",
         JPEG: b"image/jpeg",
         GIF: b"image/gif",
         BMP: b"image/bmp",
+        SHAPES: b"application/x-rustyoffice-shapes",
         TRANSFER: b"_RUSTYOFFICE_SELECTION",
         STAMP: b"_RUSTYOFFICE_TIMESTAMP",
     }
@@ -59,14 +65,6 @@ impl Selection {
     }
 }
 
-/// What was copied here.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Offer {
-    pub text: String,
-    pub html: Option<String>,
-    pub png: Option<Vec<u8>>,
-}
-
 /// What is offered on a selection.
 #[derive(Clone, Debug)]
 pub enum Content {
@@ -80,8 +78,7 @@ pub enum Content {
 #[derive(Debug, Default)]
 pub struct Available {
     text: Option<Atom>,
-    html: bool,
-    image: Option<Atom>,
+    targets: Vec<Atom>,
     /// What we offer ourselves, read without going through the server.
     own: Option<Content>,
 }
@@ -135,6 +132,8 @@ struct Inner {
     /// One read at a time: they share the transfer property.
     reading: Mutex<()>,
     on_deferred: OnceLock<Box<dyn Fn() + Send + Sync>>,
+    /// Formats of other programs asked for by name.
+    names: Mutex<HashMap<String, Atom>>,
 }
 
 /// Result of converting our content to a target.
@@ -174,7 +173,7 @@ impl Clipboard {
         conn.create_window(0, window, root, -10, -10, 1, 1, 0, WindowClass::INPUT_ONLY, 0, &aux).ok()?;
         let atoms = Atoms::new(&conn).ok()?.reply().ok()?;
         let chunk = (conn.maximum_request_bytes() / 4).clamp(4096, 1 << 20) & !3;
-        let i = Arc::new(Inner { conn, window, root, atoms, chunk, state: Mutex::default(), changed: Condvar::new(), reading: Mutex::new(()), on_deferred: OnceLock::new() });
+        let i = Arc::new(Inner { conn, window, root, atoms, chunk, state: Mutex::default(), changed: Condvar::new(), reading: Mutex::new(()), on_deferred: OnceLock::new(), names: Mutex::default() });
         let w = i.clone();
         std::thread::Builder::new()
             .name("x11-clipboard".into())
@@ -221,7 +220,7 @@ impl Clipboard {
     pub fn answer_deferred(&self, text: Option<&str>) {
         let i = &self.0;
         let v = std::mem::take(&mut lock(&i.state).deferred);
-        let o = Content::Data(Arc::new(Offer { text: text.unwrap_or_default().into(), ..Default::default() }));
+        let o = Content::Data(Offer::text(text.unwrap_or_default()));
         for (r, _) in v {
             i.answer(&r, &o, CURRENT_TIME);
         }
@@ -249,14 +248,30 @@ impl Clipboard {
             // Very old programs do not answer TARGETS: try the usual text.
             return Some(Available { text: Some(a.UTF8_STRING), ..Default::default() });
         };
-        let t: Vec<Atom> = t.chunks_exact(4).map(|b| u32::from_ne_bytes([b[0], b[1], b[2], b[3]])).collect();
-        let first = |v: &[Atom]| v.iter().copied().find(|x| t.contains(x));
-        Some(Available {
-            text: first(&[a.UTF8_STRING, a.TEXT_PLAIN_UTF8, AtomEnum::STRING.into(), a.TEXT, a.TEXT_PLAIN]),
-            html: t.contains(&a.HTML),
-            image: first(&[a.PNG, a.JPEG, a.GIF, a.BMP]),
-            own: None,
-        })
+        let t: Vec<Atom> = t.chunks_exact(4).map(|b| u32::from_ne_bytes([b[0], b[1], b[2], b[3]])).take(1024).collect();
+        let text = [a.UTF8_STRING, a.TEXT_PLAIN_UTF8, AtomEnum::STRING.into(), a.TEXT, a.TEXT_PLAIN].into_iter().find(|x| t.contains(x));
+        Some(Available { text, targets: t, own: None })
+    }
+    /// Whether the selection carries a format (a MIME type such as `text/html`).
+    pub fn has(&self, av: &Available, mime: &str) -> bool {
+        match &av.own {
+            Some(Content::Data(o)) => o.has(mime),
+            Some(Content::Deferred) => false,
+            None => self.0.atom(mime).is_some_and(|x| av.targets.contains(&x)),
+        }
+    }
+    /// The data of a format of the selection.
+    pub fn read(&self, s: Selection, av: &Available, mime: &str) -> Option<Vec<u8>> {
+        if let Some(c) = &av.own {
+            return match c {
+                Content::Data(o) => o.get(mime).map(|v| v.to_vec()),
+                Content::Deferred => None,
+            };
+        }
+        let i = &self.0;
+        let x = i.atom(mime).filter(|x| av.targets.contains(x))?;
+        let (_, v) = i.convert(i.selection(s), x, PATIENCE)?;
+        (!v.is_empty()).then_some(v)
     }
     /// Plain text of the selection.
     pub fn text(&self, s: Selection, av: &Available) -> Option<String> {
@@ -277,25 +292,14 @@ impl Clipboard {
         (!s.is_empty()).then(|| s.to_string())
     }
     /// HTML of the selection, if it carries any.
+    #[cfg(test)]
     pub fn html(&self, s: Selection, av: &Available) -> Option<String> {
-        if let Some(Content::Data(o)) = &av.own {
-            return o.html.clone();
-        }
-        if !av.html {
-            return None;
-        }
-        let i = &self.0;
-        let (_, v) = i.convert(i.selection(s), i.atoms.HTML, PATIENCE)?;
-        crate::clipboard::decode(&v)
+        clip::decode_text(&self.read(s, av, clip::HTML)?)
     }
-    /// The image of the selection (PNG, JPEG, GIF or BMP, as the owner gives it).
+    /// The image of the selection, in the first format the owner offers.
+    #[cfg(test)]
     pub fn image(&self, s: Selection, av: &Available) -> Option<Vec<u8>> {
-        if let Some(Content::Data(o)) = &av.own {
-            return o.png.clone();
-        }
-        let i = &self.0;
-        let (_, v) = i.convert(i.selection(s), av.image?, PATIENCE)?;
-        (!v.is_empty()).then_some(v)
+        clip::IMAGES.iter().find(|m| self.has(av, m)).and_then(|m| self.read(s, av, m))
     }
 
     /// On exit: if a clipboard manager runs, it takes a copy of what was copied here
@@ -355,6 +359,25 @@ fn startup_remove(id: &str) -> Vec<u8> {
 }
 
 impl Inner {
+    /// The atom of a format name, asked to the server once.
+    fn atom(&self, name: &str) -> Option<Atom> {
+        let a = &self.atoms;
+        let known = [(clip::HTML, a.HTML), (clip::RTF, a.RTF), (clip::PNG, a.PNG), (clip::SHAPES, a.SHAPES), ("image/jpeg", a.JPEG), ("image/gif", a.GIF), ("image/bmp", a.BMP)];
+        if let Some(k) = known.iter().find(|k| k.0 == name) {
+            return Some(k.1);
+        }
+        if let Some(x) = lock(&self.names).get(name) {
+            return Some(*x);
+        }
+        let x = self.conn.intern_atom(false, name.as_bytes()).ok()?.reply().ok()?.atom;
+        lock(&self.names).insert(name.to_string(), x);
+        Some(x)
+    }
+    /// The format name of an atom we offer.
+    fn mime(&self, x: Atom) -> Option<&'static str> {
+        let a = &self.atoms;
+        [(a.HTML, clip::HTML), (a.RTF, clip::RTF), (a.PNG, clip::PNG), (a.SHAPES, clip::SHAPES), (a.JPEG, "image/jpeg"), (a.GIF, "image/gif"), (a.BMP, "image/bmp")].into_iter().find(|k| k.0 == x).map(|k| k.1)
+    }
     fn selection(&self, s: Selection) -> Atom {
         match s {
             Selection::Clipboard => self.atoms.CLIPBOARD,
@@ -374,6 +397,9 @@ impl Inner {
     /// Asks the owner of `selection` for `target` and waits for it, as long as the owner keeps
     /// sending within `patience`.
     fn convert(&self, selection: Atom, target: Atom, patience: Duration) -> Option<(Atom, Vec<u8>)> {
+        self.convert_until(selection, target, patience, Instant::now() + READ_LIMIT)
+    }
+    fn convert_until(&self, selection: Atom, target: Atom, patience: Duration, end: Instant) -> Option<(Atom, Vec<u8>)> {
         let _one = lock(&self.reading);
         lock(&self.state).read = Some(Read { selection, incr: false, kind: NONE, data: vec![], last: Instant::now(), done: None });
         let sent = self.conn.delete_property(self.window, self.atoms.TRANSFER).is_ok() && self.conn.convert_selection(self.window, selection, target, self.atoms.TRANSFER, CURRENT_TIME).is_ok() && self.conn.flush().is_ok();
@@ -384,7 +410,7 @@ impl Inner {
                 st.read = None;
                 return d;
             }
-            let left = patience.saturating_sub(r.last.elapsed());
+            let left = patience.saturating_sub(r.last.elapsed()).min(end.saturating_duration_since(Instant::now()));
             if !sent || left.is_zero() {
                 st.read = None;
                 return None;
@@ -528,20 +554,18 @@ impl Inner {
         let a = &self.atoms;
         let string: Atom = AtomEnum::STRING.into();
         let texts = [a.UTF8_STRING, a.TEXT_PLAIN_UTF8, string, a.TEXT, a.TEXT_PLAIN];
-        let (text, html, png) = match c {
-            Content::Data(o) => (!o.text.is_empty(), o.html.is_some(), o.png.is_some()),
-            Content::Deferred => (true, false, false),
+        let text = match c {
+            Content::Data(o) => o.has_text(),
+            Content::Deferred => true,
         };
         if target == a.TARGETS {
             let mut v = vec![a.TARGETS, a.TIMESTAMP, a.MULTIPLE];
             if text {
                 v.extend(texts);
             }
-            if html {
-                v.push(a.HTML);
-            }
-            if png {
-                v.push(a.PNG);
+            if let Content::Data(o) = c {
+                // Only the formats this side knows by atom: nothing is asked of the server here.
+                v.extend(o.formats().filter_map(|m| [(clip::HTML, a.HTML), (clip::RTF, a.RTF), (clip::PNG, a.PNG), (clip::SHAPES, a.SHAPES)].into_iter().find(|k| k.0 == m).map(|k| k.1)));
             }
             return Conv::Done(AtomEnum::ATOM.into(), 32, atoms32(&v));
         }
@@ -557,10 +581,9 @@ impl Inner {
             Conv::Done(target, 8, o.text.as_bytes().to_vec())
         } else if text && (target == string || target == a.TEXT_PLAIN) {
             Conv::Done(target, 8, latin1(&o.text))
-        } else if let (true, Some(h)) = (target == a.HTML, &o.html) {
-            Conv::Done(target, 8, h.as_bytes().to_vec())
-        } else if let (true, Some(p)) = (target == a.PNG, &o.png) {
-            Conv::Done(target, 8, p.clone())
+        } else if let Some(d) = self.mime(target).filter(|m| o.has(m)).and_then(|m| o.get(m)) {
+            // Made now, the first time someone asks.
+            Conv::Done(target, 8, d.to_vec())
         } else {
             Conv::No
         }
@@ -687,25 +710,18 @@ impl Lazy {
         }
         self.clip.as_ref()
     }
-    pub fn copy(&mut self, text: String, html: Option<String>) {
+    pub fn copy(&mut self, o: Arc<Offer>) {
         if let Some(c) = self.get() {
-            c.set(Selection::Clipboard, Content::Data(Arc::new(Offer { text, html, png: None })));
+            c.set(Selection::Clipboard, Content::Data(o));
         }
     }
-    pub fn paste_text(&mut self) -> Option<String> {
+    /// The formats of the clipboard, asked once per paste (on the first question).
+    fn formats(&mut self) -> Option<(Clipboard, &Available)> {
         let c = self.get()?.clone();
-        let av = c.available(Selection::Clipboard);
-        let t = av.as_ref().and_then(|a| c.text(Selection::Clipboard, a));
-        self.paste = av;
-        t
-    }
-    pub fn paste_html(&mut self) -> Option<String> {
-        let av = self.paste.take()?;
-        self.get()?.html(Selection::Clipboard, &av)
-    }
-    pub fn paste_image(&mut self) -> Option<Vec<u8>> {
-        let av = self.paste.take()?;
-        self.get()?.image(Selection::Clipboard, &av)
+        if self.paste.is_none() {
+            self.paste = c.available(Selection::Clipboard);
+        }
+        Some((c, self.paste.as_ref()?))
     }
     /// The window's selection is now empty or not: PRIMARY follows it, as in other X11 programs.
     pub fn selection_changed(&mut self, has: bool) {
@@ -742,6 +758,22 @@ impl Lazy {
         if let Some(c) = self.get() {
             c.activate(window, startup_id);
         }
+    }
+}
+
+impl clip::Source for Lazy {
+    fn text(&mut self) -> Option<String> {
+        // A paste starts here: what the clipboard has is asked anew.
+        self.paste = None;
+        let (c, av) = self.formats()?;
+        c.text(Selection::Clipboard, av)
+    }
+    fn has(&mut self, mime: &str) -> bool {
+        self.formats().is_some_and(|(c, av)| c.has(av, mime))
+    }
+    fn read(&mut self, mime: &str) -> Option<Vec<u8>> {
+        let (c, av) = self.formats()?;
+        c.read(Selection::Clipboard, av, mime)
     }
 }
 

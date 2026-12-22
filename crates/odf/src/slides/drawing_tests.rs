@@ -74,7 +74,7 @@ fn fodg() -> String {
     )
 }
 
-fn part(b: &[u8], n: &str) -> String {
+pub fn part(b: &[u8], n: &str) -> String {
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
     let mut s = String::new();
     z.by_name(n).unwrap().read_to_string(&mut s).unwrap();
@@ -118,6 +118,7 @@ fn summary(m: &Pres) -> Vec<String> {
         let kind = match &f.kind {
             Kind::Geom { prst, .. } => format!("geom:{prst}"),
             Kind::Custom(v) => format!("caminos:{}:{}", v.len(), v[0].cmds.iter().map(|c| match c { Cmd::M(..) => 'M', Cmd::L(..) => 'L', Cmd::C(..) | Cmd::Q(..) => 'C', Cmd::Z => 'Z' }).collect::<String>()),
+            Kind::Chart(_) => "chart".into(),
             Kind::Image { .. } => "imagen".into(),
             Kind::Table(_) => "tabla".into(),
             Kind::Group(h) => format!("grupo:{}", h.len()),

@@ -666,10 +666,11 @@ fn toc_with_headings() {
 #[test]
 fn paragraph_columns_and_sections() {
     let mut e = editor_with(&format!("{}{}", p("uno"), p("dos")));
-    let d = ParaProps { left: 36., right: 0., first_line: -18., before: 6., after: 12., line_spacing: LineRule::Multiple(1.5), align: Align::Justified, keep_next: true, widow_control: false, border: true, background: Some(0xFFEE00), keep_lines: true, page_break_before: false };
-    e.paragraphs_with((pos_at(&e, 0, 1), pos_at(&e, 0, 1)), &ParaFormat::Data(d.clone())).unwrap();
-    let pr = &e.paragraph(pos_at(&e, 0, 0).p).unwrap().prop;
-    assert_eq!(ParaProps::from_props(pr), d);
+    let side = Side { thickness: 0.5, color: 0, style: BorderStyle::Simple, space: 4. };
+    let d = PropP { left: 36., first_line: -18., before: 6., after: 12., line_spacing: LineRule::Multiple(1.5), align: Align::Justified, keep_next: true, widow_control: false, borders: [Some(side); 4], background: Some(0xFFEE00), keep_lines: true, ..e.paragraph(pos_at(&e, 0, 0).p).unwrap().prop.clone() };
+    let change = ParaChange::between(&e.paragraph(pos_at(&e, 0, 0).p).unwrap().prop, &d);
+    e.paragraphs_with((pos_at(&e, 0, 1), pos_at(&e, 0, 1)), &ParaFormat::Change(Box::new(change))).unwrap();
+    assert_eq!(e.paragraph(pos_at(&e, 0, 0).p).unwrap().prop, d);
     e.columns((e.start(), e.start()), 2).unwrap();
     assert_eq!(e.doc.sections[0].columns, 2);
     e.section_break((pos_at(&e, 0, 3), pos_at(&e, 0, 3))).unwrap();
@@ -808,4 +809,258 @@ fn from_the_header() {
     assert!(e.doc.sections[0].title_page);
     let o = Editor::new(e.bytes().unwrap()).unwrap();
     assert!(o.doc.sections[0].title_page && o.doc.sections[0].headers[1].is_some());
+}
+
+#[test]
+fn letter_case() {
+    let c = |k: LetterCase, t: &str| k.apply(t, 0, t.len());
+    assert_eq!(c(LetterCase::Upper, "straße ñu"), "STRASSE ÑU");
+    assert_eq!(c(LetterCase::Sentence, "HOLA. ADIÓS A RUST.ORG ¿QUÉ TAL? ¡BIEN!"), "Hola. Adiós a rust.org ¿qué tal? ¡Bien!");
+    assert_eq!(c(LetterCase::Title, "el mar de l'àvia"), "El Mar De L'àvia");
+    assert_eq!(c(LetterCase::Toggle, "aBc"), "AbC");
+    assert_eq!(c(LetterCase::Lower, "ΟΔΟΣ"), "οδος");
+    // What goes before decides.
+    assert_eq!(LetterCase::Title.apply("hola", 2, 4), "la");
+    assert_eq!(LetterCase::Sentence.apply("Uno. dos", 5, 8), "Dos");
+    let mut t = "hola gran mundo".to_string();
+    let mut v = vec![];
+    for _ in 0..4 {
+        t = c(LetterCase::next(&t), &t);
+        v.push(t.clone());
+    }
+    assert_eq!(v, ["Hola gran mundo", "Hola Gran Mundo", "HOLA GRAN MUNDO", "hola gran mundo"]);
+}
+
+#[test]
+fn letter_case_in_the_document() {
+    let mut e = editor_with("<w:p><w:r><w:t xml:space=\"preserve\">una gro</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>ße casa</w:t></w:r></w:p>");
+    // The word at the cursor, with its two formats.
+    let c = pos_at(&e, 0, 6);
+    e.letter_case((c, c), Some(LetterCase::Upper)).unwrap();
+    assert_eq!(texts(&e), ["una GROSSE casa"]);
+    assert!(xml(&mut e).contains("<w:b/></w:rPr><w:t>SSE casa"));
+    let s = (pos_at(&e, 0, 0), pos_at(&e, 0, 10));
+    let s = e.letter_case(s, None).unwrap();
+    assert_eq!(texts(&e), ["UNA GROSSE casa"]);
+    let s = e.letter_case(s, None).unwrap();
+    assert_eq!(texts(&e), ["una grosse casa"]);
+    e.letter_case(s, None).unwrap();
+    assert_eq!(texts(&e), ["Una grosse casa"]);
+    while e.undo(false).is_some() {}
+    assert_eq!(texts(&e), ["una große casa"]);
+    // Tracked: the old text is struck out and the new one inserted, each with its format.
+    e.doc.track_changes = true;
+    e.letter_case((pos_at(&e, 0, 0), pos_at(&e, 0, 11)), Some(LetterCase::Upper)).unwrap();
+    let x = xml(&mut e);
+    assert!(x.contains("<w:delText xml:space=\"preserve\">una gro</w:delText>") && x.contains("<w:t>UNA GRO</w:t>") && x.contains("<w:t xml:space=\"preserve\">SSE </w:t>") && x.matches("<w:b/>").count() == 3, "{x}");
+}
+
+#[test]
+fn all_the_character_formats() {
+    let mut e = editor_with(&p("letras"));
+    let s = (pos_at(&e, 0, 0), pos_at(&e, 0, 6));
+    let c = |e: &Editor| e.paragraph(e.start().p).unwrap().chunks[0].prop.clone();
+    e.format_value(s, &[CharFormat::Position(1), CharFormat::SmallCaps(true), CharFormat::Spacing(1.5), CharFormat::Raise(-3.), CharFormat::DoubleStrike(true), CharFormat::UnderlineKind(Some(Underline::Wave), Some(0xFF0000))]).unwrap();
+    let x = c(&e);
+    assert!(x.position == 1 && x.small_caps && !x.caps && x.char_spacing == 1.5 && x.raise == -3. && x.double_strike && !x.strike, "{x:?}");
+    assert_eq!((x.underline, x.underline_color), (Some(Underline::Wave), Some(0xFF0000)));
+    e.format_value(s, &[CharFormat::Caps(true), CharFormat::Strike(true), CharFormat::Position(0), CharFormat::UnderlineKind(Some(Underline::Thick), None)]).unwrap();
+    let x = c(&e);
+    assert!(x.position == 0 && !x.small_caps && x.caps && !x.double_strike && x.strike && x.underline == Some(Underline::Thick) && x.underline_color.is_none(), "{x:?}");
+    e.format_value(s, &[CharFormat::Hidden(true)]).unwrap();
+    assert!(xml(&mut e).contains("<w:vanish w:val=\"1\"/>"));
+}
+
+#[test]
+fn copy_the_format() {
+    let mut e = editor_with(&format!("<w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:b/><w:color w:val=\"FF0000\"/></w:rPr><w:t>rojo entero</w:t></w:r></w:p>{}{}", p("uno dos tres"), p("otro más")));
+    // Some letters: only their look, on the word clicked.
+    let f = e.pick_format((pos_at(&e, 0, 0), pos_at(&e, 0, 4))).unwrap();
+    let c = pos_at(&e, 1, 5);
+    e.brush((c, c), &f).unwrap();
+    let q = e.paragraph(c.p).unwrap();
+    assert_eq!(q.chunks.iter().map(|x| x.prop.bold).collect::<Vec<_>>(), [false, true, false]);
+    assert_eq!((q.chunks[1].prop.color, q.prop.align), (Some(0xFF0000), Align::Left));
+    // The paragraph, when nothing was selected.
+    let c = pos_at(&e, 0, 2);
+    let f = e.pick_format((c, c)).unwrap();
+    let c = pos_at(&e, 2, 1);
+    e.brush((c, c), &f).unwrap();
+    let q = e.paragraph(c.p).unwrap();
+    assert!(q.prop.align == Align::Center && q.chunks.iter().all(|x| x.prop.bold));
+    e.undo(false);
+    e.undo(false);
+    assert_eq!(texts(&e), ["rojo entero", "uno dos tres", "otro más"]);
+    assert!(!e.is_modified());
+}
+
+fn marks(e: &Editor) -> Vec<String> {
+    let mut v = vec![];
+    for s in &e.doc.sections {
+        paragraphs(&s.blocks, &mut |p| v.push(p.mark.as_ref().map(|m| m.text.clone()).unwrap_or_default()));
+    }
+    v
+}
+
+#[test]
+fn lists_to_choose() {
+    let mut e = editor_with(&["uno", "dos", "tres", "fuera"].map(p).concat());
+    let all = (pos_at(&e, 0, 0), pos_at(&e, 2, 1));
+    let one = |e: &Editor, n| (pos_at(e, n, 0), pos_at(e, n, 0));
+    e.set_list(all, &number_library()[1]).unwrap();
+    assert_eq!(marks(&e), ["1)", "2)", "3)", ""]);
+    e.paragraphs_with(one(&e, 1), &ParaFormat::Level(1)).unwrap();
+    assert_eq!(marks(&e), ["1)", "a)", "2)", ""]);
+    // With just the cursor, the whole list changes and each keeps its level.
+    e.set_list(one(&e, 2), &number_library()[3]).unwrap();
+    assert_eq!(marks(&e), ["1.", "1.1.", "2.", ""]);
+    // The next one goes on from it.
+    e.set_list(one(&e, 3), &number_library()[3]).unwrap();
+    assert_eq!(marks(&e), ["1.", "1.1.", "2.", "3."]);
+    // Made to measure, on top of what there is.
+    let (mut l, n) = e.list_levels(pos_at(&e, 1, 0).p).unwrap();
+    assert_eq!((n, &l), (1, &number_library()[3]));
+    l[1] = ListLevel { format: "upperRoman".into(), text: "Art. %2 -".into(), start: 4, left: 90., hanging: 30. };
+    e.set_list(one(&e, 1), &l).unwrap();
+    assert_eq!(marks(&e), ["1.", "Art. IV -", "2.", "3."]);
+    let q = e.paragraph(pos_at(&e, 1, 0).p).unwrap();
+    assert_eq!((q.prop.left, q.prop.first_line), (90., -30.));
+    e.set_list(one(&e, 0), &bullet_library()[5]).unwrap();
+    assert_eq!(marks(&e), ["✓", "–", "✓", "✓"]);
+    // Saved and read again.
+    let f = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!(marks(&f), marks(&e));
+    e.undo(false);
+    e.undo(false);
+    assert_eq!(marks(&e), ["1.", "1.1.", "2.", "3."]);
+}
+
+#[test]
+fn numbering_of_headings() {
+    let mut e = editor_with(&["Uno", "texto", "Dos", "Tres", "Cuatro"].map(p).concat());
+    let one = |e: &Editor, n| (pos_at(e, n, 0), pos_at(e, n, 0));
+    let style = |e: &mut Editor, n: usize, name: &str| {
+        let k = e.styles().into_iter().find(|s| s.1 == name).unwrap().0;
+        e.paragraphs_with(one(e, n), &ParaFormat::Style(k)).unwrap();
+    };
+    style(&mut e, 0, "Título 1");
+    style(&mut e, 2, "Título 2");
+    style(&mut e, 4, "Título 1");
+    assert!(e.chapters().is_none());
+    let s = one(&e, 0);
+    e.set_chapters(s, Some(&chapter_library("Capítulo")[0])).unwrap();
+    assert_eq!(marks(&e), ["1", "", "1.1", "", "2"]);
+    // Styles made afterwards are numbered too.
+    style(&mut e, 3, "Título 3");
+    assert_eq!(marks(&e), ["1", "", "1.1", "1.1.1", "2"]);
+    style(&mut e, 3, "Título 4");
+    assert_eq!(marks(&e)[3], "1.1.1.1");
+    assert_eq!(e.chapters().unwrap(), chapter_library("Capítulo")[0]);
+    e.set_chapters(s, Some(&chapter_library("Capítulo")[2])).unwrap();
+    assert_eq!(marks(&e)[..3], ["Capítulo 1", "", "1.1"]);
+    let f = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!(marks(&f), marks(&e));
+    e.set_chapters(s, None).unwrap();
+    assert!(marks(&e).iter().all(String::is_empty) && e.chapters().is_none());
+    e.undo(false);
+    assert_eq!(marks(&e)[4], "Capítulo 2");
+    while e.undo(false).is_some() {}
+    assert!(!e.is_modified() && marks(&e).iter().all(String::is_empty));
+}
+
+/// Typing in cells, notes and paragraphs with notes only touches their block; in the debug build
+/// every fast read is also compared with reading the whole document.
+#[test]
+fn typing_in_cells_notes_and_joins_is_local() {
+    let cell = |t: &str| format!("<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr>{}</w:tc>", p(t));
+    let li = |t: &str| format!("<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let tbl = |x: &str| format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr>{}{}</w:tr><w:tr>{}<w:tc><w:tcPr/>{x}</w:tc></w:tr></w:tbl>", cell("a"), cell("b"), cell("c"));
+    let mut e = editor_with(&[p("uno"), li("lista"), tbl(&li("en celda")), li("sigue"), tbl(&p("otra")), p("dos"), p("tres")].concat());
+    e.take_change();
+    let at = |e: &Editor, t: &str| {
+        let mut r = None;
+        paragraphs(&e.doc.sections[0].blocks, &mut |x| if x.logical() == t && r.is_none() { r = Some(x.id) });
+        TextPos { p: r.unwrap(), i: 0 }
+    };
+    for (t, block) in [("a", 2), ("en celda", 2), ("otra", 4), ("sigue", 3), ("dos", 5)] {
+        let s = at(&e, t);
+        let s = e.write((s, s), "x", &[]).unwrap();
+        assert_eq!(e.take_change(), Change::Paragraph(0, block), "{t}");
+        e.write(s, "y", &[]).unwrap();
+        assert_eq!(e.take_change(), Change::Paragraph(0, block), "{t}");
+    }
+    e.undo(false).unwrap();
+    assert_eq!(e.take_change(), Change::Paragraph(0, 5));
+    // Backspace at the start joins two paragraphs, undo parts them again.
+    let s = at(&e, "tres");
+    let s = e.delete_forward(s, -1, false).unwrap();
+    assert_eq!((e.take_change(), texts(&e).last().unwrap().as_str(), s.0.i), (Change::Join(0, 5), "dostres", 3));
+    e.undo(false).unwrap();
+    assert_eq!((e.take_change(), texts(&e).last().unwrap().as_str()), (Change::Split(0, 5), "tres"));
+    e.undo(true).unwrap();
+    assert_eq!(e.take_change(), Change::Join(0, 5));
+    // Joining to a list or splitting one changes the numbers after it.
+    let s = at(&e, "xysigue");
+    e.split((s, s)).unwrap();
+    assert_eq!(e.take_change(), Change::All);
+    // A note: its text and that of the paragraph it is in.
+    let s = at(&e, "uno");
+    e.insert_note((TextPos { i: 3, ..s }, TextPos { i: 3, ..s }), false).unwrap();
+    assert_eq!(e.take_change(), Change::All);
+    let n = e.doc.notes[0].blocks.iter().find_map(|b| if let Block::Paragraph(p) = b { Some(p.id) } else { None }).unwrap();
+    let s = TextPos { p: n, i: e.len(n) };
+    e.write((s, s), "nota", &[]).unwrap();
+    assert_eq!(e.take_change(), Change::Paragraph(0, 0));
+    let s = TextPos { i: 1, ..e.start() };
+    e.write((s, s), "z", &[]).unwrap();
+    assert_eq!(e.take_change(), Change::Paragraph(0, 0));
+    assert_eq!(e.end_of(n).p, n);
+    assert_eq!(e.end_of(s.p).p, *e.doc.sections[0].blocks.iter().rev().find_map(|b| if let Block::Paragraph(p) = b { Some(&p.id) } else { None }).unwrap());
+}
+
+#[test]
+fn a_paragraph_change_touches_only_what_it_says() {
+    let ppr = "<w:pPr><w:keepNext/><w:pBdr><w:top w:val=\"wave\" w:sz=\"12\" w:space=\"1\" w:color=\"FF0000\"/><w:between w:val=\"single\" w:sz=\"4\"/></w:pBdr><w:tabs><w:tab w:val=\"bar\" w:pos=\"300\"/><w:tab w:val=\"left\" w:leader=\"heavy\" w:pos=\"2000\"/></w:tabs><w:spacing w:beforeAutospacing=\"1\" w:after=\"100\"/><w:ind w:start=\"500\" w:hanging=\"200\"/></w:pPr>";
+    let mut e = editor_with(&format!("<w:p>{ppr}<w:r><w:t>uno</w:t></w:r></w:p>{}", p("dos")));
+    let was = xml(&mut e);
+    let sel = (pos_at(&e, 0, 0), pos_at(&e, 1, 1));
+    let side = Side { thickness: 1.5, color: 0x00AA00, style: BorderStyle::Dashed, space: 3. };
+    let now = e.paragraph(sel.0.p).unwrap().prop.clone();
+    let mut to = now.clone();
+    to.left = 40.;
+    to.borders[2] = Some(side);
+    to.tabs.push(TabStop { pos: 200., kind: Align::Left, decimal: true, leader: Some('.') });
+    to.outline = Some(2);
+    to.no_hyphenation = true;
+    let c = ParaChange::between(&now, &to);
+    assert_eq!((c.right, c.keep_next, c.before, c.background), (None, None, None, None));
+    e.paragraph_format(sel, &c, None).unwrap();
+    let x = xml(&mut e);
+    for s in ["w:val=\"wave\"", "<w:between ", "w:val=\"bar\"", "w:leader=\"heavy\"", "w:beforeAutospacing=\"1\"", "w:hanging=\"200\"", "w:left=\"800\"", "<w:keepNext/>"] {
+        assert!(x.contains(s), "{s}: {x}");
+    }
+    assert!(!x.contains("w:start="));
+    assert_eq!(e.paragraph(sel.0.p).unwrap().prop, to);
+    // The second one only got what changed.
+    let q = &e.paragraph(sel.1.p).unwrap().prop;
+    assert!(q.left == 40. && q.borders[2] == Some(side) && q.outline == Some(2) && !q.keep_next && q.first_line == 0.);
+    e.undo(false).unwrap();
+    assert_eq!(xml(&mut e), was);
+    // Nothing to change, no step.
+    let n = e.undo_step_count();
+    e.paragraph_format(sel, &ParaChange::default(), None).unwrap();
+    assert_eq!(e.undo_step_count(), n);
+}
+#[test]
+fn format_and_drop_cap_are_one_step() {
+    let mut e = editor_with(&p("Érase una vez"));
+    let was = xml(&mut e);
+    let at = pos_at(&e, 0, 0);
+    let cap = edit::DropCapSettings { lines: 3, letters: 1, distance: 4. };
+    let d = ParaChange { after: Some(10.), keep_lines: Some(true), ..Default::default() };
+    let s = e.paragraph_format((at, at), &d, Some(Some(cap))).unwrap();
+    assert_eq!(e.drop_cap_at(s.1.p), Some(cap));
+    assert_eq!(e.paragraph(s.1.p).unwrap().prop.after, 10.);
+    e.undo(false).unwrap();
+    assert_eq!(xml(&mut e), was);
 }

@@ -1,0 +1,206 @@
+//! What Calc's data tools write, read by LibreOffice and written again by it. Needs LibreOffice:
+//! `cargo test -p odf --test libreoffice_calc -- --ignored`.
+use spreadsheet::edit::Editor;
+use spreadsheet::{Range, Restyle, Workbook};
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+
+struct Lo(PathBuf);
+impl Lo {
+    fn new(name: &str) -> Lo {
+        let d = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("calc-lo-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("out")).unwrap();
+        Lo(d)
+    }
+    /// The file written again by LibreOffice, in another format.
+    fn convert(&self, b: &[u8], from: &str, to: &str) -> Vec<u8> {
+        let f = self.0.join(format!("x.{from}"));
+        std::fs::write(&f, b).unwrap();
+        let st = Command::new("timeout")
+            .args(["120", "soffice", &format!("-env:UserInstallation=file://{}", self.0.join("profile").display()), "--headless", "--norestore", "--convert-to", to, "--outdir"])
+            .arg(self.0.join("out"))
+            .arg(&f)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .unwrap();
+        assert!(st.success());
+        std::fs::read(self.0.join("out").join(format!("x.{to}"))).unwrap()
+    }
+    /// The three ways a workbook of ours goes through LibreOffice.
+    fn trips(&self, xlsx: &[u8]) -> Vec<(&'static str, Workbook)> {
+        let ods = odf::sheets::from_xlsx(xlsx).unwrap().bytes;
+        let back = |b: &[u8]| book(&odf::sheets::to_xlsx(b).unwrap().bytes);
+        if let Ok(d) = std::env::var("CALC_LO_KEEP") {
+            std::fs::write(PathBuf::from(&d).join("ours.xlsx"), xlsx).unwrap();
+            std::fs::write(PathBuf::from(&d).join("ours.ods"), &ods).unwrap();
+            std::fs::write(PathBuf::from(&d).join("lo.ods"), self.convert(xlsx, "xlsx", "ods")).unwrap();
+        }
+        vec![
+            ("our xlsx, its xlsx", book(&self.convert(xlsx, "xlsx", "xlsx"))),
+            ("our xlsx, its ods", back(&self.convert(xlsx, "xlsx", "ods"))),
+            ("our ods, its xlsx", book(&self.convert(&ods, "ods", "xlsx"))),
+            ("our ods, its ods", back(&self.convert(&ods, "ods", "ods"))),
+        ]
+    }
+}
+impl Drop for Lo {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+fn book(b: &[u8]) -> Workbook {
+    Workbook::from_package(&mut ooxml::Package::from_bytes(b.to_vec()).unwrap(), &mut |_| {}).unwrap()
+}
+fn edited(f: impl FnOnce(&mut Editor, &mut Workbook)) -> Vec<u8> {
+    let b = spreadsheet::blank::template("Hoja1").write().unwrap();
+    let mut l = book(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    let rows = [["Zona", "Ventas"], ["Norte", "10"], ["Sur", "20"], ["Norte", "30"], ["Este", "5"], ["Oeste", "10"]];
+    let v = rows.iter().enumerate().flat_map(|(f, r)| r.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect();
+    e.write(&mut l, 0, v).unwrap();
+    f(&mut e, &mut l);
+    e.bytes(&l).unwrap()
+}
+
+#[test]
+#[ignore]
+fn headers_and_color_filters() {
+    let p = |a: &str, b: &str| (a.to_string(), b.to_string());
+    let x = edited(|e, l| {
+        e.headers_and_footers(l, 0, p("&LIzq&C&A&R&D &T", "&CPágina &P de &N"), Some(p("&CPar", "&C&P")), Some(p("&CPrimera", "&R&F"))).unwrap();
+        e.style(l, 0, Range::read("A2:A3").unwrap(), &|_, _| vec![Restyle::Fill(Some(0xFFFF00))]).unwrap();
+        e.style(l, 0, Range::read("B3:B4").unwrap(), &|_, _| vec![Restyle::Color(Some(0xFF0000))]).unwrap();
+        e.filter_values(l, 0, Range::read("A1:B6")).unwrap();
+        e.filter_by_color(l, 0, 0, true, Some(0xFFFF00)).unwrap();
+        e.filter_by_color(l, 0, 1, false, Some(0xFF0000)).unwrap();
+    });
+    let ours = book(&x);
+    let shape = |l: &Workbook| (0..6).filter(|f| l.sheets[0].height.size(*f) > 0.).collect::<Vec<u32>>();
+    assert_eq!(shape(&ours), [0, 2]);
+    for (what, l) in Lo::new("headers").trips(&x) {
+        let (a, b) = (&l.sheets[0], &ours.sheets[0]);
+        let texts = |h: &spreadsheet::Sheet| {
+            let p = &h.print;
+            // LibreOffice writes the font of each part.
+            let f = spreadsheet::header_footer::Fields { page: 1, pages: 2, date: "D", time: "T", file: "F", sheet: "S" };
+            let t = |s: &str| spreadsheet::header_footer::printed(s, &f);
+            [Some((p.header.clone(), p.footer.clone())), p.even.clone(), p.first.clone()].map(|p| p.map(|p| (t(&p.0), t(&p.1))))
+        };
+        assert_eq!(texts(a), texts(b), "{what}");
+        assert_eq!(shape(&l), [0, 2], "{what}");
+        let colors = |h: &spreadsheet::Sheet| {
+            h.filter.as_ref().map(|g| g.criteria.iter().map(|(c, k)| match k {
+                spreadsheet::filter::Criterion::Color { background, color, .. } => (*c, *background, *color),
+                k => panic!("{what}: {k:?}"),
+            }).collect::<Vec<_>>())
+        };
+        assert_eq!(colors(a), colors(b), "{what}");
+    }
+}
+
+#[test]
+#[ignore]
+fn filter_without_background() {
+    let x = edited(|e, l| {
+        e.style(l, 0, Range::read("A2:A3").unwrap(), &|_, _| vec![Restyle::Fill(Some(0xFFFF00))]).unwrap();
+        e.filter_values(l, 0, Range::read("A1:B6")).unwrap();
+        e.filter_by_color(l, 0, 0, true, None).unwrap();
+    });
+    for (what, l) in Lo::new("nofill").trips(&x) {
+        let k = l.sheets[0].filter.as_ref().and_then(|g| g.criteria.get(&0).cloned());
+        // LibreOffice writes black in XLSX for «no background»; what it understood is in its ODS.
+        assert!(what.ends_with("xlsx") || matches!(k, Some(spreadsheet::filter::Criterion::Color { background: true, color: None, .. })), "{what}: {k:?}");
+        assert_eq!((0..6).filter(|f| l.sheets[0].height.size(*f) > 0.).collect::<Vec<u32>>(), [0, 3, 4, 5], "{what}");
+    }
+}
+
+fn drawn() -> Vec<u8> {
+    use spreadsheet::shapes::{Place, Shape};
+    use spreadsheet::sparklines::{Class, Group};
+    edited(|e, l| {
+        e.write(l, 0, vec![(10, 0, "1".into()), (10, 1, "-2".into()), (10, 2, "3".into()), (11, 0, "4".into()), (11, 1, "5".into()), (11, 2, "2".into())]).unwrap();
+        let g = Group { class: Class::Column, series: 0x112233, negative: Some(0xFF0000), height: Some(0x00AA00), min: Some(-4.), ..Default::default() };
+        let r = |s| Range::read(s).unwrap();
+        e.insert_sparklines(l, 0, r("D11:D12"), (0, r("A11:C12")), &g).unwrap();
+        e.insert_sparklines(l, 0, r("E11"), (0, r("A11:C11")), &Group { last: Some(0xFF00FF), ..Default::default() }).unwrap();
+        let mut s = Shape::new("ellipse");
+        (s.text, s.bold, s.size, s.color) = ("Uno & dos\nTres".into(), true, 14., 0xAA0000);
+        e.insert_shape(l, 0, [300., 20., 160., 90.], &s).unwrap();
+        let mut s = Shape::new("wedgeRoundRectCallout");
+        (s.fill, s.across, s.down, s.width) = (None, Place::End, Place::End, 4.);
+        s.text = "Nota".into();
+        e.insert_shape(l, 0, [500., 20., 120., 60.], &s).unwrap();
+        let mut s = Shape::new("straightConnector1");
+        s.heads.1 = true;
+        s.flip.1 = true;
+        e.insert_shape(l, 0, [300., 130., 200., 50.], &s).unwrap();
+    })
+}
+
+#[test]
+#[ignore]
+fn shapes_and_sparklines() {
+    use spreadsheet::shapes::{Outline, Place, Shape};
+    use spreadsheet::sparklines::Class;
+    for (what, l) in Lo::new("drawn").trips(&drawn()) {
+        let h = &l.sheets[0];
+        let v: Vec<_> = h.sparklines.iter().map(|m| (m.cell, m.data.a1(), m.group.class, m.group.series, m.group.negative, m.group.height, m.group.last, m.group.min)).collect();
+        assert_eq!(
+            v,
+            [
+                ((10, 3), "A11:C11".to_string(), Class::Column, 0x112233, Some(0xFF0000), Some(0x00AA00), None, Some(-4.)),
+                ((10, 4), "A11:C11".to_string(), Class::Line, 0x376092, None, None, Some(0xFF00FF), None),
+                ((11, 3), "A12:C12".to_string(), Class::Column, 0x112233, Some(0xFF0000), Some(0x00AA00), None, Some(-4.)),
+            ],
+            "{what}"
+        );
+        let shapes: Vec<(&Shape, [f64; 4])> = h.objects.iter().filter_map(|o| if let spreadsheet::Content::Shape(s) = &o.content { Some((&**s, spreadsheet::objects::bbox(h, &o.anchor))) } else { None }).collect();
+        assert_eq!(shapes.len(), 3, "{what}");
+        // Its columns are not as wide as ours to the pixel.
+        let near = |a: [f64; 4], b: [f64; 4]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 4. + y * 0.25);
+        let (s, b) = shapes[0];
+        assert!(matches!(&s.outline, Outline::Preset(p, _) if p == "ellipse"), "{what}: {:?}", s.outline);
+        assert_eq!((s.text.as_str(), s.bold, s.size, s.color, s.fill, s.border, s.across, s.down), ("Uno & dos\nTres", true, 14., 0xAA0000, Some(0xDDE8F7), Some(0x3A6EA5), Place::Middle, Place::Middle), "{what}");
+        assert!(near(b, [300., 20., 160., 90.]), "{what}: {b:?}");
+        let (s, b) = shapes[1];
+        assert!(matches!(&s.outline, Outline::Preset(p, _) if p == "wedgeRoundRectCallout"), "{what}: {:?}", s.outline);
+        assert_eq!((s.text.as_str(), s.fill, s.across, s.down), ("Nota", None, Place::End, Place::End), "{what}");
+        assert!((s.width - 4.).abs() < 0.2 && near(b, [500., 20., 120., 60.]), "{what}: {b:?} {}", s.width);
+        let (s, b) = shapes[2];
+        assert!(s.line && s.heads == (false, true) && s.flip == (false, true), "{what}: {s:?}");
+        assert!(near(b, [300., 130., 200., 50.]), "{what}: {b:?}");
+    }
+}
+
+#[test]
+#[ignore]
+fn data_tables_and_scenarios() {
+    let r = |s: &str| Range::read(s).unwrap();
+    let x = edited(|e, l| {
+        let rows = [("D1", "=B2*10+B3"), ("F1", "=B2*10+B3"), ("C2", "1"), ("C3", "2"), ("G1", "3"), ("H1", "4"), ("F2", "7"), ("C6", "=B3*2"), ("D5", "8"), ("E5", "9"), ("J1", "=B2*2")];
+        e.write(l, 0, rows.iter().map(|(a, t)| (r(a).f0, r(a).c0, t.to_string())).collect()).unwrap();
+        e.insert_data_table(l, 0, r("C1:D3"), None, Some((1, 1))).unwrap();
+        e.insert_data_table(l, 0, r("F1:H2"), Some((1, 1)), Some((2, 1))).unwrap();
+        e.insert_data_table(l, 0, r("C5:E6"), Some((2, 1)), None).unwrap();
+        e.save_scenario(l, 0, "Bajo", "poco", &[r("B2:B3")]).unwrap();
+        e.write(l, 0, vec![(1, 1, "7".into()), (2, 1, "texto".into())]).unwrap();
+        e.save_scenario(l, 0, "Alto", "", &[r("B2:B3")]).unwrap();
+        e.show_scenario(l, 0, 0).unwrap();
+    });
+    let ours = book(&x);
+    for (what, l) in Lo::new("tables").trips(&x) {
+        let seen = |a: &str| l.visible(&l.sheets[0], r(a).f0, r(a).c0);
+        assert_eq!(["D2", "D3", "G2", "H2", "D6", "E6"].map(seen), ["30", "40", "37", "47", "16", "18"], "{what}");
+        if what.ends_with("ods") {
+            let mut v = l.sheets[0].data_tables.clone();
+            let mut w = ours.sheets[0].data_tables.clone();
+            v.sort_by_key(|t| (t.range.f0, t.range.c0));
+            w.sort_by_key(|t| (t.range.f0, t.range.c0));
+            assert_eq!(v, w, "{what}");
+        }
+        let s = &l.sheets[0].scenarios;
+        assert_eq!(s.iter().map(|s| (s.name.as_str(), s.cells.clone())).collect::<Vec<_>>(), ours.sheets[0].scenarios.iter().map(|s| (s.name.as_str(), s.cells.clone())).collect::<Vec<_>>(), "{what}");
+    }
+}

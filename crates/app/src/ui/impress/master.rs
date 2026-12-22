@@ -89,6 +89,9 @@ impl SlidesView {
     pub(in crate::ui) fn clamp_scroll(&mut self) {
         if self.current < MASTER {
             self.current = self.current.min(self.num().saturating_sub(1));
+        } else if self.editor.as_ref().is_some_and(|e| e.masters().get(self.current - MASTER).is_none_or(|m| m.class == MasterKind::Theme)) {
+            // The one in view was undone.
+            self.current = MASTER;
         }
     }
     /// Shows the master of the slide in view (its layout), to edit it.
@@ -218,7 +221,7 @@ impl SlidesView {
         }
         self.master_rows().into_iter().find(|r| y >= r.bbox[1] - 4. && y <= r.bbox[1] + r.bbox[3] + 26.).map(|r| r.i)
     }
-    fn go_to_master(&mut self, i: usize) {
+    pub(super) fn go_to_master(&mut self, i: usize) {
         if i != self.current {
             self.leave_text();
             self.sel.clear();
@@ -412,8 +415,7 @@ impl App {
         if !std::mem::take(&mut v.extra.background_image) {
             return false;
         }
-        let read_back = std::fs::metadata(path).map_err(|e| e.to_string()).and_then(|m| if m.len() > 50 << 20 { Err("la imagen es demasiado grande".to_string()) } else { std::fs::read(path).map_err(|e| e.to_string()) });
-        match read_back.and_then(|b| render::image_size(&b).map(|x| (b, x.2)).ok_or_else(|| "ese archivo no es una imagen PNG, JPEG, GIF o BMP".to_string())) {
+        match crate::ui::pictures::from_file(path, &mut self.fonts).map(|p| (p.bytes, p.ext)) {
             Ok((b, ext)) => {
                 self.with_slides(|v, _| {
                     let i = v.current;
@@ -478,7 +480,7 @@ impl App {
         o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: 1., color: t.line });
         let my = n[1] + (n[3] - 30.) / 2.;
         let mut x = n[0] + 10.;
-        for (s, a) in [("Fondo…", Action::Impress(Op::Master(OpP::BackgroundMenu))), ("Colores y fuentes…", Action::Impress(Op::Master(OpP::ThemeMenu)))] {
+        for (s, a) in [("Fondo…", Action::Impress(Op::Master(OpP::BackgroundMenu))), ("Colores y fuentes…", Action::Impress(Op::Master(OpP::ThemeMenu))), ("Patrones…", super::deck::deck(super::deck::DeckCmd::MasterMenu))] {
             x += self.dialog_button(o, s, x, my, false, a, t) + 8.;
         }
         let w = self.width("Cerrar vista de patrón", SIZE, false) + 28.;

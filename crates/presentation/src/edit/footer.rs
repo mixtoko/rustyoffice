@@ -107,7 +107,7 @@ impl Editor {
     fn footer_idx(&mut self, i: usize) -> Vec<(String, Option<String>)> {
         self.ensure_masters();
         let Some(part) = self.layout_of(i).and_then(|k| self.layouts.get(k)).map(|d| d.part.clone()) else { return vec![] };
-        let Some(k) = self.master_info.iter().position(|p| p.part == part) else { return vec![] };
+        let Some(k) = self.state.infos.iter().position(|p| p.part == part) else { return vec![] };
         let Ok(x) = self.xml(MASTER + k) else { return vec![] };
         let mut v = vec![];
         for f in tree_of(&x.0.root).into_iter().flat_map(|t| t.elems()) {
@@ -138,7 +138,7 @@ pub fn today_date() -> String {
     format!("{d}/{m}/{a}")
 }
 /// Year, month and day of a day count from 1970-01-01.
-fn civil(z: i64) -> (i64, u32, u32) {
+pub(super) fn civil(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);

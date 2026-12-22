@@ -1,0 +1,231 @@
+use super::*;
+use crate::ui::tests::Bench;
+#[test]
+fn written_data() {
+    assert_eq!(read_data("a1:c5").unwrap(), (None, Range::read("A1:C5").unwrap()));
+    assert_eq!(read_data("'Mis datos'!$A$1:$B$9").unwrap(), (Some("Mis datos".into()), Range::read("A1:B9").unwrap()));
+    assert!(read_data("hola").is_err());
+    assert_eq!(data_text(&Some((Some("Mis datos".into()), Range::read("A1:B9").unwrap()))), "'Mis datos'!A1:B9");
+}
+
+fn dialog(b: &Bench) -> &Dialog {
+    b.app.dialog.as_ref().expect("the dialog is open")
+}
+fn act(b: &mut Bench, a: Act) {
+    b.app.dialog_action(a);
+    b.paint();
+}
+fn write(b: &mut Bench, id: u8, s: &str) {
+    let d = b.app.dialog.as_mut().unwrap();
+    d.focus = id;
+    d.set(id, s);
+    b.paint();
+}
+fn types(b: &mut Bench, s: &str) {
+    for c in s.chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+}
+fn no_note(b: &Bench) {
+    assert_eq!(dialog(b).note, None);
+}
+/// The chart that a dialog opened again shows.
+fn drawings(b: &mut Bench) -> Vec<Chart> {
+    match b.app.view() {
+        Some(View::Sheet(v)) => v.sheet().unwrap().objects.iter().filter_map(|o| if let Object::Chart(g) = &o.content { Some(v.workbook.refreshed_chart(g, v.idx)) } else { None }).collect(),
+        _ => vec![],
+    }
+}
+fn doc_chart(b: &mut Bench) -> Option<(Chart, Option<Vec<u8>>)> {
+    let f = &mut b.app.fonts;
+    match b.app.tabs.get_mut(b.app.current).map(|p| &mut p.view) {
+        Some(View::Word(v)) => {
+            let e = v.editor_mut()?;
+            let id = (1..5000).find(|i| e.is_chart(*i))?;
+            e.chart(id)
+        }
+        Some(View::Slides(v)) => {
+            let i = v.current;
+            let e = v.editor.as_mut()?;
+            let id = (1..5000).find(|s| e.is_chart(i, *s))?;
+            e.chart(i, id, f)
+        }
+        _ => None,
+    }
+}
+
+#[test]
+fn every_page_of_every_kind() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    for k in 0..preset::COUNT {
+        act(&mut b, Act::Open(Open::NewChart));
+        act(&mut b, Act::Choose(KIND, k as u16));
+        no_note(&b);
+        for t in 0..5 {
+            act(&mut b, Act::Choose(TAB, t));
+            // Everything that can be touched, twice: as it was.
+            let v: Vec<(u8, Kind, usize, usize)> = dialog(&b).order.iter().filter(|x| ![TAB, KIND, SWAP, DELETE_COLUMN, DELETE_ROW].contains(&x.0)).copied().collect();
+            for (id, kind, now, n) in v {
+                match kind {
+                    Kind::Checkbox => (0..2).for_each(|_| act(&mut b, Act::Toggle(id))),
+                    Kind::Options => (0..n).chain([now]).for_each(|i| act(&mut b, Act::Choose(id, i as u16))),
+                    _ => {}
+                }
+                // Asked to leave the main axis without series, it says so.
+                b.app.dialog.as_mut().unwrap().note = None;
+            }
+            assert!(dialog(&b).bboxes.values().all(|c| c[0] + c[2] < 875. && c[1] + c[3] < 560.), "kind {k} page {t}: {:?}", dialog(&b).bboxes);
+        }
+    }
+    act(&mut b, Act::Cancel);
+    assert!(b.app.dialog.is_none() && doc_chart(&mut b).is_none());
+}
+
+#[test]
+fn a_document_gets_a_chart_and_changes_it() {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    b.paint();
+    act(&mut b, Act::Open(Open::NewChart));
+    act(&mut b, Act::Choose(KIND, preset::LINES as u16));
+    act(&mut b, Act::Choose(TAB, 1));
+    // The names and values are typed, moving with the usual keys.
+    act(&mut b, Act::Grid(CELLS, GridOp::At(0, 1)));
+    types(&mut b, "Ventas");
+    b.key(Key::Enter, false);
+    types(&mut b, "12,5");
+    b.key(Key::Tab, false);
+    types(&mut b, "7");
+    // One more row and one more series.
+    act(&mut b, Act::Grid(CELLS, GridOp::At(5, 0)));
+    types(&mut b, "Otoño");
+    act(&mut b, Act::Grid(CELLS, GridOp::At(0, 4)));
+    types(&mut b, "Nueva");
+    b.key(Key::Down, false);
+    types(&mut b, "3");
+    act(&mut b, Act::Choose(TAB, 2));
+    write(&mut b, TITLE, "Año");
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let (g, book) = doc_chart(&mut b).unwrap();
+    let s: Vec<&Series> = g.series().collect();
+    assert_eq!((g.title.as_deref(), preset::kind_of(&g), s.len()), (Some("Año"), preset::LINES, 4));
+    assert_eq!((s[0].name.as_str(), s[0].values[0], s[1].values[0], s[3].name.as_str(), s[3].values[0]), ("Ventas", Some(12.5), Some(7.), "Nueva", Some(3.)));
+    assert_eq!((s[0].categories.len(), s[0].categories[4].as_str(), s[0].refs[2].as_deref()), (5, "Otoño", Some("Sheet1!$B$2:$B$6")));
+    // The workbook says the same.
+    let w = ::spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(book.unwrap()).unwrap(), &mut |_| {}).unwrap();
+    assert_eq!(w.refreshed_chart(&g, 0).series().nth(3).unwrap().values, s[3].values);
+
+    // Chosen with a click and opened with a double click.
+    b.paint();
+    let Some(View::Word(v)) = b.app.view() else { panic!() };
+    let o = v.pages[0].objects[0].bbox;
+    let c = v.to_screen(0, o);
+    let (x, y) = (c[0] + c[2] / 2., c[1] + 40.);
+    b.click(x, y);
+    assert!(b.app.chosen_chart());
+    b.app.press(x, y, Mods::default(), 2);
+    b.app.release(x, y);
+    b.paint();
+    act(&mut b, Act::Choose(TAB, 1));
+    // A table from a sheet, with its names.
+    b.app.dialog_action(Act::Grid(CELLS, GridOp::At(0, 0)));
+    b.app.paste_dialog("\tX\tY\nene\t1\t2\nfeb\t3\t4\n");
+    b.paint();
+    act(&mut b, Act::Accept);
+    let g = doc_chart(&mut b).unwrap().0;
+    assert_eq!((g.series().next().unwrap().name.as_str(), g.series().nth(1).unwrap().values[1]), ("X", Some(4.)));
+    // One step back.
+    b.key(Key::Char('z'), true);
+    assert_eq!(doc_chart(&mut b).unwrap().0.series().next().unwrap().name, "Ventas");
+    b.key(Key::Char('z'), true);
+    assert!(doc_chart(&mut b).is_none());
+}
+
+#[test]
+fn a_slide_gets_a_chart_and_changes_it() {
+    let mut b = Bench::new();
+    b.app.suite.component = crate::component::Component::Impress;
+    b.app.open(crate::dispatch::NEW_DOC.into());
+    b.paint();
+    act(&mut b, Act::Open(Open::NewChart));
+    act(&mut b, Act::Choose(KIND, preset::PIE as u16));
+    act(&mut b, Act::Choose(TAB, 2));
+    act(&mut b, Act::Toggle(L_PERCENT));
+    act(&mut b, Act::Choose(TAB, 4));
+    act(&mut b, Act::Choose(POINT, 2));
+    act(&mut b, Act::Color(COLOR, Some(0x112233)));
+    write(&mut b, APART, "20");
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let (g, book) = doc_chart(&mut b).unwrap();
+    let s = g.series().next().unwrap();
+    assert_eq!((s.labels.percent, s.point_colors.contains(&(1, 0x112233)), s.point_explosion.as_slice(), book.is_some()), (true, true, &[(1, 20)][..], true));
+    // It is left chosen, so it can be changed at once; nothing changed is no step.
+    assert!(b.app.chosen_chart());
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Accept);
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(TAB, 1));
+    act(&mut b, Act::Grid(CELLS, GridOp::At(2, 0)));
+    act(&mut b, Act::Button(DELETE_ROW));
+    act(&mut b, Act::Accept);
+    assert_eq!(doc_chart(&mut b).unwrap().0.series().next().unwrap().values.len(), 3);
+    b.key(Key::Char('z'), true);
+    assert_eq!(doc_chart(&mut b).unwrap().0.series().next().unwrap().values.len(), 4);
+    b.key(Key::Char('z'), true);
+    assert!(doc_chart(&mut b).is_none());
+}
+
+#[test]
+fn the_chart_of_a_sheet() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    b.app.paste("mes\ta\tb\nene\t1\t5\nfeb\t2\t6\nmar\t4\t3\n");
+    b.paint();
+    b.app.make(Action::Chart(0));
+    b.paint();
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(TAB, 1));
+    assert_eq!(dialog(&b).text(RANGE), "A1:C4");
+    // Each row a series, and back.
+    act(&mut b, Act::Toggle(BY_ROWS));
+    no_note(&b);
+    assert_eq!(drawings(&mut b)[0].series().count(), 2, "nothing until it is accepted");
+    act(&mut b, Act::Choose(TAB, 3));
+    act(&mut b, Act::Choose(AXIS, 1));
+    write(&mut b, A_MAX, "10");
+    write(&mut b, A_MIN, "20");
+    act(&mut b, Act::Accept);
+    assert!(dialog(&b).note.is_some());
+    write(&mut b, A_MIN, "-1,5");
+    act(&mut b, Act::Choose(TAB, 4));
+    act(&mut b, Act::Choose(TREND, 1));
+    act(&mut b, Act::Toggle(EQUATION));
+    act(&mut b, Act::Choose(ERROR, 2));
+    write(&mut b, E_SIZE, "10");
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let g = drawings(&mut b).remove(0);
+    let s: Vec<&Series> = g.series().collect();
+    assert_eq!((s.len(), s[0].name.as_str(), g.y.max, g.y.min), (3, "ene", Some(10.), Some(-1.5)));
+    assert!(s[0].trends[0].equation && s[0].errors[0].size == ErrorSize::Percent(10.));
+    // Its cells still move it, and one step undoes everything.
+    act(&mut b, Act::Open(Open::Chart));
+    act(&mut b, Act::Choose(TAB, 1));
+    act(&mut b, Act::Choose(SERIES, 2));
+    write(&mut b, REFS[0], "Marzo");
+    act(&mut b, Act::Button(ADD));
+    write(&mut b, REFS[1], "B2:C2");
+    act(&mut b, Act::Accept);
+    let g = drawings(&mut b).remove(0);
+    let s: Vec<&Series> = g.series().collect();
+    assert_eq!((s.len(), s[2].name.as_str(), s[3].values.as_slice()), (4, "Marzo", &[Some(1.), Some(5.)][..]));
+    b.key(Key::Char('z'), true);
+    b.key(Key::Char('z'), true);
+    let g = drawings(&mut b).remove(0);
+    assert!(g.series().count() == 2 && g.y.max.is_none() && g.series().all(|s| s.trends.is_empty()));
+}

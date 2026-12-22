@@ -2,11 +2,13 @@
 use super::docx_write::KNOWN;
 use super::dom::xml_escape;
 use super::model::*;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write;
 
+mod shapes;
+
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-const NAMESPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" office:version=\"1.3\"";
+const NAMESPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
 
 /// Automatic styles without repeats: the same formatting gets the same name.
 #[derive(Default)]
@@ -49,10 +51,21 @@ struct OdtWriter<'a> {
     next_change: u32,
     media: HashMap<usize, String>,
     next_frame: u32,
+    /// Notes with cross-references to their number.
+    pointed_notes: HashMap<String, bool>,
     /// MathML of each formula object, in order.
     formulas: Vec<Vec<u8>>,
+    charts: Vec<String>,
+    drawings: shapes::Drawings,
+    /// Some shape has its text from the document: LibreOffice wants the style `Frame`.
+    frame_style: bool,
     next_table: u32,
     next_section: u32,
+    section_names: HashSet<String>,
+    section_counts: HashMap<String, u32>,
+    /// Whether each of the sections open is hidden, and the page that waits for what can be seen.
+    hidden: Vec<bool>,
+    page_after: Option<(String, Option<u32>)>,
     next_comment: u32,
     /// Page that the next paragraph or table must start, and its first number.
     master_page: Option<(String, Option<u32>)>,
@@ -63,6 +76,24 @@ struct OdtWriter<'a> {
     insertion: Option<u32>,
     /// Width and height of the text area of the page whose headers are being written.
     area: (f32, f32),
+}
+
+/// The rules by which LibreOffice lays the text out: those the document had or, if it is from
+/// Word, Word's. All are
+/// said: with only some, the others are taken as in its oldest files.
+fn settings(d: &Doc) -> String {
+    let own = [("TabsRelativeToIndent", false), ("AddParaTableSpacing", d.add_spacing), ("JustifyLinesWithShrinking", !d.no_shrink), ("DoNotJustifyLinesWithManualBreak", d.no_expand_break)];
+    let mut o = String::new();
+    let mut put = |k: &str, v: bool| {
+        let _ = write!(o, "<config:config-item config:name=\"{k}\" config:type=\"boolean\">{v}</config:config-item>");
+    };
+    own.into_iter().for_each(|(k, v)| put(k, v));
+    if !d.rules.is_empty() {
+        d.rules.iter().for_each(|(k, v)| put(k, *v));
+    } else {
+        super::model::RULES.iter().for_each(|r| put(r.0, if d.add_spacing { r.2 } else { r.1 }));
+    }
+    o
 }
 
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
@@ -84,9 +115,17 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         next_change: 1,
         media: HashMap::new(),
         next_frame: 1,
+        pointed_notes: super::references::pointed_notes(d),
         formulas: vec![],
+        charts: vec![],
+        drawings: Default::default(),
+        frame_style: false,
         next_table: 1,
         next_section: 1,
+        section_names: HashSet::new(),
+        section_counts: HashMap::new(),
+        hidden: vec![],
+        page_after: None,
         next_comment: 1,
         master_page: None,
         brk: None,
@@ -104,29 +143,63 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         e.master_page_of(&s.page, &mut pages, &mut master_pages);
     }
     let mut body = String::with_capacity(1 << 16);
+    let mut open: Vec<ooxml::named_section::NamedSection> = vec![];
     for (i, s) in d.sections.iter().enumerate() {
         if i == 0 || !s.continuous {
             let m = e.master_page_of(&s.page, &mut pages, &mut master_pages);
             e.master_page = Some((m, s.page.page_num_start));
         }
+        let columns = s.continuous && s.page.columns > 1;
+        // With columns it is a section of its own: a named one that crosses it is cut in two.
+        let whole = super::named_sections::whole(&s.blocks).filter(|_| columns);
+        let after = super::named_sections::left_open(&open, &s.blocks);
+        let crossed = columns && whole.is_none() && after != open;
         let mut b = String::new();
-        e.blocks(&s.blocks, &mut b);
+        if crossed {
+            open.iter().for_each(|_| e.close_section(&mut body));
+            open.iter().for_each(|s| e.open_section(s, &mut b));
+        }
+        match whole {
+            Some((s, inside)) => {
+                e.hidden.push(s.hidden);
+                e.blocks(inside, &mut b);
+                e.hidden.pop();
+            }
+            None => e.blocks(&s.blocks, &mut b),
+        }
+        if crossed {
+            after.iter().for_each(|_| e.close_section(&mut b));
+        }
+        open = after;
         if e.master_page.is_some() {
             // Empty section: a paragraph to carry the page.
             let mut p = String::new();
             e.paragraph(&Paragraph::default(), &mut p);
             b = p + &b;
         }
-        if s.continuous && s.page.columns > 1 {
-            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"false\"><style:columns fo:column-count=\"{}\" fo:column-gap=\"{}\"/></style:section-properties>", s.page.columns, pt(s.page.column_gap)));
-            let n = e.next_section;
-            e.next_section += 1;
-            let _ = write!(body, "<text:section text:style-name=\"{st}\" text:name=\"Sección{n}\">{b}</text:section>");
+        if columns {
+            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"false\"><style:columns fo:column-count=\"{}\"{}>{}</style:columns></style:section-properties>", s.page.columns, column_gap(&s.page), super::typography::odt_columns_xml(&s.page)));
+            let name = match whole {
+                Some((s, _)) => super::named_sections::odt_attributes(s, &mut e.section_names, &mut e.section_counts),
+                None => {
+                    let n = e.next_section;
+                    e.next_section += 1;
+                    format!(" text:name=\"{}{n}\"", super::named_sections::ONLY_COLUMNS)
+                }
+            };
+            let _ = write!(body, "<text:section text:style-name=\"{st}\"{name}>{b}</text:section>");
+            if crossed {
+                open.iter().for_each(|s| e.open_section(s, &mut body));
+            }
         } else {
             body.push_str(&b);
         }
     }
-    let common_styles = e.common();
+    open.iter().for_each(|_| e.close_section(&mut body));
+    let mut common_styles = e.common();
+    if d.numbered_citations {
+        common_styles.push_str(super::references::NUMBERED);
+    }
     let fonts: String = e.fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", xml_escape(f), xml_escape(&if f.contains(' ') { format!("'{f}'") } else { f.clone() }))).collect();
     let changes = if e.changes.is_empty() { String::new() } else { format!("<text:tracked-changes text:track-changes=\"false\">{}</text:tracked-changes>", e.changes) };
     let changes = if e.sequences.is_empty() {
@@ -143,7 +216,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         "{X}<office:document-styles {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{common_styles}</office:styles><office:automatic-styles>{pages}{}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
         e.autos_s.xml
     );
-    let mut meta = format!("{X}<office:document-meta {NAMESPACES}><office:meta><meta:generator>Oficina</meta:generator>");
+    let mut meta = format!("{X}<office:document-meta {NAMESPACES}><office:meta><meta:generator>RustyOffice</meta:generator>");
     if let Some(t) = &d.title {
         let _ = write!(meta, "<dc:title>{}</dc:title>", xml_escape(t));
     }
@@ -151,7 +224,11 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         let _ = write!(meta, "<meta:initial-creator>{}</meta:initial-creator>", xml_escape(t));
     }
     meta.push_str("</office:meta></office:document-meta>");
-    let settings = format!("{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"TabsRelativeToIndent\" config:type=\"boolean\">false</config:config-item></config:config-item-set></office:settings></office:document-settings>");
+    let protect = if d.forms_only { "<config:config-item config:name=\"ProtectForm\" config:type=\"boolean\">true</config:config-item>" } else { "" };
+    let settings = format!(
+        "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">{}</config:config-item-set></office:settings></office:document-settings>",
+        settings(d) + protect
+    );
     let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>");
     let mut parts: Vec<(String, Vec<u8>)> = vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec())];
     for n in ["content.xml", "styles.xml", "meta.xml", "settings.xml"] {
@@ -175,6 +252,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         parts.push((path.clone(), d.media[*i].1.clone()));
     }
     super::formulas::parts(std::mem::take(&mut e.formulas), &mut manifest, &mut parts);
+    super::charts::odt_parts(std::mem::take(&mut e.charts), &mut manifest, &mut parts);
     manifest.push_str("</manifest:manifest>");
     parts.push(("content.xml".into(), content.into_bytes()));
     parts.push(("styles.xml".into(), styles.into_bytes()));
@@ -286,7 +364,12 @@ impl OdtWriter<'_> {
             };
             let _ = write!(o, " style:text-underline-style=\"{style}\"{extra}");
             if u != Sub::No {
-                o.push_str(" style:text-underline-color=\"font-color\"");
+                match c.underline_color.as_deref().filter(|k| *k != "auto") {
+                    Some(k) => {
+                        let _ = write!(o, " style:text-underline-color=\"#{}\"", xml_escape(k));
+                    }
+                    None => o.push_str(" style:text-underline-color=\"font-color\""),
+                }
                 if u != Sub::Thick {
                     o.push_str(" style:text-underline-width=\"auto\"");
                 }
@@ -298,7 +381,12 @@ impl OdtWriter<'_> {
             Some(_) => o.push_str(" style:text-line-through-style=\"solid\""),
             None => {}
         }
+        let raise = c.raise.filter(|r| *r != 0. && !matches!(c.vertical, Some(Vert::Super | Vert::Sub)));
         match c.vertical {
+            _ if raise.is_some() => {
+                let p = raise.unwrap_or(0.) / c.size.unwrap_or(11.).max(1.) * 100.;
+                let _ = write!(o, " style:text-position=\"{}% 100%\"", p.round().clamp(-100., 100.));
+            }
             Some(Vert::Super) => o.push_str(" style:text-position=\"super 58%\""),
             Some(Vert::Sub) => o.push_str(" style:text-position=\"sub 58%\""),
             Some(Vert::Normal) => o.push_str(" style:text-position=\"0% 100%\""),
@@ -329,6 +417,9 @@ impl OdtWriter<'_> {
         }
         if let Some(v) = c.char_spacing {
             let _ = write!(o, " fo:letter-spacing=\"{}\"", if v == 0. { "normal".into() } else { pt(v) });
+        }
+        if let Some(v) = c.kern {
+            let _ = write!(o, " style:letter-kerning=\"{v}\"");
         }
         if let Some(v) = c.scale {
             let _ = write!(o, " style:text-scale=\"{v}%\"");
@@ -388,6 +479,9 @@ impl OdtWriter<'_> {
             let n = if v { 2 } else { 0 };
             let _ = write!(o, " fo:widows=\"{n}\" fo:orphans=\"{n}\"");
         }
+        if let Some(v) = p.contextual {
+            let _ = write!(o, " style:contextual-spacing=\"{v}\"");
+        }
         if let Some(v) = p.page_break_before {
             let _ = write!(o, " fo:break-before=\"{}\"", if v { "page" } else { "auto" });
         }
@@ -436,8 +530,9 @@ impl OdtWriter<'_> {
         let mut o = String::new();
         let (pa, ph) = self.para_props(&d.default_pp, None);
         let tab = d.default_tab.map(|t| format!(" style:tab-stop-distance=\"{}\"", pt(t))).unwrap_or_default();
-        let tp = self.text_props(&d.default_rp) + super::typography::odt_default_hyphens(d);
-        let _ = write!(o, "<style:default-style style:family=\"paragraph\"><style:paragraph-properties{pa}{tab}>{ph}</style:paragraph-properties><style:text-properties{tp}/></style:default-style>");
+        let (hp, ht) = super::typography::odt_hyphen_attrs(d);
+        let tp = self.text_props(&d.default_rp) + super::typography::odt_default_hyphens(d) + &ht;
+        let _ = write!(o, "<style:default-style style:family=\"paragraph\"><style:paragraph-properties{pa}{tab}{hp}>{ph}</style:paragraph-properties><style:text-properties{tp}/></style:default-style>");
         if !d.styles.iter().any(|s| self.name(&s.id) == "Standard") {
             o.push_str("<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"/>");
         }
@@ -491,8 +586,15 @@ impl OdtWriter<'_> {
                 let _ = write!(o, "<text:list-style style:name=\"{}\">{levels}</text:list-style>", xml_escape(&self.lists[i]));
             }
         }
+        o.push_str(&self.drawings.definitions.xml());
+        if self.frame_style {
+            o.push_str("<style:style style:name=\"Frame\" style:family=\"graphic\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/></style:style>");
+        }
         o.push_str(&super::typography::odt_line_numbering_xml(d));
-        o.push_str("<text:notes-configuration text:note-class=\"footnote\" style:num-format=\"1\" text:start-value=\"0\" text:footnotes-position=\"page\" text:start-numbering-at=\"document\"/><text:notes-configuration text:note-class=\"endnote\" style:num-format=\"i\" text:start-value=\"0\"/>");
+        for (k, (n, class)) in d.note_numbers.iter().zip(["footnote", "endnote"]).enumerate() {
+            let more = super::references::odt_note_rules(n, k == 1);
+            let _ = write!(o, "<text:notes-configuration text:note-class=\"{class}\" style:num-format=\"{}\" text:start-value=\"{}\"{more}/>", odf_format(&n.format).unwrap_or("1"), n.start.max(1) - 1);
+        }
         o
     }
 
@@ -583,13 +685,17 @@ impl OdtWriter<'_> {
         }
         pages.push('>');
         if p.columns > 1 {
-            let _ = write!(pages, "<style:columns fo:column-count=\"{}\" fo:column-gap=\"{}\">", p.columns, pt(p.column_gap));
-            pages.push_str(&super::typography::odt_columns_xml(p));
+            let _ = write!(pages, "<style:columns fo:column-count=\"{}\"{}>", p.columns, column_gap(p));
             if p.col_separator {
                 pages.push_str("<style:column-sep style:width=\"0.5pt\" style:color=\"#000000\" style:height=\"100%\"/>");
             }
+            pages.push_str(&super::typography::odt_columns_xml(p));
             pages.push_str("</style:columns>");
         }
+        // LibreOffice splits it before and after the line; Word's is a paragraph.
+        let gap = self.d.note_gap.unwrap_or(13.4);
+        let after = (gap / 2.).min(2.85);
+        let _ = write!(pages, "<style:footnote-sep style:width=\"0.5pt\" style:distance-before-sep=\"{}\" style:distance-after-sep=\"{}\" style:line-style=\"solid\" style:adjustment=\"left\" style:rel-width=\"25%\" style:color=\"#000000\"/>", pt((gap - after - 0.5).max(0.)), pt(after));
         pages.push_str("</style:page-layout-properties>");
         if header {
             let _ = write!(pages, "<style:header-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-bottom=\"0pt\" style:dynamic-spacing=\"true\"/></style:header-style>", pt((m[0] - top).max(0.)));
@@ -630,6 +736,22 @@ impl OdtWriter<'_> {
 
     // ---------- Blocks ----------
 
+    /// The page a hidden section would start is left for what comes after: nobody would see it.
+    fn open_section(&mut self, s: &ooxml::named_section::NamedSection, o: &mut String) {
+        if s.hidden && !self.hidden.contains(&true) {
+            self.page_after = self.master_page.take();
+        }
+        self.hidden.push(s.hidden);
+        let a = super::named_sections::odt_attributes(s, &mut self.section_names, &mut self.section_counts);
+        let _ = write!(o, "<text:section{a}>");
+    }
+    fn close_section(&mut self, o: &mut String) {
+        o.push_str("</text:section>");
+        if self.hidden.pop() == Some(true) && !self.hidden.contains(&true) {
+            self.master_page = self.page_after.take();
+        }
+    }
+
     fn blocks(&mut self, bs: &[Block], o: &mut String) {
         // Open lists: (list, instance) and how many levels; and whether there is an open item at each level.
         let mut open_call: Option<(usize, u32)> = None;
@@ -649,7 +771,7 @@ impl OdtWriter<'_> {
         for b in bs {
             let en = match b {
                 Block::P(p) => p.list.as_ref().filter(|l| l.list < self.d.lists.len()),
-                Block::T(_) => None,
+                _ => None,
             };
             let Some(l) = en else {
                 close(o, &mut items, 0);
@@ -657,13 +779,13 @@ impl OdtWriter<'_> {
                 match b {
                     Block::P(p) => self.paragraph(p, o),
                     Block::T(t) => self.table(t, o),
+                    Block::Index(x) => self.index(x, o),
+                    Block::Open(s) => self.open_section(s, o),
+                    Block::Close(_) => self.close_section(o),
                 }
                 continue;
             };
-            let p = match b {
-                Block::P(p) => p,
-                Block::T(_) => unreachable!(),
-            };
+            let Block::P(p) = b else { continue };
             if open_call != Some((l.list, l.instance)) {
                 close(o, &mut items, 0);
                 open_call = Some((l.list, l.instance));
@@ -732,6 +854,8 @@ impl OdtWriter<'_> {
         let style = p.style.as_deref().map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
         let master_page = self.master_page.take();
         let empty = !ins.iter().any(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Field { .. }));
+        // A column break takes the place of the page break: the attribute can only appear once.
+        let pp = &if column { PropP { page_break_before: None, ..pp.clone() } } else { pp.clone() };
         let (mut a, h) = self.para_props(pp, master_page.as_ref().and_then(|m| m.1));
         if column {
             a.push_str(" fo:break-before=\"column\"");
@@ -763,6 +887,25 @@ impl OdtWriter<'_> {
         o.push_str(if outline.is_some() { "</text:h>" } else { "</text:p>" });
     }
 
+    /// A mail merge field. LibreOffice needs a database and a table, even if made up.
+    fn merge_field(&self, f: &Field, o: &mut String) {
+        let m = self.d.merge_source.clone().unwrap_or_default();
+        let file = m.url.rsplit(['/', '\\']).next().unwrap_or("");
+        let base = file.rsplit_once('.').map_or(file, |x| x.0).replace("%20", " ");
+        let base = if base.is_empty() { "Datos".to_string() } else { base };
+        // A text file has no sheets: its table is the file.
+        let table = if m.sheet.is_empty() { &base } else { &m.sheet };
+        let at = format!("text:database-name=\"{}\" text:table-name=\"{}\" text:table-type=\"table\"", xml_escape(&base), xml_escape(table));
+        match f {
+            Field::Merge(n) => {
+                let source = if m.url.is_empty() { String::new() } else { format!("<form:connection-resource xlink:href=\"{}\"/>", xml_escape(&m.url)) };
+                let _ = write!(o, "<text:database-display {at} text:column-name=\"{0}\">{source}«{0}»</text:database-display>", xml_escape(n));
+            }
+            _ => {
+                let _ = write!(o, "<text:database-next {at} text:condition=\"ooow:TRUE\"/>");
+            }
+        }
+    }
     fn text_style_name(&mut self, style: Option<&str>, pc: &PropC) -> Option<String> {
         let parent = style.map(|s| self.name(s));
         if pc.empty() {
@@ -774,7 +917,7 @@ impl OdtWriter<'_> {
 
     fn inline(&mut self, ins: &[Ins], o: &mut String) {
         let mut spacing = true;
-        let mut link = false;
+        let mut open = super::forms::Open::default();
         // Open deletion: number, author and date, deleted text and its space state.
         let mut deleted: Option<(u32, String, String, bool)> = None;
         let mut i = 0;
@@ -820,6 +963,43 @@ impl OdtWriter<'_> {
                     spacing = false;
                 }
                 Ins::Break(_) => {}
+                Ins::Field { field: Field::IndexEntry { main, sub }, .. } => {
+                    if sub.is_empty() {
+                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\"/>", xml_escape(main));
+                    } else {
+                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\" text:key1=\"{}\"/>", xml_escape(sub), xml_escape(main));
+                    }
+                }
+                // The formula goes on the cell (`table:formula`); here, its result.
+                Ins::Field { field: Field::Formula(_), text: t, pc } => match self.text_style_name(None, pc) {
+                    Some(n) => {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(&n));
+                        text(o, t, &mut spacing);
+                        o.push_str("</text:span>");
+                    }
+                    None => text(o, t, &mut spacing),
+                },
+                Ins::Field { field: field @ (Field::Merge(_) | Field::Next), pc, .. } => {
+                    let s = self.text_style_name(None, pc);
+                    if let Some(s) = &s {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
+                    }
+                    self.merge_field(field, o);
+                    if s.is_some() {
+                        o.push_str("</text:span>");
+                    }
+                }
+                Ins::Field { field: field @ (Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_)), text: t, pc } => {
+                    let s = self.text_style_name(None, pc);
+                    if let Some(s) = &s {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
+                    }
+                    o.push_str(&super::references::odf_xml(field, t, self.d, &self.pointed_notes).unwrap_or_default());
+                    if s.is_some() {
+                        o.push_str("</text:span>");
+                    }
+                    spacing = false;
+                }
                 Ins::Field { field, text: t, pc } => {
                     let seq;
                     let (e, extra) = match field {
@@ -837,6 +1017,7 @@ impl OdtWriter<'_> {
                         Field::Author => ("text:initial-creator", ""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
+                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) => unreachable!(),
                     };
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
@@ -848,18 +1029,20 @@ impl OdtWriter<'_> {
                     }
                 }
                 Ins::LinkStart(d) => {
-                    if link {
-                        o.push_str("</text:a>");
-                    }
-                    link = true;
+                    open.close(o, "</text:a>");
+                    open.add("</text:a>");
                     let _ = write!(o, "<text:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(d));
                 }
                 Ins::LinkEnd => {
-                    if link {
-                        o.push_str("</text:a>");
-                        link = false;
-                    }
+                    open.close(o, "</text:a>");
                 }
+                Ins::FormStart(f) => {
+                    let (a, b) = super::forms::odt(f);
+                    o.push_str(&a);
+                    open.add(b);
+                    spacing = false;
+                }
+                Ins::FormEnd => open.close_form(o, "</text:a>"),
                 Ins::BookmarkStart(n) => {
                     if matches!(ins.get(i), Some(Ins::BookmarkEnd(m)) if m == n) {
                         i += 1;
@@ -884,6 +1067,7 @@ impl OdtWriter<'_> {
                         let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
                     }
                     let id = if *final_ { format!("edn{n}") } else { format!("ftn{n}") };
+                    let id = super::references::note_id(&ins[..i.saturating_sub(1)], &self.pointed_notes).unwrap_or(id);
                     let _ = write!(o, "<text:note text:id=\"{id}\" text:note-class=\"{class}\"><text:note-citation>{quoted}</text:note-citation><text:note-body>");
                     let saved = (self.master_page.take(), self.brk.take());
                     let mut b = String::new();
@@ -900,6 +1084,14 @@ impl OdtWriter<'_> {
                     spacing = false;
                 }
                 Ins::Image(im) => self.image(im, o),
+                Ins::Chart(c) => {
+                    self.charts.push(c.xml.clone());
+                    let k = self.charts.len();
+                    let (st, attrs) = self.frame(c.anchor.as_ref(), " draw:ole-draw-aspect=\"1\"");
+                    let n = self.next_frame;
+                    self.next_frame += 1;
+                    let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Gráfico{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{n}\">{}</draw:frame>", pt(c.width), pt(c.height), super::charts::object(k, &c.description));
+                }
                 Ins::Formula(f) => {
                     let st = self.autos_c.set("graphic", "fr", None, "", super::formulas::STYLE);
                     let (m, x) = super::formulas::to_odf(f, self.formulas.len() + 1, &st);
@@ -908,6 +1100,7 @@ impl OdtWriter<'_> {
                 }
                 Ins::TextBox(c) => self.text_box(c, o),
                 Ins::Label(r) => self.label(r, o),
+                Ins::Figure(f) => self.figure(f, o),
                 Ins::CommentStart(k) => {
                     let Some(c) = self.d.comments.get(*k) else { continue };
                     let point = matches!(ins.get(i), Some(Ins::CommentEnd(m)) if m == k);
@@ -974,9 +1167,7 @@ impl OdtWriter<'_> {
         if let Some((n, info, b, _)) = deleted.take() {
             let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}<text:p>{b}</text:p></text:deletion></text:changed-region>");
         }
-        if link {
-            o.push_str("</text:a>");
-        }
+        open.close_all(o);
         if let Some(n) = self.insertion.take() {
             let _ = write!(o, "<text:change-end text:change-id=\"ct{n}\"/>");
         }
@@ -990,11 +1181,22 @@ impl OdtWriter<'_> {
     }
     /// Style of a frame and its anchor and position attributes.
     fn frame(&mut self, anchor: Option<&Anchor>, extra: &str) -> (String, String) {
-        let (props, attrs) = match anchor {
+        let (props, attrs) = Self::placement(anchor);
+        let st = self.pool().set("graphic", "fr", None, "", &format!("<style:graphic-properties {props}{extra}/>"));
+        (st, attrs)
+    }
+    /// Properties and attributes that say where something goes.
+    fn placement(anchor: Option<&Anchor>) -> (String, String) {
+        match anchor {
             None => ("style:vertical-pos=\"top\" style:vertical-rel=\"baseline\"".to_string(), " text:anchor-type=\"as-char\"".to_string()),
             Some(a) => {
                 let wrap = match a.fitting {
-                    Wrap::Square => "style:wrap=\"parallel\" style:number-wrapped-paragraphs=\"no-limit\"",
+                    Wrap::Square => match a.side {
+                        WrapSide::Both => "style:wrap=\"parallel\" style:number-wrapped-paragraphs=\"no-limit\"",
+                        WrapSide::Left => "style:wrap=\"left\" style:number-wrapped-paragraphs=\"no-limit\"",
+                        WrapSide::Right => "style:wrap=\"right\" style:number-wrapped-paragraphs=\"no-limit\"",
+                        WrapSide::Largest => "style:wrap=\"dynamic\" style:number-wrapped-paragraphs=\"no-limit\"",
+                    },
                     Wrap::TopAndBottom => "style:wrap=\"none\"",
                     Wrap::Behind => "style:wrap=\"run-through\" style:run-through=\"background\"",
                     Wrap::InFront => "style:wrap=\"run-through\" style:run-through=\"foreground\"",
@@ -1023,16 +1225,15 @@ impl OdtWriter<'_> {
                     RelV::Paragraph => "paragraph",
                     RelV::Line => "line",
                 };
-                let m = if a.margin > 0. { format!(" fo:margin-left=\"{0}\" fo:margin-right=\"{0}\" fo:margin-top=\"{0}\" fo:margin-bottom=\"{0}\"", pt(a.margin)) } else { String::new() };
+                let m = a.margin.map(pt);
+                let m = format!(" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", m[0], m[1], m[2], m[3]);
                 let anchor_type = if a.rel_h == RelH::Character || a.rel_v == RelV::Line { "char" } else { "paragraph" };
                 (
                     format!("{wrap} style:vertical-pos=\"{vpos}\" style:vertical-rel=\"{vrel}\" style:horizontal-pos=\"{hpos}\" style:horizontal-rel=\"{hrel}\"{m}"),
                     format!(" text:anchor-type=\"{anchor_type}\" svg:x=\"{}\" svg:y=\"{}\"", pt(a.x), pt(a.y)),
                 )
             }
-        };
-        let st = self.pool().set("graphic", "fr", None, "", &format!("<style:graphic-properties {props}{extra}/>"));
-        (st, attrs)
+        }
     }
     fn image(&mut self, im: &Image, o: &mut String) {
         let Some(path) = self.media_path(im.middle) else { return };
@@ -1059,7 +1260,11 @@ impl OdtWriter<'_> {
             }
             None => extra.push_str(" fo:border=\"none\""),
         }
-        let (st, attrs) = self.frame(c.anchor.as_ref(), &extra);
+        // Without `Frame` behind it LibreOffice takes the box for a drawing, which cannot have
+        // sections: it does not open the document.
+        let (props, attrs) = Self::placement(c.anchor.as_ref());
+        self.frame_style = true;
+        let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {props}{extra}/>"));
         let n = self.next_frame;
         self.next_frame += 1;
         let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Cuadro{n}\"{attrs} svg:width=\"{}\" draw:z-index=\"{n}\"><draw:text-box fo:min-height=\"{}\">", pt(c.width), pt(c.height));
@@ -1129,6 +1334,20 @@ impl OdtWriter<'_> {
         o.push_str("</draw:enhanced-geometry></draw:custom-shape>");
     }
 
+    /// An index with its last result; LibreOffice rebuilds it from the source.
+    fn index(&mut self, x: &Index, o: &mut String) {
+        self.next_section += 1;
+        let n = self.next_section;
+        let style = |name: &str| self.d.styles.iter().find(|s| s.name.eq_ignore_ascii_case(name)).and_then(|s| self.names.get(&s.id)).cloned();
+        let (before, after) = super::references::odf_index_around(x, n, &style);
+        o.push_str(&before);
+        let mut t = String::new();
+        self.blocks(&x.title, &mut t);
+        o.push_str(&super::references::index_title(n, &t));
+        self.blocks(&x.blocks, o);
+        o.push_str(&after);
+    }
+
     fn table(&mut self, t: &Table, o: &mut String) {
         let n = self.next_table;
         self.next_table += 1;
@@ -1165,6 +1384,7 @@ impl OdtWriter<'_> {
         // Position of each cell in the grid, for cells merged downwards.
         let pos: Vec<Vec<usize>> = t.rows.iter().map(|f| f.cells.iter().scan(0usize, |c, x| { let p = *c; *c += x.span.max(1) as usize; Some(p) }).collect()).collect();
         let header = t.rows.iter().take_while(|f| f.header).count();
+        let t_rows = t.rows.len();
         if header > 0 && header < t.rows.len() {
             o.push_str("<table:table-header-rows>");
         }
@@ -1223,6 +1443,12 @@ impl OdtWriter<'_> {
                 if let Some(r) = c.fill {
                     let _ = write!(cp, " fo:padding-top=\"{}\" fo:padding-bottom=\"{}\" fo:padding-left=\"{}\" fo:padding-right=\"{}\"", pt(r[0]), pt(r[1]), pt(r[2]), pt(r[3]));
                 }
+                match c.turn {
+                    0 => {}
+                    1 => cp.push_str(" style:writing-mode=\"tb-rl\""),
+                    // Not in ODF 1.3: LibreOffice reads the second one.
+                    _ => cp.push_str(" loext:writing-mode=\"bt-lr\""),
+                }
                 if let Some(v) = c.valign {
                     let v = match v {
                         CellVAlign::Top => "top",
@@ -1232,7 +1458,11 @@ impl OdtWriter<'_> {
                     let _ = write!(cp, " style:vertical-align=\"{v}\"");
                 }
                 let st = self.pool().set("table-cell", "TCel", None, "", &format!("<style:table-cell-properties{cp}/>"));
-                let _ = write!(o, "<table:table-cell table:style-name=\"{st}\" office:value-type=\"string\"{a}>");
+                let value = match cell_formula(&c.blocks).and_then(|(f, t)| Some((ooxml::word_fields::word_to_lo(&f, i, pos[i][j], t_rows, ncols)?, t))) {
+                    Some((f, t)) => format!(" office:value-type=\"float\" office:value=\"{}\" table:formula=\"ooow:{}\"", ooxml::word_fields::parse_number(&t).unwrap_or(0.), xml_escape(&f)),
+                    None => " office:value-type=\"string\"".into(),
+                };
+                let _ = write!(o, "<table:table-cell table:style-name=\"{st}\"{value}{a}>");
                 let mut b = String::new();
                 self.blocks(&c.blocks, &mut b);
                 if b.is_empty() {
@@ -1256,6 +1486,15 @@ impl OdtWriter<'_> {
     }
 }
 
+/// The formula of a cell and the text of its result, if the cell is one.
+fn cell_formula(b: &[Block]) -> Option<(String, String)> {
+    let Some(Block::P(p)) = b.first() else { return None };
+    p.ins.iter().find_map(|i| match i {
+        Ins::Field { field: Field::Formula(f), text, .. } => Some((f.clone(), text.clone())),
+        _ => None,
+    })
+}
+
 /// Comments: paragraphs only.
 fn flatten(b: &[Block], o: &mut Vec<Block>) {
     for x in b {
@@ -1267,11 +1506,23 @@ fn flatten(b: &[Block], o: &mut Vec<Block>) {
                 o.push(Block::P(p));
             }
             Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).for_each(|c| flatten(&c.blocks, o)),
+            Block::Index(x) => {
+                flatten(&x.title, o);
+                flatten(&x.blocks, o);
+            }
+            Block::Open(_) | Block::Close(_) => {}
         }
     }
 }
 
 /// ODF's `style:num-format` for a Word number format.
+/// With a gap for all of them the columns are alike: those that are not say theirs one by one.
+fn column_gap(p: &Page) -> String {
+    if p.col_widths.len() > 1 {
+        return String::new();
+    }
+    format!(" fo:column-gap=\"{}\"", pt(p.column_gap))
+}
 pub(super) fn odf_format(f: &str) -> Option<&'static str> {
     Some(match f {
         "lowerRoman" => "i",
@@ -1374,5 +1625,6 @@ fn border(x: &Border) -> String {
         BorderStyle::Points => "dotted",
         BorderStyle::Dashed => "dashed",
     };
-    format!("{} {e} #{}", pt(x.width), x.color)
+    let width = if x.style == BorderStyle::Double { 3. * x.width } else { x.width };
+    format!("{} {e} #{}", pt(width), x.color)
 }

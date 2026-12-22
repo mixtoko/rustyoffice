@@ -28,7 +28,7 @@ pub(super) fn x_of(t: &PageText, b: usize) -> f32 {
     if b == 0 {
         0.
     } else if b >= t.shape.text.len() {
-        t.w.max(t.shape.width * t.size)
+        t.length().max(t.shape.width * t.size)
     } else {
         t.shape.x_of(b) * t.size
     }
@@ -39,6 +39,7 @@ impl WordView {
     pub fn set_editor(&mut self, mut ed: Editor, f: &mut Fonts) {
         let (p, checkpoints) = layout::layout_editable(&ed.doc, f);
         ed.take_change();
+        ed.form_hint = crate::lang::tr("Escribe aquí").into();
         let equal = p.len() == self.pages.len() && p.iter().zip(&self.pages).all(|(a, b)| a.texts.len() == b.texts.len());
         let sel = self.sel.filter(|_| equal);
         let matches = std::mem::take(&mut self.matches);
@@ -158,15 +159,16 @@ impl WordView {
     pub(super) fn cursor(&self) -> Option<(usize, Rect)> {
         let (a, b) = self.sel?;
         let t = self.pages.get(b.page_idx)?.texts.get(b.txt)?;
-        (a == b && self.editing.is_some() && self.position(b).is_some()).then(|| (b.page_idx, [t.x + x_of(t, b.byte), t.y, 0., t.h]))
+        (a == b && self.editing.is_some() && self.position(b).is_some()).then(|| (b.page_idx, t.part(x_of(t, b.byte), x_of(t, b.byte))))
     }
     /// Scrolls just enough for the cursor to be visible.
     pub(super) fn reveal_cursor(&mut self) {
         let Some((_, b)) = self.sel.filter(|_| self.area[3] > 0.) else { return };
         let Some(t) = self.pages.get(b.page_idx).and_then(|g| g.texts.get(b.txt)) else { return };
         let k = self.k();
-        let (y, h) = (self.top(b.page_idx) + (t.y * k) as f64, (t.h * k) as f64);
-        let x = self.origin(b.page_idx).0 + (t.x + x_of(t, b.byte)) * k;
+        let at = t.part(x_of(t, b.byte), x_of(t, b.byte));
+        let (y, h) = (self.top(b.page_idx) + (at[1] * k) as f64, (at[3] * k) as f64);
+        let x = self.origin(b.page_idx).0 + at[0] * k;
         let height = self.area[3] as f64;
         if y < self.y + 8. {
             self.scroll_to(true, y - 30.);
@@ -202,6 +204,7 @@ impl WordView {
             Change::Nothing => true,
             Change::Paragraph(i, b) => layout::relayout(&e.ed.doc, f, i, b, &mut p, &mut e.checkpoints),
             Change::Split(i, b) => layout::relayout_split(&e.ed.doc, f, i, b, &mut p, &mut e.checkpoints),
+            Change::Join(i, b) => layout::relayout_join(&e.ed.doc, f, i, b, &mut p, &mut e.checkpoints),
             Change::Comments => {
                 layout::refresh_balloons(&e.ed.doc, &mut p);
                 true
@@ -220,16 +223,21 @@ impl WordView {
     }
     /// Formats the selection, or whatever is typed next.
     pub fn format_value(&mut self, f: &mut Fonts, v: CharFormat) -> Result<(), String> {
+        self.format_values(f, &[v])
+    }
+    pub fn format_values(&mut self, f: &mut Fonts, v: &[CharFormat]) -> Result<(), String> {
         let s = self.selection()?;
         if s.0 != s.1 {
-            return self.edit(f, |e, s| e.format_value(s, &[v]));
+            return self.edit(f, |e, s| e.format_value(s, v));
         }
         let Some(e) = &mut self.editing else { return Ok(()) };
         if e.ed.len(s.0.p) == 0 {
-            return self.edit(f, |e, s| e.format_value(s, &[v]));
+            return self.edit(f, |e, s| e.format_value(s, v));
         }
-        e.pending.retain(|x| std::mem::discriminant(x) != std::mem::discriminant(&v));
-        e.pending.push(v);
+        for v in v {
+            e.pending.retain(|x| std::mem::discriminant(x) != std::mem::discriminant(v));
+            e.pending.push(v.clone());
+        }
         Ok(())
     }
     pub fn undo(&mut self, f: &mut Fonts, redo: bool) -> bool {
@@ -256,6 +264,7 @@ impl WordView {
         };
         let e = self.editing.as_mut().ok_or("sin editor")?;
         e.ed.search = self.search;
+        e.ed.format = self.format.clone();
         let s = only.unwrap_or(e.ed.start());
         let (n, s) = e.ed.replace(de, a, only, (s, s))?;
         let (x, y, sel) = (self.x, self.y, self.sel);
@@ -316,15 +325,43 @@ impl WordView {
         }
         Some(f(p, c.unwrap_or(&p.end)))
     }
+    /// How the letters of the selection are, or those about to be typed.
+    pub(crate) fn letters(&self) -> Option<PropC> {
+        let mut c = self.prop(|_, c| c.clone())?;
+        for f in self.editing.iter().flat_map(|e| &e.pending) {
+            match f {
+                CharFormat::Bold(b) => c.bold = *b,
+                CharFormat::Italic(b) => c.italic = *b,
+                CharFormat::Underline(b) => c.underline = b.then_some(document::Underline::Simple),
+                CharFormat::UnderlineKind(u, k) => (c.underline, c.underline_color) = (*u, *k),
+                CharFormat::Strike(b) => (c.strike, c.double_strike) = (*b, false),
+                CharFormat::DoubleStrike(b) => (c.strike, c.double_strike) = (false, *b),
+                CharFormat::Caps(b) => (c.caps, c.small_caps) = (*b, false),
+                CharFormat::SmallCaps(b) => (c.caps, c.small_caps) = (false, *b),
+                CharFormat::Hidden(b) => c.hidden = *b,
+                CharFormat::Position(p) => c.position = *p,
+                CharFormat::Raise(p) => c.raise = *p,
+                CharFormat::Spacing(p) => c.char_spacing = *p,
+                CharFormat::Size(t) => c.size = *t,
+                CharFormat::Font(s) => c.font = s.as_str().into(),
+                CharFormat::Color(k) => c.color = *k,
+                CharFormat::Background(k) => c.background = *k,
+                CharFormat::Clear => {}
+            }
+        }
+        Some(c)
+    }
     pub(crate) fn appearance(&self) -> Appearance {
+        let c = self.letters().unwrap_or_default();
         let mut a = self
-            .prop(|p, c| Appearance {
+            .prop(|p, _| Appearance {
                 font: c.font.to_string(),
                 size: c.size,
                 bold: c.bold,
                 italic: c.italic,
                 underline: c.underline.is_some(),
-                strike: c.strike,
+                strike: c.strike || c.double_strike,
+                position: c.position,
                 color: c.color,
                 fill: c.background,
                 align: match p.prop.align {
@@ -344,19 +381,6 @@ impl WordView {
             let k = a.paragraph.take().unwrap_or_default();
             let name = e.styles.iter().find(|x| x.0 == k).map(|x| x.1.clone());
             a.paragraph = Some(name.unwrap_or(if k.is_empty() { "Normal".into() } else { k }));
-            for f in &e.pending {
-                match f {
-                    CharFormat::Bold(b) => a.bold = *b,
-                    CharFormat::Italic(b) => a.italic = *b,
-                    CharFormat::Underline(b) => a.underline = *b,
-                    CharFormat::Strike(b) => a.strike = *b,
-                    CharFormat::Size(t) => a.size = *t,
-                    CharFormat::Font(s) => a.font = s.clone(),
-                    CharFormat::Color(c) => a.color = *c,
-                    CharFormat::Background(c) => a.fill = *c,
-                    CharFormat::Clear => {}
-                }
-            }
         }
         a
     }
@@ -394,7 +418,7 @@ impl WordView {
                 }
                 None
             })?;
-        Some(Pos { page_idx, txt, byte: self.byte_at(&self.pages[page_idx].texts[txt], x) })
+        Some(Pos { page_idx, txt, byte: self.byte_at(&self.pages[page_idx].texts[txt], x, m) })
     }
     /// Moves the cursor. Returns whether the key was a movement key.
     pub fn move_cursor(&mut self, k: Key, extend: bool, ctrl: bool) -> bool {
@@ -446,7 +470,7 @@ impl WordView {
                 .or(Some(b))
             }
             Key::Home | Key::End if ctrl => {
-                let s = if k == Key::Home { e.ed.start() } else { e.ed.final_() };
+                let s = if k == Key::Home { e.ed.start() } else { e.ed.end_of(self.position(b).map_or(0, |s| s.p)) };
                 self.pos_of(s)
             }
             Key::Home => self.line(b).first().map(|i| Pos { txt: *i, byte: 0, ..b }),

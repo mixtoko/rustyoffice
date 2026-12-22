@@ -1,0 +1,95 @@
+# Fuzzing
+
+`crates/fuzz` is a bounded randomized fuzzer for the parsers of untrusted files. It runs on
+stable Rust: no nightly toolchain, no `cargo-fuzz`, no new dependencies. It is not
+coverage-guided; instead it starts from valid files made in code with the suite's own writers
+and mutates them with knowledge of the formats.
+
+## Running it
+
+```sh
+cargo run --profile fuzz -p fuzz -j8 -- TARGET --seconds 600 --work DIR
+```
+
+The `fuzz` profile (root `Cargo.toml`) is release with overflow checks and debug assertions, so
+that arithmetic overflows and broken invariants show up as panics. Options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--seconds N` | 60 | How long to run. |
+| `--seed S` | from the clock | Seed of the PRNG; printed at the start. The same seed and binary give the same inputs. |
+| `--iterations N` | none | Stop after N inputs (to reproduce `seed` + `iteration`). |
+| `--work DIR` | `target/fuzz` | Where crashing inputs and the run's small state files go. Keep it out of `/tmp`. |
+| `--hang S` | 5 (30 for `encryption`) | An input that takes longer is reported as a hang. Encrypted files may ask for ten million key-derivation rounds, the limit of [MS-OFFCRYPTO] and the cap of the ODF reader, which takes several seconds by design. |
+| `--mem-mb MB` | 2048 | Heap one input may allocate; beyond it allocations fail (and abort). |
+
+Other modes:
+
+- `fuzz TARGET --replay FILE...` feeds saved inputs to the target once and prints whether they
+  were read, how long they took and the peak heap, or where they panicked (with the frames of
+  the workspace that led there).
+- `fuzz TARGET --check-seeds` shows that every seed is read as a valid file.
+
+Run at most a few targets at a time; each one is a single thread (the ODF decryption uses up
+to eight while it derives keys).
+
+## Targets
+
+| Target | Entry points (as the app uses them) | Seeds |
+|---|---|---|
+| `svg` | `odf::slides::svg_import::import`, then `to_pptx` and the editor draws the page | `crates/fuzz/seeds/*.svg` and SVG in code |
+| `plain` | `document::plain::to_docx` as text, Markdown and web page, and `from_document` back | Texts in code |
+| `encryption` | `encryption::office::decrypt_checked` / `decrypt`, `encryption::odf::decrypt`, with the right password and a wrong one; `encryption::modify`: read, check, change and remove the password to modify | Agile OOXML, ODF per entry and whole package, all with low work factors (`encrypt_with_spin`, `encrypt_with_cost`); the Standard-encrypted LibreOffice test file; files with a password to modify |
+| `slides` | ODP through `odf::slides::to_pptx`; `presentation::read`; the editor's animation list, effects and pane edits; `odf::slides::from_pptx` | A deck with every animation effect and transitions (as PPTX and ODP), the `odf` test files |
+| `sheets` | ODS through `odf::sheets::to_xlsx`; `spreadsheet::Workbook::from_package`; saving with `spreadsheet::edit::Editor`; `odf::sheets::from_xlsx` | Named cell styles, split and frozen panes (as XLSX and ODS), the `binary` test file |
+| `docx` | `document::Document::read`, `layout::layout`, `odf::text::from_docx` | Fields of every kind, drop caps, line numbering; the `binary` test file |
+| `odf` | `odf::sheets`, `odf::text` and `odf::slides` in both directions, twice; `ooxml::chart::read` | A sheet with a chart of each kind, a text and a slide with one, in ODF and in Office |
+| `metafile` | `render::metafile`: size, commands, painted whole and cropped, and expanded for a PDF | An EMF with EMF+ records, and an EMF and a WMF with a record of each kind |
+| `binary` | `binary::kind`, `doc::to_docx`, `xls::to_xlsx`, `xlsb::to_xlsx`, `ppt::to_pptx`, and the engines on their output | The `binary` test files (.doc, .xls, .xlsb, .ppt, .rtf) |
+
+## Mutators
+
+- Bytes: bit flips, random and interesting bytes, little-endian integers with extreme values,
+  inserts, deletes, repeated blocks, splices from another input, truncation.
+- XML (on bytes, so broken encodings are fine): attribute values replaced by extremes (`-1`,
+  `0`, `4294967295`, `1e308`, `NaN`, huge strings...) or by values the format knows, elements
+  dropped, duplicated up to a thousand times, nested into themselves up to 50,000 levels, moved,
+  their end tag lost; DOCTYPEs, entities and stray tokens inserted; the text cut.
+- ZIP: unzip, mutate one part (as XML when it is), drop, swap, truncate or rename parts, and
+  zip again (`mimetype` stored first, as ODF requires).
+- Compound files (OLE2/CFB): the root streams taken out, one mutated by kind (BIFF records of
+  `Workbook`, PowerPoint records, the FIB of `WordDocument`, the XML descriptor of
+  `EncryptionInfo`) and the file written again; or the container broken in place: header
+  fields, DIFAT, FAT chains (loops, out of range, early ends) and directory entries (links,
+  start sectors, sizes).
+
+Inputs that are read as valid files are kept in a small pool and mutated further.
+
+## What a run reports
+
+The binary runs a supervised child. In the child, each input runs under `catch_unwind`; a
+watchdog thread reports an input over `--hang` seconds with the stack of the working thread
+(from `eu-stack`, part of elfutils, if installed); a counting global allocator makes
+allocations beyond `--mem-mb` fail, and `RLIMIT_AS` is a backstop. What the child cannot
+survive (an abort, a stack overflow) is caught by the supervisor, which saves the last input
+and starts another child with a new seed until the time is up.
+
+Files in the work directory:
+
+- `TARGET-panic-HASH.bin`: the smallest input seen for each place in the code that panicked.
+- `TARGET-hang-SEED-ITERATION.bin`: an input that took too long.
+- `TARGET-signalN-SEED-ITERATION.bin`: an input that killed the child.
+- `TARGET-heavy.bin`: the input that took the most heap so far, once one goes beyond 256 MB
+  (printed as `HEAVY`). Not an error by itself, but worth a look: a small file should not make
+  the reader allocate what it declares.
+- `TARGET.current`, `TARGET.stats`: state of the running child (removed at the end).
+
+For each finding: minimise it if easy, fix the parser (a graceful error or a clamped value,
+never a panic), and add a regression `#[test]` to the crate that owns the parser, building the
+bad input in code. Then run the target again.
+
+## In `cargo test`
+
+`crates/fuzz` has a quick deterministic test per target (a fixed seed, a few hundred inputs, a
+couple of seconds in the dev profile), so `cargo test --workspace` keeps feeding broken files to
+the parsers. The tests write nothing to disk.

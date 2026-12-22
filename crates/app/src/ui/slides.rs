@@ -1,20 +1,32 @@
-//! Full-screen slideshow. Transitions and fades blend two already drawn images; shapes that fly,
-//! wipe or zoom are drawn over the slide without them. The slide as shown is kept, so menus, the
+//! Full-screen slideshow. Transitions blend two already drawn images; a click's effects are played
+//! by `play`, which moves images of the shapes over the slide without them. The slide as shown is kept, so menus, the
 //! laser pointer and the typed slide number repaint without drawing it again.
 use super::console::Console;
 use super::impress::{Map, Op, SlidesView};
 use super::*;
-use presentation::animation::{self, Animation, Effect, Steps};
+use presentation::anim::play::Timeline;
+use presentation::animation::{self, Animation, Steps};
 use presentation::transition::{Direction, Kind, Transition};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 #[path = "show_effects.rs"]
 mod effects;
+#[path = "show_play.rs"]
+mod play;
+#[path = "show_sound.rs"]
+pub(crate) mod sound;
+#[path = "show_triggers.rs"]
+mod triggers;
 #[path = "show_extra.rs"]
 mod extra;
 #[path = "transitions.rs"]
 mod transitions;
+#[cfg(test)]
+pub(super) use transitions::frame;
+#[cfg(test)]
+#[path = "show_bench.rs"]
+mod bench;
 
 /// The pointer hides after this long without moving.
 pub(super) const CURSOR_IDLE: Duration = Duration::from_secs(3);
@@ -87,58 +99,48 @@ pub(super) struct SlideShow {
     auto_hecho: Option<usize>,
     /// Preview, settings and rehearsal of the show.
     extra: extra::ShowExtra,
+    /// Trigger clicks played: (slide, trigger shape, click position where they were played).
+    fired: Vec<(usize, u32, usize)>,
+    sound: sound::Player,
 }
+/// A shape, or one paragraph of its text.
+type Part = (u32, Option<u32>);
 struct Anim {
     k: usize,
     page: Page,
-    ranges: HashMap<u32, ((usize, usize), [f32; 4])>,
+    ranges: HashMap<Part, ((usize, usize), [f32; 4])>,
+    /// The slide's clicks, then the trigger clicks not yet played.
     steps: Steps,
+    /// The trigger shape of each of the last clicks of `steps`.
+    trig: Vec<u32>,
+    /// How many played trigger clicks it was built with.
+    fired: usize,
+    /// What each effect does over time, by its place in the slide.
+    timelines: HashMap<u32, Arc<Timeline>>,
 }
-impl Anim {
-    /// The slide with only the animated shapes for which `show` says yes.
-    /// `click` clicks shown: shapes moved by motion paths are drawn where those left them.
-    fn page_with(&self, click: usize, show: impl Fn(u32) -> bool) -> Page {
-        let outside: Vec<(usize, usize)> = self.ranges.iter().filter(|(id, _)| self.steps.iter().flatten().any(|a| a.id == **id) && !show(**id)).map(|x| x.1 .0).collect();
-        let mut commands: Vec<Command> = vec![];
-        let mut n = 0;
-        let mut moved: Vec<(usize, usize, (f32, f32))> = self.ranges.iter().filter(|(id, r)| !outside.contains(&r.0) && self.steps.iter().flatten().any(|a| a.id == **id && matches!(a.effect, Effect::MotionPath(..)))).filter_map(|(id, r)| {
-            let d = self.base(*id, click);
-            (d != (0., 0.)).then_some((r.0 .0, r.0 .1, d))
-        }).collect();
-        moved.sort_by_key(|m| m.0);
-        let total = self.page.commands.len();
-        while n < total {
-            if let Some(m) = moved.iter().find(|m| m.0 == n && m.1 > n) {
-                let end = m.1.min(total);
-                commands.extend(effects::translate(&self.page.commands[n..end], m.2 .0, m.2 .1));
-                n = end;
-                continue;
-            }
-            if !outside.iter().any(|r| r.0 <= n && n < r.1) {
-                commands.push(self.page.commands[n].clone());
-            }
-            n += 1;
-        }
-        Page { width: self.page.width, height: self.page.height, commands, ..Default::default() }
-    }
-    /// Where the motion paths of the first `click` clicks left a shape, in page units.
-    fn base(&self, id: u32, click: usize) -> (f32, f32) {
-        let (x, y) = animation::offset(&self.steps, id, click);
-        (x as f32 / 1000. * self.page.width, y as f32 / 1000. * self.page.height)
-    }
-}
-/// A blend in progress: from (slide, clicks shown) to (slide, clicks shown); `None` is black.
+/// Something in progress.
 struct Step {
-    de: Option<(usize, usize)>,
     a: (usize, usize),
-    t: Transition,
-    /// Shapes that move, wipe or zoom: drawn over what both ends share instead of blending.
-    shapes: Vec<Animation>,
-    /// Both images (or the shared one twice) and the start time, made on the first paint.
-    maps: Option<(Map, Map, Instant)>,
+    run: Run,
+}
+enum Run {
+    /// From (slide, clicks shown; `None` is black) to the step's slide. Both images and the start
+    /// time are made on the first paint.
+    Transition { de: Option<(usize, usize)>, t: Transition, maps: Option<(Map, Map, Instant)> },
+    /// The effects of a click, and its scene, made on the first paint.
+    Effects { plays: Vec<play::Playing>, scene: Option<Box<play::Scene>> },
 }
 
 impl SlideShow {
+    /// Something has to end before the show can go on by itself. An effect that lasts until the
+    /// slide ends does not count.
+    pub(super) fn busy(&self) -> bool {
+        match self.step.as_ref().map(|s| &s.run) {
+            None => false,
+            Some(Run::Effects { scene: Some(s), .. }) => !(s.endless && s.settled()),
+            Some(_) => true,
+        }
+    }
     pub(super) fn at_end(&self) -> bool {
         self.i >= self.order.len()
     }
@@ -149,12 +151,6 @@ impl SlideShow {
     pub(super) fn with_console(&self) -> bool {
         self.separate || self.console.visible
     }
-}
-
-/// Cheap ease so that moving shapes settle instead of stopping dead.
-fn soft(k: f32) -> f32 {
-    let k = k.clamp(0., 1.);
-    k * k * (3. - 2. * k)
 }
 
 impl App {
@@ -178,7 +174,7 @@ impl App {
     pub(super) fn present(&mut self, from_here: bool) -> Option<WindowCommand> {
         // Animations need the slide trees; without them the show still runs.
         if self.is_presentation() {
-            let _ = self.prepare_slides();
+            let _ = self.load_slides();
         }
         let p = self.tabs.get_mut(self.current)?;
         let (id, is_loading) = (p.id, p.is_loading);
@@ -194,6 +190,8 @@ impl App {
         }
         let i = if from_here { order.iter().position(|i| *i >= v.current).unwrap_or(0) } else { 0 };
         (self.menu, self.target, self.help) = (None, None, None);
+        // It takes the whole screen its own way.
+        self.shared.full = false;
         self.show = Some(SlideShow {
             tab: id,
             order,
@@ -215,8 +213,13 @@ impl App {
             change: false,
             auto_hecho: None,
             extra: Default::default(),
+            fired: vec![],
+            sound: Default::default(),
         });
         self.setup_show(from_here);
+        if let Some(k) = self.show.as_ref().and_then(|p| p.order.get(p.i).copied()) {
+            self.transition_sound(k);
+        }
         Some(WindowCommand::Fullscreen(true))
     }
     pub(super) fn end_show(&mut self) -> Option<WindowCommand> {
@@ -225,6 +228,9 @@ impl App {
         let i = *p.order.get(p.i.min(p.order.len() - 1))?;
         if let Some(View::Slides(v)) = self.tabs.iter_mut().find(|x| x.id == p.tab).map(|p| &mut p.view) {
             let _ = v.go_to(i);
+        }
+        if let Some(t) = self.tabs.iter_mut().find(|x| x.id == p.tab) {
+            t.leave_editing();
         }
         Some(WindowCommand::Fullscreen(false))
     }
@@ -237,8 +243,9 @@ impl App {
     }
     /// Number of click steps of slide `k`, reading its animations if needed.
     pub(super) fn show_steps(&mut self, k: usize) -> usize {
-        if let Some(a) = self.show.as_ref().and_then(|p| p.anim.as_ref()).filter(|a| a.k == k) {
-            return a.steps.len();
+        let fired: Vec<(u32, usize)> = self.show.as_ref().map(|p| p.fired.iter().filter(|f| f.0 == k).map(|f| (f.1, f.2)).collect()).unwrap_or_default();
+        if let Some(a) = self.show.as_ref().and_then(|p| p.anim.as_ref()).filter(|a| a.k == k && a.fired == fired.len()) {
+            return a.main();
         }
         let id = match self.show.as_ref() {
             Some(p) => p.tab,
@@ -247,15 +254,25 @@ impl App {
         let f = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.iter_mut().find(|x| x.id == id).map(|p| &mut p.view) else { return 0 };
         let Some(e) = v.editor.as_mut() else { return 0 };
-        let steps = e.effects(k);
-        if steps.is_empty() {
+        let mut steps = e.effects(k);
+        let triggers = e.triggers(k);
+        if steps.is_empty() && triggers.is_empty() {
             return 0;
         }
         let Ok((page, shapes)) = e.draw(k, f) else { return 0 };
-        let ranges = shapes.iter().map(|f| (f.id, (f.commands, f.bbox))).collect();
-        let n = steps.len();
+        let mut ranges: HashMap<Part, ((usize, usize), [f32; 4])> = shapes.iter().map(|f| ((f.id, None), (f.commands, f.bbox))).collect();
+        ranges.extend(shapes.iter().flat_map(|f| f.paragraphs.iter().map(|p| ((f.id, Some(p.0)), (p.1, p.2)))));
+        let mut trig = vec![];
+        for (t, clicks) in triggers {
+            trig.extend(std::iter::repeat_n(t, clicks.len()));
+            steps.extend(clicks);
+        }
+        let timelines = e.timelines(k, f).into_iter().map(|(n, t)| (n, Arc::new(t))).collect();
+        let mut a = Anim { k, page, ranges, steps, trig, fired: fired.len(), timelines };
+        triggers::replay(&mut a, &fired);
+        let n = a.main();
         if let Some(p) = self.show.as_mut() {
-            p.anim = Some(Anim { k, page, ranges, steps });
+            p.anim = Some(a);
         }
         n
     }
@@ -274,20 +291,15 @@ impl App {
             let p = self.show.as_mut()?;
             if d > 0 && click < n {
                 // Next effect on the same slide.
-                let effects = p.anim.as_ref().map(|a| a.steps[click].clone()).unwrap_or_default();
-                p.click += 1;
-                let moving: Vec<Animation> = effects.iter().filter(|a| a.effect.emphasis() || matches!(a.effect, Effect::FlyIn(_) | Effect::Wipe(_) | Effect::Zoom)).copied().collect();
-                let fades = effects.iter().any(|a| a.effect == Effect::Fade);
-                // Each effect plays at its own delay and for its own length, as the file says.
-                let len = effects::len(&effects).max(1);
-                let together = effects.iter().all(|a| a.ini_ms == 0);
-                let t = Transition { kind: Kind::Fade, dir: Direction::Left, ms: len };
-                let solo_fundido = moving.is_empty() && together;
-                p.step = (fades || !solo_fundido).then_some(Step { de: Some((k, click)), a: (k, click + 1), t, shapes: if solo_fundido { vec![] } else { effects }, maps: None });
+                p.play_click(k);
                 return None;
             }
             if d < 0 && click > 0 {
                 (p.click, p.step) = (click - 1, None);
+                // A trigger's click goes back to waiting for its shape.
+                if let Some(j) = p.fired.iter().rposition(|f| f.0 == k && f.2 + 1 == click) {
+                    p.fired.remove(j);
+                }
                 return None;
             }
         }
@@ -314,18 +326,35 @@ impl App {
         };
         let p = self.show.as_mut()?;
         let de = current.map(|k| (k, click));
+        // A slide comes in with its triggers not played.
+        if let Some(&k) = p.order.get(a).filter(|_| d > 0) {
+            p.fired.retain(|f| f.0 != k);
+        }
+        if a != i {
+            p.extra.last = current;
+        }
         (p.i, p.click) = (a, click_target);
         p.step = match p.order.get(a) {
-            Some(&k) => t.filter(|t| t.kind != Kind::Nothing && t.ms > 0).map(|t| Step { de, a: (k, 0), t, shapes: vec![], maps: None }),
+            Some(&k) => t.filter(|t| t.kind != Kind::Nothing && t.ms > 0).map(|t| {
+                let seed = p.moved_at.elapsed().subsec_micros() as usize + a;
+                Step { a: (k, 0), run: Run::Transition { de, t: transitions::chosen(t, seed), maps: None } }
+            }),
             None => None,
         };
+        if d > 0 {
+            if let Some(k) = p.order.get(a).copied() {
+                self.transition_sound(k);
+            }
+        }
         None
     }
     /// Jumps to a position of the show, with the slide's animations not yet shown.
     pub(super) fn go_to_show_slide(&mut self, n: usize) {
         let Some(p) = self.show.as_mut() else { return };
         let n = n.min(p.order.len().saturating_sub(1));
+        p.extra.last = p.order.get(p.i).copied();
         (p.i, p.click, p.step, p.screen, p.menu) = (n, 0, None, None, None);
+        p.fired.clear();
         p.number.clear();
     }
     /// Slide `k` by its number as typed (1 is the first): a hidden one is shown anyway.
@@ -335,7 +364,10 @@ impl App {
         if n == 0 {
             return;
         }
-        let k = n - 1;
+        self.go_to_slide_shown(n - 1);
+    }
+    /// Slide `k` of the presentation in the show, also if it is hidden.
+    pub(super) fn go_to_slide_shown(&mut self, k: usize) {
         let total = self.show_view().map_or(0, |v| v.num());
         if k >= total {
             return;
@@ -429,6 +461,12 @@ impl App {
         if let Some(o) = self.media_click(x, y) {
             return o;
         }
+        if self.trigger_click(x, y) {
+            return None;
+        }
+        if let Some(r) = self.link_click(x, y) {
+            return r;
+        }
         self.move_show(1)
     }
     pub(super) fn show_right_click(&mut self, x: f32, y: f32) {
@@ -480,7 +518,7 @@ impl App {
         let animated = self.show.as_ref().and_then(|p| p.anim.as_ref()).is_some_and(|a| a.k == k);
         if animated {
             let a = self.show.as_ref()?.anim.as_ref()?;
-            return Some(Arc::new(a.page_with(click, |id| animation::visible(&a.steps, id, click))));
+            return Some(Arc::new(a.page_with(click)));
         }
         let id = self.show.as_ref()?.tab;
         let f = &mut self.fonts;
@@ -489,15 +527,11 @@ impl App {
     }
     /// A slide of the show drawn full screen.
     fn show_bitmap(&mut self, k: usize, click: usize, w: usize, h: usize) -> Option<Map> {
+        self.show_steps(k);
+        if let Some(a) = self.show.as_ref().and_then(|p| p.anim.as_ref()).filter(|a| a.k == k) {
+            return Some(play::still(a, click, w, h, &mut self.painter));
+        }
         let g = self.show_page(k, click)?;
-        Some(Map::from_page(&g, w, h, 0, &mut self.painter))
-    }
-    /// What both ends of a click share: the slide without the shapes that move.
-    fn shared_bitmap(&mut self, k: usize, click: usize, w: usize, h: usize) -> Option<Map> {
-        let a = self.show.as_ref()?.anim.as_ref().filter(|a| a.k == k)?;
-        // Shapes emphasised or moving in this click are drawn over it.
-        let over = |id: u32| a.steps.get(click).is_some_and(|p| p.iter().any(|x| x.id == id && x.effect.emphasis()));
-        let g = a.page_with(click, |id| animation::visible(&a.steps, id, click) && animation::visible(&a.steps, id, click + 1) && !over(id));
         Some(Map::from_page(&g, w, h, 0, &mut self.painter))
     }
     /// Paints the main window during the show: the slide, or the presenter console. False if it cannot.
@@ -517,7 +551,7 @@ impl App {
         let Some(p) = self.show.as_ref() else { return };
         let (pos, k) = ((p.i, p.click), p.order.get(p.i).copied());
         // The first effects of a slide can start by themselves when it comes in (once).
-        if let Some(k) = k.filter(|_| pos.1 == 0 && p.step.is_none() && p.auto_hecho != Some(pos.0)) {
+        if let Some(k) = k.filter(|_| pos.1 == 0 && !p.busy() && p.auto_hecho != Some(pos.0)) {
             self.show_steps(k);
             let p = self.show.as_mut().expect("show");
             p.auto_hecho = Some(pos.0);
@@ -537,7 +571,7 @@ impl App {
             }
             return;
         }
-        let still = p.step.is_none() && p.screen.is_none() && p.menu.is_none();
+        let still = !p.busy() && p.screen.is_none() && p.menu.is_none();
         if still && p.arrival.is_some_and(|(_, t, d)| d.is_some_and(|d| t.elapsed() >= d)) {
             if self.preview_over() {
                 return;
@@ -554,32 +588,10 @@ impl App {
         let Some(p) = self.show.as_mut() else { return false };
         p.size = (w as f32 / e, h as f32 / e);
         let (current, click) = (p.order.get(p.i).copied(), p.click);
-        let step = p.step.as_ref().map(|x| (x.de, x.a, x.maps.is_none(), !x.shapes.is_empty()));
-        // Both images are prepared once and then only blended.
-        if let Some((de, a, new, shapes)) = step {
-            if new {
-                let (m0, m1) = if shapes {
-                    let m = self.shared_bitmap(a.0, a.1.saturating_sub(1), w, h);
-                    (m, Some(Map { w: 0, h: 0, px: vec![] }))
-                } else {
-                    let m0 = match de {
-                        Some((k, c)) => self.show_bitmap(k, c, w, h),
-                        None => Some(Map { w, h, px: vec![0; w * h] }),
-                    };
-                    (m0, self.show_bitmap(a.0, a.1, w, h))
-                };
-                let x = self.show.as_mut().and_then(|p| p.step.as_mut());
-                match (m0, m1, x) {
-                    (Some(m0), Some(m1), Some(x)) => x.maps = Some((m0, m1, Instant::now())),
-                    _ => {
-                        if let Some(p) = self.show.as_mut() {
-                            p.step = None;
-                        }
-                    }
-                }
-            }
-            let finished = self.show_frame(l, w, h);
-            if !finished {
+        // Images are prepared once and then only blended or moved.
+        if self.prepare_step(w, h) {
+            if !self.show_frame(l) {
+                self.show_overlay(l, e);
                 return true;
             }
             if let Some(p) = self.show.as_mut() {
@@ -615,89 +627,71 @@ impl App {
         self.show_overlay(l, e);
         true
     }
+    /// Makes the images of the step in progress, if there is one. Whether there is.
+    fn prepare_step(&mut self, w: usize, h: usize) -> bool {
+        let Some(Step { a, run }) = self.show.as_ref().and_then(|p| p.step.as_ref()) else { return false };
+        let a = *a;
+        let ready = match run {
+            Run::Transition { maps: Some(_), .. } | Run::Effects { scene: Some(_), .. } => return true,
+            Run::Transition { de, .. } => {
+                let de = *de;
+                let m0 = match de {
+                    Some((k, c)) => self.show_bitmap(k, c, w, h),
+                    None => Some(Map { w, h, px: vec![0; w * h] }),
+                };
+                let m1 = self.show_bitmap(a.0, a.1, w, h);
+                match (m0.zip(m1), self.show.as_mut().and_then(|p| p.step.as_mut()).map(|s| &mut s.run)) {
+                    (Some((m0, m1)), Some(Run::Transition { maps, .. })) => {
+                        *maps = Some((m0, m1, Instant::now()));
+                        true
+                    }
+                    _ => false,
+                }
+            }
+            Run::Effects { plays, .. } => {
+                let plays = plays.clone();
+                self.show_steps(a.0);
+                match self.show.as_mut().map(|p| (p.anim.as_ref().filter(|x| x.k == a.0), p.step.as_mut().map(|s| &mut s.run))) {
+                    Some((Some(an), Some(Run::Effects { scene, .. }))) => {
+                        *scene = Some(Box::new(play::Scene::build(an, a.1.saturating_sub(1), plays, w, h, &mut self.painter)));
+                        true
+                    }
+                    _ => false,
+                }
+            }
+        };
+        if !ready {
+            if let Some(p) = self.show.as_mut() {
+                p.step = None;
+            }
+        }
+        ready
+    }
     /// One frame of a transition or of a click's effects. True when it is over.
-    fn show_frame(&mut self, l: &mut Canvas, w: usize, h: usize) -> bool {
-        let Some(Step { t, maps: Some((m0, m1, t0)), shapes, a, .. }) = self.show.as_ref().and_then(|p| p.step.as_ref()) else { return true };
-        let k = (t0.elapsed().as_secs_f32() * 1000. / t.ms.max(1) as f32).min(1.);
-        if shapes.is_empty() {
-            frame(l, m0, m1, t, k);
-            return k >= 1.;
-        }
-        l.dump(0, 0, m0.w, m0.h, &m0.px);
-        let Some(an) = self.show.as_ref().and_then(|p| p.anim.as_ref()).filter(|x| x.k == a.0) else { return true };
-        let (pw, ph) = (an.page.width.max(1.), an.page.height.max(1.));
-        let (wf, hf) = (w as f32, h as f32);
-        let s = (wf / pw).min(hf / ph);
-        let (x0, y0) = (((wf - pw * s) / 2.).round(), ((hf - ph * s) / 2.).round());
-        l.push_clip(x0, y0, pw * s, ph * s);
-        let n = t.ms;
-        // Shapes emphasised in this click, drawn once with all their effects.
-        let mut finished: Vec<u32> = vec![];
-        for f in shapes {
-            let q = soft(effects::progress(f, k, n));
-            let Some(((i0, i1), [cx, cy, cw, ch])) = an.ranges.get(&f.id).copied() else { continue };
-            let Some(cmds) = an.page.commands.get(i0..i1.min(an.page.commands.len())) else { continue };
-            if f.effect.emphasis() {
-                if finished.contains(&f.id) {
-                    continue;
+    fn show_frame(&mut self, l: &mut Canvas) -> bool {
+        let Some(Step { a, run }) = self.show.as_mut().and_then(|p| p.step.as_mut()) else { return true };
+        match run {
+            Run::Transition { t, maps: Some((m0, m1, t0)), .. } => {
+                let k = t0.elapsed().as_secs_f32() * 1000. / t.ms.max(1) as f32;
+                if k < 1. {
+                    transitions::frame(l, m0, m1, t, k);
                 }
-                finished.push(f.id);
-                // Where earlier paths left it, then this click's effects one over the other.
-                let mut acc = an.base(f.id, a.1.saturating_sub(1));
-                let mut o = effects::translate(cmds, acc.0, acc.1);
-                for g in shapes.iter().filter(|g| g.id == f.id && g.effect.emphasis()) {
-                    let qg = soft(effects::progress(g, k, n));
-                    let center = (cx + cw / 2. + acc.0, cy + ch / 2. + acc.1);
-                    o = effects::emphasis(&o, g.effect, qg, center, pw, ph);
-                    if let Effect::MotionPath(x, y) = g.effect {
-                        acc = (acc.0 + x as f32 / 1000. * pw * qg, acc.1 + y as f32 / 1000. * ph * qg);
-                    }
-                }
-                self.painter.paint(l, &o, s, x0, y0);
-                continue;
+                k >= 1.
             }
-            // How much of the shape is in: it grows for an entrance and shrinks for an exit.
-            let inside = if f.output { 1. - q } else { q };
-            match f.effect {
-                Effect::FlyIn(d) => {
-                    let far = 1. - inside;
-                    let (dx, dy) = match d {
-                        Direction::Left => (-(cx + cw) * far, 0.),
-                        Direction::Right => ((pw - cx) * far, 0.),
-                        Direction::Up => (0., -(cy + ch) * far),
-                        Direction::Down => (0., (ph - cy) * far),
-                    };
-                    self.painter.paint(l, cmds, s, x0 + dx * s, y0 + dy * s);
+            Run::Effects { scene: Some(s), .. } => {
+                let k = a.0;
+                let sounds = s.due_sounds();
+                let over = s.settled() && !s.endless;
+                if !over {
+                    s.draw(l, s.elapsed());
                 }
-                Effect::Wipe(d) => {
-                    let c = match d {
-                        Direction::Left => [cx, cy, cw * inside, ch],
-                        Direction::Right => [cx + cw * (1. - inside), cy, cw * inside, ch],
-                        Direction::Up => [cx, cy, cw, ch * inside],
-                        Direction::Down => [cx, cy + ch * (1. - inside), cw, ch * inside],
-                    };
-                    // A little slack for outlines and shadows.
-                    l.push_clip(x0 + (c[0] - 4.) * s, y0 + (c[1] - 4.) * s, (c[2] + 8.) * s, (c[3] + 8.) * s);
-                    self.painter.paint(l, cmds, s, x0, y0);
-                    l.pop_clip();
+                for r in sounds {
+                    self.effect_sound(k, &r);
                 }
-                Effect::Zoom => {
-                    if inside > 0.02 {
-                        let (mx, my) = (cx + cw / 2., cy + ch / 2.);
-                        let z = s * inside;
-                        self.painter.paint(l, cmds, z, x0 + mx * (s - z), y0 + my * (s - z));
-                    }
-                }
-                // Mixed with moving shapes, fades and appearances happen halfway.
-                Effect::Fade | Effect::Appear | Effect::Pulse | Effect::Rotate | Effect::MotionPath(..) => {
-                    if inside >= 0.5 {
-                        self.painter.paint(l, cmds, s, x0, y0);
-                    }
-                }
+                over
             }
+            _ => true,
         }
-        l.pop_clip();
-        k >= 1.
     }
     /// Over the slide: the number being typed, the menu and the laser pointer.
     fn show_overlay(&mut self, l: &mut Canvas, e: f32) {
@@ -833,53 +827,6 @@ impl App {
     }
 }
 
-/// One frame of the transition, with `k` from 0 to 1.
-pub(super) fn frame(l: &mut Canvas, m0: &Map, m1: &Map, t: &Transition, k: f32) {
-    if transitions::frame(l, m0, m1, t, k) {
-        return;
-    }
-    let (w, h) = (m0.w as f32, m0.h as f32);
-    // What comes in moves towards `dir`: it comes from the opposite side.
-    let (ux, uy) = match t.dir {
-        Direction::Left => (-1., 0.),
-        Direction::Right => (1., 0.),
-        Direction::Up => (0., -1.),
-        Direction::Down => (0., 1.),
-    };
-    let en = |k: f32| ((ux * w * k).round() as i32, (uy * h * k).round() as i32);
-    match t.kind {
-        Kind::Fade | Kind::Nothing => {
-            l.dump(0, 0, m0.w, m0.h, &m0.px);
-            l.mix(0, 0, m1.w, m1.h, &m1.px, k);
-        }
-        Kind::Push => {
-            let (a, b) = (en(k), en(k - 1.));
-            l.rect(0., 0., w, h, 0);
-            l.dump(a.0, a.1, m0.w, m0.h, &m0.px);
-            l.dump(b.0, b.1, m1.w, m1.h, &m1.px);
-        }
-        Kind::Cover => {
-            let b = en(k - 1.);
-            l.dump(0, 0, m0.w, m0.h, &m0.px);
-            l.dump(b.0, b.1, m1.w, m1.h, &m1.px);
-        }
-        Kind::Wipe => {
-            l.dump(0, 0, m0.w, m0.h, &m0.px);
-            // It is uncovered from the side it comes from.
-            let (x, y, cw, ch) = match t.dir {
-                Direction::Left => (w * (1. - k), 0., w * k, h),
-                Direction::Right => (0., 0., w * k, h),
-                Direction::Up => (0., h * (1. - k), w, h * k),
-                Direction::Down => (0., 0., w, h * k),
-            };
-            l.push_clip(x, y, cw, ch);
-            l.dump(0, 0, m1.w, m1.h, &m1.px);
-            l.pop_clip();
-        }
-        _ => {}
-    }
-}
-
 /// Input in the main window during the show: the console takes it when it is there.
 impl App {
     pub(super) fn show_window_move(&mut self, x: f32, y: f32) -> (bool, Cursor) {
@@ -889,7 +836,8 @@ impl App {
             let c = if self.area(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow };
             return (before != self.area(x, y), c);
         }
-        (self.show_mouse_move(x, y), Cursor::Arrow)
+        let redraw = self.show_mouse_move(x, y);
+        (redraw, if self.show_link(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow })
     }
     pub(super) fn show_window_click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
         if self.show.as_ref().is_some_and(|p| p.with_console()) {

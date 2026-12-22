@@ -74,9 +74,13 @@ const COMPONENT_INFO: [ComponentInfo; 5] = [
             "application/vnd.ms-word.template.macroEnabled.12",
             "application/vnd.oasis.opendocument.text",
             "application/vnd.oasis.opendocument.text-template",
+            "application/vnd.oasis.opendocument.text-flat-xml",
             "application/msword",
+            "application/msword-template",
             "application/rtf",
             "text/rtf",
+            "text/plain",
+            "text/markdown",
         ],
     },
     ComponentInfo {
@@ -91,17 +95,20 @@ const COMPONENT_INFO: [ComponentInfo; 5] = [
         color: 0x1F9D63,
         categories: "Office;Spreadsheet;",
         words: "excel;xlsx;ods;csv;hoja;cálculo;tabla;",
-        extensions: &["xlsx", "xlsm", "xltx", "xltm", "ods", "ots", "fods", "csv", "tsv", "xls", "xlt", "xlsb"],
+        extensions: &["xlsx", "xlsm", "xltx", "xltm", "ods", "ots", "fods", "csv", "tsv", "tab", "xls", "xlt", "xlsb"],
         mime: &[
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
             "application/vnd.ms-excel.sheet.macroEnabled.12",
+            "application/vnd.ms-excel.sheet.binary.macroEnabled.12",
             "application/vnd.ms-excel.template.macroEnabled.12",
             "application/vnd.oasis.opendocument.spreadsheet",
             "application/vnd.oasis.opendocument.spreadsheet-template",
+            "application/vnd.oasis.opendocument.spreadsheet-flat-xml",
             "text/csv",
             "text/tab-separated-values",
             "application/vnd.ms-excel",
+            "application/vnd.ms-excel.sheet.binary.macroEnabled.12",
         ],
     },
     ComponentInfo {
@@ -123,8 +130,10 @@ const COMPONENT_INFO: [ComponentInfo; 5] = [
             "application/vnd.openxmlformats-officedocument.presentationml.template",
             "application/vnd.ms-powerpoint.presentation.macroEnabled.12",
             "application/vnd.ms-powerpoint.slideshow.macroEnabled.12",
+            "application/vnd.ms-powerpoint.template.macroEnabled.12",
             "application/vnd.oasis.opendocument.presentation",
             "application/vnd.oasis.opendocument.presentation-template",
+            "application/vnd.oasis.opendocument.presentation-flat-xml",
             "application/vnd.ms-powerpoint",
         ],
     },
@@ -141,7 +150,7 @@ const COMPONENT_INFO: [ComponentInfo; 5] = [
         categories: "Office;Graphics;VectorGraphics;",
         words: "draw;odg;dibujo;diagrama;esquema;flecha;",
         extensions: &["odg", "otg", "fodg"],
-        mime: &["application/vnd.oasis.opendocument.graphics", "application/vnd.oasis.opendocument.graphics-template"],
+        mime: &["application/vnd.oasis.opendocument.graphics", "application/vnd.oasis.opendocument.graphics-template", "application/vnd.oasis.opendocument.graphics-flat-xml"],
     },
 ];
 
@@ -185,6 +194,9 @@ impl Component {
     /// By extension only, without reading the file: for lists that are drawn.
     pub fn from_extension(p: &Path) -> Option<Component> {
         let ext = p.extension()?.to_string_lossy().to_lowercase();
+        if crate::formats::PLAIN_TEXT_EXTS.contains(&ext.as_str()) {
+            return Some(Component::Writer);
+        }
         EDITORS.into_iter().find(|c| c.token().extensions.contains(&ext.as_str()))
     }
 }
@@ -220,7 +232,7 @@ pub fn renamed(dir: &Path, old: &str, new: &str) -> PathBuf {
 
 /// Extensions of all components.
 pub fn all_extensions() -> Vec<&'static str> {
-    EDITORS.iter().flat_map(|c| c.token().extensions.iter().copied()).collect()
+    EDITORS.iter().flat_map(|c| c.token().extensions.iter().copied()).chain(crate::formats::PLAIN_TEXT_EXTS.iter().copied()).collect()
 }
 
 /// Quotes a path for `Exec=`, as the `.desktop` specification requires.
@@ -237,6 +249,20 @@ fn quotes(s: &str) -> String {
     r.replace('\\', "\\\\")
 }
 
+/// A `.desktop` key in English, the default of the specification, and in the other languages.
+fn localized(key: &str, text: &str) -> String {
+    use crate::lang::{in_language, Lang};
+    let en = in_language(Lang::En, text);
+    let mut s = format!("{key}={en}\n");
+    for l in Lang::ALL {
+        let t = in_language(l, text);
+        if l != Lang::En && t != en {
+            s += &format!("{key}[{}]={t}\n", l.code().replace('-', "_"));
+        }
+    }
+    s
+}
+
 /// Text of the component's `.desktop` file, which runs `program`.
 pub fn desktop_entry(c: Component, program: &str) -> String {
     let f = c.token();
@@ -246,8 +272,8 @@ pub fn desktop_entry(c: Component, program: &str) -> String {
         exe += &format!(" --component {}", f.id);
     }
     let mut s = format!(
-        "[Desktop Entry]\nType=Application\nName={}\nGenericName={}\nComment={}\nExec={exe} %F\nIcon={}\nTerminal=false\nCategories={}\nKeywords={}\nStartupWMClass={}\nStartupNotify=true\n",
-        f.name, f.generic, f.comment, f.id, f.categories, f.words, f.id
+        "[Desktop Entry]\nType=Application\nName={}\n{}{}Exec={exe} %F\nIcon={}\nTerminal=false\nCategories={}\nKeywords={}\nStartupWMClass={}\nStartupNotify=true\n",
+        f.name, localized("GenericName", f.generic), localized("Comment", f.comment), f.id, f.categories, f.words, f.id
     );
     if !f.mime.is_empty() {
         s += &format!("MimeType={};\n", f.mime.join(";"));
@@ -259,7 +285,7 @@ pub fn desktop_entry(c: Component, program: &str) -> String {
     }
     for n in new_ones {
         let exe = if n == c { exe.clone() } else { format!("{} --component {}", quotes(program), n.id()) };
-        s += &format!("\n[Desktop Action new-{}]\nName={}\nExec={exe} --new\n", n.id(), n.token().new);
+        s += &format!("\n[Desktop Action new-{}]\n{}Exec={exe} --new\n", n.id(), localized("Name", n.token().new));
     }
     s
 }
@@ -292,14 +318,17 @@ mod tests {
         for (e, c) in [("odt", Component::Writer), ("ott", Component::Writer), ("rtf", Component::Writer), ("doc", Component::Writer), ("ods", Component::Calc), ("ots", Component::Calc), ("xls", Component::Calc), ("odp", Component::Impress), ("otp", Component::Impress), ("ppt", Component::Impress), ("odg", Component::Draw), ("otg", Component::Draw), ("fodg", Component::Draw)] {
             assert_eq!(d(&format!("/no/existe/a.{e}")), Some(c), "{e}");
         }
-        assert_eq!(d("/no/existe/a.txt"), None);
+        assert_eq!(d("/no/existe/a.md"), Some(Component::Writer));
+        assert_eq!(d("/no/existe/a.tab"), Some(Component::Calc));
+        assert_eq!(d("/no/existe/a.iso"), None);
         assert_eq!(d("/no/existe/sin_extension"), None);
         assert_eq!(Component::from_extension(Path::new("/a/b.ODS")), Some(Component::Calc));
     }
     #[test]
     fn content_decides() {
         // An Excel workbook named as a .doc goes to the spreadsheets.
-        let p = std::env::temp_dir().join(format!("oficina-componente-{}.doc", std::process::id()));
+        let tmp = testdir::TempDir::new("component");
+        let p = tmp.join("book.doc");
         let mut q = ::spreadsheet::blank::template("Hoja1");
         std::fs::write(&p, q.write().unwrap()).unwrap();
         assert_eq!(Component::from_path(&p), Some(Component::Calc));
@@ -325,7 +354,7 @@ mod tests {
     }
     #[test]
     fn old_folder_is_renamed() {
-        let base = std::env::temp_dir().join(format!("oficina-carpeta-{}", std::process::id()));
+        let base = testdir::TempDir::new("old-folder");
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(base.join("oficina")).unwrap();
         std::fs::write(base.join("oficina/recientes"), "1\t/a.docx\n").unwrap();
@@ -341,7 +370,7 @@ mod tests {
     }
     #[test]
     fn old_file_name_is_renamed() {
-        let base = std::env::temp_dir().join(format!("rustyoffice-renamed-{}", std::process::id()));
+        let base = testdir::TempDir::new("renamed");
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         std::fs::write(base.join("recientes"), "1\t/a.docx\n").unwrap();
@@ -364,7 +393,10 @@ mod tests {
         assert!(s.contains("\nStartupWMClass=rustywriter\n"));
         assert!(s.contains("\nIcon=rustywriter\n"));
         assert!(s.contains("application/vnd.oasis.opendocument.text;"));
-        assert!(s.contains("[Desktop Action new-rustywriter]\nName=Nuevo texto\nExec=\"/home/a b/.local/bin/rustywriter\" --new\n"));
+        assert!(s.contains("[Desktop Action new-rustywriter]\nName=New Document\nName[es]=Nuevo texto\n"));
+        assert!(s.contains("\nExec=\"/home/a b/.local/bin/rustywriter\" --new\n"));
+        // English by default, every language in its own key.
+        assert!(s.contains("\nGenericName=Word Processor\nGenericName[es]=Procesador de textos\n") && s.contains("\nGenericName[de]=Textverarbeitung\n"));
         let l = desktop_entry(Component::Office, "/o/rustyoffice");
         assert!(l.contains("\nExec=\"/o/rustyoffice\" %F\n"));
         assert!(l.contains("Exec=\"/o/rustyoffice\" --component rustycalc --new\n"));
@@ -374,7 +406,7 @@ mod tests {
         assert!(l.contains("Actions=new-rustywriter;new-rustycalc;new-rustyimpress;new-rustydraw;\n"));
         let d = desktop_entry(Component::Draw, "/o/rustydraw");
         assert!(d.contains("\nStartupWMClass=rustydraw\n") && d.contains("MimeType=application/vnd.oasis.opendocument.graphics;"));
-        assert!(d.contains("[Desktop Action new-rustydraw]\nName=Nuevo dibujo\n"));
+        assert!(d.contains("[Desktop Action new-rustydraw]\nName=New Drawing\nName[es]=Nuevo dibujo\n"));
         assert!(desktop_entry(Component::Impress, "/p").contains("Actions=new-rustyimpress;\n"));
         assert_eq!(quotes("a\"$`\\b"), "\"a\\\\\"\\\\$\\\\`\\\\\\\\b\"");
     }

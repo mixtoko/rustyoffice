@@ -159,3 +159,161 @@ fn libreoffice_opens_drawing() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// LibreOffice shows the same numbers as we do for chosen lists and numbered headings, in DOCX and
+/// in ODT. It must be asked for: `cargo test -p odf -- --ignored libreoffice`.
+#[test]
+#[ignore]
+fn libreoffice_numbers_lists_and_headings() {
+    use document::edit::{chapter_library, number_library, Editor, ParaFormat};
+    if soffice().is_none() {
+        return;
+    }
+    let mut e = Editor::blank();
+    let mut s = (e.start(), e.start());
+    for t in ["Uno", "Dos", "primero", "segundo", "dentro", "Tres"] {
+        s = e.write(s, t, &[]).unwrap();
+        s = e.split(s).unwrap();
+    }
+    let at = |e: &Editor, n: usize| {
+        let mut p = e.start();
+        for _ in 0..n {
+            p.p = e.neighbor(p.p, 1).unwrap();
+        }
+        p
+    };
+    for (n, name) in [(0, "Título 1"), (1, "Título 2"), (5, "Título 1")] {
+        let k = e.styles().into_iter().find(|s| s.1 == name).unwrap().0;
+        let p = at(&e, n);
+        e.paragraphs_with((p, p), &ParaFormat::Style(k)).unwrap();
+    }
+    let p = at(&e, 0);
+    e.set_chapters((p, p), Some(&chapter_library("Capítulo")[0])).unwrap();
+    let mut l = number_library()[1].clone();
+    l[1].text = "%1.%2 -".into();
+    let (a, b) = (at(&e, 2), at(&e, 4));
+    e.set_list((a, b), &l).unwrap();
+    e.paragraphs_with((b, b), &ParaFormat::Level(1)).unwrap();
+
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-lists-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (docx, odt) = (dir.join("listas.docx"), dir.join("listas_odt.odt"));
+    let bytes = e.bytes().unwrap();
+    std::fs::write(&docx, &bytes).unwrap();
+    std::fs::write(&odt, odf::text::from_docx(&bytes).unwrap().bytes).unwrap();
+    for t in convert(&dir, "txt:Text (encoded):UTF8", &[&docx, &odt]) {
+        assert_eq!(lines(&t), ["1 Uno", "1.1 Dos", "1) primero", "2) segundo", "2.a - dentro", "2 Tres"], "{}", t.display());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Charts of our ODS seen by LibreOffice: it saves them as XLSX with the same kinds, data, ranges
+/// and places, and back from its own ODS too.
+#[test]
+fn libreoffice_keeps_charts() {
+    use spreadsheet::{edit::Editor, Content, Range, Workbook};
+    if soffice().is_none() {
+        eprintln!("sin LibreOffice: se salta");
+        return;
+    }
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-lo-graficos-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut q = spreadsheet::blank::template("Año 1");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let t = [["Mes", "Luz", "Agua"], ["ene", "3", "1"], ["feb", "5", "2"], ["mar", "4", "6"]];
+    e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+    // Columns, bars, lines, areas, pie and points.
+    for kind in 0..6 {
+        e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 2 }, kind).unwrap();
+    }
+    let ods = dir.join("own.ods");
+    let r = odf::sheets::from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    std::fs::write(&ods, r.bytes).unwrap();
+    let open = |b: Vec<u8>| Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+    let view = |l: &Workbook| {
+        let mut v: Vec<_> = l.sheets[0].objects.iter().map(|o| {
+            let Content::Chart(g) = &o.content else { panic!("{o:?}") };
+            let g = l.refreshed_chart(g, 0);
+            let s: Vec<_> = g.groups.iter().flat_map(|g| &g.series).map(|s| (s.name.clone(), s.values.clone(), s.xs.clone(), s.refs[2].as_deref().map(|r| r.replace('$', "")))).collect();
+            // Its cell, and its size to a couple of pixels: the height of the rows depends on the font.
+            let (spreadsheet::Anchor::OneCell(p, ..) | spreadsheet::Anchor::TwoCell(p, _)) = &o.anchor;
+            let b = spreadsheet::objects::bbox(&l.sheets[0], &o.anchor);
+            ([p.row as i64, p.col as i64, (b[2] / 2.).round() as i64, (b[3] / 2.).round() as i64], format!("{:?}", g.groups[0].kind), s)
+        }).collect();
+        v.sort_by_key(|x| x.0[0]);
+        v
+    };
+    let expected = view(&l);
+    assert_eq!(expected.len(), 6);
+    let compare = |n: &str, v: Vec<([i64; 4], String, Vec<_>)>| {
+        assert_eq!(v.len(), 6, "{n}");
+        for (a, b) in expected.iter().zip(&v) {
+            // In XLSX the width goes in columns, measured with another font.
+            let same = |i: usize| (a.0[i] - b.0[i]).abs() <= 1 || i == 2 && n == "xlsx";
+            assert!((0..4).all(same), "{n}: {:?} {:?}", a.0, b.0);
+            assert_eq!((&a.1, &a.2), (&b.1, &b.2), "{n}");
+        }
+    };
+    compare("own", view(&open(odf::sheets::to_xlsx(&std::fs::read(&ods).unwrap()).unwrap().bytes)));
+    let xlsx = convert(&dir, "xlsx:Calc MS Excel 2007 XML", &[&ods]).remove(0);
+    compare("xlsx", view(&open(std::fs::read(xlsx).unwrap())));
+    let theirs = convert(&dir, "ods:calc8", &[&ods]).remove(0);
+    let r = odf::sheets::to_xlsx(&std::fs::read(theirs).unwrap()).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    compare("ods", view(&open(r.bytes)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Named sections and the rules of the notes: LibreOffice opens both formats and keeps
+/// them.
+#[test]
+fn sections_and_notes_through_libreoffice() {
+    use document::edit::{Editor, NoteNumbering};
+    use document::{NamedSection, NotePlace, NoteRestart};
+    if soffice().is_none() {
+        eprintln!("sin LibreOffice: se salta");
+        return;
+    }
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-secciones-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut e = Editor::blank();
+    let mut s = (e.start(), e.start());
+    for t in ["visible", "secreto", "protegido", "final"] {
+        s = e.write(s, t, &[]).unwrap();
+        s = e.split(s).unwrap();
+    }
+    let first = (e.start(), e.start());
+    let second = e.neighbor(first.0.p, 1).unwrap();
+    let third = e.neighbor(second, 1).unwrap();
+    let on = |p| (document::edit::TextPos { p, i: 0 }, document::edit::TextPos { p, i: 0 });
+    e.insert_note(first, false).unwrap();
+    let rules = NoteNumbering { format: "lowerLetter".into(), start: 1, restart: NoteRestart::Page, place: NotePlace::Beneath };
+    e.set_note_numbering(first, false, &rules).unwrap();
+    e.insert_named_section(on(third), &NamedSection { name: "Fija".into(), hidden: false, protected: true }).unwrap();
+    e.insert_named_section(on(second), &NamedSection { name: "Oculta".into(), hidden: true, protected: false }).unwrap();
+    let sections = e.named_sections();
+    let docx = dir.join("a.docx");
+    std::fs::write(&docx, e.bytes().unwrap()).unwrap();
+    let odt = dir.join("b.odt");
+    std::fs::write(&odt, odf::text::from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap();
+    for t in convert(&dir, "txt:Text (encoded):UTF8", &[&docx, &odt]) {
+        let l = lines(&t).join("|");
+        assert!(l.contains("visible") && l.contains("protegido"), "{}: {l}", t.display());
+    }
+    // Through LibreOffice and back.
+    let again = convert(&dir, "fodt:OpenDocument Text Flat XML", &[&odt]).remove(0);
+    let b = odf::text::to_docx(&std::fs::read(&again).unwrap()).unwrap().bytes;
+    let mut e = Editor::new(b).unwrap();
+    assert_eq!(e.named_sections(), sections);
+    // It has no notes right below the text.
+    assert_eq!(e.note_numbering(false), NoteNumbering { place: NotePlace::Foot, ..rules });
+    // And its DOCX of ours keeps the rules too.
+    let again = convert(&dir, "docx:MS Word 2007 XML", &[&odt]).remove(0);
+    let mut e = Editor::new(std::fs::read(&again).unwrap()).unwrap();
+    assert_eq!(e.note_numbering(false).restart, NoteRestart::Page);
+    let _ = std::fs::remove_dir_all(&dir);
+}

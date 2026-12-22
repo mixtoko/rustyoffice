@@ -29,6 +29,8 @@ struct Field {
     link: Option<Arc<str>>,
     /// What a form checkbox or drop-down shows.
     control: Option<String>,
+    /// Its element, if it is a form field.
+    form: u32,
     /// The result saved in the file, for a live field.
     cache: String,
 }
@@ -97,6 +99,12 @@ struct DocReader<'a> {
     deleted: bool,
     /// Of the paragraph being read.
     fonts: Vec<Font>,
+    /// Content control being read, if it can be filled in.
+    form: u32,
+    forms: bool,
+    sections: Vec<SectionPart>,
+    /// Before Word 2013 the indent of a table is that of its text, not of its edge.
+    indent_of_text: bool,
 }
 
 fn emu(n: &Node, k: &str) -> f32 {
@@ -111,9 +119,30 @@ fn compatible(b: &[u8]) -> bool {
         || b.starts_with(b"II*\0")
         || b.starts_with(b"MM\0*")
         || b.starts_with(b"RIFF") && b.get(8..12) == Some(b"WEBP")
+        // Metafiles: EMF, WMF with and without a header, and compressed.
+        || b.starts_with(&[1, 0, 0, 0]) && b.get(40..44) == Some(b" EMF")
+        || b.starts_with(&[0xD7, 0xCD, 0xC6, 0x9A])
+        || matches!(b, [1 | 2, 0, 9, 0, 0, 1 | 3, ..])
+        || b.starts_with(&[0x1F, 0x8B, 8])
+        || ooxml::parts::is_svg(b)
+}
+
+fn named_section(x: &Node) -> Option<NamedSection> {
+    let p = x.child("sdtPr")?;
+    let val = |k: &str| p.child(k).and_then(|x| x.attr("val"));
+    NamedSection::read(val("tag"), val("alias"), val("lock"))
+}
+/// If a content control is one to fill in, and not a picture or a table of contents.
+pub(crate) fn fillable(x: &Node) -> bool {
+    x.is("sdt") && named_section(x).is_none() && x.child("sdtPr").is_none_or(|p| !p.children.iter().any(|h| matches!(&*h.name, "docPartObj" | "docPartList" | "picture" | "group" | "equation" | "citation" | "bibliography" | "repeatingSection" | "repeatingSectionItem")))
 }
 
 impl DocReader<'_> {
+    fn enter_form(&mut self, x: &Node) {
+        if fillable(x) {
+            self.form = x.id;
+        }
+    }
     fn warn(&mut self, s: &str) {
         if self.warnings.len() < 100 {
             self.warnings.insert(s.into());
@@ -148,8 +177,27 @@ impl DocReader<'_> {
                 }
             }
             "sdt" => {
-                if let Some(c) = x.child("sdtContent") {
+                let named = named_section(x).map(|section| {
+                    self.sections.push(SectionPart { id: x.id, section, first: 0 });
+                    self.sections.len() - 1
+                });
+                if named.is_some_and(|k| self.sections[k].section.hidden) {
+                    return;
+                }
+                if let (Some(k), Some(c)) = (named, x.child("sdtContent")) {
+                    let from = v.len();
                     self.blocks_in(c, est, v);
+                    let first = &mut self.sections[k].first;
+                    paragraphs(&v[from..], &mut |p| {
+                        if *first == 0 {
+                            *first = p.id;
+                        }
+                    });
+                } else if let Some(c) = x.child("sdtContent") {
+                    let outer = self.form;
+                    self.enter_form(x);
+                    self.blocks_in(c, est, v);
+                    self.form = outer;
                 }
             }
             "ins" | "moveTo" | "customXml" | "smartTag" => self.blocks_in(x, est, v),
@@ -179,7 +227,9 @@ impl DocReader<'_> {
     fn put(&mut self, v: &mut Vec<Run>, p: &Arc<PropC>, c: RunContent, id: u32, text: bool) {
         let len = c.len() as u32;
         if len > 0 {
-            self.fonts.push(Font { id, len, text, deleted: self.deleted });
+            let form = self.fields.iter().rev().map(|k| k.form).find(|f| *f != 0).unwrap_or(self.form);
+            self.forms |= form != 0;
+            self.fonts.push(Font { id, len, text, form, deleted: self.deleted });
         }
         set(v, p, c);
     }
@@ -303,7 +353,10 @@ impl DocReader<'_> {
                 }
                 "sdt" => {
                     if let Some(c) = x.child("sdtContent") {
+                        let outer = self.form;
+                        self.enter_form(x);
                         self.content(c, base, link, v);
+                        self.form = outer;
                     }
                 }
                 "smartTag" | "customXml" | "dir" | "bdo" => self.content(x, base, link, v),
@@ -358,7 +411,7 @@ impl DocReader<'_> {
             match &*x.name {
                 "fldChar" => match x.attr("fldCharType") {
                     Some("begin") if self.fields.len() < 100 => {
-                        self.fields.push(Field { instr: String::new(), result: false, kind: FieldKind::Other, link: None, control: x.child("ffData").and_then(control), cache: String::new() })
+                        self.fields.push(Field { instr: String::new(), result: false, kind: FieldKind::Other, link: None, control: x.child("ffData").and_then(control), form: if x.child("ffData").is_some() { x.id } else { 0 }, cache: String::new() })
                     }
                     Some("separate") => {
                         if let Some(k) = self.fields.last_mut() {
@@ -377,7 +430,9 @@ impl DocReader<'_> {
                                 FieldKind::Live if inside => self.put(v, c, live_field(&k.instr, k.cache), 0, false),
                                 FieldKind::Other if inside => {
                                     if let Some(t) = k.control {
+                                        let outer = std::mem::replace(&mut self.form, k.form);
                                         self.put(v, c, RunContent::Text(t), 0, false);
+                                        self.form = outer;
                                     }
                                 }
                                 _ => {}
@@ -400,6 +455,15 @@ impl DocReader<'_> {
                 _ if self.fields.iter().any(|k| !k.result || k.kind != FieldKind::Other) => {}
                 "delText" if self.deleted && !c.hidden => self.put(v, c, RunContent::Text(x.text.clone()), x.id, true),
                 "tab" if self.deleted && !c.hidden => self.put(v, c, RunContent::Tab, x.id, false),
+                "drawing" if self.deleted && !c.hidden => {
+                    // It is seen until the change is accepted, and so is the text it holds.
+                    self.deleted = false;
+                    let o: Vec<Object> = x.children.iter().filter_map(|a| self.drawing(a)).collect();
+                    self.deleted = true;
+                    for o in o {
+                        self.put(v, c, RunContent::Object(o.into()), x.id, false);
+                    }
+                }
                 _ if c.hidden || self.deleted => {}
                 "t" => self.put(v, c, RunContent::Text(x.text.clone()), x.id, true),
                 "tab" | "ptab" => self.put(v, c, RunContent::Tab, x.id, false),
@@ -413,7 +477,7 @@ impl DocReader<'_> {
                 }
                 "cr" => self.put(v, c, RunContent::LineBreak, x.id, false),
                 "noBreakHyphen" => self.put(v, c, RunContent::Text("\u{2011}".into()), x.id, false),
-                "softHyphen" => {}
+                "softHyphen" => self.put(v, c, RunContent::Text("\u{AD}".into()), x.id, false),
                 "sym" => {
                     let k = x.attr("char").and_then(|h| u32::from_str_radix(h, 16).ok()).and_then(char::from_u32);
                     if let Some(k) = k {
@@ -459,6 +523,14 @@ impl DocReader<'_> {
         }
     }
 
+    /// A section has ended: the notes that are counted in each one start again.
+    fn restart_notes(&mut self, rules: &[NoteRules; 2]) {
+        for (n, r) in self.note_count.iter_mut().zip(rules) {
+            if r.restart == NoteRestart::Section {
+                *n = r.start - 1;
+            }
+        }
+    }
     fn note(&mut self, end: bool, id: String, c: &Arc<PropC>, v: &mut Vec<Run>, own_marker: bool, node: u32) {
         if self.in_note {
             return;
@@ -501,7 +573,8 @@ impl DocReader<'_> {
         match &self.images[&r.target] {
             Some(d) => Drawing::Image { data: d.clone(), clip: [0.; 4] },
             None => {
-                let ext = r.target.rsplit('.').next().unwrap_or("").to_uppercase();
+                // A target without a short extension names no format (and may be long).
+                let ext = r.target.rsplit_once('.').map(|x| x.1).filter(|e| e.len() <= 8 && e.chars().all(|c| c.is_ascii_alphanumeric())).unwrap_or("").to_uppercase();
                 self.warn(&format!("imagen {ext} no compatible"));
                 Drawing::Stub(format!("Imagen {ext} no compatible"))
             }
@@ -510,10 +583,16 @@ impl DocReader<'_> {
 
     fn pic(&mut self, n: &Node) -> Drawing {
         let f = n.child("blipFill");
-        let Some(id) = f.and_then(|f| f.child("blip")).and_then(|b| b.rel("embed").or(b.rel("link"))) else {
+        let blip = f.and_then(|f| f.child("blip"));
+        let svg = blip.and_then(ooxml::parts::svg_blip);
+        let Some(id) = blip.and_then(|b| b.rel("embed").or(b.rel("link"))).or(svg) else {
             return Drawing::Stub("Imagen".into());
         };
         let mut d = self.image(id);
+        // Without its PNG, or with one that cannot be shown, the SVG it was made from.
+        if let (Drawing::Stub(_), Some(s)) = (&d, svg) {
+            d = self.image(s);
+        }
         let washout = f.and_then(|f| f.child("blip")).is_some_and(crate::watermark::washed_dml);
         if let (Drawing::Image { clip, .. }, Some(s)) = (&mut d, f.and_then(|f| f.child("srcRect"))) {
             for (i, k) in ["l", "t", "r", "b"].iter().enumerate() {
@@ -547,7 +626,9 @@ impl DocReader<'_> {
         let color = ln.and_then(|l| l.child("solidFill")).and_then(|f| t.color_dml(f)).or_else(|| if sin(ln) { None } else { style("lnRef") });
         let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
         let geo = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst")).unwrap_or("rect");
-        if matches!(geo, "line" | "straightConnector1") || geo.contains("Connector") {
+        let art = sp.filter(|s| crate::art::needed(s, &t));
+        let is_line = ooxml::shapes::is_line(geo);
+        if is_line && art.is_none() {
             let rise = sp.and_then(|s| s.child("xfrm")).is_some_and(|x| {
                 let on = |k: &str| matches!(x.attr(k), Some("1" | "true"));
                 on("flipV") != on("flipH")
@@ -557,6 +638,15 @@ impl DocReader<'_> {
         let body = n.child("bodyPr");
         let m = |k: &str, d: f32| body.filter(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(0., 200.);
         let margin = [m("tIns", 3.6), m("rIns", 7.2), m("bIns", 3.6), m("lIns", 7.2)];
+        let margin = sp.map_or(margin, |s| crate::art::text_margin(geo, margin, s));
+        // The margins are those of the shape: here, of the text already turned.
+        let [mt, mr, mb, ml] = margin;
+        let (turn, margin) = match body.and_then(|b| b.attr("vert")) {
+            Some("vert" | "eaVert" | "wordArtVert" | "wordArtVertRtl" | "mongolianVert") => (1, [mr, mb, ml, mt]),
+            Some("vert270") => (-1, [ml, mt, mr, mb]),
+            _ => (0, margin),
+        };
+        let turned = |d: Drawing| if turn == 0 { d } else { Drawing::Turned(Box::new(d), turn) };
         let blocks = match n.path(&["txbx", "txbxContent"]) {
             Some(x) => {
                 let fields = std::mem::take(&mut self.fields);
@@ -570,19 +660,31 @@ impl DocReader<'_> {
             }
             None => vec![],
         };
+        if let Some(sp) = art {
+            let fill = if is_line { None } else {
+                crate::art::fill(sp, &t, background, |id| match self.image(id) {
+                    Drawing::Image { data, .. } => Some(data),
+                    _ => None,
+                })
+            };
+            let line = crate::art::line(ln, &t, thickness, color.or(is_line.then_some(0)).filter(|_| !sin(ln)));
+            let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
+            let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty()).then(|| Box::new(turned(bbox)));
+            return Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside)));
+        }
         // Shapes that are neither a rectangle nor an ellipse carry their outline separately.
         if !matches!(geo, "rect" | "ellipse" | "") {
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
-            return Drawing::Figure { geometry: geo.into(), background, border: color.map(|c| (thickness, c)), inside: Some(Box::new(bbox)) };
+            return Drawing::Figure { geometry: geo.into(), background, border: color.map(|c| (thickness, c)), inside: Some(Box::new(turned(bbox))) };
         }
-        Drawing::Rect {
+        turned(Drawing::Rect {
             blocks,
             background,
             border: color.map(|c| (thickness, c)),
             margin,
             vertical: box_vertical(body),
             ellipse: geo == "ellipse",
-        }
+        })
     }
 
     fn group(&mut self, n: &Node, w: f32, h: f32) -> Drawing {
@@ -688,6 +790,7 @@ impl DocReader<'_> {
                 h: pos("positionH", RelativeTo::Text),
                 v: pos("positionV", RelativeTo::Text),
                 fitting: aj,
+                side: ["wrapSquare", "wrapTight", "wrapThrough"].iter().find_map(|k| a.child(k)).map_or(WrapSide::Both, |w| crate::wrap_side(w.attr("wrapText"))),
                 behind: matches!(a.attr("behindDoc"), Some("1" | "true")),
                 distance: [d("distT"), d("distR"), d("distB"), d("distL")],
             }
@@ -742,6 +845,7 @@ impl DocReader<'_> {
                     Some("topAndBottom") => Wrap::TopAndBottom,
                     _ => Wrap::Nothing,
                 },
+                side: crate::wrap_side(s.child("wrap").and_then(|w| w.attr("side"))),
                 behind: style.0.get("z-index").is_some_and(|z| z.starts_with('-')),
                 distance: [0., 9., 0., 9.],
             }
@@ -874,25 +978,30 @@ impl DocReader<'_> {
             .child("tblGrid")
             .map(|g| g.all_items("gridCol").take(500).map(|c| twips(c, "w").unwrap_or(0.).max(0.)).collect())
             .unwrap_or_default();
-        let mut trs: Vec<&Node> = vec![];
-        fn join<'a>(n: &'a Node, k: &str, v: &mut Vec<&'a Node>) {
+        let mut trs: Vec<(&Node, u32)> = vec![];
+        fn join<'a>(n: &'a Node, k: &str, form: u32, v: &mut Vec<(&'a Node, u32)>) {
             for x in &n.children {
                 if x.is(k) {
-                    v.push(x);
+                    v.push((x, form));
                 } else if matches!(&*x.name, "sdt" | "sdtContent" | "ins" | "customXml") {
-                    join(x, k, v);
+                    join(x, k, if fillable(x) { x.id } else { form }, v);
                 }
             }
         }
-        join(n, "tr", &mut trs);
+        join(n, "tr", self.form, &mut trs);
         let mut rows: Vec<Row> = vec![];
         let nf = trs.len();
-        for (fi, tr) in trs.into_iter().enumerate() {
+        for (fi, (tr, row_form)) in trs.into_iter().enumerate() {
             let trp = tr.child("trPr").unwrap_or(&empty);
             let v = |k: &str| trp.child(k).and_then(|x| x.num::<usize>("val")).unwrap_or(0).min(500);
-            if trp.child("del").is_some() {
-                self.warn("control de cambios mostrado como aceptado");
-                continue;
+            // Its text says so too, in case it is not marked on its own.
+            let row_revision = trp.child("del").or(trp.child("ins")).map(|x| {
+                self.has_changes = true;
+                Arc::new(revision(x, if x.is("ins") { RevisionKind::Inserted } else { RevisionKind::Deleted }))
+            });
+            let outer_revision = self.revision.clone();
+            if row_revision.is_some() {
+                self.revision = row_revision;
             }
             let mut f = Row {
                 before: v("gridBefore"),
@@ -900,13 +1009,14 @@ impl DocReader<'_> {
                 exact: trp.child("trHeight").and_then(|h| h.attr("hRule")) == Some("exact"),
                 header: trp.child("tblHeader").is_some_and(|x| x.active()),
                 cant_split: trp.child("cantSplit").is_some_and(|x| x.active()),
+                deleted: trp.child("del").is_some(),
                 cells: vec![],
             };
             let mut tcs = vec![];
-            join(tr, "tc", &mut tcs);
+            join(tr, "tc", row_form, &mut tcs);
             let nc = tcs.len();
             let mut col = f.before;
-            for (ci, tc) in tcs.into_iter().enumerate() {
+            for (ci, (tc, form)) in tcs.into_iter().enumerate() {
                 let tcp = tc.child("tcPr").unwrap_or(&empty);
                 let columns = tcp.child("gridSpan").and_then(|x| x.num::<usize>("val")).unwrap_or(1).clamp(1, 500);
                 let mut cond: Vec<&str> = vec!["wholeTable"];
@@ -973,10 +1083,14 @@ impl DocReader<'_> {
                     Some(m) if m.attr("val") == Some("restart") => UnionV::Start,
                     Some(_) => UnionV::Continue,
                 };
+                let outer = std::mem::replace(&mut self.form, form);
                 let blocks = self.blocks(tc, &layers);
-                if tcp.child("textDirection").and_then(|t| t.attr("val")).is_some_and(|t| t != "lrTb") {
-                    self.warn("texto vertical de tabla mostrado en horizontal");
-                }
+                self.form = outer;
+                let turn = match tcp.child("textDirection").and_then(|t| t.attr("val")) {
+                    Some("btLr" | "lr") => -1,
+                    Some("tbRl" | "tbRlV" | "rl" | "rlV" | "tbLrV" | "lrV") => 1,
+                    _ => 0,
+                };
                 f.cells.push(Cell {
                     columns,
                     union,
@@ -985,10 +1099,12 @@ impl DocReader<'_> {
                     borders: b,
                     margin: mc,
                     vertical,
+                    turn,
                     width: tcp.child("tcW").filter(|w| w.attr("type") == Some("dxa")).and_then(|w| twips(w, "w")).filter(|w| *w > 0.),
                 });
                 col += columns;
             }
+            self.revision = outer_revision;
             rows.push(f);
         }
         if rows.iter().all(|f| f.cells.is_empty()) {
@@ -1010,11 +1126,17 @@ impl DocReader<'_> {
             }
             _ => TableWidth::Auto,
         };
+        let own = tp.child("tblInd");
+        let mut indent = own.and_then(|i| twips(i, "w")).unwrap_or(0.);
+        let styled = tp.child("tblStyle").is_some() && string.iter().any(|s| s.child("tblPr").and_then(|p| p.child("tblInd")).is_some());
+        if self.indent_of_text && self.depth == 1 && (own.is_some() || styled) {
+            indent -= margin[3];
+        }
         Some(Table {
             grid,
             rows,
             align: tp.child("jc").and_then(|j| j.attr("val")).map(align).unwrap_or_default(),
-            indent: tp.child("tblInd").and_then(|i| twips(i, "w")).unwrap_or(0.),
+            indent,
             width,
             fixed_layout: tp.child("tblLayout").and_then(|l| l.attr("type")) == Some("fixed"),
         })
@@ -1303,10 +1425,16 @@ impl Document {
         let num = read(q, "numbering", "las listas");
         let aj = read(q, "settings", "los ajustes");
         let mut origin = HashMap::new();
+        let mut note_gap = None;
         let mut notes_rels = [HashMap::new(), HashMap::new()];
         for (i, t) in ["footnotes", "endnotes"].iter().enumerate() {
             let Some(x) = read(q, t, "las notas") else { continue };
             notes_rels[i] = de(t).map(|p| q.relationships(&p)).unwrap_or_default();
+            if i == 0 {
+                let separator = x.children.iter().find(|k| k.attr("type") == Some("separator"));
+                let spacing = separator.and_then(|k| k.path(&["p", "pPr", "spacing"])).filter(|s| s.attr("lineRule") == Some("exact"));
+                note_gap = spacing.and_then(|s| twips(s, "line")).filter(|g| (0.0..=200.).contains(g));
+            }
             for k in x.children {
                 if let Some(id) = k.attr("id").filter(|_| k.attr("type").is_none_or(|t| t == "normal")) {
                     origin.insert((i == 1, id.to_string()), k);
@@ -1321,12 +1449,22 @@ impl Document {
         let e = Styles::read(est.as_ref(), theme);
         let mut num = num.map(|n| Numbering::read(&n)).unwrap_or_default();
         num.link(&|s| e.num_of(s));
-        let fmt = |k: &str, d: &str| {
-            aj.as_ref()
-                .and_then(|a| a.path(&[k, "numFmt"]))
-                .and_then(|f| f.attr("val"))
-                .unwrap_or(d)
-                .to_string()
+        // Some programs say it in every section instead of in the settings.
+        let of_section = body.children.iter().find_map(|x| if x.is("sectPr") { Some(x) } else { x.path(&["pPr", "sectPr"]) });
+        let numbering = |k: &str, what: &str| [of_section, aj.as_ref()].into_iter().flatten().find_map(|a| a.path(&[k, what])?.attr("val"));
+        let fmt = |k: &str, d: &str| numbering(k, "numFmt").unwrap_or(d).to_string();
+        // The first number, less one: it is added before each note.
+        let start = |k: &str| numbering(k, "numStart").and_then(|v| v.parse::<i64>().ok()).unwrap_or(1).clamp(1, 32767) - 1;
+        let restart = |k: &str| match numbering(k, "numRestart") {
+            Some("eachPage") if k == "footnotePr" => NoteRestart::Page,
+            Some("eachSect") => NoteRestart::Section,
+            _ => NoteRestart::Never,
+        };
+        let note_rules = [("footnotePr", "decimal"), ("endnotePr", "lowerRoman")].map(|(k, f)| NoteRules { format: fmt(k, f), start: start(k) + 1, restart: restart(k) });
+        let note_place = match numbering("footnotePr", "pos") {
+            Some("beneathText") => NotePlace::Beneath,
+            Some("sectEnd" | "docEnd") => NotePlace::End,
+            _ => NotePlace::Foot,
         };
         let mut l = DocReader {
             q,
@@ -1337,7 +1475,7 @@ impl Document {
             notes: vec![],
             origin,
             notes_rels,
-            note_count: [0; 2],
+            note_count: [start("footnotePr"), start("endnotePr")],
             notes_format: [fmt("footnotePr", "decimal"), fmt("endnotePr", "lowerRoman")],
             note_mark: None,
             comments,
@@ -1351,14 +1489,33 @@ impl Document {
             in_note: false,
             deleted: false,
             fonts: vec![],
+            form: 0,
+            forms: false,
+            sections: vec![],
+            indent_of_text: false,
         };
+        let compat = |k: &str| aj.as_ref().and_then(|a| a.child("compat")).and_then(|c| c.child(k)).is_some_and(|x| x.active());
+        // The mode of Word 2013 on, unless a document that came from ODF says otherwise.
+        let setting = |k: &str| {
+            let c = aj.as_ref()?.child("compat")?;
+            c.children.iter().filter(|x| x.is("compatSetting")).find(|x| x.attr("name") == Some(k))?.attr("val")?.parse::<i32>().ok()
+        };
+        l.indent_of_text = setting("compatibilityMode").is_none_or(|m| m < 15);
+        let shrink_spaces = setting("compatibilityMode").is_some_and(|m| m >= 15) && setting("shrinkJustifiedSpaces") != Some(0);
         let mut d = Document {
+            shrink_spaces,
+            note_gap,
+            note_rules,
+            note_place,
             background: n.child("background").and_then(|b| b.attr("color")).filter(|c| c.len() == 6).and_then(|c| u32::from_str_radix(c, 16).ok()),
             comments: list,
             show_changes: true,
             track_changes: aj.as_ref().and_then(|a| a.child("trackRevisions")).is_some_and(|x| x.active()),
             even_and_odd_headers: aj.as_ref().and_then(|a| a.child("evenAndOddHeaders")).is_some_and(|x| x.active()),
+            add_spacing: compat("doNotUseHTMLParagraphAutoSpacing"),
+            no_expand_break: compat("doNotExpandShiftReturn"),
             hyphenation: aj.as_ref().and_then(|a| a.child("autoHyphenation")).is_some_and(|x| x.active()),
+            hyphen_options: aj.as_ref().map(crate::typography::hyphen_options).unwrap_or_default(),
             default_tab: aj
                 .as_ref()
                 .and_then(|a| a.child("defaultTabStop"))
@@ -1370,18 +1527,27 @@ impl Document {
         let mut areas = HashMap::new();
         let mut blocks: Vec<Block> = vec![];
         // Sections end at the paragraph that carries their properties.
+        let mut before = None;
         for x in &body.children {
+            // Whether what goes just before is a hidden section.
+            let previous = before.replace(x.is("sdt") && named_section(x).is_some_and(|s| s.hidden));
             if x.is("sectPr") {
                 let mut s = l.section(x, d.sections.last(), &mut areas);
                 s.blocks = std::mem::take(&mut blocks);
                 d.sections.push(s);
+                l.restart_notes(&d.note_rules);
                 continue;
             }
             l.block(x, &[], &mut blocks);
             if let Some(sp) = x.child("pPr").and_then(|p| p.child("sectPr")).filter(|_| x.is("p")) {
                 let mut s = l.section(sp, d.sections.last(), &mut areas);
+                // All of it is hidden: the empty paragraph that ends it is not seen either.
+                if s.start == Start::Continuous && matches!(&blocks[..], [Block::Paragraph(p)] if p.chunks.is_empty()) && previous == Some(true) {
+                    blocks.clear();
+                }
                 s.blocks = std::mem::take(&mut blocks);
                 d.sections.push(s);
+                l.restart_notes(&d.note_rules);
             }
         }
         if !blocks.is_empty() || d.sections.is_empty() {
@@ -1392,6 +1558,8 @@ impl Document {
         *images = l.images;
         d.notes = l.notes;
         d.has_changes = l.has_changes;
+        d.forms = l.forms;
+        d.named_sections = std::mem::take(&mut l.sections);
         // Title, subject and author only matter to the fields that show them.
         let mut alive = false;
         all_paragraphs(&d, &mut |p| alive |= p.chunks.iter().any(|t| matches!(t.content, RunContent::Field(_))));
@@ -1400,6 +1568,7 @@ impl Document {
             d.field_data = crate::fields::FieldData { title: p.title, subject: p.subject, author: p.author, path: None };
         }
         d.warnings = l.warnings.into_iter().collect();
+        d.lists = l.n.into();
         Ok(d)
     }
 }
@@ -1422,7 +1591,8 @@ mod tests {
     fn doc(body: &str, parts: &[(&str, &str, &str)]) -> Document {
         use std::sync::atomic::{AtomicU32, Ordering};
         static N: AtomicU32 = AtomicU32::new(0);
-        let p = std::env::temp_dir().join(format!("oficina-doc-{}-{}.docx", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let tmp = testdir::TempDir::new("docx-reader");
+        let p = tmp.join(format!("{}.docx", N.fetch_add(1, Ordering::Relaxed)));
         let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
         let mut put = |n: &str, s: &str| {
             z.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
@@ -1453,6 +1623,34 @@ mod tests {
       <w:style w:type='paragraph' w:styleId='U'><w:basedOn w:val='T'/><w:rPr><w:b w:val='0'/></w:rPr></w:style>\
       <w:style w:type='paragraph' w:styleId='C1'><w:basedOn w:val='C2'/></w:style><w:style w:type='paragraph' w:styleId='C2'><w:basedOn w:val='C1'/><w:rPr><w:i/></w:rPr></w:style></s>";
 
+    /// Found by the fuzzer: the "format" named on the placeholder of an image that cannot be
+    /// shown was all of its target when the target had no dot; a thousand such images with a
+    /// long target took gigabytes to draw.
+    #[test]
+    fn placeholder_of_an_image_names_a_short_format() {
+        let name = "M0 0L1 1".repeat(5000);
+        let pic = "<w:p><w:r><w:drawing><wp:inline><wp:extent cx='952500' cy='476250'/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed='image'/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>";
+        for (target, want) in [(&name[..], "Imagen  no compatible"), ("a.b/x", "Imagen  no compatible"), ("x.tiff", "Imagen TIFF no compatible")] {
+            let d = doc(pic, &[("image", target, "no image")]);
+            let s = para(&d, 0).chunks.iter().find_map(|c| match &c.content {
+                RunContent::Object(o) => match &o.drawing {
+                    Drawing::Stub(s) => Some(s.clone()),
+                    _ => None,
+                },
+                _ => None,
+            });
+            assert_eq!(s.as_deref(), Some(want));
+        }
+    }
+    #[test]
+    fn svg_of_a_picture_without_its_png() {
+        let pic = |blip: &str| format!("<w:p><w:r><w:drawing><wp:inline><wp:extent cx='952500' cy='476250'/><a:graphic><a:graphicData><pic:pic><pic:blipFill>{blip}</pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>");
+        let ext = "<a:extLst><a:ext><asvg:svgBlip r:embed='image'/></a:ext></a:extLst>";
+        for blip in [format!("<a:blip>{ext}</a:blip>"), format!("<a:blip r:embed='lost'>{ext}</a:blip>"), "<a:blip r:embed='image'/>".into()] {
+            let d = doc(&pic(&blip), &[("image", "a.svg", "<svg><rect width='9' height='9'/></svg>")]);
+            assert!(para(&d, 0).chunks.iter().any(|c| matches!(&c.content, RunContent::Object(o) if matches!(o.drawing, Drawing::Image { .. }))), "{blip}");
+        }
+    }
     #[test]
     fn comments_with_author() {
         let c = "<w:p><w:r><w:t>a</w:t></w:r><w:commentRangeStart w:id='3'/><w:r><w:t>b</w:t></w:r></w:p><w:p><w:r><w:t>c</w:t></w:r><w:commentRangeEnd w:id='3'/><w:r><w:t>d</w:t></w:r></w:p>";

@@ -1,0 +1,92 @@
+//! Fixed guides of the page. ODF keeps them as a setting of the view (`SnapLinesDrawing`:
+//! `V1000H2500`, in hundredths of a millimetre) and PowerPoint in an extension of
+//! `p:presentation`, in eighths of a point.
+use super::dom::El;
+use super::model::{Emu, Guide};
+use ooxml::xml::Node;
+
+const URI: &str = "{EFAFB233-063F-42B5-8137-9DF3F51BA10A}";
+const NS: &str = "http://schemas.microsoft.com/office/powerpoint/2012/main";
+const MAX: usize = 100;
+/// An eighth of a point and a hundredth of a millimetre, in EMU.
+const EIGHTH: f64 = 1587.5;
+const HUNDREDTH: f64 = 360.;
+
+/// `p:extLst` of `p:presentation` with the guides added to what it already has.
+pub fn with_ext(ext: String, v: &[Guide]) -> String {
+    if v.is_empty() {
+        return ext;
+    }
+    let all: String = v
+        .iter()
+        .take(MAX)
+        .enumerate()
+        .map(|(k, g)| {
+            let orient = if g.vertical { "" } else { " orient=\"horz\"" };
+            format!("<p15:guide id=\"{}\"{orient} pos=\"{}\" userDrawn=\"1\"/>", k + 1, (g.at as f64 / EIGHTH).round() as i64)
+        })
+        .collect();
+    let own = format!("<p:ext uri=\"{URI}\"><p15:sldGuideLst xmlns:p15=\"{NS}\">{all}</p15:sldGuideLst></p:ext>");
+    match ext.strip_suffix("</p:extLst>") {
+        Some(e) => format!("{e}{own}</p:extLst>"),
+        None => format!("<p:extLst>{own}</p:extLst>"),
+    }
+}
+pub fn from_pptx(pres: &Node) -> Vec<Guide> {
+    let Some(l) = pres.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(URI))).and_then(|e| e.child("sldGuideLst")) else { return vec![] };
+    l.all_items("guide").take(MAX).filter_map(|g| Some(Guide { vertical: g.attr("orient") != Some("horz"), at: (g.num::<f64>("pos").filter(|v| v.is_finite())? * EIGHTH).clamp(-1e9, 1e9) as Emu })).collect()
+}
+/// `settings.xml`, if there is something to say.
+pub fn settings(header: &str, v: &[Guide]) -> Option<String> {
+    if v.is_empty() {
+        return None;
+    }
+    let s: String = v.iter().take(MAX).map(|g| format!("{}{}", if g.vertical { 'V' } else { 'H' }, (g.at as f64 / HUNDREDTH).round() as i64)).collect();
+    Some(format!("{header}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:view-settings\"><config:config-item-map-indexed config:name=\"Views\"><config:config-item-map-entry><config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item><config:config-item config:name=\"SnapLinesDrawing\" config:type=\"string\">{s}</config:config-item><config:config-item config:name=\"SnapLineIsVisible\" config:type=\"boolean\">true</config:config-item></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set></office:settings></office:document-settings>"))
+}
+/// From the settings of an ODF: those of its first view.
+pub fn from_odf(root: &El) -> Vec<Guide> {
+    fn find(e: &El, depth: usize) -> Option<String> {
+        if e.is("config:config-item") && e.attr("config:name") == Some("SnapLinesDrawing") {
+            return Some(e.text());
+        }
+        e.elems().filter(|_| depth < 12).find_map(|h| find(h, depth + 1))
+    }
+    root.child("office:settings").and_then(|s| find(s, 0)).map_or(vec![], |s| parse(&s))
+}
+fn parse(s: &str) -> Vec<Guide> {
+    let mut v = vec![];
+    let mut kind = ' ';
+    let mut n = String::new();
+    // A point (`P1,2`) is neither one nor the other: it is left out.
+    for c in s.chars().take(10_000).chain(['.']) {
+        if c.is_ascii_digit() || c == '-' || c == ',' {
+            n.push(c);
+            continue;
+        }
+        if let (true, Ok(at)) = (matches!(kind, 'V' | 'H') && v.len() < MAX, n.parse::<i32>()) {
+            v.push(Guide { vertical: kind == 'V', at: (at as f64 * HUNDREDTH) as Emu });
+        }
+        n.clear();
+        kind = c;
+    }
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn guides_of_both_formats() {
+        let g = vec![Guide { vertical: true, at: 3_600_000 }, Guide { vertical: false, at: 1_800_000 }];
+        let x = with_ext(String::new(), &g);
+        let p = Node::read(format!("<p:presentation xmlns:p=\"p\">{}</p:presentation>", with_ext("<p:extLst><p:ext uri=\"a\"/></p:extLst>".into(), &g)).as_bytes()).unwrap();
+        let near = |a: &[Guide], b: &[Guide]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.vertical == b.vertical && (a.at - b.at).abs() < 1000);
+        assert!(x.starts_with("<p:extLst>") && near(&from_pptx(&p), &g), "{:?}", from_pptx(&p));
+        let s = settings("", &g).unwrap();
+        assert!(s.contains(">V10000H5000<"));
+        assert_eq!(from_odf(&super::super::dom::read(s.as_bytes()).unwrap()), g);
+        assert!(settings("", &[]).is_none() && with_ext(String::new(), &[]).is_empty());
+        assert_eq!(parse("P100,200V-50H7xH99999999999V"), [Guide { vertical: true, at: -18_000 }, Guide { vertical: false, at: 2_520 }]);
+    }
+}

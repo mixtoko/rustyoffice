@@ -87,17 +87,17 @@ impl Editor {
         self.whole(l, (sheet, r), |s, l| {
             let n = l.sheets.len();
             let i = s.unrecorded(|s| s.add_sheet(l, n - 1))?;
-            let name = (1..).map(|k| if k == 1 { "Estadísticas".to_string() } else { format!("Estadísticas {k}") }).find(|x| !l.sheets.iter().any(|h| h.name.eq_ignore_ascii_case(x))).unwrap_or_default();
+            let name = (1..).map(|k| { let t = crate::labels::label("Estadísticas"); if k == 1 { t.to_string() } else { format!("{t} {k}") } }).find(|x| !l.sheets.iter().any(|h| h.name.eq_ignore_ascii_case(x))).unwrap_or_default();
             s.unrecorded(|s| s.rename(l, i, &name))?;
             let mut v = vec![];
             let txt = |t: String| Some(Content::from_value(Value::Txt(t)));
             for (k, (label, _)) in ROWS.iter().enumerate() {
-                v.push((k as u32 + 1, 0, txt(label.to_string()), None));
+                v.push((k as u32 + 1, 0, txt(crate::labels::label(label).to_string()), None));
             }
             for (j, c) in (r.c0..=r.c1).enumerate() {
                 let col = j as u32 + 1;
                 let title = if titles { l.visible(&l.sheets[sheet], r.f0, c) } else { String::new() };
-                v.push((0, col, txt(if title.is_empty() { format!("Columna {}", letters(c)) } else { title }), None));
+                v.push((0, col, txt(if title.is_empty() { format!("{} {}", crate::labels::label("Columna"), letters(c)) } else { title }), None));
                 let range = format!("{quoted}!{}{}:{}{}", letters(c), data.f0 + 1, letters(c), data.f1 + 1);
                 for (k, (_, f)) in ROWS.iter().enumerate() {
                     let formula = match (*f, k) {

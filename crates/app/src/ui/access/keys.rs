@@ -1,0 +1,184 @@
+//! The window without a mouse, as in LibreOffice: F6 and Shift+F6 go round the tabs, the bars,
+//! the formula bar, the status bar and the document; inside a bar the arrows (and Tab) go from
+//! button to button, Enter or Space presses it and Esc goes back to the document; Shift+F10 and
+//! the Menu key open the context menu where the cursor is. The button with the keyboard is
+//! outlined.
+use super::*;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(in crate::ui) enum Pane {
+    Tabs,
+    Top,
+    Format,
+    Formula,
+    Footer,
+}
+const ORDER: [Pane; 5] = [Pane::Tabs, Pane::Top, Pane::Format, Pane::Formula, Pane::Footer];
+
+impl App {
+    /// Something on top takes the keys: a menu, a question, a dialog or a panel.
+    pub(in crate::ui) fn modal(&self) -> bool {
+        self.menu.is_some()
+            || self.prompt.is_some()
+            || self.dialog.is_some()
+            || self.imp.dialog.is_some()
+            || self.common.dialog.is_some()
+            || self.writer.dialog.is_some()
+            || self.equation.is_some()
+            || self.header_footer_panel.is_some()
+            || self.data.opened()
+            || self.herr.special_chars.is_some()
+            || self.filter.is_some()
+            || self.show.is_some()
+            || self.shared.open()
+    }
+    /// The buttons of a bar as painted last, from left to right.
+    fn pane_items(&self, p: Pane) -> Vec<(Rect, Action)> {
+        if self.is_full() {
+            return vec![];
+        }
+        let top = TAB_HEIGHT + BAR_HEIGHT;
+        let with_format = matches!(self.view(), Some(View::Sheet(_) | View::Slides(_))) || matches!(self.view(), Some(View::Word(v)) if v.slides.is_none());
+        let format_end = if with_format { top + bar::FORMAT_BAR_HEIGHT } else { top };
+        let formula_end = if matches!(self.view(), Some(View::Sheet(_))) { format_end + FORMULA_HEIGHT } else { format_end };
+        let footer = self.content[1] + self.content[3] + SCROLLBAR_WIDTH;
+        let (y0, y1) = match p {
+            Pane::Tabs => (0., TAB_HEIGHT),
+            Pane::Top => (TAB_HEIGHT, top),
+            Pane::Format => (top, format_end),
+            Pane::Formula => (format_end, formula_end),
+            Pane::Footer if self.tabs.is_empty() => return vec![],
+            Pane::Footer => (footer, f32::MAX),
+        };
+        // Only what is under no backdrop: the window's own bars.
+        let end = self.areas.iter().position(|z| z.0[0] <= 0. && z.0[1] <= 0. && z.0[2] >= self.content[2] && z.0[3] >= self.content[1] + self.content[3]).unwrap_or(self.areas.len());
+        let mut v: Vec<(Rect, Action)> = vec![];
+        for &(r, a) in &self.areas[..end] {
+            let y = r[1] + r[3] / 2.;
+            if y >= y0 && y < y1 && !ignored(a) && !v.iter().any(|x| x.1 == a) {
+                v.push((r, a));
+            }
+        }
+        v.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+        v
+    }
+    /// F6 forwards (or backwards): the next bar with buttons, and after the last, the document.
+    fn next_pane(&mut self, back: bool) {
+        let n = ORDER.len() as i32;
+        let mut i = match self.access.pane {
+            Some((p, _)) => ORDER.iter().position(|x| *x == p).map_or(-1, |i| i as i32),
+            None if back => n,
+            None => -1,
+        };
+        loop {
+            i += if back { -1 } else { 1 };
+            if i < 0 || i >= n {
+                self.access.pane = None;
+                return;
+            }
+            let p = ORDER[i as usize];
+            if let Some(&(_, a)) = self.pane_items(p).first() {
+                self.access.pane = Some((p, a));
+                return;
+            }
+        }
+    }
+    /// Keys for the bars and the context menu; `None` when they are not for them.
+    pub(in crate::ui) fn access_key(&mut self, k: Key, m: Mods) -> Option<Option<WindowCommand>> {
+        if self.modal() {
+            return None;
+        }
+        if k == Key::ContextMenu || k == Key::F10 && m.shift && !m.ctrl && !m.alt {
+            self.access.pane = None;
+            return Some(self.keyboard_context_menu());
+        }
+        if k == Key::F6 && !m.alt {
+            if m.ctrl {
+                self.access.pane = None;
+            } else {
+                self.next_pane(m.shift);
+            }
+            return Some(None);
+        }
+        let (p, a) = self.access.pane?;
+        if m.ctrl || m.alt {
+            // Shortcuts still work; the keyboard goes back to the document.
+            self.access.pane = None;
+            return None;
+        }
+        let v = self.pane_items(p);
+        if v.is_empty() {
+            self.access.pane = None;
+            return None;
+        }
+        let i = v.iter().position(|x| x.1 == a).unwrap_or(0);
+        let n = v.len();
+        let go = |i: usize| Some((p, v[i].1));
+        match k {
+            Key::Right | Key::Down if k == Key::Right || !opens_menu(a) => self.access.pane = go((i + 1) % n),
+            Key::Tab if !m.shift => self.access.pane = go((i + 1) % n),
+            Key::Left | Key::Up => self.access.pane = go((i + n - 1) % n),
+            Key::Tab => self.access.pane = go((i + n - 1) % n),
+            Key::Home => self.access.pane = go(0),
+            Key::End => self.access.pane = go(n - 1),
+            Key::Esc => self.access.pane = None,
+            Key::Enter | Key::Char(' ') | Key::Down => {
+                let (x, y) = centre(v[i].0);
+                self.move_to(x, y);
+                let r = self.press(x, y, Mods::default(), 1).or(self.release(x, y));
+                // A menu that opens has its first entry ready for the arrows.
+                if let Some(m) = &mut self.menu {
+                    if let bar::List::Options(o) = &m.what {
+                        m.which = o.iter().position(|x| x.order.is_some());
+                    }
+                }
+                return Some(r);
+            }
+            _ => {}
+        }
+        Some(None)
+    }
+    /// Where the cursor is: the text cursor, the active cell, the selected shape.
+    pub(in crate::ui) fn keyboard_point(&mut self) -> (f32, f32) {
+        let c = self.content;
+        let middle = (c[0] + c[2] / 2., c[1] + c[3] / 2.);
+        let inside = |p: (f32, f32)| if crate::inside(c, p.0, p.1) { p } else { middle };
+        match self.tabs.get_mut(self.current).map(|t| &mut t.view) {
+            Some(View::Word(v)) => inside(v.access_text().and_then(|t| t.caret).unwrap_or(middle)),
+            Some(View::Sheet(v)) => {
+                let Some((_, (f, k))) = v.selection() else { return middle };
+                inside(centre(v.bbox(::spreadsheet::Range { f0: f, c0: k, f1: f, c1: k })))
+            }
+            Some(View::Slides(v)) => {
+                let s = v.access_slide();
+                inside(centre(s.shape.map_or(s.rect, |f| f.rect)))
+            }
+            _ => middle,
+        }
+    }
+    /// Shift+F10 or the Menu key: the context menu there, with its first entry ready.
+    fn keyboard_context_menu(&mut self) -> Option<WindowCommand> {
+        let (x, y) = self.keyboard_point();
+        self.right_click(x, y);
+        if let Some(m) = &mut self.menu {
+            if let bar::List::Options(o) = &m.what {
+                m.which = o.iter().position(|x| x.order.is_some());
+            }
+        }
+        None
+    }
+    /// The button with the keyboard, outlined so that it is seen.
+    pub(in crate::ui) fn paint_access(&mut self, o: &mut Vec<Command>, t: &Theme) {
+        let Some((p, a)) = self.access.pane else { return };
+        if self.modal() {
+            return;
+        }
+        let v = self.pane_items(p);
+        let Some(&(r, a)) = v.iter().find(|x| x.1 == a).or(v.first()) else {
+            self.access.pane = None;
+            return;
+        };
+        self.access.pane = Some((p, a));
+        o.extend(render::frame(r[0] - 1., r[1] - 1., r[2] + 2., r[3] + 2., 2., t.accent));
+    }
+}

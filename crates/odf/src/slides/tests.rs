@@ -9,7 +9,7 @@ pub(super) fn fixed(n: &str) -> Vec<u8> {
 }
 
 fn temporal(n: &str, b: &[u8]) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("oficina-odf-{}", std::process::id()));
+    let d = testdir::shared().join("odf-slides");
     std::fs::create_dir_all(&d).unwrap();
     let p = d.join(n);
     std::fs::write(&p, b).unwrap();
@@ -156,6 +156,7 @@ fn native_odp_to_pptx() {
     let kinds: Vec<String> = v.slides[1].shapes.iter().map(|f| match &f.kind {
         Kind::Geom { prst, .. } => prst.clone(),
         Kind::Custom(_) => "camino".into(),
+        Kind::Chart(_) => "chart".into(),
         Kind::Image { .. } => "imagen".into(),
         Kind::Table(_) => "tabla".into(),
         Kind::Group(h) => format!("grupo{}", h.len()),
@@ -226,11 +227,13 @@ fn libreoffice_opens_odp() {
         let visible: Vec<String> = p.pages.iter().zip(&p.hidden_items).filter(|x| !*x.1).map(|x| x.0.text()).collect();
         assert_eq!(pages.len(), visible.len(), "{n}");
         for (lo, ours) in pages.iter().zip(&visible) {
-            let mut a = words(lo);
-            let mut b = words(ours);
-            a.sort();
-            b.sort();
-            assert_eq!(a, b, "{n}");
+            // By letters: in a small shape LibreOffice may break a word in two lines.
+            let letters = |t: &str| {
+                let mut v: Vec<char> = words(t).concat().chars().collect();
+                v.sort();
+                v.into_iter().collect::<String>()
+            };
+            assert_eq!(letters(lo), letters(ours), "{n}");
         }
     }
 }
@@ -316,6 +319,23 @@ fn broken_inputs_do_not_crash() {
     let _ = to_pptx(&r);
 }
 
+/// Found by the fuzzer: a group whose child offset or scale is absurd put its shapes at
+/// coordinates that overflowed when the group's box was added up.
+#[test]
+fn absurd_group_transforms_do_not_overflow() {
+    let shape = |id: u32, y: &str| format!("<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"R\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"0\" y=\"{y}\"/><a:ext cx=\"100\" cy=\"100\"/></a:xfrm><a:prstGeom prst=\"rect\"/></p:spPr></p:sp>");
+    for (off, ext) in [("x=\"0\" y=\"-99999999999999999999999\"", "cx=\"100\" cy=\"100\""), ("x=\"99999999999999999999999\" y=\"0\"", "cx=\"100\" cy=\"100\""), ("x=\"0\" y=\"0\"", "cx=\"1e-300\" cy=\"1\"")] {
+        let group = format!("<p:grpSp><p:nvGrpSpPr><p:cNvPr id=\"90\" name=\"G\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"100\" cy=\"100\"/><a:chOff {off}/><a:chExt {ext}/></a:xfrm></p:grpSpPr>{}{}</p:grpSp></p:spTree>", shape(91, "0"), shape(92, "9223372036854775807"));
+        let b = relayout(&fixed("slides.pptx"), &|n, s| if n.ends_with("slide1.xml") { s.replace("</p:spTree>", &group) } else { s });
+        assert!(from_pptx(&b).is_ok());
+    }
+    for t in ["scale(1e300)", "scale(-1e300 1e300) translate(1e300 1e300)", "rotate(1e300) scale(1e200)", "translate(NaN NaN)"] {
+        let g = format!("<draw:g><draw:rect svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"1cm\" svg:height=\"1cm\" draw:transform=\"{t}\"/><draw:rect svg:x=\"2cm\" svg:y=\"2cm\" svg:width=\"1cm\" svg:height=\"1cm\"/></draw:g></draw:page>");
+        let b = relayout(&native_odp(), &|n, s| if n == "content.xml" { s.replacen("</draw:page>", &g, 1) } else { s });
+        assert!(to_pptx(&b).is_ok(), "{t}");
+    }
+}
+
 /// Replaces every attribute value that starts with a digit or sign with `d`.
 pub(super) fn regex_simple(s: &str, d: &str) -> String {
     let mut o = String::with_capacity(s.len());
@@ -334,4 +354,37 @@ pub(super) fn regex_simple(s: &str, d: &str) -> String {
     }
     o.push_str(rest);
     o
+}
+
+/// A chart goes from ODP to PowerPoint as a chart, with its workbook, and comes back.
+#[test]
+fn charts_round_trip() {
+    let object = crate::chart::sample_object();
+    let page = r#"<draw:page draw:name="A" draw:master-page-name="Default"><draw:frame draw:name="Ventas" svg:x="2cm" svg:y="3cm" svg:width="10cm" svg:height="6cm"><draw:object xlink:href="./Object 1"/><draw:image xlink:href="./ObjectReplacements/Object 1"/><svg:desc>Resumen</svg:desc></draw:frame></draw:page>"#;
+    let content = format!(
+        r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"><office:body><office:presentation>{page}</office:presentation></office:body></office:document-content>"#
+    );
+    let mut q = ooxml::Package::new(&[("mimetype", "application/vnd.oasis.opendocument.presentation"), ("content.xml", &content), ("Object 1/content.xml", &object)]);
+    let check = |b: &[u8]| {
+        let r = super::to_pptx(b).unwrap();
+        assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+        let mut q = ooxml::Package::from_bytes(r.bytes.clone()).unwrap();
+        let rels = q.relationships("ppt/slides/slide1.xml");
+        let part = rels.values().find(|r| r.kind == "chart").unwrap().target.clone();
+        let g = ooxml::chart::read(&q.xml(&part).unwrap(), &Default::default());
+        crate::chart::check_sample(&g);
+        // Its data, to be changed in PowerPoint.
+        let book = q.relationships(&part).values().next().unwrap().target.clone();
+        assert!(q.exists(&book), "{book}");
+        let slide = q.xml("ppt/slides/slide1.xml").unwrap();
+        let f = slide.find("graphicFrame").unwrap();
+        let ext = f.path(&["xfrm", "ext"]).unwrap();
+        assert!((ext.num::<f64>("cx").unwrap() - 3_600_000.).abs() < 400. && (ext.num::<f64>("cy").unwrap() - 2_160_000.).abs() < 400.);
+        assert_eq!(f.find("cNvPr").and_then(|n| n.attr("descr")), Some("Resumen"));
+        r.bytes
+    };
+    let pptx = check(&q.write().unwrap());
+    let odp = super::from_pptx(&pptx).unwrap();
+    assert!(odp.warnings.is_empty(), "{:?}", odp.warnings);
+    check(&odp.bytes);
 }

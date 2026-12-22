@@ -1,0 +1,562 @@
+//! Cross-references, indexes and citations: what they are called in each format.
+use super::docx_read::sequence_name;
+use super::dom::{xml_escape, E};
+use super::model::*;
+use ooxml::bibliography as bib;
+use ooxml::word_fields::words;
+use std::collections::{HashMap, HashSet};
+use std::fmt::Write;
+
+// ---------- Word ----------
+
+/// `REF`, `PAGEREF`, `NOTEREF` and `CITATION`.
+pub fn word_field(instr: &str) -> Option<Field> {
+    let w = words(instr);
+    let kind = w.first()?.to_ascii_uppercase();
+    if kind == "CITATION" {
+        return bib::parse_citation(instr).map(Field::Citation);
+    }
+    let target = w[1..].iter().find(|x| !x.starts_with('\\'))?.clone();
+    let has = |k: &str| w.iter().any(|x| x.eq_ignore_ascii_case(k));
+    let show = match kind.as_str() {
+        _ if has("\\p") => RefShow::Direction,
+        "PAGEREF" => RefShow::Page,
+        "NOTEREF" => return Some(Field::NoteRef(target)),
+        "REF" if has("\\w") => RefShow::FullNumber,
+        "REF" if has("\\r") => RefShow::Number,
+        "REF" if has("\\n") => RefShow::LastNumber,
+        "REF" => RefShow::Text,
+        _ => return None,
+    };
+    Some(Field::Ref { target, show })
+}
+/// The instruction of one of those fields, not escaped.
+pub fn word_instruction(f: &Field) -> Option<String> {
+    let name = |s: &str| if s.contains(' ') { format!("\"{s}\"") } else { s.to_string() };
+    Some(match f {
+        Field::Citation(c) => format!(" {} ", bib::citation_instruction(c)),
+        Field::NoteRef(t) => format!(" NOTEREF {} \\h ", name(t)),
+        Field::Ref { target, show } => {
+            let (kind, extra) = match show {
+                RefShow::Text => ("REF", ""),
+                RefShow::Page => ("PAGEREF", ""),
+                RefShow::Number => ("REF", " \\r"),
+                RefShow::FullNumber => ("REF", " \\w"),
+                RefShow::LastNumber => ("REF", " \\n"),
+                RefShow::Direction => ("REF", " \\p"),
+            };
+            format!(" {kind} {}{extra} \\h ", name(target))
+        }
+        _ => return None,
+    })
+}
+/// The index a field makes, if it makes one, and whether it has letter headings.
+pub fn word_index(instr: &str) -> Option<Index> {
+    let first = instr.split_whitespace().next()?;
+    let mut x = Index::default();
+    if first.eq_ignore_ascii_case("INDEX") {
+        x.letters = instr.contains("\\h");
+        return Some(x);
+    }
+    if first.eq_ignore_ascii_case("BIBLIOGRAPHY") {
+        x.kind = IndexKind::Bibliography;
+        return Some(x);
+    }
+    if !first.eq_ignore_ascii_case("TOC") {
+        return None;
+    }
+    let w = words(instr);
+    let pos = |k: &str| w.iter().position(|x| x.eq_ignore_ascii_case(k));
+    let after = |k: &str| pos(k).and_then(|i| w.get(i + 1)).filter(|x| !x.starts_with('\\'));
+    if let Some(n) = after("\\c").or(after("\\a")).and_then(|n| sequence_name(n)) {
+        x.kind = IndexKind::Figures(n);
+        return Some(x);
+    }
+    let levels = after("\\o").and_then(|r| r.rsplit('-').next()?.trim().parse::<u8>().ok());
+    let list: Vec<&str> = after("\\t").map(|s| s.split([',', ';']).map(str::trim).collect()).unwrap_or_default();
+    x.kind = IndexKind::Contents {
+        levels: levels.unwrap_or(if pos("\\o").is_some() || pos("\\u").is_some() { 9 } else { 3 }).clamp(1, 9),
+        links: pos("\\h").is_some(),
+        pages: pos("\\n").is_none() || after("\\n").is_some(),
+        styles: list.chunks(2).filter_map(|c| Some((c.first()?.to_string(), c.get(1)?.parse::<u8>().ok()?.clamp(1, 9)))).take(50).collect(),
+    };
+    Some(x)
+}
+/// The instruction of an index and the gallery of its content control (none for the
+/// alphabetical one).
+pub fn index_instruction(x: &Index) -> (String, Option<&'static str>) {
+    match &x.kind {
+        IndexKind::Alphabetical if x.letters => (" INDEX \\h \"A\" \\e \", \" ".into(), None),
+        IndexKind::Alphabetical => (" INDEX \\e \", \" ".into(), None),
+        IndexKind::Bibliography => (" BIBLIOGRAPHY ".into(), Some("Bibliographies")),
+        IndexKind::Figures(n) => (format!(" TOC \\h \\z \\c \"{n}\" "), Some("Table of Figures")),
+        IndexKind::Contents { levels, links, pages, styles } => {
+            let mut s = format!(" TOC \\o \"1-{levels}\"");
+            if !pages {
+                s += " \\n";
+            }
+            if *links {
+                s += " \\h";
+            }
+            s += " \\z \\u ";
+            if !styles.is_empty() {
+                let v: Vec<String> = styles.iter().map(|(n, l)| format!("{},{l}", n.replace(['"', ','], ""))).collect();
+                let _ = write!(s, "\\t \"{}\" ", v.join(","));
+            }
+            (s, Some("Table of Contents"))
+        }
+    }
+}
+pub const GALLERIES: [&str; 3] = ["Table of Contents", "Table of Figures", "Bibliographies"];
+
+// ---------- ODF: reading ----------
+
+/// What `text:reference-format` asks for, if Word can.
+fn odf_show(x: &E) -> Option<RefShow> {
+    Some(match x.attr("text:reference-format").unwrap_or("page") {
+        "text" => RefShow::Text,
+        "page" => RefShow::Page,
+        "number" => RefShow::Number,
+        "number-all-superior" => RefShow::FullNumber,
+        "number-no-superior" => RefShow::LastNumber,
+        "direction" => RefShow::Direction,
+        _ => return None,
+    })
+}
+/// The part of a caption a `text:sequence-ref` shows, as the end of its bookmark's name.
+fn caption_part(x: &E) -> Option<&'static str> {
+    Some(match x.attr("text:reference-format").unwrap_or("page") {
+        "value" => "n",
+        "category-and-value" => "l",
+        "caption" => "c",
+        "text" | "page" | "direction" => "t",
+        _ => return None,
+    })
+}
+/// The notes and captions that references point at: ODF gives them names; Word wants bookmarks.
+#[derive(Default)]
+pub struct Pointed {
+    notes: HashSet<String>,
+    captions: HashMap<String, HashSet<&'static str>>,
+}
+impl Pointed {
+    pub fn read(content: &E) -> Pointed {
+        fn walk(e: &E, p: &mut Pointed) {
+            for x in e.elems() {
+                match x.n.as_str() {
+                    "text:note-ref" => {
+                        p.notes.extend(x.attr("text:ref-name").map(String::from));
+                    }
+                    "text:sequence-ref" => {
+                        if let (Some(n), Some(k)) = (x.attr("text:ref-name"), caption_part(x)) {
+                            p.captions.entry(n.to_string()).or_default().insert(k);
+                        }
+                    }
+                    _ => walk(x, p),
+                }
+            }
+        }
+        let mut p = Pointed::default();
+        walk(content, &mut p);
+        p
+    }
+    /// The bookmark a note needs around its reference.
+    pub fn note_mark(&self, note: &E) -> Option<String> {
+        let id = note.attr("text:id").filter(|i| !i.starts_with(NOTE_ID) && self.notes.contains(*i))?;
+        Some(note_bookmark(id))
+    }
+    /// A mark before the sequence of a caption, that `caption_marks` turns into bookmarks.
+    pub fn sequence_mark(&self, seq: &E) -> Option<Ins> {
+        let n = seq.attr("text:ref-name").filter(|n| self.captions.contains_key(*n))?;
+        Some(Ins::BookmarkStart(format!("\u{1}{n}")))
+    }
+    pub fn caption_marks(&self, ins: &mut Vec<Ins>) {
+        if self.captions.is_empty() {
+            return;
+        }
+        while let Some((k, name)) = ins.iter().enumerate().find_map(|(k, i)| if let Ins::BookmarkStart(n) = i { Some((k, n.strip_prefix('\u{1}')?.to_string())) } else { None }) {
+            ins.remove(k);
+            let Some(parts) = self.captions.get(&name) else { continue };
+            let mark = |p: &str| (Ins::BookmarkStart(format!("_RefSeq_{name}_{p}")), Ins::BookmarkEnd(format!("_RefSeq_{name}_{p}")));
+            // From the end to the start, so that the positions hold.
+            if parts.contains("c") {
+                let mut at = k + 1;
+                let separator = |c: char| matches!(c, ':' | '.' | ' ' | '-' | '–' | '—' | '\u{a0}');
+                while let Some(i) = ins.get(at) {
+                    match i {
+                        Ins::Text { t, .. } if t.chars().all(separator) => {}
+                        Ins::Text { .. } => break,
+                        _ => {}
+                    }
+                    at += 1;
+                }
+                if let Some(Ins::Text { t, style, pc }) = ins.get(at).cloned() {
+                    let cut = t.len() - t.trim_start_matches(separator).len();
+                    if cut > 0 {
+                        ins[at] = Ins::Text { t: t[cut..].into(), style: style.clone(), pc: pc.clone() };
+                        ins.insert(at, Ins::Text { t: t[..cut].into(), style, pc });
+                        at += 1;
+                    }
+                    let (a, b) = mark("c");
+                    ins.push(b);
+                    ins.insert(at, a);
+                }
+            }
+            if parts.contains("t") {
+                let (a, b) = mark("t");
+                ins.push(b);
+                ins.insert(0, a);
+            }
+            let k = if parts.contains("t") { k + 1 } else { k };
+            let (n, l) = (parts.contains("n"), parts.contains("l"));
+            if l {
+                ins.insert(k + 1, mark("l").1);
+            }
+            if n {
+                ins.insert(k + 1, mark("n").1);
+                ins.insert(k, mark("n").0);
+            }
+            if l {
+                ins.insert(0, mark("l").0);
+            }
+        }
+    }
+}
+const NOTE_ID: &str = "ref_";
+fn note_bookmark(id: &str) -> String {
+    id.strip_prefix(NOTE_ID).map_or_else(|| format!("_RefNote_{id}"), String::from)
+}
+/// A cross-reference of ODF, if Word has one like it.
+pub fn odf_field(x: &E) -> Option<Field> {
+    let name = x.attr("text:ref-name")?;
+    match x.n.as_str() {
+        "text:bookmark-ref" | "text:reference-ref" => Some(Field::Ref { target: name.into(), show: odf_show(x)? }),
+        "text:note-ref" => Some(match odf_show(x)? {
+            RefShow::Text => Field::NoteRef(note_bookmark(name)),
+            show @ (RefShow::Page | RefShow::Direction) => Field::Ref { target: note_bookmark(name), show },
+            _ => return None,
+        }),
+        "text:sequence-ref" => {
+            let show = match x.attr("text:reference-format") {
+                Some("page") | None => RefShow::Page,
+                Some("direction") => RefShow::Direction,
+                _ => RefShow::Text,
+            };
+            Some(Field::Ref { target: format!("_RefSeq_{name}_{}", caption_part(x)?), show })
+        }
+        _ => None,
+    }
+}
+/// The source a `text:bibliography-mark` holds, and its citation.
+pub fn odf_citation(x: &E, d: &mut Doc) -> Option<bib::Citation> {
+    let s = bib::from_odf(&|k| x.attr(&format!("text:{k}")).map(String::from))?;
+    let pages = x.attr("text:custom5").and_then(|t| t.strip_prefix("p. ")).unwrap_or("").to_string();
+    let tag = s.tag.clone();
+    if d.sources.len() < bib::MAX_SOURCES && !d.sources.iter().any(|y| y.tag == tag) {
+        d.sources.push(s);
+    }
+    Some(bib::Citation { items: vec![(tag, pages)] })
+}
+/// The kind of an index element of ODF.
+pub fn odf_index(c: &E) -> Option<Index> {
+    let mut x = Index::default();
+    x.kind = match c.n.as_str() {
+        "text:alphabetical-index" => {
+            x.letters = c.child("text:alphabetical-index-source").and_then(|x| x.attr("text:alphabetic-separators")) == Some("true");
+            IndexKind::Alphabetical
+        }
+        "text:illustration-index" => IndexKind::Figures(sequence_name(c.child("text:illustration-index-source")?.attr("text:caption-sequence-name")?)?),
+        "text:table-index" => IndexKind::Figures(sequence_name(c.child("text:table-index-source")?.attr("text:caption-sequence-name")?)?),
+        "text:bibliography" => IndexKind::Bibliography,
+        "text:table-of-content" => {
+            let s = c.child("text:table-of-content-source")?;
+            let t: Vec<&E> = s.children("text:table-of-content-entry-template").collect();
+            let any = |k: &str| t.is_empty() || t.iter().any(|t| t.child(k).is_some());
+            let mut styles = vec![];
+            if s.attr("text:use-index-source-styles") == Some("true") {
+                for l in s.children("text:index-source-styles") {
+                    let n = l.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(1).clamp(1, 9);
+                    styles.extend(l.children("text:index-source-style").filter_map(|y| y.attr("text:style-name")).take(50).map(|y| (super::odt_read::decode(y), n)));
+                }
+            }
+            IndexKind::Contents { levels: s.attr("text:outline-level").and_then(|n| n.parse::<u8>().ok()).unwrap_or(9).clamp(1, 9), links: any("text:index-entry-link-start"), pages: any("text:index-entry-page-number"), styles }
+        }
+        _ => return None,
+    };
+    Some(x)
+}
+
+// ---------- ODF: writing ----------
+
+/// The notes `NOTEREF` fields point at: their bookmark and whether they are endnotes.
+pub fn pointed_notes(d: &Doc) -> HashMap<String, bool> {
+    let mut wanted = HashSet::new();
+    let mut m = HashMap::new();
+    for s in &d.sections {
+        each_paragraph(&s.blocks, &mut |p| {
+            for i in &p.ins {
+                if let Ins::Field { field: Field::NoteRef(n), .. } = i {
+                    wanted.insert(n.clone());
+                }
+            }
+        });
+    }
+    if wanted.is_empty() {
+        return m;
+    }
+    for s in &d.sections {
+        each_paragraph(&s.blocks, &mut |p| {
+            for (k, i) in p.ins.iter().enumerate() {
+                if let Ins::Note { final_, .. } = i {
+                    if let Some(n) = open_mark(&p.ins[..k], &|n| wanted.contains(n)) {
+                        m.insert(n.to_string(), *final_);
+                    }
+                }
+            }
+        });
+    }
+    m
+}
+/// The first bookmark that is open after these pieces and passes the test.
+fn open_mark<'a>(ins: &'a [Ins], is: &dyn Fn(&str) -> bool) -> Option<&'a str> {
+    ins.iter().enumerate().find_map(|(k, i)| match i {
+        Ins::BookmarkStart(n) if is(n) && !ins[k..].iter().any(|j| matches!(j, Ins::BookmarkEnd(m) if m == n)) => Some(n.as_str()),
+        _ => None,
+    })
+}
+pub fn note_id(before: &[Ins], notes: &HashMap<String, bool>) -> Option<String> {
+    if notes.is_empty() {
+        return None;
+    }
+    open_mark(before, &|n| notes.contains_key(n)).map(|n| xml_escape(&format!("{NOTE_ID}{n}")))
+}
+fn each_paragraph(b: &[Block], f: &mut dyn FnMut(&Paragraph)) {
+    for x in b {
+        match x {
+            Block::P(p) => {
+                f(p);
+                for i in &p.ins {
+                    if let Ins::Note { body, .. } = i {
+                        each_paragraph(body, f);
+                    }
+                }
+            }
+            Block::T(t) => t.rows.iter().flat_map(|r| &r.cells).for_each(|c| each_paragraph(&c.blocks, f)),
+            Block::Index(x) => {
+                each_paragraph(&x.title, f);
+                each_paragraph(&x.blocks, f);
+            }
+            Block::Open(_) | Block::Close(_) => {}
+        }
+    }
+}
+/// One of the fields of `word_field` in ODF, with its text; `None` for the others.
+pub fn odf_xml(f: &Field, text: &str, d: &Doc, notes: &HashMap<String, bool>) -> Option<String> {
+    let t = xml_escape(text);
+    Some(match f {
+        Field::Ref { target, show } => {
+            let show = match show {
+                RefShow::Text => "text",
+                RefShow::Page => "page",
+                RefShow::Number => "number",
+                RefShow::FullNumber => "number-all-superior",
+                RefShow::LastNumber => "number-no-superior",
+                RefShow::Direction => "direction",
+            };
+            format!("<text:bookmark-ref text:reference-format=\"{show}\" text:ref-name=\"{}\">{t}</text:bookmark-ref>", xml_escape(target))
+        }
+        Field::NoteRef(n) => match notes.get(n) {
+            Some(end) => format!("<text:note-ref text:note-class=\"{}\" text:reference-format=\"text\" text:ref-name=\"{NOTE_ID}{}\">{t}</text:note-ref>", if *end { "endnote" } else { "footnote" }, xml_escape(n)),
+            None => t.into(),
+        },
+        Field::Citation(c) => {
+            // A mark holds one source: the first one carries the text of them all.
+            let mut o = String::new();
+            for (k, (tag, pages)) in c.items.iter().enumerate() {
+                let s = d.sources.iter().find(|s| s.tag == *tag).cloned().unwrap_or_else(|| bib::Source { tag: tag.clone(), ..Default::default() });
+                o += "<text:bibliography-mark";
+                for (k, v) in bib::to_odf(&s) {
+                    let _ = write!(o, " text:{k}=\"{}\"", xml_escape(&v));
+                }
+                if !pages.is_empty() {
+                    let _ = write!(o, " text:custom5=\"p. {}\"", xml_escape(pages));
+                }
+                let _ = write!(o, ">{}</text:bibliography-mark>", if k == 0 { t.as_ref() } else { "" });
+            }
+            o
+        }
+        _ => return None,
+    })
+}
+/// What goes before and after the paragraphs of an index. `n` tells it from the others;
+/// `style` gives the ODF name of a paragraph style of the document.
+pub fn odf_index_around(x: &Index, n: u32, style: &dyn Fn(&str) -> Option<String>) -> (String, String) {
+    let title: String = x.title.iter().filter_map(|b| if let Block::P(p) = b { Some(p.text()) } else { None }).collect::<Vec<_>>().join(" ");
+    let title = |s: &str| format!("<text:index-title-template text:style-name=\"{s}\">{}</text:index-title-template>", xml_escape(&title));
+    // The space before the page number is filled as in the entries there are.
+    let fill = x.blocks.iter().find_map(|b| if let Block::P(p) = b { p.pp.tabs.as_ref()?.last().map(|t| t.fill) } else { None }).unwrap_or(Some('.'));
+    let entry = |links: bool, pages: bool| {
+        let mut o = String::new();
+        if links {
+            o += "<text:index-entry-link-start/>";
+        }
+        o += "<text:index-entry-chapter/><text:index-entry-text/>";
+        if pages {
+            let _ = write!(o, "<text:index-entry-tab-stop style:type=\"right\" style:leader-char=\"{}\"/><text:index-entry-page-number/>", xml_escape(&fill.unwrap_or(' ').to_string()));
+        }
+        if links {
+            o += "<text:index-entry-link-end/>";
+        }
+        o
+    };
+    let (tag, attrs, source) = match &x.kind {
+        IndexKind::Alphabetical => {
+            let mut o = title("Standard");
+            o.push_str("<text:alphabetical-index-entry-template text:outline-level=\"separator\" text:style-name=\"Standard\"><text:index-entry-text/></text:alphabetical-index-entry-template>");
+            for level in 1..=3 {
+                let _ = write!(o, "<text:alphabetical-index-entry-template text:outline-level=\"{level}\" text:style-name=\"Standard\"><text:index-entry-text/><text:index-entry-span>, </text:index-entry-span><text:index-entry-page-number/></text:alphabetical-index-entry-template>");
+            }
+            ("alphabetical-index", format!(" text:alphabetic-separators=\"{}\" text:ignore-case=\"true\" text:combine-entries=\"true\"", x.letters), o)
+        }
+        IndexKind::Contents { levels, links, pages, styles } => {
+            let mut o = title("Contents_20_Heading");
+            for l in 1..=*levels {
+                let s = style(&format!("toc {l}")).unwrap_or_else(|| format!("Contents_20_{l}"));
+                let _ = write!(o, "<text:table-of-content-entry-template text:outline-level=\"{l}\" text:style-name=\"{}\">{}</text:table-of-content-entry-template>", xml_escape(&s), entry(*links, *pages));
+            }
+            for (s, l) in styles {
+                let _ = write!(o, "<text:index-source-styles text:outline-level=\"{l}\"><text:index-source-style text:style-name=\"{}\"/></text:index-source-styles>", xml_escape(&style(s).unwrap_or_else(|| s.clone())));
+            }
+            ("table-of-content", format!(" text:outline-level=\"{levels}\"{}", if styles.is_empty() { "" } else { " text:use-index-source-styles=\"true\"" }), o)
+        }
+        IndexKind::Figures(s) => {
+            let o = format!("{}<text:illustration-index-entry-template text:style-name=\"Figure_20_Index_20_1\">{}</text:illustration-index-entry-template>", title("Figure_20_Index_20_Heading"), entry(true, true).replace("<text:index-entry-chapter/>", ""));
+            ("illustration-index", format!(" text:caption-sequence-name=\"{}\" text:caption-sequence-format=\"text\"", xml_escape(s)), o)
+        }
+        IndexKind::Bibliography => ("bibliography", String::new(), title("Bibliography_20_Heading")),
+    };
+    let name = match x.kind {
+        IndexKind::Alphabetical => "Índice alfabético",
+        IndexKind::Bibliography => "Bibliografía",
+        _ => "Índice",
+    };
+    (format!("<text:{tag} text:name=\"{name}{n}\"><text:{tag}-source{attrs}>{source}</text:{tag}-source><text:index-body>"), format!("</text:index-body></text:{tag}>"))
+}
+pub fn index_title(n: u32, body: &str) -> String {
+    if body.is_empty() { String::new() } else { format!("<text:index-title text:name=\"Título de índice{n}\">{body}</text:index-title>") }
+}
+/// Sources nobody cites have no place in ODF.
+pub fn warn_uncited(d: &mut Doc) {
+    if d.sources.is_empty() {
+        return;
+    }
+    let mut cited = HashSet::new();
+    for s in &d.sections {
+        each_paragraph(&s.blocks, &mut |p| {
+            for i in &p.ins {
+                if let Ins::Field { field: Field::Citation(c), .. } = i {
+                    cited.extend(c.items.iter().map(|x| x.0.clone()));
+                }
+            }
+        });
+    }
+    if d.sources.iter().any(|s| !cited.contains(&s.tag)) {
+        d.warn("Las fuentes bibliográficas que no se citan no se guardan en ODT.");
+    }
+}
+pub const NUMBERED: &str = "<text:bibliography-configuration text:prefix=\"[\" text:suffix=\"]\" text:numbered-entries=\"true\" text:sort-by-position=\"true\"/>";
+
+// ---------- Numbers of the notes ----------
+
+/// `w:footnotePr` and `w:endnotePr` of the settings, and of the first section, which wins.
+pub fn docx_note_numbers(s: &E, d: &mut Doc) {
+    if d.note_numbers[0].format.is_empty() {
+        d.note_numbers = NoteNumbers::usual();
+    }
+    for (k, n) in ["w:footnotePr", "w:endnotePr"].iter().enumerate() {
+        let val = |x: &str| s.path(&[n, x]).and_then(|y| y.attr("w:val"));
+        if let Some(f) = val("w:numFmt").filter(|f| super::odt_write::odf_format(f).is_some()) {
+            d.note_numbers[k].format = f.into();
+        }
+        if let Some(n) = val("w:numStart").and_then(|v| v.parse::<u32>().ok()) {
+            d.note_numbers[k].start = n.clamp(1, 32767);
+        }
+        match val("w:numRestart") {
+            Some("eachSect") => d.note_numbers[k].restart = NoteRestart::Section,
+            Some("eachPage") if k == 0 => d.note_numbers[k].restart = NoteRestart::Page,
+            _ => {}
+        }
+        match val("w:pos") {
+            Some("beneathText") if k == 0 => d.note_numbers[k].place = NotePlace::Beneath,
+            Some("sectEnd" | "docEnd") if k == 0 => d.note_numbers[k].place = NotePlace::End,
+            _ => {}
+        }
+    }
+}
+pub fn note_numbers_xml(d: &Doc, k: usize) -> String {
+    let (n, usual) = (&d.note_numbers[k], &NoteNumbers::usual()[k]);
+    let mut o = match n.place {
+        NotePlace::Foot => String::new(),
+        NotePlace::Beneath => "<w:pos w:val=\"beneathText\"/>".into(),
+        NotePlace::End => "<w:pos w:val=\"docEnd\"/>".into(),
+    };
+    if !n.format.is_empty() && n.format != usual.format {
+        o += &format!("<w:numFmt w:val=\"{}\"/>", xml_escape(&n.format));
+    }
+    if n.start > 1 {
+        o += &format!("<w:numStart w:val=\"{}\"/>", n.start);
+    }
+    match n.restart {
+        NoteRestart::Never => {}
+        NoteRestart::Section => o += "<w:numRestart w:val=\"eachSect\"/>",
+        NoteRestart::Page => o += "<w:numRestart w:val=\"eachPage\"/>",
+    }
+    o
+}
+/// Where the notes start again and where they go, as `text:notes-configuration` says it.
+pub fn odt_note_rules(n: &NoteNumbers, endnotes: bool) -> String {
+    let restart = match n.restart {
+        NoteRestart::Never => "document",
+        NoteRestart::Section => "chapter",
+        NoteRestart::Page => "page",
+    };
+    let place = match n.place {
+        NotePlace::Foot => "page",
+        NotePlace::Beneath => "text",
+        NotePlace::End => "document",
+    };
+    match (endnotes, n.restart) {
+        (true, NoteRestart::Never) => String::new(),
+        (true, _) => format!(" text:start-numbering-at=\"{restart}\""),
+        _ => format!(" text:footnotes-position=\"{place}\" text:start-numbering-at=\"{restart}\""),
+    }
+}
+/// `text:notes-configuration`: its first number is one less.
+pub fn odt_note_numbers(styles: &E, d: &mut Doc) {
+    d.note_numbers = NoteNumbers::usual();
+    for c in styles.children("text:notes-configuration") {
+        let k = usize::from(c.attr("text:note-class") == Some("endnote"));
+        let f = match c.attr("style:num-format") {
+            Some("i") => "lowerRoman",
+            Some("I") => "upperRoman",
+            Some("a") => "lowerLetter",
+            Some("A") => "upperLetter",
+            _ => "decimal",
+        };
+        let start = c.attr("text:start-value").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).min(32766) + 1;
+        let restart = match c.attr("text:start-numbering-at") {
+            Some("page") if k == 0 => NoteRestart::Page,
+            Some("chapter") => NoteRestart::Section,
+            _ => NoteRestart::Never,
+        };
+        let place = match c.attr("text:footnotes-position") {
+            Some("text") if k == 0 => NotePlace::Beneath,
+            Some("document" | "section") if k == 0 => NotePlace::End,
+            _ => NotePlace::Foot,
+        };
+        if restart == NoteRestart::Section {
+            d.warn("Las notas que se numeran por capítulo se cuentan por sección.");
+        }
+        d.note_numbers[k] = NoteNumbers { format: f.into(), start, restart, place };
+    }
+}

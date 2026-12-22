@@ -1,28 +1,154 @@
-//! Edit a chart: type, data, titles, legend and series colours.
+//! Charts: their kind, data, elements, axes and series. The same dialog for spreadsheets, where
+//! the data is in the cells, and for documents and slides, where it is typed here and travels in
+//! a workbook inside the file.
+use super::grid::{Grid, GridOp, Pasted};
 use super::*;
-use ::spreadsheet::edit_chart::{data_of, kind_of, ChartChange};
+use ::spreadsheet::edit_chart::{by_rows, data_of, with_data};
 use ::spreadsheet::objects::CHARTS;
 use ::spreadsheet::{Content as Object, Range};
-use ooxml::chart::Pos;
+use ooxml::chart::data::{self, Column, Table, Value};
+use ooxml::chart::{book, preset};
+use ooxml::chart::{Axis, Blanks, Chart, ErrorBars, ErrorSize, Group, Grouping, Kind as ChartKind, LabelPos, Labels, Marker, Pos, Series, Symbol, Trend, TrendKind};
 
 const LEGENDS: [(&str, Option<Pos>); 5] = [("Sin leyenda", None), ("Abajo", Some(Pos::Bottom)), ("Arriba", Some(Pos::Top)), ("Izquierda", Some(Pos::Left)), ("Derecha", Some(Pos::Right))];
-const MAX_SERIES: usize = 12;
+const TABS: [&str; 5] = ["Tipo", "Datos", "Elementos", "Ejes", "Series"];
+const GROUPINGS: [(&str, Grouping); 3] = [("Sin apilar", Grouping::No), ("Apilado", Grouping::Yes), ("Apilado al 100 %", Grouping::Pct)];
+const BLANKS_NAMES: [(&str, Blanks); 3] = [("Dejar un hueco", Blanks::Gap), ("Contarlos como cero", Blanks::Zero), ("Unir los puntos", Blanks::Span)];
+const POSITIONS: [(&str, Option<LabelPos>); 10] = [
+    ("Automática", None),
+    ("Centro", Some(LabelPos::Center)),
+    ("Extremo interior", Some(LabelPos::InsideEnd)),
+    ("Base interior", Some(LabelPos::InsideBase)),
+    ("Extremo exterior", Some(LabelPos::Outside)),
+    ("Arriba", Some(LabelPos::Top)),
+    ("Abajo", Some(LabelPos::Bottom)),
+    ("Izquierda", Some(LabelPos::Left)),
+    ("Derecha", Some(LabelPos::Right)),
+    ("Donde mejor quepa", Some(LabelPos::Best)),
+];
+const SYMBOLS: [(&str, Option<Symbol>); 11] = [
+    ("Automático", None),
+    ("Sin marcador", Some(Symbol::None)),
+    ("Círculo", Some(Symbol::Circle)),
+    ("Cuadrado", Some(Symbol::Square)),
+    ("Rombo", Some(Symbol::Diamond)),
+    ("Triángulo", Some(Symbol::Triangle)),
+    ("Aspa", Some(Symbol::X)),
+    ("Estrella", Some(Symbol::Star)),
+    ("Cruz", Some(Symbol::Plus)),
+    ("Raya", Some(Symbol::Dash)),
+    ("Punto", Some(Symbol::Dot)),
+];
+const TRENDS: [&str; 7] = ["Sin tendencia", "Lineal", "Logarítmica", "Exponencial", "Potencial", "Polinómica", "Media móvil"];
+const ERRORS: [&str; 5] = ["Sin barras de error", "Valor fijo", "Porcentaje", "Desviación típica", "Error típico"];
+const DRAWN: [(&str, ChartKind); 3] = [("Columnas", ChartKind::Bars { horizontal: false }), ("Líneas", ChartKind::Lines), ("Áreas", ChartKind::Area)];
+/// Points offered one by one.
+const MAX_POINTS: usize = 60;
+/// Cells that can be typed here; a larger chart is edited in its workbook.
+const MAX_CELLS: usize = 60_000;
+/// Rows and columns of the grid that are seen.
+const SEEN: (usize, usize) = (10, 5);
 
-const DATA: u8 = 1;
-const TITLE: u8 = 2;
-const X_AXIS: u8 = 3;
-const Y_AXIS: u8 = 4;
+const TAB: u8 = 1;
+const KIND: u8 = 2;
+const GROUPING: u8 = 3;
+const MARKERS: u8 = 4;
+const SMOOTH: u8 = 5;
+const GAP: u8 = 6;
+const HOLE: u8 = 7;
+const ANGLE: u8 = 8;
+const LEFTWARD: u8 = 9;
+const CANDLES: u8 = 10;
+const FILLED: u8 = 11;
+const RANGE: u8 = 20;
+const REFRESH: u8 = 21;
+const BY_ROWS: u8 = 22;
+const CELLS: u8 = 25;
+const SWAP: u8 = 26;
+const DELETE_ROW: u8 = 27;
+const DELETE_COLUMN: u8 = 28;
+const REFS: [u8; 4] = [31, 32, 33, 34];
+const ADD: u8 = 35;
+const REMOVE: u8 = 36;
+const TITLE: u8 = 40;
+const LEGEND: u8 = 41;
+const BLANKS: u8 = 42;
+const OF_LABELS: u8 = 43;
+const L_VALUE: u8 = 44;
+const L_PERCENT: u8 = 45;
+const L_CATEGORY: u8 = 46;
+const L_SERIES: u8 = 47;
+const L_KEY: u8 = 48;
+const L_POS: u8 = 49;
+const L_FORMAT: u8 = 50;
+const AXIS: u8 = 51;
+const A_TITLE: u8 = 52;
+const A_MIN: u8 = 53;
+const A_MAX: u8 = 54;
+const A_STEP: u8 = 55;
+const A_LOG: u8 = 56;
+const A_REVERSED: u8 = 57;
+const A_FORMAT: u8 = 58;
+const A_GRID: u8 = 59;
+const A_MINOR: u8 = 60;
+const A_HIDDEN: u8 = 61;
+const SERIES: u8 = 70;
+const POINT: u8 = 71;
+const COLOR: u8 = 72;
+const WIDTH: u8 = 73;
+const MARKER: u8 = 74;
+const M_SIZE: u8 = 75;
+const SECOND: u8 = 76;
+const DRAWN_AS: u8 = 77;
+const TREND: u8 = 78;
+const DEGREE: u8 = 79;
+const EQUATION: u8 = 80;
+const R2: u8 = 81;
+const ERROR: u8 = 82;
+const E_SIZE: u8 = 83;
+const APART: u8 = 84;
+const S_SMOOTH: u8 = 85;
+const DASHED: u8 = 86;
+const FORWARD: u8 = 87;
 
-struct EditChart {
-    sheet: usize,
-    object: usize,
-    kind: usize,
-    kind0: usize,
-    legend: usize,
-    legend0: usize,
-    series: Vec<(String, u32)>,
-    colors0: Vec<u32>,
-    fields0: Vec<(u8, String)>,
+/// Where the chart is, or will be.
+#[derive(Clone, Copy, PartialEq)]
+enum Place {
+    Sheet { sheet: usize, object: usize },
+    /// Without a drawing or a shape, it is a new one.
+    Word(Option<u32>),
+    Slide(usize, Option<u32>),
+}
+
+/// Data typed in the dialog.
+struct Typed {
+    /// What the workbook said.
+    was: Table,
+    book: Option<Vec<u8>>,
+    columns: Vec<Column>,
+    cells: Vec<Vec<String>>,
+    at: (usize, usize),
+    top: usize,
+    left: usize,
+}
+
+struct ChartDialog {
+    place: Place,
+    was: Chart,
+    g: Chart,
+    /// In documents and slides. Without it, there is too much data to type it here.
+    typed: Option<Typed>,
+    tab: usize,
+    axis: usize,
+    series: usize,
+    point: usize,
+    /// Series whose labels are changed; 0 is all of them.
+    of_labels: usize,
+    by_rows: bool,
+    /// Name of the sheet the chart is in.
+    here: String,
+    /// What the fields said when they were filled in.
+    loaded: Vec<(u8, String)>,
 }
 
 /// `Sheet!A1:B2`, or `A1:B2` if it is the same sheet.
@@ -42,20 +168,212 @@ fn read_data(s: &str) -> Result<(Option<String>, Range), String> {
     let r = Range::read(&r.to_uppercase()).ok_or("Escribe los datos como A1:C10 o Hoja2!A1:C10")?;
     Ok((h, r))
 }
+/// A number to be shown in a field.
+fn shown(v: Option<f64>) -> String {
+    v.map_or(String::new(), |v| crate::regional::decimal(v.to_string()))
+}
+fn field_number(s: &str) -> Result<Option<f64>, String> {
+    if s.trim().is_empty() {
+        return Ok(None);
+    }
+    number(s).map(Some).ok_or_else(|| trf!("«{}» no es un número", s.trim()))
+}
+fn text(s: &str) -> Option<String> {
+    Some(s.trim().to_string()).filter(|s| !s.is_empty())
+}
+fn names<T>(v: &[(&str, T)]) -> Vec<String> {
+    v.iter().map(|x| x.0.to_string()).collect()
+}
+fn index<T: PartialEq>(v: &[(&str, T)], x: &T) -> usize {
+    v.iter().position(|y| y.1 == *x).unwrap_or(0)
+}
+/// A label that takes that much, so that what follows lines up.
+fn label(s: &str) -> Control {
+    Control::Column(120., vec![vec![Control::Label(s.into())]])
+}
+fn check(id: u8, text: &str, on: bool) -> Control {
+    Control::Checkbox { id, text: text.into(), on }
+}
+fn trend_index(t: Option<&Trend>) -> usize {
+    match t.map(|t| t.kind) {
+        None => 0,
+        Some(TrendKind::Linear) => 1,
+        Some(TrendKind::Log) => 2,
+        Some(TrendKind::Exp) => 3,
+        Some(TrendKind::Power) => 4,
+        Some(TrendKind::Poly(_)) => 5,
+        Some(TrendKind::Moving(_)) => 6,
+    }
+}
+/// Those of the vertical direction; the horizontal ones stay as they are.
+fn vertical(s: &Series) -> Option<&ErrorBars> {
+    s.errors.iter().find(|e| !e.horizontal)
+}
+fn has_trends(q: &Group) -> bool {
+    q.kind.is_xy() || q.kind.stacks() && q.grouping == Grouping::No
+}
+fn cell_text(v: &Value) -> String {
+    match v {
+        Value::Blank => String::new(),
+        Value::Number(n) => crate::regional::decimal(n.to_string()),
+        Value::Text(s) => s.clone(),
+    }
+}
+fn cells_of(t: &Table) -> Vec<Vec<String>> {
+    t.rows.iter().map(|r| r.iter().map(cell_text).collect()).collect()
+}
+
+/// Entries for the menus of documents and slides.
+pub(in crate::ui) fn new_chart() -> bar::Choice {
+    op("Gráfico…", "", Action::Dialog(Act::Open(Open::NewChart)))
+}
+pub(in crate::ui) fn edit_chart() -> bar::Choice {
+    op("Editar gráfico…", "", Action::Dialog(Act::Open(Open::Chart)))
+}
+
+impl Typed {
+    fn new(g: &Chart, book: Option<Vec<u8>>) -> Option<Typed> {
+        let n = g.series().map(|s| s.values.len().max(s.categories.len())).max().unwrap_or(0);
+        if n > data::MAX_ROWS || (n + 1) * (g.series().count() + 1) > MAX_CELLS {
+            return None;
+        }
+        let was = data::table(g);
+        Some(Typed { cells: cells_of(&was), columns: was.columns.clone(), was, book, at: (1, 1), top: 0, left: 0 })
+    }
+    /// What is typed, as numbers and texts.
+    fn table(&self) -> Table {
+        let rows = self.cells.iter().enumerate().map(|(i, r)| {
+            let cell = |(j, s): (usize, &String)| match s.trim() {
+                "" => Value::Blank,
+                t if i == 0 || self.columns.get(j) == Some(&Column::Categories) => Value::Text(t.into()),
+                t => number(t).map_or_else(|| Value::Text(t.into()), Value::Number),
+            };
+            r.iter().enumerate().map(cell).collect()
+        });
+        Table { columns: self.columns.clone(), rows: rows.collect() }
+    }
+    fn size(&self) -> (usize, usize) {
+        (self.cells.len(), self.columns.len())
+    }
+    /// Room for that cell, with a new series if it is beyond the last one.
+    fn reach(&mut self, (r, c): (usize, usize)) {
+        while self.columns.len() <= c {
+            let next = self.columns.iter().filter(|c| matches!(c, Column::Values(_))).count();
+            let sizes = matches!(self.columns.last(), Some(Column::Sizes(_)));
+            self.columns.push(Column::Values(next));
+            if sizes {
+                self.columns.push(Column::Sizes(next));
+            }
+        }
+        while self.cells.len() <= r {
+            self.cells.push(vec![]);
+        }
+        let n = self.columns.len();
+        self.cells.iter_mut().for_each(|r| r.resize(n, String::new()));
+    }
+    fn put(&mut self, at: (usize, usize), s: &str) {
+        if s.is_empty() && (at.0 >= self.cells.len() || at.1 >= self.columns.len()) || (at.0 + 1) * (at.1 + 1) > MAX_CELLS || at.1 > ooxml::chart::MAX_SERIES {
+            return;
+        }
+        self.reach(at);
+        self.cells[at.0][at.1] = s.into();
+    }
+    /// Moves to a cell, that is seen; one row and one column more than there are can be reached.
+    fn go(&mut self, r: usize, c: usize) {
+        let (rows, columns) = self.size();
+        self.at = (r.min(rows), c.min(columns));
+        self.top = self.top.clamp((self.at.0 + 1).saturating_sub(SEEN.0), self.at.0);
+        self.left = self.left.clamp((self.at.1 + 1).saturating_sub(SEEN.1), self.at.1);
+    }
+    /// The series are numbered as they come out.
+    fn renumber(&mut self) {
+        let old: Vec<usize> = self.columns.iter().filter_map(|c| if let Column::Values(k) = c { Some(*k) } else { None }).collect();
+        let new = |k: usize| old.iter().position(|o| *o == k).unwrap_or(0);
+        for c in &mut self.columns {
+            *c = match *c {
+                Column::Values(k) => Column::Values(new(k)),
+                Column::Sizes(k) => Column::Sizes(new(k)),
+                // Those of a series that is gone are for the ones after it.
+                Column::Across(k) => Column::Across(old.iter().position(|o| *o >= k).unwrap_or(0)),
+                c => c,
+            }
+        }
+    }
+    fn grid(&self) -> Grid {
+        let rows = self.size().0;
+        let cells = (self.top..self.top + SEEN.0).map(|r| (self.left..self.left + SEEN.1).map(|c| self.cells.get(r).and_then(|r| r.get(c)).cloned().unwrap_or_default()).collect()).collect();
+        Grid { id: CELLS, widths: vec![88.; SEEN.1], top: self.top, left: self.left, cells, at: self.at, rows: rows + 1 }
+    }
+    fn current(&self) -> String {
+        self.cells.get(self.at.0).and_then(|r| r.get(self.at.1)).cloned().unwrap_or_default()
+    }
+}
 
 impl App {
     /// Entries of the menu of a sheet object.
     pub(in super::super) fn object_options(&mut self, i: usize) -> Vec<bar::Choice> {
         let chart = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| h.objects.get(i).is_some_and(|o| matches!(o.content, Object::Chart(_))));
         if chart {
-            vec![op("Editar gráfico…", "", Action::Dialog(Act::Open(Open::Chart)))]
+            vec![edit_chart()]
         } else {
             vec![]
+        }
+    }
+    /// The chosen object of a document, or the only chosen shape of a slide, if it is a chart.
+    pub(in super::super) fn chosen_chart(&mut self) -> bool {
+        self.chart_place().is_some()
+    }
+    /// A double click on a chart that is chosen already: `true` if its dialog has been opened.
+    pub(in super::super) fn double_click_chart(&mut self, x: f32, y: f32) -> bool {
+        if self.dialog.is_some() {
+            return false;
+        }
+        let chosen = self.selected_object_id();
+        let here = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Sheet(v)) => v.object_at(x, y).is_some_and(|(i, _)| v.selected == Some(i) && v.sheet().is_some_and(|h| matches!(h.objects.get(i).map(|o| &o.content), Some(Object::Chart(_))))),
+            Some(View::Word(v)) if v.slides.is_none() => chosen.is_some() && v.object_at_point(x, y).map(|o| o.id) == chosen,
+            Some(View::Slides(v)) if v.text.is_none() => {
+                let (sx, sy) = v.to_slide(x, y);
+                inside(v.position.canvas, x, y) && v.shape_at(sx, sy).is_some_and(|id| v.sel == [id])
+            }
+            _ => false,
+        };
+        let open = here && (matches!(self.view(), Some(View::Sheet(_))) || self.chosen_chart());
+        if open {
+            self.dnd = Drag::No;
+            self.open_chart();
+        }
+        open
+    }
+    fn chart_place(&mut self) -> Option<Place> {
+        let object = self.selected_object_id();
+        match self.tabs.get_mut(self.current).map(|p| &mut p.view)? {
+            View::Word(v) => {
+                let id = object?;
+                v.with_editor(|e| e.is_chart(id)).filter(|x| *x).map(|_| Place::Word(Some(id)))
+            }
+            View::Slides(v) => {
+                let (i, &[id]) = (v.current, v.sel.as_slice()) else { return None };
+                v.editor.as_mut()?.is_chart(i, id).then_some(Place::Slide(i, Some(id)))
+            }
+            _ => None,
         }
     }
     pub(in super::super) fn open_chart(&mut self) {
         if !self.can_edit() {
             return;
+        }
+        if !matches!(self.view(), Some(View::Sheet(_))) {
+            let place = self.chart_place();
+            let f = &mut self.fonts;
+            let found = match (place, self.tabs.get_mut(self.current).map(|p| &mut p.view)) {
+                (Some(Place::Word(Some(id))), Some(View::Word(v))) => v.editor_mut().and_then(|e| e.chart(id)),
+                (Some(Place::Slide(i, Some(id))), Some(View::Slides(v))) => v.editor.as_mut().and_then(|e| e.chart(i, id, f)),
+                _ => None,
+            };
+            let (Some(place), Some((g, book))) = (place, found) else { return self.warn("Elige antes un gráfico pulsando en él") };
+            let typed = Typed::new(&g, book);
+            return self.chart_dialog(place, g, typed, 0);
         }
         let Some(v) = self.sheet_view() else { return };
         let Some(h) = v.sheet() else { return };
@@ -64,107 +382,954 @@ impl App {
         if h.protected {
             return self.warn("La hoja está protegida");
         }
-        let kind = kind_of(g);
-        let legend = LEGENDS.iter().position(|x| x.1 == g.legend).unwrap_or(0);
-        let series: Vec<(String, u32)> = g
-            .groups
-            .iter()
-            .flat_map(|x| &x.series)
-            .enumerate()
-            .take(MAX_SERIES)
-            .map(|(i, s)| (if s.name.is_empty() { trf!("Serie {}", i + 1) } else { s.name.clone() }, s.color.unwrap_or(g.colors.get(i % g.colors.len().max(1)).copied().unwrap_or(0x4472C4))))
-            .collect();
-        let fields = vec![
-            // From the same sheet, without its name.
-            (DATA, data_text(&data_of(g).map(|(n, r)| (n.filter(|n| !n.eq_ignore_ascii_case(&h.name)), r)))),
-            (TITLE, g.title.clone().unwrap_or_default()),
-            (X_AXIS, g.cat_title.clone().unwrap_or_default()),
-            (Y_AXIS, g.val_title.clone().unwrap_or_default()),
-        ];
-        let d = EditChart { sheet: v.idx, object: k, kind, kind0: kind, legend, legend0: legend, colors0: series.iter().map(|x| x.1).collect(), series, fields0: fields.clone() };
-        self.open_dialog(Box::new(d), fields, TITLE);
+        let place = Place::Sheet { sheet: v.idx, object: k };
+        let g = v.workbook.refreshed_chart(g, v.idx);
+        self.chart_dialog(place, g, None, 0);
+    }
+    /// A new one for a document or a slide, with some data to change.
+    pub(in super::super) fn open_new_chart(&mut self) {
+        if !self.can_edit() {
+            return;
+        }
+        let place = match self.tabs.get(self.current).map(|p| &p.view) {
+            Some(View::Word(_)) => Place::Word(None),
+            Some(View::Slides(v)) => Place::Slide(v.current, None),
+            _ => return,
+        };
+        self.chart_dialog(place, sample(preset::COLUMNS), None, 0);
+    }
+    fn chart_dialog(&mut self, place: Place, g: Chart, typed: Option<Typed>, tab: usize) {
+        let new = matches!(place, Place::Word(None) | Place::Slide(_, None));
+        let typed = if new { Typed::new(&g, None) } else { typed };
+        let rows = data_of(&g).is_some_and(|(_, r)| {
+            // Values of a series that go along a row.
+            let one = g.series().find_map(|s| Range::read(&s.refs[2].as_deref()?.replace('$', "")));
+            one.map_or_else(|| by_rows(r, preset::kind_of(&g)), |o| o.f0 == o.f1 && o.c1 > o.c0)
+        });
+        let here = self.sheet_view().and_then(|v| v.sheet()).map(|h| h.name.clone()).unwrap_or_default();
+        let d = ChartDialog { place, was: g.clone(), g, typed, tab, axis: 0, series: 0, point: 0, of_labels: 0, by_rows: rows, here, loaded: vec![] };
+        self.open_dialog(Box::new(d), vec![], KIND);
+        self.dialog_action(Act::Choose(TAB, tab as u16));
+        if let Some(d) = &mut self.dialog {
+            d.focus = KIND;
+        }
     }
 }
 
-impl Content for EditChart {
-    fn title(&self) -> String {
-        "Editar gráfico".into()
+fn sample(kind: usize) -> Chart {
+    let series = [1, 2, 3].map(|i| trf!("Serie {}", i));
+    let categories = [1, 2, 3, 4].map(|i| trf!("Categoría {}", i));
+    preset::sample(kind, &[&series[0], &series[1], &series[2]], &[&categories[0], &categories[1], &categories[2], &categories[3]], &Default::default())
+}
+
+impl ChartDialog {
+    fn sheet(&self) -> bool {
+        matches!(self.place, Place::Sheet { .. })
     }
-    fn width(&self) -> f32 {
-        520.
+    /// Without the name of the sheet, if it is the one of the chart.
+    fn near(&self, d: Option<(Option<String>, Range)>) -> String {
+        data_text(&d.map(|(n, r)| (n.filter(|n| !n.eq_ignore_ascii_case(&self.here)), r)))
     }
-    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let rot = |s: &str| Control::Label(s.into());
-        let field = |id: u8| Control::TextField { id, width: 330. };
-        let mut f = vec![
-            vec![rot("Tipo      "), Control::Dropdown { id: 10, width: 180., options: CHARTS.iter().map(|s| s.to_string()).collect(), selected: self.kind }],
-            vec![rot("Datos     "), field(DATA)],
-            vec![rot("Título    "), field(TITLE)],
-        ];
-        if self.kind != 4 {
-            f.push(vec![rot("Eje X     "), field(X_AXIS)]);
-            f.push(vec![rot("Eje Y     "), field(Y_AXIS)]);
+    fn is_new(&self) -> bool {
+        matches!(self.place, Place::Word(None) | Place::Slide(_, None))
+    }
+    fn group(&self) -> Group {
+        self.g.groups.first().cloned().unwrap_or_default()
+    }
+    fn axis(g: &mut Chart, k: usize) -> &mut Axis {
+        match k {
+            0 => &mut g.x,
+            1 => &mut g.y,
+            _ => &mut g.y2,
         }
-        f.push(vec![rot("Leyenda "), Control::Dropdown { id: 11, width: 180., options: LEGENDS.iter().map(|x| x.0.to_string()).collect(), selected: self.legend }]);
-        if self.kind != 4 && !self.series.is_empty() {
-            f.push(vec![Control::Muted("Colores de las series".into())]);
-            for para in self.series.chunks(2).enumerate() {
-                let mut v = vec![];
-                for (j, (n, c)) in para.1.iter().enumerate() {
-                    let i = para.0 * 2 + j;
-                    let n: String = n.chars().take(22).collect();
-                    v.push(Control::Color { id: 20 + i as u8, color: Some(*c) });
-                    v.push(Control::Label(format!("{n:<24}")));
+    }
+    fn one(&self) -> Option<&Series> {
+        self.g.series().nth(self.series)
+    }
+    fn series_names(&self) -> Vec<String> {
+        self.g.series().take(ooxml::chart::MAX_SERIES).enumerate().map(|(i, s)| if s.name.trim().is_empty() { trf!("Serie {}", i + 1) } else { s.name.chars().take(60).collect() }).collect()
+    }
+    /// What the fields of this page say, from the chart.
+    fn load(&mut self, d: &mut Dialog) {
+        let mut v: Vec<(u8, String)> = vec![];
+        let q = self.group();
+        match self.tab {
+            0 => v.extend([(GAP, q.gap.to_string()), (HOLE, q.hole.to_string()), (ANGLE, shown(Some(q.angle as f64)))]),
+            1 if self.sheet() => {
+                v.push((RANGE, self.near(data_of(&self.g))));
+                if let Some(s) = self.one() {
+                    let r = [&s.refs[0], &s.refs[2], &s.refs[1], &s.size_ref];
+                    v.extend(REFS.iter().zip(r).map(|(id, r)| (*id, {
+                        let r = r.clone().unwrap_or_default();
+                        read_data(&r).map_or_else(|_| r.replace('$', ""), |x| self.near(Some(x)))
+                    })));
                 }
-                f.push(v);
+            }
+            1 => v.extend(self.typed.as_ref().map(|t| (CELLS, t.current()))),
+            2 => {
+                let l = self.labels();
+                v.extend([(TITLE, self.g.title.clone().unwrap_or_default()), (L_FORMAT, l.format.unwrap_or_default())]);
+            }
+            3 => {
+                let a = Self::axis(&mut self.g, self.axis).clone();
+                v.extend([(A_TITLE, a.title.unwrap_or_default()), (A_MIN, shown(a.min)), (A_MAX, shown(a.max)), (A_STEP, shown(a.step)), (A_FORMAT, a.format.unwrap_or_default())]);
+            }
+            _ => {
+                if let Some(s) = self.one() {
+                    let t = s.trends.first();
+                    let n = match t.map(|t| t.kind) {
+                        Some(TrendKind::Poly(n)) => n as u32,
+                        Some(TrendKind::Moving(n)) => n,
+                        _ => 2,
+                    };
+                    let e = vertical(s).map(|e| match e.size {
+                        ErrorSize::Fixed(v) | ErrorSize::Percent(v) | ErrorSize::Deviation(v) => v,
+                        _ => 1.,
+                    });
+                    let apart = match self.point.checked_sub(1) {
+                        Some(p) => s.point_explosion.iter().find(|x| x.0 == p).map_or(s.explosion, |x| x.1),
+                        None => s.explosion,
+                    };
+                    v.extend([
+                        (WIDTH, shown(s.width.map(|w| w as f64))),
+                        (M_SIZE, shown(s.marker.and_then(|m| m.size).map(|w| w as f64))),
+                        (DEGREE, n.to_string()),
+                        (FORWARD, shown(t.map(|t| t.forward))),
+                        (E_SIZE, shown(e)),
+                        (APART, apart.to_string()),
+                    ]);
+                }
             }
         }
-        f
+        for (id, s) in &v {
+            d.set(*id, s);
+        }
+        if self.tab == 1 && !self.sheet() {
+            if let Some(f) = d.fields.get_mut(&CELLS) {
+                f.all();
+            }
+        }
+        self.loaded = v;
     }
-    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
-        match a {
-            Act::Choose(10, i) => self.kind = i as usize % CHARTS.len(),
-            Act::Choose(11, i) => self.legend = i as usize % LEGENDS.len(),
-            Act::Color(k @ 20..=40, Some(c)) => {
-                if let Some(s) = self.series.get_mut((k - 20) as usize) {
-                    s.1 = c;
+    fn labels(&self) -> Labels {
+        let s = match self.of_labels {
+            0 => self.g.series().find(|s| s.labels.any()).or(self.g.series().next()),
+            k => self.g.series().nth(k - 1),
+        };
+        s.map(|s| s.labels.clone()).unwrap_or_default()
+    }
+    fn set_labels(g: &mut Chart, of: usize, f: impl Fn(&mut Labels)) {
+        for (i, s) in g.series_mut().enumerate() {
+            if of == 0 || of == i + 1 {
+                f(&mut s.labels);
+                s.point_labels.iter_mut().filter_map(|p| p.1.as_mut()).for_each(&f);
+            }
+        }
+    }
+    /// Text of a field that is no longer what it was.
+    fn changed<'d>(&self, d: &'d Dialog, id: u8) -> Option<&'d str> {
+        let was = &self.loaded.iter().find(|x| x.0 == id)?.1;
+        Some(d.text(id)).filter(|t| t.trim() != was.trim())
+    }
+    /// Puts in the chart what was typed in the fields of this page.
+    fn take(&self, d: &Dialog, g: &mut Chart) -> Result<(), String> {
+        let within = |id: u8, a: f64, b: f64| -> Result<Option<Option<f64>>, String> {
+            let Some(t) = self.changed(d, id) else { return Ok(None) };
+            match field_number(t)? {
+                Some(v) if v < a || v > b => Err(trf!("Escribe un número entre {} y {}", a, b)),
+                v => Ok(Some(v)),
+            }
+        };
+        match self.tab {
+            0 => {
+                let (gap, hole, angle) = (within(GAP, 0., 500.)?, within(HOLE, 1., 90.)?, within(ANGLE, 0., 360.)?);
+                for q in &mut g.groups {
+                    if let Some(v) = gap.filter(|_| matches!(q.kind, ChartKind::Bars { .. })) {
+                        q.gap = v.unwrap_or(150.) as u32;
+                    }
+                    if let Some(v) = hole {
+                        q.hole = v.unwrap_or(50.) as u32;
+                    }
+                    if let Some(v) = angle {
+                        q.angle = v.unwrap_or(0.) as f32 % 360.;
+                    }
+                }
+            }
+            2 => {
+                if let Some(t) = self.changed(d, TITLE) {
+                    (g.title, g.title_ref, g.no_title) = (text(t), None, text(t).is_none());
+                }
+                if let Some(t) = self.changed(d, L_FORMAT) {
+                    Self::set_labels(g, self.of_labels, |l| l.format = text(t));
+                }
+            }
+            3 => {
+                let log = Self::axis(g, self.axis).log.is_some();
+                let (min, max, step) = (within(A_MIN, f64::MIN, f64::MAX)?, within(A_MAX, f64::MIN, f64::MAX)?, within(A_STEP, 0., f64::MAX)?);
+                let a = Self::axis(g, self.axis);
+                if let Some(t) = self.changed(d, A_TITLE) {
+                    a.title = text(t);
+                }
+                if let Some(t) = self.changed(d, A_FORMAT) {
+                    a.format = text(t);
+                }
+                a.min = min.unwrap_or(a.min);
+                a.max = max.unwrap_or(a.max);
+                a.step = step.unwrap_or(a.step).filter(|s| *s > 0.);
+                if matches!((a.min, a.max), (Some(x), Some(y)) if x >= y) {
+                    return Err("El mínimo tiene que ser menor que el máximo".into());
+                }
+                if log && (min.flatten().is_some_and(|v| v <= 0.) || max.flatten().is_some_and(|v| v <= 0.)) {
+                    return Err("En una escala logarítmica solo hay números mayores que cero".into());
+                }
+            }
+            4 => {
+                let (width, size, degree) = (within(WIDTH, 0., 100.)?, within(M_SIZE, 2., 72.)?, within(DEGREE, 2., 255.)?);
+                let (error, apart, forward) = (within(E_SIZE, 0., f64::MAX)?, within(APART, 0., 400.)?, within(FORWARD, 0., 1e6)?);
+                let Some(s) = g.series_mut().nth(self.series) else { return Ok(()) };
+                if let Some(w) = width {
+                    s.width = w.map(|w| w as f32);
+                }
+                if let Some(v) = size {
+                    s.marker.get_or_insert_with(Default::default).size = v.map(|v| v as f32);
+                }
+                if let Some(t) = s.trends.first_mut() {
+                    match (&mut t.kind, degree.flatten()) {
+                        (TrendKind::Poly(_), Some(n)) if n > 6. => return Err(trf!("Escribe un número entre {} y {}", 2, 6)),
+                        (TrendKind::Poly(k), Some(n)) => *k = n as u8,
+                        (TrendKind::Moving(k), Some(n)) => *k = n as u32,
+                        _ => {}
+                    }
+                    if let Some(v) = forward {
+                        t.forward = v.unwrap_or(0.);
+                    }
+                }
+                if let Some(v) = error.flatten() {
+                    for e in s.errors.iter_mut().filter(|e| !e.horizontal) {
+                        if let ErrorSize::Fixed(x) | ErrorSize::Percent(x) | ErrorSize::Deviation(x) = &mut e.size {
+                            *x = v;
+                        }
+                    }
+                }
+                if let Some(v) = apart {
+                    let v = v.unwrap_or(0.) as u32;
+                    match self.point.checked_sub(1) {
+                        Some(p) => {
+                            s.point_explosion.retain(|x| x.0 != p);
+                            s.point_explosion.push((p, v));
+                            s.point_explosion.sort();
+                        }
+                        None => {
+                            s.explosion = v;
+                            s.point_explosion.clear();
+                        }
+                    }
                 }
             }
             _ => {}
         }
+        Ok(())
     }
-    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let changes = |id: u8| self.fields0.iter().find(|x| x.0 == id).is_none_or(|x| x.1.trim() != d.text(id).trim());
-        let mut c = ChartChange::default();
-        if self.kind != self.kind0 {
-            c.kind = Some(self.kind);
+    /// Leaves in the chart everything that was typed in this page, also cells and ranges.
+    fn commit(&mut self, app: &mut App, d: &Dialog) -> Result<(), String> {
+        let mut g = self.g.clone();
+        self.take(d, &mut g)?;
+        self.g = g;
+        if self.tab != 1 {
+            return Ok(());
         }
-        if changes(DATA) {
-            c.data = Some(read_data(d.text(DATA))?);
+        let Place::Sheet { sheet, .. } = self.place else {
+            if let (Some(t), true) = (&mut self.typed, self.loaded.iter().any(|x| x.0 == CELLS)) {
+                if t.current() != d.text(CELLS) {
+                    t.put(t.at, d.text(CELLS));
+                    self.apply_cells();
+                }
+            }
+            return Ok(());
+        };
+        if self.changed(d, RANGE).is_some() {
+            return self.read_range(app, d);
         }
-        for (id, x) in [(TITLE, &mut c.title), (X_AXIS, &mut c.x_axis), (Y_AXIS, &mut c.y_axis)] {
-            if changes(id) || c.data.is_some() || c.kind.is_some() {
-                *x = Some(d.text(id).trim().to_string());
+        let new: Vec<(usize, String)> = REFS.iter().enumerate().filter_map(|(i, id)| Some((i, self.changed(d, *id)?.trim().to_string()))).collect();
+        if new.is_empty() {
+            return Ok(());
+        }
+        let v = app.sheet_view().ok_or("No hay esa hoja")?;
+        let here = v.workbook.sheets.get(sheet).ok_or("No hay esa hoja")?.name.clone();
+        let mut g = self.g.clone();
+        let s = g.series_mut().nth(self.series).ok_or("El gráfico no tiene series")?;
+        for (i, t) in new {
+            let r = if t.is_empty() {
+                None
+            } else {
+                match read_data(&t) {
+                    Ok((h, r)) => {
+                        let h = h.unwrap_or_else(|| here.clone());
+                        v.workbook.sheet_index(&h).ok_or("No hay esa hoja")?;
+                        let dollars = |f: u32, c: u32| format!("${}${}", ::spreadsheet::letters(c), f + 1);
+                        let end = if (r.f0, r.c0) == (r.f1, r.c1) { String::new() } else { format!(":{}", dollars(r.f1, r.c1)) };
+                        Some(format!("{}!{}{end}", ::spreadsheet::functions::quote_sheet(&h), dollars(r.f0, r.c0)))
+                    }
+                    // The name may be written as it is.
+                    Err(_) if i == 0 => {
+                        s.name = t;
+                        s.refs[0] = None;
+                        continue;
+                    }
+                    Err(e) => return Err(e),
+                }
+            };
+            match i {
+                0 => {
+                    if r.is_none() {
+                        s.name.clear();
+                    }
+                    s.refs[0] = r;
+                }
+                1 => s.refs[2] = Some(r.ok_or("Escribe dónde están los valores")?),
+                2 => {
+                    if r.is_none() {
+                        s.categories.clear();
+                        s.xs = if s.xs.is_empty() { vec![] } else { (1..=s.values.len()).map(|i| i as f64).collect() };
+                    }
+                    s.refs[1] = r;
+                }
+                _ => s.size_ref = r,
             }
         }
-        if self.legend != self.legend0 || c.data.is_some() || c.kind.is_some() {
-            c.legend = Some(LEGENDS[self.legend].1);
+        self.g = v.workbook.refreshed_chart(&g, sheet);
+        Ok(())
+    }
+    /// The chart takes its data from the range that is typed.
+    fn read_range(&mut self, app: &mut App, d: &Dialog) -> Result<(), String> {
+        let Place::Sheet { sheet, .. } = self.place else { return Ok(()) };
+        let (h, r) = read_data(d.text(RANGE))?;
+        let v = app.sheet_view().ok_or("No hay esa hoja")?;
+        let i = match h {
+            Some(h) => v.workbook.sheet_index(&h).ok_or("No hay esa hoja")?,
+            None => sheet,
+        };
+        self.g = with_data(&v.workbook, &self.g, i, r, Some(self.by_rows))?;
+        Ok(())
+    }
+    fn apply_cells(&mut self) {
+        let Some(t) = &mut self.typed else { return };
+        data::apply(&mut self.g, &t.table(), data::SHEET);
+        t.renumber();
+    }
+    /// The grid again, once the chart orders its data in another way.
+    fn reload_cells(&mut self) {
+        if let Some(t) = &mut self.typed {
+            let n = data::table(&self.g);
+            (t.cells, t.columns) = (cells_of(&n), n.columns);
+            t.go(t.at.0, t.at.1);
         }
-        // Once rebuilt, each series goes back to its usual colour except the ones that were changed.
-        c.colors = self.series.iter().enumerate().filter(|(i, s)| self.colors0.get(*i) != Some(&s.1)).map(|(i, s)| (i, s.1)).collect();
-        let (sheet, k) = (self.sheet, self.object);
-        app.edit(|e, w| e.edit_chart(&mut w.workbook, sheet, k, c)).ok_or_else(|| conditional::note(app))
+    }
+    fn series_kind(&self) -> Option<&Group> {
+        preset::place(&self.g, self.series).and_then(|(i, _)| self.g.groups.get(i))
+    }
+    fn swap(&mut self) -> Result<(), String> {
+        let Some(t) = &mut self.typed else { return Ok(()) };
+        let n = data::transposed(&t.table()).ok_or("Estos datos no se pueden poner al revés")?;
+        (t.cells, t.columns) = (cells_of(&n), n.columns);
+        t.go(1, 1);
+        self.apply_cells();
+        Ok(())
+    }
+    /// Without the row or the column of the chosen cell.
+    fn delete_cells(&mut self, column: bool) -> Result<(), String> {
+        let Some(t) = &mut self.typed else { return Ok(()) };
+        let (r, c) = t.at;
+        if column {
+            let k = match t.columns.get(c) {
+                Some(Column::Values(k) | Column::Sizes(k)) => *k,
+                _ => return Err("Elige antes la columna de una serie".into()),
+            };
+            if t.columns.iter().filter(|c| matches!(c, Column::Values(_))).count() < 2 {
+                return Err("El gráfico necesita al menos una serie".into());
+            }
+            let gone: Vec<bool> = t.columns.iter().map(|c| matches!(c, Column::Values(x) | Column::Sizes(x) if *x == k)).collect();
+            for r in &mut t.cells {
+                let mut i = 0;
+                r.retain(|_| {
+                    i += 1;
+                    !gone[i - 1]
+                });
+            }
+            let mut i = 0;
+            t.columns.retain(|_| {
+                i += 1;
+                !gone[i - 1]
+            });
+        } else {
+            if r == 0 || r >= t.cells.len() {
+                return Err("Elige antes una fila con datos".into());
+            }
+            t.cells.remove(r);
+        }
+        self.apply_cells();
+        if let Some(t) = &mut self.typed {
+            t.go(r, c);
+        }
+        Ok(())
+    }
+    fn paste(&mut self, p: &Pasted) {
+        let Some(t) = &mut self.typed else { return };
+        let (r, c) = t.at;
+        for (i, row) in p.cells(data::MAX_ROWS, ooxml::chart::MAX_SERIES).iter().enumerate() {
+            for (j, s) in row.iter().enumerate() {
+                t.put((r + i, c + j), s);
+            }
+        }
+        self.apply_cells();
+    }
+    /// What a control does. Tells whether the fields have to be filled in again.
+    fn change(&mut self, a: Act) -> Result<(), String> {
+        let (of, k, axis, point) = (self.of_labels, self.series, self.axis, self.point);
+        match a {
+            Act::Choose(TAB, i) => self.tab = i as usize % TABS.len(),
+            Act::Choose(KIND, i) => {
+                let kind = i as usize % CHARTS.len();
+                // A new one that is as it came shows the best example for each kind.
+                if self.is_new() && self.g == self.was {
+                    self.g = sample(kind);
+                    self.was = self.g.clone();
+                    self.typed = Typed::new(&self.g, None);
+                } else {
+                    if kind == preset::STOCK && self.g.series().count() < 3 {
+                        return Err("Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)".into());
+                    }
+                    preset::set_kind(&mut self.g, kind);
+                    if let Some(q) = self.g.groups.first_mut().filter(|q| q.kind == ChartKind::Stock) {
+                        q.candles = q.series.len() == 4;
+                    }
+                    self.reload_cells();
+                }
+                (self.series, self.point, self.of_labels) = (0, 0, 0);
+            }
+            Act::Choose(GROUPING, i) => {
+                let v = GROUPINGS[i as usize % 3].1;
+                for q in self.g.groups.iter_mut().filter(|q| q.kind.stacks()) {
+                    q.grouping = v;
+                    if matches!(q.kind, ChartKind::Bars { .. }) {
+                        q.overlap = if v == Grouping::No { 0 } else { 100 };
+                    }
+                    if v != Grouping::No {
+                        q.series.iter_mut().for_each(|s| {
+                            s.trends.clear();
+                            s.errors.clear();
+                        });
+                    }
+                }
+            }
+            Act::Toggle(MARKERS) => {
+                let on = !self.markers();
+                for q in self.g.groups.iter_mut().filter(|q| q.kind.is_line() && q.kind != ChartKind::Stock) {
+                    q.markers = on;
+                    q.series.iter_mut().for_each(|s| {
+                        s.marker = match s.marker {
+                            Some(m) if on && m.symbol != Symbol::None => Some(m),
+                            _ if on => None,
+                            m => Some(Marker { symbol: Symbol::None, ..m.unwrap_or_default() }),
+                        }
+                    });
+                }
+            }
+            Act::Toggle(SMOOTH) => {
+                let on = !self.g.series().any(|s| s.smooth);
+                self.g.groups.iter_mut().filter(|q| matches!(q.kind, ChartKind::Lines | ChartKind::Dispersion)).flat_map(|q| &mut q.series).for_each(|s| {
+                    s.smooth = on;
+                    s.line |= on;
+                });
+            }
+            Act::Toggle(LEFTWARD) => self.g.groups.iter_mut().for_each(|q| q.counterclockwise = !q.counterclockwise),
+            Act::Toggle(CANDLES) => self.g.groups.iter_mut().for_each(|q| q.candles = !q.candles && q.series.len() == 4),
+            Act::Toggle(FILLED) => {
+                for q in &mut self.g.groups {
+                    if let ChartKind::Radar { filled } = &mut q.kind {
+                        *filled = !*filled;
+                    }
+                }
+            }
+            Act::Button(SWAP) => self.swap()?,
+            Act::Button(x @ (DELETE_ROW | DELETE_COLUMN)) => self.delete_cells(x == DELETE_COLUMN)?,
+            Act::Grid(_, x) => {
+                if let Some(t) = &mut self.typed {
+                    let (r, c) = t.at;
+                    match x {
+                        GridOp::At(r, c) => t.go(r as usize, c as usize),
+                        GridOp::Step(y, x) => {
+                            let (r, c) = (r as i64 + y as i64, c as i64 + x as i64);
+                            // Past the end of a row, the next one starts.
+                            if c > t.columns.len() as i64 {
+                                t.go(r as usize + 1, 0);
+                            } else {
+                                t.go(r.max(0) as usize, c.max(0) as usize);
+                            }
+                        }
+                        GridOp::Scroll(n) => t.top = (t.top as i64 + n as i64).clamp(0, (t.cells.len() as i64 + 1 - SEEN.0 as i64).max(0)) as usize,
+                    }
+                }
+            }
+            Act::Button(ADD) => {
+                let model = self.one().cloned().unwrap_or_default();
+                let (i, _) = preset::place(&self.g, k).unwrap_or((0, 0));
+                if self.g.series().count() < ooxml::chart::MAX_SERIES {
+                    if let Some(q) = self.g.groups.get_mut(i) {
+                        let marker = model.marker.map(|m| Marker { color: None, ..m });
+                        q.series.push(Series { name: String::new(), color: None, point_colors: vec![], point_labels: vec![], point_explosion: vec![], trends: vec![], errors: vec![], origin: None, refs: [None, model.refs[1].clone(), model.refs[2].clone()], marker, ..model });
+                        let n = q.series.len();
+                        self.series = self.g.groups[..i].iter().map(|q| q.series.len()).sum::<usize>() + n - 1;
+                    }
+                }
+            }
+            Act::Button(REMOVE) => {
+                if self.g.series().count() < 2 {
+                    return Err("El gráfico necesita al menos una serie".into());
+                }
+                if let Some((i, j)) = preset::place(&self.g, k) {
+                    self.g.groups[i].series.remove(j);
+                    self.g.groups.retain(|q| !q.series.is_empty());
+                    self.series = k.saturating_sub(1);
+                    self.of_labels = 0;
+                }
+            }
+            Act::Toggle(BY_ROWS) => self.by_rows = !self.by_rows,
+            Act::Choose(LEGEND, i) => self.g.legend = LEGENDS[i as usize % LEGENDS.len()].1,
+            Act::Choose(BLANKS, i) => self.g.blanks = BLANKS_NAMES[i as usize % 3].1,
+            Act::Choose(OF_LABELS, i) => self.of_labels = i as usize,
+            Act::Toggle(id @ L_VALUE..=L_KEY) => {
+                let l = self.labels();
+                let on = match id {
+                    L_VALUE => !l.value,
+                    L_PERCENT => !l.percent,
+                    L_CATEGORY => !l.category,
+                    L_SERIES => !l.series,
+                    _ => !l.key,
+                };
+                Self::set_labels(&mut self.g, of, |l| match id {
+                    L_VALUE => l.value = on,
+                    L_PERCENT => l.percent = on,
+                    L_CATEGORY => l.category = on,
+                    L_SERIES => l.series = on,
+                    _ => l.key = on,
+                });
+            }
+            Act::Choose(L_POS, i) => {
+                let p = self.positions().get(i as usize).and_then(|p| p.1);
+                Self::set_labels(&mut self.g, of, |l| l.pos = p);
+            }
+            Act::Choose(AXIS, i) => self.axis = i as usize % 3,
+            Act::Toggle(id @ (A_LOG | A_REVERSED | A_GRID | A_MINOR | A_HIDDEN)) => {
+                let a = Self::axis(&mut self.g, axis);
+                match id {
+                    A_LOG => {
+                        a.log = if a.log.is_some() { None } else { Some(10.) };
+                        if a.log.is_some() {
+                            (a.min, a.max) = (a.min.filter(|v| *v > 0.), a.max.filter(|v| *v > 0.));
+                        }
+                    }
+                    A_REVERSED => a.reversed = !a.reversed,
+                    A_GRID => a.grid = !a.grid,
+                    A_MINOR => a.minor_grid = !a.minor_grid,
+                    _ => a.hidden = !a.hidden,
+                }
+            }
+            Act::Choose(SERIES, i) => (self.series, self.point) = (i as usize, 0),
+            Act::Choose(POINT, i) => self.point = i as usize,
+            Act::Color(COLOR, c) => {
+                if let Some(s) = self.g.series_mut().nth(k) {
+                    match point.checked_sub(1) {
+                        Some(p) => {
+                            s.point_colors.retain(|x| x.0 != p);
+                            s.point_colors.extend(c.map(|c| (p, c)));
+                            s.point_colors.sort();
+                        }
+                        None => s.color = c,
+                    }
+                }
+            }
+            Act::Toggle(S_SMOOTH) => {
+                if let Some(s) = self.g.series_mut().nth(k) {
+                    s.smooth = !s.smooth;
+                }
+            }
+            Act::Toggle(DASHED) => {
+                if let Some(s) = self.g.series_mut().nth(k) {
+                    s.dashed = !s.dashed;
+                }
+            }
+            Act::Choose(MARKER, i) => {
+                let symbol = SYMBOLS[i as usize % SYMBOLS.len()].1;
+                if let Some(s) = self.g.series_mut().nth(k) {
+                    let had = s.marker.unwrap_or_default();
+                    s.marker = symbol.map(|symbol| Marker { symbol, ..had });
+                }
+            }
+            Act::Toggle(SECOND) => {
+                let on = !self.series_kind().is_some_and(|q| q.secondary);
+                self.series = preset::set_secondary(&mut self.g, k, on);
+                if self.series_kind().is_some_and(|q| q.secondary) != on {
+                    return Err("Una serie al menos tiene que quedarse en el eje principal".into());
+                }
+                self.reload_cells();
+            }
+            Act::Choose(DRAWN_AS, i) => {
+                self.series = preset::set_series_kind(&mut self.g, k, DRAWN[i as usize % 3].1);
+                self.reload_cells();
+            }
+            Act::Choose(TREND, i) => {
+                if let Some(s) = self.g.series_mut().nth(k) {
+                    let kind = match i {
+                        1 => Some(TrendKind::Linear),
+                        2 => Some(TrendKind::Log),
+                        3 => Some(TrendKind::Exp),
+                        4 => Some(TrendKind::Power),
+                        5 => Some(TrendKind::Poly(2)),
+                        6 => Some(TrendKind::Moving(2)),
+                        _ => None,
+                    };
+                    match (kind, s.trends.first_mut()) {
+                        (None, _) => s.trends.clear(),
+                        (Some(k), Some(t)) => t.kind = k,
+                        (Some(k), None) => s.trends.push(Trend::new(k)),
+                    }
+                }
+            }
+            Act::Toggle(id @ (EQUATION | R2)) => {
+                if let Some(t) = self.g.series_mut().nth(k).and_then(|s| s.trends.first_mut()) {
+                    if id == EQUATION {
+                        t.equation = !t.equation;
+                    } else {
+                        t.r2 = !t.r2;
+                    }
+                }
+            }
+            Act::Choose(ERROR, i) => {
+                if let Some(s) = self.g.series_mut().nth(k) {
+                    let size = match i {
+                        1 => Some(ErrorSize::Fixed(1.)),
+                        2 => Some(ErrorSize::Percent(5.)),
+                        3 => Some(ErrorSize::Deviation(1.)),
+                        4 => Some(ErrorSize::StandardError),
+                        5 => return Ok(()),
+                        _ => None,
+                    };
+                    let had = s.errors.iter().position(|e| !e.horizontal);
+                    match (size, had) {
+                        (None, Some(i)) => {
+                            s.errors.remove(i);
+                        }
+                        (Some(size), Some(i)) => s.errors[i].size = size,
+                        (Some(size), None) => s.errors.push(ErrorBars { horizontal: false, plus: true, minus: true, cap: true, size, color: None }),
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+    fn markers(&self) -> bool {
+        self.g.groups.iter().filter(|q| q.kind.is_line()).any(|q| q.series.iter().any(|s| s.marker.map_or(q.markers, |m| m.symbol != Symbol::None)))
+    }
+    /// Places for the labels that this kind of chart has.
+    fn positions(&self) -> Vec<(&'static str, Option<LabelPos>)> {
+        use LabelPos::*;
+        let of = self.of_labels.checked_sub(1).and_then(|k| preset::place(&self.g, k)).map_or(0, |p| p.0);
+        let q = self.g.groups.get(of).cloned().unwrap_or_default();
+        let has: &[LabelPos] = match q.kind {
+            ChartKind::Bars { .. } if q.grouping == Grouping::No => &[Center, InsideEnd, InsideBase, Outside],
+            ChartKind::Bars { .. } => &[Center, InsideEnd, InsideBase],
+            ChartKind::Circular { stub: false } => &[Center, InsideEnd, Outside, Best],
+            ChartKind::Lines | ChartKind::Dispersion | ChartKind::Bubbles | ChartKind::Stock => &[Center, Top, Bottom, Left, Right],
+            _ => &[],
+        };
+        POSITIONS.iter().filter(|p| p.1.is_none_or(|p| has.contains(&p))).copied().collect()
+    }
+
+    // ---------- What is shown ----------
+
+    fn page_kind(&self) -> Vec<Vec<Control>> {
+        let q = self.group();
+        let drop = |id, options, selected| Control::Dropdown { id, width: 200., options, selected };
+        let field = |id| Control::TextField { id, width: 70. };
+        let mut v = vec![];
+        if q.kind.stacks() {
+            v.push(vec![drop(GROUPING, names(&GROUPINGS), index(&GROUPINGS, &q.grouping))]);
+        }
+        if self.g.groups.iter().any(|q| matches!(q.kind, ChartKind::Lines | ChartKind::Dispersion | ChartKind::Radar { filled: false })) {
+            v.push(vec![check(MARKERS, "Marcadores en los puntos", self.markers())]);
+        }
+        if self.g.groups.iter().any(|q| matches!(q.kind, ChartKind::Lines | ChartKind::Dispersion)) {
+            v.push(vec![check(SMOOTH, "Líneas suaves", self.g.series().any(|s| s.smooth))]);
+        }
+        match q.kind {
+            ChartKind::Bars { .. } => v.push(vec![label("Separación (%)"), field(GAP)]),
+            ChartKind::Circular { stub } => {
+                v.push(vec![label("Ángulo inicial"), field(ANGLE)]);
+                if stub {
+                    v.push(vec![label("Agujero (%)"), field(HOLE)]);
+                }
+                v.push(vec![check(LEFTWARD, "Hacia la izquierda", q.counterclockwise)]);
+            }
+            ChartKind::Radar { filled } => v.push(vec![check(FILLED, "Relleno", filled)]),
+            ChartKind::Stock => {
+                v.push(vec![check(CANDLES, "Velas de apertura a cierre", q.candles)]);
+                v.push(vec![Control::Muted(if q.series.len() == 4 { "Apertura, máximo, mínimo y cierre" } else { "Máximo, mínimo y cierre" }.into())]);
+            }
+            _ => {}
+        }
+        vec![vec![Control::List { id: KIND, width: 200., rows: CHARTS.len(), options: CHARTS.iter().map(|s| s.to_string()).collect(), selected: preset::kind_of(&self.g) }, Control::Column(230., v)]]
+    }
+    fn page_data(&self) -> Vec<Vec<Control>> {
+        let button = |id, s: &str| Control::Button { id, text: s.into() };
+        if !self.sheet() {
+            let Some(t) = &self.typed else {
+                return vec![vec![Control::Label("Hay demasiados datos para cambiarlos aquí".into())]];
+            };
+            return vec![
+                vec![Control::Grid(Box::new(t.grid()))],
+                vec![button(SWAP, "Cambiar filas por columnas"), button(DELETE_ROW, "Quitar fila"), button(DELETE_COLUMN, "Quitar serie")],
+                vec![Control::Muted("La primera fila son los nombres. También se puede pegar una tabla.".into())],
+            ];
+        }
+        let field = |id| Control::TextField { id, width: 300. };
+        let mut v = vec![
+            vec![label("Todos los datos"), field(RANGE)],
+            vec![label(""), check(BY_ROWS, "Cada fila es una serie", self.by_rows), button(REFRESH, "Actualizar")],
+            vec![label("Serie"), Control::Dropdown { id: SERIES, width: 300., options: self.series_names(), selected: self.series }],
+            vec![label("Nombre"), field(REFS[0])],
+            vec![label("Valores"), field(REFS[1])],
+            vec![label(if self.group().kind.is_xy() { "Valores de X" } else { "Categorías" }), field(REFS[2])],
+        ];
+        if self.group().kind == ChartKind::Bubbles {
+            v.push(vec![label("Tamaño"), field(REFS[3])]);
+        }
+        v.push(vec![label(""), button(ADD, "Añadir serie"), button(REMOVE, "Quitar serie")]);
+        v
+    }
+    fn page_elements(&self) -> Vec<Vec<Control>> {
+        let drop = |id, options, selected| Control::Dropdown { id, width: 300., options, selected };
+        let field = |id| Control::TextField { id, width: 300. };
+        let mut all = vec![crate::lang::tr("Todas las series").to_string()];
+        all.extend(self.series_names());
+        let l = self.labels();
+        let positions = self.positions();
+        let round = self.group().kind.is_round();
+        let mut v = vec![vec![label("Título"), field(TITLE)], vec![label("Leyenda "), drop(LEGEND, names(&LEGENDS), index(&LEGENDS, &self.g.legend))]];
+        if !round {
+            v.push(vec![label("Celdas vacías"), drop(BLANKS, names(&BLANKS_NAMES), index(&BLANKS_NAMES, &self.g.blanks))]);
+        }
+        v.push(vec![label("Etiquetas de"), drop(OF_LABELS, all, self.of_labels)]);
+        let mut what = vec![label(""), check(L_VALUE, "Valor", l.value)];
+        if round {
+            what.push(check(L_PERCENT, "Porcentaje", l.percent));
+        }
+        what.push(check(L_CATEGORY, "Categoría", l.category));
+        v.push(what);
+        v.push(vec![label(""), check(L_SERIES, "Nombre de la serie", l.series), check(L_KEY, "Color de la leyenda", l.key)]);
+        if positions.len() > 1 {
+            v.push(vec![label("Posición"), drop(L_POS, names(&positions), index(&positions, &l.pos))]);
+        }
+        v.push(vec![label("Formato"), field(L_FORMAT)]);
+        v
+    }
+    fn page_axes(&self) -> Vec<Vec<Control>> {
+        let kind = self.group().kind;
+        if kind.is_round() {
+            return vec![vec![Control::Label("Este tipo de gráfico no tiene ejes".into())]];
+        }
+        let field = |id, width| Control::TextField { id, width };
+        let a = [&self.g.x, &self.g.y, &self.g.y2][self.axis];
+        let sideways = matches!(kind, ChartKind::Bars { horizontal: true });
+        let mut options = if sideways { vec!["Vertical (categorías)", "Horizontal (valores)"] } else if kind.is_xy() { vec!["Horizontal (X)", "Vertical (Y)"] } else { vec!["Horizontal (categorías)", "Vertical (valores)"] };
+        if self.g.groups.iter().any(|q| q.secondary) || self.axis == 2 {
+            options.push("Eje secundario");
+        }
+        let mut v = vec![vec![label("Eje"), Control::Dropdown { id: AXIS, width: 300., options: options.into_iter().map(String::from).collect(), selected: self.axis }], vec![label("Título"), field(A_TITLE, 300.)]];
+        // Categories are not measured.
+        if self.axis > 0 || kind.is_xy() {
+            v.push(vec![label("Mínimo"), field(A_MIN, 100.), Control::Column(80., vec![vec![Control::Label("Máximo".into())]]), field(A_MAX, 100.)]);
+            v.push(vec![label("Intervalo"), field(A_STEP, 100.), check(A_LOG, "Escala logarítmica", a.log.is_some())]);
+        }
+        v.push(vec![label("Formato"), field(A_FORMAT, 300.)]);
+        v.push(vec![label("Cuadrícula"), check(A_GRID, "Principal", a.grid), check(A_MINOR, "Secundaria", a.minor_grid)]);
+        v.push(vec![label(""), check(A_REVERSED, "En orden inverso", a.reversed)]);
+        v.push(vec![label(""), check(A_HIDDEN, "Ocultar el eje", a.hidden)]);
+        v.push(vec![Control::Muted("Lo que se deje en blanco es automático.".into())]);
+        v
+    }
+    fn page_series(&self) -> Vec<Vec<Control>> {
+        let drop = |id, width, options, selected| Control::Dropdown { id, width, options, selected };
+        let field = |id| Control::TextField { id, width: 70. };
+        let small = |s: &str| Control::Label(s.into());
+        let (Some(s), Some(q)) = (self.one(), self.series_kind()) else {
+            return vec![vec![Control::Label("El gráfico no tiene series".into())]];
+        };
+        let mut points = vec![crate::lang::tr("Toda la serie").to_string()];
+        points.extend((0..s.values.len().min(MAX_POINTS)).map(|i| s.categories.get(i).filter(|c| !c.trim().is_empty()).map_or_else(|| trf!("Punto {}", i + 1), |c| c.chars().take(60).collect())));
+        let color = match self.point.checked_sub(1) {
+            Some(p) => s.point_colors.iter().find(|x| x.0 == p).map(|x| x.1).or(if q.vary { Some(self.g.palette(p)) } else { s.color.or(Some(self.g.palette(self.series))) }),
+            None if q.vary && q.kind.is_round() => s.color,
+            None => s.color.or(Some(self.g.palette(self.series))),
+        };
+        let mut v = vec![vec![label("Serie"), drop(SERIES, 300., self.series_names(), self.series)]];
+        if q.kind != ChartKind::Stock {
+            v.push(vec![label("Color de"), drop(POINT, 220., points, self.point), Control::Color { id: COLOR, color }]);
+        }
+        if q.kind.is_round() {
+            v.push(vec![label("Separar (%)"), field(APART)]);
+            return v;
+        }
+        let mixes = matches!(q.kind, ChartKind::Bars { horizontal: false } | ChartKind::Lines | ChartKind::Area);
+        let second = !matches!(q.kind, ChartKind::Radar { .. } | ChartKind::Stock);
+        if mixes || second {
+            let mut r = vec![label("Dibujar como")];
+            if mixes {
+                r.push(drop(DRAWN_AS, 130., names(&DRAWN), index(&DRAWN, &q.kind)));
+            } else {
+                r[0] = label("");
+            }
+            r.push(check(SECOND, "En el eje secundario", q.secondary));
+            v.push(r);
+        }
+        if q.kind.is_line() {
+            let mut r = vec![label("Grosor (pt)"), field(WIDTH), check(DASHED, "Discontinua", s.dashed)];
+            if matches!(q.kind, ChartKind::Lines | ChartKind::Dispersion) {
+                r.push(check(S_SMOOTH, "Suave", s.smooth));
+            }
+            v.push(r);
+            let symbol = SYMBOLS.iter().position(|x| x.1 == s.marker.map(|m| m.symbol).filter(|m| *m != Symbol::Auto)).unwrap_or(0);
+            v.push(vec![label("Marcador"), drop(MARKER, 130., names(&SYMBOLS), symbol), small("Tamaño"), field(M_SIZE)]);
+        }
+        if has_trends(q) {
+            let t = s.trends.first();
+            let mut r = vec![label("Tendencia"), drop(TREND, 130., TRENDS.map(String::from).to_vec(), trend_index(t))];
+            match t.map(|t| t.kind) {
+                Some(TrendKind::Poly(_)) => r.extend([small("Grado"), field(DEGREE)]),
+                Some(TrendKind::Moving(_)) => r.extend([small("Período"), field(DEGREE)]),
+                _ => {}
+            }
+            v.push(r);
+            if let Some(t) = t.filter(|t| !matches!(t.kind, TrendKind::Moving(_))) {
+                v.push(vec![label(""), check(EQUATION, "Ecuación", t.equation), check(R2, "R²", t.r2), small("Prolongar"), field(FORWARD)]);
+            }
+            let e = vertical(s).map(|e| &e.size);
+            let mut options = ERRORS.map(String::from).to_vec();
+            let k = match e {
+                None => 0,
+                Some(ErrorSize::Fixed(_)) => 1,
+                Some(ErrorSize::Percent(_)) => 2,
+                Some(ErrorSize::Deviation(_)) => 3,
+                Some(ErrorSize::StandardError) => 4,
+                Some(ErrorSize::Custom(..)) => {
+                    options.push("Un valor para cada punto".into());
+                    5
+                }
+            };
+            let mut r = vec![label("Error"), drop(ERROR, 180., options, k)];
+            if matches!(k, 1..=3) {
+                r.push(field(E_SIZE));
+            }
+            v.push(r);
+        }
+        v
+    }
+}
+
+impl Content for ChartDialog {
+    fn title(&self) -> String {
+        if self.is_new() { "Insertar gráfico" } else { "Editar gráfico" }.into()
+    }
+    fn button(&self) -> Option<&'static str> {
+        Some(if self.is_new() { "Insertar" } else { "Aceptar" })
+    }
+    fn width(&self) -> f32 {
+        850.
+    }
+    fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        let page = match self.tab {
+            0 => self.page_kind(),
+            1 => self.page_data(),
+            2 => self.page_elements(),
+            3 => self.page_axes(),
+            _ => self.page_series(),
+        };
+        // With what is being typed, as far as it makes sense.
+        let mut g = self.g.clone();
+        let _ = self.take(d, &mut g);
+        vec![vec![Control::Tabs { id: TAB, options: TABS.to_vec(), selected: self.tab }], vec![Control::Column(452., page), Control::Chart(Box::new(g), 358., 316.)]]
+    }
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
+        // The range is read again if it was asked for, whatever it said before.
+        let again = matches!(a, Act::Button(REFRESH) | Act::Toggle(BY_ROWS));
+        let done = self.commit(app, d).and_then(|_| self.change(a)).and_then(|_| if again { self.read_range(app, d) } else { Ok(()) });
+        match done {
+            Ok(()) => {
+                let n = self.g.series().count();
+                self.series = self.series.min(n.saturating_sub(1));
+                self.of_labels = self.of_labels.min(n);
+                self.load(d);
+            }
+            Err(e) => d.note = Some(e),
+        }
+    }
+    fn receive(&mut self, app: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
+        if let Ok(p) = x.downcast::<Pasted>() {
+            if self.commit(app, d).is_ok() {
+                self.paste(&p);
+                self.load(d);
+            }
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        self.commit(app, d)?;
+        self.load(d);
+        let mut book = None;
+        if let Some(t) = &self.typed {
+            let table = t.table();
+            if table != t.was || self.is_new() {
+                let (b, sheet) = book::updated(t.book.as_deref(), &self.was, &t.was, &table).map_err(|e| e.to_string())?;
+                data::apply(&mut self.g, &table, &sheet);
+                book = Some(b);
+            }
+        }
+        if self.g == self.was && !self.is_new() {
+            return Ok(());
+        }
+        let g = &self.g;
+        let done = match self.place {
+            Place::Sheet { sheet, object } => app.edit(|e, w| e.set_chart(&mut w.workbook, sheet, object, g)).is_some(),
+            Place::Word(id) => app
+                .in_word(|v, f| {
+                    v.edit(f, |e, s| match id {
+                        Some(id) => e.set_chart(s, id, g, book),
+                        None => e.insert_chart(s, g, book.unwrap_or_default()),
+                    })
+                })
+                .is_some(),
+            Place::Slide(i, shape) => app
+                .with_slides(|v, f| {
+                    let e = v.editor.as_mut().ok_or("no existe esa diapositiva")?;
+                    match shape {
+                        Some(id) => e.set_chart(i, id, g, book, f),
+                        None => {
+                            let id = e.insert_chart(i, g, book.unwrap_or_default(), f)?;
+                            v.leave_text();
+                            v.sel = vec![id];
+                            Ok(())
+                        }
+                    }
+                })
+                .is_some(),
+        };
+        if let (Place::Sheet { object, .. }, Some(v)) = (self.place, app.sheet_view()) {
+            v.selected = Some(object);
+        }
+        if done { Ok(()) } else { Err(conditional::note(app)) }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn written_data() {
-        assert_eq!(read_data("a1:c5").unwrap(), (None, Range::read("A1:C5").unwrap()));
-        assert_eq!(read_data("'Mis datos'!$A$1:$B$9").unwrap(), (Some("Mis datos".into()), Range::read("A1:B9").unwrap()));
-        assert!(read_data("hola").is_err());
-        assert_eq!(data_text(&Some((Some("Mis datos".into()), Range::read("A1:B9").unwrap()))), "'Mis datos'!A1:B9");
-    }
-}
+mod tests;

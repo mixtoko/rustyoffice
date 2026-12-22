@@ -4,20 +4,34 @@
 //! decompressed: they are copied as they are from one ZIP to the other.
 mod animations;
 mod connectors;
-mod dom;
+mod comments;
+mod charts;
+pub(crate) mod dom;
 pub mod extras;
 pub mod svg_import;
-mod write_odp;
-mod write_pptx;
+pub(crate) mod write_odp;
+pub(crate) mod write_pptx;
 mod geometry;
+mod glue;
+mod guides;
 mod hatch;
-mod read_odp;
-mod read_pptx;
-mod model;
+mod links;
+mod look;
+pub(crate) mod outlines;
+mod table_style;
+pub(crate) mod read_odp;
+pub(crate) mod read_pptx;
+pub(crate) mod model;
 mod show;
 mod media;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod objects_tests;
+#[cfg(test)]
+mod designs_tests;
+#[cfg(test)]
+mod fidelity_tests;
 #[cfg(test)]
 mod drawing_tests;
 #[cfg(test)]
@@ -122,7 +136,7 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
 
 /// Replaces each `office:binary-data` with a separate image (`Pictures/planoN.ext`) pointed to by
 /// the `xlink:href` of its element, as in a packaged ODF.
-fn extract_binaries(e: &mut dom::El, outside: &mut Vec<(String, Vec<u8>)>, total: &mut usize) -> Result<(), String> {
+pub(crate) fn extract_binaries(e: &mut dom::El, outside: &mut Vec<(String, Vec<u8>)>, total: &mut usize) -> Result<(), String> {
     if let Some(i) = e.h.iter().position(|h| matches!(h, dom::Node::E(x) if x.n == "office:binary-data")) {
         if let dom::Node::E(b) = e.h.remove(i) {
             if let Some(data) = crate::text::base64(&b.text()).filter(|d| !d.is_empty()) {
@@ -161,7 +175,7 @@ pub(crate) struct Zip<'b> {
 }
 
 impl<'b> Zip<'b> {
-    fn from_bytes(b: &'b [u8]) -> Result<Zip<'b>, String> {
+    pub(crate) fn from_bytes(b: &'b [u8]) -> Result<Zip<'b>, String> {
         let z = zip::ZipArchive::new(Cursor::new(b)).map_err(|_| "El archivo está dañado o no es una presentación.".to_string())?;
         let mut names = vec![];
         for i in 0..z.len().min(100_000) {
@@ -179,7 +193,8 @@ impl<'b> Zip<'b> {
         if e.encrypted() || e.size() > MAX_XML.max(self.remaining.min(1 << 30)) {
             return None;
         }
-        let mut v = Vec::with_capacity(e.size().min(64 << 20) as usize);
+        // The declared size is the file's word: beyond a little, room is made as bytes come.
+        let mut v = Vec::with_capacity(e.size().min(1 << 20) as usize);
         let lim = MAX_XML.min(self.remaining);
         e.take(lim + 1).read_to_end(&mut v).ok()?;
         if v.len() as u64 > lim {
@@ -204,7 +219,11 @@ impl<'b> Zip<'b> {
         let i = self.z.index_for_name(n)?;
         let e = self.z.by_index(i).ok()?;
         let mut b = Vec::new();
-        e.take(256 << 10).read_to_end(&mut b).ok()?;
+        e.take(4 << 20).read_to_end(&mut b).ok()?;
+        if ooxml::parts::is_svg(&b) {
+            let (w, h) = render::metafile::size(&b)?;
+            return Some(((w * 9_525.) as i64, (h * 9_525.) as i64));
+        }
         let (w, h, dx, dy) = dimensions(&b)?;
         let emu = |px: u32, dpi: f64| (px as f64 / dpi * 914_400.) as i64;
         Some((emu(w, dx), emu(h, dy)))
@@ -306,7 +325,7 @@ const TRANSITIONS: &[(&str, &str, &str, &str, &str, bool)] = &[
     ("checker", "dir", "vert", "checkerBoardWipe", "down", false),
     ("circle", "", "", "ellipseWipe", "circle", false),
     ("diamond", "", "", "irisWipe", "diamond", false),
-    ("plus", "", "", "fourBoxWipe", "cornersIn", false),
+    ("plus", "", "", "fourBoxWipe", "cornersOut", false),
     ("wedge", "", "", "fanWipe", "centerTop", false),
     ("wheel", "spokes", "1", "pinWheelWipe", "oneBlade", false),
     ("wheel", "spokes", "2", "pinWheelWipe", "twoBladeVertical", false),
@@ -315,6 +334,16 @@ const TRANSITIONS: &[(&str, &str, &str, &str, &str, bool)] = &[
     ("randomBar", "dir", "horz", "randomBarWipe", "horizontal", false),
     ("random", "", "", "random", "random", false),
     ("zoom", "", "", "zoom", "", false),
+    ("zoom", "dir", "in", "zoom", "", true),
+    ("strips", "dir", "rd", "waterfallWipe", "horizontalLeft", false),
+    ("strips", "dir", "lu", "waterfallWipe", "horizontalLeft", true),
+    ("strips", "dir", "ld", "waterfallWipe", "horizontalRight", false),
+    ("strips", "dir", "ru", "waterfallWipe", "horizontalRight", true),
+    ("comb", "dir", "horz", "pushWipe", "combHorizontal", false),
+    ("comb", "dir", "vert", "pushWipe", "combVertical", false),
+    ("newsflash", "", "", "zoom", "rotateIn", false),
+    ("wheel", "spokes", "3", "pinWheelWipe", "threeBlade", false),
+    ("wheel", "spokes", "8", "pinWheelWipe", "eightBlade", false),
 ];
 
 /// ODF transition (`smil:type`, `smil:subtype`, `smil:direction`) to the model.
@@ -332,7 +361,7 @@ pub(crate) fn transition_from_smil(kind: Option<&str>, sub: Option<&str>, dir: O
     if row.0 == "split" {
         attrs.push(("dir".into(), if reverse { "in" } else { "out" }.into()));
     }
-    Some(Transition { name: row.0.into(), attrs, dur_ms: None, auto_ms: None })
+    Some(Transition { name: row.0.into(), attrs, ..Default::default() })
 }
 
 /// Model transition to SMIL: type, subtype and whether it is reversed.
@@ -340,7 +369,8 @@ pub(crate) fn smil_from_transition(t: &Transition) -> (&'static str, &'static st
     let attr = |k: &str| t.attrs.iter().find(|a| a.0 == k).map(|a| a.1.as_str());
     let f = TRANSITIONS
         .iter()
-        .find(|f| f.0 == t.name && (f.1.is_empty() || attr(f.1) == Some(f.2)))
+        .find(|f| f.0 == t.name && !f.1.is_empty() && (attr(f.1) == Some(f.2) || f.2 == "1" && attr(f.1) == Some("true")))
+        .or_else(|| TRANSITIONS.iter().find(|f| f.0 == t.name && f.1.is_empty()))
         .or_else(|| TRANSITIONS.iter().find(|f| f.0 == t.name && (f.1.is_empty() || attr(f.1).is_none())))
         .or_else(|| TRANSITIONS.iter().find(|f| f.0 == t.name))
         .unwrap_or(&TRANSITIONS[0]);

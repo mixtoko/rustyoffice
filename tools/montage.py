@@ -17,7 +17,7 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FUENTES = os.path.join(RAIZ, "crates", "dibujo", "fuentes")
+FUENTES = os.path.join(RAIZ, "crates", "render", "fonts")
 OXIDO = "#D9622B"
 AZUL = "#3A78C2"
 
@@ -53,7 +53,7 @@ def pegar(lienzo, v, x, y, sombra=28):
 
 
 def logo(tam):
-    svg = os.path.join(RAIZ, "instalacion", "rustyoffice.svg")
+    svg = os.path.join(RAIZ, "install", "rustyoffice.svg")
     png = subprocess.run(["rsvg-convert", "-w", str(tam), "-h", str(tam), svg], check=True, capture_output=True).stdout
     return Image.open(io.BytesIO(png)).convert("RGBA")
 

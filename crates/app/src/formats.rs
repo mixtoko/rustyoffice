@@ -18,12 +18,33 @@ pub fn foreign(e: &str) -> Option<String> {
 const FLAT_ODF: &[&str] = &["fodt", "fods", "fodp", "fodg"];
 
 /// Legacy binary formats: read, never written.
-const OLD: &[&str] = &["doc", "dot", "xls", "xlt", "ppt", "pps", "pot"];
+const OLD: &[&str] = &["doc", "dot", "xls", "xlt", "xlsb", "ppt", "pps", "pot"];
 pub fn legacy(p: &Path) -> bool {
     OLD.contains(&extension(p).as_str())
 }
 
-const ENCRYPTED_MSG: &str = "El archivo tiene contraseña: todavía no se pueden abrir .doc, .xls ni .ppt cifrados.";
+/// Rich Text Format, by content: read like the legacy formats. Writing it is an export that
+/// loses things, so saving offers DOCX.
+fn is_rtf(p: &Path) -> bool {
+    let mut begin = vec![];
+    std::fs::File::open(p).and_then(|f| f.take(128).read_to_end(&mut begin)).is_ok() && binary::rtf::is_rtf(&begin)
+}
+/// Formats the app opens but does not save its edits to.
+pub fn read_only(p: &Path) -> bool {
+    legacy(p) || extension(p) == "rtf"
+}
+
+/// Plain text, Markdown or a web page: by extension, unless the content is of another format.
+pub fn plain(p: &Path) -> Option<document::plain::Format> {
+    let f = document::plain::Format::from_extension(&extension(p))?;
+    let mut begin = vec![];
+    if let Err(e) = std::fs::File::open(p).and_then(|x| x.take(8).read_to_end(&mut begin)) {
+        // Deleted while it was open: the name still says how to write it.
+        return (e.kind() == std::io::ErrorKind::NotFound).then_some(f);
+    }
+    let other = [&b"PK\x03\x04"[..], &binary::CFB_MAGIC, b"{\\rtf", b"%PDF-"].iter().any(|m| begin.starts_with(m));
+    (!other).then_some(f)
+}
 
 fn extension(p: &Path) -> String {
     p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
@@ -69,44 +90,79 @@ fn is_compound_file(p: &Path) -> bool {
 }
 
 /// Kind of document by content, for files that are not plain OOXML: OpenDocument or legacy
-/// binary. An encrypted file goes by its extension, so that it opens in the right place and
+/// binary. An encrypted OOXML file goes by its extension, so that it opens in the right place and
 /// says it has a password.
 pub fn kind(p: &Path) -> Option<odf::Kind> {
     if is_compound_file(p) {
         let b = std::fs::read(p).ok().filter(|b| b.len() <= binary::MAX_FILE)?;
-        return match binary::kind(&b)? {
+        let t = binary::kind(&b)?;
+        let legacy = if t == binary::Kind::Encrypted { binary::protected::kind(&b) } else { None };
+        return match legacy.unwrap_or(t) {
             binary::Kind::Text => Some(odf::Kind::Text),
             binary::Kind::Sheet => Some(odf::Kind::Sheet),
             binary::Kind::Presentation => Some(odf::Kind::Presentation),
             binary::Kind::Encrypted => Some(match extension(p).as_str() {
-                "xls" | "xlt" | "xlsx" | "xlsm" | "xltx" | "xltm" => odf::Kind::Sheet,
+                "xls" | "xlt" | "xlsb" | "xlsx" | "xlsm" | "xltx" | "xltm" => odf::Kind::Sheet,
                 "ppt" | "pps" | "pot" | "pptx" | "pptm" | "ppsx" | "potx" => odf::Kind::Presentation,
                 _ => odf::Kind::Text,
             }),
         };
     }
-    odf(p)
+    if is_rtf(p) {
+        return Some(odf::Kind::Text);
+    }
+    if extension(p) == "xlsb" {
+        return Some(odf::Kind::Sheet);
+    }
+    odf(p).or_else(|| plain(p).map(|_| odf::Kind::Text))
+}
+
+/// An .xlsb as XLSX; any other file, as it is.
+fn xlsb(p: &Path, b: Vec<u8>, mut warnings: Vec<String>) -> Result<(Vec<u8>, Vec<String>), String> {
+    if extension(p) != "xlsb" || !binary::xlsb::is_xlsb(&b) {
+        return Ok((b, warnings));
+    }
+    let c = binary::xlsb::to_xlsx(&b).map_err(|e| format!("{FOREIGN}{e}"))?;
+    warnings.extend(c.warnings);
+    Ok((c.bytes, warnings))
 }
 
 /// Reads a file as OOXML: the file itself, or its translation if it is OpenDocument; with its warnings.
 pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
     let b = std::fs::read(p).map_err(|e| e.to_string())?;
     if b.starts_with(&binary::CFB_MAGIC) {
-        let c = match binary::kind(&b) {
-            Some(binary::Kind::Encrypted) => return crate::encrypted::open_office(p, &b).unwrap_or_else(|| Err(ENCRYPTED_MSG.into())),
+        let mut kind = binary::kind(&b);
+        let mut b = b;
+        if kind == Some(binary::Kind::Encrypted) {
+            if let Some(r) = crate::encrypted::open_office(p, &b) {
+                return r.and_then(|(b, w)| xlsb(p, b, w));
+            }
+            b = crate::encrypted::open_legacy(p, &b)?;
+            kind = binary::kind(&b);
+        }
+        crate::modify::note(|| encryption::modify::Modify::from_legacy(&b));
+        let c = match kind {
             Some(binary::Kind::Text) => binary::doc::to_docx(&b),
             Some(binary::Kind::Sheet) => binary::xls::to_xlsx(&b),
             Some(binary::Kind::Presentation) => binary::ppt::to_pptx(&b),
-            None => Err("No se reconoce el contenido de este archivo.".into()),
+            Some(binary::Kind::Encrypted) | None => Err("No se reconoce el contenido de este archivo.".into()),
         }
         // If the translation fails, LibreOffice may still show it.
         .map_err(|e| format!("{FOREIGN}{e}"))?;
         return Ok((c.bytes, c.warnings));
     }
+    if binary::rtf::is_rtf(&b) {
+        let c = binary::rtf::to_docx(&b).map_err(|e| format!("{FOREIGN}{e}"))?;
+        return Ok((c.bytes, c.warnings));
+    }
     match odf(p) {
-        None => Ok((b, vec![])),
+        None => match plain(p) {
+            Some(f) => document::plain::to_docx(&b, f),
+            None => xlsb(p, b, vec![]),
+        },
         Some(t) => {
             let b = crate::encrypted::open_odf(p, b)?;
+            crate::modify::note(|| encryption::modify::Modify::from_odf(&b));
             let c = match t {
                 odf::Kind::Text => odf::text::to_docx(&b),
                 odf::Kind::Sheet => odf::sheets::to_xlsx(&b),
@@ -121,15 +177,21 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
 /// OOXML package for the readers: the file as is, or its in-memory translation.
 pub fn package(p: &Path) -> Result<(Package, Vec<String>), String> {
     if !translated(p) {
-        return Package::open(p).map(|q| (q, vec![])).map_err(|e| e.to_string());
+        return Package::open(p).map(|q| (noted(q), vec![])).map_err(|e| e.to_string());
     }
     let (b, warnings) = read(p)?;
-    Package::from_bytes(b).map(|q| (q, warnings)).map_err(|e| e.to_string())
+    Package::from_bytes(b).map(|q| (noted(q), warnings)).map_err(|e| e.to_string())
+}
+
+/// A package about to be read by a tab: what it says about changing it is noted.
+fn noted(mut q: Package) -> Package {
+    crate::modify::note(|| encryption::modify::read(&mut q));
+    q
 }
 
 /// Whether what the tab holds is a translation and not the file itself.
 fn translated(p: &Path) -> bool {
-    is_compound_file(p) || odf(p).is_some()
+    extension(p) == "xlsb" || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some()
 }
 
 /// Whether writing to `target` means writing OpenDocument: by the extension or, if it is the tab's
@@ -153,6 +215,20 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
     if FLAT_ODF.contains(&extension(target).as_str()) {
         return Err("no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods, .odp u .odg".into());
     }
+    if let Some(f) = plain(own).filter(|f| document::plain::Format::from_extension(&extension(target)) == Some(*f)) {
+        let before = match std::fs::read(own) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            x => Some(x.map_err(|e| e.to_string())?),
+        };
+        let mut q = Package::from_bytes(ooxml).map_err(|e| e.to_string())?;
+        let d = document::Document::from_package(&mut q).map_err(|e| e.to_string())?;
+        let title = target.file_stem().unwrap_or_default().to_string_lossy();
+        let (b, warnings) = document::plain::from_document(&d, f, before.as_deref(), &title);
+        // What was not understood on opening does not reach the new file either.
+        let mut lost = before.and_then(|b| document::plain::to_docx(&b, f).ok()).map(|x| x.1).unwrap_or_default();
+        lost.extend(warnings);
+        return Ok((b, lost));
+    }
     match target_kind(target, own) {
         Some(t) => {
             let c = match t {
@@ -169,7 +245,7 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
                     warnings.splice(0..0, before);
                 }
             }
-            Ok((c.bytes, warnings))
+            Ok((odf::vector::with_png(c.bytes), warnings))
         }
         // What was translated on opening is stored uncompressed, to open fast; on disk, compressed.
         None if translated(own) => Ok((recompress(&ooxml)?, vec![])),
@@ -179,6 +255,7 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
 
 fn recompress(b: &[u8]) -> Result<Vec<u8>, String> {
     let mut q = Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
+    odf::vector::blips_with_png(&mut q);
     let names: Vec<String> = q.names().map(String::from).collect();
     for n in names {
         // Marked as changed, they are written again compressed.
@@ -192,8 +269,8 @@ fn recompress(b: &[u8]) -> Result<Vec<u8>, String> {
 pub fn to_ooxml(name: &str) -> String {
     let (base, ext) = name.rsplit_once('.').unwrap_or((name, ""));
     match ext.to_lowercase().as_str() {
-        "odt" | "ott" | "fodt" | "doc" | "dot" => format!("{base}.docx"),
-        "ods" | "ots" | "fods" | "xls" | "xlt" => format!("{base}.xlsx"),
+        "odt" | "ott" | "fodt" | "doc" | "dot" | "rtf" | "txt" | "text" | "log" | "md" | "markdown" | "mkd" | "html" | "htm" | "xhtml" => format!("{base}.docx"),
+        "ods" | "ots" | "fods" | "xls" | "xlt" | "xlsb" => format!("{base}.xlsx"),
         "odp" | "otp" | "fodp" | "ppt" | "pps" | "pot" => format!("{base}.pptx"),
         _ => name.to_string(),
     }
@@ -214,8 +291,11 @@ pub fn warn_once(target: &Path, warnings: &[String]) -> Option<String> {
 }
 
 /// Formats each kind of tab can be saved in with Save As.
-pub const TEXT_EXTS: &[&str] = &["docx", "odt", "txt", "html", "htm", "rtf"];
-pub const SHEET_EXTS: &[&str] = &["xlsx", "ods", "csv"];
+pub const TEXT_EXTS: &[&str] = &["docx", "odt", "txt", "html", "htm", "md", "rtf"];
+pub const SHEET_EXTS: &[&str] = &["xlsx", "ods", "csv", "tsv", "tab"];
+/// What each component also opens. The packages offer it in "Open with", never as the default;
+/// on Linux web pages are left out, where the first program found can end up being the default.
+pub const PLAIN_TEXT_EXTS: &[&str] = &["txt", "text", "log", "md", "markdown", "mkd", "html", "htm", "xhtml"];
 pub const SLIDES_EXTS: &[&str] = &["pptx", "odp"];
 /// Drawings only save as ODG; PDF, PNG and SVG go through export.
 pub const DRAWING_EXTS: &[&str] = &["odg"];
@@ -233,7 +313,7 @@ mod tests {
 
     #[test]
     fn by_content_and_back() {
-        let d = std::env::temp_dir().join(format!("oficina-formatos-{}", std::process::id()));
+        let d = testdir::TempDir::new("formats");
         std::fs::create_dir_all(&d).unwrap();
         let odt = d.join("a.odt");
         std::fs::write(&odt, minimal_odt()).unwrap();

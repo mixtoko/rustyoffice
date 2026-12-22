@@ -1,0 +1,455 @@
+//! Valid starting inputs for each target, made in code with the suite's own writers (or by
+//! hand, as small as possible), plus the few small test files the repository already has.
+//! Never the user's documents.
+use crate::mutate::rezip;
+
+/// The password of every encrypted seed.
+pub const PASSWORD: &str = "fuzz";
+
+fn z(parts: &[(&str, String)]) -> Vec<u8> {
+    let v: Vec<(String, Vec<u8>)> = parts.iter().map(|(n, s)| (n.to_string(), s.clone().into_bytes())).collect();
+    rezip(&v, true)
+}
+
+const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const PKG: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
+const CT: &str = "http://schemas.openxmlformats.org/package/2006/content-types";
+
+fn rels(v: &[(&str, &str, &str)]) -> String {
+    let mut s = format!("{X}<Relationships xmlns=\"{PKG}\">");
+    for (id, kind, target) in v {
+        s += &format!("<Relationship Id=\"{id}\" Type=\"{R}/{kind}\" Target=\"{target}\"/>");
+    }
+    s + "</Relationships>"
+}
+
+fn types(over: &[(&str, &str)]) -> String {
+    let mut s = format!("{X}<Types xmlns=\"{CT}\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>");
+    for (p, t) in over {
+        s += &format!("<Override PartName=\"/{p}\" ContentType=\"application/vnd.openxmlformats-officedocument.{t}\"/>");
+    }
+    s + "</Types>"
+}
+
+/// Metafiles: one with EMF+ records, and an EMF and a WMF with a record of every kind.
+pub fn metafiles() -> Vec<Vec<u8>> {
+    // Small numbers mean something wherever they fall: coordinates, counts, objects, places of
+    // a bitmap inside the record.
+    const N: [u32; 12] = [1, 10, 90, 2, 60, 40, 3, 0, 5, 30, 1, 80];
+    let words = |k: u32, n: u32| (0..n).flat_map(move |i| N[((i * 5 + k) % 12) as usize].to_le_bytes()).collect::<Vec<u8>>();
+    let dib = |b: &mut Vec<u8>| {
+        [40u32, 2, 2, 24 << 16 | 1, 0, 0, 0, 0, 0, 0].iter().for_each(|v| b.extend_from_slice(&v.to_le_bytes()));
+        b.extend_from_slice(&[0, 0, 255, 255, 0, 0, 0, 0, 0, 255, 0, 9, 9, 9, 0, 0]);
+    };
+    let mut emf = vec![];
+    for v in [1u32, 108, 0, 0, 100, 100, 0, 0, 2646, 2646, 0x464D_4520, 0x10000, 0, 0, 1, 0, 0, 0, 960, 960, 254, 254, 0, 0, 0, 0, 0] {
+        emf.extend_from_slice(&v.to_le_bytes());
+    }
+    for k in (2..=122u32).filter(|k| *k != 14 && *k != 70) {
+        let mut d = words(k, 26);
+        let mut set = |at: usize, v: u32| d[at - 8..at - 4].copy_from_slice(&v.to_le_bytes());
+        // The bitmaps of the records that have one go after the rest.
+        match k {
+            76..=79 | 114 | 116 => [(40, 0xCC_0020), (84, 112), (92, 152)].iter().for_each(|(a, v)| set(*a, *v)),
+            80 | 81 => [(48, 112), (56, 152), (68, 0xCC_0020)].iter().for_each(|(a, v)| set(*a, *v)),
+            93 | 94 => [(16, 112), (24, 152)].iter().for_each(|(a, v)| set(*a, *v)),
+            _ => {}
+        }
+        dib(&mut d);
+        emf.extend_from_slice(&k.to_le_bytes());
+        emf.extend_from_slice(&(8 + d.len() as u32).to_le_bytes());
+        emf.extend_from_slice(&d);
+    }
+    let mut wmf: Vec<u8> = [0xCDD7u16, 0x9AC6, 0, 0, 0, 100, 100, 96, 0, 0, 0, 1, 9, 0x300, 0, 0, 10, 0, 0, 0].iter().flat_map(|v| v.to_le_bytes()).collect();
+    for f in [
+        0x20Bu16, 0x20C, 0x2FA, 0x2FB, 0x2FC, 0x142, 0x6FF, 0x12D, 0x1E, 0x102, 0x104, 0x12E, 0x201, 0x209, 0x20F, 0x410, 0x213, 0x214, 0x416, 0x12C, 0x228, 0x12B, 0x418, 0x41B, 0x61C, 0x817, 0x81A, 0x830, 0x324,
+        0x325, 0x538, 0x41F, 0x61D, 0x521, 0xA32, 0xF43, 0xB41, 0x940, 0xD33, 0x127, 0x1F0, 0x1F9, 0xF7,
+    ] {
+        let mut d: Vec<u8> = words(f as u32, 11).chunks(4).flat_map(|c| [c[0], 0]).collect();
+        match f {
+            0x142 => d.truncate(4),
+            0x940 => d.truncate(16),
+            0xD33 => d.truncate(18),
+            0xB41 => d.truncate(20),
+            _ => {}
+        }
+        dib(&mut d);
+        wmf.extend_from_slice(&(3 + d.len() as u32 / 2).to_le_bytes());
+        wmf.extend_from_slice(&f.to_le_bytes());
+        wmf.extend_from_slice(&d);
+    }
+    vec![include_bytes!("../seeds/plus.emf").to_vec(), emf, wmf]
+}
+
+pub fn svg() -> Vec<Vec<u8>> {
+    vec![
+        include_bytes!("../seeds/shapes.svg").to_vec(),
+        include_bytes!("../seeds/paths.svg").to_vec(),
+        br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -5 10 10"><g transform="rotate(45)"><g transform="scale(2 .5)"><rect x="-1" y="-1" width="2" height="2" style="fill:red;stroke:#000;stroke-width:.1"/></g></g><circle r="3" fill="none" stroke="blue"/></svg>"#.to_vec(),
+        br#"<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="3in" height="2cm"><svg:path d="M0 0 A1 1 0 0 0 0 0 a0 0 0 1 1 5 5"/><svg:polygon points="1 2 3"/></svg:svg>"#.to_vec(),
+    ]
+}
+
+pub fn plain() -> Vec<Vec<u8>> {
+    let mut windows = b"a\xF1o\r\n\x80 5\t\r\n".to_vec();
+    windows.extend(b"x\x0cy");
+    vec![
+        windows,
+        b"\xFF\xFEh\0o\0\n\0".to_vec(),
+        b"---\ntitle: x\n---\n# One\n\nTwo\n===\n\ntext *a **b*** ~~c~~ `d` [e](f \"g\") [h][i] ![j](k.png) <u>l</u> $m$ &amp; https://x.es [^1]\n\n- a\n  1. b\n\n     c\n- [x] d\n\n> q\n> > r\n\n```rust\nfn\n```\n\n    code\n\n| a | b |\n|:-:|--:|\n| 1 | 2 \\| 3 |\n\n***\n<div>\nx\n</div>\n\n[i]: https://y.es\n[^1]: note\n".to_vec(),
+        b"<!DOCTYPE html><html><head><meta charset='iso-8859-1'><style>p{}</style></head><body><h1 class=a>T</h1><p style='text-align:center;font-weight:bold'>a <b>b<i>c</b></i> <a href='d.html'>d</a><br>e<img src=x></p><ul><li>f<ol start=3><li>g</ol></ul><blockquote><pre><code class=language-c>h &lt; i\n</code></pre></blockquote><table><caption>j</caption><tr><th colspan=2>k<tr><td rowspan=2>l<td><p>m<p>n<tr><td><table><tr><td>o</table></table><script>if(a<b){}</script><dl><dt>p<dd>q</dl><hr><!-- r --></body></html>".to_vec(),
+    ]
+}
+
+/// A small plain DOCX, to encrypt.
+fn plain_docx() -> Vec<u8> {
+    z(&[
+        ("[Content_Types].xml", types(&[("word/document.xml", "wordprocessingml.document.main+xml")])),
+        ("_rels/.rels", rels(&[("rId1", "officeDocument", "word/document.xml")])),
+        ("word/document.xml", format!("{X}<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>secreto</w:t></w:r></w:p></w:body></w:document>")),
+    ])
+}
+
+/// A small plain ODT, to encrypt.
+fn plain_odt() -> Vec<u8> {
+    let o = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\"";
+    z(&[
+        ("mimetype", "application/vnd.oasis.opendocument.text".into()),
+        ("content.xml", format!("{X}<office:document-content {o} office:version=\"1.3\"><office:body><office:text><text:p>secreto</text:p></office:text></office:body></office:document-content>")),
+        ("styles.xml", format!("{X}<office:document-styles {o} office:version=\"1.3\"/>")),
+        ("Thumbnails/thumbnail.png", "png".into()),
+        (
+            "META-INF/manifest.xml",
+            format!("{X}<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/></manifest:manifest>"),
+        ),
+    ])
+}
+
+/// Encrypted files with the work factors turned down, so that each input costs little, and a
+/// Standard-encrypted file from LibreOffice (its 50,000 rounds are fixed by the format).
+pub fn encryption() -> Vec<Vec<u8>> {
+    use encryption::{odf, office};
+    let mut v = vec![];
+    if let Ok(b) = office::encrypt_with_spin(&plain_docx(), PASSWORD, 3) {
+        v.push(b);
+    }
+    if let Ok(b) = odf::encrypt_with_cost(&plain_odt(), PASSWORD, odf::Scheme::PerEntry, 3, (1, 8, 1)) {
+        v.push(b);
+    }
+    if let Ok(b) = odf::encrypt_with_cost(&plain_odt(), PASSWORD, odf::Scheme::WholePackage, 3, (1, 8, 1)) {
+        v.push(b);
+    }
+    v.push(include_bytes!("../../encryption/tests/fixtures/standard_libreoffice.docx").to_vec());
+    v.extend(legacy_encrypted());
+    // Not encrypted: password to modify.
+    macro_rules! modify {
+        ($($n:literal),*) => { $(v.push(include_bytes!(concat!("../../encryption/tests/fixtures/modify/password.", $n)).to_vec());)* };
+    }
+    modify!("docx", "xlsx", "pptx", "odt", "ods", "xls");
+    v
+}
+
+/// The legacy test files with each kind of encryption they can have.
+fn legacy_encrypted() -> Vec<Vec<u8>> {
+    use encryption::legacy::writer::{protect, Scheme};
+    let doc: &[u8] = include_bytes!("../../binary/tests/fixtures/mixed.doc");
+    let xls: &[u8] = include_bytes!("../../binary/tests/fixtures/mixed.xls");
+    let ppt: &[u8] = include_bytes!("../../binary/tests/fixtures/mixed.ppt");
+    let mut v = vec![];
+    for scheme in [Scheme::Xor, Scheme::Binary, Scheme::Api(128)] {
+        v.extend([doc, xls, ppt].into_iter().filter_map(|b| protect(b, scheme, PASSWORD)));
+    }
+    v
+}
+
+/// Every animation effect the editor writes, with starts, delays, lengths and transitions, as
+/// PPTX and as ODP, plus the test files of `odf`.
+pub fn slides() -> Vec<Vec<u8>> {
+    use presentation::anim::options::{Options, Repeat, TextBy};
+    use presentation::animation::{Effect, Start};
+    use presentation::edit::Editor;
+    use presentation::transition::{Direction, Kind, Transition};
+    let mut v = vec![];
+    let mut e = Editor::blank();
+    let effects = [
+        (Effect::Appear, false),
+        (Effect::Fade, false),
+        (Effect::FlyIn(Direction::Left), false),
+        (Effect::Wipe(Direction::Up), false),
+        (Effect::Zoom, false),
+        (Effect::Pulse, false),
+        (Effect::Rotate, false),
+        (Effect::MotionPath(250, -100), false),
+        (Effect::Fade, true),
+        (Effect::Wipe(Direction::Down), true),
+        (Effect::Path(1), false),
+    ];
+    use presentation::anim::presets as p;
+    let more = p::IN_OUTS.iter().map(|x| p::first_choice(p::in_out(x.0, 0)));
+    let more = more.flat_map(|x| [(x, false), (x, true)]).chain(p::EMPHASES.iter().map(|x| (p::first_choice(p::emphasis(x.0, 0)), false)));
+    for (k, (ef, output)) in effects.into_iter().chain(more).enumerate() {
+        if let Ok(id) = e.insert_shape(0, k % 5, [20. + (k % 5) as f32 * 95., 60. + (k / 5 % 4) as f32 * 120., 80., 60.]) {
+            let _ = e.set_effect(0, &[id], Some((ef, output)));
+        }
+    }
+    let _ = e.set_animation_start(0, 2, Start::WithPrevious);
+    let _ = e.set_animation_start(0, 3, Start::AfterPrevious);
+    let _ = e.set_animation_timing(0, 4, 500, Some(1500));
+    let options = |repeat, text| Options { repeat, text, gap: 20, smooth_end: true, ..Default::default() };
+    let _ = e.set_animation_options(0, 1, &options(Repeat::UntilClick, TextBy::Letter));
+    let _ = e.set_animation_options(0, 5, &options(Repeat::Times(2500), TextBy::Word));
+    let mut wav = b"RIFF\x2c\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x08\0\0\0".to_vec();
+    wav.extend([128; 8]);
+    let _ = e.set_animation_sound(0, 1, Some((wav.clone(), "a.wav".into())));
+    let _ = e.set_transition_sound(&[0], Some((wav, "b.wav".into())));
+    let _ = e.set_transition(0, Transition { kind: Kind::Push, dir: Direction::Up, ms: 700 });
+    if let Ok(i) = e.new_slide(Some(0), 1) {
+        let _ = e.set_transition(i, Transition { kind: Kind::Dissolve, dir: Direction::Left, ms: 300 });
+        if let Ok(id) = e.insert_text_box(i, [10., 10., 200., 50.]) {
+            let _ = e.set_effect(i, &[id], Some((Effect::FlyIn(Direction::Down), false)));
+        }
+    }
+    if let Ok(pptx) = e.bytes() {
+        if let Ok(odp) = odf::slides::from_pptx(&pptx) {
+            v.push(odp.bytes);
+        }
+        v.push(pptx);
+    }
+    v.push(include_bytes!("../../odf/tests/fixtures/slides.odp").to_vec());
+    v.push(include_bytes!("../../odf/tests/fixtures/slides.pptx").to_vec());
+    v
+}
+
+/// Named cell styles, cell formats based on them, a split window, frozen panes; as XLSX and
+/// as ODS (through the suite's own writer), plus the test file of `binary`.
+pub fn sheets() -> Vec<Vec<u8>> {
+    let m = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    let styles = format!(
+        "{X}<styleSheet xmlns=\"{m}\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"0.00%\"/></numFmts>\
+<fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"15\"/><color theme=\"3\"/><name val=\"Calibri\"/></font></fonts>\
+<fills count=\"3\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFC6EFCE\"/></patternFill></fill></fills>\
+<borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border><border><bottom style=\"thick\"><color theme=\"4\"/></bottom></border></borders>\
+<cellStyleXfs count=\"3\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"1\" applyFont=\"1\" applyBorder=\"1\"/><xf numFmtId=\"0\" fontId=\"0\" fillId=\"2\" borderId=\"0\" applyFill=\"1\"/></cellStyleXfs>\
+<cellXfs count=\"4\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"1\" xfId=\"1\"/><xf numFmtId=\"164\" fontId=\"0\" fillId=\"2\" borderId=\"0\" xfId=\"2\" applyNumberFormat=\"1\"><alignment horizontal=\"center\" wrapText=\"1\" textRotation=\"45\" indent=\"2\"/></xf><xf numFmtId=\"14\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyProtection=\"1\"><protection locked=\"0\" hidden=\"1\"/></xf></cellXfs>\
+<cellStyles count=\"3\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/><cellStyle name=\"Heading 1\" xfId=\"1\" builtinId=\"16\"/><cellStyle name=\"Mi estilo\" xfId=\"2\" customBuiltin=\"1\"/></cellStyles>\
+<dxfs count=\"1\"><dxf><font><color rgb=\"FF9C0006\"/></font></dxf></dxfs></styleSheet>"
+    );
+    let cells = "<sheetData><row r=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>0</v></c><c r=\"B1\" s=\"2\"><v>0.25</v></c><c r=\"C1\" s=\"3\"><v>45000</v></c></row><row r=\"2\" ht=\"30\" customHeight=\"1\"><c r=\"A2\" t=\"s\"><v>1</v></c><c r=\"B2\" s=\"2\"><f>B1*2</f><v>0.5</v></c></row><row r=\"40\"><c r=\"Z40\" s=\"1\"><v>7</v></c></row></sheetData>";
+    let sheet = |view: &str| format!("{X}<worksheet xmlns=\"{m}\" xmlns:r=\"{R}\"><dimension ref=\"A1:Z40\"/><sheetViews>{view}</sheetViews><sheetFormatPr defaultRowHeight=\"15\"/><cols><col min=\"1\" max=\"2\" width=\"18\" customWidth=\"1\"/></cols>{cells}<mergeCells count=\"1\"><mergeCell ref=\"C2:D3\"/></mergeCells></worksheet>");
+    let split = "<sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane xSplit=\"2400\" ySplit=\"1800\" topLeftCell=\"C5\" activePane=\"bottomRight\" state=\"split\"/><selection pane=\"topRight\"/><selection pane=\"bottomLeft\"/><selection pane=\"bottomRight\" activeCell=\"D6\" sqref=\"D6\"/></sheetView>";
+    let frozen = "<sheetView workbookViewId=\"0\" zoomScale=\"150\"><pane xSplit=\"1\" ySplit=\"2\" topLeftCell=\"B3\" activePane=\"bottomRight\" state=\"frozen\"/></sheetView>";
+    let only_rows = "<sheetView workbookViewId=\"0\"><pane ySplit=\"900\" topLeftCell=\"A4\" activePane=\"bottomLeft\" state=\"split\"/></sheetView>";
+    let xlsx = z(&[
+        (
+            "[Content_Types].xml",
+            types(&[
+                ("xl/workbook.xml", "spreadsheetml.sheet.main+xml"),
+                ("xl/worksheets/sheet1.xml", "spreadsheetml.worksheet+xml"),
+                ("xl/worksheets/sheet2.xml", "spreadsheetml.worksheet+xml"),
+                ("xl/worksheets/sheet3.xml", "spreadsheetml.worksheet+xml"),
+                ("xl/styles.xml", "spreadsheetml.styles+xml"),
+                ("xl/sharedStrings.xml", "spreadsheetml.sharedStrings+xml"),
+            ]),
+        ),
+        ("_rels/.rels", rels(&[("rId1", "officeDocument", "xl/workbook.xml")])),
+        ("xl/workbook.xml", format!("{X}<workbook xmlns=\"{m}\" xmlns:r=\"{R}\"><bookViews><workbookView activeTab=\"0\"/></bookViews><sheets><sheet name=\"Dividida\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Fija\" sheetId=\"2\" r:id=\"rId2\"/><sheet name=\"Filas\" sheetId=\"3\" r:id=\"rId3\"/></sheets></workbook>")),
+        (
+            "xl/_rels/workbook.xml.rels",
+            rels(&[("rId1", "worksheet", "worksheets/sheet1.xml"), ("rId2", "worksheet", "worksheets/sheet2.xml"), ("rId3", "worksheet", "worksheets/sheet3.xml"), ("rId4", "styles", "styles.xml"), ("rId5", "sharedStrings", "sharedStrings.xml")]),
+        ),
+        ("xl/worksheets/sheet1.xml", sheet(split)),
+        ("xl/worksheets/sheet2.xml", sheet(frozen)),
+        ("xl/worksheets/sheet3.xml", sheet(only_rows)),
+        ("xl/styles.xml", styles),
+        ("xl/sharedStrings.xml", format!("{X}<sst xmlns=\"{m}\" count=\"2\" uniqueCount=\"2\"><si><t>Título</t></si><si><r><rPr><b/></rPr><t>rico</t></r></si></sst>")),
+    ]);
+    let mut v = vec![];
+    if let Ok(ods) = odf::sheets::from_xlsx(&xlsx) {
+        v.push(ods.bytes);
+    }
+    v.push(xlsx);
+    v.extend(arrays());
+    v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
+    v
+}
+
+/// Formulas that fill their neighbours, others over a fixed range, and references to them.
+fn arrays() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, Range, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let cells = [(0, 0, "3"), (1, 0, "1"), (2, 0, "2"), (0, 2, "=SEQUENCE(4,2)"), (0, 5, "=C1#*2"), (0, 8, "=SUM(F1#)+@A1:A3"), (6, 0, "=A1:A3+C1:C3"), (6, 2, "={1,2;3,4}")];
+    let _ = e.write(&mut l, 0, cells.iter().map(|c| (c.0, c.1, c.2.to_string())).collect());
+    let _ = e.write_array(&mut l, 0, Range { f0: 10, c0: 0, f1: 12, c1: 1 }, "=A1:A3*2");
+    let Ok(xlsx) = e.bytes(&l) else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).map(|o| o.bytes);
+    ods.into_iter().chain([xlsx]).collect()
+}
+
+/// A sheet with a chart of each kind, and a text and a slide with one of them, in ODF and in Office.
+pub fn charts() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, Range, Workbook};
+    let mut v = vec![];
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return v };
+    let Ok(mut e) = Editor::from_package(q) else { return v };
+    let t = [["Mes", "Luz", "Agua"], ["ene", "3", "1"], ["feb", "5", "2"], ["mar", "4", "6"]];
+    let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
+    for kind in 0..ooxml::chart::preset::COUNT {
+        let _ = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 2 }, kind);
+    }
+    let Ok(xlsx) = e.bytes(&l) else { return v };
+    let Ok(ods) = odf::sheets::from_xlsx(&xlsx) else { return v };
+    let object = ooxml::Package::from_bytes(ods.bytes.clone()).ok().and_then(|mut q| q.part("Chart 1/content.xml").ok()).and_then(|b| String::from_utf8(b.to_vec()).ok()).unwrap_or_default();
+    v.extend([xlsx, ods.bytes]);
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" office:version=\"1.3\"";
+    let frame = "<draw:frame svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"6cm\"><draw:object xlink:href=\"./Object 1\"/></draw:frame>";
+    for (kind, body) in [("text", format!("<office:text><text:p>uno{frame}</text:p></office:text>")), ("presentation", format!("<office:presentation><draw:page draw:name=\"a\">{frame}</draw:page></office:presentation>"))] {
+        let b = z(&[
+            ("mimetype", format!("application/vnd.oasis.opendocument.{kind}")),
+            ("content.xml", format!("{X}<office:document-content {ns}><office:body>{body}</office:body></office:document-content>")),
+            // Once with the ranges of a sheet, without one: only its own data are left.
+            ("Object 1/content.xml", object.clone()),
+        ]);
+        let office = if kind == "text" { odf::text::to_docx(&b) } else { odf::slides::to_pptx(&b) };
+        v.extend(office.map(|c| c.bytes));
+        v.push(b);
+    }
+    v.push(include_bytes!("../../odf/tests/fixtures/pivots.ods").to_vec());
+    v.push(include_bytes!("../../odf/tests/fixtures/pivots.xlsx").to_vec());
+    v.push(include_bytes!("../../odf/tests/fixtures/shapes.odt").to_vec());
+    v.push(include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec());
+    v.extend(sections().and_then(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
+    v
+}
+
+/// Named sections (hidden, protected, one in another), notes that start again on each page and a
+/// group of shapes.
+fn sections() -> Option<Vec<u8>> {
+    use document::edit::{Editor, NewShape, NoteNumbering, ShapeKind, TextPos};
+    use document::{NamedSection, NoteRestart};
+    let mut e = Editor::blank();
+    let s = e.start();
+    e.write((s, s), "uno\ndos\ntres\ncuatro\ncinco", &[]).ok()?;
+    let ids = std::iter::successors(Some(e.start().p), |p| e.neighbor(*p, 1)).take(5).collect::<Vec<_>>();
+    let at = |k: usize| TextPos { p: ids[k.min(ids.len() - 1)], i: 0 };
+    let named = |name: &str, hidden, protected| NamedSection { name: name.into(), hidden, protected };
+    e.insert_note((at(0), at(0)), false).ok()?;
+    e.insert_note((at(1), at(1)), false).ok()?;
+    e.set_note_numbering((at(0), at(0)), false, &NoteNumbering { restart: NoteRestart::Page, ..Default::default() }).ok()?;
+    let mut items = vec![];
+    for (i, x) in [100., 200.].into_iter().enumerate() {
+        let f = NewShape { kind: ShapeKind::Ellipse, fill: Some(0xFF0000), shape_outline: None, text: "a".into(), width: 60., height: 30., x: Some(x), y: 10. };
+        e.insert_shape((at(4), at(4)), &f).ok()?;
+        items.push((e.object_at(at(4))?, [x, 80. + 40. * i as f32, 60., 30.]));
+    }
+    e.group_objects((at(4), at(4)), &items, at(4).p, 70.).ok()?;
+    e.insert_named_section((at(1), at(3)), &named("Fuera", false, false)).ok()?;
+    e.insert_named_section((at(2), at(2)), &named("Fija", false, true)).ok()?;
+    e.insert_named_section((at(3), at(3)), &named("Oculta", true, false)).ok()?;
+    e.bytes().ok()
+}
+
+/// Fields of every kind (complex, simple, nested, form fields), drop caps in a paragraph and in
+/// a style, line numbering in two sections; plus the test file of `binary`.
+pub fn docx() -> Vec<Vec<u8>> {
+    let w = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
+    let field = |instr: &str, shown: &str| format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> {instr} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>{shown}</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
+    let mut body = String::new();
+    body += "<w:p><w:pPr><w:framePr w:dropCap=\"drop\" w:lines=\"3\" w:hSpace=\"120\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/></w:pPr><w:r><w:rPr><w:sz w:val=\"96\"/></w:rPr><w:t>E</w:t></w:r></w:p>";
+    body += "<w:p><w:r><w:t xml:space=\"preserve\">ra una vez un texto largo que ocupa varias líneas para que la letra capital caiga a su lado y se numeren las líneas. </w:t></w:r></w:p>";
+    body += "<w:p><w:pPr><w:pStyle w:val=\"Capital\"/></w:pPr><w:r><w:t>M</w:t></w:r></w:p><w:p><w:r><w:t>argen.</w:t></w:r></w:p>";
+    body += "<w:p><w:pPr><w:framePr w:dropCap=\"margin\" w:lines=\"2\"/><w:suppressLineNumbers/></w:pPr><w:r><w:t>Z</w:t></w:r></w:p><w:p><w:r><w:t>o</w:t></w:r></w:p>";
+    let mut p = String::from("<w:p>");
+    for (i, s) in [
+        ("PAGE", "1"),
+        ("NUMPAGES", "3"),
+        ("SECTIONPAGES", "1"),
+        ("DATE \\@ \"dd/MM/yyyy HH:mm\"", "01/01/2000"),
+        ("SAVEDATE \\@ \"yyyy\"", "1999"),
+        ("CREATEDATE", "x"),
+        ("TIME", "12:00"),
+        ("FILENAME \\p", "a.docx"),
+        ("AUTHOR", "yo"),
+        ("TITLE \\* Upper", "t"),
+        ("NUMWORDS", "10"),
+        ("PAGE \\* roman", "i"),
+        ("PAGE \\* ALPHABETIC", "A"),
+        ("SEQ Figura \\* ARABIC", "1"),
+        ("SEQ Figura \\r 7", "7"),
+        ("REF _Ref1 \\h", "ref"),
+        ("PAGEREF _Ref1 \\h", "1"),
+        ("MERGEFIELD Nombre", "«Nombre»"),
+        ("IF 1 = 1 \"sí\" \"no\"", "sí"),
+        ("= 2 * 3 \\# \"0.00\"", "6"),
+        ("HYPERLINK \"http://example.com\"", "enlace"),
+        ("TOC \\o \"1-3\"", "índice"),
+        ("STYLEREF \"Heading 1\"", "h"),
+        ("DOCPROPERTY Company", "c"),
+        ("SYMBOL 65", "A"),
+        ("QUOTE \"hola\"", "hola"),
+    ] {
+        p += &field(i, s);
+        p += "<w:r><w:t xml:space=\"preserve\"> </w:t></w:r>";
+    }
+    p += "<w:fldSimple w:instr=\" NUMPAGES \"><w:r><w:t>3</w:t></w:r></w:fldSimple>";
+    p += "<w:fldSimple w:instr=\"MERGEFIELD Ciudad \\* MERGEFORMAT\"><w:r><w:t>«Ciudad»</w:t></w:r></w:fldSimple>";
+    // Nested: a field inside the instruction of another.
+    p += "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>IF </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>PAGE</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r><w:r><w:instrText> = 1 \"uno\" \"otro\"</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>uno</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+    // Form fields.
+    p += "<w:r><w:fldChar w:fldCharType=\"begin\"><w:ffData><w:name w:val=\"Texto1\"/><w:enabled/><w:textInput><w:default w:val=\"escriba\"/><w:maxLength w:val=\"20\"/></w:textInput></w:ffData></w:fldChar></w:r><w:r><w:instrText> FORMTEXT </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>escriba</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+    p += "<w:r><w:fldChar w:fldCharType=\"begin\"><w:ffData><w:name w:val=\"Casilla\"/><w:checkBox><w:size w:val=\"20\"/><w:default w:val=\"1\"/></w:checkBox></w:ffData></w:fldChar></w:r><w:r><w:instrText> FORMCHECKBOX </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+    p += "<w:r><w:fldChar w:fldCharType=\"begin\"><w:ffData><w:name w:val=\"Lista\"/><w:ddList><w:result w:val=\"1\"/><w:listEntry w:val=\"a\"/><w:listEntry w:val=\"b\"/></w:ddList></w:ffData></w:fldChar></w:r><w:r><w:instrText> FORMDROPDOWN </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+    p += "<w:bookmarkStart w:id=\"0\" w:name=\"_Ref1\"/><w:r><w:t>marcado</w:t></w:r><w:bookmarkEnd w:id=\"0\"/></w:p>";
+    body += &p;
+    body += "<w:p><w:pPr><w:sectPr><w:lnNumType w:countBy=\"2\" w:start=\"5\" w:restart=\"newPage\" w:distance=\"360\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\"/><w:cols w:num=\"2\" w:space=\"720\"/></w:sectPr></w:pPr></w:p>";
+    body += "<w:p><w:r><w:t>Segunda sección.</w:t></w:r></w:p>";
+    body += "<w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId2\"/><w:lnNumType w:countBy=\"1\" w:restart=\"continuous\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\"/><w:pgNumType w:fmt=\"upperRoman\" w:start=\"4\"/></w:sectPr>";
+    let styles = format!(
+        "{X}<w:styles {w}><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val=\"22\"/></w:rPr></w:rPrDefault></w:docDefaults>\
+<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style>\
+<w:style w:type=\"paragraph\" w:styleId=\"Capital\"><w:name w:val=\"Capital\"/><w:basedOn w:val=\"Normal\"/><w:pPr><w:framePr w:dropCap=\"drop\" w:lines=\"4\" w:hSpace=\"0\" w:wrap=\"around\"/></w:pPr><w:rPr><w:color w:val=\"C00000\"/></w:rPr></w:style>\
+<w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr></w:style></w:styles>"
+    );
+    let header = format!("{X}<w:hdr {w}><w:p>{}<w:r><w:t xml:space=\"preserve\"> / </w:t></w:r>{}</w:p></w:hdr>", field("PAGE", "1"), field("NUMPAGES", "1"));
+    let settings = format!("{X}<w:settings {w}><w:updateFields w:val=\"true\"/></w:settings>");
+    let docx = z(&[
+        (
+            "[Content_Types].xml",
+            types(&[
+                ("word/document.xml", "wordprocessingml.document.main+xml"),
+                ("word/styles.xml", "wordprocessingml.styles+xml"),
+                ("word/header1.xml", "wordprocessingml.header+xml"),
+                ("word/settings.xml", "wordprocessingml.settings+xml"),
+            ]),
+        ),
+        ("_rels/.rels", rels(&[("rId1", "officeDocument", "word/document.xml")])),
+        ("word/_rels/document.xml.rels", rels(&[("rId1", "styles", "styles.xml"), ("rId2", "header", "header1.xml"), ("rId3", "settings", "settings.xml")])),
+        ("word/document.xml", format!("{X}<w:document {w}><w:body>{body}</w:body></w:document>")),
+        ("word/styles.xml", styles),
+        ("word/header1.xml", header),
+        ("word/settings.xml", settings),
+    ]);
+    let sections = sections().expect("the seed of the named sections");
+    vec![sections, docx, include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+}
+
+/// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and
+/// the same with a password.
+pub fn binary() -> Vec<Vec<u8>> {
+    let mut v = vec![
+        include_bytes!("../../binary/tests/fixtures/mixed.doc").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/mixed.xls").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/objects.xls").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/mixed.ppt").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/mixed.rtf").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/floating.doc").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/objects.ppt").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/mixed.xlsb").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/metafile.xls").to_vec(),
+    ];
+    v.extend(legacy_encrypted());
+    v
+}

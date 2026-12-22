@@ -1,0 +1,62 @@
+//! Charts between ODP and PowerPoint: an embedded object on one side, a chart part on the other.
+use super::dom::{xml_escape, El, Node as N};
+use super::model::ChartPart;
+use super::Zip;
+use crate::chart::{self, Budget, Data};
+use ooxml::theme::Theme;
+use ooxml::xml::Node;
+use std::fmt::Write;
+
+/// The element as XML; only local names are looked at, so no namespaces are declared.
+fn xml(e: &El, o: &mut String) {
+    let _ = write!(o, "<{}", e.n);
+    for (k, v) in &e.a {
+        let _ = write!(o, " {k}=\"{}\"", xml_escape(v));
+    }
+    o.push('>');
+    for h in &e.h {
+        match h {
+            N::E(x) => xml(x, o),
+            N::T(t) => o.push_str(&xml_escape(t)),
+        }
+    }
+    let _ = write!(o, "</{}>", e.n);
+}
+
+/// The chart of a `draw:frame`, if it holds one: the `content.xml` of the object, or inline in a
+/// flat file.
+pub(super) fn from_frame(e: &El, z: &mut Zip, budget: &mut Budget) -> Option<ChartPart> {
+    let o = e.child("draw:object")?;
+    let doc = match o.child("office:document") {
+        Some(d) => {
+            let mut s = String::new();
+            xml(d, &mut s);
+            budget.read(s.as_bytes())?
+        }
+        None => {
+            let path = chart::content_path(o.attr("xlink:href")?, |p| z.exists(p))?;
+            budget.read(&z.read(&path)?)?
+        }
+    };
+    chart::to_ooxml(&doc, Data::Own).map(|p| ChartPart { xml: p.xml, book: p.book })
+}
+
+/// The object for ODF of the chart part `path`, drawn at that size in EMU.
+pub(super) fn from_part(z: &mut Zip, path: &str, theme: &Theme, budget: &mut Budget, size: (i64, i64)) -> Option<ChartPart> {
+    let n: Node = budget.read(&z.read(path)?)?;
+    let o = chart::from_ooxml(&n, theme, Data::Own, (size.0 as f64 / 12_700., size.1 as f64 / 12_700.))?;
+    Some(ChartPart { xml: o.xml, book: None })
+}
+
+/// `a:graphic` of a chart of a PPTX.
+pub(super) fn graphic(rid: &str) -> String {
+    format!("<a:graphic><a:graphicData uri=\"{0}\"><c:chart xmlns:c=\"{0}\" r:id=\"{rid}\"/></a:graphicData></a:graphic>", chart::NAMESPACE)
+}
+/// The object of a chart, to go inside its `draw:frame`.
+pub(super) fn object(i: usize) -> String {
+    format!("<draw:object xlink:href=\"./{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", folder(i))
+}
+/// Folder of the object of the chart in that position.
+pub(super) fn folder(i: usize) -> String {
+    format!("Chart {}", i + 1)
+}

@@ -102,6 +102,12 @@ impl WordView {
         let g = self.pages.get(page_idx)?;
         g.objects.iter().rev().filter(|o| o.source.p != 0 && in_box(o.bbox, px, py, 0.)).find_map(|o| self.seen(page_idx, o))
     }
+    /// An object that was seen before, where it is now. Usually it is where it was; if not, it is
+    /// looked for by its element.
+    pub fn object_now(&self, e: ObjectView) -> Option<ObjectView> {
+        let same = self.pages.get(e.page_idx).and_then(|g| g.objects.iter().find(|o| o.source.p == e.position.p && o.source.begin == e.position.i)).map(|o| ObjectView { bbox: o.bbox, floating: o.floating, ..e });
+        same.or_else(|| self.find_object(e.id, e.page_idx))
+    }
     /// Where an object is now, after the pages were laid out again.
     pub fn find_object(&self, id: u32, near: usize) -> Option<ObjectView> {
         let n = self.pages.len();
@@ -135,7 +141,7 @@ impl WordView {
             let d = |t: &PageText| far(py, t.y, t.h) * 100. + far(px, t.x, t.w);
             d(a).total_cmp(&d(b))
         })?;
-        let p = Pos { page_idx, txt, byte: self.byte_at(t, px) };
+        let p = Pos { page_idx, txt, byte: self.byte_at(t, px, py) };
         let s = self.position(p)?;
         let top = g.texts.iter().filter(|t| t.source.p == s.p).map(|t| t.y).fold(f32::MAX, f32::min);
         Some((s, top))
@@ -244,6 +250,19 @@ pub struct ColumnBorder {
     pub scale: f32,
 }
 impl WordView {
+    /// How the table of a paragraph is shown: the widths of its columns and the mean height of
+    /// its rows, in points.
+    pub fn table_measures(&self, p: u32) -> Option<(Vec<f32>, f32)> {
+        let e = self.editor()?;
+        let mut widths = None;
+        let mut height = 0.;
+        // A table over several pages is there once for each one.
+        for t in self.pages.iter().flat_map(|g| &g.tables).filter(|t| e.same_table(t.p, p)) {
+            widths.get_or_insert_with(|| t.borders.windows(2).map(|b| b[1] - b[0]).collect::<Vec<f32>>());
+            height += t.bbox[3];
+        }
+        Some((widths?, height / e.table_rows(p).max(1) as f32))
+    }
     /// The column edge of a table at a point of the screen, if there is one.
     pub fn column_border(&self, x: f32, y: f32) -> Option<ColumnBorder> {
         self.editing.as_ref()?;

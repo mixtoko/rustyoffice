@@ -4,18 +4,42 @@ use ooxml::tree::{insert, Tree, Elem, Child};
 use ooxml::Package;
 use std::collections::{HashMap, HashSet};
 mod merge;
+mod mailings;
 
 mod changes;
+mod letter_case;
+pub use letter_case::LetterCase;
+mod brush;
+mod lists;
+pub use lists::{bullet_library, chapter_library, number_library, ListLevel, ListLevels};
+pub use brush::Brush;
+mod compare;
 mod comments;
 mod links;
+mod references;
+mod move_text;
+mod sections;
+mod groups;
+mod named_sections;
+pub use sections::{ColumnLayout, NoteNumbering, MAX_SECTION_COLUMNS};
+mod table_grid;
+pub use table_grid::{CellLine, LineKind, Sides};
+mod contents;
+mod citations;
+pub use references::{RefKind, RefShow, RefTarget, Updated};
+pub use contents::TocOptions;
+pub use citations::{Citation, CitationStyle, Source};
 mod formulas;
 mod notes;
 mod paragraph;
 mod clipboard;
+mod excerpt;
+pub use excerpt::Excerpt;
 pub use changes::now;
 mod outline;
 mod doc_styles;
 mod objects;
+mod charts;
 mod page_layout;
 mod page_setup;
 mod legends;
@@ -24,6 +48,16 @@ pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
 mod table_layout;
 mod typography_edit;
 mod watermark_edit;
+mod alpha_index;
+mod hyphen_options;
+mod cell_formulas;
+mod table_tools;
+mod frames;
+mod find_format;
+pub mod forms;
+pub use frames::FramePosition;
+pub use table_tools::{TableProps, TableStyle, TABLE_STYLES};
+pub use alpha_index::{index_lines, parse_xe, IndexLine};
 pub use typography_edit::{DropCapSettings, FieldKind};
 pub use watermark_edit::PictureWatermark;
 pub use outline::{Entry, EntryKind};
@@ -31,7 +65,7 @@ pub use doc_styles::{display_name, StyleProps, StyleInfo};
 pub use objects::{Wrapper, NewShape, ObjectInfo, ShapeKind};
 pub use table_layout::{CellBorders, CellProps};
 pub use links::{is_valid_target, bookmark_name, NewField};
-pub use paragraph::ParaProps;
+pub use paragraph::ParaChange;
 
 type R<T> = Result<T, String>;
 fn err(e: Error) -> String {
@@ -58,6 +92,18 @@ pub enum CharFormat {
     Font(String),
     Color(Option<u32>),
     Background(Option<u32>),
+    /// Kind of underline and its own colour, if it has one.
+    UnderlineKind(Option<Underline>, Option<u32>),
+    DoubleStrike(bool),
+    Caps(bool),
+    SmallCaps(bool),
+    Hidden(bool),
+    /// Superscript (1), subscript (-1) or neither.
+    Position(i8),
+    /// Points above the baseline, with the same size.
+    Raise(f32),
+    /// Points added after each letter.
+    Spacing(f32),
     Clear,
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -70,7 +116,7 @@ pub enum ParaFormat {
     Level(i32),
     LineSpacing(f32),
     /// Everything in the paragraph dialog.
-    Data(ParaProps),
+    Change(Box<ParaChange>),
 }
 
 /// Replacement of some children with others. Applying it gives the opposite one.
@@ -112,6 +158,8 @@ pub struct Editor {
     pub author: String,
     /// Find and replace options.
     pub search: Search,
+    /// Replaces only where the text has this format.
+    pub format: search::Format,
     /// Next change or comment identifier; 0 if it has not been looked up yet.
     next_rev: u64,
     /// Prefix of the Word elements.
@@ -123,6 +171,16 @@ pub struct Editor {
     order: HashMap<u32, usize>,
     /// There are controls with their value in another part, or with placeholder text.
     linked: bool,
+    /// The document is protected: only its form fields can be changed.
+    forms_only: bool,
+    /// What an empty form field shows, in the language of the program.
+    pub form_hint: String,
+    /// A field is being filled in.
+    filling: bool,
+    /// The change is to the sections themselves, not to what they hold.
+    on_sections: bool,
+    /// Why the change being made cannot be done.
+    refused: Option<&'static str>,
     in_progress: Vec<Subst>,
     done: Vec<Step>,
     undone: Vec<Step>,
@@ -131,6 +189,8 @@ pub struct Editor {
     base: u64,
     saved: u64,
     touched: HashSet<u32>,
+    /// Parts of the charts that were made or replaced.
+    charts: Vec<String>,
     /// What changed since the last read.
     pending: Pending,
     /// What changed since the last time it was asked.
@@ -145,18 +205,29 @@ struct Pending {
     paragraphs: Vec<(Elem, Elem)>,
     /// A paragraph cut in two (Enter): before, and the two halves.
     split: Vec<(Elem, Elem, Elem)>,
+    /// Two paragraphs joined in one (Backspace at the start): before, and the result.
+    join: Vec<(Elem, Elem, Elem)>,
 }
 /// Which part of the document has to be laid out again.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Change {
     Nothing,
-    /// A single body paragraph: section and block.
+    /// A single body paragraph, or text inside a single table of the body: section and block.
     Paragraph(usize, usize),
     /// A body paragraph (section and block) cut in two: it and the next block are new.
     Split(usize, usize),
+    /// A body paragraph (section and block) and the next one became one, in the place of the first.
+    Join(usize, usize),
     /// Only the comments, which do not move the text.
     Comments,
     All,
+}
+/// The paragraphs of a table without drawings, nested tables included, in reading order.
+fn cell_paragraphs(b: &mut Block, f: &mut dyn FnMut(&mut Paragraph)) {
+    match b {
+        Block::Paragraph(p) => f(p),
+        Block::Table(t) => t.rows.iter_mut().flat_map(|r| &mut r.cells).flat_map(|c| &mut c.blocks).for_each(|b| cell_paragraphs(b, f)),
+    }
 }
 /// What depends on what comes earlier in the document, or affects what comes after.
 fn depends(e: &Elem) -> bool {
@@ -181,11 +252,14 @@ const PPR_ORDER: &[&str] = &[
     "suppressOverlap", "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange",
 ];
 /// Internal name, display name, and properties if it has to be created.
-const STYLES: [(&str, &str, &str, &str); 8] = [
+const STYLES: [(&str, &str, &str, &str); 11] = [
     ("normal", "Normal", "", ""),
     ("heading 1", "Título 1", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"360\" w:after=\"80\"/><w:outlineLvl w:val=\"0\"/>", "<w:color w:val=\"1F4E79\"/><w:sz w:val=\"36\"/><w:szCs w:val=\"36\"/>"),
     ("heading 2", "Título 2", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"80\"/><w:outlineLvl w:val=\"1\"/>", "<w:color w:val=\"1F4E79\"/><w:sz w:val=\"30\"/><w:szCs w:val=\"30\"/>"),
     ("heading 3", "Título 3", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"200\" w:after=\"60\"/><w:outlineLvl w:val=\"2\"/>", "<w:b/><w:bCs/><w:color w:val=\"1F4E79\"/><w:sz w:val=\"25\"/><w:szCs w:val=\"25\"/>"),
+    ("heading 4", "Título 4", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"160\" w:after=\"40\"/><w:outlineLvl w:val=\"3\"/>", "<w:b/><w:bCs/><w:i/><w:iCs/><w:color w:val=\"1F4E79\"/><w:sz w:val=\"23\"/><w:szCs w:val=\"23\"/>"),
+    ("heading 5", "Título 5", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"140\" w:after=\"40\"/><w:outlineLvl w:val=\"4\"/>", "<w:color w:val=\"1F4E79\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/>"),
+    ("heading 6", "Título 6", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"140\" w:after=\"40\"/><w:outlineLvl w:val=\"5\"/>", "<w:i/><w:iCs/><w:color w:val=\"1F4E79\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/>"),
     ("title", "Título", "<w:spacing w:after=\"120\"/><w:contextualSpacing/>", "<w:sz w:val=\"56\"/><w:szCs w:val=\"56\"/>"),
     ("subtitle", "Subtítulo", "<w:spacing w:after=\"160\"/>", "<w:color w:val=\"595959\"/><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/>"),
     ("caption", "Leyenda", "<w:spacing w:before=\"60\" w:after=\"200\"/>", "<w:i/><w:iCs/><w:color w:val=\"44546A\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/>"),
@@ -534,7 +608,7 @@ fn isolate(a: &mut Tree, p: &mut Elem, f: &mut Vec<Font>, i: u32) {
         let n = cut(a, e, &c[r..], m);
         let new = n.elems().find(|e| e.is("t")).map_or(0, |e| e.id);
         f[k].len = b as u32;
-        f.insert(k + 1, Font { id: new, len: t.len - b as u32, text: true, deleted: t.deleted });
+        f.insert(k + 1, Font { id: new, len: t.len - b as u32, text: true, form: t.form, deleted: t.deleted });
         insert_after(p, &c[..r], n);
     } else {
         let r = c.len() - 1;
@@ -610,10 +684,14 @@ impl Editor {
             return Err("este documento usa una variante de formato que aquí solo se puede ver".into());
         }
         let rels = q.relationships(&part);
+        let mut forms_only = false;
         if let Some(r) = rels.values().find(|r| r.kind == "settings") {
             let aj = q.xml(&r.target).unwrap_or_default();
             let on = |v: Option<&str>| matches!(v, Some("1" | "true" | "on"));
-            if aj.child("documentProtection").is_some_and(|p| on(p.attr("enforcement"))) {
+            if let Some(p) = aj.child("documentProtection").filter(|p| on(p.attr("enforcement"))) {
+                forms_only = p.attr("edit") == Some("forms");
+            }
+            if !forms_only && aj.child("documentProtection").is_some_and(|p| on(p.attr("enforcement"))) {
                 return Err("el documento está protegido contra cambios".into());
             }
         }
@@ -625,6 +703,7 @@ impl Editor {
             groups: HashMap::new(),
             author: system_author(),
             search: Search::default(),
+            format: Default::default(),
             next_rev: 0,
             pre,
             images: Default::default(),
@@ -632,6 +711,11 @@ impl Editor {
             ids: vec![],
             order: HashMap::new(),
             linked: false,
+            forms_only,
+            form_hint: "Escribe aquí".into(),
+            filling: false,
+            on_sections: false,
+            refused: None,
             in_progress: vec![],
             done: vec![],
             undone: vec![],
@@ -639,6 +723,7 @@ impl Editor {
             base: 0,
             saved: 0,
             touched: HashSet::new(),
+            charts: vec![],
             pending: Pending { all: true, ..Default::default() },
             change: Change::All,
         };
@@ -675,10 +760,66 @@ impl Editor {
         let Block::Paragraph(current) = &mut self.doc.sections[s].blocks[b] else { return None };
         // Only valid if reading it alone gives the same as reading it in place.
         a.mark = current.mark.clone();
+        // Without text, it does not say that it is inside a form field: alone it would be forgotten.
+        if current.fonts.is_empty() && self.tree.root.child("body").is_none_or(|b| !b.elems().any(|x| x.id == new.id)) {
+            return None;
+        }
         if format!("{a:?}") != format!("{current:?}") {
             return None;
         }
         n.mark = current.mark.take();
+        *current = n;
+        self.doc.has_changes |= d.has_changes;
+        Some((s, b))
+    }
+    /// Like `reread_paragraph` for a paragraph inside a table of the body: only that table is read
+    /// again. Returns the section and block of the table.
+    fn reread_table(&mut self, old: &Elem, new: &Elem) -> Option<(usize, usize)> {
+        let pp = |e: &Elem| e.child("pPr").map(|p| format!("{:?}", p.to_node()));
+        if self.groups.get(&new.id) != Some(&0) || pp(old) != pp(new) {
+            return None;
+        }
+        let body = self.tree.root.child("body")?;
+        let mut path = body.path(new.id)?;
+        let top = body.at_path(&path[..1])?;
+        if path.len() < 2 || !top.is("tbl") || depends(top) || depends(old) {
+            return None;
+        }
+        path.remove(0);
+        let after = top.clone();
+        let mut before = after.clone();
+        *before.at_path_mut(&path)? = old.clone();
+        let (s, b) = self.doc.sections.iter().enumerate().find_map(|(i, s)| {
+            Some((i, s.blocks.iter().position(|b| {
+                let mut here = false;
+                if let Block::Table(_) = b {
+                    paragraphs(std::slice::from_ref(b), &mut |p| here |= p.id == new.id);
+                }
+                here
+            })?))
+        })?;
+        let mut root = self.tree.root.childless();
+        let mut alone = body.childless();
+        alone.children = vec![Child::E(before), Child::E(after)];
+        root.children.push(Child::E(alone));
+        let mut d = Document::read(&mut self.q, &self.part, &root.to_node(), &mut self.images).ok()?;
+        let mut v = std::mem::take(&mut d.sections.first_mut()?.blocks).into_iter();
+        let (Some(mut a), Some(mut n), None) = (v.next(), v.next(), v.next()) else { return None };
+        let current = self.doc.sections.get_mut(s)?.blocks.get_mut(b)?;
+        // List marks count from what comes before the table; typing does not change them.
+        let mut marks = vec![];
+        paragraphs(std::slice::from_ref(current), &mut |p| marks.push(p.mark.clone()));
+        for t in [&mut a, &mut n] {
+            let mut m = marks.iter();
+            cell_paragraphs(t, &mut |p| p.mark = m.next().cloned().flatten());
+            if m.next().is_some() {
+                return None;
+            }
+        }
+        // Only valid if reading it alone gives the same as reading it in place.
+        if format!("{a:?}") != format!("{current:?}") {
+            return None;
+        }
         *current = n;
         self.doc.has_changes |= d.has_changes;
         Some((s, b))
@@ -721,6 +862,75 @@ impl Editor {
         }
         Some((s, k))
     }
+    /// Reads only the paragraph made of two that were together, if nothing else depends on them.
+    fn reread_join(&mut self, a: &Elem, b: &Elem, new: &Elem) -> Option<(usize, usize)> {
+        if depends(a) || depends(b) || depends(new) || self.groups.get(&a.id) != Some(&0) || self.groups.get(&b.id) != Some(&0) {
+            return None;
+        }
+        let (s, k) = self.doc.sections.iter().enumerate().find_map(|(i, s)| Some((i, s.blocks.iter().position(|x| matches!(x, Block::Paragraph(p) if p.id == a.id))?)))?;
+        let mut root = self.tree.root.childless();
+        let mut body = self.tree.root.child("body")?.childless();
+        body.children = vec![Child::E(a.clone()), Child::E(b.clone()), Child::E(new.clone())];
+        root.children.push(Child::E(body));
+        let mut d = Document::read(&mut self.q, &self.part, &root.to_node(), &mut self.images).ok()?;
+        let mut v = std::mem::take(&mut d.sections.first_mut()?.blocks).into_iter();
+        let (Some(Block::Paragraph(va)), Some(Block::Paragraph(vb)), Some(Block::Paragraph(n)), None) = (v.next(), v.next(), v.next(), v.next()) else { return None };
+        let (Block::Paragraph(ca), Block::Paragraph(cb)) = (&self.doc.sections[s].blocks[k], self.doc.sections[s].blocks.get(k + 1)?) else { return None };
+        // Lists count from what comes before, and those after would count one less.
+        if [ca, cb, &n].iter().any(|p| p.mark.is_some() || p.prop.num.is_some()) {
+            return None;
+        }
+        // Only valid if read alone they come out as read in their place.
+        if format!("{va:?}{vb:?}") != format!("{ca:?}{cb:?}") {
+            return None;
+        }
+        let i = *self.order.get(&b.id)?;
+        let bl = &mut self.doc.sections[s].blocks;
+        bl[k] = Block::Paragraph(n);
+        bl.remove(k + 1);
+        self.doc.has_changes |= d.has_changes;
+        self.ids.remove(i);
+        self.order.remove(&b.id);
+        self.groups.remove(&b.id);
+        for (j, p) in self.ids.iter().enumerate().skip(i) {
+            self.order.insert(*p, j);
+        }
+        Some((s, k))
+    }
+    /// The block that shows a paragraph of the body or of a footnote, if after changing only that
+    /// paragraph the others are the same: no numbers after it move.
+    fn only_block(&self, old: &Elem, new: &Elem, had_number: bool) -> Option<(usize, usize)> {
+        let g = *self.groups.get(&new.id)? as usize;
+        let pp = |e: &Elem| e.child("pPr").map(|p| format!("{:?}", p.to_node()));
+        if (had_number || self.paragraph(new.id)?.prop.num.is_some()) && pp(old) != pp(new) {
+            return None;
+        }
+        let linked = |e: &Elem| {
+            let mut v = vec![];
+            e.walk(&mut |x| if x.id != e.id && depends(x) && !x.elems().any(depends) { v.push(format!("{:?}", x.to_node())) });
+            v
+        };
+        if linked(old) != linked(new) || new.child("pPr").is_some_and(depends) {
+            return None;
+        }
+        let note = g.checked_sub(1);
+        if note.is_some_and(|i| self.doc.notes.get(i).is_none_or(|n| n.final_)) {
+            return None;
+        }
+        self.doc.sections.iter().enumerate().find_map(|(i, s)| {
+            let k = s.blocks.iter().position(|b| {
+                let mut here = false;
+                paragraphs(std::slice::from_ref(b), &mut |p| {
+                    here |= match note {
+                        None => p.id == new.id,
+                        Some(n) => p.chunks.iter().any(|c| matches!(c.content, RunContent::Note(j) if j == n)),
+                    }
+                });
+                here
+            })?;
+            Some((i, k))
+        })
+    }
     /// Notes, comments, headers and footers, to edit them with the document.
     fn load_parts(&mut self) {
         let rels = self.q.relationships(&self.part);
@@ -746,6 +956,10 @@ impl Editor {
     }
     /// Part an element is in; `None` if it is the document.
     pub(crate) fn part_of_id(&self, id: u32) -> Option<usize> {
+        // The body itself, the usual container, without searching the other parts.
+        if self.tree.root.elems().any(|x| x.id == id) {
+            return None;
+        }
         self.others.iter().position(|p| p.tree.root.find(id).is_some())
     }
     /// Root of the tree an element is in.
@@ -778,7 +992,7 @@ impl Editor {
     fn reread(&mut self) -> R<()> {
         self.q.refresh();
         let p = std::mem::take(&mut self.pending);
-        if !p.all && p.paragraphs.is_empty() && p.split.is_empty() {
+        if !p.all && p.paragraphs.is_empty() && p.split.is_empty() && p.join.is_empty() {
             if p.comments {
                 // The text does not move: reading the comments again is enough.
                 let x = self.parsed_parts();
@@ -792,7 +1006,7 @@ impl Editor {
             }
             return Ok(());
         }
-        if let (false, false, [], [(v, a, b)]) = (p.all, p.comments, &p.paragraphs[..], &p.split[..]) {
+        if let (false, false, [], [(v, a, b)], []) = (p.all, p.comments, &p.paragraphs[..], &p.split[..], &p.join[..]) {
             if let Some((s, k)) = self.reread_split(v, a, b) {
                 #[cfg(debug_assertions)]
                 {
@@ -804,8 +1018,21 @@ impl Editor {
                 return Ok(());
             }
         }
-        if let (false, false, [(a, n)], []) = (p.all, p.comments, &p.paragraphs[..], &p.split[..]) {
-            if let Some((s, b)) = self.reread_paragraph(a, n) {
+        if let (false, false, [], [], [(a, b, n)]) = (p.all, p.comments, &p.paragraphs[..], &p.split[..], &p.join[..]) {
+            if let Some((s, k)) = self.reread_join(a, b, n) {
+                #[cfg(debug_assertions)]
+                {
+                    let x = self.parsed_parts();
+                    let d = Document::read_with(&mut self.q, &self.part, &self.tree.root.to_node(), &mut self.images, &x).map_err(err)?;
+                    assert!(format!("{:?}", d.sections) == format!("{:?}", self.doc.sections), "lectura rápida distinta al unir");
+                }
+                self.change = if self.change == Change::Nothing { Change::Join(s, k) } else { Change::All };
+                return Ok(());
+            }
+        }
+        let single = matches!((p.all, p.comments, &p.paragraphs[..], &p.split[..], &p.join[..]), (false, false, [_], [], []));
+        if let (true, [(a, n)]) = (single, &p.paragraphs[..]) {
+            if let Some((s, b)) = self.reread_paragraph(a, n).or_else(|| self.reread_table(a, n)) {
                 // In the tests, the shortcut must give the same as reading everything.
                 #[cfg(debug_assertions)]
                 {
@@ -818,11 +1045,14 @@ impl Editor {
                 return Ok(());
             }
         }
-        self.change = Change::All;
+        let had_number = p.paragraphs.first().and_then(|(_, n)| self.paragraph(n.id)).is_some_and(|p| p.prop.num.is_some());
+        let before = std::mem::replace(&mut self.change, Change::All);
         let n = self.tree.root.to_node();
         let x = self.parsed_parts();
         let (show, track_changes) = (self.doc.show_changes, self.doc.track_changes);
         let first_line = self.doc.sections.is_empty();
+        #[cfg(debug_assertions)]
+        let sections = std::mem::take(&mut self.doc.sections);
         let path = self.doc.field_data.path.take();
         self.doc = Document::read_with(&mut self.q, &self.part, &n, &mut self.images, &x).map_err(err)?;
         self.doc.field_data.path = path;
@@ -853,6 +1083,18 @@ impl Editor {
             }
         }
         self.order = self.ids.iter().enumerate().map(|(i, p)| (*p, i)).collect();
+        // Everything was read again, but only one block may need laying out.
+        if let (true, [(old, new)]) = (single, &p.paragraphs[..]) {
+            if let Some((s, b)) = self.only_block(old, new, had_number) {
+                #[cfg(debug_assertions)]
+                assert!(
+                    sections.len() == self.doc.sections.len() && sections.iter().zip(&self.doc.sections).enumerate().all(|(i, (x, y))| x.blocks.len() == y.blocks.len() && (0..x.blocks.len()).all(|k| (i, k) == (s, b) || format!("{:?}", x.blocks[k]) == format!("{:?}", y.blocks[k]))),
+                    "el cambio de un párrafo cambia otros"
+                );
+                let c = Change::Paragraph(s, b);
+                self.change = if before == Change::Nothing || before == c { c } else { Change::All };
+            }
+        }
         Ok(())
     }
     pub fn paragraph(&self, id: u32) -> Option<&Paragraph> {
@@ -886,6 +1128,12 @@ impl Editor {
     }
     pub fn final_(&self) -> TextPos {
         let p = self.ids[self.ids.len() - 1];
+        TextPos { p, i: self.len(p) }
+    }
+    /// End of the text `p` is in: the body, or that note, header or footer.
+    pub fn end_of(&self, p: u32) -> TextPos {
+        let g = self.groups.get(&p);
+        let Some(p) = self.ids.iter().rev().find(|x| self.groups.get(x) == g).copied() else { return self.final_() };
         TextPos { p, i: self.len(p) }
     }
     /// Previous or next paragraph.
@@ -930,6 +1178,17 @@ impl Editor {
     fn apply(&mut self, s: Subst) -> Option<Subst> {
         let comment = self.part_of_id(s.parent).is_some_and(|i| self.others[i].name.contains("comments"));
         let p = self.elem_mut(s.parent)?;
+        // An element «inside itself» is a change of its attributes.
+        if let [Child::E(e)] = &s.new_ones[..] {
+            if e.id == s.parent {
+                let mut e = e.clone();
+                e.children = std::mem::take(&mut p.children);
+                let mut old = std::mem::replace(p, e);
+                old.children.clear();
+                self.pending.all = true;
+                return Some(Subst { parent: s.parent, i: 0, n: 0, new_ones: vec![Child::E(old)] });
+            }
+        }
         let n = s.new_ones.len();
         let new = match &s.new_ones[..] {
             [Child::E(e)] if e.is("p") => Some(e.clone()),
@@ -944,11 +1203,13 @@ impl Editor {
             _ if comment => self.pending.comments = true,
             ([Child::E(v)], Some(n), _) if v.id == n.id => self.pending.paragraphs.push((v.clone(), n)),
             ([Child::E(v)], _, Some((a, b))) if v.id == a.id => self.pending.split.push((v.clone(), a, b)),
+            ([Child::E(a), Child::E(b)], Some(n), _) if a.id == n.id && b.is("p") => self.pending.join.push((a.clone(), b.clone(), n)),
             _ => self.pending.all = true,
         }
         Some(Subst { parent: s.parent, i: s.i, n, new_ones: old })
     }
     fn subst(&mut self, parent: u32, i: usize, n: usize, new_ones: Vec<Child>) {
+        self.guard_sections(parent, i, n, &new_ones);
         let Some(c) = self.apply(Subst { parent, i, n, new_ones }) else { return };
         let more = if self.linked { self.unlink_controls(&c) } else { vec![] };
         self.in_progress.push(c);
@@ -1010,7 +1271,12 @@ impl Editor {
         if !self.exists(sel.0) || !self.exists(sel.1) {
             return Err("el cursor no está en un texto que se pueda editar".into());
         }
-        let r = f(self).and_then(|d| self.reread().map(|_| d));
+        if self.forms_only && !self.filling {
+            return Err(forms::PROTECTED.into());
+        }
+        self.refused = None;
+        let r = f(self);
+        let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.reread().map(|_| d));
         match r {
             Ok(d) => {
                 if self.in_progress.is_empty() {
@@ -1321,6 +1587,9 @@ impl Editor {
         Ok(a)
     }
     pub fn delete(&mut self, s: Selection) -> R<Selection> {
+        if let Some(r) = self.type_in_form(s, "") {
+            return r;
+        }
         self.step(s, false, |e| e.delete_sel(s).map(|x| (x, x)))
     }
     /// Deletes a character or a word backwards (-1) or forwards (1).
@@ -1349,6 +1618,9 @@ impl Editor {
             return Err("ese campo no se puede borrar aquí".into());
         }
         // When tracking, the deleted text stays and the cursor skips it forwards.
+        if let Some(r) = self.type_in_form((a, b), "") {
+            return r;
+        }
         let before = t.len() as u32;
         let r = self.step((s, s), true, |e| e.delete_sel((a, b)).map(|x| (x, x)))?;
         if self.doc.track_changes && d > 0 && self.len(s.p) == before {
@@ -1360,6 +1632,9 @@ impl Editor {
     pub fn write(&mut self, sel: Selection, s: &str, format: &[CharFormat]) -> R<Selection> {
         if s.contains(['\u{c}', '\u{b}']) && !self.in_body(sel.1.p) {
             return Err("los saltos de página y de columna van en el texto del documento".into());
+        }
+        if let Some(r) = self.type_in_form(sel, s) {
+            return r;
         }
         let typed = sel.0 == sel.1 && format.is_empty();
         self.step(sel, typed, |e| {
@@ -1497,7 +1772,7 @@ impl Editor {
             e.reread()?;
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
-            let mut v: Vec<Elem> = r.0.iter().map(|y| e.tree.copy(y)).collect();
+            let mut v: Vec<Elem> = r.0.iter().map(|y| e.tree.copy(y)).flat_map(named_sections::without_sections).collect();
             for y in &mut v {
                 y.walk_mut(&mut |z| {
                     z.remove("sectPr");
@@ -1546,13 +1821,18 @@ impl Editor {
         let pattern = search::Pattern::new(de, self.search).map_err(|_| "la expresión regular no es válida")?;
         let s = self.step(sel, false, |e| {
             let mut end = sel;
+            let locked = if only.is_none() { e.protected_paragraphs() } else { HashSet::new() };
             for p in only.map_or_else(|| e.ids.clone(), |s| vec![s.p]) {
+                if locked.contains(&p) {
+                    continue;
+                }
                 let t = e.logical(p);
                 // Each place with its own replacement: `$1` and `&` differ from one to the next.
                 let mut v = pattern.replacements(&t, a);
                 if let Some(s) = only {
                     v.retain(|x| x.0 == s.i as usize);
                 }
+                e.keep_format(p, &mut v);
                 if v.is_empty() {
                     continue;
                 }
@@ -1606,7 +1886,39 @@ impl Editor {
                 CharFormat::Bold(b) => set(&["b", "bCs"], &[("val", on(*b))]),
                 CharFormat::Italic(b) => set(&["i", "iCs"], &[("val", on(*b))]),
                 CharFormat::Underline(b) => set(&["u"], &[("val", if *b { "single" } else { "none" })]),
-                CharFormat::Strike(b) => set(&["strike"], &[("val", on(*b))]),
+                CharFormat::Strike(b) => {
+                    set(&["strike"], &[("val", on(*b))]);
+                    set(&["dstrike"], &[("val", "0")]);
+                }
+                CharFormat::DoubleStrike(b) => {
+                    set(&["dstrike"], &[("val", on(*b))]);
+                    set(&["strike"], &[("val", "0")]);
+                }
+                CharFormat::UnderlineKind(None, _) => set(&["u"], &[("val", "none")]),
+                CharFormat::UnderlineKind(Some(k), c) => {
+                    let k = match k {
+                        Underline::Simple => "single",
+                        Underline::Double => "double",
+                        Underline::Points => "dotted",
+                        Underline::Dashed => "dash",
+                        Underline::Thick => "thick",
+                        Underline::Wave => "wave",
+                    };
+                    set(&["u"], &[("val", k), ("color", &c.map_or("auto".into(), |c| format!("{c:06X}")))])
+                }
+                // One rules out the other.
+                CharFormat::Caps(b) => {
+                    set(&["caps"], &[("val", on(*b))]);
+                    set(&["smallCaps"], &[("val", "0")]);
+                }
+                CharFormat::SmallCaps(b) => {
+                    set(&["smallCaps"], &[("val", on(*b))]);
+                    set(&["caps"], &[("val", "0")]);
+                }
+                CharFormat::Hidden(b) => set(&["vanish"], &[("val", on(*b))]),
+                CharFormat::Position(n) => set(&["vertAlign"], &[("val", ["subscript", "baseline", "superscript"][(n.signum() + 1) as usize])]),
+                CharFormat::Raise(p) => set(&["position"], &[("val", &((p * 2.).round().clamp(-3276., 3276.) as i32).to_string())]),
+                CharFormat::Spacing(p) => set(&["spacing"], &[("val", &((p * 20.).round().clamp(-31680., 31680.) as i32).to_string())]),
                 CharFormat::Size(t) => set(&["sz", "szCs"], &[("val", &((t * 2.).round().clamp(2., 3276.) as i32).to_string())]),
                 CharFormat::Font(f) => set(&["rFonts"], &[("ascii", f), ("hAnsi", f), ("eastAsia", f), ("cs", f)]),
                 CharFormat::Color(c) => set(&["color"], &[("val", &c.map_or("auto".into(), |c| format!("{c:06X}")))]),
@@ -1623,6 +1935,10 @@ impl Editor {
         }
     }
     fn apply_format(&mut self, s: Selection, v: &[CharFormat]) -> R<()> {
+        self.each_format(s, &mut |e, k| e.character(k, v))
+    }
+    /// Goes over the character properties (`rPr`) of a selection, creating those missing.
+    fn each_format(&mut self, s: Selection, change: &mut dyn FnMut(&mut Self, &mut Elem)) -> R<()> {
         let (a, b) = self.normalized(s);
         for p in self.spans((a, b)) {
             let mut f = self.fonts(p);
@@ -1640,7 +1956,7 @@ impl Editor {
                 let Some(r) = e.at_path_mut(&c[..c.len() - 1]).filter(|r| finished.insert(r.id)) else { continue };
                 self.rpr(r, &[]);
                 if let Some(k) = r.child_mut("rPr") {
-                    self.character(k, v);
+                    change(self, k);
                 }
             }
             // The paragraph mark, if the whole paragraph is selected.
@@ -1652,7 +1968,7 @@ impl Editor {
                 if let Some(q) = e.child_mut("pPr") {
                     self.rpr(q, PPR_ORDER);
                     if let Some(k) = q.child_mut("rPr") {
-                        self.character(k, v);
+                        change(self, k);
                     }
                 }
             }
@@ -1815,6 +2131,7 @@ impl Editor {
             for p in v {
                 let level = e.paragraph(p).and_then(|x| x.prop.num).map(|n| n.1 as i32);
                 let from_style = e.paragraph(p).is_some_and(|x| x.prop.num.is_some());
+                let now = if matches!(f, ParaFormat::Change(_)) { e.paragraph(p).map(|x| x.prop.clone()).unwrap_or_default() } else { PropP::default() };
                 let (pp, i, mut x) = e.place(p)?;
                 if x.child("pPr").is_none() {
                     let q = e.e("pPr", &[]);
@@ -1878,7 +2195,7 @@ impl Editor {
                             insert(q, k, PPR_ORDER);
                         }
                     }
-                    ParaFormat::Data(d) => e.set_data(q, d),
+                    ParaFormat::Change(d) => e.change_ppr(q, d, &now),
                     ParaFormat::LineSpacing(m) => {
                         let mut k = q.child("spacing").cloned().unwrap_or_else(|| e.e("spacing", &[]));
                         q.remove("spacing");
@@ -1956,6 +2273,7 @@ impl Editor {
         let name = if n.starts_with("heading") { n.to_string() } else { format!("{}{}", n[..1].to_uppercase(), &n[1..]) };
         let s = format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{name}\"/>{base}<w:qFormat/><w:pPr>{}</w:pPr><w:rPr>{}</w:rPr></w:style>", e.2, e.3);
         self.insert_style(&s)?;
+        self.number_new_heading(n, &id)?;
         Ok(id)
     }
     fn next_style(&mut self, id: &str) -> Option<String> {
@@ -2055,18 +2373,19 @@ impl Editor {
     }
     /// Row or column of the table the cursor is in: insert after or remove.
     pub fn table(&mut self, cur: TextPos, column: bool, removes: bool) -> R<Selection> {
+        if column {
+            return if removes { self.remove_column(cur) } else { self.insert_column(cur, true) };
+        }
         self.step((cur, cur), false, |e| {
             let outside = "el cursor no está en una tabla";
             let r = e.root(cur.p);
             let c = r.path(cur.p).ok_or(outside)?;
             let rise = |n: &str, c: &[usize]| (0..c.len()).rev().find(|k| r.at_path(&c[..*k]).is_some_and(|x| x.is(n)));
             let kf = rise("tr", &c).ok_or(outside)?;
-            let kc = rise("tc", &c).ok_or(outside)?;
             let kt = rise("tbl", &c[..kf]).ok_or(outside)?;
             let (parent, it) = (r.at_path(&c[..kt - 1]).ok_or(outside)?.id, c[kt - 1]);
             let mut t = r.at_path(&c[..kt]).ok_or(outside)?.clone();
             let row = r.at_path(&c[..kf]).ok_or(outside)?.id;
-            let cell = r.at_path(&c[..kc]).ok_or(outside)?.id;
             let is_blank = |e: &mut Editor, tc: &Elem| {
                 let mut n = e.tree.copy(tc);
                 let pp = n.child("p").and_then(|p| p.child("pPr")).cloned();
@@ -2080,34 +2399,7 @@ impl Editor {
             let i = t.children.iter().position(|h| matches!(h, Child::E(x) if x.id == row)).ok_or("esta tabla tiene una estructura que no se puede cambiar aquí")?;
             let mut target = None;
             let mut delete = false;
-            if column {
-                let simple = t.elems().filter(|x| x.is("tr")).all(|f| f.elems().filter(|x| x.is("tc")).all(|c| c.child("tcPr").is_none_or(|p| p.child("gridSpan").is_none())) && f.child("trPr").is_none_or(|p| p.child("gridBefore").is_none() && p.child("gridAfter").is_none()));
-                let equal: HashSet<usize> = t.elems().filter(|x| x.is("tr")).map(|f| f.elems().filter(|x| x.is("tc")).count()).collect();
-                if !simple || equal.len() != 1 || t.elems().any(|x| x.is("sdt")) {
-                    return Err("la tabla tiene celdas combinadas: sus columnas no se cambian aquí".into());
-                }
-                let n = equal.into_iter().next().unwrap_or(1);
-                let k = t.children.iter().nth(i).and_then(|h| if let Child::E(f) = h { f.elems().filter(|x| x.is("tc")).position(|x| x.id == cell) } else { None }).unwrap_or(0);
-                if removes && n == 1 {
-                    delete = true;
-                } else {
-                    for f in t.elems_mut().filter(|x| x.is("tr") || x.is("tblGrid")) {
-                        let what = if f.is("tr") { "tc" } else { "gridCol" };
-                        let mut v = f.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(x) if x.is(what))).map(|x| x.0);
-                        let Some(j) = v.nth(k) else { continue };
-                        let is_row = f.id == row;
-                        if removes {
-                            f.children.remove(j);
-                        } else if let Child::E(x) = f.children[j].clone() {
-                            let x = if what == "tc" { is_blank(e, &x) } else { e.tree.copy(&x) };
-                            if is_row {
-                                target = x.child("p").map(|p| p.id);
-                            }
-                            f.children.insert(j + 1, Child::E(x));
-                        }
-                    }
-                }
-            } else if removes {
+            if removes {
                 if t.elems().filter(|x| x.is("tr")).count() == 1 {
                     delete = true;
                 } else {
@@ -2210,12 +2502,17 @@ impl Editor {
     }
     /// Inserts an image in the line. Size in pixels.
     pub fn insert_image(&mut self, sel: Selection, b: Vec<u8>, ext: &str, w: u32, h: u32) -> R<Selection> {
+        self.insert_picture(sel, b, None, ext, w, h)
+    }
+    /// The same, with the SVG it was made from.
+    pub fn insert_picture(&mut self, sel: Selection, b: Vec<u8>, svg: Option<Vec<u8>>, ext: &str, w: u32, h: u32) -> R<Selection> {
         let dir = self.part.rsplit_once('/').map_or("word", |d| d.0).to_string();
-        let n = (1..).find(|n| ["png", "jpg", "jpeg", "gif", "bmp"].iter().all(|e| !self.q.exists(&format!("{dir}/media/imagen{n}.{e}")))).unwrap_or(1);
+        let n = (1..).find(|n| ["png", "jpg", "jpeg", "gif", "bmp", "svg"].iter().all(|e| !self.q.exists(&format!("{dir}/media/imagen{n}.{e}")))).unwrap_or(1);
         let kind = if ext == "jpg" { "image/jpeg".into() } else { format!("image/{ext}") };
         self.q.refresh();
         let part = self.part.clone();
         let rel = ooxml::parts::add_part(&mut self.q, &part, &format!("{dir}/media/imagen{n}.{ext}"), b, "image", &kind).map_err(err)?;
+        let svg = svg.map(|s| ooxml::parts::add_svg(&mut self.q, &part, &format!("{dir}/media/imagen{n}.svg"), s)).transpose().map_err(err)?.unwrap_or_default();
         // Never wider than the text.
         let max = self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(36.);
         let (aw, ah) = (w.max(1) as f32 * 0.75, h.max(1) as f32 * 0.75);
@@ -2237,7 +2534,7 @@ impl Editor {
                 }
             });
             let d = e.xml(&format!(
-                "<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{}\" name=\"Imagen {n}\"/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/picture\"><pic:pic xmlns:pic=\"{D}/picture\"><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"Imagen {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"{rel}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>",
+                "<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{}\" name=\"Imagen {n}\"/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/picture\"><pic:pic xmlns:pic=\"{D}/picture\"><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"Imagen {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"{rel}\">{svg}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>",
                 1000 + n
             ));
             let t = tab.and_then(|t| x.find_mut(t)).ok_or("no se puede poner la imagen aquí")?;
@@ -2263,7 +2560,12 @@ impl Editor {
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
         self.save_tracking();
-        let b = self.q.write().map_err(err)?;
+        let had = self.without_old_charts()?;
+        let b = self.q.write().map_err(err);
+        if let Some(c) = had {
+            self.q.changes = c;
+        }
+        let b = b?;
         let read = (|| {
             let mut q = Package::from_bytes(b.clone())?;
             let part = q.primary()?;

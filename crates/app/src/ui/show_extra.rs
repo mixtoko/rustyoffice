@@ -19,6 +19,8 @@ pub(in crate::ui) struct ShowExtra {
     /// Slides do not go on by their timings.
     pub manual: bool,
     pub rehearsal: Option<Rehearsal>,
+    /// The slide a jump left.
+    pub last: Option<usize>,
 }
 /// Time spent on each slide while rehearsing.
 pub(in crate::ui) struct Rehearsal {
@@ -204,6 +206,9 @@ impl App {
     }
     /// A window order the show decided while painting or from a dialog.
     pub fn show_command(&mut self) -> Option<WindowCommand> {
+        if let Some(o) = self.ask_sound() {
+            return Some(o);
+        }
         match self.show.as_mut()?.extra.pending.take()? {
             true => Some(WindowCommand::Fullscreen(true)),
             false => self.end_show(),

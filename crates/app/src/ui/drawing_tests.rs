@@ -180,7 +180,7 @@ fn freehand_text_and_basic_shapes() {
 fn rotate_flip_and_grid() {
     let mut b = drawing();
     b.app.drawing_op(OpD::Grid);
-    assert!(vd(&mut b).drawing.as_ref().unwrap().grid);
+    assert!(vd(&mut b).grid());
     // With the grid, what is drawn starts and ends on it.
     let r = draw_stroke(&mut b, 5, (101., 99.), (203., 152.));
     let c = shape(&mut b, r).bbox;
@@ -267,7 +267,8 @@ fn zoom_wheel_and_pages() {
     b.app.wheel(0., 40., Mods::default());
     b.paint();
     assert!(vd(&mut b).position.oy < oy);
-    b.action(Action::Zoom(0));
+    b.app.make(Action::Zoom(0));
+    b.paint();
     assert!((vd(&mut b).position.k - k0).abs() < 1e-4, "ver la página entera");
     // Pages: new, then the thumbnails reorder them.
     b.app.drawing_op(OpD::NewPage);
@@ -279,7 +280,7 @@ fn zoom_wheel_and_pages() {
 fn export_page_to_png_and_svg() {
     let mut b = drawing();
     draw_stroke(&mut b, 6, (100., 100.), (300., 200.));
-    let d = std::env::temp_dir().join(format!("oficina-dibujo-{}", std::process::id()));
+    let d = testdir::TempDir::new("drawing-export");
     std::fs::create_dir_all(&d).unwrap();
     let id = b.app.tabs[0].id;
     let Some(WindowCommand::SaveAs { name, .. }) = b.app.drawing_op(OpD::Export(false)) else { panic!("pide dónde") };
@@ -357,7 +358,7 @@ fn save_odg_and_reopen_it() {
     b.app.drawing_op(OpD::Tool(DrawCmd::Shape(5, 1)));
     let (p, q) = (pant(&mut b, (300., 200.)), pant(&mut b, (400., 300.)));
     drag(&mut b, p, q, 3);
-    let d = std::env::temp_dir().join(format!("oficina-dibujo-odg-{}", std::process::id()));
+    let d = testdir::TempDir::new("drawing-odg");
     std::fs::create_dir_all(&d).unwrap();
     let id = b.app.tabs[0].id;
     let Some(WindowCommand::SaveAs { name, .. }) = b.app.make(Action::SaveAs) else { panic!("pide dónde") };
@@ -407,4 +408,59 @@ fn recovery_copy_comes_back_as_drawing() {
     let id = b.app.tab_from_bytes("Dibujo 1".into(), "odg", bytes).unwrap();
     let i = b.app.tabs.iter().position(|p| p.id == id).unwrap();
     assert!(matches!(&b.app.tabs[i].view, View::Slides(v) if v.is_drawing() && v.without_notes));
+}
+
+/// The box of an elbow that leaves its shapes up or down is turned; its label is not.
+#[test]
+fn the_label_of_a_vertical_connector_is_level() {
+    let connector = |more: &str| format!(r#"<draw:connector draw:type="standard" draw:start-shape="a" draw:start-glue-point="2" draw:end-shape="b" draw:end-glue-point="0" svg:x1="6cm" svg:y1="4cm" svg:x2="6cm" svg:y2="12cm"{more}><text:p>No way</text:p></draw:connector>"#);
+    let rect = |id: &str, y: u32| format!(r#"<draw:rect draw:id="{id}" svg:x="4cm" svg:y="{y}cm" svg:width="4cm" svg:height="2cm"/>"#);
+    let page = format!("{}{}{}", rect("a", 2), rect("b", 12), connector(""));
+    let x = format!(r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.graphics"><office:automatic-styles><style:page-layout style:name="PM"><style:page-layout-properties fo:page-width="20cm" fo:page-height="20cm"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="PM"/></office:master-styles><office:body><office:drawing><draw:page draw:name="P" draw:master-page-name="M">{page}</draw:page></office:drawing></office:body></office:document>"#);
+    let d = testdir::TempDir::new("connector-label");
+    std::fs::create_dir_all(&d).unwrap();
+    let path = d.join("label.fodg");
+    std::fs::write(&path, x).unwrap();
+    let mut b = Bench::new();
+    b.app.open(path);
+    b.wait();
+    b.app.prepare_slides().unwrap();
+    b.paint();
+    let f = vd(&mut b).shapes().iter().find(|f| f.line).expect("the connector").clone();
+    assert!(f.rotation != 0. && f.text_rotation() == 0.);
+    let level = |v: &[Command]| v.iter().filter(|c| matches!(c, Command::Text { rotation, .. } if *rotation == 0.)).count();
+    let mut fonts = render::Fonts::default();
+    let q = vd(&mut b).editor.as_mut().unwrap().draw_shape(0, f.id, &mut fonts).unwrap().0;
+    assert!(level(&q) >= 2 && !q.iter().any(|c| matches!(c, Command::Text { rotation, .. } if *rotation != 0.)));
+    // On the right of the line, at its beginning.
+    let h = f.text.as_ref().unwrap().checkpoints.clone();
+    let top = 4. * 72. / 2.54;
+    assert!(h[0].x > 6. * 72. / 2.54 && h[0].x < 6. * 72. / 2.54 + 12. && h[0].y > top && h[0].y < top + 12., "{h:?}");
+    // The cursor stands and goes where the click says; the selection shows.
+    let last = h.last().unwrap();
+    let at = vd(&mut b).pos_at(f.id, last.x + last.x_of(last.end) - 0.5, last.y + last.h / 2.);
+    assert_eq!(at.i, 6);
+    let first = vd(&mut b).pos_at(f.id, h[0].x, h[0].y + 2.);
+    assert_eq!(first.i, 0);
+    vd(&mut b).write_to(f.id, Some(at), at);
+    b.app.paste("!");
+    b.paint();
+    let v = vd(&mut b);
+    let tv = v.shape(f.id).unwrap().text.clone().unwrap();
+    assert_eq!(tv.checkpoints.iter().map(|h| h.log.as_str()).collect::<String>(), "No way!");
+    assert!(tv.upright);
+    // Kept in ODG as it was, with nothing added; other formats are refused, and nothing is written.
+    let odg = d.join("label.odg");
+    b.app.convert_to(&odg).unwrap();
+    let mut q = ooxml::Package::open(&odg).unwrap();
+    let x = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    let i = x.find("<draw:connector").unwrap();
+    let tag = &x[i..i + x[i..].find('>').unwrap()];
+    assert!(x.contains("No way!") && !tag.contains("transform") && !x.contains("writing-mode") && !x.contains("upright"), "{x}");
+    let before = std::fs::read_dir(&d).unwrap().count();
+    for ext in ["pptx", "docx", "ppt", "nothing"] {
+        let e = b.app.convert_to(&d.join(format!("label.{ext}"))).unwrap_err();
+        assert!(e.contains(ext) && e.contains(".odg"), "{e}");
+    }
+    assert_eq!(std::fs::read_dir(&d).unwrap().count(), before);
 }

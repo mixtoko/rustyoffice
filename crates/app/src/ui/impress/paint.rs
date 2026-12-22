@@ -39,6 +39,7 @@ impl SlidesView {
     }
     pub fn paint(&mut self, l: &mut Canvas, painter: &mut Painter, f: &mut Fonts, area: Rect, e: f32, t: &Theme) {
         self.ensure(f);
+        self.sync_points();
         if self.extra.mode == Mode::Sorter {
             return self.paint_mode(l, painter, f, area, e, t);
         }
@@ -60,7 +61,11 @@ impl SlidesView {
         self.layer(&mut o, t);
         self.badges(&mut o, f, t);
         self.media_marks(&mut o);
+        self.crop_layer(&mut o);
+        self.cells_layer(&mut o, t);
+        self.comments_layer(&mut o, f, t);
         self.drawing_layer(&mut o, t);
+        self.curve_layer(&mut o, t);
         self.draw_overlays(&mut o, f, t);
         painter.paint(l, &o, e, 0., 0.);
         l.pop_clip();
@@ -95,6 +100,8 @@ impl SlidesView {
             }
             if i == self.current {
                 l.rect((tx - 3.) * e, (ty - 3.) * e, (mw + 6.) * e, (mh + 6.) * e, t.accent);
+            } else if self.is_picked(i) {
+                l.rect((tx - 2.) * e, (ty - 2.) * e, (mw + 4.) * e, (mh + 4.) * e, t.accent);
             } else {
                 l.rect((tx - 1.) * e, (ty - 1.) * e, (mw + 2.) * e, (mh + 2.) * e, t.line);
             }
@@ -107,7 +114,7 @@ impl SlidesView {
                 o.push(Command::Line { x0: tx, y0: ty + mh, x1: tx + mw, y1: ty, thickness: 1., color: t.muted, dash: Dash::Solid });
             }
             let num = f.shape_text(&face, &(i + 1).to_string());
-            let color = if i == self.current { t.accent } else if hidden { t.muted } else { t.text };
+            let color = if self.is_picked(i) { t.accent } else if hidden { t.muted } else { t.text };
             o.push(Command::Text { x: x + 22. - num.width * 13., y: ty + 12., size: 13., color, shape: num, rotation: 0. });
         }
         if let Gesture::Mini { a, moved: true, .. } = self.gesture {
@@ -149,15 +156,17 @@ impl SlidesView {
         let mut moved: Vec<(usize, usize)> = if d != (0., 0.) { self.shapes().iter().filter(|f| self.sel.contains(&f.id)).map(|f| f.commands).collect() } else { vec![] };
         moved.sort();
         let cmds = &page_idx.commands;
-        let mut a = 0;
-        // What is being moved, in its place in the stack and offset.
-        for (i0, i1) in moved {
-            let (i0, i1) = (i0.clamp(a, cmds.len()), i1.clamp(a, cmds.len()));
-            painter.paint(l, &cmds[a..i0], ke, x0, y0);
-            painter.paint(l, &cmds[i0..i1], ke, x0 + d.0 * ke, y0 + d.1 * ke);
-            a = i1;
+        if !self.paint_dragging(l, painter, &page_idx, &moved, d, (ke, x0, y0)) {
+            let mut a = 0;
+            // What is being moved, in its place in the stack and offset.
+            for (i0, i1) in moved {
+                let (i0, i1) = (i0.clamp(a, cmds.len()), i1.clamp(a, cmds.len()));
+                painter.paint(l, &cmds[a..i0], ke, x0, y0);
+                painter.paint(l, &cmds[i0..i1], ke, x0 + d.0 * ke, y0 + d.1 * ke);
+                a = i1;
+            }
+            painter.paint(l, &cmds[a..], ke, x0, y0);
         }
-        painter.paint(l, &cmds[a..], ke, x0, y0);
         // Sample text of empty placeholders, except where text is being typed.
         let type_text = self.text.as_ref().map(|t| t.shape);
         for fv in self.shapes() {
@@ -190,7 +199,7 @@ impl SlidesView {
         let line = |o: &mut Vec<Command>, a: (f32, f32), b: (f32, f32), color: u32, p: Dash| o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.2, color, dash: p });
         for fv in self.shapes() {
             let type_text = self.text.as_ref().is_some_and(|x| x.shape == fv.id);
-            if !self.sel.contains(&fv.id) && !type_text {
+            if !self.sel.contains(&fv.id) && !type_text || self.editing_points() {
                 continue;
             }
             if fv.line && !type_text {
@@ -207,6 +216,9 @@ impl SlidesView {
             let master = if type_text { Dash::Dashed } else { Dash::Solid };
             for k in 0..4 {
                 line(o, c[k], c[(k + 1) % 4], t.accent, master);
+            }
+            if self.extra.crop == Some(fv.id) {
+                continue;
             }
             if !type_text && self.gesture == Gesture::Nothing || matches!(self.gesture, Gesture::Move { .. }) && !type_text {
                 for (px, py) in self.handles(fv) {
@@ -257,7 +269,7 @@ impl SlidesView {
         let (Some(t), Some(tv)) = (&self.text, self.current_text_view()) else { return };
         let k = self.position.k;
         let (a, b) = t.range();
-        if a != b && fv.rotation == 0. {
+        if a != b && fv.text_rotation() == 0. {
             for h in &tv.checkpoints {
                 if h.para < a.p || h.para > b.p {
                     continue;
@@ -275,7 +287,8 @@ impl SlidesView {
             }
         }
         if let Some((x, y, h)) = cursor_pos(tv, t.cur) {
-            let (a, b) = (self.to_screen(Some(fv), (x, y)), self.to_screen(Some(fv), (x, y + h)));
+            let on = |p| self.to_screen(None, rotate(p, fv, fv.text_rotation()));
+            let (a, b) = (on((x, y)), on((x, y + h)));
             o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.6, color: INK, dash: Dash::Solid });
         }
     }
@@ -319,7 +332,7 @@ impl SlidesView {
 }
 
 /// A small circle as a polygon.
-fn circle(x: f32, y: f32, r: f32) -> Vec<(f32, f32)> {
+pub(super) fn circle(x: f32, y: f32, r: f32) -> Vec<(f32, f32)> {
     (0..16).map(|k| (k as f32 * std::f32::consts::TAU / 16.).sin_cos()).map(|(s, c)| (x + r * c, y + r * s)).collect()
 }
 /// Rotates a point around the centre of the shape.
@@ -337,27 +350,17 @@ pub(in crate::ui) fn cursor_pos(tv: &presentation::TextView, pos: BodyPos) -> Op
     let x = h.x + if pos.i <= h.begin { 0. } else { h.x_of(pos.i) };
     Some((x, h.y, h.h))
 }
-/// Layout of the notes when not typing in them, the same as the field's.
-fn notes_box(s: &str, n: Rect, face: &Arc<render::Face>) -> Rect {
+/// Where the notes' text goes, the same typing in them or not.
+fn notes_box(n: Rect, face: &Arc<render::Face>) -> Rect {
     let step = face.height() * NOTES_SIZE;
-    let single = !s.contains('\n');
-    [n[0] + 12., n[1] + 8., n[2] - 24., if single { step } else { (n[3] - 14.).max(step) }]
+    [n[0] + 12., n[1] + 8., (n[2] - 24.).max(step), (n[3] - 14.).max(step)]
 }
 pub(in crate::ui) fn notes_byte_at(s: &str, n: Rect, x: f32, y: f32, f: &mut Fonts) -> usize {
     let face = f.find("Carlito", false, false);
-    let c = notes_box(s, n, &face);
-    let step = face.height() * NOTES_SIZE;
-    let y0 = if s.contains('\n') { c[1] + 1. } else { c[1] };
-    let l = ((y - y0) / step).floor().max(0.) as usize;
-    let mut begin = 0;
-    let lines: Vec<&str> = s.split('\n').collect();
-    for (k, t) in lines.iter().enumerate() {
-        if k == l.min(lines.len() - 1) {
-            return begin + f.shape_text(&face, t).byte_at((x - c[0]) / NOTES_SIZE).min(t.len());
-        }
-        begin += t.len() + 1;
-    }
-    s.len()
+    let c = notes_box(n, &face);
+    let wrap = super::wrap::wrap(f, &face, s, c[2], NOTES_SIZE);
+    let e = bar::DrawnField { bbox: c, dx: 0., y0: c[1] + 1., step: face.height() * NOTES_SIZE, size: NOTES_SIZE, face, wrap };
+    super::wrap::byte_at(f, s, &e, x, y)
 }
 
 impl App {
@@ -380,11 +383,12 @@ impl App {
         o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: n[3], color: t.field });
         o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: 1., color: t.line });
         let face = self.fonts.find("Carlito", false, false);
-        let c = notes_box(&text, n, &face);
+        let c = notes_box(n, &face);
+        let rows = self.notes_rows(&text, c, &face, NOTES_SIZE);
         match field {
             Some(k) => {
                 o.extend(render::frame(n[0] + 2., n[1] + 2., n[2] - 4., n[3] - 4., 1.5, t.accent));
-                let e = self.paint_field(o, &k, c, &face, NOTES_SIZE, t.text, t);
+                let e = self.paint_wrapped_field(o, &k, c, &face, NOTES_SIZE, t.text, t, rows);
                 self.underline_field(o, &k.text, &e, Some(k.cur), Some(i));
                 self.drawn_fields.push((FieldId::Notes, e));
                 self.areas.push((n, Action::TextField(FieldId::Notes)));
@@ -394,17 +398,18 @@ impl App {
                     self.label(o, "Haga clic para añadir notas", c[0], c[1] + c[3].min(face.height() * NOTES_SIZE) / 2., NOTES_SIZE, t.muted, false);
                 } else {
                     let step = face.height() * NOTES_SIZE;
-                    let y0 = if text.contains('\n') { c[1] + 1. } else { c[1] };
+                    let y0 = c[1] + 1.;
                     o.push(Command::Clip { x: n[0], y: n[1] + 1., w: n[2], h: n[3] - 1. });
-                    for (l, s) in text.split('\n').enumerate() {
-                        let base = y0 + l as f32 * step + (face.ascent + face.line_gap) * NOTES_SIZE;
+                    for r in 0..rows.len() {
+                        let base = y0 + r as f32 * step + (face.ascent + face.line_gap) * NOTES_SIZE;
                         if base > n[1] + n[3] + step {
                             break;
                         }
-                        let shape = self.fonts.shape_text(&face, s);
+                        let (a, b) = super::wrap::row(&text, &rows, r);
+                        let shape = self.fonts.shape_text(&face, &text[a..b]);
                         o.push(Command::Text { x: c[0], y: base, size: NOTES_SIZE, color: t.text, shape, rotation: 0. });
                     }
-                    let e = bar::DrawnField { bbox: [c[0], n[1] + 1., n[2], n[3] - 1.], dx: 0., y0, step, size: NOTES_SIZE, face: face.clone() };
+                    let e = bar::DrawnField { bbox: [c[0], n[1] + 1., n[2], n[3] - 1.], dx: 0., y0, step, size: NOTES_SIZE, face: face.clone(), wrap: rows };
                     self.underline_field(o, &text, &e, None, Some(i));
                     o.push(Command::EndClip);
                 }
@@ -419,6 +424,7 @@ impl App {
         let height = bar::FORMAT_BAR_HEIGHT;
         o.push(Command::Rect { x: 0., y, w: aw, h: height, color: t.bar });
         o.push(Command::Rect { x: 0., y: y + height - 1. / self.e, w: aw, h: 1. / self.e, color: t.line });
+        let brush = self.brush.is_some();
         let Some(v) = self.slides() else { return };
         let e = v.appearance();
         let m = y + height / 2.;
@@ -434,6 +440,7 @@ impl App {
         let v = vec![
             I(Icon::Undo, false, Action::Undo),
             I(Icon::Redo, false, Action::Redo),
+            I(Icon::Brush, brush, Action::Letters(letters::Op::Brush)),
             Separator,
             L("Nueva".into(), 66., p(Op::NewSlideMenu)),
             L("Insertar".into(), 78., p(Op::InsertMenu)),
@@ -448,6 +455,7 @@ impl App {
             T("S", e.underline, Action::Underline),
             I(Icon::Char(e.color), false, Action::MenuColor(false)),
             I(Icon::Fill(None), false, Action::MenuColor(true)),
+            T("x²", e.position != 0, Action::Letters(letters::Op::Menu)),
             L("Contorno".into(), 86., p(Op::OutlineMenu)),
             Separator,
             I(Icon::Left, e.align == 0, Action::HAlign(0)),
@@ -459,6 +467,7 @@ impl App {
             I(Icon::Numbers, e.list == 2, Action::ListText(true)),
             I(Icon::Indent(false), false, Action::Indent(-1)),
             I(Icon::Indent(true), false, Action::Indent(1)),
+            L("Lista".into(), 60., p(Op::Extra(super::OpX::Obj(super::OpO::ListMenu)))),
             Separator,
             L("Organizar".into(), 90., p(Op::ArrangeMenu)),
             L("Diseño".into(), 72., p(Op::LayoutMenu)),

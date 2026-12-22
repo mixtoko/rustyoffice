@@ -170,9 +170,9 @@ fn links_set_read_and_removed() {
     let (f, c) = title(&mut e, 0);
     let (c, _) = e.write(0, f, c, P0, P0, "Ver la web", &[]).unwrap();
     let (a, b) = (BodyPos { p: 0, i: 4 }, BodyPos { p: 0, i: 10 });
-    let c = e.link(0, f, c, a, b, Some("https://example.org/a?b=1&c=2")).unwrap();
-    assert_eq!(e.link_at(0, c, BodyPos { p: 0, i: 6 }).as_deref(), Some("https://example.org/a?b=1&c=2"));
-    assert_eq!(e.link_at(0, c, BodyPos { p: 0, i: 2 }), None);
+    let c = e.link(0, f, c, a, b, Some(&crate::ClickAction::Web("https://example.org/a?b=1&c=2".into()))).unwrap();
+    assert_eq!(e.link_range(0, c, BodyPos { p: 0, i: 6 }).map(|l| l.0), Some(crate::ClickAction::Web("https://example.org/a?b=1&c=2".into())));
+    assert_eq!(e.link_range(0, c, BodyPos { p: 0, i: 2 }), None);
     assert_eq!(e.link_range(0, c, BodyPos { p: 0, i: 10 }).map(|x| (x.1, x.2)), Some((a, b)), "at its end too");
     let bytes = e.bytes().unwrap();
     let rels = part(&bytes, "ppt/slides/_rels/slide1.xml.rels");
@@ -182,10 +182,10 @@ fn links_set_read_and_removed() {
     assert_eq!(&*p.pages[0].links[0].target, "https://example.org/a?b=1&c=2");
     // One step to undo, and taking it away.
     assert!(e.undo(false));
-    assert_eq!(e.link_at(0, c, BodyPos { p: 0, i: 6 }), None);
+    assert_eq!(e.link_range(0, c, BodyPos { p: 0, i: 6 }), None);
     assert!(e.undo(true));
     e.link(0, f, c, a, b, None).unwrap();
-    assert_eq!(e.link_at(0, c, BodyPos { p: 0, i: 6 }), None);
+    assert_eq!(e.link_range(0, c, BodyPos { p: 0, i: 6 }), None);
     assert!(reread(e.bytes().unwrap()).pages[0].links.is_empty());
 }
 
@@ -254,4 +254,35 @@ fn broken_data_does_not_break() {
     e.move_slide(5, 0).unwrap();
     assert_eq!(relative("ppt/slides", "ppt/media/a.png"), "../media/a.png");
     assert_eq!(relative("ppt", "ppt/slides/s.xml"), "slides/s.xml");
+}
+
+/// Found by the fuzzer: a slide or relationship identifier at the top of the range overflowed
+/// when the editor worked out the next free one.
+#[test]
+fn identifiers_at_the_top_are_refused() {
+    let mut e = Editor::blank();
+    e.new_slide(None, 0).unwrap();
+    let b = e.bytes().unwrap();
+    let pres = part(&b, "ppt/presentation.xml");
+    let rels = part(&b, "ppt/_rels/presentation.xml.rels");
+    let sid = pres.split("<p:sldId id=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    let rid = rels.split("Id=\"rId").nth(1).unwrap().split('"').next().unwrap().to_string();
+    let with = |pres: &str, rels: &str| {
+        let mut q = Package::from_bytes(b.clone()).unwrap();
+        q.set("ppt/presentation.xml", pres.as_bytes().to_vec());
+        q.set("ppt/_rels/presentation.xml.rels", rels.as_bytes().to_vec());
+        Editor::from_package(Package::from_bytes(q.write().unwrap()).unwrap())
+    };
+    for n in ["4294967295", "4294967294", "4293967296"] {
+        let p = pres.replacen(&format!("id=\"{sid}\""), &format!("id=\"{n}\""), 1);
+        assert!(with(&p, &rels).is_err(), "sldId {n}");
+        let r = rels.replace(&format!("\"rId{rid}\""), &format!("\"rId{n}\""));
+        let p = pres.replace(&format!("\"rId{rid}\""), &format!("\"rId{n}\""));
+        assert!(with(&p, &r).is_err(), "rId{n}");
+    }
+    // Large identifiers that leave room are fine.
+    let p = pres.replacen(&format!("id=\"{sid}\""), "id=\"2147483647\"", 1);
+    let mut e = with(&p, &rels).unwrap();
+    e.new_slide(None, 0).unwrap();
+    assert_eq!(reread(e.bytes().unwrap()).pages.len(), 3);
 }

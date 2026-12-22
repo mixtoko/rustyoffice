@@ -1,7 +1,7 @@
 //! What a person types into a cell, according to the locale:
 //! `1.234,5` and `31/12/2026` in es-ES, `1,234.5` and `12/31/2026` in en-US.
 use ooxml::format::series;
-use ooxml::regional::{current, Conventions};
+use ooxml::regional::{current, Conventions, Language};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Class {
@@ -27,6 +27,14 @@ fn decimal(t: &str, cv: &Conventions) -> Option<(f64, bool, u8)> {
     let (m, e) = match t.find(['e', 'E']) {
         Some(i) => (&t[..i], Some(&t[i + 1..])),
         None => (t, None),
+    };
+    // Where thousands go with a space (fr-FR, pt-PT), any space groups them.
+    let spaced;
+    let m = if cv.thousands.is_whitespace() && m.contains([' ', '\u{202f}']) {
+        spaced = m.replace([' ', '\u{202f}'], cv.thousands.encode_utf8(&mut [0; 4]));
+        spaced.as_str()
+    } else {
+        m
     };
     let (int_part, dec) = m.split_once(cv.decimal).unwrap_or((m, ""));
     if int_part.is_empty() && dec.is_empty() || !dec.bytes().all(|b| b.is_ascii_digit()) {
@@ -61,10 +69,16 @@ fn decimal(t: &str, cv: &Conventions) -> Option<(f64, bool, u8)> {
 
 fn month(t: &str, cv: &Conventions) -> Option<u32> {
     let t = t.trim_end_matches(['.', ',']).to_lowercase();
-    if t == "set" && !cv.english {
+    if t == "set" && cv.language == Language::Es {
         return Some(9);
     }
-    cv.months.iter().map(|m| m.to_lowercase()).position(|m| m == t || t.chars().count() >= 3 && t.chars().count() <= 4 && m.starts_with(&t)).map(|i| i as u32 + 1)
+    let n = t.chars().count();
+    cv.months
+        .iter()
+        .zip(cv.months_short)
+        .map(|(m, c)| (m.to_lowercase(), c.trim_end_matches('.').to_lowercase()))
+        .position(|(m, c)| m == t || c == t || (3..=4).contains(&n) && m.starts_with(&t))
+        .map(|i| i as u32 + 1)
 }
 fn year(t: &str) -> Option<i64> {
     let n: i64 = t.parse().ok()?;
@@ -76,8 +90,11 @@ fn year(t: &str) -> Option<i64> {
 }
 fn date(t: &str, today: f64, f1904: bool, cv: &Conventions) -> Option<(f64, Class)> {
     let t = t.trim();
-    let sep = ['/', '-'].into_iter().find(|s| t.contains(*s)).or_else(|| t.contains(' ').then_some(' '))?;
-    let p: Vec<&str> = t.split(sep).map(|x| x.trim().trim_end_matches(',')).filter(|x| *x != "de" && !x.is_empty()).collect();
+    // A German dot separates numbers only («31.12.2026»): in «31. Dezember» the space does.
+    let dot = (cv.date_separator != '/' && !t.contains(' ')).then_some(cv.date_separator);
+    let sep = ['/', '-'].into_iter().chain(dot).find(|s| t.contains(*s)).or_else(|| t.contains(' ').then_some(' '))?;
+    // «31 de diciembre de 2025», «31. Dezember 2025», «31.12.2025», «31.12.».
+    let p: Vec<&str> = t.split(sep).map(|x| x.trim().trim_end_matches(',')).map(|x| if sep == ' ' { x.trim_end_matches('.') } else { x }).filter(|x| *x != "de" && !x.is_empty()).collect();
     let num = |t: &str| (t.len() <= 2 && !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())).then(|| t.parse::<u32>().ok()).flatten();
     let m = |t: &str| num(t).filter(|n| (1..=12).contains(n)).or_else(|| month(t, cv));
     // With numbers only the locale says which is the day; a month name says it itself.
@@ -144,15 +161,21 @@ pub fn number_with(t: &str, today: f64, f1904: bool, cv: &Conventions) -> Option
         let (v, _, d) = decimal(r.trim_end(), cv)?;
         return Some((v / 100., Class::Percent(d)));
     }
-    // The locale's currency, and the euro and the dollar anywhere: «5 €», «$1,200», «-$3», «$-3».
-    for s in [cv.currency.chars().next().unwrap_or('€'), '€', '$'] {
+    // The locale's currency, and the euro and the dollar anywhere: «5 €», «$1,200», «-$3», «$-3»,
+    // «R$ 5». A symbol of more than one letter comes back as `¤`: the locale's currency.
+    for s in [cv.currency, "€", "$"] {
         let (neg, r) = match t.strip_prefix('-') {
             Some(r) if r.trim_start().starts_with(s) => (true, r.trim_start()),
             _ => (false, t),
         };
         if let Some(r) = r.strip_suffix(s).or(r.strip_prefix(s)) {
             let (v, _, d) = decimal(r.trim(), cv)?;
-            return Some((if neg { -v } else { v }, Class::Currency(if d > 0 { 2 } else { 0 }, s)));
+            let mut c = s.chars();
+            let symbol = match (c.next(), c.next()) {
+                (Some(x), None) => x,
+                _ => '¤',
+            };
+            return Some((if neg { -v } else { v }, Class::Currency(if d > 0 { 2 } else { 0 }, symbol)));
         }
     }
     if let Some((v, thousands, d)) = decimal(t, cv) {

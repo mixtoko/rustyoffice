@@ -4,6 +4,7 @@ use super::*;
 use crate::word_view::ObjectView;
 use document::edit::{Editor, Selection};
 
+mod ruler;
 mod dialog;
 mod styles;
 mod navigator;
@@ -12,13 +13,31 @@ mod page;
 pub(super) mod paragraph_extra;
 mod tables;
 mod typography_ui;
+mod index_ui;
+mod references;
+mod hyphen_ui;
+mod table_tools;
+mod autotext;
+mod drag_text;
+mod table_size;
+mod sections_ui;
+mod frame_ui;
+mod groups_ui;
 pub(super) use typography_ui::MORE_FIELDS;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod page_tests;
 #[cfg(test)]
+mod gallery_tests;
+#[cfg(test)]
+mod ruler_tests;
+#[cfg(test)]
 mod tests_typography;
+#[cfg(test)]
+mod tools_tests;
+#[cfg(test)]
+mod references_tests;
 
 /// Width of the side panels.
 const PANEL_WIDTH: f32 = 260.;
@@ -28,6 +47,14 @@ const ROW_H: f32 = 24.;
 pub(super) enum Am {
     Nothing,
     ViewMenu,
+    /// Shows or hides the rulers.
+    Rulers,
+    /// A press on the ruler: the vertical one is `true`.
+    Ruler(bool),
+    /// The kind of tab stop that a click puts.
+    RulerTab,
+    /// Shows or hides spaces, tabs and ends of paragraph.
+    Marks,
     Navigator,
     Styles,
     // Styles panel.
@@ -87,9 +114,49 @@ pub(super) enum Am {
     ParagraphLineNumbers,
     Thesaurus,
     PictureWatermark,
+    // Alphabetical index: an entry, or the index.
+    IndexEntry,
+    AlphabeticalIndex,
+    HyphenOptions,
+    // References, indexes and citations.
+    ReferencesMenu,
+    Reference,
+    Contents,
+    Citation,
+    Sources,
+    Bibliography,
+    UpdateAll,
+    // Table tools.
+    TableFormula,
+    UpdateFormulas,
+    TableProps,
+    /// Whole documents, pages turned for a selection, columns, note numbers and every shape.
+    InsertDocument,
+    TurnPage,
+    ColumnsDialog,
+    NotesDialog,
+    NamedSections,
+    /// The objects chosen in a group, or a group taken apart.
+    Group,
+    Ungroup,
+    MoreShapes,
+    AutoText,
+    TableSize,
+    TableBorders,
+    /// The same width for the columns (true), or the same height for the rows.
+    Distribute(bool),
+    TableAutoFormat,
+    SplitTable,
+    JoinTables,
+    FramePosition,
     // Dialog.
     Focus(u8),
     Change(u8, i8),
+    /// A line of a list.
+    Row(u8, u32),
+    /// The list of a field with one, or its palette, and the colour chosen.
+    Pick(u8),
+    Color(u8, Option<u32>),
     Accept,
     Cancel,
 }
@@ -101,7 +168,23 @@ pub(super) struct WriterLayout {
     dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
     drag_obj: Option<objects::ObjectDrag>,
+    autotext: Option<autotext::Entries>,
     column: Option<tables::Column>,
+    /// Formatting marks are shown; `None` until a document is seen.
+    marks: Option<bool>,
+    pub(super) ruler: ruler::Ruler,
+}
+const MARKS_KEY: &str = "marcas_de_formato";
+impl WriterLayout {
+    pub(super) fn marks(&mut self) -> bool {
+        *self.marks.get_or_insert_with(|| crate::settings::current().value(MARKS_KEY) == Some("si"))
+    }
+    fn toggle_marks(&mut self) {
+        let on = !self.marks();
+        self.marks = Some(on);
+        // Not being able to remember it is no reason to bother.
+        let _ = crate::settings::change(|a| a.set(MARKS_KEY, if on { "si" } else { "no" }));
+    }
 }
 
 impl App {
@@ -131,6 +214,7 @@ impl App {
         if self.writer_layout.styles.is_some() && c[2] > PANEL_WIDTH + 200. {
             c[2] -= PANEL_WIDTH;
         }
+        self.reserve_ruler();
     }
     /// Box of a side panel (`right_side` is the styles one).
     fn panel_box(&self, right_side: bool, ah: f32) -> Rect {
@@ -145,7 +229,8 @@ impl App {
         }
         self.paint_object(o, t);
         self.paint_column(o, t);
-        if self.writer_layout.nav.is_some() && self.content[0] > 0. {
+        self.paint_ruler(o, aw, t);
+        if self.writer_layout.nav.is_some() && self.content[0] >= PANEL_WIDTH {
             self.paint_nav(o, self.panel_box(false, ah), t);
         }
         if self.writer_layout.styles.is_some() && self.content[0] + self.content[2] + SCROLLBAR_WIDTH < aw - 1. {
@@ -175,19 +260,34 @@ impl App {
                 let c = self.areas.iter().find(|z| z.1 == Action::WriterLayout(Am::ViewMenu)).map(|z| z.0).unwrap_or([self.menu_pos.0, self.menu_pos.1, 0., 0.]);
                 self.menu_pos = (c[0], c[1] + c[3] + 1.);
                 let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
-                let v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "Ctrl+F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles))];
+                let mut v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "Ctrl+F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
+                v.push(rule());
+                v.extend(self.view_options());
                 self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
             }
             Am::Navigator => self.toggle_nav(),
             Am::Styles => self.toggle_styles(),
+            Am::Marks => self.writer_layout.toggle_marks(),
+            Am::Rulers => self.writer_layout.ruler.toggle(),
+            Am::Ruler(vertical) => self.ruler_press(vertical),
+            Am::RulerTab => self.writer_layout.ruler.next_kind(),
             Am::Apply(_) | Am::Modify(_) | Am::Backspace(_) | Am::NewStyle | Am::Others => self.styles_cmd(a),
             Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) => self.nav_cmd(a),
-            Am::Focus(_) | Am::Change(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
+            Am::Focus(_) | Am::Change(..) | Am::Row(..) | Am::Pick(_) | Am::Color(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
             Am::TableBefore(_) | Am::Merge | Am::Divide | Am::CellsMenu | Am::Cells(..) | Am::Sort | Am::TableToText | Am::TextToTable => self.layout_table_cmd(a),
             Am::Columns(_) | Am::PageColorMenu | Am::PageColor(_) | Am::ColumnLine | Am::EvenOdd | Am::PageXOfY | Am::PageFormat | Am::PageBorders | Am::Watermark => self.layout_page_cmd(a),
-            Am::TabStops => self.tabs_dialog(),
+            Am::TabStops => self.open_para_form(2),
             Am::RestartList | Am::ContinueList | Am::StartList => self.list_cmd(a),
             Am::Legend | Am::FiguresIndex => self.caption_dialog(a == Am::FiguresIndex),
+            Am::IndexEntry | Am::AlphabeticalIndex => self.index_dialog(a == Am::AlphabeticalIndex),
+            Am::ReferencesMenu | Am::Reference | Am::Contents | Am::Citation | Am::Sources | Am::Bibliography | Am::UpdateAll => self.reference_cmd(a),
+            Am::HyphenOptions => self.hyphen_options_dialog(),
+            Am::FramePosition => self.frame_position_dialog(),
+            Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
+            Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),
+            Am::AutoText => self.autotext_cmd(),
+            Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
+            Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
             Am::DropCap | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),
             _ => self.object_cmd(a),
         }
@@ -201,11 +301,15 @@ impl App {
         if !self.is_word_layout() {
             return None;
         }
+        if self.special_character_key(k, m) {
+            return Some(None);
+        }
         match k {
             Key::F11 if !m.shift => self.toggle_styles(),
             Key::F5 if m.ctrl => self.toggle_nav(),
             Key::F7 if m.ctrl => self.typography_order(Am::Thesaurus),
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
+            Key::Esc if self.writer_layout.ruler.dragging() => self.ruler_cancel(),
             Key::Esc if self.object_selected() => self.writer_layout.object = None,
             _ => {
                 // Typing goes back to the text.
@@ -219,13 +323,17 @@ impl App {
     }
     /// The wheel over a side panel moves its list.
     pub(super) fn layout_wheel(&mut self, dy: f64) -> bool {
-        if !self.is_word_layout() || self.writer_layout.dialog.is_some() {
-            return self.writer_layout.dialog.is_some();
+        if let Some(d) = &mut self.writer_layout.dialog {
+            d.scroll((dy / 20.).round() as i64);
+            return true;
+        }
+        if !self.is_word_layout() {
+            return false;
         }
         let (x, y) = self.mouse;
         let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i32;
         let height = self.content[1] + self.content[3] + 200.;
-        if self.writer_layout.nav.is_some() && inside(self.panel_box(false, height), x, y) && self.content[0] > 0. {
+        if self.writer_layout.nav.is_some() && inside(self.panel_box(false, height), x, y) && self.content[0] >= PANEL_WIDTH {
             if let Some(p) = &mut self.writer_layout.nav {
                 p.from = (p.from as i32 + n).max(0) as usize;
             }

@@ -190,7 +190,7 @@ fn kinds(b: Vec<u8>, de: &str, a: &str) -> Result<Vec<u8>, String> {
 pub fn to_document(b: Vec<u8>, ext: &str) -> Result<(Vec<u8>, &'static str), String> {
     let ext = ext.to_ascii_lowercase();
     if let Some(c) = TEMPLATE_TYPES.iter().find(|c| c.0 == ext || c.1 == ext) {
-        return Ok((kinds(b, c.2, c.3)?, c.1));
+        return Ok((crate::modify::strip(kinds(b, c.2, c.3)?), c.1));
     }
     let r = match ext.as_str() {
         "ott" | "odt" => odf::text::to_docx(&b).map(|c| (c.bytes, "docx")),
@@ -204,7 +204,7 @@ pub fn to_document(b: Vec<u8>, ext: &str) -> Result<(Vec<u8>, &'static str), Str
 pub fn to_template(b: Vec<u8>, ext: &str) -> Result<(Vec<u8>, &'static str), String> {
     let ext = ext.to_ascii_lowercase();
     let c = TEMPLATE_TYPES.iter().find(|c| c.1 == ext || c.0 == ext).ok_or("este documento no se puede guardar como plantilla")?;
-    Ok((kinds(b, c.3, c.2)?, c.0))
+    Ok((crate::modify::strip(kinds(b, c.3, c.2)?), c.0))
 }
 
 // ---------- Dates ----------
@@ -788,7 +788,7 @@ mod tests {
 
     fn temporal(name: &str, b: &[u8]) -> PathBuf {
         static N: AtomicU32 = AtomicU32::new(0);
-        let p = std::env::temp_dir().join(format!("oficina-plantilla-{}-{}-{name}", std::process::id(), N.fetch_add(1, Relaxed)));
+        let p = testdir::shared_file(&format!("template-{}-{name}", N.fetch_add(1, Relaxed)));
         std::fs::write(&p, b).unwrap();
         p
     }
@@ -898,7 +898,7 @@ mod tests {
 
     #[test]
     fn user_folder() {
-        let d = std::env::temp_dir().join(format!("oficina-plantillas-{}", std::process::id()));
+        let d = testdir::TempDir::new("templates");
         std::fs::create_dir_all(d.join("sub.dotx")).unwrap();
         for n in ["b.dotx", "A.xltx", "c.ott", "nota.txt", ".oculta.dotx", "vacio.odt"] {
             std::fs::write(d.join(n), b"").unwrap();

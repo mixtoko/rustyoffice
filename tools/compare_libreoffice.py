@@ -11,7 +11,8 @@ name. Both apps show that window before the document is ready, so "Ready" runs u
 the window, the app's process uses no CPU (at most one 10 ms tick) for 300 ms: the file is
 loaded and drawn. For RustyOffice its own "completo" mark (RUSTYOFFICE_MEASURE=1) is printed too,
 as a check. Three seconds after that, the PSS of the app (soffice.bin for LibreOffice) is
-read from /proc/PID/smaps_rollup, and the CPU it uses over the next two seconds.
+read from /proc/PID/smaps_rollup, and the CPU it uses over the next two seconds. The RustyOffice
+binary is evicted from the page cache first, so it is paged in the way an installed one is.
 
 Nothing of the user's is touched: both apps run on a private D-Bus session that cannot start
 any service (LibreOffice's GTK window does not appear without a bus), with throwaway XDG
@@ -31,7 +32,8 @@ import threading
 import time
 from datetime import datetime
 
-LINEA = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})\]\[proto\] client \S+ \(PID (\d+)\) rq (\w+)@(\d+)\.(\w+)\((.*)\)$")
+# Weston 16 adds its own number to surfaces: `wl_surface@18,4-2.commit()`.
+LINEA = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})\]\[proto\] client \S+ \(PID (\d+)\) rq (\w+)@(\d+)(?:,[\d-]+)?\.(\w+)\((.*)\)$")
 
 
 class Registro(threading.Thread):
@@ -142,6 +144,22 @@ def tics(pid):
         return 0
 
 
+def out_of_page_cache(path):
+    """Evicts a binary from the page cache, as tools/bench.py does: a freshly built or copied
+    binary sits there in large folios that are mapped whole on a fault, and showed up to 5 MB
+    more PSS than the same bytes paged in by the program's own faults (LibreOffice's
+    installed files always come in the second way)."""
+    try:
+        fd = os.open(path, os.O_RDONLY)
+        try:
+            os.fsync(fd)  # Dirty pages (a binary just linked) are not dropped.
+            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+        finally:
+            os.close(fd)
+    except (OSError, AttributeError) as e:
+        print(f"warning: could not drop {path} from the page cache: {e}", file=sys.stderr)
+
+
 def medir(cmd, env, archivo, registro, es_lo, tope=120):
     """One run: (seconds to first frame, to ready, to RustyOffice's own mark or None, PSS MB, CPU ticks in 2 s)."""
     t0 = time.time()
@@ -206,6 +224,36 @@ def medir(cmd, env, archivo, registro, es_lo, tope=120):
         p.wait()
 
 
+def compositor(env, procesos):
+    """An invisible weston and the reader of its protocol log, for one run: weston 16.0.93 ends
+    when the client it was showing is killed. Adds them to `procesos`, for `cerrar`."""
+    weston = subprocess.Popen(["weston", "--backend=headless", "--socket=comparar", "--width=1600", "--height=1000", "--fake-seat",
+                               "--idle-time=0", "--debug"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              start_new_session=True)
+    procesos.append(weston)
+    for _ in range(100):
+        if os.path.exists(os.path.join(env["XDG_RUNTIME_DIR"], "comparar")):
+            break
+        time.sleep(0.05)
+    depurador = subprocess.Popen(["stdbuf", "-oL", "weston-debug", "proto"], env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                 start_new_session=True)
+    procesos.append(depurador)
+    registro = Registro(depurador.stdout)
+    registro.start()
+    time.sleep(0.5)  # The socket is there a moment before weston answers.
+    return registro
+
+
+def cerrar(procesos):
+    while procesos:
+        p = procesos.pop()
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        p.wait()
+
+
 def main():
     # A plain kill must still go through the cleanup below.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
@@ -218,10 +266,11 @@ def main():
     if len(a) < 2:
         sys.exit(__doc__)
     binario, archivos = os.path.realpath(a[0]), [os.path.realpath(x) for x in a[1:]]
+    out_of_page_cache(binario)
     soffice = shutil.which("soffice")
     tmp = tempfile.mkdtemp(prefix="comparar-", dir=os.environ.get("TMPDIR"))
     os.chmod(tmp, 0o700)
-    weston = depurador = None
+    procesos = []
     try:
         rt = os.path.join(tmp, "rt")
         os.mkdir(rt, 0o700)
@@ -230,17 +279,6 @@ def main():
                    XDG_CACHE_HOME=f"{tmp}/cache", XDG_DATA_HOME=f"{tmp}/data", NO_AT_BRIDGE="1", GTK_A11Y="none",
                    SAL_USE_VCLPLUGIN="gtk3", GDK_BACKEND="wayland", RUSTYOFFICE_MEASURE="1", TMPDIR=tmp,
                    LANG="en_US.UTF-8", LC_ALL="en_US.UTF-8")
-        weston = subprocess.Popen(["weston", "--backend=headless", "--socket=comparar", "--width=1600", "--height=1000", "--fake-seat",
-                                   "--idle-time=0", "--debug"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                  start_new_session=True)
-        for _ in range(100):
-            if os.path.exists(os.path.join(rt, "comparar")):
-                break
-            time.sleep(0.05)
-        depurador = subprocess.Popen(["stdbuf", "-oL", "weston-debug", "proto"], env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                     start_new_session=True)
-        registro = Registro(depurador.stdout)
-        registro.start()
         perfil = f"file://{tmp}/lo-profile"
         # A session bus with no service directories: nothing gets activated (gvfs, portals...).
         with open(f"{tmp}/bus.conf", "w") as f:
@@ -266,7 +304,12 @@ def main():
             for app, cmd, es_lo in apps:
                 r = []
                 for k in range(veces + 1):
+                    for x in ("comparar", "comparar.lock"):
+                        if os.path.exists(os.path.join(rt, x)):
+                            os.remove(os.path.join(rt, x))
+                    registro = compositor(env, procesos)
                     x = medir(cmd(archivo), env, archivo, registro, es_lo)
+                    cerrar(procesos)
                     for f in os.listdir(f"{tmp}/files"):
                         if f.startswith(".~lock."):
                             os.remove(f"{tmp}/files/{f}")
@@ -284,13 +327,7 @@ def main():
                       f"{med(3):.0f} | {med(4):.0f} |", flush=True)
         print(f"# load average after: {os.getloadavg()[0]:.2f}")
     finally:
-        for p in (depurador, weston):
-            if p is not None:
-                try:
-                    os.killpg(p.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                p.wait()
+        cerrar(procesos)
         shutil.rmtree(tmp, ignore_errors=True)
 
 

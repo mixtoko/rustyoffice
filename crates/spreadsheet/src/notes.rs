@@ -171,7 +171,7 @@ impl Editor {
                     (id, p)
                 }
             };
-            let Ok(mut a) = Tree::read(&s.package.part(&vml.1).map_err(err)?) else { return Err("Esta hoja tiene un dibujo de notas que Oficina no sabe cambiar".into()) };
+            let Ok(mut a) = Tree::read(&s.package.part(&vml.1).map_err(err)?) else { return Err("Esta hoja tiene un dibujo de notas que RustyOffice no sabe cambiar".into()) };
             let any = a.root.elems().any(|e| is_note(e, f, c));
             if remove {
                 a.root.children.retain(|h| !matches!(h, Child::E(e) if is_note(e, f, c)));

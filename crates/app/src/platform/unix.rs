@@ -83,3 +83,14 @@ pub fn bind(s: &Path) -> std::io::Result<Listener> {
 pub fn accept(l: &Listener) -> std::io::Result<Stream> {
     l.accept().map(|c| c.0)
 }
+
+// There is CUPS: nothing of its own.
+pub fn own_printers() -> Option<crate::ui::printer::Printers> {
+    None
+}
+pub fn own_trays(_: &str) -> Option<Vec<crate::ui::printer::Tray>> {
+    None
+}
+pub fn own_print(_: &crate::ui::printer::Submission, _: &[layout::Page], _: &dyn Fn() -> bool) -> Option<Result<String, crate::ui::printer::Failure>> {
+    None
+}

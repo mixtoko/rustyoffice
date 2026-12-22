@@ -1,0 +1,248 @@
+//! Charts from ODF to DrawingML and back.
+use super::*;
+use ooxml::chart::{read as engine, Chart, Grouping, Kind as T, Pos};
+use ooxml::theme::Theme;
+use ooxml::Package;
+
+const C: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+
+/// A chart part, as Office writes it.
+fn part(body: &str) -> Node {
+    let x = format!("<c:chartSpace xmlns:c=\"{C}\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><c:chart>{body}</c:chart></c:chartSpace>");
+    Node::read(x.as_bytes()).unwrap()
+}
+fn strings(tag: &str, f: &str, v: &[&str]) -> String {
+    let p: String = v.iter().enumerate().map(|(i, t)| format!("<c:pt idx=\"{i}\"><c:v>{t}</c:v></c:pt>")).collect();
+    format!("<c:{tag}><c:strRef><c:f>{f}</c:f><c:strCache><c:ptCount val=\"{}\"/>{p}</c:strCache></c:strRef></c:{tag}>", v.len())
+}
+fn numbers(tag: &str, f: &str, v: &[f64]) -> String {
+    let p: String = v.iter().enumerate().filter(|v| !v.1.is_nan()).map(|(i, t)| format!("<c:pt idx=\"{i}\"><c:v>{t}</c:v></c:pt>")).collect();
+    format!("<c:{tag}><c:numRef><c:f>{f}</c:f><c:numCache><c:ptCount val=\"{}\"/>{p}</c:numCache></c:numRef></c:{tag}>", v.len())
+}
+fn ser(i: usize, extra: &str) -> String {
+    let c = ["B", "C", "D", "E"][i];
+    let v = [[10., 20., f64::NAN, 32.], [7., 9., 8., 12.], [3.5, 11., 7., 20.], [1., 2., 3., 4.]][i];
+    format!(
+        "<c:ser><c:idx val=\"{i}\"/><c:order val=\"{i}\"/>{}<c:spPr><a:solidFill><a:srgbClr val=\"11223{i}\"/></a:solidFill></c:spPr>{extra}{}{}</c:ser>",
+        strings("tx", &format!("'Datos 1'!${c}$1"), &[["Ventas", "Gastos", "Resto", "Otro"][i]]),
+        strings("cat", "'Datos 1'!$A$2:$A$5", &["Ene", "Feb", "Mar &amp; co", "Abr"]),
+        numbers("val", &format!("'Datos 1'!${c}$2:${c}$5"), &v)
+    )
+}
+fn axes(extra: &str) -> String {
+    format!("<c:catAx><c:axId val=\"1\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/><c:title><c:tx><c:rich><a:p><a:r><a:t>Meses</a:t></a:r></a:p></c:rich></c:tx></c:title><c:crossAx val=\"2\"/></c:catAx><c:valAx><c:axId val=\"2\"/><c:scaling><c:orientation val=\"minMax\"/><c:max val=\"40\"/><c:min val=\"-5\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"l\"/><c:majorGridlines/><c:numFmt formatCode=\"0.00\" sourceLinked=\"0\"/><c:crossAx val=\"1\"/><c:majorUnit val=\"5\"/></c:valAx>{extra}")
+}
+const AX: &str = "<c:axId val=\"1\"/><c:axId val=\"2\"/>";
+
+fn there(p: &Node, data: Data) -> Node {
+    let o = from_ooxml(p, &Theme::default(), data, (400., 300.)).expect("a chart");
+    Node::read(o.xml.as_bytes()).unwrap()
+}
+/// There and back.
+fn round(p: &Node, data: Data) -> (Node, Chart) {
+    let x = to_ooxml(&there(p, data), data).expect("a chart").xml;
+    let n = Node::read(x.as_bytes()).unwrap();
+    let g = engine(&n, &Theme::default());
+    (n, g)
+}
+const SHEET: Data = Data::Sheets("Datos 1");
+
+#[test]
+fn columns_keep_everything() {
+    let body = format!(
+        "<c:title><c:tx><c:rich><a:p><a:r><a:t>Año &lt;1&gt;</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>{}{}<c:gapWidth val=\"80\"/><c:overlap val=\"-10\"/>{AX}</c:barChart>{}</c:plotArea><c:legend><c:legendPos val=\"b\"/></c:legend>",
+        ser(0, "<c:dLbls><c:dLblPos val=\"outEnd\"/><c:showVal val=\"1\"/></c:dLbls>"),
+        ser(1, "<c:dPt><c:idx val=\"2\"/><c:spPr><a:solidFill><a:srgbClr val=\"ABCDEF\"/></a:solidFill></c:spPr></c:dPt>"),
+        axes("")
+    );
+    let p = part(&body);
+    let (n, g) = round(&p, SHEET);
+    let original = engine(&p, &Theme::default());
+    assert_eq!(g.title.as_deref(), Some("Año <1>"));
+    assert_eq!((g.x.title.as_deref(), g.legend, g.y.min, g.y.max), (Some("Meses"), Some(Pos::Bottom), Some(-5.), Some(40.)));
+    assert_eq!(g.y.format.as_deref(), Some("0.00"));
+    assert!(g.warnings.is_empty(), "{:?}", g.warnings);
+    for (a, b) in original.groups[0].series.iter().zip(&g.groups[0].series) {
+        assert_eq!((&a.name, a.color, &a.categories, &a.values, &a.labels, &a.point_colors), (&b.name, b.color, &b.categories, &b.values, &b.labels, &b.point_colors));
+        // Always absolute, and only once the sheet.
+        assert_eq!(a.refs, b.refs);
+    }
+    for (k, v) in [("gapWidth", "80"), ("overlap", "-10"), ("dLblPos", "outEnd"), ("majorUnit", "5")] {
+        assert_eq!(n.find(k).and_then(|x| x.attr("val")), Some(v), "{k}");
+    }
+}
+
+#[test]
+fn kinds_and_stacking() {
+    for (kind, grouping, t, s) in [
+        ("<c:barChart><c:barDir val=\"bar\"/>", "stacked", T::Bars { horizontal: true }, Grouping::Yes),
+        ("<c:barChart><c:barDir val=\"col\"/>", "percentStacked", T::Bars { horizontal: false }, Grouping::Pct),
+        ("<c:lineChart>", "standard", T::Lines, Grouping::No),
+        ("<c:areaChart>", "stacked", T::Area, Grouping::Yes),
+    ] {
+        let end = kind[1..].split('>').next().unwrap();
+        let p = part(&format!("<c:autoTitleDeleted val=\"1\"/><c:plotArea>{kind}<c:grouping val=\"{grouping}\"/>{}{}{AX}</{end}>{}</c:plotArea>", ser(0, ""), ser(1, ""), axes("")));
+        for data in [SHEET, Data::Own] {
+            let (_, g) = round(&p, data);
+            assert_eq!((g.groups.len(), g.groups[0].kind, g.groups[0].grouping, g.groups[0].series.len()), (1, t, s, 2));
+            assert!(g.no_title && g.legend.is_none());
+        }
+    }
+    for (kind, stub) in [("pieChart", false), ("doughnutChart", true)] {
+        let p = part(&format!("<c:plotArea><c:{kind}><c:varyColors val=\"1\"/>{}<c:firstSliceAng val=\"30\"/></c:{kind}></c:plotArea>", ser(1, "<c:explosion val=\"10\"/>")));
+        let (n, g) = round(&p, SHEET);
+        assert_eq!(g.groups[0].kind, T::Circular { stub });
+        // The name of the only series was the title.
+        assert_eq!(g.title.as_deref(), Some("Gastos"));
+        assert_eq!(g.groups[0].series[0].point_colors.len(), 4);
+        assert_eq!(n.find("firstSliceAng").and_then(|x| x.attr("val")), Some("30"));
+        assert_eq!(n.find("explosion").and_then(|x| x.attr("val")), Some("10"));
+    }
+    // LibreOffice's own ones may turn the other way: they are saved as they were.
+    // The rings may go inwards too.
+    let turns = |x: &str| -> Vec<String> {
+        let reversed: Vec<&str> = x.split("<style:style ").filter(|s| s.contains("reverse-direction=\"true\"")).filter_map(|s| s.split('"').nth(1)).collect();
+        let mut v = vec![];
+        Node::read(x.as_bytes()).unwrap().walk(&mut |n| if n.is("axis") && n.attr("style-name").is_some_and(|s| reversed.contains(&s)) { v.extend(n.attr("dimension").map(String::from)) });
+        v
+    };
+    for kind in ["pieChart", "doughnutChart", "radarChart"] {
+        let p = part(&format!("<c:plotArea><c:{kind}>{}{}</c:{kind}></c:plotArea>", ser(0, ""), ser(1, "")));
+        let o = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+        let swap = |x: &str| x.replace("reverse-direction=\"true\"", "reverse-direction=\"?\"").replace("reverse-direction=\"false\"", "reverse-direction=\"true\"").replace("reverse-direction=\"?\"", "reverse-direction=\"false\"");
+        let mut all = vec![o.clone(), o.replace("reverse-direction=\"true\"", "reverse-direction=\"false\"")];
+        if kind == "doughnutChart" {
+            all.push(swap(&o));
+        }
+        for x in all {
+            let part = to_ooxml(&Node::read(x.as_bytes()).unwrap(), SHEET).unwrap().xml;
+            let back = from_ooxml(&Node::read(part.as_bytes()).unwrap(), &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+            assert_eq!(turns(&x), turns(&back), "{kind}");
+        }
+        assert_eq!(turns(&o), [if kind == "radarChart" { "x" } else { "y" }]);
+    }
+    for style in ["filled", "marker"] {
+        let p = part(&format!("<c:plotArea><c:radarChart><c:radarStyle val=\"{style}\"/>{}{AX}</c:radarChart>{}</c:plotArea>", ser(0, ""), axes("")));
+        let (n, _) = round(&p, SHEET);
+        assert_eq!(n.find("radarStyle").and_then(|x| x.attr("val")), Some(style));
+        // The net turns the other way in ODF: that is not a reversed axis.
+        assert!(n.find("catAx").unwrap().find("orientation").unwrap().attr("val") == Some("minMax"));
+    }
+}
+
+#[test]
+fn secondary_axis() {
+    let second = "<c:valAx><c:axId val=\"4\"/><c:scaling><c:max val=\"99\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"r\"/><c:crossAx val=\"3\"/><c:crosses val=\"max\"/></c:valAx><c:catAx><c:axId val=\"3\"/><c:scaling/><c:delete val=\"1\"/><c:axPos val=\"b\"/><c:crossAx val=\"4\"/></c:catAx>";
+    let p = part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>{}{AX}</c:barChart><c:lineChart><c:grouping val=\"standard\"/>{}<c:axId val=\"3\"/><c:axId val=\"4\"/></c:lineChart>{}</c:plotArea>", ser(0, ""), ser(2, ""), axes(second)));
+    let (n, g) = round(&p, SHEET);
+    assert_eq!(g.groups.iter().map(|g| g.kind).collect::<Vec<_>>(), [T::Bars { horizontal: false }, T::Lines]);
+    let area = n.path(&["chart", "plotArea"]).unwrap();
+    let max: Vec<_> = area.all_items("valAx").map(|a| a.path(&["scaling", "max"]).and_then(|m| m.attr("val"))).collect();
+    assert_eq!(max, [Some("40"), Some("99")]);
+    let ids = |k: &str| area.child(k).unwrap().all_items("axId").filter_map(|a| a.attr("val")).collect::<Vec<_>>().join(" ");
+    assert_ne!(ids("barChart"), ids("lineChart"));
+}
+
+#[test]
+fn points_and_bubbles() {
+    let xy = |i: usize, size: &str| {
+        format!("<c:ser><c:idx val=\"{i}\"/><c:order val=\"{i}\"/>{}{}{}{size}</c:ser>", strings("tx", "'Datos 1'!$C$1", &["Y"]), numbers("xVal", "'Datos 1'!$B$2:$B$4", &[1.5, 2.5, 4.]), numbers("yVal", "'Datos 1'!$C$2:$C$4", &[7., 8., 9.]))
+    };
+    let two = "<c:valAx><c:axId val=\"1\"/><c:scaling><c:max val=\"6\"/></c:scaling><c:axPos val=\"b\"/><c:crossAx val=\"2\"/></c:valAx><c:valAx><c:axId val=\"2\"/><c:scaling/><c:axPos val=\"l\"/><c:crossAx val=\"1\"/></c:valAx>";
+    for data in [SHEET, Data::Own] {
+        let p = part(&format!("<c:plotArea><c:scatterChart><c:scatterStyle val=\"lineMarker\"/>{}{}{AX}</c:scatterChart>{two}</c:plotArea>", xy(0, ""), xy(1, "")));
+        let (n, g) = round(&p, data);
+        for s in &g.groups[0].series {
+            assert_eq!((&s.xs[..], &s.values[..]), (&[1.5, 2.5, 4.][..], &[Some(7.), Some(8.), Some(9.)][..]));
+        }
+        let first = n.path(&["chart", "plotArea", "valAx"]).unwrap();
+        assert_eq!(first.path(&["scaling", "max"]).and_then(|m| m.attr("val")), Some("6"));
+        let p = part(&format!("<c:plotArea><c:bubbleChart>{}{AX}</c:bubbleChart>{two}</c:plotArea>", xy(0, &numbers("bubbleSize", "'Datos 1'!$D$2:$D$4", &[10., 20., 30.]))));
+        let (n, g) = round(&p, data);
+        let s = &g.groups[0].series[0];
+        assert_eq!((&s.xs[..], &s.values[..], s.name.as_str()), (&[1.5, 2.5, 4.][..], &[Some(7.), Some(8.), Some(9.)][..], "Y"));
+        assert_eq!(ooxml::chart::numbers(n.find("bubbleSize").unwrap()), [Some(10.), Some(20.), Some(30.)]);
+    }
+}
+
+#[test]
+fn own_data_carries_a_workbook() {
+    let p = part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{}{}{AX}</c:barChart>{}</c:plotArea>", ser(0, ""), ser(1, ""), axes("")));
+    let d = there(&p, Data::Own);
+    assert_eq!(d.path(&["body", "chart", "chart"]).and_then(|c| c.attr("href")), Some("."));
+    let r = to_ooxml(&d, Data::Own).unwrap();
+    assert!(r.xml.contains("externalData"));
+    let g = engine(&Node::read(r.xml.as_bytes()).unwrap(), &Theme::default());
+    assert_eq!(g.groups[0].series[1].refs[2].as_deref(), Some("Sheet1!$C$2:$C$5"));
+    // The references point to the same numbers in the workbook that goes inside.
+    let mut q = Package::from_bytes(r.book.unwrap()).unwrap();
+    let sheet = q.xml("xl/worksheets/sheet1.xml").unwrap();
+    let cell = |r: &str| {
+        let mut v = vec![];
+        fn walk<'a>(n: &'a Node, v: &mut Vec<&'a Node>) {
+            v.push(n);
+            n.children.iter().for_each(|h| walk(h, v));
+        }
+        walk(&sheet, &mut v);
+        v.into_iter().find(|n| n.is("c") && n.attr("r") == Some(r)).and_then(|c| c.child("v")).map(|v| v.text.clone())
+    };
+    assert_eq!((cell("C5").as_deref(), cell("B4")), (Some("12"), None));
+}
+
+/// A reference that is not a range (a name, another workbook) leaves the chart with its own data.
+#[test]
+fn unknown_references_keep_the_values() {
+    let s = ser(0, "").replace("'Datos 1'!$B$2:$B$5", "[1]!Ventas");
+    let p = part(&format!("<c:plotArea><c:lineChart>{s}{AX}</c:lineChart>{}</c:plotArea>", axes("")));
+    let o = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap();
+    assert!(o.ranges.is_empty() && o.xml.contains("xlink:href=\".\""));
+    let g = engine(&Node::read(to_ooxml(&Node::read(o.xml.as_bytes()).unwrap(), SHEET).unwrap().xml.as_bytes()).unwrap(), &Theme::default());
+    assert_eq!(g.groups[0].series[0].values, [Some(10.), Some(20.), None, Some(32.)]);
+    assert_eq!(g.groups[0].series[0].categories, ["Ene", "Feb", "Mar & co", "Abr"]);
+}
+
+#[test]
+fn trends_errors_and_formats() {
+    let extra = "<c:trendline><c:trendlineType val=\"poly\"/><c:order val=\"3\"/><c:dispRSqr val=\"1\"/><c:dispEq val=\"0\"/></c:trendline><c:errBars><c:errBarType val=\"plus\"/><c:errValType val=\"percentage\"/><c:val val=\"7\"/></c:errBars>";
+    let p = part(&format!("<c:plotArea><c:lineChart>{}{AX}</c:lineChart>{}</c:plotArea><c:dispBlanksAs val=\"zero\"/>", ser(0, extra), axes("")));
+    let (n, _) = round(&p, SHEET);
+    let v = |k: &str| n.find(k).and_then(|x| x.attr("val"));
+    assert_eq!((v("trendlineType"), v("dispRSqr"), v("dispEq")), (Some("poly"), Some("1"), Some("0")));
+    assert_eq!((v("errBarType"), v("errValType"), v("dispBlanksAs")), (Some("plus"), Some("percentage"), Some("zero")));
+    assert_eq!(n.find("errBars").and_then(|e| e.child("val")).and_then(|x| x.attr("val")), Some("7"));
+}
+
+#[test]
+fn addresses_of_objects() {
+    let v = ["Object 1/content.xml", "a%20b/content.xml"];
+    let exists = |p: &str| v.contains(&p);
+    assert_eq!(content_path("./Object 1", exists).as_deref(), Some("Object 1/content.xml"));
+    assert_eq!(content_path("Object%201/", exists).as_deref(), Some("Object 1/content.xml"));
+    assert_eq!(content_path("./a%20b", exists).as_deref(), Some("a%20b/content.xml"));
+    for bad in ["", "../x", "/etc", "http://a/b", "./none"] {
+        assert_eq!(content_path(bad, exists), None);
+    }
+}
+
+/// Huge repetitions and numbers do not take memory nor panic.
+#[test]
+fn hostile_sizes() {
+    let x = r#"<office:document-content xmlns:office="o" xmlns:chart="c" xmlns:table="t" xmlns:text="x" xmlns:style="s"><office:automatic-styles><style:style style:name="a"><style:chart-properties chart:data-label-number="value" chart:pie-offset="4000000000"/><style:graphic-properties/></style:style></office:automatic-styles><office:body><office:chart><chart:chart chart:class="chart:circle"><chart:plot-area><chart:axis chart:dimension="x"><chart:categories table:cell-range-address="local-table.A1:local-table.AMJ1048576"/></chart:axis><chart:series chart:values-cell-range-address="local-table.$B$2:.$ZZ$1048576 local-table.B5:.A1"><chart:data-point chart:style-name="a" chart:repeated="18446744073709551615"/><chart:data-point chart:style-name="a" chart:repeated="18446744073709551615"/></chart:series></chart:plot-area><table:table table:name="local-table"><table:table-row table:number-rows-repeated="4294967295"><table:table-cell table:number-columns-repeated="4294967295" office:value="NaN"/><table:table-cell table:number-columns-repeated="900" office:value="1e308"/></table:table-row></table:table></chart:chart></office:chart></office:body></office:document-content>"#;
+    let n = Node::read(x.as_bytes()).unwrap();
+    for data in [SHEET, Data::Own] {
+        let r = to_ooxml(&n, data).unwrap();
+        assert!(r.xml.len() < 40 << 20);
+        let p = Node::read(r.xml.as_bytes()).unwrap();
+        from_ooxml(&p, &Theme::default(), data, (1e300, f64::NAN)).unwrap();
+    }
+}
+
+/// `content.xml` of an object with its own data, and what must be read from it once converted.
+pub(crate) fn sample_object() -> String {
+    from_ooxml(&part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{}{}{AX}</c:barChart>{}</c:plotArea>", ser(0, ""), ser(1, ""), axes(""))), &Theme::default(), Data::Own, (283., 170.)).unwrap().xml
+}
+pub(crate) fn check_sample(g: &Chart) {
+    let s = &g.groups[0].series;
+    assert_eq!((g.groups[0].kind, s.len(), s[1].name.as_str(), s[1].color), (T::Bars { horizontal: false }, 2, "Gastos", Some(0x112231)));
+    assert_eq!((&s[0].values[..], s[0].categories[2].as_str()), (&[Some(10.), Some(20.), None, Some(32.)][..], "Mar & co"));
+}

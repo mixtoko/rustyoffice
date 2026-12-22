@@ -1,0 +1,43 @@
+//! Shapes of a Word document (`wps:wsp`, `wpg:wgp`), read by the reader of presentations.
+use super::*;
+
+/// Reads the shapes of one document, which share its theme.
+pub struct Shapes<'b> {
+    z: Zip<'b>,
+    c: Layers,
+    p: Pres,
+}
+
+impl<'b> Shapes<'b> {
+    pub fn new(package: &'b [u8], theme: Option<Node>) -> Option<Shapes<'b>> {
+        let format = theme.map(|node| Rc::new(Part { node, rels: HashMap::new() }));
+        let theme = format.as_ref().map(|t| Theme::read(&t.node)).unwrap_or_default();
+        Some(Shapes { z: Zip::from_bytes(package).ok()?, c: Layers { slide: None, layout: None, master: None, theme, format }, p: Pres::default() })
+    }
+
+    /// The shape inside `tree`, written with the names of a slide. `target` is the part of a
+    /// relationship.
+    pub fn read(&mut self, tree: Node, target: &dyn Fn(&str) -> Option<String>) -> Option<Shape> {
+        let mut rels = HashMap::new();
+        tree.walk(&mut |n| {
+            if let Some((id, target)) = n.rel("embed").and_then(|i| Some((i, target(i)?))) {
+                rels.insert(id.to_string(), Rel { kind: "image".into(), target, external: false });
+            }
+        });
+        let part = Part { node: Node::default(), rels };
+        let mut r = Reader { z: &mut self.z, parts: HashMap::new(), p: std::mem::take(&mut self.p), default: None, shapes: 0, charts: Default::default(), hatch_actual: None, slide_parts: vec![], table_styles: None };
+        let mut v = vec![];
+        r.tree(&tree, &part, &self.c, &mut v, Step::default(), 0, false);
+        self.p = r.p;
+        v.pop()
+    }
+
+    /// Path in the package of a picture of the shapes.
+    pub fn medium(&self, i: usize) -> Option<&str> {
+        self.p.media.get(i).map(|m| m.origin.as_str())
+    }
+
+    pub fn warnings(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.p.warnings).into_iter().collect()
+    }
+}

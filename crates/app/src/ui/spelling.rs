@@ -5,6 +5,7 @@ use crate::sheet_view::spelling::SheetMisspellings;
 use crate::word_view::spelling::{SharedStr, Misspelling, SpellService};
 use std::time::Duration;
 
+mod dictionaries;
 mod others;
 
 const MAX_SUGG: usize = 5;
@@ -32,6 +33,8 @@ pub(super) enum Oo {
     Autocorrect,
     /// The AutoCorrect options dialog.
     AutocorrectOptions,
+    /// Tools > Languages and Dictionaries.
+    Dictionaries,
     Nothing,
 }
 
@@ -143,6 +146,11 @@ pub(super) fn lang_name(c: &str) -> String {
         Some("IT") => "Italia",
         Some("PT") => "Portugal",
         Some("BR") => "Brasil",
+        Some("CO") => "Colombia",
+        Some("AT") => "Austria",
+        Some("CH") => "Suiza",
+        Some("AU") => "Australia",
+        Some("CA") => "Canadá",
         Some(o) => return format!("{} ({o})", crate::lang::tr(language)),
         None => return crate::lang::tr(language).into(),
     };
@@ -191,6 +199,9 @@ impl App {
     }
     /// Something finished in another thread: dictionaries or suggestions.
     pub(super) fn spelling_ready(&mut self) {
+        if dictionaries::take_changes() {
+            self.dictionaries_changed();
+        }
         self.rev().collect();
         // The panel was waiting for a dictionary (and so has no word yet).
         if self.spell.panel.as_ref().is_some_and(|p| p.message == Some(LOADING_MSG)) {
@@ -277,6 +288,7 @@ impl App {
                 op(mark(false, "Ortografía…"), "F7", Action::Spell(Oo::Check)),
                 op(mark(active, "Revisar al escribir"), "", Action::Spell(Oo::Activate)),
                 op(mark(false, "Idioma del documento…"), "", Action::Spell(Oo::LangMenu)),
+                op(mark(false, "Idiomas y diccionarios…"), "", Action::Spell(Oo::Dictionaries)),
                 rule(),
                 op(mark(auto, "Autocorrección al escribir"), "", Action::Spell(Oo::Autocorrect)),
                 op(mark(false, "Opciones de autocorrección…"), "", Action::Spell(Oo::AutocorrectOptions)),
@@ -288,6 +300,8 @@ impl App {
         if !v.is_empty() {
             v.push(rule());
         }
+        v.extend(self.order_options(&mark));
+        v.push(rule());
         v.extend(self.common_options());
         v
     }
@@ -353,6 +367,7 @@ impl App {
                 self.save_spell_settings();
             }
             Oo::AutocorrectOptions => self.open_autocorrect_options(),
+            Oo::Dictionaries => self.open_dictionaries(),
             Oo::LangMenu => {
                 self.spell.langs = ::spellcheck::available();
                 let current = self.chosen_lang().unwrap_or_default();

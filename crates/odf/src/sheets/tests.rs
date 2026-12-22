@@ -145,6 +145,52 @@ fn huge_repeats_are_cheap() {
     assert_eq!(show(&l, 1, "A1000001"), "fin");
 }
 
+/// Found by the fuzzer: a merged range down to the last row was written as a million single
+/// rows of covered cells; a 5 KB XLSX took 450 MB to save as ODS.
+#[test]
+fn tall_merge_is_written_in_repeated_rows() {
+    const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    let sheet = format!(r#"<worksheet xmlns="{M}"><sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="C2"><v>2</v></c></row></sheetData><mergeCells><mergeCell ref="C2:D1048576"/><mergeCell ref="F5:F9"/><mergeCell ref="E7:E8"/></mergeCells></worksheet>"#);
+    let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let mut q = Package::new(&[
+        ("_rels/.rels", &format!("<Relationships><Relationship Id=\"a\" Type=\"{r}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")),
+        ("xl/workbook.xml", &format!("<workbook xmlns=\"{M}\" xmlns:r=\"{r}\"><sheets><sheet name=\"H\" sheetId=\"1\" r:id=\"h\"/></sheets></workbook>")),
+        ("xl/_rels/workbook.xml.rels", &format!("<Relationships><Relationship Id=\"h\" Type=\"{r}/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>")),
+        ("xl/worksheets/sheet1.xml", &sheet),
+    ]);
+    let o = from_xlsx(&q.write().unwrap()).unwrap();
+    let content = Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap();
+    assert!(content.len() < 20_000, "{} bytes", content.len());
+    let l = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    let h = &l.sheets[0];
+    assert_eq!(show(&l, 0, "C2"), "2");
+    for (cell, range) in [("D1048576", "C2:D1048576"), ("F7", "F5:F9"), ("E8", "E7:E8")] {
+        let (f, c) = spreadsheet::cell_ref(cell).unwrap();
+        assert_eq!(h.merged_at(f, c).map(|r| r.a1()).as_deref(), Some(range), "{cell}");
+    }
+    assert_eq!(h.merged_at(9, 5), None);
+}
+
+/// Found by the fuzzer: a huge number in a cell with a date format overflowed while it was
+/// written as an ODS date.
+#[test]
+fn huge_number_with_date_format() {
+    const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let sheet = format!(r#"<worksheet xmlns="{M}"><sheetData><row r="1"><c r="A1" s="1"><v>1e308</v></c><c r="B1" s="1"><v>inf</v></c><c r="C1" s="1"><v>45366</v></c></row></sheetData></worksheet>"#);
+    let mut q = Package::new(&[
+        ("_rels/.rels", &format!("<Relationships><Relationship Id=\"a\" Type=\"{r}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")),
+        ("xl/workbook.xml", &format!("<workbook xmlns=\"{M}\" xmlns:r=\"{r}\"><sheets><sheet name=\"H\" sheetId=\"1\" r:id=\"h\"/></sheets></workbook>")),
+        ("xl/_rels/workbook.xml.rels", &format!("<Relationships><Relationship Id=\"h\" Type=\"{r}/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"s\" Type=\"{r}/styles\" Target=\"styles.xml\"/></Relationships>")),
+        ("xl/worksheets/sheet1.xml", &sheet),
+        ("xl/styles.xml", &format!("<styleSheet xmlns=\"{M}\"><cellXfs><xf/><xf numFmtId=\"14\"/></cellXfs></styleSheet>")),
+    ]);
+    let o = from_xlsx(&q.write().unwrap()).unwrap();
+    let content = String::from_utf8(Package::from_bytes(o.bytes).unwrap().part("content.xml").unwrap()).unwrap();
+    assert!(content.contains("office:date-value=\"2024-03-15\""), "{content}");
+    assert!(content.contains("office:value=\"1e308\"") || content.contains("office:value=\"1E308\""), "{content}");
+}
+
 /// Hand-made XLSX with the most common features.
 pub(super) fn xlsx() -> Vec<u8> {
     const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -587,6 +633,90 @@ fn images_round_trip() {
     assert_eq!(images(&l2), 2);
 }
 
+/// A chart of LibreOffice in each kind of anchor: it is read, with its ranges, and saved again.
+#[test]
+fn charts_round_trip() {
+    use spreadsheet::{Anchor, Content};
+    let chart = |range: &str| {
+        format!(
+            r##"<?xml version="1.0" encoding="UTF-8"?><office:document-content {NS} xmlns:chart="urn:oasis:names:tc:opendocument:xmlns:chart:1.0"><office:automatic-styles><style:style style:name="s" style:family="chart"><style:graphic-properties draw:fill-color="#123456"/></style:style></office:automatic-styles><office:body><office:chart><chart:chart xlink:href=".." chart:class="chart:bar"><chart:title><text:p>Ventas</text:p></chart:title><chart:plot-area><chart:axis chart:dimension="x" chart:name="primary-x"><chart:categories table:cell-range-address="H.A2:H.A4"/></chart:axis><chart:axis chart:dimension="y" chart:name="primary-y"/><chart:series chart:style-name="s" chart:values-cell-range-address="{range}" chart:label-cell-address="H.B1:H.B1" chart:class="chart:bar"/></chart:plot-area><table:table table:name="local-table"><table:table-header-rows><table:table-row><table:table-cell/><table:table-cell><text:p>Viejo</text:p><draw:g><svg:desc>H.B1:H.B1</svg:desc></draw:g></table:table-cell></table:table-row></table:table-header-rows><table:table-rows><table:table-row><table:table-cell><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="99"><text:p>99</text:p><draw:g><svg:desc>{range}</svg:desc></draw:g></table:table-cell></table:table-row></table:table-rows></table:table></chart:chart></office:chart></office:body></office:document-content>"##
+        )
+    };
+    let frame = |n: &str, more: &str| format!(r#"<draw:frame draw:name="{n}" svg:width="6cm" svg:height="4cm" svg:x="1cm" svg:y="0.5cm"{more}><draw:object xlink:href="./{n}"/><draw:image xlink:href="./ObjectReplacements/{n}"/></draw:frame>"#);
+    let row = |a: &str, b: &str, more: &str| format!(r#"<table:table-row table:style-name="r"><table:table-cell office:value-type="string"><text:p>{a}</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="{b}"/>{more}</table:table-row>"#);
+    let body = format!(
+        r#"<table:table table:name="H"><table:shapes>{}</table:shapes><table:table-row table:style-name="r"><table:table-cell/><table:table-cell office:value-type="string"><text:p>Total</text:p></table:table-cell><table:table-cell table:number-columns-spanned="2">{}</table:table-cell><table:covered-table-cell>{}</table:covered-table-cell></table:table-row>{}{}{}</table:table>"#,
+        frame("Page chart", ""),
+        frame("Object 1", r#" table:end-cell-address="H.F6" table:end-x="1cm" table:end-y="0cm""#),
+        frame("Object 2", ""),
+        row("Ene", "3", ""),
+        row("Feb", "5", ""),
+        row("Mar", "4", "")
+    );
+    let auto = r#"<style:style style:name="r" style:family="table-row"><style:table-row-properties style:row-height="2cm" style:use-optimal-row-height="false"/></style:style>"#;
+    let mut q = Package::from_bytes(ods(auto, &body, "", "")).unwrap();
+    for n in ["Page chart", "Object 1", "Object 2"] {
+        q.set(&format!("{n}/content.xml"), chart("H.B2:H.B4").into_bytes());
+    }
+    let check = |x: &crate::Converted| {
+        assert!(x.warnings.is_empty(), "{:?}", x.warnings);
+        let l = workbook(&x.bytes);
+        let v = &l.sheets[0].objects;
+        assert_eq!(v.len(), 3);
+        for o in v {
+            let Content::Chart(g) = &o.content else { panic!("{o:?}") };
+            assert_eq!(g.title.as_deref(), Some("Ventas"));
+            // What the cells say, not the old copy.
+            let g = l.refreshed_chart(g, 0);
+            let s = &g.groups[0].series[0];
+            assert_eq!((s.name.as_str(), s.color, &s.categories[..], &s.values[..]), ("Total", Some(0x123456), &["Ene".to_string(), "Feb".into(), "Mar".into()][..], &[Some(3.), Some(5.), Some(4.)][..]));
+        }
+        let near = |a: f64, b: f64| (a - b).abs() < 0.6;
+        let px = 96. / 2.54;
+        let find = |f: &dyn Fn(&Anchor) -> bool| v.iter().any(|o| f(&o.anchor));
+        assert!(find(&|a| matches!(a, Anchor::TwoCell(a, b) if (a.row, a.col, b.row, b.col) == (0, 2, 5, 5) && near(a.dx, px) && near(a.dy, px / 2.) && near(b.dx, px) && near(b.dy, 0.))), "{v:?}");
+        assert!(find(&|a| matches!(a, Anchor::OneCell(a, w, h) if (a.row, a.col) == (0, 3) && near(a.dx, px) && near(*w, 6. * px) && near(*h, 4. * px))), "{v:?}");
+        // Fixed on the sheet, from its corner.
+        assert!(v.iter().any(|o| { let b = spreadsheet::objects::bbox(&l.sheets[0], &o.anchor); near(b[0], px) && near(b[1], px / 2.) }), "{v:?}");
+    };
+    let x = to_xlsx(&q.write().unwrap()).unwrap();
+    check(&x);
+    let o = from_xlsx(&x.bytes).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    check(&to_xlsx(&o.bytes).unwrap());
+
+    // They are changed like any other, and follow the cells.
+    use spreadsheet::edit_chart::data_of;
+    let mut q = Package::from_bytes(to_xlsx(&o.bytes).unwrap().bytes).unwrap();
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    let chart = |l: &Workbook, k: usize| match &l.sheets[0].objects[k].content {
+        Content::Chart(g) => l.refreshed_chart(g, 0),
+        x => panic!("{x:?}"),
+    };
+    assert_eq!(data_of(&chart(&l, 0)).map(|d| d.1), spreadsheet::Range::read("A1:B4"));
+    for k in 0..3 {
+        let mut g = chart(&l, k);
+        g.title = Some(format!("Nuevo {k}"));
+        g.groups[0].series[0].color = Some(0xABCDEF);
+        e.set_chart(&mut l, 0, k, &g).unwrap();
+        e.move_object(&mut l, 0, k, [400., 50. + 300. * k as f64, 320., 240.]).unwrap();
+    }
+    e.write(&mut l, 0, vec![(1, 1, "30".into())]).unwrap();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let l = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    let mut seen: Vec<_> = (0..3).map(|k| {
+        let g = chart(&l, k);
+        let s = &g.groups[0].series[0];
+        assert_eq!((s.color, &s.values[..]), (Some(0xABCDEF), &[Some(30.), Some(5.), Some(4.)][..]));
+        let b = spreadsheet::objects::bbox(&l.sheets[0], &l.sheets[0].objects[k].anchor);
+        assert!((b[0] - 400.).abs() < 1.5 && (b[2] - 320.).abs() < 1.5 && (b[3] - 240.).abs() < 1.5, "{b:?}");
+        g.title.unwrap()
+    }).collect();
+    seen.sort();
+    assert_eq!(seen, ["Nuevo 0", "Nuevo 1", "Nuevo 2"]);
+}
+
 /// Sheet and workbook passwords: the ODS key comes back unchanged and the Excel one is recognised.
 #[test]
 fn password_protection() {
@@ -715,4 +845,75 @@ fn inserted_image_survives_ods() {
     // Still on cell C4 (the default row height is not exactly the same in ODS).
     let inside = |x: f64, e: &spreadsheet::Axis, k: u32| x >= e.pos(k) - 1. && x < e.pos(k + 1);
     assert!(inside(c[0], &h.width, 2) && inside(c[1], &h.height, 3) && (c[2] - 100.).abs() < 2., "{c:?}");
+}
+
+/// Cells inserted, moved, resized, hidden and filled are the same after going through ODS.
+#[test]
+fn edited_cells_round_trip() {
+    use spreadsheet::cells::{Side, Size};
+    use spreadsheet::edit::{Axis2, Editor};
+    use spreadsheet::Range;
+    let r = |s: &str| Range::read(s).unwrap();
+    let x = to_xlsx(&ods(AUTO, BODY, "<style:style style:name=\"Malo\" style:family=\"table-cell\"/>", "")).unwrap();
+    let mut l = workbook(&x.bytes);
+    let mut e = Editor::new(x.bytes, false).unwrap();
+    e.insert_cells(&mut l, 0, r("D1:E1"), Axis2::Rows).unwrap();
+    e.drag_cells(&mut l, 0, r("B1:B2"), r("H4:H5"), false).unwrap();
+    e.heights_of(&mut l, 0, &[(6, 7)], Size::Pixels(60.)).unwrap();
+    e.widths_of(&mut l, 0, &[(9, 9, 150.)]).unwrap();
+    e.show_rows(&mut l, 0, true, &[(9, 10)], false).unwrap();
+    e.show_rows(&mut l, 0, false, &[(11, 11)], false).unwrap();
+    e.write(&mut l, 0, vec![(12, 0, "=B13+1".into())]).unwrap();
+    e.fill_side(&mut l, 0, r("A13:A15"), Side::Down).unwrap();
+    e.show_formulas(&mut l, 0, true).unwrap();
+    let saved = e.bytes(&l).unwrap();
+    let back = workbook(&to_xlsx(&from_xlsx(&saved).unwrap().bytes).unwrap().bytes);
+    let (a, b) = (&l.sheets[0], &back.sheets[0]);
+    assert_eq!((show(&back, 0, "D2"), show(&back, 0, "H4")), ("si".into(), "3".into()));
+    for c in ["C1", "C2", "A15"] {
+        assert!(formula(&l, 0, c).is_some() && formula(&l, 0, c) == formula(&back, 0, c), "{c}");
+    }
+    assert!(formula(&back, 0, "C1").unwrap().contains("H4"));
+    assert_eq!((&a.merged, a.comments.len()), (&b.merged, b.comments.len()));
+    assert_eq!(a.validations.iter().map(|v| v.ranges.clone()).collect::<Vec<_>>(), b.validations.iter().map(|v| v.ranges.clone()).collect::<Vec<_>>());
+    for f in 0..16 {
+        assert!((a.height.size(f) - b.height.size(f)).abs() < 1.5, "row {f}: {} {}", a.height.size(f), b.height.size(f));
+    }
+    for c in 0..14 {
+        assert!((a.width.size(c) - b.width.size(c)).abs() < 1.5, "column {c}: {} {}", a.width.size(c), b.width.size(c));
+    }
+    assert!(b.show_formulas);
+}
+
+#[test]
+fn headers_of_the_first_and_even_pages() {
+    let mut q = Package::from_bytes(xlsx()).unwrap();
+    let sheet = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    let (a, b) = (sheet.find("<headerFooter").unwrap(), sheet.find("</headerFooter>").unwrap() + "</headerFooter>".len());
+    let own = "<headerFooter differentOddEven=\"1\" differentFirst=\"1\"><oddHeader>&amp;Codd</oddHeader><evenFooter>&amp;C&amp;P</evenFooter><firstHeader>&amp;Cfirst</firstHeader></headerFooter>";
+    q.set("xl/worksheets/sheet1.xml", format!("{}{own}{}", &sheet[..a], &sheet[b..]).into_bytes());
+    let x = q.write().unwrap();
+    let o = from_xlsx(&x).unwrap();
+    let print = workbook(&to_xlsx(&o.bytes).unwrap().bytes).sheets[0].print.clone();
+    assert!(print.header.contains("odd") && print.footer.is_empty(), "{print:?}");
+    let (first, even) = (print.first.unwrap(), print.even.unwrap());
+    assert!(first.0.contains("first") && first.1.is_empty());
+    assert!(even.0.is_empty() && even.1.contains("&P"), "{even:?}");
+}
+
+/// Rows with an automatic height follow their text, here and when LibreOffice opens what was saved.
+#[test]
+fn automatic_row_heights() {
+    let auto = r#"<style:style style:name="r" style:family="table-row"><style:table-row-properties style:row-height="0.45cm" style:use-optimal-row-height="true"/></style:style><style:style style:name="co" style:family="table-column"><style:table-column-properties style:column-width="4cm"/></style:style><style:style style:name="w" style:family="table-cell"><style:table-cell-properties fo:wrap-option="wrap"/></style:style><style:style style:name="t" style:family="table-cell"><style:table-cell-properties style:rotation-angle="90"/></style:style>"#;
+    let row = |style: &str, s: &str| format!(r#"<table:table-row table:style-name="r"><table:table-cell table:style-name="{style}" office:value-type="string"><text:p>{s}</text:p></table:table-cell></table:table-row>"#);
+    let long = "some words that need more than a line to be read";
+    let body = format!(r#"<table:table table:name="H"><table:table-column table:style-name="co"/>{}{}{}{}</table:table>"#, row("w", "short"), row("w", long), row("t", long), row("", long));
+    let x = to_xlsx(&ods(auto, &body, "", "")).unwrap();
+    let h = |r: u32| workbook(&x.bytes).sheets[0].height.size(r);
+    assert!(h(0) < 25. && h(3) < 25., "{} {}", h(0), h(3));
+    assert!(h(1) > 1.8 * h(0) && h(1) < 5. * h(0), "{}", h(1));
+    assert!(h(2) > 200., "{}", h(2));
+    let saved = from_xlsx(&x.bytes).unwrap().bytes;
+    let c = String::from_utf8(Package::from_bytes(saved).unwrap().part("content.xml").unwrap()).unwrap();
+    assert!(c.contains("use-optimal-row-height=\"true\"") && !c.contains("use-optimal-row-height=\"false\""), "{c}");
 }

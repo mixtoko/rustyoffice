@@ -17,8 +17,9 @@ pub(crate) enum Kind {
     ColumnBreak,
     /// No size: it only carries the note or the floating object.
     Anchor,
-    /// The hyphen of a word split by hyphenation: drawn only if it ends the line.
-    Hyphen(Arc<Shape>),
+    /// The hyphen of a word split by hyphenation: drawn only if it ends the line. With `true` it
+    /// is a soft hyphen of the text (U+00AD), which takes its place for the cursor.
+    Hyphen(Arc<Shape>, bool),
 }
 #[derive(Clone, Debug)]
 pub(crate) struct Atom {
@@ -51,7 +52,7 @@ pub(crate) struct Line {
     pub base: f32,
 }
 
-pub(crate) fn letter_space(f: &Arc<Shape>, e: f32) -> Arc<Shape> {
+pub fn letter_space(f: &Arc<Shape>, e: f32) -> Arc<Shape> {
     if e == 0. {
         return f.clone();
     }
@@ -70,6 +71,22 @@ pub(crate) fn letter_space(f: &Arc<Shape>, e: f32) -> Arc<Shape> {
     Arc::new(Shape { text: f.text.clone(), faces: f.faces.clone(), glyphs, width: f.width + x })
 }
 
+/// A wavy line. The waves go by the position on the line, so they follow on from one word to the next.
+pub fn wave(o: &mut Vec<Command>, x: f32, y: f32, w: f32, thickness: f32, color: u32) {
+    let step = (thickness * 2.5).max(1.5);
+    // A line of the page at most.
+    let (mut a, end, mut k) = (x, x + w.min(4000.), (x / step) as i32);
+    while a < end {
+        let b = ((k + 1) as f32 * step).max(a + step * 0.05).min(end);
+        let height = |v: f32| {
+            let p = (v / step).rem_euclid(2.);
+            y + thickness * if p < 1. { p } else { 2. - p } * 1.4
+        };
+        o.push(Command::Line { x0: a, y0: height(a), x1: b, y1: height(b), thickness: thickness * 0.8, color, dash: Dash::Solid });
+        (a, k) = (b, k + 1);
+    }
+}
+
 fn ideograph(c: char) -> bool {
     matches!(c as u32, 0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFF60 | 0x20000..=0x3FFFF)
 }
@@ -79,7 +96,10 @@ impl Engine<'_> {
         self.f.find(&c.font, c.bold, c.italic)
     }
 
-    fn text(&mut self, s: &str, prop: &Arc<PropC>, source: SourcePos, v: &mut Vec<Atom>) {
+    pub(crate) fn text(&mut self, s: &str, prop: &Arc<PropC>, source: SourcePos, v: &mut Vec<Atom>) {
+        if s.contains('\u{AD}') {
+            return self.soft_hyphens(s, prop, source, v);
+        }
         let face = self.face_of(prop);
         let mut size = prop.size;
         let mut rise = prop.raise;
@@ -140,7 +160,7 @@ impl Engine<'_> {
 
     #[allow(clippy::too_many_arguments)]
     fn set_text(&mut self, t: &str, es: bool, cut: bool, prop: &Arc<PropC>, face: &Arc<Face>, size: f32, rise: f32, source: SourcePos, v: &mut Vec<Atom>) {
-        let f = self.f.shape_text(face, t);
+        let f = self.f.shape_kern(face, t, kerned(prop));
         let f = letter_space(&f, prop.char_spacing / size);
         v.push(Atom {
             width: f.width * size,
@@ -156,7 +176,16 @@ impl Engine<'_> {
         });
     }
 
+    fn mark_of(&self, i: usize) -> String {
+        self.marks.as_ref().and_then(|m| m.get(i)).or(self.doc.notes.get(i).map(|n| &n.mark)).cloned().unwrap_or_default()
+    }
     pub(crate) fn atoms(&mut self, p: &Paragraph) -> Vec<Atom> {
+        self.atoms_upto(p, usize::MAX).0
+    }
+
+    /// The atoms of the first `max` bytes of text of `p`, and whether they are all of them.
+    pub(crate) fn atoms_upto(&mut self, p: &Paragraph, max: usize) -> (Vec<Atom>, bool) {
+        let mut complete = true;
         let mut v = vec![];
         let loose = |kind, prop: &Arc<PropC>, face: Arc<Face>, cut| Atom {
             kind,
@@ -199,9 +228,15 @@ impl Engine<'_> {
                 self.text(" ", &m.prop, SourcePos::default(), &mut v);
             }
         }
+        // The mark at the start of a note numbered by page is not the one written there.
+        let own_mark = self.note_now.take().map(|i| (self.doc.notes.get(i).map_or("", |n| &n.mark), self.mark_of(i)));
         let mut pos = 0;
         for t in &p.chunks {
-            let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), lang: t.prop.lang };
+            if pos as usize >= max {
+                complete = false;
+                break;
+            }
+            let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), brk: matches!(t.content, RunContent::PageBreak | RunContent::ColumnBreak), lang: t.prop.lang };
             pos += t.content.len() as u32;
             // As if accepted: what is deleted is not shown, but it still takes its place in the paragraph.
             if !self.doc.show_changes && t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted) {
@@ -210,7 +245,19 @@ impl Engine<'_> {
             let from = v.len();
             let face = |s: &mut Self| s.face_of(&t.prop);
             match &t.content {
+                RunContent::Text(s) if source.begin == 0 && own_mark.as_ref().is_some_and(|m| !m.0.is_empty() && s.starts_with(m.0)) => {
+                    let Some((old, new)) = &own_mark else { continue };
+                    self.text(new, &t.prop, SourcePos { fixed: true, ..source }, &mut v);
+                    self.text(&s[old.len()..], &t.prop, SourcePos { begin: old.len() as u32, ..source }, &mut v);
+                }
                 RunContent::Text(s) => {
+                    let room = max - source.begin as usize;
+                    let s = if s.len() > room {
+                        complete = false;
+                        &s[..s.floor_char_boundary(room)]
+                    } else {
+                        &s[..]
+                    };
                     // Tabs and stray breaks inside the text count as spaces.
                     if s.contains(['\n', '\r', '\t']) {
                         self.text(&s.replace(['\n', '\r', '\t'], " "), &t.prop, source, &mut v)
@@ -247,7 +294,7 @@ impl Engine<'_> {
                     let mut q = (*t.prop).clone();
                     q.position = 1;
                     let n = v.len();
-                    let s = self.doc.notes.get(*i).map(|n| n.mark.clone()).unwrap_or_default();
+                    let s = self.mark_of(*i);
                     let q = Arc::new(q);
                     if s.is_empty() {
                         let c = face(self);
@@ -287,13 +334,13 @@ impl Engine<'_> {
         }
         // A place for the cursor in a list with no text or after a final line break.
         let brk = matches!(p.chunks.last(), Some(Run { content: RunContent::LineBreak, .. }));
-        if brk || p.chunks.is_empty() && !v.is_empty() {
+        if complete && (brk || p.chunks.is_empty() && !v.is_empty()) {
             let c = self.face_of(&p.end);
             let mut a = loose(Kind::Anchor, &p.end, c, false);
             a.source = SourcePos { p: p.id, begin: pos, ..Default::default() };
             v.push(a);
         }
-        v
+        (v, complete)
     }
 
     /// Natural height: ascent and descent.
@@ -335,8 +382,10 @@ impl Engine<'_> {
         // Last possible break: next atom.
         let mut cut: Option<usize> = None;
         let mut after_tab = 0;
+        let mut shrunk = 0;
         let mut leaders: Vec<(f32, f32, char, usize)> = vec![];
         let mut forced_end = false;
+        let mut manual_break = false;
         let mut brk = None;
         while j < v.len() {
             let a = &v[j];
@@ -345,6 +394,7 @@ impl Engine<'_> {
                     pos.push(x);
                     j += 1;
                     forced_end = true;
+                    manual_break = true;
                     break;
                 }
                 Kind::PageBreak | Kind::ColumnBreak => {
@@ -370,7 +420,7 @@ impl Engine<'_> {
                     after_tab = j;
                     continue;
                 }
-                Kind::Hyphen(_) => {
+                Kind::Hyphen(..) => {
                     // Left by an earlier layout: it only counts if the line ends here.
                     pos.push(x);
                     j += 1;
@@ -384,9 +434,24 @@ impl Engine<'_> {
                 _ => {}
             }
             let hanging = matches!(a.kind, Kind::Space(_));
+            // Up to this atom the line goes on past the margin: its spaces will be shrunk.
+            if j < shrunk {
+                pos.push(x);
+                x += a.width;
+                j += 1;
+                cut = Some(j);
+                continue;
+            }
             if x + a.width > right + 0.05 && !hanging && a.width > 0. {
+                if shrunk == 0 && pr.align == Align::Justified && self.doc.shrink_spaces {
+                    let c = cut.unwrap_or(j);
+                    if let Some(end) = pos.get(c - i).or(Some(&x)).and_then(|p| shrink(&v[..], i.max(after_tab), c, *p, right)) {
+                        shrunk = end;
+                        continue;
+                    }
+                }
                 // The word that starts here does not fit: part of it, with a hyphen.
-                if (cut == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation {
+                if (cut == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation && self.may_hyphenate(p, i, right - x) {
                     if let Some([m, g, n]) = self.hyphenate_atom(&v[j], right - x) {
                         pos.push(x);
                         pos.push(x + m.width);
@@ -417,11 +482,19 @@ impl Engine<'_> {
                     if b > 0 && b < t.len() {
                         let base = v[j].clone();
                         let mut half = |s: &str, from: usize| {
-                            let f = self.f.shape_text(&base.face, s);
+                            let f = self.f.shape_kern(&base.face, s, kerned(&base.prop));
                             let f = letter_space(&f, base.prop.char_spacing / base.size);
                             Atom { width: f.width * base.size, kind: Kind::Text(f), cut: true, source: SourcePos { begin: base.source.begin + if base.source.fixed { 0 } else { from as u32 }, ..base.source }, ..base.clone() }
                         };
-                        let (m, mut n) = (half(&t[..b], 0), half(&t[b..], b));
+                        // A long rest is split again on the next lines: its glyphs are taken as
+                        // they are instead of shaping it again (a megabyte-long word took
+                        // seconds, shaping the rest of each 4000-byte piece on every line).
+                        let rest = f.tail(b).filter(|_| t.len() - b > 256).map(|r| {
+                            let r = Arc::new(r);
+                            Atom { width: r.width * base.size, kind: Kind::Text(r), cut: true, source: SourcePos { begin: base.source.begin + if base.source.fixed { 0 } else { b as u32 }, ..base.source }, ..base.clone() }
+                        });
+                        let m = half(&t[..b], 0);
+                        let mut n = rest.unwrap_or_else(|| half(&t[b..], b));
                         n.cut = base.cut;
                         n.note = None;
                         v[j] = m;
@@ -448,6 +521,7 @@ impl Engine<'_> {
             j = i + 1;
         }
         pos.truncate(j - i);
+        self.count_hyphen(p, &v[i..j], j);
         leaders.retain(|l| l.3 < j);
         let last = j >= v.len();
         let at = &v[i..j];
@@ -460,11 +534,15 @@ impl Engine<'_> {
         let excess = right - end;
         let mut extra = 0.;
         let mut moves = 0.;
+        if shrunk > 0 && excess < 0. {
+            let n = at[after_tab.max(i) - i..useful].iter().filter(|a| matches!(a.kind, Kind::Space(_))).count();
+            extra = excess / n.max(1) as f32;
+        }
         if leaders.is_empty() && excess > 0. {
             match pr.align {
                 Align::Center => moves = excess / 2.,
                 Align::Right => moves = excess,
-                Align::Justified if !last && !forced_end => {
+                Align::Justified if !last && (!forced_end || manual_break && !self.doc.no_expand_break) => {
                     let n = at[after_tab.max(i) - i..useful.max(after_tab.max(i) - i)].iter().filter(|a| matches!(a.kind, Kind::Space(_))).count();
                     if n > 0 {
                         extra = excess / n as f32;
@@ -491,7 +569,7 @@ impl Engine<'_> {
             LineRule::Multiple(m) if has_object => {
                 let c = self.face_of(&p.end);
                 let extra = (c.height() * p.end.size * (m - 1.)).max(0.);
-                (asc + desc + extra, asc + extra)
+                (asc + desc + extra, asc)
             }
             _ => line_height(&pr.line_spacing, asc, desc),
         };
@@ -508,10 +586,10 @@ impl Engine<'_> {
             if matches!(a.kind, Kind::Tab) {
                 w = pos.get(k + 1).map_or(0., |s| s - pos[k]);
             }
-            if matches!(a.kind, Kind::Hyphen(_)) && k + 1 < at.len() {
+            if matches!(a.kind, Kind::Hyphen(..)) && k + 1 < at.len() {
                 w = 0.;
             }
-            if extra > 0. && k < useful && k + i >= after_tab && matches!(a.kind, Kind::Space(_)) {
+            if extra != 0. && k < useful && k + i >= after_tab && matches!(a.kind, Kind::Space(_)) {
                 w += extra;
                 shift += extra;
             }
@@ -520,7 +598,7 @@ impl Engine<'_> {
                 l.d.cmds.push(Command::Rect { x, y: base - asc, w, h: asc + desc, color: c });
             }
             // What is not text also takes a place, for the cursor and for copying.
-            let empty = |l: &mut Line, w: f32, following| l.d.texts.push(PageText { x, y: 0., w, h: height, size: a.size, shape: nothing.clone(), following, source: a.source });
+            let empty = |l: &mut Line, w: f32, following| l.d.texts.push(PageText { turn: 0, x, y: 0., w, h: height, size: a.size, shape: nothing.clone(), following, source: a.source });
             match &a.kind {
                 Kind::Text(f) | Kind::Space(f) => {
                     if k >= useful && matches!(a.kind, Kind::Space(_)) {
@@ -536,7 +614,7 @@ impl Engine<'_> {
                             rotation: 0.,
                         });
                     }
-                    l.d.texts.push(PageText { x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
+                    l.d.texts.push(PageText { turn: 0, x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
                 }
                 Kind::Object(o) if o.anchor.is_none() => {
                     let d = self.object(&o.drawing, o.width, o.height);
@@ -553,10 +631,15 @@ impl Engine<'_> {
                     empty(&mut l, 0., After::Nothing);
                 }
                 Kind::Tab => empty(&mut l, w, After::Tab),
-                Kind::Hyphen(f) => {
+                Kind::Hyphen(f, soft) => {
                     if k + 1 == at.len() {
                         let color = a.prop.color.unwrap_or_else(|| auto(a.prop.background.or(pr.background)));
                         l.d.cmds.push(Command::Text { x, y: base - a.rise, size: a.size, color, shape: f.clone(), rotation: 0. });
+                    }
+                    if *soft {
+                        // Two bytes of the text with no width: the cursor can stand after it.
+                        let shape = Arc::new(Shape { text: "\u{AD}".into(), faces: f.faces.clone(), glyphs: vec![], width: 0. });
+                        l.d.texts.push(PageText { turn: 0, x, y: 0., w: 0., h: height, size: a.size, shape, following: After::Nothing, source: a.source });
                     }
                 }
                 Kind::Anchor | Kind::LineBreak | Kind::PageBreak | Kind::ColumnBreak => empty(&mut l, 0., After::Nothing),
@@ -568,9 +651,9 @@ impl Engine<'_> {
             changed |= a.prop.change.is_some() && self.doc.show_changes;
             let color = rev.or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background)));
             let g = (a.prop.size / 16.).max(0.5);
-            let mut rule = |y: f32, dash| {
+            let line = |o: &mut Vec<Command>, y: f32, thickness, color, dash| {
                 if w > 0. {
-                    l.d.cmds.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y, thickness: g, color, dash });
+                    o.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y, thickness, color, dash });
                 }
             };
             if let Some(s) = a.prop.underline {
@@ -580,17 +663,31 @@ impl Engine<'_> {
                     Underline::Dashed => Dash::Dashed,
                     _ => Dash::Solid,
                 };
-                rule(y, pt);
+                // Its own colour, unless the text shows a tracked change.
+                let color = rev.or(a.prop.underline_color).unwrap_or(color);
+                match s {
+                    Underline::Wave => wave(&mut l.d.cmds, x, y + g, w, g, color),
+                    Underline::Thick => line(&mut l.d.cmds, y + g * 0.5, g * 2., color, pt),
+                    _ => line(&mut l.d.cmds, y, g, color, pt),
+                }
                 if s == Underline::Double {
-                    rule(y + g * 2., pt);
+                    line(&mut l.d.cmds, y + g * 2., g, color, pt);
                 }
             }
+            let mut rule = |y: f32| {
+                if w > 0. {
+                    l.d.cmds.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y, thickness: g, color, dash: Dash::Solid });
+                }
+            };
             let kind = a.prop.change.as_ref().filter(|_| rev.is_some()).map(|c| c.kind);
             if kind == Some(RevisionKind::Inserted) && a.prop.underline.is_none() {
-                rule(base + a.prop.size * 0.12, Dash::Solid);
+                rule(base + a.prop.size * 0.12);
             }
             if a.prop.strike || kind == Some(RevisionKind::Deleted) {
-                rule(base - a.rise - a.size * 0.26, Dash::Solid);
+                rule(base - a.rise - a.size * 0.26);
+            } else if a.prop.double_strike {
+                rule(base - a.rise - a.size * 0.26 - g);
+                rule(base - a.rise - a.size * 0.26 + g);
             }
             if let Some(d) = a.prop.link.as_ref().filter(|_| w > 0.) {
                 match l.d.links.last_mut() {
@@ -690,6 +787,36 @@ impl Engine<'_> {
     }
 }
 
+/// Whether the word that starts at `c` (at `x`), too long for the line, fits by making its spaces
+/// narrower: the atom after the word. As Word 2013 and LibreOffice: at most a quarter, and only if
+/// stretching the line without the word would change the spaces much more.
+fn shrink(v: &[Atom], from: usize, c: usize, x: f32, right: f32) -> Option<usize> {
+    let mut end = c;
+    let mut word = 0.;
+    while let Some(a) = v.get(end).filter(|a| matches!(a.kind, Kind::Text(_) | Kind::Anchor)) {
+        word += a.width;
+        end += 1;
+        if a.cut {
+            break;
+        }
+    }
+    let before = v.get(from..c)?;
+    let is_space = |a: &&Atom| matches!(a.kind, Kind::Space(_));
+    let spaces: f32 = before.iter().filter(is_space).map(|a| a.width).sum();
+    let last: f32 = before.iter().rev().take_while(is_space).map(|a| a.width).sum();
+    let over = x + word - right;
+    if end == c || over <= 0. || spaces <= last || over > spaces * 0.25 {
+        return None;
+    }
+    let stretched = (right - (x - last)) / (spaces - last);
+    (stretched >= 2.4 * over / spaces).then_some(end)
+}
+
+/// Whether the pairs of letters are brought closer. Word does not unless told to.
+pub(crate) fn kerned(c: &PropC) -> bool {
+    c.kern > 0. && c.size >= c.kern
+}
+
 /// Automatic colour: white on dark backgrounds.
 fn auto(background: Option<Color>) -> Color {
     match background {
@@ -704,7 +831,8 @@ fn line_height(i: &LineRule, asc: f32, desc: f32) -> (f32, f32) {
     match i {
         LineRule::Multiple(m) => {
             let h = n * m;
-            (h, if *m >= 1. { h - desc } else { h - desc * m })
+            // What is added goes under the text; what is taken off, from above.
+            (h, if *m >= 1. { asc } else { h - desc * m })
         }
         LineRule::AtLeast(v) => (n.max(*v), n.max(*v) - desc),
         LineRule::Exact(v) => (*v, v - (desc + (v - n).min(0.) * 0.2).max(v * 0.15)),

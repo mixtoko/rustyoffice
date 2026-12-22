@@ -1,12 +1,15 @@
 //! PowerPoint 97-2003 (.ppt) to PPTX: slides with their OfficeArt shapes (position,
 //! size, fill, line), text with basic styling, images from the `Pictures` stream, backgrounds,
-//! masters and notes. Everything else (animations, transitions, embedded objects) goes to warnings.
+//! masters, notes, tables and transitions. Animations are not read, and of an embedded object only
+//! its picture is seen.
+use crate::art;
 use crate::cfb::Cfb;
 use crate::reading::{i32_, u16_, u32_};
 use crate::{ConvResult, ENCRYPTED_MSG};
 use std::collections::HashMap;
 
 mod output;
+mod table;
 
 const MAX_SLIDES: usize = 5000;
 const MAX_SHAPES: usize = 50_000;
@@ -25,19 +28,97 @@ pub fn to_pptx(b: &[u8]) -> ConvResult {
     output::pptx(&d)
 }
 
+/// `headerToken` of the current user: of an encrypted file, and of one that is not.
+const ENCRYPTED_TOKEN: u32 = 0xF3D1_C4DF;
+pub(crate) const CLEAR_TOKEN: u32 = 0xE391_C05F;
+/// `CryptSession10Container`: the encryption header.
+pub(crate) const CRYPT_SESSION: u16 = 0x2F14;
+
 /// Is it encrypted? The current user or the last edit says so.
 pub(crate) fn encrypted(c: &Cfb) -> bool {
     let Some(u) = c.stream("Current User") else { return false };
-    if u32_(&u, 12) == 0xF3D1C4DF {
+    if u32_(&u, 12) == ENCRYPTED_TOKEN {
         return true;
     }
     let Some(w) = c.stream("PowerPoint Document") else { return false };
     let p = u32_(&u, 16) as usize;
-    matches!(record(&w, p), Some((_, 0x0FF5, d)) if d.len() >= 32 && u32_(d, 28) != 0)
+    // SoftMaker leaves a reference to an object that is not there in files without a password.
+    let index = Index::read(&w, p);
+    index.session.is_some_and(|s| index.objects.contains_key(&s))
+}
+
+/// Position of the last edit, from the current user.
+pub(crate) fn last_edit(c: &Cfb) -> Option<usize> {
+    c.stream("Current User").map(|u| u32_(&u, 16) as usize)
+}
+
+/// Object with the encryption header, from the data of a `UserEditAtom`.
+fn session(edit: &[u8]) -> Option<u32> {
+    Some(u32_(edit, 28)).filter(|&s| edit.len() >= 32 && s != 0)
+}
+
+/// The persist objects of the file, from its last edit backwards: the newest wins.
+#[derive(Default)]
+pub(crate) struct Index {
+    pub objects: HashMap<u32, u32>,
+    /// The `UserEditAtom`s of an encrypted file.
+    pub edits: Vec<usize>,
+    pub session: Option<u32>,
+    document: Option<u32>,
+}
+
+impl Index {
+    pub fn read(w: &[u8], mut p: usize) -> Index {
+        let mut x = Index::default();
+        // Each entry takes four bytes, and no two directories of a good file share them: a broken
+        // one can point every edit to the same directory.
+        let mut budget = w.len() / 4;
+        for _ in 0..256 {
+            let Some((_, 0x0FF5, d)) = record(w, p) else { break };
+            if let Some(s) = session(d) {
+                x.session.get_or_insert(s);
+                x.edits.push(p);
+            }
+            x.document.get_or_insert(u32_(d, 16));
+            if let Some((_, 0x1772, dir)) = record(w, u32_(d, 12) as usize) {
+                let mut i = 0;
+                while i + 4 <= dir.len() {
+                    let e = u32_(dir, i);
+                    let (id, n) = (e & 0xF_FFFF, (e >> 20) as usize);
+                    let Some(left) = budget.checked_sub(1 + n) else { return x };
+                    budget = left;
+                    for k in 0..n {
+                        let o = u32_(dir, i + 4 + 4 * k);
+                        x.objects.entry(id + k as u32).or_insert(o);
+                    }
+                    i += 4 + 4 * n;
+                }
+            }
+            let before = u32_(d, 8) as usize;
+            if before == 0 || before >= p {
+                break;
+            }
+            p = before;
+        }
+        x
+    }
+    fn object<'a>(&self, w: &'a [u8], id: u32) -> Option<(u16, u16, &'a [u8])> {
+        self.objects.get(&id).and_then(|&o| record(w, o as usize))
+    }
+    /// Contents of the `DocumentContainer`.
+    fn document<'a>(&self, w: &'a [u8]) -> Option<&'a [u8]> {
+        self.object(w, self.document?).filter(|r| r.1 == 0x03E8).map(|r| r.2)
+    }
+}
+
+/// Positions in `Pictures` of the pictures the document has.
+pub(crate) fn picture_places(w: &[u8], i: &Index) -> Vec<u32> {
+    let store = i.document(w).and_then(|d| child(d, 0x040B)).and_then(|g| child(g, 0xF000)).and_then(|g| child(g, 0xF001));
+    store.map_or(vec![], |s| children(s).filter(|h| h.1 == 0xF007 && h.2.len() >= 36).map(|h| u32_(h.2, 28)).collect())
 }
 
 /// Record at `p`: version and instance, type and data (clipped to what is there).
-fn record(w: &[u8], p: usize) -> Option<(u16, u16, &[u8])> {
+pub(crate) fn record(w: &[u8], p: usize) -> Option<(u16, u16, &[u8])> {
     let header = w.get(p..p.checked_add(8)?)?;
     let len = u32_(header, 4) as usize;
     let begin = p + 8;
@@ -46,7 +127,7 @@ fn record(w: &[u8], p: usize) -> Option<(u16, u16, &[u8])> {
 }
 
 /// Consecutive records of a container: (instance, type, data).
-struct Children<'a> {
+pub(crate) struct Children<'a> {
     b: &'a [u8],
     p: usize,
 }
@@ -58,10 +139,10 @@ impl<'a> Iterator for Children<'a> {
         Some((vi >> 4, t, d))
     }
 }
-fn children(b: &[u8]) -> Children<'_> {
+pub(crate) fn children(b: &[u8]) -> Children<'_> {
     Children { b, p: 0 }
 }
-fn child(b: &[u8], kind: u16) -> Option<&[u8]> {
+pub(crate) fn child(b: &[u8], kind: u16) -> Option<&[u8]> {
     children(b).find(|h| h.1 == kind).map(|h| h.2)
 }
 
@@ -316,16 +397,17 @@ fn text_style(x: &mut Text, d: &[u8]) {
     }
 }
 
-#[derive(Clone, Copy, Default)]
-pub(crate) enum Fill {
+#[derive(Clone, Default)]
+pub(crate) enum Fill<'a> {
     #[default]
     Nothing,
     Color(u32),
     Image(u32),
+    Gradient(art::Props<'a>),
 }
 
 #[derive(Clone, Default)]
-pub(crate) struct Shape {
+pub(crate) struct Shape<'a> {
     pub x: i64,
     pub y: i64,
     pub w: i64,
@@ -333,7 +415,7 @@ pub(crate) struct Shape {
     pub kind: u16,
     pub flips: (bool, bool),
     pub rotation: i32,
-    pub fill: Fill,
+    pub fill: Fill<'a>,
     /// Line colour and width (EMU).
     pub line: Option<(u32, i64)>,
     pub image: Option<u32>,
@@ -342,6 +424,9 @@ pub(crate) struct Shape {
     pub anchor: u32,
     pub margins: [i64; 4],
     pub no_wrap: bool,
+    /// What the shape says of itself: its outline, crop and line ends come from here.
+    pub art: art::Props<'a>,
+    pub table: Option<Box<table::Table<'a>>>,
 }
 
 /// OfficeArt properties in use; not specified = `None`.
@@ -388,22 +473,24 @@ impl Props {
     }
 }
 
-pub(crate) struct Master {
+pub(crate) struct Master<'a> {
     pub id: u32,
     pub styles: Styles,
     pub outline: [u32; 8],
-    pub shapes: Vec<Shape>,
-    pub background: Fill,
+    pub shapes: Vec<Shape<'a>>,
+    pub background: Fill<'a>,
 }
 
-pub(crate) struct Slide {
+pub(crate) struct Slide<'a> {
     pub master: usize,
     pub outline: [u32; 8],
-    pub shapes: Vec<Shape>,
-    pub background: Option<Fill>,
+    pub shapes: Vec<Shape<'a>>,
+    pub background: Option<Fill<'a>>,
     pub hidden: bool,
     pub show_master: bool,
     pub notes: String,
+    /// `SSSlideInfoAtom`: how the slide comes in and when it leaves.
+    pub show: &'a [u8],
 }
 
 pub(crate) struct Doc<'a> {
@@ -413,8 +500,8 @@ pub(crate) struct Doc<'a> {
     /// Images in the store: (position in `Pictures`, image embedded in the FBSE).
     pub blips: Vec<(u32, &'a [u8])>,
     pub photos: &'a [u8],
-    pub masters: Vec<Master>,
-    pub slides: Vec<Slide>,
+    pub masters: Vec<Master<'a>>,
+    pub slides: Vec<Slide<'a>>,
     pub warnings: Vec<String>,
 }
 
@@ -454,7 +541,7 @@ fn warning(v: &mut Vec<String>, a: &str) {
 fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a>, String> {
     // Object directory: from the last edit backwards; the newest wins.
     let mut edit = user.map(|u| u32_(u, 16) as usize).filter(|&p| matches!(record(w, p), Some((_, 0x0FF5, _))));
-    if user.is_some_and(|u| u32_(u, 12) == 0xF3D1C4DF) {
+    if user.is_some_and(|u| u32_(u, 12) == ENCRYPTED_TOKEN) {
         return Err(ENCRYPTED_MSG.into());
     }
     if edit.is_none() {
@@ -468,35 +555,12 @@ fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a
             p = p.saturating_add(8 + d.len());
         }
     }
-    let mut p = edit.ok_or("La presentación está dañada: no se encuentra su índice.")?;
-    let mut objects: HashMap<u32, u32> = HashMap::new();
-    let mut doc_id = None;
-    for _ in 0..256 {
-        let Some((_, 0x0FF5, d)) = record(w, p) else { break };
-        if d.len() >= 32 && u32_(d, 28) != 0 {
-            return Err(ENCRYPTED_MSG.into());
-        }
-        doc_id.get_or_insert(u32_(d, 16));
-        if let Some((_, 0x1772, dir)) = record(w, u32_(d, 12) as usize) {
-            let mut i = 0;
-            while i + 4 <= dir.len() {
-                let e = u32_(dir, i);
-                let (id, n) = (e & 0xF_FFFF, (e >> 20) as usize);
-                for k in 0..n {
-                    let o = u32_(dir, i + 4 + 4 * k);
-                    objects.entry(id + k as u32).or_insert(o);
-                }
-                i += 4 + 4 * n;
-            }
-        }
-        let before = u32_(d, 8) as usize;
-        if before == 0 || before >= p {
-            break;
-        }
-        p = before;
+    let index = Index::read(w, edit.ok_or("La presentación está dañada: no se encuentra su índice.")?);
+    if index.session.is_some_and(|s| index.objects.contains_key(&s)) {
+        return Err(ENCRYPTED_MSG.into());
     }
-    let obj = |id: u32| objects.get(&id).and_then(|&o| record(w, o as usize));
-    let Some((_, 0x03E8, document_atom)) = doc_id.and_then(obj) else {
+    let obj = |id: u32| index.object(w, id);
+    let Some(document_atom) = index.document(w) else {
         return Err("La presentación está dañada o es de una versión anterior a PowerPoint 97.".into());
     };
     let mut d = Doc { width: 9_144_000, height: 6_858_000, fonts: vec![], blips: vec![], photos, masters: vec![], slides: vec![], warnings: vec![] };
@@ -591,7 +655,8 @@ fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a
         let master = d.masters.iter().position(|p| p.id == u32_(atom, 12)).unwrap_or(0);
         let scheme = if flags & 2 != 0 { None } else { outline(c) }.unwrap_or(d.masters[master].outline);
         let (shapes, background) = ctx.drawing(c, txt, true);
-        let hidden = child(c, 0x03F9).is_some_and(|s| s.get(10).is_some_and(|b| b & 4 != 0));
+        let show = child(c, 0x03F9).unwrap_or(&[]);
+        let hidden = show.get(10).is_some_and(|b| b & 4 != 0);
         d.slides.push(Slide {
             master,
             outline: scheme,
@@ -600,6 +665,7 @@ fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a
             hidden,
             show_master: flags & 1 != 0 || atom.is_empty(),
             notes: notes.remove(id).unwrap_or_default(),
+            show,
         });
     }
     if ctx.shapes >= MAX_SHAPES {
@@ -631,7 +697,7 @@ struct Tr {
 impl Context {
     /// Shapes and background of the drawing of a slide, master or notes. `outline_texts`: the texts
     /// stored separately (OutlineTextRefAtom points to them).
-    fn drawing(&mut self, c: &[u8], outline_texts: &[Text], warn: bool) -> (Vec<Shape>, Option<Fill>) {
+    fn drawing<'a>(&mut self, c: &'a [u8], outline_texts: &[Text], warn: bool) -> (Vec<Shape<'a>>, Option<Fill<'a>>) {
         let mut v = vec![];
         let mut background = None;
         let Some(dg) = child(c, 0x040C).and_then(|p| child(p, 0xF002)) else { return (v, background) };
@@ -645,6 +711,7 @@ impl Context {
                 if self.shape(x, &mut p, &mut f, None, outline_texts, warn).1 {
                     background = Some(match p.fill_type {
                         Some(2 | 3) => p.fill_image.map_or(Fill::Nothing, Fill::Image),
+                        Some(4..=8) => Fill::Gradient(f.art),
                         _ => p.fill_color_val.map_or(Fill::Color(0xFFFFFF), Fill::Color),
                     });
                 }
@@ -653,7 +720,22 @@ impl Context {
         (v, background)
     }
 
-    fn group(&mut self, g: &[u8], tr: Tr, txt: &[Text], level: usize, v: &mut Vec<Shape>, warn: bool) {
+    fn group<'a>(&mut self, g: &'a [u8], tr: Tr, txt: &[Text], level: usize, v: &mut Vec<Shape<'a>>, warn: bool) {
+        // A table says so in the shape that describes its group.
+        let head = child(g, 0xF004).map(props).unwrap_or_default();
+        if head.get(0x39F).is_some_and(|t| t & 1 != 0) {
+            let mut shapes = vec![];
+            self.members(g, tr, txt, level, &mut shapes, warn);
+            match table::build(shapes) {
+                Ok(t) => v.push(t),
+                Err(shapes) => v.extend(shapes),
+            }
+        } else {
+            self.members(g, tr, txt, level, v, warn);
+        }
+    }
+
+    fn members<'a>(&mut self, g: &'a [u8], tr: Tr, txt: &[Text], level: usize, v: &mut Vec<Shape<'a>>, warn: bool) {
         if level > MAX_LEVEL {
             return;
         }
@@ -693,7 +775,7 @@ impl Context {
     }
 
     /// Reads a shape. Returns (is it drawn?, is it the background?).
-    fn shape(&mut self, x: &[u8], p: &mut Props, f: &mut Shape, tr: Option<Tr>, txt: &[Text], warn: bool) -> (bool, bool) {
+    fn shape<'a>(&mut self, x: &'a [u8], p: &mut Props, f: &mut Shape<'a>, tr: Option<Tr>, txt: &[Text], warn: bool) -> (bool, bool) {
         let mut flags = 0;
         // What the shape itself says, apart from what it inherits from the drawing.
         let mut own = Props::default();
@@ -707,6 +789,7 @@ impl Context {
                 0xF00B | 0xF122 => {
                     p.read(i, d);
                     own.read(i, d);
+                    f.art.read(i, d);
                 }
                 0xF011 => {
                     if let Some(a) = child(d, 0x0BC3) {
@@ -723,11 +806,7 @@ impl Context {
                     f.text = t.into_iter().next();
                 }
                 0xF010 | 0xF00F => anchor_atom = anchor(x),
-                0xF00E => {
-                    if warn {
-                        warning(&mut self.warnings, "los objetos incrustados (OLE) no se ven");
-                    }
-                }
+                0xF121 => f.art.read(i, d),
                 _ => {}
             }
         }
@@ -764,29 +843,61 @@ impl Context {
             Fill::Nothing
         } else if matches!(fill_kind, 2 | 3) {
             p.fill_image.map_or(Fill::Nothing, Fill::Image)
+        } else if matches!(fill_kind, 4..=8) {
+            Fill::Gradient(f.art.clone())
         } else {
-            if fill_kind >= 4 && warn {
-                warning(&mut self.warnings, "los degradados se ven como color liso");
-            }
             Fill::Color(p.fill_color_val.unwrap_or(0xFFFFFF))
         };
         if own.line.unwrap_or(!empty && p.line.unwrap_or(true)) {
             f.line = Some((p.line_color.unwrap_or(0), p.line_width.unwrap_or(9525) as i64));
         }
-        if f.kind == 75 {
+        // Pictures, and the embedded objects by the picture they keep of themselves.
+        let object = flags & 0x10 != 0;
+        if f.kind == 75 || object {
             f.image = p.image;
+            if object && warn && p.image.is_none() {
+                warning(&mut self.warnings, "los objetos incrustados (OLE) no se ven");
+            }
         }
+        letters(f);
         f.anchor = p.anchor.unwrap_or(if f.text.as_ref().is_some_and(|t| t.kind == 0 || t.kind == 6) { 1 } else { 0 });
         let m = [91440, 45720, 91440, 45720];
         for k in 0..4 {
             f.margins[k] = p.margins[k].map_or(m[k], |v| v as i64);
         }
         f.no_wrap = p.fitting == Some(2);
-        if f.kind == 0 && warn && f.text.is_none() {
-            warning(&mut self.warnings, "las formas libres se ven como rectángulos");
-        }
         (true, false)
     }
+}
+
+/// The properties a shape carries.
+fn props(x: &[u8]) -> art::Props<'_> {
+    let mut p = art::Props::default();
+    children(x).filter(|r| matches!(r.1, 0xF00B | 0xF121 | 0xF122)).for_each(|(i, _, d)| p.read(i, d));
+    p
+}
+
+/// The letters of a WordArt are its shape: here, the text of a shape without fill or line.
+fn letters(f: &mut Shape) {
+    let chars: Vec<u16> = f.art.data(0xC0).chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|c| *c != 0).collect();
+    if chars.is_empty() || f.text.is_some() || !matches!(f.kind, 24..=31 | 136..=175) {
+        return;
+    }
+    let rows: Vec<usize> = chars.split(|c| matches!(c, 10 | 11 | 13)).map(|r| r.len()).collect();
+    let long = rows.iter().max().copied().unwrap_or(1).max(1);
+    // In points, so that they fill the rectangle in either direction.
+    let size = (f.h as f64 / rows.len() as f64 * 0.8).min(f.w as f64 / (0.55 * long as f64)) / 12_700.;
+    let color = match &f.fill {
+        Fill::Color(c) => Some(*c),
+        Fill::Gradient(p) => p.get(0x181),
+        _ => None,
+    };
+    let n = chars.len() as u32 + 1;
+    let cf = Cf { size: Some(size.clamp(1., 4000.) as _), color, ..Default::default() };
+    let pf = Pf { align: Some(1), bullet: Some(false), ..Default::default() };
+    f.text = Some(Text { kind: 4, chars, pf: vec![(n, 0, pf)], cf: vec![(n, cf)], fields: vec![] });
+    (f.kind, f.fill, f.line) = (1, Fill::Nothing, None);
+    (f.anchor, f.no_wrap) = (1, true);
 }
 
 /// Anchor of a shape: [left, top, right, bottom] in the units of its group.
@@ -814,6 +925,38 @@ fn anchor(x: &[u8]) -> Option<[f64; 4]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edits_that_share_a_directory_are_bounded() {
+        let atom = |t: u16, d: &[u8]| {
+            let mut v = vec![0, 0];
+            v.extend_from_slice(&t.to_le_bytes());
+            v.extend_from_slice(&(d.len() as u32).to_le_bytes());
+            v.extend_from_slice(d);
+            v
+        };
+        // One directory of 100 runs of 4095 objects, and 256 edits that all use it.
+        let mut runs = vec![];
+        for k in 0..100u32 {
+            runs.extend_from_slice(&(k * 4095 + 1 | 4095 << 20).to_le_bytes());
+            runs.resize(runs.len() + 4 * 4095, 0);
+        }
+        let mut w = atom(0, &[]);
+        let dir = w.len() as u32;
+        w.extend(atom(0x1772, &runs));
+        let mut last = 0u32;
+        for _ in 0..256 {
+            let mut d = [0u8; 32];
+            d[8..12].copy_from_slice(&last.to_le_bytes());
+            d[12..16].copy_from_slice(&dir.to_le_bytes());
+            d[28] = 1;
+            last = w.len() as u32;
+            w.extend(atom(0x0FF5, &d));
+        }
+        let x = Index::read(&w, last as usize);
+        assert_eq!(x.objects.len(), 100 * 4095, "a whole directory fits");
+        assert_eq!(x.edits.len(), 2, "and the second time it stops");
+    }
 
     #[test]
     fn text_properties() {

@@ -8,7 +8,14 @@ repository.workspace=true
 ooxml.workspace=true
 swash="0.2.11"
 memmap2="0.9"
+# Compressed metafiles (.wmz, .emz).
+flate2={version="1",default-features=false,features=["zlib-rs"]}
 image={version="0.25",default-features=false,features=["png","jpeg","gif","bmp","tiff","webp"]}
 # En Windows y macOS no hay fontconfig: se buscan las fuentes en sus carpetas (catalogo.rs).
 [target.'cfg(all(unix, not(target_os="macos")))'.dependencies]
 fontconfig="0.11"
+[dev-dependencies]
+testdir.workspace=true
+[lints.rust]
+# `--cfg clip_check` type-checks the Windows code on Linux (see font_registry.rs).
+unexpected_cfgs={level="warn",check-cfg=["cfg(clip_check)"]}

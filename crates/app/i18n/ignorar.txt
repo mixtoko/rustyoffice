@@ -234,5 +234,131 @@ dd/mm/yyyy hh:mm
 dddd, d mmmm yyyy
 dddd, mmmm d, yyyy
 m/d/yyyy h:mm
-Usage: rustyoffice [file...]\n       rustywriter | rustycalc | rustyimpress | rustydraw [--new] [file...]\nWithout files, rustyoffice opens the launcher; with files, it sends each one\nto its app: RustyWriter (text), RustyCalc (spreadsheets), RustyImpress\n(presentations) or RustyDraw (drawings). They are all this same program.\n\n  --component C\n            rustywriter, rustycalc, rustyimpress, rustydraw or rustyoffice, instead\n            of the program's name\n  --new     start with a blank document\n  --templates\n            start with the template gallery\n  --pdf FILE OUTPUT.pdf\n            convert a document to PDF without opening a window\n  --version show the version\n  --help    show this\n\nFor development and packaging:\n  --screenshot FILE OUTPUT.png [--component C] [--size WxH] [--scale S]\n            [--zoom Z] [--sheet N] [--scroll PX] [--find TEXT] [--dark]\n            [--script STEPS] [--donation-banner] [--recover]\n            draw the window into an image without opening it (FILE can be\n            +xlsx, +docx, +pptx or +odg for a new one, or - for none; with\n            --component rustyoffice, the launcher; --donation-banner shows the\n            donation banner)\n  --desktop-entry C PROGRAM\n            write the component's .desktop file (used by install.sh)\n  --components\n            list the components (used by install.sh)\n  --package plist|inno|metainfo [VERSION]\n            metadata for the macOS, Windows and Linux packages
+Usage: rustyoffice [file...]\n       rustywriter | rustycalc | rustyimpress | rustydraw [--new] [file...]\nWithout files, rustyoffice opens the launcher; with files, it sends each one\nto its app: RustyWriter (text), RustyCalc (spreadsheets), RustyImpress\n(presentations) or RustyDraw (drawings). They are all this same program.\n\n  --component C\n            rustywriter, rustycalc, rustyimpress, rustydraw or rustyoffice, instead\n            of the program's name\n  --new     start with a blank document\n  --templates\n            start with the template gallery\n  --pdf FILE OUTPUT.pdf\n            convert a document to PDF without opening a window\n  --convert FILE OUTPUT\n            save a document in the format of OUTPUT's extension (.odt, .xlsx,\n            .csv, .pdf…) without opening a window\n  --version show the version\n  --help    show this\n\nFor development and packaging:\n  --screenshot FILE OUTPUT.png [--component C] [--size WxH] [--scale S]\n            [--zoom Z] [--sheet N] [--scroll PX] [--find TEXT] [--dark]\n            [--script STEPS] [--donation-banner] [--recover]\n            draw the window into an image without opening it (FILE can be\n            +xlsx, +docx, +pptx or +odg for a new one, or - for none; with\n            --component rustyoffice, the launcher; --donation-banner shows the\n            donation banner)\n  --desktop-entry C PROGRAM\n            write the component's .desktop file (used by install.sh)\n  --components\n            list the components (used by install.sh)\n  --package plist|inno|wix|extensions|metainfo [VERSION]\n            metadata for the macOS, Windows and Linux packages
 snip1Rect
+Offer
+StartHTML:
+EndHTML:
+StartFragment:
+EndFragment:
+Menu
+Nothing
+menu item
+shape text
+Rect
+sin vista propia
+# Language names in their own language (the interface language list)
+Català
+Deutsch
+English
+Français
+Português (Brasil)
+Português (Portugal)
+# Date codes of other locales
+d. mmm
+d. mmm yy
+d. mmmm yyyy
+dd.mm.yyyy hh:mm
+dddd d mmmm yyyy
+dddd, d. mmmm yyyy
+mmm yy
+yyyy-mm-dd h:mm
+pt-BR
+Strg
+# Names written into documents, or messages already in English
+Título 1
+Título 2
+Título 3
+Título 4
+Título 5
+Título 6
+Mayús
+AvPág
+Fuente de párrafo predeterminada
+Párrafo de lista
+Referencia de nota al pie
+Texto de comentario
+Texto de nota al pie
+Texto de nota final
+Texto en negrita
+Título de índice
+Título del libro
+Título {}
+no spacing
+no encrypted entries
+no manifest
+no mimetype
+no EncryptedPackage
+no EncryptionInfo
+no password key encryptor
+no random source: {}
+Patrón {}
+Solo el título
+Encabezado de sección
+Imagen de la diapositiva
+Título y objetos
+there is no function called {}
+Coeficiente de asimetría
+Desviación estándar
+Error típico
+Estadísticas {}
+no se pudieron leer los estilos
+Gráfico {}
+barn(inHorizontal)
+barn(inVertical)
+barn(outHorizontal)
+barn(outVertical)
+slide(fromBottom)
+slide(fromLeft)
+slide(fromRight)
+slide(fromTop)
+strips(downLeft)
+strips(downRight)
+strips(upLeft)
+strips(upRight)
+AlternateContent
+Choice
+Fallback
+band1H
+band1V
+el cambio de un párrafo cambia otros
+lectura rápida distinta al unir
+RePág
+# Messages of the system in the menu bar of a Mac, and an option of CUPS.
+arrangeInFront:
+hideOtherApplications:
+performMiniaturize:
+performZoom:
+selectAll:
+toggleFullScreen:
+unhideAllApplications:
+InputSlot/
+InputSlot:
+/Network
+[desktop entry]
+MenuShow
+Tools
+round1Rect
+round2DiagRect
+round2SameRect
+snip2DiagRect
+snip2SameRect
+Comment
+GenericName
+Name
+del grupo
+Análisis de varianza
+Análisis de varianza de dos factores
+Análisis de varianza de un factor
+Dentro de los grupos
+Estadístico t
+F crítico al 5 %
+Grados de libertad
+Media de cuadrados
+Probabilidad de dos colas
+Probabilidad de una cola
+R múltiple
+Suma de cuadrados
+t crítico de dos colas al 5 %
+t crítico de una cola al 5 %
+Resumen de escenarios

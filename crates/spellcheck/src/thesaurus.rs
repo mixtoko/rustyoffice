@@ -109,6 +109,52 @@ pub fn synonyms(language: &str, word: &str, max: usize) -> Vec<String> {
     v
 }
 
+/// Forgets the thesauri read and the languages that had none, so newly installed ones are found.
+pub fn forget() {
+    cache().lock().unwrap_or_else(|e| e.into_inner()).clear();
+}
+
+/// Builds the index (`.idx`) of a MyThes data file, as LibreOffice's `th_gen_idx.pl` does when
+/// it packages one: the encoding, how many entries, then each word and the byte its entry
+/// starts at, sorted. Words are kept in the data file's own encoding.
+pub fn build_index(dat: &[u8]) -> Result<Vec<u8>, String> {
+    let mut lines = dat.split(|c| *c == b'\n');
+    let first = lines.next().unwrap_or(b"");
+    let encoding = String::from_utf8_lossy(first).trim().trim_start_matches('\u{feff}').to_string();
+    if encoding.is_empty() || encoding.len() > 40 || encoding.contains('|') {
+        return Err("el diccionario de sinónimos no dice su codificación".into());
+    }
+    let mut pos = first.len() + 1;
+    let mut entries: Vec<(&[u8], usize)> = vec![];
+    let mut skip = 0usize;
+    for l in lines {
+        let at = pos;
+        pos += l.len() + 1;
+        if skip > 0 {
+            skip -= 1;
+            continue;
+        }
+        let l = l.strip_suffix(b"\r").unwrap_or(l);
+        let Some(bar) = l.iter().rposition(|c| *c == b'|') else { continue };
+        let Some(n) = std::str::from_utf8(&l[bar + 1..]).ok().and_then(|x| x.trim().parse::<usize>().ok()) else { continue };
+        if bar > 0 && entries.len() < MAX_ENTRIES {
+            entries.push((&l[..bar], at));
+        }
+        skip = n.min(100_000);
+    }
+    if entries.is_empty() {
+        return Err("el diccionario de sinónimos está vacío".into());
+    }
+    entries.sort_by(|a, b| a.0.cmp(b.0));
+    entries.dedup_by(|a, b| a.0 == b.0);
+    let mut o = format!("{encoding}\n{}\n", entries.len()).into_bytes();
+    for (w, at) in entries {
+        o.extend_from_slice(w);
+        o.extend_from_slice(format!("|{at}\n").as_bytes());
+    }
+    Ok(o)
+}
+
 /// Uses a thesaurus for a language, as if it had been found installed (tests).
 pub fn install(language: &str, t: Thesaurus) {
     cache().lock().unwrap_or_else(|e| e.into_inner()).insert(crate::normalize(language), Some(Arc::new(t)));
@@ -142,7 +188,7 @@ mod tests {
 
     #[test]
     fn reads_mythes() {
-        let dir = std::env::temp_dir().join(format!("thes-test-{}", std::process::id()));
+        let dir = testdir::TempDir::new("thesaurus");
         std::fs::create_dir_all(&dir).unwrap();
         let (i, d) = write_files(&dir, "th_qq_QQ_v2", &[("casa", &[("(sustantivo)", &["hogar", "vivienda"]), ("-", &["morada", "hogar"])]), ("rápido", &[("(adj)", &["veloz"])])]).unwrap();
         let t = Thesaurus::open(&i, &d).unwrap();
@@ -152,6 +198,9 @@ mod tests {
         assert_eq!(m[1].kind, "");
         assert_eq!(t.lookup("rápido")[0].synonyms, ["veloz"]);
         assert!(t.lookup("nada").is_empty());
+        // The index LibreOffice builds when packaging, built here from the data alone.
+        assert_eq!(build_index(&std::fs::read(&d).unwrap()).unwrap(), std::fs::read(&i).unwrap());
+        assert!(build_index(b"").is_err() && build_index(b"UTF-8\nsin entradas\n").is_err());
         install("qq-QQ", t);
         assert_eq!(synonyms("qq_QQ", "casa", 10), ["hogar", "vivienda", "morada"]);
         assert_eq!(synonyms("qq_QQ", "casa", 1), ["hogar"]);

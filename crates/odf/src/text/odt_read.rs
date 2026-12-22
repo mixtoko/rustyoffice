@@ -3,6 +3,10 @@ use super::dom::{self, E, H};
 use super::model::*;
 use std::collections::HashMap;
 
+mod shapes;
+pub(super) use shapes::{each, remap};
+use shapes::is_shape;
+
 /// Repeated rows, columns and cells: a hostile file could ask for millions.
 const MAX_REPEATED: usize = 1024;
 /// Cells in the whole document.
@@ -19,18 +23,21 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         if !root.n.ends_with(":document") && root.n != "office:document" {
             return Err("No es un documento de texto ODF.".into());
         }
-        let empty = E::default();
         let mut l = Reader::new(&root, &root, &root, None);
         l.absolute_tabs = absolute_tabs(b);
-        l.read_all(&empty)?;
+        compatibility(&mut l.doc, b);
+        l.page_zero = page_zero(&root);
+        l.read_all(&root)?;
         return Ok(l.doc);
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
     // The package gives names in lower case.
     let macros = q.names().any(|n| n.starts_with("basic/") || n.starts_with("scripts/"));
     let part = |q: &mut ooxml::Package, n: &str| if q.exists(n) { q.part(n).ok() } else { None };
-    let bc = part(&mut q, "content.xml").ok_or("Al documento le falta su contenido (content.xml).")?;
     let (bs, bm) = (part(&mut q, "styles.xml"), part(&mut q, "meta.xml"));
+    // A template with only styles is a blank document.
+    let blank = || bs.is_some().then(|| b"<office:document-content><office:body><office:text/></office:body></office:document-content>".to_vec());
+    let bc = part(&mut q, "content.xml").or_else(blank).ok_or("Al documento le falta su contenido (content.xml).")?;
     // Styles are parsed together with the content: opening is what users notice most.
     let (content, styles, meta) = std::thread::scope(|h| {
         let other_ones = h.spawn(|| {
@@ -44,7 +51,11 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     let content = content?;
     let settings = if q.exists("settings.xml") { q.part("settings.xml").unwrap_or_default() } else { vec![] };
     let mut l = Reader::new(&content, &styles, &meta, Some(q));
+    l.bytes = Some(b);
     l.absolute_tabs = absolute_tabs(&settings);
+    compatibility(&mut l.doc, &settings);
+    l.page_zero = page_zero(&content);
+    l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
     l.read_all(&styles)?;
     if macros {
         l.doc.warn("Las macros no se ejecutan ni se conservan al guardar.");
@@ -55,8 +66,22 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
 /// LibreOffice measures tabs from the indent unless the document says otherwise
 /// (as Word and the ODT files written here do).
 fn absolute_tabs(settings: &[u8]) -> bool {
+    setting(settings, "TabsRelativeToIndent") == Some(false)
+}
+
+/// A yes or no item of the settings.
+fn setting(settings: &[u8], name: &str) -> Option<bool> {
     let s = String::from_utf8_lossy(settings);
-    s.find("\"TabsRelativeToIndent\"").is_some_and(|i| s[i..].split('<').next().is_some_and(|v| v.ends_with(">false")))
+    let i = s.find(&format!("\"{name}\""))?;
+    s[i..].split('<').next()?.rsplit('>').next()?.trim().parse().ok()
+}
+
+fn compatibility(d: &mut Doc, settings: &[u8]) {
+    d.add_spacing = setting(settings, "AddParaTableSpacing").unwrap_or(true);
+    d.no_shrink = setting(settings, "JustifyLinesWithShrinking") != Some(true);
+    d.note_gap = Some(6.2);
+    d.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(settings, r.0)?))).collect();
+    d.no_expand_break = setting(settings, "DoNotJustifyLinesWithManualBreak").unwrap_or(false);
 }
 
 #[derive(Clone, Default)]
@@ -66,9 +91,16 @@ struct Ctx {
 }
 
 struct Reader<'a> {
+    /// Old fields still open, and whether each one is of a form.
+    open_marks: Vec<bool>,
     absolute_tabs: bool,
+    /// `style:page-number="0"` is page 0: before ODF 1.3 it meant that there was no number.
+    page_zero: bool,
     doc: Doc,
     q: Option<ooxml::Package>,
+    /// The package, as the reader of shapes wants it; `None` in a flat ODT.
+    bytes: Option<&'a [u8]>,
+    shapes: Option<shapes::Shapes<'a>>,
     content: &'a E,
     meta: &'a E,
     fonts: HashMap<String, String>,
@@ -86,6 +118,7 @@ struct Reader<'a> {
     last: HashMap<usize, u32>,
     next_inst: u32,
     media: HashMap<String, usize>,
+    charts: crate::chart::Budget,
     comments: HashMap<String, usize>,
     changes: HashMap<String, &'a E>,
     next_change: usize,
@@ -100,6 +133,9 @@ struct Reader<'a> {
     auto_c: Option<&'a E>,
     /// Open insertions: the file's identifier and our own.
     open: Vec<(String, usize)>,
+    /// Open index marks that span text: identifier, where the text starts and the keys.
+    index_marks: Vec<(String, usize, Option<String>, Option<String>)>,
+    pointed: super::references::Pointed,
 }
 
 fn family_and_name(e: &E) -> Option<(&str, &str)> {
@@ -110,8 +146,12 @@ impl<'a> Reader<'a> {
     fn new(content: &'a E, styles: &'a E, meta: &'a E, q: Option<ooxml::Package>) -> Reader<'a> {
         let mut l = Reader {
             absolute_tabs: false,
+            page_zero: false,
+            open_marks: vec![],
             doc: Doc::default(),
             q,
+            bytes: None,
+            shapes: None,
             content,
             meta,
             fonts: HashMap::new(),
@@ -127,6 +167,7 @@ impl<'a> Reader<'a> {
             last: HashMap::new(),
             next_inst: 1,
             media: HashMap::new(),
+            charts: Default::default(),
             comments: HashMap::new(),
             changes: HashMap::new(),
             next_change: 1,
@@ -138,6 +179,8 @@ impl<'a> Reader<'a> {
             roots_s: [styles.child("office:automatic-styles"), styles.child("office:styles")].into_iter().flatten().collect(),
             auto_c: content.child("office:automatic-styles"),
             open: vec![],
+            index_marks: vec![],
+            pointed: super::references::Pointed::read(content),
         };
         for root in [styles, content] {
             if let Some(f) = root.child("office:font-face-decls") {
@@ -150,6 +193,7 @@ impl<'a> Reader<'a> {
         }
         // In the flat ODT everything is under the same root: the automatic styles apply everywhere.
         let plain = std::ptr::eq(content, styles);
+        l.doc.numbered_citations = styles.child("office:styles").and_then(|s| s.child("text:bibliography-configuration")).and_then(|x| x.attr("text:numbered-entries")) == Some("true");
         if let Some(s) = styles.child("office:styles") {
             for x in s.elems() {
                 match x.n.as_str() {
@@ -212,7 +256,7 @@ impl<'a> Reader<'a> {
         }
         self.doc.sections = std::mem::take(&mut self.sections);
         super::typography::settle_hyphenation(&mut self.doc);
-        if self.doc.sections.iter().all(|s| s.blocks.is_empty()) {
+        if !super::named_sections::any_visible(self.doc.sections.iter().flat_map(|s| &s.blocks)) {
             self.doc.sections.last_mut().unwrap().blocks.push(Block::P(Paragraph::default()));
         }
         Ok(())
@@ -238,9 +282,11 @@ impl<'a> Reader<'a> {
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
             }
             self.doc.hyphenation = super::typography::odt_hyphenate(d.child("style:text-properties")) == Some(true);
+            self.doc.hyphen = super::typography::odt_hyphen_settings(d.child("style:paragraph-properties"), d.child("style:text-properties"));
         }
         if let Some(s) = styles.child("office:styles") {
             self.doc.line_numbering = super::typography::odt_line_numbering(s);
+            super::references::odt_note_numbers(s, &mut self.doc);
         }
         if let Some(o) = styles.path(&["office:styles", "text:outline-style"]) {
             let l = self.list_of(o);
@@ -340,14 +386,22 @@ impl<'a> Reader<'a> {
                 _ => Sub::Simple,
             });
         }
+        if let Some(u) = a("style:text-underline-color").filter(|_| c.underline.is_some_and(|u| u != Sub::No)) {
+            c.underline_color = hex(u);
+        }
         if let Some(s) = a("style:text-line-through-style") {
             c.strike = Some(if s == "none" { 0 } else if a("style:text-line-through-type") == Some("double") { 2 } else { 1 });
         }
         if let Some(p) = a("style:text-position") {
-            let v = p.split_whitespace().next().unwrap_or("0");
+            let mut v = p.split_whitespace();
+            let (v, scale) = (v.next().unwrap_or("0"), v.next().and_then(|s| s.trim_end_matches('%').parse::<f32>().ok()).unwrap_or(100.));
+            // With its own size it is only higher or lower.
+            let raised = v.trim_end_matches('%').parse::<f32>().ok().filter(|x| *x != 0. && x.is_finite() && scale >= 95.);
+            c.raise = raised.map(|x| x.clamp(-100., 100.) / 100. * c.size.unwrap_or(base));
             c.vertical = Some(match v {
                 "super" => Vert::Super,
                 "sub" => Vert::Sub,
+                _ if raised.is_some() => Vert::Normal,
                 v => match v.trim_end_matches('%').parse::<f32>() {
                     Ok(x) if x > 0. => Vert::Super,
                     Ok(x) if x < 0. => Vert::Sub,
@@ -367,6 +421,7 @@ impl<'a> Reader<'a> {
         c.small_caps = a("fo:font-variant").map(|v| v == "small-caps");
         c.caps = a("fo:text-transform").map(|v| v == "uppercase");
         c.hidden = a("text:display").map(|v| v == "none");
+        c.kern = a("style:letter-kerning").map(|v| v == "true");
         c.char_spacing = a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s) });
         c.scale = a("style:text-scale").and_then(|s| s.trim_end_matches('%').parse().ok());
         if let Some(l) = a("fo:language").filter(|l| *l != "zxx" && *l != "none") {
@@ -435,6 +490,7 @@ impl<'a> Reader<'a> {
         r.keep_next = a("fo:keep-with-next").map(|v| v == "always");
         r.keep_lines = a("fo:keep-together").map(|v| v == "always");
         r.widow_control = a("fo:widows").or(a("fo:orphans")).map(|v| v != "0");
+        r.contextual = a("style:contextual-spacing").map(|v| v == "true");
         r.page_break_before = a("fo:break-before").map(|v| v == "page");
         r.background = a("fo:background-color").and_then(hex);
         r.borders = borders_of(p);
@@ -574,13 +630,20 @@ impl<'a> Reader<'a> {
                 }
             }
             p.background = x.attr("fo:background-color").and_then(hex);
+            if let Some(s) = x.child("style:footnote-sep") {
+                let v = |k: &str| s.attr(k).and_then(length).unwrap_or(0.);
+                // As in Word, a paragraph: LibreOffice makes room for it.
+                let least = if self.doc.rules.iter().any(|r| r.0 == "ContinuousEndnotes" && r.1) { 13.4 } else { 0. };
+                self.doc.note_gap = Some((v("style:distance-before-sep") + v("style:width") + v("style:distance-after-sep")).clamp(least, 200.));
+            }
             p.page_num_start = None;
         }
         let area = |l: Option<&E>, k: &str| -> (f32, f32) {
             let h = l.and_then(|l| l.child(k)).and_then(|h| h.child("style:header-footer-properties"));
             let height = h.and_then(|h| h.attr("fo:min-height").or(h.attr("svg:height"))).and_then(length).unwrap_or(0.);
             let sep = h.and_then(|h| h.attr(if k == "style:header-style" { "fo:margin-bottom" } else { "fo:margin-top" })).and_then(length).unwrap_or(0.);
-            (height, sep)
+            let dynamic = h.and_then(|h| h.attr("style:dynamic-spacing")) == Some("true");
+            (height, if dynamic { 0. } else { sep })
         };
         p.margin = mg;
         self.in_styles = true;
@@ -601,23 +664,22 @@ impl<'a> Reader<'a> {
             p.footer = HeaderSet { first_line: Some(pn.unwrap_or_default()), normal: sp, even_pages: blocks(self, s.child("style:footer-left").filter(v)) };
         }
         self.in_styles = false;
+        // The minimum height already counts the gap to the text; a dynamic gap is given up to the header.
         // In ODF the header is inside the margin and pushes the text; in Word it sits in the margin.
         let lines = |b: &Option<Vec<Block>>| b.as_ref().map_or(0, |b| b.len().max(1)) as f32;
         let with_header = p.header.normal.is_some() || p.header.first_line.as_ref().is_some_and(|b| !b.is_empty());
         if with_header {
             let (height, sep) = area(pl, "style:header-style");
-            let height = height.max(lines(&p.header.normal).min(4.) * 14.);
             p.header_dist = mg[0];
-            p.margin[0] = mg[0] + height + sep;
+            p.margin[0] = mg[0] + height.max(lines(&p.header.normal).min(4.) * 14. + sep);
         } else {
             p.header_dist = (mg[0] / 2.).min(35.4);
         }
         let with_footer = p.footer.normal.is_some() || p.footer.first_line.as_ref().is_some_and(|b| !b.is_empty());
         if with_footer {
             let (height, sep) = area(pl, "style:footer-style");
-            let height = height.max(lines(&p.footer.normal).min(4.) * 14.);
             p.footer_dist = mg[2];
-            p.margin[2] = mg[2] + height + sep;
+            p.margin[2] = mg[2] + height.max(lines(&p.footer.normal).min(4.) * 14. + sep);
         } else {
             p.footer_dist = (mg[2] / 2.).min(35.4);
         }
@@ -636,10 +698,20 @@ impl<'a> Reader<'a> {
     fn cut(&mut self, page: Page, continuous: bool) {
         let only = self.sections.len() == 1;
         let s = self.sections.last_mut().unwrap();
-        if s.blocks.is_empty() && only && !continuous {
+        // The named sections that have just started do so in the new one.
+        let k = s.blocks.iter().rposition(|b| !matches!(b, Block::Open(_))).map_or(0, |k| k + 1);
+        let open = s.blocks.split_off(k);
+        // Nobody sees the page of what is hidden at the start.
+        if only && !continuous && !super::named_sections::any_visible(&s.blocks) {
             s.page = page;
+            s.blocks.extend(open);
             return;
         }
+        self.new_section(page, continuous);
+        self.set(open);
+    }
+    fn new_section(&mut self, page: Page, continuous: bool) {
+        let s = self.sections.last_mut().unwrap();
         if s.blocks.is_empty() {
             let c = s.continuous;
             *s = Section { page, continuous: continuous && c, blocks: vec![] };
@@ -648,18 +720,23 @@ impl<'a> Reader<'a> {
         self.sections.push(Section { page, continuous, blocks: vec![] });
     }
 
+    /// The page a paragraph or table starts, if its style has one.
+    fn new_page(&mut self, c: &'a E) {
+        let family = if c.n == "table:table" { "table" } else { "paragraph" };
+        let est = c.attr(if family == "table" { "table:style-name" } else { "text:style-name" }).and_then(|s| self.auto(family, s));
+        if let Some(m) = est.and_then(|e| e.attr("style:master-page-name")).filter(|m| !m.is_empty()) {
+            let mut p = self.page_of(m);
+            let props = est.and_then(|e| e.child(if family == "table" { "style:table-properties" } else { "style:paragraph-properties" }));
+            p.page_num_start = props.and_then(|x| x.attr("style:page-number")).and_then(|n| n.parse().ok()).filter(|n| *n > 0 || self.page_zero);
+            self.page = p.clone();
+            self.cut(p, false);
+        }
+    }
+
     fn in_body(&mut self, c: &'a E) {
         match c.n.as_str() {
             "text:p" | "text:h" | "table:table" => {
-                let family = if c.n == "table:table" { "table" } else { "paragraph" };
-                let est = c.attr(if family == "table" { "table:style-name" } else { "text:style-name" }).and_then(|s| self.auto(family, s));
-                if let Some(m) = est.and_then(|e| e.attr("style:master-page-name")).filter(|m| !m.is_empty()) {
-                    let mut p = self.page_of(m);
-                    let props = est.and_then(|e| e.child(if family == "table" { "style:table-properties" } else { "style:paragraph-properties" }));
-                    p.page_num_start = props.and_then(|x| x.attr("style:page-number")).and_then(|n| n.parse().ok()).filter(|n| *n > 0);
-                    self.page = p.clone();
-                    self.cut(p, false);
-                }
+                self.new_page(c);
                 let b = self.block(c);
                 self.set(b);
             }
@@ -668,30 +745,44 @@ impl<'a> Reader<'a> {
                     .attr("text:style-name")
                     .and_then(|s| self.auto("section", s).or_else(|| self.common.get(&("section", s)).copied()))
                     .and_then(|s| s.path(&["style:section-properties", "style:columns"]))
-                    .map(|x| (x.attr("fo:column-count").and_then(|n| n.parse::<u32>().ok()).unwrap_or(1).clamp(1, 16), x.attr("fo:column-gap").and_then(length)));
-                let multi = cols.is_some_and(|c| c.0 > 1);
+                    .map(|x| (x, x.attr("fo:column-count").and_then(|n| n.parse::<u32>().ok()).unwrap_or(1).clamp(1, 16), x.attr("fo:column-gap").and_then(length)));
+                let multi = cols.is_some_and(|c| c.1 > 1);
                 if multi {
                     let mut p = self.page.clone();
                     p.page_num_start = None;
-                    let (n, g) = cols.unwrap();
+                    let (x, n, g) = cols.unwrap();
                     p.columns = n;
+                    p.col_widths = super::typography::odt_columns(x, p.width - p.margin[1] - p.margin[3]);
                     p.column_gap = g.unwrap_or(p.column_gap);
                     self.cut(p, true);
                 }
-                if c.attr("text:display") == Some("none") {
-                    self.doc.warn("Las secciones ocultas no se muestran.");
-                } else {
-                    for x in c.elems() {
-                        self.in_body(x);
-                    }
+                let named = super::named_sections::from_odt(c, &mut self.doc);
+                let name = named.as_ref().map(|s| s.name.clone());
+                self.set(named.into_iter().map(|s| Block::Open(Box::new(s))).collect());
+                for x in c.elems() {
+                    self.in_body(x);
                 }
+                // The frames that are left go in it.
+                if !self.loose.is_empty() && name.is_some() {
+                    let ins = std::mem::take(&mut self.loose);
+                    self.set(vec![Block::P(Paragraph { ins, ..Default::default() })]);
+                }
+                self.set(name.into_iter().map(Block::Close).collect());
                 if multi {
                     let mut p = self.page.clone();
                     p.page_num_start = None;
                     self.cut(p, true);
                 }
             }
-            "text:table-of-content" | "text:alphabetical-index" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
+            _ if super::references::odf_index(c).is_some() => {
+                let first = c.child("text:index-body").and_then(|b| b.elems().next());
+                if let Some(p) = first.and_then(|x| if x.is("text:index-title") { x.elems().next() } else { Some(x) }) {
+                    self.new_page(p);
+                }
+                let b = self.block(c);
+                self.set(b);
+            }
+            "text:table-of-content" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
                 self.doc.warn("Los índices se ven como texto: no se actualizan.");
                 if let Some(b) = c.child("text:index-body") {
                     for x in b.elems() {
@@ -706,7 +797,7 @@ impl<'a> Reader<'a> {
             "text:index-title" => c.elems().for_each(|y| self.in_body(y)),
             "draw:frame" | "draw:a" => {
                 let mut v = vec![];
-                self.inline(c, &Ctx::default(), &mut v, &mut true);
+                self.element(c, &Ctx::default(), &mut v, &mut true);
                 self.loose.extend(v);
             }
             _ => {
@@ -750,14 +841,31 @@ impl<'a> Reader<'a> {
                 v
             }
             "table:table" => vec![Block::T(self.table(c))],
-            "text:section" | "text:index-body" | "text:index-title" => self.blocks(c),
-            "text:table-of-content" | "text:alphabetical-index" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
+            "text:section" => {
+                let named = super::named_sections::from_odt(c, &mut self.doc);
+                let name = named.as_ref().map(|s| s.name.clone());
+                let inside = self.blocks(c);
+                named.map(|s| Block::Open(Box::new(s))).into_iter().chain(inside).chain(name.map(Block::Close)).collect()
+            }
+            "text:index-body" | "text:index-title" => self.blocks(c),
+            _ if super::references::odf_index(c).is_some() => {
+                let mut x = super::references::odf_index(c).unwrap_or_default();
+                for y in c.child("text:index-body").into_iter().flat_map(|b| b.elems()) {
+                    if y.is("text:index-title") {
+                        x.title.extend(self.blocks(y));
+                    } else {
+                        x.blocks.extend(self.block(y));
+                    }
+                }
+                vec![Block::Index(x)]
+            }
+            "text:table-of-content" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
                 self.doc.warn("Los índices se ven como texto: no se actualizan.");
                 c.child("text:index-body").map(|b| self.blocks(b)).unwrap_or_default()
             }
             "draw:frame" | "draw:a" => {
                 let mut v = vec![];
-                self.inline(c, &Ctx::default(), &mut v, &mut true);
+                self.element(c, &Ctx::default(), &mut v, &mut true);
                 self.loose.extend(v);
                 vec![]
             }
@@ -766,8 +874,9 @@ impl<'a> Reader<'a> {
                 self.loose.push(Ins::Label(Box::new(r)));
                 vec![]
             }
-            "draw:custom-shape" | "draw:rect" | "draw:ellipse" | "draw:line" | "draw:g" | "draw:polygon" | "draw:path" | "draw:connector" | "draw:polyline" => {
-                self.doc.warn("Las formas de dibujo no se ven.");
+            n if is_shape(n) => {
+                let f = self.figure(c);
+                self.loose.extend(f);
                 vec![]
             }
             _ => vec![],
@@ -894,6 +1003,7 @@ impl<'a> Reader<'a> {
         if auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-before")) == Some("column") {
             ins.insert(0, Ins::Break(Break::Column));
         }
+        self.pointed.caption_marks(&mut ins);
         let mut p = Paragraph { style, pp, pc, list, ins };
         super::typography::odt_word_letters(&mut p);
         p
@@ -952,6 +1062,32 @@ impl<'a> Reader<'a> {
                 self.inline(x, &c, o, spacing);
                 o.push(Ins::LinkEnd);
             }
+            "loext:content-control" => match super::forms::from_control(x) {
+                Some(f) => {
+                    o.push(Ins::FormStart(Box::new(f)));
+                    self.inline(x, ctx, o, spacing);
+                    o.push(Ins::FormEnd);
+                }
+                None => self.inline(x, ctx, o, spacing),
+            },
+            "field:fieldmark" => {
+                if let Some(f) = super::forms::from_mark(x) {
+                    o.extend([Ins::FormStart(Box::new(f)), Ins::FormEnd]);
+                    *spacing = false;
+                }
+            }
+            "field:fieldmark-start" => {
+                let f = super::forms::from_mark(x);
+                self.open_marks.push(f.is_some());
+                o.extend(f.map(|f| Ins::FormStart(Box::new(f))));
+                *spacing = false;
+            }
+            "field:fieldmark-end" => {
+                if self.open_marks.pop() == Some(true) {
+                    o.push(Ins::FormEnd);
+                }
+                *spacing = false;
+            }
             "text:bookmark" | "text:reference-mark" => {
                 let n = x.attr("text:name").unwrap_or("").to_string();
                 o.push(Ins::BookmarkStart(n.clone()));
@@ -962,7 +1098,10 @@ impl<'a> Reader<'a> {
             "text:note" => {
                 let final_ = x.attr("text:note-class") == Some("endnote");
                 let body = x.child("text:note-body").map(|b| self.blocks(b)).unwrap_or_default();
+                let mark = self.pointed.note_mark(x);
+                o.extend(mark.clone().map(Ins::BookmarkStart));
                 o.push(Ins::Note { final_, body, pc: ctx.pc.clone() });
+                o.extend(mark.map(Ins::BookmarkEnd));
                 *spacing = false;
             }
             "draw:frame" => {
@@ -977,8 +1116,9 @@ impl<'a> Reader<'a> {
                 }
             }
             "draw:custom-shape" if is_fontwork(x) => o.push(Ins::Label(Box::new(self.label(x)))),
-            "draw:custom-shape" | "draw:rect" | "draw:ellipse" | "draw:line" | "draw:g" | "draw:polygon" | "draw:path" | "draw:connector" | "draw:polyline" | "draw:circle" | "draw:measure" => {
-                self.doc.warn("Las formas de dibujo no se ven.");
+            n if is_shape(n) => {
+                let f = self.figure(x);
+                o.extend(f);
             }
             "office:annotation" => {
                 let author = x.child("dc:creator").map(|t| t.text()).unwrap_or_default();
@@ -1055,17 +1195,70 @@ impl<'a> Reader<'a> {
             "text:initial-creator" | "text:author-name" | "text:creator" => field(o, Field::Author, x, ctx),
             "text:file-name" => field(o, Field::File, x, ctx),
             "text:word-count" => field(o, Field::Words, x, ctx),
-            "text:sequence" => match x.attr("text:name").and_then(super::docx_read::sequence_name) {
-                Some(n) => field(o, Field::Sequence(n), x, ctx),
+            "text:database-display" => match x.attr("text:column-name").filter(|n| !n.is_empty()) {
+                Some(n) => {
+                    let n = n.to_string();
+                    if let (None, Some(u)) = (&self.doc.merge_source, x.child("form:connection-resource").and_then(|c| c.attr("xlink:href"))) {
+                        let csv = [".csv", ".tsv", ".txt"].iter().any(|e| u.to_ascii_lowercase().ends_with(e));
+                        let sheet = if csv { "" } else { x.attr("text:table-name").unwrap_or("") };
+                        self.doc.merge_source = Some(MergeSource { url: u.to_string(), sheet: sheet.to_string() });
+                    }
+                    // Shown as in Word, and not as LibreOffice does (<Name>).
+                    let text = format!("«{n}»");
+                    o.push(Ins::Field { field: Field::Merge(n), text, pc: ctx.pc.clone() });
+                }
                 None => self.inline(x, ctx, o, spacing),
             },
+            "text:database-next" => o.push(Ins::Field { field: Field::Next, text: "«NEXT»".into(), pc: ctx.pc.clone() }),
+            "text:sequence" => match x.attr("text:name").and_then(super::docx_read::sequence_name) {
+                Some(n) => {
+                    o.extend(self.pointed.sequence_mark(x));
+                    field(o, Field::Sequence(n), x, ctx)
+                }
+                None => self.inline(x, ctx, o, spacing),
+            },
+            "text:bookmark-ref" | "text:reference-ref" | "text:note-ref" | "text:sequence-ref" => match super::references::odf_field(x) {
+                Some(f) => field(o, f, x, ctx),
+                None => self.inline(x, ctx, o, spacing),
+            },
+            "text:bibliography-mark" => {
+                let t = x.text();
+                match super::references::odf_citation(x, &mut self.doc) {
+                    None => self.inline(x, ctx, o, spacing),
+                    // A mark without text goes with the one before it.
+                    Some(c) => match o.last_mut() {
+                        Some(Ins::Field { field: Field::Citation(b), .. }) if t.is_empty() => b.items.extend(c.items),
+                        _ => o.push(Ins::Field { field: Field::Citation(c), text: t, pc: ctx.pc.clone() }),
+                    },
+                }
+            }
             "text:ruby" => {
                 if let Some(b) = x.child("text:ruby-base") {
                     self.inline(b, ctx, o, spacing);
                 }
             }
-            "text:hidden-text" | "text:hidden-paragraph" | "text:alphabetical-index-mark-end" | "text:toc-mark-end" | "text:user-index-mark-end" => {}
-            "text:alphabetical-index-mark" | "text:toc-mark" | "text:user-index-mark" => {}
+            "text:alphabetical-index-mark" => {
+                if let Some(f) = index_entry(x.attr("text:key1"), x.attr("text:key2"), x.attr("text:string-value").unwrap_or("")) {
+                    o.push(Ins::Field { field: f, text: String::new(), pc: ctx.pc.clone() });
+                }
+            }
+            "text:alphabetical-index-mark-start" if self.index_marks.len() < 100 => {
+                let key = |k: &str| x.attr(k).map(String::from);
+                self.index_marks.push((x.attr("text:id").unwrap_or("").to_string(), plain(o).len(), key("text:key1"), key("text:key2")));
+            }
+            "text:alphabetical-index-mark-end" => {
+                let id = x.attr("text:id").unwrap_or("");
+                if let Some(k) = self.index_marks.iter().rposition(|m| m.0 == id) {
+                    let (_, from, k1, k2) = self.index_marks.remove(k);
+                    // Text joins the run before it, so the mark keeps how much text there was.
+                    let t = plain(o).get(from..).unwrap_or_default().to_string();
+                    if let Some(f) = index_entry(k1.as_deref(), k2.as_deref(), &t) {
+                        o.push(Ins::Field { field: f, text: String::new(), pc: ctx.pc.clone() });
+                    }
+                }
+            }
+            "text:hidden-text" | "text:hidden-paragraph" | "text:toc-mark-end" | "text:user-index-mark-end" => {}
+            "text:toc-mark" | "text:user-index-mark" => {}
             "draw:object" | "draw:object-ole" => {}
             "text:sequence-decls" | "text:variable-decls" | "text:user-field-decls" | "office:forms" | "text:tracked-changes" => {}
             _ => self.inline(x, ctx, o, spacing),
@@ -1095,9 +1288,14 @@ impl<'a> Reader<'a> {
     /// Where a frame or shape goes, from its anchor and its graphic style.
     fn anchor_of(&self, f: &'a E) -> Option<Anchor> {
         let anchor_type = f.attr("text:anchor-type").unwrap_or("paragraph");
-        let g = f.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
-        let gp = g.and_then(|g| g.child("style:graphic-properties"));
-        let ga = |k: &str| gp.and_then(|p| p.attr(k));
+        // The style only says what is different from its parent (`Graphics`, `OLE`…).
+        let mut chain = vec![];
+        let mut g = f.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
+        while let Some(s) = g.filter(|_| chain.len() < 10) {
+            chain.extend(s.child("style:graphic-properties"));
+            g = s.attr("style:parent-style-name").and_then(|p| self.common.get(&("graphic", p)).copied()).filter(|p| !std::ptr::eq(*p, s));
+        }
+        let ga = |k: &str| chain.iter().find_map(|p| p.attr(k));
         if anchor_type == "as-char" {
             return None;
         }
@@ -1137,8 +1335,14 @@ impl<'a> Reader<'a> {
                 Some("none") | None => Wrap::TopAndBottom,
                 Some(_) => Wrap::Square,
             };
-            let margin = ["fo:margin-left", "fo:margin-right", "fo:margin-top", "fo:margin-bottom"].iter().filter_map(|k| ga(k).and_then(length)).fold(0f32, f32::max);
-            Some(Anchor { x: f.attr("svg:x").and_then(length).unwrap_or(0.), y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, margin })
+            let side = match ga("style:wrap") {
+                Some("left") => WrapSide::Left,
+                Some("right") => WrapSide::Right,
+                Some("dynamic" | "biggest") => WrapSide::Largest,
+                _ => WrapSide::Both,
+            };
+            let margin = ["fo:margin-top", "fo:margin-bottom", "fo:margin-left", "fo:margin-right"].map(|k| ga(k).or(ga("fo:margin")).and_then(length).unwrap_or(0.).max(0.));
+            Some(Anchor { x: f.attr("svg:x").and_then(length).unwrap_or(0.), y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin })
         }
     }
 
@@ -1204,21 +1408,19 @@ impl<'a> Reader<'a> {
         if let Some(i) = super::formulas::from_frame(f, self.q.as_mut()) {
             return Some(i);
         }
+        if let Some(c) = super::charts::from_frame(f, self.q.as_mut(), &mut self.charts) {
+            return Some(c.placed(width, height, anchor, description));
+        }
         // Among several versions of the image, the one we know how to paint.
         let imgs: Vec<&E> = f.children("draw:image").collect();
-        let img = imgs.iter().find(|i| !is_svg(i.attr("xlink:href").unwrap_or(""))).or(imgs.first()).copied();
+        let path = |i: &&E| i.attr("xlink:href").unwrap_or("").trim_start_matches("./").to_string();
+        let svg = imgs.iter().find(|i| path(i).to_ascii_lowercase().ends_with(".svg"));
+        let svg = svg.filter(|i| imgs.len() == 1 || self.q.as_mut().and_then(|q| q.part(&path(i)).ok()).is_some_and(|b| render::svg::readable(&b)));
+        let img = svg.or(imgs.iter().find(|i| !is_svg(&path(i)))).or(imgs.first()).copied();
         if f.child("draw:object").is_some() || f.child("draw:object-ole").is_some() {
-            self.doc.warn("Los objetos incrustados (gráficos, fórmulas) se ven como imagen fija.");
+            super::charts::warn(&mut self.doc, img.is_some());
         }
-        let img = match img {
-            Some(i) => i,
-            None => {
-                if f.child("draw:object").is_some() || f.child("draw:object-ole").is_some() {
-                    self.doc.warn("Algunos objetos incrustados no se ven.");
-                }
-                return None;
-            }
-        };
+        let img = img?;
         let middle = self.middle(img)?;
         let washout = ga("draw:color-mode") == Some("watermark");
         Some(Ins::Image(Image { middle, width, height, anchor, description, washout }))
@@ -1372,6 +1574,15 @@ impl<'a> Reader<'a> {
                 if cell.blocks.is_empty() {
                     cell.blocks.push(Block::P(Paragraph::default()));
                 }
+                // A cell formula becomes Word's formula field, with the text as its result.
+                if let Some(f) = c.attr("table:formula").and_then(ooxml::word_fields::lo_to_word) {
+                    if let Some(Block::P(p)) = cell.blocks.first_mut() {
+                        let pc = p.ins.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
+                        let text = p.text();
+                        p.ins.retain(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Break(_)));
+                        p.ins.insert(0, Ins::Field { field: Field::Formula(f), text, pc });
+                    }
+                }
                 row.cells.push(cell);
                 skip = cs - 1;
                 col += 1;
@@ -1389,6 +1600,11 @@ impl<'a> Reader<'a> {
         if p.attr("fo:padding").is_some() || p.attr("fo:padding-top").is_some() || p.attr("fo:padding-left").is_some() {
             c.fill = Some([r("fo:padding-top").unwrap_or(0.), r("fo:padding-bottom").unwrap_or(0.), r("fo:padding-left").unwrap_or(0.), r("fo:padding-right").unwrap_or(0.)]);
         }
+        c.turn = match p.attr("loext:writing-mode").or(p.attr("style:writing-mode")) {
+            Some("bt-lr") => -1,
+            Some("tb-rl" | "tb-lr" | "tb" | "tb-rl90") => 1,
+            _ => 0,
+        };
         c.valign = match p.attr("style:vertical-align") {
             Some("middle") => Some(CellVAlign::Center),
             Some("bottom") => Some(CellVAlign::Bottom),
@@ -1411,6 +1627,23 @@ fn text(o: &mut Vec<Ins>, s: String, ctx: &Ctx) {
     }
     o.push(Ins::Text { t: s, style: ctx.style.clone(), pc: ctx.pc.clone() });
 }
+/// The text of some pieces, to cut the one that a range index mark spans.
+fn plain(o: &[Ins]) -> String {
+    o.iter().filter_map(|i| if let Ins::Text { t, .. } = i { Some(t.as_str()) } else { None }).collect()
+}
+fn page_zero(root: &E) -> bool {
+    root.attr("office:version").and_then(|v| v.parse::<f32>().ok()).is_some_and(|v| v >= 1.3)
+}
+/// An index entry from ODF's keys: `key1` is the main entry, `key2` and the text go below it.
+fn index_entry(key1: Option<&str>, key2: Option<&str>, value: &str) -> Option<Field> {
+    let clean = ooxml::word_fields::clean;
+    let (main, sub) = match key1.map(clean).filter(|k| !k.is_empty()) {
+        Some(k) => (k, [key2.map(clean).unwrap_or_default(), clean(value)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")),
+        None => (clean(value), String::new()),
+    };
+    (!main.is_empty()).then_some(Field::IndexEntry { main, sub })
+}
+
 fn field(o: &mut Vec<Ins>, c: Field, x: &E, ctx: &Ctx) {
     o.push(Ins::Field { field: c, text: x.text(), pc: ctx.pc.clone() });
 }
@@ -1473,6 +1706,10 @@ pub fn border(s: &str) -> Option<Border> {
             }
         }
     }
+    // Here, the width of the two lines and the gap; in Word, that of each of them.
+    if b.style == BorderStyle::Double {
+        b.width /= 3.;
+    }
     Some(b)
 }
 fn borders_of(p: &E) -> Option<Borders> {
@@ -1494,7 +1731,7 @@ fn borders_of(p: &E) -> Option<Borders> {
 }
 
 fn is_svg(h: &str) -> bool {
-    h.to_ascii_lowercase().ends_with(".svg") || h.to_ascii_lowercase().ends_with(".svm") || h.to_ascii_lowercase().ends_with(".wmf") || h.to_ascii_lowercase().ends_with(".emf")
+    h.to_ascii_lowercase().ends_with(".svg") || h.to_ascii_lowercase().ends_with(".svm")
 }
 /// Extension from the first bytes.
 pub fn extension(b: &[u8]) -> Option<&'static str> {

@@ -1,0 +1,488 @@
+//! What the RTF reader writes: properties as WordprocessingML (only what differs from the
+//! paragraph's style), tables, sections, styles, lists and the package.
+use super::*;
+use crate::write::{xml_escape, Zip};
+use std::fmt::Write as _;
+
+const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+pub const NS: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture""#;
+const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
+/// Most distinct cell edges in one table: beyond, the table goes on as another one.
+const MAX_EDGES: usize = 256;
+
+fn color(o: &mut String, colors: &[Option<u32>], i: u16) {
+    match colors.get(i as usize).copied().flatten() {
+        Some(c) => {
+            let _ = write!(o, "{c:06X}");
+        }
+        None => o.push_str("auto"),
+    }
+}
+fn fill(o: &mut String, colors: &[Option<u32>], i: u16) {
+    o.push_str("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"");
+    color(o, colors, i);
+    o.push_str("\"/>");
+}
+fn border(o: &mut String, colors: &[Option<u32>], tag: &str, b: &Border) {
+    if b.kind == "nil" {
+        let _ = write!(o, "<w:{tag} w:val=\"nil\"/>");
+        return;
+    }
+    // Twips to eighths of a point.
+    let _ = write!(o, "<w:{tag} w:val=\"{}\" w:sz=\"{}\" w:space=\"{}\" w:color=\"", b.kind, (b.width as u32 * 2 / 5).clamp(2, 96), (b.space / 20).min(31));
+    color(o, colors, b.color);
+    o.push_str("\"/>");
+}
+fn flag(o: &mut String, tag: &str, v: bool) {
+    let _ = write!(o, "<w:{tag}{}/>", if v { "" } else { " w:val=\"0\"" });
+}
+fn fonts(o: &mut String, name: &str) {
+    for (k, a) in ["<w:rFonts w:ascii=\"", "\" w:hAnsi=\"", "\" w:cs=\""].iter().enumerate() {
+        o.push_str(a);
+        xml_escape(o, name);
+        if k == 2 {
+            o.push_str("\"/>");
+        }
+    }
+}
+
+const UNDERLINES: [&str; 18] = ["none", "single", "words", "double", "dotted", "thick", "dash", "dotDash", "dotDotDash", "wave", "dottedHeavy", "dashedHeavy", "dashDotHeavy", "dashDotDotHeavy", "wavyHeavy", "dashLong", "wavyDouble", "dashLongHeavy"];
+
+impl Reader<'_> {
+    /// Character properties that differ from `base`.
+    pub(super) fn rpr(&self, c: &Chars, base: &Chars, always_font: bool) -> String {
+        let mut o = String::new();
+        if c.font != base.font || always_font {
+            if let Some(f) = self.fonts.get(c.font as usize).filter(|f| !f.name.is_empty()) {
+                fonts(&mut o, &f.name);
+            }
+        }
+        for (k, tag) in [(BOLD, "b"), (ITALIC, "i"), (CAPS, "caps"), (SMALL_CAPS, "smallCaps"), (STRIKE, "strike"), (DOUBLE_STRIKE, "dstrike"), (HIDDEN, "vanish")] {
+            if (c.flags ^ base.flags) & k != 0 {
+                flag(&mut o, tag, c.flags & k != 0);
+            }
+        }
+        if c.color != base.color {
+            o.push_str("<w:color w:val=\"");
+            color(&mut o, &self.colors, c.color);
+            o.push_str("\"/>");
+        }
+        if c.spacing != base.spacing {
+            let _ = write!(o, "<w:spacing w:val=\"{}\"/>", c.spacing);
+        }
+        if c.kern != base.kern {
+            let _ = write!(o, "<w:kern w:val=\"{}\"/>", c.kern);
+        }
+        if c.raised != base.raised {
+            let _ = write!(o, "<w:position w:val=\"{}\"/>", c.raised);
+        }
+        if c.size != base.size {
+            let _ = write!(o, "<w:sz w:val=\"{0}\"/><w:szCs w:val=\"{0}\"/>", c.size);
+        }
+        if c.underline != base.underline {
+            let _ = write!(o, "<w:u w:val=\"{}\"/>", UNDERLINES[c.underline as usize % UNDERLINES.len()]);
+        }
+        if c.background != base.background {
+            fill(&mut o, &self.colors, c.background);
+        }
+        if c.vertical != base.vertical {
+            let _ = write!(o, "<w:vertAlign w:val=\"{}\"/>", ["baseline", "superscript", "subscript"][c.vertical as usize % 3]);
+        }
+        if c.lang != base.lang && c.lang != 0 {
+            if let Some(l) = language(c.lang) {
+                let _ = write!(o, "<w:lang w:val=\"{l}\"/>");
+            }
+        }
+        o
+    }
+
+    /// Paragraph properties that differ from `base` (without its style name).
+    pub(super) fn ppr(&self, o: &mut String, p: &Para, base: &Para) {
+        for (k, tag) in [(KEEP_NEXT, "keepNext"), (KEEP_LINES, "keepLines"), (PAGE_BREAK, "pageBreakBefore"), (WIDOWS, "widowControl")] {
+            if (p.flags ^ base.flags) & k != 0 {
+                flag(o, tag, p.flags & k != 0);
+            }
+        }
+        let listed = p.num != 0;
+        if listed {
+            let _ = write!(o, "<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"{}\"/></w:numPr>", p.level.min(8), p.num);
+        }
+        if p.borders != base.borders {
+            o.push_str("<w:pBdr>");
+            for (k, tag) in ["top", "left", "bottom", "right"].iter().enumerate() {
+                match (&p.borders[k], &base.borders[k]) {
+                    (Some(b), _) => border(o, &self.colors, tag, b),
+                    (None, Some(_)) => {
+                        let _ = write!(o, "<w:{tag} w:val=\"nil\"/>");
+                    }
+                    _ => {}
+                }
+            }
+            o.push_str("</w:pBdr>");
+        }
+        if p.background != base.background {
+            fill(o, &self.colors, p.background);
+        }
+        if p.tabs != base.tabs {
+            o.push_str("<w:tabs>");
+            for t in base.tabs.iter().filter(|t| !p.tabs.iter().any(|x| x.pos == t.pos)) {
+                let _ = write!(o, "<w:tab w:val=\"clear\" w:pos=\"{}\"/>", t.pos);
+            }
+            for t in &p.tabs {
+                let _ = write!(o, "<w:tab w:val=\"{}\" w:leader=\"{}\" w:pos=\"{}\"/>", t.kind, t.leader, t.pos);
+            }
+            o.push_str("</w:tabs>");
+        }
+        if (p.before, p.after, p.line, p.line_multiple) != (base.before, base.after, base.line, base.line_multiple) {
+            let _ = write!(o, "<w:spacing w:before=\"{}\" w:after=\"{}\"", p.before.max(0), p.after.max(0));
+            let (v, rule) = match p.line {
+                0 => (240, "auto"),
+                l if p.line_multiple => (l.unsigned_abs(), "auto"),
+                l if l < 0 => (l.unsigned_abs(), "exact"),
+                l => (l.unsigned_abs(), "atLeast"),
+            };
+            let _ = write!(o, " w:line=\"{v}\" w:lineRule=\"{rule}\"/>");
+        }
+        // A list level has its own indents: what the paragraph says is written always.
+        if listed || (p.left, p.right, p.first) != (base.left, base.right, base.first) {
+            let _ = write!(o, "<w:ind w:left=\"{}\" w:right=\"{}\"", p.left, p.right);
+            let _ = if p.first < 0 { write!(o, " w:hanging=\"{}\"/>", p.first.unsigned_abs()) } else { write!(o, " w:firstLine=\"{}\"/>", p.first) };
+        }
+        if (p.flags ^ base.flags) & CONTEXTUAL != 0 {
+            flag(o, "contextualSpacing", p.flags & CONTEXTUAL != 0);
+        }
+        if p.align != base.align {
+            let _ = write!(o, "<w:jc w:val=\"{}\"/>", p.align);
+        }
+        if p.outline != base.outline && p.outline != NOT_SAID {
+            let _ = write!(o, "<w:outlineLvl w:val=\"{}\"/>", p.outline.min(9));
+        }
+    }
+
+    /// The rows of a finished table.
+    pub(super) fn table(&self, o: &mut String, rows: &[RowDone], nested: bool) {
+        let mut rest = rows;
+        while !rest.is_empty() {
+            // As many rows as share a reasonable number of edges.
+            let mut edges = std::collections::BTreeSet::new();
+            let mut n = 0;
+            for r in rest {
+                let mut more = edges.clone();
+                r.edges(&mut more);
+                if n > 0 && more.len() > MAX_EDGES {
+                    break;
+                }
+                edges = more;
+                n += 1;
+            }
+            let (now, later) = rest.split_at(n);
+            if !std::ptr::eq(now, rows) && rows.len() != now.len() {
+                o.push_str("<w:p/>");
+            }
+            self.one_table(o, now, &edges, nested);
+            rest = later;
+        }
+    }
+    fn one_table(&self, o: &mut String, rows: &[RowDone], edges: &std::collections::BTreeSet<i32>, nested: bool) {
+        // Edges closer than a point are the same one, written with rounding.
+        let mut grid: Vec<i32> = vec![];
+        for e in edges {
+            if grid.last().is_none_or(|l| e - l > 20) {
+                grid.push(*e);
+            }
+        }
+        let at = |x: i32| grid.partition_point(|g| *g < x - 20).min(grid.len().saturating_sub(1));
+        let Some(first) = rows.first() else { return };
+        let gap = first.def.gap.clamp(0, 2000);
+        o.push_str("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/>");
+        if first.def.align != "left" {
+            let _ = write!(o, "<w:jc w:val=\"{}\"/>", first.def.align);
+        }
+        // That of the text, except inside another table.
+        let _ = write!(o, "<w:tblInd w:w=\"{}\" w:type=\"dxa\"/>", grid.first().copied().unwrap_or(0) + if nested { 0 } else { gap });
+        if first.def.borders.iter().any(Option::is_some) {
+            o.push_str("<w:tblBorders>");
+            for (b, tag) in first.def.borders.iter().zip(["top", "left", "bottom", "right", "insideH", "insideV"]) {
+                if let Some(b) = b {
+                    border(o, &self.colors, tag, b);
+                }
+            }
+            o.push_str("</w:tblBorders>");
+        }
+        let _ = write!(o, "<w:tblLayout w:type=\"fixed\"/><w:tblCellMar><w:left w:w=\"{gap}\" w:type=\"dxa\"/><w:right w:w=\"{gap}\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid>");
+        for w in grid.windows(2) {
+            let _ = write!(o, "<w:gridCol w:w=\"{}\"/>", w[1] - w[0]);
+        }
+        o.push_str("</w:tblGrid>");
+        for r in rows {
+            let d = &r.def;
+            o.push_str("<w:tr><w:trPr>");
+            let before = at(d.left);
+            if before > 0 {
+                let _ = write!(o, "<w:gridBefore w:val=\"{before}\"/>");
+            }
+            if d.keep {
+                o.push_str("<w:cantSplit/>");
+            }
+            if d.height != 0 {
+                let _ = write!(o, "<w:trHeight w:val=\"{}\" w:hRule=\"{}\"/>", d.height.unsigned_abs().min(31_680), if d.height < 0 { "exact" } else { "atLeast" });
+            }
+            if d.header {
+                o.push_str("<w:tblHeader/>");
+            }
+            o.push_str("</w:trPr>");
+            let mut k = 0;
+            let mut col = before;
+            while k < r.cells.len() {
+                let c = r.cell(k);
+                // Cells merged sideways into this one: their (empty) content goes with it.
+                let mut last = k;
+                while last + 1 < r.cells.len() && r.cell(last + 1).merged_left {
+                    last += 1;
+                }
+                let end = at(r.cell(last).right).max(col + 1);
+                let _ = write!(o, "<w:tc><w:tcPr><w:tcW w:w=\"{}\" w:type=\"dxa\"/>", (r.cell(last).right - grid.get(col).copied().unwrap_or(0)).max(20));
+                if end - col > 1 {
+                    let _ = write!(o, "<w:gridSpan w:val=\"{}\"/>", end - col);
+                }
+                match c.vertical_merge {
+                    1 => o.push_str("<w:vMerge w:val=\"restart\"/>"),
+                    2 => o.push_str("<w:vMerge/>"),
+                    _ => {}
+                }
+                if c.borders.iter().any(Option::is_some) {
+                    o.push_str("<w:tcBorders>");
+                    for (b, tag) in c.borders.iter().zip(["top", "left", "bottom", "right"]) {
+                        if let Some(b) = b {
+                            border(o, &self.colors, tag, b);
+                        }
+                    }
+                    o.push_str("</w:tcBorders>");
+                }
+                if c.background != 0 {
+                    fill(o, &self.colors, c.background);
+                }
+                if c.pads.iter().any(Option::is_some) {
+                    o.push_str("<w:tcMar>");
+                    for (p, tag) in c.pads.iter().zip(["top", "left", "bottom", "right"]) {
+                        if let Some(p) = p {
+                            let _ = write!(o, "<w:{tag} w:w=\"{}\" w:type=\"dxa\"/>", p.clamp(&0, &2000));
+                        }
+                    }
+                    o.push_str("</w:tcMar>");
+                }
+                if !c.turned.is_empty() {
+                    let _ = write!(o, "<w:textDirection w:val=\"{}\"/>", c.turned);
+                }
+                if c.vertical != "top" {
+                    let _ = write!(o, "<w:vAlign w:val=\"{}\"/>", c.vertical);
+                }
+                o.push_str("</w:tcPr>");
+                let from = o.len();
+                for x in &r.cells[k..=last] {
+                    if x != EMPTY_CELL || last == k {
+                        o.push_str(x);
+                    }
+                }
+                if o.len() == from || o.ends_with("</w:tbl>") {
+                    o.push_str("<w:p/>");
+                }
+                o.push_str("</w:tc>");
+                col = end;
+                k = last + 1;
+            }
+            o.push_str("</w:tr>");
+        }
+        o.push_str("</w:tbl>");
+    }
+
+    pub(super) fn sect_pr(&self, s: &Section) -> String {
+        let mut o = String::from("<w:sectPr>");
+        for (id, (tag, kind)) in s.areas.iter().zip([("header", "default"), ("header", "even"), ("header", "first"), ("footer", "default"), ("footer", "even"), ("footer", "first")]) {
+            if let Some(id) = id {
+                let _ = write!(o, "<w:{tag}Reference w:type=\"{kind}\" r:id=\"{id}\"/>");
+            }
+        }
+        let page = |v: i32| v.clamp(144, 31_680);
+        let margin = |v: i32| v.clamp(-31_680, 31_680);
+        let _ = write!(o, "<w:type w:val=\"{}\"/><w:pgSz w:w=\"{}\" w:h=\"{}\"{}/>", s.start, page(s.width), page(s.height), if s.landscape { " w:orient=\"landscape\"" } else { "" });
+        let _ = write!(
+            o,
+            "<w:pgMar w:top=\"{}\" w:right=\"{}\" w:bottom=\"{}\" w:left=\"{}\" w:header=\"{}\" w:footer=\"{}\" w:gutter=\"0\"/>",
+            margin(s.margins[0]), margin(s.margins[1]), margin(s.margins[2]), margin(s.margins[3]), margin(s.header), margin(s.footer)
+        );
+        if let Some(n) = s.first_page {
+            let _ = write!(o, "<w:pgNumType w:start=\"{n}\"/>");
+        }
+        if s.columns > 1 {
+            let _ = write!(o, "<w:cols w:num=\"{}\" w:space=\"{}\"{}/>", s.columns.min(45), s.gap.clamp(0, 31_680), if s.line { " w:sep=\"1\"" } else { "" });
+        }
+        if s.title {
+            o.push_str("<w:titlePg/>");
+        }
+        o.push_str("</w:sectPr>");
+        o
+    }
+
+    fn styles(&self) -> String {
+        let mut o = format!("{HEADER}<w:styles {NS}><w:docDefaults><w:rPrDefault><w:rPr>");
+        o.push_str(&self.rpr(&self.plain, &Chars { font: u16::MAX, size: 0, ..Chars::default() }, true));
+        o.push_str("</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>");
+        // Word's own default is the opposite of RTF's.
+        flag(&mut o, "widowControl", self.default_para.flags & WIDOWS != 0);
+        o.push_str("</w:pPr></w:pPrDefault></w:docDefaults>");
+        if !self.styles.contains_key(&0) {
+            o.push_str("<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"S0\"><w:name w:val=\"Normal\"/></w:style>");
+        }
+        for (n, s) in &self.styles {
+            let _ = write!(o, "<w:style w:type=\"paragraph\"{} w:styleId=\"S{n}\"><w:name w:val=\"", if *n == 0 { " w:default=\"1\"" } else { "" });
+            xml_escape(&mut o, if *n == 0 { "Normal" } else { &s.name });
+            o.push_str("\"/>");
+            let base = s.base.and_then(|b| self.styles.get(&b).map(|x| (b, x)));
+            if let Some((b, _)) = base {
+                let _ = write!(o, "<w:basedOn w:val=\"S{b}\"/>");
+            }
+            let mut p = String::new();
+            self.ppr(&mut p, &s.para, base.map_or(&self.default_para, |b| &b.1.para));
+            let r = self.rpr(&s.chars, base.map_or(&self.plain, |b| &b.1.chars), false);
+            let _ = write!(o, "<w:qFormat/><w:pPr>{p}</w:pPr><w:rPr>{r}</w:rPr></w:style>");
+        }
+        o.push_str("</w:styles>");
+        o
+    }
+
+    fn numbering(&self) -> String {
+        let mut o = format!("{HEADER}<w:numbering {NS}>");
+        for (k, l) in self.lists.iter().enumerate() {
+            let _ = write!(o, "<w:abstractNum w:abstractNumId=\"{k}\"><w:multiLevelType w:val=\"{}\"/>", if l.levels.len() == 1 { "singleLevel" } else { "multilevel" });
+            for (i, n) in l.levels.iter().enumerate().take(9) {
+                let format = match n.format {
+                    1 => "upperRoman",
+                    2 => "lowerRoman",
+                    3 => "upperLetter",
+                    4 => "lowerLetter",
+                    5 => "ordinal",
+                    6 => "cardinalText",
+                    7 => "ordinalText",
+                    22 => "decimalZero",
+                    23 => "bullet",
+                    255 => "none",
+                    _ => "decimal",
+                };
+                let _ = write!(o, "<w:lvl w:ilvl=\"{i}\"><w:start w:val=\"{}\"/><w:numFmt w:val=\"{format}\"/>", n.start.clamp(0, 32_767));
+                match n.follow {
+                    1 => o.push_str("<w:suff w:val=\"space\"/>"),
+                    2 => o.push_str("<w:suff w:val=\"nothing\"/>"),
+                    _ => {}
+                }
+                o.push_str("<w:lvlText w:val=\"");
+                xml_escape(&mut o, &n.text);
+                let _ = write!(o, "\"/><w:lvlJc w:val=\"{}\"/><w:pPr><w:ind w:left=\"{}\"", ["left", "center", "right"][n.align as usize % 3], n.left);
+                let _ = if n.first < 0 { write!(o, " w:hanging=\"{}\"/>", n.first.unsigned_abs()) } else { write!(o, " w:firstLine=\"{}\"/>", n.first) };
+                o.push_str("</w:pPr>");
+                if let Some(f) = n.font.and_then(|f| self.fonts.get(f as usize)).filter(|f| !f.name.is_empty()) {
+                    o.push_str("<w:rPr>");
+                    fonts(&mut o, &f.name);
+                    o.push_str("</w:rPr>");
+                }
+                o.push_str("</w:lvl>");
+            }
+            o.push_str("</w:abstractNum>");
+        }
+        for (k, n) in self.nums.iter().enumerate() {
+            let _ = write!(o, "<w:num w:numId=\"{}\"><w:abstractNumId w:val=\"{}\"/>", k + 1, n.list);
+            for (l, start) in &n.starts {
+                let _ = write!(o, "<w:lvlOverride w:ilvl=\"{l}\"><w:startOverride w:val=\"{start}\"/></w:lvlOverride>");
+            }
+            o.push_str("</w:num>");
+        }
+        o.push_str("</w:numbering>");
+        o
+    }
+
+    pub(super) fn package(mut self) -> Result<Vec<u8>, String> {
+        let mut z = Zip::new();
+        let mut kinds = String::from(HEADER);
+        kinds.push_str(r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="bmp" ContentType="image/bmp"/><Default Extension="emf" ContentType="image/x-emf"/><Default Extension="wmf" ContentType="image/x-wmf"/>"#);
+        let mut rels = std::mem::take(&mut self.stories[0].rels);
+        let mut part = |z: &mut Zip, name: &str, kind: &str, xml: &str, rel: Option<&str>| {
+            let _ = write!(kinds, "<Override PartName=\"/word/{name}\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.{kind}+xml\"/>");
+            if let Some(r) = rel {
+                rels.push((format!("rId{}", rels.len() + 1), r.into(), name.into()));
+            }
+            z.set(&format!("word/{name}"), xml.as_bytes())
+        };
+        part(&mut z, "styles.xml", "styles", &self.styles(), Some("styles"))?;
+        let settings = format!("{HEADER}<w:settings {NS}><w:defaultTabStop w:val=\"{}\"/>{}{}</w:settings>", self.tab.clamp(1, 31_680), if self.facing { "<w:evenAndOddHeaders/>" } else { "" }, if self.html_spacing { "" } else { "<w:compat><w:doNotUseHTMLParagraphAutoSpacing/></w:compat>" });
+        part(&mut z, "settings.xml", "settings", &settings, Some("settings"))?;
+        if !self.lists.is_empty() {
+            part(&mut z, "numbering.xml", "numbering", &self.numbering(), Some("numbering"))?;
+        }
+        for (k, (name, tag)) in [("footnotes", "footnote"), ("endnotes", "endnote")].into_iter().enumerate() {
+            let (notes, r) = &self.notes[k];
+            if notes.is_empty() {
+                continue;
+            }
+            let x = format!("{HEADER}<w:{name} {NS}><w:{tag} w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:{tag}><w:{tag} w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:{tag}>{notes}</w:{name}>");
+            part(&mut z, &format!("{name}.xml"), name, &x, Some(name))?;
+            put_rels(&mut z, &format!("word/_rels/{name}.xml.rels"), r)?;
+        }
+        for (name, xml, r) in &self.areas {
+            let tag = if name.starts_with('h') { "hdr" } else { "ftr" };
+            // Their relationship is made when they are read, as the section names it.
+            part(&mut z, name, if tag == "hdr" { "header" } else { "footer" }, &format!("{HEADER}<w:{tag} {NS}>{xml}</w:{tag}>"), None)?;
+            put_rels(&mut z, &format!("word/_rels/{name}.rels"), r)?;
+        }
+        let end = self.sect_pr(&self.section);
+        let body = format!("{HEADER}<w:document {NS}><w:body>{}{end}</w:body></w:document>", self.stories[0].out);
+        part(&mut z, "document.xml", "document.main", &body, None)?;
+        put_rels(&mut z, "word/_rels/document.xml.rels", &rels)?;
+        for (n, b) in &self.media {
+            z.set(&format!("word/media/{n}"), b)?;
+        }
+        kinds.push_str("</Types>");
+        z.set("[Content_Types].xml", kinds.as_bytes())?;
+        z.set("_rels/.rels", format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}officeDocument\" Target=\"word/document.xml\"/></Relationships>").as_bytes())?;
+        z.end()
+    }
+}
+
+fn put_rels(z: &mut Zip, name: &str, r: &Rels) -> Result<(), String> {
+    if r.is_empty() {
+        return Ok(());
+    }
+    let mut o = format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
+    for (id, kind, target) in r {
+        let _ = write!(o, "<Relationship Id=\"{id}\" Type=\"{REL}{kind}\" Target=\"{target}\"/>");
+    }
+    o.push_str("</Relationships>");
+    z.set(name, o.as_bytes())
+}
+
+/// A picture in the line, sized in EMU.
+pub(super) fn drawing(n: usize, id: &str, w: i64, h: i64) -> String {
+    format!("<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{w}\" cy=\"{h}\"/><wp:docPr id=\"{n}\" name=\"Picture {n}\"/><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"Picture {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{id}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>")
+}
+
+/// The languages the spell checker knows, by their Windows number.
+fn language(n: u16) -> Option<&'static str> {
+    Some(match n {
+        1027 => "ca-ES",
+        1031 => "de-DE",
+        1033 => "en-US",
+        1034 | 3082 => "es-ES",
+        2058 => "es-MX",
+        11274 => "es-AR",
+        1036 => "fr-FR",
+        1040 => "it-IT",
+        1043 => "nl-NL",
+        1045 => "pl-PL",
+        1046 => "pt-BR",
+        1049 => "ru-RU",
+        1069 => "eu-ES",
+        1110 => "gl-ES",
+        2057 => "en-GB",
+        2070 => "pt-PT",
+        _ => return None,
+    })
+}

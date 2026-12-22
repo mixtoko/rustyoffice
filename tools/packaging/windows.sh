@@ -1,9 +1,10 @@
 #!/bin/bash
-# Builds the Windows packages from a release binary: a portable .zip and an Inno Setup
-# installer. Runs in Git Bash on Windows. ISCC is Inno Setup's compiler.
+# Builds the Windows packages from a release binary: a portable .zip, an Inno Setup installer
+# and an MSI (msi.sh). Runs in Git Bash on Windows. ISCC is Inno Setup's compiler.
 # Usage: tools/packaging/windows.sh VERSION ARCH BINARY ICONS_DIR OUT_DIR [HOST_BINARY]
 #   ARCH: x64 or arm64. HOST_BINARY runs here to write the registry entries
 #   (an arm64 build cannot run on an x64 machine); by default, BINARY.
+#   OLD_MSI_DIR, if set, also gets an MSI of version 0.0.1 for the upgrade test.
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
 V=${1:?version}; ARCH=${2:?arch}; BIN=${3:?binary}; ICONOS=${4:?icons}; OUT=$(realpath -m "${5:?out dir}")
@@ -23,4 +24,10 @@ cp crates/render/fonts/LICENSE-* "$S/licenses/"
 ISCC=${ISCC:-"/c/Program Files (x86)/Inno Setup 6/ISCC.exe"}
 "$ISCC" //Q "//DVersion=$V" "//DArch=$ARCH" "//DSrc=$(cygpath -w "$S")" "//DOut=$(cygpath -w "$OUT")" tools/packaging/windows.iss
 rm -f tools/packaging/registry.iss
+tools/packaging/msi.sh "$V" "$ARCH" "$S" "$HOST" "$OUT"
+if [ -n "${OLD_MSI_DIR:-}" ]; then
+  # A file that the next version does not have: upgrading must remove it.
+  echo old > "$S/removed-later.txt"
+  tools/packaging/msi.sh 0.0.1 "$ARCH" "$S" "$HOST" "$OLD_MSI_DIR"
+fi
 ls -l "$OUT"

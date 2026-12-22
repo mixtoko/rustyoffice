@@ -3,9 +3,10 @@
 //! What is typed goes from the masked field to the tab (`Tab::password`) and the key ring
 //! of `crate::encrypted`, and the field is wiped.
 use super::file::Prompt as Question;
-use super::dialog::{Content, Control, Dialog};
+use super::dialog::{Act, Content, Control, Dialog};
 use super::*;
 use crate::encrypted::{Protection, NEEDS_TEXT, WRONG_TEXT};
+use encryption::modify::{Modify, Verifier};
 use encryption::Password;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -16,19 +17,61 @@ pub(super) enum Op {
     SaveAs,
     /// Save the file again without a password.
     Remove,
+    /// Save it again without its password to modify or its read-only recommendation.
+    Unrestrict,
+    /// The same two once told that the file has changed: over it, or in another one.
+    RemoveOver,
+    RemoveAs,
+    UnrestrictOver,
+    UnrestrictAs,
+    /// Edit a document opened read-only, once its author's recommendation has been read.
+    Unlock,
+    /// The entry of the menu for that: asks first.
+    AskUnlock,
     /// The answer to «this format has no password»: save the copy in the clear anyway.
     SavePlain,
     /// The same for the PDFs of a mail merge.
     MergePlain,
 }
 
+/// What a request to choose a file to save to is for. It travels with the request and comes
+/// back with its answer: the dialog does not block the window, so others can be open at the
+/// same time, for the same tab.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SavePurpose {
+    /// Save or export, as the name says.
+    Plain,
+    /// Save, and ask for the password of the new file.
+    SetPassword,
+    /// Save without its password: a legacy file, or one that has changed.
+    RemovePassword,
+    /// Save without its password to modify or its read-only recommendation.
+    Unrestrict,
+    /// Save a copy: the tab goes on with its own file.
+    Copy,
+}
+
+impl SavePurpose {
+    pub fn answer(self, id: u64, file: Option<PathBuf>) -> Event {
+        match self {
+            SavePurpose::Plain => Event::Save(id, file),
+            p => Event::SaveFor(id, p, file),
+        }
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Pending {
+    open: Option<Password>,
+    modify: Option<super::modify::Chosen>,
+}
+
 /// Passwords waiting for a save, and what protected documents leave behind.
 #[derive(Default)]
 pub(super) struct State {
-    /// Tabs whose next Save As answer asks for a password.
-    ask: Vec<u64>,
-    /// The password chosen for the next save of a tab.
-    pending: Vec<(u64, Password)>,
+    /// What was chosen for the next save of a tab: the password to open it, and the one to
+    /// modify it.
+    pending: Vec<(u64, Pending)>,
     /// A copy of a protected tab in a format without encryption, waiting for the answer:
     /// tab, path, and whether it was «Exportar a PDF».
     plain: Option<(u64, PathBuf, bool)>,
@@ -50,13 +93,16 @@ impl Drop for State {
     }
 }
 
-const FIELD: u8 = 1;
+pub(super) const FIELD: u8 = 1;
 const REPEAT: u8 = 2;
+const MODIFY: u8 = 3;
+const REPEAT_MODIFY: u8 = 4;
+const RECOMMEND: u8 = 5;
 /// Room for the typed text, so it is not moved (and left behind) while typing.
 const ROOM: usize = 256;
 
 /// Takes what was typed in a password field, leaving zeros behind.
-fn take(d: &mut Dialog, id: u8) -> Password {
+pub(super) fn take(d: &mut Dialog, id: u8) -> Password {
     let mut s = d.fields.get_mut(&id).map(|c| std::mem::take(&mut c.text)).unwrap_or_default();
     let p = Password::take(&mut s);
     if let Some(c) = d.fields.get_mut(&id) {
@@ -67,7 +113,12 @@ fn take(d: &mut Dialog, id: u8) -> Password {
     p
 }
 
-fn wipe(d: &mut Dialog) {
+/// Room in the password fields of a dialog just opened.
+pub(super) fn reserve(d: &mut Dialog) {
+    d.fields.values_mut().for_each(|c| c.text.reserve(ROOM));
+}
+
+pub(super) fn wipe(d: &mut Dialog) {
     for c in d.fields.values_mut() {
         encryption::wipe(&mut c.text);
         (c.cur, c.anchor) = (0, 0);
@@ -101,7 +152,7 @@ impl Content for AskPassword {
             return Err("Escribe la contraseña".into());
         }
         // For the reader; the tab takes it once the file is read with it.
-        crate::encrypted::remember(&self.path, Protection { password: pw, whole: false });
+        crate::encrypted::remember(&self.path, Protection::new(pw, false));
         // Read again with it: a wrong one brings this dialog back with a note.
         let Some(i) = app.tabs.iter().position(|p| p.path == self.path) else { return Ok(()) };
         app.choose(i);
@@ -114,47 +165,67 @@ impl Content for AskPassword {
     }
 }
 
-/// The password for the file being saved.
+/// The passwords for the file being saved: to open it and to modify it.
 struct SetPassword {
     tab: u64,
     path: PathBuf,
+    /// The document has a password already, or one to modify that the user knows: blank
+    /// fields leave them as they are.
+    has: (bool, bool),
+    recommend: bool,
 }
 impl Content for SetPassword {
     fn title(&self) -> String {
         "Guardar con contraseña".into()
     }
     fn width(&self) -> f32 {
-        480.
+        500.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let rot = |s: &str| vec![Control::Label(s.into())];
-        vec![
-            vec![
-                Control::Column(170., vec![rot("Contraseña"), rot("Repetir contraseña")]),
-                Control::Column(270., vec![vec![Control::Key { id: FIELD, width: 270. }], vec![Control::Key { id: REPEAT, width: 270. }]]),
-            ],
+        let key = |id| vec![Control::Key { id, width: 260. }];
+        let pair = |a, b, i, j| vec![Control::Column(200., vec![rot(a), rot(b)]), Control::Column(260., vec![key(i), key(j)])];
+        let mut v = vec![
+            pair("Contraseña", "Repetir contraseña", FIELD, REPEAT),
             vec![Control::Muted("Si la olvidas, no hay forma de recuperar el archivo.".into())],
-        ]
+            pair("Contraseña para modificar", "Repetir contraseña", MODIFY, REPEAT_MODIFY),
+            vec![Control::Muted("Sin ella se abre en solo lectura. No cifra el archivo.".into())],
+            vec![Control::Checkbox { id: RECOMMEND, text: "Recomendar abrirlo en solo lectura".into(), on: self.recommend }],
+        ];
+        if self.has.0 || self.has.1 {
+            v.push(vec![Control::Muted("Lo que dejes en blanco se queda como estaba.".into())]);
+        }
+        v
     }
     fn button(&self) -> Option<&'static str> {
         Some("Guardar")
     }
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+        if a == Act::Toggle(RECOMMEND) {
+            self.recommend = !self.recommend;
+        }
+    }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let (pw, again) = (take(d, FIELD), take(d, REPEAT));
-        if pw.as_str().is_empty() {
+        let (open, again) = (take(d, FIELD), take(d, REPEAT));
+        let (modify, again_modify) = (take(d, MODIFY), take(d, REPEAT_MODIFY));
+        for (x, y, at) in [(&open, &again, FIELD), (&modify, &again_modify, MODIFY)] {
+            if x.as_str() != y.as_str() {
+                d.focus = at;
+                return Err("Las contraseñas no coinciden".into());
+            }
+        }
+        let typed = |p: Password| (!p.as_str().is_empty()).then_some(p);
+        let (open, modify) = (typed(open), typed(modify));
+        if open.is_none() && modify.is_none() && !self.recommend && !self.has.0 && !self.has.1 {
             d.focus = FIELD;
             return Err("Escribe la contraseña".into());
         }
-        if pw.as_str() != again.as_str() {
-            d.focus = FIELD;
-            return Err("Las contraseñas no coinciden".into());
-        }
-        app.password.pending.retain(|p| p.0 != self.tab);
-        app.password.pending.push((self.tab, pw));
-        let o = app.save_to(self.tab, self.path.clone());
-        // If that save did not happen, the password does not wait for another one.
-        app.password.pending.retain(|p| p.0 != self.tab);
-        debug_assert!(o.is_none() || matches!(o, Some(WindowCommand::Quit)));
+        let Some(p) = app.tabs.iter().find(|p| p.id == self.tab) else { return Ok(()) };
+        // A copy of a document opened read-only starts without its restrictions.
+        let kept = p.modify.info.verifier.clone().filter(|_| !p.modify.locked);
+        let verifier = modify.clone().map(Verifier::Plain).or(kept);
+        let chosen = super::modify::Chosen { info: Modify { recommended: self.recommend, verifier }, password: modify };
+        app.save_pending(self.tab, self.path.clone(), Pending { open, modify: Some(chosen) });
         Ok(())
     }
     fn cancel(&mut self, _: &mut App, d: &mut Dialog) {
@@ -169,15 +240,17 @@ impl App {
                 self.password_prompt(false);
                 None
             }
-            Op::SaveAs => {
-                let r = self.save_as();
-                if let Some(WindowCommand::SaveAs { id, .. }) = &r {
-                    self.password.ask.retain(|x| x != id);
-                    self.password.ask.push(*id);
-                }
-                r
-            }
+            Op::SaveAs => self.save_as_for(SavePurpose::SetPassword),
             Op::Remove => self.remove_password(),
+            Op::RemoveOver => self.in_place(Self::save_unprotected),
+            Op::RemoveAs => self.save_as_for(SavePurpose::RemovePassword),
+            Op::Unrestrict => self.remove_restrictions(),
+            Op::UnrestrictOver => self.in_place(Self::save_unrestricted),
+            Op::UnrestrictAs => self.save_as_for(SavePurpose::Unrestrict),
+            Op::Unlock | Op::AskUnlock => {
+                self.unlock(o == Op::Unlock);
+                None
+            }
             Op::MergePlain => {
                 let (id, q) = self.password.merge.take()?;
                 self.password.merge_confirmed = Some(id);
@@ -201,6 +274,11 @@ impl App {
         let mut v = vec![bar::op("Guardar con contraseña…", "", Action::Password(Op::SaveAs))];
         if p.password.is_some() {
             v.push(bar::op("Quitar la contraseña", "", Action::Password(Op::Remove)));
+        }
+        if p.modify.locked {
+            v.push(bar::op("Permitir editar…", "", Action::Password(Op::AskUnlock)));
+        } else if p.modify.info.any() && !p.path.as_os_str().is_empty() && !crate::formats::read_only(&p.path) {
+            v.push(bar::op("Quitar la protección contra cambios", "", Action::Password(Op::Unrestrict)));
         }
         v
     }
@@ -243,11 +321,19 @@ impl App {
         }
     }
     /// A PDF for the viewer was made in the cache: if the document is protected, it is
-    /// removed with the tab instead of staying there until the cache is cleaned.
-    pub(super) fn password_printed(&mut self, id: u64, f: &Path) {
-        let Some(p) = self.tabs.iter().find(|p| p.id == id && p.password.is_some()) else { return };
-        crate::encrypted::mark_protected_copy(f);
-        self.password.printed.push((p.path.clone(), f.to_path_buf()));
+    /// removed with the tab instead of staying there until the cache is cleaned. `false` if
+    /// there is no tab any more: then the PDF goes now, and is not to be opened.
+    pub(super) fn password_printed(&mut self, id: u64, f: &Path) -> bool {
+        let Some(p) = self.tabs.iter().find(|p| p.id == id) else {
+            let _ = std::fs::remove_file(f);
+            let _ = f.parent().map(std::fs::remove_dir);
+            crate::encrypted::remove_protected_copy(f);
+            return false;
+        };
+        if f.parent().is_some_and(crate::encrypted::is_protected_copy) {
+            self.password.printed.push((p.path.clone(), f.to_path_buf()));
+        }
+        true
     }
     /// A tab could not be read for lack of the right password: it says so and asks for it.
     /// `false` if the failure was something else.
@@ -261,33 +347,61 @@ impl App {
         }
         true
     }
-    fn password_prompt(&mut self, wrong: bool) {
+    pub(super) fn password_prompt(&mut self, wrong: bool) {
         let Some(p) = self.tabs.get(self.current).filter(|p| !p.is_loading) else { return };
         let d = AskPassword { name: p.title.clone(), path: p.path.clone() };
         self.open_dialog(Box::new(d), vec![(FIELD, String::new())], FIELD);
         if let Some(d) = self.dialog.as_mut() {
-            d.fields.values_mut().for_each(|c| c.text.reserve(ROOM));
+            reserve(d);
             if wrong {
                 d.note = Some(WRONG_TEXT.into());
             }
         }
     }
-    /// Answer of the Save As dialog: after «Guardar con contraseña…», the password first.
-    /// `None`: nothing to do here, the save goes on as usual.
-    pub(super) fn password_save_as(&mut self, id: u64, path: &Path) -> Option<Option<WindowCommand>> {
-        let k = self.password.ask.iter().position(|x| *x == id)?;
-        self.password.ask.remove(k);
+    pub(super) fn save_as_for(&mut self, wanted: SavePurpose) -> Option<WindowCommand> {
+        let mut r = self.save_as();
+        if let Some(WindowCommand::SaveAs { purpose, .. }) = &mut r {
+            *purpose = wanted;
+        }
+        r
+    }
+    /// The answer to one of the requests of this module.
+    pub(super) fn password_answer(&mut self, id: u64, purpose: SavePurpose, file: Option<PathBuf>) -> Option<WindowCommand> {
+        let Some(path) = file else {
+            self.following = After::Nothing;
+            return None;
+        };
+        match purpose {
+            SavePurpose::Plain => self.save_to(id, path),
+            SavePurpose::SetPassword => self.ask_new_password(id, &path),
+            SavePurpose::RemovePassword => self.save_unprotected(id, path),
+            SavePurpose::Unrestrict => self.save_unrestricted(id, path),
+            SavePurpose::Copy => self.save_copy_to(id, path),
+        }
+    }
+    /// `save_to` for a file that is not the answer to an export to PDF still waiting for its own.
+    pub(super) fn save_not_export(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
+        let pdf = std::mem::take(&mut self.wants_pdf);
+        let r = self.save_to(id, path);
+        self.wants_pdf = pdf;
+        r
+    }
+    /// After «Guardar con contraseña…» and choosing the file, the password.
+    fn ask_new_password(&mut self, id: u64, path: &Path) -> Option<WindowCommand> {
         let i = self.tabs.iter().position(|p| p.id == id)?;
         self.choose(i);
         if crate::encrypted::is_plain_format(path) {
             self.notify(crate::encrypted::NO_ENCRYPTION);
-            return Some(None);
+            return None;
         }
-        self.open_dialog(Box::new(SetPassword { tab: id, path: path.to_path_buf() }), vec![(FIELD, String::new()), (REPEAT, String::new())], FIELD);
+        let p = &self.tabs[i];
+        let own = !p.modify.locked;
+        let d = SetPassword { tab: id, path: path.to_path_buf(), has: (p.password.is_some(), own && p.modify.info.verifier.is_some()), recommend: own && p.modify.info.recommended };
+        self.open_dialog(Box::new(d), [FIELD, REPEAT, MODIFY, REPEAT_MODIFY].map(|i| (i, String::new())).into(), FIELD);
         if let Some(d) = self.dialog.as_mut() {
-            d.fields.values_mut().for_each(|c| c.text.reserve(ROOM));
+            reserve(d);
         }
-        Some(None)
+        None
     }
     /// Answer of the Save As dialog for a protected tab: a copy in a format without
     /// encryption (text, web page, CSV, PDF, image) is only made once confirmed.
@@ -341,26 +455,67 @@ impl App {
             t.password = Some(k);
         }
     }
-    /// The Save As dialog was cancelled.
-    pub(super) fn password_cancelled(&mut self, id: u64) {
-        self.password.ask.retain(|x| *x != id);
+    /// What was chosen for this save of the current tab, if anything.
+    pub(super) fn take_pending_password(&mut self) -> (Option<Password>, Option<super::modify::Chosen>) {
+        let id = self.tabs.get(self.current).map(|p| p.id);
+        let k = self.password.pending.iter().position(|p| Some(p.0) == id);
+        k.map(|k| self.password.pending.remove(k).1).map_or((None, None), |p| (p.open, p.modify))
     }
-    /// The password chosen for this save of the current tab, if any.
-    pub(super) fn take_pending_password(&mut self) -> Option<Password> {
-        let id = self.tabs.get(self.current)?.id;
-        let k = self.password.pending.iter().position(|p| p.0 == id)?;
-        Some(self.password.pending.remove(k).1)
+    /// Saves a tab with what was chosen for it.
+    fn save_pending(&mut self, id: u64, path: PathBuf, what: Pending) {
+        self.password.pending.retain(|p| p.0 != id);
+        self.password.pending.push((id, what));
+        let o = self.save_not_export(id, path);
+        // If that save did not happen, the password does not wait for another one.
+        self.password.pending.retain(|p| p.0 != id);
+        debug_assert!(o.is_none() || matches!(o, Some(WindowCommand::Quit)));
+    }
+    /// Saves the file again in place, without its password to modify or its recommendation.
+    fn remove_restrictions(&mut self) -> Option<WindowCommand> {
+        if !self.can_edit() || self.changed_outside(Action::Password(Op::UnrestrictOver), Action::Password(Op::UnrestrictAs)) {
+            return None;
+        }
+        self.in_place(Self::save_unrestricted)
+    }
+    fn save_unrestricted(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
+        self.save_pending(id, path, Pending { open: None, modify: Some(Default::default()) });
+        if self.tabs.iter().any(|p| p.id == id && !p.modify.info.any()) {
+            self.notify("Guardado sin protección contra cambios");
+        }
+        None
     }
     /// «Ver con LibreOffice» converts in the background through a file in the cache: a
     /// protected document would leave a copy in the clear there, so it is not done.
     pub(super) fn password_blocks_conversion(&mut self) -> bool {
         let Some(p) = self.tabs.get(self.current) else { return false };
         let locked = matches!(&p.view, View::Error(e) if e == NEEDS_TEXT || e == WRONG_TEXT);
-        if !locked && p.password.is_none() {
+        // The key ring too: the password may be right and the document unreadable.
+        if !locked && p.password.is_none() && !crate::encrypted::is_known(&p.path) {
             return false;
         }
         self.notify("Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente");
         true
+    }
+    /// Saves without the password: in place, or in the file chosen for it.
+    fn save_unprotected(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
+        if crate::encrypted::is_plain_format(&path) {
+            // A copy, asked about like any other: the tab stays protected.
+            return self.save_not_export(id, path);
+        }
+        let p = self.tabs.iter_mut().find(|p| p.id == id)?;
+        let own = p.path.clone();
+        let Some(was) = p.password.take() else { return self.save_not_export(id, path) };
+        // A save without a password takes the file out of the key ring: that tells if there was one.
+        crate::encrypted::remember(&own, was.clone());
+        let r = self.save_not_export(id, path);
+        if crate::encrypted::is_known(&own) {
+            if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) {
+                p.password = Some(was);
+            }
+        } else {
+            self.notify("Guardado sin contraseña");
+        }
+        r
     }
     /// Saves the file again in place, without its password.
     fn remove_password(&mut self) -> Option<WindowCommand> {
@@ -368,18 +523,20 @@ impl App {
         if !self.can_edit() {
             return None;
         }
-        let p = self.tabs.get_mut(self.current)?;
-        let (id, path) = (p.id, p.path.clone());
-        let was = p.password.take()?;
-        let r = self.write_to(path.clone());
-        let p = self.tabs.iter_mut().find(|p| p.id == id)?;
-        if crate::encrypted::is_encrypted_file(&path) {
-            // Not saved: it keeps its password.
-            p.password = Some(was);
-        } else {
-            self.notify("Guardado sin contraseña");
+        let p = self.tabs.get(self.current).filter(|p| p.password.is_some())?;
+        // A legacy file is not written: a new one without the password, as when saving.
+        if crate::formats::read_only(&p.path) {
+            return self.save_as_for(SavePurpose::RemovePassword);
         }
-        r
+        if self.changed_outside(Action::Password(Op::RemoveOver), Action::Password(Op::RemoveAs)) {
+            return None;
+        }
+        self.in_place(Self::save_unprotected)
+    }
+    fn in_place(&mut self, save: fn(&mut App, u64, PathBuf) -> Option<WindowCommand>) -> Option<WindowCommand> {
+        let p = self.tabs.get(self.current)?;
+        let (id, path) = (p.id, p.path.clone());
+        save(self, id, path)
     }
 }
 
@@ -395,7 +552,7 @@ mod tests {
     /// A folder reached through a link, as /home on Silverblue or /var on macOS: the key
     /// ring must find files by either name. Removed with `done`.
     fn folder(n: &str) -> PathBuf {
-        let base = std::env::temp_dir().join(format!("rustyoffice-password-{n}-{}", std::process::id()));
+        let base = testdir::shared_file(&format!("password-{n}"));
         let real = base.with_extension("real");
         std::fs::create_dir_all(&real).unwrap();
         #[cfg(unix)]
@@ -536,11 +693,10 @@ mod tests {
         let id = b.app.tabs[0].id;
         // A cancelled Save As does not leave the next one asking.
         assert!(matches!(b.app.make(Action::Password(Op::SaveAs)), Some(WindowCommand::SaveAs { .. })));
-        b.app.handle_event(Event::Save(id, None));
-        assert!(b.app.password.ask.is_empty());
+        b.app.handle_event(Event::SaveFor(id, SavePurpose::SetPassword, None));
         assert!(matches!(b.app.make(Action::Password(Op::SaveAs)), Some(WindowCommand::SaveAs { .. })));
         let docx = d.join("carta.docx");
-        b.app.handle_event(Event::Save(id, Some(docx.clone())));
+        b.app.handle_event(Event::SaveFor(id, SavePurpose::SetPassword, Some(docx.clone())));
         assert!(b.app.dialog.is_some() && !docx.exists());
         type_in(&mut b, "uno");
         b.app.key(Key::Tab, Mods::default(), None);
@@ -643,6 +799,42 @@ mod tests {
         done(&d);
     }
 
+    /// «Quitar la contraseña» over a file another program has changed: asked first.
+    #[test]
+    fn removing_the_password_asks_if_the_file_changed() {
+        let d = folder("removing");
+        let p = d.join("doc.odt");
+        let theirs = odt("Otro");
+        let mut b = Bench::new();
+        for elsewhere in [false, true] {
+            std::fs::write(&p, eodf::encrypt(&odt("Hola"), "buena", eodf::Scheme::PerEntry).unwrap()).unwrap();
+            open(&mut b, &p);
+            type_in(&mut b, "buena");
+            enter(&mut b);
+            b.wait();
+            append(&mut b, " más");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            std::fs::write(&p, &theirs).unwrap();
+            b.app.make(Action::Password(Op::Remove));
+            assert!(b.app.prompt.is_some() && std::fs::read(&p).unwrap() == theirs);
+            b.app.reply(Action::Cancelled);
+            assert!(b.app.tabs[0].password.is_some() && b.app.tabs[0].is_modified());
+            b.app.make(Action::Password(Op::Remove));
+            let a = b.app.prompt.as_ref().unwrap().buttons[usize::from(elsewhere)].1;
+            let r = b.app.reply(a);
+            let q = if elsewhere { d.join("nuevo.odt") } else { p.clone() };
+            if elsewhere {
+                let Some(WindowCommand::SaveAs { id, purpose, .. }) = r else { panic!() };
+                b.app.handle_event(purpose.answer(id, Some(q.clone())));
+                assert!(std::fs::read(&p).unwrap() == theirs);
+            }
+            assert_eq!(odt_text(&std::fs::read(&q).unwrap()), "Hola más", "{:?}", b.app.tabs[0].note);
+            assert!(b.app.tabs[0].password.is_none() && !b.app.tabs[0].is_modified());
+            b.app.close(0);
+        }
+        done(&d);
+    }
+
     #[test]
     fn formats_without_encryption() {
         let d = folder("plain");
@@ -657,7 +849,7 @@ mod tests {
         // «Guardar con contraseña…» as text is refused before asking for one.
         b.app.make(Action::Password(Op::SaveAs));
         let txt = d.join("carta.txt");
-        b.app.handle_event(Event::Save(id, Some(txt.clone())));
+        b.app.handle_event(Event::SaveFor(id, SavePurpose::SetPassword, Some(txt.clone())));
         assert!(b.app.dialog.is_none() && !txt.exists());
         assert_eq!(b.app.tabs[0].note.as_deref(), Some(crate::encrypted::NO_ENCRYPTION));
         // A plain copy of the protected document is asked about first, and can be cancelled.
@@ -680,8 +872,8 @@ mod tests {
         std::fs::create_dir_all(&copy).unwrap();
         let pdf = copy.join("vista.pdf");
         std::fs::write(&pdf, b"%PDF").unwrap();
-        b.app.password_printed(b.app.tabs[0].id, &pdf);
-        assert!(crate::encrypted::is_protected_copy(&copy));
+        crate::encrypted::mark_protected_copy(&pdf).unwrap();
+        assert!(b.app.password_printed(b.app.tabs[0].id, &pdf));
         b.app.close(0);
         assert!(!pdf.exists() && !copy.exists());
         // On quitting, the window only flushes (no drop): the PDFs go there too.
@@ -691,8 +883,15 @@ mod tests {
         b.wait();
         std::fs::create_dir_all(&copy).unwrap();
         std::fs::write(&pdf, b"%PDF").unwrap();
-        b.app.password_printed(b.app.tabs[0].id, &pdf);
+        crate::encrypted::mark_protected_copy(&pdf).unwrap();
+        assert!(b.app.password_printed(b.app.tabs[0].id, &pdf));
         b.app.password_exit();
+        assert!(!copy.exists());
+        // If the tab went while it was being made, it goes at once and is not opened.
+        std::fs::create_dir_all(&copy).unwrap();
+        std::fs::write(&pdf, b"%PDF").unwrap();
+        crate::encrypted::mark_protected_copy(&pdf).unwrap();
+        assert!(b.app.handle_event(Event::Pdf(u64::MAX, Ok((pdf.clone(), false)), true)).is_none());
         assert!(!copy.exists());
         // And if a run ended without that, the next start removes them at once.
         let cache = d.join("cache");
@@ -701,7 +900,7 @@ mod tests {
             std::fs::create_dir_all(f).unwrap();
             std::fs::write(f.join("x.pdf"), b"%PDF").unwrap();
         }
-        crate::encrypted::mark_protected_copy(&marked.join("x.pdf"));
+        crate::encrypted::mark_protected_copy(&marked.join("x.pdf")).unwrap();
         crate::libreoffice::clear(&cache);
         assert!(!marked.exists() && fresh.exists());
         done(&d);

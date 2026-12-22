@@ -35,6 +35,8 @@ pub(in crate::ui) struct OutlineView {
     /// Top of each line as drawn, and the area.
     tops: Vec<(usize, f32, f32)>,
     area: Rect,
+    /// Rows of each line, wrapped to the view, with the key of what they were wrapped for.
+    rows: Vec<(u64, Vec<usize>)>,
 }
 
 impl OutlineView {
@@ -52,6 +54,40 @@ impl OutlineView {
     }
 }
 
+/// Distance between the rows of a wrapped line.
+fn row_step(size: f32) -> f32 {
+    size * 1.3
+}
+fn line_size(ln: &Line) -> f32 {
+    if ln.title { TITLE_SIZE } else { BODY_SIZE }
+}
+/// Left edge of a line's text.
+fn line_x(ln: &Line, x: f32) -> f32 {
+    x + LEFT + if ln.title { 0. } else { INDENT * (ln.level as f32 + 1.) }
+}
+/// Height of a line with `rows` rows.
+fn line_height(ln: &Line, rows: usize) -> f32 {
+    let size = line_size(ln);
+    let first = if ln.title { TITLE_SIZE * 1.9 } else { BODY_SIZE * 1.6 };
+    first + rows.saturating_sub(1) as f32 * row_step(size)
+}
+/// Rows of every line for a view `w` wide; only lines that changed are wrapped again.
+fn wrap_lines(o: &mut OutlineView, f: &mut Fonts, w: f32) {
+    use std::hash::{Hash, Hasher};
+    let normal = f.find("Carlito", false, false);
+    let bold = f.find("Carlito", true, false);
+    o.rows.resize_with(o.lines.len(), Default::default);
+    for (ln, r) in o.lines.iter().zip(o.rows.iter_mut()) {
+        let width = (w - (line_x(ln, 0.) + 16.)).max(40.);
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (&ln.text, ln.title, width.to_bits()).hash(&mut h);
+        let key = h.finish();
+        if r.0 != key || r.1.is_empty() {
+            let face = if ln.title { &bold } else { &normal };
+            *r = (key, super::wrap::wrap(f, face, &ln.text, width, line_size(ln)));
+        }
+    }
+}
 fn chars(s: &str) -> usize {
     s.chars().count()
 }
@@ -115,8 +151,10 @@ impl SlidesView {
         let o = &mut self.extra.outline;
         o.area = area;
         o.tops.clear();
+        wrap_lines(o, f, w);
+        let rows = std::mem::take(&mut o.rows);
+        let height = |k: usize, l: &Line| line_height(l, rows[k].1.len());
         // The cursor's line in view.
-        let height = |l: &Line| if l.title { TITLE_SIZE * 1.9 } else { BODY_SIZE * 1.6 };
         let mut yy = 16.;
         let mut ycur = (0., 0.);
         for (k, ln) in o.lines.iter().enumerate() {
@@ -124,9 +162,9 @@ impl SlidesView {
                 yy += 8.;
             }
             if k == o.cur.0 {
-                ycur = (yy, height(ln));
+                ycur = (yy, height(k, ln));
             }
-            yy += height(ln);
+            yy += height(k, ln);
         }
         if ycur.0 - o.scroll < 0. {
             o.scroll = ycur.0 - 8.;
@@ -140,14 +178,14 @@ impl SlidesView {
             if ln.title && k > 0 {
                 yy += 8.;
             }
-            let hl = height(ln);
+            let hl = height(k, ln);
             if yy > y + h {
                 break;
             }
             let visible = yy + hl >= y;
             let (size, face) = if ln.title { (TITLE_SIZE, &bold) } else { (BODY_SIZE, &normal) };
-            let x0 = x + LEFT + if ln.title { 0. } else { INDENT * (ln.level as f32 + 1.) };
-            let base = yy + hl / 2. + size * 0.35;
+            let x0 = line_x(ln, x);
+            let base = yy + line_height(ln, 1) / 2. + size * 0.35;
             if visible {
                 if ln.title {
                     let num = f.shape_text(&normal, &(ln.slide + 1).to_string());
@@ -158,17 +196,36 @@ impl SlidesView {
                     cmds.push(Command::Text { x: x0 - 14., y: base, size, color: t.text, shape: p, rotation: 0. });
                 }
                 let empty = ln.title && ln.text.is_empty() && o.no_title.get(ln.slide).copied().unwrap_or(false);
-                let s = if empty { crate::lang::tr("(sin título)").to_string() } else { ln.text.clone() };
-                let shape = f.shape_text(face, &s);
-                cmds.push(Command::Text { x: x0, y: base, size, color: if empty { t.muted } else { t.text }, shape, rotation: 0. });
+                let starts = &rows[k].1;
+                if empty {
+                    let shape = f.shape_text(face, crate::lang::tr("(sin título)"));
+                    cmds.push(Command::Text { x: x0, y: base, size, color: t.muted, shape, rotation: 0. });
+                }
+                for r in 0..starts.len() {
+                    let b = base + r as f32 * row_step(size);
+                    if empty || b - size > y + h {
+                        break;
+                    }
+                    if b + size < y {
+                        continue;
+                    }
+                    let (a, e) = super::wrap::row(&ln.text, starts, r);
+                    let shape = f.shape_text(face, &ln.text[a..e]);
+                    cmds.push(Command::Text { x: x0, y: b, size, color: t.text, shape, rotation: 0. });
+                }
                 if k == o.cur.0 {
-                    let before = f.shape_text(face, &ln.text[..byte(&ln.text, o.cur.1)]);
-                    cmds.push(Command::Rect { x: x0 + before.width * size, y: base - size * 0.9, w: 1.5, h: size * 1.15, color: t.accent });
+                    let i = byte(&ln.text, o.cur.1);
+                    let r = super::wrap::row_of(starts, i);
+                    let (a, e) = super::wrap::row(&ln.text, starts, r);
+                    let before = f.shape_text(face, &ln.text[a..i.clamp(a, e)]);
+                    let b = base + r as f32 * row_step(size);
+                    cmds.push(Command::Rect { x: x0 + before.width * size, y: b - size * 0.9, w: 1.5, h: size * 1.15, color: t.accent });
                 }
             }
             o.tops.push((k, yy, hl));
             yy += hl;
         }
+        o.rows = rows;
         l.push_clip(x * e, y * e, w * e, h * e);
         painter.paint(l, &cmds, e, 0., 0.);
         l.pop_clip();
@@ -188,22 +245,18 @@ impl App {
         }
         let o = &mut v.extra.outline;
         let Some(&(k, _, _)) = o.tops.iter().find(|(_, t, h)| y >= *t && y < t + h).or(o.tops.last().filter(|(_, t, _)| y >= *t)) else { return Some(()) };
+        let top = o.tops.iter().find(|t| t.0 == k).map_or(0., |t| t.1);
         let ln = &o.lines[k];
         let face = f.find("Carlito", ln.title, false);
-        let size = if ln.title { TITLE_SIZE } else { BODY_SIZE };
-        let x0 = o.area[0] + LEFT + if ln.title { 0. } else { INDENT * (ln.level as f32 + 1.) };
-        // The gap between characters nearest to the click.
-        let mut c = chars(&ln.text);
-        let mut before = 0.;
-        for (n, (b, ch)) in ln.text.char_indices().enumerate() {
-            let w = f.shape_text(&face, &ln.text[..b + ch.len_utf8()]).width * size;
-            if x < x0 + (before + w) / 2. {
-                c = n;
-                break;
-            }
-            before = w;
-        }
-        o.cur = (k, c);
+        let size = line_size(ln);
+        let x0 = line_x(ln, o.area[0]);
+        // The row under the click, and the gap between characters nearest to it.
+        let starts = o.rows.get(k).map(|r| r.1.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| vec![0]);
+        let first = line_height(ln, 1);
+        let r = if y < top + first { 0 } else { 1 + ((y - top - first) / row_step(size)).floor().max(0.) as usize };
+        let (a, e) = super::wrap::row(&ln.text, &starts, r.min(starts.len() - 1));
+        let i = a + f.shape_text(&face, &ln.text[a..e]).byte_at((x - x0) / size).min(e - a);
+        o.cur = (k, chars(&ln.text[..i]));
         let s = ln.slide;
         v.current = s.min(v.num().saturating_sub(1));
         Some(())

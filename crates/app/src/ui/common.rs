@@ -19,18 +19,20 @@ pub(crate) enum Op {
     /// Light, dark or the system one.
     PrefsTheme(u8),
     PrefsContrast,
+    PrefsKeys,
     PrefInches(bool),
     MenuMinutes,
     Minutes(u8),
     LangMenu,
     Lang(u8),
     FontMenu,
-    Font(u8),
     MenuSize,
-    Size(u8),
     /// Locale of RustyCalc: 0 the default, then `Regional::ALL`.
     MenuRegional,
     Regional(u8),
+    /// Interface language: 0 the system's, then `Lang::ALL`.
+    MenuUiLang,
+    UiLang(u8),
     // Templates.
     Templates,
     Group(u8),
@@ -76,8 +78,8 @@ impl App {
                 self.close_common();
             }
             Op::Preferences => self.open_preferences(),
-            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefInches(_) | Op::Minutes(_) | Op::Lang(_) | Op::Font(_) | Op::Size(_) | Op::Regional(_) => self.change_preference(o),
-            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional => self.drop_down_preference(o),
+            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefsKeys | Op::PrefInches(_) | Op::Minutes(_) | Op::Lang(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
+            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang => self.drop_down_preference(o),
             Op::Templates => self.open_templates(None),
             Op::Group(_) | Op::Builtin(_) | Op::Own(_) => return self.choose_template(o),
             Op::TemplatesFolder => return self.templates_folder(),
@@ -165,6 +167,14 @@ impl App {
             "plantillas" => Op::Templates,
             "preferencias" => Op::Preferences,
             "guardar-plantilla" => Op::SaveTemplate,
+            "envelope" | "labels" | "cards" => {
+                self.open_mailing(s.trim());
+                return None;
+            }
+            "dictionaries" => {
+                self.open_dictionaries();
+                return None;
+            }
             _ => return None,
         };
         self.common_op(o)
@@ -219,6 +229,7 @@ impl App {
             o.push(Command::Polygon { points: circle(3.5), color: t.accent });
         }
         self.label(o, s, x + 22., y + 13., SIZE, t.text, false);
+        super::access::check([x, y + 6., 16., 14.], on, true);
         self.areas.push(([x, y, w, 26.], a));
         w
     }

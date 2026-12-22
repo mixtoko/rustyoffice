@@ -41,7 +41,7 @@ pub(in crate::ui) fn from_tab(p: &Tab) -> Properties {
     from_file(&p.path)
 }
 fn from_file(r: &Path) -> Properties {
-    if r.as_os_str().is_empty() || crate::formats::legacy(r) {
+    if r.as_os_str().is_empty() || crate::formats::read_only(r) {
         return Properties::default();
     }
     Package::open(r).map(|mut q| props::read(&mut q)).unwrap_or_default()
@@ -155,6 +155,7 @@ impl Content for PropertiesDialog {
         if new == self.before {
             return Ok(());
         }
+        app.check_lock()?;
         let p = app.tabs.get_mut(app.current).ok_or("no hay documento")?;
         p.props = Some(Box::new((new, true)));
         p.note = Some(crate::lang::tr("Propiedades cambiadas: se guardan con el documento").to_string());
@@ -175,7 +176,7 @@ mod tests {
 
     #[test]
     fn edited_and_saved() {
-        let d = std::env::temp_dir().join(format!("oficina-props-{}", std::process::id()));
+        let d = testdir::TempDir::new("properties");
         std::fs::create_dir_all(&d).unwrap();
         let mut b = Bench::new();
         b.app.make(Action::NewDocument);
@@ -218,7 +219,7 @@ mod tests {
 
     #[test]
     fn opendocument_keeps_its_own() {
-        let d = std::env::temp_dir().join(format!("oficina-props-odt-{}", std::process::id()));
+        let d = testdir::TempDir::new("properties-odt");
         std::fs::create_dir_all(&d).unwrap();
         let mut e = document::edit::Editor::blank();
         let s = e.start();

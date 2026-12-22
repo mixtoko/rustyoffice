@@ -1,0 +1,171 @@
+//! What is set on objects (text frame, crop, effects, tables, links, comments) goes to ODP and
+//! back without changing.
+use super::*;
+use presentation::edit::*;
+use presentation::{ClickAction, Fit, Shadow, ShapeView, Spacing, JUMPS};
+
+/// 2x2 pixels.
+const PNG64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHgQCAbyTTGkAAAAASUVORK5CYII=";
+
+pub fn sample() -> Vec<u8> {
+    let mut e = Editor::blank();
+    let mut f = render::Fonts::default();
+    let empty = e.layouts().len() - 1;
+    for i in 0..3 {
+        e.new_slide(Some(i), empty).unwrap();
+    }
+    e.delete_slide(0).unwrap();
+    // A box with its frame and its paragraphs.
+    let b = e.insert_shape(0, 0, [40., 40., 300., 160.]).unwrap();
+    let (_, shapes) = e.draw(0, &mut f).unwrap();
+    let body = shapes.iter().find(|s| s.id == b).unwrap().text.as_ref().unwrap().body;
+    let (body, p) = e.write(0, b, body, BodyPos::default(), BodyPos::default(), "Uno", &[]).unwrap();
+    let (body, p) = e.split(0, b, body, p, p).unwrap();
+    let (body, p) = e.write(0, b, body, p, p, "Dos", &[]).unwrap();
+    let (body, p) = e.split(0, b, body, p, p).unwrap();
+    let (body, _) = e.write(0, b, body, p, p, "Tres x2", &[]).unwrap();
+    let act = [(0, 0); 3];
+    let body = e.paragraphs(0, b, body, 0, 1, ParaFormat::Number("alphaUcPeriod", 3), &act).unwrap();
+    let body = e.paragraphs(0, b, body, 2, 2, ParaFormat::Sign(SIGNS[2]), &act).unwrap();
+    let body = e.paragraphs(0, b, body, 0, 2, ParaFormat::Spacing { line: Some(Spacing::Lines(1.5)), before: Some(Spacing::Points(6.)), after: Some(Spacing::Points(3.)) }, &act).unwrap();
+    let body = e.format_value(0, b, body, BodyPos { p: 2, i: 6 }, BodyPos { p: 2, i: 7 }, &TextFormat::Baseline(30)).unwrap();
+    let mixed = [TextFormat::UnderlineKind(Some(document::Underline::Wave), Some(0x00AA00)), TextFormat::DoubleStrike, TextFormat::Caps(2), TextFormat::Spacing(1.5), TextFormat::Highlight(Some(0xFFFF00))];
+    let body = e.format_values(0, b, body, BodyPos { p: 2, i: 0 }, BodyPos { p: 2, i: 4 }, &mixed).unwrap();
+    let body = e.link(0, b, body, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 3 }, Some(&ClickAction::Slide(2))).unwrap();
+    e.link(0, b, body, BodyPos { p: 1, i: 0 }, BodyPos { p: 1, i: 3 }, Some(&ClickAction::Jump(0))).unwrap();
+    e.set_text_frame(0, &[b], FrameChange { insets: [Some(14.), Some(7.), Some(21.), Some(3.)], fit: Some(Fit::None), wrap: Some(true), anchor: Some(2), columns: Some(2), gap: Some(20.) }).unwrap();
+    e.set_shadow(0, &[b], Some(Shadow { color: 0x102030, opacity: 0.4, blur: 6., distance: 10., angle: 45. })).unwrap();
+    e.set_keep_ratio(0, &[b], true).unwrap();
+    // Pictures.
+    let png = crate::text::base64(PNG64).unwrap();
+    let p1 = e.insert_image(0, png.clone(), "png", 200, 200).unwrap();
+    e.set_boxes(0, &[(p1, [400., 40., 200., 100.])]).unwrap();
+    e.set_crop(0, p1, [0.25, 0., 0.1, 0.5], [400., 40., 200., 100.]).unwrap();
+    let p2 = e.insert_image(0, png, "png", 200, 200).unwrap();
+    e.set_boxes(0, &[(p2, [640., 40., 200., 100.])]).unwrap();
+    e.set_corner(0, &[(p2, [640., 40., 200., 100.])], 20.).unwrap();
+    e.set_transparency(0, &[p2], 40).unwrap();
+    e.set_keep_ratio(0, &[p2], false).unwrap();
+    // What a click does.
+    for (i, ids, c) in [(0, p1, ClickAction::Slide(1)), (0, p2, ClickAction::Web("https://example.org/a?b=1&c=2".into())), (0, b, ClickAction::Jump(4))] {
+        e.set_click_action(i, &[ids], Some(&c)).unwrap();
+    }
+    // A table.
+    let t = e.insert_table(1, 4, 4).unwrap();
+    let styled = TableLook { style: ooxml::table_styles::id(ooxml::table_styles::Family::Medium, 2), flags: [true, true, true, true, false, false] };
+    e.set_table_look(1, t, &styled, true).unwrap();
+    e.merge_cells(1, t, CellRange::new((1, 1), (2, 2))).unwrap();
+    e.set_cells(1, t, CellRange::new((3, 1), (3, 1)), CellChange { fill: Some(Some(0x00FF00)), outside: [Some(Some((3., 0xFF0000))); 4], anchor: Some(1), margins: [Some(10.), None, None, None], ..Default::default() }).unwrap();
+    let c0 = e.draw(1, &mut f).unwrap().1.iter().find(|s| s.id == t).unwrap().cells[0].text.body;
+    e.write(1, t, c0, BodyPos::default(), BodyPos::default(), "Cabecera", &[]).unwrap();
+    // Comments.
+    e.add_comment(0, "Ana Pérez", "Falta la fuente\ny el año", (10., 20.)).unwrap();
+    e.add_comment(2, "Luis", "<Bien> & \"claro\"", (300., 200.)).unwrap();
+    e.bytes().unwrap()
+}
+
+/// Everything the engine sees of the objects, as text.
+pub fn seen(b: Vec<u8>) -> Vec<String> {
+    let mut e = Editor::new(b).unwrap();
+    let mut f = render::Fonts::default();
+    let mut o = vec![];
+    let r = |v: f32| (v * 5.).round() / 5.;
+    for i in 0..e.num() {
+        let (_, shapes): (_, Vec<ShapeView>) = e.draw(i, &mut f).unwrap();
+        for s in &shapes {
+            let mut l = s.look.clone();
+            if let Some(s) = &mut l.shadow {
+                (s.blur, s.distance, s.angle, s.opacity) = (r(s.blur), r(s.distance), s.angle.round(), (s.opacity * 100.).round());
+            }
+            l.corner = l.corner.map(r);
+            l.crop = l.crop.map(|c| c.map(|v| (v * 100.).round()));
+            o.push(format!("{i} {} {:?} {l:?} {:?}", s.rotation, s.bbox.map(r), e.click_action(i, s.id)));
+            for t in s.text.iter().chain(s.cells.iter().map(|c| &c.text)) {
+                let mut fr = t.frame.clone();
+                (fr.insets, fr.gap) = (fr.insets.map(r), r(fr.gap));
+                o.push(format!("  {fr:?}"));
+                for (k, p) in t.paragraphs.iter().enumerate() {
+                    let text = e.logical(i, t.body, k);
+                    let rises: Vec<i8> = t.checkpoints.iter().filter(|h| h.para == k && h.end > h.begin).map(|h| h.letter.rise).collect();
+                    let kinds: Vec<_> = t.checkpoints.iter().filter(|h| h.para == k && h.end > h.begin).map(|h| (h.letter.line, h.letter.line_color, h.letter.double_strike, h.letter.caps, h.letter.spacing, h.letter.fill)).collect();
+                    let color: Vec<_> = t.checkpoints.iter().filter(|h| h.para == k && h.end > h.begin).map(|h| (h.letter.color, h.letter.bold)).collect();
+                    o.push(format!("    {text:?} {} {} {:?} {:?} {:?} {:?} {} {} {} {} {rises:?} {color:?} {kinds:?} {:?}", p.align, p.level, p.line, p.before, p.after, p.sign, p.bullet, p.start, r(p.left), r(p.indent), e.link_range(i, t.body, BodyPos { p: k, i: 1 }).map(|l| l.0)));
+                }
+            }
+            for c in &s.cells {
+                o.push(format!("  cell {} {} {} {} {:?}", c.row, c.col, c.rows, c.cols, c.bbox.map(r)));
+            }
+            if let Some(l) = e.table_look(i, s.id) {
+                o.push(format!("  {l:?}"));
+            }
+        }
+        for c in e.comments(i).iter() {
+            o.push(format!("  {} {} {} {:?} {:?}", c.author, c.initials, c.date, c.text, (r(c.at.0), r(c.at.1))));
+        }
+    }
+    o
+}
+/// Which cells of the table have a fill of their own.
+fn cell_xml(b: &[u8]) -> Vec<bool> {
+    let mut q = ooxml::Package::from_bytes(b.to_vec()).unwrap();
+    let s = String::from_utf8(q.part("ppt/slides/slide2.xml").unwrap()).unwrap();
+    s.split("<a:tcPr").skip(1).map(|c| c.split("</a:tcPr>").next().unwrap().ends_with("Fill>")).collect()
+}
+
+#[test]
+fn objects_go_to_odp_and_back() {
+    let a = sample();
+    let odp = from_pptx(&a).unwrap();
+    assert!(odp.warnings.is_empty(), "{:?}", odp.warnings);
+    let back = to_pptx(&odp.bytes).unwrap();
+    assert!(back.warnings.is_empty(), "{:?}", back.warnings);
+    let (x, y) = (seen(a.clone()), seen(back.bytes.clone()));
+    for (x, y) in x.iter().zip(&y) {
+        assert_eq!(x, y);
+    }
+    assert_eq!(x.len(), y.len());
+    // Only the cell filled by hand says so: the rest is in the style.
+    assert_eq!(cell_xml(&back.bytes).iter().filter(|f| **f).count(), 1, "{:?}", cell_xml(&back.bytes));
+    assert_eq!(JUMPS.len(), 6);
+}
+#[test]
+fn objects_go_to_a_drawing_and_back() {
+    // Once: its comments carry the time they were made.
+    let a = sample();
+    let back = to_pptx(&from_pptx_drawing(&a).unwrap().bytes).unwrap();
+    let (x, y) = (seen(a), seen(back.bytes));
+    // Drawings have no show, so its moves are lost, and only those.
+    for (x, y) in x.iter().zip(&y).filter(|(x, _)| !x.contains("Jump")) {
+        assert_eq!(x, y);
+    }
+}
+#[test]
+fn names_of_pages_in_links() {
+    let pages = ["Inicio".to_string(), "page2".into(), "Los datos".into()];
+    let f = |s: &str| super::links::from_href(s, &pages);
+    assert_eq!(f("#Inicio").as_deref(), Some("#slide:0"));
+    assert_eq!(f("#Los%20datos").as_deref(), Some("#slide:2"));
+    assert_eq!(f("#Diapositiva 2").as_deref(), Some("#slide:1"));
+    assert_eq!(f("#page#action?jump=endshow").as_deref(), Some("#show:endshow"));
+    assert_eq!(f("https://example.org").as_deref(), Some("https://example.org"));
+    for bad in ["#Diapositiva 9", "#otra", "#7", "file:///etc/passwd", "#action?jump=quit"] {
+        assert_eq!(f(bad), None, "{bad}");
+    }
+}
+#[test]
+#[ignore = "writes the sample to look at it with other programs"]
+fn write_sample() {
+    let Ok(d) = std::env::var("SAMPLE_DIR") else { return };
+    let a = sample();
+    std::fs::write(format!("{d}/objects.odp"), from_pptx(&a).unwrap().bytes).unwrap();
+    std::fs::write(format!("{d}/objects.odg"), from_pptx_drawing(&a).unwrap().bytes).unwrap();
+    std::fs::write(format!("{d}/objects.pptx"), a).unwrap();
+    // What another program saved, as it is read.
+    for f in ["odp", "pptx"] {
+        if let Ok(b) = std::fs::read(format!("{d}/back.{f}")) {
+            let b = if f == "odp" { to_pptx(&b).unwrap().bytes } else { b };
+            std::fs::write(format!("{d}/back.{f}.txt"), seen(b).join("\n")).unwrap();
+        }
+    }
+    std::fs::write(format!("{d}/objects.txt"), seen(sample()).join("\n")).unwrap();
+}

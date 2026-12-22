@@ -33,9 +33,13 @@ pub struct PropC {
     pub bold: Option<bool>,
     pub italic: Option<bool>,
     pub underline: Option<Sub>,
+    /// `RRGGBB` or `auto`, which is that of the text.
+    pub underline_color: Option<String>,
     /// 0 no strikethrough, 1 single, 2 double.
     pub strike: Option<u8>,
     pub vertical: Option<Vert>,
+    /// Points above the baseline, with the same size.
+    pub raise: Option<f32>,
     /// `RRGGBB` or `auto`.
     pub color: Option<String>,
     /// Background colour of the text (highlight).
@@ -44,6 +48,7 @@ pub struct PropC {
     pub caps: Option<bool>,
     pub hidden: Option<bool>,
     pub char_spacing: Option<f32>,
+    pub kern: Option<bool>,
     /// Horizontal scale in %.
     pub scale: Option<u16>,
     /// `es-ES`.
@@ -55,7 +60,7 @@ impl PropC {
     /// Overlays what `o` defines.
     pub fn over(&mut self, o: &PropC) {
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
-        m!(font, font_east_asia, font_complex, size, bold, italic, underline, strike, vertical, color, highlight, small_caps, caps, hidden, char_spacing, scale, lang, shape_outline, shadow);
+        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow);
     }
     pub fn empty(&self) -> bool {
         *self == PropC::default()
@@ -121,6 +126,8 @@ pub struct PropP {
     pub keep_next: Option<bool>,
     pub keep_lines: Option<bool>,
     pub widow_control: Option<bool>,
+    /// No space between paragraphs of the same style.
+    pub contextual: Option<bool>,
     pub page_break_before: Option<bool>,
     pub background: Option<String>,
     pub borders: Option<Borders>,
@@ -213,6 +220,18 @@ pub enum Break {
     Page,
     Column,
 }
+/// What a cross-reference shows of its target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RefShow {
+    Text,
+    Page,
+    Number,
+    /// With the levels above.
+    FullNumber,
+    LastNumber,
+    /// «Above» or «below».
+    Direction,
+}
 #[derive(Clone, Debug, PartialEq)]
 pub enum Field {
     Page,
@@ -226,6 +245,21 @@ pub enum Field {
     Words,
     /// A numbered sequence (captions): `SEQ name`, `text:sequence`.
     Sequence(String),
+    /// A cross-reference to a bookmark: `REF`, `PAGEREF`, `text:bookmark-ref`.
+    Ref { target: String, show: RefShow },
+    /// The number of the note inside a bookmark: `NOTEREF`, `text:note-ref`.
+    NoteRef(String),
+    /// `CITATION`, `text:bibliography-mark`.
+    Citation(ooxml::bibliography::Citation),
+    /// An alphabetical index entry: `XE "main:sub"`, `text:alphabetical-index-mark`.
+    IndexEntry { main: String, sub: String },
+    /// A mail merge field: `MERGEFIELD name`, `text:database-display`.
+    Merge(String),
+    /// The next record of the mail merge: `NEXT`, `text:database-next`.
+    Next,
+    /// A table formula in Word's syntax, without `=` (`SUM(ABOVE) \# "0.00"`); in ODF it is
+    /// the cell's `table:formula`.
+    Formula(String),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RelH {
@@ -269,8 +303,19 @@ pub struct Anchor {
     pub h_align: Option<HAlign>,
     pub v_align: Option<VAlign>,
     pub fitting: Wrap,
-    /// Spacing from the surrounding text.
-    pub margin: f32,
+    /// For `Square`: the side the text goes on.
+    pub side: WrapSide,
+    /// Spacing from the surrounding text: top, bottom, left, right.
+    pub margin: [f32; 4],
+}
+/// Word's `wrapText`, LibreOffice's `style:wrap` `parallel`, `left`, `right` and `dynamic`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WrapSide {
+    #[default]
+    Both,
+    Left,
+    Right,
+    Largest,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Image {
@@ -284,6 +329,18 @@ pub struct Image {
     /// Washed out, as a picture watermark.
     pub washout: bool,
 }
+/// A chart, already translated for the format it goes to.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Chart {
+    /// The `c:chartSpace` part for Word, or the `content.xml` of the object for ODF.
+    pub xml: String,
+    /// Workbook with its data, which Word opens to edit them.
+    pub book: Option<Vec<u8>>,
+    pub width: f32,
+    pub height: f32,
+    pub anchor: Option<Anchor>,
+    pub description: String,
+}
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextBox {
     pub width: f32,
@@ -292,6 +349,15 @@ pub struct TextBox {
     pub background: Option<String>,
     pub border: Option<Border>,
     pub blocks: Vec<Block>,
+}
+/// A drawing shape or a group of them, as in a presentation. In `shape`, `id` numbers the shapes
+/// that have text, which is in `texts` with the formatting of the document, and pictures point into
+/// `Doc::media`. The position of the box only counts between the shapes of a group.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Figure {
+    pub shape: crate::slides::model::Shape,
+    pub texts: Vec<(u32, Vec<Block>)>,
+    pub anchor: Option<Anchor>,
 }
 /// Text drawn as a shape (watermarks, WordArt): stretched to its box and turned.
 #[derive(Clone, Debug, PartialEq)]
@@ -316,6 +382,30 @@ pub enum ChangeKind {
     Deleted,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum FormKind {
+    #[default]
+    Rich,
+    Text,
+    Check(bool),
+    /// Text and value of each one. In the old ones, which is chosen: they have no content.
+    List { items: Vec<(String, String)>, free: bool, chosen: Option<usize> },
+    /// Word's date picture, language and date (`2026-12-21T00:00:00Z`).
+    Date { format: String, lang: String, day: String },
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Form {
+    pub name: String,
+    pub tag: String,
+    /// As in `w:lock`.
+    pub lock: String,
+    /// What it shows is the hint, not something filled in.
+    pub hint: bool,
+    pub kind: FormKind,
+    /// A field from before the content controls (`FORMTEXT`…).
+    pub old: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ins {
     Text { t: String, style: Option<String>, pc: PropC },
@@ -325,12 +415,17 @@ pub enum Ins {
     /// Target: address or `#bookmark`.
     LinkStart(String),
     LinkEnd,
+    /// A form field, whose content goes until `FormEnd`.
+    FormStart(Box<Form>),
+    FormEnd,
     BookmarkStart(String),
     BookmarkEnd(String),
     Note { final_: bool, body: Vec<Block>, pc: PropC },
     Image(Image),
+    Chart(Box<Chart>),
     TextBox(Box<TextBox>),
     Label(Box<Label>),
+    Figure(Box<Figure>),
     /// Index into `Doc::comments`.
     CommentStart(usize),
     CommentEnd(usize),
@@ -418,11 +513,13 @@ pub struct Cell {
     /// Top, bottom, left, right.
     pub fill: Option<[f32; 4]>,
     pub valign: Option<CellVAlign>,
+    /// Text turned a quarter, clockwise (1) or anticlockwise (-1).
+    pub turn: i8,
     pub blocks: Vec<Block>,
 }
 impl Default for Cell {
     fn default() -> Cell {
-        Cell { span: 1, vmerge: VMerge::No, background: None, borders: Default::default(), fill: None, valign: None, blocks: vec![] }
+        Cell { span: 1, vmerge: VMerge::No, background: None, borders: Default::default(), fill: None, valign: None, turn: 0, blocks: vec![] }
     }
 }
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -447,6 +544,30 @@ pub struct Table {
 pub enum Block {
     P(Paragraph),
     T(Table),
+    /// An index (Word's `INDEX`, `TOC` and `BIBLIOGRAPHY` fields) with its last result.
+    Index(Index),
+    /// A named section starts here…
+    Open(Box<ooxml::named_section::NamedSection>),
+    /// …and the last one open, with this name, ends here.
+    Close(String),
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum IndexKind {
+    #[default]
+    Alphabetical,
+    /// Headings down to `levels`, and these other styles with their level.
+    Contents { levels: u8, links: bool, pages: bool, styles: Vec<(String, u8)> },
+    /// The captions of a sequence.
+    Figures(String),
+    Bibliography,
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Index {
+    pub kind: IndexKind,
+    pub title: Vec<Block>,
+    /// Groups the entries under their initial letter.
+    pub letters: bool,
+    pub blocks: Vec<Block>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -534,8 +655,43 @@ pub struct Doc {
     pub author: Option<String>,
     pub default_tab: Option<f32>,
     pub warnings: Vec<String>,
+    /// The space after a paragraph and the one before the next add up, instead of the larger one.
+    pub add_spacing: bool,
+    /// Justified lines that end in a line break are not stretched.
+    pub no_expand_break: bool,
+    /// Room for the line above the footnotes, with its spaces.
+    pub note_gap: Option<f32>,
+    /// The spaces of a justified line are never made narrower to fit one more word.
+    pub no_shrink: bool,
+    /// Those of `RULES` that an ODT says, with their value.
+    pub rules: Vec<(&'static str, bool)>,
     pub hyphenation: bool,
     pub line_numbering: Option<LineNumbering>,
+    pub hyphen: HyphenSettings,
+    pub merge_source: Option<MergeSource>,
+    /// Only its form fields can be changed.
+    pub forms_only: bool,
+    /// Of the footnotes and of the endnotes.
+    pub note_numbers: [NoteNumbers; 2],
+    /// Bibliographic sources, and whether they are cited by number.
+    pub sources: Vec<ooxml::bibliography::Source>,
+    pub numbered_citations: bool,
+}
+/// Data file of the mail merge.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MergeSource {
+    pub url: String,
+    /// Sheet of a workbook; empty in a text file.
+    pub sheet: String,
+}
+/// Hyphenation options of the whole document.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HyphenSettings {
+    /// Hyphenation zone in points; `None` is the format's default (Word's quarter inch, ODF's 0).
+    pub zone: Option<f32>,
+    /// Most lines in a row ending with a hyphen; 0 is no limit.
+    pub limit: u8,
+    pub no_caps: bool,
 }
 impl Doc {
     pub fn warn(&mut self, s: &str) {
@@ -554,6 +710,40 @@ impl Doc {
         }
         v
     }
+    /// How many shapes the body has, and the text of all of them, to check conversions.
+    pub fn shapes(&self) -> (usize, Vec<String>) {
+        fn count(s: &crate::slides::model::Shape) -> usize {
+            match &s.kind {
+                crate::slides::model::Kind::Group(v) => v.iter().map(count).sum(),
+                _ => 1,
+            }
+        }
+        fn walk(b: &[Block], n: &mut usize, v: &mut Vec<String>) {
+            for x in b {
+                match x {
+                    Block::P(p) => {
+                        for i in &p.ins {
+                            if let Ins::Figure(f) = i {
+                                *n += count(&f.shape);
+                                for (_, b) in &f.texts {
+                                    texts(b, v);
+                                    walk(b, n, v);
+                                }
+                            }
+                        }
+                    }
+                    Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).for_each(|c| walk(&c.blocks, n, v)),
+                    Block::Index(x) => walk(&x.blocks, n, v),
+                    Block::Open(_) | Block::Close(_) => {}
+                }
+            }
+        }
+        let (mut n, mut v) = (0, vec![]);
+        self.sections.iter().for_each(|s| walk(&s.blocks, &mut n, &mut v));
+        v.retain(|t| !t.is_empty());
+        v.sort();
+        (n, v)
+    }
 }
 fn texts(b: &[Block], v: &mut Vec<String>) {
     for x in b {
@@ -565,6 +755,11 @@ fn texts(b: &[Block], v: &mut Vec<String>) {
             }
             // The contents of a cell merged with the one above are not visible.
             Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).filter(|c| c.vmerge != VMerge::Continue).for_each(|c| texts(&c.blocks, v)),
+            Block::Index(x) => {
+                texts(&x.title, v);
+                texts(&x.blocks, v);
+            }
+            Block::Open(_) | Block::Close(_) => {}
         }
     }
 }
@@ -594,4 +789,94 @@ pub fn pt(v: f32) -> String {
     let s = format!("{:.2}", v);
     let s = s.trim_end_matches('0').trim_end_matches('.');
     format!("{}pt", if s == "-0" { "0" } else { s })
+}
+
+/// Settings of an ODT that change how it is laid out, with what LibreOffice gives them in a text
+/// from Word and in one of its own.
+#[rustfmt::skip]
+pub const RULES: [(&str, bool, bool); 49] = [
+    ("PropLineSpacingShrinksFirstLine", true, true),
+    ("AddParaSpacingToTableCells", true, true),
+    ("AddParaLineSpacingToTableCells", true, true),
+    ("AddParaTableSpacingAtStart", true, true),
+    ("AddExternalLeading", true, true),
+    ("AlignTabStopPosition", true, true),
+    ("CollapseEmptyCellPara", true, true),
+    ("MathBaselineAlignment", true, true),
+    ("ContinuousEndnotes", true, false),
+    ("NoGapAfterNoteNumber", true, false),
+    ("TableRowKeep", true, false),
+    ("TabAtLeftIndentForParagraphsInList", true, false),
+    ("HeaderSpacingBelowLastPara", true, false),
+    ("MinRowHeightInclBorder", true, false),
+    ("InvertBorderSpacing", true, false),
+    ("TabOverSpacing", true, false),
+    ("TreatSingleColumnBreakAsPageBreak", true, false),
+    ("IgnoreTabsAndBlanksForLineCalculation", true, false),
+    ("MsWordCompTrailingBlanks", true, false),
+    ("MsWordCompGridMetrics", true, false),
+    ("SurroundTextWrapSmall", true, false),
+    ("UnbreakableNumberings", true, false),
+    ("ApplyParagraphMarkFormatToNumbering", true, false),
+    ("ApplyParagraphMarkFormatToEmptyLineAtEndOfParagraph", true, false),
+    ("ClippedPictures", true, false),
+    ("NoNumberingShowFollowBy", true, false),
+    ("BackgroundParaOverDrawings", true, false),
+    ("NoClippingWithWrapPolygon", true, false),
+    ("FrameAutowidthWithMorePara", true, false),
+    ("DisableOffPagePositioning", true, false),
+    ("ConsiderTextWrapOnObjPos", true, false),
+    ("AddVerticalFrameOffsets", true, false),
+    ("EmptyDbFieldHidesPara", true, false),
+    ("DoNotMirrorRtlDrawObjs", true, false),
+    ("FootnoteInColumnToPageEnd", true, true),
+    ("AutoFirstLineIndentDisregardLineSpace", true, true),
+    ("TabOverflow", true, true),
+    ("TabOverMargin", false, false),
+    ("AddFrameOffsets", false, false),
+    ("UseFormerLineSpacing", false, false),
+    ("UseFormerObjectPositioning", false, false),
+    ("UseFormerTextWrapping", false, false),
+    ("IgnoreFirstLineIndentInNumbering", false, false),
+    ("OutlineLevelYieldsNumbering", false, false),
+    ("UseOldNumbering", false, false),
+    ("AdjustTableLineHeightsToGridHeight", false, true),
+    ("DoNotCaptureDrawObjsOnPage", false, false),
+    ("SmallCapsPercentage66", false, false),
+    ("DoNotResetParaAttrsForNumFont", false, false),
+];
+/// How notes are numbered: the Word name of the format and the first number.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NoteNumbers {
+    pub format: String,
+    pub start: u32,
+    pub restart: NoteRestart,
+    /// Only the footnotes have a choice.
+    pub place: NotePlace,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NoteRestart {
+    #[default]
+    Never,
+    /// Each section in Word, each chapter in ODF.
+    Section,
+    Page,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NotePlace {
+    #[default]
+    Foot,
+    Beneath,
+    End,
+}
+impl NoteNumbers {
+    pub fn usual() -> [NoteNumbers; 2] {
+        ["decimal", "lowerRoman"].map(|f| NoteNumbers { format: f.into(), ..Default::default() })
+    }
+}
+/// Until the document says how: an empty format.
+impl Default for NoteNumbers {
+    fn default() -> NoteNumbers {
+        NoteNumbers { format: String::new(), start: 1, restart: NoteRestart::Never, place: NotePlace::Foot }
+    }
 }

@@ -1,7 +1,7 @@
-//! Emphasis and motion paths in the slideshow: drawing orders moved, turned or scaled around a
-//! shape's centre, and how far into its click each effect is when some wait for others.
+//! Drawing orders moved, turned or scaled, and cut into words or letters.
 use render::Command;
-use presentation::animation::{Animation, Effect};
+use presentation::anim::options::{TextBy, MAX_ITEMS};
+use std::sync::Arc;
 
 /// The drawing orders of a shape with every point passed through `f`. Text and rectangles
 /// turn by `rotation` degrees (counter-clockwise, as `Command::Text` counts them).
@@ -47,49 +47,66 @@ pub(super) fn transform(cmds: &[Command], f: &dyn Fn((f32, f32)) -> (f32, f32), 
         .collect()
 }
 
-/// Moved by `(dx, dy)` page units.
-pub(super) fn translate(cmds: &[Command], dx: f32, dy: f32) -> Vec<Command> {
-    transform(cmds, &|(x, y)| (x + dx, y + dy), 0.)
+/// A word or a letter of a shape, or (the first one) all that is not text.
+pub(super) struct Item {
+    /// When its turn comes.
+    pub index: usize,
+    pub cmds: Vec<Command>,
+    /// Its box, in page units; `None`: that of the shape.
+    pub bbox: Option<[f32; 4]>,
 }
-
-/// How long a click lasts: until its last effect is over, in milliseconds.
-pub(super) fn len(effects: &[Animation]) -> u32 {
-    effects.iter().map(|a| a.ini_ms.saturating_add(a.dur_ms)).max().unwrap_or(0)
-}
-/// Progress of one effect, from 0 to 1, when the whole click (`total` ms) is at `k` (0 to 1).
-pub(super) fn progress(a: &Animation, k: f32, total: u32) -> f32 {
-    let t = k * total as f32 - a.ini_ms as f32;
-    if a.dur_ms <= 1 {
-        return if t >= 0. { 1. } else { 0. };
-    }
-    (t / a.dur_ms as f32).clamp(0., 1.)
-}
-
-/// The orders of a shape as an emphasis or motion path draws them at progress `q`, around
-/// `center`; `(pw, ph)` is the page size.
-pub(super) fn emphasis(cmds: &[Command], e: Effect, q: f32, center: (f32, f32), pw: f32, ph: f32) -> Vec<Command> {
-    let (cx, cy) = center;
-    match e {
-        Effect::Pulse => {
-            let s = 1. + 0.08 * (q * std::f32::consts::PI).sin();
-            transform(cmds, &|(x, y)| (cx + (x - cx) * s, cy + (y - cy) * s), 0.)
+/// The orders of a shape cut into words or letters, in reading order, and how many there are.
+pub(super) fn split(cmds: &[Command], by: TextBy) -> (Vec<Item>, usize) {
+    let mut v = vec![Item { index: 0, cmds: vec![], bbox: None }];
+    let mut n = 0;
+    // The line the last glyph was on, and whether a blank came after it.
+    let (mut line, mut cut) = (f32::NAN, true);
+    for c in cmds {
+        let Command::Text { x, y, size, color, shape, rotation } = c else {
+            v[0].cmds.push(c.clone());
+            continue;
+        };
+        if (line - y).abs() > size * 0.5 || line.is_nan() {
+            cut = true;
         }
-        Effect::Rotate => {
-            let a = q * std::f32::consts::TAU;
-            let (sn, cs) = a.sin_cos();
-            // Clockwise on screen (y grows downwards); text counts the other way.
-            transform(
-                cmds,
-                &|(x, y)| {
-                    let (dx, dy) = (x - cx, y - cy);
-                    (cx + dx * cs - dy * sn, cy + dx * sn + dy * cs)
-                },
-                -a.to_degrees(),
-            )
+        line = *y;
+        let (s, k) = rotation.to_radians().sin_cos();
+        let blank = |g: &render::fonts::Glyph| shape.text.get(g.byte as usize..).and_then(|t| t.chars().next()).is_none_or(char::is_whitespace);
+        let g = &shape.glyphs;
+        let mut i = 0;
+        while i < g.len() {
+            if blank(&g[i]) {
+                (cut, i) = (true, i + 1);
+                continue;
+            }
+            // A letter with its accents, or the rest of the word.
+            let mut j = i + 1;
+            while j < g.len() && (g[j].byte == g[i].byte || by == TextBy::Word && !blank(&g[j])) {
+                j += 1;
+            }
+            if n == 0 || (cut || by == TextBy::Letter) && n < MAX_ITEMS {
+                n += 1;
+                v.push(Item { index: n - 1, cmds: vec![], bbox: None });
+            }
+            cut = false;
+            let x0 = g[i].x;
+            let glyphs: Vec<_> = g[i..j].iter().map(|g| render::fonts::Glyph { x: g.x - x0, ..*g }).collect();
+            let width = glyphs.last().map_or(0., |g| g.x + g.advance);
+            let (px, py) = (x + x0 * size * k, y - x0 * size * s);
+            let b = [px, py - size * 0.9, width * size, size * 1.2];
+            if let Some(it) = v.last_mut() {
+                it.bbox = Some(it.bbox.map_or(b, |o| {
+                    let (l, t) = (o[0].min(b[0]), o[1].min(b[1]));
+                    [l, t, (o[0] + o[2]).max(b[0] + b[2]) - l, (o[1] + o[3]).max(b[1] + b[3]) - t]
+                }));
+                let shape = render::Shape { text: "".into(), faces: shape.faces.clone(), glyphs, width };
+                it.cmds.push(Command::Text { x: px, y: py, size: *size, color: *color, shape: Arc::new(shape), rotation: *rotation });
+            }
+            i = j;
         }
-        Effect::MotionPath(x, y) => translate(cmds, x as f32 / 1000. * pw * q, y as f32 / 1000. * ph * q),
-        _ => cmds.to_vec(),
     }
+    v.retain(|i| !i.cmds.is_empty());
+    (v, n.max(1))
 }
 
 #[cfg(test)]
@@ -97,22 +114,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn move_and_rotate_commands() {
+    fn move_and_turn_commands() {
         let o = vec![Command::Rect { x: 0., y: 0., w: 10., h: 10., color: 0 }];
-        let m = translate(&o, 5., 2.);
+        let m = transform(&o, &|(x, y)| (x + 5., y + 2.), 0.);
         assert!(matches!(m[0], Command::Rect { x, y, w, h, .. } if (x, y, w, h) == (5., 2., 10., 10.)));
-        let g = emphasis(&o, Effect::Rotate, 0.25, (5., 5.), 100., 100.);
-        let Command::Polygon { points, .. } = &g[0] else { panic!() };
         // A quarter turn around (5, 5) takes the top left corner to the top right.
-        assert!((points[0].0 - 10.).abs() < 1e-3 && (points[0].1 - 0.).abs() < 1e-3, "{points:?}");
-        let t = emphasis(&o, Effect::MotionPath(500, 0), 1., (5., 5.), 100., 100.);
-        assert!(matches!(t[0], Command::Rect { x, .. } if x == 50.));
-        let a = Animation { id: 1, effect: Effect::Pulse, output: false, start: Default::default(), phase: 1, ini_ms: 500, dur_ms: 500 };
-        let b = Animation { ini_ms: 0, dur_ms: 1, ..a };
-        assert_eq!(len(&[a, b]), 1000);
-        assert_eq!(progress(&a, 0.25, 1000), 0.);
-        assert_eq!(progress(&a, 0.75, 1000), 0.5);
-        // An appearance is all or nothing.
-        assert_eq!(progress(&b, 0., 1000), 1.);
+        let g = transform(&o, &|(x, y)| (5. - (y - 5.), 5. + (x - 5.)), -90.);
+        let Command::Polygon { points, .. } = &g[0] else { panic!() };
+        assert!((points[0].0 - 10.).abs() < 1e-3 && points[0].1.abs() < 1e-3, "{points:?}");
+    }
+
+    #[test]
+    fn words_and_letters_in_order() {
+        let mut f = render::Fonts::default();
+        let face = f.find("Carlito", false, false);
+        let mut text = |s: &str, x: f32, y: f32| Command::Text { x, y, size: 10., color: 0, shape: f.shape_text(&face, s), rotation: 0. };
+        let cmds = vec![Command::Rect { x: 0., y: 0., w: 9., h: 9., color: 1 }, text("uno do", 0., 20.), text("s tres ", 40., 20.), text("cuatro", 0., 40.)];
+        let (w, n) = split(&cmds, TextBy::Word);
+        assert_eq!(n, 4);
+        assert_eq!(w.iter().map(|i| i.index).collect::<Vec<_>>(), [0, 0, 1, 2, 3], "the box and then the words");
+        // "dos" is in two runs and is one word.
+        assert_eq!(w[2].cmds.len(), 2);
+        assert!(w[1].bbox.unwrap()[0] < w[2].bbox.unwrap()[0] && w[4].bbox.unwrap()[1] > w[3].bbox.unwrap()[1]);
+        let (l, n) = split(&cmds, TextBy::Letter);
+        // "tr" or "uat" may be one glyph in some fonts, never more letters than there are.
+        assert!(n <= 16 && n >= 13 && l.len() == n + 1, "{n}");
+        assert_eq!(split(&[], TextBy::Letter).1, 1);
     }
 }

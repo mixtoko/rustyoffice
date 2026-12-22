@@ -7,14 +7,17 @@ use std::f64::consts::PI;
 pub const SPILL: u8 = 7;
 pub const CALC: u8 = 8;
 /// Most cells in a computed array.
-const MAX_MAT: usize = 2_000_000;
+pub(super) const MAX_MAT: usize = 2_000_000;
 
 /// The value of a LET name.
 #[derive(Clone)]
 pub(crate) enum Bound<'a> {
     Range(&'a Sheet, Range),
     Value(Value),
-    Mat(Mat),
+    Mat(std::rc::Rc<Mat>),
+    Fun(std::rc::Rc<super::lambda::Closure<'a>>),
+    /// An optional parameter that was not given.
+    Omitted,
 }
 
 /// Functions whose result is an array.
@@ -22,7 +25,20 @@ pub(crate) fn is_array(n: &str) -> bool {
     matches!(
         n,
         "FILTER" | "SORT" | "SORTBY" | "UNIQUE" | "SEQUENCE" | "RANDARRAY" | "TRANSPOSE" | "VSTACK" | "HSTACK" | "TOCOL" | "TOROW" | "TAKE" | "DROP" | "CHOOSECOLS" | "CHOOSEROWS" | "FREQUENCY" | "MODE.MULT" | "TREND" | "TEXTSPLIT"
+            | "LINEST" | "LOGEST" | "GROWTH" | "MMULT" | "MINVERSE" | "MUNIT" | "FOURIER" | "EXPAND" | "WRAPROWS" | "WRAPCOLS" | "TRIMRANGE" | "REGEXEXTRACT" | "MAP" | "REDUCE" | "SCAN" | "BYROW" | "BYCOL" | "MAKEARRAY"
+    ) || n.starts_with("FORECAST.ETS")
+}
+
+/// The rest of the functions that need their arguments without evaluating.
+fn is_ranged(n: &str) -> bool {
+    matches!(
+        n,
+        "Z.TEST" | "ZTEST" | "T.TEST" | "TTEST" | "F.TEST" | "FTEST" | "CHISQ.TEST" | "CHITEST" | "PROB" | "SKEW.P" | "MDETERM" | "SERIESSUM" | "PERCENTOF" | "RAWSUBTRACT" | "ARRAYTOTEXT" | "ERRORTYPE" | "IMSUM" | "IMPRODUCT"
     )
+}
+/// Array functions from before arrays spilled: in one cell they give their first value.
+pub(crate) fn is_legacy(n: &str) -> bool {
+    matches!(n, "FREQUENCY" | "MODE.MULT" | "TREND" | "GROWTH" | "LINEST" | "LOGEST" | "MMULT" | "MINVERSE" | "MUNIT" | "FOURIER") || n.starts_with("FORECAST.ETS")
 }
 
 /// LET names are saved with `_xlpm.` in front.
@@ -32,10 +48,10 @@ pub(crate) fn variable_name(n: &str) -> String {
 }
 
 impl Mat {
-    fn row(&self, i: usize) -> &[Value] {
+    pub(super) fn row(&self, i: usize) -> &[Value] {
         &self.v[i * self.c..(i + 1) * self.c]
     }
-    fn transposed(&self) -> Mat {
+    pub(super) fn transposed(&self) -> Mat {
         let mut v = Vec::with_capacity(self.v.len());
         for x in 0..self.c {
             for y in 0..self.f {
@@ -90,18 +106,18 @@ impl<'a> Ctx<'a> {
     pub(super) fn returns_array(&self, e: &Expr) -> bool {
         match e {
             Expr::Matrix(_) => true,
-            Expr::R(r) => self.is_array && r.a != r.b,
+            Expr::R(r) => self.is_array.get() && r.a != r.b,
             Expr::Name(n) => match self.variable(n) {
                 Some(Bound::Mat(m)) => m.v.len() > 1,
-                Some(Bound::Range(_, r)) => self.is_array && (r.f0, r.c0) != (r.f1, r.c1),
+                Some(Bound::Range(_, r)) => self.is_array.get() && (r.f0, r.c0) != (r.f1, r.c1),
                 _ => false,
             },
             Expr::Neg(a) | Expr::Pct(a) => self.returns_array(a),
             Expr::Bin(_, a, b) => self.returns_array(a) || self.returns_array(b),
             Expr::F(n, a) if is_array(n) => true,
             Expr::F(n, a) if n == "LET" => a.iter().skip(1).step_by(2).any(|x| self.returns_array(x)) || a.last().is_some_and(|x| self.returns_array(x)),
-            Expr::F(n, a) if n == "INDEX" => a.first().is_some_and(|x| !self.is_reference(x)) && (a.len() == 2 && matches!(a[1], Expr::V(Num(z)) if z == 0.) || a.len() > 2),
-            Expr::F(n, a) if crate::parse::signature(n).is_some_and(|f| f.2 == 'e') => a.iter().any(|x| self.returns_array(x)),
+            Expr::F(n, a) if n == "INDEX" && a.first().is_some_and(|x| !self.is_reference(x)) => a.len() == 2 && matches!(a[1], Expr::V(Num(z)) if z == 0.) || a.len() > 2,
+            Expr::F(n, a) => self.call_returns_array(e, n, a),
             _ => false,
         }
     }
@@ -109,7 +125,7 @@ impl<'a> Ctx<'a> {
     pub(super) fn is_reference(&self, e: &Expr) -> bool {
         match e {
             Expr::R(_) => true,
-            Expr::Name(n) => !matches!(self.variable(n), Some(Bound::Value(_) | Bound::Mat(_))),
+            Expr::Name(n) => !matches!(self.variable(n), Some(Bound::Value(_) | Bound::Mat(_) | Bound::Fun(_) | Bound::Omitted)),
             e => da_ref(e),
         }
     }
@@ -122,15 +138,7 @@ impl<'a> Ctx<'a> {
         let r = (|| {
             for p in a[..a.len() - 1].chunks(2) {
                 let Expr::Name(n) = &p[0] else { return Err(VALUE) };
-                let l = match self.range(&p[1]) {
-                    Some(Ok((h, r))) => Bound::Range(h, r),
-                    Some(Err(e)) => Bound::Value(Error(e)),
-                    None if self.returns_array(&p[1]) => match self.matrix(&p[1]) {
-                        Ok(m) => Bound::Mat(m),
-                        Err(e) => Bound::Value(Error(e)),
-                    },
-                    None => Bound::Value(self.eval(&p[1])),
-                };
+                let l = self.bound(&p[1]);
                 if self.vars.borrow().len() > 1000 {
                     return Err(VALUE);
                 }
@@ -179,7 +187,7 @@ impl<'a> Ctx<'a> {
         Ok(r)
     }
     /// Pairs of numbers from two arrays of the same size.
-    fn even_pages(&self, a: &Expr, b: &Expr) -> Result<Vec<(f64, f64)>, u8> {
+    pub(super) fn even_pages(&self, a: &Expr, b: &Expr) -> Result<Vec<(f64, f64)>, u8> {
         let (p, q) = (self.matrix(a)?, self.matrix(b)?);
         if p.v.len() != q.v.len() {
             return Err(ND);
@@ -205,7 +213,7 @@ impl<'a> Ctx<'a> {
         };
         if is_array(n) {
             let m = self.extra_array(n, a)?;
-            if m.v.len() == 1 {
+            if m.v.len() == 1 || is_legacy(n) {
                 return Ok(m.v[0].clone());
             }
             // Several cells: it needs to spill.
@@ -213,6 +221,7 @@ impl<'a> Ctx<'a> {
             return Err(SPILL);
         }
         Ok(match n {
+            "SINGLE" => self.one_of(&a[0])?,
             "LET" => {
                 let m = self.with_variables(a, |c, e| if c.returns_array(e) { c.matrix(e) } else { Ok(Mat { f: 1, c: 1, v: vec![c.eval(e)] }) })?;
                 if m.v.len() != 1 {
@@ -428,7 +437,7 @@ impl<'a> Ctx<'a> {
                 let p = num(0)?;
                 Num(self.nums(&a[1..2])?.iter().fold(p, |s, r| s * (1. + r)))
             }
-            "DSUM" | "DCOUNT" | "DCOUNTA" | "DAVERAGE" | "DMAX" | "DMIN" | "DGET" => return self.database(n, a),
+            "DSUM" | "DCOUNT" | "DCOUNTA" | "DAVERAGE" | "DMAX" | "DMIN" | "DGET" | "DPRODUCT" | "DSTDEV" | "DSTDEVP" | "DVAR" | "DVARP" => return self.database(n, a),
             "ISREF" => Log(matches!(self.range(&a[0]), Some(Ok(_)))),
             "TYPE" => {
                 if self.returns_array(&a[0]) || matches!(self.range(&a[0]), Some(Ok((_, r))) if (r.f0, r.c0) != (r.f1, r.c1)) {
@@ -503,6 +512,17 @@ impl<'a> Ctx<'a> {
                 Some(r) => Num(r.map(|_| 1.)?),
                 None => return Err(VALUE),
             },
+            "LAMBDA" => return Err(CALC),
+            "ISOMITTED" => self.is_omitted(&a[0]),
+            "GETPIVOTDATA" => return self.pivot_data(a),
+            _ if self.is_call(n) => return self.call_value(n, a),
+            _ if is_ranged(n) => {
+                return match n {
+                    "IMSUM" | "IMPRODUCT" => self.complex_total(n, a),
+                    "ERRORTYPE" => self.error_number(a),
+                    _ => self.stats_ranges(n, a).or_else(|| self.matrix_total(n, a)).unwrap_or(Err(NAME)),
+                }
+            }
             _ => return Err(u8::MAX),
         })
     }
@@ -1120,8 +1140,11 @@ impl<'a> Ctx<'a> {
                 if np <= 0. || allowed == 0. { Err(NUM) } else { o((vf / allowed).powf(1. / np) - 1.) }
             }
             _ => {
-                self.doubt();
-                Err(NAME)
+                let r = self.stats_scalar(n, v).or_else(|| self.engineering_scalar(n, v)).or_else(|| self.finance_scalar(n, v)).or_else(|| self.words_scalar(n, v));
+                r.unwrap_or_else(|| {
+                    self.doubt();
+                    Err(NAME)
+                })
             }
         }
     }
@@ -1403,36 +1426,6 @@ impl<'a> Ctx<'a> {
                 }
                 Ok(Mat { f: v.len(), c: 1, v })
             }
-            "TREND" => {
-                let y = self.matrix(&a[0])?;
-                let ys = y.v.iter().map(|v| self.number(v)).collect::<Result<Vec<_>, _>>()?;
-                let x = match a.get(1).filter(|e| !matches!(e, Expr::V(Empty))) {
-                    Some(e) => self.matrix(e)?,
-                    None => Mat { f: y.f, c: y.c, v: (1..=ys.len()).map(|i| Num(i as f64)).collect() },
-                };
-                if x.v.len() != ys.len() {
-                    // Several variables: multiple regression, not supported.
-                    self.doubt();
-                    return Err(REF);
-                }
-                let xs = x.v.iter().map(|v| self.number(v)).collect::<Result<Vec<_>, _>>()?;
-                let new_items = match a.get(2).filter(|e| !matches!(e, Expr::V(Empty))) {
-                    Some(e) => self.matrix(e)?,
-                    None => x,
-                };
-                let con = a.get(3).is_none_or(|e| matches!(e, Expr::V(Empty)) || self.eval(e).as_bool());
-                let k = ys.len() as f64;
-                let (mx, my) = if con { (sum(&xs) / k, sum(&ys) / k) } else { (0., 0.) };
-                let sxy: f64 = xs.iter().zip(&ys).map(|(x, y)| (x - mx) * (y - my)).sum();
-                let sxx: f64 = xs.iter().map(|x| (x - mx) * (x - mx)).sum();
-                if sxx == 0. {
-                    return Err(DIV0);
-                }
-                let b = sxy / sxx;
-                let a0 = my - b * mx;
-                let v = new_items.v.iter().map(|x| self.number(x).map(|x| Num(a0 + b * x))).collect::<Result<Vec<_>, _>>()?;
-                Ok(Mat { f: new_items.f, c: new_items.c, v })
-            }
             "TEXTSPLIT" => {
                 let t = match self.eval(&a[0]) {
                     Error(e) => return Err(e),
@@ -1483,7 +1476,10 @@ impl<'a> Ctx<'a> {
                     f
                 }).collect(), c))
             }
-            _ => Err(VALUE),
+            "MAP" | "REDUCE" | "SCAN" | "BYROW" | "BYCOL" | "MAKEARRAY" => self.lambda_array(n, a).unwrap_or(Err(VALUE)),
+            _ if n.starts_with("FORECAST.ETS") => self.ets(n, a),
+            "REGEXEXTRACT" => self.regex_extract(a),
+            _ => self.matrix_array(n, a).unwrap_or(Err(VALUE)),
         }
     }
 }

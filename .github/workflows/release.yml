@@ -37,6 +37,9 @@ jobs:
           V: ${{ needs.packages.outputs.version }}
         run: |
           set -euo pipefail
+          # GitHub renames assets with `~` (the Debian pre-release mark) to `.`: rename them first
+          # so that SHA256SUMS, the notes and the downloads all use the same names.
+          for f in dist/*~*; do if [ -e "$f" ]; then mv -- "$f" "${f//\~/.}"; fi; done
           tools/packaging/manifests.sh "$V" dist "$RUNNER_TEMP/manifests"
           tar -C "$RUNNER_TEMP" -czf dist/manifests.tar.gz manifests
           (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)

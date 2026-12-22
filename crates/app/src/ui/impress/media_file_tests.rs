@@ -5,7 +5,7 @@ const MP3: &[u8] = b"ID3\x04\x00\x00\x00\x00\x00\x00rest of a sound";
 const PROGRAM: &[u8] = b"MZ\x90\x00\x03\x00\x00\x00 this program cannot be run";
 
 fn scratch(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("rustyoffice-media-test-{}-{name}", std::process::id()));
+    let d = testdir::shared_file(&format!("media-{name}"));
     let _ = std::fs::remove_dir_all(&d);
     d
 }

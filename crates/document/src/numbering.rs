@@ -5,18 +5,19 @@ use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug)]
 pub struct Level {
-    start: i64,
-    format: String,
-    text: String,
+    pub(crate) start: i64,
+    pub(crate) format: String,
+    pub(crate) text: String,
     pub align: Align,
     pub tab: bool,
     pub space: bool,
     pub ppr: Option<Node>,
     pub rpr: Option<Node>,
     pub style: Option<String>,
-    legal: bool,
+    pub(crate) legal: bool,
 }
-#[derive(Default)]
+/// The lists of a document: their levels and the count so far.
+#[derive(Clone, Debug, Default)]
 pub struct Numbering {
     abstract_nums: HashMap<i64, HashMap<usize, Level>>,
     linked: HashMap<i64, String>,
@@ -25,12 +26,16 @@ pub struct Numbering {
     started: HashSet<(i64, usize)>,
 }
 
+/// Longest level text kept, in characters: Word's are a few placeholders and punctuation. A
+/// marker is laid out as one unbreakable word, which a huge one turns into a hang.
+const MAX_LEVEL_TEXT: usize = 255;
+
 fn level(n: &Node) -> Level {
     let v = |k: &str| n.child(k).and_then(|x| x.attr("val"));
     Level {
         start: v("start").and_then(|s| s.parse().ok()).unwrap_or(0),
         format: v("numFmt").unwrap_or("decimal").into(),
-        text: v("lvlText").unwrap_or("").into(),
+        text: v("lvlText").unwrap_or("").chars().take(MAX_LEVEL_TEXT).collect(),
         align: match v("lvlJc") {
             Some("right" | "end") => Align::Right,
             Some("center") => Align::Center,
@@ -147,6 +152,21 @@ impl Numbering {
         let (a, o) = self.nums.get(&num)?;
         o.get(&l).and_then(|x| x.1.as_ref()).or_else(|| self.abstract_nums.get(a)?.get(&l))
     }
+    /// The definition a list takes its levels and its count from, unless it changes a level.
+    pub(crate) fn shared(&self, num: i64) -> Option<i64> {
+        let (a, o) = self.nums.get(&num)?;
+        (self.abstract_nums.contains_key(a) && o.values().all(|x| x.1.is_none())).then_some(*a)
+    }
+    /// Numbers a list starts again from, by level.
+    pub(crate) fn restarts(&self, num: i64) -> [Option<i64>; 9] {
+        let mut v = [None; 9];
+        for (l, x) in self.nums.get(&num).into_iter().flat_map(|n| &n.1) {
+            if let Some(v) = v.get_mut(*l) {
+                *v = x.0;
+            }
+        }
+        v
+    }
     /// Level the list assigns to a paragraph style.
     pub fn level_for_style(&self, num: i64, style: &str) -> Option<usize> {
         (0..9).find(|l| self.level(num, *l).is_some_and(|n| n.style.as_deref() == Some(style)))
@@ -206,6 +226,16 @@ mod tests {
         let mut s = |i, l| n.next(i, l).unwrap();
         assert_eq!([s(1, 0), s(1, 1), s(1, 1), s(1, 0), s(1, 1), s(2, 0), s(2, 0)], ["1.", "1.a.", "1.b.", "2.", "2.a.", "5.", "6."]);
         assert_eq!(n.next(9, 0), None);
+    }
+    /// Found by the fuzzer: a level text of a megabyte made the marker a single unbreakable
+    /// word that the layout took seconds to break, line by line.
+    #[test]
+    fn huge_level_text_is_cut() {
+        for f in ["decimal", "bullet", "none"] {
+            let x = format!("<n><abstractNum abstractNumId='0'><lvl ilvl='0'><numFmt val='{f}'/><lvlText val='{}'/></lvl></abstractNum><num numId='1'><abstractNumId val='0'/></num></n>", "1e9 %1".repeat(100_000));
+            let mut n = Numbering::read(&Node::read(x.as_bytes()).unwrap());
+            assert!(n.next(1, 0).unwrap().chars().count() <= 2 * MAX_LEVEL_TEXT, "{f}");
+        }
     }
     #[test]
     fn formats() {

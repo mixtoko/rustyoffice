@@ -52,6 +52,10 @@ pub fn insert(parent: &mut Elem, e: Elem, order: &[&str]) {
 }
 
 impl Elem {
+    /// Empty element. The caller answers for the identifier not being repeated.
+    pub fn new(id: u32, name: &str) -> Elem {
+        Elem { id, name: name.into(), attrs: "".into(), children: vec![] }
+    }
     /// The same element without content.
     pub fn childless(&self) -> Elem {
         Elem { id: self.id, name: self.name.clone(), attrs: self.attrs.clone(), children: vec![] }
@@ -86,7 +90,8 @@ impl Elem {
         self.children.retain(|h| !matches!(h, Child::E(e) if e.is(n)));
         a != self.children.len()
     }
-    fn list(&self) -> Vec<(&str, &str)> {
+    /// Attributes as written: names with their prefix, values still escaped.
+    pub fn list(&self) -> Vec<(&str, &str)> {
         let mut v = vec![];
         let mut r: &str = &self.attrs;
         while let Some(i) = r.find('=') {
@@ -305,6 +310,14 @@ impl Tree {
     pub fn new_id(&mut self) -> u32 {
         self.next += 1;
         self.next - 1
+    }
+    /// Identifiers from this one on are free.
+    pub fn next_id(&self) -> u32 {
+        self.next
+    }
+    /// Leaves out the next `n` identifiers, given to elements made elsewhere.
+    pub fn skip_ids(&mut self, n: u32) {
+        self.next = self.next.saturating_add(n);
     }
     pub fn new(&mut self, name: &str) -> Elem {
         Elem { id: self.new_id(), name: name.into(), attrs: "".into(), children: vec![] }

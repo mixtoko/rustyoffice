@@ -23,6 +23,8 @@ pub(super) enum CalcAct {
     ApplyStyle(u16),
     UpdateStyle,
     DeleteStyle,
+    /// Ranges, sizes and filling: see `calc_cells`.
+    Cells(super::calc_cells::CellsOp),
 }
 
 /// State of these tools that lives with the window.
@@ -34,6 +36,8 @@ pub(super) struct CalcState {
     index: Option<((u64, usize, u32, u32, u64), ColumnIndex)>,
     /// Ctrl was held when the mouse was pressed: the fill handle copies instead of a series.
     pub press_ctrl: bool,
+    /// The press was with Ctrl on something already selected: if it is just a click, it no longer is.
+    pub drop_place: bool,
 }
 
 /// Where the text of the formula bar starts: after the Name Box and the fx button.
@@ -59,6 +63,7 @@ impl App {
         match a {
             CalcAct::ToggleAutoInput => self.toggle_autoinput(),
             CalcAct::Split => self.split_window(),
+            CalcAct::Cells(a) => self.cells_op(a),
             CalcAct::ApplyStyle(_) | CalcAct::UpdateStyle | CalcAct::DeleteStyle => self.cell_style_act(a),
         }
     }
@@ -149,7 +154,12 @@ impl App {
             "split" => self.calc_act(CalcAct::Split),
             "function-wizard" => self.open_function_wizard(),
             "sort" => self.dialog_action(Act::Open(Open::Sort)),
-            _ => {}
+            "cells" => self.cells_op(super::calc_cells::CellsOp::Menu),
+            "insert-cells" => self.cells_op(super::calc_cells::CellsOp::Insert),
+            "row-height" => self.cells_op(super::calc_cells::CellsOp::Size(true)),
+            "series" => self.dialog_action(Act::Open(Open::Series)),
+            "formulas" => self.cells_op(super::calc_cells::CellsOp::Formulas),
+            s => self.data_order(s),
         }
         None
     }
@@ -161,6 +171,10 @@ impl App {
         }
         match k {
             Key::F2 if m.ctrl && !m.alt => self.open_function_wizard(),
+            Key::F9 if m.shift && !m.ctrl && !m.alt => self.trace(true),
+            Key::F5 if m.shift && !m.ctrl && !m.alt => self.trace(false),
+            Key::F9 => self.cells_op(super::calc_cells::CellsOp::Recalculate),
+            _ if self.format_key(k, m) => {}
             _ => return false,
         }
         true

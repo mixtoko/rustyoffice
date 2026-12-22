@@ -167,7 +167,7 @@ impl App {
         let custom = p.path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
         let (b, ext) = match &p.view {
             View::Slides(_) => {
-                self.prepare_slides()?;
+                self.load_slides()?;
                 let p = &mut self.tabs[i];
                 let View::Slides(v) = &mut p.view else { unreachable!() };
                 (v.bytes()?, if matches!(custom.as_str(), "pptm" | "potm") { "pptm" } else { "pptx" })
@@ -178,11 +178,11 @@ impl App {
                 (std::fs::read(&p.path).map_err(|e| e.to_string())?, ext)
             }
             View::Word(_) => {
-                self.prepare_word()?;
+                self.load_word()?;
                 (self.tabs[i].bytes()?, if matches!(custom.as_str(), "docm" | "dotm") { "docm" } else { "docx" })
             }
             View::Sheet(_) => {
-                if !self.can_edit() {
+                if !self.load_editing() {
                     return Err(self.tabs[i].note.clone().unwrap_or_else(|| "no se puede leer entero".into()));
                 }
                 if self.tabs[i].editor.as_ref().is_some_and(|e| e.is_csv()) {
@@ -551,7 +551,8 @@ mod tests {
 
     #[test]
     fn presentations_from_template_and_their_copy() {
-        let d = std::env::temp_dir().join(format!("oficina-ui-recup-laminas-{}", std::process::id()));
+        let tmp = testdir::TempDir::new("gallery-recovery");
+        let d = tmp.to_path_buf();
         let _ = std::fs::remove_dir_all(&d);
         let mut b = Bench::new();
         b.app.start_recovery_with(crate::recovery::Store::new(d.clone()));
@@ -581,7 +582,7 @@ mod tests {
 
     #[test]
     fn opening_a_template_creates_a_new_document() {
-        let d = std::env::temp_dir().join(format!("oficina-ui-plantilla-{}", std::process::id()));
+        let d = testdir::TempDir::new("gallery-template");
         std::fs::create_dir_all(&d).unwrap();
         let (pl, ext) = templates::to_template(templates::builtin(Sketch::Report, &Default::default()), "docx").unwrap();
         let r = d.join(format!("Mi informe.{ext}"));

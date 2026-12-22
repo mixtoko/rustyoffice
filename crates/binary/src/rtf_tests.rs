@@ -1,0 +1,230 @@
+use super::*;
+use document::{Align, Block, Document, Paragraph, RunContent, Table, UnionV};
+
+fn read(s: &str) -> (Document, Vec<String>) {
+    let c = to_docx(s.as_bytes()).unwrap();
+    let mut q = ooxml::Package::from_bytes(c.bytes).unwrap();
+    let part = q.primary().unwrap();
+    let n = q.xml(&part).unwrap();
+    (Document::read(&mut q, &part, &n, &mut Default::default()).unwrap(), c.warnings)
+}
+fn blocks(d: &Document) -> Vec<&Block> {
+    d.sections.iter().flat_map(|s| &s.blocks).collect()
+}
+fn paragraphs(d: &Document) -> Vec<&Paragraph> {
+    blocks(d).into_iter().filter_map(|b| if let Block::Paragraph(p) = b { Some(p) } else { None }).collect()
+}
+fn table(d: &Document) -> &Table {
+    blocks(d).into_iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).unwrap()
+}
+fn texts(d: &Document) -> Vec<String> {
+    paragraphs(d).iter().map(|p| p.text()).collect()
+}
+fn cell(t: &Table, f: usize, c: usize) -> String {
+    let mut o = String::new();
+    document::paragraphs(&t.rows[f].cells[c].blocks, &mut |p| {
+        o.push_str(&p.text());
+        o.push('|');
+    });
+    o
+}
+
+#[test]
+fn text_in_every_encoding() {
+    let (d, w) = read(r"{\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0 Arial;}{\f1\fcharset204 Arial Cyr;}{\f2\fcharset2 Symbol;}}\uc1 a\'f1o \u8364?\u-10179?\u-8704? \{x\}\~y\emdash\par\f1\'cf\'f0\par\f2\'b7\par\f0\uc2\u26085\'93\'fa.\par}");
+    assert_eq!(texts(&d), ["año €😀 {x}\u{a0}y—", "Пр", "•", "日."]);
+    assert!(w.is_empty(), "{w:?}");
+}
+
+#[test]
+fn formats_and_styles_say_only_what_differs() {
+    let s = r"{\rtf1\deff1{\fonttbl{\f0 Arial;}{\f1 Georgia;}}{\colortbl;\red255\green0\blue0;}{\stylesheet{\ql\fs22\f1 \snext0 Normal;}{\s1\sb240\keepn\b\fs32\f0 \sbasedon0\snext0 heading 1;}}\pard\plain\s1\sb240\keepn\b\fs32\f0 T\'edtulo\par\pard\plain\qj\li720\fi-360\sl360\slmult1\fs22 uno {\b\i dos}{\cf1\ul tres}{\super 2}\b0\par}";
+    let (d, _) = read(s);
+    let p = paragraphs(&d);
+    assert_eq!((p[0].prop.outline, p[0].chunks[0].prop.bold, p[0].chunks[0].prop.size), (Some(0), true, 16.));
+    assert_eq!(&*p[0].chunks[0].prop.font, "Arial");
+    assert_eq!((p[1].prop.align, p[1].prop.left, p[1].prop.first_line), (Align::Justified, 36., -18.));
+    let r: Vec<_> = p[1].chunks.iter().map(|t| (t.prop.bold, t.prop.italic, t.prop.underline.is_some(), t.prop.color, t.prop.position)).collect();
+    assert_eq!(r[0], (false, false, false, None, 0));
+    assert_eq!(r[1], (true, true, false, None, 0));
+    assert_eq!(r[2], (false, false, true, Some(0xFF0000), 0));
+    assert!(r[3].4 > 0);
+    assert_eq!(&*p[1].chunks[0].prop.font, "Georgia", "the default font");
+}
+
+#[test]
+fn tables_merged_and_nested() {
+    let s = r"{\rtf1{\colortbl;\red255\green255\blue0;}\pard antes\par
+\trowd\trgaph100\trhdr\clvmgf\clbrdrt\brdrs\brdrw20\cellx2000\clcbpat1\cellx4000\cellx6000\pard\intbl a\cell b\par b2\cell c\cell\row
+\trowd\trgaph100\clvmrg\cellx2000\cellx6000\pard\intbl\cell ancha\cell\row
+\pard\intbl x\cell {\pard\intbl\itap2 n1\nestcell n2\nestcell{\*\nesttableprops\trowd\cellx1000\cellx2000\nestrow}{\nonesttables\par}}\pard\intbl fin\cell\row
+\pard despu\'e9s\par}";
+    let (d, _) = read(s);
+    assert_eq!(texts(&d), ["antes", "después"]);
+    let t = table(&d);
+    assert_eq!(t.rows.len(), 3);
+    assert!(t.rows[0].header);
+    assert_eq!((cell(t, 0, 0), cell(t, 0, 1), cell(t, 1, 1)), ("a|".into(), "b|b2|".into(), "ancha|".into()));
+    assert_eq!((t.rows[0].cells[0].union, t.rows[1].cells[0].union), (UnionV::Start, UnionV::Continue));
+    assert_eq!((t.rows[1].cells[1].columns, t.rows[0].cells[1].background), (2, Some(0xFFFF00)));
+    let inside = t.rows[2].cells[1].blocks.iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).unwrap();
+    assert_eq!((inside.rows.len(), cell(inside, 0, 1)), (1, "n2|".into()));
+    assert_eq!(cell(t, 2, 1), "n1|n2|fin|");
+}
+
+#[test]
+fn lists_new_and_old() {
+    let s = r"{\rtf1{\fonttbl{\f0 Arial;}{\f3\fcharset2 Symbol;}}{\*\listtable{\list{\listlevel\levelnfc0\levelstartat3{\leveltext\'02\'00.;}{\levelnumbers\'01;}\fi-360\li720}{\listlevel\levelnfc4\levelstartat1{\leveltext\'04\'00.\'01);}{\levelnumbers\'01\'03;}\li1440\fi-360}\listid77}}{\*\listoverridetable{\listoverride\listid77\listoverridecount0\ls1}}
+{\listtext 3.\tab}\pard\ls1\fi-360\li720 uno\par{\listtext 4.\tab}dos\par\pard\ls1\ilvl1 sub\par
+\pard{\pntext\f3\'b7\tab}{\*\pn\pnlvlblt\pnf3\pnindent0{\pntxtb\'b7}}\fi-200\li300 punto\par{\pntext\f3\'b7\tab}otro\par\pard no\par}";
+    let (d, _) = read(s);
+    let marks: Vec<_> = paragraphs(&d).iter().map(|p| (p.mark.as_ref().map(|m| m.text.clone()).unwrap_or_default(), p.text())).collect();
+    let marks: Vec<(&str, &str)> = marks.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    assert_eq!(marks, [("3.", "uno"), ("4.", "dos"), ("4.a)", "sub"), ("•", "punto"), ("•", "otro"), ("", "no")]);
+    assert_eq!(paragraphs(&d)[3].prop.left, 15.);
+}
+
+#[test]
+fn sections_headers_notes_and_fields() {
+    let s = r#"{\rtf1\paperw11906\paperh16838\margl1000\margr1100\margt1200\margb1300{\header\pard cabeza {\field{\*\fldinst PAGE}{\fldrslt 1}}\par}{\footer pie\par}
+uno{\super\chftn}{\footnote\pard\plain{\super\chftn} la nota\par}\par \sect\sectd\sbknone\cols2\colsx300 {\field{\*\fldinst{HYPERLINK "https://a.es/"}}{\fldrslt{\ul enlace}}}\par}"#;
+    let (d, _) = read(s);
+    assert_eq!(d.sections.len(), 2);
+    let a = &d.sections[0];
+    assert_eq!((a.width.round(), a.margin), (595., [60., 55., 65., 50.]));
+    assert_eq!((d.sections[1].columns, d.sections[1].blocks.len()), (2, 1));
+    assert_eq!(a.blocks.len(), 1, "no empty paragraph for the section");
+    let h: String = a.headers.iter().flatten().flat_map(|z| z.iter()).filter_map(|b| if let Block::Paragraph(p) = b { Some(p.text()) } else { None }).collect();
+    assert!(h.starts_with("cabeza "), "{h}");
+    assert!(a.headers.iter().flatten().flat_map(|z| z.iter()).any(|b| matches!(b, Block::Paragraph(p) if p.chunks.iter().any(|c| matches!(c.content, RunContent::PageNum)))));
+    assert_eq!(d.notes.len(), 1);
+    let mut n = String::new();
+    document::paragraphs(&d.notes[0].blocks, &mut |p| n.push_str(&p.text()));
+    assert_eq!(n, "1 la nota");
+    let p = paragraphs(&d);
+    assert_eq!(p[1].chunks[0].prop.link.as_deref(), Some("https://a.es/"));
+}
+
+#[test]
+fn pictures_changes_and_text_boxes() {
+    let mut png = std::io::Cursor::new(vec![]);
+    image::RgbImage::new(4, 2).write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let hex: String = png.into_inner().iter().map(|b| format!("{b:02x}")).collect();
+    let s = format!(
+        r"{{\rtf1{{\*\revtbl{{Unknown;}}{{Ana;}}}}a{{\*\shppict{{\pict\picwgoal1440\pichgoal720\pngblip {hex}}}}}{{\nonshppict{{\pict\wmetafile8 00}}}}\par quedan {{\deleted\revauthdel1 fuera}}{{\revised\revauth1 nuevas}}\par{{\shp{{\*\shpinst\shpleft0{{\sp{{\sn x}}{{\sv 1}}}}{{\shptxt \pard en la caja\par}}}}{{\shprslt no}}}}fin\par}}"
+    );
+    let (d, w) = read(&s);
+    assert!(w.is_empty(), "{w:?}");
+    let p = paragraphs(&d);
+    assert_eq!(p[0].chunks.len(), 2, "one picture, not its copy");
+    assert!(d.has_changes);
+    assert_eq!(texts(&d)[2..], ["fin"]);
+    let x = xml(&s);
+    assert!(x.contains("<wps:txbx><w:txbxContent>") && x.contains("en la caja"));
+}
+
+fn xml(s: &str) -> String {
+    let mut q = ooxml::Package::from_bytes(to_docx(s.as_bytes()).unwrap().bytes).unwrap();
+    String::from_utf8(q.part("word/document.xml").unwrap()).unwrap()
+}
+#[test]
+fn floating_shapes_keep_their_place() {
+    let mut png = std::io::Cursor::new(vec![]);
+    image::RgbImage::new(4, 2).write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let hex: String = png.into_inner().iter().map(|b| format!("{b:02x}")).collect();
+    let place = r"\*\shpinst\shpleft1440\shptop0\shpright2880\shpbottom720\shpwr3\shpfblwtxt1\shpbxpage\shpbypara";
+    // A picture behind the text, a box with a fill and a turned figure.
+    let x = xml(&format!(r"{{\rtf1 a{{\shp{{{place}{{\sp{{\sn shapeType}}{{\sv 75}}}}{{\sp{{\sn pib}}{{\sv {{\pict\pngblip {hex}}}}}}}}}{{\shprslt{{\pict\pngblip {hex}}}}}}}b\par}}"));
+    assert_eq!((x.matches("<wp:anchor").count(), x.matches("<wp:inline").count()), (1, 0), "{x}");
+    for s in ["behindDoc=\"1\"", "relativeFrom=\"page\"><wp:posOffset>914400<", "relativeFrom=\"paragraph\"><wp:posOffset>0<", "<wp:extent cx=\"914400\" cy=\"457200\"/>", "<wp:wrapNone/>", "r:embed=\"media1\""] {
+        assert!(x.contains(s), "{s}: {x}");
+    }
+    let x = xml(&format!(r"{{\rtf1{{\shp{{{place}{{\sp{{\sn shapeType}}{{\sv 202}}}}{{\sp{{\sn fillColor}}{{\sv 255}}}}{{\sp{{\sn fLine}}{{\sv 0}}}}{{\sp{{\sn posh}}{{\sv 2}}}}{{\shptxt caja\par}}}}}}\par}}"));
+    for s in ["FF0000", "<a:ln><a:noFill/></a:ln>", "<wp:align>center</wp:align>", "caja"] {
+        assert!(x.contains(s), "{s}: {x}");
+    }
+    // What a group has inside goes to its place in the page.
+    let x = xml(&format!(r"{{\rtf1{{\shpgrp{{{place}{{\sp{{\sn groupLeft}}{{\sv 0}}}}{{\sp{{\sn groupTop}}{{\sv 0}}}}{{\sp{{\sn groupRight}}{{\sv 100}}}}{{\sp{{\sn groupBottom}}{{\sv 100}}}}{{\shp{{\*\shpinst{{\sp{{\sn shapeType}}{{\sv 3}}}}{{\sp{{\sn relLeft}}{{\sv 50}}}}{{\sp{{\sn relTop}}{{\sv 0}}}}{{\sp{{\sn relRight}}{{\sv 100}}}}{{\sp{{\sn relBottom}}{{\sv 50}}}}}}}}}}}}\par}}"));
+    for s in ["prst=\"ellipse\"", "<wp:posOffset>1371600<", "<wp:extent cx=\"457200\" cy=\"228600\"/>", "behindDoc=\"1\""] {
+        assert!(x.contains(s), "{s}: {x}");
+    }
+}
+
+#[test]
+fn what_our_own_export_writes_comes_back() {
+    use document::edit::{CharFormat, Editor};
+    let mut e = Editor::blank();
+    let s = e.start();
+    let s = e.write((s, s), "Hola {ñ} ", &[]).unwrap();
+    e.write(s, "negrita", &[CharFormat::Bold(true)]).unwrap();
+    let r = document::rtf::rtf(&e.doc);
+    let (d, _) = read(&r);
+    assert_eq!(texts(&d), ["Hola {ñ} negrita"]);
+    assert!(paragraphs(&d)[0].chunks[1].prop.bold);
+    assert_eq!(paragraphs(&d)[0].chunks[0].prop.size, 11.);
+}
+
+#[test]
+fn broken_input_never_fails() {
+    let good = r"{\rtf1{\fonttbl{\f0 A;}}\trowd\cellx100\intbl a\cell\row{\field{\*\fldinst PAGE}{\fldrslt 1}}{\footnote x}{\pict\pngblip 89504e}{\header h}\sect{\*\pn\pnlvlbody}\u-10179?\'f1}";
+    for n in 0..good.len() {
+        let _ = to_docx(&good.as_bytes()[..n]);
+    }
+    let deep = format!(r"{{\rtf1{}", r"{\shpgrp{\*\shpinst".repeat(60));
+    assert!(to_docx(deep.as_bytes()).is_ok());
+    for s in [r"{\rtf1{\shp\sp\sn a\sv b\shptxt c\pict}d}", r"{\rtf1{\shp{\sp{\sn pVertices}{\sv 8;9999;(1,x);;(}}{\sp{\sn shapeType}{\sv -9}}}}", r"{\rtf1{\shp{\shptxt{\shp{\shptxt x}}}}", r"{\rtf1", r"{\rtf1}}}}", r"{\rtf1\cell\row\nestrow\nestcell}", r"{\rtf1\intbl a\row b}", r"{\rtf1\bin99999999 a}", r"{\rtf1\'", r"{\rtf1\u}", r"{\rtf1{\*\listtable{\listlevel{\leveltext\'ff a;}}}\ls9 x}", r"{\rtf1{\footnote{\footnote{\header{\footnote x}}}}}", r"{\rtf1{\shp{\shptxt{\shp{\shptxt{\shp{\shptxt{\shp{\shptxt{\shp{\shptxt{\shp{\shptxt x}}}}}}}}}}}}}"] {
+        let c = to_docx(s.as_bytes()).unwrap();
+        let mut q = ooxml::Package::from_bytes(c.bytes).unwrap();
+        let part = q.primary().unwrap();
+        q.xml(&part).unwrap();
+    }
+    let deep = format!("{{\\rtf1{}x{}\\par y}}", "{\\b ".repeat(20_000), "}".repeat(20_000));
+    let (d, _) = read(&deep);
+    assert_eq!(texts(&d), ["x", "y"]);
+    assert!(to_docx(b"hola").is_err());
+}
+
+/// Lists written by RustyWriter are lists when read again, not text.
+#[test]
+fn exported_lists_are_lists() {
+    use document::edit::{Editor, ParaFormat};
+    let w = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+    let level = |l: usize, f: &str, t: &str| format!("<w:lvl w:ilvl=\"{l}\"><w:start w:val=\"{}\"/><w:numFmt w:val=\"{f}\"/><w:lvlText w:val=\"{t}\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"{}\" w:hanging=\"360\"/></w:pPr></w:lvl>", 1 + l, 720 * (l + 1));
+    let numbering = format!(
+        "<w:numbering {w}><w:abstractNum w:abstractNumId=\"0\">{}{}{}</w:abstractNum><w:abstractNum w:abstractNumId=\"1\">{}</w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num><w:num w:numId=\"2\"><w:abstractNumId w:val=\"1\"/></w:num><w:num w:numId=\"3\"><w:abstractNumId w:val=\"0\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"7\"/></w:lvlOverride></w:num></w:numbering>",
+        level(0, "upperRoman", "%1;"), level(1, "lowerLetter", "(%1-%2) ñ"), level(2, "decimal", "%3 €"), level(0, "bullet", "\u{F0B7}")
+    );
+    let mut e = Editor::blank();
+    let s = e.start();
+    e.paragraphs_with((s, s), &ParaFormat::List(Some(true))).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let item = |n: usize, l: usize| format!("<w:p><w:pPr><w:numPr><w:ilvl w:val=\"{l}\"/><w:numId w:val=\"{n}\"/></w:numPr></w:pPr><w:r><w:t>x{n}{l}</w:t></w:r></w:p>");
+    let body: String = [(1, 0), (1, 1), (1, 1), (2, 0), (1, 0), (1, 2), (3, 0), (3, 0)].iter().map(|x| item(x.0, x.1)).collect();
+    assert!(q.exists("word/numbering.xml"));
+    q.set("word/numbering.xml", numbering.into_bytes());
+    q.set("word/document.xml", format!("<w:document {w}><w:body>{body}<w:p/><w:sectPr/></w:body></w:document>").into_bytes());
+    let e = Editor::from_package(q).unwrap();
+    let r = document::rtf::rtf(&e.doc);
+    assert_eq!((r.matches("\\listid1}").count(), r.matches("{\\listoverride\\").count(), r.matches("{\\listtext").count()), (1, 3, 8), "{r}");
+    let (d, warnings) = read(&r);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let marks = |d: &Document| paragraphs(d).iter().map(|p| (p.mark.as_ref().map(|m| m.text.clone()), p.text(), p.prop.num.map(|n| n.1), p.prop.left, p.prop.first_line)).collect::<Vec<_>>();
+    assert_eq!(marks(&d)[..8], marks(&e.doc)[..8]);
+    assert_eq!(marks(&d)[1].0.as_deref(), Some("(I-b) ñ"));
+    // On the clipboard too.
+    let c = document::rtf::blocks(&e.doc.sections[0].blocks[..2], e.doc.lists.clone());
+    assert_eq!(marks(&read(&c).0)[1].0.as_deref(), Some("(I-b) ñ"));
+    if let Some(p) = std::env::var_os("RTF_OUTPUT") {
+        std::fs::write(p, r).unwrap();
+    }
+}
+
+#[test]
+fn cell_margins_and_a_title_written_twice() {
+    let s = r"{\rtf1\ansi{\info{\upr{\title Hidden}{\*\ud{\title Hidden}}}}{\upr{old}{\*\ud{new}}}\par\trowd\clpadfl3\clpadl40\clpadft3\clpadt108\clpadfr3\clpadr200\cltxbtlr\cellx2000\cellx4000\intbl a\cell b\cell\row\pard c\par}";
+    assert_eq!(texts(&read(s).0), ["new", "c"]);
+    let mut q = ooxml::Package::from_bytes(to_docx(s.as_bytes()).unwrap().bytes).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    let mar = r#"<w:tcMar><w:top w:w="40" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:right w:w="200" w:type="dxa"/></w:tcMar><w:textDirection w:val="btLr"/>"#;
+    assert_eq!(x.matches(mar).count(), 1, "{x}");
+}

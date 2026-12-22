@@ -13,9 +13,8 @@ pub fn rels_path(part: &str) -> String {
     let (d, n) = part.rsplit_once('/').unwrap_or(("", part));
     if d.is_empty() { format!("_rels/{n}.rels") } else { format!("{d}/_rels/{n}.rels") }
 }
-/// New part, with its content type and its relationship. Returns the relationship id.
-pub fn add_part(q: &mut Package, from: &str, part: &str, b: Vec<u8>, kind: &str, content: &str) -> Result<String, Error> {
-    q.set(part, b);
+/// Says what a part holds.
+pub fn add_type(q: &mut Package, part: &str, content: &str) -> Result<(), Error> {
     edit(q, "[Content_Types].xml", |a| {
         let pre = a.root.prefix().to_string();
         let mut e = a.new(&if pre.is_empty() { "Override".into() } else { format!("{pre}:Override") });
@@ -23,7 +22,16 @@ pub fn add_part(q: &mut Package, from: &str, part: &str, b: Vec<u8>, kind: &str,
         e.set_attr("ContentType", content);
         a.root.children.push(Child::E(e));
         Ok(())
-    })?;
+    })
+}
+/// New part, with its content type and its relationship. Returns the relationship id.
+pub fn add_part(q: &mut Package, from: &str, part: &str, b: Vec<u8>, kind: &str, content: &str) -> Result<String, Error> {
+    q.set(part, b);
+    add_type(q, part, content)?;
+    add_relationship(q, from, part, kind)
+}
+/// Relationship from a part to another one that is there. Returns its id.
+pub fn add_relationship(q: &mut Package, from: &str, part: &str, kind: &str) -> Result<String, Error> {
     let r = rels_path(from);
     if !q.exists(&r) {
         q.set(&r, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
@@ -39,4 +47,28 @@ pub fn add_part(q: &mut Package, from: &str, part: &str, b: Vec<u8>, kind: &str,
         a.root.children.push(Child::E(e));
         Ok(id)
     })
+}
+/// Adds the SVG that a picture was made from, next to `from`; returns what goes inside the `a:blip`
+/// of its PNG (which old programs show).
+pub fn add_svg(q: &mut Package, from: &str, part: &str, svg: Vec<u8>) -> Result<String, Error> {
+    let rel = add_part(q, from, part, svg, "image", "image/svg+xml")?;
+    Ok(svg_extension(&rel))
+}
+/// The same for one that is already there, by its relationship.
+pub fn svg_extension(rel: &str) -> String {
+    format!("<a:extLst><a:ext uri=\"{{96DAC541-7B7A-43D3-8B79-37D633B846F1}}\"><asvg:svgBlip xmlns:asvg=\"http://schemas.microsoft.com/office/drawing/2016/SVG/main\" r:embed=\"{rel}\"/></a:ext></a:extLst>")
+}
+/// Whether `b` is an SVG file. Looks only at its beginning.
+pub fn is_svg(b: &[u8]) -> bool {
+    let b = b.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(b).trim_ascii_start();
+    if b.first() != Some(&b'<') {
+        return false;
+    }
+    let head = &b[..b.len().min(4096)];
+    let has = |s: &[u8]| head.windows(s.len()).any(|w| w == s);
+    has(b"<svg") || has(b":svg ") || has(b":svg\n")
+}
+/// Relationship of the SVG that an `a:blip` carries next to its PNG.
+pub fn svg_blip(blip: &crate::xml::Node) -> Option<&str> {
+    blip.find("svgBlip")?.rel("embed")
 }

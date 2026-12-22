@@ -1,107 +1,270 @@
 //! Full paragraph format, column and section breaks, columns and first page.
 use super::*;
 
-/// Everything in the paragraph dialog, in points.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ParaProps {
-    pub left: f32,
-    pub right: f32,
+/// What changes in some paragraphs; `None` is left as it is in each one.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ParaChange {
+    pub align: Option<Align>,
+    pub left: Option<f32>,
+    pub right: Option<f32>,
     /// Negative if it is hanging.
-    pub first_line: f32,
-    pub before: f32,
-    pub after: f32,
-    /// Multiple of single spacing, or exact or minimum height in points.
-    pub line_spacing: LineRule,
-    pub align: Align,
-    pub keep_next: bool,
-    pub widow_control: bool,
-    pub border: bool,
-    pub background: Option<u32>,
-    /// Keep the lines of the paragraph on one page.
-    pub keep_lines: bool,
-    pub page_break_before: bool,
+    pub first_line: Option<f32>,
+    pub before: Option<f32>,
+    pub after: Option<f32>,
+    pub line_spacing: Option<LineRule>,
+    /// No space between paragraphs of the same style.
+    pub contextual: Option<bool>,
+    pub keep_next: Option<bool>,
+    pub keep_lines: Option<bool>,
+    pub page_break_before: Option<bool>,
+    pub widow_control: Option<bool>,
+    pub no_hyphenation: Option<bool>,
+    pub outline: Option<Option<u8>>,
+    pub borders: Option<Borders>,
+    pub background: Option<Option<Color>>,
+    pub tabs: Option<Vec<TabStop>>,
 }
 
-impl ParaProps {
-    pub fn from_props(p: &PropP) -> ParaProps {
-        ParaProps {
-            left: p.left,
-            right: p.right,
-            first_line: p.first_line,
-            before: p.before,
-            after: p.after,
-            line_spacing: p.line_spacing,
-            align: p.align,
-            keep_next: p.keep_next,
-            widow_control: p.widow_control,
-            border: p.borders.iter().any(Option::is_some),
-            background: p.background,
-            keep_lines: p.keep_lines,
-            page_break_before: p.page_break_before,
+impl ParaChange {
+    /// What has to change to go from one to the other.
+    pub fn between(a: &PropP, b: &PropP) -> ParaChange {
+        fn d<T: PartialEq + Clone>(a: &T, b: &T) -> Option<T> {
+            (a != b).then(|| b.clone())
         }
+        ParaChange {
+            align: d(&a.align, &b.align),
+            left: d(&a.left, &b.left),
+            right: d(&a.right, &b.right),
+            first_line: d(&a.first_line, &b.first_line),
+            before: d(&a.before, &b.before),
+            after: d(&a.after, &b.after),
+            line_spacing: d(&a.line_spacing, &b.line_spacing),
+            contextual: d(&a.contextual, &b.contextual),
+            keep_next: d(&a.keep_next, &b.keep_next),
+            keep_lines: d(&a.keep_lines, &b.keep_lines),
+            page_break_before: d(&a.page_break_before, &b.page_break_before),
+            widow_control: d(&a.widow_control, &b.widow_control),
+            no_hyphenation: d(&a.no_hyphenation, &b.no_hyphenation),
+            outline: d(&a.outline, &b.outline),
+            borders: d(&a.borders, &b.borders),
+            background: d(&a.background, &b.background),
+            tabs: d(&a.tabs, &b.tabs),
+        }
+    }
+    pub fn is_empty(&self) -> bool {
+        *self == ParaChange::default()
     }
 }
 
 fn tw(p: f32) -> String {
     ((p * 20.).round() as i32).to_string()
 }
+fn same_tab(a: &TabStop, b: &TabStop) -> bool {
+    (a.pos - b.pos).abs() < 0.5 && a.kind == b.kind && a.decimal == b.decimal && a.leader == b.leader
+}
 
 impl Editor {
-    /// Changes the properties of a paragraph (`pPr`) according to the data.
-    pub(super) fn set_data(&mut self, q: &mut Elem, d: &ParaProps) {
+    /// Takes one of the elements of a `pPr` to change its attributes, or starts it.
+    fn taken(&mut self, q: &mut Elem, n: &str) -> Elem {
+        let e = q.child(n).cloned();
+        q.remove(n);
+        e.unwrap_or_else(|| self.e(n, &[]))
+    }
+    /// Writes a change in the properties of a paragraph (`pPr`); `now` is how it is seen.
+    pub(super) fn change_ppr(&mut self, q: &mut Elem, d: &ParaChange, now: &PropP) {
         let pre = self.pre.clone();
         let a = |n: &str| format!("{pre}:{n}");
-        for n in ["ind", "spacing", "jc", "keepNext", "keepLines", "pageBreakBefore", "widowControl", "pBdr", "shd"] {
-            q.remove(n);
-        }
-        let mut ind = self.e("ind", &[("left", &tw(d.left.max(0.))), ("right", &tw(d.right.max(0.)))]);
-        if d.first_line < 0. {
-            ind.set_attr(&a("hanging"), &tw(-d.first_line));
-        } else {
-            ind.set_attr(&a("firstLine"), &tw(d.first_line));
-        }
-        insert(q, ind, PPR_ORDER);
-        let (line, rule) = match d.line_spacing {
-            LineRule::Multiple(m) => (((m.clamp(0.5, 10.) * 240.).round() as i32).to_string(), "auto"),
-            LineRule::Exact(p) => (tw(p.clamp(1., 1500.)), "exact"),
-            LineRule::AtLeast(p) => (tw(p.clamp(1., 1500.)), "atLeast"),
-        };
-        let sp = self.e("spacing", &[("before", &tw(d.before.max(0.))), ("after", &tw(d.after.max(0.))), ("line", &line), ("lineRule", rule)]);
-        insert(q, sp, PPR_ORDER);
-        let jc = match d.align {
-            Align::Left => "left",
-            Align::Center => "center",
-            Align::Right => "right",
-            Align::Justified => "both",
-        };
-        let jc = self.e("jc", &[("val", jc)]);
-        insert(q, jc, PPR_ORDER);
-        if d.keep_next {
-            let k = self.e("keepNext", &[]);
-            insert(q, k, PPR_ORDER);
-        }
-        if d.keep_lines {
-            let k = self.e("keepLines", &[]);
-            insert(q, k, PPR_ORDER);
-        }
-        if d.page_break_before {
-            let k = self.e("pageBreakBefore", &[]);
-            insert(q, k, PPR_ORDER);
-        }
-        let w = self.e("widowControl", &[("val", if d.widow_control { "1" } else { "0" })]);
-        insert(q, w, PPR_ORDER);
-        if d.border {
-            let mut b = self.e("pBdr", &[]);
-            for l in ["top", "left", "bottom", "right"] {
-                let x = self.e(l, &[("val", "single"), ("sz", "4"), ("space", "4"), ("color", "auto")]);
-                b.children.push(Child::E(x));
+        if d.left.is_some() || d.right.is_some() || d.first_line.is_some() {
+            let mut x = self.taken(q, "ind");
+            // Measures in characters would win over these.
+            let set = |x: &mut Elem, names: &[&str], n: &str, v: f32| {
+                names.iter().for_each(|n| x.remove_attr(n));
+                x.set_attr(&a(n), &tw(v.clamp(-1500., 1500.)));
+            };
+            if let Some(v) = d.left {
+                set(&mut x, &["start", "leftChars", "startChars"], "left", v);
             }
-            insert(q, b, PPR_ORDER);
+            if let Some(v) = d.right {
+                set(&mut x, &["end", "rightChars", "endChars"], "right", v);
+            }
+            if let Some(v) = d.first_line {
+                let old = ["firstLine", "firstLineChars", "hanging", "hangingChars"];
+                set(&mut x, &old, if v < 0. { "hanging" } else { "firstLine" }, v.abs());
+            }
+            insert(q, x, PPR_ORDER);
         }
-        if let Some(c) = d.background {
-            let s = self.e("shd", &[("val", "clear"), ("color", "auto"), ("fill", &format!("{c:06X}"))]);
-            insert(q, s, PPR_ORDER);
+        if d.before.is_some() || d.after.is_some() || d.line_spacing.is_some() {
+            let mut x = self.taken(q, "spacing");
+            if let Some(v) = d.before {
+                x.remove_attr("beforeAutospacing");
+                x.remove_attr("beforeLines");
+                x.set_attr(&a("before"), &tw(v.clamp(0., 1500.)));
+            }
+            if let Some(v) = d.after {
+                x.remove_attr("afterAutospacing");
+                x.remove_attr("afterLines");
+                x.set_attr(&a("after"), &tw(v.clamp(0., 1500.)));
+            }
+            if let Some(v) = d.line_spacing {
+                let (line, rule) = match v {
+                    LineRule::Multiple(m) => (((m.clamp(0.5, 10.) * 240.).round() as i32).to_string(), "auto"),
+                    LineRule::Exact(p) => (tw(p.clamp(1., 1500.)), "exact"),
+                    LineRule::AtLeast(p) => (tw(p.clamp(1., 1500.)), "atLeast"),
+                };
+                x.set_attr(&a("line"), &line);
+                x.set_attr(&a("lineRule"), rule);
+            }
+            insert(q, x, PPR_ORDER);
         }
+        if let Some(v) = d.align {
+            q.remove("jc");
+            let v = match v {
+                Align::Left => "left",
+                Align::Center => "center",
+                Align::Right => "right",
+                Align::Justified => "both",
+            };
+            let x = self.e("jc", &[("val", v)]);
+            insert(q, x, PPR_ORDER);
+        }
+        let marks = [
+            ("contextualSpacing", d.contextual),
+            ("keepNext", d.keep_next),
+            ("keepLines", d.keep_lines),
+            ("pageBreakBefore", d.page_break_before),
+            ("widowControl", d.widow_control),
+            ("suppressAutoHyphens", d.no_hyphenation),
+        ];
+        for (n, v) in marks {
+            let Some(v) = v else { continue };
+            q.remove(n);
+            // The style may say yes: a no is written too.
+            let x = if v { self.e(n, &[]) } else { self.e(n, &[("val", "0")]) };
+            insert(q, x, PPR_ORDER);
+        }
+        if let Some(v) = d.outline {
+            q.remove("outlineLvl");
+            // 9 is «body text».
+            let x = self.e("outlineLvl", &[("val", &v.unwrap_or(9).min(9).to_string())]);
+            insert(q, x, PPR_ORDER);
+        }
+        if let Some(v) = &d.borders {
+            let mut b = self.taken(q, "pBdr");
+            let order = ["top", "left", "bottom", "right", "between", "bar"];
+            for (n, i) in [("top", 0), ("left", 3), ("bottom", 2), ("right", 1)] {
+                // One that does not change keeps whatever this program does not know of it.
+                if v[i] == now.borders[i] && (b.child(n).is_some() || v[i].is_none()) {
+                    continue;
+                }
+                b.remove(n);
+                let x = match v[i] {
+                    None => self.e(n, &[("val", "nil")]),
+                    Some(s) => {
+                        let style = match s.style {
+                            BorderStyle::Simple => "single",
+                            BorderStyle::Double => "double",
+                            BorderStyle::Points => "dotted",
+                            BorderStyle::Dashed => "dashed",
+                        };
+                        let size = ((s.thickness * 8.).round() as i32).clamp(2, 96).to_string();
+                        self.e(n, &[("val", style), ("sz", &size), ("space", &(s.space.round() as i32).clamp(0, 31).to_string()), ("color", &format!("{:06X}", s.color))])
+                    }
+                };
+                insert(&mut b, x, &order);
+            }
+            if !b.children.is_empty() {
+                insert(q, b, PPR_ORDER);
+            }
+        }
+        if let Some(v) = d.background {
+            q.remove("shd");
+            let fill = v.map_or("auto".to_string(), |c| format!("{c:06X}"));
+            let x = self.e("shd", &[("val", "clear"), ("color", "auto"), ("fill", &fill)]);
+            insert(q, x, PPR_ORDER);
+        }
+        if let Some(v) = &d.tabs {
+            self.change_tabs(q, v, &now.tabs);
+        }
+    }
+    /// Leaves a paragraph with exactly those tab stops, clearing the ones of its style that are
+    /// not wanted. The ones that stay are not rewritten.
+    pub(super) fn change_tabs(&mut self, q: &mut Elem, tabs: &[TabStop], now: &[TabStop]) {
+        let mut tabs: Vec<TabStop> = tabs.iter().copied().filter(|t| (-1500. ..=1500.).contains(&t.pos)).collect();
+        tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+        tabs.dedup_by(|a, b| (a.pos - b.pos).abs() < 0.5);
+        tabs.truncate(64);
+        let old = q.child("tabs").cloned();
+        q.remove("tabs");
+        let at = |x: &Elem| x.attr("pos").and_then(|p| p.parse::<f32>().ok()).map(|p| p / 20.);
+        let own = |pos: f32| old.iter().flat_map(|o| o.elems()).find(|x| !matches!(x.attr("val").as_deref(), Some("clear" | "bar")) && at(x).is_some_and(|p| (p - pos).abs() < 0.5));
+        let mut v: Vec<(f32, Elem)> = vec![];
+        for x in old.iter().flat_map(|o| o.elems()) {
+            // Vertical bars, and stops of the style that were already cleared.
+            let kept = match x.attr("val").as_deref() {
+                Some("bar") => true,
+                Some("clear") => at(x).is_some_and(|p| !tabs.iter().any(|t| (t.pos - p).abs() < 0.5)),
+                _ => false,
+            };
+            if let (true, Some(p)) = (kept, at(x)) {
+                v.push((p, x.clone()));
+            }
+        }
+        for t in now.iter().filter(|t| !tabs.iter().any(|b| (t.pos - b.pos).abs() < 0.5)) {
+            v.push((t.pos, self.e("tab", &[("val", "clear"), ("pos", &tw(t.pos))])));
+        }
+        for t in &tabs {
+            if let Some(x) = own(t.pos).filter(|_| now.iter().any(|n| same_tab(n, t))) {
+                v.push((t.pos, x.clone()));
+                continue;
+            }
+            if now.iter().any(|n| same_tab(n, t)) {
+                // From the style: nothing to write.
+                continue;
+            }
+            let val = match (t.decimal, t.kind) {
+                (true, _) => "decimal",
+                (_, Align::Center) => "center",
+                (_, Align::Right) => "right",
+                _ => "left",
+            };
+            let mut x = self.e("tab", &[("val", val), ("pos", &tw(t.pos))]);
+            let leader = match t.leader {
+                Some('.') => Some("dot"),
+                Some('-') => Some("hyphen"),
+                Some('_') => Some("underscore"),
+                _ => None,
+            };
+            if let Some(l) = leader {
+                x.set_attr(&format!("{}:leader", self.pre), l);
+            }
+            v.push((t.pos, x));
+        }
+        if v.is_empty() {
+            return;
+        }
+        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut t = self.e("tabs", &[]);
+        t.children = v.into_iter().map(|x| Child::E(x.1)).collect();
+        insert(q, t, PPR_ORDER);
+    }
+    /// The paragraph dialog in one step: the format of the selected paragraphs and, if it is
+    /// given, the drop cap of the one with the cursor (`Some(None)` takes it away).
+    pub fn paragraph_format(&mut self, sel: Selection, d: &ParaChange, cap: Option<Option<DropCapSettings>>) -> R<Selection> {
+        let mut s = sel;
+        let first = self.undo_step_count();
+        if let Some(cap) = cap {
+            // First, because it is the one that may not be possible.
+            let after = self.set_drop_cap(sel, cap)?;
+            s = if sel.0.p == sel.1.p { after } else { (sel.0, after.1) };
+        }
+        if !d.is_empty() {
+            let middle = self.undo_step_count();
+            s = self.paragraphs_with(s, &ParaFormat::Change(Box::new(d.clone())))?;
+            if middle != first && self.undo_step_count() != middle {
+                self.merge_undo_steps();
+            }
+        }
+        Ok(s)
     }
     /// Column break at the cursor.
     pub fn column_break(&mut self, sel: Selection) -> R<Selection> {
@@ -111,6 +274,9 @@ impl Editor {
     pub fn section_break(&mut self, sel: Selection) -> R<Selection> {
         if !self.in_body(sel.1.p) || self.in_table(sel.1.p) {
             return Err("el salto de sección va en el texto, fuera de tablas".into());
+        }
+        if self.named_section_at(sel.1.p).is_some() {
+            return Err("dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después".into());
         }
         let s = self.split(sel)?;
         // The paragraph before the split closes a section with the properties of the current one.

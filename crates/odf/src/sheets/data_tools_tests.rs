@@ -1,0 +1,151 @@
+//! Round trips through ODS of the page headers and of the data tools.
+use super::tests::workbook;
+use super::{from_xlsx, to_xlsx};
+use spreadsheet::edit::Editor;
+
+fn edited(f: impl FnOnce(&mut Editor, &mut spreadsheet::Workbook)) -> Vec<u8> {
+    let b = spreadsheet::blank::template("Hoja1").write().unwrap();
+    let mut l = workbook(&b);
+    let mut e = Editor::new(b, false).unwrap();
+    f(&mut e, &mut l);
+    e.bytes(&l).unwrap()
+}
+
+#[test]
+fn headers_of_first_and_even_pages() {
+    let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+    let x = edited(|e, l| e.headers_and_footers(l, 0, pair("&LUno&R&D", "&CPágina &P de &N"), Some(pair("&C&A", "")), Some(pair("", "&C&F &T"))).unwrap());
+    let o = from_xlsx(&x).unwrap().bytes;
+    let s = String::from_utf8(ooxml::Package::from_bytes(o.clone()).unwrap().part("styles.xml").unwrap()).unwrap();
+    assert!(s.contains("<style:header-left><style:region-center>") && s.contains("<style:header-first>"), "{s}");
+    let back = workbook(&to_xlsx(&o).unwrap().bytes);
+    let (p, q) = (&back.sheets[0].print, &workbook(&x).sheets[0].print);
+    assert_eq!((&p.header, &p.footer, &p.even, &p.first), (&q.header, &q.footer, &q.even, &q.first));
+}
+
+#[test]
+fn shapes_and_sparklines_come_back() {
+    use spreadsheet::shapes::{Outline, Shape};
+    use spreadsheet::sparklines::{Class, Group};
+    let q = spreadsheet::blank::template("Una hoja").write().unwrap();
+    let mut l = workbook(&q);
+    let mut e = Editor::new(q, false).unwrap();
+    e.write(&mut l, 0, vec![(0, 0, "1".into()), (0, 1, "2".into())]).unwrap();
+    let r = |s| spreadsheet::Range::read(s).unwrap();
+    e.insert_sparklines(&mut l, 0, r("C1"), (0, r("A1:B1")), &Group { class: Class::WinLoss, low: Some(0xFF), max: Some(9.), ..Default::default() }).unwrap();
+    let mut s = Shape::new("roundRect");
+    s.outline = Outline::Preset("roundRect".into(), vec![("adj".into(), 40_000.)]);
+    s.text = "a  b\n\nc".into();
+    s.rotation = 30.;
+    e.insert_shape(&mut l, 0, [100., 40., 120., 60.], &s).unwrap();
+    let mut s = Shape::new("line");
+    s.flip = (true, false);
+    s.heads.0 = true;
+    e.insert_shape(&mut l, 0, [300., 100., 50., 80.], &s).unwrap();
+    let b = e.bytes(&l).unwrap();
+    let back = workbook(&crate::sheets::to_xlsx(&crate::sheets::from_xlsx(&b).unwrap().bytes).unwrap().bytes);
+    let h = &back.sheets[0];
+    let m = &h.sparklines[0];
+    assert_eq!((m.cell, m.sheet.as_deref(), m.data, m.group.class, m.group.low, m.group.max), ((0, 2), Some("Una hoja"), r("A1:B1"), Class::WinLoss, Some(0xFF), Some(9.)));
+    let shape = |k: usize| -> (Box<Shape>, [f64; 4]) { match &h.objects[k].content {
+        spreadsheet::Content::Shape(s) => (s.clone(), spreadsheet::objects::bbox(h, &h.objects[k].anchor)),
+        x => panic!("{x:?}"),
+    } };
+    // Rows without a height of their own are a bit lower in ODS.
+    let near = |a: [f64; 4], b: [f64; 4]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1. + y * 0.09);
+    let (s, b) = shape(0);
+    assert!(matches!(&s.outline, Outline::Preset(p, v) if p == "roundRect" && v[..] == [("adj".to_string(), 40_000.)]), "{:?}", s.outline);
+    assert_eq!((s.text.as_str(), s.rotation.round()), ("a  b\n\nc", 30.));
+    assert!(near(b, [100., 40., 120., 60.]), "{b:?}");
+    let (s, b) = shape(1);
+    assert!(s.line && s.flip == (true, false) && s.heads == (true, false), "{s:?}");
+    assert!(near(b, [300., 100., 50., 80.]), "{b:?}");
+}
+
+#[test]
+fn shapes_of_libreoffice() {
+    let shapes = r##"<table:shapes><draw:g><draw:rect svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="1cm" draw:corner-radius="0.2cm" draw:style-name="a"><text:p>Uno <text:span text:style-name="t">dos</text:span></text:p></draw:rect><draw:ellipse svg:cx="5cm" svg:cy="5cm" svg:rx="2cm" svg:ry="1cm"/></draw:g><draw:polygon svg:x="1cm" svg:y="4cm" svg:width="1cm" svg:height="1cm" svg:viewBox="0 0 1000 1000" draw:points="0,0 1000,0 500,1000"/><draw:frame svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm"><draw:text-box><text:p>Caja</text:p></draw:text-box></draw:frame><draw:custom-shape svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm"><draw:enhanced-geometry draw:type="basura" draw:enhanced-path="M ?f9 $3 Z" svg:viewBox="x"/></draw:custom-shape></table:shapes>"##;
+    let styles = r##"<style:style style:name="a" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#112233" draw:stroke="none"/></style:style><style:style style:name="t" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>"##;
+    let x = format!("<?xml version=\"1.0\"?><office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\"><office:automatic-styles>{styles}</office:automatic-styles><office:body><office:spreadsheet><table:table table:name=\"H\">{shapes}<table:table-row><table:table-cell/></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>");
+    let mut z = ooxml::Package::from_bytes(crate::sheets::from_xlsx(&spreadsheet::blank::template("H").write().unwrap()).unwrap().bytes).unwrap();
+    z.set("content.xml", x.into_bytes());
+    let l = workbook(&crate::sheets::to_xlsx(&z.write().unwrap()).unwrap().bytes);
+    let v: Vec<_> = l.sheets[0].objects.iter().filter_map(|o| if let spreadsheet::Content::Shape(s) = &o.content { Some(s) } else { None }).collect();
+    assert_eq!(v.len(), 5);
+    assert_eq!((v[0].text.as_str(), v[0].fill, v[0].border), ("Uno dos", Some(0x112233), None));
+    assert!(matches!(&v[2].outline, spreadsheet::shapes::Outline::Custom(_)));
+    assert_eq!((v[3].text.as_str(), v[3].fill), ("Caja", None));
+}
+
+#[test]
+fn data_tables_and_scenarios_come_back() {
+    use spreadsheet::Range;
+    let r = |s| Range::read(s).unwrap();
+    let x = edited(|e, l| {
+        let rows = [("A1", "2"), ("A2", "5"), ("D1", "=A1*10+A2"), ("C2", "1"), ("C3", "2"), ("F1", "=A1*10+A2"), ("G1", "3"), ("H1", "4"), ("F2", "7"), ("C6", "=A2*2"), ("D5", "8"), ("E5", "9")];
+        e.write(l, 0, rows.iter().map(|(a, t)| (r(a).f0, r(a).c0, t.to_string())).collect()).unwrap();
+        e.insert_data_table(l, 0, r("C1:D3"), None, Some((0, 0))).unwrap();
+        e.insert_data_table(l, 0, r("F1:H2"), Some((0, 0)), Some((1, 0))).unwrap();
+        e.insert_data_table(l, 0, r("C5:E6"), Some((1, 0)), None).unwrap();
+        e.save_scenario(l, 0, "Bajo", "poco", &[r("A1:A2"), r("J3")]).unwrap();
+        e.write(l, 0, vec![(0, 0, "7".into()), (1, 0, "mucho & más".into())]).unwrap();
+        e.save_scenario(l, 0, "Hoja1", "", &[r("A1:A2")]).unwrap();
+        e.write(l, 0, vec![(0, 0, "2".into()), (1, 0, "5".into())]).unwrap();
+    });
+    let o = from_xlsx(&x).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    let s = String::from_utf8(ooxml::Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    assert!(s.contains("MULTIPLE.OPERATIONS([.D1];[.$A$1];[.C2])") && s.contains("MULTIPLE.OPERATIONS([.$F$1];[.$A$2];[.F2];[.$A$1];[.G1])"), "{s}");
+    assert!(s.contains("table:scenario-ranges=\"Hoja1.$A$1:Hoja1.$A$2"), "{s}");
+    let b = to_xlsx(&o.bytes).unwrap();
+    assert!(b.warnings.is_empty(), "{:?}", b.warnings);
+    let (l, q) = (workbook(&x), workbook(&b.bytes));
+    assert_eq!(q.sheets.len(), 1);
+    let sorted = |l: &spreadsheet::Workbook| {
+        let mut v = l.sheets[0].data_tables.clone();
+        v.sort_by_key(|t| (t.range.f0, t.range.c0));
+        v
+    };
+    assert_eq!((sorted(&q).len(), sorted(&q)), (3, sorted(&l)));
+    assert_eq!(q.visible(&q.sheets[0], 1, 6), "37");
+    let (a, b) = (&l.sheets[0].scenarios, &q.sheets[0].scenarios);
+    // The name that a sheet has changes.
+    assert_eq!(a[0].cells, b[0].cells);
+    assert_eq!((b[0].comment.as_str(), b[1].name.as_str(), &b[1].cells), ("poco", "Hoja1_2", &a[1].cells));
+}
+
+#[test]
+fn data_bars_keep_their_axis_and_colours() {
+    use spreadsheet::conditional::{effect, BarDrawn};
+    let bar = |attrs: &str| {
+        let rows: String = [-10, 0, 10, 30].map(|v| format!("<table:table-row><table:table-cell office:value-type=\"float\" office:value=\"{v}\"/></table:table-row>")).concat();
+        let s = format!(
+            r##"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet><table:table table:name="H">{rows}<calcext:conditional-formats><calcext:conditional-format calcext:target-range-address="H.A1:H.A4"><calcext:data-bar calcext:positive-color="#0000ff" calcext:negative-color="#00ff00" calcext:axis-color="#123456" {attrs}><calcext:formatting-entry calcext:value="0" calcext:type="auto-minimum"/><calcext:formatting-entry calcext:value="30" calcext:type="number"/></calcext:data-bar></calcext:conditional-format></calcext:conditional-formats></table:table></office:spreadsheet></office:body></office:document>"##
+        );
+        // As it is read, and after saving it.
+        let x = to_xlsx(s.as_bytes()).unwrap().bytes;
+        let again = to_xlsx(&from_xlsx(&x).unwrap().bytes).unwrap().bytes;
+        let v = [x, again].map(|b| {
+            let l = workbook(&b);
+            [0, 1, 2, 3].map(|f| effect(&l, &l.sheets[0], f, 0).and_then(|e| e.bar).unwrap())
+        });
+        assert_eq!(v[0], v[1]);
+        v[0]
+    };
+    let near = |b: BarDrawn, from: f32, to: f32| assert!((b.from - from).abs() < 1e-3 && (b.to - to).abs() < 1e-3, "{b:?} {from} {to}");
+    let v = bar("");
+    near(v[0], 0.25, 0.);
+    near(v[1], 0.25, 0.25);
+    near(v[2], 0.25, 0.5);
+    near(v[3], 0.25, 1.);
+    assert_eq!((v[0].color, v[2].color, v[0].axis, v[0].gradient), (0x00FF00, 0x0000FF, Some(0x123456), true));
+    let v = bar(r#"calcext:axis-position="middle" calcext:gradient="false" calcext:max-length="50""#);
+    near(v[0], 0.5, 0.5 - 0.25 / 3.);
+    near(v[3], 0.5, 0.75);
+    assert!(!v[0].gradient);
+    // Without an axis, all from the left.
+    let v = bar(r#"calcext:axis-position="none" calcext:min-length="10" calcext:max-length="90""#);
+    near(v[0], 0., 0.1);
+    near(v[3], 0., 0.9);
+    assert_eq!((v[0].color, v[0].axis), (0x00FF00, None));
+}

@@ -27,7 +27,7 @@ fn together(p: &[Page]) -> String {
     p.iter().map(|p| p.text()).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
 }
 fn cell(b: Vec<Block>) -> Cell {
-    Cell { columns: 1, union: UnionV::No, blocks: b, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None }
+    Cell { columns: 1, union: UnionV::No, blocks: b, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, turn: 0, width: None }
 }
 fn table(rows: Vec<Row>) -> Table {
     Table { grid: vec![], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false }
@@ -49,6 +49,21 @@ fn long_word_is_split() {
     let p = build(&doc(vec![Block::Paragraph(para(&t))]));
     assert_eq!(p.iter().map(|p| p.text()).collect::<String>().trim(), t);
     assert!(p.iter().flat_map(|p| &p.texts).all(|t| t.x + t.w <= 281.));
+}
+/// Found by the fuzzer: every line split off a long word shaped the rest of its 4000-byte
+/// piece again; in a narrow column a 13 KB DOCX with a megabyte-long word took 8 s.
+#[test]
+fn megabyte_word_in_a_narrow_column() {
+    let t: String = (0..60_000).map(|i| char::from(b'a' + (i % 26) as u8)).collect();
+    let mut d = doc(vec![Block::Paragraph(para(&t))]);
+    d.sections[0].margin = [20., 20., 20., 240.];
+    let time = std::time::Instant::now();
+    let p = build(&d);
+    let took = time.elapsed();
+    assert_eq!(p.iter().map(|p| p.text()).collect::<String>().split_whitespace().collect::<String>(), t);
+    assert!(p.iter().flat_map(|p| &p.texts).all(|t| t.x + t.w <= 281.));
+    // 0.05 s now, 2.8 s before.
+    assert!(took.as_secs_f64() < 1., "{took:?}");
 }
 #[test]
 fn justified_reaches_margin() {
@@ -82,6 +97,46 @@ fn total_in_body() {
     push_run(&mut a, RunContent::Text("b".into()));
     assert!(build(&doc(vec![Block::Paragraph(a)]))[0].text().contains("total 2"));
 }
+/// Found by the fuzzer: headers and footers were laid out whole on every page (twice), also
+/// what falls far beyond the paper; a small file with a header of many paragraphs or a
+/// huge word took minutes. Only what can reach the page is laid out now.
+#[test]
+fn header_beyond_the_page_is_not_laid_out() {
+    let many: Vec<Block> = (0..5000).map(|i| Block::Paragraph(para(&format!("cabecera {i}")))).collect();
+    let word = vec![Block::Paragraph(para(&"x".repeat(100_000)))];
+    let words: String = (0..20_000).map(|i| format!("w{i} ")).collect();
+    let words = vec![Block::Paragraph(para(&words))];
+    for story in [many, word, words] {
+        let mut d = doc((0..3).map(|i| Block::Paragraph(para(&format!("cuerpo {i}")))).collect());
+        let mut b = Paragraph { prop: PropP { page_break_before: true, ..Default::default() }, ..para("otra") };
+        push_run(&mut b, RunContent::Text(" página".into()));
+        d.sections[0].blocks.push(Block::Paragraph(b));
+        d.sections[0].headers[0] = Some(Arc::new(story.clone()));
+        d.sections[0].footers[0] = Some(Arc::new(story));
+        let p = build(&d);
+        assert_eq!(p.len(), 2);
+        assert!(together(&p).contains("cuerpo 2") && together(&p).contains("otra página"));
+        for q in &p {
+            assert!(q.texts.len() < 1000, "{}", q.texts.len());
+            // What is shown of a long paragraph is its beginning, whole.
+            let mut n: Vec<u32> = q.text().split_whitespace().filter_map(|w| w.strip_prefix('w')?.parse().ok()).collect();
+            n.sort();
+            n.dedup();
+            assert!(n.iter().enumerate().all(|(i, k)| i as u32 == *k), "{n:?}");
+        }
+    }
+}
+/// Found by the fuzzer: a row with more cells than the 1000 columns laid out, without a grid
+/// and with cell widths, indexed past the column widths.
+#[test]
+fn more_cells_than_columns() {
+    let c = Cell { width: Some(30.), ..cell(vec![Block::Paragraph(para("x"))]) };
+    for before in [0, 500] {
+        let row = Row { cells: vec![c.clone(); 1001], before, ..Default::default() };
+        let p = build(&doc(vec![Block::Table(table(vec![row]))]));
+        assert!(!p.is_empty());
+    }
+}
 #[test]
 fn row_taller_than_page() {
     let t: String = (0..400).map(|i| format!("w{i} ")).collect();
@@ -108,7 +163,7 @@ fn huge_and_floating_object() {
     push_run(&mut a, o(None));
     assert!(build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("b"))])).len() == 2);
     for fitting in [Wrap::Square, Wrap::TopAndBottom, Wrap::Nothing] {
-        let an = Anchor { h: (RelativeTo::Text, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, behind: false, distance: [0.; 4] };
+        let an = Anchor { h: (RelativeTo::Text, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, distance: [0.; 4] };
         let mut a = para(&"texto alrededor ".repeat(30));
         push_run(&mut a, o(Some(an)));
         let p = build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("fin"))]));
@@ -138,7 +193,7 @@ fn vertical_merge_across_pages() {
 #[test]
 fn floating_does_not_cover_footer() {
     let bbox = |fitting| {
-        let an = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(100.)), fitting, behind: false, distance: [0.; 4] };
+        let an = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(100.)), fitting, side: WrapSide::Both, behind: false, distance: [0.; 4] };
         let mut a = para("a");
         push_run(&mut a, RunContent::Object(Arc::new(Object { width: 50., height: 100., anchor: Some(an), drawing: Drawing::Stub("IMG".into()) })));
         let d = doc(vec![Block::Paragraph(a)]);
@@ -253,4 +308,52 @@ fn relayout_split_matches_full_layout() {
         }
     }
     assert!(fast > 3, "{fast}");
+}
+#[test]
+fn deleted_rows_and_paragraphs_go_when_changes_are_hidden() {
+    let gone = Some(Arc::new(Revision { kind: RevisionKind::Deleted, author: "Eva".into(), date: "".into() }));
+    let deleted = |t: &str| {
+        let mut p = para(t);
+        p.mark_revision = gone.clone();
+        p.chunks.iter_mut().for_each(|r| Arc::make_mut(&mut r.prop).change = gone.clone());
+        Block::Paragraph(p)
+    };
+    let row = |b: Block, deleted: bool| Row { cells: vec![cell(vec![b])], deleted, ..Default::default() };
+    let t = table(vec![row(Block::Paragraph(para("stays")), false), row(deleted("row"), true)]);
+    let mut d = doc(vec![deleted("paragraph"), Block::Table(t), Block::Paragraph(para("end"))]);
+    d.show_changes = true;
+    let shown = build(&d);
+    assert_eq!(together(&shown), "paragraph stays row end");
+    d.show_changes = false;
+    let hidden = build(&d);
+    assert_eq!(together(&hidden), "stays end");
+    // They leave no gap either.
+    let y = |p: &[Page]| p[0].texts.last().unwrap().y;
+    assert!(y(&hidden) < y(&shown) - 20.);
+    let mut o = String::new();
+    document::export::html_blocks(&d.sections[0].blocks, &mut o);
+    assert!(o.contains("stays") && !o.contains("row<") && !o.contains("paragraph<"), "{o}");
+}
+
+#[test]
+fn relayout_join_matches_full_layout() {
+    let v: Vec<Block> = (0..140).map(|i| Block::Paragraph(para(&format!("{i} {}", "palabra ".repeat(i % 40))))).collect();
+    let mut d = doc(v);
+    let mut f = Fonts::default();
+    let (mut p, mut h) = layout_editable(&d, &mut f);
+    let mut fast = 0;
+    for b in [0, 3, 29, 49, 70, 20, 20, 20, 20, 21, 22, 23, 100, 125] {
+        // Backspace at the start of block `b + 1`: one block where there were two.
+        d.sections[0].blocks[b] = Block::Paragraph(para(&"unidas ".repeat(b % 30 + 1)));
+        d.sections[0].blocks.remove(b + 1);
+        let ok = crate::relayout_join(&d, &mut f, 0, b, &mut p, &mut h);
+        let (q, g) = layout_editable(&d, &mut f);
+        if ok {
+            fast += 1;
+            assert_eq!(format!("{p:?}"), format!("{q:?}"), "bloque {b}");
+        } else {
+            (p, h) = (q, g);
+        }
+    }
+    assert!(fast > 5, "{fast}");
 }

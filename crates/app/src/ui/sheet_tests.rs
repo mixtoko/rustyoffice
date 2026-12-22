@@ -2,7 +2,7 @@ use super::tests::Bench;
 use super::*;
 
 impl Bench {
-    fn write(&mut self, s: &str) {
+    pub(super) fn write(&mut self, s: &str) {
         for c in s.chars() {
             let t = c.to_string();
             self.app.key(Key::Char(c.to_lowercase().next().unwrap()), Mods::default(), Some(&t));
@@ -205,7 +205,7 @@ fn finds_and_replaces() {
 }
 #[test]
 fn saves_asks_and_loses_nothing() {
-    let dir = std::env::temp_dir().join(format!("oficina-guardar-{}", std::process::id()));
+    let dir = testdir::TempDir::new("sheet-save");
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("libro.xlsx");
     let mut b = Bench::with_data();
@@ -231,7 +231,7 @@ fn saves_asks_and_loses_nothing() {
     b.app.check();
     assert!(!b.app.is_loading() && b.note().contains("cambiado"));
     b.key(Key::F5, false);
-    assert!(!b.app.is_loading() && b.note().contains("sin guardar"));
+    assert!(!b.app.is_loading() && b.app.prompt.take().is_some(), "asks before losing the changes");
     b.key(Key::Char('s'), true);
     assert!(b.app.prompt.as_ref().unwrap().text.contains("Otro programa"));
     b.paint();
@@ -257,7 +257,7 @@ fn saves_asks_and_loses_nothing() {
 }
 #[test]
 fn csv_is_saved_and_converted() {
-    let dir = std::env::temp_dir().join(format!("oficina-csv-{}", std::process::id()));
+    let dir = testdir::TempDir::new("sheet-csv");
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("a.csv");
     std::fs::write(&path, "nombre;n\nana;0012\n").unwrap();

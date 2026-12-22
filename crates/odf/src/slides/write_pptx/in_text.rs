@@ -1,0 +1,104 @@
+//! Shapes of a text document as Word writes them: `wps:wsp`, and `wpg:wgp` for a group.
+use super::*;
+
+/// What a shape needs from the document it goes to.
+pub trait Host {
+    /// The contents of `w:txbxContent` of the shape with that number.
+    fn text(&mut self, id: u32) -> Option<String>;
+    /// The relationship of a picture.
+    fn image(&mut self, m: usize) -> Option<String>;
+    /// A new drawing identifier.
+    fn next(&mut self) -> u32;
+}
+
+pub const SHAPE: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+pub const GROUP: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup";
+
+/// The `a:graphic` of the shape; its place on the page is that of the drawing that holds it.
+pub fn graphic(f: &Shape, h: &mut dyn Host) -> String {
+    let mut x = Xml::default();
+    let mut f = f.clone();
+    let uri = match f.kind {
+        Kind::Group(_) => GROUP,
+        _ => {
+            (f.bbox.x, f.bbox.y) = (0, 0);
+            SHAPE
+        }
+    };
+    let _ = write!(x.0, "<a:graphic><a:graphicData uri=\"{uri}\">");
+    write_shape(&mut x, &f, h, true);
+    x.raw("</a:graphicData></a:graphic>");
+    x.0
+}
+
+fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
+    let id = h.next();
+    let name = if f.name.is_empty() { format!("Forma {id}") } else { f.name.clone() };
+    let descr = f.description.as_ref().map(|d| format!(" descr=\"{}\"", super::super::dom::xml_escape(d))).unwrap_or_default();
+    let nv = |tag: &str| format!("<{tag} id=\"{id}\" name=\"{}\"{descr}/>", super::super::dom::xml_escape(&name));
+    match &f.kind {
+        Kind::Group(v) => {
+            let tag = if top { "wpg:wgp" } else { "wpg:grpSp" };
+            let (b, o) = (&f.bbox, if top { (0, 0) } else { (f.bbox.x, f.bbox.y) });
+            let _ = write!(x.0, "<{tag}>{}<wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/><a:chOff x=\"{}\" y=\"{}\"/><a:chExt cx=\"{w}\" cy=\"{h}\"/></a:xfrm></wpg:grpSpPr>", if top { String::new() } else { nv("wpg:cNvPr") }, o.0, o.1, b.x, b.y, w = b.w.max(0), h = b.h.max(0));
+            for s in v {
+                write_shape(x, s, h, false);
+            }
+            let _ = write!(x.0, "</{tag}>");
+        }
+        Kind::Image { middle, clip } => {
+            let Some(r) = h.image(*middle) else { return };
+            let _ = write!(x.0, "<pic:pic><pic:nvPicPr>{}<pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{r}\"/>", nv("pic:cNvPr"));
+            if clip.iter().any(|v| *v != 0.) {
+                let v = |i: usize| (clip[i] * 100_000.).round() as i64;
+                let _ = write!(x.0, "<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", v(0), v(1), v(2), v(3));
+            }
+            x.raw("<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>");
+            xfrm(x, &f.bbox, "a:xfrm");
+            x.raw("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>");
+            looks(x, f, h);
+            x.raw("</pic:spPr></pic:pic>");
+        }
+        Kind::Table(_) | Kind::Chart(_) => {}
+        _ => {
+            let line = matches!(f.kind, Kind::Connector(_)) || matches!(&f.kind, Kind::Geom { prst, .. } if ooxml::shapes::is_line(prst));
+            let text = f.id.filter(|_| f.text.is_some()).and_then(|i| h.text(i));
+            // Word does not take text in a connector.
+            let _ = write!(x.0, "<wps:wsp>{}{}<wps:spPr>", if top { String::new() } else { nv("wps:cNvPr") }, if line && text.is_none() { "<wps:cNvCnPr/>" } else { "<wps:cNvSpPr/>" });
+            xfrm(x, &f.bbox, "a:xfrm");
+            geometry(x, &f.kind);
+            if !line {
+                looks(x, f, h);
+            } else if let Some(l) = &f.line {
+                super::line(x, l, "a:ln");
+            }
+            x.raw("</wps:spPr>");
+            if let Some(t) = &text {
+                let _ = write!(x.0, "<wps:txbx><w:txbxContent>{t}</w:txbxContent></wps:txbx>");
+            }
+            let mut b = Xml::default();
+            let body = Body { paragraphs: vec![], ..f.text.clone().unwrap_or_default() };
+            body_inner(&mut b, &body, &mut Ctx::new(Rels::default(), &[]), false, "wps:bodyPr");
+            // Only the properties: the text is in `wps:txbx`.
+            x.raw(b.0.split("<a:lstStyle/>").next().unwrap_or(""));
+            x.raw("</wps:wsp>");
+        }
+    }
+}
+
+/// Fill and line of a shape.
+fn looks(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
+    match &f.fill {
+        Some(Fill::Image { middle, tile }) => {
+            if let Some(r) = h.image(*middle) {
+                let how = if *tile { "<a:tile tx=\"0\" ty=\"0\" sx=\"100000\" sy=\"100000\" flip=\"none\" algn=\"tl\"/>" } else { "<a:stretch><a:fillRect/></a:stretch>" };
+                let _ = write!(x.0, "<a:blipFill rotWithShape=\"1\"><a:blip r:embed=\"{r}\"/>{how}</a:blipFill>");
+            }
+        }
+        Some(r) => fill(x, r, &mut Ctx::new(Rels::default(), &[])),
+        None => {}
+    }
+    if let Some(l) = &f.line {
+        super::line(x, l, "a:ln");
+    }
+}

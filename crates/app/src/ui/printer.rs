@@ -1,5 +1,7 @@
-//! CUPS printers: list them (`lpstat`) and send them a PDF (`lp`). No root, no libraries.
-//! Everything that runs those programs lives in `Programs`, so other systems can replace it.
+//! Printers: list them, ask for their trays and send them a job. Linux and macOS have CUPS
+//! (`lpstat`, `lpoptions` and `lp`, which takes a PDF): no root, no libraries. Windows prints
+//! the pages by itself (`platform::print_win`).
+//! Everything that runs those programs lives in `Programs`, so the tests can replace them.
 use std::ffi::OsString;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -22,18 +24,36 @@ pub struct Printers {
     pub failure: Option<String>,
 }
 
-/// Whether this system prints through CUPS (`lp`, `lpstat`). Elsewhere (Windows) the dialog
-/// offers only to open the PDF in the system viewer, which prints it.
-pub fn has_cups() -> bool {
-    cfg!(unix)
+/// Where the paper comes from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tray {
+    /// For the system.
+    pub id: String,
+    /// For the user, as the printer names it.
+    pub name: String,
+}
+/// Why a job the program draws by itself did not come out.
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(any(windows, clip_check)), allow(dead_code))]
+pub enum Failure {
+    /// Nothing was printed: there is still the PDF viewer.
+    Before(String),
+    /// It was cancelled or cut short with pages already on their way.
+    Midway(String),
 }
 
-/// Where to look for `lp` and `lpstat`. Tests put fake ones first.
+/// Where to look for `lp`, `lpstat` and `lpoptions`. Tests put fake ones first.
 #[derive(Clone, Debug, Default)]
 pub struct Programs {
     pub path: Option<OsString>,
+    /// Whether a job the printer does not take opens in the PDF viewer; by default, not on Linux,
+    /// where the viewer would send it to the same CUPS.
+    pub viewer: Option<bool>,
 }
 impl Programs {
+    pub fn falls_back(&self) -> bool {
+        self.viewer.unwrap_or(cfg!(any(windows, target_os = "macos")))
+    }
     fn order(&self, prog: &str) -> Command {
         let mut c = Command::new(prog);
         // English messages: parsed the same whatever the locale.
@@ -72,8 +92,8 @@ impl Programs {
     }
 
     pub fn printers(&self) -> Printers {
-        if !has_cups() {
-            return Printers { failure: Some("este sistema no imprime con CUPS".into()), ..Default::default() };
+        if let Some(p) = crate::platform::own_printers() {
+            return p;
         }
         let a = |s: &str| vec![OsString::from(s)];
         let names = match self.run("lpstat", &a("-e")) {
@@ -106,11 +126,22 @@ impl Programs {
         Printers { list, default, failure: None }
     }
 
+    /// The trays of a printer; none if it has only one or does not say.
+    pub fn trays(&self, printer: &str) -> Vec<Tray> {
+        let v = crate::platform::own_trays(printer).unwrap_or_else(|| {
+            let a: Vec<OsString> = ["-p", printer, "-l"].map(OsString::from).into();
+            // «InputSlot/Media Source: *Auto Tray1 Tray2»: the star is on the one in use.
+            let s = self.run("lpoptions", &a).unwrap_or_default();
+            let line = s.lines().find(|l| l.starts_with("InputSlot/") || l.starts_with("InputSlot:")).and_then(|l| l.split_once(':'));
+            line.map_or("", |l| l.1).split_whitespace().take(64).map(|t| t.trim_start_matches('*')).map(|t| Tray { id: t.into(), name: t.into() }).collect()
+        });
+        // Letting it choose is always there, as the first option.
+        let v: Vec<Tray> = v.into_iter().filter(|t| !matches!(t.id.to_ascii_lowercase().as_str(), "" | "auto" | "automatic" | "autoselect")).collect();
+        if v.len() > 1 { v } else { vec![] }
+    }
+
     /// Sends the PDF. Returns the job id CUPS gives.
     pub fn send(&self, e: &Submission, pdf: &Path) -> Result<String, String> {
-        if !has_cups() {
-            return Err("este sistema no imprime con CUPS".into());
-        }
         let mut args: Vec<OsString> = e.arguments().into_iter().map(OsString::from).collect();
         args.push("--".into());
         args.push(pdf.into());
@@ -136,9 +167,10 @@ pub enum Paper {
     Legal,
     A3,
     A5,
+    B5,
 }
 impl Paper {
-    pub const ALL: [Paper; 5] = [Paper::A4, Paper::Letter, Paper::Legal, Paper::A3, Paper::A5];
+    pub const ALL: [Paper; 6] = [Paper::A4, Paper::Letter, Paper::Legal, Paper::A3, Paper::A5, Paper::B5];
     pub fn name(self) -> &'static str {
         match self {
             Paper::A4 => "A4",
@@ -146,12 +178,15 @@ impl Paper {
             Paper::Legal => "Legal",
             Paper::A3 => "A3",
             Paper::A5 => "A5",
+            Paper::B5 => "B5",
         }
     }
     fn cups(self) -> &'static str {
         match self {
             Paper::Letter => "Letter",
             Paper::Legal => "Legal",
+            // The ISO one: plain B5 is the Japanese one for some printers.
+            Paper::B5 => "iso_b5_176x250mm",
             p => p.name(),
         }
     }
@@ -163,6 +198,7 @@ impl Paper {
             Paper::Legal => (612., 1008.),
             Paper::A3 => (841.9, 1190.6),
             Paper::A5 => (419.5, 595.3),
+            Paper::B5 => (498.9, 708.7),
         }
     }
     /// The one that best fits a page, in either orientation.
@@ -179,10 +215,11 @@ pub struct Submission {
     pub copies: u32,
     pub interleaved: bool,
     pub faces: Sides,
-    /// Only when asked for the opposite of the pages' own orientation.
-    pub landscape: Option<bool>,
     pub paper: Paper,
-    pub per_sheet: u8,
+    /// Id of the tray, if one was chosen.
+    pub tray: Option<String>,
+    /// The pages already come in greys: this keeps the printer from mixing them with colours.
+    pub grey: bool,
     pub title: String,
 }
 impl Submission {
@@ -198,11 +235,11 @@ impl Submission {
             Sides::ShortEdge => "two-sided-short-edge",
         }));
         o(format!("media={}", self.paper.cups()));
-        if let Some(a) = self.landscape {
-            o(format!("orientation-requested={}", if a { 4 } else { 3 }));
+        if let Some(t) = &self.tray {
+            o(format!("InputSlot={t}"));
         }
-        if self.per_sheet > 1 {
-            o(format!("number-up={}", self.per_sheet));
+        if self.grey {
+            o("print-color-mode=monochrome".into());
         }
         v
     }
@@ -217,7 +254,7 @@ pub(super) mod tests {
 
     /// Fake `lp` and `lpstat` that log what they get in `pedidos.txt`. Nothing ever reaches a printer.
     pub fn fake_programs(name: &str, printers: &str, default: &str) -> (PathBuf, Programs) {
-        let d = std::env::temp_dir().join(format!("oficina-cups-{}-{name}", std::process::id()));
+        let d = testdir::shared_file(&format!("cups-{name}"));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let reg = d.join("pedidos.txt");
@@ -227,13 +264,14 @@ pub(super) mod tests {
             default_mark = if default.is_empty() { "echo 'no system default destination'".to_string() } else { format!("echo 'system default destination: {default}'") }
         );
         let lp = format!("#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\" >> '{r}'; done\nf=\"$(eval echo \\${{$#}})\"\necho \"bytes $(wc -c < \"$f\" | tr -d ' ')\" >> '{r}'\ncp \"$f\" '{d}/ultimo.pdf'\necho 'request id is Laser-42 (1 file(s))'\n", r = reg.display(), d = d.display());
-        for (n, s) in [("lpstat", lpstat), ("lp", lp)] {
+        let lpoptions = "#!/bin/sh\n[ \"$2\" = Laser ] && printf 'PageSize/Media Size: *A4 Letter\\nInputSlot/Media Source: *Auto Upper Manual\\nDuplex/2-Sided: *None\\n'\nexit 0\n".to_string();
+        for (n, s) in [("lpstat", lpstat), ("lp", lp), ("lpoptions", lpoptions)] {
             let p = d.join(n);
             std::fs::write(&p, s).unwrap();
             std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
         let path = std::env::join_paths(std::iter::once(d.clone()).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()))).unwrap();
-        (d, Programs { path: Some(path) })
+        (d, Programs { path: Some(path), viewer: None })
     }
 
     #[test]
@@ -245,9 +283,19 @@ pub(super) mod tests {
         let (d2, p) = fake_programs("vacia", "", "");
         assert_eq!(p.printers(), Printers::default());
         // Without CUPS there is not even lpstat.
-        let sin = Programs { path: Some(d.join("nada").into()) };
+        let sin = Programs { path: Some(d.join("nada").into()), viewer: None };
         assert_eq!(sin.printers().failure.as_deref(), Some("CUPS no está instalado"));
         let _ = [d, d2].map(std::fs::remove_dir_all);
+    }
+
+    #[test]
+    fn trays_of_a_printer() {
+        let (d, p) = fake_programs("bandejas", "Laser\\nVieja\\n", "Laser");
+        let v = p.trays("Laser");
+        assert_eq!(v.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["Upper", "Manual"]);
+        assert!(p.trays("Vieja").is_empty());
+        assert!(Programs { path: Some(d.join("nada").into()), viewer: None }.trays("Laser").is_empty());
+        std::fs::remove_dir_all(d).unwrap();
     }
 
     #[test]
@@ -255,16 +303,16 @@ pub(super) mod tests {
         let (d, p) = fake_programs("envio", "Laser\\n", "Laser");
         let pdf = d.join("doc.pdf");
         std::fs::write(&pdf, b"%PDF-1.7 prueba").unwrap();
-        let e = Submission { printer: "Laser".into(), copies: 3, interleaved: false, faces: Sides::ShortEdge, landscape: Some(true), paper: Paper::Letter, per_sheet: 4, title: "Informe\n.docx".into() };
+        let e = Submission { printer: "Laser".into(), copies: 3, interleaved: false, faces: Sides::ShortEdge, paper: Paper::Letter, tray: Some("Upper".into()), grey: true, title: "Informe\n.docx".into() };
         assert_eq!(p.send(&e, &pdf).unwrap(), "Laser-42");
         let r = std::fs::read_to_string(d.join("pedidos.txt")).unwrap();
         let v: Vec<&str> = r.lines().collect();
         assert_eq!(
             v,
-            ["-d", "Laser", "-n", "3", "-t", "Informe.docx", "-o", "collate=false", "-o", "sides=two-sided-short-edge", "-o", "media=Letter", "-o", "orientation-requested=4", "-o", "number-up=4", "--", pdf.to_str().unwrap(), "bytes 15"]
+            ["-d", "Laser", "-n", "3", "-t", "Informe.docx", "-o", "collate=false", "-o", "sides=two-sided-short-edge", "-o", "media=Letter", "-o", "InputSlot=Upper", "-o", "print-color-mode=monochrome", "--", pdf.to_str().unwrap(), "bytes 15"]
         );
         // One copy, one side: just the essentials.
-        let e = Submission { copies: 1, faces: Sides::OneCell, landscape: None, paper: Paper::A4, per_sheet: 1, ..e };
+        let e = Submission { copies: 1, faces: Sides::OneCell, paper: Paper::A4, tray: None, grey: false, ..e };
         assert_eq!(e.arguments(), ["-d", "Laser", "-n", "1", "-t", "Informe.docx", "-o", "sides=one-sided", "-o", "media=A4"]);
         std::fs::remove_dir_all(d).unwrap();
     }

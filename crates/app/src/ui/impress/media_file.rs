@@ -128,8 +128,16 @@ pub(in crate::ui) fn safe_extension(part: &str, bytes: &[u8]) -> Option<&'static
 
 /// The private folder for clips: under XDG_RUNTIME_DIR or the user's cache folder.
 fn base_dir() -> Option<PathBuf> {
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|p| p.is_absolute());
-    Some(runtime.or_else(crate::platform::base_cache)?.join("rustyoffice-media"))
+    // The tests' clips go with the tests' folder, not into the user's runtime folder.
+    #[cfg(test)]
+    let d = Some(testdir::shared().join("rustyoffice-media"));
+    #[cfg(not(test))]
+    let d = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(crate::platform::base_cache)
+        .map(|p| p.join("rustyoffice-media"));
+    d
 }
 /// Creates (or checks) the folder: a real folder, the user's own and only theirs.
 fn private_dir(dir: &Path) -> Result<(), String> {

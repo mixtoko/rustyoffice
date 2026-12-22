@@ -27,7 +27,7 @@ fn text_of(p: &Paragraph, from: usize, until: usize) -> String {
 /// The document as text: one paragraph per line, cells separated by tabs and the notes at the end.
 pub fn plain_text(d: &Document) -> String {
     fn blocks(v: &[Block], o: &mut String) {
-        for b in v {
+        for b in v.iter().filter(|b| !b.is_deleted()) {
             match b {
                 Block::Paragraph(p) => {
                     if let Some(m) = p.mark.as_ref().filter(|_| p.prop.num.is_some()) {
@@ -38,7 +38,7 @@ pub fn plain_text(d: &Document) -> String {
                     o.push('\n');
                 }
                 Block::Table(t) => {
-                    for f in &t.rows {
+                    for f in t.rows.iter().filter(|f| !f.deleted) {
                         let cells: Vec<String> = f.cells.iter().map(|c| {
                             let mut s = String::new();
                             blocks(&c.blocks, &mut s);
@@ -144,7 +144,7 @@ fn align(p: &Paragraph) -> &'static str {
 /// Blocks in HTML: headings, lists, paragraphs and tables.
 pub fn html_blocks(v: &[Block], o: &mut String) {
     let mut list: Option<bool> = None;
-    for b in v {
+    for b in v.iter().filter(|b| !b.is_deleted()) {
         let numbered = match b {
             Block::Paragraph(p) if p.prop.num.is_some() => p.mark.as_ref().map(|m| m.text.chars().any(char::is_alphanumeric)),
             _ => None,
@@ -168,24 +168,50 @@ pub fn html_blocks(v: &[Block], o: &mut String) {
                 };
                 o.push_str(&format!("<{et}{}>{}</{et}>\n", align(p), if x.is_empty() { "<br>".into() } else { x }));
             }
-            Block::Table(t) => {
-                o.push_str("<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\">\n");
-                for f in &t.rows {
-                    o.push_str("<tr>");
-                    for c in &f.cells {
-                        let mut s = String::new();
-                        html_blocks(&c.blocks, &mut s);
-                        o.push_str(&format!("<td>{}</td>", s.trim_end()));
-                    }
-                    o.push_str("</tr>\n");
-                }
-                o.push_str("</table>\n");
-            }
+            Block::Table(t) => table_html(t, o),
         }
     }
     if let Some(n) = list {
         o.push_str(if n { "</ol>\n" } else { "</ul>\n" });
     }
+}
+/// A table with its merged cells and cell colours.
+fn table_html(t: &Table, o: &mut String) {
+    // Grid column where each cell starts, to find the cells a vertical merge covers below.
+    let rows: Vec<&Row> = t.rows.iter().filter(|f| !f.deleted).collect();
+    let starts: Vec<Vec<usize>> = rows.iter().map(|f| f.cells.iter().scan(f.before, |k, c| {
+        let s = *k;
+        *k += c.columns.max(1);
+        Some(s)
+    }).collect()).collect();
+    let continues = |r: usize, col: usize| rows.get(r).and_then(|f| starts[r].iter().position(|s| *s == col).map(|i| f.cells[i].union == UnionV::Continue)).unwrap_or(false);
+    o.push_str("<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\" style=\"border-collapse:collapse\">\n");
+    for (r, f) in rows.iter().enumerate() {
+        o.push_str("<tr>");
+        for (i, c) in f.cells.iter().enumerate() {
+            if c.union == UnionV::Continue {
+                continue;
+            }
+            let mut a = String::new();
+            if c.union == UnionV::Start {
+                let n = 1 + (r + 1..rows.len()).take_while(|k| continues(*k, starts[r][i])).count();
+                if n > 1 {
+                    a += &format!(" rowspan=\"{n}\"");
+                }
+            }
+            if c.columns > 1 {
+                a += &format!(" colspan=\"{}\"", c.columns);
+            }
+            if let Some(b) = c.background {
+                a += &format!(" style=\"background:#{:06X}\"", b & 0xFFFFFF);
+            }
+            let mut s = String::new();
+            html_blocks(&c.blocks, &mut s);
+            o.push_str(&format!("<td{a}>{}</td>", s.trim_end()));
+        }
+        o.push_str("</tr>\n");
+    }
+    o.push_str("</table>\n");
 }
 /// Simple HTML page with the document.
 pub fn html(d: &Document, title: &str) -> String {

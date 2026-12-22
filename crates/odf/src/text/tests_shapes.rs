@@ -1,0 +1,185 @@
+//! Drawing shapes of a text document: from ODT to DOCX and back without losing any.
+use super::model::{Block, Figure, Ins};
+use super::tests::{odt, well_formed};
+use super::*;
+use crate::slides::model::{DashStyle, Fill, Kind, Shape};
+
+const STYLES: &str = r##"<draw:gradient draw:name="G1" draw:style="linear" draw:start-color="#ff0000" draw:end-color="#ffff00" draw:angle="0deg"/><draw:marker draw:name="Arrow" svg:viewBox="0 0 20 30" svg:d="M10 0l-10 30h20z"/><draw:stroke-dash draw:name="D1" draw:style="rect" draw:dots1="1" draw:dots1-length="0.3cm" draw:distance="0.1cm"/>"##;
+const AUTOS: &str = r##"<style:style style:name="g1" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#88cc88" draw:stroke="solid" svg:stroke-color="#006600" svg:stroke-width="0.07cm" style:wrap="parallel" style:horizontal-pos="from-left" style:horizontal-rel="paragraph" style:vertical-pos="from-top" style:vertical-rel="paragraph"/></style:style>
+<style:style style:name="g2" style:family="graphic"><style:graphic-properties draw:fill="gradient" draw:fill-gradient-name="G1" draw:stroke="none"/></style:style>
+<style:style style:name="g3" style:family="graphic"><style:graphic-properties draw:stroke="dash" draw:stroke-dash="D1" svg:stroke-color="#ff00ff" draw:marker-end="Arrow" draw:marker-end-width="0.3cm"/></style:style>
+<style:style style:name="B" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>"##;
+const BODY: &str = r#"<text:p>uno<draw:ellipse text:anchor-type="paragraph" draw:style-name="g1" draw:name="Oval" svg:x="2cm" svg:y="1cm" svg:width="4cm" svg:height="2cm"><text:p>dentro <text:span text:style-name="B">negrita</text:span></text:p></draw:ellipse></text:p>
+<draw:rect text:anchor-type="page" text:anchor-page-number="1" draw:style-name="g2" svg:x="3cm" svg:y="9cm" svg:width="3cm" svg:height="3cm"/>
+<text:p>dos<draw:line text:anchor-type="paragraph" draw:style-name="g3" svg:x1="1cm" svg:y1="3cm" svg:x2="5cm" svg:y2="1cm"><text:p/></draw:line></text:p>
+<text:p>tres<draw:g text:anchor-type="paragraph" draw:style-name="g1"><draw:rect draw:style-name="g1" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="1cm"><text:p>del grupo</text:p></draw:rect><draw:g><draw:circle draw:style-name="g1" svg:x="4cm" svg:y="1cm" svg:width="1cm" svg:height="1cm"/><draw:frame svg:x="4cm" svg:y="3cm" svg:width="1cm" svg:height="1cm"><draw:image xlink:href="Pictures/a.png"/></draw:frame></draw:g></draw:g></text:p>
+<text:p>cuatro<draw:custom-shape text:anchor-type="as-char" draw:style-name="g1" svg:width="2cm" svg:height="1cm"><draw:enhanced-geometry svg:viewBox="0 0 100 100" draw:type="non-primitive" draw:enhanced-path="M 0 100 L 50 0 100 100 Z N"/></draw:custom-shape></text:p>
+<text:p>cinco<draw:polygon text:anchor-type="paragraph" draw:style-name="g1" svg:x="0cm" svg:y="0cm" svg:width="2cm" svg:height="2cm" svg:viewBox="0 0 20 20" draw:points="0,0 20,0 10,20"/></text:p>"#;
+
+fn figures(d: &model::Doc) -> Vec<&Figure> {
+    fn walk<'a>(b: &'a [Block], v: &mut Vec<&'a Figure>) {
+        for x in b {
+            if let Block::P(p) = x {
+                for i in &p.ins {
+                    if let Ins::Figure(f) = i {
+                        v.push(f);
+                        f.texts.iter().for_each(|t| walk(&t.1, v));
+                    }
+                }
+            }
+        }
+    }
+    let mut v = vec![];
+    d.sections.iter().for_each(|s| walk(&s.blocks, &mut v));
+    v
+}
+fn text(f: &Figure) -> String {
+    let mut s = String::new();
+    for b in f.texts.iter().flat_map(|t| &t.1) {
+        if let Block::P(p) = b {
+            for i in &p.ins {
+                if let Ins::Text { t, .. } = i {
+                    s += t;
+                }
+            }
+        }
+    }
+    s
+}
+fn count(f: &Shape) -> usize {
+    match &f.kind {
+        Kind::Group(v) => v.iter().map(count).sum(),
+        _ => 1,
+    }
+}
+
+fn check(d: &model::Doc, from: &str) {
+    let f = figures(d);
+    assert_eq!(f.len(), 6, "{from}");
+    let oval = f.iter().find(|x| x.shape.name == "Oval").unwrap_or_else(|| panic!("{from}: oval"));
+    assert!(matches!(&oval.shape.kind, Kind::Geom { prst, .. } if prst == "ellipse"), "{from}: {:?}", oval.shape.kind);
+    assert_eq!(text(oval), "dentro negrita", "{from}");
+    assert!(matches!(oval.shape.fill, Some(Fill::Solid(c)) if c.rgb == 0x88CC88), "{from}");
+    let a = oval.anchor.as_ref().expect("anchored");
+    assert!((a.x - 56.7).abs() < 0.5 && (a.y - 28.35).abs() < 0.5, "{from}: {} {}", a.x, a.y);
+    assert!(f.iter().any(|x| matches!(&x.shape.fill, Some(Fill::Gradient(g)) if g.stops.len() == 2)), "{from}");
+    let line = f.iter().find_map(|x| x.shape.line.as_ref().filter(|l| l.color.is_some_and(|c| c.rgb == 0xFF00FF))).expect("line");
+    assert!(line.dash != DashStyle::Solid && line.end.is_some(), "{from}: {line:?}");
+    let g = f.iter().find(|x| matches!(x.shape.kind, Kind::Group(_))).expect("group");
+    assert_eq!((count(&g.shape), text(g).as_str()), (3, "del grupo"), "{from}");
+    assert_eq!(f.iter().filter(|x| matches!(x.shape.kind, Kind::Custom(_))).count(), 2, "{from}");
+    assert_eq!(f.iter().filter(|x| x.anchor.is_none()).count(), 1, "{from}");
+}
+
+#[test]
+fn shapes_survive_both_formats() {
+    let b = odt(STYLES, AUTOS, BODY, "");
+    check(&odt_read::read(&b).unwrap(), "odt");
+    let d = to_docx(&b).unwrap();
+    assert!(d.warnings.is_empty(), "{:?}", d.warnings);
+    well_formed(&d.bytes);
+    check(&docx_read::read(&d.bytes).unwrap(), "docx");
+    let o = from_docx(&d.bytes).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    well_formed(&o.bytes);
+    check(&odt_read::read(&o.bytes).unwrap(), "odt again");
+    // And they do not move or change with each saving.
+    let again = from_docx(&to_docx(&o.bytes).unwrap().bytes).unwrap();
+    let (x, y) = (odt_read::read(&o.bytes).unwrap(), odt_read::read(&again.bytes).unwrap());
+    let place = |d: &model::Doc| figures(d).iter().map(|f| (f.shape.bbox.w / 1000, f.shape.bbox.h / 1000, f.anchor.as_ref().map(|a| (a.x.round(), a.y.round())))).collect::<Vec<_>>();
+    assert_eq!(place(&x), place(&y));
+}
+
+#[test]
+fn the_view_draws_them() {
+    let d = to_docx(&odt(STYLES, AUTOS, BODY, "")).unwrap();
+    let mut q = ooxml::Package::from_bytes(d.bytes).unwrap();
+    let part = q.primary().unwrap();
+    let n = q.xml(&part).unwrap();
+    let d = document::Document::read(&mut q, &part, &n, &mut Default::default()).unwrap();
+    let (mut objects, mut texts) = (vec![], vec![]);
+    document::paragraphs(&d.sections[0].blocks, &mut |p| {
+        texts.push(p.text());
+        objects.extend(p.chunks.iter().filter_map(|c| if let document::RunContent::Object(o) = &c.content { Some(format!("{:?}", o.drawing)) } else { None }));
+    });
+    assert_eq!(objects.len(), 6);
+    assert!(objects.iter().any(|o| o.contains("Gradient")) && objects.iter().any(|o| o.contains("Triangle")));
+    assert!(texts.iter().any(|t| t == "del grupo") && texts.iter().any(|t| t == "dentro negrita"));
+}
+
+#[test]
+fn hostile_shapes() {
+    let deep = format!("<text:p>{}<draw:rect/>{}</text:p>", "<draw:g>".repeat(150), "</draw:g>".repeat(150));
+    let odd = r#"<text:p><draw:rect svg:width="-1e30cm" svg:height="NaNcm" svg:x="1e300cm"/><draw:line/><draw:g/><draw:custom-shape draw:style-name="nada"><draw:enhanced-geometry draw:enhanced-path="M L Z Z"/></draw:custom-shape><draw:frame><draw:image/></draw:frame></text:p>"#;
+    for b in [deep.as_str(), odd] {
+        if let Ok(d) = to_docx(&odt("", AUTOS, b, "")) {
+            well_formed(&d.bytes);
+            well_formed(&from_docx(&d.bytes).unwrap().bytes);
+        }
+    }
+}
+
+/// A file of LibreOffice and the DOCX it comes from.
+#[test]
+fn shapes_of_other_programs() {
+    let odt = include_bytes!("../../tests/fixtures/shapes.odt");
+    let docx = include_bytes!("../../tests/fixtures/shapes.docx");
+    let (from_odt, from_docx_) = (odt_read::read(odt).unwrap(), docx_read::read(docx).unwrap());
+    for d in [&from_odt, &from_docx_] {
+        assert!(d.warnings.is_empty(), "{:?}", d.warnings);
+        let (n, texts) = d.shapes();
+        assert_eq!(n, 10, "with the picture inside the group");
+        assert_eq!(texts, ["G text", "In the ellipse", "Rect text", "Star", "second"]);
+    }
+    let again = odt_read::read(&from_docx(&to_docx(odt).unwrap().bytes).unwrap().bytes).unwrap();
+    assert_eq!(again.shapes(), from_odt.shapes());
+}
+
+/// A group made here is still one in ODT, with everything in its place.
+#[test]
+fn groups_go_and_come_back() {
+    use document::edit::{Editor, NewShape, ShapeKind, TextPos};
+    let groups = |e: &Editor| {
+        let mut v = vec![];
+        document::paragraphs(&e.doc.sections[0].blocks, &mut |p| {
+            for c in &p.chunks {
+                if let document::RunContent::Object(o) = &c.content {
+                    if let document::Drawing::Group(g) = &o.drawing {
+                        v.push((o.width.round(), o.height.round(), g.iter().map(|x| x.0.map(f32::round)).collect::<Vec<_>>(), o.anchor.is_some()));
+                    }
+                }
+            }
+        });
+        v
+    };
+    let mut e = Editor::blank();
+    let s = e.start();
+    let first = e.write((s, s), "texto", &[]).unwrap().0.p;
+    let s = (TextPos { p: first, i: 0 }, TextPos { p: first, i: 0 });
+    let mut items = vec![];
+    for (i, x) in [100., 200.].into_iter().enumerate() {
+        let f = NewShape { kind: ShapeKind::Ellipse, fill: Some(0xFF0000), shape_outline: None, text: format!("t{i}"), width: 60., height: 30., x: Some(x), y: 10. };
+        e.insert_shape(s, &f).unwrap();
+        items.push((e.object_at(s.0).unwrap(), [x, 80. + 40. * i as f32, 60., 30.]));
+    }
+    let (s, g) = e.group_objects(s, &items, first, 70.).unwrap();
+    e.object_size(s, g, 320., 140.).unwrap();
+    let before = groups(&e);
+    assert_eq!(before, [(320., 140., vec![[0., 0., 120., 60.], [200., 80., 120., 60.]], true)]);
+    let r = from_docx(&e.bytes().unwrap()).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    if let Ok(p) = std::env::var("GROUP_ODT") {
+        std::fs::write(&p, &r.bytes).unwrap();
+        std::fs::write(format!("{p}.docx"), e.bytes().unwrap()).unwrap();
+    }
+    let x = String::from_utf8(ooxml::Package::from_bytes(r.bytes.clone()).unwrap().part("content.xml").unwrap().to_vec()).unwrap();
+    assert_eq!(x.matches("<draw:g").count(), 1);
+    let mut e = Editor::new(to_docx(&r.bytes).unwrap().bytes).unwrap();
+    assert_eq!(groups(&e), before);
+    // And it can be taken apart.
+    let mut at = None;
+    document::paragraphs(&e.doc.sections[0].blocks, &mut |p| at = at.or((0..9).find_map(|i| e.object_at(TextPos { p: p.id, i })).map(|g| (p.id, g))));
+    let (p, g) = at.unwrap();
+    let s = (TextPos { p, i: 0 }, TextPos { p, i: 0 });
+    assert_eq!(e.ungroup_object(s, g, (100., 80.), p, 70.).unwrap().1.len(), 2);
+}

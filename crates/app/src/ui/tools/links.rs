@@ -4,7 +4,10 @@
 //! away. With nothing chosen, the link under the cursor is the one edited.
 use super::super::dialog::{Content, Control, Dialog};
 use super::*;
+use super::super::impress::action::{Target, ADDRESS};
+use super::super::dialog::Act;
 use presentation::edit::BodyPos;
+use presentation::ClickAction;
 
 struct LinkDialog {
     shape: u32,
@@ -12,22 +15,7 @@ struct LinkDialog {
     until: BodyPos,
     /// Nothing chosen and no link there: the text is written too.
     new: bool,
-}
-
-/// What the user typed, as an address: `sample.org` is a web page, `ana@sample.org` a mail.
-fn address(s: &str) -> String {
-    let s = s.trim();
-    let l = s.to_lowercase();
-    if s.is_empty() || l.contains(':') || s.contains(char::is_whitespace) {
-        return s.to_string();
-    }
-    if s.contains('@') {
-        format!("mailto:{s}")
-    } else if s.contains('.') {
-        format!("https://{s}")
-    } else {
-        s.to_string()
-    }
+    target: Target,
 }
 
 impl App {
@@ -38,7 +26,7 @@ impl App {
         Some((v.current, t.shape, t.body, t.cur.min(t.anchor), t.cur.max(t.anchor)))
     }
     /// The link at the cursor (or around what is chosen): address and stretch.
-    fn slide_link(&mut self) -> Option<(String, BodyPos, BodyPos)> {
+    fn slide_link(&mut self) -> Option<(ClickAction, BodyPos, BodyPos)> {
         let (i, _, body, a, _) = self.text_in_slide()?;
         if body == 0 {
             return None;
@@ -51,21 +39,29 @@ impl App {
         };
         let current = self.slide_link();
         let (from, until, target) = match current {
-            Some((d, x, y)) if a == b => (x, y, d),
-            Some((d, _, _)) => (a, b, d),
-            None => (a, b, String::new()),
+            Some((d, x, y)) if a == b => (x, y, Some(d)),
+            Some((d, _, _)) => (a, b, Some(d)),
+            None => (a, b, None),
         };
         let new = from == until;
         let text = if new || body == 0 { String::new() } else { self.slides().and_then(|v| v.editor.as_mut()).map(|e| e.text_between(i, body, from, until)).unwrap_or_default() };
-        let fields = vec![(1, text), (2, target)];
-        self.open_dialog(Box::new(LinkDialog { shape, from, until, new }), fields, if new { 1 } else { 2 });
+        let Some(v) = self.slides() else { return };
+        let (target, address) = Target::new(v, target.as_ref(), false);
+        let focus = if new { 1 } else { ADDRESS };
+        self.open_dialog(Box::new(LinkDialog { shape, from, until, new, target }), vec![(1, text), (ADDRESS, address)], focus);
     }
     pub(in crate::ui) fn go_to_slide_link(&mut self) -> Option<WindowCommand> {
         let (d, _, _) = self.slide_link()?;
-        if ooxml::is_safe_link(&d) {
-            return Some(WindowCommand::OpenExternal(d));
+        match d {
+            ClickAction::Web(d) if ooxml::is_safe_link(&d) => return Some(WindowCommand::OpenExternal(d)),
+            ClickAction::Slide(k) => {
+                if let Err(e) = self.slides()?.go_to(k) {
+                    self.notify(e);
+                }
+            }
+            ClickAction::Jump(_) => self.notify("Este enlace funciona mientras se presenta"),
+            _ => self.notify("Este enlace no se abre por seguridad"),
         }
-        self.notify("Este enlace no se abre por seguridad");
         None
     }
     pub(in crate::ui) fn remove_slide_link(&mut self) {
@@ -89,14 +85,23 @@ impl App {
     }
     /// Ctrl+Alt+K while writing in a slide or drawing, or in a text document.
     pub(in crate::ui) fn link_key(&mut self, k: Key, m: Mods) -> Option<Option<WindowCommand>> {
+        if let Some(r) = self.object_key(k, m) {
+            return Some(r);
+        }
         if k != Key::Char('k') || !m.ctrl || !m.alt || m.shift || self.dialog.is_some() || self.menu.is_some() || self.writer.dialog.is_some() {
             return None;
         }
         if matches!(self.view(), Some(View::Word(v)) if v.editor().is_some()) {
             return Some(self.make(Action::Writer(super::super::writer::Extra::Link)));
         }
-        self.text_in_slide()?;
-        self.open_slide_link();
+        if self.text_in_slide().is_some() {
+            self.open_slide_link();
+        } else if self.slides().is_some_and(|v| !v.sel.is_empty()) {
+            // On a whole object, what a click on it does.
+            self.open_click_action();
+        } else {
+            return None;
+        }
         Some(None)
     }
 }
@@ -114,34 +119,41 @@ impl Content for LinkDialog {
         if self.new {
             f.push(vec![tag("Texto"), Control::TextField { id: 1, width: 350. }]);
         }
-        f.push(vec![tag("Dirección"), Control::TextField { id: 2, width: 350. }]);
-        f.push(vec![Control::Muted(crate::lang::tr("Una página web o un correo. Sin dirección se quita el enlace.").to_string())]);
+        f.extend(self.target.rows());
+        if self.target.is_web() {
+            f.push(vec![Control::Muted(crate::lang::tr("Una página web o un correo. Sin dirección se quita el enlace.").to_string())]);
+        }
         f
     }
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+        self.target.touch(a);
+    }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let dir = address(d.text(2));
-        if !dir.is_empty() && !ooxml::is_safe_link(&dir) {
-            return Err(crate::lang::tr("Solo se admiten enlaces a páginas web y a correos").to_string());
-        }
+        let target = self.target.value(d)?;
         let (shape, from, until) = (self.shape, self.from, self.until);
         if self.new {
-            if dir.is_empty() {
-                return Ok(());
-            }
+            let Some(target) = target else { return Ok(()) };
             let t: String = d.text(1).chars().filter(|c| !c.is_control()).take(2000).collect();
-            let t = if t.trim().is_empty() { dir.clone() } else { t };
+            let t = if t.trim().is_empty() {
+                match &target {
+                    ClickAction::Web(u) => u.clone(),
+                    ClickAction::Slide(k) => trf!("Diapositiva {}", k + 1),
+                    ClickAction::Jump(k) => crate::lang::tr(presentation::JUMPS[*k].1).to_string(),
+                }
+            } else {
+                t
+            };
             app.in_text(|e, i, x| {
                 if x.shape != shape {
                     return Err("el texto ya no está".into());
                 }
                 e.group(|e| {
                     let (c, end) = e.write(i, shape, x.body, from, from, &t, &[])?;
-                    Ok((e.link(i, shape, c, from, end, Some(&dir))?, end))
+                    Ok((e.link(i, shape, c, from, end, Some(&target))?, end))
                 })
             });
         } else {
-            let target = (!dir.is_empty()).then_some(dir.as_str());
-            app.in_text(|e, i, x| e.link(i, shape, x.body, from, until, target).map(|c| (c, until)));
+            app.in_text(|e, i, x| e.link(i, shape, x.body, from, until, target.as_ref()).map(|c| (c, until)));
         }
         Ok(())
     }
@@ -150,6 +162,7 @@ impl Content for LinkDialog {
 #[cfg(test)]
 mod tests {
     use super::super::super::tests::Bench;
+    use super::super::super::impress::action::address;
     use super::*;
 
     #[test]
@@ -186,6 +199,8 @@ mod tests {
         b.paint();
         assert!(b.app.dialog.is_some());
         write(&mut b, "La web");
+        // Over the kind of target.
+        b.app.key(Key::Tab, Mods::default(), None);
         b.app.key(Key::Tab, Mods::default(), None);
         b.paint();
         write(&mut b, "ejemplo.org");
@@ -208,6 +223,7 @@ mod tests {
         // Files and programs are not links.
         b.app.open_slide_link();
         b.paint();
+        b.app.key(Key::Tab, Mods::default(), None);
         b.app.key(Key::Tab, Mods::default(), None);
         b.paint();
         write(&mut b, "file:///etc/passwd");

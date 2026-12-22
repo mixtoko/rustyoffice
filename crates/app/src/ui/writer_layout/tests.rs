@@ -44,7 +44,7 @@ fn styles_panel_creates_applies_and_deletes() {
     let d = b.app.writer_layout.dialog.as_mut().unwrap();
     d.focus = 2;
     typed(&mut b, "");
-    if let Some((_, dialog::Value::Text(c))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(2) {
+    if let Some((_, dialog::Value::Combo(c, _))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(2) {
         *c = TextField::new("30");
     }
     key(&mut b, Key::Enter, Mods::default());
@@ -103,6 +103,70 @@ fn shapes_are_selected_moved_and_deleted() {
     assert!(vw(&mut b).pages[0].objects.is_empty());
     b.app.make(Action::Undo);
     assert_eq!(vw(&mut b).pages[0].objects.len(), 1);
+}
+
+#[test]
+fn several_shapes_in_a_group() {
+    let mut b = bench();
+    typed(&mut b, "Texto");
+    let centre = |b: &mut Bench, i: usize| {
+        let o = vw(b).pages[0].objects[i].bbox;
+        let c = vw(b).to_screen(0, o);
+        (c[0] + c[2] / 2., c[1] + c[3] / 2.)
+    };
+    let shift = Mods { shift: true, ..Default::default() };
+    let press = |b: &mut Bench, (x, y): (f32, f32), m| {
+        b.app.move_to(x, y);
+        b.app.press(x, y, m, 1);
+        b.app.release(x, y);
+    };
+    b.app.writer_layout_cmd(Am::Shape(1));
+    key(&mut b, Key::Enter, Mods::default());
+    b.paint();
+    // The first one, out of the way of the second.
+    let (x, y) = centre(&mut b, 0);
+    b.app.move_to(x, y);
+    b.app.press(x, y, Mods::default(), 1);
+    b.app.move_to(x + 200., y + 130.);
+    b.app.release(x + 200., y + 130.);
+    b.paint();
+    b.app.writer_layout.object = None;
+    b.app.writer_layout_cmd(Am::Shape(3));
+    key(&mut b, Key::Enter, Mods::default());
+    b.paint();
+    let before: Vec<[f32; 4]> = vw(&mut b).pages[0].objects.iter().map(|o| o.bbox).collect();
+    assert_eq!(before.len(), 2);
+    let (p, q) = (centre(&mut b, 0), centre(&mut b, 1));
+    press(&mut b, p, Mods::default());
+    press(&mut b, q, shift);
+    b.paint();
+    assert_eq!(b.app.more_chosen().len(), 1);
+    // The same one again leaves it out.
+    press(&mut b, q, shift);
+    assert!(b.app.more_chosen().is_empty());
+    press(&mut b, q, shift);
+    assert!(b.app.object_menu(q.0, q.1) && b.app.group_options().len() == 1);
+    key(&mut b, Key::Esc, Mods::default());
+    b.app.writer_layout_cmd(Am::Group);
+    b.paint();
+    let o = vw(&mut b).pages[0].objects.clone();
+    let union = |k: usize| before.iter().map(|c| c[k]).fold(f32::MAX, f32::min);
+    assert!(o.len() == 1 && (o[0].bbox[0] - union(0)).abs() < 0.5 && (o[0].bbox[1] - union(1)).abs() < 0.5, "{o:?} {before:?} {:?}", b.app.tabs[0].note);
+    assert!(b.app.object_selected());
+    b.app.writer_layout_cmd(Am::Ungroup);
+    b.paint();
+    let mut after: Vec<[f32; 4]> = vw(&mut b).pages[0].objects.iter().map(|o| o.bbox).collect();
+    let mut before = before;
+    for v in [&mut after, &mut before] {
+        v.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    }
+    assert!(after.len() == 2 && after.iter().flatten().zip(before.iter().flatten()).all(|(a, b)| (a - b).abs() < 0.5), "{after:?} {before:?}");
+    assert_eq!(b.app.more_chosen().len(), 1);
+    // Deleted together, and back in one step.
+    key(&mut b, Key::Delete, Mods::default());
+    assert!(vw(&mut b).pages[0].objects.is_empty());
+    b.app.make(Action::Undo);
+    assert_eq!(vw(&mut b).pages[0].objects.len(), 2);
 }
 
 #[test]

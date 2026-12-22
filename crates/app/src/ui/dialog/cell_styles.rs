@@ -29,7 +29,7 @@ const PRESET_LABELS: [&str; 16] = [
 const _: () = assert!(PRESET_LABELS.len() == PRESETS.len());
 
 /// The name of a style as the interface shows it: presets in its language, the rest as they are.
-fn style_label(name: &str) -> String {
+pub(in crate::ui) fn style_label(name: &str) -> String {
     match ::spreadsheet::cell_styles::preset_index(name) {
         Some(i) => crate::lang::tr(PRESET_LABELS[i]).to_string(),
         None => name.to_string(),

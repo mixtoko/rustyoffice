@@ -8,6 +8,8 @@ use std::fmt::Write as _;
 use std::io::{Cursor, Write};
 use zip::write::SimpleFileOptions;
 
+pub mod in_text;
+
 const NS: &str = concat!(
     r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" "#,
     r#"xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" "#,
@@ -15,7 +17,7 @@ const NS: &str = concat!(
     r#"xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" "#,
     r#"xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" "#,
     r#"xmlns:smil="urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0" xmlns:anim="urn:oasis:names:tc:opendocument:xmlns:animation:1.0" "#,
-    r#"xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" office:version="1.3""#
+    r#"xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" xmlns:script="urn:oasis:names:tc:opendocument:xmlns:script:1.0" xmlns:dom="http://www.w3.org/2001/xml-events" xmlns:ro="urn:rustyoffice:odf" office:version="1.3""#
 );
 const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 
@@ -89,6 +91,10 @@ struct Ctx<'a> {
     page_idx: usize,
     /// Shapes of the page that some connector names: the only ones that get a `draw:id`.
     alive: std::collections::HashSet<u32>,
+    /// (shape, paragraph) that effects of the page build by themselves: they get an `xml:id`.
+    para_targets: std::collections::HashSet<(u32, u32)>,
+    /// Shape whose text is being written.
+    para_shape: Option<u32>,
 }
 impl Ctx<'_> {
     fn id_odf(&self, k: u32) -> String {
@@ -114,16 +120,22 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
         _ => None,
     }).collect();
     for (i, m) in p.media.iter().enumerate() {
-        let n = format!("Pictures/imagen{}.{}", i + 1, m.ext);
+        let n = m.name.as_ref().map_or_else(|| format!("Pictures/imagen{}.{}", i + 1, m.ext), |n| super::media::sound_path(i + 1, n));
         if clipped.contains(&i) {
             if let Some(t) = z.natural_size(&m.origin) {
                 sizes.insert(i, t);
             }
         }
         if z.copy(&m.origin, &n, &mut w) {
-            let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{n}\" manifest:media-type=\"{}\"/>", super::write_pptx::image_kind(&m.ext));
+            let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{}\"/>", xml_escape(&n), super::write_pptx::image_kind(&m.ext));
         }
         media.push(n);
+    }
+    for (i, c) in p.charts.iter().enumerate() {
+        let folder = super::charts::folder(i);
+        w.start_file(format!("{folder}/content.xml"), op).map_err(bad)?;
+        w.write_all(c.xml.as_bytes()).map_err(|e| e.to_string())?;
+        manifest += &crate::chart::manifest(&folder);
     }
     let mut com = CommonStyles::default();
     let content = content(p, &mut com, &media, &sizes, drawing);
@@ -132,7 +144,7 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     w.write_all(content.as_bytes()).map_err(|e| e.to_string())?;
     w.start_file("styles.xml", op).map_err(bad)?;
     w.write_all(styles.as_bytes()).map_err(|e| e.to_string())?;
-    let mut meta = format!("{HEADER}<office:document-meta {NS}><office:meta><meta:generator>Oficina</meta:generator>");
+    let mut meta = format!("{HEADER}<office:document-meta {NS}><office:meta><meta:generator>RustyOffice</meta:generator>");
     if let Some(t) = &p.title {
         let _ = write!(meta, "<dc:title>{}</dc:title>", xml_escape(t));
     }
@@ -142,6 +154,11 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     meta += "</office:meta></office:document-meta>";
     w.start_file("meta.xml", op).map_err(bad)?;
     w.write_all(meta.as_bytes()).map_err(|e| e.to_string())?;
+    if let Some(s) = super::guides::settings(HEADER, &p.guides) {
+        w.start_file("settings.xml", op).map_err(bad)?;
+        w.write_all(s.as_bytes()).map_err(|e| e.to_string())?;
+        manifest += "<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/>";
+    }
     let man = format!(
         "{HEADER}<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"{mimetype}\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>{manifest}</manifest:manifest>"
     );
@@ -175,7 +192,7 @@ fn master_name(i: usize) -> String {
 }
 
 fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> String {
-    let mut ctx = Ctx { p, auto: Auto::default(), com, media, sizes, master: 0, in_master: false, drawing, page_idx: 0, alive: Default::default() };
+    let mut ctx = Ctx { p, auto: Auto::default(), com, media, sizes, master: 0, in_master: false, drawing, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
     let mut body = String::new();
     let mut footers = String::new();
     for (i, l) in p.slides.iter().enumerate() {
@@ -186,6 +203,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         ctx.alive = alive(&l.shapes);
         // Animated shapes are named by their effects.
         ctx.alive.extend(super::animations::targets(&l.animations, &l.shapes));
+        ctx.para_targets = if drawing { Default::default() } else { super::animations::paragraph_targets(&l.animations) };
         let mut dp = String::from("<style:drawing-page-properties");
         if drawing {
             // The only `presentation:` thing a drawing needs: not showing the master's objects.
@@ -205,11 +223,17 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             dp += " draw:background-size=\"full\"";
         }
         let mut anim = String::new();
+        let mut sound = String::new();
+        let address = |m: usize| ctx.media.get(m).map(|m| super::media::href(m)).unwrap_or_default();
         if let Some(t) = l.transition.as_ref().filter(|_| !drawing) {
             if let Some(a) = t.auto_ms {
                 let _ = write!(dp, " presentation:transition-type=\"automatic\" presentation:duration=\"PT{}S\"", a as f64 / 1000.);
             }
-            if !t.name.is_empty() {
+            if let Some((m, _)) = &t.sound {
+                sound = format!("<presentation:sound xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"new\" xlink:actuate=\"onRequest\"/>", address(*m));
+            }
+            // A cut is no transition at all.
+            if !matches!(t.name.as_str(), "" | "cut") {
                 let (kind, sub, reverse) = smil_from_transition(t);
                 let speed = match t.dur_ms {
                     Some(d) if d >= 1000 => "slow",
@@ -223,12 +247,16 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             }
         }
         if !drawing {
-            anim += &super::animations::to_odp(&l.animations, &|t| ctx.alive.contains(&t).then(|| ctx.id_odf(t)));
+            anim += &super::animations::to_odp(&l.animations, &|t| ctx.alive.contains(&t).then(|| ctx.id_odf(t)), &address);
         }
         if !anim.is_empty() {
             anim = format!("<anim:par presentation:node-type=\"timing-root\">{anim}</anim:par>");
         }
-        dp += "/>";
+        if sound.is_empty() {
+            dp += "/>";
+        } else {
+            let _ = write!(dp, ">{sound}</style:drawing-page-properties>");
+        }
         let style = ctx.auto.set("drawing-page", "dp", format!(">{dp}"));
         let mut footer = String::new();
         if let Some(t) = l.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == Class::Footer)).and_then(|f| f.text.as_ref()).filter(|_| !drawing) {
@@ -245,7 +273,10 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             let field = t.paragraphs.iter().flat_map(|p| &p.runs).any(|t| matches!(t, Run::Field(..)));
             let s: Vec<String> = t.paragraphs.iter().map(|p| p.text()).collect();
             let s = s.join(" ");
-            if !field && !s.trim().is_empty() {
+            if field {
+                let _ = write!(footers, "<presentation:date-time-decl presentation:name=\"fecha{0}\" presentation:source=\"current-date\"/>", i + 1);
+                footer += &format!(" presentation:use-date-time-name=\"fecha{}\"", i + 1);
+            } else if !s.trim().is_empty() {
                 let n = format!("fecha{}", i + 1);
                 let _ = write!(footers, "<presentation:date-time-decl presentation:name=\"{n}\" presentation:source=\"fixed\">{}</presentation:date-time-decl>", xml_escape(&s));
                 footer += &format!(" presentation:use-date-time-name=\"{n}\"");
@@ -273,6 +304,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             }
             shape(&mut body, f, &mut ctx);
         }
+        body += &super::comments::to_odf(&l.comments);
         body += &anim;
         if drawing {
             body += "</draw:page>";
@@ -319,6 +351,9 @@ fn alive(v: &[Shape]) -> std::collections::HashSet<u32> {
 /// OOXML connection point (0 top, 1 left, 2 bottom, 3 right) to the ODF one (0 top,
 /// 1 right, 2 bottom, 3 left): the same swap both ways. The others are not translated.
 fn odf_point(idx: u32) -> Option<u32> {
+    if let Some(k) = super::glue::own(idx) {
+        return Some(k as u32 + 4);
+    }
     [0, 3, 2, 1].get(idx as usize).copied()
 }
 
@@ -331,17 +366,24 @@ fn quotes(f: &str) -> String {
 }
 
 fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> String {
-    let mut ctx = Ctx { p, auto: Auto { prefix: "M", ..Default::default() }, com, media, sizes, master: 0, in_master: true, drawing, page_idx: 0, alive: Default::default() };
+    let mut ctx = Ctx { p, auto: Auto { prefix: "M", ..Default::default() }, com, media, sizes, master: 0, in_master: true, drawing, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
     let mut master_pages = String::new();
     let mut common = String::new();
     for (i, master_def) in p.masters.iter().enumerate() {
         ctx.master = i;
         let n = master_name(i);
+        // LibreOffice finds the styles of a master by the name it shows. Not that of the background:
+        // it is empty and would hide the one of the page.
+        let shown = xml_escape(&master_def.name);
         let mut dp = String::from("<style:drawing-page-properties draw:background-size=\"full\"");
         dp += &fill_attrs(master_def.background.as_ref().unwrap_or(&Fill::Solid(Color::from_rgb(0xFFFFFF))), &mut ctx);
         dp += "/>";
         let style = ctx.auto.set("drawing-page", "dp", format!(">{dp}"));
         let _ = write!(master_pages, "<style:master-page style:name=\"{n}\" style:display-name=\"{}\" style:page-layout-name=\"PM1\" draw:style-name=\"{style}\">", xml_escape(&master_def.name));
+        if let Some(c) = &master_def.colors {
+            let v: String = THEME.iter().zip(c).map(|(n, c)| format!("<loext:color loext:name=\"{}\" loext:color=\"{}\"/>", n.1, hex(*c))).collect();
+            let _ = write!(master_pages, "<loext:theme loext:name=\"{0}\"><loext:theme-colors loext:name=\"{0}\">{v}</loext:theme-colors></loext:theme>", xml_escape(&master_def.name));
+        }
         let mut has_title = false;
         let mut has_body = false;
         for f in &master_def.shapes {
@@ -379,8 +421,8 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
             Some(TextAnchor::Top) => "top".into(),
             None => d.into(),
         };
-        let _ = write!(common, "<style:style style:name=\"{n}-title\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:textarea-vertical-align=\"{}\" draw:auto-grow-height=\"false\"/>{}</style:style>", allowed(anchor(Class::Title), "middle"), level_props(&master_def.title, &mut ctx, true));
-        let _ = write!(common, "<style:style style:name=\"{n}-subtitle\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:textarea-vertical-align=\"{}\" draw:auto-grow-height=\"false\"/>{}</style:style>", allowed(anchor(Class::Subtitle), "top"), level_props(&Level { align: master_def.subtitle.align.or(Some(Align::Center)), ..master_def.subtitle.clone() }, &mut ctx, true));
+        let _ = write!(common, "<style:style style:name=\"{n}-title\" style:display-name=\"{shown}-title\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:textarea-vertical-align=\"{}\" draw:auto-grow-height=\"false\"/>{}</style:style>", allowed(anchor(Class::Title), "middle"), level_props(&master_def.title, &mut ctx, true));
+        let _ = write!(common, "<style:style style:name=\"{n}-subtitle\" style:display-name=\"{shown}-subtitle\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:textarea-vertical-align=\"{}\" draw:auto-grow-height=\"false\"/>{}</style:style>", allowed(anchor(Class::Subtitle), "top"), level_props(&Level { align: master_def.subtitle.align.or(Some(Align::Center)), ..master_def.subtitle.clone() }, &mut ctx, true));
         let mut list = String::new();
         for (k, nv) in master_def.body.iter().enumerate().take(9) {
             list += &list_level(k, nv, nv.bullet.as_ref(), &mut ctx);
@@ -389,29 +431,14 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
             let parent = if k == 0 { String::new() } else { format!(" style:parent-style-name=\"{n}-outline{k}\"") };
             let graphic = if k == 0 { format!("<style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:auto-grow-height=\"false\" draw:fit-to-size=\"false\"><text:list-style style:name=\"{n}-outline1\">{list}</text:list-style></style:graphic-properties>") } else { String::new() };
             let without_margin = Level { margin_left: None, indent: None, bullet: None, ..nv.clone() };
-            let _ = write!(common, "<style:style style:name=\"{n}-outline{}\" style:family=\"presentation\"{parent}>{graphic}{}</style:style>", k + 1, level_props(&without_margin, &mut ctx, true));
+            let _ = write!(common, "<style:style style:name=\"{n}-outline{0}\" style:display-name=\"{shown}-outline{0}\" style:family=\"presentation\"{parent}>{graphic}{1}</style:style>", k + 1, level_props(&without_margin, &mut ctx, true));
         }
-        let _ = write!(common, "<style:style style:name=\"{n}-notes\" style:family=\"presentation\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/><style:paragraph-properties fo:margin-left=\"0cm\" fo:text-indent=\"0cm\"/><style:text-properties fo:font-size=\"12pt\"/></style:style>");
+        let _ = write!(common, "<style:style style:name=\"{n}-notes\" style:display-name=\"{shown}-notes\" style:family=\"presentation\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/><style:paragraph-properties fo:margin-left=\"0cm\" fo:text-indent=\"0cm\"/><style:text-properties fo:font-size=\"12pt\"/></style:style>");
         let _ = write!(common, "<style:style style:name=\"{n}-background\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"/></style:style><style:style style:name=\"{n}-backgroundobjects\" style:family=\"presentation\"/>");
     }
     let other = p.masters.first().map(|x| x.other.clone()).unwrap_or_default();
     let standard = level_props(&Level { bullet: None, margin_left: None, indent: None, ..other }, &mut ctx, true);
-    let mut objects = String::new();
-    for (i, g) in ctx.com.gradients.iter().enumerate() {
-        let _ = write!(objects, "<draw:gradient draw:name=\"Degradado{}\" {g}</draw:gradient>", i + 1);
-    }
-    for (i, t) in ctx.com.tramas.iter().enumerate() {
-        objects += &t.replace("{}", &format!("Trama{}", i + 1));
-    }
-    for (n, h) in &ctx.com.images {
-        let _ = write!(objects, "<draw:fill-image draw:name=\"{n}\" xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");
-    }
-    for pu in &ctx.com.arrowheads {
-        objects += marker_def(*pu);
-    }
-    for g in &ctx.com.dashes {
-        objects += dash_def(*g);
-    }
+    let objects = definitions(ctx.com);
     let fonts: String = ctx.com.fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", xml_escape(f), xml_escape(&quotes(f)))).collect();
     let (pw, ph) = (cm(p.width), cm(p.height));
     let orient = if p.width >= p.height { "landscape" } else { "portrait" };
@@ -425,6 +452,27 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
         ctx.auto.xml(),
         super::extras::layer_set_xml(&p.layers)
     )
+}
+
+/// Gradients, hatches, images, arrowheads and dashes, for `office:styles`.
+fn definitions(com: &CommonStyles) -> String {
+    let mut objects = String::new();
+    for (i, g) in com.gradients.iter().enumerate() {
+        let _ = write!(objects, "<draw:gradient draw:name=\"Degradado{}\" {g}</draw:gradient>", i + 1);
+    }
+    for (i, t) in com.tramas.iter().enumerate() {
+        objects += &t.replace("{}", &format!("Trama{}", i + 1));
+    }
+    for (n, h) in &com.images {
+        let _ = write!(objects, "<draw:fill-image draw:name=\"{n}\" xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");
+    }
+    for pu in &com.arrowheads {
+        objects += marker_def(*pu);
+    }
+    for g in &com.dashes {
+        objects += dash_def(*g);
+    }
+    objects
 }
 
 fn marker_def(p: ArrowHead) -> &'static str {
@@ -580,8 +628,8 @@ fn body_attrs(t: &Body, text_box: bool) -> String {
         None => {}
     }
     match t.wrap {
-        Some(false) => s += " fo:wrap-option=\"no-wrap\"",
-        Some(true) => s += " fo:wrap-option=\"wrap\"",
+        Some(false) => s += if text_box { " draw:auto-grow-width=\"true\" fo:wrap-option=\"no-wrap\"" } else { " fo:wrap-option=\"no-wrap\"" },
+        Some(true) => s += if text_box { " draw:auto-grow-width=\"false\" fo:wrap-option=\"wrap\"" } else { " fo:wrap-option=\"wrap\"" },
         None => {}
     }
     s
@@ -661,10 +709,24 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
         s += if b { " fo:font-style=\"italic\"" } else { " fo:font-style=\"normal\"" };
     }
     if let Some(b) = l.underline {
-        s += if b { " style:text-underline-style=\"solid\" style:text-underline-width=\"auto\" style:text-underline-color=\"font-color\"" } else { " style:text-underline-style=\"none\"" };
+        match b.kind.and_then(|k| UNDERLINES.iter().find(|u| u.0 == k)) {
+            None => s += " style:text-underline-style=\"none\"",
+            Some(u) => {
+                let _ = write!(s, " style:text-underline-style=\"{}\" style:text-underline-type=\"{}\" style:text-underline-width=\"{}\" style:text-underline-color=\"{}\"", u.1, u.2, u.3, b.color.map_or("font-color".into(), hex));
+            }
+        }
     }
     if let Some(b) = l.strike {
-        s += if b { " style:text-line-through-style=\"solid\"" } else { " style:text-line-through-style=\"none\"" };
+        s += [" style:text-line-through-style=\"none\"", " style:text-line-through-style=\"solid\"", " style:text-line-through-style=\"solid\" style:text-line-through-type=\"double\""][b as usize % 3];
+    }
+    if let Some(k) = l.caps {
+        s += [" fo:text-transform=\"none\" fo:font-variant=\"normal\"", " fo:text-transform=\"uppercase\"", " fo:font-variant=\"small-caps\""][k as usize % 3];
+    }
+    if let Some(p) = l.spacing {
+        let _ = write!(s, " fo:letter-spacing=\"{}\"", if p == 0. { "normal".into() } else { pt(p) });
+    }
+    if let Some(c) = l.fill {
+        let _ = write!(s, " fo:background-color=\"{}\"", hex(c));
     }
     if let Some(c) = &l.color {
         let _ = write!(s, " fo:color=\"{}\"", hex(c.rgb));
@@ -782,6 +844,7 @@ fn pres_style(c: Class, ctx: &Ctx) -> String {
 }
 
 fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
+    ctx.para_shape = f.id;
     let layer = match super::extras::get(&f.extras, "layer") {
         _ if ctx.in_master => " draw:layer=\"backgroundobjects\"".to_string(),
         Some(l) => format!(" draw:layer=\"{}\"", xml_escape(l)),
@@ -792,8 +855,23 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
         let _ = write!(name, " draw:id=\"{}\"", ctx.id_odf(k));
     }
     let description = f.description.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", xml_escape(d))).unwrap_or_default();
+    name += &super::look::odf_own(&f.look);
+    let click = f.click.as_ref().filter(|_| f.clip.is_none());
+    // A drawing has no show: there a click only follows links.
+    let (listener, address) = if ctx.drawing { (String::new(), click.and_then(|c| super::links::odf_href(c, ctx.p))) } else { (super::links::odf_listener(click, ctx.p), None) };
+    if let Some(a) = &address {
+        let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(a));
+    }
+    let listener = listener + &super::glue::write(f);
+    // LibreOffice forgets the action of a shape when its text goes before.
+    shape_element(o, f, ctx, (&layer, &name, &listener, &description));
+    if address.is_some() {
+        o.push_str("</draw:a>");
+    }
+}
+fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listener, description): (&str, &str, &str, &str)) {
     // Graphic properties.
-    let mut g = String::new();
+    let mut g = super::look::odf_style(&f.look, matches!(f.kind, Kind::Image { .. }));
     if let Some(r) = &f.fill {
         g += &fill_attrs(r, ctx);
     }
@@ -804,7 +882,7 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
         let pres = pres_style(m.class, ctx);
         let t = f.text.clone().unwrap_or_default();
         g += &body_attrs(&Body { fitting: t.fitting, ..t.clone() }, true);
-        let est = if g.is_empty() { pres } else { ctx.auto.set("presentation", "pr", format!(" style:parent-style-name=\"{pres}\"><style:graphic-properties{g}/>")) };
+        let est = if g.is_empty() { pres } else { ctx.auto.set("presentation", "pr", format!(" style:parent-style-name=\"{pres}\">{}", super::look::graphic_properties(&g, Some(&t)))) };
         let marc = if f.empty { " presentation:placeholder=\"true\"" } else { "" };
         let _ = write!(o, "<draw:frame{name} presentation:style-name=\"{est}\"{layer}{} presentation:class=\"{}\"{marc} presentation:user-transformed=\"true\">", position(&f.bbox), odf_class(m.class));
         // Images and tables inside a placeholder.
@@ -814,6 +892,7 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
                 let _ = write!(o, "<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>");
             }
             Kind::Table(t) => table(o, t, ctx),
+            Kind::Chart(i) => o.push_str(&super::charts::object(*i)),
             _ => {
                 o.push_str("<draw:text-box>");
                 if !f.empty {
@@ -832,16 +911,16 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
                 o.push_str("</draw:text-box>");
             }
         }
-        let _ = write!(o, "{description}</draw:frame>");
+        let _ = write!(o, "{listener}{description}</draw:frame>");
         return;
     }
     match &f.kind {
         Kind::Group(v) => {
-            let _ = write!(o, "<draw:g{name}>");
+            let _ = write!(o, "<draw:g{name}>{listener}");
             for h in v {
                 shape(o, h, ctx);
             }
-            o.push_str("</draw:g>");
+            let _ = write!(o, "{description}</draw:g>");
         }
         Kind::Image { middle, clip } => {
             if clip.iter().any(|v| *v != 0.) {
@@ -866,13 +945,17 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
             let h = ctx.media.get(*middle).cloned().unwrap_or_default();
             let plugin = f.clip.and_then(|c| ctx.media.get(c.middle)).map(|m| super::media::odp_plugin(m)).unwrap_or_default();
-            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{description}</draw:frame>", position(&f.bbox));
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{listener}{description}</draw:frame>", position(&f.bbox));
         }
         Kind::Table(t) => {
             let est = ctx.auto.set("graphic", "gr", " style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/>".into());
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>", position(&Rect { rot: 0., ..f.bbox }));
             table(o, t, ctx);
-            let _ = write!(o, "{description}</draw:frame>");
+            let _ = write!(o, "{listener}{description}</draw:frame>");
+        }
+        Kind::Chart(i) => {
+            let est = ctx.auto.set("graphic", "gr", " style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/>".into());
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{}{description}</draw:frame>", position(&Rect { rot: 0., ..f.bbox }), super::charts::object(*i));
         }
         Kind::Connector(prst) => {
             if f.line.is_none() {
@@ -905,7 +988,7 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
                     }
                 }
             }
-            let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{kind}{refs} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">", p(x1), p(y1), p(x2), p(y2));
+            let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{kind}{refs} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">{listener}", p(x1), p(y1), p(x2), p(y2));
             match &f.text {
                 Some(t) if !length => paragraphs(o, &t.paragraphs, ctx, false, &[]),
                 _ => o.push_str("<text:p/>"),
@@ -928,9 +1011,9 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
                 g += " draw:stroke=\"none\"";
             }
             g += &body_attrs(&t, false);
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}", super::look::graphic_properties(&g, Some(&t))));
             let (tag, shape_xml) = path_shape(c, &f.bbox);
-            let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{}{shape_xml}>", position(&f.bbox));
+            let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{}{shape_xml}>{listener}", position(&f.bbox));
             paragraphs(o, &t.paragraphs, ctx, false, &[]);
             let _ = write!(o, "{description}</{tag}>");
         }
@@ -944,15 +1027,15 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
                 g += " draw:stroke=\"none\"";
             }
             g += &body_attrs(&t, text_box);
-            let pp = if t.vertical { "<style:paragraph-properties style:writing-mode=\"tb-rl\"/>" } else { "" };
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties draw:textarea-horizontal-align=\"justify\"{g}/>{pp}"));
+            let pp = if t.vertical { vertical_text(t.upwards) } else { "" };
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}", super::look::graphic_properties(&format!(" draw:textarea-horizontal-align=\"justify\"{g}"), Some(&t))));
             if text_box {
                 let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}><draw:text-box>", position(&f.bbox));
                 paragraphs(o, &t.paragraphs, ctx, false, &[]);
-                let _ = write!(o, "</draw:text-box>{description}</draw:frame>");
+                let _ = write!(o, "</draw:text-box>{listener}{description}</draw:frame>");
                 return;
             }
-            let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{est}\"{layer}{}>", position(&f.bbox));
+            let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{est}\"{layer}{}>{listener}", position(&f.bbox));
             paragraphs(o, &t.paragraphs, ctx, false, &[]);
             o.push_str(&odf_geometry(f));
             let _ = write!(o, "{description}</draw:custom-shape>");
@@ -1018,8 +1101,13 @@ fn path_shape(c: &Path, bbox: &Rect) -> (&'static str, String) {
 }
 
 /// `draw:enhanced-geometry` with an explicit path, so LibreOffice does not depend on its own shapes.
-fn odf_geometry(f: &Shape) -> String {
+pub(super) fn odf_geometry(f: &Shape) -> String {
     let mirror = format!(" draw:mirror-horizontal=\"{}\" draw:mirror-vertical=\"{}\"", f.bbox.fh, f.bbox.fv);
+    // The box of the text, always: LibreOffice would take the one of its own shape, in its own units.
+    let areas = |prst: &str, w: f64, h: f64| {
+        let [l, t, r, b] = ooxml::shapes::text_area(prst).map(|v| v as f64);
+        format!(" draw:text-areas=\"{} {} {} {}\"", (w * l).round(), (h * t).round(), (w * (1. - r)).round(), (h * (1. - b)).round())
+    };
     // Hundredths of a millimetre.
     let (w, h) = ((f.bbox.w as f64 / 360.).max(1.), (f.bbox.h as f64 / 360.).max(1.));
     match &f.kind {
@@ -1027,7 +1115,7 @@ fn odf_geometry(f: &Shape) -> String {
             let (bw, bh) = (v[0].w.max(1e-6), v[0].h.max(1e-6));
             let path: Vec<String> = v.iter().map(|c| geometry::odf_path_str(c, w / c.w.max(1e-6), h / c.h.max(1e-6))).collect();
             let _ = (bw, bh);
-            format!("<draw:enhanced-geometry svg:viewBox=\"0 0 {} {}\" draw:type=\"non-primitive\"{mirror} draw:enhanced-path=\"{}\"/>", w.round(), h.round(), path.join(" "))
+            format!("<draw:enhanced-geometry svg:viewBox=\"0 0 {} {}\"{} draw:type=\"non-primitive\"{mirror} draw:enhanced-path=\"{}\"/>", w.round(), h.round(), areas("", w, h), path.join(" "))
         }
         Kind::Geom { prst, aj } => {
             // With adjust values, LibreOffice's type would read them in its own units: better the OOXML one.
@@ -1056,14 +1144,16 @@ fn odf_geometry(f: &Shape) -> String {
                 path += "N ";
             }
             let mods = if aj.is_empty() { String::new() } else { format!(" draw:modifiers=\"{}\"", aj.iter().map(|a| a.1.to_string()).collect::<Vec<_>>().join(" ")) };
-            format!("<draw:enhanced-geometry svg:viewBox=\"0 0 {} {}\" draw:type=\"{}\"{mods}{mirror} draw:enhanced-path=\"{}\"/>", w.round(), h.round(), xml_escape(&kind), path.trim_end())
+            format!("<draw:enhanced-geometry svg:viewBox=\"0 0 {} {}\"{} draw:type=\"{}\"{mods}{mirror} draw:enhanced-path=\"{}\"/>", w.round(), h.round(), areas(prst, w, h), xml_escape(&kind), path.trim_end())
         }
-        _ => format!("<draw:enhanced-geometry svg:viewBox=\"0 0 21600 21600\" draw:type=\"rectangle\"{mirror} draw:enhanced-path=\"M 0 0 L 21600 0 21600 21600 0 21600 Z N\"/>"),
+        _ => format!("<draw:enhanced-geometry svg:viewBox=\"0 0 21600 21600\" draw:text-areas=\"0 0 21600 21600\" draw:type=\"rectangle\"{mirror} draw:enhanced-path=\"M 0 0 L 21600 0 21600 21600 0 21600 Z N\"/>"),
     }
 }
 
 fn table(o: &mut String, t: &Table, ctx: &mut Ctx) {
-    let _ = write!(o, "<table:table{}{}>", if t.first_row { " table:use-first-row-styles=\"true\"" } else { "" }, if t.bands { " table:use-banding-rows-styles=\"true\"" } else { "" });
+    let parts: String = super::table_style::FLAGS.iter().zip(t.parts).filter(|x| x.1).map(|x| format!(" table:{}=\"true\"", x.0 .1)).collect();
+    let style = t.style.as_ref().map(|s| format!(" table:template-name=\"{}\"", xml_escape(s))).unwrap_or_default();
+    let _ = write!(o, "<table:table{style}{parts}>");
     for c in &t.cols {
         let n = ctx.auto.set("table-column", "co", format!("><style:table-column-properties style:column-width=\"{}\" style:use-optimal-column-width=\"false\"/>", cm(*c)));
         let _ = write!(o, "<table:table-column table:style-name=\"{n}\"/>");
@@ -1131,7 +1221,12 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
         o.push_str("<text:p/>");
         return;
     }
-    for p in v {
+    for (k, p) in v.iter().enumerate() {
+        // A paragraph that an effect builds by itself is named, as LibreOffice does.
+        let named = ctx.para_shape.filter(|s| ctx.para_targets.contains(&(*s, k as u32))).map(|s| {
+            let id = super::animations::para_id(&ctx.id_odf(s), k as u32);
+            format!(" xml:id=\"{id}\" text:id=\"{id}\"")
+        }).unwrap_or_default();
         let base = levels.get(p.level as usize).cloned().flatten();
         let bullet = p.bullet.clone().or_else(|| base.as_ref().and_then(|b| b.bullet.clone()));
         let in_list = if body { !matches!(bullet, Some(Bullet::Nothing)) || p.level > 0 } else { matches!(bullet, Some(Bullet::CharProps { .. } | Bullet::Num { .. })) };
@@ -1151,7 +1246,8 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
             None
         };
         let pp = para_attrs(p, !in_list);
-        let tp = font_attrs(&p.end, ctx);
+        // Raised letters are said by each run: from here, those on the line would inherit it.
+        let tp = font_attrs(&Char { base: p.end.base.filter(|_| p.runs.is_empty()), ..p.end.clone() }, ctx);
         let mut body_style = String::new();
         if !pp.is_empty() {
             let _ = write!(body_style, "<style:paragraph-properties{pp}/>");
@@ -1162,7 +1258,7 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
         let pe = if body_style.is_empty() { String::new() } else { format!(" text:style-name=\"{}\"", ctx.auto.set("paragraph", "P", format!(">{body_style}"))) };
         let mut text = String::new();
         runs(&mut text, &p.runs, ctx);
-        let para = format!("<text:p{pe}>{text}</text:p>");
+        let para = format!("<text:p{named}{pe}>{text}</text:p>");
         if !in_list {
             o.push_str(&para);
             continue;
@@ -1174,11 +1270,8 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
             o.push_str("<text:list-item><text:list>");
         }
         let item = if matches!(bullet, Some(Bullet::Nothing)) { "text:list-header" } else { "text:list-item" };
-        let start = match &bullet {
-            Some(Bullet::Num { start, .. }) if *start > 1 && p.bullet.is_some() => format!(" text:start-value=\"{start}\""),
-            _ => String::new(),
-        };
-        let _ = write!(o, "<{item}{}>{para}</{item}>", if item == "text:list-item" { start.as_str() } else { "" });
+        // Where the count begins is in the style of the list: LibreOffice adds both up.
+        let _ = write!(o, "<{item}>{para}</{item}>");
         for _ in 0..nesting {
             o.push_str("</text:list></text:list-item>");
         }
@@ -1206,9 +1299,13 @@ fn runs(o: &mut String, v: &[Run], ctx: &mut Ctx) {
             }
         };
         let tp = font_attrs(&Char { link: None, ..l.clone() }, ctx);
-        let mut x = if tp.is_empty() { content } else { format!("<text:span text:style-name=\"{}\">{content}</text:span>", ctx.auto.set("text", "T", format!("><style:text-properties{tp}/>"))) };
-        if let Some(e) = l.link.as_ref().filter(|e| ooxml::is_safe_link(e)) {
-            x = format!("<text:a xlink:type=\"simple\" xlink:href=\"{}\">{x}</text:a>", xml_escape(e));
+        let mut x = content;
+        if let Some(e) = l.link.as_ref().and_then(|e| super::links::odf_href(e, ctx.p)) {
+            x = format!("<text:a xlink:type=\"simple\" xlink:href=\"{}\">{x}</text:a>", xml_escape(&e));
+        }
+        // The style goes around the link: LibreOffice only keeps the bare text inside one.
+        if !tp.is_empty() {
+            x = format!("<text:span text:style-name=\"{}\">{x}</text:span>", ctx.auto.set("text", "T", format!("><style:text-properties{tp}/>")));
         }
         o.push_str(&x);
     }
@@ -1255,4 +1352,8 @@ fn odf_text(s: &str, start: &mut bool) -> String {
     }
     release(&mut o, &mut spaces, start);
     o
+}
+/// Text that reads down or, as LibreOffice writes it, up.
+fn vertical_text(upwards: bool) -> &'static str {
+    if upwards { "<style:paragraph-properties loext:writing-mode=\"bt-lr\"/>" } else { "<style:paragraph-properties style:writing-mode=\"tb-rl\"/>" }
 }

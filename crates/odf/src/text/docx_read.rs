@@ -5,6 +5,8 @@ use super::odt_read::extension;
 use ooxml::{Package, Relationships};
 use std::collections::HashMap;
 
+mod shapes;
+
 fn tw(s: &str) -> Option<f32> {
     s.trim().parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| (v / 20.).clamp(-1e5, 1e5))
 }
@@ -24,13 +26,20 @@ struct OpenField {
     from: usize,
     kind: Option<Field>,
     link: bool,
+    form: Option<super::model::Form>,
 }
 
-struct L {
+struct L<'b> {
+    /// The whole file, for the reader of shapes.
+    bytes: &'b [u8],
+    shapes: Option<crate::slides::read_pptx::in_text::Shapes<'b>>,
     doc: Doc,
     q: Package,
     rels: Relationships,
     table_styles: HashMap<String, [Option<Option<Border>>; 6]>,
+    /// Before Word 2013 the indent of a table is that of its text, not of its edge.
+    indent_of_text: bool,
+    tables: usize,
     abstract_nums: HashMap<String, usize>,
     /// numId → list, changed start values and whether it has its own numbering.
     nums: HashMap<String, (usize, Vec<(u8, u32)>)>,
@@ -46,6 +55,10 @@ struct L {
     open_comments: std::collections::HashSet<String>,
     marks: HashMap<String, String>,
     media: HashMap<String, usize>,
+    charts: crate::chart::Budget,
+    /// Where the theme is, and its colours, read with the first chart.
+    theme_path: Option<String>,
+    theme: Option<ooxml::theme::Theme>,
     theme_fonts: (Option<String>, Option<String>),
     fields: Vec<OpenField>,
     next_change: usize,
@@ -53,6 +66,10 @@ struct L {
     default_style: Option<String>,
     text_width: f32,
     even_pages: bool,
+    /// The alphabetical index being read: whether it has letter headings, and its blocks.
+    index: Option<Index>,
+    /// An index closed in the paragraph being read.
+    closed_index: Option<Index>,
 }
 
 pub fn read(b: &[u8]) -> Result<Doc, String> {
@@ -62,10 +79,14 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     let body = root.child("w:body").filter(|_| root.n == "w:document").ok_or("No es un documento de Word.")?;
     let rels = q.relationships(&part);
     let mut l = L {
+        bytes: b,
+        shapes: None,
         doc: Doc::default(),
         q,
         rels,
         table_styles: HashMap::new(),
+        indent_of_text: true,
+        tables: 0,
         abstract_nums: HashMap::new(),
         nums: HashMap::new(),
         num_inst: HashMap::new(),
@@ -80,6 +101,9 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         open_comments: Default::default(),
         marks: HashMap::new(),
         media: HashMap::new(),
+        charts: Default::default(),
+        theme_path: None,
+        theme: None,
         theme_fonts: (None, None),
         fields: vec![],
         next_change: 1,
@@ -87,27 +111,36 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         default_style: None,
         text_width: 451.,
         even_pages: false,
+        index: None,
+        closed_index: None,
     };
     l.prepare();
     if let Some(s) = body.child("w:sectPr") {
         let p = l.basic_page(s);
         l.text_width = (p.width - p.margin[1] - p.margin[3]).max(72.);
     }
+    if let Some(s) = body.elems().find_map(|c| if c.is("w:sectPr") { Some(c) } else { c.path(&["w:pPr", "w:sectPr"]) }) {
+        super::references::docx_note_numbers(s, &mut l.doc);
+    }
     let mut blocks = vec![];
     let mut headers: [Option<String>; 6] = Default::default();
     for c in body.elems() {
         l.in_body(c, &mut blocks, &mut headers);
     }
+    blocks.extend(l.index.take().map(Block::Index));
     let end = body.child("w:sectPr");
     let s = l.section(end, std::mem::take(&mut blocks), &mut headers);
     l.doc.sections.push(s);
+    let color = root.child("w:background").and_then(|b| b.attr("w:color")).filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_hexdigit()));
+    super::references::warn_uncited(&mut l.doc);
     for s in &mut l.doc.sections {
+        s.page.background = color.map(|c| c.to_ascii_uppercase());
         super::typography::join_drop_caps(&mut s.blocks);
     }
     Ok(l.doc)
 }
 
-impl L {
+impl L<'_> {
     fn xml(&mut self, n: &str) -> Option<E> {
         let b = self.q.part(n).ok()?;
         dom::read(&b).ok()
@@ -116,8 +149,18 @@ impl L {
         self.rels.values().find(|r| r.kind == t && !r.external).map(|r| r.target.clone())
     }
 
+    fn merge_source(&mut self, s: &E) {
+        let Some(m) = s.child("w:mailMerge") else { return };
+        let Some(part) = self.of_kind("settings") else { return };
+        let Some(id) = m.child("w:dataSource").and_then(|d| d.attr("r:id")) else { return };
+        let Some(r) = self.q.relationships(&part).remove(id) else { return };
+        // SELECT * FROM `Sheet1$`
+        let sheet = val(m, "w:query").and_then(|q| q.split('`').nth(1)).map(|h| h.trim_end_matches('$').to_string()).unwrap_or_default();
+        self.doc.merge_source = Some(MergeSource { url: r.target, sheet });
+    }
     fn prepare(&mut self) {
-        if let Some(t) = self.of_kind("theme").and_then(|p| self.xml(&p)) {
+        self.theme_path = self.of_kind("theme");
+        if let Some(t) = self.theme_path.clone().and_then(|p| self.xml(&p)) {
             let f = |k: &str| t.find(k).and_then(|x| x.child("a:latin")).and_then(|x| x.attr("typeface")).map(String::from);
             self.theme_fonts = (f("a:majorFont"), f("a:minorFont"));
         }
@@ -125,12 +168,35 @@ impl L {
             self.even_pages = s.child("w:evenAndOddHeaders").is_some_and(active);
             self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw);
             super::typography::docx_settings(&s, &mut self.doc);
+            let compat = |k: &str| s.child("w:compat").and_then(|c| c.child(k)).is_some_and(active);
+            self.doc.add_spacing = compat("w:doNotUseHTMLParagraphAutoSpacing");
+            self.doc.no_expand_break = compat("w:doNotExpandShiftReturn");
+            let setting = |k: &str| s.child("w:compat")?.children("w:compatSetting").find(|x| x.attr("w:name") == Some(k))?.attr("w:val")?.parse::<i32>().ok();
+            self.indent_of_text = setting("compatibilityMode").is_none_or(|m| m < 15);
+            self.doc.no_shrink = setting("compatibilityMode").is_none_or(|m| m < 15) || setting("shrinkJustifiedSpaces") == Some(0);
+            self.doc.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(r.0)? != 0))).collect();
+            super::references::docx_note_numbers(&s, &mut self.doc);
+            self.merge_source(&s);
+            self.doc.forms_only = s.child("w:documentProtection").is_some_and(|p| p.attr("w:edit") == Some("forms") && matches!(p.attr("w:enforcement"), Some("1" | "true" | "on")));
+        }
+        let mut custom: Vec<String> = self.rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.clone()).collect();
+        custom.sort();
+        for p in custom.iter().take(200) {
+            if let Some(x) = self.q.xml(p).ok().filter(|x| x.is("Sources")) {
+                self.doc.sources = ooxml::bibliography::read(&x);
+                self.doc.numbered_citations = x.attr("StyleName").is_some_and(|n| ooxml::bibliography::Style::read(n) == ooxml::bibliography::Style::Ieee);
+                break;
+            }
         }
         if let Some(n) = self.of_kind("numbering").and_then(|p| self.xml(&p)) {
             self.numbering(&n);
         }
         if let Some(s) = self.of_kind("styles").and_then(|p| self.xml(&p)) {
             self.styles(&s);
+        }
+        if let Some(x) = self.of_kind("footnotes").and_then(|p| self.xml(&p)) {
+            let s = x.children("w:footnote").find(|n| n.attr("w:type") == Some("separator")).and_then(|n| n.path(&["w:p", "w:pPr", "w:spacing"]));
+            self.doc.note_gap = s.filter(|s| s.attr("w:lineRule") == Some("exact")).and_then(|s| s.attr("w:line")).and_then(tw);
         }
         for (t, endnotes) in [("footnotes", false), ("endnotes", true)] {
             let Some(p) = self.of_kind(t) else { continue };
@@ -264,7 +330,9 @@ impl L {
                     }
                 }
                 "w:shd" if c.highlight.is_none() => c.highlight = x.attr("w:fill").filter(|f| f.len() == 6 && *f != "auto").map(|f| f.to_ascii_uppercase()),
+                "w:position" => c.raise = x.attr("w:val").and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).map(|v| v / 2.),
                 "w:u" => {
+                    c.underline_color = x.attr("w:color").filter(|f| f.len() == 6 || *f == "auto").map(|f| if f == "auto" { f.to_string() } else { f.to_ascii_uppercase() });
                     c.underline = Some(match x.attr("w:val").unwrap_or("single") {
                         "none" => Sub::No,
                         "double" => Sub::Double,
@@ -284,6 +352,7 @@ impl L {
                     })
                 }
                 "w:spacing" => c.char_spacing = x.attr("w:val").and_then(tw),
+                "w:kern" => c.kern = x.attr("w:val").and_then(|v| v.parse::<u32>().ok()).map(|v| v > 0),
                 "w:w" => c.scale = x.attr("w:val").and_then(|v| v.parse::<u16>().ok()).map(|v| v.clamp(1, 600)),
                 "w:lang" => c.lang = x.attr("w:val").map(String::from),
                 _ => {}
@@ -475,10 +544,31 @@ impl L {
     fn in_body(&mut self, c: &E, blocks: &mut Vec<Block>, headers: &mut [Option<String>; 6]) {
         match c.n.as_str() {
             "w:p" => {
+                let was = self.index.is_some();
+                self.closed_index = None;
                 let p = self.paragraph(c);
+                let closed = self.closed_index.take();
                 let s = c.path(&["w:pPr", "w:sectPr"]);
-                // Word needs a paragraph to close the section after a table; that one is not visible.
-                let only_closer = s.is_some() && p.ins.is_empty() && matches!(blocks.last(), Some(Block::T(_)));
+                // The paragraphs of an index field, from the one that opens it to the one that closes it.
+                let open = self.fields.iter().find_map(|f| super::references::word_index(&f.instr));
+                if was || open.is_some() || closed.is_some() {
+                    let closes = open.is_none() || s.is_some();
+                    self.index.get_or_insert(open.or(closed).unwrap_or_default()).blocks.push(Block::P(p));
+                    if closes {
+                        blocks.extend(self.index.take().map(Block::Index));
+                    }
+                    if let Some(s) = s {
+                        let s = self.section(Some(s), std::mem::take(blocks), headers);
+                        self.doc.sections.push(s);
+                    }
+                    return;
+                }
+                // Word needs a paragraph to close the section after a table or a named section; that one is not visible.
+                let only_closer = s.is_some() && p.ins.is_empty() && match blocks.last() {
+                    Some(Block::T(_)) => true,
+                    Some(Block::Close(_)) => super::named_sections::any_visible(&*blocks),
+                    _ => false,
+                };
                 if !only_closer {
                     blocks.push(Block::P(p));
                 }
@@ -487,14 +577,59 @@ impl L {
                     self.doc.sections.push(s);
                 }
             }
+            "w:sdt" if self.index.is_none() && super::named_sections::from_sdt(c).is_some() => {
+                let s = super::named_sections::from_sdt(c).unwrap_or_default();
+                let Some(x) = c.child("w:sdtContent") else { return };
+                let (name, hidden) = (s.name.clone(), s.hidden);
+                if !super::named_sections::goes_on(self.doc.sections.last_mut(), blocks, &s) {
+                    blocks.push(Block::Open(Box::new(s)));
+                }
+                let before;
+                let x = if hidden {
+                    before = super::named_sections::shown(x);
+                    &before
+                } else {
+                    x
+                };
+                for y in x.elems() {
+                    self.in_body(y, blocks, headers);
+                }
+                blocks.extend(self.index.take().map(Block::Index));
+                blocks.push(Block::Close(name));
+            }
             "w:sdt" | "w:customXml" => {
-                if let Some(x) = c.child("w:sdtContent").or(if c.is("w:customXml") { Some(c) } else { None }) {
+                let gallery = c.child("w:sdtPr").and_then(|p| p.child("w:docPartObj")).and_then(|p| val(p, "w:docPartGallery"));
+                if let (Some(x), true) = (c.child("w:sdtContent"), gallery.is_some_and(|g| super::references::GALLERIES.contains(&g))) {
+                    // What goes before the index, in its control, is its title.
+                    // LibreOffice puts several of them in the same control.
+                    let mut from = blocks.len();
+                    let mut sections = self.doc.sections.len();
+                    for y in x.elems() {
+                        self.in_body(y, blocks, headers);
+                        if self.doc.sections.len() != sections {
+                            sections = self.doc.sections.len();
+                            from = blocks.len();
+                        } else if let (true, Some(Block::Index(_))) = (blocks.len() > from, blocks.last()) {
+                            let title: Vec<Block> = blocks.drain(from..blocks.len() - 1).collect();
+                            if let Some(Block::Index(i)) = blocks.last_mut() {
+                                i.title = title;
+                            }
+                            from = blocks.len();
+                        }
+                    }
+                } else if let Some(x) = c.child("w:sdtContent").or(if c.is("w:customXml") { Some(c) } else { None }) {
                     for y in x.elems() {
                         self.in_body(y, blocks, headers);
                     }
                 }
             }
-            _ => blocks.extend(self.block(c)),
+            _ => {
+                let b = self.block(c);
+                match &mut self.index {
+                    Some(x) => x.blocks.extend(b),
+                    None => blocks.extend(b),
+                }
+            }
         }
     }
 
@@ -508,8 +643,19 @@ impl L {
     fn block(&mut self, c: &E) -> Vec<Block> {
         match c.n.as_str() {
             "w:p" => vec![Block::P(self.paragraph(c))],
-            "w:tbl" => vec![Block::T(self.table(c))],
-            "w:sdt" => c.child("w:sdtContent").map(|x| self.blocks(x)).unwrap_or_default(),
+            "w:tbl" => {
+                self.tables += 1;
+                let t = self.table(c);
+                self.tables -= 1;
+                vec![Block::T(t)]
+            }
+            "w:sdt" => {
+                let Some(x) = c.child("w:sdtContent") else { return vec![] };
+                let Some(s) = super::named_sections::from_sdt(c) else { return self.blocks(x) };
+                let name = s.name.clone();
+                let inside = if s.hidden { self.blocks(&super::named_sections::shown(x)) } else { self.blocks(x) };
+                std::iter::once(Block::Open(Box::new(s))).chain(inside).chain([Block::Close(name)]).collect()
+            }
             "w:customXml" => self.blocks(c),
             "w:altChunk" => {
                 self.doc.warn("Hay contenido incrustado de otro formato que no se ve.");
@@ -543,9 +689,15 @@ impl L {
         let mut ins = vec![];
         self.inline(p, &mut ins);
         r.ins = ins;
+        // A field that goes on in the next paragraph stays as its text.
+        self.fields.iter_mut().for_each(|f| f.kind = None);
         r
     }
 
+    /// The page numbers in an index are part of its text.
+    fn in_index(&self, k: &Field) -> bool {
+        matches!(k, Field::Ref { .. }) && self.fields.iter().any(|f| super::references::word_index(&f.instr).is_some())
+    }
     fn inline(&mut self, e: &E, o: &mut Vec<Ins>) {
         for x in e.elems() {
             match x.n.as_str() {
@@ -561,7 +713,8 @@ impl L {
                     let instr = x.attr("w:instr").unwrap_or("");
                     let mut v = vec![];
                     self.inline(x, &mut v);
-                    match field_kind(instr) {
+                    self.warn_merge(instr);
+                    match field_kind(instr).filter(|k| !self.in_index(k)) {
                         Some(c) => {
                             let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
                             o.push(Ins::Field { field: c, text: texts(&v), pc });
@@ -606,7 +759,11 @@ impl L {
                 "w:smartTag" | "w:customXml" | "w:dir" | "w:bdo" => self.inline(x, o),
                 "w:sdt" => {
                     if let Some(c) = x.child("w:sdtContent") {
+                        let form = super::forms::from_sdt(x);
+                        let is = form.is_some();
+                        o.extend(form.map(|f| Ins::FormStart(Box::new(f))));
                         self.inline(c, o);
+                        o.extend(is.then_some(Ins::FormEnd));
                     }
                 }
                 "mc:AlternateContent" => {
@@ -665,13 +822,20 @@ impl L {
                     }
                 }
                 "w:fldChar" => match x.attr("w:fldCharType") {
-                    Some("begin") => self.fields.push(OpenField { instr: String::new(), result: false, from: o.len(), kind: None, link: false }),
+                    Some("begin") => self.fields.push(OpenField { instr: String::new(), result: false, from: o.len(), kind: None, link: false, form: x.child("w:ffData").and_then(super::forms::from_ffdata) }),
                     Some("separate") => {
                         if let Some(c) = self.fields.last_mut() {
                             c.result = true;
                             c.from = o.len();
-                            c.kind = field_kind(&c.instr);
-                            if c.kind.is_none() {
+                            let instr = c.instr.clone();
+                            let kind = field_kind(&instr).filter(|k| !self.in_index(k));
+                            let Some(c) = self.fields.last_mut() else { continue };
+                            c.kind = kind;
+                            self.warn_merge(&instr);
+                            let Some(c) = self.fields.last_mut() else { continue };
+                            if let Some(f) = &c.form {
+                                o.push(Ins::FormStart(Box::new(f.clone())));
+                            } else if c.kind.is_none() {
                                 if let Some(u) = field_link(&c.instr) {
                                     c.link = true;
                                     o.push(Ins::LinkStart(u));
@@ -681,7 +845,13 @@ impl L {
                     }
                     Some("end") => {
                         if let Some(c) = self.fields.pop() {
-                            if c.link {
+                            self.closed_index = super::references::word_index(&c.instr).or(self.closed_index.take());
+                            if let Some(f) = c.form {
+                                if !c.result {
+                                    o.push(Ins::FormStart(Box::new(f)));
+                                }
+                                o.push(Ins::FormEnd);
+                            } else if c.link {
                                 o.push(Ins::LinkEnd);
                             } else if let Some(t) = c.kind.clone().or_else(|| if c.result { None } else { field_kind(&c.instr) }) {
                                 let from = if c.result { c.from.min(o.len()) } else { o.len() };
@@ -765,6 +935,13 @@ impl L {
             }
         }
     }
+    /// ODF has no switches for merge fields (text before and after, capitals).
+    fn warn_merge(&mut self, instr: &str) {
+        let v = ooxml::word_fields::words(instr);
+        if v.first().is_some_and(|f| f.eq_ignore_ascii_case("MERGEFIELD")) && v.iter().skip(2).any(|w| !w.eq_ignore_ascii_case("\\*") && !w.eq_ignore_ascii_case("MERGEFORMAT") && !w.eq_ignore_ascii_case("\\m")) {
+            self.doc.warn("El formato de los campos de combinación no se guarda en ODT.");
+        }
+    }
     fn in_instr(&self) -> bool {
         self.fields.last().is_some_and(|c| !c.result)
     }
@@ -776,6 +953,10 @@ impl L {
             return None;
         }
         let d = r.target.clone();
+        self.medium_at(d)
+    }
+    /// Index of the picture in that part.
+    fn medium_at(&mut self, d: String) -> Option<usize> {
         if let Some(i) = self.media.get(&d) {
             return Some(*i);
         }
@@ -793,6 +974,7 @@ impl L {
         let width = ext.and_then(|e| e.attr("cx")).and_then(emu).unwrap_or(72.).clamp(1., 5000.);
         let height = ext.and_then(|e| e.attr("cy")).and_then(emu).unwrap_or(72.).clamp(1., 5000.);
         let description = frame.child("wp:docPr").and_then(|p| p.attr("descr")).unwrap_or("").to_string();
+        let name = frame.child("wp:docPr").and_then(|p| p.attr("name")).unwrap_or("");
         let anchor = if frame.is("wp:anchor") {
             let pos = |k: &str| frame.child(k);
             let (ph, pv) = (pos("wp:positionH"), pos("wp:positionV"));
@@ -830,20 +1012,29 @@ impl L {
             } else {
                 Wrap::InFront
             };
-            let margin = ["distT", "distB", "distL", "distR"].iter().filter_map(|k| frame.attr(k).and_then(emu)).fold(0f32, f32::max);
-            Some(Anchor { x, y, rel_h, rel_v, h_align, v_align, fitting, margin })
+            let margin = ["distT", "distB", "distL", "distR"].map(|k| frame.attr(k).and_then(emu).unwrap_or(0.).max(0.));
+            let side = ["wp:wrapSquare", "wp:wrapTight", "wp:wrapThrough"].iter().find_map(|k| frame.child(k)).and_then(|w| w.attr("wrapText")).map_or(WrapSide::Both, |v| match v {
+                "left" => WrapSide::Left,
+                "right" => WrapSide::Right,
+                "largest" => WrapSide::Largest,
+                _ => WrapSide::Both,
+            });
+            Some(Anchor { x, y, rel_h, rel_v, h_align, v_align, fitting, side, margin })
         } else {
             None
         };
         let gd = frame.path(&["a:graphic", "a:graphicData"])?;
         if let Some(b) = gd.find("a:blip").filter(|_| gd.child("pic:pic").is_some()) {
-            let rid = b.attr("r:embed")?;
-            let middle = self.middle(rid)?;
+            let svg = b.elems().find_map(|x| x.find("asvg:svgBlip")).and_then(|x| x.attr("r:embed")).and_then(|r| self.rels.get(r)).filter(|r| !r.external).map(|r| r.target.clone());
+            let middle = match svg.filter(|d| self.q.part(d).is_ok_and(|b| render::svg::readable(&b))) {
+                Some(d) => self.medium_at(d)?,
+                None => self.middle(b.attr("r:embed")?)?,
+            };
             let washout = super::typography::dml_washout(b);
             return Some(Ins::Image(Image { middle, width, height, anchor, description, washout }));
         }
         if let Some(w) = gd.child("wps:wsp") {
-            if let Some(t) = w.path(&["wps:txbx", "w:txbxContent"]) {
+            if let Some(t) = w.path(&["wps:txbx", "w:txbxContent"]).filter(|_| shapes::is_text_box(w)) {
                 let fields = std::mem::take(&mut self.fields);
                 let blocks = self.blocks(t);
                 self.fields = fields;
@@ -857,17 +1048,32 @@ impl L {
                 });
                 return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks })));
             }
-            self.doc.warn("Las formas de dibujo no se guardan en ODT.");
-            return None;
+            return self.figure(w, (width, height), anchor, name, description);
+        }
+        if let Some(g) = gd.child("wpg:wgp") {
+            return self.figure(g, (width, height), anchor, name, description);
         }
         if gd.find("c:chart").is_some() || gd.attr("uri").is_some_and(|u| u.contains("chart")) {
-            self.doc.warn("Los gráficos no se guardan en ODT.");
+            if let Some(c) = self.chart(gd, (width, height)) {
+                return Some(c.placed(width, height, anchor, description));
+            }
+            self.doc.warn("Algún gráfico no se pudo guardar en ODT.");
         } else if gd.attr("uri").is_some_and(|u| u.contains("diagram")) {
             self.doc.warn("Los diagramas SmartArt no se guardan en ODT.");
         } else {
             self.doc.warn("Las formas de dibujo no se guardan en ODT.");
         }
         None
+    }
+
+    fn chart(&mut self, gd: &E, size: (f32, f32)) -> Option<Chart> {
+        let r = self.rels.get(gd.find("c:chart")?.attr("r:id")?).filter(|r| !r.external)?;
+        let path = r.target.clone();
+        if self.theme.is_none() {
+            let t = self.theme_path.clone().and_then(|p| self.q.xml(&p).ok());
+            self.theme = Some(t.map(|t| ooxml::theme::Theme::read(&t)).unwrap_or_default());
+        }
+        super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size)
     }
 
     fn vml(&mut self, p: &E) -> Option<Ins> {
@@ -927,6 +1133,9 @@ impl L {
                 let v = |k: &str, k2: &str| m.child(k).or(m.child(k2)).and_then(|x| x.attr("w:w")).and_then(tw);
                 fill = Some([v("w:top", "w:top").unwrap_or(0.), v("w:bottom", "w:bottom").unwrap_or(0.), v("w:left", "w:start").unwrap_or(5.4), v("w:right", "w:end").unwrap_or(5.4)]);
             }
+            if self.indent_of_text && self.tables == 1 && (pr.child("w:tblInd").is_some() || pr.child("w:tblStyle").is_some()) {
+                r.indent = Some(r.indent.unwrap_or(0.) - fill.map_or(5.4, |m| m[2])).filter(|v| v.abs() > 0.05);
+            }
         }
         if let Some(g) = t.child("w:tblGrid") {
             r.columns = g.children("w:gridCol").take(1000).map(|c| c.attr("w:w").and_then(tw).unwrap_or(0.).max(0.)).collect();
@@ -961,6 +1170,11 @@ impl L {
                         cell.vmerge = if v.attr("w:val") == Some("restart") { VMerge::Start } else { VMerge::Continue };
                     }
                     cell.background = pr.child("w:shd").and_then(|s| s.attr("w:fill")).filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
+                    cell.turn = match val(pr, "w:textDirection") {
+                        Some("btLr" | "lr") => -1,
+                        Some("tbRl" | "tbRlV" | "rl" | "rlV" | "tbLrV" | "lrV") => 1,
+                        _ => 0,
+                    };
                     cell.valign = val(pr, "w:vAlign").map(|v| match v {
                         "center" => CellVAlign::Center,
                         "bottom" => CellVAlign::Bottom,
@@ -1054,7 +1268,8 @@ fn vml_label(shape: &E, t: &E, style: &str, width: f32, height: f32) -> Label {
             h_align: al("mso-position-horizontal").map(|k| [HAlign::Left, HAlign::Center, HAlign::Right][k]),
             v_align: al("mso-position-vertical").map(|k| [VAlign::Top, VAlign::Center, VAlign::Bottom][k]),
             fitting: if datum("z-index").is_some_and(|z| z.starts_with('-')) { Wrap::Behind } else { Wrap::InFront },
-            margin: 0.,
+            side: WrapSide::Both,
+            margin: [0.; 4],
         }
     });
     let watermark = shape.attr("id").is_some_and(|i| i.starts_with("PowerPlusWaterMarkObject"));
@@ -1126,6 +1341,9 @@ fn texts(v: &[Ins]) -> String {
 }
 
 fn field_kind(instr: &str) -> Option<Field> {
+    if let Some(f) = instr.trim_start().strip_prefix('=') {
+        return Some(Field::Formula(f.trim().chars().take(500).collect()));
+    }
     let p = instr.split_whitespace().next()?.to_ascii_uppercase();
     Some(match p.as_str() {
         "PAGE" => Field::Page,
@@ -1137,7 +1355,14 @@ fn field_kind(instr: &str) -> Option<Field> {
         "AUTHOR" | "LASTSAVEDBY" => Field::Author,
         "FILENAME" => Field::File,
         "NUMWORDS" => Field::Words,
+        "MERGEFIELD" => Field::Merge(ooxml::word_fields::words(instr).into_iter().nth(1).filter(|n| !n.starts_with('\\') && !n.is_empty())?),
+        "NEXT" => Field::Next,
         "SEQ" => Field::Sequence(sequence_name(instr.split_whitespace().nth(1)?)?),
+        "REF" | "PAGEREF" | "NOTEREF" | "CITATION" => super::references::word_field(instr)?,
+        "XE" => {
+            let (main, sub) = ooxml::word_fields::parse_xe(instr)?;
+            Field::IndexEntry { main, sub }
+        }
         _ => return None,
     })
 }
@@ -1249,6 +1474,7 @@ pub fn para_props_of(p: &E) -> PropP {
             "w:keepNext" => r.keep_next = Some(active(x)),
             "w:keepLines" => r.keep_lines = Some(active(x)),
             "w:widowControl" => r.widow_control = Some(active(x)),
+            "w:contextualSpacing" => r.contextual = Some(active(x)),
             "w:pageBreakBefore" => r.page_break_before = Some(active(x)),
             "w:bidi" => r.rtl = Some(active(x)),
             "w:shd" => r.background = x.attr("w:fill").filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase()),

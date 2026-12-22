@@ -14,7 +14,6 @@ pub struct BalloonView {
     pub comment: usize,
     pub data: std::sync::Arc<document::Comment>,
     /// Anchor in the text, in the window's logical pixels.
-    pub x: f32,
     pub y: f32,
     pub height: f32,
     /// Right edge of the page.
@@ -78,17 +77,19 @@ impl WordCounts {
         match c {
             Change::Nothing | Change::Comments => {}
             Change::Paragraph(s, b) => {
-                let Some(Block::Paragraph(p)) = d.sections.get(s).and_then(|x| x.blocks.get(b)) else {
+                let Some(block) = d.sections.get(s).and_then(|x| x.blocks.get(b)) else {
                     self.total = None;
                     return;
                 };
-                let fresh = count_paragraph(p);
-                if let (Some(t), Some(former)) = (&mut self.total, self.by.insert(p.id, fresh)) {
-                    *t -= former;
-                    *t += fresh;
-                } else {
-                    self.total = None;
-                }
+                document::paragraphs(std::slice::from_ref(block), &mut |p| {
+                    let fresh = count_paragraph(p);
+                    if let (Some(t), Some(former)) = (&mut self.total, self.by.insert(p.id, fresh)) {
+                        *t -= former;
+                        *t += fresh;
+                    } else {
+                        self.total = None;
+                    }
+                });
             }
             // The first half keeps the paragraph's id; the second is new.
             Change::Split(s, b) => {
@@ -107,7 +108,7 @@ impl WordCounts {
                     _ => self.total = None,
                 }
             }
-            Change::All => self.total = None,
+            Change::Join(..) | Change::All => self.total = None,
         }
     }
     fn total(&mut self, d: &Document) -> Count {
@@ -130,8 +131,8 @@ impl WordCounts {
 fn thousands(n: u32) -> String {
     let s = n.to_string();
     let mut o = String::new();
-    // English groups thousands with a comma, Spanish with a dot.
-    let sep = if crate::lang::english() { ',' } else { '.' };
+    // As the locale groups thousands: a dot in Spanish, a comma in English, a space in French.
+    let sep = ::ooxml::regional::current().thousands;
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i) % 3 == 0 {
             o.push(sep);
@@ -178,14 +179,14 @@ impl WordView {
         self.set_sel(s);
     }
 
-    /// The selection as HTML, to copy it with formatting.
-    pub fn selection_html(&self) -> Option<String> {
+    /// The selection as blocks, to give it as HTML when another program asks for it.
+    pub fn selection_excerpt(&self) -> Option<document::edit::Excerpt> {
         let s = self.selection().ok().filter(|s| s.0 != s.1)?;
-        Some(self.editor()?.html_of(s))
+        Some(self.editor()?.excerpt(s))
     }
     /// The document as text (`txt`), as a web page (`html`) or in RTF; `None` for any other extension.
     pub fn export(&self, ext: &str, title: &str) -> Option<Result<Vec<u8>, String>> {
-        if !matches!(ext, "txt" | "html" | "htm" | "rtf") {
+        if !matches!(ext, "txt" | "html" | "htm" | "md" | "rtf") {
             return None;
         }
         let Some(e) = self.editor() else { return Some(Err("el documento no se puede leer para exportarlo".into())) };
@@ -193,6 +194,7 @@ impl WordView {
         Some(Ok(match ext {
             "txt" => document::export::plain_text(&e.doc),
             "rtf" => document::rtf::rtf(&e.doc),
+            "md" => return Some(Ok(document::plain::from_document(&e.doc, document::plain::Format::Markdown, None, t).0)),
             _ => document::export::html(&e.doc, t),
         }
         .into_bytes()))
@@ -242,7 +244,7 @@ impl WordView {
 
     /// Comments column on the right, if any page has them.
     pub(super) fn measure_balloons(&mut self) {
-        self.extra = if self.pages.iter().any(|g| !g.balloons.is_empty()) { BALLOON_WIDTH } else { 0. };
+        self.extra = if self.columns() == 1 && self.pages.iter().any(|g| !g.balloons.is_empty()) { BALLOON_WIDTH } else { 0. };
     }
     /// Comments of the visible pages, with their anchor on the screen.
     pub fn balloons(&self) -> Vec<BalloonView> {
@@ -260,7 +262,7 @@ impl WordView {
             }
             let g = &self.pages[i];
             for b in &g.balloons {
-                v.push(BalloonView { comment: b.comment, data: b.data.clone(), x: x + b.x * k, y: y + b.y * k, height: b.h * k, right_side: x + g.width * k });
+                v.push(BalloonView { comment: b.comment, data: b.data.clone(), y: y + b.y * k, height: b.h * k, right_side: x + g.width * k });
             }
             i += 1;
         }
@@ -370,6 +372,16 @@ impl WordView {
     }
 }
 
+/// The dashed line under each commented text, up to the right side of the page. Replies share it.
+pub(super) fn balloon_lines(g: &layout::Page, k: f32) -> Vec<Command> {
+    let shared = |b: &layout::Balloon| b.data.parent.is_some_and(|p| g.balloons.iter().any(|x| x.comment == p));
+    g.balloons
+        .iter()
+        .filter(|b| !shared(b))
+        .map(|b| Command::Line { x0: b.x, y0: b.y + b.h, x1: g.width, y1: b.y + b.h, thickness: 1. / k, color: layout::author_color(&b.data.author), dash: render::Dash::Dashed })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -382,10 +394,12 @@ mod tests {
     }
     #[test]
     fn thousands_in_english() {
-        crate::lang::set_global(crate::lang::Lang::En);
-        assert_eq!(thousands(1695), "1,695");
-        assert_eq!(thousands(999), "999");
-        crate::lang::set_global(crate::lang::Lang::Es);
+        use ::ooxml::regional::{with_regional, Regional};
+        with_regional(Regional::EnUs, || {
+            assert_eq!(thousands(1695), "1,695");
+            assert_eq!(thousands(999), "999");
+        });
+        assert_eq!(with_regional(Regional::FrFr, || thousands(1695)), "1\u{a0}695");
         assert_eq!(thousands(1695), "1.695");
     }
 }

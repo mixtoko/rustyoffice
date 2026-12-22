@@ -15,6 +15,8 @@ use crate::component::Component;
 
 type Surface = softbuffer::Surface<Rc<Window>, Rc<Window>>;
 mod x11;
+mod access;
+mod native;
 
 /// What the window shows: a component with its tabs, or the launcher.
 pub trait Screen {
@@ -35,6 +37,8 @@ pub trait Screen {
     fn press_middle(&mut self, x: f32, y: f32);
     fn right_click(&mut self, x: f32, y: f32);
     fn wheel(&mut self, dx: f64, dy: f64, m: Mods);
+    /// Ctrl, Shift or Alt went down or up.
+    fn modifiers(&mut self, _: Mods) {}
     fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand>;
     fn paste(&mut self, s: &str);
     fn decimal_comma(&self) -> bool;
@@ -49,20 +53,14 @@ pub trait Screen {
     fn order(&mut self, _: &str) -> Option<WindowCommand> {
         None
     }
-    /// Whether pasting here would use the clipboard's HTML.
-    fn wants_html(&self) -> bool {
-        false
+    /// Pastes from the clipboard, choosing among the formats it has.
+    fn paste_from(&mut self, c: &mut dyn crate::clip::Source) {
+        if let Some(s) = c.text() {
+            self.paste(&s)
+        }
     }
-    /// Whether Insert > Image may offer SVG files for tab `id` (only slides and drawings take them).
-    fn inserts_svg(&self, _id: u64) -> bool {
-        false
-    }
-    /// Pastes with the clipboard's HTML, when there is any.
-    fn paste_with(&mut self, s: &str, _html: Option<String>) {
-        self.paste(s)
-    }
-    /// HTML of what was just copied, to offer it next to the text.
-    fn take_html(&mut self) -> Option<String> {
+    /// What was just copied besides its text, made only when another program asks for it.
+    fn take_extra(&mut self) -> Option<std::sync::Arc<dyn crate::clip::Render>> {
         None
     }
     /// The slide show got (or lost) its own window on another screen.
@@ -97,7 +95,7 @@ pub trait Screen {
     fn show_command(&mut self) -> Option<WindowCommand> {
         None
     }
-    /// PRIMARY selection and pasted images (X11), see `ui/clipboard.rs`.
+    /// PRIMARY selection, see `ui/clipboard.rs`.
     fn has_text_selection(&mut self) -> bool {
         false
     }
@@ -107,7 +105,42 @@ pub trait Screen {
     fn place_for_primary_paste(&mut self, _x: f32, _y: f32) -> bool {
         false
     }
-    fn paste_image(&mut self, _png: Vec<u8>) {}
+    /// What a screen reader sees, from the last frame (`ui::access`).
+    fn access_tree(&mut self) -> accesskit::TreeUpdate {
+        crate::ui::access::window_only(&self.title())
+    }
+    /// Text being composed with an input method, and the part it marks.
+    fn compose(&mut self, _text: String, _mark: Option<(usize, usize)>) {}
+    /// Where the text cursor is.
+    fn caret_area(&mut self) -> [f32; 4] {
+        [0.; 4]
+    }
+    /// The keyboard is in a password.
+    fn in_password(&self) -> bool {
+        false
+    }
+    fn is_dark(&self) -> bool;
+    fn is_sheet(&self) -> bool {
+        false
+    }
+    /// There are changes that closing would lose.
+    fn unsaved(&self) -> bool {
+        false
+    }
+    /// The menu bar of a Mac, what it depends on, and what its entries do.
+    fn menubar(&self) -> Vec<crate::ui::menubar::Menu> {
+        crate::ui::menubar::basic(Component::from_id(self.id()).unwrap_or_default())
+    }
+    fn menubar_stamp(&self) -> (u8, bool) {
+        (crate::lang::lang() as u8, false)
+    }
+    fn menubar_order(&mut self, o: crate::ui::menubar::Order) -> Option<WindowCommand> where Self: Sized {
+        crate::ui::menubar::basic_order(self, o)
+    }
+    /// A screen reader pressed, focused or typed into something.
+    fn access_action(&mut self, _r: accesskit::ActionRequest) -> Option<WindowCommand> {
+        None
+    }
 }
 
 impl Screen for App {
@@ -120,6 +153,9 @@ impl Screen for App {
     fn order(&mut self, s: &str) -> Option<WindowCommand> {
         if let Some(r) = self.impress_cmd(s) {
             return r;
+        }
+        if self.compare_cmd(s) {
+            return None;
         }
         self.common_cmd(s).or_else(|| self.calc_cmd(s))
     }
@@ -157,6 +193,9 @@ impl Screen for App {
     fn right_click(&mut self, x: f32, y: f32) {
         App::right_click(self, x, y)
     }
+    fn modifiers(&mut self, m: Mods) {
+        App::modifiers(self, m)
+    }
     fn wheel(&mut self, dx: f64, dy: f64, m: Mods) {
         App::wheel(self, dx, dy, m)
     }
@@ -166,17 +205,11 @@ impl Screen for App {
     fn paste(&mut self, s: &str) {
         App::paste(self, s)
     }
-    fn wants_html(&self) -> bool {
-        App::wants_html(self)
+    fn paste_from(&mut self, c: &mut dyn crate::clip::Source) {
+        App::paste_from(self, c)
     }
-    fn inserts_svg(&self, id: u64) -> bool {
-        App::inserts_svg(self, id)
-    }
-    fn paste_with(&mut self, s: &str, html: Option<String>) {
-        App::paste_with(self, s, html)
-    }
-    fn take_html(&mut self) -> Option<String> {
-        App::take_html(self)
+    fn take_extra(&mut self) -> Option<std::sync::Arc<dyn crate::clip::Render>> {
+        App::take_extra(self)
     }
     fn decimal_comma(&self) -> bool {
         App::decimal_comma(self)
@@ -185,7 +218,12 @@ impl Screen for App {
         App::quit(self)
     }
     fn flush(&mut self) {
+        // The Dock of a Mac quits without coming through `quit`.
+        if !self.unsaved() {
+            self.finish_recovery();
+        }
         self.password_exit();
+        self.shared_exit();
         self.tabs.clear()
     }
     fn has_text_selection(&mut self) -> bool {
@@ -196,9 +234,6 @@ impl Screen for App {
     }
     fn place_for_primary_paste(&mut self, x: f32, y: f32) -> bool {
         App::place_for_primary_paste(self, x, y)
-    }
-    fn paste_image(&mut self, b: Vec<u8>) {
-        App::paste_image(self, b)
     }
     fn separate_show(&mut self, on: bool) {
         App::separate_show(self, on)
@@ -233,6 +268,39 @@ impl Screen for App {
     fn show_command(&mut self) -> Option<WindowCommand> {
         App::show_command(self)
     }
+    fn access_tree(&mut self) -> accesskit::TreeUpdate {
+        App::access_tree(self)
+    }
+    fn compose(&mut self, text: String, mark: Option<(usize, usize)>) {
+        App::compose(self, text, mark)
+    }
+    fn caret_area(&mut self) -> [f32; 4] {
+        App::caret_area(self)
+    }
+    fn in_password(&self) -> bool {
+        App::in_password(self)
+    }
+    fn is_dark(&self) -> bool {
+        self.dark
+    }
+    fn is_sheet(&self) -> bool {
+        matches!(self.view(), Some(crate::ui::View::Sheet(_)))
+    }
+    fn unsaved(&self) -> bool {
+        App::unsaved(self)
+    }
+    fn menubar(&self) -> Vec<crate::ui::menubar::Menu> {
+        App::menubar(self)
+    }
+    fn menubar_stamp(&self) -> (u8, bool) {
+        App::menubar_stamp(self)
+    }
+    fn menubar_order(&mut self, o: crate::ui::menubar::Order) -> Option<WindowCommand> {
+        App::menubar_order(self, o)
+    }
+    fn access_action(&mut self, r: accesskit::ActionRequest) -> Option<WindowCommand> {
+        App::access_action(self, r)
+    }
 }
 
 struct Frame<P: Screen> {
@@ -254,6 +322,10 @@ struct Frame<P: Screen> {
     presenter_mouse: (f32, f32),
     /// The pointer is hidden over the show.
     hidden: bool,
+    /// Screen readers (`a11y`); on Linux it is made after the first frame.
+    access: Option<crate::a11y::Adapter>,
+    access_later: bool,
+    native: native::State,
 }
 
 /// Opens a component's window with its files.
@@ -279,6 +351,7 @@ pub fn launcher(dark: Option<bool>, start: Instant, socket: Option<PathBuf>, lis
 }
 
 fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool>, start: Instant, socket: Option<PathBuf>, listen: impl FnOnce(EventSender)) -> Result<(), String> {
+    crate::ui::allow_show_sounds();
     let mut b = EventLoop::<Event>::with_user_event();
     let event_loop = crate::platform::prepare_event_loop(&mut b).build().map_err(|e| format!("no hay escritorio gráfico: {e}"))?;
     event_loop.set_control_flow(ControlFlow::Wait);
@@ -313,6 +386,9 @@ fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool
         separate: None,
         presenter_mouse: (-1., -1.),
         hidden: false,
+        access: None,
+        access_later: true,
+        native: Default::default(),
     };
     event_loop.run_app(&mut m).map_err(|e| e.to_string())
 }
@@ -337,6 +413,8 @@ impl<P: Screen> Frame<P> {
             w.set_title(&t);
             self.title = t;
         }
+        self.access_frame();
+        self.native_frame();
         if let (Some(t), Some(full)) = (self.measure, self.app.length()) {
             eprintln!("{} ms{}", t.elapsed().as_millis(), if full { " (completo)" } else { " (primer contenido)" });
             if full {
@@ -438,34 +516,29 @@ impl<P: Screen> Frame<P> {
                 });
             }
             Some(WindowCommand::Copy(s)) => {
-                // From a document, the formatting is copied too.
-                let html = self.app.take_html().filter(|_| self.clipboard.with_format());
-                self.clipboard.copy(s, html);
-            }
-            Some(WindowCommand::Paste) => {
-                if let Some(s) = self.clipboard.paste() {
-                    let h = if self.app.wants_html() { self.clipboard.html() } else { None };
-                    self.app.paste_with(&s, h);
-                } else {
-                    self.paste_image();
+                // The text now; the other formats (HTML, pictures, shapes) when someone asks.
+                let extra = self.app.take_extra();
+                if !s.is_empty() || extra.is_some() {
+                    self.clipboard.copy(crate::clip::Offer::new(s, extra));
                 }
             }
+            Some(WindowCommand::Paste) => self.app.paste_from(&mut self.clipboard),
             Some(WindowCommand::OpenExternal(d)) => {
                 let _ = crate::libreoffice::open_external(std::ffi::OsStr::new(&d));
             }
-            Some(WindowCommand::SaveAs { id, name, folder, pdf }) => {
+            Some(WindowCommand::SaveAs { id, name, folder, pdf, purpose }) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
-                    let mut d = rfd::FileDialog::new().set_title(crate::lang::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(&name);
+                    let mut d = rfd::FileDialog::new().set_title(crate::lang::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(crate::platform::rules::file_name(&name, cfg!(windows)));
                     let ext = name.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
                         "pdf" => d.add_filter(crate::lang::tr("PDF"), &["pdf"]),
-                        "docx" => d.add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
-                        "odt" => d.add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
+                        "docx" => d.add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Markdown"), &["md"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
+                        "odt" => d.add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Markdown"), &["md"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
                         "pptx" => d.add_filter(crate::lang::tr("Presentación de PowerPoint"), &["pptx"]).add_filter(crate::lang::tr("Presentación ODF"), &["odp"]),
                         "odp" => d.add_filter(crate::lang::tr("Presentación ODF"), &["odp"]).add_filter(crate::lang::tr("Presentación de PowerPoint"), &["pptx"]),
-                        "xlsx" => d.add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]),
-                        "ods" => d.add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]),
+                        "xlsx" => d.add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]).add_filter(crate::lang::tr("Texto con tabuladores (solo esta hoja)"), &["tsv", "tab"]),
+                        "ods" => d.add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]).add_filter(crate::lang::tr("Texto con tabuladores (solo esta hoja)"), &["tsv", "tab"]),
                         "csv" => d.add_filter(crate::lang::tr("CSV"), &["csv"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]),
                         "odg" => d.add_filter(crate::lang::tr("Dibujo ODF"), &["odg"]).add_filter(crate::lang::tr("PDF"), &["pdf"]).add_filter(crate::lang::tr("Imagen PNG (esta página)"), &["png"]).add_filter(crate::lang::tr("Imagen SVG (esta página)"), &["svg"]),
                         "png" => d.add_filter(crate::lang::tr("Imagen PNG"), &["png"]).add_filter(crate::lang::tr("Imagen SVG"), &["svg"]),
@@ -475,15 +548,43 @@ impl<P: Screen> Frame<P> {
                     if let Some(c) = folder {
                         d = d.set_directory(c);
                     }
-                    em(Event::Save(id, d.save_file()));
+                    em(purpose.answer(id, d.save_file()));
                 });
             }
             Some(WindowCommand::Image(id)) => {
                 let em = self.sender.clone();
-                let types: &[&str] = if self.app.inserts_svg(id) { &["png", "jpg", "jpeg", "gif", "bmp", "svg"] } else { &["png", "jpg", "jpeg", "gif", "bmp"] };
                 std::thread::spawn(move || {
-                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar imagen")).add_filter(crate::lang::tr("Imágenes"), types).pick_file() {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar imagen")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_file() {
                         em(Event::Image(id, r))
+                    }
+                });
+            }
+            Some(WindowCommand::Media(id)) => {
+                let em = self.sender.clone();
+                std::thread::spawn(move || {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar audio o vídeo")).add_filter(crate::lang::tr("Vídeos y sonidos"), crate::ui::MEDIA_EXTENSIONS).pick_file() {
+                        em(Event::Media(id, r))
+                    }
+                });
+            }
+            Some(WindowCommand::Files(id, what)) => {
+                let em = self.sender.clone();
+                std::thread::spawn(move || {
+                    let d = rfd::FileDialog::new();
+                    let r = match what {
+                        crate::ui::FilesFor::Slides => d.set_title(crate::lang::tr("Importar diapositivas")).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Album => d.set_title(crate::lang::tr("Álbum de fotos")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_files(),
+                    };
+                    if let Some(r) = r {
+                        em(Event::Files(id, what, r))
+                    }
+                });
+            }
+            Some(WindowCommand::Sound(id)) => {
+                let em = self.sender.clone();
+                std::thread::spawn(move || {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Elegir un sonido")).add_filter(crate::lang::tr("Sonidos WAV"), &["wav"]).pick_file() {
+                        em(Event::Media(id, r))
                     }
                 });
             }
@@ -500,6 +601,12 @@ impl<P: Screen> Frame<P> {
                     }
                 }
             }
+            Some(WindowCommand::WholeScreen(b)) => {
+                if let Some((w, _)) = &self.window {
+                    w.set_fullscreen(b.then_some(winit::window::Fullscreen::Borderless(None)));
+                }
+            }
+            Some(WindowCommand::Compare { id, task, folder }) => crate::ui::compare_dialog(id, task, folder, self.sender.clone()),
             Some(WindowCommand::Merge(p)) => crate::ui::merge_dialog(p, self.sender.clone()),
             Some(WindowCommand::Quit) => e.exit(),
             Some(WindowCommand::ActivationToken) => {
@@ -575,7 +682,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             .with_inner_size(winit::dpi::LogicalSize::new(w, h))
             .with_min_inner_size(winit::dpi::LogicalSize::new(mw, mh));
         // Window name and the launcher's token, depending on the system.
-        let a = crate::platform::attributes(a, e, id);
+        let a = crate::a11y::attributes(crate::platform::attributes(a, e, id));
         let s = e.create_window(a).map_err(|e| e.to_string()).and_then(|w| {
             let w = Rc::new(w);
             let c = softbuffer::Context::new(w.clone()).map_err(|e| e.to_string())?;
@@ -583,7 +690,11 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             Ok((w, s))
         });
         match s {
-            Ok(v) => self.window = Some(v),
+            Ok(v) => {
+                self.access = crate::a11y::before_showing(e, &v.0, &self.sender);
+                self.access_later = self.access.is_none();
+                self.window = Some(v)
+            }
             Err(m) => {
                 eprintln!("{}: no se puede crear la ventana: {m}", self.app.id());
                 std::process::exit(1);
@@ -599,11 +710,27 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             self.activation(e, t);
             return;
         }
+        #[cfg(all(unix, not(target_os = "macos")))]
         if let Event::PrimaryRequested = ev {
             return self.answer_primary();
         }
+        if let Event::Access(r) = ev {
+            return self.access_request(e, r);
+        }
+        if let Event::Menu(o) = ev {
+            let o = self.app.menubar_order(o);
+            return self.run_request(e, o);
+        }
+        if let Event::Quit = ev {
+            let o = self.app.quit();
+            return self.run_request(e, o);
+        }
         if matches!(&ev, Event::Open(_)) {
             if let Some((w, _)) = &self.window {
+                // A minimised window takes no focus.
+                if w.is_minimized() == Some(true) {
+                    w.set_minimized(false);
+                }
                 w.focus_window();
                 if !w.has_focus() {
                     w.request_user_attention(Some(UserAttentionType::Informational));
@@ -645,7 +772,11 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
         if self.separate.as_ref().is_some_and(|a| a.0.id() == id) && self.presenter_event(e, &ev) {
             return;
         }
+        if let (Some(a), Some((w, _))) = (&mut self.access, &self.window) {
+            a.process_event(w, &ev);
+        }
         let scale = self.window.as_ref().map_or(1., |v| v.0.scale_factor() as f32);
+        let Some(ev) = self.native_event(e, ev) else { return };
         match ev {
             WindowEvent::CloseRequested => {
                 let o = self.app.quit();
@@ -675,7 +806,9 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             }
             WindowEvent::ModifiersChanged(m) => {
                 let s = m.state();
+                self.native.held = s;
                 self.mods = Mods { ctrl: crate::platform::ctrl(s), shift: s.shift_key(), alt: s.alt_key() };
+                self.app.modifiers(self.mods);
             }
             WindowEvent::CursorMoved { position: p, .. } => {
                 self.mouse = (p.x as f32 / scale, p.y as f32 / scale);
@@ -707,6 +840,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 let (x, y) = self.mouse;
+                let button = self.native.button(button, state);
                 match (button, state) {
                     (MouseButton::Left, ElementState::Pressed) => {
                         let (t, p, n) = self.click;
@@ -764,8 +898,13 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
                         NamedKey::F3 => Key::F3,
                         NamedKey::F5 => Key::F5,
                         NamedKey::F7 => Key::F7,
+                        NamedKey::F8 => Key::F8,
+                        NamedKey::F9 => Key::F9,
                         NamedKey::F10 => Key::F10,
+                        NamedKey::F6 => Key::F6,
+                        NamedKey::ContextMenu => Key::ContextMenu,
                         NamedKey::F11 => Key::F11,
+                        NamedKey::F12 => Key::F12,
                         NamedKey::Space => Key::Char(' '),
                         _ => return,
                     },
@@ -775,12 +914,13 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
                     },
                     _ => return,
                 };
+                let (k, mods) = crate::platform::key(k, self.native.held, self.app.is_sheet());
                 let numpad = event.physical_key == winit::keyboard::PhysicalKey::Code(winit::keyboard::KeyCode::NumpadDecimal);
                 let text = match event.text.as_deref() {
                     Some(".") if numpad && self.app.decimal_comma() => Some(","),
                     t => t,
                 };
-                let o = self.app.key(k, self.mods, text);
+                let o = self.app.key(k, mods, text);
                 self.run_request(e, o);
                 self.selection_changed();
             }

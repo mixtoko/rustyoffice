@@ -1,7 +1,7 @@
 //! Windows: %APPDATA% and %LOCALAPPDATA%, the registry, ShellExecute, the clipboard and
 //! a loopback TCP channel with a secret token for the single instance (Rust's standard
 //! library has no Unix sockets or named pipes there). Win32 is called directly: no new crates.
-use crate::ui::EventSender;
+use crate::ui::{EventSender, Key, Mods};
 use std::borrow::Cow;
 use std::ffi::{c_void, OsStr};
 use std::io::{Read, Write};
@@ -19,27 +19,19 @@ type Handle = *mut c_void;
 #[link(name = "kernel32")]
 extern "system" {
     fn AttachConsole(process: u32) -> i32;
-    fn GlobalAlloc(flags: u32, bytes: usize) -> Handle;
-    fn GlobalLock(h: Handle) -> *mut c_void;
-    fn GlobalUnlock(h: Handle) -> i32;
-    fn GlobalFree(h: Handle) -> Handle;
-    fn GlobalSize(h: Handle) -> usize;
     fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle;
     fn GetExitCodeProcess(h: Handle, code: *mut u32) -> i32;
     fn CloseHandle(h: Handle) -> i32;
-}
-#[link(name = "user32")]
-extern "system" {
-    fn OpenClipboard(window: Handle) -> i32;
-    fn CloseClipboard() -> i32;
-    fn EmptyClipboard() -> i32;
-    fn SetClipboardData(format: u32, h: Handle) -> Handle;
-    fn GetClipboardData(format: u32) -> Handle;
+    fn GetDriveTypeW(root: *const u16) -> u32;
 }
 #[link(name = "shell32")]
 extern "system" {
     fn ShellExecuteW(window: Handle, op: *const u16, file: *const u16, params: *const u16, folder: *const u16, show: i32) -> Handle;
     fn SetCurrentProcessExplicitAppUserModelID(id: *const u16) -> i32;
+}
+#[link(name = "user32")]
+extern "system" {
+    fn AllowSetForegroundWindow(process: u32) -> i32;
 }
 #[link(name = "advapi32")]
 extern "system" {
@@ -48,6 +40,7 @@ extern "system" {
 #[link(name = "ole32")]
 extern "system" {
     fn CoInitializeEx(reserved: *mut c_void, mode: u32) -> i32;
+    fn CoUninitialize();
 }
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
@@ -98,19 +91,9 @@ pub fn make_private(_: &Path) {}
 pub fn executable(p: &Path) -> bool {
     p.is_file()
 }
-/// `file:///C:/…` address of an absolute path.
+/// `file:///C:/…` address of an absolute path, or `file://server/…` of a shared one.
 pub fn file_url(p: &Path) -> String {
-    let mut s = String::from("file:///");
-    let t = p.to_string_lossy();
-    let t = t.strip_prefix(r"\\?\").unwrap_or(&t);
-    for b in t.bytes() {
-        match b {
-            b'\\' => s.push('/'),
-            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b'-' | b'_' | b'.' | b'~' | b':' => s.push(b as char),
-            _ => s += &format!("%{b:02X}"),
-        }
-    }
-    s
+    super::rules::windows_url(&p.to_string_lossy())
 }
 
 /// No console window flashes, and the child's tree can be killed with `taskkill /T`.
@@ -153,10 +136,23 @@ pub fn dark_theme() -> Option<bool> {
     let (sub, value) = (width(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"), width("AppsUseLightTheme"));
     let (mut d, mut n) = (0u32, 4u32);
     // SAFETY: HKEY_CURRENT_USER is a predefined key; the buffer is a DWORD and says so.
-    let r = unsafe { RegGetValueW(0x8000_0001usize as Handle, sub.as_ptr(), value.as_ptr(), 0x10, std::ptr::null_mut(), (&mut d as *mut u32).cast(), &mut n) };
+    let r = unsafe { RegGetValueW(0x8000_0001u32 as i32 as isize as Handle, sub.as_ptr(), value.as_ptr(), 0x10, std::ptr::null_mut(), (&mut d as *mut u32).cast(), &mut n) };
     (r == 0).then_some(d == 0)
 }
 
+/// Whether what there is at `p` comes from another computer: its drive is a network one.
+pub fn is_remote(p: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    let Some(Component::Prefix(d)) = p.components().next() else { return true };
+    let (Prefix::Disk(l) | Prefix::VerbatimDisk(l)) = d.kind() else { return true };
+    // SAFETY: plain Win32 call with a NUL-terminated string. 2, 3, 5 and 6 are removable, fixed,
+    // optical and in memory; 4 is of the network.
+    !matches!(unsafe { GetDriveTypeW(width(format!("{}:\\", l as char)).as_ptr()) }, 2 | 3 | 5 | 6)
+}
+/// Opens a new message in the mail program with the file attached; nothing is sent. It waits.
+pub fn compose_mail(f: &Path) -> Result<(), String> {
+    super::mail_win::compose(f).map_err(|()| super::NO_MAIL.into())
+}
 /// Opens with the default program (ShellExecute), in another thread so nothing waits.
 pub fn open_external(what: &OsStr) -> Result<(), String> {
     let what = width(what);
@@ -164,8 +160,12 @@ pub fn open_external(what: &OsStr) -> Result<(), String> {
         // SAFETY: plain Win32 calls with NUL-terminated strings that outlive them.
         unsafe {
             // Some handlers are COM objects. 0x2 | 0x4: apartment threaded, without OLE1 DDE.
-            CoInitializeEx(std::ptr::null_mut(), 0x6);
+            let com = CoInitializeEx(std::ptr::null_mut(), 0x6) >= 0;
             ShellExecuteW(std::ptr::null_mut(), width("open").as_ptr(), what.as_ptr(), std::ptr::null(), std::ptr::null(), 1);
+            // Left on this thread before it ends, and only if it was entered.
+            if com {
+                CoUninitialize();
+            }
         }
     });
     Ok(())
@@ -197,6 +197,10 @@ pub fn connect(s: &Path) -> std::io::Result<Stream> {
     let (p, k) = t.trim().split_once(' ').ok_or(std::io::ErrorKind::InvalidData)?;
     let p: u16 = p.parse().map_err(|_| std::io::ErrorKind::InvalidData)?;
     let mut c = TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, p).into(), WAIT)?;
+    // Only who was just clicked may bring a window to the front, and here that is us: the
+    // window that answers is let do it (ASFW_ANY), or its button would only blink.
+    // SAFETY: no preconditions; failing changes nothing.
+    unsafe { AllowSetForegroundWindow(u32::MAX) };
     c.set_write_timeout(Some(WAIT))?;
     c.write_all(format!("{k}\n").as_bytes())?;
     Ok(c)
@@ -240,86 +244,42 @@ pub fn request_token(_: &Window) -> bool {
 }
 pub fn token_received(_: winit::window::ActivationToken) {}
 pub fn activation(_: &ActiveEventLoop, w: &Window, _: String) -> bool {
+    // A minimised window takes no focus.
+    w.set_minimized(false);
     w.focus_window();
     w.has_focus()
 }
 pub fn ctrl(m: ModifiersState) -> bool {
     m.control_key()
 }
+/// What a key means here: nothing special.
+pub fn key(k: Key, m: ModifiersState, _: bool) -> (Key, Mods) {
+    (k, Mods { ctrl: ctrl(m), shift: m.shift_key(), alt: m.alt_key() })
+}
+pub fn click_is_right(_: ModifiersState) -> bool {
+    false
+}
+// There is no menu bar outside the window, nor a way to quit without it.
+pub fn install_menu(_: impl FnOnce() -> Vec<crate::ui::menubar::Menu>, _: &'static str) {}
+pub fn set_unsaved(_: bool) {}
+/// Whether input methods and the changes of theme come through the window.
+pub const THROUGH_WINDOW: bool = true;
 pub fn external_documents(_: EventSender) {}
+/// Adds a document to the Jump List of its app and to the system's recent ones.
+pub fn note_recent(p: &Path) {
+    super::shell_win::note_recent(p);
+}
 
-/// The Windows clipboard, owned by the window.
-#[derive(Default)]
-pub struct Clipboard(usize);
-impl Clipboard {
-    pub fn connect(&mut self, _: &ActiveEventLoop, w: &Window, _: EventSender) {
-        use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        if let Ok(RawWindowHandle::Win32(h)) = w.window_handle().map(|h| h.as_raw()) {
-            self.0 = h.hwnd.get() as usize;
-        }
-    }
-    fn open(&self) -> bool {
-        // Another program may be holding it for a moment.
-        for _ in 0..10 {
-            // SAFETY: the handle is our window's, or null.
-            if unsafe { OpenClipboard(self.0 as Handle) } != 0 {
-                return true;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        false
-    }
-    /// Only text for now.
-    pub fn with_format(&self) -> bool {
-        false
-    }
-    pub fn html(&mut self) -> Option<String> {
-        None
-    }
-    pub fn copy(&mut self, s: String, _: Option<String>) {
-        let t: Vec<u16> = s.replace("\r\n", "\n").replace('\n', "\r\n").encode_utf16().chain([0]).collect();
-        if !self.open() {
-            return;
-        }
-        // SAFETY: the memory is ours until SetClipboardData takes it; if that fails, it is freed.
-        unsafe {
-            EmptyClipboard();
-            // 2 = GMEM_MOVEABLE, as the clipboard requires.
-            let h = GlobalAlloc(2, t.len() * 2);
-            let p = if h.is_null() { std::ptr::null_mut() } else { GlobalLock(h) };
-            if !p.is_null() {
-                std::ptr::copy_nonoverlapping(t.as_ptr(), p.cast(), t.len());
-                GlobalUnlock(h);
-                // 13 = CF_UNICODETEXT.
-                if SetClipboardData(13, h).is_null() {
-                    GlobalFree(h);
-                }
-            } else if !h.is_null() {
-                GlobalFree(h);
-            }
-            CloseClipboard();
-        }
-    }
-    pub fn paste(&mut self) -> Option<String> {
-        if !self.open() {
-            return None;
-        }
-        // SAFETY: the clipboard owns the memory; it is only read while locked and open.
-        let r = unsafe {
-            let h = GetClipboardData(13);
-            let p = if h.is_null() { std::ptr::null_mut() } else { GlobalLock(h) as *mut u16 };
-            let r = (!p.is_null()).then(|| {
-                let v = std::slice::from_raw_parts(p, GlobalSize(h) / 2);
-                let n = v.iter().position(|c| *c == 0).unwrap_or(v.len());
-                String::from_utf16_lossy(&v[..n])
-            });
-            if !p.is_null() {
-                GlobalUnlock(h);
-            }
-            CloseClipboard();
-            r
-        };
-        r.map(|s| s.replace("\r\n", "\n"))
-    }
-    pub fn release(&mut self) {}
+/// The clipboard, with every format (see `clip_win.rs`).
+pub use super::clip_win::Clipboard;
+
+// Windows has no CUPS: the printers come from its spooler and the pages are drawn here.
+pub fn own_printers() -> Option<crate::ui::printer::Printers> {
+    Some(super::print_win::printers())
+}
+pub fn own_trays(printer: &str) -> Option<Vec<crate::ui::printer::Tray>> {
+    Some(super::print_win::trays(printer))
+}
+pub fn own_print(e: &crate::ui::printer::Submission, pages: &[layout::Page], stop: &dyn Fn() -> bool) -> Option<Result<String, crate::ui::printer::Failure>> {
+    Some(super::print_win::print(e, pages, None, stop))
 }

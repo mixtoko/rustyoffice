@@ -216,7 +216,7 @@ fn let_in_spanish() {
     assert_eq!(e("=MULTIPLO.SUPERIOR.MAT(A1)").unwrap(), "_xlfn.CEILING.MATH(A1)");
     assert_eq!(e("=SUMA.CUADRADOS(1;2)").unwrap(), "SUMSQ(1,2)");
     assert_eq!(crate::functions::to_spanish("_xlfn.STDEV.S(A1:A3)+_xlfn.NORM.DIST(1,0,1,TRUE)"), "DESVEST.M(A1:A3)+DISTR.NORM.N(1;0;1;VERDADERO)");
-    assert!(e("=LAMBDA(x;x+1)").is_err());
+    assert_eq!(e("=LAMBDA(x;[y];x+1)(2)").unwrap(), "_xlfn.LAMBDA(_xlpm.x,_xlop.y,_xlpm.x+1)(2)");
     assert!(e("=LET(x;1;x").is_ok());
     // No panic with extra parentheses.
     let _ = e("=LET(x;1;x)))");
@@ -233,4 +233,61 @@ fn none_crashes() {
             }
         }
     }
+}
+
+#[test]
+fn lambdas() {
+    let h = sheet(&(1..=6).map(|i| Value::Num(i as f64)).collect::<Vec<_>>());
+    // As it is typed in Spanish, through the file's form.
+    let c = |f: &str| calc(&h, &crate::functions::to_english(f).unwrap_or_else(|e| panic!("{f}: {e}")));
+    let n = |x: f64| Some(Value::Num(x));
+    assert_eq!(c("=LAMBDA(x;y;x*y)(3;4)"), n(12.));
+    assert_eq!(c("=LAMBDA(x;[y];SI(ISOMITTED(y);x;x+y))(3)"), n(3.));
+    assert_eq!(c("=LAMBDA(x;[y];SI(ISOMITTED(y);x;x+y))(3;4)"), n(7.));
+    assert_eq!(c("=LET(f;LAMBDA(x;x^2);f(3)+f(4))"), n(25.));
+    assert_eq!(c("=SUMA(MAP(A1:A6;LAMBDA(x;x*2)))"), n(42.));
+    assert_eq!(c("=SUMA(MAP(A1:A3;A4:A6;LAMBDA(a;b;a*b)))"), n(32.));
+    assert_eq!(c("=REDUCE(0;A1:A6;LAMBDA(a;b;a+b))"), n(21.));
+    assert_eq!(c("=REDUCE(;A1:A6;LAMBDA(a;b;a*b))"), n(720.));
+    assert_eq!(c("=INDICE(SCAN(0;A1:A6;LAMBDA(a;b;a+b));4)"), n(10.));
+    assert_eq!(c("=SUMA(BYROW(A1:A6;SUMA))"), n(21.));
+    assert_eq!(c("=MAX(BYCOL(A1:A6;LAMBDA(c;MAX(c))))"), n(6.));
+    assert_eq!(c("=SUMA(MAKEARRAY(3;4;LAMBDA(f;c;f*c)))"), n(60.));
+    // What it sees where it was written, not where it is called.
+    assert_eq!(c("=LET(x;1;f;LAMBDA(y;x+y);LET(x;100;f(1)))"), n(2.));
+    // A name that is also a function keeps being the function.
+    assert_eq!(c("=LET(max;MAX(A1:A6);max+1)"), n(7.));
+    // A function has no value, and the arguments have to be the right ones.
+    assert_eq!(c("=LAMBDA(x;x)"), Some(Error(CALC)));
+    assert_eq!(c("=LAMBDA(x;x)(1;2)"), Some(Error(VALUE)));
+    // Several cells do not fit in one.
+    assert_eq!(c("=MAP(A1:A6;LAMBDA(x;x))"), None);
+    // And back, as it was typed.
+    for t in ["LAMBDA(x;[y];SI(ISOMITTED(y);x;x+y))(3)", "LET(f;LAMBDA(x;x^2);f(3))", "BYROW(A1:A6;SUMA)"] {
+        assert_eq!(crate::functions::to_spanish(&crate::functions::to_english(&format!("={t}")).unwrap()), t);
+    }
+}
+#[test]
+fn a_lambda_with_a_name_that_calls_itself() {
+    let b = crate::blank::template("Hoja1").write().unwrap();
+    let mut l = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = crate::edit::Editor::new(b, false).unwrap();
+    e.define_name(&mut l, None, "Facto", None, "=LAMBDA(n;SI(n<=1;1;n*Facto(n-1)))").unwrap();
+    e.define_name(&mut l, None, "Sin_fin", None, "=LAMBDA(n;Sin_fin(n+1))").unwrap();
+    e.write(&mut l, 0, vec![(0, 0, "5".into()), (0, 1, "=Facto(A1)".into()), (1, 1, "=Sin_fin(1)".into()), (2, 1, "=SUMA(MAP(A1:A1;Facto))".into())]).unwrap();
+    let v = |l: &Workbook, f: u32| l.visible(&l.sheets[0], f, 1);
+    assert_eq!((v(&l, 0).as_str(), v(&l, 1).as_str(), v(&l, 2).as_str()), ("120", "#¡NUM!", "120"));
+    // Deep enough for anything reasonable, also in the threads that calculate.
+    e.define_name(&mut l, None, "Suma_hasta", None, "=LAMBDA(n;SI(n<=1;1;n+Suma_hasta(n-1)))").unwrap();
+    for n in [1u64, 50, 150] {
+        e.write(&mut l, 0, vec![(3, 1, format!("=Suma_hasta({n})"))]).unwrap();
+        assert_eq!(v(&l, 3), (n * (n + 1) / 2).to_string());
+    }
+    // It depends on what is in the cells it is given, and on its definition.
+    e.write(&mut l, 0, vec![(0, 0, "40".into())]).unwrap();
+    assert!(v(&l, 0).starts_with("8,1"), "{}", v(&l, 0));
+    e.write(&mut l, 0, vec![(0, 0, "3".into())]).unwrap();
+    e.define_name(&mut l, Some(("Facto", None)), "Facto", None, "=LAMBDA(n;n*100)").unwrap();
+    assert_eq!(v(&l, 0), "300");
+    assert!(e.write(&mut l, 0, vec![(4, 1, "=Nada(1)".into())]).is_err());
 }

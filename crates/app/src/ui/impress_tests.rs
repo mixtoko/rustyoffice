@@ -205,7 +205,7 @@ fn presents_with_transitions_and_returns() {
     b.app.new_document();
     let page_idx = |n: usize| layout::Page { width: 400., height: 300., commands: vec![Command::Rect { x: 0., y: 0., w: 400., h: 300., color: n as u32 + 1 }], ..Default::default() };
     let tr = Transition { kind: Kind::Push, dir: Direction::Left, ms: 1 };
-    b.app.set_slides(0, presentation::Presentation { pages: (0..4).map(page_idx).collect(), hidden_items: vec![false, true, false, false], notes: vec!["una nota".into(); 4], warnings: vec![], transitions: vec![tr; 4] });
+    b.app.set_slides(0, presentation::Presentation { pages: (0..4).map(page_idx).collect(), hidden_items: vec![false, true, false, false], notes: vec!["una nota".into(); 4], comments: vec![], warnings: vec![], transitions: vec![tr; 4] });
     b.paint();
     assert_eq!(b.press_key(Key::F5, false, false), Some(WindowCommand::Fullscreen(true)));
     // Skips the hidden one and, after the last, warns before exiting.
@@ -242,7 +242,8 @@ fn every_transition_kind_blends_in_bounds() {
 #[test]
 fn opens_edits_saves_and_asks_on_close() {
     let data = Editor::blank().bytes().unwrap();
-    let p = std::env::temp_dir().join(format!("oficina-pp-{}.pptx", std::process::id()));
+    let tmp = testdir::TempDir::new("impress-save");
+    let p = tmp.join("deck.pptx");
     std::fs::write(&p, &data).unwrap();
     let mut b = Bench::new();
     b.app.open(p.clone());
@@ -273,7 +274,8 @@ fn new_one_is_saved_as_pptx() {
     let mut b = Bench::presentation();
     let Some(WindowCommand::SaveAs { name: suggested, pdf: false, .. }) = b.press_key(Key::Char('s'), true, false) else { panic!("no pide dónde") };
     assert!(suggested.ends_with(".pptx"), "{suggested}");
-    let path = std::env::temp_dir().join(format!("oficina-pn-{}.pptx", std::process::id()));
+    let tmp = testdir::TempDir::new("impress-new");
+    let path = tmp.join("new.pptx");
     let id = b.app.tabs[0].id;
     b.app.handle_event(Event::Save(id, Some(path.clone())));
     assert!(!b.app.tabs[0].is_modified(), "{:?}", b.app.tabs[0].note);
@@ -285,7 +287,7 @@ fn new_one_is_saved_as_pptx() {
 fn animated() -> Vec<u8> {
     let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
     let s = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
-    let effect = |n: u32, id: u32, preset: u32| format!(r#"<p:par><p:cTn id="{n}" fill="hold"><p:childTnLst><p:par><p:cTn id="{}" presetID="{preset}" presetClass="entr" nodeType="clickEffect"><p:childTnLst><p:set><p:cBhvr><p:cTn id="{}" dur="1"/><p:tgtEl><p:spTgt spid="{id}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>"#, n + 1, n + 2);
+    let effect = |n: u32, id: u32, preset: u32| format!(r#"<p:par><p:cTn id="{n}" fill="hold"><p:childTnLst><p:par><p:cTn id="{}" presetID="{preset}" presetClass="entr" nodeType="clickEffect"><p:childTnLst><p:set><p:cBhvr><p:cTn id="{}" dur="1"/><p:tgtEl><p:spTgt spid="{id}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>{}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>"#, n + 1, n + 2, if preset == 10 { format!(r#"<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="{}" dur="500"/><p:tgtEl><p:spTgt spid="{id}"/></p:tgtEl></p:cBhvr></p:animEffect>"#, n + 9) } else { String::new() });
     let timing = format!(r#"<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>{}{}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>"#, effect(3, 2, 1), effect(6, 3, 10));
     let s = s.replace("</p:sld>", &format!("{timing}</p:sld>"));
     q.set("ppt/slides/slide1.xml", s.into_bytes());
@@ -294,7 +296,8 @@ fn animated() -> Vec<u8> {
 
 #[test]
 fn entrances_in_click_order_when_presenting() {
-    let path = std::env::temp_dir().join(format!("oficina-anim-{}.pptx", std::process::id()));
+    let tmp = testdir::TempDir::new("impress-anim");
+    let path = tmp.join("anim.pptx");
     std::fs::write(&path, animated()).unwrap();
     let mut b = Bench::new();
     b.app.open(path.clone());
@@ -337,7 +340,8 @@ fn entrances_in_click_order_when_presenting() {
 #[test]
 fn odp_is_edited_and_saved_as_odp() {
     let odp = odf::slides::from_pptx(&Editor::blank().bytes().unwrap()).unwrap().bytes;
-    let path = std::env::temp_dir().join(format!("oficina-odp-{}.odp", std::process::id()));
+    let tmp = testdir::TempDir::new("impress-odp");
+    let path = tmp.join("deck.odp");
     std::fs::write(&path, odp).unwrap();
     let mut b = Bench::new();
     b.app.open(path.clone());
@@ -628,12 +632,38 @@ fn rotate_group_animate_and_export() {
     // The slide as a PNG.
     let Some(WindowCommand::SaveAs { name, .. }) = b.app.make(Action::Impress(Op::ExportPng)) else { panic!("asks where") };
     assert!(name.ends_with("-1.png"), "{name}");
-    let path = std::env::temp_dir().join(format!("oficina-png-{}.png", std::process::id()));
+    let tmp = testdir::TempDir::new("impress-png");
+    let path = tmp.join("slide.png");
     let id = b.app.tabs[0].id;
     b.app.handle_event(Event::Save(id, Some(path.clone())));
     let (w, h) = image::image_dimensions(&path).unwrap();
     assert_eq!((w, h), (1920, 1080));
     std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn find_by_format() {
+    let mut b = Bench::presentation();
+    let id = b.ids()[0];
+    let c = b.center_of(id);
+    b.click(c.0, c.1);
+    b.type_text("Un ");
+    b.app.make(Action::Bold);
+    b.type_text("gato y otro");
+    b.app.make(Action::Bold);
+    b.type_text(" gato");
+    b.press_key(Key::Esc, false, false);
+    b.press_key(Key::Esc, false, false);
+    b.app.shared.format = search::Format { bold: Some(true), ..Default::default() };
+    for (what, n) in [("gato", 1), ("", 1), ("Un", 0), ("o y o", 1)] {
+        b.app.query = Some(crate::text_field::TextField::new(what));
+        b.app.find_again();
+        let v: Vec<_> = b.vl().extra.matches.iter().map(|m| (m.from.i, m.until.i)).collect();
+        assert_eq!(v.len(), n, "{what}: {v:?}");
+        if what.is_empty() {
+            assert_eq!(v, [(3, 14)]);
+        }
+    }
 }
 
 #[test]

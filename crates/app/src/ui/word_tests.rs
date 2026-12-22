@@ -34,7 +34,8 @@ impl Bench {
     }
     fn saved(&mut self) -> document::Document {
         let b = self.app.tabs[self.app.current].bytes().unwrap();
-        let p = std::env::temp_dir().join(format!("oficina-w-{}-{:p}.docx", std::process::id(), &b));
+        let tmp = testdir::TempDir::new("word-saved");
+        let p = tmp.join("saved.docx");
         std::fs::write(&p, b).unwrap();
         let d = document::Document::open(&p).unwrap();
         std::fs::remove_file(p).unwrap();
@@ -120,11 +121,11 @@ fn tables_image_and_replace() {
     assert!(b.vw().in_table() && b.text().contains("!"));
     let mut png = vec![];
     image::RgbImage::from_pixel(8, 4, image::Rgb([9, 9, 9])).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
-    let r = std::env::temp_dir().join(format!("oficina-im-{}.png", std::process::id()));
+    let tmp = testdir::TempDir::new("word-image");
+    let r = tmp.join("image.png");
     std::fs::write(&r, png).unwrap();
     b.key_with(Key::End, true, false);
     let Some(WindowCommand::Image(id)) = b.app.make(Action::Image) else { panic!() };
-    assert!(!b.app.inserts_svg(id), "Writer does not import SVG");
     b.app.handle_event(Event::Image(id, r.clone()));
     b.typed("pie antes");
     std::fs::remove_file(r).unwrap();
@@ -143,7 +144,8 @@ fn tables_image_and_replace() {
 #[test]
 fn edit_an_open_one_and_save_it() {
     let data = document::edit::Editor::blank().bytes().unwrap();
-    let p = std::env::temp_dir().join(format!("oficina-ab-{}.docx", std::process::id()));
+    let tmp = testdir::TempDir::new("word-open");
+    let p = tmp.join("open.docx");
     std::fs::write(&p, &data).unwrap();
     let mut b = Bench::new();
     b.app.open(p.clone());
@@ -169,7 +171,7 @@ fn edit_an_open_one_and_save_it() {
 }
 #[test]
 fn exports_to_pdf() {
-    let dir = std::env::temp_dir().join(format!("oficina-pdf-{}", std::process::id()));
+    let dir = testdir::TempDir::new("word-pdf");
     std::fs::create_dir_all(&dir).unwrap();
     let mut b = Bench::doc();
     b.typed("Hola");
@@ -201,7 +203,7 @@ fn docx(t: &str) -> Vec<u8> {
 struct Folder(PathBuf);
 impl Folder {
     fn fresh(n: &str) -> Folder {
-        let d = std::env::temp_dir().join(format!("oficina-{n}-{}", std::process::id()));
+        let d = testdir::shared_file(&format!("word-{n}"));
         std::fs::create_dir_all(&d).unwrap();
         Folder(d)
     }

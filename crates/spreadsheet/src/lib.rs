@@ -4,6 +4,7 @@ pub use ooxml::key;
 pub mod protection;
 pub mod names;
 pub mod pages;
+pub mod header_footer;
 pub mod catalog;
 pub mod wizard;
 pub mod autoinput;
@@ -13,6 +14,7 @@ pub mod sort_options;
 pub mod conditional;
 pub mod rules;
 pub mod labels;
+mod report_labels;
 pub mod sparklines;
 pub mod validation;
 pub mod edit_chart;
@@ -22,27 +24,50 @@ pub mod paste;
 pub mod tabs;
 pub mod data;
 pub mod csv;
+pub mod clip_table;
 pub mod pivot;
 pub mod outline;
 pub mod goal;
 mod pivot_edit;
+mod pivot_layout;
+mod places;
 pub use pivot_edit::Target;
 pub mod input;
 pub mod styles;
 pub mod eval;
 pub mod functions;
 mod reader;
+pub mod arrays;
+mod arrays_edit;
+mod metadata;
 pub mod objects;
 pub mod recalc;
 pub mod edit;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
+mod arrays_tests;
+#[cfg(test)]
 mod locale_tests;
+#[cfg(test)]
+mod locale_more_tests;
 mod stylize;
 mod structure;
 pub mod filter;
+pub mod filter_more;
+pub mod shapes;
+pub mod sparklines_edit;
+mod tail;
+pub mod data_table;
+pub mod scenarios;
+pub mod consolidate;
+pub mod solver;
+pub mod analysis;
+pub mod autoformat;
+pub mod trace;
+pub mod areas;
 pub mod blank;
+pub mod cells;
 pub mod chunks;
 pub use stylize::{Restyle, BorderSide};
 pub use stylize::cell_styles;
@@ -108,6 +133,9 @@ impl Range {
     pub fn a1(&self) -> String {
         let a = format!("{}{}", letters(self.c0), self.f0 + 1);
         if (self.f0, self.c0) == (self.f1, self.c1) { a } else { format!("{a}:{}{}", letters(self.c1), self.f1 + 1) }
+    }
+    pub fn is_single(&self) -> bool {
+        (self.f0, self.c0) == (self.f1, self.c1)
     }
     pub fn single(f: u32, c: u32) -> Range {
         Range { f0: f, c0: c, f1: f, c1: c }
@@ -235,7 +263,7 @@ pub struct Link {
 pub enum Content {
     Image(Arc<Vec<u8>>),
     Chart(Arc<Chart>),
-    Shape { text: String, fill: Option<Color>, border: Option<Color>, color: Color },
+    Shape(Box<shapes::Shape>),
     Other(String),
 }
 /// Position in cells plus offset in pixels.
@@ -287,7 +315,10 @@ pub struct Sheet {
     /// Formulas that cannot be computed: they show their text.
     pub(crate) no_value: std::collections::BTreeSet<(u32, u32)>,
     /// Formulas that fill several cells at once.
-    pub(crate) matrices: Vec<Range>,
+    pub(crate) arrays: arrays::Arrays,
+    /// Multiple operations.
+    pub data_tables: Vec<data_table::DataTable>,
+    pub scenarios: Vec<scenarios::Scenario>,
     pub(crate) formulas: Vec<(u32, u16, Formula)>,
     pub(crate) bases: std::collections::HashMap<u32, (u32, u16, Box<str>)>,
     pub(crate) col_styles: Vec<(u32, u32, u16)>,
@@ -313,11 +344,15 @@ pub struct Sheet {
     pub division: (f32, f32),
     pub origin: (u32, u32),
     pub gridlines: bool,
+    /// Cells show their formulas instead of the results.
+    pub show_formulas: bool,
     pub zoom: f32,
     pub tab_color: Option<Color>,
     pub filter: Option<filter::Filter>,
     /// Height the hidden rows had.
     pub(crate) previous_heights: std::collections::BTreeMap<u32, f32>,
+    /// Width the hidden columns had.
+    pub(crate) previous_widths: std::collections::BTreeMap<u32, f32>,
     /// Rows and columns with something to show.
     pub used: (u32, u32),
     pub protected: bool,
@@ -331,6 +366,8 @@ pub struct Sheet {
     pub(crate) pivots: Vec<Range>,
     /// Part of each pivot table, in the same order.
     pub(crate) pivot_parts: Vec<String>,
+    /// What the lines of the compact ones are of.
+    pub(crate) pivot_layouts: Vec<Arc<pivot_layout::Layout>>,
     /// Grouped rows and columns.
     pub outline: outline::Outline,
     pub warnings: Vec<String>,
@@ -346,7 +383,9 @@ impl Default for Sheet {
             cells: vec![],
             texts: String::new(),
             no_value: Default::default(),
-            matrices: vec![],
+            arrays: Default::default(),
+            data_tables: vec![],
+            scenarios: vec![],
             formulas: vec![],
             bases: Default::default(),
             col_styles: vec![],
@@ -366,10 +405,12 @@ impl Default for Sheet {
             division: (0., 0.),
             origin: (0, 0),
             gridlines: true,
+            show_formulas: false,
             zoom: 1.,
             tab_color: None,
             filter: None,
             previous_heights: Default::default(),
+            previous_widths: Default::default(),
             used: (0, 0),
             protected: false,
             permissions: Default::default(),
@@ -378,6 +419,7 @@ impl Default for Sheet {
             truncated: false,
             pivots: vec![],
             pivot_parts: vec![],
+            pivot_layouts: vec![],
             outline: Default::default(),
             warnings: vec![],
         }
@@ -486,6 +528,11 @@ pub struct Print {
     /// Header and footer text, with Excel's codes.
     pub header: String,
     pub footer: String,
+    /// The ones of even pages and of the first page, if they have their own.
+    pub even: Option<header_footer::Pair>,
+    pub first: Option<header_footer::Pair>,
+    /// The number of its first page; without it, they go on from the sheet before.
+    pub first_page: Option<u32>,
     /// Manual breaks: the row or column starts a page.
     pub breaks: (Vec<u32>, Vec<u32>),
 }
@@ -518,7 +565,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, centered: (false, false), header: String::new(), footer: String::new(), breaks: (vec![], vec![]) }
+        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, first_page: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {
@@ -580,6 +627,12 @@ const ERRORS: [(&str, &str); 9] = [
     ("#CALC!", "#¡CALC!"),
 ];
 
+/// Index of an error name as the locale writes it, or in English, or in Spanish.
+pub(crate) fn error_index(s: &str) -> Option<usize> {
+    let cv = ooxml::regional::current();
+    ERRORS.iter().enumerate().position(|(i, e)| cv.errors[i].eq_ignore_ascii_case(s) || e.0.eq_ignore_ascii_case(s) || e.1.eq_ignore_ascii_case(s))
+}
+
 /// `VERDADERO` or `TRUE`, as the locale writes it.
 pub(crate) fn logical(b: bool) -> &'static str {
     let c = ooxml::regional::current();
@@ -588,10 +641,7 @@ pub(crate) fn logical(b: bool) -> &'static str {
 
 impl Workbook {
     /// The chart with the values its cells have now.
-    /// Some programs save charts without a copy of their data.
-    pub fn lacks_cached_values(g: &Chart) -> bool {
-        g.groups.iter().flat_map(|g| &g.series).any(|s| s.values.is_empty() && s.refs[2].is_some())
-    }
+    /// Some programs save charts without a copy of their data, and others an old one.
     pub fn refreshed_chart(&self, g: &Chart, sheet: usize) -> Chart {
         let read = |r: &Option<String>| {
             let r = r.as_deref()?;
@@ -606,8 +656,11 @@ impl Workbook {
         let num = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.sheets[h].cell(f, c).and_then(|x| self.number(x)));
         let txt = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.visible(&self.sheets[h], f, c)).collect::<Vec<_>>();
         let mut g = g.clone();
+        if let Some(v) = read(&g.title_ref) {
+            g.title = Some(txt(v).join(" "));
+        }
         for (points, s) in g.groups.iter_mut().flat_map(|g| {
-            let points = g.kind == ooxml::chart::Kind::Dispersion;
+            let points = g.kind.is_xy();
             g.series.iter_mut().map(move |s| (points, s))
         }) {
             if let Some(v) = read(&s.refs[0]) {
@@ -622,6 +675,9 @@ impl Workbook {
             if let Some(v) = read(&s.refs[2]) {
                 s.values = num(v).collect();
             }
+            if let Some(v) = read(&s.size_ref) {
+                s.sizes = num(v).map(|x| x.unwrap_or(0.)).collect();
+            }
         }
         g
     }
@@ -630,6 +686,13 @@ impl Workbook {
             let n = n.to_lowercase();
             self.sheets.iter().position(|h| h.name.to_lowercase() == n)
         })
+    }
+    /// Whether some sheet has that name defined.
+    pub(crate) fn defined(&self, n: &str) -> bool {
+        !self.names.is_empty() && {
+            let n = n.to_lowercase();
+            self.names.iter().any(|x| x.name.to_lowercase() == n)
+        }
     }
     /// Defined name as seen from a sheet: its own ones hide the workbook ones.
     pub fn name(&self, n: &str, sheet: usize) -> Option<&Name> {
@@ -736,7 +799,7 @@ impl Workbook {
     /// Content for the formula bar.
     pub fn editable(&self, h: &Sheet, f: u32, c: u32) -> String {
         if let Some(x) = h.formula(f, c) {
-            return if x.len() > 4 * 8192 { "=…".into() } else { format!("={}", functions::to_local(&x)) };
+            return if x.len() > 4 * 8192 { "=…".into() } else { self.shown_formula(h, f, c, x) };
         }
         match h.cell(f, c) {
             Some(x) if x.kind == Kind::Num => {
@@ -752,10 +815,16 @@ impl Workbook {
             None => String::new(),
         }
     }
+    /// A formula as it is typed: with `@` where one that is not an array takes a single value.
+    fn shown_formula(&self, h: &Sheet, f: u32, c: u32, x: String) -> String {
+        let i = self.sheets.iter().position(|s| std::ptr::eq(&**s, h)).unwrap_or(0);
+        let x = if h.arrays.at(f, c).is_none() { arrays::mark_single(self, i, (f, c), &x).unwrap_or(x) } else { x };
+        format!("={}", functions::to_local(&x))
+    }
     /// Like `editable`, but writing it as it is into the cell leaves it the same.
     pub fn edit_text(&self, h: &Sheet, f: u32, c: u32) -> String {
         if let Some(x) = h.formula(f, c) {
-            return format!("={}", functions::to_local(&x));
+            return self.shown_formula(h, f, c, x);
         }
         let Some(x) = h.cell(f, c) else { return String::new() };
         let fm = self.styles.format(x.style);
@@ -787,7 +856,7 @@ impl Workbook {
                 let looks_like = t.starts_with(['=', '\''])
                     || s.eq_ignore_ascii_case(cv.true_word)
                     || s.eq_ignore_ascii_case(cv.fake)
-                    || ERRORS.iter().any(|e| e.1.eq_ignore_ascii_case(s) || e.0.eq_ignore_ascii_case(s))
+                    || error_index(s).is_some()
                     || input::number(s, 45_000., self.f1904).is_some();
                 if looks_like && !fm.is_text() && !self.csv { format!("'{t}") } else { t.to_string() }
             }
@@ -816,10 +885,13 @@ impl Workbook {
             return vec![];
         }
         let all = Range { f0: 0, c0: 0, f1: MAX_ROWS, c1: MAX_COLS };
+        // Cells share a few styles: each one is looked at once.
+        let mut looks = std::collections::HashMap::new();
         h.in_range(all)
             .take_while(|_| !stop.load(std::sync::atomic::Ordering::Relaxed))
             .filter(|(_, c)| c.kind != Kind::Blank)
-            .filter(|(_, c)| p.any(&self.text(h, c).formatted.text))
+            .filter(|(_, c)| p.format().empty() || *looks.entry(c.style).or_insert_with(|| self.styles.has_format(c.style, p.format())))
+            .filter(|(_, c)| p.no_text() || p.any(&self.text(h, c).formatted.text))
             .map(|(f, c)| (f, c.col as u32))
             .take(search::MAX_MATCHES)
             .collect()

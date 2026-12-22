@@ -5,8 +5,10 @@ use super::*;
 use document::edit::{Wrapper, NewShape, ShapeKind};
 
 pub(super) struct Selected {
-    tab: u64,
-    ov: ObjectView,
+    pub tab: u64,
+    pub ov: ObjectView,
+    /// Others chosen with it, on the same page.
+    pub more: Vec<ObjectView>,
 }
 /// Dragging the chosen object (`handle` is the handle, or none to move it).
 #[derive(Clone, Copy)]
@@ -70,20 +72,26 @@ fn stretch(c: Rect, t: u8, dx: f32, dy: f32, proportional: bool) -> Rect {
 }
 
 impl App {
+    /// Bytes and extension of the chosen picture, for copying it.
+    pub(in crate::ui) fn selected_image(&mut self) -> Option<(Vec<u8>, String)> {
+        let id = self.writer_layout.object.as_ref().filter(|o| o.tab == self.layout_tab())?.ov.id;
+        self.vw_layout()?.with_editor_mut(|e| e.image_data(id)).flatten()
+    }
+    /// Id of the chosen object, in this tab.
+    pub(in crate::ui) fn selected_object_id(&self) -> Option<u32> {
+        self.writer_layout.object.as_ref().filter(|s| s.tab == self.layout_tab()).map(|s| s.ov.id)
+    }
     pub(in crate::ui) fn object_selected(&self) -> bool {
         self.writer_layout.object.as_ref().is_some_and(|o| o.tab == self.layout_tab())
     }
     /// The chosen object, with its place brought up to date.
-    fn refreshed_selection(&mut self) -> Option<ObjectView> {
+    pub(super) fn refreshed_selection(&mut self) -> Option<ObjectView> {
         let id = self.layout_tab();
         let e = self.writer_layout.object.as_ref().filter(|o| o.tab == id)?.ov;
-        let v = self.vw_layout()?;
-        // Usually it is where it was; if not, it is searched by its element.
-        let same = v.pages.get(e.page_idx).and_then(|g| g.objects.iter().find(|o| o.source.p == e.position.p && o.source.begin == e.position.i)).map(|o| ObjectView { bbox: o.bbox, floating: o.floating, ..e });
-        let ov = same.or_else(|| v.find_object(e.id, e.page_idx));
-        match ov {
-            Some(ov) => self.writer_layout.object = Some(Selected { tab: id, ov }),
-            None => self.writer_layout.object = None,
+        let ov = self.vw_layout()?.object_now(e);
+        match (ov, &mut self.writer_layout.object) {
+            (Some(ov), Some(s)) => s.ov = ov,
+            _ => self.writer_layout.object = None,
         }
         ov
     }
@@ -93,7 +101,7 @@ impl App {
         Some((ov, c))
     }
     /// A click on the document: on an object, it is chosen and starts to move. `true` if it was.
-    pub(in crate::ui) fn press_layout(&mut self, x: f32, y: f32, times: u32) -> bool {
+    pub(in crate::ui) fn press_layout(&mut self, x: f32, y: f32, times: u32, shift: bool) -> bool {
         if !self.is_word_layout() || self.writer_layout.dialog.is_some() {
             return false;
         }
@@ -114,8 +122,12 @@ impl App {
             self.writer_layout.object = None;
             return false;
         };
+        if shift && self.choose_also(ov) {
+            return true;
+        }
+        let Some(v) = self.vw_layout() else { return false };
         v.cursor_at(ov.position);
-        self.writer_layout.object = Some(Selected { tab: id, ov });
+        self.writer_layout.object = Some(Selected { tab: id, ov, more: vec![] });
         if times >= 2 && self.vw_layout().and_then(|v| v.with_editor(|e| e.object_info(ov.id))).flatten().is_some_and(|i| i.shape) {
             self.object_cmd(Am::ShapeText);
             return true;
@@ -125,6 +137,9 @@ impl App {
         true
     }
     pub(in crate::ui) fn layout_drag(&mut self, x: f32, y: f32) {
+        if self.ruler_drag(x, y) {
+            return;
+        }
         if self.column_drag(x) {
             return;
         }
@@ -133,6 +148,9 @@ impl App {
         }
     }
     pub(in crate::ui) fn layout_release(&mut self, x: f32, y: f32) {
+        if self.ruler_release(x, y) {
+            return;
+        }
         if self.column_release(x) {
             return;
         }
@@ -185,6 +203,10 @@ impl App {
         // Only inside the document.
         let short = |x: f32, y: f32| inside(area, x, y);
         let accent = t.accent;
+        for ov in self.more_chosen() {
+            let Some(c) = self.vw_layout().map(|v| v.to_screen(ov.page_idx, ov.bbox)) else { continue };
+            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., accent).into_iter().filter(|_| short(c[0] + c[2] / 2., c[1] + c[3] / 2.) || short(c[0], c[1])));
+        }
         o.extend(render::frame(c[0], c[1], c[2], c[3], 1., accent).into_iter().filter(|_| short(c[0] + c[2] / 2., c[1] + c[3] / 2.) || short(c[0], c[1])));
         for (x, y) in handles(c) {
             if short(x, y) {
@@ -219,19 +241,36 @@ impl App {
         let Some(ov) = v.object_at_point(x, y) else { return false };
         v.cursor_at(ov.position);
         let info = v.with_editor(|e| e.object_info(ov.id)).flatten();
-        self.writer_layout.object = Some(Selected { tab: id, ov });
+        // One of those chosen together does not leave out the others.
+        if !matches!(&self.writer_layout.object, Some(s) if s.tab == id && (s.ov.id == ov.id || s.more.iter().any(|o| o.id == ov.id))) {
+            self.writer_layout.object = Some(Selected { tab: id, ov, more: vec![] });
+        }
         let Some(i) = info else { return false };
         let mut m = vec![op("Ajuste del texto…", "", Action::WriterLayout(Am::WrapMenu))];
+        if self.chosen_chart() {
+            m.insert(0, crate::ui::dialog::edit_chart());
+        }
         if i.image {
             m.extend([op("Girar 90° a la derecha", "", Action::WriterLayout(Am::Rotate(true))), op("Girar 90° a la izquierda", "", Action::WriterLayout(Am::Rotate(false)))]);
         }
         m.extend([rule(), op("Tamaño…", "", Action::WriterLayout(Am::Size))]);
+        if i.wrapper != Wrapper::Inline {
+            m.push(op("Posición…", "", Action::WriterLayout(Am::FramePosition)));
+        }
         if i.image {
             m.push(op("Recortar…", "", Action::WriterLayout(Am::Crop)));
         }
-        m.push(op(if i.shape { "Contorno…" } else { "Borde…" }, "", Action::WriterLayout(Am::Border)));
+        let groups = self.group_options();
+        // A group has no border of its own.
+        if !groups.iter().any(|g| g.order == Some(Action::WriterLayout(Am::Ungroup))) {
+            m.push(op(if i.shape { "Contorno…" } else { "Borde…" }, "", Action::WriterLayout(Am::Border)));
+        }
         if i.shape {
             m.extend([op("Relleno…", "", Action::WriterLayout(Am::Fill)), op("Texto de la forma…", "", Action::WriterLayout(Am::ShapeText))]);
+        }
+        if !groups.is_empty() {
+            m.push(rule());
+            m.extend(groups);
         }
         m.extend([op("Texto alternativo…", "", Action::WriterLayout(Am::AltText)), rule(), op("Eliminar", "Supr", Action::WriterLayout(Am::DeleteObject))]);
         self.menu_pos = (x, y);
@@ -247,10 +286,21 @@ impl App {
         }
         v
     }
+    pub(super) fn shape_fields(frame: bool, line: bool) -> Vec<(&'static str, Value)> {
+        let mut v = vec![];
+        if !line {
+            v.push(("Texto", Value::Lines(TextField::new(""))));
+            v.push(("Relleno", pick_color(Some(if frame { 0xFFFFFF } else { 0x4472C4 }))));
+        }
+        v.push((if line { "Color" } else { "Contorno" }, pick_color(Some(if frame { 0 } else { 0x2F528F }))));
+        v.push(("Ancho (cm)", Value::Text(TextField::new(if line { "6" } else { "5" }))));
+        v.push(("Alto (cm)", Value::Text(TextField::new(if line { "0" } else { "3" }))));
+        v
+    }
     pub(in crate::ui) fn object_cmd(&mut self, a: Am) {
         let tab = self.layout_tab();
         if let Am::ShapesMenu = a {
-            let v = SHAPES.iter().enumerate().skip(1).map(|(i, f)| op(f.0, "", Action::WriterLayout(Am::Shape(i as u8)))).collect();
+            let v = SHAPES.iter().enumerate().skip(1).map(|(i, f)| op(f.0, "", Action::WriterLayout(Am::Shape(i as u8)))).chain([rule(), op("Más formas…", "", Action::WriterLayout(Am::MoreShapes))]).collect();
             self.open_menu(self.mouse.0, self.mouse.1, v);
             return;
         }
@@ -261,14 +311,7 @@ impl App {
             }
             let frame = kind == ShapeKind::TextBox;
             let line = kind == ShapeKind::Line;
-            let mut v = vec![];
-            if !line {
-                v.push(("Texto", Value::Lines(TextField::new(""))));
-                v.push(("Relleno", pick_color(Some(if frame { 0xFFFFFF } else { 0x4472C4 }))));
-            }
-            v.push((if line { "Color" } else { "Contorno" }, pick_color(Some(if frame { 0 } else { 0x2F528F }))));
-            v.push(("Ancho (cm)", Value::Text(TextField::new(if line { "6" } else { "5" }))));
-            v.push(("Alto (cm)", Value::Text(TextField::new(if line { "0" } else { "3" }))));
+            let v = Self::shape_fields(frame, line);
             let d = Dialog::new(&format!("Insertar: {}", name.to_lowercase()), Target::Shape(kind), v, tab);
             return self.open_layout_dialog(d);
         }
@@ -293,7 +336,16 @@ impl App {
                 self.edit_word(|ed, s| ed.change_image(s, id, g, ext, true));
             }
             Am::DeleteObject => {
-                self.edit_word(|ed, s| ed.delete_object(s, id));
+                let ids: Vec<u32> = std::iter::once(id).chain(self.more_chosen().iter().map(|o| o.id)).collect();
+                self.edit_word(|ed, s| {
+                    ed.as_one(|ed| {
+                        let mut s = s;
+                        for id in &ids {
+                            s = ed.delete_object(s, *id)?;
+                        }
+                        Ok(s)
+                    })
+                });
                 self.writer_layout.object = None;
             }
             Am::Size => {
@@ -381,28 +433,32 @@ impl App {
                 let t = d.text(0);
                 self.edit_word(|e, s| e.set_shape_text(s, id, &t));
             }
-            Target::Shape(kind) => {
-                let line = kind == ShapeKind::Line;
-                let k = if line { 0 } else { 2 };
-                let (w, h) = (num(k + 1, "Ancho")? * CM, num(k + 2, "Alto")? * CM);
-                if !(0.1..=2000.).contains(&w) || !(0. ..=2000.).contains(&h) || !line && h < 0.1 {
-                    return Err("Ese tamaño no vale".into());
-                }
-                let (x, y) = self.vw_layout().and_then(|v| v.cursor_point()).map_or((None, 0.), |p| (Some(p.0), p.1));
-                let f = NewShape {
-                    x,
-                    y,
-                    kind,
-                    text: if line { String::new() } else { d.text(0) },
-                    fill: if line { None } else { chosen_color(&d.fields[1].1, None) },
-                    shape_outline: chosen_color(&d.fields[k].1, None).map(|c| (if line { 1.5 } else { 1. }, c)),
-                    width: w,
-                    height: h,
-                };
-                self.edit_word(|e, s| e.insert_shape(s, &f));
-            }
+            Target::Shape(kind) => return self.accept_shape(d, kind, 0),
             _ => {}
         }
+        Ok(())
+    }
+    /// `from` is the first of the fields of a shape in its dialog.
+    pub(super) fn accept_shape(&mut self, d: &Dialog, kind: ShapeKind, from: usize) -> Result<(), String> {
+        let num = |i: usize, what: &str| number(&d.text(i)).ok_or(format!("{what}: escribe un número"));
+        let line = kind == ShapeKind::Line;
+        let k = from + if line { 0 } else { 2 };
+        let (w, h) = (num(k + 1, "Ancho")? * CM, num(k + 2, "Alto")? * CM);
+        if !(0.1..=2000.).contains(&w) || !(0. ..=2000.).contains(&h) || !line && h < 0.1 {
+            return Err("Ese tamaño no vale".into());
+        }
+        let (x, y) = self.vw_layout().and_then(|v| v.cursor_point()).map_or((None, 0.), |p| (Some(p.0), p.1));
+        let f = NewShape {
+            x,
+            y,
+            kind,
+            text: if line { String::new() } else { d.text(from) },
+            fill: if line { None } else { chosen_color(&d.fields[from + 1].1, None) },
+            shape_outline: chosen_color(&d.fields[k].1, None).map(|c| (if line { 1.5 } else { 1. }, c)),
+            width: w,
+            height: h,
+        };
+        self.edit_word(|e, s| e.insert_shape(s, &f));
         Ok(())
     }
 }

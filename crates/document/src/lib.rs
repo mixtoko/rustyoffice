@@ -1,24 +1,43 @@
 //! Model of a Word document with all properties already resolved. Measurements in points.
+pub mod art;
 mod styles;
 mod formulas;
 pub mod merge;
+pub mod mailings;
 pub mod lang;
 mod reader;
 pub mod edit;
+pub mod compare;
 mod numbering;
 pub mod blank;
 pub mod export;
+pub mod plain;
 pub mod rtf;
 pub mod html;
 pub mod fields;
 pub mod watermark;
 pub mod typography;
+pub mod table_formula;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
 mod layout_tests;
 #[cfg(test)]
 mod page_setup_tests;
+#[cfg(test)]
+mod index_tests;
+#[cfg(test)]
+mod references_tests;
+#[cfg(test)]
+mod table_grid_tests;
+#[cfg(test)]
+mod sections_tests;
+#[cfg(test)]
+mod named_sections_tests;
+#[cfg(test)]
+mod groups_tests;
+#[cfg(test)]
+mod mailings_tests;
 
 pub use equations;
 pub use ooxml::chart::Chart;
@@ -32,6 +51,32 @@ pub enum Underline {
     Double,
     Points,
     Dashed,
+    Thick,
+    Wave,
+}
+impl Underline {
+    /// From the names DrawingML uses in slides; the ones without a match look like the closest.
+    pub fn from_drawing(s: &str) -> Option<Underline> {
+        Some(match s {
+            "none" => return None,
+            "dbl" | "wavyDbl" => Underline::Double,
+            "heavy" => Underline::Thick,
+            "dotted" | "dottedHeavy" => Underline::Points,
+            s if s.starts_with("dash") || s.starts_with("dot") => Underline::Dashed,
+            s if s.starts_with("wavy") => Underline::Wave,
+            _ => Underline::Simple,
+        })
+    }
+    pub fn drawing_name(self) -> &'static str {
+        match self {
+            Underline::Simple => "sng",
+            Underline::Double => "dbl",
+            Underline::Points => "dotted",
+            Underline::Dashed => "dash",
+            Underline::Thick => "heavy",
+            Underline::Wave => "wavy",
+        }
+    }
 }
 /// Character properties.
 #[derive(Clone, Debug, PartialEq)]
@@ -41,7 +86,10 @@ pub struct PropC {
     pub bold: bool,
     pub italic: bool,
     pub underline: Option<Underline>,
+    /// Without one, that of the text.
+    pub underline_color: Option<Color>,
     pub strike: bool,
+    pub double_strike: bool,
     pub color: Option<Color>,
     pub background: Option<Color>,
     /// 1 superscript, -1 subscript.
@@ -51,6 +99,8 @@ pub struct PropC {
     pub small_caps: bool,
     pub hidden: bool,
     pub char_spacing: f32,
+    /// Font size from which pairs of letters are brought closer (`w:kern`); 0, never.
+    pub kern: f32,
     pub link: Option<Arc<str>>,
     /// Comments that span this text: their positions in `Document::comments`, separated by spaces.
     pub comment: Option<Arc<str>>,
@@ -92,7 +142,9 @@ impl Default for PropC {
             bold: false,
             italic: false,
             underline: None,
+            underline_color: None,
             strike: false,
+            double_strike: false,
             color: None,
             background: None,
             position: 0,
@@ -101,6 +153,7 @@ impl Default for PropC {
             small_caps: false,
             hidden: false,
             char_spacing: 0.,
+            kern: 0.,
             link: None,
             comment: None,
             change: None,
@@ -257,6 +310,8 @@ pub struct Font {
     pub len: u32,
     /// It is literal text, and not an element that counts as one character.
     pub text: bool,
+    /// Form field it is in (a content control, or the start of an old field), or zero.
+    pub form: u32,
     /// Text deleted with track changes: it is shown, but it is not typed into.
     pub deleted: bool,
 }
@@ -321,6 +376,8 @@ pub struct Cell {
     pub margin: [f32; 4],
     pub vertical: Vertical,
     pub width: Option<f32>,
+    /// Text turned a quarter, clockwise (1) or anticlockwise (-1).
+    pub turn: i8,
 }
 #[derive(Clone, Debug, Default)]
 pub struct Row {
@@ -331,6 +388,8 @@ pub struct Row {
     pub exact: bool,
     pub header: bool,
     pub cant_split: bool,
+    /// Tracked change: it goes away when it is accepted.
+    pub deleted: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TableWidth {
@@ -368,11 +427,26 @@ pub enum Wrap {
     Square,
     TopAndBottom,
 }
+/// Which side of a wrapped object the text goes on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WrapSide {
+    /// Both sides; a line takes the wider one if the other has no room.
+    #[default]
+    Both,
+    /// Only before the object (on its left).
+    Left,
+    /// Only after the object (on its right).
+    Right,
+    /// The wider side.
+    Largest,
+}
 #[derive(Clone, Debug)]
 pub struct Anchor {
     pub h: (RelativeTo, Place),
     pub v: (RelativeTo, Place),
     pub fitting: Wrap,
+    /// For `Square`: where the text goes.
+    pub side: WrapSide,
     pub behind: bool,
     /// Top, right, bottom, left.
     pub distance: [f32; 4],
@@ -393,6 +467,8 @@ pub enum Drawing {
     Line { thickness: f32, color: Color, rise: bool },
     /// Pieces with their position (x, y, width, height) inside the group.
     Group(Vec<([f32; 4], Drawing)>),
+    /// Shape with everything DrawingML can say.
+    Art(Box<art::Art>),
     /// Shape with its outline (the DrawingML `prst`) and, on top, what it carries: text or image.
     Figure { geometry: Arc<str>, background: Option<Color>, border: Option<(f32, Color)>, inside: Option<Box<Drawing>> },
     /// Text stretched to the box and turned `rotation` degrees anticlockwise: watermarks and WordArt.
@@ -400,6 +476,8 @@ pub enum Drawing {
     Stub(String),
     /// Washed out, as Word's picture watermark (VML `gain`, DrawingML `a:lum`).
     Washout(Box<Drawing>),
+    /// Text of a shape turned a quarter, clockwise (1) or anticlockwise (-1), with the box it is in.
+    Turned(Box<Drawing>, i8),
 }
 
 /// Text drawn as a shape: a watermark or WordArt.
@@ -497,16 +575,35 @@ pub struct Document {
     pub comments: Vec<Comment>,
     /// There are tracked changes.
     pub has_changes: bool,
+    /// There are form fields to fill in.
+    pub forms: bool,
     /// Changes are shown (inserted underlined, deleted struck through); otherwise, as accepted.
     pub show_changes: bool,
     /// What is typed is recorded as a change.
     pub track_changes: bool,
     /// Colour of the pages (`w:background`).
     pub background: Option<Color>,
+    /// The spaces after a paragraph and before the next one add up (`w:doNotUseHTMLParagraphAutoSpacing`);
+    /// otherwise the larger one counts.
+    pub add_spacing: bool,
+    /// Justified lines that end in a line break are not stretched (`w:doNotExpandShiftReturn`).
+    pub no_expand_break: bool,
+    /// The spaces of a justified line may be shrunk so that one more word fits (Word 2013 and later).
+    pub shrink_spaces: bool,
+    /// Height of the line that separates the footnotes, if the document gives it an exact one.
+    pub note_gap: Option<f32>,
+    /// Named sections, in the order they open. Those of a header are also here.
+    pub named_sections: Vec<SectionPart>,
+    /// Of the footnotes and of the endnotes.
+    pub note_rules: [NoteRules; 2],
+    pub note_place: NotePlace,
     /// Automatic hyphenation (`w:autoHyphenation`).
     pub hyphenation: bool,
+    pub hyphen_options: typography::HyphenOptions,
     /// Title, author… and file name, for the fields that show them.
     pub field_data: fields::FieldData,
+    /// Definitions of the lists, to write them as such in other formats.
+    pub lists: Arc<Numbering>,
 }
 impl Document {
     /// Text of some comments to show it on hover.
@@ -520,8 +617,83 @@ impl Document {
     }
 }
 
+impl Block {
+    /// Nothing of it remains once the changes are accepted.
+    pub fn is_deleted(&self) -> bool {
+        let deleted = |c: &Option<Arc<Revision>>| c.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted);
+        match self {
+            Block::Paragraph(p) => deleted(&p.mark_revision) && p.chunks.iter().all(|t| deleted(&t.prop.change)),
+            Block::Table(t) => !t.rows.is_empty() && t.rows.iter().all(|r| r.deleted),
+        }
+    }
+}
+
+pub use ooxml::named_section::NamedSection;
+/// A named section, or a part of one that a page section cuts.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SectionPart {
+    /// Its element.
+    pub id: u32,
+    pub section: NamedSection,
+    /// Its first paragraph that can be edited; zero if none is seen.
+    pub first: u32,
+}
+/// Where the count of the notes starts again.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NoteRestart {
+    #[default]
+    Never,
+    Section,
+    /// Only the footnotes: which ones share a page is known when they are laid out.
+    Page,
+}
+/// Where the footnotes go.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NotePlace {
+    /// At the foot of the page.
+    #[default]
+    Foot,
+    /// Right after the text of the page.
+    Beneath,
+    /// Together, at the end of the document.
+    End,
+}
+/// How a kind of notes is numbered.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NoteRules {
+    /// Word name of the format; empty is `decimal`.
+    pub format: String,
+    pub start: i64,
+    pub restart: NoteRestart,
+}
+impl Document {
+    /// There is text that is not shown, nor written to the formats that have nothing like it.
+    pub fn has_hidden_sections(&self) -> bool {
+        self.named_sections.iter().any(|s| s.section.hidden)
+    }
+    /// The footnotes are numbered page by page: `Note::mark` is only a first guess.
+    pub fn notes_by_page(&self) -> bool {
+        self.note_rules[0].restart == NoteRestart::Page && self.note_place != NotePlace::End
+    }
+    /// The marks of the footnotes that restart on each page, given the notes of each one.
+    pub fn marks_by_page<'a>(&self, pages: impl Iterator<Item = &'a [usize]>) -> Vec<String> {
+        let mut v: Vec<String> = self.notes.iter().map(|n| n.mark.clone()).collect();
+        for p in pages {
+            let mut n = self.note_rules[0].start;
+            for i in p {
+                // One with a mark of its own is not counted.
+                if self.notes.get(*i).is_some_and(|x| !x.final_ && !x.mark.is_empty()) {
+                    v[*i] = number(n, &self.note_rules[0].format);
+                    n += 1;
+                }
+            }
+        }
+        v
+    }
+}
+
 pub use reader::{Images, Parts};
-pub use numbering::{number, symbol};
+pub use numbering::{number, symbol, Numbering};
 
 /// Walks all the paragraphs of the document: body, notes, headers and footers.
 pub fn all_paragraphs<'a>(d: &'a Document, f: &mut dyn FnMut(&'a Paragraph)) {
@@ -548,6 +720,8 @@ pub fn paragraphs<'a>(b: &'a [Block], f: &mut dyn FnMut(&'a Paragraph)) {
             Drawing::Rect { blocks, .. } => paragraphs(blocks, f),
             Drawing::Group(v) => v.iter().for_each(|x| drawing(&x.1, f)),
             Drawing::Figure { inside: Some(d), .. } => drawing(d, f),
+            Drawing::Art(a) => a.inside.iter().for_each(|d| drawing(d, f)),
+            Drawing::Turned(d, _) => drawing(d, f),
             _ => {}
         }
     }
@@ -567,3 +741,13 @@ pub fn paragraphs<'a>(b: &'a [Block], f: &mut dyn FnMut(&'a Paragraph)) {
 }
 #[cfg(test)]
 mod tests_typography;
+
+/// Word's `wrapText` (and VML's `side`) as a side.
+pub(crate) fn wrap_side(v: Option<&str>) -> WrapSide {
+    match v {
+        Some("left") => WrapSide::Left,
+        Some("right") => WrapSide::Right,
+        Some("largest") => WrapSide::Largest,
+        _ => WrapSide::Both,
+    }
+}

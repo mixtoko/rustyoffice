@@ -59,7 +59,10 @@ impl SlidesView {
         if self.tool().is_some() {
             return Cursor::Crosshair;
         }
-        if self.grip_at(x, y).is_some() {
+        if let Some(c) = self.curve_cursor(x, y) {
+            return c;
+        }
+        if self.crop_grip(x, y).is_some() || self.grip_at(x, y).is_some() {
             return Cursor::Crosshair;
         }
         if let Some((_, a)) = self.handle_at(x, y) {
@@ -74,7 +77,10 @@ impl SlidesView {
         match self.shape_at(sx, sy).and_then(|id| self.shape(id)) {
             Some(f) if !f.track.is_empty() => Cursor::Text,
             Some(_) => Cursor::Hand,
-            None => Cursor::Arrow,
+            None => match self.guide_grab(x, y) {
+                Some(Gesture::Guide { vertical, .. }) => if vertical { Cursor::ColResize } else { Cursor::RowResize },
+                _ => Cursor::Arrow,
+            },
         }
     }
     /// Text position under a point of the slide.
@@ -86,7 +92,7 @@ impl SlidesView {
             None => self.cell_at(id, sx, sy).map(|c| &c.text).or(f.text.as_ref()),
         };
         let Some(tv) = tv else { return BodyPos::default() };
-        let (sx, sy) = if f.rotation != 0. { rotate((sx, sy), f, -f.rotation) } else { (sx, sy) };
+        let (sx, sy) = rotate((sx, sy), f, -f.text_rotation());
         let far = |h: &presentation::Checkpoint| if sy < h.y { h.y - sy } else if sy > h.y + h.h { sy - h.y - h.h } else { 0. };
         let Some(m) = tv.checkpoints.iter().min_by(|a, b| far(a).total_cmp(&far(b))) else { return BodyPos::default() };
         let row: Vec<&presentation::Checkpoint> = tv.checkpoints.iter().filter(|h| h.para == m.para && h.line == m.line).collect();
@@ -124,7 +130,7 @@ fn over(f: &ShapeView, sx: f32, sy: f32, tol: f32) -> bool {
     x >= a - t && x <= a + w + t && y >= b - t && y <= b + h + t
 }
 /// New box when dragging a handle. With Shift, the corners keep the aspect ratio.
-fn resized_box(c: [f32; 4], handle: u8, d: (f32, f32), shift: bool) -> [f32; 4] {
+pub(super) fn resized_box(c: [f32; 4], handle: u8, d: (f32, f32), shift: bool) -> [f32; 4] {
     let [mut x0, mut y0, w, h] = c;
     let (mut x1, mut y1) = (x0 + w, y0 + h);
     let (left, right, up, bottom) = (matches!(handle, 0 | 6 | 7), matches!(handle, 2 | 3 | 4), matches!(handle, 0..=2), matches!(handle, 4..=6));
@@ -157,6 +163,13 @@ fn resized_box(c: [f32; 4], handle: u8, d: (f32, f32), shift: bool) -> [f32; 4] 
     }
     let (a, b) = (x0.min(x1), y0.min(y1));
     [a, b, (x1 - x0).abs().max(1.), (y1 - y0).abs().max(if h <= 0. { 0. } else { 1. })]
+}
+/// The word at a place of a text.
+pub(super) fn word_at(s: &str, i: usize) -> (usize, usize) {
+    let next = s.get(i..).and_then(|r| r.chars().next()).map_or(0, |c| c.len_utf8());
+    let a = neighbor(s, (i + next).min(s.len()), -1, true);
+    let b = neighbor(s, i, 1, true);
+    (a, s[..b].trim_end().len().max(a))
 }
 /// Neighbouring letter in a text, or the start or end of the word.
 fn neighbor(t: &str, i: usize, d: i32, word: bool) -> usize {
@@ -202,7 +215,7 @@ impl App {
         }
     }
     pub(in crate::ui) fn slides_click(&mut self, x: f32, y: f32, m: Mods, times: u32) -> Option<WindowCommand> {
-        if self.mode_click(x, y, times).is_some() {
+        if self.mode_click(x, y, m, times).is_some() {
             return None;
         }
         let (v, _) = self.slides_view()?;
@@ -214,7 +227,7 @@ impl App {
         if inside(s.panel, x, y) {
             v.panel_focus = true;
             if let Some(i) = v.thumb_at(x, y) {
-                if let Err(e) = v.go_to(i) {
+                if let Err(e) = v.pick(i, m) {
                     self.notify(e);
                 }
                 let (v, _) = self.slides_view()?;
@@ -232,9 +245,29 @@ impl App {
             return None;
         }
         self.dnd = Drag::Impress;
+        if self.curve_click(x, y, m, times) {
+            return None;
+        }
         let (v, f) = self.slides_view()?;
         v.ensure(f);
         let (sx, sy) = v.to_slide(x, y);
+        if v.tool().is_none() {
+            if let Some(k) = v.comment_at(x, y) {
+                v.gesture = Gesture::Comment { k, from: (sx, sy), d: (0., 0.) };
+                return None;
+            }
+        }
+        if let Some(g) = v.crop_grip(x, y) {
+            v.gesture = g;
+            return None;
+        }
+        v.extra.crop = None;
+        // Shift in a table chooses up to another cell.
+        if m.shift && v.text.is_some() && v.drag_cells(sx, sy) {
+            v.gesture = Gesture::Text;
+            return None;
+        }
+        v.extra.cells = None;
         // While typing: the cursor is placed or text is selected.
         if let Some(t) = v.text.clone() {
             // Another cell of the same table.
@@ -291,7 +324,13 @@ impl App {
                 return None;
             }
             let c = v.shape(id).map_or([0.; 4], |f| f.bbox);
-            v.gesture = Gesture::Size { id, handle, bbox0: c, bbox: c, from: (sx, sy), shift: m.shift };
+            // Pictures and what is set so keep their proportions; Shift does the opposite.
+            let keep = v.shape(id).is_some_and(|f| f.look.keep_ratio);
+            v.gesture = Gesture::Size { id, handle, bbox0: c, bbox: c, from: (sx, sy), shift: m.shift != keep };
+            return None;
+        }
+        if let Some(g) = v.guide_grab(x, y).filter(|g| matches!(g, Gesture::Guide { k: None, .. }) || v.shape_at(sx, sy).is_none()) {
+            v.gesture = g;
             return None;
         }
         match v.shape_at(sx, sy) {
@@ -362,6 +401,7 @@ impl App {
                 v.gesture = Gesture::Frame { from, until: (sx, sy) };
                 Cursor::Arrow
             }
+            Gesture::Text if v.drag_cells(sx, sy) => Cursor::Arrow,
             Gesture::Text => {
                 if let Some(id) = v.text.as_ref().map(|t| t.shape) {
                     let p = v.pos_at(id, sx, sy);
@@ -397,8 +437,21 @@ impl App {
                 }
                 Cursor::Hand
             }
+            Gesture::Crop { .. } => {
+                v.crop_drag(sx, sy);
+                Cursor::Crosshair
+            }
+            Gesture::Comment { k, from, .. } => {
+                v.gesture = Gesture::Comment { k, from, d: if still { (0., 0.) } else { (sx - from.0, sy - from.1) } };
+                Cursor::Hand
+            }
             Gesture::Nothing => Cursor::Arrow,
             Gesture::Create { .. } | Gesture::Freehand { .. } | Gesture::Endpoint { .. } => self.drawing_drag(sx, sy),
+            Gesture::Curve(_) => self.curve_drag(x, y),
+            Gesture::Guide { k, vertical, at } => {
+                v.gesture = Gesture::Guide { k, vertical, at: if still { at } else if vertical { sx } else { sy } };
+                if vertical { Cursor::ColResize } else { Cursor::RowResize }
+            }
         };
         (true, c)
     }
@@ -428,6 +481,17 @@ impl App {
                     v.sel = v.shapes().iter().filter(|f| f.bbox[0] >= x0 && f.bbox[1] >= y0 && f.bbox[0] + f.bbox[2] <= x1 && f.bbox[1] + f.bbox[3] <= y1).map(|f| f.id).collect();
                 }
             }
+            Gesture::Mini { a, moved: true, .. } if v.picked().len() > 1 => {
+                v.extra.pick_one = false;
+                let p = v.picked();
+                let k = p.iter().position(|j| *j == v.current).unwrap_or(0);
+                self.with_slides(|v, _| {
+                    let at = v.editor.as_mut().ok_or("no se puede editar")?.move_slides(&p, a)?;
+                    (v.current, v.extra.picked, v.extra.anchor) = (at + k, (at..at + p.len()).collect(), at);
+                    Ok(())
+                });
+            }
+            Gesture::Mini { moved: false, .. } => v.pick_released(),
             Gesture::Mini { de, a, moved: true } if a != de && a != de + 1 => {
                 let target = if a > de { a - 1 } else { a };
                 self.with_slides(|v, _| {
@@ -436,6 +500,10 @@ impl App {
                     Ok(())
                 });
             }
+            g @ Gesture::Crop { .. } => self.crop_release(g),
+            Gesture::Curve(g) => self.curve_release(g),
+            Gesture::Guide { k, vertical, at } => self.guide_release(k, vertical, at),
+            Gesture::Comment { k, d, .. } => self.comment_release(k, d),
             g @ (Gesture::Create { .. } | Gesture::Freehand { .. } | Gesture::Endpoint { .. }) => self.drawing_release(g),
             _ => {}
         }
@@ -515,8 +583,8 @@ impl App {
                     let (v, _) = self.slides_view().expect("vista");
                     if v.sel.is_empty() || v.text.is_some() {
                         self.impress_op(Op::Duplicate);
-                    } else if let Some(WindowCommand::Copy(s)) = self.duplicate_slides() {
-                        self.paste_slides(&s);
+                    } else {
+                        self.duplicate_apart();
                     }
                     return true;
                 }
@@ -617,10 +685,6 @@ impl App {
         }
         true
     }
-    /// Copies the selection to duplicate it with Ctrl+D.
-    fn duplicate_slides(&mut self) -> Option<WindowCommand> {
-        self.slides_cmd(Action::Copy)
-    }
     fn text_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
         let f = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
@@ -632,6 +696,12 @@ impl App {
             return true;
         }
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
+        if v.chosen_cells().is_some() && matches!(k, Key::Delete | Key::Backspace) {
+            self.empty_cells();
+            return true;
+        }
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
+        v.extra.cells = None;
         let moves = matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::Home | Key::End);
         if moves {
             let Some(e) = v.editor.as_mut() else { return false };
@@ -679,8 +749,8 @@ impl App {
                         // In points of the unrotated shape.
                         let f = v.shape(t.shape).cloned();
                         let q = match &f {
-                            Some(f) if f.rotation != 0. => rotate((xd, ty), f, f.rotation),
-                            _ => (xd, ty),
+                            Some(f) => rotate((xd, ty), f, f.text_rotation()),
+                            None => (xd, ty),
                         };
                         v.pos_at(t.shape, q.0, q.1)
                     } else if k == Key::Up {

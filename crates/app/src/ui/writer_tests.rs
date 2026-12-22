@@ -97,17 +97,28 @@ fn link_paragraph_and_characters() {
     assert_eq!(ed(&b).link_at(s).as_deref(), Some("https://ejemplo.org"));
     // Paragraph: indentation and alignment.
     b.app.make(Action::Writer(Extra::Paragraph));
-    if let Some(c) = b.app.writer_field(0) {
-        c.all();
-        c.insert("1,5");
+    {
+        use crate::ui::dialog::{paragraph as pa, Act};
+        b.paint();
+        b.app.dialog.as_mut().unwrap().set(pa::LEFT, "1,5");
+        for a in [Act::Choose(pa::ALIGN, 1), Act::Toggle(pa::KEEP_NEXT), Act::Button(pa::ALL), Act::Toggle(pa::SIDE), Act::Toggle(pa::CAP), Act::Accept] {
+            b.app.make(Action::Dialog(a));
+            b.paint();
+        }
+        assert!(b.app.dialog.is_none());
+        // Everything together, drop cap included, is one step.
+        assert_eq!(ed(&b).doc.sections[0].blocks.len(), 2);
+        b.key(Key::Char('z'), true);
+        assert_eq!(ed(&b).doc.sections[0].blocks.len(), 1);
+        b.key(Key::Char('y'), true);
+        let at = ed(&b).start();
+        let s = (at, at);
+        b.app.edit_word(|e, _| e.set_drop_cap(s, None));
     }
-    b.app.make(Action::Writer(Extra::Align(1)));
-    b.app.make(Action::Writer(Extra::Mark(0)));
-    b.app.make(Action::Writer(Extra::Accept));
     let Some(document::Block::Paragraph(p)) = ed(&b).doc.sections[0].blocks.first() else { panic!() };
     assert!((p.prop.left - 42.52).abs() < 0.1, "{}", p.prop.left);
     assert_eq!(p.prop.align, document::Align::Center);
-    assert!(p.prop.keep_next);
+    assert!(p.prop.keep_next && p.prop.borders[0].is_none() && p.prop.borders[1..].iter().all(Option::is_some));
     // Special characters: search by name and click.
     key(&mut b, Key::End, true, false);
     b.app.make(Action::Writer(Extra::SpecialChars));
@@ -132,7 +143,9 @@ fn notes_toc_and_bookmarks() {
     write(&mut b, "Cita");
     assert_eq!(ed(&b).doc.notes.len(), 1);
     key(&mut b, Key::Home, true, false);
-    b.app.make(Action::Writer(Extra::Index));
+    for a in [super::writer_layout::Am::Contents, super::writer_layout::Am::Accept] {
+        b.app.make(Action::WriterLayout(a));
+    }
     assert!(ed(&b).has_toc());
     // Inserting the table of contents is undone in one step.
     b.app.make(Action::Undo);
@@ -168,5 +181,39 @@ fn find_whole_words_and_paste_html() {
     key(&mut b, Key::Home, true, false);
     key(&mut b, Key::End, false, true);
     b.app.make(Action::Copy);
-    assert!(b.app.take_html().is_some_and(|h| h.contains("<b>dos</b>")));
+    let o = crate::clip::Offer::new(String::new(), b.app.take_extra());
+    assert!(o.html().is_some_and(|h| h.contains("<b>dos</b>")));
+}
+
+/// The line from a commented text to its comment goes below what floats over the text.
+#[test]
+fn the_line_of_a_comment_goes_below_floating_objects() {
+    let mut b = doc("Hola mundo");
+    select_back(&mut b, 5);
+    b.app.make(Action::Writer(Extra::Comment));
+    b.app.paste("Revisar");
+    key(&mut b, Key::Enter, false, false);
+    b.paint();
+    let k = {
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        v.zoom_real()
+    };
+    // Painted with the page: a box in front of the text hides its part of the line.
+    let Some(View::Word(v)) = b.app.tabs.first_mut().map(|t| &mut t.view) else { panic!() };
+    let g = &v.pages[0];
+    let (y, x) = (g.balloons[0].y + g.balloons[0].h, g.balloons[0].x + 60.);
+    assert_eq!(g.below, g.commands.len());
+    v.pages[0].commands.push(render::Command::Rect { x, y: y - 20., w: 100., h: 40., color: 0xFFFFFF });
+    let (w, h) = (900, 600);
+    let mut px = vec![0u32; w * h];
+    b.app.paint(&mut px, w, h, 1.);
+    let Some(View::Word(v)) = b.app.view() else { panic!() };
+    let (ox, oy) = v.origin(0);
+    let line = layout::author_color(&v.pages[0].balloons[0].data.author);
+    let near = |p: u32| (0..3).all(|i| (p >> (8 * i) & 255).abs_diff(line >> (8 * i) & 255) < 90);
+    let seen = |a: f32, z: f32| {
+        ((ox + a * k) as usize..(ox + z * k) as usize).any(|col| ((oy + y * k) as usize - 1..=(oy + y * k) as usize + 1).any(|py| near(px[py * w + col] & 0xFFFFFF)))
+    };
+    assert!(!seen(x + 2., x + 98.), "over the box");
+    assert!(seen(x + 104., x + 200.), "beside it");
 }

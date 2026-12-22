@@ -450,102 +450,16 @@ pub fn odf_path_str(c: &Path, sx: f64, sy: f64) -> String {
     o
 }
 
-/// ODF SVG path (`svg:d`) for polygons and paths: only M, L, C, Q, Z and their lower-case forms, H and V.
+/// ODF SVG path (`svg:d`) for polygons and paths.
 pub fn svg_path(d: &str, w: f64, h: f64) -> Path {
-    let mut cmds = vec![];
-    let b = d.as_bytes();
-    let mut i = 0;
-    let mut order = b'M';
-    let (mut pos, mut begin) = ((0., 0.), (0., 0.));
-    let num = |i: &mut usize| -> Option<f64> {
-        while b.get(*i).is_some_and(|c| c.is_ascii_whitespace() || *c == b',') {
-            *i += 1;
-        }
-        let s = *i;
-        if b.get(*i).is_some_and(|c| *c == b'-' || *c == b'+') {
-            *i += 1;
-        }
-        let mut point = false;
-        while let Some(c) = b.get(*i) {
-            if c.is_ascii_digit() {
-                *i += 1;
-            } else if *c == b'.' && !point {
-                point = true;
-                *i += 1;
-            } else if (*c == b'e' || *c == b'E') && *i > s {
-                *i += 1;
-                if b.get(*i).is_some_and(|c| *c == b'-' || *c == b'+') {
-                    *i += 1;
-                }
-            } else {
-                break;
-            }
-        }
-        std::str::from_utf8(&b[s..*i]).ok()?.parse().ok()
-    };
-    let mut turns = 0;
-    while i < b.len() && turns < 500_000 {
-        turns += 1;
-        while b.get(i).is_some_and(|c| c.is_ascii_whitespace() || *c == b',') {
-            i += 1;
-        }
-        let Some(&c) = b.get(i) else { break };
-        if c.is_ascii_alphabetic() {
-            order = c;
-            i += 1;
-            if matches!(order, b'Z' | b'z') {
-                cmds.push(Cmd::Z);
-                pos = begin;
-                continue;
-            }
-        }
-        let rel = order.is_ascii_lowercase();
-        let (ox, oy) = if rel { pos } else { (0., 0.) };
-        let before = i;
-        match order.to_ascii_uppercase() {
-            b'M' | b'L' => {
-                let (Some(x), Some(y)) = (num(&mut i), num(&mut i)) else { break };
-                let p = (ox + x, oy + y);
-                if order.eq_ignore_ascii_case(&b'M') {
-                    cmds.push(Cmd::M(p.0, p.1));
-                    begin = p;
-                    order = if rel { b'l' } else { b'L' };
-                } else {
-                    cmds.push(Cmd::L(p.0, p.1));
-                }
-                pos = p;
-            }
-            b'H' => {
-                let Some(x) = num(&mut i) else { break };
-                pos = (ox + x, pos.1);
-                cmds.push(Cmd::L(pos.0, pos.1));
-            }
-            b'V' => {
-                let Some(y) = num(&mut i) else { break };
-                pos = (pos.0, if rel { pos.1 + y } else { y });
-                cmds.push(Cmd::L(pos.0, pos.1));
-            }
-            b'C' => {
-                let v: Vec<f64> = (0..6).filter_map(|_| num(&mut i)).collect();
-                let [a, bb, c, d, x, y] = v[..] else { break };
-                cmds.push(Cmd::C([ox + a, oy + bb, ox + c, oy + d, ox + x, oy + y]));
-                pos = (ox + x, oy + y);
-            }
-            b'Q' => {
-                let v: Vec<f64> = (0..4).filter_map(|_| num(&mut i)).collect();
-                let [a, bb, x, y] = v[..] else { break };
-                cmds.push(Cmd::Q([ox + a, oy + bb, ox + x, oy + y]));
-                pos = (ox + x, oy + y);
-            }
-            _ => {
-                i += 1;
-            }
-        }
-        if i == before {
-            i += 1;
-        }
-    }
-    Path { w, h, cmds, fill: true, line: true }
+    use render::svg::Sec;
+    let cmds = render::svg::path(d).into_iter().map(|s| match s {
+        Sec::M(x, y) => Cmd::M(x, y),
+        Sec::L(x, y) => Cmd::L(x, y),
+        Sec::C(a, b, c, d, x, y) => Cmd::C([a, b, c, d, x, y]),
+        Sec::Z => Cmd::Z,
+    });
+    Path { w, h, cmds: cmds.collect(), fill: true, line: true }
 }
 
 #[cfg(test)]

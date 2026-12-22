@@ -4,20 +4,24 @@
 #[macro_use]
 mod lang;
 mod activation;
+mod a11y;
 mod settings;
 mod support;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod dnd;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod clipboard;
+mod clip;
 mod text_field;
 mod component;
 mod encrypted;
+mod file_link;
 mod formats;
 mod instance;
 mod ui;
 mod launcher;
 mod libreoffice;
+mod modify;
 mod package;
 mod templates;
 mod platform;
@@ -153,6 +157,9 @@ programa.
             empieza con la galería de plantillas
   --pdf ARCHIVO SALIDA.pdf
             pasa un documento a PDF sin abrir la ventana
+  --convert ARCHIVO SALIDA
+            guarda un documento en el formato de la extensión de SALIDA (.odt,
+            .xlsx, .csv, .pdf…) sin abrir la ventana
   --version muestra la versión
   --help    muestra esto
 
@@ -168,7 +175,7 @@ Para desarrollo y paquetes:
             escribe el .desktop del componente (lo usa install.sh)
   --components
             lista los componentes (lo usa install.sh)
-  --package plist|inno|metainfo [VERSIÓN]
+  --package plist|inno|wix|extensions|metainfo [VERSIÓN]
             datos para los paquetes de macOS, Windows y Linux";
 
 const HELP: &str = "Usage: rustyoffice [file...]
@@ -185,6 +192,9 @@ to its app: RustyWriter (text), RustyCalc (spreadsheets), RustyImpress
             start with the template gallery
   --pdf FILE OUTPUT.pdf
             convert a document to PDF without opening a window
+  --convert FILE OUTPUT
+            save a document in the format of OUTPUT's extension (.odt, .xlsx,
+            .csv, .pdf…) without opening a window
   --version show the version
   --help    show this
 
@@ -200,7 +210,7 @@ For development and packaging:
             write the component's .desktop file (used by install.sh)
   --components
             list the components (used by install.sh)
-  --package plist|inno|metainfo [VERSION]
+  --package plist|inno|wix|extensions|metainfo [VERSION]
             metadata for the macOS, Windows and Linux packages";
 
 /// Old Spanish spellings of the flags, still accepted: scripts, installed `.desktop` files and
@@ -252,9 +262,9 @@ fn help() -> &'static str {
 }
 
 /// Input steps for screenshots: `c:x,y` click, `d:` double click, `r:` right click, `m:` move,
-/// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click
+/// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click, `+:x,y` a Ctrl click
 /// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:templates`, `o:preferences` or
-/// `o:save-plantilla` open the common dialogs.
+/// `o:save-plantilla` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
 fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)) {
     use ui::{Mods, Key};
     let n = Mods::default();
@@ -285,6 +295,11 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
             ("s", Some((x, y))) => {
                 app.move_to(x, y);
                 app.press(x, y, Mods { shift: true, ..n }, 1);
+                app.release(x, y);
+            }
+            ("+", Some((x, y))) => {
+                app.move_to(x, y);
+                app.press(x, y, Mods { ctrl: true, ..n }, 1);
                 app.release(x, y);
             }
             ("a" | "A", _) => {
@@ -325,8 +340,15 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
                     "Delete" | "Supr" => Key::Delete,
                     "F5" => Key::F5,
                     "F7" => Key::F7,
+                    "F8" => Key::F8,
+                    "F9" => Key::F9,
                     "F10" => Key::F10,
                     "F11" => Key::F11,
+                    "F6" => Key::F6,
+                    "F3" => Key::F3,
+                    "F4" => Key::F4,
+                    "F12" => Key::F12,
+                    "Menu" => Key::ContextMenu,
                     "PageDown" | "AvPag" => Key::PageDown,
                     "PageUp" | "RePag" => Key::PageUp,
                     o => Key::Char(o.chars().next().unwrap_or(' ')),
@@ -356,9 +378,12 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
     }
 }
 
-fn to_pdf(a: &[String]) -> Result<(), String> {
+/// `--pdf` and `--convert`: the PDF goes through the print engine, the rest through Save As.
+fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
+    settings::keep_in_memory();
     let (file, output) = (a.first().ok_or(help())?, a.get(1).ok_or(help())?);
     let output = std::path::absolute(output).map_err(|e| e.to_string())?;
+    let pdf = pdf || output.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
     let (tx, rx) = std::sync::mpsc::channel();
     let tx = std::sync::Mutex::new(tx);
     let em: EventSender = Arc::new(move |e| {
@@ -379,6 +404,9 @@ fn to_pdf(a: &[String]) -> Result<(), String> {
             ui::View::Foreign(e) => return Err(e.clone()),
             _ => {}
         }
+        if !pdf {
+            return app.convert_to(&output);
+        }
         app.export(output.clone());
         requested = true;
     }
@@ -391,6 +419,7 @@ fn save_png(px: &[u32], w: usize, h: usize, output: &str) -> Result<(), String> 
 }
 
 fn screenshot(a: &[String]) -> Result<(), String> {
+    settings::keep_in_memory();
     let (file, output) = (a.first().ok_or(help())?, a.get(1).ok_or(help())?);
     let op = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).map(String::as_str);
     let num = |n: &str| op(n).and_then(|s| s.parse::<f32>().ok());
@@ -495,9 +524,9 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     }
     if let Some(p) = app.tabs.first() {
         match &p.view {
-            ui::View::Error(e) => say!("error: {e}"),
+            ui::View::Error(e) => say!("error: {}", lang::message(e)),
             ui::View::Foreign(_) => say!("sin vista propia"),
-            _ => p.warnings.iter().for_each(|a| say!("aviso: {a}")),
+            _ => p.warnings.iter().for_each(|a| say!("aviso: {}", lang::message(a))),
         }
     }
     save_png(&px, w, h, output)
@@ -596,7 +625,8 @@ fn main() {
             Ok(())
         }
         Some("--screenshot") => screenshot(&text[1..]),
-        Some("--pdf") => to_pdf(&text[1..]),
+        Some("--pdf") => to_file(&text[1..], true),
+        Some("--convert") => to_file(&text[1..], false),
         Some("--components") => {
             component::ALL.iter().for_each(|c| say!("{}", c.id()));
             Ok(())
@@ -613,7 +643,7 @@ fn main() {
     };
     platform::at_exit();
     if let Err(e) = r {
-        eprintln!("{}: {e}", Component::Office.id());
+        eprintln!("{}: {}", Component::Office.id(), lang::message(&e));
         std::process::exit(1);
     }
 }
