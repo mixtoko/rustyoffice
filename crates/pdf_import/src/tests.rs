@@ -43,6 +43,7 @@ BT /F1 24 Tf 72 700 Td (Hola ) Tj /F2 24 Tf [(mun) 20 (do)] TJ ET
 0 0 1 RG 2 w [6 3] 0 d 72 550 m 300 550 l S
 0.5 g 72 400 m 100 450 150 450 200 400 c h f
 q 50 0 0 50 300 600 cm /Im1 Do Q
+q 30 0 0 30 450 600 cm /Im2 Do Q
 q 20 0 0 20 400 600 cm BI /W 2 /H 2 /BPC 8 /CS /G ID \x00\xff\xff\x00 EI Q
 Q";
 
@@ -53,12 +54,13 @@ pub(crate) fn sample_objects() -> Vec<Vec<u8>> {
     vec![
         b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
         b"<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_vec(),
-        b"<</Type/Page/Parent 2 0 R/Resources<</Font<</F1 5 0 R/F2 6 0 R>>/XObject<</Im1 7 0 R>>>>/Contents 4 0 R>>".to_vec(),
+        b"<</Type/Page/Parent 2 0 R/Resources<</Font<</F1 5 0 R/F2 6 0 R>>/XObject<</Im1 7 0 R/Im2 9 0 R>>>>/Contents 4 0 R>>".to_vec(),
         stream("/Filter/FlateDecode", &zlib(CONTENT)),
         b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>".to_vec(),
         b"<</Type/Font/Subtype/Type1/BaseFont/Times-BoldItalic>>".to_vec(),
         stream("/Type/XObject/Subtype/Image/Width 4/Height 4/BitsPerComponent 8/ColorSpace/DeviceRGB/SMask 8 0 R/Filter/FlateDecode", &zlib(&rgb)),
         stream("/Type/XObject/Subtype/Image/Width 4/Height 4/BitsPerComponent 8/ColorSpace/DeviceGray", &alpha),
+        stream("/Type/XObject/Subtype/Image/Width 8/Height 8/BitsPerComponent 8/ColorSpace/DeviceRGB/Filter/DCTDecode", include_bytes!("../tests/fixtures/tiny.jpg")),
     ]
 }
 
@@ -79,11 +81,13 @@ fn a_page_with_everything() {
     assert!(x.contains("<draw:rect ") && x.contains("draw:fill-color=\"#ff0000\""));
     assert!(x.contains("<draw:line ") && x.contains("draw:stroke=\"dash\""));
     assert!(x.contains("<draw:path ") && x.contains("C"));
-    assert_eq!(x.matches("<draw:image ").count(), 2);
+    assert_eq!(x.matches("<draw:image ").count(), 3);
+    // The JPEG goes in as it is.
+    assert!(x.contains(".jpg\""), "{x}");
     let s = part(&c.odg, "styles.xml");
     assert!(s.contains("fo:page-width=\"612pt\"") && s.contains("<draw:stroke-dash "), "{s}");
     // The first box sits where the text was: 72 pt from the left, its baseline 92 pt down.
-    assert!(x.contains("svg:x=\"72pt\" svg:y=\"70.28pt\""), "{x}");
+    assert!(x.contains("svg:x=\"72pt\" svg:y=\"69.48pt\""), "{x}");
     // And it reads as a drawing without warnings.
     let p = odf::slides::to_pptx(&c.odg).unwrap();
     assert!(p.warnings.is_empty(), "{:?}", p.warnings);
@@ -94,6 +98,7 @@ fn compressed(objects: &[Vec<u8>]) -> Vec<u8> {
     let mut b = b"%PDF-1.7\n".to_vec();
     // Objects 1 to 3 (no streams) go in object stream 9; the others stay outside.
     let inside = [0usize, 1, 2, 4, 5];
+    let objects = &objects[..];
     let mut head = String::new();
     let mut body = vec![];
     for &i in &inside {
@@ -240,4 +245,62 @@ fn fonts_are_chosen_from_the_installed_ones() {
     let c = to_odg(assemble(&sample_objects(), "/Root 1 0 R"), None, &o).unwrap();
     let x = content_of(&c.odg);
     assert!(x.contains("\"Liberation Sans\"") && x.contains("\"DejaVu Serif\""), "{x}");
+}
+
+/// PDFs that LibreOffice exported from `tests/fixtures/*.fod?`, written by hand.
+fn fixture(n: &str) -> Vec<u8> {
+    std::fs::read(format!("{}/tests/fixtures/{n}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+}
+
+#[test]
+fn drawing_from_libreoffice() {
+    let c = to_odg(fixture("libreoffice-draw.pdf"), None, &Options::default()).unwrap();
+    let x = content_of(&c.odg);
+    assert!(x.contains(">Informe trimestral<"), "{x}");
+    // The paragraph is one box, with its italic words in their own span.
+    assert_eq!(x.matches("<draw:text-box>").count(), 2, "{x}");
+    assert!(x.contains("especialmente notable") && x.contains("fo:font-style=\"italic\""), "{x}");
+    // The rectangle is one, with its fill and its outline; the white page is not a shape.
+    assert_eq!(x.matches("<draw:rect ").count(), 1, "{x}");
+    assert!(!x.contains("#ffffff"));
+    assert!(x.contains("fo:color=\"#1f3864\"") && x.contains("draw:fill-color=\"#ff6600\"") && x.contains("draw:fill-color=\"#33aa33\""), "{x}");
+    assert!(x.contains("draw:stroke=\"dash\""));
+    assert_eq!(x.matches("<draw:image ").count(), 2, "{x}");
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    // A4 landscape-ish page of 21 x 14.8 cm.
+    let s = part(&c.odg, "styles.xml");
+    assert!(s.contains("fo:page-width=\"595.28pt\"") && s.contains("fo:page-height=\"419.53pt\""), "{s}");
+    assert!(odf::slides::to_pptx(&c.odg).unwrap().warnings.is_empty());
+}
+
+#[test]
+fn letter_from_libreoffice() {
+    let c = to_odg(fixture("libreoffice-writer.pdf"), None, &Options::default()).unwrap();
+    let x = content_of(&c.odg);
+    // The title, two paragraphs of several lines and a short one.
+    assert_eq!(x.matches("<draw:text-box>").count(), 4, "{x}");
+    assert!(x.contains("fo:text-align=\"justify\""), "{x}");
+    assert!(x.contains("Negrita aquí."));
+    assert!(x.contains("párrafo se unen en un solo cuadro"), "{x}");
+}
+
+#[test]
+fn password_from_libreoffice() {
+    // RC4 of 128 bits, revision 3.
+    assert_eq!(to_odg(fixture("libreoffice-password.pdf"), None, &Options::default()).err(), Some(Error::Password { wrong: false }));
+    let c = to_odg(fixture("libreoffice-password.pdf"), Some("clave"), &Options::default()).unwrap();
+    assert!(content_of(&c.odg).contains("Título de la carta"));
+}
+#[test]
+#[ignore]
+fn debug_dump() {
+    let d = Document::open(fixture("libreoffice-draw.pdf"), None).unwrap();
+    let (items, _) = d.items(0);
+    for i in items {
+        match i {
+            Item::Text(r) => eprintln!("T {:.2} {:.2} w{:.2} s{:.2} fw{:.2} {:?}", r.x, r.y, r.width, r.size, r.first_word, r.text),
+            Item::Path(p) => eprintln!("P {:?}", p.segs.len()),
+            Item::Image(_) => eprintln!("I"),
+        }
+    }
 }

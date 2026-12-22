@@ -121,7 +121,7 @@ pub(in crate::ui) fn drawing_file_menu() -> Vec<bar::Choice> {
 }
 /// Whether a file is an OpenDocument drawing (by its content, or a flat one by its root).
 pub(super) fn is_drawing(path: &Path) -> bool {
-    !path.as_os_str().is_empty() && crate::formats::odf(path) == Some(odf::Kind::Drawing)
+    !path.as_os_str().is_empty() && (crate::formats::odf(path) == Some(odf::Kind::Drawing) || crate::formats::pdf(path))
 }
 
 /// A connection site of a shape as drawn: 0 top, 1 left, 2 bottom, 3 right.

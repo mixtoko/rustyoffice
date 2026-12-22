@@ -235,7 +235,7 @@ pub fn convert(doc: &Document, pages: std::ops::Range<usize>, opts: &Options) ->
                 _ => "una parte del contenido del PDF no se ha podido leer",
             });
         }
-        for n in w.page(&doc.file, i, items) {
+        for n in w.page(&doc.file, size, items) {
             warn(n);
         }
     }

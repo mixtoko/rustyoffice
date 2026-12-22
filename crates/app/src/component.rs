@@ -185,7 +185,7 @@ impl Component {
             Class::Sheet | Class::Csv => return Some(Component::Calc),
             Class::Word => return Some(Component::Writer),
             // ODG is read with the presentation engine, but it is a drawing.
-            Class::Presentations if crate::formats::odf(p) == Some(odf::Kind::Drawing) => return Some(Component::Draw),
+            Class::Presentations if crate::formats::odf(p) == Some(odf::Kind::Drawing) || crate::formats::pdf(p) => return Some(Component::Draw),
             Class::Presentations => return Some(Component::Impress),
             _ => {}
         }
@@ -233,6 +233,13 @@ pub fn renamed(dir: &Path, old: &str, new: &str) -> PathBuf {
 /// Extensions of all components.
 pub fn all_extensions() -> Vec<&'static str> {
     EDITORS.iter().flat_map(|c| c.token().extensions.iter().copied()).chain(crate::formats::PLAIN_TEXT_EXTS.iter().copied()).collect()
+}
+
+/// What File > Open offers: the components' own files, and PDF for RustyDraw.
+pub fn open_extensions() -> Vec<&'static str> {
+    let mut v = all_extensions();
+    v.push("pdf");
+    v
 }
 
 /// Quotes a path for `Exec=`, as the `.desktop` specification requires.

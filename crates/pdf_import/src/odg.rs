@@ -9,6 +9,17 @@ use std::collections::HashMap;
 use std::fmt::Write;
 use std::io::Write as _;
 
+/// Whether a path covers the whole page.
+fn covers(segs: &[Seg], w: f64, h: f64) -> bool {
+    let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+    for s in segs {
+        if let Seg::M(x, y) | Seg::L(x, y) = *s {
+            b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
+        }
+    }
+    b[0] <= 1. && b[1] <= 1. && b[2] >= w - 1. && b[3] >= h - 1.
+}
+
 pub struct Writer<'a> {
     opts: &'a Options<'a>,
     styles: HashMap<String, String>,
@@ -183,11 +194,35 @@ impl<'a> Writer<'a> {
             let _ = write!(out, "<draw:line draw:style-name=\"{st}\" svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\"/>", pt(lines[0].0), pt(lines[0].1), pt(lines[1].0), pt(lines[1].1));
             return;
         }
-        let mut corners = lines.clone();
-        if corners.len() == 5 && corners[0] == corners[4] {
+        // Corners without the points in the middle of a side.
+        let mut corners: Vec<(f64, f64)> = vec![];
+        for q in &lines {
+            if corners.last().is_some_and(|c: &(f64, f64)| (c.0 - q.0).abs() < 0.01 && (c.1 - q.1).abs() < 0.01) {
+                continue;
+            }
+            corners.push(*q);
+            while corners.len() >= 3 {
+                let n = corners.len();
+                let (a, m, c) = (corners[n - 3], corners[n - 2], corners[n - 1]);
+                let straight = ((a.0 - m.0).abs() < 0.01 && (m.0 - c.0).abs() < 0.01) || ((a.1 - m.1).abs() < 0.01 && (m.1 - c.1).abs() < 0.01);
+                if !straight {
+                    break;
+                }
+                corners.remove(n - 2);
+            }
+        }
+        if corners.len() > 4 && (corners[0].0 - corners[corners.len() - 1].0).abs() < 0.01 && (corners[0].1 - corners[corners.len() - 1].1).abs() < 0.01 {
             corners.pop();
         }
-        let rect = only_lines && corners.len() == 4 && (0..4).all(|i| {
+        // The first point may be in the middle of a side too.
+        if corners.len() == 5 {
+            let (a, m, c) = (corners[4], corners[0], corners[1]);
+            if ((a.0 - m.0).abs() < 0.01 && (m.0 - c.0).abs() < 0.01) || ((a.1 - m.1).abs() < 0.01 && (m.1 - c.1).abs() < 0.01) {
+                corners.remove(0);
+            }
+        }
+        let closed = p.fill.is_some() || p.segs.last() == Some(&Seg::Z);
+        let rect = only_lines && closed && corners.len() == 4 && (0..4).all(|i| {
             let (a, c) = (corners[i], corners[(i + 1) % 4]);
             (a.0 - c.0).abs() < 0.01 || (a.1 - c.1).abs() < 0.01
         }) && b[2] - b[0] > 0.01 && b[3] - b[1] > 0.01;
@@ -231,6 +266,7 @@ impl<'a> Writer<'a> {
         para.push_str("/>");
         let ps = self.style("paragraph", para);
         let mut body = String::new();
+        let mut spans: Vec<(String, String)> = vec![];
         for (k, l) in b.lines.iter().enumerate() {
             for (j, s) in l.spans.iter().enumerate() {
                 let fam = self.family(&s.font.style);
@@ -252,9 +288,17 @@ impl<'a> Writer<'a> {
                         t.insert(0, ' ');
                     }
                 }
-                let _ = write!(body, "<text:span text:style-name=\"{ts}\">{}</text:span>", spaces(&t));
+                match spans.last_mut() {
+                    Some((n, text)) if *n == ts => text.push_str(&t),
+                    _ => spans.push((ts, t)),
+                }
             }
         }
+        for (ts, t) in spans {
+            let _ = write!(body, "<text:span text:style-name=\"{ts}\">{}</text:span>", spaces(&t));
+        }
+        // Layout puts half a line gap above a single line; a paragraph has its exact height.
+        let top_gap = if multi { top_gap } else { top_gap + 0.033 * first.size };
         let (bx, by) = if first.angle.abs() < 0.001 { (x, first.y - top_gap) } else { (first.x, first.y) };
         let place = if first.angle.abs() < 0.001 {
             format!("svg:x=\"{}\" svg:y=\"{}\"", pt(bx), pt(by))
@@ -324,7 +368,7 @@ impl<'a> Writer<'a> {
     }
 
     /// Adds a page. Gives what could not be converted.
-    pub fn page(&mut self, f: &File, _index: usize, items: Vec<Item>) -> Vec<&'static str> {
+    pub fn page(&mut self, f: &File, size: (f64, f64), items: Vec<Item>) -> Vec<&'static str> {
         self.npage += 1;
         let mut warnings = vec![];
         let mut out = String::new();
@@ -339,18 +383,48 @@ impl<'a> Writer<'a> {
                 w.block(&b, out);
             }
         };
-        for it in items {
-            match it {
-                Item::Text(r) => runs.push(r),
-                Item::Path(p) => {
-                    flush_text(self, &mut runs, &mut out);
+        let mut pending: Option<PathItem> = None;
+        let mut drawn = false;
+        let (pw, ph) = size;
+        let mut items = items.into_iter().peekable();
+        while let Some(it) = items.next() {
+            if !matches!(it, Item::Path(_)) {
+                if let Some(p) = pending.take() {
                     self.path(&p, &mut out);
                 }
+            }
+            match it {
+                Item::Text(r) => runs.push(r),
+                Item::Path(mut p) => {
+                    flush_text(self, &mut runs, &mut out);
+                    // The white page that some writers paint first is not a shape.
+                    if !drawn && p.stroke.is_none() && p.fill.is_some_and(|f| f.rgb == 0xFFFFFF && f.alpha == 1.) && covers(&p.segs, pw, ph) {
+                        continue;
+                    }
+                    drawn = true;
+                    // A fill and then a stroke of the same path: one shape with both.
+                    if let Some(prev) = pending.take() {
+                        if prev.stroke.is_none() && p.fill.is_none() && prev.segs == p.segs {
+                            p.fill = prev.fill;
+                        } else {
+                            self.path(&prev, &mut out);
+                        }
+                    }
+                    if p.stroke.is_none() && matches!(items.peek(), Some(Item::Path(_))) {
+                        pending = Some(p);
+                    } else {
+                        self.path(&p, &mut out);
+                    }
+                }
                 Item::Image(im) => {
+                    drawn = true;
                     flush_text(self, &mut runs, &mut out);
                     self.image(f, &im, &mut warnings, &mut out);
                 }
             }
+        }
+        if let Some(p) = pending.take() {
+            self.path(&p, &mut out);
         }
         flush_text(self, &mut runs, &mut out);
         let _ = write!(self.pages, "<draw:page draw:name=\"{}\" draw:master-page-name=\"M\">{out}</draw:page>", self.npage);

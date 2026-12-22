@@ -16,6 +16,11 @@ fn offered(c: Component) -> Vec<&'static str> {
     if c == Component::Writer {
         v.extend(TEXT_EXTS.iter().filter(|x| !c.token().extensions.contains(x)));
     }
+    // PDF files open in RustyDraw to be edited. Only in "Open with" on Windows and macOS: Linux
+    // desktop files do not get it, where the first program found can end up being the default.
+    if c == Component::Draw {
+        v.push("pdf");
+    }
     v
 }
 
@@ -67,6 +72,7 @@ fn uti(ext: &str) -> Option<&'static str> {
         "pot" => "com.microsoft.powerpoint.pot",
         "odg" => "org.oasis-open.opendocument.graphics",
         "otg" => "org.oasis-open.opendocument.graphics-template",
+        "pdf" => "com.adobe.pdf",
         _ => return None,
     })
 }

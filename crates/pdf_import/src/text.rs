@@ -23,6 +23,8 @@ pub struct Line {
     pub ascent: f64,
     pub spans: Vec<Span>,
     pub first_word: f64,
+    /// The first word has ended (a space came after it).
+    first_done: bool,
 }
 
 #[derive(Debug)]
@@ -83,9 +85,18 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
             Some((i, g)) => {
                 let l = &mut out[i];
                 let starts = r.text.starts_with(' ');
-                if g > 0.15 * r.size.min(l.size) && !starts && l.last_char() != Some(' ') {
+                let spaced = g > 0.15 * r.size.min(l.size) && !starts && l.last_char() != Some(' ');
+                if spaced {
                     if let Some(s) = l.spans.last_mut() {
                         s.text.push(' ');
+                    }
+                }
+                if !l.first_done {
+                    if spaced || starts {
+                        l.first_done = true;
+                    } else {
+                        l.first_word = l.width + g + r.first_word;
+                        l.first_done = r.text.contains(' ');
                     }
                 }
                 l.push(&r.text, &r);
@@ -98,7 +109,7 @@ pub fn lines(runs: Vec<Run>) -> Vec<Line> {
             None => {
                 let text = r.text.trim_start();
                 let lead = r.width * (1. - text.chars().count() as f64 / r.text.chars().count().max(1) as f64);
-                let mut l = Line { x: r.x + lead * r.angle.cos(), y: r.y + lead * r.angle.sin(), angle: r.angle, width: r.width - lead, size: r.size, ascent: r.font.ascent as f64 * r.size, spans: vec![], first_word: r.first_word - lead };
+                let mut l = Line { x: r.x + lead * r.angle.cos(), y: r.y + lead * r.angle.sin(), angle: r.angle, width: r.width - lead, size: r.size, ascent: r.font.ascent as f64 * r.size, spans: vec![], first_word: r.first_word - lead, first_done: text.contains(' ') };
                 l.push(text, &r);
                 out.push(l);
             }

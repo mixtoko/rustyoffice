@@ -567,7 +567,7 @@ impl<'a> Interp<'a> {
             }
             let fits = run.as_ref().is_some_and(|r| {
                 let (ex, ey) = (r.x + r.width * r.angle.cos(), r.y + r.width * r.angle.sin());
-                (ex - x).hypot(ey - y) < 0.05 * size && (r.size - size).abs() < 0.01 * size && (r.angle - angle).abs() < 0.01
+                (ex - x).hypot(ey - y) < 0.1 * size && (r.size - size).abs() < 0.01 * size && (r.angle - angle).abs() < 0.01
             });
             if !fits {
                 if let Some(r) = run.take() {

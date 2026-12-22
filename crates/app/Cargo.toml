@@ -11,6 +11,8 @@ document.workspace=true
 spreadsheet.workspace=true
 layout.workspace=true
 pdf.workspace=true
+# PDF files opened in RustyDraw (no dependencies of its own).
+pdf_import.workspace=true
 presentation.workspace=true
 odf.workspace=true
 binary.workspace=true

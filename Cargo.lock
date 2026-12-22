@@ -213,6 +213,7 @@ dependencies = [
  "odf",
  "ooxml",
  "pdf",
+ "pdf_import",
  "presentation",
  "qrcodegen",
  "render",
