@@ -330,7 +330,7 @@ impl App {
             app.set_pivot(d)
         };
         let mut f = Form::new("Agrupar un campo", items, Box::new(apply));
-        f.width = 380.;
+        (f.width, f.labels) = (460., 140.);
         if dates {
             // Several days go together only when there is nothing else.
             f.visible = |v, id| id != 3 || (10..10 + UNITS.len() as u8).all(|k| v.on(k) == (UNITS[UNITS.len() - 1 - (k - 10) as usize].0 == Unit::Days));

@@ -889,6 +889,34 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
     }
 }
 
+/// Refreshes the pivot tables, changes the groups of their fields and undoes it.
+fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
+    for i in 0..l.sheets.len().min(3) {
+        for k in 0..l.sheets[i].pivots().len().min(3) {
+            let Ok(d) = e.read_pivot(&l, i, k) else { continue };
+            let _ = e.refresh_pivot(&mut l, i, k);
+            let _ = e.bytes(&l);
+            for field in 0..spreadsheet::pivot::fields(&l, &d).len().min(6) {
+                let mut n = d.clone();
+                n.ungroup(&l, field);
+                let _ = e.change_pivot(&mut l, i, k, &n);
+                let column = n.column(field);
+                let done = match n.groupable(&l, column) {
+                    Some((true, ..)) => n.group_dates(&l, column, &ooxml::groups::UNITS.iter().map(|u| u.0).skip(field % 3).step_by(2).collect(), None, None, 1.),
+                    Some((false, min, max)) => n.group_numbers(&l, column, None, None, (max - min) / 7.),
+                    None => continue,
+                };
+                if done.is_ok() {
+                    let _ = e.change_pivot(&mut l, i, k, &n);
+                    let _ = e.bytes(&l);
+                }
+            }
+            while e.undo(&mut l, false).is_some() {}
+            let _ = e.bytes(&l);
+        }
+    }
+}
+
 /// Cells of a workbook that is only read.
 const MAX_CELLS: usize = 1 << 19;
 
@@ -919,6 +947,11 @@ fn sheets(b: &[u8]) -> bool {
         if let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) {
             let _ = e.bytes(&l);
             slicers(&mut e, l.clone());
+        }
+    }
+    if l.sheets.iter().any(|h| !h.pivots().is_empty()) {
+        if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+            pivots(&mut e, l.clone());
         }
     }
     // The tables, as Table Design and their filter buttons change them.

@@ -196,8 +196,10 @@ pub fn months() -> std::collections::HashMap<String, usize> {
         for list in [&c.months_short, &c.months] {
             for (k, m) in list.iter().enumerate() {
                 let m = m.to_lowercase();
-                o.entry(m.trim_end_matches('.').to_string()).or_insert(k + 1);
-                o.entry(m).or_insert(k + 1);
+                let bare = m.trim_end_matches('.');
+                // With its point or without it.
+                o.entry(format!("{bare}.")).or_insert(k + 1);
+                o.entry(bare.to_string()).or_insert(k + 1);
             }
         }
     }

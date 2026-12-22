@@ -394,3 +394,21 @@ fn too_many_groups_in_all() {
     println!("{:?}", t.elapsed());
     assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
 }
+
+/// A slicer that names its table hundreds of times works on it once.
+#[test]
+fn the_same_table_many_times() {
+    let (mut l, mut e) = workbook(&["Zona;N", "a;1", "b;2"]);
+    let mut d = def("A1:B3");
+    d.values[0].0 = 1;
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
+    e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![0] }).unwrap();
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let path = "xl/slicerCaches/slicerCache1.xml";
+    let t = part(&mut q, path);
+    let (a, z) = (t.find("<pivotTable ").unwrap(), t.find("</pivotTables>").unwrap());
+    q.set(path, format!("{}{}{}", &t[..a], t[a..z].repeat(500), &t[z..]).into_bytes());
+    let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let o = (0..l.sheets[0].objects.len()).find(|o| l.slicer(0, *o).is_some()).unwrap();
+    assert!(matches!(&l.slicer(0, o).unwrap().source, crate::slicers::Source::Pivot { parts, .. } if parts.len() == 1));
+}
