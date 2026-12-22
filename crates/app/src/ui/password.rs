@@ -49,6 +49,8 @@ pub enum SavePurpose {
     Unrestrict,
     /// Save a copy: the tab goes on with its own file.
     Copy,
+    /// The same, with lighter pictures.
+    Lighter,
     /// Export to a PDF that is then signed.
     SignedPdf,
     /// Write a picture of the document to its own file.
@@ -74,6 +76,27 @@ pub(super) struct Pending {
     modify: Option<super::modify::Chosen>,
 }
 
+/// What is kept here of a tab that goes to another window.
+pub(super) struct Carried {
+    pending: Vec<(u64, Pending)>,
+    printed: Vec<(PathBuf, PathBuf)>,
+}
+impl State {
+    /// What was confirmed does not go: it is asked again.
+    pub(super) fn take(&mut self, id: u64, path: &Path) -> Carried {
+        self.confirmed.take_if(|t| *t == id);
+        self.merge_confirmed.take_if(|t| *t == id);
+        let (pending, rest) = std::mem::take(&mut self.pending).into_iter().partition(|x| x.0 == id);
+        self.pending = rest;
+        let (printed, rest) = std::mem::take(&mut self.printed).into_iter().partition(|x| x.0 == path);
+        self.printed = rest;
+        Carried { pending, printed }
+    }
+    pub(super) fn put(&mut self, c: Carried) {
+        self.pending.extend(c.pending);
+        self.printed.extend(c.printed);
+    }
+}
 /// Passwords waiting for a save, and what protected documents leave behind.
 #[derive(Default)]
 pub(super) struct State {
@@ -377,6 +400,7 @@ impl App {
     pub(super) fn password_answer(&mut self, id: u64, purpose: SavePurpose, file: Option<PathBuf>) -> Option<WindowCommand> {
         let Some(path) = file else {
             self.following = After::Nothing;
+            self.forget_lighter();
             return None;
         };
         match purpose {
@@ -385,6 +409,7 @@ impl App {
             SavePurpose::RemovePassword => self.save_unprotected(id, path),
             SavePurpose::Unrestrict => self.save_unrestricted(id, path),
             SavePurpose::Copy => self.save_copy_to(id, path),
+            SavePurpose::Lighter => self.save_lighter_to(id, path),
             SavePurpose::SignedPdf => self.signing_event(id, super::signing::Message::Target(Some(path))),
             SavePurpose::FormCopy => self.pdf_form_event(id, super::impress::pdf_form::Message::Target(Some(path))),
             SavePurpose::Picture => {
@@ -482,7 +507,7 @@ impl App {
         let o = self.save_not_export(id, path);
         // If that save did not happen, the password does not wait for another one.
         self.password.pending.retain(|p| p.0 != id);
-        debug_assert!(o.is_none() || matches!(o, Some(WindowCommand::Quit)));
+        debug_assert!(matches!(o, None | Some(WindowCommand::Quit | WindowCommand::CloseWindow)));
     }
     /// Saves the file again in place, without its password to modify or its recommendation.
     fn remove_restrictions(&mut self) -> Option<WindowCommand> {

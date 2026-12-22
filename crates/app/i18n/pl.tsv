@@ -3852,6 +3852,23 @@ Parte que se oculta por cada lado, en % de la imagen:	Część ukryta z każdej 
 de -100 a 100	od -100 do 100
 eso no es una imagen	to nie jest obraz
 no puede quedar sin nada que ver	jakaś część musi pozostać widoczna
+Guardar una copia más ligera…	Zapisz lżejszą kopię…
+Guardar una copia más ligera	Zapisz lżejszą kopię
+220 puntos por pulgada (para imprimir)	220 punktów na cal (do druku)
+150 puntos por pulgada (para la pantalla)	150 punktów na cal (na ekran)
+96 puntos por pulgada (para el correo)	96 punktów na cal (do poczty)
+Dejar la que tienen	Pozostaw bez zmian
+Resolución de las imágenes	Rozdzielczość obrazów
+Quitar lo que está recortado	Usuń przycięte części
+Las imágenes ocupan	Obrazy zajmują
+En la copia ocuparán	W kopii zajmą
+{} (cambian {} de {})	{} (zmieni się {} z {})
+Las imágenes no se pueden aligerar más con estas opciones	Przy tych opcjach obrazów nie da się bardziej zmniejszyć
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Kopię zapisano w {0}: obrazy zmniejszyły się z {1} do {2}
+Calculando…	Obliczanie…
+Aún se está calculando	Obliczanie jeszcze trwa
+Este documento no tiene imágenes	Ten dokument nie zawiera obrazów
+Copia guardada, pero en ese formato las imágenes no se aligeran	Kopię zapisano, ale w tym formacie obrazy nie są zmniejszane
 Agrupar el campo…	Grupuj pole…
 Desagrupar el campo	Rozgrupuj pole
 Agrupar un campo	Grupowanie pola
@@ -3910,6 +3927,22 @@ Texto si no	Tekst w przeciwnym razie
 Texto si se cumple	Tekst, jeśli spełniony
 Valor (nada: vacío)	Wartość (nic: puste)
 es distinto de	jest różne od
+Nueva ventana	Nowe okno
+Cerrar la ventana	Zamknij okno
+No se ha guardado: ese archivo está abierto en otra ventana	Nie zapisano: ten plik jest otwarty w innym oknie
+Mover el documento a otra ventana	Przenieś dokument do innego okna
+Mover a otra ventana	Przenieś do innego okna
+Ventana nueva	Nowe okno
+No se puede mover el documento mientras hay algo en marcha con él	Nie można przenieść dokumentu, dopóki trwa na nim operacja
+No se ha movido: la otra ventana tiene un diálogo abierto	Nie przeniesiono: w drugim oknie jest otwarte okno dialogowe
+El PDF de «{}» todavía se está haciendo	Plik PDF dokumentu „{}” jest jeszcze tworzony
+«{}» todavía se está combinando	Korespondencja seryjna „{}” jest jeszcze w toku
+«{}» se está firmando	Trwa podpisywanie „{}”
+Si se cierra ahora, no se termina.	Jeśli zamkniesz teraz, nie zostanie dokończone.
+Si se cierra ahora, se queda sin firmar.	Jeśli zamkniesz teraz, nie zostanie podpisane.
+No terminarlo	Nie kończ
+Se cerrará cuando esté terminado	Zostanie zamknięte po zakończeniu
+Se cerrará cuando esté firmado	Zostanie zamknięte po podpisaniu
 Empieza	Zaczyna się
 Al acabar la presentación	Po zakończeniu pokazu
 Al pasar de diapositiva	Przy zmianie slajdu
@@ -3960,5 +3993,6 @@ Título del eje horizontal	Tytuł osi poziomej
 Título del eje secundario	Tytuł osi pomocniczej
 Título del eje vertical	Tytuł osi pionowej
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Prezentacja sama uruchamia zbyt wiele filmów lub dźwięków: kliknij te, których brakuje
+ese archivo está abierto en otra ventana	ten plik jest otwarty w innym oknie
 Láser	Laser
 ✓ Láser	✓ Laser

@@ -114,6 +114,30 @@ fn slides_of_powerpoint_copied() {
     assert!(count(&b, "ppt/diagrams/") >= 8 && count(&b, "ppt/charts/") >= 3, "{:?}", parts(&b).unwrap().iter().map(|p| &p.0).collect::<Vec<_>>());
 }
 
+/// A shape and a chart with their slide duplicated, and a master copied twice, saved by 0.4.4:
+/// the copies had no content type.
+#[test]
+fn what_0_4_4_saved_wrong_is_put_right() {
+    let old = include_bytes!("fixtures/untyped-parts-0.4.4.pptx").to_vec();
+    let before = testdir::package::problems(&old);
+    assert!(before.iter().any(|p| p.contains("charts/chart2.xml")) && before.iter().any(|p| p.contains("slideMaster3")), "{before:?}");
+    let mut f = Fonts::default();
+    let mut e = Editor::new(old.clone()).unwrap();
+    // Its shapes are read, and are drawn as in the slide it was copied from.
+    let draw = |e: &mut Editor, i, f: &mut Fonts| format!("{:?}", e.draw(i, f).unwrap().0.commands.len());
+    assert_eq!(draw(&mut e, 0, &mut f), draw(&mut e, 1, &mut f));
+    assert!(!e.is_modified(), "opening it changes nothing");
+    let (shape, body) = e.draw(0, &mut f).unwrap().1.iter().find_map(|s| Some((s.id, s.text.as_ref()?.body))).unwrap();
+    let p = presentation::edit::BodyPos { p: 0, i: 0 };
+    e.write(0, shape, body, p, p, "Hola", &[]).unwrap();
+    let b = e.bytes().unwrap();
+    check("saved again", &b);
+    // Only the list and the slide are other.
+    let new: std::collections::HashMap<_, _> = parts(&b).unwrap().into_iter().collect();
+    let other: Vec<String> = parts(&old).unwrap().into_iter().filter(|(n, d)| new.get(n) != Some(d)).map(|p| p.0).collect();
+    assert_eq!(other, ["[Content_Types].xml", "ppt/slides/slide1.xml"]);
+}
+
 #[test]
 fn charts_go_between_the_programs() {
     let (g, book) = chart();

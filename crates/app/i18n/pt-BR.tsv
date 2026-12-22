@@ -1096,6 +1096,23 @@ Quitada: {}	Removida: {}
 Quitar la palabra	Remover palavra
 Se añaden con el botón derecho sobre una palabra subrayada.	Clique com o botão direito em uma palavra sublinhada para adicioná-la.
 Se dan por buenas en todos los idiomas	Aceitas em todos os idiomas
+Guardar una copia más ligera…	Salvar uma cópia mais leve…
+Guardar una copia más ligera	Salvar uma cópia mais leve
+220 puntos por pulgada (para imprimir)	220 pontos por polegada (para imprimir)
+150 puntos por pulgada (para la pantalla)	150 pontos por polegada (para a tela)
+96 puntos por pulgada (para el correo)	96 pontos por polegada (para e-mail)
+Dejar la que tienen	Deixar a que têm
+Resolución de las imágenes	Resolução das imagens
+Quitar lo que está recortado	Remover o que está cortado
+Las imágenes ocupan	As imagens ocupam
+En la copia ocuparán	Na cópia ocuparão
+{} (cambian {} de {})	{} (mudam {} de {})
+Las imágenes no se pueden aligerar más con estas opciones	As imagens não podem ficar mais leves com estas opções
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Cópia salva em {0}: as imagens passam de {1} para {2}
+Calculando…	Calculando…
+Aún se está calculando	Ainda está sendo calculado
+Este documento no tiene imágenes	Este documento não tem imagens
+Copia guardada, pero en ese formato las imágenes no se aligeran	Cópia salva, mas nesse formato as imagens não ficam mais leves
 Agrupar el campo…	Agrupar o campo…
 Desagrupar el campo	Desagrupar o campo
 Agrupar un campo	Agrupar um campo
@@ -1123,6 +1140,15 @@ El formulario de «{}» se está guardando	O formulário de “{}” está sendo
 Si se cierra ahora, se pierde lo que has rellenado.	Se fechar agora, você perde o que preencheu.
 Se cerrará cuando acabe de guardarse el formulario	Será fechado quando o formulário for salvo
 El formulario no se ha guardado	O formulário não foi salvo
+No se ha guardado: ese archivo está abierto en otra ventana	Não salvo: esse arquivo está aberto em outra janela
+No se puede mover el documento mientras hay algo en marcha con él	Não é possível mover o documento enquanto houver uma operação em andamento
+No se ha movido: la otra ventana tiene un diálogo abierto	Não movido: a outra janela está com uma caixa de diálogo aberta
+El PDF de «{}» todavía se está haciendo	O PDF de “{}” ainda está sendo criado
+«{}» todavía se está combinando	A mala direta de “{}” ainda está em andamento
+«{}» se está firmando	“{}” está sendo assinado
+Si se cierra ahora, se queda sin firmar.	Se fechar agora, não será assinado.
+Se cerrará cuando esté terminado	Fechará quando estiver concluído
+Se cerrará cuando esté firmado	Fechará quando estiver assinado
 Al pasar de diapositiva	Ao mudar de slide
 Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Os vídeos abrem no reprodutor do sistema, que decide quando parar e se repete.
 Solo, al llegar a la diapositiva	Sozinho, ao chegar ao slide
@@ -1151,3 +1177,4 @@ Solo se han pasado las primeras {} diapositivas	Só foram criados os primeiros {
 no hay dónde dejar el archivo	não há onde colocar o arquivo
 Etiquetas de datos	Rótulos de dados
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A apresentação inicia sozinha vídeos ou sons demais: clique nos que faltarem
+ese archivo está abierto en otra ventana	esse arquivo está aberto em outra janela

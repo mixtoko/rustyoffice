@@ -3916,6 +3916,23 @@ Parte que se oculta por cada lado, en % de la imagen:	Parte ocultada em cada lad
 de -100 a 100	de -100 a 100
 eso no es una imagen	isso não é uma imagem
 no puede quedar sin nada que ver	tem de ficar alguma parte visível
+Guardar una copia más ligera…	Guardar uma cópia mais leve…
+Guardar una copia más ligera	Guardar uma cópia mais leve
+220 puntos por pulgada (para imprimir)	220 pontos por polegada (para imprimir)
+150 puntos por pulgada (para la pantalla)	150 pontos por polegada (para o ecrã)
+96 puntos por pulgada (para el correo)	96 pontos por polegada (para o correio)
+Dejar la que tienen	Deixar a que têm
+Resolución de las imágenes	Resolução das imagens
+Quitar lo que está recortado	Remover o que está recortado
+Las imágenes ocupan	As imagens ocupam
+En la copia ocuparán	Na cópia ocuparão
+{} (cambian {} de {})	{} (mudam {} de {})
+Las imágenes no se pueden aligerar más con estas opciones	As imagens não podem ficar mais leves com estas opções
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Cópia guardada em {0}: as imagens passam de {1} para {2}
+Calculando…	A calcular…
+Aún se está calculando	Ainda está a ser calculado
+Este documento no tiene imágenes	Este documento não tem imagens
+Copia guardada, pero en ese formato las imágenes no se aligeran	Cópia guardada, mas nesse formato as imagens não ficam mais leves
 Agrupar el campo…	Agrupar o campo…
 Desagrupar el campo	Desagrupar o campo
 Agrupar un campo	Agrupar um campo
@@ -3974,6 +3991,22 @@ Texto si no	Texto caso contrário
 Texto si se cumple	Texto se for verdade
 Valor (nada: vacío)	Valor (nada: vazio)
 es distinto de	é diferente de
+Nueva ventana	Nova janela
+Cerrar la ventana	Fechar a janela
+No se ha guardado: ese archivo está abierto en otra ventana	Não guardado: esse ficheiro está aberto noutra janela
+Mover el documento a otra ventana	Mover o documento para outra janela
+Mover a otra ventana	Mover para outra janela
+Ventana nueva	Nova janela
+No se puede mover el documento mientras hay algo en marcha con él	Não é possível mover o documento enquanto houver uma operação em curso
+No se ha movido: la otra ventana tiene un diálogo abierto	Não movido: a outra janela tem um diálogo aberto
+El PDF de «{}» todavía se está haciendo	O PDF de «{}» ainda está a ser criado
+«{}» todavía se está combinando	A impressão em série de «{}» ainda está em curso
+«{}» se está firmando	«{}» está a ser assinado
+Si se cierra ahora, no se termina.	Se fechar agora, não será concluído.
+Si se cierra ahora, se queda sin firmar.	Se fechar agora, não ficará assinado.
+No terminarlo	Não concluir
+Se cerrará cuando esté terminado	Fecha quando estiver concluído
+Se cerrará cuando esté firmado	Fecha quando estiver assinado
 Empieza	Começa
 Al acabar la presentación	No fim da apresentação
 Al pasar de diapositiva	Ao mudar de diapositivo
@@ -4024,5 +4057,6 @@ Título del eje horizontal	Título do eixo horizontal
 Título del eje secundario	Título do eixo secundário
 Título del eje vertical	Título do eixo vertical
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A apresentação inicia sozinha demasiados vídeos ou sons: clique nos que faltarem
+ese archivo está abierto en otra ventana	esse ficheiro está aberto noutra janela
 Láser	Laser
 ✓ Láser	✓ Laser
