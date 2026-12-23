@@ -325,7 +325,9 @@ impl SheetView {
             return false;
         }
         let (b, c) = (self.bbox(r), self.body());
-        inside(c, x, y) && (x - b[0] - b[2]).abs() <= 5. && (y - b[1] - b[3]).abs() <= 5.
+        // Less towards the inside of a cell seen from afar, which has to have where to click.
+        let near = |p: f32, len: f32| p <= 5. && p >= -(len / 4.).min(5.);
+        inside(c, x, y) && near(x - b[0] - b[2], b[2]) && near(y - b[1] - b[3], b[3])
     }
     /// Object under the mouse.
     pub fn object_at(&self, x: f32, y: f32) -> Option<usize> {
@@ -389,6 +391,12 @@ impl SheetView {
             s.cur = (r.f1, r.c1);
             s.others.clear();
         }
+    }
+    /// Chooses what has just been pasted: if it starts out of sight, it is seen from its first cell.
+    pub fn choose_pasted(&mut self, r: Range) {
+        self.choose(Range::single(r.f0, r.c0));
+        self.focus();
+        self.choose(r);
     }
     /// Several ranges at once, from the first one.
     pub fn choose_all(&mut self, mut v: Vec<Range>) {

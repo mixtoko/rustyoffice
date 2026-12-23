@@ -25,9 +25,9 @@ pub(super) fn gesture(b: &mut Bench, how: &str, (x, y): (f32, f32)) {
         _ => {
             b.app.press(x, y, shift, 1);
             if how == "drag" {
-                b.app.move_to(x + 6., y + 1.);
-                b.app.move_to(x + 24., y + 2.);
-                b.app.release(x + 24., y + 2.);
+                b.app.move_to(x + 6., y);
+                b.app.move_to(x + 24., y);
+                b.app.release(x + 24., y);
             } else {
                 b.app.release(x, y);
             }
@@ -109,7 +109,7 @@ fn in_a_text() {
                     b.paint();
                 }
                 b.app.move_to(450., 400.);
-                let mark = if on == "picture" { "Picture" } else { on };
+                let mark = if matches!(on, "picture" | "Equation") { "Picture" } else { on };
                 let at = (0..400).find_map(|_| {
                     b.app.wheel(0., 120., Mods::default());
                     b.paint();
@@ -119,14 +119,68 @@ fn in_a_text() {
                 if on == "picture" {
                     at.0 += 80.;
                 }
+                if on == "Equation" {
+                    // It is alone in the paragraph before, in the middle of the line.
+                    let Some(View::Word(v)) = b.app.view() else { panic!() };
+                    at = (v.origin(0).0 + v.pages[0].width / 2. * v.k(), at.1 - 48.);
+                }
                 let before = seen(&mut b);
                 gesture(&mut b, how, at);
                 let m = moved(&before, &seen(&mut b));
                 let Some(View::Word(v)) = b.app.view() else { panic!() };
                 let said = v.current_selection().map(|s| (v.editor().unwrap().logical(s.1.p), s.0 != s.1));
                 println!("{changed} {on} {how}: moved {m} {said:?}");
-                if m > 1. {
-                    bad.push(format!("{changed} {on} {how}: {m}"));
+                let there = match on {
+                    "Equation" => "\u{1}",
+                    "picture" => "Picture\u{1}",
+                    _ => on,
+                };
+                let there = matches!(how, "menu" | "shift") || said.as_ref().is_some_and(|s| s.0.starts_with(there));
+                if m > 1. || !there {
+                    bad.push(format!("{changed} {on} {how}: {m} {said:?}"));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// The same with the other files of text, seen from near, from far and on several pages.
+#[test]
+fn in_other_texts() {
+    let d = testdir::TempDir::new("gesture-others");
+    let mut from = Bench::new();
+    from.open("others.docx", &text_file());
+    let mut bad = vec![];
+    for ext in ["docx", "odt", "rtf", "txt", "html", "md"] {
+        let path = d.join(format!("o.{ext}"));
+        from.app.convert_to(&path).unwrap();
+        let file = std::fs::read(&path).unwrap();
+        for zoom in [0, 3, -5] {
+            for how in HOWS {
+                let mut b = Bench::new();
+                b.open(&format!("o.{ext}"), &file);
+                b.app.move_to(450., 400.);
+                for _ in 0..(zoom as i32).abs() {
+                    b.app.wheel(0., if zoom > 0 { -90. } else { 90. }, Mods { ctrl: true, ..Default::default() });
+                    b.paint();
+                }
+                for _ in 0..4 {
+                    b.app.wheel(0., 330., Mods::default());
+                    b.paint();
+                }
+                let Some((i, at)) = (20..150).find_map(|i| Some((i, place_of(&b, &format!("{i}")).filter(|p| p.1 > 300. && p.0 < 860.)?))) else {
+                    bad.push(format!("{ext} {zoom}: nothing seen"));
+                    continue;
+                };
+                let before = seen(&mut b);
+                gesture(&mut b, how, at);
+                let m = moved(&before, &seen(&mut b));
+                let Some(View::Word(v)) = b.app.view() else { panic!() };
+                let said = v.current_selection().map(|s| (v.editor().unwrap().logical(s.1.p), s.0 != s.1)).unwrap_or_default();
+                println!("{ext} {zoom} {how} on {i}: moved {m} {said:?}");
+                if m > 1. || how != "menu" && !said.0.contains(&i.to_string()) {
+                    bad.push(format!("{ext} {zoom} {how} on {i}: {m} {said:?}"));
                 }
             }
         }
@@ -158,12 +212,17 @@ fn a_picture_dropped() {
         assert!(moved(&before, &seen(&mut b)) < 1., "{changed} {before:?} {:?}", seen(&mut b));
         let Some(View::Word(v)) = b.app.view() else { panic!() };
         let s = v.editor().unwrap().logical(v.current_selection().unwrap().1.p);
-        assert!(s.contains(&i.to_string()), "{changed} {i} {s}");
+        assert!(s.replace('\u{1}', "").contains(&i.to_string()), "{changed} {i:?} {s:?}");
     }
 }
 
 #[test]
 fn in_a_sheet() {
+    in_sheets("xlsx", 0);
+    in_sheets("ods", 3);
+    in_sheets("csv", -4);
+}
+fn in_sheets(ext: &str, zoom: i32) {
     let mut e = Bench::new();
     e.app.new_workbook();
     e.wait();
@@ -171,7 +230,7 @@ fn in_a_sheet() {
     e.app.paste_from(&mut c);
     e.paint();
     let d = testdir::TempDir::new("gesture-sheet");
-    let path = d.join("g.xlsx");
+    let path = d.join(format!("g.{ext}"));
     e.app.convert_to(&path).unwrap();
     let plain = std::fs::read(&path).unwrap();
     let mut bad = vec![];
@@ -179,7 +238,7 @@ fn in_a_sheet() {
         for how_is in ["plain", "frozen", "split", "hidden"] {
             for how in HOWS {
                 let mut b = Bench::new();
-                b.open("g.xlsx", &plain);
+                b.open(&format!("g.{ext}"), &plain);
                 if changed {
                     b.write_and_enter("7");
                 }
@@ -201,6 +260,10 @@ fn in_a_sheet() {
                 b.cell_at("A1");
                 b.paint();
                 b.app.move_to(300., 450.);
+                for _ in 0..zoom.abs() {
+                    b.app.wheel(0., if zoom > 0 { -90. } else { 90. }, Mods { ctrl: true, ..Default::default() });
+                    b.paint();
+                }
                 b.app.wheel(0., 1200., Mods::default());
                 b.app.wheel(0., 37., Mods::default());
                 b.paint();
@@ -213,10 +276,10 @@ fn in_a_sheet() {
                 gesture(&mut b, how, place);
                 let m = moved(&before, &seen(&mut b));
                 let sel = b.sheet_selection();
-                println!("{changed} {how_is} {how} row {row}: moved {m} {sel:?}");
-                let there = how == "menu" || sel.0 .1 >= row - 1 && sel.1 .0 == row - 1;
+                println!("{ext} {changed} {how_is} {how} row {row}: moved {m} {sel:?}");
+                let there = how == "menu" || sel == ((row - 1, row - 1), (row - 1, 1));
                 if m > 1. || !there && how != "shift" {
-                    bad.push(format!("{changed} {how_is} {how} {row}: {m} {sel:?}"));
+                    bad.push(format!("{ext} {changed} {how_is} {how} {row}: {m} {sel:?}"));
                 }
             }
         }
@@ -253,4 +316,179 @@ impl Bench {
         let (r, c) = self.a_sheet().selection().unwrap();
         ((r.f0, r.f1), c)
     }
+}
+
+/// Typing and pasting go where the cursor is, and it is seen again; so it is in a sheet, whose
+/// frozen and split parts take the mouse each in its own place.
+#[test]
+fn keys_and_panes_of_a_sheet() {
+    let rows = (1..=300).map(|i| format!("{i};b{i};{i}")).collect::<Vec<_>>().join("\n");
+    for how in ["type", "paste", "delete"] {
+        let mut b = Bench::new();
+        b.open("k.csv", rows.as_bytes());
+        b.app.move_to(300., 400.);
+        b.app.wheel(0., 2000., Mods::default());
+        b.paint();
+        let far = b.sheet_box("A1")[1];
+        assert!(far < 0.);
+        match how {
+            "type" => b.write_and_enter("77"),
+            "paste" => b.app.paste_from(&mut crate::clip::Memory(Some(crate::clip::Offer::new("77".into(), None)))),
+            _ => drop(b.app.key(Key::Delete, Mods::default(), None)),
+        }
+        b.paint();
+        let v = b.a_sheet();
+        assert_eq!(v.workbook.visible(&v.sheet().unwrap(), 0, 0), if how == "delete" { "" } else { "77" }, "{how}");
+        println!("{how}: from {far} to {}", b.sheet_box("A1")[1]);
+        if how != "delete" {
+            assert!(b.sheet_box("A1")[1] > 0., "{how}");
+        }
+    }
+    for split in [false, true] {
+        let mut b = Bench::new();
+        b.open("p.csv", rows.as_bytes());
+        b.cell_at("C4");
+        b.app.make(if split { Action::Dialog(dialog::Act::Calc(calc_tools::CalcAct::Split)) } else { Action::Freeze });
+        b.paint();
+        let top = b.sheet_box("B2");
+        let top = (top[0] + 5., top[1] + top[3] / 2.);
+        b.app.move_to(400., 450.);
+        b.app.wheel(0., 1500., Mods::default());
+        b.paint();
+        let before = seen(&mut b);
+        gesture(&mut b, "click", top);
+        assert!(moved(&before, &seen(&mut b)) < 1., "{split}");
+        assert_eq!(b.sheet_selection().1, (1, 1), "{split}");
+    }
+}
+
+fn picture() -> Vec<u8> {
+    crate::clip::encode_png(&image::RgbaImage::from_pixel(120, 80, image::Rgba([20, 160, 60, 255]))).unwrap()
+}
+struct Copied;
+impl crate::clip::Render for Copied {
+    fn formats(&self) -> Vec<&'static str> {
+        vec![crate::clip::PNG]
+    }
+    fn render(&self, _: &str) -> Option<Vec<u8>> {
+        Some(picture())
+    }
+}
+
+/// On a picture and on a chart of a sheet that were out of sight.
+#[test]
+fn on_what_is_over_the_cells() {
+    let mut e = Bench::new();
+    e.app.new_workbook();
+    e.wait();
+    e.app.edit(|e, v| {
+        e.write(&mut v.workbook, 0, vec![(20, 0, "1".into()), (21, 0, "2".into())])?;
+        e.insert_image(&mut v.workbook, 0, (60, 1), picture(), "png", (120, 80))?;
+        e.insert_chart(&mut v.workbook, 0, ::spreadsheet::Range { f0: 20, c0: 0, f1: 21, c1: 0 }, 0)
+    });
+    let d = testdir::TempDir::new("gesture-objects");
+    for ext in ["xlsx", "ods"] {
+        let path = d.join(format!("o.{ext}"));
+        e.app.convert_to(&path).unwrap();
+        let file = std::fs::read(&path).unwrap();
+        for changed in [false, true] {
+            for which in 0..2 {
+                for how in HOWS {
+                    let mut b = Bench::new();
+                    b.open(&format!("o.{ext}"), &file);
+                    if changed {
+                        b.write_and_enter("7");
+                    }
+                    b.app.move_to(300., 400.);
+                    let mut at = None;
+                    for _ in 0..60 {
+                        at = b.a_sheet().object_box(which).filter(|c| c[1] > 220. && c[1] + 60. < 560.);
+                        if at.is_some() {
+                            break;
+                        }
+                        b.app.wheel(0., 40., Mods::default());
+                        b.paint();
+                    }
+                    let at = at.unwrap_or_else(|| panic!("{ext} {which} is not seen"));
+                    let before = seen(&mut b);
+                    gesture(&mut b, how, (at[0] + 30., at[1] + 20.));
+                    let m = moved(&before, &seen(&mut b));
+                    let picked = b.a_sheet().selected;
+                    println!("{ext} {changed} {which} {how}: moved {m} {picked:?}");
+                    assert!(m < 1. && (how == "menu" || picked == Some(which)), "{ext} {changed} {which} {how}: {m} {picked:?}");
+                }
+            }
+        }
+    }
+}
+
+/// Dropped files fall where they are let go; what is pasted out of sight is brought into it.
+#[test]
+fn pictures_on_a_sheet() {
+    let rows = (1..=300).map(|i| format!("{i};b{i};{i}")).collect::<Vec<_>>().join("\n");
+    let d = testdir::TempDir::new("gesture-drop-sheet");
+    let png = d.join("a.png");
+    std::fs::write(&png, picture()).unwrap();
+    for dropped in [true, false] {
+        let mut b = Bench::new();
+        b.open("k.csv", rows.as_bytes());
+        b.app.move_to(300., 400.);
+        b.app.wheel(0., 2000., Mods::default());
+        b.paint();
+        let before = seen(&mut b);
+        let row = b.row_under(350.);
+        let c = b.sheet_box(&format!("C{row}"));
+        if dropped {
+            b.app.handle_event(Event::Dropped(vec![png.clone()], Some((c[0] + 9., c[1] + 9.))));
+        } else {
+            b.app.paste_from(&mut crate::clip::Memory(Some(crate::clip::Offer::new(String::new(), Some(std::sync::Arc::new(Copied))))));
+        }
+        b.paint();
+        let o = b.a_sheet().object_box(0);
+        println!("{dropped}: {o:?} {c:?}");
+        let o = o.expect("in sight");
+        if dropped {
+            assert!(moved(&before, &seen(&mut b)) < 1. && (o[0] - c[0]).abs() < 3. && (o[1] - c[1]).abs() < 3.);
+        }
+    }
+}
+
+/// A key, a paste and an order of the menus that writes show the place where they write.
+#[test]
+fn keys_and_orders_in_a_text() {
+    let file = text_file();
+    let mut bad = vec![];
+    for changed in [false, true] {
+        for how in ["type", "paste", "enter", "table", "down", "all", "copy", "undo"] {
+            let mut b = Bench::new();
+            b.open("k.docx", &file);
+            if changed {
+                b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+                b.paint();
+            }
+            b.app.move_to(450., 400.);
+            b.app.wheel(0., 3000., Mods::default());
+            b.paint();
+            let before = seen(&mut b);
+            match how {
+                "type" => drop(b.app.key(Key::Char('q'), Mods::default(), Some("q"))),
+                "enter" => drop(b.app.key(Key::Enter, Mods::default(), None)),
+                "down" => drop(b.app.key(Key::Down, Mods::default(), None)),
+                "table" => drop(b.app.make(Action::Table(2, 2))),
+                "all" => drop(b.app.make(Action::All)),
+                "copy" => drop(b.app.make(Action::Copy)),
+                "undo" => drop(b.app.make(Action::Undo)),
+                _ => b.app.paste_from(&mut crate::clip::Memory(Some(crate::clip::Offer::text("pasted")))),
+            }
+            b.paint();
+            let y = seen(&mut b)[1];
+            println!("{changed} {how}: {} to {y}", before[1]);
+            // The arrows of a text just opened start from what is seen.
+            let still = matches!(how, "all" | "copy") || !changed && matches!(how, "undo" | "down");
+            if ((y - before[1]).abs() < 1.) != still || !still && y < 0. {
+                bad.push(format!("{changed} {how}: {} to {y}", before[1]));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
 }
