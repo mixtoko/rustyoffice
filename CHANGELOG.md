@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **A chart can be saved as a picture**, from its menu, and in RustyCalc, RustyImpress and RustyDraw a picture as it was put in.
 - **While a file is edited, LibreOffice and RustyOffice in another computer say that it is open and by whom**, with the same
   file beside it that LibreOffice leaves. Only looking at it leaves nothing.
 - **RustyWriter turns pictures and shapes with the mouse**, by the handle over them (Shift, in steps of 15 degrees). What is turned is
@@ -14,6 +15,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- After inserting a caption the cursor is at its end: what was typed went before its label.
 - **Slides made with PowerPoint's Designer are seen with their background**: the shape it puts over the whole slide, filled with the
   background, was painted with the colour of its style. The same when saving them as ODP.
 - `--convert` and `--pdf` of a CSV that leaves doubts (its separator, its encoding) read it as it seems to be, and no longer crash.

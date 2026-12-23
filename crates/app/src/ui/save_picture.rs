@@ -16,7 +16,8 @@ pub(super) fn chart_entry() -> bar::Choice {
 impl App {
     /// The chosen picture or chart, and the extension it goes with.
     fn chosen_as_file(&mut self) -> Option<(Vec<u8>, String)> {
-        if self.chosen_chart() {
+        let in_a_sheet = matches!(self.view(), Some(View::Sheet(v)) if v.selected.is_some_and(|k| v.sheet().is_some_and(|h| matches!(h.objects.get(k).map(|o| &o.content), Some(::spreadsheet::Content::Chart(_))))));
+        if in_a_sheet || self.chosen_chart() {
             return self.chosen_chart_png().map(|b| (b, "png".into()));
         }
         let (b, named) = match self.tabs.get_mut(self.current).map(|p| &mut p.view)? {
@@ -77,7 +78,7 @@ mod tests {
 
     fn save(b: &mut Bench, to: &Path) -> String {
         let order = Action::Shared(Cmd::File(Op::SaveObject));
-        let Some(WindowCommand::SaveAs { id, name, purpose, .. }) = b.app.make(order) else { panic!("no name is asked for") };
+        let Some(WindowCommand::SaveAs { id, name, purpose, .. }) = b.app.make(order) else { panic!("no name is asked for: {:?}", b.app.tabs[0].note) };
         b.app.handle_event(purpose.answer(id, Some(to.to_path_buf())));
         name
     }
@@ -97,7 +98,7 @@ mod tests {
             new(&mut b.app);
             b.wait();
             let id = b.app.tabs[0].id;
-            b.app.set_image(id, from.clone());
+            b.app.handle_event(Event::Image(id, from.clone()));
             b.paint();
             let to = d.join("b.jpg");
             assert_eq!(save(&mut b, &to), "imagen.jpg");
