@@ -392,7 +392,7 @@ impl Walk {
         let Some((p, n)) = hidden.take() else { return };
         self.covered += 1;
         // Black whatever format it had, that could tell something too.
-        let prop = PropC { background: Some(0), color: Some(0), underline: None, underline_color: None, overline: None, strike: false, double_strike: false, small_caps: false, position: 0, raise: 0., char_spacing: 0., link: None, ..(*p).clone() };
+        let prop = PropC { background: Some(0), color: Some(0), underline: None, underline_color: None, overline: None, strike: false, double_strike: false, small_caps: false, fx: Default::default(), position: 0, raise: 0., char_spacing: 0., link: None, ..(*p).clone() };
         o.push(Run { prop: Arc::new(prop), content: RunContent::Text(vec![BLOCK; n.div_ceil(8)].join(" ")) });
     }
     /// Text boxes whose text goes on from one to the next: the first one has all of it, and what

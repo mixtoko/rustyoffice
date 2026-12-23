@@ -206,8 +206,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     if e.n_footnotes > 0 {
         rels.set("footnotes", "footnotes.xml", false);
-        let gap = d.note_gap.map(|g| format!("<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{}\" w:lineRule=\"exact\"/></w:pPr>", tw(g))).unwrap_or_default();
-        let x = format!("{X}<w:footnotes {NAMESPACES}><w:footnote w:type=\"separator\" w:id=\"-1\"><w:p>{gap}<w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>{}</w:footnotes>", e.notes);
+        let line = super::references::docx_separator(d);
+        let x = format!("{X}<w:footnotes {NAMESPACES}><w:footnote w:type=\"separator\" w:id=\"-1\">{line}</w:footnote><w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>{}</w:footnotes>", e.notes);
         parts.push(("word/footnotes.xml".into(), x.into_bytes()));
         if !e.notes_rels.v.is_empty() {
             parts.push(("word/_rels/footnotes.xml.rels".into(), e.notes_rels.xml().into_bytes()));
@@ -573,12 +573,17 @@ impl DocxWriter<'_> {
             let _ = write!(o, "<w:numPr><w:ilvl w:val=\"{l}\"/><w:numId w:val=\"{n}\"/></w:numPr>");
         }
         o.push_str(super::typography::docx_line_numbers(p));
-        if let Some(bs) = &p.borders {
+        if p.borders.is_some() || p.between.is_some() {
+            let bs = p.borders.clone().unwrap_or_default();
             o.push_str("<w:pBdr>");
             for (i, n) in [(0, "top"), (2, "left"), (1, "bottom"), (3, "right")] {
                 if let Some(x) = &bs[i] {
-                    o.push_str(&border(n, x.as_ref()));
+                    let x = border(n, x.as_ref());
+                    o.push_str(&p.box_shadow.map_or(x.clone(), |v| x.replace("/>", if v { " w:shadow=\"1\"/>" } else { " w:shadow=\"0\"/>" })));
                 }
+            }
+            if let Some(x) = &p.between {
+                o.push_str(&border("between", x.as_ref()));
             }
             o.push_str("</w:pBdr>");
         }
@@ -909,9 +914,8 @@ impl DocxWriter<'_> {
                     let rr = rpr(&r, None);
                     let ref_ = if *final_ { "endnoteReference" } else { "footnoteReference" };
                     self.run(o, &rr, &format!("<w:{ref_} w:id=\"{n}\"/>"));
-                    let mark = if *final_ { "endnoteRef" } else { "footnoteRef" };
                     let saved = self.change.take();
-                    self.prefix = Some(format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:{mark}/></w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>"));
+                    self.prefix = Some(super::references::docx_note_mark(self.d, *final_));
                     let mut b = String::new();
                     let mut nrels = std::mem::take(if *final_ { &mut self.endnotes_rels } else { &mut self.notes_rels });
                     self.blocks(body, &mut b, &mut nrels);

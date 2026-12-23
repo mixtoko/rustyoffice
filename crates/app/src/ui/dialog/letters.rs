@@ -26,6 +26,12 @@ pub(in super::super) const OVERLINE: u8 = 82;
 const OVERLINE_COLOR: u8 = 83;
 pub(in super::super) const LANGUAGE: u8 = 84;
 
+pub(in super::super) const STRETCH: u8 = 85;
+pub(in super::super) const OUTLINE: u8 = 86;
+pub(in super::super) const SHADOW: u8 = 87;
+pub(in super::super) const RELIEF: u8 = 88;
+const RELIEFS: [(&str, i8); 3] = [("Ninguno", 0), ("Realzado", 1), ("Grabado", -1)];
+
 pub(super) struct Character {
     pub now: Letters,
     pub before: Letters,
@@ -43,6 +49,10 @@ fn languages(now: u16) -> Vec<(u16, String)> {
     v
 }
 
+/// Width of the letters, with its sign or not.
+fn stretch(s: &str) -> Option<u16> {
+    number(s.trim_end_matches('%')).map(|v| v.round()).filter(|v| (1. ..=600.).contains(v)).map(|v| v as u16)
+}
 fn points(v: f32) -> String {
     format!("{}", (v * 100.).round() / 100.).replace('.', ",")
 }
@@ -58,7 +68,7 @@ impl App {
 impl Character {
     /// The dialog for some letters, with what its fields say.
     pub fn of(l: Letters, cell: bool) -> (Character, Vec<(u8, String)>) {
-        let fields = vec![(FONT, l.font.clone()), (SIZE, picker::size_text(l.size)), (SPACING, points(l.spacing)), (RAISE, points(l.raise.unwrap_or(0.)))];
+        let fields = vec![(FONT, l.font.clone()), (SIZE, picker::size_text(l.size)), (SPACING, points(l.spacing)), (RAISE, points(l.raise.unwrap_or(0.))), (STRETCH, l.fx.unwrap_or_default().stretch.to_string())];
         (Character { now: l.clone(), before: l, cell }, fields)
     }
     /// What has to change, or what is wrong.
@@ -66,6 +76,7 @@ impl Character {
         picker::read_size(d.text(SIZE)).ok_or("El tamaño va de 1 a 1638 puntos")?;
         number(d.text(SPACING).trim_end_matches("pt")).filter(|v| v.abs() <= 200.).ok_or("El espacio entre letras va de -200 a 200 puntos")?;
         number(d.text(RAISE).trim_end_matches("pt")).filter(|v| v.abs() <= 200.).ok_or("La altura va de -200 a 200 puntos")?;
+        stretch(d.text(STRETCH)).ok_or("La anchura de las letras va del 1 al 600 %")?;
         Ok(self.before.changes(&self.result(d)))
     }
     /// With what is in the fields; those that make no sense, as they were.
@@ -84,6 +95,9 @@ impl Character {
         }
         if let Some(v) = self.before.raise.and_then(|r| measure(RAISE, r)) {
             l.raise = Some(v);
+        }
+        if let (Some(now), Some(was)) = (&mut l.fx, self.before.fx) {
+            now.stretch = changed(STRETCH, was.stretch.to_string()).and_then(stretch).unwrap_or(was.stretch);
         }
         l
     }
@@ -118,6 +132,9 @@ impl Content for Character {
         if let Some(h) = l.hidden {
             style.push(check(77, "Oculto", h));
         }
+        if let Some(x) = l.fx {
+            style.extend([check(OUTLINE, "Contorno", x.outline), check(SHADOW, "Sombra", x.shadow)]);
+        }
         let mut v = vec![
             vec![tag("Fuente"), Control::Combo { id: FONT, width: 250., kind: picker::Kind::Font }, tag("Tamaño"), Control::Combo { id: SIZE, width: 76., kind: picker::Kind::Size }],
             style,
@@ -128,16 +145,22 @@ impl Content for Character {
             vec![tag("Espacio entre letras (pt)"), Control::TextField { id: SPACING, width: 60. }],
             vec![Control::Sample(Box::new(self.result(d)))],
         ];
+        if l.fx.is_some() {
+            v[6].extend([tag("Anchura (%)"), Control::TextField { id: STRETCH, width: 60. }]);
+        }
         if let (Some(now), Some(was)) = (l.lang, self.before.lang) {
             let v2 = languages(was);
             let at = v2.iter().position(|x| x.0 == now).unwrap_or(0);
-            v[6].extend([tag("Idioma"), Control::Dropdown { id: LANGUAGE, width: 170., options: v2.into_iter().map(|x| x.1).collect(), selected: at }]);
+            v.insert(7, vec![tag("Idioma"), Control::Dropdown { id: LANGUAGE, width: 170., options: v2.into_iter().map(|x| x.1).collect(), selected: at }]);
         }
         if let Some(over) = l.overline {
             let kind = over.map(|x| x.0);
             let mut row = vec![tag("Suprarrayado"), list(OVERLINE, 130., UNDERLINES.iter().map(|x| x.0).collect(), UNDERLINES.iter().position(|x| x.1 == kind).unwrap_or(0))];
             if let Some((_, color)) = over {
                 row.extend([tag("Color"), Control::Color { id: OVERLINE_COLOR, color }]);
+            }
+            if let Some(x) = l.fx {
+                row.extend([tag("Relieve"), list(RELIEF, 120., RELIEFS.iter().map(|x| x.0).collect(), RELIEFS.iter().position(|r| r.1 == x.relief).unwrap_or(0))]);
             }
             v.insert(4, row);
         }
@@ -150,6 +173,9 @@ impl Content for Character {
             Act::Toggle(71) => l.italic = !l.italic,
             Act::Toggle(80) => l.underline = if l.underline.is_some() { None } else { Some(Underline::Simple) },
             Act::Toggle(81) => l.strike = (l.strike == 0) as u8,
+            Act::Toggle(OUTLINE) => l.fx.iter_mut().for_each(|x| x.outline = !x.outline),
+            Act::Toggle(SHADOW) => l.fx.iter_mut().for_each(|x| x.shadow = !x.shadow),
+            Act::Choose(RELIEF, i) => l.fx.iter_mut().for_each(|x| x.relief = RELIEFS[i as usize % 3].1),
             Act::Toggle(77) => l.hidden = l.hidden.map(|h| !h),
             Act::Choose(UNDERLINE, i) => l.underline = UNDERLINES[i as usize % UNDERLINES.len()].1,
             Act::Choose(OVERLINE, i) => l.overline = Some(UNDERLINES[i as usize % UNDERLINES.len()].1.map(|k| (k, l.overline.flatten().and_then(|x| x.1)))),

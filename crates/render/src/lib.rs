@@ -17,6 +17,7 @@ pub mod canvas;
 pub mod image_read;
 pub mod image_write;
 mod jpeg_turn;
+pub mod letter_look;
 pub mod lighter;
 pub mod look;
 pub mod orientation;
@@ -24,6 +25,7 @@ pub mod pattern;
 pub mod presets;
 pub mod sprite;
 
+pub use letter_look::LetterLook;
 pub use figure::{Figure, LineCap, LineJoin, Paint, Stroke};
 pub use fonts::{families, Face, Shape, Fonts};
 pub use canvas::{image_size, Painter};

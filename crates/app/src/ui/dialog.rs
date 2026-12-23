@@ -27,13 +27,14 @@ mod lists;
 #[cfg(test)]
 pub(super) use lists::{BEFORE as LIST_BEFORE, BOLD as LIST_BOLD, COLOR as LIST_COLOR, FOLLOW as LIST_FOLLOW, ON as LIST_ON, START as LIST_START};
 #[cfg(test)]
-pub(super) use letters::{SIZE as LETTERS_SIZE, LANGUAGE as LETTERS_LANGUAGE, OVERLINE as LETTERS_OVERLINE, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
+pub(super) use letters::{SIZE as LETTERS_SIZE, LANGUAGE as LETTERS_LANGUAGE, OUTLINE as LETTERS_OUTLINE, OVERLINE as LETTERS_OVERLINE, RELIEF as LETTERS_RELIEF, SHADOW as LETTERS_SHADOW, STRETCH as LETTERS_STRETCH, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 mod mailings;
 mod names;
 mod new_table;
 pub(super) mod books;
 mod pages;
 mod header_footer;
+mod sort_text;
 mod story;
 pub(super) mod style;
 pub(super) mod form;

@@ -27,6 +27,8 @@ pub struct Painter {
     usage: u64,
     /// For the text of metafiles; made when the first one is painted.
     fonts: Option<Box<crate::Fonts>>,
+    /// Of the letters with a line around, made when the first one is painted.
+    outlines: Option<Box<crate::letter_look::Outlines>>,
     /// Metafiles this one is inside of.
     depth: u8,
 }
@@ -150,12 +152,10 @@ impl Painter {
                     if t < 1. || outside {
                         continue;
                     }
-                    let (s, c) = rotation.to_radians().sin_cos();
-                    for g in &shape.glyphs {
-                        let (gx, gy) = (g.x * t, g.y * t);
-                        let px = x + gx * c - gy * s;
-                        let py = y - gx * s - gy * c;
-                        self.glyph(l, &shape.faces[g.face as usize], g.id, t, px, py, *color, *rotation);
+                    if shape.look.is_painted_plain() {
+                        self.letters(l, shape, (x, y), t, *color, *rotation);
+                    } else {
+                        self.dressed(l, shape, (x, y), t, *color, *rotation);
                     }
                 }
                 Command::Image { x, y, w, h, data, clip } => {
@@ -177,9 +177,34 @@ impl Painter {
         }
     }
 
+    fn letters(&mut self, l: &mut Canvas, shape: &crate::Shape, (x, y): (f32, f32), t: f32, color: Color, rotation: f32) {
+        let (s, c) = rotation.to_radians().sin_cos();
+        for g in &shape.glyphs {
+            let (gx, gy) = (g.x * t, g.y * t);
+            let px = x + gx * c - gy * s;
+            let py = y - gx * s - gy * c;
+            self.glyph(l, &shape.faces[g.face as usize], g.id, t, px, py, color, rotation, shape.look.stretch);
+        }
+    }
+    /// Hollow, with a shadow or in relief.
+    #[inline(never)]
+    fn dressed(&mut self, l: &mut Canvas, shape: &crate::Shape, (x, y): (f32, f32), t: f32, color: Color, rotation: f32) {
+        if let Some((d, under)) = shape.look.under(color) {
+            // It is seen however small the letters are.
+            let d = d.signum() * (d.abs() * t).max(1.);
+            self.letters(l, shape, (x + d, y + d), t, under, rotation);
+        }
+        self.letters(l, shape, (x, y), t, shape.look.inside(color), rotation);
+        let Some((color, thickness)) = shape.look.contour(color) else { return };
+        let stroke = crate::Stroke { thickness: thickness * t, color, alpha: 1., dash: crate::Dash::Solid, cap: Default::default(), join: Default::default() };
+        for contours in self.outlines.get_or_insert_with(Default::default).letters(shape, (x, y), t, rotation) {
+            self.figure(l, &Figure { contours, fill: None, stroke: Some(stroke) }, 1., 0., 0.);
+        }
+    }
+
     /// Draws a letter for the first time.
     #[inline(never)]
-    fn new_glyph(&mut self, c: &Face, k: GlyphKey, t: f32, rotation: f32) -> Glyph {
+    fn new_glyph(&mut self, c: &Face, k: GlyphKey, t: f32, rotation: f32, stretch: f32) -> Glyph {
         let (_, id, _, sub, _) = k;
         if self.bits.len() > MAX_GLYPHS {
             self.bits = Vec::new();
@@ -199,6 +224,10 @@ impl Painter {
         let mut tr = None;
         if c.fake_italic {
             tr = Some(Transform::skew(Angle::from_degrees(12.), Angle::from_degrees(0.)));
+        }
+        if stretch != 1. {
+            let g = Transform::scale(stretch, 1.);
+            tr = Some(tr.map_or(g, |s| s.then(&g)));
         }
         if rotation != 0. {
             let g = Transform::rotation(Angle::from_degrees(rotation));
@@ -225,7 +254,7 @@ impl Painter {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn glyph(&mut self, l: &mut Canvas, c: &Arc<Face>, id: u16, t: f32, x: f32, y: f32, color: Color, rotation: f32) {
+    fn glyph(&mut self, l: &mut Canvas, c: &Arc<Face>, id: u16, t: f32, x: f32, y: f32, color: Color, rotation: f32, stretch: f32) {
         if !(x.abs() < 1e6 && y.abs() < 1e6) || t > 2000. {
             return;
         }
@@ -235,10 +264,12 @@ impl Painter {
         } else {
             (x.round() as i32, 0)
         };
-        let k = (c.key, id, (t * 32.).round() as u32, sub, rotation as i16);
+        // Faces are numbered from one: the rest of the key says how wide, nothing for 1.
+        let wide = ((stretch.to_bits() ^ 1f32.to_bits()) as u64) << 32;
+        let k = (c.key ^ wide, id, (t * 32.).round() as u32, sub, rotation as i16);
         let m = match self.glyphs.get(&k) {
             Some(m) => *m,
-            None => self.new_glyph(c, k, t, rotation),
+            None => self.new_glyph(c, k, t, rotation, stretch),
         };
         if m.w > 0 {
             l.blend_mask(&m, &self.bits[m.begin..], fx + m.left, y.round() as i32 - m.up, color);

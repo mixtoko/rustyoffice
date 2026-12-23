@@ -4,7 +4,7 @@
 //! Only the word that overflows each line is looked at, and only in the paragraphs being laid
 //! out again; the points of each word are cached by `spellcheck::hyphen`.
 use crate::pages::Engine;
-use crate::paragraph::{letter_space, Atom, Kind};
+use crate::paragraph::{look_of, spaced, Atom, Kind};
 use crate::SourcePos;
 use document::{Paragraph, PropC};
 use std::sync::Arc;
@@ -32,11 +32,12 @@ impl Engine<'_> {
             return None;
         }
         let hyphen = self.f.shape_text(&a.face, "-");
+        let hyphen = if a.prop.fx == Default::default() { hyphen } else { Arc::new(hyphen.dressed(look_of(a.prop.fx), 0.)) };
         let hw = hyphen.width * a.size;
         let b = points.iter().rev().map(|p| *p as usize).find(|&b| b < text.len() && text.is_char_boundary(b) && f.x_of(b) * a.size + hw <= room)?;
         let part = |m: &mut Self, s: &str, from: usize| {
             let f = m.f.shape_kern(&a.face, s, crate::paragraph::kerned(&a.prop));
-            let f = letter_space(&f, a.prop.char_spacing / a.size);
+            let f = spaced(&f, &a.prop, a.size);
             Atom { width: f.width * a.size, kind: Kind::Text(f), source: SourcePos { begin: a.source.begin + from as u32, ..a.source }, ..a.clone() }
         };
         let mut first = part(self, &text[..b], 0);

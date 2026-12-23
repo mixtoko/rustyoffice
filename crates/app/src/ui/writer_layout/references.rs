@@ -79,6 +79,7 @@ impl App {
                 am("Fuentes bibliográficas…", "", Am::Sources),
                 am("Bibliografía", "", Am::Bibliography),
                 am("Numeración de las notas…", "", Am::NotesDialog),
+                am("Línea de las notas al pie…", "", Am::NoteLineDialog),
                 rule(),
                 am("Actualizar índices y referencias", "F9", Am::UpdateAll),
             ];

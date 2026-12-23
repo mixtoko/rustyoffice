@@ -608,3 +608,73 @@ fn the_page_has_its_background() {
     let (x, s) = shapes(&again);
     assert!(x.contains("<a:blip ") && s.contains(&(16, 26)), "{s:?}");
 }
+
+/// The signs around the number of the notes and the line above them, from one format to the other.
+#[test]
+fn signs_and_line_of_the_notes() {
+    let mut e = Editor::blank();
+    let at = (e.start(), e.start());
+    e.insert_note(at, false).unwrap();
+    e.insert_note(at, true).unwrap();
+    e.set_note_signs(at, false, &["[".into(), "]&".into()]).unwrap();
+    e.set_note_line(at, Some(document::NoteLine { width: 0.4, thickness: 2., color: 0x2060C0, side: 1 })).unwrap();
+    let mut docx = e.bytes().unwrap();
+    for _ in 0..2 {
+        let odt = from_docx(&docx).unwrap().bytes;
+        let s = part(&odt, "styles.xml");
+        assert!(s.contains("style:num-prefix=\"[\" style:num-suffix=\"]&amp; \"") && s.contains("note-class=\"endnote\" style:num-suffix=\" \""), "{s}");
+        assert!(s.contains("style:line-style=\"solid\" style:adjustment=\"right\" style:rel-width=\"40%\" style:color=\"#2060C0\"") && s.contains("footnote-sep style:width=\"2pt\""), "{s}");
+        // They are not in the text too.
+        let c = part(&odt, "content.xml");
+        assert!(!c.contains("]&amp;"), "{c}");
+        docx = to_docx(&odt).unwrap().bytes;
+        let d = open(&docx);
+        let l = d.note_line.unwrap();
+        assert!((l.width - 0.4).abs() < 0.01 && l.thickness == 2. && l.color == 0x2060C0 && l.side == 1, "{l:?}");
+        let mut t = vec![];
+        for n in &d.notes {
+            document::paragraphs(&n.blocks, &mut |p| t.push(p.text()));
+        }
+        t.sort();
+        assert_eq!(t, ["[1]& ", "i "]);
+    }
+    e.set_note_line(at, Some(document::NoteLine::NONE)).unwrap();
+    let odt = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    assert!(part(&odt, "styles.xml").contains("style:line-style=\"none\""));
+    assert_eq!(open(&to_docx(&odt).unwrap().bytes).note_line, Some(document::NoteLine::NONE));
+}
+
+/// The line between paragraphs of the same box, its shadow and the gap of each side.
+#[test]
+fn box_of_paragraphs() {
+    use document::edit::ParaChange;
+    use document::{BorderStyle, Side};
+    let line = |space: f32| Some(Side { thickness: 1., color: 0x102030, style: BorderStyle::Simple, space });
+    let mut e = Editor::blank();
+    let at = (e.start(), e.start());
+    let c = ParaChange { borders: Some([line(1.), line(20.), line(9.), line(4.)]), border_between: Some(line(6.)), border_shadow: Some(true), ..Default::default() };
+    e.paragraph_format(at, &c, None).unwrap();
+    let want = e.doc.sections[0].clone();
+    let look = |d: &Document| {
+        let mut v = None;
+        document::paragraphs(&d.sections[0].blocks, &mut |p| v = Some((p.prop.borders, p.prop.border_between, p.prop.border_shadow)));
+        v.unwrap()
+    };
+    assert!(want.blocks.len() == 1 && look(&e.doc) == (c.borders.unwrap(), line(6.), true));
+    let mut docx = e.bytes().unwrap();
+    for _ in 0..2 {
+        assert_eq!(look(&open(&docx)), look(&e.doc));
+        let odt = from_docx(&docx).unwrap().bytes;
+        let x = part(&odt, "content.xml") + &part(&odt, "styles.xml");
+        assert!(x.contains("style:shadow=\"#808080 3pt 3pt\"") && x.contains("style:join-border=\"false\""), "{x}");
+        docx = to_docx(&odt).unwrap().bytes;
+    }
+    // Away again, one by one.
+    e.paragraph_format(at, &ParaChange { border_shadow: Some(false), ..Default::default() }, None).unwrap();
+    assert_eq!(look(&e.doc), (c.borders.unwrap(), line(6.), false));
+    e.paragraph_format(at, &ParaChange { border_between: Some(None), ..Default::default() }, None).unwrap();
+    assert_eq!(look(&open(&e.bytes().unwrap())), (c.borders.unwrap(), None, false));
+    e.undo(false);
+    e.undo(false);
+    assert_eq!(look(&e.doc), (c.borders.unwrap(), line(6.), true));
+}

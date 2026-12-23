@@ -713,3 +713,24 @@ fn a_text_over_another_is_not_after_it() {
         assert!(r.doubtful.is_empty(), "{i}, over");
     }
 }
+/// Letters with a look: their shade goes with them, and what stays does not move.
+#[test]
+fn dressed_letters_go_with_their_shade() {
+    let mut p = pen();
+    let look = render::LetterLook { stretch: 1.5, outline: true, shadow: true, relief: 0 };
+    let mut line = |w: &str| {
+        let Command::Text { x, y, size, color, shape, rotation } = p.text(20., 120., &format!("Vive {w} ahora")) else { unreachable!() };
+        Command::Text { x, y, size, color, rotation, shape: Arc::new(shape.dressed(look, 0.)) }
+    };
+    let whole = line("Ana");
+    let Command::Text { shape, size, .. } = &whole else { unreachable!() };
+    let at = |n: usize| 20. + shape.glyphs[n].x * size;
+    let area = [at(5) + 0.3, 105., at(8) - 0.3, 126.];
+    let last = at(9);
+    let (o, r, f) = done(vec![whole.clone()], &[area], false);
+    assert!(r.doubtful.is_empty());
+    let left: Vec<(String, f32, f32)> = o.commands.iter().filter_map(|c| if let Command::Text { x, shape, size, .. } = c { Some((shape.text.trim().to_string(), *x + shape.glyphs.iter().find(|g| shape.text.as_bytes().get(g.byte as usize) != Some(&b' ')).map_or(0., |g| g.x) * size, shape.look.stretch)) } else { None }).collect();
+    assert!(left.iter().all(|x| x.2 == 1.5 && !x.0.contains("Ana")), "{left:?}");
+    assert!(left.iter().any(|x| x.0 == "ahora" && (x.1 - last).abs() < 0.1), "{left:?} {last}");
+    assert!(!f.windows(3).any(|w| w == b"Ana"));
+}

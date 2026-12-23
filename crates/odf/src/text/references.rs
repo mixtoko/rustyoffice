@@ -1,6 +1,6 @@
 //! Cross-references, indexes and citations: what they are called in each format.
 use super::docx_read::sequence_name;
-use super::dom::{xml_escape, E};
+use super::dom::{xml_escape, E, H};
 use super::model::*;
 use ooxml::bibliography as bib;
 use ooxml::word_fields::words;
@@ -592,6 +592,100 @@ impl Around {
 
 // ---------- Numbers of the notes ----------
 
+/// The run that shows the number of a note in it, with its signs around.
+pub fn docx_note_mark(d: &Doc, endnote: bool) -> String {
+    let t = |s: &str| if s.is_empty() { String::new() } else { format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(s)) };
+    let [a, b] = &d.note_numbers[usize::from(endnote)].signs;
+    format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr>{}<w:{}Ref/>{}</w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>", t(a), if endnote { "endnote" } else { "footnote" }, t(b))
+}
+/// Takes from a note the signs next to its number, which ODF says once for all of them.
+pub fn take_note_signs(n: &mut E) -> Option<[String; 2]> {
+    let is_mark = |h: &H| matches!(h, H::E(x) if x.is("w:footnoteRef") || x.is("w:endnoteRef"));
+    for p in &mut n.h {
+        let H::E(p) = p else { continue };
+        for r in &mut p.h {
+            let H::E(r) = r else { continue };
+            let Some(at) = r.h.iter().position(is_mark) else { continue };
+            let mut v = [String::new(), String::new()];
+            for (i, h) in r.h.iter().enumerate() {
+                if let H::E(x) = h {
+                    if x.is("w:t") {
+                        v[usize::from(i > at)] += &x.text();
+                    }
+                }
+            }
+            // Letters are text of the note.
+            if v.iter().any(|s| s.chars().count() > 10) {
+                return None;
+            }
+            r.h.retain(|h| !matches!(h, H::E(x) if x.is("w:t")));
+            return Some(v);
+        }
+    }
+    None
+}
+/// The line above the footnotes in DOCX: its separator, or a border in its place.
+pub fn docx_separator(d: &Doc) -> String {
+    let gap = d.note_gap.map(|g| format!("<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{}\" w:lineRule=\"exact\"/>", (g * 20.).round() as i64)).unwrap_or_default();
+    let (mut border, mut ind, mut run) = (String::new(), String::new(), "");
+    match d.note_line {
+        None => run = "<w:r><w:separator/></w:r>",
+        Some(l) if l.thickness > 0. => {
+            let text = d.sections.first().map_or(451., |s| s.page.width - s.page.margin[1] - s.page.margin[3]).max(1.);
+            let (a, b) = l.sides();
+            border = format!("<w:pBdr><w:top w:val=\"single\" w:sz=\"{}\" w:space=\"1\" w:color=\"{:06X}\"/></w:pBdr>", ((l.thickness * 8.).round() as u32).max(2), l.color & 0xFFFFFF);
+            ind = format!("<w:ind w:left=\"{}\" w:right=\"{}\"/>", (a * text * 20.).round() as i64, (b * text * 20.).round() as i64);
+        }
+        _ => {}
+    }
+    let pp = if border.is_empty() && gap.is_empty() { String::new() } else { format!("<w:pPr>{border}{gap}{ind}</w:pPr>") };
+    format!("<w:p>{pp}{run}</w:p>")
+}
+fn color_of(s: Option<&str>) -> u32 {
+    s.and_then(|c| u32::from_str_radix(c.trim_start_matches('#'), 16).ok()).unwrap_or(0) & 0xFFFFFF
+}
+/// The same, read.
+pub fn docx_note_line(separator: &E, text: f32) -> Option<NoteLine> {
+    let p = separator.child("w:p")?;
+    if ["w:separator", "w:t", "w:drawing"].iter().any(|k| p.children("w:r").any(|r| r.child(k).is_some())) {
+        return None;
+    }
+    let pp = p.child("w:pPr");
+    let Some(top) = pp.and_then(|x| x.path(&["w:pBdr", "w:top"])).filter(|b| !matches!(b.attr("w:val"), None | Some("nil" | "none"))) else { return Some(NoteLine::NONE) };
+    let n = |x: Option<&E>, k: &str| x.and_then(|x| x.attr(k)).and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite());
+    let i = pp.and_then(|x| x.child("w:ind"));
+    let side = |a: &str, b: &str| n(i, a).or(n(i, b)).unwrap_or(0.) / 20.;
+    let color = color_of(top.attr("w:color"));
+    Some(NoteLine::between(side("w:left", "w:start"), side("w:right", "w:end"), text, n(Some(top), "w:sz").map_or(0.5, |v| v / 8.), color))
+}
+/// `style:footnote-sep`, if it is not the line LibreOffice puts by itself.
+pub fn odt_note_line(s: &E) -> Option<NoteLine> {
+    let length = |k: &str| s.attr(k).and_then(super::model::length);
+    let share = s.attr("style:rel-width").and_then(|w| w.trim_end_matches('%').parse::<f32>().ok()).filter(|w| w.is_finite()).map(|w| w / 100.);
+    let width = share.unwrap_or(0.25).clamp(0., 1.);
+    let thickness = length("style:width").unwrap_or(0.5);
+    let color = color_of(s.attr("style:color"));
+    let side = match s.attr("style:adjustment") {
+        Some("center") => 0,
+        Some("right") => 1,
+        _ => -1,
+    };
+    if s.attr("style:line-style") == Some("none") || thickness <= 0. || width <= 0. {
+        return Some(NoteLine::NONE);
+    }
+    if (width - 0.25).abs() < 0.005 && (thickness - 0.5).abs() < 0.06 && color == 0 && side == -1 {
+        return None;
+    }
+    Some(NoteLine { width, thickness: thickness.min(NoteLine::THICKEST), color, side })
+}
+/// Its attributes besides the distances: thickness, style, place, length and colour.
+pub fn odt_note_line_attrs(l: Option<NoteLine>) -> (f32, String) {
+    let l = l.unwrap_or(NoteLine { width: 0.25, thickness: 0.5, color: 0, side: -1 });
+    let style = if l.thickness > 0. { "solid" } else { "none" };
+    let side = ["left", "center", "right"][(l.side.signum() + 1) as usize];
+    (l.thickness, format!("style:line-style=\"{style}\" style:adjustment=\"{side}\" style:rel-width=\"{}%\" style:color=\"#{:06X}\"", (l.width * 100.).round(), l.color & 0xFFFFFF))
+}
+
 /// `w:footnotePr` and `w:endnotePr` of the settings, and of the first section, which wins.
 pub fn docx_note_numbers(s: &E, d: &mut Doc) {
     if d.note_numbers[0].format.is_empty() {
@@ -676,6 +770,9 @@ pub fn odt_note_numbers(styles: &E, d: &mut Doc) {
         if restart == NoteRestart::Section {
             d.warn("Las notas que se numeran por capítulo se cuentan por sección.");
         }
-        d.note_numbers[k] = NoteNumbers { format: f.into(), start, restart, place };
+        // The space after the number is part of the text in DOCX.
+        let sign = |a: &str| c.attr(a).unwrap_or("").trim().chars().filter(|c| !c.is_control()).take(10).collect::<String>();
+        let signs = [sign("style:num-prefix"), sign("style:num-suffix")];
+        d.note_numbers[k] = NoteNumbers { format: f.into(), start, restart, place, signs };
     }
 }

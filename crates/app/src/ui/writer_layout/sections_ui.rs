@@ -4,11 +4,18 @@ use super::dialog::{length, Dialog, Listing, Target, Value};
 use super::*;
 use crate::ui::impress::SHAPE_LIBRARY as LIBRARY;
 use document::compare::Task;
-use document::{NamedSection, NotePlace, NoteRestart};
+use document::{NamedSection, NoteLine, NotePlace, NoteRestart};
 use document::edit::{ColumnLayout, NoteNumbering, ShapeKind, MAX_SECTION_COLUMNS, NUMBER_FORMATS};
 
 const RESTARTS: [(&str, NoteRestart); 3] = [("Seguida en todo el documento", NoteRestart::Never), ("Empieza en cada sección", NoteRestart::Section), ("Empieza en cada página", NoteRestart::Page)];
 const PLACES: [(&str, NotePlace); 3] = [("Al pie de la página", NotePlace::Foot), ("Debajo del texto", NotePlace::Beneath), ("Al final del documento", NotePlace::End)];
+
+/// The one Word draws: five centimetres long.
+const USUAL_LINE: NoteLine = NoteLine { width: 0.32, thickness: 0.5, color: 0, side: -1 };
+const SIDES: [&str; 3] = ["Izquierda", "Centro", "Derecha"];
+fn shown(v: f32) -> String {
+    format!("{}", (v * 100.).round() / 100.).replace('.', ",")
+}
 
 fn shapes() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
     LIBRARY.iter().flat_map(|g| g.1)
@@ -49,16 +56,34 @@ impl App {
                 let kinds = |n: &NoteNumbering| Value::Choose(NUMBER_FORMATS.iter().position(|x| x.1 == n.format).unwrap_or(0), NUMBER_FORMATS.iter().map(|x| x.0.to_string()).collect());
                 let restart = |n: &NoteNumbering, k: usize| Value::Choose(RESTARTS[..k].iter().position(|x| x.1 == n.restart).unwrap_or(0), RESTARTS[..k].iter().map(|x| x.0.to_string()).collect());
                 let place = Value::Choose(PLACES.iter().position(|x| x.1 == f.place).unwrap_or(0), PLACES.iter().map(|x| x.0.to_string()).collect());
+                let [a, b] = [false, true].map(|end| self.vw_layout().and_then(|v| v.with_editor_mut(|e| e.note_signs(end))).flatten());
+                let sign = |s: &Option<[String; 2]>, i: usize| text(s.as_ref().map_or(String::new(), |s| s[i].clone()));
                 let fields = vec![
                     ("Notas al pie", kinds(&f)),
                     ("Empezar en", text(f.start.to_string())),
                     ("Numeración", restart(&f, 3)),
                     ("Dónde van", place),
+                    ("Signo delante del número", sign(&a, 0)),
+                    ("Signo detrás del número", sign(&a, 1)),
                     ("Notas al final", kinds(&g)),
                     ("Empezar en", text(g.start.to_string())),
                     ("Numeración", restart(&g, 2)),
+                    ("Signo delante del número", sign(&b, 0)),
+                    ("Signo detrás del número", sign(&b, 1)),
                 ];
-                Dialog::new("Numeración de las notas", Target::Notes(Box::new([f, g])), fields, tab)
+                Dialog::new("Numeración de las notas", Target::Notes(Box::new([f, g]), Box::new([a, b])), fields, tab)
+            }
+            Am::NoteLineDialog => {
+                let now = self.vw_layout().and_then(|v| v.with_editor(|e| e.doc.note_line));
+                let l = now.flatten().unwrap_or(USUAL_LINE);
+                let fields = vec![
+                    ("Con línea", Value::Check(l.thickness > 0.)),
+                    ("Largo (% del texto)", text(shown((l.width * 100.).round()))),
+                    ("Grosor (pt)", text(shown(if l.thickness > 0. { l.thickness } else { USUAL_LINE.thickness }))),
+                    ("Color", Value::Color(Some(l.color))),
+                    ("Posición", Value::Choose((l.side.signum() + 1) as usize, SIDES.iter().map(|x| x.to_string()).collect())),
+                ];
+                Dialog::new("Línea de las notas al pie", Target::NoteLine(now.flatten()), fields, tab)
             }
             Am::NamedSections => {
                 let (v, at) = self.vw_layout().and_then(|v| v.with_editor(|e| (e.named_sections(), e.named_section_at(s.1.p))))?;
@@ -120,11 +145,36 @@ impl App {
                 let c = ColumnLayout { count, gap, line: d.is_checked(3), widths };
                 self.edit_word(|e, s| e.set_column_layout(s, &c));
             }
-            Target::Notes(old) => {
+            Target::NoteLine(old) => {
+                let number = |i: usize, max: f32, wrong: &str| {
+                    let v = d.text(i).trim().trim_end_matches('%').trim().replace(',', ".").parse::<f32>().ok();
+                    v.filter(|v| *v > 0. && *v <= max).ok_or_else(|| crate::lang::tr(wrong).to_string())
+                };
+                let was = old.unwrap_or(USUAL_LINE);
+                let line = if d.is_checked(0) {
+                    let width = number(1, 100., "El largo de la línea va del 1 al 100 %")? / 100.;
+                    let thickness = number(2, NoteLine::THICKEST, "El grosor de la línea va de 0,25 a 12 pt")?.max(0.25);
+                    let color = super::dialog::chosen_color(&d.fields[3].1, Some(was.color)).unwrap_or(0);
+                    NoteLine { width, thickness, color, side: d.selected(4).min(2) as i8 - 1 }
+                } else {
+                    NoteLine::NONE
+                };
+                let same = if line.thickness > 0. { shown(line.width) == shown(was.width) && shown(line.thickness) == shown(was.thickness) && (line.color, line.side) == (was.color, was.side) } else { was.thickness <= 0. };
+                if !same {
+                    let line = (line != USUAL_LINE).then_some(line);
+                    self.edit_word(|e, s| e.set_note_line(s, line));
+                }
+            }
+            Target::Notes(old, signs) => {
+                let new_signs = [4, 9].map(|i| [d.text(i), d.text(i + 1)]);
+                let changed = |k: usize| new_signs[k] != signs[k].clone().unwrap_or_default();
+                if (0..2).any(|k| changed(k) && signs[k].is_none()) {
+                    return Err(crate::lang::tr("Los signos se escriben en cada nota: pon antes una").into());
+                }
                 let mut new = (**old).clone();
                 for (k, n) in new.iter_mut().enumerate() {
                     // A format that is not offered stays unless another one is chosen.
-                    let first = k * 4;
+                    let first = k * 6;
                     let i = d.selected(first);
                     if i != 0 || NUMBER_FORMATS.iter().any(|x| x.1 == n.format) {
                         n.format = NUMBER_FORMATS[i.min(NUMBER_FORMATS.len() - 1)].1.into();
@@ -140,6 +190,9 @@ impl App {
                         for k in 0..2 {
                             if new[k] != old[k] {
                                 e.set_note_numbering(s, k == 1, &new[k])?;
+                            }
+                            if changed(k) {
+                                e.set_note_signs(s, k == 1, &new_signs[k])?;
                             }
                         }
                         Ok(s)

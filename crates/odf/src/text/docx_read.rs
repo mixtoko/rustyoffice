@@ -57,6 +57,8 @@ struct L<'b, 'p> {
     next_inst: u32,
     notes: HashMap<String, E>,
     endnotes: HashMap<String, E>,
+    /// The one of the footnotes, until the width of the text is known.
+    separator: Option<E>,
     notes_rels: Relationships,
     endnote_rels: Relationships,
     comments: HashMap<String, usize>,
@@ -119,6 +121,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         next_inst: 1,
         notes: HashMap::new(),
         endnotes: HashMap::new(),
+        separator: None,
         notes_rels: Default::default(),
         endnote_rels: Default::default(),
         comments: HashMap::new(),
@@ -149,6 +152,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         let p = l.basic_page(s);
         l.text_width = p.text_width().max(72.);
     }
+    l.doc.note_line = l.separator.take().and_then(|s| super::references::docx_note_line(&s, l.text_width));
     // Of the first section that says something of its notes: elsewhere they are of the document.
     let notes = |s: &&E| s.child("w:footnotePr").or(s.child("w:endnotePr")).is_some();
     if let Some(s) = body.elems().filter_map(|c| if c.is("w:sectPr") { Some(c) } else { c.path(&["w:pPr", "w:sectPr"]) }).find(notes) {
@@ -279,7 +283,9 @@ impl L<'_, '_> {
         }
         self.settle_styles();
         if let Some(x) = self.of_kind("footnotes").and_then(|p| self.xml(&p)) {
-            let s = x.children("w:footnote").find(|n| n.attr("w:type") == Some("separator")).and_then(|n| n.path(&["w:p", "w:pPr", "w:spacing"]));
+            let separator = x.children("w:footnote").find(|n| n.attr("w:type") == Some("separator"));
+            self.separator = separator.cloned();
+            let s = separator.and_then(|n| n.path(&["w:p", "w:pPr", "w:spacing"]));
             self.doc.note_gap = s.filter(|s| s.attr("w:lineRule") == Some("exact")).and_then(|s| s.attr("w:line")).and_then(tw);
         }
         for (t, endnotes) in [("footnotes", false), ("endnotes", true)] {
@@ -492,7 +498,7 @@ impl L<'_, '_> {
                 }
                 "w:spacing" => c.char_spacing = x.attr("w:val").and_then(tw),
                 "w:kern" => c.kern = x.attr("w:val").and_then(|v| v.parse::<u32>().ok()).map(|v| v > 0),
-                "w:w" => c.scale = x.attr("w:val").and_then(|v| v.parse::<u16>().ok()).map(|v| v.clamp(1, 600)),
+                "w:w" => c.scale = x.attr("w:val").and_then(|v| v.trim_end_matches('%').parse::<f32>().ok()).filter(|v| *v > 0.).map(|v| (v.round() as u16).clamp(1, 600)),
                 "w:noProof" if !matches!(x.attr("w:val"), Some("0" | "false" | "off")) => c.lang = Some(NOT_CHECKED.into()),
                 "w:lang" => {
                     if c.lang.as_deref() != Some(NOT_CHECKED) {
@@ -1113,7 +1119,13 @@ impl L<'_, '_> {
                     let final_ = x.is("w:endnoteReference");
                     let id = x.attr("w:id").unwrap_or("");
                     let n = if final_ { self.endnotes.remove(id) } else { self.notes.remove(id) };
-                    let Some(n) = n else { continue };
+                    let Some(mut n) = n else { continue };
+                    if let Some(signs) = super::references::take_note_signs(&mut n) {
+                        let now = &mut self.doc.note_numbers[usize::from(final_)].signs;
+                        if now.iter().all(|s| s.is_empty()) {
+                            *now = signs;
+                        }
+                    }
                     let new_items = if final_ { self.endnote_rels.clone() } else { self.notes_rels.clone() };
                     let saved_ones = std::mem::replace(&mut self.rels, new_items);
                     let fields = std::mem::take(&mut self.fields);
@@ -1909,6 +1921,8 @@ pub fn para_props_of(p: &E) -> PropP {
             "w:pBdr" => {
                 let b = table_borders(x);
                 r.borders = Some([b[0].clone(), b[1].clone(), b[2].clone(), b[3].clone()]);
+                r.between = x.child("w:between").map(border_of);
+                r.box_shadow = x.elems().filter(|k| !k.is("w:between")).filter_map(|k| k.attr("w:shadow")).map(|v| matches!(v, "1" | "true" | "on")).reduce(|a, b| a || b);
             }
             "w:outlineLvl" => r.outline = x.attr("w:val").and_then(|v| v.parse::<u8>().ok()).filter(|v| *v < 9).map(|v| v + 1),
             _ => super::typography::docx_paragraph(x, &mut r),

@@ -9,6 +9,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   level and the rest, and not only fourteen fields.
 - **Find and Replace** looks only in the selection (Alt+X; by itself when several paragraphs are selected) and can ignore accents
   (Alt+Q, in every app). **Select All** in the list of results selects them in the text or in the sheet, to format or delete them at once.
+- **Outline, shadow, relief and width of the letters** are shown on screen and in PDF, and can be chosen in the Character dialog.
+- Footnotes: length, thickness, colour and place of the line above them, or none, and signs before and after their number.
+- Paragraph borders: the gap to the text on each side, a line between paragraphs of the same box, and a shadow.
+- Sort by up to eight columns, or parts of the paragraphs separated by tabs, semicolons, commas or spaces, with a heading.
 - Table properties: several heading rows, width as a percentage, whole table on one page and table with the next paragraph. Tables
   that Word or LibreOffice keep together are now also laid out together.
 - Captions with a label of one's own, 1, a, A, i or I, any separator, and the number of the chapter («Figure 2-1»), starting again in
