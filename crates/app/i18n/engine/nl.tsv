@@ -1139,3 +1139,5 @@ los signos de las notas son hasta diez, sin letras ni cifras	de tekens van de no
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	een veld, een opmerking of een bladwijzer loopt van de een naar de ander: ze kunnen niet worden gesorteerd
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Sommige ingesloten objecten worden ongewijzigd opgeslagen, zonder van indeling te veranderen: andere programma's kunnen ze mogelijk niet openen.
 Las macros de los objetos incrustados no se guardan.	De macro's van de ingesloten objecten worden niet opgeslagen.
+Hay demasiados objetos sobre las celdas: faltan algunos.	Er staan te veel objecten boven de cellen: er ontbreken er enkele.
+Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Er staan te veel objecten boven de cellen: bij het opnieuw openen van het ODS-bestand ontbreken er enkele.

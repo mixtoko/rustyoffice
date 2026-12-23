@@ -369,8 +369,8 @@ fn a_sheet_has_them_too() {
     assert_eq!(q.part("xl/embeddings/oleObject2.bin").unwrap(), b"cosas raras");
     let sheet = q.xml("xl/worksheets/sheet1.xml").unwrap();
     let rels = q.relationships("xl/worksheets/sheet1.xml");
-    let (v, missed) = ooxml::sheet_objects::read(&mut q, None, &rels, &sheet);
-    assert!(!missed && v.len() == 2, "{v:?}");
+    let ooxml::sheet_objects::Found { objects: v, missed, unseen } = ooxml::sheet_objects::read(&mut q, None, &rels, &sheet, &mut ooxml::shared_parts::SharedParts::new(1 << 30));
+    assert!(!missed && !unseen && v.len() == 2, "{v:?}");
     assert_eq!((v[0].text.as_str(), v[1].text.as_str(), v[0].anchor[2], v[0].anchor[6], v[0].anchor[4]), ("Word.OpenDocumentText.12", "Package", 0, 5, 3));
     // Painted, in the two places where its picture is said.
     let sizes = std::sync::Mutex::new(vec![]);
@@ -384,7 +384,7 @@ fn a_sheet_has_them_too() {
     assert!(sizes.len() == 2 && (sizes[0].1 .0 - 170.).abs() < 2. && (sizes[0].1 .1 - 85.).abs() < 2., "{sizes:?}");
     let mut q = package(&p);
     let rels = q.relationships("xl/worksheets/sheet1.xml");
-    let (w, _) = ooxml::sheet_objects::read(&mut q, None, &rels, &sheet);
+    let w = ooxml::sheet_objects::read(&mut q, None, &rels, &sheet, &mut ooxml::shared_parts::SharedParts::new(1 << 30)).objects;
     assert_eq!(w[0].picture.as_ref().unwrap().as_slice(), b"\x89PNG pintado");
     let vml = q.names().find(|n| n.ends_with(".vml")).unwrap().to_string();
     for r in q.relationships(&vml).into_values() {
@@ -400,7 +400,7 @@ fn a_sheet_has_them_too() {
     let mut q = package(&again.bytes);
     let rels = q.relationships("xl/worksheets/sheet1.xml");
     let sheet = q.xml("xl/worksheets/sheet1.xml").unwrap();
-    let (w, _) = ooxml::sheet_objects::read(&mut q, None, &rels, &sheet);
+    let w = ooxml::sheet_objects::read(&mut q, None, &rels, &sheet, &mut ooxml::shared_parts::SharedParts::new(1 << 30)).objects;
     for (a, b) in v.iter().zip(&w) {
         assert!(a.text == b.text && a.anchor.iter().zip(b.anchor).all(|(a, b)| a.abs_diff(b) <= 1), "{a:?} {b:?}");
     }

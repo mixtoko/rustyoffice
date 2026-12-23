@@ -29,6 +29,14 @@ const PALETTE: [Color; 64] = [
     0xFF9900, 0xFF6600, 0x666699, 0x969696, 0x003366, 0x339966, 0x003300, 0x333300, 0x993300, 0x993366, 0x333399, 0x333333,
 ];
 
+/// The pictures of the objects of a book, each read once.
+struct Previews(ooxml::shared_parts::SharedParts);
+impl Default for Previews {
+    fn default() -> Self {
+        Previews(ooxml::shared_parts::SharedParts::new(1 << 30))
+    }
+}
+
 pub fn convert(b: &[u8]) -> ConvResult {
     let mut q = Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
     let mut x = Xlsx::default();
@@ -146,7 +154,10 @@ struct Xlsx {
     inside: crate::objects::Folders,
     placed_objects: usize,
     object_pictures: HashMap<u128, String>,
-    last_picture: Option<((usize, usize), u128)>,
+    /// What tells apart those already looked at, by where they are in memory.
+    looked_at: HashMap<(usize, usize), u128>,
+    /// The pictures of the objects of all the sheets.
+    previews: Previews,
     found: crate::objects::Objects,
     warnings: Vec<String>,
     used_dxfs: std::collections::BTreeSet<usize>,
@@ -1265,17 +1276,21 @@ impl Xlsx {
         }
         if let Some(list) = w.child("oleObjects").or_else(|| w.all_items("AlternateContent").find(|a| a.find("oleObjects").is_some())) {
             let old = w.child("legacyDrawing").and_then(|x| x.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external);
-            let (v, missed) = ooxml::sheet_objects::read(q, old.map(|r| &*r.target), &rels, list);
-            if missed {
-                self.warning("Algunos objetos incrustados no se ven.");
+            let ooxml::sheet_objects::Found { objects: v, missed, unseen } = ooxml::sheet_objects::read(q, old.map(|r| &*r.target), &rels, list, &mut self.previews.0);
+            if missed || unseen {
+                self.warning(crate::objects::UNSEEN);
             }
             let heights = row_heights(&b[begin..end], default_height, default_hidden);
-            self.last_picture = None;
             for (i, c) in v.iter().enumerate() {
                 let (cell, place) = over_cells(c, name, 20_000 + i, &cols, default_width_pt, &heights);
                 if let Some(x) = self.object(q, c) {
                     d.frames.entry(cell).or_default().push_str(&format!("<draw:frame{place} draw:style-name=\"grFrame\" draw:name=\"{}\">{x}</draw:frame>", escaped(&format!("{} {}", ooxml::word("Objeto"), self.placed_objects))));
                 }
+            }
+            // Those that are left out when it is opened again.
+            let frames = |x: &str| x.matches("<draw:frame").count();
+            if !v.is_empty() && (frames(&shapes) + d.frames.values().map(|x| frames(x)).sum::<usize>() > super::read_ods::MAX_FLOATING || self.charts.len() + self.placed_objects > crate::chart::MAX_CHARTS) {
+                self.warning("Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.");
             }
         }
         if !shapes.is_empty() {
@@ -2320,13 +2335,9 @@ impl Xlsx {
         // As it came, and none if there was none.
         let seen = c.picture.as_ref().map(|p| ooxml::stand_in::split(p).0);
         if let (Some(whole), Some(p)) = (&c.picture, seen.filter(|p| *p != ooxml::stand_in::NO_PICTURE)) {
-            // Those of a sheet that are the same one are in the same place.
+            // Those that are the same one are in the same place, and stay there: `previews` has them.
             let at = (Arc::as_ptr(whole) as usize, p.len());
-            let k = match self.last_picture.filter(|l| l.0 == at) {
-                Some(l) => l.1,
-                None => ooxml::stand_in::content(p),
-            };
-            self.last_picture = Some((at, k));
+            let k = *self.looked_at.entry(at).or_insert_with(|| ooxml::stand_in::content(p));
             let known = self.object_pictures.get(&k).cloned();
             let new = known.is_none();
             let name = known.unwrap_or_else(|| format!("Pictures/object{}.{}", self.images.len() + 1, super::objects::extension(p).unwrap_or("png")));

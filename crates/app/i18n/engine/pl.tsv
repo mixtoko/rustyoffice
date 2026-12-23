@@ -1139,3 +1139,5 @@ los signos de las notas son hasta diez, sin letras ni cifras	znaków przypisów 
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	pole, komentarz lub zakładka przechodzi z jednego do drugiego: nie można ich posortować
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Niektóre osadzone obiekty są zapisywane bez zmian, w swoim formacie: inne programy mogą ich nie otworzyć.
 Las macros de los objetos incrustados no se guardan.	Makra osadzonych obiektów nie są zapisywane.
+Hay demasiados objetos sobre las celdas: faltan algunos.	Nad komórkami jest za dużo obiektów: brakuje niektórych.
+Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Nad komórkami jest za dużo obiektów: po ponownym otwarciu pliku ODS niektórych zabraknie.

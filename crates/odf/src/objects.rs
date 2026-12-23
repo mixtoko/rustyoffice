@@ -56,7 +56,11 @@ impl Object {
     /// What goes behind the picture of a frame of that size in points where it is shown, when the
     /// one that comes says nothing here, to paint it when it is shown.
     pub fn key(&self, size: (f32, f32)) -> stand_in::Key {
-        stand_in::Key::new(*self.content.get_or_init(|| stand_in::content(&self.data)), size)
+        stand_in::Key::new(self.content(), size)
+    }
+    /// What tells it apart: two that are the same byte by byte say the same.
+    pub fn content(&self) -> u128 {
+        *self.content.get_or_init(|| stand_in::content(&self.data))
     }
     /// The kind of the relationship to it, and the type of its content.
     pub fn relationship(&self) -> &'static str {

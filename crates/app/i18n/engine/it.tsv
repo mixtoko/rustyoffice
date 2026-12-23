@@ -1159,3 +1159,5 @@ los signos de las notas son hasta diez, sin letras ni cifras	i segni delle note 
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	un campo, un commento o un segnalibro va dall'uno all'altro: non si possono ordinare
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Alcuni oggetti incorporati vengono salvati così come sono, senza cambiare formato: altri programmi potrebbero non aprirli.
 Las macros de los objetos incrustados no se guardan.	Le macro degli oggetti incorporati non vengono salvate.
+Hay demasiados objetos sobre las celdas: faltan algunos.	Ci sono troppi oggetti sopra le celle: ne mancano alcuni.
+Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Ci sono troppi oggetti sopra le celle: riaprendo l'ODS ne mancheranno alcuni.

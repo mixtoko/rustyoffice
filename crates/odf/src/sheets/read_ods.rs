@@ -34,6 +34,8 @@ const MAX_FORMATTED_ROWS: u64 = 200_000;
 /// How each row starts.
 const ROW: &str = "<row r=\"";
 const MAX_WARNINGS: usize = 40;
+/// Pictures, charts and objects of a sheet, but for one more.
+pub(super) const MAX_FLOATING: usize = 500;
 /// `style:rotation-align="none"` in `alignment`.
 const UPRIGHT: &str = " ro:upright=\"1\"";
 /// Height of a row of LibreOffice, in points, where the file says nothing.
@@ -2236,7 +2238,8 @@ impl Ods {
             }
             return;
         }
-        if h.floating.len() + h.grouped > 500 {
+        if h.floating.len() + h.grouped > MAX_FLOATING {
+            self.warning("Hay demasiados objetos sobre las celdas: faltan algunos.");
             return;
         }
         let href = |k: &str| m.child(k).and_then(|i| i.attr("href")).map(|s| s.trim_start_matches("./").to_string());
@@ -2252,7 +2255,8 @@ impl Ods {
             self.charts.push(match (o.child("document"), href(&o.name)) {
                 (Some(d), _) => Chart::Inline(d.clone()),
                 (None, Some(p)) => Chart::Pending(p, picture),
-                _ => return,
+                // Written inside of the file itself.
+                _ => return self.warning(crate::objects::UNSEEN),
             });
             Placed::Chart(self.charts.len() - 1)
         } else if let Some(path) = picture {
@@ -2673,7 +2677,7 @@ impl Ods {
         let mut tables = 0;
         let mut notes = 0;
         let mut charts = 0;
-        let mut embedded = 0;
+        let mut embedded = HashMap::new();
         let mut object_pictures = super::objects::Pictures::default();
         let sheets = std::mem::take(&mut self.sheets);
         let sheet_names: Vec<String> = sheets.iter().map(|h| h.name.clone()).collect();
@@ -2800,8 +2804,7 @@ impl Ods {
                     v.truncate(v.len() - "</xml>".len());
                     v.push_str(&super::controls::vml(&controls, 1025 + h.comments.len()));
                     // Its relationships go after the three there may be before.
-                    said = super::objects::said(&objects, 1025 + h.comments.len() + controls.len(), nrel + 4, embedded);
-                    embedded += objects.len();
+                    said = super::objects::said(&objects, 1025 + h.comments.len() + controls.len(), nrel + 4, &mut embedded);
                     nrel += 3 + 2 * objects.len();
                     v.push_str(&said.shapes);
                     v.push_str("</xml>");
@@ -2821,7 +2824,8 @@ impl Ods {
                     set(&mut z, &format!("xl/drawings/_rels/vmlDrawing{notes}.vml.rels"), format!("{X}<Relationships xmlns=\"{P}\">{}</Relationships>", said.shape_rels).as_bytes(), true)?;
                     for (name, b, kind) in std::mem::take(&mut said.parts) {
                         kinds.push_str(&format!("<Override PartName=\"/{name}\" ContentType=\"{kind}\"/>"));
-                        set(&mut z, &name, &b, false)?;
+                        // The documents are compressed already.
+                        set(&mut z, &name, &b, !b.starts_with(b"PK"))?;
                     }
                 }
             }

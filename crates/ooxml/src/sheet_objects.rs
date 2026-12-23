@@ -4,10 +4,10 @@
 //! of them.
 use crate::form_controls::{has_controls, well_formed, Control, Kind};
 use crate::light_sort::LightSort as _;
+use crate::shared_parts::SharedParts;
 use crate::xml::Node;
 use crate::{Package, Relationships};
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
 
 /// A picture larger than this is not shown.
 const MAX_PICTURE: usize = 64 << 20;
@@ -38,9 +38,19 @@ fn shapes(q: &mut Package, part: &str) -> HashMap<String, ([u32; 8], Option<Stri
     v
 }
 
+/// What there is in the `oleObjects` of a sheet.
+#[derive(Default)]
+pub struct Found {
+    pub objects: Vec<Control>,
+    /// Some could not be read, or there were too many.
+    pub missed: bool,
+    /// Some has a picture that could not be read.
+    pub unseen: bool,
+}
 /// The objects of a sheet. `own` are its relationships, `drawing` its VML drawing, and `list` its
-/// `oleObjects`, or what they come wrapped in. Also says whether some could not be read.
-pub fn read(q: &mut Package, drawing: Option<&str>, own: &Relationships, list: &Node) -> (Vec<Control>, bool) {
+/// `oleObjects`, or what they come wrapped in. `pictures` has to be the same for all the sheets of
+/// a book: many may show the same one.
+pub fn read(q: &mut Package, drawing: Option<&str>, own: &Relationships, list: &Node, pictures: &mut SharedParts) -> Found {
     let mut found: Vec<&Node> = vec![];
     fn walk<'a>(n: &'a Node, v: &mut Vec<&'a Node>, depth: usize) {
         if &*n.name == "oleObject" {
@@ -53,13 +63,16 @@ pub fn read(q: &mut Package, drawing: Option<&str>, own: &Relationships, list: &
     let mut old = None;
     let mut missed = HashSet::new();
     let mut out: Vec<Control> = vec![];
-    // One picture that many show is read once: there is a limit to what is read.
-    let mut pictures: HashMap<String, Option<Arc<Vec<u8>>>> = HashMap::new();
+    let (mut left_out, mut unseen) = (false, false);
     let mut ids = HashSet::new();
     for e in found {
         let id = format!("_x0000_s{}", e.attr("shapeId").unwrap_or_default());
         // The same one comes again for the programs that do not know the first.
-        if id.len() > 30 || out.len() >= crate::embedded::MAX_OBJECTS || ids.contains(&id) {
+        if ids.contains(&id) {
+            continue;
+        }
+        if id.len() > 30 || out.len() >= crate::embedded::MAX_OBJECTS {
+            left_out = true;
             continue;
         }
         missed.insert(id.clone());
@@ -78,10 +91,8 @@ pub fn read(q: &mut Package, drawing: Option<&str>, own: &Relationships, list: &
         let Some(anchor) = anchor else { continue };
         missed.remove(&id);
         ids.insert(id.clone());
-        let read = |p: String| {
-            let b = pictures.entry(p).or_insert_with_key(|p| q.part(p).ok().filter(|b| b.len() <= MAX_PICTURE).map(Arc::new));
-            b.clone()
-        };
+        let shown = picture.as_ref().and_then(|p| pictures.get(q, p)).filter(|b| b.len() <= MAX_PICTURE);
+        unseen |= picture.is_some() && shown.is_none();
         out.push(Control {
             kind: Kind::Object,
             anchor,
@@ -89,12 +100,12 @@ pub fn read(q: &mut Package, drawing: Option<&str>, own: &Relationships, list: &
             link: if rel.external { rel.target.chars().take(1_000).collect() } else { String::new() },
             printed: more.and_then(|m| m.attr("print")).is_none_or(|p| p != "0" && p != "false"),
             part: inside(Some(rel)),
-            picture: picture.and_then(read),
+            picture: shown,
             id,
             ..Default::default()
         });
     }
-    (out, !missed.is_empty())
+    Found { missed: left_out || !missed.is_empty(), unseen, objects: out }
 }
 
 /// Puts what is over the cells in the order of the shapes of the VML drawing `part`, which is the

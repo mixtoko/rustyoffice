@@ -735,8 +735,9 @@ impl ReadState<'_> {
             h.controls = Arc::new(ooxml::form_controls::read(p, &r.target, &self.rels, controls.as_ref()).unwrap_or_default());
         }
         if let Some(n) = objects {
-            let (v, missed) = ooxml::sheet_objects::read(p, drawn.map(|r| &*r.target), &self.rels, &n);
-            if missed {
+            let found = ooxml::sheet_objects::read(p, drawn.map(|r| &*r.target), &self.rels, &n, &mut self.pictures.borrow_mut());
+            let v = found.objects;
+            if found.missed {
                 h.warnings.push("controles u objetos incrustados no visibles".into());
             }
             let all = Arc::make_mut(&mut h.controls);

@@ -35,8 +35,9 @@ pub struct Said {
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
 /// `v` are the objects with their corners and their size in points. The shapes have numbers from
-/// `first`, the relationships of the sheet, from `rel`, and the parts, from `part`.
-pub fn said(v: &[(Control, (f64, f64), Inside)], first: usize, rel: usize, part: usize) -> Said {
+/// `first`, and the relationships of the sheet, from `rel`. `made` has the parts of all the sheets
+/// of the book by their content, as the copies of a sheet have the same.
+pub fn said(v: &[(Control, (f64, f64), Inside)], first: usize, rel: usize, made: &mut HashMap<u128, String>) -> Said {
     use std::fmt::Write;
     let mut s = Said::default();
     if v.is_empty() {
@@ -51,10 +52,11 @@ pub fn said(v: &[(Control, (f64, f64), Inside)], first: usize, rel: usize, part:
         s.shapes += &so::shape(c, &format!("_x0000_s{number}"), &format!("rId{own}"), *size, number);
         let _ = write!(s.shape_rels, "<Relationship Id=\"rId{own}\" Type=\"{R}/image\" Target=\"../media/{image}\"/>");
         s.list += &so::listed(c, "", number as u32, &format!("rId{data}"), &format!("rId{picture}"));
-        let same = v[..k].iter().position(|x| Arc::ptr_eq(&x.2.object.data, &o.object.data));
-        let name = o.object.part(part + same.unwrap_or(k));
+        let (count, content) = (made.len(), o.object.content());
+        let new = !made.contains_key(&content);
+        let name = made.entry(content).or_insert_with(|| o.object.part(count)).clone();
         let _ = write!(s.rels, "<Relationship Id=\"rId{data}\" Type=\"{R}/{}\" Target=\"../embeddings/{name}\"/><Relationship Id=\"rId{picture}\" Type=\"{R}/image\" Target=\"../media/{image}\"/>", o.object.relationship());
-        if same.is_none() {
+        if new {
             s.parts.push((format!("xl/embeddings/{name}"), o.object.data.to_vec(), o.object.content_type()));
         }
     }

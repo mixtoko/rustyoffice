@@ -1139,3 +1139,5 @@ los signos de las notas son hasta diez, sin letras ni cifras	oharren zeinuak ham
 un campo, un comentario o un marcador va de uno a otro: no se pueden ordenar	eremu, iruzkin edo laster-marka bat batetik bestera doa: ezin dira ordenatu
 Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Kapsulatutako objektu batzuk dauden bezala gordetzen dira, formatua aldatu gabe: baliteke beste programa batzuek ez irekitzea.
 Las macros de los objetos incrustados no se guardan.	Kapsulatutako objektuen makroak ez dira gordetzen.
+Hay demasiados objetos sobre las celdas: faltan algunos.	Objektu gehiegi daude gelaxken gainean: batzuk falta dira.
+Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Objektu gehiegi daude gelaxken gainean: ODSa berriro irekitzean batzuk faltako dira.

@@ -124,3 +124,84 @@ fn one_metafile_of_a_sheet_is_there_once() {
     let r = crate::sheets::from_xlsx(&c).unwrap().bytes;
     assert_eq!((text_of(&r, "content.xml").matches("<draw:object ").count(), taken(&r, ".svm")), (50, svm.len()));
 }
+
+/// The copies of a sheet have the same object: in a package it is there once, and as small as it is.
+#[test]
+fn an_object_of_many_sheets_is_there_once() {
+    const LARGE: usize = 1 << 20;
+    let b = ods();
+    let x = text_of(&b, "content.xml");
+    let (i, j) = (x.find("<table:table ").unwrap(), x.find("</table:table>").unwrap() + 14);
+    let all: String = (0..30).map(|n| x[i..j].replace("Uno", &format!("H{n}")).replace("./Object 2", &format!("./Object {}", 2 + n))).collect();
+    let mut b = with(&b, "content.xml", format!("{}{all}{}", &x[..i], &x[j..]).into_bytes());
+    // LibreOffice writes one for each sheet, although they are the same.
+    for n in 0..30 {
+        b = with(&b, &format!("Object {}", 2 + n), vec![7; LARGE]);
+    }
+    let c = crate::sheets::to_xlsx(&b).unwrap().bytes;
+    testdir::package::check("ODS of many sheets with an object", &c);
+    assert_eq!((parts(&c, "xl/embeddings/").len(), taken(&c, ".bin")), (2, LARGE));
+    assert!(c.len() < LARGE / 4, "{}", c.len());
+    let mut q = package(&c);
+    for n in 1..=30 {
+        let rels = q.relationships(&format!("xl/worksheets/sheet{n}.xml"));
+        assert_eq!(rels.values().filter(|r| r.target.starts_with("xl/embeddings/")).count(), 2);
+    }
+}
+/// An XLSX of many sheets, each with an object, all with the same picture.
+fn book(sheets: usize, objects: usize, picture: Option<Vec<u8>>) -> Vec<u8> {
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const P: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
+    const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    let mut v: Vec<(String, String)> = vec![
+        ("[Content_Types].xml".into(), "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>".into()),
+        ("_rels/.rels".into(), format!("<Relationships xmlns=\"{P}\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")),
+    ];
+    let (mut names, mut rels) = (String::new(), String::new());
+    for i in 1..=sheets {
+        names += &format!("<sheet name=\"H{i}\" sheetId=\"{i}\" r:id=\"rId{i}\"/>");
+        rels += &format!("<Relationship Id=\"rId{i}\" Type=\"{R}/worksheet\" Target=\"worksheets/sheet{i}.xml\"/>");
+        let list: String = (0..objects).map(|k| format!("<oleObject progId=\"Equation.3\" shapeId=\"{}\" r:id=\"rId2\"><objectPr r:id=\"rId3\"><anchor><from><col>1</col><colOff>0</colOff><row>{k}</row><rowOff>0</rowOff></from><to><col>4</col><colOff>0</colOff><row>{}</row><rowOff>0</rowOff></to></anchor></objectPr></oleObject>", 1025 + k, k + 7)).collect();
+        v.push((format!("xl/worksheets/sheet{i}.xml"), format!("<worksheet xmlns=\"{M}\" xmlns:r=\"{R}\"><sheetData/><oleObjects>{list}</oleObjects></worksheet>")));
+        v.push((format!("xl/worksheets/_rels/sheet{i}.xml.rels"), format!("<Relationships xmlns=\"{P}\"><Relationship Id=\"rId2\" Type=\"{R}/oleObject\" Target=\"../embeddings/oleObject1.bin\"/><Relationship Id=\"rId3\" Type=\"{R}/image\" Target=\"../media/image1.emf\"/></Relationships>")));
+    }
+    v.push(("xl/workbook.xml".into(), format!("<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"><sheets>{names}</sheets></workbook>")));
+    v.push(("xl/_rels/workbook.xml.rels".into(), format!("<Relationships xmlns=\"{P}\">{rels}</Relationships>")));
+    v.push(("xl/embeddings/oleObject1.bin".into(), "cosas raras".into()));
+    let v: Vec<(&str, &str)> = v.iter().map(|x| (x.0.as_str(), x.1.as_str())).collect();
+    let mut q = Package::new(&v);
+    if let Some(p) = picture {
+        q.set("xl/media/image1.emf", p);
+    }
+    q.write().unwrap()
+}
+#[test]
+fn a_picture_of_many_sheets_leaves_room_for_the_rest() {
+    // All together, more than what may be read of a package.
+    let c = crate::sheets::from_xlsx(&book(60, 1, Some(vec![0; 40 << 20]))).unwrap();
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    let x = text_of(&c.bytes, "content.xml");
+    assert_eq!((x.matches("<draw:object-ole ").count(), x.matches("<draw:image ").count(), x.matches("<table:table ").count()), (60, 60, 60));
+    assert_eq!(package(&c.bytes).names().filter(|n| n.starts_with("pictures/")).count(), 1);
+    // One that is not there is said.
+    assert_eq!(crate::sheets::from_xlsx(&book(1, 1, None)).unwrap().warnings, [UNSEEN]);
+}
+#[test]
+fn more_than_what_is_read_again_is_said() {
+    let png = Some(b"\x89PNG\r\n\x1a\n".to_vec());
+    for (n, all) in [(500, true), (600, false)] {
+        let c = crate::sheets::from_xlsx(&book(1, n, png.clone())).unwrap();
+        let back = crate::sheets::to_xlsx(&c.bytes).unwrap();
+        assert_eq!((c.warnings.is_empty(), back.warnings.is_empty()), (all, all), "{n}: {:?} {:?}", c.warnings, back.warnings);
+        let read = text_of(&back.bytes, "xl/worksheets/sheet1.xml").matches("<mc:Choice ").count();
+        assert_eq!(read == n, all, "{read} of {n}");
+    }
+}
+/// In an ODS in a single file, what an object has is written in it.
+#[test]
+fn an_object_inside_of_a_flat_sheet_is_said() {
+    let x = text_of(&ods(), "content.xml").replace("document-content", "document").replace("<draw:object-ole xlink:href=\"./Object 2\"/>", "<draw:object-ole><office:binary-data>AAAA</office:binary-data></draw:object-ole>");
+    let x = x.replacen("<office:document ", &format!("<office:document office:mimetype=\"{TYPE}.spreadsheet\" "), 1).replace("<draw:object xlink:href=\"./Object 1\"/><draw:image xlink:href=\"./ObjectReplacements/Object 1\"/>", "<draw:text-box/>");
+    let c = crate::sheets::to_xlsx(x.as_bytes()).unwrap();
+    assert_eq!(c.warnings, [UNSEEN]);
+}
