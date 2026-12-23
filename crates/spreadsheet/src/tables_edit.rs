@@ -690,11 +690,12 @@ impl Editor {
     /// Removes the part of a table and what points to it.
     fn drop_part(&mut self, l: &mut Workbook, i: usize, t: &Table) -> R<()> {
         let sheet = self.parts[i].clone();
-        let rel = self.package.relationships(&sheet).into_iter().find(|(_, r)| r.kind == "table" && r.target.eq_ignore_ascii_case(&t.part)).map(|x| x.0);
-        if let Some(rel) = rel {
+        // Whatever kind they say they are: all of those that point to it go with the part.
+        let rels: Vec<String> = self.package.relationships(&sheet).into_iter().filter(|(_, r)| r.target.eq_ignore_ascii_case(&t.part)).map(|x| x.0).collect();
+        if !rels.is_empty() {
             self.tail(l, i, |a, _| {
                 if let Some(p) = a.root.child_mut("tableParts") {
-                    p.children.retain(|x| !matches!(x, Child::E(e) if e.attr("r:id").or_else(|| e.attr("id")).as_deref() == Some(rel.as_str())));
+                    p.children.retain(|x| !matches!(x, Child::E(e) if e.attr("r:id").or_else(|| e.attr("id")).is_some_and(|i| rels.iter().any(|r| *r == *i))));
                     let n = p.elems().count();
                     p.set_attr("count", &n.to_string());
                     if n == 0 {

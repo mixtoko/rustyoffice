@@ -414,3 +414,19 @@ fn styles_that_the_workbook_does_not_name() {
     e.table_to_range(&mut l, 0, 0).unwrap();
     testdir::package::check("without its table", &e.bytes(&l).unwrap());
 }
+/// A relationship with a kind that is not known, but that points to the table.
+#[test]
+fn a_table_with_a_strange_relationship() {
+    let (l, mut e) = sales();
+    let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let rels = "xl/worksheets/_rels/sheet1.xml.rels";
+    let x = String::from_utf8(q.part(rels).unwrap()).unwrap();
+    assert!(x.contains("relationships/table\""));
+    q.set(rels, x.replace("http://schemas.openxmlformats.org/officeDocument/2006/relationships/table\"", "strange\"").into_bytes());
+    let mut q = ooxml::Package::from_bytes(q.write().unwrap()).unwrap();
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    assert_eq!(l.sheets[0].tables.len(), 1);
+    let mut e = Editor::from_package(q).unwrap();
+    e.table_to_range(&mut l, 0, 0).unwrap();
+    testdir::package::check("without its table", &e.bytes(&l).unwrap());
+}
