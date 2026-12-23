@@ -21,32 +21,49 @@ impl Editor {
     /// The table a place is in, seen from another one outside it: its ends. `None` if there is
     /// none between them.
     pub fn table_away(&self, at: u32, from: u32) -> Option<Selection> {
-        let t = self.root(at).at_path(&self.away(at, from)?)?;
-        let b = self.last_or_first(t, true)?;
-        Some((TextPos { p: self.last_or_first(t, false)?, i: 0 }, TextPos { p: b, i: self.len(b) }))
-    }
-    fn away(&self, at: u32, from: u32) -> Option<Vec<usize>> {
         if at == from || !self.same_text(at, from) || self.part_of_id(at) != self.part_of_id(from) {
             return None;
         }
-        let (r, mut c, d) = (self.root(at), self.path(at)?, self.path(from)?);
-        let same = c.iter().zip(&d).take_while(|x| x.0 == x.1).count();
+        self.table_between(at, &self.path(at)?, &self.path(from)?)
+    }
+    fn table_between(&self, at: u32, c: &[usize], from: &[usize]) -> Option<Selection> {
+        let r = self.root(at);
+        let same = c.iter().zip(from).take_while(|x| x.0 == x.1).count();
+        let mut t = None;
         for k in same + 1..c.len() {
             match r.at_path(&c[..k]) {
                 Some(x) if x.is("tbl") => {
-                    c.truncate(k);
-                    return Some(c);
+                    t = Some(x);
+                    break;
                 }
                 Some(x) if x.is("txbxContent") => return None,
                 _ => {}
             }
         }
-        None
+        let t = t?;
+        let b = self.last_or_first(t, true)?;
+        Some((TextPos { p: self.last_or_first(t, false)?, i: 0 }, TextPos { p: b, i: self.len(b) }))
     }
     /// What a selection takes when one of its ends is in a table and the other out of it: all the
     /// table. In the order it came.
     pub fn spread(&self, s: Selection) -> Selection {
-        let (a, b) = (self.table_away(s.0.p, s.1.p), self.table_away(s.1.p, s.0.p));
+        if s.0.p == s.1.p || !self.same_text(s.0.p, s.1.p) || self.part_of_id(s.0.p) != self.part_of_id(s.1.p) {
+            return s;
+        }
+        // It is asked for several times for each thing that is drawn.
+        let v = self.version();
+        if let Some((_, _, r)) = self.wide.lock().ok().and_then(|w| *w).filter(|w| (w.0, w.1) == (v, s)) {
+            return r;
+        }
+        let r = self.widened(s);
+        if let Ok(mut w) = self.wide.lock() {
+            *w = Some((v, s, r));
+        }
+        r
+    }
+    fn widened(&self, s: Selection) -> Selection {
+        let (Some(ca), Some(cb)) = (self.path(s.0.p), self.path(s.1.p)) else { return s };
+        let (a, b) = (self.table_between(s.0.p, &ca, &cb), self.table_between(s.1.p, &cb, &ca));
         if a.is_none() && b.is_none() {
             return s;
         }

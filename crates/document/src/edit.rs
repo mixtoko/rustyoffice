@@ -270,6 +270,8 @@ pub struct Editor {
     page_labels: Vec<String>,
     /// Where the last paragraph asked for was, that is nearly always the next one too.
     last: std::sync::Mutex<Place>,
+    /// The last selection asked for, of which version, and with its tables: see [`Self::spread`].
+    wide: std::sync::Mutex<Option<(u64, Selection, Selection)>>,
 }
 /// A paragraph: where it is in the tree of its part, and its section and block in the document.
 #[derive(Default)]
@@ -1041,6 +1043,7 @@ impl Editor {
             ranges: Default::default(),
             page_labels: vec![],
             last: Default::default(),
+            wide: Default::default(),
         };
         e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
         e.load_parts();
@@ -2201,7 +2204,7 @@ impl Editor {
         if self.doc.track_changes {
             return self.delete_tracked(s).map(|s| s.0);
         }
-        let (a, b) = self.reach(s);
+        let (a, b) = self.but_floats(self.reach(s));
         if a == b {
             return Ok(a);
         }

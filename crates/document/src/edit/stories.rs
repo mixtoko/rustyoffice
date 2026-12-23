@@ -29,6 +29,15 @@ impl Editor {
             }
         }
     }
+    /// What is deleted of a selection of several paragraphs: what floats beside the text is not, if
+    /// of its paragraph there is only the end, or the start.
+    pub(super) fn but_floats(&self, (a, b): Selection) -> Selection {
+        if a.p == b.p {
+            return (a, b);
+        }
+        let (x, y) = (self.past_floats(a, 1), self.past_floats(b, -1));
+        (if a.i > 0 && x.i == self.len(a.p) { x } else { a }, if y.i == 0 { y } else { b })
+    }
     /// The place past the floating objects next to it: they are anchored there, but in the text
     /// there is nothing to stop at.
     pub fn past_floats(&self, s: TextPos, d: i32) -> TextPos {

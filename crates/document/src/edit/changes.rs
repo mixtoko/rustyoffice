@@ -329,7 +329,7 @@ impl Editor {
     }
     /// Deletes a selection, leaving it marked as deleted. Returns where it begins and where it ends.
     pub(super) fn delete_tracked(&mut self, s: Selection) -> R<Selection> {
-        let (a, b) = self.reach(s);
+        let (a, b) = self.but_floats(self.reach(s));
         if a == b {
             return Ok((a, a));
         }

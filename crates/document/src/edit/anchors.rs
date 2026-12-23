@@ -140,34 +140,81 @@ impl Editor {
     /// Writes the notes in the order of the text, as Word does: LibreOffice gives the first mark the
     /// first note that is written, whatever its number says. Here they stay where they are.
     pub(super) fn notes_in_order(&mut self) {
-        if !self.others.iter().any(|p| matches!(p.tree.root.local(), "footnotes" | "endnotes")) {
-            return;
-        }
-        let mut order: HashMap<(bool, String), usize> = HashMap::new();
-        self.tree.root.walk(&mut |x| {
-            if is_note(x) {
-                if let Some(id) = x.attr("id") {
-                    let n = order.len();
-                    order.entry((x.is("endnoteReference"), id)).or_insert(n);
-                }
-            }
-        });
+        let order = self.order_of_notes();
         for p in &self.others {
-            let last = p.tree.root.is("endnotes");
-            if !last && !p.tree.root.is("footnotes") {
-                continue;
-            }
-            // The ones that are for the lines above the notes stay first.
-            let place = |h: &Child| match h {
-                Child::E(x) if matches!(x.local(), "footnote" | "endnote") && x.attr("type").is_none_or(|t| t == "normal") => x.attr("id").and_then(|i| order.get(&(last, i)).copied()).map_or(usize::MAX, |n| n + 1),
-                _ => 0,
-            };
-            let v: Vec<usize> = p.tree.root.children.iter().map(place).collect();
-            if !v.is_sorted() {
-                let mut t = p.tree.clone();
-                t.root.children.sort_by_cached_key(place);
+            let mut t = std::borrow::Cow::Borrowed(&p.tree);
+            if put_in_order(&mut t, &order) {
                 self.q.set(&p.name, t.write());
             }
         }
+    }
+    /// The place of each note in the text: whether it is an endnote, and its number.
+    pub(super) fn order_of_notes(&self) -> HashMap<(bool, String), usize> {
+        let mut order = HashMap::new();
+        if self.others.iter().any(|p| matches!(p.tree.root.local(), "footnotes" | "endnotes")) {
+            self.tree.root.walk(&mut |x| {
+                if let Some(id) = x.attr("id").filter(|_| is_note(x)) {
+                    let n = order.len();
+                    order.entry((x.is("endnoteReference"), id)).or_insert(n);
+                }
+            });
+        }
+        order
+    }
+}
+/// Sorts the notes of a part, if they are not. The ones that are for the lines above the notes stay
+/// first, and last the ones that nothing marks.
+pub(super) fn put_in_order(t: &mut std::borrow::Cow<Tree>, order: &HashMap<(bool, String), usize>) -> bool {
+    let last = t.root.is("endnotes");
+    if !last && !t.root.is("footnotes") {
+        return false;
+    }
+    let place = |h: &Child| match h {
+        Child::E(x) if matches!(x.local(), "footnote" | "endnote") && x.attr("type").is_none_or(|t| t == "normal") => x.attr("id").and_then(|i| order.get(&(last, i)).copied()).map_or(usize::MAX, |n| n + 1),
+        _ => 0,
+    };
+    let sorted = t.root.children.iter().map(place).is_sorted();
+    if !sorted {
+        t.to_mut().root.children.sort_by_cached_key(place);
+    }
+    !sorted
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_notes_are_written_in_the_order_of_the_text() {
+        let mut e = Editor::blank();
+        let p = e.start().p;
+        let at = |i| (TextPos { p, i }, TextPos { p, i });
+        e.write(at(0), "one two three", &[]).unwrap();
+        // The last one first, and the one in the middle at the end.
+        for (i, text) in [(13, "third"), (3, "first"), (8, "second"), (0, "gone")] {
+            let s = e.insert_note(at(i), false).unwrap();
+            e.write(s, text, &[]).unwrap();
+        }
+        e.delete((TextPos { p, i: 0 }, TextPos { p, i: 1 })).unwrap();
+        let b = e.bytes().unwrap();
+        let mut q = Package::from_bytes(b.clone()).unwrap();
+        let t = Tree::read(&q.part("word/footnotes.xml").unwrap()).unwrap();
+        let mut written = vec![];
+        for n in t.root.elems().filter(|n| n.attr("type").is_none()) {
+            let mut s = String::new();
+            n.walk(&mut |x| if x.is("t") { s += &x.text() });
+            written.push(s.trim().to_string());
+        }
+        assert_eq!(written[..3], ["first", "second", "third"]);
+        // And read again, each one is that of its mark.
+        let r = Editor::new(b).unwrap();
+        assert_eq!(r.logical(r.start().p), "one\u{1} two\u{1} three\u{1}");
+        let said: Vec<(String, String)> = r.doc.notes.iter().map(|n| {
+            let mut s = String::new();
+            paragraphs(&n.blocks, &mut |p| s += &p.text());
+            (n.mark.clone(), s.trim().to_string())
+        }).collect();
+        let is = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(said, [is("1", "1 first"), is("2", "2 second"), is("3", "3 third")]);
     }
 }

@@ -255,6 +255,7 @@ fn what_floats_is_not_in_the_way_of_the_keys() {
     let b = ["uno", &*b, "tres"];
     check(&b, "End Delete :x", &["unox[?]dos", "tres"]);
     check(&b, "Down Home Backspace :x", &["unox[?]dos", "tres"]);
+    check(&b, "End +Down +Home Delete :x", &["unox[?]dos", "tres"]);
     check(&b, "Down Home Delete", &["uno", "[?]os", "tres"]);
     check(&b, "Down Home Enter", &["uno", "", "[?]dos", "tres"]);
     // One press for each letter, without going into the box.
