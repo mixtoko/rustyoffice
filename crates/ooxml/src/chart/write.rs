@@ -35,14 +35,14 @@ pub fn write(g: &Chart, data: Option<&str>) -> String {
         count += q.series.len();
     }
     o += &axes(&g);
+    o += &look(&g.wall);
     o += "</c:plotArea>";
     if let Some(p) = g.legend {
-        o += &legend(p, &g.legend_font);
+        let gone = if g.lists_points() { String::new() } else { g.series().enumerate().filter(|x| x.1.unlisted).map(|x| unlisted(x.0)).collect() };
+        o += &legend(p, &g.legend_font).replacen("<c:overlay", &(gone + "<c:overlay"), 1);
     }
     let _ = write!(o, "<c:plotVisOnly val=\"{}\"/><c:dispBlanksAs val=\"{}\"/></c:chart>", !g.hidden_cells as u8, blanks(g.blanks));
-    if g.transparent {
-        o += "<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>";
-    }
+    o += &look(&g.area);
     o += &g.font.text_format();
     if let Some(id) = data {
         let _ = write!(o, "<c:externalData r:id=\"{}\"><c:autoUpdate val=\"0\"/></c:externalData>", escape(id));
@@ -81,6 +81,22 @@ pub(super) fn legend_pos(p: Pos) -> &'static str {
         Pos::Top => "t",
         Pos::Bottom => "b",
     }
+}
+/// A series that is not in the legend.
+pub(super) fn unlisted(i: usize) -> String {
+    format!("<c:legendEntry><c:idx val=\"{i}\"/><c:delete val=\"1\"/></c:legendEntry>")
+}
+fn look(k: &Look) -> String {
+    let paint = |p| match p {
+        AxisLine::Automatic => String::new(),
+        AxisLine::None => "<a:noFill/>".into(),
+        AxisLine::Color(c) => fill(c),
+    };
+    if *k == Look::default() {
+        return String::new();
+    }
+    let line = if k.line == AxisLine::Automatic { String::new() } else { format!("<a:ln w=\"9525\">{}</a:ln>", paint(k.line)) };
+    format!("<c:spPr>{}{line}</c:spPr>", paint(k.fill))
 }
 pub(super) fn legend(p: Pos, font: &Font) -> String {
     format!("<c:legend><c:legendPos val=\"{}\"/><c:overlay val=\"0\"/>{}</c:legend>", legend_pos(p), font.text_format())

@@ -195,6 +195,8 @@ pub struct Series {
     /// Cells the name, categories and values come from.
     pub refs: [Option<String>; 3],
     pub size_ref: Option<String>,
+    /// It is not in the legend.
+    pub unlisted: bool,
     /// Which series of the file this one is, counting all of them, to keep what it had.
     pub origin: Option<usize>,
 }
@@ -257,7 +259,13 @@ pub enum Marks {
     Out,
     Cross,
 }
-/// How the line of an axis is.
+/// The fill and the line of an area. Without fill, what is underneath is seen.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Look {
+    pub fill: AxisLine,
+    pub line: AxisLine,
+}
+/// How the line of an axis, or that or the fill of an area, is.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum AxisLine {
     #[default]
@@ -337,14 +345,20 @@ pub struct Chart {
     pub hidden_cells: bool,
     pub colors: Vec<Color>,
     pub warnings: Vec<String>,
-    /// Does not paint its white background.
-    pub transparent: bool,
+    /// Its background and its border: white and with a thin line, unless they say another thing.
+    pub area: Look,
+    /// Those of the rectangle of the data, which has none.
+    pub wall: Look,
     /// That of all the texts that do not say theirs.
     pub font: Font,
     /// Pivot table it shows, as `pivotSource` names it (`[Book]Sheet!Name`).
     pub pivot: Option<String>,
 }
 impl Chart {
+    /// The legend has the points of the only series, and not the series.
+    pub fn lists_points(&self) -> bool {
+        self.groups.iter().any(|q| q.kind.is_round() || q.vary && !q.kind.is_line() && self.series().count() == 1)
+    }
     pub fn series(&self) -> impl Iterator<Item = &Series> {
         self.groups.iter().flat_map(|g| &g.series)
     }
@@ -562,6 +576,17 @@ fn error_bars(e: &Node, xy: bool, theme: &Theme) -> Option<ErrorBars> {
     })
 }
 
+/// What paints it there, if it is a colour or nothing.
+fn painted(e: Option<&Node>, theme: &Theme) -> AxisLine {
+    match e {
+        Some(e) if e.child("noFill").is_some() => AxisLine::None,
+        e => e.and_then(|e| e.child("solidFill")).and_then(|f| theme.color_dml(f)).map_or(AxisLine::Automatic, AxisLine::Color),
+    }
+}
+fn look(sp: Option<&Node>, theme: &Theme) -> Look {
+    Look { fill: painted(sp, theme), line: painted(sp.and_then(|s| s.child("ln")), theme) }
+}
+
 fn axis(a: Option<&Node>, theme: &Theme) -> Axis {
     let Some(a) = a else { return Axis::default() };
     let s = a.child("scaling");
@@ -599,10 +624,7 @@ fn axis(a: Option<&Node>, theme: &Theme) -> Axis {
         minor_step: num(a, "minorUnit").filter(|v| *v > 0.),
         marks: marks("majorTickMark"),
         minor_marks: marks("minorTickMark"),
-        line: match a.path(&["spPr", "ln"]) {
-            Some(l) if l.child("noFill").is_some() => AxisLine::None,
-            l => l.and_then(|l| l.child("solidFill")).and_then(|f| theme.color_dml(f)).map_or(AxisLine::Automatic, AxisLine::Color),
-        },
+        line: painted(a.path(&["spPr", "ln"]), theme),
     }
 }
 
@@ -628,7 +650,7 @@ fn axes_of<'a>(area: &'a Node, group: &Node, xy: bool) -> (Option<&'a Node>, Opt
 
 pub fn read(n: &Node, theme: &Theme) -> Chart {
     let mut g = Chart { colors: theme.colors[4..10].to_vec(), ..Default::default() };
-    g.transparent = n.child("spPr").is_some_and(|s| s.child("noFill").is_some());
+    g.area = look(n.child("spPr"), theme);
     g.pivot = n.path(&["pivotSource", "name"]).map(|x| x.text.trim().to_string()).filter(|x| !x.is_empty());
     g.font = Font::of(n, theme);
     // Lines that do not say it are smooth, except in the files of Office 2007 and those that
@@ -656,6 +678,7 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
     };
     g.hidden_cells = val(c, "plotVisOnly").is_some_and(|v| v == "0" || v == "false");
     let Some(area) = c.child("plotArea") else { return g };
+    g.wall = look(area.child("spPr"), theme);
     let mut main: Option<Option<&Node>> = None;
     let (mut left, mut count) = (MAX_ALL, 0);
     for h in &area.children {
@@ -773,6 +796,7 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
                 errors: s.all_items("errBars").take(2).filter_map(|e| error_bars(e, kind.is_xy(), theme)).collect(),
                 refs: [&["tx", "tx"], &["cat", "xVal"], &["val", "yVal"]].map(|k| formula(s.child(k[0]).or(s.child(k[1]))?)),
                 size_ref: s.child("bubbleSize").and_then(formula),
+                unlisted: false,
                 origin: Some(count),
             });
             count += 1;
@@ -786,6 +810,10 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             s.trends.iter_mut().for_each(|t| t.color = t.color.filter(|c| Some(*c) != s.color));
         }
         g.groups.push(q);
+    }
+    if let Some(l) = c.child("legend").filter(|_| !g.lists_points()) {
+        let gone: std::collections::HashSet<usize> = l.all_items("legendEntry").filter(|e| on(e, "delete")).filter_map(index).collect();
+        g.series_mut().enumerate().for_each(|(i, s)| s.unlisted = gone.contains(&i));
     }
     g.warnings.light_sort();
     g.warnings.dedup();
