@@ -54,6 +54,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   and saved back as they were. A note, a comment, a bookmark and the formatting of deleted text are deleted with it and come back with it.
 - **ODT: rejecting in LibreOffice something inserted that had a note or a table left them there.** And an index deleted whole left empty
   paragraphs when it was accepted, and lost its styles when it was rejected.
+- **ODT: rows of a table inserted or deleted with tracked changes are read and saved as such**, and so is a page number.
 - Notes are saved in the order of the text: after moving or copying one, LibreOffice showed them exchanged.
 - **Conditional formats and validations go with the cells** that are copied, filled, painted with the brush or put in after the last
   one. In the same sheet the rule takes in the new cells, instead of one more rule for each paste.

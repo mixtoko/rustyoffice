@@ -2021,6 +2021,9 @@ impl OdtWriter<'_> {
             if f.cant_split {
                 rp.push_str(" fo:keep-together=\"always\"");
             }
+            if f.mark.as_ref().is_some_and(|m| super::deletions::of_row(f).is_some_and(|x| x.kind == m.kind)) {
+                rp.push_str(" loext:text-changes-only=\"false\"");
+            }
             if rp.is_empty() {
                 o.push_str("<table:table-row>");
             } else {

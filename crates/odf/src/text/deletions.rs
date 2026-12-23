@@ -124,10 +124,26 @@ fn deletes(i: &Ins) -> bool {
 }
 /// If something of it is not deleted.
 fn stays(ins: &[Ins]) -> bool {
+    outside(ins, ChangeKind::Deleted)
+}
+/// Who inserted or deleted a whole row: LibreOffice does not say it apart from its text.
+pub fn of_row(r: &Row) -> Option<Box<Mark>> {
+    let (mut first, mut all) = (None, true);
+    r.cells.iter().for_each(|c| look(&c.blocks, &mut |p| {
+        if first.is_none() {
+            first = p.ins.iter().find_map(change);
+        }
+    }));
+    let m = first?;
+    r.cells.iter().for_each(|c| look(&c.blocks, &mut |p| all &= !outside(&p.ins, m.kind)));
+    all.then(|| Box::new(m))
+}
+/// If something of it is not in a change of that kind.
+fn outside(ins: &[Ins], of: ChangeKind) -> bool {
     let mut open = vec![];
     ins.iter().any(|i| {
         match i {
-            Ins::ChangeStart { kind, .. } => open.push(*kind == ChangeKind::Deleted),
+            Ins::ChangeStart { kind, .. } => open.push(*kind == of),
             Ins::ChangeEnd(_) => {
                 open.pop();
             }

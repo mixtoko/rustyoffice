@@ -920,7 +920,13 @@ impl L<'_, '_> {
                                 *f = x.attr("ro:format").filter(|f| f.len() <= 1000).map(String::from);
                             }
                             let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
-                            o.push(Ins::Field { field: c, text: texts(&v), pc });
+                            // Its change goes around it: inside there is only its last result.
+                            let change = v.iter().position(|i| matches!(i, Ins::ChangeStart { .. })).filter(|_| matches!(v.last(), Some(Ins::ChangeEnd(_))) && v.iter().filter(|i| matches!(i, Ins::ChangeStart { .. })).count() == 1);
+                            let text = texts(&v);
+                            let end = v.pop().filter(|_| change.is_some());
+                            o.extend(change.map(|k| v.swap_remove(k)));
+                            o.push(Ins::Field { field: c, text, pc });
+                            o.extend(end);
                         }
                         None => o.extend(v),
                     }

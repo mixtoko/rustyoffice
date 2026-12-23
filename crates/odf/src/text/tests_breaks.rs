@@ -327,6 +327,39 @@ fn an_insertion_with_a_note_and_a_table() {
     }
 }
 
+/// A row inserted, and another deleted, as LibreOffice says it: with all its text and a mark in its style.
+#[test]
+fn tracked_rows() {
+    let auto = "<style:style style:name=\"R\" style:family=\"table-row\"><style:table-row-properties loext:text-changes-only=\"false\"/></style:style>";
+    let row = |style: &str, text: &str| format!("<table:table-row{style}><table:table-cell><text:p>{text}</text:p></table:table-cell></table:table-row>");
+    let style = " table:style-name=\"R\"";
+    let rows = [row("", "a"), row(style, "<text:change-start text:change-id=\"c2\"/>b<text:change-end text:change-id=\"c2\"/>"), row(style, C1)].concat();
+    let b = odt("", auto, &format!("<text:tracked-changes>{}{}</text:tracked-changes><table:table><table:table-column/>{rows}</table:table><text:p>x</text:p>", deleted(1, "Ana", "<text:p>c</text:p>"), inserted(2, "Ana")), "");
+    check_seen(&b, (&["a", "b", "x"], 1), (&["a", "c", "x"], 1));
+    let s = part(&saved(&b));
+    let marked = s.split("<style:style ").filter(|s| s.contains("text-changes-only=\"false\"")).count();
+    assert!(marked == 1 && s.matches("<table:table-row table:style-name").count() == 2, "{s}");
+}
+
+/// The number of a page inserted or deleted with the text around it.
+#[test]
+fn a_tracked_field() {
+    let b = file(&inserted(1, "Ana"), "<text:p>one<text:change-start text:change-id=\"c1\"/>x<text:page-number>1</text:page-number>y<text:change-end text:change-id=\"c1\"/></text:p>");
+    let s = part(&saved(&b));
+    let live = s.split("</text:tracked-changes>").nth(1).unwrap();
+    assert_eq!(live.matches("<text:change-end").count(), live.matches("<text:change-start").count());
+    let (mut open, mut inside) = (false, false);
+    for x in live.split('<') {
+        open = open && !x.starts_with("text:change-end") || x.starts_with("text:change-start");
+        inside |= open && x.starts_with("text:page-number");
+    }
+    assert!(inside, "{live}");
+    let b = one_region("<text:p>x<text:page-number>1</text:page-number>y</text:p>", &format!("<text:p>one{C1}</text:p>"));
+    let s = part(&saved(&b));
+    assert!(s.split("</text:tracked-changes>").next().unwrap().contains("text:page-number"), "{s}");
+    assert_eq!(s.matches("<text:page-number").count(), 1, "{s}");
+}
+
 /// The columns of a section that was deleted cannot be put back: it is said.
 #[test]
 fn a_deleted_section_with_columns_is_told() {

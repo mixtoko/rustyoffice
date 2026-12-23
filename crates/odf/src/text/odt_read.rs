@@ -2395,6 +2395,10 @@ impl<'a> Reader<'a> {
                 col += 1;
             }
         }
+        let whole = f.attr("table:style-name").and_then(|s| self.style_el("table-row", s)).and_then(|s| s.child("style:table-row-properties"));
+        if row.mark.is_none() && whole.is_some_and(|p| p.attr("loext:text-changes-only") == Some("false")) {
+            row.mark = super::deletions::of_row(&row);
+        }
         // Merged cells that continue downwards copy the formatting of the top one when written.
         row
     }
