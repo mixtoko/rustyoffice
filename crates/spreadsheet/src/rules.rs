@@ -426,7 +426,9 @@ impl Editor {
         if l.sheets[i].protected {
             return Err("La hoja está protegida".into());
         }
-        if new_items.len() > 10_000 || new_items.iter().any(|r| r.ranges.is_empty() || r.ranges.len() > 1000) {
+        // The ranges that a rule of the file has are not counted.
+        let many = |r: &NewRule| r.ranges.len() > 1000 && !matches!(r.source, RuleSource::Equals(_) | RuleSource::Moved(_));
+        if new_items.len() > 10_000 || new_items.iter().any(|r| r.ranges.is_empty() || many(r)) {
             return Err("Rango no válido".into());
         }
         let focus = (i, new_items.first().and_then(|r| r.ranges.first().copied()).unwrap_or(Range::single(0, 0)));
