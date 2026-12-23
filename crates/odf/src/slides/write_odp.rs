@@ -1276,7 +1276,13 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 g += " draw:stroke=\"none\"";
             }
             g += &body_attrs(&t, text_box);
-            let pp = if t.vertical { vertical_text(t.upwards) } else { "" };
+            // LibreOffice only turns the letters of a shape, and when it is said among what is drawn.
+            let turned = t.vertical && !matches!(t.way, Some("eaVert" | "mongolianVert"));
+            let text_box = text_box && !turned;
+            if turned {
+                g += if t.upwards { " loext:writing-mode=\"bt-lr\"" } else { " loext:writing-mode=\"tb-rl90\"" };
+            }
+            let pp = if t.vertical && !turned { vertical_text(t.upwards) } else { "" };
             // LibreOffice draws fontwork with the shape's own letter, not that of its text.
             let tp = match (&t.warp, t.paragraphs.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, l) = r { Some(l) } else { None })) {
                 (Some(_), Some(l)) => format!("<style:text-properties{}/>", font_attrs(&Char { link: None, color: None, ..l.clone() }, ctx)),

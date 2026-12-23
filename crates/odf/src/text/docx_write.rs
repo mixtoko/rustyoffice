@@ -83,8 +83,20 @@ fn page_color(d: &Doc) -> Option<&String> {
     d.sections.iter().find_map(|s| s.page.background.as_ref())
 }
 
+/// Where the text being written is: a DOCX for other programs has notes only in the text, and no
+/// comments in its headers and notes.
+#[derive(Clone, Copy, PartialEq)]
+enum Inside {
+    Text,
+    Box,
+    Apart,
+}
 struct DocxWriter<'a> {
     d: &'a Doc,
+    inside: Inside,
+    /// There are notes or comments where other programs do not have them: it is said in the settings,
+    /// for whoever writes the DOCX to a file.
+    anywhere: bool,
     /// The styles that give a list.
     in_lists: std::collections::HashSet<String>,
     ids: HashMap<String, String>,
@@ -105,6 +117,10 @@ struct DocxWriter<'a> {
     formats: u32,
     /// What goes at the start of the next paragraph (the mark of a note).
     prefix: Option<String>,
+    /// If the paragraph being written has another one after it.
+    followed: bool,
+    /// The tracked change of its end.
+    end: String,
     parts: Vec<(String, String, Rels)>,
     headers: Vec<(Vec<Block>, String)>,
     even_pages: bool,
@@ -120,6 +136,8 @@ struct DocxWriter<'a> {
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let mut e = DocxWriter {
         d,
+        inside: Inside::Text,
+        anywhere: false,
         in_lists: d.styles_in_lists(),
         ids: HashMap::new(),
         nums: String::new(),
@@ -137,6 +155,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         format: None,
         formats: 0,
         prefix: None,
+        followed: false,
+        end: String::new(),
         parts: vec![],
         headers: vec![],
         even_pages: d.sections.iter().any(|s| s.page.header.even_pages.is_some() || s.page.footer.even_pages.is_some()),
@@ -445,6 +465,9 @@ impl DocxWriter<'_> {
         if self.d.endnotes_apart {
             o.push_str("<w:compatSetting w:name=\"endnotesApart\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>");
         }
+        if self.anywhere {
+            let _ = write!(o, "<w:compatSetting w:name=\"{}\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>", ooxml::NOTES_ANYWHERE);
+        }
         // To be there if it is saved as an ODT again.
         for (k, v) in &self.d.rules {
             let _ = write!(o, "<w:compatSetting w:name=\"{k}\" w:uri=\"urn:rustyoffice\" w:val=\"{}\"/>", *v as u8);
@@ -666,7 +689,7 @@ impl DocxWriter<'_> {
             let _ = write!(o, "<w:outlineLvl w:val=\"{}\"/>", n - 1);
         }
         if let Some(m) = mark {
-            let r = rpr(m, None);
+            let r = std::mem::take(&mut self.end) + &rpr(m, None);
             if !r.is_empty() {
                 let _ = write!(o, "<w:rPr>{r}</w:rPr>");
             }
@@ -680,7 +703,10 @@ impl DocxWriter<'_> {
     // ---------- Body ----------
 
     fn blocks(&mut self, bs: &[Block], o: &mut String, rels: &mut Rels) {
-        for b in bs {
+        for (k, b) in bs.iter().enumerate() {
+            if let Some(gap) = super::table_gaps::before(bs, k) {
+                o.push_str(&super::table_gaps::word(gap));
+            }
             match b {
                 Block::Open(s) => {
                     self.sections.open(s);
@@ -693,8 +719,11 @@ impl DocxWriter<'_> {
                 _ => self.sections.start(o),
             }
             match b {
-                Block::P(p) => self.paragraph(p, o, rels, None),
-                Block::T(t) => self.table(t, o, rels),
+                Block::P(p) => {
+                    self.followed = matches!(bs.get(k + 1), Some(Block::P(_)));
+                    self.paragraph(p, o, rels, None)
+                }
+                Block::T(t) => self.table(t, super::table_gaps::spaces(bs, k), o, rels),
                 Block::Index(x) => self.index(x, o, rels),
                 Block::Open(_) | Block::Close(_) => {}
             }
@@ -732,8 +761,18 @@ impl DocxWriter<'_> {
     }
 
     fn paragraph(&mut self, p: &Paragraph, o: &mut String, rels: &mut Rels, sect: Option<&str>) {
+        let followed = std::mem::take(&mut self.followed);
+        if let Some(v) = p.at_deleted_breaks() {
+            for (k, x) in v.iter().enumerate() {
+                let last = k + 1 == v.len();
+                self.followed = !last || followed;
+                self.paragraph(x, o, rels, sect.filter(|_| last));
+            }
+            return;
+        }
         if let Some((frame, rest)) = super::typography::split_drop_cap(p) {
             self.paragraph(&frame, o, rels, None);
+            self.followed = followed;
             return self.paragraph(&rest, o, rels, sect);
         }
         let (num, ind) = match &p.list {
@@ -746,6 +785,11 @@ impl DocxWriter<'_> {
         if pp.tabs.is_some() {
             super::marks::clear_tabs(&mut pp.tabs, &self.tabs_of(p.style.as_deref()));
         }
+        // The end that is before a table or closes a cell cannot go.
+        self.end = p.mark.as_ref().filter(|_| followed).map_or_else(String::new, |m| {
+            let who = self.who(&m.author, &m.date);
+            format!("<w:{} {who}/>", if m.kind == ChangeKind::Insertion { "ins" } else { "del" })
+        });
         let mut ppr = self.ppr(&pp, p.style.as_deref(), num, ind, Some(&p.pc), sect);
         if let Some(b) = &p.before {
             let mut pp = b.pp.clone();
@@ -897,6 +941,7 @@ impl DocxWriter<'_> {
                     }
                 }
                 Ins::Note { final_, body, pc } => {
+                    self.anywhere |= self.inside != Inside::Text;
                     let (n, tag) = if *final_ {
                         self.n_endnotes += 1;
                         (self.n_endnotes, "endnote")
@@ -914,7 +959,9 @@ impl DocxWriter<'_> {
                     self.prefix = Some(format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:{mark}/></w:r><w:r><w:t xml:space=\"preserve\"> </w:t></w:r>"));
                     let mut b = String::new();
                     let mut nrels = std::mem::take(if *final_ { &mut self.endnotes_rels } else { &mut self.notes_rels });
+                    let was = std::mem::replace(&mut self.inside, Inside::Apart);
                     self.blocks(body, &mut b, &mut nrels);
+                    self.inside = was;
                     *(if *final_ { &mut self.endnotes_rels } else { &mut self.notes_rels }) = nrels;
                     if let Some(x) = self.prefix.take() {
                         let _ = write!(b, "<w:p>{x}</w:p>");
@@ -948,6 +995,7 @@ impl DocxWriter<'_> {
                 }
                 Ins::Formula(e) => o.push_str(&super::formulas::to_omml(e)),
                 Ins::CommentStart(i) => {
+                    self.anywhere |= self.inside == Inside::Apart;
                     let _ = write!(o, "<w:commentRangeStart w:id=\"{i}\"/>");
                 }
                 Ins::CommentEnd(i) => {
@@ -960,6 +1008,8 @@ impl DocxWriter<'_> {
                     self.format = Some((who, was));
                 }
                 Ins::FormatEnd => self.format = None,
+                // The paragraph has been cut at them.
+                Ins::DeletedBreak(_) => {}
                 Ins::ChangeEnd(id) => {
                     if self.change.as_ref().is_some_and(|c| c.1 == *id) {
                         self.change = None;
@@ -1023,7 +1073,12 @@ impl DocxWriter<'_> {
         let (cx, cy) = (emu(c.width), emu(c.height));
         let mut b = String::new();
         let saved = self.change.take();
+        let was = self.inside;
+        if was == Inside::Text {
+            self.inside = Inside::Box;
+        }
         self.blocks(&c.blocks, &mut b, rels);
+        self.inside = was;
         self.change = saved;
         if !b.ends_with("</w:p>") {
             b.push_str("<w:p/>");
@@ -1036,7 +1091,8 @@ impl DocxWriter<'_> {
             _ => format!("<wps:txbx{}><w:txbxContent>{b}</w:txbxContent></wps:txbx>", link.map_or(String::new(), |l| format!(" id=\"{}\"", l.chain))),
         };
         let fit = if c.grows && link.is_none() { "<a:spAutoFit/>" } else { "<a:noAutofit/>" };
-        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr>{text}<wps:bodyPr lIns=\"36000\" tIns=\"36000\" rIns=\"36000\" bIns=\"36000\">{fit}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic>");
+        let [top, right, bottom, left] = c.padding.map(emu);
+        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr>{text}<wps:bodyPr lIns=\"{left}\" tIns=\"{top}\" rIns=\"{right}\" bIns=\"{bottom}\">{fit}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic>");
         let n = self.docpr;
         let d = self.drawing(cx, cy, c.anchor.as_ref(), &ooxml::numbered("Cuadro", n), "", &g);
         format!("<mc:AlternateContent><mc:Choice Requires=\"wps\">{d}</mc:Choice></mc:AlternateContent>")
@@ -1142,9 +1198,9 @@ impl DocxWriter<'_> {
         format!("<w:drawing><wp:anchor distT=\"{above}\" distB=\"{below}\" distL=\"{left}\" distR=\"{right}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH><wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}<wp:cNvGraphicFramePr/>{g}</wp:anchor></w:drawing>", BASE_DEPTH + a.depth.filter(|z| *z < BASE_DEPTH).unwrap_or(n), behind as u8)
     }
 
-    fn table(&mut self, t: &Table, o: &mut String, rels: &mut Rels) {
+    fn table(&mut self, t: &Table, space: [f32; 2], o: &mut String, rels: &mut Rels) {
         o.push_str("<w:tbl><w:tblPr");
-        for (k, v) in ["above", "below"].iter().zip(t.space) {
+        for (k, v) in ["above", "below"].iter().zip(space) {
             if v > 0. {
                 let _ = write!(o, " ro:{k}=\"{}\"", tw(v));
             }
@@ -1290,7 +1346,9 @@ impl DocxWriter<'_> {
         let mut r = Rels::default();
         let mut x = String::new();
         let saved = self.change.take();
+        let was = std::mem::replace(&mut self.inside, Inside::Apart);
         self.blocks(b, &mut x, &mut r);
+        self.inside = was;
         self.change = saved;
         if !x.ends_with("</w:p>") {
             x.push_str("<w:p/>");

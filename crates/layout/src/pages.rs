@@ -355,8 +355,11 @@ impl<'a> Engine<'a> {
         s.column(self.col).1
     }
     fn x_col(&self) -> f32 {
-        let s = self.s();
-        s.margin[3] + s.column(self.col).0
+        self.margins()[3] + self.s().column(self.col).0
+    }
+    /// Those of the page that is being filled.
+    fn margins(&self) -> [f32; 4] {
+        self.s().margins(self.doc.mirrored, self.page_list.last().map_or(1, |p| p.num))
     }
     fn page_idx(&mut self) -> &mut PageState {
         self.page_list.last_mut().expect("siempre hay una página abierta")
@@ -452,7 +455,8 @@ impl<'a> Engine<'a> {
         let s = &self.doc.sections[self.sec];
         if s.column_line && s.columns > 1 {
             let from = p.section_texts.min(p.body.texts.len());
-            column_lines(&mut p.body.cmds, s, &p.body.texts[from..]);
+            let left = s.margins(self.doc.mirrored, p.num)[3];
+            column_lines(&mut p.body.cmds, s, left, &p.body.texts[from..]);
         }
         p.section_texts = p.body.texts.len();
     }
@@ -930,7 +934,7 @@ impl<'a> Engine<'a> {
             let (x_col, w_col) = (self.x_col(), self.col_width());
             let m = Frame {
                 page: [0., 0., s.width, s.height],
-                margin: [s.margin[3], s.margin[0], s.width - s.margin[1] - s.margin[3], s.height - s.margin[0] - s.margin[2]],
+                margin: [self.margins()[3], s.margin[0], s.width - s.margin[1] - s.margin[3], s.height - s.margin[0] - s.margin[2]],
                 column: (x_col, w_col),
                 paragraph: y,
             };
@@ -950,6 +954,7 @@ impl<'a> Engine<'a> {
             g.layers.push(crate::depth::Layer { behind: an.behind, depth: an.depth, cmds, objects: g.in_front.objects.len() });
             if an.behind { &mut g.behind } else { &mut g.in_front }.put(d, x, y);
             g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true });
+            g.in_front.links.extend(a.prop.link.clone().map(|target| crate::PageLink { bbox: [x, y, o.width, o.height], target }));
             if an.fitting != Wrap::Nothing {
                 let k = an.distance;
                 g.exclusions.push(Excluded {
@@ -1000,8 +1005,11 @@ impl<'a> Engine<'a> {
         let (mut before, mut after) = spaces(p, ant, next, self.doc.add_spacing);
         let mut at = self.atoms(p);
         if p.prop.keep_next && !self.is_blank {
-            let h = self.chain_height(p, ant, rest);
-            if self.y + h > self.background() && h < (self.floor - self.ceiling) * 0.9 {
+            let (h, last) = self.chain_height(p, ant, rest);
+            // An object on the way takes the last line down with it.
+            let y = self.y + h;
+            let y = y.max(self.band(y - last, last).0 + last);
+            if y > self.background() && h < (self.floor - self.ceiling) * 0.9 {
                 self.next_column();
             }
         }
@@ -1195,8 +1203,8 @@ impl<'a> Engine<'a> {
         }
     }
 
-    /// Height of a heading and of what must stay with it.
-    fn chain_height(&mut self, p: &Paragraph, ant: Option<&Paragraph>, rest: &[Block]) -> f32 {
+    /// Height of a heading and of what must stay with it, and that of the last line of it all.
+    fn chain_height(&mut self, p: &Paragraph, ant: Option<&Paragraph>, rest: &[Block]) -> (f32, f32) {
         let w = self.col_width();
         let mut h = 0.;
         let (mut ant, mut current) = (ant, p);
@@ -1221,7 +1229,8 @@ impl<'a> Engine<'a> {
                     let heading = if header > 0 { t.rows[..header].iter().map(|f| f.height).sum::<f32>() + t.rows[header].height.min(40.) } else { 0. };
                     let page = (self.floor - self.ceiling) * 0.9;
                     // One too tall for the page is cut, right under this.
-                    return h + above + [group, heading].into_iter().filter(|x| h + above + x < page).fold(first, f32::max);
+                    let least = [group, heading].into_iter().filter(|x| h + above + x < page).fold(first, f32::max);
+                    return (h + above + least, least);
                 }
                 Some(Block::Paragraph(q)) => ant = Some(std::mem::replace(&mut current, q)),
                 None => {}
@@ -1232,14 +1241,18 @@ impl<'a> Engine<'a> {
             if k > 0 && !current.prop.keep_next {
                 // Of three lines, two do not stay without the third; and the space under the last
                 // one is not needed.
-                let all = v.len() < 3 || v.len() == 3 && current.prop.widow_control;
+                // Where loose lines are allowed, the first one is enough; a paragraph that is not to be split needs all.
+                let loose = !current.prop.widow_control;
+                let least = if loose { 1 } else { 2 };
+                let all = v.len() <= least || v.len() == 3 && current.prop.widow_control || current.prop.keep_lines;
                 let under = if all { spaces(current, ant, None, self.doc.add_spacing).1 } else { 0. };
-                let n = if all { 3 } else { 2 }.min(v.len());
-                return h + v[..n].iter().map(|z| z.height).sum::<f32>() - under - v[n - 1].lead;
+                let n = if all { v.len() } else { least };
+                let last = (v[n - 1].height - v[n - 1].lead - under).max(0.);
+                return (h + v[..n - 1].iter().map(|z| z.height).sum::<f32>() + last, last);
             }
             h += v.iter().map(|z| z.height).sum::<f32>();
         }
-        h
+        (h, 0.)
     }
 
     /// The height of the rows that stay together from `i` on, with the start of what follows the
@@ -1804,24 +1817,26 @@ impl<'a> Engine<'a> {
         let s = &self.doc.sections[p.sec];
         self.page_num = number(p.num, &s.page_num_format);
         self.closing = self.doc.shows_headings.then(|| (p.headings.clone(), p.earlier.clone()));
-        let w = s.width - s.margin[1] - s.margin[3];
+        let margin = s.margins(self.doc.mirrored, p.num);
+        let w = s.width - margin[1] - margin[3];
         let mut d = DrawList::default();
         if let Some(color) = self.doc.background.filter(|c| *c != 0xFFFFFF) {
             d.cmds.push(Command::Rect { x: 0., y: 0., w: s.width, h: s.height, color });
         }
-        // Like Word and LibreOffice, the border goes round the header and the footer too.
-        let areas = [false, true].map(|footer| self.area(footer, &p).is_some_and(|z| !z.is_empty()));
-        page_borders(&mut d.cmds, s, areas);
         let (mut overlay, mut texts) = (DrawList::default(), DrawList::default());
         for footer in [false, true] {
             let Some(z) = self.area(footer, &p) else { continue };
             if provisional && z.is_empty() {
                 continue;
             }
-            let (layer, height) = self.painted_area(&z, s, footer, w, &mut d);
+            let (layer, height) = self.painted_area(&z, s, margin[3], footer, w, &mut d);
             let y = if footer { s.height - s.footer_dist - height } else { s.header_dist };
-            texts.put(layer, s.margin[3], y);
+            texts.put(layer, margin[3], y);
         }
+        // Like Word and LibreOffice, the border goes round the header and the footer too, and over what
+        // is behind the page.
+        let areas = [false, true].map(|footer| self.area(footer, &p).is_some_and(|z| !z.is_empty()));
+        page_borders(&mut d.cmds, s, margin, areas);
         d.put(texts, 0., 0.);
         crate::depth::sort(&p.layers, &mut p.behind, &mut p.in_front);
         d.put(p.behind, 0., 0.);
@@ -1840,7 +1855,7 @@ impl<'a> Engine<'a> {
             let hp = self.area(true, &PageState { sec: p.sec, num: p.num, first_line: p.first_line, ..Default::default() })
                 .map_or(0., |z| self.heights.get(&(Arc::as_ptr(&z) as usize, p.sec, true)).copied().unwrap_or(0.));
             let floor = s.height - if hp > 0. { s.margin[2].max(s.footer_dist + hp) } else { s.margin[2] };
-            let x = s.margin[3];
+            let x = margin[3];
             let mut y = floor - p.notes_height;
             if self.doc.note_place == NotePlace::Beneath {
                 y = y.min(p.bottom + down + self.note_gap());
@@ -1861,11 +1876,11 @@ impl<'a> Engine<'a> {
         let mut seen = std::collections::HashSet::new();
         d.balloons.light_sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
         d.balloons.retain(|g| seen.insert(g.comment));
-        Page { width: s.width, height: s.height, margin: s.margin, commands: d.cmds, below, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs, number: p.num.clamp(0, u32::MAX as i64) as u32, label: number(p.num, &s.page_num_format) }
+        Page { width: s.width, height: s.height, margin, commands: d.cmds, below, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs, number: p.num.clamp(0, u32::MAX as i64) as u32, label: number(p.num, &s.page_num_format) }
     }
 
     /// Header or footer. Its floating objects are placed relative to the page, in `background`.
-    fn painted_area(&mut self, z: &[Block], s: &Section, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
+    fn painted_area(&mut self, z: &[Block], s: &Section, left: f32, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
         let (mut clean, floating) = apart(z);
         let framed = if clean.iter().any(|b| matches!(b, Block::Paragraph(p) if p.prop.frame.is_some())) { self.frames_apart(&mut clean, w) } else { vec![] };
         let mut d = DrawList::default();
@@ -1889,8 +1904,8 @@ impl<'a> Engine<'a> {
             let Some(a) = &o.anchor else { continue };
             let m = Frame {
                 page: [0., 0., s.width, s.height],
-                margin: [s.margin[3], s.margin[0], w, s.height - s.margin[0] - s.margin[2]],
-                column: (s.margin[3], w),
+                margin: [left, s.margin[0], w, s.height - s.margin[0] - s.margin[2]],
+                column: (left, w),
                 paragraph: base + starts[i],
             };
             let (x, y) = locate(&o, a, &m);
@@ -1899,15 +1914,15 @@ impl<'a> Engine<'a> {
         }
         starts.push(y);
         for (i, f, q, fw, fh) in framed {
-            let (x, y) = frames::in_margin(&f, (fw, fh), s, w, base + starts[i.min(starts.len() - 1)]);
-            d.put(q, x - s.margin[3], y - base);
+            let (x, y) = frames::in_margin(&f, (fw, fh), s, left, w, base + starts[i.min(starts.len() - 1)]);
+            d.put(q, x - left, y - base);
         }
         (d, yy)
     }
 }
 
 /// Page borders, measured from the edge of the paper or from the text.
-fn page_borders(o: &mut Vec<Command>, s: &Section, [header, footer]: [bool; 2]) {
+fn page_borders(o: &mut Vec<Command>, s: &Section, margin: [f32; 4], [header, footer]: [bool; 2]) {
     if s.borders.iter().all(Option::is_none) {
         return;
     }
@@ -1915,7 +1930,7 @@ fn page_borders(o: &mut Vec<Command>, s: &Section, [header, footer]: [bool; 2]) 
     let (x0, y0, x1, y1) = if s.text_borders {
         let top = if header { s.margin[0].min(s.header_dist) } else { s.margin[0] };
         let bottom = if footer { s.margin[2].min(s.footer_dist) } else { s.margin[2] };
-        (s.margin[3] - e(3), top - e(0), s.width - s.margin[1] + e(1), s.height - bottom + e(2))
+        (margin[3] - e(3), top - e(0), s.width - margin[1] + e(1), s.height - bottom + e(2))
     } else {
         (e(3), e(0), s.width - e(1), s.height - e(2))
     };
@@ -1928,12 +1943,12 @@ fn page_borders(o: &mut Vec<Command>, s: &Section, [header, footer]: [bool; 2]) 
 }
 
 /// The line between columns, as tall as the text of the columns after the first one.
-fn column_lines(o: &mut Vec<Command>, s: &Section, texts: &[crate::PageText]) {
+fn column_lines(o: &mut Vec<Command>, s: &Section, left: f32, texts: &[crate::PageText]) {
     let bbox = |k: usize| s.column(k);
     // Halfway between the end of a column and the start of the next.
     let between = |k: usize| {
         let (a, b) = if s.rtl { (bbox(k), bbox(k - 1)) } else { (bbox(k - 1), bbox(k)) };
-        s.margin[3] + (a.0 + a.1 + b.0) / 2.
+        left + (a.0 + a.1 + b.0) / 2.
     };
     let second = between(1);
     let (mut y0, mut y1) = (f32::MAX, f32::MIN);

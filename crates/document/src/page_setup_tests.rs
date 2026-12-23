@@ -328,3 +328,43 @@ fn captions_carry_only_the_number_of_the_chapter() {
     let t: Vec<String> = [1, 2].iter().scan(a, |q, _| { *q = e.neighbor(*q, 1)?; Some(e.paragraph(*q)?.text()) }).collect();
     assert_eq!(t, ["Figura 1-1: y", "Figura 1-2: x"]);
 }
+
+#[test]
+fn gutter_and_mirrored_margins() {
+    let mut e = editor_with(&p("uno"));
+    let s = (e.start(), e.start());
+    let was = PageSetup::from_section(&e.doc.sections[0]);
+    e.page_format(s, &PageSetup { margin: [70., 60., 50., 40.], gutter: 30., ..was.clone() }).unwrap();
+    let d = &e.doc.sections[0];
+    assert_eq!((d.margin, d.gutter), ([70., 60., 50., 70.], 30.));
+    // Another change of the page leaves the gutter as it was.
+    let now = PageSetup::from_section(d);
+    assert_eq!((now.margin, now.gutter), ([70., 60., 50., 40.], 30.));
+    e.page_format(s, &PageSetup { vertical: Vertical::Center, ..now }).unwrap();
+    assert!(part(&mut e, "word/document.xml").contains("w:gutter=\"600\""));
+    e.mirror_margins(s, true).unwrap();
+    assert!(e.doc.mirrored);
+    let d = &e.doc.sections[0];
+    assert_eq!((d.margins(true, 1), d.margins(true, 2), d.margins(false, 2)), ([70., 60., 50., 70.], [70., 70., 50., 60.], [70., 60., 50., 70.]));
+    let settings = part(&mut e, "word/settings.xml");
+    let at = |k: &str| settings.find(k).unwrap_or(usize::MAX);
+    assert!(at("mirrorMargins") < at("<w:defaultTabStop") && at("mirrorMargins") < at("<w:compat"), "{settings}");
+    e.undo(false);
+    assert!(!e.doc.mirrored);
+    e.undo(true);
+    assert!(e.doc.mirrored);
+    e.mirror_margins(s, false).unwrap();
+    assert!(!part(&mut e, "word/settings.xml").contains("mirrorMargins"));
+    // One that leaves no room for the text.
+    assert!(e.page_format(s, &PageSetup { gutter: 1400., ..was }).is_err());
+    // At the top.
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/settings.xml").unwrap().to_vec()).unwrap();
+    let open = x.find("<w:settings").unwrap();
+    let k = open + x[open..].find('>').unwrap();
+    let x = if x[..k].ends_with('/') { format!("{}><w:gutterAtTop/></w:settings>", &x[..k - 1]) } else { format!("{}<w:gutterAtTop/>{}", &x[..=k], &x[k + 1..]) };
+    q.set("word/settings.xml", x.into_bytes());
+    let e = Editor::new(q.write().unwrap()).unwrap();
+    let d = &e.doc.sections[0];
+    assert_eq!((d.margin, PageSetup::from_section(d).margin), ([100., 60., 50., 40.], [70., 60., 50., 40.]));
+}

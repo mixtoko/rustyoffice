@@ -167,14 +167,14 @@ impl Shapes<'_> {
     fn size(&self, e: &Expr) -> Option<(u32, u32)> {
         let of = |r: Range| (r.f1 - r.f0 + 1, r.c1 - r.c0 + 1);
         match e {
-            Expr::R(r) => Some(of(crate::parse::bbox(&r.a, &r.b))),
+            Expr::R(r) => r.sheets().is_none().then(|| of(crate::parse::bbox(&r.a, &r.b))),
             Expr::Name(n) => {
                 if let Some((_, r)) = self.l.table_ref(n, self.sheet, self.cell) {
                     return Some(of(r));
                 }
                 let d = self.l.name(n, self.sheet)?;
                 match crate::parse::parse(&d.formula)? {
-                    Expr::R(r) => Some(of(crate::parse::bbox(&r.a, &r.b))),
+                    Expr::R(r) if r.sheets().is_none() => Some(of(crate::parse::bbox(&r.a, &r.b))),
                     _ => None,
                 }
             }

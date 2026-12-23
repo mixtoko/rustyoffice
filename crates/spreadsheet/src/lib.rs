@@ -18,6 +18,7 @@ pub mod split;
 pub mod fill;
 pub mod sort_options;
 mod sheet_copy;
+mod sheet_span;
 pub mod shape_copy;
 mod sheet_import;
 pub mod sheet_extras;
@@ -767,6 +768,8 @@ pub(crate) fn logical(b: bool) -> &'static str {
     if b { c.true_word } else { c.fake }
 }
 
+pub mod chart_visible;
+
 impl Workbook {
     /// The chart with the values its cells have now.
     /// Some programs save charts without a copy of their data, and others an old one.
@@ -813,6 +816,8 @@ impl Workbook {
     pub fn drawn_chart(&self, g: &Chart, sheet: usize) -> Chart {
         let mut g = self.refreshed_chart(g, sheet);
         self.axes_as_cells(&mut g, sheet);
+        let gone = self.hidden_points(&g, sheet);
+        chart_visible::without(&mut g, &gone);
         g
     }
     /// The axes without a format of their own take that of their cells.
@@ -926,15 +931,8 @@ impl Workbook {
             return if x.len() > 4 * 8192 { "=…".into() } else { self.shown_formula(h, f, c, x) };
         }
         match h.cell(f, c) {
-            Some(x) if x.kind == Kind::Num => {
-                let v = f64::from_bits(x.datum);
-                let fm = self.styles.format(x.style);
-                if fm.is_date() {
-                    fm.number(v, self.f1904).text
-                } else {
-                    general(v, 15)
-                }
-            }
+            // The whole value, whatever its format leaves out: «vie 1» is a day of some year.
+            Some(x) if x.kind == Kind::Num => self.edit_text(h, f, c),
             Some(x) => self.text(h, x).formatted.text,
             None => String::new(),
         }

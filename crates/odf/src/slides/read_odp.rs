@@ -1119,6 +1119,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                     c.fill = false;
                 }
                 move_to(&mut c, -vx, -vy);
+                if let Some(k) = slant(e) {
+                    lean(&mut c, &mut f.bbox, k);
+                }
                 f.kind = Kind::Custom(vec![c]);
             }
             "draw:regular-polygon" => {
@@ -1614,6 +1617,40 @@ pub(super) fn outline<'a>(attr: &dyn Fn(&str) -> Option<&'a str>, equations: Has
         return Kind::Geom { prst: "rect".into(), aj: vec![] };
     }
     Kind::Custom(v)
+}
+
+/// How much a shape leans to the right for each unit down, when the first thing its transform does
+/// is `skewX`.
+fn slant(e: &El) -> Option<f64> {
+    let (angle, _) = e.attr("draw:transform")?.trim_start().strip_prefix("skewX")?.trim_start().strip_prefix('(')?.split_once(')')?;
+    Some(-angle.trim().parse::<f64>().ok()?.tan()).filter(|k| (0.01..=20.).contains(&k.abs()))
+}
+/// OOXML cannot skew a shape, so it is its points that move, and its box grows to hold them.
+fn lean(c: &mut Path, b: &mut Rect, k: f64) {
+    if c.w <= 0. || c.h <= 0. || b.w <= 0 || b.h <= 0 {
+        return;
+    }
+    let (w, h) = (b.w as f64, b.h as f64);
+    // The same slant, in the units of the path.
+    let q = k * (h / c.h) / (w / c.w);
+    let from = (q * c.h).min(0.);
+    let go = |p: &mut [f64]| p.chunks_exact_mut(2).for_each(|p| p[0] += q * p[1] - from);
+    for m in &mut c.cmds {
+        match m {
+            Cmd::M(x, y) | Cmd::L(x, y) => *x += q * *y - from,
+            Cmd::C(p) => go(p),
+            Cmd::Q(p) => go(p),
+            Cmd::Z => {}
+        }
+    }
+    c.w += q.abs() * c.h;
+    let wide = w + k.abs() * h;
+    // The centre moves along the side of the shape, which may be turned.
+    let (s, co) = b.rot.to_radians().sin_cos();
+    let (cx, cy) = (b.x as f64 + w / 2. + k * h / 2. * co, b.y as f64 + h / 2. + k * h / 2. * s);
+    b.w = emu(wide);
+    b.x = emu((cx - wide / 2.).round());
+    b.y = emu((cy - h / 2.).round());
 }
 
 /// Position of a shape, with its rotation (`draw:transform`).

@@ -167,6 +167,12 @@ struct OdtWriter<'a> {
     label_styles: String,
     labels: u32,
     insertion: Option<u32>,
+    /// The insertion of the end of a paragraph, which closes in the next one.
+    end_inserted: Option<u32>,
+    /// How the paragraph being written looks and its list, if it has breaks deleted.
+    here: Option<(Look, Option<ListRef>)>,
+    /// If the paragraph being written has another one after it.
+    followed: bool,
     /// Tables with text around them that wait for the paragraph they hang from.
     floating: String,
     /// What goes right inside the next paragraph, at its start and at its end.
@@ -250,6 +256,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         label_styles: String::new(),
         labels: 0,
         insertion: None,
+        end_inserted: None,
+        here: None,
+        followed: false,
         floating: String::new(),
         around: Default::default(),
         area: (481.9, 728.5),
@@ -731,6 +740,8 @@ impl OdtWriter<'_> {
         let d = self.d;
         let mut o = String::new();
         let mut dp = d.default_pp.clone();
+        // Without saying it, Word leaves no loose lines and ODF does.
+        dp.widow_control.get_or_insert(true);
         // A paragraph that says nothing follows its page in ODF, and never in Word.
         if dp.rtl.is_none() && d.sections.iter().any(|s| s.page.rtl) {
             dp.rtl = Some(false);
@@ -993,6 +1004,8 @@ impl OdtWriter<'_> {
     }
 
     fn blocks(&mut self, bs: &[Block], o: &mut String) {
+        let joined = at_deleted_ends(bs);
+        let bs = joined.as_deref().unwrap_or(bs);
         // Open lists: (list, instance) and how many levels; and what is open at each one: an item, a header or nothing.
         let mut open_call: Option<(usize, u32)> = None;
         let mut items: Vec<Option<&str>> = vec![];
@@ -1006,6 +1019,7 @@ impl OdtWriter<'_> {
             }
         };
         for (k, b) in bs.iter().enumerate() {
+            let followed = matches!(bs.get(k + 1), Some(Block::P(_)));
             let of_style = match b {
                 Block::P(p) if p.list.is_none() => p.style.as_deref().or(self.standard.as_deref()).and_then(|s| self.style_lists.get(s)).cloned(),
                 _ => None,
@@ -1018,7 +1032,10 @@ impl OdtWriter<'_> {
                 close(o, &mut items, 0);
                 open_call = None;
                 match b {
-                    Block::P(p) => self.paragraph(p, o),
+                    Block::P(p) => {
+                        self.followed = followed;
+                        self.paragraph(p, o)
+                    }
                     Block::T(t) if super::floating_tables::hangs(bs, k) => self.floating_table(t),
                     Block::T(t) => self.table(t, o),
                     Block::Index(x) => self.index(x, o),
@@ -1059,6 +1076,7 @@ impl OdtWriter<'_> {
             }
             if l.unnumbered {
                 o.push_str("<text:list-header>");
+                self.followed = followed;
                 self.paragraph(p, o);
                 o.push_str("</text:list-header>");
                 *items.last_mut().unwrap() = None;
@@ -1071,22 +1089,19 @@ impl OdtWriter<'_> {
                 None => o.push_str("<text:list-item>"),
             }
             *items.last_mut().unwrap() = Some("text:list-item");
+            self.followed = followed;
             self.paragraph(p, o);
         }
         close(o, &mut items, 0);
     }
 
     fn paragraph(&mut self, p: &Paragraph, o: &mut String) {
+        let followed = std::mem::take(&mut self.followed);
         let chunks = p.chunks();
         let n = chunks.len();
         self.around = (std::mem::take(&mut self.floating), String::new());
         if let Some(b) = &p.before {
-            let mut pp = b.pp.clone();
-            self.indents.paragraph(self.d, &mut pp, b.style.as_deref().or(self.standard.as_deref()), p.list.as_ref());
-            let style = b.style.as_deref().filter(|s| self.names.contains_key(*s)).map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
-            let ((a, h), tp) = (self.para_props(&pp, None), super::typography::odt_hyphens(&pp));
-            let tp = if tp.is_empty() { String::new() } else { format!("<style:text-properties{tp}/>") };
-            let name = self.pool().set("paragraph", "P", Some(&style), "", &format!("<style:paragraph-properties{a}>{h}</style:paragraph-properties>{tp}"));
+            let name = self.look_name(&b.style, &b.pp, p.list.as_ref(), true);
             let n = self.format_change(&format!(" ro:paragraph-style=\"{}\"", xml_escape(&name)), &b.author, &b.date);
             let _ = write!(self.around.0, "<text:change-start text:change-id=\"ct{n}\"/>");
             self.around.1 = format!("<text:change-end text:change-id=\"ct{n}\"/>");
@@ -1098,6 +1113,7 @@ impl OdtWriter<'_> {
                 pp.page_break_before = Some(true);
             }
             let last = k + 1 == n;
+            self.followed = last && followed;
             self.single_para(p, &pp, ins, o, before == Some(Break::Column));
             if last {
                 self.brk = after;
@@ -1105,7 +1121,30 @@ impl OdtWriter<'_> {
         }
     }
 
+    /// The name of the style of a paragraph that looks so: `own`, always an automatic one.
+    fn look_name(&mut self, style: &Option<String>, pp: &PropP, list: Option<&ListRef>, own: bool) -> String {
+        let mut pp = pp.clone();
+        self.indents.paragraph(self.d, &mut pp, style.as_deref().or(self.standard.as_deref()), list);
+        let style = style.as_deref().filter(|s| self.names.contains_key(*s)).map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
+        let ((a, h), tp) = (self.para_props(&pp, None), super::typography::odt_hyphens(&pp));
+        if !own && a.is_empty() && h.is_empty() && tp.is_empty() {
+            return style;
+        }
+        let tp = if tp.is_empty() { String::new() } else { format!("<style:text-properties{tp}/>") };
+        self.pool().set("paragraph", "P", Some(&style), "", &format!("<style:paragraph-properties{a}>{h}</style:paragraph-properties>{tp}"))
+    }
+    /// The opening tag of a paragraph of a deletion and its name.
+    fn deleted_para(&mut self, l: &Look, list: Option<&ListRef>) -> (String, &'static str) {
+        let name = self.look_name(&l.style, &l.pp, list, false);
+        let name = xml_escape(&name);
+        match l.pp.outline.or_else(|| l.style.as_ref().and_then(|s| self.outlines.get(s)).copied()).filter(|n| (1..=10).contains(n)) {
+            Some(n) => (format!("<text:h text:style-name=\"{name}\" text:outline-level=\"{n}\">"), "text:h"),
+            None => (format!("<text:p text:style-name=\"{name}\">"), "text:p"),
+        }
+    }
+
     fn single_para(&mut self, p: &Paragraph, pp: &PropP, ins: &[Ins], o: &mut String, column: bool) {
+        let ends_followed = std::mem::take(&mut self.followed);
         // A style that is not there (that of our comments, in a document without one) is the normal one, as in Word.
         let style = p.style.as_deref().filter(|s| self.names.contains_key(*s)).map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
         let master_page = self.master_page.take();
@@ -1143,16 +1182,34 @@ impl OdtWriter<'_> {
         let outline = pp.outline.or_else(|| p.style.as_ref().and_then(|s| self.outlines.get(s)).copied()).filter(|n| (1..=10).contains(n));
         match outline {
             Some(n) => {
-                let _ = write!(o, "<text:h text:style-name=\"{}\" text:outline-level=\"{n}\"{}{marker}>", xml_escape(&name), if p.list.as_ref().is_some_and(|l| l.list == NO_LIST) { " text:is-list-header=\"true\"" } else { "" });
+                // With chapters numbered, LibreOffice numbers every heading, also a paragraph that only
+                // has a level. In the headings themselves the list is that of their style.
+                let bare = p.list.as_ref().is_some_and(|l| l.list == NO_LIST) || p.list.is_none() && self.outline.is_some() && p.style.as_ref().is_none_or(|s| !self.in_lists.contains(s));
+                let _ = write!(o, "<text:h text:style-name=\"{}\" text:outline-level=\"{n}\"{}{marker}>", xml_escape(&name), if bare { " text:is-list-header=\"true\"" } else { "" });
             }
             None => {
                 let _ = write!(o, "<text:p text:style-name=\"{}\"{marker}>", xml_escape(&name));
             }
         }
         let (start, end) = std::mem::take(&mut self.around);
+        if let Some(n) = self.end_inserted.take() {
+            let _ = write!(o, "<text:change-end text:change-id=\"ct{n}\"/>");
+        }
         o.push_str(&start);
+        if ins.iter().any(|i| matches!(i, Ins::DeletedBreak(_))) {
+            let mut l = Look { style: p.style.clone(), pp: p.pp.clone() };
+            (l.pp.page_break_before, l.pp.drop_cap) = (None, None);
+            self.here = Some((l, p.list.clone()));
+        }
         self.inline(ins, o);
         o.push_str(&end);
+        if let Some(m) = &p.mark.as_ref().filter(|m| m.kind == ChangeKind::Insertion && ends_followed) {
+            let n = self.next_change;
+            self.next_change += 1;
+            let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:insertion>{}</text:insertion></text:changed-region>", change_info(&m.author, &m.date));
+            let _ = write!(o, "<text:change-start text:change-id=\"ct{n}\"/>");
+            self.end_inserted = Some(n);
+        }
         o.push_str(if outline.is_some() { "</text:h>" } else { "</text:p>" });
     }
 
@@ -1241,6 +1298,10 @@ impl OdtWriter<'_> {
         let mut open = super::forms::Open::default();
         // Open deletion: number, author and date, deleted text and its space state.
         let mut deleted: Option<(u32, String, String, bool)> = None;
+        // What the paragraph is now, and was when the open deletion started: its deleted breaks change it.
+        let here = self.here.take();
+        let first = here.as_ref().map(|(l, list)| self.deleted_para(l, list.as_ref())).unwrap_or(("<text:p>".into(), "text:p"));
+        let (mut now, mut begin) = (first.clone(), String::new());
         let mut formatted = None;
         let mut i = 0;
         let joined = super::references::join_chapters(ins, &mut self.sequences);
@@ -1257,6 +1318,16 @@ impl OdtWriter<'_> {
                     Ins::Tab { .. } => {
                         b.push_str("<text:tab/>");
                         *e = false;
+                        continue;
+                    }
+                    Ins::DeletedBreak(x) => {
+                        let next = match (&x.1, &here) {
+                            (Some(l), Some((_, list))) => self.deleted_para(l, list.as_ref()),
+                            _ => first.clone(),
+                        };
+                        let _ = write!(b, "</{}>{}", now.1, next.0);
+                        now = next;
+                        *e = true;
                         continue;
                     }
                     Ins::Break(Break::Line) => {
@@ -1398,6 +1469,13 @@ impl OdtWriter<'_> {
                         o.push_str("</text:span>");
                     }
                 }
+                // One of a whole picture or shape.
+                Ins::LinkStart(d) if matches!(ins.get(i..i + 2), Some([Ins::Image(_) | Ins::Figure(_) | Ins::TextBox(_), Ins::LinkEnd])) => {
+                    open.close(o, "</text:a>");
+                    open.add("</draw:a>");
+                    let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(d));
+                }
+                Ins::LinkEnd if i >= 3 && matches!(ins[i - 2], Ins::Image(_) | Ins::Figure(_) | Ins::TextBox(_)) && matches!(ins[i - 3], Ins::LinkStart(_)) => open.close(o, "</draw:a>"),
                 Ins::LinkStart(d) => {
                     open.close(o, "</text:a>");
                     open.add("</text:a>");
@@ -1548,9 +1626,12 @@ impl OdtWriter<'_> {
                         ChangeKind::Deleted => {
                             let _ = write!(o, "<text:change text:change-id=\"ct{n}\"/>");
                             deleted = Some((n, info, String::new(), true));
+                            begin.clone_from(&now.0);
                         }
                     }
                 }
+                // It is always inside a deletion.
+                Ins::DeletedBreak(_) => {}
                 // What is deleted has no format.
                 Ins::FormatStart(f) if deleted.is_none() => {
                     let before = match &f.before {
@@ -1573,7 +1654,7 @@ impl OdtWriter<'_> {
                 Ins::ChangeEnd(_) => {
                     if let Some((n, info, b, _)) = deleted.take() {
                         // The deleted text stays in the change region.
-                        let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}<text:p>{b}</text:p></text:deletion></text:changed-region>");
+                        let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}{begin}{b}</{}></text:deletion></text:changed-region>", now.1);
                     } else if let Some(n) = self.insertion.take() {
                         let _ = write!(o, "<text:change-end text:change-id=\"ct{n}\"/>");
                     }
@@ -1581,13 +1662,69 @@ impl OdtWriter<'_> {
             }
         }
         if let Some((n, info, b, _)) = deleted.take() {
-            let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}<text:p>{b}</text:p></text:deletion></text:changed-region>");
+            let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}{begin}{b}</{}></text:deletion></text:changed-region>", now.1);
         }
         open.close_all(o);
         if let Some(n) = self.insertion.take() {
             let _ = write!(o, "<text:change-end text:change-id=\"ct{n}\"/>");
         }
     }
+}
+
+fn change(i: &Ins) -> Option<Mark> {
+    match i {
+        Ins::ChangeStart { kind, author, date, .. } => Some(Mark { kind: *kind, author: author.clone(), date: date.clone() }),
+        _ => None,
+    }
+}
+/// The paragraphs whose end is deleted, joined with the next one, as ODF has them. Not those of
+/// different lists, nor with a page break inside, where the paragraph is cut. `None` if there are none.
+fn at_deleted_ends(bs: &[Block]) -> Option<Vec<Block>> {
+    let deleted = |p: &Paragraph| p.mark.as_ref().is_some_and(|m| m.kind == ChangeKind::Deleted);
+    if !bs.iter().any(|b| matches!(b, Block::P(p) if deleted(p))) {
+        return None;
+    }
+    let last_change = |p: &Paragraph| p.ins.iter().rev().find_map(change);
+    let cut = |p: &Paragraph| p.ins.iter().any(|i| matches!(i, Ins::Break(Break::Page | Break::Column)));
+    let list = |p: &Paragraph| p.list.as_ref().map(|l| (l.list, l.instance, l.level, l.unnumbered));
+    let mut v: Vec<Block> = Vec::with_capacity(bs.len());
+    // The last change of the last paragraph of `v`, and if it can take the next one.
+    let (mut last, mut open) = (None, false);
+    for b in bs {
+        let Block::P(b) = b else {
+            v.push(b.clone());
+            open = false;
+            continue;
+        };
+        let whole = !cut(b);
+        if let Some(Block::P(a)) = v.last_mut().filter(|_| open && whole) {
+            if list(a) == list(b) && b.list.as_ref().is_none_or(|l| l.restart.is_none()) && a.before == b.before {
+                if let Some(m) = a.mark.take() {
+                    // With the text deleted before and after it by the same person, it is one change.
+                    if last.as_ref() == Some(&*m) && matches!(a.ins.last(), Some(Ins::ChangeEnd(_))) {
+                        a.ins.pop();
+                    } else {
+                        a.ins.push(Ins::ChangeStart { id: 0, kind: m.kind, author: m.author.clone(), date: m.date.clone() });
+                    }
+                    let goes_on = b.ins.first().and_then(change).as_ref() == Some(&*m);
+                    last = last_change(b).or_else(|| Some((*m).clone()));
+                    a.ins.push(Ins::DeletedBreak(Box::new((*m, Some(Look { style: b.style.clone(), pp: b.pp.clone() })))));
+                    if !goes_on {
+                        a.ins.push(Ins::ChangeEnd(0));
+                    }
+                }
+                let goes_on = matches!(a.ins.last(), Some(Ins::DeletedBreak(_)));
+                a.ins.extend(b.ins.iter().skip(goes_on as usize).cloned());
+                a.pc = b.pc.clone();
+                a.mark = b.mark.clone();
+                open = deleted(b);
+                continue;
+            }
+        }
+        (last, open) = (last_change(b), whole && deleted(b));
+        v.push(Block::P(b.clone()));
+    }
+    Some(v)
 }
 
 impl OdtWriter<'_> {
@@ -1669,7 +1806,8 @@ impl OdtWriter<'_> {
         o.push_str("</draw:frame>");
     }
     fn text_box(&mut self, c: &TextBox, o: &mut String) {
-        let mut extra = String::from(" fo:padding=\"2.83pt\"");
+        let [top, right, bottom, left] = c.padding.map(pt);
+        let mut extra = if [&right, &bottom, &left].iter().all(|v| **v == top) { format!(" fo:padding=\"{top}\"") } else { format!(" fo:padding-top=\"{top}\" fo:padding-right=\"{right}\" fo:padding-bottom=\"{bottom}\" fo:padding-left=\"{left}\"") };
         match &c.background {
             Some(f) => {
                 let _ = write!(extra, " fo:background-color=\"#{f}\" draw:fill=\"solid\" draw:fill-color=\"#{f}\"");

@@ -36,9 +36,16 @@ Para cambiar os números ou o sitio:
 * Repetir os títulos dunha táboa | cabeceira de táboa en cada páxina
 Pon o cursor na táboa.
 Escribe 1 en {}.
+* Pasar texto a unha táboa | converter, tabuladores, separar en celas
+Selecciona o texto.
+Di que separa unha cela doutra en {}.
 * Rodear unha imaxe con texto | axuste de liña, ancoraxe, deseño
 Preme a imaxe co botón dereito e escolle {}.
 Escolle {} e arrastra a imaxe ao seu sitio.
+* Poñer unha lenda a unha imaxe | pé de imaxe, numerar as figuras
+Preme a imaxe.
+Escolle a etiqueta e escribe o texto: o número ponse só.
+Para ter a lista de todas, escolle {}.
 * Pegar sen cores nin tipos de letra | quitar o formato directo, texto sen formato
 Se xa está pegado, selecciónao.
 * Tapar datos antes de enviar | censura, anonimizar
@@ -86,6 +93,9 @@ Ponte na lista.
 * Protexer as fórmulas | bloquear celas, contrasinal de folla
 Selecciona as celas que si se poden cambiar.
 En {}, desmarca {}.
+* Mover varios obxectos á vez | imaxes, gráficos, agrupar, aliñar
+Arrastra un recadro arredor deles.
+Para que vaian sempre xuntos:
 = impress
 * Escribir notas para quen presenta | notas do orador, páxina de notas
 Escribe debaixo da diapositiva.
@@ -147,6 +157,11 @@ Arrastra para medir.
 * Colocar con precisión | grade, guías, posición e tamaño
 * Sumar ou recortar formas | unir, restar, intersecar
 Selecciona dúas e escolle {} ou {}.
+= writer impress
+* Meter unha folla de cálculo | obxecto incrustado, OLE, Excel
+Escribe nela e gárdaa: o que escribiches vese no documento.
+Para cambiala despois, fai dobre clic nela.
+Para meter unha que xa tes:
 = writer calc impress draw
 * Gardar como PDF | exportar, PDF/A
 Escolle as páxinas e preme {}.

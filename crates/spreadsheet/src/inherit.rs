@@ -32,13 +32,25 @@ fn sort(f: &Format) -> Sort {
 /// Format code that a formula (in English, with or without its `=`) takes from the cells it uses.
 pub(crate) fn code(l: &Workbook, i: usize, formula: &str) -> Option<String> {
     let e = parse(formula.strip_prefix('=').unwrap_or(formula))?;
-    let f = of(l, i, &e, 0)?;
+    let Some(f) = of(l, i, &e, 0) else {
+        // With the cents and in red if it is to be paid, as in Excel and LibreOffice.
+        let r = ooxml::regional::current().regional;
+        return is_payment(&e).then(|| ooxml::regional::local_builtin(8, r).or(ooxml::format::builtin(8))).flatten().map(String::from);
+    };
     Some(match sort(f) {
         // The total of whole amounts and others with cents shows the cents.
         Sort::Money => with_cents_if_whole(f),
         Sort::Time if is_total(&e) => beyond_a_day(f.code()),
         _ => f.code().to_string(),
     })
+}
+fn is_payment(e: &Expr) -> bool {
+    match e {
+        Expr::F(n, _) if matches!(n.as_str(), "PMT" | "IPMT" | "PPMT" | "PV" | "FV" | "NPV" | "CUMIPMT" | "CUMPRINC") => true,
+        Expr::F(n, v) if matches!(n.as_str(), "ROUND" | "ABS" | "IFERROR") => v.first().is_some_and(is_payment),
+        Expr::Neg(e) => is_payment(e),
+        _ => false,
+    }
 }
 fn is_total(e: &Expr) -> bool {
     match e {
@@ -62,6 +74,10 @@ fn beyond_a_day(code: &str) -> String {
     }
 }
 impl Workbook {
+    /// The format of cells like this one, if they are dates.
+    pub fn date_format(&self, style: u16) -> Option<&Format> {
+        Some(self.styles.format(style)).filter(|f| sort(f) == Sort::Date)
+    }
     /// The format for the total of cells like this one, if they are amounts, percentages or hours.
     pub fn total_format(&self, style: u16) -> Option<Format> {
         let f = self.styles.format(style);
@@ -178,7 +194,7 @@ fn empty(l: &Workbook, i: usize, r: &CellRef) -> bool {
 /// The format of the first number of a range, or of one of its columns.
 fn cells<'a>(l: &'a Workbook, i: usize, r: &CellRef, col: Option<u32>, numbers: bool) -> Option<&'a Format> {
     let i = match &r.sheet {
-        Some(n) => l.sheet_index(n)?,
+        Some(n) => l.sheet_index(r.sheets().map_or(n, |x| x.0))?,
         None => i,
     };
     let h = l.sheets.get(i)?;

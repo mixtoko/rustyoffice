@@ -787,6 +787,7 @@ Seleccionar todo	Alles auswählen
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Wenn Sie nur die Auswahl sortieren, passen ihre Zeilen nicht mehr zum Rest.
 Solo la selección	Nur aktuelle Auswahl
 Tachado	Durchgestrichen
+Promedio: {}    Recuento: {}	Mittelwert: {}    Anzahl: {}
 Promedio: {}    Recuento: {}    Suma: {}	Mittelwert: {}    Anzahl: {}    Summe: {}
 Recuento: {}	Anzahl: {}
 # Printing
@@ -794,6 +795,8 @@ CUPS no contesta	CUPS antwortet nicht
 CUPS no está instalado	CUPS ist nicht installiert
 Carta	Letter
 Oficio	Legal
+Sobre DL	Umschlag DL
+Sobre C5	Umschlag C5
 error desconocido	unbekannter Fehler
  (solo las primeras 20000 páginas)	 (nur die ersten 20000 Seiten)
  (predeterminada)	 (Standard)
@@ -2185,7 +2188,6 @@ Margen	Rand
 Solo antes (a la izquierda)	Nur davor (links)
 Solo después (a la derecha)	Nur danach (rechts)
 Vertical: desde	Vertikal: ab
-Posición…	Position…
 # Impress: paragraph builds, triggers and media
 Al hacer clic en {}	Beim Klick auf {}
 Como un objeto	Als ein Objekt
@@ -2570,7 +2572,7 @@ Texto normal	Normaler Text
 Versalitas	Kapitälchen
 Borrar el formato	Formatierung löschen
 Carácter…	Zeichen…
-Muestra	Muster
+Muestra	Vorschau
 Pasar a la siguiente	Schreibung wechseln
 Poner En Mayúsculas Cada Palabra	Ersten Buchstaben Jedes Wortes Groß
 Tipo oración	Satzanfang groß
@@ -4288,10 +4290,50 @@ Un párrafo por celda	Ein Absatz pro Zelle
 Repetir la primera fila en cada página	Erste Zeile auf jeder Seite wiederholen
 Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Die Überschriften der Ebene 1 sind nicht nummeriert: siehe „Überschriftennummerierung…“
 La etiqueta es una palabra o dos, sin número	Die Beschriftung besteht aus ein oder zwei Wörtern, ohne Nummer
-Otra etiqueta	Andere Beschriftung
+Otra etiqueta	Andere Kategorie
 Entre el número y el texto	Zwischen Nummer und Text
 Número del capítulo delante, con	Kapitelnummer davor, mit
 (sin él)	(ohne)
+A los dos lados	Auf beiden Seiten
+Al final	Am Ende
+Al principio	Am Anfang
+Barras de error	Fehlerindikatoren
+Con remate en los extremos	Mit Abschlussstrichen
+Corta al otro eje	Schneidet die andere Achse
+Corte en	Schnittpunkt
+Cruzadas	Kreuzend
+El intervalo secundario tiene que ser menor que el principal	Das Hilfsintervall muss kleiner als das Hauptintervall sein
+En un valor	Bei einem Wert
+Error en X	Fehler in X
+Incluir las filas y columnas ocultas	Ausgeblendete Zeilen und Spalten einbeziehen
+Junto al eje	Neben der Achse
+Marcas	Teilstriche
+Más opciones…	Weitere Optionen…
+Prolongar atrás	Nach hinten verlängern
+Raya vertical	Senkrechter Strich
+Secundarias	Hilfsstriche
+Separador	Trennzeichen
+Sin marcas	Keine Teilstriche
+Sin textos	Keine Beschriftung
+Solo hacia menos	Nur Minus
+Solo hacia más	Nur Plus
+Superposición (%)	Überlappung (%)
+Volver	Zurück
+Con degradado	Mit Farbverlauf
+Escala de	Skala mit
+Icono {} si es	Symbol {} wenn
+Los porcentajes y los percentiles van de 0 a 100	Prozentwerte und Perzentile reichen von 0 bis 100
+Solo la barra	Nur Balken
+a más de 1 desviación típica	um mehr als 1 Standardabweichung
+a más de 2 desviaciones típicas	um mehr als 2 Standardabweichungen
+a más de 3 desviaciones típicas	um mehr als 3 Standardabweichungen
+automático	automatisch
+el mayor valor	der höchste Wert
+el menor valor	der niedrigste Wert
+en el centro	in der Mitte
+fórmula	Formel
+número	Zahl
+sin contar desviaciones	ohne Standardabweichungen
 Abajo a la derecha	Unten rechts
 Abajo a la izquierda	Unten links
 Arriba a la derecha	Oben rechts
@@ -4484,6 +4526,7 @@ Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Wie für die ers
 Un número, un texto o una fórmula que empiece por =	Eine Zahl, ein Text oder eine Formel, die mit = beginnt
 Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Geben Sie die Werte durch Semikolons getrennt ein oder einen Bereich wie =$A$1:$A$9
 Fechas como 31/12/2025, o una fórmula como =HOY()	Datumsangaben wie 31.12.2025 oder eine Formel wie =HEUTE()
+Escribe un número, o una fórmula que empiece por =	Geben Sie eine Zahl oder eine Formel ein, die mit = beginnt
 Números, o una fórmula que empiece por =	Zahlen oder eine Formel, die mit = beginnt
 no hay escritorio gráfico: {}	es gibt keinen grafischen Desktop: {}
 no se puede crear la ventana: {}	das Fenster kann nicht erstellt werden: {}
@@ -4543,3 +4586,29 @@ Mover y cambiar de tamaño con las celdas	Mit Zellen verschieben und Größe anp
 No mover ni cambiar con las celdas	Nicht mit Zellen verschieben oder anpassen
 Posición y tamaño…	Position und Größe…
 Seleccionar objetos	Objekte auswählen
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	eine DOCX hat keine Fußnoten in Kopf- und Fußzeilen und Textfeldern und keine Kommentare in Kopf- und Fußzeilen: Ihr Inhalt steht im Text
+Nombre, fecha y hora al pie	Name, Datum und Uhrzeit darunter
+# Keys of a sheet
+Desplegar la lista de la celda	Liste der Zelle öffnen
+# Keys of a sheet
+Margen interior (cm)	Innerer Rand (cm)
+Margen exterior (cm)	Äußerer Rand (cm)
+Margen de encuadernación (cm)	Bundsteg (cm)
+Márgenes simétricos, para imprimir a dos caras	Gespiegelte Ränder, für beidseitigen Druck
+Posición y separación…	Position und Abstand…
+Posición y separación	Position und Abstand
+Separación por arriba (cm)	Abstand oben (cm)
+Separación por abajo (cm)	Abstand unten (cm)
+Separación por la izquierda (cm)	Abstand links (cm)
+Separación por la derecha (cm)	Abstand rechts (cm)
+Dirección (vacía: sin enlace)	Adresse (leer: kein Link)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Diese Adresse ist ungültig: Webseite (https://…), E-Mail oder #Textmarke eingeben
+Enlace	Link
+Abreviaturas: no empieza frase detrás	Abkürzungen: danach beginnt kein Satz
+Comillas dobles	Doppelte Anführungszeichen
+Comillas simples	Einfache Anführungszeichen
+Comillas y excepciones	Anführungszeichen und Ausnahmen
+Las del idioma ({} {})	Die der Sprache ({} {})
+Palabras con DOs MAyúsculas	Wörter mit ZWei GRoßbuchstaben
+Seguido de	Gefolgt von
+relleno::Patrón	Muster

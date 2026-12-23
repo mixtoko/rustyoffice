@@ -375,6 +375,34 @@ impl<'a> Canvas<'a> {
             *d = blend(*d, s & 0xFFFFFF, (cover_buf * a / 255) * k >> 8);
         });
     }
+    /// The same with a picture repeated so many times across and down from where the matrix puts the
+    /// first one. If every other one is turned over, `flips` says whether the first one is.
+    pub fn cover_tiled(&mut self, c: &[&[(f32, f32)]], im: Option<&Scaled>, m: &[f32; 6], count: [u32; 2], flips: [Option<bool>; 2], k: u32) {
+        let det = m[0] * m[3] - m[1] * m[2];
+        // Which pixel of the picture, along one side.
+        let pick = |v: f32, way: usize, side: i32| {
+            let n = count[way] as f32;
+            if !(-0.02..=n + 0.02).contains(&v) {
+                return None;
+            }
+            let cell = v.floor().clamp(0., (n - 1.).max(0.));
+            let part = ((v - cell) * side as f32) as i32;
+            let part = part.clamp(0, side - 1);
+            let turned = flips[way].is_some_and(|first| first != (cell as u32 % 2 == 1));
+            Some(if turned { side - 1 - part } else { part })
+        };
+        self.cover(c, false, |x, y, d, cover_buf| {
+            let Some(im) = im else {
+                *d = blend(*d, 0xE8E8E8, cover_buf);
+                return;
+            };
+            let (px, py) = (x as f32 + 0.5 - m[4], y as f32 + 0.5 - m[5]);
+            let (Some(i), Some(j)) = (pick((px * m[3] - py * m[2]) / det, 0, im.w), pick((py * m[0] - px * m[1]) / det, 1, im.h)) else { return };
+            let s = im.px[(j * im.w + i) as usize];
+            let a = if im.opaque { 255 } else { s >> 24 };
+            *d = blend(*d, s & 0xFFFFFF, (cover_buf * a / 255) * k >> 8);
+        });
+    }
     /// Walks the covered pixels. With `nonzero`, overlaps do not leave holes.
     fn cover(&mut self, c: &[&[(f32, f32)]], nonzero: bool, put: impl Fn(i32, i32, &mut u32, u32)) {
         self.cover_runs(c, nonzero, &put, |x, y, d| d.iter_mut().enumerate().for_each(|(k, d)| put(x + k as i32, y, d, 255)));

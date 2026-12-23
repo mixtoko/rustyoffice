@@ -553,6 +553,7 @@ fn plain(b: &[u8]) -> bool {
         ok &= !d.sections.is_empty();
     }
     pasted(&String::from_utf8_lossy(b));
+    pasted_in_cells(&String::from_utf8_lossy(b));
     table(b);
     ok
 }
@@ -561,6 +562,17 @@ fn pasted(html: &str) {
     let mut e = document::edit::Editor::blank();
     let s = e.start();
     let _ = e.paste_html((s, s), html);
+}
+/// The same page pasted in a sheet: its tables, and the text around them.
+fn pasted_in_cells(html: &str) {
+    let first = spreadsheet::clip_table::read_html(html);
+    let Some(t) = spreadsheet::clip_table::read_html_page(html) else { return assert!(first.is_none(), "the page lost its table") };
+    let mut l = spreadsheet::csv::read(String::new(), "t".into());
+    let mut e = spreadsheet::edit::Editor::from_csv(vec![], false);
+    if e.to_excel(&mut l).is_ok() && e.paste_table(&mut l, 0, (1, 1), &t, true).is_ok() {
+        let r = e.bytes(&l).map(|_| ());
+        assert!(r.is_ok(), "a sheet with a pasted page is not saved: {r:?}");
+    }
 }
 /// The same bytes as a CSV: opened as a workbook, and written again.
 fn table(b: &[u8]) {

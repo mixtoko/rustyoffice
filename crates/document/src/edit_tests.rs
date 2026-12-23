@@ -597,6 +597,165 @@ fn comments_at_a_point_reply_resolve_and_delete() {
     assert_eq!(shown(&e), [("mundo".to_string(), "1 0".to_string())]);
 }
 
+/// The numbers of the notes the text leads to, and those there are.
+fn note_numbers(e: &mut Editor) -> (Vec<String>, Vec<(String, String)>) {
+    let b = e.bytes().unwrap();
+    testdir::package::check("with notes", &b);
+    let mut q = Package::from_bytes(b).unwrap();
+    let mut refs = vec![];
+    ooxml::tree::Tree::read(&q.part("word/document.xml").unwrap()).unwrap().root.walk(&mut |x| {
+        if x.is("footnoteReference") {
+            refs.extend(x.attr("id"));
+        }
+    });
+    let t = ooxml::tree::Tree::read(&q.part("word/footnotes.xml").unwrap()).unwrap();
+    let text = |n: &ooxml::tree::Elem| {
+        let mut o = String::new();
+        n.walk(&mut |x| if x.is("t") { o += &x.text() });
+        o.trim().to_string()
+    };
+    (refs, t.root.elems().filter(|n| n.attr("type").is_none()).map(|n| (n.attr("id").unwrap(), text(n))).collect())
+}
+#[test]
+fn a_copied_note_is_another_note() {
+    let mut e = editor_with(&p("Hola mundo"));
+    let s = e.insert_note((pos_at(&e, 0, 4), pos_at(&e, 0, 4)), false).unwrap();
+    e.write(s, "la nota", &[]).unwrap();
+    let clip = e.copy((pos_at(&e, 0, 2), pos_at(&e, 0, 7))).unwrap();
+    let end = pos_at(&e, 0, 11);
+    e.paste((end, end), &clip).unwrap();
+    let (refs, notes) = note_numbers(&mut e);
+    assert_eq!((refs.len(), notes.len()), (2, 2), "{refs:?} {notes:?}");
+    assert_ne!(refs[0], refs[1]);
+    assert!(notes.iter().all(|n| n.1 == "la nota"), "{notes:?}");
+    e.undo(false);
+    let (refs, notes) = note_numbers(&mut e);
+    assert_eq!((refs.len(), notes.len()), (1, 1));
+    // What is cut and put elsewhere is still the same one.
+    let s = (pos_at(&e, 0, 4), pos_at(&e, 0, 5));
+    let clip = e.copy(s).unwrap();
+    e.delete(s).unwrap();
+    e.paste((pos_at(&e, 0, 0), pos_at(&e, 0, 0)), &clip).unwrap();
+    assert_eq!(note_numbers(&mut e), (refs, notes));
+    // In a note there are no notes.
+    let inside = e.insert_note((pos_at(&e, 0, 6), pos_at(&e, 0, 6)), false).unwrap();
+    e.paste(inside, &clip).unwrap();
+    assert_eq!(note_numbers(&mut e).0.len(), 2);
+}
+/// Up to 0.5.0 they could be put there, and other programs do not open it.
+#[test]
+fn notes_and_comments_of_a_header_go_to_their_place() {
+    let mut e = editor_with(&p("Cuerpo"));
+    let at = |e: &Editor, i| (pos_at(e, 0, i), pos_at(e, 0, i));
+    for t in ["usada", "perdida"] {
+        let s = e.insert_note(at(&e, 6), false).unwrap();
+        e.write(s, t, &[]).unwrap();
+    }
+    e.set_comment((pos_at(&e, 0, 0), pos_at(&e, 0, 6)), "del encabezado").unwrap();
+    e.set_header_text(at(&e, 0), false, &header("Arriba", "")).unwrap();
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let name = q.names().find(|n| ["word/header", "word/encabezado"].iter().any(|k| n.starts_with(k))).unwrap().to_string();
+    let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    let body = text(&mut q, "word/document.xml");
+    // The text keeps only the mark of a note, and the header has those of both and the comment.
+    let mark = |id: &str| format!("<w:footnoteReference w:id=\"{id}\"/>");
+    let ids: Vec<&str> = body.split("<w:footnoteReference w:id=\"").skip(1).map(|x| x.split('"').next().unwrap()).collect();
+    let (lost, used) = (ids[0], ids[1]);
+    let i = body.find("<w:commentReference").unwrap();
+    let comment = &body[i..i + body[i..].find("/>").unwrap() + 2];
+    let head = text(&mut q, &name).replacen("<w:t", &format!("{comment}{}{}<w:t", mark(used), mark(lost)), 1);
+    q.set("word/document.xml", body.replace(&mark(lost), "").replace(comment, "").into_bytes());
+    q.set(&name, head.into_bytes());
+    assert!(edit::damaged(&mut q));
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    assert!(e.mend() && !e.is_modified());
+    let b = e.bytes().unwrap();
+    // Once saved there is nothing else to say.
+    assert!(!e.mend());
+    testdir::package::check("mended", &b);
+    let mut q = Package::from_bytes(b).unwrap();
+    let (body, head) = (text(&mut q, "word/document.xml"), text(&mut q, &name));
+    assert!(!head.contains("Reference"), "{head}");
+    // One of them was still in the text, and this is all there is of the other.
+    assert!(head.contains(" (perdida)") && !head.contains("usada"), "{head}");
+    assert!(body.contains(comment) && body.contains(&mark(used)), "{body}");
+    assert!(!edit::damaged(&mut q));
+    let mut o = Editor::from_package(q).unwrap();
+    assert!(!o.mend() && o.doc.comments[0].text == "del encabezado");
+    assert_eq!(o.comment_at(o.start()), e.comment_at(e.start()));
+}
+/// A small file cannot ask for more memory than there is, nor for minutes.
+#[test]
+fn thousands_of_marks_in_a_header() {
+    const N: usize = 100_000;
+    let mut e = editor_with(&p("Cuerpo"));
+    let at = |e: &Editor| (e.start(), e.start());
+    let s = e.insert_note(at(&e), false).unwrap();
+    e.write(s, &"larga ".repeat(20_000), &[]).unwrap();
+    e.set_header_text(at(&e), false, &header("Arriba", "")).unwrap();
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let name = q.names().find(|n| ["word/header", "word/encabezado"].iter().any(|k| n.starts_with(k))).unwrap().to_string();
+    let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    let body = text(&mut q, "word/document.xml");
+    let i = body.find("<w:footnoteReference").unwrap();
+    let mark = &body[i..i + body[i..].find("/>").unwrap() + 2];
+    let marks: String = (0..N).map(|k| format!("<w:r>{mark}</w:r><w:r><w:commentReference w:id=\"{k}\"/></w:r>")).collect();
+    let head = text(&mut q, &name).replacen("</w:p>", &format!("{marks}</w:p>"), 1);
+    let half: String = (0..N / 2).map(|k| format!("<w:r><w:commentReference w:id=\"{k}\"/></w:r>")).collect();
+    q.set("word/document.xml", body.replace(mark, "").replacen("</w:p>", &format!("{half}</w:p>"), 1).into_bytes());
+    q.set(&name, head.into_bytes());
+    let b = q.write().unwrap();
+    let t = testdir::CpuTimer::start();
+    let mut e = Editor::new(b).unwrap();
+    let d = t.elapsed();
+    assert!(d.as_secs_f32() < 6., "{d:?}");
+    e.q.refresh();
+    let i = e.others.iter().position(|p| p.name == name).unwrap();
+    let head = String::from_utf8(e.others[i].tree.write()).unwrap();
+    assert_eq!((head.matches("larga larga").count() > 0, head.matches(" (larga").count(), head.matches("Reference").count()), (true, 1, 0));
+    assert_eq!(xml(&mut e).matches("<w:commentReference").count(), N);
+}
+/// A picture, after a shape and in a document opened again.
+#[test]
+fn drawings_have_numbers_of_their_own() {
+    let mut e = editor_with(&p("Hola"));
+    let at = |e: &Editor| (e.start(), e.start());
+    let ids = |e: &mut Editor| -> Vec<String> {
+        let mut v: Vec<String> = xml(e).split("<wp:docPr id=\"").skip(1).map(|x| x.split('"').next().unwrap().to_string()).collect();
+        v.sort();
+        v
+    };
+    let distinct = |v: &[String]| v.windows(2).all(|w| w[0] != w[1]);
+    for k in 0..3 {
+        e.insert_image(at(&e), crate::edit::mend_tests::PNG.to_vec(), "png", 4, 4).unwrap();
+        if k == 1 {
+            let f = NewShape { kind: ShapeKind::Rounded, fill: None, shape_outline: None, text: String::new(), width: 50., height: 50., x: None, y: 0. };
+            e.insert_shape(at(&e), &f).unwrap();
+        }
+    }
+    let v = ids(&mut e);
+    assert!(v.len() == 4 && distinct(&v), "{v:?}");
+    let clip = e.copy((e.start(), TextPos { i: 2, ..e.start() })).unwrap();
+    e.paste(at(&e), &clip).unwrap();
+    let v = ids(&mut e);
+    assert!(v.len() > 4 && distinct(&v), "{v:?}");
+}
+/// Word knows them by their name, in the language of who made the document.
+#[test]
+fn comments_have_the_styles_of_the_document() {
+    let mut e = editor_with(&p("Hola mundo"));
+    e.set_comment((pos_at(&e, 0, 0), pos_at(&e, 0, 4)), "uno").unwrap();
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let styles = String::from_utf8(q.part("word/styles.xml").unwrap()).unwrap();
+    assert!(styles.contains("annotation text") && styles.contains("annotation reference"), "{styles}");
+    q.set("word/styles.xml", styles.replace("CommentText", "Textocomentario").replace("CommentReference", "Refdecomentario").into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    e.set_comment((pos_at(&e, 0, 5), pos_at(&e, 0, 9)), "dos").unwrap();
+    let mut q = Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let part = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    assert_eq!(part(&mut q, "word/styles.xml").matches("annotation text").count(), 1);
+    assert!(part(&mut q, "word/comments.xml").contains("\"Textocomentario\"") && part(&mut q, "word/document.xml").contains("\"Refdecomentario\""));
+}
 #[test]
 fn comments_reply_resolve_and_delete() {
     let mut e = editor_with(&p("Hola mundo cruel"));
@@ -931,6 +1090,15 @@ fn from_the_header() {
     // Fields, different first page and no page breaks in the header.
     let s = e.insert_field(s, NewField::Page, 3, 9).unwrap();
     assert!(e.write(s, "\u{c}", &[]).is_err());
+    // Word does not open a document with a comment or a note there.
+    assert!(e.set_comment((TextPos { p: id, i: 0 }, TextPos { p: id, i: 6 }), "no").is_err());
+    let body = e.start();
+    e.insert_note((body, body), false).unwrap();
+    let clip = e.copy((e.start(), TextPos { i: 3, ..e.start() })).unwrap();
+    let s = e.paste(s, &clip).unwrap();
+    let parts = testdir::package::parts(&e.bytes().unwrap()).unwrap();
+    let with_notes: Vec<&str> = parts.iter().filter(|p| String::from_utf8_lossy(&p.1).contains("footnoteReference")).map(|p| p.0.as_str()).collect();
+    assert_eq!(with_notes, ["word/document.xml"]);
     e.title_page(s, true).unwrap();
     assert!(e.doc.sections[0].title_page);
     let o = Editor::new(e.bytes().unwrap()).unwrap();
@@ -1046,11 +1214,19 @@ fn lists_to_choose() {
     // Made to measure, on top of what there is.
     let (mut l, n) = e.list_levels(pos_at(&e, 1, 0).p).unwrap();
     assert_eq!((n, &l), (1, &number_library()[3]));
-    l[1] = ListLevel { format: "upperRoman".into(), text: "Art. %2 -".into(), start: 4, left: 90., hanging: 30. };
+    l[1] = ListLevel { format: "upperRoman".into(), text: "Art. %2 -".into(), start: 4, left: 90., hanging: 30., look: MarkLook { bold: Some(true), italic: None, color: Some(0xC00000), align: 2, follow: 1 } };
     e.set_list(one(&e, 1), &l).unwrap();
     assert_eq!(marks(&e), ["1.", "Art. IV -", "2.", "3."]);
     let q = e.paragraph(pos_at(&e, 1, 0).p).unwrap();
     assert_eq!((q.prop.left, q.prop.first_line), (90., -30.));
+    let look = |e: &Editor| {
+        let m = e.paragraph(pos_at(e, 1, 0).p).unwrap().mark.clone().unwrap();
+        (m.prop.bold, m.prop.color, m.align, m.tab, m.space)
+    };
+    assert_eq!(look(&e), (true, Some(0xC00000), Align::Right, false, true));
+    let mut f = Editor::new(e.bytes().unwrap()).unwrap();
+    let at = pos_at(&f, 1, 0).p;
+    assert_eq!((look(&f), &f.list_levels(at).unwrap().0), (look(&e), &l));
     e.set_list(one(&e, 0), &bullet_library()[5]).unwrap();
     assert_eq!(marks(&e), ["✓", "–", "✓", "✓"]);
     // Saved and read again.

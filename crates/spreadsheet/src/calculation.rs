@@ -2,7 +2,7 @@
 //! themselves, which can be repeated until they settle.
 use crate::edit::{Editor, R};
 use crate::eval::{cell_value, Ctx, Value};
-use crate::recalc::{no_result, read_formulas, Graph, Maps, Node, Pos, Snapshot, MAX_WORK};
+use crate::recalc::{no_result, read_formulas, Read, Graph, Maps, Node, Pos, Snapshot, MAX_WORK};
 use crate::dump::insert;
 use crate::structure::WORKBOOK;
 use crate::{Range, Workbook};
@@ -181,14 +181,15 @@ impl Places {
         Places(m)
     }
     /// The columns of formulas that some ranges read.
-    fn spans(&self, refs: &[(usize, Range)]) -> Vec<&[(u32, u32)]> {
+    fn spans(&self, refs: &[Read]) -> Vec<&[(u32, u32)]> {
         self.counted(refs, &mut 0, usize::MAX).unwrap_or_default()
     }
     /// The same, counting the columns looked at. `None`: they are too many, or more than `max` have something.
-    fn counted(&self, refs: &[(usize, Range)], steps: &mut u64, max: usize) -> Option<Vec<&[(u32, u32)]>> {
+    fn counted(&self, refs: &[Read], steps: &mut u64, max: usize) -> Option<Vec<&[(u32, u32)]>> {
         let mut o = vec![];
-        for (h, r) in refs {
-            for (_, v) in self.0.range((*h, r.c0)..=(*h, r.c1)) {
+        for (h, r) in refs.iter().flat_map(|r| (r.sheets.0..=r.sheets.1).map(move |h| (h, &r.range))) {
+            *steps += 1;
+            for (_, v) in self.0.range((h, r.c0)..=(h, r.c1)) {
                 *steps += COLUMN;
                 if *steps > MAX_STEPS && max != usize::MAX || o.len() >= max {
                     return None;
@@ -205,7 +206,7 @@ impl Places {
 
 /// The groups of formulas that depend on each other, each one after those it needs (Tarjan,
 /// without recursion). `None` if there are too many to look at.
-fn groups(refs: &[Vec<(usize, Range)>], places: &Places) -> Option<Vec<Vec<u32>>> {
+fn groups(refs: &[Vec<Read>], places: &Places) -> Option<Vec<Vec<u32>>> {
     const NONE: u32 = u32::MAX;
     let n = refs.len();
     let (mut order, mut low, mut on) = (vec![NONE; n], vec![0u32; n], vec![false; n]);
@@ -282,7 +283,7 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
     order.sort_unstable();
     order.dedup();
     let mut nodes = read_formulas(l, &order, 64 << 20);
-    let refs: Vec<Vec<(usize, Range)>> = nodes.iter().map(|n| n.as_ref().map(|n| n.refs.clone()).unwrap_or_default()).collect();
+    let refs: Vec<Vec<Read>> = nodes.iter().map(|n| n.as_ref().map(|n| n.refs.clone()).unwrap_or_default()).collect();
     let places = Places::new(&order);
     let groups = groups(&refs, &places)?;
     let reads = |i: u32| places.spans(&refs[i as usize]).into_iter().flatten().map(|x| x.1);
@@ -334,7 +335,7 @@ pub(crate) fn repeated(l: &mut Workbook, what: &[Pos], graph: Option<&Graph>, us
             }
         }
         let times = if *circle { settings.count } else { 1 };
-        let mut good = v.iter().all(|x| x.1.e.is_some() && x.1.matrix.is_none() && !x.1.refs.iter().any(|(h, r)| bad.any_found(*h, r).is_some()));
+        let mut good = v.iter().all(|x| x.1.e.is_some() && x.1.matrix.is_none() && !x.1.refs.iter().any(|r| r.any_found(&bad).is_some()));
         for k in 0..times {
             // Every circle has its first round while there is work left; the rest, only if it is little.
             good &= k > 0 || work <= MAX_WORK;
@@ -530,16 +531,17 @@ mod tests {
     }
     #[test]
     fn looking_for_circles_is_bound() {
+        let read = |range: Range| Read { sheets: (0, 0), range };
         // Formulas in every column, and a chain that reads them all.
         let (w, n) = (16_384u32, 14_000u32);
         let mut v: Vec<Pos> = (0..w).map(|c| (0, 0, c)).chain((1..=n).map(|f| (0, f, 0))).collect();
         v.sort_unstable();
         let all = Range { f0: 0, c0: 0, f1: n, c1: w - 1 };
-        let chain = |empty: bool| -> Vec<Vec<(usize, Range)>> {
+        let chain = |empty: bool| -> Vec<Vec<Read>> {
             v.iter().map(|p| match p.1 {
                 0 => vec![],
                 // Each one, the next; and all the columns, where there is something or nothing.
-                f => vec![(0, Range::single(f + 1, 0)), (0, if empty { Range { f0: n + 5, f1: n + 9, ..all } } else { Range { f0: 0, f1: 0, ..all } })],
+                f => vec![read(Range::single(f + 1, 0)), read(if empty { Range { f0: n + 5, f1: n + 9, ..all } } else { Range { f0: 0, f1: 0, ..all } })],
             }).collect()
         };
         let places = Places::new(&v);
@@ -548,12 +550,12 @@ mod tests {
         assert!(groups(&chain(true), &places).is_none());
         // One formula with many ranges.
         let mut one = vec![vec![]; v.len()];
-        one[0] = vec![(0, Range { f0: 0, f1: 0, ..all }); 2_000];
+        one[0] = vec![read(Range { f0: 0, f1: 0, ..all }); 2_000];
         assert!(groups(&one, &places).is_none());
         assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
         // A usual one is seen whole.
         let few = [(0, 0, 0), (0, 1, 0), (0, 2, 0)];
-        let at = |f: u32| vec![(0, Range::single(f, 0))];
+        let at = |f: u32| vec![read(Range::single(f, 0))];
         assert_eq!(groups(&[at(1), at(0), at(1)], &Places::new(&few)).unwrap(), vec![vec![0, 1], vec![2]]);
     }
 }

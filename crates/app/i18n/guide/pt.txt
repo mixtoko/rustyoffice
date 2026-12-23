@@ -36,9 +36,16 @@ Para mudar os números ou o lugar:
 * Repetir os títulos de uma tabela | cabeçalho da tabela em cada página
 Ponha o cursor na tabela.
 Escreva 1 em {}.
+* Passar texto para uma tabela | converter, tabulações, separar em células
+Selecione o texto.
+Diga o que separa uma célula da outra em {}.
 * Contornar uma imagem com texto | moldagem do texto, âncora, esquema
 Prima a imagem com o botão direito e escolha {}.
 Escolha {} e arraste a imagem para o seu lugar.
+* Pôr uma legenda numa imagem | numerar as figuras, índice de ilustrações
+Prima a imagem.
+Escolha a etiqueta e escreva o texto: o número é posto sozinho.
+Para ter a lista de todas, escolha {}.
 * Colar sem cores nem tipos de letra | limpar formatação direta, texto sem formatação
 Se já estiver colado, selecione-o.
 * Tapar dados antes de enviar | censura, anonimizar
@@ -86,6 +93,9 @@ Vá para a lista.
 * Proteger as fórmulas | bloquear células, palavra-passe da folha
 Selecione as células que se podem alterar.
 Em {}, desmarque {}.
+* Mover vários objetos ao mesmo tempo | imagens, gráficos, agrupar, alinhar
+Arraste uma moldura à volta deles.
+Para ficarem sempre juntos:
 = impress
 * Escrever notas para quem apresenta | notas do orador, página de notas
 Escreva por baixo do diapositivo.
@@ -147,6 +157,11 @@ Arraste para medir.
 * Colocar com precisão | grelha, guias, posição e tamanho
 * Somar ou recortar formas | unir, subtrair, intersetar
 Selecione duas e escolha {} ou {}.
+= writer impress
+* Pôr uma folha de cálculo dentro | objeto incorporado, OLE, Excel
+Escreva nela e guarde-a: o que escreveu vê-se no documento.
+Para a alterar depois, faça duplo clique nela.
+Para pôr uma que já tem:
 = writer calc impress draw
 * Guardar como PDF | exportar, PDF/A
 Escolha as páginas e prima {}.

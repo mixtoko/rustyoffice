@@ -36,9 +36,16 @@ Um die Nummern oder den Platz zu ändern:
 * Tabellenüberschriften wiederholen | Kopfzeile der Tabelle auf jeder Seite
 Den Cursor in die Tabelle setzen.
 1 bei {} eingeben.
+* Text in eine Tabelle umwandeln | konvertieren, Tabulatoren, in Zellen aufteilen
+Den Text auswählen.
+Bei {} angeben, was die Zellen voneinander trennt.
 * Text um ein Bild fließen lassen | Umlauf, Textumbruch, Verankerung
 Mit der rechten Maustaste auf das Bild klicken und {} wählen.
 {} wählen und das Bild an seinen Platz ziehen.
+* Ein Bild beschriften | Bildunterschrift, Abbildungen nummerieren
+Auf das Bild klicken.
+Die Bezeichnung wählen und den Text eingeben: Die Nummer kommt von selbst.
+Für eine Liste aller Bilder {} wählen.
 * Ohne Farben und Schriften einfügen | direkte Formatierung löschen, unformatierter Text
 Falls schon eingefügt, den Text auswählen.
 * Daten vor dem Senden schwärzen | Zensur, anonymisieren
@@ -86,6 +93,9 @@ In die Liste gehen.
 * Formeln schützen | Zellen sperren, Blattschutz, Kennwort
 Die Zellen auswählen, die geändert werden dürfen.
 Unter {} das Häkchen bei {} entfernen.
+* Mehrere Objekte zugleich verschieben | Bilder, Diagramme, gruppieren, ausrichten
+Einen Rahmen um sie ziehen.
+Damit sie immer zusammenbleiben:
 = impress
 * Notizen für den Vortrag schreiben | Sprechernotizen, Notizseite
 Unter die Folie schreiben.
@@ -147,6 +157,11 @@ Zum Messen ziehen.
 * Genau platzieren | Raster, Hilfslinien, Position und Größe
 * Formen verbinden oder ausschneiden | vereinigen, subtrahieren, Schnittmenge
 Zwei auswählen und {} oder {} wählen.
+= writer impress
+* Ein Tabellendokument einfügen | eingebettetes Objekt, OLE, Excel
+Ausfüllen und speichern: Das Dokument zeigt, was eingegeben wurde.
+Zum späteren Ändern doppelt darauf klicken.
+Um eine vorhandene einzufügen:
 = writer calc impress draw
 * Als PDF speichern | exportieren, PDF/A
 Die Seiten wählen und auf {} klicken.
