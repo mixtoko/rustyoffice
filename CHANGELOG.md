@@ -26,6 +26,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   text that does not fit in its box goes out by the side opposite to where it is anchored; and links have the colour of the theme for
   them, as in PowerPoint, unless they are given another one.
 - PDF: gradients that fade out have no dots or lines across them.
+- RustyImpress: the number and the date of a slide keep the words written beside them ("Page 3") when saved as ODP, and an empty place for
+  the number no longer shows one there.
 - **RustyWriter: the everyday keys leave the same as in other word processors.** The same gestures were done here and in LibreOffice,
   and what was different without a reason is now the same:
   - What Find selects in a text just opened stays selected when the box is closed; before, the cursor went to the start.

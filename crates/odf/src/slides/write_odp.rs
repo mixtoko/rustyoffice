@@ -298,7 +298,9 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             if l.hidden {
                 dp += " presentation:visibility=\"hidden\"";
             }
-            let has = |c: Class| l.shapes.iter().any(|f| f.placeholder.is_some_and(|m| m.class == c));
+            // An empty place for the number shows none.
+            let seen = |f: &Shape, c: Class| !own_words(f, p.masters.get(ctx.master)) && (c != Class::Number || f.text.is_none() || !words(f).is_empty());
+            let has = |c: Class| l.shapes.iter().any(|f| f.placeholder.is_some_and(|m| m.class == c) && seen(f, c));
             let _ = write!(dp, " presentation:display-footer=\"{}\" presentation:display-page-number=\"{}\" presentation:display-date-time=\"{}\"", has(Class::Footer), has(Class::Number), has(Class::Date));
         }
         if let Some(f) = &l.background {
@@ -355,7 +357,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             }
         }
         // A fixed date (text with no date field) is declared like the footer.
-        if let Some(t) = l.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == Class::Date)).and_then(|f| f.text.as_ref()).filter(|_| !drawing) {
+        if let Some(t) = l.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == Class::Date) && !own_words(f, p.masters.get(ctx.master))).and_then(|f| f.text.as_ref()).filter(|_| !drawing) {
             let field = t.paragraphs.iter().flat_map(|p| &p.runs).find_map(|t| match t {
                 Run::Field(Field::Date(n) | Field::Hour(n), ..) => Some(*n),
                 Run::Field(..) => Some(super::dates::DATE),
@@ -377,10 +379,11 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         let _ = write!(body, "<draw:page draw:name=\"{}\" draw:style-name=\"{style}\" draw:master-page-name=\"{}\" xml:id=\"{id}\" draw:id=\"{id}\"{footer}{}{}>", xml_escape(&name), ctx.master_name, l.section.as_ref().map_or(String::new(), |s| format!(" ro:section=\"{}\"", xml_escape(s))), if l.titled { format!(" ro:title=\"{}\"", xml_escape(&name)) } else { String::new() });
         let master_def = p.masters.get(ctx.master);
         for f in &l.shapes {
-            if f.placeholder.is_some_and(|m| matches!(m.class, Class::Footer | Class::Number | Class::Date | Class::SlideImage | Class::Header)) {
+            let own = own_words(f, master_def);
+            if !own && f.placeholder.is_some_and(|m| matches!(m.class, Class::Footer | Class::Number | Class::Date | Class::SlideImage | Class::Header)) {
                 continue;
             }
-            if drawing && f.placeholder.is_some() {
+            if (drawing || own) && f.placeholder.is_some() {
                 // A drawing has no placeholders: what they hold becomes an ordinary shape.
                 if f.empty {
                     continue;
@@ -1106,6 +1109,24 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
     if address.is_some() {
         o.push_str("</draw:a>");
     }
+}
+/// The words of a shape, with a mark in the place of each field.
+fn words(f: &Shape) -> String {
+    let runs = f.text.iter().flat_map(|t| &t.paragraphs).flat_map(|p| &p.runs);
+    runs.map(|r| match r {
+        Run::Field(..) => "\u{1}",
+        Run::Text(s, _) => s,
+        _ => " ",
+    }).collect::<String>().trim().to_string()
+}
+/// Whether the number or the date of a slide say something else than those of its master, as "Page 3".
+/// ODF only says if the slide shows them: these go as ordinary shapes.
+fn own_words(f: &Shape, master: Option<&Master>) -> bool {
+    let Some(class) = f.placeholder.map(|m| m.class).filter(|c| matches!(c, Class::Number | Class::Date)) else { return false };
+    let own = words(f);
+    // A date without fields is declared with its text.
+    let known = own.chars().all(|c| c == '\u{1}') || class == Class::Date && !own.contains('\u{1}');
+    !known && master.and_then(|m| m.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == class))).is_none_or(|m| words(m) != own)
 }
 /// The date, the footer and the number of a master are the places for what each slide declares or
 /// has, which is not seen without these fields. `from` is where the paragraphs of the frame start.

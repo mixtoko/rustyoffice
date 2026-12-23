@@ -732,6 +732,7 @@ impl Slide<'_, '_> {
         // Whether these are the shapes being edited: the slide's, or those of the group entered.
         let level = self.m.scope.len();
         let own = bookmarks && if self.m.every { depth == 0 || n.is("grpSp") } else { depth == level && (level == 0 || self.m.scope[level - 1] == n.id) };
+        let texts = (o.checkpoints.len(), o.pars.len());
         for s in &n.children {
             if self.m.shapes == 0 {
                 self.m.warnings.insert("hay demasiadas formas: no se ven todas".into());
@@ -762,6 +763,10 @@ impl Slide<'_, '_> {
                     f.paragraphs = o.para_marks.get(m0..).map(|m| m.to_vec()).unwrap_or_default();
                     f.within = (depth > 0 && self.m.every).then_some(n.id);
                 }
+            } else if self.last.as_ref().is_some_and(|l| l.1.is_some()) {
+                // Its group shows this text: without what the ones before it have.
+                o.checkpoints.drain(texts.0.min(h0)..h0);
+                o.pars.drain(texts.1.min(p0)..p0);
             }
             o.para_marks.truncate(m0);
         }

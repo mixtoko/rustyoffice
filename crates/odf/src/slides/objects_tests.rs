@@ -382,3 +382,26 @@ fn colours_of_links() {
     let own = e.bytes().unwrap();
     assert_eq!((ink(own.clone()), ink(there(&own))), (0xAA5500, 0xAA5500));
 }
+
+/// The number of a slide with words of its own keeps them in ODF, which only says whether it is seen;
+/// an empty place for it shows none.
+#[test]
+fn a_slide_number_with_words() {
+    let mut e = Editor::blank();
+    let ids = [0, 1, 2];
+    ids[1..].iter().for_each(|k| assert_eq!(e.new_slide(Some(k - 1), 6).unwrap(), *k));
+    e.set_footer(&ids, &presentation::edit::Footer { number: true, ..Default::default() }, false).unwrap();
+    let place = |e: &mut Editor, i: usize| {
+        let s = e.draw(i, &mut Default::default()).unwrap().1.into_iter().find(|s| s.placeholder.as_deref() == Some("sldNum")).unwrap();
+        (s.id, s.text.unwrap().body)
+    };
+    let (f, c) = place(&mut e, 1);
+    e.write(1, f, c, BodyPos::default(), BodyPos::default(), "Page ", &[]).unwrap();
+    let (f, c) = place(&mut e, 2);
+    let end = e.text_end(2, c);
+    e.delete_text(2, f, c, BodyPos::default(), end).unwrap();
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    let mut back = Editor::new(to_pptx(&odp).unwrap().bytes).unwrap();
+    let said: Vec<String> = ids.iter().map(|i| back.draw(*i, &mut Default::default()).unwrap().0.text()).collect();
+    assert_eq!(said.iter().map(|t| t.trim()).collect::<Vec<_>>(), ["1", "Page 2", ""]);
+}
