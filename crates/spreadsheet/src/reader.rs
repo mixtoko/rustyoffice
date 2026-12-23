@@ -328,6 +328,7 @@ impl ReadState<'_> {
                                                 }
                                                 let on = if shared { l.attr_num::<u32>("si") } else { None };
                                                 let x = l.text_until_end()?;
+                                                let x = crate::sheet_span::quoted(&x).unwrap_or(x);
                                                 formula = match on {
                                                     Some(i) => {
                                                         if !x.is_empty() {

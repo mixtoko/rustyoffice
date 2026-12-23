@@ -194,7 +194,7 @@ fn empty(l: &Workbook, i: usize, r: &CellRef) -> bool {
 /// The format of the first number of a range, or of one of its columns.
 fn cells<'a>(l: &'a Workbook, i: usize, r: &CellRef, col: Option<u32>, numbers: bool) -> Option<&'a Format> {
     let i = match &r.sheet {
-        Some(n) => l.sheet_index(n)?,
+        Some(n) => l.sheet_index(r.sheets().map_or(n, |x| x.0))?,
         None => i,
     };
     let h = l.sheets.get(i)?;

@@ -22,8 +22,8 @@ pub(crate) enum Op {
     Shift { axis: Axis2, en: u32, n: i64 },
     Rename(String),
     /// The sheet goes away. Formulas from one sheet to another that began or ended in it do so
-    /// in the next one, or in the previous.
-    Remove { next: String, previous: String },
+    /// in the next one, or in the previous: the names of all the ones before it, and of the one after.
+    Remove { before: Vec<String>, next: String },
     /// Moves the references that fit entirely inside the range.
     /// With `areas`, also what hangs from those cells: merged ones, notes, links and rules.
     Move { de: Range, df: i64, dc: i64, areas: bool },
@@ -170,11 +170,22 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
     let mut prefix: Option<(bool, usize)> = None;
     let same = |n: &str| n.to_lowercase() == sheet.to_lowercase();
     while i < v.len() {
-        if let Some((a, b, n)) = crate::sheet_span::span(&v, i).filter(|(a, b, _)| same(a) || same(b)) {
+        if let Some((a, b, n)) = crate::sheet_span::span(&v, i) {
+            if !same(&a) && !same(&b) {
+                // `T1:T4!A1` are sheets, not cells of this one.
+                let n = n + read_ref(&v, i + n).map_or(0, |r| r.2);
+                v[i..i + n].iter().for_each(|x| o.push_str(x.text()));
+                i += n;
+                continue;
+            }
             let fresh = match op {
                 Op::Rename(x) => Some((if same(&a) { x.clone() } else { a }, if same(&b) { x.clone() } else { b })),
                 Op::Remove { .. } if same(&a) && same(&b) => None,
-                Op::Remove { next, previous } => Some((if same(&a) { next.clone() } else { a }, if same(&b) { previous.clone() } else { b })),
+                Op::Remove { before, next } => {
+                    // The tabs may go from right to left: towards the other end in any case.
+                    let near = |other: &str| if before.iter().any(|n| n.to_lowercase() == other.to_lowercase()) { before.last().cloned().unwrap_or_default() } else { next.clone() };
+                    Some(if same(&a) { (near(&b), b) } else { let k = near(&a); (a, k) })
+                }
                 _ => Some((a, b)),
             };
             i += n;
@@ -271,7 +282,7 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
 pub(crate) fn move_refs(f: &str, custom: bool, sheet: &str, de: Range, df: i64, dc: i64) -> Option<String> {
     // With a zero shift it only asks whether it names something in that range.
     if df == 0 && dc == 0 {
-        return fix(f, custom, sheet, &Op::Remove { next: String::new(), previous: String::new() });
+        return fix(f, custom, sheet, &Op::Remove { before: vec![], next: String::new() });
     }
     fix(f, custom, sheet, &Op::Move { de, df, dc, areas: false })
 }
@@ -1243,8 +1254,7 @@ impl Editor {
         }
         self.whole(l, (i.saturating_sub(1), Range::single(0, 0)), |s, l| {
             let name = l.sheets[i].name.clone();
-            let near = |k: Option<usize>| k.and_then(|k| l.sheets.get(k)).map(|h| h.name.clone()).unwrap_or_default();
-            let gone = &Op::Remove { next: near(Some(i + 1)), previous: near(i.checked_sub(1)) };
+            let gone = &Op::Remove { before: l.sheets[..i].iter().map(|h| h.name.clone()).collect(), next: l.sheets.get(i + 1).map(|h| h.name.clone()).unwrap_or_default() };
             // Formulas that used the sheet: they will give #¡REF!.
             let what: Vec<Pos> = l.sheets.iter().enumerate().filter(|x| x.0 != i).flat_map(|(j, h)| {
                 let name = &name;
@@ -1272,6 +1282,7 @@ impl Editor {
             s.tidy_slicers(l)?;
             let what: Vec<Pos> = every.into_iter().filter(|p| p.0 != i).map(|p| (p.0 - (p.0 > i) as usize, p.1, p.2)).filter(|p| l.sheets[p.0].cell(p.1, p.2).is_some_and(|c| c.formula)).collect();
             s.recompute(l, &what, &mut vec![]);
+            s.recompute_spans(l);
             Ok(())
         })
     }
@@ -1313,7 +1324,7 @@ fn move_cols(a: &mut Tree, pre: &str, en: u32, n: i64) {
 mod tests {
     use super::*;
     fn gone() -> Op {
-        Op::Remove { next: String::new(), previous: String::new() }
+        Op::Remove { before: vec![], next: String::new() }
     }
     fn row(f: &str, en: u32, n: i64) -> String {
         fix(f, true, "Hoja 1", &Op::Shift { axis: Axis2::Rows, en, n }).unwrap_or_else(|| f.into())

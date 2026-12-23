@@ -2,7 +2,7 @@
 use crate::areas::intersect;
 use crate::arrays::{Array, Fill};
 use crate::places::Places;
-use crate::parse::{bbox, compile_in, deps, Deps, Corner, Expr};
+use crate::parse::{bbox, compile_cell, deps, Deps, Corner, Expr};
 use crate::eval::{Ctx, Value};
 use crate::{Cell, Formula, Sheet, Workbook, Range, Kind};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -63,16 +63,39 @@ fn move_to(e: &Corner, df: i64, dc: i64) -> Corner {
     (m(e.0, dc, e.1, crate::MAX_COLS), e.1, m(e.2, df, e.3, crate::MAX_ROWS), e.3)
 }
 
+/// The cells that a formula reads with one reference: in one sheet, or in all from one to another.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Read {
+    pub(crate) sheets: (usize, usize),
+    pub(crate) range: Range,
+}
+impl Read {
+    /// One of those cells that is in `m`.
+    pub(crate) fn any_found(&self, m: &Maps) -> Option<Pos> {
+        (self.sheets.0..=self.sheets.1).find_map(|h| m.any_found(h, &self.range).map(|x| (h, x.0, x.1)))
+    }
+    pub(crate) fn reads(&self, h: usize) -> bool {
+        (self.sheets.0..=self.sheets.1).contains(&h)
+    }
+    fn count(&self) -> u64 {
+        (self.sheets.1 - self.sheets.0 + 1) as u64
+    }
+}
+
 /// Computes dependencies without repeating the analysis of shared formulas.
 #[derive(Default)]
 struct Reader {
     templates: HashMap<(usize, u32), Option<Deps>>,
 }
 impl Reader {
-    fn read(&mut self, l: &Workbook, (h, f, c): Pos) -> (Vec<(usize, Range)>, bool) {
+    fn read(&mut self, l: &Workbook, (h, f, c): Pos) -> (Vec<Read>, bool) {
         let sheet = &l.sheets[h];
         let k = sheet.formulas.binary_search_by_key(&(f, c as u16), |x| (x.0, x.1));
-        let de = |d: &Deps, df: i64, dc: i64| (d.ranges.iter().map(|(h, a, b)| (*h, bbox(&move_to(a, df, dc), &move_to(b, df, dc)))).collect(), d.always);
+        let de = |d: &Deps, df: i64, dc: i64| {
+            let at = |a: &Corner, b: &Corner| bbox(&move_to(a, df, dc), &move_to(b, df, dc));
+            let one = d.ranges.iter().map(|(h, a, b)| Read { sheets: (*h, *h), range: at(a, b) });
+            (one.chain(d.spans.iter().map(|(x, y, a, b)| Read { sheets: (*x, *y), range: at(a, b) })).collect(), d.always)
+        };
         if let Ok(Formula::Shared(on)) = k.map(|k| &sheet.formulas[k].2) {
             if let Some((bf, bc, t)) = sheet.bases.get(on) {
                 let p = self.templates.entry((h, *on)).or_insert_with(|| {
@@ -157,7 +180,7 @@ impl Sheet {
 /// A formula waiting to be computed.
 pub(crate) struct Node {
     pub(crate) e: Option<Expr>,
-    pub(crate) refs: Vec<(usize, Range)>,
+    pub(crate) refs: Vec<Read>,
     /// Array formula: the cells it fills.
     pub(crate) matrix: Option<Array>,
 }
@@ -178,7 +201,7 @@ pub(crate) fn read_formulas(l: &Workbook, what: &[Pos], max: usize) -> Vec<Optio
                 written.fetch_add(t.as_ref().map_or(0, |t| t.len()), Relaxed);
                 let matrix = h.arrays.at(p.1, p.2).copied();
                 let refs = reader.read(l, *p).0;
-                let e = t.filter(|_| !matrix.is_some_and(|a| a.fill == Fill::Table || !a.is_dynamic() && large(&a.range))).and_then(|t| compile_in(l, &t));
+                let e = t.filter(|_| !matrix.is_some_and(|a| a.fill == Fill::Table || !a.is_dynamic() && large(&a.range))).and_then(|t| compile_cell(&t));
                 Some(Node { e, refs, matrix })
             })
             .collect()
@@ -365,10 +388,10 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
                 continue;
             };
             on_stack.insert(p);
-            run.work += n.refs.len() as u64;
-            let mut bad_one = n.e.is_none() || run.work > MAX_WORK || run.new > MAX_NEW || run.circular.contains(&p) || n.refs.iter().any(|(h, g)| bad.any_found(*h, g).is_some());
+            run.work += n.refs.iter().map(Read::count).sum::<u64>();
+            let mut bad_one = n.e.is_none() || run.work > MAX_WORK || run.new > MAX_NEW || run.circular.contains(&p) || n.refs.iter().any(|r| r.any_found(&bad).is_some());
             if !bad_one {
-                if let Some(k) = n.refs.iter().find_map(|(h, g)| pending.any_found(*h, g).map(|x| (*h, x.0, x.1))) {
+                if let Some(k) = n.refs.iter().find_map(|r| r.any_found(&pending)) {
                     let k = anchors.get(&k).copied().unwrap_or(k);
                     if !on_stack.contains(&k) {
                         stack.push(k);
@@ -415,7 +438,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             }
             // It would read the cells it fills.
             let to = Range { f1: p.1.saturating_add(size.0 - 1), c1: p.2.saturating_add(size.1 - 1), f0: p.1, c0: p.2 };
-            if dynamic && res.is_some() && !to.is_single() && n.refs.iter().any(|(h, r)| *h == p.0 && intersect(*r, to).is_some()) {
+            if dynamic && res.is_some() && !to.is_single() && n.refs.iter().any(|r| r.reads(p.0) && intersect(r.range, to).is_some()) {
                 res = None;
             }
             stack.pop();
@@ -622,9 +645,14 @@ pub struct Graph {
     readers: Vec<u32>,
     /// The same for formulas added later.
     loose: HashMap<Pos, Vec<u32>>,
-    large: Vec<HashMap<(u32, u32, u32, u32), Vec<u32>>>,
+    large: Vec<Areas>,
+    /// What is read in all the sheets from one to another.
+    spans: Vec<((usize, usize), Areas)>,
     always: Vec<u32>,
 }
+type Areas = HashMap<(u32, u32, u32, u32), Vec<u32>>;
+/// Different groups of sheets read at once; formulas with more are computed on any change.
+const MAX_SPANS: usize = 64;
 const LOOSE: u64 = 12;
 /// Changes followed before it is worth to sort the large ranges out.
 const TURNS: usize = 200;
@@ -634,6 +662,7 @@ const TURNS: usize = 200;
 struct Part {
     loose: Vec<(u64, u32)>,
     large: Vec<(usize, (u32, u32, u32, u32), u32)>,
+    spans: Vec<((usize, usize), (u32, u32, u32, u32), u32)>,
     always: Vec<u32>,
 }
 impl Part {
@@ -642,8 +671,10 @@ impl Part {
         if always {
             self.always.push(n);
         }
-        for (h, r) in v {
-            if (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64 <= LOOSE {
+        for Read { sheets: (h, last), range: r } in v {
+            if last != h {
+                self.spans.push(((h, last), (r.f0, r.c0, r.f1, r.c1), n));
+            } else if (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64 <= LOOSE {
                 for f in r.f0..=r.f1 {
                     for c in r.c0..=r.c1 {
                         self.loose.push((key((h, f, c)), n));
@@ -657,6 +688,10 @@ impl Part {
 }
 
 impl Graph {
+    #[cfg(test)]
+    pub(crate) fn weight(&self) -> usize {
+        self.read_cells.len() + self.large.iter().chain(self.spans.iter().map(|x| &x.1)).map(|m| m.values().map(Vec::len).sum::<usize>()).sum::<usize>()
+    }
     pub fn new(l: &Workbook) -> Graph {
         let nodes: Vec<u64> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.formulas.iter().map(move |(f, c, _)| key((i, *f, *c as u32)))).collect();
         // Reading formulas is most of the work and each one is independent: big books use
@@ -690,12 +725,28 @@ impl Graph {
                 }
                 g.large[h].entry(r).or_default().push(n);
             }
+            g.put_spans(p.spans);
             g.always.extend(p.always);
         }
         // Sorted runs, one per thread: a stable sort merges them quickly.
         loose.sort_unstable();
         (g.read_cells, g.readers) = loose.into_iter().unzip();
         g
+    }
+    fn put_spans(&mut self, v: Vec<((usize, usize), (u32, u32, u32, u32), u32)>) {
+        for (sheets, r, n) in v {
+            let k = self.spans.iter().position(|x| x.0 == sheets).or_else(|| {
+                (self.spans.len() < MAX_SPANS).then(|| {
+                    self.spans.push((sheets, Areas::default()));
+                    self.spans.len() - 1
+                })
+            });
+            match k {
+                Some(k) => self.spans[k].1.entry(r).or_default().push(n),
+                None if self.always.last() != Some(&n) => self.always.push(n),
+                None => {}
+            }
+        }
     }
     fn put(&mut self, l: &Workbook, p: Pos, reader: &mut Reader) {
         let n = self.nodes.len() as u32;
@@ -705,6 +756,7 @@ impl Graph {
         self.alive.push(true);
         self.de.insert(p, n);
         self.always.extend(part.always);
+        self.put_spans(part.spans);
         for (k, n) in part.loose {
             self.loose.entry(from_key(k)).or_default().push(n);
         }
@@ -731,7 +783,8 @@ impl Graph {
         let i = self.read_cells.partition_point(|x| *x < k);
         let mut v: Vec<u32> = (i..self.read_cells.len()).take_while(|j| self.read_cells[*j] == k).map(|j| self.readers[j]).collect();
         v.extend(self.loose.get(p).into_iter().flatten());
-        v.extend(self.large.get(p.0).into_iter().flatten().filter(|(r, _)| p.1 >= r.0 && p.1 <= r.2 && p.2 >= r.1 && p.2 <= r.3).flat_map(|x| x.1));
+        let spans = self.spans.iter().filter(|x| x.0 .0 <= p.0 && p.0 <= x.0 .1).map(|x| &x.1);
+        v.extend(self.large.get(p.0).into_iter().chain(spans).flatten().filter(|(r, _)| p.1 >= r.0 && p.1 <= r.2 && p.2 >= r.1 && p.2 <= r.3).flat_map(|x| x.1));
         v.into_iter().filter(|n| self.alive[*n as usize]).map(|n| from_key(self.nodes[n as usize])).collect()
     }
     /// Formulas that depend, directly or not, on those cells.
@@ -743,8 +796,10 @@ impl Graph {
         let mut seen = vec![false; self.nodes.len()];
         let mut r = vec![];
         let mut stack: Vec<(usize, Range)> = changes.to_vec();
+        // First those of each sheet, then those of several.
+        let areas: Vec<&Areas> = self.large.iter().chain(self.spans.iter().map(|x| &x.1)).collect();
         let mut large: Vec<Vec<(Range, &Vec<u32>)>> =
-            self.large.iter().map(|m| m.iter().map(|(k, v)| (Range { f0: k.0, c0: k.1, f1: k.2, c1: k.3 }, v)).collect()).collect();
+            areas.iter().map(|m| m.iter().map(|(k, v)| (Range { f0: k.0, c0: k.1, f1: k.2, c1: k.3 }, v)).collect()).collect();
         let mut mark = |n: u32, stack: &mut Vec<(usize, Range)>| {
             if !std::mem::replace(&mut seen[n as usize], true) && self.alive[n as usize] {
                 let p = from_key(self.nodes[n as usize]);
@@ -798,28 +853,31 @@ impl Graph {
             if turns == TURNS {
                 places = std::mem::take(&mut large).into_iter().map(|v| v.into_iter().map(|x| x.0).collect()).collect();
             }
-            if let Some(w) = places.get_mut(h) {
-                let mut hits = vec![];
-                w.find(g, |r| {
-                    hits.push(r);
-                    false
-                });
-                for r in hits {
-                    w.remove(r);
-                    if let Some(v) = self.large[h].get(&(r.f0, r.c0, r.f1, r.c1)) {
-                        v.iter().for_each(|n| mark(*n, &mut stack));
+            let several = self.spans.iter().enumerate().filter(|(_, x)| x.0 .0 <= h && h <= x.0 .1).map(|(k, _)| self.large.len() + k);
+            for h in Some(h).filter(|h| *h < self.large.len()).into_iter().chain(several) {
+                if let Some(w) = places.get_mut(h) {
+                    let mut hits = vec![];
+                    w.find(g, |r| {
+                        hits.push(r);
+                        false
+                    });
+                    for r in hits {
+                        w.remove(r);
+                        if let Some(v) = areas[h].get(&(r.f0, r.c0, r.f1, r.c1)) {
+                            v.iter().for_each(|n| mark(*n, &mut stack));
+                        }
                     }
                 }
-            }
-            if let Some(v) = large.get_mut(h) {
-                let mut i = 0;
-                while i < v.len() {
-                    if intersect(v[i].0, g).is_some() {
-                        // Once flagged, it does not need to be looked at again.
-                        let (_, v) = v.swap_remove(i);
-                        v.iter().for_each(|n| mark(*n, &mut stack));
-                    } else {
-                        i += 1;
+                if let Some(v) = large.get_mut(h) {
+                    let mut i = 0;
+                    while i < v.len() {
+                        if intersect(v[i].0, g).is_some() {
+                            // Once flagged, it does not need to be looked at again.
+                            let (_, v) = v.swap_remove(i);
+                            v.iter().for_each(|n| mark(*n, &mut stack));
+                        } else {
+                            i += 1;
+                        }
                     }
                 }
             }

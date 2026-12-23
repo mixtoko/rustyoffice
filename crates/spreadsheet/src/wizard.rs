@@ -165,7 +165,7 @@ pub fn evaluate(l: &Workbook, sheet: usize, cell: (u32, u32), formula: &str) -> 
         let sep = if current().decimal == ',' { ";" } else { "," };
         return Ok(format!("{{{}{more}}}", v.join(sep)));
     }
-    let e = crate::parse::compile(&file).or_else(|| crate::parse::compile_in(l, &file).filter(|_| crate::sheet_span::has_span(&file))).ok_or_else(String::new)?;
+    let e = crate::parse::compile(&file).ok_or_else(String::new)?;
     let ctx = Ctx::new(l, h, cell, cell);
     let v = ctx.compute(&e).ok_or_else(String::new)?;
     Ok(value_text(&v))

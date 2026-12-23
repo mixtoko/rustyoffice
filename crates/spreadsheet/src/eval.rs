@@ -366,7 +366,13 @@ impl<'a> Ctx<'a> {
             Some(n) if n.eq_ignore_ascii_case(&self.sheet.name) => self.sheet,
             Some(n) if n.starts_with('[') => return self.far_ref(n, r),
             Some(n) => {
-                let h = self.workbook.sheet_index(n).ok_or(REF)?;
+                let Some(h) = self.workbook.sheet_index(n) else {
+                    if r.sheets().is_some() {
+                        // Only what goes through the values one by one takes several sheets.
+                        self.doubt();
+                    }
+                    return Err(REF);
+                };
                 let h = &*self.workbook.sheets[h];
                 if !h.loaded {
                     self.doubt();
@@ -400,6 +406,10 @@ impl<'a> Ctx<'a> {
                 }
                 let d = self.workbook.name(n, i)?;
                 let e = crate::parse::parse(&d.formula)?;
+                if matches!(&e, Expr::R(r) if r.sheets().is_some()) {
+                    self.doubt();
+                    return Some(Err(REF));
+                }
                 (matches!(e, Expr::R(_)) || da_ref(&e)).then(|| self.abs().range_of(&e)).flatten()
             }
             Expr::F(n, a) if n == "IF" || n == "CHOOSE" => self.depth(|| self.branch_range(n, a)).flatten(),
@@ -515,10 +525,55 @@ impl<'a> Ctx<'a> {
         let (Some(f), Some(c)) = (side(g.f0, df, al, MAX_ROWS), side(g.c0, dc, an, MAX_COLS)) else { return Some(Err(REF)) };
         Some(Ok((h, Range { f0: f.0, c0: c.0, f1: f.1, c1: c.1 })))
     }
+    /// The cells of each sheet of `Jan:Dec!A1`, or of a name that says so. `None` if it is not
+    /// one of those; nothing inside if some sheet is missing or there are too many.
+    fn several_sheets(&self, e: &Expr) -> Option<Option<Vec<(&'a Sheet, Range)>>> {
+        let of = |x: &Ctx<'a>, r: &CellRef| {
+            let (a, b) = r.sheets()?;
+            Some(x.workbook.sheets_between(a, b).and_then(|v| {
+                let (a, b) = (x.locate(&r.a)?, x.locate(&r.b)?);
+                let r = bbox(&(a.1, true, a.0, true), &(b.1, true, b.0, true));
+                Some(x.workbook.sheets[v].iter().map(|h| (&**h, r)).collect())
+            }))
+        };
+        match e {
+            Expr::R(r) => of(self, r),
+            Expr::Name(n) if self.variable(n).is_none() => {
+                let i = self.workbook.sheets.iter().position(|h| h.name == self.sheet.name).unwrap_or(0);
+                let d = self.workbook.name(n, i).filter(|d| d.formula.rsplit_once('!').is_some_and(|x| x.0.contains(':')))?;
+                match crate::parse::parse(&d.formula)? {
+                    Expr::R(r) => of(&self.abs(), &r),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
     /// Values of the arguments, and whether they are written in the formula itself.
     fn values(&self, a: &[Expr]) -> Vec<(Value, bool)> {
         let mut v = vec![];
         for e in a {
+            if let Some(places) = self.several_sheets(e) {
+                let Some(places) = places else {
+                    self.doubt();
+                    return v;
+                };
+                for (h, r) in places {
+                    if !h.loaded {
+                        self.doubt();
+                    }
+                    if !self.spend(1) {
+                        return v;
+                    }
+                    for (_, c) in h.in_range(r) {
+                        if !self.spend(1) {
+                            return v;
+                        }
+                        v.push((value(self.workbook, h, c), false));
+                    }
+                }
+                continue;
+            }
             match self.range(e) {
                 None => match e {
                     Expr::F(n, l) if n == "," => v.append(&mut self.values(l)),

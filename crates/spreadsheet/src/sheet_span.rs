@@ -40,6 +40,49 @@ pub(crate) fn written(a: &str, b: &str) -> String {
         format!("'{}'!", format!("{a}:{b}").replace('\'', "''"))
     }
 }
+/// The formula with quotes in the pairs that need them, `'T1:T4'!A1`: Excel would take a file
+/// without them for a broken one. `None` if there is nothing to change.
+pub(crate) fn quoted(f: &str) -> Option<String> {
+    let b = f.as_bytes();
+    // Every formula of a file goes through here: only what may have one is cut in pieces.
+    let name = |c: u8| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.') || c >= 0x80;
+    let any = f.match_indices('!').any(|(i, _)| {
+        let mut k = i;
+        if k > 0 && b[k - 1] == b'\'' {
+            k = b[..k - 1].iter().rposition(|c| *c == b'\'').unwrap_or(0);
+        }
+        while k > 0 && name(b[k - 1]) {
+            k -= 1;
+        }
+        // `2026!A1` too.
+        k > 0 && b[k - 1] == b':' || b[k].is_ascii_digit()
+    });
+    if !any {
+        return None;
+    }
+    let v = crate::functions::tokens(f);
+    let mut o = String::with_capacity(f.len() + 8);
+    let mut i = 0;
+    while i < v.len() {
+        match span(&v, i) {
+            Some((a, b, n)) => {
+                o.push_str(&written(&a, &b));
+                i += n;
+            }
+            None => {
+                match v[i] {
+                    Token::Ident(t) if t.ends_with('!') && t.starts_with(|c: char| c.is_ascii_digit()) => {
+                        o.push_str(&quote_sheet(&sheet_name(t)));
+                        o.push('!');
+                    }
+                    t => o.push_str(t.text()),
+                }
+                i += 1;
+            }
+        }
+    }
+    (o != f).then_some(o)
+}
 fn maybe(f: &str) -> bool {
     f.contains(':') && f.contains('!')
 }
@@ -82,6 +125,7 @@ impl Editor {
 mod tests {
     use super::*;
     use crate::pivot::tests::workbook;
+    use crate::{functions, Range};
 
     fn see(l: &Workbook, i: usize, a: &str) -> String {
         let p = crate::cell_ref(a).unwrap();
@@ -165,6 +209,136 @@ mod tests {
             e.undo(&mut l, false);
         }
         assert_eq!((formula(&l, 3).as_str(), see(&l, 3, "A2").as_str()), ("SUM('January:Mar 26'!A1)", "61"));
+    }
+    /// The value that the file keeps, with nothing computed again.
+    fn kept(l: &Workbook, e: &mut Editor, i: usize, a: &str) -> String {
+        let b = e.bytes(l).unwrap();
+        let l = Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+        see(&l, i, a)
+    }
+    #[test]
+    fn removing_a_sheet_in_the_middle() {
+        let (mut l, mut e) = year();
+        write(&mut l, &mut e, 3, "A1", "=SUMA(Jan:Mar!A1)");
+        write(&mut l, &mut e, 3, "A2", "=A1+1");
+        e.remove_sheet(&mut l, 1).unwrap();
+        assert_eq!((see(&l, 2, "A1"), see(&l, 2, "A2"), kept(&l, &mut e, 2, "A1")), ("40".into(), "41".into(), "40".into()));
+        e.undo(&mut l, false);
+        assert_eq!((see(&l, 3, "A1"), kept(&l, &mut e, 3, "A2")), ("60".into(), "61".into()));
+        e.undo(&mut l, true);
+        assert_eq!((see(&l, 2, "A1"), kept(&l, &mut e, 2, "A2")), ("40".into(), "41".into()));
+    }
+    /// The tabs from right to left, `Year, Mar, Jan, Feb 1`: what is left has to be what was between.
+    #[test]
+    fn removing_an_end_of_a_span_backwards() {
+        for (gone, now) in [("Jan", ("SUM(Mar:Mar!A1)", "30")), ("Mar", ("SUM(Jan:Jan!A1)", "10"))] {
+            let (mut l, mut e) = year();
+            write(&mut l, &mut e, 3, "A1", "=SUMA(Jan:Mar!A1)");
+            e.move_sheet(&mut l, 2, 0).unwrap();
+            e.move_sheet(&mut l, 3, 0).unwrap();
+            assert_eq!(l.sheets.iter().map(|h| h.name.as_str()).collect::<Vec<_>>(), ["Year", "Mar", "Jan", "Feb 1"]);
+            assert_eq!(see(&l, 0, "A1"), "40");
+            let i = l.sheet_index(gone).unwrap();
+            e.remove_sheet(&mut l, i).unwrap();
+            assert_eq!((l.sheets[0].formula(0, 0).unwrap().replace('\'', "").as_str(), see(&l, 0, "A1").as_str()), now, "without {gone}");
+        }
+    }
+    /// Sheets that are called as cells or as numbers are not cells.
+    #[test]
+    fn sheets_with_the_name_of_a_cell() {
+        for names in [["T1", "T2", "T3", "Total"], ["2024", "2025", "2026", "Total"], ["Q1", "Q2", "Q3", "Total"]] {
+            let (mut l, mut e) = year();
+            for (i, n) in names.into_iter().enumerate() {
+                e.rename(&mut l, i, n).unwrap();
+            }
+            let (a, b) = (names[0], names[2]);
+            write(&mut l, &mut e, 0, "A2", "5");
+            write(&mut l, &mut e, 3, "A1", &format!("=SUMA({a}:{b}!A1)"));
+            assert_eq!(see(&l, 3, "A1"), "60", "{a}");
+            assert_eq!(l.sheets[3].formula(0, 0).unwrap(), format!("SUM('{a}:{b}'!A1)"));
+            write(&mut l, &mut e, 3, "B1", &format!("={a}!A1+{b}!A1"));
+            assert_eq!(see(&l, 3, "B1"), "40");
+            let formula = |l: &Workbook, f: u32| l.sheets[3].formula(f, 0).unwrap().to_string();
+            e.fill_side(&mut l, 3, Range::read("A1:A2").unwrap(), crate::cells::Side::Down).unwrap();
+            assert_eq!((formula(&l, 1), see(&l, 3, "A2")), (format!("SUM('{a}:{b}'!A2)"), "5".into()));
+            // Rows that come and go in one of them, or in the one with the total.
+            for i in [0, 1, 3] {
+                e.insert(&mut l, i, crate::edit::Axis2::Rows, 0, 1).unwrap();
+                e.undo(&mut l, false);
+                e.insert(&mut l, i, crate::edit::Axis2::Rows, 5, -1).unwrap();
+                assert_eq!(formula(&l, 0), format!("SUM('{a}:{b}'!A1)"), "{i}");
+                e.undo(&mut l, false);
+            }
+            // As another program may have written it, without quotes.
+            for op in [crate::structure::Op::Shift { axis: crate::edit::Axis2::Rows, en: 0, n: 1 }, crate::structure::Op::Shift { axis: crate::edit::Axis2::Rows, en: 0, n: -1 }] {
+                for f in [format!("SUM({a}:{b}!A1)"), format!("SUM('{a}:{b}'!A1)")] {
+                    assert_eq!(crate::structure::fix(&f, true, "Total", &op), None, "{f}");
+                }
+            }
+            assert!(functions::shift(&format!("SUM({a}:{b}!A1)"), 1, 0).ends_with("!A2)") && functions::shift(&format!("SUM({a}:{b}!A1)"), 1, 0).contains(&format!("{a}:{b}")));
+        }
+    }
+    /// 8 KB of formula can name a thousand times two hundred sheets, and a file repeats it for free.
+    #[test]
+    fn many_spans_do_not_take_the_memory() {
+        let mut l = Workbook::default();
+        for i in 0..255 {
+            l.sheets.push(std::sync::Arc::new(crate::Sheet { name: format!("S{i}"), loaded: true, ..Default::default() }));
+        }
+        let f = format!("SUM({})", vec!["S0:S254!A1"; 200].join(","));
+        let f = vec![f; 3].join("+");
+        let t = testdir::CpuTimer::start();
+        let v: Vec<_> = (0..30).map(|_| crate::parse::compile(&f).unwrap()).collect();
+        assert!(t.elapsed().as_secs_f64() < 5., "{:?}", t.elapsed());
+        let h = std::sync::Arc::make_mut(&mut l.sheets[0]);
+        h.formulas = (0..100).map(|i| (i, 5, crate::Formula::Own(f.as_str().into()))).collect();
+        assert!(Graph::new(&l).weight() < 1_000_000, "{}", Graph::new(&l).weight());
+        assert!(v.iter().map(leaves).sum::<usize>() < 30 * 3 * 200 * 5, "{}", leaves(&v[0]));
+    }
+    /// The same in a file: 4 KB of XML that ask for 200 million cells.
+    #[test]
+    fn a_file_with_many_spans_opens() {
+        let formula = vec![format!("SUM({})", vec!["S0:S254!B1"; 200].join(",")); 3].join("+");
+        let mut q = ooxml::Package::from_bytes(crate::blank::template("S0").write().unwrap()).unwrap();
+        let main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        let rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        let (mut sheets, mut rels) = (String::new(), String::new());
+        for i in 0..255 {
+            sheets += &format!("<sheet name=\"S{i}\" sheetId=\"{}\" r:id=\"rId{i}\"/>", i + 1);
+            rels += &format!("<Relationship Id=\"rId{i}\" Type=\"{rel}/worksheet\" Target=\"worksheets/s{i}.xml\"/>");
+            let rows: String = if i > 0 {
+                "<row r=\"1\"><c r=\"B1\"><v>1</v></c></row>".into()
+            } else {
+                (1..=1000).map(|f| format!("<row r=\"{f}\"><c r=\"A{f}\"><f t=\"shared\" si=\"0\"{}</c></row>", if f == 1 { format!(" ref=\"A1:A1000\">{formula}</f>") } else { "/>".into() })).collect()
+            };
+            q.set(&format!("xl/worksheets/s{i}.xml"), format!("<worksheet xmlns=\"{main}\"><sheetData>{rows}</sheetData></worksheet>").into_bytes());
+        }
+        q.set("xl/workbook.xml", format!("<workbook xmlns=\"{main}\" xmlns:r=\"{rel}\"><sheets>{sheets}</sheets></workbook>").into_bytes());
+        q.set("xl/_rels/workbook.xml.rels", format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">{rels}</Relationships>").into_bytes());
+        let b = q.write().unwrap();
+        let t = testdir::CpuTimer::start();
+        let l = Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+        assert_eq!((l.sheets.len(), see(&l, 0, "A1")), (255, (600 * 254).to_string()));
+        assert_eq!(l.sheets[0].formulas.len(), 1000);
+        assert!(t.elapsed().as_secs_f64() < 60., "{:?}", t.elapsed());
+    }
+    fn leaves(e: &crate::parse::Expr) -> usize {
+        use crate::parse::Expr::*;
+        1 + match e {
+            Neg(a) | Pct(a) => leaves(a),
+            Bin(_, a, b) => leaves(a) + leaves(b),
+            F(_, v) => v.iter().map(leaves).sum(),
+            _ => 0,
+        }
+    }
+    #[test]
+    fn a_name_of_several_sheets() {
+        let (mut l, mut e) = year();
+        e.define_name(&mut l, None, "Total", None, "Jan:Mar!$A$1").unwrap();
+        write(&mut l, &mut e, 3, "A1", "=SUMA(Total)");
+        assert_eq!(see(&l, 3, "A1"), "60");
+        write(&mut l, &mut e, 1, "A1", "100");
+        assert_eq!(see(&l, 3, "A1"), "140");
     }
     #[test]
     fn what_is_not_several_sheets() {

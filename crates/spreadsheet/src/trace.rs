@@ -28,9 +28,10 @@ impl Workbook {
         let mut d = Deps::default();
         deps(self, i, (f, c), &t, 0, &mut d);
         let mut v: Vec<(usize, Range)> = vec![];
-        for (j, a, b) in &d.ranges {
-            let r = (*j, bbox(a, b));
-            if !v.contains(&r) && *j < self.sheets.len() {
+        let several = d.spans.iter().take(1000).flat_map(|(x, y, a, b)| (*x..=*y).map(move |j| (j, *a, *b)));
+        for (j, a, b) in d.ranges.iter().copied().chain(several) {
+            let r = (j, bbox(&a, &b));
+            if !v.contains(&r) && j < self.sheets.len() {
                 v.push(r);
             }
         }

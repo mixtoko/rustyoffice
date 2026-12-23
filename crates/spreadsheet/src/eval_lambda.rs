@@ -109,7 +109,7 @@ impl<'a> Ctx<'a> {
             return f.1.clone();
         }
         let i = self.workbook.sheets.iter().position(|h| h.name == self.sheet.name).unwrap_or(0);
-        let f = self.workbook.name(n, i).filter(|d| d.formula.contains("LAMBDA")).and_then(|d| crate::parse::compile_in(self.workbook, &d.formula)).and_then(|e| match e {
+        let f = self.workbook.name(n, i).filter(|d| d.formula.contains("LAMBDA")).and_then(|d| crate::parse::compile(&d.formula)).and_then(|e| match e {
             Expr::F(n, a) if n == "LAMBDA" => {
                 let mut c = self.closure(&a).ok()?;
                 let c2 = Rc::get_mut(&mut c)?;

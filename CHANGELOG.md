@@ -53,7 +53,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   Spanish.
 ### RustyCalc
 - **Formulas over several sheets, `=SUM(Jan:Dec!B5)`**, are calculated: they kept what the file said, and typed here they showed no
-  result, nor did the cells that used them. They follow sheets that are renamed, moved, copied or removed.
+  result, nor did the cells that used them. A defined name can say it too. They follow sheets that are renamed, moved, copied or removed.
 - **A table copied from a text document that was just opened** lost its columns when pasted in a sheet, and its titles came once for
   each page. As plain text, the cells of a row have tabs between them.
 - The summary of scenarios shows each value with the format of its cell: 3.5 %, not 0.035.
