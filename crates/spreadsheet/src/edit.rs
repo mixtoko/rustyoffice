@@ -900,7 +900,8 @@ impl Editor {
             }
             let runs: Vec<_> = runs.iter().map(|&(a, b, k)| crate::carried_rules::Spread { from: Range { f0: a, f1: b, ..r }, to: Range { f0: r.f0 + k, f1: r.f0 + k + b - a, ..r }, transpose: false }).collect();
             let carries = crate::carried_rules::CellRules::gathered(h, &runs);
-            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], notes: vec![], rules: vec![], carries, apart };
+            let notes = h.comments.range((r.f0, 0)..=(r.f1, u32::MAX)).filter(|x| r.contains(x.0 .0, x.0 .1)).filter_map(|(p, t)| Some((*view.get(&p.0)?, p.1 - r.c0, t.clone()))).collect();
+            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], notes, rules: vec![], carries, apart };
         }
         let cells = l.sheets[i].in_range(r).take(MAX_CELLS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.style, Self::copied(l, i, r, f, c.col as u32), crate::eval::cell_value(l, &l.sheets[i], f, c.col as u32))).collect();
         let merged = h.merged.iter().filter(|m| crate::areas::inside(**m, r)).map(|m| Range { f0: m.f0 - r.f0, f1: m.f1 - r.f0, c0: m.c0 - r.c0, c1: m.c1 - r.c0 }).collect();

@@ -137,3 +137,128 @@ fn notes_go_with_their_column() {
     e.sort_with(&mut l, 0, r("A1:B2"), &[(0, false)], false, SortOptions { columns: true, ..Default::default() }).unwrap();
     assert_eq!((col(&l, "A1:B2"), notes(&l)), (["a", "b", "1", "2"].map(String::from).to_vec(), vec![(1, 1, "of b")]));
 }
+
+/// Every way of sorting, one after another, on what `f` prepares: the ways that change something
+/// are undone at once, and the ones refused leave all as it was.
+fn each_way(rows: &[&[&str]], range: &str, f: impl Fn(&mut Workbook, &mut Editor), check: impl Fn(&str, &Workbook, Result<(), String>)) {
+    let full = |l: &Workbook| {
+        let h = &l.sheets[0];
+        let cells: Vec<_> = h
+            .in_range(r("A1:Z40")).map(|(f, c)| (f, c.col, c.style, l.visible(h, f, c.col as u32), h.formula(f, c.col as u32))).filter(|x| x.2 != 0 || !x.3.is_empty()).collect();
+        (cells, h.comments.clone(), h.visible_notes.clone(), links(l), h.merged.clone(), (0..40).map(|f| h.filtered(f)).collect::<Vec<_>>())
+    };
+    for way in ["values", "colour", "elsewhere", "columns"] {
+        let (mut l, mut e) = new(rows);
+        f(&mut l, &mut e);
+        let (before, steps) = (full(&l), e.done.len());
+        let key = [by(0, if way == "colour" { By::Fill(Some(0xFFFF00)) } else { By::Value }, way == "columns")];
+        let o = SortOptions { columns: way == "columns", ..Default::default() };
+        let done = if way == "elsewhere" { e.sort_to(&mut l, 0, r(range), &key, true, o, (0, 20, 5)).map(|_| ()) } else { e.sort_keys(&mut l, 0, r(range), &key, way != "columns", o) };
+        let good = done.is_ok();
+        check(way, &l, done);
+        let after = full(&l);
+        assert_eq!(e.done.len(), steps + (after != before) as usize, "{way}: one step");
+        if !good {
+            assert_eq!(after, before, "{way}: refused, nothing changes");
+        } else if after != before {
+            e.undo(&mut l, false).unwrap();
+            assert_eq!(full(&l), before, "{way}: undone at once");
+            e.undo(&mut l, true).unwrap();
+            assert_eq!(full(&l), after, "{way}: and done again");
+        }
+    }
+}
+const LIST: [&[&str]; 6] = [&["k", "v"], &["d", "1"], &["x", "0"], &["b", "2"], &["a", "3"], &["c", "4"]];
+fn dressed(l: &mut Workbook, e: &mut Editor) {
+    for (f, t) in [(1, "of d"), (2, "of x"), (4, "of a")] {
+        e.set_comment(l, 0, (f, 0), Some(t.into())).unwrap();
+    }
+    e.link(l, 0, (3, 1), Some("https://example.org/b".into()), None).unwrap();
+    e.style(l, 0, r("A6"), &|_, _| vec![Restyle::Fill(Some(0xFFFF00))]).unwrap();
+}
+
+#[test]
+fn what_a_filter_hides_stays_in_its_place() {
+    let prepare = |l: &mut Workbook, e: &mut Editor| {
+        dressed(l, e);
+        let k = crate::filter::Condition { op: crate::filter::Comparison::NotEquals, value: "x".into() };
+        e.filter_by(l, 0, 0, Some(crate::filter::Criterion::Conditions { list: vec![k], y: false }), Some(r("A1:B6"))).unwrap();
+        assert!(l.sheets[0].filtered(2));
+    };
+    each_way(&LIST, "A1:B6", prepare, |way, l, done| {
+        done.unwrap();
+        let (list, wanted): (_, &[(u32, u32, &str)]) = match way {
+            "values" => (["a", "x", "b", "c", "d"], &[(1, 0, "of a"), (2, 0, "of x"), (5, 0, "of d")]),
+            "colour" => (["c", "x", "d", "b", "a"], &[(2, 0, "of x"), (3, 0, "of d"), (5, 0, "of a")]),
+            "columns" => (["1", "0", "2", "3", "4"], &[(1, 1, "of d"), (2, 1, "of x"), (4, 1, "of a")]),
+            _ => (["d", "x", "b", "a", "c"], &[(1, 0, "of d"), (2, 0, "of x"), (4, 0, "of a")]),
+        };
+        assert_eq!(col(l, "A2:A6"), list, "{way}");
+        if way == "elsewhere" {
+            // Only what is seen, together.
+            assert_eq!(col(l, "F21:G26"), ["k", "v", "a", "3", "b", "2", "c", "4", "d", "1", "", ""]);
+            assert_eq!(notes(l), [(1, 0, "of d"), (2, 0, "of x"), (4, 0, "of a"), (21, 5, "of a"), (24, 5, "of d")]);
+        } else {
+            assert_eq!(notes(l), wanted, "{way}");
+        }
+        assert!(l.sheets[0].filtered(2), "{way}");
+    });
+}
+
+#[test]
+fn merged_cells_are_not_sorted() {
+    let prepare = |l: &mut Workbook, e: &mut Editor| {
+        dressed(l, e);
+        e.write(l, 0, vec![(2, 1, String::new())]).unwrap();
+        e.merge(l, 0, r("A3:B3")).unwrap();
+    };
+    each_way(&LIST, "A1:B6", prepare, |way, _, done| assert!(done.unwrap_err().contains("combinadas"), "{way}"));
+    // Nor is a copy left over some of them, sorted or filtered.
+    let (mut l, mut e) = new(&LIST);
+    e.merge(&mut l, 0, r("F22:G23")).unwrap();
+    let steps = e.done.len();
+    let to = (0, 20, 5);
+    assert!(e.sort_to(&mut l, 0, r("A1:B6"), &[by(0, By::Value, false)], true, Default::default(), to).unwrap_err().contains("combinadas"));
+    assert!(e.copy_rows(&mut l, 0, r("A1:B6"), &[1, 2], to).unwrap_err().contains("combinadas"));
+    assert_eq!((l.sheets[0].merged.clone(), col(&l, "F21:F26"), e.done.len()), (vec![r("F22:G23")], vec![String::new(); 6], steps));
+}
+
+#[test]
+fn a_protected_sheet_is_not_sorted() {
+    let prepare = |l: &mut Workbook, e: &mut Editor| {
+        dressed(l, e);
+        e.protect(l, 0, true).unwrap();
+    };
+    each_way(&LIST, "A1:B6", prepare, |way, _, done| assert!(done.unwrap_err().contains("protegida"), "{way}"));
+    // What is not locked is.
+    let open = |l: &mut Workbook, e: &mut Editor| {
+        dressed(l, e);
+        e.style(l, 0, r("A1:G30"), &|_, _| vec![Restyle::Locked(false)]).unwrap();
+        e.protect(l, 0, true).unwrap();
+    };
+    each_way(&LIST, "A1:B6", open, |way, l, done| {
+        // Notes are not pasted in a protected sheet.
+        assert_eq!(done.err().as_deref(), (way == "elsewhere").then_some("La hoja está protegida"), "{way}");
+        if way == "values" {
+            assert_eq!((col(l, "A2:A6"), notes(l)), (["a", "b", "c", "d", "x"].map(String::from).to_vec(), vec![(1, 0, "of a"), (4, 0, "of d"), (5, 0, "of x")]));
+        }
+    });
+}
+
+/// Enough rows for the way of the big sheets.
+#[test]
+fn a_big_list_takes_its_notes_along() {
+    const N: u32 = 6_000;
+    let (mut l, mut e) = new(&[&["n", "f"]]);
+    e.write(&mut l, 0, (1..=N).flat_map(|f| [(f, 0, (N - f).to_string()), (f, 1, format!("=A{}*2", f + 1))]).collect()).unwrap();
+    e.set_comment(&mut l, 0, (1, 0), Some("first".into())).unwrap();
+    e.link(&mut l, 0, (N, 1), Some("https://example.org/last".into()), None).unwrap();
+    let steps = e.done.len();
+    e.sort_by(&mut l, 0, Range { f0: 0, c0: 0, f1: N, c1: 1 }, &[(0, false)], true).unwrap();
+    let there = |l: &Workbook| (notes(l).into_iter().map(|x| (x.0, x.1, x.2.to_string())).collect::<Vec<_>>(), links(l)[0].0.clone(), l.visible(&l.sheets[0], 1, 0), l.visible(&l.sheets[0], N, 1));
+    assert_eq!(there(&l), (vec![(N, 0, "first".to_string())], "B2".into(), "0".into(), (2 * (N - 1)).to_string()));
+    assert_eq!(there(&again(&l, &mut e).0), there(&l));
+    assert_eq!(e.done.len(), steps + 1);
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(there(&l).0, [(1, 0, "first".to_string())]);
+}

@@ -28,20 +28,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Text saved as HTML or plain text has what is written in shapes and text boxes, and the equations.** HTML has the pictures inside
   (up to 10 MB each and 32 MB in all; from there on, and in plain text, their description), and pages that come with pictures inside
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
-- **RustyCalc: the Standard Filter has up to eight conditions, on any of the columns, joined by AND and OR**, and can copy the rows
-  to another place, without the repeated ones. It was of a single column. It works in tables too, and is read from ODS and saved
-  in it as in LibreOffice. Excel has no words for conditions of several columns joined by OR: in XLSX it sees the same rows, and the
-  conditions are kept for RustyCalc, which says so.
 - **RustyCalc: sorting by the background or the letters of the cells**, each key with its colour first or last, and **a sorted copy in
   another place** that leaves the data as they were.
 
 ### Fixed
 - **RustyCalc: notes and links go with their row when sorting**, and away with the repeated rows that are removed. They stayed in the cell
   where they were, next to other data.
-- **ODS: a filter with conditions of several columns joined by OR, or with more than two on a column, hid other rows** or lost part of
-  them when opened, and was saved like that.
-
-### Fixed
+- **RustyCalc: copying a filtered list takes the notes of the rows that are seen.** They were left out.
+- **RustyCalc: the copy of a filter over merged cells hid a part of it.** Now it asks for another place.
 - An ODP or ODS made to hang the program with charts of thousands of ranges is opened at once.
 - A DOCX of some programs, with its last section in the last paragraph, can be saved as ODT: it was refused.
 - **DOCX: LibreOffice showed the text of a footnote in another one** when the later of the two had been added or pasted before it. Each
@@ -74,10 +68,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **RustyCalc: undoing a sort beside an array formula could leave a cell twice**, and the file would be saved like that.
 - **RustyCalc: merging cells, or copying a sheet to another position, is undone at once.** It took two times.
 - **RustyCalc: a filter could be put in a sheet over a table that has its own**, and Excel would not open the file.
-- PDF: a font of which only spaces are used no longer makes some readers complain.
-- **When the recovery copies cannot be written** (a full disk, a folder without permission) it is told, instead of nothing.
-- **Signing a PDF form that was filled in here no longer warns of drawings of others**, when all its fields are seen as what they say.
-  With any doubt (another program's drawing, a script, a text that does not fit) it still does.
 - **Adding, moving or deleting slides keeps the sections of a PPTX right.** The list was left as it came, with slides that were gone and
   without the new ones.
 - **RustyDraw and RustyImpress: the everyday gestures with shapes leave the same as in LibreOffice Draw.** Over 350 of them were done

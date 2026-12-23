@@ -145,6 +145,19 @@ impl Workbook {
     }
 }
 
+/// Whether a copy of `data` can be left in `dest`: not over the data, nor in merged cells, that
+/// would hide a part of it.
+pub(crate) fn landing(l: &Workbook, (i, data): (usize, Range), (j, dest): (usize, Range)) -> R<()> {
+    let over = |r: Range| crate::areas::intersect(r, dest).is_some();
+    if i == j && over(data) {
+        return Err("La copia no puede caer encima de los datos".into());
+    }
+    if l.sheets[j].merged.iter().any(|m| over(*m)) {
+        return Err("Ahí hay una tabla o celdas combinadas: elige otro sitio".into());
+    }
+    Ok(())
+}
+
 impl Editor {
     /// Advanced filter: only the rows of `data` that pass the criteria, hiding the others or
     /// copying them elsewhere. With `unique`, equal rows come out once. Returns how many.
@@ -191,9 +204,7 @@ impl Editor {
             return Err("Son demasiadas celdas de una vez".into());
         }
         let dest = Range { f0, c0, f1: f0 + n as u32, c1: c0 + cols.len() as u32 - 1 };
-        if i == j && dest.f0 <= data.f1 && dest.f1 >= data.f0 && dest.c0 <= data.c1 && dest.c1 >= data.c0 {
-            return Err("La copia no puede caer encima de los datos".into());
-        }
+        landing(l, (i, data), (j, dest))?;
         let mut v = vec![];
         for (k, f) in std::iter::once(&data.f0).chain(rows).enumerate() {
             for (m, c) in cols.iter().enumerate() {

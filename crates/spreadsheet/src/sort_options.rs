@@ -178,9 +178,7 @@ impl Editor {
             return Err("No cabe en la hoja a partir de esa celda".into());
         }
         let dest = Range { f0, c0, f1: f0 + rows.max(1) - 1, c1: c0 + r.c1 - r.c0 };
-        if i == j && crate::areas::intersect(dest, r).is_some() {
-            return Err("La copia no puede caer encima de los datos".into());
-        }
+        crate::filter_more::landing(l, (i, r), (j, dest))?;
         let copied = Self::copy(l, i, r, String::new(), false);
         self.joined(l, |s, l| {
             s.paste(l, j, dest, &copied, false)?;
