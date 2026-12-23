@@ -56,6 +56,7 @@ mod painted;
 mod pivot_edit;
 mod pivot_layout;
 mod places;
+mod plain;
 pub use pivot_edit::Target;
 mod in_place;
 mod inherit;
@@ -78,6 +79,8 @@ pub mod recalc;
 pub mod edit;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod moved_at_random;
 #[cfg(test)]
 mod arrays_tests;
 #[cfg(test)]
@@ -579,12 +582,14 @@ impl Sheet {
         if let Some(x) = self.cell(f, c) {
             return x.style;
         }
-        if let Some(i) = self.row_index(f) {
-            if let Some(e) = self.rows[i].style() {
-                return e;
-            }
-        }
-        self.col_styles.iter().find(|e| c >= e.0 && c <= e.1).map_or(0, |e| e.2)
+        self.style_without(f, c)
+    }
+    /// The one of its row, or of its column, for a cell that does not exist.
+    pub(crate) fn style_without(&self, f: u32, c: u32) -> u16 {
+        self.style_in(self.row_index(f).map(|i| &self.rows[i]), c)
+    }
+    pub(crate) fn style_in(&self, row: Option<&Row>, c: u32) -> u16 {
+        row.and_then(Row::style).unwrap_or_else(|| self.col_styles.iter().find(|e| c >= e.0 && c <= e.1).map_or(0, |e| e.2))
     }
     /// Original formula, in English and without the equals sign.
     pub fn formula(&self, f: u32, c: u32) -> Option<String> {

@@ -1,0 +1,149 @@
+//! Formulas with nothing but numbers, texts, functions and references to their own sheet, which is
+//! nearly all of them: their references are changed as they are read, without cutting them in tokens.
+use crate::functions::ref_a1;
+use crate::parse::Corner;
+use crate::letters;
+
+/// The formula with each reference as `each` writes it: a cell, or with `pairs` also the two of a
+/// range. `None` if there is anything that needs a closer look.
+pub(crate) fn rewrite(f: &str, pairs: bool, mut each: impl FnMut(&mut String, &str, &Corner, Option<&Corner>)) -> Option<String> {
+    let b = f.as_bytes();
+    let mut o = String::with_capacity(f.len() + 8);
+    let at = |i: usize| b.get(i).copied().unwrap_or(0);
+    let word = |i: usize| i + b[i..].iter().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'$' | b'.')).count();
+    // Up to where it has been copied.
+    let (mut i, mut done) = (0, 0);
+    while i < b.len() {
+        match b[i] {
+            b'"' => {
+                // One written twice is two texts together.
+                i += 2 + b[i + 1..].iter().position(|c| *c == b'"')?;
+            }
+            b'A'..=b'Z' | b'a'..=b'z' | b'_' | b'$' => {
+                let end = word(i);
+                if !(b.get(end).is_none_or(u8::is_ascii)) {
+                    return None;
+                }
+                let a = if at(end) == b'(' { None } else { ref_a1(&f[i..end]) };
+                let Some(a) = a else {
+                    // `A:B` and `$1:3`.
+                    if at(end) == b':' {
+                        return None;
+                    }
+                    i = end;
+                    continue;
+                };
+                let mut until = end;
+                let mut z = None;
+                if pairs && at(end) == b':' {
+                    let k = word(end + 1);
+                    // `A1:1B` are other tokens.
+                    z = ref_a1(&f[end + 1..k]);
+                    if z.is_some() {
+                        until = k;
+                    }
+                }
+                o.push_str(&f[done..i]);
+                each(&mut o, &f[i..until], &a, z.as_ref());
+                (i, done) = (until, until);
+            }
+            b'0'..=b'9' | b'.' => {
+                while at(i).is_ascii_digit() || at(i) == b'.' {
+                    i += 1;
+                }
+                let sign = matches!(at(i + 1), b'+' | b'-') as usize;
+                if matches!(at(i), b'E' | b'e') && at(i + 1 + sign).is_ascii_digit() {
+                    i += 1 + sign;
+                    while at(i).is_ascii_digit() {
+                        i += 1;
+                    }
+                }
+                if at(i) == b':' {
+                    return None;
+                }
+            }
+            b'\'' | b'!' | b'[' | b']' | b'#' | b'\\' | 0x80.. => return None,
+            _ => i += 1,
+        }
+    }
+    o.push_str(&f[done..]);
+    Some(o)
+}
+
+/// Writes a reference to a cell with the marks of another.
+pub(crate) fn push_ref(o: &mut String, like: &Corner, f: u32, c: u32) {
+    if like.1 {
+        o.push('$');
+    }
+    push_column(o, c);
+    if like.3 {
+        o.push('$');
+    }
+    push_number(o, f + 1);
+}
+/// The name of a cell, as A1.
+pub(crate) fn push_cell(o: &mut String, f: u32, c: u32) {
+    push_column(o, c);
+    push_number(o, f + 1);
+}
+fn push_column(o: &mut String, c: u32) {
+    if c < 26 {
+        o.push((b'A' + c as u8) as char);
+    } else {
+        o.push_str(&letters(c));
+    }
+}
+fn push_number(o: &mut String, mut n: u32) {
+    let mut b = [0u8; 10];
+    let mut i = b.len();
+    loop {
+        i -= 1;
+        b[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    o.push_str(std::str::from_utf8(&b[i..]).unwrap_or_default());
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::edit::Axis2;
+    use crate::functions::{shift, shift_tokens};
+    use crate::structure::{fix, fix_tokens, Op};
+
+    /// Pieces put together in any order give what cutting them in tokens gives.
+    #[test]
+    fn as_with_tokens() {
+        const P: [&str; 44] = [
+            "A1", "$B$7", "C$12", "$D3", "XFD1048576", "AB20", "a5", ":", ":", ",", "+", "(", ")", "SUM(", "LOG10(", "LOG10", "1", "2.5", "1E5", "1E+3", ".5", ".", "\"A1\"", "\"a\"\"b\"", "\"", " ", "_x", "Tasa", "A:B", "$2:4", "Otra!", "'Hoja 1'!", "#REF!",
+            "#N/A", "{1,2;3}", "Tabla1[Uno]", "[1]Hoja!A2", "é", "A1048577", "<=", "%", "A1#", "\\", "T1:T4!",
+        ];
+        let mut n = 11u64;
+        let mut rnd = move |k: usize| {
+            n = n.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (n >> 33) as usize % k
+        };
+        let mut quick = 0;
+        for turn in 0..60_000 {
+            let few = if turn % 2 == 0 { 26 } else { P.len() };
+            let f: String = (0..1 + rnd(7)).map(|_| P[rnd(few)]).collect();
+            let (en, k) = (rnd(12) as u32, rnd(9) as i64 - 4);
+            let op = match rnd(5) {
+                0 => Op::Rows(vec![1, 3, 3, en + 4]),
+                1 => Op::Gone(vec![1, en + 2, en + 5]),
+                2 => Op::Move { de: crate::Range { f0: 0, c0: 0, f1: en, c1: 3 }, df: 5, dc: 1, areas: false },
+                3 => Op::Rename("Otro".into()),
+                x => Op::Shift { axis: if x + rnd(2) == 4 { Axis2::Rows } else { Axis2::Columns }, en, n: if k == 0 { 1 } else { k } },
+            };
+            for own in [true, false] {
+                assert_eq!(fix(&f, own, "Hoja 1", &op), fix_tokens(&f, own, "Hoja 1", &op), "{f} {op:?} {own}");
+            }
+            let (df, dc) = (rnd(9) as i64 - 4, rnd(5) as i64 - 2);
+            assert_eq!(shift(&f, df, dc), shift_tokens(&f, df, dc), "{f} {df} {dc}");
+            quick += super::rewrite(&f, true, |_, _, _, _| {}).is_some() as u32;
+        }
+        assert!(quick > 20_000, "{quick}");
+    }
+}

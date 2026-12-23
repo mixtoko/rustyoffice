@@ -223,6 +223,14 @@ impl Editor {
             let mut c = crate::sheet_copy::Copier { q: &mut s.package, names: (&base, &name), lost };
             c.of_sheet(&origin, &part).map_err(err)?;
             let lost = c.lost;
+            // If it reads nothing of itself by name, its cells are those of the other.
+            let new = s.package.shared(&part).map_err(err)?;
+            let rows = |t: &str| crate::chunks::split(t).ok().map(|p| p.before.len()..t.len() - p.after.len());
+            if let (Some(a), Some(b)) = (rows(&x), std::str::from_utf8(&new).ok().and_then(rows)) {
+                if x.as_bytes()[a] == new[b] {
+                    s.copied = Some((origin.clone(), part.clone()));
+                }
+            }
             s.sheet_xml(|v, a| {
                 let num = v.iter().filter_map(|e| e.attr("sheetId")?.parse::<u32>().ok()).max().unwrap_or(0) + 1;
                 let mut e = a.copy(&v[i]);

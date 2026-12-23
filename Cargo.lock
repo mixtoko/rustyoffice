@@ -2871,6 +2871,7 @@ name = "spreadsheet"
 version = "0.5.1"
 dependencies = [
  "flate2",
+ "memchr",
  "ooxml",
  "search",
  "testdir",
