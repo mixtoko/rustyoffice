@@ -159,9 +159,9 @@ fn spacing(b: &Block, width: f64) -> Vec<i32> {
     (0..b.lines.len())
         .map(|i| {
             let l = &b.lines[i];
-            let Some((plain, n)) = plain(l) else { return 0 };
+            let Some((plain, n)) = plain(l) else { return l.apart.map_or(0, |a| (a * 100.).round() as i32) };
             let differs = l.width - plain;
-            let needed = match b.lines.get(i + 1) {
+            let needed = l.apart.is_some() || match b.lines.get(i + 1) {
                 _ if b.lines.len() == 1 => differs.abs() > (0.003 * l.width).max(0.3),
                 Some(next) => plain > width - 0.3 || plain + 0.2 * l.size + next.first_word < width + 0.3,
                 None => plain > width - 0.3,
@@ -169,7 +169,7 @@ fn spacing(b: &Block, width: f64) -> Vec<i32> {
             if !needed || n < 2 || !differs.is_finite() {
                 return 0;
             }
-            ((differs / (n - 1) as f64).clamp(-0.15 * l.size, 0.3 * l.size) * 100.).round() as i32
+            ((differs / (n - 1) as f64).clamp(-0.15 * l.size, if l.apart.is_some() { l.size } else { 0.3 * l.size }) * 100.).round() as i32
         })
         .collect()
 }
