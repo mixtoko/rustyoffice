@@ -7,6 +7,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
 - **Typing in the header of a long document no longer jumps to another page.**
+- **LibreOffice calculates the captions and the table formulas of our ODT files**: it showed every caption with the number 0 and the totals as a wrong expression. The plain text is also its default style, and not one more.
 
 ## [0.5.0-alpha] - 2026-12-23
 

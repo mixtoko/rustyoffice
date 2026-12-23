@@ -172,6 +172,9 @@ pub fn xml(s: &str, each: &mut dyn FnMut(&Tag)) -> Result<(), String> {
                     of(p)?;
                 }
             }
+            if let Some(p) = value_prefix(ns, n, &v) {
+                of(p)?;
+            }
             tag.attrs.push((ns, n, v));
         }
         each(&tag);
@@ -187,6 +190,20 @@ pub fn xml(s: &str, each: &mut dyn FnMut(&Tag)) -> Result<(), String> {
         (None, 0) => Err("no root".into()),
         _ => Ok(()),
     }
+}
+
+/// The prefix that begins the value of an attribute of OpenDocument, if it has one: LibreOffice
+/// does not calculate a formula whose prefix is not declared.
+fn value_prefix<'a>(ns: &str, name: &str, value: &'a str) -> Option<&'a str> {
+    let known: &[&str] = match name {
+        "formula" | "condition" | "expression" | "value" => &["of", "ooow", "oooc", "msoxl"],
+        "control-implementation" | "language" | "event-name" => &["ooo", "dom", "script"],
+        "name" if ns.ends_with(":config:1.0") => &["ooo"],
+        "class" if ns.ends_with(":chart:1.0") => &["chart", "chartooo", "loext"],
+        _ => return None,
+    };
+    let odf = ns.starts_with("urn:oasis:names:tc:opendocument:") || ns.starts_with("urn:org:documentfoundation:");
+    value.split_once(':').map(|x| x.0).filter(|p| odf && known.contains(p))
 }
 
 fn good_name(n: &str) -> Result<(), String> {
@@ -576,6 +593,7 @@ mod tests {
             "<a/>",
             "\u{feff}<?xml version=\"1.0\"?>\n<!-- x --><a b='1' c = \"&lt;&#xe9;\"><b>&amp;</b><![CDATA[<]]></a>\n",
             "<x:a xmlns:x=\"u\"><b xmlns=\"v\" x:c=\"\" c=\"\"/></x:a>",
+            "<t:c xmlns:t=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:of=\"u\" t:formula=\"of:=1\"><t:c t:formula=\"a:b\"/></t:c>",
         ] {
             assert_eq!(read(s), Ok(()), "{s}");
         }
@@ -588,6 +606,7 @@ mod tests {
             ("<a xmlns:x=\"u\" xmlns:y=\"u\" x:b=\"\" y:b=\"\"/>", "another prefix"),
             ("<x:a/>", "not declared"),
             ("<a x:b=\"\"/>", "not declared"),
+            ("<t:c xmlns:t=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" t:formula=\"ooow:sum\"/>", "ooow is not declared"),
             ("<a><b xmlns:x=\"u\"/><x:c/></a>", "not declared"),
             ("<a b=\"1\"c=\"2\"/>", "no space"),
             ("<a b=\"<\"/>", "< in the value"),
