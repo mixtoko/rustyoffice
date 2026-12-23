@@ -22,6 +22,9 @@ pub enum Kind {
     Spin,
     Scroll,
     Edit,
+    /// A document inside of the sheet (see [`crate::sheet_objects`]): its program is the text, and
+    /// the file it is linked to, the link.
+    Object,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum State {
@@ -74,6 +77,8 @@ pub struct Control {
     /// The name of its shape, and its part if it has one.
     pub id: String,
     pub part: Option<String>,
+    /// What is seen of an object.
+    pub picture: Option<std::sync::Arc<Vec<u8>>>,
 }
 fn kind(s: &str) -> Option<Kind> {
     Some(match s {
@@ -103,12 +108,13 @@ pub fn word(k: Kind) -> &'static str {
         Kind::Spin => "Spin",
         Kind::Scroll => "Scroll",
         Kind::Edit => "Edit",
+        Kind::Object => "Pict",
     }
 }
 
 impl Default for Control {
     fn default() -> Control {
-        Control { kind: Kind::Check, anchor: [0; 8], text: String::new(), state: State::Off, link: String::new(), source: String::new(), chosen: 0, value: [0; 3], step: [1, 10], multi: false, picked: vec![], printed: true, group: 0, order: 0, id: String::new(), part: None }
+        Control { kind: Kind::Check, anchor: [0; 8], text: String::new(), state: State::Off, link: String::new(), source: String::new(), chosen: 0, value: [0; 3], step: [1, 10], multi: false, picked: vec![], printed: true, group: 0, order: 0, id: String::new(), part: None, picture: None }
     }
 }
 impl Control {
@@ -263,6 +269,7 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
             order: 0,
             id: e.attr("id").filter(|i| i.len() <= MAX_FORMULA).unwrap_or_default().to_string(),
             part: None,
+            picture: None,
         });
     }
     let mut parts: std::collections::HashMap<String, &str> = Default::default();

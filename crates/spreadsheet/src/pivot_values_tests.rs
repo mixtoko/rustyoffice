@@ -113,6 +113,34 @@ fn thousands_of_values() {
     assert!(String::from_utf8(q.part(TABLE).unwrap()).unwrap().matches("<dataField ").count() == 50_000);
 }
 
+/// A broken file with many sheets that are the same part: its pivot table, that may be large, is
+/// read once for all of them, and not once for each (and again each time it is saved).
+#[test]
+fn a_large_table_in_many_sheets() {
+    let (mut l, mut e) = workbook(SOLD);
+    e.create_pivot(&mut l, &def(), Target::Cell(0, 0, 5)).unwrap();
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    let x = text(&mut q, TABLE);
+    let one = "<dataField name=\"Suma de Uds\" fld=\"2\" baseField=\"0\" baseItem=\"0\"/>";
+    q.set(TABLE, x.replace(one, &one.repeat(50_000)).into_bytes());
+    let mut open = |book: &str| {
+        q.set("xl/workbook.xml", book.as_bytes().to_vec());
+        let t = testdir::CpuTimer::start();
+        let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        (t.elapsed(), l)
+    };
+    let book = String::from_utf8(e.package.part("xl/workbook.xml").unwrap()).unwrap();
+    let at = book.find("<sheet ").unwrap();
+    let sheet = &book[at..at + book[at..].find("/>").unwrap() + 2];
+    let (alone, _) = open(&book);
+    let (many, l) = open(&book.replace(sheet, &sheet.repeat(200)));
+    let whole: Vec<_> = l.sheets.iter().filter(|h| !h.truncated).collect();
+    assert_eq!((l.sheets.len(), whole.len()), (200, 1 + ooxml::Repeats::MAX));
+    assert!(whole.iter().all(|h| h.pivots() == whole[0].pivots() && h.pivots().len() == 1 && h.pivot_parts == whole[0].pivot_parts));
+    assert!(many < alone * 5, "{many:?}, and {alone:?} with one sheet");
+}
+
 #[test]
 fn sorted_by_value_and_backwards() {
     let mut d = def();

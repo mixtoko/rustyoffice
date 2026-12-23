@@ -323,6 +323,20 @@ fn prefix(root: &mut Elem, uri: &str, proposed: &str) -> String {
     root.set_attr(&format!("xmlns:{free}"), uri);
     free
 }
+/// The prefixes that something inside `e` can name relationships with: `own`, that of the slide,
+/// and those declared on the way.
+fn reference_prefixes(e: &Elem, own: &str) -> Vec<String> {
+    let mut v = vec![own.to_string()];
+    e.walk(&mut |x| v.extend(x.namespace(RNS)));
+    v.sort_unstable();
+    v.dedup();
+    v
+}
+/// The attributes of an element that name a relationship, whatever they are called, and which one.
+fn references(e: &Elem, prefixes: &[String]) -> Vec<(String, String)> {
+    let named = |k: &str| k.split_once(':').is_some_and(|(p, _)| prefixes.iter().any(|q| q == p));
+    e.list().into_iter().filter(|(k, v)| named(k) && !v.is_empty()).map(|(k, v)| (k.to_string(), ooxml::xml::unescape(v.as_bytes()).into_owned())).collect()
+}
 /// Shapes affected by a change of place: the shape itself, or both versions of an alternate content.
 fn sites_mut(e: &mut Elem) -> Vec<&mut Elem> {
     if e.is("AlternateContent") {
@@ -1141,18 +1155,14 @@ impl Editor {
             for f in &r.shapes {
                 let mut c = x.0.copy(f);
                 let mut pending_items = vec![];
+                let prefixes = reference_prefixes(&c, &rp);
                 c.walk_mut(&mut |el| {
                     if el.is("cNvPr") {
                         numbers.extend(el.attr("id").map(|old| (old, next.to_string())));
                         el.set_attr("id", &next.to_string());
                         next += 1;
                     }
-                    for k in ["embed", "link", "id", "dm", "lo", "qs", "cs", "pict"] {
-                        let n = format!("{rp}:{k}");
-                        if let Some(v) = el.attr(&n).filter(|_| el.attr(&n).is_some() && (k != "id" || !el.is("cNvPr"))) {
-                            pending_items.push((el.id, n, v));
-                        }
-                    }
+                    pending_items.extend(references(el, &prefixes).into_iter().map(|(n, v)| (el.id, n, v)));
                 });
                 for (eid, n, v) in pending_items {
                     let Some(rel) = r.rels.get(&v) else { continue };

@@ -54,6 +54,10 @@ impl Editor {
         self.q.refresh();
         self.q.part(&part).ok().filter(|b| b.len() <= embedded::MAX_BYTES)
     }
+    /// What tells an object apart while the document is open, whatever changes around it.
+    pub fn embedded_mark(&self, i: usize, shape: u32) -> Option<String> {
+        self.d(i).map(|d| format!("{} {} {shape}", d.part, d.sid))
+    }
     /// The objects of a slide.
     pub fn embedded_objects(&mut self, i: usize) -> Vec<u32> {
         let mut v = vec![];

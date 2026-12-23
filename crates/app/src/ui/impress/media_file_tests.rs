@@ -97,3 +97,19 @@ fn the_same_clip_from_several_shows_at_once() {
         assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
     }
 }
+/// Two documents with the same name on their way to other windows: writing one took away the
+/// other, that perhaps had not been read yet, or did not manage to be written.
+#[test]
+fn files_for_other_windows_with_the_same_name() {
+    let files: Vec<PathBuf> = std::thread::scope(|s| {
+        let v: Vec<_> = (0..8u8).map(|k| s.spawn(move || (0..20).map(|_| write_to_send("Informe.potx", &[k; 9]).unwrap()).collect::<Vec<_>>())).collect();
+        v.into_iter().enumerate().flat_map(|(k, h)| {
+            let v = h.join().unwrap();
+            assert!(v.iter().all(|f| std::fs::read(f).unwrap() == [k as u8; 9]));
+            v
+        }).collect()
+    });
+    // It is the name that is seen there.
+    assert!(files.iter().all(|f| f.ends_with("Informe.potx")));
+    files.iter().for_each(|f| std::fs::remove_dir_all(f.parent().unwrap()).unwrap());
+}

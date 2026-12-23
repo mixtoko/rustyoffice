@@ -43,6 +43,10 @@ const PREVIEW_ROWS: usize = 12;
 const SEPARATORS: [(u8, &str); 4] = [(b',', "Coma"), (b';', "Punto y coma"), (b'\t', "Tabulador"), (b' ', "Espacio")];
 
 impl PanelCsv {
+    /// A file is being opened, and it is not only the options to save.
+    pub fn imports(&self) -> bool {
+        !self.output
+    }
     pub fn scroll(&mut self, d: f64) {
         let (n, d) = match self.o.cuts {
             Some(_) => (self.lines.iter().map(|l| l.chars().count()).max().unwrap_or(0), d.signum() * 8.),
