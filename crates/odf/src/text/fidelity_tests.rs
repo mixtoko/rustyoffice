@@ -483,6 +483,20 @@ fn a_frame_of_the_page_is_not_lost_in_the_header() {
     assert!(part(&from_docx(&d).unwrap().bytes, "content.xml").contains("Marco"));
 }
 
+/// A frame straight inside a header, after its text or without any, stays in the header.
+#[test]
+fn a_frame_at_the_end_of_a_header_is_kept() {
+    let frame = r#"<draw:frame text:anchor-type="page" svg:x="3cm" svg:y="1cm" svg:width="5cm"><draw:text-box fo:min-height="1cm"><text:p>Marco</text:p></draw:text-box></draw:frame>"#;
+    for before in ["<text:p>Cabecera</text:p>", ""] {
+        let b = odt("", "", "<text:p>Cuerpo</text:p>", &format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header>{before}{frame}</style:header><style:footer><text:p>Pie</text:p></style:footer></style:master-page>"#));
+        let d = to_docx(&b).unwrap().bytes;
+        let q = ooxml::Package::from_bytes(d.clone()).unwrap();
+        let with: Vec<String> = q.names().filter(|n| n.starts_with("word/") && n.ends_with(".xml")).filter(|n| part(&d, n).contains("Marco")).map(|n| n.to_string()).collect();
+        assert!(with.len() == 1 && with[0].starts_with("word/header"), "{with:?}");
+        assert!(part(&from_docx(&d).unwrap().bytes, "styles.xml").contains("Marco"));
+    }
+}
+
 /// For LibreOffice, a frame of the page relative to the paragraph is relative to the page.
 #[test]
 fn the_paragraph_of_a_frame_of_the_page_is_the_page() {

@@ -56,7 +56,8 @@ impl Column {
 
 impl Sheet {
     /// The last row and column with an empty cell that is painted; `last` is the last column with a value.
-    pub fn painted_end(&self, styles: &Styles, last: Option<u32>) -> Option<(u32, u32)> {
+    /// With `borders`, only those cells that have some.
+    pub fn painted_end(&self, styles: &Styles, last: Option<u32>, borders: bool) -> Option<(u32, u32)> {
         let mut columns: Vec<Column> = vec![];
         let mut known: Vec<Option<Look>> = vec![];
         let all = Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 };
@@ -69,7 +70,7 @@ impl Sheet {
                 let e = styles.style(c.style);
                 let b = styles.border(e);
                 let lines = [&b.left, &b.right, &b.up, &b.bottom].iter().any(|s| s.is_some());
-                (lines || e.fill.is_some()).then_some((e.fill, if lines { e.border } else { u32::MAX }))
+                (lines || !borders && e.fill.is_some()).then_some((e.fill, if lines { e.border } else { u32::MAX }))
             });
             let i = c.col as usize;
             if columns.len() <= i {
@@ -115,7 +116,7 @@ mod tests {
         q.set("xl/styles.xml", s.into_bytes());
         q.set("xl/worksheets/sheet1.xml", crate::blank::blank_sheet().replace("<sheetData/>", &format!("<sheetData>{rows}</sheetData>")).into_bytes());
         let l = Workbook::from_package(&mut q, &mut |_| ()).unwrap();
-        let end = l.sheets[0].painted_end(&l.styles, Some(0));
+        let end = l.sheets[0].painted_end(&l.styles, Some(0), false);
         (l, end)
     }
     fn rows(from: u32, to: u32, cells: &str) -> String {
@@ -132,6 +133,7 @@ mod tests {
         // A background without an end, and the frame inside it.
         let far = rows(2, 400, "<c r=\"A#\" s=\"2\"/><c r=\"B#\" s=\"2\"/>");
         assert_eq!(sheet(&format!("{head}{far}")).1, None);
+        assert_eq!(sheet(&format!("{head}{}", rows(2, 9, "<c r=\"B#\" s=\"2\"/>"))).0.sheets[0].painted_end(&sheet(head).0.styles, Some(0), true), None);
         let framed = format!("{head}{}{}", rows(2, 9, "<c r=\"A#\" s=\"2\"/><c r=\"B#\" s=\"1\"/>"), rows(10, 400, "<c r=\"A#\" s=\"2\"/><c r=\"B#\" s=\"2\"/>"));
         assert_eq!(sheet(&framed).1, Some((8, 1)));
         // Forty equal columns are the background as well; four are not.

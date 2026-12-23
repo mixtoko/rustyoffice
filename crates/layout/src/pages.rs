@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 mod drop_cap;
 mod frames;
+mod letterhead;
 mod line_numbers;
 pub(crate) mod linked;
 
@@ -46,6 +47,8 @@ struct PageState {
     notes: Vec<Piece>,
     notes_height: f32,
     exclusions: Vec<Excluded>,
+    /// How many of them, the first ones, are of the header and the footer: every page has them.
+    of_story: usize,
     /// Body lines to number, and the number of the first one.
     lines: Vec<line_numbers::Numbered>,
     first_number: u32,
@@ -233,6 +236,11 @@ fn apart(z: &[Block]) -> (Vec<Block>, Vec<(usize, Arc<Object>)>) {
     }
     (clean, floating)
 }
+/// Whether the text of a cell or a box goes round an object. One placed on the page takes its own
+/// space instead: where it would fall is not known there.
+fn goes_beside(a: &Anchor) -> bool {
+    a.fitting == Wrap::Square && a.v.0 == RelativeTo::Text
+}
 /// First gap from `y` beside the objects of a stack of width `w`: where it is and its two ends.
 fn free_beside(boxes: &[Excluded], mut y: f32, height: f32, w: f32) -> (f32, f32, f32) {
     for _ in 0..=boxes.len() {
@@ -389,6 +397,7 @@ impl<'a> Engine<'a> {
             let mut starts = vec![0.];
             for i in 0..clean.len() {
                 let y = starts[i];
+                self.room = (s.height - y).max(0.);
                 starts.push(if y > s.height { y } else { y + self.stack_up(&clean[i..i + 1], w).iter().map(|p| p.height).sum::<f32>() });
             }
             let boxes = floating.into_iter().map(|(i, o)| (starts[i], o)).collect();
@@ -413,6 +422,9 @@ impl<'a> Engine<'a> {
         let mut v = vec![];
         for (from, o) in &boxes {
             let Some(a) = o.anchor.as_ref().filter(|a| a.fitting == Wrap::Square) else { continue };
+            if v.len() >= MAX_BESIDE {
+                break;
+            }
             let m = Frame {
                 page: [0., 0., s.width, s.height],
                 margin: [s.margin[3], s.margin[0], w, s.height - s.margin[0] - s.margin[2]],
@@ -426,31 +438,6 @@ impl<'a> Engine<'a> {
             self.story_boxes.insert(k, v);
         }
     }
-    /// The objects of the header and the footer that reach the text of the page that starts. If
-    /// they left it hardly any room they are ignored: every page would be empty.
-    fn beside_story(&self) -> Vec<Excluded> {
-        let Some(p) = self.page_list.last().filter(|_| !self.story_boxes.is_empty()) else { return vec![] };
-        let s = &self.doc.sections[p.sec];
-        let (w, body) = (s.width - s.margin[1] - s.margin[3], self.floor - self.ceiling);
-        let mut v = vec![];
-        let mut tall = 0;
-        for footer in [false, true] {
-            let Some(z) = self.area(footer, p) else { continue };
-            for e in self.story_boxes.get(&(Arc::as_ptr(&z) as usize, p.sec, footer)).into_iter().flatten() {
-                let c = e.bbox;
-                if c[1] + c[3] <= self.ceiling || c[1] >= self.floor {
-                    continue;
-                }
-                if c[1] + c[3] > self.ceiling + body / 2. {
-                    let inside = (c[0] + c[2]).min(s.margin[3] + w) - c[0].max(s.margin[3]);
-                    tall += if s.columns > 1 || inside > w / 2. { 2 } else { 1 };
-                }
-                v.push(*e);
-            }
-        }
-        if tall > 1 { vec![] } else { v }
-    }
-
     /// The lines between the columns of the section that ends or leaves this page.
     fn close_columns(&mut self) {
         let Some(p) = self.page_list.last_mut() else { return };
@@ -485,6 +472,7 @@ impl<'a> Engine<'a> {
             self.floor = s.height - s.margin[2].min(s.height * 0.4);
         }
         let beside = self.beside_story();
+        self.page_idx().of_story = beside.len();
         self.page_idx().exclusions = beside;
         self.y = self.ceiling;
         self.y_max = self.ceiling;
@@ -646,12 +634,14 @@ impl<'a> Engine<'a> {
         }
         let n = ls.len();
         let e = Edges::of(space, p, ant, next);
-        let (from, beside) = (v.len(), !drawn.is_empty());
+        let from = v.len();
+        // Those that hang from the lines and are already drawn.
+        let mut done = drawn.len();
         for (k, l) in ls.into_iter().enumerate() {
             if let Some(height) = gaps.get(k).copied().filter(|g| *g > 0.) {
                 v.push(Piece { height, ..Default::default() });
             }
-            self.stack_line(p, l, &e, (k == 0, k + 1 == n), w, beside, v);
+            self.stack_line(p, l, &e, (k == 0, k + 1 == n), w, &mut done, v);
         }
         if !drawn.is_empty() {
             if let Some(z) = v.get_mut(from) {
@@ -668,7 +658,11 @@ impl<'a> Engine<'a> {
         let mut r = vec![];
         for t in &p.chunks {
             let RunContent::Object(o) = &t.content else { continue };
-            let Some(a) = o.anchor.as_ref().filter(|a| a.fitting == Wrap::Square) else { continue };
+            let Some(a) = o.anchor.as_ref().filter(|a| goes_beside(a)) else { continue };
+            let deleted = t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted);
+            if deleted && !self.doc.show_changes {
+                continue;
+            }
             if boxes.len() >= MAX_BESIDE {
                 break;
             }
@@ -683,19 +677,21 @@ impl<'a> Engine<'a> {
         r
     }
     /// A line of `p` in a stack of width `w`, with the floating objects that hang from it: whether
-    /// it is the first and the last one. With `beside`, those the text goes round are already drawn.
+    /// it is the first and the last one. The first `done` that the text goes round are already drawn.
     #[allow(clippy::too_many_arguments)]
-    fn stack_line(&mut self, p: &Paragraph, l: Line, e: &Edges, (first, last): (bool, bool), w: f32, beside: bool, v: &mut Vec<Piece>) {
+    fn stack_line(&mut self, p: &Paragraph, l: Line, e: &Edges, (first, last): (bool, bool), w: f32, done: &mut usize, v: &mut Vec<Piece>) {
         let (a, d) = (if first { e.before } else { 0. }, if last { e.after } else { 0. });
         let mut z = Piece { height: a + l.height + d, lead: l.lead, notes: l.notes, tied: !last && (p.prop.keep_lines || p.prop.widow_control && first), ..Default::default() };
         decorations(p, &mut z.d.cmds, 0., a, w, l.height, first && e.borders.0, last && e.borders.1);
         z.d.put(l.d, 0., a);
         for o in &l.floats {
             let Some(an) = &o.anchor else { continue };
-            let drawing = self.object(&o.drawing, o.width, o.height);
-            if an.fitting == Wrap::Square && beside {
+            if *done > 0 && goes_beside(an) {
+                *done -= 1;
                 continue;
-            } else if an.fitting == Wrap::Nothing {
+            }
+            let drawing = self.object(&o.drawing, o.width, o.height);
+            if an.fitting == Wrap::Nothing {
                 let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a };
                 let (x, y) = locate(o, an, &m);
                 if an.behind {
@@ -1323,7 +1319,7 @@ impl<'a> Engine<'a> {
         if v.last().is_some_and(|h| h.page_list == n) || !self.remaining_notes.is_empty() || self.limit.is_some() || self.drop.is_some() {
             return false;
         }
-        let Some(p) = self.page_list.last().filter(|p| p.notes.is_empty() && p.exclusions.is_empty() && p.behind.cmds.is_empty() && p.in_front.cmds.is_empty()) else { return false };
+        let Some(p) = self.page_list.last().filter(|p| p.notes.is_empty() && p.exclusions.len() == p.of_story && p.behind.cmds.is_empty() && p.in_front.cmds.is_empty()) else { return false };
         let h = Checkpoint { sec: self.sec, block, page_list: n, page_idx: p.clone(), y: self.y, y_max: self.y_max, ceiling: self.ceiling, floor: self.floor, col: self.col, is_blank: self.is_blank };
         if let Some(q) = self.query.as_ref().filter(|q| past((self.sec, block), q.at)) {
             let i = q.old.binary_search_by_key(&n, |v| v.page_list).ok();

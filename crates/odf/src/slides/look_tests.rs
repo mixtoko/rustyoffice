@@ -71,6 +71,29 @@ fn a_dark_picture_behind_the_text_is_looked_at() {
     assert_eq!(one(b"nada"), None);
 }
 
+/// Of many pictures only some are looked at: the text over the others is black.
+#[test]
+fn the_pictures_that_are_looked_at_have_a_limit() {
+    // Black, of 4000 by 3000 with one bit per pixel.
+    let mut b = b"BM\0\0\0\0\0\0\0\0\x3e\0\0\0\x28\0\0\0".to_vec();
+    b.extend(4000u32.to_le_bytes());
+    b.extend(3000u32.to_le_bytes());
+    b.extend([1, 0, 1, 0]);
+    b.extend([0; 24]);
+    b.extend([0, 0, 0, 0, 255, 255, 255, 0]);
+    b.resize(b.len() + 500 * 3000, 0);
+    let n = 12;
+    let mut p = Pres::default();
+    for k in 0..n {
+        p.media.push(Medium { origin: k.to_string(), ext: "bmp".into(), name: None });
+        p.masters.push(Master { background: Some(Fill::Image { middle: k, tile: None, alpha: 1. }), ..Default::default() });
+        p.slides.push(Slide { master: k, ..Default::default() });
+    }
+    super::auto_color::settle(&mut p, &mut |_| Some(b.clone()));
+    let white = p.masters.iter().filter(|m| m.title.end.color.map(|c| c.rgb) == Some(0xFFFFFF)).count();
+    assert_eq!(white, 4);
+}
+
 #[test]
 fn a_paragraph_outside_the_list_does_not_hang() {
     let list = r#"<text:list-style style:name="L1"><text:list-level-style-bullet text:level="1" text:bullet-char="•"><style:list-level-properties text:space-before="0.3cm" text:min-label-width="0.9cm"/></text:list-level-style-bullet></text:list-style>"#;

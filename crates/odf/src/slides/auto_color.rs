@@ -6,6 +6,8 @@ use std::collections::HashMap;
 const WHITE: Color = Color { rgb: 0xFFFFFF, alpha: 1. };
 /// Pictures bigger than this are not looked at, and their text stays black.
 const MAX_PIXELS: u64 = 24_000_000;
+/// And of all the pictures of a presentation, this many pixels.
+const ALL_PIXELS: u64 = 48_000_000;
 
 /// The same measure as LibreOffice.
 fn is_dark(rgb: u32) -> bool {
@@ -27,6 +29,8 @@ fn middle(v: impl Iterator<Item = u32>) -> Option<u32> {
 struct Ground<'a> {
     picture: &'a mut dyn FnMut(usize) -> Option<Vec<u8>>,
     seen: HashMap<usize, Option<bool>>,
+    /// Pixels that may still be looked at.
+    left: u64,
 }
 impl Ground<'_> {
     /// Whether a fill is dark. `None` if it does not hide what is behind it.
@@ -40,7 +44,7 @@ impl Ground<'_> {
             Fill::Image { middle: k, .. } => {
                 let k = *k;
                 if !self.seen.contains_key(&k) {
-                    let v = (self.picture)(k).and_then(|b| of_picture(&b)).map(is_dark);
+                    let v = (self.picture)(k).and_then(|b| of_picture(&b, &mut self.left)).map(is_dark);
                     self.seen.insert(k, v);
                 }
                 return self.seen[&k];
@@ -49,11 +53,13 @@ impl Ground<'_> {
     }
 }
 
-fn of_picture(b: &[u8]) -> Option<u32> {
+fn of_picture(b: &[u8], left: &mut u64) -> Option<u32> {
     let (w, h) = render::image_read::dimensions(b)?;
-    if w as u64 * h as u64 > MAX_PIXELS {
+    let size = w as u64 * h as u64;
+    if size > MAX_PIXELS.min(*left) {
         return None;
     }
+    *left -= size;
     let i = render::image_read::decode(b)?.to_rgb8();
     let step = (i.pixels().len() / 10_000).max(1);
     middle(i.pixels().step_by(step).map(|p| (p.0[0] as u32) << 16 | (p.0[1] as u32) << 8 | p.0[2] as u32))
@@ -137,7 +143,7 @@ struct Levels {
 pub fn settle(p: &mut Pres, picture: &mut dyn FnMut(&str) -> Option<Vec<u8>>) {
     let paths: Vec<String> = p.media.iter().map(|m| m.origin.clone()).collect();
     let mut read = |k: usize| paths.get(k).and_then(|h| picture(h));
-    let g = &mut Ground { picture: &mut read, seen: HashMap::new() };
+    let g = &mut Ground { picture: &mut read, seen: HashMap::new(), left: ALL_PIXELS };
     // The masters nobody uses are left as they are: their pictures would be read for nothing.
     let used: std::collections::HashSet<usize> = p.slides.iter().map(|s| s.master).collect();
     let mut levels: HashMap<usize, Levels> = HashMap::new();

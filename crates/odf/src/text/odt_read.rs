@@ -1151,8 +1151,11 @@ impl<'a> Reader<'a> {
         for c in e.elems() {
             v.extend(self.block(c));
         }
-        if !self.loose.is_empty() && !self.in_styles {
-            // A frame at the end of a container needs a paragraph.
+        if !self.loose.is_empty() {
+            // A frame at the end of a container needs a paragraph. That of a header has nowhere else to go.
+            if self.in_styles && !matches!(v.last(), Some(Block::P(_))) {
+                v.push(Block::P(Paragraph::default()));
+            }
             if let Some(Block::P(p)) = v.last_mut() {
                 p.ins.append(&mut self.loose);
             }
