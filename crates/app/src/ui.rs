@@ -2195,6 +2195,10 @@ impl App {
                 } else {
                     self.focus = Some(FieldId::Search);
                 }
+                // In a sheet one looks at the results and the other at the formulas.
+                if self.herr.formulas.is_none() && matches!(self.view(), Some(View::Sheet(_))) {
+                    self.find_again();
+                }
             }
             Action::Replace(all) => self.replace(all),
             Action::Paste | Action::PasteValues => {
