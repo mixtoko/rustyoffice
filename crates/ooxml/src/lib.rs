@@ -522,6 +522,27 @@ pub fn on_its_side(degrees: f64) -> bool {
     (45. ..135.).contains(&degrees.rem_euclid(180.))
 }
 
+/// The other way round: what XML does not allow goes as `_x0001_`, and a text that already looks like
+/// that as `_x005F_x0001_`, so that it is not taken for an escape. It still has to be escaped as XML.
+pub fn escape_x(s: &str) -> std::borrow::Cow<'_, str> {
+    let control = |c: char| (c as u32) < 32 && c != '\n' && c != '\t' || matches!(c, '\u{FFFE}' | '\u{FFFF}');
+    if !s.contains("_x") && !s.contains(control) {
+        return s.into();
+    }
+    let mut o = String::with_capacity(s.len() + 8);
+    let b = s.as_bytes();
+    for (i, c) in s.char_indices() {
+        if c == '_' && b.get(i + 1) == Some(&b'x') && b.get(i + 6) == Some(&b'_') && b[i + 2..i + 6].iter().all(u8::is_ascii_hexdigit) {
+            o.push_str("_x005F_");
+        } else if control(c) {
+            o.push_str(&format!("_x{:04X}_", c as u32));
+        } else {
+            o.push(c);
+        }
+    }
+    o.into()
+}
+
 /// Undoes the `_x000D_` escapes that Excel writes in the text of its cells.
 pub fn unescape(s: &mut String) {
     if !s.contains("_x") {

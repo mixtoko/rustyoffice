@@ -1889,7 +1889,7 @@ impl Ods {
         if c.kind != Kind::Blank {
             o.push_str("<v>");
             if c.kind == Kind::Str {
-                xml_escape(o, &c.v);
+                xml_escape(o, &ooxml::escape_x(&c.v));
             } else {
                 o.push_str(&c.v);
             }
@@ -2049,7 +2049,7 @@ impl Ods {
         if styled_runs.is_empty() {
             return self.sst.index(t, |o| {
                 o.push_str("<si><t xml:space=\"preserve\">");
-                xml_escape(o, t);
+                xml_escape(o, &ooxml::escape_x(t));
                 o.push_str("</t></si>");
             });
         }
@@ -2060,7 +2060,7 @@ impl Ods {
                 xml.push_str("<r>");
                 xml.push_str(rpr.unwrap_or(""));
                 xml.push_str("<t xml:space=\"preserve\">");
-                xml_escape(xml, s);
+                xml_escape(xml, &ooxml::escape_x(s));
                 xml.push_str("</t></r>");
             }
         };
@@ -3736,7 +3736,7 @@ fn comments_xml(v: &[(u32, u32, String, String, bool)]) -> (String, String) {
         };
         let mut r = String::new();
         cell(&mut r, *f, *c);
-        list.push_str(&format!("<comment ref=\"{r}\" authorId=\"{a}\"><text><t xml:space=\"preserve\">{}</t></text></comment>", escaped(text)));
+        list.push_str(&format!("<comment ref=\"{r}\" authorId=\"{a}\"><text><t xml:space=\"preserve\">{}</t></text></comment>", escaped(&ooxml::escape_x(text))));
         vml.push_str(&format!(
             "<v:shape id=\"_x0000_s{}\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:59.25pt;margin-top:1.5pt;width:108pt;height:59.25pt;z-index:{};visibility:{}\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:shadow on=\"t\" color=\"black\" obscured=\"t\"/><v:path o:connecttype=\"none\"/><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:AutoFill>False</x:AutoFill><x:Row>{f}</x:Row><x:Column>{c}</x:Column>{}</x:ClientData></v:shape>",
             1025 + i,

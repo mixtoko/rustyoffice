@@ -492,6 +492,7 @@ impl ReadState<'_> {
                 let Some(q) = c.attr("ref").and_then(cell_ref) else { continue };
                 let mut t = String::new();
                 c.walk(&mut |x| if x.is("t") { t.push_str(&x.text) });
+                ooxml::unescape(&mut t);
                 let author = c.num::<usize>("authorId").and_then(|i| authors.get(i)).copied().unwrap_or("");
                 // Excel usually repeats the author at the start of the text.
                 if !author.is_empty() && !t.trim_start().starts_with(author) && !author.starts_with("tc=") {
@@ -1351,5 +1352,13 @@ pub(crate) mod tests {
         let mut s = "a_x000D__x000A_b_x1".to_string();
         ooxml::unescape(&mut s);
         assert_eq!(s, "a\nb_x1");
+        // And the other way round, the same comes back.
+        for t in ["_x0041_", "d_x000D_", "_x005F_x0041_", "_x_x0041_", "_x00é_", "\u{1}_x", "_xZZZZ_", "plain"] {
+            let mut s = ooxml::escape_x(t).into_owned();
+            assert!(!s.contains('\u{1}'));
+            ooxml::unescape(&mut s);
+            assert_eq!(s, t);
+        }
+        assert_eq!(ooxml::escape_x("d_x000D_"), "d_x005F_x000D_");
     }
 }
