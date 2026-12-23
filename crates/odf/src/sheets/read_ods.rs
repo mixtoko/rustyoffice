@@ -16,7 +16,7 @@ mod pivots;
 mod repeats;
 
 const MAX_COLS: u32 = 16_384;
-const MAX_ROWS: u32 = 1_048_576;
+pub(super) const MAX_ROWS: u32 = 1_048_576;
 /// Cells written in the whole workbook: a small file cannot ask for a billion.
 const MAX_CELLS: u64 = 40_000_000;
 /// Of them, those that only a repeated row asks for: eleven whole columns filled down to the end.
@@ -68,8 +68,38 @@ pub fn convert(b: &[u8]) -> ConvResult {
     }
     x.finalize()
 }
+/// Empty rows repeated more than this are not written with the format of their columns.
+pub(super) const MANY_ROWS: u32 = 4096;
+/// Empty cells written with the format of their column, in a row and in all: beyond, the columns
+/// keep it down to the last row.
+const MAX_INHERITED: (u32, u64) = (1024, 500_000);
+/// Written by this program, and whether it was up to 0.5.0, which did not say its version.
+pub(super) fn is_own(meta: &[u8]) -> (bool, bool) {
+    let k = b"<meta:generator>RustyOffice";
+    let next = memchr::memmem::find(meta, k).and_then(|i| meta.get(i + k.len()));
+    (matches!(next, Some(b'<' | b'/')), next == Some(&b'<'))
+}
 fn read(b: &[u8], structured: bool) -> Result<Ods, String> {
-    let mut x = Ods { structured, ..Default::default() };
+    match read_with(b, structured, None) {
+        // A table whose columns have a format: before its rows it has to be known whether they
+        // reach the last one. Few files need it, and nearly nothing of this one has been read yet.
+        Err(e) if e == MEASURE => {
+            let mut whole = vec![];
+            if b.starts_with(b"PK") {
+                let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
+                q.with_part("content.xml", |r| Ok(whole = super::reach::tables(r)?)).map_err(|e| e.to_string())?;
+            } else {
+                whole = super::reach::tables(b).map_err(|e| e.to_string())?;
+            }
+            read_with(b, structured, Some(whole))
+        }
+        r => r,
+    }
+}
+/// What stops the reading until the tables have been measured.
+const MEASURE: &str = "ods: measure the tables";
+fn read_with(b: &[u8], structured: bool, whole: Option<Vec<bool>>) -> Result<Ods, String> {
+    let mut x = Ods { structured, reach: whole, ..Default::default() };
     if b.starts_with(b"PK") {
         let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
         if q.names().any(crate::macros::is_macro) {
@@ -81,7 +111,12 @@ fn read(b: &[u8], structured: bool) -> Result<Ods, String> {
         if q.exists("styles.xml") && q.with_part("styles.xml", |r| x.document(r, Part::Styles)).is_err() {
             x.warning("Los estilos estaban dañados: se usan los de por defecto.");
         }
-        q.with_part("content.xml", |r| x.document(r, Part::Content)).map_err(|e| e.to_string())?;
+        (x.own, x.escaped_already) = q.part("meta.xml").map_or((false, false), |b| is_own(&b));
+        let r = q.with_part("content.xml", |r| x.document(r, Part::Content));
+        if x.measure {
+            return Err(MEASURE.into());
+        }
+        r.map_err(|e| e.to_string())?;
         x.read_charts(Some(&mut q));
         x.properties = q.part("meta.xml").map(|b| crate::text::properties::Data::of_meta(&b)).unwrap_or_default();
         let layouts = [&x.common, &x.auto, &x.auto_styles].into_iter().flat_map(|m| m.iter()).filter(|k| k.0.starts_with("page-layout/"));
@@ -94,7 +129,12 @@ fn read(b: &[u8], structured: bool) -> Result<Ods, String> {
         if !b[begin..].starts_with(b"<") && !b.starts_with(&[0xEF, 0xBB, 0xBF]) {
             return Err("No es una hoja de cálculo de OpenDocument.".into());
         }
-        x.document(b, Part::Flat).map_err(|e| e.to_string())?;
+        x.own = is_own(b).0;
+        let r = x.document(b, Part::Flat);
+        if x.measure {
+            return Err(MEASURE.into());
+        }
+        r.map_err(|e| e.to_string())?;
         x.read_charts(None);
         x.properties = crate::text::properties::Data::of_flat(b);
     }
@@ -134,6 +174,17 @@ struct View {
 
 #[derive(Default)]
 struct Ods {
+    own: bool,
+    /// Whether the rows of each table reach the last one, when it had to be known.
+    reach: Option<Vec<bool>>,
+    /// It has to be known and is not.
+    measure: bool,
+    /// Tables read so far.
+    tables: usize,
+    /// Empty cells written because their column has a format.
+    inherited: u64,
+    /// Our files up to 0.5.0 had the texts with the `_x000D_` of Excel as they came: they are left so.
+    escaped_already: bool,
     /// Named styles (`office:styles`), by `family/name`.
     common: HashMap<String, Node>,
     /// Automatic styles of `content.xml`.
@@ -554,6 +605,10 @@ struct ReadState {
     plain: bool,
     /// Validation per cell already written: (name, row, c0, c1).
     val: Vec<(String, u32, u32, u32)>,
+    /// The format of the columns goes down to the last row: empty cells do not need it.
+    whole: bool,
+    /// The columns have a format, and it has been seen whether it reaches the last row.
+    measured: bool,
     y: f64,
     attr: CellAttrs,
     content: Content,
@@ -1292,7 +1347,14 @@ impl Ods {
     }
 
     /// `dxfs` index (conditional formatting) for a named style.
+    /// The style of a rule. LibreOffice names it as people see it: `Style_1` is `Style_5f_1`.
     fn dxf(&mut self, name: &str) -> u32 {
+        if self.style("table-cell", name).is_none() {
+            let seen = |x: &&Node| x.attr("family") == Some("table-cell") && x.attr("display-name") == Some(name);
+            if let Some(n) = self.common.values().find(seen).and_then(|x| x.attr("name")).map(String::from) {
+                return self.dxf(&n);
+            }
+        }
         if let Some(i) = self.dxf_cache.get(name) {
             return *i;
         }
@@ -1351,6 +1413,8 @@ impl Ods {
     // ---------- Sheets ----------
 
     fn table(&mut self, l: &mut Reader) -> Result<(), Error> {
+        let table = self.tables;
+        self.tables += 1;
         if let Some(n) = l.attr("table:name").filter(|n| super::books::Books::is_kept(n)).map(|n| n.into_owned()) {
             return self.books.keep(&n, l);
         }
@@ -1387,7 +1451,7 @@ impl Ods {
             }
         }
         let index = self.sheets.len();
-        let mut st = ReadState::default();
+        let mut st = ReadState { whole: true, ..Default::default() };
         h.data.reserve(1 << 12);
         // Open containers: loose column (c), row header (F) or column header (C), others (g).
         let mut stack: Vec<(u8, u32)> = vec![];
@@ -1398,7 +1462,17 @@ impl Ods {
                         self.column(l, &mut h);
                         stack.push((b'c', 0));
                     }
-                    b"table-row" => self.row(l, &mut h, &mut st)?,
+                    b"table-row" => {
+                        if !st.measured && !self.own && h.cols.iter().any(|c| c.xf != 0) {
+                            let Some(v) = &self.reach else {
+                                self.measure = true;
+                                return Err(corrupt(MEASURE));
+                            };
+                            st.whole = v.get(table).copied().unwrap_or(false);
+                            st.measured = true;
+                        }
+                        self.row(l, &mut h, &mut st)?
+                    }
                     b"table-header-rows" => stack.push((b'F', st.row)),
                     b"table-header-columns" => stack.push((b'C', h.cols.last().map_or(0, |c| c.end))),
                     b"table-columns" | b"table-rows" => stack.push((b'g', 0)),
@@ -1460,6 +1534,10 @@ impl Ods {
             h.cols.push(Col { begin: end, end: end + 1, folded: true, ..Default::default() });
         }
         self.flush_pending(&mut h, &mut st, true);
+        // Ours did not write the rows below until 0.5.0. Without rows there is nothing to give it to.
+        if !st.whole || !st.measured && !self.own {
+            h.cols.iter_mut().for_each(|c| c.xf = 0);
+        }
         if !st.val.is_empty() {
             let mut by: Vec<(String, Vec<(u32, u32, u32, u32)>)> = vec![];
             for (n, f, c0, c1) in st.val.drain(..) {
@@ -1563,6 +1641,9 @@ impl Ods {
                 h.filtered = true;
             }
         }
+        // Below the last row there is nothing, whatever the column says: LibreOffice gives it the
+        // format that most of its cells have. A long run of rows is a column with its own.
+        let many = rep > MANY_ROWS || st.row.saturating_add(rep) >= MAX_ROWS;
         let row_xf = default.map(|d| self.xf(&d));
         fmt.xf = row_xf.filter(|x| *x != 0);
         st.n = 0;
@@ -1570,6 +1651,7 @@ impl Ods {
         st.spans.retain(|x| x.0.2 >= st.row);
         let mut col = 0u32;
         let mut max_col = 0u32;
+        let mut inherited = 0u32;
         let mut row_validations: Vec<(String, u32, u32)> = vec![];
         loop {
             match l.next()? {
@@ -1675,8 +1757,17 @@ impl Ods {
                             Self::set(st, c);
                         }
                         max_col = col + n;
-                    } else if own_xf.is_some_and(|x| x != Self::column_xf(h, col)) {
+                    } else if xf != Self::column_xf(h, col) {
                         st.gaps.push((col, n, xf));
+                    } else if xf != 0 && !many && !st.whole {
+                        let k = n.min(MAX_INHERITED.0.saturating_sub(inherited));
+                        if self.inherited + k as u64 > MAX_INHERITED.1 {
+                            st.whole = true;
+                        } else if k > 0 {
+                            inherited += k;
+                            self.inherited += k as u64;
+                            st.gaps.push((col, k, xf));
+                        }
                     }
                     col += n;
                 }
@@ -1907,7 +1998,7 @@ impl Ods {
         if c.kind != Kind::Blank {
             o.push_str("<v>");
             if c.kind == Kind::Str {
-                xml_escape(o, &ooxml::escape_x(&c.v));
+                xml_escape(o, &c.v);
             } else {
                 o.push_str(&c.v);
             }
@@ -2046,7 +2137,7 @@ impl Ods {
                 }
                 if formula {
                     x.kind = Kind::Str;
-                    x.v.push_str(t);
+                    x.v.push_str(&self.escape_x(t));
                 } else if !t.is_empty() || a.kind == "string" && a.string.is_some() {
                     if a.kind.is_empty() && t.is_empty() {
                         return false;
@@ -2062,12 +2153,18 @@ impl Ods {
         formula || x.kind != Kind::Blank || !c.text.is_empty()
     }
 
+    /// A text for the XLSX, where what looks like an escape of Excel has to say that it is not.
+    fn escape_x<'t>(&self, t: &'t str) -> std::borrow::Cow<'t, str> {
+        if self.escaped_already { t.into() } else { ooxml::escape_x(t) }
+    }
     fn string(&mut self, t: &str, runs: &[(usize, usize, String)]) -> u32 {
+        let older = self.escaped_already;
+        let escape_x = |t| if older { std::borrow::Cow::Borrowed(t) } else { ooxml::escape_x(t) };
         let styled_runs: Vec<(usize, usize, String)> = runs.iter().filter_map(|(a, b, e)| Some((*a, *b, self.rpr(e)?))).collect();
         if styled_runs.is_empty() {
             return self.sst.index(t, |o| {
                 o.push_str("<si><t xml:space=\"preserve\">");
-                xml_escape(o, &ooxml::escape_x(t));
+                xml_escape(o, &escape_x(t));
                 o.push_str("</t></si>");
             });
         }
@@ -2078,7 +2175,7 @@ impl Ods {
                 xml.push_str("<r>");
                 xml.push_str(rpr.unwrap_or(""));
                 xml.push_str("<t xml:space=\"preserve\">");
-                xml_escape(xml, &ooxml::escape_x(s));
+                xml_escape(xml, &escape_x(s));
                 xml.push_str("</t></r>");
             }
         };
@@ -2648,7 +2745,7 @@ impl Ods {
             let controls = Self::placed_controls(&mut h);
             if !h.comments.is_empty() || !controls.is_empty() {
                 notes += 1;
-                let (c, mut v) = comments_xml(&h.comments);
+                let (c, mut v) = comments_xml(&h.comments, |t| self.escape_x(t));
                 if !controls.is_empty() {
                     v.truncate(v.len() - "</xml>".len());
                     v.push_str(&super::controls::vml(&controls, 1025 + h.comments.len()));
@@ -3744,7 +3841,7 @@ fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
 }
 
 /// Comments and their VML drawing (Excel does not show comments without it).
-fn comments_xml(v: &[(u32, u32, String, String, bool)]) -> (String, String) {
+fn comments_xml<'a>(v: &'a [(u32, u32, String, String, bool)], escape_x: impl Fn(&'a str) -> std::borrow::Cow<'a, str>) -> (String, String) {
     let mut authors: Vec<&str> = vec![];
     let mut list = String::new();
     let mut vml = String::from("<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"1\"/></o:shapelayout><v:shapetype id=\"_x0000_t202\" coordsize=\"21600,21600\" o:spt=\"202\" path=\"m,l,21600r21600,l21600,xe\"><v:stroke joinstyle=\"miter\"/><v:path gradientshapeok=\"t\" o:connecttype=\"rect\"/></v:shapetype>");
@@ -3758,7 +3855,7 @@ fn comments_xml(v: &[(u32, u32, String, String, bool)]) -> (String, String) {
         };
         let mut r = String::new();
         cell(&mut r, *f, *c);
-        list.push_str(&format!("<comment ref=\"{r}\" authorId=\"{a}\"><text><t xml:space=\"preserve\">{}</t></text></comment>", escaped(&ooxml::escape_x(text))));
+        list.push_str(&format!("<comment ref=\"{r}\" authorId=\"{a}\"><text><t xml:space=\"preserve\">{}</t></text></comment>", escaped(&escape_x(text))));
         vml.push_str(&format!(
             "<v:shape id=\"_x0000_s{}\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:59.25pt;margin-top:1.5pt;width:108pt;height:59.25pt;z-index:{};visibility:{}\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:shadow on=\"t\" color=\"black\" obscured=\"t\"/><v:path o:connecttype=\"none\"/><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:AutoFill>False</x:AutoFill><x:Row>{f}</x:Row><x:Column>{c}</x:Column>{}</x:ClientData></v:shape>",
             1025 + i,

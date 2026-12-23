@@ -124,10 +124,41 @@ fn tables_from_other_programs() {
     assert!(read_html("<p>no table</p>").is_none());
 }
 
+/// Only the first table was pasted: the rest of the report was lost without a word.
+#[test]
+fn a_page_with_two_tables_goes_whole() {
+    let h = "<html><head><title>t</title><style>.r{color:#ff0000}</style><script>if (a<b) x('<table>')</script><body>\n<h1>Sales <b>2026</b></h1>\n<div><p>From January&nbsp;on<br>all shops</p></div>
+        <table><caption>North</caption><tr><td rowspan=5>a</td><td>1</td></tr></table>\n &nbsp; <!-- no --><p></p>
+        <table><thead><tr><th>b</th></tr></thead><tr><td class=r>2</td><td><table><tr><td>in</td></tr></table></td></tr></table><ul><li>end &lt;1&gt;</li><li>=1+1</li></ul></body></html>";
+    let rows = |p: Pasted| p.rows.iter().map(|r| r.iter().map(|c| c.as_ref().map_or("", |c| c.text.as_str())).collect::<Vec<_>>().join("|")).collect::<Vec<_>>();
+    let p = read_html_page(h).unwrap();
+    assert_eq!(p.rows[6][0].as_ref().unwrap().look.color, Some(0xFF0000));
+    assert_eq!(rows(p), ["Sales 2026", "From January on", "all shops", "North", "a|1", "b", "2|in", "end <1>", "=1+1"]);
+    assert_eq!(rows(read_html(h).unwrap()), ["a|1"]);
+    // Without a table it is text, and what a sheet copies has nothing else.
+    assert!(read_html_page("<p>no table</p>").is_none());
+    assert_eq!(rows(read_html_page("<html><head><meta charset=utf-8><!--[if gte mso 9]><xml>x</xml><![endif]--><table><tr><td>a</td></tr></table>").unwrap()), ["a"]);
+    // A second table beyond the limits does not take the first one with it.
+    let h = format!("<table><tr><td>a</td></tr></table><table>{}</table>", "<tr><td rowspan=1000 colspan=1000>x</td></tr>".repeat(100));
+    assert_eq!(rows(read_html_page(&h).unwrap()), ["a"]);
+    // What is too much for a sheet, once its rows and its columns are multiplied, is not a reason to paste nothing.
+    let h = format!("<table><tr><td>a</td></tr></table>{}<table><tr>{}</tr></table>", "<p>x</p>".repeat(1_000), "<td>y</td>".repeat(1_500));
+    let p = read_html_page(&h).unwrap();
+    assert!(!p.fits((0, 0)) && p.rows.len() > 1_000);
+    let (mut l, mut e) = empty();
+    assert!(e.paste_table(&mut l, 0, (0, 0), &p, true).is_err());
+    assert!(read_html(&h).unwrap().fits((0, 0)));
+    // Within the limits of the tables.
+    let h = format!("<table></table>{}", "<p>x".repeat(3_000_000));
+    let n = quick("loose lines", || read_html_page(&h)).map_or(0, |p| p.rows.len());
+    assert!(n as u32 <= MAX_ROWS, "{n}");
+}
+
 #[test]
 fn broken_html_does_not_panic() {
     for h in ["<table", "<table><tr><td", "<table><td colspan=99999999 rowspan=99999999>x", "<table><tr><td style='color:#'>a</td></tr></table>", "<table>&#xFFFFFFFF;<td>&#0;", &"<table>".repeat(100), "<table><tr><td>ñ</td><td>\u{a0}</td></table>", "<table><style>.a{</style><td class=a>x"] {
         let _ = read_html(h);
+        let _ = read_html_page(h);
     }
     let p = read_html("<table><td colspan=99999999 rowspan=3>x</td><td>y</td></table>").unwrap();
     assert!(p.rows[0].len() as u32 <= MAX_COLS);

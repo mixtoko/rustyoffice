@@ -30,7 +30,8 @@ fn adopt(e: &mut Elem, from: &str, to: &str) {
 /// Whether the formula only needs the sheets that come.
 fn travels(f: &str, from: &Workbook, sheet: usize, all: &[usize]) -> bool {
     let v = tokens(f);
-    v.iter().all(|t| match t {
+    // From one sheet to another: those between would be missing.
+    !crate::sheet_span::has_span(f) && v.iter().all(|t| match t {
         Token::Ident(t) if t.ends_with('!') => {
             let n = crate::parse::sheet_name(t);
             !n.contains([':', '[']) && from.sheet_index(&n).is_some_and(|i| all.contains(&i))

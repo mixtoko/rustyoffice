@@ -177,7 +177,8 @@ impl Editor {
         for (k, p) in cells.iter().chain(&results).enumerate() {
             v.push((row(k), 0, txt(&format!("{}!{}", quote_sheet(&h.name), name_of(*p))), None));
             for (j, c) in columns.iter().enumerate() {
-                v.push((row(k), j as u32 + 1, Some(Content::from_value(c[k].clone())), None));
+                // As it is seen in its place: 3.5 % is not 0.035.
+                v.push((row(k), j as u32 + 1, Some(Content::from_value(c[k].clone())), Some(l.sheets[i].style(p.0, p.1))));
             }
         }
         self.report(l, i, label("Resumen de escenarios"), v, &[190., 110.])
@@ -219,9 +220,11 @@ mod tests {
         assert_eq!((b.sheets[0].scenarios[0].comment.as_str(), b.sheets[0].scenarios[1].cells[1].1.as_str()), ("el «peor»", "alto"));
         e.show_scenario(&mut l, 0, 0).unwrap();
         assert_eq!((l.number_at(0, 0, 1), l.number_at(0, 1, 0)), (Some(20.), Some(5.)));
+        e.write(&mut l, 0, vec![(0, 0, "200%".into())]).unwrap();
         let i = e.scenario_summary(&mut l, 0, Some(r("B1"))).unwrap();
         // Now, low and high.
         assert_eq!([1, 2, 3].map(|c| l.number_at(i, 6, c)), [Some(20.), Some(20.), Some(70.)]);
+        assert_eq!((l.visible(&l.sheets[i], 3, 2), l.visible(&l.sheets[i], 6, 3)), ("200%".into(), "70".into()));
         assert_eq!(l.number_at(0, 0, 0), Some(2.));
         e.undo(&mut l, false);
         assert_eq!(l.sheets.len(), 1);

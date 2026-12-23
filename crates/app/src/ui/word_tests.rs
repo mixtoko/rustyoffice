@@ -113,7 +113,7 @@ fn tables_image_and_replace() {
     b.action(Action::TableMenu);
     b.action(Action::Table(2, 2));
     b.typed("a\tb\tc\td\te");
-    assert_eq!(b.text(), "antes\na\nb\nc\nd\ne\n\n");
+    assert_eq!(b.text(), "antes\na\tb\nc\td\ne\t\n");
     b.key_with(Key::Home, true, false);
     b.key_with(Key::Down, false, false);
     b.key_with(Key::Down, false, false);

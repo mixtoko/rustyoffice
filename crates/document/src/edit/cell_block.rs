@@ -105,6 +105,26 @@ impl Editor {
         };
         s.ok_or_else(|| "celda no válida".into())
     }
+    /// The last paragraph of each cell with another at its right: a tab goes after it, not a line.
+    pub fn cell_ends(&self) -> std::collections::HashSet<u32> {
+        let mut v = std::collections::HashSet::new();
+        self.tree.root.walk(&mut |f| {
+            if !f.is("tr") {
+                return;
+            }
+            let n = cells(f).count();
+            for c in cells(f).take(n.saturating_sub(1)) {
+                let mut last = None;
+                c.walk(&mut |x| {
+                    if x.is("p") && self.order.contains_key(&x.id) {
+                        last = Some(x.id);
+                    }
+                });
+                v.extend(last);
+            }
+        });
+        v
+    }
     /// Text of the chosen cells: tabs between cells and a line for each row.
     pub fn cells_text(&self, sel: Selection) -> Option<String> {
         let k = self.cell_block(sel.0.p, sel.1.p)?;

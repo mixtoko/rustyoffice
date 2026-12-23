@@ -770,6 +770,7 @@ Seleccionar todo	Zaznacz wszystko
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Po posortowaniu samego zaznaczenia jego wiersze nie będą już pasować do reszty.
 Solo la selección	Tylko zaznaczenie
 Tachado	Przekreślenie
+Promedio: {}    Recuento: {}	Średnia: {}    Liczba: {}
 Promedio: {}    Recuento: {}    Suma: {}	Średnia: {}    Liczba: {}    Suma: {}
 Recuento: {}	Liczba: {}
 CUPS no contesta	CUPS nie odpowiada
@@ -4523,6 +4524,9 @@ Posición y tamaño…	Położenie i rozmiar…
 Seleccionar objetos	Zaznacz obiekty
 un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	plik DOCX nie ma przypisów w nagłówkach, stopkach i polach tekstowych ani komentarzy w nagłówkach i stopkach: ich treść jest w tekście
 Nombre, fecha y hora al pie	Nazwa, data i godzina u dołu
+# Keys of a sheet
+Desplegar la lista de la celda	Rozwiń listę komórki
+# Keys of a sheet
 Margen interior (cm)	Margines wewnętrzny (cm)
 Margen exterior (cm)	Margines zewnętrzny (cm)
 Margen de encuadernación (cm)	Margines na oprawę (cm)

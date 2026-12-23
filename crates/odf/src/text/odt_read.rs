@@ -975,6 +975,7 @@ impl<'a> Reader<'a> {
         for (i, kind, k) in [(0, "style:header-style", "fo:margin-top"), (2, "style:footer-style", "fo:margin-bottom")] {
             let band = |e: (f32, f32, Option<f32>), pl: Option<&E>| e.2.map(|_| (e.0, e.1 - area(pl, kind).1));
             let set = if i == 0 { &p.header } else { &p.footer };
+            let mut even_gap = 0.;
             let (dist, margin, pads) = if next.is_some() {
                 let first = ends(self, pl, mg[i], kind, &set.first_line, &None);
                 let rest = ends(self, next_layout, next_margin(k, i), kind, &set.normal, &set.even_pages);
@@ -989,12 +990,16 @@ impl<'a> Reader<'a> {
                 bands[i / 2] = [band(first, pl), band(rest, next_layout)];
                 (dist, margin, [pad(first), pad(rest)])
             } else {
-                let e = ends(self, pl, mg[i], kind, if set.normal.is_some() { &set.normal } else { &set.first_line }, &set.even_pages);
+                let e = ends(self, pl, mg[i], kind, if set.normal.is_some() { &set.normal } else { &set.first_line }, &None);
+                // That of the even pages, if it is taller, only pushes the text of its pages: it takes the gap with it.
+                if let Some(t) = tall(self, &set.even_pages).filter(|_| set.normal.is_some()) {
+                    even_gap = if e.0 + t > e.1 - area(pl, kind).1 { area(pl, kind).1 } else { 0. };
+                }
                 bands[i / 2][0] = band(e, pl);
                 (e.0, e.1, [[0.; 2]; 2])
             };
             let set = if i == 0 { &mut p.header } else { &mut p.footer };
-            for (b, [outer, inner]) in [&mut set.first_line, &mut set.normal].into_iter().zip(pads) {
+            for (b, [outer, inner]) in [(&mut set.first_line, pads[0]), (&mut set.normal, pads[1]), (&mut set.even_pages, [0., even_gap])] {
                 for (h, at_start) in [(outer, i == 0), (inner, i == 2)] {
                     if h > 1. {
                         let pp = PropP { line_spacing: Some(LineRule::Exact(h.min(1500.))), before: Some(0.), after: Some(0.), ..Default::default() };

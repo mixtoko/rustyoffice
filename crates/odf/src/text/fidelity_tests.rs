@@ -31,6 +31,24 @@ fn header_height_includes_the_gap_to_the_text() {
     assert!((top(r#"fo:min-height="0cm" fo:margin-bottom="0.5cm""#) - 1.).abs() < 0.1);
 }
 
+/// A taller header in the even pages pushes the text of those, with its gap, and not that of the others.
+#[test]
+fn the_header_of_the_even_pages_only_pushes_their_text() {
+    let left = format!("<style:header-left>{}</style:header-left>", "<text:p>Par</text:p>".repeat(6));
+    let master = format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:p>Impar</text:p></style:header>{left}</style:master-page>"#);
+    let tops = |master: &str| {
+        let d = open(&to_docx(&odt("", "", &"<text:p>Cuerpo</text:p>".repeat(150), master)).unwrap().bytes);
+        let p = layout::layout(&d, &mut render::Fonts::default());
+        [0, 1, 2].map(|k: usize| p[k].texts.iter().filter(|t| &*t.shape.text == "Cuerpo").map(|t| t.y).fold(f32::MAX, f32::min))
+    };
+    let (plain, with) = (tops(&master.replace(&left, "")), tops(&master));
+    assert!((plain[0] - with[0]).abs() < 0.1 && (plain[2] - with[2]).abs() < 0.1, "{plain:?} {with:?}");
+    // Five lines more than the other one, which has the same gap.
+    assert!(with[1] - with[0] > 40., "{with:?}");
+    let short = tops(&master.replace(&left, "<style:header-left><text:p>Par</text:p></style:header-left>"));
+    assert!((short[1] - with[0]).abs() < 0.1, "{short:?}");
+}
+
 #[test]
 fn a_column_break_after_a_page_break_is_a_single_attribute() {
     let mut e = Editor::blank();

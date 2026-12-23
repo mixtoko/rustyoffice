@@ -139,9 +139,12 @@ impl Editor {
             .into_iter()
             .filter_map(|field| {
                 let c = d.origin.c0 + field as u32;
-                let x = (d.origin.f0 + 1..=d.origin.f1.min(d.origin.f0 + 200)).find_map(|f| font.cell(f, c).filter(|x| x.kind == Kind::Num))?;
-                let k = l.styles.format(x.style).code().to_string();
-                (!k.eq_ignore_ascii_case("general") && !k.is_empty()).then_some((field, k))
+                // The first one that has any: in a CSV «-12.5» has none and «1,354.57» has.
+                (d.origin.f0 + 1..=d.origin.f1.min(d.origin.f0 + 200)).find_map(|f| {
+                    let x = font.cell(f, c).filter(|x| x.kind == Kind::Num)?;
+                    let k = l.styles.format(x.style).code();
+                    (!k.eq_ignore_ascii_case("general") && !k.is_empty()).then(|| (field, k.to_string()))
+                })
             })
             .collect();
         // Those that the values bring of their own.
