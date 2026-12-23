@@ -899,3 +899,28 @@ fn what_a_csv_loses_of_a_new_workbook() {
     e.package.set("xl/charts/chart1.xml", b"<c/>".to_vec());
     assert_eq!(e.csv_losses(&l).len(), 1);
 }
+
+/// A wrong result that came in the file, computed again, is saved right though nothing was edited.
+#[test]
+fn computed_again_it_can_be_saved() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "20"), ("A2", "40"), ("A3", "=A1+A2"), ("A4", "=A3*2")]);
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let part = "xl/worksheets/sheet1.xml";
+    let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+    assert!(x.contains("<v>60</v>"));
+    q.set(part, x.replace("<v>60</v>", "<v>10</v>").into_bytes());
+    let mut q = Package::from_bytes(q.write().unwrap()).unwrap();
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    assert_eq!((ve(&l, 0, "A3").as_str(), e.is_modified()), ("10", false));
+    e.recalculate_all(&mut l).unwrap();
+    assert_eq!((ve(&l, 0, "A3").as_str(), ve(&l, 0, "A4").as_str(), e.is_modified()), ("60", "120", true));
+    assert_eq!(e.can(), (false, false));
+    let g = saved(&mut e, &l);
+    assert_eq!((ve(&g, 0, "A3").as_str(), ve(&g, 0, "A4").as_str()), ("60", "120"));
+    // Right already: there is nothing to save.
+    e.mark_saved();
+    e.recalculate_all(&mut l).unwrap();
+    assert!(!e.is_modified());
+}
