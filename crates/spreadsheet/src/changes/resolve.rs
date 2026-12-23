@@ -200,6 +200,25 @@ impl Editor {
             s.untracked(|s| s.reject(l, all))
         })
     }
+    /// What somebody says of a change, or nothing.
+    pub fn note_change(&mut self, l: &mut Workbook, id: u32, note: &str) -> R<()> {
+        let note: Option<Arc<str>> = Some(note.trim_end()).filter(|n| !n.is_empty()).map(|n| n.chars().take(MAX_NOTE).collect::<String>().into());
+        let Some(c) = l.changes.as_ref().and_then(|t| t.get(id)) else { return Err("Ese cambio ya no está".into()) };
+        if c.note == note {
+            return Ok(());
+        }
+        let focus = c.what.shown().unwrap_or((l.active, Range::single(0, 0)));
+        self.whole(l, focus, |_, l| {
+            let Some(t) = l.changes.as_mut().map(Arc::make_mut) else { return Ok(()) };
+            t.room(0)?;
+            t.texts += note.as_ref().map_or(0, |n| n.len());
+            if let Some(c) = t.list.iter_mut().find(|c| c.id == id) {
+                Arc::make_mut(c).note = note;
+            }
+            t.touched();
+            Ok(())
+        })
+    }
     /// Forgets the changes that were already decided when the file was opened.
     pub fn forget_decided(&mut self, l: &mut Workbook) -> R<()> {
         let ids: HashSet<u32> = l.changes.iter().flat_map(|t| t.list.iter()).filter(|c| c.state != State::Pending).map(|c| c.id).collect();

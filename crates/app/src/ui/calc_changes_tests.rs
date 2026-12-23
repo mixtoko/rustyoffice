@@ -110,7 +110,7 @@ fn goes_from_one_to_the_next() {
     }
     assert_eq!(seen, ["C3", "A1", "D9", "C3", "D9", "A1"]);
     let menu = |b: &mut Bench| b.app.changes_menu().iter().filter(|c| c.order.is_some() && !c.off).count();
-    assert_eq!(menu(&mut b), 9);
+    assert_eq!(menu(&mut b), 10);
     b.app.sheet_view().unwrap().choose(r("F20"));
     assert_eq!(menu(&mut b), 7);
 }
@@ -153,4 +153,46 @@ fn saved_in_both_formats() {
     let x = e.bytes(&v.workbook).unwrap();
     let (_, said) = crate::formats::for_saving(path("b.xlsx"), &p.path, x).unwrap();
     assert!(said.iter().any(|s| s.contains("solo los ve RustyCalc")), "{said:?}");
+}
+
+#[test]
+fn what_is_said_of_a_change() {
+    let mut b = book();
+    run(&mut b, Op::Record);
+    write(&mut b, "Ana", "B2", "4");
+    run(&mut b, Op::List);
+    let i = id(&b, 0);
+    run(&mut b, Op::GoTo(i));
+    run(&mut b, Op::Note);
+    b.app.dialog.as_mut().unwrap().set(1, "¿Seguro?");
+    b.key(Key::Enter, true);
+    assert!(b.app.dialog.is_none());
+    let t = b.app.track().unwrap();
+    assert_eq!(t.get(i).unwrap().note.as_deref(), Some("¿Seguro?"));
+    let v = b.app.sheet_view().unwrap();
+    let place = v.bbox(r("B2"));
+    assert!(v.comment_at(place[0] + 5., place[1] + 5.).unwrap().ends_with("«¿Seguro?»"));
+}
+/// The list and the panel that checks the accessibility are in the same place.
+#[test]
+fn one_panel_at_a_time() {
+    use super::super::writer_layout::{check_ui::CheckOp, Am};
+    let mut b = book();
+    let width = b.app.content[2];
+    run(&mut b, Op::Record);
+    write(&mut b, "Ana", "B2", "4");
+    run(&mut b, Op::List);
+    b.app.make(Action::WriterLayout(Am::Check(CheckOp::Toggle)));
+    b.paint();
+    assert!(b.app.writer_layout.checks() && !b.app.has_changes_panel());
+    assert_eq!(b.app.content[2], width - PANEL_WIDTH);
+    run(&mut b, Op::List);
+    assert!(!b.app.writer_layout.checks() && b.app.has_changes_panel());
+    assert_eq!(b.app.content[2], width - PANEL_WIDTH);
+    run(&mut b, Op::List);
+    assert_eq!(b.app.content[2], width);
+    // What was recorded is in sight when no more is, whatever there was.
+    b.app.make(Action::WriterLayout(Am::Check(CheckOp::Toggle)));
+    run(&mut b, Op::Record);
+    assert!(b.app.has_changes_panel());
 }

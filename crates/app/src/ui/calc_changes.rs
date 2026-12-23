@@ -1,7 +1,7 @@
 //! Tracked changes of a sheet: recording them, seeing them, and a list on the right with who, when
 //! and what, to go to each one and accept or reject one, those marked or all those shown.
 use super::calc_tools::CalcAct;
-use super::dialog::Act;
+use super::dialog::{Act, Content, Control, Dialog};
 use super::writer::short_date;
 use super::writer_layout::PANEL_WIDTH;
 use super::*;
@@ -26,6 +26,8 @@ pub(in super::super) enum Op {
     /// The ones of the selected cells.
     Here(bool),
     Next(i8),
+    /// What is said of the first of those of the selected cells.
+    Note,
     All(bool),
     // Of the list: those that have a number, by the one of the change.
     Nothing,
@@ -206,6 +208,27 @@ impl Panel {
     }
 }
 
+/// What is said of a change.
+struct Note {
+    id: u32,
+    signed: String,
+}
+impl Content for Note {
+    fn title(&self) -> String {
+        crate::lang::tr("Comentario del cambio").into()
+    }
+    fn width(&self) -> f32 {
+        440.
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        vec![vec![Control::Muted(self.signed.clone())], vec![Control::Lines { id: 1, width: 400., rows: 5 }], vec![Control::Muted("Intro empieza otra línea y Ctrl+Intro acepta. Sin texto, se borra.".into())]]
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let (id, s) = (self.id, d.text(1).to_string());
+        app.edit(|e, v| e.note_change(&mut v.workbook, id, &s)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
+    }
+}
+
 impl App {
     fn track(&self) -> Option<Arc<Track>> {
         match self.view() {
@@ -214,7 +237,7 @@ impl App {
         }
     }
     fn has_changes_panel(&self) -> bool {
-        self.calc.changes.is_some() && matches!(self.view(), Some(View::Sheet(_)))
+        self.calc.changes.is_some() && !self.writer_layout.checks() && matches!(self.view(), Some(View::Sheet(_)))
     }
     /// Before laying out the window: the list takes its room from the sheet.
     pub(super) fn reserve_changes(&mut self) {
@@ -225,7 +248,7 @@ impl App {
     fn changes_menu(&mut self) -> Vec<bar::Choice> {
         let t = self.track();
         let (on, any) = (t.as_ref().is_some_and(|t| t.recording()), t.as_ref().is_some_and(|t| !t.list().is_empty()));
-        let list = self.calc.changes.is_some();
+        let list = self.has_changes_panel();
         let Some(v) = self.sheet_view() else { return vec![] };
         let here = any && !Self::chosen_changes(v).is_empty();
         let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
@@ -236,6 +259,7 @@ impl App {
             rule(),
             op("Aceptar este cambio", "", order(Op::Here(true))).only_if(here),
             op("Rechazar este cambio", "", order(Op::Here(false))).only_if(here),
+            op("Comentario del cambio…", "", order(Op::Note)).only_if(here),
             op("Siguiente cambio", "", order(Op::Next(1))).only_if(any),
             op("Cambio anterior", "", order(Op::Next(-1))).only_if(any),
             rule(),
@@ -267,6 +291,21 @@ impl App {
             self.notify(trf!("{} cambios siguen sin rechazar: {}", left, crate::lang::message(&why.unwrap_or_default())));
         } else if back {
             self.notify("Vuelven las celdas eliminadas, con sus formatos y fórmulas; los objetos, comentarios, validaciones y formatos condicionales que tuvieran no están en el registro");
+        }
+    }
+    fn open_change_note(&mut self) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        // The one gone to in the list, if it is one of those there.
+        let ids = self.sheet_view().map(Self::chosen_changes).unwrap_or_default();
+        let here = self.calc.change_here.filter(|id| ids.contains(id)).or(ids.first().copied());
+        let Some((id, t)) = here.zip(self.track()) else { return self.notify("Aquí no hay ningún cambio registrado") };
+        let Some(c) = t.get(id) else { return };
+        let before = c.note.as_deref().unwrap_or_default().to_string();
+        self.open_dialog(Box::new(Note { id, signed: signed(&t, c) }), vec![], 1);
+        if let Some(d) = &mut self.dialog {
+            d.set(1, &before);
         }
     }
     fn go_to_change(&mut self, id: u32) {
@@ -319,6 +358,7 @@ impl App {
         } else if left {
             // They would be in the file with nothing saying so.
             self.notify("Ya no se registran los cambios. Los registrados siguen en el libro hasta que los aceptes o los rechaces");
+            self.writer_layout.leave_check();
             self.calc.changes.get_or_insert_default();
         } else {
             self.notify("Ya no se registran los cambios");
@@ -345,7 +385,9 @@ impl App {
                 }
             }
             Op::List => {
-                self.calc.changes = if self.calc.changes.is_some() { None } else { Some(Panel::default()) };
+                // There is room for one: it takes the place of the one that checks.
+                self.calc.changes = if self.has_changes_panel() { None } else { Some(Panel::default()) };
+                self.writer_layout.leave_check();
             }
             Op::Here(accept) => {
                 let ids = self.sheet_view().map(Self::chosen_changes).unwrap_or_default();
@@ -355,6 +397,7 @@ impl App {
                 self.decide(&ids, accept);
             }
             Op::Next(d) => self.next_change(d),
+            Op::Note => self.open_change_note(),
             Op::All(accept) => {
                 let ids: Vec<u32> = track.iter().flat_map(|t| t.list()).filter(|c| c.state == State::Pending).map(|c| c.id).collect();
                 if ids.is_empty() {
@@ -517,6 +560,11 @@ impl App {
             let buttons = if over { 50. } else { 0. };
             self.raw_clipped(o, &signed(track, ch), x + 26., y + 12., c[2] - 42. - buttons, 12., t.muted);
             let text = p.texts.entry(i).or_insert_with(|| if matches!(ch.what, What::Cell { .. }) { what_said(l, track, k) } else { format!("{}: {}", crate::lang::tr(KINDS[kind_of(ch) as usize]), what_said(l, track, k)) });
+            // With what somebody said of it.
+            let text = match &ch.note {
+                Some(n) => &format!("{text}  «{}»", n.lines().next().unwrap_or_default()),
+                None => &*text,
+            };
             self.raw_clipped(o, text, x + 26., y + 30., c[2] - 42., 13., t.text);
             if over {
                 let mut bx = c[0] + c[2] - 54.;

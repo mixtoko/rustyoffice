@@ -306,7 +306,7 @@ const EDIT_CALC: &[Row] = &[
     Sub("Control de cambios", &[
         Do("Registrar cambios", tr(Tr::Record)), Do("Ver los cambios", tr(Tr::Show)), Do("Lista de cambios", tr(Tr::List)), Line,
         Do("Aceptar este cambio", tr(Tr::Here(true))), Do("Rechazar este cambio", tr(Tr::Here(false))), Line,
-        Do("Siguiente cambio", tr(Tr::Next(1))), Do("Cambio anterior", tr(Tr::Next(-1))), Line,
+        Do("Comentario del cambio…", tr(Tr::Note)), Do("Siguiente cambio", tr(Tr::Next(1))), Do("Cambio anterior", tr(Tr::Next(-1))), Line,
         Do("Aceptar todos", tr(Tr::All(true))), Do("Rechazar todos", tr(Tr::All(false))),
     ], &[Menu(tr(Tr::Menu))]),
     Always("Vínculos con otros libros…", "", opens(Open::Books)),

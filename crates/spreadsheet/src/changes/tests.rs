@@ -819,6 +819,28 @@ fn nothing_left_after_accepting() {
     assert!(l.is_recording());
     assert_eq!(say(&l, &mut e), [[false; 3]; 2]);
 }
+/// What is said of a change is kept in both formats, undone, and gone with it.
+#[test]
+fn said_of_a_change() {
+    let (_, b) = begin(1);
+    let (mut l, mut e) = open(&b);
+    e.record_changes(&mut l, true).unwrap();
+    e.write(&mut l, 0, vec![(4, 0, "9".into())]).unwrap();
+    let id = all(&l)[0];
+    let said = |l: &Workbook| l.changes.as_ref().unwrap().list[0].note.as_deref().unwrap_or("").to_string();
+    e.note_change(&mut l, id, "¿Seguro?\nMíralo <tú>\n").unwrap();
+    assert_eq!(said(&l), "¿Seguro?\nMíralo <tú>");
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(said(&l), "");
+    e.undo(&mut l, true).unwrap();
+    let b = e.bytes(&l).unwrap();
+    for b in [b.clone(), through_ods(&b, true), through_ods(&b, false)] {
+        assert_eq!(said(&open(&b).0), "¿Seguro?\nMíralo <tú>");
+    }
+    assert!(e.note_change(&mut l, id + 9, "x").is_err());
+    e.note_change(&mut l, id, " ").unwrap();
+    assert_eq!(said(&l), "");
+}
 /// A broken file that says twice who made a change.
 #[test]
 fn signed_twice() {

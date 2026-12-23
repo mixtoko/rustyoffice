@@ -12,6 +12,8 @@ mod refs;
 mod resolve;
 mod standard;
 #[cfg(test)]
+mod cost_tests;
+#[cfg(test)]
 mod tests;
 
 use crate::edit::{Content, Fills};
@@ -33,6 +35,8 @@ pub const MAX_AUTHORS: usize = 1_000;
 pub(crate) const FULL: &str = "Hay demasiados cambios registrados: acepta o rechaza algunos, o deja de registrarlos";
 pub(crate) const NOT_NOW: &str = "Esto no se puede hacer mientras se registran los cambios: deja antes de registrarlos";
 /// What blocks a move that can no longer be undone.
+/// Characters of what is said of a change.
+const MAX_NOTE: usize = 4_000;
 pub(crate) const NEVER: u32 = u32::MAX;
 
 /// A row, a column or a sheet: one of now or, with `gone`, one that deletion took.
