@@ -465,10 +465,12 @@ impl Slide<'_, '_> {
         let bidi = rtl || pieces.iter().any(|p| matches!(p, Piece::Word { text, .. } if render::bidi::has_rtl(text)));
         let mut q = Paragraph { letters, pieces, lines: vec![], bullet, picture, left, right: if rtl { 0. } else { right }, indent, before, after, align, inter, para: 0, logical, info, is_blank: None, rtl, bidi };
         q.distribute((width - q.right).max(1.), &tabs, tab);
+        let as_it_is = self.m.font_lines;
         for l in &mut q.lines {
             let mut measure = |x: &Char| {
-                l.asc = l.asc.max((x.face.ascent + x.face.line_gap) * x.size + x.rise.max(0.));
-                l.desc = l.desc.max(x.face.descent * x.size - x.rise.min(0.));
+                let (up, down) = x.face.line(as_it_is);
+                l.asc = l.asc.max(up * x.size + x.rise.max(0.));
+                l.desc = l.desc.max(down * x.size - x.rise.min(0.));
             };
             let mut any = false;
             for (_, i, _) in &l.pieces {

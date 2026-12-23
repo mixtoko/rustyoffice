@@ -232,6 +232,26 @@ mod tests {
         e.set_text_frame(0, &[id], FrameChange::between(&was, &was)).unwrap();
         assert_eq!(e.done.len(), n);
     }
+    /// A box PowerPoint fitted to a font that is not here keeps its size when typing, and its lines are
+    /// where they are painted.
+    #[test]
+    fn a_missing_font_does_not_make_boxes_grow() {
+        let (mut e, mut f) = (Editor::blank(), Fonts::default());
+        let was = 5. * 18. * 1.212 + 7.2;
+        let id = e.insert_text_box(0, [100., 100., 300., was]).unwrap();
+        let body = text(&mut e, &mut f, id).body;
+        let font = [TextFormat::Font("Nothing Like It".into()), TextFormat::Size(18.)];
+        e.write(0, id, body, BodyPos::default(), BodyPos::default(), "one\ntwo\nthree\nfour\nfive", &font).unwrap();
+        let t = text(&mut e, &mut f, id);
+        let own = f.find("Nothing Like It", false, false).line(false);
+        assert!((t.height - 5. * 18. * (own.0 + own.1) - 7.2).abs() < 0.1 && t.height < was + 0.1, "{}", t.height);
+        e.refit(0, id, &mut f).unwrap();
+        // The same places when typing and when showing or printing the slide.
+        let tops: Vec<f32> = text(&mut e, &mut f, id).checkpoints.iter().map(|h| h.y + own.0 * 18.).collect();
+        let bases: Vec<f32> = e.page(0, &mut f).unwrap().commands.iter().filter_map(|c| if let render::Command::Text { y, .. } = c { Some(*y) } else { None }).collect();
+        assert_eq!(bases.len(), 5);
+        assert!(tops.iter().zip(&bases).all(|(a, b)| (a - b).abs() < 0.1), "{tops:?} {bases:?}");
+    }
     #[test]
     fn grows_and_shrinks_with_its_text() {
         let (mut e, mut f) = (Editor::blank(), Fonts::default());

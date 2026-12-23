@@ -29,6 +29,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyImpress: wide shadows fade little by little, without steps; text fitted by PowerPoint only with less space between lines has it;
   text that does not fit in its box goes out by the side opposite to where it is anchored; and links have the colour of the theme for
   them, as in PowerPoint, unless they are given another one.
+- **RustyImpress: in PowerPoint files, text in a font that is not installed takes the height it has there**, not that of the font shown in
+  its place, often taller: it fills its boxes as it did, and they no longer grow when typing in them.
 - PDF: gradients that fade out have no dots or lines across them.
 - RustyImpress: the number and the date of a slide keep the words written beside them ("Page 3") when saved as ODP, and an empty place for
   the number no longer shows one there.
