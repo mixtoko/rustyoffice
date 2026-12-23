@@ -67,13 +67,35 @@ pub fn convert(b: &[u8]) -> ConvResult {
     x.finalize()
 }
 /// Empty rows repeated more than this are not written with the format of their columns.
-const MANY_ROWS: u32 = 4096;
+pub(super) const MANY_ROWS: u32 = 4096;
+/// Empty cells written with the format of their column, in a row and in all: beyond, the columns
+/// keep it down to the last row.
+const MAX_INHERITED: (u32, u64) = (1024, 500_000);
 /// Written by this program.
 fn is_own(meta: &[u8]) -> bool {
     memchr::memmem::find(meta, b"<meta:generator>RustyOffice<").is_some()
 }
 fn read(b: &[u8], structured: bool) -> Result<Ods, String> {
-    let mut x = Ods { structured, ..Default::default() };
+    match read_with(b, structured, None) {
+        // A table whose columns have a format: before its rows it has to be known whether they
+        // reach the last one. Few files need it, and nearly nothing of this one has been read yet.
+        Err(e) if e == MEASURE => {
+            let mut whole = vec![];
+            if b.starts_with(b"PK") {
+                let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
+                q.with_part("content.xml", |r| Ok(whole = super::reach::tables(r)?)).map_err(|e| e.to_string())?;
+            } else {
+                whole = super::reach::tables(b).map_err(|e| e.to_string())?;
+            }
+            read_with(b, structured, Some(whole))
+        }
+        r => r,
+    }
+}
+/// What stops the reading until the tables have been measured.
+const MEASURE: &str = "ods: measure the tables";
+fn read_with(b: &[u8], structured: bool, whole: Option<Vec<bool>>) -> Result<Ods, String> {
+    let mut x = Ods { structured, reach: whole, ..Default::default() };
     if b.starts_with(b"PK") {
         let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
         if q.names().any(crate::macros::is_macro) {
@@ -86,7 +108,11 @@ fn read(b: &[u8], structured: bool) -> Result<Ods, String> {
             x.warning("Los estilos estaban dañados: se usan los de por defecto.");
         }
         x.own = q.part("meta.xml").is_ok_and(|b| is_own(&b));
-        q.with_part("content.xml", |r| x.document(r, Part::Content)).map_err(|e| e.to_string())?;
+        let r = q.with_part("content.xml", |r| x.document(r, Part::Content));
+        if x.measure {
+            return Err(MEASURE.into());
+        }
+        r.map_err(|e| e.to_string())?;
         x.read_charts(Some(&mut q));
         x.properties = q.part("meta.xml").map(|b| crate::text::properties::Data::of_meta(&b)).unwrap_or_default();
         let layouts = [&x.common, &x.auto, &x.auto_styles].into_iter().flat_map(|m| m.iter()).filter(|k| k.0.starts_with("page-layout/"));
@@ -100,7 +126,11 @@ fn read(b: &[u8], structured: bool) -> Result<Ods, String> {
             return Err("No es una hoja de cálculo de OpenDocument.".into());
         }
         x.own = is_own(b);
-        x.document(b, Part::Flat).map_err(|e| e.to_string())?;
+        let r = x.document(b, Part::Flat);
+        if x.measure {
+            return Err(MEASURE.into());
+        }
+        r.map_err(|e| e.to_string())?;
         x.read_charts(None);
         x.properties = crate::text::properties::Data::of_flat(b);
     }
@@ -141,6 +171,14 @@ struct View {
 #[derive(Default)]
 struct Ods {
     own: bool,
+    /// Whether the rows of each table reach the last one, when it had to be known.
+    reach: Option<Vec<bool>>,
+    /// It has to be known and is not.
+    measure: bool,
+    /// Tables read so far.
+    tables: usize,
+    /// Empty cells written because their column has a format.
+    inherited: u64,
     /// Named styles (`office:styles`), by `family/name`.
     common: HashMap<String, Node>,
     /// Automatic styles of `content.xml`.
@@ -559,8 +597,10 @@ struct ReadState {
     plain: bool,
     /// Validation per cell already written: (name, row, c0, c1).
     val: Vec<(String, u32, u32, u32)>,
-    /// The rows say down to where the format of the columns goes.
+    /// The format of the columns goes down to the last row: empty cells do not need it.
     whole: bool,
+    /// The columns have a format, and it has been seen whether it reaches the last row.
+    measured: bool,
     y: f64,
     attr: CellAttrs,
     content: Content,
@@ -1349,6 +1389,8 @@ impl Ods {
     // ---------- Sheets ----------
 
     fn table(&mut self, l: &mut Reader) -> Result<(), Error> {
+        let table = self.tables;
+        self.tables += 1;
         if let Some(n) = l.attr("table:name").filter(|n| super::books::Books::is_kept(n)).map(|n| n.into_owned()) {
             return self.books.keep(&n, l);
         }
@@ -1385,7 +1427,7 @@ impl Ods {
             }
         }
         let index = self.sheets.len();
-        let mut st = ReadState::default();
+        let mut st = ReadState { whole: true, ..Default::default() };
         h.data.reserve(1 << 12);
         // Open containers: loose column (c), row header (F) or column header (C), others (g).
         let mut stack: Vec<(u8, u32)> = vec![];
@@ -1396,7 +1438,17 @@ impl Ods {
                         self.column(l, &mut h);
                         stack.push((b'c', 0));
                     }
-                    b"table-row" => self.row(l, &mut h, &mut st)?,
+                    b"table-row" => {
+                        if !st.measured && !self.own && h.cols.iter().any(|c| c.xf != 0) {
+                            let Some(v) = &self.reach else {
+                                self.measure = true;
+                                return Err(corrupt(MEASURE));
+                            };
+                            st.whole = v.get(table).copied().unwrap_or(false);
+                            st.measured = true;
+                        }
+                        self.row(l, &mut h, &mut st)?
+                    }
                     b"table-header-rows" => stack.push((b'F', st.row)),
                     b"table-header-columns" => stack.push((b'C', h.cols.last().map_or(0, |c| c.end))),
                     b"table-columns" | b"table-rows" => stack.push((b'g', 0)),
@@ -1458,8 +1510,8 @@ impl Ods {
             h.cols.push(Col { begin: end, end: end + 1, folded: true, ..Default::default() });
         }
         self.flush_pending(&mut h, &mut st, true);
-        // Ours did not write the rows below until 0.5.0.
-        if !st.whole && !self.own {
+        // Ours did not write the rows below until 0.5.0. Without rows there is nothing to give it to.
+        if !st.whole || !st.measured && !self.own {
             h.cols.iter_mut().for_each(|c| c.xf = 0);
         }
         if !st.val.is_empty() {
@@ -1568,7 +1620,6 @@ impl Ods {
         // Below the last row there is nothing, whatever the column says: LibreOffice gives it the
         // format that most of its cells have. A long run of rows is a column with its own.
         let many = rep > MANY_ROWS || st.row.saturating_add(rep) >= MAX_ROWS;
-        st.whole |= many;
         let row_xf = default.map(|d| self.xf(&d));
         fmt.xf = row_xf.filter(|x| *x != 0);
         st.n = 0;
@@ -1576,6 +1627,7 @@ impl Ods {
         st.spans.retain(|x| x.0.2 >= st.row);
         let mut col = 0u32;
         let mut max_col = 0u32;
+        let mut inherited = 0u32;
         let mut row_validations: Vec<(String, u32, u32)> = vec![];
         loop {
             match l.next()? {
@@ -1681,8 +1733,17 @@ impl Ods {
                             Self::set(st, c);
                         }
                         max_col = col + n;
-                    } else if xf != Self::column_xf(h, col) || xf != 0 && !many {
+                    } else if xf != Self::column_xf(h, col) {
                         st.gaps.push((col, n, xf));
+                    } else if xf != 0 && !many && !st.whole {
+                        let k = n.min(MAX_INHERITED.0.saturating_sub(inherited));
+                        if self.inherited + k as u64 > MAX_INHERITED.1 {
+                            st.whole = true;
+                        } else if k > 0 {
+                            inherited += k;
+                            self.inherited += k as u64;
+                            st.gaps.push((col, k, xf));
+                        }
                     }
                     col += n;
                 }

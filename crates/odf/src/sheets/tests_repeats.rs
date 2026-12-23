@@ -95,8 +95,31 @@ fn the_format_of_a_column_ends_with_its_rows() {
     // And that is how it is written, also in the rows with fewer cells than that.
     let o = from_xlsx(&to_xlsx(&whole).unwrap().bytes).unwrap().bytes;
     let t = part(&o, "content.xml");
-    assert!(t.contains("table:number-rows-repeated=\"1048572\"><table:table-cell table:number-columns-repeated=\"2\"/>"), "{t}");
+    assert!(t.contains("table:number-rows-repeated=\"1048573\"><table:table-cell table:number-columns-repeated=\"2\"/>"), "{t}");
     assert_eq!(fills(&o), [true, true, true, true, true, true, false]);
+}
+
+/// Rows of five numbers under a hundred columns with a format: the empty ones are not cells of each
+/// row when the columns say it already, and never without a limit.
+#[test]
+fn long_tables_with_formatted_columns_stay_small() {
+    let rows: String = (0..20_000).map(|i| format!("<table:table-row>{}<table:table-cell table:number-columns-repeated=\"95\"/></table:table-row>", number(i).repeat(5))).collect();
+    let column = "<table:table-column table:number-columns-repeated=\"100\" table:default-cell-style-name=\"ce1\"/>";
+    let end = row(1_048_576 - 20_000, "<table:table-cell table:number-columns-repeated=\"100\"/>");
+    let cells = |b: &[u8]| {
+        let x = to_xlsx(b).unwrap().bytes;
+        let l = workbook(&x);
+        (part(&x, "xl/worksheets/sheet1.xml").matches("<c ").count(), l.sheets[0].style(19_999, 99) != 0, l.sheets[0].style(900_000, 99) != 0)
+    };
+    let whole = sheet(&format!("{column}{rows}{end}"), "");
+    assert_eq!(cells(&whole), (100_000, true, true));
+    // Ours, also without its last rows, as they were written until 0.5.0.
+    let mut q = Package::from_bytes(sheet(&format!("{column}{rows}"), "")).unwrap();
+    q.set("meta.xml", b"<office:document-meta><meta:generator>RustyOffice</meta:generator></office:document-meta>".to_vec());
+    assert_eq!(cells(&q.write().unwrap()), (100_000, true, true));
+    // Too many to give each one its format: the columns keep it.
+    let (n, inside, _) = cells(&sheet(&format!("{column}{rows}"), ""));
+    assert!(n < 700_000 && inside, "{n}");
 }
 
 /// LibreOffice names the style of a condition as it is seen, not as it is kept.
