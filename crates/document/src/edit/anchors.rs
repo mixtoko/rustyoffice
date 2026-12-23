@@ -1,0 +1,173 @@
+//! Comments and bookmarks when the text they are on is deleted, cut or pasted: they go with it.
+use super::*;
+
+/// What is on a stretch of text: whether it is a bookmark, and its number.
+type Anchor = (bool, String);
+
+/// Where one begins or ends, and which: `Some((bookmark, begins, number))`.
+fn end_of_anchor(x: &Elem) -> Option<(bool, bool, String)> {
+    let (bookmark, begins) = match x.local() {
+        "bookmarkStart" => (true, true),
+        "bookmarkEnd" => (true, false),
+        "commentRangeStart" => (false, true),
+        "commentRangeEnd" => (false, false),
+        _ => return None,
+    };
+    Some((bookmark, begins, x.attr("id")?))
+}
+fn is_seen(x: &Elem) -> bool {
+    match x.local() {
+        "t" | "delText" | "instrText" => !x.text().is_empty(),
+        l => matches!(l, "tab" | "br" | "cr" | "sym" | "drawing" | "pict" | "object" | "fldChar" | "oMath" | "ptab" | "noBreakHyphen") || is_note(x),
+    }
+}
+/// The ones of a paragraph that begin and end with nothing between.
+pub(super) fn empty_anchors(p: &Elem) -> HashSet<Anchor> {
+    let (mut seen, mut begun, mut empty) = (0u32, HashMap::new(), HashSet::new());
+    p.walk(&mut |x| {
+        seen += is_seen(x) as u32;
+        match end_of_anchor(x) {
+            Some((b, true, id)) => {
+                begun.insert((b, id), seen);
+            }
+            Some((b, false, id)) => {
+                let k = (b, id);
+                if begun.get(&k) == Some(&seen) {
+                    empty.insert(k);
+                }
+            }
+            None => {}
+        }
+    });
+    empty
+}
+/// Removes those that have been left empty, with the sign of the comments; not the ones that were.
+pub(super) fn drop_emptied(p: &mut Elem, before: &HashSet<Anchor>) {
+    drop_anchors(p, &empty_anchors(p).difference(before).cloned().collect());
+}
+/// The ones that deleting a stretch of a paragraph would leave empty.
+pub(super) fn emptied_by(p: &Elem, f: &[Font], a: u32, b: u32) -> HashSet<Anchor> {
+    let mut any = false;
+    if a < b {
+        p.walk(&mut |x| any |= end_of_anchor(x).is_some());
+    }
+    if !any {
+        return HashSet::new();
+    }
+    let mut q = p.clone();
+    delete_in(&mut q, f, a, b);
+    empty_anchors(&q).difference(&empty_anchors(p)).cloned().collect()
+}
+pub(super) fn drop_anchors(p: &mut Elem, gone: &HashSet<Anchor>) {
+    if gone.is_empty() {
+        return;
+    }
+    let of = |x: &Elem| match end_of_anchor(x) {
+        Some((b, _, id)) => gone.contains(&(b, id)),
+        None => x.is("commentReference") && x.attr("id").is_some_and(|i| gone.contains(&(false, i))),
+    };
+    p.walk_mut(&mut |x| {
+        let is_run = |h: &Child| matches!(h, Child::E(r) if r.is("r") && r.elems().any(|y| y.is("commentReference") && of(y)) && r.elems().all(|y| matches!(y.local(), "rPr" | "commentReference")));
+        x.children.retain(|h| !is_run(h) && !matches!(h, Child::E(y) if of(y)));
+    });
+}
+/// Of what is deleted whole, the ends of the ones whose other end is somewhere else.
+pub(super) fn half_anchors(gone: &[Child]) -> Vec<Child> {
+    let mut v: Vec<(Anchor, Elem)> = vec![];
+    for h in gone {
+        let Child::E(e) = h else { continue };
+        e.walk(&mut |x| {
+            let Some((b, begins, id)) = end_of_anchor(x) else { return };
+            let k = (b, id);
+            match v.iter().position(|y| y.0 == k).filter(|_| !begins) {
+                Some(i) => drop(v.remove(i)),
+                None => v.push((k, x.clone())),
+            }
+        });
+    }
+    v.into_iter().map(|x| Child::E(x.1)).collect()
+}
+
+impl Editor {
+    /// Copied text leaves behind what may only be once in a document, but what was cut takes it
+    /// along: a bookmark whose name is free, and a comment that is not in the text any more.
+    pub(super) fn own_anchors(&mut self, v: &mut [Elem], in_body: bool) {
+        let (mut begin, mut end) = (HashMap::new(), HashSet::new());
+        v.iter().for_each(|y| y.walk(&mut |x| match end_of_anchor(x) {
+            Some((b, true, id)) => drop(begin.insert((b, id), x.attr("name").unwrap_or_default())),
+            Some((b, false, id)) => drop(end.insert((b, id))),
+            None => {}
+        }));
+        begin.retain(|k, _| end.contains(k));
+        if !begin.is_empty() {
+            let mut texts = HashSet::new();
+            for r in std::iter::once(&self.tree.root).chain(self.others.iter().map(|p| &p.tree.root)) {
+                r.walk(&mut |x| match x.local() {
+                    "bookmarkStart" => begin.retain(|k, name| !k.0 || Some(&*name) != x.attr("name").as_ref()),
+                    "commentReference" | "commentRangeStart" => begin.retain(|k, _| k.0 || Some(&k.1) != x.attr("id").as_ref()),
+                    "comment" => texts.extend(x.attr("id")),
+                    _ => {}
+                });
+            }
+            begin.retain(|k, name| if k.0 { !name.is_empty() } else { in_body && texts.contains(&k.1) });
+        }
+        // The numbers of the bookmarks are those of the changes too: they get new ones.
+        let mut numbers: HashMap<Anchor, String> = HashMap::new();
+        for k in begin.into_keys() {
+            let id = if k.0 { self.annotation_id() } else { k.1.clone() };
+            numbers.insert(k, id);
+        }
+        for y in v {
+            y.walk_mut(&mut |z| {
+                z.children.retain_mut(|h| {
+                    let Child::E(x) = h else { return true };
+                    let k = match end_of_anchor(x) {
+                        Some((b, _, id)) => (b, id),
+                        None if x.is("commentReference") => (false, x.attr("id").unwrap_or_default()),
+                        None => return true,
+                    };
+                    let Some(id) = numbers.get(&k) else { return false };
+                    if let Some((name, _)) = x.attributes().into_iter().find(|a| a.0 == "id" || a.0.ends_with(":id")) {
+                        x.set_attr(&name, id);
+                    }
+                    true
+                });
+                z.remove_attr("paraId");
+                z.remove_attr("textId");
+            });
+        }
+    }
+    /// Writes the notes in the order of the text, as Word does: LibreOffice gives the first mark the
+    /// first note that is written, whatever its number says. Here they stay where they are.
+    pub(super) fn notes_in_order(&mut self) {
+        if !self.others.iter().any(|p| matches!(p.tree.root.local(), "footnotes" | "endnotes")) {
+            return;
+        }
+        let mut order: HashMap<(bool, String), usize> = HashMap::new();
+        self.tree.root.walk(&mut |x| {
+            if is_note(x) {
+                if let Some(id) = x.attr("id") {
+                    let n = order.len();
+                    order.entry((x.is("endnoteReference"), id)).or_insert(n);
+                }
+            }
+        });
+        for p in &self.others {
+            let last = p.tree.root.is("endnotes");
+            if !last && !p.tree.root.is("footnotes") {
+                continue;
+            }
+            // The ones that are for the lines above the notes stay first.
+            let place = |h: &Child| match h {
+                Child::E(x) if matches!(x.local(), "footnote" | "endnote") && x.attr("type").is_none_or(|t| t == "normal") => x.attr("id").and_then(|i| order.get(&(last, i)).copied()).map_or(usize::MAX, |n| n + 1),
+                _ => 0,
+            };
+            let v: Vec<usize> = p.tree.root.children.iter().map(place).collect();
+            if !v.is_sorted() {
+                let mut t = p.tree.clone();
+                t.root.children.sort_by_cached_key(place);
+                self.q.set(&p.name, t.write());
+            }
+        }
+    }
+}

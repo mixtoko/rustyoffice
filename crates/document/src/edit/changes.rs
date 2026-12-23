@@ -166,10 +166,10 @@ impl Editor {
             if x.id == 0 || x.deleted || x.len == 0 || begin < a || begin + x.len > b {
                 continue;
             }
-            let Some(c) = path(p, x.id) else { continue };
-            let Some(r) = p.at_path(&c[..c.len() - 1]).filter(|r| r.is("r")) else { continue };
-            if !run_ids.contains(&r.id) {
-                run_ids.push(r.id);
+            for r in runs_of(p, &x) {
+                if !run_ids.contains(&r) {
+                    run_ids.push(r);
+                }
             }
         }
         let mut removed = 0;
@@ -242,11 +242,96 @@ impl Editor {
         let e = self.root(p).find(p)?.child("pPr")?.child("rPr")?;
         e.child("ins").or(e.child("del"))
     }
-    /// Deletes a selection, leaving it marked as deleted.
-    pub(super) fn delete_tracked(&mut self, s: Selection) -> R<TextPos> {
+    /// Marks what is pasted as inserted, with the marks of its paragraphs but, with `open`, the last
+    /// one. The text that was deleted where it was copied is not.
+    pub(super) fn mark_pasted(&mut self, v: &mut [Elem], open: bool) {
+        let n = v.len();
+        for (i, x) in v.iter_mut().enumerate() {
+            clear_changes(x);
+            if x.is("p") {
+                self.wrap_inserted(x);
+                if !open || i + 1 < n {
+                    self.mark_paragraph(x, "ins");
+                }
+            } else if x.is("tbl") {
+                for r in x.elems_mut().filter(|r| r.is("tr")) {
+                    if r.child("trPr").is_none() {
+                        let q = self.e("trPr", &[]);
+                        let k = r.children.iter().position(|h| !matches!(h, Child::E(e) if e.is("tblPrEx"))).unwrap_or(r.children.len());
+                        r.children.insert(k, Child::E(q));
+                    }
+                    let w = self.rev_mark("ins");
+                    if let Some(q) = r.child_mut("trPr") {
+                        q.children.push(Child::E(w));
+                    }
+                }
+            }
+        }
+    }
+    pub(super) fn pasted_run(&mut self, s: &str, rpr: Option<&Elem>) -> Elem {
+        let r = self.run(s, rpr);
+        if !self.doc.track_changes {
+            return r;
+        }
+        let mut w = self.rev_mark("ins");
+        w.children.push(Child::E(r));
+        w
+    }
+    /// Each group of runs of a paragraph, or of a link of it, inside a change.
+    fn wrap_inserted(&mut self, x: &mut Elem) {
+        let mut v: Vec<Child> = vec![];
+        for mut h in std::mem::take(&mut x.children) {
+            match &mut h {
+                Child::E(e) if e.is("r") => {
+                    if let Some(Child::E(w)) = v.last_mut().filter(|w| matches!(w, Child::E(w) if w.is("ins"))) {
+                        w.children.push(h);
+                    } else {
+                        let mut w = self.rev_mark("ins");
+                        w.children.push(h);
+                        v.push(Child::E(w));
+                    }
+                    continue;
+                }
+                Child::E(e) if matches!(e.local(), "hyperlink" | "smartTag" | "fldSimple") => self.wrap_inserted(e),
+                _ => {}
+            }
+            v.push(h);
+        }
+        x.children = v;
+    }
+    /// The runs of a paragraph that this author has not just inserted.
+    pub(super) fn not_own(&self, p: &Elem) -> HashSet<u32> {
+        fn go(e: &Editor, x: &Elem, v: &mut HashSet<u32>) {
+            for y in x.elems().filter(|y| !matches!(y.local(), "pPr" | "txbxContent") && !(y.is("ins") && e.is_own(y))) {
+                if y.is("r") {
+                    v.insert(y.id);
+                }
+                go(e, y, v);
+            }
+        }
+        let mut v = HashSet::new();
+        go(self, p, &mut v);
+        v
+    }
+    /// Keeps in a `rPr` or a `pPr` how it was, as a tracked change, if it is another now.
+    pub(super) fn note_format(&mut self, now: &mut Elem, mut old: Elem) {
+        let kind = format!("{}Change", now.local());
+        let own_mark = now.child("rPr").and_then(|r| r.child("ins")).is_some_and(|m| self.is_own(m));
+        if own_mark || now.child(&kind).is_some() || format!("{:?}", now.to_node()) == format!("{:?}", old.to_node()) {
+            return;
+        }
+        for n in ["rPr", "sectPr", "ins", "del", "moveFrom", "moveTo"] {
+            old.remove(n);
+        }
+        let mut c = self.rev_mark(&kind);
+        c.children.push(Child::E(self.tree.copy(&old)));
+        now.children.push(Child::E(c));
+    }
+    /// Deletes a selection, leaving it marked as deleted. Returns where it begins and where it ends.
+    pub(super) fn delete_tracked(&mut self, s: Selection) -> R<Selection> {
         let (a, b) = self.reach(s);
         if a == b {
-            return Ok(a);
+            return Ok((a, a));
         }
         let ps = self.spans((a, b));
         let (pa, ia, _) = self.place(a.p)?;
@@ -254,24 +339,32 @@ impl Editor {
         let root = self.root(pa);
         let consecutive = pa == pb && root.find(pa).is_some_and(|x| x.children[ia..=ib].iter().all(|h| !matches!(h, Child::E(e) if !e.is("p"))));
         let mut v = vec![];
+        let mut end = b;
         for p in &ps {
             let mut f = self.fonts(*p);
             let (d, h) = (if *p == a.p { a.i } else { 0 }, if *p == b.p { b.i } else { len(&f) });
             let (pp, i, mut e) = self.place(*p)?;
-            self.strike_at(&mut e, &mut f, d, h);
-            v.push((pp, i, e));
+            let removed = self.strike_at(&mut e, &mut f, d, h);
+            if *p == b.p {
+                end.i -= removed;
+            }
+            v.push((pp, i, e, len(&f)));
         }
         if !consecutive || v.len() < 2 {
-            for (pp, i, e) in v {
+            for (pp, i, e, _) in v {
                 self.set_paragraph(pp, i, e);
             }
-            return Ok(a);
+            return Ok((a, end));
         }
         // The paragraph marks in between are left deleted; those the author added are removed.
+        let lengths: Vec<u32> = v.iter().map(|x| x.3).collect();
         let mut es: Vec<Elem> = v.into_iter().map(|x| x.2).collect();
         for k in (0..es.len() - 1).rev() {
             let custom = es[k].child("pPr").and_then(|x| x.child("rPr")).and_then(|x| x.child("ins")).is_some_and(|x| self.is_own(x));
             if custom {
+                if end.p == es[k + 1].id {
+                    end = TextPos { p: es[k].id, i: end.i + lengths[k] };
+                }
                 let mut next = es.remove(k + 1);
                 take_mark(&mut es[k], &next);
                 self.join_at(&mut es[k], &mut next, false, false);
@@ -283,7 +376,7 @@ impl Editor {
             self.touched.insert(e.id);
         });
         self.subst(pa, ia, ib - ia + 1, es.into_iter().map(Child::E).collect());
-        Ok(a)
+        Ok((a, end))
     }
 
     // ---------- Accept and reject ----------

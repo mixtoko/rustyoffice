@@ -18,6 +18,70 @@ impl Editor {
         let b = self.last_or_first(text, true)?;
         Some((TextPos { p: self.last_or_first(text, false)?, i: 0 }, TextPos { p: b, i: self.len(b) }))
     }
+    /// The table a place is in, seen from another one outside it: its ends. `None` if there is
+    /// none between them.
+    pub fn table_away(&self, at: u32, from: u32) -> Option<Selection> {
+        let t = self.root(at).at_path(&self.away(at, from)?)?;
+        let b = self.last_or_first(t, true)?;
+        Some((TextPos { p: self.last_or_first(t, false)?, i: 0 }, TextPos { p: b, i: self.len(b) }))
+    }
+    fn away(&self, at: u32, from: u32) -> Option<Vec<usize>> {
+        if at == from || !self.same_text(at, from) || self.part_of_id(at) != self.part_of_id(from) {
+            return None;
+        }
+        let (r, mut c, d) = (self.root(at), self.path(at)?, self.path(from)?);
+        let same = c.iter().zip(&d).take_while(|x| x.0 == x.1).count();
+        for k in same + 1..c.len() {
+            match r.at_path(&c[..k]) {
+                Some(x) if x.is("tbl") => {
+                    c.truncate(k);
+                    return Some(c);
+                }
+                Some(x) if x.is("txbxContent") => return None,
+                _ => {}
+            }
+        }
+        None
+    }
+    /// What a selection takes when one of its ends is in a table and the other out of it: all the
+    /// table. In the order it came.
+    pub fn spread(&self, s: Selection) -> Selection {
+        let (a, b) = (self.table_away(s.0.p, s.1.p), self.table_away(s.1.p, s.0.p));
+        if a.is_none() && b.is_none() {
+            return s;
+        }
+        let forwards = self.normalized(s) == s;
+        let end = |t: Option<Selection>, p: TextPos, first: bool| t.map_or(p, |t| if first { t.0 } else { t.1 });
+        (end(a, s.0, forwards), end(b, s.1, !forwards))
+    }
+    /// Copies between two places that do not hang from the same element, if what is between is
+    /// text and whole tables. It begins and ends with a paragraph.
+    pub(super) fn copy_across(&self, a: TextPos, b: TextPos) -> Option<Clip> {
+        if self.part_of_id(a.p) != self.part_of_id(b.p) {
+            return None;
+        }
+        let (ca, cb) = (self.path(a.p)?, self.path(b.p)?);
+        let n = ca.iter().zip(&cb).take_while(|x| x.0 == x.1).count();
+        let parent = self.root(a.p).at_path(&ca[..n]).filter(|x| holds_blocks(x))?;
+        let (ia, ib) = (*ca.get(n)?, *cb.get(n)?);
+        let mut v: Vec<Elem> = parent.children[ia..=ib].iter().filter_map(|h| if let Child::E(e) = h { Some(e.clone()) } else { None }).collect();
+        let is_end = |e: &Elem, p: u32| e.id == p || e.is("tbl");
+        if !is_end(v.first()?, a.p) || !is_end(v.last()?, b.p) {
+            return None;
+        }
+        let last = v.len() - 1;
+        if v[last].is("p") {
+            delete_in(&mut v[last], &self.fonts(b.p), b.i, self.len(b.p));
+        } else {
+            v.push(Elem::new(0, &format!("{}:p", self.pre)));
+        }
+        if v[0].is("p") {
+            delete_in(&mut v[0], &self.fonts(a.p), 0, a.i);
+        } else {
+            v.insert(0, Elem::new(0, &format!("{}:p", self.pre)));
+        }
+        Some(Clip(v, self.part_at(a.p), true))
+    }
     /// The first paragraph of an element, or the last one, without going into its boxes.
     fn last_or_first(&self, e: &Elem, last: bool) -> Option<u32> {
         let one = |h: &Child| match h {

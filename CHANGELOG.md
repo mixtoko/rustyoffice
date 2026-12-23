@@ -16,6 +16,26 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
 
 ### Fixed
+- **RustyWriter: the everyday keys leave the same as in other word processors.** The same gestures were done here and in LibreOffice,
+  and what was different without a reason is now the same:
+  - What Find selects in a text just opened stays selected when the box is closed; before, the cursor went to the start.
+  - A selection that goes into a table, or comes out of it, takes the whole table: it is seen, copied, deleted and formatted
+    with the text. Before, deleting only emptied some cells, and copying gave nothing.
+  - Page numbers, dates and the other fields are deleted, replaced, copied and formatted with the text around them, and with
+    Backspace.
+  - Pasting whole lines no longer changes the format of the paragraph that follows, and a whole heading or item pasted on an empty
+    line is still one.
+  - The buttons for bold, italic, underline and lists turn on for all of a mixed selection, instead of turning it off.
+  - Backspace at the start of an item takes its number and leaves the text where it is; then the indent, and then joins it.
+  - Tab over several items changes their level, and before a heading made in LibreOffice it writes a tab.
+  - A picture or a box that floats is no longer in the way of the arrows, Backspace, Delete and Enter, and the keys stay in the
+    text of a box instead of going to the one behind.
+  - Down goes from the last line of a column to the top of the next, and Shift with Up or Down on the first or last line selects the
+    rest of it.
+  - Comments and bookmarks go with their text when it is deleted, and come along when it is cut and pasted.
+- **With the changes tracked, what is pasted is marked as inserted and a change of format is recorded too**, and the cursor goes past
+  what Delete strikes out: what is typed over a selection comes after it.
+- Notes are saved in the order of the text: after moving or copying one, LibreOffice showed them exchanged.
 - **RustyWriter: selecting everything in a document with a header, a footer or notes selects its text**, or that
   of the note, header or text box the cursor is in, and it can be deleted and replaced. Until now nothing was
   deleted, and what was typed went to the end. Copying a selection of several pages as plain text no longer brings

@@ -3140,6 +3140,8 @@ mod file_tests;
 #[cfg(test)]
 mod word_tests;
 #[cfg(test)]
+mod same_edits_tests;
+#[cfg(test)]
 mod equation_tests;
 #[cfg(test)]
 mod writer_tests;

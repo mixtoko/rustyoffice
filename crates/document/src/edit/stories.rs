@@ -1,0 +1,56 @@
+//! The text the cursor moves in: a box is one of its own, and what floats is not in the way.
+use super::*;
+
+impl Editor {
+    /// The box a paragraph is in, the closest one, or zero.
+    fn box_of(&self, p: u32) -> u32 {
+        let Some(c) = self.path(p) else { return 0 };
+        let r = self.root(p);
+        (0..c.len()).rev().find_map(|k| r.at_path(&c[..k]).filter(|x| x.is("txbxContent"))).map_or(0, |x| x.id)
+    }
+    /// Whether the cursor can go with the keys from one paragraph to another: both are in the
+    /// body, or in the same box, note, header or footer.
+    pub fn same_story(&self, a: u32, b: u32) -> bool {
+        a == b || self.same_text(a, b) && self.box_of(a) == self.box_of(b)
+    }
+    /// The paragraph before or after in the same story: a box anchored between is not entered,
+    /// nor left from inside.
+    pub fn story_neighbor(&self, p: u32, d: i32) -> Option<u32> {
+        let own = self.box_of(p);
+        let mut q = p;
+        loop {
+            q = self.neighbor(q, d)?;
+            if self.box_of(q) == own {
+                return Some(q);
+            }
+            // Out of the box: there is no more of it.
+            if own != 0 && !self.root(q).find(own).is_some_and(|b| b.find(q).is_some()) {
+                return None;
+            }
+        }
+    }
+    /// The place past the floating objects next to it: they are anchored there, but in the text
+    /// there is nothing to stop at.
+    pub fn past_floats(&self, s: TextPos, d: i32) -> TextPos {
+        let Some(p) = self.paragraph(s.p) else { return s };
+        let floats = |c: &RunContent| matches!(c, RunContent::Object(o) if o.anchor.is_some());
+        if !p.chunks.iter().any(|c| floats(&c.content)) {
+            return s;
+        }
+        let (mut at, mut spans) = (0, vec![]);
+        for c in &p.chunks {
+            let n = c.content.len() as u32;
+            if floats(&c.content) {
+                spans.push((at, at + n));
+            }
+            at += n;
+        }
+        let mut i = s.i;
+        if d > 0 {
+            spans.iter().for_each(|(a, b)| if *a == i { i = *b });
+        } else {
+            spans.iter().rev().for_each(|(a, b)| if *b == i { i = *a });
+        }
+        TextPos { i, ..s }
+    }
+}
