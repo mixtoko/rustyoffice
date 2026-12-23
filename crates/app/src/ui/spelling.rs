@@ -292,6 +292,7 @@ impl App {
             Some(s) => s.iter().enumerate().map(|(i, s)| op(s.clone(), "", Action::Spell(Oo::Change(i as u8)))).collect(),
         };
         v.extend([rule(), op("Ignorar todo", "", Action::Spell(Oo::IgnoreAll)), op("Añadir al diccionario", "", Action::Spell(Oo::Add)), rule(), op("Ortografía…", "F7", Action::Spell(Oo::Check))]);
+        v.extend(self.misspelled_link());
         v
     }
     /// The chosen word, if it still belongs to the tab in view.
@@ -807,6 +808,24 @@ mod tests {
         assert_eq!(vw(&mut b).marked(), ["casaa"]);
         b.key(Key::Char('z'), true);
         assert_eq!(text(&mut b), "hola camion mundo casaa");
+        // One that is a link can still be followed, copied and removed.
+        let link = |b: &Bench| {
+            let Some(bar::Menu { what: bar::List::Options(v), .. }) = &b.app.menu else { panic!("sin menú") };
+            v.iter().any(|o| o.order == Some(Action::Writer(super::super::writer::Extra::CopyLink)))
+        };
+        b.paint();
+        let (x, y) = vw(&mut b).misspelling_point(0).unwrap();
+        right_click(&mut b, x, y);
+        assert!(!link(&b));
+        b.app.menu = None;
+        b.app.make(Action::All);
+        b.app.edit_word(|e, s| e.set_link(s, "https://example.org", ""));
+        b.paint();
+        let (x, y) = vw(&mut b).misspelling_point(0).unwrap();
+        right_click(&mut b, x, y);
+        assert!(link(&b));
+        b.app.menu = None;
+        b.app.make(Action::Undo);
         // Outside a marked word the usual menu appears.
         b.paint();
         let c = b.app.content;

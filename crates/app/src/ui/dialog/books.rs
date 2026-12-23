@@ -189,6 +189,10 @@ impl App {
         g.reread(&v.workbook);
         self.open_dialog(Box::new(g), vec![], LIST);
     }
+    /// The labels dialog asks for the file with the data: it comes back to it.
+    pub(super) fn ask_labels_data(&mut self) {
+        self.books.asking = true;
+    }
     /// The file dialog that the list, or the headers, have asked for.
     pub(in super::super) fn books_file(&mut self) -> Option<WindowCommand> {
         if std::mem::take(&mut self.dialog_picture) {

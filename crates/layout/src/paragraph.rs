@@ -728,6 +728,20 @@ impl Engine<'_> {
                     line(&mut l.d.cmds, y + g * 2., g, color, pt);
                 }
             }
+            if let Some((k, c)) = a.prop.overline {
+                let y = base - a.rise - a.size * 0.9;
+                let color = rev.or(c).unwrap_or(color);
+                match k {
+                    Underline::Wave => wave(&mut l.d.cmds, x, y - g, w, g, color),
+                    Underline::Thick => line(&mut l.d.cmds, y, g * 2., color, Dash::Solid),
+                    Underline::Points => line(&mut l.d.cmds, y, g, color, Dash::Points),
+                    Underline::Dashed => line(&mut l.d.cmds, y, g, color, Dash::Dashed),
+                    _ => line(&mut l.d.cmds, y, g, color, Dash::Solid),
+                }
+                if k == Underline::Double {
+                    line(&mut l.d.cmds, y - g * 2., g, color, Dash::Solid);
+                }
+            }
             let mut rule = |y: f32| {
                 if w > 0. {
                     l.d.cmds.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y, thickness: g, color, dash: Dash::Solid });

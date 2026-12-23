@@ -4127,7 +4127,19 @@ tecla::Espacio	Espace
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Faites glisser sur la page pour la dessiner. Un clic la place à sa taille habituelle ; Entrée permet de saisir la taille ; Échap annule.
 Aquí no se puede dibujar: empieza dentro de la página	Impossible de dessiner ici : commencez dans la page
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Pour un graphique, choisissez des colonnes ayant les mêmes lignes, ou des lignes ayant les mêmes colonnes
+Apellidos	Nom de famille
+Código postal	Code postal
+Elegir archivo…	Choisir un fichier…
+Insertar un campo…	Insérer un champ…
+País	Pays
+Provincia	Province
+Copiar la dirección del enlace	Copier l'adresse du lien
+Insertar leyenda…	Insérer une légende…
+Color de fondo de la celda…	Couleur de fond de la cellule…
+Sombreado: otro color…	Ombrage : autre couleur…
 1 imagen	1 image
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	N’importe qui pourra lire la copie. Un PDF se protège avec son propre mot de passe dans l’onglet Sécurité, lors de l’export.
 Cualquiera podrá leerlos.	N’importe qui pourra les lire.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} existe déjà et c’est un autre type de fichier : il n’est pas remplacé. Le document vient d’abord, puis le résultat.
+Suprarrayado	Trait au-dessus
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word n'a pas de trait au-dessus du texte et ne l'affichera pas. En ODT, LibreOffice l'affiche aussi.

@@ -4127,7 +4127,19 @@ tecla::Espacio	Spazio
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Trascina sulla pagina per disegnarla. Un clic la inserisce con le dimensioni consuete; Invio permette di scriverle; Esc annulla.
 Aquí no se puede dibujar: empieza dentro de la página	Qui non si può disegnare: inizia dentro la pagina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Per un grafico, scegli colonne con le stesse righe o righe con le stesse colonne
+Apellidos	Cognome
+Código postal	CAP
+Elegir archivo…	Scegli file…
+Insertar un campo…	Inserisci un campo…
+País	Paese
+Provincia	Provincia
+Copiar la dirección del enlace	Copia indirizzo del collegamento
+Insertar leyenda…	Inserisci didascalia…
+Color de fondo de la celda…	Colore di sfondo della cella…
+Sombreado: otro color…	Ombreggiatura: altro colore…
 1 imagen	1 immagine
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Chiunque potrà leggere la copia. Un PDF si protegge con una propria password nella scheda Sicurezza, durante l’esportazione.
 Cualquiera podrá leerlos.	Chiunque potrà leggerli.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} esiste già ed è un altro tipo di file: non viene sovrascritto. Prima va il documento e poi il risultato.
+Suprarrayado	Sopralineato
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word non ha la sopralineatura e non la mostrerà. In ODT si vede anche in LibreOffice.

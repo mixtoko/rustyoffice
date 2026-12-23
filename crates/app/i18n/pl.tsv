@@ -4063,7 +4063,19 @@ tecla::Espacio	Spacja
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Przeciągnij po stronie, aby narysować. Kliknięcie wstawia kształt w zwykłym rozmiarze; Enter pozwala wpisać rozmiar; Esc anuluje.
 Aquí no se puede dibujar: empieza dentro de la página	Tutaj nie można rysować: zacznij wewnątrz strony
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Do wykresu wybierz kolumny z tymi samymi wierszami albo wiersze z tymi samymi kolumnami
+Apellidos	Nazwisko
+Código postal	Kod pocztowy
+Elegir archivo…	Wybierz plik…
+Insertar un campo…	Wstaw pole…
+País	Kraj
+Provincia	Województwo
+Copiar la dirección del enlace	Kopiuj adres łącza
+Insertar leyenda…	Wstaw podpis…
+Color de fondo de la celda…	Kolor tła komórki…
+Sombreado: otro color…	Cieniowanie: inny kolor…
 1 imagen	1 obraz
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Każdy będzie mógł przeczytać kopię. Plik PDF zabezpiecza się własnym hasłem na karcie Bezpieczeństwo podczas eksportu.
 Cualquiera podrá leerlos.	Każdy będzie mógł je przeczytać.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} już istnieje i jest plikiem innego rodzaju: nie zostanie zastąpiony. Najpierw podaje się dokument, a potem wynik.
+Suprarrayado	Nadkreślenie
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word nie ma nadkreślenia i go nie pokaże. W ODT widać je także w LibreOffice.

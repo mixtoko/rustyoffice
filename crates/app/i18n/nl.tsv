@@ -4063,7 +4063,19 @@ tecla::Espacio	Spatie
 Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Sleep op de pagina om te tekenen. Een klik plaatst de vorm op de gewone grootte; met Enter typt u de grootte; Esc annuleert.
 Aquí no se puede dibujar: empieza dentro de la página	Hier kunt u niet tekenen: begin binnen de pagina
 Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Kies voor een diagram kolommen met dezelfde rijen, of rijen met dezelfde kolommen
+Apellidos	Achternaam
+Código postal	Postcode
+Elegir archivo…	Bestand kiezen…
+Insertar un campo…	Veld invoegen…
+País	Land
+Provincia	Provincie
+Copiar la dirección del enlace	Linkadres kopiëren
+Insertar leyenda…	Bijschrift invoegen…
+Color de fondo de la celda…	Achtergrondkleur van de cel…
+Sombreado: otro color…	Arcering: andere kleur…
 1 imagen	1 afbeelding
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Iedereen kan de kopie lezen. Een pdf beveilig je met een eigen wachtwoord op het tabblad Beveiliging, bij het exporteren.
 Cualquiera podrá leerlos.	Iedereen kan ze lezen.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} bestaat al en is een ander soort bestand: het wordt niet overschreven. Eerst komt het document en daarna het resultaat.
+Suprarrayado	Bovenstrepen
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word kent geen bovenstreping en laat die niet zien. In ODT toont LibreOffice die ook.

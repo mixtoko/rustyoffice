@@ -38,14 +38,16 @@ pub fn underline_word(u: Sub) -> &'static str {
 pub fn underline_rtf(u: Sub) -> &'static str {
     row(u).6
 }
-pub fn odf_underline(t: &E) -> Option<Sub> {
-    let style = t.attr("style:text-underline-style")?;
-    let double = t.attr("style:text-underline-type") == Some("double");
-    let width = match t.attr("style:text-underline-width") {
+/// The underline or the overline (`which`) of an ODF style.
+pub fn odf_line(t: &E, which: &str) -> Option<Sub> {
+    let of = |k: &str| t.attr(&format!("style:text-{which}-{k}"));
+    let style = of("style")?;
+    let double = of("type") == Some("double");
+    let width = match of("width") {
         Some("bold" | "thick") => "bold",
         _ => "auto",
     };
-    let words = t.attr("style:text-underline-mode") == Some("skip-white-space");
+    let words = of("mode") == Some("skip-white-space");
     if style == "none" {
         return Some(Sub::No);
     }
@@ -54,23 +56,23 @@ pub fn odf_underline(t: &E) -> Option<Sub> {
     Some(found.map_or(Sub::Simple, |r| r.0))
 }
 pub fn underline_odf(c: &PropC, o: &mut String) {
-    let Some(u) = c.underline else { return };
+    line_odf("underline", c.underline, c.underline_color.as_deref(), o);
+    line_odf("overline", c.overline, c.overline_color.as_deref(), o);
+}
+fn line_odf(which: &str, u: Option<Sub>, color: Option<&str>, o: &mut String) {
+    let Some(u) = u else { return };
     let (_, _, style, kind, width, mode, _) = *row(u);
-    let _ = write!(o, " style:text-underline-style=\"{style}\"");
+    let _ = write!(o, " style:text-{which}-style=\"{style}\"");
     if u == Sub::No {
         return;
     }
     for (k, v) in [("type", kind), ("mode", mode), ("width", width)] {
         if !v.is_empty() {
-            let _ = write!(o, " style:text-underline-{k}=\"{v}\"");
+            let _ = write!(o, " style:text-{which}-{k}=\"{v}\"");
         }
     }
-    match c.underline_color.as_deref().filter(|k| *k != "auto") {
-        Some(k) => {
-            let _ = write!(o, " style:text-underline-color=\"#{}\"", xml_escape(k));
-        }
-        None => o.push_str(" style:text-underline-color=\"font-color\""),
-    }
+    let color = color.filter(|k| *k != "auto").map_or("font-color".to_string(), |k| format!("#{}", xml_escape(k)));
+    let _ = write!(o, " style:text-{which}-color=\"{color}\"");
 }
 
 /// Emphasis marks: Word's name, ODF's and RTF's.
