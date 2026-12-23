@@ -10,6 +10,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pasting many cells that bring conditional formats or validation takes about half as long.
 
 ### Fixed
+- **RustyCalc: a row copied whole and pasted over another came out repeated to the end of the row** if the sheet used 1, 2, 4, 8… columns.
+  It goes once, and nothing is left of what the row had, also when it was longer.
+- RustyCalc: empty cells of a column or a row with a format are pasted with it, as they are seen, and copying the whole sheet no longer
+  writes each of its empty cells.
+- **RustyCalc: saving a big sheet many times while working took more and more memory.** What is kept to undo has a limit that counts the
+  copies of the sheet too.
+- **RustyCalc: giving a height to all the rows of a sheet with something near its last row wrote a million rows**, and saving it took
+  seconds. Only the rows with something say it.
+- **RustyCalc: giving a format to the whole sheet, or to whole rows, made a thousand empty cells for each row** when the rows or the columns
+  already had a format, and the book took hundreds of megabytes. And formatting whole columns many times left thousands of column entries
+  that said the same in the file, which made each change and each saving slower.
+- Typing where a comment spans several paragraphs reads only the paragraph again, not the whole document with each letter.
 - **RustyImpress: cutting a whole paragraph changed the level and the look of the next one**, and pasting it back before another did too.
 - **Changing the chapters of a signed master document took away its signatures without saying so.** It asks first.
 - RustyWriter: a signature line that is pasted has a number of its own, and changing one keeps the signing program it was made for.
