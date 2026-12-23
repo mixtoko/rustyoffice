@@ -33,6 +33,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **RustyWriter shows the comments made with nothing selected**, as LibreOffice leaves them: they were kept in the file but not seen.
 - **Typing in the header of a long document no longer jumps to another page.**
+- In RustyWriter: next and previous comment, in Edit > Comments; accepting or rejecting "this change" away from one goes to
+  the next, instead of deciding on it unseen; F9 no longer moves the page numbers of an index made by LibreOffice; a new footnote
+  looks like those the document has; the first header of a document of LibreOffice is not at the edge of the paper; going to the
+  beginning shows the top of the page; and in German, Italian and Polish the text after "Sehr geehrte Frau Müller," stays in lower case.
+- The headings of our ODT files are the "Heading 1" of LibreOffice, also when they come from Word in another language.
+- The sides of a table no longer stick out a pixel below its last line.
+- With several sheets grouped, the one in view stands out; the arrows of a list start at the choice there is.
 
 ### Speed and size
 - Curves are curves in PDF, and in the SVG that RustyDraw exports: circles, rounded corners, free shapes, pies and Fontwork are smooth

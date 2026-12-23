@@ -204,7 +204,7 @@ impl App {
             }
             Open::MoveSheet(i) => {
                 let names = l.sheets.iter().map(|h| h.name.clone()).collect();
-                (Box::new(MoveSheet { sheet: i as usize, names, target: (i as usize + 1).min(l.sheets.len()), copy: false }), vec![], 10)
+                (Box::new(MoveSheet { sheet: i as usize, names, target: (i as usize + 1).min(l.sheets.len()), copy: l.sheets.len() == 1 }), vec![], 10)
             }
             Open::SheetColor(i) => {
                 let color = l.sheets.get(i as usize).and_then(|h| h.tab_color);

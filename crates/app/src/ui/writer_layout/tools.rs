@@ -36,6 +36,7 @@ pub(in crate::ui) enum Tool {
     // Review.
     DeleteComments,
     HideComments,
+    NextComment(bool),
     /// Accepts or rejects the change here and goes to the next one.
     DecideNext(bool),
 }
@@ -135,7 +136,7 @@ impl App {
             return vec![];
         }
         let shown = format!("{}{}", if v.comments_hidden() { "     " } else { "✓ " }, crate::lang::tr("Ver los comentarios"));
-        vec![op(shown, "", tool(Tool::HideComments)), op("Eliminar todos los comentarios", "", tool(Tool::DeleteComments))]
+        vec![op("Comentario siguiente", "", tool(Tool::NextComment(true))), op("Comentario anterior", "", tool(Tool::NextComment(false))), op(shown, "", tool(Tool::HideComments)), op("Eliminar todos los comentarios", "", tool(Tool::DeleteComments))]
     }
     /// In the menu of an object.
     pub(super) fn object_tools(image: bool, shape: bool, wrapper: Wrapper) -> Vec<bar::Choice> {
@@ -248,13 +249,34 @@ impl App {
                 }
             }
             Tool::DeleteComments => self.edit_word(|e, s| e.delete_all_comments(s)),
+            Tool::NextComment(forward) => {
+                let _ = self.prepare_word();
+                if let Some(v) = self.vw_layout() {
+                    let now = v.current_selection().map(|s| s.1);
+                    let next = v.editor().and_then(|e| {
+                        // In the order of the text; after the last one, the first.
+                        let at = |p: document::edit::TextPos| (e.order_of(p.p), p.i);
+                        let mut all: Vec<_> = e.outline().into_iter().filter(|x| matches!(x.kind, document::edit::EntryKind::Comment)).map(|x| x.position).collect();
+                        all.sort_by_key(|p| at(*p));
+                        let now = now.map(at);
+                        let beyond = |p: &&document::edit::TextPos| now.is_none_or(|n| if forward { at(**p) > n } else { at(**p) < n });
+                        if forward { all.iter().find(beyond).or(all.first()) } else { all.iter().rev().find(beyond).or(all.last()) }.copied()
+                    });
+                    if let Some(p) = next {
+                        v.go_to_pos((p, p));
+                    }
+                }
+            }
             Tool::HideComments => {
                 if let Some(v) = self.vw_layout() {
                     v.hide_comments(!v.comments_hidden());
                 }
             }
             Tool::DecideNext(accept) => {
-                let done = self.in_word(|v, f| v.edit(f, |e, s| e.decide(s, accept)));
+                let done = self.in_word(|v, f| match v.current_selection().zip(v.editor()).is_none_or(|(s, e)| e.in_change(s)) {
+                    true => v.edit(f, |e, s| e.decide(s, accept)).map(|_| ()),
+                    false => Ok(()),
+                });
                 if done.is_some() {
                     return self.make(Action::Writer(crate::ui::writer::Extra::NextChange(1)));
                 }

@@ -433,8 +433,12 @@ fn encode(s: &str) -> String {
 impl OdtWriter<'_> {
     fn assign_names(&mut self) {
         let mut used = std::collections::HashSet::new();
+        let known = |s: &Style| KNOWN.iter().find(|c| c.1 == s.id || c.0 == s.id);
+        let by_id: std::collections::BTreeSet<&str> = self.d.styles.iter().filter_map(|s| Some(known(s)?.0)).collect();
         for s in &self.d.styles {
-            let n = match KNOWN.iter().find(|c| c.1 == s.id || c.0 == s.id) {
+            // Word gives the styles it comes with an identifier in its own language (`Ttulo1`): the name says which one it is.
+            let by_name = || KNOWN.iter().find(|c| c.2.eq_ignore_ascii_case(&s.name) && !by_id.contains(&c.0));
+            let n = match known(s).or_else(by_name) {
                 Some(c) => c.0.to_string(),
                 None if s.id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') && !s.id.is_empty() => s.id.clone(),
                 None => encode(&s.name),

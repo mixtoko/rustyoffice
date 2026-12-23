@@ -241,6 +241,21 @@ fn the_index_is_as_wide_as_its_section() {
     assert!(x.contains("w:pos=\"12000\"") && !x.contains("w:pos=\"6000\""), "{x}");
 }
 
+/// The stops of the styles of LibreOffice, before the edge of the text, do not catch the page numbers.
+#[test]
+fn the_stops_of_the_style_give_way_to_that_of_the_index() {
+    let mut q = ooxml::Package::from_bytes(editor_with("<w:p><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr><w:r><w:t>uno</w:t></w:r></w:p>").bytes().unwrap()).unwrap();
+    let styles = String::from_utf8(q.part("word/styles.xml").unwrap()).unwrap();
+    let toc = "<w:style w:type=\"paragraph\" w:styleId=\"TOC1\"><w:name w:val=\"toc 1\"/><w:pPr><w:tabs><w:tab w:val=\"right\" w:pos=\"2355\"/></w:tabs></w:pPr></w:style></w:styles>";
+    q.set("word/styles.xml", styles.replace("</w:styles>", toc).into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    let s = e.start();
+    e.insert_toc((s, s), &|_| Some(1)).unwrap();
+    let entry = e.doc.sections[0].blocks.iter().find_map(|b| if let crate::Block::Paragraph(p) = b { p.text().contains("uno\t1").then_some(p) } else { None }).unwrap();
+    assert_eq!(entry.prop.tabs.len(), 1, "{:?}", entry.prop.tabs);
+    assert!(entry.prop.tabs[0].pos > 120.);
+}
+
 /// A new index takes the place of what is selected, whatever is around it, in one undo step.
 #[test]
 fn an_index_replaces_the_selection() {

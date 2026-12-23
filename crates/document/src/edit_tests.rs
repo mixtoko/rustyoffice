@@ -670,6 +670,25 @@ fn footnotes_and_endnotes() {
     assert!(e.doc.notes.is_empty());
 }
 
+/// In a document with notes, a new one has the style, the mark and the gap of the others.
+#[test]
+fn a_new_footnote_is_like_the_others() {
+    let mut e = editor_with(&format!("{}{}", p("Primero"), p("Segundo")));
+    e.insert_note((pos_at(&e, 0, 7), pos_at(&e, 0, 7)), false).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/footnotes.xml").unwrap()).unwrap();
+    let i = x.find("w:id=\"1\">").unwrap() + 9;
+    let theirs = "<w:p><w:pPr><w:pStyle w:val=\"FootnoteText\"/><w:ind w:hanging=\"340\" w:left=\"340\"/></w:pPr><w:r><w:rPr><w:rStyle w:val=\"Mark\"/></w:rPr><w:footnoteRef/></w:r><w:r><w:tab/><w:t>suya</w:t></w:r></w:p></w:footnote></w:footnotes>";
+    q.set("word/footnotes.xml", format!("{}{theirs}", &x[..i]).into_bytes());
+    let mut e = Editor::new(q.write().unwrap()).unwrap();
+    let s = e.insert_note((pos_at(&e, 1, 7), pos_at(&e, 1, 7)), false).unwrap();
+    e.write(s, "mía", &[]).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/footnotes.xml").unwrap()).unwrap();
+    let mine = &x[x.find("w:id=\"2\"").unwrap()..];
+    assert!(["\"FootnoteText\"", "w:left=\"340\"", "\"Mark\"", "<w:tab/>", "mía"].iter().all(|s| mine.contains(s)) && !mine.contains("w:sz") && !mine.contains("suya"), "{mine}");
+}
+
 #[test]
 fn links_bookmarks_and_references() {
     let mut e = editor_with(&format!("{}{}", p("Ver la web de antes"), p("Aquí")));
