@@ -582,23 +582,30 @@ impl<'a> RtfWriter<'a> {
         let mut ids: Vec<usize> = self.nums.iter().map(|n| n.list).collect();
         ids.light_sort();
         ids.dedup();
-        for id in ids {
-            let _ = write!(o, "\n{{\\list\\listtemplateid{}", id + 1);
+        // The numbering that begins again is another list, with the same levels: LibreOffice does not
+        // look at where an override begins, and it went on counting.
+        let all: Vec<(usize, Vec<u32>)> = ids.iter().map(|id| (*id, vec![])).chain(self.nums.iter().filter(|n| !n.starts.is_empty()).map(|n| (n.list, n.starts.clone()))).collect();
+        for (at, (id, starts)) in all.iter().enumerate() {
+            let _ = write!(o, "\n{{\\list\\listtemplateid{}", at + 1);
             for k in 0..9 {
                 // All nine have to be there.
                 let none = Level { format: NumFormat::Nothing, text: String::new(), continues: Continue::Nothing, left: 0., indent: 0., ..Default::default() };
-                let l = d.lists[id].levels.get(k).unwrap_or(&none);
-                self.level(l, &mut o);
+                let mut l = d.lists[*id].levels.get(k).unwrap_or(&none).clone();
+                l.start = starts.get(k).copied().unwrap_or(l.start);
+                self.level(&l, &mut o);
             }
-            let _ = write!(o, "{{\\listname ;}}\\listid{}}}", id + 1);
+            let _ = write!(o, "{{\\listname ;}}\\listid{}}}", at + 1);
         }
+        let mut apart = ids.len();
         o.push_str("}\n{\\*\\listoverridetable");
         for (k, n) in self.nums.iter().enumerate() {
-            let _ = write!(o, "\n{{\\listoverride\\listid{}\\listoverridecount{}", n.list + 1, n.starts.len());
-            for s in &n.starts {
-                let _ = write!(o, "{{\\lfolevel\\listoverridestartat\\levelstartat{}}}", s.min(&32_767));
-            }
-            let _ = write!(o, "\\ls{}}}", k + 1);
+            let id = if n.starts.is_empty() {
+                ids.binary_search(&n.list).unwrap_or(0) + 1
+            } else {
+                apart += 1;
+                apart
+            };
+            let _ = write!(o, "\n{{\\listoverride\\listid{id}\\listoverridecount0\\ls{}}}", k + 1);
         }
         o + "}\n"
     }
@@ -676,9 +683,11 @@ impl<'a> RtfWriter<'a> {
                         self.warn("El espacio entre las celdas de una tabla no se guarda en RTF.");
                     }
                     self.table(t);
-                    // Something has to come after a table.
+                    // Something has to come after a table, as small as it can be: in a page that the table
+                    // fills, such as an envelope, a line of text would open another one.
                     if e != End::Par || matches!(v[i + 1..].iter().find(|b| shown(b)), Some(Block::T(_))) {
-                        self.paragraph(&Paragraph::default(), e, false);
+                        let pp = PropP { before: Some(0.), after: Some(0.), line_spacing: Some(LineRule::Exact(1.)), ..Default::default() };
+                        self.paragraph(&Paragraph { pp, pc: PropC { size: Some(1.), ..Default::default() }, ..Default::default() }, e, false);
                     }
                 }
                 Block::Index(x) => self.index(x, e),
@@ -816,7 +825,7 @@ impl<'a> RtfWriter<'a> {
         // What is open, and what closes it.
         let mut open: Vec<bool> = vec![];
         let none = PropC::default();
-        for i in ins {
+        for (at, i) in ins.iter().enumerate() {
             if self.drawn && !matches!(i, Ins::FormEnd) {
                 continue;
             }
@@ -871,7 +880,8 @@ impl<'a> RtfWriter<'a> {
                     }
                 }
                 Ins::FormStart(f) => {
-                    let x = self.form(f);
+                    let shown: String = ins[at + 1..].iter().take_while(|i| !matches!(i, Ins::FormEnd)).take(50).filter_map(|i| if let Ins::Text { t, .. } = i { Some(&**t) } else { None }).collect();
+                    let x = self.form(f, &shown);
                     self.o.push_str(&x);
                     self.drawn = matches!(f.kind, FormKind::Check(_));
                     open.push(false);
@@ -930,7 +940,7 @@ impl<'a> RtfWriter<'a> {
                 }
                 Ins::ChangeEnd(_) => self.change = None,
                 Ins::FormatStart(_) => self.warn(super::docx_read::FORMAT_CHANGES),
-                Ins::FormatEnd => {}
+                Ins::FormatEnd | Ins::DeletedBreak(_) => {}
             }
         }
         self.drawn = false;
@@ -953,8 +963,8 @@ impl<'a> RtfWriter<'a> {
         let _ = write!(self.o, "{{\\*\\atrfend {i}}}{{\\*\\atnid {}}}{{\\*\\atnauthor {}}}{{\\chatn{{\\*\\annotation{{\\*\\atnref {i}}}{date}{text}}}}}", name(&initials), name(&c.author));
     }
 
-    /// The beginning of a form field, whose result goes on.
-    fn form(&mut self, f: &Form) -> String {
+    /// The beginning of a form field, whose result goes on: `shown` is its text.
+    fn form(&mut self, f: &Form, shown: &str) -> String {
         if !f.old {
             self.warn("Los controles de contenido se guardan en RTF como campos de formulario.");
         }
@@ -962,7 +972,9 @@ impl<'a> RtfWriter<'a> {
             FormKind::Check(b) => ("FORMCHECKBOX", format!("\\fftype1\\ffres{0}\\fftypetxt0\\ffhps20{{\\*\\ffname {1}}}\\ffdefres{0}", *b as u8, name(&f.name))),
             FormKind::List { items, chosen, .. } => {
                 let v: String = items.iter().take(25).map(|i| format!("{{\\*\\ffl {}}}", name(&i.0))).collect();
-                let k = chosen.unwrap_or(0).min(24);
+                // A content control only has the text of the one that is chosen, and LibreOffice only
+                // looks at the number.
+                let k = chosen.or_else(|| items.iter().position(|i| i.0 == shown)).unwrap_or(0).min(24);
                 ("FORMDROPDOWN", format!("\\fftype2\\ffres{k}\\fftypetxt0\\ffhaslistbox{{\\*\\ffname {}}}\\ffdefres{k}{v}", name(&f.name)))
             }
             _ => {
@@ -1207,7 +1219,8 @@ fn instruction(f: &Field) -> String {
         Field::Author => " AUTHOR ".into(),
         Field::File => " FILENAME ".into(),
         Field::Words => " NUMWORDS ".into(),
-        Field::Sequence(n) => format!(" SEQ {n} \\* ARABIC "),
+        Field::Sequence(s) => s.word(),
+        Field::ChapterNumber(n) => format!(" STYLEREF {n} \\s "),
         Field::Merge(n) => ooxml::word_fields::merge_instruction(n),
         Field::Next => " NEXT ".into(),
         Field::Formula(f) => format!(" ={f} "),

@@ -27,18 +27,21 @@ pub struct Pictures<'a> {
     done: HashMap<(usize, Vec<u32>), (Bytes, Option<Bytes>)>,
     /// Those that are still seen.
     seen: HashSet<usize>,
+    /// Room for the copies of repeated ones.
+    left: usize,
     /// How many were covered.
     pub covered: usize,
 }
 
 impl<'a> Pictures<'a> {
     pub fn new(secrets: &'a Secrets) -> Pictures<'a> {
-        Pictures { secrets, fonts: None, done: HashMap::new(), seen: HashSet::new(), covered: 0 }
+        Pictures { secrets, fonts: None, done: HashMap::new(), seen: HashSet::new(), left: render::tiles::MOST_POINTS, covered: 0 }
     }
     pub fn seen(&self) -> usize {
         self.seen.len()
     }
     pub fn clean(&mut self, p: &mut Page) {
+        render::tiles::apart(&mut p.commands, &mut self.left);
         let mut clips = vec![[0., 0., p.width, p.height]];
         for c in &mut p.commands {
             let clip = clips[clips.len() - 1];

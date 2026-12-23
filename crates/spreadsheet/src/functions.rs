@@ -29,10 +29,6 @@ fn name(n: &str, cv: &Conventions) -> String {
         None => n.into(),
     }
 }
-/// The message in Spanish in a Spanish locale, in English in the rest: the app shows it as it comes.
-fn message(cv: &Conventions, es: String, en: String) -> String {
-    if matches!(cv.language, Language::Es | Language::Gl | Language::Eu) { es } else { en }
-}
 /// Error name as the locale writes it (`#N/D`, `#N/A`, `#WERT!`), from its index.
 pub fn error_local(i: usize) -> &'static str {
     current().errors.get(i).copied().unwrap_or("#¿?")
@@ -117,6 +113,12 @@ pub(crate) fn tokens(f: &str) -> Vec<Token<'_>> {
                             i += 1;
                         }
                     }
+                }
+                // `2026!A1`: a sheet called as a number, without its quotes.
+                if b.get(i) == Some(&b'!') && b[begin..i].iter().all(u8::is_ascii_digit) {
+                    i += 1;
+                    v.push(Token::Ident(&f[begin..i]));
+                    continue;
                 }
                 v.push(Token::Num(&f[begin..i]));
             }
@@ -313,10 +315,10 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool) -
         i += 1;
     }
     if q.is_some() {
-        return Err(message(cv, "falta cerrar unas comillas".into(), "a quotation mark is not closed".into()));
+        return Err("falta cerrar unas comillas".into());
     }
     if brackets > 0 {
-        return Err(message(cv, "la fórmula no está bien escrita".into(), "the formula is not well formed".into()));
+        return Err("la fórmula no está bien escrita".into());
     }
     if t.contains(['@', '\u{1}']) {
         t = crate::arrays::without_signs(&t);
@@ -339,7 +341,7 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool) -
                             o.push_str(n);
                             continue;
                         }
-                        return Err(message(cv, format!("no existe la función {u}"), format!("there is no function called {u}")));
+                        return Err(format!("no existe la función {u}"));
                     };
                     o.push_str(f.prefix);
                     o.push_str(f.english);
@@ -377,7 +379,8 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool) -
     if (1..60).contains(&open) {
         o.push_str(&")".repeat(open as usize));
     }
-    let e = crate::parse::parse(&o).ok_or_else(|| message(cv, "la fórmula no está bien escrita".into(), "the formula is not well formed".into()))?;
+    let o = crate::sheet_span::quoted(&o).unwrap_or(o);
+    let e = crate::parse::parse(&o).ok_or("la fórmula no está bien escrita")?;
     arguments(&e, cv)?;
     Ok(o)
 }
@@ -440,7 +443,7 @@ fn let_params(v: &[Token]) -> (Vec<String>, Vec<usize>) {
 /// Excel considers a file with an impossible number of arguments damaged.
 fn arguments(e: &crate::parse::Expr, cv: &Conventions) -> Result<(), String> {
     use crate::parse::Expr::*;
-    let wrong = || Err(message(cv, "la fórmula no está bien escrita".into(), "the formula is not well formed".into()));
+    let wrong = || Err("la fórmula no está bien escrita".into());
     match e {
         Neg(a) | Pct(a) => arguments(a, cv),
         // `T[a]1`: something stuck to a table reference.
@@ -452,7 +455,7 @@ fn arguments(e: &crate::parse::Expr, cv: &Conventions) -> Result<(), String> {
             if let Some((min, max, _)) = crate::parse::signature(n) {
                 if !(min..=max).contains(&a.len()) {
                     let (n, few) = (name(n, cv), a.len() < min);
-                    return Err(message(cv, format!("{n} tiene {} argumentos", if few { "pocos" } else { "demasiados" }), format!("{n} has too {} arguments", if few { "few" } else { "many" })));
+                    return Err(if few { format!("{n} tiene pocos argumentos") } else { format!("{n} tiene demasiados argumentos") });
                 }
             }
             a.iter().try_for_each(|x| arguments(x, cv))
@@ -513,6 +516,12 @@ pub fn shift(f: &str, df: i64, dc: i64) -> String {
     let mut skip = 0;
     for (i, x) in v.iter().enumerate() {
         if i < skip {
+            continue;
+        }
+        // In `T1:T4!A1` only the last is a cell.
+        if let Some((_, _, n)) = crate::sheet_span::span(&v, i) {
+            v[i..i + n].iter().for_each(|x| o.push_str(x.text()));
+            skip = i + n;
             continue;
         }
         // Whole columns or rows: `A:B` and `1:3`.

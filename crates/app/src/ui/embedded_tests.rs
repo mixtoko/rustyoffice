@@ -427,6 +427,14 @@ fn pictures_of_others_are_painted_when_seen_and_kept() {
         let all = testdir::package::parts(&std::fs::read(t.join(office)).unwrap()).unwrap();
         assert!(all.iter().any(|x| x.0.contains("/media/") && x.1 == **seen), "{:?}", all.iter().map(|x| &x.0).collect::<Vec<_>>());
         assert!(!all.iter().any(|x| x.1.starts_with(b"VCLMTF") || ooxml::stand_in::of(&x.1).is_some()));
+        // With a password, too.
+        let secret = t.join(format!("clave-{odf}"));
+        b.app.tabs[0].password = Some(crate::encrypted::Protection::new(encryption::Password::take(&mut "clave".to_string()), false));
+        save(&mut b, &secret);
+        let bytes = std::fs::read(&secret).unwrap();
+        assert!(!testdir::package::parts(&bytes).unwrap().iter().any(|x| x.1.starts_with(b"VCLMTF")));
+        let read = testdir::package::parts(&crate::formats::read(&secret).unwrap().0).unwrap();
+        assert!(read.iter().any(|x| x.0.contains("/embeddings/") && ooxml::embedded::format(&x.1).is_some_and(|f| f.kind == Kind::Sheet)));
         // Nothing keeps the file once it is closed.
         while !b.app.tabs.is_empty() {
             b.app.close(0);

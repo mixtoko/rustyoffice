@@ -35,10 +35,17 @@ Metti il cursore dopo la parola.
 Per cambiare i numeri o il posto:
 * Ripetere i titoli di una tabella | riga di intestazione su ogni pagina
 Metti il cursore nella tabella.
-Spunta {}.
+Scrivi 1 in {}.
+* Trasformare un testo in tabella | convertire, tabulazioni, dividere in celle
+Seleziona il testo.
+Indica che cosa separa una cella dall'altra in {}.
 * Circondare un'immagine con il testo | scorrimento, disposizione testo, ancoraggio
 Premi l'immagine con il tasto destro e scegli {}.
 Scegli {} e trascina l'immagine al suo posto.
+* Mettere una didascalia a un'immagine | numerare le figure, indice delle figure
+Premi l'immagine.
+Scegli l'etichetta e scrivi il testo: il numero si mette da solo.
+Per avere l'elenco di tutte, scegli {}.
 * Incollare senza colori né caratteri | rimuovi formattazione diretta, testo non formattato
 Se è già incollato, selezionalo.
 * Coprire dati prima di inviare | censura, anonimizzare
@@ -86,6 +93,9 @@ Vai nell'elenco.
 * Proteggere le formule | bloccare celle, password del foglio
 Seleziona le celle che si possono cambiare.
 In {}, togli la spunta a {}.
+* Spostare più oggetti insieme | immagini, grafici, raggruppare, allineare
+Trascina un riquadro intorno a loro.
+Perché restino sempre insieme:
 = impress
 * Scrivere note per chi presenta | note del relatore, pagina note
 Scrivi sotto la diapositiva.
@@ -147,6 +157,11 @@ Trascina per misurare.
 * Collocare con precisione | griglia, guide, posizione e dimensione
 * Sommare o ritagliare forme | unisci, sottrai, interseca
 Selezionane due e scegli {} o {}.
+= writer impress
+* Inserire un foglio di calcolo | oggetto incorporato, OLE, Excel
+Compilalo e salvalo: il documento mostra quello che hai scritto.
+Per cambiarlo in seguito, fai doppio clic su di esso.
+Per inserirne uno che hai già:
 = writer calc impress draw
 * Salvare come PDF | esporta, PDF/A
 Scegli le pagine e premi {}.

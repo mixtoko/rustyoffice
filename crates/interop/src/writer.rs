@@ -153,7 +153,7 @@ const FEATURES: &[Feature] = &[
         let props = CellProps { shading: Some(Some(0xDDEEFF)), vertical: Some(Vertical::Center), header: Some(true), cant_split: Some(true), borders: None };
         e.cell_props(s, &props)?;
         e.cell_borders(s, Sides { top: true, bottom: true, left: true, right: true, rows: true, columns: true }, Some(CellLine { kind: LineKind::Double, width: 1.5, color: 0xAA0000 }))?;
-        e.set_table_props(s, &TableProps { width: Some(300.), align: Align::Center, indent: 0., header: true, rows_split: false })?;
+        e.set_table_props(s, &TableProps { width: Some(300.), share: None, align: Align::Center, indent: 0., header: 1, rows_split: false, whole: false, with_next: false })?;
         e.set_rows_height(s, false, Some((30., true)))?;
         Ok(())
     }),
@@ -221,7 +221,7 @@ const FEATURES: &[Feature] = &[
             let s = e.object_size(s, id, 80., 70.)?;
             if k < 3 {
                 let s = e.move_object(s, id, 150. + k as f32, s.0.p, 30.)?;
-                let s = e.set_frame_position(s, id, &FramePosition { h: (RelativeTo::Page, 100.), v: (RelativeTo::Margin, 200.), side: WrapSide::Largest })?;
+                let s = e.set_frame_position(s, id, &FramePosition { h: (RelativeTo::Page, 100.), v: (RelativeTo::Margin, 200.), side: WrapSide::Largest, distance: [9., 18., 0., 27.] })?;
                 e.object_depth(s, id, Depth::Front)?;
             }
             let s = e.replace_picture(s, id, PNG.to_vec(), "png", (10, 10))?;
@@ -341,7 +341,7 @@ const FEATURES: &[Feature] = &[
     }),
     ("page", &[("fo:page-width=\"1", 1), ("style:num-format=\"i\"", 1), ("#deeaf6", 1)], &["Papel"], |e| {
         let s = line(e, "Papel")?;
-        let d = PageSetup { width: 420., height: 595., margin: [50., 40., 50., 60.], header_dist: 20., footer_dist: 20., page_num_format: "lowerRoman".into(), page_num_start: Some(4), vertical: Vertical::Top };
+        let d = PageSetup { width: 420., height: 595., margin: [50., 40., 50., 60.], gutter: 0., header_dist: 20., footer_dist: 20., page_num_format: "lowerRoman".into(), page_num_start: Some(4), vertical: Vertical::Top };
         e.page_format(s, &d)?;
         e.page_borders(s, Some(Side { thickness: 2., color: 0x0000AA, style: BorderStyle::Double, space: 10. }))?;
         e.page_color(s, Some(0xDEEAF6))?;

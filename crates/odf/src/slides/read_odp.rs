@@ -5,7 +5,7 @@ use super::language::Lang;
 use super::model::*;
 use ooxml::light_sort::LightSort as _;
 use super::{transition_from_smil, Zip};
-use ooxml::drawing_scale::Unit;
+use ooxml::drawing_scale::{MeasureLook, MeasurePlace, Unit};
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -48,6 +48,8 @@ struct Odp<'a, 'b> {
     unit: std::cell::Cell<Option<Unit>>,
     /// Saved by RustyOffice before it wrote the borders of tables as LibreOffice reads them.
     exact_borders: bool,
+    /// Saved by any version of RustyOffice.
+    ours: bool,
 }
 
 /// What the text inherits from its shape.
@@ -82,7 +84,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
 
 /// The styles and definitions that the shapes use.
 fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), objects_inside: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![], unit: Default::default(), exact_borders: false };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), data: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), objects_inside: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![], unit: Default::default(), exact_borders: false, ours: false };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -128,7 +130,9 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         super::embedded::from_odf(root, z, &mut fonts);
     }
     let mut o = open(content, styles, z);
-    o.exact_borders = meta.and_then(|m| m.path(&["office:meta", "meta:generator"])).is_some_and(|g| g.text().trim() == "RustyOffice");
+    let generator = meta.and_then(|m| m.path(&["office:meta", "meta:generator"])).map(|g| g.text()).unwrap_or_default();
+    o.exact_borders = generator.trim() == "RustyOffice";
+    o.ours = generator.trim().starts_with("RustyOffice");
     // A drawing (ODG) is the same without placeholders, notes or transitions.
     let pres_el = content.path(&["office:body", "office:presentation"]).or_else(|| content.path(&["office:body", "office:drawing"])).ok_or("no es una presentación ni un dibujo")?;
     o.pages = pres_el.all_items("draw:page").take(5000).map(|pg| pg.attr("draw:name").unwrap_or_default().to_string()).collect();
@@ -319,7 +323,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
     }
     let names: Vec<Option<&str>> = pres_el.all_items("draw:page").map(|pg| pg.attr("draw:name")).collect();
-    p.show = super::show::from_odp(pres_el, &names);
+    p.show = super::show::from_odp(pres_el, &names, o.ours);
     // What the placeholders do not say is in the styles of their master, which take it from here.
     p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country")));
     super::language::settle(&mut p);
@@ -657,6 +661,30 @@ impl<'a, 'b> Odp<'a, 'b> {
         let cap = prop(c, t, "svg:stroke-linecap").and_then(|v| CAPS.iter().position(|x| x.1 == v)).map(|c| c as u8);
         let join = prop(c, t, "draw:stroke-linejoin").and_then(|v| JOINS.iter().position(|x| *x == v)).map(|c| c as u8);
         Some(Line { color: Some(col), width, dash, begin, end, heads, cap, join })
+    }
+
+    /// How a dimension line says its length.
+    fn measure_look(&self, c: &[&El]) -> MeasureLook {
+        let g = |k: &str| prop(c, "style:graphic-properties", k);
+        let decimals = g("draw:decimal-places").and_then(|v| v.trim().parse::<u8>().ok());
+        let distance = match g("draw:line-distance") {
+            Some(v) => length(v).unwrap_or(0),
+            // The versions that drew it over the points did not say it.
+            None if self.ours => 0,
+            None => 288_000,
+        };
+        let unit = Some(g("draw:unit").and_then(Unit::read).unwrap_or_default());
+        MeasureLook {
+            decimals: decimals.unwrap_or(2).min(MeasureLook::MOST_DECIMALS),
+            unit: unit.filter(|u| self.unit.get().is_some_and(|x| x != *u)),
+            show_unit: g("draw:show-unit") == Some("true"),
+            place: match g("draw:measure-vertical-align") {
+                Some("center") => MeasurePlace::Middle,
+                Some("below") => MeasurePlace::Below,
+                _ => MeasurePlace::Above,
+            },
+            distance: (distance as f32 / 12_700.).clamp(-MeasureLook::FARTHEST, MeasureLook::FARTHEST),
+        }
     }
 
     /// That of the data style of a field.
@@ -1041,9 +1069,10 @@ impl<'a, 'b> Odp<'a, 'b> {
                 if e.is("draw:measure") {
                     // Its text is the measured length, drawn by the slide engine.
                     if self.unit.get().is_none() {
-                        self.unit.set(prop(&custom, "style:graphic-properties", "draw:unit").and_then(Unit::read));
+                        // One that says none is in centimetres, whatever the others say.
+                        self.unit.set(Some(prop(&custom, "style:graphic-properties", "draw:unit").and_then(Unit::read).unwrap_or_default()));
                     }
-                    f.extras.push(("measure".into(), "1".into()));
+                    f.extras.push(("measure".into(), self.measure_look(&custom).written()));
                 } else {
                     with_text(&mut f, e);
                 }
@@ -1051,7 +1080,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                 let (x1, y1, x2, y2) = (v("svg:x1"), v("svg:y1"), v("svg:x2"), v("svg:y2"));
                 f.bbox = Rect { x: x1.min(x2), y: y1.min(y2), w: (x2 - x1).abs(), h: (y2 - y1).abs(), rot: 0., fh: x2 < x1, fv: y2 < y1 };
                 let prst = match (&*e.n, e.attr("draw:type")) {
-                    ("draw:line", _) => "line",
+                    ("draw:line" | "draw:measure", _) => "line",
                     (_, Some("line")) => "straightConnector1",
                     (_, Some("curve")) => "curvedConnector3",
                     _ => "bentConnector3",
@@ -1115,6 +1144,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                     c.fill = false;
                 }
                 move_to(&mut c, -vx, -vy);
+                if let Some(k) = slant(e) {
+                    lean(&mut c, &mut f.bbox, k);
+                }
                 f.kind = Kind::Custom(vec![c]);
             }
             "draw:regular-polygon" => {
@@ -1610,6 +1642,40 @@ pub(super) fn outline<'a>(attr: &dyn Fn(&str) -> Option<&'a str>, equations: Has
         return Kind::Geom { prst: "rect".into(), aj: vec![] };
     }
     Kind::Custom(v)
+}
+
+/// How much a shape leans to the right for each unit down, when the first thing its transform does
+/// is `skewX`.
+fn slant(e: &El) -> Option<f64> {
+    let (angle, _) = e.attr("draw:transform")?.trim_start().strip_prefix("skewX")?.trim_start().strip_prefix('(')?.split_once(')')?;
+    Some(-angle.trim().parse::<f64>().ok()?.tan()).filter(|k| (0.01..=20.).contains(&k.abs()))
+}
+/// OOXML cannot skew a shape, so it is its points that move, and its box grows to hold them.
+fn lean(c: &mut Path, b: &mut Rect, k: f64) {
+    if c.w <= 0. || c.h <= 0. || b.w <= 0 || b.h <= 0 {
+        return;
+    }
+    let (w, h) = (b.w as f64, b.h as f64);
+    // The same slant, in the units of the path.
+    let q = k * (h / c.h) / (w / c.w);
+    let from = (q * c.h).min(0.);
+    let go = |p: &mut [f64]| p.chunks_exact_mut(2).for_each(|p| p[0] += q * p[1] - from);
+    for m in &mut c.cmds {
+        match m {
+            Cmd::M(x, y) | Cmd::L(x, y) => *x += q * *y - from,
+            Cmd::C(p) => go(p),
+            Cmd::Q(p) => go(p),
+            Cmd::Z => {}
+        }
+    }
+    c.w += q.abs() * c.h;
+    let wide = w + k.abs() * h;
+    // The centre moves along the side of the shape, which may be turned.
+    let (s, co) = b.rot.to_radians().sin_cos();
+    let (cx, cy) = (b.x as f64 + w / 2. + k * h / 2. * co, b.y as f64 + h / 2. + k * h / 2. * s);
+    b.w = emu(wide);
+    b.x = emu((cx - wide / 2.).round());
+    b.y = emu((cy - h / 2.).round());
 }
 
 /// Position of a shape, with its rotation (`draw:transform`).

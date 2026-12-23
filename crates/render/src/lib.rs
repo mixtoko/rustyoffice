@@ -12,6 +12,7 @@ pub mod fontwork;
 pub mod geometry;
 pub mod metafile;
 pub mod svg;
+pub mod tiles;
 pub mod charts;
 pub mod canvas;
 pub mod image_read;
@@ -24,7 +25,7 @@ pub mod pattern;
 pub mod presets;
 pub mod sprite;
 
-pub use figure::{Figure, Paint, Stroke};
+pub use figure::{Figure, LineCap, LineJoin, Paint, Stroke};
 pub use fonts::{families, Face, Shape, Fonts};
 pub use canvas::{image_size, Painter};
 pub use pixels::{blur, Canvas, Dash};

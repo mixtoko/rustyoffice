@@ -770,12 +770,15 @@ Seleccionar todo	Zaznacz wszystko
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Po posortowaniu samego zaznaczenia jego wiersze nie będą już pasować do reszty.
 Solo la selección	Tylko zaznaczenie
 Tachado	Przekreślenie
+Promedio: {}    Recuento: {}	Średnia: {}    Liczba: {}
 Promedio: {}    Recuento: {}    Suma: {}	Średnia: {}    Liczba: {}    Suma: {}
 Recuento: {}	Liczba: {}
 CUPS no contesta	CUPS nie odpowiada
 CUPS no está instalado	CUPS nie jest zainstalowany
 Carta	Letter
 Oficio	Legal
+Sobre DL	Koperta DL
+Sobre C5	Koperta C5
 error desconocido	nieznany błąd
  (solo las primeras 20000 páginas)	 (tylko pierwsze 20000 stron)
  (predeterminada)	 (domyślna)
@@ -2113,7 +2116,6 @@ Opciones de separación silábica	Opcje dzielenia wyrazów
 Zona de separación (cm)	Strefa dzielenia wyrazów (cm)
 Opciones de separación silábica…	Opcje dzielenia wyrazów…
 Actualizar fórmulas	Aktualizuj formuły
-Ancho (cm; vacío: automático)	Szerokość (cm; puste: automatycznie)
 Dividir tabla	Podziel tabelę
 Formato del número	Format liczb
 Fórmula…	Formuła…
@@ -2122,7 +2124,6 @@ Permitir que las filas se partan entre páginas	Zezwalaj na dzielenie wierszy mi
 Pon el cursor en una celda de una tabla	Umieść kursor w komórce tabeli
 Propiedades de la tabla	Właściwości tabeli
 Propiedades de la tabla…	Właściwości tabeli…
-Repetir la primera fila en cada página	Powtarzaj pierwszy wiersz na każdej stronie
 Sangría desde la izquierda (cm)	Wcięcie od lewej (cm)
 Unir con la tabla siguiente	Połącz z następną tabelą
 Sencilla	Prosta
@@ -2137,7 +2138,6 @@ Margen	Margines
 Solo antes (a la izquierda)	Tylko przed (po lewej)
 Solo después (a la derecha)	Tylko po (po prawej)
 Vertical: desde	Pionowo: od
-Posición…	Pozycja…
 Al hacer clic en {}	Po kliknięciu: {}
 Como un objeto	Jako jeden obiekt
 Con la secuencia de clics	W sekwencji kliknięć
@@ -4206,6 +4206,70 @@ Modo quiosco	Tryb kiosku
 Vuelve al principio sin uso (s)	Zaczyna od nowa po bezczynności (s)
 escribe un tiempo entre 1 y {} segundos	wpisz czas od 1 do {} sekund
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	W trybie kiosku kliknięcia i klawisze nie zmieniają slajdu: tylko czasy i łącza. Esc kończy.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Zmiany wprowadzone tutaj dotyczą całego tekstu z tym stylem.
+Convertir tabla en texto…	Przekształć tabelę w tekst…
+Convertir texto en tabla…	Przekształć tekst w tabelę…
+Buscar solo en lo elegido (Alt+X)	Szukaj tylko w zaznaczeniu (Alt+X)
+Elegir todos	Zaznacz wszystkie
+No distinguir los acentos (Alt+Q)	Ignoruj znaki diakrytyczne (Alt+Q)
+Ancho (cm o %; vacío: automático)	Szerokość (cm lub %; puste: automatycznie)
+El ancho va del 1 al 100 %	Szerokość może wynosić od 1 do 100 %
+Filas de título, que se repiten en cada página	Wiersze nagłówka, powtarzane na każdej stronie
+Junto al párrafo siguiente	Razem z następnym akapitem
+Las filas de título van de 0 a 100	Wierszy nagłówka może być od 0 do 100
+Toda la tabla en una página, si cabe	Cała tabela na jednej stronie, jeśli się mieści
+Escribe la separación	Wpisz separator
+La primera fila son los títulos	Pierwszy wiersz to nagłówek
+Otra separación	Inny separator
+Separación entre celdas	Separator między komórkami
+Un párrafo por celda	Jeden akapit na komórkę
+Repetir la primera fila en cada página	Powtarzaj pierwszy wiersz na każdej stronie
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Nagłówki poziomu 1 nie są numerowane: użyj „Numeracja nagłówków…”
+La etiqueta es una palabra o dos, sin número	Etykieta to jedno lub dwa słowa, bez numeru
+Otra etiqueta	Inna etykieta
+Entre el número y el texto	Między numerem a tekstem
+Número del capítulo delante, con	Numer rozdziału przed nim, z
+(sin él)	(brak)
+A los dos lados	Po obu stronach
+Al final	Na końcu
+Al principio	Na początku
+Barras de error	Słupki błędów
+Con remate en los extremos	Z poprzeczkami na końcach
+Corta al otro eje	Przecina drugą oś
+Corte en	Przecięcie
+Cruzadas	Przecinające
+El intervalo secundario tiene que ser menor que el principal	Odstęp pomocniczy musi być mniejszy niż główny
+En un valor	Przy wartości
+Error en X	Błąd w X
+Incluir las filas y columnas ocultas	Uwzględnij ukryte wiersze i kolumny
+Junto al eje	Przy osi
+Marcas	Znaczniki
+Más opciones…	Więcej opcji…
+Prolongar atrás	Przedłuż wstecz
+Raya vertical	Kreska pionowa
+Secundarias	Pomocnicze
+Separador	Separator
+Sin marcas	Bez znaczników
+Sin textos	Bez etykiet
+Solo hacia menos	Tylko minus
+Solo hacia más	Tylko plus
+Superposición (%)	Nakładanie (%)
+Volver	Wstecz
+Con degradado	Z gradientem
+Escala de	Skala
+Icono {} si es	Ikona {}, jeśli jest
+Los porcentajes y los percentiles van de 0 a 100	Procenty i percentyle mieszczą się od 0 do 100
+Solo la barra	Tylko pasek
+a más de 1 desviación típica	o ponad 1 odchylenie standardowe
+a más de 2 desviaciones típicas	o ponad 2 odchylenia standardowe
+a más de 3 desviaciones típicas	o ponad 3 odchylenia standardowe
+automático	automatycznie
+el mayor valor	największa wartość
+el menor valor	najmniejsza wartość
+en el centro	na środku
+fórmula	formuła
+número	liczba
+sin contar desviaciones	bez uwzględniania odchyleń
 Abajo a la derecha	U dołu po prawej
 Abajo a la izquierda	U dołu po lewej
 Arriba a la derecha	U góry po prawej
@@ -4313,6 +4377,8 @@ Llamada de nota final	Kotwica przypisu końcowego
 Caracteres de nota al pie	Znaki przypisu dolnego
 Caracteres de nota final	Znaki przypisu końcowego
 Texto preformateado	Tekst wstępnie sformatowany
+Comentario siguiente	Następny komentarz
+Comentario anterior	Poprzedni komentarz
 Diapositiva de título	Slajd tytułowy
 Título y objetos	Tytuł i zawartość
 Encabezado de sección	Nagłówek sekcji
@@ -4320,6 +4386,49 @@ Dos objetos	Dwie zawartości
 Solo el título	Tylko tytuł
 Este objeto está en un formato antiguo: {}	Ten obiekt jest w starym formacie: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	Jeśli go zmienisz i zapiszesz, dokument zachowa go jako {}.
+A pantalla completa	Na pełnym ekranie
+Al abrirlo	Po otwarciu
+De dos en dos	Po dwie
+De dos en dos, con la primera sola	Po dwie, pierwsza osobno
+El ancho de la página	Szerokość strony
+El del lector	Jak w czytniku
+En la página	Na stronie
+La del lector	Jak w czytniku
+La página entera	Cała strona
+Los marcadores, si hay	Zakładki, jeśli są
+Marcadores y páginas	Zakładki i strony
+Miniaturas y páginas	Miniatury i strony
+Solo las páginas	Tylko strony
+Una tras otra	Jedna po drugiej
+Ver el PDF al terminar	Pokaż PDF po zakończeniu
+Vista	Widok
+la página en la que se abre tiene que ser una de las que salen	strona otwarcia musi być jedną z eksportowanych
+Debajo de la línea	Pod linią
+Distancia a lo que mide (cm)	Odległość od mierzonego (cm)
+Elige antes una línea de cota	Najpierw wybierz linię wymiarową
+En la línea	Na linii
+Encima de la línea	Nad linią
+Escribir la unidad	Pisz jednostkę
+La del dibujo ({})	Jak w rysunku ({})
+Unidad	Jednostka
+Esquinas	Narożniki
+Extremos	Końce
+Línea de cota…	Linia wymiarowa…
+Biseladas	Ścięte
+Cuadrados	Kwadratowe
+En punta	Ostre
+Flecha fina	Wąska strzałka
+Planos	Płaskie
+Raya y punto	Kreska i kropka
+Rayas largas	Długie kreski
+Redondeadas	Zaokrąglone
+Redondos	Okrągłe
+Sin punta	Bez grotu
+Pasar de diapositiva también con un clic	Zmieniaj slajdy także kliknięciem
+Puntero del ratón	Wskaźnik myszy
+Se ve al moverlo	Widoczny podczas ruchu
+Se ve siempre	Zawsze widoczny
+No se ve	Niewidoczny
 Subtítulo	Podtytuł
 Cantidad	Liczba
 Media	Średnia
@@ -4344,16 +4453,64 @@ Imagen {} no compatible	Nieobsługiwany obraz {}
 Objeto incrustado	Obiekt osadzony
 Escenario	Scenariusz
 Cota	Linia wymiarowa
-Sin punta	Bez grotu
-Flecha fina	Cienka strzałka
-Raya y punto	Kreska i kropka
-Rayas largas	Długie kreski
 {}–{} de {}	{}–{} z {}
 (texto demasiado largo)	(zbyt długi tekst)
 no se han guardado las preferencias: {}	nie zapisano preferencji: {}
 no se puede leer la plantilla: {}	nie można odczytać szablonu: {}
 Contenido izquierdo	Zawartość po lewej
 Contenido derecho	Zawartość po prawej
+Sumar (Alt+=)	Suma (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Tak jak dla pierwszej komórki zakresu, np. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Liczba, tekst lub formuła zaczynająca się od =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Wpisz wartości rozdzielone średnikami lub zakres, np. =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Daty, np. 31.12.2025, lub formuła, np. =DZIŚ()
+Escribe un número, o una fórmula que empiece por =	Wpisz liczbę lub formułę zaczynającą się od =
+Números, o una fórmula que empiece por =	Liczby lub formuła zaczynająca się od =
+no hay escritorio gráfico: {}	brak pulpitu graficznego: {}
+no se puede crear la ventana: {}	nie można utworzyć okna: {}
+no se puede ejecutar {}: {}	nie można uruchomić {}: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Wpisz na przykład: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Wartości rozdzielone średnikami lub zakres, np. =$A$1:$A$9
+entre	pomiędzy
+contiene	zawiera
+hoy	dzisiaj
+ayer	wczoraj
+duplicados	zduplikowane
+superiores	największe
+inferiores	najmniejsze
+cancelado	anulowano
+puntos	punkty
+lista	gotowa
+imprimiendo	drukuje
+parada	zatrzymana
+Raya ______	Linia ______
+{} copias	kopie: {}
+{} combinado.pdf	{} korespondencja.pdf
+{} registros, {} elegidos	rekordy: {}, wybrane: {}
+ele	litera l
+grado	stopień
+euro	euro
+libra	funt
+yen	jen
+centavo	cent
+infinito	nieskończoność
+sumatorio	suma sumowanie
+integral	całka
+pi	pi
+micro	mikro
+alfa	alfa
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	fi
+estrella	gwiazda
+rombo	romb
+arroba	małpa at
+almohadilla	krzyżyk kratka
+Entero	Całkowita
 Título y contenido	Tytuł i zawartość
 Organizar los objetos	Rozmieść obiekty
 Ajustar a la celda	Dopasuj do komórki
@@ -4367,3 +4524,29 @@ Mover y cambiar de tamaño con las celdas	Przenoś i zmieniaj rozmiar z komórka
 No mover ni cambiar con las celdas	Nie przenoś ani nie zmieniaj rozmiaru z komórkami
 Posición y tamaño…	Położenie i rozmiar…
 Seleccionar objetos	Zaznacz obiekty
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	plik DOCX nie ma przypisów w nagłówkach, stopkach i polach tekstowych ani komentarzy w nagłówkach i stopkach: ich treść jest w tekście
+Nombre, fecha y hora al pie	Nazwa, data i godzina u dołu
+# Keys of a sheet
+Desplegar la lista de la celda	Rozwiń listę komórki
+# Keys of a sheet
+Margen interior (cm)	Margines wewnętrzny (cm)
+Margen exterior (cm)	Margines zewnętrzny (cm)
+Margen de encuadernación (cm)	Margines na oprawę (cm)
+Márgenes simétricos, para imprimir a dos caras	Marginesy lustrzane, do druku dwustronnego
+Posición y separación…	Położenie i odstęp…
+Posición y separación	Położenie i odstęp
+Separación por arriba (cm)	Odstęp u góry (cm)
+Separación por abajo (cm)	Odstęp u dołu (cm)
+Separación por la izquierda (cm)	Odstęp z lewej (cm)
+Separación por la derecha (cm)	Odstęp z prawej (cm)
+Dirección (vacía: sin enlace)	Adres (pusty: bez łącza)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Ten adres jest nieprawidłowy: wpisz stronę (https://…), e-mail lub #zakładkę
+Enlace	Łącze
+Abreviaturas: no empieza frase detrás	Skróty: po nich nie zaczyna się zdanie
+Comillas dobles	Cudzysłów podwójny
+Comillas simples	Cudzysłów pojedynczy
+Comillas y excepciones	Cudzysłowy i wyjątki
+Las del idioma ({} {})	Właściwe dla języka ({} {})
+Palabras con DOs MAyúsculas	Słowa z DWiema WIelkimi literami
+Seguido de	Po nim
+relleno::Patrón	Deseń

@@ -35,10 +35,17 @@ Put the cursor after the word.
 To change the numbers or where they go:
 * Repeat the headings of a table | table header on every page
 Put the cursor in the table.
-Tick {}.
+Type 1 in {}.
+* Turn text into a table | convert, tabs, split into cells
+Select the text.
+Say what separates one cell from the next in {}.
 * Wrap text around a picture | text wrapping, anchor, layout
 Right-click the picture and choose {}.
 Choose {} and drag the picture into place.
+* Add a caption to a picture | figure number, table of figures
+Click the picture.
+Choose the label and type the text: the number is added by itself.
+To list them all, choose {}.
 * Paste without colours or fonts | clear direct formatting, unformatted text
 If it is already pasted, select it.
 * Black out data before sending | redact, anonymise
@@ -86,6 +93,9 @@ Go to the list.
 * Protect the formulas | lock cells, sheet password
 Select the cells that may be changed.
 In {}, untick {}.
+* Move several objects together | pictures, charts, group, align
+Drag a box around them.
+To keep them together:
 = impress
 * Write notes for the speaker | speaker notes, notes page
 Type below the slide.
@@ -147,6 +157,11 @@ Drag to measure.
 * Place things exactly | grid, guides, position and size
 * Add or cut out shapes | merge, union, subtract, intersect
 Select two and choose {} or {}.
+= writer impress
+* Put a spreadsheet inside | embedded object, OLE, Excel
+Fill it in and save it: the document shows what you typed.
+To change it later, double-click it.
+To put in one you already have:
 = writer calc impress draw
 * Save as PDF | export, PDF/A
 Choose the pages and press {}.

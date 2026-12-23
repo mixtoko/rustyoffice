@@ -2,6 +2,7 @@
 //! one that is not there is written, its whole line goes to an installed font like it (same kind,
 //! weight and slant, the closest widths), spaced as the original was, instead of that letter
 //! alone. It is part of the change that wrote it: undoing one undoes the other.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use render::fonts::without_mark;
 use render::Face;
@@ -85,7 +86,7 @@ impl StandIns {
             let apart: f32 = sample.iter().map(|c| (self.width(own, *c) - self.width(&x.2, *c)).abs()).sum();
             x.0 += apart / sample.len().max(1) as f32;
         }
-        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        found.light_sort_by(|a, b| a.0.total_cmp(&b.0));
         let v: Vec<_> = found.into_iter().map(|x| (x.1, x.2)).collect();
         self.known.insert(asked.clone(), v.clone());
         v

@@ -7,31 +7,76 @@ pub fn sequence_name(tag: &str) -> String {
     if n.is_empty() { "Ilustracion".into() } else { n }
 }
 
-/// The name of a `SEQ` instruction, and whether it just counts on (no switches that restart,
-/// repeat or hide the number).
-pub(super) fn parse_sequence(instr: &str) -> Option<(String, bool)> {
+/// What a `SEQ` instruction asks for.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Sequence {
+    pub name: String,
+    /// It just counts on: no switches that set, repeat or hide the number.
+    pub plain: bool,
+    /// How the number is written, by Word's name.
+    pub format: &'static str,
+    /// It starts again at each heading of this level, from 1, or a higher one.
+    pub restart: Option<u8>,
+}
+/// The formats of a number in a field: Word's switch and its name in lists.
+const FORMATS: [(&str, &str); 5] = [("ARABIC", "decimal"), ("alphabetic", "lowerLetter"), ("ALPHABETIC", "upperLetter"), ("roman", "lowerRoman"), ("ROMAN", "upperRoman")];
+
+pub(super) fn parse_sequence(instr: &str) -> Option<Sequence> {
     let mut w = ooxml::word_fields::words(instr).into_iter();
     if !w.next()?.eq_ignore_ascii_case("SEQ") {
         return None;
     }
-    let name = w.next()?;
-    let mut plain = true;
+    let mut s = Sequence { name: w.next()?, plain: true, format: "decimal", restart: None };
     let mut last = String::new();
     for x in w {
-        // `\\* ARABIC` is how it is written, the only way we write it.
-        plain &= x == "\\*" || last == "\\*" && matches!(x.to_ascii_uppercase().as_str(), "ARABIC" | "MERGEFORMAT");
+        if last == "\\*" {
+            // Only the case of the first letter counts, as in Word.
+            let upper = x.starts_with(char::is_uppercase);
+            match FORMATS.iter().find(|f| f.0.eq_ignore_ascii_case(&x) && (f.1 == "decimal" || f.0.starts_with(char::is_uppercase) == upper)) {
+                Some(f) => s.format = f.1,
+                None => s.plain &= x.eq_ignore_ascii_case("MERGEFORMAT"),
+            }
+        } else if last == "\\s" {
+            s.restart = x.parse().ok().filter(|n| (1..=9).contains(n));
+            s.plain &= s.restart.is_some();
+        } else {
+            s.plain &= x == "\\*" || x == "\\s";
+        }
         last = x;
     }
-    Some((name, plain))
+    Some(s)
+}
+/// The heading level whose number a `STYLEREF 1 \s` shows.
+fn chapter_level(instr: &str) -> Option<u8> {
+    let w = ooxml::word_fields::words(instr);
+    let is = w.first()?.eq_ignore_ascii_case("STYLEREF") && w.iter().skip(2).any(|x| x.eq_ignore_ascii_case("\\s"));
+    is.then(|| crate::fields::heading_level(w.get(1)?)).flatten()
+}
+
+/// How a caption is written.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CaptionLook {
+    /// `decimal`, `lowerLetter`, `upperLetter`, `lowerRoman` or `upperRoman`.
+    pub format: &'static str,
+    /// With the number of the heading 1 it is under, and this between the two.
+    pub chapter: Option<char>,
+    /// Between the number and the text.
+    pub separator: String,
+    pub above: bool,
+}
+impl Default for CaptionLook {
+    fn default() -> CaptionLook {
+        CaptionLook { format: "decimal", chapter: None, separator: ": ".into(), above: false }
+    }
 }
 /// Whether a field instruction is `SEQ name`.
 pub(super) fn is_sequence(instr: &str, name: &str) -> bool {
-    parse_sequence(instr).is_some_and(|x| x.0 == name)
+    parse_sequence(instr).is_some_and(|x| x.name == name)
 }
 /// The sequence that numbers a paragraph and the number it shows, if it is a caption.
 pub(super) fn sequence_of(x: &Elem) -> Option<(String, String)> {
     fields(x).iter().find_map(|c| {
-        let (n, _) = parse_sequence(&super::references::instruction(x, c))?;
+        let n = parse_sequence(&super::references::instruction(x, c))?.name;
         let mut t = String::new();
         super::references::field_text(x, c, &mut t);
         Some((n, t))
@@ -39,28 +84,70 @@ pub(super) fn sequence_of(x: &Elem) -> Option<(String, String)> {
 }
 
 impl Editor {
-    fn paragraphs_with_sequence(&self, name: &str) -> Vec<u32> {
-        self.body_elems().into_iter().filter(|x| fields(x).iter().any(|c| is_sequence(&super::references::instruction(x, c), name))).map(|x| x.id).collect()
-    }
-
     /// Adds a caption paragraph («Ilustración 3: texto») below the paragraph at the cursor,
     /// or below the table it is in, and renumbers the captions after it.
     pub fn insert_caption(&mut self, sel: Selection, tag: &str, text: &str) -> R<Selection> {
-        self.put_caption(sel, sel.1.p, false, tag, text, false)
+        self.insert_caption_with(sel, None, tag, text, &CaptionLook::default())
     }
     /// The same above that paragraph or table, staying on the page where it starts.
     pub fn insert_caption_above(&mut self, sel: Selection, tag: &str, text: &str) -> R<Selection> {
-        self.put_caption(sel, sel.1.p, false, tag, text, true)
+        self.insert_caption_with(sel, None, tag, text, &CaptionLook { above: true, ..Default::default() })
     }
     /// The one of a picture or a chart, beside the paragraph `p` it is in, also in a cell.
     pub fn insert_object_caption(&mut self, sel: Selection, p: u32, tag: &str, text: &str, above: bool) -> R<Selection> {
-        self.put_caption(sel, p, true, tag, text, above)
+        self.insert_caption_with(sel, Some(p), tag, text, &CaptionLook { above, ..Default::default() })
     }
-    fn put_caption(&mut self, sel: Selection, p: u32, object: bool, tag: &str, text: &str, above: bool) -> R<Selection> {
+    /// The labels of the captions of the document, and how the last one of each is written.
+    pub fn caption_labels(&self) -> Vec<(String, CaptionLook)> {
+        let mut v: Vec<(String, String, CaptionLook)> = vec![];
+        for x in self.body_elems() {
+            let cs = fields(x);
+            let is: Vec<String> = cs.iter().map(|c| super::references::instruction(x, c)).collect();
+            let Some((k, q)) = is.iter().enumerate().find_map(|(k, i)| Some((k, parse_sequence(i)?))) else { continue };
+            let Some(p) = self.paragraph(x.id) else { continue };
+            let l = p.logical();
+            let Some((from, until)) = super::references::result_span(&p.fonts, &cs[k]) else { continue };
+            let cut = |a: u32, b: u32| l.get(a as usize..b as usize).unwrap_or("");
+            // Before the number, the label and maybe that of the chapter.
+            let chapter = k.checked_sub(1).filter(|j| chapter_level(&is[*j]).is_some()).and_then(|j| super::references::result_span(&p.fonts, &cs[j]));
+            let label = cut(0, chapter.map_or(from, |c| c.0)).trim().to_string();
+            if label.is_empty() || label.chars().count() > 40 || sequence_name(&label) != q.name {
+                continue;
+            }
+            let rest = cut(until, l.len() as u32);
+            let separator: String = rest.chars().take_while(|c| !c.is_alphanumeric()).take(5).collect();
+            let look = CaptionLook {
+                format: q.format,
+                chapter: chapter.and_then(|c| cut(c.1, from).chars().next()),
+                separator: if separator.trim().is_empty() || separator.len() == rest.len() { ": ".into() } else { separator },
+                above: false,
+            };
+            match v.iter().position(|y| y.0 == q.name) {
+                Some(i) => v[i].2 = look,
+                None if v.len() < 100 => v.push((q.name, label, look)),
+                None => {}
+            }
+        }
+        v.into_iter().map(|x| (x.1, x.2)).collect()
+    }
+    /// Whether some heading 1 has a number, for the captions to carry it.
+    pub fn has_numbered_chapters(&self) -> bool {
+        self.shown().values().any(|q| q.prop.outline == Some(0) && super::references::chapter_number(q).is_some())
+    }
+    /// Beside the paragraph `object` of a picture, or else beside the cursor's one or its table.
+    pub fn insert_caption_with(&mut self, sel: Selection, object: Option<u32>, tag: &str, text: &str, look: &CaptionLook) -> R<Selection> {
+        let (p, object, above) = (object.unwrap_or(sel.1.p), object.is_some(), look.above);
+        let switch = FORMATS.iter().find(|f| f.1 == look.format).map_or("ARABIC", |f| f.0);
+        let separator: String = look.separator.chars().filter(|c| !c.is_control()).take(10).collect();
+        if look.chapter.is_some() && !self.has_numbered_chapters() {
+            return Err("los títulos de nivel 1 no están numerados".into());
+        }
         let tag: String = tag.chars().filter(|c| !c.is_control()).take(40).collect();
         let text: String = text.chars().filter(|c| !c.is_control()).take(1000).collect();
         let name = sequence_name(&tag);
-        let k = *self.order.get(&p).ok_or("el cursor no está en el documento")?;
+        if !self.order.contains_key(&p) {
+            return Err("el cursor no está en el documento".into());
+        }
         // Beside the outermost table holding the cursor, else beside its paragraph.
         let r = self.root(p);
         let c = r.path(p).ok_or("el cursor no está en el documento")?;
@@ -71,37 +158,23 @@ impl Editor {
                 (pp, i)
             }
         };
-        let con = self.paragraphs_with_sequence(&name);
-        let before = con.iter().filter(|q| self.order.get(q).is_some_and(|o| *o <= k)).count();
-        let after: Vec<u32> = con.iter().copied().filter(|q| self.order.get(q).is_some_and(|o| *o > k)).collect();
         let style = self.styles().into_iter().find(|e| e.0 == "+caption" || e.1 == "Leyenda").map(|e| e.0);
         self.step(sel, false, |e| {
-            // Later captions move up by one (only simple fields carry a result we can renumber).
-            for (j, q) in after.iter().enumerate() {
-                let (pp, i, mut x) = e.place(*q)?;
-                let n = (before + j + 2).to_string();
-                let mut changes = false;
-                for f in x.elems_mut().filter(|f| f.is("fldSimple") && f.attr("instr").is_some_and(|i| is_sequence(&i, &name))) {
-                    if let Some(t) = f.elems_mut().filter(|r| r.is("r")).find_map(|r| r.elems_mut().find(|t| t.is("t"))) {
-                        set_t(t, &n);
-                        changes = true;
-                    }
-                }
-                if changes {
-                    e.set_paragraph(pp, i, x);
-                }
-            }
             let id = match &style {
                 Some(k) => Some(e.style_id(k)?),
                 None => None,
             };
             let style = id.map_or(String::new(), |id| format!("<w:pStyle w:val=\"{}\"/>", ooxml::tree::escape(&id)));
             let ppr = format!("<w:pPr>{style}{}</w:pPr>", if above { "<w:keepNext/>" } else { "" });
-            let rest = if text.trim().is_empty() { String::new() } else { format!(": {}", text.trim()) };
+            let rest = if text.trim().is_empty() { String::new() } else { format!("{separator}{}", text.trim()) };
+            // The numbers are put right below, once it is in its place.
+            let (chapter, restart) = match look.chapter {
+                Some(c) => (format!("<w:fldSimple w:instr=\" STYLEREF 1 \\s \"><w:r><w:t>1</w:t></w:r></w:fldSimple><w:r><w:t xml:space=\"preserve\">{}</w:t></w:r>", ooxml::tree::escape(&c.to_string())), " \\s 1"),
+                None => (String::new(), ""),
+            };
             let x = e.xml(&format!(
-                "<w:p>{ppr}<w:r><w:t xml:space=\"preserve\">{} </w:t></w:r><w:fldSimple w:instr=\" SEQ {name} \\* ARABIC \"><w:r><w:t>{}</w:t></w:r></w:fldSimple><w:r><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>",
+                "<w:p>{ppr}<w:r><w:t xml:space=\"preserve\">{} </w:t></w:r>{chapter}<w:fldSimple w:instr=\" SEQ {name} \\* {switch}{restart} \"><w:r><w:t>1</w:t></w:r></w:fldSimple><w:r><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>",
                 ooxml::tree::escape(&tag),
-                before + 1,
                 ooxml::tree::escape(&rest)
             ));
             // A picture stays with the caption below it.
@@ -131,8 +204,78 @@ impl Editor {
             }
             let new = x.id;
             e.subst(parent, i + !above as usize, 0, vec![Child::E(x)]);
+            let mut all = vec![];
+            e.tree.root.walk(&mut |x| {
+                if x.is("p") && (x.id == new || e.groups.get(&x.id) == Some(&0)) && fields(x).iter().any(|c| parse_sequence(&super::references::instruction(x, c)).is_some()) {
+                    all.push(x.id);
+                }
+            });
+            e.renumber_captions(&all, &mut 0)?;
             let s = TextPos { p: new, i: 0 };
             Ok((s, s))
         })
+    }
+    /// Puts the numbers of these paragraphs with sequences, in order, up to date.
+    pub(super) fn renumber_captions(&mut self, sequences: &[u32], changed: &mut usize) -> R<()> {
+        // The number of the headings before each one, only if some of them asks for it.
+        let mut asks = false;
+        for p in sequences {
+            let (_, _, x) = self.place(*p)?;
+            asks |= fields(&x).iter().any(|c| {
+                let i = super::references::instruction(&x, c);
+                chapter_level(&i).is_some() || parse_sequence(&i).is_some_and(|s| s.restart.is_some())
+            });
+        }
+        let mut chapters: HashMap<u32, [(u32, String); 9]> = HashMap::new();
+        if asks {
+            let (shown, wanted): (_, HashSet<u32>) = (self.shown(), sequences.iter().copied().collect());
+            let mut now: [(u32, String); 9] = Default::default();
+            let mut n = 0;
+            self.tree.root.walk(&mut |x| {
+                if !x.is("p") {
+                    return;
+                }
+                if let (Some(l), Some(p)) = (shown.get(&x.id).and_then(|p| p.prop.outline).filter(|l| *l < 9), shown.get(&x.id)) {
+                    n += 1;
+                    for (i, c) in now.iter_mut().enumerate().skip(l as usize) {
+                        // Those below start again under each new one above.
+                        *c = (n, if i == l as usize { super::references::chapter_number(p).unwrap_or_default() } else { String::new() });
+                    }
+                }
+                if wanted.contains(&x.id) {
+                    chapters.insert(x.id, now.clone());
+                }
+            });
+        }
+        // The count of each one and the heading it is of.
+        let mut count: HashMap<String, (usize, u32)> = HashMap::new();
+        for p in sequences {
+            let here = chapters.remove(p).unwrap_or_default();
+            self.refresh_fields(*p, changed, &mut |_, i| {
+                if let Some(l) = chapter_level(i) {
+                    // Word shows a 0 where there is none.
+                    return Some(Some(&here[l as usize - 1].1).filter(|t| !t.is_empty()).map_or("0", |t| t).to_string());
+                }
+                let s = parse_sequence(i)?;
+                let (k, of) = count.entry(s.name).or_default();
+                let heading = s.restart.map_or(*of, |l| here[l as usize - 1].0);
+                if heading != *of {
+                    (*k, *of) = (0, heading);
+                }
+                if s.plain {
+                    *k += 1;
+                    return Some(crate::numbering::number(*k as i64, s.format));
+                }
+                // A hidden one counts too, and `\r` sets the count; any other switch is left alone.
+                let w = ooxml::word_fields::words(i);
+                match w.iter().position(|x| x.starts_with("\\r")) {
+                    Some(j) => *k = w[j][2..].parse().ok().or_else(|| w.get(j + 1)?.parse().ok()).unwrap_or(*k),
+                    None if w.iter().any(|x| x == "\\h") => *k += 1,
+                    None => {}
+                }
+                None
+            })?;
+        }
+        Ok(())
     }
 }

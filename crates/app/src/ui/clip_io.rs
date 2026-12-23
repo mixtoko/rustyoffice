@@ -203,15 +203,18 @@ impl App {
             }
             return text.is_none() && self.paste_picture_from(None, c);
         }
-        let Some(t) = c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html(&h))) else { return false };
+        let Some(t) = c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html_page(&h))) else { return false };
         let values = std::mem::take(&mut self.values_only);
         if !self.can_edit() {
             return true;
         }
         let Some((_, _, a)) = self.active() else { return true };
+        // A page too big for the sheet does not take its first table with it.
+        let t = if t.fits(a) { t } else { c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html(&h))).unwrap_or(t) };
         let done = self.edit_group(|e, l, i| e.paste_table(l, i, a, &t, !values));
         if let (Some(r), Some(v)) = (done, self.sheet_view()) {
             v.choose(r);
+            self.grow_columns(&[r]);
         }
         self.internal = None;
         self.mark();
@@ -452,6 +455,43 @@ mod tests {
         b.app.paste_from(&mut m);
         let bytes = b.app.tabs[b.app.current].bytes().unwrap();
         assert!(String::from_utf8_lossy(&bytes).contains("media/") || bytes.windows(4).any(|w| w == b"\x89PNG"), "the image went in");
+    }
+
+    #[test]
+    fn a_page_too_big_for_a_sheet_leaves_its_first_table() {
+        let page = format!("<table><tr><td>a</td><td>2</td></tr></table>{}<table><tr>{}</tr></table>", "<p>x</p>".repeat(1_000), "<td>y</td>".repeat(1_500));
+        let mut b = sheet();
+        b.app.paste_from(&mut Memory(Some(Offer::new("a\t2".into(), Some(Arc::new(Ready(clip::HTML, Arc::new(page.into_bytes()))))))));
+        b.paint();
+        assert_eq!([cell(&mut b, 0, 0), cell(&mut b, 0, 1), cell(&mut b, 1, 0)], ["a", "2", ""]);
+    }
+
+    #[test]
+    fn a_table_of_a_document_just_opened_goes_into_cells() {
+        let rows: String = (1..=120).map(|i| format!("<tr><td>Item {i}</td><td>1.441,39 €</td><td>28/12/2026</td></tr>")).collect();
+        let html = format!("<p>List</p><table><thead><tr><th>Name</th><th>Price</th><th>Day</th></tr></thead><tbody>{rows}</tbody></table>");
+        let d = testdir::TempDir::new("table-just-opened");
+        let f = d.join("list.html");
+        std::fs::write(&f, html).unwrap();
+        let mut w = Bench::new();
+        w.app.open(f);
+        w.wait();
+        w.paint();
+        w.app.make(Action::All);
+        let o = copy(&mut w);
+        // The titles that come again on each page are not one more row, and each row is a line.
+        let lines: Vec<&str> = o.text.trim_end().lines().collect();
+        assert_eq!(lines.len(), 122, "{:?}", &lines[..5]);
+        assert_eq!((lines[0], lines[1], lines[121]), ("List", "Name\tPrice\tDay", "Item 120\t1.441,39 €\t28/12/2026"));
+        let mut b = sheet();
+        b.app.paste_from(&mut Memory(Some(o)));
+        b.paint();
+        let v: Vec<String> = (0..3).map(|c| cell(&mut b, 121, c)).collect();
+        assert_eq!(v[0], "Item 120", "{v:?}");
+        // Dates and amounts are seen, not `####`.
+        let Some(View::Sheet(v)) = b.app.view() else { panic!() };
+        let h = v.sheet().unwrap();
+        assert!(h.width.size(2) > h.width.size(9), "{} {}", h.width.size(2), h.width.size(9));
     }
 
     #[test]

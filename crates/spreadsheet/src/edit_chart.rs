@@ -163,7 +163,7 @@ fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: 
             }
         })
         .collect();
-    let mut g = Chart { colors: l.styles.theme.colors[4..10].to_vec(), y: Axis { grid: true, ..Default::default() }, no_title: true, ..Default::default() };
+    let mut g = Chart { colors: l.styles.theme.colors[4..10].to_vec(), y: Axis { grid: true, ..Default::default() }, no_title: true, font: preset::letters(&l.styles.theme), ..Default::default() };
     // Series that already are of that kind only get what a new one has.
     let mut base = Chart { groups: vec![Group::default()], ..Default::default() };
     base.groups[0].series.push(Series::default());

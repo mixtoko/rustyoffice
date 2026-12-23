@@ -739,6 +739,7 @@ Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guarda
 Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Uma tabela dinâmica está danificada: em ODS é guardada como dados normais.
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Uma tabela dinâmica obtém os dados de fora do livro: em ODS é guardada como dados normais.
 Alguna forma de dibujo no se guarda en ODT.	Alguma forma de desenho não é guardada em ODT.
+Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Uma quebra de parágrafo eliminada fica no ODT sem ser marcada como eliminada.
 Alguna forma de un grupo no se guarda en ODT.	Alguma forma de um grupo não é guardada em ODT.
 Alguna forma de dibujo no se ve.	Alguma forma de desenho não é mostrada.
 El documento tiene demasiadas formas: algunas no se ven.	O documento tem demasiadas formas: algumas não são mostradas.
@@ -1103,6 +1104,8 @@ Ya hay un campo que se llama así	Já existe um campo com esse nome
 tiene un campo calculado en el sitio de una columna	tem um campo calculado no lugar de uma coluna
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	as imagens com cantos arredondados ou outra forma aparecem retangulares noutros programas
 las imágenes recortadas con una forma libre quedan rectangulares	as imagens recortadas com uma forma livre ficam retangulares
+falta lo que separa las celdas	falta o que separa as células
+los títulos de nivel 1 no están numerados	os títulos de nível 1 não estão numerados
 no se pudieron leer los estilos	não foi possível ler os estilos
 esa cadena ya tiene demasiados cuadros	essa cadeia já tem demasiadas caixas
 Al documento le falta su contenido (content.xml).	Falta ao documento o seu conteúdo (content.xml).
@@ -1113,7 +1116,6 @@ diapositiva sin formas	diapositivo sem formas
 Son demasiados datos: elige como mucho 200 columnas	São demasiados dados: escolha no máximo 200 colunas
 Son demasiados resultados: caben 20.000	São demasiados resultados: cabem 20 000
 falta cerrar unas comillas	falta fechar umas aspas
-{} tiene {} argumentos	{} tem {} argumentos
 tiene elementos calculados	tem elementos calculados
 tiene filtros por etiqueta o por valor	tem filtros por etiqueta ou por valor
 No existe ese escenario	Esse cenário não existe
@@ -1128,6 +1130,15 @@ fila incompleta	linha incompleta
 celda incompleta	célula incompleta
 hoja incompleta	folha incompleta
 Escribe la fórmula, como =Ventas*0,21	Escreva a fórmula, como =Vendas*0,21
+falta content.xml	falta o content.xml
+falta /Size	falta /Size
+tiene DOCTYPE	tem um DOCTYPE
+comentario sin cerrar	comentário por fechar
+CDATA sin cerrar	CDATA por fechar
+etiqueta sin cerrar	etiqueta por fechar
+tabla sin padre	tabela sem elemento superior
+{} tiene pocos argumentos	{} tem argumentos a menos
+{} tiene demasiados argumentos	{} tem argumentos a mais
 esa imagen no se puede leer	não é possível ler essa imagem
 el objeto es demasiado grande	o objeto é demasiado grande
 el objeto ya no está en el documento	o objeto já não está no documento
@@ -1136,3 +1147,6 @@ Elige antes dos objetos o más	Escolha primeiro dois ou mais objetos
 Elige antes un grupo pulsando en él	Escolha primeiro um grupo clicando nele
 Solo se pueden agrupar formas, líneas e imágenes	Só é possível agrupar formas, linhas e imagens
 este grupo no se puede separar	este grupo não pode ser separado
+los comentarios solo se ponen en el texto del documento	os comentários só se colocam no texto do documento
+hay demasiadas excepciones	há demasiadas exceções
+la excepción debe ser una sola palabra, sin espacios	a exceção deve ser uma só palavra, sem espaços

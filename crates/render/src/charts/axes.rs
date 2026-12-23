@@ -23,6 +23,17 @@ impl Plot {
     }
 }
 
+const LINE_COLOR: Color = 0xBFBFBF;
+/// From where to where a little mark goes: inwards, negative.
+fn reach(m: Marks, long: f32) -> (f32, f32) {
+    match m {
+        Marks::None => (0., 0.),
+        Marks::In => (-long, 0.),
+        Marks::Out => (0., long),
+        Marks::Cross => (-long, long),
+    }
+}
+
 /// Room for texts of that width and size under the plot area, turned that much.
 fn depth(long: f32, t: f32, turn: f32) -> f32 {
     let (sn, cs) = turn.to_radians().sin_cos();
@@ -157,7 +168,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             b.min = b.min.or((mn >= 0.).then_some(0.));
             b.max = b.max.or(Some(1.));
         }
-        Scale { top: g.x.at_end && k == 0, ..Scale::new(&b, mn, mx, marks) }
+        Scale { top: g.x.at_end && k == 0, cross: g.x.cross.filter(|_| k == 0), ..Scale::new(&b, mn, mx, marks) }
     };
     let mut scales = [0, 1].map(|k| scale_of(k, marks[k]));
     let cats = if xy { vec![] } else { categories(g, n) };
@@ -185,6 +196,16 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     let (xe, ye) = (end(&g.x, g.y.reversed), end(&g.y, g.x.reversed));
     let y2e = !ye;
     let shown = |a: &Axis| !a.hidden && a.ticks != Ticks::None;
+    // How far up the line of the categories goes and how far along that of the values, from 0 to 1,
+    // if they are not at an edge. Their texts go with them, unless they are sent elsewhere.
+    let between = |k: f32| Some(k).filter(|k| (0.02..=0.98).contains(k));
+    let x_line = |s: &Scale| between(s.at(s.base()));
+    let y_line = match (&across, g.y.cross) {
+        (Some(x), c) if x.log.is_none() || c.is_some() => between(x.at(c.unwrap_or(if g.y.at_end { x.v1 } else { 0. }).clamp(x.v0, x.v1))),
+        (None, Some(c)) => between(((c - 1.) / if edge { (n - 1).max(1) } else { n } as f64) as f32).map(|k| if g.x.reversed { 1. - k } else { k }),
+        _ => None,
+    };
+    let inside = |a: &Axis, k: Option<f32>| k.filter(|_| a.ticks == Ticks::Next && !a.hidden);
     let mut title = |d: &mut D, x: &Axis, vertical: bool, end: bool| {
         let Some(s) = x.title.as_ref().filter(|_| !x.hidden).map(|s| s.replace('\n', " ")).filter(|s| !s.is_empty()) else { return };
         let ink = d.ink(&x.title_font, &g.font, 1., true);
@@ -219,7 +240,8 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     if horizontal {
         if shown(&g.x) {
             cat_room = wide(d, &cats, &ix).min(a.w * 0.35 + ix.t * 0.6);
-            room[xe as usize] = cat_room;
+            let k = inside(&g.x, x_line(&scales[0])).map_or(0., |k| if g.y.reversed { 1. - k } else { k });
+            room[xe as usize] = (cat_room - k * (a.w - cat_room)).max(room[xe as usize]);
         }
         for (k, e) in [(0, ye), (1, y2e)] {
             if !texts[k].is_empty() {
@@ -231,7 +253,9 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     } else {
         for (k, e) in [(0, ye), (1, y2e)] {
             if !texts[k].is_empty() {
-                room[e as usize] = wide(d, &texts[k], &iv[k]);
+                let wide = wide(d, &texts[k], &iv[k]);
+                let at = inside(&g.y, y_line).filter(|_| k == 0).map_or(0., |k| if g.x.reversed { 1. - k } else { k });
+                room[e as usize] = (wide - at * (a.w - wide)).max(room[e as usize]);
             }
         }
         if shown(&g.x) {
@@ -244,7 +268,10 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             x_turn = g.x.turn.unwrap_or(if lean { 45. } else { 0. });
             let (sn, cs) = x_turn.to_radians().sin_cos();
             x_long = if x_turn == 0. { long } else { long.min(((tallest - ix.t) / sn.abs().max(0.01)).max(0.)) };
-            room[if xe { 2 } else { 3 }] = depth(x_long, ix.t, x_turn);
+            let deep = depth(x_long, ix.t, x_turn);
+            let k = inside(&g.x, x_line(&scales[0])).map_or(0., |k| if g.y.reversed { 1. - k } else { k });
+            let edge = &mut room[if xe { 2 } else { 3 }];
+            *edge = (deep - k * (a.h - deep)).max(*edge);
             // The first one, or the last one, sticks out.
             if x_turn != 0. {
                 let side = &mut room[((x_turn > 0.) == xe) as usize];
@@ -259,7 +286,9 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         if !horizontal && !texts[k].is_empty() && fit < marks[k] {
             scales[k] = scale_of(k, fit);
             texts[k] = texts_of(k, &scales[k]);
-            room[e as usize] = room[e as usize].max(wide(d, &texts[k], &iv[k]));
+            if k == 1 || inside(&g.y, y_line).is_none() {
+                room[e as usize] = room[e as usize].max(wide(d, &texts[k], &iv[k]));
+            }
         }
     }
     let r = Area { x: a.x + room[0], y: a.y + room[2], w: a.w - room[0] - room[1], h: a.h - room[2] - room[3] };
@@ -283,11 +312,36 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         if x.grid {
             marks.iter().for_each(|v| rule(d, s.at(*v), true, x.grid_color.unwrap_or(GRID_COLOR)));
         }
-        let e = if k == 0 { ye } else { y2e };
+        let (mut e, mut start) = if k == 0 { (ye, ye as u8 as f32) } else { (y2e, y2e as u8 as f32) };
+        let line = y_line.filter(|_| k == 0);
+        // The line and its little marks.
+        if !x.hidden {
+            let at = line.unwrap_or(if k == 0 { (g.y.at_end != g.x.reversed) as u8 as f32 } else { y2e as u8 as f32 });
+            let color = match x.line {
+                AxisLine::Color(c) => Some(c),
+                AxisLine::Automatic => Some(LINE_COLOR),
+                AxisLine::None => None,
+            };
+            if let Some(c) = color {
+                rule(d, at, false, c);
+            }
+            let out = if at > 0.98 { 1. } else { -1. };
+            let minor = if x.minor_marks == Marks::None { vec![] } else { s.minor() };
+            for (m, v, long) in [(x.marks, &marks, 0.35), (x.minor_marks, &minor, 0.2)] {
+                let (a, b) = reach(m, t * long);
+                for v in v.iter().filter(|_| m != Marks::None) {
+                    let (a, b) = (p.at(at * along + a * out, s.at(*v) * up), p.at(at * along + b * out, s.at(*v) * up));
+                    d.line(a.0, a.1, b.0, b.1, 1., color.unwrap_or(LINE_COLOR));
+                }
+            }
+        }
+        if let Some(at) = inside(x, line) {
+            (e, start) = (g.x.reversed, at);
+        }
         let (ink, t) = (&iv[k], iv[k].t);
         let mut last = f32::MAX;
         for (v, text) in marks.iter().zip(&texts[k]) {
-            let q = p.at(if e { along } else { 0. }, s.at(*v) * up);
+            let q = p.at(start * along, s.at(*v) * up);
             if horizontal {
                 d.beside(text, q.0, q.1, ink, x.turn.unwrap_or(0.), e);
             } else if (q.1 - last).abs() >= t * 0.95 {
@@ -305,7 +359,13 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
         Some(x) => x.at(x_of(s, i)) * along,
         None => center(i),
     };
-    let edge_y = if xe { r.y } else { r.y + r.h };
+    let base_line = scales[0].at(scales[0].base());
+    let (xe, start) = match inside(&g.x, x_line(&scales[0])) {
+        Some(k) => (g.y.reversed, k),
+        None => (xe, xe as u8 as f32),
+    };
+    let edge_y = r.y + r.h * (1. - start);
+    let edge_x = r.x + r.w * start;
     if let Some(x) = &across {
         if g.x.minor_grid {
             x.minor().iter().for_each(|v| rule(d, x.at(*v), false, mix(0xFFFFFF, GRID_COLOR, 0.45)));
@@ -331,7 +391,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             for i in (0..n).step_by(brk) {
                 let s = d.crop(&cats[i], &ix, cat_room - t * 0.4);
                 let q = p.at(center(i), 0.);
-                d.text(&s, if xe { r.x + r.w + t * 0.4 } else { r.x - t * 0.4 }, q.1 + t * 0.35, &ix, !xe as u8 as f32);
+                d.text(&s, edge_x + if xe { t * 0.4 } else { -t * 0.4 }, q.1 + t * 0.35, &ix, !xe as u8 as f32);
             }
         } else {
             let sn = x_turn.to_radians().sin().abs();
@@ -385,8 +445,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
             let c = color_of(g, s, first + on);
             let v = &data[gi][on];
             let own_color = |i: usize| {
-                let k = s.point_colors.iter().find(|x| x.0 == i).map(|x| x.1);
-                k.unwrap_or_else(|| if q.vary && q.series.len() == 1 && s.color.is_none() { g.palette(i) } else { c })
+                s.point_color(i).unwrap_or_else(|| if q.vary && q.series.len() == 1 && s.color.is_none() { g.palette(i) } else { c })
             };
             // Where the labels and the error bars of each point go: along, and from where to where.
             let mut tops: Vec<(usize, f32, f32, f32)> = vec![];
@@ -444,7 +503,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
                         let (cx, cy) = p.at(xpos(s, i), up_to(w));
                         let sides = (k as usize * 2).clamp(12, 60);
                         let points = (0..sides).map(|j| (cx + k * (j as f32 * TAU / sides as f32).cos(), cy + k * (j as f32 * TAU / sides as f32).sin())).collect();
-                        let stroke = Some(crate::Stroke { thickness: 1., color: 0xFFFFFF, alpha: 1., dash: Dash::Solid });
+                        let stroke = Some(crate::Stroke { thickness: 1., color: 0xFFFFFF, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() });
                         d.o.push(Command::Figure(Box::new(Figure { contours: vec![(points, true)], fill: Some(Paint::Solid(own_color(i), 0.75)), stroke })));
                         if extras {
                             tops.push((i, xpos(s, i), up_to(w), up_to(w)));
@@ -561,8 +620,32 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
     }
     // The line of the categories, at zero.
     if !g.x.hidden {
-        let k = scales[0].at(scales[0].base());
-        rule(d, k, true, 0xBFBFBF);
+        let color = match g.x.line {
+            AxisLine::Color(c) => Some(c),
+            AxisLine::Automatic => Some(LINE_COLOR),
+            AxisLine::None => None,
+        };
+        if let Some(c) = color {
+            rule(d, base_line, true, c);
+        }
+        let out = if base_line > 0.98 { 1. } else { -1. };
+        let places = |minor: bool| -> Vec<f32> {
+            match &across {
+                Some(x) => if minor { x.minor() } else { x.marks() }.iter().map(|v| x.at(*v) * along).collect(),
+                None if minor => vec![],
+                None => {
+                    let k = if edge { (n - 1).max(1) } else { n };
+                    (0..=k).step_by((n / MAX_MARKS).max(1)).map(|i| i as f32 / k as f32 * along).collect()
+                }
+            }
+        };
+        for (m, minor) in [(g.x.marks, false), (g.x.minor_marks, true)].into_iter().filter(|m| m.0 != Marks::None) {
+            let (a, b) = reach(m, t * if minor { 0.2 } else { 0.35 });
+            for x in places(minor) {
+                let (a, b) = (p.at(x, base_line * up + a * out), p.at(x, base_line * up + b * out));
+                d.line(a.0, a.1, b.0, b.1, 1., color.unwrap_or(LINE_COLOR));
+            }
+        }
     }
     for (s, x, y, _, ink) in labels {
         d.text(&s, x, y, &ink, 0.5);

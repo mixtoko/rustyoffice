@@ -175,3 +175,23 @@ fn everything_in_the_paragraph_dialog() {
     well_formed(&o.bytes);
     look(&Editor::new(to_docx(&o.bytes).unwrap().bytes).unwrap(), "odt");
 }
+
+/// LibreOffice shows the item whose number is said, not the text of the result; and in a page that
+/// a table fills, the paragraph after it must not open another one.
+#[test]
+fn what_libreoffice_looks_at_in_rtf() {
+    use document::edit::forms::{FormKind, FormValue};
+    let mut e = document::edit::Editor::blank();
+    let s = e.start();
+    let kind = FormKind::List { items: vec!["One".into(), "Two".into()], free: false };
+    let s = e.insert_form((s, s), "list", &kind).unwrap();
+    let f = e.form_at(s.0).unwrap();
+    let s = e.set_form(&f, FormValue::Item(1)).unwrap();
+    let v = document::mailings::Envelope { width: 623.6, height: 311.8, to: "To".into(), from: "From".into(), to_pos: (300., 150.), from_pos: (30., 30.) };
+    e.insert_envelope(s, &v).unwrap();
+    let r = String::from_utf8(super::to_rtf(&e.bytes().unwrap(), &mut |_, _| None).unwrap().bytes).unwrap();
+    assert!(r.contains("\\ffres1\\") && r.contains("\\ffdefres1{\\*\\ffl One}{\\*\\ffl Two}"), "{r}");
+    let last = &r[..r.find("\n\\sect\n").expect("a section")];
+    let last = &last[last.rfind("\\pard").unwrap()..];
+    assert!(last.contains("\\sl-20\\slmult0") && last.contains("\\fs2"), "{last}");
+}

@@ -241,7 +241,7 @@ impl App {
         // The orders name places of the list that was painted.
         let id = self.layout_tab();
         let Some(p) = self.writer_layout.changes.as_mut().filter(|p| p.tab == id) else { return };
-        let menu = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
+        let menu = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
         match c {
             ChangeOp::Toggle => {}
             ChangeOp::Mark(i) => {

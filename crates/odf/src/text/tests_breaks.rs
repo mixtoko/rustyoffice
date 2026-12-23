@@ -1,0 +1,200 @@
+//! Paragraph breaks inserted and deleted with tracking.
+use super::tests::{odt, well_formed};
+use super::*;
+use document::edit::{Editor, TextPos};
+use ooxml::Package;
+
+fn info(who: &str) -> String {
+    format!("<office:change-info><dc:creator>{who}</dc:creator><dc:date>2026-01-02T03:04:05</dc:date></office:change-info>")
+}
+fn deleted(id: u32, who: &str, body: &str) -> String {
+    format!("<text:changed-region text:id=\"c{id}\"><text:deletion>{}{body}</text:deletion></text:changed-region>", info(who))
+}
+fn inserted(id: u32, who: &str) -> String {
+    format!("<text:changed-region text:id=\"c{id}\"><text:insertion>{}</text:insertion></text:changed-region>", info(who))
+}
+fn file(regions: &str, body: &str) -> Vec<u8> {
+    odt("", "", &format!("<text:tracked-changes>{regions}</text:tracked-changes>{body}"), "")
+}
+fn open(odt: &[u8]) -> Editor {
+    Editor::new(to_docx(odt).unwrap().bytes).unwrap()
+}
+/// The paragraphs with all the changes accepted, or rejected.
+fn decided(odt: &[u8], accept: bool) -> Vec<String> {
+    resolved(open(odt), accept)
+}
+fn resolved(mut e: Editor, accept: bool) -> Vec<String> {
+    let s = (e.start(), e.start());
+    e.resolve_all_changes(s, accept).unwrap();
+    assert!(!e.doc.has_changes);
+    let text = |c: &document::Run| if let document::RunContent::Text(t) = &c.content { t.to_string() } else { String::new() };
+    let mut v = vec![];
+    document::paragraphs(&e.doc.sections[0].blocks, &mut |p| v.push(p.chunks.iter().map(text).collect::<String>()));
+    v
+}
+fn saved(odt: &[u8]) -> Vec<u8> {
+    let b = from_docx(&open(odt).bytes().unwrap()).unwrap().bytes;
+    well_formed(&b);
+    b
+}
+/// What LibreOffice shows of each file, also after opening and saving it twice.
+fn check(name: &str, odt: &[u8], accepted: &[&str], rejected: &[&str]) {
+    let (one, two) = (saved(odt), saved(&saved(odt)));
+    for (k, b) in [odt, &one, &two].into_iter().enumerate() {
+        assert_eq!(decided(b, true), accepted, "{name}, accepted, saved {k} times");
+        assert_eq!(decided(b, false), rejected, "{name}, rejected, saved {k} times");
+    }
+}
+const C1: &str = "<text:change text:change-id=\"c1\"/>";
+
+#[test]
+fn deleted_breaks_come_back() {
+    let one = |region: &str, body: &str| file(&deleted(1, "Ana", region), body);
+    let b = one("<text:p>two</text:p><text:p/>", &format!("<text:p>one</text:p><text:p>{C1}three</text:p>"));
+    check("a whole paragraph", &b, &["one", "three"], &["one", "two", "three"]);
+    let b = one("<text:p>two</text:p><text:p/><text:p>three</text:p><text:p/>", &format!("<text:p>one</text:p><text:p>{C1}four</text:p>"));
+    check("several, one of them empty", &b, &["one", "four"], &["one", "two", "", "three", "four"]);
+    let b = one("<text:p> end</text:p><text:p>start </text:p>", &format!("<text:p>one{C1}two</text:p>"));
+    check("from the middle of one to that of another", &b, &["onetwo"], &["oneend", "start two"]);
+    let b = one("<text:p/><text:p/>", &format!("<text:p>one{C1}two</text:p>"));
+    check("only the break", &b, &["onetwo"], &["one", "two"]);
+    let b = one("<text:p>b</text:p><text:p/>", &format!("<text:list><text:list-item><text:p>a</text:p></text:list-item><text:list-item><text:p>{C1}c</text:p></text:list-item></text:list><text:p>x</text:p>"));
+    check("in a list", &b, &["a", "c", "x"], &["a", "b", "c", "x"]);
+    let b = one(
+        "<text:p>b</text:p><text:p/>",
+        &format!("<text:p>x</text:p><table:table><table:table-column/><table:table-row><table:table-cell><text:p>a</text:p><text:p>{C1}c</text:p></table:table-cell></table:table-row></table:table><text:p>y</text:p>"),
+    );
+    check("in a cell", &b, &["x", "a", "c", "y"], &["x", "a", "b", "c", "y"]);
+}
+
+/// The paragraph they are in starts a page, or has a drop cap: only the first one does.
+#[test]
+fn deleted_breaks_after_a_page_break_or_a_drop_cap() {
+    let page = "<style:paragraph-properties fo:break-before=\"page\"/>";
+    let cap = "<style:paragraph-properties><style:drop-cap style:lines=\"2\" style:length=\"1\"/></style:paragraph-properties>";
+    for (p, name) in [(page, "page"), (cap, "drop cap")] {
+        let style = format!("<style:style style:name=\"P1\" style:family=\"paragraph\" style:parent-style-name=\"Standard\">{p}</style:style>");
+        let b = odt("", &style, &format!("<text:tracked-changes>{}</text:tracked-changes><text:p>zero</text:p><text:p text:style-name=\"P1\">one{C1}two</text:p>", deleted(1, "Ana", "<text:p>x</text:p><text:p>y</text:p>")), "");
+        // In DOCX the drop cap is a paragraph of its own.
+        let (yes, no): (&[&str], &[&str]) = if name == "page" { (&["zero", "onetwo"], &["zero", "onex", "ytwo"]) } else { (&["zero", "o", "netwo"], &["zero", "o", "nex", "ytwo"]) };
+        check(name, &b, yes, no);
+        let twice = saved(&saved(&b));
+        let c = String::from_utf8(Package::from_bytes(twice).unwrap().part("content.xml").unwrap().to_vec()).unwrap();
+        assert!(c.contains(">x</text:p><text:p ") && c.contains(">y</text:p></text:deletion>") && c.matches("text:change-id").count() == 1, "{name}: {c}");
+        assert!(c.matches("break-before=\"page\"").count() + c.matches("<style:drop-cap").count() == 1, "{name}: {c}");
+    }
+}
+
+#[test]
+fn inserted_breaks_go_away() {
+    let b = file(&inserted(1, "Ana"), "<text:p>one<text:change-start text:change-id=\"c1\"/> new</text:p><text:p>whole</text:p><text:p>start <text:change-end text:change-id=\"c1\"/>two</text:p>");
+    check("inserted", &b, &["one new", "whole", "start two"], &["onetwo"]);
+}
+
+#[test]
+fn breaks_of_several_authors() {
+    let regions = deleted(1, "Ana", "<text:p>b</text:p><text:p/>") + &deleted(2, "Luis", "<text:p>c</text:p><text:p/>") + &inserted(3, "Eva");
+    let b = file(&regions, &format!("<text:p>a</text:p><text:p>{C1}<text:change text:change-id=\"c2\"/><text:change-start text:change-id=\"c3\"/>new<text:change-end text:change-id=\"c3\"/>d</text:p>"));
+    check("authors", &b, &["a", "newd"], &["a", "b", "c", "d"]);
+    let d = Package::from_bytes(to_docx(&saved(&b)).unwrap().bytes).unwrap().part("word/document.xml").unwrap();
+    let d = String::from_utf8(d.to_vec()).unwrap();
+    for who in ["Ana", "Luis"] {
+        assert!(d.contains(&format!("w:author=\"{who}\" w:date=\"2026-01-02T03:04:05Z\"/></w:rPr>")), "the end of a paragraph is of {who}: {d}");
+    }
+}
+
+fn styles_of(odt: &[u8]) -> Vec<(String, u8)> {
+    let mut e = open(odt);
+    let s = (e.start(), e.start());
+    e.resolve_all_changes(s, false).unwrap();
+    let d = Package::from_bytes(e.bytes().unwrap()).unwrap().part("word/document.xml").unwrap().to_vec();
+    let d = String::from_utf8(d).unwrap();
+    d.split("<w:p>").skip(1).map(|p| (p.split("<w:pStyle w:val=\"").nth(1).map_or(String::new(), |s| s.split('"').next().unwrap().into()), p.matches("<w:jc w:val=\"center\"/>").count() as u8)).collect()
+}
+/// LibreOffice reads how each paragraph of a deletion was, although it writes them all as the one they are in.
+#[test]
+fn deleted_breaks_between_styles() {
+    let own = "<style:style style:name=\"P1\" style:family=\"paragraph\" style:parent-style-name=\"Standard\"><style:paragraph-properties fo:text-align=\"center\"/></style:style>";
+    let quote = "<style:style style:name=\"Quote\" style:family=\"paragraph\" style:parent-style-name=\"Standard\"/>";
+    let region = "<text:h text:style-name=\"Heading_20_1\" text:outline-level=\"1\">x</text:h><text:p text:style-name=\"Quote\">cite</text:p><text:p text:style-name=\"P1\"/>";
+    let b = odt(quote, own, &format!("<text:tracked-changes>{}</text:tracked-changes><text:h text:style-name=\"Heading_20_1\" text:outline-level=\"1\">title{C1}body</text:h>", deleted(1, "Ana", region)), "");
+    check("styles", &b, &["titlebody"], &["titlex", "cite", "body"]);
+    let v = styles_of(&b);
+    assert!(v.len() == 3 && v[0].0.contains("eading") && v[1].0 == "Quote" && !v[2].0.contains("eading") && v[2].1 == 1, "{v:?}");
+    assert_eq!((styles_of(&saved(&b)), styles_of(&saved(&saved(&b)))), (v.clone(), v));
+
+    // From Writer: a heading joined with the text after it.
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.write(s, "title", &[]).unwrap();
+    let s = e.split(s).unwrap();
+    e.write(s, "body", &[]).unwrap();
+    let a = e.start();
+    e.paragraphs_with((a, a), &document::edit::ParaFormat::Style("+heading 1".into())).unwrap();
+    e.doc.track_changes = true;
+    let c = e.neighbor(a.p, 1).unwrap();
+    e.delete((TextPos { p: a.p, i: 5 }, TextPos { p: c, i: 0 })).unwrap();
+    let r = from_docx(&e.bytes().unwrap()).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    check("a heading and its text", &r.bytes, &["titlebody"], &["title", "body"]);
+    let v = styles_of(&r.bytes);
+    assert!(v[0].0.contains("eading") && !v[1].0.contains("eading"), "{v:?}");
+}
+/// What cannot be one paragraph stays in two, and it is said.
+#[test]
+fn a_deleted_break_after_a_list_is_told() {
+    let item = "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr><w:rPr><w:del w:id=\"1\" w:author=\"Ana\" w:date=\"2026-01-02T03:04:05Z\"/></w:rPr></w:pPr><w:r><w:t>item</w:t></w:r></w:p>";
+    let list = "<w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>";
+    let of = |next: &str| from_docx(&super::tests_roundtrip::docx(&format!("{item}{next}"), "", "", list, "")).unwrap();
+    let r = of("<w:p><w:r><w:t>text</w:t></w:r></w:p>");
+    assert!(r.warnings.iter().any(|w| w.contains("salto de párrafo eliminado")), "{:?}", r.warnings);
+    assert_eq!(decided(&r.bytes, true), ["item", "text"]);
+    let r = of(item);
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert_eq!(decided(&r.bytes, true), ["itemitem"]);
+}
+
+/// What is deleted in Writer, from the middle of a paragraph to that of another, and a paragraph that is written.
+#[test]
+fn breaks_changed_in_the_editor() {
+    let mut e = Editor::blank();
+    let mut s = (e.start(), e.start());
+    for t in ["one", "two", "three"] {
+        s = e.write(s, t, &[]).unwrap();
+        s = e.split(s).unwrap();
+    }
+    e.doc.track_changes = true;
+    let a = e.start();
+    let c = e.neighbor(e.neighbor(a.p, 1).unwrap(), 1).unwrap();
+    e.delete((TextPos { p: a.p, i: 1 }, TextPos { p: c, i: 2 })).unwrap();
+    let end = TextPos { p: c, i: e.len(c) };
+    let s = e.split((end, end)).unwrap();
+    e.write(s, "new", &[]).unwrap();
+    let docx = e.bytes().unwrap();
+    let (yes, no) = (["oree", "new", ""], ["one", "two", "three", ""]);
+    let of = |b: &[u8], accept| resolved(Editor::new(b.to_vec()).unwrap(), accept);
+    assert_eq!((of(&docx, true), of(&docx, false)), (yes.map(String::from).to_vec(), no.map(String::from).to_vec()), "before saving");
+    check("written in Writer", &from_docx(&docx).unwrap().bytes, &yes, &no);
+}
+
+/// A region belongs to one place: a small file cannot ask for a long one again and again, not even inside itself.
+#[test]
+fn many_regions_and_repeated_ones() {
+    let n = 20_000;
+    let regions: String = (0..n).map(|i| deleted(i, "Ana", "<text:p>x</text:p><text:p/>")).collect();
+    let body: String = (0..n).map(|i| format!("<text:change text:change-id=\"c{i}\"/>")).collect();
+    let t = testdir::CpuTimer::start();
+    let b = saved(&file(&regions, &format!("<text:p>{body}end</text:p>")));
+    let d = to_docx(&b).unwrap().bytes;
+    assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+    let e = Editor::new(d).unwrap();
+    let mut k = 0;
+    document::paragraphs(&e.doc.sections[0].blocks, &mut |_| k += 1);
+    assert_eq!(k, n as usize + 1);
+
+    let long = "<text:p>x</text:p>".repeat(1000);
+    let b = file(&deleted(1, "Ana", &format!("{long}<text:p>{C1}{C1}</text:p>")), &format!("<text:p>{}</text:p>", C1.repeat(1000)));
+    let mut k = 0;
+    document::paragraphs(&open(&b).doc.sections[0].blocks, &mut |_| k += 1);
+    assert!(k < 20_000, "{k}");
+}

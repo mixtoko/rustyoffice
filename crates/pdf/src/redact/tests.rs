@@ -193,7 +193,7 @@ fn jpeg_420(im: &image::RgbImage, o: &mut Vec<u8>) {
 #[test]
 fn shapes_under_it() {
     let shape = |points: Vec<(f32, f32)>, fill: Option<Paint>, stroke: Option<Stroke>| Command::Figure(Box::new(Figure { contours: vec![(points, true)], fill, stroke }));
-    let line = |c| Some(Stroke { thickness: 2., color: c, alpha: 1., dash: Dash::Dashed });
+    let line = |c| Some(Stroke { thickness: 2., color: c, alpha: 1., dash: Dash::Dashed, cap: Default::default(), join: Default::default() });
     let solid = |c| Some(Paint::Solid(c, 0.5));
     let fade = |c| Some(Paint::Linear { a: (110., 0.), b: (190., 0.), stops: vec![(0., c, 1.), (1., 0, 0.3)] });
     let round = |c| Some(Paint::Radial { center: (150., 115.), radio: 14., stops: vec![(0., c, 1.), (1., 0, 1.)] });
@@ -233,7 +233,7 @@ fn a_curve_cut_by_it_stays_out() {
     let ring = |inner: f32| {
         let v: Vec<(f32, f32)> = (0..90).map(|i| (i as f32 * 4.).to_radians()).map(|t| (150. + 60. * t.cos(), 115. + 60. * t.sin())).collect();
         let v = v.into_iter().map(|p| if p.0 > 101. && p.0 < 199. && p.1 > 101. && p.1 < 129. { (p.0, 115. + (p.1 - 115.) * inner) } else { p }).collect();
-        vec![Command::Figure(Box::new(Figure { contours: vec![(v, true)], fill: Some(Paint::Solid(5, 1.)), stroke: Some(Stroke { thickness: 1., color: 9, alpha: 1., dash: Dash::Solid }) }))]
+        vec![Command::Figure(Box::new(Figure { contours: vec![(v, true)], fill: Some(Paint::Solid(5, 1.)), stroke: Some(Stroke { thickness: 1., color: 9, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() }) }))]
     };
     let area = [130., 40., 180., 70.];
     let (page, _, b) = done(ring(1.), &[area], false);
@@ -396,6 +396,43 @@ fn the_check_sees_what_was_left() {
     }
     assert!(!check::leaks(&page(vec![fig(None, None), p.text(20., 60., "Lejos")]), &[A]));
 }
+/// Each copy of a repeated picture is cut as if it were alone; so many that they do not fit are one.
+#[test]
+fn a_repeated_picture_under_it() {
+    let png = encoded(image::RgbImage::from_pixel(40, 40, image::Rgb([200, 10, 10])), image::ImageFormat::Png);
+    let tiled = |points: usize| {
+        let t = render::tiles::Tiled { data: png.clone(), clip: [0.; 4], m: [20., 0., 0., 20., 60., 80.], count: [10, 6], flips: [Some(true), None], alpha: 1., look: Default::default() };
+        let mut c = vec![(60., 80.), (260., 80.), (260., 200.), (60., 200.)];
+        c.resize(points, (60., 200.));
+        Command::Figure(Box::new(Figure { contours: vec![(c, true)], fill: Some(Paint::Tiled(Box::new(t))), stroke: None }))
+    };
+    assert!(check::leaks(&page(vec![tiled(4)]), &[A]));
+    for (points, copies) in [(4, 60), (100_000, 1)] {
+        let (p, o, _) = done(vec![tiled(points)], &[A], false);
+        assert!(o.doubtful.is_empty(), "{points}");
+        let (mut places, mut kept) = (std::collections::HashSet::new(), 0);
+        for c in &p.commands {
+            let Command::Figure(g) = c else { continue };
+            let (data, m) = match &g.fill {
+                Some(Paint::Image { data, clip: [0., 0., 0., 0.], m, .. }) => (data, m),
+                Some(Paint::Solid(0, _)) | None => continue,
+                f => panic!("{f:?}"),
+            };
+            places.insert(m.map(f32::to_bits));
+            let im = render::image_read::decode(data).unwrap().into_rgb8();
+            for (x, y, q) in im.enumerate_pixels() {
+                let (u, v) = ((x as f32 + 0.5) / im.width() as f32, (y as f32 + 0.5) / im.height() as f32);
+                let (x, y) = (m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]);
+                let under = x > A[0] && x < A[2] && y > A[1] && y < A[3];
+                assert!(!under || q.0 == [0; 3], "{points}: {q:?} at {x}, {y}");
+                kept += usize::from(q.0 == [200, 10, 10]);
+            }
+        }
+        // A copy that is whole under the area stays in its place, all black.
+        assert_eq!(places.len(), copies, "{points}");
+        assert!(kept > 500, "{points}: {kept}");
+    }
+}
 #[test]
 fn the_same_picture_twice() {
     let png = encoded(image::RgbImage::from_pixel(40, 40, image::Rgb([200, 10, 10])), image::ImageFormat::Png);
@@ -515,7 +552,7 @@ fn a_page_with_a_background_goes_as_text() {
     let shape = layout::letter_space(&shape, -0.02);
     let end = 20. + shape.width * size;
     let area = [end.ceil(), 108., end.ceil() + 60., 124.];
-    let border = |x0: f32, x1: f32, y: f32| Command::Figure(Box::new(Figure { contours: vec![(vec![(x0, y), (x1, y)], false)], fill: None, stroke: Some(render::Stroke { thickness: 0.5, color: 0, alpha: 1., dash: Dash::Solid }) }));
+    let border = |x0: f32, x1: f32, y: f32| Command::Figure(Box::new(Figure { contours: vec![(vec![(x0, y), (x1, y)], false)], fill: None, stroke: Some(render::Stroke { thickness: 0.5, color: 0, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() }) }));
     let v = vec![Command::Rect { x: 0., y: 0., w: 400., h: 300., color: 0xFFFFFF }, Command::Text { x, y, size, color, shape, rotation }, p.text(end + 2., 120., "Marina"), p.text(end + 70., 120., "y sigue"), border(10., 390., 125.)];
     let (o, r, f) = done(v, &[area], false);
     assert!(r.doubtful.is_empty());
@@ -550,7 +587,7 @@ fn what_goes_with_the_words_does_not_measure_either() {
         let q = |x: f32, y: f32| if up { (y, 400. - x) } else { (x, y) };
         let mut o = vec![
             Command::Figure(Box::new(Figure { contours: vec![(vec![q(a, 109.), q(b, 109.), q(b, 123.), q(a, 123.)], true)], fill: Some(Paint::Solid(0xFFFF00, 1.)), stroke: None })),
-            Command::Figure(Box::new(Figure { contours: vec![(vec![q(a, 122.), q(b, 122.)], false)], fill: None, stroke: Some(render::Stroke { thickness: 0.7, color: 0, alpha: 1., dash: Dash::Solid }) })),
+            Command::Figure(Box::new(Figure { contours: vec![(vec![q(a, 122.), q(b, 122.)], false)], fill: None, stroke: Some(render::Stroke { thickness: 0.7, color: 0, alpha: 1., dash: Dash::Solid, cap: Default::default(), join: Default::default() }) })),
         ];
         let (x, y) = q(*x, *y);
         o.push(Command::Text { x, y, size: *size, color: *color, shape: shape.clone(), rotation: if up { 90. } else { 0. } });

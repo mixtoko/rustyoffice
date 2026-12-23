@@ -1,4 +1,5 @@
 //! Model to ODP.
+use ooxml::drawing_scale::MeasureLook;
 use super::dom::xml_escape;
 use super::geometry;
 use super::model::*;
@@ -1228,12 +1229,11 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             if let Some(t) = f.text.as_ref().filter(|t| t.margins.is_some() || t.wrap.is_some()) {
                 g += &body_attrs(t, false);
             }
-            let length = super::extras::get(&f.extras, "measure").is_some();
-            let letters = if length {
-                // As it is drawn here: small letters, two decimals.
-                g += " draw:unit=\"";
-                g += ctx.p.scale.unit.odf();
-                g += "\" draw:show-unit=\"true\" draw:decimal-places=\"2\"";
+            let length = super::extras::get(&f.extras, "measure").map(MeasureLook::read);
+            let letters = if let Some(m) = &length {
+                // As it is drawn here: small letters.
+                let place = ["above", "center", "below"][m.place as usize];
+                let _ = write!(g, " draw:unit=\"{}\" draw:show-unit=\"{}\" draw:decimal-places=\"{}\" draw:measure-vertical-align=\"{place}\" draw:line-distance=\"{}\"", ctx.p.scale.of(m).unit.odf(), m.show_unit, m.decimals, cm((m.distance as f64 * 12_700.).round() as Emu));
                 "<style:text-properties fo:font-size=\"10pt\" style:font-size-asian=\"10pt\" style:font-size-complex=\"10pt\"/>"
             } else {
                 ""
@@ -1243,7 +1243,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let p = |v: f64| cm(v.round() as Emu);
             let paste = f.link.is_some_and(|e| [e.begin, e.end].iter().flatten().any(|x| ctx.alive.contains(&x.0)));
             let (tag, kind) = match prst.as_str() {
-                _ if length => ("draw:measure", ""),
+                _ if length.is_some() => ("draw:measure", ""),
                 "line" if !paste => ("draw:line", ""),
                 "line" => ("draw:connector", " draw:type=\"line\""),
                 "straightConnector1" => ("draw:connector", " draw:type=\"line\""),
@@ -1268,11 +1268,12 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             }
             let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{kind}{refs} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">{listener}", p(x1), p(y1), p(x2), p(y2));
             match &f.text {
-                Some(t) if !length => paragraphs(o, &t.paragraphs, ctx, false, &[]),
+                Some(t) if length.is_none() => paragraphs(o, &t.paragraphs, ctx, false, &[]),
                 // The length goes in fields: LibreOffice shows nothing without them.
-                _ if length => {
-                    let v = ctx.p.scale.value(((x2 - x1).hypot(y2 - y1) / 12_700.) as f32);
-                    let _ = write!(o, "<text:p><text:measure text:kind=\"value\">{v:.2}</text:measure><text:measure text:kind=\"unit\">{}</text:measure></text:p>", ctx.p.scale.unit.name());
+                _ if length.is_some() => {
+                    let m = length.unwrap_or_default();
+                    let v = ctx.p.scale.of(&m).value(((x2 - x1).hypot(y2 - y1) / 12_700.) as f32);
+                    let _ = write!(o, "<text:p><text:measure text:kind=\"value\">{v:.*}</text:measure><text:measure text:kind=\"unit\">{unit}</text:measure></text:p>", m.decimals as usize, unit = ctx.p.scale.of(&m).unit.name());
                 }
                 _ => o.push_str("<text:p/>"),
             }
@@ -1310,7 +1311,13 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 g += " draw:stroke=\"none\"";
             }
             g += &body_attrs(&t, text_box);
-            let pp = if t.vertical { vertical_text(t.upwards) } else { "" };
+            // LibreOffice only turns the letters of a shape, and when it is said among what is drawn.
+            let turned = t.vertical && !matches!(t.way, Some("eaVert" | "mongolianVert"));
+            let text_box = text_box && !turned;
+            if turned {
+                g += if t.upwards { " loext:writing-mode=\"bt-lr\"" } else { " loext:writing-mode=\"tb-rl90\"" };
+            }
+            let pp = if t.vertical && !turned { vertical_text(t.upwards) } else { "" };
             // LibreOffice draws fontwork with the shape's own letter, not that of its text.
             let tp = match (&t.warp, t.paragraphs.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, l) = r { Some(l) } else { None })) {
                 (Some(_), Some(l)) => format!("<style:text-properties{}/>", font_attrs(&Char { link: None, color: None, ..l.clone() }, ctx)),

@@ -59,7 +59,7 @@ impl Engine<'_> {
         let s = self.s();
         let at = Boxes {
             page: [0., 0., s.width, s.height],
-            margin: [s.margin[3], s.margin[0], s.width - s.margin[1] - s.margin[3], s.height - s.margin[0] - s.margin[2]],
+            margin: [self.margins()[3], s.margin[0], s.width - s.margin[1] - s.margin[3], s.height - s.margin[0] - s.margin[2]],
             column: (self.x_col(), self.col_width()),
             paragraph: self.y,
         };
@@ -91,7 +91,7 @@ impl Engine<'_> {
     }
 }
 /// The place of a frame of a header or a footer, whose text starts at `y`.
-pub(super) fn in_margin(f: &Frame, size: (f32, f32), s: &Section, w: f32, y: f32) -> (f32, f32) {
-    let at = Boxes { page: [0., 0., s.width, s.height], margin: [s.margin[3], s.margin[0], w, s.height - s.margin[0] - s.margin[2]], column: (s.margin[3], w), paragraph: y };
+pub(super) fn in_margin(f: &Frame, size: (f32, f32), s: &Section, left: f32, w: f32, y: f32) -> (f32, f32) {
+    let at = Boxes { page: [0., 0., s.width, s.height], margin: [left, s.margin[0], w, s.height - s.margin[0] - s.margin[2]], column: (left, w), paragraph: y };
     locate_axis(f.h, f.v, size, &at)
 }

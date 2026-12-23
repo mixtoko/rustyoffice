@@ -280,6 +280,15 @@ impl App {
                 self.confirm_entry(false, m.shift);
             }
             Key::F2 => c.direct = !c.direct,
+            // The formula goes on in the next sheet, as with a click on its tab.
+            Key::PageUp | Key::PageDown if m.ctrl => {
+                if señala {
+                    if let View::Sheet(v) = &mut p.view {
+                        v.adjacent_sheet(if k == Key::PageDown { 1 } else { -1 });
+                    }
+                    self.mark();
+                }
+            }
             Key::F4 => {
                 if c.field.text.starts_with('=') {
                     let i = c.field.cur;
@@ -485,6 +494,7 @@ impl App {
         };
         if let (Some(r), Some(v)) = (done, self.sheet_view()) {
             v.choose(r);
+            self.grow_columns(&[r]);
         }
         self.internal = own.filter(|c| !c.1.cut);
         self.mark();

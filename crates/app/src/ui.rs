@@ -84,6 +84,7 @@ pub mod windows;
 mod tools;
 mod calc_tools;
 mod calc_cells;
+mod cell_list;
 mod calc_more;
 mod calc_tables;
 pub(crate) mod access;
@@ -614,6 +615,8 @@ pub struct App {
     dialog: Option<dialog::Dialog>,
     data: data::Data,
     prompt: Option<file::Prompt>,
+    /// The button the keyboard went to in the question with this text.
+    prompt_at: Option<(String, usize)>,
     following: After,
     help: Option<(&'static str, f32, f32)>,
     tab_bar: tabs::Tabs,
@@ -858,6 +861,7 @@ impl App {
             data: Default::default(),
             calc: Default::default(),
             prompt: None,
+            prompt_at: None,
             following: After::Nothing,
             help: None,
             tab_bar: Default::default(),
@@ -1456,7 +1460,7 @@ impl App {
         let name = if one {
             format!("{}{}", ::spreadsheet::letters(c), f + 1)
         } else if r.f1 - r.f0 == ::spreadsheet::MAX_ROWS - 1 && r.c1 - r.c0 == ::spreadsheet::MAX_COLS - 1 {
-            "Toda la hoja".into()
+            crate::lang::tr("Toda la hoja").into()
         } else if r.f1 - r.f0 == ::spreadsheet::MAX_ROWS - 1 {
             format!("{}:{}", ::spreadsheet::letters(r.c0), ::spreadsheet::letters(r.c1))
         } else if r.c1 - r.c0 == ::spreadsheet::MAX_COLS - 1 {
@@ -1605,7 +1609,7 @@ impl App {
         };
         if let Some(s) = word {
             let s = if self.tabs[self.current].is_loading { "Preparando páginas…".into() } else { s };
-            self.label(o, &s, 12., m, SIZE, t.text, false);
+            self.clipped(o, &s, 12., m, right - 12., SIZE, t.text);
             return;
         }
         let Some(View::Sheet(v)) = self.view() else { return };
@@ -1656,7 +1660,11 @@ impl App {
             let bbox = [x, y + 1., w.min((right - x).max(20.)), FOOTER_HEIGHT - 2.];
             let over = inside(bbox, self.mouse.0, self.mouse.1);
             let chosen = *i == idx || group.contains(i);
-            if chosen || over {
+            // In a group, the one in view stands out from the others.
+            let (color, ink) = if *i == idx && !group.is_empty() { (Some(t.accent), 0xFFFFFF) } else { (None, t.text) };
+            if let Some(color) = color {
+                o.push(Command::Rect { x, y: bbox[1], w: bbox[2], h: bbox[3], color });
+            } else if chosen || over {
                 o.push(Command::Rect { x, y: bbox[1], w: bbox[2], h: bbox[3], color: if chosen { t.field } else { t.over } });
             }
             if let Some(c) = c.filter(|_| group.is_empty() || !chosen).or(chosen.then_some(t.accent)) {
@@ -1675,7 +1683,7 @@ impl App {
                     x += width;
                 }
                 None => {
-                    self.raw_clipped(o, n, x + 10., m, bbox[2] - 18., SIZE, t.text);
+                    self.raw_clipped(o, n, x + 10., m, bbox[2] - 18., SIZE, ink);
                     self.areas.push((bbox, Action::Sheet(*i)));
                     x += w;
                 }
@@ -1692,7 +1700,7 @@ impl App {
         // Beside the side panels, if there is room.
         let c = self.content;
         let (left, right) = if c[2] > 480. { (c[0], c[0] + c[2] + SCROLLBAR_WIDTH) } else { (0., aw) };
-        let w = 580f32.min(right - left - 32.);
+        let w = 640f32.min(right - left - 32.);
         let (x, y, h) = (right - w - 24., y + 8., if changes.is_some() { 72. } else { 38. });
         o.push(Command::Rect { x, y, w, h, color: t.bar });
         o.extend(render::frame(x, y, w, h, 1., t.line));
@@ -1705,7 +1713,10 @@ impl App {
         let any = !query.text.is_empty() || !self.shared.format.empty();
         for (i, (k, track, which)) in [(Some(query), "Buscar", FieldId::Search), (changes.clone(), "Reemplazar por", FieldId::ReplaceField)].into_iter().enumerate() {
             let Some(k) = k else { continue };
-            let c = [x + 6., y + 6. + i as f32 * 34., (w - right_side - 12. - options).max(20.), 26.];
+            let whole = w - right_side - 12.;
+            // In a narrow window the second one also takes the room under the options.
+            let wide = if i == 1 && whole - options < 130. { whole } else { whole - options };
+            let c = [x + 6., y + 6. + i as f32 * 34., wide.max(20.), 26.];
             let focus = self.focus == Some(which);
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
             o.extend(render::frame(c[0], c[1], c[2], c[3], if focus { 2. } else { 1. }, if focus { t.accent } else { t.line }));
@@ -1882,7 +1893,10 @@ impl App {
         for p in &mut self.tabs {
             match &mut p.view {
                 View::Sheet(v) => v.matches.clear(),
-                View::Word(v) => v.matches.clear(),
+                View::Word(v) => {
+                    v.matches.clear();
+                    v.search_selection(false);
+                }
                 View::Slides(v) => v.extra.matches.clear(),
                 _ => {}
             }
@@ -1990,6 +2004,9 @@ impl App {
             Action::Open => return Some(WindowCommand::Dialog),
             Action::Find => {
                 if matches!(self.view(), Some(View::Sheet(_) | View::Word(_) | View::Slides(_))) && self.confirm_cell(0, 0) {
+                    if self.query.is_none() {
+                        self.search_what_is_selected();
+                    }
                     self.query.get_or_insert_default().all();
                     self.focus = Some(FieldId::Search);
                 }
@@ -2687,12 +2704,21 @@ impl App {
             return r;
         }
         if let Some(p) = &self.prompt {
-            let a = match k {
-                Key::Enter => p.buttons.first().map(|b| b.1),
-                Key::Esc => Some(Action::Cancelled),
-                _ => None,
-            }?;
-            return self.reply(a);
+            let (at, n) = (self.prompt_button().unwrap_or(0), p.buttons.len().max(1));
+            let to = match k {
+                Key::Enter | Key::Char(' ') => {
+                    let a = p.buttons.get(at)?.1;
+                    return self.reply(a);
+                }
+                Key::Esc => return self.reply(Action::Cancelled),
+                Key::Tab if m.shift => (at + n - 1) % n,
+                Key::Tab => (at + 1) % n,
+                Key::Right | Key::Down => (at + 1).min(n - 1),
+                Key::Left | Key::Up => at.saturating_sub(1),
+                _ => return None,
+            };
+            self.prompt_at = Some((p.text.clone(), to));
+            return None;
         }
         if let Some(r) = self.picker_key(k, m, text) {
             return r;

@@ -1,6 +1,6 @@
 //! Position of a floating frame (text box, shape or image): what it is placed against, how far,
 //! and the side the text goes on.
-use super::objects::{emu, frame, frame_mut, ANCHOR_ORDER};
+use super::objects::{emu, frame, frame_mut, from_emu, ANCHOR_ORDER};
 use super::*;
 
 /// Where a floating object is: each axis against the page, the margin or the text (column across,
@@ -10,7 +10,11 @@ pub struct FramePosition {
     pub h: (RelativeTo, f32),
     pub v: (RelativeTo, f32),
     pub side: WrapSide,
+    /// Between it and the text: top, right, bottom and left.
+    pub distance: [f32; 4],
 }
+
+const DISTANCES: [&str; 4] = ["distT", "distR", "distB", "distL"];
 
 fn relative(v: Option<&str>) -> RelativeTo {
     match v {
@@ -32,13 +36,14 @@ impl Editor {
             (relative(p.and_then(|p| p.attr("relativeFrom")).as_deref()), off)
         };
         let side = ["wrapSquare", "wrapTight", "wrapThrough"].iter().find_map(|k| m.child(k)).map_or(WrapSide::Both, |w| crate::wrap_side(w.attr("wrapText").as_deref()));
-        Some(FramePosition { h: axis("positionH"), v: axis("positionV"), side })
+        Some(FramePosition { h: axis("positionH"), v: axis("positionV"), side, distance: DISTANCES.map(|k| from_emu(m, k).max(0.)) })
     }
 
     /// Places a floating object against the page, the margin or the text, and chooses the side
     /// the text goes on when it is wrapped around.
     pub fn set_frame_position(&mut self, sel: Selection, id: u32, f: &FramePosition) -> R<Selection> {
         let f = *f;
+        let before = self.frame_position(id);
         self.with_drawing(sel, id, |e, d| {
             let m = frame_mut(d).ok_or("dibujo no válido")?;
             if !m.is("anchor") {
@@ -46,6 +51,10 @@ impl Editor {
             }
             let pre = m.prefix().to_string();
             for (k, (rel, v), vertical) in [("positionH", f.h, false), ("positionV", f.v, true)] {
+                // Centred or to one side, it stays so unless it is given a place.
+                if before.is_some_and(|b| (rel, v) == if vertical { b.v } else { b.h }) {
+                    continue;
+                }
                 let name = match rel {
                     RelativeTo::Page => "page",
                     RelativeTo::Margin => "margin",
@@ -71,6 +80,11 @@ impl Editor {
             };
             for w in m.elems_mut().filter(|w| w.is("wrapSquare") || w.is("wrapTight") || w.is("wrapThrough")) {
                 w.set_attr("wrapText", side);
+                // It may say them too, and Word reads the ones of the anchor.
+                DISTANCES.iter().for_each(|k| w.remove_attr(k));
+            }
+            for (k, v) in DISTANCES.iter().zip(f.distance) {
+                m.set_attr(k, &emu(v.clamp(0., 500.)));
             }
             Ok(())
         })

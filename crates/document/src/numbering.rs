@@ -173,6 +173,10 @@ impl Numbering {
     }
     /// Advances the count and returns the paragraph's marker.
     pub fn next(&mut self, num: i64, l: usize) -> Option<String> {
+        self.next_mark(num, l).map(|m| m.0)
+    }
+    /// The same, with where the number itself starts and ends in the marker.
+    pub fn next_mark(&mut self, num: i64, l: usize) -> Option<(String, (u16, u16))> {
         let l = l.min(8);
         let abs = self.nums.get(&num)?.0;
         let forced = self.nums.get(&num)?.1.get(&l).and_then(|o| o.0);
@@ -193,12 +197,13 @@ impl Numbering {
         self.counts.insert(abs, c);
         let nv = self.level(num, l)?;
         if nv.format == "bullet" {
-            return Some(nv.text.chars().map(symbol).collect());
+            return Some((nv.text.chars().map(symbol).collect(), (0, 0)));
         }
         if nv.format == "none" && !nv.text.contains('%') {
-            return Some(nv.text.clone());
+            return Some((nv.text.clone(), (0, 0)));
         }
         let mut o = String::new();
+        let mut at: Option<(usize, usize)> = None;
         let mut it = nv.text.chars().peekable();
         while let Some(ch) = it.next() {
             match it.peek().and_then(|d| d.to_digit(10)) {
@@ -207,12 +212,15 @@ impl Numbering {
                     let i = d as usize - 1;
                     let f = self.level(num, i).map_or("decimal", |n| n.format.as_str());
                     let f = if nv.legal && i < l { "decimal" } else { f };
+                    let from = at.map_or(o.len(), |a| a.0);
                     o.push_str(&number(c[i].unwrap_or(1), f));
+                    at = Some((from, o.len()));
                 }
                 _ => o.push(ch),
             }
         }
-        Some(o)
+        let (a, b) = at.unwrap_or_default();
+        Some((o, (a.try_into().ok()?, b.try_into().ok()?)))
     }
 }
 

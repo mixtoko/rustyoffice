@@ -154,6 +154,34 @@ fn row_taller_than_page() {
         assert!(s.matches("CAB").count() >= p.len() - 1);
     }
 }
+/// A table that stays together goes whole to the next page, and with the paragraph after it.
+#[test]
+fn table_kept_on_a_page() {
+    let line = |t: &str, keep_next| {
+        let mut p = para(t);
+        p.prop.keep_next = keep_next;
+        Block::Paragraph(p)
+    };
+    // How many rows (and whether the paragraph after them) are on each page.
+    let pages = |before: usize, rows: usize, whole: bool, next: bool| -> Vec<(usize, bool)> {
+        let mut v: Vec<Block> = (0..before).map(|_| line("antes", false)).collect();
+        let row = |i| Row { cells: vec![cell(vec![line("fila", if i + 1 == rows { next } else { whole })])], ..Default::default() };
+        v.extend([Block::Table(table((0..rows).map(row).collect())), line("detras", false)]);
+        build(&doc(v)).iter().map(|p| (p.texts.iter().filter(|t| &*t.shape.text == "fila").count(), p.texts.iter().any(|t| &*t.shape.text == "detras"))).collect()
+    };
+    // As many lines as fit a page.
+    let n = (1..200).find(|n| pages(*n, 1, false, false).len() > 1).unwrap() - 1;
+    assert!(pages(n - 3, 6, false, false)[0].0 > 0);
+    assert_eq!(pages(n - 3, 6, true, false), [(0, false), (6, true)]);
+    // Only the last row goes with what follows, or all of it does.
+    let end = (1..n).rev().map(|k| pages(k, 3, true, false)).find(|p| p[0].0 == 3).unwrap();
+    assert_eq!(end, [(3, false), (0, true)]);
+    let k = (1..n).rev().find(|k| pages(*k, 3, true, false)[0].0 == 3).unwrap();
+    assert_eq!(pages(k, 3, true, true), [(0, false), (3, true)]);
+    // One that does not fit a page is cut as always, and nothing is lost.
+    let long = pages(5, n * 2, true, true);
+    assert!(long[0].0 > 0 && long.iter().map(|p| p.0).sum::<usize>() == n * 2, "{long:?}");
+}
 #[test]
 fn huge_and_floating_object() {
     let o = |anchor| {
@@ -412,4 +440,84 @@ fn the_sides_without_a_line() {
     let (short, long) = (time(3000), time(24_000));
     // 0.006 and 0.05 s now; 0.01 and 0.33 s before.
     assert!(long < short * 20. + 0.08, "{short} {long}");
+}
+/// The rows under a heading may all be deleted, and not shown.
+#[test]
+fn a_caption_above_a_table_with_deleted_rows() {
+    let mut caption = para("leyenda");
+    caption.prop.keep_next = true;
+    for (deleted, seen) in [([false, true, true], 1), ([true, false, false], 2), ([true; 3], 0)] {
+        let row = |i: usize| Row { cells: vec![cell(vec![Block::Paragraph(para("fila"))])], header: i == 0, deleted: deleted[i], ..Default::default() };
+        let mut d = doc(vec![Block::Paragraph(para("antes")), Block::Paragraph(caption.clone()), Block::Table(table((0..3).map(row).collect()))]);
+        d.show_changes = false;
+        assert_eq!(build(&d)[0].texts.iter().filter(|t| &*t.shape.text == "fila").count(), seen);
+    }
+}
+
+/// Headings and a caption above a long table do not measure all of it once for each one.
+#[test]
+fn what_is_above_a_long_table_does_not_measure_it_again() {
+    let time = |kept: bool| {
+        let row = |i: usize| Row { cells: (0..4).map(|c| cell(vec![Block::Paragraph(para(&format!("fila {i} celda {c}")))])).collect(), header: i == 0, ..Default::default() };
+        let mut b = vec![Block::Paragraph(para("antes"))];
+        for k in 0..6 {
+            let mut p = para(&format!("título {k}"));
+            p.prop.keep_next = kept;
+            b.push(Block::Paragraph(p));
+        }
+        b.push(Block::Table(table((0..6000).map(row).collect())));
+        let d = doc(b);
+        let t = testdir::CpuTimer::start();
+        assert!(build(&d).len() > 5);
+        t.elapsed().as_secs_f64()
+    };
+    time(false);
+    let (plain, kept) = (time(false), time(true));
+    assert!(kept < plain * 1.5 + 0.1, "{plain} {kept}");
+}
+
+/// The caption above a table that stays together goes to the next page with it.
+#[test]
+fn caption_goes_with_the_table_that_moves() {
+    let line = |t: &str, keep_next| {
+        let mut p = para(t);
+        p.prop.keep_next = keep_next;
+        Block::Paragraph(p)
+    };
+    let pages = |before: usize, rows: usize| -> Vec<(bool, usize)> {
+        let mut v: Vec<Block> = (0..before).map(|_| line("antes", false)).collect();
+        let row = |i| Row { cells: vec![cell(vec![line("fila", i + 1 < rows)])], ..Default::default() };
+        v.extend([line("leyenda", true), Block::Table(table((0..rows).map(row).collect()))]);
+        build(&doc(v)).iter().map(|p| (p.texts.iter().any(|t| &*t.shape.text == "leyenda"), p.texts.iter().filter(|t| &*t.shape.text == "fila").count())).collect()
+    };
+    let n = (1..200).find(|n| pages(*n, 1).len() > 1).unwrap();
+    for before in n.saturating_sub(12)..n + 2 {
+        let v = pages(before, 6);
+        assert!(v.contains(&(true, 6)), "{before}: {v:?}");
+    }
+    // With one as tall as the page, or taller, some of its rows go under the caption.
+    for before in [0, 5] {
+        for rows in n - 5..n + 5 {
+            let v = pages(before, rows);
+            assert!(v.iter().any(|p| p.0 && p.1 > 0) && v.iter().map(|p| p.1).sum::<usize>() == rows, "{before} {rows}: {v:?}");
+        }
+    }
+}
+
+/// Everything of an even page goes by its own margins: text, header, table and notes.
+#[test]
+fn mirrored_margins_turn_the_even_pages() {
+    let mut a = para("uno");
+    push_run(&mut a, RunContent::PageBreak);
+    let mut d = doc(vec![Block::Paragraph(a), Block::Paragraph(para("dos")), Block::Table(table(vec![Row { cells: vec![cell(vec![Block::Paragraph(para("tres"))])], ..Default::default() }]))]);
+    d.sections[0].margin = [20., 30., 20., 80.];
+    d.sections[0].headers[0] = Some(Arc::new(vec![Block::Paragraph(para("cabecera"))]));
+    let left = |p: &Page| p.texts.iter().filter(|t| t.w > 0.).map(|t| t.x).fold(f32::MAX, f32::min);
+    let p = build(&d);
+    assert_eq!((left(&p[0]), left(&p[1])), (80., 80.));
+    d.mirrored = true;
+    let p = build(&d);
+    assert_eq!((left(&p[0]), left(&p[1])), (80., 30.));
+    assert_eq!((p[0].margin, p[1].margin), ([20., 30., 20., 80.], [20., 80., 20., 30.]));
+    assert!(p[1].texts.iter().all(|t| t.x < 35.), "{:?}", p[1].texts.iter().map(|t| t.x).collect::<Vec<_>>());
 }

@@ -25,16 +25,17 @@ pub(super) mod image;
 mod letters;
 mod lists;
 #[cfg(test)]
-pub(super) use lists::{BEFORE as LIST_BEFORE, ON as LIST_ON, START as LIST_START};
+pub(super) use lists::{BEFORE as LIST_BEFORE, BOLD as LIST_BOLD, COLOR as LIST_COLOR, FOLLOW as LIST_FOLLOW, ON as LIST_ON, START as LIST_START};
 #[cfg(test)]
-pub(super) use letters::{OVERLINE as LETTERS_OVERLINE, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
+pub(super) use letters::{SIZE as LETTERS_SIZE, LANGUAGE as LETTERS_LANGUAGE, OVERLINE as LETTERS_OVERLINE, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 mod mailings;
-mod names;
+pub(super) mod names;
 mod new_table;
 pub(super) mod books;
 mod pages;
 mod header_footer;
 mod story;
+pub(super) mod style;
 pub(super) mod form;
 mod lines;
 mod analysis;
@@ -911,9 +912,29 @@ impl App {
             } else if let [Control::List { width, .. }, _, ..] = &mut row[..] {
                 *width -= over.clamp(0., (*width - 140.).max(0.));
             }
+            self.narrow(row, w - 32.);
         }
         self.wrap_notes(rows, w - 32.);
         w
+    }
+    /// Lists and boxes to type in give way, from the last one, when their row is wider than the window.
+    fn narrow(&mut self, row: &mut [Control], most: f32) {
+        for i in (0..row.len()).rev() {
+            let over = self.row_width(row) - most;
+            if over <= 0.5 {
+                return;
+            }
+            match &mut row[i] {
+                Control::TextField { width, .. } | Control::Combo { width, .. } | Control::Lines { width, .. } | Control::Dropdown { width, .. } | Control::List { width, .. } => *width -= over.min((*width - 100.).max(0.)),
+                Control::Column(a, v) => {
+                    let to = *a - over;
+                    v.iter_mut().for_each(|r| self.narrow(r, to));
+                    let need = v.iter().map(|r| self.row_width(r)).fold(0., f32::max);
+                    *a = need.max(to).min(*a);
+                }
+                _ => {}
+            }
+        }
     }
     /// Columns with only labels that do not fit in their width: what they need.
     fn long_labels(&mut self, rows: &[Vec<Control>], wider: &mut HashMap<u32, f32>) {

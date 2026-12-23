@@ -723,6 +723,7 @@ Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guarda
 Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Taula dinamiko bat hondatuta dago: ODSn datu normal gisa gordetzen da.
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Taula dinamiko batek datuak lan-liburutik kanpotik hartzen ditu: ODSn datu normal gisa gordetzen da.
 Alguna forma de dibujo no se guarda en ODT.	Marrazki-formaren bat ez da ODTn gordetzen.
+Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Ezabatutako paragrafo-jauziren bat ezabatu gisa markatu gabe geratzen da ODTn.
 Alguna forma de un grupo no se guarda en ODT.	Talde bateko formaren bat ez da ODTn gordetzen.
 Alguna forma de dibujo no se ve.	Marrazki-formaren bat ez da ikusten.
 El documento tiene demasiadas formas: algunas no se ven.	Dokumentuak forma gehiegi ditu: batzuk ez dira ikusten.
@@ -1083,6 +1084,8 @@ Ya hay un campo que se llama así	Badago izen hori duen eremu bat
 tiene un campo calculado en el sitio de una columna	eremu kalkulatu bat du zutabe baten lekuan
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	ertz biribilduak edo beste forma bat duten irudiak laukizuzen ikusten dira beste programetan
 las imágenes recortadas con una forma libre quedan rectangulares	forma libre batekin moztutako irudiak laukizuzen geratzen dira
+falta lo que separa las celdas	gelaxkak bereizten dituena falta da
+los títulos de nivel 1 no están numerados	1. mailako izenburuak ez daude zenbakituta
 no se pudieron leer los estilos	ezin izan dira estiloak irakurri
 esa cadena ya tiene demasiados cuadros	kate horrek kutxa gehiegi ditu dagoeneko
 Al documento le falta su contenido (content.xml).	Dokumentuari edukia falta zaio (content.xml).
@@ -1093,7 +1096,6 @@ diapositiva sin formas	formarik gabeko diapositiba
 Son demasiados datos: elige como mucho 200 columnas	Datu gehiegi dira: aukeratu gehienez 200 zutabe
 Son demasiados resultados: caben 20.000	Emaitza gehiegi dira: 20.000 sartzen dira
 falta cerrar unas comillas	komatxo batzuk ixteke daude
-{} tiene {} argumentos	{} funtzioak {} argumentu ditu
 tiene elementos calculados	elementu kalkulatuak ditu
 tiene filtros por etiqueta o por valor	etiketa edo balio araberako iragazkiak ditu
 No existe ese escenario	Agertoki hori ez dago
@@ -1108,6 +1110,15 @@ fila incompleta	errenkada osatugabea
 celda incompleta	gelaxka osatugabea
 hoja incompleta	orri osatugabea
 Escribe la fórmula, como =Ventas*0,21	Idatzi formula, adibidez =Salmentak*0,21
+falta content.xml	content.xml falta da
+falta /Size	/Size falta da
+tiene DOCTYPE	DOCTYPE bat du
+comentario sin cerrar	itxi gabeko iruzkina
+CDATA sin cerrar	itxi gabeko CDATA
+etiqueta sin cerrar	itxi gabeko etiketa
+tabla sin padre	goiko elementurik gabeko taula
+{} tiene pocos argumentos	{} funtzioak argumentu gutxiegi ditu
+{} tiene demasiados argumentos	{} funtzioak argumentu gehiegi ditu
 esa imagen no se puede leer	irudi hori ezin da irakurri
 el objeto es demasiado grande	objektua handiegia da
 el objeto ya no está en el documento	objektua ez dago jada dokumentuan
@@ -1116,3 +1127,6 @@ Elige antes dos objetos o más	Hautatu lehenik bi objektu edo gehiago
 Elige antes un grupo pulsando en él	Hautatu lehenik talde bat, gainean klik eginda
 Solo se pueden agrupar formas, líneas e imágenes	Formak, marrak eta irudiak soilik taldeka daitezke
 este grupo no se puede separar	talde hau ezin da banandu
+los comentarios solo se ponen en el texto del documento	iruzkinak dokumentuaren testuan soilik jartzen dira
+hay demasiadas excepciones	salbuespen gehiegi daude
+la excepción debe ser una sola palabra, sin espacios	salbuespena hitz bakarra izan behar da, tarterik gabe

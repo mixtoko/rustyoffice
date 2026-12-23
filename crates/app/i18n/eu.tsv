@@ -770,12 +770,15 @@ Seleccionar todo	Hautatu dena
 Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Hautapena soilik ordenatzen baduzu, haren errenkadak ez dira bat etorriko gainerakoekin.
 Solo la selección	Hautapena soilik
 Tachado	Marratua
+Promedio: {}    Recuento: {}	Batez bestekoa: {}    Zenbaketa: {}
 Promedio: {}    Recuento: {}    Suma: {}	Batez bestekoa: {}    Zenbaketa: {}    Batura: {}
 Recuento: {}	Zenbaketa: {}
 CUPS no contesta	CUPS-ek ez du erantzuten
 CUPS no está instalado	CUPS ez dago instalatuta
 Carta	Letter
 Oficio	Legal
+Sobre DL	DL gutun-azala
+Sobre C5	C5 gutun-azala
 error desconocido	errore ezezaguna
  (solo las primeras 20000 páginas)	 (lehen 20000 orriak soilik)
  (predeterminada)	 (lehenetsia)
@@ -2113,7 +2116,6 @@ Opciones de separación silábica	Hitz-zatiketaren aukerak
 Zona de separación (cm)	Hitz-zatiketaren eremua (cm)
 Opciones de separación silábica…	Hitz-zatiketaren aukerak…
 Actualizar fórmulas	Eguneratu formulak
-Ancho (cm; vacío: automático)	Zabalera (cm; hutsik: automatikoa)
 Dividir tabla	Zatitu taula
 Formato del número	Zenbakiaren formatua
 Fórmula…	Formula…
@@ -2122,7 +2124,6 @@ Permitir que las filas se partan entre páginas	Baimendu errenkadak orrien artea
 Pon el cursor en una celda de una tabla	Jarri kurtsorea taula bateko gelaxka batean
 Propiedades de la tabla	Taularen propietateak
 Propiedades de la tabla…	Taularen propietateak…
-Repetir la primera fila en cada página	Errepikatu lehen errenkada orri bakoitzean
 Sangría desde la izquierda (cm)	Koska ezkerretik (cm)
 Unir con la tabla siguiente	Batu hurrengo taularekin
 Sencilla	Bakuna
@@ -2137,7 +2138,6 @@ Margen	Marjina
 Solo antes (a la izquierda)	Aurretik soilik (ezkerrean)
 Solo después (a la derecha)	Ondoren soilik (eskuinean)
 Vertical: desde	Bertikala: nondik
-Posición…	Posizioa…
 Al hacer clic en {}	Hemen klik egitean: {}
 Como un objeto	Objektu bakar gisa
 Con la secuencia de clics	Klik-segidarekin
@@ -4206,6 +4206,70 @@ Modo quiosco	Kiosko modua
 Vuelve al principio sin uso (s)	Hasierara itzultzen da erabili gabe (s)
 escribe un tiempo entre 1 y {} segundos	idatzi 1 eta {} segundo arteko denbora bat
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	Kiosko moduan klikek eta teklek ez dute diapositiba aldatzen: denborek eta estekek bakarrik. Esc sakatuta amaitzen da.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Hemen aldatzen dena estilo hau duen testu guztian aldatzen da.
+Convertir tabla en texto…	Bihurtu taula testua…
+Convertir texto en tabla…	Bihurtu testua taula…
+Buscar solo en lo elegido (Alt+X)	Bilatu hautapenean bakarrik (Alt+X)
+Elegir todos	Hautatu guztiak
+No distinguir los acentos (Alt+Q)	Ez ikusi azentuei (Alt+Q)
+Ancho (cm o %; vacío: automático)	Zabalera (cm edo %; hutsik: automatikoa)
+El ancho va del 1 al 100 %	Zabalera 1 eta 100 % artekoa da
+Filas de título, que se repiten en cada página	Izenburu-errenkadak, orri bakoitzean errepikatuak
+Junto al párrafo siguiente	Mantendu hurrengo paragrafoarekin
+Las filas de título van de 0 a 100	Izenburu-errenkadak 0 eta 100 artekoak dira
+Toda la tabla en una página, si cabe	Taula osoa orri batean, sartzen bada
+Escribe la separación	Idatzi bereizlea
+La primera fila son los títulos	Lehen errenkada izenburuak dira
+Otra separación	Beste bereizle bat
+Separación entre celdas	Gelaxken arteko bereizlea
+Un párrafo por celda	Paragrafo bat gelaxkako
+Repetir la primera fila en cada página	Errepikatu lehen errenkada orri bakoitzean
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	1. mailako izenburuak ez daude zenbakituta: erabili «Zenbakitu izenburuak…»
+La etiqueta es una palabra o dos, sin número	Etiketa hitz bat edo bi da, zenbakirik gabe
+Otra etiqueta	Beste etiketa bat
+Entre el número y el texto	Zenbakiaren eta testuaren artean
+Número del capítulo delante, con	Kapituluaren zenbakia aurretik, honekin
+(sin él)	(bat ere ez)
+A los dos lados	Bi aldeetan
+Al final	Amaieran
+Al principio	Hasieran
+Barras de error	Errore-barrak
+Con remate en los extremos	Muturretan marrarekin
+Corta al otro eje	Beste ardatza ebakitzen du
+Corte en	Ebakidura
+Cruzadas	Gurutzatuak
+El intervalo secundario tiene que ser menor que el principal	Bigarren mailako tarteak nagusia baino txikiagoa izan behar du
+En un valor	Balio batean
+Error en X	Errorea X-n
+Incluir las filas y columnas ocultas	Sartu ezkutuko errenkadak eta zutabeak
+Junto al eje	Ardatzaren ondoan
+Marcas	Markak
+Más opciones…	Aukera gehiago…
+Prolongar atrás	Luzatu atzerantz
+Raya vertical	Marra bertikala
+Secundarias	Bigarren mailakoak
+Separador	Bereizlea
+Sin marcas	Markarik gabe
+Sin textos	Testurik gabe
+Solo hacia menos	Beherantz bakarrik
+Solo hacia más	Gorantz bakarrik
+Superposición (%)	Gainjartzea (%)
+Volver	Itzuli
+Con degradado	Gradientearekin
+Escala de	Eskala
+Icono {} si es	{}. ikonoa baldin
+Los porcentajes y los percentiles van de 0 a 100	Ehunekoak eta pertzentilak 0tik 100era doaz
+Solo la barra	Barra bakarrik
+a más de 1 desviación típica	desbideratze tipiko 1 baino gehiagora
+a más de 2 desviaciones típicas	2 desbideratze tipiko baino gehiagora
+a más de 3 desviaciones típicas	3 desbideratze tipiko baino gehiagora
+automático	automatikoa
+el mayor valor	baliorik handiena
+el menor valor	baliorik txikiena
+en el centro	erdian
+fórmula	formula
+número	zenbakia
+sin contar desviaciones	desbideratzerik kontuan hartu gabe
 Abajo a la derecha	Behean eskuinean
 Abajo a la izquierda	Behean ezkerrean
 Arriba a la derecha	Goian eskuinean
@@ -4313,6 +4377,8 @@ Llamada de nota final	Amaiera-oharraren aingura
 Caracteres de nota al pie	Oin-oharraren karaktereak
 Caracteres de nota final	Amaiera-oharraren karaktereak
 Texto preformateado	Aurrez formateatutako testua
+Comentario siguiente	Hurrengo iruzkina
+Comentario anterior	Aurreko iruzkina
 Diapositiva de título	Izenburu-diapositiba
 Título y objetos	Izenburua eta edukia
 Encabezado de sección	Sekzioaren goiburua
@@ -4320,6 +4386,49 @@ Dos objetos	Bi eduki
 Solo el título	Izenburua soilik
 Este objeto está en un formato antiguo: {}	Objektu hau formatu zahar batean dago: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	Aldatu eta gordetzen baduzu, dokumentuak {} gisa gordeko du.
+A pantalla completa	Pantaila osoan
+Al abrirlo	Irekitzean
+De dos en dos	Binaka
+De dos en dos, con la primera sola	Binaka, lehenengoa bakarrik
+El ancho de la página	Orriaren zabalera
+El del lector	Irakurgailuarena
+En la página	Orri honetan
+La del lector	Irakurgailuarena
+La página entera	Orri osoa
+Los marcadores, si hay	Laster-markak, baldin badaude
+Marcadores y páginas	Laster-markak eta orriak
+Miniaturas y páginas	Miniaturak eta orriak
+Solo las páginas	Orriak bakarrik
+Una tras otra	Bata bestearen atzetik
+Ver el PDF al terminar	Ikusi PDFa amaitzean
+Vista	Ikuspegia
+la página en la que se abre tiene que ser una de las que salen	irekitzean ikusten den orriak esportatzen direnetako bat izan behar du
+Debajo de la línea	Marraren azpian
+Distancia a lo que mide (cm)	Neurtzen duenarekiko distantzia (cm)
+Elige antes una línea de cota	Aukeratu lehenengo kota-marra bat
+En la línea	Marraren gainean
+Encima de la línea	Marraren goian
+Escribir la unidad	Idatzi unitatea
+La del dibujo ({})	Marrazkiarena ({})
+Unidad	Unitatea
+Esquinas	Izkinak
+Extremos	Muturrak
+Línea de cota…	Kota-marra…
+Biseladas	Alakatuak
+Cuadrados	Karratuak
+En punta	Zorrotzak
+Flecha fina	Gezi mehea
+Planos	Lauak
+Raya y punto	Marra eta puntua
+Rayas largas	Marra luzeak
+Redondeadas	Biribilduak
+Redondos	Biribilak
+Sin punta	Puntarik gabe
+Pasar de diapositiva también con un clic	Aldatu diapositiba klik batekin ere
+Puntero del ratón	Saguaren erakuslea
+Se ve al moverlo	Mugitzean ikusten da
+Se ve siempre	Beti ikusten da
+No se ve	Ez da ikusten
 Subtítulo	Azpititulua
 Cantidad	Kopurua
 Media	Batezbestekoa
@@ -4344,16 +4453,64 @@ Imagen {} no compatible	{} irudi bateraezina
 Objeto incrustado	Objektu kapsulatua
 Escenario	Agertokia
 Cota	Kota-lerroa
-Sin punta	Puntarik gabe
-Flecha fina	Gezi mehea
-Raya y punto	Marra eta puntua
-Rayas largas	Marra luzeak
 {}–{} de {}	{}–{} / {}
 (texto demasiado largo)	(testu luzeegia)
 no se han guardado las preferencias: {}	ez dira hobespenak gorde: {}
 no se puede leer la plantilla: {}	ezin da txantiloia irakurri: {}
 Contenido izquierdo	Ezkerreko edukia
 Contenido derecho	Eskuineko edukia
+Sumar (Alt+=)	Batura (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Barrutiko lehen gelaxkarena balitz bezala, adib. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Zenbaki bat, testu bat edo = ikurrarekin hasten den formula bat
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Idatzi balioak puntu eta komaz bereizita, edo =$A$1:$A$9 bezalako barruti bat
+Fechas como 31/12/2025, o una fórmula como =HOY()	2025/12/31 bezalako datak, edo =TODAY() bezalako formula bat
+Escribe un número, o una fórmula que empiece por =	Idatzi zenbaki bat, edo = ikurrarekin hasten den formula bat
+Números, o una fórmula que empiece por =	Zenbakiak, edo = ikurrarekin hasten den formula bat
+no hay escritorio gráfico: {}	ez dago mahaigain grafikorik: {}
+no se puede crear la ventana: {}	ezin da leihoa sortu: {}
+no se puede ejecutar {}: {}	ezin da {} exekutatu: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Idatzi, adibidez: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Balioak puntu eta komaz bereizita, edo =$A$1:$A$9 bezalako barruti bat
+entre	hauen artean
+contiene	dauka
+hoy	gaur
+ayer	atzo
+duplicados	bikoiztuak
+superiores	goikoak
+inferiores	behekoak
+cancelado	bertan behera utzita
+puntos	puntuak
+lista	prest
+imprimiendo	inprimatzen
+parada	geldirik
+Raya ______	Marra ______
+{} copias	{} kopia
+{} combinado.pdf	{} konbinatua.pdf
+{} registros, {} elegidos	{} erregistro, {} aukeratuta
+ele	ele
+grado	gradua
+euro	euroa
+libra	libera
+yen	yena
+centavo	zentaboa
+infinito	infinitua
+sumatorio	batukaria
+integral	integrala
+pi	pi
+micro	mikro
+alfa	alfa
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	fi
+estrella	izarra
+rombo	erronboa
+arroba	a bildua
+almohadilla	traola
+Entero	Osoa
 Título y contenido	Titulua eta edukia
 Organizar los objetos	Antolatu objektuak
 Ajustar a la celda	Doitu gelaxkara
@@ -4367,3 +4524,29 @@ Mover y cambiar de tamaño con las celdas	Mugitu eta aldatu tamaina gelaxkekin
 No mover ni cambiar con las celdas	Ez mugitu ez aldatu gelaxkekin
 Posición y tamaño…	Posizioa eta tamaina…
 Seleccionar objetos	Hautatu objektuak
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	DOCX batek ez du oharrik goiburu, oin eta testu-koadroetan, ezta iruzkinik goiburu eta oinetan ere: esaten zutena testuan dago
+Nombre, fecha y hora al pie	Izena, data eta ordua behean
+# Keys of a sheet
+Desplegar la lista de la celda	Ireki gelaxkaren zerrenda
+# Keys of a sheet
+Margen interior (cm)	Barruko marjina (cm)
+Margen exterior (cm)	Kanpoko marjina (cm)
+Margen de encuadernación (cm)	Koadernaketarako marjina (cm)
+Márgenes simétricos, para imprimir a dos caras	Marjina simetrikoak, bi aldeetan inprimatzeko
+Posición y separación…	Kokapena eta tartea…
+Posición y separación	Kokapena eta tartea
+Separación por arriba (cm)	Goiko tartea (cm)
+Separación por abajo (cm)	Beheko tartea (cm)
+Separación por la izquierda (cm)	Ezkerreko tartea (cm)
+Separación por la derecha (cm)	Eskuineko tartea (cm)
+Dirección (vacía: sin enlace)	Helbidea (hutsik: estekarik ez)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Helbide horrek ez du balio: jarri webgune bat (https://…), posta bat edo #laster-marka
+Enlace	Esteka
+Abreviaturas: no empieza frase detrás	Laburdurak: ondoren ez da esaldirik hasten
+Comillas dobles	Komatxo bikoitzak
+Comillas simples	Komatxo bakunak
+Comillas y excepciones	Komatxoak eta salbuespenak
+Las del idioma ({} {})	Hizkuntzarenak ({} {})
+Palabras con DOs MAyúsculas	BI LArri dituzten hitzak
+Seguido de	Ondoren
+relleno::Patrón	Eredua

@@ -168,6 +168,70 @@ impl Editor {
             Ok((a, b))
         })
     }
+    /// Where a picture or a shape takes who clicks it: its own link, or that of the text it is in.
+    pub fn object_link(&self, id: u32) -> Option<String> {
+        self.doc_object_link(id).map(|l| l.to_string())
+    }
+    fn doc_object_link(&self, id: u32) -> Option<Arc<str>> {
+        let root = self.root(id);
+        let c = root.path(id)?;
+        let p = (0..c.len()).rev().find_map(|k| root.at_path(&c[..k]).filter(|x| x.is("p")))?.id;
+        let p = self.paragraph(p)?;
+        let mut i = 0;
+        for r in &p.chunks {
+            if matches!(r.content, RunContent::Object(_)) && runs(&p.fonts).any(|(a, y)| a == i && y.id == id) {
+                return r.prop.link.clone();
+            }
+            i += r.content.len() as u32;
+        }
+        None
+    }
+    /// Gives a picture or a shape a link, or takes it away.
+    pub fn set_object_link(&mut self, sel: Selection, id: u32, target: Option<&str>) -> R<Selection> {
+        let d = match target {
+            Some(t) => Some(is_valid_target(t).ok_or("esa dirección no vale: pon una web (https://…), un correo o un marcador")?),
+            None => None,
+        };
+        let part = self.part_at(id);
+        let rel = d.map(|d| self.relationship(&part, &d)).transpose()?;
+        self.as_one(|e| {
+            let wrapped = rel.is_none().then(|| {
+                let root = e.root(id);
+                let c = root.path(id)?;
+                (0..c.len()).rev().find_map(|k| root.at_path(&c[..k]).filter(|x| x.is("hyperlink"))).map(|x| x.id)
+            });
+            let s = e.with_drawing(sel, id, |e, d| {
+                let m = super::objects::frame_mut(d).ok_or("dibujo no válido")?;
+                // LibreOffice writes it in both places.
+                if let Some(x) = super::objects::figure_mut(m).and_then(|f| f.child_mut("nvPicPr")).and_then(|x| x.child_mut("cNvPr")) {
+                    x.remove("hlinkClick");
+                }
+                let x = m.child_mut("docPr").ok_or("dibujo no válido")?;
+                x.remove("hlinkClick");
+                if let Some(r) = &rel {
+                    let h = e.tree.from_text(&format!("<a:hlinkClick xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"{R_NS}\" r:id=\"{r}\"/>"));
+                    x.children.insert(0, Child::E(h));
+                }
+                Ok(())
+            })?;
+            let Some(Some(link)) = wrapped else { return Ok(s) };
+            // It was in the link of the text.
+            let root = e.root(link);
+            let c = root.path(link).ok_or("no se encuentra el enlace")?;
+            let p = (0..c.len()).rev().find_map(|k| root.at_path(&c[..k]).filter(|x| x.is("p"))).ok_or("no se encuentra el enlace")?.id;
+            e.step(s, false, |e| {
+                let (pp, k, mut x) = e.place(p)?;
+                let c = x.path(link).ok_or("no se encuentra el enlace")?;
+                let (n, rest) = c.split_last().ok_or("no se encuentra el enlace")?;
+                let parent = x.at_path_mut(rest).ok_or("no se encuentra el enlace")?;
+                if let Child::E(h) = parent.children.remove(*n) {
+                    parent.children.splice(*n..*n, h.children);
+                }
+                e.set_paragraph(pp, k, x);
+                Ok(s)
+            })
+        })
+    }
     /// Formats a single run.
     pub(super) fn format_run(&mut self, r: &mut Elem, v: &[CharFormat]) {
         let mut pr = match r.child("rPr") {

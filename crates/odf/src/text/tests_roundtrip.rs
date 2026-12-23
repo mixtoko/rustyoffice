@@ -5,7 +5,7 @@ const NS: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/
 
 /// A DOCX with these parts: the contents of `w:body`, `w:styles`, `w:settings`, `w:numbering` and
 /// `cp:coreProperties`.
-fn docx(body: &str, styles: &str, settings: &str, numbering: &str, core: &str) -> Vec<u8> {
+pub fn docx(body: &str, styles: &str, settings: &str, numbering: &str, core: &str) -> Vec<u8> {
     let mut q = ooxml::Package::new(&[]);
     let part = |n: &str, x: &str| format!("<w:{n} {NS}>{x}</w:{n}>").into_bytes();
     q.set("[Content_Types].xml", br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#.to_vec());
@@ -296,4 +296,16 @@ fn columns_of_the_last_section() {
     let (c, d, _) = body(&format!("{one}{p}<w:p><w:pPr>{}</w:pPr></w:p>{p}{}", two(2), two(1)));
     has(&c, &["text:dont-balance-text-columns=\"false\""]);
     assert_eq!(d.matches("<w:sectPr").count(), 3, "{d}");
+}
+
+/// A table kept on one page and with the next paragraph: in Word, in the paragraphs of each row.
+#[test]
+fn tables_that_stay_together() {
+    let row = |keep: bool| format!("<w:tr><w:tc><w:p>{}<w:r><w:t>x</w:t></w:r></w:p></w:tc></w:tr>", if keep { "<w:pPr><w:keepNext/></w:pPr>" } else { "" });
+    let t = |v: [bool; 3]| format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"1500\"/></w:tblGrid>{}</w:tbl><w:p/>", v.map(row).concat());
+    for (v, whole, next) in [([true, true, false], true, false), ([true, true, true], true, true), ([false, false, true], false, true), ([true, false, false], false, false)] {
+        let (c, d, _) = body(&t(v));
+        assert_eq!((c.contains("style:may-break-between-rows=\"false\""), c.contains("<style:table-properties") && c.split("<style:table-properties").nth(1).unwrap().split('>').next().unwrap().contains("fo:keep-with-next=\"always\"")), (whole, next), "{c}");
+        assert_eq!(d.matches("<w:keepNext/>").count(), v.iter().filter(|k| **k).count(), "{d}");
+    }
 }

@@ -1,6 +1,6 @@
 //! Drawing charts from their stored data.
 use crate::{Color, Command, Dash, Face, Figure, Fonts, Paint};
-use ooxml::chart::{Axis, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind, LabelPos, Labels, Pos, Series, Symbol, Ticks, TrendKind};
+use ooxml::chart::{Axis, AxisLine, Blanks, Chart, ErrorBars, ErrorSize, Font, Group, Grouping, Kind, LabelPos, Labels, Marks, Pos, Series, Symbol, Ticks, TrendKind};
 use ooxml::format::Format;
 use ooxml::theme::mix;
 use std::collections::VecDeque;
@@ -112,7 +112,7 @@ impl D<'_> {
     fn path(&mut self, contours: Vec<(Vec<(f32, f32)>, bool)>, thickness: f32, color: Color, dash: Dash) {
         let contours: Vec<_> = contours.into_iter().filter(|c| c.0.len() > 1).collect();
         if !contours.is_empty() {
-            self.o.push(Command::Figure(Box::new(Figure { contours, fill: None, stroke: Some(crate::Stroke { thickness, color, alpha: 1., dash }) })));
+            self.o.push(Command::Figure(Box::new(Figure { contours, fill: None, stroke: Some(crate::Stroke { thickness, color, alpha: 1., dash, cap: Default::default(), join: Default::default() }) })));
         }
     }
     /// Size of a point (1/72 inch) on this chart, in proportion to its texts.
@@ -136,7 +136,7 @@ impl D<'_> {
             Some(k) => k,
         };
         let m = s.marker.unwrap_or_default();
-        let color = s.point_colors.iter().find(|p| p.0 == i).map(|p| p.1).or(m.color).unwrap_or(color);
+        let color = s.point_color(i).or(m.color).unwrap_or(color);
         let k = m.size.unwrap_or(7.) * self.point() / 2.;
         let thin = (k * 0.35).max(0.8);
         let mut bars = |v: &[[f32; 4]]| v.iter().for_each(|b| self.line(x + b[0] * k, y + b[1] * k, x + b[2] * k, y + b[3] * k, thin, color));
@@ -258,8 +258,11 @@ pub fn scale(min: f64, max: f64, fixed: (Option<f64>, Option<f64>), marks: f64) 
     if b < 0. && (b - a) > -a * 0.16667 {
         b = 0.;
     }
-    a = fixed.0.unwrap_or(a);
-    b = fixed.1.unwrap_or(b);
+    // Far enough from the last number there is for what is between them, and the marks, to be one.
+    const FAR: f64 = f64::MAX / 1000.;
+    let near = |v: f64| v.clamp(-FAR, FAR);
+    a = near(fixed.0.unwrap_or(a));
+    b = near(fixed.1.unwrap_or(b));
     if b <= a {
         b = a + if a == 0. { 1. } else { a.abs() };
     }
@@ -290,6 +293,10 @@ struct Scale {
     reversed: bool,
     /// The categories cross it at its top: bars and areas hang from there.
     top: bool,
+    /// Or at that value.
+    cross: Option<f64>,
+    /// Between the finest marks.
+    minor: Option<f64>,
 }
 impl Scale {
     fn new(a: &Axis, min: f64, max: f64, marks: f64) -> Scale {
@@ -300,7 +307,7 @@ impl Scale {
             let min = positive(a.min).unwrap_or(if min > 0. { b.powf((min.log(b) + 1e-9).floor()) } else { max / b.powi(4) });
             let (v0, v1) = if min < max { (min, max) } else { (max / b, max) };
             let spans = (v1 / v0).log(b).max(1.);
-            return Scale { v0, v1, step: (spans / marks.max(1.)).ceil().max(1.), log: Some(b), reversed: a.reversed, top: false };
+            return Scale { v0, v1, step: (spans / marks.max(1.)).ceil().max(1.), log: Some(b), reversed: a.reversed, top: false, cross: None, minor: None };
         }
         let (mut v0, mut v1, mut step) = scale(min, max, (a.min, a.max), marks);
         if let Some(s) = a.step.filter(|s| (v1 - v0) / s <= MAX_MARKS as f64) {
@@ -313,7 +320,7 @@ impl Scale {
             }
             step = s;
         }
-        Scale { v0, v1, step, log: None, reversed: a.reversed, top: false }
+        Scale { v0, v1, step, log: None, reversed: a.reversed, top: false, cross: None, minor: a.minor_step.filter(|m| *m < step && step / m <= 50.) }
     }
     fn at(&self, v: f64) -> f32 {
         let k = match self.log {
@@ -332,7 +339,7 @@ impl Scale {
     }
     /// Where bars and areas start.
     fn base(&self) -> f64 {
-        if self.top { self.v1 } else if self.log.is_some() { self.v0 } else { 0f64.clamp(self.v0, self.v1) }
+        if let Some(c) = self.cross { c.clamp(self.v0, self.v1) } else if self.top { self.v1 } else if self.log.is_some() { self.v0 } else { 0f64.clamp(self.v0, self.v1) }
     }
     fn marks(&self) -> Vec<f64> {
         match self.log {
@@ -345,6 +352,10 @@ impl Scale {
     }
     fn minor(&self) -> Vec<f64> {
         let m = self.marks();
+        if let Some(s) = self.minor {
+            let n = (self.step / s - 1e-6).ceil() as usize;
+            return m.iter().flat_map(|v| (1..n).map(move |k| v + s * k as f64)).filter(|v| *v < self.v1).take(MAX_MARKS * 5).collect();
+        }
         let n = if let Some(b) = self.log { if self.step > 1. { 1 } else { (b as usize).clamp(2, 10) } } else { 5 };
         m.iter().flat_map(|v| (1..n).map(move |k| if self.log.is_some() { v * (k + 1) as f64 } else { v + self.step * k as f64 / 5. })).filter(|v| *v < self.v1).take(MAX_MARKS * 5).collect()
     }
@@ -445,7 +456,7 @@ fn entries<'a>(g: &'a Chart, circular: Option<&'a Group>) -> Vec<(String, Sample
     if let Some(q) = circular {
         if let Some(s) = q.series.first() {
             for i in 0..num_cats(q).min(60) {
-                let c = s.point_colors.iter().find(|k| k.0 == i).map_or_else(|| g.palette(i), |k| k.1);
+                let c = s.point_color(i).unwrap_or_else(|| g.palette(i));
                 e.push((s.categories.get(i).cloned().unwrap_or_else(|| (i + 1).to_string()), Sample::Box(c)));
             }
         }
@@ -650,6 +661,36 @@ mod tests {
         }
     }
     #[test]
+    fn an_axis_crosses_where_it_is_told_and_its_texts_follow() {
+        use ooxml::chart::Marks;
+        let mut f = Fonts::default();
+        let line = |v: &[Command], color: Color| v.iter().filter_map(|c| if let Command::Line { x0, y0, x1, y1, color: k, .. } = c { (*k == color).then_some([*x0, *y0, *x1, *y1]) } else { None }).collect::<Vec<_>>();
+        let text = |v: &[Command], s: &str| v.iter().find_map(|c| if let Command::Text { y, shape, .. } = c { (*shape.text == *s).then_some(*y) } else { None }).unwrap();
+        let axis = |cross| Axis { cross, line: AxisLine::Color(7), marks: Marks::Out, ..Default::default() };
+        let s = Series { values: vec![Some(10.), Some(-10.)], categories: vec!["aa".into(), "bb".into()], color: Some(1), ..Default::default() };
+        let mut g = Chart { groups: vec![Group { series: vec![s], ..Default::default() }], x: axis(None), no_title: true, ..Default::default() };
+        // At zero, in the middle, with the names right under it and a little mark at each side of them.
+        let v = draw_new(&g, 0., 0., 300., 200., &mut f);
+        let l = line(&v, 7);
+        assert_eq!(l.len(), 4);
+        assert!((l[0][1] - text(&v, "0")).abs() < 5. && l[1][3] != l[1][1], "{l:?}");
+        assert!((text(&v, "aa") - l[0][1]).abs() < 20.);
+        // Sent to the bottom, and crossing at -5.
+        g.x.ticks = Ticks::Low;
+        let low = draw_new(&g, 0., 0., 300., 200., &mut f);
+        assert!(text(&low, "aa") > 170.);
+        g.x.cross = Some(-5.);
+        assert!(line(&draw_new(&g, 0., 0., 300., 200., &mut f), 7)[0][1] > line(&low, 7)[0][1] + 20.);
+        // Values that make no sense.
+        for cross in [f64::MAX, f64::MIN, 0.5, 3.] {
+            for kind in KINDS {
+                g.groups[0].kind = kind;
+                (g.x, g.y) = (axis(Some(cross)), Axis { minor_step: Some(1e-300), minor_marks: Marks::Cross, minor_grid: true, ..axis(Some(cross)) });
+                assert!(draw_new(&g, 0., 0., 300., 200., &mut f).len() < 2_000);
+            }
+        }
+    }
+    #[test]
     fn a_chart_that_did_not_change_is_kept() {
         let mut f = Fonts::default();
         let mut g = every_option(Kind::Lines, vec![Some(1.), Some(2.)]);
@@ -728,6 +769,35 @@ mod tests {
         for (stub, n) in [(true, 4), (false, 2)] {
             let g = Chart { groups: vec![Group { kind: Kind::Circular { stub }, ..q() }], ..Default::default() };
             assert_eq!(draw(&g, 0., 0., 400., 300., &mut f).iter().filter(|c| matches!(c, Command::Polygon { .. })).count(), n);
+        }
+    }
+    #[test]
+    fn many_coloured_points_do_not_take_long() {
+        let s = Series { values: vec![Some(1.); 20_000], point_colors: (0..20_000).map(|i| (i, i as Color)).collect(), ..Default::default() };
+        let mut f = Fonts::default();
+        for kind in [Kind::Circular { stub: true }, Kind::Bars { horizontal: false }] {
+            let g = Chart { groups: vec![Group { kind, series: vec![s.clone(); 24], ..Default::default() }], ..Default::default() };
+            let t = testdir::CpuTimer::start();
+            draw_new(&g, 0., 0., 400., 300., &mut f);
+            assert!(t.elapsed().as_millis() < 2500, "{kind:?} {:?}", t.elapsed());
+        }
+    }
+    #[test]
+    fn numbers_as_far_as_they_go() {
+        let far = f64::MAX * 0.9;
+        for (a, b) in [(-far, far), (-f64::MAX, f64::MAX), (0., f64::MAX), (-f64::MAX, 0.), (f64::MAX, f64::MAX)] {
+            for fixed in [(None, None), (Some(-far), Some(far)), (Some(far), None), (None, Some(-far))] {
+                let (x, y, p) = scale(a, b, fixed, 5.);
+                assert!(x < y && p > 0. && [x, y, p, y - x].iter().all(|v| v.is_finite()), "{a} {b} {fixed:?}: {x} {y} {p}");
+            }
+        }
+        let mut f = Fonts::default();
+        for kind in KINDS {
+            let s = Series { xs: vec![-far, far], values: vec![Some(-far), Some(far)], line: true, ..Default::default() };
+            for cross in [None, Some(0.)] {
+                let axis = Axis { cross, ..Default::default() };
+                draw_new(&Chart { groups: vec![Group { kind, series: vec![s.clone()], ..Default::default() }], x: axis.clone(), y: axis, ..Default::default() }, 0., 0., 400., 300., &mut f);
+            }
         }
     }
 }

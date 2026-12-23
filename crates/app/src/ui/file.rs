@@ -93,12 +93,19 @@ impl App {
         }
     }
 
+    /// The button that has the keyboard, once it has moved in this question.
+    pub(super) fn prompt_button(&self) -> Option<usize> {
+        let p = self.prompt.as_ref()?;
+        self.prompt_at.as_ref().filter(|(t, i)| *t == p.text && *i < p.buttons.len()).map(|x| x.1)
+    }
+
     /// Does what was answered, on the tab the question was about, even if another one is showing now.
     pub(super) fn reply(&mut self, a: Action) -> Option<WindowCommand> {
         let p = self.prompt.take()?;
         if a == Action::Cancelled {
             self.lost_dismissed(&p);
         }
+        self.prompt_at = None;
         if let Some(id) = p.de.filter(|_| a != Action::Cancelled) {
             let i = self.tabs.iter().position(|p| p.id == id)?;
             if i != self.current {
@@ -375,7 +382,8 @@ impl App {
                         ooxml::save_atomic(&path, &b?).map_err(|e| e.to_string())?;
                         return Ok(false);
                     }
-                    v.bytes()?
+                    // What comes from other formats, or goes to them, is looked at in `for_saving`.
+                    if crate::formats::translated(&p.path) || crate::formats::target_kind(&path, &p.path).is_some() { v.held_bytes()? } else { v.bytes()? }
                 }
                 View::Slides(v) => v.bytes_to_save()?,
                 _ => return Err("no hay nada que guardar".into()),

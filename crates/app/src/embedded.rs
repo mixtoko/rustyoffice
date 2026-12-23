@@ -138,7 +138,8 @@ pub fn from_file(p: &Path) -> Result<(Vec<u8>, Format), String> {
     };
     let b = crate::formats::read(p).map_err(|e| crate::formats::foreign(&e).unwrap_or(e))?.0;
     match ooxml::embedded::format(&b) {
-        Some(f) if f.kind == k => Ok((b, f)),
+        // Whoever opens the document may open the object with another program.
+        Some(f) if f.kind == k => Ok((document::edit::for_word(b)?.0, f)),
         _ => Err(FOREIGN.into()),
     }
 }

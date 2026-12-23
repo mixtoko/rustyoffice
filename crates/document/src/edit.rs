@@ -13,7 +13,7 @@ mod letter_case;
 pub use letter_case::LetterCase;
 mod brush;
 mod lists;
-pub use lists::{bullet_library, chapter_library, number_library, ListLevel, ListLevels};
+pub use lists::{bullet_library, chapter_library, number_library, ListLevel, ListLevels, MarkLook};
 pub use brush::Brush;
 mod compare;
 mod comments;
@@ -35,6 +35,7 @@ pub use contents::TocOptions;
 pub use citations::{CITATION_STYLES, Citation, CitationStyle, Source};
 mod formulas;
 mod notes;
+mod own_copies;
 mod paragraph;
 mod clipboard;
 mod excerpt;
@@ -61,7 +62,7 @@ mod page_layout;
 mod part_columns;
 mod page_setup;
 mod legends;
-pub use legends::sequence_name;
+pub use legends::{sequence_name, CaptionLook};
 pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
 mod table_layout;
 mod typography_edit;
@@ -80,8 +81,9 @@ pub use paragraph_tools::SortParagraphs;
 mod object_tools;
 mod mend;
 pub use mend::{damaged, DAMAGED};
+pub use own_copies::for_word;
 #[cfg(test)]
-mod mend_tests;
+pub(crate) mod mend_tests;
 pub use object_tools::Depth;
 pub use cell_block::{CellBlock, TablePart};
 pub mod forms;
@@ -173,6 +175,8 @@ struct Step {
     after: Selection,
     /// What is typed next is merged with this step.
     opened: bool,
+    /// Where it was looked for in what it replaced, before and after.
+    within: Vec<find_format::Moved>,
 }
 /// Paragraphs copied with their format, and the part they come from: pictures and links are named
 /// in its relationships.
@@ -201,6 +205,8 @@ pub struct Editor {
     pub search: Search,
     /// Replaces only where the text has this format.
     pub format: search::Format,
+    /// Replaces only inside these stretches of each paragraph, which follow what changes in them.
+    within: Option<find_format::Within>,
     /// How what is replaced ends up looking.
     pub new_format: search::Format,
     /// Next change or comment identifier; 0 if it has not been looked up yet.
@@ -228,6 +234,8 @@ pub struct Editor {
     /// Why the change being made cannot be done.
     refused: Option<&'static str>,
     in_progress: Vec<Subst>,
+    /// The file had notes or comments marked where they cannot be.
+    moved_marks: bool,
     /// It put or took away some linked text box.
     links_touched: bool,
     done: Vec<Step>,
@@ -934,6 +942,7 @@ impl Editor {
             search: Search::default(),
             format: Default::default(),
             new_format: Default::default(),
+            within: None,
             next_rev: 0,
             pre,
             images: Default::default(),
@@ -948,6 +957,7 @@ impl Editor {
             refused: None,
             in_progress: vec![],
             links_touched: false,
+            moved_marks: false,
             done: vec![],
             undone: vec![],
             next: 1,
@@ -966,6 +976,7 @@ impl Editor {
         };
         e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
         e.load_parts();
+        e.marks_to_their_place();
         e.reread()?;
         if e.ids.is_empty() {
             return Err("no hay texto que editar".into());
@@ -985,6 +996,10 @@ impl Editor {
     /// that the document has as the numbers in `notes`; their text is not read. It also says
     /// whether there are changes in them.
     fn read_alone(&mut self, before: &[&Elem], after: &[&Elem], notes: &[usize]) -> Option<(std::vec::IntoIter<Block>, bool)> {
+        // `notes` does not count those of a text box, as in what comes from an ODT.
+        if before.iter().chain(after).any(|x| own_copies::notes_in_text(x).1) {
+            return None;
+        }
         let mut refs = vec![];
         let mut body = self.tree.root.child("body")?.childless();
         for x in before.iter().chain(after) {
@@ -1835,6 +1850,7 @@ impl Editor {
                 if self.in_progress.is_empty() {
                     return Ok(d);
                 }
+                let within = self.follow_within(vec![]);
                 let changes = std::mem::take(&mut self.in_progress);
                 self.undone.clear();
                 // Consecutive letters are undone together.
@@ -1846,7 +1862,7 @@ impl Editor {
                         return Ok(d);
                     }
                 }
-                self.done.push(Step { id: self.next, changes, before: sel, after: d, opened: typed });
+                self.done.push(Step { id: self.next, changes, before: sel, after: d, opened: typed, within });
                 self.next += 1;
                 if self.done.len() > MAX_STEPS {
                     self.base = self.done.remove(0).id;
@@ -1855,6 +1871,7 @@ impl Editor {
             }
             Err(e) => {
                 self.undo_in_progress();
+                self.forget_moved();
                 self.reread()?;
                 Err(e)
             }
@@ -1867,9 +1884,12 @@ impl Editor {
             other_ones.extend(self.apply(s));
         }
         let sel = if redo { p.after } else { p.before };
+        // Back to where it was, or to where it was left.
+        let moved = if redo { p.within.clone() } else { p.within.iter().rev().map(|(p, a, b)| (*p, b.clone(), a.clone())).collect() };
         let q = Step { changes: other_ones, opened: false, ..p };
         if redo { self.done.push(q) } else { self.undone.push(q) }
         self.reread().ok()?;
+        self.follow_within(moved);
         self.exists(sel.1).then_some(sel).or_else(|| Some((self.start(), self.start())))
     }
     /// Container of a paragraph, its position in it and a copy.
@@ -2000,16 +2020,19 @@ impl Editor {
             }
         }
     }
-    /// Replaces a stretch with another text, with the format of its start.
-    fn replace_in(&mut self, p: &mut Elem, f: &[Font], a: u32, b: u32, s: &str) {
+    /// Replaces a stretch with another text, with the format of its start. Returns how much of it
+    /// is gone: with the changes tracked, what is struck out is still there.
+    fn replace_in(&mut self, p: &mut Elem, f: &[Font], a: u32, b: u32, s: &str) -> u32 {
         if a == b {
-            return self.insert_at(p, f, a, s);
+            self.insert_at(p, f, a, s);
+            return 0;
         }
         if self.doc.track_changes {
             let rpr = format_at(p, f, a + 1);
             let mut f = f.to_vec();
             let q = self.strike_at(p, &mut f, a, b);
-            return self.insert_tracked(p, &f, b - q, s, true, Some(rpr));
+            self.insert_tracked(p, &f, b - q, s, true, Some(rpr));
+            return q;
         }
         let x = runs(f).find(|(i, x)| a >= *i && a < i + x.len && x.text && x.id != 0);
         // Changing a whole field, or stepping out of it, is written separately.
@@ -2037,6 +2060,7 @@ impl Editor {
                 delete_in(p, f, a, b);
             }
         }
+        b - a
     }
     /// Splits a single paragraph in two.
     fn split_at_pos(&mut self, p: &mut Elem, f: &[Font], i: u32) -> Elem {
@@ -2395,16 +2419,7 @@ impl Editor {
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
             let mut v: Vec<Elem> = r.0.iter().map(|y| e.tree.copy(y)).flat_map(named_sections::without_sections).collect();
-            for y in &mut v {
-                y.walk_mut(&mut |z| {
-                    z.remove("sectPr");
-                    z.children.retain(|h| !matches!(h, Child::E(e) if matches!(e.local(), "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd" | "commentReference")));
-                    if z.is("p") {
-                        z.remove_attr("paraId");
-                        z.remove_attr("textId");
-                    }
-                });
-            }
+            e.make_own(&mut v, a.p)?;
             let mut end = e.split_at_pos(&mut x, &f, a.i);
             e.touched.insert(x.id);
             let n = v.len();
@@ -2452,6 +2467,7 @@ impl Editor {
                 let t = e.logical(p);
                 // Each place with its own replacement: `$1` and `&` differ from one to the next.
                 let mut v = if pattern.no_text() { e.whole_stretches(p, &t, a) } else { pattern.replacements(&t, a) };
+                e.keep_within(p, &t, &mut v, pattern.no_text());
                 if let Some(s) = only {
                     v.retain(|x| x.0 == s.i as usize);
                 }
@@ -2473,16 +2489,21 @@ impl Editor {
                     continue;
                 }
                 // Back to front: the earlier positions remain valid.
+                let mut grown = vec![];
                 for (d, h, a) in v.iter().rev() {
-                    if a.is_empty() && e.doc.track_changes {
-                        e.strike_at(&mut x, &mut f.clone(), *d as u32, *h as u32);
+                    let removed = if a.is_empty() && e.doc.track_changes {
+                        e.strike_at(&mut x, &mut f.clone(), *d as u32, *h as u32)
                     } else if a.is_empty() {
-                        delete_in(&mut x, &f, *d as u32, *h as u32)
+                        delete_in(&mut x, &f, *d as u32, *h as u32);
+                        (h - d) as u32
                     } else {
                         e.replace_in(&mut x, &f, *d as u32, *h as u32, a)
-                    }
+                    };
+                    // What is struck out is still there.
+                    grown.push((*h as u32, a.len() as i64 - removed as i64));
                     n += 1;
                 }
+                e.move_within(p, &grown);
                 if let Some(s) = only {
                     let len = v.first().map_or(0, |x| x.2.len());
                     let q = TextPos { i: s.i + len as u32, ..s };
@@ -2720,7 +2741,14 @@ impl Editor {
         let mime = format!("application/vnd.openxmlformats-officedocument.wordprocessingml.{kind}+xml");
         let rel = ooxml::parts::add_part(&mut self.q, &part, &format!("{dir}/{name}{n}.xml"), x.into_bytes(), kind, &mime).map_err(err)?;
         self.load_part(&format!("{dir}/{name}{n}.xml"));
+        let first = self.doc.sections.get(self.section_of(sel.1.p)).is_some_and(|s| (if footer { &s.footers } else { &s.headers }).iter().all(Option::is_none));
         self.in_section(sel, |e, s| {
+            // LibreOffice writes a distance of zero if there is none: the new one would be at the
+            // very edge of the paper, where printers do not reach.
+            if let Some(m) = s.child_mut("pgMar").filter(|m| first && m.attr(kind).as_deref() == Some("0")) {
+                let margin = m.attr(if footer { "bottom" } else { "top" }).and_then(|v| v.parse::<i32>().ok()).unwrap_or(0).abs();
+                m.set_attr(&format!("{}:{kind}", e.pre), &(margin / 2).min(708).to_string());
+            }
             let which = format!("{kind}Reference");
             s.children.retain(|h| !matches!(h, Child::E(x) if x.is(&which) && matches!(x.attr("type").as_deref(), None | Some("default"))));
             let x = e.xml(&format!("<w:{which} xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"default\" r:id=\"{rel}\"/>"));
@@ -3210,7 +3238,7 @@ impl Editor {
             let called = ooxml::word("Imagen");
             let d = e.xml(&format!(
                 "<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{}\" name=\"{called} {n}\"/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/picture\"><pic:pic xmlns:pic=\"{D}/picture\"><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"{called} {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"{rel}\">{svg}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>",
-                1000 + n
+                e.max_docpr() + 1
             ));
             let t = tab.and_then(|t| x.find_mut(t)).ok_or("no se puede poner la imagen aquí")?;
             *t = d;
@@ -3222,8 +3250,10 @@ impl Editor {
 
     // ---------- Save ----------
 
-    /// The whole document. It is read again to check that it says the same.
-    pub fn bytes(&mut self) -> R<Vec<u8>> {
+    /// The whole document, for this program and for what turns it into other formats: its notes and
+    /// comments can be where a DOCX does not have them. Every other program needs [`Editor::bytes`].
+    /// It is read again to check that it says the same.
+    pub fn held_bytes(&mut self) -> R<Vec<u8>> {
         self.mend();
         // The alternative version for old programs of a changed box is no longer valid.
         let touched = &self.touched;

@@ -28,7 +28,7 @@ pub fn sample(alt: &str) -> Document {
     let mut s = Section::default();
     let mut item = Paragraph { chunks: vec![run("elemento", |_| {})], id: 4, ..Default::default() };
     item.prop.num = Some((1, 0));
-    item.mark = Some(Mark { text: "•".into(), prop: Arc::new(PropC { font: "Carlito".into(), size: 11., ..Default::default() }), align: Align::Left, tab: true, space: false });
+    item.mark = Some(Mark { text: "•".into(), number: (0, 0), prop: Arc::new(PropC { font: "Carlito".into(), size: 11., ..Default::default() }), align: Align::Left, tab: true, space: false });
     let cell = |id: u32, t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![para(id, None, vec![run(t, |_| {})])], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
     let table = Table { grid: vec![100., 100.], rows: vec![Row { cells: vec![cell(10, "Cabecera"), cell(11, "Otra")], header: true, ..Default::default() }, Row { cells: vec![cell(12, "uno"), cell(13, "dos")], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] };
     s.blocks = vec![

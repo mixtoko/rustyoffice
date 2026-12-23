@@ -145,7 +145,13 @@ impl App {
                     Ok(())
                 });
             }
-            Extra::Decide(on) => self.edit_word(|e, s| e.decide(s, on)),
+            Extra::Decide(on) => {
+                // Away from the changes it goes to the next one, so that it is seen before deciding on it.
+                match self.in_word(|v, _| Ok(v.current_selection().zip(v.editor()).is_none_or(|(s, e)| e.in_change(s))))? {
+                    true => self.edit_word(|e, s| e.decide(s, on)),
+                    false => return self.make(Action::Writer(Extra::NextChange(1))),
+                }
+            }
             Extra::DecideAll(on) => self.edit_word(|e, s| e.resolve_all_changes(s, on)),
             Extra::Compare(t) => return self.ask_compare(t),
             Extra::NextChange(d) => {
@@ -290,7 +296,7 @@ impl App {
             Extra::ReviewMenu => {
                 let Some(View::Word(w)) = self.view() else { return };
                 let (tracks, show) = w.editor().map_or((false, true), |e| (e.doc.track_changes, e.doc.show_changes));
-                let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
+                let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
                 let mut v = vec![
                     op(mark(tracks, "Registrar cambios"), "Ctrl+Mayús+C", f(Extra::Track)),
                     op(mark(show, "Ver los cambios"), "", f(Extra::ShowChanges)),

@@ -80,6 +80,9 @@ struct L<'b, 'p> {
     chapters: HashMap<String, Option<u8>>,
     text_width: f32,
     even_pages: bool,
+    gutter_top: bool,
+    /// The link of the text being read.
+    in_link: Option<String>,
     /// The alphabetical index being read: whether it has letter headings, and its blocks.
     index: Option<Index>,
     /// An index closed in the paragraph being read.
@@ -137,6 +140,8 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         chapters: HashMap::new(),
         text_width: 451.,
         even_pages: false,
+        gutter_top: false,
+        in_link: None,
         index: None,
         closed_index: None,
         paint,
@@ -181,6 +186,15 @@ fn has_data(x: &ooxml::xml::Node) -> bool {
     some
 }
 
+/// The end of a link, which is not there if it has nothing inside.
+fn end_link(o: &mut Vec<Ins>) {
+    if matches!(o.last(), Some(Ins::LinkStart(_))) {
+        o.pop();
+    } else {
+        o.push(Ins::LinkEnd);
+    }
+}
+
 impl L<'_, '_> {
     fn xml(&mut self, n: &str) -> Option<E> {
         let b = self.q.part(n).ok()?;
@@ -219,9 +233,12 @@ impl L<'_, '_> {
             let f = |k: &str| t.find(k).and_then(|x| x.child("a:latin")).and_then(|x| x.attr("typeface")).map(String::from);
             self.theme_fonts = (f("a:majorFont"), f("a:minorFont"));
         }
+        // Without settings, as our new documents, it is the mode of the Word before 2013.
+        (self.indent_of_text, self.doc.no_shrink) = (true, true);
         if let Some(s) = self.of_kind("settings").and_then(|p| self.xml(&p)) {
             self.even_pages = s.child("w:evenAndOddHeaders").is_some_and(active);
             self.doc.mirrored = s.child("w:mirrorMargins").is_some_and(active);
+            self.gutter_top = s.child("w:gutterAtTop").is_some_and(active);
             self.doc.recording = s.child("w:trackRevisions").is_some_and(active);
             self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw);
             super::typography::docx_settings(&s, &mut self.doc);
@@ -586,6 +603,10 @@ impl L<'_, '_> {
             p.header_dist = v("w:header", 36.);
             p.footer_dist = v("w:footer", 36.);
             p.gutter = v("w:gutter", 0.).min(p.width / 2.);
+            // ODF has it only on the side.
+            if self.gutter_top {
+                p.margin[0] += std::mem::take(&mut p.gutter);
+            }
         }
         if let Some(c) = s.child("w:cols") {
             p.columns = c.attr("w:num").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 16);
@@ -678,6 +699,7 @@ impl L<'_, '_> {
 
     fn in_body(&mut self, c: &E, blocks: &mut Vec<Block>, headers: &mut [Option<String>; 6]) {
         match c.n.as_str() {
+            "w:p" if super::table_gaps::take(c, blocks) => {}
             "w:p" => {
                 let was = self.index.is_some();
                 self.closed_index = None;
@@ -772,7 +794,9 @@ impl L<'_, '_> {
     fn blocks(&mut self, e: &E) -> Vec<Block> {
         let mut v = vec![];
         for c in e.elems() {
-            v.extend(self.block(c));
+            if !super::table_gaps::take(c, &mut v) {
+                v.extend(self.block(c));
+            }
         }
         v
     }
@@ -817,6 +841,11 @@ impl L<'_, '_> {
             }
             if let Some(m) = pr.child("w:rPr") {
                 r.pc = self.rp_of(m).1;
+                let of = |names: [&str; 2], kind| {
+                    let x = names.iter().find_map(|n| m.child(n))?;
+                    Some(Box::new(Mark { kind, author: x.attr("w:author").unwrap_or("").into(), date: x.attr("w:date").unwrap_or("").trim_end_matches('Z').into() }))
+                };
+                r.mark = of(["w:del", "w:moveFrom"], ChangeKind::Deleted).or_else(|| of(["w:ins", "w:moveTo"], ChangeKind::Insertion));
                 if m.child("w:rPrChange").is_some() {
                     self.doc.warn(FORMAT_CHANGES);
                 }
@@ -858,9 +887,11 @@ impl L<'_, '_> {
                     if let Some(a) = x.attr("w:anchor").filter(|a| !a.is_empty() && !d.contains('#')) {
                         d = format!("{d}#{a}");
                     }
-                    o.push(Ins::LinkStart(d));
+                    o.push(Ins::LinkStart(d.clone()));
+                    let outside = self.in_link.replace(d);
                     self.inline(x, o);
-                    o.push(Ins::LinkEnd);
+                    self.in_link = outside;
+                    end_link(o);
                 }
                 "w:fldSimple" => {
                     let instr = x.attr("w:instr").unwrap_or("");
@@ -1132,7 +1163,17 @@ impl L<'_, '_> {
                 }
                 "w:drawing" => {
                     if let Some(i) = self.drawing(x) {
+                        // Its own link, instead of that of the text around it.
+                        let own = x.elems().find_map(|f| f.path(&["wp:docPr", "a:hlinkClick"])).and_then(|h| h.attr("r:id")).and_then(|r| self.rels.get(r)).map(|r| r.target.clone()).filter(|t| !t.is_empty());
+                        let around = own.as_ref().and(self.in_link.clone());
+                        if around.is_some() {
+                            end_link(o);
+                        }
+                        let linked = own.is_some();
+                        o.extend(own.map(Ins::LinkStart));
                         o.push(i);
+                        o.extend(linked.then_some(Ins::LinkEnd));
+                        o.extend(around.map(Ins::LinkStart));
                     }
                 }
                 "w:pict" | "w:object" => {
@@ -1315,7 +1356,9 @@ impl L<'_, '_> {
                     color: l.find("a:srgbClr").and_then(|c| c.attr("val")).map(|c| c.to_ascii_uppercase()).or_else(|| self.theme_color(l.child("a:solidFill")?)).unwrap_or_else(|| "000000".into()),
                     space: 0.,
                 });
-                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link })));
+                let inset = |k: &str, d: f32| w.child("wps:bodyPr").and_then(|b| b.attr(k)).and_then(emu).unwrap_or(d).clamp(0., 1000.);
+                let padding = [inset("tIns", 3.6), inset("rIns", 7.2), inset("bIns", 3.6), inset("lIns", 7.2)];
+                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, padding, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some(), link })));
             }
             if w.child("wps:linkedTxbx").is_some() {
                 self.doc.warn("Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.");
@@ -1413,7 +1456,11 @@ impl L<'_, '_> {
             let on = |k: &str| !matches!(shape.attr(k), Some("f" | "false"));
             let background = on("filled").then(|| shape.attr("fillcolor").map_or("FFFFFF".into(), |c| vml_color(c).unwrap_or_else(|| "FFFFFF".into())));
             let border = on("stroked").then(|| Border { width: shape.attr("strokeweight").and_then(length).unwrap_or(0.75).clamp(0., 100.), style: BorderStyle::Simple, color: shape.attr("strokecolor").and_then(vml_color).unwrap_or_else(|| "000000".into()), space: 0. });
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), background, border, blocks, grows: false, link: None })));
+            // Left, top, right and bottom, where the empty ones are as always.
+            let inset: Vec<_> = shape.find("v:textbox").and_then(|b| b.attr("inset")).unwrap_or("").split(',').map(length).collect();
+            let side = |i: usize, d: f32| inset.get(i).copied().flatten().unwrap_or(d).clamp(0., 1000.);
+            let padding = [side(1, 3.6), side(2, 7.2), side(3, 3.6), side(0, 7.2)];
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: vml_anchor(shape, style), background, border, padding, blocks, grows: false, link: None })));
         }
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
         let middle = self.middle(rid)?;
@@ -1750,10 +1797,12 @@ fn field_kind(instr: &str) -> Option<Field> {
         "STYLEREF" => {
             let w = ooxml::word_fields::words(instr);
             let level = w.get(1)?.parse().ok().filter(|n| (1..=9).contains(n))?;
-            if w.iter().skip(2).any(|x| x.starts_with('\\') && x != "\\*") {
-                return None;
+            let switches: Vec<&str> = w.iter().skip(2).filter(|x| x.starts_with('\\') && *x != "\\*").map(|x| x.as_str()).collect();
+            match switches[..] {
+                [] => Field::Chapter(level),
+                ["\\s"] => Field::ChapterNumber(level),
+                _ => return None,
             }
-            Field::Chapter(level)
         }
         "INFO" => return instr.trim_start().get(4..).map(str::trim_start).filter(|r| !r.get(..4).is_some_and(|n| n.eq_ignore_ascii_case("INFO"))).and_then(field_kind),
         "SUBJECT" => Field::Subject,
@@ -1763,7 +1812,7 @@ fn field_kind(instr: &str) -> Option<Field> {
         "NUMWORDS" => Field::Words,
         "MERGEFIELD" => Field::Merge(ooxml::word_fields::words(instr).into_iter().nth(1).filter(|n| !n.starts_with('\\') && !n.is_empty())?),
         "NEXT" => Field::Next,
-        "SEQ" => Field::Sequence(sequence_name(instr.split_whitespace().nth(1)?)?),
+        "SEQ" => Field::Sequence(Sequence::from_word(instr)?),
         "REF" | "PAGEREF" | "NOTEREF" | "CITATION" => super::references::word_field(instr)?,
         "XE" => {
             let (main, sub) = ooxml::word_fields::parse_xe(instr)?;

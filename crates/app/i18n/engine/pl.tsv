@@ -723,6 +723,7 @@ Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guarda
 Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Tabela przestawna jest uszkodzona: w ODS jest zapisywana jako zwykłe dane.
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Tabela przestawna pobiera dane spoza skoroszytu: w ODS jest zapisywana jako zwykłe dane.
 Alguna forma de dibujo no se guarda en ODT.	Niektóre kształty rysunkowe nie są zapisywane w ODT.
+Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Usunięty podział akapitu pozostaje w ODT bez oznaczenia jako usunięty.
 Alguna forma de un grupo no se guarda en ODT.	Niektóre kształty z grupy nie są zapisywane w ODT.
 Alguna forma de dibujo no se ve.	Niektóre kształty rysunkowe nie są wyświetlane.
 El documento tiene demasiadas formas: algunas no se ven.	Dokument ma za dużo kształtów: niektóre nie są wyświetlane.
@@ -1083,6 +1084,8 @@ Ya hay un campo que se llama así	Istnieje już pole o tej nazwie
 tiene un campo calculado en el sitio de una columna	ma pole obliczeniowe w miejscu kolumny
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	obrazy z zaokrąglonymi rogami lub o innym kształcie są w innych programach prostokątne
 las imágenes recortadas con una forma libre quedan rectangulares	obrazy przycięte dowolnym kształtem stają się prostokątne
+falta lo que separa las celdas	brakuje separatora komórek
+los títulos de nivel 1 no están numerados	nagłówki poziomu 1 nie są numerowane
 no se pudieron leer los estilos	nie udało się odczytać stylów
 esa cadena ya tiene demasiados cuadros	ten łańcuch ma już za dużo ramek
 Al documento le falta su contenido (content.xml).	W dokumencie brakuje treści (content.xml).
@@ -1093,7 +1096,6 @@ diapositiva sin formas	slajd bez kształtów
 Son demasiados datos: elige como mucho 200 columnas	Za dużo danych: wybierz najwyżej 200 kolumn
 Son demasiados resultados: caben 20.000	Za dużo wyników: mieści się 20 000
 falta cerrar unas comillas	brakuje zamykającego cudzysłowu
-{} tiene {} argumentos	{} ma argumentów: {}
 tiene elementos calculados	ma elementy obliczane
 tiene filtros por etiqueta o por valor	ma filtry według etykiet lub wartości
 No existe ese escenario	Nie ma takiego scenariusza
@@ -1108,6 +1110,15 @@ fila incompleta	niepełny wiersz
 celda incompleta	niepełna komórka
 hoja incompleta	niepełny arkusz
 Escribe la fórmula, como =Ventas*0,21	Wpisz formułę, np. =Sprzedaż*0,21
+falta content.xml	brak content.xml
+falta /Size	brak /Size
+tiene DOCTYPE	zawiera DOCTYPE
+comentario sin cerrar	niezamknięty komentarz
+CDATA sin cerrar	niezamknięte CDATA
+etiqueta sin cerrar	niezamknięty znacznik
+tabla sin padre	tabela bez elementu nadrzędnego
+{} tiene pocos argumentos	{} ma za mało argumentów
+{} tiene demasiados argumentos	{} ma za dużo argumentów
 esa imagen no se puede leer	nie można odczytać tego obrazu
 el objeto es demasiado grande	obiekt jest za duży
 el objeto ya no está en el documento	obiektu nie ma już w dokumencie
@@ -1116,3 +1127,6 @@ Elige antes dos objetos o más	Najpierw wybierz co najmniej dwa obiekty
 Elige antes un grupo pulsando en él	Najpierw wybierz grupę, klikając ją
 Solo se pueden agrupar formas, líneas e imágenes	Grupować można tylko kształty, linie i obrazy
 este grupo no se puede separar	tej grupy nie można rozdzielić
+los comentarios solo se ponen en el texto del documento	komentarze można wstawiać tylko w tekście dokumentu
+hay demasiadas excepciones	jest za dużo wyjątków
+la excepción debe ser una sola palabra, sin espacios	wyjątek musi być jednym słowem, bez spacji

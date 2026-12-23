@@ -48,6 +48,8 @@ pub(super) struct Letters {
     /// Points above the baseline and hidden text; `None` where they do not exist.
     pub raise: Option<f32>,
     pub hidden: Option<bool>,
+    /// Language, by its Windows number; `None` where it is not chosen by letters.
+    pub lang: Option<u16>,
 }
 
 /// What to change in some letters; the rest stays, also where the selection is mixed.
@@ -67,6 +69,7 @@ pub(super) enum Change {
     Spacing(f32),
     Raise(f32),
     Hidden(bool),
+    Language(u16),
 }
 
 impl Letters {
@@ -92,11 +95,12 @@ impl Letters {
         add(self.spacing != to.spacing, Change::Spacing(to.spacing));
         add(self.raise != to.raise, Change::Raise(to.raise.unwrap_or(0.)));
         add(self.hidden != to.hidden, Change::Hidden(to.hidden.unwrap_or(false)));
+        add(self.lang != to.lang, Change::Language(to.lang.unwrap_or(0)));
         v
     }
 }
 
-fn of_document(c: &document::PropC) -> Letters {
+pub(super) fn of_document(c: &document::PropC) -> Letters {
     Letters {
         font: c.font.to_string(),
         size: c.size,
@@ -113,9 +117,10 @@ fn of_document(c: &document::PropC) -> Letters {
         spacing: c.char_spacing,
         raise: Some(c.raise),
         hidden: Some(c.hidden),
+        lang: Some(c.lang),
     }
 }
-fn for_document(c: &Change) -> CharFormat {
+pub(super) fn for_document(c: &Change) -> CharFormat {
     match c.clone() {
         Change::Font(f) => CharFormat::Font(f),
         Change::Size(t) => CharFormat::Size(t),
@@ -133,6 +138,8 @@ fn for_document(c: &Change) -> CharFormat {
         Change::Spacing(p) => CharFormat::Spacing(p),
         Change::Raise(p) => CharFormat::Raise(p),
         Change::Hidden(b) => CharFormat::Hidden(b),
+        Change::Language(document::lang::NO_PROOFING) => CharFormat::Language("zxx".into()),
+        Change::Language(l) => CharFormat::Language(document::lang::name(l).map_or_else(String::new, |n| n.to_string())),
     }
 }
 
@@ -401,12 +408,15 @@ mod tests {
         assert!(b.app.dialog.is_some());
         b.app.make(Action::Dialog(dialog::Act::Choose(dialog::LETTERS_UNDERLINE, 6)));
         b.app.dialog.as_mut().unwrap().set(dialog::LETTERS_SPACING, "1,5");
+        // The language: the second one is «not to be checked».
+        b.app.make(Action::Dialog(dialog::Act::Choose(dialog::LETTERS_LANGUAGE, 1)));
         b.paint();
         b.key(Key::Enter, false);
         assert!(b.app.dialog.is_none());
         let v = chunks(&b);
         assert!(v.iter().all(|c| c.1.bold && c.1.underline == Some(Underline::Wave) && c.1.char_spacing == 1.5));
         assert_eq!(v.iter().map(|c| c.1.italic).collect::<Vec<_>>(), [true, false]);
+        assert!(v.iter().all(|c| c.1.lang == document::lang::NO_PROOFING));
         // One step to undo.
         b.action(Action::Undo);
         assert!(chunks(&b).iter().all(|c| c.1.underline.is_none() && c.1.char_spacing == 0.));

@@ -13,7 +13,7 @@ fn open(b: &[u8]) -> Document {
 /// An ODT whose header area has these properties.
 fn with_header(properties: &str) -> Document {
     let b = odt("", "", "<text:p>Cuerpo</text:p>", r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:p>Cabecera</text:p></style:header></style:master-page>"#);
-    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let mut q = ooxml::Package::from_bytes(b.clone()).unwrap();
     let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
     let old = r#"<style:header-footer-properties fo:min-height="0cm" fo:margin-bottom="0.5cm"/>"#;
     assert!(s.contains(old));
@@ -29,6 +29,24 @@ fn header_height_includes_the_gap_to_the_text() {
     assert!((top(r#"fo:min-height="1.251cm" fo:margin-bottom="1.15cm" style:dynamic-spacing="true""#) - 1.251).abs() < 0.02);
     // The text does not fit in the minimum: one line and the gap.
     assert!((top(r#"fo:min-height="0cm" fo:margin-bottom="0.5cm""#) - 1.).abs() < 0.1);
+}
+
+/// A taller header in the even pages pushes the text of those, with its gap, and not that of the others.
+#[test]
+fn the_header_of_the_even_pages_only_pushes_their_text() {
+    let left = format!("<style:header-left>{}</style:header-left>", "<text:p>Par</text:p>".repeat(6));
+    let master = format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:p>Impar</text:p></style:header>{left}</style:master-page>"#);
+    let tops = |master: &str| {
+        let d = open(&to_docx(&odt("", "", &"<text:p>Cuerpo</text:p>".repeat(150), master)).unwrap().bytes);
+        let p = layout::layout(&d, &mut render::Fonts::default());
+        [0, 1, 2].map(|k: usize| p[k].texts.iter().filter(|t| &*t.shape.text == "Cuerpo").map(|t| t.y).fold(f32::MAX, f32::min))
+    };
+    let (plain, with) = (tops(&master.replace(&left, "")), tops(&master));
+    assert!((plain[0] - with[0]).abs() < 0.1 && (plain[2] - with[2]).abs() < 0.1, "{plain:?} {with:?}");
+    // Five lines more than the other one, which has the same gap.
+    assert!(with[1] - with[0] > 40., "{with:?}");
+    let short = tops(&master.replace(&left, "<style:header-left><text:p>Par</text:p></style:header-left>"));
+    assert!((short[1] - with[0]).abs() < 0.1, "{short:?}");
 }
 
 #[test]
@@ -472,6 +490,25 @@ fn data_parts_of_word_are_told() {
     assert_eq!([r#"<client xmlns="x"><name>Ana</name></client>"#, r#"<client id="7"/>"#, "broken", sources, empty].map(warned), [true, true, true, false, false]);
 }
 
+/// With chapters numbered, LibreOffice would number a paragraph that only has a level, and count it.
+#[test]
+fn a_level_alone_has_no_number() {
+    let mut e = document::edit::Editor::blank();
+    let s = e.start();
+    let mut s = e.write((s, s), "Chapter", &[]).unwrap();
+    e.set_chapters(s, Some(&document::edit::chapter_library("Chapter")[0])).unwrap();
+    let style = e.styles().into_iter().find(|x| x.0.to_lowercase().contains("heading")).unwrap().0;
+    s = e.paragraphs_with(s, &document::edit::ParaFormat::Style(style)).unwrap();
+    s = e.split((s.1, s.1)).unwrap();
+    s = e.paragraphs_with(s, &document::edit::ParaFormat::Style("Normal".into())).unwrap();
+    s = e.write(s, "only a level", &[]).unwrap();
+    let c = document::edit::ParaChange { outline: Some(Some(2)), ..Default::default() };
+    e.paragraphs_with(s, &document::edit::ParaFormat::Change(Box::new(c))).unwrap();
+    let c = part(&from_docx(&e.bytes().unwrap()).unwrap().bytes, "content.xml");
+    let heads: Vec<bool> = c.split("<text:h ").skip(1).map(|h| h[..h.find('>').unwrap()].contains("text:is-list-header=\"true\"")).collect();
+    assert_eq!(heads, [false, true], "{c}");
+}
+
 /// The frames of the page come before the text, not in its header.
 #[test]
 fn a_frame_of_the_page_is_not_lost_in_the_header() {
@@ -481,6 +518,27 @@ fn a_frame_of_the_page_is_not_lost_in_the_header() {
     assert!(part(&d, "word/document.xml").contains("Marco"));
     assert!(!part(&d, "word/header1.xml").contains("Marco"));
     assert!(part(&from_docx(&d).unwrap().bytes, "content.xml").contains("Marco"));
+}
+
+/// The padding of a text box: each side its own, taken from another style, or none; and there and back.
+#[test]
+fn a_text_box_keeps_its_padding() {
+    let of = |graphic: &str| {
+        let auto = format!(r#"<style:style style:name="f1" style:family="graphic" style:parent-style-name="Frame"><style:graphic-properties {graphic}/></style:style>"#);
+        let common = r#"<style:style style:name="Frame" style:family="graphic"><style:graphic-properties fo:padding="10pt"/></style:style>"#;
+        let body = r#"<text:p><draw:frame draw:style-name="f1" text:anchor-type="paragraph" svg:width="5cm" svg:height="2cm"><draw:text-box><text:p>Marco</text:p></draw:text-box></draw:frame>Cuerpo</text:p>"#;
+        let d = to_docx(&odt(&auto, common, body, "")).unwrap().bytes;
+        (part(&d, "word/document.xml"), part(&from_docx(&d).unwrap().bytes, "content.xml"))
+    };
+    for (graphic, word, back) in [
+        ("", r#"lIns="127000" tIns="127000" rIns="127000" bIns="127000""#, r#"fo:padding="10pt""#),
+        (r#"fo:padding="0in""#, r#"lIns="0" tIns="0" rIns="0" bIns="0""#, r#"fo:padding="0pt""#),
+        (r#"fo:padding-left="3pt" fo:padding-top="1pt""#, r#"lIns="38100" tIns="12700" rIns="127000" bIns="127000""#, r#"fo:padding-top="1pt" fo:padding-right="10pt" fo:padding-bottom="10pt" fo:padding-left="3pt""#),
+    ] {
+        let (d, o) = of(graphic);
+        assert!(d.contains(word), "{d}");
+        assert!(o.contains(back), "{o}");
+    }
 }
 
 /// A frame straight inside a header, after its text or without any, stays in the header.
@@ -584,8 +642,98 @@ fn the_page_has_its_background() {
     assert_eq!(x.matches("<a:blip ").count(), 1, "{x}");
     assert_eq!(shapes(&page("", r#"<style:background-image xlink:href="Pictures/no.png"/>"#, "", "")).0.matches("<a:blip ").count(), 0);
     shapes(&page(r#"fo:margin-left="900cm" draw:fill="gradient" draw:fill-gradient-name="G""#, "", "", header));
+    // How the copies are drawn: many times, once in its place, and once all over the page.
+    let drawn = |b: &[u8]| -> Vec<[f32; 6]> {
+        let p = layout::layout(&open(&to_docx(b).unwrap().bytes), &mut render::Fonts::default());
+        p[0].commands.iter().flat_map(|c| match c {
+            render::Command::Figure(f) => match &f.fill {
+                Some(render::Paint::Image { m, .. }) => vec![*m],
+                Some(render::Paint::Tiled(t)) => t.places().collect(),
+                _ => vec![],
+            },
+            _ => vec![],
+        }).collect()
+    };
+    let one = |more: &str| page(&format!(r#"draw:fill="bitmap" draw:fill-image-name="A" draw:fill-image-width="2cm" draw:fill-image-height="1cm" {more}"#), "", "", "");
+    let cm = |m: &[f32; 6]| [m[0], m[3], m[4], m[5]].map(|v| (v / 28.346).round());
+    assert!(drawn(&one(r#"style:repeat="repeat" draw:fill-image-ref-point="top-left""#)).len() >= 8 * 26);
+    assert_eq!(drawn(&one(r#"style:repeat="no-repeat" draw:fill-image-ref-point="bottom-right""#)).iter().map(cm).collect::<Vec<_>>(), [[2., 1., 16., 27.]]);
+    assert_eq!(drawn(&one(r#"style:repeat="stretch""#)).iter().map(cm).collect::<Vec<_>>(), [[16., 26., 2., 2.]]);
     // It survives being saved as ODT.
     let again = from_docx(&to_docx(&picture).unwrap().bytes).unwrap().bytes;
     let (x, s) = shapes(&again);
     assert!(x.contains("<a:blip ") && s.contains(&(16, 26)), "{s:?}");
+}
+
+/// A frame at the bottom of the page text, in a footer, is at the bottom of the footer; and a tab in the
+/// centre that is beyond the margin takes its text to the margin.
+#[test]
+fn frames_and_tabs_of_a_footer() {
+    let autos = r#"<style:style style:name="fr9" style:family="graphic"><style:graphic-properties style:wrap="parallel" style:vertical-pos="bottom" style:vertical-rel="page-content" style:horizontal-pos="right" style:horizontal-rel="page-content" fo:padding="0cm" fo:border="none"/></style:style><style:style style:name="Tab" style:family="paragraph"><style:paragraph-properties><style:tab-stops><style:tab-stop style:position="9cm" style:type="center"/></style:tab-stops></style:paragraph-properties></style:style>"#;
+    let footer = r#"<text:p><draw:frame draw:style-name="fr9" text:anchor-type="paragraph" svg:width="5cm" svg:height="1cm"><draw:text-box><text:p text:style-name="Tab"><text:tab/>Fecha</text:p></draw:text-box></draw:frame>Pie</text:p><text:p>dos</text:p>"#;
+    let b = odt(autos, "", "<text:p>Cuerpo</text:p>", &format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:footer>{footer}</style:footer></style:master-page>"#));
+    let p = layout::layout(&open(&to_docx(&b).unwrap().bytes), &mut render::Fonts::default());
+    let t = |s: &str| p[0].texts.iter().find(|t| &*t.shape.text == s).unwrap();
+    let date = t("Fecha");
+    // The page ends 2 cm above its edge.
+    assert!((date.y / 28.346 - 26.7).abs() < 0.2, "{}", date.y / 28.346);
+    assert!(((date.x + date.shape.width * date.size) / 28.346 - 19.).abs() < 0.1, "{}", date.x / 28.346);
+}
+
+/// Without `fo:widows` nor `fo:orphans`, a line may be left alone; and those of the default style count.
+#[test]
+fn loose_lines_are_those_the_file_says() {
+    let of = |b: Vec<u8>| open(&to_docx(&b).unwrap().bytes).sections[0].blocks.iter().find_map(|b| if let document::Block::Paragraph(p) = b { Some(p.prop.widow_control) } else { None });
+    let b = odt("", "", "<text:p>a</text:p>", "");
+    assert_eq!(of(b.clone()), Some(false));
+    let mut q = ooxml::Package::from_bytes(b.clone()).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
+    q.set("styles.xml", s.replacen("<style:paragraph-properties ", r#"<style:paragraph-properties fo:orphans="2" fo:widows="2" "#, 1).into_bytes());
+    let kept = q.write().unwrap();
+    assert_eq!(of(kept.clone()), Some(true));
+    // And both ways survive a trip.
+    assert_eq!(of(from_docx(&to_docx(&kept).unwrap().bytes).unwrap().bytes), Some(true));
+    assert_eq!(of(from_docx(&to_docx(&b).unwrap().bytes).unwrap().bytes), Some(false));
+}
+
+/// Two tables in a row are not joined in Word, and are again in a row on the way back.
+#[test]
+fn tables_in_a_row_stay_apart() {
+    let table = |t: &str| format!(r#"<table:table table:style-name="Low"><table:table-column/><table:table-row><table:table-cell office:value-type="string"><text:p>{t}</text:p></table:table-cell></table:table-row></table:table>"#);
+    let autos = r#"<style:style style:name="Low" style:family="table"><style:table-properties style:width="8cm" fo:margin-top="0cm" fo:margin-bottom="1cm" table:align="left"/></style:style>"#;
+    let body = format!(r#"{}<text:section text:name="S">{}</text:section>{}<text:p>fin</text:p>"#, table("uno"), table("dos"), table("tres"));
+    let docx = to_docx(&odt("", autos, &body, "")).unwrap().bytes;
+    let d = open(&docx);
+    let kinds = |d: &Document| d.sections[0].blocks.iter().map(|b| matches!(b, document::Block::Table(_))).collect::<Vec<_>>();
+    assert_eq!(kinds(&d), [true, false, true, false, true, false]);
+    let p = layout::layout(&d, &mut render::Fonts::default());
+    let y = |s: &str| p[0].texts.iter().find(|t| &*t.shape.text == s).unwrap().y;
+    assert!((y("dos") - y("uno") - 28.35 - 13.8).abs() < 1.5, "{}", y("dos") - y("uno"));
+    let back = from_docx(&docx).unwrap().bytes;
+    let x = part(&back, "content.xml");
+    assert_eq!((x.matches("<table:table ").count(), x.matches("<text:p").count()), (3, 4), "{x}");
+    // What is typed there stays.
+    let mut q = ooxml::Package::from_bytes(docx).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+    let i = x.find("ro:gap").unwrap();
+    let j = i + x[i..].find("</w:p>").unwrap();
+    q.set("word/document.xml", format!("{}<w:r><w:t>nuevo</w:t></w:r>{}", &x[..j], &x[j..]).into_bytes());
+    assert!(part(&from_docx(&q.write().unwrap()).unwrap().bytes, "content.xml").contains("nuevo"));
+}
+
+/// A table from margin to margin is as wide as the text, whatever width it says, when read and when saved.
+#[test]
+fn a_table_from_margin_to_margin_does_not_leave_the_page() {
+    let auto = |align: &str| format!(r#"<style:style style:name="T" style:family="table"><style:table-properties style:width="60cm" table:align="{align}"/></style:style><style:style style:name="A" style:family="table-column"><style:table-column-properties style:column-width="15cm" style:rel-column-width="16384*"/></style:style><style:style style:name="B" style:family="table-column"><style:table-column-properties style:column-width="45cm" style:rel-column-width="49151*"/></style:style>"#);
+    let cell = "<table:table-cell><text:p>a</text:p></table:table-cell>";
+    let body = format!(r#"<table:table table:name="T1" table:style-name="T"><table:table-column table:style-name="A"/><table:table-column table:style-name="B"/><table:table-row>{cell}{cell}</table:table-row></table:table><text:p/>"#);
+    let table = |align: &str| {
+        let d = open(&to_docx(&odt(&auto(align), "", &body, "")).unwrap().bytes);
+        let s = &d.sections[0];
+        let document::Block::Table(t) = &s.blocks[0] else { panic!() };
+        (t.grid.clone(), s.width - s.margin[1] - s.margin[3])
+    };
+    let (grid, text) = table("margins");
+    assert!((grid[0] - text / 4.).abs() < 1. && (grid[1] - text * 3. / 4.).abs() < 1., "{grid:?} {text}");
+    assert!(table("left").0[1] > 1000.);
 }

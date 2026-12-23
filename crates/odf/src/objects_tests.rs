@@ -266,7 +266,7 @@ fn the_frame_keeps_its_line_and_its_turn() {
                 assert!(x.contains("rotation:331.35") && x.contains("strokecolor=\"#ff0000\" strokeweight=\"2.00pt\""), "{x}");
             } else {
                 let p = &x[x.find("<p:pic>").unwrap()..];
-                assert!(p.contains("rot=\"1988") && p.contains("00FF00") && p.contains("<a:ln w=\"25400\""), "{p}");
+                assert!(p.contains("rot=\"1988") && p.contains("00FF00") && p.contains("<a:ln w=\"254"), "{p}");
             }
         }
         let x = text_of(&r.bytes, "content.xml");

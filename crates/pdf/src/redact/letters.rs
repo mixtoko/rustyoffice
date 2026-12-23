@@ -1,5 +1,6 @@
 //! The letters of a page, wherever they are: which ones an area has, and where some text is, also
 //! in pieces, turned, or one letter at a time.
+use ooxml::light_sort::LightSort as _;
 use super::{meets, Area};
 use document::redact::{places, Secrets};
 use render::fonts::Glyph;
@@ -198,11 +199,11 @@ fn read(v: &[Letter], order: &[usize]) -> Read {
 /// By lines, from top to bottom, whatever the order they were drawn in.
 fn by_place(v: &[Letter]) -> Vec<usize> {
     let mut o: Vec<usize> = (0..v.len()).collect();
-    o.sort_by(|a, b| v[*a].turn.cmp(&v[*b].turn).then(v[*a].height.total_cmp(&v[*b].height)));
+    o.light_sort_by(|a, b| v[*a].turn.cmp(&v[*b].turn).then(v[*a].height.total_cmp(&v[*b].height)));
     let mut from = 0;
     for i in 1..=o.len() {
         if i == o.len() || !v[o[i]].same_line(&v[o[i - 1]]) {
-            o[from..i].sort_by(|a, b| v[*a].span.0.total_cmp(&v[*b].span.0));
+            o[from..i].light_sort_by(|a, b| v[*a].span.0.total_cmp(&v[*b].span.0));
             from = i;
         }
     }

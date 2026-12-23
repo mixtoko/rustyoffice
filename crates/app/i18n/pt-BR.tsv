@@ -220,6 +220,8 @@ Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se voc�
 Solo la selección	Somente a seleção atual
 Tachado	Tachado
 Oficio	Ofício
+Sobre DL	Envelope DL
+Sobre C5	Envelope C5
  (solo las primeras 20000 páginas)	 (somente as primeiras 20000 páginas)
  (predeterminada)	 (padrão)
 Buscando impresoras…	Procurando impressoras…
@@ -1272,6 +1274,69 @@ tiene contraseña	tem senha
 Texto emergente	Dica de tela
 Vuelve al principio sin uso (s)	Volta ao início sem uso (s)
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	No modo de quiosque não se muda de slide com cliques nem teclas: só com os tempos e os links. Esc termina.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	O que é alterado aqui muda em todo o texto com este estilo.
+Convertir tabla en texto…	Converter tabela em texto…
+Convertir texto en tabla…	Converter texto em tabela…
+Buscar solo en lo elegido (Alt+X)	Pesquisar só na seleção (Alt+X)
+Elegir todos	Selecionar todos
+No distinguir los acentos (Alt+Q)	Ignorar os acentos (Alt+Q)
+Ancho (cm o %; vacío: automático)	Largura (cm ou %; vazio: automática)
+El ancho va del 1 al 100 %	A largura vai de 1 a 100 %
+Filas de título, que se repiten en cada página	Linhas de título, repetidas em cada página
+Junto al párrafo siguiente	Manter com o próximo parágrafo
+Las filas de título van de 0 a 100	As linhas de título vão de 0 a 100
+Toda la tabla en una página, si cabe	Toda a tabela em uma página, se couber
+Escribe la separación	Digite o separador
+La primera fila son los títulos	A primeira linha é o título
+Otra separación	Outro separador
+Separación entre celdas	Separador entre células
+Un párrafo por celda	Um parágrafo por célula
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Os títulos de nível 1 não estão numerados: use “Numeração de títulos…”
+La etiqueta es una palabra o dos, sin número	O rótulo é uma palavra ou duas, sem número
+Otra etiqueta	Outro rótulo
+Entre el número y el texto	Entre o número e o texto
+Número del capítulo delante, con	Número do capítulo antes, com
+(sin él)	(nenhum)
+A los dos lados	Dos dois lados
+Al final	No final
+Al principio	No início
+Barras de error	Barras de erro
+Con remate en los extremos	Com traços nas pontas
+Corta al otro eje	Cruza o outro eixo
+Corte en	Interseção
+Cruzadas	Cruzadas
+El intervalo secundario tiene que ser menor que el principal	O intervalo secundário precisa ser menor que o principal
+En un valor	Em um valor
+Error en X	Erro em X
+Incluir las filas y columnas ocultas	Incluir linhas e colunas ocultas
+Junto al eje	Junto ao eixo
+Marcas	Marcas
+Más opciones…	Mais opções…
+Prolongar atrás	Prolongar para trás
+Raya vertical	Barra vertical
+Secundarias	Secundárias
+Separador	Separador
+Sin marcas	Sem marcas
+Sin textos	Sem textos
+Solo hacia menos	Só para menos
+Solo hacia más	Só para mais
+Superposición (%)	Sobreposição (%)
+Volver	Voltar
+Con degradado	Com gradiente
+Escala de	Escala de
+Icono {} si es	Ícone {} se for
+Los porcentajes y los percentiles van de 0 a 100	As porcentagens e os percentis vão de 0 a 100
+Solo la barra	Só a barra
+a más de 1 desviación típica	a mais de 1 desvio padrão
+a más de 2 desviaciones típicas	a mais de 2 desvios padrão
+a más de 3 desviaciones típicas	a mais de 3 desvios padrão
+automático	automático
+el mayor valor	o maior valor
+el menor valor	o menor valor
+en el centro	no centro
+fórmula	fórmula
+número	número
+sin contar desviaciones	sem contar desvios
 Abajo a la derecha	Embaixo à direita
 Abajo a la izquierda	Embaixo à esquerda
 Hierba	Grama
@@ -1313,6 +1378,15 @@ Encabezado de sección	Cabeçalho da seção
 Solo el título	Somente o título
 Este objeto está en un formato antiguo: {}	Este objeto está em um formato antigo: {}
 Si lo cambias y lo guardas, el documento se quedará con un {}.	Se você o alterar e salvar, o documento ficará com ele em {}.
+A pantalla completa	Em tela cheia
+la página en la que se abre tiene que ser una de las que salen	a página em que abre precisa ser uma das que saem
+Debajo de la línea	Abaixo da linha
+Encima de la línea	Acima da linha
+Pasar de diapositiva también con un clic	Mudar de slide também com um clique
+Puntero del ratón	Ponteiro do mouse
+Se ve al moverlo	Visível ao mover
+Se ve siempre	Sempre visível
+No se ve	Invisível
 Imagen de la diapositiva	Imagem do slide
 Combinado {}	Mala direta {}
 No se ha podido combinar: {}	Não foi possível fazer a mala direta: {}
@@ -1322,6 +1396,10 @@ Registro {}	Registro {}
 Usuario	Usuário
 Imagen externa	Imagem vinculada
 no se han guardado las preferencias: {}	as preferências não foram salvas: {}
+imprimiendo	imprimindo
+{} combinado.pdf	{} mala direta.pdf
+{} registros, {} elegidos	{} registros, {} escolhidos
+centavo	centavo
 Organizar los objetos	Organizar os objetos
 Ajustar a la celda	Ajustar à célula
 Al cambiar las celdas	Quando as células mudam
@@ -1334,3 +1412,25 @@ Mover y cambiar de tamaño con las celdas	Mover e mudar de tamanho com as célul
 No mover ni cambiar con las celdas	Não mover nem mudar com as células
 Posición y tamaño…	Posição e tamanho…
 Seleccionar objetos	Selecionar objetos
+un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	um DOCX não tem notas em cabeçalhos, rodapés e caixas de texto, nem comentários em cabeçalhos e rodapés: o que diziam está no texto
+Nombre, fecha y hora al pie	Nome, data e hora embaixo
+Margen interior (cm)	Margem interna (cm)
+Margen exterior (cm)	Margem externa (cm)
+Margen de encuadernación (cm)	Medianiz, para encadernação (cm)
+Márgenes simétricos, para imprimir a dos caras	Margens espelhadas, para imprimir frente e verso
+Posición y separación…	Posição e espaçamento…
+Posición y separación	Posição e espaçamento
+Separación por arriba (cm)	Espaço acima (cm)
+Separación por abajo (cm)	Espaço abaixo (cm)
+Separación por la izquierda (cm)	Espaço à esquerda (cm)
+Separación por la derecha (cm)	Espaço à direita (cm)
+Dirección (vacía: sin enlace)	Endereço (vazio: sem link)
+Esa dirección no vale: pon una web (https://…), un correo o #marcador	Esse endereço não é válido: digite um site (https://…), um e-mail ou #indicador
+Enlace	Link
+Abreviaturas: no empieza frase detrás	Abreviaturas: depois não começa uma frase
+Comillas dobles	Aspas duplas
+Comillas simples	Aspas simples
+Comillas y excepciones	Aspas e exceções
+Las del idioma ({} {})	As do idioma ({} {})
+Palabras con DOs MAyúsculas	Palavras com DUas MAiúsculas
+Seguido de	Seguido de

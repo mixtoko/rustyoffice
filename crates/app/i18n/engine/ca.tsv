@@ -739,6 +739,7 @@ Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guarda
 Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Una taula dinàmica està malmesa: en ODS es guarda com a dades normals.
 Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Una taula dinàmica pren les dades de fora del llibre: en ODS es guarda com a dades normals.
 Alguna forma de dibujo no se guarda en ODT.	Alguna forma de dibuix no es guarda en ODT.
+Algún salto de párrafo eliminado queda en el ODT sin marcar como eliminado.	Algun salt de paràgraf suprimit queda a l'ODT sense marcar com a suprimit.
 Alguna forma de un grupo no se guarda en ODT.	Alguna forma d'un grup no es guarda en ODT.
 Alguna forma de dibujo no se ve.	Alguna forma de dibuix no es veu.
 El documento tiene demasiadas formas: algunas no se ven.	El document té massa formes: algunes no es veuen.
@@ -1103,6 +1104,8 @@ Ya hay un campo que se llama así	Ja hi ha un camp que es diu així
 tiene un campo calculado en el sitio de una columna	té un camp calculat al lloc d’una columna
 las imágenes con esquinas redondeadas u otra forma se ven rectangulares en otros programas	les imatges amb cantonades arrodonides o una altra forma es veuen rectangulars en altres programes
 las imágenes recortadas con una forma libre quedan rectangulares	les imatges retallades amb una forma lliure queden rectangulars
+falta lo que separa las celdas	falta el que separa les cel·les
+los títulos de nivel 1 no están numerados	els títols de nivell 1 no estan numerats
 no se pudieron leer los estilos	no s’han pogut llegir els estils
 esa cadena ya tiene demasiados cuadros	aquesta cadena ja té massa quadres
 Al documento le falta su contenido (content.xml).	Al document li falta el contingut (content.xml).
@@ -1113,7 +1116,6 @@ diapositiva sin formas	diapositiva sense formes
 Son demasiados datos: elige como mucho 200 columnas	Són massa dades: tria com a molt 200 columnes
 Son demasiados resultados: caben 20.000	Són massa resultats: n’hi caben 20.000
 falta cerrar unas comillas	falta tancar unes cometes
-{} tiene {} argumentos	{} té {} arguments
 tiene elementos calculados	té elements calculats
 tiene filtros por etiqueta o por valor	té filtres per etiqueta o per valor
 No existe ese escenario	No existeix aquest escenari
@@ -1128,6 +1130,15 @@ fila incompleta	fila incompleta
 celda incompleta	cel·la incompleta
 hoja incompleta	full incomplet
 Escribe la fórmula, como =Ventas*0,21	Escriu la fórmula, com ara =Vendes*0,21
+falta content.xml	falta content.xml
+falta /Size	falta /Size
+tiene DOCTYPE	té un DOCTYPE
+comentario sin cerrar	comentari sense tancar
+CDATA sin cerrar	CDATA sense tancar
+etiqueta sin cerrar	etiqueta sense tancar
+tabla sin padre	taula sense element superior
+{} tiene pocos argumentos	{} té pocs arguments
+{} tiene demasiados argumentos	{} té massa arguments
 esa imagen no se puede leer	aquesta imatge no es pot llegir
 el objeto es demasiado grande	l'objecte és massa gran
 el objeto ya no está en el documento	l'objecte ja no és al document
@@ -1136,3 +1147,6 @@ Elige antes dos objetos o más	Tria abans dos objectes o més
 Elige antes un grupo pulsando en él	Tria abans un grup fent-hi clic
 Solo se pueden agrupar formas, líneas e imágenes	Només es poden agrupar formes, línies i imatges
 este grupo no se puede separar	aquest grup no es pot separar
+los comentarios solo se ponen en el texto del documento	els comentaris només es posen al text del document
+hay demasiadas excepciones	hi ha massa excepcions
+la excepción debe ser una sola palabra, sin espacios	l'excepció ha de ser una sola paraula, sense espais

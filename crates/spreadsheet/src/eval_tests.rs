@@ -169,6 +169,7 @@ fn text_by_language() {
         x => format!("{x:?}"),
     };
     assert_eq!(t("TEXT(A1,\"0.00\")"), "1234,50");
+    assert_eq!((t("TEXT(A1,\"General;-General\")"), t("TEXT(-3,\"General;-General\")")), ("1234,5".into(), "-3".into()));
     assert_eq!(t("TEXT(A1,\"#.##0,00\")"), "1.234,50");
     assert_eq!(t("TEXT(A1,\"#,##0\")"), t("TEXT(A1,\"#.##0\")"));
     assert_eq!((t("TEXT(A2,\"dd/mm/aaaa\")"), t("TEXT(A2,\"dd/mm/yyyy\")")), ("01/01/2025".into(), "01/01/2025".into()));

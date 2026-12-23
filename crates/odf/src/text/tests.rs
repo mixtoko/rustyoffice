@@ -350,3 +350,17 @@ fn charts_round_trip() {
     assert!(odt.warnings.is_empty(), "{:?}", odt.warnings);
     check(&odt.bytes);
 }
+
+/// Word names the identifiers of its styles in its own language: they are still the known ones.
+#[test]
+fn styles_of_word_in_another_language() {
+    let docx = to_docx(&odt("", "", r#"<text:h text:style-name="Heading_20_1" text:outline-level="1">Uno</text:h>"#, "")).unwrap().bytes;
+    let mut q = ooxml::Package::from_bytes(docx).unwrap();
+    for part in ["word/styles.xml", "word/document.xml"] {
+        let x = String::from_utf8(q.part(part).unwrap()).unwrap();
+        q.set(part, x.replace("\"Heading1\"", "\"Ttulo1\"").into_bytes());
+    }
+    let mut q = ooxml::Package::from_bytes(from_docx(&q.write().unwrap()).unwrap().bytes).unwrap();
+    let x = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+    assert!(x.contains("style:name=\"Heading_20_1\" style:display-name=\"Heading 1\"") && !x.contains("Ttulo1"), "{x}");
+}

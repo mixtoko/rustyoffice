@@ -182,6 +182,7 @@ fn picture_of(c: &Command) -> Option<&Arc<Vec<u8>>> {
         Command::Image { data, .. } => Some(data),
         Command::Figure(g) => match &g.fill {
             Some(Paint::Image { data, .. }) => Some(data),
+            Some(Paint::Tiled(t)) => Some(&t.data),
             _ => None,
         },
         _ => None,
@@ -203,6 +204,7 @@ fn stood_in(commands: &[Command]) -> Option<Vec<Command>> {
             Command::Image { data, .. } => data,
             Command::Figure(g) => match &mut g.fill {
                 Some(Paint::Image { data, .. }) => data,
+                Some(Paint::Tiled(t)) => &mut t.data,
                 _ => continue,
             },
             _ => continue,
@@ -248,7 +250,12 @@ pub fn expand(commands: &[Command], fonts: &mut Option<Box<Fonts>>) -> Option<Ve
             }
             Command::Figure(g) => {
                 let mut g: Figure = (**g).clone();
-                if let Some(Paint::Image { data, clip, m, look, .. }) = &mut g.fill {
+                let picture = match &mut g.fill {
+                    Some(Paint::Image { data, clip, m, look, .. }) => Some((data, clip, m, look)),
+                    Some(Paint::Tiled(t)) => Some((&mut t.data, &mut t.clip, &mut t.m, &mut t.look)),
+                    _ => None,
+                };
+                if let Some((data, clip, m, look)) = picture {
                     *look = Default::default();
                     let side = |a: f32, b: f32| (a.hypot(b) * PIXELS_PER_UNIT).clamp(1., 3000.) as u32;
                     if let Some(p) = png(data, f, side(m[0], m[1]), side(m[2], m[3]), *clip) {

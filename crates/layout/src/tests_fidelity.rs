@@ -211,6 +211,25 @@ fn table_rules_take_height() {
     }
 }
 
+/// The sides went on to the edge of the last rule, and on the screen they stuck out a pixel.
+#[test]
+fn the_sides_of_a_table_end_at_its_rules() {
+    let b = Some(Side { thickness: 0.5, color: 0, style: BorderStyle::Simple, space: 0. });
+    let cell = |t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(para(t))], background: None, borders: [b; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
+    let rows = ["a", "b", "c"].map(|t| Row { cells: vec![cell(t), cell(t)], ..Default::default() }).to_vec();
+    let p = build(&doc(vec![Block::Table(Table { grid: vec![100.; 2], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] })]));
+    let (mut rules, mut sides) = (vec![], vec![]);
+    for c in &p[0].commands {
+        if let Command::Line { x0, y0, x1, y1, .. } = c {
+            if x0 == x1 { sides.extend([*y0, *y1]) } else { rules.push(*y0) }
+        }
+    }
+    let ends = |v: &[f32]| [v.iter().copied().fold(f32::MAX, f32::min), v.iter().copied().fold(0., f32::max)];
+    assert!(rules.len() == 12 && sides.len() == 24);
+    let (r, s) = (ends(&rules), ends(&sides));
+    assert!((r[0] - s[0]).abs() < 0.001 && (r[1] - s[1]).abs() < 0.001, "{r:?} {s:?}");
+}
+
 /// Before Word 2013 the indent of a table is that of its text.
 #[test]
 fn old_documents_indent_the_text_of_their_tables() {
@@ -680,6 +699,39 @@ fn an_endless_header_with_objects_takes_little() {
     assert!(long < short * 6. + 0.15, "{short} {long}");
 }
 
+/// A heading stays with one line of its text where lines may be left alone, and with two if not.
+#[test]
+fn a_heading_needs_one_line_where_loose_lines_are_allowed() {
+    let page = |fill: usize, widow_control: bool| {
+        let mut b: Vec<Block> = (0..fill).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
+        let (mut h, mut t) = (para("Título"), para(&"palabra ".repeat(60)));
+        h.prop.keep_next = true;
+        t.prop.widow_control = widow_control;
+        b.extend([Block::Paragraph(h), Block::Paragraph(t)]);
+        build(&doc(b)).iter().position(|p| p.texts.iter().any(|t| &*t.shape.text == "Título")).unwrap()
+    };
+    let last = |widow_control| (1..60).take_while(|n| page(*n, widow_control) == 0).count();
+    assert_eq!(last(false), last(true) + 1);
+}
+
+/// An object that the text goes under moves the line that a heading needs, and the heading with it.
+#[test]
+fn a_heading_does_not_stay_over_an_object_without_its_text() {
+    let page = |tall: f32| {
+        let mut a = para("ancla");
+        let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (RelativeTo::Page, Place::Offset(300.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+        push_run(&mut a, RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: 400., height: tall, anchor: Some(anchor) })));
+        let mut b = vec![Block::Paragraph(a)];
+        b.extend((0..17).map(|i| Block::Paragraph(para(&format!("l{i}")))));
+        let mut h = para("Título");
+        h.prop.keep_next = true;
+        b.extend([Block::Paragraph(h), Block::Paragraph(para("texto"))]);
+        let p = build(&doc(b));
+        ["Título", "texto"].map(|w| p.iter().position(|p| p.texts.iter().any(|t| &*t.shape.text == w)).unwrap())
+    };
+    assert_eq!([page(10.), page(75.)], [[0, 0], [1, 1]]);
+}
+
 /// What is cut of a header taller than the paper is of the header: the first table of the text is whole.
 #[test]
 fn a_header_too_tall_leaves_the_text_whole() {
@@ -690,4 +742,35 @@ fn a_header_too_tall_leaves_the_text_whole() {
         d.sections[0].headers[0] = Some(Arc::new(head));
     });
     assert!((0..6).all(|i| p.texts.iter().any(|t| *t.shape.text == format!("celda{i}"))));
+}
+
+/// The background of a page, which is a shape of its header, does not hide the border.
+#[test]
+fn the_border_of_a_page_is_over_its_background() {
+    let mut d = doc(vec![Block::Paragraph(para("texto"))]);
+    let line = Side { thickness: 2., color: 0xE6E6FF, style: BorderStyle::Simple, space: 0. };
+    (d.sections[0].borders, d.sections[0].text_borders) = ([Some(line); 4], true);
+    let mut head = para("cabecera");
+    let anchor = Anchor { h: (RelativeTo::Page, Place::Offset(0.)), v: (RelativeTo::Page, Place::Offset(0.)), fitting: Wrap::Nothing, side: WrapSide::Both, behind: true, depth: 0, distance: [0.; 4] };
+    let drawing = Drawing::Rect { blocks: vec![], background: Some(0x123456), border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false, linked: None };
+    push_run(&mut head, RunContent::Object(Arc::new(Object { alt: String::new(), drawing, width: 400., height: 400., anchor: Some(anchor) })));
+    d.sections[0].headers[0] = Some(Arc::new(vec![Block::Paragraph(head)]));
+    let p = build(&d).remove(0);
+    let at = |c: u32| p.commands.iter().position(|o| matches!(o, Command::Rect { color, .. } | Command::Line { color, .. } if *color == c)).unwrap();
+    assert!(at(0x123456) < at(0xE6E6FF));
+}
+
+/// Before a paragraph that is not to be split, a heading needs all of its lines.
+#[test]
+fn a_heading_goes_with_a_paragraph_that_is_kept_whole() {
+    for fill in 1..40 {
+        let mut b: Vec<Block> = (0..fill).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
+        let (mut h, mut t) = (para("Título"), para(&"palabra ".repeat(60)));
+        h.prop.keep_next = true;
+        t.prop.keep_lines = true;
+        b.extend([Block::Paragraph(h), Block::Paragraph(t)]);
+        let p = build(&doc(b));
+        let at = |w: &str| p.iter().position(|p| p.texts.iter().any(|t| t.shape.text.starts_with(w))).unwrap();
+        assert_eq!(at("Título"), at("palabra"), "{fill}");
+    }
 }

@@ -20,6 +20,7 @@ mod logos;
 mod controls;
 mod arrays;
 mod outline;
+mod reach;
 mod read_ods;
 mod write_ods;
 mod pivot;

@@ -350,13 +350,26 @@ fn tables_props_sort_and_convert() {
     assert_eq!(grid(&r), grid(&e));
     // Table to text and back.
     let c = pos_at(&e, 0, 0);
-    e.table_to_text(c).unwrap();
+    e.table_to_text(c, "\t").unwrap();
     assert_eq!(texts(&e)[..2], ["Nombre\tEdad", "Luis\t30"]);
     let (a, b) = (pos_at(&e, 0, 0), pos_at(&e, 3, 0));
-    e.text_to_table((a, b)).unwrap();
+    e.text_to_table((a, b), "\t", false).unwrap();
     assert_eq!(grid(&e), [["Nombre", "Edad"], ["Luis", "30"], ["Eva", "12"], ["Ana", "4"]]);
     let (r, _) = reread(&mut e, "word/document.xml");
     assert_eq!(grid(&r), grid(&e));
+    // With another sign between the cells, and the first row as the heading.
+    let whole = grid(&e);
+    e.table_to_text(pos_at(&e, 0, 0), "; ").unwrap();
+    assert_eq!(texts(&e)[..2], ["Nombre; Edad", "Luis; 30"]);
+    let (a, b) = (pos_at(&e, 0, 0), pos_at(&e, 3, 0));
+    assert!(e.text_to_table((a, b), "", true).is_err());
+    e.text_to_table((a, b), ";", true).unwrap();
+    assert_eq!(grid(&e), whole);
+    let (r, x) = reread(&mut e, "word/document.xml");
+    assert_eq!((grid(&r), x.matches("<w:tblHeader").count(), x.contains("cut")), (whole, 1, false));
+    // A paragraph for each cell.
+    e.table_to_text(pos_at(&e, 0, 0), "\n").unwrap();
+    assert_eq!(texts(&e)[..3], ["Nombre", "Edad", "Luis"]);
 }
 
 #[test]
@@ -408,4 +421,107 @@ fn wordart_is_bent_and_painted_by_its_letters() {
     }
     assert_eq!(found, 1);
     assert!(e.insert_fontwork(s, &NewFontwork { preset: "x\"y".into(), ..f }).is_err());
+}
+
+#[test]
+fn text_with_too_many_cells_or_fields_becomes_no_table() {
+    let many = (0..80).map(|i| format!("p{i}")).collect::<Vec<_>>().join(", ");
+    let mut e = editor_with(&p(&many));
+    let s = (pos_at(&e, 0, 0), pos_at(&e, 0, 0));
+    assert!(e.text_to_table(s, ",", false).is_err());
+    assert_eq!(texts(&e), [many]);
+    // What is inside a field is not cut; what is around it is.
+    let r = |x: &str| format!("<w:r>{x}</w:r>");
+    let mark = |k: &str| r(&format!("<w:fldChar w:fldCharType=\"{k}\"/>"));
+    let field = [mark("begin"), r("<w:instrText>REF fecha</w:instrText>"), mark("separate"), r("<w:t>martes, 3 enero</w:t><w:tab/><w:t>x</w:t>"), mark("end")].concat();
+    let line = format!("<w:p>{}{field}{}</w:p>", r("<w:t>Hoy,</w:t>"), r("<w:t>, sol</w:t>"));
+    for (sign, cells) in [(",", 3), ("\t", 1)] {
+        let mut e = editor_with(&line);
+        let s = (pos_at(&e, 0, 0), pos_at(&e, 0, 0));
+        e.text_to_table(s, sign, false).unwrap();
+        let g = grid(&e);
+        assert_eq!(g[0].len(), cells, "{g:?}");
+        assert!(g[0].iter().any(|c| c.contains("martes, 3 enero")), "{g:?}");
+        let (_, x) = reread(&mut e, "word/document.xml");
+        let cell = x.split("<w:tc>").find(|c| c.contains("\"begin\"")).unwrap();
+        assert!(cell.contains("\"end\""), "{x}");
+    }
+    // One that goes on in the next paragraph would be left in two cells.
+    let two = format!("<w:p>{}{}</w:p><w:p>{}{}</w:p>", mark("begin"), r("<w:t>a,b</w:t>"), r("<w:t>c</w:t>"), mark("end"));
+    let mut e = editor_with(&two);
+    let s = (pos_at(&e, 0, 0), pos_at(&e, 1, 0));
+    assert!(e.text_to_table(s, ",", false).is_err());
+}
+#[test]
+fn table_to_text_loses_nothing() {
+    let sdt = |x: &str| format!("<w:sdt><w:sdtPr><w:id w:val=\"7\"/></w:sdtPr><w:sdtContent>{x}</w:sdtContent></w:sdt>");
+    let tc = |x: &str| format!("<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr>{x}</w:tc>");
+    let tr = |x: &str| format!("<w:tr>{x}</w:tr>");
+    let inner = table_xml(&[&["dentro"]]);
+    let rows = [
+        tr(&(tc(&p("uno")) + &tc(&sdt(&p("contenido"))))),
+        tr(&(sdt(&tc(&p("celda"))) + &tc(&(inner + &p("dos"))))),
+        sdt(&tr(&(tc(&p("fila")) + &tc(&p("tres"))))),
+    ];
+    let body = format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"2000\"/></w:tblGrid>{}</w:tbl>{}", rows.concat(), p("fin"));
+    for sign in ["\t", "\n", "; "] {
+        let mut e = editor_with(&body);
+        e.table_to_text(pos_at(&e, 0, 0), sign).unwrap();
+        let (f, x) = reread(&mut e, "word/document.xml");
+        for t in ["uno", "contenido", "celda", "dentro", "dos", "fila", "tres", "fin"] {
+            assert_eq!(x.matches(&format!(">{t}<")).count(), 1, "{sign:?} {t} {x}");
+        }
+        assert_eq!(x.matches("<w:tbl>").count(), 1, "{x}");
+        assert_eq!(texts(&f).join("|").matches("uno").count(), 1);
+        e.undo(false);
+        assert_eq!(part_of(&mut e).matches("<w:tr>").count(), 4);
+    }
+}
+fn part_of(e: &mut Editor) -> String {
+    reread(e, "word/document.xml").1
+}
+
+#[test]
+fn link_of_a_picture() {
+    let link = |e: &Editor| {
+        let mut l = None;
+        for b in &e.doc.sections[0].blocks {
+            if let Block::Paragraph(p) = b {
+                l = l.or(p.chunks.iter().find(|r| matches!(r.content, RunContent::Object(_))).and_then(|r| r.prop.link.clone()));
+            }
+        }
+        l
+    };
+    let mut e = Editor::blank();
+    let s = e.start();
+    let s = e.write((s, s), "uno ", &[]).unwrap();
+    let png = b"\x89PNG\r\n\x1a\nnada".to_vec();
+    e.insert_image(s, png, "png", 100, 50).unwrap();
+    let at = (pos_at(&e, 0, 4), pos_at(&e, 0, 4));
+    let id = e.object_at(at.0).unwrap();
+    assert_eq!(e.object_link(id), None);
+    e.set_object_link(at, id, Some("example.com")).unwrap();
+    assert_eq!((e.object_link(id).as_deref(), link(&e).as_deref()), (Some("https://example.com"), Some("https://example.com")));
+    e.set_object_link(at, id, Some("#capitulo")).unwrap();
+    e.wrap(at, id, Wrapper::Square).unwrap();
+    let id = e.object_at(at.0).unwrap();
+    assert_eq!(e.object_link(id).as_deref(), Some("#capitulo"));
+    assert!(e.set_object_link(at, id, Some("javascript:alert(1)")).is_err());
+    let (r, x) = reread(&mut e, "word/document.xml");
+    assert_eq!((x.matches("hlinkClick").count(), link(&r).as_deref()), (1, Some("#capitulo")));
+    e.set_object_link(at, id, None).unwrap();
+    assert_eq!(e.object_link(id), None);
+    e.undo(false);
+    assert_eq!(e.object_link(id).as_deref(), Some("#capitulo"));
+    e.undo(true);
+    // One that came inside the link of a text: its own wins, and taking it away takes both.
+    let after = TextPos { i: at.0.i + 1, ..at.0 };
+    e.set_link((at.0, after), "https://a.es", "").unwrap();
+    let id = e.object_at(at.0).unwrap();
+    assert_eq!(e.object_link(id).as_deref(), Some("https://a.es"));
+    e.set_object_link(at, id, Some("https://b.es")).unwrap();
+    assert_eq!(e.object_link(id).as_deref(), Some("https://b.es"));
+    e.set_object_link(at, id, None).unwrap();
+    assert_eq!((e.object_link(id), link(&e)), (None, None));
+    assert_eq!(texts(&e)[0], "uno \u{1}");
 }

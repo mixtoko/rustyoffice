@@ -25,6 +25,29 @@ pub(super) fn part(b: &[u8], n: &str) -> String {
     z.by_name(n).unwrap().read_to_string(&mut s).unwrap();
     s
 }
+/// The same file as if `generator` had saved it, with `from` in its content changed to `to`.
+pub(super) fn saved_by(b: &[u8], generator: &str, from: &str, to: &str) -> Vec<u8> {
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+    let o = zip::write::SimpleFileOptions::default();
+    for k in 0..z.len() {
+        let mut f = z.by_index(k).unwrap();
+        let (n, mut v) = (f.name().unwrap().to_string(), vec![]);
+        f.read_to_end(&mut v).unwrap();
+        if n == "content.xml" {
+            let s = String::from_utf8(v).unwrap();
+            assert!(s.contains(from), "{from}: {s}");
+            v = s.replace(from, to).into_bytes();
+        }
+        if n != "meta.xml" {
+            w.start_file(n, o).unwrap();
+            w.write_all(&v).unwrap();
+        }
+    }
+    w.start_file("meta.xml", o).unwrap();
+    write!(w, r#"{HEADER}<office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0"><office:meta><meta:generator>{generator}</meta:generator></office:meta></office:document-meta>"#).unwrap();
+    w.finish().unwrap().into_inner()
+}
 /// ODG to PPTX and back to ODG.
 pub(super) fn round_trip(b: &[u8]) -> (Vec<u8>, Vec<u8>) {
     let pptx = to_pptx(b).unwrap().bytes;
@@ -108,13 +131,39 @@ fn dimension_lines_are_kept_and_drawn_with_their_length() {
     // Drawn with its length.
     let mut e = presentation::edit::Editor::new(c.bytes.clone()).unwrap();
     let p = e.page(0, &mut render::Fonts::default()).unwrap();
-    assert!(p.commands.iter().any(|o| matches!(o, render::Command::Text { shape, .. } if &*shape.text == "6,00 cm")));
+    assert!(p.commands.iter().any(|o| matches!(o, render::Command::Text { shape, .. } if &*shape.text == "6,00")), "as LibreOffice shows one that says nothing else");
     let back = from_pptx_drawing(&c.bytes).unwrap().bytes;
     let content = part(&back, "content.xml");
     assert!(content.contains("<draw:measure draw:name=\"M\"") && content.contains("draw:layer=\"measurelines\"") && content.contains("svg:x1=\"2cm\""), "{content}");
     assert!(content.contains("svg:x2=\"8cm\""), "{content}");
     // With the fields LibreOffice needs to show it.
     assert!(content.contains("<text:measure text:kind=\"value\">6.00</text:measure><text:measure text:kind=\"unit\">cm</text:measure>"), "{content}");
+}
+
+#[test]
+fn how_a_dimension_line_is_written_survives() {
+    let auto = |n: &str, more: &str| format!(r##"<style:style style:name="{n}" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#000000" {more}/></style:style>"##);
+    let line = |n: &str, y: u8| format!(r#"<draw:measure draw:name="{n}" draw:style-name="{n}" svg:x1="2cm" svg:y1="{y}cm" svg:x2="8cm" svg:y2="{y}cm"><text:p/></draw:measure>"#);
+    let styles = auto("a", r#"draw:unit="cm" draw:show-unit="true" draw:decimal-places="2""#) + &auto("b", r#"draw:unit="mm" draw:show-unit="false" draw:decimal-places="0" draw:measure-vertical-align="center" draw:line-distance="-1cm""#) + &auto("c", "");
+    let b = odg("", "", &styles, &(line("a", 3) + &line("b", 6) + &line("c", 9)));
+    let (pptx, back) = round_trip(&b);
+    let slide = part(&pptx, "ppt/slides/slide1.xml");
+    assert!(slide.contains("prst=\"line\"") && !slide.contains("bentConnector"), "straight, not an elbow: {slide}");
+    for m in ["measure=\"2 - 1 0 22.677\"", "measure=\"0 mm 0 1 -28.346\"", "measure=\"2 - 0 0 22.677\""] {
+        assert!(slide.contains(m), "{m}: {slide}");
+    }
+    let c = part(&back, "content.xml");
+    for s in ["draw:line-distance=\"-1cm\"", "draw:measure-vertical-align=\"center\"", "draw:decimal-places=\"0\"", "draw:show-unit=\"false\"", "draw:unit=\"mm\"", ">60</text:measure>", "draw:line-distance=\"0.8cm\""] {
+        assert!(c.contains(s), "{s}: {c}");
+    }
+    assert!(!c.contains("draw:line-distance=\"0cm\""), "{c}");
+    // Of one that does not say how far it is, who saved it decides: ours drew it over the points.
+    let first = |g: &str| {
+        let slide = part(&to_pptx(&saved_by(&b, g, "", "")).unwrap().bytes, "ppt/slides/slide1.xml");
+        slide.split("measure=\"").nth(1).unwrap().split('"').next().unwrap().to_string()
+    };
+    assert_eq!(first("LibreOffice/26.8.3.1$Linux_X86_64 LibreOffice_project/680$Build-1"), "2 - 1 0 22.677");
+    assert_eq!((first("RustyOffice/0.4.4"), first("RustyOffice")), ("1".into(), "1".into()));
 }
 
 #[test]
@@ -177,4 +226,38 @@ fn a_drawing_to_scale() {
     assert!(s.contains("\"ScaleDenominator\" config:type=\"int\">100<"), "{s}");
     let again = to_pptx(&back).unwrap().bytes;
     assert!(part(&again, "ppt/presentation.xml").contains("scale=\"1:100 m\""));
+}
+
+/// OOXML has no skew: the points of the shape take it, turned or not.
+#[test]
+fn a_skewed_line_leans() {
+    let k = 1f64.atan();
+    let line = |t: &str| format!(r#"<draw:polyline draw:name="L" svg:width="4cm" svg:height="2cm" draw:transform="{t}" svg:viewBox="0 0 4000 2000" draw:points="0,0 4000,2000"/>"#);
+    let ends = |t: &str| {
+        let slide = part(&round_trip(&odg("", "", "", &line(t))).0, "ppt/slides/slide1.xml");
+        let shape = &slide[slide.find("name=\"L\"").unwrap()..];
+        // The number of an attribute of the first such element.
+        let n = |tag: &str, k: &str| {
+            let e = &shape[shape.find(tag).unwrap()..];
+            let e = &e[..e.find('>').unwrap()];
+            e.find(&format!(" {k}=\"")).map_or(0., |i| e[i + k.len() + 3..].split('"').next().unwrap().parse::<f64>().unwrap())
+        };
+        let (x, y, w, h) = (n("<a:off", "x") / 360_000., n("<a:off", "y") / 360_000., n("<a:ext", "cx") / 360_000., n("<a:ext", "cy") / 360_000.);
+        let (pw, ph) = (n("<a:path ", "w"), n("<a:path ", "h"));
+        let (s, c) = (n("<a:xfrm", "rot") / 60_000.).to_radians().sin_cos();
+        shape.split("<a:pt x=\"").skip(1).map(|p| {
+            let mut v = p.split('"');
+            let (px, py): (f64, f64) = (v.next().unwrap().parse().unwrap(), v.nth(1).unwrap().parse().unwrap());
+            let (px, py) = ((px / pw - 0.5) * w, (py / ph - 0.5) * h);
+            (x + w / 2. + px * c - py * s, y + h / 2. + px * s + py * c)
+        }).collect::<Vec<_>>()
+    };
+    let near = |v: Vec<(f64, f64)>, w: [(f64, f64); 2]| assert!(v.len() == 2 && v.iter().zip(w).all(|(a, b)| (a.0 - b.0).abs() < 0.02 && (a.1 - b.1).abs() < 0.02), "{v:?} {w:?}");
+    near(ends(&format!("skewX ({}) translate (1cm 1cm)", -k)), [(1., 1.), (7., 3.)]);
+    near(ends(&format!("skewX ({k}) translate (5cm 1cm)")), [(5., 1.), (7., 3.)]);
+    // A quarter turn to the left.
+    near(ends(&format!("skewX ({}) rotate (1.5707963267949) translate (1cm 9cm)", -k)), [(1., 9.), (3., 3.)]);
+    for bad in ["skewX (1.5707963267949)", "skewX (NaN)", "skewX (1e300) scale (1e300)", "skewX"] {
+        round_trip(&odg("", "", "", &line(bad)));
+    }
 }
