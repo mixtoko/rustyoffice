@@ -229,6 +229,7 @@ Se omitió el formato de algunas filas vacías.	La mise en forme de certaines li
 Las formas y dibujos de LibreOffice no se ven.	Les formes et dessins de LibreOffice ne s'affichent pas.
 Algún gráfico es de un tipo que no se puede mostrar.	Un diagramme est d'un type qui ne peut pas être affiché.
 Hay demasiados gráficos: faltan algunos.	Il y a trop de diagrammes : certains manquent.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Un filtre a trop de conditions : elles ont été supprimées, et les lignes restent telles quelles.
 Las imágenes incrustadas en un ODS plano no se ven.	Les images incorporées dans un ODS à plat ne s'affichent pas.
 Algún rango con nombre no se pudo traducir.	Une plage nommée n'a pas pu être convertie.
 Falta alguna imagen dentro del archivo.	Une image est manquante dans le fichier.

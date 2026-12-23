@@ -224,6 +224,7 @@ Se omitió el formato de algunas filas vacías.	Errenkada huts batzuen formatua 
 Las formas y dibujos de LibreOffice no se ven.	LibreOffice-ren formak eta marrazkiak ez dira ikusten.
 Algún gráfico es de un tipo que no se puede mostrar.	Diagramaren bat erakutsi ezin den mota batekoa da.
 Hay demasiados gráficos: faltan algunos.	Diagrama gehiegi daude: batzuk falta dira.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Iragazkiren batek baldintza gehiegi ditu: kendu egin dira, eta errenkadak zeuden bezala geratzen dira.
 Las imágenes incrustadas en un ODS plano no se ven.	ODS lau batean kapsulatutako irudiak ez dira ikusten.
 Algún rango con nombre no se pudo traducir.	Izendun barrutiren bat ezin izan da bihurtu.
 Falta alguna imagen dentro del archivo.	Irudiren bat falta da fitxategiaren barruan.

@@ -229,6 +229,7 @@ Se omitió el formato de algunas filas vacías.	S'ha omès la formatació d'algu
 Las formas y dibujos de LibreOffice no se ven.	Les formes i els dibuixos de LibreOffice no es veuen.
 Algún gráfico es de un tipo que no se puede mostrar.	Algun diagrama és d'un tipus que no es pot mostrar.
 Hay demasiados gráficos: faltan algunos.	Hi ha massa diagrames: en falten alguns.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Algun filtre té massa condicions: s'han tret, i les files es queden com estaven.
 Las imágenes incrustadas en un ODS plano no se ven.	Les imatges incrustades en un ODS pla no es veuen.
 Algún rango con nombre no se pudo traducir.	Algun interval amb nom no s'ha pogut convertir.
 Falta alguna imagen dentro del archivo.	Falta alguna imatge dins del fitxer.

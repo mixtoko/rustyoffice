@@ -37,6 +37,8 @@ mod scenarios;
 mod tables;
 mod tables_kept;
 pub(crate) mod numbers;
+/// Said when a filter has more than what is read or written.
+const TOO_MANY_CONDITIONS: &str = "Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.";
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -49,6 +51,8 @@ mod data_tools_tests;
 mod tests_pivots;
 #[cfg(test)]
 mod tests_repeats;
+#[cfg(test)]
+mod tests_filters;
 #[cfg(test)]
 mod tests_books;
 #[cfg(test)]

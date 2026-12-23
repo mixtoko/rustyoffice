@@ -110,7 +110,7 @@ pub(super) enum Open {
     Names,
     /// Links to other workbooks.
     Books,
-    /// Standard filter on a column; `u16::MAX` is the cursor's.
+    /// Standard filter on a column; `u32::MAX` is the cursor's.
     Standard(u32),
     /// Scale, fit to pages and print titles of the sheet.
     SheetPrint,

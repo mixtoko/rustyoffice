@@ -229,6 +229,7 @@ Se omitió el formato de algunas filas vacías.	Die Formatierung einiger leerer 
 Las formas y dibujos de LibreOffice no se ven.	LibreOffice-Formen und -Zeichnungen werden nicht angezeigt.
 Algún gráfico es de un tipo que no se puede mostrar.	Ein Diagramm hat einen Typ, der nicht angezeigt werden kann.
 Hay demasiados gráficos: faltan algunos.	Es gibt zu viele Diagramme: Einige fehlen.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Ein Filter hat zu viele Bedingungen: Sie wurden entfernt, und die Zeilen bleiben, wie sie waren.
 Las imágenes incrustadas en un ODS plano no se ven.	In eine einfache ODS-Datei eingebettete Bilder werden nicht angezeigt.
 Algún rango con nombre no se pudo traducir.	Ein benannter Bereich konnte nicht umgewandelt werden.
 Falta alguna imagen dentro del archivo.	In der Datei fehlt ein Bild.

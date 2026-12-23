@@ -32,6 +32,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Fixed
 - **ODS: a filter with conditions of several columns joined by OR, or with more than two on a column, hid other rows** or lost part of
   them when opened, and was saved like that.
+- **ODS: a damaged filter with thousands of conditions took up to twenty seconds to open or save.** Now it is an instant, and one that has more branches than what is kept says so, where some of its conditions were left out without a word.
 - **RustyCalc: sorting a big sheet that comes from a file takes a sixth of the time** when it has formulas, and less than half when it
   does not. So does removing its repeated rows.
 - **RustyCalc: undoing a sort beside an array formula could leave a cell twice**, and the file would be saved like that.

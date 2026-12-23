@@ -132,6 +132,8 @@ struct Xlsx {
     nval: usize,
     names: String,
     bases: String,
+    /// How much of `MAX_FILTERS` is taken.
+    filters_taken: usize,
     /// Pivot tables (`data-pilot-table`).
     pivots: String,
     views: String,
@@ -439,6 +441,16 @@ impl Xlsx {
         }
     }
 
+    /// A database range, and whether its filter is whole.
+    fn add_base(&mut self, f: impl FnOnce(&Self, &mut usize) -> (String, bool)) {
+        let mut left = MAX_FILTERS - self.filters_taken;
+        let (o, whole) = f(self, &mut left);
+        self.filters_taken = MAX_FILTERS - left;
+        self.bases.push_str(&o);
+        if !whole {
+            self.warning(super::TOO_MANY_CONDITIONS);
+        }
+    }
     fn color(&self, n: &Node) -> Option<Color> {
         color_of(n, &self.theme, &self.palette)
     }
@@ -1135,7 +1147,7 @@ impl Xlsx {
         let filter = w.child("autoFilter").and_then(|a| Some((a, a.attr("ref").and_then(range)?)));
         if let Some((a, r)) = &filter {
             let base = format!("__Anonymous_Sheet_DB__{index}");
-            self.bases.push_str(&database(&base, "", "", name, *r, (a, w.child("extLst")), &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
+            self.add_base(|x, left| database(&base, "", "", name, *r, (a, w.child("extLst")), &|i| super::color_filter::color(&x.dxfs, i, &|n| x.color(n)), left));
         }
         // Excel tables: named database ranges, as LibreOffice writes them.
         for t in w.child("tableParts").iter().flat_map(|p| p.all_items("tablePart")).take(1000) {
@@ -1172,7 +1184,7 @@ impl Xlsx {
             if !buttons {
                 extra.push_str(" table:display-filter-buttons=\"false\"");
             }
-            self.bases.push_str(&database(n, &extra, &inside, name, r, (a, t.child("extLst")), &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
+            self.add_base(|x, left| database(n, &extra, &inside, name, r, (a, t.child("extLst")), &|i| super::color_filter::color(&x.dxfs, i, &|n| x.color(n)), left));
         }
 
         // Table header: style, print range, columns.
@@ -2979,40 +2991,65 @@ fn threshold(v: &Node) -> (String, &'static str) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn database(base: &str, extra: &str, inside: &str, sheet: &str, r: (u32, u32, u32, u32), (a, extensions): (&Node, Option<&Node>), dxf: &dyn Fn(usize) -> Option<Color>) -> String {
+fn database(base: &str, extra: &str, inside: &str, sheet: &str, r: (u32, u32, u32, u32), (a, extensions): (&Node, Option<&Node>), dxf: &dyn Fn(usize) -> Option<Color>, left: &mut usize) -> (String, bool) {
     let buttons = if extra.contains("display-filter-buttons") { "" } else { " table:display-filter-buttons=\"true\"" };
     let mut o = format!("<table:database-range table:name=\"{}\" table:target-range-address=\"{}\"{buttons}{extra}", escaped(base), escaped(&range_address(sheet, &r)));
+    let filter = filter_tree(a, extensions, dxf, left);
+    let inside = filter.as_deref().unwrap_or_default().to_string() + inside;
+    if inside.is_empty() { o.push_str("/>") } else { o.push_str(&format!(">{inside}</table:database-range>")) }
+    (o, filter.is_some())
+}
+/// Branches of a filter, and what all those of a book may take when their conditions are repeated in them.
+const MAX_BRANCHES: usize = 64;
+const MAX_FILTERS: usize = 16 << 20;
+/// The conditions of an `autoFilter`, empty without any. `None`: they do not fit.
+fn filter_tree(a: &Node, extensions: Option<&Node>, dxf: &dyn Fn(usize) -> Option<Color>, left: &mut usize) -> Option<String> {
     let columns = filter_columns(a, dxf);
+    let mut branches = product(&columns, left)?;
     // The conditions joined by OR, each branch as a filter.
     let any = extensions.and_then(|x| x.all_items("ext").find(|x| x.attr("uri") == Some(ooxml::FILTER_ANY))).and_then(|x| x.child("any"));
-    let any: Vec<Vec<String>> = any.iter().flat_map(|x| x.all_items("autoFilter")).filter(|x| x.attr("ref") == a.attr("ref")).take(64).flat_map(|x| product(&filter_columns(x, dxf))).filter(|b| !b.is_empty()).collect();
-    if columns.is_empty() && any.is_empty() {
-        if inside.is_empty() { o.push_str("/>") } else { o.push_str(&format!(">{inside}</table:database-range>")) }
-        return o;
+    let any: Vec<_> = any.iter().flat_map(|x| x.all_items("autoFilter")).filter(|x| x.attr("ref") == a.attr("ref")).take(MAX_BRANCHES).map(|x| filter_columns(x, dxf)).collect();
+    let mut all = vec![];
+    for x in &any {
+        all.extend(product(x, left)?);
     }
-    // AND across columns, as OR of ANDs (ODF has no other way to put an OR inside).
-    let mut branches = product(&columns);
-    if !any.is_empty() {
-        branches = branches.iter().flat_map(|r| any.iter().map(move |a| r.iter().chain(a).cloned().collect())).take(MAX_BRANCHES).collect();
+    // One that asks for nothing lets everything through.
+    let both = [branches, all];
+    branches = if both[1].is_empty() || both[1].iter().any(Vec::is_empty) { product(&both[..1], left)? } else { product(&both, left)? };
+    if branches.iter().all(Vec::is_empty) {
+        return Some(String::new());
     }
     // LibreOffice takes a condition that is alone after an AND as one more of it.
     let and = branches.iter().any(|r| r.len() > 1);
-    let y = |r: &[String]| if and { format!("<table:filter-and>{}</table:filter-and>", r.concat()) } else { r.concat() };
-    let f = match branches.as_slice() {
-        [single] => y(single),
-        _ => format!("<table:filter-or>{}</table:filter-or>", branches.iter().map(|r| y(r)).collect::<String>()),
-    };
-    o.push_str(&format!("><table:filter>{f}</table:filter>{inside}</table:database-range>"));
-    o
-}
-const MAX_BRANCHES: usize = 64;
-/// AND of ORs of ANDs, as OR of ANDs.
-fn product(columns: &[Vec<Vec<String>>]) -> Vec<Vec<String>> {
-    let mut branches: Vec<Vec<String>> = vec![vec![]];
-    for c in columns {
-        branches = branches.iter().flat_map(|r| c.iter().map(move |a| r.iter().chain(a).cloned().collect())).take(MAX_BRANCHES).collect();
+    let mut o = String::from("<table:filter>");
+    let or = branches.len() > 1;
+    o.push_str(if or { "<table:filter-or>" } else { "" });
+    for r in &branches {
+        o.push_str(if and { "<table:filter-and>" } else { "" });
+        r.iter().for_each(|c| o.push_str(c));
+        o.push_str(if and { "</table:filter-and>" } else { "" });
     }
-    branches
+    o.push_str(if or { "</table:filter-or></table:filter>" } else { "</table:filter>" });
+    Some(o)
+}
+/// AND of ORs of ANDs, as OR of ANDs: ODF has no other way to put an OR inside. `None`: there are too
+/// many, or they take more than what is `left`.
+fn product<'a, S: AsRef<str>>(columns: &'a [Vec<Vec<S>>], left: &mut usize) -> Option<Vec<Vec<&'a str>>> {
+    let n = columns.iter().try_fold(1usize, |n, c| Some(n * c.len()).filter(|n| (1..=MAX_BRANCHES).contains(n)))?;
+    if n > 1 {
+        let size: usize = columns.iter().map(|c| n / c.len() * c.iter().flatten().map(|x| x.as_ref().len()).sum::<usize>()).sum();
+        *left = left.checked_sub(size)?;
+    }
+    let branch = |b: usize| {
+        let mut stride = n;
+        let mut o = vec![];
+        for c in columns {
+            stride /= c.len();
+            o.extend(c[b / stride % c.len()].iter().map(|x| x.as_ref()));
+        }
+        o
+    };
+    Some((0..n).map(branch).collect())
 }
 /// The columns of an `autoFilter`: each one is a list of alternatives (OR), each a list of conditions (AND).
 fn filter_columns(a: &Node, dxf: &dyn Fn(usize) -> Option<Color>) -> Vec<Vec<Vec<String>>> {
