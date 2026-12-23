@@ -253,6 +253,45 @@ fn what_a_text_file_does_not_keep_is_said_before() {
     assert!(p.exists() && b.app.tabs[0].path.as_os_str().is_empty() && b.app.tabs[0].is_modified());
 }
 
+/// Whoever else opens a file that is being edited sees it: from the first change until it is closed.
+#[test]
+fn a_file_being_edited_is_told_to_the_others() {
+    let d = testdir::TempDir::new("file-told");
+    let there = |name: &str, on: bool| {
+        let lock = crate::file_lock::beside(&d.join(name)).unwrap();
+        let start = std::time::Instant::now();
+        while lock.exists() != on {
+            assert!(start.elapsed().as_secs() < 20, "{name} {on}");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    };
+    samples(&d);
+    let mut b = Bench::new();
+    b.app.open(d.join("a.docx"));
+    b.wait();
+    b.app.say_edited();
+    // Looking at it is not editing it, not even for the thread that writes them.
+    b.app.open(d.join("a.odt"));
+    b.wait();
+    edited(&mut b);
+    b.app.say_edited();
+    there("a.odt", true);
+    assert!(!crate::file_lock::beside(&d.join("a.docx")).unwrap().exists());
+    // It is ours: nothing is said on saving, and it stays.
+    assert!(b.app.make(Action::Save).is_none() && b.app.prompt.is_none() && b.app.tabs[b.app.current].note.as_deref() == Some("Guardado"));
+    there("a.odt", true);
+    // With another name, it is the other one.
+    let id = b.app.tabs[b.app.current].id;
+    b.app.save_to(id, d.join("c.odt"));
+    there("a.odt", false);
+    edited(&mut b);
+    b.app.say_edited();
+    there("c.odt", true);
+    assert!(b.app.make(Action::Save).is_none());
+    b.app.close(b.app.current);
+    there("c.odt", false);
+}
+
 /// The command line has nobody to answer: it writes the file.
 #[test]
 fn converting_a_document_without_a_file_asks_nothing() {
@@ -306,6 +345,76 @@ fn a_new_workbook_leaves_whole_numbers_in_its_csv() {
     }
 }
 
+/// What is added later and does not go in the file is asked about on saving again, once for each thing.
+#[test]
+fn what_a_text_file_loses_later_is_asked_too() {
+    let d = testdir::TempDir::new("file-loses-later");
+    let equation = |b: &mut Bench| {
+        b.app.make(Action::Equation);
+        b.app.make(Action::EquationPiece(0));
+        b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+        b.paint();
+        b.app.key(Key::Enter, Mods::default(), None);
+    };
+    for name in ["a.rtf", "a.txt", "a.md", "a.html"] {
+        let p = d.join(name);
+        let mut b = Bench::new();
+        b.app.new_document();
+        b.wait();
+        edited(&mut b);
+        let id = b.app.tabs[0].id;
+        b.app.save_to(id, p.clone());
+        assert!(b.app.prompt.is_none() && b.app.tabs[0].path == p, "{name}");
+        let before = std::fs::read(&p).unwrap();
+        // An RTF keeps the equations: a chart, only as a picture.
+        if name == "a.rtf" {
+            b.app.make(Action::Dialog(crate::ui::dialog::Act::Open(crate::ui::dialog::Open::NewChart)));
+            b.app.dialog_action(crate::ui::dialog::Act::Accept);
+            assert!(b.app.dialog.is_none());
+        } else {
+            equation(&mut b);
+        }
+        b.app.make(Action::Save);
+        let q = b.app.prompt.as_ref().unwrap_or_else(|| panic!("{name}"));
+        assert!(!q.detail.is_empty() && std::fs::read(&p).unwrap() == before && b.app.tabs[0].is_modified(), "{name}");
+        // Given up: it is asked again, and closing goes on only once it is answered.
+        b.app.reply(Action::Cancelled);
+        b.app.make(Action::Save);
+        b.app.reply(answers(&b)[1]);
+        assert!(b.app.prompt.is_none() && !b.app.tabs[0].is_modified() && b.app.tabs[0].path == p, "{name}");
+        assert_eq!(b.app.tabs[0].note.as_deref(), Some("Guardado"), "{name}");
+        // The same again is known.
+        edited(&mut b);
+        b.app.make(Action::Save);
+        assert!(b.app.prompt.is_none() && !b.app.tabs[0].is_modified(), "{name}");
+        // What is written is what there is now, not what was looked at before.
+        let after = std::fs::read(&p).unwrap();
+        edited(&mut b);
+        b.app.make(Action::Save);
+        assert!(std::fs::read(&p).unwrap().len() > after.len(), "{name}");
+    }
+    // One that was opened, and that is saved with another name.
+    let p = d.join("b.txt");
+    std::fs::write(&p, "hola\n").unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
+    edited(&mut b);
+    b.app.make(Action::Save);
+    assert!(b.app.prompt.is_none() && !b.app.tabs[0].is_modified());
+    equation(&mut b);
+    let id = b.app.tabs[0].id;
+    b.app.save_to(id, d.join("c.txt"));
+    assert!(b.app.prompt.is_some() && !d.join("c.txt").exists());
+    b.app.reply(answers(&b)[1]);
+    assert!(b.app.tabs[0].path == d.join("c.txt") && !b.app.tabs[0].is_modified());
+    // The command line has nobody to ask, and says it.
+    equation(&mut b);
+    b.app.tabs[0].told = Default::default();
+    let lost = b.app.convert_to(&d.join("e.txt")).unwrap();
+    assert!(!lost.is_empty() && b.app.prompt.is_none() && d.join("e.txt").exists());
+}
+
 /// 0.5.0 and 0.5.1 wrote twice the attribute of the sheet in front in the workbooks of LibreOffice: it
 /// shows that sheet empty. Opening one says so, and saving it, although nothing has changed, mends it.
 #[test]
@@ -339,4 +448,34 @@ fn saving_mends_a_workbook_with_an_attribute_twice() {
     assert!(text.contains("tabSelected=\"1\"") && text.contains("showZeros=\"true\"") && text.contains("78"));
     b.app.make(Action::Save);
     assert_eq!(b.app.tabs[0].note.as_deref(), Some("No hay cambios que guardar"));
+}
+
+/// What was said of a format is not known of another one that loses the same.
+#[test]
+fn what_is_lost_is_said_again_in_another_format() {
+    let d = testdir::TempDir::new("file-loses-again");
+    let docx = {
+        let mut e = document::edit::Editor::blank();
+        let s = e.start();
+        e.write((s, s), "hola", &[]).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+        let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+        q.set("word/document.xml", x.replacen("</w:p>", "<w:fldSimple w:instr=\" BARCODE 123 \"><w:r><w:t>ayer</w:t></w:r></w:fldSimple></w:p>", 1).into_bytes());
+        q.write().unwrap()
+    };
+    let mut b = Bench::new();
+    std::fs::write(d.join("t.docx"), &docx).unwrap();
+    b.app.from_template(&d.join("t.docx"));
+    b.wait();
+    edited(&mut b);
+    let id = b.app.tabs[0].id;
+    b.app.save_to(id, d.join("a.rtf"));
+    let lost = b.app.prompt.as_ref().unwrap().detail.clone();
+    assert!(lost.contains("campos"), "{lost}");
+    b.app.reply(answers(&b)[1]);
+    assert_eq!(b.app.tabs[0].note.as_deref(), Some("Guardado"));
+    b.app.save_to(id, d.join("a.odt"));
+    let note = b.app.tabs[0].note.clone().unwrap();
+    assert!(b.app.tabs[0].path == d.join("a.odt") && note.contains("puede faltar") && note.contains("campos"), "{note}");
+    assert!(b.app.tabs[0].told.lost.is_empty());
 }

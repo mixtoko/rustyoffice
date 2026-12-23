@@ -318,6 +318,7 @@ impl Editor {
     }
 }
 fn put_fill(s: &mut Elem, new: Elem) {
+    s.remove_attr("useBgFill");
     let Some(sp) = s.child_mut("spPr") else { return };
     for k in FILLS {
         sp.remove(k);
@@ -338,6 +339,26 @@ mod tests {
         e.draw(0, &mut f).unwrap().1.iter().find(|s| s.id == id).unwrap().look
     }
 
+    /// Once it is given a fill, it is no longer that of the background.
+    #[test]
+    fn a_fill_instead_of_the_background() {
+        for way in 0..3 {
+            let mut e = Editor::blank_drawing();
+            let a = e.insert_shape(0, 0, [0., 0., 100., 50.]).unwrap();
+            e.make(None, |e| {
+                Editor::shape_mut(&mut e.touch(0)?.0, a)?.set_attr("useBgFill", "1");
+                Ok(())
+            }).unwrap();
+            assert!(xml(&mut e).contains("useBgFill"));
+            match way {
+                0 => e.set_fill(0, &[a], &FillLook::Solid(0x336699), 0.).unwrap(),
+                1 => e.set_color(0, &[a], false, Some(0x336699)).unwrap(),
+                _ => e.poner_estilo_relleno(0, &[a], crate::edit::FillStyle::Gradient(0)).unwrap(),
+            }
+            assert!(!xml(&mut e).contains("useBgFill"), "{way}");
+            assert!(e.undo(false) && xml(&mut e).contains("useBgFill"), "{way}");
+        }
+    }
     #[test]
     fn a_line_changes_only_in_what_is_asked() {
         let mut e = Editor::blank_drawing();

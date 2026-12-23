@@ -763,7 +763,17 @@ impl<'z, 'b> Reader<'z, 'b> {
         // Fill: its own, the inherited one or the one from the shape style.
         self.area = Some([f.bbox.w, f.bbox.h]);
         let blip = if s.is("pic") { None } else { s.child("blipFill").map(|b| wrap(b.clone())) };
+        // An ODF shape cannot say that it has the background of the slide: it takes what there is behind it.
+        let with_page = matches!(s.attr("useBgFill"), Some("1" | "true")) && !s.child("spPr").is_some_and(|p| p.children.iter().any(|f| f.name.ends_with("Fill")));
         f.fill = match blip {
+            None if with_page => {
+                let of = [&c.slide, &c.layout, &c.master].into_iter().flatten().find(|p| p.node.path(&["cSld", "bg"]).is_some()).cloned();
+                let mut r = of.and_then(|p| self.background(&p, c)).unwrap_or(Fill::Solid(Color::from_rgb(c.theme.colors[1])));
+                if let Fill::Gradient(g) = &mut r {
+                    *g = g.section(&Rect { x: 0, y: 0, w: self.p.width, h: self.p.height, rot: 0., fh: false, fv: false }, &f.bbox);
+                }
+                Some(r)
+            }
             Some(b) => self.fill(&b, c, &part.rels, None),
             None => {
                 let mut r = None;

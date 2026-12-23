@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "accessibility"
-version = "0.5.1"
+version = "0.5.2"
 
 [[package]]
 name = "accesskit"
@@ -200,7 +200,7 @@ dependencies = [
 
 [[package]]
 name = "app"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -452,7 +452,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "binary"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "document",
  "flate2",
@@ -884,7 +884,7 @@ dependencies = [
 
 [[package]]
 name = "document"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "accessibility",
  "equations",
@@ -947,7 +947,7 @@ dependencies = [
 
 [[package]]
 name = "encryption"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -997,7 +997,7 @@ dependencies = [
 
 [[package]]
 name = "equations"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "image",
  "ooxml",
@@ -1121,7 +1121,7 @@ dependencies = [
 
 [[package]]
 name = "fontfile"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "swash",
 ]
@@ -1210,7 +1210,7 @@ dependencies = [
 
 [[package]]
 name = "fuzz"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "app",
  "binary",
@@ -1408,7 +1408,7 @@ dependencies = [
 
 [[package]]
 name = "interop"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "app",
  "document",
@@ -1501,7 +1501,7 @@ dependencies = [
 
 [[package]]
 name = "layout"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "document",
  "fontfile",
@@ -1990,7 +1990,7 @@ dependencies = [
 
 [[package]]
 name = "odf"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "document",
  "equations",
@@ -2014,7 +2014,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "ooxml"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "flate2",
  "image",
@@ -2100,7 +2100,7 @@ dependencies = [
 
 [[package]]
 name = "pdf"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "document",
  "encryption",
@@ -2115,7 +2115,7 @@ dependencies = [
 
 [[package]]
 name = "pdf_import"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "document",
  "encryption",
@@ -2235,7 +2235,7 @@ dependencies = [
 
 [[package]]
 name = "pixels"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "image",
 ]
@@ -2299,7 +2299,7 @@ dependencies = [
 
 [[package]]
 name = "presentation"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "document",
  "fontfile",
@@ -2459,7 +2459,7 @@ dependencies = [
 
 [[package]]
 name = "render"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "flate2",
  "fontconfig",
@@ -2570,7 +2570,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rustyoffice"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "app",
 ]
@@ -2583,7 +2583,7 @@ checksum = "e1cf6437eb19a8f4a6cc0f7dca544973b0b78843adbfeb3683d1a94a0024a294"
 
 [[package]]
 name = "search"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "testdir",
 ]
@@ -2709,7 +2709,7 @@ dependencies = [
 
 [[package]]
 name = "signatures"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "aes",
  "des",
@@ -2861,7 +2861,7 @@ dependencies = [
 
 [[package]]
 name = "spellcheck"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "ooxml",
  "sha2",
@@ -2872,7 +2872,7 @@ dependencies = [
 
 [[package]]
 name = "spreadsheet"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "flate2",
  "ooxml",
@@ -2967,7 +2967,7 @@ dependencies = [
 
 [[package]]
 name = "testdir"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "zip",
 ]
@@ -3711,7 +3711,7 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
 name = "xml"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "memchr",
 ]
