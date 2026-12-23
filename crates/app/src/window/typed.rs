@@ -13,8 +13,8 @@ pub(super) fn shortcut(c: char, at: &PhysicalKey, ctrl: bool) -> char {
     let PhysicalKey::Code(k) = at else { return c };
     // KeyA to KeyZ.
     let name = format!("{k:?}");
-    match name.strip_prefix("Key").map(str::as_bytes) {
-        Some([l]) => l.to_ascii_lowercase() as char,
+    match name.as_bytes() {
+        [b'K', b'e', b'y', l] => l.to_ascii_lowercase() as char,
         _ => c,
     }
 }
