@@ -52,7 +52,14 @@ pub struct Request {
 pub(crate) fn chosen(r: Request, f: PathBuf) -> Event {
     Event::Merge(Message::Selected(r.id, r.what, f))
 }
+/// The fields of a file of data.
+pub struct Names {
+    pub path: PathBuf,
+    pub names: Result<Vec<String>, String>,
+}
 pub enum Message {
+    /// For the dialog open in that tab.
+    Names(u64, Names),
     Data { tab: u64, num: u64, r: Result<threads::Loaded, String> },
     Selected(u64, What, PathBuf),
     Progress(u64, usize, usize),
@@ -305,9 +312,19 @@ impl App {
             self.focus = None;
         }
     }
-    #[cfg(test)]
+    /// The data for the document that the labels dialog has just made.
     pub(super) fn load_labels_data(&mut self, path: PathBuf) {
         self.load_merge(path, None);
+    }
+    /// Reads the names of the fields of a file for the dialog that is open, in another thread.
+    pub(super) fn read_field_names(&mut self, path: PathBuf) -> bool {
+        let em = self.sender.clone();
+        let Some(tab) = self.tabs.get(self.current).map(|p| p.id) else { return false };
+        let thread = move || {
+            let r = catch_unwind(AssertUnwindSafe(|| threads::load(&path, None))).unwrap_or_else(|_| Err("no se ha podido leer ese archivo".into()));
+            em(Event::Merge(Message::Names(tab, Names { path, names: r.map(|c| c.data.fields.clone()) })));
+        };
+        std::thread::Builder::new().stack_size(16 << 20).spawn(thread).is_ok()
     }
     fn load_merge(&mut self, path: PathBuf, sheet: Option<String>) {
         let em = self.sender.clone();
@@ -421,6 +438,7 @@ impl App {
 
     pub(super) fn merge_event(&mut self, m: Message) -> Option<WindowCommand> {
         match m {
+            Message::Names(tab, n) => self.give_dialog(tab, Box::new(n)),
             Message::Data { tab, num, r } => {
                 let p = self.merge.as_mut().filter(|p| p.tab == tab && p.num == num)?;
                 p.loading = false;

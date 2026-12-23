@@ -21,6 +21,8 @@ const SIZE: u8 = 2;
 pub(in super::super) const SPACING: u8 = 3;
 const RAISE: u8 = 4;
 pub(in super::super) const UNDERLINE: u8 = 12;
+pub(in super::super) const OVERLINE: u8 = 22;
+const OVERLINE_COLOR: u8 = 23;
 
 struct Character {
     now: Letters,
@@ -92,7 +94,7 @@ impl Content for Character {
         if let Some(h) = l.hidden {
             style.push(check(17, "Oculto", h));
         }
-        vec![
+        let mut v = vec![
             vec![tag("Fuente"), Control::Combo { id: FONT, width: 250., kind: picker::Kind::Font }, tag("Tamaño"), Control::Combo { id: SIZE, width: 76., kind: picker::Kind::Size }],
             style,
             vec![tag("Color"), Control::Color { id: 18, color: l.color }, tag("Fondo"), Control::Color { id: 19, color: l.fill }],
@@ -101,7 +103,16 @@ impl Content for Character {
             position,
             vec![tag("Espacio entre letras (pt)"), Control::TextField { id: SPACING, width: 60. }],
             vec![Control::Sample(Box::new(self.result(d)))],
-        ]
+        ];
+        if let Some(over) = l.overline {
+            let kind = over.map(|x| x.0);
+            let mut row = vec![tag("Suprarrayado"), list(OVERLINE, 130., UNDERLINES.iter().map(|x| x.0).collect(), UNDERLINES.iter().position(|x| x.1 == kind).unwrap_or(0))];
+            if let Some((_, color)) = over {
+                row.extend([tag("Color"), Control::Color { id: OVERLINE_COLOR, color }]);
+            }
+            v.insert(4, row);
+        }
+        v
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         let l = &mut self.now;
@@ -112,6 +123,8 @@ impl Content for Character {
             Act::Toggle(21) => l.strike = (l.strike == 0) as u8,
             Act::Toggle(17) => l.hidden = l.hidden.map(|h| !h),
             Act::Choose(UNDERLINE, i) => l.underline = UNDERLINES[i as usize % UNDERLINES.len()].1,
+            Act::Choose(OVERLINE, i) => l.overline = Some(UNDERLINES[i as usize % UNDERLINES.len()].1.map(|k| (k, l.overline.flatten().and_then(|x| x.1)))),
+            Act::Color(OVERLINE_COLOR, c) => l.overline = l.overline.map(|x| x.map(|x| (x.0, c))),
             Act::Choose(14, i) => l.strike = i.min(2) as u8,
             Act::Choose(15, i) => l.position = POSITIONS[i as usize % 3].1,
             Act::Choose(16, i) => l.caps = i.min(2) as u8,

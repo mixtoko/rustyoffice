@@ -155,7 +155,7 @@ Los diagramas SmartArt se guardan como grupos de formas.	Os diagramas SmartArt s
 El documento está anidado demasiado hondo.	O documento está aninhado fundo demais.
 El documento es demasiado grande.	O documento é grande demais.
 Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	As macros não são executadas e só são mantidas ao salvar no mesmo formato OpenDocument.
-Las macros no se han podido conservar: son demasiadas o están dañadas.	Não foi possível manter as macros: são muitas ou estão danificadas.
+Las macros no se han podido conservar.	Não foi possível manter as macros.
 Los índices se ven como texto: no se actualizan.	Os índices são exibidos como texto: não são atualizados.
 Las formas de dibujo no se ven.	As formas de desenho não são exibidas.
 Los objetos incrustados se ven como imagen fija.	Os objetos incorporados são exibidos como imagem estática.
@@ -539,4 +539,6 @@ Los rangos con permiso de una hoja protegida no se guardan en ODS.	Os intervalos
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	O que se pode fazer em uma planilha protegida é salvo em ODS só em parte: ordenar, formatar e os intervalos com permissão não.
 algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	algumas letras do PDF aparecem, mas o arquivo não diz quais são: não podem ser pesquisadas nem corrigidas
 faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	faltam letras do PDF: o arquivo não traz o desenho delas nem diz quais são
+la selección coge solo una parte de una sección con nombre: selecciónala entera	a seleção abrange só uma parte de uma seção com nome: selecione-a inteira
+la tabla es demasiado grande	a tabela é grande demais
 las formas dibujadas en las páginas de notas se pierden	as formas desenhadas nas páginas de anotações são perdidas

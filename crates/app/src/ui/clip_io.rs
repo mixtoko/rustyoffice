@@ -156,7 +156,7 @@ impl App {
             return false;
         }
         let here = matches!(self.view(), Some(View::Word(_) | View::Sheet(_)));
-        if shapes && here && c.read(clip::SHAPES).is_some_and(|b| self.paste_chart(&b) || self.paste_drawing(&b)) {
+        if shapes && here && c.read(clip::SHAPES).is_some_and(|b| self.paste_chart(&b) || self.paste_sheet_drawing(&b) || self.paste_drawing(&b)) {
             return true;
         }
         match c.image() {
@@ -199,7 +199,7 @@ impl App {
         if !c.has(clip::HTML) {
             // Copied from a slide, a chart has some text to tell it apart.
             if text.is_some() && !self.values_only && c.has(clip::SHAPES) {
-                return c.read(clip::SHAPES).is_some_and(|b| self.paste_chart(&b));
+                return c.read(clip::SHAPES).is_some_and(|b| self.paste_chart(&b) || self.paste_sheet_drawing(&b));
             }
             return text.is_none() && self.paste_picture_from(None, c);
         }
@@ -285,15 +285,17 @@ impl App {
             }
             return Some(Some(WindowCommand::Copy(String::new())));
         }
-        let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
+        let v = self.sheet_view()?;
         let i = v.selected?;
-        let h = v.sheet()?;
-        let o = h.objects.get(i)?;
-        let r: Arc<dyn Render> = match &o.content {
-            ::spreadsheet::Content::Image(d) => Arc::new(Image(d.data.clone())),
-            _ => return Some(None),
+        let picture = match &v.sheet()?.objects.get(i)?.content {
+            ::spreadsheet::Content::Image(d) => Some(d.data.clone()),
+            _ => None,
         };
-        self.outgoing = Some(r);
+        match picture {
+            Some(d) => self.offer(Image(d)),
+            None if self.copy_sheet_shape(i, cut) => {}
+            None => return Some(None),
+        }
         if cut {
             self.sheet_cmd(Action::RemoveObject);
         }

@@ -90,7 +90,7 @@ impl Editor {
         };
         // No bold or anything else coming from the place: the HTML sets that.
         let base = base.map(|mut b| {
-            b.children.retain(|h| !matches!(h, Child::E(x) if matches!(x.local(), "b" | "bCs" | "i" | "iCs" | "u" | "strike" | "dstrike" | "color" | "highlight" | "shd" | "rStyle" | "vertAlign")));
+            b.children.retain(|h| !matches!(h, Child::E(x) if matches!(x.local(), "b" | "bCs" | "i" | "iCs" | "u" | "overline" | "strike" | "dstrike" | "color" | "highlight" | "shd" | "rStyle" | "vertAlign")));
             b
         });
         let mut titles: [Option<String>; 3] = Default::default();

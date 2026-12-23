@@ -249,3 +249,51 @@ fn form_controls() {
     assert_eq!(l.control_items(0, &v[8], 0, 9), ["uno", "dos", "tres"]);
     assert_eq!((v[0].text.as_str(), v[10].value), ("Pagado & más", [5, 1, 10]));
 }
+/// The controls made here are found by LibreOffice in our XLSX and in our ODS, with their cells.
+#[test]
+#[ignore]
+fn controls_made_here() {
+    use spreadsheet::controls::{Control, Kind, State, KINDS};
+    let mut q = spreadsheet::blank::template("Datos");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    e.write(&mut l, 0, [(0, "uno"), (1, "dos"), (2, "tres")].map(|(f, t)| (f, 5, t.to_string())).to_vec()).unwrap();
+    for (k, kind) in KINDS.into_iter().enumerate() {
+        let n = k as u32;
+        let bar = matches!(kind, Kind::Spin | Kind::Scroll);
+        let list = matches!(kind, Kind::List | Kind::Drop);
+        let c = Control {
+            kind,
+            text: if n < 3 { format!("n.º {n} & <más>") } else { String::new() },
+            link: if kind == Kind::Group { String::new() } else { format!("$H${}", n + 1) },
+            source: if list { "$F$1:$F$3".into() } else { String::new() },
+            value: if bar { [0, 0, 40] } else { [0; 3] },
+            step: if bar { [2, 5] } else { [1, 10] },
+            anchor: [1, 0, 3 * n, 0, if kind == Kind::Scroll { 4 } else { 2 }, 0, 3 * n + if kind == Kind::Scroll { 1 } else { 2 }, 0],
+            ..Default::default()
+        };
+        e.insert_control(&mut l, 0, c).unwrap();
+    }
+    e.press_control(&mut l, 0, 0).unwrap();
+    e.press_control(&mut l, 0, 1).unwrap();
+    for (k, n) in [(3, 2), (4, 3), (5, 6), (6, 9)] {
+        assert!(e.set_control(&mut l, 0, k, n).unwrap());
+    }
+    // And moved with their rows.
+    e.insert(&mut l, 0, spreadsheet::edit::Axis2::Rows, 1, 2).unwrap();
+    let x = e.bytes(&l).unwrap();
+    for (how, l) in Lo::new("controls-new").trips(&x) {
+        let v = &l.sheets[0].controls;
+        if how.ends_with("xlsx") {
+            // LibreOffice writes only the check boxes there.
+            assert_eq!((v[0].kind, l.control_state(0, 0)), (Kind::Check, State::On), "{how}");
+            continue;
+        }
+        assert_eq!(v.iter().map(|c| c.kind).collect::<Vec<_>>(), KINDS, "{how}");
+        assert_eq!((l.control_state(0, 0), l.control_state(0, 1)), (State::On, State::On), "{how}");
+        assert_eq!((v[0].text.as_str(), l.control_choice(0, &v[3]), l.control_choice(0, &v[4])), ("n.º 0 & <más>", 2, 3), "{how}");
+        assert_eq!(l.control_items(0, &v[3], 0, 9), ["uno", "", "", "dos", "tres"], "{how}");
+        assert_eq!([5, 6].map(|k| (l.control_number(0, &v[k]), v[k].value[2], v[k].step[0])), [(Some(6.), 40, 2), (Some(9.), 40, 2)], "{how}");
+        assert_eq!((v[6].step[1], v[1].anchor[2]), (5, 5), "{how}");
+    }
+}

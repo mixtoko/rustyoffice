@@ -49,6 +49,8 @@ pub(crate) use glue::points as glue_points;
 pub use glue::{glue_site, Guide, FIXED};
 mod transfer;
 pub use transfer::ClippedChart;
+mod transfer_sheet;
+pub use transfer_sheet::SheetShape;
 mod ink;
 mod resize;
 pub(crate) mod page_size;
@@ -204,6 +206,8 @@ pub struct Editor {
     parsed_masters: bool,
     /// Every master, layout and theme there has been, and how many got a number.
     design_parts: HashSet<String>,
+    /// Something brought from another presentation leads to a slide that did not come.
+    leads_nowhere: bool,
     next_master: u32,
     /// Version of each master, layout or theme last put in the package for drawing.
     sync_state: std::collections::HashMap<String, u64>,
@@ -251,8 +255,7 @@ fn add_rel(a: &mut Tree, dir: &str, kind: &str, target: &str, external: bool) ->
     if let Some(id) = already {
         return id;
     }
-    let used: BTreeSet<String> = a.root.elems().filter_map(|e| e.attr("Id")).collect();
-    let id = (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default();
+    let id = ooxml::parts::free_id(&a.root);
     let pre = a.root.prefix().to_string();
     let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
     e.set_attr("Id", &id);
@@ -380,6 +383,7 @@ impl Editor {
             master_info: vec![],
             parsed_masters: false,
             design_parts: Default::default(),
+            leads_nowhere: false,
             next_master: 0,
             sync_state: Default::default(),
             previous: Default::default(),
@@ -728,7 +732,7 @@ impl Editor {
         n
     }
     fn new_rid(&mut self) -> String {
-        let used: HashSet<String> = self.pres_rels.root.elems().filter_map(|e| e.attr("Id")).collect();
+        let used = ooxml::parts::used_ids(&self.pres_rels.root);
         loop {
             let r = format!("rId{}", self.next_rid);
             self.next_rid += 1;
@@ -1354,7 +1358,8 @@ impl Editor {
         orphans.extend(self.orphan_fonts());
         // Relationships of the presentation: deleted ones out, new ones in.
         let rels_p = list_rels(&pres_rels, &pdir);
-        let remove: Vec<String> = rels_p.iter().filter(|(_, r)| r.kind == "slide" && !current.contains(&key(&r.target))).map(|r| r.0.clone()).collect();
+        let known: HashSet<String> = self.originals.iter().map(|p| key(p)).collect();
+        let remove: Vec<String> = rels_p.iter().filter(|(_, r)| r.kind == "slide" && !current.contains(&key(&r.target)) && known.contains(&key(&r.target))).map(|r| r.0.clone()).collect();
         pres_rels.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Id").is_some_and(|i| remove.contains(&i))));
         // Before anything else takes their identifiers.
         for d in self.state.slides.iter().filter(|d| d.fresh) {
@@ -1465,6 +1470,9 @@ impl Editor {
         for n in orphans.iter().flat_map(|p| [p.clone(), rels_path(p)]) {
             aside.push((key(&n), self.q.changes.get(&key(&n)).cloned()));
             self.q.delete(&n);
+        }
+        if !deleted.is_empty() || self.leads_nowhere {
+            self.without_dead_links(&current, &mut aside);
         }
         // If the list cannot be put right, the file is as good as it was.
         let _ = ooxml::untyped::say_types(&mut self.q);

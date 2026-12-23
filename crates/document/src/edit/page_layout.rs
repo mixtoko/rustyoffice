@@ -1,11 +1,6 @@
 //! Page layout of a section: text in columns, and the colour of the pages.
 use super::*;
 
-const SECTPR_ORDER: &[&str] = &[
-    "headerReference", "footerReference", "footnotePr", "endnotePr", "type", "pgSz", "pgMar", "paperSrc", "pgBorders", "lnNumType", "pgNumType", "cols", "formProt", "vAlign", "noEndnote", "titlePg",
-    "textDirection", "bidi", "rtlGutter", "docGrid", "printerSettings", "sectPrChange",
-];
-
 /// What goes before `displayBackgroundShape` in the settings.
 const BEFORE_BACKGROUND: &[&str] = &["writeProtection", "view", "zoom", "removePersonalInformation", "removeDateAndTime", "doNotDisplayPageBoundaries"];
 
@@ -18,15 +13,9 @@ impl Editor {
         };
         self.load_part(&p).ok_or_else(|| "no se pueden leer los ajustes".into())
     }
-    /// Text of the cursor's section in `n` columns (1 to 4), with a gap of 1.25 cm.
+    /// The selection, or without one the cursor's section, in `n` columns (1 to 4), with a gap of 1.25 cm.
     pub fn section_columns(&mut self, sel: Selection, n: u8) -> R<Selection> {
-        let n = n.clamp(1, 4);
-        self.in_section(sel, |e, s| {
-            s.remove("cols");
-            let c = e.e("cols", &[("space", "708"), ("num", &n.to_string())]);
-            insert(s, c, SECTPR_ORDER);
-            Ok(())
-        })
+        self.plain_columns(sel, n.clamp(1, 4))
     }
     /// Colour of all the pages; `None` leaves them white.
     pub fn page_color(&mut self, sel: Selection, color: Option<u32>) -> R<Selection> {

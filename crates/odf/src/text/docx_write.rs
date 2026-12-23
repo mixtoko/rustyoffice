@@ -1468,6 +1468,10 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
             None => write!(o, "<w:u w:val=\"{v}\"/>"),
         };
     }
+    if let Some(u) = c.overline {
+        let color = c.overline_color.as_deref().filter(|k| *k != "auto").map(|k| format!(" w:color=\"{}\"", xml_escape(k))).unwrap_or_default();
+        let _ = write!(o, "<ro:overline xmlns:ro=\"{}\" w:val=\"{}\"{color}/>", ooxml::chart::ODF_URI, super::looks::underline_word(u));
+    }
     if let Some(b) = &c.border {
         o.push_str(&border("bdr", b.as_ref()));
     }

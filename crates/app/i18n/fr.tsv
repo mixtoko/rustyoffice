@@ -4132,7 +4132,61 @@ El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG
 Guardar como ODG…	Enregistrer en ODG…
 {} corregido	{} corrigé
 ¿Cómo quieres guardar este PDF?	Comment voulez-vous enregistrer ce PDF ?
+Apellidos	Nom de famille
+Código postal	Code postal
+Elegir archivo…	Choisir un fichier…
+Insertar un campo…	Insérer un champ…
+País	Pays
+Provincia	Province
+Copiar la dirección del enlace	Copier l'adresse du lien
+Insertar leyenda…	Insérer une légende…
+Color de fondo de la celda…	Couleur de fond de la cellule…
+Sombreado: otro color…	Ombrage : autre couleur…
+Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Faites-le glisser à sa place, puis cliquez en dehors pour commencer à l’utiliser
+Barra de desplazamiento	Barre de défilement
+Botón de opción	Case d’option
+Casilla de verificación	Case à cocher
+Celda vinculada	Cellule liée
+Celdas de la lista	Cellules de la liste
+Control de número	Compteur
+Cuadro de grupo	Zone de groupe
+Cuadro de lista	Zone de liste
+Editar el control	Modifier le contrôle
+Editar el control…	Modifier le contrôle…
+En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	Cette liste accepte plusieurs choix, et RustyOffice ne sait pas encore les modifier
+Incremento	Pas
+Incremento por página	Pas par page
+La celda dice VERDADERO o FALSO.	La cellule indique VRAI ou FAUX.
+La celda dice cuál está elegida de las que van juntas: 1, 2, 3…	La cellule indique laquelle du groupe est choisie : 1, 2, 3…
+La celda dice el número.	La cellule indique le nombre.
+La celda dice qué línea de la lista está elegida: 1, 2, 3…	La cellule indique quelle ligne de la liste est choisie : 1, 2, 3…
+La lista está vacía: sus celdas se eligen en Editar el control	La liste est vide : ses cellules se choisissent dans Modifier le contrôle
+Opción	Option
+Usar los controles con el teclado	Utiliser les contrôles au clavier
+vacía: ninguna	vide : aucune
+Insertar control	Insérer un contrôle
+Más…	Plus…
+Codificación: {}	Encodage : {}
+Fechas: {}	Dates : {}
+Hay fechas que parecen {} y se han quedado como texto	Des dates semblent être {} et sont restées du texte
+Lo que has cambiado en la hoja se pierde.	Ce que vous avez modifié dans la feuille sera perdu.
+Puede haber acentos mal leídos	Des accents ont peut-être été mal lus
+Separador: {}	Séparateur : {}
+Todo está en una columna: puede que el separador sea otro	Tout est dans une colonne : le séparateur est peut-être un autre
+Volver a leer	Relire
+¿Volver a leer «{}»?	Relire « {} » ?
+Hay conceptos repetidos, cada uno en su porción.	Des catégories se répètent, chacune dans sa part.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Des catégories se répètent, chacune dans sa part : pour les additionner, faites d'abord un tableau croisé dynamique (Données)
+Súmalos antes con una tabla dinámica.	Additionnez-les d'abord avec un tableau croisé dynamique.
+{}: escribe un número entre 1 y {}	{} : saisissez un nombre entre 1 et {}
+No se puede volver a leer el archivo: {}	Impossible de relire le fichier : {}
+Insertar tabla a medida…	Insérer un tableau sur mesure…
+Copiado como imagen	Copié comme image
+Este objeto no se puede copiar	Cet objet ne peut pas être copié
+Este objeto solo se puede copiar como imagen: no se ha cortado	Cet objet ne peut être copié que comme image : il n'a pas été coupé
 1 imagen	1 image
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	N’importe qui pourra lire la copie. Un PDF se protège avec son propre mot de passe dans l’onglet Sécurité, lors de l’export.
 Cualquiera podrá leerlos.	N’importe qui pourra les lire.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} existe déjà et c’est un autre type de fichier : il n’est pas remplacé. Le document vient d’abord, puis le résultat.
+Suprarrayado	Trait au-dessus
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	Word n'a pas de trait au-dessus du texte et ne l'affichera pas. En ODT, LibreOffice l'affiche aussi.

@@ -4132,7 +4132,61 @@ El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG
 Guardar como ODG…	Desa com a ODG…
 {} corregido	{} corregit
 ¿Cómo quieres guardar este PDF?	Com vols desar aquest PDF?
+Apellidos	Cognoms
+Código postal	Codi postal
+Elegir archivo…	Tria un fitxer…
+Insertar un campo…	Insereix un camp…
+País	País
+Provincia	Província
+Copiar la dirección del enlace	Copia l'adreça de l'enllaç
+Insertar leyenda…	Insereix una llegenda…
+Color de fondo de la celda…	Color de fons de la cel·la…
+Sombreado: otro color…	Ombrejat: un altre color…
+Arrástralo a su sitio y pulsa fuera de él para empezar a usarlo	Arrossega'l al seu lloc i fes clic fora per començar a fer-lo servir
+Barra de desplazamiento	Barra de desplaçament
+Botón de opción	Botó d'opció
+Casilla de verificación	Casella de selecció
+Celda vinculada	Cel·la enllaçada
+Celdas de la lista	Cel·les de la llista
+Control de número	Control de número
+Cuadro de grupo	Quadre de grup
+Cuadro de lista	Quadre de llista
+Editar el control	Edita el control
+Editar el control…	Edita el control…
+En esta lista se pueden elegir varios, y RustyOffice todavía no sabe cambiarlos	En aquesta llista se'n poden triar diversos, i RustyOffice encara no sap canviar-los
+Incremento	Increment
+Incremento por página	Increment per pàgina
+La celda dice VERDADERO o FALSO.	La cel·la diu CERT o FALS.
+La celda dice cuál está elegida de las que van juntas: 1, 2, 3…	La cel·la diu quina del grup està triada: 1, 2, 3…
+La celda dice el número.	La cel·la diu el número.
+La celda dice qué línea de la lista está elegida: 1, 2, 3…	La cel·la diu quina línia de la llista està triada: 1, 2, 3…
+La lista está vacía: sus celdas se eligen en Editar el control	La llista és buida: les seves cel·les es trien a Edita el control
+Opción	Opció
+Usar los controles con el teclado	Fes servir els controls amb el teclat
+vacía: ninguna	buida: cap
+Insertar control	Insereix un control
+Más…	Més…
+Codificación: {}	Codificació: {}
+Fechas: {}	Dates: {}
+Hay fechas que parecen {} y se han quedado como texto	Hi ha dates que semblen {} i s'han quedat com a text
+Lo que has cambiado en la hoja se pierde.	El que has canviat al full es perd.
+Puede haber acentos mal leídos	Pot haver-hi accents mal llegits
+Separador: {}	Separador: {}
+Todo está en una columna: puede que el separador sea otro	Tot és en una columna: potser el separador és un altre
+Volver a leer	Torna a llegir
+¿Volver a leer «{}»?	Vols tornar a llegir «{}»?
+Hay conceptos repetidos, cada uno en su porción.	Hi ha conceptes repetits, cadascun en la seva porció.
+Hay conceptos repetidos, cada uno en su porción: para sumarlos, haz antes una tabla dinámica (Datos)	Hi ha conceptes repetits, cadascun en la seva porció: per sumar-los, fes abans una taula dinàmica (Dades)
+Súmalos antes con una tabla dinámica.	Suma'ls abans amb una taula dinàmica.
+{}: escribe un número entre 1 y {}	{}: escriu un número entre 1 i {}
+No se puede volver a leer el archivo: {}	No es pot tornar a llegir el fitxer: {}
+Insertar tabla a medida…	Insereix una taula a mida…
+Copiado como imagen	Copiat com a imatge
+Este objeto no se puede copiar	Aquest objecte no es pot copiar
+Este objeto solo se puede copiar como imagen: no se ha cortado	Aquest objecte només es pot copiar com a imatge: no s'ha retallat
 1 imagen	1 imatge
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Qualsevol podrà llegir la còpia. Un PDF es protegeix amb la seva pròpia contrasenya a la pestanya Seguretat, en exportar-lo.
 Cualquiera podrá leerlos.	Qualsevol podrà llegir-los.
 {} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} ja existeix i és una altra classe de fitxer: no se sobreescriu. El document va primer i el resultat després.
+Suprarrayado	Sobreratllat
+Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOffice.	El Word no té sobreratllat i no el mostrarà. En ODT també es veu al LibreOffice.

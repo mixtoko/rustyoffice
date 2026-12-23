@@ -28,6 +28,9 @@ pub(super) enum List {
     /// RustyDraw's shape gallery, on a group.
     Gallery(u8),
 }
+/// Under the squares of the grid of a new table: a table of any other size.
+const GRID_MORE: usize = 64;
+const NEW_TABLE: Action = Action::Dialog(super::dialog::Act::Open(super::dialog::Open::NewTable));
 #[derive(Clone, Debug)]
 pub(super) struct Menu {
     pub x: f32,
@@ -636,7 +639,7 @@ impl App {
     fn measure_menu(&mut self, m: &Menu, aw: f32, ah: f32, top: f32) -> MenuBox {
         let v = match &m.what {
             List::Options(v) => v,
-            List::Grid => return MenuBox { c: [m.x.min(aw - 196.).max(2.), m.y.min(ah - 216.).max(2.), 192., 214.], ..Default::default() },
+            List::Grid => return MenuBox { c: [m.x.min(aw - 196.).max(2.), m.y.min(ah - 244.).max(2.), 192., 242.], ..Default::default() },
             List::Gallery(k) => return MenuBox { c: super::impress::gallery_frame(m.x, m.y, *k, aw, ah), ..Default::default() },
         };
         let mut v = v.clone();
@@ -737,6 +740,10 @@ impl App {
                         self.areas.push((q, Action::Table(f + 1, k + 1)));
                     }
                 }
+                // Chosen with the keyboard.
+                if let (0, Some(w)) = (size.0, m.which.filter(|w| *w < GRID_MORE)) {
+                    size = ((w / 8 + 1) as u8, (w % 8 + 1) as u8);
+                }
                 for f in 0..8u8 {
                     for k in 0..8u8 {
                         let (x, y) = (c[0] + 9. + k as f32 * 22., c[1] + 31. + f as f32 * 22.);
@@ -745,6 +752,15 @@ impl App {
                         o.extend(render::frame(x, y, 19., 19., 1., if on { t.accent } else { t.line }));
                     }
                 }
+                let k = [c[0] + 6., c[1] + 210., c[2] - 12., 26.];
+                if inside(k, self.mouse.0, self.mouse.1) || m.which == Some(GRID_MORE) {
+                    o.push(Command::Rect { x: k[0], y: k[1], w: k[2], h: k[3], color: t.over });
+                    if m.which == Some(GRID_MORE) {
+                        o.extend(render::frame(k[0], k[1], k[2], k[3], 1.5, t.accent));
+                    }
+                }
+                self.label(o, "Más…", k[0] + 6., k[1] + 13., SIZE, t.text, false);
+                self.areas.push((k, NEW_TABLE));
                 let s = if size.0 > 0 { trf!("{} filas × {} columnas", size.0, size.1) } else { "Tamaño de la tabla".into() };
                 self.label(o, &s, c[0] + 10., c[1] + 16., SIZE, t.text, false);
             }
@@ -774,6 +790,24 @@ impl App {
     pub(super) fn menu_key(&mut self, k: Key) -> Option<Action> {
         let m = self.menu.as_mut()?;
         let List::Options(v) = &m.what else {
+            if matches!(m.what, List::Grid) {
+                // A size, row by row, and what is under them.
+                let w = m.which;
+                match (k, w) {
+                    (Key::Down, None) | (Key::Right, None) => m.which = Some(0),
+                    (Key::Up, None) => m.which = Some(GRID_MORE),
+                    (Key::Down, Some(i)) => m.which = Some((i + 8).min(GRID_MORE)),
+                    (Key::Up, Some(GRID_MORE)) => m.which = Some(GRID_MORE - 8),
+                    (Key::Up, Some(i)) if i >= 8 => m.which = Some(i - 8),
+                    (Key::Right, Some(i)) if i < GRID_MORE && i % 8 < 7 => m.which = Some(i + 1),
+                    (Key::Left, Some(i)) if i < GRID_MORE && i % 8 > 0 => m.which = Some(i - 1),
+                    (Key::Enter, Some(GRID_MORE)) => return Some(NEW_TABLE),
+                    (Key::Enter, Some(i)) => return Some(Action::Table((i / 8 + 1) as u8, (i % 8 + 1) as u8)),
+                    (Key::Esc | Key::Left, _) => self.menu = m.up.take().map(|u| *u),
+                    _ => {}
+                }
+                return None;
+            }
             if matches!(k, Key::Esc | Key::Left) {
                 self.menu = m.up.take().map(|u| *u);
             }

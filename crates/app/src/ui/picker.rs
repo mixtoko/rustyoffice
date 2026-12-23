@@ -28,6 +28,8 @@ pub(super) enum Target {
     Form(u8),
     /// Font and size of new documents, in Preferences.
     Preference,
+    /// The background of the chosen cells of a table in a document.
+    Cells,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Op {
@@ -402,6 +404,7 @@ impl App {
             }
             Target::Dialog(i) => self.dialog_picked(i, &text),
             Target::Form(i) => self.form_picked(i, &text),
+            Target::Cells => {}
             Target::Preference => match r {
                 Row::Font(f, _) => self.pick_preference(Some(f), None),
                 Row::Size(v) => self.pick_preference(None, Some(v)),
@@ -419,7 +422,7 @@ impl App {
     /// Whether a click goes on; one on anything that is not the list closes it.
     pub(super) fn picker_press(&mut self, a: Option<Action>) {
         if !matches!(a, Some(Action::Picker(_) | Action::TextField(FieldId::Picker))) {
-            if let Some(Action::Color(_, Some(c)) | Action::Dialog(dialog::Act::Color(_, Some(c)))) = a.filter(|_| self.picker.open.is_some()) {
+            if let Some(Action::Color(_, Some(c)) | Action::Dialog(dialog::Act::Color(_, Some(c))) | Action::WriterLayout(writer_layout::Am::Shade(Some(c)))) = a.filter(|_| self.picker.open.is_some()) {
                 self.used_color(c);
             }
             self.picker.open = None;
@@ -614,6 +617,7 @@ fn color_action(target: Target, fill: bool, c: Option<u32>) -> Action {
     match target {
         Target::Dialog(i) => Action::Dialog(dialog::Act::Color(i, c)),
         Target::Form(i) => Action::WriterLayout(writer_layout::Am::Color(i, c)),
+        Target::Cells => Action::WriterLayout(writer_layout::Am::Shade(c)),
         Target::Command | Target::Preference => Action::Color(fill, c),
     }
 }
