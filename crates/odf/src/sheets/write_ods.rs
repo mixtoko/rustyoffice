@@ -2685,7 +2685,7 @@ impl Xlsx {
             manifest.push_str(&crate::chart::manifest(n));
         }
         manifest.push_str("</manifest:manifest>");
-        let meta = format!("{X}<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" office:version=\"1.3\"><office:meta><meta:generator>RustyOffice</meta:generator>{}</office:meta></office:document-meta>", self.data.odf());
+        let meta = format!("{X}<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" office:version=\"1.3\"><office:meta><meta:generator>RustyOffice/{}</meta:generator>{}</office:meta></office:document-meta>", env!("CARGO_PKG_VERSION"), self.data.odf());
 
         let mut z = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(tables.len() / 6 + (1 << 16))));
         let bad = |e: &dyn std::fmt::Display| format!("No se pudo crear el ODS: {e}");
