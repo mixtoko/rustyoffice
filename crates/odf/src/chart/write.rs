@@ -43,7 +43,7 @@ impl Styles {
             return n.clone();
         }
         let name = format!("N{}", self.codes.len() + 1);
-        let r = numbers::to_odf(&name, code).map(|x| {
+        let r = numbers::style(&name, code).map(|x| {
             self.xml += &x;
             name
         });

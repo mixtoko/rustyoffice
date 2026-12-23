@@ -1076,6 +1076,20 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	columns do not go inside a table: select text outside it too
 la tabla es demasiado grande	the table is too large
 las formas dibujadas en las páginas de notas se pierden	the shapes drawn on the notes pages are lost
+Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	The workbook's own table styles are not saved in ODS: the table comes back without a style.
+el cuadro donde sigue el texto tiene que estar vacío	the box where the text goes on has to be empty
+el documento ya tiene demasiados cuadros enlazados	the document already has too many linked boxes
+elige otro cuadro, no el mismo	choose another box, not the same one
+ese cuadro ya está enlazado con otros	that box is already linked to others
+ese cuadro ya sigue en otro: quita antes su enlace	that box already goes on in another: remove its link first
+este cuadro no sigue en otro	this box does not go on in another
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	both boxes have to be in the same text: both in the document, or both in the same header or footer
+no se encuentra el cuadro	the box cannot be found
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	only text boxes and shapes with text can be linked, and not those in a group
+son demasiados cuadros enlazados para cambiarlos a la vez	there are too many linked boxes to change them at once
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Links between shapes that are not text boxes are not saved in ODT.
+hay demasiados campos	there are too many fields
+los datos no tienen ningún campo «{}»	the data has no field “{}”
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	the position is protected: this is turned off in Position, size and effects (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	the size is protected: this is turned off in Position, size and effects (F4)
 Un campo calculado solo puede ir en los valores	A calculated field can only go in the values

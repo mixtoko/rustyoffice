@@ -7,7 +7,7 @@ pub mod diff;
 mod import;
 pub mod resolve;
 mod side;
-pub(crate) use side::rels_of;
+pub(crate) use side::{rels_of, Rel, Rels};
 #[cfg(test)]
 mod tests;
 

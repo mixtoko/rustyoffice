@@ -481,6 +481,10 @@ pub fn relayout_upto(d: &Document, f: &mut Fonts, at: (usize, usize), blocks: is
     if d.notes_by_page() && h.marks.as_ref().is_none_or(|m| m.len() != d.notes.len()) {
         return Relaid::No;
     }
+    // The text of a box that goes on in another, which may be on any page.
+    if pages::linked::reaches_out(d, sec, block.saturating_sub((blocks > 0) as usize), block + 1) {
+        return Relaid::No;
+    }
     let mut m = pages::Engine::new(d, f, None);
     m.marks = h.marks.clone();
     let r = m.relayout(sec, block, more, p, h);
@@ -512,3 +516,5 @@ mod tests_fidelity;
 mod tests_notes;
 #[cfg(test)]
 mod tests_rtl;
+#[cfg(test)]
+mod tests_linked;

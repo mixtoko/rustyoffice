@@ -526,21 +526,42 @@ pub(crate) fn without_columns(formula: &str, t: &Table, here: bool, gone: &dyn F
 /// A formula with each reference to the table replaced by its cells (`$B$2:$B$9`, or `B5` for
 /// the row of the cell), as seen from cell `at` of sheet `here`.
 pub(crate) fn to_a1(formula: &str, t: &Table, own_sheet: Option<&str>, at: (u32, u32), here: bool) -> Option<String> {
-    rewrite(formula, &mut |n, v| {
-        if !names_table(n, t, here) {
-            return None;
-        }
-        let r = resolve(t, v, at)?;
-        let row = v.contains(&Part::Special(THIS_ROW));
-        let corner = |f: u32, c: u32| if row { format!("{}{}", letters(c), f + 1) } else { format!("${}${}", letters(c), f + 1) };
-        let mut s = corner(r.f0, r.c0);
-        if !r.is_single() {
-            s = format!("{s}:{}", corner(r.f1, r.c1));
-        }
-        Some(match own_sheet {
-            Some(h) => format!("{}!{s}", crate::functions::quote_sheet(h)),
-            None => s,
-        })
+    all_to_a1(formula, at, &|n| names_table(n, t, here).then_some((t, own_sheet)))
+}
+/// The same for every table `find` knows by its name (none, for the one the cell is in), which
+/// says its sheet if it is another one.
+pub(crate) fn all_to_a1<'a>(formula: &str, at: (u32, u32), find: &dyn Fn(&str) -> Option<(&'a Table, Option<&'a str>)>) -> Option<String> {
+    let v = tokens(formula);
+    let mut o = String::with_capacity(formula.len() + 8);
+    let mut changed = false;
+    for (k, x) in v.iter().enumerate() {
+        let new = match x {
+            Token::Ident(t) => match split_ref(t) {
+                Some((n, body)) => parse_body(body, Language::En).and_then(|p| in_cells(&find(n)?, &p, at)),
+                // The name on its own is all its data; it can also be a function or of a sheet.
+                None => {
+                    let alone = !t.contains(['!', '\'', '[']) && !matches!(v.get(k + 1), Some(Token::Op("("))) && !matches!(k.checked_sub(1).map(|j| &v[j]), Some(Token::Ident(p)) if p.ends_with('!'));
+                    alone.then(|| find(t)).flatten().and_then(|t| in_cells(&t, &[], at))
+                }
+            },
+            _ => None,
+        };
+        changed |= new.is_some();
+        o.push_str(new.as_deref().unwrap_or(x.text()));
+    }
+    changed.then_some(o)
+}
+fn in_cells((t, own_sheet): &(&Table, Option<&str>), v: &[Part], at: (u32, u32)) -> Option<String> {
+    let r = resolve(t, v, at)?;
+    let row = v.contains(&Part::Special(THIS_ROW));
+    let corner = |f: u32, c: u32| if row { format!("{}{}", letters(c), f + 1) } else { format!("${}${}", letters(c), f + 1) };
+    let mut s = corner(r.f0, r.c0);
+    if !r.is_single() {
+        s = format!("{s}:{}", corner(r.f1, r.c1));
+    }
+    Some(match own_sheet {
+        Some(h) => format!("{}!{s}", crate::functions::quote_sheet(h)),
+        None => s,
     })
 }
 

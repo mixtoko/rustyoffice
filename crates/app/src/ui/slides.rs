@@ -192,11 +192,11 @@ impl App {
     pub(super) fn paint_notes(&mut self, _o: &mut [Command], _t: &Theme) {}
     /// There is a transition halfway in this window: painting has to go on.
     pub(super) fn animating(&self) -> bool {
-        self.show.as_ref().is_some_and(|p| p.step.is_some() && !p.with_console())
+        self.show.as_ref().is_some_and(|p| p.step.is_some() && p.screen.is_none() && !p.with_console())
     }
     /// The same, for the show's own window on another screen.
     pub(super) fn separate_animating(&self) -> bool {
-        self.show.as_ref().is_some_and(|p| p.step.is_some() && p.separate)
+        self.show.as_ref().is_some_and(|p| p.step.is_some() && p.screen.is_none() && p.separate)
     }
     /// Starts from the first one or from the one in view.
     pub(super) fn present(&mut self, from_here: bool) -> Option<WindowCommand> {
@@ -670,9 +670,10 @@ impl App {
         self.auto_advance();
         let Some(p) = self.show.as_mut() else { return false };
         p.size = (w as f32 / e, h as f32 / e);
-        let (current, click) = (p.order.get(p.i).copied(), p.click);
-        // Images are prepared once and then only blended or moved.
-        if self.prepare_step(w, h) {
+        let (current, click, seen) = (p.order.get(p.i).copied(), p.click, p.screen.is_none());
+        // Images are prepared once and then only blended or moved. A black or white screen hides
+        // what is moving too.
+        if seen && self.prepare_step(w, h) {
             if !self.show_frame(l) {
                 self.show_overlay(l, e);
                 return true;

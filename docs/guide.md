@@ -293,7 +293,7 @@ The guide that F1 shows inside the program, to read or search here. *[En españo
 ### Draw to scale
 
 1. In “Scale” type, for instance, 1 : 100. **Page > Page…**
-2. Drag to measure. **Insert > Line > Dimension Line**
+2. Drag to measure. **Insert > Lines > Dimension Line**
 
 ### Change the paper
 

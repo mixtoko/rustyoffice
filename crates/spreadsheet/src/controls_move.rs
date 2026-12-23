@@ -8,7 +8,7 @@ use crate::structure::{dangling, fix, inside_strip, move_range, Op};
 use crate::{Range, MAX_COLS, MAX_ROWS};
 use ooxml::form_controls::{has_controls, well_formed};
 use ooxml::tree::{Elem, Tree};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Where a control ends up: its columns and rows, from and to, and which of the four corners
 /// lost its cell, so that its pixels say nothing any more.
@@ -225,8 +225,13 @@ impl Editor {
     /// anything of them changes; without `set`, it only looks.
     pub(crate) fn carry_controls(&mut self, i: usize, name: &str, op: &Op, set: bool) -> R<bool> {
         let mut changes = false;
+        // A broken file may have a thousand sheets that are the same part: once is enough.
+        let mut seen: HashSet<&String> = HashSet::new();
         for (j, part) in self.parts.iter().enumerate() {
             let own = j == i;
+            if !own && *part == self.parts[i] || !seen.insert(part) {
+                continue;
+            }
             if own && matches!(op, Op::Remove) {
                 continue;
             }

@@ -224,7 +224,7 @@ impl Content for AreaDialog {
             0 | AS_IS => {}
             1 => v.push(color("Color", COLOR, Some(self.colors[0]))),
             2 => {
-                v.push(vec![tag("Tipo"), Control::Dropdown { id: RADIAL, width: 190., options: list(&["Lineal", "Radial"]), selected: self.radial as usize }]);
+                v.push(vec![tag("Tipo"), Control::Dropdown { id: RADIAL, width: 190., options: vec![crate::lang::tr("Lineal").into(), crate::lang::trc("degradado", "Radial").into()], selected: self.radial as usize }]);
                 v.push(color(if self.radial { "Color del centro" } else { "Primer color" }, COLOR, Some(self.colors[0])));
                 v.push(color(if self.radial { "Color del borde" } else { "Segundo color" }, SECOND, Some(self.colors[1])));
                 if !self.radial {
@@ -232,7 +232,7 @@ impl Content for AreaDialog {
                 }
             }
             _ => {
-                v.push(vec![tag("Tipo"), Control::Dropdown { id: LINES, width: 190., options: list(&["Líneas", "Líneas cruzadas"]), selected: self.crossed as usize }]);
+                v.push(vec![tag("Tipo"), Control::Dropdown { id: LINES, width: 190., options: vec![crate::lang::trc("menú", "Líneas").into(), crate::lang::tr("Líneas cruzadas").into()], selected: self.crossed as usize }]);
                 v.push(color("Color de las líneas", COLOR, Some(self.colors[0])));
                 v.push(color("Color de fondo", BACK, self.back));
                 v.push(field("Ángulo (°)", ANGLE));

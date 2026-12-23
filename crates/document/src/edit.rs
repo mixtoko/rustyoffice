@@ -50,6 +50,9 @@ mod import_styles;
 pub use import_styles::{ForeignStyle, ForeignStyles};
 mod doc_language;
 mod objects;
+mod linked;
+mod join;
+pub use linked::BoxLinks;
 mod fontwork;
 pub use fontwork::NewFontwork;
 mod charts;
@@ -224,6 +227,8 @@ pub struct Editor {
     /// Why the change being made cannot be done.
     refused: Option<&'static str>,
     in_progress: Vec<Subst>,
+    /// It put or took away some linked text box.
+    links_touched: bool,
     done: Vec<Step>,
     undone: Vec<Step>,
     next: u64,
@@ -930,6 +935,7 @@ impl Editor {
             on_sections: false,
             refused: None,
             in_progress: vec![],
+            links_touched: false,
             done: vec![],
             undone: vec![],
             next: 1,
@@ -1667,7 +1673,9 @@ impl Editor {
     }
     fn subst(&mut self, parent: u32, i: usize, n: usize, new_ones: Vec<Child>) {
         self.guard_sections(parent, i, n, &new_ones);
+        self.links_touched |= self.doc.linked_boxes && linked::any(&new_ones);
         let Some(c) = self.apply(Subst { parent, i, n, new_ones }) else { return };
+        self.links_touched |= self.doc.linked_boxes && linked::any(&c.new_ones);
         let more = if self.linked { self.unlink_controls(&c) } else { vec![] };
         self.in_progress.push(c);
         for (sdt, k, pr) in more {
@@ -1732,8 +1740,15 @@ impl Editor {
             return Err(forms::PROTECTED.into());
         }
         self.refused = None;
+        self.links_touched = !self.doc.linked_boxes;
         let r = f(self);
         let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.reread().map(|_| d));
+        let r = r.and_then(|d| {
+            if self.links_touched && self.doc.linked_boxes && self.mend_links()? {
+                self.reread()?;
+            }
+            Ok(d)
+        });
         match r {
             Ok(d) => {
                 if self.in_progress.is_empty() {

@@ -64,6 +64,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Moving to another slide with the keys leaves only that one chosen: Delete could take all those chosen before.
 - Changing the design keeps the text of the right column at the right when a picture or a video has the left one, a chart inserted under a title no longer covers it, and connectors leave turned shapes by the right side.
 - Fills repeated over the background of a slide (textures and patterns) are drawn repeated.
+- The text of shapes centred in their box (as in the drawings of LibreOffice, and in PowerPoint with Centred) is drawn in its place: it went to the right, out of the shape.
+- The black or white screen of a slide show (B, W) also hides a transition or an effect that is moving: they stayed on it, for ever if they had no end.
+- Fontwork being written is seen bent in the slide show, the thumbnails and what is printed or exported, not only after leaving it.
+- Accepting a dialog without changing anything, or choosing what was already chosen, does not mark the document as changed nor leave a step to undo.
+- A chart that came with a slide pasted from another presentation, and a master, leave the file when they are undone or deleted.
+- In several languages, some labels of the dialogs of transitions, duplicating, gradients and joining curves said something else.
 
 ### In every app
 - F1 opens a user guide, in the twelve languages and without internet: 66 short topics, found also by the names LibreOffice and Word use, with buttons that carry out their steps.
@@ -110,6 +116,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Accepting Change Keyboard Shortcuts right after pressing a combination gives it to the command, without Assign in between.
 
 ### RustyCalc
+- The text of a turned shape is drawn turned with it, and also when only the text is turned.
+- A sheet saved as a CSV copy has as many fields in every line, also the empty ones at the end, as in Excel and LibreOffice.
+- Tables saved in ODS come back as tables, with their style, totals row, calculated columns and the formulas that name them; other programs see the same cells as before. A protected sheet with a table, or a table of more than a million cells, can be saved as ODS.
+- Between XLSX and ODS more is kept: distributed and centred-across text, reading order, accounting underlines, `?` and `_x` in number formats, dates and times that follow the system, slanted dashes, very hidden sheets, draft, black and white, comments and errors when printing, page-break and page-layout views, and panes that are split without being frozen.
 - Form controls over the cells (check boxes, options, lists, drop-down lists, bars, buttons): seen, printed and used with the mouse and the keyboard, and they change their cell. Insert > Insert Control makes them, a right click edits or removes them, and rows and columns can be inserted and removed in their sheet: they, their cell and their list follow. Buttons run nothing. Kept in XLSX and ODS.
 - A CSV says over the sheet how it was read (separator, order of the dates, encoding) and Change… reads it again in another way. It stands out when something looks wrong: dates with the month first, everything in one column, misread accents.
 - Shapes, lines and groups of a sheet can be copied and cut, and pasted as shapes in another sheet, a slide or a text. It did nothing, without a word.
@@ -194,9 +204,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pivot tables have calculated fields: Calculated Field… in the panel of the table or in its menu makes one with a formula over the other fields (`=Sales*21%`), and it can be changed and removed. Those of Excel are read and worked out again when the table is refreshed. ODS has none, and it is told when saving.
 - A formula that ODF cannot say, such as one still half written, comes back from an ODS as it was typed instead of as a text in the names of the file.
 - Alt+= over a selection with a blank column at the end adds the rows too, and the grand total.
-- Typing something the column already has, such as a `T` under the title `Turno`, no longer completes it to the longer word on Enter.
+- Typing something the column already has, such as a `T` under the title `Turno`, no longer completes it to the longer word on Enter. Nor does a single letter in a column that already has others.
+- Rows and columns put in among others take their format, as a line more in an invoice; just under the titles, that of the data.
+- Columns of a CSV or a pivot table with texts in capitals are wide enough to read them whole.
 
 ### RustyWriter
+- Tracked changes of format, tables with text around them and the space between cells are kept in ODT. In ODT, the columns at the end of a document are filled one by one, as in Word.
+- Mail merge to e-mail drafts (Mail Merge > E-mail Drafts…): an `.eml` for each record in the folder you choose, with the document as its text or attached as DOCX, ODT or PDF, and fields in the subject and in the name of the attachment. RustyOffice sends nothing: the drafts open in your e-mail program.
+- Master documents of LibreOffice (ODM) open with their chapters joined, and say which ones are missing. Only files in the folder of the master, or below it, are opened, and the master is never written over: saving makes another document.
+- Linked text boxes: the text that does not fit in one goes on in the next (right click > Link To…, and a click on an empty one). Those of DOCX and ODT are read, drawn and saved; the cursor goes from one to another, and deleting one leaves its text to the rest.
 - A field of a database registered in LibreOffice keeps its database, its table and the value it shows when an ODT is saved.
 - A section that starts with a numbered heading or an item of a list keeps its page, header and footer when an ODT is opened.
 - DOCX, ODT and RTF keep more of each other: uncommon underlines and list numbers, emphasis marks, embossed and boxed letters, the look of the number of a list, the data of the document and the fields that show it, mirrored margins and gutters, what the old form fields ask, and shapes and pictures that are turned and flipped. What a format has no place for is said on saving. Citations read in LibreOffice as they do here.

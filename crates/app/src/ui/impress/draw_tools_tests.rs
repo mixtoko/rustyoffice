@@ -493,3 +493,25 @@ fn a_connector_is_written_on_and_the_drawing_has_a_scale() {
     b.key(Key::Char('z'), true);
     assert!(vd(&mut b).place_status().ends_with("cm"));
 }
+
+#[test]
+fn the_right_button_ungroups_only_a_group() {
+    let mut b = drawing();
+    let r = draw_stroke(&mut b, 5, (100., 100.), (300., 200.));
+    let q = draw_stroke(&mut b, 5, (320., 100.), (400., 200.));
+    let groups = |b: &mut Bench, sel: Vec<u32>| {
+        vd(b).sel = sel;
+        b.paint();
+        let v = vd(b);
+        let s = v.shape(v.sel[0]).unwrap().bbox;
+        let (x, y) = v.to_screen(None, (s[0] + 20., s[1] + 20.));
+        b.app.right_click(x, y);
+        let Some(bar::Menu { what: bar::List::Options(v), .. }) = b.app.menu.take() else { panic!() };
+        v.into_iter().map(|c| c.text).filter(|t| t.contains("grupar")).collect::<Vec<_>>()
+    };
+    assert!(groups(&mut b, vec![r]).is_empty(), "a shape on its own");
+    assert_eq!(groups(&mut b, vec![r, q]), ["Agrupar"]);
+    b.app.make(Action::Impress(super::Op::Group));
+    let g = vd(&mut b).sel.clone();
+    assert_eq!(groups(&mut b, g), ["Desagrupar"]);
+}

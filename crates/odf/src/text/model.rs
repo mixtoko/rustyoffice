@@ -437,6 +437,15 @@ pub struct TextBox {
     pub blocks: Vec<Block>,
     /// Its height is only the least one.
     pub grows: bool,
+    /// Its text goes on in another one, or comes from it.
+    pub link: Option<BoxLink>,
+}
+/// The place of a text box in a chain of them. The first one has all the text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct BoxLink {
+    pub chain: u32,
+    /// 0 is the first one.
+    pub seq: u32,
 }
 /// A drawing shape or a group of them, as in a presentation. In `shape`, `id` numbers the shapes
 /// that have text, which is in `texts` with the formatting of the document, and pictures point into
@@ -523,8 +532,28 @@ pub enum Ins {
     CommentEnd(usize),
     ChangeStart { id: usize, kind: ChangeKind, author: String, date: String },
     ChangeEnd(usize),
+    /// Text whose format has been changed with tracking, until `FormatEnd`. They do not nest.
+    FormatStart(Box<FormatChange>),
+    FormatEnd,
     /// An equation (MathML in ODF, OMML in Word).
     Formula(Box<equations::Equation>),
+}
+
+/// Who changed a format and what it was: the style of characters and what was set by hand. `None` if
+/// the file does not say it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FormatChange {
+    pub author: String,
+    pub date: String,
+    pub before: Option<(Option<String>, PropC)>,
+}
+/// The same of a paragraph, which was in the same list.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ParagraphChange {
+    pub author: String,
+    pub date: String,
+    pub style: Option<String>,
+    pub pp: PropP,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -535,6 +564,7 @@ pub struct Paragraph {
     pub pc: PropC,
     pub list: Option<ListRef>,
     pub ins: Vec<Ins>,
+    pub before: Option<Box<ParagraphChange>>,
 }
 impl Paragraph {
     pub fn text(&self) -> String {
@@ -637,6 +667,10 @@ pub struct Table {
     pub background: Option<String>,
     /// Room above and below, which Word's do not have.
     pub space: [f32; 2],
+    /// Between its cells, which ODF's do not have.
+    pub cell_spacing: Option<f32>,
+    /// With text around it.
+    pub float: Option<super::floating_tables::Float>,
     /// The first column on the right (`w:bidiVisual`, ODF `style:writing-mode="rl-tb"`).
     pub rtl: bool,
 }
@@ -866,7 +900,7 @@ impl Doc {
             }
         };
         fn alone(c: &Cell) -> bool {
-            let seen = |i: &&Ins| !matches!(i, Ins::BookmarkStart(_) | Ins::BookmarkEnd(_)) && !matches!(i, Ins::Text { t, .. } if t.is_empty());
+            let seen = |i: &&Ins| !matches!(i, Ins::BookmarkStart(_) | Ins::BookmarkEnd(_) | Ins::FormatStart(_) | Ins::FormatEnd) && !matches!(i, Ins::Text { t, .. } if t.is_empty());
             matches!(&c.blocks[..], [Block::P(p)] if p.ins.iter().filter(seen).count() == 1)
         }
         let all = |b: &mut [Block], settle: &mut dyn FnMut(&mut Paragraph)| {

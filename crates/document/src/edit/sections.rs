@@ -32,7 +32,7 @@ impl Default for NoteNumbering {
 /// The most columns of a section.
 pub const MAX_SECTION_COLUMNS: usize = 12;
 
-fn ends_section(x: &Elem) -> bool {
+pub(super) fn ends_section(x: &Elem) -> bool {
     x.child("pPr").is_some_and(|q| q.child("sectPr").is_some())
 }
 /// What only the first part of a section cut in several keeps: the headers are inherited by the others.

@@ -4223,3 +4223,45 @@ Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOff
 índice::Entrada	Entrée
 obra::Libro	Livre
 texto::Líneas	Lignes
+movimiento::Dirección	Direction
+forma::Duplicar	Dupliquer
+degradado::Radial	Radial
+menú::Líneas	Lignes
+forma::Combinar	Combiner
+vertical::Medio	Milieu
+Enlazar con…	Lier à…
+Quitar enlace	Supprimer le lien
+Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Cliquez sur la zone de texte vide où le texte continuera. Échap abandonne.
+Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Il n'y a pas de zone à cet endroit. Cliquez sur une zone vide, ou appuyez sur Échap pour abandonner.
+Borradores de correo…	Brouillons de courriel…
+Borradores de correo	Brouillons de courriel
+Adjunto, en DOCX	En pièce jointe, en DOCX
+Adjunto, en ODT	En pièce jointe, en ODT
+Adjunto, en PDF	En pièce jointe, en PDF
+Borradores guardados en {}: {}. No se ha enviado nada	Brouillons enregistrés dans {} : {}. Rien n'a été envoyé
+El documento va	Le document va
+Elegir carpeta…	Choisir un dossier…
+En el texto del mensaje	Dans le texte du message
+Escribe el asunto	Saisissez l'objet
+Ese campo no tiene direcciones de correo en los registros elegidos	Ce champ n'a pas d'adresse de courriel dans les enregistrements choisis
+Las imágenes, las cabeceras y los pies solo van si se adjunta.	Les images, les en-têtes et les pieds de page ne partent que s'il est joint.
+Nombre del adjunto	Nom de la pièce jointe
+Poner un campo…	Insérer un champ…
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	RustyOffice n'envoie rien : il enregistre dans un dossier un brouillon (.eml) pour chaque enregistrement. Ouvrez-les avec votre logiciel de messagerie, relisez-les et envoyez-les depuis celui-ci.
+Sin dirección válida: {} (registros {})	Sans adresse valide : {} (enregistrements {})
+la carpeta ya tiene demasiados borradores de lo mismo	le dossier a déjà trop de brouillons de la même chose
+Carpeta para los borradores	Dossier pour les brouillons
+Hacer los borradores sin contraseña	Faire les brouillons sans mot de passe
+Los borradores de correo quedarán sin contraseña	Les brouillons de courriel n'auront pas de mot de passe
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	un document maître n'est pas modifié : utilisez Enregistrer sous pour faire un autre document
+Capítulos con problemas: {}	Chapitres avec des problèmes : {}
+Capítulos que no se abren porque no están en la carpeta del documento maestro: {}	Chapitres qui ne sont pas ouverts car ils ne sont pas dans le dossier du document maître : {}
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	Le document maître n'est pas modifié : l'enregistrement crée un autre document, avec tous les chapitres
+Faltan capítulos: {}	Chapitres manquants : {}
+No se encuentra la carpeta del documento maestro.	Le dossier du document maître est introuvable.
+Solo se abren los primeros {} capítulos	Seuls les {} premiers chapitres sont ouverts
+es otro documento maestro	c'est un autre document maître
+los capítulos son demasiado grandes	les chapitres sont trop volumineux
+no se ha podido traer todo	tout n'a pas pu être repris
+solo se pide una sección de ese archivo	seule une section de ce fichier est demandée
+tiene contraseña	il a un mot de passe

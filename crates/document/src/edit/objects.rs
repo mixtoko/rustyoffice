@@ -619,6 +619,7 @@ impl Editor {
         }
         let p = self.paragraph_of(id).ok_or("no se encuentra el párrafo del objeto")?;
         self.step(sel, false, |e| {
+            e.hand_over(id)?;
             let (pp, i, mut x) = e.place(p)?;
             open_alternate(&mut x, id);
             Self::take_drawing(&mut x, id).ok_or("no se encuentra el objeto")?;
@@ -677,7 +678,7 @@ impl Editor {
     }
     /// Text of a shape or a text box, with one paragraph per line.
     pub fn shape_text(&self, id: u32) -> Option<String> {
-        let f = figure(frame(self.drawing(id)?)?)?;
+        let f = figure(frame(self.drawing(self.text_owner(id))?)?)?;
         let c = f.child("txbx")?.child("txbxContent")?;
         let mut v = vec![];
         for p in c.elems().filter(|x| x.is("p")) {
@@ -694,6 +695,7 @@ impl Editor {
     /// Changes the text of a shape, keeping the format of the first paragraph and of its first run.
     pub fn set_shape_text(&mut self, sel: Selection, id: u32, text: &str) -> R<Selection> {
         let t: String = text.chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect();
+        let id = self.text_owner(id);
         self.with_drawing(sel, id, |e, d| {
             let f = frame_mut(d).and_then(figure_mut).filter(|f| f.is("wsp")).ok_or("solo las formas llevan texto")?;
             if f.child("txbx").is_none() {

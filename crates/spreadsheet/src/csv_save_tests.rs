@@ -193,3 +193,28 @@ fn a_copy_keeps_the_spaces_of_texts() {
     let o = crate::csv::Output { sep: b';', ..Default::default() };
     assert_eq!(String::from_utf8(crate::csv::export_with(&l, 0, &o)).unwrap(), "\u{feff}\" a \";1,50\r\n");
 }
+
+/// A copy as CSV has as many fields in every line, the empty ones too.
+#[test]
+fn a_copy_has_even_lines() {
+    let (mut l, mut e) = open(b"a;b;c\n1\n\n;2\n");
+    let o = crate::csv::Output { sep: b';', ..Default::default() };
+    let copy = |l: &Workbook| String::from_utf8(crate::csv::export_with(l, 0, &o)).unwrap();
+    assert_eq!(copy(&l), "\u{feff}a;b;c\r\n1;;\r\n;;\r\n;2;\r\n");
+    // Unless one lost cell would fill the file with them.
+    e.write(&mut l, 0, vec![(crate::MAX_ROWS - 1, crate::MAX_COLS - 1, "x".into())]).unwrap();
+    let b = copy(&l);
+    assert!(b.len() < 4_000_000 && b.starts_with("\u{feff}a;b;c\r\n1\r\n\r\n;2\r\n"));
+}
+/// The opened file keeps the empty fields each line ended with, also in the lines that change.
+#[test]
+fn empty_fields_at_the_end_stay() {
+    let src = "a;b;;\n1;;;\n2;x\n;;;;\n3;;\n;;\n";
+    let (mut l, mut e) = open(src.as_bytes());
+    assert_eq!(text(&l, &e), src);
+    e.write(&mut l, 0, vec![(1, 0, "7".into()), (4, 0, "8".into())]).unwrap();
+    assert_eq!(text(&l, &e), "a;b;;\n7;;;\n2;x\n;;;;\n8;;\n;;\n");
+    while e.undo(&mut l, false).is_some() {}
+    e.sort_by(&mut l, 0, r("A2:B5"), &[(0, true)], false).unwrap();
+    assert!(text(&l, &e).starts_with("a;b;;\n3;;\n2;x\n1;;;\n"), "{}", text(&l, &e));
+}

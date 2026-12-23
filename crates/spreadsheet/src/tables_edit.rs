@@ -380,11 +380,15 @@ impl Editor {
     /// Writes the formulas that change with `f`, given the sheet and cell of each (the sheet is
     /// `usize::MAX` for defined names) and its text.
     fn rewrite_everywhere(&mut self, l: &mut Workbook, f: &dyn Fn(usize, (u32, u32), &str) -> Option<String>) -> R<()> {
+        self.rewrite_formulas(l, false, f)
+    }
+    /// The same; with `every`, also those that have no brackets.
+    fn rewrite_formulas(&mut self, l: &mut Workbook, every: bool, f: &dyn Fn(usize, (u32, u32), &str) -> Option<String>) -> R<()> {
         let mut all = vec![];
         for (j, h) in l.sheets.iter().enumerate() {
             let mut v = vec![];
             for (row, col, _) in &h.formulas {
-                let Some(t) = h.formula(*row, *col as u32).filter(|t| t.contains('[')) else { continue };
+                let Some(t) = h.formula(*row, *col as u32).filter(|t| every || t.contains('[')) else { continue };
                 if let Some(n) = f(j, (*row, *col as u32), &t) {
                     v.push((*row, *col as u32, Some(Content::rewritten(n)), None));
                 }
@@ -421,6 +425,11 @@ impl Editor {
         for n in names {
             self.write_names(l, Some(&(n.name.clone(), n.sheet)), Some(&n))?;
         }
+        self.put_rewritten(l, all)
+    }
+    /// Writes formulas that say the same in another way, also in the headers of tables.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn put_rewritten(&mut self, l: &mut Workbook, all: Vec<(usize, Vec<(u32, u32, Option<Content>, Option<u16>)>)>) -> R<()> {
         self.renaming = true;
         let r = self.change_unrecorded(l, all);
         self.renaming = false;
@@ -682,8 +691,8 @@ impl Editor {
             if t.filter.as_ref().is_some_and(|g| !g.criteria.is_empty()) {
                 s.show_table_rows(l, i, k);
             }
-            s.bake(l, i, &t)?;
-            s.rewrite_everywhere(l, &|h, at, f| tables::to_a1(f, &t, (h != i).then_some(sheet.as_str()), at, h == i && t.range.contains(at.0, at.1)))?;
+            s.bake(l, i, &t, t.range, false)?;
+            s.rewrite_formulas(l, true, &|h, at, f| tables::to_a1(f, &t, (h != i).then_some(sheet.as_str()), at, h == i && t.range.contains(at.0, at.1)))?;
             s.drop_part(l, i, &t)?;
             let mut v = l.sheets[i].tables.clone();
             v.remove(k);
@@ -694,11 +703,12 @@ impl Editor {
     /// Removes the part of a table and what points to it.
     fn drop_part(&mut self, l: &mut Workbook, i: usize, t: &Table) -> R<()> {
         let sheet = self.parts[i].clone();
-        let rel = self.package.relationships(&sheet).into_iter().find(|(_, r)| r.kind == "table" && r.target.eq_ignore_ascii_case(&t.part)).map(|x| x.0);
-        if let Some(rel) = rel {
+        // Whatever kind they say they are: all of those that point to it go with the part.
+        let rels: Vec<String> = self.package.relationships(&sheet).into_iter().filter(|(_, r)| r.target.eq_ignore_ascii_case(&t.part)).map(|x| x.0).collect();
+        if !rels.is_empty() {
             self.tail(l, i, |a, _| {
                 if let Some(p) = a.root.child_mut("tableParts") {
-                    p.children.retain(|x| !matches!(x, Child::E(e) if e.attr("r:id").or_else(|| e.attr("id")).as_deref() == Some(rel.as_str())));
+                    p.children.retain(|x| !matches!(x, Child::E(e) if e.attr("r:id").or_else(|| e.attr("id")).is_some_and(|i| rels.iter().any(|r| *r == *i))));
                     let n = p.elems().count();
                     p.set_attr("count", &n.to_string());
                     if n == 0 {
@@ -710,14 +720,14 @@ impl Editor {
         }
         crate::structure::remove_part(&mut self.package, &sheet, &t.part).map_err(err)
     }
-    /// The look of the table's style as formats of its cells.
-    pub(crate) fn bake(&mut self, l: &mut Workbook, i: usize, t: &Table) -> R<()> {
+    /// The look of the table's style as formats of its cells, those of `r`. With `mark`, each new
+    /// format says the one the cell had.
+    pub(crate) fn bake(&mut self, l: &mut Workbook, i: usize, t: &Table, r: Range, mark: bool) -> R<()> {
         let theme = l.styles.theme.clone();
         if t.style.as_deref().and_then(crate::table_styles::index).is_none() {
             return Ok(());
         }
         let mut memo = crate::edit::Memo::new();
-        let r = t.range;
         self.unrecorded(|s| {
             s.style_with(l, i, r, &mut |s, l, base, f, c| {
                 let Some(x) = crate::table_styles::look(t, &theme, f, c) else { return Ok(base) };
@@ -743,7 +753,8 @@ impl Editor {
                 if v.is_empty() {
                     return Ok(base);
                 }
-                s.restyled(l, &mut memo, base, v)
+                let new = s.restyled(l, &mut memo, base, v)?;
+                if mark { s.marked(l, &mut memo, new, base) } else { Ok(new) }
             })
         })
     }
@@ -934,29 +945,6 @@ impl Editor {
         }
         Ok(())
     }
-}
-
-/// The workbook ready for OpenDocument, which has no tables of its own: their style stays as
-/// formats of the cells and the formulas get references to cells. `None` if it has no tables.
-pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
-    let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(err)?;
-    if !q.names().any(|n| n.starts_with("xl/tables/")) {
-        return Ok(None);
-    }
-    let mut l = Workbook::from_package(&mut q, &mut |_| {}).map_err(err)?;
-    if l.sheets.iter().all(|h| h.tables.is_empty()) {
-        return Ok(None);
-    }
-    let mut e = Editor::from_package(q).map_err(err)?;
-    for i in 0..l.sheets.len() {
-        let sheet = l.sheets[i].name.clone();
-        for k in 0..l.sheets[i].tables.len() {
-            let t = l.sheets[i].tables[k].clone();
-            e.bake(&mut l, i, &t)?;
-            e.rewrite_everywhere(&mut l, &|h, at, f| tables::to_a1(f, &t, (h != i).then_some(sheet.as_str()), at, h == i && t.range.contains(at.0, at.1)))?;
-        }
-    }
-    e.bytes(&l).map(Some)
 }
 
 /// The tables after typing `v`, the formulas their new rows get and the names their new columns

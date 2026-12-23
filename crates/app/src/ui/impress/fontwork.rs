@@ -181,6 +181,12 @@ mod tests {
         assert_eq!(figures(&mut b), 0);
         b.app.key(Key::Char('s'), Mods::default(), Some("s"));
         b.paint();
+        // The show, the thumbnail and what is printed have it bent all the while.
+        let app = &mut b.app;
+        let Some(View::Slides(v)) = app.tabs.get_mut(app.current).map(|t| &mut t.view) else { panic!() };
+        let shown = |v: &mut SlidesView, f: &mut Fonts| v.page(0, f).unwrap().commands.iter().filter(|c| matches!(c, Command::Figure(_))).count();
+        assert!(shown(v, &mut app.fonts) >= 5);
+        assert_eq!(v.editor.as_ref().unwrap().flat(), Some(id));
         b.app.slides().unwrap().leave_text();
         b.paint();
         let v = b.app.slides().unwrap();

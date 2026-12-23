@@ -184,15 +184,16 @@ impl Editor {
     }
     /// Widens the columns of a pivot table to what they show, as Excel does: labels and totals too.
     fn fit_pivot(&mut self, l: &mut Workbook, i: usize, r: Range) -> R<()> {
-        let mut widths: BTreeMap<u32, usize> = BTreeMap::new();
+        let mut widths: BTreeMap<u32, f32> = BTreeMap::new();
         let h = l.sheets[i].clone();
         for (f, x) in h.in_range(r).filter(|x| x.1.kind != Kind::Blank).take(MAX_FITTED) {
             let c = x.col as u32;
             let n = widths.entry(c).or_default();
-            *n = (*n).max(l.visible(&h, f, c).chars().count());
+            let t = l.visible(&h, f, c);
+            *n = n.max(t.chars().count() as f32 * 7.).max(crate::reader::pixels(&t));
         }
         for (c, n) in widths {
-            let w = (n as f32 * 7. + 14.).min(320.);
+            let w = (n + 14.).min(320.);
             // A hidden column stays so.
             if w > h.width.size(c) as f32 && h.width.size(c) > 0. {
                 self.unrecorded(|s| s.width(l, i, c, c, w))?;

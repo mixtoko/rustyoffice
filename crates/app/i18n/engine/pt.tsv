@@ -1075,6 +1075,20 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	as colunas não vão dentro de uma tabela: selecione também texto de fora
 la tabla es demasiado grande	a tabela é demasiado grande
 las formas dibujadas en las páginas de notas se pierden	as formas desenhadas nas páginas de notas perdem-se
+Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	Os estilos de tabela próprios do livro não são guardados em ODS: a tabela volta sem estilo.
+el cuadro donde sigue el texto tiene que estar vacío	a caixa onde o texto continua tem de estar vazia
+el documento ya tiene demasiados cuadros enlazados	o documento já tem demasiadas caixas ligadas
+elige otro cuadro, no el mismo	escolha outra caixa, não a mesma
+ese cuadro ya está enlazado con otros	essa caixa já está ligada a outras
+ese cuadro ya sigue en otro: quita antes su enlace	essa caixa já continua noutra: remova primeiro a ligação
+este cuadro no sigue en otro	esta caixa não continua noutra
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	as duas caixas têm de estar no mesmo texto: ambas no documento, ou ambas no mesmo cabeçalho ou rodapé
+no se encuentra el cuadro	a caixa não foi encontrada
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	só se ligam as caixas de texto e as formas com texto que não estejam num grupo
+son demasiados cuadros enlazados para cambiarlos a la vez	são demasiadas caixas ligadas para as alterar de uma vez
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	As ligações entre formas que não são caixas de texto não são guardadas em ODT.
+hay demasiados campos	há demasiados campos
+los datos no tienen ningún campo «{}»	os dados não têm nenhum campo «{}»
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	a posição está protegida: retira-se em Posição, tamanho e efeitos (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	o tamanho está protegido: retira-se em Posição, tamanho e efeitos (F4)
 Un campo calculado solo puede ir en los valores	Um campo calculado só pode ficar nos valores

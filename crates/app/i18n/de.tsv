@@ -4223,3 +4223,45 @@ Word no tiene suprarrayado y no lo enseñará. En ODT se ve también en LibreOff
 índice::Entrada	Eintrag
 obra::Libro	Buch
 texto::Líneas	Zeilen
+movimiento::Dirección	Richtung
+forma::Duplicar	Duplizieren
+degradado::Radial	Radial
+menú::Líneas	Linien
+forma::Combinar	Kombinieren
+vertical::Medio	Mitte
+Enlazar con…	Verknüpfen mit…
+Quitar enlace	Verknüpfung entfernen
+Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Klicken Sie auf das leere Textfeld, in dem der Text weitergeht. Esc bricht ab.
+Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Dort ist kein Textfeld. Klicken Sie auf ein leeres oder drücken Sie Esc, um abzubrechen.
+Borradores de correo…	E-Mail-Entwürfe…
+Borradores de correo	E-Mail-Entwürfe
+Adjunto, en DOCX	Angehängt, als DOCX
+Adjunto, en ODT	Angehängt, als ODT
+Adjunto, en PDF	Angehängt, als PDF
+Borradores guardados en {}: {}. No se ha enviado nada	Entwürfe gespeichert in {}: {}. Es wurde nichts gesendet
+El documento va	Das Dokument kommt
+Elegir carpeta…	Ordner wählen…
+En el texto del mensaje	In den Text der Nachricht
+Escribe el asunto	Geben Sie den Betreff ein
+Ese campo no tiene direcciones de correo en los registros elegidos	Dieses Feld enthält in den gewählten Datensätzen keine E-Mail-Adressen
+Las imágenes, las cabeceras y los pies solo van si se adjunta.	Bilder, Kopf- und Fußzeilen gehen nur mit, wenn es angehängt wird.
+Nombre del adjunto	Name des Anhangs
+Poner un campo…	Feld einfügen…
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	RustyOffice sendet nichts: Es speichert in einem Ordner einen Entwurf (.eml) für jeden Datensatz. Öffnen Sie sie mit Ihrem E-Mail-Programm, prüfen Sie sie und senden Sie sie von dort.
+Sin dirección válida: {} (registros {})	Ohne gültige Adresse: {} (Datensätze {})
+la carpeta ya tiene demasiados borradores de lo mismo	der Ordner enthält bereits zu viele Entwürfe davon
+Carpeta para los borradores	Ordner für die Entwürfe
+Hacer los borradores sin contraseña	Entwürfe ohne Kennwort erstellen
+Los borradores de correo quedarán sin contraseña	Die E-Mail-Entwürfe haben dann kein Kennwort
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	ein Masterdokument wird nicht geändert: Erstellen Sie mit „Speichern unter“ ein anderes Dokument
+Capítulos con problemas: {}	Kapitel mit Problemen: {}
+Capítulos que no se abren porque no están en la carpeta del documento maestro: {}	Kapitel, die nicht geöffnet werden, weil sie nicht im Ordner des Masterdokuments liegen: {}
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	Das Masterdokument wird nicht geändert: Beim Speichern entsteht ein anderes Dokument mit allen Kapiteln
+Faltan capítulos: {}	Fehlende Kapitel: {}
+No se encuentra la carpeta del documento maestro.	Der Ordner des Masterdokuments wurde nicht gefunden.
+Solo se abren los primeros {} capítulos	Nur die ersten {} Kapitel werden geöffnet
+es otro documento maestro	es ist ein anderes Masterdokument
+los capítulos son demasiado grandes	die Kapitel sind zu groß
+no se ha podido traer todo	nicht alles konnte übernommen werden
+solo se pide una sección de ese archivo	nur ein Abschnitt dieser Datei wird verlangt
+tiene contraseña	es hat ein Kennwort

@@ -24,6 +24,7 @@ mod read_ods;
 mod write_ods;
 mod pivot;
 mod protection;
+mod print_options;
 mod header_footer;
 mod color_filter;
 mod shapes;
@@ -32,6 +33,7 @@ mod sparklines;
 mod data_tables;
 mod scenarios;
 mod tables;
+mod tables_kept;
 pub(crate) mod numbers;
 #[cfg(test)]
 mod tests;

@@ -5,12 +5,16 @@ mod charts;
 mod docx_write;
 mod docx_read;
 pub(crate) mod dom;
+mod floating_tables;
 mod formulas;
 mod frames;
 mod forms;
 mod indents;
+mod linked;
 mod looks;
 mod marks;
+mod master;
+pub use master::{chapter_mark, chapters, is_master, master_to_docx, Chapter};
 pub(crate) mod properties;
 mod model;
 mod named_sections;
@@ -22,6 +26,8 @@ mod typography;
 mod user_fields;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod linked_tests;
 #[cfg(test)]
 mod tests_rtl;
 #[cfg(test)]
@@ -67,6 +73,9 @@ pub fn from_docx(ooxml: &[u8]) -> ConvResult {
     let (before, after) = (doc.shapes(), roundtrip.shapes());
     if after.0 < before.0 {
         doc.warn("Alguna forma de dibujo no se guarda en ODT.");
+    }
+    if doc.sections.iter().any(|s| floating_tables::stranded(&s.blocks)) {
+        doc.warn(floating_tables::IN_PLACE);
     }
     if roundtrip.texts() != doc.texts() || before.1 != after.1 {
         return Err("La conversión a ODT perdería texto: no se ha guardado.".into());

@@ -100,6 +100,9 @@ struct DocxWriter<'a> {
     marks: HashMap<String, u32>,
     next_bookmark: u32,
     change: Option<(ChangeKind, usize, String, String)>,
+    /// The tracked change of format of the text being written, and how many there have been.
+    format: Option<(String, Option<String>)>,
+    formats: u32,
     /// What goes at the start of the next paragraph (the mark of a note).
     prefix: Option<String>,
     parts: Vec<(String, String, Rels)>,
@@ -131,6 +134,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         marks: HashMap::new(),
         next_bookmark: 1,
         change: None,
+        format: None,
+        formats: 0,
         prefix: None,
         parts: vec![],
         headers: vec![],
@@ -741,7 +746,16 @@ impl DocxWriter<'_> {
         if pp.tabs.is_some() {
             super::marks::clear_tabs(&mut pp.tabs, &self.tabs_of(p.style.as_deref()));
         }
-        let ppr = self.ppr(&pp, p.style.as_deref(), num, ind, Some(&p.pc), sect);
+        let mut ppr = self.ppr(&pp, p.style.as_deref(), num, ind, Some(&p.pc), sect);
+        if let Some(b) = &p.before {
+            let mut pp = b.pp.clone();
+            if pp.tabs.is_some() {
+                super::marks::clear_tabs(&mut pp.tabs, &self.tabs_of(b.style.as_deref()));
+            }
+            let was = self.ppr(&pp, b.style.as_deref(), num, ind, None, None);
+            let who = self.who(&b.author, &b.date);
+            let _ = write!(ppr, "<w:pPrChange {who}><w:pPr>{was}</w:pPr></w:pPrChange>");
+        }
         o.push_str("<w:p>");
         if !ppr.is_empty() {
             let _ = write!(o, "<w:pPr>{ppr}</w:pPr>");
@@ -936,6 +950,12 @@ impl DocxWriter<'_> {
                     let _ = write!(o, "<w:commentRangeEnd w:id=\"{i}\"/><w:r><w:commentReference w:id=\"{i}\"/></w:r>");
                 }
                 Ins::ChangeStart { id, kind, author, date: f } => self.change = Some((*kind, *id, author.clone(), f.clone())),
+                Ins::FormatStart(f) => {
+                    let who = self.who(&f.author, &f.date);
+                    let was = f.before.as_ref().map(|(s, pc)| rpr(pc, s.as_deref().map(|s| self.id(s)).as_deref()));
+                    self.format = Some((who, was));
+                }
+                Ins::FormatEnd => self.format = None,
                 Ins::ChangeEnd(id) => {
                     if self.change.as_ref().is_some_and(|c| c.1 == *id) {
                         self.change = None;
@@ -944,9 +964,15 @@ impl DocxWriter<'_> {
             }
         }
         open.close_all(o);
+        self.format = None;
         o.push_str("</w:p>");
     }
 
+    /// The attributes of a tracked change of format.
+    fn who(&mut self, author: &str, f: &str) -> String {
+        self.formats += 1;
+        format!("w:id=\"{}\" w:author=\"{}\" w:date=\"{}\"", 5_000_000 + self.formats, xml_escape(author), xml_escape(&date(f)))
+    }
     /// A run of text, inside its tracked change if there is one.
     fn run(&self, o: &mut String, rpr: &str, x: &str) {
         let (begin, end) = match &self.change {
@@ -958,7 +984,10 @@ impl DocxWriter<'_> {
         };
         o.push_str(&begin);
         o.push_str("<w:r>");
-        if !rpr.is_empty() {
+        if let Some((who, was)) = &self.format {
+            // What nobody says how it was, was as it is.
+            let _ = write!(o, "<w:rPr>{rpr}<w:rPrChange {who}><w:rPr>{}</w:rPr></w:rPrChange></w:rPr>", was.as_deref().unwrap_or(rpr));
+        } else if !rpr.is_empty() {
             let _ = write!(o, "<w:rPr>{rpr}</w:rPr>");
         }
         o.push_str(x);
@@ -996,8 +1025,13 @@ impl DocxWriter<'_> {
         }
         let fill = c.background.as_ref().map_or("<a:noFill/>".to_string(), |f| format!("<a:solidFill><a:srgbClr val=\"{f}\"/></a:solidFill>"));
         let line = c.border.as_ref().map_or("<a:ln><a:noFill/></a:ln>".to_string(), |x| format!("<a:ln w=\"{}\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill></a:ln>", emu(x.width), x.color));
-        let fit = if c.grows { "<a:spAutoFit/>" } else { "<a:noAutofit/>" };
-        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr><wps:txbx><w:txbxContent>{b}</w:txbxContent></wps:txbx><wps:bodyPr lIns=\"36000\" tIns=\"36000\" rIns=\"36000\" bIns=\"36000\">{fit}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic>");
+        let link = c.link.filter(|l| l.chain <= 65_535 && l.seq <= 65_535);
+        let text = match link {
+            Some(l) if l.seq > 0 => format!("<wps:linkedTxbx id=\"{}\" seq=\"{}\"/>", l.chain, l.seq),
+            _ => format!("<wps:txbx{}><w:txbxContent>{b}</w:txbxContent></wps:txbx>", link.map_or(String::new(), |l| format!(" id=\"{}\"", l.chain))),
+        };
+        let fit = if c.grows && link.is_none() { "<a:spAutoFit/>" } else { "<a:noAutofit/>" };
+        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr>{text}<wps:bodyPr lIns=\"36000\" tIns=\"36000\" rIns=\"36000\" bIns=\"36000\">{fit}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic>");
         let n = self.docpr;
         let d = self.drawing(cx, cy, c.anchor.as_ref(), &format!("Cuadro {n}"), "", &g);
         format!("<mc:AlternateContent><mc:Choice Requires=\"wps\">{d}</mc:Choice></mc:AlternateContent>")
@@ -1111,6 +1145,9 @@ impl DocxWriter<'_> {
             }
         }
         o.push('>');
+        if let Some(f) = &t.float {
+            o.push_str(&f.word());
+        }
         if t.rtl {
             o.push_str("<w:bidiVisual/>");
         }
@@ -1133,6 +1170,9 @@ impl DocxWriter<'_> {
                 _ => "left",
             };
             let _ = write!(o, "<w:jc w:val=\"{v}\"/>");
+        }
+        if let Some(s) = t.cell_spacing {
+            let _ = write!(o, "<w:tblCellSpacing w:w=\"{}\" w:type=\"dxa\"/>", tw(s));
         }
         if let Some(s) = t.indent {
             let _ = write!(o, "<w:tblInd w:w=\"{}\" w:type=\"dxa\"/>", tw(s));

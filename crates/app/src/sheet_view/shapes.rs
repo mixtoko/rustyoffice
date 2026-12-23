@@ -63,6 +63,9 @@ pub fn draw(s: &Shape, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Co
     }
     let face = f.find("Carlito", s.bold, s.italic);
     let t = [Run { text: s.text.clone(), face, size: s.size * PT * z, color: s.color, underline: false, strike: false, rise: 0. }];
+    // Lying down, the letters have the height of the shape for their lines.
+    let (turn, lying) = s.letters();
+    let (x, y, w, h) = if lying { (x + (w - h) / 2., y + (h - w) / 2., h, w) } else { (x, y, w, h) };
     let margin = (9.6 * z).min(w / 8.);
     let lines = compose(&t, Some((w - 2. * margin).max(1.)), h.max(1.) * 2., f);
     let height: f32 = lines.iter().map(|l| l.height()).sum();
@@ -72,7 +75,11 @@ pub fn draw(s: &Shape, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Co
         Place::End => y + h - height - 4.8 * z,
     }
     .max(y);
-    o.push(Command::Clip { x, y, w, h });
+    let (sin, cos) = turn.to_radians().sin_cos();
+    // The clip cannot be turned: it is the box around.
+    let (bw, bh) = (w * cos.abs() + h * sin.abs(), w * sin.abs() + h * cos.abs());
+    o.push(Command::Clip { x: x + (w - bw) / 2., y: y + (h - bh) / 2., w: bw, h: bh });
+    let begin = o.len();
     for l in lines {
         let free = w - 2. * margin - l.width;
         let dx = match s.across {
@@ -83,5 +90,44 @@ pub fn draw(s: &Shape, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Co
         l.paint(&t, x + margin + dx.max(0.), yy + l.asc, o);
         yy += l.height();
     }
+    if turn != 0. {
+        for q in &mut o[begin..] {
+            if let Command::Text { x: tx, y: ty, rotation, .. } = q {
+                let (dx, dy) = (*tx - x - w / 2., *ty - y - h / 2.);
+                (*tx, *ty) = (x + w / 2. + dx * cos - dy * sin, y + h / 2. + dx * sin + dy * cos);
+                *rotation = (*rotation - turn).rem_euclid(360.);
+            }
+        }
+    }
     o.push(Command::EndClip);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn letters_turn_with_their_shape() {
+        let mut f = Fonts::default();
+        let mut text = |s: &Shape| {
+            let mut o = vec![];
+            draw(s, [100., 100., 200., 40.], 1., &mut f, &mut o);
+            o.iter().find_map(|q| if let Command::Text { x, y, rotation, .. } = q { Some((*x, *y, *rotation)) } else { None }).unwrap()
+        };
+        let mut s = Shape { text: "Turned".into(), ..Shape::new("rect") };
+        let (x, y, r) = text(&s);
+        assert!(r == 0. && x > 100. && y > 100. && y < 140.);
+        // Upside down they start at the other side of the middle.
+        s.rotation = 180.;
+        let u = text(&s);
+        assert!((u.0 + x - 400.).abs() < 0.1 && (u.1 + y - 240.).abs() < 0.1 && u.2 == 180., "{u:?}");
+        // To the right, they go down.
+        s.rotation = 90.;
+        let t = text(&s);
+        assert!(t.2 == 270. && (t.1 - 120. - (x - 200.)).abs() < 0.1, "{t:?}");
+        s.upright = true;
+        assert_eq!(text(&s).2, 0.);
+        (s.rotation, s.upright, s.turn) = (0., false, 270.);
+        assert_eq!(text(&s).2, 90.);
+    }
 }

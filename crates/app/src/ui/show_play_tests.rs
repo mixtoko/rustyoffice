@@ -99,6 +99,24 @@ fn what_repeats_until_the_end_of_the_slide_goes_on_and_lets_clicks_through() {
 }
 
 #[test]
+fn a_black_screen_hides_what_is_moving() {
+    let mut b = show(|e, red, _| {
+        e.set_effect(0, &[red], Some((Effect::Rotate, false))).unwrap();
+        e.set_animation_options(0, 0, &Options { repeat: Repeat::UntilSlideEnd, ..Options::default() }).unwrap();
+    });
+    next(&mut b);
+    b.app.advance_step(23_000);
+    let press = |b: &mut Bench| {
+        b.app.key(Key::Char('b'), Mods::default(), Some("b"));
+        frame(b)
+    };
+    assert!(press(&mut b).iter().all(|p| p & 0xFFFFFF == 0));
+    assert!(!b.app.animating(), "nothing to paint meanwhile");
+    assert!(press(&mut b).iter().any(|p| p & 0xFFFFFF == 0xFFFFFF));
+    assert!(b.app.animating(), "it goes on turning");
+}
+
+#[test]
 fn nothing_is_asked_for_once_it_stops() {
     let mut b = show(|e, red, _| {
         e.set_effect(0, &[red], Some((Effect::Wipe(Direction::Left), false))).unwrap();

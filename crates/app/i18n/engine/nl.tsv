@@ -1055,6 +1055,20 @@ la selección coge solo una parte de una sección con nombre: selecciónala ente
 las columnas no van dentro de una tabla: selecciona también texto de fuera	kolommen kunnen niet binnen een tabel: selecteer ook tekst erbuiten
 la tabla es demasiado grande	de tabel is te groot
 las formas dibujadas en las páginas de notas se pierden	de vormen die op de notitiepagina's zijn getekend, gaan verloren
+Los estilos de tabla propios del libro no se guardan en ODS: la tabla vuelve sin estilo.	De eigen tabelstijlen van de werkmap worden niet in ODS opgeslagen: de tabel komt zonder stijl terug.
+el cuadro donde sigue el texto tiene que estar vacío	het vak waar de tekst verdergaat moet leeg zijn
+el documento ya tiene demasiados cuadros enlazados	het document heeft al te veel gekoppelde vakken
+elige otro cuadro, no el mismo	kies een ander vak, niet hetzelfde
+ese cuadro ya está enlazado con otros	dat vak is al aan andere gekoppeld
+ese cuadro ya sigue en otro: quita antes su enlace	dat vak gaat al verder in een ander: verwijder eerst de koppeling
+este cuadro no sigue en otro	dit vak gaat niet verder in een ander
+los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie	beide vakken moeten in dezelfde tekst staan: allebei in het document, of allebei in dezelfde kop- of voettekst
+no se encuentra el cuadro	het vak is niet gevonden
+solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	alleen tekstvakken en vormen met tekst kunnen worden gekoppeld, en niet die in een groep
+son demasiados cuadros enlazados para cambiarlos a la vez	er zijn te veel gekoppelde vakken om ze tegelijk te wijzigen
+Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Koppelingen tussen vormen die geen tekstvak zijn, worden niet in ODT opgeslagen.
+hay demasiados campos	er zijn te veel velden
+los datos no tienen ningún campo «{}»	de gegevens hebben geen veld ‘{}’
 la posición está protegida: se quita en Posición, tamaño y efectos (F4)	de positie is beschermd: dat zet u uit in Positie, grootte en effecten (F4)
 el tamaño está protegido: se quita en Posición, tamaño y efectos (F4)	de grootte is beschermd: dat zet u uit in Positie, grootte en effecten (F4)
 Un campo calculado solo puede ir en los valores	Een berekend veld kan alleen bij de waarden staan

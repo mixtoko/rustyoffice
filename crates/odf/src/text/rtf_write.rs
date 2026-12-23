@@ -658,6 +658,12 @@ impl<'a> RtfWriter<'a> {
             match b {
                 Block::P(p) => self.paragraph(p, e, false),
                 Block::T(t) => {
+                    if t.float.is_some() {
+                        self.warn(super::floating_tables::IN_PLACE);
+                    }
+                    if t.cell_spacing.is_some() {
+                        self.warn("El espacio entre las celdas de una tabla no se guarda en RTF.");
+                    }
                     self.table(t);
                     // Something has to come after a table.
                     if e != End::Par || matches!(v[i + 1..].iter().find(|b| shown(b)), Some(Block::T(_))) {
@@ -910,6 +916,8 @@ impl<'a> RtfWriter<'a> {
                     self.change = Some((*kind, a, date.clone()));
                 }
                 Ins::ChangeEnd(_) => self.change = None,
+                Ins::FormatStart(_) => self.warn(super::docx_read::FORMAT_CHANGES),
+                Ins::FormatEnd => {}
             }
         }
         self.drawn = false;

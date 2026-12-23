@@ -654,7 +654,7 @@ impl App {
                 }
                 let (axis, en) = (if rows { Axis2::Rows } else { Axis2::Columns }, if d == 2 { en + n } else { en });
                 self.internal = None;
-                self.edit_group(|e, l, i| e.insert(l, i, axis, en, n as i64));
+                self.edit_group(|e, l, i| e.insert_formatted(l, i, axis, en, n));
             }
             Action::Hide(rows, hidden) => {
                 self.hide_spans(rows, hidden);

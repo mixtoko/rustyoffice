@@ -12,6 +12,7 @@ pub type Operation<'a> = Box<dyn FnOnce(&mut Editor, Selection) -> Result<Select
 pub(super) mod merge;
 
 mod equation;
+mod linked;
 
 /// What is needed to edit. It exists once the cursor is placed.
 pub(super) struct EditState {
@@ -200,6 +201,10 @@ impl WordView {
         /// Pages without text that a paragraph may have between two that do.
         const GAP: usize = 8;
         let n = self.pages.len();
+        // Linked text boxes may be on any page.
+        if self.in_linked_box(p) {
+            return 0..n;
+        }
         let near = self.editing.as_ref().map_or(0, |e| e.near).min(n.saturating_sub(1));
         let has = |i: &usize| self.pages[*i].texts.iter().any(|t| t.source.p == p);
         let Some(one) = (0..n).flat_map(|d| [near.checked_sub(d), Some(near + d).filter(|i| d > 0 && *i < n)]).flatten().find(has) else { return 0..0 };
@@ -670,6 +675,9 @@ impl WordView {
                         }
                         last
                     })
+                } else if let Some((p, x)) = self.linked_line(b, x, d) {
+                    new_col = Some(x);
+                    Some(p)
                 } else {
                     self.vertical(b, x, d)
                 }

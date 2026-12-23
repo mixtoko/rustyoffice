@@ -486,7 +486,7 @@ fn rows_of_inner_tables_are_split_too() {
 #[test]
 fn a_box_grows_with_its_text() {
     let boxed = |grows: bool| {
-        let bbox = Drawing::Rect { blocks: vec![Block::Paragraph(para(&"word ".repeat(40)))], background: Some(0xFF), border: None, margin: [2.; 4], vertical: Vertical::Top, ellipse: false };
+        let bbox = Drawing::Rect { blocks: vec![Block::Paragraph(para(&"word ".repeat(40)))], background: Some(0xFF), border: None, margin: [2.; 4], vertical: Vertical::Top, ellipse: false, linked: None };
         let drawing = if grows { Drawing::Grows(Box::new(bbox)) } else { bbox };
         let mut a = para("");
         push_run(&mut a, RunContent::Object(Arc::new(Object { alt: String::new(), width: 100., height: 20., anchor: None, drawing })));
