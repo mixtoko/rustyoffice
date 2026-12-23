@@ -478,6 +478,8 @@ pub fn convert(file: &std::path::Path, output: &std::path::Path, pdf: bool) -> R
     });
     let mut app = App::fresh(em, false);
     app.open(file.into());
+    // Nobody can be asked how to read a CSV that leaves doubts: it is read as it seems to be.
+    app.accept_csv();
     let mut requested = false;
     loop {
         while app.is_loading() {
@@ -486,10 +488,10 @@ pub fn convert(file: &std::path::Path, output: &std::path::Path, pdf: bool) -> R
         if requested {
             break;
         }
-        match &app.tabs[0].view {
-            ui::View::Error(e) => return Err(e.clone()),
-            ui::View::Foreign(e) => return Err(e.clone()),
-            _ => {}
+        match app.tabs.first().map(|p| &p.view) {
+            Some(ui::View::Error(e) | ui::View::Foreign(e)) => return Err(e.clone()),
+            Some(_) => {}
+            None => return Err("No se ha podido abrir".into()),
         }
         wait_signatures(&mut app, &rx);
         if let Some(s) = app.signatures_summary() {
@@ -803,6 +805,22 @@ mod tests {
         assert_eq!(english_flags(v(&["--captura", "a.docx", "o.png", "--componente", "rustycalc", "--tam", "800x600"])), v(&["--screenshot", "a.docx", "o.png", "--component", "rustycalc", "--size", "800x600"]));
         assert_eq!(english_flags(v(&["--nuevo", "--", "--nuevo"])), v(&["--new", "--", "--nuevo"]));
         assert_eq!(english_flags(v(&["--new", "--dark"])), v(&["--new", "--dark"]));
+    }
+
+    #[test]
+    fn a_doubtful_csv_is_converted_without_asking() {
+        let d = testdir::TempDir::new("cli-csv");
+        // Lines of different lengths and separators, and a byte that is not of any encoding for sure.
+        for (i, b) in [&b"a;b\n1\xd3"[..], b"a;b,c\n1,2;3\n\"x;y\n", b"7"].iter().enumerate() {
+            let (from, to) = (d.join(format!("{i}.csv")), d.join(format!("{i}.xlsx")));
+            std::fs::write(&from, b).unwrap();
+            convert(&from, &to, false).unwrap();
+            assert!(std::fs::read(&to).unwrap().starts_with(b"PK"));
+        }
+        // And it leaves the other tests without what this one changes in the settings.
+        let before = settings::current().value("a-test").map(str::to_owned);
+        settings::change(|a| a.set("a-test", "1")).unwrap();
+        assert_eq!(settings::current().value("a-test").map(str::to_owned), before);
     }
 
     #[test]
