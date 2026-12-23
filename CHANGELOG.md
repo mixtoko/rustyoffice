@@ -4,6 +4,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Added
+- **The accessibility check is in RustyCalc, RustyImpress and RustyDraw too**, in the Tools menu and before exporting PDF/UA: pictures and charts
+  without alternative text, merged cells, low contrast, links that only show their address, slides without a title and texts read in another
+  order than they are seen. Each can be gone to and put right. The alternative text of a chart of a sheet is also in its menu.
+
 ### Fixed
 - RustyCalc: the wheel stopped at the end of the data, and in a new sheet it did nothing. It goes as far as the sheet does.
 - RustyCalc: what is pasted with the cell scrolled out of sight is brought into view, pictures too, and in a sheet seen from afar a double click

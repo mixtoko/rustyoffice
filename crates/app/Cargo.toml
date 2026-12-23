@@ -9,6 +9,7 @@ autobins=false
 # Typing without a window, for the fuzzer.
 typing=[]
 [dependencies]
+accessibility.workspace=true
 ooxml.workspace=true
 render.workspace=true
 document.workspace=true
