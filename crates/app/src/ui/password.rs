@@ -452,7 +452,9 @@ impl App {
                 None
             }
             SavePurpose::Picture => {
-                self.save_picture(id, &path);
+                if !self.save_object_file(id, &path) {
+                    self.save_picture(id, &path);
+                }
                 None
             }
         }

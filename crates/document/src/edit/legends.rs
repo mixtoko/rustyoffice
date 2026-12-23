@@ -159,7 +159,7 @@ impl Editor {
             }
         };
         let style = self.styles().into_iter().find(|e| e.0 == "+caption" || e.1 == "Leyenda").map(|e| e.0);
-        self.step(sel, false, |e| {
+        let (at, _) = self.step(sel, false, |e| {
             let id = match &style {
                 Some(k) => Some(e.style_id(k)?),
                 None => None,
@@ -213,7 +213,10 @@ impl Editor {
             e.renumber_captions(&all, &mut 0)?;
             let s = TextPos { p: new, i: 0 };
             Ok((s, s))
-        })
+        })?;
+        // What is typed next goes after it, not before its label.
+        let end = TextPos { i: self.len(at.p), ..at };
+        Ok((end, end))
     }
     /// Puts the numbers of these paragraphs with sequences, in order, up to date.
     pub(super) fn renumber_captions(&mut self, sequences: &[u32], changed: &mut usize) -> R<()> {
