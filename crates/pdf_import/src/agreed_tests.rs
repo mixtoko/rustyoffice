@@ -224,3 +224,35 @@ fn what_the_whole_form_says_counts() {
     assert!(told(&crate::hostile::form()));
     assert_eq!(fields(&b, None).unwrap().fields.len(), 6);
 }
+
+/// What signing it does to the file, as it is: nothing of it is touched, and all but the hole of the signature is signed.
+#[test]
+fn signing_a_filled_form_only_adds() {
+    use crate::hostile::{protected, WAYS};
+    use crate::signed::{after, fields as signatures, prepare, After, New};
+    let new = || New { sub_filter: "ETSI.CAdES.detached".into(), time: "D:20260101000000Z".into(), reserve: 64, ..Default::default() };
+    let sign = |b: &[u8]| {
+        let p = prepare(b, &new()).unwrap();
+        let [x, y] = p.ranges();
+        let (from, rest) = (x.len(), y.len());
+        assert!(from > b.len() && x.starts_with(b), "the file is what is signed first");
+        let out = p.finish(&[0xAB; 40]).unwrap();
+        // Between the two pieces, only the figures of the signature.
+        let hole = &out[from..out.len() - rest];
+        assert!(hole.starts_with(b"<ABAB") && hole.ends_with(b"0>") && hole[1..hole.len() - 1].iter().all(u8::is_ascii_hexdigit));
+        assert!(out.starts_with(b));
+        out
+    };
+    let b = filled();
+    let once = sign(&b);
+    assert_eq!(agreed(&once), all(), "and the form still says what it shows");
+    // Signed already: the first signature goes on covering what it did.
+    let twice = sign(&once);
+    assert_eq!(after(&twice, once.len()), After::Signatures);
+    assert_eq!(signatures(&twice).unwrap().fields.len(), 2);
+    // Encrypted, whatever its permissions: it is not signed, and nothing is said to agree.
+    for p in [-4, -3904] {
+        let c = protected(&b, WAYS[0], ["", "owner"], p);
+        assert!(prepare(&c, &new()).is_err() && agreed(&c).is_empty());
+    }
+}

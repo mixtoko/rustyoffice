@@ -1067,6 +1067,8 @@ impl App {
         ooxml::stand_in::renumbered(p.id, id);
         let before = p.id;
         p.previous = p.stamp;
+        // What the file has now may be something else.
+        p.told = Told::default();
         (p.id, p.is_loading, p.stamp, p.note) = (id, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
         p.reloading = matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
         let (id, path, closed) = (p.id, p.path.clone(), p.closed.clone());
