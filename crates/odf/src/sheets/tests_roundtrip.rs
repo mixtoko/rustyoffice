@@ -346,3 +346,29 @@ fn a_very_hidden_sheet() {
     let (_, b, _) = round(&with_parts(&b, &[("xl/workbook.xml", book), ("xl/_rels/workbook.xml.rels", rels), ("xl/worksheets/sheet3.xml", s()), ("xl/worksheets/sheet4.xml", s())]));
     has(&part(&b, "xl/workbook.xml"), &["name=\"H\" sheetId=\"2\" state=\"hidden\"", "name=\"V\" sheetId=\"3\" state=\"veryHidden\""]);
 }
+
+#[test]
+fn a_table_that_says_it_is_almost_the_whole_sheet() {
+    let b = sales("TableStyleMedium2");
+    let t = part(&b, "xl/tables/table1.xml").replace("A1:C4", "A1:XFC1048575").replace("A1:C3", "A1:XFC1048574");
+    let ready = spreadsheet::for_ods(&with_parts(&b, &[("xl/tables/table1.xml", t)])).unwrap().unwrap();
+    // Its first rows have the look of the table; the file does not grow with all the others.
+    has(&part(&ready, "xl/styles.xml"), &["roBase"]);
+    let n = part(&ready, "xl/worksheets/sheet1.xml").len();
+    assert!((1 << 20..64 << 20).contains(&n), "{n}");
+}
+
+#[test]
+fn styles_that_name_themselves() {
+    let ready = spreadsheet::for_ods(&sales("TableStyleMedium2")).unwrap().unwrap();
+    let (o, _, _) = round(&ready);
+    let c = part(&o, "content.xml");
+    for to in ["Default", "ce1", "ce2", "nobody"] {
+        let mut x = c.clone();
+        for k in 0..12 {
+            x = x.replace(&format!("ro:plain=\"ce{k}\""), &format!("ro:plain=\"{to}\""));
+        }
+        let s = part(&o, "styles.xml").replace("style:name=\"Default\"", &format!("style:name=\"Default\" ro:plain=\"{to}\""));
+        assert!(to_xlsx(&with_parts(&o, &[("content.xml", x), ("styles.xml", s)])).is_ok(), "{to}");
+    }
+}

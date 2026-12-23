@@ -10,6 +10,10 @@ use std::sync::Arc;
 /// Where the formulas with references to tables are, for `odf::sheets::from_xlsx`.
 const NOTES: &str = "rustyoffice/structured.xml";
 
+/// Cells of all the tables that get their look as formats. A small file can say that a table is the
+/// whole sheet; the rest of it has its style anyway, that only this program reads.
+const MAX_LOOK: u64 = 2 * MAX_CELLS;
+
 /// The workbook ready for OpenDocument. `None` if it has no tables.
 ///
 /// The formats that come from the style of a table say in `roBase` the one the cell had, and the
@@ -30,15 +34,19 @@ pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
     for h in l.sheets.iter_mut().filter(|h| h.protected) {
         Arc::make_mut(h).protected = false;
     }
+    let mut left = MAX_LOOK;
     for i in 0..l.sheets.len() {
         for k in 0..l.sheets[i].tables.len() {
             let t = l.sheets[i].tables[k].clone();
             let r = t.range;
             // As many rows as can be changed at once.
-            let step = (MAX_CELLS / (r.c1 - r.c0 + 1) as u64).max(1) as u32;
+            let wide = (r.c1 - r.c0 + 1) as u64;
+            let step = (MAX_CELLS / wide).max(1) as u32;
             let mut f0 = r.f0;
             while f0 <= r.f1 {
                 let f1 = r.f1.min(f0.saturating_add(step - 1));
+                let Some(n) = left.checked_sub((f1 - f0 + 1) as u64 * wide) else { break };
+                left = n;
                 e.bake(&mut l, i, &t, Range { f0, f1, ..r }, true)?;
                 f0 = f1 + 1;
             }
