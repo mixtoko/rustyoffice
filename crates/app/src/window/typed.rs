@@ -7,7 +7,7 @@ use winit::keyboard::PhysicalKey;
 /// The letter a shortcut goes by. With Control on a Greek, Cyrillic, Arabic or Hebrew keyboard it
 /// is the Latin one of the same key, as in any other program. Latin ones have theirs already.
 pub(super) fn shortcut(c: char, at: &PhysicalKey, ctrl: bool) -> char {
-    if !ctrl || c < '\u{370}' || !c.is_alphabetic() {
+    if !ctrl || (c as u32) < 0x370 || !c.is_alphabetic() {
         return c;
     }
     let PhysicalKey::Code(k) = at else { return c };

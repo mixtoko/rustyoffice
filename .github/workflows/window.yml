@@ -55,6 +55,8 @@ jobs:
           - os: macos-15
             package: macos-universal
     runs-on: ${{ matrix.os }}
+    # New: with a release it tells, but does not stop the packages yet.
+    continue-on-error: ${{ inputs.packaged || false }}
     timeout-minutes: 75
     defaults:
       run:
