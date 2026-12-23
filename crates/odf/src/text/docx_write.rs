@@ -390,7 +390,11 @@ impl DocxWriter<'_> {
     }
 
     fn settings(&self) -> String {
-        let mut o = format!("{X}<w:settings {NAMESPACES}>");
+        let database = match (&self.d.merge_database, &self.d.merge_source) {
+            (Some([base, table, kind]), None) => format!(" ro:database=\"{}\" ro:table=\"{}\" ro:table-type=\"{}\"", xml_escape(base), xml_escape(table), xml_escape(kind)),
+            _ => String::new(),
+        };
+        let mut o = format!("{X}<w:settings {NAMESPACES}{database}>");
         if page_color(self.d).is_some() {
             o.push_str("<w:displayBackgroundShape/>");
         }

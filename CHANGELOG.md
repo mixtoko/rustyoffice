@@ -55,6 +55,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### In every app
 - Insert Table takes any number of rows and columns: More… under the grid or, in RustyWriter, Table > Insert Table of Any Size… (Ctrl+F12), with its style and the heading row repeated on every page. The grid works with the arrow keys.
+- The macros of an OpenDocument file, and the buttons and events that call them, are kept when it is saved in the same format. They never run. Their signature is not kept, and saving in another format tells that they stay behind.
+- `--screenshot` and `--pdf` do not write over a file of another kind: with the document and the result the other way round, the document was lost.
 - Autocorrect no longer puts a capital after an ellipsis, where the sentence may go on.
 - Emoji are drawn in colours, with their skin tones, if the system has a font for them: some came out as an odd black sign.
 - Tools > Change Keyboard Shortcuts: search a command by its name, press the shortcut it should have (it says so if another command has it), take it away or put all of them back as they were. It applies at once to every open window, and menus and tooltips show the shortcuts in force.
@@ -167,6 +169,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Lists of allowed values with an “and” or a semicolon in them are read from ODS. A copy as CSV keeps the spaces around texts, and pictures of LibreOffice's own kind no longer make an XLSX that Excel calls damaged.
 
 ### RustyWriter
+- A field of a database registered in LibreOffice keeps its database, its table and the value it shows when an ODT is saved.
 - A section that starts with a numbered heading or an item of a list keeps its page, header and footer when an ODT is opened.
 - DOCX, ODT and RTF keep more of each other: uncommon underlines and list numbers, emphasis marks, embossed and boxed letters, the look of the number of a list, the data of the document and the fields that show it, mirrored margins and gutters, what the old form fields ask, and shapes and pictures that are turned and flipped. What a format has no place for is said on saving. Citations read in LibreOffice as they do here.
 - What is typed in a document that was just opened goes in where the text begins, and Ctrl+End to its end: it was lost without a click first.

@@ -343,6 +343,9 @@ impl App {
                         let r = crate::rtf::from_docx(&v.bytes()?)?;
                         ooxml::save_atomic(&path, &r.bytes).map_err(|e| e.to_string())?;
                         lost = r.warnings;
+                        if crate::formats::with_macros(&p.path).is_some() && !lost.iter().any(|w| w == odf::macros::NOTICE) {
+                            lost.push(odf::macros::NOTICE.into());
+                        }
                         return Ok(false);
                     }
                     let own = crate::formats::plain(&p.path);

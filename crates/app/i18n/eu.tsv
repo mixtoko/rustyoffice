@@ -4085,3 +4085,4 @@ Este objeto solo se puede copiar como imagen: no se ha cortado	Objektu hau irudi
 1 imagen	Irudi 1
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Edonork irakurri ahal izango du kopia. PDF bat bere pasahitzarekin babesten da Segurtasuna fitxan, esportatzean.
 Cualquiera podrá leerlos.	Edonork irakurri ahal izango ditu.
+{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} badago lehendik eta beste mota bateko fitxategia da: ez da gainidatziko. Dokumentua doa lehenengo eta emaitza ondoren.
