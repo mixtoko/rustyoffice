@@ -1129,6 +1129,8 @@ fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good:
 
 /// Cells of a workbook that is only read.
 const MAX_CELLS: usize = 1 << 19;
+/// Controls of a workbook that is changed: each change goes through all of them, and there are many.
+const MAX_CONTROLS: usize = 1000;
 
 fn sheets(b: &[u8]) -> bool {
     let xlsx = match odf::kind(b) {
@@ -1164,7 +1166,7 @@ fn sheets(b: &[u8]) -> bool {
         }
     }
     // A click on each control, and all of them saved.
-    if l.sheets.iter().any(|h| !h.controls.is_empty()) {
+    if (1..=MAX_CONTROLS).contains(&l.sheets.iter().map(|h| h.controls.len()).sum::<usize>()) {
         if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
             let mut l = l.clone();
             for i in 0..l.sheets.len().min(MAX_EACH) {
