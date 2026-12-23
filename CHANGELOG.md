@@ -19,6 +19,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Text saved as HTML or plain text has what is written in shapes and text boxes, and the equations.** HTML has the pictures inside
   (up to 10 MB each and 32 MB in all; from there on, and in plain text, their description), and pages that come with pictures inside
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
+- **RustyWriter shows a Word document with the fonts it carries inside**, also in PDF and on paper, as RustyImpress did. For a font
+  that is neither there nor installed, it uses the one the document names in its place, or the usual one of its kind (with serifs,
+  without them, of fixed width).
 
 ### Fixed
 - **What is deleted here is no longer inside the saved file**: the texts of cells and sheets, and the pictures, charts, objects, notes,

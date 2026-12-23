@@ -1504,6 +1504,7 @@ name = "layout"
 version = "0.5.1"
 dependencies = [
  "document",
+ "fontfile",
  "image",
  "ooxml",
  "render",
@@ -2462,6 +2463,7 @@ version = "0.5.1"
 dependencies = [
  "flate2",
  "fontconfig",
+ "fontfile",
  "image",
  "memmap2",
  "ooxml",

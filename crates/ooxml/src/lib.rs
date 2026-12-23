@@ -36,6 +36,7 @@ mod words;
 pub mod dos;
 pub mod drawing_scale;
 pub mod embedded;
+pub mod font_table;
 pub mod groups;
 pub mod untyped;
 pub use text_language::{in_text_language, set_text_language, text_language};
@@ -155,6 +156,8 @@ pub struct Package {
     /// from the properties the first time it is needed.
     pub path: Option<Arc<str>>,
     pub author: Option<String>,
+    /// Its table of fonts once read, and the mark of the part it came from.
+    fonts: Option<(u64, Arc<font_table::FontTable>)>,
 }
 
 impl Package {
@@ -183,7 +186,7 @@ impl Package {
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None };
+        let mut q = Package { zip: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None, fonts: None };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -212,7 +215,7 @@ impl Package {
             return Err(Error::Large);
         }
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None })
+        Ok(Package { zip: Some(zip), index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None, fonts: None })
     }
 
     pub fn exists(&self, n: &str) -> bool {
