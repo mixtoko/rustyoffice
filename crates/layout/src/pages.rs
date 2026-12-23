@@ -397,8 +397,13 @@ impl<'a> Engine<'a> {
             let mut starts = vec![0.];
             for i in 0..clean.len() {
                 let y = starts[i];
-                self.room = (s.height - y).max(0.);
-                starts.push(if y > s.height { y } else { y + self.stack_up(&clean[i..i + 1], w).iter().map(|p| p.height).sum::<f32>() });
+                if y > s.height {
+                    starts.push(y);
+                    continue;
+                }
+                // For this one only: what is left over would cut what is stacked next.
+                self.room = s.height - y;
+                starts.push(y + self.stack_up(&clean[i..i + 1], w).iter().map(|p| p.height).sum::<f32>());
             }
             let boxes = floating.into_iter().map(|(i, o)| (starts[i], o)).collect();
             self.story_objects(boxes, footer, &mut h, k);
