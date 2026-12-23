@@ -219,6 +219,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - PDF import: JPEG 2000 pictures, also as soft masks.
 - Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
   with the real size of every page instead of the largest one for all.
+- In Writer, the arrow keys and Page Down no longer take the cursor from the last line of a page into its footer or its footnotes, where what was typed went unnoticed.
+- In Writer, there is a cursor after replacing everything, and going to a search result takes the cursor there: before, what was typed next was lost or went elsewhere.
+- The macros of an ODS, ODP or ODG file are told to be left out when it is saved, as those of ODT were.
+- Cut, Copy and Paste are in the context menu of pictures, shapes and charts in Writer and Calc too.
+
 ## [0.4.4-alpha] - 2026-12-22
 
 ### Fixed

@@ -117,9 +117,9 @@ impl App {
         let tab = self.tabs.get_mut(self.current)?;
         let tab_id = tab.id;
         let View::Slides(v) = &mut tab.view else { return None };
-        let s = v.access_slide();
+        let (master, s) = (v.master_status(), v.access_slide());
         let mut slide = Node::new(Role::Group);
-        let what = if s.drawing { trf!("Página {} de {}", s.index + 1, s.count) } else { trf!("Diapositiva {} de {}", s.index + 1, s.count) };
+        let what = if let Some(m) = master { m } else if s.drawing { trf!("Página {} de {}", s.index + 1, s.count) } else { trf!("Diapositiva {} de {}", s.index + 1, s.count) };
         slide.set_label(if s.title.is_empty() { what } else { format!("{what}: {}", s.title) });
         slide.set_bounds(bounds(s.rect));
         slide.add_action(Ax::Focus);
