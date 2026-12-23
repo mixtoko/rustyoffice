@@ -67,6 +67,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   that were still in Spanish: line ends and dashes in RustyDraw, mail merge, recovery copies, error bars, line spacing of styles. Errors in a formula are
   explained in it too, and not always in English.
 ### Fixed
+- No capital after the abbreviations of each language ("usw.", "ecc.", "dpto."), "EE. UU." or, in German, Polish and Basque, an
+  ordinal ("am 3. Mai"); and "nº" is not underlined as a mistake.
 - **A comment in a header, a footer or a note, or text with a note pasted in one of them**, left a DOCX that other programs do not
   open. Comments go only in the text now, and what is pasted there comes without the note. A document saved so is said on opening
   it, and saving it repairs it: the comments of a header go to the start of the text, and of a note that is nowhere else its words

@@ -311,14 +311,40 @@ pub fn quotes(lang: &str) -> [char; 4] {
     }
 }
 
+/// What each language writes with a full stop in the middle of a sentence; the first ones, all.
+#[rustfmt::skip]
+const ABBREVIATIONS: [(&str, &[&str]); 12] = [
+    ("", &["etc", "sr", "sra", "srta", "sres", "dr", "dra", "ud", "uds", "vd", "vds", "d", "dña", "pág", "págs", "núm", "cap", "ej", "aprox", "tel", "av", "avda", "fig", "vol", "vs", "cf", "pp", "c", "mr", "mrs", "ms", "st", "min", "seg", "máx", "mín"]),
+    ("en", &["no", "nos", "approx", "dept", "inc", "ltd", "jr", "art", "ed", "eds", "prof", "gen", "rev", "ave", "blvd", "misc", "min", "max"]),
+    ("es", &["art", "arts", "ed", "dpto", "prov", "pza", "tfno", "tlf", "izq", "dcha", "máx", "mín", "prof", "profa", "admón", "ctra", "depto", "vto", "ntra", "excmo", "excma", "ilmo", "ilma"]),
+    ("ca", &["art", "ed", "pàg", "núm", "tel", "prof", "màx", "mín", "pl", "ctra", "dta", "esq"]),
+    ("gl", &["art", "ed", "páx", "prof", "máx", "mín", "pza", "dta", "esq"]),
+    ("pt", &["art", "ed", "prof", "profa", "exmo", "exma", "máx", "mín", "ref", "séc"]),
+    ("de", &["usw", "bzw", "ca", "nr", "nrn", "str", "evtl", "ggf", "inkl", "exkl", "zzgl", "mio", "mrd", "vgl", "bzgl", "abs", "geb", "std", "hr", "fr", "prof", "bd", "hrsg", "sog", "tgl", "mtl", "jan", "feb", "aug", "sept", "okt", "nov", "dez"]),
+    ("fr", &["art", "ed", "éd", "env", "réf", "tél", "chap", "max", "min", "janv", "févr", "juil"]),
+    ("it", &["ecc", "dott", "ing", "sig", "pag", "pagg", "art", "ed", "avv", "prof", "rag", "geom", "arch", "spett", "egr", "gent", "rif", "nr"]),
+    ("nl", &["enz", "bijv", "bv", "blz", "nr", "mevr", "dhr", "ca", "incl", "excl", "resp", "jl", "afd", "prof", "max", "min"]),
+    ("pl", &["np", "itd", "itp", "ul", "tzw", "tzn", "tj", "ok", "nr", "str", "prof", "inż", "mgr", "hab", "godz", "al", "pl", "im"]),
+    ("eu", &["zk", "zb", "or", "orr", "tel", "jn", "and", "adib"]),
+];
+
 /// The word before the full stop is an abbreviation or an initial: no new sentence.
-pub fn is_abbreviation(before: &str) -> bool {
-    const LIST: [&str; 40] = [
-        "etc", "sr", "sra", "srta", "sres", "dr", "dra", "ud", "uds", "vd", "vds", "d", "dña", "pág", "págs", "núm", "art", "cap", "ej", "aprox", "tel", "av", "avda", "fig", "vol", "ed", "vs", "cf", "pp", "c", "mr", "mrs", "ms", "st", "no", "approx", "dept", "inc", "ltd", "jr",
-    ];
+pub fn is_abbreviation(before: &str, lang: &str) -> bool {
     let t = before.trim_end_matches('.');
-    let w: String = t.chars().rev().take_while(|c| c.is_alphabetic()).collect::<Vec<_>>().into_iter().rev().collect();
-    w.chars().count() == 1 || LIST.contains(&w.to_lowercase().as_str())
+    let last = |f: fn(char) -> bool| t.chars().rev().take(40).take_while(|c| f(*c)).collect::<Vec<_>>().into_iter().rev().collect::<String>();
+    let lang = language(lang);
+    let w = last(char::is_alphabetic);
+    if w.is_empty() {
+        // «Am 3. Mai»: these write the ordinals with a full stop.
+        let n = last(|c| c.is_ascii_digit());
+        return (1..=2).contains(&n.len()) && !t[..t.len() - n.len()].ends_with(['.', ',', ':', '/']) && matches!(lang.as_str(), "de" | "pl" | "eu");
+    }
+    let mut c = w.chars();
+    let (a, b, more) = (c.next(), c.next(), c.next().is_some());
+    // An initial, or the plural of one: «EE. UU.», «SS. MM.», «pp.».
+    let doubled = !more && a == b && a.is_some_and(char::is_uppercase);
+    let l = w.to_lowercase();
+    b.is_none() || doubled || ABBREVIATIONS.iter().any(|(k, v)| (k.is_empty() || *k == lang) && v.contains(&l.as_str()))
 }
 
 /// Ends a word: the corrections of that word happen when one of these is typed.
@@ -466,7 +492,7 @@ pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, s
             let previous = body[..t0].trim_end_matches(|c: char| c.is_whitespace() || "¿¡\"«“'‘(-—–".contains(c));
             let starts = previous.is_empty() && start;
             // After an ellipsis the sentence may go on: «empezó a las 9… y acabó».
-            let after_full_stop = previous.ends_with(['.', '!', '?']) && !previous.ends_with("..") && !is_abbreviation(previous) && !table.ends_in_abbreviation(previous);
+            let after_full_stop = previous.ends_with(['.', '!', '?']) && !previous.ends_with("..") && !is_abbreviation(previous, lang) && !table.ends_in_abbreviation(previous);
             if starts || after_full_stop {
                 let m: Vec<char> = v[0].to_uppercase().collect();
                 w.splice(0..1, m);
@@ -610,6 +636,14 @@ mod tests {
         // Abbreviations, initials and what is not a word keep their case.
         assert_eq!(f("vino el sr. pérez, la j. garcía etc. y más. www.ejemplo.com. 3 pisos. iPhone "), "Vino el sr. pérez, la j. garcía etc. y más. www.ejemplo.com. 3 pisos. iPhone ");
         assert_eq!(f("¿qué tal? «bien» "), "¿Qué tal? «Bien» ");
+        assert_eq!(f("los EE. UU. con ellos. dije que no. luego el art. tres del dpto. de aquí, nº 12. después "), "Los EE. UU. con ellos. Dije que no. Luego el art. tres del dpto. de aquí, nº 12. Después ");
+        assert_eq!(f("fríelo 5 min. a fuego lento "), "Fríelo 5 min. a fuego lento ");
+        // Each language has its own, and some write the ordinals with a full stop.
+        let g = |s, l| type_chars(s, &o, l, Place::Text).0;
+        assert_eq!(g("brot usw. und ca. zehn. am 3. und 4. mai. im jahr 2026. dann ", "de"), "Brot usw. und ca. zehn. Am 3. und 4. mai. Im jahr 2026. Dann ");
+        assert_eq!(g("er kostet 3,50. dann ", "de"), "Er kostet 3,50. Dann ");
+        assert_eq!(g("pane ecc. e il sig. rossi. poi ", "it"), "Pane ecc. e il sig. rossi. Poi ");
+        assert_eq!(g("see no. five, usw. and ", "en"), "See no. five, usw. And ");
         // Not at the start of a paragraph if the text does not start one.
         let t = Table::default();
         assert_eq!(on_type("hola ", &o, &t, "es", Place::Text, false), None);
