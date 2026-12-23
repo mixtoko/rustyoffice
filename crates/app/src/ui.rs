@@ -682,6 +682,8 @@ pub struct App {
     /// Where the last menu was opened.
     menu_pos: (f32, f32),
     values_only: bool,
+    /// The last letters copied in a slide, with their format.
+    copied_text: Option<Box<presentation::edit::TextClip>>,
     /// Number of the last search, and the one still running in another thread.
     search_seq: u64,
     searching: Option<Arc<AtomicBool>>,
@@ -932,6 +934,7 @@ impl App {
             menu_pos: (0., 0.),
             menu_levels: vec![],
             values_only: false,
+            copied_text: None,
             search_seq: 0,
             searching: None,
             target: None,
@@ -2830,7 +2833,7 @@ impl App {
             match self.view() {
                 Some(View::Sheet(_)) => self.paste_sheet(s, values),
                 Some(View::Word(_)) => self.paste_word(s, values),
-                Some(View::Slides(_)) => self.paste_slides(s),
+                Some(View::Slides(_)) => self.paste_slides(s, values),
                 _ => {}
             }
         }

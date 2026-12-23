@@ -421,6 +421,7 @@ impl Editor {
         let mut cells = vec![];
         let mut merged = vec![];
         let mut pieces = vec![];
+        let mut apart: Option<(Vec<u32>, Vec<u32>)> = None;
         // Rows or columns already put.
         let mut at = 0;
         let last = v.len() - 1;
@@ -429,14 +430,23 @@ impl Editor {
             let r = if k < last || v.len() > 1 { h.in_use(*r) } else { *r };
             let c = Self::copy(l, i, r, String::new(), false);
             let (df, dc) = if down { (at, 0) } else { (0, at) };
-            let (tf, tc) = ((first.f0 + df) as i64 - c.range.f0 as i64, (first.c0 + dc) as i64 - c.range.c0 as i64);
+            let (rows, cols) = (c.range.f1 - c.range.f0 + 1, c.range.c1 - c.range.c0 + 1);
+            // A single one may be of whole columns or rows.
+            if v.len() == 1 {
+                apart = c.apart.clone();
+            } else {
+                let (from_rows, from_cols) = apart.get_or_insert_default();
+                if down || k == 0 {
+                    from_rows.extend((0..rows).map(|f| c.source((f, 0)).0));
+                }
+                if !down || k == 0 {
+                    from_cols.extend((0..cols).map(|q| c.source((0, q)).1));
+                }
+            }
             pieces.push(Spread { from: c.range, to: Range { f0: first.f0 + df, c0: first.c0 + dc, f1: first.f0 + df + c.range.f1 - c.range.f0, c1: first.c0 + dc + c.range.c1 - c.range.c0 }, transpose: false });
-            cells.extend(c.cells.into_iter().map(|(f, q, e, mut x, value)| {
-                x.formula = x.formula.map(|t| functions::shift(&t, tf, tc));
-                (f + df, q + dc, e, x, value)
-            }));
+            cells.extend(c.cells.into_iter().map(|(f, q, e, x, value)| (f + df, q + dc, e, x, value)));
             merged.extend(c.merged.into_iter().map(|m| Range { f0: m.f0 + df, f1: m.f1 + df, c0: m.c0 + dc, c1: m.c1 + dc }));
-            at += if down { c.range.f1 - c.range.f0 + 1 } else { c.range.c1 - c.range.c0 + 1 };
+            at += if down { rows } else { cols };
         }
         if cells.len() as u64 > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());
@@ -444,7 +454,7 @@ impl Editor {
         let carries = if h.has_filtered(mark.f0, mark.f1) { Default::default() } else { CellRules::gathered(h, &pieces) };
         let one = h.in_use(first);
         let range = if down { Range { f0: first.f0, f1: first.f0 + at - 1, ..one } } else { Range { c0: first.c0, c1: first.c0 + at - 1, ..one } };
-        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, notes: vec![], rules: vec![], carries })
+        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, notes: vec![], rules: vec![], carries, apart })
     }
     /// Removes several spans of rows or columns in one step.
     pub fn remove_spans(&mut self, l: &mut Workbook, i: usize, axis: Axis2, v: &[(u32, u32)]) -> R<()> {

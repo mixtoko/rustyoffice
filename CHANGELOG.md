@@ -23,6 +23,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **RustyCalc: copying a filtered list with its total gave `#REF!` in the total** when many rows were hidden. The same with several ranges
+  copied at once, and Paste Special > Link linked to rows that were not the copied ones.
+- **RustyImpress: text copied inside a slide keeps its format when pasted**: letters, levels, bullets and links. Ctrl+Shift+V pastes only
+  the text.
+- **RustyImpress: the frame of a table is as tall as its rows** when the file says something else, as those of LibreOffice do. Moving
+  such a table, or one with rows taller than they say, also made its rows taller.
+- ODP: the rows of a table fill its frame when it is taller than them, as in LibreOffice.
 - **The columns of an Excel workbook are as wide on paper as Excel prints them**, by the digits of its font: 5 to 7 % more than on
   screen with the usual ones. Pages end in the same column, and fitting to pages gives the same scale. A sheet with settings for its
   pages that do not say the paper is Letter, as in Excel.
