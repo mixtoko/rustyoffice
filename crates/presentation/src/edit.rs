@@ -32,6 +32,7 @@ mod embedded;
 pub mod sounds;
 mod label;
 mod sorter;
+pub(crate) mod sections;
 pub use media::{MediaClip, MediaPlay, MediaStart, ALL_SLIDES};
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
@@ -113,6 +114,8 @@ struct Slide {
     comments: Option<Arc<Vec<Comment>>>,
     /// Its own size, when it is not that of the document (`page_size`).
     size: Option<(f32, f32)>,
+    /// The section it is in.
+    section: Option<Arc<sections::Section>>,
     fresh: bool,
     changed: bool,
     /// Changes with every change: used to know what has to be drawn again.
@@ -144,7 +147,7 @@ impl Slide {
             (Some(a), Some(b)) => a.0.root == b.0.root && a.1.root == b.1.root,
             (a, b) => a.is_none() && b.is_none(),
         };
-        read && (&self.part, self.sid, &self.rid, self.size) == (&o.part, o.sid, &o.rid, o.size) && kept(&self.notes, &o.notes) && kept(&self.comments, &o.comments)
+        read && (&self.part, self.sid, &self.rid, self.size) == (&o.part, o.sid, &o.rid, o.size) && kept(&self.section, &o.section) && kept(&self.notes, &o.notes) && kept(&self.comments, &o.comments)
     }
 }
 fn kept<T>(a: &Option<Arc<T>>, b: &Option<Arc<T>>) -> bool {
@@ -381,8 +384,9 @@ impl Editor {
             };
             let Some(r) = rels.get(&rid).filter(|r| !r.external && q.exists(&r.target)) else { return Err("falta una diapositiva".into()) };
             next_sid = next_sid.max(sid);
-            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, comments: None, size: page_size::of_sld_id(&s.to_node()).filter(|t| *t != (reader.width, reader.height)), fresh: false, changed: false, show: slides.len() as u64 + 1 }));
+            slides.push(Arc::new(Slide { part: r.target.clone(), sid, rid, x: None, notes: None, comments: None, section: None, size: page_size::of_sld_id(&s.to_node()).filter(|t| *t != (reader.width, reader.height)), fresh: false, changed: false, show: slides.len() as u64 + 1 }));
         }
+        sections::read(&pres, &mut slides);
         if slides.len() > MAX_SLIDES {
             return Err("tiene demasiadas diapositivas para editarla".into());
         }
@@ -801,7 +805,7 @@ impl Editor {
         let (sid, show) = (self.next_sid, self.next_version);
         self.next_sid += 1;
         self.next_version += 1;
-        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, comments: None, size: None, fresh: true, changed: true, show }
+        Slide { part, sid, rid, x: Some(Box::new((xml, rels))), notes, comments: None, section: None, size: None, fresh: true, changed: true, show }
     }
     /// Empty slide with a layout, after `following` (or at the beginning). Returns its position.
     pub fn new_slide(&mut self, following: Option<usize>, layout: usize) -> R<usize> {
@@ -831,6 +835,7 @@ impl Editor {
                 x.1 = rels;
             }
             e.state.slides.insert(i, Arc::new(fresh));
+            e.settle(i..i + 1, false);
             Ok(i)
         })
     }
@@ -894,6 +899,7 @@ impl Editor {
             xml.scope.clear();
             let mut fresh = e.new_slide_xml(xml, empty_rels(), notes);
             fresh.size = d.size;
+            fresh.section = d.section.clone();
             fresh.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
             let r = e.rels_for_copy(&rels, dir_of(&d.part))?;
             if let Some(x) = fresh.x.as_deref_mut() {
@@ -945,7 +951,9 @@ impl Editor {
         }
         self.make(None, |e| {
             let d = e.state.slides.remove(de);
-            e.state.slides.insert(a.min(e.num()), d);
+            let a = a.min(e.num());
+            e.state.slides.insert(a, d);
+            e.settle(a..a + 1, a < de);
             Ok(())
         })
     }
@@ -1514,6 +1522,7 @@ impl Editor {
         if !list.children.is_empty() {
             insert(&mut pres.root, list, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz"]);
         }
+        self.write_sections(&mut pres);
         self.write_show(&mut pres, &mut pres_rels, &mut new_ct, &mut written)?;
         self.write_table_styles(&mut pres_rels, &mut new_ct, &mut written)?;
         // Content types.

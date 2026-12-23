@@ -4706,3 +4706,14 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Ru
 Guardar como imagen…	Save as Image…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Some conditional formats or validations are in too many pieces: they did not go with the cells.
 {} con fórmula	{} with a formula
+menú::Sección	Section
+Añadir una sección…	Add section…
+Sección nueva	New section
+Sección predeterminada	Default section
+Sección sin título	Untitled section
+ahí ya empieza una sección	a section already starts there
+esta diapositiva no está en ninguna sección	this slide is not in any section
+Subir la sección	Move section up
+Bajar la sección	Move section down
+Quitar la sección sin sus diapositivas	Remove section, keep its slides
+Eliminar la sección y sus diapositivas	Delete section and its slides

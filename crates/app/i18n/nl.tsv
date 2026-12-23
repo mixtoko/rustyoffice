@@ -4641,3 +4641,14 @@ RustyOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	Ru
 Guardar como imagen…	Opslaan als afbeelding…
 Hay formatos condicionales o validaciones en demasiados trozos: no han ido con las celdas.	Sommige voorwaardelijke opmaak of validaties bestaan uit te veel stukken: ze zijn niet met de cellen meegegaan.
 {} con fórmula	{} met een formule
+menú::Sección	Sectie
+Añadir una sección…	Sectie toevoegen…
+Sección nueva	Nieuwe sectie
+Sección predeterminada	Standaardsectie
+Sección sin título	Naamloze sectie
+ahí ya empieza una sección	daar begint al een sectie
+esta diapositiva no está en ninguna sección	deze dia zit in geen enkele sectie
+Subir la sección	Sectie omhoog
+Bajar la sección	Sectie omlaag
+Quitar la sección sin sus diapositivas	Sectie verwijderen, dia’s behouden
+Eliminar la sección y sus diapositivas	Sectie met dia’s verwijderen

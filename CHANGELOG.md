@@ -5,6 +5,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyImpress has sections** (Slide > Section, and the right button in the panel of slides): stretches of slides with a name, over the
+  first slide of each. They are chosen, renamed, moved and deleted with their slides, and come from and go to PPTX and ODP, those of
+  LibreOffice included.
 - **A chart can be saved as a picture**, from its menu, and in RustyCalc, RustyImpress and RustyDraw a picture as it was put in.
 - **While a file is edited, LibreOffice and RustyOffice in another computer say that it is open and by whom**, with the same
   file beside it that LibreOffice leaves. Only looking at it leaves nothing.
@@ -15,6 +18,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **Adding, moving or deleting slides keeps the sections of a PPTX right.** The list was left as it came, with slides that were gone and
+  without the new ones.
 - **RustyDraw and RustyImpress: the everyday gestures with shapes leave the same as in LibreOffice Draw.** Over 350 of them were done
   in both, and what was different without a reason is now the same:
   - A shape is chosen by what it draws. A click inside one without fill, or by the empty corner of an oval, takes what is seen there

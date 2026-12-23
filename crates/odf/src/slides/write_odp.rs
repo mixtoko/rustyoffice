@@ -422,8 +422,10 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
     let (open, close) = if drawing {
         ("<office:drawing>".to_string(), "</office:drawing>".to_string())
     } else {
-        let show = super::show::to_odp(&p.show, &|k| p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1))));
-        (format!("<office:presentation{}>{footers}", p.first.map_or(String::new(), |n| format!(" ro:first-number=\"{n}\""))), format!("{show}</office:presentation>"))
+        let name = |k: usize| p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1)));
+        let show = super::show::to_odp(&p.show, &name);
+        let sections = super::sections::write(&p.slides, &|k| name(k).unwrap_or_default());
+        (format!("<office:presentation{}>{footers}", p.first.map_or(String::new(), |n| format!(" ro:first-number=\"{n}\""))), format!("{sections}{show}</office:presentation>"))
     };
     let before = format!(
         "{HEADER}<office:document-content {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body>{open}",

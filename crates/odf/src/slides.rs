@@ -32,6 +32,7 @@ mod table_style;
 pub(crate) mod read_odp;
 pub(crate) mod read_pptx;
 pub(crate) mod model;
+mod sections;
 mod show;
 pub mod to_sheet;
 pub mod to_writer;
