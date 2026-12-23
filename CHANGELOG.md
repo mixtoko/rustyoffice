@@ -172,7 +172,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pivot tables have calculated fields: Calculated Field… in the panel of the table or in its menu makes one with a formula over the other fields (`=Sales*21%`), and it can be changed and removed. Those of Excel are read and worked out again when the table is refreshed. ODS has none, and it is told when saving.
 - A formula that ODF cannot say, such as one still half written, comes back from an ODS as it was typed instead of as a text in the names of the file.
 - Alt+= over a selection with a blank column at the end adds the rows too, and the grand total.
-- Typing something the column already has, such as a `T` under the title `Turno`, no longer completes it to the longer word on Enter.
+- Typing something the column already has, such as a `T` under the title `Turno`, no longer completes it to the longer word on Enter. Nor does a single letter in a column that already has others.
+- Rows and columns put in among others take their format, as a line more in an invoice; just under the titles, that of the data.
+- Columns of a CSV or a pivot table with texts in capitals are wide enough to read them whole.
 
 ### RustyWriter
 - A field of a database registered in LibreOffice keeps its database, its table and the value it shows when an ODT is saved.

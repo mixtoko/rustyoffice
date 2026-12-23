@@ -16,6 +16,8 @@ const MAX_LEN: usize = 255;
 pub struct ColumnIndex {
     /// Lowercased text and the text as written, sorted by the first; one per lowercased text.
     entries: Vec<(String, String)>,
+    /// Some are a single letter: a column of shifts, sizes or answers, where each letter is whole.
+    codes: bool,
 }
 
 impl ColumnIndex {
@@ -44,7 +46,8 @@ impl ColumnIndex {
         }
         dedup(&mut entries);
         entries.truncate(MAX_ENTRIES);
-        ColumnIndex { entries }
+        let codes = entries.iter().any(|e| e.0.chars().nth(1).is_none());
+        ColumnIndex { entries, codes }
     }
     pub fn len(&self) -> usize {
         self.entries.len()
@@ -56,7 +59,7 @@ impl ColumnIndex {
     /// longer than it. None if `typed` is already one of them: a column of `T` and `N` under a
     /// title `Turno` is filled with letters.
     pub fn complete(&self, typed: &str) -> Option<&str> {
-        if typed.is_empty() {
+        if typed.is_empty() || self.codes && typed.chars().nth(1).is_none() {
             return None;
         }
         let low = typed.to_lowercase();
@@ -105,6 +108,10 @@ mod tests {
         assert_eq!(x.complete(""), None);
         let l = book(&[(0, 0, "Turno"), (1, 0, "t"), (2, 0, "N")]);
         assert_eq!(ColumnIndex::build(&l, 0, 0, 10).complete("T"), None, "it is there as it is");
+        // Nor a letter among letters: an `L` under `Luis`.
+        let l = book(&[(0, 0, "Luis"), (1, 0, "M")]);
+        let x = ColumnIndex::build(&l, 0, 0, 10);
+        assert_eq!((x.complete("l"), x.complete("lu")), (None, Some("Luis")));
         // The row being typed is not its own suggestion.
         assert_eq!(ColumnIndex::build(&l, 0, 0, 2).complete("p"), None);
     }

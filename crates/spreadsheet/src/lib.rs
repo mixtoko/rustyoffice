@@ -56,6 +56,7 @@ mod places;
 pub use pivot_edit::Target;
 mod in_place;
 mod inherit;
+mod insert_format;
 pub mod input;
 pub mod styles;
 pub mod eval;
