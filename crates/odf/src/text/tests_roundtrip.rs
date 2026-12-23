@@ -160,6 +160,25 @@ fn a_flipped_and_turned_shape_with_its_shadow() {
     has(&d, &["rot=\"1800000\" flipH=\"1\"", "<a:outerShdw ", "Only a title"]);
 }
 
+/// The box of a group reaches the corners of what is turned in it: in the line, it takes their place.
+#[test]
+fn the_box_of_a_group_has_its_turned_shapes() {
+    let sp = |x: u32, turn: u32| format!("<wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm rot=\"{turn}\"><a:off x=\"{x}\" y=\"400000\"/><a:ext cx=\"1000000\" cy=\"400000\"/></a:xfrm><a:prstGeom prst=\"rect\"/><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></wps:spPr><wps:bodyPr/></wps:wsp>");
+    let read = |turn: u32| {
+        let b = format!("<w:p><w:r><w:drawing><wp:inline><wp:extent cx=\"4000000\" cy=\"1200000\"/><wp:docPr id=\"1\" name=\"G\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\"><wpg:wgp><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"4000000\" cy=\"1200000\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"4000000\" cy=\"1200000\"/></a:xfrm></wpg:grpSpPr>{}{}</wpg:wgp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>", sp(0, 0), sp(2_000_000, turn));
+        let d = body(&b).1;
+        // In hundredths of a million, from its first shape.
+        let number = |t: &str, k: &str| t.split(&format!(" {k}=\"")).nth(1).unwrap().split('"').next().unwrap().parse::<f64>().unwrap() / 10_000.;
+        let size = d.split("<wp:extent").nth(1).unwrap();
+        let group = d.split("<a:chOff").nth(1).unwrap();
+        let first = group.split("<a:off").nth(1).unwrap();
+        [number(size, "cx"), number(size, "cy"), number(first, "y") - number(group, "y")].map(f64::round)
+    };
+    assert_eq!(read(0), [300., 40., 0.]);
+    // Standing, it is as high as it was wide, and the other is halfway.
+    assert_eq!(read(5_400_000), [270., 100., 30.]);
+}
+
 #[test]
 fn a_turned_picture_with_its_line_and_an_old_box() {
     let autos = r##"<style:style style:name="f" style:family="graphic"><style:graphic-properties fo:border="2pt solid #c00000" style:mirror="horizontal"/></style:style>"##;

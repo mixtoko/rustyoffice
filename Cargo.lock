@@ -211,6 +211,7 @@ dependencies = [
  "encryption",
  "flate2",
  "image",
+ "interop",
  "layout",
  "libc",
  "log",

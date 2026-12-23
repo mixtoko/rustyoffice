@@ -3,6 +3,7 @@
 //! The tests are in `tests/`.
 pub mod calc;
 pub mod slides;
+pub mod strict;
 pub mod writer;
 
 /// A document as OOXML, and what must still be in it wherever it is saved.
