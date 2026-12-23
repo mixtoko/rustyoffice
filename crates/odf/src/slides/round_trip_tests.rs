@@ -320,3 +320,36 @@ fn animated_text_is_in_the_build_list() {
     let id = p.split("spid=\"").nth(1).unwrap().split('"').next().unwrap();
     assert!(p.contains(&format!("<p:bldLst><p:bldP spid=\"{id}\" grpId=\"0\" animBg=\"1\"/></p:bldLst>")), "{p}");
 }
+
+/// Saving after a small change leaves the rest of the file as it was.
+#[test]
+fn a_small_change_only_touches_its_slide() {
+    let parts = |b: &[u8]| -> std::collections::BTreeMap<String, Vec<u8>> {
+        let mut z = zip::ZipArchive::new(std::io::Cursor::new(b.to_vec())).unwrap();
+        (0..z.len()).map(|i| {
+            let mut f = z.by_index(i).unwrap();
+            let mut v = vec![];
+            std::io::Read::read_to_end(&mut f, &mut v).unwrap();
+            (f.name().unwrap().to_string(), v)
+        }).collect()
+    };
+    let changed = |a: &[u8], b: &[u8]| {
+        let (a, b) = (parts(a), parts(b));
+        let names: std::collections::BTreeSet<&String> = a.keys().chain(b.keys()).collect();
+        names.into_iter().filter(|n| a.get(*n) != b.get(*n)).cloned().collect::<Vec<_>>()
+    };
+    let fixed = |n: &str| std::fs::read(format!("{}/tests/fixtures/{n}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    for before in [fixed("slides.pptx"), super::to_pptx(&fixed("slides.odp")).unwrap().bytes] {
+        let mut e = presentation::edit::Editor::new(before.clone()).unwrap();
+        e.insert_shape(0, 0, [20., 60., 80., 60.]).unwrap();
+        let after = e.bytes().unwrap();
+        assert!(parts(&before).keys().eq(parts(&after).keys()));
+        // The list of slides and the relationships may be written again, with the same in them.
+        let same = |n: &String| n.ends_with(".rels") || n == "[Content_Types].xml" || n == "ppt/presentation.xml";
+        assert_eq!(changed(&before, &after).into_iter().filter(|n| !same(n)).collect::<Vec<_>>(), ["ppt/slides/slide1.xml"]);
+        let odp = |b: &[u8]| super::from_pptx(b).unwrap().bytes;
+        assert_eq!(changed(&odp(&before), &odp(&after)), ["content.xml"]);
+        e.undo(false);
+        assert!(changed(&before, &e.bytes().unwrap()).iter().all(same));
+    }
+}
