@@ -2113,7 +2113,6 @@ Opciones de separación silábica	Opcje dzielenia wyrazów
 Zona de separación (cm)	Strefa dzielenia wyrazów (cm)
 Opciones de separación silábica…	Opcje dzielenia wyrazów…
 Actualizar fórmulas	Aktualizuj formuły
-Ancho (cm; vacío: automático)	Szerokość (cm; puste: automatycznie)
 Dividir tabla	Podziel tabelę
 Formato del número	Format liczb
 Fórmula…	Formuła…
@@ -2122,7 +2121,6 @@ Permitir que las filas se partan entre páginas	Zezwalaj na dzielenie wierszy mi
 Pon el cursor en una celda de una tabla	Umieść kursor w komórce tabeli
 Propiedades de la tabla	Właściwości tabeli
 Propiedades de la tabla…	Właściwości tabeli…
-Repetir la primera fila en cada página	Powtarzaj pierwszy wiersz na każdej stronie
 Sangría desde la izquierda (cm)	Wcięcie od lewej (cm)
 Unir con la tabla siguiente	Połącz z następną tabelą
 Sencilla	Prosta
@@ -4206,6 +4204,30 @@ Modo quiosco	Tryb kiosku
 Vuelve al principio sin uso (s)	Zaczyna od nowa po bezczynności (s)
 escribe un tiempo entre 1 y {} segundos	wpisz czas od 1 do {} sekund
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	W trybie kiosku kliknięcia i klawisze nie zmieniają slajdu: tylko czasy i łącza. Esc kończy.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Zmiany wprowadzone tutaj dotyczą całego tekstu z tym stylem.
+Convertir tabla en texto…	Przekształć tabelę w tekst…
+Convertir texto en tabla…	Przekształć tekst w tabelę…
+Buscar solo en lo elegido (Alt+X)	Szukaj tylko w zaznaczeniu (Alt+X)
+Elegir todos	Zaznacz wszystkie
+No distinguir los acentos (Alt+Q)	Ignoruj znaki diakrytyczne (Alt+Q)
+Ancho (cm o %; vacío: automático)	Szerokość (cm lub %; puste: automatycznie)
+El ancho va del 1 al 100 %	Szerokość może wynosić od 1 do 100 %
+Filas de título, que se repiten en cada página	Wiersze nagłówka, powtarzane na każdej stronie
+Junto al párrafo siguiente	Razem z następnym akapitem
+Las filas de título van de 0 a 100	Wierszy nagłówka może być od 0 do 100
+Toda la tabla en una página, si cabe	Cała tabela na jednej stronie, jeśli się mieści
+Escribe la separación	Wpisz separator
+La primera fila son los títulos	Pierwszy wiersz to nagłówek
+Otra separación	Inny separator
+Separación entre celdas	Separator między komórkami
+Un párrafo por celda	Jeden akapit na komórkę
+Repetir la primera fila en cada página	Powtarzaj pierwszy wiersz na każdej stronie
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Nagłówki poziomu 1 nie są numerowane: użyj „Numeracja nagłówków…”
+La etiqueta es una palabra o dos, sin número	Etykieta to jedno lub dwa słowa, bez numeru
+Otra etiqueta	Inna etykieta
+Entre el número y el texto	Między numerem a tekstem
+Número del capítulo delante, con	Numer rozdziału przed nim, z
+(sin él)	(brak)
 Abajo a la derecha	U dołu po prawej
 Abajo a la izquierda	U dołu po lewej
 Arriba a la derecha	U góry po prawej
@@ -4319,9 +4341,90 @@ Encabezado de sección	Nagłówek sekcji
 Dos objetos	Dwie zawartości
 Solo el título	Tylko tytuł
 Subtítulo	Podtytuł
+Cantidad	Liczba
+Media	Średnia
+Error típico	Błąd standardowy
+Imagen de la diapositiva	Obraz slajdu
+Software libre ({})	Wolne oprogramowanie ({})
+Combinado {}	Korespondencja {}
+No se ha podido combinar: {}	Nie udało się scalić: {}
+No se ha podido hacer el PDF: {}	Nie udało się utworzyć PDF: {}
+no se ha guardado {}: {}	nie zapisano {}: {}
+La hoja {}	Arkusz {}
+Registro {}	Rekord {}
+No se ha recuperado {}	Nie odzyskano {}
+copia {}	kopia {}
+Insertar: {}	Wstaw: {}
+Exacto {} pt	Dokładnie {} pt
+Mínimo {} pt	Co najmniej {} pt
+Usuario	Użytkownik
+Campo	Pole
+Imagen externa	Obraz zewnętrzny
+Imagen {} no compatible	Nieobsługiwany obraz {}
+Objeto incrustado	Obiekt osadzony
+Escenario	Scenariusz
+Cota	Linia wymiarowa
+Sin punta	Bez grotu
+Flecha fina	Cienka strzałka
+Raya y punto	Kreska i kropka
+Rayas largas	Długie kreski
+{}–{} de {}	{}–{} z {}
+(texto demasiado largo)	(zbyt długi tekst)
+no se han guardado las preferencias: {}	nie zapisano preferencji: {}
+no se puede leer la plantilla: {}	nie można odczytać szablonu: {}
 Contenido izquierdo	Zawartość po lewej
 Contenido derecho	Zawartość po prawej
-Imagen de la diapositiva	Obraz slajdu
+Sumar (Alt+=)	Suma (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Tak jak dla pierwszej komórki zakresu, np. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Liczba, tekst lub formuła zaczynająca się od =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Wpisz wartości rozdzielone średnikami lub zakres, np. =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Daty, np. 31.12.2025, lub formuła, np. =DZIŚ()
+Números, o una fórmula que empiece por =	Liczby lub formuła zaczynająca się od =
+no hay escritorio gráfico: {}	brak pulpitu graficznego: {}
+no se puede crear la ventana: {}	nie można utworzyć okna: {}
+no se puede ejecutar {}: {}	nie można uruchomić {}: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Wpisz na przykład: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Wartości rozdzielone średnikami lub zakres, np. =$A$1:$A$9
+entre	pomiędzy
+contiene	zawiera
+hoy	dzisiaj
+ayer	wczoraj
+duplicados	zduplikowane
+superiores	największe
+inferiores	najmniejsze
+cancelado	anulowano
+puntos	punkty
+lista	gotowa
+imprimiendo	drukuje
+parada	zatrzymana
+Raya ______	Linia ______
+{} copias	kopie: {}
+{} combinado.pdf	{} korespondencja.pdf
+{} registros, {} elegidos	rekordy: {}, wybrane: {}
+ele	litera l
+grado	stopień
+euro	euro
+libra	funt
+yen	jen
+centavo	cent
+infinito	nieskończoność
+sumatorio	suma sumowanie
+integral	całka
+pi	pi
+micro	mikro
+alfa	alfa
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	fi
+estrella	gwiazda
+rombo	romb
+arroba	małpa at
+almohadilla	krzyżyk kratka
+Entero	Całkowita
 Título y contenido	Tytuł i zawartość
 Organizar los objetos	Rozmieść obiekty
 Ajustar a la celda	Dopasuj do komórki

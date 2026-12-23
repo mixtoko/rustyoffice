@@ -78,7 +78,7 @@ impl Info {
             Some((UNIX_EPOCH + Duration::new(s, ns.min(999_999_999) as u32), n))
         });
         let protected = a.value("cifrada").map(|v| v == "entera");
-        Some(Info { protected, path, title: a.value("titulo").unwrap_or("Sin título").to_string(), ext, date: a.value("fecha").and_then(|f| f.parse().ok()).unwrap_or(0), stamp })
+        Some(Info { protected, path, title: a.value("titulo").unwrap_or(crate::lang::tr("Sin título")).to_string(), ext, date: a.value("fecha").and_then(|f| f.parse().ok()).unwrap_or(0), stamp })
     }
 }
 

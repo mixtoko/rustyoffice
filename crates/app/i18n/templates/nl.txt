@@ -1,0 +1,142 @@
+=letter
+L {name}
+L [Straat en huisnummer]
+L [Postcode en plaats]
+L [Telefoon] · [E-mail]
+P
+L [Bedrijf of instelling]
+L [Naam van de ontvanger]
+L [Functie]
+L [Straat en huisnummer]
+L [Postcode en plaats]
+P
+P [Plaats], {date}
+P
+B Betreft: [reden van de brief]
+P Geachte heer/mevrouw [achternaam],
+J [Eerste alinea: stel uzelf voor en leg in enkele regels uit waarom u schrijft.]
+J [Tweede alinea: werk de informatie, het verzoek of het voorstel uit met de nodige gegevens.]
+J [Laatste alinea: bedank voor de aandacht en vermeld hoe u te bereiken bent.]
+P Met vriendelijke groet,
+P
+P
+P {name}
+=curriculum
+T {name}
+C [Beroep of functie waarop je solliciteert]
+P [Telefoon] · [E-mail] · [Plaats] · [Website of professioneel profiel]
+1 Profiel
+J [Twee of drie regels over wie je bent, waar je goed in bent en wat je zoekt.]
+1 Werkervaring
+2 [Functie], [Bedrijf]
+I [Maand en jaar van begin] – [Maand en jaar van einde of ‘heden’] · [Plaats]
+* [Resultaat of verantwoordelijkheid, liefst met cijfers]
+* [Ander resultaat of andere verantwoordelijkheid]
+2 [Vorige functie], [Bedrijf]
+I [Periode] · [Plaats]
+* [Resultaat of verantwoordelijkheid]
+1 Opleiding
+2 [Diploma]
+I [School of universiteit] · [Jaar]
+1 Talen
+* Nederlands: moedertaal
+* [Taal]: [niveau, bijvoorbeeld B2]
+1 Vaardigheden
+* [Hulpmiddelen, programma’s of technische kennis]
+* [Persoonlijke vaardigheden]
+=report
+T [Titel van het rapport]
+S [Ondertitel, afdeling of project]
+P {name} · {date}
+1 1. Samenvatting
+J [Vat in één alinea het doel, de bevindingen en de aanbevelingen samen.]
+1 2. Inleiding
+J [Achtergrond: waarom dit rapport is gemaakt en wat het omvat.]
+1 3. Uitwerking
+2 3.1. [Paragraaf]
+J [Gegevens, analyse en toelichting.]
+H Onderdeel|Waarde|Opmerking
+W [Onderdeel]|[Waarde]|[Opmerking]
+W [Onderdeel]|[Waarde]|[Opmerking]
+W [Onderdeel]|[Waarde]|[Opmerking]
+P
+2 3.2. [Paragraaf]
+J [Gegevens, analyse en toelichting.]
+1 4. Conclusies
+J [Wat er uit de analyse blijkt.]
+1 5. Aanbevelingen
+* [Eerste aanbeveling]
+* [Tweede aanbeveling]
+=fax
+F Fax of memo
+W Aan:|[Naam en bedrijf]
+W Van:|{name}
+W Fax of telefoon:|[Nummer]
+W Datum:|{date}
+W Onderwerp:|[Onderwerp]
+W Pagina’s:|[Aantal, inclusief deze]
+P
+P ☐ Dringend     ☐ Ter beoordeling     ☐ Graag antwoord     ☐ Ter informatie
+1 Bericht
+J [Schrijf hier uw bericht.]
+=bill
+[KvK- en btw-nummer]
+[Straat en huisnummer]
+[Postcode en plaats]
+[Telefoon] · [E-mail]
+Klant
+[Naam of bedrijfsnaam]
+Datum
+Omschrijving
+Aantal
+Prijs per stuk
+Bedrag
+Subtotaal
+btw
+TOTAAL
+=invoice
+Factuur
+FACTUUR
+Factuurnummer
+[{year}-001]
+Betaling: [overschrijving naar rekening NL00 BANK 0000 0000 00]
+Vervaldatum: [30 dagen na de factuurdatum]
+=quote
+Offerte
+OFFERTE
+Offertenummer
+[O-{year}-001]
+Geldig tot
+Korting
+Voorwaarden: [levertijd, betaling, garantie…]
+Akkoord van de klant (handtekening en datum):
+=expenses
+Uitgaven
+Maandelijkse uitgaven {year}
+Vul de inkomsten en uitgaven van elke maand in: totalen, gemiddelde en besparing worden vanzelf berekend.
+Categorie
+Totaal
+Gemiddeld
+Inkomsten
+Uitgaven
+Wonen (huur of hypotheek)
+Elektriciteit
+Water
+Gas
+Internet en telefoon
+Boodschappen
+Vervoer
+Verzekeringen
+Gezondheid
+Onderwijs
+Vrije tijd
+Overig
+Totale uitgaven
+Gespaard
+% gespaard
+=timetable
+Weekrooster
+Weekrooster
+Week van [datum]
+Tijd
+Bezet

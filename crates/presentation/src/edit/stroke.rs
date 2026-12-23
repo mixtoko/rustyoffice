@@ -439,7 +439,7 @@ impl Editor {
                     t => format!("<{p}:nvPr><{p}:extLst><{p}:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\"{t}/></{p}:ext></{p}:extLst></{p}:nvPr>", page::ODF_URI),
                 };
                 let (name, geo) = if connector || geo.is_some() { ("Conector", geo.unwrap_or("straightConnector1")) } else if arrowheads.iter().any(|p| *p != "none") { ("Flecha", "straightConnector1") } else { ("Línea", "line") };
-                let name = crate::own_name(name);
+                let name = ooxml::word(name);
                 Ok(format!("<{p}:cxnSp><{p}:nvCxnSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvCxnSpPr>{c}</{p}:cNvCxnSpPr>{own}</{p}:nvCxnSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom><{a}:ln w=\"19050\">{ln}</{a}:ln></{p}:spPr>{}</{p}:cxnSp>", xfrm_txt(a, g), style(p, a, 1, 0, "tx1")))
             },
             |x| {
@@ -505,7 +505,7 @@ impl Editor {
                 let fill = if closed { "" } else { " fill=\"none\"" };
                 let geo = format!("<{a}:custGeom><{a}:avLst/><{a}:gdLst/><{a}:ahLst/><{a}:cxnLst/><{a}:rect l=\"l\" t=\"t\" r=\"r\" b=\"b\"/><{a}:pathLst><{a}:path w=\"{w}\" h=\"{h}\"{fill}>{path}</{a}:path></{a}:pathLst></{a}:custGeom>");
                 let (name, est, ln) = if closed { ("Polígono", style(p, a, 2, 1, "lt1"), String::new()) } else { ("Línea a mano alzada", style(p, a, 1, 0, "tx1"), format!("<{a}:noFill/><{a}:ln w=\"19050\"/>")) };
-                let name = crate::own_name(name);
+                let name = ooxml::word(name);
                 Ok(format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}{geo}{ln}</{p}:spPr>{est}</{p}:sp>", xfrm_txt(a, g)))
             },
             |_| {},
@@ -659,7 +659,8 @@ impl Editor {
             let x1 = bboxes.iter().map(|c| c[0] + c[2]).fold(f32::MIN, f32::max);
             let y1 = bboxes.iter().map(|c| c[1] + c[3]).fold(f32::MIN, f32::max);
             let (off, ext) = (format!("x=\"{}\" y=\"{}\"", emu(x0), emu(y0)), format!("cx=\"{}\" cy=\"{}\"", emu(x1 - x0), emu(y1 - y0)));
-            let s = format!("<{pp}:grpSp><{pp}:nvGrpSpPr><{pp}:cNvPr id=\"{n}\" name=\"{} {n}\"/><{pp}:cNvGrpSpPr/><{pp}:nvPr/></{pp}:nvGrpSpPr><{pp}:grpSpPr><{pa}:xfrm><{pa}:off {off}/><{pa}:ext {ext}/><{pa}:chOff {off}/><{pa}:chExt {ext}/></{pa}:xfrm></{pp}:grpSpPr></{pp}:grpSp>", crate::own_name("Grupo"));
+            let called = ooxml::word("Grupo");
+            let s = format!("<{pp}:grpSp><{pp}:nvGrpSpPr><{pp}:cNvPr id=\"{n}\" name=\"{called} {n}\"/><{pp}:cNvGrpSpPr/><{pp}:nvPr/></{pp}:nvGrpSpPr><{pp}:grpSpPr><{pa}:xfrm><{pa}:off {off}/><{pa}:ext {ext}/><{pa}:chOff {off}/><{pa}:chExt {ext}/></{pa}:xfrm></{pp}:grpSpPr></{pp}:grpSp>");
             let mut group = x.0.from_text(&s);
             group.children.extend(children.into_iter().map(Child::E));
             let id = group.id;

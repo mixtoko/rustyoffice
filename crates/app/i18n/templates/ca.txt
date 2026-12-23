@@ -1,0 +1,144 @@
+=letter
+R {name}
+R [Adreça]
+R [Codi postal i ciutat]
+R [Telèfon] · [Correu electrònic]
+P
+L [Nom del destinatari]
+L [Càrrec]
+L [Empresa o institució]
+L [Adreça]
+L [Codi postal i ciutat]
+P
+D [Ciutat], {date}
+P
+B Assumpte: [motiu de la carta]
+P Benvolgut Sr. / Benvolguda Sra. [cognom],
+J [Primer paràgraf: presenteu-vos i expliqueu en poques línies el motiu pel qual escriviu.]
+J [Segon paràgraf: desenvolupeu la informació, la petició o la proposta amb les dades necessàries.]
+J [Paràgraf final: agraïu l’atenció i indiqueu com es poden posar en contacte amb vós.]
+P Atentament,
+P
+P
+P {name}
+=curriculum
+T {name}
+C [Professió o lloc al qual optes]
+P [Telèfon] · [Correu electrònic] · [Ciutat] · [Web o perfil professional]
+1 Perfil
+J [Dues o tres línies sobre qui ets, què saps fer bé i què busques.]
+1 Experiència
+2 [Lloc de treball], [Empresa]
+I [Mes i any d’inici] - [Mes i any de fi o «actualitat»] · [Ciutat]
+* [Assoliment o responsabilitat, millor amb xifres]
+* [Un altre assoliment o responsabilitat]
+2 [Lloc de treball anterior], [Empresa]
+I [Dates] · [Ciutat]
+* [Assoliment o responsabilitat]
+1 Formació
+2 [Títol]
+I [Centre] · [Any]
+1 Idiomes
+* Català: nadiu
+* [Idioma]: [nivell, per exemple B2]
+1 Habilitats
+* [Eines, programes o coneixements tècnics]
+* [Habilitats personals]
+=report
+T [Títol de l’informe]
+S [Subtítol, departament o projecte]
+P {name} · {date}
+1 1. Resum
+J [Resumeix en un paràgraf l’objectiu, el que s’ha trobat i el que es recomana.]
+1 2. Introducció
+J [Context: per què es fa aquest informe i què abasta.]
+1 3. Desenvolupament
+2 3.1. [Apartat]
+J [Dades, anàlisi i explicacions.]
+H Concepte|Valor|Comentari
+W [Concepte]|[Valor]|[Comentari]
+W [Concepte]|[Valor]|[Comentari]
+W [Concepte]|[Valor]|[Comentari]
+P
+2 3.2. [Apartat]
+J [Dades, anàlisi i explicacions.]
+1 4. Conclusions
+J [El que es conclou de l’anàlisi.]
+1 5. Recomanacions
+* [Primera recomanació]
+* [Segona recomanació]
+=fax
+F Fax o nota
+W Per a:|[Nom i empresa]
+W De:|{name}
+W Fax o telèfon:|[Número]
+W Data:|{date}
+W Assumpte:|[Assumpte]
+W Pàgines:|[Nombre, incloent-hi aquesta]
+P
+P ☐ Urgent     ☐ Per revisar     ☐ Respondre     ☐ Per a la vostra informació
+1 Missatge
+J [Escriviu aquí el missatge.]
+=bill
+[NIF]
+[Adreça]
+[Codi postal i ciutat]
+[Telèfon] · [Correu electrònic]
+Client
+[Nom o raó social]
+Data
+Concepte
+Quantitat
+Preu unitari
+Import
+Base imposable
+IVA
+TOTAL
+=invoice
+Factura
+FACTURA
+Núm. de factura
+[{year}-001]
+Forma de pagament: [transferència al compte ES00 0000 0000 0000 0000 0000]
+Venciment: [30 dies des de la data de la factura]
+=quote
+Pressupost
+PRESSUPOST
+Número
+[P-{year}-001]
+Vàlid fins al
+Dte.
+Condicions: [termini de lliurament, forma de pagament, garantia…]
+Acceptat pel client (signatura i data):
+=withholding
+Retenció IRPF
+=expenses
+Pressupost
+Pressupost mensual {year}
+Escriu els ingressos i les despeses de cada mes: els totals, la mitjana i l’estalvi es calculen sols.
+Categoria
+Total
+Mitjana
+Ingressos
+Despeses
+Habitatge (lloguer o hipoteca)
+Llum
+Aigua
+Gas
+Internet i telèfon
+Menjar
+Transport
+Assegurances
+Salut
+Educació
+Lleure
+Altres
+Total de despeses
+Estalvi
+% d’estalvi
+=timetable
+Horari
+Horari setmanal
+Setmana del [data]
+Hora
+Ocupades

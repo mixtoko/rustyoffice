@@ -75,7 +75,7 @@ fn sender(p: &EventLoopProxy<Sent>, to: To) -> EventSender {
 fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool>, start: Instant, socket: Option<PathBuf>, listen: impl FnOnce(EventSender)) -> Result<(), String> {
     crate::ui::allow_show_sounds();
     let mut b = EventLoop::<Sent>::with_user_event();
-    let event_loop = crate::platform::prepare_event_loop(&mut b).build().map_err(|e| format!("no hay escritorio gráfico: {e}"))?;
+    let event_loop = crate::platform::prepare_event_loop(&mut b).build().map_err(|e| trf!("no hay escritorio gráfico: {}", e))?;
     event_loop.set_control_flow(ControlFlow::Wait);
     let proxy = event_loop.create_proxy();
     let em = sender(&proxy, To::Window(1));
@@ -224,7 +224,7 @@ impl<P: Screen> Shell<P> {
         let app = self.find(To::Last).and_then(|f| f.app.another(number, em.clone()))?;
         let mut f = Frame::new(number, app, em, self.clipboard.clone(), Instant::now());
         if let Err(m) = f.open_window(e) {
-            eprintln!("{}: no se puede crear la ventana: {m}", f.app.id());
+            eprintln!("{}: {}", f.app.id(), trf!("no se puede crear la ventana: {}", m));
             return None;
         }
         self.next += 1;
@@ -290,7 +290,7 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
     fn resumed(&mut self, e: &ActiveEventLoop) {
         for f in &mut self.frames {
             if let Err(m) = f.open_window(e) {
-                eprintln!("{}: no se puede crear la ventana: {m}", f.app.id());
+                eprintln!("{}: {}", f.app.id(), trf!("no se puede crear la ventana: {}", m));
                 std::process::exit(1);
             }
         }

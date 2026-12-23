@@ -1,0 +1,139 @@
+=letter
+L {name}
+L [Street address]
+L [City, State ZIP code]~[City and postcode]
+P [Phone] · [Email]
+P {date}
+L [Recipient's name]
+L [Job title]
+L [Company or organization]~[Company or organisation]
+L [Street address]
+P [City, State ZIP code]~[City and postcode]
+B Subject: [reason for writing]
+P Dear Mr./Ms. [last name]:~Dear Mr/Ms [surname],
+J [First paragraph: introduce yourself and say in a few lines why you are writing.]
+J [Second paragraph: set out the information, request or proposal with the details the reader needs.]
+J [Closing paragraph: thank the reader for their time and say how you can be reached.]
+P Sincerely,~Yours sincerely,
+P
+P
+P {name}
+=curriculum
+T {name}
+C [Profession or position you are applying for]
+P [Phone] · [Email] · [City] · [Website or professional profile]
+1 Profile
+J [Two or three lines about who you are, what you do well and what you are looking for.]
+1 Experience
+2 [Position], [Company]
+I [Start month and year] – [End month and year, or “present”] · [City]
+* [Achievement or responsibility, ideally with figures]
+* [Another achievement or responsibility]
+2 [Previous position], [Company]
+I [Dates] · [City]
+* [Achievement or responsibility]
+1 Education
+2 [Degree or qualification]
+I [School or university] · [Year]
+1 Languages
+* English: native
+* [Language]: [level, for example fluent]~[Language]: [level, for example B2]
+1 Skills
+* [Tools, software or technical knowledge]
+* [Personal skills]
+=report
+T [Report title]
+S [Subtitle, department or project]
+P {name} · {date}
+1 1. Summary
+J [Sum up in one paragraph the purpose, the findings and what is recommended.]
+1 2. Introduction
+J [Background: why this report was written and what it covers.]
+1 3. Findings
+2 3.1. [Section]
+J [Data, analysis and explanations.]
+H Item|Value|Comment
+W [Item]|[Value]|[Comment]
+W [Item]|[Value]|[Comment]
+W [Item]|[Value]|[Comment]
+P
+2 3.2. [Section]
+J [Data, analysis and explanations.]
+1 4. Conclusions
+J [What the analysis shows.]
+1 5. Recommendations
+* [First recommendation]
+* [Second recommendation]
+=fax
+F Fax or Memo
+W To:|[Name and company]
+W From:|{name}
+W Fax or phone:|[Number]
+W Date:|{date}
+W Subject:|[Subject]
+W Pages:|[Number, including this one]
+P
+P ☐ Urgent     ☐ For review     ☐ Please reply     ☐ For your information
+1 Message
+J [Write your message here.]
+=bill
+[Tax ID]~[VAT or tax number]
+[Street address]
+[City, State ZIP code]~[City and postcode]
+[Phone] · [Email]
+Bill to
+[Person or company name]
+Date
+Description
+Quantity
+Unit price
+Amount
+Subtotal
+VAT
+TOTAL
+=invoice
+Invoice
+INVOICE
+Invoice no.
+[{year}-001]
+Payment: [check, card or transfer to account number …]~Payment: [bank transfer to account number …]
+Due: [30 days from the invoice date]
+=quote
+Quote
+QUOTE
+Quote no.
+[Q-{year}-001]
+Valid until
+Disc.
+Terms: [delivery time, payment, warranty…]
+Accepted by the client (signature and date):
+=expenses
+Budget
+Monthly budget {year}
+Type in the income and expenses of each month: totals, averages and savings work themselves out.
+Category
+Total
+Average
+Income
+Expenses
+Housing (rent or mortgage)
+Electricity
+Water
+Gas
+Internet and phone
+Food
+Transportation~Transport
+Insurance
+Health
+Education
+Leisure
+Other
+Total expenses
+Savings
+% saved
+=timetable
+Timetable
+Weekly timetable
+Week of [date]
+Time
+Busy

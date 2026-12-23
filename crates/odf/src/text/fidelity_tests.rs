@@ -490,3 +490,121 @@ fn a_level_alone_has_no_number() {
     let heads: Vec<bool> = c.split("<text:h ").skip(1).map(|h| h[..h.find('>').unwrap()].contains("text:is-list-header=\"true\"")).collect();
     assert_eq!(heads, [false, true], "{c}");
 }
+
+/// The frames of the page come before the text, not in its header.
+#[test]
+fn a_frame_of_the_page_is_not_lost_in_the_header() {
+    let frame = r#"<draw:frame text:anchor-type="page" text:anchor-page-number="1" svg:x="3cm" svg:y="4cm" svg:width="5cm"><draw:text-box fo:min-height="1cm"><text:p>Marco</text:p></draw:text-box></draw:frame><text:p>Cuerpo</text:p>"#;
+    let b = odt("", "", frame, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:p>Cabecera</text:p></style:header></style:master-page>"#);
+    let d = to_docx(&b).unwrap().bytes;
+    assert!(part(&d, "word/document.xml").contains("Marco"));
+    assert!(!part(&d, "word/header1.xml").contains("Marco"));
+    assert!(part(&from_docx(&d).unwrap().bytes, "content.xml").contains("Marco"));
+}
+
+/// A frame straight inside a header, after its text or without any, stays in the header.
+#[test]
+fn a_frame_at_the_end_of_a_header_is_kept() {
+    let frame = r#"<draw:frame text:anchor-type="page" svg:x="3cm" svg:y="1cm" svg:width="5cm"><draw:text-box fo:min-height="1cm"><text:p>Marco</text:p></draw:text-box></draw:frame>"#;
+    for before in ["<text:p>Cabecera</text:p>", ""] {
+        let b = odt("", "", "<text:p>Cuerpo</text:p>", &format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header>{before}{frame}</style:header><style:footer><text:p>Pie</text:p></style:footer></style:master-page>"#));
+        let d = to_docx(&b).unwrap().bytes;
+        let q = ooxml::Package::from_bytes(d.clone()).unwrap();
+        let with: Vec<String> = q.names().filter(|n| n.starts_with("word/") && n.ends_with(".xml")).filter(|n| part(&d, n).contains("Marco")).map(|n| n.to_string()).collect();
+        assert!(with.len() == 1 && with[0].starts_with("word/header"), "{with:?}");
+        assert!(part(&from_docx(&d).unwrap().bytes, "styles.xml").contains("Marco"));
+    }
+}
+
+/// For LibreOffice, a frame of the page relative to the paragraph is relative to the page.
+#[test]
+fn the_paragraph_of_a_frame_of_the_page_is_the_page() {
+    let x = |anchor: &str| {
+        let auto = r#"<style:style style:name="f1" style:family="graphic"><style:graphic-properties style:horizontal-pos="from-left" style:horizontal-rel="paragraph" style:vertical-pos="from-top" style:vertical-rel="page"/></style:style>"#;
+        let f = format!(r#"<draw:frame draw:style-name="f1" text:anchor-type="{anchor}" svg:x="3cm" svg:y="4cm" svg:width="5cm" svg:height="1cm"><draw:text-box><text:p>Marco</text:p></draw:text-box></draw:frame>"#);
+        let body = if anchor == "page" { format!("{f}<text:p>Cuerpo</text:p>") } else { format!("<text:p>{f}Cuerpo</text:p>") };
+        part(&to_docx(&odt(auto, "", &body, "")).unwrap().bytes, "word/document.xml")
+    };
+    assert!(x("page").contains(r#"<wp:positionH relativeFrom="page">"#));
+    assert!(x("paragraph").contains(r#"<wp:positionH relativeFrom="column">"#));
+}
+
+/// The first page has a header of its own and the next ones have none: each text starts where it should.
+#[test]
+fn only_the_first_page_leaves_room_for_its_header() {
+    let masters = r#"<style:master-page style:name="Standard" style:page-layout-name="pm1" style:next-style-name="Next"><style:header><text:p>Cabecera</text:p></style:header></style:master-page><style:master-page style:name="Next" style:page-layout-name="pm3"/>"#;
+    let b = odt("", "", &"<text:p>Cuerpo</text:p>".repeat(120), masters);
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
+    let s = s.replace(r#"fo:min-height="0cm" fo:margin-bottom="0.5cm""#, r#"fo:min-height="4cm" fo:margin-bottom="0.5cm""#);
+    let second = r#"<style:page-layout style:name="pm3"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin="1.5cm"/></style:page-layout></office:automatic-styles>"#;
+    q.set("styles.xml", s.replacen("</office:automatic-styles>", second, 1).into_bytes());
+    let d = open(&to_docx(&q.write().unwrap()).unwrap().bytes);
+    let s = &d.sections[0];
+    assert!(s.title_page);
+    assert!((s.margin[0] - 1.5 * 28.35).abs() < 0.5, "{}", s.margin[0]);
+    let p = layout::layout(&d, &mut render::Fonts::default());
+    let top = |k: usize| p[k].texts.iter().filter(|t| &*t.shape.text == "Cuerpo").map(|t| t.y).fold(f32::MAX, f32::min) / 28.35;
+    assert!((top(0) - 6.).abs() < 0.1 && (top(1) - 1.5).abs() < 0.1, "{} {}", top(0), top(1));
+}
+
+/// What a header cannot be: huge pictures and letters, tables without columns.
+#[test]
+fn an_impossible_header_leaves_a_page() {
+    for x in [r#"<text:p><draw:frame text:anchor-type="as-char" svg:width="1cm" svg:height="99999999cm"><draw:text-box/></draw:frame></text:p>"#, r#"<table:table><table:table-row/></table:table>"#, "", &"<text:p/>".repeat(3000)] {
+        let b = odt("", "", "<text:p>Cuerpo</text:p>", &format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header>{x}</style:header></style:master-page>"#));
+        let d = open(&to_docx(&b).unwrap().bytes);
+        assert!(d.sections[0].margin.iter().all(|m| m.is_finite() && *m >= 0.));
+        let p = layout::layout(&d, &mut render::Fonts::default());
+        assert!(p.len() < 10 && p.iter().any(|p| p.texts.iter().any(|t| &*t.shape.text == "Cuerpo")));
+    }
+}
+
+/// With a line on some side, the padding of the others also separates the text.
+#[test]
+fn the_padding_of_a_side_without_a_line_is_space() {
+    let styles = r#"<style:style style:name="Rule" style:family="paragraph"><style:paragraph-properties fo:margin-top="10pt" fo:margin-bottom="5pt" fo:padding="8pt" fo:border-left="none" fo:border-right="none" fo:border-top="none" fo:border-bottom="1pt solid #000000"/></style:style><style:style style:name="Child" style:family="paragraph" style:parent-style-name="Rule"><style:paragraph-properties fo:margin-top="20pt"/></style:style><style:style style:name="Plain" style:family="paragraph"><style:paragraph-properties fo:margin-top="10pt" fo:padding="8pt" fo:border="none"/></style:style>"#;
+    let d = open(&to_docx(&odt(styles, "", r#"<text:p text:style-name="Rule">a</text:p><text:p text:style-name="Child">b</text:p><text:p text:style-name="Plain">c</text:p>"#, "")).unwrap().bytes);
+    let p: Vec<_> = d.sections[0].blocks.iter().filter_map(|b| if let document::Block::Paragraph(p) = b { Some((p.prop.before, p.prop.after)) } else { None }).collect();
+    assert_eq!(p[..3], [(18., 5.), (28., 5.), (10., 0.)]);
+}
+
+/// The picture or gradient of a page, all over the paper or within its margins, and the colour of its header.
+#[test]
+fn the_page_has_its_background() {
+    let page = |properties: &str, inside: &str, style: &str, header: &str| {
+        let master = format!(r#"<style:master-page style:name="Standard" style:page-layout-name="pmX" draw:style-name="dpX">{header}</style:master-page>"#);
+        let b = odt(r##"<draw:gradient draw:name="G" draw:style="linear" draw:start-color="#ff0000" draw:end-color="#0000ff" draw:angle="0"/><draw:fill-image draw:name="A" xlink:href="Pictures/a.png"/>"##, "", "<text:p>Cuerpo</text:p>", &master);
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
+        let layout = format!(r##"<style:page-layout style:name="pmX"><style:page-layout-properties fo:page-width="20cm" fo:page-height="30cm" fo:margin="2cm" {properties}>{inside}</style:page-layout-properties><style:header-style><style:header-footer-properties fo:min-height="3cm" fo:margin-bottom="1cm" fo:background-color="#123456"/></style:header-style></style:page-layout><style:style style:name="dpX" style:family="drawing-page"><style:drawing-page-properties {style}/></style:style></office:automatic-styles>"##);
+        q.set("styles.xml", s.replacen("</office:automatic-styles>", &layout, 1).into_bytes());
+        q.write().unwrap()
+    };
+    let header = "<style:header><text:p>Cabecera</text:p></style:header>";
+    let shapes = |b: &[u8]| {
+        let x = to_docx(b).unwrap().bytes;
+        let h = (1..4).filter_map(|n| Some(String::from_utf8(ooxml::Package::from_bytes(x.clone()).unwrap().part(&format!("word/header{n}.xml")).ok()?.to_vec()).unwrap())).collect::<String>();
+        let number = |e: &str, k: &str| (e.split(k).nth(1).unwrap().split('"').next().unwrap().parse::<i64>().unwrap() + 180_000) / 360_000;
+        let sizes: Vec<(i64, i64)> = h.split("<wp:extent ").skip(1).map(|e| (number(e, "cx=\""), number(e, "cy=\""))).collect();
+        (h, sizes)
+    };
+    // All over the paper, without a header.
+    let (x, s) = shapes(&page("", "", r#"draw:fill="gradient" draw:fill-gradient-name="G" draw:background-size="full""#, ""));
+    assert!(x.contains("<a:gradFill") && x.contains(r#"behindDoc="1""#), "{x}");
+    assert_eq!(s, [(20, 30)]);
+    // A picture within the margins, and the band of the header, 2 cm high.
+    let picture = page(r#"draw:fill="bitmap" draw:fill-image-name="A" style:repeat="repeat""#, "", "", header);
+    let (x, s) = shapes(&picture);
+    assert!(x.contains("<a:tile") && x.contains("123456"), "{x}");
+    assert_eq!(s, [(16, 26), (16, 2)]);
+    // The old way; a picture that is not there; and a page without room.
+    let (x, _) = shapes(&page("", r#"<style:background-image xlink:href="Pictures/a.png" style:repeat="no-repeat" style:position="center"/>"#, "", header));
+    assert_eq!(x.matches("<a:blip ").count(), 1, "{x}");
+    assert_eq!(shapes(&page("", r#"<style:background-image xlink:href="Pictures/no.png"/>"#, "", "")).0.matches("<a:blip ").count(), 0);
+    shapes(&page(r#"fo:margin-left="900cm" draw:fill="gradient" draw:fill-gradient-name="G""#, "", "", header));
+    // It survives being saved as ODT.
+    let again = from_docx(&to_docx(&picture).unwrap().bytes).unwrap().bytes;
+    let (x, s) = shapes(&again);
+    assert!(x.contains("<a:blip ") && s.contains(&(16, 26)), "{s:?}");
+}

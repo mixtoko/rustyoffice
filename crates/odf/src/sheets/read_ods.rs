@@ -1338,7 +1338,7 @@ impl Ods {
         }
         let mut h = Sheet { name: l.attr("table:name").map(|s| s.into_owned()).unwrap_or_default(), ..Default::default() };
         if h.name.is_empty() {
-            h.name = format!("Hoja{}", self.sheets.len() + 1);
+            h.name = format!("{}{}", ooxml::word("Hoja"), self.sheets.len() + 1);
         }
         // Excel does not allow more than 31 characters or some symbols.
         let clean: String = h.name.chars().filter(|c| !"[]:*?/\\".contains(*c)).take(31).collect();
@@ -2256,7 +2256,7 @@ impl Ods {
         *next += 1;
         let (id, e) = (*next, emu);
         let chart = matches!(m.content, Placed::Chart(_));
-        let name = if m.name.is_empty() { format!("{} {id}", match m.content { Placed::Chart(_) => "Gráfico", Placed::Image(_) => "Imagen", Placed::Shape(_) => "Forma", Placed::Group(_) => "Grupo" }) } else { m.name.clone() };
+        let name = if m.name.is_empty() { format!("{} {id}", match m.content { Placed::Chart(_) => ooxml::word("Gráfico"), Placed::Image(_) => ooxml::word("Imagen"), Placed::Shape(_) => ooxml::word("Forma"), Placed::Group(_) => ooxml::word("Grupo") }) } else { m.name.clone() };
         let description = if m.description.is_empty() { String::new() } else { format!(" descr=\"{}\"", escaped(&m.description)) };
         let who = format!("<xdr:cNvPr id=\"{}\" name=\"{}\"{description}/>", id + 1, escaped(&name));
         if let Placed::Group(v) = &m.content {

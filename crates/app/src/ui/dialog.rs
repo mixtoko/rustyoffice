@@ -27,7 +27,7 @@ mod lists;
 #[cfg(test)]
 pub(super) use lists::{BEFORE as LIST_BEFORE, ON as LIST_ON, START as LIST_START};
 #[cfg(test)]
-pub(super) use letters::{OVERLINE as LETTERS_OVERLINE, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
+pub(super) use letters::{SIZE as LETTERS_SIZE, OVERLINE as LETTERS_OVERLINE, SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 mod mailings;
 mod names;
 mod new_table;
@@ -35,6 +35,7 @@ pub(super) mod books;
 mod pages;
 mod header_footer;
 mod story;
+pub(super) mod style;
 pub(super) mod form;
 mod lines;
 mod analysis;

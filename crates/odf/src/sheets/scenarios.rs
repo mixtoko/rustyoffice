@@ -20,7 +20,7 @@ pub(super) fn odf(n: &Node, sheet: &str, taken: &mut crate::names::Names) -> Str
         cells.light_sort_by_key(|c| (c.0, c.1));
         cells.dedup_by_key(|c| (c.0, c.1));
         let base: String = s.attr("name").unwrap_or("").chars().filter(|c| !"[]*?:/\\".contains(*c)).collect();
-        let base = if base.trim().is_empty() { "Escenario".to_string() } else { base };
+        let base = if base.trim().is_empty() { ooxml::word("Escenario").to_string() } else { base };
         let name = taken.free(base.clone(), |k| format!("{base}_{k}"));
         // Each run of cells of a column is a range.
         let mut ranges: Vec<(u32, u32, u32)> = vec![];

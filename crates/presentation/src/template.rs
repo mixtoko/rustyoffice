@@ -22,8 +22,8 @@ fn theme(name: &str) -> String {
 pub(crate) use ooxml::theme::xml as theme_with;
 
 /// Placeholder; with no place, it inherits it.
-fn ph(id: u32, name: &str, kind: &str, idx: Option<u32>, position: Option<(i64, i64, i64, i64)>, more: &str, text: &str) -> String {
-    let name = crate::own_name(name);
+fn ph(id: u32, name: &'static str, kind: &str, idx: Option<u32>, position: Option<(i64, i64, i64, i64)>, more: &str, text: &str) -> String {
+    let name = ooxml::word(name);
     let idx = idx.map_or(String::new(), |i| format!(" idx=\"{i}\""));
     let kind = if kind == "obj" { String::new() } else { format!(" type=\"{kind}\"") };
     let xfrm = position.map_or(String::new(), |(x, y, w, h)| format!("<a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm>"));
@@ -103,7 +103,7 @@ fn layout(i: usize, drawing: bool) -> String {
     };
     let footers = if drawing { String::new() } else { footers() };
     let footers = footers.replace("id=\"4\"", "id=\"7\"").replace("id=\"5\"", "id=\"8\"").replace("id=\"6\"", "id=\"9\"");
-    format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\">{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>", tree(&crate::own_name(name), &(shapes + &footers)))
+    format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\">{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>", tree(ooxml::word(name), &(shapes + &footers)))
 }
 
 /// Speaker notes master, needed to be able to write them.
@@ -114,7 +114,7 @@ pub(crate) fn notes_master() -> String {
     crate::in_text_language(format!("{HEADER}<p:notesMaster {NS}>{}<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:notesStyle>{level}</p:notesStyle></p:notesMaster>", tree("", &shapes)))
 }
 pub(crate) fn notes_theme() -> String {
-    theme(&crate::own_name("Notas"))
+    theme(ooxml::word("Notas"))
 }
 
 /// Empty slide with the placeholders of a layout. `bookmarks`: type and index.
@@ -128,7 +128,7 @@ pub(crate) fn slide(bookmarks: &[(String, Option<String>)]) -> String {
             "pic" => "Imagen",
             _ => "Contenido",
         };
-        let name = crate::own_name(name);
+        let name = ooxml::word(name);
         let idx = idx.as_ref().map_or(String::new(), |i| format!(" idx=\"{i}\""));
         let kind = if t == "obj" { String::new() } else { format!(" type=\"{t}\"") };
         let body = if matches!(t.as_str(), "pic" | "chart" | "tbl" | "dgm" | "media" | "clipArt") { String::new() } else { "<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody>".into() };

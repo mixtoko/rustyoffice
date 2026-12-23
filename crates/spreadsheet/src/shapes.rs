@@ -243,7 +243,7 @@ impl Editor {
                     "<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{}{}{}<xdr:clientData/></xdr:twoCellAnchor>",
                     cell("from", &from_said),
                     cell("to", &to_said),
-                    shape.xml(id, &format!("Forma {id}"), (w, h))
+                    shape.xml(id, &ooxml::numbered("Forma", id), (w, h))
                 ));
                 a.root.children.push(Child::E(e));
                 Ok(a.root.elems().count() - 1)

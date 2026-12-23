@@ -1,0 +1,142 @@
+=letter
+L {name}
+L [Adresse]
+L [Code postal et ville]
+L [Téléphone] · [Adresse e-mail]
+P
+R [Nom du destinataire]
+R [Fonction]
+R [Entreprise ou organisme]
+R [Adresse]
+R [Code postal et ville]
+P
+D [Ville], le {date}
+P
+B Objet : [motif de la lettre]
+P Madame, Monsieur,
+J [Premier paragraphe : présentez-vous et expliquez en quelques lignes la raison de votre courrier.]
+J [Deuxième paragraphe : développez l’information, la demande ou la proposition avec les éléments nécessaires.]
+J [Dernier paragraphe : remerciez votre interlocuteur et indiquez comment vous joindre.]
+J Je vous prie d’agréer, Madame, Monsieur, l’expression de mes salutations distinguées.
+P
+P
+P {name}
+=curriculum
+T {name}
+C [Métier ou poste recherché]
+P [Téléphone] · [Adresse e-mail] · [Ville] · [Site web ou profil professionnel]
+1 Profil
+J [Deux ou trois lignes sur qui vous êtes, vos points forts et ce que vous recherchez.]
+1 Expérience professionnelle
+2 [Poste], [Entreprise]
+I [Mois et année de début] – [Mois et année de fin ou « aujourd’hui »] · [Ville]
+* [Réalisation ou responsabilité, si possible chiffrée]
+* [Autre réalisation ou responsabilité]
+2 [Poste précédent], [Entreprise]
+I [Dates] · [Ville]
+* [Réalisation ou responsabilité]
+1 Formation
+2 [Diplôme]
+I [Établissement] · [Année]
+1 Langues
+* Français : langue maternelle
+* [Langue] : [niveau, par exemple B2]
+1 Compétences
+* [Outils, logiciels ou connaissances techniques]
+* [Qualités personnelles]
+=report
+T [Titre du rapport]
+S [Sous-titre, service ou projet]
+P {name} · {date}
+1 1. Résumé
+J [Résumez en un paragraphe l’objectif, les constats et les recommandations.]
+1 2. Introduction
+J [Contexte : pourquoi ce rapport et ce qu’il couvre.]
+1 3. Développement
+2 3.1. [Section]
+J [Données, analyses et explications.]
+H Élément|Valeur|Commentaire
+W [Élément]|[Valeur]|[Commentaire]
+W [Élément]|[Valeur]|[Commentaire]
+W [Élément]|[Valeur]|[Commentaire]
+P
+2 3.2. [Section]
+J [Données, analyses et explications.]
+1 4. Conclusions
+J [Ce qui ressort de l’analyse.]
+1 5. Recommandations
+* [Première recommandation]
+* [Deuxième recommandation]
+=fax
+F Fax ou mémo
+W À :|[Nom et entreprise]
+W De :|{name}
+W Fax ou téléphone :|[Numéro]
+W Date :|{date}
+W Objet :|[Objet]
+W Pages :|[Nombre, celle-ci comprise]
+P
+P ☐ Urgent     ☐ Pour relecture     ☐ Réponse attendue     ☐ Pour information
+1 Message
+J [Écrivez ici votre message.]
+=bill
+[SIRET et n° de TVA]
+[Adresse]
+[Code postal et ville]
+[Téléphone] · [Adresse e-mail]
+Client
+[Nom ou raison sociale]
+Date
+Désignation
+Quantité
+Prix unitaire HT
+Montant HT
+Total HT
+TVA
+TOTAL TTC
+=invoice
+Facture
+FACTURE
+Facture n°
+[{year}-001]
+Règlement : [virement sur le compte FR00 0000 0000 0000 0000 0000 000]
+Échéance : [30 jours à compter de la date de facture]
+=quote
+Devis
+DEVIS
+Devis n°
+[D-{year}-001]
+Valable jusqu’au
+Remise
+Conditions : [délai de livraison, modalités de paiement, garantie…]
+Bon pour accord du client (signature et date) :
+=expenses
+Budget
+Budget mensuel {year}
+Saisissez les revenus et les dépenses de chaque mois : totaux, moyenne et épargne se calculent tout seuls.
+Catégorie
+Total
+Moyenne
+Revenus
+Dépenses
+Logement (loyer ou crédit)
+Électricité
+Eau
+Gaz
+Internet et téléphone
+Alimentation
+Transports
+Assurances
+Santé
+Éducation
+Loisirs
+Divers
+Total des dépenses
+Épargne
+% d’épargne
+=timetable
+Emploi du temps
+Emploi du temps de la semaine
+Semaine du [date]
+Heure
+Occupées

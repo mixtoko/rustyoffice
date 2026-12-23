@@ -2163,7 +2163,6 @@ Opciones de separación silábica	Opcions de partició de mots
 Zona de separación (cm)	Zona de partició (cm)
 Opciones de separación silábica…	Opcions de partició de mots…
 Actualizar fórmulas	Actualitza les fórmules
-Ancho (cm; vacío: automático)	Amplada (cm; buit: automàtica)
 Dividir tabla	Divideix la taula
 Formato del número	Format del número
 Fórmula…	Fórmula…
@@ -2172,7 +2171,6 @@ Permitir que las filas se partan entre páginas	Permet que les files es parteixi
 Pon el cursor en una celda de una tabla	Poseu el cursor en una cel·la d'una taula
 Propiedades de la tabla	Propietats de la taula
 Propiedades de la tabla…	Propietats de la taula…
-Repetir la primera fila en cada página	Repeteix la primera fila a cada pàgina
 Sangría desde la izquierda (cm)	Sagnat des de l'esquerra (cm)
 Unir con la tabla siguiente	Uneix amb la taula següent
 Sencilla	Senzilla
@@ -4270,6 +4268,30 @@ Modo quiosco	Mode quiosc
 Vuelve al principio sin uso (s)	Torna al principi sense ús (s)
 escribe un tiempo entre 1 y {} segundos	escriu un temps entre 1 i {} segons
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	En mode quiosc no es canvia de diapositiva amb clics ni tecles: només amb els temps i els enllaços. Esc acaba.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	El que es canvia aquí canvia en tot el text que porta l'estil.
+Convertir tabla en texto…	Converteix la taula en text…
+Convertir texto en tabla…	Converteix el text en taula…
+Buscar solo en lo elegido (Alt+X)	Cerca només en la selecció (Alt+X)
+Elegir todos	Selecciona'ls tots
+No distinguir los acentos (Alt+Q)	Ignora els accents (Alt+Q)
+Ancho (cm o %; vacío: automático)	Amplada (cm o %; buit: automàtica)
+El ancho va del 1 al 100 %	L'amplada va de l'1 al 100 %
+Filas de título, que se repiten en cada página	Files de títol, que es repeteixen a cada pàgina
+Junto al párrafo siguiente	Junt amb el paràgraf següent
+Las filas de título van de 0 a 100	Les files de títol van de 0 a 100
+Toda la tabla en una página, si cabe	Tota la taula en una pàgina, si hi cap
+Escribe la separación	Escriu la separació
+La primera fila son los títulos	La primera fila són els títols
+Otra separación	Una altra separació
+Separación entre celdas	Separació entre cel·les
+Un párrafo por celda	Un paràgraf per cel·la
+Repetir la primera fila en cada página	Repeteix la primera fila a cada pàgina
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Els títols de nivell 1 no estan numerats: es numeren amb «Numeració dels encapçalaments…»
+La etiqueta es una palabra o dos, sin número	L'etiqueta és una paraula o dues, sense número
+Otra etiqueta	Una altra etiqueta
+Entre el número y el texto	Entre el número i el text
+Número del capítulo delante, con	Número del capítol davant, amb
+(sin él)	(sense)
 Abajo a la derecha	A baix a la dreta
 Abajo a la izquierda	A baix a l'esquerra
 Arriba a la derecha	A dalt a la dreta
@@ -4383,9 +4405,90 @@ Encabezado de sección	Capçalera de secció
 Dos objetos	Dos continguts
 Solo el título	Només el títol
 Subtítulo	Subtítol
+Cantidad	Quantitat
+Media	Mitjana
+Error típico	Error típic
+Imagen de la diapositiva	Imatge de la diapositiva
+Software libre ({})	Programari lliure ({})
+Combinado {}	Combinat {}
+No se ha podido combinar: {}	No s’ha pogut combinar: {}
+No se ha podido hacer el PDF: {}	No s’ha pogut fer el PDF: {}
+no se ha guardado {}: {}	no s’ha desat {}: {}
+La hoja {}	El full {}
+Registro {}	Registre {}
+No se ha recuperado {}	No s’ha recuperat {}
+copia {}	còpia {}
+Insertar: {}	Insereix: {}
+Exacto {} pt	Exacte {} pt
+Mínimo {} pt	Mínim {} pt
+Usuario	Usuari
+Campo	Camp
+Imagen externa	Imatge externa
+Imagen {} no compatible	Imatge {} no compatible
+Objeto incrustado	Objecte incrustat
+Escenario	Escenari
+Cota	Cota
+Sin punta	Sense punta
+Flecha fina	Fletxa fina
+Raya y punto	Ratlla i punt
+Rayas largas	Ratlles llargues
+{}–{} de {}	{}–{} de {}
+(texto demasiado largo)	(text massa llarg)
+no se han guardado las preferencias: {}	no s’han desat les preferències: {}
+no se puede leer la plantilla: {}	no es pot llegir la plantilla: {}
 Contenido izquierdo	Contingut esquerre
 Contenido derecho	Contingut dret
-Imagen de la diapositiva	Imatge de la diapositiva
+Sumar (Alt+=)	Suma (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Com si fos la de la primera cel·la de l’interval, p. ex. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Un número, un text o una fórmula que comenci per =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Escriu els valors separats per punt i coma, o un interval com =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Dates com 31/12/2025, o una fórmula com =AVUI()
+Números, o una fórmula que empiece por =	Números, o una fórmula que comenci per =
+no hay escritorio gráfico: {}	no hi ha escriptori gràfic: {}
+no se puede crear la ventana: {}	no es pot crear la finestra: {}
+no se puede ejecutar {}: {}	no es pot executar {}: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Escriu, per exemple: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Valors separats per punt i coma, o un interval com =$A$1:$A$9
+entre	entre
+contiene	conté
+hoy	avui
+ayer	ahir
+duplicados	duplicats
+superiores	superiors
+inferiores	inferiors
+cancelado	cancel·lat
+puntos	punts
+lista	a punt
+imprimiendo	s’està imprimint
+parada	aturada
+Raya ______	Ratlla ______
+{} copias	{} còpies
+{} combinado.pdf	{} combinat.pdf
+{} registros, {} elegidos	{} registres, {} triats
+ele	ela
+grado	grau
+euro	euro
+libra	lliura
+yen	ien
+centavo	centau
+infinito	infinit
+sumatorio	sumatori
+integral	integral
+pi	pi
+micro	micro
+alfa	alfa
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	fi
+estrella	estrella
+rombo	rombe
+arroba	arrova
+almohadilla	coixinet
+Entero	Enter
 Título y contenido	Títol i contingut
 Organizar los objetos	Organitza els objectes
 Ajustar a la celda	Ajusta a la cel·la

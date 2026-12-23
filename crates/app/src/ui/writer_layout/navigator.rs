@@ -126,7 +126,7 @@ impl App {
                     if over {
                         o.push(Command::Rect { x: r[0], y: r[1], w: r[2], h: r[3], color: t.over });
                     }
-                    let s = format!("{} {} ({k})", if n.folded[*g] { "▸" } else { "▾" }, GROUPS[*g]);
+                    let s = format!("{} {} ({k})", if n.folded[*g] { "▸" } else { "▾" }, crate::lang::tr(GROUPS[*g]));
                     self.label(o, &s, c[0] + 8., y + ROW_H / 2., 13., t.muted, false);
                     self.areas.push((r, Action::WriterLayout(Am::Collapse(*g as u8))));
                 }

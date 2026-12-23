@@ -36,7 +36,7 @@ pub fn from_odt(c: &E, d: &mut Doc) -> Option<NamedSection> {
 }
 /// The attributes of its `text:section`, with a name that is not repeated.
 pub fn odt_attributes(s: &NamedSection, used: &mut HashSet<String>, counts: &mut HashMap<String, u32>) -> String {
-    let base = if s.name.is_empty() { "Sección" } else { &s.name };
+    let base = if s.name.is_empty() { ooxml::word("Sección") } else { &s.name };
     let mut name = base.to_string();
     let n = counts.entry(base.to_string()).or_insert(1);
     while !used.insert(name.clone()) {

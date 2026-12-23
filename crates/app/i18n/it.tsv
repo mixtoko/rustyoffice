@@ -2163,7 +2163,6 @@ Opciones de separación silábica	Opzioni di sillabazione
 Zona de separación (cm)	Zona di sillabazione (cm)
 Opciones de separación silábica…	Opzioni di sillabazione…
 Actualizar fórmulas	Aggiorna formule
-Ancho (cm; vacío: automático)	Larghezza (cm; vuoto: automatica)
 Dividir tabla	Dividi tabella
 Formato del número	Formato numerico
 Fórmula…	Formula…
@@ -2172,7 +2171,6 @@ Permitir que las filas se partan entre páginas	Consenti la divisione delle righ
 Pon el cursor en una celda de una tabla	Posiziona il cursore in una cella di una tabella
 Propiedades de la tabla	Proprietà tabella
 Propiedades de la tabla…	Proprietà tabella…
-Repetir la primera fila en cada página	Ripeti la prima riga su ogni pagina
 Sangría desde la izquierda (cm)	Rientro da sinistra (cm)
 Unir con la tabla siguiente	Unisci con la tabella successiva
 Sencilla	Semplice
@@ -4270,6 +4268,30 @@ Modo quiosco	Modalità chiosco
 Vuelve al principio sin uso (s)	Ricomincia se inattiva (s)
 escribe un tiempo entre 1 y {} segundos	scrivi un tempo tra 1 e {} secondi
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In modalità chiosco i clic e i tasti non cambiano diapositiva: solo i tempi e i collegamenti. Esc termina.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Ciò che si modifica qui cambia in tutto il testo con questo stile.
+Convertir tabla en texto…	Converti tabella in testo…
+Convertir texto en tabla…	Converti testo in tabella…
+Buscar solo en lo elegido (Alt+X)	Cerca solo nella selezione (Alt+X)
+Elegir todos	Seleziona tutti
+No distinguir los acentos (Alt+Q)	Ignora gli accenti (Alt+Q)
+Ancho (cm o %; vacío: automático)	Larghezza (cm o %; vuoto: automatica)
+El ancho va del 1 al 100 %	La larghezza va da 1 a 100 %
+Filas de título, que se repiten en cada página	Righe di intestazione, ripetute in ogni pagina
+Junto al párrafo siguiente	Tieni con il paragrafo successivo
+Las filas de título van de 0 a 100	Le righe di intestazione vanno da 0 a 100
+Toda la tabla en una página, si cabe	Tutta la tabella in una pagina, se ci sta
+Escribe la separación	Immettere il separatore
+La primera fila son los títulos	La prima riga è l'intestazione
+Otra separación	Altro separatore
+Separación entre celdas	Separatore tra le celle
+Un párrafo por celda	Un paragrafo per cella
+Repetir la primera fila en cada página	Ripeti la prima riga su ogni pagina
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	I titoli di livello 1 non sono numerati: usare «Numerazione titoli…»
+La etiqueta es una palabra o dos, sin número	L'etichetta è di una o due parole, senza numero
+Otra etiqueta	Altra etichetta
+Entre el número y el texto	Tra il numero e il testo
+Número del capítulo delante, con	Numero del capitolo davanti, con
+(sin él)	(nessuno)
 Abajo a la derecha	In basso a destra
 Abajo a la izquierda	In basso a sinistra
 Arriba a la derecha	In alto a destra
@@ -4383,9 +4405,90 @@ Encabezado de sección	Intestazione sezione
 Dos objetos	Due contenuti
 Solo el título	Solo titolo
 Subtítulo	Sottotitolo
+Cantidad	Quantità
+Media	Media
+Error típico	Errore standard
+Imagen de la diapositiva	Immagine della diapositiva
+Software libre ({})	Software libero ({})
+Combinado {}	Unione {}
+No se ha podido combinar: {}	Impossibile eseguire l’unione: {}
+No se ha podido hacer el PDF: {}	Impossibile creare il PDF: {}
+no se ha guardado {}: {}	{} non è stato salvato: {}
+La hoja {}	Il foglio {}
+Registro {}	Record {}
+No se ha recuperado {}	{} non è stato recuperato
+copia {}	copia {}
+Insertar: {}	Inserisci: {}
+Exacto {} pt	Esatta {} pt
+Mínimo {} pt	Minima {} pt
+Usuario	Utente
+Campo	Campo
+Imagen externa	Immagine collegata
+Imagen {} no compatible	Immagine {} non supportata
+Objeto incrustado	Oggetto incorporato
+Escenario	Scenario
+Cota	Linea di quotatura
+Sin punta	Senza punta
+Flecha fina	Freccia sottile
+Raya y punto	Tratto e punto
+Rayas largas	Tratti lunghi
+{}–{} de {}	{}–{} di {}
+(texto demasiado largo)	(testo troppo lungo)
+no se han guardado las preferencias: {}	le preferenze non sono state salvate: {}
+no se puede leer la plantilla: {}	impossibile leggere il modello: {}
 Contenido izquierdo	Contenuto a sinistra
 Contenido derecho	Contenuto a destra
-Imagen de la diapositiva	Immagine della diapositiva
+Sumar (Alt+=)	Somma (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	Come se fosse per la prima cella dell’intervallo, ad es. =$B2>100
+Un número, un texto o una fórmula que empiece por =	Un numero, un testo o una formula che inizi con =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Scrivi i valori separati da punto e virgola, o un intervallo come =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Date come 31/12/2025, o una formula come =OGGI()
+Números, o una fórmula que empiece por =	Numeri, o una formula che inizi con =
+no hay escritorio gráfico: {}	non c’è un desktop grafico: {}
+no se puede crear la ventana: {}	impossibile creare la finestra: {}
+no se puede ejecutar {}: {}	impossibile eseguire {}: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Scrivi, ad esempio: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Valori separati da punto e virgola, o un intervallo come =$A$1:$A$9
+entre	tra
+contiene	contiene
+hoy	oggi
+ayer	ieri
+duplicados	duplicati
+superiores	primi
+inferiores	ultimi
+cancelado	annullato
+puntos	punti
+lista	pronta
+imprimiendo	in stampa
+parada	ferma
+Raya ______	Linea ______
+{} copias	{} copie
+{} combinado.pdf	{} unione.pdf
+{} registros, {} elegidos	{} record, {} selezionati
+ele	elle
+grado	grado
+euro	euro
+libra	sterlina
+yen	yen
+centavo	centesimo
+infinito	infinito
+sumatorio	sommatoria
+integral	integrale
+pi	pi greco
+micro	micro
+alfa	alfa
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	phi
+estrella	stella
+rombo	rombo
+arroba	chiocciola
+almohadilla	cancelletto
+Entero	Intero
 Título y contenido	Titolo e contenuto
 Organizar los objetos	Disponi gli oggetti
 Ajustar a la celda	Adatta alla cella

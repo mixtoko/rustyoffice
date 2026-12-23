@@ -61,7 +61,7 @@ impl Editor {
                     let [x, y, w, al] = all.map(emu);
                     let mut g = t.from_text(&format!(
                         "<xdr:grpSp xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><xdr:nvGrpSpPr><xdr:cNvPr id=\"{id}\" name=\"{} {id}\"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{al}\"/><a:chOff x=\"{x}\" y=\"{y}\"/><a:chExt cx=\"{w}\" cy=\"{al}\"/></a:xfrm></xdr:grpSpPr></xdr:grpSp>",
-                        "Grupo"
+                        ooxml::word("Grupo")
                     ));
                     g.children.extend(inside.into_iter().map(Child::E));
                     let mut e = t.from_text(&format!("<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\"><xdr:clientData/></xdr:twoCellAnchor>"));

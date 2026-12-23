@@ -35,7 +35,7 @@ Metti il cursore dopo la parola.
 Per cambiare i numeri o il posto:
 * Ripetere i titoli di una tabella | riga di intestazione su ogni pagina
 Metti il cursore nella tabella.
-Spunta {}.
+Scrivi 1 in {}.
 * Circondare un'immagine con il testo | scorrimento, disposizione testo, ancoraggio
 Premi l'immagine con il tasto destro e scegli {}.
 Scegli {} e trascina l'immagine al suo posto.

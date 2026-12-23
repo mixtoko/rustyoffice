@@ -2163,7 +2163,6 @@ Opciones de separación silábica	Hyphenation Options
 Zona de separación (cm)	Hyphenation zone (cm)
 Opciones de separación silábica…	Hyphenation Options…
 Actualizar fórmulas	Update Formulas
-Ancho (cm; vacío: automático)	Width (cm; empty: automatic)
 Dividir tabla	Split Table
 Formato del número	Number format
 Fórmula…	Formula…
@@ -2172,7 +2171,6 @@ Permitir que las filas se partan entre páginas	Allow rows to break across pages
 Pon el cursor en una celda de una tabla	Put the cursor in a table cell
 Propiedades de la tabla	Table Properties
 Propiedades de la tabla…	Table Properties…
-Repetir la primera fila en cada página	Repeat the first row on each page
 Sangría desde la izquierda (cm)	Indent from the left (cm)
 Unir con la tabla siguiente	Join with the Next Table
 Sencilla	Simple
@@ -4270,6 +4268,30 @@ Modo quiosco	Kiosk mode
 Vuelve al principio sin uso (s)	Restarts when idle (s)
 escribe un tiempo entre 1 y {} segundos	enter a time between 1 and {} seconds
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In kiosk mode, clicks and keys do not change the slide: only the timings and the links do. Esc ends the show.
+Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	What is changed here changes in all the text that has the style.
+Convertir tabla en texto…	Convert Table to Text…
+Convertir texto en tabla…	Convert Text to Table…
+Buscar solo en lo elegido (Alt+X)	Search only the selection (Alt+X)
+Elegir todos	Select All
+No distinguir los acentos (Alt+Q)	Ignore accents (Alt+Q)
+Ancho (cm o %; vacío: automático)	Width (cm or %; empty: automatic)
+El ancho va del 1 al 100 %	The width goes from 1 to 100 %
+Filas de título, que se repiten en cada página	Heading rows, repeated on each page
+Junto al párrafo siguiente	Keep with the next paragraph
+Las filas de título van de 0 a 100	The heading rows go from 0 to 100
+Toda la tabla en una página, si cabe	Whole table on one page, if it fits
+Escribe la separación	Enter the separator
+La primera fila son los títulos	The first row is the heading
+Otra separación	Other separator
+Separación entre celdas	Separator between cells
+Un párrafo por celda	One paragraph per cell
+Repetir la primera fila en cada página	Repeat the first row on each page
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	The level 1 headings are not numbered: use “Heading Numbering…”
+La etiqueta es una palabra o dos, sin número	The label is a word or two, without a number
+Otra etiqueta	Other label
+Entre el número y el texto	Between the number and the text
+Número del capítulo delante, con	Chapter number before it, with
+(sin él)	(none)
 Abajo a la derecha	Bottom right
 Abajo a la izquierda	Bottom left
 Arriba a la derecha	Top right
@@ -4384,9 +4406,90 @@ Encabezado de sección	Section Header
 Dos objetos	Two Content
 Solo el título	Title Only
 Subtítulo	Subtitle
+Cantidad	Quantity
+Media	Mean
+Error típico	Standard error
+Imagen de la diapositiva	Slide Image
+Software libre ({})	Free software ({})
+Combinado {}	Merged {}
+No se ha podido combinar: {}	The merge could not be done: {}
+No se ha podido hacer el PDF: {}	The PDF could not be made: {}
+no se ha guardado {}: {}	{} was not saved: {}
+La hoja {}	The sheet {}
+Registro {}	Record {}
+No se ha recuperado {}	{} was not recovered
+copia {}	copy {}
+Insertar: {}	Insert: {}
+Exacto {} pt	Exactly {} pt
+Mínimo {} pt	At least {} pt
+Usuario	User
+Campo	Field
+Imagen externa	Linked image
+Imagen {} no compatible	Unsupported {} image
+Objeto incrustado	Embedded object
+Escenario	Scenario
+Cota	Dimension Line
+Sin punta	No arrowhead
+Flecha fina	Thin arrow
+Raya y punto	Dash and dot
+Rayas largas	Long dashes
+{}–{} de {}	{}–{} of {}
+(texto demasiado largo)	(text too long)
+no se han guardado las preferencias: {}	the preferences were not saved: {}
+no se puede leer la plantilla: {}	the template cannot be read: {}
 Contenido izquierdo	Left content
 Contenido derecho	Right content
-Imagen de la diapositiva	Slide image
+Sumar (Alt+=)	Sum (Alt+=)
+Como si fuera la de la primera celda del rango, p. ej. =$B2>100	As if it were for the first cell of the range, e.g. =$B2>100
+Un número, un texto o una fórmula que empiece por =	A number, a text or a formula starting with =
+Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9	Type the values separated by semicolons, or a range such as =$A$1:$A$9
+Fechas como 31/12/2025, o una fórmula como =HOY()	Dates such as 12/31/2025, or a formula such as =TODAY()
+Números, o una fórmula que empiece por =	Numbers, or a formula starting with =
+no hay escritorio gráfico: {}	there is no graphical desktop: {}
+no se puede crear la ventana: {}	the window cannot be created: {}
+no se puede ejecutar {}: {}	{} cannot be run: {}
+Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i	Type, for example: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i
+Valores separados por punto y coma, o un rango como =$A$1:$A$9	Values separated by semicolons, or a range such as =$A$1:$A$9
+entre	between
+contiene	contains
+hoy	today
+ayer	yesterday
+duplicados	duplicate
+superiores	top
+inferiores	bottom
+cancelado	cancelled
+puntos	points
+lista	ready
+imprimiendo	printing
+parada	stopped
+Raya ______	Line ______
+{} copias	{} copies
+{} combinado.pdf	{} merged.pdf
+{} registros, {} elegidos	{} records, {} selected
+ele	letter l
+grado	degree
+euro	euro
+libra	pound
+yen	yen
+centavo	cent
+infinito	infinity
+sumatorio	summation sum
+integral	integral
+pi	pi
+micro	micro
+alfa	alpha
+beta	beta
+gamma	gamma
+delta	delta
+lambda	lambda
+sigma	sigma
+theta	theta
+fi	phi
+estrella	star
+rombo	diamond
+arroba	at sign
+almohadilla	hash number sign
+Entero	Integer
 Título y contenido	Title and Content
 Organizar los objetos	Arrange objects
 Ajustar a la celda	Fit to cell
