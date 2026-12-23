@@ -395,10 +395,9 @@ fn tables(libre: bool) -> impl Iterator<Item = &'static Entry> {
     let k = Lang::ALL.iter().position(|x| *x == l).unwrap_or(0) * 2 + libre as usize;
     lists(l, libre).into_iter().flatten().chain(free.get(k).map_or(&[][..], |v| &v[..]).iter().copied())
 }
-/// Whether a shortcut gives an order of the menus.
-fn gives(e: &Entry, a: Action) -> bool {
-    // The action goes last: comparing it is what costs, and a menu asks for all its entries.
-    let of = |at: At, keys: &str| SAME.iter().any(|x| x.0 == at && x.1 == keys && x.2 == a);
+/// Whether a shortcut gives an order of the menus. `of` tells whether [`SAME`] has that order with
+/// a key: a menu asks this of every shortcut for each of its entries, so it looks there once.
+fn gives(e: &Entry, a: Action, of: &dyn Fn(At, &str) -> bool) -> bool {
     match e.2 {
         ELSEWHERE => of(e.0, e.1),
         Action::Keys(Do::Same(i)) => COMMON.get(i as usize).is_some_and(|e| of(e.0, e.1)),
@@ -464,7 +463,9 @@ impl App {
     }
     /// Combination of an action, or empty.
     pub(super) fn keys_of(&self, a: Action) -> &'static str {
-        self.shortcuts().find(|e| gives(e, a) && self.shortcuts().find(|x| x.1 == e.1).is_some_and(|x| gives(&x, a))).map_or("", |e| e.1)
+        let same: Vec<(At, &str)> = SAME.iter().filter(|x| x.2 == a).map(|x| (x.0, x.1)).collect();
+        let of = |at: At, keys: &str| same.contains(&(at, keys));
+        self.shortcuts().find(|e| gives(e, a, &of) && self.shortcuts().find(|x| x.1 == e.1).is_some_and(|x| gives(&x, a, &of))).map_or("", |e| e.1)
     }
     /// The one a menu entry shows: the real one, whatever it was written with.
     pub(super) fn shown_keys(&self, a: Option<Action>, written: &'static str) -> &'static str {
