@@ -1200,7 +1200,12 @@ fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
             let _ = write!(x.0, "<a:{k} typeface=\"{}\"/>", super::dom::xml_escape(f));
         }
     }
-    x.raw(&link.unwrap_or_default());
+    let link = link.unwrap_or_default();
+    match link.strip_suffix("/>").filter(|_| l.color.is_some()) {
+        // PowerPoint would paint it with the colour of the theme for links.
+        Some(l) => x.raw(&format!("{l}>{}</a:hlinkClick>", ooxml::link::keeps_colour("a"))),
+        None => x.raw(&link),
+    }
     let _ = write!(x.0, "</{tag}>");
 }
 

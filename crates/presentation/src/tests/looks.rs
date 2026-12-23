@@ -1,0 +1,103 @@
+//! Paint, shadows and lines of text as PowerPoint shows them.
+use super::*;
+
+const TWO: &str = "<a:gsLst><a:gs pos='0'><a:srgbClr val='FF0000'/></a:gs><a:gs pos='100000'><a:srgbClr val='0000FF'/></a:gs></a:gsLst>";
+/// What a slide with those shapes paints, without its background.
+fn painted(shapes: &str) -> Vec<Command> {
+    make(shapes, "").pages.remove(0).commands.split_off(1)
+}
+fn look(xfrm: &str, rest: &str) -> String {
+    format!("<p:sp><p:nvSpPr><p:cNvPr id='2' name='x'/><p:nvPr/></p:nvSpPr><p:spPr>{xfrm}<a:prstGeom prst='rect'/>{rest}</p:spPr></p:sp>")
+}
+/// Where the gradient of a shape of 200 by 100 points at (100, 100) starts and ends.
+fn way(attr: &str, turns: &str) -> [i32; 4] {
+    let v = painted(&look(&xf(attr), &format!("<a:gradFill {turns}>{TWO}<a:lin ang='0' scaled='0'/></a:gradFill>")));
+    let r = |p: (f32, f32), q: (f32, f32)| [p.0, p.1, q.0, q.1].map(|v| v.round() as i32);
+    v.iter().find_map(|c| match c {
+        Command::Figure(f) => if let Some(Paint::Linear { a, b, .. }) = &f.fill { Some(r(*a, *b)) } else { None },
+        _ => None,
+    }).unwrap()
+}
+
+#[test]
+fn a_gradient_turns_and_is_mirrored_with_its_shape() {
+    assert_eq!(way("", ""), [100, 150, 300, 150]);
+    assert_eq!(way("flipH='1'", ""), [300, 150, 100, 150]);
+    assert_eq!(way("rot='10800000'", ""), [300, 150, 100, 150]);
+    assert_eq!(way("rot='10800000' flipH='1'", ""), [100, 150, 300, 150]);
+    assert_eq!(way("rot='5400000'", "rotWithShape='1'"), [200, 50, 200, 250]);
+    // Without turning, it goes across what the shape takes on the slide.
+    assert_eq!(way("rot='5400000'", "rotWithShape='0'"), [150, 150, 250, 150]);
+    assert_eq!(way("rot='10800000' flipH='1'", "rotWithShape='0'"), [300, 150, 100, 150]);
+}
+#[test]
+fn a_round_gradient_is_mirrored_too() {
+    let v = painted(&look(&xf("flipH='1'"), &format!("<a:gradFill>{TWO}<a:path path='circle'><a:fillToRect r='100000' b='100000'/></a:path></a:gradFill>")));
+    let c = v.iter().find_map(|c| match c {
+        Command::Figure(f) => if let Some(Paint::Radial { center, .. }) = f.fill { Some(center) } else { None },
+        _ => None,
+    });
+    assert_eq!(c, Some((300., 100.)));
+}
+#[test]
+fn a_wide_shadow_has_no_steps() {
+    let of = |blur: u32| {
+        let v = painted(&look(&xf(""), &format!("<a:solidFill><a:srgbClr val='00FF00'/></a:solidFill><a:effectLst><a:outerShdw blurRad='{blur}' dist='0'><a:srgbClr val='000000'><a:alpha val='50000'/></a:srgbClr></a:outerShdw></a:effectLst>")));
+        let picture = v.iter().find_map(|c| match c {
+            Command::Figure(f) => if let Some(Paint::Image { data, m, .. }) = &f.fill { Some((data.clone(), *m)) } else { None },
+            _ => None,
+        });
+        (v.len(), picture)
+    };
+    let (n, none) = of(50_800);
+    assert!(none.is_none(), "a narrow one, in layers");
+    let (wide, picture) = of(254_000);
+    let (png, m) = picture.unwrap();
+    assert!(wide == n - 5 && m[4] < 91. && m[4] + m[0] > 309., "{n} {wide} {m:?}");
+    // From half its opacity at the edge of the shape to nothing ten points out, little by little.
+    let i = render::image_read::decode(&png).unwrap().into_rgba8();
+    let at = |x: f32| i.get_pixel(((x - m[4]) / m[0] * i.width() as f32) as u32, i.height() / 2).0[3] as i32;
+    let edge: Vec<i32> = (0..8).map(|k| at(90. + 3. * k as f32)).collect();
+    assert!(at(200.) > 120 && at(200.) < 135 && (at(100.) - 64).abs() < 12, "{} {}", at(200.), at(100.));
+    assert!(edge.windows(2).all(|p| p[1] >= p[0] && p[1] - p[0] < 45), "{edge:?}");
+}
+/// The base of each line of a box of 200 by 100 points with those properties.
+fn bases(body: &str, lines: usize) -> Vec<f32> {
+    let p = "<a:p><a:r><a:rPr sz='2000'/><a:t>x</a:t></a:r></a:p>".repeat(lines);
+    let s = format!("<p:sp><p:nvSpPr><p:cNvPr id='2' name='x'/><p:nvPr/></p:nvSpPr><p:spPr>{}</p:spPr><p:txBody>{body}{p}</p:txBody></p:sp>", xf(""));
+    painted(&s).iter().filter_map(|c| if let Command::Text { y, .. } = c { Some(*y) } else { None }).collect()
+}
+#[test]
+fn less_space_between_lines_without_smaller_letters() {
+    let step = |fit: &str| {
+        let v = bases(&format!("<a:bodyPr>{fit}</a:bodyPr>"), 3);
+        v[2] - v[1]
+    };
+    let whole = step("");
+    assert!((step("<a:normAutofit lnSpcReduction='20000'/>") - 0.8 * whole).abs() < 0.1);
+    assert!((step("<a:normAutofit fontScale='50000'/>") - 0.5 * whole).abs() < 0.1);
+}
+#[test]
+fn text_that_does_not_fit_goes_out_by_the_other_side() {
+    // Ten lines of 20 points in a box of 100.
+    let of = |anchor: &str| bases(&format!("<a:bodyPr anchor='{anchor}' tIns='0' bIns='0'/>"), 10);
+    let (top, middle, bottom) = (of("t"), of("ctr"), of("b"));
+    assert!(top[0] > 100. && top[9] > 250., "{top:?}");
+    assert!(bottom[0] < 60. && bottom[9] < 200. && bottom[9] > 185., "{bottom:?}");
+    assert!((middle[0] - (top[0] + bottom[0]) / 2.).abs() < 0.1);
+}
+#[test]
+fn the_colour_of_a_link_is_that_of_the_theme() {
+    let of = |inside: &str| {
+        let run = format!("<a:p><a:r><a:rPr><a:solidFill><a:srgbClr val='00FF00'/></a:solidFill><a:hlinkClick r:id='r9' xmlns:r='r'>{inside}</a:hlinkClick></a:rPr><a:t>x</a:t></a:r></a:p>");
+        let mut q = package(&shape("", &xf(""), &run), "");
+        q.set("ppt/_rels/m.xml.rels", format!("<Relationships><Relationship Id='r0' Type='{RELS}/theme' Target='t.xml'/></Relationships>").into_bytes());
+        q.set("ppt/t.xml", b"<a:theme xmlns:a='a'><a:themeElements><a:clrScheme><a:hlink><a:srgbClr val='123456'/></a:hlink></a:clrScheme></a:themeElements></a:theme>".to_vec());
+        q.set("ppt/slides/_rels/s1.xml.rels", format!("<Relationships><Relationship Id='r0' Type='{RELS}/slideLayout' Target='../d.xml'/><Relationship Id='r9' Type='{RELS}/hyperlink' Target='https://example.org' TargetMode='External'/></Relationships>").into_bytes());
+        let p = read(&mut q, &mut Fonts::default(), &mut |_| {}).unwrap();
+        assert_eq!(p.pages[0].links.len(), 1);
+        p.pages[0].commands.iter().find_map(|c| if let Command::Text { color, .. } = c { Some(*color) } else { None })
+    };
+    assert_eq!(of(""), Some(0x123456));
+    assert_eq!(of(&ooxml::link::keeps_colour("a")), Some(0x00FF00));
+}

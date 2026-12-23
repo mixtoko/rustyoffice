@@ -217,6 +217,12 @@ type Repeated = (usize, Option<[u32; 4]>, [u32; 2], [u32; 2], [Option<bool>; 2])
 /// Gradients that fade made into pictures of a good size: any other is a small one.
 const MANY_FADES: usize = 100;
 
+/// How many pixels a gradient has along so many points.
+fn pixels(long: f32) -> u32 {
+    // Also with one that is not a number.
+    (long * 1.5).clamp(32., 600.).max(32.) as u32
+}
+
 struct State<'a> {
     w: Writer,
     op: &'a Options,
@@ -622,30 +628,25 @@ impl State<'_> {
                 s.push_str("q ");
                 s.push_str(&path);
                 s.push_str("W* n ");
-                // If the opacity changes, one band with its own opacity per slice.
-                let same = stops.iter().all(|q| q.2 == stops[0].2);
-                let bands = if same { 1 } else { 32 };
-                let space = if self.w.grey { "DeviceGray" } else { "DeviceRGB" };
-                for i in 0..bands {
-                    let (t0, t1) = (i as f32 / bands as f32, (i + 1) as f32 / bands as f32);
-                    let v: Vec<_> = if same { stops.clone() } else { [(0., t0), (1., t1)].map(|(k, t)| { let (c, a) = render::figure::color_at(stops, t); (k, c, a) }).to_vec() };
-                    let function = self.function(&v);
+                // If the opacity changes, in bands side by side dots would be seen where they meet: a picture.
+                let picture = if stops.iter().any(|q| q.2 != stops[0].2) { self.fading_under(p, stops, &g.contours) } else { None };
+                if let Some((id, [o, x, y])) = picture {
+                    drawings.insert(id, ());
+                    let _ = write!(s, "{} {} {} {} {} {} cm /I{id} Do ", n(x.0 - o.0), n(o.1 - x.1), n(y.0 - o.0), n(o.1 - y.1), n(o.0), n(h - o.1));
+                } else {
                     let (kind, position) = match p {
-                        Paint::Linear { a, b, .. } => {
-                            let e = |t: f32| format!("{} {}", n(a.0 + (b.0 - a.0) * t), n(h - a.1 - (b.1 - a.1) * t));
-                            (2, format!("{} {}", e(t0), e(t1)))
-                        }
                         Paint::Radial { center, radio, .. } => {
                             let c = format!("{} {}", n(center.0), n(h - center.1));
-                            (3, format!("{c} {} {c} {}", n(radio * t0), n(radio * t1)))
+                            (3, format!("{c} 0 {c} {}", n(*radio)))
                         }
-                        _ => continue,
+                        Paint::Linear { a, b, .. } => (2, format!("{} {} {} {}", n(a.0), n(h - a.1), n(b.0), n(h - b.1))),
+                        _ => (2, "0 0 1 0".into()),
                     };
-                    let o = self.w.object(&format!("<</ShadingType {kind}/ColorSpace/{space}/Coords[{position}]/Function {function}/Extend[{} {}]>>", i == 0 && kind == 2 || same, i + 1 == bands));
+                    let (function, space) = (self.function(stops), if self.w.grey { "DeviceGray" } else { "DeviceRGB" });
+                    let o = self.w.object(&format!("<</ShadingType {kind}/ColorSpace/{space}/Coords[{position}]/Function {function}/Extend[true true]>>"));
                     shadows.push(o);
-                    s.push_str("q ");
-                    overlay(s, (v[0].2 + v[v.len() - 1].2) / 2.);
-                    let _ = write!(s, "/S{o} sh Q ");
+                    overlay(s, stops[0].2);
+                    let _ = write!(s, "/S{o} sh ");
                 }
                 s.push_str("Q\n");
             }
@@ -752,9 +753,49 @@ impl State<'_> {
     }
     /// A rectangular gradient whose opacity changes, as a picture of its whole box.
     fn fading(&mut self, m: &[f32; 6], focus: &[f32; 4], stops: &[render::figure::GradientStop]) -> usize {
-        let side = |a: f32, b: f32| (a.hypot(b) * 1.5).clamp(32., 600.) as u32;
-        let (w, h) = (side(m[0], m[1]), side(m[2], m[3]));
-        let key: Vec<u32> = [w, h].into_iter().chain(focus.iter().map(|v| v.to_bits())).chain(stops.iter().flat_map(|q| [q.0.to_bits(), q.1, q.2.to_bits()])).collect();
+        let [l, t, r, b] = *focus;
+        // How far out it is between the focus and each side.
+        let out = |v: f32, a: f32, b: f32| if v < a { (a - v) / a } else if v > b { (v - b) / (1. - b) } else { 0. };
+        self.faded([pixels(m[0].hypot(m[1])), pixels(m[2].hypot(m[3]))], *focus, stops, |u, v| out(u, l, r).max(out(v, t, b)))
+    }
+    /// A straight or round one, as a picture of what is under a shape, and where it goes: its corner
+    /// at the bottom on the left, that on the right and that at the top. `None` for one without size.
+    fn fading_under(&mut self, p: &Paint, stops: &[render::figure::GradientStop], shape: &[(Vec<(f32, f32)>, bool)]) -> Option<(usize, [(f32, f32); 3])> {
+        // The box of the shape in the axes of the gradient.
+        let around = |f: &dyn Fn((f32, f32)) -> (f32, f32)| {
+            let v = shape.iter().flat_map(|c| &c.0).map(|q| f(*q));
+            let [a, b, c, d] = v.fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, q| [b[0].min(q.0), b[1].min(q.1), b[2].max(q.0), b[3].max(q.1)]);
+            [a, b, c, d].iter().all(|v| v.is_finite()).then_some([a, b, c, d]).filter(|b| b[2] > b[0] && b[3] > b[1])
+        };
+        match p {
+            Paint::Linear { a, b, .. } => {
+                let d = (b.0 - a.0, b.1 - a.1);
+                let long = d.0 * d.0 + d.1 * d.1;
+                if !(long > 1e-6 && long.is_finite()) {
+                    return None;
+                }
+                let [t0, s0, t1, s1] = around(&|q| {
+                    let v = (q.0 - a.0, q.1 - a.1);
+                    ((v.0 * d.0 + v.1 * d.1) / long, (v.1 * d.0 - v.0 * d.1) / long)
+                })?;
+                let at = |t: f32, s: f32| (a.0 + d.0 * t - d.1 * s, a.1 + d.1 * t + d.0 * s);
+                // All its rows are the same.
+                let id = self.faded([pixels((t1 - t0) * long.sqrt()), 1], [t0, t1, 0., 0.], stops, |u, _| t0 + (t1 - t0) * u);
+                Some((id, [at(t0, s1), at(t1, s1), at(t0, s0)]))
+            }
+            Paint::Radial { center, radio, .. } if *radio > 0. => {
+                let [l, t, r, b] = around(&|q| ((q.0 - center.0) / radio, (q.1 - center.1) / radio))?;
+                let at = |x: f32, y: f32| (center.0 + x * radio, center.1 + y * radio);
+                let id = self.faded([pixels((r - l) * radio), pixels((b - t) * radio)], [l, t, r, b], stops, |u, v| (l + (r - l) * u).hypot(t + (b - t) * v));
+                Some((id, [at(l, b), at(r, b), at(l, t)]))
+            }
+            _ => None,
+        }
+    }
+    /// The picture of a gradient whose opacity changes: `way` says how far each point of the box is,
+    /// and `like` what makes it different from others with the same colours.
+    fn faded(&mut self, [w, h]: [u32; 2], like: [f32; 4], stops: &[render::figure::GradientStop], way: impl Fn(f32, f32) -> f32) -> usize {
+        let key: Vec<u32> = [w, h].into_iter().chain(like.iter().map(|v| v.to_bits())).chain(stops.iter().flat_map(|q| [q.0.to_bits(), q.1, q.2.to_bits()])).collect();
         if let Some(id) = self.fades.get(&key) {
             return *id;
         }
@@ -765,14 +806,10 @@ impl State<'_> {
             let (c, a) = render::figure::color_at(stops, i as f32 / 1023.);
             [(c >> 16) as u8, (c >> 8) as u8, c as u8, (a.clamp(0., 1.) * 255.).round() as u8]
         }).collect();
-        let [l, t, r, b] = *focus;
-        // How far out it is between the focus and each side.
-        let out = |v: f32, a: f32, b: f32| if v < a { (a - v) / a } else if v > b { (v - b) / (1. - b) } else { 0. };
         let mut px = Vec::with_capacity((w * h * 4) as usize);
         for y in 0..h {
-            let down = out((y as f32 + 0.5) / h as f32, t, b);
             for x in 0..w {
-                let k = out((x as f32 + 0.5) / w as f32, l, r).max(down).clamp(0., 1.);
+                let k = way((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32).clamp(0., 1.);
                 px.extend(table[(k * 1023.).round() as usize]);
             }
         }
@@ -1118,6 +1155,29 @@ mod tests {
             create_with(&[Page { width: 200., height: 200., commands: vec![c], ..Default::default() }], &Options::default(), &AtomicBool::new(false)).unwrap();
         }
         assert!(!write(1, [0.2, 0.1, 0., 0.3]).is_empty());
+    }
+    #[test]
+    fn a_gradient_that_fades_is_a_single_picture_under_its_shape() {
+        let write = |fill: Paint| {
+            let c = vec![(10., 20.), (110., 20.), (110., 70.), (10., 70.)];
+            let page = Page { width: 200., height: 200., commands: vec![Command::Figure(Box::new(Figure { contours: vec![(c, true)], fill: Some(fill), stroke: None }))], ..Default::default() };
+            let (objects, streams) = tags_tests::read(&create_with(&[page], &Options::default(), &AtomicBool::new(false)).unwrap());
+            objects + &streams.concat()
+        };
+        let stops = |a: f32| vec![(0., 0xFF0000, a), (1., 0xFF, 1.)];
+        // From right to left, half out of the shape: one row, as wide as the shape, the other way round.
+        let t = write(Paint::Linear { a: (110., 0.), b: (-90., 0.), stops: stops(0.) });
+        assert!(t.contains("/Width 150/Height 1/") && t.contains(" -100 0 0 -50 110 180 cm "), "{t}");
+        let t = write(Paint::Radial { center: (10., 20.), radio: 100., stops: stops(0.) });
+        assert!(t.contains("/Width 150/Height 75/") && t.contains(" 100 0 0 50 10 130 cm "), "{t}");
+        // With the same opacity all along, a shading.
+        let t = write(Paint::Linear { a: (110., 0.), b: (-90., 0.), stops: stops(1.) });
+        assert!(!t.contains("/Subtype/Image") && t.contains("/Coords[110 200 -90 200]"), "{t}");
+        // Those without size do not break it.
+        for (a, b) in [((5., 5.), (5., 5.)), ((f32::NAN, 0.), (1., 1.)), ((0., 0.), (f32::MAX, f32::MAX))] {
+            write(Paint::Linear { a, b, stops: stops(0.) });
+        }
+        write(Paint::Radial { center: (0., 0.), radio: f32::MIN_POSITIVE, stops: stops(0.) });
     }
     #[test]
     fn a_rectangular_gradient_that_fades_is_a_single_picture() {
