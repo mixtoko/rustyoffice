@@ -110,7 +110,7 @@ pub struct Store {
 }
 
 /// Start time of the process (in ticks since the system booted).
-fn start_time(pid: u32) -> Option<u64> {
+pub fn start_time(pid: u32) -> Option<u64> {
     let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     // The name is in parentheses and may contain spaces: count from the last one.
     s[s.rfind(')')? + 1..].split_whitespace().nth(19)?.parse().ok()

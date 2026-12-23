@@ -45,6 +45,14 @@ pub fn file_url(p: &Path) -> String {
 pub fn own_process_group(c: &mut Command) -> &mut Command {
     c.process_group(0)
 }
+/// Name of the computer, as LibreOffice writes it.
+pub fn host_name() -> String {
+    let mut b = [0u8; 256];
+    // SAFETY: it writes at most the length it is given, and the last byte stays zero.
+    let r = unsafe { libc::gethostname(b.as_mut_ptr().cast(), b.len() - 1) };
+    let n = b.iter().position(|c| *c == 0).unwrap_or(0);
+    if r == 0 { String::from_utf8_lossy(&b[..n]).into_owned() } else { String::new() }
+}
 /// Real name of the account (the GECOS field), or the user name.
 pub fn user_name() -> Option<String> {
     // SAFETY: getpwuid_r writes into the buffer we give it and leaves `r` null if it finds nothing.

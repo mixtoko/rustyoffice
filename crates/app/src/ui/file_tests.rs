@@ -252,3 +252,42 @@ fn what_a_text_file_does_not_keep_is_said_before() {
     b.app.save_to(id, p.clone());
     assert!(p.exists() && b.app.tabs[0].path.as_os_str().is_empty() && b.app.tabs[0].is_modified());
 }
+
+/// Whoever else opens a file that is being edited sees it: from the first change until it is closed.
+#[test]
+fn a_file_being_edited_is_told_to_the_others() {
+    let d = testdir::TempDir::new("file-told");
+    let there = |name: &str, on: bool| {
+        let lock = crate::file_lock::beside(&d.join(name)).unwrap();
+        let start = std::time::Instant::now();
+        while lock.exists() != on {
+            assert!(start.elapsed().as_secs() < 20, "{name} {on}");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    };
+    samples(&d);
+    let mut b = Bench::new();
+    b.app.open(d.join("a.docx"));
+    b.wait();
+    b.app.say_edited();
+    // Looking at it is not editing it, not even for the thread that writes them.
+    b.app.open(d.join("a.odt"));
+    b.wait();
+    edited(&mut b);
+    b.app.say_edited();
+    there("a.odt", true);
+    assert!(!crate::file_lock::beside(&d.join("a.docx")).unwrap().exists());
+    // It is ours: nothing is said on saving, and it stays.
+    assert!(b.app.make(Action::Save).is_none() && b.app.prompt.is_none() && b.app.tabs[b.app.current].note.is_none());
+    there("a.odt", true);
+    // With another name, it is the other one.
+    let id = b.app.tabs[b.app.current].id;
+    b.app.save_to(id, d.join("c.odt"));
+    there("a.odt", false);
+    edited(&mut b);
+    b.app.say_edited();
+    there("c.odt", true);
+    assert!(b.app.make(Action::Save).is_none());
+    b.app.close(b.app.current);
+    there("c.odt", false);
+}

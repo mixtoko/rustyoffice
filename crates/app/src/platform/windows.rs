@@ -101,6 +101,9 @@ pub fn own_process_group(c: &mut Command) -> &mut Command {
     c.creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP)
 }
 /// The account's user name.
+pub fn host_name() -> String {
+    std::env::var("COMPUTERNAME").unwrap_or_default()
+}
 pub fn user_name() -> Option<String> {
     std::env::var("USERNAME").ok()
 }

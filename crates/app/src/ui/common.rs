@@ -165,6 +165,7 @@ impl App {
     }
     pub(super) fn paint_common(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         self.watch_recovery();
+        self.watch_edited();
         if self.common.dialog.is_none() {
             return;
         }

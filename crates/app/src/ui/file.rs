@@ -297,7 +297,7 @@ impl App {
         self.shared.files.over = Some((id, purpose, path.to_path_buf()));
         self.prompt = Some(Prompt {
             de: Some(id),
-            text: trf!("LibreOffice tiene abierto este archivo ({})", who),
+            text: who.message(),
             detail: "Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.".into(),
             buttons: vec![("Cancelar", Action::Cancelled), ("Guardar de todos modos", OVER)],
         });
@@ -308,19 +308,19 @@ impl App {
     pub(super) fn say_shared(&mut self, i: usize) {
         let Some(p) = self.tabs.get_mut(i).filter(|p| p.note.is_none() && !p.path.as_os_str().is_empty()) else { return };
         if let Some(who) = crate::file_lock::holder(&p.path) {
-            p.note = Some(trf!("LibreOffice tiene abierto este archivo ({})", who));
+            p.note = Some(who.message());
         } else if !crate::formats::read_only(&p.path) && std::fs::metadata(&p.path).is_ok_and(|m| m.permissions().readonly()) {
             p.note = Some("Archivo de solo lectura: para guardar cambios usa Guardar como".into());
         }
     }
-    /// Before writing a file that LibreOffice has open: says so, once. `true`: asked, nothing to do yet.
+    /// Before writing a file that LibreOffice, or RustyOffice in another computer, has open: says so, once. `true`: asked, nothing to do yet.
     fn ask_open_elsewhere(&mut self, path: &Path) -> bool {
         let Some(id) = self.tabs.get(self.current).map(|p| p.id).filter(|id| !self.shared.files.shared_told.contains(id)) else { return false };
         let Some(who) = crate::file_lock::holder(path) else { return false };
         self.shared.files.shared_told.push(id);
         self.prompt = Some(Prompt {
             de: Some(id),
-            text: trf!("LibreOffice tiene abierto este archivo ({})", who),
+            text: who.message(),
             detail: "Si lo guardáis los dos, se pierde lo que haya hecho uno de ellos.".into(),
             buttons: vec![("Guardar como…", Action::SaveAs), ("Guardar de todos modos", Action::Overwrite), ("Cancelar", Action::Cancelled)],
         });
@@ -546,6 +546,11 @@ impl App {
                     None => "Guardado".into(),
                 };
                 p.note = Some(super::impress::redact::warned(p, note));
+                if p.path == path {
+                    crate::file_lock::saved(&path);
+                } else {
+                    crate::file_lock::let_go(&p.path);
+                }
                 p.path = path.clone();
                 p.title = name;
                 super::impress::names::tell(p);

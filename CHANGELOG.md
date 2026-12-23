@@ -13,6 +13,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Header and Footer has a page for the printed notes and handouts**: header, footer, date (fixed or today's, in any format) and
   page number. Handouts now show them too, and those of LibreOffice's ODP files are read and saved as it does.
 - **Position and Size sets the middle leg of a connector**, or its distance from the shapes, with a number.
+- **While a file is edited, LibreOffice and RustyOffice in another computer say that it is open and by whom**, with the same
+  file beside it that LibreOffice leaves. Only looking at it leaves nothing.
 - **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
 
 ### Fixed

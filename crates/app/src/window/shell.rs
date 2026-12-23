@@ -394,4 +394,5 @@ pub(crate) fn end<'a, P: Screen + 'a>(windows: impl Iterator<Item = &'a mut P>, 
     let all = agreed || !v.iter().any(|p| p.unsaved());
     v.iter_mut().for_each(|p| p.finish(all));
     v.iter_mut().for_each(|p| p.flush());
+    crate::file_lock::finish();
 }

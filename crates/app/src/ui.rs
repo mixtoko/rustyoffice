@@ -296,6 +296,7 @@ impl Drop for Tab {
     fn drop(&mut self) {
         self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         crate::kept::release(&self.path);
+        crate::file_lock::let_go(&self.path);
         if let Some(c) = &self.conversion {
             c.store(true, Relaxed);
         }
@@ -1026,6 +1027,7 @@ impl App {
         }
         p.closed.store(true, std::sync::atomic::Ordering::SeqCst);
         p.closed = Arc::new(AtomicBool::new(false));
+        crate::file_lock::let_go(&p.path);
         ooxml::stand_in::renumbered(p.id, id);
         p.previous = p.stamp;
         (p.id, p.is_loading, p.stamp, p.note) = (id, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));

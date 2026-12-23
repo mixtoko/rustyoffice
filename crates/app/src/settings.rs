@@ -145,6 +145,10 @@ impl Settings {
         self.mapping.range(prefix.to_string()..).take_while(move |(k, _)| k.starts_with(prefix)).map(|(k, v)| (k.as_str(), v.as_str()))
     }
 
+    /// The name that was typed in the preferences, if any.
+    pub fn own_name(&self) -> Option<&str> {
+        self.value("nombre")
+    }
     pub fn name(&self) -> String {
         self.value("nombre").map(str::to_string).unwrap_or_else(system_name)
     }
