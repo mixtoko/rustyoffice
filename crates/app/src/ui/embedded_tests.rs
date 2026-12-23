@@ -376,6 +376,7 @@ fn pictures_of_others_are_painted_when_seen_and_kept() {
         b.paint();
         let seen = ooxml::stand_in::now(&all[0]).expect("painted");
         assert!(seen.starts_with(b"\x89PNG"));
+        let all_marked = all[0].clone();
         // Copied, it is what anybody can see.
         if odf == "a.odt" {
             let id = b.app.word_objects()[0];
@@ -427,6 +428,23 @@ fn pictures_of_others_are_painted_when_seen_and_kept() {
         let all = testdir::package::parts(&std::fs::read(t.join(office)).unwrap()).unwrap();
         assert!(all.iter().any(|x| x.0.contains("/media/") && x.1 == **seen), "{:?}", all.iter().map(|x| &x.0).collect::<Vec<_>>());
         assert!(!all.iter().any(|x| x.1.starts_with(b"VCLMTF") || ooxml::stand_in::of(&x.1).is_some()));
+        // It is of Office now: saved again, so is what it has inside, and also from a copy that
+        // comes from no file.
+        b.app.make(Action::Undo);
+        save(&mut b, &t.join(office));
+        let of_office = |p: &Path| {
+            let all = testdir::package::parts(&std::fs::read(p).unwrap()).unwrap();
+            let kinds: Vec<&str> = all.iter().filter(|x| x.0.contains("/embeddings/")).filter_map(|x| ooxml::embedded::format(&x.1)).map(|f| f.ext).collect();
+            assert_eq!(kinds, ["xlsx"], "{odf}");
+        };
+        of_office(&t.join(office));
+        let mut copy = Bench::new();
+        let (held, _) = crate::formats::package(&p).unwrap();
+        let held = { let mut q = held; q.set("docProps/x.txt", b"x".to_vec()); q.write().unwrap() };
+        copy.app.tab_from_bytes("copia".into(), office.rsplit('.').next().unwrap(), held).unwrap();
+        copy.wait();
+        save(&mut copy, &t.join(format!("copia-{office}")));
+        of_office(&t.join(format!("copia-{office}")));
         // With a password, too.
         let secret = t.join(format!("clave-{odf}"));
         b.app.tabs[0].password = Some(crate::encrypted::Protection::new(encryption::Password::take(&mut "clave".to_string()), false));
@@ -439,5 +457,54 @@ fn pictures_of_others_are_painted_when_seen_and_kept() {
         while !b.app.tabs.is_empty() {
             b.app.close(0);
         }
+        drop(copy);
+        assert_eq!(ooxml::stand_in::now(&all_marked), None, "{odf}");
+    }
+}
+
+/// Signed with an object inside: its parts are signed too.
+#[test]
+fn a_signature_covers_the_objects() {
+    const P12: &[u8] = include_bytes!("../../../signatures/tests/data/user-aes.p12");
+    let sheet = crate::formats::blank(odf::Kind::Sheet).unwrap();
+    let docx = crate::formats::blank(odf::Kind::Text).unwrap();
+    let mut e = document::edit::Editor::new(docx).unwrap();
+    let f = ooxml::embedded::format(&sheet).unwrap();
+    let png = crate::ui::clip_io::paint_png(&[], [0., 0., 40., 20.], 72.).unwrap();
+    let at = e.start();
+    e.insert_embedded((at, at), sheet, &f, png, (40., 20.)).unwrap();
+    let odt = odf::text::from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    let (id, now) = (signatures::pkcs12::open(P12, "prueba").unwrap(), signatures::date::now());
+    let signed = signatures::sign(&odt, &id, &signatures::odf::Options { now, ..Default::default() }).unwrap();
+    let status = |b: &[u8]| signatures::verify(b, None, now).signatures.iter().map(|s| s.status.clone()).collect::<Vec<_>>();
+    assert_eq!(status(&signed), [signatures::Status::Valid]);
+    let mut q = ooxml::Package::from_bytes(signed.clone()).unwrap();
+    let list = String::from_utf8(q.part("META-INF/documentsignatures.xml").unwrap()).unwrap();
+    assert!(list.contains("Embedded%201/content.xml") || list.contains("Embedded 1/content.xml"), "{list}");
+    let x = String::from_utf8(q.part("Embedded 1/content.xml").unwrap()).unwrap();
+    q.set("Embedded 1/content.xml", x.replacen("<office:body>", "<office:body><!--x--><a/>", 1).into_bytes());
+    assert_eq!(status(&q.write().unwrap()), [signatures::Status::Changed]);
+    // Opened and written again it keeps the object, and the signature goes.
+    let docx = odf::text::to_docx(&signed).unwrap().bytes;
+    let odt = odf::text::from_docx(&docx).unwrap().bytes;
+    assert!(!signatures::is_signed(&odt) && ooxml::Package::from_bytes(odt).unwrap().exists("Embedded 1/content.xml"));
+}
+
+/// Of a file whose object nobody can paint, it is said, wherever it is read or written.
+#[test]
+fn a_picture_that_stays_unseen_is_said() {
+    const FRAME: &str = "<text:p><draw:frame text:anchor-type=\"as-char\" svg:width=\"200pt\" svg:height=\"100pt\"><draw:object-ole xlink:href=\"./O\"/><draw:image xlink:href=\"Pictures/a.svm\"/></draw:frame></text:p>";
+    let content = format!("<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" office:version=\"1.3\"><office:body><office:text>{FRAME}</office:text></office:body></office:document-content>");
+    let mut q = ooxml::Package::new(&[("mimetype", "application/vnd.oasis.opendocument.text"), ("content.xml", &content), ("Pictures/a.svm", "VCLMTF-x")]);
+    q.set("O", b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1 algo".to_vec());
+    let t = testdir::TempDir::new("object-unseen");
+    let p = t.join("a.odt");
+    std::fs::write(&p, q.write().unwrap()).unwrap();
+    let said = |w: &[String]| w.iter().filter(|w| w.contains("no se ven")).count();
+    let (b, w) = crate::formats::read(&p).unwrap();
+    assert_eq!(said(&w), 1, "{w:?}");
+    for own in [&p, &t.join("a.docx")] {
+        let (_, w) = crate::formats::for_saving(&t.join("a.docx"), own, b.clone()).unwrap();
+        assert_eq!(said(&w), 1, "{w:?}");
     }
 }

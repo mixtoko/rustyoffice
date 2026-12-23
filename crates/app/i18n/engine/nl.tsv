@@ -1130,3 +1130,5 @@ este grupo no se puede separar	deze groep kan niet worden opgeheven
 los comentarios solo se ponen en el texto del documento	opmerkingen kunnen alleen in de documenttekst worden geplaatst
 hay demasiadas excepciones	er zijn te veel uitzonderingen
 la excepción debe ser una sola palabra, sin espacios	de uitzondering moet één woord zonder spaties zijn
+Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Sommige ingesloten objecten worden ongewijzigd opgeslagen, zonder van indeling te veranderen: andere programma's kunnen ze mogelijk niet openen.
+Las macros de los objetos incrustados no se guardan.	De macro's van de ingesloten objecten worden niet opgeslagen.

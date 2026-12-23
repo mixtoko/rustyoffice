@@ -1150,3 +1150,5 @@ este grupo no se puede separar	ce groupe ne peut pas être dissocié
 los comentarios solo se ponen en el texto del documento	les commentaires ne peuvent être placés que dans le texte du document
 hay demasiadas excepciones	il y a trop d'exceptions
 la excepción debe ser una sola palabra, sin espacios	l'exception doit être un seul mot, sans espaces
+Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Certains objets incorporés sont enregistrés tels quels, sans changer de format : d'autres programmes pourraient ne pas les ouvrir.
+Las macros de los objetos incrustados no se guardan.	Les macros des objets incorporés ne sont pas enregistrées.

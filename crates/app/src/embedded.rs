@@ -171,15 +171,21 @@ fn seen(b: &[u8], size: (f32, f32)) -> Option<Vec<u8>> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| fitted(b, &f, size, &mut Fonts::default()))).ok()?.ok()
 }
 /// Those pictures, painted, for the formats that others read.
-pub fn painted(b: Vec<u8>) -> Vec<u8> {
+/// If some cannot be, it is among the warnings.
+pub fn painted(b: Vec<u8>, warnings: &mut Vec<String>) -> Vec<u8> {
     let b = Arc::new(b);
-    let new = stand_in::painted(&b, &mut seen);
-    new.unwrap_or_else(|| Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
+    let new = stand_in::painted(&b, &seen);
+    if new.unseen && !warnings.iter().any(|w| w == odf::objects::UNSEEN) {
+        warnings.push(odf::objects::UNSEEN.into());
+    }
+    new.bytes.unwrap_or_else(|| Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
 }
-/// A document that a tab is going to show: its objects are painted as they are seen.
-pub fn shown(p: &Path, package: &Arc<Vec<u8>>) {
+/// The number of a tab that is going to show a document, and whether it was closed meanwhile.
+pub type Shown<'a> = (u64, &'a std::sync::atomic::AtomicBool);
+/// The objects of that document are painted as they are seen, until the tab is `closed`.
+pub fn shown((id, closed): Shown, package: &Arc<Vec<u8>>) {
     stand_in::PAINT.get_or_init(|| seen);
-    stand_in::open(p.to_string_lossy().into(), package);
+    stand_in::open(id, package, &|| closed.load(std::sync::atomic::Ordering::SeqCst));
 }
 /// The same for one that comes from no file, with the number of its tab.
 pub fn shown_copy(id: u64, package: &[u8]) {
@@ -187,11 +193,11 @@ pub fn shown_copy(id: u64, package: &[u8]) {
         return;
     }
     stand_in::PAINT.get_or_init(|| seen);
-    stand_in::open(format!("#{id}"), &Arc::new(package.to_vec()));
+    stand_in::open(id, &Arc::new(package.to_vec()), &|| false);
 }
-pub fn closed(p: &Path, id: u64) {
-    stand_in::close(&p.to_string_lossy());
-    stand_in::close(&format!("#{id}"));
+/// The tab is gone, and said so before in what `shown` looks at.
+pub fn closed(id: u64) {
+    stand_in::close(id);
 }
 /// Whether the windows are told when an object is ready, and so do not wait for it.
 pub fn later() -> bool {

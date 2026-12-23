@@ -1130,3 +1130,5 @@ este grupo no se puede separar	talde hau ezin da banandu
 los comentarios solo se ponen en el texto del documento	iruzkinak dokumentuaren testuan soilik jartzen dira
 hay demasiadas excepciones	salbuespen gehiegi daude
 la excepción debe ser una sola palabra, sin espacios	salbuespena hitz bakarra izan behar da, tarterik gabe
+Algunos objetos incrustados se guardan tal cual, sin cambiar de formato: puede que otros programas no los abran.	Kapsulatutako objektu batzuk dauden bezala gordetzen dira, formatua aldatu gabe: baliteke beste programa batzuek ez irekitzea.
+Las macros de los objetos incrustados no se guardan.	Kapsulatutako objektuen makroak ez dira gordetzen.

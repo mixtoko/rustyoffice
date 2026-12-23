@@ -186,7 +186,11 @@ struct Reader<'a> {
     next_inst: u32,
     media: HashMap<String, usize>,
     /// Pictures that stand for an object: the one they were, if any, and what they are of.
-    stand_ins: HashMap<(Option<usize>, ooxml::stand_in::Key), usize>,
+    stand_ins: HashMap<ooxml::stand_in::Key, usize>,
+    /// Those with a picture of their own that says nothing here, by the picture and what they are
+    /// of, and what may still be taken by the same picture for others.
+    metafiles: HashMap<(usize, u128), usize>,
+    copies: usize,
     charts: crate::chart::Budget,
     objects: crate::objects::Objects,
     /// What the frame just read has inside, besides its picture.
@@ -311,6 +315,8 @@ impl<'a> Reader<'a> {
             next_inst: 1,
             media: HashMap::new(),
             stand_ins: HashMap::new(),
+            metafiles: HashMap::new(),
+            copies: crate::objects::MAX_COPIES,
             charts: Default::default(),
             objects: Default::default(),
             object: None,
@@ -2006,17 +2012,10 @@ impl<'a> Reader<'a> {
             super::charts::warn(&mut self.doc, img.is_some());
         }
         let middle = img.and_then(|i| self.middle(i));
-        let mark = self.object.as_ref().and_then(|o| o.picture(middle.map(|m| self.doc.media[m].1.as_slice()), (width, height)));
-        let middle = match (mark, middle) {
-            (Some((k, b)), m) => match self.stand_ins.get(&(m, k)) {
-                Some(i) => *i,
-                None => {
-                    let i = self.add_media(b, None);
-                    self.stand_ins.insert((m, k), i);
-                    i
-                }
-            },
-            (None, m) => m?,
+        let middle = match (self.object.as_ref().map(|o| o.key((width, height))), middle) {
+            (Some(k), Some(m)) if ooxml::stand_in::is(&self.doc.media[m].1) => self.metafile_of(m, k),
+            (Some(k), None) => self.stand_in(k),
+            (_, m) => m?,
         };
         let washout = ga("draw:color-mode") == Some("watermark");
         let look = if washout { Default::default() } else { ooxml::picture::Look::from_odf(ga) };
@@ -2044,6 +2043,37 @@ impl<'a> Reader<'a> {
             return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor })));
         }
         Some(Ins::Image(Image { middle, width, height, anchor, description, washout, look }))
+    }
+
+    /// A picture to be painted from an object that has none.
+    fn stand_in(&mut self, k: ooxml::stand_in::Key) -> usize {
+        if let Some(i) = self.stand_ins.get(&k) {
+            return *i;
+        }
+        let i = self.add_media(ooxml::stand_in::marked(ooxml::stand_in::NO_PICTURE, &k), None);
+        self.stand_ins.insert(k, i);
+        i
+    }
+    /// The same from one whose picture says nothing here. That picture stretches to the size of
+    /// each frame, and so does what is painted: it is there once.
+    fn metafile_of(&mut self, m: usize, k: ooxml::stand_in::Key) -> usize {
+        if let Some(i) = self.metafiles.get(&(m, k.content)) {
+            return *i;
+        }
+        let (b, of) = ooxml::stand_in::split(&self.doc.media[m].1);
+        let i = if of.is_none() {
+            self.doc.media[m].1.extend(ooxml::stand_in::mark(&k));
+            m
+        } else if b.len() <= self.copies {
+            self.copies -= b.len();
+            let b = ooxml::stand_in::marked(b, &k);
+            self.add_media(b, None)
+        } else {
+            // It is still there, for the first one.
+            return self.stand_in(k);
+        };
+        self.metafiles.insert((m, k.content), i);
+        i
     }
 
     fn middle(&mut self, img: &E) -> Option<usize> {
