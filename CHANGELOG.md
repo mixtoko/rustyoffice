@@ -171,6 +171,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Lists of allowed values with an “and” or a semicolon in them are read from ODS. A copy as CSV keeps the spaces around texts, and pictures of LibreOffice's own kind no longer make an XLSX that Excel calls damaged.
 
 ### RustyWriter
+- Mail merge to e-mail drafts (Mail Merge > E-mail Drafts…): an `.eml` for each record in the folder you choose, with the document as its text or attached as DOCX, ODT or PDF, and fields in the subject and in the name of the attachment. RustyOffice sends nothing: the drafts open in your e-mail program.
 - Linked text boxes: the text that does not fit in one goes on in the next (right click > Link To…, and a click on an empty one). Those of DOCX and ODT are read, drawn and saved; the cursor goes from one to another, and deleting one leaves its text to the rest.
 - A field of a database registered in LibreOffice keeps its database, its table and the value it shows when an ODT is saved.
 - A section that starts with a numbered heading or an item of a list keeps its page, header and footer when an ODT is opened.

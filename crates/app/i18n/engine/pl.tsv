@@ -1062,3 +1062,5 @@ no se encuentra el cuadro	nie znaleziono pola
 solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	można łączyć tylko pola tekstowe i kształty z tekstem, które nie są w grupie
 son demasiados cuadros enlazados para cambiarlos a la vez	jest zbyt wiele połączonych pól, aby zmienić je naraz
 Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Połączenia między kształtami, które nie są polami tekstowymi, nie są zapisywane w ODT.
+hay demasiados campos	jest zbyt wiele pól
+los datos no tienen ningún campo «{}»	dane nie mają pola „{}”

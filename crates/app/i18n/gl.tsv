@@ -4125,3 +4125,35 @@ Enlazar con…	Ligar con…
 Quitar enlace	Quitar a ligazón
 Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Fai clic no cadro de texto baleiro onde seguirá o texto. Esc déixao.
 Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Aí non hai ningún cadro. Fai clic nun baleiro ou preme Esc para deixalo.
+Borradores de correo…	Borradores de correo…
+Borradores de correo	Borradores de correo
+Adjunto, en DOCX	Adxunto, en DOCX
+Adjunto, en ODT	Adxunto, en ODT
+Adjunto, en PDF	Adxunto, en PDF
+Borradores guardados en {}: {}. No se ha enviado nada	Borradores gardados en {}: {}. Non se enviou nada
+El documento va	O documento vai
+Elegir carpeta…	Escoller cartafol…
+En el texto del mensaje	No texto da mensaxe
+Escribe el asunto	Escribe o asunto
+Ese campo no tiene direcciones de correo en los registros elegidos	Ese campo non ten enderezos de correo nos rexistros escollidos
+Las imágenes, las cabeceras y los pies solo van si se adjunta.	As imaxes, as cabeceiras e os pés só van se se adxunta.
+Nombre del adjunto	Nome do adxunto
+Poner un campo…	Poñer un campo…
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	RustyOffice non envía nada: garda nun cartafol un borrador (.eml) para cada rexistro. Ábreos co teu programa de correo, repásaos e envíaos desde el.
+Sin dirección válida: {} (registros {})	Sen enderezo válido: {} (rexistros {})
+la carpeta ya tiene demasiados borradores de lo mismo	o cartafol xa ten demasiados borradores do mesmo
+Carpeta para los borradores	Cartafol para os borradores
+Hacer los borradores sin contraseña	Facer os borradores sen contrasinal
+Los borradores de correo quedarán sin contraseña	Os borradores de correo quedarán sen contrasinal
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	un documento mestre non se cambia: usa Gardar como para facer outro documento
+Capítulos con problemas: {}	Capítulos con problemas: {}
+Capítulos que no se abren porque no están en la carpeta del documento maestro: {}	Capítulos que non se abren porque non están no cartafol do documento mestre: {}
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	O documento mestre non se cambia: ao gardar faise outro documento, con todos os capítulos dentro
+Faltan capítulos: {}	Faltan capítulos: {}
+No se encuentra la carpeta del documento maestro.	Non se atopa o cartafol do documento mestre.
+Solo se abren los primeros {} capítulos	Só se abren os primeiros {} capítulos
+es otro documento maestro	é outro documento mestre
+los capítulos son demasiado grandes	os capítulos son demasiado grandes
+no se ha podido traer todo	non se puido traer todo
+solo se pide una sección de ese archivo	só se pide unha sección dese ficheiro
+tiene contraseña	ten contrasinal

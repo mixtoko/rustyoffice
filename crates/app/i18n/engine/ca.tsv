@@ -1082,3 +1082,5 @@ no se encuentra el cuadro	no es troba el quadre
 solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	només s'enllacen els quadres de text i les formes amb text que no estiguin en un grup
 son demasiados cuadros enlazados para cambiarlos a la vez	són massa quadres enllaçats per canviar-los alhora
 Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Els enllaços entre formes que no són quadres de text no es desen en ODT.
+hay demasiados campos	hi ha massa camps
+los datos no tienen ningún campo «{}»	les dades no tenen cap camp «{}»

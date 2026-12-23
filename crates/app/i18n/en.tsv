@@ -4189,3 +4189,35 @@ Enlazar con…	Link To…
 Quitar enlace	Remove Link
 Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Click the empty text box where the text will go on. Esc leaves it.
 Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	There is no box there. Click an empty one, or press Esc to leave it.
+Borradores de correo…	E-mail Drafts…
+Borradores de correo	E-mail Drafts
+Adjunto, en DOCX	Attached, as DOCX
+Adjunto, en ODT	Attached, as ODT
+Adjunto, en PDF	Attached, as PDF
+Borradores guardados en {}: {}. No se ha enviado nada	Drafts saved in {}: {}. Nothing has been sent
+El documento va	The document goes
+Elegir carpeta…	Choose Folder…
+En el texto del mensaje	In the text of the message
+Escribe el asunto	Type the subject
+Ese campo no tiene direcciones de correo en los registros elegidos	That field has no e-mail addresses in the chosen records
+Las imágenes, las cabeceras y los pies solo van si se adjunta.	Pictures, headers and footers only go if it is attached.
+Nombre del adjunto	Attachment name
+Poner un campo…	Insert a field…
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	RustyOffice sends nothing: it saves in a folder a draft (.eml) for each record. Open them with your e-mail program, look them over and send them from there.
+Sin dirección válida: {} (registros {})	Without a valid address: {} (records {})
+la carpeta ya tiene demasiados borradores de lo mismo	the folder already has too many drafts of the same thing
+Carpeta para los borradores	Folder for the drafts
+Hacer los borradores sin contraseña	Make the drafts without a password
+Los borradores de correo quedarán sin contraseña	The e-mail drafts will have no password
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	a master document is not changed: use Save As to make another document
+Capítulos con problemas: {}	Chapters with problems: {}
+Capítulos que no se abren porque no están en la carpeta del documento maestro: {}	Chapters that are not opened because they are not in the folder of the master document: {}
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	The master document is not changed: saving makes another document, with all the chapters in it
+Faltan capítulos: {}	Missing chapters: {}
+No se encuentra la carpeta del documento maestro.	The folder of the master document cannot be found.
+Solo se abren los primeros {} capítulos	Only the first {} chapters are opened
+es otro documento maestro	it is another master document
+los capítulos son demasiado grandes	the chapters are too large
+no se ha podido traer todo	not everything could be brought
+solo se pide una sección de ese archivo	only a section of that file is asked for
+tiene contraseña	it has a password

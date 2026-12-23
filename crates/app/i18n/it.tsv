@@ -4189,3 +4189,35 @@ Enlazar con…	Collega a…
 Quitar enlace	Rimuovi collegamento
 Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Fai clic sulla casella di testo vuota dove continuerà il testo. Esc annulla.
 Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Lì non c'è nessuna casella. Fai clic su una vuota o premi Esc per annullare.
+Borradores de correo…	Bozze di posta…
+Borradores de correo	Bozze di posta
+Adjunto, en DOCX	Allegato, in DOCX
+Adjunto, en ODT	Allegato, in ODT
+Adjunto, en PDF	Allegato, in PDF
+Borradores guardados en {}: {}. No se ha enviado nada	Bozze salvate in {}: {}. Non è stato inviato nulla
+El documento va	Il documento va
+Elegir carpeta…	Scegli cartella…
+En el texto del mensaje	Nel testo del messaggio
+Escribe el asunto	Scrivi l'oggetto
+Ese campo no tiene direcciones de correo en los registros elegidos	Quel campo non ha indirizzi di posta nei record scelti
+Las imágenes, las cabeceras y los pies solo van si se adjunta.	Immagini, intestazioni e piè di pagina ci sono solo se è allegato.
+Nombre del adjunto	Nome dell'allegato
+Poner un campo…	Inserisci un campo…
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	RustyOffice non invia nulla: salva in una cartella una bozza (.eml) per ogni record. Aprile con il tuo programma di posta, rileggile e inviale da lì.
+Sin dirección válida: {} (registros {})	Senza indirizzo valido: {} (record {})
+la carpeta ya tiene demasiados borradores de lo mismo	la cartella ha già troppe bozze della stessa cosa
+Carpeta para los borradores	Cartella per le bozze
+Hacer los borradores sin contraseña	Crea le bozze senza password
+Los borradores de correo quedarán sin contraseña	Le bozze di posta resteranno senza password
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	un documento master non si modifica: usa Salva con nome per creare un altro documento
+Capítulos con problemas: {}	Capitoli con problemi: {}
+Capítulos que no se abren porque no están en la carpeta del documento maestro: {}	Capitoli che non si aprono perché non sono nella cartella del documento master: {}
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	Il documento master non si modifica: salvando si crea un altro documento, con tutti i capitoli dentro
+Faltan capítulos: {}	Capitoli mancanti: {}
+No se encuentra la carpeta del documento maestro.	La cartella del documento master non si trova.
+Solo se abren los primeros {} capítulos	Si aprono solo i primi {} capitoli
+es otro documento maestro	è un altro documento master
+los capítulos son demasiado grandes	i capitoli sono troppo grandi
+no se ha podido traer todo	non è stato possibile portare tutto
+solo se pide una sección de ese archivo	è richiesta solo una sezione di quel file
+tiene contraseña	ha una password

@@ -38,7 +38,7 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - Hyphenation options (zone, consecutive hyphens, no capitals), soft hyphens (Ctrl+-), non-breaking hyphens (Ctrl+Shift+-) and non-breaking spaces (Ctrl+Shift+Space).
 - Alphabetical index: mark entries and subentries (Insert > Index Entry), then build or update the index with page numbers and letter headings; kept as Word `XE`/`INDEX` fields and as LibreOffice's alphabetical index.
 - Fields: date (in the usual forms of the language of the text, fixed or updated), time, author, title, subject, file name, page and page count, updated on open, print and PDF export. User fields and custom document properties, whose value changes everywhere at once.
-- Mail merge from Excel, ODS or CSV data, with preview, into a new document, one PDF or one PDF per record. Text that depends on a condition (`IF`, LibreOffice's conditional text).
+- Mail merge from Excel, ODS or CSV data, with preview, into a new document, one PDF, one PDF per record or e-mail drafts: an `.eml` for each record in a folder, with the document as its text or attached (DOCX, ODT or PDF). Nothing is sent: they open in your e-mail program. Text that depends on a condition (`IF`, LibreOffice's conditional text).
 - Envelopes (DL, C6, C6/C5, C5, C4, #10 or custom) in the document or on their own; sheets of labels and business cards with the measures of the usual Avery sheets or custom ones, all the same, a single one or a different mail merge record on each.
 - Equations from Word (OMML) and OpenDocument (MathML), inline or as their own paragraph, on screen, in PDF and in print. Insert > Equation and double-click open an editor in LibreOffice Math syntax with a live preview and a palette.
 

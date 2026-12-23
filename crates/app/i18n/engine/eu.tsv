@@ -1062,3 +1062,5 @@ no se encuentra el cuadro	ez da koadroa aurkitu
 solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	testu-koadroak eta testudun formak bakarrik lotzen dira, talde batean ez daudenak
 son demasiados cuadros enlazados para cambiarlos a la vez	lotutako koadro gehiegi dira aldi berean aldatzeko
 Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Testu-koadroak ez diren formen arteko loturak ez dira ODTn gordetzen.
+hay demasiados campos	eremu gehiegi daude
+los datos no tienen ningún campo «{}»	datuek ez dute «{}» eremurik

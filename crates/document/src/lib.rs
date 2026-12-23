@@ -12,6 +12,7 @@ pub mod edit;
 pub mod compare;
 mod numbering;
 pub mod blank;
+pub mod eml;
 pub mod export;
 pub mod epub;
 pub mod plain;

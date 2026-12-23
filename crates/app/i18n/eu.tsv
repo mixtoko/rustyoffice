@@ -4125,3 +4125,35 @@ Enlazar con…	Lotu honekin…
 Quitar enlace	Kendu lotura
 Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Egin klik testuak jarraituko duen testu-koadro hutsean. Esc sakatuta uzten da.
 Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Hor ez dago koadrorik. Egin klik huts batean, edo sakatu Esc uzteko.
+Borradores de correo…	Mezu-zirriborroak…
+Borradores de correo	Mezu-zirriborroak
+Adjunto, en DOCX	Erantsita, DOCX gisa
+Adjunto, en ODT	Erantsita, ODT gisa
+Adjunto, en PDF	Erantsita, PDF gisa
+Borradores guardados en {}: {}. No se ha enviado nada	Hemen gordetako zirriborroak: {}: {}. Ez da ezer bidali
+El documento va	Dokumentua doa
+Elegir carpeta…	Aukeratu karpeta…
+En el texto del mensaje	Mezuaren testuan
+Escribe el asunto	Idatzi gaia
+Ese campo no tiene direcciones de correo en los registros elegidos	Eremu horrek ez du helbide elektronikorik aukeratutako erregistroetan
+Las imágenes, las cabeceras y los pies solo van si se adjunta.	Irudiak, goiburuak eta oinak eransten bada bakarrik doaz.
+Nombre del adjunto	Eranskinaren izena
+Poner un campo…	Jarri eremu bat…
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	RustyOfficek ez du ezer bidaltzen: erregistro bakoitzeko zirriborro bat (.eml) gordetzen du karpeta batean. Ireki zure posta-programarekin, berrikusi eta bidali handik.
+Sin dirección válida: {} (registros {})	Baliozko helbiderik gabe: {} (erregistroak: {})
+la carpeta ya tiene demasiados borradores de lo mismo	karpetak gauza beraren zirriborro gehiegi ditu dagoeneko
+Carpeta para los borradores	Zirriborroentzako karpeta
+Hacer los borradores sin contraseña	Egin zirriborroak pasahitzik gabe
+Los borradores de correo quedarán sin contraseña	Mezu-zirriborroak pasahitzik gabe geratuko dira
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	dokumentu maisua ez da aldatzen: erabili Gorde honela beste dokumentu bat egiteko
+Capítulos con problemas: {}	Arazoak dituzten kapituluak: {}
+Capítulos que no se abren porque no están en la carpeta del documento maestro: {}	Dokumentu maisuaren karpetan ez daudelako irekitzen ez diren kapituluak: {}
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	Dokumentu maisua ez da aldatzen: gordetzean beste dokumentu bat egiten da, kapitulu guztiak barruan dituela
+Faltan capítulos: {}	Falta diren kapituluak: {}
+No se encuentra la carpeta del documento maestro.	Ez da dokumentu maisuaren karpeta aurkitu.
+Solo se abren los primeros {} capítulos	Lehenengo {} kapituluak bakarrik irekitzen dira
+es otro documento maestro	beste dokumentu maisu bat da
+los capítulos son demasiado grandes	kapituluak handiegiak dira
+no se ha podido traer todo	ezin izan da dena ekarri
+solo se pide una sección de ese archivo	fitxategi horren atal bat bakarrik eskatzen da
+tiene contraseña	pasahitza du

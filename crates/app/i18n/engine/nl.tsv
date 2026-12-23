@@ -1062,3 +1062,5 @@ no se encuentra el cuadro	het vak is niet gevonden
 solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	alleen tekstvakken en vormen met tekst kunnen worden gekoppeld, en niet die in een groep
 son demasiados cuadros enlazados para cambiarlos a la vez	er zijn te veel gekoppelde vakken om ze tegelijk te wijzigen
 Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Koppelingen tussen vormen die geen tekstvak zijn, worden niet in ODT opgeslagen.
+hay demasiados campos	er zijn te veel velden
+los datos no tienen ningún campo «{}»	de gegevens hebben geen veld ‘{}’

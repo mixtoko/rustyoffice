@@ -1082,3 +1082,5 @@ no se encuentra el cuadro	la casella non si trova
 solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	si collegano solo le caselle di testo e le forme con testo che non sono in un gruppo
 son demasiados cuadros enlazados para cambiarlos a la vez	ci sono troppe caselle collegate per modificarle tutte insieme
 Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	I collegamenti tra forme che non sono caselle di testo non vengono salvati in ODT.
+hay demasiados campos	ci sono troppi campi
+los datos no tienen ningún campo «{}»	i dati non hanno nessun campo «{}»

@@ -1083,3 +1083,5 @@ no se encuentra el cuadro	the box cannot be found
 solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	only text boxes and shapes with text can be linked, and not those in a group
 son demasiados cuadros enlazados para cambiarlos a la vez	there are too many linked boxes to change them at once
 Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Links between shapes that are not text boxes are not saved in ODT.
+hay demasiados campos	there are too many fields
+los datos no tienen ningún campo «{}»	the data has no field “{}”

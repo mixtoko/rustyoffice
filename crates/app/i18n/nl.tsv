@@ -4125,3 +4125,35 @@ Enlazar con…	Koppelen aan…
 Quitar enlace	Koppeling verwijderen
 Haz clic en el cuadro de texto vacío donde seguirá el texto. Esc lo deja.	Klik op het lege tekstvak waar de tekst verdergaat. Esc stopt ermee.
 Ahí no hay ningún cuadro. Haz clic en uno vacío, o pulsa Esc para dejarlo.	Daar staat geen vak. Klik op een leeg vak of druk op Esc om te stoppen.
+Borradores de correo…	E-mailconcepten…
+Borradores de correo	E-mailconcepten
+Adjunto, en DOCX	Als bijlage, in DOCX
+Adjunto, en ODT	Als bijlage, in ODT
+Adjunto, en PDF	Als bijlage, in PDF
+Borradores guardados en {}: {}. No se ha enviado nada	Concepten opgeslagen in {}: {}. Er is niets verzonden
+El documento va	Het document gaat
+Elegir carpeta…	Map kiezen…
+En el texto del mensaje	In de tekst van het bericht
+Escribe el asunto	Typ het onderwerp
+Ese campo no tiene direcciones de correo en los registros elegidos	Dat veld heeft geen e-mailadressen in de gekozen records
+Las imágenes, las cabeceras y los pies solo van si se adjunta.	Afbeeldingen, kop- en voetteksten gaan alleen mee als het een bijlage is.
+Nombre del adjunto	Naam van de bijlage
+Poner un campo…	Veld invoegen…
+RustyOffice no envía nada: guarda en una carpeta un borrador (.eml) para cada registro. Ábrelos con tu programa de correo, repásalos y envíalos desde él.	RustyOffice verzendt niets: het bewaart in een map een concept (.eml) voor elk record. Open ze met je e-mailprogramma, kijk ze na en verstuur ze van daaruit.
+Sin dirección válida: {} (registros {})	Zonder geldig adres: {} (records {})
+la carpeta ya tiene demasiados borradores de lo mismo	de map heeft al te veel concepten van hetzelfde
+Carpeta para los borradores	Map voor de concepten
+Hacer los borradores sin contraseña	Concepten zonder wachtwoord maken
+Los borradores de correo quedarán sin contraseña	De e-mailconcepten krijgen geen wachtwoord
+un documento maestro no se cambia: usa Guardar como para hacer otro documento	een hoofddocument wordt niet gewijzigd: gebruik Opslaan als om een ander document te maken
+Capítulos con problemas: {}	Hoofdstukken met problemen: {}
+Capítulos que no se abren porque no están en la carpeta del documento maestro: {}	Hoofdstukken die niet worden geopend omdat ze niet in de map van het hoofddocument staan: {}
+El documento maestro no se cambia: al guardar se hace otro documento, con todos los capítulos dentro	Het hoofddocument wordt niet gewijzigd: bij het opslaan ontstaat een ander document, met alle hoofdstukken erin
+Faltan capítulos: {}	Ontbrekende hoofdstukken: {}
+No se encuentra la carpeta del documento maestro.	De map van het hoofddocument is niet gevonden.
+Solo se abren los primeros {} capítulos	Alleen de eerste {} hoofdstukken worden geopend
+es otro documento maestro	het is een ander hoofddocument
+los capítulos son demasiado grandes	de hoofdstukken zijn te groot
+no se ha podido traer todo	niet alles kon worden overgenomen
+solo se pide una sección de ese archivo	er wordt maar een sectie van dat bestand gevraagd
+tiene contraseña	het heeft een wachtwoord

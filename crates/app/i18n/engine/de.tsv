@@ -1082,3 +1082,5 @@ no se encuentra el cuadro	das Textfeld wurde nicht gefunden
 solo se enlazan los cuadros de texto y las formas con texto, que no estén en un grupo	nur Textfelder und Formen mit Text lassen sich verknüpfen, und nicht die in einer Gruppe
 son demasiados cuadros enlazados para cambiarlos a la vez	es sind zu viele verknüpfte Textfelder, um sie auf einmal zu ändern
 Los enlaces entre formas que no son cuadros de texto no se guardan en ODT.	Verknüpfungen zwischen Formen, die keine Textfelder sind, werden nicht in ODT gespeichert.
+hay demasiados campos	es gibt zu viele Felder
+los datos no tienen ningún campo «{}»	die Daten haben kein Feld „{}“
