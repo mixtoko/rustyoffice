@@ -2496,16 +2496,7 @@ impl App {
         if matches!(self.view(), Some(View::Word(v)) if v.editor().is_some()) && !std::mem::take(&mut self.writer.ctrl) {
             return None;
         }
-        if let Some(m) = d.strip_prefix('#').filter(|_| matches!(self.view(), Some(View::Word(_)))) {
-            self.go_to_bookmark(m);
-            return None;
-        }
-        // Only web and mail: never files or programs.
-        if ooxml::is_safe_link(&d) {
-            return Some(WindowCommand::OpenExternal(d));
-        }
-        self.ask_file_link(&d);
-        None
+        self.follow_link(d)
     }
     pub fn press_middle(&mut self, x: f32, y: f32) {
         if let Some(Action::Tab(i) | Action::Close(i)) = self.area(x, y) {
