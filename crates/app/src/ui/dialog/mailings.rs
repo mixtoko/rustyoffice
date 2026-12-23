@@ -236,8 +236,12 @@ const FILL_ROW: u8 = 12;
 const FILL_COL: u8 = 13;
 const TEXT: u8 = 14;
 const EDGES: u8 = 15;
+const FIELD: u8 = 16;
+const DATA: u8 = 17;
 /// Lines of a card: name, position, company, address, telephone, mail and web.
 const CARD: u8 = 20;
+/// Fields offered while there are no data to take them from.
+const USUAL_FIELDS: [&str; 7] = ["Nombre", "Apellidos", "Dirección", "Código postal", "Ciudad", "Provincia", "País"];
 const CARD_LINES: [&str; 7] = ["Nombre", "Cargo", "Empresa", "Dirección", "Teléfono", "Correo", "Web"];
 
 struct LabelsDialog {
@@ -247,8 +251,28 @@ struct LabelsDialog {
     fill: usize,
     edges: bool,
     exact: Exact,
+    /// The names of the fields, and the file chosen for them, if they come from one.
+    names: Vec<String>,
+    data: Option<PathBuf>,
+    reading: bool,
+    /// The line where a field goes: the last one written in.
+    line: std::cell::Cell<u8>,
+    /// There is a tab the file dialog can answer to.
+    can_ask: bool,
 }
 impl LabelsDialog {
+    /// Puts a field where the cursor was left.
+    fn put_field(&self, d: &mut Dialog, name: &str) {
+        let mark = format!("«{name}»");
+        let f = d.fields.entry(self.line.get()).or_default();
+        f.set(f.cur.max(f.anchor), false);
+        // One after another on the same line, with a space between them.
+        if f.text[..f.cur].ends_with(|c: char| !c.is_whitespace()) {
+            f.insert(" ");
+        }
+        f.insert(&mark);
+        d.focus = self.line.get();
+    }
     fn sheets(&self) -> &'static [Sheet] {
         if self.cards { &CARDS } else { &LABELS }
     }
@@ -312,6 +336,9 @@ impl Content for LabelsDialog {
         let label = |s: &str| vec![Control::Label(s.into())];
         let field = |id: u8| Control::TextField { id, width: 64. };
         let paper = |p: (f64, f64)| if p == A4 { "A4".to_string() } else { tr("Carta") };
+        if d.focus == TEXT || (CARD..CARD + CARD_LINES.len() as u8).contains(&d.focus) {
+            self.line.set(d.focus);
+        }
         let mut names: Vec<String> = self.sheets().iter().map(|s| if s.name == "A4" { tr("A4, para recortar") } else { s.name.to_string() }).collect();
         names.push(tr("A medida"));
         let mut l = vec![label("Hoja")];
@@ -344,8 +371,21 @@ impl Content for LabelsDialog {
                 f.push(vec![field(FILL_ROW), field(FILL_COL)]);
             }
             2 => {
-                l.push(vec![Control::Muted(String::new())]);
-                f.push(vec![Control::Muted("Escribe los campos así: «Nombre»".into())]);
+                let mut names = vec![tr("Insertar un campo…")];
+                names.extend(self.names.iter().cloned());
+                l.push(label("Campos"));
+                f.push(vec![Control::Dropdown { id: FIELD, width: FIELD_COLUMN - 16., options: names, selected: 0 }]);
+                if self.can_ask {
+                    l.push(label("Datos"));
+                }
+                let from = match &self.data {
+                    _ if self.reading => tr("Leyendo…"),
+                    Some(p) => p.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned()),
+                    None => String::new(),
+                };
+                if self.can_ask {
+                    f.push(vec![Control::Button { id: DATA, text: tr("Elegir archivo…") }, Control::Muted(from)]);
+                }
             }
             _ => {}
         }
@@ -379,8 +419,14 @@ impl Content for LabelsDialog {
         }
         vec![vec![Control::Column(LABEL_COLUMN + 20., l), Control::Column(FIELD_COLUMN, f), Control::Paper(Box::new(s))]]
     }
-    fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         match a {
+            Act::Choose(FIELD, i) => {
+                if let Some(n) = (i as usize).checked_sub(1).and_then(|i| self.names.get(i)).cloned() {
+                    self.put_field(d, &n);
+                }
+            }
+            Act::Button(DATA) => app.ask_labels_data(),
             Act::Choose(SHEET, i) => {
                 let i = (i as usize).min(self.sheets().len());
                 if let Some(s) = self.sheets().get(self.sheet).filter(|_| i == self.sheets().len()) {
@@ -392,7 +438,13 @@ impl Content for LabelsDialog {
                 self.sheet = i;
             }
             Act::Choose(PAPER, i) => self.letter = i == 1,
-            Act::Choose(FILL, i) => self.fill = i as usize,
+            Act::Choose(FILL, i) => {
+                self.fill = i as usize;
+                // Straight to choosing the first field.
+                if self.fill == 2 {
+                    d.focus = FIELD;
+                }
+            }
             Act::Toggle(EDGES) => self.edges = !self.edges,
             _ => {}
         }
@@ -415,8 +467,27 @@ impl Content for LabelsDialog {
         if fill == Fill::Records {
             // What is left is choosing the data. A new document has none: no file dialog opens.
             app.merge_cmd(mail_merge::Oc::Open);
+            if let Some(p) = self.data.take() {
+                app.load_labels_data(p);
+            }
         }
         Ok(())
+    }
+    /// The file chosen, and then the names of its fields.
+    fn receive(&mut self, app: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
+        let x = match x.downcast::<PathBuf>() {
+            Ok(p) => {
+                self.reading = app.read_field_names(*p);
+                return;
+            }
+            Err(x) => x,
+        };
+        let Ok(n) = x.downcast::<mail_merge::Names>() else { return };
+        self.reading = false;
+        match n.names {
+            Ok(v) => (self.names, self.data) = (v, Some(n.path)),
+            Err(e) => d.note = Some(e),
+        }
     }
 }
 fn sheet_key(cards: bool) -> &'static str {
@@ -465,7 +536,8 @@ impl App {
     }
     pub(in super::super) fn open_labels(&mut self, cards: bool) {
         let a = crate::settings::current();
-        let mut w = LabelsDialog { cards, sheet: if cards { 0 } else { 1 }, letter: false, fill: 0, edges: false, exact: vec![] };
+        let names = Some(self.merge_names()).filter(|v| !v.is_empty()).unwrap_or_else(|| USUAL_FIELDS.map(tr).to_vec());
+        let mut w = LabelsDialog { cards, sheet: if cards { 0 } else { 1 }, letter: false, fill: 0, edges: false, exact: vec![], names, data: None, reading: false, line: std::cell::Cell::new(if cards { CARD } else { TEXT }), can_ask: !self.tabs.is_empty() };
         let saved = a.value(sheet_key(cards)).unwrap_or("");
         let mut base = w.sheets()[w.sheet];
         if let Some(i) = w.sheets().iter().position(|s| s.name == saved) {
