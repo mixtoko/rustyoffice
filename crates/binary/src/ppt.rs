@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 mod output;
 mod extras;
+mod links;
 mod table;
 
 const MAX_SLIDES: usize = 5000;
@@ -352,13 +353,22 @@ pub(crate) struct Text {
     pub ruler: [(Option<i16>, Option<i16>); 5],
     /// Numbering of its paragraphs: from which character, scheme and first number.
     pub numbers: Vec<(u32, Option<(u16, u16)>)>,
+    /// What a click does on some of its characters: from which one, until which one.
+    pub links: Vec<(u32, u32, links::Click)>,
 }
 
 /// Text of a sequence of records (text box or text list of the outline).
 fn texts<'a>(regs: impl Iterator<Item = (u16, u16, &'a [u8])>) -> Vec<Text> {
     let mut v: Vec<Text> = vec![];
-    for (_, t, d) in regs {
+    let mut click = None;
+    for (i, t, d) in regs {
         match t {
+            0x0FF2 => click = links::click(i, d),
+            0x0FDF => {
+                if let (Some(c), Some(x)) = (click.take(), v.last_mut()) {
+                    x.links.push((u32_(d, 0), u32_(d, 4), c));
+                }
+            }
             0x0F9F => v.push(Text { kind: u32_(d, 0), ..Default::default() }),
             0x0FA0 | 0x0FA8 => {
                 if let Some(x) = v.last_mut() {
@@ -428,8 +438,12 @@ pub(crate) enum Fill<'a> {
     #[default]
     Nothing,
     Color(u32),
-    Image(u32),
+    /// One of the store, and whether it is repeated.
+    Image(u32, bool),
+    /// The same with a picture of its own.
+    Own(&'a [u8], bool),
     Gradient(art::Props<'a>),
+    Pattern(art::Props<'a>),
 }
 
 #[derive(Clone, Default)]
@@ -453,6 +467,7 @@ pub(crate) struct Shape<'a> {
     /// What the shape says of itself: its outline, crop and line ends come from here.
     pub art: art::Props<'a>,
     pub table: Option<Box<table::Table<'a>>>,
+    pub click: Option<links::Click>,
 }
 
 /// OfficeArt properties in use; not specified = `None`.
@@ -519,6 +534,7 @@ pub(crate) struct Slide<'a> {
     pub hidden: bool,
     pub show_master: bool,
     pub notes: String,
+    pub comments: Vec<links::Comment>,
     /// `SSSlideInfoAtom`: how the slide comes in and when it leaves.
     pub show: &'a [u8],
 }
@@ -532,6 +548,10 @@ pub(crate) struct Doc<'a> {
     pub photos: &'a [u8],
     pub masters: Vec<Master<'a>>,
     pub slides: Vec<Slide<'a>>,
+    /// Address and place inside it of each link.
+    pub links: HashMap<u32, (String, String)>,
+    /// Position of each slide by its identifier.
+    pub places: HashMap<u32, usize>,
     pub warnings: Vec<String>,
     /// Language of the text that does not say its own.
     pub language: Option<&'static str>,
@@ -595,7 +615,7 @@ fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a
     let Some(document_atom) = index.document(w) else {
         return Err("La presentación está dañada o es de una versión anterior a PowerPoint 97.".into());
     };
-    let mut d = Doc { width: 9_144_000, height: 6_858_000, fonts: vec![], blips: vec![], photos, masters: vec![], slides: vec![], warnings: vec![], language: None };
+    let mut d = Doc { width: 9_144_000, height: 6_858_000, fonts: vec![], blips: vec![], photos, masters: vec![], slides: vec![], links: links::addresses(document_atom), places: HashMap::new(), warnings: vec![], language: None };
     if let Some(a) = child(document_atom, 0x03E9) {
         let (x, y) = (i32_(a, 0) as i64, i32_(a, 4) as i64);
         if (100..=1_000_000).contains(&x) && (100..=1_000_000).contains(&y) {
@@ -696,6 +716,11 @@ fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a
         let footers = said.map_or(vec![], |h| extras::footers(h, &d.masters[master].shapes, &shapes));
         let show = child(c, 0x03F9).unwrap_or(&[]);
         let hidden = show.get(10).is_some_and(|b| b & 4 != 0);
+        let added = children(c).filter(|r| r.1 == 0x1388).find_map(|r| extras::tag(r.2, "___PPT10")).unwrap_or(&[]);
+        if links::is_animated(added) {
+            warning(&mut ctx.warnings, "las animaciones no se leen");
+        }
+        d.places.insert(*id, d.slides.len());
         d.slides.push(Slide {
             master,
             outline: scheme,
@@ -705,6 +730,7 @@ fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a
             hidden,
             show_master: flags & 1 != 0 || atom.is_empty(),
             notes: notes.remove(id).unwrap_or_default(),
+            comments: links::comments(added),
             show,
         });
     }
@@ -750,8 +776,9 @@ impl Context {
                 let mut p = self.default;
                 if self.shape(x, &mut p, &mut f, None, outline_texts, warn).1 {
                     background = Some(match p.fill_type {
-                        Some(2 | 3) => p.fill_image.map_or(Fill::Nothing, Fill::Image),
+                        Some(2 | 3) => image_fill(&f.art, p.fill_image),
                         Some(4..=8) => Fill::Gradient(f.art),
+                        Some(1) => Fill::Pattern(f.art),
                         _ => p.fill_color_val.map_or(Fill::Color(0xFFFFFF), Fill::Color),
                     });
                 }
@@ -833,6 +860,7 @@ impl Context {
                     f.art.read(i, d);
                 }
                 0xF011 => {
+                    f.click = children(d).filter(|r| r.1 == 0x0FF2).find_map(|r| links::click(r.0, r.2));
                     numbers = extras::entries(d).or(numbers);
                     if let Some(a) = child(d, 0x0BC3) {
                         f.placeholder = a.get(4).copied();
@@ -887,7 +915,9 @@ impl Context {
         f.fill = if !fill {
             Fill::Nothing
         } else if matches!(fill_kind, 2 | 3) {
-            p.fill_image.map_or(Fill::Nothing, Fill::Image)
+            image_fill(&f.art, p.fill_image)
+        } else if fill_kind == 1 {
+            Fill::Pattern(f.art.clone())
         } else if matches!(fill_kind, 4..=8) {
             Fill::Gradient(f.art.clone())
         } else {
@@ -915,6 +945,14 @@ impl Context {
     }
 }
 
+/// The picture of a fill: the shape may keep it instead of saying which one of the store it is.
+fn image_fill<'a>(art: &art::Props<'a>, stored: Option<u32>) -> Fill<'a> {
+    let tile = art.get(0x180) == Some(2);
+    match art.data(0x186) {
+        [] => stored.map_or(Fill::Nothing, |n| Fill::Image(n, tile)),
+        own => Fill::Own(own, tile),
+    }
+}
 /// The properties a shape carries.
 fn props(x: &[u8]) -> art::Props<'_> {
     let mut p = art::Props::default();

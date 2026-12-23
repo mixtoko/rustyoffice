@@ -805,6 +805,9 @@ pub struct Doc {
     pub line_numbering: Option<LineNumbering>,
     pub hyphen: HyphenSettings,
     pub merge_source: Option<MergeSource>,
+    /// The database registered in LibreOffice that its fields come from, when they do not say the
+    /// file: its name, the table and the kind of table.
+    pub merge_database: Option<[String; 3]>,
     /// The user fields, and the properties the document makes up.
     pub variables: Vec<ooxml::custom::Variable>,
     pub properties: Vec<ooxml::custom::Property>,

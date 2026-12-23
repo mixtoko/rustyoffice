@@ -501,7 +501,7 @@ impl Content for Album {
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         vec![
-            vec![Control::Muted(trf!("{} imágenes", self.pictures.len()))],
+            vec![Control::Muted(if self.pictures.len() == 1 { "1 imagen".into() } else { trf!("{} imágenes", self.pictures.len()) })],
             vec![Control::Label("Imágenes en cada diapositiva".into()), Control::Dropdown { id: PER_SLIDE, width: 80., options: ["1", "2", "4"].map(String::from).to_vec(), selected: [1, 2, 4].iter().position(|n| *n == self.per_slide).unwrap_or(0) }],
             vec![Control::Checkbox { id: NAMES, text: "Poner el nombre debajo".into(), on: self.names }],
         ]

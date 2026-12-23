@@ -1719,7 +1719,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Formatu hori ez
 Guardar sin contraseña	Gorde pasahitzik gabe
 «{}» se guardará sin contraseña	“{}” pasahitzik gabe gordeko da
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Pasahitza duen dokumentu bat ez da txantiloi gisa gordetzen: txantiloiek ez dute zifratzerik. Kendu lehenago pasahitza.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Formatu hori ezin da zifratu: edonork irakurri ahal izango ditu.
 Hacer los PDF sin contraseña	Egin PDFak pasahitzik gabe
 Los PDF combinados quedarán sin contraseña	PDF konbinatuak pasahitzik gabe geratuko dira
 Conector curvo	Konektore kurbatua
@@ -4069,3 +4068,7 @@ El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG
 Guardar como ODG…	Gorde ODG gisa…
 {} corregido	{} zuzenduta
 ¿Cómo quieres guardar este PDF?	Nola gorde nahi duzu PDF hau?
+1 imagen	Irudi 1
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Edonork irakurri ahal izango du kopia. PDF bat bere pasahitzarekin babesten da Segurtasuna fitxan, esportatzean.
+Cualquiera podrá leerlos.	Edonork irakurri ahal izango ditu.
+{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} badago lehendik eta beste mota bateko fitxategia da: ez da gainidatziko. Dokumentua doa lehenengo eta emaitza ondoren.

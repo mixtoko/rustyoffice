@@ -1759,7 +1759,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Quel formato no
 Guardar sin contraseña	Salva senza password
 «{}» se guardará sin contraseña	«{}» verrà salvato senza password
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Un documento protetto da password non si può salvare come modello: i modelli non sono cifrati. Rimuovi prima la password.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Quel formato non si può cifrare: chiunque potrà leggerli.
 Hacer los PDF sin contraseña	Crea i PDF senza password
 Los PDF combinados quedarán sin contraseña	I PDF uniti non avranno password
 Conector curvo	Connettore curvo
@@ -4133,3 +4132,7 @@ El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG
 Guardar como ODG…	Salva come ODG…
 {} corregido	{} corretto
 ¿Cómo quieres guardar este PDF?	Come vuoi salvare questo PDF?
+1 imagen	1 immagine
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Chiunque potrà leggere la copia. Un PDF si protegge con una propria password nella scheda Sicurezza, durante l’esportazione.
+Cualquiera podrá leerlos.	Chiunque potrà leggerli.
+{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} esiste già ed è un altro tipo di file: non viene sovrascritto. Prima va il documento e poi il risultato.

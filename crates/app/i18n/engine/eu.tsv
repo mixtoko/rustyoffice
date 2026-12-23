@@ -299,7 +299,8 @@ Los diagramas SmartArt se guardan como grupos de formas.	SmartArt diagramak form
 El documento está anidado demasiado hondo.	Dokumentua sakonegi habiaratuta dago.
 El documento es demasiado grande.	Dokumentua handiegia da.
 No es un documento de texto ODF.	Ez da ODF testu-dokumentu bat.
-Las macros no se ejecutan ni se conservan al guardar.	Makroak ez dira exekutatzen eta ez dira mantentzen gordetzean.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Makroak ez dira exekutatzen, eta OpenDocument formatu berean gordetzean soilik mantentzen dira.
+Las macros no se han podido conservar: son demasiadas o están dañadas.	Ezin izan dira makroak mantendu: gehiegi dira edo hondatuta daude.
 Los índices se ven como texto: no se actualizan.	Aurkibideak testu gisa ikusten dira: ez dira eguneratzen.
 Las formas de dibujo no se ven.	Marrazki-formak ez dira ikusten.
 Los objetos incrustados se ven como imagen fija.	Objektu kapsulatuak irudi finko gisa ikusten dira.
@@ -1034,8 +1035,12 @@ algunas transiciones se cambian por un fundido	trantsizio batzuen ordez iraungit
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	efektu batzuk galtzen dira (islak, erliebeak, barruko itzalak edo bi tonuko irudiak)
 las líneas diagonales de las celdas se pierden	gelaxken lerro diagonalak galtzen dira
 hay imágenes que no se muestran: entre todas ocupan demasiado	irudi batzuk ez dira erakusten: denen artean gehiegi hartzen dute
+las animaciones no se leen	animazioak ez dira irakurtzen
+algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	esteken ekintza batzuk galtzen dira (sagua gainetik pasatzean, makroak, programak edo aurkezpen pertsonalizatuak)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Gelaxken ereduak eta gradienteak kolore lau gisa gordetzen dira ODSn.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Baldintzapeko formatu batean banan-banan aukeratutako ikonoak beren multzokoak bezala gordetzen dira ODSn.
+Los rangos con permiso de una hoja protegida no se guardan en ODS.	Babestutako orri bateko baimendutako barrutiak ez dira ODSn gordetzen.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Babestutako orri batean egin daitekeena zati batean soilik gordetzen da ODSn: ordenatzea, formatua ematea eta baimendutako barrutiak ez.
 algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	PDFaren letra batzuk ikusten dira, baina fitxategiak ez du esaten zein diren: ezin dira bilatu, ezta zuzendu ere
 faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	PDFaren letrak falta dira: fitxategiak ez dakar haien marrazkia, ez eta zein diren ere
+las formas dibujadas en las páginas de notas se pierden	oharren orrietan marraztutako formak galtzen dira

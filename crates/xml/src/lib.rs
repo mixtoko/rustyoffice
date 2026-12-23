@@ -11,7 +11,7 @@ const BLOCK: usize = 64 * 1024;
 const MAX_TOKEN: usize = 64 << 20;
 pub const MAX_DEPTH: usize = 256;
 /// Elements and attributes kept in trees per part (about 600 MB).
-const MAX_NODES: usize = 6_000_000;
+pub const MAX_NODES: usize = 6_000_000;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Ev {

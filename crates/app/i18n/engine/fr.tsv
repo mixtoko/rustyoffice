@@ -306,7 +306,8 @@ Los diagramas SmartArt se guardan como grupos de formas.	Les diagrammes SmartArt
 El documento está anidado demasiado hondo.	Le document est trop profondément imbriqué.
 El documento es demasiado grande.	Le document est trop volumineux.
 No es un documento de texto ODF.	Ce n'est pas un document texte ODF.
-Las macros no se ejecutan ni se conservan al guardar.	Les macros ne s'exécutent pas et ne sont pas conservées à l'enregistrement.
+Las macros no se ejecutan, y solo se conservan al guardar en el mismo formato de OpenDocument.	Les macros ne s'exécutent pas et ne sont conservées qu'en enregistrant dans le même format OpenDocument.
+Las macros no se han podido conservar: son demasiadas o están dañadas.	Les macros n'ont pas pu être conservées : elles sont trop nombreuses ou endommagées.
 Los índices se ven como texto: no se actualizan.	Les index s'affichent comme du texte : ils ne sont pas mis à jour.
 Las formas de dibujo no se ven.	Les formes de dessin ne s'affichent pas.
 Los objetos incrustados se ven como imagen fija.	Les objets incorporés s'affichent sous forme d'images fixes.
@@ -1054,8 +1055,12 @@ algunas transiciones se cambian por un fundido	certaines transitions sont rempla
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	certains effets sont perdus (reflets, biseaux, ombres internes ou images en deux tons)
 las líneas diagonales de las celdas se pierden	les lignes diagonales des cellules sont perdues
 hay imágenes que no se muestran: entre todas ocupan demasiado	certaines images ne sont pas affichées : ensemble, elles sont trop volumineuses
+las animaciones no se leen	les animations ne sont pas lues
+algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	certaines actions des liens sont perdues (au survol de la souris, macros, programmes ou diaporamas personnalisés)
 Las tramas y los degradados de las celdas se guardan en ODS como un color liso.	Les motifs et les dégradés des cellules sont enregistrés en ODS comme une couleur unie.
 Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como los de su juego.	Les icônes choisies une à une dans une mise en forme conditionnelle sont enregistrées en ODS comme celles de leur jeu.
+Los rangos con permiso de una hoja protegida no se guardan en ODS.	Les plages autorisées d'une feuille protégée ne sont pas enregistrées en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Ce qui est permis dans une feuille protégée n'est enregistré en ODS qu'en partie : ni le tri, ni la mise en forme, ni les plages autorisées.
 algunas letras del PDF se ven, pero el archivo no dice cuáles son: no se pueden buscar ni corregir	certaines lettres du PDF sont visibles, mais le fichier n’indique pas lesquelles : elles ne peuvent être ni recherchées ni corrigées
 faltan letras del PDF: el archivo no trae su dibujo ni dice cuáles son	des lettres du PDF manquent : le fichier ne contient ni leur dessin ni l’indication de ce qu’elles sont
+las formas dibujadas en las páginas de notas se pierden	les formes dessinées sur les pages de commentaires sont perdues

@@ -1759,7 +1759,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Dieses Format k
 Guardar sin contraseña	Ohne Kennwort speichern
 «{}» se guardará sin contraseña	„{}“ wird ohne Kennwort gespeichert
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Ein kennwortgeschütztes Dokument kann nicht als Dokumentvorlage gespeichert werden: Dokumentvorlagen sind nicht verschlüsselt. Entfernen Sie zuerst das Kennwort.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	Dieses Format kann nicht verschlüsselt werden: Jeder kann sie lesen.
 Hacer los PDF sin contraseña	PDFs ohne Kennwort erstellen
 Los PDF combinados quedarán sin contraseña	Die zusammengeführten PDFs haben kein Kennwort
 Conector curvo	Kurvenverbinder
@@ -4133,3 +4132,7 @@ El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG
 Guardar como ODG…	Als ODG speichern…
 {} corregido	{} korrigiert
 ¿Cómo quieres guardar este PDF?	Wie möchten Sie diese PDF-Datei speichern?
+1 imagen	1 Bild
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Jeder kann die Kopie lesen. Ein PDF wird beim Exportieren im Reiter Sicherheit mit einem eigenen Passwort geschützt.
+Cualquiera podrá leerlos.	Jeder kann sie lesen.
+{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} existiert bereits und ist eine andere Art von Datei: Sie wird nicht überschrieben. Zuerst kommt das Dokument, dann das Ergebnis.

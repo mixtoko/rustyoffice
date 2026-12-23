@@ -1761,7 +1761,6 @@ Ese formato no se puede cifrar: cualquiera podrá leer la copia.	That format can
 Guardar sin contraseña	Save Without Password
 «{}» se guardará sin contraseña	«{}» will be saved without a password
 Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	A password-protected document cannot be saved as a template: templates are not encrypted. Remove the password first.
-Ese formato no se puede cifrar: cualquiera podrá leerlos.	That format cannot be encrypted: anyone will be able to read them.
 Hacer los PDF sin contraseña	Make the PDFs Without Password
 Los PDF combinados quedarán sin contraseña	The merged PDFs will have no password
 Conector curvo	Curved connector
@@ -4133,3 +4132,7 @@ El original no se cambia. Un PDF nuevo lleva lo que has corregido; un dibujo ODG
 Guardar como ODG…	Save as ODG…
 {} corregido	{} corrected
 ¿Cómo quieres guardar este PDF?	How do you want to save this PDF?
+1 imagen	1 picture
+Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Anyone will be able to read the copy. A PDF is protected with a password of its own in the Security tab when it is exported.
+Cualquiera podrá leerlos.	Anyone will be able to read them.
+{} ya existe y es otra clase de archivo: no se sobrescribe. El documento va primero y el resultado después.	{} already exists and is another kind of file: it is not overwritten. The document goes first and the result after it.

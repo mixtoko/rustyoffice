@@ -29,6 +29,14 @@ struct MediaOptions {
 }
 
 impl App {
+    /// Whether there is a clip picked, or only one in the slide and nothing picked.
+    pub(in crate::ui) fn clip_chosen(&mut self) -> bool {
+        let picked = self.affected();
+        self.slides().is_some_and(|v| {
+            let clips = v.clips(v.current);
+            clips.iter().any(|c| picked.contains(&c.shape)) || (picked.is_empty() && clips.len() == 1)
+        })
+    }
     /// The options of the clip picked, or of the only one of the slide.
     pub(super) fn open_media_options(&mut self) {
         if let Err(e) = self.prepare_slides() {
@@ -116,13 +124,14 @@ mod tests {
         b.paint();
         let order = || Action::Impress(Op::Extra(OpX::MediaOptions));
         b.app.make(order());
-        assert!(b.app.dialog.is_none(), "there is no clip");
+        assert!(b.app.dialog.is_none() && !b.app.clip_chosen(), "there is no clip");
         let dir = testdir::TempDir::new("media-options");
         std::fs::write(dir.join("song.mp3"), b"ID3\x03\x00 a song").unwrap();
         let id = b.app.tabs[b.app.current].id;
         b.app.slides_media(id, dir.join("song.mp3"));
         b.paint();
         let shape = b.app.slides().unwrap().sel[0];
+        assert!(b.app.clip_chosen());
         assert!(b.app.shape_options(shape).iter().any(|c| c.order == Some(order())));
         b.app.make(order());
         b.app.dialog_action(Act::Choose(START, 1));
