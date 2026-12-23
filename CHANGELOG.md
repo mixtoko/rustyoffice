@@ -6,6 +6,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 - Curves are curves in PDF, and in the SVG that RustyDraw exports: circles, rounded corners, free shapes, pies and Fontwork are smooth
   however much they are enlarged. A drawing with 3,000 ellipses makes a PDF four times smaller.
+- Changing the format of everything in a long document (bold, alignment, spacing, lists), undoing it, replacing a word everywhere
+  and cutting it all no longer take longer the longer the document: at 1,000 pages, over ten times less.
+- Inserting and deleting rows and columns in sheets with formulas or tables takes about half as long. Numbers are written faster
+  too: copying, searching and exporting big sheets.
 
 ## [0.5.0-alpha] - 2026-12-23
 

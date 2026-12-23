@@ -4,13 +4,14 @@ use crate::parse::{read_ref, sheet_name};
 use crate::edit::{err, Editor, Axis2};
 use crate::functions::{quote_sheet, shift, tokens, Token};
 use crate::recalc::Pos;
-use crate::chunks::{with_attrs, children, text, Chunk};
-use crate::dump::{around, insert, Changes};
+use crate::chunks::{attributes, end_of_parent, next, open, with_attrs, text, Chunk};
+use crate::dump::{around, insert, share_out, threads, Changes};
 use crate::{letters, cell_ref, Workbook, Range, MAX_COLS, MAX_ROWS};
 use ooxml::form_controls::well_formed;
 use ooxml::tree::{escape, Tree, Elem, Child};
 use ooxml::{Error, Package};
 use std::collections::BTreeSet;
+use std::fmt::Write;
 use std::sync::Arc;
 
 type R<T> = Result<T, String>;
@@ -481,41 +482,131 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
     Ok(())
 }
 
-/// Rows of the sheet with the cells in their new place and the formulas fixed.
+/// Rows of the sheet with the cells in their new place and the formulas fixed. It goes over every
+/// cell of the sheet: a big one is shared out among several threads.
 fn fix_rows(s: &str, pre: &str, l: &Workbook, i: usize, custom: bool, sheet: &str, op: &Op) -> Result<String, Error> {
+    const BIG: usize = 1 << 20;
+    let starts = if s.len() < BIG { None } else { share_out(s, pre, threads()) };
+    let Some(starts) = starts.filter(|v| v.len() > 1) else { return fix_some_rows(s, pre, l, i, custom, sheet, op) };
+    let parts: Vec<Result<String, Error>> = std::thread::scope(|scope| {
+        let ends = starts[1..].iter().map(|x| x.0).chain([s.len()]);
+        let hs: Vec<_> = starts.iter().zip(ends).map(|(a, b)| scope.spawn(move || fix_some_rows(&s[a.0..b], pre, l, i, custom, sheet, op))).collect();
+        hs.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(Error::Corrupt("fila incompleta".into())))).collect()
+    });
+    Ok(parts.into_iter().collect::<Result<Vec<_>, _>>()?.concat())
+}
+fn fix_some_rows(s: &str, pre: &str, l: &Workbook, i: usize, custom: bool, sheet: &str, op: &Op) -> Result<String, Error> {
     let h = &l.sheets[i];
     let mut o = String::with_capacity(s.len() + s.len() / 8);
     let moves = custom && op.moves();
+    // Where each column goes: the same for all the rows.
+    let columns = moves && !matches!(op, Op::Shift { axis: Axis2::Rows, .. } | Op::Rows(_) | Op::Gone(_));
+    let formula = format!("<{pre}f");
     let mut f_ant: Option<u32> = None;
-    for row in children(s)? {
-        let f = row.attr("r").and_then(|r| r.parse::<u32>().ok()).map_or(f_ant.map_or(0, |f| f + 1), |r| r.saturating_sub(1));
+    let mut at = 0;
+    while let Some(row) = open(s, at)? {
+        at = row.end;
+        let f = attributes(row.attrs).find(|a| a.0 == "r").map(|a| a.1).and_then(|r| r.parse::<u32>().ok()).map_or(f_ant.map_or(0, |f| f + 1), |r| r.saturating_sub(1));
         f_ant = Some(f);
         let fresh = if moves { move_range(Range { f0: f, c0: 0, f1: f, c1: MAX_COLS - 1 }, op).map(|r| r.f0) } else { Some(f) };
-        let Some(g) = fresh else { continue };
-        let a = if moves { with_attrs(row.attrs, &[("r", Some((g + 1).to_string())), ("spans", None)]) } else { row.attrs.to_string() };
-        o.push_str(&format!("<{pre}row{a}>"));
+        let Some(g) = fresh else {
+            if !row.blank {
+                at = end_of_parent(s, at)?;
+            }
+            continue;
+        };
+        let _ = write!(o, "<{pre}row");
+        if moves {
+            push_attrs(&mut o, row.attrs, &["r", "spans"]);
+            let _ = write!(o, " r=\"{}\"", g + 1);
+        } else {
+            o.push_str(row.attrs);
+        }
+        o.push('>');
         let mut col = 0;
-        for c in children(row.inside)? {
+        while let Some(c) = if row.blank { None } else { next(s, at)? } {
+            at = c.end;
             if c.local() != "c" {
-                o.push_str(c.all(row.inside));
+                o.push_str(c.all(s));
                 continue;
             }
             let x = c.attr("r").and_then(cell_ref).map_or(col, |r| r.1);
             col = x + 1;
-            let position = if moves { move_range(Range { f0: f, c0: x, f1: f, c1: x }, op).map(|r| r.c0) } else { Some(x) };
+            let position = if columns { move_range(Range { f0: f, c0: x, f1: f, c1: x }, op).map(|r| r.c0) } else { Some(x) };
             let Some(y) = position else { continue };
-            let inside = if c.inside.contains(&format!("<{pre}f")[..]) { fix_f(&c, pre, l, h, (f, x), custom, sheet, op)? } else { c.inside.to_string() };
-            let a = if moves { with_attrs(c.attrs, &[("r", Some(format!("{}{}", letters(y), g + 1)))]) } else { c.attrs.to_string() };
-            if inside.is_empty() { o.push_str(&format!("<{pre}c{a}/>")) } else { o.push_str(&format!("<{pre}c{a}>{inside}</{pre}c>")) }
+            o.push('<');
+            o.push_str(pre);
+            o.push('c');
+            if moves {
+                push_attrs(&mut o, c.attrs, &["r"]);
+                o.push_str(" r=\"");
+                push_cell(&mut o, g, y);
+                o.push('"');
+            } else {
+                o.push_str(c.attrs);
+            }
+            o.push('>');
+            let begin = o.len();
+            if c.inside.contains(&*formula) {
+                fix_f(&mut o, &c, pre, h, (f, x), custom, sheet, op)?;
+            } else {
+                o.push_str(c.inside);
+            }
+            if o.len() == begin {
+                o.pop();
+                o.push_str("/>");
+            } else {
+                o.push_str("</");
+                o.push_str(pre);
+                o.push_str("c>");
+            }
         }
-        o.push_str(&format!("</{pre}row>"));
+        if !row.blank {
+            at = end_of_parent(s, at)?;
+        }
+        let _ = write!(o, "</{pre}row>");
     }
     Ok(o)
 }
+/// The attributes but these.
+fn push_attrs(o: &mut String, a: &str, without: &[&str]) {
+    for (k, v) in attributes(a).filter(|x| !without.contains(&x.0)) {
+        let q = if v.contains('"') { '\'' } else { '"' };
+        o.push(' ');
+        o.push_str(k);
+        o.push('=');
+        o.push(q);
+        o.push_str(v);
+        o.push(q);
+    }
+}
+/// The name of a cell, as A1.
+fn push_cell(o: &mut String, f: u32, c: u32) {
+    if c < 26 {
+        o.push((b'A' + c as u8) as char);
+    } else {
+        o.push_str(&letters(c));
+    }
+    push_number(o, f + 1);
+}
+fn push_number(o: &mut String, mut n: u32) {
+    let mut b = [0u8; 10];
+    let mut i = b.len();
+    loop {
+        i -= 1;
+        b[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    b[i..].iter().for_each(|d| o.push(*d as char));
+}
 #[allow(clippy::too_many_arguments)]
-fn fix_f(c: &Chunk, pre: &str, _: &Workbook, h: &crate::Sheet, p: (u32, u32), custom: bool, sheet: &str, op: &Op) -> Result<String, Error> {
-    let mut o = String::new();
-    for e in children(c.inside)? {
+fn fix_f(o: &mut String, c: &Chunk, pre: &str, h: &crate::Sheet, p: (u32, u32), custom: bool, sheet: &str, op: &Op) -> Result<(), Error> {
+    let mut at = 0;
+    while let Some(e) = next(c.inside, at)? {
+        at = e.end;
         if e.local() != "f" {
             o.push_str(e.all(c.inside));
             continue;
@@ -526,22 +617,32 @@ fn fix_f(c: &Chunk, pre: &str, _: &Workbook, h: &crate::Sheet, p: (u32, u32), cu
             if custom && op.moves() && e.attr("t") == Some("dataTable") {
                 let moved = |k: &str| e.attr(k).and_then(Range::read).and_then(|r| move_range(r, op)).map(|r| r.a1());
                 let v: Vec<(&str, Option<String>)> = ["ref", "r1", "r2"].into_iter().filter_map(|k| Some((k, Some(moved(k)?)))).collect();
-                o.push_str(&format!("<{pre}f{}/>", with_attrs(e.attrs, &v)));
+                let _ = write!(o, "<{pre}f{}/>", with_attrs(e.attrs, &v));
                 continue;
             }
             o.push_str(e.all(c.inside));
             continue;
         };
         let fresh = fix(&t, custom, sheet, op).unwrap_or(t);
-        let mut a = if shared { with_attrs(e.attrs, &[("t", None), ("si", None), ("ref", None)]) } else { e.attrs.to_string() };
-        if custom && op.moves() {
-            if let Some(r) = e.attr("ref").filter(|_| !shared).and_then(Range::read).and_then(|r| move_range(r, op)) {
-                a = with_attrs(&a, &[("ref", Some(r.a1()))]);
+        o.push('<');
+        o.push_str(pre);
+        o.push('f');
+        let area = if custom && op.moves() && !shared { e.attr("ref").and_then(Range::read).and_then(|r| move_range(r, op)) } else { None };
+        match area {
+            _ if shared => push_attrs(o, e.attrs, &["t", "si", "ref"]),
+            Some(r) => {
+                push_attrs(o, e.attrs, &["ref"]);
+                let _ = write!(o, " ref=\"{}\"", r.a1());
             }
+            None => o.push_str(e.attrs),
         }
-        o.push_str(&format!("<{pre}f{a}>{}</{pre}f>", escape(&fresh)));
+        o.push('>');
+        o.push_str(&escape(&fresh));
+        o.push_str("</");
+        o.push_str(pre);
+        o.push_str("f>");
     }
-    Ok(o)
+    Ok(())
 }
 
 /// Parts of the package that hang from a sheet, by relationship type.
@@ -1221,5 +1322,44 @@ mod tests {
         }
         assert_eq!(after_rows(&pos, 0), 0);
         assert_eq!((after_rows(&pos, 2), after_rows(&pos, 3)), (3, 6));
+    }
+    /// Rows with everything they may have: without a number, blank, shared formulas and data tables.
+    fn rows_of(n: u32) -> String {
+        (1..=n)
+            .map(|i| match i % 6 {
+                0 => format!("<row r=\"{i}\" spans=\"1:3\" ht='20' customHeight=\"1\"/>"),
+                1 => format!("<row r=\"{i}\"><c r=\"A{i}\" s=\"1\"><v>{i}</v></c><c r=\"AB{i}\"><f>SUM(A{i}:A{})</f><v>1</v></c></row>", i + 2),
+                2 => format!("<row r=\"{i}\"><c r=\"B{i}\"><f t=\"shared\" ref=\"B{i}:B{}\" si=\"{i}\">A{i}&amp;\"x\"</f><v>2</v></c><c r=\"C{i}\" s=\"1\"/></row>", i + 1),
+                3 => format!("<row r=\"{i}\" x=\"a > b\"><c r=\"B{i}\"><f t=\"shared\" si=\"{}\"/><v>3</v></c></row>", i - 1),
+                4 => "<row><c t=\"inlineStr\"><is><t>f &lt; g</t></is></c><c><v>4</v></c></row>".to_string(),
+                _ => format!("<row r=\"{i}\">\n<c r=\"A{i}\"><f t=\"array\" ref=\"A{i}:B{i}\">C{i}*2</f><v>5</v></c>\n</row>\n"),
+            })
+            .collect()
+    }
+    #[test]
+    fn rows_are_moved_whole() {
+        let s = rows_of(6);
+        let l = crate::reader::tests::workbook(&format!("<sheetData>{s}</sheetData>"), &[], "");
+        let moved = |axis, en, n| fix_rows(&s, "", &l, 0, true, "Uno", &Op::Shift { axis, en, n }).unwrap();
+        let down = moved(Axis2::Rows, 2, 1);
+        assert!(down.starts_with("<row r=\"1\"><c s=\"1\" r=\"A1\"><v>1</v></c><c r=\"AB1\"><f>SUM(A1:A4)</f><v>1</v></c></row><row r=\"2\">"), "{down}");
+        for x in ["<row x=\"a > b\" r=\"4\"><c r=\"B4\"><f>A4&amp;&quot;x&quot;</f><v>3</v></c></row>", "<row r=\"5\"><c t=\"inlineStr\" r=\"A5\"><is><t>f &lt; g</t></is></c><c r=\"B5\"><v>4</v></c></row>", "ref=\"A6:B6\">C6*2</f>", "<row ht=\"20\" customHeight=\"1\" r=\"7\"></row>"] {
+            assert!(down.contains(x), "{x}\n{down}");
+        }
+        let gone = moved(Axis2::Rows, 1, -2);
+        assert!(!gone.contains("A2&amp;") && gone.matches("<row").count() == 4 && gone.contains("<row r=\"2\"><c t=\"inlineStr\" r=\"A2\">"), "{gone}");
+        let right = moved(Axis2::Columns, 1, 1);
+        assert!(right.contains("r=\"AC1\"") && right.contains("<c s=\"1\" r=\"D2\"/>") && right.contains("<c r=\"C2\"><f>A2&amp;&quot;x&quot;</f>"), "{right}");
+    }
+    #[test]
+    fn a_big_sheet_is_moved_the_same_in_parts() {
+        let s = rows_of(18_000);
+        assert!(s.len() > 1 << 20 && share_out(&s, "", 4).is_some_and(|v| v.len() == 4));
+        let l = crate::reader::tests::workbook(&format!("<sheetData>{s}</sheetData>"), &[], "");
+        for (axis, en, n) in [(Axis2::Rows, 3, 2), (Axis2::Rows, 5000, -9000), (Axis2::Columns, 1, 1), (Axis2::Columns, 0, -1)] {
+            let op = Op::Shift { axis, en, n };
+            let one = fix_some_rows(&s, "", &l, 0, true, "Uno", &op).unwrap();
+            assert!(fix_rows(&s, "", &l, 0, true, "Uno", &op).unwrap() == one, "{en} {n}");
+        }
     }
 }

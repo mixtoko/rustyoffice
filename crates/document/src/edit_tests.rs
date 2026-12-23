@@ -1455,3 +1455,59 @@ fn typing_after_hiding_the_selection() {
         }
     }
 }
+
+/// The body with tables and notes, whose paragraphs are in another part.
+fn long(n: usize) -> Editor {
+    let cell = |i: usize| format!("<w:tc><w:tcPr/><w:p><w:r><w:t>c{i}</w:t></w:r></w:p></w:tc>");
+    let body: String = (0..n)
+        .map(|i| match i % 7 {
+            3 => format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"100\"/><w:gridCol w:w=\"100\"/></w:tblGrid><w:tr>{0}{0}</w:tr><w:tr>{0}{0}</w:tr></w:tbl>", cell(i)),
+            5 => format!("<w:p><w:r><w:t>with note {i}</w:t></w:r><w:r><w:footnoteReference w:id=\"{i}\"/></w:r></w:p>"),
+            _ => p(&format!("paragraph {i}")),
+        })
+        .collect();
+    let mut q = Package::from_bytes(editor_with(&body).bytes().unwrap()).unwrap();
+    let w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    let notes: String = (0..n).filter(|i| i % 7 == 5).map(|i| format!("<w:footnote w:id=\"{i}\">{}{}</w:footnote>", p("one"), p("two"))).collect();
+    ooxml::parts::add_part(&mut q, "word/document.xml", "word/footnotes.xml", format!("<w:footnotes xmlns:w=\"{w}\">{notes}</w:footnotes>").into_bytes(), "footnotes", "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml").unwrap();
+    Editor::new(q.write().unwrap()).unwrap()
+}
+#[test]
+fn elements_are_found_from_anywhere() {
+    let mut e = long(150);
+    let mut ids = vec![];
+    e.tree.root.walk(&mut |x| ids.push((None, x.id)));
+    for (i, p) in e.others.iter().enumerate() {
+        p.tree.root.walk(&mut |x| ids.push((Some(i), x.id)));
+    }
+    ids.retain(|x| x.1 != 0);
+    assert!(ids.iter().any(|x| x.0.is_some()) && ids.len() > 1000);
+    let check = |e: &Editor, (part, id): (Option<usize>, u32)| {
+        let root = part.map_or(&e.tree.root, |i| &e.others[i].tree.root);
+        assert!(e.path(id) == root.path(id) && e.part_of_id(id) == part, "{part:?} {id}");
+    };
+    // In order, backwards, and jumping from one place to another.
+    ids.iter().for_each(|x| check(&e, *x));
+    ids.iter().rev().for_each(|x| check(&e, *x));
+    let mut k = 1usize;
+    for _ in 0..2000 {
+        k = k * 48271 % 2147483647;
+        check(&e, ids[k % ids.len()]);
+        check(&e, ids[(k + k % 5) % ids.len()]);
+    }
+    // And after what was there is gone.
+    let s = (pos_at(&e, 20, 0), pos_at(&e, 60, 0));
+    e.delete(s).unwrap();
+    assert!(e.path(u32::MAX).is_none());
+    e.undo(false).unwrap();
+    ids.iter().rev().step_by(3).for_each(|x| check(&e, *x));
+}
+#[test]
+fn a_change_to_all_the_text_does_not_go_over_it_for_each_paragraph() {
+    let mut e = long(12_000);
+    let all = (e.start(), e.end_of(e.start().p));
+    let t = testdir::CpuTimer::start();
+    e.format_value(all, &[CharFormat::Bold(true)]).unwrap();
+    e.undo(false).unwrap();
+    assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
+}
