@@ -157,7 +157,7 @@ impl Editor {
             } else if taken.contains(&low) {
                 continue;
             }
-            // As LibreOffice: one that may not go inside documents does not go into another.
+            // As LibreOffice when it saves: one that may not go inside documents does not go into another.
             if !self.in_between && !f.parts.iter().flatten().all(|p| may_come(from, p)) {
                 names.remove(&f.name.to_lowercase());
                 self.fonts_left = true;
