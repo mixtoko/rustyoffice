@@ -576,7 +576,9 @@ impl Runner {
             let mut q = ooxml::Package::from_bytes(b).expect("and it is a package");
             let _ = presentation::read(&mut q, &mut self.fonts, &mut |_| {}).expect("that is read");
         }
-        let _ = Editor::clip_as_drawing(b);
+        if let Ok(q) = Editor::clip_as_drawing(b) {
+            shapes_in_a_sheet(&q);
+        }
         if let Some(c) = ClippedChart::read(b) {
             chart_everywhere(&c);
         }
@@ -808,6 +810,24 @@ fn signatures(b: &[u8]) -> bool {
             let _ = signatures::pkcs12::open(b, "");
             false
         }
+    }
+}
+/// The shapes of a slide over the cells of a workbook.
+fn shapes_in_a_sheet(pptx: &[u8]) {
+    use odf::slides::to_sheet::{for_sheet, Reference as From};
+    use spreadsheet::shape_copy::{LooseShape, Reference};
+    let Ok(s) = for_sheet(pptx) else { return };
+    let references = s.references.into_iter().map(|(id, r)| (id, match r {
+        From::Picture(ext, b) => Reference::Picture(ext, b),
+        From::Link(to) => Reference::Link(to),
+    }));
+    let shape = LooseShape { xml: s.xml, references: references.collect(), size: (s.size.0 as f64 / 9525., s.size.1 as f64 / 9525.) };
+    let mut q = spreadsheet::blank::template("Data");
+    let mut l = spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).expect("a new workbook is read");
+    let mut e = spreadsheet::edit::Editor::from_package(q).expect("and edited");
+    if shape.is_sound() && e.paste_shape(&mut l, 0, (1, 1), &shape).is_ok() {
+        let b = e.bytes(&l).expect("a workbook with pasted shapes is saved");
+        whole("shapes pasted in a sheet", None, &b);
     }
 }
 

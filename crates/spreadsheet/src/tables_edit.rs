@@ -480,7 +480,8 @@ impl Editor {
             if !mentions(&String::from_utf8_lossy(&b)) {
                 continue;
             }
-            let mut a = Tree::read(&b).map_err(err)?;
+            // One that is damaged stays as it came.
+            let Ok(mut a) = Tree::read(&b) else { continue };
             if fix(&mut a.root) {
                 self.package.set(&part, a.write());
                 any = true;

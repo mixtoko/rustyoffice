@@ -42,7 +42,7 @@ pub fn decode(b: Vec<u8>) -> String {
         },
         Err(e) => {
             let b = e.into_bytes();
-            decode_with(&b, not_utf8(&b))
+            letters(&b, not_utf8(&b))
         }
     }
 }
@@ -458,6 +458,10 @@ pub fn decode_with(b: &[u8], c: Encoding) -> String {
     if b.starts_with(&[0xFF, 0xFE]) || b.starts_with(&[0xFE, 0xFF]) || b.starts_with(&[0xEF, 0xBB, 0xBF]) {
         return decode(b.to_vec());
     }
+    letters(b, c)
+}
+/// The same without looking for that mark.
+fn letters(b: &[u8], c: Encoding) -> String {
     match c {
         Encoding::Utf8 => String::from_utf8_lossy(b).into_owned(),
         Encoding::Windows1252 => b.iter().map(|x| decode_byte(*x)).collect(),
@@ -967,6 +971,10 @@ mod tests {
         let o2 = Options { sep: b' ', join: true, quotes: None, from: 0, ..o };
         assert_eq!(fields("a   b \"c\n", &o2, 5), vec![vec!["a", "b", "\"c"]]);
         assert_eq!(decode_with(b"\xa4", Encoding::Iso885915), "€");
+        // With the mark of UTF-8 and a letter that is not of it.
+        for (c, _) in ENCODINGS {
+            assert!(decode_with(b"\xef\xbb\xbfuno;a\xf1o", c).ends_with("uno;año"), "{c:?}");
+        }
     }
     #[test]
     fn export_options() {
