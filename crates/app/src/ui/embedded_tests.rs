@@ -17,6 +17,7 @@ fn cells(b: &mut Bench, rows: &[(u32, u32, &str)]) {
 fn cell(b: &mut Bench, r: u32, c: u32) -> String {
     let place = match b.app.tabs[b.app.current].view {
         View::Word(_) => Place::Word(b.app.word_objects()[0]),
+        View::Sheet(_) => Place::Sheet(0, 0),
         _ => {
             let e = b.app.slides().unwrap().editor.as_mut().unwrap();
             Place::Slide(0, e.embedded_objects(0)[0])
@@ -312,5 +313,69 @@ fn from_a_format_to_the_other_and_back() {
                 assert!(q.names().any(|n| n.contains("/embeddings/") && n.ends_with(".xlsx")), "{name}: {:?}", q.names().collect::<Vec<_>>());
             }
         }
+    }
+}
+
+/// Sheets as the document that has the object.
+#[test]
+fn in_a_sheet_it_is_the_same() {
+    let mut b = Bench::new();
+    b.app.make(Action::New);
+    b.paint();
+    cells(&mut b, &[(0, 0, "fuera")]);
+    b.app.make(cmd(Op::New(Kind::Sheet)));
+    b.wait();
+    assert_eq!((b.app.tabs.len(), b.app.current), (2, 1), "{}", note(&b));
+    cells(&mut b, &[(0, 0, "Pan"), (1, 0, "=2*21")]);
+    b.app.make(Action::Save);
+    assert_eq!(note(&b), "Guardado en el documento que lo contiene");
+    b.app.choose(0);
+    b.paint();
+    assert_eq!((cell(&mut b, 0, 0), cell(&mut b, 1, 0)), ("Pan".into(), "42".into()));
+    // A click chooses it, and a double one opens it.
+    let v = b.app.sheet_view().unwrap();
+    v.pick(vec![]);
+    let s = v.sheet().unwrap();
+    let [x, y, w, h] = s.item_box(Item::Control(0)).unwrap().map(|n| n as f32);
+    drop(s);
+    let at = v.bbox(::spreadsheet::Range::single(0, 0));
+    let (x, y) = (at[0] + x + w / 2., at[1] + y + h / 2.);
+    b.click(x, y);
+    assert_eq!(b.app.sheet_view().unwrap().picks(), [Item::Control(0)]);
+    assert!(b.app.double_click_object(x, y));
+    assert_eq!((b.app.current, b.app.tabs.len()), (1, 2));
+    b.app.choose(0);
+    b.paint();
+    // Its menu, copying it, and taking it away and back.
+    assert_eq!(b.app.object_choices().len(), 3);
+    b.app.make(Action::Copy);
+    b.app.sheet_view().unwrap().pick(vec![]);
+    let mut m = crate::clip::Memory(None);
+    b.app.paste_from(&mut m);
+    b.app.sheet_view().unwrap().pick(vec![Item::Control(0)]);
+    let n = b.app.sheet_view().unwrap().sheet().unwrap().controls.len();
+    b.key(Key::Delete, false);
+    assert_eq!(b.app.sheet_view().unwrap().sheet().unwrap().controls.len(), n - 1, "{}", note(&b));
+    b.key(Key::Char('z'), true);
+    assert_eq!(b.app.sheet_view().unwrap().sheet().unwrap().controls.len(), n);
+    assert_eq!(cell(&mut b, 0, 0), "Pan");
+}
+#[test]
+fn cells_pasted_as_a_sheet_inside() {
+    use crate::clip::{Memory, Offer, Ready, HTML};
+    let html = "<table><tr><td><b>Mes</b></td><td x:num=\"1234.5\">1.234,50</td></tr></table>";
+    for new in [Action::NewDocument, Action::New] {
+        let mut b = Bench::new();
+        b.app.make(new);
+        b.paint();
+        assert_eq!(b.app.shared_cmd(shared::Cmd::Object(Op::Paste)), Some(WindowCommand::Paste));
+        b.app.paste_from(&mut Memory(Some(Offer::new("Mes\t1.234,50".into(), Some(Arc::new(Ready(HTML, Arc::new(html.as_bytes().to_vec()))))))));
+        assert_eq!(cell(&mut b, 0, 0), "Mes", "{}", note(&b));
+        assert_eq!(b.app.tabs.len(), 1);
+        // With only text there are no cells, and the next paste is a plain one.
+        b.app.shared_cmd(shared::Cmd::Object(Op::Paste));
+        b.app.paste_from(&mut Memory(Some(Offer::text("hola"))));
+        assert!(note(&b).contains("no hay celdas"), "{}", note(&b));
+        assert!(!b.app.shared.as_sheet);
     }
 }

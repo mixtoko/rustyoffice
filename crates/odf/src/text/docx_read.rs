@@ -1388,8 +1388,8 @@ impl L<'_, '_> {
     fn object(&mut self, x: &E) -> Option<crate::objects::Object> {
         let o = x.find("o:OLEObject").or_else(|| x.find("w:objectEmbed"))?;
         let r = self.rels.get(o.attr("r:id")?).filter(|r| !r.external)?;
-        let b = self.q.part(&r.target.clone()).ok();
-        self.objects.file(b, o.attr("ProgID").or(o.attr("w:progId")).unwrap_or(""))
+        let q = &mut self.q;
+        self.objects.part(&r.target, || q.part(&r.target).ok(), o.attr("ProgID").or(o.attr("w:progId")).unwrap_or(""))
     }
     fn vml(&mut self, p: &E) -> Option<Ins> {
         // The shape, not the type it is made from (`v:shapetype` goes before it).

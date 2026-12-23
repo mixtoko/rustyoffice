@@ -112,6 +112,15 @@ pub fn blank(k: Kind) -> Result<(Vec<u8>, Format), String> {
     };
     Ok((b, by_ext(ext).ok_or("no se ha podido leer")?))
 }
+/// A sheet with those cells and nothing else.
+pub fn of_cells(t: &spreadsheet::clip_table::Pasted) -> Result<(Vec<u8>, Format), String> {
+    let (b, f) = blank(Kind::Sheet)?;
+    let q = || ooxml::Package::from_bytes(b.clone()).map_err(|e| e.to_string());
+    let mut l = spreadsheet::Workbook::from_package(&mut q()?, &mut |_| {}).map_err(|e| e.to_string())?;
+    let mut e = spreadsheet::edit::Editor::from_package(q()?).map_err(|e| e.to_string())?;
+    e.paste_table(&mut l, 0, (0, 0), t, true)?;
+    Ok((e.bytes(&l)?, f))
+}
 /// A file as an object: as it is if it can be inside another, or else translated.
 pub fn from_file(p: &Path) -> Result<(Vec<u8>, Format), String> {
     const FOREIGN: &str = "solo se pueden insertar textos, hojas de cálculo, presentaciones y dibujos";

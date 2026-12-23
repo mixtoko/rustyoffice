@@ -288,7 +288,11 @@ impl App {
         if !several {
             self.hold_control(Some((k, true)));
         }
-        let mut v = vec![op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), rule(), op("Editar el control…", "", cmd(Tool::EditControl(k as u16))).only_if(c.kind != Kind::Edit)];
+        let mut v = self.object_choices();
+        v.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), rule()]);
+        if c.kind != Kind::Object {
+            v.push(op("Editar el control…", "", cmd(Tool::EditControl(k as u16))).only_if(c.kind != Kind::Edit));
+        }
         v.extend(self.arrange_entries());
         v.push(op("Eliminar", "Supr", if several { Action::RemoveObject } else { cmd(Tool::RemoveControl(k as u16)) }));
         self.open_menu(x, y, v);
@@ -322,7 +326,7 @@ impl App {
         self.control_dialog(name, new, None);
     }
     pub(super) fn edit_control(&mut self, k: usize) {
-        let Some(c) = self.control_of(k).filter(|c| c.kind != Kind::Edit) else { return };
+        let Some(c) = self.control_of(k).filter(|c| !matches!(c.kind, Kind::Edit | Kind::Object)) else { return };
         self.control_dialog("Editar el control", c, Some(k));
     }
     fn control_dialog(&mut self, title: &'static str, c: Control, k: Option<usize>) {
@@ -423,7 +427,7 @@ impl App {
 /// The menu that has them all.
 pub(super) const MENU_OF: Tool = Tool::Menu(Group::Controls);
 fn usable(k: Kind) -> bool {
-    !matches!(k, Kind::Label | Kind::Group | Kind::Edit)
+    !matches!(k, Kind::Label | Kind::Group | Kind::Edit | Kind::Object)
 }
 fn texts_of(c: &Control) -> bool {
     matches!(c.kind, Kind::Check | Kind::Radio | Kind::Group | Kind::Button | Kind::Label)

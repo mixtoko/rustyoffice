@@ -119,6 +119,13 @@ impl SheetView {
                 }
             }
             What::Edit => plate(o, b, 0xFFFFFF),
+            What::Object => match c.picture.as_ref().filter(|p| !odf::objects::unpainted(p)) {
+                Some(p) => o.push(Command::Image { x, y, w, h, data: p.clone(), clip: [0.; 4] }),
+                None => {
+                    plate(o, b, 0xFFFFFF);
+                    lines(o, 0., true);
+                }
+            },
             What::List | What::Drop => {
                 plate(o, b, 0xFFFFFF);
                 let side = list_side(b, z);
@@ -192,7 +199,7 @@ impl SheetView {
         }
         let body = self.body();
         let Some(h) = self.sheet() else { return vec![] };
-        let used = |k: usize| h.controls.get(k).is_some_and(|c| !matches!(c.kind, What::Label | What::Group | What::Edit));
+        let used = |k: usize| h.controls.get(k).is_some_and(|c| !matches!(c.kind, What::Label | What::Group | What::Edit | What::Object));
         self.control_boxes.iter().filter(|x| used(x.1)).filter_map(|(b, k)| Some((self.seen(cut(*b, body)?), *k))).collect()
     }
     /// The control under a point of the sheet: a box only where there is nothing in it.

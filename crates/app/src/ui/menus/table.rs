@@ -269,13 +269,15 @@ const REPEAT: Row = Always("Repetir la última orden", "Ctrl+Mayús+Y", Action::
 const CUT: Row = Always("Cortar", "Ctrl+X", Action::Cut);
 const COPY: Row = Always("Copiar", "Ctrl+C", Action::Copy);
 const PASTE: Row = Always("Pegar", "Ctrl+V", Action::Paste);
+/// The cells that were copied, as a sheet inside of the document.
+const PASTE_SHEET: Row = Always("Pegar como hoja incrustada", "", object(crate::ui::embedded::Op::Paste));
 const ALL: Row = Always("Seleccionar todo", "Ctrl+A", Action::All);
 const FIND: Row = Always("Buscar", "Ctrl+F", Action::Find);
 const REPLACE: Row = Always("Reemplazar", "Ctrl+H", Action::Keys(Do::Replace));
 
 const EDIT_WRITER: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
-    CUT, COPY, PASTE, Always("Pegar sin formato", "Ctrl+Mayús+V", Action::PasteValues), Line,
+    CUT, COPY, PASTE, Always("Pegar sin formato", "Ctrl+Mayús+V", Action::PasteValues), PASTE_SHEET, Line,
     ALL, Line,
     FIND, REPLACE, Always("Ir a la página…", "Ctrl+G", wt(Wt::GoToPage)), Line,
     Sub("Control de cambios", &[
@@ -298,7 +300,7 @@ const EDIT_CALC: &[Row] = &[
 ];
 const EDIT_IMPRESS: &[Row] = &[
     UNDO, REDO, REPEAT, Line,
-    CUT, COPY, PASTE, Always("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), Do("Duplicar…", obj(OpO::DuplicateDialog)), Line,
+    CUT, COPY, PASTE, Always("Pegar con el diseño de aquí", "Ctrl+Mayús+V", Action::PasteValues), PASTE_SHEET, Do("Duplicar…", obj(OpO::DuplicateDialog)), Line,
     ALL, Line,
     FIND, REPLACE, Line,
     Do("Eliminar", im(Im::DeleteShapes)),
@@ -358,7 +360,7 @@ const INSERT_WRITER: &[Row] = &[
     Do("Caracteres especiales…", wr(Wr::SpecialChars)), Do("Campos y primera página…", wr(Wr::FieldsMenu)), Do("Campos de formulario…", Action::Shared(Cmd::Form(Fo::Menu))), Always("Encabezado…", "", Action::OpenHeaderFooter(false)), Always("Pie y número de página…", "", Action::OpenHeaderFooter(true)), Do("Secciones con nombre…", wl(Am::NamedSections)), Do("Sobre…", opens(Open::Envelope)), Rest,
 ];
 const INSERT_CALC: &[Row] = &[
-    IMAGE, Always("Gráfico", "", Action::ChartMenu), Do("Minigráficos", dt(Dt::Menu(Group::Sparklines))), Do("Insertar forma", dt(Dt::Menu(Group::Shapes))), Do("Insertar control", dt(Dt::Menu(Group::Controls))), QR, Line,
+    IMAGE, Always("Gráfico", "", Action::ChartMenu), Do("Minigráficos", dt(Dt::Menu(Group::Sparklines))), Do("Insertar forma", dt(Dt::Menu(Group::Shapes))), Do("Insertar control", dt(Dt::Menu(Group::Controls))), QR, OBJECT, Line,
     Own("Tabla dinámica…", data(Da::Pivot)), Do("Segmentación de datos…", dt(Dt::Slicers)), Own("", dt(Dt::SlicerSettings)), Own("Tabla…", dt(Dt::Table(0))), Own("Diseño de tabla…", dt(Dt::Table(1))), Own("Convertir en rango", dt(Dt::Table(2))), Line,
     Always("Asistente de funciones…", "Ctrl+F2", opens(Open::FunctionWizard)), Always("Autosuma", "Alt+=", Action::Sum), Sub("Nombres", &[
         Do("Gestionar nombres…", opens(Open::Names)), Always("Insertar un nombre…", "", more(More::Names)), Always("Crear nombres con los títulos…", "", more(More::Titles)),

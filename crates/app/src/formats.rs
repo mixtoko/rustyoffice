@@ -217,7 +217,7 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
                 odf::Kind::Presentation | odf::Kind::Drawing => odf::slides::to_pptx(&b),
             }
             .map_err(|e| format!("{FOREIGN}{e}"))?;
-            Ok((if t == odf::Kind::Sheet { c.bytes } else { crate::embedded::painted(c.bytes) }, c.warnings))
+            Ok((crate::embedded::painted(c.bytes), c.warnings))
         }
     }
 }

@@ -933,11 +933,14 @@ impl DocxWriter<'_> {
                 x if self.object.is_some() && super::objects::picture(x).is_some() => {
                     let (Some(b), Some(im)) = (self.object.take(), super::objects::picture(x)) else { continue };
                     let Some(picture) = self.middle(im.middle, rels) else { continue };
-                    let data = rels.set(b.relationship(), &format!("embeddings/{}", b.part(self.objects.len())), false);
+                    let k = self.objects.iter().position(|x| std::sync::Arc::ptr_eq(&x.data, &b.data)).unwrap_or(self.objects.len());
+                    let data = rels.set(b.relationship(), &format!("embeddings/{}", b.part(k)), false);
                     let n = self.docpr;
                     self.docpr += 1;
                     let x = super::objects::word(&b, n, &im, &picture, &data);
-                    self.objects.push(b);
+                    if k == self.objects.len() {
+                        self.objects.push(b);
+                    }
                     self.run(o, "", &x);
                 }
                 Ins::Image(im) => {

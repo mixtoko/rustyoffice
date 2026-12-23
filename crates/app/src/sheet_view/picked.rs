@@ -53,6 +53,10 @@ impl SheetView {
         self.picked.of = self.things();
         self.picked.several = v;
     }
+    /// Whether that control is a document inside of the sheet.
+    pub fn is_object(&self, k: usize) -> bool {
+        self.workbook.sheets.get(self.idx).and_then(|h| h.controls.get(k)).is_some_and(|c| c.kind == spreadsheet::controls::Kind::Object)
+    }
     /// Everything over the cells, from the back to the front.
     pub fn all_items(&self) -> Vec<Item> {
         let Some(h) = self.workbook.sheets.get(self.idx) else { return vec![] };

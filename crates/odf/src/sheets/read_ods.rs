@@ -212,6 +212,8 @@ enum Chart {
     /// Inline, in a flat ODS.
     Inline(Node),
     Done(String),
+    /// It was not a chart, but a document.
+    Object(Box<super::objects::Inside>),
     /// It could not be read: its picture, if there is one that can be shown.
     Image(String),
     Lost,
@@ -2117,12 +2119,12 @@ impl Ods {
         let own = |p: &str| p.to_ascii_lowercase().ends_with(".svm");
         let image = m.all_items("image").filter_map(|i| i.attr("href")).find(|p| !own(p)).map(|p| p.trim_start_matches("./").to_string());
         let picture = image.or_else(|| href("image")).filter(|p| !p.contains("://"));
-        let content = if let Some(o) = m.child("object") {
+        let content = if let Some(o) = m.child("object").or(m.child("object-ole")) {
             if self.charts.len() >= crate::chart::MAX_CHARTS {
                 self.warning("Hay demasiados gráficos: faltan algunos.");
                 return;
             }
-            self.charts.push(match (o.child("document"), href("object")) {
+            self.charts.push(match (o.child("document"), href(&o.name)) {
                 (Some(d), _) => Chart::Inline(d.clone()),
                 (None, Some(p)) => Chart::Pending(p, picture),
                 _ => return,
@@ -2131,9 +2133,7 @@ impl Ods {
         } else if let Some(path) = picture {
             Placed::Image(self.media_target(path))
         } else {
-            if m.child("object-ole").is_some() {
-                self.warning("Algunos objetos incrustados no se ven.");
-            } else if m.child("image").is_some_and(|i| i.attr("href").is_none()) {
+            if m.child("image").is_some_and(|i| i.attr("href").is_none()) {
                 self.warning("Las imágenes incrustadas en un ODS plano no se ven.");
             }
             return;
@@ -2178,8 +2178,10 @@ impl Ods {
         let place = Floating { cell, x: pt("x"), y: pt("y"), w: pt("width").max(0.), h: pt("height").max(0.), end, name: String::new(), description: String::new(), seen: Default::default(), clip: None, content: Placed::Shape(String::new()), z: m.num("z-index").unwrap_or(0) };
         h.controls.push((place, c));
     }
-    /// The controls with their corners, as the XLSX has them.
-    fn placed_controls(h: &mut Sheet) -> Vec<ooxml::form_controls::Control> {
+    /// The controls with their corners, as the XLSX has them, and their size in points. Among them
+    /// are the objects, which are said by their place in `Ods::charts`.
+    #[allow(clippy::type_complexity)]
+    fn placed_controls(h: &mut Sheet) -> Vec<(ooxml::form_controls::Control, (f64, f64), Option<usize>)> {
         let mut v = std::mem::take(&mut h.controls);
         let h = &*h;
         v.light_sort_by_key(|c| c.0.z);
@@ -2195,7 +2197,7 @@ impl Ods {
                 let to = m.end.filter(|e| (e.0, e.1) >= (from.0, 0) && e.1 >= from.1).unwrap_or_else(|| corner(x + m.w, y + m.h));
                 let px = |v: f64| (v / 0.75).round().clamp(0., 10_000.) as u32;
                 c.anchor = [from.1, px(from.2), from.0, px(from.3), to.1, px(to.2), to.0, px(to.3)];
-                c
+                (c, (m.w, m.h), if let Placed::Chart(i) = m.content { Some(i) } else { None })
             })
             .collect()
     }
@@ -2380,10 +2382,16 @@ impl Ods {
     /// Translates the chart objects. The rest of the package is already read.
     fn read_charts(&mut self, mut q: Option<&mut ooxml::Package>) {
         let mut budget = crate::chart::Budget::default();
+        let mut objects = crate::objects::Objects::default();
         for i in 0..self.charts.len() {
+            let mut path = None;
             let (node, picture) = match std::mem::replace(&mut self.charts[i], Chart::Lost) {
                 Chart::Inline(n) => (Some(n), None),
-                Chart::Pending(p, picture) => (q.as_mut().and_then(|q| budget.object(q, &p)), picture),
+                Chart::Pending(p, picture) => {
+                    let n = q.as_mut().and_then(|q| budget.object(q, &p));
+                    path = Some(p);
+                    (n, picture)
+                }
                 other => {
                     self.charts[i] = other;
                     continue;
@@ -2393,12 +2401,23 @@ impl Ods {
                 self.charts[i] = Chart::Done(part.xml);
                 continue;
             }
+            // The size of a chart with something else is that of its content, already in memory.
+            let chart = node.as_ref().is_some_and(crate::chart::is_chart);
+            if let (false, Some(p), Some(q)) = (chart, &path, q.as_mut()) {
+                if let Some(object) = objects.at(p, &mut |n| q.part(n).ok()) {
+                    let seen = picture.and_then(|p| q.part(&p).ok()).filter(|b| super::objects::extension(b).is_some()).unwrap_or_else(super::objects::none);
+                    let picture = format!("xl/media/object{}.{}", i + 1, super::objects::extension(&seen).unwrap_or("png"));
+                    self.read_images.push((picture.clone(), seen));
+                    self.charts[i] = Chart::Object(Box::new(super::objects::Inside { object, picture }));
+                    continue;
+                }
+            }
             // LibreOffice's own metafiles cannot be shown.
             let shown = picture.filter(|p| q.as_mut().is_some_and(|q| q.part(p).is_ok_and(|b| crate::text::extension(&b).is_some())));
             if let Some(p) = shown {
                 self.charts[i] = Chart::Image(self.media_target(p));
             }
-            self.warning(if node.as_ref().is_some_and(crate::chart::is_chart) { "Algún gráfico es de un tipo que no se puede mostrar." } else { "Algunos objetos incrustados no se ven." });
+            self.warning(if chart { "Algún gráfico es de un tipo que no se puede mostrar." } else { "Algunos objetos incrustados no se ven." });
         }
     }
 
@@ -2511,6 +2530,7 @@ impl Ods {
         let mut tables = 0;
         let mut notes = 0;
         let mut charts = 0;
+        let mut embedded = 0;
         let sheets = std::mem::take(&mut self.sheets);
         let sheet_names: Vec<String> = sheets.iter().map(|h| h.name.clone()).collect();
         for (i, mut h) in sheets.into_iter().enumerate() {
@@ -2574,6 +2594,11 @@ impl Ods {
                     match &self.charts[i] {
                         Chart::Done(_) => {}
                         Chart::Image(p) => m.content = Placed::Image(p.clone()),
+                        Chart::Object(o) => {
+                            let c = o.control();
+                            h.controls.push((m, c));
+                            continue;
+                        }
                         _ => continue,
                     }
                 }
@@ -2610,13 +2635,26 @@ impl Ods {
                 set(&mut z, &format!("xl/drawings/drawing{drawings}.xml"), d.as_bytes(), true)?;
                 set(&mut z, &format!("xl/drawings/_rels/drawing{drawings}.xml.rels"), dr.as_bytes(), true)?;
             }
-            let controls = Self::placed_controls(&mut h);
-            if !h.comments.is_empty() || !controls.is_empty() {
+            let (mut controls, mut objects) = (vec![], vec![]);
+            for (c, size, i) in Self::placed_controls(&mut h) {
+                match i.map(|i| std::mem::replace(&mut self.charts[i], Chart::Lost)) {
+                    None => controls.push(c),
+                    Some(Chart::Object(o)) => objects.push((c, size, *o)),
+                    Some(_) => {}
+                }
+            }
+            let mut said = Default::default();
+            if !h.comments.is_empty() || !controls.is_empty() || !objects.is_empty() {
                 notes += 1;
                 let (c, mut v) = comments_xml(&h.comments);
-                if !controls.is_empty() {
+                if !controls.is_empty() || !objects.is_empty() {
                     v.truncate(v.len() - "</xml>".len());
                     v.push_str(&super::controls::vml(&controls, 1025 + h.comments.len()));
+                    // Its relationships go after the three there may be before.
+                    said = super::objects::said(&objects, 1025 + h.comments.len() + controls.len(), nrel + 4, embedded);
+                    embedded += objects.len();
+                    nrel += 3 + 2 * objects.len();
+                    v.push_str(&said.shapes);
                     v.push_str("</xml>");
                 }
                 if !h.comments.is_empty() {
@@ -2629,6 +2667,14 @@ impl Ods {
                 rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/vmlDrawing\" Target=\"../drawings/vmlDrawing{notes}.vml\"/>"));
                 extra.push_str(&format!("<legacyDrawing r:id=\"rId{nrel}\"/>"));
                 set(&mut z, &format!("xl/drawings/vmlDrawing{notes}.vml"), v.as_bytes(), true)?;
+                if !objects.is_empty() {
+                    rels.push_str(&said.rels);
+                    set(&mut z, &format!("xl/drawings/_rels/vmlDrawing{notes}.vml.rels"), format!("{X}<Relationships xmlns=\"{P}\">{}</Relationships>", said.shape_rels).as_bytes(), true)?;
+                    for (name, b, kind) in std::mem::take(&mut said.parts) {
+                        kinds.push_str(&format!("<Override PartName=\"/{name}\" ContentType=\"{kind}\"/>"));
+                        set(&mut z, &name, &b, false)?;
+                    }
+                }
             }
             if let Some(p) = self.page(&h).filter(|p| p.logos.iter().any(Option::is_some) && p.header_footer.contains("&amp;G")) {
                 nrel += 1;
@@ -2638,6 +2684,7 @@ impl Ods {
                 set(&mut z, &format!("xl/drawings/vmlDrawingHF{k}.vml"), v.as_bytes(), true)?;
                 set(&mut z, &format!("xl/drawings/_rels/vmlDrawingHF{k}.vml.rels"), r.as_bytes(), true)?;
             }
+            extra.push_str(&said.list);
             for (n, (_, table, cache)) in pivots.tables.iter().enumerate().filter(|(_, t)| t.0 == i) {
                 let n = n + 1;
                 nrel += 1;

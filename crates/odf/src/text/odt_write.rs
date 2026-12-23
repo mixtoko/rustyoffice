@@ -147,7 +147,7 @@ struct OdtWriter<'a> {
     /// MathML of each formula object, in order.
     formulas: Vec<Vec<u8>>,
     charts: Vec<String>,
-    objects: Vec<crate::objects::Written>,
+    objects: crate::objects::Folders,
     /// The one of the next picture.
     object: Option<crate::objects::Object>,
     drawings: shapes::Drawings,
@@ -238,7 +238,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         pointed_notes: super::references::pointed_notes(d),
         formulas: vec![],
         charts: vec![],
-        objects: vec![],
+        objects: Default::default(),
         object: None,
         drawings: Default::default(),
         frame_style: false,
@@ -403,7 +403,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         parts.push((path.clone(), d.media[*i].1.clone()));
     }
     super::formulas::parts(std::mem::take(&mut e.formulas), &mut manifest, &mut parts);
-    for w in std::mem::take(&mut e.objects) {
+    for w in std::mem::take(&mut e.objects).into_all() {
         manifest.push_str(&w.manifest);
         parts.extend(w.parts);
     }
@@ -1475,9 +1475,7 @@ impl OdtWriter<'_> {
                     let from = o.len();
                     self.image(&im, o);
                     if let Some(k) = o[from..].find("<draw:image") {
-                        let w = crate::objects::to_folder(&b, self.objects.len());
-                        o.insert_str(from + k, &crate::objects::reference(&w));
-                        self.objects.push(w);
+                        o.insert_str(from + k, &self.objects.set(&b));
                     }
                 }
                 Ins::Image(im) => self.image(im, o),

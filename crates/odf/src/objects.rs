@@ -6,6 +6,7 @@ use ooxml::embedded::{by_ext, format, Kind, MAX_BYTES, MAX_OBJECTS};
 use ooxml::xml::Node;
 use ooxml::Package;
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
@@ -67,10 +68,12 @@ pub(crate) struct Objects {
     bytes: usize,
     /// Path and type of each part, as the manifest of the package says.
     manifest: Option<Vec<(String, String)>>,
+    /// Those already read, by where they were: the uses of one are one.
+    seen: HashMap<String, Object>,
 }
 impl Default for Objects {
     fn default() -> Self {
-        Objects { count: MAX_OBJECTS, bytes: MAX_ALL, manifest: None }
+        Objects { count: MAX_OBJECTS, bytes: MAX_ALL, manifest: None, seen: HashMap::new() }
     }
 }
 type Read<'a> = &'a mut dyn FnMut(&str) -> Option<Vec<u8>>;
@@ -85,8 +88,16 @@ fn safe(p: &str) -> bool {
 }
 
 impl Objects {
-    /// A whole file, that of an object of Office.
-    pub fn file(&mut self, b: Option<Vec<u8>>, prog: &str) -> Option<Object> {
+    /// The one of Office that is in the part `path`.
+    pub fn part(&mut self, path: &str, read: impl FnOnce() -> Option<Vec<u8>>, prog: &str) -> Option<Object> {
+        if let Some(o) = self.seen.get(path) {
+            return Some(o.clone());
+        }
+        let o = self.file(read(), prog)?;
+        self.seen.insert(path.into(), o.clone());
+        Some(o)
+    }
+    fn file(&mut self, b: Option<Vec<u8>>, prog: &str) -> Option<Object> {
         let b = b.filter(|b| self.count > 0 && b.len() <= self.bytes)?;
         let o = Object::new(b, prog)?;
         self.count -= 1;
@@ -96,9 +107,17 @@ impl Objects {
     /// The one an `xlink:href` of an ODF points to: a folder, or a part with anything.
     pub fn at(&mut self, href: &str, read: Read) -> Option<Object> {
         let h = href.trim().trim_start_matches("./").trim_end_matches('/');
+        if let Some(o) = self.seen.get(h) {
+            return Some(o.clone());
+        }
         if self.count == 0 || h.contains("://") || !safe(h) {
             return None;
         }
+        let o = self.folder(h, read)?;
+        self.seen.insert(h.into(), o.clone());
+        Some(o)
+    }
+    fn folder(&mut self, h: &str, read: Read) -> Option<Object> {
         let all = self.manifest.get_or_insert_with(|| read("META-INF/manifest.xml").map(|b| manifest(&b)).unwrap_or_default());
         let folder = format!("{h}/");
         let Some(content) = read(&format!("{folder}content.xml")) else {
@@ -174,6 +193,30 @@ pub(crate) struct Written {
     raw: bool,
     pub parts: Vec<(String, Vec<u8>)>,
     pub manifest: String,
+}
+/// The folders of the objects of a package of ODF that is being written.
+#[derive(Default)]
+pub(crate) struct Folders {
+    made: Vec<(Arc<Vec<u8>>, Written)>,
+    /// How many times they have been shown.
+    pub uses: usize,
+}
+impl Folders {
+    /// The element that shows the object. One used several times has a single folder.
+    pub fn set(&mut self, o: &Object) -> String {
+        let k = self.made.iter().position(|x| Arc::ptr_eq(&x.0, &o.data)).unwrap_or_else(|| {
+            self.made.push((o.data.clone(), to_folder(o, self.made.len())));
+            self.made.len() - 1
+        });
+        self.uses += 1;
+        reference(&self.made[k].1)
+    }
+    pub fn into_all(self) -> impl Iterator<Item = Written> {
+        self.made.into_iter().map(|x| x.1)
+    }
+    pub fn all(&self) -> impl Iterator<Item = &Written> {
+        self.made.iter().map(|x| &x.1)
+    }
 }
 /// The `n`-th object, as the parts of the folder where it goes.
 pub(crate) fn to_folder(o: &Object, n: usize) -> Written {
@@ -264,12 +307,14 @@ pub fn for_office(b: &[u8]) -> Option<Vec<u8>> {
     old.sort();
     // The names of the parts come in small letters: as they are written, they are in the relationships.
     let rels: Vec<String> = q.names().filter(|n| n.ends_with(".rels")).map(String::from).collect();
-    let rels: Vec<String> = rels.iter().filter_map(|n| String::from_utf8(q.part(n).ok()?).ok()).collect();
+    let mut as_written: HashMap<String, String> = HashMap::new();
+    for t in rels.iter().filter_map(|n| String::from_utf8(q.part(n).ok()?).ok()) {
+        for x in t.split("mbeddings/").skip(1).filter_map(|x| x.split('"').next()) {
+            as_written.entry(x.to_ascii_lowercase()).or_insert_with(|| x.into());
+        }
+    }
     let name = |p: &str| p.rsplit('/').next().unwrap_or("").to_string();
-    let spelled = |n: &str| {
-        let n = format!("embeddings/{n}\"");
-        rels.iter().find_map(|t| t.to_ascii_lowercase().find(&n).map(|k| t[k + 11..k + n.len() - 1].to_string()))
-    };
+    let spelled = |n: &str| as_written.get(n).cloned();
     let mut new = vec![];
     for n in old.into_iter().take(MAX_OBJECTS) {
         let (Ok(b), Some(s)) = (q.part(&n), spelled(&name(&n))) else { continue };
@@ -287,27 +332,33 @@ pub fn for_office(b: &[u8]) -> Option<Vec<u8>> {
     if new.is_empty() {
         return None;
     }
+    let renamed: HashMap<&str, &str> = new.iter().map(|(a, b, ..)| (a.as_str(), b.as_str())).collect();
+    // What changes in the text is the same for all those of a kind.
+    let mut kinds: Vec<(ooxml::embedded::Format, ooxml::embedded::Format)> = vec![];
+    for (_, _, f, g) in &new {
+        if !kinds.iter().any(|k| k.0.ext == f.ext && k.1.ext == g.ext) {
+            kinds.push((*f, *g));
+        }
+    }
     let xml: Vec<String> = q.names().filter(|n| n.ends_with(".rels") || n.ends_with(".xml")).map(String::from).collect();
     for n in xml {
         let relations = n.ends_with(".rels");
         let content = n == "[content_types].xml";
-        if !(relations || content || n.starts_with("word/") || n.starts_with("ppt/slide")) {
+        if !(relations || content || n.starts_with("word/") || n.starts_with("ppt/slide") || n.starts_with("xl/worksheets/")) {
             continue;
         }
         let Some(s) = q.part(&n).ok().and_then(|b| String::from_utf8(b).ok()) else { continue };
         let mut t = s.clone();
         if relations || content {
-            for (a, b, ..) in &new {
-                t = t.replace(&format!("embeddings/{a}\""), &format!("embeddings/{b}\""));
-            }
+            t = moved(&s, &renamed);
         }
         if content {
-            for (_, _, f, g) in &new {
+            for (f, g) in &kinds {
                 t = t.replace(&format!("ContentType=\"{}\"", f.content), &format!("ContentType=\"{}\"", g.content)).replace(&format!("Extension=\"{}\"", f.ext), &format!("Extension=\"{}\"", g.ext));
             }
             t = one_default(&t);
         } else if !relations {
-            for (_, _, f, g) in &new {
+            for (f, g) in &kinds {
                 t = t.replace(&format!("\"{}\"", f.prog), &format!("\"{}\"", g.prog));
             }
         }
@@ -317,6 +368,19 @@ pub fn for_office(b: &[u8]) -> Option<Vec<u8>> {
     }
     q.write().ok()
 }
+/// The embedded files that a text names, with their new names.
+fn moved(s: &str, names: &HashMap<&str, &str>) -> String {
+    let mut o = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find("embeddings/") {
+        let (before, after) = rest.split_at(i + 11);
+        o.push_str(before);
+        let end = after.find('"').unwrap_or(after.len());
+        o.push_str(names.get(&after[..end]).filter(|_| end < after.len()).copied().unwrap_or(&after[..end]));
+        rest = &after[end..];
+    }
+    o + rest
+}
 /// The objects of a document of Office whose picture says nothing here (`unpainted`) get the PNG
 /// that `paint` makes of what they have inside, at that size in points. `None` if there is nothing
 /// to change.
@@ -325,7 +389,7 @@ pub fn painted(b: &[u8], paint: &mut dyn FnMut(&[u8], (f32, f32)) -> Option<Vec<
     if !q.names().any(|n| n.contains("/embeddings/")) {
         return None;
     }
-    let mut from: Vec<String> = q.names().filter(|n| n.ends_with(".xml") && !n.contains("/_rels/") && (n.starts_with("word/") || n.starts_with("ppt/slide"))).map(String::from).collect();
+    let mut from: Vec<String> = q.names().filter(|n| n.ends_with(".xml") && !n.contains("/_rels/") && (n.starts_with("word/") || n.starts_with("ppt/slide") || n.starts_with("xl/worksheets/"))).map(String::from).collect();
     from.sort();
     // Several may share one, as the dot of those that have none.
     let (mut done, mut n) = (0, 0);
@@ -333,12 +397,20 @@ pub fn painted(b: &[u8], paint: &mut dyn FnMut(&[u8], (f32, f32)) -> Option<Vec<
         if q.relationships(&part).values().all(|r| !matches!(r.kind.as_str(), "package" | "oleObject")) {
             continue;
         }
-        let Ok(tree) = q.xml(&part) else { continue };
+        // A sheet may be large: it is only read if there is something to paint in it.
         let rels = q.relationships(&part);
+        let blank = |q: &mut Package, r: &ooxml::Relationship| r.kind == "image" && !r.external && q.head(&r.target, 100).is_ok_and(|b| unpainted(&b));
+        if !rels.values().any(|r| blank(&mut q, r)) {
+            continue;
+        }
+        let Ok(tree) = q.xml(&part) else { continue };
+        let shapes = rels.values().find(|r| r.kind == "vmlDrawing" && !r.external).map(|r| r.target.clone()).filter(|_| part.starts_with("xl/"));
+        let drawn = shapes.as_ref().and_then(|p| q.xml(p).ok()).map(|n| shapes_of(&n)).unwrap_or_default();
         let mut found = vec![];
-        objects_in(&tree, &mut found, 0);
+        objects_in(&tree, &drawn, &mut found, 0);
         // The relationship of each picture painted, and its new part.
         let mut new: Vec<(String, String)> = vec![];
+        let mut shown: Vec<(String, String)> = vec![];
         for o in found {
             let inside = |id: &str| rels.get(id).filter(|r| !r.external).map(|r| r.target.clone());
             let (Some(picture), Some(data)) = (inside(&o.picture), inside(&o.data)) else { continue };
@@ -356,23 +428,16 @@ pub fn painted(b: &[u8], paint: &mut dyn FnMut(&[u8], (f32, f32)) -> Option<Vec<
             };
             q.set(&path, png);
             done += 1;
+            shown.extend(o.shape.map(|id| (id, format!("/{path}"))));
             new.push((o.picture, format!("/{path}")));
         }
         if new.is_empty() {
             continue;
         }
-        let (dir, name) = part.rsplit_once('/').unwrap_or(("", &part));
-        let own = format!("{dir}/_rels/{name}.rels");
-        let mut t = String::from_utf8(q.part(&own).ok()?).ok()?;
-        for (id, path) in new {
-            // The element of that relationship, with its attributes in any order.
-            let k = t.find(&format!("Id=\"{id}\""))?;
-            let (a, z) = (t[..k].rfind('<')?, k + t[k..].find('>')?);
-            let i = a + t[a..z].find("Target=\"")? + 8;
-            let end = i + t[i..z].find('"')?;
-            t.replace_range(i..end, &path);
+        retarget(&mut q, &part, new)?;
+        if let Some(p) = shapes.filter(|_| !shown.is_empty()) {
+            retarget(&mut q, &p, shown)?;
         }
-        q.set(&own, t.into_bytes());
     }
     if done == 0 {
         return None;
@@ -384,32 +449,62 @@ pub fn painted(b: &[u8], paint: &mut dyn FnMut(&[u8], (f32, f32)) -> Option<Vec<
     }
     q.write().ok()
 }
+/// Some relationships of a part go somewhere else.
+fn retarget(q: &mut Package, part: &str, new: Vec<(String, String)>) -> Option<()> {
+    let (dir, name) = part.rsplit_once('/').unwrap_or(("", part));
+    let own = format!("{dir}/_rels/{name}.rels");
+    let mut t = String::from_utf8(q.part(&own).ok()?).ok()?;
+        for (id, path) in new {
+            // The element of that relationship, with its attributes in any order.
+            let k = t.find(&format!("Id=\"{id}\""))?;
+            let (a, z) = (t[..k].rfind('<')?, k + t[k..].find('>')?);
+            let i = a + t[a..z].find("Target=\"")? + 8;
+            let end = i + t[i..z].find('"')?;
+            t.replace_range(i..end, &path);
+        }
+    q.set(&own, t.into_bytes());
+    Some(())
+}
 /// More than these are left without painting: opening would never end.
 const MAX_PAINTED: usize = 100;
 struct Seen {
     picture: String,
     data: String,
     size: (f32, f32),
+    /// Its picture in the VML drawing of a sheet, which says it too.
+    shape: Option<String>,
 }
-fn objects_in(n: &Node, out: &mut Vec<Seen>, depth: usize) {
+/// The size and the picture of the shapes of a VML drawing.
+type Shapes = std::collections::HashMap<String, ((f32, f32), Option<String>)>;
+fn style_size(style: &str) -> Option<(f32, f32)> {
+    let pt = |k: &str| style.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k))?.1.trim().strip_suffix("pt")?.parse::<f32>().ok();
+    Some((pt("width")?, pt("height")?))
+}
+fn shapes_of(n: &Node) -> Shapes {
+    n.all_items("shape").take(10_000).filter_map(|e| Some((e.attr("id")?.to_string(), (style_size(e.attr("style")?)?, e.child("imagedata").and_then(|i| i.attr("relid")).map(String::from))))).collect()
+}
+fn objects_in(n: &Node, drawn: &Shapes, out: &mut Vec<Seen>, depth: usize) {
     if depth > 200 || out.len() >= MAX_OBJECTS {
         return;
     }
     let seen = match &*n.name {
         "object" => (|| {
             let style = n.children.iter().find(|h| matches!(&*h.name, "shape" | "rect"))?.attr("style")?;
-            let pt = |k: &str| style.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k))?.1.trim().strip_suffix("pt")?.parse::<f32>().ok();
-            Some(Seen { picture: n.find("imagedata")?.rel("id")?.into(), data: n.find("OLEObject")?.rel("id")?.into(), size: (pt("width")?, pt("height")?) })
+            Some(Seen { picture: n.find("imagedata")?.rel("id")?.into(), data: n.find("OLEObject")?.rel("id")?.into(), size: style_size(style)?, shape: None })
         })(),
         "graphicFrame" => (|| {
             let e = n.path(&["xfrm", "ext"])?;
-            Some(Seen { picture: n.find("oleObj")?.find("blip")?.rel("embed")?.into(), data: n.find("oleObj")?.rel("id")?.into(), size: (e.num::<f32>("cx")? / 12_700., e.num::<f32>("cy")? / 12_700.) })
+            Some(Seen { picture: n.find("oleObj")?.find("blip")?.rel("embed")?.into(), data: n.find("oleObj")?.rel("id")?.into(), size: (e.num::<f32>("cx")? / 12_700., e.num::<f32>("cy")? / 12_700.), shape: None })
+        })(),
+        "oleObject" => (|| {
+            let (size, shape) = drawn.get(&format!("_x0000_s{}", n.attr("shapeId")?))?;
+            Some(Seen { picture: n.child("objectPr")?.rel("id")?.into(), data: n.rel("id")?.into(), size: *size, shape: shape.clone() })
         })(),
         _ => None,
     };
     match seen {
         Some(s) if s.size.0 > 0. && s.size.1 > 0. && s.size.0.is_finite() && s.size.1.is_finite() => out.push(s),
-        _ => n.children.iter().for_each(|h| objects_in(h, out, depth + 1)),
+        _ => n.children.iter().for_each(|h| objects_in(h, drawn, out, depth + 1)),
     }
 }
 /// The types without an extension said twice, which Office takes for a broken file.

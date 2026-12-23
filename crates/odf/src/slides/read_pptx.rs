@@ -869,7 +869,8 @@ impl<'z, 'b> Reader<'z, 'b> {
             g.look.held = f.look.held;
             let object = d.find("oleObj").filter(|_| matches!(g.kind, Kind::Image { .. })).and_then(|o| {
                 let r = part.rels.get(o.rel("id")?).filter(|r| !r.external)?;
-                self.objects.file(self.z.read(&r.target), o.attr("progId").unwrap_or(""))
+                let z = &mut self.z;
+                self.objects.part(&r.target, || z.read(&r.target), o.attr("progId").unwrap_or(""))
             });
             match object {
                 Some(o) => {

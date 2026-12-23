@@ -114,7 +114,7 @@ fn hostile_folders() {
         b = crate::text::from_docx(&b).unwrap().bytes;
     }
     assert_eq!(DEPTH.get(), 0);
-    let left = Objects { count: 1, bytes: 10, manifest: None }.file(Some(vec![1; 11]), "");
+    let left = Objects { count: 1, bytes: 10, ..Default::default() }.file(Some(vec![1; 11]), "");
     assert_eq!(left, None);
 }
 
@@ -139,4 +139,95 @@ fn pictures_nobody_can_see_are_painted() {
         // One that cannot be painted stays as it came.
         assert!(painted(&c.bytes, &mut |_, _| None).is_none());
     }
+}
+
+/// An ODS with a text inside, and something of nobody.
+fn ods() -> Vec<u8> {
+    let frame = |n: u32, what: &str| format!("<draw:frame draw:z-index=\"{n}\" table:end-cell-address=\"Uno.D6\" table:end-x=\"1cm\" table:end-y=\"0.2cm\" svg:x=\"1cm\" svg:y=\"0.1cm\" svg:width=\"6cm\" svg:height=\"3cm\">{what}</draw:frame>");
+    let one = frame(1, "<draw:object xlink:href=\"./Object 1\"/><draw:image xlink:href=\"./ObjectReplacements/Object 1\"/>");
+    let two = frame(2, "<draw:object-ole xlink:href=\"./Object 2\"/>");
+    let body = format!("<office:spreadsheet><table:table table:name=\"Uno\"><table:table-row><table:table-cell office:value-type=\"string\"><text:p>fuera</text:p>{one}</table:table-cell><table:table-cell>{two}</table:table-cell></table:table-row></table:table></office:spreadsheet>");
+    let (own, inside) = (content(&body), content("<office:text><text:p>dentro</text:p></office:text>"));
+    let manifest = format!("<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\"><manifest:file-entry manifest:full-path=\"/\" manifest:media-type=\"{TYPE}.spreadsheet\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"Object 1/\" manifest:media-type=\"{TYPE}.text\"/><manifest:file-entry manifest:full-path=\"Object 1/content.xml\" manifest:media-type=\"text/xml\"/></manifest:manifest>");
+    let mime = format!("{TYPE}.spreadsheet");
+    Package::new(&[("mimetype", mime.as_str()), ("content.xml", &own), ("Object 1/content.xml", &inside), ("Object 2", "cosas raras"), ("ObjectReplacements/Object 1", "VCLMTF-lo-que-sea"), ("META-INF/manifest.xml", &manifest)]).write().unwrap()
+}
+#[test]
+fn a_sheet_has_them_too() {
+    let c = crate::sheets::to_xlsx(&ods()).unwrap();
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    testdir::package::check("ODS with objects to Office", &c.bytes);
+    let mut q = package(&c.bytes);
+    assert_eq!(q.part("xl/embeddings/oleObject2.bin").unwrap(), b"cosas raras");
+    let sheet = q.xml("xl/worksheets/sheet1.xml").unwrap();
+    let rels = q.relationships("xl/worksheets/sheet1.xml");
+    let (v, missed) = ooxml::sheet_objects::read(&mut q, None, &rels, &sheet);
+    assert!(!missed && v.len() == 2, "{v:?}");
+    assert_eq!((v[0].text.as_str(), v[1].text.as_str(), v[0].anchor[2], v[0].anchor[6], v[0].anchor[4]), ("opendocument.WriterDocument.1", "Package", 0, 5, 3));
+    // Painted, in the two places where its picture is said.
+    let mut sizes = vec![];
+    let p = painted(&c.bytes, &mut |b, s| {
+        sizes.push((b.len(), s));
+        Some(b"\x89PNG pintado".to_vec())
+    })
+    .unwrap();
+    testdir::package::check("painted sheet", &p);
+    assert!(sizes.len() == 2 && (sizes[0].1 .0 - 170.).abs() < 2. && (sizes[0].1 .1 - 85.).abs() < 2., "{sizes:?}");
+    let mut q = package(&p);
+    let rels = q.relationships("xl/worksheets/sheet1.xml");
+    let (w, _) = ooxml::sheet_objects::read(&mut q, None, &rels, &sheet);
+    assert_eq!(w[0].picture.as_ref().unwrap().as_slice(), b"\x89PNG pintado");
+    let vml = q.names().find(|n| n.ends_with(".vml")).unwrap().to_string();
+    for r in q.relationships(&vml).into_values() {
+        assert_eq!(q.part(&r.target).unwrap(), b"\x89PNG pintado");
+    }
+    // And back.
+    let o = crate::sheets::from_xlsx(&p).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    let mut q = package(&o.bytes);
+    assert_eq!(q.part("Object 1/content.xml").unwrap(), package(&ods()).part("Object 1/content.xml").unwrap());
+    assert_eq!(q.part("Object 2").unwrap(), b"cosas raras");
+    let again = crate::sheets::to_xlsx(&o.bytes).unwrap();
+    let mut q = package(&again.bytes);
+    let rels = q.relationships("xl/worksheets/sheet1.xml");
+    let sheet = q.xml("xl/worksheets/sheet1.xml").unwrap();
+    let (w, _) = ooxml::sheet_objects::read(&mut q, None, &rels, &sheet);
+    for (a, b) in v.iter().zip(&w) {
+        assert!(a.text == b.text && a.anchor.iter().zip(b.anchor).all(|(a, b)| a.abs_diff(b) <= 1), "{a:?} {b:?}");
+    }
+    // Office gets a text of its own.
+    let q = for_office(&c.bytes).unwrap();
+    testdir::package::check("sheet for Office", &q);
+    let mut q = package(&q);
+    assert!(q.exists("xl/embeddings/oleObject1.docx"));
+    assert!(String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap().contains("progId=\"Word.Document.12\""));
+}
+
+/// The same object 1,500 times, more than those that are read.
+#[test]
+fn the_uses_of_one_are_one() {
+    let repeated = |b: &[u8]| {
+        let mut q = package(b);
+        let x = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+        q.set("content.xml", x.replace(FRAME, &FRAME.repeat(1500)).into_bytes());
+        q.write().unwrap()
+    };
+    for (kind, office, back, dir) in PAIRS {
+        let c = office(&repeated(&outer(kind, &[]))).unwrap();
+        assert!(c.warnings.is_empty(), "{kind}: {:?}", c.warnings);
+        assert_eq!(parts(&c.bytes, &format!("{dir}/embeddings/")).len(), 1, "{kind}");
+        let mut o = package(&for_office(&c.bytes).unwrap());
+        assert!(o.exists(&format!("{dir}/embeddings/oleobject1.xlsx")), "{kind}");
+        let r = back(&o.write().unwrap()).unwrap();
+        assert_eq!(parts(&r.bytes, "Object ").iter().filter(|n| n.ends_with("/content.xml")).count(), 1, "{kind}");
+        let x = String::from_utf8(package(&r.bytes).part("content.xml").unwrap()).unwrap();
+        assert_eq!(x.matches("<draw:object xlink:href=\"./Object 1\"").count(), 1500, "{kind}");
+    }
+}
+
+/// The names change in one pass, and only those.
+#[test]
+fn moved_names() {
+    let names = HashMap::from([("a.ods", "a.xlsx")]);
+    assert_eq!(moved("\"embeddings/a.ods\" \"embeddings/ba.ods\" embeddings/a.ods", &names), "\"embeddings/a.xlsx\" \"embeddings/ba.ods\" embeddings/a.ods");
 }

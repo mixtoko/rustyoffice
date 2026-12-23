@@ -780,9 +780,12 @@ impl Pres {
     }
     /// Marks the shape, a picture, as that of an object.
     pub fn set_object(&mut self, f: &mut Shape, o: crate::objects::Object) {
-        let o = std::sync::Arc::new(o);
-        f.object = Some((self.objects.len(), o.clone()));
-        self.objects.push(o);
+        let same = self.objects.iter().position(|x| std::sync::Arc::ptr_eq(&x.data, &o.data));
+        let k = same.unwrap_or_else(|| {
+            self.objects.push(std::sync::Arc::new(o));
+            self.objects.len() - 1
+        });
+        f.object = Some((k, self.objects[k].clone()));
     }
     /// A sound of an effect or a transition.
     pub fn sound(&mut self, origin: &str, name: &str) -> usize {
