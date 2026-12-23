@@ -83,10 +83,7 @@ impl App {
             OpO::Sign(k) => self.set_sign(k),
             OpO::Number(k) => self.set_number(k),
             OpO::NoList => self.paragraph_format(|_| ParaFormat::Bullet(0)),
-            OpO::Step(up) => {
-                let ids = self.affected();
-                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.z_step(v.current, &ids, up));
-            }
+            OpO::Step(up) => self.step_in_stack(up),
             OpO::DuplicateDialog => self.open_duplicate(),
             OpO::TableDialog(page) => self.open_table_format(page),
             OpO::Merge => self.merge_cells(),

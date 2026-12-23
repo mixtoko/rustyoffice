@@ -26,6 +26,18 @@ fn package(font: &[u8], href: &str) -> Vec<u8> {
     }
     w.finish().unwrap().into_inner()
 }
+/// The font, saying how it may be used (`fsType`).
+fn licensed(kind: u8) -> Vec<u8> {
+    let mut b = font();
+    let e = (0..).map(|i| 12 + 16 * i).find(|i| b[*i..].starts_with(b"OS/2")).unwrap();
+    let at = u32::from_be_bytes(b[e + 8..e + 12].try_into().unwrap()) as usize;
+    b[at + 9] = kind;
+    b
+}
+/// How many fonts a file has inside.
+fn fonts_in(b: &[u8]) -> usize {
+    ooxml::Package::from_bytes(b.to_vec()).unwrap().names().map(str::to_lowercase).filter(|n| n.ends_with(".ttf") || n.ends_with(".fntdata")).count()
+}
 /// Families the text of the first page is drawn with, by letter, and its width in ems.
 fn drawn(pptx: &[u8]) -> (Vec<String>, f32) {
     let mut q = ooxml::Package::from_bytes(pptx.to_vec()).unwrap();
@@ -61,6 +73,34 @@ fn drawn_and_kept() {
     z.by_name("content.xml").unwrap().read_to_string(&mut c).unwrap();
     assert!(c.contains("style:font-family-generic=\"roman\"") && c.contains("xlink:href=\"Fonts/Font_1.ttf\""));
     assert_eq!(drawn(&to_pptx(&again).unwrap().bytes), (families, width));
+}
+
+#[test]
+fn only_those_that_may_go() {
+    use super::embedded::{BROKEN, RESTRICTED};
+    // One that says nothing, to look at and print, to edit, and restricted.
+    for (kind, goes) in [(0, true), (4, true), (8, true), (2, false)] {
+        let told = |v: &[String]| v.iter().any(|w| w == RESTRICTED);
+        let c = to_pptx(&package(&licensed(kind), "Fonts/a.ttf")).unwrap();
+        assert_eq!((fonts_in(&c.bytes), told(&c.warnings)), (goes as usize, !goes), "{kind}");
+        // From a PPTX that has it inside, to a presentation and to a drawing.
+        let mut q = ooxml::Package::from_bytes(to_pptx(&package(&font(), "Fonts/a.ttf")).unwrap().bytes).unwrap();
+        let part = q.names().find(|n| n.contains("fntdata")).unwrap().to_string();
+        q.set(&part, fontfile::to_eot(&licensed(kind), "Own (PDF)", false, false));
+        for back in [from_pptx, from_pptx_drawing] {
+            let c = back(&q.write().unwrap()).unwrap();
+            assert_eq!((fonts_in(&c.bytes), told(&c.warnings)), (goes as usize, !goes), "{kind}");
+        }
+        // Damaged, and compressed as PowerPoint does: each is told by its name.
+        let mut packed = fontfile::to_eot(&font(), "Own (PDF)", false, false);
+        packed[12] |= 4;
+        for (b, compressed) in [(packed, true), (vec![7; 300], false)] {
+            q.set(&part, b);
+            let c = from_pptx(&q.write().unwrap()).unwrap();
+            assert!(fonts_in(&c.bytes) == 0);
+            assert_eq!((c.warnings.iter().any(|w| w == BROKEN), c.warnings.iter().any(|w| w.contains("comprimida"))), (!compressed, compressed));
+        }
+    }
 }
 
 #[test]

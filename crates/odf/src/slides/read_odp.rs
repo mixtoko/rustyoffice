@@ -151,7 +151,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         }
     }
     o.author = meta.and_then(|m| m.child("office:meta")).and_then(|m| m.child("dc:creator").or(m.child("meta:initial-creator"))).map(|t| t.text());
-    let mut p = Pres { font_lines: pres_el.attr("ro:lines") != Some("even"), layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
+    let mut p = Pres { font_lines: pres_el.attr("ro:lines") != Some("even"), layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, fonts_told: fonts.told, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
     for root in [content, styles] {
         for part in ["office:styles", "office:automatic-styles"] {
             root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));
@@ -335,6 +335,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
     }
     let names: Vec<Option<&str>> = pres_el.all_items("draw:page").map(|pg| pg.attr("draw:name")).collect();
+    super::sections::read(pres_el, &names, &mut p.slides);
     p.show = super::show::from_odp(pres_el, &names, o.ours);
     // What the placeholders do not say is in the styles of their master, which take it from here.
     p.lang = ["graphic", "presentation"].iter().filter_map(|k| o.default.get(k)?.child("style:text-properties")).find_map(|t| Lang::from_odf(t.attr("fo:language"), t.attr("fo:country")));
@@ -1037,6 +1038,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 let g = e.child("draw:enhanced-geometry");
                 f.area = g.and_then(|g| text_area(g, &f.bbox)).map(Box::new);
                 f.kind = g.map(|g| self.geometry(g, &f.bbox, p)).unwrap_or(Kind::Geom { prst: "rect".into(), aj: vec![] });
+                if let (Kind::Custom(_), Some(k)) = (&f.kind, g.and_then(super::native::of)) {
+                    f.extras.push((super::native::KEY.into(), k));
+                }
                 // Fontwork: the text is the drawing, along the paths of its type.
                 if let Some(w) = g.and_then(super::fontwork::read) {
                     f.kind = Kind::Geom { prst: "rect".into(), aj: vec![] };

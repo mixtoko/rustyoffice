@@ -107,6 +107,7 @@ Se omitió el formato de algunas filas vacías.	A formatação de algumas linhas
 Las formas y dibujos de LibreOffice no se ven.	As formas e os desenhos do LibreOffice não são exibidos.
 Algún gráfico es de un tipo que no se puede mostrar.	Um gráfico é de um tipo que não pode ser exibido.
 Hay demasiados gráficos: faltan algunos.	Há gráficos demais: faltam alguns.
+Algún filtro tiene demasiadas condiciones: se han quitado, y las filas se quedan como estaban.	Algum filtro tem condições demais: elas foram removidas, e as linhas ficam como estavam.
 Las imágenes incrustadas en un ODS plano no se ven.	As imagens incorporadas em um ODS simples não são exibidas.
 Algún rango con nombre no se pudo traducir.	Algum intervalo nomeado não pôde ser convertido.
 Falta alguna imagen dentro del archivo.	Falta alguma imagem dentro do arquivo.
@@ -593,8 +594,13 @@ las imágenes recortadas, giradas o retocadas se guardan enteras y como eran	as 
 El texto que rodea el número de las notas es demasiado largo o tiene cifras junto a él: no se lee.	O texto que rodeia o número das notas é longo demais ou tem algarismos ao lado: não é lido.
 Hay demasiados objetos sobre las celdas: faltan algunos.	Há objetos demais sobre as células: faltam alguns.
 Hay demasiados objetos sobre las celdas: al volver a abrir el ODS faltarán algunos.	Há objetos demais sobre as células: ao abrir o ODS novamente, faltarão alguns.
+Alguna letra que el documento lleva dentro está comprimida de una forma que no se lee: no se guarda con él.	Uma fonte contida no documento está compactada de uma forma que não é lida: ela não é salva com ele.
+Son demasiadas condiciones	São condições demais
 Hay texto eliminado que no se ha podido leer.	Há texto excluído que não foi possível ler.
 Una sección con columnas se queda en una sola columna.	Uma seção com colunas fica com uma só coluna.
+ahí ya empieza una sección	já começa aí uma seção
+aquí no hay ninguna sección	não há nenhuma seção aqui
+no hay ninguna diapositiva	não há nenhum slide
 hay partes del archivo que no se conocen y se pierden	há partes do arquivo que não são reconhecidas e se perdem
 la protección del documento se pierde	a proteção do documento se perde
 las propiedades propias y las variables del documento se pierden	as propriedades personalizadas e as variáveis do documento se perdem

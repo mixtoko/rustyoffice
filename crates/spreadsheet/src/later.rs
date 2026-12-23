@@ -116,6 +116,45 @@ impl Editor {
         self.k[i] = waiting;
         r
     }
+    /// The same as `dump` for whoever only changes what is around the rows: those of the sheets with
+    /// something pending go on waiting.
+    pub(crate) fn dump_around(&mut self, l: &Workbook) -> R<()> {
+        #[cfg(test)]
+        if AT_ONCE.get() {
+            return self.dump(l);
+        }
+        if self.is_fresh() || !self.each_its_part(l) {
+            return self.dump(l);
+        }
+        self.prepare_dump(l)?;
+        for (j, h) in l.sheets.iter().enumerate() {
+            if self.k[j].empty() {
+                continue;
+            }
+            if !self.lift(h, j)? {
+                self.write_sheet(l, j)?;
+                continue;
+            }
+            if !self.k[j].rows.is_empty() {
+                self.free_objects(l, j, |_| true)?;
+            }
+            self.write_around(l, j)?;
+            if let Some(m) = &mut self.k[j].moved {
+                m.count = h.rows.len();
+            }
+        }
+        if self.compute {
+            crate::structure::request_calc(&mut self.package, &self.workbook_part).map_err(err)?;
+        }
+        #[cfg(test)]
+        LATER.set(LATER.get() + 1);
+        Ok(())
+    }
+    /// All the sheets are known, and each one has its own part.
+    fn each_its_part(&self, l: &Workbook) -> bool {
+        let count = self.parts.len();
+        self.unknown.is_empty() && l.sheets.len() == count && self.parts.iter().map(|p| key(p)).collect::<HashSet<_>>().len() == count
+    }
     /// `structure`'s `operate` for what moves rows or columns or changes a name, when all the sheets
     /// are known. `false`: it has to be done there.
     pub(crate) fn operate_later(&mut self, l: &mut Workbook, i: usize, op: &Op) -> R<bool> {
@@ -124,7 +163,7 @@ impl Editor {
             return Ok(false);
         }
         let count = self.parts.len();
-        if !(op.moves() || matches!(op, Op::Rename(_))) || !self.unknown.is_empty() || l.sheets.len() != count || self.parts.iter().map(|p| key(p)).collect::<HashSet<_>>().len() != count {
+        if !(op.moves() || matches!(op, Op::Rename(_))) || !self.each_its_part(l) {
             return Ok(false);
         }
         if self.is_fresh() || self.k.iter().any(|k| k.moved.as_ref().is_some_and(|m| m.ops.len() >= MOST)) {

@@ -742,6 +742,49 @@ fn drawings_have_numbers_of_their_own() {
 }
 /// Word knows them by their name, in the language of who made the document.
 #[test]
+fn copied_text_takes_its_comments() {
+    let mut e = editor_with(&[p("uno dos tres"), p("cuatro")].concat());
+    e.set_comment((pos_at(&e, 0, 4), pos_at(&e, 0, 7)), "nota").unwrap();
+    e.reply((e.start(), e.start()), 0, "vale").unwrap();
+    e.resolve_comment((e.start(), e.start()), 0, true).unwrap();
+    let all = |e: &Editor| e.doc.comments.iter().map(|c| (c.text.clone(), c.parent.map(|p| e.doc.comments[p].text.clone()), c.resolved)).collect::<Vec<_>>();
+    let clip = e.copy((pos_at(&e, 0, 0), pos_at(&e, 0, 8))).unwrap();
+    let to = pos_at(&e, 1, 6);
+    e.paste((to, to), &clip).unwrap();
+    assert_eq!(texts(&e), ["uno dos tres", "cuatrouno dos "]);
+    let two = [("nota".to_string(), None, true), ("vale".to_string(), Some("nota".to_string()), false)];
+    assert_eq!(all(&e), [two.clone(), two.clone()].concat());
+    let (first, copy) = (e.comment_at(pos_at(&e, 0, 5)).unwrap(), e.comment_at(pos_at(&e, 1, 11)).unwrap());
+    assert_ne!(first, copy);
+    // Each one is on its own: and so they are read again.
+    let mut o = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!(all(&o), [two.clone(), two.clone()].concat());
+    o.delete_comment((o.start(), o.start()), copy).unwrap();
+    assert_eq!(all(&o), two);
+    // Half of what it is on does not take it; and undoing takes the copy away.
+    e.undo(false).unwrap();
+    assert_eq!(all(&e), two);
+    let clip = e.copy((pos_at(&e, 0, 0), pos_at(&e, 0, 5))).unwrap();
+    e.paste((to, to), &clip).unwrap();
+    assert_eq!(all(&e), two);
+}
+#[test]
+fn copying_part_of_an_index_with_text() {
+    let field = |t: &str| format!("<w:r><w:fldChar w:fldCharType=\"{t}\"/></w:r>");
+    let index = format!("<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Table of Contents\"/></w:docPartObj></w:sdtPr><w:sdtContent><w:p><w:pPr><w:pStyle w:val=\"T1\"/></w:pPr>{}<w:r><w:instrText>TOC \\h</w:instrText></w:r>{}<w:r><w:t>capa</w:t></w:r></w:p><w:p><w:r><w:t>capb</w:t></w:r>{}</w:p></w:sdtContent></w:sdt>", field("begin"), field("separate"), field("end"));
+    let mut e = editor_with(&[p("uno dos"), index, p("fin")].concat());
+    assert_eq!(texts(&e), ["uno dos", "capa", "capb", "fin"]);
+    for (from, to, now) in [((0, 3), (1, 2), vec!["fin dos", "ca"]), ((2, 2), (3, 2), vec!["finpb", "fi"])] {
+        let clip = e.copy((pos_at(&e, from.0, from.1), pos_at(&e, to.0, to.1))).unwrap();
+        let at = pos_at(&e, 3, 3);
+        e.paste((at, at), &clip).unwrap();
+        assert_eq!(texts(&e)[3..], now);
+        let x = xml(&mut e);
+        assert_eq!((x.matches("fldChar ").count(), x.matches("instrText>").count()), (3, 2), "{x}");
+        e.undo(false).unwrap();
+    }
+}
+#[test]
 fn comments_have_the_styles_of_the_document() {
     let mut e = editor_with(&p("Hola mundo"));
     e.set_comment((pos_at(&e, 0, 0), pos_at(&e, 0, 4)), "uno").unwrap();

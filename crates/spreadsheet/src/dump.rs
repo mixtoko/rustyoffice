@@ -498,6 +498,21 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
                 if let Some(e) = e {
                     insert(&mut a.root, e, ORDER);
                 }
+                crate::filter::Filter::write_any(h.filter.as_ref(), a, pre);
+                // Without conditions that Excel knows, it says that there are rows to show again.
+                if h.filter.as_ref().is_some_and(|g| !g.any.is_empty()) {
+                    if a.root.child("sheetPr").is_none() {
+                        let e = a.new(&format!("{pre}sheetPr"));
+                        insert(&mut a.root, e, ORDER);
+                    }
+                    if let Some(e) = a.root.child_mut("sheetPr") {
+                        e.set_attr("filterMode", "1");
+                    }
+                } else if !h.filter.as_ref().is_some_and(|g| g.active()) {
+                    if let Some(e) = a.root.child_mut("sheetPr") {
+                        e.remove_attr("filterMode");
+                    }
+                }
             }
             if k.frozen {
                 set_global(a, pre, h.frozen);

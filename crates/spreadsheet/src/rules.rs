@@ -433,7 +433,7 @@ impl Editor {
         }
         let focus = (i, new_items.first().and_then(|r| r.ranges.first().copied()).unwrap_or(Range::single(0, 0)));
         self.whole(l, focus, |s, l| {
-            s.dump(l)?;
+            s.dump_around(l)?;
             // Formats first, since they change styles.xml.
             let mut dxf = vec![None; new_items.len()];
             for (k, r) in new_items.iter().enumerate() {

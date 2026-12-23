@@ -27,10 +27,10 @@ fn escaped(s: &str) -> String {
 }
 
 /// The `table` part after its root's `id`: name, range, columns, filter and options.
-/// `filter` is `None` without filter buttons; `names`, the header cells; `kept`, what this program
+/// `filter` is `None` without filter buttons, and else its columns and the extension with the rest; `names`, the header cells; `kept`, what this program
 /// wrote of it, whose formulas count only if `formulas`.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn part(name: &str, (f0, c0, f1, c1): (u32, u32, u32, u32), header: bool, footer: bool, filter: Option<&str>, names: &[String], kept: &super::tables_kept::Kept, formulas: bool) -> String {
+pub(super) fn part(name: &str, (f0, c0, f1, c1): (u32, u32, u32, u32), header: bool, footer: bool, filter: Option<(&str, &str)>, names: &[String], kept: &super::tables_kept::Kept, formulas: bool) -> String {
     let n = escaped(name);
     let mut o = format!(" name=\"{n}\" displayName=\"{n}\" ref=\"{}:{}\"{}", cell(f0, c0), cell(f1, c1), kept.root);
     if !header {
@@ -40,7 +40,7 @@ pub(super) fn part(name: &str, (f0, c0, f1, c1): (u32, u32, u32, u32), header: b
         o.push_str(" totalsRowCount=\"1\"");
     }
     o.push('>');
-    if let Some(x) = filter {
+    if let Some((x, _)) = filter {
         let end = if footer && f1 > f0 { f1 - 1 } else { f1 };
         o.push_str(&format!("<autoFilter ref=\"{}:{}\"", cell(f0, c0), cell(end, c1)));
         if x.is_empty() { o.push_str("/>") } else { o.push_str(&format!(">{x}</autoFilter>")) }
@@ -56,6 +56,9 @@ pub(super) fn part(name: &str, (f0, c0, f1, c1): (u32, u32, u32, u32), header: b
     }
     o.push_str("</tableColumns>");
     o.push_str(kept.look.as_deref().unwrap_or("<tableStyleInfo showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\"/>"));
+    if let Some((_, any)) = filter.filter(|x| !x.1.is_empty()) {
+        o.push_str(&format!("<extLst>{any}</extLst>"));
+    }
     o.push_str("</table>");
     o
 }
@@ -116,7 +119,7 @@ mod tests {
     #[test]
     fn names_and_parts() {
         assert!(valid_name("Tabla1") && valid_name("_x") && !valid_name("AB12") && !valid_name("1a") && !valid_name("a b"));
-        let p = part("Ventas", (0, 0, 4, 1), true, true, Some(""), &["Mes".into(), "mes".into()], &Default::default(), true);
+        let p = part("Ventas", (0, 0, 4, 1), true, true, Some(("", "")), &["Mes".into(), "mes".into()], &Default::default(), true);
         assert!(p.contains("ref=\"A1:B5\"") && p.contains("totalsRowCount=\"1\"") && p.contains("<autoFilter ref=\"A1:B4\"/>"), "{p}");
         assert!(p.contains("name=\"Mes\"") && p.contains("name=\"mes2\""), "{p}");
         let d = "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"str\"><v>a &amp; b</v></c></row><row r=\"2\">";

@@ -37,6 +37,8 @@ pub struct Line {
     joints: Vec<Joint>,
     /// The space between its letters, if it was written with them apart ("T I T L E").
     pub apart: Option<f64>,
+    /// After the bullet or number it begins with there is a tab: how far from its start the text is.
+    pub hang: Option<f64>,
 }
 
 /// Where a run was joined to a line.
@@ -238,8 +240,17 @@ fn joined(runs: Vec<Run>) -> Vec<(Line, Vec<Run>)> {
                 let few = |t: &str| t.chars().nth(2).is_none();
                 let small = few(&r.text) && l.joints.last().map_or_else(|| l.spans.iter().all(|s| few(&s.text)), |j| j.small);
                 let space = l.spans.last().filter(|_| spaced).map(|s| (l.spans.len() - 1, s.text.len()));
+                // The text of an item starts where it did, not at a space from its bullet.
+                let label = l.joints.is_empty() && l.spans.len() == 1 && (is_label(&l.spans[0].text) || is_number(&l.spans[0].text) && r.text.starts_with(char::is_alphabetic));
+                let tab = spaced && label && horizontal(l) && g > 0.45 * l.size;
                 l.joints.push(Joint { gap: g / l.size, before: l.width, space, small });
-                if spaced {
+                if tab {
+                    l.hang = Some(l.width + g);
+                    if let Some(s) = l.spans.last_mut() {
+                        s.text.push('\t');
+                        s.ems += g / s.size;
+                    }
+                } else if spaced {
                     if let Some(s) = l.spans.last_mut() {
                         s.text.push(' ');
                         s.ems += s.space;
@@ -264,7 +275,7 @@ fn joined(runs: Vec<Run>) -> Vec<(Line, Vec<Run>)> {
             None => {
                 let text = r.text.trim_start();
                 let lead = r.width * (1. - text.chars().count() as f64 / r.text.chars().count().max(1) as f64);
-                let mut l = Line { x: r.x + lead * r.angle.cos(), y: r.y + lead * r.angle.sin(), angle: r.angle, width: r.width - lead, size: r.size, ascent: ascent(&r) * r.size, spans: vec![], first_word: r.first_word - lead, first_done: text.contains(' '), joints: vec![], apart: None };
+                let mut l = Line { x: r.x + lead * r.angle.cos(), y: r.y + lead * r.angle.sin(), angle: r.angle, width: r.width - lead, size: r.size, ascent: ascent(&r) * r.size, spans: vec![], first_word: r.first_word - lead, first_done: text.contains(' '), joints: vec![], apart: None, hang: None };
                 l.push(text, &r, 0.);
                 out.push(l);
                 of.push(vec![r]);
@@ -347,7 +358,9 @@ fn joins(b: &Block, l: &Line) -> bool {
         return false;
     }
     let size = p.size;
-    if (l.size - size).abs() > 0.05 * size || (l.x - b.lines[0].x).abs() > 0.3 * size {
+    // The lines of an item go on under its text; another one begins with its own bullet.
+    let start = b.lines[0].x + b.lines[0].hang.unwrap_or(0.);
+    if l.hang.is_some() || (l.size - size).abs() > 0.05 * size || (l.x - start).abs() > 0.3 * size {
         return false;
     }
     let step = l.y - p.y;
@@ -449,17 +462,31 @@ mod tests {
         // Word by word, justified: no gap is wider than the others.
         assert_eq!(texts(&[(10., "one"), (40., "two"), (70., "six")]), ["one two six"]);
         // The label of an item goes with its text.
-        assert_eq!(texts(&[(10., "\u{2022}"), (30., "Item of a list")]), ["\u{2022} Item of a list"]);
-        assert_eq!(texts(&[(10., "1."), (35., "Item of a list")]), ["1. Item of a list"]);
+        assert_eq!(texts(&[(10., "\u{2022}"), (30., "Item of a list")]), ["\u{2022}\tItem of a list"]);
+        assert_eq!(texts(&[(10., "1."), (35., "Item of a list")]), ["1.\tItem of a list"]);
         // So does the number of a heading, but not a figure and an amount.
         for n in ["1", "1.1", "12.3.4"] {
-            assert_eq!(texts(&[(10., n), (30. + 5. * n.len() as f64, "Introduction to it")]), [format!("{n} Introduction to it")]);
+            assert_eq!(texts(&[(10., n), (30. + 5. * n.len() as f64, "Introduction to it")]), [format!("{n}\tIntroduction to it")]);
         }
         assert_eq!(texts(&[(10., "10"), (40., "15.00")]), ["10", "15.00"]);
         assert_eq!(texts(&[(10., "2024"), (50., "ab cd")]), ["2024", "ab cd"]);
         // Each cell keeps its place, and its own first word.
         let l = lines(vec![run(10., 20., "N1", 10., &f), run(40., 20., "ab cd", 10., &f)]);
         assert_eq!((l[1].x, l[1].width, l[1].first_word), (40., 25., 10.));
+    }
+    #[test]
+    fn the_lines_of_an_item_are_one_text() {
+        let f = Rc::new(Font::fallback());
+        let bs = blocks(lines(vec![
+            run(10., 20., "\u{2022}", 10., &f),
+            run(28., 20., "aaaa bbbb cccc", 10., &f),
+            run(28., 32., "dddd eeee", 10., &f),
+            run(10., 44., "\u{2022}", 10., &f),
+            run(28., 44., "ffff", 10., &f),
+        ]));
+        assert_eq!(bs.iter().map(|b| b.lines.len()).collect::<Vec<_>>(), [2, 1]);
+        assert_eq!(bs[0].lines[0].hang, Some(18.));
+        assert!((bs[0].lines[0].spans[0].ems * 10. - bs[0].lines[0].width).abs() < 1e-6);
     }
     #[test]
     fn fake_bold_and_superscripts() {

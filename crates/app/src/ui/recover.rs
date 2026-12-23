@@ -43,6 +43,8 @@ pub(crate) struct Recovery {
     locked: Vec<Orphan>,
     /// One was recovered to be saved elsewhere: Save As comes next.
     save_as: bool,
+    /// It was told that the copies cannot be written.
+    cannot: bool,
     /// What was being written in a dialog when those recovered ended badly.
     pub(super) unaccepted: Option<String>,
     #[cfg(test)]
@@ -225,6 +227,7 @@ impl App {
     }
     /// After each drawing: if there are uncopied changes, arms the timer.
     pub(super) fn watch_recovery(&mut self) {
+        self.tell_failed_copies();
         let r = &mut self.common.recovery;
         if r.storage.is_none() {
             return;
@@ -240,6 +243,18 @@ impl App {
             m => m,
         };
         self.arm(Duration::from_secs(u64::from(m) * 60));
+    }
+    /// Whoever trusts the copies has to know that there are none. They are tried again.
+    fn tell_failed_copies(&mut self) {
+        let r = &mut self.common.recovery;
+        let Some(a) = &r.storage else { return };
+        let failed = a.borrow().failures();
+        for (id, why) in failed {
+            r.copied.remove(&id);
+            if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id).filter(|_| !std::mem::replace(&mut r.cannot, true)) {
+                p.note = Some(trf!("No se ha podido hacer la copia de recuperación: {}", crate::lang::message(&why)));
+            }
+        }
     }
     fn arm(&mut self, wait: Duration) {
         let em = self.sender.clone();

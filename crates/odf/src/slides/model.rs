@@ -761,6 +761,9 @@ pub struct Pres {
     pub show: super::show::Show,
     /// Fonts the file carries.
     pub fonts: Vec<super::embedded::Font>,
+    /// What there is to tell of the others it had. Apart from `warnings`: shapes that go to a text
+    /// or a sheet leave the fonts behind.
+    pub fonts_told: std::collections::BTreeSet<&'static str>,
     pub notes_master: Option<super::notes_master::NotesMaster>,
     /// Lines are as tall as the font shown, as in ODF, and not as PowerPoint makes those of a font that
     /// is not installed.

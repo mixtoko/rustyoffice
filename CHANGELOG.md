@@ -5,6 +5,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### Added
+- **RustyCalc: the Standard Filter has up to eight conditions, on any of the columns, joined by AND and OR**, and can copy the rows
+  to another place, without the repeated ones. It was of a single column. It works in tables too, and is read from ODS and saved
+  in it as in LibreOffice. Excel has no words for conditions of several columns joined by OR: in XLSX it sees the same rows, and the
+  conditions are kept for RustyCalc, which says so.
+- **RustyImpress has sections** (Slide > Section, and the right button in the panel of slides): stretches of slides with a name, over the
+  first slide of each. They are chosen, renamed, moved and deleted with their slides, and come from and go to PPTX and ODP, those of
+  LibreOffice included.
 - **RustyWriter shows a Word document with the fonts it carries inside**, also in PDF and on paper, as RustyImpress did. For a font
   that is neither there nor installed, it uses the one the document names in its place, or the usual one of its kind (with serifs,
   without them, of fixed width). The fonts inside go from DOCX to ODT and back, if they allow it.
@@ -23,6 +30,66 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- An ODP or ODS made to hang the program with charts of thousands of ranges is opened at once.
+- A DOCX of some programs, with its last section in the last paragraph, can be saved as ODT: it was refused.
+- **DOCX: LibreOffice showed the text of a footnote in another one** when the later of the two had been added or pasted before it. Each
+  one was right here and in Word.
+- **RustyWriter: the everyday keys leave the same as in other word processors.** The same gestures were done here and in LibreOffice,
+  and what was different without a reason is now the same:
+  - What Find selects in a text just opened stays selected when the box is closed; before, the cursor went to the start.
+  - A selection that goes into a table, or comes out of it, takes the whole table: it is seen, copied, deleted and formatted
+    with the text. Before, deleting only emptied some cells, and copying gave nothing.
+  - Page numbers, dates and the other fields are deleted, replaced, copied and formatted with the text around them, and with
+    Backspace.
+  - Pasting whole lines no longer changes the format of the paragraph that follows, and a whole heading or item pasted on an empty
+    line is still one.
+  - The buttons for bold, italic, underline and lists turn on for all of a mixed selection, instead of turning it off.
+  - Backspace at the start of an item takes its number and leaves the text where it is; then the indent, and then joins it.
+  - Tab over several items changes their level, and before a heading made in LibreOffice it writes a tab.
+  - A picture or a box that floats is no longer in the way of the arrows, Backspace, Delete and Enter, and the keys stay in the
+    text of a box instead of going to the one behind.
+  - Down goes from the last line of a column to the top of the next, and Shift with Up or Down on the first or last line selects the
+    rest of it.
+  - Copied text takes its comments along, with their answers, and part of a table of contents copied with the text around it keeps
+    its styles and spaces.
+  - Comments and bookmarks go with their text when it is deleted, and come along when it is cut and pasted.
+- **ODT: the entries of an index made by LibreOffice** are no longer blue and underlined there after saving the file.
+- **ODS: a filter with conditions of several columns joined by OR, or with more than two on a column, hid other rows** or lost part of
+  them when opened, and was saved like that.
+- **ODS: a damaged filter with thousands of conditions took up to twenty seconds to open or save.** Now it is an instant, and one that has more branches than what is kept says so, where some of its conditions were left out without a word.
+- **RustyCalc: sorting a big sheet that comes from a file takes a sixth of the time** when it has formulas, and less than half when it
+  does not. So does removing its repeated rows.
+- **RustyCalc: undoing a sort beside an array formula could leave a cell twice**, and the file would be saved like that.
+- **RustyCalc: merging cells, or copying a sheet to another position, is undone at once.** It took two times.
+- **RustyCalc: a filter could be put in a sheet over a table that has its own**, and Excel would not open the file.
+- **Adding, moving or deleting slides keeps the sections of a PPTX right.** The list was left as it came, with slides that were gone and
+  without the new ones.
+- **RustyDraw and RustyImpress: the everyday gestures with shapes leave the same as in LibreOffice Draw.** Over 350 of them were done
+  in both, and what was different without a reason is now the same:
+  - A shape is chosen by what it draws. A click inside one without fill, or by the empty corner of an oval, takes what is seen there
+    and not the shape; Alt+click takes the one behind.
+  - A second click only starts writing on the letters. Elsewhere the shape stays chosen, for the arrows and Delete.
+  - The arrows move 1 mm, with Shift 10 mm, with Alt one pixel of the screen (Ctrl, one point). It was 2.5 mm, and Shift did nothing.
+  - Turned shapes grow along their own sides with the opposite one still, and align and distribute by the room they take up.
+  - Shift on the handle of a side keeps the proportions, and a side taken past the opposite one mirrors the shape.
+  - Shift+drag moves a chosen shape straight (it was left out instead), and a frame drawn with Shift adds to what is chosen.
+  - Several shapes are mirrored and turned as one, and a turned shape leans to the other side in the mirror.
+  - One place forward or back goes past the next shape that covers it, not past one that is somewhere else.
+  - A text box left empty goes away without a step to undo, and dragging the first side of a polygon or a polyline draws it.
+- **In a protected sheet, the ranges that Excel lets anyone edit can be written in**, as the box to search in some workbooks. Those
+  with a password, or only for some users, stay closed.
+- The line of a shape of a DOCX or an XLSX that takes its width from the theme is as thick as in Office, and not always the thinnest.
+- Going between PPTX and ODP, the fonts inside whose owner does not let them be embedded stay behind, and a note says so; also when
+  they are damaged, or compressed as PowerPoint does.
+- PDF: a font of which only spaces are used no longer makes some readers complain.
+- **When the recovery copies cannot be written** (a full disk, a folder without permission) it is told, instead of nothing.
+- **Signing a PDF form that was filled in here no longer warns of drawings of others**, when all its fields are seen as what they say.
+  With any doubt (another program's drawing, a script, a text that does not fit) it still does.
+- **ODG and ODP: LibreOffice's own shapes** (its arrows, callouts and others) are saved as they were, with their handles. They came
+  out as polygons.
+- **PDF opened to correct it:** the text of an item of a list stays at its distance from the bullet and its lines are one text; justified
+  paragraphs end at their margin, not 2 mm past it; and a click on the figures of a table takes them and not the line under them.
+- **ODG and ODP: text boxes that grow with their text no longer move aside in LibreOffice** when it does not have the font.
 - **RustyImpress: in PowerPoint files, text in a font that is not installed takes the height it has there**, not that of the font shown in
   its place, often taller: it fills its boxes as it did, and they no longer grow when typing in them.
 - **RustyCalc: copying a filtered list with its total gave `#REF!` in the total** when many rows were hidden. The same with several ranges
@@ -65,23 +132,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **A picture with a transparent colour, set in Office, is seen without that colour**, in the three programs, in PDF and when saved as
   ODF.
 - The lighter and darker versions of the colours of a theme are those of Office: those of tables and outlines were too pale or too dark.
-- **RustyWriter: the everyday keys leave the same as in other word processors.** The same gestures were done here and in LibreOffice,
-  and what was different without a reason is now the same:
-  - What Find selects in a text just opened stays selected when the box is closed; before, the cursor went to the start.
-  - A selection that goes into a table, or comes out of it, takes the whole table: it is seen, copied, deleted and formatted
-    with the text. Before, deleting only emptied some cells, and copying gave nothing.
-  - Page numbers, dates and the other fields are deleted, replaced, copied and formatted with the text around them, and with
-    Backspace.
-  - Pasting whole lines no longer changes the format of the paragraph that follows, and a whole heading or item pasted on an empty
-    line is still one.
-  - The buttons for bold, italic, underline and lists turn on for all of a mixed selection, instead of turning it off.
-  - Backspace at the start of an item takes its number and leaves the text where it is; then the indent, and then joins it.
-  - Tab over several items changes their level, and before a heading made in LibreOffice it writes a tab.
-  - A picture or a box that floats is no longer in the way of the arrows, Backspace, Delete and Enter, and the keys stay in the
-    text of a box instead of going to the one behind.
-  - Down goes from the last line of a column to the top of the next, and Shift with Up or Down on the first or last line selects the
-    rest of it.
-  - Comments and bookmarks go with their text when it is deleted, and come along when it is cut and pasted.
 - **With the changes tracked, what is pasted is marked as inserted and a change of format is recorded too**, and the cursor goes past
   what Delete strikes out: what is typed over a selection comes after it.
 - **With the changes tracked, accepting them all leaves what the same edits leave untracked, and rejecting them all what there was**: a
@@ -89,7 +139,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   record how it was.
 - **ODT: centring a paragraph with other tracked changes brought its deleted text back in LibreOffice**, and a picture saved here was a
   drawing there, without caption or crop.
-- Notes are saved in the order of the text: after moving or copying one, LibreOffice showed them exchanged.
 - **Conditional formats and validations go with the cells** that are copied, filled, painted with the brush or put in after the last
   one. In the same sheet the rule takes in the new cells, instead of one more rule for each paste.
 - **The fill handle goes on with more**: «Invoice 7» and «Invoice 8» with «Invoice 9» (it repeated them), «1.º» with «2.º», the first of
@@ -122,6 +171,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **Inserting and removing rows and columns in big sheets is three to four times faster**, and renaming, moving and copying a sheet,
   five to eight, also with filters, tables, conditional formats, notes and charts. The rows of the file are now written only when
   saving, which halves again what inserting, removing and renaming take, with a third less memory.
+- Pasting many cells that bring conditional formats or validation takes less than half as long.
 
 ## [0.5.2-alpha] - 2026-12-23
 

@@ -110,8 +110,8 @@ pub(super) enum Open {
     Names,
     /// Links to other workbooks.
     Books,
-    /// Standard filter on a column; `u16::MAX` is the cursor's.
-    Standard(u16),
+    /// Standard filter on a column; `u32::MAX` is the cursor's.
+    Standard(u32),
     /// Scale, fit to pages and print titles of the sheet.
     SheetPrint,
     FunctionWizard,
@@ -532,7 +532,15 @@ impl App {
             return;
         }
         d.note = None;
+        let editor = |app: &Self| app.tabs.get(app.current).filter(|p| p.id == here).and_then(|p| p.editor.as_ref()).map(|e| e.version());
+        let before = editor(self);
         let r = d.with_content(|q, d| q.accept(self, d));
+        if let (Some(before), Some(_)) = (before, editor(self)) {
+            // All that a dialog does is undone at once.
+            if let Some(e) = self.tabs[self.current].editor.as_mut() {
+                e.join_since(before);
+            }
+        }
         match r {
             // It is working: the dialog that says so goes on top.
             Ok(()) if self.solving.running() => {
