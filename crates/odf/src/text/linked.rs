@@ -102,7 +102,7 @@ impl Names {
         Names { all, written: HashSet::new() }
     }
     fn name(l: BoxLink) -> String {
-        format!("Enlazado{}-{}", l.chain, l.seq + 1)
+        format!("Enlazado{}-{}", l.chain, u64::from(l.seq) + 1)
     }
     /// The name of a box and that of the one where its text goes on; nothing if it is not linked.
     pub fn next(&mut self, l: BoxLink) -> Option<(String, Option<String>)> {

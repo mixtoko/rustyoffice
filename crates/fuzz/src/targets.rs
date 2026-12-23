@@ -691,6 +691,13 @@ impl Runner {
                 whole("RTF of a DOCX to DOCX", None, &c.bytes);
             }
         }
+        if d.linked_boxes {
+            let r = document::redact::redact(&d);
+            let _ = layout::layout(&r.doc, &mut self.fonts);
+            if let Ok(e) = document::edit::Editor::new(b.to_vec()) {
+                linked_boxes(e, b);
+            }
+        }
         if !d.named_sections.is_empty() {
             if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {
                 // Shown, each one can be taken away, and what is left is still read.
@@ -931,6 +938,9 @@ fn odf(b: &[u8]) -> bool {
     }
     let Some((k, office)) = to(b) else { return false };
     whole("ODF to OOXML", Some(b), &office);
+    if odf::text::is_master(b) {
+        chapters(b);
+    }
     let Ok(mut q) = Package::from_bytes(office.clone()) else { return false };
     for n in 1..=8 {
         for folder in ["xl", "word", "ppt"] {
@@ -950,6 +960,54 @@ fn odf(b: &[u8]) -> bool {
         }
     }
     true
+}
+
+/// Text boxes that go on in others: unlinked, linked again and taken away one by one.
+fn linked_boxes(mut e: document::edit::Editor, b: &[u8]) {
+    use document::edit::TextPos;
+    let mut boxes = vec![];
+    for s in &e.doc.sections {
+        document::paragraphs(&s.blocks, &mut |p| {
+            for i in 0..p.chunks.len().min(40) as u32 {
+                boxes.extend(e.object_at(TextPos { p: p.id, i }));
+            }
+        });
+    }
+    boxes.truncate(8);
+    let at = (e.start(), e.start());
+    for (k, id) in boxes.iter().enumerate() {
+        let _ = e.box_links(*id);
+        let _ = e.unlink_box(at, *id);
+        if let Some(next) = boxes.get(k + 1) {
+            let _ = e.link_boxes(at, *id, *next);
+        }
+        let _ = e.shape_text(*id);
+    }
+    for id in &boxes {
+        let _ = e.delete_object((e.start(), e.start()), *id);
+    }
+    let saved = e.bytes().expect("an edited document is saved");
+    whole("a DOCX with its boxes edited", Some(b), &saved);
+    document::edit::Editor::new(saved).expect("an edited document is read again");
+}
+
+/// A master document with something in the place of its chapters: another text, and its own.
+fn chapters(b: &[u8]) {
+    let Ok(all) = odf::text::chapters(b) else { return };
+    let found: Vec<bool> = (0..all.len().min(12)).map(|k| k % 3 != 2).collect();
+    let Ok(c) = odf::text::master_to_docx(b, &found) else { return };
+    whole("a master to OOXML", Some(b), &c.bytes);
+    let Ok(mut e) = document::edit::Editor::new(c.bytes.clone()) else { return };
+    let new = document::edit::Editor::blank().bytes().unwrap_or_default();
+    let v = found.iter().enumerate().filter(|x| *x.1).filter_map(|(k, _)| {
+        let b = if k % 2 == 0 { new.clone() } else { c.bytes.clone() };
+        Some((odf::text::chapter_mark(k), Package::from_bytes(b).ok()?))
+    });
+    if e.join_documents(v.collect()).is_ok() {
+        if let Ok(b) = e.bytes() {
+            whole("a master with its chapters", Some(&c.bytes), &b);
+        }
+    }
 }
 
 /// Everything that is done with a chart: draw it, change it and write it.

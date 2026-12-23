@@ -163,7 +163,7 @@ impl Editor {
             return Err("los dos cuadros tienen que estar en el mismo texto: los dos en el documento, o los dos en la misma cabecera o pie".into());
         }
         let link = match a.link.filter(|l| l.seq > 0 || last.is_some()) {
-            Some(l) => BoxLink { seq: l.seq + 1, ..l },
+            Some(l) => BoxLink { seq: l.seq.saturating_add(1), ..l },
             None => BoxLink { id: self.new_link(&v)?, seq: 1 },
         };
         if link.seq > MOST {

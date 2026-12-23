@@ -55,6 +55,17 @@ fn chains_that_make_no_sense() {
 }
 
 #[test]
+fn the_highest_place() {
+    let b = to_docx(&odt("", "", &format!("{}{}", boxed("A", "B", "<text:p>text</text:p>"), boxed("B", "", "")), "")).unwrap().bytes;
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    assert!(x.contains("seq=\"1\""));
+    q.set("word/document.xml", x.replace("seq=\"1\"", "seq=\"4294967295\"").into_bytes());
+    let x = part(&from_docx(&q.write().unwrap()).unwrap().bytes, "content.xml");
+    assert!(x.contains("draw:chain-next-name=\"Enlazado1-4294967296\"") && x.contains("draw:name=\"Enlazado1-4294967296\""), "{x}");
+}
+
+#[test]
 fn thousands_of_boxes() {
     let time = |n: usize| {
         let body: String = (0..n).map(|i| boxed(&format!("F{i}"), &format!("F{}", i + 1), if i == 0 { "<text:p>x</text:p>" } else { "" })).collect();
