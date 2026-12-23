@@ -4,6 +4,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+- RustyCalc arranges several objects over the cells at once (pictures, shapes, charts, controls, slicers): choose, move, size, copy,
+  align, distribute, order, group and fit them to the cell, and say whether they follow the cells. Groups are kept in ODS.
+- Objects that an XLSX says do not change their size, or do not move, with the cells are left as they are when rows or columns change.
+
 ## [0.5.0-alpha] - 2026-12-23
 
 Highlights: a menu bar in the order of LibreOffice, a user guide with F1, several windows, table styles, redaction, PDF forms, form

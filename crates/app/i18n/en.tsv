@@ -4268,3 +4268,16 @@ Modo quiosco	Kiosk mode
 Vuelve al principio sin uso (s)	Restarts when idle (s)
 escribe un tiempo entre 1 y {} segundos	enter a time between 1 and {} seconds
 En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los tiempos y los enlaces. Esc termina.	In kiosk mode, clicks and keys do not change the slide: only the timings and the links do. Esc ends the show.
+Organizar los objetos	Arrange objects
+Ajustar a la celda	Fit to cell
+Al cambiar las celdas	When cells change
+Algunos objetos no se pueden copiar	Some objects cannot be copied
+Arrastra un recuadro para elegir objetos. Esc para terminar	Drag a box to select objects. Esc to finish
+Elige antes dos objetos o más	Select two or more objects first
+Elige antes tres objetos o más	Select three or more objects first
+Elige antes un objeto pulsando en él	Select an object first by clicking it
+Mover con las celdas sin cambiar de tamaño	Move but don’t size with cells
+Mover y cambiar de tamaño con las celdas	Move and size with cells
+No mover ni cambiar con las celdas	Don’t move or size with cells
+Posición y tamaño…	Position and size…
+Seleccionar objetos	Select objects

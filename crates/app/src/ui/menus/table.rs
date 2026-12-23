@@ -7,6 +7,8 @@ use crate::ui::calc_more::More;
 use crate::ui::common::Op as Common;
 use crate::ui::data::DataAction as Da;
 use crate::ui::data_tools::{Group, Tool as Dt};
+use crate::ui::objects::Ask;
+use ::spreadsheet::objects_many::Order;
 use crate::ui::dialog::{Act, Open};
 use crate::ui::impress::{CurveCmd, DeckCmd, DrawCmd, Op as Im, OpD, OpO, OpP, OpX, SnapCmd};
 use crate::ui::keys::Do;
@@ -41,6 +43,9 @@ const fn more(m: More) -> Action {
 }
 const fn data(d: Da) -> Action {
     Action::Data(d)
+}
+const fn ob(a: Ask) -> Action {
+    dt(Dt::Objects(a))
 }
 const fn dt(t: Dt) -> Action {
     Action::Data(Da::Tool(t))
@@ -435,9 +440,15 @@ const FORMAT_CALC: &[Row] = &[
     Do("Formato de celdas…", opens(Open::Format)), Always("Bordes", "", Action::BordersMenu), Always("Color de fondo", "", Action::MenuColor(true)), Always("Combinar o separar celdas", "", Action::Merge), Line,
     Sub("Filas", &[Always("Alto de fila…", "", cells(CellsOp::Size(true))), Always("Alto óptimo", "", cells(CellsOp::Optimal(true))), Line, Always("Ocultar filas", "", Action::Hide(true, true)), Always("Mostrar filas", "", Action::Hide(true, false))], &[]),
     Sub("menú::Columnas", &[Always("Ancho de columna…", "", cells(CellsOp::Size(false))), Always("Ancho óptimo", "", cells(CellsOp::Optimal(false))), Line, Always("Ocultar columnas", "", Action::Hide(false, true)), Always("Mostrar columnas", "", Action::Hide(false, false))], &[]), Line,
-    Do("Formato condicional…", opens(Open::Conditional)), Do("Nueva regla condicional…", opens(Open::NewConditional)), Do("Formato de tabla…", dt(Dt::Autoformat)), Always("Estilo de la celda", "", Action::StylesMenu), PICTURE, Line,
+    Do("Formato condicional…", opens(Open::Conditional)), Do("Nueva regla condicional…", opens(Open::NewConditional)), Do("Formato de tabla…", dt(Dt::Autoformat)), Always("Estilo de la celda", "", Action::StylesMenu), PICTURE, OBJECTS, Line,
     Always("Configurar página…", "", Action::PageMenu), Do("Impresión de la hoja…", opens(Open::SheetPrint)), Do("Definir área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(true)))), Own("Quitar área de impresión", Action::Dialog(Act::DoSheet(SheetOp::Area(false)))),
 ];
+const OBJECTS: Row = Sub("Organizar", &[
+    Do("Traer al frente", ob(Ask::Order(Order::Front))), Do("Adelante un puesto", ob(Ask::Order(Order::Forward))), Do("Atrás un puesto", ob(Ask::Order(Order::Backward))), Do("Enviar al fondo", ob(Ask::Order(Order::Back))), Line,
+    Do("Alinear y distribuir", dt(Dt::Menu(Group::Align))), Do("Agrupar", ob(Ask::Group)), Do("Desagrupar", ob(Ask::Ungroup)), Line,
+    Do("Ajustar a la celda", ob(Ask::FitCell)), Do("Al cambiar las celdas", dt(Dt::Menu(Group::Hold))), Do("Posición y tamaño…", ob(Ask::Place)), Do("Duplicar", ob(Ask::Duplicate)), Line,
+    Do("Seleccionar objetos", ob(Ask::Arrow)),
+], &[Menu(dt(Dt::Menu(Group::Arrange)))]);
 const PLACE: Row = Do("Posición, tamaño y efectos…", obj(OpO::Format(0)));
 const PROTECT: Row = Always("Proteger posición y tamaño", "", obj(OpO::Protect));
 const ORDER: Row = Sub("Organizar", &[

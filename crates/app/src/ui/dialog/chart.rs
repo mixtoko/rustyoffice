@@ -400,7 +400,7 @@ impl App {
         }
         let chosen = self.selected_object_id();
         let here = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => v.object_at(x, y).is_some_and(|(i, _)| v.selected == Some(i) && v.sheet().is_some_and(|h| matches!(h.objects.get(i).map(|o| &o.content), Some(Object::Chart(_))))),
+            Some(View::Sheet(v)) => v.object_at(x, y).is_some_and(|i| v.selected == Some(i) && v.sheet().is_some_and(|h| matches!(h.objects.get(i).map(|o| &o.content), Some(Object::Chart(_))))),
             Some(View::Word(v)) if v.slides.is_none() => chosen.is_some() && v.object_at_point(x, y).map(|o| o.id) == chosen,
             Some(View::Slides(v)) if v.text.is_none() => {
                 let (sx, sy) = v.to_slide(x, y);
