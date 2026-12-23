@@ -288,6 +288,8 @@ pub(super) struct Dialog {
     what: Box<dyn Content>,
     pub fields: HashMap<u8, TextField>,
     pub focus: u8,
+    /// What is being done came from a key pressed on a control, which has to stay in it.
+    pub by_key: bool,
     from: HashMap<u8, usize>,
     sights: HashMap<u8, lines::Sight>,
     /// How far down the rows are, when they do not all fit in the window, and the control that was in view.
@@ -331,7 +333,7 @@ impl Dialog {
     }
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
-        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: None };
+        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), sights: HashMap::new(), scroll: 0., shown: None, note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false, typed: None, by_key: false };
         if let Some(c) = d.fields.get_mut(&focus) {
             c.all();
         }
@@ -712,7 +714,11 @@ impl App {
             }
         };
         if let Some(a) = a {
+            d.by_key = true;
             self.dialog_action(a);
+            if let Some(d) = &mut self.dialog {
+                d.by_key = false;
+            }
         }
         None
     }
