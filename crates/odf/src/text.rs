@@ -6,6 +6,7 @@ mod docx_write;
 mod docx_read;
 pub(crate) mod dom;
 mod floating_tables;
+mod fonts;
 mod formulas;
 mod frames;
 mod forms;

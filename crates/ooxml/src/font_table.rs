@@ -31,8 +31,11 @@ pub struct Left {
 }
 #[derive(Default)]
 pub struct Described {
-    /// In lower case.
+    pub family: String,
+    /// The same in lower case.
     pub name: String,
+    /// Its characters are drawings, in places of their own.
+    pub symbols: bool,
     /// Other names to look for it by, or the font to use in its place.
     pub others: Vec<String>,
     pub kind: Option<Kind>,
@@ -83,8 +86,8 @@ impl FontTable {
         let of = |f: &Node, k: &str| f.child(k).and_then(|x| x.attr("val")).map(String::from);
         let mut fonts: Vec<Described> = vec![];
         for f in n.all_items("font").take(MAX_FONTS) {
-            let Some(name) = f.attr("name").map(|n| n.trim().to_lowercase()).filter(|n| !n.is_empty()) else { continue };
-            // Those of symbols have their letters in places of their own: no other is like them.
+            let Some(family) = f.attr("name").map(str::trim).filter(|n| !n.is_empty()) else { continue };
+            // No other font is like one of symbols.
             let symbols = f.child("charset").and_then(|x| x.attr("val")).is_some_and(|v| v == "02");
             let kind = match (of(f, "family").as_deref(), of(f, "pitch").as_deref()) {
                 _ if symbols => None,
@@ -95,7 +98,7 @@ impl FontTable {
             };
             let others = of(f, "altName").filter(|_| !symbols).map(|a| a.split([',', ';']).map(str::trim).filter(|x| !x.is_empty()).take(8).map(String::from).collect()).unwrap_or_default();
             let carried = ["embedRegular", "embedBold", "embedItalic", "embedBoldItalic"].map(|k| carried(f, k));
-            fonts.push(Described { name, others, kind, carried, made: Default::default() });
+            fonts.push(Described { family: family.into(), name: family.to_lowercase(), symbols, others, kind, carried, made: Default::default() });
         }
         FontTable { fonts, left: Mutex::new(Left { bytes: MAX_BYTES, work: None }) }
     }
@@ -142,6 +145,17 @@ fn key(guid: &str) -> Option<[u8; 16]> {
     }
     k.iter_mut().zip(digits.chunks(2).rev()).for_each(|(k, d)| *k = d[0] << 4 | d[1]);
     Some(k)
+}
+
+/// A font mixed with a key made from it, which goes with it: how Word has them inside.
+pub fn obfuscated(b: &[u8]) -> (String, Vec<u8>) {
+    let f = crate::fingerprint(b);
+    let (a, z) = (f ^ 0x9E37_79B9_7F4A_7C15, f.rotate_left(29) | 1);
+    let guid = format!("{{{:08X}-{:04X}-{:04X}-{:04X}-{:012X}}}", a >> 32, a >> 16 & 0xFFFF, a & 0xFFFF, z >> 48, z & 0xFFFF_FFFF_FFFF);
+    let mut b = b.to_vec();
+    let k = key(&guid).unwrap_or_default();
+    b.iter_mut().take(32).zip(k.iter().cycle()).for_each(|(x, k)| *x ^= k);
+    (guid, b)
 }
 
 impl Package {
@@ -233,6 +247,9 @@ mod tests {
             };
             assert_eq!(open(guid, "r1", &mixed), Some((Some(font.clone()), None)));
             assert_eq!(open("{00000000-0000-0000-0000-000000000000}", "r1", &font), Some((Some(font.clone()), None)));
+            let (own, b) = obfuscated(&font);
+            assert!(b != font && b[32..] == font[32..]);
+            assert_eq!(open(&own, "r1", &b), Some((Some(font.clone()), None)));
             // A key that is not one, a part that is elsewhere, and one that is not there.
             for (k, id) in [("{0}", "r1"), ("{zz112233-4455-6677-8899-AABBCCDDEEFF}", "r1"), (guid, "r2"), (guid, "r3")] {
                 assert_eq!(open(k, id, &mixed), None, "{k} {id}");

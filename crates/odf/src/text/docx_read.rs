@@ -235,6 +235,9 @@ impl L<'_, '_> {
         self.doc.merge_source = Some(MergeSource { url: r.target, sheet });
     }
     fn prepare(&mut self) {
+        if let Some(t) = self.q.font_table(&self.rels) {
+            self.doc.fonts = super::fonts::from_docx(&t);
+        }
         self.theme_path = self.of_kind("theme");
         if let Some(t) = self.theme_path.clone().and_then(|p| self.xml(&p)) {
             let f = |k: &str| t.find(k).and_then(|x| x.child("a:latin")).and_then(|x| x.attr("typeface")).map(String::from);
