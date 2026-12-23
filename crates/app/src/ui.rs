@@ -711,6 +711,8 @@ pub struct App {
     pub suite: suite::Suite,
     /// Donate banner of this session, and the donate link (`None`: no donate entries).
     warning: bool,
+    /// Where the bars above the document end: the banner goes there, above the ruler.
+    bars_end: f32,
     donate: Option<&'static str>,
     spell: spelling::Spelling,
     common: common::Common,
@@ -955,6 +957,7 @@ impl App {
             writer: writer::Writer::default(),
             suite: Default::default(),
             warning: crate::support::banner_at_start(),
+            bars_end: 0.,
             donate: crate::support::link(crate::support::DONATE_URL),
             spell,
             common: Default::default(),
@@ -1333,6 +1336,7 @@ impl App {
         if full {
             y = 0.;
         }
+        self.bars_end = y;
         y += self.notice_height(aw);
         let footer = if self.tabs.is_empty() { 0. } else { FOOTER_HEIGHT };
         let side = self.mail_merge_width(aw);

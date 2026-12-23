@@ -23,6 +23,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   are opened with them and keep them all. After saving, a note says what is left out. EPUB has the text of grouped shapes too.
 
 ### Fixed
+- **The donation notice is in the language of the interface**, and in RustyWriter the ruler no longer covers it.
 - **Windows: windows have the icon of their application** in the title bar, the taskbar and Alt+Tab.
 - **Windows and macOS: a new window fits on the screen**: on a laptop at 150 %, its bottom was under the taskbar.
 - **The emoji panel, dictation, the touch keyboard and programs that expand abbreviations write in the document** on Windows and macOS.
