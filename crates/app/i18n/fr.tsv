@@ -14,6 +14,7 @@ Nuevo texto	Nouveau document
 Presentaciones	Présentations
 Procesador de textos	Traitement de texte
 Textos	Documents texte
+contenido::Textos	Textes
 Abrir…	Ouvrir…
 Aquí saldrán los documentos que abras	Les documents que vous ouvrez s'afficheront ici
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Ce fichier n'est plus à sa place : retirez-le de la liste avec ×
@@ -4611,4 +4612,46 @@ Comillas y excepciones	Guillemets et exceptions
 Las del idioma ({} {})	Ceux de la langue ({} {})
 Palabras con DOs MAyúsculas	Mots avec DEux MAjuscules
 Seguido de	Suivi de
+Anchura (%)	Largeur (%)
+Relieve	Relief
+Realzado	Relief
+Grabado	Gravé
+La anchura de las letras va del 1 al 600 %	La largeur des lettres va de 1 à 600 %
+Línea de las notas al pie…	Trait des notes de bas de page…
+Línea de las notas al pie	Trait des notes de bas de page
+Largo (% del texto)	Longueur (% du texte)
+El largo de la línea va del 1 al 100 %	La longueur du trait va de 1 à 100 %
+El grosor de la línea va de 0,25 a 12 pt	L'épaisseur du trait va de 0,25 à 12 pt
+Signo delante del número	Signe avant le numéro
+Signo detrás del número	Signe après le numéro
+Los signos se escriben en cada nota: pon antes una	Les signes s'écrivent dans chaque note : ajoutez-en d'abord une
+Línea entre párrafos iguales	Trait entre paragraphes semblables
+Separación del texto (pt)	Espacement avec le texte (pt)
+Parte {}	Partie {}
+Todo el párrafo	Paragraphe entier
+Separación entre las partes	Séparateur entre les parties
+El primer párrafo es el encabezado	Le premier paragraphe est l'en-tête
+Barra vertical	Barre verticale
+     Línea de las notas al pie…	     Trait des notes de bas de page…
+está vacía	est vide
+no está vacía	n'est pas vide
+Cifras enteras como mínimo	Chiffres entiers au minimum
+Contable	Comptable
+Contable doble	Comptable double
+Ft	Ft
+Los que ya usa el libro	Déjà utilisés dans le classeur
+Muy fino	Très fin
+Raya y dos puntos	Tiret point point
+Rayas gruesas	Tirets épais
+Raya y punto gruesos	Tiret point épais
+Raya y dos puntos gruesos	Tiret point point épais
+Raya y punto inclinados	Tiret point incliné
+Celdas enteras	Cellules entières
+En las fórmulas	Dans les formules
+Celdas enteras o en las fórmulas	Cellules entières ou dans les formules
 relleno::Patrón	Motif
+Palabras parecidas (Alt+P)	Mots semblables (Alt+P)
+El orden nuevo no queda en el registro de cambios.	Le nouvel ordre n'est pas enregistré comme modification.
+Encabezado y pie	En-tête et pied de page
+Encuadernación	Reliure
+Márgenes	Marges

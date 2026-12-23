@@ -170,6 +170,17 @@ const BOTH: &[Feature] = &[
 ];
 
 const SLIDES: &[Feature] = &[
+    ("bullets", &[("presentation:class=\"title\"", 1)], &["Reunión de abril", "Punto 9"], |e, i| {
+        // More text than fits: the letters are made smaller.
+        let (_, v) = e.draw(i, &mut Fonts::default())?;
+        let v: Vec<u32> = v.iter().filter(|s| s.placeholder.is_some() && s.text.is_some()).map(|s| s.id).collect();
+        let points: Vec<String> = (1..=9).map(|k| format!("Punto {k} de la reunión, con lo que se acordó en la anterior y lo que queda por hacer")).collect();
+        for (id, t) in v.iter().zip(["Reunión de abril", &points.join("\n")]) {
+            write(e, i, *id, t, &[])?;
+            e.refit(i, *id, &mut Fonts::default())?;
+        }
+        Ok(())
+    }),
     ("titles", &[("presentation:class=\"title\"", 1), ("presentation:class=\"outline\"|presentation:class=\"subtitle\"", 1)], &["El título", "El punto"], |e, i| {
         let (_, v) = e.draw(i, &mut Fonts::default())?;
         let v: Vec<u32> = v.iter().filter(|s| s.placeholder.is_some() && s.text.is_some()).map(|s| s.id).collect();

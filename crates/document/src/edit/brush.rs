@@ -32,6 +32,14 @@ fn look(c: &PropC) -> Vec<CharFormat> {
     if c.char_spacing != 0. {
         v.push(CharFormat::Spacing(c.char_spacing));
     }
+    let (fx, none) = (c.fx, LetterFx::default());
+    if fx.stretch != none.stretch {
+        v.push(CharFormat::Stretch(fx.stretch));
+    }
+    v.extend([CharFormat::Outline(fx.outline), CharFormat::Shadow(fx.shadow)].into_iter().filter(|x| matches!(x, CharFormat::Outline(true) | CharFormat::Shadow(true))));
+    if fx.relief != 0 {
+        v.push(CharFormat::Relief(fx.relief));
+    }
     v
 }
 

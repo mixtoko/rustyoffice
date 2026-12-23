@@ -48,7 +48,7 @@ fn strict(p: &Program) {
         let from = origin(&dir, &s, p.own);
         for ext in p.formats.iter().chain(p.more).filter(|e| **e != "rtf") {
             let b = std::fs::read(save(&from, ext).path).unwrap();
-            bad.extend(testdir::package::problems(&b).into_iter().map(|e| format!("{} in {ext}: {e}", s.name)));
+            bad.extend(interop::strict::problems(&b).into_iter().map(|e| format!("{} in {ext}: {e}", s.name)));
         }
     }
     assert!(bad.is_empty(), "other programs may not open what is saved:\n{}", bad.join("\n"));
@@ -234,8 +234,10 @@ fn documents_are_saved_again_strictly() {
         for (_, name, saved) in all.iter().filter(|x| x.1.starts_with("objects.ppt in")) {
             assert!(!saved.lost.is_empty(), "{name}: nothing is said of its objects");
         }
-        for (_, name, saved) in all.iter().filter(|x| x.2.path.extension().is_some_and(|e| e != "rtf")) {
-            bad.extend(testdir::package::problems(&std::fs::read(&saved.path).unwrap()).into_iter().map(|e| format!("{name}: {e}")));
+        for (from, name, saved) in all.iter().filter(|x| x.2.path.extension().is_some_and(|e| e != "rtf")) {
+            // What was already wrong in the file of another program is left as it was.
+            let before = interop::strict::problems(&std::fs::read(from).unwrap());
+            bad.extend(interop::strict::problems(&std::fs::read(&saved.path).unwrap()).into_iter().filter(|e| !before.contains(e)).map(|e| format!("{name}: {e}")));
         }
     }
     assert!(bad.is_empty(), "other programs may not open what is saved:\n{}", bad.join("\n"));

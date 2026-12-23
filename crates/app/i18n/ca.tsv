@@ -14,6 +14,7 @@ Nuevo texto	Document nou
 Presentaciones	Presentacions
 Procesador de textos	Processador de textos
 Textos	Documents de text
+contenido::Textos	Textos
 Abrir…	Obre…
 Aquí saldrán los documentos que abras	Aquí apareixeran els documents que obriu
 Ese archivo ya no está en su sitio: quítalo de la lista con ×	Aquest fitxer ja no és al seu lloc: traieu-lo de la llista amb ×
@@ -4611,4 +4612,46 @@ Comillas y excepciones	Cometes i excepcions
 Las del idioma ({} {})	Les de l'idioma ({} {})
 Palabras con DOs MAyúsculas	Paraules amb DUes MAjúscules
 Seguido de	Seguit de
+Anchura (%)	Amplada (%)
+Relieve	Relleu
+Realzado	En relleu
+Grabado	Gravat
+La anchura de las letras va del 1 al 600 %	L'amplada de les lletres va de l'1 al 600 %
+Línea de las notas al pie…	Línia de les notes al peu…
+Línea de las notas al pie	Línia de les notes al peu
+Largo (% del texto)	Llargada (% del text)
+El largo de la línea va del 1 al 100 %	La llargada de la línia va de l'1 al 100 %
+El grosor de la línea va de 0,25 a 12 pt	El gruix de la línia va de 0,25 a 12 pt
+Signo delante del número	Signe davant del número
+Signo detrás del número	Signe darrere del número
+Los signos se escriben en cada nota: pon antes una	Els signes s'escriuen a cada nota: posa'n abans una
+Línea entre párrafos iguales	Línia entre paràgrafs iguals
+Separación del texto (pt)	Separació del text (pt)
+Parte {}	Part {}
+Todo el párrafo	Tot el paràgraf
+Separación entre las partes	Separador entre les parts
+El primer párrafo es el encabezado	El primer paràgraf és l'encapçalament
+Barra vertical	Barra vertical
+     Línea de las notas al pie…	     Línia de les notes al peu…
+está vacía	és buida
+no está vacía	no és buida
+Cifras enteras como mínimo	Xifres enteres com a mínim
+Contable	Comptable
+Contable doble	Comptable doble
+Ft	Ft
+Los que ya usa el libro	Els que ja fa servir el llibre
+Muy fino	Molt fi
+Raya y dos puntos	Ratlla i dos punts
+Rayas gruesas	Ratlles gruixudes
+Raya y punto gruesos	Ratlla i punt gruixuts
+Raya y dos puntos gruesos	Ratlla i dos punts gruixuts
+Raya y punto inclinados	Ratlla i punt inclinats
+Celdas enteras	Cel·les senceres
+En las fórmulas	A les fórmules
+Celdas enteras o en las fórmulas	Cel·les senceres o a les fórmules
 relleno::Patrón	Patró
+Palabras parecidas (Alt+P)	Paraules semblants (Alt+P)
+El orden nuevo no queda en el registro de cambios.	L'ordre nou no queda en el registre de canvis.
+Encabezado y pie	Capçalera i peu
+Encuadernación	Enquadernació
+Márgenes	Marges

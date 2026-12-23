@@ -205,7 +205,7 @@ impl M<'_> {
             faces: vec![self.m.face.clone()],
             glyphs: vec![Glyph { id: g, x: 0., y: 0., advance: av / self.m.upem, byte: 0, face: 0 }],
             width: av / self.m.upem,
-            rtl: false,
+            rtl: false, look: Default::default(),
         });
         Rect {
             w: av * s,

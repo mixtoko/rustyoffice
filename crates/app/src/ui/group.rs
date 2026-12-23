@@ -121,8 +121,16 @@ impl App {
     pub(super) fn subtotals_action(&mut self, a: DataAction) {
         let Some(Panel::Subtotals(p)) = &mut self.data.panel else { return };
         match a {
-            DataAction::SBy => p.by = (p.by + 1) % p.names.len(),
-            DataAction::SFunction => p.function = (p.function + 1) % FUNCTIONS.len(),
+            DataAction::SBy => {
+                let (v, now) = (p.names.iter().enumerate().take(500).map(|(i, s)| op(s.clone(), "", Action::Data(DataAction::SByIs(i as u16)))).collect(), p.by);
+                self.open_below(Action::Data(a), v, now);
+            }
+            DataAction::SByIs(i) => p.by = (i as usize).min(p.names.len() - 1),
+            DataAction::SFunction => {
+                let (v, now) = (FUNCTIONS.iter().enumerate().map(|(i, f)| op(f.1.trim_end_matches('.'), "", Action::Data(DataAction::SFunctionIs(i as u8)))).collect(), p.function);
+                self.open_below(Action::Data(a), v, now);
+            }
+            DataAction::SFunctionIs(i) => p.function = (i as usize).min(FUNCTIONS.len() - 1),
             DataAction::SColumn(i) => {
                 let i = i as usize;
                 if let Some(x) = p.columns.get_mut(i) {
@@ -137,7 +145,6 @@ impl App {
                     self.data.panel = None;
                 }
             }
-            DataAction::SOption(_) => p.by = (p.by + p.names.len() - 1) % p.names.len(),
             _ => {}
         }
     }
@@ -186,31 +193,20 @@ impl App {
         let Some(Panel::Subtotals(p)) = &self.data.panel else { return };
         let (names, by, function, columns, selected, from, range) = (p.names.clone(), p.by, p.function, p.columns.clone(), p.selected, p.from, p.range);
         let (sort, done) = (p.sort, p.done);
-        let height = 40. + 2. * 30. + 24. + LIST as f32 * ROW_H + 8. + 78.;
+        let height = 46. + 2. * 34. + 24. + LIST as f32 * ROW_H + 8. + 78.;
         let (x, y) = self.panel_frame(o, aw, ah, WIDTH, height, "Subtotales", t);
         let r = trf!("Datos: {}", range.a1());
         let w = self.width(&r, 13., false);
         self.label(o, &r, x + WIDTH - 12. - w, y + 18., 13., t.muted, false);
-        let mut yy = y + 38.;
-        let lw = ["Agrupar por", "Función"].iter().map(|s| self.width(s, SIZE, false)).fold(74., f32::max) + 36.;
+        let mut yy = y + 44.;
+        let lw = ["Agrupar por", "Función"].iter().map(|s| self.width(s, SIZE, false)).fold(74., f32::max) + 28.;
         // Two choosers: the column that groups and the function.
-        for (k, (rot, value, a)) in [("Agrupar por", names[by].clone(), DataAction::SBy), ("Función", FUNCTIONS[function].1.trim_end_matches('.').to_string(), DataAction::SFunction)].into_iter().enumerate() {
-            self.label(o, rot, x + 12., yy + 12., SIZE, t.muted, false);
-            let c = [x + lw, yy, WIDTH - 12. - lw, 24.];
-            let over = inside(c, self.mouse.0, self.mouse.1);
-            o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if over { t.over } else { t.field } });
-            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
-            self.clipped(o, &value, c[0] + 6., c[1] + 12., c[2] - 26., SIZE, t.text);
-            self.label(o, "▸", c[0] + c[2] - 14., c[1] + 12., SIZE, t.muted, false);
-            self.areas.push((c, Action::Data(a)));
-            if k == 0 {
-                let q = [c[0] - 22., c[1] + 2., 20., 20.];
-                self.label(o, "◂", q[0] + 6., q[1] + 10., SIZE, t.muted, false);
-                self.areas.push((q, Action::Data(DataAction::SOption(0))));
-            }
-            yy += 30.;
+        for (rot, value, a) in [("Agrupar por", names[by].clone(), DataAction::SBy), ("Función", FUNCTIONS[function].1.trim_end_matches('.').to_string(), DataAction::SFunction)] {
+            self.label(o, rot, x + 12., yy + 13., SIZE, t.text, false);
+            self.dropdown(o, &value, x + lw, yy, WIDTH - 12. - lw, Action::Data(a), t);
+            yy += 34.;
         }
-        self.label(o, "Sumar en:", x + 12., yy + 12., SIZE, t.muted, false);
+        self.label(o, "Sumar en:", x + 12., yy + 12., SIZE, t.text, false);
         yy += 24.;
         let lw = WIDTH - 24.;
         o.push(Command::Rect { x: x + 10., y: yy - 2., w: lw + 4., h: LIST as f32 * ROW_H + 4., color: t.field });
@@ -229,10 +225,9 @@ impl App {
         self.paint_check(o, [x + 16., yy + 4., 14., 14.], sort, t);
         self.label(o, "Ordenar antes por esa columna", x + 36., yy + 11., SIZE, t.text, false);
         self.areas.push(([x + 12., yy, lw, ROW_H], Action::Data(DataAction::SOption(SORT))));
-        let w = self.button(o, "Aceptar", x + 8., y + height - 38., 30., Action::Data(DataAction::Accept), t);
-        let w = w + 6. + self.button(o, "Cancelar", x + 14. + w, y + height - 38., 30., Action::Data(DataAction::Cancel), t);
+        self.foot_buttons(o, x + WIDTH - 12., y + height - 42., &[("Aceptar", Action::Data(DataAction::Accept)), ("Cancelar", Action::Data(DataAction::Cancel))], t);
         if done {
-            self.button(o, "Quitar los subtotales", x + 14. + w, y + height - 38., 30., Action::Data(DataAction::SOption(REMOVE)), t);
+            self.framed_button(o, "Quitar los subtotales", x + 12., y + height - 42., 30., Action::Data(DataAction::SOption(REMOVE)), t);
         }
     }
 }

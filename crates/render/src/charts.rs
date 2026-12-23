@@ -414,6 +414,8 @@ fn make(g: &Chart, [x, y, w, h]: [f32; 4], unit: f32, f: &mut Fonts) -> Vec<Comm
     if !g.transparent {
         d.o.push(Command::Rect { x, y, w, h, color: 0xFFFFFF });
         d.o.extend(crate::frame(x, y, w, h, 1., GRID_COLOR));
+    } else if let Some(c) = g.outline {
+        d.o.extend(crate::frame(x, y, w, h, 1., c));
     }
     let m = t * 0.8;
     let mut a = Area { x: x + m, y: y + m, w: w - 2. * m, h: h - 2. * m };
@@ -566,6 +568,18 @@ mod tests {
             let (x, y, p) = scale(a, b, (None, None), 5.);
             assert!(x < y && p > 0., "{a} {b} {x} {y} {p}");
         }
+    }
+    #[test]
+    fn a_frame_without_a_background() {
+        let n = |spr: &str| ooxml::xml::Node::read(format!("<c:chartSpace xmlns:c=\"c\" xmlns:a=\"a\"><c:chart/><c:spPr>{spr}</c:spPr></c:chartSpace>").as_bytes()).unwrap();
+        let count = |spr: &str, color: u32| {
+            let g = ooxml::chart::read(&n(spr), &Default::default());
+            draw_new(&g, 0., 0., 200., 100., &mut Fonts::default()).iter().filter(|c| matches!(c, Command::Line { color: k, .. } if *k == color)).count()
+        };
+        let line = "<a:ln><a:solidFill><a:srgbClr val=\"123456\"/></a:solidFill></a:ln>";
+        assert_eq!(count(&format!("<a:noFill/>{line}"), 0x123456), 4);
+        assert_eq!(count("<a:noFill/><a:ln><a:noFill/></a:ln>", GRID_COLOR), 0);
+        assert_eq!((count(line, 0x123456), count(line, GRID_COLOR)), (0, 4));
     }
     #[test]
     fn pie_adds_up_to_one_turn() {

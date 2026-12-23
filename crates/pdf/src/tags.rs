@@ -105,7 +105,7 @@ fn kind(d: &Drawing) -> Kind<'_> {
     match d {
         Drawing::Image { .. } | Drawing::Chart(_) | Drawing::Group(_) => Kind::Figure,
         Drawing::Rect { blocks, .. } => Kind::Text(blocks),
-        Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) => kind(d),
+        Drawing::Figure { inside: Some(d), .. } | Drawing::Washout(d) | Drawing::Turned(d, _) | Drawing::Grows(d) | Drawing::Placed(d, ..) => kind(d),
         Drawing::Art(a) => a.inside.iter().map(|d| kind(d)).find(|k| !matches!(k, Kind::Decoration)).unwrap_or(Kind::Decoration),
         Drawing::Label(l) if l.watermark => Kind::Decoration,
         Drawing::Label(_) => Kind::Figure,

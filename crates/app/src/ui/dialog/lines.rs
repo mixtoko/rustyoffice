@@ -91,6 +91,16 @@ impl App {
         field.set(i, m.shift);
         true
     }
+    /// The same in a dialog that keeps its own fields (`Dialog::show`). Gives it back, and the field if it moved.
+    pub(in super::super) fn lines_key_in(&mut self, mut shown: Box<Dialog>, id: u8, c: &TextField, k: Key, m: Mods) -> (Option<Box<Dialog>>, Option<TextField>) {
+        shown.focus = id;
+        shown.fields.insert(id, c.clone());
+        let other = self.dialog.replace(*shown);
+        let done = self.lines_key(k, m);
+        let shown = std::mem::replace(&mut self.dialog, other).map(Box::new);
+        let c = shown.as_ref().filter(|_| done).and_then(|s| s.fields.get(&id).cloned());
+        (shown, c)
+    }
     /// The wheel over one of these fields. Says whether it was.
     pub(super) fn lines_wheel(d: &mut Dialog, at: (f32, f32), dy: f64) -> bool {
         let Some(id) = d.order.iter().find(|x| x.1 == Kind::Lines && d.bboxes.get(&x.0).is_some_and(|c| inside(*c, at.0, at.1))).map(|x| x.0) else { return false };

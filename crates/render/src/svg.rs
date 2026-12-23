@@ -71,6 +71,8 @@ pub struct Style {
     pub dashed: bool,
     pub cap: LineCap,
     pub join: LineJoin,
+    /// The limit of the pointed ones.
+    miter: f64,
     visible: bool,
     font: Font,
 }
@@ -86,7 +88,7 @@ struct Font {
 impl Default for Style {
     fn default() -> Style {
         let font = Font { family: "Liberation Sans".into(), size: 16., bold: false, italic: false, anchor: 0. };
-        Style { fill: Some(Fill::Solid(0)), stroke: None, width: 1., opacity: 1., fill_opacity: 1., stroke_opacity: 1., dashed: false, cap: LineCap::Flat, join: LineJoin::Miter, visible: true, font }
+        Style { fill: Some(Fill::Solid(0)), stroke: None, width: 1., opacity: 1., fill_opacity: 1., stroke_opacity: 1., dashed: false, cap: LineCap::Flat, join: LineJoin::miter(4.), miter: 4., visible: true, font }
     }
 }
 pub struct Shape {
@@ -241,8 +243,8 @@ fn rules(css: &str, v: &mut Vec<(String, String)>) {
     }
 }
 
-const PROPERTIES: [&str; 16] = [
-    "fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "opacity", "fill-opacity", "stroke-opacity", "display", "visibility", "font-family", "font-size", "font-weight", "font-style", "text-anchor",
+const PROPERTIES: [&str; 17] = [
+    "fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "opacity", "fill-opacity", "stroke-opacity", "display", "visibility", "font-family", "font-size", "font-weight", "font-style", "text-anchor",
 ];
 
 fn fraction(v: &str) -> Option<f64> {
@@ -308,7 +310,15 @@ impl<'a> Reader<'a> {
                     s.join = match v.trim() {
                         "round" => LineJoin::Round,
                         "bevel" => LineJoin::Bevel,
-                        _ => LineJoin::Miter,
+                        _ => LineJoin::miter(s.miter),
+                    }
+                }
+                "stroke-miterlimit" => {
+                    if let Some(v) = v.trim().parse::<f64>().ok().filter(|v| *v >= 1.) {
+                        s.miter = v;
+                        if let LineJoin::Miter(_) = s.join {
+                            s.join = LineJoin::miter(v);
+                        }
                     }
                 }
                 "stroke-width" => {
@@ -1142,11 +1152,14 @@ mod tests {
         let [Command::Figure(g)] = &c[..] else { panic!("{c:?}") };
         let s = g.stroke.unwrap();
         assert!(s.color == 0xFFFFFF && (s.alpha - 0.35).abs() < 0.01 && s.dash == Dash::Solid, "{s:?}");
-        // A right corner ends in a point (what strokes the lines cuts off the ones that are sharper), and
-        // the round end of an open line goes past it.
-        let of = |a: &str| pixels(&format!("<svg viewBox='0 0 10 10'><path d='M1 3H5V7' fill='none' stroke='red' {a}/><path d='M1 9H5' stroke='red' {a}/></svg>"));
+        // A corner ends in a point, if it is not too long; and the round end of an open line goes past it.
+        let of = |a: &str| pixels(&format!("<svg viewBox='0 0 10 10'><path d='M1 3H5L1 7Z' fill='none' stroke='red' {a}/><path d='M1 9H5' stroke='red' {a}/></svg>"));
         let (sharp, round) = (of(""), of("style='stroke-linejoin:round;stroke-linecap:round'"));
-        assert_eq!([sharp[25 * 100 + 54], round[25 * 100 + 54], sharp[90 * 100 + 53], round[90 * 100 + 53]], [0xFFFF0000, 0, 0, 0xFFFF0000]);
+        assert_eq!([sharp[27 * 100 + 58], round[27 * 100 + 58], sharp[90 * 100 + 53], round[90 * 100 + 53]], [0xFFFF0000, 0, 0, 0xFFFF0000]);
+        // That one is 2.6 times as long as the line is wide.
+        for (limit, point) in [("2.5", 0), ("2.7", 0xFFFF0000), ("-1", 0xFFFF0000), ("1e99", 0xFFFF0000)] {
+            assert_eq!(of(&format!("stroke-miterlimit='{limit}'"))[27 * 100 + 58], point, "{limit}");
+        }
     }
     #[test]
     fn clips_text_and_pictures() {

@@ -106,7 +106,9 @@ fn paragraphs_moved_and_sorted() {
     b.app.key(Key::Down, up, None);
     b.app.make(Action::All);
     run(&mut b, Tool::SortText);
-    accept(&mut b);
+    b.paint();
+    b.app.make(Action::Dialog(crate::ui::dialog::Act::Accept));
+    assert!(b.app.dialog.is_none());
     assert_eq!(texts(&mut b), ["alfa", "beta", "zeta"].map(|s| s.to_string()));
     b.app.make(Action::Undo);
     assert_eq!(texts(&mut b)[0], "zeta");
@@ -714,4 +716,21 @@ fn the_arrows_of_a_list_start_at_the_one_there_is() {
     // A menu of commands, or with several things on, is not a list to choose one from.
     assert_eq!(first(vec![option("a"), option("✓ b"), option("c")], Key::Down), Some(0));
     assert_eq!(first(vec![option(&format!("{no}a")), option("✓ b"), option("✓ c")], Key::Down), Some(0));
+}
+
+#[test]
+fn paragraphs_sorted_by_their_parts() {
+    use crate::ui::dialog::Act;
+    let mut b = bench("");
+    write(&mut b, "b;2\na;2\nc;1");
+    b.app.make(Action::All);
+    run(&mut b, Tool::SortText);
+    b.paint();
+    // What is between the parts is guessed. The second part, and then all of it.
+    b.app.make(Action::Dialog(Act::Choose(100, 2)));
+    b.app.make(Action::Dialog(Act::Choose(102, 1)));
+    b.app.make(Action::Dialog(Act::Choose(103, 1)));
+    b.paint();
+    b.app.make(Action::Dialog(Act::Accept));
+    assert_eq!(texts(&mut b), ["c;1", "b;2", "a;2"].map(|s| s.to_string()));
 }

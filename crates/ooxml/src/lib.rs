@@ -3,6 +3,7 @@ pub mod fast_hash;
 pub mod key;
 pub mod light_sort;
 pub mod named_section;
+pub mod note_signs;
 pub mod tree;
 pub mod parts;
 pub mod format;
@@ -107,6 +108,14 @@ fn believed(says: u64, compressed: u64) -> u64 {
 
 /// Changed or new parts: name as written and content; with no content, deleted.
 pub type Changes = std::collections::BTreeMap<String, (String, Option<Arc<Vec<u8>>>)>;
+
+/// The `w:compatSetting` of a new DOCX: without them Word opens it in compatibility mode, as one of
+/// Word 2007, and the text is laid out by the rules of then.
+pub const WORD_NOW: &str = "<w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/>\
+<w:compatSetting w:name=\"overrideTableStyleFontSizeAndJustification\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"1\"/>\
+<w:compatSetting w:name=\"enableOpenTypeFeatures\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"1\"/>\
+<w:compatSetting w:name=\"doNotFlipMirrorIndents\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"1\"/>\
+<w:compatSetting w:name=\"differentiateMultirowTableHeaders\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"1\"/>";
 
 /// In the settings (`w:compatSetting`) of a DOCX that is only for this program, made from a file that
 /// can have notes and comments anywhere: they are where they were. `document::edit::for_word` moves

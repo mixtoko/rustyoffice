@@ -76,7 +76,7 @@ struct Item {
 type Fitted = (Shape, (f32, f32), (f32, f32), (usize, usize));
 fn natural(s: &Shape, size: f32) -> Option<Fitted> {
     let widths: Vec<Widths> = s.faces.iter().map(|f| Widths::new(f)).collect();
-    let own: Vec<f32> = s.glyphs.iter().map(|g| widths.get(g.face as usize).map_or(g.advance, |w| w.of(g.id))).collect();
+    let own: Vec<f32> = s.glyphs.iter().map(|g| widths.get(g.face as usize).map_or(g.advance, |w| w.of(g.id) * s.look.stretch)).collect();
     // What every letter has besides its width; the last one may have been closer to one that is gone.
     let whole = |i: usize| ((s.glyphs[i].advance - own[i]) * 10_000.).round() as i32;
     let n = s.glyphs.len();
@@ -107,7 +107,7 @@ fn natural(s: &Shape, size: f32) -> Option<Fitted> {
         now += advance;
     }
     let a = a?;
-    Some((Shape { text: s.text.clone(), faces: s.faces.clone(), glyphs, width: now, rtl: s.rtl }, (a.0, b.0), (a.1, b.1), (seen.1 - seen.0, seen.0)))
+    Some((Shape { text: s.text.clone(), faces: s.faces.clone(), glyphs, width: now, rtl: s.rtl, look: s.look }, (a.0, b.0), (a.1, b.1), (seen.1 - seen.0, seen.0)))
 }
 
 /// Along the line and down the page, of a point, and back.

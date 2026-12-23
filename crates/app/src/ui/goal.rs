@@ -10,7 +10,7 @@ pub(super) struct GoalSeekPanel {
     pub fields: Vec<TextField>,
     found: Option<(Found, CellPos)>,
 }
-const WIDTH: f32 = 420.;
+const WIDTH: f32 = 408.;
 const LABELS: [&str; 3] = ["Celda con la fórmula", "Valor buscado", "Celda variable"];
 
 impl App {
@@ -79,11 +79,11 @@ impl App {
     pub(super) fn paint_goal_seek(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(Panel::GoalSeek(p)) = &self.data.panel else { return };
         let (fields, focus, found) = (p.fields.clone(), p.focus, p.found);
-        let height = 40. + 3. * 32. + if found.is_some() { 48. } else { 0. } + 50.;
+        let height = 50. + 3. * 32. + if found.is_some() { 48. } else { 0. } + 50.;
         let (x, y) = self.panel_frame(o, aw, ah, WIDTH, height, "Buscar objetivo", t);
-        let mut yy = y + 36.;
+        let mut yy = y + 44.;
         for (i, c) in fields.iter().enumerate() {
-            self.label(o, LABELS[i], x + 12., yy + 12., SIZE, t.muted, false);
+            self.label(o, LABELS[i], x + 12., yy + 12., SIZE, t.text, false);
             let bbox = [x + 170., yy, WIDTH - 182., 24.];
             if found.is_some() {
                 self.clipped(o, &c.text, bbox[0] + 5., bbox[1] + 12., bbox[2] - 10., SIZE, t.text);
@@ -102,8 +102,7 @@ impl App {
             }
             None => ("Buscar", "Cancelar"),
         };
-        let w = self.button(o, on, x + 8., y + height - 38., 30., Action::Data(DataAction::Accept), t);
-        self.button(o, no, x + 14. + w, y + height - 38., 30., Action::Data(DataAction::Cancel), t);
+        self.foot_buttons(o, x + WIDTH - 12., y + height - 42., &[(on, Action::Data(DataAction::Accept)), (no, Action::Data(DataAction::Cancel))], t);
     }
     pub(super) fn statistics(&mut self) {
         let Some((sheet, r, (f, c))) = self.sheet_and_selection() else { return };

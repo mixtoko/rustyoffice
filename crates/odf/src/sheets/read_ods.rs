@@ -801,6 +801,7 @@ const KEYS: &[(&str, &[&str])] = &[
         &[
             "background-color", "border", "border-left", "border-right", "border-top", "border-bottom", "diagonal-tl-br", "diagonal-bl-tr",
             "wrap-option", "vertical-align", "rotation-angle", "rotation-align", "direction", "shrink-to-fit", "cell-protect", "text-align-source", "repeat-content", "vertical-justify", "ro:slanted",
+            "padding", "padding-left", "padding-right",
         ],
     ),
     ("paragraph-properties", &["text-align", "margin-left", "text-justify", "writing-mode", "ro:across", "ro:justify-last-line"]),
@@ -819,6 +820,10 @@ impl Props {
     fn apply(&mut self, n: &Node) {
         for (e, ks) in KEYS {
             if let Some(x) = n.child(e) {
+                // That of every side takes the place of those that were for one.
+                if x.attr("padding").is_some() {
+                    self.p.retain(|k, _| !k.starts_with("padding"));
+                }
                 for k in *ks {
                     if let Some(v) = x.attr(k) {
                         self.p.insert(k, v.to_string());
@@ -849,6 +854,9 @@ fn border(s: &str) -> Option<(&'static str, Option<String>)> {
             style = match p {
                 "none" | "hidden" => return None,
                 "dashed" | "dotted" | "double" | "solid" | "dash-dot" | "dash-dot-dot" | "fine-dashed" => p,
+                // Those LibreOffice adds: two lines of several widths.
+                "double-thin" => "double",
+                p if p.starts_with("thinthick-") || p.starts_with("thickthin-") => "double",
                 _ => style,
             };
         }
@@ -939,8 +947,12 @@ impl Ods {
             let name = h.attr("name").unwrap_or("").to_string();
             let n = &*h.name;
             if n.ends_with("-style") && n != "default-style" {
+                // LibreOffice writes a format only once: `0.00`, which its headers have for the date, is
+                // there and not in the content, that uses it.
                 if place != 2 {
                     self.data.insert(name, h);
+                } else {
+                    self.data.entry(name).or_insert(h);
                 }
                 continue;
             }
@@ -1260,7 +1272,14 @@ impl Ods {
                 }
             }
         }
-        if let Some(m) = p.get("margin-left").and_then(points).filter(|m| *m > 1.) {
+        // The space to the border of a side, where it is much more than that of every cell, is one too.
+        let space = |side: &str| p.get(side).or(p.get("padding")).and_then(points).map(|m| m - 1.).filter(|m| *m >= 5.);
+        let space = match () {
+            _ if a.contains("horizontal=\"right\"") => space("padding-right"),
+            _ if a.contains("horizontal=\"left\"") => space("padding-left"),
+            _ => None,
+        };
+        if let Some(m) = p.get("margin-left").and_then(points).filter(|m| *m > 1.).or(space) {
             a.push_str(&format!(" indent=\"{}\"", ((m / 10.).round() as u32).clamp(1, 15)));
         }
         a
@@ -3141,8 +3160,8 @@ impl Ods {
             short(m[5] / 72.)
         ));
         o.push_str("<pageSetup");
-        // Without a size, A4 is what is shown here; but a sheet of Office that says none is on letter paper.
-        let paper = p.paper.unwrap_or((595.3, 841.9));
+        // Without a size, the paper of the country is what is shown here; but a sheet of Office that says none is on letter paper.
+        let paper = p.paper.unwrap_or_else(ooxml::paper::usual_size);
         for (k, v) in ooxml::paper::for_sheet(paper.0, paper.1) {
             if let Some(v) = v {
                 o.push_str(&format!(" {k}=\"{v}\""));

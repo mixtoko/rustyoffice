@@ -423,7 +423,7 @@ impl Dialog {
     fn scope_name(&self, a: Scope) -> &'static str {
         match (a, self.class) {
             (Scope::All, _) => "Todas",
-            (Scope::Current, Class::Slides) => "La que se ve",
+            (Scope::Current, Class::Slides) if !self.drawing => "La que se ve",
             (Scope::Current, _) => "La actual",
             (Scope::Selection, _) => "Lo elegido",
             (Scope::PageRange, _) => "Estas:",
@@ -1539,7 +1539,7 @@ impl App {
         let (x, y) = (((aw - width) / 2.).max(4.).round(), ((ah - height) / 2.).max(4.).round());
         // Modal: nothing outside can be clicked.
         self.areas.push(([0., 0., aw, ah], Action::PrintDialog(Press::Nothing)));
-        o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.3 });
+        o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.12 });
         o.push(Command::Overlay { x: x + 2., y: y + 3., w: width, h: height, color: 0, alpha: 0.18 });
         o.push(Command::Rect { x, y, w: width, h: height, color: t.bar });
         o.extend(render::frame(x, y, width, height, 1., t.line));
@@ -1583,7 +1583,10 @@ impl App {
             let oy = fy + 3.;
             let row = i as u8;
             self.areas.push(([x + 6., fy, left - 12., ROW_H - 2.], Action::PrintDialog(Press::Choice(row, u8::MAX))));
-            if let Some((v, sel)) = d.options(f).filter(|_| Dialog::drops(f)) {
+            // Those that do not fit beside each other, in a list too.
+            let room = left - label_w - 24.;
+            let fits = |a: &mut App, v: &[String]| v.iter().map(|s| a.width(s, 13., false) + 22.).sum::<f32>() <= room;
+            if let Some((v, sel)) = d.options(f).filter(|(v, _)| Dialog::drops(f) || !matches!(f, Row::Pages | Row::Overlap) && !fits(self, v)) {
                 let s = v.get(sel).cloned().unwrap_or_default();
                 let c = [ox, oy, (left - label_w - 32.).min(300.), 24.];
                 let over = inside(c, self.mouse.0, self.mouse.1);
@@ -1639,7 +1642,7 @@ impl App {
                     if any {
                         xx += self.pill(o, "‹", xx, oy, false, false, Action::PrintDialog(Press::Step(row, -1)), t) + 4.;
                     }
-                    let w = self.width(&s, SIZE, false).min(left - label_w - 120.);
+                    let w = self.width(&s, SIZE, false).min(left - label_w - if any || state.is_some() { 120. } else { 36. });
                     self.clipped(o, &s, xx + 4., oy + 12., w + 2., SIZE, t.text);
                     xx += w + 12.;
                     if any {
@@ -1743,7 +1746,7 @@ impl App {
         if preview && !no_printer {
             xb += self.button(o, "Abrir en el visor", xb, yb, 30., Action::PrintDialog(Press::Visor), t) + 4.;
         }
-        self.button(o, "Cancelar", xb, yb, 30., Action::PrintDialog(Press::Cancel), t);
+        self.dialog_button(o, "Cancelar", xb, yb, false, Action::PrintDialog(Press::Cancel), t);
         if preview && width > left + 120. {
             self.paint_preview_pane(o, &mut d, [x + left, y + 12., width - left - 12., height - 24.], t);
         }

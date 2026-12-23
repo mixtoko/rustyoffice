@@ -1,10 +1,11 @@
 //! What is copied before it is saved: each part of the copy must say what it is, and be there.
 //! PowerPoint calls a presentation damaged if a chart is said to be plain XML.
+use interop::strict::check;
 use ooxml::parts::{add_part, edit};
 use ooxml::Package;
 use presentation::edit::{ClippedChart, Editor};
 use render::Fonts;
-use testdir::package::{check, parts};
+use testdir::package::parts;
 
 const DOCUMENT: &str = "application/vnd.openxmlformats-officedocument.";
 

@@ -14,7 +14,7 @@ ooxml.workspace=true
 presentation.workspace=true
 render.workspace=true
 spreadsheet.workspace=true
+testdir.workspace=true
 [dev-dependencies]
 app={path="../app"}
 odf.workspace=true
-testdir.workspace=true

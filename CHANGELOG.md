@@ -4,6 +4,59 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+- **Word no longer opens new documents in compatibility mode**: blank ones, those of the built-in templates and what is converted from
+  RTF, HTML, Markdown and plain text say that they are of the Word of now, as those converted from ODT already did. A DOC says the
+  version it was made for. Justified lines may shrink their spaces a little in the new ones, as in Word and LibreOffice; documents
+  already saved keep their lines and pages.
+- A column hidden in an XLSX that LibreOffice saved stays hidden: it was shown again.
+- A PPT with speaker notes gives a PPTX with the master of the notes, that PowerPoint asks for.
+- Straight lines of dashes and dots are drawn as such, on screen and in the PDF: all of them looked like plain dashes.
+- Turned and stacked text is drawn with its underline and its strike, and accounting formats with their strike. Double borders
+  written by LibreOffice are double here, and ours are no longer thin when it saves them as XLSX.
+- Pictures and text boxes inside a line keep their height over it, up or down, also in DOCX and when saved.
+- The space between the text and the border of a cell of Calc, where it is wide, is kept as an indent.
+- The sharp corners of triangles, stars and other shapes with a thick outline end in a point instead of cut, on the screen as in
+  PDF, up to the limit that the file gives. DOCX shapes with round or bevelled corners have them.
+- **RustyWriter draws the pictures that are turned or mirrored** that way, with their border: until now it was only in the file.
+- **The coloured tables of new DOCX documents keep their colours when LibreOffice saves them**: they carry their theme.
+- In a text saved by LibreOffice, a date that also is in the header keeps its format, and the line numbers are seen.
+- The footer of our ODT files is at its height in LibreOffice, sparklines past the last value are printed, and a chart without a
+  background keeps its frame.
+- Formulas whose range grows or shrinks with the rows or columns that are inserted or removed, or that lose a cell, show their new
+  result even if what came or went was blank: `INDEX`, or a sum with a cell that no longer exists, kept the old one.
+- A cell without a format in a column or a row that has one stays without it, and such a sheet can be saved after sorting it.
+
+### Changed
+- **Inserting and removing rows and columns in big sheets is three to four times faster**, and renaming, moving and copying a sheet,
+  five to eight, also with filters, tables, conditional formats, notes and charts.
+- **The page format of RustyWriter is grouped by paper, margins, header and footer, and binding**, with a small picture of the page
+  that follows what is typed. The dialogs that kept the old look (links, comments, bookmarks, pivot tables, subtotals, CSV, goal
+  seek, equations...) are now like the rest.
+- **Every dialog fits in a window of 420 pixels**: tabs, fields and buttons go on in another line, and long paths in messages too.
+- **New documents, sheets and drawings are on Letter paper where the country uses it**: United States, Canada, Mexico, Colombia...
+  It is the country of the regional settings, or that of the system if none is chosen. So are sheets that say no paper, notes and
+  handouts.
+- Dialogs show decimals with the sign of the regional settings, and take both; lengths are in inches for the United States unless
+  another unit is chosen.
+
+### RustyWriter
+- **Outline, shadow, relief and width of the letters** are shown on screen and in PDF, and can be chosen in the Character dialog.
+- Footnotes: length, thickness, colour and place of the line above them, or none, and signs before and after their number.
+- Paragraph borders: the gap to the text on each side, a line between paragraphs of the same box, and a shadow.
+- Sort by up to eight columns, or parts of the paragraphs separated by tabs, semicolons, commas or spaces, with a heading. What would
+  break a field, a comment or a bookmark is not sorted, and says so.
+- Find similar words (Alt+P in the find bar, in every app), with a letter or two that are not the same.
+- The number of a list can have a font of its own; pictures have a name; links of the pictures in headers, footers and cells can be opened.
+
+### RustyCalc
+- Format Cells: more currencies, the least digits of the whole part (`00123`), the codes the workbook already uses, all the line
+  styles of Excel for the borders (hairline, dash and dot, slanted…), and double and accounting underlines. Before, those lines
+  were drawn as the nearest one, and an accounting format lost its underline.
+- Find: only in the selected cells (Alt+X; by itself when several are selected), whole cells and in the formulas instead of their
+  results (the `…` button of the bar).
+- Standard filter: "is empty" and "is not empty".
+
 ## [0.5.1-alpha] - 2026-12-23
 
 ### Fixed
@@ -11,6 +64,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - **LibreOffice calculates the table formulas of our ODT files, and renumbers their captions**: it showed the totals as a wrong
   expression, and the captions kept their numbers when one was added or removed. To repair a document, open it in this version, change something and save it. The plain text is also
   its default style, and not one more.
+- **Sheets saved by LibreOffice keep the format `0.00`**, the most usual one for decimals: 1234.567 was seen as 1234.567 and not as
+  1234.57, and lost the format when saved from here. A sheet already saved so has to be given its format again.
+- The automatic date of a DOCX or RTF of LibreOffice was seen as `23\/12\/2026`.
 - **A comment in a header, a footer or a note, or text with a note pasted in one of them**, left a DOCX that other programs do not
   open. Comments go only in the text now, and what is pasted there comes without the note. A document saved so is said on opening
   it, and saving it repairs it: the comments of a header go to the start of the text, and of a note that is nowhere else its words
