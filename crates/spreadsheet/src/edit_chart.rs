@@ -1,4 +1,5 @@
 //! Charts whose data is in the sheets: making them from a range, and changing them.
+use crate::dump::STYLE;
 use crate::edit::{err, Editor, R};
 use crate::objects::anchor;
 use crate::{areas, letters, Content, Kind as Cell, Range, Sheet, Workbook};
@@ -248,6 +249,40 @@ impl Editor {
         let r = self.package.relationships(&d);
         r.get(&id).filter(|r| !r.external).map(|r| r.target.clone()).ok_or_else(|| "no se encuentra el gráfico".into())
     }
+    /// Writes in the axes that take their format from their cells the one these have: LibreOffice
+    /// shows what the file says. What another program wrote stays, unless its cell has changed.
+    pub(crate) fn sync_axes(&mut self, l: &Workbook) {
+        for (i, h) in l.sheets.iter().enumerate() {
+            for (k, o) in h.objects.iter().enumerate() {
+                let Content::Chart(g) = &o.content else { continue };
+                let old = [&g.x, &g.y, &g.y2];
+                let mut new = l.axis_formats(g, i);
+                for (x, old) in new.iter_mut().zip(old) {
+                    let restyled = |p: &(usize, u32, u32)| self.k.get(p.0).and_then(|k| k.cells.get(&(p.1, p.2))).is_some_and(|b| b & STYLE != 0);
+                    // Without code in the file, or with one that is no longer that of the cell.
+                    *x = x.take().filter(|x| restyled(&x.0) || !old.linked && x.1 != "General");
+                }
+                if new.iter().all(Option::is_none) {
+                    continue;
+                }
+                // A chart that cannot be written keeps what it had.
+                let Ok(part) = self.chart_part(l, i, k) else { continue };
+                let theme = &l.styles.theme;
+                let Ok(b) = self.package.part(&part) else { continue };
+                let Ok(mut m) = Node::read(&b).map(|n| ooxml::chart::read(&n, theme)) else { continue };
+                for (axis, x) in [&mut m.x, &mut m.y, &mut m.y2].into_iter().zip(new) {
+                    if let Some((_, code)) = x {
+                        axis.linked = code != "General";
+                        axis.format = Some(code);
+                    }
+                }
+                // As it was if nothing changes.
+                if let Ok(b) = update(&b, &m, theme) {
+                    self.package.set(&part, b);
+                }
+            }
+        }
+    }
     /// Leaves the chart as `g` says, in one step.
     pub fn set_chart(&mut self, l: &mut Workbook, i: usize, k: usize, g: &Chart) -> R<()> {
         if l.sheets[i].protected {
@@ -352,6 +387,15 @@ mod tests {
         let k = e.insert_chart(&mut l, 0, Range::read("A1:C5").unwrap(), 2).unwrap();
         let mut g = of(&l, k);
         assert_eq!(l.drawn_chart(&g, 0).y.format.as_deref(), Some("#,##0.0"));
+        // The file says it, for LibreOffice, and the axis goes on following its cells.
+        let mut m = saved(&l, &mut e);
+        assert_eq!((of(&m, 0).y.format.as_deref(), of(&m, 0).y.linked, of(&m, 0).x.format.as_deref()), (Some("#,##0.0"), true, Some("General")));
+        let mut e2 = Editor::new(e.bytes(&l).unwrap(), false).unwrap();
+        for f in ["0.00", "General"] {
+            e2.style(&mut m, 0, Range::read("B2:B5").unwrap(), &|_, _| vec![crate::Restyle::Format(f.into())]).unwrap();
+            assert_eq!(m.drawn_chart(&of(&m, 0), 0).y.format.as_deref(), Some(f));
+            assert_eq!(of(&saved(&m, &mut e2), 0).y.format.as_deref(), Some(f));
+        }
         // The one of the axis itself goes first, and what is edited does not change.
         g.y.format = Some("0%".into());
         assert_eq!(l.drawn_chart(&g, 0).y.format.as_deref(), Some("0%"));

@@ -1378,6 +1378,7 @@ impl Editor {
                 *self.k[i].cells.entry(p).or_default() |= q;
             }
         }
+        self.sync_axes(l);
         for i in 0..self.parts.len() {
             if self.k[i].empty() {
                 continue;

@@ -382,8 +382,8 @@ fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis, theme: &Theme) {
     if old.turn != new.turn {
         font::turn(m, e, new.turn, AXIS);
     }
-    if old.format != new.format {
-        m.put(e, "numFmt", Some(&w::format(new.format.as_deref())), AXIS);
+    if (&old.format, old.linked) != (&new.format, new.linked) {
+        m.put(e, "numFmt", Some(&w::format(new)), AXIS);
     }
     if old.ticks != new.ticks {
         m.val(e, "tickLblPos", Some(w::ticks(new.ticks)), AXIS);
