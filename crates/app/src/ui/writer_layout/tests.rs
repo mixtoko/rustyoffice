@@ -295,7 +295,7 @@ fn a_style_takes_all_the_format_of_paragraphs_and_letters() {
         }
         b.paint();
     }
-    key(&mut b, Key::Enter, Mods::default());
+    b.app.dialog_action(Act::Accept);
     assert!(b.app.dialog.is_none());
     let look = |e: &mut document::edit::Editor| {
         let p = e.paragraph(e.start().p).unwrap();

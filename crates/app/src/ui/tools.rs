@@ -236,8 +236,8 @@ impl App {
                 Key::Char('c') => Hr::Choice(0),
                 Key::Char('w') => Hr::Choice(1),
                 Key::Char('r') => Hr::Choice(2),
-                Key::Char('a') => Hr::Choice(4),
-                Key::Char('l') if self.selection_to_search().is_some() => Hr::Choice(5),
+                Key::Char('q') => Hr::Choice(4),
+                Key::Char('x') if self.selection_to_search().is_some() => Hr::Choice(5),
                 Key::Char('s') if self.several_sheets() => Hr::Choice(3),
                 Key::Enter => Hr::FindAll,
                 Key::Char('f') => return Some(self.shared_cmd(shared::Cmd::FindFormat)),
@@ -283,7 +283,7 @@ impl App {
         let choice = |i| Action::Herr(Hr::Choice(i));
         let mut buttons = vec![
             ("Aa", b.caps, "Distinguir mayúsculas (Alt+C)", choice(0)),
-            ("á=a", b.accents, "No distinguir los acentos (Alt+A)", choice(4)),
+            ("á=a", b.accents, "No distinguir los acentos (Alt+Q)", choice(4)),
             ("«ab»", b.word, "Solo palabras completas (Alt+W)", choice(1)),
             (".*", b.regex, "Expresiones regulares (Alt+R)", choice(2)),
             ("A¶", format, "Buscar por formato y estilo (Alt+F)", Action::Shared(shared::Cmd::FindFormat)),
@@ -292,7 +292,7 @@ impl App {
             buttons.push((crate::lang::tr("Hojas"), self.herr.everywhere, "Buscar en todas las hojas (Alt+S)", choice(3)));
         }
         if let Some(on) = self.selection_to_search() {
-            buttons.push((crate::lang::tr("Selección"), on, "Buscar solo en lo elegido (Alt+L)", choice(5)));
+            buttons.push((crate::lang::tr("Selección"), on, "Buscar solo en lo elegido (Alt+X)", choice(5)));
         }
         let widths: Vec<f32> = buttons.iter().map(|x| self.raw_width(x.0, 13., false) + 12.).collect();
         let total: f32 = widths.iter().sum::<f32>() + 2. * widths.len() as f32;
@@ -648,9 +648,9 @@ mod tests {
         b.paint();
         find(&mut b, "camión");
         assert_eq!((b.app.selection_to_search(), b.app.match_count().0), (Some(true), 2));
-        alt(&mut b, Key::Char('a'));
+        alt(&mut b, Key::Char('q'));
         assert_eq!(b.app.match_count().0, 3, "accents aside");
-        alt(&mut b, Key::Char('l'));
+        alt(&mut b, Key::Char('x'));
         assert_eq!(b.app.match_count().0, 4, "everywhere");
         // All of them chosen, and what is done next is for all.
         alt(&mut b, Key::Enter);

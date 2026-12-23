@@ -4269,9 +4269,9 @@ En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los ti
 Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	El que es canvia aquí canvia en tot el text que porta l'estil.
 Convertir tabla en texto…	Converteix la taula en text…
 Convertir texto en tabla…	Converteix el text en taula…
-Buscar solo en lo elegido (Alt+L)	Cerca només en la selecció (Alt+L)
+Buscar solo en lo elegido (Alt+X)	Cerca només en la selecció (Alt+X)
 Elegir todos	Selecciona'ls tots
-No distinguir los acentos (Alt+A)	Ignora els accents (Alt+A)
+No distinguir los acentos (Alt+Q)	Ignora els accents (Alt+Q)
 Ancho (cm o %; vacío: automático)	Amplada (cm o %; buit: automàtica)
 El ancho va del 1 al 100 %	L'amplada va de l'1 al 100 %
 Filas de título, que se repiten en cada página	Files de títol, que es repeteixen a cada pàgina
@@ -4284,3 +4284,9 @@ Otra separación	Una altra separació
 Separación entre celdas	Separació entre cel·les
 Un párrafo por celda	Un paràgraf per cel·la
 Repetir la primera fila en cada página	Repeteix la primera fila a cada pàgina
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Els títols de nivell 1 no estan numerats: es numeren amb «Numeració dels encapçalaments…»
+La etiqueta es una palabra o dos, sin número	L'etiqueta és una paraula o dues, sense número
+Otra etiqueta	Una altra etiqueta
+Entre el número y el texto	Entre el número i el text
+Número del capítulo delante, con	Número del capítol davant, amb
+(sin él)	(sense)

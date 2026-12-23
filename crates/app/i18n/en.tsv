@@ -4269,9 +4269,9 @@ En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los ti
 Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	What is changed here changes in all the text that has the style.
 Convertir tabla en texto…	Convert Table to Text…
 Convertir texto en tabla…	Convert Text to Table…
-Buscar solo en lo elegido (Alt+L)	Search only the selection (Alt+L)
+Buscar solo en lo elegido (Alt+X)	Search only the selection (Alt+X)
 Elegir todos	Select All
-No distinguir los acentos (Alt+A)	Ignore accents (Alt+A)
+No distinguir los acentos (Alt+Q)	Ignore accents (Alt+Q)
 Ancho (cm o %; vacío: automático)	Width (cm or %; empty: automatic)
 El ancho va del 1 al 100 %	The width goes from 1 to 100 %
 Filas de título, que se repiten en cada página	Heading rows, repeated on each page
@@ -4284,3 +4284,9 @@ Otra separación	Other separator
 Separación entre celdas	Separator between cells
 Un párrafo por celda	One paragraph per cell
 Repetir la primera fila en cada página	Repeat the first row on each page
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	The level 1 headings are not numbered: use “Heading Numbering…”
+La etiqueta es una palabra o dos, sin número	The label is a word or two, without a number
+Otra etiqueta	Other label
+Entre el número y el texto	Between the number and the text
+Número del capítulo delante, con	Chapter number before it, with
+(sin él)	(none)

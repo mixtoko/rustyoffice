@@ -1611,7 +1611,16 @@ impl<'a> Reader<'a> {
             "text:sequence" => match x.attr("text:name").and_then(super::docx_read::sequence_name) {
                 Some(n) => {
                     o.extend(self.pointed.sequence_mark(x));
-                    field(o, Field::Sequence(n), x, ctx)
+                    let format = x.attr("style:num-format").filter(|f| !f.is_empty()).map_or("decimal", super::looks::word_number);
+                    let text = x.text();
+                    let chapter = self.pointed.chapter_of(&n).and_then(|(l, c)| Some((l, c, text.rsplit_once(c)?)));
+                    let pc = || ctx.pc.clone();
+                    if let Some((level, c, (above, _))) = chapter {
+                        o.push(Ins::Field { field: Field::ChapterNumber(level), text: above.into(), pc: pc() });
+                        o.push(Ins::Text { t: c.to_string().into(), style: None, pc: pc() });
+                    }
+                    let own = chapter.map_or(text.as_str(), |c| c.2 .1).to_string();
+                    o.push(Ins::Field { field: Field::Sequence(Sequence { name: n, format, restart: chapter.map(|c| c.0) }), text: own, pc: pc() });
                 }
                 None => self.inline(x, ctx, o, spacing),
             },

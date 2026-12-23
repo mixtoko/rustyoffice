@@ -126,7 +126,7 @@ struct OdtWriter<'a> {
     names: HashMap<String, String>,
     fonts: BTreeSet<String>,
     /// Sequences used (captions), declared at the start of the text.
-    sequences: BTreeSet<String>,
+    sequences: super::references::Declared,
     used_fields: super::user_fields::Used,
     autos_c: Pool,
     autos_s: Pool,
@@ -216,7 +216,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         style_lists: HashMap::new(),
         names: HashMap::new(),
         fonts: BTreeSet::new(),
-        sequences: BTreeSet::new(),
+        sequences: Default::default(),
         used_fields: Default::default(),
         autos_c: Pool::default(),
         autos_s: Pool::default(),
@@ -348,7 +348,14 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let changes = if e.sequences.is_empty() {
         changes
     } else {
-        let d: String = e.sequences.iter().map(|n| format!("<text:sequence-decl text:display-outline-level=\"0\" text:name=\"{}\"/>", xml_escape(n))).collect();
+        let d: String = e
+            .sequences
+            .iter()
+            .map(|(n, chapter)| {
+                let (level, sign) = chapter.map_or((0, String::new()), |(l, c)| (l, format!(" text:separation-character=\"{}\"", xml_escape(&c.to_string()))));
+                format!("<text:sequence-decl text:display-outline-level=\"{level}\"{sign} text:name=\"{}\"/>", xml_escape(n))
+            })
+            .collect();
         format!("<text:sequence-decls>{d}</text:sequence-decls>{changes}")
     };
     let changes = changes + &e.used_fields.declarations(d);
@@ -1232,6 +1239,8 @@ impl OdtWriter<'_> {
         let mut deleted: Option<(u32, String, String, bool)> = None;
         let mut formatted = None;
         let mut i = 0;
+        let joined = super::references::join_chapters(ins, &mut self.sequences);
+        let ins = joined.as_deref().unwrap_or(ins);
         while i < ins.len() {
             let x = &ins[i];
             i += 1;
@@ -1328,10 +1337,15 @@ impl OdtWriter<'_> {
                 Ins::Field { field, text: t, pc } => {
                     let seq;
                     let (e, extra) = match field {
-                        Field::Sequence(n) => {
-                            self.sequences.insert(n.clone());
-                            seq = format!(" text:name=\"{0}\" text:formula=\"ooow:{0}+1\" style:num-format=\"1\"", xml_escape(n));
+                        Field::Sequence(s) => {
+                            self.sequences.entry(s.name.clone()).or_default();
+                            seq = format!(" text:name=\"{0}\" text:formula=\"ooow:{0}+1\"{1}", xml_escape(&s.name), super::looks::odf_number_attr(s.format));
                             ("text:sequence", seq.as_str())
+                        }
+                        // Those of a caption are in its sequence, and `settle_chapters` leaves no other.
+                        Field::ChapterNumber(_) => {
+                            o.push_str(&xml_escape(t));
+                            continue;
                         }
                         Field::Page => ("text:page-number", " text:select-page=\"current\""),
                         Field::PageAs(f) => {

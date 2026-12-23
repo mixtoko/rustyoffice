@@ -60,7 +60,7 @@ mod page_layout;
 mod part_columns;
 mod page_setup;
 mod legends;
-pub use legends::sequence_name;
+pub use legends::{sequence_name, CaptionLook};
 pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
 mod table_layout;
 mod typography_edit;

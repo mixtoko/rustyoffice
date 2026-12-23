@@ -4205,9 +4205,9 @@ En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los ti
 Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Hemen aldatzen dena estilo hau duen testu guztian aldatzen da.
 Convertir tabla en texto…	Bihurtu taula testua…
 Convertir texto en tabla…	Bihurtu testua taula…
-Buscar solo en lo elegido (Alt+L)	Bilatu hautapenean bakarrik (Alt+L)
+Buscar solo en lo elegido (Alt+X)	Bilatu hautapenean bakarrik (Alt+X)
 Elegir todos	Hautatu guztiak
-No distinguir los acentos (Alt+A)	Ez ikusi azentuei (Alt+A)
+No distinguir los acentos (Alt+Q)	Ez ikusi azentuei (Alt+Q)
 Ancho (cm o %; vacío: automático)	Zabalera (cm edo %; hutsik: automatikoa)
 El ancho va del 1 al 100 %	Zabalera 1 eta 100 % artekoa da
 Filas de título, que se repiten en cada página	Izenburu-errenkadak, orri bakoitzean errepikatuak
@@ -4220,3 +4220,9 @@ Otra separación	Beste bereizle bat
 Separación entre celdas	Gelaxken arteko bereizlea
 Un párrafo por celda	Paragrafo bat gelaxkako
 Repetir la primera fila en cada página	Errepikatu lehen errenkada orri bakoitzean
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	1. mailako izenburuak ez daude zenbakituta: erabili «Zenbakitu izenburuak…»
+La etiqueta es una palabra o dos, sin número	Etiketa hitz bat edo bi da, zenbakirik gabe
+Otra etiqueta	Beste etiketa bat
+Entre el número y el texto	Zenbakiaren eta testuaren artean
+Número del capítulo delante, con	Kapituluaren zenbakia aurretik, honekin
+(sin él)	(bat ere ez)

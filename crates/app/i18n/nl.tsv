@@ -4205,9 +4205,9 @@ En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los ti
 Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Wat hier wordt gewijzigd, verandert in alle tekst met deze stijl.
 Convertir tabla en texto…	Tabel naar tekst converteren…
 Convertir texto en tabla…	Tekst naar tabel converteren…
-Buscar solo en lo elegido (Alt+L)	Alleen in de selectie zoeken (Alt+L)
+Buscar solo en lo elegido (Alt+X)	Alleen in de selectie zoeken (Alt+X)
 Elegir todos	Alles selecteren
-No distinguir los acentos (Alt+A)	Accenten negeren (Alt+A)
+No distinguir los acentos (Alt+Q)	Accenten negeren (Alt+Q)
 Ancho (cm o %; vacío: automático)	Breedte (cm of %; leeg: automatisch)
 El ancho va del 1 al 100 %	De breedte loopt van 1 tot 100 %
 Filas de título, que se repiten en cada página	Kopregels, herhaald op elke pagina
@@ -4220,3 +4220,9 @@ Otra separación	Ander scheidingsteken
 Separación entre celdas	Scheidingsteken tussen cellen
 Un párrafo por celda	Eén alinea per cel
 Repetir la primera fila en cada página	Eerste rij op elke pagina herhalen
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	De koppen van niveau 1 zijn niet genummerd: gebruik ‘Koppen nummeren…’
+La etiqueta es una palabra o dos, sin número	Het label is een woord of twee, zonder nummer
+Otra etiqueta	Ander label
+Entre el número y el texto	Tussen nummer en tekst
+Número del capítulo delante, con	Hoofdstuknummer ervoor, met
+(sin él)	(geen)

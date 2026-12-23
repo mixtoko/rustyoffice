@@ -4205,9 +4205,9 @@ En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los ti
 Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	O que se cambia aquí cambia en todo o texto que leva o estilo.
 Convertir tabla en texto…	Converter táboa en texto…
 Convertir texto en tabla…	Converter texto en táboa…
-Buscar solo en lo elegido (Alt+L)	Buscar só na selección (Alt+L)
+Buscar solo en lo elegido (Alt+X)	Buscar só na selección (Alt+X)
 Elegir todos	Seleccionar todos
-No distinguir los acentos (Alt+A)	Ignorar os acentos (Alt+A)
+No distinguir los acentos (Alt+Q)	Ignorar os acentos (Alt+Q)
 Ancho (cm o %; vacío: automático)	Largura (cm ou %; baleiro: automática)
 El ancho va del 1 al 100 %	A largura vai do 1 ao 100 %
 Filas de título, que se repiten en cada página	Filas de título, que se repiten en cada páxina
@@ -4220,3 +4220,9 @@ Otra separación	Outra separación
 Separación entre celdas	Separación entre celas
 Un párrafo por celda	Un parágrafo por cela
 Repetir la primera fila en cada página	Repetir a primeira fila en cada páxina
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Os títulos de nivel 1 non están numerados: numéranse con «Numerar os títulos…»
+La etiqueta es una palabra o dos, sin número	A etiqueta é unha palabra ou dúas, sen número
+Otra etiqueta	Outra etiqueta
+Entre el número y el texto	Entre o número e o texto
+Número del capítulo delante, con	Número do capítulo diante, con
+(sin él)	(ningún)

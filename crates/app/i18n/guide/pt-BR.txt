@@ -35,7 +35,7 @@ Ponha o cursor depois da palavra.
 Para mudar os números ou o lugar:
 * Repetir os títulos de uma tabela | cabeçalho da tabela em cada página
 Ponha o cursor na tabela.
-Marque {}.
+Digite 1 em {}.
 * Contornar uma imagem com texto | quebra automática de texto, âncora, layout
 Clique na imagem com o botão direito e escolha {}.
 Escolha {} e arraste a imagem para o seu lugar.

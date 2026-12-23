@@ -4269,9 +4269,9 @@ En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los ti
 Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Ciò che si modifica qui cambia in tutto il testo con questo stile.
 Convertir tabla en texto…	Converti tabella in testo…
 Convertir texto en tabla…	Converti testo in tabella…
-Buscar solo en lo elegido (Alt+L)	Cerca solo nella selezione (Alt+L)
+Buscar solo en lo elegido (Alt+X)	Cerca solo nella selezione (Alt+X)
 Elegir todos	Seleziona tutti
-No distinguir los acentos (Alt+A)	Ignora gli accenti (Alt+A)
+No distinguir los acentos (Alt+Q)	Ignora gli accenti (Alt+Q)
 Ancho (cm o %; vacío: automático)	Larghezza (cm o %; vuoto: automatica)
 El ancho va del 1 al 100 %	La larghezza va da 1 a 100 %
 Filas de título, que se repiten en cada página	Righe di intestazione, ripetute in ogni pagina
@@ -4284,3 +4284,9 @@ Otra separación	Altro separatore
 Separación entre celdas	Separatore tra le celle
 Un párrafo por celda	Un paragrafo per cella
 Repetir la primera fila en cada página	Ripeti la prima riga su ogni pagina
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	I titoli di livello 1 non sono numerati: usare «Numerazione titoli…»
+La etiqueta es una palabra o dos, sin número	L'etichetta è di una o due parole, senza numero
+Otra etiqueta	Altra etichetta
+Entre el número y el texto	Tra il numero e il testo
+Número del capítulo delante, con	Numero del capitolo davanti, con
+(sin él)	(nessuno)

@@ -4269,9 +4269,9 @@ En modo quiosco no se cambia de diapositiva con clics ni teclas: solo con los ti
 Lo que se cambia aquí cambia en todo el texto que lleva el estilo.	Was hier geändert wird, ändert sich im gesamten Text mit dieser Vorlage.
 Convertir tabla en texto…	Tabelle in Text umwandeln…
 Convertir texto en tabla…	Text in Tabelle umwandeln…
-Buscar solo en lo elegido (Alt+L)	Nur in der Auswahl suchen (Alt+L)
+Buscar solo en lo elegido (Alt+X)	Nur in der Auswahl suchen (Alt+X)
 Elegir todos	Alle auswählen
-No distinguir los acentos (Alt+A)	Akzente ignorieren (Alt+A)
+No distinguir los acentos (Alt+Q)	Akzente ignorieren (Alt+Q)
 Ancho (cm o %; vacío: automático)	Breite (cm oder %; leer: automatisch)
 El ancho va del 1 al 100 %	Die Breite reicht von 1 bis 100 %
 Filas de título, que se repiten en cada página	Kopfzeilen, auf jeder Seite wiederholt
@@ -4284,3 +4284,9 @@ Otra separación	Anderes Trennzeichen
 Separación entre celdas	Trennzeichen zwischen Zellen
 Un párrafo por celda	Ein Absatz pro Zelle
 Repetir la primera fila en cada página	Erste Zeile auf jeder Seite wiederholen
+Los títulos de nivel 1 no están numerados: se numeran con «Numerar los títulos…»	Die Überschriften der Ebene 1 sind nicht nummeriert: siehe „Überschriftennummerierung…“
+La etiqueta es una palabra o dos, sin número	Die Beschriftung besteht aus ein oder zwei Wörtern, ohne Nummer
+Otra etiqueta	Andere Beschriftung
+Entre el número y el texto	Zwischen Nummer und Text
+Número del capítulo delante, con	Kapitelnummer davor, mit
+(sin él)	(ohne)

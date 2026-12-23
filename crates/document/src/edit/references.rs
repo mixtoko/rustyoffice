@@ -455,25 +455,7 @@ impl Editor {
             return Ok((sel, done));
         }
         let r = self.step(sel, false, |e| {
-            let mut count: HashMap<String, usize> = HashMap::new();
-            for p in sequences {
-                e.refresh_fields(p, &mut done.fields, &mut |_, i| {
-                    let (n, plain) = super::legends::parse_sequence(i)?;
-                    let k = count.entry(n).or_default();
-                    if plain {
-                        *k += 1;
-                        return Some(k.to_string());
-                    }
-                    // A hidden one counts too, and `\r` sets the count; any other switch is left alone.
-                    let w = ooxml::word_fields::words(i);
-                    match w.iter().position(|x| x.starts_with("\\r")) {
-                        Some(j) => *k = w[j][2..].parse().ok().or_else(|| w.get(j + 1)?.parse().ok()).unwrap_or(*k),
-                        None if w.iter().any(|x| x == "\\h") => *k += 1,
-                        None => {}
-                    }
-                    None
-                })?;
-            }
+            e.renumber_captions(&sequences, &mut done.fields)?;
             let known = e.pointed(&wanted);
             for p in references {
                 let mut broken = 0;
