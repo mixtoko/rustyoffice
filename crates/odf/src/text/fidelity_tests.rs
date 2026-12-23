@@ -744,3 +744,23 @@ fn a_table_from_margin_to_margin_does_not_leave_the_page() {
     assert!((grid[0] - text / 4.).abs() < 1. && (grid[1] - text * 3. / 4.).abs() < 1., "{grid:?} {text}");
     assert!(table("left").0[1] > 1000.);
 }
+
+#[test]
+fn what_is_in_a_line_keeps_its_height_over_it() {
+    // A line 2 pt tall with its top 20 pt over the letters, one that hangs from them, one in the middle
+    // of them, and two that stand on them.
+    let style = |n: &str, p: &str| format!(r#"<style:style style:name="{n}" style:family="graphic"><style:graphic-properties {p}/></style:style>"#);
+    let autos = style("up", r#"style:vertical-pos="from-top""#) + &style("mid", r#"style:vertical-pos="middle" style:vertical-rel="baseline""#) + &style("on", r#"style:vertical-pos="top" style:vertical-rel="baseline""#);
+    let frame = |s: &str, y: &str, h: &str| format!(r#"<text:p>a<draw:frame draw:style-name="{s}" text:anchor-type="as-char"{y} svg:width="50pt" svg:height="{h}"><draw:text-box><text:p>b</text:p></draw:text-box></draw:frame></text:p>"#);
+    let body = frame("up", r#" svg:y="-20pt""#, "2pt") + &frame("up", r#" svg:y="0pt""#, "30pt") + &frame("mid", "", "30pt") + &frame("on", "", "30pt") + &frame("up", "", "30pt") + &frame("up", r#" svg:y="1e30pt""#, "30pt");
+    let positions = |d: &[u8]| {
+        let x = String::from_utf8(ooxml::Package::from_bytes(d.to_vec()).unwrap().part("word/document.xml").unwrap().to_vec()).unwrap();
+        x.split("<w:position w:val=\"").skip(1).map(|p| p[..p.find('"').unwrap()].parse::<i32>().unwrap()).collect::<Vec<_>>()
+    };
+    let docx = to_docx(&odt("", &autos, &body, "")).unwrap().bytes;
+    let v = positions(&docx);
+    assert_eq!(v[..3], [36, -60, -30]);
+    assert!(v.len() <= 4 && v.iter().all(|p| p.abs() <= 3200), "{v:?}");
+    // And back.
+    assert_eq!(positions(&to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes), v);
+}

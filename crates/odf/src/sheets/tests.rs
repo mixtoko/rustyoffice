@@ -1278,3 +1278,19 @@ fn any_paper_of_a_sheet_is_kept() {
         assert!((a - w).abs() < 0.02 && (b - h).abs() < 0.02 && landscape == (w > h), "{w} x {h}: {a} x {b}");
     }
 }
+
+#[test]
+fn a_wide_padding_is_an_indent() {
+    let style = |n: &str, parent: &str, padding: &str, align: &str| format!(r#"<style:style style:name="{n}" style:family="table-cell"{parent}><style:table-cell-properties style:text-align-source="fix" {padding}/><style:paragraph-properties fo:text-align="{align}"/></style:style>"#);
+    let wide = r#"fo:padding-left="0.035cm" fo:padding-right="0.335cm""#;
+    let autos = style("a", "", wide, "end") + &style("b", "", wide, "start") + &style("c", "", r#"fo:padding="0.7cm""#, "start") + &style("d", "", r#"fo:padding="0.035cm""#, "end") + &style("e", "", r#"fo:padding="1e30cm""#, "end");
+    let cells: String = ["a", "b", "c", "d", "e"].iter().map(|s| format!(r#"<table:table-cell table:style-name="{s}" office:value-type="string"><text:p>x</text:p></table:table-cell>"#)).collect();
+    let b = ods(&autos, &format!(r#"<table:table table:name="h"><table:table-row>{cells}</table:table-row></table:table>"#), "", "");
+    let indents = |b: &[u8]| {
+        let l = workbook(b);
+        (0..5).map(|c| l.styles.style(l.sheets[0].style(0, c)).indent).collect::<Vec<_>>()
+    };
+    let x = to_xlsx(&b).unwrap().bytes;
+    assert_eq!(indents(&x)[..4], [1, 0, 2, 0]);
+    assert!(indents(&x)[4] <= 15);
+}

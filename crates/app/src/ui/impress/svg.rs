@@ -190,7 +190,7 @@ pub(super) fn from_page(p: &Page) -> String {
                     }
                 };
                 let stroke = match f.stroke {
-                    Some(t) => format!(" stroke=\"{}\" stroke-opacity=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"{}\" stroke-linecap=\"{}\"{}", color(t.color), n(t.alpha), n(t.thickness), ["miter", "round", "bevel"][t.join as usize], ["butt", "round", "square"][t.cap as usize], if t.cap == render::LineCap::Flat || t.dash == Dash::Solid { dash_attr(t.dash, t.thickness) } else { format!(" stroke-dasharray=\"{}\"", t.dashes(t.thickness).into_iter().map(n).collect::<Vec<_>>().join(" ")) }),
+                    Some(t) => format!(" stroke=\"{}\" stroke-opacity=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"{}\"{} stroke-linecap=\"{}\"{}", color(t.color), n(t.alpha), n(t.thickness), ["miter", "round", "bevel"][t.join.index()], if let render::LineJoin::Miter(l) = t.join { format!(" stroke-miterlimit=\"{}\"", n(l as f32 / 100.)) } else { String::new() }, ["butt", "round", "square"][t.cap as usize], if t.cap == render::LineCap::Flat || t.dash == Dash::Solid { dash_attr(t.dash, t.thickness) } else { format!(" stroke-dasharray=\"{}\"", t.dashes(t.thickness).into_iter().map(n).collect::<Vec<_>>().join(" ")) }),
                     None => String::new(),
                 };
                 let _ = writeln!(s, "<path d=\"{}\" fill=\"{fill}\" fill-rule=\"evenodd\"{stroke}/>", path(f));
