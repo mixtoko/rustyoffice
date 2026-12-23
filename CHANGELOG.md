@@ -117,6 +117,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 - Accepting Change Keyboard Shortcuts right after pressing a combination gives it to the command, without Assign in between.
+- Ctrl+Z and Ctrl+Y undo and redo in the document with the panel of special characters open.
 
 ### RustyCalc
 - The text of a turned shape is drawn turned with it, and also when only the text is turned.
@@ -219,6 +220,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The menu of a cell with a link copies its address.
 - Justified cells open their spaces to fill the width of the cell in every line but the last of each paragraph, also printed and in PDF.
 - Lists over the cells where several can be chosen can be used, with the mouse or with the arrows and the space bar. What is chosen is kept in XLSX, and in ODS for RustyCalc.
+- Shapes copied in RustyImpress or RustyDraw are pasted in a sheet as shapes, with their colours, text, pictures and links. They came as a picture.
+- A formula that reads another workbook, written before this one had been saved, reads it when it is accepted again: it had to be typed anew.
 
 ### RustyWriter
 - Tracked changes of format, tables with text around them and the space between cells are kept in ODT. In ODT, the columns at the end of a document are filled one by one, as in Word.
@@ -303,6 +306,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The cursor after a field (date, file name, page number) was drawn after its first letter, and only that letter
   looked selected.
 - The line above the letters is kept in RTF, in EPUB and when copying and pasting.
+- Repeating what was typed (Ctrl+Shift+Y) is a step of its own to undo, apart from the typing before it.
 
 ### RustyDraw
 - PDF import: JPEG 2000 pictures, also as soft masks.
