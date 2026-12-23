@@ -4586,10 +4586,11 @@ Mover y cambiar de tamaño con las celdas	Sposta e ridimensiona con le celle
 No mover ni cambiar con las celdas	Non spostare né ridimensionare con le celle
 Posición y tamaño…	Posizione e dimensione…
 Seleccionar objetos	Seleziona oggetti
-# Keys of a sheet
-Desplegar la lista de la celda	Apri l'elenco della cella
 un DOCX no tiene notas en encabezados, pies y cuadros de texto, ni comentarios en encabezados y pies: lo que decían está en el texto	un DOCX non ha note in intestazioni, piè di pagina e caselle di testo, né commenti in intestazioni e piè di pagina: il loro contenuto è nel testo
 Nombre, fecha y hora al pie	Nome, data e ora in basso
+# Keys of a sheet
+Desplegar la lista de la celda	Apri l'elenco della cella
+# Keys of a sheet
 Margen interior (cm)	Margine interno (cm)
 Margen exterior (cm)	Margine esterno (cm)
 Margen de encuadernación (cm)	Rilegatura (cm)
