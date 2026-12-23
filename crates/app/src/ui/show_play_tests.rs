@@ -272,3 +272,66 @@ fn a_group_takes_its_shapes_with_it() {
     b.app.advance_step(60_000);
     assert_eq!(reds(&frame(&mut b)).1, 0);
 }
+
+#[test]
+fn shapes_are_dimmed_or_hidden_after_their_effect() {
+    use presentation::anim::options::After;
+    let mut b = show(|e, red, blue| {
+        for (k, (id, effect, after)) in [
+            (red, Effect::Fade, After { dim: Some(0x00FF00), next: true }),
+            (blue, Effect::Pulse, After { dim: None, next: false }),
+            (red, Effect::Rotate, After { dim: None, next: true }),
+            (blue, Effect::Appear, After { dim: None, next: true }),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            // An entrance would take the place of the emphasis of the same shape.
+            e.set_effect(0, &[id], Some((effect, false))).unwrap();
+            e.set_animation_options(0, k, &Options { after: Some(after), ..Options::default() }).unwrap();
+        }
+    });
+    let green = |px: &[u32]| px.iter().filter(|p| **p & 0xFFFFFF == 0x00FF00).count();
+    let finish = |b: &mut Bench| {
+        b.app.advance_step(60_000);
+        frame(b)
+    };
+    next(&mut b);
+    let px = finish(&mut b);
+    assert!(count(&px, true) > 500 && green(&px) == 0, "it keeps its colour until the next click");
+    // The next click dims it at once, while the other one still moves.
+    next(&mut b);
+    let px = at(scene(&b), 1.);
+    assert!(green(&px) > 500 && count(&px, true) == 0);
+    let px = finish(&mut b);
+    assert!(green(&px) > 500 && count(&px, false) == 0, "hidden as soon as it ends");
+    // Dimmed while it turns, and gone with the next click.
+    next(&mut b);
+    assert!(green(&at(scene(&b), 100.)) > 300);
+    assert!(green(&finish(&mut b)) > 300);
+    // What appears takes no time, so there is nothing to wait for.
+    next(&mut b);
+    let px = frame(&mut b);
+    assert!(green(&px) == 0 && count(&px, false) > 500);
+    // Going back leaves each thing as it was.
+    b.app.key(Key::Left, Mods::default(), Some(""));
+    let px = frame(&mut b);
+    assert!(green(&px) > 300 && count(&px, false) == 0);
+}
+
+#[test]
+fn a_text_without_a_box_is_dimmed_in_its_letters() {
+    let mut f = render::Fonts::default();
+    let face = f.find("Carlito", false, false);
+    let text = Command::Text { x: 0., y: 20., size: 10., color: 0, shape: f.shape_text(&face, "uno"), rotation: 0. };
+    let back = Command::Rect { x: 0., y: 0., w: 9., h: 9., color: 1 };
+    let dim = [(play::Part::Most, Recolor::To(7))];
+    let of = |c: &Command| match c {
+        Command::Text { color, .. } | Command::Rect { color, .. } | Command::Line { color, .. } => *color,
+        _ => panic!(),
+    };
+    assert_eq!(colours(&[text.clone()], &dim).iter().map(of).collect::<Vec<_>>(), [7]);
+    assert_eq!(colours(&[back, text], &dim).iter().map(of).collect::<Vec<_>>(), [7, 0]);
+    let line = Command::Line { x0: 0., y0: 0., x1: 9., y1: 9., thickness: 1., color: 3, dash: render::Dash::Solid };
+    assert_eq!(colours(&[line], &dim).iter().map(of).collect::<Vec<_>>(), [7]);
+}

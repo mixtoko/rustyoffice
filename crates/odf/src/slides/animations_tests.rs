@@ -350,3 +350,72 @@ fn effects_of_a_shape_of_a_group_survive_odp() {
     let f = v.iter().find(|f| Some(f.id) == l[0].shape).unwrap();
     assert!(f.within.is_some() && (f.bbox[0] - 260.).abs() < 0.2, "{:?}", f.bbox);
 }
+
+type Afters = Vec<Option<presentation::anim::options::After>>;
+fn afters(pptx: Vec<u8>) -> Afters {
+    Editor::new(pptx).unwrap().animation_list(0).into_iter().map(|x| x.options.after).collect()
+}
+fn content(odp: &[u8]) -> String {
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(odp)).unwrap();
+    let mut s = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("content.xml").unwrap(), &mut s).unwrap();
+    s
+}
+
+#[test]
+fn what_comes_after_an_effect_survives_odp() {
+    use presentation::anim::options::{After, Options};
+    let mut e = Editor::new(animated()).unwrap();
+    let list = e.animation_list(0);
+    let dim = Some(After { dim: Some(0xFF8000), next: true });
+    let (hide, later) = (Some(After { dim: None, next: false }), Some(After { dim: None, next: true }));
+    for (k, after) in [(0, dim), (1, hide), (2, later), (3, dim), (12, later)] {
+        e.set_animation_options(0, k, &Options { after, ..list[k].options }).unwrap();
+    }
+    let pptx = e.bytes().unwrap();
+    let (before, was) = (afters(pptx.clone()), rows(pptx.clone()));
+    assert_eq!(before.iter().flatten().count(), 5);
+    let odp = from_pptx(&pptx).unwrap();
+    if let Ok(d) = std::env::var("ODF_VOLCAR") {
+        let _ = std::fs::write(std::path::Path::new(&d).join("after.odp"), &odp.bytes);
+    }
+    assert!(!odp.warnings.iter().any(|a| a.contains("animaciones")), "{:?}", odp.warnings);
+    // As LibreOffice says it: next to the effect they name, those of the next click at its start,
+    // and one more click for the last one.
+    let s = content(&odp.bytes);
+    assert_eq!(s.matches("presentation:master-element=").count(), 5);
+    assert_eq!(s.matches("smil:attributeName=\"dim\"").count(), 2);
+    let last = s.rfind("<anim:par smil:begin=\"next\"").unwrap();
+    assert!(s[last..].starts_with("<anim:par smil:begin=\"next\" smil:fill=\"hold\"><anim:par smil:begin=\"0s\" smil:fill=\"hold\"><anim:set "), "{}", &s[last..]);
+    let back = to_pptx(&odp.bytes).unwrap();
+    assert!(!back.warnings.iter().any(|a| a.contains("animaciones")), "{:?}", back.warnings);
+    assert_eq!((afters(back.bytes.clone()), rows(back.bytes)), (before, was));
+}
+
+#[test]
+fn what_comes_after_an_effect_inside_it_is_read() {
+    // LibreOffice puts them inside the effect in what it converts from PowerPoint.
+    let odp = from_pptx(&animated()).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&odp.bytes)).unwrap();
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        let n = f.name().unwrap().to_string();
+        let mut b = vec![];
+        std::io::Read::read_to_end(&mut f, &mut b).unwrap();
+        if n == "content.xml" {
+            let s = String::from_utf8(b).unwrap();
+            let inside = ["<anim:animateColor smil:dur=\"0.001s\" smil:attributeName=\"dim\" smil:to=\"#112233\"/>", "<anim:set smil:begin=\"id3.end+0s\" smil:attributeName=\"visibility\" smil:to=\"hidden\"/>", "<anim:set smil:dur=\"0.001s\" smil:attributeName=\"visibility\" smil:to=\"hidden\"/>"];
+            let mut parts = s.splitn(4, "smil:to=\"visible\"/>").map(String::from).collect::<Vec<_>>();
+            for (p, x) in parts[1..].iter_mut().zip(inside) {
+                p.insert_str(0, x);
+            }
+            b = parts.join("smil:to=\"visible\"/>").into_bytes();
+        }
+        w.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut w, &b).unwrap();
+    }
+    let v = afters(to_pptx(&w.finish().unwrap().into_inner()).unwrap().bytes);
+    let v: Vec<_> = v.into_iter().take(4).map(|a| a.map(|a| (a.dim, a.next))).collect();
+    assert_eq!(v, [Some((Some(0x112233), true)), Some((None, false)), Some((None, true)), None]);
+}

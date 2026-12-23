@@ -42,14 +42,29 @@ struct Group {
     cmds: Vec<Command>,
 }
 
+/// What a shape is seen by: the fill under its text, its text or its line.
+fn most_of(cmds: &[Command]) -> play::Part {
+    let text = cmds.iter().position(|c| matches!(c, Command::Text { .. }));
+    let filled = |c: &Command| match c {
+        Command::Rect { .. } | Command::Polygon { .. } => true,
+        Command::Figure(g) => matches!(&g.fill, Some(p) if !matches!(p, render::figure::Paint::Image { .. })),
+        _ => false,
+    };
+    match text {
+        _ if cmds[..text.unwrap_or(cmds.len())].iter().any(filled) => play::Part::Fill,
+        Some(_) => play::Part::Text,
+        None => play::Part::Line,
+    }
+}
 fn colours(cmds: &[Command], tints: &[(play::Part, Recolor)]) -> Vec<Command> {
+    let most = if tints.iter().any(|t| t.0 == play::Part::Most) { most_of(cmds) } else { play::Part::Most };
     recoloured(cmds, &|role, c| {
         let part = match role {
             Role::Fill => play::Part::Fill,
             Role::Line => play::Part::Line,
             Role::Text => play::Part::Text,
         };
-        tints.iter().filter(|t| t.0 == part).fold(c, |c, t| t.1.apply(c))
+        tints.iter().filter(|t| t.0 == part || t.0 == play::Part::Most && part == most).fold(c, |c, t| t.1.apply(c))
     })
 }
 
@@ -59,20 +74,51 @@ impl Anim {
         self.steps.len() - self.trig.len()
     }
     fn animated(&self, p: Part) -> bool {
-        p.1.is_none() && self.hidden.contains(&p.0) || self.steps.iter().flatten().any(|a| (a.id, a.para) == p && !matches!(a.effect, animation::Effect::Media(_)))
+        p.1.is_none() && self.hidden.contains(&p.0) || self.steps.iter().flatten().any(|a| (a.id, a.para) == p && (a.after.is_some() || !matches!(a.effect, animation::Effect::Media(_))))
     }
     /// What a part goes with: the shape of a paragraph, the group of a shape.
     fn holder(&self, p: Part) -> Option<Part> {
         if p.1.is_some() { Some((p.0, None)) } else { self.within.get(&p.0).map(|g| (*g, None)) }
     }
-    /// What `click` clicks have made of a part.
-    fn look(&self, part: Part, click: usize) -> Look {
+    /// What `click` clicks have made of a part; `going`: and what the next one does as it comes.
+    fn look(&self, part: Part, click: usize, going: bool) -> Look {
         let b = self.ranges.get(&part).map_or([0.; 4], |r| r.1);
         let rest = State::at(b, self.page.width, self.page.height);
         let mut l = Look { state: rest, rest, tints: vec![] };
         l.state.visible = animation::visible_part(&self.steps, part.0, part.1, 0);
-        for a in self.steps.iter().take(click).flatten().filter(|a| (a.id, a.para) == part && !matches!(a.effect, animation::Effect::Media(_))) {
-            let Some(t) = self.timelines.get(&a.node).filter(|t| !t.endless()) else {
+        // What the effects of a click left for the next one.
+        let mut waiting: Vec<Option<u32>> = vec![];
+        for (j, step) in self.steps.iter().enumerate().take(click + going as usize) {
+            for c in waiting.drain(..) {
+                match c {
+                    Some(c) => l.tints.push((play::Part::Most, Recolor::To(c))),
+                    None => l.state.visible = false,
+                }
+            }
+            if j < click {
+                self.play_out(part, step, &mut l, &mut waiting);
+            }
+        }
+        l.state.visible &= part.1.is_some() || !self.hidden.contains(&part.0);
+        // The paragraphs of a shape go where it goes, and the shapes of a group too.
+        if let Some(q) = self.holder(part) {
+            let s = self.look(q, click, going);
+            (l.state.x, l.state.y) = (l.state.x + s.state.x - s.rest.x, l.state.y + s.state.y - s.rest.y);
+            l.state.visible &= s.state.visible;
+        }
+        l
+    }
+    /// The effects of a click on a part, played to their end.
+    fn play_out(&self, part: Part, step: &[Animation], l: &mut Look, waiting: &mut Vec<Option<u32>>) {
+        for a in step.iter().filter(|a| (a.id, a.para) == part) {
+            let t = self.timelines.get(&a.node);
+            if let Some((true, c)) = t.and_then(|t| t.after) {
+                waiting.push(c);
+            }
+            if matches!(a.effect, animation::Effect::Media(_)) {
+                continue;
+            }
+            let Some(t) = t.filter(|t| !t.endless()) else {
                 if !a.effect.emphasis() {
                     l.state.visible = !a.output;
                 }
@@ -84,18 +130,10 @@ impl Anim {
             }
             l.state.mask = None;
         }
-        l.state.visible &= part.1.is_some() || !self.hidden.contains(&part.0);
-        // The paragraphs of a shape go where it goes, and the shapes of a group too.
-        if let Some(q) = self.holder(part) {
-            let s = self.look(q, click);
-            (l.state.x, l.state.y) = (l.state.x + s.state.x - s.rest.x, l.state.y + s.state.y - s.rest.y);
-            l.state.visible &= s.state.visible;
-        }
-        l
     }
     /// The orders of the slide by shape, from the bottom up, after `click` clicks. Those in
     /// `moving` are there even when they cannot be seen.
-    fn groups(&self, click: usize, moving: &[Part]) -> Vec<Group> {
+    fn groups(&self, click: usize, moving: &[Part], going: bool) -> Vec<Group> {
         let total = self.page.commands.len();
         // Which group each order belongs to: 0 is the slide itself.
         let mut owner = vec![0usize; total];
@@ -106,11 +144,11 @@ impl Anim {
         let depth = |p: Part| std::iter::successors(self.holder(p), |q| self.holder(*q)).count();
         parts.light_sort_by_cached_key(|p| (p.0 .1.is_some(), depth(*p.0), p.1, p.0 .0));
         for (p, (i0, i1)) in parts {
-            let look = (self.animated(*p) || moving.contains(p)).then(|| self.look(*p, click));
+            let look = (self.animated(*p) || moving.contains(p)).then(|| self.look(*p, click, going));
             if let Some(q) = self.holder(*p) {
                 let Some(l) = &look else { continue };
                 // A paragraph or a shape that is just there is part of what holds it.
-                let s = self.look(q, click);
+                let s = self.look(q, click, going);
                 let near = |a: f32, b: f32| (a - b).abs() < 1e-6;
                 let moved_with = near(l.state.x - l.rest.x, s.state.x - s.rest.x) && near(l.state.y - l.rest.y, s.state.y - s.rest.y);
                 let same = (l.state.w, l.state.h, l.state.rot, l.state.opacity) == (l.rest.w, l.rest.h, 0., 1.);
@@ -157,7 +195,7 @@ impl Anim {
     /// The slide after `click` clicks, as orders. See-through emphasis is the only thing left out.
     pub(super) fn page_with(&self, click: usize) -> Page {
         let mut commands = vec![];
-        for g in self.groups(click, &[]) {
+        for g in self.groups(click, &[], false) {
             match &g.look {
                 Some(l) if !l.plain() => commands.extend(self.placed(&g.cmds, l)),
                 _ => commands.extend(g.cmds),
@@ -319,7 +357,7 @@ impl Scene {
         let mut px = vec![0; w * h];
         let mut l = Canvas::new(&mut px, w, h);
         fit.clip(&mut l);
-        for g in &a.groups(click, &moving) {
+        for g in &a.groups(click, &moving, true) {
             let Some((part, look)) = g.part.filter(|p| moving.contains(p)).zip(g.look.as_ref()) else {
                 // Over what moves, it is an image of its own.
                 let still = g.look.as_ref().filter(|l| !l.plain());
@@ -440,7 +478,7 @@ impl Scene {
     /// Those that go on until the slide ends, for the next click.
     pub fn carried(&self) -> Vec<Playing> {
         let begin = |p: &Playing| self.began + Duration::from_secs_f32(p.since.max(0.) / 1000.);
-        self.plays.iter().filter(|p| p.tl.endless()).map(|p| Playing { begun: Some(p.begun.unwrap_or_else(|| begin(p))), ..p.clone() }).collect()
+        self.plays.iter().filter(|p| p.tl.endless() && p.tl.after.is_none_or(|a| !a.0)).map(|p| Playing { begun: Some(p.begun.unwrap_or_else(|| begin(p))), ..p.clone() }).collect()
     }
     /// Sounds whose time has come.
     pub fn due_sounds(&mut self) -> Vec<String> {
@@ -467,7 +505,7 @@ pub(super) fn still(a: &Anim, click: usize, w: usize, h: usize, painter: &mut Pa
     let mut l = Canvas::new(&mut px, w, h);
     let f = Fit::of(&a.page, w, h);
     f.clip(&mut l);
-    for g in a.groups(click, &[]) {
+    for g in a.groups(click, &[], false) {
         paint_still(&g, a, &f, &mut l, painter);
     }
     Map { w, h, px }
