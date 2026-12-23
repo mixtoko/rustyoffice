@@ -163,7 +163,15 @@ impl App {
         ov
     }
     fn can_turn(&mut self, id: u32) -> bool {
-        self.vw_layout().and_then(|v| v.with_editor(|e| e.can_turn(id))).unwrap_or(false)
+        // Asked on every frame, and looking for it goes through the document.
+        let tab = self.layout_tab();
+        let Some(of) = self.vw_layout().and_then(|v| v.version()).map(|n| (tab, n, id)) else { return false };
+        if let Some((_, yes)) = self.writer_layout.turns.filter(|t| t.0 == of) {
+            return yes;
+        }
+        let yes = self.vw_layout().and_then(|v| v.with_editor(|e| e.can_turn(id))).unwrap_or(false);
+        self.writer_layout.turns = Some((of, yes));
+        yes
     }
     fn selected_box(&mut self) -> Option<(ObjectView, Rect)> {
         let ov = self.refreshed_selection()?;

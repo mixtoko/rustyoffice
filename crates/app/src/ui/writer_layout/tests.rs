@@ -378,3 +378,28 @@ fn a_turned_shape_is_held_where_it_is_seen() {
     b.paint();
     assert_eq!(seen(&mut b), (c, 0.));
 }
+
+/// Painting a chosen object does not look for it in the document again until this changes.
+#[test]
+fn a_chosen_object_is_looked_for_once() {
+    let mut b = bench();
+    typed(&mut b, "Texto");
+    b.app.writer_layout_cmd(Am::Draw(1));
+    let at = vw(&mut b).to_screen(0, [150., 200., 0., 0.]);
+    b.app.press(at[0], at[1], Mods::default(), 1);
+    b.app.move_to(at[0] + 90., at[1] + 60.);
+    b.app.release(at[0] + 90., at[1] + 60.);
+    b.paint();
+    let (of, yes) = b.app.writer_layout.turns.unwrap();
+    assert!(yes && of.2 == b.app.writer_layout.object.as_ref().unwrap().ov.id);
+    // Another answer stays while nothing changes, so nobody asked again.
+    b.app.writer_layout.turns = Some((of, false));
+    b.paint();
+    assert_eq!(b.app.writer_layout.turns, Some((of, false)));
+    // Moved, the document is another one.
+    b.app.press(at[0] + 45., at[1] + 30., Mods::default(), 1);
+    b.app.move_to(at[0] + 65., at[1] + 50.);
+    b.app.release(at[0] + 65., at[1] + 50.);
+    b.paint();
+    assert!(b.app.writer_layout.turns.is_some_and(|t| t.0 != of && t.1));
+}
