@@ -14,17 +14,20 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   page number. Handouts now show them too, and those of LibreOffice's ODP files are read and saved as it does.
 - **Position and Size sets the middle leg of a connector**, or its distance from the shapes, with a number.
 - **PDF files keep the transitions and timings of the slides**, for viewers with a full-screen mode.
+
 ### Fixed
+- A slide show with thousands of effects at once on the same object no longer hangs.
+- Changing the notes master (the size, the letters or one text) no longer takes the format off its header and footer.
 - **Word no longer opens new documents in compatibility mode**: blank ones, those of the built-in templates and what is converted from
   RTF, HTML, Markdown and plain text say that they are of the Word of now, as those converted from ODT already did. A DOC says the
   version it was made for. Justified lines may shrink their spaces a little in the new ones, as in Word and LibreOffice; documents
   already saved keep their lines and pages.
+- A column hidden in an XLSX that LibreOffice saved stays hidden: it was shown again.
 - A PPT with speaker notes gives a PPTX with the master of the notes, that PowerPoint asks for.
 - Pictures and text boxes inside a line keep their height over it, up or down, also in DOCX and when saved.
 - The space between the text and the border of a cell of Calc, where it is wide, is kept as an indent.
 - The sharp corners of triangles, stars and other shapes with a thick outline end in a point instead of cut, on the screen as in
   PDF, up to the limit that the file gives. DOCX shapes with round or bevelled corners have them.
-
 - **RustyWriter draws the pictures that are turned or mirrored** that way, with their border: until now it was only in the file.
 - **The coloured tables of new DOCX documents keep their colours when LibreOffice saves them**: they carry their theme.
 - In a text saved by LibreOffice, a date that also is in the header keeps its format, and the line numbers are seen.
