@@ -1015,7 +1015,19 @@ fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good:
             n.values.iter_mut().zip([1, 2, 3, 0]).for_each(|(v, s)| v.show = spreadsheet::pivot::Show::ALL[s]);
             let _ = e.change_pivot(&mut l, i, k, &n);
             whole_book(e, &l, good);
-            for field in 0..spreadsheet::pivot::fields(&l, &d).len().min(6) {
+            let mut n = d.clone();
+            let names = spreadsheet::pivot::fields(&l, &d);
+            let quoted = |k: usize| names.get(k).map_or("1".into(), |n| format!("'{}'", n.replace('\'', "''")));
+            let made = n.set_calculated(&l, None, "Nuevo campo", &format!("={}/(1+{})", quoted(0), quoted(names.len() - 1)), ooxml::regional::current());
+            if let Ok(f) = made {
+                n.values.push(spreadsheet::pivot::Data::new(f, spreadsheet::pivot::Function::Sum));
+                let _ = e.change_pivot(&mut l, i, k, &n);
+                whole_book(e, &l, good);
+            }
+            for f in 0..names.len().min(40) {
+                let _ = d.calculated_text(&l, f, ooxml::regional::current());
+            }
+            for field in 0..names.len().min(6) {
                 let mut n = d.clone();
                 n.ungroup(&l, field);
                 let _ = e.change_pivot(&mut l, i, k, &n);

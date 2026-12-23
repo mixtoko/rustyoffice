@@ -1067,3 +1067,14 @@ Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como l
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Els intervals amb permís d'un full protegit no es desen en ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	El que es pot fer en un full protegit es desa en ODS només en part: ordenar, donar format i els intervals amb permís no.
 las formas dibujadas en las páginas de notas se pierden	les formes dibuixades a les pàgines de notes es perden
+Un campo calculado solo puede ir en los valores	Un camp calculat només pot anar als valors
+Escribe el nombre del campo	Escriu el nom del camp
+Ese campo no es calculado	Aquest camp no és calculat
+La fórmula de un campo calculado no está bien escrita	La fórmula d’un camp calculat no està ben escrita
+La fórmula de un campo calculado se usa a sí misma	La fórmula d’un camp calculat s’usa a si mateixa
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	La fórmula d’un camp calculat usa alguna cosa que no és un camp de la taula
+La tabla dinámica tiene demasiados campos	La taula dinàmica té massa camps
+Otro campo calculado usa este: quita antes el otro	Un altre camp calculat usa aquest: treu abans l’altre
+Un campo calculado no puede usar los grupos de otro	Un camp calculat no pot usar els grups d’un altre
+Ya hay un campo que se llama así	Ja hi ha un camp que es diu així
+tiene un campo calculado en el sitio de una columna	té un camp calculat al lloc d’una columna

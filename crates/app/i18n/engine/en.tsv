@@ -1068,3 +1068,14 @@ Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como l
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	The ranges with permission of a protected sheet are not saved in ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	What can be done in a protected sheet is saved in ODS only in part: not sorting, formatting or the ranges with permission.
 las formas dibujadas en las páginas de notas se pierden	the shapes drawn on the notes pages are lost
+Un campo calculado solo puede ir en los valores	A calculated field can only go in the values
+Escribe el nombre del campo	Type the name of the field
+Ese campo no es calculado	That field is not a calculated one
+La fórmula de un campo calculado no está bien escrita	The formula of a calculated field is not well written
+La fórmula de un campo calculado se usa a sí misma	The formula of a calculated field uses itself
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	The formula of a calculated field uses something that is not a field of the table
+La tabla dinámica tiene demasiados campos	The pivot table has too many fields
+Otro campo calculado usa este: quita antes el otro	Another calculated field uses this one: remove that one first
+Un campo calculado no puede usar los grupos de otro	A calculated field cannot use the groups of another one
+Ya hay un campo que se llama así	There is already a field with that name
+tiene un campo calculado en el sitio de una columna	it has a calculated field in the place of a column

@@ -1047,3 +1047,14 @@ Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como l
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	De bereiken met toestemming van een beveiligd blad worden niet in ODS opgeslagen.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Wat in een beveiligd blad mag, wordt in ODS maar deels opgeslagen: sorteren, opmaken en de bereiken met toestemming niet.
 las formas dibujadas en las páginas de notas se pierden	de vormen die op de notitiepagina's zijn getekend, gaan verloren
+Un campo calculado solo puede ir en los valores	Een berekend veld kan alleen bij de waarden staan
+Escribe el nombre del campo	Typ de naam van het veld
+Ese campo no es calculado	Dat veld is geen berekend veld
+La fórmula de un campo calculado no está bien escrita	De formule van een berekend veld is niet goed geschreven
+La fórmula de un campo calculado se usa a sí misma	De formule van een berekend veld gebruikt zichzelf
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	De formule van een berekend veld gebruikt iets dat geen veld van de tabel is
+La tabla dinámica tiene demasiados campos	De draaitabel heeft te veel velden
+Otro campo calculado usa este: quita antes el otro	Een ander berekend veld gebruikt dit: verwijder eerst het andere
+Un campo calculado no puede usar los grupos de otro	Een berekend veld kan de groepen van een ander niet gebruiken
+Ya hay un campo que se llama así	Er is al een veld met die naam
+tiene un campo calculado en el sitio de una columna	heeft een berekend veld op de plaats van een kolom

@@ -4153,3 +4153,7 @@ Insertar control	Insert Control
 1 imagen	1 picture
 Cualquiera podrá leer la copia. Un PDF se protege con su propia contraseña en la pestaña Seguridad, al exportarlo.	Anyone will be able to read the copy. A PDF is protected with a password of its own in the Security tab when it is exported.
 Cualquiera podrá leerlos.	Anyone will be able to read them.
+Campo calculado…	Calculated field…
+Campo calculado	Calculated field
+Cambiar la fórmula…	Change the formula…
+Se calcula con lo que suman los otros campos en cada celda de la tabla. Un nombre con espacios puede ir entre comillas simples.	It is worked out from the sums of the other fields in each cell of the table. A name with spaces can go between single quotes.

@@ -1047,3 +1047,14 @@ Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como l
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Zakresy z uprawnieniami chronionego arkusza nie są zapisywane w ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	To, co wolno robić w chronionym arkuszu, jest zapisywane w ODS tylko częściowo: bez sortowania, formatowania i zakresów z uprawnieniami.
 las formas dibujadas en las páginas de notas se pierden	kształty narysowane na stronach notatek zostają utracone
+Un campo calculado solo puede ir en los valores	Pole obliczeniowe może być tylko w wartościach
+Escribe el nombre del campo	Wpisz nazwę pola
+Ese campo no es calculado	To pole nie jest obliczeniowe
+La fórmula de un campo calculado no está bien escrita	Formuła pola obliczeniowego jest źle zapisana
+La fórmula de un campo calculado se usa a sí misma	Formuła pola obliczeniowego używa samej siebie
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	Formuła pola obliczeniowego używa czegoś, co nie jest polem tabeli
+La tabla dinámica tiene demasiados campos	Tabela przestawna ma za dużo pól
+Otro campo calculado usa este: quita antes el otro	Inne pole obliczeniowe używa tego: najpierw usuń tamto
+Un campo calculado no puede usar los grupos de otro	Pole obliczeniowe nie może używać grup innego pola
+Ya hay un campo que se llama así	Istnieje już pole o tej nazwie
+tiene un campo calculado en el sitio de una columna	ma pole obliczeniowe w miejscu kolumny

@@ -162,6 +162,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Values hidden with the format `;;;` stay hidden in ODS instead of showing, and formats in thousands of the exponent, minutes over the hour, and dates in another language come back as they were.
 - ODS and XLSX also keep between them the messages of cells without a rule, hidden names and their comments, the text under the pointer of a link, links on cells with several formats, what a protected sheet lets do, groups with their total above or to the left, rows and columns to repeat among groups, and the hole of a ring chart. Shapes both mirrored and turned lean the right way in LibreOffice.
 - Lists of allowed values with an “and” or a semicolon in them are read from ODS. A copy as CSV keeps the spaces around texts, and pictures of LibreOffice's own kind no longer make an XLSX that Excel calls damaged.
+- Pivot tables have calculated fields: Calculated Field… in the panel of the table or in its menu makes one with a formula over the other fields (`=Sales*21%`), and it can be changed and removed. Those of Excel are read and worked out again when the table is refreshed. ODS has none, and it is told when saving.
+- A formula that ODF cannot say, such as one still half written, comes back from an ODS as it was typed instead of as a text in the names of the file.
+- Alt+= over a selection with a blank column at the end adds the rows too, and the grand total.
+- Typing something the column already has, such as a `T` under the title `Turno`, no longer completes it to the longer word on Enter.
 
 ### RustyWriter
 - A section that starts with a numbered heading or an item of a list keeps its page, header and footer when an ODT is opened.

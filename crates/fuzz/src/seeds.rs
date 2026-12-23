@@ -605,6 +605,11 @@ fn pivot_values() -> Vec<Vec<u8>> {
     d.order = [(0, Order { descending: true, by: Some(0) }), (1, Order { descending: true, by: None })].into();
     d.top = [(0, Top { count: 2, smallest: false, by: 1 }), (1, Top { count: 1, smallest: true, by: 0 })].into();
     let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5));
+    // A second one with calculated fields.
+    let cv = ooxml::regional::current();
+    let made = d.set_calculated(&l, None, "IVA", "=Uds*2", cv).and_then(|k| d.set_calculated(&l, None, "Con IVA", "=Uds/IVA+IF(IVA>1,1,0)", cv).map(|n| [k, n]));
+    d.values.extend(made.into_iter().flatten().map(|k| Data::new(k, Function::Sum)));
+    let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 12, 5));
     let Ok(xlsx) = e.bytes(&l) else { return vec![] };
     let ods = odf::sheets::from_xlsx(&xlsx).map(|o| o.bytes);
     // The same value thousands of times.

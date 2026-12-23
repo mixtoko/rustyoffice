@@ -1067,3 +1067,14 @@ Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como l
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Die freigegebenen Bereiche eines geschützten Blatts werden in ODS nicht gespeichert.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Was in einem geschützten Blatt erlaubt ist, wird in ODS nur teilweise gespeichert: Sortieren, Formatieren und freigegebene Bereiche nicht.
 las formas dibujadas en las páginas de notas se pierden	die auf den Notizenseiten gezeichneten Formen gehen verloren
+Un campo calculado solo puede ir en los valores	Ein berechnetes Feld kann nur bei den Werten stehen
+Escribe el nombre del campo	Geben Sie den Namen des Feldes ein
+Ese campo no es calculado	Dieses Feld ist kein berechnetes
+La fórmula de un campo calculado no está bien escrita	Die Formel eines berechneten Feldes ist nicht richtig geschrieben
+La fórmula de un campo calculado se usa a sí misma	Die Formel eines berechneten Feldes verwendet sich selbst
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	Die Formel eines berechneten Feldes verwendet etwas, das kein Feld der Tabelle ist
+La tabla dinámica tiene demasiados campos	Die Pivot-Tabelle hat zu viele Felder
+Otro campo calculado usa este: quita antes el otro	Ein anderes berechnetes Feld verwendet dieses: Entfernen Sie zuerst das andere
+Un campo calculado no puede usar los grupos de otro	Ein berechnetes Feld kann die Gruppen eines anderen nicht verwenden
+Ya hay un campo que se llama así	Es gibt bereits ein Feld mit diesem Namen
+tiene un campo calculado en el sitio de una columna	sie hat ein berechnetes Feld an der Stelle einer Spalte

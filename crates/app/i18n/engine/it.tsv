@@ -1067,3 +1067,14 @@ Los iconos elegidos uno a uno en un formato condicional se guardan en ODS como l
 Los rangos con permiso de una hoja protegida no se guardan en ODS.	Gli intervalli autorizzati di un foglio protetto non vengono salvati in ODS.
 Lo que se puede hacer en una hoja protegida se guarda en ODS solo en parte: ordenar, dar formato y los rangos con permiso no.	Ciò che si può fare in un foglio protetto viene salvato in ODS solo in parte: non l'ordinamento, la formattazione né gli intervalli autorizzati.
 las formas dibujadas en las páginas de notas se pierden	le forme disegnate nelle pagine delle note vanno perse
+Un campo calculado solo puede ir en los valores	Un campo calcolato può stare solo nei valori
+Escribe el nombre del campo	Scrivi il nome del campo
+Ese campo no es calculado	Quel campo non è calcolato
+La fórmula de un campo calculado no está bien escrita	La formula di un campo calcolato non è scritta bene
+La fórmula de un campo calculado se usa a sí misma	La formula di un campo calcolato usa se stessa
+La fórmula de un campo calculado usa algo que no es un campo de la tabla	La formula di un campo calcolato usa qualcosa che non è un campo della tabella
+La tabla dinámica tiene demasiados campos	La tabella pivot ha troppi campi
+Otro campo calculado usa este: quita antes el otro	Un altro campo calcolato usa questo: togli prima l’altro
+Un campo calculado no puede usar los grupos de otro	Un campo calcolato non può usare i gruppi di un altro
+Ya hay un campo que se llama así	C’è già un campo con questo nome
+tiene un campo calculado en el sitio de una columna	ha un campo calcolato al posto di una colonna
