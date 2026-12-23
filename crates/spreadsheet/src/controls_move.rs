@@ -186,11 +186,11 @@ impl Change<'_> {
     }
     /// What the sheet says of each control.
     fn listed(&mut self, e: &mut Elem) {
-        if !e.is("control") {
+        if !e.is("control") && !e.is("oleObject") {
             return;
         }
         let id = e.attr("shapeId").map(|i| shape_id(&i));
-        let Some(c) = e.child_mut("controlPr") else { return };
+        let Some(c) = e.elems_mut().find(|p| p.is("controlPr") || p.is("objectPr")) else { return };
         self.attrs(c, &["linkedCell", "listFillRange"]);
         let Some(a) = c.child_mut("anchor").filter(|_| self.own) else { return };
         let p = id.as_ref().and_then(|i| self.places.get(i)).copied().or_else(|| {
@@ -238,7 +238,9 @@ impl Editor {
             let q = &mut self.package;
             let own_parts = dangling(q, part, "ctrlProp");
             let mut c = Change { own, name, op, places: HashMap::new(), changed: false };
-            let mut any = !own_parts.is_empty();
+            // An object has its place there too.
+            let listed = !own_parts.is_empty() || own && q.relationships(part).values().any(|r| matches!(r.kind.as_str(), "package" | "oleObject"));
+            let mut any = listed;
             let mut keep = |q: &mut ooxml::Package, c: &mut Change, p: &str, b: Vec<u8>| {
                 if std::mem::take(&mut c.changed) {
                     changes = true;
@@ -270,7 +272,7 @@ impl Editor {
                 c.attrs(&mut a.root, &["fmlaLink", "fmlaRange", "fmlaGroup", "fmlaTxbx"]);
                 keep(q, &mut c, p, a.write());
             }
-            if !own_parts.is_empty() {
+            if listed {
                 let s = crate::chunks::text(&q.part(part).map_err(err)?).map_err(err)?;
                 let (n, ()) = around(
                     &s,

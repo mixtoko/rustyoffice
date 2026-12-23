@@ -10,6 +10,7 @@ pub mod logos;
 pub mod controls;
 mod controls_edit;
 mod controls_move;
+mod embedded_edit;
 pub mod catalog;
 mod help;
 pub mod wizard;

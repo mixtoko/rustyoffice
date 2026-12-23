@@ -121,6 +121,9 @@ impl App {
         }
     }
     fn paste_from_unguarded(&mut self, c: &mut dyn Source) {
+        if std::mem::take(&mut self.shared.as_sheet) {
+            return self.paste_as_sheet(c);
+        }
         let text = c.text();
         if self.pastes_on_document() {
             let done = match self.view() {

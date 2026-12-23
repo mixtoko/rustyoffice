@@ -4612,6 +4612,8 @@ Celdas enteras	Celas enteiras
 En las fórmulas	Nas fórmulas
 Celdas enteras o en las fórmulas	Celas enteiras ou nas fórmulas
 relleno::Patrón	Patrón
+no hay celdas ni una tabla en el portapapeles	non hai celas nin unha táboa no portapapeis
+Pegar como hoja incrustada	Pegar como folla incrustada
 Ver las filas de este valor	Ver as filas deste valor
 Fondo de los datos	Fondo dos datos
 Mostrar en la leyenda	Amosar na lenda
@@ -4629,4 +4631,5 @@ Encuadernación	Encadernación
 Márgenes	Marxes
 LibreOffice tiene abierto este archivo ({}): mientras tanto no se guarda solo	LibreOffice ten aberto este ficheiro ({}): mentres tanto non se garda automaticamente
 No se ha guardado: elige otra vez la contraseña	Non se gardou: escolla outra vez o contrasinal
+«{}» no guardará todo lo que tiene el documento	«{}» non gardará todo o que ten o documento
 Imprimir los comentarios al final	Imprimir os comentarios ao final
