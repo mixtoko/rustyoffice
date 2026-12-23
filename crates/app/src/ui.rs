@@ -3207,12 +3207,14 @@ mod tests {
         pub app: App,
         pub rx: Receiver<Event>,
         px: Vec<u32>,
+        /// Where the files it opens are.
+        dirs: Vec<testdir::TempDir>,
     }
     impl Bench {
         pub fn new() -> Bench {
             let (tx, rx) = channel();
             let tx = Mutex::new(tx);
-            Bench { app: App::fresh(Arc::new(move |e| drop(tx.lock().unwrap().send(e))), false), rx, px: vec![0; 900 * 600] }
+            Bench { app: App::fresh(Arc::new(move |e| drop(tx.lock().unwrap().send(e))), false), rx, px: vec![0; 900 * 600], dirs: vec![] }
         }
         /// Another window of the same program: they share the tab numbers and the recovery copies.
         pub fn beside(&self) -> Bench {
@@ -3226,13 +3228,15 @@ mod tests {
             b.app.publish();
             b
         }
+        /// The file is there until the end: on Windows one that is gone cannot be edited.
         pub fn open(&mut self, name: &str, data: &[u8]) {
             static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-            let p = testdir::shared_file(&format!("ui-{}-{name}", N.fetch_add(1, Relaxed)));
+            let d = testdir::TempDir::new("ui");
+            let p = d.join(format!("ui-{}-{name}", N.fetch_add(1, Relaxed)));
             std::fs::write(&p, data).unwrap();
-            self.app.open(p.clone());
+            self.app.open(p);
             self.wait();
-            std::fs::remove_file(p).unwrap();
+            self.dirs.push(d);
         }
         pub fn wait(&mut self) {
             while self.app.is_loading() {
